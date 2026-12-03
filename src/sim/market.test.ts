@@ -43,6 +43,13 @@ describe('market day', () => {
     applyCommand(s, { type: 'closeMarket' });
     expect(s.market?.open).toBe(false);
   });
+
+  it('closes by itself when the day is over', () => {
+    const s = createInitialState();
+    runTo(s, 16);
+    expect(s.market?.open).toBe(false);
+    expect(applyCommand(s, { type: 'trade', neighbour: 0, resource: 'wood', amount: -1 })).toMatch(/market/i);
+  });
 });
 
 describe('prices', () => {
@@ -122,6 +129,20 @@ describe('trading', () => {
     s.resources.coins = 0;
     expect(applyCommand(s, { type: 'trade', neighbour: 0, resource: 'food', amount: 10 })).toMatch(/coins/);
     expect(applyCommand(s, { type: 'trade', neighbour: 0, resource: 'cloth', amount: -10 })).toMatch(/enough/);
+  });
+
+  it('refuses unknown neighbours and amounts that are not whole numbers', () => {
+    const s = createInitialState();
+    runTo(s, 15);
+    const before = { ...s.resources };
+    for (const neighbour of [-1, 3, 0.5]) {
+      expect(applyCommand(s, { type: 'trade', neighbour, resource: 'wood', amount: -1 })).toMatch(/neighbour/i);
+    }
+    for (const amount of [NaN, 0, 1.5, Infinity]) {
+      expect(applyCommand(s, { type: 'trade', neighbour: 0, resource: 'wood', amount })).toMatch(/amount/i);
+    }
+    expect(applyCommand(s, { type: 'trade', neighbour: 0, resource: 'coins' as never, amount: 1 })).toMatch(/cannot be traded/);
+    expect(s.resources).toEqual(before);
   });
 });
 

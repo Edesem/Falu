@@ -1,6 +1,7 @@
 import { applyCommand } from './commands';
 import { deserialize, serialize } from './save';
-import { createInitialState } from './state';
+import start from './start.json';
+import { createInitialState, type GameState } from './state';
 import { advanceDay } from './tick';
 
 describe('save and load', () => {
@@ -21,6 +22,15 @@ describe('save and load', () => {
       advanceDay(b);
     }
     expect(b).toEqual(a);
+  });
+
+  it('a save made before villages had names loads with the default name and a location', () => {
+    const s = createInitialState(3) as Partial<GameState>;
+    delete s.villageName;
+    delete s.location;
+    const loaded = deserialize(JSON.stringify({ format: 'falu-save', version: 1, state: s }));
+    expect(loaded.villageName).toBe(start.defaultVillageName);
+    expect(loaded.location).toMatch(/^Between .+ and .+$/);
   });
 
   it('rejects data that is not a Falu save', () => {

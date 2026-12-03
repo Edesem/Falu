@@ -8,6 +8,7 @@ import type { GameState } from '../sim/state';
 import type { GameStore } from '../sim/store';
 import { CULTURE_COLORS, JOB_COLORS } from '../ui/labels';
 import { useUi, type Tool } from '../ui/uiState';
+import { shouldPaint, type Tile } from './painting';
 import { useGame } from '../ui/useGame';
 import { villagerPosition } from './positions';
 
@@ -265,6 +266,7 @@ export function VillageView() {
     }
 
     let painting = false;
+    let lastPainted: Tile | null = null;
     function applyTool(x: number, y: number) {
       const { tool, notify } = uiRef.current;
       if (!tool) return;
@@ -289,8 +291,12 @@ export function VillageView() {
       hover.visible = true;
       hover.scale.set(w, 1, h);
       hover.position.set(tile[0] + w / 2, 0.05, tile[1] + h / 2);
-      (hover.material as THREE.MeshBasicMaterial).color.set(toolProblem(store.state, tool, tile[0], tile[1]) ? '#d33' : '#3c3');
-      if (painting && tool.type === 'street') applyTool(tile[0], tile[1]);
+      const blocked = toolProblem(store.state, tool, tile[0], tile[1]);
+      (hover.material as THREE.MeshBasicMaterial).color.set(blocked ? '#d33' : '#3c3');
+      if (painting && tool.type === 'street' && shouldPaint(lastPainted, tile, blocked)) {
+        lastPainted = tile;
+        applyTool(tile[0], tile[1]);
+      }
     }
 
     function onDown(e: PointerEvent) {
@@ -300,6 +306,7 @@ export function VillageView() {
       if (tool) {
         if (tile) applyTool(tile[0], tile[1]);
         painting = tool.type === 'street';
+        lastPainted = tile;
         return;
       }
       const r = renderer.domElement.getBoundingClientRect();
@@ -314,7 +321,10 @@ export function VillageView() {
       }
       select(null);
     }
-    const onUp = () => (painting = false);
+    const onUp = () => {
+      painting = false;
+      lastPainted = null;
+    };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         uiRef.current.setTool(null);
