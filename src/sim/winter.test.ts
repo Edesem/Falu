@@ -127,6 +127,25 @@ describe('families thinking of leaving', () => {
     expect(s.families.every((f) => f.leftOnDay === undefined)).toBe(true);
     expect(s.villagers).toHaveLength(14);
   });
+
+  it('in the cozy setting a family in hardship is worried, never leaving', () => {
+    const s = inWinter();
+    s.settings.cozy = true;
+    freezeFor(s, 15);
+    const moods = s.families.map((f) => familyMood(s, f).mood);
+    expect(moods).not.toContain('leaving');
+    expect(moods).toContain('worried');
+  });
+
+  it('turning cozy off mid-hardship still warns before anyone leaves', () => {
+    const s = inWinter();
+    s.settings.cozy = true;
+    freezeFor(s, 15);
+    s.settings.cozy = false;
+    freezeFor(s, 1);
+    expect(s.families.every((f) => f.leftOnDay === undefined)).toBe(true);
+    expect(s.log.some((l) => /thinking of leaving/.test(l.text))).toBe(true);
+  });
 });
 
 describe('family mood', () => {
