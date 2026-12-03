@@ -1,5 +1,7 @@
 import balance from './balance.json';
+import { calendarOf } from './calendar';
 import { activePerks } from './cultures';
+import { openMarket } from './market';
 import { applyBuilderWork, storageCap } from './building';
 import { assignHouses } from './festival';
 import { dailyBuildPoints, dailyProduction, gainSkill } from './jobs';
@@ -45,4 +47,5 @@ export function advanceDay(state: GameState): void {
     for (const v of state.villagers) v.age += 1;
   }
   if (state.day % balance.daysPerSeason === 0) startSeason(state);
+  if (calendarOf(state.day).dayOfSeason === balance.market.dayOfSeason) openMarket(state);
 }
