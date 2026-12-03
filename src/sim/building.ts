@@ -6,6 +6,7 @@ import {
   tileAt,
   type Building,
   type BuildingKind,
+  type BuildingSpec,
   type HouseOptions,
   type Tile,
 } from './map';
@@ -173,4 +174,25 @@ export function applyBuilderWork(state: GameState, points: number): void {
       b.done = true;
     }
   }
+}
+
+/** How many workers a job can take, from finished buildings (Infinity if unlimited). */
+export function jobCapacity(state: GameState, job: string): number {
+  if (job === 'fisher') return balance.fishersPerPond;
+  let limited = false;
+  let cap = 0;
+  for (const kind of Object.keys(BUILDING_SPECS) as BuildingKind[]) {
+    const slots = BUILDING_SPECS[kind].jobs?.[job as keyof NonNullable<BuildingSpec['jobs']>];
+    if (slots === undefined) continue;
+    limited = true;
+    cap += slots * state.buildings.filter((b) => b.kind === kind && b.done).length;
+  }
+  return limited ? cap : Infinity;
+}
+
+export function storageCap(state: GameState): number {
+  const extra = state.buildings
+    .filter((b) => b.done)
+    .reduce((sum, b) => sum + (BUILDING_SPECS[b.kind].storage ?? 0), 0);
+  return balance.storage.base + extra;
 }
