@@ -51,8 +51,9 @@ export class HeldKeys {
   }
 
   handle(e: KeyboardEvent): void {
-    // macOS sends no keyup for a key released while Cmd is held, so let go of everything.
+    // Chrome autofill sends keydown events without a code.
     if (typeof e.code !== 'string') return;
+    // macOS sends no keyup for a key released while Cmd is held, so let go of everything.
     if (e.metaKey || e.code.startsWith('Meta')) {
       this.clear();
       return;
