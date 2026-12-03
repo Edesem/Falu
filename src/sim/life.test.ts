@@ -1,4 +1,5 @@
-import { births, courtship, deaths, sexOf, weddings } from './life';
+import { babyName, births, courtship, deaths, houseRoom, sexOf, weddings } from './life';
+import { startSeason } from './seasons';
 import { holdFestival } from './festival';
 import { createInitialState, type GameState, type Villager } from './state';
 import { advanceDay } from './tick';
@@ -287,7 +288,13 @@ describe('waiting and naming', () => {
     const ilona = addVillager(s, 'Pădurariu', 'Ilona', 19, 'f');
     courtship(s, always);
     addVillager(s, 'Ács', 'Ferenc', 0, 'm'); // the house is full
-    s.day += balance.life.engagementMaxDays;
+    for (let spring = 1; spring < balance.life.engagementMaxSprings; spring++) {
+      s.day += 30 + (spring - 1) * 120; // courtship starts in winter; each check is the next spring
+      weddings(s);
+      expect(ilona.betrothedId).toBeDefined();
+      s.day -= 30 + (spring - 1) * 120;
+    }
+    s.day += 30 + (balance.life.engagementMaxSprings - 1) * 120;
     weddings(s);
     expect(ilona.betrothedId).toBeUndefined();
     expect(person(s, 'Péter').betrothedId).toBeUndefined();
@@ -298,5 +305,52 @@ describe('waiting and naming', () => {
     const names = families.givenNames[culture as keyof typeof families.givenNames];
     expect(names.some((n) => WOMEN.has(n))).toBe(true);
     expect(names.some((n) => !WOMEN.has(n))).toBe(true);
+  });
+});
+
+describe('kin and stories', () => {
+  it('a daughter never courts her mother’s brother', () => {
+    const s = createInitialState();
+    const pad = fam(s, 'Pădurariu');
+    const uncle = addVillager(s, 'Pădurariu', 'Vasile', 30, 'm');
+    const anna = addVillager(s, 'Pădurariu', 'Ana', 20, 'f');
+    anna.betrothedId = person(s, 'Péter').id;
+    person(s, 'Péter').betrothedId = anna.id;
+    s.villagers = s.villagers.filter((v) => v.name !== 'Zsófia'); // room for the bride
+    weddings(s);
+    for (const v of s.villagers) if (v !== anna && sexOf(v) === 'f' && v.spouseId) v.age = 45; // only Ana has a baby
+    births(s, always); // Ana's baby is born into the Ács family
+    const baby = s.villagers.find((v) => v.age === 0 && v.familyId === fam(s, 'Ács').id)!;
+    baby.age = 18;
+    baby.sex = 'f';
+    uncle.betrothedId = undefined;
+    for (const v of s.villagers) if (v !== baby && v !== uncle) v.betrothedId = undefined;
+    courtship(s, always);
+    expect(pad.id).toBe(uncle.familyId);
+    expect(baby.betrothedId).not.toBe(uncle.id);
+  });
+
+  it('a houseless family whose line ends gets no empty-house story', () => {
+    const s = createInitialState();
+    const pad = fam(s, 'Pădurariu');
+    for (const b of s.buildings) if (b.familyId === pad.id) b.familyId = undefined;
+    for (const v of s.villagers) if (v.familyId === pad.id) v.age = 99;
+    s.day = 120;
+    startSeason(s);
+    expect(s.summary!.story).not.toMatch(/house stands empty/);
+  });
+
+  it('a culture missing one sex still gives babies a name', () => {
+    expect(babyName(['Anna', 'Maria'], 'm', () => 0)).toBe('Anna');
+  });
+});
+
+describe('house room', () => {
+  it('counts the room in every house the family owns', () => {
+    const s = createInitialState();
+    const szanto = fam(s, 'Szántó');
+    expect(houseRoom(s, szanto.id)).toBe(balance.house.capacity.small);
+    s.buildings.push({ id: 998, kind: 'house', x: 0, y: 0, w: 1, h: 1, progress: 1, required: 1, done: true, familyId: szanto.id, house: { size: 'large', roof: 'thatch', porch: false, shutters: '#000' } });
+    expect(houseRoom(s, szanto.id)).toBe(balance.house.capacity.small + balance.house.capacity.large);
   });
 });

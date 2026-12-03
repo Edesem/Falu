@@ -320,6 +320,6 @@
     "deathChanceGrowth": 0.012,
     "maxAge": 95,
     "girlChance": 0.5,
-    "engagementMaxDays": 240
+    "engagementMaxSprings": 2
   }
 }

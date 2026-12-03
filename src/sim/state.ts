@@ -36,6 +36,8 @@ export interface Family {
   grievanceUntilDay?: number;
   /** Set while a newly arrived family has no house. */
   waitingSinceDay?: number;
+  /** Set when the family's last member died or married out (leftOnDay is set too). */
+  lineEnded?: boolean;
 }
 
 export interface FamilyCandidate {
@@ -96,6 +98,8 @@ export interface Villager {
   betrothedOnDay?: number;
   /** The family a married-in bride was born into, so kin never court. */
   bornInto?: number;
+  /** Birth families of this villager and their mother, so close kin never court. */
+  lineage?: number[];
 }
 
 export interface GameState {
