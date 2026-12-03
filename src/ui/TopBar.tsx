@@ -30,6 +30,15 @@ export function TopBar() {
           </button>
         ))}
       </span>
+      <label className="cozy" title="Shortages only slow things down; nobody leaves">
+        <input
+          type="checkbox"
+          aria-label="Cozy"
+          checked={state.settings.cozy}
+          onChange={(e) => game.dispatch({ type: 'setCozy', cozy: e.target.checked })}
+        />{' '}
+        Cozy
+      </label>
       <span className="resources">
         {RESOURCES.map((r) => (
           <span key={r} className="resource" data-testid={`res-${r}`}>
