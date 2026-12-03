@@ -1,5 +1,10 @@
 import balance from './balance.json';
-import { addLog, type GameState } from './state';
+import families from './families.json';
+import { familyName } from './names';
+import { nextRandom } from './rng';
+import { activeFamilies, addLog, type Culture, type Family, type FamilyCandidate, type GameState, type WorkJob } from './state';
+import { capitalise } from './calendar';
+import { leave } from './winter';
 
 const F = balance.festival;
 
@@ -24,6 +29,61 @@ export function festivalScore(state: GameState): { total: number; feast: number;
   return { total: Math.round(feast + music + houses), feast, music, houses };
 }
 
+function pick<T>(state: GameState, list: T[]): T {
+  return list[Math.floor(nextRandom(state) * list.length)];
+}
+
+function between(state: GameState, lo: number, hi: number): number {
+  return lo + Math.floor(nextRandom(state) * (hi - lo + 1));
+}
+
+/** The first palette colour no family in the village, or already offered, is wearing. */
+function freeColor(state: GameState, others: FamilyCandidate[]): string {
+  const used = new Set([...activeFamilies(state).map((f) => f.color), ...others.map((c) => c.color)]);
+  return families.colors.find((c) => !used.has(c)) ?? families.colors[(state.families.length + others.length) % families.colors.length];
+}
+
+/** A family that might ask to join; `others` are the families already offered alongside it. */
+export function generateCandidate(state: GameState, others: FamilyCandidate[] = []): FamilyCandidate {
+  const taken = new Set([...state.families.map((f) => f.surname), ...others.map((c) => c.surname)]);
+  const cultures = Object.entries(families.cultureWeights) as [Culture, number][];
+  for (let attempt = 0; attempt < 50; attempt++) {
+    let r = nextRandom(state);
+    let culture: Culture = cultures[0][0];
+    for (const [c, w] of cultures) {
+      if (r < w) {
+        culture = c;
+        break;
+      }
+      r -= w;
+    }
+    const options = families.surnames[culture].filter((x) => !taken.has(x.surname));
+    if (options.length === 0) continue;
+    const { surname, trade } = pick(state, options);
+    const [lo, hi] = culture === 'saxon' ? families.size.saxon : families.size.default;
+    const size = between(state, lo, hi);
+    const names = families.givenNames[culture];
+    const members = [
+      { name: pick(state, names), age: between(state, 24, 45) },
+      { name: pick(state, names), age: between(state, 22, 42) },
+    ];
+    while (members.length < size) {
+      const elder = members.length === 4 || (members.length === 2 && nextRandom(state) < 0.25);
+      members.push({ name: pick(state, names), age: elder ? between(state, 60, 70) : between(state, 2, 14) });
+    }
+    const [sLo, sHi] = families.newcomerTradeSkill;
+    return {
+      surname,
+      culture,
+      trade: trade as WorkJob[],
+      tradeSkill: Math.round((sLo + nextRandom(state) * (sHi - sLo)) * 100) / 100,
+      color: freeColor(state, others),
+      members,
+    };
+  }
+  throw new Error('No free surnames left');
+}
+
 /** Runs when autumn begins: the harvest festival. */
 export function holdFestival(state: GameState): void {
   const problems = festivalProblems(state);
@@ -38,4 +98,65 @@ export function holdFestival(state: GameState): void {
   state.festival.result = { held: true, score: score.total, problems: [], parts: score };
   state.festival.last = { day: state.day, score: score.total };
   addLog(state, `The harvest festival scored ${score.total}.`, true);
+  const offered = score.total >= F.twoFamilies ? 3 : score.total >= F.oneFamily ? 2 : 0;
+  if (offered === 0) return;
+  const candidates: FamilyCandidate[] = [];
+  for (let i = 0; i < offered; i++) candidates.push(generateCandidate(state, candidates));
+  state.festival.offer = { candidates, picks: offered - 1 };
+}
+
+export function welcomeFamily(state: GameState, c: FamilyCandidate): Family {
+  const fam: Family = {
+    id: state.nextId++,
+    surname: c.surname,
+    culture: c.culture,
+    trade: c.trade,
+    color: c.color,
+    tradeSkill: c.tradeSkill,
+    joinedOnDay: state.day,
+    cold: false,
+    hungry: false,
+    hardshipDays: 0,
+    waitingSinceDay: state.day,
+  };
+  state.families.push(fam);
+  for (const m of c.members) {
+    state.villagers.push({
+      id: state.nextId++,
+      familyId: fam.id,
+      name: m.name,
+      age: m.age,
+      job: 'idle',
+      skills: Object.fromEntries(c.trade.map((t) => [t, c.tradeSkill])),
+    });
+  }
+  addLog(state, `${capitalise(familyName(fam))} joined the village.`, true);
+  assignHouses(state);
+  return fam;
+}
+
+/** Gives waiting families an empty finished house; those who wait too long leave. */
+export function assignHouses(state: GameState): void {
+  for (const f of activeFamilies(state)) {
+    if (f.waitingSinceDay === undefined) continue;
+    const house = state.buildings.find((b) => b.kind === 'house' && b.done && b.familyId === undefined);
+    if (house) {
+      house.familyId = f.id;
+      f.waitingSinceDay = undefined;
+      addLog(state, `${capitalise(familyName(f))} moved into their new house.`);
+    } else if (!state.settings.cozy && state.day - f.waitingSinceDay >= balance.newcomerWaitDays) {
+      leave(state, f, `${capitalise(familyName(f))} gave up waiting for a house and moved on.`);
+    }
+  }
+}
+
+export function chooseNewcomers(state: GameState, picks: number[]): string | null {
+  const offer = state.festival.offer;
+  if (!offer) return 'No families are asking to join';
+  if (picks.length > offer.picks) return `You can only welcome ${offer.picks} ${offer.picks === 1 ? 'family' : 'families'}`;
+  if (new Set(picks).size !== picks.length) return 'You cannot welcome the same family twice';
+  if (picks.some((i) => !Number.isInteger(i) || !offer.candidates[i])) return 'There is no such family in the offer';
+  for (const i of picks) welcomeFamily(state, offer.candidates[i]);
+  state.festival.offer = undefined;
+  return null;
 }

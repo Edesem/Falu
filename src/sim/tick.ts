@@ -1,5 +1,6 @@
 import balance from './balance.json';
 import { applyBuilderWork, storageCap } from './building';
+import { assignHouses } from './festival';
 import { dailyBuildPoints, dailyProduction, gainSkill } from './jobs';
 import { startSeason } from './seasons';
 import { ageGroupOf, RESOURCES, type GameState, type Resources } from './state';
@@ -38,6 +39,7 @@ export function advanceDay(state: GameState): void {
   const cap = storageCap(state);
   for (const r of RESOURCES) if (r !== 'coins') state.resources[r] = Math.min(cap, state.resources[r]);
   updateHardship(state);
+  assignHouses(state);
 
   state.day += 1;
   if (state.day % (balance.daysPerSeason * 4) === 0) {

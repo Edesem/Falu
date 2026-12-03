@@ -1,0 +1,40 @@
+{
+  "cultureWeights": { "hungarian": 0.3, "romanian": 0.3, "roma": 0.2, "saxon": 0.2 },
+  "size": { "default": [4, 5], "saxon": [2, 3] },
+  "newcomerTradeSkill": [0.05, 0.2],
+  "colors": ["#4f7cac", "#d4a017", "#8e5572", "#3f8f8f", "#c06c3e", "#6d6875", "#9a8c2f", "#2f6f4f", "#b85c8a", "#5c7f2e"],
+  "surnames": {
+    "hungarian": [
+      { "surname": "Kovács", "trade": ["smith"] },
+      { "surname": "Szabó", "trade": ["spinner"] },
+      { "surname": "Takács", "trade": ["spinner"] },
+      { "surname": "Halász", "trade": ["fisher"] },
+      { "surname": "Ács", "trade": ["builder"] },
+      { "surname": "Molnár", "trade": ["farmer"] },
+      { "surname": "Szántó", "trade": ["farmer"] }
+    ],
+    "romanian": [
+      { "surname": "Pădurariu", "trade": ["woodcutter"] },
+      { "surname": "Pescaru", "trade": ["fisher"] },
+      { "surname": "Morariu", "trade": ["farmer"] },
+      { "surname": "Olaru", "trade": ["clayDigger"] },
+      { "surname": "Păcuraru", "trade": ["farmer"] }
+    ],
+    "saxon": [
+      { "surname": "Schmidt", "trade": ["smith"] },
+      { "surname": "Weber", "trade": ["spinner"] },
+      { "surname": "Zimmermann", "trade": ["builder"] },
+      { "surname": "Fischer", "trade": ["fisher"] }
+    ],
+    "roma": [
+      { "surname": "Lakatos", "trade": ["smith", "musician"] },
+      { "surname": "Rostás", "trade": ["reedCutter", "musician"] }
+    ]
+  },
+  "givenNames": {
+    "hungarian": ["János", "István", "Péter", "Ferenc", "József", "Mihály", "András", "Erzsébet", "Katalin", "Mária", "Anna", "Zsófia", "Julianna", "Ilona"],
+    "romanian": ["Ion", "Gheorghe", "Vasile", "Nicolae", "Petru", "Toader", "Maria", "Ana", "Elena", "Ioana", "Floare", "Paraschiva"],
+    "saxon": ["Johann", "Michael", "Georg", "Martin", "Andreas", "Thomas", "Katharina", "Anna", "Maria", "Sara", "Agnetha", "Margaretha"],
+    "roma": ["Gyula", "Sándor", "Lajos", "Károly", "Béla", "Rozália", "Terézia", "Margit", "Júlia", "Ilona"]
+  }
+}
