@@ -30,6 +30,8 @@ export interface Family {
   hungry: boolean;
   /** Days in a row this family has been cold or hungry. */
   hardshipDays: number;
+  /** Until this day the family is sore about a refused wish. */
+  grievanceUntilDay?: number;
 }
 
 export interface LogEntry {
@@ -37,6 +39,19 @@ export interface LogEntry {
   text: string;
   /** Marked moments that belong in the village chronicle. */
   chronicle?: boolean;
+}
+
+export type Decision = { id: number; type: 'comingOfAge'; villagerId: number; wish: WorkJob };
+
+export interface SeasonSummary {
+  year: number;
+  season: string;
+  food: number;
+  wood: number;
+  people: number;
+  peopleChange: number;
+  next: string;
+  story: string;
 }
 
 export interface DayReport {
@@ -65,7 +80,11 @@ export interface GameState {
   nextId: number;
   rngSeed: number;
   log: LogEntry[];
+  decisions: Decision[];
   settings: { cozy: boolean };
+  summary?: SeasonSummary;
+  /** People at the start of the current season, for the summary. */
+  seasonStartPeople: number;
   lastDay?: DayReport;
 }
 
@@ -87,7 +106,9 @@ export function createInitialState(seed = 1): GameState {
     nextId: 1,
     rngSeed: seed,
     log: [],
+    decisions: [],
     settings: { cozy: false },
+    seasonStartPeople: 0,
   };
   for (const f of start.families) {
     const family: Family = {
@@ -115,6 +136,7 @@ export function createInitialState(seed = 1): GameState {
     }
   }
   layOutStartingVillage(state);
+  state.seasonStartPeople = state.villagers.length;
   return state;
 }
 
