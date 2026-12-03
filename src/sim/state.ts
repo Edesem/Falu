@@ -1,5 +1,7 @@
 import balance from './balance.json';
 import start from './start.json';
+import { addBuilding, markPlot, placeStreet } from './building';
+import { generateMap, type Building, type GameMap, type Plot } from './map';
 
 export const RESOURCES = ['food', 'wood', 'reed', 'clay', 'coins', 'cloth'] as const;
 export type Resource = (typeof RESOURCES)[number];
@@ -38,7 +40,11 @@ export interface GameState {
   resources: Resources;
   families: Family[];
   villagers: Villager[];
+  map: GameMap;
+  plots: Plot[];
+  buildings: Building[];
   nextId: number;
+  rngSeed: number;
 }
 
 export function ageGroupOf(v: { age: number }): AgeGroup {
@@ -47,13 +53,17 @@ export function ageGroupOf(v: { age: number }): AgeGroup {
   return 'adult';
 }
 
-export function createInitialState(): GameState {
+export function createInitialState(seed = 1): GameState {
   const state: GameState = {
     day: 0,
     resources: { ...start.resources },
     families: [],
     villagers: [],
+    map: generateMap(seed),
+    plots: [],
+    buildings: [],
     nextId: 1,
+    rngSeed: seed,
   };
   for (const f of start.families) {
     const family: Family = {
@@ -76,7 +86,20 @@ export function createInitialState(): GameState {
       });
     }
   }
+  layOutStartingVillage(state);
   return state;
+}
+
+function layOutStartingVillage(state: GameState): void {
+  const L = start.layout;
+  for (let x = L.street.fromX; x <= L.street.toX; x++) placeStreet(state, x, L.street.y);
+  state.families.forEach((f, i) => {
+    const x = L.firstPlotX + i * 2;
+    markPlot(state, x, L.street.y - 1);
+    addBuilding(state, 'house', x, L.street.y - 1, { done: true, familyId: f.id });
+  });
+  for (const [x, y] of L.fields) addBuilding(state, 'field', x, y, { done: true });
+  addBuilding(state, 'woodcutterHut', L.woodcutterHut[0], L.woodcutterHut[1], { done: true });
 }
 
 export function familyOf(state: GameState, v: Villager): Family {
