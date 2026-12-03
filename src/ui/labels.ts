@@ -57,3 +57,20 @@ export function fmtDelta(n: number): string {
   const r = Math.round(n * 10) / 10;
   return `${r >= 0 ? '+' : '−'}${Math.abs(r)}/day`;
 }
+
+export const BUILDING_LABELS: Record<string, string> = {
+  house: 'House',
+  field: 'Field',
+  woodcutterHut: 'Woodcutter’s hut',
+  reedBed: 'Reed bed',
+  clayPit: 'Clay pit',
+  storehouse: 'Storehouse',
+  green: 'Village green',
+};
+
+export function fmtCost(cost: Partial<Record<Resource, number>>): string {
+  return (Object.entries(cost) as [Resource, number][])
+    .filter(([, n]) => n > 0)
+    .map(([r, n]) => `${Math.round(n)} ${r}`)
+    .join(', ');
+}
