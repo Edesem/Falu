@@ -227,8 +227,8 @@ export function deaths(state: GameState, rand: Rand = () => nextRandom(state)): 
 }
 
 /**
- * When the last grown-up of a family dies, each young child goes to their mother's
- * birth family, or else to the family with the most room.
+ * When the last grown-up of a family dies, the young children move together to their
+ * mother's birth family if it has room, else to the housed family with the most room.
  */
 function homesForOrphans(state: GameState, dying: Villager): Map<Villager, number> {
   const homes = new Map<Villager, number>();
@@ -243,9 +243,13 @@ function homesForOrphans(state: GameState, dying: Villager): Map<Villager, numbe
     const mother = find(state, c.motherId);
     return mother ? birthFamily(mother) : c.lineage?.[1];
   });
+  // Only families with a house; one that can fit all the children if any can.
+  const housed = others.filter((f) => houseRoom(state, f.id) > 0);
+  if (!housed.length) return homes;
+  const fits = housed.filter((f) => (room.get(f.id) ?? 0) >= home.length);
   const target =
-    others.find((f) => motherLines.includes(f.id)) ??
-    [...others].sort((a, b) => (room.get(b.id) ?? 0) - (room.get(a.id) ?? 0) || a.id - b.id)[0];
+    fits.find((f) => motherLines.includes(f.id)) ??
+    [...(fits.length ? fits : housed)].sort((a, b) => (room.get(b.id) ?? 0) - (room.get(a.id) ?? 0) || a.id - b.id)[0];
   for (const child of home) {
     child.bornInto ??= child.familyId; // they stay kin to their brothers and sisters
     homes.set(child, target.id);

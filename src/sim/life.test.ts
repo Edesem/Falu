@@ -628,3 +628,22 @@ describe('round eleven', () => {
     },
   );
 });
+
+describe('round twelve', () => {
+  it('orphans go to a family with room when their mother’s family is full', () => {
+    const s = createInitialState();
+    const lak = fam(s, 'Lakatos');
+    const pad = fam(s, 'Pădurariu');
+    s.villagers = s.villagers.filter((v) => v.familyId !== lak.id || v.name === 'Sándor');
+    const gran = addVillager(s, 'Lakatos', 'Margit', 80, 'f');
+    gran.bornInto = pad.id;
+    person(s, 'Sándor').motherId = gran.id;
+    addVillager(s, 'Pădurariu', 'Vasile', 30, 'm');
+    addVillager(s, 'Pădurariu', 'Petru', 32, 'm'); // Pădurariu now 5/5
+    for (const v of s.villagers) if (v !== gran && v.age >= 60) v.age = 59; // only Margit dies
+    deaths(s, always);
+    const boy = person(s, 'Sándor');
+    expect(boy.familyId).not.toBe(pad.id);
+    expect(s.buildings.some((b) => b.kind === 'house' && b.done && b.familyId === boy.familyId)).toBe(true);
+  });
+});
