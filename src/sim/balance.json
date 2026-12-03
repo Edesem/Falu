@@ -1,0 +1,7 @@
+{
+  "daysPerSeason": 30,
+  "secondsPerDay": 2,
+  "food": { "perAdult": 1, "perElder": 1, "perChild": 0.5 },
+  "comingOfAgeYears": 15,
+  "elderFromYears": 60
+}
