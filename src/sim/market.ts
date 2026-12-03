@@ -60,6 +60,16 @@ export function marketPrice(state: GameState, n: NeighbourToday, good: Good, sid
   return Math.round(price * 100) / 100;
 }
 
+/** Whole coins paid (buy) or received (sell) for trading `qty` of a good with this neighbour today. */
+export function tradeValue(state: GameState, n: NeighbourToday, good: Good, side: 'buy' | 'sell', qty: number): number {
+  return Math.round(marketPrice(state, n, good, side) * qty);
+}
+
+/** How much more of a good neighbour `i` will trade today. */
+export function tradeLeft(state: GameState, i: number, good: Good): number {
+  return M.limitPerGood - (state.market?.neighbours[i]?.traded[good] ?? 0);
+}
+
 export function neighbourToday(state: GameState, i: number): NeighbourToday {
   const today = state.market?.neighbours[i] ?? { surplus: '', wants: '' };
   return { ...NEIGHBOURS[i], surplus: today.surplus, wants: today.wants };
@@ -87,9 +97,9 @@ export function trade(state: GameState, i: number, good: Good, amount: number): 
   const n = neighbourToday(state, i);
   const r = good as Resource;
   const traded = state.market.neighbours[i].traded;
-  if ((traded[good] ?? 0) + Math.abs(amount) > M.limitPerGood) return `They will trade no more ${good} today`;
+  if (Math.abs(amount) > tradeLeft(state, i, good)) return `They will trade no more ${good} today`;
   if (amount > 0) {
-    const cost = marketPrice(state, n, good, 'buy') * amount;
+    const cost = tradeValue(state, n, good, 'buy', amount);
     if (state.resources.coins + 1e-9 < cost) return 'Not enough coins';
     if (state.resources[r] + amount > storageCap(state)) return 'Not enough room in the stores';
     state.resources.coins -= cost;
@@ -99,7 +109,7 @@ export function trade(state: GameState, i: number, good: Good, amount: number): 
     const qty = -amount;
     if (state.resources[r] + 1e-9 < qty) return `Not enough ${good} to sell`;
     state.resources[r] -= qty;
-    state.resources.coins += marketPrice(state, n, good, 'sell') * qty;
+    state.resources.coins += tradeValue(state, n, good, 'sell', qty);
     traded[good] = (traded[good] ?? 0) + qty;
   }
   return null;

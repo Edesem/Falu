@@ -1,6 +1,6 @@
 import { applyCommand } from './commands';
 import { welcomeFamily } from './festival';
-import { marketPrice, NEIGHBOURS } from './market';
+import { marketPrice, NEIGHBOURS, neighbourToday, tradeLeft, tradeValue } from './market';
 import { createInitialState, type Culture, type GameState } from './state';
 import { advanceDay } from './tick';
 
@@ -154,5 +154,36 @@ describe('trade limits', () => {
     for (let i = 0; i < 4; i++) expect(applyCommand(s, { type: 'trade', neighbour: 1, resource: 'reed', amount: 10 })).toBeNull();
     expect(applyCommand(s, { type: 'trade', neighbour: 1, resource: 'reed', amount: 10 })).toMatch(/no more/);
     expect(applyCommand(s, { type: 'trade', neighbour: 0, resource: 'reed', amount: 10 })).toBeNull();
+  });
+});
+
+describe('trade totals', () => {
+  it('settle in whole coins, matching what the market shows', () => {
+    const s = createInitialState();
+    runTo(s, 15);
+    s.resources.coins = 500;
+    for (let i = 0; i < NEIGHBOURS.length; i++) {
+      const n = neighbourToday(s, i);
+      expect(Number.isInteger(tradeValue(s, n, 'wood', 'buy', 10))).toBe(true);
+      expect(Number.isInteger(tradeValue(s, n, 'wood', 'sell', 10))).toBe(true);
+    }
+    const n = neighbourToday(s, 0);
+    const cost = tradeValue(s, n, 'clay', 'buy', 10);
+    const coins = s.resources.coins;
+    expect(applyCommand(s, { type: 'trade', neighbour: 0, resource: 'clay', amount: 10 })).toBeNull();
+    expect(s.resources.coins).toBe(coins - cost);
+    const gain = tradeValue(s, n, 'clay', 'sell', 10);
+    expect(applyCommand(s, { type: 'trade', neighbour: 0, resource: 'clay', amount: -10 })).toBeNull();
+    expect(s.resources.coins).toBe(coins - cost + gain);
+  });
+
+  it('tracks how much more of a good a neighbour will trade today', () => {
+    const s = createInitialState();
+    runTo(s, 15);
+    s.resources.coins = 500;
+    expect(tradeLeft(s, 1, 'food')).toBe(40);
+    applyCommand(s, { type: 'trade', neighbour: 1, resource: 'food', amount: -10 });
+    expect(tradeLeft(s, 1, 'food')).toBe(30);
+    expect(tradeLeft(s, 0, 'food')).toBe(40);
   });
 });
