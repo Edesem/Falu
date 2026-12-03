@@ -14,7 +14,9 @@ export type Command =
   | { type: 'placeBuilding'; kind: BuildingKind; x: number; y: number; house?: HouseOptions }
   | { type: 'resolveDecision'; decisionId: number; accept: boolean }
   | { type: 'dismissSummary' }
-  | { type: 'setCozy'; cozy: boolean };
+  | { type: 'setCozy'; cozy: boolean }
+  | { type: 'setFeast'; amount: number }
+  | { type: 'dismissFestival' };
 
 function hasRoom(state: GameState, job: Job): boolean {
   return job === 'idle' || state.villagers.filter((v) => v.job === job).length < jobCapacity(state, job);
@@ -66,6 +68,12 @@ export function applyCommand(state: GameState, cmd: Command): string | null {
       return null;
     case 'setCozy':
       state.settings.cozy = cmd.cozy;
+      return null;
+    case 'setFeast':
+      state.festival.feast = Math.max(0, Math.min(Math.round(cmd.amount), Math.floor(state.resources.food)));
+      return null;
+    case 'dismissFestival':
+      state.festival.result = undefined;
       return null;
   }
 }
