@@ -24,10 +24,19 @@ export interface Family {
   color: string;
   /** The family's know-how in its trade (0..maxSkill); passed on to children. */
   tradeSkill: number;
+  joinedOnDay: number;
+  leftOnDay?: number;
   cold: boolean;
   hungry: boolean;
   /** Days in a row this family has been cold or hungry. */
   hardshipDays: number;
+}
+
+export interface LogEntry {
+  day: number;
+  text: string;
+  /** Marked moments that belong in the village chronicle. */
+  chronicle?: boolean;
 }
 
 export interface DayReport {
@@ -55,6 +64,8 @@ export interface GameState {
   buildings: Building[];
   nextId: number;
   rngSeed: number;
+  log: LogEntry[];
+  settings: { cozy: boolean };
   lastDay?: DayReport;
 }
 
@@ -75,6 +86,8 @@ export function createInitialState(seed = 1): GameState {
     buildings: [],
     nextId: 1,
     rngSeed: seed,
+    log: [],
+    settings: { cozy: false },
   };
   for (const f of start.families) {
     const family: Family = {
@@ -84,6 +97,7 @@ export function createInitialState(seed = 1): GameState {
       trade: f.trade as WorkJob[],
       color: f.color,
       tradeSkill: balance.work.foundingTradeSkill,
+      joinedOnDay: 0,
       cold: false,
       hungry: false,
       hardshipDays: 0,
@@ -120,4 +134,12 @@ export function familyOf(state: GameState, v: Villager): Family {
   const f = state.families.find((x) => x.id === v.familyId);
   if (!f) throw new Error(`Villager ${v.id} has no family ${v.familyId}`);
   return f;
+}
+
+export function activeFamilies(state: GameState): Family[] {
+  return state.families.filter((f) => f.leftOnDay === undefined);
+}
+
+export function addLog(state: GameState, text: string, chronicle = false): void {
+  state.log.push({ day: state.day, text, chronicle: chronicle || undefined });
 }
