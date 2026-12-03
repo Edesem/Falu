@@ -20,7 +20,8 @@ This is the MVP: one village, two years, families, winter and a harvest festival
   and the old pass away. The chronicle remembers every birth, wedding and death,
   and a family whose last member dies leaves an empty house. Orphaned children
   are taken in together by their mother's birth family (for brides who married
-  in) or by the family with the most room. Cozy mode keeps families from leaving,
+  in) or by the family with the most room. If theirs is the last family, they
+  carry on as the village: there is no game over. Cozy mode keeps families from leaving,
   but people still grow old and pass away.
 - **Harvest festival** (end of summer): needs a green, a musician and feast
   food. 100+ points lets one new family join, 180+ two.

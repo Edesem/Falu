@@ -712,3 +712,16 @@ describe('orphans with nowhere obvious to go', () => {
     expect(person(s, 'Sándor').familyId).not.toBe(lak.id);
   });
 });
+
+describe('the last family', () => {
+  it('orphans of the last family carry on as the village: there is no game over', () => {
+    const s = createInitialState();
+    const lak = fam(s, 'Lakatos');
+    for (const f of s.families) if (f.id !== lak.id) leave(s, f);
+    s.villagers = s.villagers.filter((v) => v.name === 'Sándor');
+    addVillager(s, 'Lakatos', 'Margit', 80, 'f');
+    deaths(s, always);
+    expect(person(s, 'Sándor').familyId).toBe(lak.id);
+    expect(lak.leftOnDay).toBeUndefined();
+  });
+});

@@ -245,6 +245,7 @@ function homesForOrphans(state: GameState, dying: Villager): Map<Villager, numbe
   const young = (x: Villager) => x.age < balance.comingOfAgeYears;
   if (young(dying) || !home.length || home.some((x) => !young(x))) return homes;
   const others = activeFamilies(state).filter((f) => f.id !== dying.familyId);
+  // With no other family left, the children carry on as the last of the village: no game over.
   if (!others.length) return homes;
   // Siblings stay together: with their mother's birth family if it is still here, else the family with most room.
   const room = roomByFamily(state);
@@ -252,7 +253,7 @@ function homesForOrphans(state: GameState, dying: Villager): Map<Villager, numbe
     const mother = find(state, c.motherId);
     return mother ? birthFamily(mother) : c.lineage?.[1];
   });
-  // Prefer a family with a house that fits them all. Children are never left alone: if no
+  // Prefer a family with a house that fits them all. Children are not left alone: if no
   // house fits, the roomiest one takes them, crowded; if none is housed, the biggest family.
   const housed = others.filter((f) => houseRoom(state, f.id) > 0);
   const fits = housed.filter((f) => (room.get(f.id) ?? 0) >= home.length);
