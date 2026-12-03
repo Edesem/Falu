@@ -1,0 +1,115 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+Falu is a browser village-building game set in Transylvania around 1800 (React 19 + three.js + Vite, TypeScript strict). See `README.md` for the gameplay rules.
+
+## Commands
+
+```bash
+npm install
+npm run dev                         # play in the browser (Vite)
+npm test                            # all unit tests once (Vitest)
+npx vitest run src/sim/winter.test.ts      # one test file
+npx vitest run -t "burns wood"             # tests whose name matches
+npm run lint                        # ESLint
+npm run typecheck                   # tsc --noEmit
+npm run build                       # typecheck + vite build
+```
+
+Tests sit next to the code (`src/**/*.test.ts(x)`). The default Vitest environment is `node`; React component tests start with `// @vitest-environment jsdom`. Vitest globals are on.
+
+## Architecture
+
+Three layers with a one-way dependency: `view/` and `ui/` depend on `sim/`; `sim/` depends on nothing UI-related.
+
+- **`src/sim/`: the simulation.** Plain TypeScript, no DOM or three.js, fully unit tested.
+  - `state.ts` defines `GameState` (a plain serializable object) and `createInitialState(seed, name)`.
+  - Player actions are a `Command` union in `commands.ts`. `applyCommand` mutates state in place and returns `null` on success or a human-readable refusal string, which the UI shows as a notice. A new player action = a new `Command` variant + a handler (usually in the feature module: `building.ts`, `market.ts`, `festival.ts`, `cultures.ts`…).
+  - `tick.ts` `advanceDay` is the daily pipeline: production → builder work → skills → heating/feeding → spoilage → storage cap → hardship → house assignment → day++, then season start (`seasons.ts`) and market opening. Order matters; `dailyDelta` mirrors it for the top bar forecast.
+  - `store.ts` `GameStore` owns the state and the clock: `elapse(ms)` converts real time into whole days by speed, and auto-pauses when a season summary appears or market day opens (`resumeSpeed` remembers the speed to return to). `save`/`load` use `save.ts` (versioned JSON in `localStorage`; add migrations in `deserialize`).
+  - Data, not code: every balance number lives in `balance.json`, the starting village in `start.json`, newcomer families and trades in `families.json`. Change numbers there rather than hard-coding them.
+  - Randomness goes through the seeded `rng.ts` so games are reproducible from a seed.
+- **`src/ui/`: React panels.** `App.tsx` creates the store, drives `store.elapse` from `requestAnimationFrame`, and lays out panels. `useGame()` (`useSyncExternalStore` on `store.version`) re-renders on any store change; panels read `store.state` and call `store.dispatch(cmd)`. Transient UI state (current build tool, selection, notice) lives in `uiState.tsx` context, not in the sim.
+- **`src/view/`: the three.js scene.** `VillageView.tsx` sets up renderer, lights, camera controls and pointer input (placement via `placementProblem` from the sim), and subscribes to the store to rebuild/animate. `ground.ts`, `buildings.ts`, `people.ts`, `nature.ts`, `effects.ts` build meshes procedurally from shared `materials.ts`/`noise.ts`; there are no image assets. `positions.ts` maps villagers to world positions using `store.dayFraction` for smooth motion between days.
+
+## Required workflow for every task
+
+Follow these steps for every task you are given (feature, fix or chore), in order. Do not skip a step. If a step cannot be done, say which step and why in your final report.
+
+### 1. Plan the work with the structured git workflow
+
+Invoke the `anthropic-skills:structured-git-workflow` skill with the task description. Use it for branch naming, logical commits in conventional-commit format, and the pull request.
+
+- Always start from the latest `origin/main`.
+
+#### Branch names
+
+Every branch name must describe the task. Never use a random or generated name (for example `claude/bold-thompson-qgwne0`).
+
+Format: `<type>/<issue-number>-<short-description>`, or `<type>/<short-description>` when there is no issue.
+
+- `<type>` is `feat`, `fix`, `chore`, `docs`, `refactor` or `test`.
+- `<short-description>` is 2–5 lowercase words joined by hyphens, naming what the task changes.
+
+Examples: `feat/42-dialect-region-labels`, `fix/village-search-accents`, `chore/update-maplibre`.
+
+The user permits this file to override any session-assigned branch name: create and push the task-named branch instead. If the environment refuses pushes to it, use the assigned branch and tell the user that the branch name could not follow this rule.
+
+### 2. Implement with test-driven development
+
+Invoke the `anthropic-skills:test-driven-development` skill and follow it for the implementation:
+
+1. Write a failing test in `tests/` for the behaviour you are adding or the bug you are fixing.
+2. Run `npm test` and confirm the new test fails for the expected reason.
+3. Write the minimum code to make it pass.
+4. Refactor while keeping the tests green.
+
+Before you open the PR, `npm run check` must pass. It runs what CI runs: the Prettier check, lint, the tests with the 80% coverage gate, typecheck and build.
+
+> Current repo state: tests are colocated as `src/**/*.test.ts(x)` (no `tests/` directory yet), and there is no `npm run check` script, Prettier config, coverage gate or CI workflow yet. Until those exist, put tests next to the code they cover and run `npm run lint && npm test && npm run build` instead, and say so in the report.
+
+### 3. Open the pull request
+
+Push the branch and open a PR against `main` as the structured git workflow describes.
+
+### 4. Review your own work
+
+Invoke the `code-review` skill at medium effort (`/code-review medium`) on the changes.
+
+Sort every finding into one of two groups:
+
+- **Related**: the finding is caused by, or is part of, the code this task changed or the problem this task is about.
+- **Unrelated**: the finding is about code or behaviour this task did not touch (a pre-existing problem).
+
+### 5. Fix related findings and review again
+
+For each related finding:
+
+1. Fix it, using TDD (add or update a test that catches it first, where practical).
+2. Commit and push the fix to the same PR.
+
+Then run `/code-review medium` again. Repeat steps 4–5 until the review reports no related findings. If the same finding keeps coming back after 3 rounds, stop and report it to the user instead of looping.
+
+### 6. File issues for unrelated findings
+
+For each unrelated finding, create a GitHub issue in this repository. Each issue must contain:
+
+- **Title**: short, specific description of the problem.
+- **Summary**: what is wrong.
+- **Location**: file paths and line numbers.
+- **How to reproduce / failure scenario**: concrete inputs or steps and the wrong result.
+- **Possible solutions**: one or more proposed fixes, with trade-offs.
+- **Found during**: a link to the PR whose review found it.
+
+Do not fix unrelated findings in the current PR. Check for an existing open issue first and do not file duplicates.
+
+### 7. Merge the PR
+
+When the review shows no related findings, all checks pass, and the issues for unrelated findings exist, merge the PR into `main` (squash merge). The user has authorised these merges in advance through this file.
+
+If merging or creating issues is blocked (for example by permissions), do not work around it. Report to the user what is left to do, with the PR link and the full text of any issues that could not be created.
+
+### 8. Report
+
+End with a short summary: the PR link, what changed, tests added, review rounds run, related findings fixed, and links to the issues filed.
