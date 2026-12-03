@@ -60,9 +60,14 @@ export function marketPrice(state: GameState, n: NeighbourToday, good: Good, sid
   return Math.round(price * 100) / 100;
 }
 
-/** Whole coins paid (buy) or received (sell) for trading `qty` of a good with this neighbour today. */
+/**
+ * Whole coins paid (buy) or received (sell) for trading `qty` of a good with this neighbour today.
+ * Rounded in the neighbour's favour, so splitting a trade into small lots never pays.
+ */
 export function tradeValue(state: GameState, n: NeighbourToday, good: Good, side: 'buy' | 'sell', qty: number): number {
-  return Math.round(marketPrice(state, n, good, side) * qty);
+  // Work in whole hundredths (prices carry two decimals) to avoid float error before rounding.
+  const hundredths = Math.round(marketPrice(state, n, good, side) * 100) * qty;
+  return side === 'buy' ? Math.ceil(hundredths / 100) : Math.floor(hundredths / 100);
 }
 
 /** How much more of a good neighbour `i` will trade today. */

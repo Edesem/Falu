@@ -24,7 +24,8 @@ export function MarketDay() {
         </p>
         {/* Always in the layout so a refusal does not push the neighbours down. */}
         <p className="notice market-notice" aria-live="polite">
-          {ui.notice}
+          {/* Keyed on the notice count so a repeated refusal is announced again. */}
+          <span key={ui.notices}>{ui.notice}</span>
         </p>
         <div className="neighbours">
           {NEIGHBOURS.map((_, i) => {

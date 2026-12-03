@@ -177,6 +177,18 @@ describe('trade totals', () => {
     expect(s.resources.coins).toBe(coins - cost + gain);
   });
 
+  it('never pays more for splitting a trade into single units', () => {
+    const s = createInitialState();
+    runTo(s, 15);
+    for (let i = 0; i < NEIGHBOURS.length; i++) {
+      const n = neighbourToday(s, i);
+      for (const g of ['food', 'wood', 'reed', 'clay', 'cloth'] as const) {
+        expect(10 * tradeValue(s, n, g, 'sell', 1)).toBeLessThanOrEqual(tradeValue(s, n, g, 'sell', 10));
+        expect(10 * tradeValue(s, n, g, 'buy', 1)).toBeGreaterThanOrEqual(tradeValue(s, n, g, 'buy', 10));
+      }
+    }
+  });
+
   it('tracks how much more of a good a neighbour will trade today', () => {
     const s = createInitialState();
     runTo(s, 15);
