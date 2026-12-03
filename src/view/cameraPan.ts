@@ -42,13 +42,26 @@ export function panStep(held: ReadonlySet<string>, forward: Ground, distance: nu
 export class HeldKeys {
   readonly codes = new Set<string>();
 
+  /** `blocked` is true while a dialog is up: the map behind it stays still. */
+  constructor(private readonly blocked: () => boolean = () => false) {}
+
+  /** The keys that should move the camera right now. */
+  pressed(): ReadonlySet<string> {
+    return this.blocked() ? new Set() : this.codes;
+  }
+
   handle(e: KeyboardEvent): void {
+    // macOS sends no keyup for a key released while Cmd is held, so let go of everything.
+    if (e.metaKey || e.code.startsWith('Meta')) {
+      this.clear();
+      return;
+    }
     if (!(e.code in PAN_KEYS)) return;
     if (e.type === 'keyup') {
       this.codes.delete(e.code);
       return;
     }
-    if (!isGameKey(e)) return;
+    if (!isGameKey(e) || this.blocked()) return;
     // Arrow keys would otherwise scroll the page.
     if (e.code.startsWith('Arrow')) e.preventDefault();
     this.codes.add(e.code);
@@ -73,4 +86,14 @@ const CLICK_SLOP = 5;
 
 export function isClick(down: { x: number; y: number }, up: { x: number; y: number }): boolean {
   return Math.hypot(up.x - down.x, up.y - down.y) <= CLICK_SLOP;
+}
+
+/** A left press on the map selects what is under it on release, unless it became a drag or a tool is in hand. */
+export function selectsOnRelease(
+  down: { x: number; y: number } | null,
+  up: { x: number; y: number },
+  button: number,
+  toolInHand: boolean,
+): boolean {
+  return button === 0 && !!down && !toolInHand && isClick(down, up);
 }

@@ -6,7 +6,7 @@ import { calendarOf, type Season } from '../sim/calendar';
 import { BUILDING_SPECS } from '../sim/map';
 import type { GameState } from '../sim/state';
 import { useUi, type Tool } from '../ui/uiState';
-import { HeldKeys, isClick, mouseButtonsFor, panStep } from './cameraPan';
+import { HeldKeys, mouseButtonsFor, panStep, selectsOnRelease } from './cameraPan';
 import { shouldPaint, type Tile } from './painting';
 import { useGame } from '../ui/useGame';
 import { villagerPosition } from './positions';
@@ -173,7 +173,7 @@ export function VillageView() {
     controls.dampingFactor = 0.12;
     controls.mouseButtons = mouseButtonsFor(false) as typeof controls.mouseButtons;
     // WASD and the arrow keys glide the camera over the ground while held.
-    const heldKeys = new HeldKeys();
+    const heldKeys = new HeldKeys(() => !!document.querySelector('.modal-backdrop'));
     const onPanKey = (e: KeyboardEvent) => heldKeys.handle(e);
     const onBlur = () => heldKeys.clear();
     window.addEventListener('keydown', onPanKey);
@@ -426,7 +426,7 @@ export function VillageView() {
       lastPainted = null;
       const down = pressedAt;
       pressedAt = null;
-      if (e.button === 0 && down && !uiRef.current.tool && isClick(down, { x: e.clientX, y: e.clientY })) selectAt(e);
+      if (selectsOnRelease(down, { x: e.clientX, y: e.clientY }, e.button, !!uiRef.current.tool)) selectAt(e);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -501,11 +501,12 @@ export function VillageView() {
       // Held pan keys: speed grows with zoom so the view moves at the same pace on screen.
       const dt = Math.min(0.1, t - lastFrame);
       lastFrame = t;
-      if (heldKeys.codes.size) {
+      const pressed = heldKeys.pressed();
+      if (pressed.size) {
         const look = controls.target.clone().sub(camera.position).setY(0);
         if (look.lengthSq() > 0) {
           look.normalize();
-          const step = panStep(heldKeys.codes, { x: look.x, z: look.z }, camera.position.distanceTo(controls.target) * 0.9 * dt);
+          const step = panStep(pressed, { x: look.x, z: look.z }, camera.position.distanceTo(controls.target) * 0.9 * dt);
           const move = new THREE.Vector3(step.x, 0, step.z);
           camera.position.add(move);
           controls.target.add(move);

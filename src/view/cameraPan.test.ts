@@ -1,4 +1,4 @@
-import { HeldKeys, isClick, mouseButtonsFor, panStep } from './cameraPan';
+import { HeldKeys, isClick, mouseButtonsFor, panStep, selectsOnRelease } from './cameraPan';
 
 const key = (type: 'keydown' | 'keyup', code: string, init: Partial<KeyboardEvent> = {}) =>
   ({ type, code, ctrlKey: false, metaKey: false, altKey: false, target: null, preventDefault() {}, ...init }) as KeyboardEvent;
@@ -63,5 +63,35 @@ describe('camera panning', () => {
   it('a press and release in nearly the same place is a click, a longer move is a drag', () => {
     expect(isClick({ x: 10, y: 10 }, { x: 12, y: 13 })).toBe(true);
     expect(isClick({ x: 10, y: 10 }, { x: 30, y: 10 })).toBe(false);
+  });
+
+  it('forgets held keys when Cmd is involved, since macOS sends no keyup for keys released under Cmd', () => {
+    const held = new HeldKeys();
+    held.handle(key('keydown', 'KeyW'));
+    held.handle(key('keydown', 'MetaLeft', { metaKey: true }));
+    expect(held.codes.size).toBe(0);
+    held.handle(key('keydown', 'KeyW'));
+    held.handle(key('keyup', 'MetaLeft'));
+    expect(held.codes.size).toBe(0);
+  });
+
+  it('does not pan while a dialog is open', () => {
+    let dialog = false;
+    const held = new HeldKeys(() => dialog);
+    held.handle(key('keydown', 'KeyW'));
+    dialog = true;
+    expect(held.pressed().size).toBe(0);
+    held.handle(key('keydown', 'KeyD'));
+    dialog = false;
+    expect([...held.pressed()]).toEqual(['KeyW']);
+  });
+
+  it('selects on releasing a left click without a tool, never after a drag or with a tool', () => {
+    const at = { x: 100, y: 100 };
+    expect(selectsOnRelease(at, { x: 102, y: 101 }, 0, false)).toBe(true);
+    expect(selectsOnRelease(at, { x: 160, y: 100 }, 0, false)).toBe(false);
+    expect(selectsOnRelease(at, at, 0, true)).toBe(false);
+    expect(selectsOnRelease(at, at, 2, false)).toBe(false);
+    expect(selectsOnRelease(null, at, 0, false)).toBe(false);
   });
 });
