@@ -29,7 +29,7 @@ export interface NeighbourToday extends Neighbour {
 export interface MarketState {
   open: boolean;
   day: number;
-  neighbours: { surplus: string; wants: string }[];
+  neighbours: { surplus: string; wants: string; traded: Partial<Record<Good, number>> }[];
 }
 
 function cultureBonus(state: GameState, n: Neighbour): number {
@@ -62,7 +62,7 @@ export function marketPrice(state: GameState, n: NeighbourToday, good: Good, sid
 
 export function neighbourToday(state: GameState, i: number): NeighbourToday {
   const today = state.market?.neighbours[i] ?? { surplus: '', wants: '' };
-  return { ...NEIGHBOURS[i], ...today };
+  return { ...NEIGHBOURS[i], surplus: today.surplus, wants: today.wants };
 }
 
 export function openMarket(state: GameState): void {
@@ -73,7 +73,7 @@ export function openMarket(state: GameState): void {
     neighbours: NEIGHBOURS.map(() => {
       const surplus = goods[Math.floor(nextRandom(state) * goods.length)];
       const rest = goods.filter((g) => g !== surplus);
-      return { surplus, wants: rest[Math.floor(nextRandom(state) * rest.length)] };
+      return { surplus, wants: rest[Math.floor(nextRandom(state) * rest.length)], traded: {} };
     }),
   };
 }
@@ -86,17 +86,21 @@ export function trade(state: GameState, i: number, good: Good, amount: number): 
   if (!GOODS.includes(good)) return `${good} cannot be traded`;
   const n = neighbourToday(state, i);
   const r = good as Resource;
+  const traded = state.market.neighbours[i].traded;
+  if ((traded[good] ?? 0) + Math.abs(amount) > M.limitPerGood) return `They will trade no more ${good} today`;
   if (amount > 0) {
     const cost = marketPrice(state, n, good, 'buy') * amount;
     if (state.resources.coins + 1e-9 < cost) return 'Not enough coins';
     if (state.resources[r] + amount > storageCap(state)) return 'Not enough room in the stores';
     state.resources.coins -= cost;
     state.resources[r] += amount;
+    traded[good] = (traded[good] ?? 0) + amount;
   } else {
     const qty = -amount;
     if (state.resources[r] + 1e-9 < qty) return `Not enough ${good} to sell`;
     state.resources[r] -= qty;
     state.resources.coins += marketPrice(state, n, good, 'sell') * qty;
+    traded[good] = (traded[good] ?? 0) + qty;
   }
   return null;
 }
