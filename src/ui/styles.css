@@ -46,6 +46,7 @@ h2 { font-size: 15px; margin: 0 0 8px; }
 .inspector p { margin: 4px 0; }
 .skills { margin: 4px 0 0; padding-left: 18px; }
 
+.cozy { font-size: 13px; }
 .modal-backdrop { position: fixed; inset: 0; background: rgba(30, 22, 12, 0.45); display: grid; place-items: center; z-index: 10; }
 .modal { background: #fffaf0; border-radius: 8px; padding: 18px 22px; max-width: 460px; box-shadow: 0 10px 40px rgba(0,0,0,0.3); }
 .modal h2 { font-size: 20px; }
@@ -57,3 +58,8 @@ h2 { font-size: 15px; margin: 0 0 8px; }
 .log li.chronicle { border-left: 3px solid #8b5a2b; padding-left: 6px; }
 button.small { font-size: 11px; padding: 0 5px; }
 .muted { color: #8a7d68; }
+.mood { font-size: 12px; margin: 2px 0; }
+.mood-content { color: #3d7a2f; }
+.mood-worried { color: #b0761a; }
+.mood-leaving { color: #b8322a; font-weight: bold; }
+.family.left { opacity: 0.5; }

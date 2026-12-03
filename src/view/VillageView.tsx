@@ -39,6 +39,12 @@ function toolProblem(state: GameState, tool: Tool, x: number, y: number): boolea
   return !t || t.terrain !== 'meadow' || !!t.street || t.plotId !== undefined || t.buildingId !== undefined;
 }
 
+function warningIcon(color: string, offset: number): THREE.Object3D {
+  const icon = new THREE.Mesh(new THREE.OctahedronGeometry(0.14), new THREE.MeshBasicMaterial({ color }));
+  icon.position.set(offset, 1.35, 0);
+  return icon;
+}
+
 function buildingMesh(b: Building, season: Season, familyColor?: string): THREE.Object3D {
   const g = new THREE.Group();
   g.position.set(b.x + b.w / 2, 0, b.y + b.h / 2);
@@ -200,7 +206,10 @@ export function VillageView() {
       dynamic.clear();
       for (const b of s.buildings) {
         const fam = s.families.find((f) => f.id === b.familyId);
-        dynamic.add(buildingMesh(b, season, fam?.color));
+        const mesh = buildingMesh(b, season, fam?.color);
+        if (fam?.cold) mesh.add(warningIcon('#3aa0ff', -0.18));
+        if (fam?.hungry) mesh.add(warningIcon('#ff8a1f', 0.18));
+        dynamic.add(mesh);
       }
 
       const alive = new Set(s.villagers.map((v) => v.id));

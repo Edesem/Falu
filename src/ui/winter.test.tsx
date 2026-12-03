@@ -6,6 +6,8 @@ import { GameProvider } from './useGame';
 import { SeasonSummary } from './SeasonSummary';
 import { Decisions } from './Decisions';
 import { VillageLog } from './VillageLog';
+import { FamilyRoster } from './FamilyRoster';
+import { TopBar } from './TopBar';
 
 afterEach(cleanup);
 
@@ -56,5 +58,25 @@ describe('VillageLog', () => {
     store.state.log.push({ day: 3, text: 'The Halász family caught enough fish for the winter.' });
     renderWith(<VillageLog />, store);
     expect(screen.getByText(/caught enough fish/)).toBeTruthy();
+  });
+});
+
+describe('FamilyRoster moods', () => {
+  it('shows each family’s mood and greys out families who left', () => {
+    const store = new GameStore();
+    const f = store.state.families[0];
+    f.leftOnDay = 200;
+    store.state.villagers = store.state.villagers.filter((v) => v.familyId !== f.id);
+    renderWith(<FamilyRoster />, store);
+    expect(screen.getByText(/Left in Year 2, autumn, for a neighbouring village/)).toBeTruthy();
+    expect(screen.getAllByText(/content/).length).toBeGreaterThan(0);
+  });
+});
+
+describe('Cozy setting', () => {
+  it('can be switched on from the top bar', () => {
+    const store = renderWith(<TopBar />);
+    fireEvent.click(screen.getByLabelText('Cozy'));
+    expect(store.state.settings.cozy).toBe(true);
   });
 });
