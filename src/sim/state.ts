@@ -106,6 +106,8 @@ export interface GameState {
   seasonStartPeople: number;
   lastDay?: DayReport;
   festival: FestivalState;
+  identity?: Culture;
+  market?: import('./market').MarketState;
 }
 
 export function ageGroupOf(v: { age: number }): AgeGroup {

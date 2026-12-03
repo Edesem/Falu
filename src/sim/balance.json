@@ -260,5 +260,47 @@
     "twoFamilies": 180,
     "poorBelow": 50
   },
-  "newcomerWaitDays": 30
+  "newcomerWaitDays": 30,
+  "cultures": {
+    "identityShare": 0.6,
+    "saxonFamiliesForPerks": 2,
+    "saxonBuildDiscount": 0.15,
+    "romaBrickClayDiscount": 0.3
+  },
+  "market": {
+    "dayOfSeason": 16,
+    "prices": {
+      "food": {
+        "buy": 1,
+        "sell": 0.6
+      },
+      "wood": {
+        "buy": 1.2,
+        "sell": 0.8
+      },
+      "reed": {
+        "buy": 1,
+        "sell": 0.6
+      },
+      "clay": {
+        "buy": 1,
+        "sell": 0.6
+      },
+      "cloth": {
+        "buy": 9,
+        "sell": 6
+      }
+    },
+    "cultureMatch": 0.15,
+    "saxonClothBonus": 0.2,
+    "surplusFactor": 0.8,
+    "wantsFactor": 1.25,
+    "festivalBonus": 0.1,
+    "goods": [
+      "food",
+      "wood",
+      "reed",
+      "clay"
+    ]
+  }
 }
