@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { saveAudioSettings, type AudioEngine, type AudioSettings } from '../audio/engine';
 import { soundEventsBetween, takeSnapshot } from '../audio/events';
 import { calendarOf } from '../sim/calendar';
@@ -42,7 +42,7 @@ const PUMP_MS = 200;
 export function useGameSounds(): void {
   const store = useGame();
   const audio = useAudio()?.audio;
-  const { notice } = useUi();
+  const { notices } = useUi();
 
   useEffect(() => {
     if (!audio) return;
@@ -70,7 +70,9 @@ export function useGameSounds(): void {
     };
   }, [store, audio]);
 
+  const heard = useRef(notices);
   useEffect(() => {
-    if (audio && notice) audio.play('refused');
-  }, [audio, notice]);
+    if (audio && notices !== heard.current) audio.play('refused');
+    heard.current = notices;
+  }, [audio, notices]);
 }

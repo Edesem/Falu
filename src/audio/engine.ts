@@ -29,8 +29,13 @@ export function saveAudioSettings(settings: AudioSettings, storage: KeyValueStor
 
 const MUSIC_VOLUME = 0.22;
 const SFX_VOLUME = 0.5;
-/** How far ahead of the clock music is scheduled, in seconds. */
-const LOOKAHEAD = 0.6;
+/**
+ * How far ahead of the clock music is scheduled, in seconds. Longer than the
+ * once-a-second timer browsers allow background tabs, so music keeps time there.
+ */
+const LOOKAHEAD = 1.5;
+/** Notes this late mean the tab was asleep: skip them and start afresh. */
+const STALL = 3;
 /** Silence between one tune and the next, in bars. */
 const REST_BARS = 1;
 
@@ -110,7 +115,7 @@ export class AudioEngine {
     if (!ctx || !this.settings.music || !this.season) return;
     const horizon = ctx.currentTime + LOOKAHEAD;
     // After a stall (a hidden tab), drop what was missed and start a fresh tune.
-    if (this.queue.length > 0 && this.queue[0].at < ctx.currentTime - LOOKAHEAD) this.queue = [];
+    if (this.queue.length > 0 && this.queue[0].at < ctx.currentTime - STALL) this.queue = [];
     if (this.queue.length === 0) this.queueTune(ctx.currentTime + 0.1);
     while (this.queue.length > 0 && this.queue[0].at < horizon) {
       const next = this.queue.shift()!;

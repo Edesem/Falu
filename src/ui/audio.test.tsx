@@ -66,6 +66,14 @@ describe('game sounds', () => {
     expect(log.played).toEqual(['refused']);
   });
 
+  it('plays the refusal sound every time, even for the same refusal twice', () => {
+    const { audio, log } = recorder();
+    renderWith(<SoundsProbe />, audio);
+    act(() => notify('Streets need free open land'));
+    act(() => notify('Streets need free open land'));
+    expect(log.played).toEqual(['refused', 'refused']);
+  });
+
   it('follows the season for the music', () => {
     const { audio, log } = recorder();
     const store = renderWith(<SoundsProbe />, audio);

@@ -18,7 +18,7 @@ class FakeContext {
   state = 'suspended';
   destination = new FakeNode();
   sampleRate = 8000;
-  started: { kind: string; at: number; freq?: number }[] = [];
+  started: { kind: string; at: number; freq?: number; now?: number }[] = [];
   resume() { this.state = 'running'; return Promise.resolve(); }
   createGain() { return Object.assign(new FakeNode(), { gain: new FakeParam() }); }
   createBiquadFilter() {
@@ -29,7 +29,7 @@ class FakeContext {
       type: 'sine',
       frequency: new FakeParam(),
       detune: new FakeParam(),
-      start: (at = 0) => this.started.push({ kind: 'osc', at, freq: osc.frequency.value }),
+      start: (at = 0) => this.started.push({ kind: 'osc', at, freq: osc.frequency.value, now: this.currentTime }),
       stop: () => {},
     });
     return osc;
@@ -104,7 +104,7 @@ describe('audio engine', () => {
     engine.pump();
     const first = ctx().started.length;
     expect(first).toBeGreaterThan(0);
-    for (const s of ctx().started) expect(s.at).toBeLessThan(ctx().currentTime + 1);
+    for (const s of ctx().started) expect(s.at).toBeLessThan(ctx().currentTime + 2);
     ctx().currentTime += 2;
     engine.pump();
     expect(ctx().started.length).toBeGreaterThan(first);
@@ -123,6 +123,18 @@ describe('audio engine', () => {
     // A fresh tune: only the first beat or so lands right now, not a pile-up of old notes.
     const now = late.filter((s) => s.at <= 30.01);
     expect(now.length).toBe(0);
+  });
+
+  it('keeps time when a background tab only lets it run once a second', () => {
+    const { engine, ctx } = setup({ music: true, sfx: false });
+    engine.unlock();
+    engine.setSeason('summer');
+    for (let s = 0; s <= 10; s++) {
+      ctx().currentTime = s;
+      engine.pump();
+    }
+    const late = ctx().started.filter((n) => n.at < n.now! + 0.001 && n.now! > 0);
+    expect(late).toEqual([]);
   });
 
   it('schedules nothing while music is off, and resumes when turned back on', () => {

@@ -15,6 +15,8 @@ interface UiState {
   select: (s: Selection) => void;
   notice: string | null;
   notify: (msg: string | null) => void;
+  /** Goes up with every message, even one repeated word for word. */
+  notices: number;
 }
 
 const UiContext = createContext<UiState | null>(null);
@@ -22,9 +24,14 @@ const UiContext = createContext<UiState | null>(null);
 export function UiProvider({ children }: { children: ReactNode }) {
   const [tool, setTool] = useState<Tool | null>(null);
   const [selection, select] = useState<Selection>(null);
-  const [notice, notify] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [notices, setNotices] = useState(0);
+  const notify = (msg: string | null) => {
+    setNotice(msg);
+    if (msg) setNotices((n) => n + 1);
+  };
   return (
-    <UiContext.Provider value={{ tool, setTool, selection, select, notice, notify }}>{children}</UiContext.Provider>
+    <UiContext.Provider value={{ tool, setTool, selection, select, notice, notify, notices }}>{children}</UiContext.Provider>
   );
 }
 
