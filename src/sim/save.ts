@@ -18,6 +18,8 @@ export function deserialize(json: string): GameState {
   state.location ??= villageLocation(1);
   // Version 1 saves come from before marriages: each family's first two members are its couple.
   if (data.version === 1) {
+    // Departures before this version were already told in their season.
+    for (const f of state.families) if (f.leftOnDay !== undefined && f.leftOnDay < state.day) f.departureTold = true;
     for (const f of activeFamilies(state)) marryFoundingCouple(state, f.id);
   }
   return state;

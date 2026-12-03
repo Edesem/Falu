@@ -540,3 +540,46 @@ describe('round nine', () => {
     expect(nameOfSex(['Anna'], 'm', () => 0)).toBe('Anna');
   });
 });
+
+describe('round ten', () => {
+  it('orphaned children are taken in by their mother’s birth family', () => {
+    const s = createInitialState();
+    const lak = fam(s, 'Lakatos');
+    const pad = fam(s, 'Pădurariu');
+    s.villagers = s.villagers.filter((v) => v.familyId !== lak.id || v.name === 'Sándor');
+    const gran = addVillager(s, 'Lakatos', 'Margit', 80, 'f');
+    gran.bornInto = pad.id;
+    const boy = person(s, 'Sándor');
+    boy.motherId = gran.id; // mother's birth family: Pădurariu
+    deaths(s, always);
+    expect(boy.familyId).toBe(pad.id);
+    expect(lak.lineEnded).toBe(true);
+    expect(s.log.some((e) => e.chronicle && /took in/.test(e.text))).toBe(true);
+  });
+
+  it('every departure gets told in a season summary, one per season', () => {
+    const s = createInitialState();
+    s.day = 100;
+    leave(s, fam(s, 'Lakatos'));
+    leave(s, fam(s, 'Pădurariu'));
+    const told: string[] = [];
+    for (const day of [120, 150]) {
+      s.day = day;
+      startSeason(s);
+      told.push(s.summary!.story);
+    }
+    expect(told.join(' ')).toMatch(/Lakatos/);
+    expect(told.join(' ')).toMatch(/Pădurariu/);
+  });
+
+  it('a baby’s second kin line is always its mother’s birth family', () => {
+    const s = createInitialState();
+    const pad = fam(s, 'Pădurariu');
+    const ion = person(s, 'Ion');
+    ion.lineage = [pad.id, 77]; // Ion's mother was born in family 77
+    for (const v of s.villagers) if (v.name !== 'Maria' && sexOf(v) === 'f') v.age = 50;
+    births(s, always);
+    const baby = s.villagers.find((v) => v.age === 0)!;
+    expect(baby.lineage!.slice(0, 2)).toEqual([pad.id, pad.id]); // Maria is a founding wife of Pădurariu
+  });
+});

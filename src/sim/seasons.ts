@@ -41,7 +41,7 @@ function familyStory(state: GameState): string {
   const fams = state.families;
   const seasonIndex = Math.floor(state.day / balance.daysPerSeason);
   const recentLeaver = fams.find(
-    (f) => f.leftOnDay !== undefined && !f.departureTold && state.day - f.leftOnDay! <= balance.daysPerSeason,
+    (f) => f.leftOnDay !== undefined && !f.departureTold,
   );
   if (recentLeaver) recentLeaver.departureTold = true;
   if (recentLeaver?.lineEnded) return `${capitalise(familyName(recentLeaver))} line has ended. Their neighbours still talk about them.`;

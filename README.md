@@ -18,7 +18,9 @@ This is the MVP: one village, two years, families, winter and a harvest festival
 - **Life**: young people court at the winter spinning evenings and marry in
   spring; the bride joins the groom's family. Married women may have babies,
   and the old pass away. The chronicle remembers every birth, wedding and death,
-  and a family whose last member dies leaves an empty house.
+  and a family whose last member dies leaves an empty house. Orphaned children
+  are taken in by their mother's family. Cozy mode keeps families from leaving,
+  but people still grow old and pass away.
 - **Harvest festival** (end of summer): needs a green, a musician and feast
   food. 100+ points lets one new family join, 180+ two.
 - **Market day** (mid-season): trade with a Hungarian village, a Romanian

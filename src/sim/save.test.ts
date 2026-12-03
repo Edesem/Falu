@@ -63,3 +63,14 @@ describe('save and load', () => {
     expect(() => deserialize('not json')).toThrow();
   });
 });
+
+describe('old departures', () => {
+  it('a version 1 save does not retell departures from long ago', () => {
+    const s = createInitialState(3);
+    const f = s.families[0];
+    f.leftOnDay = 0;
+    s.day = 400;
+    const loaded = deserialize(JSON.stringify({ format: 'falu-save', version: 1, state: s }));
+    expect(loaded.families[0].departureTold).toBe(true);
+  });
+});

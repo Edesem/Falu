@@ -1,8 +1,8 @@
-import { jobCapacity, markPlot, placeBuilding, placeStreet } from './building';
+import { markPlot, placeBuilding, placeStreet } from './building';
 import { claimIdentity } from './cultures';
 import { chooseNewcomers } from './festival';
 import { trade, type Good } from './market';
-import { canWork, isInFamilyTrade, joinFamilyTrade } from './jobs';
+import { canWork, hasRoomFor, isInFamilyTrade, joinFamilyTrade } from './jobs';
 import type { BuildingKind, HouseOptions } from './map';
 import { fullName } from './names';
 import balance from './balance.json';
@@ -24,10 +24,6 @@ export type Command =
   | { type: 'trade'; neighbour: number; resource: Good; amount: number }
   | { type: 'closeMarket' };
 
-function hasRoom(state: GameState, job: Job): boolean {
-  return job === 'idle' || state.villagers.filter((v) => v.job === job).length < jobCapacity(state, job);
-}
-
 const GROUP_ORDER = { adult: 0, elder: 1, child: 2 } as const;
 
 function pickForJob(state: GameState, job: WorkJob): Villager | undefined {
@@ -47,7 +43,7 @@ function pickToRelease(state: GameState, job: WorkJob): Villager | undefined {
 export function applyCommand(state: GameState, cmd: Command): string | null {
   switch (cmd.type) {
     case 'changeJobCount': {
-      if (cmd.delta > 0 && !hasRoom(state, cmd.job)) return 'No free places for this job — build more';
+      if (cmd.delta > 0 && !hasRoomFor(state, cmd.job)) return 'No free places for this job — build more';
       const v = cmd.delta > 0 ? pickForJob(state, cmd.job) : pickToRelease(state, cmd.job);
       if (!v) return cmd.delta > 0 ? 'Nobody free to take this job' : null;
       v.job = cmd.delta > 0 ? cmd.job : 'idle';
@@ -57,7 +53,7 @@ export function applyCommand(state: GameState, cmd: Command): string | null {
       const v = state.villagers.find((x) => x.id === cmd.villagerId);
       if (!v) return 'No such villager';
       if (cmd.job !== 'idle' && !canWork(v)) return 'Too young to work';
-      if (v.job !== cmd.job && !hasRoom(state, cmd.job)) return 'No free places for this job — build more';
+      if (v.job !== cmd.job && !hasRoomFor(state, cmd.job)) return 'No free places for this job — build more';
       v.job = cmd.job;
       return null;
     }
@@ -100,7 +96,7 @@ function resolveDecision(state: GameState, id: number, accept: boolean): string 
   const v = state.villagers.find((x) => x.id === d.villagerId);
   if (!v) return null;
   if (accept) {
-    v.job = hasRoom(state, d.wish) ? d.wish : 'idle';
+    v.job = hasRoomFor(state, d.wish) ? d.wish : 'idle';
     addLog(state, `${fullName(state, v)} sets out to become a ${d.wish.replace(/([A-Z])/g, ' $1').toLowerCase()}.`);
   } else {
     joinFamilyTrade(state, v);

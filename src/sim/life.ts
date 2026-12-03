@@ -50,9 +50,10 @@ function kinLines(v: Villager): number[] {
  */
 function grandparentLines(state: GameState, familyId: number, mother: Villager): number[] {
   const father = find(state, mother.spouseId);
+  // Slot 0 is the baby's own line and slot 1 its mother's birth family; grandparents follow.
   const lines = [familyId, birthFamily(mother), ...kinLines(mother).slice(0, 2)];
   if (father) lines.push(...kinLines(father).slice(0, 2));
-  return [...new Set(lines)];
+  return lines;
 }
 
 /**
@@ -135,6 +136,8 @@ export function courtship(state: GameState, rand: Rand = () => nextRandom(state)
 
 /** Spring: courting couples marry, and the bride moves into the groom’s family. */
 export function weddings(state: GameState): void {
+  // Promised brides are already counted in their groom's family, so the room map holds through the weddings.
+  const room = roomByFamily(state);
   for (const man of state.villagers.filter((v) => sexOf(v) === 'm' && v.betrothedId !== undefined)) {
     const woman = find(state, man.betrothedId);
     if (!woman) {
@@ -142,7 +145,7 @@ export function weddings(state: GameState): void {
       continue;
     }
     // Her place is already counted in his family's room; she waits if it is over-full or she is needed at home.
-    if ((roomByFamily(state).get(man.familyId) ?? 0) < 0 || !canLeaveHome(state, woman)) {
+    if ((room.get(man.familyId) ?? 0) < 0 || !canLeaveHome(state, woman)) {
       // They wait for room in his house, but not for ever.
       // Courtship starts in winter, one season before the first spring.
       const year = balance.daysPerSeason * 4;
@@ -208,10 +211,39 @@ export function deaths(state: GameState, rand: Rand = () => nextRandom(state)): 
     if (chance === 0 || rand() >= chance) continue;
     const fam = familyOf(state, v);
     addLog(state, `${fullName(state, v)} passed away, aged ${v.age}.`, true);
+    const newHomes = homesForOrphans(state, v);
     state.villagers = state.villagers.filter((x) => x !== v);
     forgetPartners(state);
+    for (const [child, familyId] of newHomes) {
+      child.familyId = familyId;
+      addLog(state, `${capitalise(familyName(familyOf(state, child)))} took in young ${child.name}.`, true);
+    }
     if (!state.villagers.some((x) => x.familyId === fam.id)) endFamilyLine(state, fam.id);
   }
+}
+
+/**
+ * When the last grown-up of a family dies, each young child goes to their mother's
+ * birth family, or else to the family with the most room.
+ */
+function homesForOrphans(state: GameState, dying: Villager): Map<Villager, number> {
+  const homes = new Map<Villager, number>();
+  const home = state.villagers.filter((x) => x.familyId === dying.familyId && x !== dying);
+  const young = (x: Villager) => x.age < balance.comingOfAgeYears;
+  if (young(dying) || !home.length || home.some((x) => !young(x))) return homes;
+  const others = activeFamilies(state).filter((f) => f.id !== dying.familyId);
+  if (!others.length) return homes;
+  const room = roomByFamily(state);
+  for (const child of home) {
+    const mother = find(state, child.motherId);
+    const motherLine = mother ? birthFamily(mother) : child.lineage?.[1];
+    const target =
+      others.find((f) => f.id === motherLine) ??
+      [...others].sort((a, b) => (room.get(b.id) ?? 0) - (room.get(a.id) ?? 0) || a.id - b.id)[0];
+    homes.set(child, target.id);
+    room.set(target.id, (room.get(target.id) ?? 0) - 1);
+  }
+  return homes;
 }
 
 /** Clears marriages and courtships with people who are no longer in the village. */
