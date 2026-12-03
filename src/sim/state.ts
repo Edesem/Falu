@@ -1,6 +1,7 @@
 import balance from './balance.json';
 import start from './start.json';
 import { addBuilding, markPlot, placeStreet } from './building';
+import { createRng } from './rng';
 import { generateMap, type Building, type GameMap, type Plot } from './map';
 
 export const RESOURCES = ['food', 'wood', 'reed', 'clay', 'coins', 'cloth'] as const;
@@ -89,6 +90,9 @@ export interface Villager {
 }
 
 export interface GameState {
+  villageName: string;
+  /** A generated spot blending two neighbouring regions; never a real village. */
+  location: string;
   day: number;
   resources: Resources;
   families: Family[];
@@ -116,8 +120,17 @@ export function ageGroupOf(v: { age: number }): AgeGroup {
   return 'adult';
 }
 
-export function createInitialState(seed = 1): GameState {
+/** Where the village lies, from the game's seed: "Between X and Y". */
+export function villageLocation(seed: number): string {
+  const pairs = start.regionPairs;
+  const [a, b] = pairs[Math.floor(createRng(seed + 101)() * pairs.length)];
+  return `Between ${a} and ${b}`;
+}
+
+export function createInitialState(seed = 1, villageName = start.defaultVillageName): GameState {
   const state: GameState = {
+    villageName,
+    location: villageLocation(seed),
     day: 0,
     resources: { ...start.resources },
     families: [],

@@ -42,3 +42,15 @@ describe('ageGroupOf', () => {
     expect(ageGroupOf({ age: 60 })).toBe('elder');
   });
 });
+
+describe('village name and location', () => {
+  it('uses the name you give it', () => {
+    expect(createInitialState(1, 'Fenyves').villageName).toBe('Fenyves');
+  });
+
+  it('is placed at a generated spot between two neighbouring regions', () => {
+    const s = createInitialState(4);
+    expect(s.location).toMatch(/^Between \S+ and \S+$/);
+    expect(createInitialState(4).location).toBe(s.location);
+  });
+});

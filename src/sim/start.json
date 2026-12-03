@@ -141,5 +141,28 @@
       7,
       13
     ]
-  }
+  },
+  "defaultVillageName": "Újfalu",
+  "regionPairs": [
+    [
+      "Kalotaszeg",
+      "Mezőség"
+    ],
+    [
+      "Mezőség",
+      "Székelyföld"
+    ],
+    [
+      "Szilágyság",
+      "Kalotaszeg"
+    ],
+    [
+      "Mezőség",
+      "Szilágyság"
+    ],
+    [
+      "Székelyföld",
+      "Barcaság"
+    ]
+  ]
 }
