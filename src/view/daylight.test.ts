@@ -21,6 +21,14 @@ describe('day and night', () => {
     expect(daylight(timeOfDay(4, 0.75), 'summer').night).toBe(1);
   });
 
+  it('starts every game day in daylight in every season, so paused screens are never dark', () => {
+    for (const season of ['spring', 'summer', 'autumn', 'winter'] as const) {
+      const d = daylight(timeOfDay(10, 0), season);
+      expect(d.night).toBe(0);
+      expect(d.sun).toBeGreaterThan(0.3);
+    }
+  });
+
   it('turns the sky with the game clock, faster at fast speed', () => {
     const normal = new GameStore();
     const fast = new GameStore();

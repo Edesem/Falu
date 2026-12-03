@@ -2,10 +2,11 @@ import type { Season } from '../sim/calendar';
 import { LOOKS } from './looks';
 
 /**
- * The hour each game day begins: dawn. One game day is one full turn of day and night, so the
- * sky follows the game clock and turns faster at fast speed and stops when paused.
+ * The hour each game day begins: morning, after sunrise in every season, so the moments the game
+ * pauses itself (always at the start of a day) are in daylight. One game day is one full turn
+ * of day and night, so the sky follows the game clock: faster at fast speed, still when paused.
  */
-export const DAY_START_HOUR = 6;
+export const DAY_START_HOUR = 8;
 
 /** Sunrise and sunset hours per season, centred on noon. */
 const DAY_HOURS: Record<Season, [number, number]> = {
