@@ -23,4 +23,14 @@ describe('SeasonSummary', () => {
     expect(store.speed).toBe('normal');
     expect(screen.queryByRole('dialog')).toBeNull();
   });
+
+  it('continues at the speed the game had before the season ended', () => {
+    const store = new GameStore();
+    store.setSpeed('fast');
+    while (!store.state.summary) store.elapse(1000);
+    expect(store.speed).toBe('paused');
+    renderWith(<SeasonSummary />, store);
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(store.speed).toBe('fast');
+  });
 });
