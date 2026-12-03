@@ -31,3 +31,6 @@ h2 { font-size: 15px; margin: 0 0 8px; }
 .family-head { margin-bottom: 2px; }
 .family ul { margin: 0; padding-left: 18px; }
 .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; }
+
+.view { position: absolute; inset: 0; }
+.view canvas { display: block; }
