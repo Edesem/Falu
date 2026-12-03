@@ -1,0 +1,72 @@
+// @vitest-environment jsdom
+import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { GameStore } from '../sim/store';
+import { advanceDay } from '../sim/tick';
+import { GameProvider } from './useGame';
+import { SeasonSummary } from './SeasonSummary';
+import { Decisions } from './Decisions';
+import { VillageLog } from './VillageLog';
+import { FamilyRoster } from './FamilyRoster';
+import { TopBar } from './TopBar';
+
+afterEach(cleanup);
+
+function renderWith(ui: React.ReactNode, store = new GameStore()) {
+  render(<GameProvider store={store}>{ui}</GameProvider>);
+  return store;
+}
+
+describe('SeasonSummary', () => {
+  it('shows at a season change and continues the game when closed', () => {
+    const store = new GameStore();
+    for (let i = 0; i < 30; i++) advanceDay(store.state);
+    renderWith(<SeasonSummary />, store);
+    expect(screen.getByRole('dialog').textContent).toMatch(/Summer, Year 1/);
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(store.state.summary).toBeUndefined();
+    expect(store.speed).toBe('normal');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+describe('Decisions', () => {
+  it('asks about a child’s wish and resolves it', () => {
+    const store = new GameStore();
+    const v = store.state.villagers.find((x) => x.name === 'Márton')!;
+    v.age = 15;
+    store.state.decisions.push({ id: 99, type: 'comingOfAge', villagerId: v.id, wish: 'fisher' });
+    renderWith(<Decisions />, store);
+    expect(screen.getByText(/Szántó Márton wants to become a fisher/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Let them' }));
+    expect(v.job).toBe('fisher');
+  });
+});
+
+describe('VillageLog', () => {
+  it('shows recent messages', () => {
+    const store = new GameStore();
+    store.state.log.push({ day: 3, text: 'The Halász family caught enough fish for the winter.' });
+    renderWith(<VillageLog />, store);
+    expect(screen.getByText(/caught enough fish/)).toBeTruthy();
+  });
+});
+
+describe('FamilyRoster moods', () => {
+  it('shows each family’s mood and greys out families who left', () => {
+    const store = new GameStore();
+    const f = store.state.families[0];
+    f.leftOnDay = 200;
+    store.state.villagers = store.state.villagers.filter((v) => v.familyId !== f.id);
+    renderWith(<FamilyRoster />, store);
+    expect(screen.getByText(/Left in Year 2, autumn, for a neighbouring village/)).toBeTruthy();
+    expect(screen.getAllByText(/content/).length).toBeGreaterThan(0);
+  });
+});
+
+describe('Cozy setting', () => {
+  it('can be switched on from the top bar', () => {
+    const store = renderWith(<TopBar />);
+    fireEvent.click(screen.getByLabelText('Cozy'));
+    expect(store.state.settings.cozy).toBe(true);
+  });
+});

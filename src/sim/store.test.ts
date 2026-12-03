@@ -53,3 +53,14 @@ describe('GameStore dispatch', () => {
     expect(g.dispatch({ type: 'markPlot', x: 0, y: 0 })).toMatch(/street/);
   });
 });
+
+describe('GameStore season pause', () => {
+  it('auto-pauses when a new season starts and does not run past it', () => {
+    const g = new GameStore();
+    g.setSpeed('fast');
+    g.elapse(2000 * 20); // would be 30+ days
+    expect(g.state.day).toBe(30);
+    expect(g.speed).toBe('paused');
+    expect(g.state.summary).toBeDefined();
+  });
+});
