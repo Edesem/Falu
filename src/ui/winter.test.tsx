@@ -31,7 +31,13 @@ describe('SeasonSummary', () => {
   it('continues at the speed the game had before the season ended', () => {
     const store = new GameStore();
     store.setSpeed('fast');
-    while (!store.state.summary) store.elapse(1000);
+    for (let i = 0; i < 1000 && !store.state.summary; i++) {
+      store.elapse(1000);
+      if (store.speed === 'paused' && store.state.market?.open) {
+        store.dispatch({ type: 'closeMarket' }); // market day pauses too; carry on as the player would
+        store.resume();
+      }
+    }
     expect(store.speed).toBe('paused');
     renderWith(<SeasonSummary />, store);
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
