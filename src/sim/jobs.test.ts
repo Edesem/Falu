@@ -1,0 +1,126 @@
+import { createInitialState, type GameState, type Villager } from './state';
+import { dailyProduction, workerOutputMultiplier } from './jobs';
+import { advanceDay } from './tick';
+
+function soloVillage(job: string, opts: Partial<Villager> = {}): GameState {
+  const state = createInitialState();
+  const worker = state.villagers.find((v) => v.name === 'Ion')!; // Pădurariu, trade woodcutter
+  for (const v of state.villagers) v.job = 'idle';
+  Object.assign(worker, { job, skills: {} }, opts);
+  return state;
+}
+
+function atSeason(state: GameState, season: 0 | 1 | 2 | 3): GameState {
+  state.day = season * 30;
+  return state;
+}
+
+describe('production per job', () => {
+  it('a farmer makes 2 food in spring, 5 in summer and autumn, none in winter', () => {
+    const s = soloVillage('farmer');
+    expect(dailyProduction(atSeason(s, 0)).food).toBeCloseTo(2);
+    expect(dailyProduction(atSeason(s, 1)).food).toBeCloseTo(5);
+    expect(dailyProduction(atSeason(s, 2)).food).toBeCloseTo(5);
+    expect(dailyProduction(atSeason(s, 3)).food ?? 0).toBe(0);
+  });
+
+  it('a fisher makes 2 food a day, 1 in winter', () => {
+    const s = soloVillage('fisher');
+    expect(dailyProduction(atSeason(s, 0)).food).toBeCloseTo(2);
+    expect(dailyProduction(atSeason(s, 3)).food).toBeCloseTo(1);
+  });
+
+  it('reed cutters and clay diggers make 4 a day but nothing in winter', () => {
+    expect(dailyProduction(soloVillage('reedCutter')).reed).toBeCloseTo(4);
+    expect(dailyProduction(soloVillage('clayDigger')).clay).toBeCloseTo(4);
+    expect(dailyProduction(atSeason(soloVillage('clayDigger'), 3)).clay ?? 0).toBe(0);
+  });
+
+  it('a spinner makes 1 cloth a day, only in winter', () => {
+    expect(dailyProduction(soloVillage('spinner')).cloth ?? 0).toBe(0);
+    expect(dailyProduction(atSeason(soloVillage('spinner'), 3)).cloth).toBeCloseTo(1);
+  });
+
+  it('a musician earns 2 coins and a smith 3 coins a day', () => {
+    expect(dailyProduction(soloVillage('musician')).coins).toBeCloseTo(2);
+    expect(dailyProduction(soloVillage('smith')).coins).toBeCloseTo(3);
+  });
+
+  it('a woodcutter in the family trade makes 4 wood × 1.25', () => {
+    expect(dailyProduction(soloVillage('woodcutter')).wood).toBeCloseTo(5);
+  });
+
+  it('idle villagers make nothing', () => {
+    const s = soloVillage('idle');
+    expect(dailyProduction(s)).toEqual({});
+  });
+});
+
+describe('worker output multiplier', () => {
+  it('a child under 10 cannot work; a child from 10 works at half speed', () => {
+    const s = soloVillage('fisher');
+    const v = s.villagers.find((x) => x.name === 'Ion')!;
+    v.age = 9;
+    expect(workerOutputMultiplier(s, v)).toBe(0);
+    v.age = 12;
+    expect(workerOutputMultiplier(s, v)).toBeCloseTo(0.5);
+  });
+
+  it('elders work at half speed', () => {
+    const s = soloVillage('fisher', { age: 65 });
+    const v = s.villagers.find((x) => x.name === 'Ion')!;
+    expect(workerOutputMultiplier(s, v)).toBeCloseTo(0.5);
+  });
+
+  it('skill adds up to +50%', () => {
+    const s = soloVillage('fisher', { skills: { fisher: 0.5 } });
+    const v = s.villagers.find((x) => x.name === 'Ion')!;
+    expect(workerOutputMultiplier(s, v)).toBeCloseTo(1.5);
+    v.skills.fisher = 0.9;
+    expect(workerOutputMultiplier(s, v)).toBeCloseTo(1.5);
+  });
+
+  it('each smith makes every other worker 10% faster, up to 20%', () => {
+    const s = soloVillage('fisher');
+    const smiths = s.villagers.filter((v) => v.name === 'Gyula' || v.name === 'Rozália' || v.name === 'István');
+    const ion = s.villagers.find((x) => x.name === 'Ion')!;
+    smiths[0].job = 'smith';
+    expect(workerOutputMultiplier(s, ion)).toBeCloseTo(1.1);
+    smiths[1].job = 'smith';
+    smiths[2].job = 'smith';
+    expect(workerOutputMultiplier(s, ion)).toBeCloseTo(1.2);
+  });
+});
+
+describe('skill', () => {
+  it('rises by 5% per season in the same job', () => {
+    const s = soloVillage('fisher');
+    const v = s.villagers.find((x) => x.name === 'Ion')!;
+    for (let i = 0; i < 30; i++) advanceDay(s);
+    expect(v.skills.fisher).toBeCloseTo(0.05);
+  });
+
+  it('rises twice as fast in the family trade', () => {
+    const s = soloVillage('woodcutter');
+    const v = s.villagers.find((x) => x.name === 'Ion')!;
+    const before = v.skills.woodcutter ?? 0;
+    for (let i = 0; i < 30; i++) advanceDay(s);
+    expect(v.skills.woodcutter! - before).toBeCloseTo(0.1);
+  });
+
+  it('rises faster working beside an elder in the same job', () => {
+    const s = soloVillage('fisher');
+    const v = s.villagers.find((x) => x.name === 'Ion')!;
+    s.villagers.find((x) => x.name === 'Gheorghe')!.job = 'fisher';
+    for (let i = 0; i < 30; i++) advanceDay(s);
+    expect(v.skills.fisher).toBeCloseTo(0.075);
+  });
+});
+
+describe('daily resources', () => {
+  it('production is added to stores each day', () => {
+    const s = soloVillage('woodcutter');
+    advanceDay(s);
+    expect(s.resources.wood).toBeCloseTo(125);
+  });
+});

@@ -1,5 +1,6 @@
 import balance from './balance.json';
-import { ageGroupOf, type GameState } from './state';
+import { dailyProduction, gainSkill } from './jobs';
+import { ageGroupOf, RESOURCES, type GameState } from './state';
 
 const FOOD_PER_GROUP = {
   adult: balance.food.perAdult,
@@ -12,6 +13,9 @@ export function dailyFoodNeed(state: GameState): number {
 }
 
 export function advanceDay(state: GameState): void {
+  const produced = dailyProduction(state);
+  for (const r of RESOURCES) state.resources[r] += produced[r] ?? 0;
+  gainSkill(state);
   state.resources.food = Math.max(0, state.resources.food - dailyFoodNeed(state));
   state.day += 1;
   if (state.day % (balance.daysPerSeason * 4) === 0) {
