@@ -7,8 +7,8 @@ const mats = new Map<string, THREE.Material>();
 const geos = new Map<string, THREE.BufferGeometry>();
 const texes = new Map<string, THREE.Texture>();
 
-export function mat(color: string, opts: { rough?: number; flat?: boolean; map?: string; side?: THREE.Side } = {}): THREE.MeshStandardMaterial {
-  const key = `${color}|${opts.rough ?? 0.9}|${opts.flat ? 1 : 0}|${opts.map ?? ''}|${opts.side ?? 0}`;
+export function mat(color: string, opts: { rough?: number; flat?: boolean; map?: string; side?: THREE.Side; vertex?: boolean } = {}): THREE.MeshStandardMaterial {
+  const key = `${color}|${opts.rough ?? 0.9}|${opts.flat ? 1 : 0}|${opts.map ?? ''}|${opts.side ?? 0}|${opts.vertex ? 1 : 0}`;
   let m = mats.get(key) as THREE.MeshStandardMaterial | undefined;
   if (!m) {
     m = new THREE.MeshStandardMaterial({
@@ -18,6 +18,7 @@ export function mat(color: string, opts: { rough?: number; flat?: boolean; map?:
       flatShading: opts.flat ?? false,
       map: opts.map ? texture(opts.map) : null,
       side: opts.side ?? THREE.FrontSide,
+      vertexColors: opts.vertex ?? false,
     });
     mats.set(key, m);
   }
