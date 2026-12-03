@@ -1,0 +1,38 @@
+import { createInitialState, ageGroupOf } from './state';
+
+describe('initial state', () => {
+  const state = createInitialState();
+
+  it('starts on day 0 (Year 1, Spring)', () => {
+    expect(state.day).toBe(0);
+  });
+
+  it('starts with the four founding families', () => {
+    expect(state.families.map((f) => f.surname)).toEqual(['Szántó', 'Ács', 'Pădurariu', 'Lakatos']);
+  });
+
+  it('has 14 people: 9 adults, 3 children, 2 elders', () => {
+    const groups = state.villagers.map((v) => ageGroupOf(v));
+    expect(groups).toHaveLength(14);
+    expect(groups.filter((g) => g === 'adult')).toHaveLength(9);
+    expect(groups.filter((g) => g === 'child')).toHaveLength(3);
+    expect(groups.filter((g) => g === 'elder')).toHaveLength(2);
+  });
+
+  it('starts with the stores from the design', () => {
+    expect(state.resources).toMatchObject({ food: 300, wood: 120, reed: 30, clay: 30, coins: 50, cloth: 0 });
+  });
+
+  it('gives every villager a family that exists', () => {
+    const ids = new Set(state.families.map((f) => f.id));
+    expect(state.villagers.every((v) => ids.has(v.familyId))).toBe(true);
+  });
+});
+
+describe('ageGroupOf', () => {
+  it('treats under 15 as child, 15–59 as adult, 60+ as elder', () => {
+    expect(ageGroupOf({ age: 14 })).toBe('child');
+    expect(ageGroupOf({ age: 15 })).toBe('adult');
+    expect(ageGroupOf({ age: 60 })).toBe('elder');
+  });
+});
