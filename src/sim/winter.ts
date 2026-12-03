@@ -58,8 +58,15 @@ export function spoilFood(state: GameState): number {
 
 export type Mood = 'content' | 'worried' | 'leaving';
 
-export function familyMood(state: GameState, f: Family): { mood: Mood; reasons: string[] } {
+export function familyMood(state: GameState, f: Family): { mood: Mood; reasons: string[]; joys: string[] } {
   const reasons: string[] = [];
+  const joys: string[] = [];
+  const last = state.festival.last;
+  const sinceFestival = last ? state.day - last.day : Infinity;
+  if (last && sinceFestival < balance.daysPerSeason) {
+    if (last.score >= balance.festival.oneFamily) joys.push('enjoyed the festival');
+    else if (last.score < balance.festival.poorBelow) reasons.push('a poor festival');
+  }
   if (f.cold) reasons.push('cold');
   if (f.hungry) reasons.push('hungry');
   const members = state.villagers.filter((v) => v.familyId === f.id);
@@ -73,8 +80,10 @@ export function familyMood(state: GameState, f: Family): { mood: Mood; reasons: 
     reasons.push('no work in their trade');
   }
   if (f.grievanceUntilDay !== undefined && state.day < f.grievanceUntilDay) reasons.push('a child’s wish refused');
-  const mood: Mood = f.hardshipDays >= H.warnAfterDays ? 'leaving' : reasons.length ? 'worried' : 'content';
-  return { mood, reasons };
+  const serious = f.cold || f.hungry;
+  const mood: Mood =
+    f.hardshipDays >= H.warnAfterDays ? 'leaving' : serious || (reasons.length && !joys.length) ? 'worried' : 'content';
+  return { mood, reasons, joys };
 }
 
 function leave(state: GameState, f: Family): void {

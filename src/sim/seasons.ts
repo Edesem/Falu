@@ -4,6 +4,7 @@ import { fullName, familyName } from './names';
 import { nextRandom } from './rng';
 import { activeFamilies, addLog, familyOf, type Family, type GameState, type Villager, type WorkJob } from './state';
 import { jobCapacity } from './building';
+import { holdFestival } from './festival';
 import { dailyHeatingNeed, familyFoodNeed } from './winter';
 
 const TRADE_STORIES: Record<string, string> = {
@@ -84,6 +85,7 @@ function whatsNext(state: GameState): string {
 export function startSeason(state: GameState): void {
   const { year, season } = calendarOf(state.day);
   if (season === SEASONS[0]) comeOfAge(state);
+  if (season === SEASONS[2]) holdFestival(state);
   state.summary = {
     year,
     season,
