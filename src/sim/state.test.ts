@@ -27,6 +27,12 @@ describe('initial state', () => {
     const ids = new Set(state.families.map((f) => f.id));
     expect(state.villagers.every((v) => ids.has(v.familyId))).toBe(true);
   });
+
+  it('gives each new game its own trade lists', () => {
+    const other = createInitialState();
+    other.families[0].trade.push('builder');
+    expect(createInitialState().families[0].trade).not.toContain('builder');
+  });
 });
 
 describe('ageGroupOf', () => {

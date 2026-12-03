@@ -19,6 +19,8 @@ const MS_PER_DAY = balance.secondsPerDay * 1000;
 export class GameStore {
   state: GameState;
   speed: Speed = 'paused';
+  /** The speed to go back to after the game pauses itself for a summary. */
+  resumeSpeed: Speed = 'normal';
   version = 0;
   private carryMs = 0;
   private listeners = new Set<() => void>();
@@ -45,6 +47,7 @@ export class GameStore {
   newGame(villageName: string, seed = Math.floor(Math.random() * 1e9)): void {
     this.state = createInitialState(seed, villageName);
     this.speed = 'paused';
+    this.resumeSpeed = 'normal';
     this.carryMs = 0;
     this.changed();
   }
@@ -59,9 +62,15 @@ export class GameStore {
     if (!json) return false;
     this.state = deserialize(json);
     this.speed = 'paused';
+    this.resumeSpeed = 'normal';
     this.carryMs = 0;
     this.changed();
     return true;
+  }
+
+  /** Carries on at the speed the game had before it paused itself. */
+  resume(): void {
+    this.setSpeed(this.resumeSpeed);
   }
 
   setSpeed(speed: Speed): void {
@@ -85,6 +94,7 @@ export class GameStore {
       advanceDay(this.state);
       advanced = true;
       if (this.state.summary || this.state.market?.day === this.state.day) {
+        this.resumeSpeed = this.speed;
         this.speed = 'paused';
         this.carryMs = 0;
       }

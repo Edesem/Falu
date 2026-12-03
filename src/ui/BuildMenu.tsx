@@ -11,7 +11,12 @@ const SHUTTERS = ['#3b6ea5', '#2f7d4f', '#a83a32', '#6b4f2a'];
 export function BuildMenu() {
   const { state } = useGame();
   const { tool, setTool, notice } = useUi();
-  const [house, setHouse] = useState<HouseOptions>(DEFAULT_HOUSE);
+  const [house, setHouseState] = useState<HouseOptions>(DEFAULT_HOUSE);
+  // Keep a house tool that is already picked in step with the choices.
+  const setHouse = (next: HouseOptions) => {
+    setHouseState(next);
+    if (tool?.type === 'building' && tool.kind === 'house') setTool({ ...tool, house: next });
+  };
   const active = (k: string) =>
     tool?.type === 'building' ? tool.kind === k : tool?.type === k;
 
@@ -34,7 +39,7 @@ export function BuildMenu() {
             <li key={kind} data-testid={`build-${kind}`}>
               <button
                 aria-pressed={active(kind)}
-                disabled={!canAfford(state, cost)}
+                disabled={!canAfford(state, cost) && !active(kind)}
                 onClick={() => setTool(active(kind) ? null : { type: 'building', kind, house: kind === 'house' ? house : undefined })}
               >
                 {BUILDING_LABELS[kind]}

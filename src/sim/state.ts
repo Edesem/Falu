@@ -146,7 +146,7 @@ export function createInitialState(seed = 1, villageName = start.defaultVillageN
       id: state.nextId++,
       surname: f.surname,
       culture: f.culture as Culture,
-      trade: f.trade as WorkJob[],
+      trade: [...f.trade] as WorkJob[],
       color: f.color,
       tradeSkill: balance.work.foundingTradeSkill,
       joinedOnDay: 0,
