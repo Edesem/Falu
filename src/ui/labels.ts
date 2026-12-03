@@ -1,0 +1,59 @@
+import type { Culture, Job, Resource } from '../sim/state';
+
+export const JOB_LABELS: Record<Job, string> = {
+  farmer: 'Farmer',
+  fisher: 'Fisher',
+  woodcutter: 'Woodcutter',
+  reedCutter: 'Reed cutter',
+  clayDigger: 'Clay digger',
+  builder: 'Builder',
+  spinner: 'Spinner',
+  musician: 'Musician',
+  smith: 'Smith',
+  idle: 'Idle',
+};
+
+export const JOB_COLORS: Record<Job, string> = {
+  farmer: '#4caf50',
+  fisher: '#2f7bd8',
+  woodcutter: '#7a4b22',
+  reedCutter: '#c9b458',
+  clayDigger: '#c87f3a',
+  builder: '#888888',
+  spinner: '#d27bb0',
+  musician: '#9c4dcc',
+  smith: '#333333',
+  idle: '#dddddd',
+};
+
+export const RESOURCE_LABELS: Record<Resource, string> = {
+  food: 'Food',
+  wood: 'Wood',
+  reed: 'Reed',
+  clay: 'Clay',
+  coins: 'Coins',
+  cloth: 'Cloth',
+};
+
+export const CULTURE_LABELS: Record<Culture, string> = {
+  hungarian: 'Hungarian',
+  romanian: 'Romanian',
+  roma: 'Roma',
+  saxon: 'Saxon',
+};
+
+export const CULTURE_COLORS: Record<Culture, string> = {
+  hungarian: '#c0392b',
+  romanian: '#2e5aac',
+  roma: '#e0a526',
+  saxon: '#2c8c6c',
+};
+
+export function fmt(n: number): string {
+  return Math.round(n).toLocaleString('en');
+}
+
+export function fmtDelta(n: number): string {
+  const r = Math.round(n * 10) / 10;
+  return `${r >= 0 ? '+' : '−'}${Math.abs(r)}/day`;
+}
