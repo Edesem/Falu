@@ -141,6 +141,7 @@ describe('trading', () => {
     for (const amount of [NaN, 0, 1.5, Infinity]) {
       expect(applyCommand(s, { type: 'trade', neighbour: 0, resource: 'wood', amount })).toMatch(/amount/i);
     }
+    expect(applyCommand(s, { type: 'trade', neighbour: 0, resource: 'coins' as never, amount: 1 })).toMatch(/cannot be traded/);
     expect(s.resources).toEqual(before);
   });
 });
