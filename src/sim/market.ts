@@ -80,7 +80,9 @@ export function openMarket(state: GameState): void {
 
 /** amount > 0 buys, amount < 0 sells. */
 export function trade(state: GameState, i: number, good: Good, amount: number): string | null {
-  if (!state.market?.open) return 'The market is not open today';
+  if (!state.market?.open || state.market.day !== state.day) return 'The market is not open today';
+  if (!Number.isInteger(i) || i < 0 || i >= NEIGHBOURS.length) return 'There is no such neighbour';
+  if (!Number.isInteger(amount) || amount === 0) return 'Trade a whole amount';
   const n = neighbourToday(state, i);
   const r = good as Resource;
   if (amount > 0) {

@@ -49,5 +49,6 @@ export function advanceDay(state: GameState): void {
     for (const v of state.villagers) v.age += 1;
   }
   if (state.day % balance.daysPerSeason === 0) startSeason(state);
+  if (state.market?.open) state.market.open = false; // market day is over
   if (calendarOf(state.day).dayOfSeason === balance.market.dayOfSeason) openMarket(state);
 }
