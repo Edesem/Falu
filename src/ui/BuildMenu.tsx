@@ -10,7 +10,7 @@ const SHUTTERS = ['#3b6ea5', '#2f7d4f', '#a83a32', '#6b4f2a'];
 
 export function BuildMenu() {
   const { state } = useGame();
-  const { tool, setTool, notice } = useUi();
+  const { tool, setTool } = useUi();
   const [house, setHouseState] = useState<HouseOptions>(DEFAULT_HOUSE);
   // Keep a house tool that is already picked in step with the choices.
   const setHouse = (next: HouseOptions) => {
@@ -83,7 +83,6 @@ export function BuildMenu() {
         </span>
       </fieldset>
       {tool && <p className="hint">Click the map to place. Esc to stop.</p>}
-      {notice && <p className="notice">{notice}</p>}
     </section>
   );
 }
