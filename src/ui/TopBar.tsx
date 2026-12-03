@@ -2,6 +2,7 @@ import { formatDate } from '../sim/calendar';
 import { RESOURCES } from '../sim/state';
 import type { Speed } from '../sim/store';
 import { dailyDelta } from '../sim/tick';
+import { useAudio } from './audio';
 import { fmt, fmtDelta, RESOURCE_LABELS } from './labels';
 import { useGame } from './useGame';
 
@@ -15,6 +16,7 @@ export function TopBar({ onNewGame }: { onNewGame?: () => void } = {}) {
   const game = useGame();
   const { state } = game;
   const delta = dailyDelta(state);
+  const sound = useAudio();
   return (
     <header className="topbar">
       <span className="village-name" title={state.location}>
@@ -33,6 +35,26 @@ export function TopBar({ onNewGame }: { onNewGame?: () => void } = {}) {
           </button>
         ))}
       </span>
+      {sound && (
+        <span className="audio">
+          <button
+            aria-label="Music"
+            title="Music"
+            aria-pressed={sound.settings.music}
+            onClick={() => sound.change({ ...sound.settings, music: !sound.settings.music })}
+          >
+            ♫
+          </button>
+          <button
+            aria-label="Sound effects"
+            title="Sound effects"
+            aria-pressed={sound.settings.sfx}
+            onClick={() => sound.change({ ...sound.settings, sfx: !sound.settings.sfx })}
+          >
+            🔔
+          </button>
+        </span>
+      )}
       <label className="cozy" title="Shortages only slow things down; nobody leaves">
         <input
           type="checkbox"

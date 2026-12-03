@@ -145,6 +145,12 @@ describe('audio settings', () => {
     expect(loadAudioSettings(storage)).toEqual({ music: false, sfx: true });
   });
 
+  it('fall back to the defaults when storage cannot be read at all', () => {
+    const blocked = { getItem: () => { throw new Error('denied'); }, setItem: () => {} };
+    expect(loadAudioSettings(blocked)).toEqual({ music: true, sfx: true });
+    expect(new AudioEngine(() => { throw new Error('no audio'); }).current).toEqual({ music: true, sfx: true });
+  });
+
   it('fall back to the defaults when storage holds rubbish', () => {
     const storage = memoryStorage();
     storage.setItem('falu-audio', '{not json');

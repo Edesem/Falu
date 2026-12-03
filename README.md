@@ -21,6 +21,9 @@ This is the MVP: one village, two years, families, winter and a harvest festival
   village and a Saxon market town. Culture mix and identity change prices.
 - Space pauses, 1 / 2 set normal / fast. Right-drag rotates, scroll zooms,
   middle-drag or arrow keys pan. The game autosaves every season.
+- **Sound**: each season has its own folk tune, played by a little string band,
+  and village moments have their own sounds. ♫ and 🔔 in the top bar switch
+  music and sound effects on or off.
 
 ## Develop
 
@@ -41,3 +44,5 @@ npm run typecheck
 - `src/view/` — the three.js 3D view. `VillageView.tsx` wires up the renderer, lights and input;
   `ground.ts` paints the terrain and hills, `buildings.ts`, `people.ts` and `nature.ts` build the
   models, `effects.ts` adds smoke, snow, leaves and birds. Everything is procedural: no image assets.
+- `src/audio/` — music and sound, also procedural (Web Audio, no sound files). `events.ts` turns
+  game changes into sound cues, `music.ts` composes the seasonal tunes, `engine.ts` plays them.

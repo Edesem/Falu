@@ -1,0 +1,105 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import type { AudioSettings } from '../audio/engine';
+import type { SoundEvent } from '../audio/events';
+import { GameStore } from '../sim/store';
+import { AudioProvider, useGameSounds, type GameAudio } from './audio';
+import { TopBar } from './TopBar';
+import { UiProvider, useUi } from './uiState';
+import { GameProvider } from './useGame';
+
+afterEach(cleanup);
+
+/** Stands in for the Web Audio engine and records what the game asked it to do. */
+function recorder(settings: AudioSettings = { music: true, sfx: true }) {
+  const log = { played: [] as SoundEvent[], seasons: [] as string[], unlocks: 0, saved: [] as AudioSettings[] };
+  const audio: GameAudio = {
+    get current() { return { ...settings }; },
+    play: (e) => void log.played.push(e),
+    setSeason: (s) => void log.seasons.push(s),
+    unlock: () => void log.unlocks++,
+    pump: () => {},
+    setSettings: (s) => { settings = { ...s }; log.saved.push(s); },
+  };
+  return { audio, log };
+}
+
+let notify: (msg: string | null) => void = () => {};
+function SoundsProbe() {
+  useGameSounds();
+  notify = useUi().notify;
+  return null;
+}
+
+function renderWith(ui: React.ReactNode, audio: GameAudio, store = new GameStore()) {
+  render(
+    <GameProvider store={store}>
+      <UiProvider>
+        <AudioProvider audio={audio}>{ui}</AudioProvider>
+      </UiProvider>
+    </GameProvider>,
+  );
+  return store;
+}
+
+describe('game sounds', () => {
+  it('plays a cue when something happens in the village', () => {
+    const { audio, log } = recorder();
+    const store = renderWith(<SoundsProbe />, audio);
+    act(() => void store.dispatch({ type: 'placeStreet', x: 20, y: 3 }));
+    expect(log.played).toEqual(['placed']);
+  });
+
+  it('stays quiet when a different game is loaded or started', () => {
+    const { audio, log } = recorder();
+    const store = renderWith(<SoundsProbe />, audio);
+    act(() => store.newGame('Fenyves', 42));
+    expect(log.played).toEqual([]);
+  });
+
+  it('plays the refusal sound when an action is turned down', () => {
+    const { audio, log } = recorder();
+    renderWith(<SoundsProbe />, audio);
+    act(() => notify('Streets need free open land'));
+    expect(log.played).toEqual(['refused']);
+    act(() => notify(null));
+    expect(log.played).toEqual(['refused']);
+  });
+
+  it('follows the season for the music', () => {
+    const { audio, log } = recorder();
+    const store = renderWith(<SoundsProbe />, audio);
+    expect(log.seasons.at(-1)).toBe('spring');
+    act(() => {
+      store.state.day = 30;
+      store.setSpeed('paused');
+    });
+    expect(log.seasons.at(-1)).toBe('summer');
+  });
+
+  it('wakes the audio on the player’s first click or key press', () => {
+    const { audio, log } = recorder();
+    renderWith(<SoundsProbe />, audio);
+    expect(log.unlocks).toBe(0);
+    fireEvent.pointerDown(window);
+    expect(log.unlocks).toBe(1);
+    fireEvent.keyDown(window, { key: 'a' });
+    expect(log.unlocks).toBe(2);
+  });
+});
+
+describe('audio switches in the top bar', () => {
+  it('turn music and sound effects on and off', () => {
+    const { audio, log } = recorder();
+    renderWith(<TopBar />, audio);
+    const music = screen.getByRole('button', { name: 'Music' });
+    const sfx = screen.getByRole('button', { name: 'Sound effects' });
+    expect(music.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(music);
+    expect(music.getAttribute('aria-pressed')).toBe('false');
+    expect(log.saved.at(-1)).toEqual({ music: false, sfx: true });
+    fireEvent.click(sfx);
+    expect(sfx.getAttribute('aria-pressed')).toBe('false');
+    expect(log.saved.at(-1)).toEqual({ music: false, sfx: false });
+  });
+});

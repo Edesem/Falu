@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
+import { AudioEngine } from '../audio/engine';
 import { GameStore } from '../sim/store';
 import { VillageView } from '../view/VillageView';
+import { AudioProvider, useGameSounds } from './audio';
 import { BuildMenu } from './BuildMenu';
 import { Decisions } from './Decisions';
 import { FamilyRoster } from './FamilyRoster';
@@ -62,6 +64,7 @@ function hasSave(): boolean {
 function Game({ onNewGame }: { onNewGame: () => void }) {
   const game = useGame();
   useKeyboardControls();
+  useGameSounds();
   return (
     <div className="app">
       <TopBar onNewGame={onNewGame} />
@@ -92,14 +95,17 @@ function Game({ onNewGame }: { onNewGame: () => void }) {
 
 export function App() {
   const store = useMemo(() => new GameStore(), []);
+  const audio = useMemo(() => new AudioEngine(), []);
   const [starting, setStarting] = useState(true);
   useClock(store);
   useAutosave(store);
   return (
     <GameProvider store={store}>
       <UiProvider>
-        <Game onNewGame={() => { store.setSpeed('paused'); setStarting(true); }} />
-        {starting && <StartScreen canLoad={hasSave()} onDone={() => setStarting(false)} />}
+        <AudioProvider audio={audio}>
+          <Game onNewGame={() => { store.setSpeed('paused'); setStarting(true); }} />
+          {starting && <StartScreen canLoad={hasSave()} onDone={() => setStarting(false)} />}
+        </AudioProvider>
       </UiProvider>
     </GameProvider>
   );

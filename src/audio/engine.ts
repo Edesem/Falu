@@ -11,9 +11,9 @@ export interface AudioSettings {
 const SETTINGS_KEY = 'falu-audio';
 const DEFAULTS: AudioSettings = { music: true, sfx: true };
 
-export function loadAudioSettings(storage: KeyValueStorage = localStorage): AudioSettings {
+export function loadAudioSettings(storage?: KeyValueStorage): AudioSettings {
   try {
-    const saved = JSON.parse(storage.getItem(SETTINGS_KEY) ?? 'null');
+    const saved = JSON.parse((storage ?? localStorage).getItem(SETTINGS_KEY) ?? 'null');
     if (saved && typeof saved === 'object') {
       return { music: saved.music !== false, sfx: saved.sfx !== false };
     }
