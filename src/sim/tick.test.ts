@@ -30,10 +30,14 @@ describe('eating', () => {
   it('a year passes: idle villagers eat 1,500 food, as the design table says', () => {
     const state = createInitialState();
     for (const v of state.villagers) v.job = 'idle';
-    state.resources.food = 10_000;
-    for (let i = 0; i < 120; i++) advanceDay(state);
+    let eaten = 0;
+    for (let i = 0; i < 120; i++) {
+      state.resources.food = 400; // keep stores topped up, below the storage cap
+      advanceDay(state);
+      eaten += 400 - state.resources.food;
+    }
     expect(state.day).toBe(120);
-    expect(10_000 - state.resources.food).toBeCloseTo(1500);
+    expect(eaten).toBeCloseTo(1500);
   });
 });
 

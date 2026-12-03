@@ -155,3 +155,36 @@ describe('construction', () => {
     expect(constructionStage(site)).toBe('done');
   });
 });
+
+describe('job places', () => {
+  it('each finished field takes 2 farmers', () => {
+    const s = createInitialState();
+    for (const v of s.villagers) v.job = 'idle';
+    for (let i = 0; i < 6; i++) applyCommand(s, { type: 'changeJobCount', job: 'farmer', delta: 1 });
+    expect(s.villagers.filter((v) => v.job === 'farmer')).toHaveLength(4);
+  });
+
+  it('nobody can cut reed until a reed bed is built', () => {
+    const s = createInitialState();
+    applyCommand(s, { type: 'changeJobCount', job: 'reedCutter', delta: 1 });
+    expect(s.villagers.filter((v) => v.job === 'reedCutter')).toHaveLength(0);
+  });
+});
+
+describe('storage', () => {
+  it('stores hold 500 of each resource, +300 per storehouse', () => {
+    const s = createInitialState();
+    s.resources.wood = 499;
+    for (const v of s.villagers) v.job = v.name === 'Ion' ? 'woodcutter' : 'idle';
+    advanceDay(s);
+    expect(s.resources.wood).toBe(500);
+    const [x, y] = streetEnd(s);
+    markPlot(s, x, y - 1);
+    s.resources.clay = 100;
+    placeBuilding(s, 'storehouse', x, y - 1);
+    s.buildings[s.buildings.length - 1].done = true;
+    s.resources.wood = 799;
+    advanceDay(s);
+    expect(s.resources.wood).toBe(800);
+  });
+});
