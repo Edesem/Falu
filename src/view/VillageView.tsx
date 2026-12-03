@@ -8,6 +8,7 @@ import type { GameState } from '../sim/state';
 import type { GameStore } from '../sim/store';
 import { CULTURE_COLORS, JOB_COLORS } from '../ui/labels';
 import { useUi, type Tool } from '../ui/uiState';
+import { isGameKey } from '../ui/useKeyboardControls';
 import { shouldPaint, type Tile } from './painting';
 import { useGame } from '../ui/useGame';
 import { villagerPosition } from './positions';
@@ -179,7 +180,15 @@ export function VillageView() {
     controls.minDistance = 6;
     controls.maxDistance = 45;
     controls.maxPolarAngle = 1.35;
-    controls.mouseButtons = { LEFT: undefined as unknown as THREE.MOUSE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
+    controls.mouseButtons = { LEFT: undefined as unknown as THREE.MOUSE, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.ROTATE };
+    // Arrow keys pan the camera, but not while typing in a field or using a shortcut.
+    const cameraKeys = new EventTarget() as HTMLElement;
+    const forwardKey = (e: KeyboardEvent) => {
+      if (isGameKey(e)) cameraKeys.dispatchEvent(new KeyboardEvent('keydown', { code: e.code, key: e.key, shiftKey: e.shiftKey }));
+    };
+    window.addEventListener('keydown', forwardKey);
+    controls.listenToKeyEvents(cameraKeys);
+    controls.keyPanSpeed = 20;
     controls.screenSpacePanning = false;
     controls.update();
 
@@ -372,6 +381,7 @@ export function VillageView() {
       ro.disconnect();
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keydown', forwardKey);
       controls.dispose();
       renderer.dispose();
       mount.removeChild(renderer.domElement);
