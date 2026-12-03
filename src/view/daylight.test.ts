@@ -1,4 +1,5 @@
-import { DAYS_PER_CYCLE, daylight, timeOfDay } from './daylight';
+import { DAYS_PER_CYCLE, daylight, skyColors, timeOfDay } from './daylight';
+import { LOOKS } from './looks';
 
 describe('day and night', () => {
   it('turns one full cycle every few game days, wrapping smoothly', () => {
@@ -56,5 +57,32 @@ describe('day and night', () => {
       expect(Math.abs(a.sun - b.sun)).toBeLessThan(0.08);
       expect(Math.abs(a.night - b.night)).toBeLessThan(0.08);
     }
+  });
+});
+
+describe('sky colours through the day', () => {
+  const lum = (hex: string) => {
+    const n = parseInt(hex.slice(1), 16);
+    return (n >> 16) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11;
+  };
+
+  it('uses the season sky at noon', () => {
+    expect(skyColors('summer', daylight(0.5, 'summer')).top).toBe(LOOKS.summer.skyTop);
+  });
+
+  it('darkens to a deep blue at night', () => {
+    const night = skyColors('summer', daylight(0, 'summer'));
+    expect(lum(night.top)).toBeLessThan(lum(LOOKS.summer.skyTop) * 0.4);
+    expect(lum(night.fog)).toBeLessThan(lum(LOOKS.summer.fog) * 0.5);
+  });
+
+  it('turns the horizon orange at sunset', () => {
+    let best = 0;
+    for (let t = 0.7; t < 0.85; t += 0.005) {
+      const h = skyColors('summer', daylight(t, 'summer')).horizon;
+      const n = parseInt(h.slice(1), 16);
+      best = Math.max(best, (n >> 16) - (n & 255));
+    }
+    expect(best).toBeGreaterThan(60);
   });
 });

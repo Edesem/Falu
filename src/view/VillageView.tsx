@@ -10,9 +10,13 @@ import { HeldKeys, mouseButtonsFor, panStep, selectsOnRelease } from './cameraPa
 import { shouldPaint, type Tile } from './painting';
 import { useGame } from '../ui/useGame';
 import { villagerPosition } from './positions';
-import { buildingKey, buildingModel, facing, plotFences, type BuildingLook } from './buildings';
+import { buildingKey, buildingModel, facing, litGlass, plotFences, type BuildingLook } from './buildings';
+import { wind } from './crops';
 import { Birds, Smoke, Weather } from './effects';
+import { daylight, skyColors, timeOfDay } from './daylight';
 import { buildSurroundings, groundSignature, LOOKS, paintGround, skyTexture } from './ground';
+import { hash2 } from './noise';
+import { buildGrass } from './grass';
 import { buildPond, buildRocks, buildTrees } from './nature';
 import { animatePerson, makePerson, type Person } from './people';
 
@@ -94,25 +98,10 @@ function badge(kind: BadgeKind): THREE.Sprite {
   return s;
 }
 
-/** Sky, fog, lights and reflections for a season. */
-function applySeasonLook(
-  scene: THREE.Scene,
-  season: Season,
-  sun: THREE.DirectionalLight,
-  hemi: THREE.HemisphereLight,
-  envs: Map<Season, THREE.Texture>,
-  pmrem: THREE.PMREMGenerator,
-) {
+/** Reflections and fog for a season; the sky, sun and colours follow the time of day each frame. */
+function applySeasonLook(scene: THREE.Scene, season: Season, envs: Map<Season, THREE.Texture>, pmrem: THREE.PMREMGenerator) {
   const look = LOOKS[season];
-  const old = scene.background as THREE.Texture | null;
-  scene.background = skyTexture(season);
-  old?.dispose();
   scene.fog = new THREE.Fog(look.fog, 55, 230);
-  sun.color.set(look.sun);
-  sun.intensity = look.sunIntensity;
-  hemi.color.set(look.hemiSky);
-  hemi.groundColor.set(look.hemiGround);
-  hemi.intensity = look.hemiIntensity;
   let env = envs.get(season);
   if (!env) {
     const envScene = new THREE.Scene();
@@ -123,6 +112,22 @@ function applySeasonLook(
     envs.set(season, env);
   }
   scene.environment = env;
+}
+
+/** A dome of stars that fades in at night. */
+function makeStars(cx: number, cz: number): THREE.Points {
+  const n = 900;
+  const pos = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const a = hash2(i, 1, 5) * Math.PI * 2;
+    const y = 0.08 + hash2(i, 2, 5) * 0.92;
+    const r = Math.sqrt(1 - y * y);
+    pos.set([cx + Math.cos(a) * r * 190, y * 190, cz + Math.sin(a) * r * 190], i * 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const m = new THREE.PointsMaterial({ color: '#fffaf0', size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false, fog: false });
+  return new THREE.Points(g, m);
 }
 
 export function VillageView() {
@@ -161,6 +166,65 @@ export function VillageView() {
     sun.shadow.normalBias = 0.02;
     sun.shadow.radius = 3;
     scene.add(hemi, sun, sun.target);
+
+    // The sky: a gradient repainted as the day turns, stars and a moon by night.
+    const skyCanvas = document.createElement('canvas');
+    skyCanvas.width = 4;
+    skyCanvas.height = 256;
+    const skyTex = new THREE.CanvasTexture(skyCanvas);
+    skyTex.colorSpace = THREE.SRGBColorSpace;
+    scene.background = skyTex;
+    let skyKey = '';
+    const stars = makeStars(centre.x, centre.z);
+    const moon = new THREE.Mesh(new THREE.CircleGeometry(4, 24), new THREE.MeshBasicMaterial({ color: '#f6f1dc', fog: false, transparent: true }));
+    scene.add(stars, moon);
+    const nightBlue = new THREE.Color('#3a4d80');
+    const moonLight = new THREE.Color('#9fb3e8');
+    const duskOrange = new THREE.Color('#ff8a3c');
+    const sunDir = new THREE.Vector3();
+    /** Sun, moon, sky and lamplight for the current moment. */
+    function applyDaylight(season: Season, tod: number) {
+      const look = LOOKS[season];
+      const d = daylight(tod, season);
+      const sky = skyColors(season, d);
+      const key = sky.top + sky.horizon + sky.fog;
+      if (key !== skyKey) {
+        skyKey = key;
+        const ctx = skyCanvas.getContext('2d');
+        if (ctx) {
+          const g = ctx.createLinearGradient(0, 0, 0, 256);
+          g.addColorStop(0, sky.top);
+          g.addColorStop(0.75, sky.horizon);
+          g.addColorStop(1, sky.fog);
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, 4, 256);
+          skyTex.needsUpdate = true;
+        }
+        (scene.fog as THREE.Fog | null)?.color.set(sky.fog);
+      }
+      // By night the moon, opposite the sun, takes over the shadow-casting light.
+      const byMoon = d.sunDir[1] < 0;
+      sunDir.set(d.sunDir[0], d.sunDir[1], d.sunDir[2]);
+      if (byMoon) sunDir.set(-sunDir.x, -sunDir.y, -sunDir.z * 0.6);
+      // Keep the light a little above the horizon so shadows stay on the map.
+      sunDir.y = Math.max(sunDir.y, 0.28);
+      sunDir.normalize();
+      sun.position.copy(centre).addScaledVector(sunDir, 30);
+      if (byMoon) sun.color.copy(moonLight);
+      else sun.color.set(look.sun).lerp(duskOrange, d.warmth * 0.75);
+      sun.intensity = byMoon ? 0.5 * d.night : look.sunIntensity * Math.max(0.08, d.sun);
+      hemi.color.set(look.hemiSky).lerp(nightBlue, d.night * 0.8);
+      hemi.groundColor.set(look.hemiGround).lerp(nightBlue, d.night * 0.5);
+      hemi.intensity = look.hemiIntensity * d.ambient;
+      scene.environmentIntensity = 0.45 * (0.25 + 0.75 * (1 - d.night));
+      litGlass.emissiveIntensity = d.night * 2.4 + d.warmth * 0.4;
+      (stars.material as THREE.PointsMaterial).opacity = Math.max(0, d.night * 1.2 - 0.2);
+      const moonDir = new THREE.Vector3(-d.sunDir[0], Math.abs(d.sunDir[1]) * 0.8 + 0.15, -0.6).normalize();
+      moon.position.copy(centre).addScaledVector(moonDir, 170);
+      moon.lookAt(centre);
+      (moon.material as THREE.MeshBasicMaterial).opacity = d.night;
+      moon.visible = d.night > 0.01;
+    }
 
     const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 400);
     camera.position.set(centre.x - 2, 12, centre.z + 15);
@@ -205,7 +269,8 @@ export function VillageView() {
     const people = new THREE.Group();
     people.name = 'people';
     let fences = new THREE.Group();
-    scene.add(dynamic, people, fences);
+    let grass = new THREE.Group();
+    scene.add(dynamic, people, fences, grass);
 
     // Placement preview: a tinted footprint with a bright outline.
     const hover = new THREE.Group();
@@ -238,6 +303,7 @@ export function VillageView() {
     function disposeInstances(o: THREE.Object3D) {
       o.traverse((c) => {
         if (c instanceof THREE.InstancedMesh) c.dispose();
+        else if (c instanceof THREE.Mesh && c.userData.ownGeometry) c.geometry.dispose();
       });
     }
 
@@ -246,7 +312,8 @@ export function VillageView() {
       const now = calendarOf(s.day).season;
       if (now !== season) {
         season = now;
-        applySeasonLook(scene, now, sun, hemi, envs, pmrem);
+        applySeasonLook(scene, now, envs, pmrem);
+        skyKey = '';
         surroundings.recolor(now);
         trees.recolor(now);
         pond.setSeason(now);
@@ -258,10 +325,12 @@ export function VillageView() {
         groundSig = sig;
         paintGround(groundCanvas, s, now);
         groundTex.needsUpdate = true;
-        scene.remove(fences);
+        scene.remove(fences, grass);
         disposeInstances(fences);
+        disposeInstances(grass);
         fences = plotFences(s);
-        scene.add(fences);
+        grass = buildGrass(s, now);
+        scene.add(fences, grass);
       }
 
       const festive = !!s.festival.result?.held;
@@ -326,7 +395,7 @@ export function VillageView() {
           people.add(g);
           villagerMeshes.set(v.id, g);
         }
-        g.scale.setScalar(v.age < 15 ? 0.8 : 1.15);
+        g.scale.setScalar((v.age < 15 ? 0.8 : 1.15) * g.userData.size);
       }
     }
     refresh();
@@ -494,6 +563,8 @@ export function VillageView() {
       }
       for (const b of badges) b.position.y = Math.sin(t * 2.5) * 0.05;
 
+      wind.value = t;
+      if (season) applyDaylight(season, timeOfDay(s.day, frac));
       smoke.animate(t);
       weather.animate(t);
       birds.animate(t);
@@ -538,6 +609,7 @@ export function VillageView() {
       for (const env of envs.values()) env.dispose();
       pmrem.dispose();
       groundTex.dispose();
+      skyTex.dispose();
       renderer.dispose();
       mount.removeChild(renderer.domElement);
     };
