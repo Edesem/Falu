@@ -1,0 +1,53 @@
+import balance from './balance.json';
+import { applyCommand, type Command } from './commands';
+import { createInitialState, type GameState } from './state';
+import { advanceDay } from './tick';
+
+export type Speed = 'paused' | 'normal' | 'fast';
+const SPEED_FACTOR: Record<Speed, number> = { paused: 0, normal: 1, fast: 3 };
+const MS_PER_DAY = balance.secondsPerDay * 1000;
+
+/** Owns the game state and the clock. UI reads `state` and sends commands. */
+export class GameStore {
+  state: GameState;
+  speed: Speed = 'paused';
+  version = 0;
+  private carryMs = 0;
+  private listeners = new Set<() => void>();
+
+  constructor(state: GameState = createInitialState()) {
+    this.state = state;
+  }
+
+  subscribe(fn: () => void): () => void {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  }
+
+  protected changed(): void {
+    this.version++;
+    for (const fn of this.listeners) fn();
+  }
+
+  setSpeed(speed: Speed): void {
+    this.speed = speed;
+    this.changed();
+  }
+
+  dispatch(cmd: Command): void {
+    applyCommand(this.state, cmd);
+    this.changed();
+  }
+
+  /** Feed real elapsed milliseconds; advances whole days as they accumulate. */
+  elapse(ms: number): void {
+    this.carryMs += ms * SPEED_FACTOR[this.speed];
+    let advanced = false;
+    while (this.carryMs >= MS_PER_DAY && this.speed !== 'paused') {
+      this.carryMs -= MS_PER_DAY;
+      advanceDay(this.state);
+      advanced = true;
+    }
+    if (advanced) this.changed();
+  }
+}
