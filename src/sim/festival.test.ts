@@ -145,6 +145,27 @@ describe('newcomer families', () => {
     expect(applyCommand(s, { type: 'chooseNewcomers', picks: [0, 1] })).toMatch(/only/);
   });
 
+  it('the same family cannot be welcomed twice', () => {
+    const s = withGreen(createInitialState());
+    s.festival.feast = 60;
+    runTo(s, 60);
+    s.festival.offer!.picks = 2;
+    const n = s.families.length;
+    expect(applyCommand(s, { type: 'chooseNewcomers', picks: [0, 0] })).toMatch(/twice/);
+    expect(s.families).toHaveLength(n);
+    expect(applyCommand(s, { type: 'chooseNewcomers', picks: [7] })).toMatch(/no such/i);
+  });
+
+  it('each family offered has its own colour, unlike any family already here', () => {
+    const s = withGreen(createInitialState());
+    s.festival.feast = 80;
+    runTo(s, 60);
+    const offered = s.festival.offer!.candidates.map((c) => c.color);
+    expect(offered.length).toBeGreaterThan(1);
+    const all = [...s.families.map((f) => f.color), ...offered];
+    expect(new Set(all).size).toBe(all.length);
+  });
+
   it('without a house they wait, move in when one is finished, or leave after a season', () => {
     const s = withGreen(createInitialState());
     s.festival.feast = 60;
