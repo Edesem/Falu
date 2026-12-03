@@ -67,7 +67,7 @@ export function MarketDay() {
           onClick={() => {
             game.dispatch({ type: 'closeMarket' });
             ui.notify(null);
-            game.setSpeed('normal');
+            game.resume();
           }}
         >
           Close market

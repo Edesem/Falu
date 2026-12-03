@@ -35,11 +35,11 @@ export interface Perks {
 
 export function activePerks(state: GameState): Perks {
   const saxons = activeFamilies(state).filter((f) => f.culture === 'saxon').length;
-  const saxonStrength = state.identity === 'saxon' || saxons >= C.saxonFamiliesForPerks ? 1 : saxons > 0 ? 0.5 : 0;
-  // A single Saxon family gives the build discount at half strength but cannot keep a church store.
+  // Saxon help (cheaper building, the church store) needs 2+ Saxon families or a Saxon village.
+  const saxonPerks = state.identity === 'saxon' || saxons >= C.saxonFamiliesForPerks;
   return {
-    saxonBuild: saxonStrength === 1 ? C.saxonBuildDiscount : 0,
-    spoilageFactor: saxonStrength === 1 ? 0 : 1,
+    saxonBuild: saxonPerks ? C.saxonBuildDiscount : 0,
+    spoilageFactor: saxonPerks ? 0 : 1,
     romaBricks: state.villagers.some((v) => v.job === 'clayDigger' && familyOf(state, v).culture === 'roma'),
   };
 }
