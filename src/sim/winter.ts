@@ -1,6 +1,7 @@
 import balance from './balance.json';
 import { activePerks } from './cultures';
 import { calendarOf, capitalise } from './calendar';
+import { forgetPartners, houseRoom } from './life';
 import { familyName } from './names';
 import { activeFamilies, addLog, ageGroupOf, type Family, type GameState } from './state';
 
@@ -72,11 +73,7 @@ export function familyMood(state: GameState, f: Family): { mood: Mood; reasons: 
   if (f.cold) reasons.push('cold');
   if (f.hungry) reasons.push('hungry');
   const members = state.villagers.filter((v) => v.familyId === f.id);
-  const house = houseOf(state, f);
-  if (house) {
-    const room = balance.house.capacity[house.house?.size ?? 'small'];
-    if (members.length > room) reasons.push('crowded house');
-  }
+  if (houseOf(state, f) && members.length > houseRoom(state, f.id)) reasons.push('crowded house');
   const workers = members.filter((v) => v.age >= balance.work.minWorkingAge);
   if (workers.length > 0 && !workers.some((v) => (f.trade as string[]).includes(v.job))) {
     reasons.push('no work in their trade');
@@ -97,6 +94,7 @@ export function leave(state: GameState, f: Family, text?: string): void {
   f.leftOnDay = state.day;
   f.waitingSinceDay = undefined;
   state.villagers = state.villagers.filter((v) => v.familyId !== f.id);
+  forgetPartners(state);
   for (const b of state.buildings) if (b.familyId === f.id) b.familyId = undefined;
   addLog(
     state,

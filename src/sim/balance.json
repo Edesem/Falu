@@ -303,5 +303,23 @@
       "clay"
     ],
     "limitPerGood": 40
+  },
+  "life": {
+    "marriageAge": [
+      17,
+      40
+    ],
+    "courtshipChance": 0.5,
+    "birthAge": [
+      18,
+      42
+    ],
+    "birthChancePerSeason": 0.08,
+    "deathFromAge": 60,
+    "deathChanceAtStart": 0.03,
+    "deathChanceGrowth": 0.012,
+    "maxAge": 95,
+    "girlChance": 0.5,
+    "engagementMaxSprings": 2
   }
 }

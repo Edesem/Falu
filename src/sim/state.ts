@@ -1,6 +1,7 @@
 import balance from './balance.json';
 import start from './start.json';
 import { addBuilding, markPlot, placeStreet } from './building';
+import { sexOf } from './names';
 import { createRng } from './rng';
 import { generateMap, type Building, type GameMap, type Plot } from './map';
 
@@ -35,6 +36,10 @@ export interface Family {
   grievanceUntilDay?: number;
   /** Set while a newly arrived family has no house. */
   waitingSinceDay?: number;
+  /** Set when the family's last member died or married out (leftOnDay is set too). */
+  lineEnded?: boolean;
+  /** Set once a season summary has told of the family leaving or its line ending. */
+  departureTold?: boolean;
 }
 
 export interface FamilyCandidate {
@@ -43,7 +48,7 @@ export interface FamilyCandidate {
   trade: WorkJob[];
   tradeSkill: number;
   color: string;
-  members: { name: string; age: number }[];
+  members: { name: string; age: number; sex?: 'f' | 'm' }[];
 }
 
 export interface FestivalState {
@@ -87,6 +92,18 @@ export interface Villager {
   age: number;
   job: Job;
   skills: Partial<Record<WorkJob, number>>;
+  /** Stored for people born in the game; older saves fall back to the given name. */
+  sex?: 'f' | 'm';
+  spouseId?: number;
+  /** Courting since the winter spinning evenings; they marry in spring. */
+  betrothedId?: number;
+  betrothedOnDay?: number;
+  /** The family a married-in bride was born into, so kin never court. */
+  bornInto?: number;
+  /** Birth families of this villager and their mother, so close kin never court. */
+  lineage?: number[];
+  /** A mother stays with her young children. */
+  motherId?: number;
 }
 
 export interface GameState {
@@ -171,9 +188,23 @@ export function createInitialState(seed = 1, villageName = start.defaultVillageN
       });
     }
   }
+  for (const f of state.families) marryFoundingCouple(state, f.id);
   layOutStartingVillage(state);
   state.seasonStartPeople = state.villagers.length;
   return state;
+}
+
+/** A family's first two members are its married couple, if they are a grown woman and man. */
+export function marryFoundingCouple(state: GameState, familyId: number): void {
+  const [a, b] = state.villagers.filter((v) => v.familyId === familyId);
+  if (!a || !b || ageGroupOf(a) === 'child' || ageGroupOf(b) === 'child') return;
+  if (sexOf(a) === sexOf(b)) return;
+  a.spouseId = b.id;
+  b.spouseId = a.id;
+  const mother = sexOf(a) === 'f' ? a : b;
+  for (const c of state.villagers) {
+    if (c.familyId === familyId && ageGroupOf(c) === 'child') c.motherId ??= mother.id;
+  }
 }
 
 function layOutStartingVillage(state: GameState): void {

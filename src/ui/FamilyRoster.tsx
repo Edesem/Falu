@@ -28,7 +28,9 @@ export function FamilyRoster() {
             <div key={f.id} className="family left">
               {head}
               <small>
-                Left in Year {year}, {season}, for a neighbouring village
+                {f.lineEnded
+                  ? `The family line ended in Year ${year}, ${season}`
+                  : `Left in Year ${year}, ${season}, for a neighbouring village`}
               </small>
             </div>
           );

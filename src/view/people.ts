@@ -1,9 +1,11 @@
+import balance from '../sim/balance.json';
 import * as THREE from 'three';
 import type { Culture, Job, Villager } from '../sim/state';
 import { JOB_COLORS } from '../ui/labels';
 import { box, cyl, geo, mat, part } from './materials';
 import { hash2 } from './noise';
-import { isWoman, outfitFor, type Outfit } from './outfits';
+import { outfitFor, type Outfit } from './outfits';
+import { sexOf } from '../sim/names';
 
 const SKIN = ['#f1c9a5', '#e0b08a', '#c99470', '#a8795a'];
 const HAIR = ['#2a1d14', '#3b2717', '#1a1410', '#5a3a20', '#6e4a2a'];
@@ -103,15 +105,32 @@ const TOOL: Partial<Record<Job, (g: THREE.Object3D) => void>> = {
 };
 
 export interface Person extends THREE.Group {
-  userData: { villagerId: number; legs: THREE.Object3D[]; arms: THREE.Object3D[]; job: Job; last: THREE.Vector2; heading: number; size: number };
+  userData: { villagerId: number; familyId: number; legs: THREE.Object3D[]; arms: THREE.Object3D[]; job: Job; last: THREE.Vector2; heading: number; size: number };
+}
+
+/** How big a figure is drawn: babies small, growing to grown-up size when they come of age. */
+export function figureScale(age: number): number {
+  const grown = balance.comingOfAgeYears;
+  if (age >= grown) return 1.15;
+  return 0.4 + (0.8 - 0.4) * (age / (grown - 1));
+}
+
+/** Skin runs in the family someone was born into, so it stays the same through marriage. */
+export function skinTone(v: Pick<Villager, 'familyId' | 'bornInto'>): string {
+  return SKIN[Math.floor(hash2(v.bornInto ?? v.familyId, 1) * SKIN.length)];
+}
+
+/** A figure shows its villager's job and family dress, so either changing means a new figure. */
+export function needsRebuild(p: Person, v: Pick<Villager, 'job' | 'familyId'>): boolean {
+  return p.userData.job !== v.job || p.userData.familyId !== v.familyId;
 }
 
 /** A villager in the folk costume of their culture: trousers and hats for men, skirts and scarves for women. */
 export function makePerson(v: Villager, culture: Culture): Person {
   const g = new THREE.Group() as Person;
-  const woman = isWoman(v.name);
+  const woman = sexOf(v) === 'f';
   const o = outfitFor(culture, woman, v.id);
-  const skin = mat(SKIN[Math.floor(hash2(v.familyId, 1) * SKIN.length)]);
+  const skin = mat(skinTone(v));
   const hair = mat(HAIR[Math.floor(hash2(v.id, 4) * HAIR.length)], { rough: 1 });
   const shirt = mat(o.shirt);
   const legsMat = mat(o.legs);
@@ -163,7 +182,7 @@ export function makePerson(v: Villager, culture: Culture): Person {
   if (!woman && o.hat !== 'none') part(g, geo('hairBack', () => new THREE.SphereGeometry(0.046, 10, 6, Math.PI * 0.6, Math.PI * 0.8, Math.PI * 0.3, Math.PI * 0.35)), hair, 0, 0.3, 0);
   facialHair(g, o, hair);
   hat(g, o, hair);
-  g.userData = { villagerId: v.id, legs, arms, job: v.job, last: new THREE.Vector2(NaN, NaN), heading: 0, size: woman ? 0.94 : 1 };
+  g.userData = { villagerId: v.id, familyId: v.familyId, legs, arms, job: v.job, last: new THREE.Vector2(NaN, NaN), heading: 0, size: woman ? 0.94 : 1 };
   return g;
 }
 

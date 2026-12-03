@@ -20,6 +20,8 @@ export function Inspector() {
     const v = state.villagers.find((x) => x.id === selection.id);
     if (!v) return null;
     const fam = familyOf(state, v);
+    const spouse = state.villagers.find((x) => x.id === v.spouseId);
+    const partner = spouse ?? state.villagers.find((x) => x.id === v.betrothedId);
     return (
       <section className="panel inspector">
         {close}
@@ -27,6 +29,11 @@ export function Inspector() {
         <p>
           {CULTURE_LABELS[fam.culture]} · {v.age} years ({ageGroupOf(v)}) · the {fam.surname} family
         </p>
+        {partner && (
+          <p>
+            {partner === spouse ? 'Married to' : 'Courting'} {fullName(state, partner)}
+          </p>
+        )}
         <label>
           Job{' '}
           <select

@@ -96,6 +96,36 @@ describe('Inspector', () => {
     expect(maria.job).toBe('woodcutter');
   });
 
+  it('says who a villager is married to', () => {
+    const store = new GameStore();
+    const maria = store.state.villagers.find((v) => v.name === 'Maria')!;
+    renderWith(
+      <>
+        <Select sel={{ type: 'villager', id: maria.id }} />
+        <Inspector />
+      </>,
+      store,
+    );
+    expect(screen.getByText(/Married to Ion Pădurariu/)).toBeTruthy();
+  });
+
+  it('shows a courtship even if a stale spouse id is left over', () => {
+    const store = new GameStore();
+    const s = store.state;
+    const maria = s.villagers.find((v) => v.name === 'Maria')!;
+    const peter = s.villagers.find((v) => v.name === 'Péter')!;
+    maria.spouseId = 9999;
+    maria.betrothedId = peter.id;
+    renderWith(
+      <>
+        <Select sel={{ type: 'villager', id: maria.id }} />
+        <Inspector />
+      </>,
+      store,
+    );
+    expect(screen.getByText(/Courting Ács Péter/)).toBeTruthy();
+  });
+
   it('shows a selected building with its stage', () => {
     const store = new GameStore();
     const house = store.state.buildings.find((b) => b.kind === 'house')!;

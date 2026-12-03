@@ -2,9 +2,10 @@ import balance from './balance.json';
 import { calendarOf, capitalise, SEASONS } from './calendar';
 import { fullName, familyName } from './names';
 import { nextRandom } from './rng';
-import { activeFamilies, addLog, familyOf, type Family, type GameState, type Villager, type WorkJob } from './state';
-import { jobCapacity } from './building';
+import { activeFamilies, addLog, familyOf, type Family, type GameState, type WorkJob } from './state';
 import { holdFestival } from './festival';
+import { births, courtship, deaths, expectedBirths, weddings } from './life';
+import { joinFamilyTrade } from './jobs';
 import { dailyHeatingNeed, familyFoodNeed } from './winter';
 
 const TRADE_STORIES: Record<string, string> = {
@@ -18,18 +19,6 @@ const TRADE_STORIES: Record<string, string> = {
   musician: 'played music that carried down the street',
   smith: 'kept the forge ringing and the tools sharp',
 };
-
-function hasRoom(state: GameState, job: WorkJob): boolean {
-  return state.villagers.filter((v) => v.job === job).length < jobCapacity(state, job);
-}
-
-/** Puts a villager into their family trade (if there is room), inheriting the family know-how. */
-export function joinFamilyTrade(state: GameState, v: Villager): void {
-  const f = familyOf(state, v);
-  for (const t of f.trade) v.skills[t] = Math.max(v.skills[t] ?? 0, f.tradeSkill);
-  const job = f.trade.find((t) => hasRoom(state, t));
-  v.job = job ?? 'idle';
-}
 
 function comeOfAge(state: GameState): void {
   const C = balance.comingOfAge;
@@ -51,8 +40,17 @@ function comeOfAge(state: GameState): void {
 function familyStory(state: GameState): string {
   const fams = state.families;
   const seasonIndex = Math.floor(state.day / balance.daysPerSeason);
-  const recentLeaver = fams.find((f) => f.leftOnDay !== undefined && state.day - f.leftOnDay! <= balance.daysPerSeason);
-  if (recentLeaver) return `${capitalise(familyName(recentLeaver))}’s house stands empty now. Their neighbours still talk about them.`;
+  // Every departure since the last summary is told once, together.
+  const leavers = fams.filter(
+    (f) => f.leftOnDay !== undefined && !f.departureTold && state.day - f.leftOnDay <= balance.daysPerSeason,
+  );
+  for (const f of fams) if (f.leftOnDay !== undefined) f.departureTold = true;
+  if (leavers.length) {
+    const told = leavers.map((f) =>
+      f.lineEnded ? `${capitalise(familyName(f))} line has ended.` : `${capitalise(familyName(f))}’s house stands empty now.`,
+    );
+    return `${told.join(' ')} The neighbours still talk about them.`;
+  }
   const active = activeFamilies(state);
   if (active.length === 0) return 'The street is quiet.';
   const f: Family = active[seasonIndex % active.length];
@@ -73,7 +71,9 @@ function whatsNext(state: GameState): string {
     case 'autumn': {
       const houses = activeFamilies(state).length;
       const wood = houses * balance.heating.winter * days;
-      const food = activeFamilies(state).reduce((s, f) => s + familyFoodNeed(state, f), 0) * days;
+      const people = activeFamilies(state).reduce((s, f) => s + familyFoodNeed(state, f), 0);
+      // Babies may arrive as winter begins.
+      const food = (people + expectedBirths(state) * balance.food.perChild) * days;
       return `Autumn: the last chance to stock up. Winter will need about ${Math.round(wood)} wood and ${Math.round(food)} food.`;
     }
     case 'winter':
@@ -84,7 +84,13 @@ function whatsNext(state: GameState): string {
 /** Runs once when a new season begins. */
 export function startSeason(state: GameState): void {
   const { year, season } = calendarOf(state.day);
-  if (season === SEASONS[0]) comeOfAge(state);
+  if (season === SEASONS[0]) {
+    deaths(state);
+    comeOfAge(state);
+    weddings(state);
+  }
+  if (season === SEASONS[3]) courtship(state);
+  births(state);
   if (season === SEASONS[2]) holdFestival(state);
   state.summary = {
     year,

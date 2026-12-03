@@ -1,8 +1,8 @@
 import balance from './balance.json';
 import families from './families.json';
-import { familyName } from './names';
+import { familyName, nameOfSex } from './names';
 import { nextRandom } from './rng';
-import { activeFamilies, addLog, type Culture, type Family, type FamilyCandidate, type GameState, type WorkJob } from './state';
+import { activeFamilies, addLog, marryFoundingCouple, type Culture, type Family, type FamilyCandidate, type GameState, type WorkJob } from './state';
 import { capitalise } from './calendar';
 import { leave } from './winter';
 
@@ -63,13 +63,15 @@ export function generateCandidate(state: GameState, others: FamilyCandidate[] = 
     const [lo, hi] = culture === 'saxon' ? families.size.saxon : families.size.default;
     const size = between(state, lo, hi);
     const names = families.givenNames[culture];
-    const members = [
-      { name: pick(state, names), age: between(state, 24, 45) },
-      { name: pick(state, names), age: between(state, 22, 42) },
+    const named = (sex: 'f' | 'm') => nameOfSex(names, sex, () => nextRandom(state));
+    const members: FamilyCandidate['members'] = [
+      { name: named('m'), age: between(state, 24, 45), sex: 'm' },
+      { name: named('f'), age: between(state, 22, 42), sex: 'f' },
     ];
     while (members.length < size) {
       const elder = members.length === 4 || (members.length === 2 && nextRandom(state) < 0.25);
-      members.push({ name: pick(state, names), age: elder ? between(state, 60, 70) : between(state, 2, 14) });
+      const sex = nextRandom(state) < balance.life.girlChance ? 'f' : 'm';
+      members.push({ name: named(sex), age: elder ? between(state, 60, 70) : between(state, 2, 14), sex });
     }
     const [sLo, sHi] = families.newcomerTradeSkill;
     return {
@@ -128,8 +130,10 @@ export function welcomeFamily(state: GameState, c: FamilyCandidate): Family {
       age: m.age,
       job: 'idle',
       skills: Object.fromEntries(c.trade.map((t) => [t, c.tradeSkill])),
+      sex: m.sex,
     });
   }
+  marryFoundingCouple(state, fam.id);
   addLog(state, `${capitalise(familyName(fam))} joined the village.`, true);
   assignHouses(state);
   return fam;
