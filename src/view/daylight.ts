@@ -1,5 +1,5 @@
-import type { Season } from "../sim/calendar";
-import { LOOKS } from "./looks";
+import type { Season } from '../sim/calendar';
+import { LOOKS } from './looks';
 
 /**
  * The hour each game day begins: dawn. One game day is one full turn of day and night, so the
@@ -60,17 +60,11 @@ export function daylight(t: number, season: Season): Daylight {
   const z = 0.45;
   const horiz = Math.sqrt(Math.max(0, 1 - elev * elev));
   const n = Math.hypot(x, z) || 1;
-  return {
-    sun,
-    night,
-    ambient,
-    warmth,
-    sunDir: [(x / n) * horiz, elev, (z / n) * horiz],
-  };
+  return { sun, night, ambient, warmth, sunDir: [(x / n) * horiz, elev, (z / n) * horiz] };
 }
 
-const NIGHT = { top: "#0b1430", horizon: "#26355a", fog: "#1b2540" };
-const DUSK = { top: "#5a6a9a", horizon: "#f08a4a", fog: "#d49a7a" };
+const NIGHT = { top: '#0b1430', horizon: '#26355a', fog: '#1b2540' };
+const DUSK = { top: '#5a6a9a', horizon: '#f08a4a', fog: '#d49a7a' };
 
 function hexMix(a: string, b: string, t: number): string {
   const pa = parseInt(a.slice(1), 16);
@@ -81,19 +75,16 @@ function hexMix(a: string, b: string, t: number): string {
     const cb = (pb >> shift) & 255;
     out |= Math.round(ca + (cb - ca) * t) << shift;
   }
-  return "#" + out.toString(16).padStart(6, "0");
+  return '#' + out.toString(16).padStart(6, '0');
 }
 
 /** Sky gradient and fog colours: the season's sky by day, orange at dawn and dusk, deep blue at night. */
-export function skyColors(
-  season: Season,
-  d: Daylight,
-): { top: string; horizon: string; fog: string } {
+export function skyColors(season: Season, d: Daylight): { top: string; horizon: string; fog: string } {
   const look = LOOKS[season];
   const day = { top: look.skyTop, horizon: look.skyHorizon, fog: look.fog };
-  const out = { top: "", horizon: "", fog: "" };
-  for (const k of ["top", "horizon", "fog"] as const) {
-    const warm = d.warmth * (k === "top" ? 0.35 : k === "fog" ? 0.5 : 0.85);
+  const out = { top: '', horizon: '', fog: '' };
+  for (const k of ['top', 'horizon', 'fog'] as const) {
+    const warm = d.warmth * (k === 'top' ? 0.35 : k === 'fog' ? 0.5 : 0.85);
     out[k] = hexMix(hexMix(day[k], DUSK[k], warm), NIGHT[k], d.night);
   }
   return out;
@@ -122,11 +113,7 @@ function unit(x: number, y: number, z: number): [number, number, number] {
  */
 export function celestialLight(d: Daylight): CelestialLight {
   const [sx, sy, sz] = d.sunDir;
-  const moonDir = unit(
-    -sx,
-    Math.max(0.3, Math.abs(sy) * 0.8 + 0.15),
-    -sz - 0.3,
-  );
+  const moonDir = unit(-sx, Math.max(0.3, Math.abs(sy) * 0.8 + 0.15), -sz - 0.3);
   const sun = d.sun;
   const moon = d.night;
   const byMoon = moon > sun;
