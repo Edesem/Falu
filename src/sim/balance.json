@@ -216,5 +216,13 @@
       ],
       "rule": "nearStreet"
     }
+  },
+  "house": {
+    "largeCostFactor": 1.5,
+    "capacity": {
+      "small": 5,
+      "large": 8
+    },
+    "porchWood": 5
   }
 }

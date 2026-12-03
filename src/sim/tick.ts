@@ -1,5 +1,6 @@
 import balance from './balance.json';
-import { dailyProduction, gainSkill } from './jobs';
+import { applyBuilderWork } from './building';
+import { dailyBuildPoints, dailyProduction, gainSkill } from './jobs';
 import { ageGroupOf, RESOURCES, type GameState, type Resources } from './state';
 
 const FOOD_PER_GROUP = {
@@ -23,6 +24,7 @@ export function dailyDelta(state: GameState): Resources {
 export function advanceDay(state: GameState): void {
   const produced = dailyProduction(state);
   for (const r of RESOURCES) state.resources[r] += produced[r] ?? 0;
+  applyBuilderWork(state, dailyBuildPoints(state));
   gainSkill(state);
   state.resources.food = Math.max(0, state.resources.food - dailyFoodNeed(state));
   state.day += 1;

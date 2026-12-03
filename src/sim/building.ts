@@ -9,7 +9,29 @@ import {
   type HouseOptions,
   type Tile,
 } from './map';
-import type { GameState } from './state';
+import { RESOURCES, type GameState, type Resources } from './state';
+
+/** Material cost of a building, including house choices. */
+export function buildingCost(kind: BuildingKind, house: HouseOptions = DEFAULT_HOUSE): Partial<Resources> {
+  const cost: Partial<Resources> = { ...BUILDING_SPECS[kind].cost };
+  if (kind !== 'house') return cost;
+  if (house.roof === 'shingle') {
+    cost.wood = (cost.wood ?? 0) + (cost.reed ?? 0);
+    delete cost.reed;
+  }
+  if (house.size === 'large') {
+    for (const r of Object.keys(cost) as (keyof Resources)[]) {
+      cost[r] = Math.round(cost[r]! * balance.house.largeCostFactor);
+    }
+  }
+  if (house.porch) cost.wood = (cost.wood ?? 0) + balance.house.porchWood;
+  return cost;
+}
+
+export function buildPointsFor(kind: BuildingKind, house: HouseOptions = DEFAULT_HOUSE): number {
+  const base = BUILDING_SPECS[kind].buildPoints;
+  return kind === 'house' && house.size === 'large' ? Math.round(base * balance.house.largeCostFactor) : base;
+}
 
 function isFree(t: Tile | undefined, terrain: Tile['terrain'] = 'meadow'): boolean {
   return !!t && t.terrain === terrain && !t.street && t.plotId === undefined && t.buildingId === undefined;
@@ -21,6 +43,47 @@ function footprint(x: number, y: number, w: number, h: number): [number, number]
   return out;
 }
 
+function touches(state: GameState, cells: [number, number][], test: (t: Tile) => boolean): boolean {
+  return cells.some(([x, y]) =>
+    NEIGHBOURS.some(([dx, dy]) => {
+      const t = tileAt(state.map, x + dx, y + dy);
+      return !!t && test(t);
+    }),
+  );
+}
+
+/** Returns null if the building can go at (x, y), otherwise the reason it can't. */
+export function placementProblem(state: GameState, kind: BuildingKind, x: number, y: number): string | null {
+  const spec = BUILDING_SPECS[kind];
+  if (spec.rule === 'plot') {
+    const plot = state.plots.find((p) => p.front[0] === x && p.front[1] === y);
+    if (!plot) return 'Must go at the front of a house plot';
+    if (tileAt(state.map, x, y)!.buildingId !== undefined) return 'This plot is already built on';
+    return null;
+  }
+  const cells = footprint(x, y, spec.size[0], spec.size[1]);
+  const terrain = spec.rule === 'onClay' ? 'clay' : 'meadow';
+  if (!cells.every(([cx, cy]) => isFree(tileAt(state.map, cx, cy), terrain))) {
+    return spec.rule === 'onClay' ? 'Must go on clay ground' : 'Needs free open land';
+  }
+  if (spec.rule === 'nearForest' && !touches(state, cells, (t) => t.terrain === 'forest')) return 'Must be next to the forest';
+  if (spec.rule === 'nearPond' && !touches(state, cells, (t) => t.terrain === 'pond')) return 'Must be next to the pond';
+  if (spec.rule === 'nearStreet' && !touches(state, cells, (t) => !!t.street)) return 'Must be next to the street';
+  return null;
+}
+
+/** Every spot where the building could go, for the build menu. */
+export function freeSpots(state: GameState, kind: BuildingKind): [number, number][] {
+  const out: [number, number][] = [];
+  for (let y = 0; y < state.map.height; y++)
+    for (let x = 0; x < state.map.width; x++) if (!placementProblem(state, kind, x, y)) out.push([x, y]);
+  return out;
+}
+
+export function canAfford(state: GameState, cost: Partial<Resources>): boolean {
+  return RESOURCES.every((r) => state.resources[r] >= (cost[r] ?? 0));
+}
+
 export function addBuilding(
   state: GameState,
   kind: BuildingKind,
@@ -30,7 +93,7 @@ export function addBuilding(
 ): Building {
   const spec = BUILDING_SPECS[kind];
   const house = kind === 'house' ? { ...(opts.house ?? DEFAULT_HOUSE) } : undefined;
-  const required = spec.buildPoints;
+  const required = buildPointsFor(kind, house);
   const b: Building = {
     id: state.nextId++,
     kind,
@@ -47,6 +110,23 @@ export function addBuilding(
   state.buildings.push(b);
   for (const [cx, cy] of footprint(x, y, b.w, b.h)) tileAt(state.map, cx, cy)!.buildingId = b.id;
   return b;
+}
+
+/** Player places a building: checks the spot and materials, then starts a construction site. */
+export function placeBuilding(
+  state: GameState,
+  kind: BuildingKind,
+  x: number,
+  y: number,
+  house?: HouseOptions,
+): string | null {
+  const problem = placementProblem(state, kind, x, y);
+  if (problem) return problem;
+  const cost = buildingCost(kind, house);
+  if (!canAfford(state, cost)) return 'Not enough materials';
+  for (const r of RESOURCES) state.resources[r] -= cost[r] ?? 0;
+  addBuilding(state, kind, x, y, { house });
+  return null;
 }
 
 export function placeStreet(state: GameState, x: number, y: number): string | null {
@@ -67,4 +147,30 @@ export function markPlot(state: GameState, x: number, y: number): string | null 
   state.plots.push({ id, front: [x, y], tiles: cells });
   for (const [cx, cy] of cells) tileAt(state.map, cx, cy)!.plotId = id;
   return null;
+}
+
+export type Stage = 'foundation' | 'walls' | 'roof' | 'whitewash' | 'done';
+
+export function constructionStage(b: Building): Stage {
+  if (b.done) return 'done';
+  const f = b.progress / b.required;
+  if (f < 0.25) return 'foundation';
+  if (f < 0.5) return 'walls';
+  if (f < 0.75) return 'roof';
+  return 'whitewash';
+}
+
+/** Builders' daily work goes to the oldest unfinished site first, spilling over to the next. */
+export function applyBuilderWork(state: GameState, points: number): void {
+  for (const b of state.buildings) {
+    if (points <= 0) return;
+    if (b.done) continue;
+    const used = Math.min(points, b.required - b.progress);
+    b.progress += used;
+    points -= used;
+    if (b.progress >= b.required - 1e-9) {
+      b.progress = b.required;
+      b.done = true;
+    }
+  }
 }
