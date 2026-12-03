@@ -29,6 +29,14 @@ describe('heating', () => {
     expect(dailyDelta(s).wood).toBeCloseTo(-8);
   });
 
+  it('the daily food change in the top bar matches what a day really does', () => {
+    const s = inWinter();
+    const forecast = dailyDelta(s).food;
+    const before = s.resources.food;
+    advanceDay(s);
+    expect(s.resources.food - before).toBeCloseTo(forecast, 6);
+  });
+
   it('burns wood from the stores each day', () => {
     const s = inWinter();
     for (const v of s.villagers) v.job = 'idle';
@@ -118,6 +126,25 @@ describe('families thinking of leaving', () => {
     freezeFor(s, 15);
     expect(s.families.every((f) => f.leftOnDay === undefined)).toBe(true);
     expect(s.villagers).toHaveLength(14);
+  });
+
+  it('in the cozy setting a family in hardship is worried, never leaving', () => {
+    const s = inWinter();
+    s.settings.cozy = true;
+    freezeFor(s, 15);
+    const moods = s.families.map((f) => familyMood(s, f).mood);
+    expect(moods).not.toContain('leaving');
+    expect(moods).toContain('worried');
+  });
+
+  it('turning cozy off mid-hardship still warns before anyone leaves', () => {
+    const s = inWinter();
+    s.settings.cozy = true;
+    freezeFor(s, 15);
+    s.settings.cozy = false;
+    freezeFor(s, 1);
+    expect(s.families.every((f) => f.leftOnDay === undefined)).toBe(true);
+    expect(s.log.some((l) => /thinking of leaving/.test(l.text))).toBe(true);
   });
 });
 
