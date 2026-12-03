@@ -47,3 +47,16 @@ describe('ageing', () => {
     expect(marton.age).toBe(15);
   });
 });
+
+describe('dailyDelta', () => {
+  it('is production minus food eaten, for the top bar', async () => {
+    const { dailyDelta } = await import('./tick');
+    const state = createInitialState();
+    for (const v of state.villagers) v.job = 'idle';
+    state.villagers.find((v) => v.name === 'Ion')!.job = 'fisher';
+    state.villagers.find((v) => v.name === 'Ion')!.skills = {};
+    const d = dailyDelta(state);
+    expect(d.food).toBeCloseTo(2 - 12.5);
+    expect(d.wood).toBe(0);
+  });
+});

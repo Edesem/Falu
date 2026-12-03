@@ -1,5 +1,6 @@
 import balance from './balance.json';
-import { ageGroupOf, type GameState } from './state';
+import { dailyProduction, gainSkill } from './jobs';
+import { ageGroupOf, RESOURCES, type GameState, type Resources } from './state';
 
 const FOOD_PER_GROUP = {
   adult: balance.food.perAdult,
@@ -11,7 +12,18 @@ export function dailyFoodNeed(state: GameState): number {
   return state.villagers.reduce((sum, v) => sum + FOOD_PER_GROUP[ageGroupOf(v)], 0);
 }
 
+/** Expected change per day for each resource (shown in the top bar). */
+export function dailyDelta(state: GameState): Resources {
+  const produced = dailyProduction(state);
+  const delta = Object.fromEntries(RESOURCES.map((r) => [r, produced[r] ?? 0])) as Resources;
+  delta.food -= dailyFoodNeed(state);
+  return delta;
+}
+
 export function advanceDay(state: GameState): void {
+  const produced = dailyProduction(state);
+  for (const r of RESOURCES) state.resources[r] += produced[r] ?? 0;
+  gainSkill(state);
   state.resources.food = Math.max(0, state.resources.food - dailyFoodNeed(state));
   state.day += 1;
   if (state.day % (balance.daysPerSeason * 4) === 0) {

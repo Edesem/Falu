@@ -1,0 +1,33 @@
+* { box-sizing: border-box; }
+html, body, #root { margin: 0; height: 100%; }
+body { font: 14px/1.4 system-ui, sans-serif; color: #2b2622; background: #f4efe6; }
+button { font: inherit; cursor: pointer; border: 1px solid #b9ad99; background: #fffaf0; border-radius: 4px; padding: 2px 8px; }
+button:hover { background: #f1e6d0; }
+button[aria-pressed='true'] { background: #6b4f2a; color: #fff; }
+button:disabled { opacity: 0.45; cursor: default; }
+h2 { font-size: 15px; margin: 0 0 8px; }
+
+.app { display: flex; flex-direction: column; height: 100%; }
+.topbar { display: flex; gap: 16px; align-items: center; padding: 8px 12px; background: #3d2f1f; color: #f6eedd; flex-wrap: wrap; }
+.topbar button { padding: 2px 6px; }
+.speeds { display: flex; gap: 4px; }
+.resources { display: flex; gap: 14px; flex-wrap: wrap; }
+.resource small { opacity: 0.8; }
+.resource small.neg { color: #ff9c8a; }
+.resource small.pos { color: #b6e3a5; }
+
+.layout { flex: 1; display: grid; grid-template-columns: 260px 1fr 300px; min-height: 0; }
+.left, .right { overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+.center { position: relative; min-height: 0; background: #cfe0b5; }
+.panel { background: #fffaf0; border: 1px solid #d8ccb6; border-radius: 6px; padding: 10px; }
+
+.jobboard table { width: 100%; border-collapse: collapse; }
+.jobboard td { padding: 2px 0; }
+.jobboard td.count { text-align: center; width: 30px; font-weight: bold; }
+.jobboard td:last-child { text-align: right; white-space: nowrap; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: middle; }
+
+.family { margin-bottom: 8px; }
+.family-head { margin-bottom: 2px; }
+.family ul { margin: 0; padding-left: 18px; }
+.swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; }

@@ -1,0 +1,71 @@
+import balance from './balance.json';
+import { calendarOf, type Season } from './calendar';
+import { ageGroupOf, familyOf, type GameState, type Resource, type Resources, type Villager, type WorkJob } from './state';
+
+const W = balance.work;
+
+interface JobSpec {
+  resource: Resource | null;
+  perDay: Record<Season, number>;
+}
+export const JOB_SPECS = balance.jobs as Record<WorkJob, JobSpec>;
+
+export function isWorking(v: Villager): v is Villager & { job: WorkJob } {
+  return v.job !== 'idle';
+}
+
+function smithSpeedBonus(state: GameState, worker: Villager): number {
+  const smiths = state.villagers.filter((v) => v.job === 'smith' && v !== worker && canWork(v)).length;
+  return Math.min(W.smithSpeedMax, smiths * W.smithSpeedEach);
+}
+
+export function canWork(v: Villager): boolean {
+  return v.age >= W.minWorkingAge;
+}
+
+export function isInFamilyTrade(state: GameState, v: Villager): boolean {
+  return isWorking(v) && familyOf(state, v).trade.includes(v.job);
+}
+
+/** How much one villager produces compared with a plain adult worker. */
+export function workerOutputMultiplier(state: GameState, v: Villager): number {
+  if (!canWork(v) || !isWorking(v)) return 0;
+  const group = ageGroupOf(v);
+  let m = group === 'child' ? W.childSpeed : group === 'elder' ? W.elderSpeed : 1;
+  m *= 1 + Math.min(W.maxSkill, v.skills[v.job] ?? 0);
+  if (isInFamilyTrade(state, v)) m *= 1 + W.familyTradeBonus;
+  m *= 1 + smithSpeedBonus(state, v);
+  return m;
+}
+
+export function dailyProduction(state: GameState): Partial<Resources> {
+  const { season } = calendarOf(state.day);
+  const out: Partial<Resources> = {};
+  for (const v of state.villagers) {
+    if (!isWorking(v)) continue;
+    const spec = JOB_SPECS[v.job];
+    const base = spec.perDay[season];
+    if (!spec.resource || base === 0) continue;
+    const amount = base * workerOutputMultiplier(state, v);
+    if (amount === 0) continue;
+    out[spec.resource] = (out[spec.resource] ?? 0) + amount;
+  }
+  return out;
+}
+
+/** Practice: skill grows each day a villager works. */
+export function gainSkill(state: GameState): void {
+  const perDay = W.skillPerSeason / balance.daysPerSeason;
+  for (const v of state.villagers) {
+    if (!isWorking(v) || !canWork(v)) continue;
+    let gain = perDay;
+    if (isInFamilyTrade(state, v)) gain *= W.familyTradeLearning;
+    const elderBeside = state.villagers.some((o) => o !== v && o.job === v.job && ageGroupOf(o) === 'elder');
+    if (elderBeside) gain *= W.elderTeachingLearning;
+    v.skills[v.job] = Math.min(W.maxSkill, (v.skills[v.job] ?? 0) + gain);
+    if (isInFamilyTrade(state, v)) {
+      const fam = familyOf(state, v);
+      fam.tradeSkill = Math.max(fam.tradeSkill, v.skills[v.job]!);
+    }
+  }
+}

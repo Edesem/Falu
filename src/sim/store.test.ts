@@ -1,0 +1,39 @@
+import { GameStore } from './store';
+
+describe('GameStore clock', () => {
+  it('advances one day every 2 seconds at normal speed', () => {
+    const g = new GameStore();
+    g.setSpeed('normal');
+    g.elapse(1999);
+    expect(g.state.day).toBe(0);
+    g.elapse(1);
+    expect(g.state.day).toBe(1);
+  });
+
+  it('runs 3× faster on fast', () => {
+    const g = new GameStore();
+    g.setSpeed('fast');
+    g.elapse(2000);
+    expect(g.state.day).toBe(3);
+  });
+
+  it('does not advance while paused', () => {
+    const g = new GameStore();
+    g.setSpeed('paused');
+    g.elapse(10_000);
+    expect(g.state.day).toBe(0);
+  });
+
+  it('starts paused', () => {
+    expect(new GameStore().speed).toBe('paused');
+  });
+
+  it('notifies subscribers when a command changes the state', () => {
+    const g = new GameStore();
+    let calls = 0;
+    g.subscribe(() => calls++);
+    g.dispatch({ type: 'changeJobCount', job: 'fisher', delta: 1 });
+    expect(calls).toBe(1);
+    expect(g.version).toBe(1);
+  });
+});
