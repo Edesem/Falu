@@ -83,7 +83,7 @@ export function trade(state: GameState, i: number, good: Good, amount: number): 
   if (!state.market?.open || state.market.day !== state.day) return 'The market is not open today';
   if (!Number.isInteger(i) || i < 0 || i >= NEIGHBOURS.length) return 'There is no such neighbour';
   if (!Number.isInteger(amount) || amount === 0) return 'Trade a whole amount';
-  if (!(M.goods as string[]).includes(good)) return `${good} cannot be traded`;
+  if (!GOODS.includes(good)) return `${good} cannot be traded`;
   const n = neighbourToday(state, i);
   const r = good as Resource;
   if (amount > 0) {
