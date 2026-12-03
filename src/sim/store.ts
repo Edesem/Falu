@@ -11,6 +11,8 @@ const MS_PER_DAY = balance.secondsPerDay * 1000;
 export class GameStore {
   state: GameState;
   speed: Speed = 'paused';
+  /** The speed to go back to after the game pauses itself for a summary. */
+  resumeSpeed: Speed = 'normal';
   version = 0;
   private carryMs = 0;
   private listeners = new Set<() => void>();
@@ -34,6 +36,11 @@ export class GameStore {
     for (const fn of this.listeners) fn();
   }
 
+  /** Carries on at the speed the game had before it paused itself. */
+  resume(): void {
+    this.setSpeed(this.resumeSpeed);
+  }
+
   setSpeed(speed: Speed): void {
     this.speed = speed;
     this.changed();
@@ -54,6 +61,11 @@ export class GameStore {
       this.carryMs -= MS_PER_DAY;
       advanceDay(this.state);
       advanced = true;
+      if (this.state.summary) {
+        this.resumeSpeed = this.speed;
+        this.speed = 'paused';
+        this.carryMs = 0;
+      }
     }
     if (advanced) this.changed();
   }

@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react';
 import { GameStore } from '../sim/store';
 import { VillageView } from '../view/VillageView';
 import { BuildMenu } from './BuildMenu';
+import { SeasonSummary } from './SeasonSummary';
 import { FamilyRoster } from './FamilyRoster';
 import { Inspector } from './Inspector';
 import { JobBoard } from './JobBoard';
@@ -45,6 +46,7 @@ export function App() {
             <FamilyRoster />
           </aside>
         </main>
+        <SeasonSummary />
       </div>
       </UiProvider>
     </GameProvider>
