@@ -94,4 +94,9 @@ describe('camera panning', () => {
     expect(selectsOnRelease(at, at, 2, false)).toBe(false);
     expect(selectsOnRelease(null, at, 0, false)).toBe(false);
   });
+
+  it('ignores key events without a code, such as those Chrome autofill sends', () => {
+    const held = new HeldKeys();
+    expect(() => held.handle({ type: 'keydown' } as KeyboardEvent)).not.toThrow();
+  });
 });

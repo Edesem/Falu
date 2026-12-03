@@ -52,6 +52,7 @@ export class HeldKeys {
 
   handle(e: KeyboardEvent): void {
     // macOS sends no keyup for a key released while Cmd is held, so let go of everything.
+    if (typeof e.code !== 'string') return;
     if (e.metaKey || e.code.startsWith('Meta')) {
       this.clear();
       return;
