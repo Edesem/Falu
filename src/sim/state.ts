@@ -24,6 +24,40 @@ export interface Family {
   color: string;
   /** The family's know-how in its trade (0..maxSkill); passed on to children. */
   tradeSkill: number;
+  joinedOnDay: number;
+  leftOnDay?: number;
+  cold: boolean;
+  hungry: boolean;
+  /** Days in a row this family has been cold or hungry. */
+  hardshipDays: number;
+  /** Until this day the family is sore about a refused wish. */
+  grievanceUntilDay?: number;
+}
+
+export interface LogEntry {
+  day: number;
+  text: string;
+  /** Marked moments that belong in the village chronicle. */
+  chronicle?: boolean;
+}
+
+export type Decision = { id: number; type: 'comingOfAge'; villagerId: number; wish: WorkJob };
+
+export interface SeasonSummary {
+  year: number;
+  season: string;
+  food: number;
+  wood: number;
+  people: number;
+  peopleChange: number;
+  next: string;
+  story: string;
+}
+
+export interface DayReport {
+  eaten: number;
+  burned: number;
+  spoiled: number;
 }
 
 export interface Villager {
@@ -45,6 +79,13 @@ export interface GameState {
   buildings: Building[];
   nextId: number;
   rngSeed: number;
+  log: LogEntry[];
+  decisions: Decision[];
+  settings: { cozy: boolean };
+  summary?: SeasonSummary;
+  /** People at the start of the current season, for the summary. */
+  seasonStartPeople: number;
+  lastDay?: DayReport;
 }
 
 export function ageGroupOf(v: { age: number }): AgeGroup {
@@ -64,6 +105,10 @@ export function createInitialState(seed = 1): GameState {
     buildings: [],
     nextId: 1,
     rngSeed: seed,
+    log: [],
+    decisions: [],
+    settings: { cozy: false },
+    seasonStartPeople: 0,
   };
   for (const f of start.families) {
     const family: Family = {
@@ -73,6 +118,10 @@ export function createInitialState(seed = 1): GameState {
       trade: f.trade as WorkJob[],
       color: f.color,
       tradeSkill: balance.work.foundingTradeSkill,
+      joinedOnDay: 0,
+      cold: false,
+      hungry: false,
+      hardshipDays: 0,
     };
     state.families.push(family);
     for (const m of f.members) {
@@ -87,6 +136,7 @@ export function createInitialState(seed = 1): GameState {
     }
   }
   layOutStartingVillage(state);
+  state.seasonStartPeople = state.villagers.length;
   return state;
 }
 
@@ -106,4 +156,12 @@ export function familyOf(state: GameState, v: Villager): Family {
   const f = state.families.find((x) => x.id === v.familyId);
   if (!f) throw new Error(`Villager ${v.id} has no family ${v.familyId}`);
   return f;
+}
+
+export function activeFamilies(state: GameState): Family[] {
+  return state.families.filter((f) => f.leftOnDay === undefined);
+}
+
+export function addLog(state: GameState, text: string, chronicle = false): void {
+  state.log.push({ day: state.day, text, chronicle: chronicle || undefined });
 }

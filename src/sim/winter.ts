@@ -1,0 +1,108 @@
+import balance from './balance.json';
+import { calendarOf, capitalise } from './calendar';
+import { familyName } from './names';
+import { activeFamilies, addLog, ageGroupOf, type Family, type GameState } from './state';
+
+const H = balance.hardship;
+
+function houseOf(state: GameState, f: Family) {
+  return state.buildings.find((b) => b.kind === 'house' && b.done && b.familyId === f.id);
+}
+
+function heatPerHouse(state: GameState): number {
+  return calendarOf(state.day).season === 'winter' ? balance.heating.winter : balance.heating.other;
+}
+
+export function dailyHeatingNeed(state: GameState): number {
+  return activeFamilies(state).filter((f) => houseOf(state, f)).length * heatPerHouse(state);
+}
+
+const FOOD = { adult: balance.food.perAdult, elder: balance.food.perElder, child: balance.food.perChild };
+
+export function familyFoodNeed(state: GameState, f: Family): number {
+  return state.villagers.filter((v) => v.familyId === f.id).reduce((s, v) => s + FOOD[ageGroupOf(v)], 0);
+}
+
+/** Heats houses and feeds families from the shared stores; whoever has suffered longest goes first. */
+export function heatAndFeed(state: GameState): { eaten: number; burned: number } {
+  const order = [...activeFamilies(state)].sort((a, b) => b.hardshipDays - a.hardshipDays || a.id - b.id);
+  const heat = heatPerHouse(state);
+  let eaten = 0;
+  let burned = 0;
+  for (const f of order) {
+    if (houseOf(state, f)) {
+      f.cold = state.resources.wood + 1e-9 < heat;
+      if (!f.cold) {
+        state.resources.wood -= heat;
+        burned += heat;
+      }
+    } else {
+      f.cold = false;
+    }
+    const need = familyFoodNeed(state, f);
+    const got = Math.min(need, state.resources.food);
+    state.resources.food -= got;
+    eaten += got;
+    f.hungry = got + 1e-9 < need;
+  }
+  state.resources.wood = Math.max(0, state.resources.wood);
+  state.resources.food = Math.max(0, state.resources.food);
+  return { eaten, burned };
+}
+
+export function spoilFood(state: GameState): number {
+  const spoiled = state.resources.food * balance.spoilagePerDay;
+  state.resources.food -= spoiled;
+  return spoiled;
+}
+
+export type Mood = 'content' | 'worried' | 'leaving';
+
+export function familyMood(state: GameState, f: Family): { mood: Mood; reasons: string[] } {
+  const reasons: string[] = [];
+  if (f.cold) reasons.push('cold');
+  if (f.hungry) reasons.push('hungry');
+  const members = state.villagers.filter((v) => v.familyId === f.id);
+  const house = houseOf(state, f);
+  if (house) {
+    const room = balance.house.capacity[house.house?.size ?? 'small'];
+    if (members.length > room) reasons.push('crowded house');
+  }
+  const workers = members.filter((v) => v.age >= balance.work.minWorkingAge);
+  if (workers.length > 0 && !workers.some((v) => (f.trade as string[]).includes(v.job))) {
+    reasons.push('no work in their trade');
+  }
+  if (f.grievanceUntilDay !== undefined && state.day < f.grievanceUntilDay) reasons.push('a child’s wish refused');
+  const mood: Mood = f.hardshipDays >= H.warnAfterDays ? 'leaving' : reasons.length ? 'worried' : 'content';
+  return { mood, reasons };
+}
+
+function leave(state: GameState, f: Family): void {
+  const { year, season } = calendarOf(state.day);
+  f.leftOnDay = state.day;
+  state.villagers = state.villagers.filter((v) => v.familyId !== f.id);
+  for (const b of state.buildings) if (b.familyId === f.id) b.familyId = undefined;
+  addLog(
+    state,
+    `${capitalise(familyName(f))} left in Year ${year}, ${season}, for a neighbouring village. Their ${f.trade.join(' and ')} know-how went with them.`,
+    true,
+  );
+}
+
+/** Counts hard days, warns, and lets families go when they have had enough. */
+export function updateHardship(state: GameState): void {
+  for (const f of activeFamilies(state)) {
+    if (f.cold || f.hungry) f.hardshipDays += 1;
+    else f.hardshipDays = 0;
+    if (state.settings.cozy) continue;
+    if (f.hardshipDays === H.warnAfterDays) {
+      const why = [f.cold && 'cold', f.hungry && 'hungry'].filter(Boolean).join(' and ');
+      addLog(
+        state,
+        `${capitalise(familyName(f))} is thinking of leaving: they are ${why}. You have ${H.leaveAfterDays - H.warnAfterDays} days to help them.`,
+      );
+    }
+    if (f.hardshipDays >= H.leaveAfterDays) leave(state, f);
+  }
+}
+

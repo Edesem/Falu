@@ -121,6 +121,6 @@ describe('daily resources', () => {
   it('production is added to stores each day', () => {
     const s = soloVillage('woodcutter');
     advanceDay(s);
-    expect(s.resources.wood).toBeCloseTo(125);
+    expect(s.resources.wood).toBeCloseTo(120 + 5 - 2); // +5 cut, −2 heating
   });
 });
