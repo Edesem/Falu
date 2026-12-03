@@ -8,7 +8,8 @@ export type Command =
   | { type: 'setJob'; villagerId: number; job: Job }
   | { type: 'placeStreet'; x: number; y: number }
   | { type: 'markPlot'; x: number; y: number }
-  | { type: 'placeBuilding'; kind: BuildingKind; x: number; y: number; house?: HouseOptions };
+  | { type: 'placeBuilding'; kind: BuildingKind; x: number; y: number; house?: HouseOptions }
+  | { type: 'setCozy'; cozy: boolean };
 
 function hasRoom(state: GameState, job: Job): boolean {
   return job === 'idle' || state.villagers.filter((v) => v.job === job).length < jobCapacity(state, job);
@@ -53,5 +54,8 @@ export function applyCommand(state: GameState, cmd: Command): string | null {
       return markPlot(state, cmd.x, cmd.y);
     case 'placeBuilding':
       return placeBuilding(state, cmd.kind, cmd.x, cmd.y, cmd.house);
+    case 'setCozy':
+      state.settings.cozy = cmd.cozy;
+      return null;
   }
 }

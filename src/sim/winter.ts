@@ -1,6 +1,9 @@
 import balance from './balance.json';
-import { calendarOf } from './calendar';
-import { ageGroupOf, type Family, type GameState } from './state';
+import { calendarOf, capitalise } from './calendar';
+import { familyName } from './names';
+import { activeFamilies, addLog, ageGroupOf, type Family, type GameState } from './state';
+
+const H = balance.hardship;
 
 function houseOf(state: GameState, f: Family) {
   return state.buildings.find((b) => b.kind === 'house' && b.done && b.familyId === f.id);
@@ -11,7 +14,7 @@ function heatPerHouse(state: GameState): number {
 }
 
 export function dailyHeatingNeed(state: GameState): number {
-  return state.families.filter((f) => houseOf(state, f)).length * heatPerHouse(state);
+  return activeFamilies(state).filter((f) => houseOf(state, f)).length * heatPerHouse(state);
 }
 
 const FOOD = { adult: balance.food.perAdult, elder: balance.food.perElder, child: balance.food.perChild };
@@ -22,7 +25,7 @@ export function familyFoodNeed(state: GameState, f: Family): number {
 
 /** Heats houses and feeds families from the shared stores; whoever has suffered longest goes first. */
 export function heatAndFeed(state: GameState): { eaten: number; burned: number } {
-  const order = [...state.families].sort((a, b) => b.hardshipDays - a.hardshipDays || a.id - b.id);
+  const order = [...activeFamilies(state)].sort((a, b) => b.hardshipDays - a.hardshipDays || a.id - b.id);
   const heat = heatPerHouse(state);
   let eaten = 0;
   let burned = 0;
@@ -53,10 +56,57 @@ export function spoilFood(state: GameState): number {
   return spoiled;
 }
 
-/** Counts the days in a row each family has been cold or hungry. */
+export type Mood = 'content' | 'worried' | 'leaving';
+
+export function familyMood(state: GameState, f: Family): { mood: Mood; reasons: string[] } {
+  const reasons: string[] = [];
+  if (f.cold) reasons.push('cold');
+  if (f.hungry) reasons.push('hungry');
+  const members = state.villagers.filter((v) => v.familyId === f.id);
+  const house = houseOf(state, f);
+  if (house) {
+    const room = balance.house.capacity[house.house?.size ?? 'small'];
+    if (members.length > room) reasons.push('crowded house');
+  }
+  const workers = members.filter((v) => v.age >= balance.work.minWorkingAge);
+  if (workers.length > 0 && !workers.some((v) => (f.trade as string[]).includes(v.job))) {
+    reasons.push('no work in their trade');
+  }
+  const mood: Mood = f.hardshipDays >= H.warnAfterDays ? 'leaving' : reasons.length ? 'worried' : 'content';
+  return { mood, reasons };
+}
+
+function leave(state: GameState, f: Family): void {
+  const { year, season } = calendarOf(state.day);
+  f.leftOnDay = state.day;
+  state.villagers = state.villagers.filter((v) => v.familyId !== f.id);
+  for (const b of state.buildings) if (b.familyId === f.id) b.familyId = undefined;
+  addLog(
+    state,
+    `${capitalise(familyName(f))} left in Year ${year}, ${season}, for a neighbouring village. Their ${f.trade.join(' and ')} know-how went with them.`,
+    true,
+  );
+}
+
+/** Counts hard days, warns, and lets families go when they have had enough. */
 export function updateHardship(state: GameState): void {
-  for (const f of state.families) {
+  for (const f of activeFamilies(state)) {
     if (f.cold || f.hungry) f.hardshipDays += 1;
     else f.hardshipDays = 0;
+    if (state.settings.cozy) {
+      // Nobody leaves in cozy mode; hold the count short of a warning so turning
+      // cozy off later still gives the full warning before anyone goes.
+      f.hardshipDays = Math.min(f.hardshipDays, H.warnAfterDays - 1);
+      continue;
+    }
+    if (f.hardshipDays === H.warnAfterDays) {
+      const why = [f.cold && 'cold', f.hungry && 'hungry'].filter(Boolean).join(' and ');
+      addLog(
+        state,
+        `${capitalise(familyName(f))} is thinking of leaving: they are ${why}. You have ${H.leaveAfterDays - H.warnAfterDays} days to help them.`,
+      );
+    }
+    if (f.hardshipDays >= H.leaveAfterDays) leave(state, f);
   }
 }
+

@@ -235,6 +235,8 @@
   },
   "spoilagePerDay": 0.003,
   "hardship": {
+    "warnAfterDays": 5,
+    "leaveAfterDays": 10,
     "speed": 0.5
   }
 }
