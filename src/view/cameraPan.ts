@@ -1,0 +1,76 @@
+import * as THREE from 'three';
+import { isGameKey } from '../ui/useKeyboardControls';
+
+/** Keys that pan the camera, as [forward, right] steps relative to where the camera looks. */
+const PAN_KEYS: Record<string, [number, number]> = {
+  KeyW: [1, 0],
+  ArrowUp: [1, 0],
+  KeyS: [-1, 0],
+  ArrowDown: [-1, 0],
+  KeyA: [0, -1],
+  ArrowLeft: [0, -1],
+  KeyD: [0, 1],
+  ArrowRight: [0, 1],
+};
+
+type Ground = { x: number; z: number };
+
+/**
+ * How far to move the camera over the ground for the held keys: `distance` along the
+ * combined direction, where `forward` is the unit direction the camera faces on the ground.
+ */
+export function panStep(held: ReadonlySet<string>, forward: Ground, distance: number): Ground {
+  let f = 0;
+  let r = 0;
+  for (const code of held) {
+    const step = PAN_KEYS[code];
+    if (step) {
+      f += step[0];
+      r += step[1];
+    }
+  }
+  const len = Math.hypot(f, r);
+  if (len === 0) return { x: 0, z: 0 };
+  // Right of the forward direction on the ground, with y up.
+  const right = { x: -forward.z, z: forward.x };
+  const k = distance / len;
+  // "+ 0" turns -0 into 0.
+  return { x: (forward.x * f + right.x * r) * k + 0, z: (forward.z * f + right.z * r) * k + 0 };
+}
+
+/** The pan keys currently held down, so the camera glides while a key is held. */
+export class HeldKeys {
+  readonly codes = new Set<string>();
+
+  handle(e: KeyboardEvent): void {
+    if (!(e.code in PAN_KEYS)) return;
+    if (e.type === 'keyup') {
+      this.codes.delete(e.code);
+      return;
+    }
+    if (!isGameKey(e)) return;
+    // Arrow keys would otherwise scroll the page.
+    if (e.code.startsWith('Arrow')) e.preventDefault();
+    this.codes.add(e.code);
+  }
+
+  clear(): void {
+    this.codes.clear();
+  }
+}
+
+/** Left-drag pans the map, except while a build tool is in hand: then left places or paints. */
+export function mouseButtonsFor(toolInHand: boolean) {
+  return {
+    LEFT: toolInHand ? null : THREE.MOUSE.PAN,
+    MIDDLE: THREE.MOUSE.PAN,
+    RIGHT: THREE.MOUSE.ROTATE,
+  };
+}
+
+/** Pointer travel in CSS pixels beyond which a press counts as a drag, not a click. */
+const CLICK_SLOP = 5;
+
+export function isClick(down: { x: number; y: number }, up: { x: number; y: number }): boolean {
+  return Math.hypot(up.x - down.x, up.y - down.y) <= CLICK_SLOP;
+}
