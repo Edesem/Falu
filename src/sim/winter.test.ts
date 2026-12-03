@@ -29,6 +29,14 @@ describe('heating', () => {
     expect(dailyDelta(s).wood).toBeCloseTo(-8);
   });
 
+  it('the daily food change in the top bar matches what a day really does', () => {
+    const s = inWinter();
+    const forecast = dailyDelta(s).food;
+    const before = s.resources.food;
+    advanceDay(s);
+    expect(s.resources.food - before).toBeCloseTo(forecast, 6);
+  });
+
   it('burns wood from the stores each day', () => {
     const s = inWinter();
     for (const v of s.villagers) v.job = 'idle';
