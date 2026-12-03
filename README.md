@@ -15,6 +15,10 @@ This is the MVP: one village, two years, families, winter and a harvest festival
 - **Winter**: no farming, reed or clay; every house burns 2 wood a day. Cold or
   hungry families work at half speed, warn you after 5 days and leave after 10
   (never in Cozy mode).
+- **Life**: young people court at the winter spinning evenings and marry in
+  spring; the bride joins the groom's family. Married women may have babies,
+  and the old pass away. The chronicle remembers every birth, wedding and death,
+  and a family whose last member dies leaves an empty house.
 - **Harvest festival** (end of summer): needs a green, a musician and feast
   food. 100+ points lets one new family join, 180+ two.
 - **Market day** (mid-season): trade with a Hungarian village, a Romanian
