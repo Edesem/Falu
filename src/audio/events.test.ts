@@ -1,0 +1,57 @@
+import { addBuilding, placeStreet } from '../sim/building';
+import { createInitialState, type GameState } from '../sim/state';
+import { soundEventsBetween, takeSnapshot } from './events';
+
+function changed(mutate: (s: GameState) => void) {
+  const state = createInitialState();
+  const before = takeSnapshot(state);
+  mutate(state);
+  return soundEventsBetween(before, takeSnapshot(state));
+}
+
+describe('sound events from game changes', () => {
+  it('is silent when nothing changed', () => {
+    expect(changed(() => {})).toEqual([]);
+  });
+
+  it('a new building site or street is a placement', () => {
+    expect(changed((s) => addBuilding(s, 'field', 20, 20))).toEqual(['placed']);
+    expect(changed((s) => placeStreet(s, 20, 3))).toEqual(['placed']);
+  });
+
+  it('a site that finishes is a completed building', () => {
+    const state = createInitialState();
+    const site = addBuilding(state, 'field', 20, 20);
+    const before = takeSnapshot(state);
+    site.done = true;
+    expect(soundEventsBetween(before, takeSnapshot(state))).toEqual(['built']);
+  });
+
+  it('families joining and leaving', () => {
+    expect(
+      changed((s) => s.families.push({ ...s.families[0], id: 999 })),
+    ).toEqual(['familyJoined']);
+    expect(changed((s) => (s.families[0].leftOnDay = s.day))).toEqual(['familyLeft']);
+  });
+
+  it('a new season, market day, festival result and decision each have a cue', () => {
+    expect(
+      changed((s) => {
+        s.summary = { year: 1, season: 'summer', food: 0, wood: 0, people: 0, peopleChange: 0, next: '', story: '' };
+      }),
+    ).toEqual(['season']);
+    expect(changed((s) => (s.market = { open: true, day: 0 } as GameState['market']))).toEqual(['market']);
+    expect(
+      changed((s) => (s.festival.result = { held: true, score: 120, problems: [], parts: { feast: 1, music: 1, houses: 1 } })),
+    ).toEqual(['festival']);
+    expect(
+      changed((s) => s.decisions.push({ id: 1, type: 'comingOfAge', villagerId: 1, wish: 'smith' })),
+    ).toEqual(['decision']);
+  });
+
+  it('a festival that could not be held sounds different from one that was', () => {
+    expect(
+      changed((s) => (s.festival.result = { held: false, score: 0, problems: ['x'], parts: { feast: 0, music: 0, houses: 0 } })),
+    ).toEqual(['festivalCancelled']);
+  });
+});

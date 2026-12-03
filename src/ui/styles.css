@@ -37,7 +37,7 @@ h2 { font: 600 16px/1.2 var(--serif); margin: 0 0 8px; color: var(--wood); lette
 .topbar .village-name b { font: 700 19px/1 var(--serif); letter-spacing: 0.02em; }
 .topbar .date { font: 600 14px var(--serif); color: #f3dfb4; }
 .resource { background: rgba(255,255,255,0.07); border-radius: 12px; padding: 1px 8px; }
-.speeds { display: flex; gap: 4px; }
+.speeds, .audio { display: flex; gap: 4px; }
 .resources { display: flex; gap: 10px; flex-wrap: wrap; font-size: 13px; }
 .resource small { opacity: 0.8; }
 .resource small.neg { color: #ff9c8a; }
