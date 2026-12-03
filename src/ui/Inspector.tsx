@@ -1,0 +1,65 @@
+import { constructionStage } from '../sim/building';
+import { fullName } from '../sim/names';
+import { ageGroupOf, familyOf, JOBS, type Job } from '../sim/state';
+import { BUILDING_LABELS, CULTURE_LABELS, JOB_LABELS } from './labels';
+import { useUi } from './uiState';
+import { useGame } from './useGame';
+
+export function Inspector() {
+  const game = useGame();
+  const { selection, notify } = useUi();
+  const { state } = game;
+  if (!selection) return null;
+
+  if (selection.type === 'villager') {
+    const v = state.villagers.find((x) => x.id === selection.id);
+    if (!v) return null;
+    const fam = familyOf(state, v);
+    return (
+      <section className="panel inspector">
+        <h2>{fullName(state, v)}</h2>
+        <p>
+          {CULTURE_LABELS[fam.culture]} · {v.age} years ({ageGroupOf(v)}) · the {fam.surname} family
+        </p>
+        <label>
+          Job{' '}
+          <select
+            aria-label="Job"
+            value={v.job}
+            onChange={(e) => notify(game.dispatch({ type: 'setJob', villagerId: v.id, job: e.target.value as Job }))}
+          >
+            {JOBS.map((j) => (
+              <option key={j} value={j}>
+                {JOB_LABELS[j]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <ul className="skills">
+          {Object.entries(v.skills)
+            .filter(([, n]) => (n ?? 0) > 0)
+            .map(([j, n]) => (
+              <li key={j}>
+                {JOB_LABELS[j as Job]} skill +{Math.round((n ?? 0) * 100)}%
+              </li>
+            ))}
+        </ul>
+      </section>
+    );
+  }
+
+  const b = state.buildings.find((x) => x.id === selection.id);
+  if (!b) return null;
+  const fam = state.families.find((f) => f.id === b.familyId);
+  const stage = constructionStage(b);
+  return (
+    <section className="panel inspector">
+      <h2>{BUILDING_LABELS[b.kind]}</h2>
+      {fam && <p>Home of the {fam.surname} family</p>}
+      {b.kind === 'house' && !fam && <p>Empty</p>}
+      <p>
+        {stage === 'done' ? 'Finished' : `Under construction: ${stage} (${Math.floor(b.progress)}/${b.required})`}
+      </p>
+    </section>
+  );
+}
