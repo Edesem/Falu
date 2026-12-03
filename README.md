@@ -38,4 +38,6 @@ npm run typecheck
   Every balance number lives in `src/sim/balance.json`; the starting village
   in `src/sim/start.json`; newcomer names and trades in `src/sim/families.json`.
 - `src/ui/` — React panels. They read game state and send commands.
-- `src/view/` — the three.js 3D view.
+- `src/view/` — the three.js 3D view. `VillageView.tsx` wires up the renderer, lights and input;
+  `ground.ts` paints the terrain and hills, `buildings.ts`, `people.ts` and `nature.ts` build the
+  models, `effects.ts` adds smoke, snow, leaves and birds. Everything is procedural: no image assets.
