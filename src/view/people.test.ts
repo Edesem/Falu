@@ -1,3 +1,4 @@
+import balance from '../sim/balance.json';
 import * as THREE from 'three';
 import { JOB_COLORS } from '../ui/labels';
 import { figureScale, makePerson, needsRebuild, skinTone } from './people';
@@ -39,5 +40,10 @@ describe('figure size', () => {
     expect(figureScale(8)).toBeLessThan(figureScale(14));
     expect(figureScale(14)).toBeLessThan(figureScale(30));
     expect(figureScale(30)).toBe(1.15);
+  });
+
+  it('figures reach grown-up size at the coming-of-age age from balance.json', () => {
+    expect(figureScale(balance.comingOfAgeYears - 1)).toBeLessThan(1.15);
+    expect(figureScale(balance.comingOfAgeYears)).toBe(1.15);
   });
 });

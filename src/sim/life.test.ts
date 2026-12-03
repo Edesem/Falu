@@ -686,3 +686,29 @@ describe('round fourteen', () => {
     expect(lak.id).toBe(groom.familyId);
   });
 });
+
+describe('orphans with nowhere obvious to go', () => {
+  function lakatosOrphans(s: GameState) {
+    const lak = fam(s, 'Lakatos');
+    s.villagers = s.villagers.filter((v) => v.familyId !== lak.id || v.name === 'Sándor');
+    addVillager(s, 'Lakatos', 'Margit', 80, 'f');
+    for (const v of s.villagers) if (v.name !== 'Margit' && v.age >= 60) v.age = 59;
+    return lak;
+  }
+
+  it('with no other family housed, they join the biggest family rather than live alone', () => {
+    const s = createInitialState();
+    const lak = lakatosOrphans(s);
+    for (const b of s.buildings) if (b.familyId !== lak.id) b.familyId = undefined;
+    deaths(s, always);
+    expect(person(s, 'Sándor').familyId).toBe(fam(s, 'Szántó').id); // 4 people, the most
+  });
+
+  it('when every house is full, they still move in with a family, crowded but cared for', () => {
+    const s = createInitialState();
+    const lak = lakatosOrphans(s);
+    for (const f of s.families) if (f.id !== lak.id) while (s.villagers.filter((v) => v.familyId === f.id).length < 5) addVillager(s, f.surname, 'Ilona', 3, 'f');
+    deaths(s, always);
+    expect(person(s, 'Sándor').familyId).not.toBe(lak.id);
+  });
+});

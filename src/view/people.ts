@@ -1,3 +1,4 @@
+import balance from '../sim/balance.json';
 import * as THREE from 'three';
 import type { Culture, Job, Villager } from '../sim/state';
 import { JOB_COLORS } from '../ui/labels';
@@ -107,10 +108,11 @@ export interface Person extends THREE.Group {
   userData: { villagerId: number; familyId: number; legs: THREE.Object3D[]; arms: THREE.Object3D[]; job: Job; last: THREE.Vector2; heading: number; size: number };
 }
 
-/** How big a figure is drawn: babies small, growing to grown-up size at 15. */
+/** How big a figure is drawn: babies small, growing to grown-up size when they come of age. */
 export function figureScale(age: number): number {
-  if (age >= 15) return 1.15;
-  return 0.4 + (0.8 - 0.4) * (age / 14);
+  const grown = balance.comingOfAgeYears;
+  if (age >= grown) return 1.15;
+  return 0.4 + (0.8 - 0.4) * (age / (grown - 1));
 }
 
 /** Skin runs in the family someone was born into, so it stays the same through marriage. */

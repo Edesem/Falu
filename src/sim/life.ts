@@ -252,13 +252,16 @@ function homesForOrphans(state: GameState, dying: Villager): Map<Villager, numbe
     const mother = find(state, c.motherId);
     return mother ? birthFamily(mother) : c.lineage?.[1];
   });
-  // Only families with a house; one that can fit all the children if any can.
+  // Prefer a family with a house that fits them all. Children are never left alone: if no
+  // house fits, the roomiest one takes them, crowded; if none is housed, the biggest family.
   const housed = others.filter((f) => houseRoom(state, f.id) > 0);
-  if (!housed.length) return homes;
   const fits = housed.filter((f) => (room.get(f.id) ?? 0) >= home.length);
+  const size = (id: number) => state.villagers.filter((x) => x.familyId === id).length;
   const target =
     fits.find((f) => motherLines.includes(f.id)) ??
-    [...(fits.length ? fits : housed)].sort((a, b) => (room.get(b.id) ?? 0) - (room.get(a.id) ?? 0) || a.id - b.id)[0];
+    (housed.length
+      ? [...(fits.length ? fits : housed)].sort((a, b) => (room.get(b.id) ?? 0) - (room.get(a.id) ?? 0) || a.id - b.id)[0]
+      : [...others].sort((a, b) => size(b.id) - size(a.id) || a.id - b.id)[0]);
   for (const child of home) {
     child.bornInto ??= child.familyId; // they stay kin to their brothers and sisters
     homes.set(child, target.id);
