@@ -1,4 +1,5 @@
 import balance from './balance.json';
+import { activePerks } from './cultures';
 import { calendarOf, capitalise } from './calendar';
 import { familyName } from './names';
 import { activeFamilies, addLog, ageGroupOf, type Family, type GameState } from './state';
@@ -51,7 +52,7 @@ export function heatAndFeed(state: GameState): { eaten: number; burned: number }
 }
 
 export function spoilFood(state: GameState): number {
-  const spoiled = state.resources.food * balance.spoilagePerDay;
+  const spoiled = state.resources.food * balance.spoilagePerDay * activePerks(state).spoilageFactor;
   state.resources.food -= spoiled;
   return spoiled;
 }
@@ -79,6 +80,10 @@ export function familyMood(state: GameState, f: Family): { mood: Mood; reasons: 
   const workers = members.filter((v) => v.age >= balance.work.minWorkingAge);
   if (workers.length > 0 && !workers.some((v) => (f.trade as string[]).includes(v.job))) {
     reasons.push('no work in their trade');
+  }
+  const saxonTown = activePerks(state).saxonBuild > 0;
+  if (saxonTown && f.culture !== 'saxon' && f.joinedOnDay > 0 && state.day - f.joinedOnDay < balance.daysPerSeason) {
+    reasons.push('still settling in');
   }
   if (f.grievanceUntilDay !== undefined && state.day < f.grievanceUntilDay) reasons.push('a child’s wish refused');
   const serious = f.cold || f.hungry || f.waitingSinceDay !== undefined;

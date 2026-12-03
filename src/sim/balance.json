@@ -260,5 +260,11 @@
     "twoFamilies": 180,
     "poorBelow": 50
   },
-  "newcomerWaitDays": 30
+  "newcomerWaitDays": 30,
+  "cultures": {
+    "identityShare": 0.6,
+    "saxonFamiliesForPerks": 2,
+    "saxonBuildDiscount": 0.15,
+    "romaBrickClayDiscount": 0.3
+  }
 }
