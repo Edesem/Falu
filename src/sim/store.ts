@@ -22,6 +22,8 @@ export class GameStore {
   /** The speed to go back to after the game pauses itself for a summary. */
   resumeSpeed: Speed = 'normal';
   version = 0;
+  /** Changes whenever a different game is started or loaded. */
+  gameId = 0;
   private carryMs = 0;
   private listeners = new Set<() => void>();
 
@@ -46,6 +48,7 @@ export class GameStore {
 
   newGame(villageName: string, seed = Math.floor(Math.random() * 1e9)): void {
     this.state = createInitialState(seed, villageName);
+    this.gameId++;
     this.speed = 'paused';
     this.resumeSpeed = 'normal';
     this.carryMs = 0;
@@ -61,6 +64,7 @@ export class GameStore {
     const json = storage.getItem(SAVE_KEY);
     if (!json) return false;
     this.state = deserialize(json);
+    this.gameId++;
     this.speed = 'paused';
     this.resumeSpeed = 'normal';
     this.carryMs = 0;

@@ -1,20 +1,21 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { GameStore } from '../sim/store';
 import { VillageView } from '../view/VillageView';
 import { BuildMenu } from './BuildMenu';
 import { Decisions } from './Decisions';
+import { FamilyRoster } from './FamilyRoster';
 import { FestivalPanel } from './FestivalPanel';
 import { FestivalResult } from './FestivalResult';
-import { SeasonSummary } from './SeasonSummary';
-import { VillageLog } from './VillageLog';
-import { FamilyRoster } from './FamilyRoster';
 import { Inspector } from './Inspector';
-import { MarketDay } from './MarketDay';
-import { VillagePanel } from './VillagePanel';
 import { JobBoard } from './JobBoard';
+import { MarketDay } from './MarketDay';
+import { SeasonSummary } from './SeasonSummary';
+import { StartScreen } from './StartScreen';
 import { TopBar } from './TopBar';
 import { UiProvider } from './uiState';
-import { GameProvider } from './useGame';
+import { useGame, GameProvider } from './useGame';
+import { VillageLog } from './VillageLog';
+import { VillagePanel } from './VillagePanel';
 
 /** Drives the store's clock from the browser's animation frames. */
 function useClock(store: GameStore) {
@@ -31,35 +32,70 @@ function useClock(store: GameStore) {
   }, [store]);
 }
 
+/** Saves automatically whenever a new season begins. */
+function useAutosave(store: GameStore) {
+  useEffect(() => {
+    let lastSaved = -1;
+    return store.subscribe(() => {
+      if (store.state.summary && store.state.day !== lastSaved) {
+        lastSaved = store.state.day;
+        try {
+          store.save();
+        } catch {
+          // Storage may be unavailable (private mode); the game carries on.
+        }
+      }
+    });
+  }, [store]);
+}
+
+function hasSave(): boolean {
+  try {
+    return localStorage.getItem('falu-save') !== null;
+  } catch {
+    return false;
+  }
+}
+
+function Game({ onNewGame }: { onNewGame: () => void }) {
+  const game = useGame();
+  return (
+    <div className="app">
+      <TopBar onNewGame={onNewGame} />
+      <main className="layout">
+        <aside className="left">
+          <JobBoard />
+          <FestivalPanel />
+          <BuildMenu />
+        </aside>
+        <div className="center">
+          <VillageView key={game.gameId} />
+        </div>
+        <aside className="right">
+          <Decisions />
+          <Inspector />
+          <VillagePanel />
+          <FamilyRoster />
+          <VillageLog />
+        </aside>
+      </main>
+      <FestivalResult />
+      <SeasonSummary />
+      <MarketDay />
+    </div>
+  );
+}
+
 export function App() {
   const store = useMemo(() => new GameStore(), []);
+  const [starting, setStarting] = useState(true);
   useClock(store);
+  useAutosave(store);
   return (
     <GameProvider store={store}>
       <UiProvider>
-      <div className="app">
-        <TopBar />
-        <main className="layout">
-          <aside className="left">
-            <JobBoard />
-            <FestivalPanel />
-            <BuildMenu />
-          </aside>
-          <div className="center">
-            <VillageView />
-          </div>
-          <aside className="right">
-            <Decisions />
-            <Inspector />
-            <VillagePanel />
-            <FamilyRoster />
-            <VillageLog />
-          </aside>
-        </main>
-        <FestivalResult />
-        <SeasonSummary />
-        <MarketDay />
-      </div>
+        <Game onNewGame={() => { store.setSpeed('paused'); setStarting(true); }} />
+        {starting && <StartScreen canLoad={hasSave()} onDone={() => setStarting(false)} />}
       </UiProvider>
     </GameProvider>
   );

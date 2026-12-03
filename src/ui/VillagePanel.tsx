@@ -18,7 +18,11 @@ export function VillagePanel() {
 
   return (
     <section className="panel village">
-      <h2>Village{state.identity ? ` — ${CULTURE_LABELS[state.identity]}` : ''}</h2>
+      <h2>
+        {state.villageName}
+        {state.identity ? ` — ${CULTURE_LABELS[state.identity]}` : ''}
+      </h2>
+      <p className="muted location">{state.location}</p>
       <div className="mixbar" aria-label="Culture mix">
         {CULTURES.filter((c) => mix[c] > 0).map((c) => (
           <span key={c} style={{ width: `${mix[c] * 100}%`, background: CULTURE_COLORS[c] }} title={CULTURE_LABELS[c]} />
