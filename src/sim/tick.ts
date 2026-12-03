@@ -22,7 +22,9 @@ export function dailyDelta(state: GameState): Resources {
   const produced = dailyProduction(state);
   const delta = Object.fromEntries(RESOURCES.map((r) => [r, produced[r] ?? 0])) as Resources;
   delta.food -= dailyFoodNeed(state);
-  delta.food -= Math.max(0, state.resources.food) * balance.spoilagePerDay * activePerks(state).spoilageFactor;
+  // Spoilage hits what is left after the day's harvest and meals, as in advanceDay.
+  const leftover = Math.max(0, state.resources.food + delta.food);
+  delta.food -= leftover * balance.spoilagePerDay * activePerks(state).spoilageFactor;
   delta.wood -= dailyHeatingNeed(state);
   return delta;
 }

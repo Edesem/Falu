@@ -61,7 +61,7 @@ describe('dailyDelta', () => {
     state.villagers.find((v) => v.name === 'Ion')!.job = 'fisher';
     state.villagers.find((v) => v.name === 'Ion')!.skills = {};
     const d = dailyDelta(state);
-    expect(d.food).toBeCloseTo(2 - 12.5 - 300 * 0.003); // production − eating − spoilage
+    expect(d.food).toBeCloseTo(2 - 12.5 - (300 + 2 - 12.5) * 0.003); // production − eating − spoilage of what is left
     expect(d.wood).toBeCloseTo(-2); // 4 houses × 0.5 heating outside winter
   });
 });

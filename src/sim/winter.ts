@@ -111,7 +111,12 @@ export function updateHardship(state: GameState): void {
   for (const f of activeFamilies(state)) {
     if (f.cold || f.hungry) f.hardshipDays += 1;
     else f.hardshipDays = 0;
-    if (state.settings.cozy) continue;
+    if (state.settings.cozy) {
+      // Nobody leaves in cozy mode; hold the count short of a warning so turning
+      // cozy off later still gives the full warning before anyone goes.
+      f.hardshipDays = Math.min(f.hardshipDays, H.warnAfterDays - 1);
+      continue;
+    }
     if (f.hardshipDays === H.warnAfterDays) {
       const why = [f.cold && 'cold', f.hungry && 'hungry'].filter(Boolean).join(' and ');
       addLog(
