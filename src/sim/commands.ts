@@ -1,14 +1,20 @@
 import { jobCapacity, markPlot, placeBuilding, placeStreet } from './building';
 import { canWork, isInFamilyTrade } from './jobs';
 import type { BuildingKind, HouseOptions } from './map';
-import { ageGroupOf, familyOf, type GameState, type Job, type Villager, type WorkJob } from './state';
+import { fullName } from './names';
+import { joinFamilyTrade } from './seasons';
+import balance from './balance.json';
+import { addLog, ageGroupOf, familyOf, type GameState, type Job, type Villager, type WorkJob } from './state';
 
 export type Command =
   | { type: 'changeJobCount'; job: WorkJob; delta: 1 | -1 }
   | { type: 'setJob'; villagerId: number; job: Job }
   | { type: 'placeStreet'; x: number; y: number }
   | { type: 'markPlot'; x: number; y: number }
-  | { type: 'placeBuilding'; kind: BuildingKind; x: number; y: number; house?: HouseOptions };
+  | { type: 'placeBuilding'; kind: BuildingKind; x: number; y: number; house?: HouseOptions }
+  | { type: 'resolveDecision'; decisionId: number; accept: boolean }
+  | { type: 'dismissSummary' }
+  | { type: 'setCozy'; cozy: boolean };
 
 function hasRoom(state: GameState, job: Job): boolean {
   return job === 'idle' || state.villagers.filter((v) => v.job === job).length < jobCapacity(state, job);
@@ -53,5 +59,30 @@ export function applyCommand(state: GameState, cmd: Command): string | null {
       return markPlot(state, cmd.x, cmd.y);
     case 'placeBuilding':
       return placeBuilding(state, cmd.kind, cmd.x, cmd.y, cmd.house);
+    case 'resolveDecision':
+      return resolveDecision(state, cmd.decisionId, cmd.accept);
+    case 'dismissSummary':
+      state.summary = undefined;
+      return null;
+    case 'setCozy':
+      state.settings.cozy = cmd.cozy;
+      return null;
   }
+}
+
+function resolveDecision(state: GameState, id: number, accept: boolean): string | null {
+  const d = state.decisions.find((x) => x.id === id);
+  if (!d) return 'Nothing to decide';
+  state.decisions = state.decisions.filter((x) => x !== d);
+  const v = state.villagers.find((x) => x.id === d.villagerId);
+  if (!v) return null;
+  if (accept) {
+    v.job = hasRoom(state, d.wish) ? d.wish : 'idle';
+    addLog(state, `${fullName(state, v)} sets out to become a ${d.wish.replace(/([A-Z])/g, ' $1').toLowerCase()}.`);
+  } else {
+    joinFamilyTrade(state, v);
+    familyOf(state, v).grievanceUntilDay = state.day + balance.comingOfAge.refusalMoodDays;
+    addLog(state, `${fullName(state, v)} stays in the family trade, a little disappointed.`);
+  }
+  return null;
 }

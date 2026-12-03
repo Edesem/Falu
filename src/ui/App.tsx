@@ -2,6 +2,9 @@ import { useEffect, useMemo } from 'react';
 import { GameStore } from '../sim/store';
 import { VillageView } from '../view/VillageView';
 import { BuildMenu } from './BuildMenu';
+import { Decisions } from './Decisions';
+import { SeasonSummary } from './SeasonSummary';
+import { VillageLog } from './VillageLog';
 import { FamilyRoster } from './FamilyRoster';
 import { Inspector } from './Inspector';
 import { JobBoard } from './JobBoard';
@@ -41,10 +44,13 @@ export function App() {
             <VillageView />
           </div>
           <aside className="right">
+            <Decisions />
             <Inspector />
             <FamilyRoster />
+            <VillageLog />
           </aside>
         </main>
+        <SeasonSummary />
       </div>
       </UiProvider>
     </GameProvider>

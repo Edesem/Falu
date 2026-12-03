@@ -228,5 +228,28 @@
   "storage": {
     "base": 500
   },
-  "fishersPerPond": 3
+  "fishersPerPond": 3,
+  "heating": {
+    "winter": 2,
+    "other": 0.5
+  },
+  "spoilagePerDay": 0.003,
+  "hardship": {
+    "warnAfterDays": 5,
+    "leaveAfterDays": 10,
+    "speed": 0.5
+  },
+  "comingOfAge": {
+    "wishChance": 0.2,
+    "wishJobs": [
+      "farmer",
+      "fisher",
+      "woodcutter",
+      "builder",
+      "musician",
+      "reedCutter",
+      "clayDigger"
+    ],
+    "refusalMoodDays": 30
+  }
 }
