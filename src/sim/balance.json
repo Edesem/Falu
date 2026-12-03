@@ -314,7 +314,7 @@
       18,
       42
     ],
-    "birthChancePerSeason": 0.12,
+    "birthChancePerSeason": 0.08,
     "deathFromAge": 60,
     "deathChanceAtStart": 0.03,
     "deathChanceGrowth": 0.012,

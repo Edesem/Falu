@@ -5,7 +5,7 @@ import { nextRandom } from './rng';
 import { activeFamilies, addLog, familyOf, type Family, type GameState, type Villager, type WorkJob } from './state';
 import { jobCapacity } from './building';
 import { holdFestival } from './festival';
-import { births, courtship, deaths, weddings } from './life';
+import { births, courtship, deaths, expectedBirths, weddings } from './life';
 import { dailyHeatingNeed, familyFoodNeed } from './winter';
 
 const TRADE_STORIES: Record<string, string> = {
@@ -75,7 +75,9 @@ function whatsNext(state: GameState): string {
     case 'autumn': {
       const houses = activeFamilies(state).length;
       const wood = houses * balance.heating.winter * days;
-      const food = activeFamilies(state).reduce((s, f) => s + familyFoodNeed(state, f), 0) * days;
+      const people = activeFamilies(state).reduce((s, f) => s + familyFoodNeed(state, f), 0);
+      // Babies may arrive as winter begins.
+      const food = (people + expectedBirths(state) * balance.food.perChild) * days;
       return `Autumn: the last chance to stock up. Winter will need about ${Math.round(wood)} wood and ${Math.round(food)} food.`;
     }
     case 'winter':

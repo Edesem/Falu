@@ -354,3 +354,51 @@ describe('house room', () => {
     expect(houseRoom(s, szanto.id)).toBe(balance.house.capacity.small + balance.house.capacity.large);
   });
 });
+
+describe('widows, forecasts and decisions', () => {
+  it('a widow with young children at home does not court', () => {
+    const s = createInitialState();
+    const katalin = person(s, 'Katalin'); // Ács, 37, with Zsófia (9)
+    s.villagers = s.villagers.filter((v) => v.name !== 'János');
+    katalin.spouseId = undefined;
+    addVillager(s, 'Pădurariu', 'Vasile', 38, 'm');
+    courtship(s, always);
+    expect(katalin.betrothedId).toBeUndefined();
+  });
+
+  it('a baby carries the birth families of all four grandparents', () => {
+    const s = createInitialState();
+    const ion = person(s, 'Ion');
+    const maria = person(s, 'Maria');
+    ion.lineage = [10, 11];
+    maria.lineage = [12, 13];
+    for (const v of s.villagers) if (v !== maria && sexOf(v) === 'f') v.age = 50;
+    births(s, always);
+    const baby = s.villagers.find((v) => v.age === 0)!;
+    expect(new Set(baby.lineage)).toEqual(new Set([fam(s, 'Pădurariu').id, 10, 11, 12, 13]));
+  });
+
+  it('a pending coming-of-age wish is dropped when the girl marries out', () => {
+    const s = createInitialState();
+    const ilona = addVillager(s, 'Pădurariu', 'Ilona', 19, 'f');
+    s.decisions.push({ id: 500, type: 'comingOfAge', villagerId: ilona.id, wish: 'smith' });
+    courtship(s, always);
+    weddings(s);
+    expect(s.decisions).toEqual([]);
+  });
+});
+
+describe('the autumn forecast', () => {
+  const winterFood = (s: GameState) => {
+    s.day = 60;
+    startSeason(s);
+    return Number(/and (\d+) food/.exec(s.summary!.next)![1]);
+  };
+  it('allows for babies who may arrive at the start of winter', () => {
+    const withMothers = winterFood(createInitialState());
+    const s = createInitialState();
+    for (const v of s.villagers) if (sexOf(v) === 'f' && v.spouseId) v.age = 50; // wives past having children
+    const noMothers = winterFood(s);
+    expect(withMothers).toBeGreaterThan(noMothers);
+  });
+});
