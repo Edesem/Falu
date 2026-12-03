@@ -1,5 +1,6 @@
 import balance from './balance.json';
-import { dailyProduction, gainSkill } from './jobs';
+import { applyBuilderWork, storageCap } from './building';
+import { dailyBuildPoints, dailyProduction, gainSkill } from './jobs';
 import { ageGroupOf, RESOURCES, type GameState, type Resources } from './state';
 
 const FOOD_PER_GROUP = {
@@ -23,8 +24,11 @@ export function dailyDelta(state: GameState): Resources {
 export function advanceDay(state: GameState): void {
   const produced = dailyProduction(state);
   for (const r of RESOURCES) state.resources[r] += produced[r] ?? 0;
+  applyBuilderWork(state, dailyBuildPoints(state));
   gainSkill(state);
   state.resources.food = Math.max(0, state.resources.food - dailyFoodNeed(state));
+  const cap = storageCap(state);
+  for (const r of RESOURCES) if (r !== 'coins') state.resources[r] = Math.min(cap, state.resources[r]);
   state.day += 1;
   if (state.day % (balance.daysPerSeason * 4) === 0) {
     for (const v of state.villagers) v.age += 1;

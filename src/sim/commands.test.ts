@@ -42,8 +42,8 @@ describe('job board', () => {
   it('setJob sets one villager’s job directly', () => {
     const s = createInitialState();
     const maria = s.villagers.find((v) => v.name === 'Maria')!;
-    applyCommand(s, { type: 'setJob', villagerId: maria.id, job: 'reedCutter' });
-    expect(maria.job).toBe('reedCutter');
+    applyCommand(s, { type: 'setJob', villagerId: maria.id, job: 'woodcutter' });
+    expect(maria.job).toBe('woodcutter');
   });
 
   it('setJob refuses to put a young child to work', () => {
