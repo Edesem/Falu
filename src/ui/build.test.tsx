@@ -55,6 +55,13 @@ describe('BuildMenu', () => {
     expect(screen.getByTestId('build-house').textContent).toMatch(/70 wood, 30 clay/);
   });
 
+  it('changing house choices updates a house tool that is already picked', () => {
+    renderWith(<BuildMenu />);
+    fireEvent.click(screen.getByRole('button', { name: /^House$/ }));
+    fireEvent.change(screen.getByLabelText('Roof'), { target: { value: 'shingle' } });
+    expect(screen.getByTestId('tool').textContent).toMatch(/"roof":"shingle"/);
+  });
+
   it('has street and plot tools', () => {
     renderWith(<BuildMenu />);
     fireEvent.click(screen.getByRole('button', { name: /Street/ }));
