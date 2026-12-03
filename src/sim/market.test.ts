@@ -124,3 +124,14 @@ describe('trading', () => {
     expect(applyCommand(s, { type: 'trade', neighbour: 0, resource: 'cloth', amount: -10 })).toMatch(/enough/);
   });
 });
+
+describe('trade limits', () => {
+  it('each neighbour trades at most 40 of each good per market day, so prices cannot be farmed', () => {
+    const s = createInitialState();
+    runTo(s, 15);
+    s.resources.coins = 1000;
+    for (let i = 0; i < 4; i++) expect(applyCommand(s, { type: 'trade', neighbour: 1, resource: 'reed', amount: 10 })).toBeNull();
+    expect(applyCommand(s, { type: 'trade', neighbour: 1, resource: 'reed', amount: 10 })).toMatch(/no more/);
+    expect(applyCommand(s, { type: 'trade', neighbour: 0, resource: 'reed', amount: 10 })).toBeNull();
+  });
+});

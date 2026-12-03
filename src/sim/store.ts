@@ -54,7 +54,7 @@ export class GameStore {
       this.carryMs -= MS_PER_DAY;
       advanceDay(this.state);
       advanced = true;
-      if (this.state.summary) {
+      if (this.state.summary || this.state.market?.day === this.state.day) {
         this.speed = 'paused';
         this.carryMs = 0;
       }
