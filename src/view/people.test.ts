@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { JOB_COLORS } from '../ui/labels';
-import { makePerson, needsRebuild, skinTone } from './people';
+import { figureScale, makePerson, needsRebuild, skinTone } from './people';
 
 describe('villager figures', () => {
   it('still show their job colour, on a neckerchief', () => {
@@ -30,5 +30,14 @@ describe('skin', () => {
     const v = { id: 1, familyId: 2, name: 'Maria', age: 20, job: 'farmer' as const, skills: {} };
     const married = { ...v, familyId: 7, bornInto: 2 };
     expect(skinTone(married)).toBe(skinTone(v));
+  });
+});
+
+describe('figure size', () => {
+  it('babies are smaller than older children, and children smaller than grown-ups', () => {
+    expect(figureScale(0)).toBeLessThan(figureScale(8));
+    expect(figureScale(8)).toBeLessThan(figureScale(14));
+    expect(figureScale(14)).toBeLessThan(figureScale(30));
+    expect(figureScale(30)).toBe(1.15);
   });
 });

@@ -25,7 +25,7 @@ export const MEN = new Set([
   'Gyula', 'Sándor', 'Lajos', 'Károly', 'Béla',
 ]);
 
-
+/** A villager's sex: stored for those born in the game, otherwise read from their name (any name not in WOMEN counts as a man's). */
 export function sexOf(v: { name: string; sex?: 'f' | 'm' }): 'f' | 'm' {
   return v.sex ?? (WOMEN.has(v.name) ? 'f' : 'm');
 }

@@ -107,6 +107,12 @@ export interface Person extends THREE.Group {
   userData: { villagerId: number; familyId: number; legs: THREE.Object3D[]; arms: THREE.Object3D[]; job: Job; last: THREE.Vector2; heading: number; size: number };
 }
 
+/** How big a figure is drawn: babies small, growing to grown-up size at 15. */
+export function figureScale(age: number): number {
+  if (age >= 15) return 1.15;
+  return 0.4 + (0.8 - 0.4) * (age / 14);
+}
+
 /** Skin runs in the family someone was born into, so it stays the same through marriage. */
 export function skinTone(v: Pick<Villager, 'familyId' | 'bornInto'>): string {
   return SKIN[Math.floor(hash2(v.bornInto ?? v.familyId, 1) * SKIN.length)];

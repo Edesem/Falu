@@ -236,7 +236,8 @@ export function deaths(state: GameState, rand: Rand = () => nextRandom(state)): 
 
 /**
  * When the last grown-up of a family dies, the young children move together to their
- * mother's birth family if it has room, else to the housed family with the most room.
+ * mother's birth family if she married in and it has room, else to the housed family
+ * with the most room. Founding wives have no other birth family on record.
  */
 function homesForOrphans(state: GameState, dying: Villager): Map<Villager, number> {
   const homes = new Map<Villager, number>();

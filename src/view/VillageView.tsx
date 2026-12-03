@@ -18,7 +18,7 @@ import { buildSurroundings, groundSignature, LOOKS, paintGround, skyTexture } fr
 import { hash2 } from './noise';
 import { buildGrass } from './grass';
 import { buildPond, buildRocks, buildTrees } from './nature';
-import { animatePerson, makePerson, needsRebuild, type Person } from './people';
+import { animatePerson, figureScale, makePerson, needsRebuild, type Person } from './people';
 
 function toolSize(tool: Tool): [number, number] {
   if (tool.type === 'building') return BUILDING_SPECS[tool.kind].size as [number, number];
@@ -390,7 +390,7 @@ export function VillageView() {
           people.add(g);
           villagerMeshes.set(v.id, g);
         }
-        g.scale.setScalar((v.age < 15 ? 0.8 : 1.15) * g.userData.size);
+        g.scale.setScalar(figureScale(v.age) * g.userData.size);
       }
     }
     refresh();
