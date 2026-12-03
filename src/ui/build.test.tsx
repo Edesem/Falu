@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, act } from '@testing-library/react';
 import { useEffect } from 'react';
 import { GameStore } from '../sim/store';
 import { GameProvider } from './useGame';
@@ -60,6 +60,17 @@ describe('BuildMenu', () => {
     fireEvent.click(screen.getByRole('button', { name: /^House$/ }));
     fireEvent.change(screen.getByLabelText('Roof'), { target: { value: 'shingle' } });
     expect(screen.getByTestId('tool').textContent).toMatch(/"roof":"shingle"/);
+  });
+
+  it('a picked building can still be unpicked when it becomes too dear', () => {
+    const store = renderWith(<BuildMenu />);
+    fireEvent.click(screen.getByRole('button', { name: /Storehouse/ }));
+    act(() => {
+      store.state.resources.wood = 0;
+      store.dispatch({ type: 'setJob', villagerId: -1, job: 'idle' });
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Storehouse/ }));
+    expect(screen.getByTestId('tool').textContent).toBe('none');
   });
 
   it('has street and plot tools', () => {

@@ -38,7 +38,7 @@ export function BuildMenu() {
             <li key={kind} data-testid={`build-${kind}`}>
               <button
                 aria-pressed={active(kind)}
-                disabled={!canAfford(state, cost)}
+                disabled={!canAfford(state, cost) && !active(kind)}
                 onClick={() => setTool(active(kind) ? null : { type: 'building', kind, house: kind === 'house' ? house : undefined })}
               >
                 {BUILDING_LABELS[kind]}
