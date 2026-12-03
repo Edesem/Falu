@@ -166,6 +166,17 @@ describe('newcomer families', () => {
     expect(new Set(all).size).toBe(all.length);
   });
 
+  it('in the cozy setting a family waiting for a house never gives up', () => {
+    const s = withGreen(createInitialState());
+    s.settings.cozy = true;
+    s.festival.feast = 60;
+    runTo(s, 60);
+    applyCommand(s, { type: 'chooseNewcomers', picks: [0] });
+    const fam = s.families[s.families.length - 1];
+    runTo(s, 120);
+    expect(fam.leftOnDay).toBeUndefined();
+  });
+
   it('without a house they wait, move in when one is finished, or leave after a season', () => {
     const s = withGreen(createInitialState());
     s.festival.feast = 60;

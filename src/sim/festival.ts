@@ -144,7 +144,7 @@ export function assignHouses(state: GameState): void {
       house.familyId = f.id;
       f.waitingSinceDay = undefined;
       addLog(state, `${capitalise(familyName(f))} moved into their new house.`);
-    } else if (state.day - f.waitingSinceDay >= balance.newcomerWaitDays) {
+    } else if (!state.settings.cozy && state.day - f.waitingSinceDay >= balance.newcomerWaitDays) {
       leave(state, f, `${capitalise(familyName(f))} gave up waiting for a house and moved on.`);
     }
   }
