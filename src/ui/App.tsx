@@ -9,6 +9,7 @@ import { SeasonSummary } from './SeasonSummary';
 import { VillageLog } from './VillageLog';
 import { FamilyRoster } from './FamilyRoster';
 import { Inspector } from './Inspector';
+import { MarketDay } from './MarketDay';
 import { JobBoard } from './JobBoard';
 import { TopBar } from './TopBar';
 import { UiProvider } from './uiState';
@@ -55,6 +56,7 @@ export function App() {
         </main>
         <FestivalResult />
         <SeasonSummary />
+        <MarketDay />
       </div>
       </UiProvider>
     </GameProvider>

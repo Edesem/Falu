@@ -73,3 +73,11 @@ button.small { font-size: 11px; padding: 0 5px; }
 .candidate { display: block; border: 1px solid #d8ccb6; border-radius: 6px; padding: 6px 8px; cursor: pointer; }
 .candidate.picked { border-color: #6b4f2a; background: #f6ead2; }
 .candidate input { margin-right: 6px; }
+
+.market { max-width: 860px; }
+.neighbours { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 8px 0; }
+.neighbour { border: 1px solid #d8ccb6; border-radius: 6px; padding: 8px; }
+.neighbour h3 { font-size: 14px; margin: 0; }
+.neighbour table { width: 100%; margin-top: 6px; font-size: 13px; }
+.neighbour th { text-align: left; font-weight: normal; color: #8a7d68; }
+.neighbour td button { width: 100%; }
