@@ -1,4 +1,5 @@
 import balance from './balance.json';
+import { activePerks } from './cultures';
 import { applyBuilderWork, storageCap } from './building';
 import { assignHouses } from './festival';
 import { dailyBuildPoints, dailyProduction, gainSkill } from './jobs';
@@ -21,7 +22,7 @@ export function dailyDelta(state: GameState): Resources {
   const produced = dailyProduction(state);
   const delta = Object.fromEntries(RESOURCES.map((r) => [r, produced[r] ?? 0])) as Resources;
   delta.food -= dailyFoodNeed(state);
-  delta.food -= Math.max(0, state.resources.food) * balance.spoilagePerDay;
+  delta.food -= Math.max(0, state.resources.food) * balance.spoilagePerDay * activePerks(state).spoilageFactor;
   delta.wood -= dailyHeatingNeed(state);
   return delta;
 }
