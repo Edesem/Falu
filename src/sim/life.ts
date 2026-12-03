@@ -3,17 +3,11 @@ import families from './families.json';
 import { capitalise } from './calendar';
 import { familyName, fullName, sexOf, WOMEN } from './names';
 import { nextRandom } from './rng';
-import { activeFamilies, addLog, familyOf, type GameState, type Villager } from './state';
+import { joinFamilyTrade } from './jobs';
+import { activeFamilies, addLog, ageGroupOf, familyOf, type GameState, type Villager } from './state';
 
 const L = balance.life;
 type Rand = () => number;
-
-/** Brides promised to men of this family who have not moved in yet. */
-function promisedBrides(state: GameState, familyId: number): number {
-  return state.villagers.filter(
-    (w) => w.familyId !== familyId && sexOf(w) === 'f' && find(state, w.betrothedId)?.familyId === familyId,
-  ).length;
-}
 
 /** How many people a family's finished houses hold. */
 export function houseRoom(state: GameState, familyId: number): number {
@@ -22,11 +16,22 @@ export function houseRoom(state: GameState, familyId: number): number {
     .reduce((sum, b) => sum + balance.house.capacity[b.house?.size ?? 'small'], 0);
 }
 
-/** A family has room for one more if its houses are not yet full, counting promised brides. */
-export function familyHasRoom(state: GameState, familyId: number, countPromised = true): boolean {
-  let people = state.villagers.filter((v) => v.familyId === familyId).length;
-  if (countPromised) people += promisedBrides(state, familyId);
-  return people < houseRoom(state, familyId);
+/**
+ * Free places in each family's houses, counting promised brides as already moved:
+ * one place less in the groom's family, one more in the bride's.
+ */
+function roomByFamily(state: GameState): Map<number, number> {
+  const room = new Map<number, number>();
+  const take = (familyId: number, n: number) => room.set(familyId, (room.get(familyId) ?? houseRoom(state, familyId)) - n);
+  for (const v of state.villagers) take(v.familyId, 1);
+  for (const w of state.villagers) {
+    const groom = find(state, w.betrothedId);
+    if (sexOf(w) === 'f' && groom && groom.familyId !== w.familyId) {
+      take(groom.familyId, 1);
+      take(w.familyId, -1);
+    }
+  }
+  return room;
 }
 
 /** The family someone was born into: brides keep it when they marry out. */
@@ -52,9 +57,10 @@ function grandparentLines(state: GameState, familyId: number, mother: Villager):
 
 /** Babies the village may expect in a season, on average. */
 export function expectedBirths(state: GameState): number {
+  const room = roomByFamily(state);
   return (
     state.villagers.filter(
-      (v) => sexOf(v) === 'f' && inRange(v.age, L.birthAge) && find(state, v.spouseId) && familyHasRoom(state, v.familyId),
+      (v) => sexOf(v) === 'f' && inRange(v.age, L.birthAge) && find(state, v.spouseId) && (room.get(v.familyId) ?? 0) > 0,
     ).length * L.birthChancePerSeason
   );
 }
@@ -74,7 +80,11 @@ function find(state: GameState, id: number | undefined): Villager | undefined {
 
 function free(state: GameState, v: Villager): boolean {
   if (v.spouseId !== undefined || v.betrothedId !== undefined || !inRange(v.age, L.marriageAge)) return false;
-  if (sexOf(v) === 'm') return true; // men stay in their family when they marry
+  return sexOf(v) === 'm' || canLeaveHome(state, v); // men stay in their family when they marry
+}
+
+/** A woman may marry out unless it leaves young children behind without her or any grown-up. */
+function canLeaveHome(state: GameState, v: Villager): boolean {
   const young = (c: Villager) => c.age < balance.comingOfAgeYears;
   // A mother stays with her young children…
   if (state.villagers.some((c) => c.motherId === v.id && young(c))) return false;
@@ -85,17 +95,7 @@ function free(state: GameState, v: Villager): boolean {
 
 /** Winter: young people meet at the spinning evenings and some start courting. */
 export function courtship(state: GameState, rand: Rand = () => nextRandom(state)): void {
-  // Count each family's people and promised brides once, then keep the counts up to date.
-  const room = new Map<number, number>();
-  for (const v of state.villagers) room.set(v.familyId, (room.get(v.familyId) ?? houseRoom(state, v.familyId)) - 1);
-  const promise = (bride: Villager, groom: Villager) => {
-    room.set(groom.familyId, (room.get(groom.familyId) ?? 0) - 1);
-    room.set(bride.familyId, (room.get(bride.familyId) ?? 0) + 1); // she will move out
-  };
-  for (const w of state.villagers) {
-    const groom = find(state, w.betrothedId);
-    if (sexOf(w) === 'f' && groom && groom.familyId !== w.familyId) promise(w, groom);
-  }
+  const room = roomByFamily(state);
   const men = state.villagers.filter((v) => sexOf(v) === 'm');
   for (const woman of state.villagers.filter((v) => sexOf(v) === 'f' && free(state, v))) {
     if (rand() >= L.courtshipChance) continue;
@@ -112,7 +112,8 @@ export function courtship(state: GameState, rand: Rand = () => nextRandom(state)
     woman.betrothedId = man.id;
     man.betrothedId = woman.id;
     woman.betrothedOnDay = man.betrothedOnDay = state.day;
-    promise(woman, man);
+    room.set(man.familyId, room.get(man.familyId)! - 1);
+    room.set(woman.familyId, room.get(woman.familyId)! + 1);
     addLog(state, `${fullName(state, woman)} and ${fullName(state, man)} are courting after the spinning evenings.`);
   }
 }
@@ -125,14 +126,15 @@ export function weddings(state: GameState): void {
       man.betrothedId = man.betrothedOnDay = undefined;
       continue;
     }
-    if (!familyHasRoom(state, man.familyId, false)) {
+    // Her place is already counted in his family's room; she waits if it is over-full or she is needed at home.
+    if ((roomByFamily(state).get(man.familyId) ?? 0) < 0 || !canLeaveHome(state, woman)) {
       // They wait for room in his house, but not for ever.
       // Courtship starts in winter, one season before the first spring.
       const year = balance.daysPerSeason * 4;
       const springsWaited = Math.floor((state.day - (man.betrothedOnDay ?? state.day)) / year) + 1;
       if (springsWaited < L.engagementMaxSprings) continue;
       for (const p of [man, woman]) p.betrothedId = p.betrothedOnDay = undefined;
-      addLog(state, `${fullName(state, woman)} and ${fullName(state, man)} broke off their engagement: there was no room in his house.`);
+      addLog(state, `${fullName(state, woman)} and ${fullName(state, man)} broke off their engagement after waiting too long.`);
       continue;
     }
     for (const p of [man, woman]) p.betrothedId = p.betrothedOnDay = undefined;
@@ -142,8 +144,9 @@ export function weddings(state: GameState): void {
     woman.familyId = man.familyId;
     woman.spouseId = man.id;
     man.spouseId = woman.id;
-    // Her coming-of-age wish belonged to her old family's household.
+    // Her coming-of-age wish belonged to her old family's household; an idle bride takes up his family's trade.
     state.decisions = state.decisions.filter((d) => d.villagerId !== woman.id);
+    if (woman.job === 'idle' && ageGroupOf(woman) === 'adult') joinFamilyTrade(state, woman);
     addLog(state, `${bride} married ${fullName(state, man)} and joined ${familyName(familyOf(state, man))}.`, true);
     if (!state.villagers.some((x) => x.familyId === oldFamily)) endFamilyLine(state, oldFamily);
   }
@@ -161,8 +164,10 @@ export function births(state: GameState, rand: Rand = () => nextRandom(state)): 
   const mothers = state.villagers.filter(
     (v) => sexOf(v) === 'f' && inRange(v.age, L.birthAge) && find(state, v.spouseId) !== undefined,
   );
+  const room = roomByFamily(state);
   for (const mother of mothers) {
-    if (!familyHasRoom(state, mother.familyId) || rand() >= L.birthChancePerSeason) continue;
+    if ((room.get(mother.familyId) ?? 0) <= 0 || rand() >= L.birthChancePerSeason) continue;
+    room.set(mother.familyId, room.get(mother.familyId)! - 1);
     const fam = familyOf(state, mother);
     const sex = rand() < L.girlChance ? 'f' : 'm';
     const baby: Villager = {

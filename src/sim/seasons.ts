@@ -2,10 +2,10 @@ import balance from './balance.json';
 import { calendarOf, capitalise, SEASONS } from './calendar';
 import { fullName, familyName } from './names';
 import { nextRandom } from './rng';
-import { activeFamilies, addLog, familyOf, type Family, type GameState, type Villager, type WorkJob } from './state';
-import { jobCapacity } from './building';
+import { activeFamilies, addLog, familyOf, type Family, type GameState, type WorkJob } from './state';
 import { holdFestival } from './festival';
 import { births, courtship, deaths, expectedBirths, weddings } from './life';
+import { joinFamilyTrade } from './jobs';
 import { dailyHeatingNeed, familyFoodNeed } from './winter';
 
 const TRADE_STORIES: Record<string, string> = {
@@ -19,18 +19,6 @@ const TRADE_STORIES: Record<string, string> = {
   musician: 'played music that carried down the street',
   smith: 'kept the forge ringing and the tools sharp',
 };
-
-function hasRoom(state: GameState, job: WorkJob): boolean {
-  return state.villagers.filter((v) => v.job === job).length < jobCapacity(state, job);
-}
-
-/** Puts a villager into their family trade (if there is room), inheriting the family know-how. */
-export function joinFamilyTrade(state: GameState, v: Villager): void {
-  const f = familyOf(state, v);
-  for (const t of f.trade) v.skills[t] = Math.max(v.skills[t] ?? 0, f.tradeSkill);
-  const job = f.trade.find((t) => hasRoom(state, t));
-  v.job = job ?? 'idle';
-}
 
 function comeOfAge(state: GameState): void {
   const C = balance.comingOfAge;

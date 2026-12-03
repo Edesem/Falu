@@ -1,4 +1,5 @@
 import balance from './balance.json';
+import { jobCapacity } from './building';
 import { calendarOf, type Season } from './calendar';
 import { ageGroupOf, familyOf, type GameState, type Resource, type Resources, type Villager, type WorkJob } from './state';
 
@@ -77,4 +78,16 @@ export function dailyBuildPoints(state: GameState): number {
   return state.villagers
     .filter((v) => v.job === 'builder')
     .reduce((sum, v) => sum + JOB_SPECS.builder.perDay[calendarOf(state.day).season] * workerOutputMultiplier(state, v), 0);
+}
+
+function hasRoomFor(state: GameState, job: WorkJob): boolean {
+  return state.villagers.filter((v) => v.job === job).length < jobCapacity(state, job);
+}
+
+/** Puts a villager into their family trade (if there is room), inheriting the family know-how. */
+export function joinFamilyTrade(state: GameState, v: Villager): void {
+  const f = familyOf(state, v);
+  for (const t of f.trade) v.skills[t] = Math.max(v.skills[t] ?? 0, f.tradeSkill);
+  const job = f.trade.find((t) => hasRoomFor(state, t));
+  v.job = job ?? 'idle';
 }

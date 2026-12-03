@@ -2,10 +2,9 @@ import { jobCapacity, markPlot, placeBuilding, placeStreet } from './building';
 import { claimIdentity } from './cultures';
 import { chooseNewcomers } from './festival';
 import { trade, type Good } from './market';
-import { canWork, isInFamilyTrade } from './jobs';
+import { canWork, isInFamilyTrade, joinFamilyTrade } from './jobs';
 import type { BuildingKind, HouseOptions } from './map';
 import { fullName } from './names';
-import { joinFamilyTrade } from './seasons';
 import balance from './balance.json';
 import { addLog, ageGroupOf, familyOf, type Culture, type GameState, type Job, type Villager, type WorkJob } from './state';
 

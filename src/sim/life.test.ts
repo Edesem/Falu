@@ -452,3 +452,43 @@ describe('round seven', () => {
     expect(acs.id).toBe(person(s, 'Péter').familyId);
   });
 });
+
+describe('round eight', () => {
+  it('a bride does not leave if her parents died and only a child is left at home', () => {
+    const s = createInitialState();
+    const pad = fam(s, 'Pădurariu');
+    s.villagers = s.villagers.filter((v) => v.familyId !== pad.id || v.name === 'Gheorghe');
+    const ilona = addVillager(s, 'Pădurariu', 'Ilona', 19, 'f');
+    addVillager(s, 'Pădurariu', 'Vasile', 8, 'm');
+    courtship(s, always); // Gheorghe (63) is the grown-up at home
+    expect(ilona.betrothedId).toBeDefined();
+    s.villagers = s.villagers.filter((v) => v.name !== 'Gheorghe'); // he dies in spring
+    weddings(s);
+    expect(ilona.familyId).toBe(pad.id);
+  });
+
+  it('a son’s wedding counts the place his betrothed sister will free', () => {
+    const s = createInitialState();
+    const sister = addVillager(s, 'Ács', 'Ilona', 19, 'f'); // Ács full: 5
+    const groom = addVillager(s, 'Lakatos', 'Lajos', 20, 'm');
+    sister.betrothedId = groom.id;
+    groom.betrothedId = sister.id;
+    const bride = addVillager(s, 'Pădurariu', 'Ana', 19, 'f');
+    const peter = person(s, 'Péter');
+    bride.betrothedId = peter.id;
+    peter.betrothedId = bride.id;
+    // Péter comes before Lajos in the list, so his wedding is looked at first.
+    weddings(s);
+    expect(bride.familyId).toBe(fam(s, 'Ács').id);
+    expect(sister.familyId).toBe(fam(s, 'Lakatos').id);
+  });
+
+  it('a bride whose wish went unanswered takes up her new family’s trade', () => {
+    const s = createInitialState();
+    const ilona = addVillager(s, 'Pădurariu', 'Ilona', 19, 'f');
+    s.decisions.push({ id: 500, type: 'comingOfAge', villagerId: ilona.id, wish: 'smith' });
+    courtship(s, always);
+    weddings(s);
+    expect(ilona.job).not.toBe('idle');
+  });
+});
