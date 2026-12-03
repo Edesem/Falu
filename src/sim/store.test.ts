@@ -37,3 +37,19 @@ describe('GameStore clock', () => {
     expect(g.version).toBe(1);
   });
 });
+
+describe('GameStore dayFraction', () => {
+  it('reports how far through the current day the clock is', () => {
+    const g = new GameStore();
+    g.setSpeed('normal');
+    g.elapse(500);
+    expect(g.dayFraction).toBeCloseTo(0.25);
+  });
+});
+
+describe('GameStore dispatch', () => {
+  it('returns why a command was refused', () => {
+    const g = new GameStore();
+    expect(g.dispatch({ type: 'markPlot', x: 0, y: 0 })).toMatch(/street/);
+  });
+});
