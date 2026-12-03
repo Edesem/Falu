@@ -8,12 +8,20 @@ export type Resources = Record<Resource, number>;
 export type Culture = 'hungarian' | 'romanian' | 'roma' | 'saxon';
 export type AgeGroup = 'child' | 'adult' | 'elder';
 
+export const JOBS = [
+  'farmer', 'fisher', 'woodcutter', 'reedCutter', 'clayDigger', 'builder', 'spinner', 'musician', 'smith', 'idle',
+] as const;
+export type Job = (typeof JOBS)[number];
+export type WorkJob = Exclude<Job, 'idle'>;
+
 export interface Family {
   id: number;
   surname: string;
   culture: Culture;
-  trade: string[];
+  trade: WorkJob[];
   color: string;
+  /** The family's know-how in its trade (0..maxSkill); passed on to children. */
+  tradeSkill: number;
 }
 
 export interface Villager {
@@ -21,7 +29,8 @@ export interface Villager {
   familyId: number;
   name: string;
   age: number;
-  job: string;
+  job: Job;
+  skills: Partial<Record<WorkJob, number>>;
 }
 
 export interface GameState {
@@ -51,13 +60,27 @@ export function createInitialState(): GameState {
       id: state.nextId++,
       surname: f.surname,
       culture: f.culture as Culture,
-      trade: [...f.trade],
+      trade: [...f.trade] as WorkJob[],
       color: f.color,
+      tradeSkill: balance.work.foundingTradeSkill,
     };
     state.families.push(family);
     for (const m of f.members) {
-      state.villagers.push({ id: state.nextId++, familyId: family.id, name: m.name, age: m.age, job: m.job });
+      state.villagers.push({
+        id: state.nextId++,
+        familyId: family.id,
+        name: m.name,
+        age: m.age,
+        job: m.job as Job,
+        skills: Object.fromEntries(family.trade.map((t) => [t, family.tradeSkill])),
+      });
     }
   }
   return state;
+}
+
+export function familyOf(state: GameState, v: Villager): Family {
+  const f = state.families.find((x) => x.id === v.familyId);
+  if (!f) throw new Error(`Villager ${v.id} has no family ${v.familyId}`);
+  return f;
 }

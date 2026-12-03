@@ -1,7 +1,107 @@
 {
   "daysPerSeason": 30,
   "secondsPerDay": 2,
-  "food": { "perAdult": 1, "perElder": 1, "perChild": 0.5 },
+  "food": {
+    "perAdult": 1,
+    "perElder": 1,
+    "perChild": 0.5
+  },
   "comingOfAgeYears": 15,
-  "elderFromYears": 60
+  "elderFromYears": 60,
+  "jobs": {
+    "farmer": {
+      "resource": "food",
+      "perDay": {
+        "spring": 2,
+        "summer": 5,
+        "autumn": 5,
+        "winter": 0
+      }
+    },
+    "fisher": {
+      "resource": "food",
+      "perDay": {
+        "spring": 2,
+        "summer": 2,
+        "autumn": 2,
+        "winter": 1
+      }
+    },
+    "woodcutter": {
+      "resource": "wood",
+      "perDay": {
+        "spring": 4,
+        "summer": 4,
+        "autumn": 4,
+        "winter": 4
+      }
+    },
+    "reedCutter": {
+      "resource": "reed",
+      "perDay": {
+        "spring": 4,
+        "summer": 4,
+        "autumn": 4,
+        "winter": 0
+      }
+    },
+    "clayDigger": {
+      "resource": "clay",
+      "perDay": {
+        "spring": 4,
+        "summer": 4,
+        "autumn": 4,
+        "winter": 0
+      }
+    },
+    "spinner": {
+      "resource": "cloth",
+      "perDay": {
+        "spring": 0,
+        "summer": 0,
+        "autumn": 0,
+        "winter": 1
+      }
+    },
+    "musician": {
+      "resource": "coins",
+      "perDay": {
+        "spring": 2,
+        "summer": 2,
+        "autumn": 2,
+        "winter": 2
+      }
+    },
+    "smith": {
+      "resource": "coins",
+      "perDay": {
+        "spring": 3,
+        "summer": 3,
+        "autumn": 3,
+        "winter": 3
+      }
+    },
+    "builder": {
+      "resource": null,
+      "perDay": {
+        "spring": 2,
+        "summer": 2,
+        "autumn": 2,
+        "winter": 2
+      }
+    }
+  },
+  "work": {
+    "minWorkingAge": 10,
+    "childSpeed": 0.5,
+    "elderSpeed": 0.5,
+    "familyTradeBonus": 0.25,
+    "familyTradeLearning": 2,
+    "elderTeachingLearning": 1.5,
+    "skillPerSeason": 0.05,
+    "maxSkill": 0.5,
+    "smithSpeedEach": 0.1,
+    "smithSpeedMax": 0.2,
+    "foundingTradeSkill": 0.2
+  }
 }
