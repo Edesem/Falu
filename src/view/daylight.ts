@@ -1,0 +1,62 @@
+import type { Season } from '../sim/calendar';
+
+/** Game days in one full turn of day and night. A game day lasts seconds, so the sky turns slower. */
+export const DAYS_PER_CYCLE = 12;
+/** Where in the cycle a new game starts: mid-morning. */
+const START = 0.36;
+
+/** Sunrise and sunset hours per season, centred on noon. */
+const DAY_HOURS: Record<Season, [number, number]> = {
+  spring: [5.5, 18.5],
+  summer: [4.5, 19.5],
+  autumn: [6.5, 17.5],
+  winter: [7.5, 16.5],
+};
+
+export interface Daylight {
+  /** Strength of direct sunlight, 0 (none) to 1 (noon). */
+  sun: number;
+  /** How deep into night it is, 0 (day) to 1 (full night). */
+  night: number;
+  /** Strength of the sky's ambient light, never so low the village cannot be seen. */
+  ambient: number;
+  /** Orange glow of sunrise and sunset, 0 to 1. */
+  warmth: number;
+  /** Unit vector towards the sun; y is negative at night. */
+  sunDir: [number, number, number];
+}
+
+/** Time of day in [0, 1) (0 = midnight, 0.5 = noon) from the game day and how far through it the clock is. */
+export function timeOfDay(day: number, dayFraction: number): number {
+  const t = (day + dayFraction) / DAYS_PER_CYCLE + START;
+  return t - Math.floor(t);
+}
+
+function smoothstep(a: number, b: number, x: number): number {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+}
+
+/** Light for a time of day: sun height, night depth and the warm glow of dawn and dusk. */
+export function daylight(t: number, season: Season): Daylight {
+  const [rise, set] = DAY_HOURS[season];
+  const len = set - rise;
+  const h = (((t % 1) + 1) % 1) * 24;
+  // Sun height: a half sine over the day, a negative half sine over the night.
+  let elev: number;
+  if (h >= rise && h <= set) elev = Math.sin((Math.PI * (h - rise)) / len);
+  else {
+    const since = (h - set + 24) % 24;
+    elev = -Math.sin((Math.PI * since) / (24 - len));
+  }
+  const sun = smoothstep(-0.02, 0.35, elev);
+  const night = 1 - smoothstep(-0.3, 0.02, elev);
+  const warmth = elev > -0.2 ? Math.exp(-(((elev - 0.06) / 0.14) ** 2)) : 0;
+  const ambient = 0.38 + 0.62 * (1 - night) * (0.55 + 0.45 * sun);
+  const a = 2 * Math.PI * (t - 0.5);
+  const x = -Math.sin(a);
+  const z = 0.45;
+  const horiz = Math.sqrt(Math.max(0, 1 - elev * elev));
+  const n = Math.hypot(x, z) || 1;
+  return { sun, night, ambient, warmth, sunDir: [(x / n) * horiz, elev, (z / n) * horiz] };
+}
