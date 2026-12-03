@@ -120,12 +120,17 @@ export function ageGroupOf(v: { age: number }): AgeGroup {
   return 'adult';
 }
 
-export function createInitialState(seed = 1, villageName = start.defaultVillageName): GameState {
+/** Where the village lies, from the game's seed: "Between X and Y". */
+export function villageLocation(seed: number): string {
   const pairs = start.regionPairs;
   const [a, b] = pairs[Math.floor(createRng(seed + 101)() * pairs.length)];
+  return `Between ${a} and ${b}`;
+}
+
+export function createInitialState(seed = 1, villageName = start.defaultVillageName): GameState {
   const state: GameState = {
     villageName,
-    location: `Between ${a} and ${b}`,
+    location: villageLocation(seed),
     day: 0,
     resources: { ...start.resources },
     families: [],
