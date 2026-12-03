@@ -150,6 +150,9 @@ export function weddings(state: GameState): void {
       // Courtship starts in winter, one season before the first spring.
       const year = balance.daysPerSeason * 4;
       const springsWaited = Math.floor((state.day - (man.betrothedOnDay ?? state.day)) / year) + 1;
+      // Her place was counted in his family; while she waits at home it is hers there again.
+      room.set(man.familyId, (room.get(man.familyId) ?? 0) + 1);
+      room.set(woman.familyId, (room.get(woman.familyId) ?? 0) - 1);
       if (springsWaited < L.engagementMaxSprings) continue;
       for (const p of [man, woman]) p.betrothedId = p.betrothedOnDay = undefined;
       addLog(state, `${fullName(state, woman)} and ${fullName(state, man)} broke off their engagement after waiting too long.`);
@@ -213,6 +216,7 @@ export function deaths(state: GameState, rand: Rand = () => nextRandom(state)): 
     addLog(state, `${fullName(state, v)} passed away, aged ${v.age}.`, true);
     const newHomes = homesForOrphans(state, v);
     state.villagers = state.villagers.filter((x) => x !== v);
+    state.decisions = state.decisions.filter((d) => d.villagerId !== v.id);
     forgetPartners(state);
     for (const [child, familyId] of newHomes) {
       child.familyId = familyId;
@@ -233,15 +237,18 @@ function homesForOrphans(state: GameState, dying: Villager): Map<Villager, numbe
   if (young(dying) || !home.length || home.some((x) => !young(x))) return homes;
   const others = activeFamilies(state).filter((f) => f.id !== dying.familyId);
   if (!others.length) return homes;
+  // Siblings stay together: with their mother's birth family if it is still here, else the family with most room.
   const room = roomByFamily(state);
+  const motherLines = home.map((c) => {
+    const mother = find(state, c.motherId);
+    return mother ? birthFamily(mother) : c.lineage?.[1];
+  });
+  const target =
+    others.find((f) => motherLines.includes(f.id)) ??
+    [...others].sort((a, b) => (room.get(b.id) ?? 0) - (room.get(a.id) ?? 0) || a.id - b.id)[0];
   for (const child of home) {
-    const mother = find(state, child.motherId);
-    const motherLine = mother ? birthFamily(mother) : child.lineage?.[1];
-    const target =
-      others.find((f) => f.id === motherLine) ??
-      [...others].sort((a, b) => (room.get(b.id) ?? 0) - (room.get(a.id) ?? 0) || a.id - b.id)[0];
+    child.bornInto ??= child.familyId; // they stay kin to their brothers and sisters
     homes.set(child, target.id);
-    room.set(target.id, (room.get(target.id) ?? 0) - 1);
   }
   return homes;
 }

@@ -1,3 +1,4 @@
+import balance from './balance.json';
 import start from './start.json';
 import { activeFamilies, marryFoundingCouple, villageLocation, type GameState } from './state';
 
@@ -19,7 +20,8 @@ export function deserialize(json: string): GameState {
   // Version 1 saves come from before marriages: each family's first two members are its couple.
   if (data.version === 1) {
     // Departures before this version were already told in their season.
-    for (const f of state.families) if (f.leftOnDay !== undefined && f.leftOnDay < state.day) f.departureTold = true;
+    const seasonStart = state.day - (state.day % balance.daysPerSeason);
+    for (const f of state.families) if (f.leftOnDay !== undefined && f.leftOnDay < seasonStart) f.departureTold = true;
     for (const f of activeFamilies(state)) marryFoundingCouple(state, f.id);
   }
   return state;

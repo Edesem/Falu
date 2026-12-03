@@ -40,12 +40,17 @@ function comeOfAge(state: GameState): void {
 function familyStory(state: GameState): string {
   const fams = state.families;
   const seasonIndex = Math.floor(state.day / balance.daysPerSeason);
-  const recentLeaver = fams.find(
-    (f) => f.leftOnDay !== undefined && !f.departureTold,
+  // Every departure since the last summary is told once, together.
+  const leavers = fams.filter(
+    (f) => f.leftOnDay !== undefined && !f.departureTold && state.day - f.leftOnDay <= balance.daysPerSeason,
   );
-  if (recentLeaver) recentLeaver.departureTold = true;
-  if (recentLeaver?.lineEnded) return `${capitalise(familyName(recentLeaver))} line has ended. Their neighbours still talk about them.`;
-  if (recentLeaver) return `${capitalise(familyName(recentLeaver))}’s house stands empty now. Their neighbours still talk about them.`;
+  for (const f of fams) if (f.leftOnDay !== undefined) f.departureTold = true;
+  if (leavers.length) {
+    const told = leavers.map((f) =>
+      f.lineEnded ? `${capitalise(familyName(f))} line has ended.` : `${capitalise(familyName(f))}’s house stands empty now.`,
+    );
+    return `${told.join(' ')} The neighbours still talk about them.`;
+  }
   const active = activeFamilies(state);
   if (active.length === 0) return 'The street is quiet.';
   const f: Family = active[seasonIndex % active.length];

@@ -1,5 +1,6 @@
 import { births, courtship, deaths, expectedBirths, houseRoom, weddings } from './life';
-import { nameOfSex, sexOf, WOMEN } from './names';
+import { MEN, nameOfSex, sexOf, WOMEN } from './names';
+import start from './start.json';
 import { startSeason } from './seasons';
 import { holdFestival } from './festival';
 import { createInitialState, type GameState, type Villager } from './state';
@@ -557,19 +558,18 @@ describe('round ten', () => {
     expect(s.log.some((e) => e.chronicle && /took in/.test(e.text))).toBe(true);
   });
 
-  it('every departure gets told in a season summary, one per season', () => {
+  it('one summary tells of every family that left that season, and later ones do not', () => {
     const s = createInitialState();
     s.day = 100;
     leave(s, fam(s, 'Lakatos'));
     leave(s, fam(s, 'Pădurariu'));
-    const told: string[] = [];
-    for (const day of [120, 150]) {
-      s.day = day;
-      startSeason(s);
-      told.push(s.summary!.story);
-    }
-    expect(told.join(' ')).toMatch(/Lakatos/);
-    expect(told.join(' ')).toMatch(/Pădurariu/);
+    s.day = 120;
+    startSeason(s);
+    expect(s.summary!.story).toMatch(/Lakatos/);
+    expect(s.summary!.story).toMatch(/Pădurariu/);
+    s.day = 150;
+    startSeason(s);
+    expect(s.summary!.story).not.toMatch(/Lakatos|Pădurariu/);
   });
 
   it('a baby’s second kin line is always its mother’s birth family', () => {
@@ -582,4 +582,49 @@ describe('round ten', () => {
     const baby = s.villagers.find((v) => v.age === 0)!;
     expect(baby.lineage!.slice(0, 2)).toEqual([pad.id, pad.id]); // Maria is a founding wife of Pădurariu
   });
+});
+
+describe('round eleven', () => {
+  it('orphaned siblings stay together and remain kin', () => {
+    const s = createInitialState();
+    const lak = fam(s, 'Lakatos');
+    s.villagers = s.villagers.filter((v) => v.familyId !== lak.id || v.name === 'Sándor');
+    addVillager(s, 'Lakatos', 'Margit', 80, 'f');
+    const sis = addVillager(s, 'Lakatos', 'Júlia', 6, 'f');
+    deaths(s, always);
+    const boy = person(s, 'Sándor');
+    expect(sis.familyId).toBe(boy.familyId);
+    expect(boy.bornInto).toBe(lak.id);
+    expect(sis.bornInto).toBe(lak.id);
+  });
+
+  it('a waiting couple gives back their place for the next wedding that spring', () => {
+    const s = createInitialState();
+    const acs = fam(s, 'Ács');
+    addVillager(s, 'Ács', 'András', 20, 'm'); // Ács 5/5 with Péter and András
+    const a = addVillager(s, 'Pădurariu', 'Ana', 19, 'f');
+    const b = addVillager(s, 'Lakatos', 'Júlia', 19, 'f');
+    const peter = person(s, 'Péter');
+    const andras = person(s, 'András');
+    a.betrothedId = peter.id; peter.betrothedId = a.id;
+    b.betrothedId = andras.id; andras.betrothedId = b.id;
+    s.villagers = s.villagers.filter((v) => v.name !== 'Zsófia'); // one place free
+    weddings(s);
+    expect([a, b].filter((w) => w.familyId === acs.id)).toHaveLength(1);
+  });
+
+  it('a pending decision goes with the villager who dies', () => {
+    const s = createInitialState();
+    const anna = person(s, 'Anna');
+    s.decisions.push({ id: 501, type: 'comingOfAge', villagerId: anna.id, wish: 'smith' });
+    deaths(s, always);
+    expect(s.decisions).toEqual([]);
+  });
+
+  it.each([...Object.values(families.givenNames).flat(), ...start.families.flatMap((f) => f.members.map((m) => m.name))])(
+    '%s is listed as a woman’s or a man’s name',
+    (name) => {
+      expect(WOMEN.has(name) || MEN.has(name)).toBe(true);
+    },
+  );
 });
