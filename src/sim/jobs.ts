@@ -69,3 +69,10 @@ export function gainSkill(state: GameState): void {
     }
   }
 }
+
+/** Build points all builders add today. */
+export function dailyBuildPoints(state: GameState): number {
+  return state.villagers
+    .filter((v) => v.job === 'builder')
+    .reduce((sum, v) => sum + JOB_SPECS.builder.perDay[calendarOf(state.day).season] * workerOutputMultiplier(state, v), 0);
+}
