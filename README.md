@@ -4,6 +4,24 @@ Transylvanian village builder
 A small village-building game set in Transylvania around 1800.
 This is the MVP: one village, two years, families, winter and a harvest festival.
 
+## How to play
+
+- **Jobs**: use + and − on the job board, or click a villager and pick a job.
+  Fields, the woodcutter's hut, reed beds and clay pits each take a few workers.
+- **Build**: draw streets, mark long house plots beside them, then place houses
+  and storehouses on plots. Fields go on open land, reed beds by the pond, clay
+  pits on clay, the hut by the forest, the green beside the street. Builders
+  raise each site through foundation, walls, roof and whitewash.
+- **Winter**: no farming, reed or clay; every house burns 2 wood a day. Cold or
+  hungry families work at half speed, warn you after 5 days and leave after 10
+  (never in Cozy mode).
+- **Harvest festival** (end of summer): needs a green, a musician and feast
+  food. 100+ points lets one new family join, 180+ two.
+- **Market day** (mid-season): trade with a Hungarian village, a Romanian
+  village and a Saxon market town. Culture mix and identity change prices.
+- Space pauses, 1 / 2 set normal / fast. Right-drag rotates, scroll zooms,
+  middle-drag or arrow keys pan. The game autosaves every season.
+
 ## Develop
 
 ```bash
@@ -17,6 +35,7 @@ npm run typecheck
 ## Layout
 
 - `src/sim/` — the simulation: plain TypeScript, no graphics, fully unit tested.
-  Every balance number lives in `src/sim/balance.json`.
+  Every balance number lives in `src/sim/balance.json`; the starting village
+  in `src/sim/start.json`; newcomer names and trades in `src/sim/families.json`.
 - `src/ui/` — React panels. They read game state and send commands.
 - `src/view/` — the three.js 3D view.

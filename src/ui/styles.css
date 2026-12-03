@@ -8,10 +8,10 @@ button:disabled { opacity: 0.45; cursor: default; }
 h2 { font-size: 15px; margin: 0 0 8px; }
 
 .app { display: flex; flex-direction: column; height: 100%; }
-.topbar { display: flex; gap: 16px; align-items: center; padding: 8px 12px; background: #3d2f1f; color: #f6eedd; flex-wrap: wrap; }
+.topbar { display: flex; gap: 12px; align-items: center; padding: 8px 12px; background: #3d2f1f; color: #f6eedd; flex-wrap: wrap; }
 .topbar button { padding: 2px 6px; }
 .speeds { display: flex; gap: 4px; }
-.resources { display: flex; gap: 14px; flex-wrap: wrap; }
+.resources { display: flex; gap: 10px; flex-wrap: wrap; font-size: 13px; }
 .resource small { opacity: 0.8; }
 .resource small.neg { color: #ff9c8a; }
 .resource small.pos { color: #b6e3a5; }
@@ -86,3 +86,12 @@ button.small { font-size: 11px; padding: 0 5px; }
 .mix li { margin: 2px 0; }
 .village h3 { font-size: 13px; margin: 8px 0 2px; }
 .perks li::before { content: '✦ '; color: #8b5a2b; }
+
+.village-name small { opacity: 0.7; font-size: 11px; }
+.files { margin-left: auto; display: flex; gap: 4px; }
+.hints { position: absolute; left: 10px; top: 10px; right: 10px; background: rgba(255, 250, 240, 0.94); border: 1px solid #d8ccb6; border-radius: 6px; padding: 6px 30px 6px 10px; font-size: 13px; }
+.hints ul { list-style: none; margin: 0; padding: 0; }
+.hints li { margin: 2px 0; }
+.hints button { position: absolute; right: 6px; top: 6px; }
+.start .modal label input { font: inherit; padding: 2px 6px; }
+.location { margin: -6px 0 6px; font-size: 12px; }

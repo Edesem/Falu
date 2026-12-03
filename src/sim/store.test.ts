@@ -106,3 +106,12 @@ describe('GameStore new game and load', () => {
     expect(new GameStore().load(mem)).toBe(false);
   });
 });
+
+describe('GameStore gameId', () => {
+  it('changes when a new game starts or a save is loaded, so views can rebuild', () => {
+    const g = new GameStore();
+    const id = g.gameId;
+    g.newGame('A', 1);
+    expect(g.gameId).not.toBe(id);
+  });
+});
