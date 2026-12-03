@@ -63,3 +63,6 @@ button.small { font-size: 11px; padding: 0 5px; }
 .mood-worried { color: #b0761a; }
 .mood-leaving { color: #b8322a; font-weight: bold; }
 .family.left { opacity: 0.5; }
+
+.needs { margin: 4px 0 0; padding-left: 18px; color: #a33; font-size: 13px; }
+.festival label input { font: inherit; }
