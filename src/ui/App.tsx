@@ -3,23 +3,19 @@ import { AudioEngine } from '../audio/engine';
 import { GameStore } from '../sim/store';
 import { VillageView } from '../view/VillageView';
 import { AudioProvider, useGameSounds } from './audio';
-import { BuildMenu } from './BuildMenu';
 import { Decisions } from './Decisions';
-import { FamilyRoster } from './FamilyRoster';
-import { FestivalPanel } from './FestivalPanel';
+import { Dock } from './Dock';
 import { FestivalResult } from './FestivalResult';
 import { Hints } from './Hints';
 import { Inspector } from './Inspector';
-import { JobBoard } from './JobBoard';
 import { MarketDay } from './MarketDay';
+import { Notice } from './Notice';
 import { SeasonSummary } from './SeasonSummary';
 import { StartScreen } from './StartScreen';
 import { TopBar } from './TopBar';
 import { UiProvider } from './uiState';
 import { useGame, GameProvider } from './useGame';
 import { useKeyboardControls } from './useKeyboardControls';
-import { VillageLog } from './VillageLog';
-import { VillagePanel } from './VillagePanel';
 
 /** Drives the store's clock from the browser's animation frames. */
 function useClock(store: GameStore) {
@@ -68,23 +64,15 @@ function Game({ onNewGame }: { onNewGame: () => void }) {
   return (
     <div className="app">
       <TopBar onNewGame={onNewGame} />
-      <main className="layout">
-        <aside className="left">
-          <JobBoard />
-          <FestivalPanel />
-          <BuildMenu />
-        </aside>
-        <div className="center">
-          <VillageView key={game.gameId} />
-          <Hints />
-        </div>
-        <aside className="right">
+      <main className="stage">
+        <VillageView key={game.gameId} />
+        <Hints />
+        <div className="alerts">
           <Decisions />
           <Inspector />
-          <VillagePanel />
-          <FamilyRoster />
-          <VillageLog />
-        </aside>
+        </div>
+        <Notice />
+        <Dock />
       </main>
       <FestivalResult />
       <SeasonSummary />
