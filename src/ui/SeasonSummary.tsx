@@ -22,7 +22,7 @@ export function SeasonSummary() {
           autoFocus
           onClick={() => {
             game.dispatch({ type: 'dismissSummary' });
-            game.setSpeed('normal');
+            game.resume();
           }}
         >
           Continue
