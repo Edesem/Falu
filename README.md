@@ -1,2 +1,2 @@
-# falu
+# Falu
 Transylvanian village builder
