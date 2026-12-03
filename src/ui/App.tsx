@@ -1,7 +1,9 @@
 import { useEffect, useMemo } from 'react';
 import { GameStore } from '../sim/store';
 import { VillageView } from '../view/VillageView';
+import { BuildMenu } from './BuildMenu';
 import { FamilyRoster } from './FamilyRoster';
+import { Inspector } from './Inspector';
 import { JobBoard } from './JobBoard';
 import { TopBar } from './TopBar';
 import { UiProvider } from './uiState';
@@ -33,11 +35,13 @@ export function App() {
         <main className="layout">
           <aside className="left">
             <JobBoard />
+            <BuildMenu />
           </aside>
           <div className="center">
             <VillageView />
           </div>
           <aside className="right">
+            <Inspector />
             <FamilyRoster />
           </aside>
         </main>
