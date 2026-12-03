@@ -1,6 +1,6 @@
 import { HeldKeys, isClick, mouseButtonsFor, panStep } from './cameraPan';
 
-const key = (type: 'keydown' | 'keyup', code: string, init: KeyboardEventInit = {}) =>
+const key = (type: 'keydown' | 'keyup', code: string, init: Partial<KeyboardEvent> = {}) =>
   ({ type, code, ctrlKey: false, metaKey: false, altKey: false, target: null, preventDefault() {}, ...init }) as KeyboardEvent;
 
 describe('camera panning', () => {
@@ -41,7 +41,7 @@ describe('camera panning', () => {
     held.handle(key('keydown', 'KeyB'));
     expect([...held.codes]).toEqual(['KeyW']);
     held.handle(key('keydown', 'KeyD', { ctrlKey: true }));
-    held.handle(key('keydown', 'KeyA', { target: { tagName: 'INPUT' } as unknown as EventTarget }));
+    held.handle(key('keydown', 'KeyA', { target: { tagName: 'INPUT' } as unknown as HTMLElement }));
     expect([...held.codes]).toEqual(['KeyW']);
     held.handle(key('keyup', 'KeyW'));
     expect(held.codes.size).toBe(0);

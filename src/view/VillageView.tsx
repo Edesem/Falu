@@ -6,7 +6,7 @@ import { calendarOf, type Season } from '../sim/calendar';
 import { BUILDING_SPECS } from '../sim/map';
 import type { GameState } from '../sim/state';
 import { useUi, type Tool } from '../ui/uiState';
-import { isGameKey } from '../ui/useKeyboardControls';
+import { HeldKeys, isClick, mouseButtonsFor, panStep } from './cameraPan';
 import { shouldPaint, type Tile } from './painting';
 import { useGame } from '../ui/useGame';
 import { villagerPosition } from './positions';
@@ -171,15 +171,14 @@ export function VillageView() {
     controls.maxPolarAngle = 1.35;
     controls.enableDamping = true;
     controls.dampingFactor = 0.12;
-    controls.mouseButtons = { LEFT: undefined as unknown as THREE.MOUSE, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.ROTATE };
-    // Arrow keys pan the camera, but not while typing in a field or using a shortcut.
-    const cameraKeys = new EventTarget() as HTMLElement;
-    const forwardKey = (e: KeyboardEvent) => {
-      if (isGameKey(e)) cameraKeys.dispatchEvent(new KeyboardEvent('keydown', { code: e.code, key: e.key, shiftKey: e.shiftKey }));
-    };
-    window.addEventListener('keydown', forwardKey);
-    controls.listenToKeyEvents(cameraKeys);
-    controls.keyPanSpeed = 20;
+    controls.mouseButtons = mouseButtonsFor(false) as typeof controls.mouseButtons;
+    // WASD and the arrow keys glide the camera over the ground while held.
+    const heldKeys = new HeldKeys();
+    const onPanKey = (e: KeyboardEvent) => heldKeys.handle(e);
+    const onBlur = () => heldKeys.clear();
+    window.addEventListener('keydown', onPanKey);
+    window.addEventListener('keyup', onPanKey);
+    window.addEventListener('blur', onBlur);
     controls.screenSpacePanning = false;
     controls.update();
 
@@ -394,16 +393,22 @@ export function VillageView() {
       }
     }
 
+    // Without a tool, a left press may start a drag that pans the map: select only on a click.
+    let pressedAt: { x: number; y: number } | null = null;
     function onDown(e: PointerEvent) {
       if (e.button !== 0) return;
-      const { tool, select } = uiRef.current;
-      const tile = tileUnder(e);
+      const { tool } = uiRef.current;
       if (tool) {
+        const tile = tileUnder(e);
         if (tile) applyTool(tile[0], tile[1]);
         painting = tool.type === 'street';
         lastPainted = tile;
         return;
       }
+      pressedAt = { x: e.clientX, y: e.clientY };
+    }
+    function selectAt(e: PointerEvent) {
+      const { select } = uiRef.current;
       const r = renderer.domElement.getBoundingClientRect();
       pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
       raycaster.setFromCamera(pointer, camera);
@@ -416,9 +421,12 @@ export function VillageView() {
       }
       select(null);
     }
-    const onUp = () => {
+    const onUp = (e: PointerEvent) => {
       painting = false;
       lastPainted = null;
+      const down = pressedAt;
+      pressedAt = null;
+      if (e.button === 0 && down && !uiRef.current.tool && isClick(down, { x: e.clientX, y: e.clientY })) selectAt(e);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -446,6 +454,7 @@ export function VillageView() {
     };
 
     let raf = 0;
+    let lastFrame = performance.now() / 1000;
     const animate = () => {
       const s = store.state;
       const frac = store.dayFraction;
@@ -489,9 +498,26 @@ export function VillageView() {
       weather.animate(t);
       birds.animate(t);
       pond.animate(t);
+      // Held pan keys: speed grows with zoom so the view moves at the same pace on screen.
+      const dt = Math.min(0.1, t - lastFrame);
+      lastFrame = t;
+      if (heldKeys.codes.size) {
+        const look = controls.target.clone().sub(camera.position).setY(0);
+        if (look.lengthSq() > 0) {
+          look.normalize();
+          const step = panStep(heldKeys.codes, { x: look.x, z: look.z }, camera.position.distanceTo(controls.target) * 0.9 * dt);
+          const move = new THREE.Vector3(step.x, 0, step.z);
+          camera.position.add(move);
+          controls.target.add(move);
+        }
+      }
+      controls.mouseButtons.LEFT = mouseButtonsFor(!!uiRef.current.tool).LEFT as THREE.MOUSE;
+      const before = controls.target.clone();
       controls.target.x = THREE.MathUtils.clamp(controls.target.x, 0, width);
       controls.target.z = THREE.MathUtils.clamp(controls.target.z, 0, height);
       controls.target.y = 0;
+      // Clamping moves the camera with its target, so the view slides along the edge instead of tilting.
+      camera.position.add(controls.target.clone().sub(before));
       controls.update();
       renderer.render(scene, camera);
       raf = requestAnimationFrame(animate);
@@ -504,7 +530,9 @@ export function VillageView() {
       ro.disconnect();
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('keydown', onKey);
-      window.removeEventListener('keydown', forwardKey);
+      window.removeEventListener('keydown', onPanKey);
+      window.removeEventListener('keyup', onPanKey);
+      window.removeEventListener('blur', onBlur);
       controls.dispose();
       for (const env of envs.values()) env.dispose();
       pmrem.dispose();
