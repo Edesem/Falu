@@ -13,7 +13,7 @@ import { villagerPosition } from './positions';
 import { buildingKey, buildingModel, facing, litGlass, plotFences, type BuildingLook } from './buildings';
 import { wind } from './crops';
 import { Birds, Smoke, Weather } from './effects';
-import { daylight, skyColors, timeOfDay } from './daylight';
+import { celestialLight, daylight, skyColors, timeOfDay } from './daylight';
 import { buildSurroundings, groundSignature, LOOKS, paintGround, skyTexture } from './ground';
 import { hash2 } from './noise';
 import { buildGrass } from './grass';
@@ -202,25 +202,20 @@ export function VillageView() {
         }
         (scene.fog as THREE.Fog | null)?.color.set(sky.fog);
       }
-      // By night the moon, opposite the sun, takes over the shadow-casting light.
-      const byMoon = d.sunDir[1] < 0;
-      sunDir.set(d.sunDir[0], d.sunDir[1], d.sunDir[2]);
-      if (byMoon) sunDir.set(-sunDir.x, -sunDir.y, -sunDir.z * 0.6);
-      // Keep the light a little above the horizon so shadows stay on the map.
-      sunDir.y = Math.max(sunDir.y, 0.28);
-      sunDir.normalize();
+      // By night the moon takes over the shadow-casting light; both fade out near the horizon.
+      const light = celestialLight(d);
+      sunDir.set(...light.dir);
       sun.position.copy(centre).addScaledVector(sunDir, 30);
-      if (byMoon) sun.color.copy(moonLight);
+      if (light.byMoon) sun.color.copy(moonLight);
       else sun.color.set(look.sun).lerp(duskOrange, d.warmth * 0.75);
-      sun.intensity = byMoon ? 0.5 * d.night : look.sunIntensity * Math.max(0.08, d.sun);
+      sun.intensity = light.byMoon ? 0.5 * light.moon : look.sunIntensity * light.sun;
       hemi.color.set(look.hemiSky).lerp(nightBlue, d.night * 0.8);
       hemi.groundColor.set(look.hemiGround).lerp(nightBlue, d.night * 0.5);
       hemi.intensity = look.hemiIntensity * d.ambient;
       scene.environmentIntensity = 0.45 * (0.25 + 0.75 * (1 - d.night));
       litGlass.emissiveIntensity = d.night * 2.4 + d.warmth * 0.4;
       (stars.material as THREE.PointsMaterial).opacity = Math.max(0, d.night * 1.2 - 0.2);
-      const moonDir = new THREE.Vector3(-d.sunDir[0], Math.abs(d.sunDir[1]) * 0.8 + 0.15, -0.6).normalize();
-      moon.position.copy(centre).addScaledVector(moonDir, 170);
+      moon.position.copy(centre).addScaledVector(sunDir.set(...light.moonDir), 170);
       moon.lookAt(centre);
       (moon.material as THREE.MeshBasicMaterial).opacity = d.night;
       moon.visible = d.night > 0.01;
@@ -610,6 +605,10 @@ export function VillageView() {
       pmrem.dispose();
       groundTex.dispose();
       skyTex.dispose();
+      stars.geometry.dispose();
+      (stars.material as THREE.Material).dispose();
+      moon.geometry.dispose();
+      (moon.material as THREE.Material).dispose();
       renderer.dispose();
       mount.removeChild(renderer.domElement);
     };

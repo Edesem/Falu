@@ -1,0 +1,16 @@
+import * as THREE from 'three';
+import { JOB_COLORS } from '../ui/labels';
+import { makePerson } from './people';
+
+describe('villager figures', () => {
+  it('still show their job colour, on a neckerchief', () => {
+    for (const job of ['farmer', 'woodcutter', 'idle'] as const) {
+      const p = makePerson({ id: 1, familyId: 1, name: 'János', age: 30, job, skills: {} }, 'hungarian');
+      const colours: string[] = [];
+      p.traverse((o) => {
+        if (o instanceof THREE.Mesh) colours.push('#' + (o.material as THREE.MeshStandardMaterial).color.getHexString());
+      });
+      expect(colours).toContain(new THREE.Color(JOB_COLORS[job]).getHexString().replace(/^/, '#'));
+    }
+  });
+});

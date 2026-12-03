@@ -1,4 +1,6 @@
-import { isWoman, outfitFor } from './outfits';
+import families from '../sim/families.json';
+import start from '../sim/start.json';
+import { isWoman, MEN, outfitFor, WOMEN } from './outfits';
 
 describe('who is a woman', () => {
   it.each(['Erzsébet', 'Katalin', 'Anna', 'Zsófia', 'Maria', 'Rozália', 'Ioana', 'Floare', 'Paraschiva', 'Agnetha', 'Margit', 'Sara'])('%s is a woman', (n) => {
@@ -80,3 +82,10 @@ function isBlue(hex: string): boolean {
   const b = n & 255;
   return b > r + 40 && b > g;
 }
+
+describe('every name in the data has a known sex', () => {
+  it('classifies all given names in families.json and start.json', () => {
+    const names = new Set<string>([...Object.values(families.givenNames).flat(), ...JSON.stringify(start).matchAll(/"name": ?"([^"]+)"/g)].map((n) => (typeof n === 'string' ? n : n[1])));
+    for (const n of names) expect(WOMEN.has(n) || MEN.has(n), n).toBe(true);
+  });
+});

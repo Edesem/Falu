@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Culture, Job, Villager } from '../sim/state';
+import { JOB_COLORS } from '../ui/labels';
 import { box, cyl, geo, mat, part } from './materials';
 import { hash2 } from './noise';
 import { isWoman, outfitFor, type Outfit } from './outfits';
@@ -153,6 +154,10 @@ export function makePerson(v: Villager, culture: Culture): Person {
     g.add(sh);
     arms.push(sh);
   }
+  // A neckerchief in the colour of their work, matching the job board.
+  const kerchief = mat(JOB_COLORS[v.job]);
+  part(g, cyl(0.026, 0.036, 0.022, 10), kerchief, 0, woman ? 0.272 : 0.258, 0);
+  part(g, geo('kerchiefTip', () => new THREE.ConeGeometry(0.018, 0.04, 3)), kerchief, 0, woman ? 0.252 : 0.238, 0.03, [Math.PI, 0, 0]);
   part(g, geo('head', () => new THREE.SphereGeometry(0.045, 12, 10)), skin, 0, 0.3, 0);
   for (const side of [-1, 1]) part(g, geo('eye', () => new THREE.SphereGeometry(0.0055, 5, 4)), mat('#1a1410'), side * 0.016, 0.307, 0.041);
   if (!woman && o.hat !== 'none') part(g, geo('hairBack', () => new THREE.SphereGeometry(0.046, 10, 6, Math.PI * 0.6, Math.PI * 0.8, Math.PI * 0.3, Math.PI * 0.35)), hair, 0, 0.3, 0);

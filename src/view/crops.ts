@@ -8,16 +8,10 @@ import { fbm, hash2, noise2 } from './noise';
 /** Seconds of wind, shared by every swaying plant; the view advances it each frame. */
 export const wind = { value: 0 };
 
-const swayMats = new Map<string, THREE.MeshStandardMaterial>();
+const swayMats = new Map<string, THREE.Material>();
 
-/**
- * A material for plants that bend in the wind: the higher a vertex, the more it sways, and
- * neighbouring plants sway together in slow gusts.
- */
-export function swayMaterial(key: string, color: string, strength: number): THREE.MeshStandardMaterial {
-  let m = swayMats.get(key);
-  if (m) return m;
-  m = new THREE.MeshStandardMaterial({ color, roughness: 0.85, vertexColors: true, side: THREE.DoubleSide });
+/** Bends the vertex shader in the wind: the higher a vertex, the more it sways, neighbours together in gusts. */
+function patchSway(m: THREE.Material, strength: number): void {
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uWind = wind;
     shader.vertexShader = shader.vertexShader
@@ -37,6 +31,25 @@ export function swayMaterial(key: string, color: string, strength: number): THRE
       );
   };
   m.customProgramCacheKey = () => `sway${strength}`;
+}
+
+/** A material for plants that bend in the wind. */
+export function swayMaterial(key: string, color: string, strength: number): THREE.MeshStandardMaterial {
+  let m = swayMats.get(key) as THREE.MeshStandardMaterial | undefined;
+  if (m) return m;
+  m = new THREE.MeshStandardMaterial({ color, roughness: 0.85, vertexColors: true, side: THREE.DoubleSide });
+  patchSway(m, strength);
+  swayMats.set(key, m);
+  return m;
+}
+
+/** The shadow-pass twin of a sway material, so shadows move with the plants. */
+export function swayDepthMaterial(strength: number): THREE.MeshDepthMaterial {
+  const key = `depth${strength}`;
+  let m = swayMats.get(key) as THREE.MeshDepthMaterial | undefined;
+  if (m) return m;
+  m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  patchSway(m, strength);
   swayMats.set(key, m);
   return m;
 }
@@ -138,7 +151,8 @@ export function field(g: THREE.Group, b: Building, season: Season, fill: number)
   const summer = season === 'summer';
   const spring = season === 'spring';
   const geometry = summer ? wheatStalk() : shoot();
-  const material = summer ? swayMaterial('wheat', '#ffffff', 0.09) : swayMaterial('shoot', spring ? '#ffffff' : '#e8d9a0', 0.05);
+  const strength = summer ? 0.09 : 0.05;
+  const material = summer ? swayMaterial('wheat', '#ffffff', strength) : swayMaterial(spring ? 'shoot' : 'stubble', spring ? '#ffffff' : '#e8d9a0', strength);
   // Two or three plants side by side in every row, so the rows look full.
   const across = 2;
   const n = shown * per * across;
@@ -174,6 +188,7 @@ export function field(g: THREE.Group, b: Building, season: Season, fill: number)
       }
   inst.castShadow = true;
   inst.receiveShadow = true;
+  inst.customDepthMaterial = swayDepthMaterial(strength);
   g.add(inst);
 
   if (summer && fill >= 1) edgeFlowers(g, b, w, d);

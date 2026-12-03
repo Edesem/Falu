@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Season } from '../sim/calendar';
 import type { GameState } from '../sim/state';
 import { hillColor, meadowColor, mix, rgb, type RGB } from './groundColor';
+import { dirtyTileBox } from './dirtyBox';
 import { fbm, hash2, noise2 } from './noise';
 
 /** Pixels per map tile in the painted ground texture. */
@@ -22,6 +23,8 @@ interface NoiseCache {
   crack: Uint8Array;
 }
 let cache: NoiseCache | null = null;
+/** What each canvas was last painted with, so a repaint can redo only what changed. */
+const painted = new WeakMap<HTMLCanvasElement, { season: Season; keys: string[] }>();
 const meadowCache = new Map<string, Float32Array>();
 
 /** Noise fields that never change for a map size, computed once. */
@@ -57,6 +60,8 @@ function meadowFor(W: number, H: number, season: Season): Float32Array {
   const key = `${W}x${H}${season}`;
   let m = meadowCache.get(key);
   if (m) return m;
+  // Only the current season is kept: each entry is several megabytes.
+  meadowCache.clear();
   m = new Float32Array(W * H * 3);
   // Sample every 4 pixels and interpolate: the field is smooth at that scale.
   const S = 4;
@@ -116,10 +121,6 @@ export function paintGround(canvas: HTMLCanvasElement, s: GameState, season: Sea
   const { width, height } = s.map;
   const W = width * PX;
   const H = height * PX;
-  canvas.width = W;
-  canvas.height = H;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
   const look = LOOKS[season];
   const winter = season === 'winter';
   const forest = rgb(look.forestFloor);
@@ -146,15 +147,50 @@ export function paintGround(canvas: HTMLCanvasElement, s: GameState, season: Sea
       kinds.push(tileKind(s, x, y)!);
       dirs.push(streetDir(s, x, y));
     }
+  // Repaint only the tiles that changed since this canvas was last painted.
+  const keys = kinds.map((k, i) => k + dirs[i] + rows[i]);
+  const prev = painted.get(canvas);
+  const box = prev?.season === season && canvas.width === W && canvas.height === H ? dirtyTileBox(prev.keys, keys, width, height) : { x0: 0, y0: 0, x1: width, y1: height };
+  painted.set(canvas, { season, keys });
+  if (!box) return;
+  if (canvas.width !== W || canvas.height !== H) {
+    canvas.width = W;
+    canvas.height = H;
+  }
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const pX0 = box.x0 * PX;
+  const pY0 = box.y0 * PX;
+  const bw = (box.x1 - box.x0) * PX;
+  const bh = (box.y1 - box.y0) * PX;
   const kindAt = (u: number, v: number, fallback: Kind): Kind => {
     const x = Math.floor(u);
     const y = Math.floor(v);
     return x >= 0 && y >= 0 && x < width && y < height ? kinds[y * width + x] : fallback;
   };
-  const img = ctx.createImageData(W, H);
+  const img = ctx.createImageData(bw, bh);
   const d = img.data;
-  for (let py = 0; py < H; py++) {
-    for (let px = 0; px < W; px++) {
+  // The hot loop works on three scalars, never allocating, so a repaint stays quick.
+  let r = 0;
+  let g = 0;
+  let bl = 0;
+  const toward = (c: RGB, t: number) => {
+    r += (c[0] - r) * t;
+    g += (c[1] - g) * t;
+    bl += (c[2] - bl) * t;
+  };
+  const towardMeadow = (o: number, k: number, t: number) => {
+    r += (meadow[o] * k - r) * t;
+    g += (meadow[o + 1] * k - g) * t;
+    bl += (meadow[o + 2] * k - bl) * t;
+  };
+  const DIRT: RGB = [0.32, 0.3, 0.28];
+  const DARK_FOREST: RGB = [0.2, 0.22, 0.12];
+  const MUD: RGB = [0.35, 0.32, 0.22];
+  const CLAY_DARK: RGB = [0.55, 0.38, 0.24];
+  const SOIL_DARK: RGB = [0.3, 0.22, 0.15];
+  for (let py = pY0; py < pY0 + bh; py++) {
+    for (let px = pX0; px < pX0 + bw; px++) {
       const i = py * W + px;
       const u = px / PX;
       const v = py / PX;
@@ -162,86 +198,108 @@ export function paintGround(canvas: HTMLCanvasElement, s: GameState, season: Sea
       const ty = Math.floor(v);
       const exact = kinds[ty * width + tx];
       // Streets and gardens wander less than meadow and forest, but none are straight squares.
-      const warped = kindAt(nc.wu[i], nc.wv[i], exact);
-      const soft = kindAt(u + (nc.wu[i] - u) * 0.35, v + (nc.wv[i] - v) * 0.35, exact);
-      let kind: Kind = warped;
-      if (exact === 'street' || exact === 'plot' || warped === 'street' || warped === 'plot') kind = soft;
+      let kind = kindAt(nc.wu[i], nc.wv[i], exact);
+      if (exact === 'street' || exact === 'plot' || kind === 'street' || kind === 'plot')
+        kind = kindAt(u + (nc.wu[i] - u) * 0.35, v + (nc.wv[i] - v) * 0.35, exact);
       const fine = nc.fine[i];
       const clump = nc.clump[i];
       const mid = nc.mid[i];
-      let c: RGB;
+      const o3 = i * 3;
       if (kind === 'meadow') {
-        const o = i * 3;
-        c = [meadow[o], meadow[o + 1], meadow[o + 2]];
         // Clumps of taller, darker grass and lighter bare spots a few to a tile.
         const k = 1 + (clump - 0.5) * 0.3 + (mid - 0.5) * 0.08;
-        c = [c[0] * k, c[1] * k, c[2] * k];
+        r = meadow[o3] * k;
+        g = meadow[o3 + 1] * k;
+        bl = meadow[o3 + 2] * k;
       } else if (kind === 'forest') {
-        c = mix(forest, litter, clamp01((clump - 0.45) * 2.5) * 0.6);
-        c = mix(c, [0.2, 0.22, 0.12], mid > 0.75 ? 0.25 : 0);
+        [r, g, bl] = forest;
+        toward(litter, clamp01((clump - 0.45) * 2.5) * 0.6);
+        if (mid > 0.75) toward(DARK_FOREST, 0.25);
       } else if (kind === 'pond') {
-        c = mix(shore, [0.35, 0.32, 0.22], clamp01((mid - 0.5) * 2) * 0.4);
+        [r, g, bl] = shore;
+        toward(MUD, clamp01((mid - 0.5) * 2) * 0.4);
       } else if (kind === 'clay') {
-        c = mix(clay, [0.55, 0.38, 0.24], clamp01((clump - 0.4) * 2) * 0.5);
-        if (nc.crack[i]) c = [c[0] * 0.75, c[1] * 0.73, c[2] * 0.72];
+        [r, g, bl] = clay;
+        toward(CLAY_DARK, clamp01((clump - 0.4) * 2) * 0.5);
+        if (nc.crack[i]) {
+          r *= 0.75;
+          g *= 0.73;
+          bl *= 0.72;
+        }
       } else if (kind === 'street') {
         // Packed earth: two wobbling wheel ruts, a grassy hump between them, pebbles and puddle stains.
         const dir = dirs[ty * width + tx];
         const across = dir === 'h' ? v - ty : u - tx;
         const along = dir === 'h' ? u : v;
-        const wob = (noise2(along * 2.2, 0.5, 71) - 0.5) * 0.08;
-        const a = across + wob;
+        const a = across + (noise2(along * 2.2, 0.5, 71) - 0.5) * 0.08;
         const rut = Math.exp(-((a - 0.33) ** 2) / 0.0025) + Math.exp(-((a - 0.67) ** 2) / 0.0025);
-        c = mix(street, streetDark, clamp01((clump - 0.5) * 1.6) * 0.35 + rut * (winter ? 0.2 : 0.4));
-        const hump = Math.exp(-((a - 0.5) ** 2) / 0.004) * clamp01((noise2(along * 3, 1, 72) - 0.35) * 2.5);
-        if (!winter) c = mix(c, [meadow[i * 3], meadow[i * 3 + 1], meadow[i * 3 + 2]], hump * 0.7);
-        const edge = Math.min(a, 1 - a);
-        if (!winter && edge < 0.14) c = mix(c, [meadow[i * 3] * 0.95, meadow[i * 3 + 1] * 0.95, meadow[i * 3 + 2] * 0.95], clamp01((0.14 - edge) / 0.14) * (0.3 + mid * 0.6));
-        if (mid > 0.82 && fine > 0.55) c = mix(c, pebble, 0.6);
-        if (!winter && clump > 0.68) c = mix(c, [0.32, 0.3, 0.28], (clump - 0.68) * 2.2);
+        [r, g, bl] = street;
+        toward(streetDark, clamp01((clump - 0.5) * 1.6) * 0.35 + rut * (winter ? 0.2 : 0.4));
+        if (!winter) {
+          const hump = Math.exp(-((a - 0.5) ** 2) / 0.004) * clamp01((noise2(along * 3, 1, 72) - 0.35) * 2.5);
+          towardMeadow(o3, 1, hump * 0.7);
+          const edge = Math.min(a, 1 - a);
+          if (edge < 0.14) towardMeadow(o3, 0.95, clamp01((0.14 - edge) / 0.14) * (0.3 + mid * 0.6));
+          if (clump > 0.68) toward(DIRT, (clump - 0.68) * 2.2);
+        }
+        if (mid > 0.82 && fine > 0.55) toward(pebble, 0.6);
       } else {
         // Kitchen gardens: dark soil in rows with greens on the ridges.
-        const r = rows[ty * width + tx];
-        c = mix(garden, soil, 0.35);
-        if (!winter && r) {
-          const along = r === 2 ? u : v;
-          const row = Math.sin((along + (mid - 0.5) * 0.05) * Math.PI * 9);
-          c = row > 0.25 ? mix(soil, garden, clamp01(clump * 1.3) * (0.6 + fine * 0.4)) : mix(soil, [0.3, 0.22, 0.15], 0.3);
-        } else c = mix(c, soil, clamp01(clump - 0.3));
+        const row = rows[ty * width + tx];
+        if (!winter && row) {
+          const along = row === 2 ? u : v;
+          const wave = Math.sin((along + (mid - 0.5) * 0.05) * Math.PI * 9);
+          [r, g, bl] = soil;
+          if (wave > 0.25) toward(garden, clamp01(clump * 1.3) * (0.6 + fine * 0.4));
+          else toward(SOIL_DARK, 0.3);
+        } else {
+          [r, g, bl] = garden;
+          toward(soil, 0.35);
+          toward(soil, clamp01(clump - 0.3));
+        }
       }
-      const shade = 1 + (fine - 0.5) * (winter ? 0.04 : 0.1);
-      const o = i * 4;
-      d[o] = Math.min(255, c[0] * 255 * shade);
-      d[o + 1] = Math.min(255, c[1] * 255 * shade);
-      d[o + 2] = Math.min(255, c[2] * 255 * shade);
+      const shade = 255 * (1 + (fine - 0.5) * (winter ? 0.04 : 0.1));
+      const o = ((py - pY0) * bw + (px - pX0)) * 4;
+      d[o] = Math.min(255, r * shade);
+      d[o + 1] = Math.min(255, g * shade);
+      d[o + 2] = Math.min(255, bl * shade);
       d[o + 3] = 255;
     }
   }
-  ctx.putImageData(img, 0, 0);
+  ctx.putImageData(img, pX0, pY0);
 
-  // Blades of grass, clover and wildflowers on the meadow, denser where the clumps are.
-  let seed = 1;
+  // Overlays are clipped to the repainted area; neighbouring tiles' blades and shade reach into it too.
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(pX0, pY0, bw, bh);
+  ctx.clip();
+  const ox0 = Math.max(0, box.x0 - 1);
+  const oy0 = Math.max(0, box.y0 - 1);
+  const ox1 = Math.min(width, box.x1 + 1);
+  const oy1 = Math.min(height, box.y1 + 1);
+
+  // Blades of grass and wildflowers on the meadow. Strokes and dots are gathered into one
+  // path per colour and drawn once each: tens of thousands of separate draws are slow.
   // As many light blades as dark ones, so the meadow keeps the same average colour as the hills.
   const blades = winter ? [] : ['rgba(46,78,24,0.3)', 'rgba(190,205,120,0.3)', 'rgba(170,190,95,0.28)', 'rgba(40,66,20,0.28)'];
-  for (let y = 0; y < height; y++)
-    for (let x = 0; x < width; x++) {
+  const bladePaths = blades.map(() => new Path2D());
+  const flowerPaths = look.flowers.map(() => new Path2D());
+  for (let y = oy0; y < oy1; y++)
+    for (let x = ox0; x < ox1; x++) {
       const k = tileKind(s, x, y);
       if (k !== 'meadow' && k !== 'forest') continue;
+      // Seeded per tile, so a partial repaint draws exactly what a full one would.
+      let seed = 1;
       const n = k === 'meadow' ? 70 : 25;
       for (let j = 0; j < n; j++) {
         const fx = (x + hash2(x, y, seed++)) * PX;
         const fy = (y + hash2(x, y, seed++)) * PX;
         const pick = hash2(x, y, seed++);
-        if (blades.length) {
-          ctx.strokeStyle = blades[Math.floor(pick * blades.length)];
-          ctx.lineWidth = 0.8;
-          const lean = (noise2(fx * 0.02, fy * 0.02, 81) - 0.5) * 3;
-          const len = 2 + pick * 3;
-          ctx.beginPath();
-          ctx.moveTo(fx, fy);
-          ctx.lineTo(fx + lean, fy - len);
-          ctx.stroke();
-        }
+        if (!blades.length) continue;
+        const path = bladePaths[Math.floor(pick * blades.length)];
+        const lean = (noise2(fx * 0.02, fy * 0.02, 81) - 0.5) * 3;
+        path.moveTo(fx, fy);
+        path.lineTo(fx + lean, fy - 2 - pick * 3);
       }
       if (k !== 'meadow' || !look.flowers.length) continue;
       // Flowers grow in drifts, not evenly.
@@ -250,23 +308,33 @@ export function paintGround(canvas: HTMLCanvasElement, s: GameState, season: Sea
       for (let j = 0; j < count; j++) {
         const fx = (x + hash2(x, y, seed++)) * PX;
         const fy = (y + hash2(x, y, seed++)) * PX;
-        ctx.fillStyle = look.flowers[Math.floor(hash2(x, y, seed++) * look.flowers.length)];
-        ctx.beginPath();
-        ctx.arc(fx, fy, 0.7 + hash2(x, y, seed++) * 0.6, 0, Math.PI * 2);
-        ctx.fill();
+        const path = flowerPaths[Math.floor(hash2(x, y, seed++) * look.flowers.length)];
+        const rad = 0.7 + hash2(x, y, seed++) * 0.6;
+        path.moveTo(fx + rad, fy);
+        path.arc(fx, fy, rad, 0, Math.PI * 2);
       }
     }
+  ctx.lineWidth = 0.8;
+  blades.forEach((colour, i) => {
+    ctx.strokeStyle = colour;
+    ctx.stroke(bladePaths[i]);
+  });
+  look.flowers.forEach((colour, i) => {
+    ctx.fillStyle = colour;
+    ctx.fill(flowerPaths[i]);
+  });
 
   // Dappled shade under the forest canopy.
   ctx.fillStyle = winter ? 'rgba(120,140,160,0.10)' : 'rgba(20,35,10,0.16)';
-  for (let y = 0; y < height; y++)
-    for (let x = 0; x < width; x++)
+  for (let y = oy0; y < oy1; y++)
+    for (let x = ox0; x < ox1; x++)
       if (tileKind(s, x, y) === 'forest')
         for (let j = 0; j < 3; j++) {
           ctx.beginPath();
           ctx.arc((x + hash2(x, y, 300 + j)) * PX, (y + hash2(y, x, 300 + j)) * PX, PX * (0.25 + hash2(x, y, 310 + j) * 0.3), 0, Math.PI * 2);
           ctx.fill();
         }
+  ctx.restore();
 }
 
 function streetDir(s: GameState, x: number, y: number): 'h' | 'v' {

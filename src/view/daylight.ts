@@ -88,3 +88,34 @@ export function skyColors(season: Season, d: Daylight): { top: string; horizon: 
   }
   return out;
 }
+
+export interface CelestialLight {
+  /** Unit vector towards the light that casts shadows, kept above the horizon so shadows stay on the map. */
+  dir: [number, number, number];
+  /** Where the moon is drawn in the sky (unit vector). */
+  moonDir: [number, number, number];
+  /** Strength of sunlight and moonlight, each 0..1. */
+  sun: number;
+  moon: number;
+  /** Whether the moon, not the sun, casts the shadows now. */
+  byMoon: boolean;
+}
+
+function unit(x: number, y: number, z: number): [number, number, number] {
+  const n = Math.hypot(x, y, z) || 1;
+  return [x / n, y / n, z / n];
+}
+
+/**
+ * The shadow-casting light: the sun by day, the moon by night. Both fade to almost nothing
+ * around the horizon, so handing over from one to the other never shows as a jump.
+ */
+export function celestialLight(d: Daylight): CelestialLight {
+  const [sx, sy, sz] = d.sunDir;
+  const moonDir = unit(-sx, Math.max(0.3, Math.abs(sy) * 0.8 + 0.15), -sz - 0.3);
+  const sun = d.sun;
+  const moon = d.night;
+  const byMoon = moon > sun;
+  const dir = byMoon ? moonDir : unit(sx, Math.max(0.28, sy), sz);
+  return { dir, moonDir, sun, moon, byMoon };
+}

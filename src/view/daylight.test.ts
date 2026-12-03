@@ -1,4 +1,4 @@
-import { DAYS_PER_CYCLE, daylight, skyColors, timeOfDay } from './daylight';
+import { celestialLight, DAYS_PER_CYCLE, daylight, skyColors, timeOfDay } from './daylight';
 import { LOOKS } from './looks';
 
 describe('day and night', () => {
@@ -84,5 +84,30 @@ describe('sky colours through the day', () => {
       best = Math.max(best, (n >> 16) - (n & 255));
     }
     expect(best).toBeGreaterThan(60);
+  });
+});
+
+describe('sun and moon light', () => {
+  it('never jumps in strength or swaps sun for moon while either is bright', () => {
+    for (const season of ['spring', 'summer', 'autumn', 'winter'] as const)
+      for (let i = 0; i < 2000; i++) {
+        const a = celestialLight(daylight(i / 2000, season));
+        const b = celestialLight(daylight((i + 1) / 2000, season));
+        expect(Math.abs(a.sun - b.sun)).toBeLessThan(0.03);
+        expect(Math.abs(a.moon - b.moon)).toBeLessThan(0.03);
+        if (a.byMoon !== b.byMoon) expect(Math.max(a.sun, a.moon, b.sun, b.moon)).toBeLessThan(0.05);
+      }
+  });
+
+  it('lights the village from the moon at midnight and the sun at noon', () => {
+    expect(celestialLight(daylight(0, 'summer')).byMoon).toBe(true);
+    expect(celestialLight(daylight(0.5, 'summer')).byMoon).toBe(false);
+  });
+
+  it('casts moonlight from where the moon is drawn, above the horizon', () => {
+    const l = celestialLight(daylight(0.02, 'winter'));
+    expect(l.dir[1]).toBeGreaterThan(0.2);
+    expect(Math.hypot(...l.dir)).toBeCloseTo(1);
+    expect(l.dir).toEqual(l.moonDir);
   });
 });

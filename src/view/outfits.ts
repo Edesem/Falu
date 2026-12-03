@@ -26,11 +26,19 @@ const HAT_BLACK = '#151413';
 const RED = '#b3261e';
 
 /** Women's given names used by the families data and the starting village. */
-const WOMEN = new Set([
+export const WOMEN = new Set([
   'Erzsébet', 'Katalin', 'Mária', 'Anna', 'Zsófia', 'Julianna', 'Ilona',
   'Maria', 'Ana', 'Elena', 'Ioana', 'Floare', 'Paraschiva',
   'Katharina', 'Sara', 'Agnetha', 'Margaretha',
   'Rozália', 'Terézia', 'Margit', 'Júlia',
+]);
+
+/** Men's given names used by the families data and the starting village. */
+export const MEN = new Set([
+  'János', 'István', 'Péter', 'Ferenc', 'József', 'Mihály', 'András', 'Márton',
+  'Ion', 'Gheorghe', 'Vasile', 'Nicolae', 'Petru', 'Toader',
+  'Johann', 'Michael', 'Georg', 'Martin', 'Andreas', 'Thomas',
+  'Gyula', 'Sándor', 'Lajos', 'Károly', 'Béla',
 ]);
 
 export function isWoman(name: string): boolean {
