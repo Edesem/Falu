@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { JOB_COLORS } from '../ui/labels';
-import { makePerson, needsRebuild } from './people';
+import { makePerson, needsRebuild, skinTone } from './people';
 
 describe('villager figures', () => {
   it('still show their job colour, on a neckerchief', () => {
@@ -22,5 +22,13 @@ describe('rebuilding figures', () => {
     expect(needsRebuild(p, v)).toBe(false);
     expect(needsRebuild(p, { ...v, job: 'fisher' })).toBe(true);
     expect(needsRebuild(p, { ...v, familyId: 3 })).toBe(true);
+  });
+});
+
+describe('skin', () => {
+  it('a bride keeps her skin tone when she marries into another family', () => {
+    const v = { id: 1, familyId: 2, name: 'Maria', age: 20, job: 'farmer' as const, skills: {} };
+    const married = { ...v, familyId: 7, bornInto: 2 };
+    expect(skinTone(married)).toBe(skinTone(v));
   });
 });

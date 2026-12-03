@@ -93,6 +93,7 @@ export interface Villager {
   spouseId?: number;
   /** Courting since the winter spinning evenings; they marry in spring. */
   betrothedId?: number;
+  betrothedOnDay?: number;
   /** The family a married-in bride was born into, so kin never court. */
   bornInto?: number;
 }

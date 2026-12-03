@@ -25,8 +25,6 @@ const BLACK = '#1c1a19';
 const HAT_BLACK = '#151413';
 const RED = '#b3261e';
 
-export { isWoman, MEN, WOMEN } from '../sim/names';
-
 const ROMA_DRESS = ['#d6336c', '#f2a516', '#2f9e44', '#7048e8', '#e8590c', '#1c7ed6', '#c2255c', '#fcc419', '#12b886'];
 const ROMA_BLUES = ['#2f5fa8', '#3a6fc0', '#244f94'];
 

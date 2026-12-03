@@ -4,6 +4,8 @@ import { createInitialState, type GameState, type Villager } from './state';
 import { advanceDay } from './tick';
 import { leave } from './winter';
 import balance from './balance.json';
+import families from './families.json';
+import { WOMEN } from './names';
 
 const person = (s: GameState, name: string) => s.villagers.find((v) => v.name === name)!;
 const fam = (s: GameState, surname: string) => s.families.find((f) => f.surname === surname)!;
@@ -276,5 +278,25 @@ describe('room for brides and kin', () => {
     deaths(s, always);
     const ended = s.log.find((e) => /line has ended/.test(e.text))!;
     expect(ended.text).not.toMatch(/house/);
+  });
+});
+
+describe('waiting and naming', () => {
+  it('an engagement that waits too long for room is broken off', () => {
+    const s = createInitialState();
+    const ilona = addVillager(s, 'Pădurariu', 'Ilona', 19, 'f');
+    courtship(s, always);
+    addVillager(s, 'Ács', 'Ferenc', 0, 'm'); // the house is full
+    s.day += balance.life.engagementMaxDays;
+    weddings(s);
+    expect(ilona.betrothedId).toBeUndefined();
+    expect(person(s, 'Péter').betrothedId).toBeUndefined();
+    expect(s.log.at(-1)!.text).toMatch(/broke off/);
+  });
+
+  it.each(Object.keys(families.givenNames))('%s names include both women and men', (culture) => {
+    const names = families.givenNames[culture as keyof typeof families.givenNames];
+    expect(names.some((n) => WOMEN.has(n))).toBe(true);
+    expect(names.some((n) => !WOMEN.has(n))).toBe(true);
   });
 });

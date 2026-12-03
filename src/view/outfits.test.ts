@@ -1,6 +1,14 @@
 import families from '../sim/families.json';
 import start from '../sim/start.json';
-import { isWoman, MEN, outfitFor, WOMEN } from './outfits';
+import { isWoman, MEN, WOMEN } from '../sim/names';
+import * as outfits from './outfits';
+import { outfitFor } from './outfits';
+
+describe('outfits module', () => {
+  it('leaves telling women from men to the simulation', () => {
+    expect('isWoman' in outfits).toBe(false);
+  });
+});
 
 describe('who is a woman', () => {
   it.each(['Erzsébet', 'Katalin', 'Anna', 'Zsófia', 'Maria', 'Rozália', 'Ioana', 'Floare', 'Paraschiva', 'Agnetha', 'Margit', 'Sara'])('%s is a woman', (n) => {

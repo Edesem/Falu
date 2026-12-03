@@ -107,6 +107,11 @@ export interface Person extends THREE.Group {
   userData: { villagerId: number; familyId: number; legs: THREE.Object3D[]; arms: THREE.Object3D[]; job: Job; last: THREE.Vector2; heading: number; size: number };
 }
 
+/** Skin runs in the family someone was born into, so it stays the same through marriage. */
+export function skinTone(v: Pick<Villager, 'familyId' | 'bornInto'>): string {
+  return SKIN[Math.floor(hash2(v.bornInto ?? v.familyId, 1) * SKIN.length)];
+}
+
 /** A figure shows its villager's job and family dress, so either changing means a new figure. */
 export function needsRebuild(p: Person, v: Pick<Villager, 'job' | 'familyId'>): boolean {
   return p.userData.job !== v.job || p.userData.familyId !== v.familyId;
@@ -117,7 +122,7 @@ export function makePerson(v: Villager, culture: Culture): Person {
   const g = new THREE.Group() as Person;
   const woman = sexOf(v) === 'f';
   const o = outfitFor(culture, woman, v.id);
-  const skin = mat(SKIN[Math.floor(hash2(v.familyId, 1) * SKIN.length)]);
+  const skin = mat(skinTone(v));
   const hair = mat(HAIR[Math.floor(hash2(v.id, 4) * HAIR.length)], { rough: 1 });
   const shirt = mat(o.shirt);
   const legsMat = mat(o.legs);

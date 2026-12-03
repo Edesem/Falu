@@ -45,21 +45,33 @@ function free(v: Villager): boolean {
 
 /** Winter: young people meet at the spinning evenings and some start courting. */
 export function courtship(state: GameState, rand: Rand = () => nextRandom(state)): void {
+  // Count each family's people and promised brides once, then keep the counts up to date.
+  const room = new Map<number, number>();
+  for (const b of state.buildings) {
+    if (b.kind === 'house' && b.done && b.familyId !== undefined) room.set(b.familyId, balance.house.capacity[b.house?.size ?? 'small']);
+  }
+  for (const v of state.villagers) room.set(v.familyId, (room.get(v.familyId) ?? 0) - 1);
+  for (const w of state.villagers) {
+    const groom = find(state, w.betrothedId);
+    if (sexOf(w) === 'f' && groom && groom.familyId !== w.familyId) room.set(groom.familyId, (room.get(groom.familyId) ?? 0) - 1);
+  }
+  const men = state.villagers.filter((v) => sexOf(v) === 'm');
   for (const woman of state.villagers.filter((v) => sexOf(v) === 'f' && free(v))) {
     if (rand() >= L.courtshipChance) continue;
-    const man = state.villagers
+    const man = men
       .filter(
         (v) =>
-          sexOf(v) === 'm' &&
           free(v) &&
           v.familyId !== woman.familyId &&
           birthFamily(v) !== birthFamily(woman) &&
-          familyHasRoom(state, v.familyId),
+          (room.get(v.familyId) ?? 0) > 0,
       )
       .sort((a, b) => Math.abs(a.age - woman.age) - Math.abs(b.age - woman.age) || a.id - b.id)[0];
     if (!man) continue;
     woman.betrothedId = man.id;
     man.betrothedId = woman.id;
+    woman.betrothedOnDay = man.betrothedOnDay = state.day;
+    room.set(man.familyId, room.get(man.familyId)! - 1);
     addLog(state, `${fullName(state, woman)} and ${fullName(state, man)} are courting after the spinning evenings.`);
   }
 }
@@ -69,12 +81,17 @@ export function weddings(state: GameState): void {
   for (const man of state.villagers.filter((v) => sexOf(v) === 'm' && v.betrothedId !== undefined)) {
     const woman = find(state, man.betrothedId);
     if (!woman) {
-      man.betrothedId = undefined;
+      man.betrothedId = man.betrothedOnDay = undefined;
       continue;
     }
-    if (!familyHasRoom(state, man.familyId, false)) continue; // they wait for room in his house
-    man.betrothedId = undefined;
-    woman.betrothedId = undefined;
+    if (!familyHasRoom(state, man.familyId, false)) {
+      // They wait for room in his house, but not for ever.
+      if (state.day - (man.betrothedOnDay ?? state.day) < L.engagementMaxDays) continue;
+      for (const p of [man, woman]) p.betrothedId = p.betrothedOnDay = undefined;
+      addLog(state, `${fullName(state, woman)} and ${fullName(state, man)} broke off their engagement: there was no room in his house.`);
+      continue;
+    }
+    for (const p of [man, woman]) p.betrothedId = p.betrothedOnDay = undefined;
     const bride = fullName(state, woman);
     const oldFamily = woman.familyId;
     woman.bornInto = birthFamily(woman);
@@ -139,7 +156,7 @@ export function forgetPartners(state: GameState): void {
   const here = new Set(state.villagers.map((v) => v.id));
   for (const v of state.villagers) {
     if (v.spouseId !== undefined && !here.has(v.spouseId)) v.spouseId = undefined;
-    if (v.betrothedId !== undefined && !here.has(v.betrothedId)) v.betrothedId = undefined;
+    if (v.betrothedId !== undefined && !here.has(v.betrothedId)) v.betrothedId = v.betrothedOnDay = undefined;
   }
 }
 
