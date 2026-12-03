@@ -29,3 +29,10 @@ export const MEN = new Set([
 export function sexOf(v: { name: string; sex?: 'f' | 'm' }): 'f' | 'm' {
   return v.sex ?? (WOMEN.has(v.name) ? 'f' : 'm');
 }
+
+/** A given name of the right sex from a culture's names, or any of them if none fits. */
+export function nameOfSex(names: string[], sex: 'f' | 'm', rand: () => number): string {
+  const fitting = names.filter((n) => sexOf({ name: n }) === sex);
+  const pool = fitting.length ? fitting : names;
+  return pool[Math.floor(rand() * pool.length)];
+}

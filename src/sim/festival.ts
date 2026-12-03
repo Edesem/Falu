@@ -1,6 +1,6 @@
 import balance from './balance.json';
 import families from './families.json';
-import { familyName, WOMEN } from './names';
+import { familyName, nameOfSex } from './names';
 import { nextRandom } from './rng';
 import { activeFamilies, addLog, marryFoundingCouple, type Culture, type Family, type FamilyCandidate, type GameState, type WorkJob } from './state';
 import { capitalise } from './calendar';
@@ -63,7 +63,7 @@ export function generateCandidate(state: GameState, others: FamilyCandidate[] = 
     const [lo, hi] = culture === 'saxon' ? families.size.saxon : families.size.default;
     const size = between(state, lo, hi);
     const names = families.givenNames[culture];
-    const named = (sex: 'f' | 'm') => pick(state, names.filter((n) => WOMEN.has(n) === (sex === 'f')));
+    const named = (sex: 'f' | 'm') => nameOfSex(names, sex, () => nextRandom(state));
     const members: FamilyCandidate['members'] = [
       { name: named('m'), age: between(state, 24, 45), sex: 'm' },
       { name: named('f'), age: between(state, 22, 42), sex: 'f' },

@@ -1,7 +1,7 @@
 import balance from './balance.json';
 import families from './families.json';
 import { capitalise } from './calendar';
-import { familyName, fullName, sexOf, WOMEN } from './names';
+import { familyName, fullName, nameOfSex, sexOf } from './names';
 import { nextRandom } from './rng';
 import { joinFamilyTrade } from './jobs';
 import { activeFamilies, addLog, ageGroupOf, familyOf, type GameState, type Villager } from './state';
@@ -55,14 +55,27 @@ function grandparentLines(state: GameState, familyId: number, mother: Villager):
   return [...new Set(lines)];
 }
 
+/**
+ * A baby needs a free place now and after promised brides move: a betrothed daughter's
+ * place is not free until her wedding actually happens.
+ */
+function hasPlaceForBaby(state: GameState, room: Map<number, number>, familyId: number): boolean {
+  const living = state.villagers.filter((v) => v.familyId === familyId).length;
+  const freeNow = houseRoom(state, familyId) - living;
+  return (room.get(familyId) ?? 0) > 0 && freeNow > 0;
+}
+
 /** Babies the village may expect in a season, on average. */
 export function expectedBirths(state: GameState): number {
   const room = roomByFamily(state);
-  return (
-    state.villagers.filter(
-      (v) => sexOf(v) === 'f' && inRange(v.age, L.birthAge) && find(state, v.spouseId) && (room.get(v.familyId) ?? 0) > 0,
-    ).length * L.birthChancePerSeason
-  );
+  let mothers = 0;
+  for (const v of state.villagers) {
+    if (sexOf(v) !== 'f' || !inRange(v.age, L.birthAge) || !find(state, v.spouseId)) continue;
+    if (!hasPlaceForBaby(state, room, v.familyId)) continue;
+    room.set(v.familyId, room.get(v.familyId)! - 1); // one baby per free place
+    mothers++;
+  }
+  return mothers * L.birthChancePerSeason;
 }
 
 function related(a: Villager, b: Villager): boolean {
@@ -90,7 +103,8 @@ function canLeaveHome(state: GameState, v: Villager): boolean {
   if (state.villagers.some((c) => c.motherId === v.id && young(c))) return false;
   // …and nobody leaves young children at home with no grown-up.
   const home = state.villagers.filter((c) => c.familyId === v.familyId && c !== v);
-  return !home.some(young) || home.some((c) => !young(c));
+  const staying = (c: Villager) => !young(c) && !(c.betrothedId !== undefined && find(state, c.betrothedId)?.familyId !== v.familyId && sexOf(c) === 'f');
+  return !home.some(young) || home.some(staying);
 }
 
 /** Winter: young people meet at the spinning evenings and some start courting. */
@@ -99,6 +113,7 @@ export function courtship(state: GameState, rand: Rand = () => nextRandom(state)
   const men = state.villagers.filter((v) => sexOf(v) === 'm');
   for (const woman of state.villagers.filter((v) => sexOf(v) === 'f' && free(state, v))) {
     if (rand() >= L.courtshipChance) continue;
+    if (!free(state, woman)) continue; // a sister promised earlier this evening may have changed things
     const man = men
       .filter(
         (v) =>
@@ -152,13 +167,6 @@ export function weddings(state: GameState): void {
   }
 }
 
-/** A given name of the right sex from a culture's names, or any of them if none fits. */
-export function babyName(names: string[], sex: 'f' | 'm', rand: Rand): string {
-  const fitting = names.filter((n) => (WOMEN.has(n) ? 'f' : 'm') === sex);
-  const pool = fitting.length ? fitting : names;
-  return pool[Math.floor(rand() * pool.length)];
-}
-
 /** Each season, married women of the right age may have a baby. */
 export function births(state: GameState, rand: Rand = () => nextRandom(state)): void {
   const mothers = state.villagers.filter(
@@ -166,14 +174,14 @@ export function births(state: GameState, rand: Rand = () => nextRandom(state)): 
   );
   const room = roomByFamily(state);
   for (const mother of mothers) {
-    if ((room.get(mother.familyId) ?? 0) <= 0 || rand() >= L.birthChancePerSeason) continue;
+    if (!hasPlaceForBaby(state, room, mother.familyId) || rand() >= L.birthChancePerSeason) continue;
     room.set(mother.familyId, room.get(mother.familyId)! - 1);
     const fam = familyOf(state, mother);
     const sex = rand() < L.girlChance ? 'f' : 'm';
     const baby: Villager = {
       id: state.nextId++,
       familyId: fam.id,
-      name: babyName(families.givenNames[fam.culture], sex, rand),
+      name: nameOfSex(families.givenNames[fam.culture], sex, rand),
       age: 0,
       job: 'idle',
       skills: {},

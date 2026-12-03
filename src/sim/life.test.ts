@@ -1,5 +1,5 @@
-import { babyName, births, courtship, deaths, houseRoom, weddings } from './life';
-import { sexOf, WOMEN } from './names';
+import { births, courtship, deaths, expectedBirths, houseRoom, weddings } from './life';
+import { nameOfSex, sexOf, WOMEN } from './names';
 import { startSeason } from './seasons';
 import { holdFestival } from './festival';
 import { createInitialState, type GameState, type Villager } from './state';
@@ -341,7 +341,7 @@ describe('kin and stories', () => {
   });
 
   it('a culture missing one sex still gives babies a name', () => {
-    expect(babyName(['Anna', 'Maria'], 'm', () => 0)).toBe('Anna');
+    expect(nameOfSex(['Anna', 'Maria'], 'm', () => 0)).toBe('Anna');
   });
 });
 
@@ -490,5 +490,53 @@ describe('round eight', () => {
     courtship(s, always);
     weddings(s);
     expect(ilona.job).not.toBe('idle');
+  });
+});
+
+describe('round nine', () => {
+  it('a family that left on a season’s first day is told in the next summary', () => {
+    const s = createInitialState();
+    s.day = 60;
+    leave(s, fam(s, 'Lakatos')); // during the tick of day 60, after the autumn summary
+    s.day = 90;
+    startSeason(s);
+    expect(s.summary!.story).toMatch(/Lakatos/);
+  });
+
+  it('no baby is born into a full house, even with a daughter about to marry out', () => {
+    const s = createInitialState();
+    const acs = fam(s, 'Ács');
+    const sister = addVillager(s, 'Ács', 'Ilona', 19, 'f'); // Ács 5/5
+    const groom = addVillager(s, 'Lakatos', 'Lajos', 20, 'm');
+    sister.betrothedId = groom.id;
+    groom.betrothedId = sister.id;
+    for (const v of s.villagers) if (v.name !== 'Katalin' && sexOf(v) === 'f' && v.spouseId) v.age = 50;
+    births(s, always);
+    expect(s.villagers.filter((v) => v.familyId === acs.id)).toHaveLength(5);
+  });
+
+  it('two sisters cannot both count on each other to stay with their little brother', () => {
+    const s = createInitialState();
+    const acs = fam(s, 'Ács');
+    s.villagers = s.villagers.filter((v) => v.familyId !== acs.id || v.name === 'Zsófia');
+    addVillager(s, 'Ács', 'Ilona', 19, 'f');
+    addVillager(s, 'Ács', 'Ana', 18, 'f');
+    addVillager(s, 'Lakatos', 'Lajos', 20, 'm');
+    addVillager(s, 'Pădurariu', 'Vasile', 21, 'm');
+    courtship(s, always);
+    expect(s.villagers.filter((v) => v.familyId === acs.id && v.betrothedId !== undefined)).toHaveLength(1);
+  });
+
+  it('the forecast expects at most one baby per free place', () => {
+    const s = createInitialState();
+    for (const v of s.villagers) if (sexOf(v) === 'f' && v.spouseId) v.age = 50;
+    const istvan = person(s, 'István');
+    s.villagers = s.villagers.filter((v) => v.name !== 'Anna' && v.name !== 'Márton'); // Szántó: 2 of 5
+    for (const name of ['Ilona', 'Júlia']) addVillager(s, 'Szántó', name, 25, 'f').spouseId = istvan.id; // 4 of 5
+    expect(expectedBirths(s)).toBeCloseTo(balance.life.birthChancePerSeason);
+  });
+
+  it('newcomers get names even if a culture lacks one sex', () => {
+    expect(nameOfSex(['Anna'], 'm', () => 0)).toBe('Anna');
   });
 });
