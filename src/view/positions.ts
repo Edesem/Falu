@@ -54,14 +54,23 @@ function lerp(a: Point, b: Point, t: number): Point {
   return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 }
 
-/** Where a villager stands at a fraction (0..1) of the day: walk out, work, walk home. */
+/**
+ * The working day as fractions of a game day, which starts at 08:00 (see `DAY_START_HOUR`):
+ * walk out until about 09:10, work until about 17:40, home by 20:00 and there for the night.
+ */
+const AT_WORK = 0.05;
+const LEAVE_WORK = 0.4;
+const HOME = 0.5;
+
+/** Where a villager stands at a fraction (0..1) of the day: walk out, work, walk home, sleep. */
 export function villagerPosition(s: GameState, v: Villager, dayFraction: number, yard?: (home: Point) => Point): Point {
   const house = homeOf(s, v);
   // The view can move "home" from the middle of the house to its yard.
   const home = yard ? yard(house) : house;
   const job = workplaceOf(s, v);
   const work = job[0] === house[0] && job[1] === house[1] ? home : job;
-  if (dayFraction <= 0.2) return lerp(home, work, dayFraction / 0.2);
-  if (dayFraction < 0.8) return work;
-  return lerp(work, home, (dayFraction - 0.8) / 0.2);
+  if (dayFraction <= AT_WORK) return lerp(home, work, dayFraction / AT_WORK);
+  if (dayFraction < LEAVE_WORK) return work;
+  if (dayFraction < HOME) return lerp(work, home, (dayFraction - LEAVE_WORK) / (HOME - LEAVE_WORK));
+  return home;
 }

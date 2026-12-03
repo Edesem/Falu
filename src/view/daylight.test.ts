@@ -1,13 +1,45 @@
-import { celestialLight, DAYS_PER_CYCLE, daylight, skyColors, timeOfDay } from './daylight';
+import balance from '../sim/balance.json';
+import { GameStore } from '../sim/store';
+import { celestialLight, DAY_START_HOUR, daylight, skyColors, timeOfDay } from './daylight';
 import { LOOKS } from './looks';
 
 describe('day and night', () => {
-  it('turns one full cycle every few game days, wrapping smoothly', () => {
-    expect(timeOfDay(0, 0)).toBeCloseTo(timeOfDay(DAYS_PER_CYCLE, 0));
+  it('turns one full day and night in every game day, wrapping smoothly', () => {
+    for (const f of [0, 0.3, 0.75]) {
+      expect(timeOfDay(0, f)).toBeCloseTo(timeOfDay(1, f));
+      expect(timeOfDay(0, f)).toBeCloseTo(timeOfDay(7, f));
+    }
     expect(timeOfDay(1, 0)).toBeCloseTo(timeOfDay(0, 1));
     const t = timeOfDay(3, 0.5);
     expect(t).toBeGreaterThanOrEqual(0);
     expect(t).toBeLessThan(1);
+  });
+
+  it('starts each game day at dawn and has a night in the middle of every day', () => {
+    expect(timeOfDay(4, 0) * 24).toBeCloseTo(DAY_START_HOUR);
+    expect(daylight(timeOfDay(4, 0.25), 'summer').night).toBe(0);
+    expect(daylight(timeOfDay(4, 0.75), 'summer').night).toBe(1);
+  });
+
+  it('starts every game day in daylight in every season, so paused screens are never dark', () => {
+    for (const season of ['spring', 'summer', 'autumn', 'winter'] as const) {
+      const d = daylight(timeOfDay(10, 0), season);
+      expect(d.night).toBe(0);
+      expect(d.sun).toBeGreaterThan(0.3);
+    }
+  });
+
+  it('turns the sky with the game clock, faster at fast speed', () => {
+    const normal = new GameStore();
+    const fast = new GameStore();
+    normal.setSpeed('normal');
+    fast.setSpeed('fast');
+    const quarterDayMs = (balance.secondsPerDay * 1000) / 4;
+    normal.elapse(quarterDayMs);
+    fast.elapse(quarterDayMs);
+    const hours = (g: GameStore) => (timeOfDay(g.state.day, g.dayFraction) * 24 - DAY_START_HOUR + 24) % 24;
+    expect(hours(normal)).toBeCloseTo(6);
+    expect(hours(fast)).toBeCloseTo(18);
   });
 
   it('starts a new game in the morning', () => {

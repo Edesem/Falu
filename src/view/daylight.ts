@@ -1,10 +1,12 @@
 import type { Season } from '../sim/calendar';
 import { LOOKS } from './looks';
 
-/** Game days in one full turn of day and night. A game day lasts seconds, so the sky turns slower. */
-export const DAYS_PER_CYCLE = 12;
-/** Where in the cycle a new game starts: mid-morning. */
-const START = 0.36;
+/**
+ * The hour each game day begins: morning, after sunrise in every season, so the moments the game
+ * pauses itself (always at the start of a day) are in daylight. One game day is one full turn
+ * of day and night, so the sky follows the game clock: faster at fast speed, still when paused.
+ */
+export const DAY_START_HOUR = 8;
 
 /** Sunrise and sunset hours per season, centred on noon. */
 const DAY_HOURS: Record<Season, [number, number]> = {
@@ -29,7 +31,7 @@ export interface Daylight {
 
 /** Time of day in [0, 1) (0 = midnight, 0.5 = noon) from the game day and how far through it the clock is. */
 export function timeOfDay(day: number, dayFraction: number): number {
-  const t = (day + dayFraction) / DAYS_PER_CYCLE + START;
+  const t = day + dayFraction + DAY_START_HOUR / 24;
   return t - Math.floor(t);
 }
 
