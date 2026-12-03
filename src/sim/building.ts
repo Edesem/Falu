@@ -1,4 +1,5 @@
 import balance from './balance.json';
+import { effectiveBuildingCost } from './cultures';
 import {
   BUILDING_SPECS,
   DEFAULT_HOUSE,
@@ -123,7 +124,7 @@ export function placeBuilding(
 ): string | null {
   const problem = placementProblem(state, kind, x, y);
   if (problem) return problem;
-  const cost = buildingCost(kind, house);
+  const cost = effectiveBuildingCost(state, kind, house);
   if (!canAfford(state, cost)) return 'Not enough materials';
   for (const r of RESOURCES) state.resources[r] -= cost[r] ?? 0;
   addBuilding(state, kind, x, y, { house });

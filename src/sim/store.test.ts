@@ -58,9 +58,22 @@ describe('GameStore season pause', () => {
   it('auto-pauses when a new season starts and does not run past it', () => {
     const g = new GameStore();
     g.setSpeed('fast');
+    g.elapse(2000 * 20); // stops at market day (15) first
+    g.setSpeed('fast');
     g.elapse(2000 * 20); // would be 30+ days
     expect(g.state.day).toBe(30);
     expect(g.speed).toBe('paused');
     expect(g.state.summary).toBeDefined();
+  });
+});
+
+describe('GameStore market pause', () => {
+  it('auto-pauses when market day opens', () => {
+    const g = new GameStore();
+    g.setSpeed('fast');
+    g.elapse(2000 * 6); // 18 days at fast
+    expect(g.state.day).toBe(15);
+    expect(g.speed).toBe('paused');
+    expect(g.state.market?.open).toBe(true);
   });
 });
