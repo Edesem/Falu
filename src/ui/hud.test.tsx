@@ -1,0 +1,153 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { useEffect } from 'react';
+import { GameStore } from '../sim/store';
+import { Dock } from './Dock';
+import { Inspector } from './Inspector';
+import { Notice } from './Notice';
+import { TopBar } from './TopBar';
+import { UiProvider, useUi, type Selection } from './uiState';
+import { GameProvider } from './useGame';
+
+afterEach(cleanup);
+
+let ui: ReturnType<typeof useUi>;
+function UiProbe() {
+  ui = useUi();
+  return null;
+}
+
+function Select({ sel }: { sel: Selection }) {
+  const { select } = useUi();
+  useEffect(() => select(sel), [sel, select]);
+  return null;
+}
+
+function renderWith(node: React.ReactNode, store = new GameStore()) {
+  render(
+    <GameProvider store={store}>
+      <UiProvider>
+        {node}
+        <UiProbe />
+      </UiProvider>
+    </GameProvider>,
+  );
+  return store;
+}
+
+const heading = (name: string) => screen.queryByRole('heading', { name });
+
+describe('Dock: the bottom toolbar', () => {
+  it('starts with every panel closed, so the village fills the screen', () => {
+    renderWith(<Dock />);
+    expect(screen.getByRole('toolbar', { name: 'Village tools' })).toBeTruthy();
+    for (const name of ['Build', 'Jobs', 'Harvest festival', 'Families', 'News']) expect(heading(name)).toBeNull();
+  });
+
+  it('opens one panel at a time from its button, and the same button closes it', () => {
+    renderWith(<Dock />);
+    const jobs = screen.getByRole('button', { name: /Jobs/ });
+    fireEvent.click(jobs);
+    expect(heading('Jobs')).toBeTruthy();
+    expect(jobs.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: /Build/ }));
+    expect(heading('Build')).toBeTruthy();
+    expect(heading('Jobs')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Build/ }));
+    expect(heading('Build')).toBeNull();
+  });
+
+  it('opens panels with letter keys and closes them with Esc, but not while typing', () => {
+    renderWith(<Dock />);
+    fireEvent.keyDown(window, { key: 'j' });
+    expect(heading('Jobs')).toBeTruthy();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(heading('Jobs')).toBeNull();
+    fireEvent.keyDown(window, { key: 'f' });
+    const feast = screen.getByLabelText('Feast food');
+    fireEvent.keyDown(feast, { key: 'b' });
+    expect(heading('Build')).toBeNull();
+    expect(heading('Harvest festival')).toBeTruthy();
+  });
+
+  it('ignores a held key, so the panel does not flicker', () => {
+    renderWith(<Dock />);
+    fireEvent.keyDown(window, { key: 'j' });
+    fireEvent.keyDown(window, { key: 'j', repeat: true });
+    expect(heading('Jobs')).toBeTruthy();
+  });
+
+  it('leaves panels alone while a dialog such as market day is open', () => {
+    renderWith(
+      <>
+        <div className="modal-backdrop" />
+        <Dock />
+      </>,
+    );
+    fireEvent.keyDown(window, { key: 'j' });
+    expect(heading('Jobs')).toBeNull();
+  });
+
+  it('puts the building tool away when the build panel closes', () => {
+    renderWith(<Dock />);
+    fireEvent.keyDown(window, { key: 'b' });
+    fireEvent.click(screen.getByRole('button', { name: 'Street' }));
+    expect(ui.tool).toEqual({ type: 'street' });
+    fireEvent.keyDown(window, { key: 'b' });
+    expect(ui.tool).toBeNull();
+  });
+});
+
+describe('Notice: refusals float over the village', () => {
+  it('shows the latest notice and can be dismissed', () => {
+    renderWith(<Notice />);
+    expect(screen.queryByRole('status')).toBeNull();
+    act(() => ui.notify('Streets need free open land'));
+    expect(screen.getByRole('status').textContent).toMatch(/Streets need free open land/);
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+});
+
+describe('Inspector: a card only while something is picked', () => {
+  it('closes with its ✕ button', () => {
+    const store = new GameStore();
+    renderWith(
+      <>
+        <Select sel={{ type: 'villager', id: store.state.villagers[0].id }} />
+        <Inspector />
+      </>,
+      store,
+    );
+    expect(screen.getByLabelText('Job')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(ui.selection).toBeNull();
+    expect(screen.queryByLabelText('Job')).toBeNull();
+  });
+});
+
+describe('TopBar: settings tucked into a menu', () => {
+  it('keeps sound, cozy and save controls behind the menu button', () => {
+    renderWith(<TopBar onNewGame={() => {}} />);
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    expect(screen.queryByLabelText('Cozy')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
+    expect(screen.getByLabelText('Cozy')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+  });
+
+  it('closes the menu with Esc or a click elsewhere', () => {
+    renderWith(<TopBar onNewGame={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Load' }));
+    expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
+  });
+});

@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { formatDate } from '../sim/calendar';
 import { RESOURCES } from '../sim/state';
 import type { Speed } from '../sim/store';
@@ -17,6 +18,22 @@ export function TopBar({ onNewGame }: { onNewGame?: () => void } = {}) {
   const { state } = game;
   const delta = dailyDelta(state);
   const sound = useAudio();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menu = useRef<HTMLSpanElement>(null);
+  // Like any pop-up menu: Esc or a click anywhere else closes it.
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMenuOpen(false);
+    const onPointer = (e: PointerEvent) => {
+      if (!menu.current?.contains(e.target as Node)) setMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('pointerdown', onPointer);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('pointerdown', onPointer);
+    };
+  }, [menuOpen]);
   return (
     <header className="topbar">
       <span className="village-name" title={state.location}>
@@ -35,35 +52,6 @@ export function TopBar({ onNewGame }: { onNewGame?: () => void } = {}) {
           </button>
         ))}
       </span>
-      {sound && (
-        <span className="audio">
-          <button
-            aria-label="Music"
-            title="Music"
-            aria-pressed={sound.settings.music}
-            onClick={() => sound.change({ ...sound.settings, music: !sound.settings.music })}
-          >
-            ♫
-          </button>
-          <button
-            aria-label="Sound effects"
-            title="Sound effects"
-            aria-pressed={sound.settings.sfx}
-            onClick={() => sound.change({ ...sound.settings, sfx: !sound.settings.sfx })}
-          >
-            🔔
-          </button>
-        </span>
-      )}
-      <label className="cozy" title="Shortages only slow things down; nobody leaves">
-        <input
-          type="checkbox"
-          aria-label="Cozy"
-          checked={state.settings.cozy}
-          onChange={(e) => game.dispatch({ type: 'setCozy', cozy: e.target.checked })}
-        />{' '}
-        Cozy
-      </label>
       <span className="resources">
         {RESOURCES.map((r) => (
           <span key={r} className="resource" data-testid={`res-${r}`}>
@@ -72,13 +60,50 @@ export function TopBar({ onNewGame }: { onNewGame?: () => void } = {}) {
           </span>
         ))}
       </span>
-      {onNewGame && (
-        <span className="files">
-          <button onClick={() => game.save()}>Save</button>
-          <button onClick={() => game.load()}>Load</button>
-          <button onClick={onNewGame}>New</button>
-        </span>
-      )}
+      <span className="menu" ref={menu}>
+        <button aria-label="Menu" title="Menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
+          ☰
+        </button>
+        {menuOpen && (
+          <div className="menu-popup">
+            {sound && (
+              <>
+                <button
+                  aria-label="Music"
+                  aria-pressed={sound.settings.music}
+                  onClick={() => sound.change({ ...sound.settings, music: !sound.settings.music })}
+                >
+                  ♫ Music
+                </button>
+                <button
+                  aria-label="Sound effects"
+                  aria-pressed={sound.settings.sfx}
+                  onClick={() => sound.change({ ...sound.settings, sfx: !sound.settings.sfx })}
+                >
+                  🔔 Sound effects
+                </button>
+              </>
+            )}
+            <label className="cozy" title="Shortages only slow things down; nobody leaves">
+              <input
+                type="checkbox"
+                aria-label="Cozy"
+                checked={state.settings.cozy}
+                onChange={(e) => game.dispatch({ type: 'setCozy', cozy: e.target.checked })}
+              />{' '}
+              Cozy mode
+            </label>
+            {onNewGame && (
+              <>
+                <hr />
+                <button onClick={() => { game.save(); setMenuOpen(false); }}>Save</button>
+                <button onClick={() => { game.load(); setMenuOpen(false); }}>Load</button>
+                <button onClick={() => { setMenuOpen(false); onNewGame(); }}>New game</button>
+              </>
+            )}
+          </div>
+        )}
+      </span>
     </header>
   );
 }

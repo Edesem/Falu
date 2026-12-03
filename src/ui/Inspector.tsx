@@ -7,9 +7,14 @@ import { useGame } from './useGame';
 
 export function Inspector() {
   const game = useGame();
-  const { selection, notify } = useUi();
+  const { selection, select, notify } = useUi();
   const { state } = game;
   if (!selection) return null;
+  const close = (
+    <button className="small close" aria-label="Close" onClick={() => select(null)}>
+      ✕
+    </button>
+  );
 
   if (selection.type === 'villager') {
     const v = state.villagers.find((x) => x.id === selection.id);
@@ -17,6 +22,7 @@ export function Inspector() {
     const fam = familyOf(state, v);
     return (
       <section className="panel inspector">
+        {close}
         <h2>{fullName(state, v)}</h2>
         <p>
           {CULTURE_LABELS[fam.culture]} · {v.age} years ({ageGroupOf(v)}) · the {fam.surname} family
@@ -54,6 +60,7 @@ export function Inspector() {
   const stage = constructionStage(b);
   return (
     <section className="panel inspector">
+      {close}
       <h2>{BUILDING_LABELS[b.kind]}</h2>
       {fam && <p>Home of the {fam.surname} family</p>}
       {b.kind === 'house' && !fam && <p>Empty</p>}

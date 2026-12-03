@@ -6,7 +6,7 @@ This is the MVP: one village, two years, families, winter and a harvest festival
 
 ## How to play
 
-- **Jobs**: use + and − on the job board, or click a villager and pick a job.
+- **Jobs**: open Jobs from the bottom toolbar and use + and −, or click a villager and pick a job.
   Fields, the woodcutter's hut, reed beds and clay pits each take a few workers.
 - **Build**: draw streets, mark long house plots beside them, then place houses
   and storehouses on plots. Fields go on open land, reed beds by the pond, clay
@@ -19,10 +19,14 @@ This is the MVP: one village, two years, families, winter and a harvest festival
   food. 100+ points lets one new family join, 180+ two.
 - **Market day** (mid-season): trade with a Hungarian village, a Romanian
   village and a Saxon market town. Culture mix and identity change prices.
+- **Toolbar**: the village fills the screen. The bottom toolbar opens one panel
+  at a time: Build (B), Jobs (J), Festival (F), Village (V), Families (H) and
+  News (L); Esc closes it. Click a villager or building for its card.
+  ☰ in the top bar holds sound, Cozy mode, save, load and new game.
 - Space pauses, 1 / 2 set normal / fast. Right-drag rotates, scroll zooms,
   middle-drag or arrow keys pan. The game autosaves every season.
 - **Sound**: each season has its own folk tune, played by a little string band,
-  and village moments have their own sounds. ♫ and 🔔 in the top bar switch
+  and village moments have their own sounds. ♫ and 🔔 in the ☰ menu switch
   music and sound effects on or off.
 
 ## Develop

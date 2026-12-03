@@ -96,10 +96,11 @@ describe('game sounds', () => {
   });
 });
 
-describe('audio switches in the top bar', () => {
+describe('audio switches in the top bar menu', () => {
   it('turn music and sound effects on and off', () => {
     const { audio, log } = recorder();
     renderWith(<TopBar />, audio);
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     const music = screen.getByRole('button', { name: 'Music' });
     const sfx = screen.getByRole('button', { name: 'Sound effects' });
     expect(music.getAttribute('aria-pressed')).toBe('true');

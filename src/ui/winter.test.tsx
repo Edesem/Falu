@@ -80,8 +80,9 @@ describe('FamilyRoster moods', () => {
 });
 
 describe('Cozy setting', () => {
-  it('can be switched on from the top bar', () => {
+  it('can be switched on from the top bar menu', () => {
     const store = renderWith(<TopBar />);
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     fireEvent.click(screen.getByLabelText('Cozy'));
     expect(store.state.settings.cozy).toBe(true);
   });
