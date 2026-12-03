@@ -6,6 +6,7 @@ import { Decisions } from './Decisions';
 import { FamilyRoster } from './FamilyRoster';
 import { FestivalPanel } from './FestivalPanel';
 import { FestivalResult } from './FestivalResult';
+import { Hints } from './Hints';
 import { Inspector } from './Inspector';
 import { JobBoard } from './JobBoard';
 import { MarketDay } from './MarketDay';
@@ -14,6 +15,7 @@ import { StartScreen } from './StartScreen';
 import { TopBar } from './TopBar';
 import { UiProvider } from './uiState';
 import { useGame, GameProvider } from './useGame';
+import { useKeyboardControls } from './useKeyboardControls';
 import { VillageLog } from './VillageLog';
 import { VillagePanel } from './VillagePanel';
 
@@ -59,6 +61,7 @@ function hasSave(): boolean {
 
 function Game({ onNewGame }: { onNewGame: () => void }) {
   const game = useGame();
+  useKeyboardControls();
   return (
     <div className="app">
       <TopBar onNewGame={onNewGame} />
@@ -70,6 +73,7 @@ function Game({ onNewGame }: { onNewGame: () => void }) {
         </aside>
         <div className="center">
           <VillageView key={game.gameId} />
+          <Hints />
         </div>
         <aside className="right">
           <Decisions />
