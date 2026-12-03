@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { buildingCost, canAfford, freeSpots } from '../sim/building';
+import { canAfford, freeSpots } from '../sim/building';
+import { effectiveBuildingCost } from '../sim/cultures';
 import { BUILDING_KINDS, DEFAULT_HOUSE, type HouseOptions } from '../sim/map';
 import { BUILDING_LABELS, fmtCost } from './labels';
 import { useUi } from './uiState';
@@ -32,7 +33,7 @@ export function BuildMenu() {
       </div>
       <ul className="buildlist">
         {BUILDING_KINDS.map((kind) => {
-          const cost = buildingCost(kind, kind === 'house' ? house : undefined);
+          const cost = effectiveBuildingCost(state, kind, kind === 'house' ? house : undefined);
           const spots = freeSpots(state, kind).length;
           return (
             <li key={kind} data-testid={`build-${kind}`}>

@@ -10,6 +10,7 @@ import { VillageLog } from './VillageLog';
 import { FamilyRoster } from './FamilyRoster';
 import { Inspector } from './Inspector';
 import { MarketDay } from './MarketDay';
+import { VillagePanel } from './VillagePanel';
 import { JobBoard } from './JobBoard';
 import { TopBar } from './TopBar';
 import { UiProvider } from './uiState';
@@ -50,6 +51,7 @@ export function App() {
           <aside className="right">
             <Decisions />
             <Inspector />
+            <VillagePanel />
             <FamilyRoster />
             <VillageLog />
           </aside>
