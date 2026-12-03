@@ -1,0 +1,21 @@
+import balance from './balance.json';
+import { activeFamilies, type GameState } from './state';
+
+const MAX_HINTS = 4;
+
+/** A few one-line tips for the first year. */
+export function hints(state: GameState): string[] {
+  const days = balance.daysPerSeason;
+  const winterStarts = days * 3;
+  if (state.day >= days * 4) return [];
+  const out: string[] = [];
+  const has = (kind: string) => state.buildings.some((b) => b.kind === kind);
+  if (state.day < 15) out.push('Use + and − on the job board to move villagers between jobs.');
+  if (state.day < winterStarts) {
+    const wood = activeFamilies(state).length * balance.heating.winter * days;
+    out.push(`Winter is coming in ${winterStarts - state.day} days. You’ll need about ${wood} wood to stay warm.`);
+  }
+  if (!has('reedBed') || !has('clayPit')) out.push('New houses need reed and clay: build a reed bed by the pond and a clay pit on the clay.');
+  if (!has('green') && state.day < days * 2) out.push('Build a village green and set feast food aside for the harvest festival at the end of summer.');
+  return out.slice(0, MAX_HINTS);
+}
