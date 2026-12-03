@@ -58,22 +58,25 @@ function grandparentLines(state: GameState, familyId: number, mother: Villager):
 
 /**
  * A baby needs a free place now and after promised brides move: a betrothed daughter's
- * place is not free until her wedding actually happens.
+ * place is not free until her wedding actually happens. `expected` counts babies
+ * already counted for the family this call but not yet born.
  */
-function hasPlaceForBaby(state: GameState, room: Map<number, number>, familyId: number): boolean {
+function hasPlaceForBaby(state: GameState, room: Map<number, number>, familyId: number, expected = 0): boolean {
   const living = state.villagers.filter((v) => v.familyId === familyId).length;
-  const freeNow = houseRoom(state, familyId) - living;
+  const freeNow = houseRoom(state, familyId) - living - expected;
   return (room.get(familyId) ?? 0) > 0 && freeNow > 0;
 }
 
 /** Babies the village may expect in a season, on average. */
 export function expectedBirths(state: GameState): number {
   const room = roomByFamily(state);
+  const counted = new Map<number, number>();
   let mothers = 0;
   for (const v of state.villagers) {
     if (sexOf(v) !== 'f' || !inRange(v.age, L.birthAge) || !find(state, v.spouseId)) continue;
-    if (!hasPlaceForBaby(state, room, v.familyId)) continue;
+    if (!hasPlaceForBaby(state, room, v.familyId, counted.get(v.familyId) ?? 0)) continue;
     room.set(v.familyId, room.get(v.familyId)! - 1); // one baby per free place
+    counted.set(v.familyId, (counted.get(v.familyId) ?? 0) + 1);
     mothers++;
   }
   return mothers * L.birthChancePerSeason;

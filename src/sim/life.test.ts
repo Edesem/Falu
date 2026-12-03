@@ -647,3 +647,21 @@ describe('round twelve', () => {
     expect(s.buildings.some((b) => b.kind === 'house' && b.done && b.familyId === boy.familyId)).toBe(true);
   });
 });
+
+describe('round thirteen', () => {
+  it('the forecast never expects more babies than places free right now', () => {
+    const s = createInitialState();
+    for (const v of s.villagers) if (sexOf(v) === 'f' && v.spouseId) v.age = 50;
+    const acs = fam(s, 'Ács');
+    s.buildings.find((b) => b.familyId === acs.id)!.house!.size = 'large'; // 8 places
+    const katalin = person(s, 'Katalin');
+    katalin.age = 30;
+    addVillager(s, 'Ács', 'Ana', 25, 'f').spouseId = person(s, 'Péter').id;
+    addVillager(s, 'Ács', 'Ferenc', 2, 'm');
+    const sister = addVillager(s, 'Ács', 'Ilona', 19, 'f'); // 7 of 8: one place free now
+    const groom = addVillager(s, 'Lakatos', 'Lajos', 20, 'm');
+    sister.betrothedId = groom.id; // her place frees only at her wedding
+    groom.betrothedId = sister.id;
+    expect(expectedBirths(s)).toBeCloseTo(1 * balance.life.birthChancePerSeason);
+  });
+});
