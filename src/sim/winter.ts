@@ -67,6 +67,7 @@ export function familyMood(state: GameState, f: Family): { mood: Mood; reasons: 
     if (last.score >= balance.festival.oneFamily) joys.push('enjoyed the festival');
     else if (last.score < balance.festival.poorBelow) reasons.push('a poor festival');
   }
+  if (f.waitingSinceDay !== undefined) reasons.push('no house');
   if (f.cold) reasons.push('cold');
   if (f.hungry) reasons.push('hungry');
   const members = state.villagers.filter((v) => v.familyId === f.id);
@@ -80,20 +81,22 @@ export function familyMood(state: GameState, f: Family): { mood: Mood; reasons: 
     reasons.push('no work in their trade');
   }
   if (f.grievanceUntilDay !== undefined && state.day < f.grievanceUntilDay) reasons.push('a child’s wish refused');
-  const serious = f.cold || f.hungry;
+  const serious = f.cold || f.hungry || f.waitingSinceDay !== undefined;
   const mood: Mood =
     f.hardshipDays >= H.warnAfterDays ? 'leaving' : serious || (reasons.length && !joys.length) ? 'worried' : 'content';
   return { mood, reasons, joys };
 }
 
-function leave(state: GameState, f: Family): void {
+export function leave(state: GameState, f: Family, text?: string): void {
   const { year, season } = calendarOf(state.day);
   f.leftOnDay = state.day;
+  f.waitingSinceDay = undefined;
   state.villagers = state.villagers.filter((v) => v.familyId !== f.id);
   for (const b of state.buildings) if (b.familyId === f.id) b.familyId = undefined;
   addLog(
     state,
-    `${capitalise(familyName(f))} left in Year ${year}, ${season}, for a neighbouring village. Their ${f.trade.join(' and ')} know-how went with them.`,
+    text ??
+      `${capitalise(familyName(f))} left in Year ${year}, ${season}, for a neighbouring village. Their ${f.trade.join(' and ')} know-how went with them.`,
     true,
   );
 }

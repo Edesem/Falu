@@ -259,5 +259,6 @@
     "oneFamily": 100,
     "twoFamilies": 180,
     "poorBelow": 50
-  }
+  },
+  "newcomerWaitDays": 30
 }

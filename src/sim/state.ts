@@ -32,12 +32,24 @@ export interface Family {
   hardshipDays: number;
   /** Until this day the family is sore about a refused wish. */
   grievanceUntilDay?: number;
+  /** Set while a newly arrived family has no house. */
+  waitingSinceDay?: number;
+}
+
+export interface FamilyCandidate {
+  surname: string;
+  culture: Culture;
+  trade: WorkJob[];
+  tradeSkill: number;
+  color: string;
+  members: { name: string; age: number }[];
 }
 
 export interface FestivalState {
   /** Food set aside for the feast. */
   feast: number;
   result?: { held: boolean; score: number; problems: string[]; parts: { feast: number; music: number; houses: number } };
+  offer?: { candidates: FamilyCandidate[]; picks: number };
   last?: { day: number; score: number };
 }
 
