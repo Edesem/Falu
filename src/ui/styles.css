@@ -45,3 +45,8 @@ h2 { font-size: 15px; margin: 0 0 8px; }
 .notice { color: #a33; margin: 4px 0 0; }
 .inspector p { margin: 4px 0; }
 .skills { margin: 4px 0 0; padding-left: 18px; }
+
+.modal-backdrop { position: fixed; inset: 0; background: rgba(30, 22, 12, 0.45); display: grid; place-items: center; z-index: 10; }
+.modal { background: #fffaf0; border-radius: 8px; padding: 18px 22px; max-width: 460px; box-shadow: 0 10px 40px rgba(0,0,0,0.3); }
+.modal h2 { font-size: 20px; }
+.modal .story { font-style: italic; }
