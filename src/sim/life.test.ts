@@ -232,3 +232,49 @@ describe('room in the house', () => {
     expect(ilona.betrothedId).toBeUndefined();
   });
 });
+
+describe('room for brides and kin', () => {
+  it('two brides cannot both be promised into a house with room for one', () => {
+    const s = createInitialState();
+    addVillager(s, 'Ács', 'András', 20, 'm'); // Ács: 5 people, full
+    s.villagers = s.villagers.filter((v) => v.name !== 'Zsófia'); // back to 4: room for one
+    const ilona = addVillager(s, 'Pădurariu', 'Ilona', 19, 'f');
+    const julia = addVillager(s, 'Lakatos', 'Júlia', 19, 'f');
+    courtship(s, always);
+    const promised = [ilona, julia].filter((w) => w.betrothedId !== undefined);
+    expect(promised).toHaveLength(1);
+  });
+
+  it('a wedding waits while the groom’s house is full', () => {
+    const s = createInitialState();
+    const ilona = addVillager(s, 'Pădurariu', 'Ilona', 19, 'f');
+    courtship(s, always);
+    addVillager(s, 'Ács', 'Ferenc', 0, 'm'); // a baby fills the house before spring
+    weddings(s);
+    expect(ilona.familyId).toBe(fam(s, 'Pădurariu').id);
+    expect(ilona.betrothedId).toBe(person(s, 'Péter').id);
+  });
+
+  it('a widow never courts her own brother', () => {
+    const s = createInitialState();
+    const ilona = addVillager(s, 'Pădurariu', 'Ilona', 19, 'f');
+    const brother = addVillager(s, 'Pădurariu', 'Vasile', 21, 'm');
+    courtship(s, always); // Ilona and Péter (Ács)
+    brother.betrothedId = undefined; // Vasile stays free
+    weddings(s);
+    s.villagers = s.villagers.filter((v) => v.name !== 'Péter');
+    ilona.spouseId = undefined;
+    courtship(s, always);
+    expect(ilona.betrothedId).not.toBe(brother.id);
+  });
+
+  it('a family that never had a house is not said to leave one empty', () => {
+    const s = createInitialState();
+    const pad = fam(s, 'Pădurariu');
+    for (const b of s.buildings) if (b.familyId === pad.id) b.familyId = undefined;
+    for (const v of s.villagers) if (v.familyId === pad.id) v.age = 80;
+    deaths(s, always);
+    const ended = s.log.find((e) => /line has ended/.test(e.text))!;
+    expect(ended.text).not.toMatch(/house/);
+  });
+});

@@ -10,12 +10,25 @@ type Rand = () => number;
 
 export { sexOf };
 
-/** A family has room for one more if its finished house is not yet full. */
-export function familyHasRoom(state: GameState, familyId: number): boolean {
+/** Brides promised to men of this family who have not moved in yet. */
+function promisedBrides(state: GameState, familyId: number): number {
+  return state.villagers.filter(
+    (w) => w.familyId !== familyId && sexOf(w) === 'f' && find(state, w.betrothedId)?.familyId === familyId,
+  ).length;
+}
+
+/** A family has room for one more if its finished house is not yet full, counting promised brides. */
+export function familyHasRoom(state: GameState, familyId: number, countPromised = true): boolean {
   const house = state.buildings.find((b) => b.kind === 'house' && b.done && b.familyId === familyId);
   if (!house) return false;
-  const members = state.villagers.filter((v) => v.familyId === familyId).length;
-  return members < balance.house.capacity[house.house?.size ?? 'small'];
+  let people = state.villagers.filter((v) => v.familyId === familyId).length;
+  if (countPromised) people += promisedBrides(state, familyId);
+  return people < balance.house.capacity[house.house?.size ?? 'small'];
+}
+
+/** The family someone was born into: brides keep it when they marry out. */
+function birthFamily(v: Villager): number {
+  return v.bornInto ?? v.familyId;
 }
 
 function inRange(age: number, [lo, hi]: number[]): boolean {
@@ -35,7 +48,14 @@ export function courtship(state: GameState, rand: Rand = () => nextRandom(state)
   for (const woman of state.villagers.filter((v) => sexOf(v) === 'f' && free(v))) {
     if (rand() >= L.courtshipChance) continue;
     const man = state.villagers
-      .filter((v) => sexOf(v) === 'm' && free(v) && v.familyId !== woman.familyId && familyHasRoom(state, v.familyId))
+      .filter(
+        (v) =>
+          sexOf(v) === 'm' &&
+          free(v) &&
+          v.familyId !== woman.familyId &&
+          birthFamily(v) !== birthFamily(woman) &&
+          familyHasRoom(state, v.familyId),
+      )
       .sort((a, b) => Math.abs(a.age - woman.age) - Math.abs(b.age - woman.age) || a.id - b.id)[0];
     if (!man) continue;
     woman.betrothedId = man.id;
@@ -48,11 +68,16 @@ export function courtship(state: GameState, rand: Rand = () => nextRandom(state)
 export function weddings(state: GameState): void {
   for (const man of state.villagers.filter((v) => sexOf(v) === 'm' && v.betrothedId !== undefined)) {
     const woman = find(state, man.betrothedId);
+    if (!woman) {
+      man.betrothedId = undefined;
+      continue;
+    }
+    if (!familyHasRoom(state, man.familyId, false)) continue; // they wait for room in his house
     man.betrothedId = undefined;
-    if (!woman) continue;
     woman.betrothedId = undefined;
     const bride = fullName(state, woman);
     const oldFamily = woman.familyId;
+    woman.bornInto = birthFamily(woman);
     woman.familyId = man.familyId;
     woman.spouseId = man.id;
     man.spouseId = woman.id;
@@ -123,6 +148,8 @@ function endFamilyLine(state: GameState, familyId: number): void {
   if (!fam) return;
   fam.leftOnDay = state.day;
   fam.waitingSinceDay = undefined;
-  for (const b of state.buildings) if (b.familyId === fam.id) b.familyId = undefined;
-  addLog(state, `${capitalise(familyName(fam))} line has ended. Their house stands empty.`, true);
+  const homes = state.buildings.filter((b) => b.familyId === fam.id);
+  for (const b of homes) b.familyId = undefined;
+  const after = homes.length ? ' Their house stands empty.' : '';
+  addLog(state, `${capitalise(familyName(fam))} line has ended.${after}`, true);
 }
