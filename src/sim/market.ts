@@ -1,0 +1,102 @@
+import balance from './balance.json';
+import { storageCap } from './building';
+import { cultureMix } from './cultures';
+import { nextRandom } from './rng';
+import type { Culture, GameState, Resource } from './state';
+
+const M = balance.market;
+export type Good = 'food' | 'wood' | 'reed' | 'clay' | 'cloth';
+export const GOODS: Good[] = ['food', 'wood', 'reed', 'clay', 'cloth'];
+
+export interface Neighbour {
+  name: string;
+  culture: Culture;
+  /** Saxon market towns trade fairly with everyone. */
+  fair: boolean;
+}
+
+export const NEIGHBOURS: Neighbour[] = [
+  { name: 'The Hungarian village over the hill', culture: 'hungarian', fair: false },
+  { name: 'The Romanian village down the valley', culture: 'romanian', fair: false },
+  { name: 'The Saxon market town', culture: 'saxon', fair: true },
+];
+
+export interface NeighbourToday extends Neighbour {
+  surplus: string;
+  wants: string;
+}
+
+export interface MarketState {
+  open: boolean;
+  day: number;
+  neighbours: { surplus: string; wants: string }[];
+}
+
+function cultureBonus(state: GameState, n: Neighbour): number {
+  if (state.identity === n.culture) return M.cultureMatch;
+  if (state.identity) {
+    const penalised = !n.fair && state.identity !== 'roma';
+    return penalised ? -M.cultureMatch : 0;
+  }
+  // Mixed village: partial bonus with neighbours whose culture is well represented.
+  const share = cultureMix(state)[n.culture];
+  return M.cultureMatch * 0.5 * Math.min(1, share / balance.cultures.identityShare);
+}
+
+function festivalBonus(state: GameState): number {
+  const last = state.festival.last;
+  if (!last || last.score < balance.festival.oneFamily) return 0;
+  return state.day - last.day < balance.daysPerSeason ? M.festivalBonus : 0;
+}
+
+/** Coins per unit when you buy from or sell to this neighbour today. */
+export function marketPrice(state: GameState, n: NeighbourToday, good: Good, side: 'buy' | 'sell'): number {
+  let price = M.prices[good][side];
+  if (n.culture === 'saxon' && good === 'cloth' && side === 'sell') price *= 1 + M.saxonClothBonus;
+  if (n.surplus === good) price *= M.surplusFactor;
+  if (n.wants === good) price *= M.wantsFactor;
+  const better = cultureBonus(state, n) + festivalBonus(state);
+  price *= side === 'sell' ? 1 + better : 1 - better;
+  return Math.round(price * 100) / 100;
+}
+
+export function neighbourToday(state: GameState, i: number): NeighbourToday {
+  const today = state.market?.neighbours[i] ?? { surplus: '', wants: '' };
+  return { ...NEIGHBOURS[i], ...today };
+}
+
+export function openMarket(state: GameState): void {
+  const goods = M.goods;
+  state.market = {
+    open: true,
+    day: state.day,
+    neighbours: NEIGHBOURS.map(() => {
+      const surplus = goods[Math.floor(nextRandom(state) * goods.length)];
+      const rest = goods.filter((g) => g !== surplus);
+      return { surplus, wants: rest[Math.floor(nextRandom(state) * rest.length)] };
+    }),
+  };
+}
+
+/** amount > 0 buys, amount < 0 sells. */
+export function trade(state: GameState, i: number, good: Good, amount: number): string | null {
+  if (!state.market?.open || state.market.day !== state.day) return 'The market is not open today';
+  if (!Number.isInteger(i) || i < 0 || i >= NEIGHBOURS.length) return 'There is no such neighbour';
+  if (!Number.isInteger(amount) || amount === 0) return 'Trade a whole amount';
+  if (!GOODS.includes(good)) return `${good} cannot be traded`;
+  const n = neighbourToday(state, i);
+  const r = good as Resource;
+  if (amount > 0) {
+    const cost = marketPrice(state, n, good, 'buy') * amount;
+    if (state.resources.coins + 1e-9 < cost) return 'Not enough coins';
+    if (state.resources[r] + amount > storageCap(state)) return 'Not enough room in the stores';
+    state.resources.coins -= cost;
+    state.resources[r] += amount;
+  } else {
+    const qty = -amount;
+    if (state.resources[r] + 1e-9 < qty) return `Not enough ${good} to sell`;
+    state.resources[r] -= qty;
+    state.resources.coins += marketPrice(state, n, good, 'sell') * qty;
+  }
+  return null;
+}

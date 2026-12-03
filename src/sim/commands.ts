@@ -1,6 +1,7 @@
 import { jobCapacity, markPlot, placeBuilding, placeStreet } from './building';
 import { claimIdentity } from './cultures';
 import { chooseNewcomers } from './festival';
+import { trade, type Good } from './market';
 import { canWork, isInFamilyTrade } from './jobs';
 import type { BuildingKind, HouseOptions } from './map';
 import { fullName } from './names';
@@ -20,7 +21,9 @@ export type Command =
   | { type: 'setFeast'; amount: number }
   | { type: 'chooseNewcomers'; picks: number[] }
   | { type: 'dismissFestival' }
-  | { type: 'claimIdentity'; culture: Culture };
+  | { type: 'claimIdentity'; culture: Culture }
+  | { type: 'trade'; neighbour: number; resource: Good; amount: number }
+  | { type: 'closeMarket' };
 
 function hasRoom(state: GameState, job: Job): boolean {
   return job === 'idle' || state.villagers.filter((v) => v.job === job).length < jobCapacity(state, job);
@@ -83,6 +86,11 @@ export function applyCommand(state: GameState, cmd: Command): string | null {
       return null;
     case 'claimIdentity':
       return claimIdentity(state, cmd.culture);
+    case 'trade':
+      return trade(state, cmd.neighbour, cmd.resource, cmd.amount);
+    case 'closeMarket':
+      if (state.market) state.market.open = false;
+      return null;
   }
 }
 
