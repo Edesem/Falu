@@ -63,3 +63,13 @@ button.small { font-size: 11px; padding: 0 5px; }
 .mood-worried { color: #b0761a; }
 .mood-leaving { color: #b8322a; font-weight: bold; }
 .family.left { opacity: 0.5; }
+
+.needs { margin: 4px 0 0; padding-left: 18px; color: #a33; font-size: 13px; }
+.festival label input { font: inherit; }
+.festival-result { max-width: 560px; }
+.festival-score b { font-size: 26px; }
+.festival-result h3 { font-size: 15px; margin: 12px 0 6px; }
+.candidates { display: grid; gap: 6px; margin-bottom: 10px; }
+.candidate { display: block; border: 1px solid #d8ccb6; border-radius: 6px; padding: 6px 8px; cursor: pointer; }
+.candidate.picked { border-color: #6b4f2a; background: #f6ead2; }
+.candidate input { margin-right: 6px; }

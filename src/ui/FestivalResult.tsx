@@ -1,0 +1,73 @@
+import { useState } from 'react';
+import { CULTURE_LABELS, JOB_LABELS } from './labels';
+import { useGame } from './useGame';
+
+export function FestivalResult() {
+  const game = useGame();
+  const { result, offer } = game.state.festival;
+  const [picked, setPicked] = useState<number[]>([]);
+  if (!result) return null;
+
+  const close = () => {
+    if (offer) game.dispatch({ type: 'chooseNewcomers', picks: picked });
+    game.dispatch({ type: 'dismissFestival' });
+    setPicked([]);
+  };
+
+  const toggle = (i: number) => {
+    if (picked.includes(i)) setPicked(picked.filter((x) => x !== i));
+    else if (offer && picked.length < offer.picks) setPicked([...picked, i]);
+    else if (offer?.picks === 1) setPicked([i]);
+  };
+
+  return (
+    <div className="modal-backdrop">
+      <div className="modal festival-result" role="dialog" aria-label="Harvest festival">
+        <h2>Harvest festival</h2>
+        {result.held ? (
+          <>
+            <p className="festival-score">
+              Score <b>{result.score}</b>
+            </p>
+            <p className="muted">
+              Feast {Math.round(result.parts.feast)} · music {result.parts.music} · houses {result.parts.houses}
+            </p>
+            <p className="story">The village gathered on the green, the band played late into the night.</p>
+          </>
+        ) : (
+          <>
+            <p>There was no festival this year.</p>
+            <ul>
+              {result.problems.map((p) => (
+                <li key={p}>{p}</li>
+              ))}
+            </ul>
+          </>
+        )}
+        {offer && (
+          <>
+            <h3>
+              Families asking to join — welcome up to {offer.picks}
+            </h3>
+            <div className="candidates">
+              {offer.candidates.map((c, i) => (
+                <label key={c.surname} className={`candidate ${picked.includes(i) ? 'picked' : ''}`}>
+                  <input type="checkbox" checked={picked.includes(i)} onChange={() => toggle(i)} aria-label={`The ${c.surname} family`} />
+                  <span className="swatch" style={{ background: c.color }} />
+                  <b>The {c.surname} family</b>
+                  <div>
+                    {CULTURE_LABELS[c.culture]} · {c.trade.map((t) => JOB_LABELS[t]).join(' & ')} (skill +{Math.round(c.tradeSkill * 100)}%)
+                  </div>
+                  <small>
+                    {c.members.length} people: {c.members.map((m) => `${m.name} (${m.age})`).join(', ')}
+                  </small>
+                </label>
+              ))}
+            </div>
+          </>
+        )}
+        <button onClick={close}>{offer ? (picked.length ? 'Welcome' : 'Welcome nobody') : 'Continue'}</button>
+      </div>
+    </div>
+  );
+}

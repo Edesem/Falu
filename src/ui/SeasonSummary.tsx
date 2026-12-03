@@ -5,7 +5,7 @@ import { useGame } from './useGame';
 export function SeasonSummary() {
   const game = useGame();
   const s = game.state.summary;
-  if (!s) return null;
+  if (!s || game.state.festival.result) return null;
   const change = s.peopleChange === 0 ? 'no change' : s.peopleChange > 0 ? `+${s.peopleChange}` : `${s.peopleChange}`;
   return (
     <div className="modal-backdrop">
