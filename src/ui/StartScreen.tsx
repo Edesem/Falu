@@ -39,7 +39,7 @@ export function StartScreen({ onDone, canLoad = false }: { onDone: () => void; c
           )}
         </p>
         <p className="muted">
-          Space pauses, 1 normal speed, 2 fast. Right-drag to rotate the view, scroll to zoom, middle-drag or arrow keys to pan.
+          Space pauses, 1 normal speed, 2 fast. WASD, arrow keys or left-drag to move around, right-drag to rotate the view, scroll to zoom.
         </p>
       </form>
     </div>

@@ -23,8 +23,9 @@ This is the MVP: one village, two years, families, winter and a harvest festival
   at a time: Build (B), Jobs (J), Festival (F), Village (V), Families (H) and
   News (L); Esc closes it. Click a villager or building for its card.
   ☰ in the top bar holds sound, Cozy mode, save, load and new game.
-- Space pauses, 1 / 2 set normal / fast. Right-drag rotates, scroll zooms,
-  middle-drag or arrow keys pan. The game autosaves every season.
+- Space pauses, 1 / 2 set normal / fast. WASD, the arrow keys or left-drag
+  (or middle-drag) move around; right-drag rotates and scroll zooms. With a
+  build tool in hand, left-click places instead. The game autosaves every season.
 - **Sound**: each season has its own folk tune, played by a little string band,
   and village moments have their own sounds. ♫ and 🔔 in the ☰ menu switch
   music and sound effects on or off.
