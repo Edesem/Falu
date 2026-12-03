@@ -28,7 +28,9 @@ function free(v: Villager): boolean {
 export function courtship(state: GameState, rand: Rand = () => nextRandom(state)): void {
   for (const woman of state.villagers.filter((v) => sexOf(v) === 'f' && free(v))) {
     if (rand() >= L.courtshipChance) continue;
-    const man = state.villagers.find((v) => sexOf(v) === 'm' && free(v) && v.familyId !== woman.familyId);
+    const man = state.villagers
+      .filter((v) => sexOf(v) === 'm' && free(v) && v.familyId !== woman.familyId)
+      .sort((a, b) => Math.abs(a.age - woman.age) - Math.abs(b.age - woman.age) || a.id - b.id)[0];
     if (!man) continue;
     woman.betrothedId = man.id;
     man.betrothedId = woman.id;
@@ -44,10 +46,12 @@ export function weddings(state: GameState): void {
     if (!woman) continue;
     woman.betrothedId = undefined;
     const bride = fullName(state, woman);
+    const oldFamily = woman.familyId;
     woman.familyId = man.familyId;
     woman.spouseId = man.id;
     man.spouseId = woman.id;
     addLog(state, `${bride} married ${fullName(state, man)} and joined ${familyName(familyOf(state, man))}.`, true);
+    if (!state.villagers.some((x) => x.familyId === oldFamily)) endFamilyLine(state, oldFamily);
   }
 }
 
@@ -64,7 +68,7 @@ export function births(state: GameState, rand: Rand = () => nextRandom(state)): 
   for (const mother of mothers) {
     if (rand() >= L.birthChancePerSeason) continue;
     const fam = familyOf(state, mother);
-    const sex = rand() < 0.5 ? 'f' : 'm';
+    const sex = rand() < L.girlChance ? 'f' : 'm';
     const baby: Villager = {
       id: state.nextId++,
       familyId: fam.id,
@@ -89,15 +93,22 @@ export function deathChance(age: number): number {
 /** Once a year, in spring, some of the old pass away. */
 export function deaths(state: GameState, rand: Rand = () => nextRandom(state)): void {
   for (const v of [...state.villagers]) {
-    if (rand() >= deathChance(v.age)) continue;
+    const chance = deathChance(v.age);
+    if (chance === 0 || rand() >= chance) continue;
     const fam = familyOf(state, v);
     addLog(state, `${fullName(state, v)} passed away, aged ${v.age}.`, true);
     state.villagers = state.villagers.filter((x) => x !== v);
-    for (const o of state.villagers) {
-      if (o.spouseId === v.id) o.spouseId = undefined;
-      if (o.betrothedId === v.id) o.betrothedId = undefined;
-    }
+    forgetPartners(state);
     if (!state.villagers.some((x) => x.familyId === fam.id)) endFamilyLine(state, fam.id);
+  }
+}
+
+/** Clears marriages and courtships with people who are no longer in the village. */
+export function forgetPartners(state: GameState): void {
+  const here = new Set(state.villagers.map((v) => v.id));
+  for (const v of state.villagers) {
+    if (v.spouseId !== undefined && !here.has(v.spouseId)) v.spouseId = undefined;
+    if (v.betrothedId !== undefined && !here.has(v.betrothedId)) v.betrothedId = undefined;
   }
 }
 

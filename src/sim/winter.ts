@@ -1,6 +1,7 @@
 import balance from './balance.json';
 import { activePerks } from './cultures';
 import { calendarOf, capitalise } from './calendar';
+import { forgetPartners } from './life';
 import { familyName } from './names';
 import { activeFamilies, addLog, ageGroupOf, type Family, type GameState } from './state';
 
@@ -97,6 +98,7 @@ export function leave(state: GameState, f: Family, text?: string): void {
   f.leftOnDay = state.day;
   f.waitingSinceDay = undefined;
   state.villagers = state.villagers.filter((v) => v.familyId !== f.id);
+  forgetPartners(state);
   for (const b of state.buildings) if (b.familyId === f.id) b.familyId = undefined;
   addLog(
     state,

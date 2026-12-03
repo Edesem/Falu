@@ -70,7 +70,7 @@ export function generateCandidate(state: GameState, others: FamilyCandidate[] = 
     ];
     while (members.length < size) {
       const elder = members.length === 4 || (members.length === 2 && nextRandom(state) < 0.25);
-      const sex = nextRandom(state) < 0.5 ? 'f' : 'm';
+      const sex = nextRandom(state) < balance.life.girlChance ? 'f' : 'm';
       members.push({ name: named(sex), age: elder ? between(state, 60, 70) : between(state, 2, 14), sex });
     }
     const [sLo, sHi] = families.newcomerTradeSkill;

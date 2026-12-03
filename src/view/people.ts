@@ -104,7 +104,12 @@ const TOOL: Partial<Record<Job, (g: THREE.Object3D) => void>> = {
 };
 
 export interface Person extends THREE.Group {
-  userData: { villagerId: number; legs: THREE.Object3D[]; arms: THREE.Object3D[]; job: Job; last: THREE.Vector2; heading: number; size: number };
+  userData: { villagerId: number; familyId: number; legs: THREE.Object3D[]; arms: THREE.Object3D[]; job: Job; last: THREE.Vector2; heading: number; size: number };
+}
+
+/** A figure shows its villager's job and family dress, so either changing means a new figure. */
+export function needsRebuild(p: Person, v: Pick<Villager, 'job' | 'familyId'>): boolean {
+  return p.userData.job !== v.job || p.userData.familyId !== v.familyId;
 }
 
 /** A villager in the folk costume of their culture: trousers and hats for men, skirts and scarves for women. */
@@ -164,7 +169,7 @@ export function makePerson(v: Villager, culture: Culture): Person {
   if (!woman && o.hat !== 'none') part(g, geo('hairBack', () => new THREE.SphereGeometry(0.046, 10, 6, Math.PI * 0.6, Math.PI * 0.8, Math.PI * 0.3, Math.PI * 0.35)), hair, 0, 0.3, 0);
   facialHair(g, o, hair);
   hat(g, o, hair);
-  g.userData = { villagerId: v.id, legs, arms, job: v.job, last: new THREE.Vector2(NaN, NaN), heading: 0, size: woman ? 0.94 : 1 };
+  g.userData = { villagerId: v.id, familyId: v.familyId, legs, arms, job: v.job, last: new THREE.Vector2(NaN, NaN), heading: 0, size: woman ? 0.94 : 1 };
   return g;
 }
 

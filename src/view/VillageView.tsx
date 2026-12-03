@@ -18,7 +18,7 @@ import { buildSurroundings, groundSignature, LOOKS, paintGround, skyTexture } fr
 import { hash2 } from './noise';
 import { buildGrass } from './grass';
 import { buildPond, buildRocks, buildTrees } from './nature';
-import { animatePerson, makePerson, type Person } from './people';
+import { animatePerson, makePerson, needsRebuild, type Person } from './people';
 
 function toolSize(tool: Tool): [number, number] {
   if (tool.type === 'building') return BUILDING_SPECS[tool.kind].size as [number, number];
@@ -378,7 +378,7 @@ export function VillageView() {
         }
       for (const v of s.villagers) {
         let g = villagerMeshes.get(v.id);
-        if (g && g.userData.job !== v.job) {
+        if (g && needsRebuild(g, v)) {
           people.remove(g);
           g = undefined;
         }

@@ -2,6 +2,8 @@ import { births, courtship, deaths, sexOf, weddings } from './life';
 import { holdFestival } from './festival';
 import { createInitialState, type GameState, type Villager } from './state';
 import { advanceDay } from './tick';
+import { leave } from './winter';
+import balance from './balance.json';
 
 const person = (s: GameState, name: string) => s.villagers.find((v) => v.name === name)!;
 const fam = (s: GameState, surname: string) => s.families.find((f) => f.surname === surname)!;
@@ -162,5 +164,52 @@ describe('life over the years', () => {
       const [a, b] = c.members;
       expect(new Set([a.sex, b.sex])).toEqual(new Set(['f', 'm']));
     }
+  });
+});
+
+describe('review fixes', () => {
+  it('a bride who was the last of her family ends that family line', () => {
+    const s = createInitialState();
+    const pad = fam(s, 'Pădurariu');
+    s.villagers = s.villagers.filter((v) => v.familyId !== pad.id);
+    addVillager(s, 'Pădurariu', 'Ilona', 19, 'f');
+    courtship(s, always);
+    weddings(s);
+    expect(pad.leftOnDay).toBe(s.day);
+    expect(s.buildings.find((b) => b.familyId === pad.id)).toBeUndefined();
+  });
+
+  it('when a family leaves, those courting or married to them are free again', () => {
+    const s = createInitialState();
+    const ilona = addVillager(s, 'Pădurariu', 'Ilona', 19, 'f');
+    courtship(s, always); // with Péter Ács
+    leave(s, fam(s, 'Ács'));
+    expect(ilona.betrothedId).toBeUndefined();
+  });
+
+  it('a woman courts the free man closest to her in age', () => {
+    const s = createInitialState();
+    addVillager(s, 'Szántó', 'Mihály', 40, 'm');
+    s.villagers.unshift(s.villagers.pop()!); // the 40-year-old comes first in the list
+    const ilona = addVillager(s, 'Pădurariu', 'Ilona', 19, 'f');
+    courtship(s, always);
+    expect(ilona.betrothedId).toBe(person(s, 'Péter').id);
+  });
+
+  it('only those old enough to die draw on luck', () => {
+    const s = createInitialState();
+    let draws = 0;
+    deaths(s, () => {
+      draws++;
+      return 0.999;
+    });
+    expect(draws).toBe(s.villagers.filter((v) => v.age >= balance.life.deathFromAge).length);
+  });
+
+  it('how many babies are girls comes from balance.json', () => {
+    expect(balance.life.girlChance).toBeGreaterThan(0);
+    const s = createInitialState();
+    births(s, always); // 0 < girlChance → a girl
+    expect(s.villagers.filter((v) => v.age === 0).every((b) => b.sex === 'f')).toBe(true);
   });
 });

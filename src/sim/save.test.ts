@@ -24,6 +24,13 @@ describe('save and load', () => {
     expect(b).toEqual(a);
   });
 
+  it('a save made before marriages existed loads with its couples married', () => {
+    const s = createInitialState(3);
+    for (const v of s.villagers) delete v.spouseId;
+    const loaded = deserialize(serialize(s));
+    expect(loaded).toEqual(createInitialState(3));
+  });
+
   it('a save made before villages had names loads with the default name and a location', () => {
     const s = createInitialState(3) as Partial<GameState>;
     delete s.villageName;

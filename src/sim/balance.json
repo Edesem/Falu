@@ -318,6 +318,7 @@
     "deathFromAge": 60,
     "deathChanceAtStart": 0.03,
     "deathChanceGrowth": 0.012,
-    "maxAge": 95
+    "maxAge": 95,
+    "girlChance": 0.5
   }
 }

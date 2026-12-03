@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { JOB_COLORS } from '../ui/labels';
-import { makePerson } from './people';
+import { makePerson, needsRebuild } from './people';
 
 describe('villager figures', () => {
   it('still show their job colour, on a neckerchief', () => {
@@ -12,5 +12,15 @@ describe('villager figures', () => {
       });
       expect(colours).toContain(new THREE.Color(JOB_COLORS[job]).getHexString().replace(/^/, '#'));
     }
+  });
+});
+
+describe('rebuilding figures', () => {
+  const v = { id: 1, familyId: 2, name: 'Maria', age: 30, job: 'farmer' as const, skills: {} };
+  it('a figure is rebuilt when the villager changes job or family', () => {
+    const p = makePerson(v, 'romanian');
+    expect(needsRebuild(p, v)).toBe(false);
+    expect(needsRebuild(p, { ...v, job: 'fisher' })).toBe(true);
+    expect(needsRebuild(p, { ...v, familyId: 3 })).toBe(true);
   });
 });
