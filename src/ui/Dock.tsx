@@ -35,7 +35,8 @@ export function Dock() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!isGameKey(e)) return;
+      // A held key repeats; and while a dialog is up, the panels behind it stay as they are.
+      if (!isGameKey(e) || e.repeat || document.querySelector('.modal-backdrop')) return;
       if (e.key === 'Escape') return setOpen(null);
       const panel = PANELS.find((p) => p.key === e.key.toLowerCase());
       if (panel) toggle(panel.id);

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { formatDate } from '../sim/calendar';
 import { RESOURCES } from '../sim/state';
 import type { Speed } from '../sim/store';
@@ -19,6 +19,21 @@ export function TopBar({ onNewGame }: { onNewGame?: () => void } = {}) {
   const delta = dailyDelta(state);
   const sound = useAudio();
   const [menuOpen, setMenuOpen] = useState(false);
+  const menu = useRef<HTMLSpanElement>(null);
+  // Like any pop-up menu: Esc or a click anywhere else closes it.
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMenuOpen(false);
+    const onPointer = (e: PointerEvent) => {
+      if (!menu.current?.contains(e.target as Node)) setMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('pointerdown', onPointer);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('pointerdown', onPointer);
+    };
+  }, [menuOpen]);
   return (
     <header className="topbar">
       <span className="village-name" title={state.location}>
@@ -45,7 +60,7 @@ export function TopBar({ onNewGame }: { onNewGame?: () => void } = {}) {
           </span>
         ))}
       </span>
-      <span className="menu">
+      <span className="menu" ref={menu}>
         <button aria-label="Menu" title="Menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
           ☰
         </button>

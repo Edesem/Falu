@@ -70,6 +70,24 @@ describe('Dock: the bottom toolbar', () => {
     expect(heading('Harvest festival')).toBeTruthy();
   });
 
+  it('ignores a held key, so the panel does not flicker', () => {
+    renderWith(<Dock />);
+    fireEvent.keyDown(window, { key: 'j' });
+    fireEvent.keyDown(window, { key: 'j', repeat: true });
+    expect(heading('Jobs')).toBeTruthy();
+  });
+
+  it('leaves panels alone while a dialog such as market day is open', () => {
+    renderWith(
+      <>
+        <div className="modal-backdrop" />
+        <Dock />
+      </>,
+    );
+    fireEvent.keyDown(window, { key: 'j' });
+    expect(heading('Jobs')).toBeNull();
+  });
+
   it('puts the building tool away when the build panel closes', () => {
     renderWith(<Dock />);
     fireEvent.keyDown(window, { key: 'b' });
@@ -118,5 +136,18 @@ describe('TopBar: settings tucked into a menu', () => {
     expect(screen.getByLabelText('Cozy')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+  });
+
+  it('closes the menu with Esc or a click elsewhere', () => {
+    renderWith(<TopBar onNewGame={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Load' }));
+    expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
   });
 });
