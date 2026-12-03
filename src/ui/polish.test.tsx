@@ -4,7 +4,7 @@ import { GameStore } from '../sim/store';
 import { GameProvider } from './useGame';
 import { Hints } from './Hints';
 import { StartScreen } from './StartScreen';
-import { useKeyboardControls } from './useKeyboardControls';
+import { isGameKey, useKeyboardControls } from './useKeyboardControls';
 
 afterEach(cleanup);
 
@@ -49,5 +49,27 @@ describe('keyboard speed controls', () => {
     expect(store.speed).toBe('fast');
     fireEvent.keyDown(window, { key: '1' });
     expect(store.speed).toBe('normal');
+  });
+
+  it('holding space toggles once, and shortcuts with Ctrl, Alt or Cmd are left alone', () => {
+    const store = renderWith(<KeyProbe />);
+    fireEvent.keyDown(window, { key: ' ' });
+    fireEvent.keyDown(window, { key: ' ', repeat: true });
+    fireEvent.keyDown(window, { key: ' ', repeat: true });
+    expect(store.speed).toBe('normal');
+    fireEvent.keyDown(window, { key: '2', ctrlKey: true });
+    fireEvent.keyDown(window, { key: '2', metaKey: true });
+    fireEvent.keyDown(window, { key: '2', altKey: true });
+    expect(store.speed).toBe('normal');
+  });
+});
+
+describe('which key presses steer the game', () => {
+  it('ignores typing in form fields and keys held with modifiers', () => {
+    const input = document.createElement('input');
+    const div = document.createElement('div');
+    expect(isGameKey(new KeyboardEvent('keydown', { key: 'ArrowUp' }), div)).toBe(true);
+    expect(isGameKey(new KeyboardEvent('keydown', { key: 'ArrowUp' }), input)).toBe(false);
+    expect(isGameKey(new KeyboardEvent('keydown', { key: 'ArrowUp', ctrlKey: true }), div)).toBe(false);
   });
 });
