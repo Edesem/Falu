@@ -139,41 +139,46 @@ export function courtship(state: GameState, rand: Rand = () => nextRandom(state)
 
 /** Spring: courting couples marry, and the bride moves into the groom’s family. */
 export function weddings(state: GameState): void {
-  // Promised brides are already counted in their groom's family, so the room map holds through the weddings.
-  const room = roomByFamily(state);
-  for (const man of state.villagers.filter((v) => sexOf(v) === 'm' && v.betrothedId !== undefined)) {
-    const woman = find(state, man.betrothedId);
-    if (!woman) {
-      man.betrothedId = man.betrothedOnDay = undefined;
-      continue;
+  let waiting = state.villagers.filter((v) => sexOf(v) === 'm' && v.betrothedId !== undefined);
+  for (const man of waiting) if (!find(state, man.betrothedId)) man.betrothedId = man.betrothedOnDay = undefined;
+  waiting = waiting.filter((m) => m.betrothedId !== undefined);
+  // Marry everyone who fits now; a bride moving out frees her place for the next pass.
+  for (let married = true; married; ) {
+    married = false;
+    for (const man of waiting) {
+      const woman = find(state, man.betrothedId)!;
+      const livingThere = state.villagers.filter((v) => v.familyId === man.familyId).length;
+      if (livingThere >= houseRoom(state, man.familyId) || !canLeaveHome(state, woman)) continue;
+      marry(state, man, woman);
+      married = true;
     }
-    // Her place is already counted in his family's room; she waits if it is over-full or she is needed at home.
-    if ((room.get(man.familyId) ?? 0) < 0 || !canLeaveHome(state, woman)) {
-      // They wait for room in his house, but not for ever.
-      // Courtship starts in winter, one season before the first spring.
-      const year = balance.daysPerSeason * 4;
-      const springsWaited = Math.floor((state.day - (man.betrothedOnDay ?? state.day)) / year) + 1;
-      // Her place was counted in his family; while she waits at home it is hers there again.
-      room.set(man.familyId, (room.get(man.familyId) ?? 0) + 1);
-      room.set(woman.familyId, (room.get(woman.familyId) ?? 0) - 1);
-      if (springsWaited < L.engagementMaxSprings) continue;
-      for (const p of [man, woman]) p.betrothedId = p.betrothedOnDay = undefined;
-      addLog(state, `${fullName(state, woman)} and ${fullName(state, man)} broke off their engagement after waiting too long.`);
-      continue;
-    }
-    for (const p of [man, woman]) p.betrothedId = p.betrothedOnDay = undefined;
-    const bride = fullName(state, woman);
-    const oldFamily = woman.familyId;
-    woman.bornInto = birthFamily(woman);
-    woman.familyId = man.familyId;
-    woman.spouseId = man.id;
-    man.spouseId = woman.id;
-    // Her coming-of-age wish belonged to her old family's household; an idle bride takes up his family's trade.
-    state.decisions = state.decisions.filter((d) => d.villagerId !== woman.id);
-    if (woman.job === 'idle' && ageGroupOf(woman) === 'adult') joinFamilyTrade(state, woman);
-    addLog(state, `${bride} married ${fullName(state, man)} and joined ${familyName(familyOf(state, man))}.`, true);
-    if (!state.villagers.some((x) => x.familyId === oldFamily)) endFamilyLine(state, oldFamily);
+    waiting = waiting.filter((m) => m.betrothedId !== undefined);
   }
+  // The rest wait for room in his house or for her to be free to leave, but not for ever.
+  const year = balance.daysPerSeason * 4;
+  for (const man of waiting) {
+    const woman = find(state, man.betrothedId)!;
+    // Courtship starts in winter, one season before the first spring.
+    const springsWaited = Math.floor((state.day - (man.betrothedOnDay ?? state.day)) / year) + 1;
+    if (springsWaited < L.engagementMaxSprings) continue;
+    for (const p of [man, woman]) p.betrothedId = p.betrothedOnDay = undefined;
+    addLog(state, `${fullName(state, woman)} and ${fullName(state, man)} broke off their engagement after waiting too long.`);
+  }
+}
+
+function marry(state: GameState, man: Villager, woman: Villager): void {
+  for (const p of [man, woman]) p.betrothedId = p.betrothedOnDay = undefined;
+  const bride = fullName(state, woman);
+  const oldFamily = woman.familyId;
+  woman.bornInto = birthFamily(woman);
+  woman.familyId = man.familyId;
+  woman.spouseId = man.id;
+  man.spouseId = woman.id;
+  // Her coming-of-age wish belonged to her old family's household; an idle bride takes up his family's trade.
+  state.decisions = state.decisions.filter((d) => d.villagerId !== woman.id);
+  if (woman.job === 'idle' && ageGroupOf(woman) === 'adult') joinFamilyTrade(state, woman);
+  addLog(state, `${bride} married ${fullName(state, man)} and joined ${familyName(familyOf(state, man))}.`, true);
+  if (!state.villagers.some((x) => x.familyId === oldFamily)) endFamilyLine(state, oldFamily);
 }
 
 /** Each season, married women of the right age may have a baby. */

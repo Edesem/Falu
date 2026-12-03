@@ -665,3 +665,24 @@ describe('round thirteen', () => {
     expect(expectedBirths(s)).toBeCloseTo(1 * balance.life.birthChancePerSeason);
   });
 });
+
+describe('round fourteen', () => {
+  it('a bride does not move into a house that is still physically full', () => {
+    const s = createInitialState();
+    const acs = fam(s, 'Ács');
+    const daughter = addVillager(s, 'Ács', 'Ilona', 19, 'f'); // Ács 5/5
+    const lak = fam(s, 'Lakatos');
+    const groom = addVillager(s, 'Lakatos', 'Lajos', 20, 'm');
+    for (let i = 0; i < 2; i++) addVillager(s, 'Lakatos', 'Béla', 3, 'm'); // Lakatos 6/5: her wedding must wait
+    daughter.betrothedId = groom.id;
+    groom.betrothedId = daughter.id;
+    const bride = addVillager(s, 'Pădurariu', 'Ana', 19, 'f');
+    const peter = person(s, 'Péter'); // listed before Lajos
+    bride.betrothedId = peter.id;
+    peter.betrothedId = bride.id;
+    weddings(s);
+    expect(daughter.familyId).toBe(acs.id);
+    expect(bride.familyId).not.toBe(acs.id);
+    expect(lak.id).toBe(groom.familyId);
+  });
+});
