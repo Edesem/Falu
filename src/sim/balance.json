@@ -251,5 +251,14 @@
       "clayDigger"
     ],
     "refusalMoodDays": 30
-  }
+  },
+  "festival": {
+    "musicianPoints": 20,
+    "romaMusicianPoints": 35,
+    "pointsPerHouse": 5,
+    "oneFamily": 100,
+    "twoFamilies": 180,
+    "poorBelow": 50
+  },
+  "newcomerWaitDays": 30
 }

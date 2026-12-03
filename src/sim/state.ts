@@ -32,6 +32,25 @@ export interface Family {
   hardshipDays: number;
   /** Until this day the family is sore about a refused wish. */
   grievanceUntilDay?: number;
+  /** Set while a newly arrived family has no house. */
+  waitingSinceDay?: number;
+}
+
+export interface FamilyCandidate {
+  surname: string;
+  culture: Culture;
+  trade: WorkJob[];
+  tradeSkill: number;
+  color: string;
+  members: { name: string; age: number }[];
+}
+
+export interface FestivalState {
+  /** Food set aside for the feast. */
+  feast: number;
+  result?: { held: boolean; score: number; problems: string[]; parts: { feast: number; music: number; houses: number } };
+  offer?: { candidates: FamilyCandidate[]; picks: number };
+  last?: { day: number; score: number };
 }
 
 export interface LogEntry {
@@ -86,6 +105,7 @@ export interface GameState {
   /** People at the start of the current season, for the summary. */
   seasonStartPeople: number;
   lastDay?: DayReport;
+  festival: FestivalState;
 }
 
 export function ageGroupOf(v: { age: number }): AgeGroup {
@@ -109,6 +129,7 @@ export function createInitialState(seed = 1): GameState {
     decisions: [],
     settings: { cozy: false },
     seasonStartPeople: 0,
+    festival: { feast: 0 },
   };
   for (const f of start.families) {
     const family: Family = {

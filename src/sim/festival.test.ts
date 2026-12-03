@@ -1,0 +1,171 @@
+import { addBuilding, markPlot } from './building';
+import { applyCommand } from './commands';
+import { festivalProblems, festivalScore, generateCandidate } from './festival';
+import { createInitialState, type GameState } from './state';
+import { advanceDay } from './tick';
+import { familyMood } from './winter';
+
+const END_OF_SUMMER = 59;
+
+function withGreen(s: GameState): GameState {
+  addBuilding(s, 'green', 20, 15, { done: true });
+  return s;
+}
+
+function runTo(s: GameState, day: number) {
+  while (s.day < day) {
+    advanceDay(s);
+    s.summary = undefined;
+  }
+}
+
+describe('festival needs', () => {
+  it('a village green, a musician and feast food', () => {
+    const s = createInitialState();
+    for (const v of s.villagers) if (v.job === 'musician') v.job = 'idle';
+    expect(festivalProblems(s)).toEqual(['Build a village green', 'Assign at least one musician', 'Set food aside for the feast']);
+    withGreen(s);
+    applyCommand(s, { type: 'changeJobCount', job: 'musician', delta: 1 });
+    applyCommand(s, { type: 'setFeast', amount: 50 });
+    expect(festivalProblems(s)).toEqual([]);
+  });
+
+  it('the feast cannot be more than the food in store', () => {
+    const s = createInitialState();
+    applyCommand(s, { type: 'setFeast', amount: 9999 });
+    expect(s.festival.feast).toBe(300);
+  });
+});
+
+describe('festival score', () => {
+  it('is feast food + 20 per musician (35 for Roma) + 5 per lived-in house', () => {
+    const s = withGreen(createInitialState());
+    s.festival.feast = 40;
+    // Rozália Lakatos (Roma) is the only musician; 4 lived-in houses.
+    expect(festivalScore(s).total).toBe(40 + 35 + 20);
+    s.villagers.find((v) => v.name === 'Maria')!.job = 'musician';
+    expect(festivalScore(s).total).toBe(40 + 35 + 20 + 20);
+  });
+});
+
+describe('holding the festival at the end of summer', () => {
+  it('is held when autumn begins, uses the feast and shows a result', () => {
+    const s = withGreen(createInitialState());
+    s.festival.feast = 60;
+    runTo(s, END_OF_SUMMER);
+    const before = s.resources.food;
+    runTo(s, 60);
+    expect(s.festival.result).toMatchObject({ held: true, score: 115 });
+    expect(s.resources.food).toBeLessThan(before - 50);
+    expect(s.festival.feast).toBe(0);
+  });
+
+  it('is not held without its needs, and the result says why', () => {
+    const s = createInitialState();
+    runTo(s, 60);
+    expect(s.festival.result).toMatchObject({ held: false });
+    expect(s.festival.result!.problems).toContain('Build a village green');
+  });
+
+  it('100+ brings an offer of 2 families to choose 1 from; 180+ offers 3 to choose 2', () => {
+    const s = withGreen(createInitialState());
+    s.festival.feast = 60;
+    runTo(s, 60);
+    expect(s.festival.offer).toMatchObject({ picks: 1 });
+    expect(s.festival.offer!.candidates).toHaveLength(2);
+
+    const t = withGreen(createInitialState());
+    t.resources.food = 500;
+    t.festival.feast = 140;
+    runTo(t, 60);
+    expect(t.festival.offer).toMatchObject({ picks: 2 });
+    expect(t.festival.offer!.candidates).toHaveLength(3);
+  });
+
+  it('a poor festival brings no newcomers', () => {
+    const s = withGreen(createInitialState());
+    s.festival.feast = 10;
+    runTo(s, 60);
+    expect(s.festival.result!.held).toBe(true);
+    expect(s.festival.offer).toBeUndefined();
+  });
+
+  it('a good festival makes families happy through autumn', () => {
+    const s = withGreen(createInitialState());
+    s.festival.feast = 60;
+    runTo(s, 60);
+    const f = s.families[0];
+    for (const v of s.villagers) if (v.familyId === f.id) v.job = 'idle';
+    expect(familyMood(s, f).mood).toBe('content');
+    expect(familyMood(s, f).joys).toContain('enjoyed the festival');
+  });
+});
+
+describe('newcomer families', () => {
+  it('have 4–5 people, Saxon families 2–3, and a surname not already in the village', () => {
+    const s = createInitialState();
+    for (let i = 0; i < 30; i++) {
+      const c = generateCandidate(s);
+      const n = c.members.length;
+      const [lo, hi] = c.culture === 'saxon' ? [2, 3] : [4, 5];
+      expect(n).toBeGreaterThanOrEqual(lo);
+      expect(n).toBeLessThanOrEqual(hi);
+      expect(s.families.map((f) => f.surname)).not.toContain(c.surname);
+    }
+  });
+
+  it('a good festival brings a family you choose, into an empty house', () => {
+    const s = withGreen(createInitialState());
+    markPlot(s, 27, 12);
+    addBuilding(s, 'house', 27, 12, { done: true });
+    s.festival.feast = 60;
+    runTo(s, 60);
+    const pick = s.festival.offer!.candidates[1];
+    expect(applyCommand(s, { type: 'chooseNewcomers', picks: [1] })).toBeNull();
+    const fam = s.families.find((f) => f.surname === pick.surname)!;
+    expect(fam).toBeDefined();
+    expect(s.villagers.filter((v) => v.familyId === fam.id)).toHaveLength(pick.members.length);
+    expect(s.buildings.find((b) => b.kind === 'house' && b.familyId === fam.id)).toBeDefined();
+    expect(s.festival.offer).toBeUndefined();
+  });
+
+  it('choosing none is allowed', () => {
+    const s = withGreen(createInitialState());
+    s.festival.feast = 60;
+    runTo(s, 60);
+    const n = s.families.length;
+    applyCommand(s, { type: 'chooseNewcomers', picks: [] });
+    expect(s.families).toHaveLength(n);
+  });
+
+  it('cannot choose more families than the festival allows', () => {
+    const s = withGreen(createInitialState());
+    s.festival.feast = 60;
+    runTo(s, 60);
+    expect(applyCommand(s, { type: 'chooseNewcomers', picks: [0, 1] })).toMatch(/only/);
+  });
+
+  it('without a house they wait, move in when one is finished, or leave after a season', () => {
+    const s = withGreen(createInitialState());
+    s.festival.feast = 60;
+    runTo(s, 60);
+    applyCommand(s, { type: 'chooseNewcomers', picks: [0] });
+    const fam = s.families[s.families.length - 1];
+    expect(fam.waitingSinceDay).toBe(60);
+    runTo(s, 75);
+    expect(fam.leftOnDay).toBeUndefined();
+    markPlot(s, 27, 12);
+    addBuilding(s, 'house', 27, 12, { done: true });
+    runTo(s, 76);
+    expect(fam.waitingSinceDay).toBeUndefined();
+    expect(s.buildings.find((b) => b.familyId === fam.id)).toBeDefined();
+
+    const t = withGreen(createInitialState());
+    t.festival.feast = 60;
+    runTo(t, 60);
+    applyCommand(t, { type: 'chooseNewcomers', picks: [0] });
+    const waiting = t.families[t.families.length - 1];
+    runTo(t, 91);
+    expect(waiting.leftOnDay).toBeDefined();
+  });
+});

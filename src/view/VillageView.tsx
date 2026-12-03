@@ -331,13 +331,22 @@ export function VillageView() {
     const animate = () => {
       const s = store.state;
       const frac = store.dayFraction;
-      for (const v of s.villagers) {
+      const green = s.festival.result?.held ? s.buildings.find((b) => b.kind === 'green' && b.done) : undefined;
+      s.villagers.forEach((v, i) => {
         const g = villagerMeshes.get(v.id);
-        if (!g) continue;
-        const [x, z] = villagerPosition(s, v, frac);
-        const jitter = ((v.id * 97) % 7) / 20 - 0.15;
-        g.position.set(x + jitter, 0, z - jitter);
-      }
+        if (!g) return;
+        let [x, z] = villagerPosition(s, v, frac);
+        if (green) {
+          // Festival: everyone gathers in a ring on the green and bobs to the music.
+          const a = (i / s.villagers.length) * Math.PI * 2 + performance.now() / 4000;
+          x = green.x + green.w / 2 + Math.cos(a) * 0.9;
+          z = green.y + green.h / 2 + Math.sin(a) * 0.9;
+          g.position.y = Math.abs(Math.sin(performance.now() / 200 + i)) * 0.08;
+        } else g.position.y = 0;
+        const jitter = green ? 0 : ((v.id * 97) % 7) / 20 - 0.15;
+        g.position.x = x + jitter;
+        g.position.z = z - jitter;
+      });
       controls.target.x = THREE.MathUtils.clamp(controls.target.x, 0, width);
       controls.target.z = THREE.MathUtils.clamp(controls.target.z, 0, height);
       controls.target.y = 0;
