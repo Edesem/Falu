@@ -1,0 +1,111 @@
+import balance from './balance.json';
+import families from './families.json';
+import { capitalise } from './calendar';
+import { familyName, fullName, WOMEN } from './names';
+import { nextRandom } from './rng';
+import { activeFamilies, addLog, familyOf, type Culture, type GameState, type Villager } from './state';
+
+const L = balance.life;
+type Rand = () => number;
+
+export function sexOf(v: Pick<Villager, 'name' | 'sex'>): 'f' | 'm' {
+  return v.sex ?? (WOMEN.has(v.name) ? 'f' : 'm');
+}
+
+function inRange(age: number, [lo, hi]: number[]): boolean {
+  return age >= lo && age <= hi;
+}
+
+function find(state: GameState, id: number | undefined): Villager | undefined {
+  return id === undefined ? undefined : state.villagers.find((v) => v.id === id);
+}
+
+function free(v: Villager): boolean {
+  return v.spouseId === undefined && v.betrothedId === undefined && inRange(v.age, L.marriageAge);
+}
+
+/** Winter: young people meet at the spinning evenings and some start courting. */
+export function courtship(state: GameState, rand: Rand = () => nextRandom(state)): void {
+  for (const woman of state.villagers.filter((v) => sexOf(v) === 'f' && free(v))) {
+    if (rand() >= L.courtshipChance) continue;
+    const man = state.villagers.find((v) => sexOf(v) === 'm' && free(v) && v.familyId !== woman.familyId);
+    if (!man) continue;
+    woman.betrothedId = man.id;
+    man.betrothedId = woman.id;
+    addLog(state, `${fullName(state, woman)} and ${fullName(state, man)} are courting after the spinning evenings.`);
+  }
+}
+
+/** Spring: courting couples marry, and the bride moves into the groom’s family. */
+export function weddings(state: GameState): void {
+  for (const man of state.villagers.filter((v) => sexOf(v) === 'm' && v.betrothedId !== undefined)) {
+    const woman = find(state, man.betrothedId);
+    man.betrothedId = undefined;
+    if (!woman) continue;
+    woman.betrothedId = undefined;
+    const bride = fullName(state, woman);
+    woman.familyId = man.familyId;
+    woman.spouseId = man.id;
+    man.spouseId = woman.id;
+    addLog(state, `${bride} married ${fullName(state, man)} and joined ${familyName(familyOf(state, man))}.`, true);
+  }
+}
+
+function babyName(culture: Culture, sex: 'f' | 'm', rand: Rand): string {
+  const names = families.givenNames[culture].filter((n) => (WOMEN.has(n) ? 'f' : 'm') === sex);
+  return names[Math.floor(rand() * names.length)];
+}
+
+/** Each season, married women of the right age may have a baby. */
+export function births(state: GameState, rand: Rand = () => nextRandom(state)): void {
+  const mothers = state.villagers.filter(
+    (v) => sexOf(v) === 'f' && inRange(v.age, L.birthAge) && find(state, v.spouseId) !== undefined,
+  );
+  for (const mother of mothers) {
+    if (rand() >= L.birthChancePerSeason) continue;
+    const fam = familyOf(state, mother);
+    const sex = rand() < 0.5 ? 'f' : 'm';
+    const baby: Villager = {
+      id: state.nextId++,
+      familyId: fam.id,
+      name: babyName(fam.culture, sex, rand),
+      age: 0,
+      job: 'idle',
+      skills: {},
+      sex,
+    };
+    state.villagers.push(baby);
+    addLog(state, `${fullName(state, baby)} was born to ${fullName(state, mother)}.`, true);
+  }
+}
+
+/** Chance that someone of this age passes away this year. */
+export function deathChance(age: number): number {
+  if (age < L.deathFromAge) return 0;
+  if (age >= L.maxAge) return 1;
+  return L.deathChanceAtStart + (age - L.deathFromAge) * L.deathChanceGrowth;
+}
+
+/** Once a year, in spring, some of the old pass away. */
+export function deaths(state: GameState, rand: Rand = () => nextRandom(state)): void {
+  for (const v of [...state.villagers]) {
+    if (rand() >= deathChance(v.age)) continue;
+    const fam = familyOf(state, v);
+    addLog(state, `${fullName(state, v)} passed away, aged ${v.age}.`, true);
+    state.villagers = state.villagers.filter((x) => x !== v);
+    for (const o of state.villagers) {
+      if (o.spouseId === v.id) o.spouseId = undefined;
+      if (o.betrothedId === v.id) o.betrothedId = undefined;
+    }
+    if (!state.villagers.some((x) => x.familyId === fam.id)) endFamilyLine(state, fam.id);
+  }
+}
+
+function endFamilyLine(state: GameState, familyId: number): void {
+  const fam = activeFamilies(state).find((f) => f.id === familyId);
+  if (!fam) return;
+  fam.leftOnDay = state.day;
+  fam.waitingSinceDay = undefined;
+  for (const b of state.buildings) if (b.familyId === fam.id) b.familyId = undefined;
+  addLog(state, `${capitalise(familyName(fam))} line has ended. Their house stands empty.`, true);
+}

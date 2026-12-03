@@ -29,7 +29,10 @@ describe('eating', () => {
 
   it('a year passes: idle villagers eat 1,500 food, as the design table says', () => {
     const state = createInitialState();
-    for (const v of state.villagers) v.job = 'idle';
+    for (const v of state.villagers) {
+      v.job = 'idle';
+      v.spouseId = undefined; // no babies this year, so the table's numbers hold
+    }
     let eaten = 0;
     for (let i = 0; i < 120; i++) {
       state.resources.food = 400; // keep stores topped up, below the storage cap

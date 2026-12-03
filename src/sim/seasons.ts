@@ -5,6 +5,7 @@ import { nextRandom } from './rng';
 import { activeFamilies, addLog, familyOf, type Family, type GameState, type Villager, type WorkJob } from './state';
 import { jobCapacity } from './building';
 import { holdFestival } from './festival';
+import { births, courtship, deaths, weddings } from './life';
 import { dailyHeatingNeed, familyFoodNeed } from './winter';
 
 const TRADE_STORIES: Record<string, string> = {
@@ -84,7 +85,13 @@ function whatsNext(state: GameState): string {
 /** Runs once when a new season begins. */
 export function startSeason(state: GameState): void {
   const { year, season } = calendarOf(state.day);
-  if (season === SEASONS[0]) comeOfAge(state);
+  if (season === SEASONS[0]) {
+    deaths(state);
+    comeOfAge(state);
+    weddings(state);
+  }
+  if (season === SEASONS[3]) courtship(state);
+  births(state);
   if (season === SEASONS[2]) holdFestival(state);
   state.summary = {
     year,

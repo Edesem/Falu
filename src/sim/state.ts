@@ -43,7 +43,7 @@ export interface FamilyCandidate {
   trade: WorkJob[];
   tradeSkill: number;
   color: string;
-  members: { name: string; age: number }[];
+  members: { name: string; age: number; sex?: 'f' | 'm' }[];
 }
 
 export interface FestivalState {
@@ -87,6 +87,11 @@ export interface Villager {
   age: number;
   job: Job;
   skills: Partial<Record<WorkJob, number>>;
+  /** Stored for people born in the game; older saves fall back to the given name. */
+  sex?: 'f' | 'm';
+  spouseId?: number;
+  /** Courting since the winter spinning evenings; they marry in spring. */
+  betrothedId?: number;
 }
 
 export interface GameState {
@@ -171,9 +176,18 @@ export function createInitialState(seed = 1, villageName = start.defaultVillageN
       });
     }
   }
+  for (const f of state.families) marryFoundingCouple(state, f.id);
   layOutStartingVillage(state);
   state.seasonStartPeople = state.villagers.length;
   return state;
+}
+
+/** The first two members of a family are its married couple. */
+export function marryFoundingCouple(state: GameState, familyId: number): void {
+  const [a, b] = state.villagers.filter((v) => v.familyId === familyId);
+  if (!a || !b || ageGroupOf(a) === 'child' || ageGroupOf(b) === 'child') return;
+  a.spouseId = b.id;
+  b.spouseId = a.id;
 }
 
 function layOutStartingVillage(state: GameState): void {
