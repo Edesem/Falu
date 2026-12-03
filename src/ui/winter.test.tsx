@@ -4,6 +4,8 @@ import { GameStore } from '../sim/store';
 import { advanceDay } from '../sim/tick';
 import { GameProvider } from './useGame';
 import { SeasonSummary } from './SeasonSummary';
+import { Decisions } from './Decisions';
+import { VillageLog } from './VillageLog';
 
 afterEach(cleanup);
 
@@ -32,5 +34,27 @@ describe('SeasonSummary', () => {
     renderWith(<SeasonSummary />, store);
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     expect(store.speed).toBe('fast');
+  });
+});
+
+describe('Decisions', () => {
+  it('asks about a child’s wish and resolves it', () => {
+    const store = new GameStore();
+    const v = store.state.villagers.find((x) => x.name === 'Márton')!;
+    v.age = 15;
+    store.state.decisions.push({ id: 99, type: 'comingOfAge', villagerId: v.id, wish: 'fisher' });
+    renderWith(<Decisions />, store);
+    expect(screen.getByText(/Szántó Márton wants to become a fisher/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Let them' }));
+    expect(v.job).toBe('fisher');
+  });
+});
+
+describe('VillageLog', () => {
+  it('shows recent messages', () => {
+    const store = new GameStore();
+    store.state.log.push({ day: 3, text: 'The Halász family caught enough fish for the winter.' });
+    renderWith(<VillageLog />, store);
+    expect(screen.getByText(/caught enough fish/)).toBeTruthy();
   });
 });
