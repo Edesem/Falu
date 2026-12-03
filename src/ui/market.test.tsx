@@ -28,11 +28,45 @@ describe('MarketDay', () => {
     const dialog = screen.getByRole('dialog');
     expect(dialog.textContent).toMatch(/Saxon market town/);
     const wood = store.state.resources.wood;
-    fireEvent.click(within(dialog).getAllByRole('button', { name: 'Sell 10 wood' })[2]);
+    fireEvent.click(within(dialog).getAllByRole('button', { name: /^Sell 10 wood/ })[2]);
     expect(store.state.resources.wood).toBe(wood - 10);
     fireEvent.click(screen.getByRole('button', { name: 'Close market' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(store.speed).toBe('normal');
+  });
+});
+
+describe('MarketDay readability', () => {
+  function openMarket() {
+    const store = new GameStore();
+    while (store.state.day < 15) advanceDay(store.state);
+    store.state.summary = undefined;
+    store.state.resources.coins = 500;
+    renderWith(<MarketDay />, store);
+    return { store, dialog: screen.getByRole('dialog') };
+  }
+
+  it('shows whole-coin totals: buying as a red minus, selling as a green plus', () => {
+    const { dialog } = openMarket();
+    const buy = within(dialog).getAllByRole('button', { name: /^Buy 10 wood/ })[0];
+    const sell = within(dialog).getAllByRole('button', { name: /^Sell 10 wood/ })[0];
+    expect(buy.textContent).toMatch(/^−\d+$/);
+    expect(sell.textContent).toMatch(/^\+\d+$/);
+    expect(buy.className).toContain('buy');
+    expect(sell.className).toContain('sell');
+  });
+
+  it('disables a good once the neighbour will trade no more of it, without a notice', () => {
+    const { dialog } = openMarket();
+    const sell = () => within(dialog).getAllByRole('button', { name: /^Sell 10 food/ })[0];
+    for (let k = 0; k < 4; k++) fireEvent.click(sell());
+    expect((sell() as HTMLButtonElement).disabled).toBe(true);
+    expect(within(dialog).getAllByText('0 left').length).toBe(1);
+  });
+
+  it('keeps a notice line in the layout even when there is nothing to say', () => {
+    const { dialog } = openMarket();
+    expect(dialog.querySelector('.market-notice')).not.toBeNull();
   });
 });
 

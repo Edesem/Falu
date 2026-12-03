@@ -1,4 +1,4 @@
-import { GOODS, marketPrice, NEIGHBOURS, neighbourToday } from '../sim/market';
+import { GOODS, NEIGHBOURS, neighbourToday, tradeLeft, tradeValue } from '../sim/market';
 import { CULTURE_LABELS, fmt, RESOURCE_LABELS } from './labels';
 import { useUi } from './uiState';
 import { useGame } from './useGame';
@@ -22,47 +22,74 @@ export function MarketDay() {
           Coins <b>{fmt(state.resources.coins)}</b> ·{' '}
           {GOODS.map((g) => `${RESOURCE_LABELS[g]} ${fmt(state.resources[g])}`).join(' · ')}
         </p>
-        {ui.notice && <p className="notice">{ui.notice}</p>}
+        {/* Always in the layout so a refusal does not push the neighbours down. */}
+        <p className="notice market-notice" aria-live="polite">
+          {ui.notice}
+        </p>
         <div className="neighbours">
           {NEIGHBOURS.map((_, i) => {
             const n = neighbourToday(state, i);
             return (
               <div key={n.name} className="neighbour">
-                <h3>{n.name}</h3>
-                <small className="muted">
-                  {CULTURE_LABELS[n.culture]} · has plenty of {n.surplus} · wants {n.wants}
-                </small>
+                <header>
+                  <h3>{n.name}</h3>
+                  <small className="muted">
+                    {CULTURE_LABELS[n.culture]} · has plenty of {n.surplus} · wants {n.wants}
+                  </small>
+                </header>
                 <table>
                   <thead>
                     <tr>
-                      <th />
+                      <th>{STEP} of</th>
                       <th>Buy</th>
                       <th>Sell</th>
+                      <th>Left</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {GOODS.map((g) => (
-                      <tr key={g}>
-                        <td>{RESOURCE_LABELS[g]}</td>
-                        <td>
-                          <button aria-label={`Buy ${STEP} ${g}`} onClick={() => tradeAt(i, g, STEP)}>
-                            {marketPrice(state, n, g, 'buy').toFixed(2)}
-                          </button>
-                        </td>
-                        <td>
-                          <button aria-label={`Sell ${STEP} ${g}`} onClick={() => tradeAt(i, g, -STEP)}>
-                            {marketPrice(state, n, g, 'sell').toFixed(2)}
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
+                    {GOODS.map((g) => {
+                      const left = tradeLeft(state, i, g);
+                      const done = left < STEP;
+                      const cost = tradeValue(state, n, g, 'buy', STEP);
+                      const gain = tradeValue(state, n, g, 'sell', STEP);
+                      return (
+                        <tr key={g} className={done ? 'done' : undefined}>
+                          <td>{RESOURCE_LABELS[g]}</td>
+                          <td>
+                            <button
+                              className="buy"
+                              aria-label={`Buy ${STEP} ${g} for ${cost} coins`}
+                              disabled={done}
+                              onClick={() => tradeAt(i, g, STEP)}
+                            >
+                              −{cost}
+                            </button>
+                          </td>
+                          <td>
+                            <button
+                              className="sell"
+                              aria-label={`Sell ${STEP} ${g} for ${gain} coins`}
+                              disabled={done}
+                              onClick={() => tradeAt(i, g, -STEP)}
+                            >
+                              +{gain}
+                            </button>
+                          </td>
+                          <td className="left">{left} left</td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
             );
           })}
         </div>
-        <p className="muted">Prices are per unit; each click trades {STEP}. Each neighbour trades up to 40 of each good per market day.</p>
+        <p className="muted">
+          Each click trades {STEP}. <span className="coin-out">−</span> coins you pay,{' '}
+          <span className="coin-in">+</span> coins you receive. &ldquo;Left&rdquo; is how much more of that good the
+          neighbour will trade today.
+        </p>
         <button
           onClick={() => {
             game.dispatch({ type: 'closeMarket' });

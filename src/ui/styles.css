@@ -108,12 +108,21 @@ button.small { font-size: 11px; padding: 0 5px; }
 .candidate input { margin-right: 6px; }
 
 .market { max-width: 860px; }
-.neighbours { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 8px 0; }
-.neighbour { border: 1px solid #d8ccb6; border-radius: 6px; padding: 8px; }
+.market-notice { min-height: 1.4em; margin: 0; }
+/* Cards share row tracks (subgrid) so the trade tables line up across neighbours whatever the header length. */
+.neighbours { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: auto auto; gap: 0 10px; margin: 8px 0; }
+.neighbour { border: 1px solid #d8ccb6; border-radius: 6px; padding: 8px; display: grid; grid-row: span 2; grid-template-rows: subgrid; row-gap: 0; }
 .neighbour h3 { font-size: 14px; margin: 0; }
-.neighbour table { width: 100%; margin-top: 6px; font-size: 13px; }
+.neighbour table { width: 100%; margin-top: 6px; font-size: 13px; border-collapse: collapse; table-layout: fixed; align-self: start; }
 .neighbour th { text-align: left; font-weight: normal; color: #8a7d68; }
-.neighbour td button { width: 100%; }
+.neighbour th:nth-child(2), .neighbour th:nth-child(3) { text-align: center; }
+.neighbour td { padding: 2px 2px; }
+.neighbour td button { width: 100%; font-variant-numeric: tabular-nums; font-weight: 600; }
+.neighbour td.left { text-align: right; color: #8a7d68; font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.neighbour tr.done td:first-child { color: #8a7d68; }
+.neighbour button.buy, .coin-out { color: #b23a2e; }
+.neighbour button.sell, .coin-in { color: #2f6b45; }
+.coin-out, .coin-in { font-weight: 700; }
 .mixbar { display: flex; height: 12px; border-radius: 6px; overflow: hidden; margin-bottom: 6px; }
 .mix, .perks { list-style: none; margin: 0; padding: 0; font-size: 13px; }
 .mix li { margin: 2px 0; }
