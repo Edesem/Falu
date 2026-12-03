@@ -180,13 +180,33 @@ describe('spoilage', () => {
   });
 });
 
+describe('season summary', () => {
+  it('is prepared at the start of each season with food, wood and people', () => {
+    const s = createInitialState();
+    for (let i = 0; i < 30; i++) advanceDay(s);
+    expect(s.summary).toBeDefined();
+    expect(s.summary!.season).toBe('summer');
+    expect(s.summary!.food).toBeCloseTo(s.resources.food);
+    expect(s.summary!.people).toBe(14);
+    expect(s.summary!.story).toMatch(/family/);
+  });
+});
+
 describe('a first winter', () => {
+  function runYear(s: GameState) {
+    for (let d = 0; d < 120; d++) {
+      advanceDay(s);
+      s.summary = undefined;
+    }
+  }
+
   it('careless (no woodcutting, wood spent) is hard: a family ends up cold and thinking of leaving', () => {
     const s = createInitialState();
     applyCommand(s, { type: 'changeJobCount', job: 'woodcutter', delta: -1 });
     let worstHardship = 0;
     for (let d = 0; d < 120; d++) {
       advanceDay(s);
+      s.summary = undefined;
       for (const f of s.families) worstHardship = Math.max(worstHardship, f.hardshipDays);
     }
     expect(worstHardship).toBeGreaterThanOrEqual(5);
@@ -198,8 +218,45 @@ describe('a first winter', () => {
     let anyHardship = false;
     for (let d = 0; d < 120; d++) {
       advanceDay(s);
+      s.summary = undefined;
       if (s.families.some((f) => f.cold || f.hungry)) anyHardship = true;
     }
     expect(anyHardship).toBe(false);
+    void runYear;
+  });
+});
+
+describe('coming of age', () => {
+  it('a child turning 15 usually takes up the family trade, or asks to do something else', () => {
+    const s = createInitialState(3);
+    for (let d = 0; d < 120; d++) {
+      advanceDay(s);
+      s.summary = undefined;
+    }
+    for (const name of ['Márton', 'Sándor']) {
+      const v = person(s, name);
+      expect(v.age).toBe(15);
+      const wish = s.decisions.find((d) => d.type === 'comingOfAge' && d.villagerId === v.id);
+      const f = s.families.find((x) => x.id === v.familyId)!;
+      // Either they ask for something else, or they take up the trade and inherit the family know-how.
+      if (!wish) expect(v.skills[f.trade[0]]).toBeGreaterThanOrEqual(f.tradeSkill - 1e-9);
+    }
+  });
+
+  it('letting them follow their wish changes their job; asking them to stay costs a little mood', () => {
+    const s = createInitialState();
+    const marton = person(s, 'Márton');
+    marton.age = 15;
+    s.decisions.push({ id: 1, type: 'comingOfAge', villagerId: marton.id, wish: 'fisher' });
+    applyCommand(s, { type: 'resolveDecision', decisionId: 1, accept: true });
+    expect(marton.job).toBe('fisher');
+    expect(s.decisions).toHaveLength(0);
+
+    const sandor = person(s, 'Sándor');
+    sandor.age = 15;
+    s.decisions.push({ id: 2, type: 'comingOfAge', villagerId: sandor.id, wish: 'farmer' });
+    applyCommand(s, { type: 'resolveDecision', decisionId: 2, accept: false });
+    expect(['smith', 'musician']).toContain(sandor.job);
+    expect(familyMood(s, fam(s, 'Lakatos')).reasons).toContain('a child’s wish refused');
   });
 });

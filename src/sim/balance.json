@@ -238,5 +238,18 @@
     "warnAfterDays": 5,
     "leaveAfterDays": 10,
     "speed": 0.5
+  },
+  "comingOfAge": {
+    "wishChance": 0.2,
+    "wishJobs": [
+      "farmer",
+      "fisher",
+      "woodcutter",
+      "builder",
+      "musician",
+      "reedCutter",
+      "clayDigger"
+    ],
+    "refusalMoodDays": 30
   }
 }

@@ -72,6 +72,7 @@ export function familyMood(state: GameState, f: Family): { mood: Mood; reasons: 
   if (workers.length > 0 && !workers.some((v) => (f.trade as string[]).includes(v.job))) {
     reasons.push('no work in their trade');
   }
+  if (f.grievanceUntilDay !== undefined && state.day < f.grievanceUntilDay) reasons.push('a child’s wish refused');
   const mood: Mood = f.hardshipDays >= H.warnAfterDays ? 'leaving' : reasons.length ? 'worried' : 'content';
   return { mood, reasons };
 }
