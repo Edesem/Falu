@@ -1,6 +1,7 @@
 import balance from './balance.json';
 import start from './start.json';
 import { addBuilding, markPlot, placeStreet } from './building';
+import { sexOf } from './names';
 import { createRng } from './rng';
 import { generateMap, type Building, type GameMap, type Plot } from './map';
 
@@ -182,10 +183,11 @@ export function createInitialState(seed = 1, villageName = start.defaultVillageN
   return state;
 }
 
-/** The first two members of a family are its married couple. */
+/** A family's first two members are its married couple, if they are a grown woman and man. */
 export function marryFoundingCouple(state: GameState, familyId: number): void {
   const [a, b] = state.villagers.filter((v) => v.familyId === familyId);
   if (!a || !b || ageGroupOf(a) === 'child' || ageGroupOf(b) === 'child') return;
+  if (sexOf(a) === sexOf(b)) return;
   a.spouseId = b.id;
   b.spouseId = a.id;
 }

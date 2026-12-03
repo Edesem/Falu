@@ -213,3 +213,22 @@ describe('review fixes', () => {
     expect(s.villagers.filter((v) => v.age === 0).every((b) => b.sex === 'f')).toBe(true);
   });
 });
+
+describe('room in the house', () => {
+  it('no baby is born into a family whose house is full', () => {
+    const s = createInitialState();
+    const szanto = fam(s, 'Szántó');
+    addVillager(s, 'Szántó', 'Ilona', 5, 'f'); // 5 people: a small house is full
+    const before = s.villagers.filter((v) => v.familyId === szanto.id).length;
+    births(s, always);
+    expect(s.villagers.filter((v) => v.familyId === szanto.id).length).toBe(before);
+  });
+
+  it('a man whose family’s house is full does not start courting', () => {
+    const s = createInitialState();
+    addVillager(s, 'Ács', 'Ferenc', 3, 'm'); // Ács now 5: full
+    const ilona = addVillager(s, 'Pădurariu', 'Ilona', 19, 'f');
+    courtship(s, always);
+    expect(ilona.betrothedId).toBeUndefined();
+  });
+});

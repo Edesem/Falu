@@ -47,7 +47,7 @@ function play(s: GameState, log: string[]) {
   if (s.market?.open) {
     // Babies mean more mouths: sell spare wood and buy food for the winter ahead.
     if (s.resources.wood > 300) cmd({ type: 'trade', neighbour: 0, resource: 'wood', amount: -40 });
-    if (s.resources.food < 300) for (const n of [0, 1, 2]) applyCommand(s, { type: 'trade', neighbour: n, resource: 'food', amount: 40 });
+    if (s.resources.food < 300) for (const n of [0, 1, 2]) cmd({ type: 'trade', neighbour: n, resource: 'food', amount: 40 });
     cmd({ type: 'closeMarket' });
   }
   s.summary = undefined;

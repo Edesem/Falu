@@ -28,3 +28,7 @@ export const MEN = new Set([
 export function isWoman(name: string): boolean {
   return WOMEN.has(name);
 }
+
+export function sexOf(v: { name: string; sex?: 'f' | 'm' }): 'f' | 'm' {
+  return v.sex ?? (WOMEN.has(v.name) ? 'f' : 'm');
+}

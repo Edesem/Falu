@@ -1,15 +1,21 @@
 import balance from './balance.json';
 import families from './families.json';
 import { capitalise } from './calendar';
-import { familyName, fullName, WOMEN } from './names';
+import { familyName, fullName, sexOf, WOMEN } from './names';
 import { nextRandom } from './rng';
 import { activeFamilies, addLog, familyOf, type Culture, type GameState, type Villager } from './state';
 
 const L = balance.life;
 type Rand = () => number;
 
-export function sexOf(v: Pick<Villager, 'name' | 'sex'>): 'f' | 'm' {
-  return v.sex ?? (WOMEN.has(v.name) ? 'f' : 'm');
+export { sexOf };
+
+/** A family has room for one more if its finished house is not yet full. */
+export function familyHasRoom(state: GameState, familyId: number): boolean {
+  const house = state.buildings.find((b) => b.kind === 'house' && b.done && b.familyId === familyId);
+  if (!house) return false;
+  const members = state.villagers.filter((v) => v.familyId === familyId).length;
+  return members < balance.house.capacity[house.house?.size ?? 'small'];
 }
 
 function inRange(age: number, [lo, hi]: number[]): boolean {
@@ -29,7 +35,7 @@ export function courtship(state: GameState, rand: Rand = () => nextRandom(state)
   for (const woman of state.villagers.filter((v) => sexOf(v) === 'f' && free(v))) {
     if (rand() >= L.courtshipChance) continue;
     const man = state.villagers
-      .filter((v) => sexOf(v) === 'm' && free(v) && v.familyId !== woman.familyId)
+      .filter((v) => sexOf(v) === 'm' && free(v) && v.familyId !== woman.familyId && familyHasRoom(state, v.familyId))
       .sort((a, b) => Math.abs(a.age - woman.age) - Math.abs(b.age - woman.age) || a.id - b.id)[0];
     if (!man) continue;
     woman.betrothedId = man.id;
@@ -66,7 +72,7 @@ export function births(state: GameState, rand: Rand = () => nextRandom(state)): 
     (v) => sexOf(v) === 'f' && inRange(v.age, L.birthAge) && find(state, v.spouseId) !== undefined,
   );
   for (const mother of mothers) {
-    if (rand() >= L.birthChancePerSeason) continue;
+    if (!familyHasRoom(state, mother.familyId) || rand() >= L.birthChancePerSeason) continue;
     const fam = familyOf(state, mother);
     const sex = rand() < L.girlChance ? 'f' : 'm';
     const baby: Villager = {

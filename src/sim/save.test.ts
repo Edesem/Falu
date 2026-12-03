@@ -27,8 +27,26 @@ describe('save and load', () => {
   it('a save made before marriages existed loads with its couples married', () => {
     const s = createInitialState(3);
     for (const v of s.villagers) delete v.spouseId;
-    const loaded = deserialize(serialize(s));
+    const loaded = deserialize(JSON.stringify({ format: 'falu-save', version: 1, state: s }));
     expect(loaded).toEqual(createInitialState(3));
+  });
+
+  it('a current save where every marriage has ended stays that way on load', () => {
+    const s = createInitialState(3);
+    for (const v of s.villagers) delete v.spouseId;
+    const loaded = deserialize(serialize(s));
+    expect(loaded.villagers.some((v) => v.spouseId !== undefined)).toBe(false);
+  });
+
+  it('an old save only marries a woman to a man', () => {
+    const s = createInitialState(3);
+    for (const v of s.villagers) delete v.spouseId;
+    const szanto = s.families.find((f) => f.surname === 'Szántó')!;
+    s.villagers = s.villagers.filter((v) => v.familyId !== szanto.id || !['István', 'Márton'].includes(v.name));
+    // Szántó is now Erzsébet and Anna, two women: nobody to marry.
+    const loaded = deserialize(JSON.stringify({ format: 'falu-save', version: 1, state: s }));
+    const erzsebet = loaded.villagers.find((v) => v.name === 'Erzsébet')!;
+    expect(erzsebet.spouseId).toBeUndefined();
   });
 
   it('a save made before villages had names loads with the default name and a location', () => {

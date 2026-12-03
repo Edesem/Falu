@@ -20,7 +20,8 @@ export function Inspector() {
     const v = state.villagers.find((x) => x.id === selection.id);
     if (!v) return null;
     const fam = familyOf(state, v);
-    const partner = state.villagers.find((x) => x.id === (v.spouseId ?? v.betrothedId));
+    const spouse = state.villagers.find((x) => x.id === v.spouseId);
+    const partner = spouse ?? state.villagers.find((x) => x.id === v.betrothedId);
     return (
       <section className="panel inspector">
         {close}
@@ -30,7 +31,7 @@ export function Inspector() {
         </p>
         {partner && (
           <p>
-            {v.spouseId === partner.id ? 'Married to' : 'Courting'} {fullName(state, partner)}
+            {partner === spouse ? 'Married to' : 'Courting'} {fullName(state, partner)}
           </p>
         )}
         <label>
