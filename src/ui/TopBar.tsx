@@ -11,12 +11,15 @@ const SPEEDS: { speed: Speed; label: string; icon: string }[] = [
   { speed: 'fast', label: 'Fast', icon: '⏩' },
 ];
 
-export function TopBar() {
+export function TopBar({ onNewGame }: { onNewGame?: () => void } = {}) {
   const game = useGame();
   const { state } = game;
   const delta = dailyDelta(state);
   return (
     <header className="topbar">
+      <span className="village-name" title={state.location}>
+        <b>{state.villageName}</b>
+      </span>
       <strong className="date">{formatDate(state.day)}</strong>
       <span className="speeds">
         {SPEEDS.map((s) => (
@@ -47,6 +50,13 @@ export function TopBar() {
           </span>
         ))}
       </span>
+      {onNewGame && (
+        <span className="files">
+          <button onClick={() => game.save()}>Save</button>
+          <button onClick={() => game.load()}>Load</button>
+          <button onClick={onNewGame}>New</button>
+        </span>
+      )}
     </header>
   );
 }

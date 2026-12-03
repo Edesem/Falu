@@ -77,3 +77,41 @@ describe('GameStore market pause', () => {
     expect(g.state.market?.open).toBe(true);
   });
 });
+
+describe('GameStore new game and load', () => {
+  it('starts a new named game, paused', () => {
+    const g = new GameStore();
+    g.setSpeed('fast');
+    g.elapse(4000);
+    g.newGame('Kisfalu', 7);
+    expect(g.state.day).toBe(0);
+    expect(g.state.villageName).toBe('Kisfalu');
+    expect(g.speed).toBe('paused');
+  });
+
+  it('saves to and loads from storage', () => {
+    const storage = new Map<string, string>();
+    const mem = { getItem: (k: string) => storage.get(k) ?? null, setItem: (k: string, v: string) => void storage.set(k, v) };
+    const g = new GameStore();
+    g.setSpeed('normal');
+    g.elapse(6000);
+    g.save(mem);
+    const h = new GameStore();
+    expect(h.load(mem)).toBe(true);
+    expect(h.state.day).toBe(3);
+  });
+
+  it('load reports false when there is no save', () => {
+    const mem = { getItem: () => null, setItem: () => {} };
+    expect(new GameStore().load(mem)).toBe(false);
+  });
+});
+
+describe('GameStore gameId', () => {
+  it('changes when a new game starts or a save is loaded, so views can rebuild', () => {
+    const g = new GameStore();
+    const id = g.gameId;
+    g.newGame('A', 1);
+    expect(g.gameId).not.toBe(id);
+  });
+});

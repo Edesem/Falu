@@ -1,6 +1,14 @@
 import balance from './balance.json';
 import { applyCommand, type Command } from './commands';
+import { deserialize, serialize } from './save';
 import { createInitialState, type GameState } from './state';
+
+export interface KeyValueStorage {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
+const SAVE_KEY = 'falu-save';
 import { advanceDay } from './tick';
 
 export type Speed = 'paused' | 'normal' | 'fast';
@@ -12,6 +20,8 @@ export class GameStore {
   state: GameState;
   speed: Speed = 'paused';
   version = 0;
+  /** Changes whenever a different game is started or loaded. */
+  gameId = 0;
   private carryMs = 0;
   private listeners = new Set<() => void>();
 
@@ -32,6 +42,30 @@ export class GameStore {
   protected changed(): void {
     this.version++;
     for (const fn of this.listeners) fn();
+  }
+
+  newGame(villageName: string, seed = Math.floor(Math.random() * 1e9)): void {
+    this.state = createInitialState(seed, villageName);
+    this.gameId++;
+    this.speed = 'paused';
+    this.carryMs = 0;
+    this.changed();
+  }
+
+  save(storage: KeyValueStorage = localStorage): void {
+    storage.setItem(SAVE_KEY, serialize(this.state));
+  }
+
+  /** Loads the saved game; returns false if there is none. */
+  load(storage: KeyValueStorage = localStorage): boolean {
+    const json = storage.getItem(SAVE_KEY);
+    if (!json) return false;
+    this.state = deserialize(json);
+    this.gameId++;
+    this.speed = 'paused';
+    this.carryMs = 0;
+    this.changed();
+    return true;
   }
 
   setSpeed(speed: Speed): void {

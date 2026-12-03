@@ -178,7 +178,9 @@ export function VillageView() {
     controls.minDistance = 6;
     controls.maxDistance = 45;
     controls.maxPolarAngle = 1.35;
-    controls.mouseButtons = { LEFT: undefined as unknown as THREE.MOUSE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
+    controls.mouseButtons = { LEFT: undefined as unknown as THREE.MOUSE, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.ROTATE };
+    controls.listenToKeyEvents(window);
+    controls.keyPanSpeed = 20;
     controls.screenSpacePanning = false;
     controls.update();
 
