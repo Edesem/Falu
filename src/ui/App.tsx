@@ -4,6 +4,7 @@ import { VillageView } from '../view/VillageView';
 import { BuildMenu } from './BuildMenu';
 import { Decisions } from './Decisions';
 import { FestivalPanel } from './FestivalPanel';
+import { FestivalResult } from './FestivalResult';
 import { SeasonSummary } from './SeasonSummary';
 import { VillageLog } from './VillageLog';
 import { FamilyRoster } from './FamilyRoster';
@@ -52,6 +53,7 @@ export function App() {
             <VillageLog />
           </aside>
         </main>
+        <FestivalResult />
         <SeasonSummary />
       </div>
       </UiProvider>
