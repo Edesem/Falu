@@ -1,0 +1,84 @@
+import type { Season } from '../sim/calendar';
+import { createRng } from '../sim/rng';
+
+/** Semitones above the root for each mode, as pitch classes. */
+export const MODES = {
+  ionian: [0, 2, 4, 5, 7, 9, 11],
+  mixolydian: [0, 2, 4, 5, 7, 9, 10],
+  dorian: [0, 2, 3, 5, 7, 9, 10],
+  aeolian: [0, 2, 3, 5, 7, 8, 10],
+  /** The "Hungarian" or Gypsy minor, with its two augmented seconds. */
+  hungarian: [0, 2, 3, 6, 7, 8, 11],
+} as const;
+export type Mode = keyof typeof MODES;
+
+export interface SeasonMusic {
+  /** MIDI note of the tonic, in the melody's octave. */
+  root: number;
+  mode: Mode;
+  tempo: number;
+  beatsPerBar: number;
+  /** Rhythms for one bar, in beats; each must add up to `beatsPerBar`. */
+  rhythms: number[][];
+}
+
+export const SEASON_MUSIC: Record<Season, SeasonMusic> = {
+  spring: { root: 67, mode: 'mixolydian', tempo: 104, beatsPerBar: 4, rhythms: [[1, 1, 1, 1], [1, 0.5, 0.5, 2], [2, 1, 1], [0.5, 0.5, 1, 2]] },
+  summer: { root: 69, mode: 'dorian', tempo: 132, beatsPerBar: 2, rhythms: [[0.5, 0.5, 0.5, 0.5], [0.5, 0.5, 1], [1, 1], [0.75, 0.25, 1]] },
+  autumn: { root: 64, mode: 'hungarian', tempo: 92, beatsPerBar: 4, rhythms: [[1.5, 0.5, 2], [1, 1, 2], [1, 0.5, 0.5, 1, 1], [3, 1]] },
+  winter: { root: 62, mode: 'aeolian', tempo: 66, beatsPerBar: 3, rhythms: [[2, 1], [1, 1, 1], [3]] },
+};
+
+export interface Note {
+  midi: number;
+  /** Start, in beats from the beginning of the tune. */
+  beat: number;
+  beats: number;
+}
+
+export interface Tune {
+  season: Season;
+  tempo: number;
+  beatsPerBar: number;
+  bars: number;
+  melody: Note[];
+  bass: Note[];
+}
+
+export function midiToHz(midi: number): number {
+  return 440 * 2 ** ((midi - 69) / 12);
+}
+
+/** MIDI note of a scale degree (0 = tonic; may be negative or above an octave). */
+function degreeToMidi(root: number, mode: Mode, degree: number): number {
+  const scale = MODES[mode];
+  const octave = Math.floor(degree / scale.length);
+  const idx = degree - octave * scale.length;
+  return root + octave * 12 + scale[idx];
+}
+
+const STEPS = [-2, -1, -1, 0, 1, 1, 2, 3, -3];
+const BARS = 8;
+
+/** Composes a short tune in the season's folk mode: a wandering melody that comes home, over a drone-like bass. */
+export function composeTune(season: Season, seed: number): Tune {
+  const m = SEASON_MUSIC[season];
+  const rng = createRng(seed);
+  const melody: Note[] = [];
+  const bass: Note[] = [];
+  let degree = Math.floor(rng() * 5);
+  let beat = 0;
+  for (let bar = 0; bar < BARS; bar++) {
+    const last = bar === BARS - 1;
+    const rhythm = last ? [m.beatsPerBar] : m.rhythms[Math.floor(rng() * m.rhythms.length)];
+    for (const beats of rhythm) {
+      if (last) degree = degree > 3 ? 7 : 0;
+      melody.push({ midi: degreeToMidi(m.root, m.mode, degree), beat, beats });
+      beat += beats;
+      degree = Math.max(-3, Math.min(9, degree + STEPS[Math.floor(rng() * STEPS.length)]));
+    }
+    const fifth = bar % 4 === 3 && !last;
+    bass.push({ midi: m.root - 24 + (fifth ? 7 : 0), beat: bar * m.beatsPerBar, beats: m.beatsPerBar });
+  }
+  return { season, tempo: m.tempo, beatsPerBar: m.beatsPerBar, bars: BARS, melody, bass };
+}
