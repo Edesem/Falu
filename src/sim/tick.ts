@@ -2,6 +2,7 @@ import balance from './balance.json';
 import { applyBuilderWork, storageCap } from './building';
 import { dailyBuildPoints, dailyProduction, gainSkill } from './jobs';
 import { ageGroupOf, RESOURCES, type GameState, type Resources } from './state';
+import { dailyHeatingNeed, heatAndFeed, spoilFood, updateHardship } from './winter';
 
 const FOOD_PER_GROUP = {
   adult: balance.food.perAdult,
@@ -18,6 +19,10 @@ export function dailyDelta(state: GameState): Resources {
   const produced = dailyProduction(state);
   const delta = Object.fromEntries(RESOURCES.map((r) => [r, produced[r] ?? 0])) as Resources;
   delta.food -= dailyFoodNeed(state);
+  // Spoilage hits what is left after the day's harvest and meals, as in advanceDay.
+  const leftover = Math.max(0, state.resources.food + delta.food);
+  delta.food -= leftover * balance.spoilagePerDay;
+  delta.wood -= dailyHeatingNeed(state);
   return delta;
 }
 
@@ -26,9 +31,12 @@ export function advanceDay(state: GameState): void {
   for (const r of RESOURCES) state.resources[r] += produced[r] ?? 0;
   applyBuilderWork(state, dailyBuildPoints(state));
   gainSkill(state);
-  state.resources.food = Math.max(0, state.resources.food - dailyFoodNeed(state));
+  const { eaten, burned } = heatAndFeed(state);
+  const spoiled = spoilFood(state);
+  state.lastDay = { eaten, burned, spoiled };
   const cap = storageCap(state);
   for (const r of RESOURCES) if (r !== 'coins') state.resources[r] = Math.min(cap, state.resources[r]);
+  updateHardship(state);
   state.day += 1;
   if (state.day % (balance.daysPerSeason * 4) === 0) {
     for (const v of state.villagers) v.age += 1;

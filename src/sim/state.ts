@@ -24,6 +24,16 @@ export interface Family {
   color: string;
   /** The family's know-how in its trade (0..maxSkill); passed on to children. */
   tradeSkill: number;
+  cold: boolean;
+  hungry: boolean;
+  /** Days in a row this family has been cold or hungry. */
+  hardshipDays: number;
+}
+
+export interface DayReport {
+  eaten: number;
+  burned: number;
+  spoiled: number;
 }
 
 export interface Villager {
@@ -45,6 +55,7 @@ export interface GameState {
   buildings: Building[];
   nextId: number;
   rngSeed: number;
+  lastDay?: DayReport;
 }
 
 export function ageGroupOf(v: { age: number }): AgeGroup {
@@ -73,6 +84,9 @@ export function createInitialState(seed = 1): GameState {
       trade: [...f.trade] as WorkJob[],
       color: f.color,
       tradeSkill: balance.work.foundingTradeSkill,
+      cold: false,
+      hungry: false,
+      hardshipDays: 0,
     };
     state.families.push(family);
     for (const m of f.members) {

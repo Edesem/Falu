@@ -16,7 +16,7 @@ describe('eating', () => {
     const state = createInitialState();
     for (const v of state.villagers) v.job = 'idle';
     advanceDay(state);
-    expect(state.resources.food).toBeCloseTo(300 - 12.5);
+    expect(state.lastDay!.eaten).toBeCloseTo(12.5);
   });
 
   it('food never drops below zero', () => {
@@ -33,8 +33,9 @@ describe('eating', () => {
     let eaten = 0;
     for (let i = 0; i < 120; i++) {
       state.resources.food = 400; // keep stores topped up, below the storage cap
+      state.resources.wood = 400;
       advanceDay(state);
-      eaten += 400 - state.resources.food;
+      eaten += state.lastDay!.eaten;
     }
     expect(state.day).toBe(120);
     expect(eaten).toBeCloseTo(1500);
@@ -60,7 +61,7 @@ describe('dailyDelta', () => {
     state.villagers.find((v) => v.name === 'Ion')!.job = 'fisher';
     state.villagers.find((v) => v.name === 'Ion')!.skills = {};
     const d = dailyDelta(state);
-    expect(d.food).toBeCloseTo(2 - 12.5);
-    expect(d.wood).toBe(0);
+    expect(d.food).toBeCloseTo(2 - 12.5 - (300 + 2 - 12.5) * 0.003); // production − eating − spoilage of what is left
+    expect(d.wood).toBeCloseTo(-2); // 4 houses × 0.5 heating outside winter
   });
 });

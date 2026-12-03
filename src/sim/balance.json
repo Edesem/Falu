@@ -228,5 +228,13 @@
   "storage": {
     "base": 500
   },
-  "fishersPerPond": 3
+  "fishersPerPond": 3,
+  "heating": {
+    "winter": 2,
+    "other": 0.5
+  },
+  "spoilagePerDay": 0.003,
+  "hardship": {
+    "speed": 0.5
+  }
 }
