@@ -1,39 +1,145 @@
 {
-  "resources": { "food": 300, "wood": 120, "reed": 30, "clay": 30, "coins": 50, "cloth": 0 },
+  "resources": {
+    "food": 300,
+    "wood": 120,
+    "reed": 30,
+    "clay": 30,
+    "coins": 50,
+    "cloth": 0
+  },
   "families": [
     {
-      "surname": "Szántó", "culture": "hungarian", "trade": ["farmer"], "color": "#c8a2c8",
+      "surname": "Szántó",
+      "culture": "hungarian",
+      "trade": [
+        "farmer"
+      ],
+      "color": "#c8a2c8",
       "members": [
-        { "name": "István", "age": 38, "job": "farmer" },
-        { "name": "Erzsébet", "age": 35, "job": "farmer" },
-        { "name": "Márton", "age": 14, "job": "idle" },
-        { "name": "Anna", "age": 66, "job": "idle" }
+        {
+          "name": "István",
+          "age": 38,
+          "job": "farmer"
+        },
+        {
+          "name": "Erzsébet",
+          "age": 35,
+          "job": "farmer"
+        },
+        {
+          "name": "Márton",
+          "age": 14,
+          "job": "idle"
+        },
+        {
+          "name": "Anna",
+          "age": 66,
+          "job": "idle"
+        }
       ]
     },
     {
-      "surname": "Ács", "culture": "hungarian", "trade": ["builder"], "color": "#d9a066",
+      "surname": "Ács",
+      "culture": "hungarian",
+      "trade": [
+        "builder"
+      ],
+      "color": "#d9a066",
       "members": [
-        { "name": "János", "age": 41, "job": "builder" },
-        { "name": "Katalin", "age": 37, "job": "farmer" },
-        { "name": "Péter", "age": 19, "job": "farmer" },
-        { "name": "Zsófia", "age": 9, "job": "idle" }
+        {
+          "name": "János",
+          "age": 41,
+          "job": "builder"
+        },
+        {
+          "name": "Katalin",
+          "age": 37,
+          "job": "farmer"
+        },
+        {
+          "name": "Péter",
+          "age": 19,
+          "job": "farmer"
+        },
+        {
+          "name": "Zsófia",
+          "age": 9,
+          "job": "idle"
+        }
       ]
     },
     {
-      "surname": "Pădurariu", "culture": "romanian", "trade": ["woodcutter"], "color": "#6a8f4e",
+      "surname": "Pădurariu",
+      "culture": "romanian",
+      "trade": [
+        "woodcutter"
+      ],
+      "color": "#6a8f4e",
       "members": [
-        { "name": "Ion", "age": 33, "job": "woodcutter" },
-        { "name": "Maria", "age": 30, "job": "fisher" },
-        { "name": "Gheorghe", "age": 63, "job": "idle" }
+        {
+          "name": "Ion",
+          "age": 33,
+          "job": "woodcutter"
+        },
+        {
+          "name": "Maria",
+          "age": 30,
+          "job": "fisher"
+        },
+        {
+          "name": "Gheorghe",
+          "age": 63,
+          "job": "idle"
+        }
       ]
     },
     {
-      "surname": "Lakatos", "culture": "roma", "trade": ["smith", "musician"], "color": "#b5403a",
+      "surname": "Lakatos",
+      "culture": "roma",
+      "trade": [
+        "smith",
+        "musician"
+      ],
+      "color": "#b5403a",
       "members": [
-        { "name": "Gyula", "age": 36, "job": "smith" },
-        { "name": "Rozália", "age": 32, "job": "musician" },
-        { "name": "Sándor", "age": 14, "job": "idle" }
+        {
+          "name": "Gyula",
+          "age": 36,
+          "job": "smith"
+        },
+        {
+          "name": "Rozália",
+          "age": 32,
+          "job": "musician"
+        },
+        {
+          "name": "Sándor",
+          "age": 14,
+          "job": "idle"
+        }
       ]
     }
-  ]
+  ],
+  "layout": {
+    "street": {
+      "y": 13,
+      "fromX": 9,
+      "toX": 26
+    },
+    "firstPlotX": 12,
+    "fields": [
+      [
+        12,
+        16
+      ],
+      [
+        16,
+        16
+      ]
+    ],
+    "woodcutterHut": [
+      7,
+      13
+    ]
+  }
 }

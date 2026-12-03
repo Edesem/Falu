@@ -31,3 +31,17 @@ h2 { font-size: 15px; margin: 0 0 8px; }
 .family-head { margin-bottom: 2px; }
 .family ul { margin: 0; padding-left: 18px; }
 .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; }
+
+.view { position: absolute; inset: 0; }
+.view canvas { display: block; }
+.tools { display: flex; gap: 6px; margin-bottom: 6px; }
+.buildlist { list-style: none; margin: 0 0 6px; padding: 0; }
+.buildlist li { margin: 3px 0; }
+.buildlist small { color: #6d6252; }
+.house-options { border: 1px solid #e0d5c0; border-radius: 4px; display: flex; flex-wrap: wrap; gap: 6px; font-size: 13px; }
+.shutters button { width: 16px; height: 16px; padding: 0; margin-right: 3px; }
+.shutters button[aria-pressed='true'] { outline: 2px solid #2b2622; }
+.hint { color: #5b6b3a; margin: 4px 0 0; }
+.notice { color: #a33; margin: 4px 0 0; }
+.inspector p { margin: 4px 0; }
+.skills { margin: 4px 0 0; padding-left: 18px; }

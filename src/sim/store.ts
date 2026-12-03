@@ -19,6 +19,11 @@ export class GameStore {
     this.state = state;
   }
 
+  /** How far through the current day the clock is (0..1), for animation. */
+  get dayFraction(): number {
+    return this.carryMs / MS_PER_DAY;
+  }
+
   subscribe(fn: () => void): () => void {
     this.listeners.add(fn);
     return () => this.listeners.delete(fn);
@@ -34,9 +39,11 @@ export class GameStore {
     this.changed();
   }
 
-  dispatch(cmd: Command): void {
-    applyCommand(this.state, cmd);
+  /** Applies a command; returns null on success or the reason it was refused. */
+  dispatch(cmd: Command): string | null {
+    const result = applyCommand(this.state, cmd);
     this.changed();
+    return result;
   }
 
   /** Feed real elapsed milliseconds; advances whole days as they accumulate. */
