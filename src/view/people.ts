@@ -4,7 +4,7 @@ import { JOB_COLORS } from '../ui/labels';
 import { box, cyl, geo, mat, part } from './materials';
 import { hash2 } from './noise';
 import { outfitFor, type Outfit } from './outfits';
-import { sexOf } from '../sim/life';
+import { sexOf } from '../sim/names';
 
 const SKIN = ['#f1c9a5', '#e0b08a', '#c99470', '#a8795a'];
 const HAIR = ['#2a1d14', '#3b2717', '#1a1410', '#5a3a20', '#6e4a2a'];

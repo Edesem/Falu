@@ -1,4 +1,5 @@
-import { babyName, births, courtship, deaths, houseRoom, sexOf, weddings } from './life';
+import { babyName, births, courtship, deaths, houseRoom, weddings } from './life';
+import { sexOf, WOMEN } from './names';
 import { startSeason } from './seasons';
 import { holdFestival } from './festival';
 import { createInitialState, type GameState, type Villager } from './state';
@@ -6,7 +7,6 @@ import { advanceDay } from './tick';
 import { leave } from './winter';
 import balance from './balance.json';
 import families from './families.json';
-import { WOMEN } from './names';
 
 const person = (s: GameState, name: string) => s.villagers.find((v) => v.name === name)!;
 const fam = (s: GameState, surname: string) => s.families.find((f) => f.surname === surname)!;
@@ -400,5 +400,55 @@ describe('the autumn forecast', () => {
     for (const v of s.villagers) if (sexOf(v) === 'f' && v.spouseId) v.age = 50; // wives past having children
     const noMothers = winterFood(s);
     expect(withMothers).toBeGreaterThan(noMothers);
+  });
+});
+
+describe('round seven', () => {
+  it('a family line that ended is told in one season summary, not two', () => {
+    const s = createInitialState();
+    const pad = fam(s, 'Pădurariu');
+    for (const v of s.villagers) if (v.familyId === pad.id) v.age = 99;
+    s.day = 120;
+    startSeason(s);
+    expect(s.summary!.story).toMatch(/Pădurariu family line has ended/);
+    s.day = 150;
+    startSeason(s);
+    expect(s.summary!.story).not.toMatch(/Pădurariu/);
+  });
+
+  it('a childless widow may court even with her in-laws’ little ones at home', () => {
+    const s = createInitialState();
+    const katalin = person(s, 'Katalin');
+    s.villagers = s.villagers.filter((v) => v.name !== 'János' && v.name !== 'Zsófia');
+    katalin.spouseId = undefined;
+    const nephew = addVillager(s, 'Ács', 'Ferenc', 3, 'm'); // her brother-in-law's boy, not hers
+    nephew.motherId = 4242;
+    addVillager(s, 'Pădurariu', 'Vasile', 38, 'm');
+    courtship(s, always);
+    expect(katalin.betrothedId).toBeDefined();
+  });
+
+  it('an older sister who is the only grown-up left with young siblings does not court', () => {
+    const s = createInitialState();
+    const acs = fam(s, 'Ács');
+    s.villagers = s.villagers.filter((v) => v.familyId !== acs.id || v.name === 'Zsófia');
+    addVillager(s, 'Ács', 'Ilona', 19, 'f');
+    addVillager(s, 'Lakatos', 'Lajos', 20, 'm'); // a free young man with room at home
+    courtship(s, always);
+    expect(s.villagers.some((v) => v.betrothedId !== undefined)).toBe(false);
+  });
+
+  it('a betrothed daughter frees her place at home for her brother’s bride', () => {
+    const s = createInitialState();
+    const acs = fam(s, 'Ács');
+    const sister = addVillager(s, 'Ács', 'Ilona', 19, 'f'); // Ács is now full (5)
+    const groom = addVillager(s, 'Lakatos', 'Lajos', 20, 'm');
+    sister.betrothedId = groom.id;
+    groom.betrothedId = sister.id;
+    const bride = addVillager(s, 'Pădurariu', 'Ana', 19, 'f'); // for Péter Ács
+    for (const v of s.villagers) if (v !== bride && v.name !== 'Péter' && v.betrothedId === undefined && v.age > 14) v.age = 50;
+    courtship(s, always);
+    expect(bride.betrothedId).toBe(person(s, 'Péter').id);
+    expect(acs.id).toBe(person(s, 'Péter').familyId);
   });
 });

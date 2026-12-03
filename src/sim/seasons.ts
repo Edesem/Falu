@@ -52,7 +52,7 @@ function comeOfAge(state: GameState): void {
 function familyStory(state: GameState): string {
   const fams = state.families;
   const seasonIndex = Math.floor(state.day / balance.daysPerSeason);
-  const recentLeaver = fams.find((f) => f.leftOnDay !== undefined && state.day - f.leftOnDay! <= balance.daysPerSeason);
+  const recentLeaver = fams.find((f) => f.leftOnDay !== undefined && state.day - f.leftOnDay! < balance.daysPerSeason);
   if (recentLeaver?.lineEnded) return `${capitalise(familyName(recentLeaver))} line has ended. Their neighbours still talk about them.`;
   if (recentLeaver) return `${capitalise(familyName(recentLeaver))}’s house stands empty now. Their neighbours still talk about them.`;
   const active = activeFamilies(state);

@@ -100,8 +100,8 @@ export interface Villager {
   bornInto?: number;
   /** Birth families of this villager and their mother, so close kin never court. */
   lineage?: number[];
-  /** Has ever been married: a widowed mother stays with her young children. */
-  everMarried?: boolean;
+  /** A mother stays with her young children. */
+  motherId?: number;
 }
 
 export interface GameState {
@@ -199,7 +199,10 @@ export function marryFoundingCouple(state: GameState, familyId: number): void {
   if (sexOf(a) === sexOf(b)) return;
   a.spouseId = b.id;
   b.spouseId = a.id;
-  a.everMarried = b.everMarried = true;
+  const mother = sexOf(a) === 'f' ? a : b;
+  for (const c of state.villagers) {
+    if (c.familyId === familyId && ageGroupOf(c) === 'child') c.motherId ??= mother.id;
+  }
 }
 
 function layOutStartingVillage(state: GameState): void {
