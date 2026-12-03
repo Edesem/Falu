@@ -55,9 +55,12 @@ function lerp(a: Point, b: Point, t: number): Point {
 }
 
 /** Where a villager stands at a fraction (0..1) of the day: walk out, work, walk home. */
-export function villagerPosition(s: GameState, v: Villager, dayFraction: number): Point {
-  const home = homeOf(s, v);
-  const work = workplaceOf(s, v);
+export function villagerPosition(s: GameState, v: Villager, dayFraction: number, yard?: (home: Point) => Point): Point {
+  const house = homeOf(s, v);
+  // The view can move "home" from the middle of the house to its yard.
+  const home = yard ? yard(house) : house;
+  const job = workplaceOf(s, v);
+  const work = job[0] === house[0] && job[1] === house[1] ? home : job;
   if (dayFraction <= 0.2) return lerp(home, work, dayFraction / 0.2);
   if (dayFraction < 0.8) return work;
   return lerp(work, home, (dayFraction - 0.8) / 0.2);
