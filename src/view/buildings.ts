@@ -3,7 +3,9 @@ import { constructionStage } from '../sim/building';
 import type { Season } from '../sim/calendar';
 import { NEIGHBOURS, tileAt, type Building } from '../sim/map';
 import type { GameState } from '../sim/state';
+import { field } from './crops';
 import { box, cyl, geo, mat, part } from './materials';
+import { houseVariety } from './houseVariety';
 import { hash2 } from './noise';
 
 const WOOD = '#6b4a2e';
@@ -36,9 +38,20 @@ export function facing(s: GameState, b: Building): number {
   return 0;
 }
 
-function roofMaterial(kind: 'thatch' | 'shingle', season: Season): THREE.Material {
+/** A '#rrggbb' colour made lighter (k > 1) or darker (k < 1). */
+function tint(hex: string, k: number): string {
+  const c = new THREE.Color(hex);
+  c.r = Math.min(1, c.r * k);
+  c.g = Math.min(1, c.g * k);
+  c.b = Math.min(1, c.b * k);
+  return '#' + c.getHexString();
+}
+
+function roofMaterial(kind: 'thatch' | 'shingle', season: Season, shade = 1): THREE.Material {
   if (season === 'winter') return mat(SNOW, { map: kind, rough: 0.8 });
-  return kind === 'thatch' ? mat('#c9a463', { map: 'thatch' }) : mat('#7a5236', { map: 'shingle' });
+  // Round the shade so similar roofs share one material.
+  const k = Math.round(shade * 20) / 20;
+  return kind === 'thatch' ? mat(tint('#c9a463', k), { map: 'thatch' }) : mat(tint('#7a5236', k), { map: 'shingle' });
 }
 
 /** A steep gable roof over a wall box of half-width hw and length len, ridge along z. */
@@ -82,49 +95,61 @@ function gableRoof(
   part(g, box(0.04, 0.04, +(L + 0.02).toFixed(3)), mat(DARK_WOOD), 0, wallTop + rise + 0.03, 0);
 }
 
-function window(g: THREE.Object3D, shutters: string, x: number, y: number, z: number, rotY: number): void {
+/** Window glass of lived-in houses: it glows with lamplight after dark (the view sets the glow). */
+export const litGlass = new THREE.MeshStandardMaterial({ color: '#2c3a4a', roughness: 0.25, emissive: '#ffb04a', emissiveIntensity: 0 });
+
+function window(g: THREE.Object3D, shutters: string, x: number, y: number, z: number, rotY: number, lit = false): void {
   const w = new THREE.Group();
   w.position.set(x, y, z);
   w.rotation.y = rotY;
   part(w, box(0.1, 0.12, 0.012), mat('#efe6d6'), 0, 0, 0);
-  part(w, box(0.075, 0.095, 0.014), mat('#2c3a4a', { rough: 0.25 }), 0, 0, 0.002);
+  part(w, box(0.075, 0.095, 0.014), lit ? litGlass : mat('#2c3a4a', { rough: 0.25 }), 0, 0, 0.002);
   part(w, box(0.075, 0.008, 0.016), mat('#efe6d6'), 0, 0, 0.004);
   for (const side of [-1, 1]) part(w, box(0.045, 0.12, 0.012), mat(shutters), side * 0.075, 0, 0.004);
   g.add(w);
 }
 
-/** The house of a family: whitewashed, steep roof with its gable to the street. */
+/** The house of a family: whitewashed, steep roof with its gable to the street, and its own small differences. */
 function house(g: THREE.Group, b: Building, look: BuildingLook): void {
   const opts = b.house ?? { size: 'small', roof: 'thatch', porch: false, shutters: '#3b6ea5' };
+  const v = houseVariety(b.id);
+  const winter = look.season === 'winter';
   const large = opts.size === 'large';
   const hw = large ? 0.31 : 0.26;
-  const len = large ? 0.86 : 0.74;
+  const len = +((large ? 0.86 : 0.74) * v.length).toFixed(3);
   const wallH = large ? 0.42 : 0.38;
+  const rise = +((large ? 0.44 : 0.4) * v.pitch).toFixed(3);
   const plinth = 0.07;
   const z0 = -0.06;
+  const lit = look.inhabited;
   const body = new THREE.Group();
   body.position.z = z0;
   g.add(body);
   part(body, box(hw * 2 + 0.02, plinth, len + 0.02), mat(PLINTH, { map: 'stone' }), 0, plinth / 2, 0);
-  part(body, box(hw * 2, wallH - plinth, len), mat(PLASTER, { map: 'plaster' }), 0, plinth + (wallH - plinth) / 2, 0);
+  part(body, box(hw * 2, wallH - plinth, len), mat(v.wall, { map: 'plaster' }), 0, plinth + (wallH - plinth) / 2, 0);
   // A painted band under the eaves, typical of the region.
   part(body, box(hw * 2 + 0.004, 0.025, len + 0.004), mat(opts.shutters), 0, wallH - 0.04, 0);
-  gableRoof(body, hw, len, wallH, large ? 0.44 : 0.4, roofMaterial(opts.roof, look.season), mat('#8a6040', { map: 'planks', side: THREE.DoubleSide }), opts.porch ? 0.14 : 0.07);
-  if (look.season === 'winter') {
+  gableRoof(body, hw, len, wallH, rise, roofMaterial(opts.roof, look.season, v.roofTint), mat('#8a6040', { map: 'planks', side: THREE.DoubleSide }), opts.porch ? 0.14 : 0.07);
+  if (winter) {
     // Icicle-ish eave line of snow.
     for (const side of [-1, 1]) part(body, box(0.03, 0.03, len + 0.1), mat(SNOW), side * (hw + 0.07), wallH - 0.02, 0);
   }
+  if (v.beam) sunGable(body, hw, rise, wallH, len, opts.shutters);
   // Two windows look onto the street, one more on the yard side.
-  for (const x of [-0.11, 0.11]) window(body, opts.shutters, x, wallH * 0.6, -len / 2 - 0.007, Math.PI);
-  window(body, opts.shutters, hw + 0.007, wallH * 0.6, -len * 0.25, Math.PI / 2);
-  window(body, opts.shutters, -hw - 0.007, wallH * 0.6, 0.05, -Math.PI / 2);
+  for (const x of [-0.11, 0.11]) {
+    window(body, opts.shutters, x, wallH * 0.6, -len / 2 - 0.007, Math.PI, lit);
+    if (v.flowerBox) flowerBox(body, x, wallH * 0.6 - 0.08, -len / 2 - 0.03, winter, b.id);
+  }
+  window(body, opts.shutters, hw + 0.007, wallH * 0.6, -len * 0.25, Math.PI / 2, lit);
+  window(body, opts.shutters, -hw - 0.007, wallH * 0.6, 0.05, -Math.PI / 2, lit);
   // Door on the yard side.
   part(body, box(0.012, 0.22, 0.11), mat(DARK_WOOD, { map: 'planks' }), hw + 0.006, plinth + 0.11, len * 0.12);
-  // Chimney.
-  const chimY = wallH + 0.32;
-  part(body, box(0.07, 0.22, 0.07), mat(look.season === 'winter' ? '#e8e4de' : '#d9d2c4', { map: 'plaster' }), 0.08, chimY, len * 0.18);
-  part(body, box(0.09, 0.025, 0.09), mat('#8a7f72'), 0.08, chimY + 0.12, len * 0.18);
-  g.userData.smoke = new THREE.Vector3(0.08, chimY + 0.16, len * 0.18 + z0);
+  // Chimney, somewhere along the ridge.
+  const chimY = wallH + rise * 0.8;
+  const chimZ = len * 0.3 * v.chimney;
+  part(body, box(0.07, 0.22, 0.07), mat(winter ? '#e8e4de' : '#d9d2c4', { map: 'plaster' }), 0.08, chimY, chimZ);
+  part(body, box(0.09, 0.025, 0.09), mat('#8a7f72'), 0.08, chimY + 0.12, chimZ);
+  g.userData.smoke = new THREE.Vector3(0.08, chimY + 0.16, chimZ + z0);
   if (opts.porch) {
     // Tornác: a columned porch along the yard side.
     part(body, box(0.12, 0.04, len * 0.8), mat('#9c8a72', { map: 'stone' }), hw + 0.07, 0.02, len * 0.05);
@@ -134,6 +159,8 @@ function house(g: THREE.Group, b: Building, look: BuildingLook): void {
     }
     part(body, box(0.02, 0.06, len * 0.8), mat('#7a5232'), hw + 0.11, 0.14, len * 0.05);
   }
+  if (v.woodpile) woodpile(g, -hw - 0.1, 0.1 + z0, winter);
+  if (v.well) sweepWell(g, 0.38, 0.38, winter);
   // A carved, roofed gate in the family colour (after Székely gates).
   if (look.familyColor) gate(g, look.familyColor, look.season, 0.3, -0.47);
   // Bench by the street.
@@ -142,6 +169,56 @@ function house(g: THREE.Group, b: Building, look: BuildingLook): void {
   part(g, box(0.02, 0.05, 0.04), mat(DARK_WOOD), -0.06, 0.025, -0.42);
   // Picket fence along the street front.
   fenceLine(g, -0.5, -0.27, -0.49, 0.18, 0.49);
+}
+
+/** A carved sunburst board in the street gable, rays painted in the shutter colour. */
+function sunGable(g: THREE.Object3D, hw: number, rise: number, wallH: number, len: number, color: string): void {
+  const r = +(Math.min(hw, rise) * 0.55).toFixed(3);
+  const z = -len / 2 - 0.006;
+  part(g, geo(`sun${r}`, () => new THREE.CircleGeometry(r, 16, 0, Math.PI)), mat('#efe2c4', { side: THREE.DoubleSide }), 0, wallH + 0.01, z, [0, Math.PI, 0]).castShadow = false;
+  for (let i = 1; i < 8; i++) {
+    const a = (i / 8) * Math.PI;
+    const ray = part(g, box(0.008, +(r * 0.9).toFixed(3), 0.004), mat(color), Math.cos(a) * r * 0.5, wallH + 0.01 + Math.sin(a) * r * 0.5, z - 0.003);
+    ray.rotation.z = a - Math.PI / 2;
+    ray.castShadow = false;
+  }
+}
+
+/** A window box of geraniums (or snow). */
+function flowerBox(g: THREE.Object3D, x: number, y: number, z: number, winter: boolean, id: number): void {
+  part(g, box(0.1, 0.025, 0.03), mat(DARK_WOOD), x, y, z);
+  if (winter) {
+    part(g, box(0.1, 0.012, 0.03), mat(SNOW), x, y + 0.018, z);
+    return;
+  }
+  const red = hash2(id, 3) < 0.5 ? '#d8342a' : '#e0508a';
+  for (let i = 0; i < 4; i++) {
+    part(g, geo('leafBall', () => new THREE.IcosahedronGeometry(0.016, 0)), mat('#3f7a2e', { flat: true }), x - 0.036 + i * 0.024, y + 0.02, z);
+    part(g, geo('bloom', () => new THREE.IcosahedronGeometry(0.009, 0)), mat(red, { flat: true }), x - 0.036 + i * 0.024 + 0.005, y + 0.034, z - 0.004);
+  }
+}
+
+/** Split logs stacked against the side wall. */
+function woodpile(g: THREE.Object3D, x: number, z: number, winter: boolean): void {
+  const log = cyl(0.022, 0.022, 0.12, 6);
+  const wood = mat('#8a6440');
+  for (let r = 0; r < 3; r++)
+    for (let i = 0; i < 6 - r; i++) part(g, log, wood, x, 0.022 + r * 0.04, z - 0.14 + i * 0.045 + r * 0.022, [Math.PI / 2, 0, Math.PI / 2]);
+  part(g, box(0.15, 0.012, 0.32), winter ? mat(SNOW) : mat('#7a5236', { map: 'shingle' }), x, 0.15, z - 0.02);
+}
+
+/** A sweep well: a forked post with a long counterweighted pole over a stone curb. */
+function sweepWell(g: THREE.Object3D, x: number, z: number, winter: boolean): void {
+  const w = new THREE.Group();
+  w.position.set(x, 0, z);
+  g.add(w);
+  part(w, geo('curb', () => new THREE.CylinderGeometry(0.07, 0.075, 0.09, 12, 1, true)), mat('#9a9286', { map: 'stone', side: THREE.DoubleSide }), 0, 0.045, 0);
+  part(w, geo('wellWater', () => new THREE.CircleGeometry(0.065, 12)), mat(winter ? '#dfe8ee' : '#22303a', { rough: 0.2 }), 0, 0.06, 0, [-Math.PI / 2, 0, 0]);
+  part(w, cyl(0.014, 0.018, 0.5, 6), mat('#6b4a2e'), 0.1, 0.25, -0.05);
+  const pole = part(w, cyl(0.007, 0.01, 0.7, 5), mat('#8a6a45'), 0.05, 0.5, 0.02, [0, 0, 0.9]);
+  pole.rotation.y = 0.3;
+  part(w, cyl(0.004, 0.004, 0.3, 4), mat('#5a4030'), -0.17, 0.42, 0.02);
+  part(w, cyl(0.025, 0.02, 0.04, 8), mat('#6b4a2e'), -0.17, 0.27, 0.02);
 }
 
 function fenceLine(g: THREE.Object3D, x0: number, x1: number, z: number, x2?: number, x3?: number): void {
@@ -202,56 +279,6 @@ function storehouse(g: THREE.Group, look: BuildingLook): void {
   // Sacks and a barrel by the door.
   part(g, cyl(0.05, 0.05, 0.12, 10), mat('#8a5a32', { map: 'planks' }), 0.24, 0.06, -0.42);
   part(g, new THREE.SphereGeometry(0.06, 8, 6), mat('#d8c8a0'), -0.22, 0.05, -0.42);
-}
-
-const CROP: Record<Season, { soil: string; crop: string; height: number; spread: number }> = {
-  spring: { soil: '#7a5c3e', crop: '#8cc256', height: 0.07, spread: 0.028 },
-  summer: { soil: '#86683f', crop: '#e3c35a', height: 0.22, spread: 0.03 },
-  autumn: { soil: '#86683f', crop: '#c2a868', height: 0.04, spread: 0.025 },
-  winter: { soil: '#eef3f6', crop: '#e8eef2', height: 0.02, spread: 0.05 },
-};
-
-function field(g: THREE.Group, b: Building, look: BuildingLook, fill: number): void {
-  const c = CROP[look.season];
-  const w = b.w - 0.12;
-  const d = b.h - 0.12;
-  part(g, box(w, 0.04, d), mat(c.soil), 0, 0.02, 0).castShadow = false;
-  const rows = 9;
-  const per = 24;
-  const furrowMat = mat(look.season === 'winter' ? '#dde6ec' : '#5a4128');
-  const shown = Math.ceil(rows * fill);
-  for (let r = 0; r < shown; r++) {
-    const z = -d / 2 + (r + 0.5) * (d / rows);
-    part(g, box(w - 0.06, 0.02, 0.04), furrowMat, 0, 0.045, z + d / rows / 2).castShadow = false;
-  }
-  if (look.season === 'winter' || fill <= 0) return;
-  const tuft = geo(`tuft`, () => new THREE.ConeGeometry(1, 1, 5));
-  const n = shown * per;
-  const inst = new THREE.InstancedMesh(tuft, mat(c.crop, { flat: true }), n);
-  const m = new THREE.Matrix4();
-  const q = new THREE.Quaternion();
-  const col = new THREE.Color();
-  let k = 0;
-  for (let r = 0; r < shown; r++)
-    for (let i = 0; i < per; i++) {
-      const x = -w / 2 + 0.06 + (i + 0.5) * ((w - 0.12) / per) + (hash2(r, i, b.id) - 0.5) * 0.04;
-      const z = -d / 2 + (r + 0.5) * (d / rows) + (hash2(i, r, b.id) - 0.5) * 0.03;
-      const h = c.height * (0.8 + hash2(i, r, 3) * 0.4);
-      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), hash2(i, r) * 6);
-      m.compose(new THREE.Vector3(x, 0.04 + h / 2, z), q, new THREE.Vector3(c.spread, h, c.spread));
-      inst.setMatrixAt(k, m);
-      inst.setColorAt(k++, col.set('#ffffff').multiplyScalar(0.85 + hash2(r, i, 9) * 0.3));
-    }
-  inst.castShadow = true;
-  inst.receiveShadow = true;
-  g.add(inst);
-  if (look.season === 'autumn') {
-    // Haystacks after the harvest.
-    for (const [x, z] of [[-0.6, -0.4], [0.5, 0.55], [0.55, -0.7]]) {
-      part(g, geo('stack', () => new THREE.ConeGeometry(0.2, 0.42, 9)), mat('#c9a95c', { map: 'thatch' }), x, 0.25, z);
-      part(g, cyl(0.2, 0.2, 0.06, 9), mat('#b8975a'), x, 0.04, z);
-    }
-  }
 }
 
 function reedBed(g: THREE.Group, b: Building, look: BuildingLook, fill: number): void {
@@ -417,7 +444,7 @@ export function buildingModel(s: GameState, b: Building, look: BuildingLook): TH
   const patch = b.kind === 'field' || b.kind === 'reedBed' || b.kind === 'clayPit' || b.kind === 'green';
   if (patch) {
     if (!b.done) patchSite(g, b);
-    if (b.kind === 'field') field(g, b, look, fill);
+    if (b.kind === 'field') field(g, b, look.season, fill);
     else if (b.kind === 'reedBed') reedBed(g, b, look, fill);
     else if (b.kind === 'clayPit') clayPit(g, look, fill);
     else green(g, b, look, fill);
