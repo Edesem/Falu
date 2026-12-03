@@ -103,5 +103,118 @@
     "smithSpeedEach": 0.1,
     "smithSpeedMax": 0.2,
     "foundingTradeSkill": 0.2
+  },
+  "map": {
+    "width": 36,
+    "height": 26,
+    "forestEdge": 6,
+    "pond": {
+      "x": 28,
+      "y": 5,
+      "rx": 3.5,
+      "ry": 2.5
+    },
+    "clay": {
+      "x": 29,
+      "y": 19,
+      "w": 4,
+      "h": 4
+    },
+    "plotDepth": 3
+  },
+  "buildings": {
+    "house": {
+      "cost": {
+        "wood": 40,
+        "reed": 30,
+        "clay": 30
+      },
+      "buildPoints": 40,
+      "size": [
+        1,
+        1
+      ],
+      "rule": "plot"
+    },
+    "field": {
+      "cost": {
+        "wood": 10
+      },
+      "buildPoints": 10,
+      "size": [
+        3,
+        3
+      ],
+      "rule": "open",
+      "jobs": {
+        "farmer": 2
+      }
+    },
+    "woodcutterHut": {
+      "cost": {
+        "wood": 20
+      },
+      "buildPoints": 15,
+      "size": [
+        1,
+        1
+      ],
+      "rule": "nearForest",
+      "jobs": {
+        "woodcutter": 3
+      }
+    },
+    "reedBed": {
+      "cost": {
+        "wood": 10
+      },
+      "buildPoints": 10,
+      "size": [
+        2,
+        2
+      ],
+      "rule": "nearPond",
+      "jobs": {
+        "reedCutter": 2
+      }
+    },
+    "clayPit": {
+      "cost": {
+        "wood": 15
+      },
+      "buildPoints": 12,
+      "size": [
+        2,
+        2
+      ],
+      "rule": "onClay",
+      "jobs": {
+        "clayDigger": 2
+      }
+    },
+    "storehouse": {
+      "cost": {
+        "wood": 50,
+        "clay": 20
+      },
+      "buildPoints": 30,
+      "size": [
+        1,
+        1
+      ],
+      "rule": "plot",
+      "storage": 300
+    },
+    "green": {
+      "cost": {
+        "wood": 10
+      },
+      "buildPoints": 10,
+      "size": [
+        2,
+        2
+      ],
+      "rule": "nearStreet"
+    }
   }
 }
