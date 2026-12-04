@@ -1,7 +1,7 @@
 import balance from '../sim/balance.json';
 import type { Building, BuildingKind } from '../sim/map';
 import { calendarOf } from '../sim/calendar';
-import { attendsFono, fonoAttendees } from '../sim/fonoAttendance';
+import { attendsFono } from '../sim/fonoAttendance';
 import { JOB_SPECS } from '../sim/jobs';
 import { bankPoint } from '../sim/world';
 import { loadFrom } from '../sim/nodes';
@@ -90,17 +90,17 @@ const LEAVE_WORK = 0.4;
 const HOME = 0.5;
 /** On a winter evening with the fonó open: walk there after work, stay until about 22:30, then walk home. */
 const AT_FONO = 0.47;
-const LEAVE_FONO = 0.62;
-const HOME_FROM_FONO = 0.7;
+const LEAVE_FONO = 0.605;
+const HOME_FROM_FONO = 0.69;
 
 /** Where one of the evening's company stands round the fonó, spread out so nobody shares a spot. */
 function fonoSpot(s: GameState, v: Villager): Point | null {
   if (!fonoOpen(s) || !attendsFono(v)) return null;
   const fono = s.buildings.find((b) => b.kind === 'spinningHouse' && b.done);
   if (!fono) return null;
-  const i = fonoAttendees(s).indexOf(v);
-  const angle = i * 2.4; // the golden angle, so they fan out
-  const r = 0.95 + 0.15 * (i % 3);
+  // From the villager's id, not their place in a list, so nobody jumps when someone else joins or leaves the evening.
+  const angle = v.id * 2.4; // the golden angle, so they fan out
+  const r = 0.95 + 0.15 * (v.id % 3);
   return [fono.x + Math.cos(angle) * r, fono.y + Math.sin(angle) * r];
 }
 

@@ -63,6 +63,15 @@ describe('villagers at the fonó on winter evenings', () => {
     expect(dist(villagerPosition(s, v, 0.2), [fono.x, fono.y])).toBeLessThan(2);
   });
 
+  it('nobody jumps when someone else joins or leaves the evening', () => {
+    const { s } = winterVillage();
+    const [a, b] = s.villagers.filter((v) => v.age >= 17);
+    const before = villagerPosition(s, b, EVENING);
+    a.job = 'woodcutter';
+    a.spouseId = 12345; // no longer idle and no longer a young single
+    expect(villagerPosition(s, b, EVENING)).toEqual(before);
+  });
+
   it('several attendees do not stand on the same spot', () => {
     const { s } = winterVillage();
     const spots = s.villagers.filter((v) => v.age >= 17).map((v) => villagerPosition(s, v, EVENING).join(','));

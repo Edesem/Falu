@@ -81,9 +81,9 @@ function gableRoof(
   part(g, box(0.04, 0.04, +(L + 0.02).toFixed(3)), mat(DARK_WOOD), 0, wallTop + rise + 0.03, 0);
 }
 
-/** Window glass of lived-in houses: it glows with lamplight after dark (the view sets the glow). */
 /** The fonó's own glass, so its windows can glow on winter evenings while the houses' glow follows the night. */
 export const fonoGlass = new THREE.MeshStandardMaterial({ color: '#2c3a4a', roughness: 0.25, emissive: '#ffb04a', emissiveIntensity: 0 });
+/** Window glass of lived-in houses: it glows with lamplight after dark (the view sets the glow). */
 export const litGlass = new THREE.MeshStandardMaterial({ color: '#2c3a4a', roughness: 0.25, emissive: '#ffb04a', emissiveIntensity: 0 });
 
 function window(g: THREE.Object3D, shutters: string, x: number, y: number, z: number, rotY: number, lit: boolean | THREE.Material = false): void {
