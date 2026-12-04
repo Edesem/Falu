@@ -20,6 +20,7 @@ import { buildSurroundings, groundSignature, LOOKS, paintGround, skyTexture } fr
 import { hash2 } from './noise';
 import { buildGrass } from './grass';
 import { buildPond, buildRocks, buildTrees } from './nature';
+import { pick, type Picked } from './picking';
 import { bushKey, bushLaden, bushModel } from './bushes';
 import { outcropKey, outcropModel, stoneKey, stoneModel } from './stones';
 import { animatePerson, figureScale, makePerson, needsRebuild, type Person } from './people';
@@ -530,25 +531,15 @@ export function VillageView() {
       pressedAt = { x: e.clientX, y: e.clientY };
     }
     /** What is under the pointer: a villager, a building or a node (a forest tree stands for the tree node on its tile). */
-    function pickAt(e: PointerEvent): { villagerId?: number; buildingId?: number; nodeId?: number } | null {
+    function pickAt(e: PointerEvent): Picked | null {
       const r = renderer.domElement.getBoundingClientRect();
       pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
       raycaster.setFromCamera(pointer, camera);
-      const hits = raycaster.intersectObjects(
-        [...people.children, ...dynamic.children, ...stones.children, ...bushes.children, trees.group],
-        true,
+      return pick(
+        () => raycaster.intersectObjects([...people.children, ...dynamic.children, ...stones.children, ...bushes.children], true),
+        () => raycaster.intersectObject(trees.group, true),
+        (hit) => trees.treeNodeAt(store.state, hit),
       );
-      for (const h of hits) {
-        const treeId = trees.treeNodeAt(store.state, h);
-        if (treeId !== undefined) return { nodeId: treeId };
-        let o: THREE.Object3D | null = h.object;
-        while (o && o.userData.villagerId === undefined && o.userData.buildingId === undefined && o.userData.nodeId === undefined)
-          o = o.parent;
-        if (!o) continue;
-        const { villagerId, buildingId, nodeId } = o.userData;
-        if (villagerId !== undefined || buildingId !== undefined || nodeId !== undefined) return { villagerId, buildingId, nodeId };
-      }
-      return null;
     }
     /** With a villager selected, trees, stones, bushes and unfinished sites are valid orders. */
     function orderTarget(picked: ReturnType<typeof pickAt>): OrderTarget | null {
