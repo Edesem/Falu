@@ -3,25 +3,26 @@ import type { Season } from '../sim/calendar';
 import type { GameMap } from '../sim/map';
 import type { GameState } from '../sim/state';
 import { terrainHeight } from '../sim/terrain';
-import { distanceToPolygon } from '../sim/geom';
+import { aabbOfObb, distanceToPolygon, pointInObb } from '../sim/geom';
 import { hillColor, meadowColor, mix, rgb, weightAtDistance, type RGB } from './groundColor';
-import { dirtyTileBox } from './dirtyBox';
+import { dirtyRect, type Feature } from './dirtyRect';
+import { densityAt, forestDensity } from './forestDensity';
+import { groundFeatures } from './groundFeatures';
 import { fbm, hash2, noise2 } from './noise';
-import { pathKey, pathTileKeys } from './pathKeys';
 import { coverage, splatPaths } from './pathSplat';
 import { pathSamples } from '../sim/paths';
 import balance from '../sim/balance.json';
 
-/** Pixels per map tile in the painted ground texture. */
+/** Pixels per world unit in the painted ground texture. */
 const PX = 40;
 
 interface NoiseCache {
   W: number;
   H: number;
-  /** Domain-warped coordinates: tile borders wander instead of running straight. */
+  /** Domain-warped coordinates, so the borders between kinds of ground wander instead of running straight. */
   wu: Float32Array;
   wv: Float32Array;
-  /** Fine clumps of grass and soil, a few per tile. */
+  /** Fine clumps of grass and soil, a few per unit. */
   clump: Float32Array;
   /** Per-pixel grain. */
   fine: Float32Array;
@@ -31,7 +32,7 @@ interface NoiseCache {
 }
 let cache: NoiseCache | null = null;
 /** What each canvas was last painted with, so a repaint can redo only what changed. */
-const painted = new WeakMap<HTMLCanvasElement, { season: Season; keys: string[] }>();
+const painted = new WeakMap<HTMLCanvasElement, { season: Season; features: Feature[] }>();
 const meadowCache = new Map<string, Float32Array>();
 
 /** Noise fields that never change for a map size, computed once. */
@@ -104,21 +105,14 @@ function meadowFor(W: number, H: number, season: Season): Float32Array {
 export { LOOKS, type SeasonLook } from './looks';
 import { LOOKS } from './looks';
 
-type Kind = 'meadow' | 'forest' | 'pond' | 'clay' | 'plot';
+type Kind = 'ground' | 'pond' | 'clay' | 'plot';
 
-function tileKind(s: GameState, x: number, y: number): Kind | undefined {
-  if (x < 0 || y < 0 || x >= s.map.width || y >= s.map.height) return undefined;
-  const t = s.map.tiles[y * s.map.width + x];
-  if (t.plotId !== undefined) return 'plot';
-  return t.terrain;
-}
+export { groundSignature } from './groundFeatures';
 
-/** A key that changes whenever the painted ground would look different. */
-export function groundSignature(s: GameState, season: Season): string {
-  let k = season;
-  for (const t of s.map.tiles) k += t.plotId !== undefined ? 'p' : '.';
-  for (const path of s.map.paths) k += `|${path.id}:${pathKey(path.points)}`;
-  return k;
+/** How much forest floor a tree density makes: nothing in the open, all of it in the heart of a wood. */
+function forestWeight(density: number): number {
+  const t = Math.min(1, Math.max(0, (density - 0.2) / 0.5));
+  return t * t * (3 - 2 * t);
 }
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
@@ -143,35 +137,21 @@ export function paintGround(canvas: HTMLCanvasElement, s: GameState, season: Sea
   const soil = rgb(winter ? '#e8eef2' : '#6e5236');
   const nc = noiseFor(W, H);
   const meadow = meadowFor(W, H, season);
-  // Per tile: which way garden rows run (0 none, 1 along x, 2 along y), behind the house at the plot's front.
-  const rows = new Uint8Array(width * height);
-  for (const p of s.plots) {
-    const alongY = Math.abs(Math.cos(p.rot)) > Math.abs(Math.sin(p.rot));
-    const reach = Math.hypot(p.w, p.h) / 2;
-    for (let ty = Math.max(0, Math.floor(p.y - reach)); ty <= Math.min(height - 1, Math.floor(p.y + reach)); ty++)
-      for (let tx = Math.max(0, Math.floor(p.x - reach)); tx <= Math.min(width - 1, Math.floor(p.x + reach)); tx++) {
-        const dx = tx + 0.5 - p.x;
-        const dy = ty + 0.5 - p.y;
-        // Along the depth axis, from the front edge: the front unit is the house's, the rest is garden.
-        const depth = -dx * Math.sin(p.rot) + dy * Math.cos(p.rot) + p.h / 2;
-        const across = dx * Math.cos(p.rot) + dy * Math.sin(p.rot);
-        if (depth >= 1 && depth <= p.h && Math.abs(across) <= p.w / 2) rows[ty * width + tx] = alongY ? 2 : 1;
-      }
-  }
-  const kinds: Kind[] = [];
-  for (let y = 0; y < height; y++)
-    for (let x = 0; x < width; x++) {
-      const k = tileKind(s, x, y)!;
-      // The lake and the clay pit are shaded from their polygons below, not from tiles.
-      kinds.push(k === 'pond' || k === 'clay' ? 'meadow' : k);
-    }
-  // Repaint only the tiles that changed since this canvas was last painted; paths reach into the tiles beside them.
-  const near = pathTileKeys(s.map);
-  const keys = kinds.map((k, i) => k + rows[i] + near[i]);
+  // Repaint only what changed since this canvas was last painted: the union of the changed features' boxes (see `dirtyRect`),
+  // snapped out to whole units. The first paint, a new season or a new size repaints everything.
+  const features = groundFeatures(s);
   const prev = painted.get(canvas);
-  const box = prev?.season === season && canvas.width === W && canvas.height === H ? dirtyTileBox(prev.keys, keys, width, height) : { x0: 0, y0: 0, x1: width, y1: height };
-  painted.set(canvas, { season, keys });
-  if (!box) return;
+  const fresh = !prev || prev.season !== season || canvas.width !== W || canvas.height !== H;
+  const rect = fresh ? { minX: 0, minY: 0, maxX: width, maxY: height } : dirtyRect(prev.features, features);
+  painted.set(canvas, { season, features });
+  if (!rect) return;
+  const box = {
+    x0: Math.max(0, Math.floor(rect.minX)),
+    y0: Math.max(0, Math.floor(rect.minY)),
+    x1: Math.min(width, Math.ceil(rect.maxX)),
+    y1: Math.min(height, Math.ceil(rect.maxY)),
+  };
+  if (box.x1 <= box.x0 || box.y1 <= box.y0) return;
   if (canvas.width !== W || canvas.height !== H) {
     canvas.width = W;
     canvas.height = H;
@@ -183,7 +163,7 @@ export function paintGround(canvas: HTMLCanvasElement, s: GameState, season: Sea
   const bw = (box.x1 - box.x0) * PX;
   const bh = (box.y1 - box.y0) * PX;
   // How far every pixel lies from the nearest path, and how far along that path: the ground is painted from these.
-  // The box is a tile wider all round, so the grass blades drawn at its edge know about the paths too.
+  // The box is a unit wider all round, so the grass blades drawn at its edge know about the paths too.
   const pathDist = new Float32Array(W * H).fill(Infinity);
   const pathAlong = new Float32Array(W * H);
   if (s.map.paths.length)
@@ -199,12 +179,35 @@ export function paintGround(canvas: HTMLCanvasElement, s: GameState, season: Sea
       },
       { dist: pathDist, along: pathAlong },
     );
-  const kindAt = (u: number, v: number, fallback: Kind): Kind => {
-    const x = Math.floor(u);
-    const y = Math.floor(v);
-    return x >= 0 && y >= 0 && x < width && y < height ? kinds[y * width + x] : fallback;
-  };
-  // The lake and clay pit polygons, with the box (in tiles) within which a point can be near them.
+  // Where trees stand thick: the forest floor, litter and shade follow this, not a grid.
+  const density = forestDensity(
+    s.nodes.filter((n) => n.kind === 'tree'),
+    width,
+    height,
+  );
+  // Which pixels are a house plot's garden (1 plain, 2 with rows) and how far across the plot each lies, from the plot boxes.
+  // The border wanders a little with the noise, less than meadow and forest do.
+  const gardenKind = new Uint8Array(bw * bh);
+  const gardenAcross = new Float32Array(bw * bh);
+  for (const p of s.plots) {
+    const bb = aabbOfObb(p);
+    const cos = Math.cos(p.rot);
+    const sin = Math.sin(p.rot);
+    for (let py = Math.max(pY0, Math.floor((bb.minY - 0.4) * PX)); py < Math.min(pY0 + bh, Math.ceil((bb.maxY + 0.4) * PX)); py++)
+      for (let px = Math.max(pX0, Math.floor((bb.minX - 0.4) * PX)); px < Math.min(pX0 + bw, Math.ceil((bb.maxX + 0.4) * PX)); px++) {
+        const i = py * W + px;
+        const dx = px / PX + (nc.wu[i] - px / PX) * 0.35 - p.x;
+        const dy = py / PX + (nc.wv[i] - py / PX) * 0.35 - p.y;
+        // Along the depth axis, from the front edge: the front unit is the house's, the rest is garden.
+        const depth = -dx * sin + dy * cos + p.h / 2;
+        const across = dx * cos + dy * sin;
+        if (depth < 0 || depth > p.h || Math.abs(across) > p.w / 2) continue;
+        const k = (py - pY0) * bw + (px - pX0);
+        gardenKind[k] = depth >= 1 ? 2 : 1;
+        gardenAcross[k] = across;
+      }
+  }
+  // The lake and clay pit polygons, with the box within which a point can be near them.
   // The signed distance to each is sampled once on a fine grid over its bounding box, then read back bilinearly per pixel.
   const STEP = 1 / 8;
   const regionOf = (kind: 'pond' | 'clay') => {
@@ -257,38 +260,41 @@ export function paintGround(canvas: HTMLCanvasElement, s: GameState, season: Sea
   for (let py = pY0; py < pY0 + bh; py++) {
     for (let px = pX0; px < pX0 + bw; px++) {
       const i = py * W + px;
-      const u = px / PX;
-      const v = py / PX;
-      const tx = Math.floor(u);
-      const ty = Math.floor(v);
-      const exact = kinds[ty * width + tx];
-      // Gardens wander less than meadow and forest, but are not straight squares either.
-      let kind = kindAt(nc.wu[i], nc.wv[i], exact);
-      if (exact === 'plot' || kind === 'plot')
-        kind = kindAt(u + (nc.wu[i] - u) * 0.35, v + (nc.wv[i] - v) * 0.35, exact);
+      const plotCell = gardenKind[(py - pY0) * bw + (px - pX0)];
+      let kind: Kind = plotCell ? 'plot' : 'ground';
       // How far into the lake or the clay pit this (noise-warped) point is; open ground only.
       let lakeW = 0;
       let pitW = 0;
-      if (kind === 'meadow' || kind === 'forest') {
+      let wood = 0;
+      if (kind === 'ground') {
         lakeW = weightIn(lake, nc.wu[i], nc.wv[i]);
         if (lakeW === 0) pitW = weightIn(pit, nc.wu[i], nc.wv[i]);
         if (lakeW >= 0.999) kind = 'pond';
         else if (pitW >= 0.999) kind = 'clay';
+        else wood = forestWeight(densityAt(density, nc.wu[i], nc.wv[i]));
       }
       const fine = nc.fine[i];
       const clump = nc.clump[i];
       const mid = nc.mid[i];
       const o3 = i * 3;
-      if (kind === 'meadow') {
-        // Clumps of taller, darker grass and lighter bare spots a few to a tile.
+      if (kind === 'ground') {
+        // Clumps of taller, darker grass and lighter bare spots a few to a unit.
         const k = 1 + (clump - 0.5) * 0.3 + (mid - 0.5) * 0.08;
         r = meadow[o3] * k;
         g = meadow[o3 + 1] * k;
         bl = meadow[o3 + 2] * k;
-      } else if (kind === 'forest') {
-        [r, g, bl] = forest;
-        toward(litter, clamp01((clump - 0.45) * 2.5) * 0.6);
-        if (mid > 0.75) toward(DARK_FOREST, 0.25);
+        if (wood > 0.002) {
+          // Under the trees the meadow gives way to forest floor and litter, as far as the trees stand thick.
+          const r0 = r;
+          const g0 = g;
+          const b0 = bl;
+          [r, g, bl] = forest;
+          toward(litter, clamp01((clump - 0.45) * 2.5) * 0.6);
+          if (mid > 0.75) toward(DARK_FOREST, 0.25);
+          r = r0 + (r - r0) * wood;
+          g = g0 + (g - g0) * wood;
+          bl = b0 + (bl - b0) * wood;
+        }
       } else if (kind === 'pond') {
         [r, g, bl] = shore;
         toward(MUD, clamp01((mid - 0.5) * 2) * 0.4);
@@ -302,10 +308,9 @@ export function paintGround(canvas: HTMLCanvasElement, s: GameState, season: Sea
         }
       } else {
         // Kitchen gardens: dark soil in rows with greens on the ridges.
-        const row = rows[ty * width + tx];
-        if (!winter && row) {
-          const along = row === 2 ? u : v;
-          const wave = Math.sin((along + (mid - 0.5) * 0.05) * Math.PI * 9);
+        if (!winter && plotCell === 2) {
+          // Rows run away from the path, so the furrows are spaced across the plot.
+          const wave = Math.sin((gardenAcross[(py - pY0) * bw + (px - pX0)] + (mid - 0.5) * 0.05) * Math.PI * 9);
           [r, g, bl] = soil;
           if (wave > 0.25) toward(garden, clamp01(clump * 1.3) * (0.6 + fine * 0.4));
           else toward(SOIL_DARK, 0.3);
@@ -360,7 +365,7 @@ export function paintGround(canvas: HTMLCanvasElement, s: GameState, season: Sea
   }
   ctx.putImageData(img, pX0, pY0);
 
-  // Overlays are clipped to the repainted area; neighbouring tiles' blades and shade reach into it too.
+  // Overlays are clipped to the repainted area; blades and shade from the units beside it reach into it too.
   ctx.save();
   ctx.beginPath();
   ctx.rect(pX0, pY0, bw, bh);
@@ -369,31 +374,36 @@ export function paintGround(canvas: HTMLCanvasElement, s: GameState, season: Sea
   const oy0 = Math.max(0, box.y0 - 1);
   const ox1 = Math.min(width, box.x1 + 1);
   const oy1 = Math.min(height, box.y1 + 1);
+  const inPlot = (x: number, y: number) => s.plots.some((p) => pointInObb([x, y], p));
+  const inWater = (x: number, y: number) => weightIn(lake, x, y) > 0.5 || weightIn(pit, x, y) > 0.5;
 
-  // Blades of grass and wildflowers on the meadow. Strokes and dots are gathered into one
+  // Blades of grass and wildflowers on the meadow, fewer under the trees. Strokes and dots are gathered into one
   // path per colour and drawn once each: tens of thousands of separate draws are slow.
   // As many light blades as dark ones, so the meadow keeps the same average colour as the hills.
+  // Every blade is placed from a seed of its own 1-unit sampling cell, whatever is repainted, so a partial repaint
+  // draws exactly what a full one would.
   const blades = winter ? [] : ['rgba(46,78,24,0.3)', 'rgba(190,205,120,0.3)', 'rgba(170,190,95,0.28)', 'rgba(40,66,20,0.28)'];
   const bladePaths = blades.map(() => new Path2D());
   const flowerPaths = look.flowers.map(() => new Path2D());
   for (let y = oy0; y < oy1; y++)
     for (let x = ox0; x < ox1; x++) {
-      const k = tileKind(s, x, y);
-      if (k !== 'meadow' && k !== 'forest') continue;
-      // Seeded per tile, so a partial repaint draws exactly what a full one would.
       let seed = 1;
-      const n = k === 'meadow' ? 70 : 25;
-      for (let j = 0; j < n; j++) {
+      for (let j = 0; j < 70; j++) {
         const fx = (x + hash2(x, y, seed++)) * PX;
         const fy = (y + hash2(x, y, seed++)) * PX;
         const pick = hash2(x, y, seed++);
+        const thin = hash2(x, y, seed++);
         if (!blades.length || pathDist[Math.min(H - 1, Math.floor(fy)) * W + Math.min(W - 1, Math.floor(fx))] < pathHalf) continue;
+        const wx = fx / PX;
+        const wy = fy / PX;
+        // The forest floor keeps about a third of the meadow's blades.
+        if (thin < forestWeight(densityAt(density, wx, wy)) * 0.64 || inPlot(wx, wy) || inWater(wx, wy)) continue;
         const path = bladePaths[Math.floor(pick * blades.length)];
         const lean = (noise2(fx * 0.02, fy * 0.02, 81) - 0.5) * 3;
         path.moveTo(fx, fy);
         path.lineTo(fx + lean, fy - 2 - pick * 3);
       }
-      if (k !== 'meadow' || !look.flowers.length) continue;
+      if (!look.flowers.length) continue;
       // Flowers grow in drifts, not evenly.
       const drift = fbm(x * 0.35, y * 0.35, 2, 91);
       const count = Math.floor(Math.max(0, drift - 0.42) * 30);
@@ -402,6 +412,9 @@ export function paintGround(canvas: HTMLCanvasElement, s: GameState, season: Sea
         const fy = (y + hash2(x, y, seed++)) * PX;
         const path = flowerPaths[Math.floor(hash2(x, y, seed++) * look.flowers.length)];
         const rad = 0.7 + hash2(x, y, seed++) * 0.6;
+        const wx = fx / PX;
+        const wy = fy / PX;
+        if (densityAt(density, wx, wy) > 0.2 || inPlot(wx, wy) || inWater(wx, wy)) continue;
         path.moveTo(fx + rad, fy);
         path.arc(fx, fy, rad, 0, Math.PI * 2);
       }
@@ -416,21 +429,23 @@ export function paintGround(canvas: HTMLCanvasElement, s: GameState, season: Sea
     ctx.fill(flowerPaths[i]);
   });
 
-  // Dappled shade under the forest canopy.
+  // Dappled shade under the forest canopy: three spots per sampling cell, kept where the trees stand thick.
   ctx.fillStyle = winter ? 'rgba(120,140,160,0.10)' : 'rgba(20,35,10,0.16)';
   for (let y = oy0; y < oy1; y++)
     for (let x = ox0; x < ox1; x++)
-      if (tileKind(s, x, y) === 'forest')
-        for (let j = 0; j < 3; j++) {
-          ctx.beginPath();
-          ctx.arc((x + hash2(x, y, 300 + j)) * PX, (y + hash2(y, x, 300 + j)) * PX, PX * (0.25 + hash2(x, y, 310 + j) * 0.3), 0, Math.PI * 2);
-          ctx.fill();
-        }
+      for (let j = 0; j < 3; j++) {
+        const cx = x + hash2(x, y, 300 + j);
+        const cy = y + hash2(y, x, 300 + j);
+        if (densityAt(density, cx, cy) < 0.45) continue;
+        ctx.beginPath();
+        ctx.arc(cx * PX, cy * PX, PX * (0.25 + hash2(x, y, 310 + j) * 0.3), 0, Math.PI * 2);
+        ctx.fill();
+      }
   ctx.restore();
 }
 
 /** Value noise that repeats every `period` units, for seamless tiling textures. */
-function tileNoise(x: number, y: number, period: number, seed: number): number {
+function periodicNoise(x: number, y: number, period: number, seed: number): number {
   const xi = Math.floor(x);
   const yi = Math.floor(y);
   const sm = (t: number) => t * t * (3 - 2 * t);
@@ -458,7 +473,7 @@ function grainTexture(): { texture: THREE.CanvasTexture; mean: number } {
     const img = ctx.createImageData(S, S);
     for (let y = 0; y < S; y++)
       for (let x = 0; x < S; x++) {
-        const n = (tileNoise((x / S) * 8, (y / S) * 8, 8, 5) + tileNoise((x / S) * 16, (y / S) * 16, 16, 6)) / 2;
+        const n = (periodicNoise((x / S) * 8, (y / S) * 8, 8, 5) + periodicNoise((x / S) * 16, (y / S) * 16, 16, 6)) / 2;
         const v = 205 + (n - 0.5) * 50 + (hash2(x, y, 9) - 0.5) * 24;
         const o = (y * S + x) * 4;
         img.data[o] = img.data[o + 1] = img.data[o + 2] = v;
@@ -469,7 +484,7 @@ function grainTexture(): { texture: THREE.CanvasTexture; mean: number } {
       const x = hash2(i, 1, 12) * S;
       const y = hash2(i, 2, 12) * S;
       ctx.strokeStyle = i % 2 ? 'rgba(150,150,150,0.5)' : 'rgba(250,250,250,0.5)';
-      // Keep blades off the border so the tile has no seam.
+      // Keep blades off the border so the texture has no seam.
       if (x < 4 || y < 8 || x > S - 4) continue;
       ctx.beginPath();
       ctx.moveTo(x, y);

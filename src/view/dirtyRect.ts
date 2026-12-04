@@ -1,32 +1,36 @@
-/** A rectangle of tiles, x1 and y1 exclusive. */
-export interface TileBox {
-  x0: number;
-  y0: number;
-  x1: number;
-  y1: number;
+import balance from '../sim/balance.json';
+import type { Aabb } from '../sim/geom';
+
+/** One thing the painted ground depends on: what it is, a hash of how it looks now, and the world box it can colour. */
+export interface Feature {
+  id: string;
+  hash: string;
+  box: Aabb;
 }
 
+/** How far past a feature's box its paint can reach: the soft edge of a path, plus a unit for the ragged borders and the blades. */
+export const REPAINT_MARGIN = balance.paths.softEdge + 1;
+
 /**
- * The tiles of the ground texture to repaint after the map changed from `prev` to `next`
- * (one entry per tile): every changed tile plus one tile around it, since borders between
- * kinds of ground wander into neighbouring tiles. Null when nothing changed.
+ * The part of the ground to repaint after the features changed from `prev` to `next`, in world units: the union of
+ * the boxes of every feature that appeared, vanished or changed (both where it was and where it is), widened by
+ * `REPAINT_MARGIN`. Null when nothing changed.
  */
-export function dirtyTileBox<T>(prev: readonly T[] | undefined, next: readonly T[], width: number, height: number): TileBox | null {
-  const all = { x0: 0, y0: 0, x1: width, y1: height };
-  if (!prev || prev.length !== next.length) return all;
-  let x0 = width;
-  let y0 = height;
-  let x1 = -1;
-  let y1 = -1;
-  for (let i = 0; i < next.length; i++) {
-    if (prev[i] === next[i]) continue;
-    const x = i % width;
-    const y = Math.floor(i / width);
-    x0 = Math.min(x0, x);
-    y0 = Math.min(y0, y);
-    x1 = Math.max(x1, x);
-    y1 = Math.max(y1, y);
+export function dirtyRect(prev: readonly Feature[], next: readonly Feature[]): Aabb | null {
+  const before = new Map(prev.map((f) => [f.id, f]));
+  const after = new Map(next.map((f) => [f.id, f]));
+  const changed: Aabb[] = [];
+  for (const [id, f] of after) {
+    const was = before.get(id);
+    if (!was) changed.push(f.box);
+    else if (was.hash !== f.hash) changed.push(was.box, f.box);
   }
-  if (x1 < 0) return null;
-  return { x0: Math.max(0, x0 - 1), y0: Math.max(0, y0 - 1), x1: Math.min(width, x1 + 2), y1: Math.min(height, y1 + 2) };
+  for (const [id, f] of before) if (!after.has(id)) changed.push(f.box);
+  if (!changed.length) return null;
+  return {
+    minX: Math.min(...changed.map((b) => b.minX)) - REPAINT_MARGIN,
+    minY: Math.min(...changed.map((b) => b.minY)) - REPAINT_MARGIN,
+    maxX: Math.max(...changed.map((b) => b.maxX)) + REPAINT_MARGIN,
+    maxY: Math.max(...changed.map((b) => b.maxY)) + REPAINT_MARGIN,
+  };
 }

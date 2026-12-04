@@ -1,41 +1,31 @@
 import balance from '../sim/balance.json';
-import { createInitialState } from '../sim/state';
-import { groundSignature } from './ground';
-import { pathTileKeys } from './pathKeys';
+import { createFullVillage, createInitialState } from '../sim/state';
+import { groundFeatures, pathKey } from './groundFeatures';
 
-const { width, softEdge } = balance.paths;
-
-function withPath(points: [number, number][]) {
-  const s = createInitialState(2);
-  s.map.paths = [{ id: 1, points, width }];
-  return s;
-}
-
-describe('pathTileKeys', () => {
-  it('is empty for tiles no path reaches and set for tiles it does', () => {
-    const s = withPath([[10.5, 10.5], [14.5, 10.5]]);
-    const keys = pathTileKeys(s.map);
-    expect(keys).toHaveLength(s.map.width * s.map.height);
-    expect(keys[10 * s.map.width + 12]).not.toBe('');
-    expect(keys[10 * s.map.width + 12 + 1 * s.map.width]).not.toBe(''); // the soft edge reaches the next row
-    expect(keys[20 * s.map.width + 3]).toBe('');
-    expect(softEdge).toBeGreaterThan(0);
+describe('groundFeatures', () => {
+  it('names every path, plot, region, pad, building and block of trees once, each with a box on the map', () => {
+    const s = createFullVillage(3);
+    const features = groundFeatures(s);
+    const ids = features.map((f) => f.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const p of s.map.paths) expect(ids).toContain(`path:${p.id}`);
+    for (const p of s.plots) expect(ids).toContain(`plot:${p.id}`);
+    for (const b of s.buildings) expect(ids).toContain(`building:${b.id}`);
+    expect(ids.filter((id) => id.startsWith('region:'))).toHaveLength(2);
+    expect(ids.some((id) => id.startsWith('trees:'))).toBe(true);
+    for (const f of features) {
+      expect(f.box.maxX).toBeGreaterThanOrEqual(f.box.minX);
+      expect(f.box.maxY).toBeGreaterThanOrEqual(f.box.minY);
+    }
   });
 
-  it('changes where a path moved and stays put elsewhere', () => {
-    const a = pathTileKeys(withPath([[10.5, 10.5], [14.5, 10.5]]).map);
-    const b = pathTileKeys(withPath([[10.5, 10.5], [14.5, 10.9]]).map);
-    const W = 36;
-    expect(a[10 * W + 13]).not.toBe(b[10 * W + 13]);
-    expect(a[20 * W + 3]).toBe(b[20 * W + 3]);
-  });
-});
-
-describe('groundSignature', () => {
-  it('changes when a path bends a little, even if it covers the same tiles', () => {
-    const a = withPath([[10.5, 10.5], [14.5, 10.5]]);
-    const b = withPath([[10.5, 10.5], [14.5, 10.6]]);
-    expect(groundSignature(a, 'summer')).not.toBe(groundSignature(b, 'summer'));
-    expect(groundSignature(a, 'summer')).toBe(groundSignature(a, 'summer'));
+  it('keeps the same hash for the same state and changes a path hash when the path bends a little', () => {
+    const a = createInitialState(2);
+    const b = createInitialState(2);
+    expect(groundFeatures(a)).toEqual(groundFeatures(b));
+    const { width } = balance.paths;
+    expect(pathKey([[1, 1], [4, 1]])).not.toBe(pathKey([[1, 1], [4, 1.01]]));
+    expect(pathKey([[1, 1], [4, 1]])).toBe(pathKey([[1, 1], [4, 1.0001]]));
+    expect(width).toBeGreaterThan(0);
   });
 });
