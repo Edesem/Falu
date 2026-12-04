@@ -1,9 +1,11 @@
 import { JOBS, type WorkJob } from '../sim/state';
 import { JOB_COLORS, JOB_LABELS } from './labels';
 import { useGame } from './useGame';
+import { useUi } from './uiState';
 
 export function JobBoard() {
   const game = useGame();
+  const { notify } = useUi();
   const { villagers } = game.state;
   const count = (j: string) => villagers.filter((v) => v.job === j).length;
   return (
@@ -24,13 +26,13 @@ export function JobBoard() {
                   <>
                     <button
                       aria-label={`Remove ${JOB_LABELS[job].toLowerCase()}`}
-                      onClick={() => game.dispatch({ type: 'changeJobCount', job: job as WorkJob, delta: -1 })}
+                      onClick={() => notify(game.dispatch({ type: 'changeJobCount', job: job as WorkJob, delta: -1 }))}
                     >
                       −
                     </button>
                     <button
                       aria-label={`Add ${JOB_LABELS[job].toLowerCase()}`}
-                      onClick={() => game.dispatch({ type: 'changeJobCount', job: job as WorkJob, delta: 1 })}
+                      onClick={() => notify(game.dispatch({ type: 'changeJobCount', job: job as WorkJob, delta: 1 }))}
                     >
                       +
                     </button>
