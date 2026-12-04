@@ -1,6 +1,6 @@
 import balance from './balance.json';
 import { BUILDING_SPECS, type BuildingKind } from './map';
-import { gatherable, type GameNode, type NodeKind } from './nodes';
+import { gatherable, loadFrom, type GameNode, type NodeKind } from './nodes';
 import type { GameState, WorkJob } from './state';
 
 /** Jobs that work the nodes around their building instead of producing from nothing. */
@@ -32,12 +32,15 @@ export function nodesInReach(state: GameState, job: WorkJob): GameNode[] {
  */
 export function drawFromNodes(state: GameState, job: WorkJob, want: number, apply: boolean): number {
   let left = want;
+  let extra = 0;
   for (const n of nodesInReach(state, job)) {
     if (left <= 1e-9) break;
-    const take = Math.min(n.amount, left);
-    left -= take;
+    const take = loadFrom(n, left);
+    // A tree's last scrap comes with the load rather than being stranded.
+    extra += Math.max(0, take - left);
+    left = Math.max(0, left - take);
     if (apply) n.amount -= take;
   }
   if (apply) state.nodes = state.nodes.filter((n) => !(n.kind === 'outcrop' && n.amount <= 1e-9));
-  return want - left;
+  return want - left + extra;
 }

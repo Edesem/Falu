@@ -1,5 +1,5 @@
 import { applyCommand } from './commands';
-import { gatherable, generateNodes, harvestNode, isStump, regrowForests } from './nodes';
+import { gatherable, generateNodes, harvestNode, isStump, loadFrom, regrowForests } from './nodes';
 import { placeStreet, storageCap } from './building';
 import { hints } from './hints';
 import { deserialize, serialize } from './save';
@@ -251,6 +251,38 @@ describe('forest regrowth', () => {
     cut.amount = 0;
     regrowForests(s);
     expect(cut.amount).toBeCloseTo(perDay);
+  });
+
+  it('lets a few scraps of tree count for nothing: only real stock makes forest that speeds a clearing up', () => {
+    const s = createFullVillage(1);
+    const [cut, ...rest] = trees(s);
+    const next = rest.find((o) => Math.hypot(o.x - cut.x, o.y - cut.y) <= N.spreadRadius)!;
+    for (const t of rest) t.amount = 0;
+    cut.amount = 0;
+    next.amount = N.minHarvest; // one cuttable survivor
+    regrowForests(s);
+    expect(cut.amount).toBeCloseTo(perDay * N.loneStumpFactor);
+    next.amount = N.matureStock;
+    cut.amount = 0;
+    regrowForests(s);
+    expect(cut.amount).toBeCloseTo(perDay);
+  });
+
+  it('takes the whole remnant when a cut would leave less than one load', () => {
+    expect(loadFrom({ id: 1, kind: 'tree', x: 0, y: 0, amount: 1.4 }, 0.9)).toBeCloseTo(1.4);
+    expect(loadFrom({ id: 1, kind: 'tree', x: 0, y: 0, amount: 5 }, 4)).toBeCloseTo(4);
+    expect(loadFrom({ id: 1, kind: 'tree', x: 0, y: 0, amount: 2 }, 4)).toBe(2);
+    expect(loadFrom({ id: 1, kind: 'stone', x: 0, y: 0, amount: 1.4 }, 0.9)).toBeCloseTo(0.9);
+  });
+
+  it('never strands a sliver when woodcutters or orders cut a tree', () => {
+    const s = createFullVillage(1);
+    const t = trees(s)[0];
+    t.amount = 1.4;
+    s.resources.wood = 0;
+    const got = harvestNode(s, t.id, loadFrom(t, 0.9));
+    expect(got).toBeCloseTo(1.4);
+    expect(t.amount).toBe(0);
   });
 
   it('keeps a lone stump slow for the whole climb, not just the first night', () => {

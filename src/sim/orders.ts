@@ -2,7 +2,7 @@ import balance from './balance.json';
 import { calendarOf } from './calendar';
 import { storageCap } from './building';
 import { JOB_SPECS, canWork, hasRoomFor as jobHasRoom } from './jobs';
-import { NODE_YIELD, bearsBerries, gatherable, harvestNode, isStump, type GameNode, type NodeKind } from './nodes';
+import { NODE_YIELD, bearsBerries, gatherable, harvestNode, isStump, loadFrom, type GameNode, type NodeKind } from './nodes';
 import { fullName } from './names';
 import { noteBuilt } from './unlocks';
 import { addLog, ageGroupOf, familyOf, type GameState, type Resources, type Task, type Villager } from './state';
@@ -133,7 +133,7 @@ function gather(s: GameState, v: Villager, t: Extract<Task, { type: 'gather' }>)
       t.trip = 0;
     }
     if (!hasRoomFor(s, t.kind)) return finish(s, v, 'finds the stores full');
-    const load = Math.min(O.gather[t.kind].carry, node.amount);
+    const load = loadFrom(node, O.gather[t.kind].carry);
     const { total } = tripTimes(s, v, t.kind, node.x, node.y, load);
     const need = (1 - t.trip) * total;
     worked = true;
@@ -185,7 +185,7 @@ export function dailyGathering(s: GameState): Partial<Resources> {
     if (t?.type !== 'gather') continue;
     const node = nodeOf(s, t.nodeId);
     if (!node || !gatherable(s, node) || !hasRoomFor(s, t.kind)) continue;
-    const load = Math.min(O.gather[t.kind].carry, node.amount);
+    const load = loadFrom(node, O.gather[t.kind].carry);
     const { total } = tripTimes(s, v, t.kind, node.x, node.y, load);
     const r = NODE_YIELD[t.kind];
     out[r] = (out[r] ?? 0) + load / total;

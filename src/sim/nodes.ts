@@ -176,8 +176,17 @@ export function isStump(n: GameNode): boolean {
 }
 
 /**
- * Forests grow back slowly: every tree below full stock gains stock each night. Beside forest, meaning trees you could cut (within
- * `spreadRadius`), it takes `regrowYears` to fill up, so the forest spreads back onto its clearings; with none near,
+ * What one trip or day's work takes from a node: up to `want`, but a tree whose leftover would be under one load
+ * (`minHarvest`) is taken whole, so no unreachable sliver is stranded on it.
+ */
+export function loadFrom(n: GameNode, want: number): number {
+  const take = Math.min(n.amount, want);
+  return n.kind === 'tree' && n.amount - take > 0 && n.amount - take < N.tree.minHarvest ? n.amount : take;
+}
+
+/**
+ * Forests grow back slowly: every tree below full stock gains stock each night. Beside forest, meaning trees holding at least `matureStock`
+ * (within `spreadRadius`), it takes `regrowYears` to fill up, so the forest spreads back onto its clearings; with none near,
  * `1 / loneStumpFactor` times as long. Run once a day.
  */
 export function regrowForests(state: Pick<GameState, 'nodes'>): void {
@@ -185,7 +194,7 @@ export function regrowForests(state: Pick<GameState, 'nodes'>): void {
   const perDay = T.amount / (T.regrowYears * 4 * balance.daysPerSeason);
   const reach = Math.ceil(T.spreadRadius);
   const grown = new Set<string>();
-  for (const n of state.nodes) if (n.kind === 'tree' && n.amount >= T.minHarvest) grown.add(`${n.x},${n.y}`);
+  for (const n of state.nodes) if (n.kind === 'tree' && n.amount >= T.matureStock) grown.add(`${n.x},${n.y}`);
   const hasGrownNear = (n: GameNode) => {
     for (let dy = -reach; dy <= reach; dy++)
       for (let dx = -reach; dx <= reach; dx++)

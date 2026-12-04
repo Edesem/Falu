@@ -134,6 +134,20 @@ describe('a tree that is growing back', () => {
   });
 });
 
+describe('the top bar forecast', () => {
+  it('counts a tree that regrows past one load overnight, as the real day will', () => {
+    const { s, who } = setup();
+    const tree = addNode(s, who, 'tree', 3, 400);
+    order(s, who, tree.id);
+    tree.amount = balance.nodes.tree.minHarvest - 1e-4;
+    const before = tree.amount;
+    expect(dailyDelta(s).wood).toBeGreaterThan(0);
+    expect(tree.amount).toBe(before); // forecasting leaves the real forest alone
+    advanceDay(s);
+    expect(s.gathered.wood ?? 0).toBeGreaterThan(0);
+  });
+});
+
 describe('when a node runs out', () => {
   it('moves on to the nearest node of the same kind, then goes idle when none is near', () => {
     const { s, who } = setup();
