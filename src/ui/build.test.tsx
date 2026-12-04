@@ -16,7 +16,7 @@ import * as building from '../sim/building';
 
 vi.mock('../sim/building', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../sim/building')>();
-  return { ...actual, hasSpot: vi.fn(actual.hasSpot) };
+  return { ...actual, hasSpots: vi.fn(actual.hasSpots) };
 });
 
 afterEach(cleanup);
@@ -66,7 +66,7 @@ describe('BuildMenu', () => {
 
   it('asks where there is room only when the store changes, not on every render', () => {
     const store = renderWith(<BuildMenu />);
-    const spy = vi.mocked(building.hasSpot);
+    const spy = vi.mocked(building.hasSpots);
     spy.mockClear();
     act(() => {
       store.dispatch({ type: 'setFeast', amount: 0 });
