@@ -4,7 +4,7 @@ Dec 3, 2026 · Levente Zoltán · updated Dec 4, 2026 (slower days, hands-on ear
 
 ## Overview
 
-Falu is a cozy village builder set in 1800s Transylvania. You grow a small village over many years by managing wood, food and people, getting ready for each season's festival, and choosing what kind of village you want to be. It's easy to learn, with enough to manage to keep you thinking, and there's no single right way to play.
+Falu is a cozy village builder set in 1800s Transylvania. You grow a small village over many years by managing wood, stone, food and people, getting ready for each season's festival, and choosing what kind of village you want to be. It's easy to learn, with enough to manage to keep you thinking, and there's no single right way to play.
 
 **Design pillars**
 
@@ -93,7 +93,7 @@ Each node shows how much is left when you click it. Gathering by hand is slow, s
 
 The game starts bare:
 
-- **One house and one family of three:** a father, his wife and their adult son. No other buildings, no fields, no job board.
+- **One house and one family of three:** a father, his wife and their adult son. No other buildings, no fields, no job board. The house stands on a short street with a few empty plots, so the first new house has somewhere to go.
 - A small store of food and wood, enough to get started but not enough for winter.
 - Everything is gathered by hand: trees for wood, stones for stone, bushes for food. In the early game, food comes only from berry bushes; hunting and crops come later.
 - The first goals are clear and gentle: gather enough for a second building, and get food and wood stored before the first winter.
@@ -104,10 +104,10 @@ Buildings unlock from what your villagers have actually done. Gather enough of s
 
 | Done by hand | Unlocks | Lets you |
 | --- | --- | --- |
-| Chop enough wood (for example 50) | **Woodcutter's shack** | Assign someone as a woodcutter, who then cuts nearby trees on their own |
+| Chop enough wood (for example 50) | **Woodcutter's hut** | Assign someone as a woodcutter, who then cuts nearby trees on their own |
 | Gather enough stone (for example 30) | **Stone quarry** on a rock outcrop | Assign someone as a miner. Outcrops are large but still finite |
 | Pick enough berries (for example 40) | **Gatherer's hut** (later: hunter's lodge, fields) | Assign a gatherer who picks nearby bushes |
-| Build the first new house | **More house plots**, storehouse | Grow the village and welcome newcomers |
+| Build the first new house | **New streets**, storehouse | Grow the village and welcome newcomers |
 
 The numbers are starting points to tune in playtests and live in `balance.json`. Unlocking never takes something away: you can still order anyone to gather by hand. Once a job building exists, the job board (see Villagers and jobs) appears for that job, so the routine work moves off your hands as the village grows.
 
@@ -131,9 +131,9 @@ You manage six basic resources and your people. That's enough to make choices ma
 ### Villagers and jobs
 
 - **Early on there is no job board:** you give each villager orders by hand (see Giving orders).
-- Once a job building exists (woodcutter's shack, quarry, gatherer's hut…), it has job slots, and the job board shows how many people are on each job; tap + or − and villagers move themselves.
+- Once a job building exists (woodcutter's hut, quarry, gatherer's hut…), it has job slots, and the job board shows how many people are on each job; tap + or − and villagers move themselves.
 - You can always step in: click any villager to give them a direct order, or drag them to a specific job. A direct order takes them off their job until it is done.
-- **Villagers get better with practice.** A woodcutter of ten years works faster than a beginner, so moving your best potter to the fields is a real decision.
+- **Villagers get better with practice.** A woodcutter of a few seasons works faster than a beginner, so moving your best potter to the fields is a real decision.
 - **Life stages:** kids do small jobs (geese, garden), adults do the main work, and elders teach. An elder next to a young worker helps them learn faster.
 
 ### Seasons
@@ -141,7 +141,7 @@ You manage six basic resources and your people. That's enough to make choices ma
 - **Spring:** plant, build, cut wood, break stone.
 - **Summer:** grow, harvest grain, pick berries, build.
 - **Autumn:** big harvests, the last berries, grape picking, storing food and wood for winter.
-- **Winter:** no farm work. Villagers gather at the spinning house (*fonó*) for crafts, stories and courtship. Winter is when crafts get made and romances start.
+- **Winter:** no farm work and no berries, but wood and stone can still be gathered by hand (slower in the snow). Villagers gather at the spinning house (*fonó*) for crafts, stories and courtship. Winter is when crafts get made and romances start.
 
 The question that runs the whole game is gentle: **do we have enough food and wood for winter?**
 
@@ -355,14 +355,14 @@ Phase 0: the hands-on rework (Dec 2026)
 - [ ] Stone as a resource and finite stone nodes on the map
 - [ ] Berry bushes as the early food source
 - [ ] The bare start: one house, father, wife and adult son
-- [ ] Learn-by-doing unlocks: woodcutter's shack, quarry, gatherer's hut, then the job board
+- [ ] Learn-by-doing unlocks: woodcutter's hut, quarry, gatherer's hut, then the job board
 
 Phase 1: one village that lives through a year
 
 - [ ] One region (Kalotaszeg or Mezőség), one long house plot, terrain from noise
 - [ ] House builder from parts: walls, roof, porch, gate
 - [ ] One peg-doll villager painted from a costume data file
-- [ ] Job board with wood and food; seasons cycling
+- [ ] Job board with wood and food; seasons cycling (the job board now arrives with job buildings, see Phase 0)
 
 Phase 2: make it feel like Falu
 
