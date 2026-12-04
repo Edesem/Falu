@@ -1,10 +1,11 @@
 import { pointInObb } from '../sim/geom';
+import { addBuilding, buildingObb } from '../sim/building';
 import balance from '../sim/balance.json';
 import { calendarOf } from '../sim/calendar';
 import { distanceToRegion, inRegion } from '../sim/world';
 import { createFullVillage } from '../sim/state';
 import { DAY_START_HOUR } from './daylight';
-import { homeOf, workplaceOf, villagerPosition } from './positions';
+import { homeOf, workplaceOf, villagerPosition, yardPoint } from './positions';
 
 describe('villager positions', () => {
   const s = createFullVillage();
@@ -85,5 +86,51 @@ describe('fishers', () => {
         expect(distanceToRegion(s.map, 'pond', x, y)).toBeLessThan(0.6);
       }
     }
+  });
+});
+
+describe('standing places in a turned building', () => {
+  const turns = [0.6, Math.PI / 2 + 0.3, -2.2];
+
+  it('builders stand inside the rotated box of the site, each in their own spot', () => {
+    for (const rot of turns) {
+      const s = createFullVillage();
+      const site = addBuilding(s, 'field', { x: 20.3, y: 21.1, rot });
+      const crew = s.villagers.filter((v) => v.age >= 16).slice(0, 5);
+      crew.forEach((v) => (v.job = 'builder'));
+      const spots = crew.map((v) => workplaceOf(s, v));
+      for (const [x, y] of spots) expect(pointInObb([x, y], buildingObb(site))).toBe(true);
+      expect(new Set(spots.map((p) => p.join(','))).size).toBe(crew.length);
+    }
+  });
+
+  it('a villager ordered to build stands inside the rotated site', () => {
+    const s = createFullVillage();
+    const site = addBuilding(s, 'field', { x: 20.3, y: 21.1, rot: 0.6 });
+    for (const v of s.villagers.slice(0, 8)) {
+      v.task = { type: 'build', buildingId: site.id } as never;
+      const [x, y] = villagerPosition(s, v, 0.3);
+      expect(pointInObb([x, y], buildingObb(site))).toBe(true);
+    }
+  });
+
+  it('farmers work inside a turned field', () => {
+    const s = createFullVillage();
+    const field = s.buildings.find((b) => b.kind === 'field')!;
+    field.rot = 1.1;
+    const [x, y] = workplaceOf(s, s.villagers.find((v) => v.job === 'farmer')!);
+    expect(pointInObb([x, y], buildingObb(field))).toBe(true);
+  });
+
+  it('the yard beside a turned house lies in its box and turns with it', () => {
+    const s = createFullVillage();
+    const house = s.buildings.find((b) => b.kind === 'house')!;
+    house.rot = 0.9;
+    const [x, y] = yardPoint(house);
+    expect(pointInObb([x, y], buildingObb(house))).toBe(true);
+    house.rot = 0.9 + Math.PI;
+    const [ox, oy] = yardPoint(house);
+    expect(ox - house.x).toBeCloseTo(-(x - house.x));
+    expect(oy - house.y).toBeCloseTo(-(y - house.y));
   });
 });
