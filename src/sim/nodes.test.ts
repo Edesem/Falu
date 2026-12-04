@@ -3,7 +3,8 @@ import { generateNodes, harvestNode } from './nodes';
 import { placeStreet, storageCap } from './building';
 import { hints } from './hints';
 import { deserialize, serialize } from './save';
-import { createFullVillage, RESOURCES } from './state';
+import balance from './balance.json';
+import { createFullVillage, createInitialState, RESOURCES, type GameState } from './state';
 import { tileAt } from './map';
 import { unlockAll } from './unlocks';
 import { GOODS } from './market';
@@ -168,5 +169,43 @@ describe('review fixes', () => {
 
   it('the first hint tells that houses need stone', () => {
     expect(hints(createFullVillage()).some((h) => h.includes('stone'))).toBe(true);
+  });
+});
+
+describe('random scatter of stones and bushes', () => {
+  const seeds = Array.from({ length: 30 }, (_, i) => i + 1);
+  const villages = seeds.map((seed) => createInitialState(seed));
+  const countOf = (st: GameState, kind: string) => st.nodes.filter((n) => n.kind === kind).length;
+
+  it('gives some maps many more stones and bushes than others', () => {
+    const stones = villages.map((v) => countOf(v, 'stone'));
+    const bushes = villages.map((v) => countOf(v, 'bush'));
+    expect(Math.max(...stones)).toBeGreaterThan(Math.min(...stones) * 1.5);
+    expect(Math.max(...bushes)).toBeGreaterThan(Math.min(...bushes) * 1.3);
+  });
+
+  it('always leaves berries enough for the lean first year, but not a glut', () => {
+    const need = 2.5 * 3 * balance.daysPerSeason;
+    for (const v of villages) {
+      const berries = v.nodes.filter((n) => n.kind === 'bush').reduce((t, n) => t + n.amount, 0);
+      expect(berries).toBeGreaterThanOrEqual(need);
+      expect(berries).toBeLessThan(need * 1.8);
+    }
+  });
+
+  it('always grows a berry thicket close to home, so the lean first year is not down to luck', () => {
+    for (const v of villages) {
+      const home = v.buildings.find((b) => b.kind === 'house')!;
+      const near = v.nodes.filter((n) => n.kind === 'bush' && Math.hypot(n.x - home.x, n.y - home.y) <= 6);
+      expect(near.length).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it('keeps stones and bushes in clumps, never one alone', () => {
+    for (const v of villages)
+      for (const kind of ['stone', 'bush']) {
+        const list = v.nodes.filter((n) => n.kind === kind);
+        for (const n of list) expect(list.some((o) => o !== n && Math.hypot(o.x - n.x, o.y - n.y) <= 3)).toBe(true);
+      }
   });
 });

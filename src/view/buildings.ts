@@ -7,6 +7,7 @@ import { field } from './crops';
 import { box, cyl, geo, mat, part } from './materials';
 import { houseVariety } from './houseVariety';
 import { hash2 } from './noise';
+import { terrainHeight } from '../sim/terrain';
 
 const WOOD = '#6b4a2e';
 const DARK_WOOD = '#4a3220';
@@ -465,7 +466,8 @@ export function buildingKey(b: Building, look: BuildingLook): string {
 
 export function buildingModel(s: GameState, b: Building, look: BuildingLook): THREE.Group {
   const g = new THREE.Group();
-  g.position.set(b.x + b.w / 2, 0, b.y + b.h / 2);
+  // Builders level the ground under the footprint, so the building stands at its centre's height.
+  g.position.set(b.x + b.w / 2, terrainHeight(s.map, b.x + b.w / 2, b.y + b.h / 2), b.y + b.h / 2);
   g.userData = { buildingId: b.id };
   const fill = b.done ? 1 : Math.min(1, b.progress / b.required);
   const patch = b.kind === 'field' || b.kind === 'reedBed' || b.kind === 'clayPit' || b.kind === 'green';
@@ -517,11 +519,13 @@ export function plotFences(s: GameState): THREE.Group {
     q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), sg.alongX ? 0 : Math.PI / 2);
     for (let k = 0; k < 3; k++) {
       const o = -0.5 + k * 0.5;
-      m.compose(new THREE.Vector3(sg.x + (sg.alongX ? o : 0), 0.1, sg.z + (sg.alongX ? 0 : o)), q, one);
+      const px = sg.x + (sg.alongX ? o : 0);
+      const pz = sg.z + (sg.alongX ? 0 : o);
+      m.compose(new THREE.Vector3(px, terrainHeight(s.map, px, pz) + 0.1, pz), q, one);
       posts.setMatrixAt(i * 3 + k, m);
     }
     for (let k = 0; k < 2; k++) {
-      m.compose(new THREE.Vector3(sg.x, 0.07 + k * 0.08, sg.z), q, one);
+      m.compose(new THREE.Vector3(sg.x, terrainHeight(s.map, sg.x, sg.z) + 0.07 + k * 0.08, sg.z), q, one);
       rails.setMatrixAt(i * 2 + k, m);
     }
   });

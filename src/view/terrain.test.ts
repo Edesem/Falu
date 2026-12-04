@@ -1,0 +1,146 @@
+// @vitest-environment jsdom
+import * as THREE from 'three';
+import { createInitialState } from '../sim/state';
+import { terrainHeight } from '../sim/terrain';
+import { addBuilding, freeSpots } from '../sim/building';
+import { buildGroundMesh, groundTileAt, seat, updateGroundHeights } from './terrain';
+import { buildSurroundings } from './ground';
+import { buildPond } from './nature';
+import { buildingModel } from './buildings';
+
+// jsdom has no 2D canvas: the textures fall back to plain ones.
+beforeAll(() => {
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+});
+
+/** A map with real hills: the hilliest of the first few seeds. */
+function hillyState() {
+  let best = createInitialState(1);
+  let most = 0;
+  for (let seed = 1; seed <= 8; seed++) {
+    const s = createInitialState(seed);
+    const relief = Math.max(...s.map.heights!) - Math.min(...s.map.heights!);
+    if (relief > most) [best, most] = [s, relief];
+  }
+  return best;
+}
+
+describe('the playable ground', () => {
+  const s = hillyState();
+  const ground = buildGroundMesh(s.map, new THREE.Texture());
+
+  it('rises and falls with the map’s heights', () => {
+    const pos = ground.geometry.attributes.position as THREE.BufferAttribute;
+    let span = 0;
+    for (let i = 0; i < pos.count; i++) {
+      expect(pos.getY(i)).toBeCloseTo(terrainHeight(s.map, pos.getX(i), pos.getZ(i)), 5);
+      span = Math.max(span, Math.abs(pos.getY(i) - pos.getY(0)));
+    }
+    expect(span).toBeGreaterThan(0.3);
+  });
+
+  it('covers the whole map', () => {
+    ground.geometry.computeBoundingBox();
+    const box = ground.geometry.boundingBox!;
+    expect([box.min.x, box.min.z, box.max.x, box.max.z]).toEqual([0, 0, s.map.width, s.map.height]);
+  });
+
+  it('follows a building site levelled after it was built', () => {
+    const [x, y] = freeSpots(s, 'field')[0];
+    addBuilding(s, 'field', x, y);
+    updateGroundHeights(ground, s.map);
+    const pos = ground.geometry.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < pos.count; i++) expect(pos.getY(i)).toBeCloseTo(terrainHeight(s.map, pos.getX(i), pos.getZ(i)), 5);
+  });
+});
+
+describe('pointing at the ground', () => {
+  const s = hillyState();
+  const ground = buildGroundMesh(s.map, new THREE.Texture());
+  ground.updateMatrixWorld(true);
+
+  it('finds the tile where a slanted ray meets the slope, not where it would meet flat ground', () => {
+    // The highest tile centre, seen at a low angle from the south.
+    let at = { x: 0, z: 0, y: -Infinity };
+    for (let z = 2; z < s.map.height - 2; z++)
+      for (let x = 2; x < s.map.width - 2; x++) {
+        const y = terrainHeight(s.map, x + 0.5, z + 0.5);
+        if (y > at.y) at = { x: x + 0.5, z: z + 0.5, y };
+      }
+    const target = new THREE.Vector3(at.x, at.y, at.z);
+    const eye = new THREE.Vector3(at.x, at.y + 3, at.z + 9);
+    const ray = new THREE.Raycaster(eye, target.clone().sub(eye).normalize());
+    expect(groundTileAt(ray, ground, s.map)).toEqual([Math.floor(at.x), Math.floor(at.z)]);
+  });
+
+  it('finds nothing off the map', () => {
+    const ray = new THREE.Raycaster(new THREE.Vector3(-5, 10, -5), new THREE.Vector3(0, -1, 0));
+    expect(groundTileAt(ray, ground, s.map)).toBeNull();
+  });
+});
+
+describe('seating things on the ground', () => {
+  it('stands an object on the land under it', () => {
+    const s = hillyState();
+    const o = new THREE.Object3D();
+    o.position.set(5.3, 0, 21.7);
+    seat(s.map, o);
+    expect(o.position.y).toBeCloseTo(terrainHeight(s.map, 5.3, 21.7));
+    seat(s.map, o, 0.1);
+    expect(o.position.y).toBeCloseTo(terrainHeight(s.map, 5.3, 21.7) + 0.1);
+  });
+});
+
+describe('the hills around the map', () => {
+  it('follow the land outside and stay under the playable ground inside', () => {
+    const s = hillyState();
+    const { hills } = buildSurroundings(s.map);
+    const pos = hills.geometry.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < pos.count; i += 37) {
+      const x = pos.getX(i);
+      const z = pos.getZ(i);
+      const inside = x > 0 && z > 0 && x < s.map.width && z < s.map.height;
+      if (inside) expect(pos.getY(i)).toBeLessThan(terrainHeight(s.map, x, z));
+      else expect(pos.getY(i)).toBeCloseTo(terrainHeight(s.map, x, z), 5);
+    }
+  });
+});
+
+describe('the lake', () => {
+  it('lies at the water level over the map’s own pond tiles', () => {
+    for (const seed of [1, 2, 3]) {
+      const s = createInitialState(seed);
+      const pond = buildPond(s.map);
+      pond.group.updateMatrixWorld(true);
+      const water = pond.group.getObjectByName('water')!;
+      const p = water.getWorldPosition(new THREE.Vector3());
+      expect(p.y).toBeGreaterThanOrEqual(s.map.waterLevel!);
+      expect(p.y).toBeLessThan(s.map.waterLevel! + 0.05);
+      const isPond = (x: number, z: number) => s.map.tiles[Math.floor(z) * s.map.width + Math.floor(x)]?.terrain === 'pond';
+      // The water spreads over every pond tile, and every lily pad floats on one.
+      const box = new THREE.Box3().setFromObject(water);
+      s.map.tiles.forEach((t, i) => {
+        if (t.terrain !== 'pond') return;
+        expect(box.containsPoint(new THREE.Vector3((i % s.map.width) + 0.5, box.min.y, Math.floor(i / s.map.width) + 0.5))).toBe(true);
+      });
+      for (const pad of pond.group.getObjectByName('pads')!.children) {
+        const at = pad.getWorldPosition(new THREE.Vector3());
+        expect(isPond(at.x, at.z)).toBe(true);
+      }
+      // The jetty starts on dry land beside the water.
+      const jetty = pond.group.getObjectByName('jetty')!.getWorldPosition(new THREE.Vector3());
+      expect(isPond(jetty.x, jetty.z)).toBe(false);
+    }
+  });
+});
+
+describe('buildings on rolling land', () => {
+  it('stand on their levelled site', () => {
+    const s = hillyState();
+    const [x, y] = freeSpots(s, 'field')[0];
+    const b = addBuilding(s, 'field', x, y, { done: true });
+    const g = buildingModel(s, b, { season: 'summer', inhabited: false, festive: false });
+    expect(g.position.y).toBeCloseTo(terrainHeight(s.map, x + 1.5, y + 1.5));
+    expect(g.position.y).toBeCloseTo(terrainHeight(s.map, x, y));
+  });
+});

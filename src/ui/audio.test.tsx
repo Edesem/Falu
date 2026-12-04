@@ -48,7 +48,7 @@ describe('game sounds', () => {
     const { audio, log } = recorder();
     const store = renderWith(<SoundsProbe />, audio);
     unlockAll(store.state);
-    act(() => void store.dispatch({ type: 'placeStreet', x: 20, y: 3 }));
+    act(() => void store.dispatch({ type: 'placeStreet', x: 24, y: 17 }));
     expect(log.played).toEqual(['placed']);
   });
 

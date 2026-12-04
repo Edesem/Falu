@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Season } from '../sim/calendar';
 import type { GameState } from '../sim/state';
 import { swayMaterial } from './crops';
-import { outerHeight } from './ground';
+import { terrainHeight } from '../sim/terrain';
 import { hillColor, meadowColor } from './groundColor';
 import { geo } from './materials';
 import { fbm, hash2 } from './noise';
@@ -61,11 +61,11 @@ export function buildGrass(s: GameState, season: Season): THREE.Group {
   spots.forEach(([x, z, r], i) => {
     const h = winter ? 0.07 + r * 0.05 : 0.06 + r * 0.08 + fbm(x * 0.5, z * 0.5, 2, 48) * 0.05;
     q.setFromEuler(e.set((r - 0.5) * 0.3, r * 6.28, 0));
-    m.compose(v.set(x, Math.max(0, outerHeight(x, z, width, height)), z), q, sc.set(h * 0.9, h, h * 0.9));
+    m.compose(v.set(x, terrainHeight(s.map, x, z), z), q, sc.set(h * 0.9, h, h * 0.9));
     inst.setMatrixAt(i, m);
     if (winter) c.setRGB(0.62, 0.55, 0.4, THREE.SRGBColorSpace);
     else {
-      const [cr, cg, cb] = x < 0 || z < 0 || x > width || z > height ? hillColor(x, z, outerHeight(x, z, width, height), season, width, height) : meadowColor(x, z, season);
+      const [cr, cg, cb] = x < 0 || z < 0 || x > width || z > height ? hillColor(x, z, terrainHeight(s.map, x, z), season, width, height) : meadowColor(x, z, season);
       c.setRGB(cr, cg, cb, THREE.SRGBColorSpace);
     }
     inst.setColorAt(i, c);

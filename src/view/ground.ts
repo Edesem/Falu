@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import type { Season } from '../sim/calendar';
+import type { GameMap } from '../sim/map';
 import type { GameState } from '../sim/state';
+import { terrainHeight } from '../sim/terrain';
 import { hillColor, meadowColor, mix, rgb, type RGB } from './groundColor';
 import { dirtyTileBox } from './dirtyBox';
 import { fbm, hash2, noise2 } from './noise';
@@ -342,17 +344,6 @@ function streetDir(s: GameState, x: number, y: number): 'h' | 'v' {
   return h ? 'h' : 'v';
 }
 
-/** Height of the land around the playable map: flat inside, rolling hills outside. */
-export function outerHeight(x: number, z: number, width: number, height: number): number {
-  const dx = Math.max(0, -x, x - width);
-  const dz = Math.max(0, -z, z - height);
-  const dist = Math.hypot(dx, dz);
-  if (dist <= 0) return -0.02;
-  const ramp = Math.min(1, dist / 14);
-  const hills = fbm(x * 0.05, z * 0.05, 4, 11);
-  return ramp * ramp * (1 + hills * 7) + dist * 0.06 - 0.02;
-}
-
 /** Value noise that repeats every `period` units, for seamless tiling textures. */
 function tileNoise(x: number, y: number, period: number, seed: number): number {
   const xi = Math.floor(x);
@@ -412,12 +403,13 @@ function grainTexture(): { texture: THREE.CanvasTexture; mean: number } {
   return { texture, mean: mean || 1 };
 }
 
-/** The hills ringing the village and the far Carpathian ridges. */
-export function buildSurroundings(width: number, height: number): {
+/** The hills ringing the village, as high as the map's seed made them, and the far Carpathian ridges. */
+export function buildSurroundings(map: GameMap): {
   hills: THREE.Mesh;
   mountains: THREE.Mesh;
   recolor: (season: Season) => void;
 } {
+  const { width, height } = map;
   const pad = 60;
   const geo = new THREE.PlaneGeometry(width + pad * 2, height + pad * 2, 300, 280);
   geo.rotateX(-Math.PI / 2);
@@ -425,7 +417,11 @@ export function buildSurroundings(width: number, height: number): {
   const pos = geo.attributes.position as THREE.BufferAttribute;
   const uv = geo.attributes.uv as THREE.BufferAttribute;
   for (let i = 0; i < pos.count; i++) {
-    pos.setY(i, outerHeight(pos.getX(i), pos.getZ(i), width, height));
+    const x = pos.getX(i);
+    const z = pos.getZ(i);
+    // Inside the map the playable ground covers it: keep it just underneath.
+    const inside = x > 0 && z > 0 && x < width && z < height;
+    pos.setY(i, terrainHeight(map, x, z) - (inside ? 0.05 : 0));
     // World-space UVs: the grain texture repeats every two units.
     uv.setXY(i, pos.getX(i) / 2, pos.getZ(i) / 2);
   }

@@ -1,8 +1,11 @@
 import balance from './balance.json';
+import start from './start.json';
 import { calendarOf } from './calendar';
 import { storageCap } from './building';
 import type { GameMap } from './map';
+import { createPerlin, fractalNoise } from './perlin';
 import { createRng } from './rng';
+import { inClearing } from './terrain';
 import type { GameState, Resource } from './state';
 
 export type NodeKind = 'tree' | 'stone' | 'bush' | 'outcrop';
@@ -19,6 +22,8 @@ export interface GameNode {
 }
 
 const N = balance.nodes;
+/** The first house plot of a new game, where the founding family lives. */
+const HOME = [start.layout.firstPlotX, start.layout.street.y - 1];
 
 /** What each kind of node yields. */
 export const NODE_YIELD: Record<NodeKind, Resource> = { tree: 'wood', stone: 'stone', bush: 'food', outcrop: 'stone' };
@@ -27,6 +32,30 @@ function isOpenMeadow(map: GameMap, x: number, y: number): boolean {
   if (x < 0 || y < 0 || x >= map.width || y >= map.height) return false;
   const t = map.tiles[y * map.width + x];
   return t.terrain === 'meadow' && !t.street && t.plotId === undefined && t.buildingId === undefined;
+}
+
+/**
+ * Picks `count` free tiles where `score` is highest, in clumps: a pick with no other pick within `clumpRadius` tiles
+ * is swapped for the next best tile until none is left alone (or the tiles run out).
+ */
+function scatter(map: GameMap, free: (x: number, y: number) => boolean, count: number, score: (x: number, y: number) => number): [number, number][] {
+  const ranked: { x: number; y: number; v: number }[] = [];
+  for (let y = 0; y < map.height; y++) for (let x = 0; x < map.width; x++) if (free(x, y)) ranked.push({ x, y, v: score(x, y) });
+  ranked.sort((a, b) => b.v - a.v || a.y - b.y || a.x - b.x);
+  let picks = ranked.slice(0, count);
+  let next = count;
+  const alone = (p: { x: number; y: number }) => !picks.some((o) => o !== p && Math.hypot(o.x - p.x, o.y - p.y) <= N.clumpRadius);
+  for (let round = 0; round < 50; round++) {
+    const lonely = picks.filter(alone);
+    if (!lonely.length) break;
+    picks = picks.filter((p) => !lonely.includes(p));
+    while (picks.length < count && next < ranked.length) picks.push(ranked[next++]);
+    if (next >= ranked.length) {
+      picks = picks.filter(alone).length ? picks.filter((p) => !alone(p)) : picks;
+      break;
+    }
+  }
+  return picks.map((p) => [p.x, p.y]);
 }
 
 /** Lays out the map's trees, stones and bushes from the seed alone. */
@@ -45,17 +74,13 @@ export function generateNodes(map: GameMap, seed: number): GameNode[] {
     if (t.terrain === 'forest') add('tree', i % map.width, Math.floor(i / map.width), N.tree.amount);
   });
 
-  for (let c = 0; c < N.stone.clusters; c++) {
-    const cx = Math.floor(rng() * map.width);
-    const cy = Math.floor(rng() * map.height);
-    const [lo, hi] = N.stone.perCluster;
-    const count = lo + Math.floor(rng() * (hi - lo + 1));
-    for (let k = 0; k < count; k++) {
-      const x = cx + Math.round((rng() * 2 - 1) * N.stone.spread);
-      const y = cy + Math.round((rng() * 2 - 1) * N.stone.spread);
-      if (free(x, y)) add('stone', x, y, rng() < N.stone.boulderChance ? N.stone.boulder : N.stone.small);
-    }
-  }
+  // Stones and bushes gather where a Perlin field of their own peaks, so each map has its own stony patches and thickets.
+  const randCount = ([lo, hi]: number[]) => lo + Math.floor(rng() * (hi - lo + 1));
+  const stoneCount = randCount(N.stone.count);
+  const rockNoise = createPerlin(seed ^ 0x570e);
+  // The village clearing is cleared ground: no loose stones in the way of plots and streets.
+  const stoneSpots = scatter(map, (x, y) => free(x, y) && !inClearing(x, y), stoneCount, (x, y) => fractalNoise(rockNoise, x * N.stone.scale, y * N.stone.scale, 3) + (rng() - 0.5) * N.stone.jitter);
+  for (const [x, y] of stoneSpots) add('stone', x, y, rng() < N.stone.boulderChance ? N.stone.boulder : N.stone.small);
 
   // Berry bushes grow in thickets, mostly where the meadow meets the forest.
   const nearForest = (x: number, y: number) => {
@@ -68,25 +93,20 @@ export function generateNodes(map: GameMap, seed: number): GameNode[] {
       }
     return false;
   };
-  const meadow: [number, number][] = [];
-  map.tiles.forEach((_, i) => {
-    const x = i % map.width;
-    const y = Math.floor(i / map.width);
-    if (isOpenMeadow(map, x, y)) meadow.push([x, y]);
-  });
-  const edge = meadow.filter(([x, y]) => nearForest(x, y));
-  for (let c = 0; c < N.bush.clusters; c++) {
-    const pool = edge.length && rng() < N.bush.edgeChance ? edge : meadow;
-    if (!pool.length) break;
-    const [cx, cy] = pool[Math.floor(rng() * pool.length)];
-    const [lo, hi] = N.bush.perCluster;
-    const count = lo + Math.floor(rng() * (hi - lo + 1));
-    for (let k = 0; k < count; k++) {
-      const x = cx + Math.round((rng() * 2 - 1) * N.bush.spread);
-      const y = cy + Math.round((rng() * 2 - 1) * N.bush.spread);
-      if (free(x, y)) add('bush', x, y, N.bush.amount);
-    }
-  }
+  const bushCount = randCount(N.bush.count);
+  const thicket = createPerlin(seed ^ 0xb005);
+  const bushSpots = scatter(
+    map,
+    free,
+    bushCount,
+    (x, y) =>
+      fractalNoise(thicket, x * N.bush.scale, y * N.bush.scale, 3) +
+      (nearForest(x, y) ? N.bush.edgeBonus : 0) +
+      // A thicket always grows near home, so the lean first year does not come down to luck.
+      N.bush.homeBonus * Math.max(0, 1 - Math.hypot(x - HOME[0], y - HOME[1]) / N.bush.homeReach) +
+      (rng() - 0.5) * N.bush.jitter,
+  );
+  for (const [x, y] of bushSpots) add('bush', x, y, N.bush.amount);
   addOutcrops(map, seed, nodes);
   return nodes;
 }

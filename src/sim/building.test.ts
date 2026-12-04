@@ -1,5 +1,6 @@
 import { applyCommand } from './commands';
 import {
+  addBuilding,
   buildingCost,
   constructionStage,
   freeSpots,
@@ -9,7 +10,8 @@ import {
   placeStreet,
 } from './building';
 import { tileAt } from './map';
-import { createFullVillage, type GameState } from './state';
+import { createFullVillage, createInitialState, type GameState } from './state';
+import { vertexHeight } from './terrain';
 import { advanceDay } from './tick';
 import { unlockAll } from './unlocks';
 
@@ -84,15 +86,15 @@ describe('placing buildings', () => {
     const s = rich();
     expect(freeSpots(s, 'reedBed').length).toBeGreaterThan(0);
     expect(freeSpots(s, 'clayPit').length).toBeGreaterThan(0);
-    expect(placementProblem(s, 'reedBed', 15, 22)).toMatch(/pond/);
-    expect(placementProblem(s, 'clayPit', 15, 22)).toMatch(/clay/);
-    expect(placementProblem(s, 'woodcutterHut', 20, 22)).toMatch(/forest/);
+    expect(placementProblem(s, 'reedBed', 21, 17)).toMatch(/pond/);
+    expect(placementProblem(s, 'clayPit', 21, 17)).toMatch(/clay/);
+    expect(placementProblem(s, 'woodcutterHut', 21, 17)).toMatch(/forest/);
     for (const [x, y] of freeSpots(s, 'clayPit')) expect(tileAt(s.map, x, y)!.terrain).toBe('clay');
   });
 
   it('the village green must be next to the street', () => {
     const s = rich();
-    expect(placementProblem(s, 'green', 20, 22)).toMatch(/street/);
+    expect(placementProblem(s, 'green', 21, 17)).toMatch(/street/);
     const [x, y] = streetEnd(s);
     expect(placementProblem(s, 'green', x - 1, y + 1)).toBeNull();
   });
@@ -192,5 +194,73 @@ describe('storage', () => {
     s.resources.wood = 799;
     advanceDay(s);
     expect(s.resources.wood).toBe(800);
+  });
+});
+
+describe('building on uneven ground', () => {
+  const corners = (s: GameState, x: number, y: number, w: number, h: number) => {
+    const out: number[] = [];
+    for (let cy = y; cy <= y + h; cy++) for (let cx = x; cx <= x + w; cx++) out.push(vertexHeight(s.map, cx, cy));
+    return out;
+  };
+  /** The free spot for `kind` whose ground slopes the most. */
+  function steepestSpot(s: GameState, kind: 'field' | 'reedBed'): [number, number] {
+    const [w, h] = kind === 'field' ? [3, 3] : [2, 2];
+    let best: [number, number] = [0, 0];
+    let most = -1;
+    for (const [x, y] of freeSpots(s, kind)) {
+      // Away from the lake for fields, whose shore corners stay at the water's level.
+      let wet = false;
+      for (let ty = y - 1; ty <= y + h; ty++) for (let tx = x - 1; tx <= x + w; tx++) if (tileAt(s.map, tx, ty)?.terrain === 'pond') wet = true;
+      if (wet && kind === 'field') continue;
+      const c = corners(s, x, y, w, h);
+      const relief = Math.max(...c) - Math.min(...c);
+      if (relief > most) [best, most] = [[x, y], relief];
+    }
+    return best;
+  }
+
+  it('levels the ground under a new building', () => {
+    const s = rich();
+    const [x, y] = steepestSpot(s, 'field');
+    const before = corners(s, x, y, 3, 3);
+    expect(Math.max(...before) - Math.min(...before)).toBeGreaterThan(0.05);
+    addBuilding(s, 'field', x, y);
+    const after = corners(s, x, y, 3, 3);
+    expect(Math.max(...after) - Math.min(...after)).toBeLessThan(1e-9);
+  });
+
+  it('never lifts the lake shore above the water when levelling beside it', () => {
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const s = createInitialState(seed);
+      unlockAll(s);
+      const [x, y] = steepestSpot(s, 'reedBed');
+      addBuilding(s, 'reedBed', x, y);
+      for (let vy = y; vy <= y + 2; vy++)
+        for (let vx = x; vx <= x + 2; vx++) {
+          const wet = [[vx - 1, vy - 1], [vx, vy - 1], [vx - 1, vy], [vx, vy]].some(([tx, ty]) => tileAt(s.map, tx, ty)?.terrain === 'pond');
+          if (wet) expect(vertexHeight(s.map, vx, vy)).toBeLessThanOrEqual(s.map.waterLevel! + 1e-9);
+        }
+    }
+  });
+});
+
+describe('levelling beside another building', () => {
+  it('keeps a standing neighbour level, and levels the new site to meet it', () => {
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const s = createInitialState(seed);
+      unlockAll(s);
+      // Two fields side by side, outside the level clearing.
+      const pair = freeSpots(s, 'field').find(([x, y]) => x + 6 <= s.map.width && placementProblem(s, 'field', x + 3, y) === null && (x + 6 < 7 || x > 27 || y + 3 < 9 || y > 19));
+      if (!pair) continue;
+      const [x, y] = pair;
+      addBuilding(s, 'field', x, y);
+      addBuilding(s, 'field', x + 3, y);
+      for (const fx of [x, x + 3]) {
+        const c: number[] = [];
+        for (let cy = y; cy <= y + 3; cy++) for (let cx = fx; cx <= fx + 3; cx++) c.push(vertexHeight(s.map, cx, cy));
+        expect(Math.max(...c) - Math.min(...c)).toBeLessThan(1e-9);
+      }
+    }
   });
 });

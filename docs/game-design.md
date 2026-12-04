@@ -68,6 +68,18 @@ The day loop is where you make small, personal decisions about each villager. Th
 - **Seasons feel distinct and memorable**, with their own work, look, music and events, and enough time in each one to plan, build and get something done before winter.
 - **Life still moves.** People age one year per in-game year. Adults age one year per in-game year, but children grow up three years per year (`childYearsPerYear`), so a newborn comes of age after about 5 years (10 hours) and the starting children within about 2 to 4 hours. Marriages and births stay per season. Speeds are 1×, 3× and 10× (`speedFactors`, keys 1–3); the game saves itself every day.
 
+### The land
+
+Every new game grows its own map from its seed, all from Perlin noise (`src/sim/terrain.ts`, numbers in `balance.json` under `map`):
+
+- **Forest cover** ranges from an open plain with a single copse to thick woods covering almost half the map. Woods grow where a noise field peaks and lean towards the map's edges. There is always enough forest for a woodcutter.
+- **The lake** sits in a different place on every map, at its own size and with a ragged, noise-shaped shore, preferring low ground. A strip of meadow always runs along the shore, so there is room for a reed bed.
+- **The clay pit** also moves, grows and changes shape, always with room for a 2×2 pit.
+- **The land rises and falls.** Some maps are gentle, others hilly. The lake lies in a hollow with its shore at the water's level, and builders level the ground under each new building.
+- **The village clearing** (where the starting street and plots go) is always open, level meadow with no loose stones.
+- **Stones and berry bushes** gather in clumps where their own noise fields peak, and how many there are changes from map to map. Bushes always hold enough berries for the lean first year (see Open questions).
+- **The hills around the map** are generated too, higher on some maps than others, with woods thickest behind the map's forested edges.
+
 ### Gathering from the land
 
 The map holds things to gather, each with a finite amount:
@@ -338,7 +350,7 @@ These are 19th–20th century descriptions and vary by village. Treat this as a 
 ### Open questions
 
 - **Life pace with 2-hour years:** decided for now: children grow up 3 years per year (see Time). Revisit after playtests.
-- **The first winter with only berries:** bushes fruit in summer and autumn, so the first spring is lean. Playtest setting for now: a picker brings in about 3 food a day, and the map's ~35 bushes (11 berries each) hold roughly 1.7× what a family of three eats from summer to the end of winter, so they can just about fill the winter store with sensible play (spring needs the starting food). How much starting food does the family get, and does the first winter need hunting or a small garden to be survivable without being trivial?
+- **The first winter with only berries:** bushes fruit in summer and autumn, so the first spring is lean. Playtest setting for now: a picker brings in about 3 food a day, and a map's 22–35 bushes (11 berries each, `nodes.bush.count`) hold roughly 1.1–1.7× what a family of three eats from summer to the end of winter, so they can just about fill the winter store with sensible play (spring needs the starting food). How much starting food does the family get, and does the first winter need hunting or a small garden to be survivable without being trivial?
 - **Do quarries run out?** Loose stones are finite for good. Quarry outcrops are large (400 stone) but finite, three per map, and used-up ones vanish; if a long game runs out of stone, should new outcrops appear, or stone come only from trade?
 - **Festivals and markets in a one-family start:** decided for now: both wait until the village has two families (`festival.minFamilies`, `market.minFamilies` in `balance.json`); before that there is no harvest festival (and no "no festival" notice) and no market day. Revisit if the middle game feels empty without them.
 - **Era:** Decided: around 1800, no year shown. No serfdom or landlord demands: they would fight the cozy feel and the focus on building. If the middle game needs more goals later, add optional orders from a manor house or market town (for example, deliver 200 wood by autumn for coins and a favour).
@@ -362,7 +374,8 @@ Phase 0: the hands-on rework (Dec 2026)
 
 Phase 1: one village that lives through a year
 
-- [ ] One region (Kalotaszeg or Mezőség), one long house plot, terrain from noise
+- [ ] One region (Kalotaszeg or Mezőség), one long house plot
+- [x] Terrain from noise: random forest cover, lake, clay pit, stones, bushes, elevation and surrounding hills from each game's seed (region presets still to come)
 - [ ] House builder from parts: walls, roof, porch, gate
 - [ ] One peg-doll villager painted from a costume data file
 - [ ] Job board with wood and food; seasons cycling (the job board now arrives with job buildings, see Phase 0)

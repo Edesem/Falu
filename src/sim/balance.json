@@ -132,18 +132,65 @@
   "map": {
     "width": 36,
     "height": 26,
-    "forestEdge": 6,
+    "clearing": {
+      "x": 7,
+      "y": 9,
+      "w": 21,
+      "h": 11
+    },
+    "forest": {
+      "minCover": 0.02,
+      "maxCover": 0.45,
+      "minTiles": 14,
+      "scale": 0.16,
+      "edgeBias": 0.35
+    },
     "pond": {
-      "x": 28,
-      "y": 5,
-      "rx": 3.5,
-      "ry": 2.5
+      "radius": [
+        1.6,
+        4.2
+      ],
+      "stretch": [
+        0.6,
+        1.7
+      ],
+      "wobble": 0.35,
+      "minTiles": 6,
+      "depth": 0.25,
+      "candidates": 6,
+      "rimNoise": 0.45,
+      "shoreWidth": 2
     },
     "clay": {
-      "x": 29,
-      "y": 19,
-      "w": 4,
-      "h": 4
+      "radius": [
+        1.3,
+        2.7
+      ],
+      "stretch": [
+        0.7,
+        1.4
+      ],
+      "wobble": 0.4,
+      "rimNoise": 0.45,
+      "rimWidth": 1
+    },
+    "terrain": {
+      "rise": [
+        0.6,
+        2.6
+      ],
+      "scale": 0.11,
+      "clearingBlend": 4,
+      "outerHills": [
+        0.4,
+        1.8
+      ],
+      "outer": {
+        "reach": 14,
+        "hillHeight": 7,
+        "slope": 0.06,
+        "noiseScale": 0.05
+      }
     },
     "plotDepth": 3
   },
@@ -388,12 +435,12 @@
   },
   "nodes": {
     "stone": {
-      "clusters": 7,
-      "perCluster": [
-        3,
-        6
+      "count": [
+        12,
+        40
       ],
-      "spread": 2,
+      "scale": 0.22,
+      "jitter": 0.35,
       "small": 15,
       "boulder": 60,
       "boulderChance": 0.2
@@ -402,19 +449,22 @@
       "amount": 30
     },
     "bush": {
-      "clusters": 13,
-      "perCluster": [
-        4,
-        6
+      "count": [
+        22,
+        35
       ],
-      "spread": 2,
-      "edgeChance": 0.8,
+      "scale": 0.2,
+      "jitter": 0.35,
+      "edgeBonus": 0.6,
+      "homeBonus": 1.6,
+      "homeReach": 6,
       "amount": 11
     },
     "outcrop": {
       "count": 3,
       "amount": 400
-    }
+    },
+    "clumpRadius": 3
   },
   "orders": {
     "walkTilesPerDay": 40,

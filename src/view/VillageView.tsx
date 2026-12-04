@@ -20,6 +20,8 @@ import { buildSurroundings, groundSignature, LOOKS, paintGround, skyTexture } fr
 import { hash2 } from './noise';
 import { buildGrass } from './grass';
 import { buildPond, buildRocks, buildTrees } from './nature';
+import { buildGroundMesh, groundTileAt, seat, updateGroundHeights } from './terrain';
+import { terrainHeight } from '../sim/terrain';
 import { pick, type Picked } from './picking';
 import { bushKey, bushLaden, bushModel } from './bushes';
 import { outcropKey, outcropModel, stoneKey, stoneModel } from './stones';
@@ -251,14 +253,11 @@ export function VillageView() {
     const groundTex = new THREE.CanvasTexture(groundCanvas);
     groundTex.colorSpace = THREE.SRGBColorSpace;
     groundTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshStandardMaterial({ map: groundTex, roughness: 1 }));
-    ground.rotation.x = -Math.PI / 2;
-    ground.position.set(width / 2, 0, height / 2);
-    ground.receiveShadow = true;
-    ground.name = 'ground';
-    const surroundings = buildSurroundings(width, height);
+    const map = store.state.map;
+    const ground = buildGroundMesh(map, groundTex);
+    const surroundings = buildSurroundings(map);
     const trees = buildTrees(store.state);
-    const pond = buildPond();
+    const pond = buildPond(map);
     const smoke = new Smoke();
     const weather = new Weather(width, height);
     const birds = new Birds(centre.x, centre.z);
@@ -337,6 +336,11 @@ export function VillageView() {
         groundSig = sig;
         paintGround(groundCanvas, s, now);
         groundTex.needsUpdate = true;
+        // A new building may have levelled its site: the ground and everything standing on it follow.
+        updateGroundHeights(ground, s.map);
+        trees.reseat(s.map);
+        for (const { obj } of stoneMeshes.values()) seat(s.map, obj);
+        for (const { obj } of bushMeshes.values()) seat(s.map, obj);
         scene.remove(fences, grass);
         disposeInstances(fences);
         disposeInstances(grass);
@@ -397,6 +401,7 @@ export function VillageView() {
         if (old?.key === key) continue;
         if (old) stones.remove(old.obj);
         const obj = n.kind === 'outcrop' ? outcropModel(n) : stoneModel(n);
+        seat(s.map, obj);
         stones.add(obj);
         stoneMeshes.set(n.id, { key, obj });
       }
@@ -416,6 +421,7 @@ export function VillageView() {
         if (old?.key === key) continue;
         if (old) bushes.remove(old.obj);
         const obj = bushModel(n, bushLaden(s.day, n));
+        seat(s.map, obj);
         bushes.add(obj);
         bushMeshes.set(n.id, { key, obj });
       }
@@ -464,17 +470,11 @@ export function VillageView() {
 
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
-    const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     function tileUnder(e: PointerEvent): [number, number] | null {
       const r = renderer.domElement.getBoundingClientRect();
       pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
       raycaster.setFromCamera(pointer, camera);
-      const hit = new THREE.Vector3();
-      if (!raycaster.ray.intersectPlane(groundPlane, hit)) return null;
-      const x = Math.floor(hit.x);
-      const y = Math.floor(hit.z);
-      if (x < 0 || y < 0 || x >= width || y >= height) return null;
-      return [x, y];
+      return groundTileAt(raycaster, ground, store.state.map);
     }
 
     let painting = false;
@@ -506,7 +506,11 @@ export function VillageView() {
       const [w, h] = toolSize(tool);
       hover.visible = true;
       hover.scale.set(w, 1, h);
-      hover.position.set(tile[0] + w / 2, 0.04, tile[1] + h / 2);
+      hover.position.set(tile[0] + w / 2, 0, tile[1] + h / 2);
+      // Stand the preview on the highest corner of the footprint so no slope hides it.
+      let top = -Infinity;
+      for (const [cx, cz] of [[0, 0], [w, 0], [0, h], [w, h]]) top = Math.max(top, terrainHeight(store.state.map, tile[0] + cx, tile[1] + cz));
+      hover.position.y = top + 0.04;
       const blocked = toolProblem(store.state, tool, tile[0], tile[1]);
       (hoverFill.material as THREE.MeshBasicMaterial).color.set(blocked ? '#e0473a' : '#4fd34f');
       (hoverEdge.material as THREE.LineBasicMaterial).color.set(blocked ? '#ff6a5a' : '#8dff8d');
@@ -612,11 +616,11 @@ export function VillageView() {
           const a = (i / s.villagers.length) * Math.PI * 2 + t / 4;
           x = green.x + green.w / 2 + Math.cos(a) * 0.9;
           z = green.y + green.h / 2 + Math.sin(a) * 0.9;
-          g.position.y = Math.abs(Math.sin(t * 5 + i)) * 0.08;
-        } else g.position.y = 0;
+        }
         const jitter = green ? 0 : ((v.id * 97) % 7) / 20 - 0.15;
         g.position.x = x + jitter;
         g.position.z = z - jitter;
+        seat(s.map, g, green ? Math.abs(Math.sin(t * 5 + i)) * 0.08 : 0);
         animatePerson(g, g.position.x, g.position.z, t, !!green);
       });
 
@@ -631,7 +635,7 @@ export function VillageView() {
         }
         if (m) {
           m.visible = idle;
-          if (g) m.position.set(g.position.x, 0.62 + Math.sin(t * 3 + v.id) * 0.03, g.position.z);
+          if (g) m.position.set(g.position.x, g.position.y + 0.62 + Math.sin(t * 3 + v.id) * 0.03, g.position.z);
           m.rotation.y = t * 2;
         }
       }
@@ -654,7 +658,7 @@ export function VillageView() {
       selectRing.visible = !!target;
       if (target) {
         const pulse = 1 + Math.sin(t * 4) * 0.06;
-        selectRing.position.set(target.position.x, 0.03, target.position.z);
+        selectRing.position.set(target.position.x, target.position.y + 0.03, target.position.z);
         selectRing.scale.setScalar(ringSize * pulse);
       }
       for (const b of badges) b.position.y = Math.sin(t * 2.5) * 0.05;
@@ -683,7 +687,7 @@ export function VillageView() {
       const before = controls.target.clone();
       controls.target.x = THREE.MathUtils.clamp(controls.target.x, 0, width);
       controls.target.z = THREE.MathUtils.clamp(controls.target.z, 0, height);
-      controls.target.y = 0;
+      controls.target.y = terrainHeight(s.map, controls.target.x, controls.target.z);
       // Clamping moves the camera with its target, so the view slides along the edge instead of tilting.
       camera.position.add(controls.target.clone().sub(before));
       controls.update();
