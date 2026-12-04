@@ -181,6 +181,8 @@ export interface FonoState {
   youngAttendance: number;
   /** Ids of villagers who got engaged this winter after meeting at the fonó. */
   metThere: number[];
+  /** Who told the tale on the first evening of the winter, for the spring summary. */
+  tellerId?: number;
 }
 
 export function emptyFono(): FonoState {

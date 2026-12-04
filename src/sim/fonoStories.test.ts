@@ -49,7 +49,7 @@ describe('fonó stories in the chronicle', () => {
     expect(first).toHaveLength(1);
     evening(s);
     evening(s);
-    expect(chronicle(s).filter((t) => /first evening/i.test(t))).toHaveLength(1);
+    expect(chronicle(s).filter((t) => /for the winter/i.test(t))).toHaveLength(1);
   });
 
   it('tell nothing without a fonó, or when it is cold', () => {
@@ -90,6 +90,31 @@ describe('fonó stories in the chronicle', () => {
 });
 
 describe('fonó in the season summary', () => {
+  it('names the teller of the first evening, who really went, and not an elder who stayed away', () => {
+    const s = village(1);
+    const elder = s.villagers.find((v) => v.age >= 15)!;
+    elder.age = 90;
+    elder.job = 'woodcutter'; // busy through the winter...
+    elder.spouseId = 9999; // ...and married, so no young single either
+    evening(s);
+    for (let d = 1; d < balance.daysPerSeason; d++) evening(s);
+    s.day = balance.daysPerSeason * 4;
+    startSeason(s);
+    const first = chronicle(s).find((t) => /for the winter/i.test(t))!;
+    expect(first).not.toContain(elder.name);
+    expect(s.summary!.fono).not.toContain(elder.name);
+  });
+
+  it('gives whole numbers for the average, and works for a single regular', () => {
+    const s = village(1);
+    s.fono = { warm: true, evenings: 30, attendance: 30, youngAttendance: 0, metThere: [] };
+    s.day = balance.daysPerSeason * 4;
+    startSeason(s);
+    expect(s.summary!.fono).toMatch(/\b1 came on an average night/);
+    expect(s.summary!.fono).not.toMatch(/\.\d/);
+  });
+
+
   it('spring tells how the winter evenings went', () => {
     const s = village(1);
     for (let d = 0; d < balance.daysPerSeason; d++) evening(s);

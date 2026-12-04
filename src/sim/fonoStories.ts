@@ -25,6 +25,7 @@ function material(state: GameState, culture: Culture): { tale: string; song: str
 export function firstEveningStory(state: GameState, going: Villager[]): string | undefined {
   if (!going.length) return undefined;
   const teller = [...going].sort((a, b) => b.age - a.age || a.id - b.id)[0];
+  state.fono.tellerId = teller.id; // the spring summary names the same teller
   const culture = state.families.find((f) => f.id === teller.familyId)?.culture ?? 'hungarian';
   return fill(pick(state, stories.first), { teller: fullName(state, teller), ...material(state, culture) });
 }
@@ -40,12 +41,11 @@ export function fonoSummary(state: GameState): string | undefined {
   if (evenings === 0) return undefined;
   const S = stories.summary;
   if (attendance === 0) return S.quiet;
-  const parts = [fill(S.evenings, { evenings, average: (attendance / evenings).toFixed(1) })];
-  const elder = state.villagers.filter((v) => v.age >= 15).sort((a, b) => b.age - a.age || a.id - b.id)[0];
-  if (elder) {
-    const culture = state.families.find((f) => f.id === elder.familyId)?.culture ?? 'hungarian';
-    parts.push(fill(S.told, { teller: fullName(state, elder), ...material(state, culture) }));
-  }
+  const parts = [fill(S.evenings, { evenings, average: Math.max(1, Math.round(attendance / evenings)) })];
+  // The teller is whoever opened the winter, if they are still with us; otherwise only the singing is told.
+  const teller = state.villagers.find((v) => v.id === state.fono.tellerId);
+  const culture = (teller && state.families.find((f) => f.id === teller.familyId)?.culture) || state.identity || 'hungarian';
+  parts.push(fill(teller ? S.told : S.sung, { teller: teller ? fullName(state, teller) : '', ...material(state, culture) }));
   const couples = metThere.length / 2;
   if (couples >= 1) parts.push(couples === 1 ? S.couples.one : fill(S.couples.many, { count: couples }));
   return parts.join(' ');

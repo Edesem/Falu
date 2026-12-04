@@ -1,8 +1,8 @@
 {
   "first": [
-    "The first evening at the fonó: {teller} told {tale} while the spindles hummed.",
-    "The first evening at the fonó: the young people sang {song} and the wheels kept time.",
-    "The first evening at the fonó: {teller} began {tale}, and the whole room fell quiet."
+    "The fonó opened its doors for the winter: {teller} told {tale} while the spindles hummed.",
+    "The fonó opened its doors for the winter: the young people sang {song} and the wheels kept time.",
+    "The fonó opened its doors for the winter: {teller} began {tale}, and the whole room fell quiet."
   ],
   "met": [
     "{woman} and {man} first caught each other’s eye at the fonó, and now they are courting.",
@@ -10,24 +10,57 @@
     "{woman} and {man} sat side by side at the fonó all winter long, and now they are courting."
   ],
   "summary": {
-    "evenings": "The fonó saw {evenings} evenings this winter, with {average} people a night on average.",
+    "evenings": "The fonó saw {evenings} evenings this winter; {average} came on an average night.",
     "told": "{teller} told {tale}, and {song} was sung again and again.",
     "couples": {
       "one": "One couple met there.",
       "many": "{count} couples met there."
     },
-    "quiet": "The fonó stayed quiet this winter."
+    "quiet": "The fonó stayed quiet this winter.",
+    "sung": "{song} was sung again and again."
   },
   "tales": {
-    "hungarian": ["the ballad of Kelemen the Mason", "the tale of the prince and the golden apples", "the story of the Fairy Ilona"],
-    "romanian": ["the ballad of Miorița, the little ewe", "the tale of Greuceanu and the dragon", "the story of Youth Without Age"],
-    "saxon": ["the tale of the Pied Piper", "the story of the mountain spirit and the miner", "the tale of the golden cradle"],
-    "roma": ["the tale of the wandering fiddler", "the story of the moon who lost her way", "the tale of the seven brothers and the fire"]
+    "hungarian": [
+      "the ballad of Kelemen the Mason",
+      "the tale of the prince and the golden apples",
+      "the story of the Fairy Ilona"
+    ],
+    "romanian": [
+      "the ballad of Miorița, the little ewe",
+      "the tale of Greuceanu and the dragon",
+      "the story of Youth Without Age"
+    ],
+    "saxon": [
+      "the tale of the Pied Piper",
+      "the story of the mountain spirit and the miner",
+      "the tale of the golden cradle"
+    ],
+    "roma": [
+      "the tale of the wandering fiddler",
+      "the story of the moon who lost her way",
+      "the tale of the seven brothers and the fire"
+    ]
   },
   "songs": {
-    "hungarian": ["a lament from the Kalotaszeg hills", "a wedding round from the Mezőség", "a shepherd’s song"],
-    "romanian": ["a doina of the old shepherds", "a colind for the winter nights", "a wedding song from the valley"],
-    "saxon": ["an old Saxon choral", "a spinning song from the Burzenland", "a harvest round"],
-    "roma": ["a slow lament for the road", "a quick dance tune on the fiddle", "a song of the open fire"]
+    "hungarian": [
+      "a lament from the Kalotaszeg hills",
+      "a wedding round from the Mezőség",
+      "a shepherd’s song"
+    ],
+    "romanian": [
+      "a doina of the old shepherds",
+      "a colind for the winter nights",
+      "a wedding song from the valley"
+    ],
+    "saxon": [
+      "an old Saxon choral",
+      "a spinning song from the Burzenland",
+      "a harvest round"
+    ],
+    "roma": [
+      "a slow lament for the road",
+      "a quick dance tune on the fiddle",
+      "a song of the open fire"
+    ]
   }
 }
