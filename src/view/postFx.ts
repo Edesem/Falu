@@ -1,0 +1,240 @@
+import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import type { LookParams } from './postLook';
+import { sunOnScreen } from './postLook';
+
+/*
+ * The screen look, in four passes after the scene is drawn:
+ *   bloom (HDR glow on the brightest parts) → haze (aerial depth, glow and shafts towards the sun)
+ *   → output (ACES tone mapping, sRGB) → grade (warm highlights, violet shadows, saturation, vignette).
+ * Haze works on linear light and needs depth; the grade works on display colours, so it comes last.
+ */
+
+const FULLSCREEN_VERT = /* glsl */ `
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`;
+
+export const HazeShader = {
+  name: 'FaluHaze',
+  uniforms: {
+    tDiffuse: { value: null as THREE.Texture | null },
+    tDepth: { value: null as THREE.Texture | null },
+    cameraNear: { value: 0.1 },
+    cameraFar: { value: 400 },
+    projInv: { value: new THREE.Matrix4() },
+    sunView: { value: new THREE.Vector3(0, 1, 0) },
+    sunUv: { value: new THREE.Vector2(0.5, 0.5) },
+    sunWeight: { value: 0 },
+    hazeColor: { value: new THREE.Color() },
+    sunColor: { value: new THREE.Color() },
+    density: { value: 0 },
+    sunGlow: { value: 0 },
+    rays: { value: 0 },
+  },
+  vertexShader: FULLSCREEN_VERT,
+  fragmentShader: /* glsl */ `
+#include <packing>
+uniform sampler2D tDiffuse;
+uniform sampler2D tDepth;
+uniform float cameraNear;
+uniform float cameraFar;
+uniform mat4 projInv;
+uniform vec3 sunView;
+uniform vec2 sunUv;
+uniform float sunWeight;
+uniform vec3 hazeColor;
+uniform vec3 sunColor;
+uniform float density;
+uniform float sunGlow;
+uniform float rays;
+varying vec2 vUv;
+
+// Haze starts a little in front of the camera so close-ups stay crisp.
+const float HAZE_START = 22.0;
+const int RAY_SAMPLES = 24;
+
+float isSky(vec2 uv) {
+  return step(0.9999, texture2D(tDepth, clamp(uv, 0.0, 1.0)).r);
+}
+
+void main() {
+  vec3 col = texture2D(tDiffuse, vUv).rgb;
+  float depth = texture2D(tDepth, vUv).r;
+  float sky = step(0.9999, depth);
+
+  // View-space position of this pixel, from depth.
+  vec4 clip = vec4(vUv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
+  vec4 view = projInv * clip;
+  vec3 pos = view.xyz / view.w;
+  vec3 ray = normalize(pos);
+  float dist = mix(length(pos), cameraFar, sky);
+
+  // Aerial haze, tinted towards the sun's colour where we look into the light.
+  float facing = max(dot(ray, sunView), 0.0);
+  float glow = pow(facing, 6.0) * sunGlow;
+  float haze = 1.0 - exp(-max(dist - HAZE_START, 0.0) * density);
+  haze *= 1.0 - sky;
+  col = mix(col, mix(hazeColor, sunColor, min(glow, 1.0)), haze * 0.55);
+  // Light scattered towards the eye: strongest in the sky and the far distance.
+  col += sunColor * glow * pow(facing, 10.0) * max(sky, haze) * 0.6;
+
+  // Light shafts: march towards the sun and gather open sky.
+  if (rays > 0.0 && sunWeight > 0.0) {
+    vec2 stride = (sunUv - vUv) / float(RAY_SAMPLES);
+    vec2 uv = vUv;
+    float decay = 1.0;
+    float shafts = 0.0;
+    for (int i = 0; i < RAY_SAMPLES; i++) {
+      uv += stride;
+      shafts += isSky(uv) * decay;
+      decay *= 0.93;
+    }
+    shafts /= float(RAY_SAMPLES);
+    col += sunColor * shafts * rays * sunWeight * (1.0 - sky * 0.5);
+  }
+  gl_FragColor = vec4(col, 1.0);
+}`,
+};
+
+export const GradeShader = {
+  name: 'FaluGrade',
+  uniforms: {
+    tDiffuse: { value: null as THREE.Texture | null },
+    highlight: { value: new THREE.Vector3(1, 1, 1) },
+    shadow: { value: new THREE.Vector3(1, 1, 1) },
+    saturation: { value: 1 },
+    contrast: { value: 1 },
+    vignette: { value: 0 },
+  },
+  vertexShader: FULLSCREEN_VERT,
+  fragmentShader: /* glsl */ `
+uniform sampler2D tDiffuse;
+uniform vec3 highlight;
+uniform vec3 shadow;
+uniform float saturation;
+uniform float contrast;
+uniform float vignette;
+varying vec2 vUv;
+
+void main() {
+  vec3 c = texture2D(tDiffuse, vUv).rgb;
+  float l = dot(c, vec3(0.299, 0.587, 0.114));
+  // Split toning: violet-cool in the darks, amber in the lights.
+  c *= mix(shadow, highlight, smoothstep(0.05, 0.85, l));
+  c = (c - 0.5) * contrast + 0.5;
+  l = dot(c, vec3(0.299, 0.587, 0.114));
+  c = mix(vec3(l), c, saturation);
+  // Soft vignette, a touch stronger at the top and bottom like a painted vista.
+  vec2 d = (vUv - 0.5) * vec2(1.0, 1.15);
+  c *= 1.0 - vignette * smoothstep(0.25, 0.85, dot(d, d) * 2.0);
+  gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
+}`,
+};
+
+type Uniforms = Record<string, THREE.IUniform>;
+
+/** What applyLook writes into: the haze and grade materials and the bloom pass settings. */
+export interface LookTargets {
+  haze: { uniforms: Uniforms };
+  grade: { uniforms: Uniforms };
+  bloom: { strength: number; radius: number; threshold: number };
+}
+
+export interface LookScene {
+  camera: THREE.PerspectiveCamera;
+  /** Unit vector towards the sun, world space. */
+  sunDir: readonly [number, number, number];
+  sunColor: THREE.ColorRepresentation;
+  hazeColor: THREE.ColorRepresentation;
+}
+
+/** Writes a moment's look and the camera's view of the sun into the passes. */
+export function applyLook(t: LookTargets, p: LookParams, s: LookScene): void {
+  const h = t.haze.uniforms;
+  h.cameraNear.value = s.camera.near;
+  h.cameraFar.value = s.camera.far;
+  (h.projInv.value as THREE.Matrix4).copy(s.camera.projectionMatrixInverse);
+  (h.sunView.value as THREE.Vector3).set(...s.sunDir).transformDirection(s.camera.matrixWorldInverse);
+  const sun = sunOnScreen(s.camera, s.sunDir);
+  (h.sunUv.value as THREE.Vector2).set(sun.x, sun.y);
+  h.sunWeight.value = sun.weight;
+  (h.sunColor.value as THREE.Color).set(s.sunColor);
+  (h.hazeColor.value as THREE.Color).set(s.hazeColor);
+  h.density.value = p.haze.density;
+  h.sunGlow.value = p.haze.sunGlow;
+  h.rays.value = p.haze.rays;
+
+  const g = t.grade.uniforms;
+  (g.highlight.value as THREE.Vector3).set(...p.grade.highlight);
+  (g.shadow.value as THREE.Vector3).set(...p.grade.shadow);
+  g.saturation.value = p.grade.saturation;
+  g.contrast.value = p.grade.contrast;
+  g.vignette.value = p.grade.vignette;
+
+  t.bloom.strength = p.bloom.strength;
+  t.bloom.radius = p.bloom.radius;
+  t.bloom.threshold = p.bloom.threshold;
+}
+
+/** Hands the haze pass the depth of the frame the scene was just drawn into. */
+class HazePass extends ShaderPass {
+  constructor() {
+    super(HazeShader);
+  }
+  override render(renderer: THREE.WebGLRenderer, writeBuffer: THREE.WebGLRenderTarget, readBuffer: THREE.WebGLRenderTarget, deltaTime: number, maskActive: boolean) {
+    this.uniforms.tDepth.value = readBuffer.depthTexture;
+    super.render(renderer, writeBuffer, readBuffer, deltaTime, maskActive);
+  }
+}
+
+/** The scene drawn through bloom, haze, tone mapping and the grade. */
+export class PostFx {
+  readonly composer: EffectComposer;
+  private readonly bloom: UnrealBloomPass;
+  private readonly haze: HazePass;
+  private readonly grade: ShaderPass;
+
+  constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera) {
+    // Multisampled HDR target with a depth texture: antialiasing survives, and the haze can read depth.
+    const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
+    target.depthTexture = new THREE.DepthTexture(1, 1);
+    this.composer = new EffectComposer(renderer, target);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.3, 0.6, 0.9);
+    this.haze = new HazePass();
+    this.grade = new ShaderPass(GradeShader);
+    this.composer.addPass(new RenderPass(scene, camera));
+    this.composer.addPass(this.bloom);
+    this.composer.addPass(this.haze);
+    this.composer.addPass(new OutputPass());
+    this.composer.addPass(this.grade);
+  }
+
+  setSize(w: number, h: number, pixelRatio: number): void {
+    this.composer.setPixelRatio(pixelRatio);
+    this.composer.setSize(w, h);
+  }
+
+  update(p: LookParams, s: LookScene): void {
+    applyLook({ haze: this.haze, grade: this.grade, bloom: this.bloom }, p, s);
+  }
+
+  render(): void {
+    this.composer.render();
+  }
+
+  dispose(): void {
+    this.composer.renderTarget1.depthTexture?.dispose();
+    this.composer.renderTarget2.depthTexture?.dispose();
+    this.bloom.dispose();
+    this.haze.dispose();
+    this.grade.dispose();
+    this.composer.dispose();
+  }
+}

@@ -19,6 +19,12 @@ import { removeAt, removeTarget } from './removeTarget';
 import { wind } from './crops';
 import { Birds, Smoke, Weather } from './effects';
 import { celestialLight, daylight, skyColors, timeOfDay } from './daylight';
+import { PostFx } from './postFx';
+import { lookParams } from './postLook';
+import { installShadeTint } from './shadeTint';
+
+// Coloured shade for every lit material; must run before the first material compiles.
+installShadeTint();
 import { buildSurroundings, groundSignature, LOOKS, paintGround, skyTexture } from './ground';
 import { hash2 } from './noise';
 import { buildGrass } from './grass';
@@ -147,6 +153,7 @@ export function VillageView() {
     renderer.shadowMap.type = THREE.PCFShadowMap;
     mount.appendChild(renderer.domElement);
     const scene = new THREE.Scene();
+    let post: PostFx | null = null;
     const pmrem = new THREE.PMREMGenerator(renderer);
     const envs = new Map<Season, THREE.Texture>();
     scene.environmentIntensity = 0.45;
@@ -204,6 +211,7 @@ export function VillageView() {
       // By night the moon takes over the shadow-casting light; both fade out near the horizon.
       const light = celestialLight(d);
       sunDir.set(...light.dir);
+      const lightDir = light.dir;
       sun.position.copy(centre).addScaledVector(sunDir, 30);
       if (light.byMoon) sun.color.copy(moonLight);
       else sun.color.set(look.sun).lerp(duskOrange, d.warmth * 0.75);
@@ -218,6 +226,7 @@ export function VillageView() {
       moon.lookAt(centre);
       (moon.material as THREE.MeshBasicMaterial).opacity = d.night;
       moon.visible = d.night > 0.01;
+      post?.update(lookParams(season, d), { camera, sunDir: lightDir, sunColor: sun.color, hazeColor: sky.fog });
     }
 
     const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 400);
@@ -241,6 +250,7 @@ export function VillageView() {
     window.addEventListener('blur', onBlur);
     controls.screenSpacePanning = false;
     controls.update();
+    post = new PostFx(renderer, scene, camera);
 
     // The painted ground of the map, and the hills and mountains around it.
     const groundCanvas = document.createElement('canvas');
@@ -481,6 +491,7 @@ export function VillageView() {
       const w = mount.clientWidth;
       const h = mount.clientHeight;
       renderer.setSize(w, h);
+      post?.setSize(w, h, renderer.getPixelRatio());
       camera.aspect = w / Math.max(1, h);
       camera.updateProjectionMatrix();
     }
@@ -800,7 +811,7 @@ export function VillageView() {
       // Clamping moves the camera with its target, so the view slides along the edge instead of tilting.
       camera.position.add(controls.target.clone().sub(before));
       controls.update();
-      renderer.render(scene, camera);
+      post?.render();
       raf = requestAnimationFrame(animate);
     };
     animate();
@@ -827,6 +838,7 @@ export function VillageView() {
       (stars.material as THREE.Material).dispose();
       moon.geometry.dispose();
       (moon.material as THREE.Material).dispose();
+      post?.dispose();
       renderer.dispose();
       mount.removeChild(renderer.domElement);
     };
