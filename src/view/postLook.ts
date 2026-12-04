@@ -46,8 +46,8 @@ export function lookParams(season: Season, d: Daylight): LookParams {
       radius: bloom.radius,
       threshold: mix(bloom.threshold, bloom.threshold * 0.6, d.night),
     },
-    // Occlusion shades ambient light, which is there day and night alike.
-    ao: { ...ao },
+    // The AO multiplies the whole frame, lit windows included, so it eases off at night.
+    ao: { ...ao, intensity: ao.intensity * (1 - 0.5 * d.night) },
   };
 }
 

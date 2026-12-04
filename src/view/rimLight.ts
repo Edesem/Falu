@@ -25,13 +25,12 @@ export function installRimLight(): void {
   THREE.ShaderChunk.lights_fragment_end += `
 ${MARK}
 #ifdef FALU_RIM
-// How much the sun (directional light 0) reaches this point: 0 in its shadow. Grass glow uses it too.
+// How much sun reaches this point, 0 in its shadow (grass glow uses it too). three's light loop leaves
+// directLight holding the last directional light, the sun, with its shadow already applied: compare it with
+// the unshadowed sun instead of sampling the shadow map a second time.
 float faluSunLit = 1.0;
-#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
-if ( receiveShadow ) {
-  DirectionalLightShadow faluSunShadow = directionalLightShadows[ 0 ];
-  faluSunLit = getShadow( directionalShadowMap[ 0 ], faluSunShadow.shadowMapSize, faluSunShadow.shadowIntensity, faluSunShadow.shadowBias, faluSunShadow.shadowRadius, vDirectionalShadowCoord[ 0 ] );
-}
+#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )
+faluSunLit = dot(directLight.color, vec3(1.0)) / max(dot(directionalLights[ NUM_DIR_LIGHTS - 1 ].color, vec3(1.0)), 1e-4);
 #endif
 {
   vec3 rimSun = normalize((viewMatrix * vec4(faluRimDir, 0.0)).xyz);

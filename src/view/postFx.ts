@@ -199,24 +199,19 @@ export function applyLook(t: LookTargets, p: LookParams, s: LookScene): void {
  * Returns a function that shows them again.
  */
 export function hideFromAo(scene: THREE.Object3D): () => void {
-  hiddenFromAo.length = 0;
+  const hidden: THREE.Object3D[] = [];
   scene.traverse((o) => {
     if (!o.visible) return;
     const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
     const skip = (x: THREE.Material) => x.transparent || !x.depthWrite || x.userData.noAo === true;
     if ((o as THREE.Sprite).isSprite || (m && (Array.isArray(m) ? m.every(skip) : skip(m)))) {
       o.visible = false;
-      hiddenFromAo.push(o);
+      hidden.push(o);
     }
   });
-  return showHiddenFromAo;
-}
-
-/** Reused every frame, so hiding allocates nothing. */
-const hiddenFromAo: THREE.Object3D[] = [];
-function showHiddenFromAo(): void {
-  for (const o of hiddenFromAo) o.visible = true;
-  hiddenFromAo.length = 0;
+  return () => {
+    for (const o of hidden) o.visible = true;
+  };
 }
 
 /** AO samples per pixel: fewer than three's default of 16, since the denoise pass smooths it anyway. */
@@ -225,6 +220,9 @@ const AO_SAMPLES = 12;
 /**
  * Ground-truth ambient occlusion at half resolution, multiplied straight onto the scene frame. It does not swap
  * buffers, so the haze pass after it still reads the frame the scene (and its depth) was drawn into.
+ * Being a full-frame multiply, it also shades direct light, and pixels of things hidden from its depth pass
+ * (water, smoke, swaying plants) take the occlusion of what lies behind them. Both are slight at the subtle
+ * strengths in looks.ts; lookParams eases it off at night so lit windows keep their glow.
  */
 export class AoPass extends GTAOPass {
   private readonly blendQuad: FullScreenQuad;
@@ -247,9 +245,12 @@ export class AoPass extends GTAOPass {
     const shadows = renderer.shadowMap.autoUpdate;
     renderer.shadowMap.autoUpdate = false;
     const show = hideFromAo(this.scene);
-    super.render(renderer, writeBuffer, readBuffer, deltaTime, maskActive);
-    show();
-    renderer.shadowMap.autoUpdate = shadows;
+    try {
+      super.render(renderer, writeBuffer, readBuffer, deltaTime, maskActive);
+    } finally {
+      show();
+      renderer.shadowMap.autoUpdate = shadows;
+    }
 
     const autoClear = renderer.autoClear;
     renderer.autoClear = false;

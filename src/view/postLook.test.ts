@@ -77,8 +77,16 @@ describe('ambient occlusion look', () => {
     }
   });
 
-  it('passes the season ambient occlusion through for every moment', () => {
+  it('takes reach and thickness from the season, every moment', () => {
     const p = lookParams('winter', daylight(0, 'winter'));
-    expect(p.ao).toEqual(LOOKS.winter.ao);
+    expect(p.ao.radius).toBe(LOOKS.winter.ao.radius);
+    expect(p.ao.thickness).toBe(LOOKS.winter.ao.thickness);
+  });
+
+  it('is gentler at night, since it darkens the whole frame, lit windows included', () => {
+    const day = lookParams('summer', daylight(0.5, 'summer')).ao.intensity;
+    const night = lookParams('summer', daylight(0, 'summer')).ao.intensity;
+    expect(day).toBeCloseTo(LOOKS.summer.ao.intensity);
+    expect(night).toBeLessThan(day * 0.7);
   });
 });

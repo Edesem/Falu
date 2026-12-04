@@ -77,6 +77,20 @@ describe('ambient occlusion pass', () => {
     ao.dispose();
   });
 
+  it('shows hidden objects and turns shadow updates back on even if drawing fails', () => {
+    const sc = new THREE.Scene();
+    const smoke = new THREE.Sprite(new THREE.SpriteMaterial({ depthWrite: false }));
+    sc.add(smoke);
+    const ao = new AoPass(sc, camera);
+    // A renderer that can do nothing: the pass throws as soon as it draws.
+    const broken = { shadowMap: { autoUpdate: true } } as unknown as THREE.WebGLRenderer;
+    const target = new THREE.WebGLRenderTarget(1, 1);
+    expect(() => ao.render(broken, target, target, 0, false)).toThrow();
+    expect(smoke.visible).toBe(true);
+    expect(broken.shadowMap.autoUpdate).toBe(true);
+    ao.dispose();
+  });
+
   it('frees its occlusion material when disposed', () => {
     const ao = new AoPass(scene, camera);
     const spy = vi.spyOn(ao.gtaoMaterial, 'dispose');
@@ -117,5 +131,19 @@ describe('hideFromAo', () => {
     expect(all()).toEqual([false, false, true, false, false, false]);
     restore();
     expect(all()).toEqual([true, true, true, false, true, true]);
+  });
+
+  it('keeps separate lists for overlapping calls, so nothing stays hidden', () => {
+    const a = new THREE.Scene();
+    const b = new THREE.Scene();
+    const sa = new THREE.Sprite();
+    const sb = new THREE.Sprite();
+    a.add(sa);
+    b.add(sb);
+    const showA = hideFromAo(a);
+    const showB = hideFromAo(b);
+    showA();
+    showB();
+    expect([sa.visible, sb.visible]).toEqual([true, true]);
   });
 });
