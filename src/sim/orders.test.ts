@@ -1,8 +1,6 @@
 import balance from './balance.json';
 import { applyCommand } from './commands';
 import { dailyGathering, homePoint, idleVillagers, tripTimes, villageCentre } from './orders';
-import { pathSamples } from './paths';
-import { nearestOnPolyline, polylineLength } from './spline';
 import { deserialize, serialize } from './save';
 import { createFullVillage, type GameState, type Villager } from './state';
 import { isStump, type GameNode, type NodeKind } from './nodes';
@@ -22,27 +20,31 @@ function setup() {
 }
 
 describe('the village centre', () => {
-  it('is the arc-length midpoint of the first path', () => {
+  it('is the mean of the house positions', () => {
     const s = createFullVillage(1);
-    s.map.paths = [{ id: 1, points: [[10, 5], [20, 5]], width: balance.paths.width }];
+    const houses = s.buildings.filter((b) => b.kind === 'house');
+    expect(houses.length).toBeGreaterThan(1);
     const [x, y] = villageCentre(s);
-    expect(x).toBeCloseTo(15, 1);
-    expect(y).toBeCloseTo(5, 1);
+    expect(x).toBeCloseTo(houses.reduce((t, b) => t + b.x, 0) / houses.length, 6);
+    expect(y).toBeCloseTo(houses.reduce((t, b) => t + b.y, 0) / houses.length, 6);
   });
 
-  it('lies on a curved path, as far along it as from its end', () => {
+  it('falls back to the middle of the clearing when there are no houses', () => {
     const s = createFullVillage(1);
-    s.map.paths = [{ id: 1, points: [[10, 5], [12, 9], [20, 10], [24, 6]], width: balance.paths.width }];
-    const line = pathSamples(s.map.paths[0]);
-    const mid = nearestOnPolyline(line, villageCentre(s));
-    expect(mid.dist).toBeLessThan(0.02);
-    expect(mid.t).toBeCloseTo(polylineLength(line) / 2, 1);
+    s.buildings = [];
+    const c = s.map.clearing!;
+    expect(villageCentre(s)).toEqual([c.x + c.w / 2, c.y + c.h / 2]);
   });
 
-  it('falls back to the middle of the map when there is no path', () => {
+  it('does not move when the first path is extended or removed', () => {
     const s = createFullVillage(1);
-    s.map.paths = [];
-    expect(villageCentre(s)).toEqual([s.map.width / 2, s.map.height / 2]);
+    const before = villageCentre(s);
+    const first = s.map.paths[0];
+    const last = first.points[first.points.length - 1];
+    s.map.paths[0] = { ...first, points: [...first.points, [last[0] + 3, last[1] + 3]] };
+    expect(villageCentre(s)).toEqual(before);
+    s.map.paths.shift();
+    expect(villageCentre(s)).toEqual(before);
   });
 });
 
