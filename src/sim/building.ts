@@ -466,13 +466,13 @@ export function planPlot(state: GameState, x: number, y: number): { box: Obb; pa
   if (!best) return { problem: 'Plots must start beside a path' };
   const { path, near } = best;
   const side = (x - near.point[0]) * -near.tangent[1] + (y - near.point[1]) * near.tangent[0] >= 0 ? 1 : -1;
-  let problem: string | null = null;
+  let problem: string | null = 'Plots need free open land beside a path';
   for (const box of plotCandidates(near.point, near.tangent, side, path.width)) {
     problem = plotProblem(state, box, path.id);
     if (problem === null) return { box, pathId: path.id };
     if (problem !== 'Too close to the path') break;
   }
-  return { problem: problem === 'Too close to the path' ? 'Plots need free open land' : problem! };
+  return { problem: problem === 'Too close to the path' ? 'Plots need free open land' : problem };
 }
 
 /** Marks a house plot beside a path; see `planPlot` for where it goes. */

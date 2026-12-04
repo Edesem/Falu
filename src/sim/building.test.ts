@@ -1,3 +1,4 @@
+import balance from './balance.json';
 import { applyCommand } from './commands';
 import {
   addBuilding,
@@ -6,6 +7,7 @@ import {
   hasSpot,
   hasSpots,
   markPlot,
+  planPlot,
   placeBuilding,
   placementProblem,
   plotHousePose,
@@ -278,5 +280,25 @@ describe('hasSpot on a diagonal path', () => {
     const pose = resolvePose(s, 'green', P0.x, P0.y, 0);
     expect(placementProblem(s, 'green', pose)).toBeNull();
     expect(hasSpot(s, 'green')).toBe(true);
+  });
+});
+
+describe('markPlot with no candidates', () => {
+  it('refuses with a reason instead of reporting success', () => {
+    const plot = balance.placement.plot;
+    const was = plot.candidateCount;
+    const s = rich();
+    plot.candidateCount = 0;
+    try {
+      const before = s.plots.length;
+      const p = s.map.paths[0];
+      const [x, y] = p.points[0];
+      const planned = planPlot(s, x, y + 0.5);
+      expect('problem' in planned && typeof planned.problem).toBe('string');
+      expect(markPlot(s, x, y + 0.5)).toEqual(expect.any(String));
+      expect(s.plots.length).toBe(before);
+    } finally {
+      plot.candidateCount = was;
+    }
   });
 });
