@@ -123,12 +123,28 @@ describe('snapping', () => {
     const line = pathSamples(s.map.paths[0]);
     const tangent = nearestOnPolyline(line, [15, 14.8]).tangent;
     const along = Math.atan2(tangent[1], tangent[0]);
-    const off = (near.rot - along) / (Math.PI / 2);
+    const off = (near.rot - along) / deg(15);
     expect(Math.abs(off - Math.round(off))).toBeLessThan(0.01);
+    expect(Math.abs(near.rot - deg(10))).toBeLessThanOrEqual(deg(7.5) + 1e-9);
     const far = snapPose(s, 'field', 15, 6, deg(37));
     expect(far.rot).toBeCloseTo(deg(30));
     expect(snapPose(s, 'field', 15, 6, deg(38)).rot).toBeCloseTo(deg(45));
     expect(far).toMatchObject({ x: 15, y: 6 });
+  });
+
+  it('keeps the player turn near a path, one step at a time, relative to the path', () => {
+    const s = bareWorld();
+    applyCommand(s, { type: 'drawPath', points: [[8, 16], [14, 18], [22, 16]] });
+    const line = pathSamples(s.map.paths[0]);
+    const tangent = nearestOnPolyline(line, [15, 16.2]).tangent;
+    const along = Math.atan2(tangent[1], tangent[0]);
+    const aligned = snapPose(s, 'field', 15, 16.2, along);
+    expect(aligned.rot).toBeCloseTo(along);
+    const turned = snapPose(s, 'field', 15, 16.2, along + deg(15));
+    expect(turned.rot).toBeCloseTo(along + deg(15));
+    const again = snapPose(s, 'field', 15, 16.2, along + deg(30));
+    expect(again.rot).toBeCloseTo(along + deg(30));
+    expect(snapPose(s, 'field', 15, 16.2, deg(0)).rot).not.toBeCloseTo(snapPose(s, 'field', 15, 16.2, deg(15)).rot);
   });
 
   it('snaps a plot square to a curved path, on the side that was clicked', () => {

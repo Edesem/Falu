@@ -188,9 +188,21 @@ export function placementProblem(state: GameState, kind: BuildingKind, pose: Pos
   }
 }
 
+/** The angle of the path a building of the kind at (x, y) turned by `rot` stands near, if any is within street reach. */
+function pathAngleNear(state: GameState, kind: BuildingKind, x: number, y: number, rot: number): number | undefined {
+  if (!PL.alignToPath) return undefined;
+  const o = poseObb(kind, { x, y, rot });
+  let near: { dist: number; tangent: Pt } | undefined;
+  for (const path of state.map.paths) {
+    const dist = obbPolylineDistance(o, pathSamples(path));
+    if (dist <= PL.reach.street && (!near || dist < near.dist)) near = { dist, tangent: nearestOnPolyline(pathSamples(path), [x, y]).tangent };
+  }
+  return near ? Math.atan2(near.tangent[1], near.tangent[0]) : undefined;
+}
+
 /**
  * Turns a pointer position into a pose. House plots take a house to their front and its rotation; near a path the building
- * lines up with it (a quarter turn at a time); anywhere else the rotation rounds to `placement.rotationStep` degrees.
+ * turns relative to it, in `placement.rotationStep` steps from the path's angle; anywhere else the rotation rounds to `placement.rotationStep` degrees.
  */
 export function snapPose(state: GameState, kind: BuildingKind, x: number, y: number, rot: number): Pose {
   const spec = BUILDING_SPECS[kind];
@@ -205,18 +217,9 @@ export function snapPose(state: GameState, kind: BuildingKind, x: number, y: num
     if (best) return best.pose;
   }
   const step = (PL.rotationStep * Math.PI) / 180;
-  if (PL.alignToPath) {
-    const o = poseObb(kind, { x, y, rot });
-    let near: { dist: number; tangent: Pt } | undefined;
-    for (const path of state.map.paths) {
-      const dist = obbPolylineDistance(o, pathSamples(path));
-      if (dist <= PL.reach.street && (!near || dist < near.dist)) near = { dist, tangent: nearestOnPolyline(pathSamples(path), [x, y]).tangent };
-    }
-    if (near) {
-      const along = Math.atan2(near.tangent[1], near.tangent[0]);
-      return { x, y, rot: along + Math.round((rot - along) / (Math.PI / 2)) * (Math.PI / 2) };
-    }
-  }
+  const along = pathAngleNear(state, kind, x, y, rot);
+  // Aligned to the path, but the player's turn is kept (in whole steps from the path's angle), so each key press still turns it.
+  if (along !== undefined) return { x, y, rot: along + Math.round((rot - along) / step) * step };
   return { x, y, rot: Math.round(rot / step) * step };
 }
 
@@ -270,7 +273,10 @@ function* candidatePoses(state: GameState, kind: BuildingKind): Generator<Pose> 
   // Near a path a click lines the building up with the path at whatever angle it runs, not just at the fixed turns.
   if (PL.alignToPath && state.map.paths.length > 0)
     for (let y = y0; y <= box.maxY && y < state.map.height; y += step)
-      for (let x = x0; x <= box.maxX && x < state.map.width; x += step) yield resolvePose(state, kind, x, y, 0);
+      for (let x = x0; x <= box.maxX && x < state.map.width; x += step) {
+        const along = pathAngleNear(state, kind, x, y, 0);
+        if (along !== undefined) yield { x, y, rot: round3(along) };
+      }
 }
 
 /** Optional observers of `hasSpot`'s work, so a test can see what was recomputed rather than answered from the memo. */

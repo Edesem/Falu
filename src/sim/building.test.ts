@@ -278,7 +278,7 @@ describe('hasSpot on a diagonal path', () => {
         s.nodes.push({ id: id++, kind: 'stone', x, y, amount: 10 });
       }
     }
-    const pose = resolvePose(s, 'green', P0.x, P0.y, 0);
+    const pose = resolvePose(s, 'green', P0.x, P0.y, angle);
     expect(placementProblem(s, 'green', pose)).toBeNull();
     expect(hasSpot(s, 'green')).toBe(true);
   });
