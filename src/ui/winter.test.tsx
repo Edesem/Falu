@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { createFullVillage } from '../sim/state';
 import { GameStore } from '../sim/store';
 import { advanceDay } from '../sim/tick';
 import { GameProvider } from './useGame';
@@ -12,14 +13,14 @@ import { UiProvider } from './uiState';
 
 afterEach(cleanup);
 
-function renderWith(ui: React.ReactNode, store = new GameStore()) {
+function renderWith(ui: React.ReactNode, store = new GameStore(createFullVillage())) {
   render(<GameProvider store={store}>{ui}</GameProvider>);
   return store;
 }
 
 describe('SeasonSummary', () => {
   it('shows at a season change and continues the game when closed', () => {
-    const store = new GameStore();
+    const store = new GameStore(createFullVillage());
     for (let i = 0; i < 30; i++) advanceDay(store.state);
     renderWith(<SeasonSummary />, store);
     expect(screen.getByRole('dialog').textContent).toMatch(/Summer, Year 1/);
@@ -30,7 +31,7 @@ describe('SeasonSummary', () => {
   });
 
   it('continues at the speed the game had before the season ended', () => {
-    const store = new GameStore();
+    const store = new GameStore(createFullVillage());
     store.setSpeed('fast');
     for (let i = 0; i < 1000 && !store.state.summary; i++) {
       store.elapse(1000);
@@ -48,7 +49,7 @@ describe('SeasonSummary', () => {
 
 describe('Decisions', () => {
   it('asks about a child’s wish and resolves it', () => {
-    const store = new GameStore();
+    const store = new GameStore(createFullVillage());
     const v = store.state.villagers.find((x) => x.name === 'Márton')!;
     v.age = 15;
     store.state.decisions.push({ id: 99, type: 'comingOfAge', villagerId: v.id, wish: 'fisher' });
@@ -61,7 +62,7 @@ describe('Decisions', () => {
 
 describe('VillageLog', () => {
   it('shows recent messages', () => {
-    const store = new GameStore();
+    const store = new GameStore(createFullVillage());
     store.state.log.push({ day: 3, text: 'The Halász family caught enough fish for the winter.' });
     renderWith(<VillageLog />, store);
     expect(screen.getByText(/caught enough fish/)).toBeTruthy();
@@ -70,7 +71,7 @@ describe('VillageLog', () => {
 
 describe('FamilyRoster moods', () => {
   it('shows each family’s mood and greys out families who left', () => {
-    const store = new GameStore();
+    const store = new GameStore(createFullVillage());
     const f = store.state.families[0];
     f.leftOnDay = 200;
     store.state.villagers = store.state.villagers.filter((v) => v.familyId !== f.id);

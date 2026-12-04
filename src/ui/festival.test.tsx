@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { addBuilding } from '../sim/building';
+import { createFullVillage } from '../sim/state';
 import { GameStore } from '../sim/store';
 import { advanceDay } from '../sim/tick';
 import { GameProvider } from './useGame';
@@ -9,7 +10,7 @@ import { FestivalResult } from './FestivalResult';
 
 afterEach(cleanup);
 
-function renderWith(ui: React.ReactNode, store = new GameStore()) {
+function renderWith(ui: React.ReactNode, store = new GameStore(createFullVillage())) {
   render(<GameProvider store={store}>{ui}</GameProvider>);
   return store;
 }
@@ -26,7 +27,7 @@ describe('FestivalPanel', () => {
 
 describe('FestivalResult', () => {
   it('shows the score and lets you welcome a family', () => {
-    const store = new GameStore();
+    const store = new GameStore(createFullVillage());
     addBuilding(store.state, 'green', 20, 15, { done: true });
     store.state.festival.feast = 60;
     while (store.state.day < 60) advanceDay(store.state);
@@ -44,7 +45,7 @@ describe('FestivalResult', () => {
 describe('modal order', () => {
   it('the season summary waits until the festival card is closed', async () => {
     const { SeasonSummary } = await import('./SeasonSummary');
-    const store = new GameStore();
+    const store = new GameStore(createFullVillage());
     while (store.state.day < 60) advanceDay(store.state);
     renderWith(<SeasonSummary />, store);
     expect(screen.queryByRole('dialog')).toBeNull();

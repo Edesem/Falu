@@ -1,9 +1,9 @@
-import { createInitialState, type GameState, type Villager } from './state';
+import { createFullVillage, type GameState, type Villager } from './state';
 import { dailyProduction, workerOutputMultiplier } from './jobs';
 import { advanceDay } from './tick';
 
 function soloVillage(job: string, opts: Partial<Villager> = {}): GameState {
-  const state = createInitialState();
+  const state = createFullVillage();
   const worker = state.villagers.find((v) => v.name === 'Ion')!; // Pădurariu, trade woodcutter
   for (const v of state.villagers) v.job = 'idle';
   Object.assign(worker, { job, skills: {} }, opts);

@@ -1,7 +1,7 @@
 import { applyCommand } from './commands';
 import { activePerks, cultureMix, effectiveBuildingCost } from './cultures';
 import { welcomeFamily } from './festival';
-import { createInitialState, type Culture, type GameState } from './state';
+import { createFullVillage, type Culture, type GameState } from './state';
 import { advanceDay } from './tick';
 
 function addFamily(s: GameState, culture: Culture, surname: string, size = 3) {
@@ -17,7 +17,7 @@ function addFamily(s: GameState, culture: Culture, surname: string, size = 3) {
 
 describe('culture mix', () => {
   it('counts villagers by their family’s culture', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     const mix = cultureMix(s);
     expect(mix.hungarian).toBeCloseTo(8 / 14);
     expect(mix.romanian).toBeCloseTo(3 / 14);
@@ -28,7 +28,7 @@ describe('culture mix', () => {
 
 describe('identity claim', () => {
   it('needs 60% of villagers to share one culture', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     expect(applyCommand(s, { type: 'claimIdentity', culture: 'hungarian' })).toMatch(/60%/);
     addFamily(s, 'hungarian', 'Halász', 4);
     expect(applyCommand(s, { type: 'claimIdentity', culture: 'hungarian' })).toBeNull();
@@ -38,7 +38,7 @@ describe('identity claim', () => {
 
 describe('Saxon perks', () => {
   it('2+ Saxon families make building 15% cheaper and stop food spoiling', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     addFamily(s, 'saxon', 'Weber', 2);
     expect(activePerks(s).saxonBuild).toBe(0);
     addFamily(s, 'saxon', 'Fischer', 2);
@@ -53,14 +53,14 @@ describe('Saxon perks', () => {
 
 describe('Roma perks', () => {
   it('a Roma clay digger makes bricks: houses need 30% less clay', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     expect(effectiveBuildingCost(s, 'house').clay).toBe(30);
     s.villagers.find((v) => v.name === 'Gyula')!.job = 'clayDigger';
     expect(effectiveBuildingCost(s, 'house').clay).toBe(21);
   });
 
   it('placing a house uses the cheaper cost', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     s.villagers.find((v) => v.name === 'Gyula')!.job = 'clayDigger';
     applyCommand(s, { type: 'markPlot', x: 26, y: 12 });
     applyCommand(s, { type: 'placeBuilding', kind: 'house', x: 26, y: 12 });

@@ -3,7 +3,7 @@ import { placeBuilding, placeStreet, jobCapacity, storageCap } from './building'
 import { dailyProduction } from './jobs';
 import { homeTile } from './orders';
 import { deserialize, serialize } from './save';
-import { createInitialState, type GameState, type Villager } from './state';
+import { createFullVillage, createInitialState, type GameState, type Villager } from './state';
 import { advanceDay, dailyDelta } from './tick';
 import { checkUnlocks, isUnlocked, ruleProgress, RULES } from './unlocks';
 import balance from './balance.json';
@@ -34,11 +34,11 @@ describe('unlock rules', () => {
     expect(by.storehouse.built).toEqual({ house: 1 });
   });
 
-  it('start with the woodcutter hut that is already in the village unlocked, and the rest locked', () => {
+  it('start with every building but the house locked in a bare start, and the hut unlocked in the old village', () => {
     const s = createInitialState(1);
-    expect(isUnlocked(s, 'woodcutterHut')).toBe(true);
-    for (const k of ['quarry', 'gatherersHut', 'storehouse', 'street'] as const) expect(isUnlocked(s, k)).toBe(false);
     expect(isUnlocked(s, 'house')).toBe(true);
+    for (const k of ['woodcutterHut', 'quarry', 'gatherersHut', 'storehouse', 'street'] as const) expect(isUnlocked(s, k)).toBe(false);
+    expect(isUnlocked(createFullVillage(1), 'woodcutterHut')).toBe(true);
   });
 
   it('unlock the woodcutter hut after 50 wood is chopped by hand', () => {

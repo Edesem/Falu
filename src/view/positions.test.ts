@@ -1,9 +1,9 @@
-import { createInitialState } from '../sim/state';
+import { createFullVillage } from '../sim/state';
 import { DAY_START_HOUR } from './daylight';
 import { homeOf, workplaceOf, villagerPosition } from './positions';
 
 describe('villager positions', () => {
-  const s = createInitialState();
+  const s = createFullVillage();
   const farmer = s.villagers.find((v) => v.name === 'István')!;
   const idle = s.villagers.find((v) => v.name === 'Zsófia')!;
 
@@ -37,7 +37,7 @@ describe('villager positions', () => {
   });
 
   it('someone gathering walks out to the node, works there and comes back with a load', () => {
-    const g = createInitialState();
+    const g = createFullVillage();
     const who = g.villagers.find((v) => v.age >= 20)!;
     const home = homeOf(g, who);
     g.nodes = [{ id: 1, kind: 'tree', x: Math.floor(home[0]) + 6, y: Math.floor(home[1]), amount: 100 }];

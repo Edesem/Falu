@@ -1,5 +1,5 @@
 import { generateMap, tileAt } from './map';
-import { createInitialState } from './state';
+import { createFullVillage } from './state';
 
 describe('generated map', () => {
   const map = generateMap(1);
@@ -21,7 +21,7 @@ describe('generated map', () => {
 });
 
 describe('starting village', () => {
-  const s = createInitialState();
+  const s = createFullVillage();
 
   it('has a street', () => {
     expect(s.map.tiles.some((t) => t.street)).toBe(true);

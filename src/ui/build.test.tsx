@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen, fireEvent, cleanup, act, within } from '@testing-library/react';
 import { useEffect } from 'react';
+import { createFullVillage } from '../sim/state';
 import { GameStore } from '../sim/store';
 import { GameProvider } from './useGame';
 import { UiProvider, useUi, type Selection } from './uiState';
@@ -22,7 +23,7 @@ function Select({ sel }: { sel: Selection }) {
   return null;
 }
 
-function renderWith(ui: React.ReactNode, store = new GameStore()) {
+function renderWith(ui: React.ReactNode, store = new GameStore(createFullVillage())) {
   render(
     <GameProvider store={store}>
       <UiProvider>
@@ -46,7 +47,7 @@ describe('BuildMenu', () => {
   });
 
   it('choosing a building picks it as the tool', () => {
-    const store = new GameStore();
+    const store = new GameStore(createFullVillage());
     unlockAll(store.state);
     renderWith(<BuildMenu />, store);
     fireEvent.click(screen.getByRole('button', { name: /Storehouse/ }));
@@ -54,7 +55,7 @@ describe('BuildMenu', () => {
   });
 
   it('greys out locked buildings with what unlocks them and how far along the village is', () => {
-    const store = new GameStore();
+    const store = new GameStore(createFullVillage());
     store.state.unlocked = [];
     store.state.gathered = { stone: 12 };
     renderWith(<BuildMenu />, store);
@@ -70,7 +71,7 @@ describe('BuildMenu', () => {
   });
 
   it('opens a building up once it is unlocked', () => {
-    const store = new GameStore();
+    const store = new GameStore(createFullVillage());
     store.state.unlocked = [];
     renderWith(<BuildMenu />, store);
     expect(screen.getByTestId('build-quarry').className).toMatch(/locked/);
@@ -107,7 +108,7 @@ describe('BuildMenu', () => {
   });
 
   it('has street and plot tools', () => {
-    const store = new GameStore();
+    const store = new GameStore(createFullVillage());
     unlockAll(store.state);
     renderWith(<BuildMenu />, store);
     fireEvent.click(screen.getByRole('button', { name: /Street/ }));
@@ -117,7 +118,7 @@ describe('BuildMenu', () => {
 
 describe('Inspector', () => {
   it('shows a selected villager and lets you set their job', () => {
-    const store = new GameStore();
+    const store = new GameStore(createFullVillage());
     const maria = store.state.villagers.find((v) => v.name === 'Maria')!;
     renderWith(
       <>
@@ -132,7 +133,7 @@ describe('Inspector', () => {
   });
 
   it('says who a villager is married to', () => {
-    const store = new GameStore();
+    const store = new GameStore(createFullVillage());
     const maria = store.state.villagers.find((v) => v.name === 'Maria')!;
     renderWith(
       <>
@@ -145,7 +146,7 @@ describe('Inspector', () => {
   });
 
   it('shows a courtship even if a stale spouse id is left over', () => {
-    const store = new GameStore();
+    const store = new GameStore(createFullVillage());
     const s = store.state;
     const maria = s.villagers.find((v) => v.name === 'Maria')!;
     const peter = s.villagers.find((v) => v.name === 'Péter')!;
@@ -162,7 +163,7 @@ describe('Inspector', () => {
   });
 
   it('shows a selected building with its stage', () => {
-    const store = new GameStore();
+    const store = new GameStore(createFullVillage());
     const house = store.state.buildings.find((b) => b.kind === 'house')!;
     renderWith(
       <>
@@ -178,7 +179,7 @@ describe('Inspector', () => {
 
 describe('the unlock celebration', () => {
   it('congratulates the village when a building is unlocked', () => {
-    const store = new GameStore();
+    const store = new GameStore(createFullVillage());
     store.state.unlocked = [];
     renderWith(<UnlockCelebration />, store);
     expect(screen.queryByTestId('celebration')).toBeNull();
@@ -191,7 +192,7 @@ describe('the unlock celebration', () => {
   });
 
   it('stays quiet for a game that is just loaded', () => {
-    const store = new GameStore();
+    const store = new GameStore(createFullVillage());
     renderWith(<UnlockCelebration />, store);
     expect(screen.queryByTestId('celebration')).toBeNull();
   });

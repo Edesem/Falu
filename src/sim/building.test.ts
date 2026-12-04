@@ -9,12 +9,12 @@ import {
   placeStreet,
 } from './building';
 import { tileAt } from './map';
-import { createInitialState, type GameState } from './state';
+import { createFullVillage, type GameState } from './state';
 import { advanceDay } from './tick';
 import { unlockAll } from './unlocks';
 
 function rich(): GameState {
-  const s = createInitialState();
+  const s = createFullVillage();
   unlockAll(s);
   Object.assign(s.resources, { wood: 1000, reed: 1000, clay: 1000 });
   return s;
@@ -30,7 +30,7 @@ function streetEnd(s: GameState): [number, number] {
 
 describe('streets and plots', () => {
   it('a street can go on open meadow but not on the pond', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     unlockAll(s);
     expect(placeStreet(s, 20, 20)).toBeNull();
     expect(tileAt(s.map, 20, 20)!.street).toBe(true);
@@ -39,7 +39,7 @@ describe('streets and plots', () => {
   });
 
   it('a plot must start beside the street and reaches 3 tiles away from it', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     expect(markPlot(s, 20, 20)).not.toBeNull();
     const [x, y] = streetEnd(s);
     expect(markPlot(s, x, y + 1)).toBeNull();
@@ -72,7 +72,7 @@ describe('placing buildings', () => {
   });
 
   it('refuses when materials are short', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     s.resources.reed = 0;
     const [x, y] = streetEnd(s);
     markPlot(s, x, y - 1);
@@ -163,14 +163,14 @@ describe('construction', () => {
 
 describe('job places', () => {
   it('each finished field takes 2 farmers', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     for (const v of s.villagers) v.job = 'idle';
     for (let i = 0; i < 6; i++) applyCommand(s, { type: 'changeJobCount', job: 'farmer', delta: 1 });
     expect(s.villagers.filter((v) => v.job === 'farmer')).toHaveLength(4);
   });
 
   it('nobody can cut reed until a reed bed is built', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     applyCommand(s, { type: 'changeJobCount', job: 'reedCutter', delta: 1 });
     expect(s.villagers.filter((v) => v.job === 'reedCutter')).toHaveLength(0);
   });
@@ -178,7 +178,7 @@ describe('job places', () => {
 
 describe('storage', () => {
   it('stores hold 500 of each resource, +300 per storehouse', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     unlockAll(s);
     s.resources.wood = 499;
     for (const v of s.villagers) v.job = v.name === 'Ion' ? 'woodcutter' : 'idle';

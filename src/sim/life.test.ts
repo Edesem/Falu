@@ -3,7 +3,7 @@ import { MEN, nameOfSex, sexOf, WOMEN } from './names';
 import start from './start.json';
 import { startSeason } from './seasons';
 import { holdFestival } from './festival';
-import { createInitialState, type GameState, type Villager } from './state';
+import { createFullVillage, type GameState, type Villager } from './state';
 import { advanceDay } from './tick';
 import { leave } from './winter';
 import balance from './balance.json';
@@ -22,13 +22,13 @@ function addVillager(s: GameState, surname: string, name: string, age: number, s
 
 describe('who is who', () => {
   it('tells women and men apart by name when no sex is stored', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     expect(sexOf(person(s, 'Erzsébet'))).toBe('f');
     expect(sexOf(person(s, 'István'))).toBe('m');
   });
 
   it('the founding couples start out married to each other', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     expect(person(s, 'István').spouseId).toBe(person(s, 'Erzsébet').id);
     expect(person(s, 'Erzsébet').spouseId).toBe(person(s, 'István').id);
     expect(person(s, 'Anna').spouseId).toBeUndefined();
@@ -37,7 +37,7 @@ describe('who is who', () => {
 
 describe('courtship at the winter spinning evenings', () => {
   it('pairs an unmarried young woman and man from different families', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     const ilona = addVillager(s, 'Pădurariu', 'Ilona', 19, 'f');
     const peter = person(s, 'Péter'); // Ács, 19
     courtship(s, always);
@@ -47,7 +47,7 @@ describe('courtship at the winter spinning evenings', () => {
   });
 
   it('never pairs within one family, children, or the already married', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     addVillager(s, 'Ács', 'Ilona', 19, 'f'); // Péter's own family
     addVillager(s, 'Szántó', 'Júlia', 12, 'f'); // too young
     courtship(s, always);
@@ -55,7 +55,7 @@ describe('courtship at the winter spinning evenings', () => {
   });
 
   it('does nothing when luck says no', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     addVillager(s, 'Pădurariu', 'Ilona', 19, 'f');
     courtship(s, never);
     expect(s.villagers.some((v) => v.betrothedId !== undefined)).toBe(false);
@@ -64,7 +64,7 @@ describe('courtship at the winter spinning evenings', () => {
 
 describe('weddings in spring', () => {
   it('the bride moves into the groom’s family and both are married', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     const ilona = addVillager(s, 'Pădurariu', 'Ilona', 19, 'f');
     const peter = person(s, 'Péter');
     courtship(s, always);
@@ -80,7 +80,7 @@ describe('weddings in spring', () => {
 
 describe('births', () => {
   it('a married woman of the right age may have a baby in her family', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     const before = s.villagers.length;
     births(s, always);
     const babies = s.villagers.filter((v) => v.age === 0);
@@ -90,14 +90,14 @@ describe('births', () => {
   });
 
   it('nobody is born when luck says no', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     const before = s.villagers.length;
     births(s, never);
     expect(s.villagers.length).toBe(before);
   });
 
   it('women past the age for children have none', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     for (const v of s.villagers) if (sexOf(v) === 'f') v.age = 50;
     const before = s.villagers.length;
     births(s, always);
@@ -107,7 +107,7 @@ describe('births', () => {
 
 describe('old age', () => {
   it('elders may pass away; adults do not', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     deaths(s, always);
     expect(s.villagers.some((v) => v.name === 'Anna')).toBe(false); // 66
     expect(s.villagers.some((v) => v.name === 'Gheorghe')).toBe(false); // 63
@@ -116,7 +116,7 @@ describe('old age', () => {
   });
 
   it('a widow or widower is no longer married', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     const istvan = person(s, 'István');
     istvan.age = 90;
     deaths(s, always);
@@ -124,7 +124,7 @@ describe('old age', () => {
   });
 
   it('when the last of a family dies, the family line ends and the house stands empty', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     const f = fam(s, 'Pădurariu');
     for (const v of s.villagers) if (v.familyId === f.id) v.age = 80;
     deaths(s, always);
@@ -134,7 +134,7 @@ describe('old age', () => {
   });
 
   it('nobody dies when luck says no', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     const before = s.villagers.length;
     deaths(s, never);
     expect(s.villagers.length).toBe(before);
@@ -143,7 +143,7 @@ describe('old age', () => {
 
 describe('life over the years', () => {
   it('in a well-fed village, children are born and the old pass on over ten years', () => {
-    const s = createInitialState(7);
+    const s = createFullVillage(7);
     s.settings.cozy = true;
     const elders = s.villagers.filter((v) => v.age >= 60).map((v) => v.id);
     for (let d = 0; d < 120 * 10; d++) {
@@ -158,7 +158,7 @@ describe('life over the years', () => {
   });
 
   it('newcomer families arrive as a married couple of a woman and a man', () => {
-    const s = createInitialState(3);
+    const s = createFullVillage(3);
     s.festival.feast = 200;
     s.resources.food = 400;
     s.villagers.find((v) => v.job === 'farmer')!.job = 'musician';
@@ -173,7 +173,7 @@ describe('life over the years', () => {
 
 describe('review fixes', () => {
   it('a bride who was the last of her family ends that family line', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     const pad = fam(s, 'Pădurariu');
     s.villagers = s.villagers.filter((v) => v.familyId !== pad.id);
     addVillager(s, 'Pădurariu', 'Ilona', 19, 'f');
@@ -184,7 +184,7 @@ describe('review fixes', () => {
   });
 
   it('when a family leaves, those courting or married to them are free again', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     const ilona = addVillager(s, 'Pădurariu', 'Ilona', 19, 'f');
     courtship(s, always); // with Péter Ács
     leave(s, fam(s, 'Ács'));
@@ -192,7 +192,7 @@ describe('review fixes', () => {
   });
 
   it('a woman courts the free man closest to her in age', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     addVillager(s, 'Szántó', 'Mihály', 40, 'm');
     s.villagers.unshift(s.villagers.pop()!); // the 40-year-old comes first in the list
     const ilona = addVillager(s, 'Pădurariu', 'Ilona', 19, 'f');
@@ -201,7 +201,7 @@ describe('review fixes', () => {
   });
 
   it('only those old enough to die draw on luck', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     let draws = 0;
     deaths(s, () => {
       draws++;
@@ -212,7 +212,7 @@ describe('review fixes', () => {
 
   it('how many babies are girls comes from balance.json', () => {
     expect(balance.life.girlChance).toBeGreaterThan(0);
-    const s = createInitialState();
+    const s = createFullVillage();
     births(s, always); // 0 < girlChance → a girl
     expect(s.villagers.filter((v) => v.age === 0).every((b) => b.sex === 'f')).toBe(true);
   });
@@ -220,7 +220,7 @@ describe('review fixes', () => {
 
 describe('room in the house', () => {
   it('no baby is born into a family whose house is full', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     const szanto = fam(s, 'Szántó');
     addVillager(s, 'Szántó', 'Ilona', 5, 'f'); // 5 people: a small house is full
     const before = s.villagers.filter((v) => v.familyId === szanto.id).length;
@@ -229,7 +229,7 @@ describe('room in the house', () => {
   });
 
   it('a man whose family’s house is full does not start courting', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     addVillager(s, 'Ács', 'Ferenc', 3, 'm'); // Ács now 5: full
     const ilona = addVillager(s, 'Pădurariu', 'Ilona', 19, 'f');
     courtship(s, always);
@@ -239,7 +239,7 @@ describe('room in the house', () => {
 
 describe('room for brides and kin', () => {
   it('two brides cannot both be promised into a house with room for one', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     addVillager(s, 'Ács', 'András', 20, 'm'); // Ács: 5 people, full
     s.villagers = s.villagers.filter((v) => v.name !== 'Zsófia'); // back to 4: room for one
     const ilona = addVillager(s, 'Pădurariu', 'Ilona', 19, 'f');
@@ -250,7 +250,7 @@ describe('room for brides and kin', () => {
   });
 
   it('a wedding waits while the groom’s house is full', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     const ilona = addVillager(s, 'Pădurariu', 'Ilona', 19, 'f');
     courtship(s, always);
     addVillager(s, 'Ács', 'Ferenc', 0, 'm'); // a baby fills the house before spring
@@ -260,7 +260,7 @@ describe('room for brides and kin', () => {
   });
 
   it('a widow never courts her own brother', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     const ilona = addVillager(s, 'Pădurariu', 'Ilona', 19, 'f');
     const brother = addVillager(s, 'Pădurariu', 'Vasile', 21, 'm');
     courtship(s, always); // Ilona and Péter (Ács)
@@ -273,7 +273,7 @@ describe('room for brides and kin', () => {
   });
 
   it('a family that never had a house is not said to leave one empty', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     const pad = fam(s, 'Pădurariu');
     for (const b of s.buildings) if (b.familyId === pad.id) b.familyId = undefined;
     for (const v of s.villagers) if (v.familyId === pad.id) v.age = 80;
@@ -291,7 +291,7 @@ describe('weddings between full houses', () => {
   }
 
   it('two full families that promise each other their daughters swap brides', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     const ilona = addVillager(s, 'Ács', 'Ilona', 19, 'f');
     const julia = addVillager(s, 'Lakatos', 'Júlia', 19, 'f');
     const lajos = addVillager(s, 'Lakatos', 'Lajos', 20, 'm');
@@ -310,7 +310,7 @@ describe('weddings between full houses', () => {
   });
 
   it('three full families in a ring of promised daughters all marry', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     // Ács, Lakatos and Pădurariu each fill up to their house size with children.
     const fill = (surname: string, n: number) => {
       const id = fam(s, surname).id;
@@ -334,7 +334,7 @@ describe('weddings between full houses', () => {
   });
 
   it('when only some couples fit a house, the rest wait and the swap still happens', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     s.villagers = s.villagers.filter((v) => v.name !== 'Zsófia');
     const ilona = addVillager(s, 'Ács', 'Ilona', 19, 'f');
     const andras = addVillager(s, 'Ács', 'András', 20, 'm');
@@ -352,7 +352,7 @@ describe('weddings between full houses', () => {
   });
 
   it('a swap into a house that is already past its room still waits', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     const ilona = addVillager(s, 'Ács', 'Ilona', 19, 'f');
     const julia = addVillager(s, 'Lakatos', 'Júlia', 19, 'f');
     const lajos = addVillager(s, 'Lakatos', 'Lajos', 20, 'm');
@@ -367,7 +367,7 @@ describe('weddings between full houses', () => {
 
 describe('waiting and naming', () => {
   it('an engagement that waits too long for room is broken off', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     const ilona = addVillager(s, 'Pădurariu', 'Ilona', 19, 'f');
     courtship(s, always);
     addVillager(s, 'Ács', 'Ferenc', 0, 'm'); // the house is full
@@ -393,7 +393,7 @@ describe('waiting and naming', () => {
 
 describe('kin and stories', () => {
   it('a daughter never courts her mother’s brother', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     const pad = fam(s, 'Pădurariu');
     const uncle = addVillager(s, 'Pădurariu', 'Vasile', 30, 'm');
     const anna = addVillager(s, 'Pădurariu', 'Ana', 20, 'f');
@@ -414,7 +414,7 @@ describe('kin and stories', () => {
   });
 
   it('a houseless family whose line ends gets no empty-house story', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     const pad = fam(s, 'Pădurariu');
     for (const b of s.buildings) if (b.familyId === pad.id) b.familyId = undefined;
     for (const v of s.villagers) if (v.familyId === pad.id) v.age = 99;
@@ -430,7 +430,7 @@ describe('kin and stories', () => {
 
 describe('house room', () => {
   it('counts the room in every house the family owns', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     const szanto = fam(s, 'Szántó');
     expect(houseRoom(s, szanto.id)).toBe(balance.house.capacity.small);
     s.buildings.push({ id: 998, kind: 'house', x: 0, y: 0, w: 1, h: 1, progress: 1, required: 1, done: true, familyId: szanto.id, house: { size: 'large', roof: 'thatch', porch: false, shutters: '#000' } });
@@ -440,7 +440,7 @@ describe('house room', () => {
 
 describe('widows, forecasts and decisions', () => {
   it('a widow with young children at home does not court', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     const katalin = person(s, 'Katalin'); // Ács, 37, with Zsófia (9)
     s.villagers = s.villagers.filter((v) => v.name !== 'János');
     katalin.spouseId = undefined;
@@ -450,7 +450,7 @@ describe('widows, forecasts and decisions', () => {
   });
 
   it('a baby carries the birth families of all four grandparents', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     const ion = person(s, 'Ion');
     const maria = person(s, 'Maria');
     ion.lineage = [10, 11];
@@ -462,7 +462,7 @@ describe('widows, forecasts and decisions', () => {
   });
 
   it('a pending coming-of-age wish is dropped when the girl marries out', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     const ilona = addVillager(s, 'Pădurariu', 'Ilona', 19, 'f');
     s.decisions.push({ id: 500, type: 'comingOfAge', villagerId: ilona.id, wish: 'smith' });
     courtship(s, always);
@@ -478,8 +478,8 @@ describe('the autumn forecast', () => {
     return Number(/and (\d+) food/.exec(s.summary!.next)![1]);
   };
   it('allows for babies who may arrive at the start of winter', () => {
-    const withMothers = winterFood(createInitialState());
-    const s = createInitialState();
+    const withMothers = winterFood(createFullVillage());
+    const s = createFullVillage();
     for (const v of s.villagers) if (sexOf(v) === 'f' && v.spouseId) v.age = 50; // wives past having children
     const noMothers = winterFood(s);
     expect(withMothers).toBeGreaterThan(noMothers);
@@ -488,7 +488,7 @@ describe('the autumn forecast', () => {
 
 describe('round seven', () => {
   it('a family line that ended is told in one season summary, not two', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     const pad = fam(s, 'Pădurariu');
     for (const v of s.villagers) if (v.familyId === pad.id) v.age = 99;
     s.day = 120;
@@ -500,7 +500,7 @@ describe('round seven', () => {
   });
 
   it('a childless widow may court even with her in-laws’ little ones at home', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     const katalin = person(s, 'Katalin');
     s.villagers = s.villagers.filter((v) => v.name !== 'János' && v.name !== 'Zsófia');
     katalin.spouseId = undefined;
@@ -512,7 +512,7 @@ describe('round seven', () => {
   });
 
   it('an older sister who is the only grown-up left with young siblings does not court', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     const acs = fam(s, 'Ács');
     s.villagers = s.villagers.filter((v) => v.familyId !== acs.id || v.name === 'Zsófia');
     addVillager(s, 'Ács', 'Ilona', 19, 'f');
@@ -522,7 +522,7 @@ describe('round seven', () => {
   });
 
   it('a betrothed daughter frees her place at home for her brother’s bride', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     const acs = fam(s, 'Ács');
     const sister = addVillager(s, 'Ács', 'Ilona', 19, 'f'); // Ács is now full (5)
     const groom = addVillager(s, 'Lakatos', 'Lajos', 20, 'm');
@@ -538,7 +538,7 @@ describe('round seven', () => {
 
 describe('round eight', () => {
   it('a bride does not leave if her parents died and only a child is left at home', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     const pad = fam(s, 'Pădurariu');
     s.villagers = s.villagers.filter((v) => v.familyId !== pad.id || v.name === 'Gheorghe');
     const ilona = addVillager(s, 'Pădurariu', 'Ilona', 19, 'f');
@@ -551,7 +551,7 @@ describe('round eight', () => {
   });
 
   it('a son’s wedding counts the place his betrothed sister will free', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     const sister = addVillager(s, 'Ács', 'Ilona', 19, 'f'); // Ács full: 5
     const groom = addVillager(s, 'Lakatos', 'Lajos', 20, 'm');
     sister.betrothedId = groom.id;
@@ -567,7 +567,7 @@ describe('round eight', () => {
   });
 
   it('a bride whose wish went unanswered takes up her new family’s trade', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     const ilona = addVillager(s, 'Pădurariu', 'Ilona', 19, 'f');
     s.decisions.push({ id: 500, type: 'comingOfAge', villagerId: ilona.id, wish: 'smith' });
     courtship(s, always);
@@ -578,7 +578,7 @@ describe('round eight', () => {
 
 describe('round nine', () => {
   it('a family that left on a season’s first day is told in the next summary', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     s.day = 60;
     leave(s, fam(s, 'Lakatos')); // during the tick of day 60, after the autumn summary
     s.day = 90;
@@ -587,7 +587,7 @@ describe('round nine', () => {
   });
 
   it('no baby is born into a full house, even with a daughter about to marry out', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     const acs = fam(s, 'Ács');
     const sister = addVillager(s, 'Ács', 'Ilona', 19, 'f'); // Ács 5/5
     const groom = addVillager(s, 'Lakatos', 'Lajos', 20, 'm');
@@ -599,7 +599,7 @@ describe('round nine', () => {
   });
 
   it('two sisters cannot both count on each other to stay with their little brother', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     const acs = fam(s, 'Ács');
     s.villagers = s.villagers.filter((v) => v.familyId !== acs.id || v.name === 'Zsófia');
     addVillager(s, 'Ács', 'Ilona', 19, 'f');
@@ -611,7 +611,7 @@ describe('round nine', () => {
   });
 
   it('the forecast expects at most one baby per free place', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     for (const v of s.villagers) if (sexOf(v) === 'f' && v.spouseId) v.age = 50;
     const istvan = person(s, 'István');
     s.villagers = s.villagers.filter((v) => v.name !== 'Anna' && v.name !== 'Márton'); // Szántó: 2 of 5
@@ -626,7 +626,7 @@ describe('round nine', () => {
 
 describe('round ten', () => {
   it('orphaned children are taken in by their mother’s birth family', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     const lak = fam(s, 'Lakatos');
     const pad = fam(s, 'Pădurariu');
     s.villagers = s.villagers.filter((v) => v.familyId !== lak.id || v.name === 'Sándor');
@@ -641,7 +641,7 @@ describe('round ten', () => {
   });
 
   it('one summary tells of every family that left that season, and later ones do not', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     s.day = 100;
     leave(s, fam(s, 'Lakatos'));
     leave(s, fam(s, 'Pădurariu'));
@@ -655,7 +655,7 @@ describe('round ten', () => {
   });
 
   it('a baby’s second kin line is always its mother’s birth family', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     const pad = fam(s, 'Pădurariu');
     const ion = person(s, 'Ion');
     ion.lineage = [pad.id, 77]; // Ion's mother was born in family 77
@@ -668,7 +668,7 @@ describe('round ten', () => {
 
 describe('round eleven', () => {
   it('orphaned siblings stay together and remain kin', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     const lak = fam(s, 'Lakatos');
     s.villagers = s.villagers.filter((v) => v.familyId !== lak.id || v.name === 'Sándor');
     addVillager(s, 'Lakatos', 'Margit', 80, 'f');
@@ -681,7 +681,7 @@ describe('round eleven', () => {
   });
 
   it('a waiting couple gives back their place for the next wedding that spring', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     const acs = fam(s, 'Ács');
     addVillager(s, 'Ács', 'András', 20, 'm'); // Ács 5/5 with Péter and András
     const a = addVillager(s, 'Pădurariu', 'Ana', 19, 'f');
@@ -696,7 +696,7 @@ describe('round eleven', () => {
   });
 
   it('a pending decision goes with the villager who dies', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     const anna = person(s, 'Anna');
     s.decisions.push({ id: 501, type: 'comingOfAge', villagerId: anna.id, wish: 'smith' });
     deaths(s, always);
@@ -713,7 +713,7 @@ describe('round eleven', () => {
 
 describe('round twelve', () => {
   it('orphans go to a family with room when their mother’s family is full', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     const lak = fam(s, 'Lakatos');
     const pad = fam(s, 'Pădurariu');
     s.villagers = s.villagers.filter((v) => v.familyId !== lak.id || v.name === 'Sándor');
@@ -732,7 +732,7 @@ describe('round twelve', () => {
 
 describe('round thirteen', () => {
   it('the forecast never expects more babies than places free right now', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     for (const v of s.villagers) if (sexOf(v) === 'f' && v.spouseId) v.age = 50;
     const acs = fam(s, 'Ács');
     s.buildings.find((b) => b.familyId === acs.id)!.house!.size = 'large'; // 8 places
@@ -750,7 +750,7 @@ describe('round thirteen', () => {
 
 describe('round fourteen', () => {
   it('a bride does not move into a house that is still physically full', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     const acs = fam(s, 'Ács');
     const daughter = addVillager(s, 'Ács', 'Ilona', 19, 'f'); // Ács 5/5
     const lak = fam(s, 'Lakatos');
@@ -779,7 +779,7 @@ describe('orphans with nowhere obvious to go', () => {
   }
 
   it('with no other family housed, they join the biggest family rather than live alone', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     const lak = lakatosOrphans(s);
     for (const b of s.buildings) if (b.familyId !== lak.id) b.familyId = undefined;
     deaths(s, always);
@@ -787,7 +787,7 @@ describe('orphans with nowhere obvious to go', () => {
   });
 
   it('when every house is full, they still move in with a family, crowded but cared for', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     const lak = lakatosOrphans(s);
     for (const f of s.families) if (f.id !== lak.id) while (s.villagers.filter((v) => v.familyId === f.id).length < 5) addVillager(s, f.surname, 'Ilona', 3, 'f');
     deaths(s, always);
@@ -797,7 +797,7 @@ describe('orphans with nowhere obvious to go', () => {
 
 describe('the last family', () => {
   it('orphans of the last family carry on as the village: there is no game over', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     const lak = fam(s, 'Lakatos');
     for (const f of s.families) if (f.id !== lak.id) leave(s, f);
     s.villagers = s.villagers.filter((v) => v.name === 'Sándor');
