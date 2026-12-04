@@ -161,10 +161,28 @@ export interface GameState {
   seasonStartPeople: number;
   lastDay?: DayReport;
   festival: FestivalState;
+  /** The winter spinning house: whether it is warm, and how the winter evenings have gone. */
+  fono: FonoState;
   identity?: Culture;
   market?: import('./market').MarketState;
   /** A family asking to settle in a free house, waiting for the player's answer. */
   settlers?: FamilyCandidate;
+}
+
+export interface FonoState {
+  /** Whether the fonó was heated on the last winter day (set when the wood is burned). */
+  warm: boolean;
+  /** Winter evenings held so far this winter. */
+  evenings: number;
+  /** Total attendance and young attendance over those evenings. */
+  attendance: number;
+  youngAttendance: number;
+  /** Ids of villagers who got engaged this winter after meeting at the fonó. */
+  metThere: number[];
+}
+
+export function emptyFono(): FonoState {
+  return { warm: false, evenings: 0, attendance: 0, youngAttendance: 0, metThere: [] };
 }
 
 export function ageGroupOf(v: { age: number }): AgeGroup {
@@ -214,6 +232,7 @@ export function createInitialState(
     settings: { cozy: false },
     seasonStartPeople: 0,
     festival: { feast: 0 },
+    fono: emptyFono(),
   };
   for (const f of families) {
     const family: Family = {

@@ -4,10 +4,10 @@ import { effectiveBuildingCost } from './cultures';
 import { addOutcrops, generateNodes } from './nodes';
 import { legacyForest, migrateLegacyMap } from './legacy';
 import { RULES, unlockPresent } from './unlocks';
-import { activeFamilies, marryFoundingCouple, villageLocation, type GameState } from './state';
+import { activeFamilies, addLog, emptyFono, marryFoundingCouple, villageLocation, type GameState } from './state';
 
 const FORMAT = 'falu-save';
-const VERSION = 6;
+const VERSION = 7;
 
 export function serialize(state: GameState): string {
   return JSON.stringify({ format: FORMAT, version: VERSION, state });
@@ -16,7 +16,7 @@ export function serialize(state: GameState): string {
 export function deserialize(json: string): GameState {
   const data = JSON.parse(json);
   if (data?.format !== FORMAT || !data.state) throw new Error('This is not a Falu save');
-  if (data.version !== 1 && data.version !== 2 && data.version !== 3 && data.version !== 4 && data.version !== 5 && data.version !== VERSION) throw new Error(`Unsupported save version ${data.version}`);
+  if (data.version !== 1 && data.version !== 2 && data.version !== 3 && data.version !== 4 && data.version !== 5 && data.version !== 6 && data.version !== VERSION) throw new Error(`Unsupported save version ${data.version}`);
   const state = data.state as GameState;
   // Saves from before villages had names.
   state.villageName ??= start.defaultVillageName;
@@ -61,6 +61,14 @@ export function deserialize(json: string): GameState {
     state.built ??= {};
     state.unlocked ??= RULES.map((r) => r.building).filter((b) => b !== 'quarry' && b !== 'gatherersHut');
     unlockPresent(state);
+  }
+  // Version 7 added the winter spinning house record.
+  state.fono ??= emptyFono();
+  // Spinners now work in a spinning house. A village without one sends them back to idle, and says so.
+  if (data.version < 7 && !state.buildings.some((b) => b.kind === 'spinningHouse')) {
+    const spinners = state.villagers.filter((v) => v.job === 'spinner');
+    for (const v of spinners) v.job = 'idle';
+    if (spinners.length) addLog(state, 'Spinners now work in a spinning house (fonó). Build one beside the street to put them back to work.', true);
   }
   // An unfinished site records what it cost, so a refund does not follow later changes to culture or house options.
   for (const b of state.buildings) if (!b.done && !b.paid) b.paid = effectiveBuildingCost(state, b.kind, b.house);

@@ -321,6 +321,22 @@
       "jobs": {
         "gatherer": 3
       }
+    },
+    "spinningHouse": {
+      "cost": {
+        "wood": 40,
+        "clay": 20,
+        "reed": 15
+      },
+      "buildPoints": 30,
+      "size": [
+        1.4,
+        1
+      ],
+      "rule": "nearStreet",
+      "jobs": {
+        "spinner": 4
+      }
     }
   },
   "house": {
@@ -606,5 +622,8 @@
     },
     "lattice": 0.5,
     "fineLattice": 0.25
+  },
+  "fono": {
+    "heatPerDay": 2
   }
 }

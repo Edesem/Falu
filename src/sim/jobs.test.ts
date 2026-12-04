@@ -1,3 +1,4 @@
+import { addBuilding } from './building';
 import { createFullVillage, type GameState, type Villager } from './state';
 import { dailyProduction, workerOutputMultiplier } from './jobs';
 import { advanceDay } from './tick';
@@ -37,8 +38,12 @@ describe('production per job', () => {
   });
 
   it('a spinner makes 1 cloth a day, only in winter', () => {
-    expect(dailyProduction(soloVillage('spinner')).cloth ?? 0).toBe(0);
-    expect(dailyProduction(atSeason(soloVillage('spinner'), 3)).cloth).toBeCloseTo(1);
+    const warm = (s: GameState) => {
+      addBuilding(s, 'spinningHouse', { x: 30, y: 30, rot: 0 }, { done: true });
+      return s;
+    };
+    expect(dailyProduction(warm(soloVillage('spinner'))).cloth ?? 0).toBe(0);
+    expect(dailyProduction(atSeason(warm(soloVillage('spinner')), 3)).cloth).toBeCloseTo(1);
   });
 
   it('a musician earns 2 coins and a smith 3 coins a day', () => {

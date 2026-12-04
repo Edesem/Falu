@@ -21,6 +21,15 @@ describe('hints', () => {
     expect(hints(s).some((h) => h.includes('reed bed'))).toBe(false);
   });
 
+  it('suggests a spinning house to a village with a spinning family and no fonó', () => {
+    const s = createFullVillage();
+    s.day = 70;
+    s.families[0].trade = ['spinner'];
+    expect(hints(s).some((h) => h.includes('spinning house'))).toBe(true);
+    addBuilding(s, 'spinningHouse', { x: 30, y: 30, rot: 0 }, { done: true });
+    expect(hints(s).some((h) => h.includes('spinning house'))).toBe(false);
+  });
+
   it('shows at most four hints, and none after the first year', () => {
     const s = createFullVillage();
     expect(hints(s).length).toBeLessThanOrEqual(4);

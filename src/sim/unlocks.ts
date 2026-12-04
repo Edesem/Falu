@@ -26,6 +26,7 @@ export const UNLOCK_NAMES: Record<Unlockable, string> = {
   green: 'village green',
   quarry: 'stone quarry',
   gatherersHut: 'gatherer’s hut',
+  spinningHouse: 'spinning house',
   street: 'paths',
 };
 
