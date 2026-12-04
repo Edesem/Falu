@@ -7,6 +7,10 @@ import { distanceToPolygon } from '../sim/geom';
 import { hillColor, meadowColor, mix, rgb, weightAtDistance, type RGB } from './groundColor';
 import { dirtyTileBox } from './dirtyBox';
 import { fbm, hash2, noise2 } from './noise';
+import { pathKey, pathTileKeys } from './pathKeys';
+import { coverage, splatPaths } from './pathSplat';
+import { pathSamples } from '../sim/paths';
+import balance from '../sim/balance.json';
 
 /** Pixels per map tile in the painted ground texture. */
 const PX = 40;
@@ -100,12 +104,11 @@ function meadowFor(W: number, H: number, season: Season): Float32Array {
 export { LOOKS, type SeasonLook } from './looks';
 import { LOOKS } from './looks';
 
-type Kind = 'meadow' | 'forest' | 'pond' | 'clay' | 'street' | 'plot';
+type Kind = 'meadow' | 'forest' | 'pond' | 'clay' | 'plot';
 
 function tileKind(s: GameState, x: number, y: number): Kind | undefined {
   if (x < 0 || y < 0 || x >= s.map.width || y >= s.map.height) return undefined;
   const t = s.map.tiles[y * s.map.width + x];
-  if (t.street) return 'street';
   if (t.plotId !== undefined) return 'plot';
   return t.terrain;
 }
@@ -113,13 +116,14 @@ function tileKind(s: GameState, x: number, y: number): Kind | undefined {
 /** A key that changes whenever the painted ground would look different. */
 export function groundSignature(s: GameState, season: Season): string {
   let k = season;
-  for (const t of s.map.tiles) k += t.street ? 's' : t.plotId !== undefined ? 'p' : '.';
+  for (const t of s.map.tiles) k += t.plotId !== undefined ? 'p' : '.';
+  for (const path of s.map.paths) k += `|${path.id}:${pathKey(path.points)}`;
   return k;
 }
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
-/** Paints the whole map (terrain, streets, gardens) into a canvas used as the ground texture. */
+/** Paints the whole map (terrain, paths, gardens) into a canvas used as the ground texture. */
 export function paintGround(canvas: HTMLCanvasElement, s: GameState, season: Season): void {
   const { width, height } = s.map;
   const W = width * PX;
@@ -131,6 +135,8 @@ export function paintGround(canvas: HTMLCanvasElement, s: GameState, season: Sea
   const shore = rgb(look.shore);
   const clay = rgb(look.clay);
   const street = rgb(look.street);
+  const pathHalf = balance.paths.width / 2;
+  const pathSoft = balance.paths.softEdge;
   const streetDark = mix(street, [0.36, 0.3, 0.24], 0.45);
   const pebble = rgb(winter ? '#d8d6d2' : '#cfc6b4');
   const garden = rgb(look.garden);
@@ -144,16 +150,15 @@ export function paintGround(canvas: HTMLCanvasElement, s: GameState, season: Sea
     for (const [tx, ty] of p.tiles.slice(1)) rows[ty * width + tx] = alongY ? 2 : 1;
   }
   const kinds: Kind[] = [];
-  const dirs: ('h' | 'v')[] = [];
   for (let y = 0; y < height; y++)
     for (let x = 0; x < width; x++) {
       const k = tileKind(s, x, y)!;
       // The lake and the clay pit are shaded from their polygons below, not from tiles.
       kinds.push(k === 'pond' || k === 'clay' ? 'meadow' : k);
-      dirs.push(streetDir(s, x, y));
     }
-  // Repaint only the tiles that changed since this canvas was last painted.
-  const keys = kinds.map((k, i) => k + dirs[i] + rows[i]);
+  // Repaint only the tiles that changed since this canvas was last painted; paths reach into the tiles beside them.
+  const near = pathTileKeys(s.map);
+  const keys = kinds.map((k, i) => k + rows[i] + near[i]);
   const prev = painted.get(canvas);
   const box = prev?.season === season && canvas.width === W && canvas.height === H ? dirtyTileBox(prev.keys, keys, width, height) : { x0: 0, y0: 0, x1: width, y1: height };
   painted.set(canvas, { season, keys });
@@ -168,6 +173,23 @@ export function paintGround(canvas: HTMLCanvasElement, s: GameState, season: Sea
   const pY0 = box.y0 * PX;
   const bw = (box.x1 - box.x0) * PX;
   const bh = (box.y1 - box.y0) * PX;
+  // How far every pixel lies from the nearest path, and how far along that path: the ground is painted from these.
+  // The box is a tile wider all round, so the grass blades drawn at its edge know about the paths too.
+  const pathDist = new Float32Array(W * H).fill(Infinity);
+  const pathAlong = new Float32Array(W * H);
+  if (s.map.paths.length)
+    splatPaths(
+      {
+        polylines: s.map.paths.map(pathSamples),
+        halfWidth: pathHalf,
+        soft: pathSoft,
+        px: PX,
+        rect: { x0: pX0 - PX, y0: pY0 - PX, x1: pX0 + bw + PX, y1: pY0 + bh + PX },
+        width: W,
+        height: H,
+      },
+      { dist: pathDist, along: pathAlong },
+    );
   const kindAt = (u: number, v: number, fallback: Kind): Kind => {
     const x = Math.floor(u);
     const y = Math.floor(v);
@@ -231,9 +253,9 @@ export function paintGround(canvas: HTMLCanvasElement, s: GameState, season: Sea
       const tx = Math.floor(u);
       const ty = Math.floor(v);
       const exact = kinds[ty * width + tx];
-      // Streets and gardens wander less than meadow and forest, but none are straight squares.
+      // Gardens wander less than meadow and forest, but are not straight squares either.
       let kind = kindAt(nc.wu[i], nc.wv[i], exact);
-      if (exact === 'street' || exact === 'plot' || kind === 'street' || kind === 'plot')
+      if (exact === 'plot' || kind === 'plot')
         kind = kindAt(u + (nc.wu[i] - u) * 0.35, v + (nc.wv[i] - v) * 0.35, exact);
       // How far into the lake or the clay pit this (noise-warped) point is; open ground only.
       let lakeW = 0;
@@ -269,23 +291,6 @@ export function paintGround(canvas: HTMLCanvasElement, s: GameState, season: Sea
           g *= 0.73;
           bl *= 0.72;
         }
-      } else if (kind === 'street') {
-        // Packed earth: two wobbling wheel ruts, a grassy hump between them, pebbles and puddle stains.
-        const dir = dirs[ty * width + tx];
-        const across = dir === 'h' ? v - ty : u - tx;
-        const along = dir === 'h' ? u : v;
-        const a = across + (noise2(along * 2.2, 0.5, 71) - 0.5) * 0.08;
-        const rut = Math.exp(-((a - 0.33) ** 2) / 0.0025) + Math.exp(-((a - 0.67) ** 2) / 0.0025);
-        [r, g, bl] = street;
-        toward(streetDark, clamp01((clump - 0.5) * 1.6) * 0.35 + rut * (winter ? 0.2 : 0.4));
-        if (!winter) {
-          const hump = Math.exp(-((a - 0.5) ** 2) / 0.004) * clamp01((noise2(along * 3, 1, 72) - 0.35) * 2.5);
-          towardMeadow(o3, 1, hump * 0.7);
-          const edge = Math.min(a, 1 - a);
-          if (edge < 0.14) towardMeadow(o3, 0.95, clamp01((0.14 - edge) / 0.14) * (0.3 + mid * 0.6));
-          if (clump > 0.68) toward(DIRT, (clump - 0.68) * 2.2);
-        }
-        if (mid > 0.82 && fine > 0.55) toward(pebble, 0.6);
       } else {
         // Kitchen gardens: dark soil in rows with greens on the ridges.
         const row = rows[ty * width + tx];
@@ -300,6 +305,33 @@ export function paintGround(canvas: HTMLCanvasElement, s: GameState, season: Sea
           toward(soil, 0.35);
           toward(soil, clamp01(clump - 0.3));
         }
+      }
+      // A path: packed earth with two wobbling wheel ruts, a grassy hump between them, pebbles and puddle stains,
+      // fading out through a soft, noise-broken edge over whatever lies beneath.
+      const pd = pathDist[i];
+      const cov = pd < pathHalf + pathSoft ? coverage(pd, pathHalf, pathSoft, mid) : 0;
+      if (cov > 0.002) {
+        const r0 = r;
+        const g0 = g;
+        const b0 = bl;
+        const across = pd / (pathHalf * 2);
+        const along = pathAlong[i];
+        // 0.5 on the centre line, 1 at the edge of the path: both ruts fold onto the one at 0.67.
+        const a = 0.5 + across + (noise2(along * 2.2, 0.5, 71) - 0.5) * 0.08;
+        const rut = Math.exp(-((a - 0.67) ** 2) / 0.0025);
+        [r, g, bl] = street;
+        toward(streetDark, clamp01((clump - 0.5) * 1.6) * 0.35 + rut * (winter ? 0.2 : 0.4));
+        if (!winter) {
+          const hump = Math.exp(-((a - 0.5) ** 2) / 0.004) * clamp01((noise2(along * 3, 1, 72) - 0.35) * 2.5);
+          towardMeadow(o3, 1, hump * 0.7);
+          const edge = 1 - a;
+          if (edge < 0.14) towardMeadow(o3, 0.95, clamp01((0.14 - edge) / 0.14) * (0.3 + mid * 0.6));
+          if (clump > 0.68) toward(DIRT, (clump - 0.68) * 2.2);
+        }
+        if (mid > 0.82 && fine > 0.55) toward(pebble, 0.6);
+        r = r0 + (r - r0) * cov;
+        g = g0 + (g - g0) * cov;
+        bl = b0 + (bl - b0) * cov;
       }
       // The soft shore and clay rim, over whatever lies there.
       if (lakeW > 0 && kind !== 'pond') {
@@ -346,7 +378,7 @@ export function paintGround(canvas: HTMLCanvasElement, s: GameState, season: Sea
         const fx = (x + hash2(x, y, seed++)) * PX;
         const fy = (y + hash2(x, y, seed++)) * PX;
         const pick = hash2(x, y, seed++);
-        if (!blades.length) continue;
+        if (!blades.length || pathDist[Math.min(H - 1, Math.floor(fy)) * W + Math.min(W - 1, Math.floor(fx))] < pathHalf) continue;
         const path = bladePaths[Math.floor(pick * blades.length)];
         const lean = (noise2(fx * 0.02, fy * 0.02, 81) - 0.5) * 3;
         path.moveTo(fx, fy);
@@ -386,11 +418,6 @@ export function paintGround(canvas: HTMLCanvasElement, s: GameState, season: Sea
           ctx.fill();
         }
   ctx.restore();
-}
-
-function streetDir(s: GameState, x: number, y: number): 'h' | 'v' {
-  const h = tileKind(s, x - 1, y) === 'street' || tileKind(s, x + 1, y) === 'street';
-  return h ? 'h' : 'v';
 }
 
 /** Value noise that repeats every `period` units, for seamless tiling textures. */
