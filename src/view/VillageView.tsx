@@ -2,6 +2,8 @@ import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { placementProblem } from '../sim/building';
+import { canWork } from '../sim/jobs';
+import type { OrderTarget } from '../sim/orders';
 import { calendarOf, type Season } from '../sim/calendar';
 import { BUILDING_SPECS } from '../sim/map';
 import type { GameState } from '../sim/state';
@@ -291,6 +293,8 @@ export function VillageView() {
     scene.add(selectRing);
 
     const villagerMeshes = new Map<number, Person>();
+    // A little spinning diamond over villagers who have nothing to do.
+    const idleMarkers = new Map<number, THREE.Mesh>();
     const buildingMeshes = new Map<number, { key: string; obj: THREE.Group }>();
     let season: Season | null = null;
     let groundSig = '';
@@ -464,6 +468,10 @@ export function VillageView() {
     function onMove(e: PointerEvent) {
       const tile = tileUnder(e);
       const tool = uiRef.current.tool;
+      // A selected villager: show a pointing cursor over anything they can be sent to.
+      const selected = uiRef.current.selection;
+      renderer.domElement.style.cursor =
+        !tool && selected?.type === 'villager' && orderTarget(pickAt(e)) ? 'pointer' : '';
       if (!tile || !tool) {
         hover.visible = false;
         return;
@@ -495,8 +503,8 @@ export function VillageView() {
       }
       pressedAt = { x: e.clientX, y: e.clientY };
     }
-    function selectAt(e: PointerEvent) {
-      const { select } = uiRef.current;
+    /** What is under the pointer: a villager, a building or a node. */
+    function pickAt(e: PointerEvent): { villagerId?: number; buildingId?: number; nodeId?: number } | null {
       const r = renderer.domElement.getBoundingClientRect();
       pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
       raycaster.setFromCamera(pointer, camera);
@@ -505,10 +513,28 @@ export function VillageView() {
         let o: THREE.Object3D | null = h.object;
         while (o && o.userData.villagerId === undefined && o.userData.buildingId === undefined && o.userData.nodeId === undefined)
           o = o.parent;
-        if (o?.userData.villagerId !== undefined) return select({ type: 'villager', id: o.userData.villagerId });
-        if (o?.userData.buildingId !== undefined) return select({ type: 'building', id: o.userData.buildingId });
-        if (o?.userData.nodeId !== undefined) return select({ type: 'node', id: o.userData.nodeId });
+        if (!o) continue;
+        const { villagerId, buildingId, nodeId } = o.userData;
+        if (villagerId !== undefined || buildingId !== undefined || nodeId !== undefined) return { villagerId, buildingId, nodeId };
       }
+      return null;
+    }
+    /** With a villager selected, trees, stones, bushes and unfinished sites are valid orders. */
+    function orderTarget(picked: ReturnType<typeof pickAt>): OrderTarget | null {
+      if (picked?.nodeId !== undefined) return { type: 'node', id: picked.nodeId };
+      const site = picked?.buildingId !== undefined && store.state.buildings.find((b) => b.id === picked.buildingId);
+      return site && !site.done ? { type: 'building', id: site.id } : null;
+    }
+    function selectAt(e: PointerEvent) {
+      const { select, selection, notify } = uiRef.current;
+      const picked = pickAt(e);
+      if (selection?.type === 'villager' && picked?.villagerId === undefined) {
+        const target = orderTarget(picked);
+        if (target) return notify(store.dispatch({ type: 'orderVillager', villagerId: selection.id, target }));
+      }
+      if (picked?.villagerId !== undefined) return select({ type: 'villager', id: picked.villagerId });
+      if (picked?.buildingId !== undefined) return select({ type: 'building', id: picked.buildingId });
+      if (picked?.nodeId !== undefined) return select({ type: 'node', id: picked.nodeId });
       select(null);
     }
     const onUp = (e: PointerEvent) => {
@@ -566,6 +592,27 @@ export function VillageView() {
         g.position.z = z - jitter;
         animatePerson(g, g.position.x, g.position.z, t, !!green);
       });
+
+      for (const v of s.villagers) {
+        const g = villagerMeshes.get(v.id);
+        let m = idleMarkers.get(v.id);
+        const idle = !!g && canWork(v) && v.job === 'idle' && !v.task && !green;
+        if (idle && !m) {
+          m = new THREE.Mesh(new THREE.OctahedronGeometry(0.07), new THREE.MeshBasicMaterial({ color: '#ffd23f' }));
+          scene.add(m);
+          idleMarkers.set(v.id, m);
+        }
+        if (m) {
+          m.visible = idle;
+          if (g) m.position.set(g.position.x, 0.62 + Math.sin(t * 3 + v.id) * 0.03, g.position.z);
+          m.rotation.y = t * 2;
+        }
+      }
+      for (const [id, m] of idleMarkers)
+        if (!villagerMeshes.has(id)) {
+          scene.remove(m);
+          idleMarkers.delete(id);
+        }
 
       const sel = uiRef.current.selection;
       let target: THREE.Object3D | undefined;
