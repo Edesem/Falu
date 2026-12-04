@@ -1,28 +1,13 @@
 import balance from './balance.json';
 import { calendarOf } from './calendar';
 import { courtship } from './life';
-import { JOB_SPECS } from './jobs';
+import { fonoAttendees, isYoung } from './fonoAttendance';
 import { nextRandom } from './rng';
 import type { GameState, Villager } from './state';
 
+export { familyAtFono, fonoAttendees, fonoWellAttended } from './fonoAttendance';
+
 const F = balance.fono;
-
-/** Whether a villager has no winter work of their own and so goes to the spinning house of an evening. */
-function freeInWinter(v: Villager): boolean {
-  if (v.job === 'idle' || v.job === 'spinner') return true;
-  const spec = JOB_SPECS[v.job];
-  return spec.resource !== null && spec.perDay.winter === 0;
-}
-
-/** Who gathers at the fonó on a winter evening: grown-ups with no winter work, the spinners, and every young single (evenings are after work). */
-export function fonoAttendees(state: GameState): Villager[] {
-  return state.villagers.filter((v) => v.age >= F.minAge && (freeInWinter(v) || isYoung(v)));
-}
-
-/** An unmarried young person of courting age. */
-function isYoung(v: Villager): boolean {
-  return v.spouseId === undefined && v.betrothedId === undefined && v.age >= balance.life.marriageAge[0] && v.age <= balance.life.marriageAge[1];
-}
 
 /** The chance that a young woman is courted over a whole winter, from the fonó and how many young people come. */
 export function winterCourtshipChance(state: GameState, young: number): number {
@@ -39,10 +24,11 @@ export function winterEvening(state: GameState): void {
   const fono = state.fono;
   let young = 0;
   let going: Villager[] | undefined;
+  // Every winter evening of a standing fonó is on the books; a cold one draws nobody, which pulls the average down.
+  if (state.buildings.some((b) => b.kind === 'spinningHouse' && b.done)) fono.evenings += 1;
   if (fono.warm) {
     going = fonoAttendees(state);
     young = going.filter(isYoung).length;
-    fono.evenings += 1;
     fono.attendance += going.length;
     fono.youngAttendance += young;
   }

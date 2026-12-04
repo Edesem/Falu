@@ -52,7 +52,7 @@ describe('the spinning house (fonó)', () => {
 
   it('counts wood brought in today towards heating the fonó', () => {
     const s = winterSpinner(true);
-    s.resources.wood = 9; // 1 short of houses plus fonó...
+    s.resources.wood = 8 + balance.fono.heatPerDay - 0.5; // a little short of houses plus fonó...
     const ion = s.villagers.find((v) => v.name === 'Ion')!;
     const cutter = s.villagers.find((v) => v !== ion && v.age >= 15)!;
     Object.assign(cutter, { job: 'farmer' }); // ...and a farmer's food does not help
@@ -65,7 +65,7 @@ describe('the spinning house (fonó)', () => {
 
   it('makes no cloth when there is not enough wood to heat the fonó after the houses', () => {
     const s = winterSpinner(true);
-    s.resources.wood = 9; // 8 for the houses, 1 short for the fonó
+    s.resources.wood = 8 + balance.fono.heatPerDay - 0.5; // 8 for the houses, a little short for the fonó
     expect(dailyProduction(s).cloth ?? 0).toBe(0);
   });
 
