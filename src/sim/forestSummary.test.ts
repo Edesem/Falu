@@ -33,12 +33,12 @@ describe('forest note in the season summary', () => {
     expect(calm.summary?.forest).toBeUndefined();
   });
 
-  it('speaks for the worst hut even when another hut has plenty', () => {
+  it('speaks for the worst hut, but only says the trees ran out when every hut is dry', () => {
     const s = game([{ id: 1, x: 10, amount: 30 }, { id: 2, x: 60, amount: 0 }], 2);
     s.buildings.push({ id: 901, kind: 'woodcutterHut', x: 60, y: 10, w: 1, h: 1, rot: 0, done: true } as never);
     s.nodes[1].y = 11;
     s.nodes.push(...Array.from({ length: 5 }, (_, i) => ({ id: 10 + i, kind: 'tree' as const, x: 10 + i * 0.1, y: 11, amount: 30 })));
     s.nodes = s.nodes.filter((n) => n.id !== 1);
-    expect(forestNote(s)).toMatch(/run out/i);
+    expect(forestNote(s)).toMatch(/last about 1 season/i);
   });
 });

@@ -133,16 +133,16 @@ export function buildTrees(s: GameState): {
   const crownScale = (t: TreeSpot) => new THREE.Vector3().setScalar(t.scale * (t.look ?? FULL_LOOK).crown);
   /** Whether the broadleaf trunks are drawn taller for winter, so every redraw keeps them so. */
   let winterTrunks = false;
-  const place = (mesh: THREE.InstancedMesh, list: TreeSpot[], offset = 0) =>
+  const place = (mesh: THREE.InstancedMesh, list: TreeSpot[], offset = 0, broadTrunks = false) =>
     list.forEach((t, i) => {
       q.setFromAxisAngle(up, t.rot);
       // Broadleaf trunks (after the conifers') stand taller in winter, bare of leaves.
-      const k = mesh === trunks ? trunkScale(t, offset > 0 && winterTrunks ? 1.6 : 1) : crownScale(t);
+      const k = mesh === trunks ? trunkScale(t, broadTrunks && winterTrunks ? 1.6 : 1) : crownScale(t);
       m.compose(new THREE.Vector3(t.x, t.y - 0.02, t.z), q, k);
       mesh.setMatrixAt(i + offset, m);
     });
   place(trunks, conifers);
-  place(trunks, broad, conifers.length);
+  place(trunks, broad, conifers.length, true);
   place(cones, conifers);
   place(blobs, broad);
   for (const mesh of [trunks, cones, blobs]) {
@@ -182,7 +182,7 @@ export function buildTrees(s: GameState): {
   /** Redraws every instance from the spots' current heights and looks. */
   const replace = () => {
     place(trunks, conifers);
-    place(trunks, broad, conifers.length);
+    place(trunks, broad, conifers.length, true);
     place(cones, conifers);
     place(blobs, broad);
     if (winterTrunks) recolor('winter');
@@ -197,16 +197,13 @@ export function buildTrees(s: GameState): {
   };
   const stages = new Map<number, TreeStage | 'gone'>();
   let seenDay = -1;
-  let seenNodes: unknown = null;
+  let seenCount = -1;
   const update = (state: GameState) => {
-    // A new game or a loaded save brings a new node list: forget what was drawn for the old one.
-    if (state.nodes !== seenNodes) {
-      seenNodes = state.nodes;
-      stages.clear();
-      seenDay = -1;
-    }
-    if (state.day === seenDay) return;
+    // Redrawn on a new day, or when nodes appear or vanish mid-day (a stump cleared by planting); a load of an earlier day starts afresh.
+    if (state.day < seenDay) stages.clear();
+    if (state.day === seenDay && state.nodes.length === seenCount) return;
     seenDay = state.day;
+    seenCount = state.nodes.length;
     let changed = false;
     for (const n of state.nodes) {
       if (n.kind !== 'tree' || n.plantedOn !== undefined) continue;
@@ -233,7 +230,10 @@ export function buildTrees(s: GameState): {
     [cones, conifers],
     [blobs, broad],
   ]);
-  const treeNodeAt = (hit: THREE.Intersection) => (hit.instanceId === undefined ? undefined : spotsOf.get(hit.object)?.[hit.instanceId]?.nodeId);
+  const treeNodeAt = (hit: THREE.Intersection) => {
+    const spot = hit.instanceId === undefined ? undefined : spotsOf.get(hit.object)?.[hit.instanceId];
+    return spot?.look === HIDDEN_LOOK ? undefined : spot?.nodeId;
+  };
   return { group, recolor, reseat, update, treeNodeAt };
 }
 

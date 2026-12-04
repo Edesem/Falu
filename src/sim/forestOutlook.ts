@@ -54,8 +54,7 @@ export function forestNote(state: GameState): string | null {
     .filter((b) => b.kind === 'woodcutterHut' && b.done)
     .map((b) => forestOutlook(state, b.id)!)
     .filter((o) => o.cutPerYear > 0);
-  const dry = outlooks.find((o) => o.stock <= 0);
-  if (dry) return 'The woodcutters have run out of trees to cut nearby. Plant saplings, or build a hut by another wood.';
+  if (outlooks.length && outlooks.every((o) => o.stock <= 0)) return 'The woodcutters have run out of trees to cut nearby. Plant saplings, or build a hut by another wood.';
   const worst = outlooks.filter((o) => o.shrinking).sort((a, b) => a.seasonsLeft - b.seasonsLeft)[0];
   if (!worst) return null;
   const seasons = Math.max(1, Math.round(worst.seasonsLeft));
