@@ -53,3 +53,8 @@ export function effectiveBuildingCost(state: GameState, kind: BuildingKind, hous
   }
   return cost;
 }
+
+/** How much faster a site goes up: Roma brickmakers speed up houses. */
+export function buildSpeedFor(state: GameState, kind: BuildingKind): number {
+  return kind === 'house' && activePerks(state).romaBricks ? 1 + C.romaBrickBuildBonus : 1;
+}

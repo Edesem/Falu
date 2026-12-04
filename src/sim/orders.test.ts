@@ -206,6 +206,19 @@ describe('ordering a villager to build', () => {
     expect(who.task).toBeUndefined();
   });
 
+  it('goes faster on a house when a Roma clay digger makes bricks', () => {
+    const progress = (brickmaker: boolean) => {
+      const { s, who } = setup();
+      if (brickmaker) s.villagers.find((v) => v.name === 'Gyula')!.job = 'clayDigger';
+      const b = { id: 9002, kind: 'house' as const, x: 1, y: 1, w: 2, h: 2, progress: 0, required: 500, done: false };
+      s.buildings.push(b);
+      applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'building', id: b.id } });
+      days(s, 1);
+      return b.progress;
+    };
+    expect(progress(true)).toBeGreaterThan(progress(false));
+  });
+
   it('refuses a finished building, and children', () => {
     const { s, who } = setup();
     const done = s.buildings.find((b) => b.done)!;

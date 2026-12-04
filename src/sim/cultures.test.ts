@@ -1,4 +1,5 @@
 import { applyCommand } from './commands';
+import { addBuilding, applyBuilderWork } from './building';
 import { activePerks, cultureMix, effectiveBuildingCost } from './cultures';
 import { welcomeFamily } from './festival';
 import { createFullVillage, type Culture, type GameState } from './state';
@@ -57,6 +58,18 @@ describe('Roma perks', () => {
     expect(effectiveBuildingCost(s, 'house').clay).toBe(30);
     s.villagers.find((v) => v.name === 'Gyula')!.job = 'clayDigger';
     expect(effectiveBuildingCost(s, 'house').clay).toBe(21);
+  });
+
+  it('a Roma clay digger makes houses go up faster, but not other buildings', () => {
+    const progressOf = (kind: 'house' | 'storehouse', brickmaker: boolean) => {
+      const s = createFullVillage();
+      if (brickmaker) s.villagers.find((v) => v.name === 'Gyula')!.job = 'clayDigger';
+      const site = addBuilding(s, kind, 26, 12);
+      applyBuilderWork(s, 10);
+      return site.progress;
+    };
+    expect(progressOf('house', true)).toBeGreaterThan(progressOf('house', false));
+    expect(progressOf('storehouse', true)).toBe(progressOf('storehouse', false));
   });
 
   it('placing a house uses the cheaper cost', () => {
