@@ -469,7 +469,7 @@ describe('stones, bushes and outcrops keep to dry open ground', () => {
         if (inRegion(s.map, 'clay', n.x, n.y)) bad.push(`${seed}: ${n.kind} in clay`);
         const half = balance.paths.width / 2;
         const reach = n.kind === 'bush' ? balance.nodes.pathYard : half;
-        if (n.kind !== 'tree' && distanceToPaths(s, n.x, n.y) <= reach) bad.push(`${seed}: ${n.kind} on a path`);
+        if (distanceToPaths(s, n.x, n.y) <= reach) bad.push(`${seed}: ${n.kind} on a path`);
       }
     }
     expect(bad).toEqual([]);
