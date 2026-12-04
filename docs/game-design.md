@@ -63,10 +63,10 @@ The day loop is where you make small, personal decisions about each villager. Th
 
 ### Time
 
-- **A day is about 1 minute** of real time at normal speed (today it is 2 seconds). **A season is 30 days**, so about 30 minutes, and a year about 2 hours. Fast speed is for waiting on something; normal speed is the intended way to play.
+- **A day is about 1 minute** of real time at normal speed. **A season is 30 days**, so about 30 minutes, and a year about 2 hours. Fast speed is for waiting on something; normal speed is the intended way to play.
 - **A day matters.** It has a visible morning, working day, dusk and night. Villagers walk to their work, take a while to gather, carry what they gathered home, and stop at night. A trip to a far stone takes real time, so where you build matters.
 - **Seasons feel distinct and memorable**, with their own work, look, music and events, and enough time in each one to plan, build and get something done before winter.
-- **Life still moves.** People age one year per in-game year. With 2-hour years, coming of age, marriages and elders need their own tuning (see Open questions), so life events still happen within a play session.
+- **Life still moves.** People age one year per in-game year. Adults age one year per in-game year, but children grow up three years per year (`childYearsPerYear`), so a newborn comes of age after about 5 years (10 hours) and the starting children within about 2 to 4 hours. Marriages and births stay per season. Speeds are 1×, 3× and 10× (`speedFactors`, keys 1–3); the game saves itself every day.
 
 ### Gathering from the land
 
@@ -334,7 +334,7 @@ These are 19th–20th century descriptions and vary by village. Treat this as a 
 
 ### Open questions
 
-- **Life pace with 2-hour years:** coming of age at 15 would take about 30 hours of play. Options: start with an adult son and newcomers so the village grows without births; make children grow up faster than one year per year; or shorten childhood. Needs a decision before the time change ships.
+- **Life pace with 2-hour years:** decided for now: children grow up 3 years per year (see Time). Revisit after playtests.
 - **The first winter with only berries:** bushes fruit in summer and autumn, so the first spring is lean. How much starting food does the family get, and does the first winter need hunting or a small garden to be survivable without being trivial?
 - **Do quarries run out?** Loose stones are finite for good. Quarry outcrops are proposed as large but finite; if a long game runs out of stone, should new outcrops appear, or stone come only from trade?
 - **Festivals and markets in a one-family start:** the harvest festival needs a musician and the market needs goods to sell. When do they start: from year 1 with smaller asks, or once the village reaches a size?

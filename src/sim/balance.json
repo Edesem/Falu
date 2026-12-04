@@ -1,12 +1,19 @@
 {
   "daysPerSeason": 30,
-  "secondsPerDay": 2,
+  "secondsPerDay": 60,
+  "speedFactors": {
+    "paused": 0,
+    "normal": 1,
+    "fast": 3,
+    "fastest": 10
+  },
   "food": {
     "perAdult": 1,
     "perElder": 1,
     "perChild": 0.5
   },
   "comingOfAgeYears": 15,
+  "childYearsPerYear": 3,
   "elderFromYears": 60,
   "jobs": {
     "farmer": {
