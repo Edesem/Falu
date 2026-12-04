@@ -11,9 +11,14 @@ export interface KeyValueStorage {
 const SAVE_KEY = 'falu-save';
 import { advanceDay } from './tick';
 
-export type Speed = 'paused' | 'normal' | 'fast';
-const SPEED_FACTOR: Record<Speed, number> = { paused: 0, normal: 1, fast: 3 };
+export type Speed = 'paused' | 'normal' | 'fast' | 'fastest';
+const SPEED_FACTOR: Record<Speed, number> = balance.speedFactors;
 const MS_PER_DAY = balance.secondsPerDay * 1000;
+
+/** Days are a minute long, so the game saves itself every new day, not only at each season. */
+export function shouldAutosave(state: GameState, lastSavedDay: number): boolean {
+  return state.day !== lastSavedDay;
+}
 
 /** Owns the game state and the clock. UI reads `state` and sends commands. */
 export class GameStore {
