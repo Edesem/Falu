@@ -237,6 +237,25 @@ describe('hasSpot memo', () => {
   });
 });
 
+describe('hasSpot memo and maturing trees', () => {
+  it('a tree maturing rescans only the kinds that need the forest', () => {
+    const s = bareWorld();
+    unlockAll(s);
+    const mature = balance.nodes.tree.matureStock;
+    s.nodes.push({ id: 9001, kind: 'tree', x: 5, y: 5, amount: mature - 1 });
+    const scanned: BuildingKind[] = [];
+    const probe = { onScan: (k: BuildingKind) => scanned.push(k) };
+    const kinds = Object.keys(BUILDING_SPECS) as BuildingKind[];
+    const forestKinds = kinds.filter((k) => BUILDING_SPECS[k].rule === 'nearForest');
+    expect(forestKinds.length).toBeGreaterThan(0);
+    hasSpots(s, kinds, probe);
+    scanned.length = 0;
+    s.nodes.find((n) => n.id === 9001)!.amount = mature;
+    hasSpots(s, kinds, probe);
+    expect(scanned.sort()).toEqual([...forestKinds].sort());
+  });
+});
+
 describe('hasSpots', () => {
   it('works out the memo key once for any number of kinds, and agrees with hasSpot', () => {
     const s = rich();

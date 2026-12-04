@@ -287,23 +287,34 @@ export interface SpotProbe {
   onScan?: (kind: BuildingKind) => void;
 }
 
-const spotMemo = new WeakMap<GameState, { key: string; found: Map<BuildingKind, boolean> }>();
+const spotMemo = new WeakMap<GameState, { key: string; found: Map<BuildingKind, { forest: string; value: boolean }> }>();
+
+/** The two halves of a memo key: what every kind depends on, and the mature trees, which only the forest rule reads. */
+function spotKeyParts(state: GameState): { base: string; forest: string } {
+  // One pass: order-sensitive rolling hashes (FNV-1a style) over every node's id and blocking flag, and over the mature
+  // trees' ids, so two different sets with the same count and the same id sum still differ.
+  let hash = 0x811c9d5c;
+  let wood = 0x811c9d5c;
+  for (const n of state.nodes) {
+    hash = Math.imul(hash ^ (n.id * 2 + (blocks(n) ? 1 : 0)), 0x01000193);
+    hash ^= hash >>> 15;
+    if (n.kind === 'tree' && n.amount >= balance.nodes.tree.matureStock) {
+      wood = Math.imul(wood ^ n.id, 0x01000193);
+      wood ^= wood >>> 15;
+    }
+  }
+  const paths = state.map.paths.map((p) => `${p.id}:${p.points.length}:${p.width}`).join(',');
+  const base = [state.nextId, state.buildings.length, state.plots.length, state.map.pads.length, state.unlocked.length, state.nodes.length, hash >>> 0, paths].join('|');
+  return { base, forest: String(wood >>> 0) };
+}
 
 /**
  * What a state looks like to `hasSpot`: only what can change where a building may go (buildings, plots, paths, pads, the
  * blocking nodes and the mature trees, the unlocked kinds), never the day, the stores or the people.
  */
 export function spotKey(state: GameState): string {
-  // One pass: an order-sensitive rolling hash (FNV-1a style) over every node's id and its blocking and mature flags,
-  // so two different sets of blockers with the same count and the same id sum still differ.
-  let hash = 0x811c9d5c;
-  for (const n of state.nodes) {
-    const flags = (blocks(n) ? 1 : 0) | (n.kind === 'tree' && n.amount >= balance.nodes.tree.matureStock ? 2 : 0);
-    hash = Math.imul(hash ^ (n.id * 4 + flags), 0x01000193);
-    hash ^= hash >>> 15;
-  }
-  const paths = state.map.paths.map((p) => `${p.id}:${p.points.length}:${p.width}`).join(',');
-  return [state.nextId, state.buildings.length, state.plots.length, state.map.pads.length, state.unlocked.length, state.nodes.length, hash >>> 0, paths].join('|');
+  const { base, forest } = spotKeyParts(state);
+  return `${base}|${forest}`;
 }
 
 /**
@@ -316,7 +327,7 @@ export function hasSpot(state: GameState, kind: BuildingKind, probe?: SpotProbe)
 
 /** `hasSpot` for several kinds at once: the memo key, a pass over every node, is worked out once and shared. */
 export function hasSpots(state: GameState, kinds: readonly BuildingKind[], probe?: SpotProbe): Partial<Record<BuildingKind, boolean>> {
-  const key = spotKey(state);
+  const { base: key, forest } = spotKeyParts(state);
   probe?.onKey?.();
   let memo = spotMemo.get(state);
   if (!memo || memo.key !== key) spotMemo.set(state, (memo = { key, found: new Map() }));
@@ -326,7 +337,9 @@ export function hasSpots(state: GameState, kinds: readonly BuildingKind[], probe
       result[kind] = false;
       continue;
     }
-    let found = memo.found.get(kind);
+    // Trees maturing only matter to kinds that must stand by the forest; the others keep their answer.
+    const cached = memo.found.get(kind);
+    let found = cached && (cached.forest === forest || BUILDING_SPECS[kind].rule !== 'nearForest') ? cached.value : undefined;
     if (found === undefined) {
       found = false;
       probe?.onScan?.(kind);
@@ -336,7 +349,7 @@ export function hasSpots(state: GameState, kinds: readonly BuildingKind[], probe
           break;
         }
       }
-      memo.found.set(kind, found);
+      memo.found.set(kind, { forest, value: found });
     }
     result[kind] = found;
   }
