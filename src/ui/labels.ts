@@ -1,3 +1,4 @@
+import type { NodeKind } from '../sim/nodes';
 import type { Culture, Job, Resource } from '../sim/state';
 
 export const JOB_LABELS: Record<Job, string> = {
@@ -75,3 +76,8 @@ export function fmtCost(cost: Partial<Record<Resource, number>>): string {
     .map(([r, n]) => `${Math.round(n)} ${r}`)
     .join(', ');
 }
+
+export const NODE_LABELS: Record<NodeKind, string> = { tree: 'Tree', stone: 'Stone', bush: 'Berry bush' };
+
+/** What a node's amount is counted in. */
+export const NODE_YIELD_LABELS: Record<NodeKind, string> = { tree: 'wood', stone: 'stone', bush: 'food' };

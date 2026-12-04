@@ -11,7 +11,9 @@ This is the MVP: one village, two years, families, winter and a harvest festival
 - **Build**: draw streets, mark long house plots beside them, then place houses
   and storehouses on plots. Fields go on open land, reed beds by the pond, clay
   pits on clay, the hut by the forest, the green beside the street. Builders
-  raise each site through foundation, walls, roof and whitewash.
+  raise each site through foundation, walls, roof and whitewash. A house also
+  needs 10 stone. Loose stones and boulders lie on the meadow; click one to see
+  how much is left. Stone you use up never comes back.
 - **Winter**: no farming, reed or clay; every house burns 2 wood a day. Cold or
   hungry families work at half speed, warn you after 5 days and leave after 10
   (never in Cozy mode).
