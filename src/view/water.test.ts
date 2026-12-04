@@ -47,7 +47,7 @@ describe('water material', () => {
     const w = waterMaterial();
     w.setSeason('winter');
     expect(w.uniforms.faluFoamAmount.value).toBe(0);
-    expect(w.uniforms.faluRipple.value).toBeLessThan(LOOKS.summer.water.ripple);
+    expect(w.uniforms.faluRipple.value).toBe(0);
   });
 
   it('reflects the sky of the moment', () => {
@@ -60,5 +60,13 @@ describe('water material', () => {
 describe('water glints', () => {
   it('caps the brightness of single ripple crests so bloom does not turn them into blobs', () => {
     expect(compile(waterMaterial().material).fragmentShader).toContain('outgoingLight = min(outgoingLight, vec3(FALU_GLINT_MAX));');
+  });
+});
+
+describe('water noise', () => {
+  it('hashes without sin(), which goes to speckle on some GPUs once the clock has run for hours', () => {
+    const src = compile(waterMaterial().material).fragmentShader;
+    const hash = src.slice(src.indexOf('float faluHash'), src.indexOf('float faluNoise'));
+    expect(hash).not.toContain('sin(');
   });
 });

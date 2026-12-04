@@ -15,6 +15,13 @@ describe('installRimLight', () => {
     expect(THREE.ShaderChunk.lights_pars_begin).toContain('uniform vec3 faluRimColor;');
   });
 
+  it('keeps the rim out of the sun\'s shadow', () => {
+    installRimLight();
+    const end = THREE.ShaderChunk.lights_fragment_end;
+    expect(end).toContain('getShadow( directionalShadowMap[ 0 ]');
+    expect(end).toContain('* faluSunLit');
+  });
+
   it('patches the chunks only once however often it is installed', () => {
     installRimLight();
     installRimLight();

@@ -18,6 +18,8 @@ function tuft(): THREE.BufferGeometry {
       const b = new THREE.BufferGeometry();
       // A tapering blade: two triangles meeting in a point.
       b.setAttribute('position', new THREE.Float32BufferAttribute([-0.05, 0, 0, 0.05, 0, 0, 0.0, 1, 0.08, -0.05, 0, 0, 0.0, 1, 0.08, 0.0, 1, 0.08], 3));
+      // The blade's own height, 0 at the root and 1 at the tip, set before scaling and leaning.
+      b.setAttribute('faluH', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1], 1));
       b.scale(1, 0.7 + (i % 3) * 0.15, 1);
       b.rotateZ((i - 2) * 0.22);
       b.rotateY(i * 1.3);
@@ -53,8 +55,8 @@ export function grassMaterial(season: Season): THREE.MeshStandardMaterial {
     sway.call(mat, shader, renderer);
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying float vFaluH;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFaluH = clamp(position.y, 0.0, 1.0);');
+      .replace('#include <common>', '#include <common>\nattribute float faluH;\nvarying float vFaluH;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFaluH = faluH;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vFaluH;\nuniform vec3 faluGrassRoot;\nuniform vec3 faluGrassTip;\nuniform float faluGrassGlow;')
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= mix(faluGrassRoot, faluGrassTip, vFaluH);')
@@ -65,7 +67,7 @@ export function grassMaterial(season: Season): THREE.MeshStandardMaterial {
           // Sun shining through the blade towards the eye, strongest at the thin tip.
           vec3 glowSun = normalize((viewMatrix * vec4(faluRimDir, 0.0)).xyz);
           float through = pow(max(dot(-geometryViewDir, glowSun), 0.0), 4.0);
-          reflectedLight.directDiffuse += through * vFaluH * faluGrassGlow * faluRimColor * diffuseColor.rgb;
+          reflectedLight.directDiffuse += through * vFaluH * faluGrassGlow * faluRimColor * faluSunLit * diffuseColor.rgb;
         }`,
       );
   };

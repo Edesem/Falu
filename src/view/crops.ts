@@ -41,6 +41,8 @@ export function swayMaterial(key: string, color: string, strength: number): THRE
   m = new THREE.MeshStandardMaterial({ color, roughness: 0.85, vertexColors: true, side: THREE.DoubleSide });
   patchSway(m, strength);
   withRim(m);
+  // The ambient occlusion pass draws the scene with its own material, which cannot bend in the wind.
+  m.userData.noAo = true;
   swayMats.set(key, m);
   return m;
 }

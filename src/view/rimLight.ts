@@ -25,10 +25,18 @@ export function installRimLight(): void {
   THREE.ShaderChunk.lights_fragment_end += `
 ${MARK}
 #ifdef FALU_RIM
+// How much the sun (directional light 0) reaches this point: 0 in its shadow. Grass glow uses it too.
+float faluSunLit = 1.0;
+#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+if ( receiveShadow ) {
+  DirectionalLightShadow faluSunShadow = directionalLightShadows[ 0 ];
+  faluSunLit = getShadow( directionalShadowMap[ 0 ], faluSunShadow.shadowMapSize, faluSunShadow.shadowIntensity, faluSunShadow.shadowBias, faluSunShadow.shadowRadius, vDirectionalShadowCoord[ 0 ] );
+}
+#endif
 {
   vec3 rimSun = normalize((viewMatrix * vec4(faluRimDir, 0.0)).xyz);
   float rimEdge = pow(1.0 - saturate(dot(normal, geometryViewDir)), 3.0);
-  reflectedLight.directDiffuse += rimEdge * max(dot(-geometryViewDir, rimSun), 0.0) * faluRimColor * material.diffuseColor;
+  reflectedLight.directDiffuse += rimEdge * max(dot(-geometryViewDir, rimSun), 0.0) * faluRimColor * faluSunLit * material.diffuseColor;
 }
 #endif
 `;
@@ -40,6 +48,7 @@ const wrapped = new WeakSet<THREE.Material>();
 export function withRim<M extends THREE.Material>(m: M): M {
   if (wrapped.has(m)) return m;
   wrapped.add(m);
+  installRimLight();
   const own = m as M & { defines?: Record<string, unknown> };
   own.defines = { ...own.defines, FALU_RIM: '' };
   const prev = m.onBeforeCompile;

@@ -97,6 +97,6 @@ export const LOOKS: Record<Season, SeasonLook> = {
     rim: 0.45,
     ao: { radius: 0.55, thickness: 1, intensity: 0.6 },
     grass: { root: [0.6, 0.56, 0.5], tip: [1.08, 1.04, 0.96], glow: 0.6 },
-    water: { color: '#9fc3d8', foam: '#ffffff', foamAmount: 0, skyMix: 0.35, ripple: 0.02, roughness: 0.15, opacity: 0.97 },
+    water: { color: '#9fc3d8', foam: '#ffffff', foamAmount: 0, skyMix: 0.35, ripple: 0, roughness: 0.15, opacity: 0.97 },
   },
 };

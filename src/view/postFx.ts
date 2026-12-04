@@ -194,23 +194,29 @@ export function applyLook(t: LookTargets, p: LookParams, s: LookScene): void {
 }
 
 /**
- * Hides what should not occlude in the AO's own depth/normal pass: sprites (smoke, snow) and see-through things
- * that write no depth, which the pass would otherwise draw as solid. Returns a function that shows them again.
+ * Hides what should not occlude in the AO's own depth/normal pass, which draws everything solid and unbent:
+ * sprites (smoke), see-through things (the lake, which fades out at its shore; glows) and swaying plants.
+ * Returns a function that shows them again.
  */
 export function hideFromAo(scene: THREE.Object3D): () => void {
-  const hidden: THREE.Object3D[] = [];
+  hiddenFromAo.length = 0;
   scene.traverse((o) => {
     if (!o.visible) return;
     const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
-    const noDepth = !!m && (Array.isArray(m) ? m.every((x) => !x.depthWrite) : !m.depthWrite);
-    if ((o as THREE.Sprite).isSprite || noDepth) {
+    const skip = (x: THREE.Material) => x.transparent || !x.depthWrite || x.userData.noAo === true;
+    if ((o as THREE.Sprite).isSprite || (m && (Array.isArray(m) ? m.every(skip) : skip(m)))) {
       o.visible = false;
-      hidden.push(o);
+      hiddenFromAo.push(o);
     }
   });
-  return () => {
-    for (const o of hidden) o.visible = true;
-  };
+  return showHiddenFromAo;
+}
+
+/** Reused every frame, so hiding allocates nothing. */
+const hiddenFromAo: THREE.Object3D[] = [];
+function showHiddenFromAo(): void {
+  for (const o of hiddenFromAo) o.visible = true;
+  hiddenFromAo.length = 0;
 }
 
 /** AO samples per pixel: fewer than three's default of 16, since the denoise pass smooths it anyway. */
@@ -257,6 +263,7 @@ export class AoPass extends GTAOPass {
   override dispose(): void {
     this.blendQuad.dispose();
     this.blendMaterial.dispose();
+    this.gtaoMaterial.dispose();
     super.dispose();
   }
 }

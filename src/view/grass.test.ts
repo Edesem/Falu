@@ -21,6 +21,23 @@ describe('grass material', () => {
     expect(shader.fragmentShader).toContain('faluGrassGlow * faluRimColor');
   });
 
+  it('does not glow where the blade stands in shadow', () => {
+    expect(compile(grassMaterial('summer')).fragmentShader).toContain('faluRimColor * faluSunLit');
+  });
+
+  it('runs the gradient over each blade\'s own height, so short and leaning blades still reach the tip colour', () => {
+    const shader = compile(grassMaterial('spring'));
+    expect(shader.vertexShader).toContain('attribute float faluH;');
+    expect(shader.vertexShader).toContain('vFaluH = faluH;');
+    const tufts = buildGrass(createInitialState(1), 'spring').children[0] as THREE.InstancedMesh;
+    const h = tufts.geometry.getAttribute('faluH');
+    const values = Array.from(h.array as Float32Array);
+    expect(Math.min(...values)).toBe(0);
+    expect(Math.max(...values)).toBe(1);
+    // Every blade has its tip at 1: three tip vertices per blade, five blades.
+    expect(values.filter((v) => v === 1).length).toBe(15);
+  });
+
   it('still sways in the wind', () => {
     expect(compile(grassMaterial('spring')).vertexShader).toContain('uniform float uWind;');
   });

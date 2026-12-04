@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { daylight } from './daylight';
 import { AoPass, applyLook, GradeShader, hideFromAo, HazeShader } from './postFx';
 import { lookParams } from './postLook';
+import { swayMaterial } from './crops';
 
 /** Uniform names a GLSL source declares. */
 const declared = (src: string) => [...src.matchAll(/uniform\s+\w+\s+(\w+)\s*;/g)].map((m) => m[1]).sort();
@@ -76,6 +77,13 @@ describe('ambient occlusion pass', () => {
     ao.dispose();
   });
 
+  it('frees its occlusion material when disposed', () => {
+    const ao = new AoPass(scene, camera);
+    const spy = vi.spyOn(ao.gtaoMaterial, 'dispose');
+    ao.dispose();
+    expect(spy).toHaveBeenCalled();
+  });
+
   it('takes its strength, reach and thickness from the moment look', () => {
     const ao = new AoPass(scene, camera);
     const p = lookParams('spring', daylight(0.5, 'spring'));
@@ -99,10 +107,15 @@ describe('hideFromAo', () => {
     const house = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial());
     const hidden = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial());
     hidden.visible = false;
-    scene.add(smoke, glow, house, hidden);
+    // The lake writes depth but fades out at its shore: the AO would see the whole polygon as solid.
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(), new THREE.MeshStandardMaterial({ transparent: true }));
+    // Swaying grass: the AO's override material would draw it unbent.
+    const grass = new THREE.Mesh(new THREE.PlaneGeometry(), swayMaterial('ao-test-grass', '#ffffff', 0.3));
+    scene.add(smoke, glow, house, hidden, water, grass);
+    const all = () => [smoke, glow, house, hidden, water, grass].map((o) => o.visible);
     const restore = hideFromAo(scene);
-    expect([smoke.visible, glow.visible, house.visible, hidden.visible]).toEqual([false, false, true, false]);
+    expect(all()).toEqual([false, false, true, false, false, false]);
     restore();
-    expect([smoke.visible, glow.visible, house.visible, hidden.visible]).toEqual([true, true, true, false]);
+    expect(all()).toEqual([true, true, true, false, true, true]);
   });
 });
