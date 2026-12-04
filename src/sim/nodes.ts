@@ -1,4 +1,5 @@
 import balance from './balance.json';
+import start from './start.json';
 import { calendarOf } from './calendar';
 import { storageCap } from './building';
 import type { GameMap } from './map';
@@ -21,6 +22,8 @@ export interface GameNode {
 }
 
 const N = balance.nodes;
+/** The first house plot of a new game, where the founding family lives. */
+const HOME = [start.layout.firstPlotX, start.layout.street.y - 1];
 
 /** What each kind of node yields. */
 export const NODE_YIELD: Record<NodeKind, Resource> = { tree: 'wood', stone: 'stone', bush: 'food', outcrop: 'stone' };
@@ -96,7 +99,12 @@ export function generateNodes(map: GameMap, seed: number): GameNode[] {
     map,
     free,
     bushCount,
-    (x, y) => fractalNoise(thicket, x * N.bush.scale, y * N.bush.scale, 3) + (nearForest(x, y) ? N.bush.edgeBonus : 0) + (rng() - 0.5) * N.bush.jitter,
+    (x, y) =>
+      fractalNoise(thicket, x * N.bush.scale, y * N.bush.scale, 3) +
+      (nearForest(x, y) ? N.bush.edgeBonus : 0) +
+      // A thicket always grows near home, so the lean first year does not come down to luck.
+      N.bush.homeBonus * Math.max(0, 1 - Math.hypot(x - HOME[0], y - HOME[1]) / N.bush.homeReach) +
+      (rng() - 0.5) * N.bush.jitter,
   );
   for (const [x, y] of bushSpots) add('bush', x, y, N.bush.amount);
   addOutcrops(map, seed, nodes);

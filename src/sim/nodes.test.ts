@@ -193,6 +193,14 @@ describe('random scatter of stones and bushes', () => {
     }
   });
 
+  it('always grows a berry thicket close to home, so the lean first year is not down to luck', () => {
+    for (const v of villages) {
+      const home = v.buildings.find((b) => b.kind === 'house')!;
+      const near = v.nodes.filter((n) => n.kind === 'bush' && Math.hypot(n.x - home.x, n.y - home.y) <= 6);
+      expect(near.length).toBeGreaterThanOrEqual(3);
+    }
+  });
+
   it('keeps stones and bushes in clumps, never one alone', () => {
     for (const v of villages)
       for (const kind of ['stone', 'bush']) {
