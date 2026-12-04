@@ -287,10 +287,12 @@ export function buildPond(map: GameMap): {
     const pad = new THREE.Mesh(new THREE.CircleGeometry(0.09 + rnd() * 0.05, 10, 0.4, Math.PI * 1.8), mat('#4f8a3a'));
     pad.rotation.set(-Math.PI / 2, 0, rnd() * 6);
     pad.position.set(px, 0.027, pz);
+    pad.receiveShadow = true;
     pads.add(pad);
     if (rnd() < 0.35) {
       const flower = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 4), mat('#f6d6e6'));
       flower.position.set(pad.position.x + 0.02, 0.045, pad.position.z);
+      flower.receiveShadow = true;
       pads.add(flower);
     }
   }
@@ -319,12 +321,13 @@ export function buildPond(map: GameMap): {
   for (const x of [0, 0.7]) for (const z of [-0.18, 0.18]) {
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.16, 6), mat('#5a4030'));
     post.position.set(x, 0.03, z);
+    post.receiveShadow = true;
     jetty.add(post);
   }
   const boat = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), mat('#7a5232', { map: 'planks', side: THREE.DoubleSide }));
   boat.scale.set(0.4, 0.22, 0.16);
   boat.position.set(0.95, 0.05, 0.35);
-  boat.castShadow = true;
+  boat.castShadow = boat.receiveShadow = true;
   jetty.add(boat);
   group.add(jetty);
 

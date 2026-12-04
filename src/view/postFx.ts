@@ -347,8 +347,15 @@ export class AoApplyPass extends DepthShaderPass {
   override render(renderer: THREE.WebGLRenderer, writeBuffer: THREE.WebGLRenderTarget, readBuffer: THREE.WebGLRenderTarget, deltaTime: number, maskActive: boolean) {
     super.render(renderer, writeBuffer, readBuffer, deltaTime, maskActive);
     (this.copy.material as THREE.ShaderMaterial).uniforms.tDiffuse.value = writeBuffer.texture;
-    renderer.setRenderTarget(readBuffer);
-    this.copy.render(renderer);
+    // No clear: it would wipe the scene depth the haze pass reads from this target.
+    const autoClear = renderer.autoClear;
+    renderer.autoClear = false;
+    try {
+      renderer.setRenderTarget(readBuffer);
+      this.copy.render(renderer);
+    } finally {
+      renderer.autoClear = autoClear;
+    }
   }
 
   override dispose(): void {

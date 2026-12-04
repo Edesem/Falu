@@ -185,3 +185,13 @@ describe('the lake', () => {
     expect(shader.uniforms.faluWaterSky.value.getHex()).toBe(0x123456);
   });
 });
+
+describe('the lake\'s jetty, boat and lily pads', () => {
+  it('receive shadows on every part with a sunlit rim, so the rim stays out of shade', () => {
+    const pond = buildPond(createInitialState(1).map);
+    pond.group.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+      if (m?.defines && 'FALU_RIM' in m.defines) expect(o.receiveShadow, o.type).toBe(true);
+    });
+  });
+});

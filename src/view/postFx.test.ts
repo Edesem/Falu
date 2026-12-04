@@ -126,6 +126,31 @@ describe('ambient occlusion pass', () => {
 });
 
 describe('applying the occlusion', () => {
+  it('copies the result back without clearing the scene target, whose depth the haze still reads', () => {
+    const pass = new AoApplyPass({ value: null });
+    const read = new THREE.WebGLRenderTarget(1, 1);
+    const write = new THREE.WebGLRenderTarget(1, 1);
+    const draws: { target: unknown; autoClear: boolean }[] = [];
+    const renderer = {
+      autoClear: true,
+      target: null as unknown,
+      setRenderTarget(t: unknown) {
+        this.target = t;
+      },
+      clear() {},
+      render() {
+        draws.push({ target: this.target, autoClear: this.autoClear });
+      },
+    };
+    pass.render(renderer as unknown as THREE.WebGLRenderer, write, read, 0, false);
+    const copy = draws.find((d) => d.target === read)!;
+    expect(copy).toBeDefined();
+    expect(copy.autoClear).toBe(false);
+    expect(renderer.autoClear).toBe(true);
+    pass.dispose();
+  });
+
+
   it('leaves the frame in the scene target, so the haze never draws into the target whose depth it reads', () => {
     const pass = new AoApplyPass({ value: null });
     expect(pass.needsSwap).toBe(false);
