@@ -413,6 +413,7 @@
       "stone"
     ],
     "limitPerGood": 40,
+    "sellDropPerUnit": 0.01,
     "minFamilies": 2
   },
   "life": {

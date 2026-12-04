@@ -24,12 +24,14 @@ export const NEIGHBOURS: Neighbour[] = [
 export interface NeighbourToday extends Neighbour {
   surplus: string;
   wants: string;
+  /** What you have already sold them today; each unit lowers what they pay for the next. */
+  sold?: Partial<Record<Good, number>>;
 }
 
 export interface MarketState {
   open: boolean;
   day: number;
-  neighbours: { surplus: string; wants: string; traded: Partial<Record<Good, number>> }[];
+  neighbours: { surplus: string; wants: string; traded: Partial<Record<Good, number>>; sold?: Partial<Record<Good, number>> }[];
 }
 
 function cultureBonus(state: GameState, n: Neighbour): number {
@@ -49,24 +51,32 @@ function festivalBonus(state: GameState): number {
   return state.day - last.day < balance.daysPerSeason ? M.festivalBonus : 0;
 }
 
-/** Coins per unit when you buy from or sell to this neighbour today. */
-export function marketPrice(state: GameState, n: NeighbourToday, good: Good, side: 'buy' | 'sell'): number {
+function unitPrice(state: GameState, n: NeighbourToday, good: Good, side: 'buy' | 'sell', alreadyTraded: number): number {
   let price = M.prices[good][side];
   if (n.culture === 'saxon' && good === 'cloth' && side === 'sell') price *= 1 + M.saxonClothBonus;
   if (n.surplus === good) price *= M.surplusFactor;
   if (n.wants === good) price *= M.wantsFactor;
   const better = cultureBonus(state, n) + festivalBonus(state);
   price *= side === 'sell' ? 1 + better : 1 - better;
+  if (side === 'sell') price *= Math.max(0, 1 - M.sellDropPerUnit * alreadyTraded);
   return Math.round(price * 100) / 100;
+}
+
+/** Coins per unit when you buy from or sell to this neighbour now (selling gets cheaper as you sell more today). */
+export function marketPrice(state: GameState, n: NeighbourToday, good: Good, side: 'buy' | 'sell'): number {
+  return unitPrice(state, n, good, side, n.sold?.[good] ?? 0);
 }
 
 /**
  * Whole coins paid (buy) or received (sell) for trading `qty` of a good with this neighbour today.
  * Rounded in the neighbour's favour, so splitting a trade into small lots never pays.
+ * Each unit sold is priced after the ones before it, so splitting a sale never pays more than one big sale.
  */
 export function tradeValue(state: GameState, n: NeighbourToday, good: Good, side: 'buy' | 'sell', qty: number): number {
   // Work in whole hundredths (prices carry two decimals) to avoid float error before rounding.
-  const hundredths = Math.round(marketPrice(state, n, good, side) * 100) * qty;
+  const sold = n.sold?.[good] ?? 0;
+  let hundredths = 0;
+  for (let k = 0; k < qty; k++) hundredths += Math.round(unitPrice(state, n, good, side, sold + k) * 100);
   return side === 'buy' ? Math.ceil(hundredths / 100) : Math.floor(hundredths / 100);
 }
 
@@ -77,7 +87,7 @@ export function tradeLeft(state: GameState, i: number, good: Good): number {
 
 export function neighbourToday(state: GameState, i: number): NeighbourToday {
   const today = state.market?.neighbours[i] ?? { surplus: '', wants: '' };
-  return { ...NEIGHBOURS[i], surplus: today.surplus, wants: today.wants };
+  return { ...NEIGHBOURS[i], surplus: today.surplus, wants: today.wants, sold: 'sold' in today ? today.sold : {} };
 }
 
 export function openMarket(state: GameState): void {
@@ -116,6 +126,8 @@ export function trade(state: GameState, i: number, good: Good, amount: number): 
     state.resources[r] -= qty;
     state.resources.coins += tradeValue(state, n, good, 'sell', qty);
     traded[good] = (traded[good] ?? 0) + qty;
+    const sold = (state.market.neighbours[i].sold ??= {});
+    sold[good] = (sold[good] ?? 0) + qty;
   }
   return null;
 }
