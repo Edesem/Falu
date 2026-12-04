@@ -51,7 +51,9 @@ describe('grass material', () => {
 
   it('compiles its own program, apart from the other swaying plants', () => {
     const plain = grassMaterial('spring').customProgramCacheKey();
-    expect(plain).toBe(`grass-sway${GRASS_SWAY}`);
+    expect(plain).toContain('grass|');
+    expect(plain).toContain(`sway${GRASS_SWAY}`);
+    expect(plain).toContain('rim|');
   });
 
   it('is what the meadow grass is drawn with', () => {

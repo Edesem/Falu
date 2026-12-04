@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { daylight } from './daylight';
-import { AoPass, AoShader, applyLook, GradeShader, hideFromAo, HazeShader } from './postFx';
+import { AoApplyPass, AoPass, AoShader, applyLook, GradeShader, hideFromAo, HazeShader } from './postFx';
 import { lookParams } from './postLook';
 import { swayMaterial } from './crops';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
@@ -126,6 +126,13 @@ describe('ambient occlusion pass', () => {
 });
 
 describe('applying the occlusion', () => {
+  it('leaves the frame in the scene target, so the haze never draws into the target whose depth it reads', () => {
+    const pass = new AoApplyPass({ value: null });
+    expect(pass.needsSwap).toBe(false);
+    pass.dispose();
+  });
+
+
   it('multiplies it into the scene colour before bloom and haze, so glows and the air are not darkened', () => {
     expect(AoShader.fragmentShader).toContain('mix(1.0, ao, aoIntensity * weight)');
     expect(HazeShader.fragmentShader).not.toContain('tAo');

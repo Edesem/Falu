@@ -74,7 +74,8 @@ export function grassMaterial(season: Season): THREE.MeshStandardMaterial {
         }`,
       );
   };
-  mat.customProgramCacheKey = () => `grass-sway${GRASS_SWAY}`;
+  const swayKey = mat.customProgramCacheKey.bind(mat);
+  mat.customProgramCacheKey = () => `grass|${swayKey()}`;
   m = mat;
   grassMats.set(season, m);
   return m;

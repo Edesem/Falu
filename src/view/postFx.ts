@@ -3,7 +3,9 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { CopyShader } from 'three/examples/jsm/shaders/CopyShader.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import type { LookParams } from './postLook';
 import { sunOnScreen } from './postLook';
@@ -266,7 +268,7 @@ const AO_SAMPLES = 12;
  * Ground-truth ambient occlusion at half resolution. It only computes the occlusion map (gtaoMap); the AO apply
  * pass (AoShader) multiplies it into the frame before bloom, upsampling by depth. Blending it here would mean
  * drawing into the multisampled scene target again after it has been resolved, which some browsers invalidate.
- * Being a full-frame multiply, it also shades direct light and lit windows (though not their bloom), and pixels
+ * Being a full-frame multiply, it also shades direct light and lit windows (and so their bloom a little), and pixels
  * of things hidden from its depth pass (water, smoke, swaying plants) take the occlusion of what lies behind
  * them. Both are slight at the subtle strengths in looks.ts, and lookParams eases it off at night.
  */
@@ -328,11 +330,39 @@ class DepthShaderPass extends ShaderPass {
   }
 }
 
+/**
+ * Multiplies the occlusion map into the frame (AoShader), via the spare buffer and copied straight back, so the
+ * frame stays in the scene's own target and nothing swaps. Swapping would make the haze pass draw into the target
+ * whose depth texture it reads: a feedback loop where the depth texture is attached directly. The copy overwrites
+ * every pixel, so it is safe on a multisampled target that was already resolved (unlike blending onto it).
+ */
+export class AoApplyPass extends DepthShaderPass {
+  private readonly copy = new FullScreenQuad(new THREE.ShaderMaterial({ ...CopyShader, uniforms: THREE.UniformsUtils.clone(CopyShader.uniforms), depthTest: false, depthWrite: false }));
+
+  constructor(depth: { value: THREE.Texture | null }) {
+    super(AoShader, depth);
+    this.needsSwap = false;
+  }
+
+  override render(renderer: THREE.WebGLRenderer, writeBuffer: THREE.WebGLRenderTarget, readBuffer: THREE.WebGLRenderTarget, deltaTime: number, maskActive: boolean) {
+    super.render(renderer, writeBuffer, readBuffer, deltaTime, maskActive);
+    (this.copy.material as THREE.ShaderMaterial).uniforms.tDiffuse.value = writeBuffer.texture;
+    renderer.setRenderTarget(readBuffer);
+    this.copy.render(renderer);
+  }
+
+  override dispose(): void {
+    (this.copy.material as THREE.Material).dispose();
+    this.copy.dispose();
+    super.dispose();
+  }
+}
+
 /** The scene drawn through ambient occlusion, bloom, haze, tone mapping and the grade. */
 export class PostFx {
   readonly composer: EffectComposer;
   private readonly ao: AoPass;
-  private readonly aoApply: DepthShaderPass;
+  private readonly aoApply: AoApplyPass;
   private readonly bloom: UnrealBloomPass;
   private readonly haze: DepthShaderPass;
   private readonly grade: ShaderPass;
@@ -344,7 +374,7 @@ export class PostFx {
     this.composer = new EffectComposer(renderer, target);
     const scenePass = new ScenePass(scene, camera);
     this.ao = new AoPass(scene, camera);
-    this.aoApply = new DepthShaderPass(AoShader, scenePass.depth);
+    this.aoApply = new AoApplyPass(scenePass.depth);
     // The occlusion map and its depth keep their texture objects across resizes, so they are handed over once.
     this.aoApply.uniforms.tAo.value = this.ao.gtaoMap;
     this.aoApply.uniforms.tAoDepth.value = this.ao.depthTexture;
