@@ -2,6 +2,9 @@ import { freeSpots } from './building';
 import { NEIGHBOURS, tileAt } from './map';
 import { createFullVillage, createInitialState, layOutPlannedVillage, type GameState } from './state';
 import { inClearing, vertexHeight } from './terrain';
+import { pathSamples } from './paths';
+import { distanceToRegion } from './world';
+import balance from './balance.json';
 import { planVillage } from './villagePlan';
 
 const SEEDS = Array.from({ length: 40 }, (_, i) => i + 1);
@@ -10,16 +13,6 @@ const villages = SEEDS.map((seed) => createInitialState(seed));
 const streetTiles = (s: GameState) =>
   s.map.tiles.flatMap((t, i) => (t.street ? [[i % s.map.width, Math.floor(i / s.map.width)] as [number, number]] : []));
 const home = (s: GameState) => s.buildings.find((b) => b.kind === 'house')!;
-
-/** Direction of each street step: 'h' or 'v'. */
-function axes(s: GameState): Set<string> {
-  const out = new Set<string>();
-  for (const [x, y] of streetTiles(s)) {
-    if (tileAt(s.map, x + 1, y)?.street) out.add('h');
-    if (tileAt(s.map, x, y + 1)?.street) out.add('v');
-  }
-  return out;
-}
 
 describe('the starting village layout', () => {
   it('is the same for the same seed', () => {
@@ -32,11 +25,14 @@ describe('the starting village layout', () => {
     expect(spots.size).toBeGreaterThan(8);
   });
 
-  it('runs its street either way, sometimes with a bend', () => {
-    const kinds = villages.map((s) => [...axes(s)].sort().join(''));
-    expect(kinds).toContain('h');
-    expect(kinds).toContain('v');
-    expect(kinds).toContain('hv'); // a bend
+  it('runs its street mostly east-west on some maps and north-south on others', () => {
+    const horizontal = villages.map((s) => {
+      const pts = s.map.paths[0].points;
+      const [a, b] = [pts[0], pts.at(-1)!];
+      return Math.abs(b[0] - a[0]) > Math.abs(b[1] - a[1]);
+    });
+    expect(horizontal).toContain(true);
+    expect(horizontal).toContain(false);
   });
 
   it('turns its plots and house to face the street from either side', () => {
@@ -51,16 +47,16 @@ describe('the starting village layout', () => {
     expect(Math.max(...empties)).toBeGreaterThan(Math.min(...empties));
   });
 
-  it('keeps one connected street, its plots beside it and apart, and the house on the first plot', () => {
+  it('keeps one connected street (steps may be diagonal), its plots beside it and apart, and the house on the first plot', () => {
     for (const s of villages) {
       const tiles = streetTiles(s);
       expect(tiles.length).toBeGreaterThanOrEqual(6);
-      expect(tiles.length).toBeLessThanOrEqual(12);
+      expect(tiles.length).toBeLessThanOrEqual(24);
       const seen = new Set([tiles[0].join()]);
       const todo = [tiles[0]];
       while (todo.length) {
         const [x, y] = todo.pop()!;
-        for (const [dx, dy] of NEIGHBOURS)
+        for (const [dx, dy] of [...NEIGHBOURS, [1, 1], [1, -1], [-1, 1], [-1, -1]])
           if (tileAt(s.map, x + dx, y + dy)?.street && !seen.has(`${x + dx},${y + dy}`)) {
             seen.add(`${x + dx},${y + dy}`);
             todo.push([x + dx, y + dy]);
@@ -110,12 +106,60 @@ describe('the starting village layout', () => {
   });
 });
 
+describe('the starting village path', () => {
+  it('is one gently curved path through three to five control points', () => {
+    for (const s of villages) {
+      expect(s.map.paths).toHaveLength(1);
+      expect(s.map.paths[0].points.length).toBeGreaterThanOrEqual(3);
+      expect(s.map.paths[0].points.length).toBeLessThanOrEqual(5);
+      expect(s.map.paths[0].width).toBe(balance.paths.width);
+    }
+  });
+
+  it('has a plan with the path as control points', () => {
+    const plan = planVillage(5, 36, 26);
+    expect(plan.path.length).toBeGreaterThanOrEqual(3);
+    expect(plan.path.length).toBeLessThanOrEqual(5);
+  });
+
+  it('is not perfectly straight on every map', () => {
+    const wobbly = villages.filter((s) => {
+      const [a, , b] = [s.map.paths[0].points[0], 0, s.map.paths[0].points.at(-1)!];
+      return s.map.paths[0].points.some(([x, y]) => {
+        const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        return Math.abs((b[0] - a[0]) * (a[1] - y) - (a[0] - x) * (b[1] - a[1])) / len > 0.1;
+      });
+    });
+    expect(wobbly.length).toBeGreaterThan(SEEDS.length / 2);
+  });
+
+  it('never has a sample in or beside the pond, for seeds 1 to 20', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const s = createInitialState(seed);
+      expect(s.map.paths).toHaveLength(1);
+      for (const [x, y] of pathSamples(s.map.paths[0])) {
+        expect(distanceToRegion(s.map, 'pond', x, y)).toBeGreaterThanOrEqual(balance.paths.width / 2);
+        expect(x).toBeGreaterThan(0);
+        expect(y).toBeGreaterThan(0);
+        expect(x).toBeLessThan(s.map.width);
+        expect(y).toBeLessThan(s.map.height);
+      }
+    }
+  });
+
+  it('stays inside the level clearing', () => {
+    for (const s of villages)
+      for (const [x, y] of pathSamples(s.map.paths[0])) expect(inClearing(s.map, x, y)).toBe(true);
+  });
+});
+
 describe('laying out a plan', () => {
   it('fails loudly instead of quietly leaving out a plot the plan got wrong', () => {
     const s = createInitialState(1);
     const plan = planVillage(1, s.map.width, s.map.height);
     // An empty plot nowhere near the street.
-    const bad = { ...plan, emptyPlots: [[plan.street[0][0] + 20, plan.street[0][1] + 20] as [number, number]] };
+    const bad = { ...plan, emptyPlots: [[plan.path[0][0] + 20, plan.path[0][1] + 20].map(Math.floor) as [number, number]] };
+    s.map.paths = [];
     s.map.tiles.forEach((t) => {
       delete t.street;
       delete t.plotId;

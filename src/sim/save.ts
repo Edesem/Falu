@@ -2,6 +2,7 @@ import balance from './balance.json';
 import start from './start.json';
 import { addOutcrops, generateNodes } from './nodes';
 import { chaikin, maskToPolygons } from './regions';
+import { pathsFromStreetTiles, refreshStreetTiles } from './paths';
 import { RULES, unlockPresent } from './unlocks';
 import { activeFamilies, marryFoundingCouple, villageLocation, type GameState } from './state';
 
@@ -46,6 +47,11 @@ export function deserialize(json: string): GameState {
     state.map.regions = (['pond', 'clay'] as const).flatMap((kind) =>
       maskToPolygons(tiles.map((t) => t.terrain === kind), width, height).map((poly) => ({ kind, points: chaikin(poly, 2) })),
     );
+  }
+  // Saves from before paths marked their streets on tiles: trace them into paths through the tile centres.
+  if (!state.map.paths) {
+    state.map.paths = pathsFromStreetTiles(state.map.tiles, state.map.width, () => state.nextId++);
+    refreshStreetTiles(state);
   }
   // Version 4 added direct orders (`Villager.task`), which is optional: older saves need no change.
   // Version 5 added rock outcrops, hand-gathered totals and unlocked buildings. An older village keeps

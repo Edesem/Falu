@@ -48,7 +48,7 @@ describe('game sounds', () => {
     const { audio, log } = recorder();
     const store = renderWith(<SoundsProbe />, audio);
     unlockAll(store.state);
-    act(() => void store.dispatch({ type: 'placeStreet', x: 22, y: 13 }));
+    act(() => void store.dispatch({ type: 'drawPath', points: [[22.5, 13.5], [25.5, 13.5]] }));
     expect(log.played).toEqual(['placed']);
   });
 
@@ -62,7 +62,7 @@ describe('game sounds', () => {
   it('plays the refusal sound when an action is turned down', () => {
     const { audio, log } = recorder();
     renderWith(<SoundsProbe />, audio);
-    act(() => notify('Streets need free open land'));
+    act(() => notify('Paths need free open land'));
     expect(log.played).toEqual(['refused']);
     act(() => notify(null));
     expect(log.played).toEqual(['refused']);
@@ -71,8 +71,8 @@ describe('game sounds', () => {
   it('plays the refusal sound every time, even for the same refusal twice', () => {
     const { audio, log } = recorder();
     renderWith(<SoundsProbe />, audio);
-    act(() => notify('Streets need free open land'));
-    act(() => notify('Streets need free open land'));
+    act(() => notify('Paths need free open land'));
+    act(() => notify('Paths need free open land'));
     expect(log.played).toEqual(['refused', 'refused']);
   });
 

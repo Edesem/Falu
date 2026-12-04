@@ -1,5 +1,6 @@
 import { applyCommand } from './commands';
-import { createFullVillage } from './state';
+import { createFullVillage, createInitialState } from './state';
+import { unlockAll } from './unlocks';
 import { dailyProduction } from './jobs';
 
 describe('job board', () => {
@@ -51,5 +52,42 @@ describe('job board', () => {
     const zsofia = s.villagers.find((v) => v.name === 'Zsófia')!;
     applyCommand(s, { type: 'setJob', villagerId: zsofia.id, job: 'farmer' });
     expect(zsofia.job).toBe('idle');
+  });
+});
+
+describe('path commands', () => {
+  const bare = () => {
+    const s = createInitialState(7);
+    const c = s.map.clearing!;
+    // A free row of the clearing, just below the village.
+    return { s, row: c.y + c.h + 0.5, x: c.x };
+  };
+
+  it('drawPath is refused until the village has learned paths', () => {
+    const { s, row, x } = bare();
+    expect(applyCommand(s, { type: 'drawPath', points: [[x, row], [x + 4, row]] })).toMatch(/paths are locked/i);
+    expect(s.map.paths).toHaveLength(1);
+  });
+
+  it('drawPath adds a path once unlocked, and removePath takes it away again', () => {
+    const { s, row, x } = bare();
+    unlockAll(s);
+    expect(applyCommand(s, { type: 'drawPath', points: [[x, row], [x + 4, row]] })).toBeNull();
+    expect(s.map.paths).toHaveLength(2);
+    expect(applyCommand(s, { type: 'removePath', pathId: s.map.paths[1].id })).toBeNull();
+    expect(s.map.paths).toHaveLength(1);
+    expect(applyCommand(s, { type: 'removePath', pathId: 424242 })).toMatch(/no such path/i);
+  });
+
+  it('is deterministic: the same seed and commands give the same state', () => {
+    const play = () => {
+      const { s, row, x } = bare();
+      unlockAll(s);
+      applyCommand(s, { type: 'drawPath', points: [[x, row], [x + 2, row + 0.3], [x + 5, row]] });
+      applyCommand(s, { type: 'drawPath', points: [[x + 2.4, row + 3], [x + 2.2, row + 0.5]] });
+      applyCommand(s, { type: 'removePath', pathId: s.map.paths[0].id });
+      return JSON.stringify(s);
+    };
+    expect(play()).toBe(play());
   });
 });

@@ -1,6 +1,7 @@
 import { applyCommand } from './commands';
 import { gatherable, generateNodes, harvestNode, isStump, loadFrom, regrowForests, rockAt } from './nodes';
-import { placeStreet, storageCap } from './building';
+import { storageCap } from './building';
+import { drawPath } from './paths';
 import { hints } from './hints';
 import { deserialize, serialize } from './save';
 import balance from './balance.json';
@@ -91,13 +92,17 @@ describe('harvesting', () => {
     expect(harvestNode(s, s.nodes[0].id, -2)).toBe(0);
   });
 
-  it('frees the tile of a used-up stone for building', () => {
+  it('frees the ground of a used-up stone for a path', () => {
     const s = createFullVillage(1);
     unlockAll(s);
     const node = s.nodes.find((n) => n.kind === 'stone')!;
-    expect(placeStreet(s, Math.floor(node.x), Math.floor(node.y))).toMatch(/free/);
+    // A path through the stone is refused until the stone is used up.
+    const through: [number, number][] = [[node.x - 1.5, node.y], [node.x + 1.5, node.y]];
+    s.nodes = s.nodes.filter((n) => n === node);
+    s.map.paths = [];
+    expect(drawPath(s, through)).toMatch(/stone|rock/);
     harvestNode(s, node.id, node.amount);
-    expect(placeStreet(s, Math.floor(node.x), Math.floor(node.y))).toBeNull();
+    expect(drawPath(s, through)).toBeNull();
   });
 });
 

@@ -1,5 +1,5 @@
 import { applyCommand } from './commands';
-import { placeBuilding, placeStreet, jobCapacity, storageCap } from './building';
+import { placeBuilding, jobCapacity, storageCap } from './building';
 import { dailyProduction } from './jobs';
 import { homeTile } from './orders';
 import { deserialize, serialize } from './save';
@@ -63,7 +63,7 @@ describe('unlock rules', () => {
     expect(isUnlocked(s, 'gatherersHut')).toBe(true);
   });
 
-  it('unlock streets and the storehouse when the first new house is finished', () => {
+  it('unlock paths and the storehouse when the first new house is finished', () => {
     const s = fresh();
     const site = s.buildings.find((b) => b.kind === 'house')!;
     site.done = false;
@@ -119,7 +119,7 @@ describe('locked buildings', () => {
     s.resources.stone = 500;
     expect(placeBuilding(s, 'quarry', 5, 5)).toBe('The stone quarry is locked: gather 30 stone by hand to learn it');
     expect(placeBuilding(s, 'storehouse', 5, 5)).toMatch(/locked/);
-    expect(placeStreet(s, 5, 5)).toMatch(/streets are locked/i);
+    expect(applyCommand(s, { type: 'drawPath', points: [[5, 5], [8, 5]] })).toMatch(/paths are locked/i);
     expect(applyCommand(s, { type: 'placeBuilding', kind: 'gatherersHut', x: 5, y: 5 })).toMatch(/locked/);
   });
 

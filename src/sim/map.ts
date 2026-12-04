@@ -18,10 +18,19 @@ export interface Region {
   points: [number, number][];
 }
 
+/** A street: a curve through control points (world units, rounded to 1e-3). The sampled polyline is derived, see `paths.ts`. */
+export interface Path {
+  id: number;
+  points: [number, number][];
+  width: number;
+}
+
 export interface GameMap {
   width: number;
   height: number;
   tiles: Tile[];
+  /** The village's streets. A tile's `street` flag is derived from them (its centre lies within half a path's width). */
+  paths: Path[];
   /** The lake and the clay pit as polygons; the tiles' pond and clay terrain is derived from them (tile centre inside). */
   regions: Region[];
   /** Height of every tile corner, row by row ((width + 1) × (height + 1)); maps from older saves have none and are flat. */
@@ -102,7 +111,7 @@ export function tileAt(map: GameMap, x: number, y: number): Tile | undefined {
 export function generateMap(seed: number, clearing: Rect = balance.map.clearing): GameMap {
   const M = balance.map;
   const { tiles, regions, heights, waterLevel, hills } = generateTerrain(seed, M.width, M.height, clearing);
-  return { width: M.width, height: M.height, tiles, regions, heights, waterLevel, hills, seed, clearing: { ...clearing } };
+  return { width: M.width, height: M.height, tiles, paths: [], regions, heights, waterLevel, hills, seed, clearing: { ...clearing } };
 }
 
 export const NEIGHBOURS: [number, number][] = [

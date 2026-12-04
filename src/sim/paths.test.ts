@@ -1,0 +1,294 @@
+import balance from './balance.json';
+import { createInitialState, type GameState } from './state';
+import { markPlot } from './building';
+import { tileAt } from './map';
+import { distanceToPaths, drawPath, removePath } from './paths';
+
+const P = balance.paths;
+
+/** A bare map: no streets, buildings, plots or nodes, so each test sets up exactly the obstacle it needs. */
+function emptyState(seed = 3): GameState {
+  const s = createInitialState(seed);
+  s.map.paths = [];
+  s.buildings = [];
+  s.plots = [];
+  s.nodes = [];
+  for (const t of s.map.tiles) {
+    delete t.street;
+    delete t.plotId;
+    delete t.buildingId;
+  }
+  return s;
+}
+
+/** Open meadow with no pond in sight, found by looking along a row of the clearing. */
+function dryRow(s: GameState): { x: number; y: number } {
+  const c = s.map.clearing!;
+  return { x: c.x + 1, y: c.y + Math.floor(c.h / 2) + 0.5 };
+}
+
+describe('drawPath: shape of the request', () => {
+  it('draws a valid path and gives it an id', () => {
+    const s = emptyState();
+    const { x, y } = dryRow(s);
+    expect(drawPath(s, [[x, y], [x + 4, y]])).toBeNull();
+    expect(s.map.paths).toHaveLength(1);
+    expect(s.map.paths[0].width).toBe(P.width);
+    expect(s.map.paths[0].id).toBeGreaterThan(0);
+  });
+
+  it('refuses fewer than two points', () => {
+    const s = emptyState();
+    expect(drawPath(s, [])).toMatch(/two points/i);
+    expect(drawPath(s, [[10, 10]])).toMatch(/two points/i);
+    expect(s.map.paths).toHaveLength(0);
+  });
+
+  it('refuses too many points', () => {
+    const s = emptyState();
+    const { x, y } = dryRow(s);
+    const many = Array.from({ length: P.maxPoints + 1 }, (_, i): [number, number] => [x + i * 0.01, y]);
+    expect(drawPath(s, many)).toMatch(/too many/i);
+  });
+
+  it('refuses a path that is too short', () => {
+    const s = emptyState();
+    const { x, y } = dryRow(s);
+    expect(drawPath(s, [[x, y], [x + P.minLength / 2, y]])).toMatch(/too short/i);
+    expect(s.map.paths).toHaveLength(0);
+  });
+
+  it('refuses a path that leaves the map', () => {
+    const s = emptyState();
+    const { x, y } = dryRow(s);
+    expect(drawPath(s, [[x, y], [s.map.width + 3, y]])).toMatch(/map/i);
+  });
+
+  it('rounds control points to a thousandth', () => {
+    const s = emptyState();
+    const { x, y } = dryRow(s);
+    expect(drawPath(s, [[x + 0.123456, y + 0.0004], [x + 4.987654, y + 0.0006]])).toBeNull();
+    for (const [px, py] of s.map.paths[0].points) {
+      expect(Math.round(px * 1000) / 1000).toBe(px);
+      expect(Math.round(py * 1000) / 1000).toBe(py);
+    }
+    expect(s.map.paths[0].points[0][0]).toBe(Math.round((x + 0.123456) * 1000) / 1000);
+  });
+});
+
+describe('drawPath: obstacles', () => {
+  it('refuses a path that crosses the pond', () => {
+    const s = emptyState();
+    const pond = s.map.regions.find((r) => r.kind === 'pond')!.points;
+    const cx = pond.reduce((t, p) => t + p[0], 0) / pond.length;
+    const cy = pond.reduce((t, p) => t + p[1], 0) / pond.length;
+    const toX = cx + 1.5 < s.map.width ? cx + 1.5 : cx - 1.5;
+    expect(drawPath(s, [[cx, cy], [toX, cy]])).toMatch(/pond/i);
+    expect(s.map.paths).toHaveLength(0);
+  });
+
+  it('refuses a path that runs along the pond shore closer than half its width', () => {
+    const s = emptyState();
+    const pond = s.map.regions.find((r) => r.kind === 'pond')!.points;
+    const v = pond[0];
+    // A point just outside the rim, closer than half the width.
+    const cx = pond.reduce((t, p) => t + p[0], 0) / pond.length;
+    const cy = pond.reduce((t, p) => t + p[1], 0) / pond.length;
+    const len = Math.hypot(v[0] - cx, v[1] - cy);
+    const out: [number, number] = [v[0] + ((v[0] - cx) / len) * (P.width / 4), v[1] + ((v[1] - cy) / len) * (P.width / 4)];
+    const away: [number, number] = [out[0] + ((v[0] - cx) / len) * 3, out[1] + ((v[1] - cy) / len) * 3];
+    expect(drawPath(s, [out, away])).toMatch(/pond/i);
+  });
+
+  it('refuses a path through a stone or a rock outcrop', () => {
+    for (const kind of ['stone', 'outcrop'] as const) {
+      const s = emptyState();
+      const { x, y } = dryRow(s);
+      s.nodes.push({ id: 900, kind, x: x + 2, y: y + 0.1, amount: 10 });
+      expect(drawPath(s, [[x, y], [x + 4, y]])).toMatch(/stone|rock/i);
+      expect(s.map.paths).toHaveLength(0);
+    }
+  });
+
+  it('lets a path pass beside a stone', () => {
+    const s = emptyState();
+    const { x, y } = dryRow(s);
+    s.nodes.push({ id: 900, kind: 'stone', x: x + 2, y: y + P.width / 2 + P.nodeRadius + 0.3, amount: 10 });
+    expect(drawPath(s, [[x, y], [x + 4, y]])).toBeNull();
+  });
+
+  it('refuses a path through a building or a house plot', () => {
+    const s = emptyState();
+    const { x, y } = dryRow(s);
+    s.buildings.push({ id: 901, kind: 'field', x: Math.floor(x + 2), y: Math.floor(y), w: 1, h: 1, progress: 0, required: 1, done: true });
+    expect(drawPath(s, [[x, y], [x + 4, y]])).toMatch(/building|plot/i);
+    const t = emptyState();
+    t.plots.push({ id: 902, front: [Math.floor(x + 2), Math.floor(y)], tiles: [[Math.floor(x + 2), Math.floor(y)], [Math.floor(x + 2), Math.floor(y) - 1]] });
+    expect(drawPath(t, [[x, y], [x + 4, y]])).toMatch(/building|plot/i);
+  });
+
+  it('refuses a path through a live tree but clears a stump', () => {
+    const s = emptyState();
+    const { x, y } = dryRow(s);
+    s.nodes.push({ id: 903, kind: 'tree', x: x + 2, y, amount: balance.nodes.tree.amount });
+    expect(drawPath(s, [[x, y], [x + 4, y]])).toMatch(/tree/i);
+    expect(s.nodes).toHaveLength(1);
+    s.nodes[0].amount = 0;
+    s.nodes.push({ id: 904, kind: 'tree', x: x + 3, y: y + 5, amount: 0 });
+    expect(drawPath(s, [[x, y], [x + 4, y]])).toBeNull();
+    // The stump in the way is gone; the one far off stays.
+    expect(s.nodes.map((n) => n.id)).toEqual([904]);
+  });
+
+  it('leaves the stumps alone when the path is refused', () => {
+    const s = emptyState();
+    const { x, y } = dryRow(s);
+    s.nodes.push({ id: 905, kind: 'tree', x: x + 1, y, amount: 0 });
+    s.nodes.push({ id: 906, kind: 'stone', x: x + 3, y, amount: 10 });
+    expect(drawPath(s, [[x, y], [x + 4, y]])).not.toBeNull();
+    expect(s.nodes).toHaveLength(2);
+  });
+});
+
+describe('drawPath: joining existing paths', () => {
+  it('snaps an end that comes within the snap radius onto the other path', () => {
+    const s = emptyState();
+    const { x, y } = dryRow(s);
+    expect(drawPath(s, [[x, y], [x + 6, y]])).toBeNull();
+    expect(drawPath(s, [[x + 3, y + 4], [x + 3.2, y + P.snapRadius / 2]])).toBeNull();
+    expect(s.map.paths).toHaveLength(2);
+    const [ex, ey] = s.map.paths[1].points.at(-1)!;
+    expect(ex).toBeCloseTo(x + 3.2, 2);
+    expect(ey).toBeCloseTo(y, 2);
+  });
+
+  it('leaves an end alone that is beyond the snap radius', () => {
+    const s = emptyState();
+    const { x, y } = dryRow(s);
+    drawPath(s, [[x, y], [x + 6, y]]);
+    drawPath(s, [[x + 3, y + 4], [x + 3.2, y + P.snapRadius * 2]]);
+    expect(s.map.paths[1].points.at(-1)).toEqual([x + 3.2, y + P.snapRadius * 2].map((v) => Math.round(v * 1000) / 1000));
+  });
+
+  it('extends a path when the new one ends at its far endpoint', () => {
+    const s = emptyState();
+    const { x, y } = dryRow(s);
+    drawPath(s, [[x, y], [x + 6, y]]);
+    const id = s.map.paths[0].id;
+    expect(drawPath(s, [[x + 9, y + 2], [x + 6.3, y + 0.2]])).toBeNull();
+    expect(s.map.paths).toHaveLength(1);
+    const path = s.map.paths[0];
+    expect(path.id).toBe(id);
+    expect(path.points[0]).toEqual([x, y]);
+    expect(path.points.at(-1)).toEqual([x + 9, y + 2]);
+    // The joint is one control point, not two.
+    expect(path.points.filter(([px, py]) => px === x + 6 && py === y)).toHaveLength(1);
+  });
+
+  it('extends a path when the new one starts at its near endpoint, drawn the other way', () => {
+    const s = emptyState();
+    const { x, y } = dryRow(s);
+    drawPath(s, [[x + 6, y], [x, y]]);
+    // New path starts beside the start of the first (x + 6) and runs away from it.
+    expect(drawPath(s, [[x + 6.3, y + 0.2], [x + 9, y + 2]])).toBeNull();
+    expect(s.map.paths).toHaveLength(1);
+    expect(s.map.paths[0].points[0]).toEqual([x + 9, y + 2]);
+    expect(s.map.paths[0].points.at(-1)).toEqual([x, y]);
+  });
+
+  it('does not extend when the end lands in the middle of another path (a T junction)', () => {
+    const s = emptyState();
+    const { x, y } = dryRow(s);
+    drawPath(s, [[x, y], [x + 6, y]]);
+    drawPath(s, [[x + 3, y + 4], [x + 3, y + 0.3]]);
+    expect(s.map.paths).toHaveLength(2);
+    expect(s.map.paths[0].points).toEqual([[x, y], [x + 6, y]]);
+  });
+
+  it('does not extend past the point limit', () => {
+    const s = emptyState();
+    const { x, y } = dryRow(s);
+    const first: [number, number][] = Array.from({ length: P.maxPoints }, (_, i) => [x + i * 0.05, y]);
+    s.map.paths.push({ id: 800, points: first, width: P.width });
+    drawPath(s, [[x + (P.maxPoints - 1) * 0.05 + 3, y + 2], [x + (P.maxPoints - 1) * 0.05 + 0.2, y + 0.1]]);
+    expect(s.map.paths).toHaveLength(2);
+    expect(s.map.paths[0].points).toHaveLength(P.maxPoints);
+  });
+});
+
+describe('street tiles derived from paths', () => {
+  /** A horizontal path through the centres of five tiles. */
+  function streetRow() {
+    const s = emptyState();
+    const { x, y } = dryRow(s);
+    const tx = Math.floor(x);
+    const ty = Math.floor(y);
+    expect(drawPath(s, [[tx + 0.5, ty + 0.5], [tx + 4.5, ty + 0.5]])).toBeNull();
+    return { s, tx, ty };
+  }
+
+  it('marks the tiles whose centres lie within half the width', () => {
+    const { s, tx, ty } = streetRow();
+    for (let i = 0; i < 5; i++) expect(tileAt(s.map, tx + i, ty)!.street).toBe(true);
+    expect(tileAt(s.map, tx - 1, ty)?.street).toBeFalsy();
+    expect(tileAt(s.map, tx + 5, ty)?.street).toBeFalsy();
+    expect(tileAt(s.map, tx + 2, ty + 1)?.street).toBeFalsy();
+    expect(tileAt(s.map, tx + 2, ty - 1)?.street).toBeFalsy();
+  });
+
+  it('lets a house plot start beside such a street', () => {
+    const { s, tx, ty } = streetRow();
+    expect(markPlot(s, tx + 2, ty - 1)).toBeNull();
+  });
+
+  it('measures the distance to the nearest path', () => {
+    const s = emptyState();
+    expect(distanceToPaths(s, 5, 5)).toBe(Infinity);
+    const { s: t, tx, ty } = streetRow();
+    expect(distanceToPaths(t, tx + 2, ty + 0.5 + 0.3)).toBeCloseTo(0.3, 2);
+    expect(distanceToPaths(t, tx + 8.5, ty + 0.5)).toBeCloseTo(4, 2);
+  });
+});
+
+describe('removePath', () => {
+  it('removes a path and the street tiles it made', () => {
+    const s = emptyState();
+    const { x, y } = dryRow(s);
+    const tx = Math.floor(x);
+    const ty = Math.floor(y);
+    drawPath(s, [[tx + 0.5, ty + 0.5], [tx + 4.5, ty + 0.5]]);
+    const id = s.map.paths[0].id;
+    expect(removePath(s, id)).toBeNull();
+    expect(s.map.paths).toHaveLength(0);
+    expect(tileAt(s.map, tx + 2, ty)!.street).toBeFalsy();
+  });
+
+  it('refuses an unknown path', () => {
+    expect(removePath(emptyState(), 12345)).toMatch(/no such path/i);
+  });
+
+  it('is refused while a house plot depends on the path', () => {
+    const s = emptyState();
+    const { x, y } = dryRow(s);
+    const tx = Math.floor(x);
+    const ty = Math.floor(y);
+    drawPath(s, [[tx + 0.5, ty + 0.5], [tx + 4.5, ty + 0.5]]);
+    expect(markPlot(s, tx + 2, ty - 1)).toBeNull();
+    expect(removePath(s, s.map.paths[0].id)).toMatch(/plot/i);
+    expect(s.map.paths).toHaveLength(1);
+    expect(tileAt(s.map, tx + 2, ty)!.street).toBe(true);
+  });
+
+  it('is allowed when another path still serves the plot', () => {
+    const s = emptyState();
+    const { x, y } = dryRow(s);
+    const tx = Math.floor(x);
+    const ty = Math.floor(y);
+    drawPath(s, [[tx + 0.5, ty + 0.5], [tx + 4.5, ty + 0.5]]);
+    markPlot(s, tx + 2, ty - 1);
+    // A second path over the same tiles, kept apart from the first by a fresh id.
+    s.map.paths.push({ id: 700, points: [[tx + 0.5, ty + 0.5], [tx + 4.5, ty + 0.5]], width: balance.paths.width });
+    expect(removePath(s, s.map.paths[0].id)).toBeNull();
+    expect(tileAt(s.map, tx + 2, ty)!.street).toBe(true);
+  });
+});

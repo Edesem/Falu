@@ -7,7 +7,6 @@ import {
   markPlot,
   placeBuilding,
   placementProblem,
-  placeStreet,
 } from './building';
 import { tileAt } from './map';
 import { createFullVillage, createInitialState, type GameState } from './state';
@@ -31,13 +30,15 @@ function streetEnd(s: GameState): [number, number] {
 }
 
 describe('streets and plots', () => {
-  it('a street can go on open meadow but not on the pond', () => {
+  it('a path makes street tiles on open meadow but cannot go into the pond', () => {
     const s = createFullVillage();
     unlockAll(s);
-    expect(placeStreet(s, 20, 20)).toBeNull();
-    expect(tileAt(s.map, 20, 20)!.street).toBe(true);
+    expect(applyCommand(s, { type: 'drawPath', points: [[21.5, 17.5], [25.5, 17.5]] })).toBeNull();
+    expect(tileAt(s.map, 23, 17)!.street).toBe(true);
     const pond = s.map.tiles.findIndex((t) => t.terrain === 'pond');
-    expect(placeStreet(s, pond % s.map.width, Math.floor(pond / s.map.width))).not.toBeNull();
+    const px = (pond % s.map.width) + 0.5;
+    const py = Math.floor(pond / s.map.width) + 0.5;
+    expect(applyCommand(s, { type: 'drawPath', points: [[px, py], [px + 1, py]] })).toMatch(/pond/);
   });
 
   it('a plot must start beside the street and reaches 3 tiles away from it', () => {
@@ -152,7 +153,7 @@ describe('construction', () => {
   it('build a house from start to finish', () => {
     const s = rich();
     const [x, y] = streetEnd(s);
-    applyCommand(s, { type: 'placeStreet', x: x + 1, y });
+    applyCommand(s, { type: 'drawPath', points: [[x + 0.5, y + 0.5], [x + 2.5, y + 0.5]] });
     applyCommand(s, { type: 'markPlot', x: x + 1, y: y - 1 });
     applyCommand(s, { type: 'placeBuilding', kind: 'house', x: x + 1, y: y - 1 });
     const site = s.buildings[s.buildings.length - 1];
@@ -245,13 +246,20 @@ describe('building on uneven ground', () => {
   });
 });
 
+/** Whether any tile of the rectangle is lake, whose shore corners the builders leave at the water's level. */
+function wetNear(s: GameState, x: number, y: number, w: number, h: number): boolean {
+  for (let ty = y; ty < y + h; ty++) for (let tx = x; tx < x + w; tx++) if (tileAt(s.map, tx, ty)?.terrain === 'pond') return true;
+  return false;
+}
+
 describe('levelling beside another building', () => {
   it('keeps a standing neighbour level, and levels the new site to meet it', () => {
     for (const seed of [1, 2, 3, 4, 5, 6]) {
       const s = createInitialState(seed);
       unlockAll(s);
       // Two fields side by side, outside the level clearing.
-      const pair = freeSpots(s, 'field').find(([x, y]) => x + 6 <= s.map.width && placementProblem(s, 'field', x + 3, y) === null && (x + 6 < 7 || x > 27 || y + 3 < 9 || y > 19));
+      const c = s.map.clearing!;
+      const pair = freeSpots(s, 'field').find(([x, y]) => x + 6 <= s.map.width && placementProblem(s, 'field', x + 3, y) === null && !wetNear(s, x - 1, y - 1, 8, 5) && (x + 6 < c.x - 1 || x > c.x + c.w || y + 3 < c.y - 1 || y > c.y + c.h));
       if (!pair) continue;
       const [x, y] = pair;
       addBuilding(s, 'field', x, y);

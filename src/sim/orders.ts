@@ -5,6 +5,8 @@ import { buildSpeedFor } from './cultures';
 import { JOB_SPECS, canWork, hasRoomFor as jobHasRoom } from './jobs';
 import { NODE_YIELD, bearsBerries, gatherable, harvestNode, isStump, loadFrom, type GameNode, type NodeKind } from './nodes';
 import { fullName } from './names';
+import { pathSamples, pointAtLength } from './paths';
+import { polylineLength } from './spline';
 import { noteBuilt } from './unlocks';
 import { addLog, ageGroupOf, familyOf, type GameState, type Resources, type Task, type Villager } from './state';
 
@@ -16,11 +18,12 @@ export type OrderTarget = { type: 'node'; id: number } | { type: 'building'; id:
 const VERB: Record<NodeKind, string> = { tree: 'chop trees', stone: 'break stone', bush: 'pick berries', outcrop: 'break rock' };
 const NAME: Record<NodeKind, string> = { tree: 'tree', stone: 'stone', bush: 'bush', outcrop: 'rock outcrop' };
 
-/** The middle of the village street. */
+/** The middle of the village's first path, halfway along it; the middle of the map if there is no path. */
 export function villageCentre(s: GameState): [number, number] {
-  const street = s.map.tiles.map((t, i) => (t.street ? i : -1)).filter((i) => i >= 0);
-  const mid = street[Math.floor(street.length / 2)] ?? 0;
-  return [(mid % s.map.width) + 0.5, Math.floor(mid / s.map.width) + 0.5];
+  const first = s.map.paths[0];
+  if (!first) return [s.map.width / 2, s.map.height / 2];
+  const line = pathSamples(first);
+  return pointAtLength(line, polylineLength(line) / 2);
 }
 
 /** Where a villager sets out from: the middle of their house, or of the street if the family has none. */

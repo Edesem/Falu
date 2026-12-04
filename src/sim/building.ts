@@ -144,18 +144,6 @@ export function placeBuilding(
   return null;
 }
 
-export function placeStreet(state: GameState, x: number, y: number): string | null {
-  return lockProblem(state, 'street') ?? layStreet(state, x, y);
-}
-
-/** Lays a street tile without asking whether streets are unlocked (the starting village has one). */
-export function layStreet(state: GameState, x: number, y: number): string | null {
-  const t = tileAt(state.map, x, y);
-  if (!isFree(t, 'meadow', !!rockAt(state, x, y))) return 'Streets need free open land';
-  t!.street = true;
-  return null;
-}
-
 /** Marks a long house plot reaching away from the street, starting at (x, y). */
 export function markPlot(state: GameState, x: number, y: number): string | null {
   const dir = NEIGHBOURS.find(([dx, dy]) => tileAt(state.map, x - dx, y - dy)?.street);

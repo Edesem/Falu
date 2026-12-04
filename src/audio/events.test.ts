@@ -1,4 +1,5 @@
-import { addBuilding, placeStreet } from '../sim/building';
+import { addBuilding } from '../sim/building';
+import { drawPath } from '../sim/paths';
 import { unlockAll } from '../sim/unlocks';
 import { createInitialState, type GameState } from '../sim/state';
 import { soundEventsBetween, takeSnapshot } from './events';
@@ -15,11 +16,11 @@ describe('sound events from game changes', () => {
     expect(changed(() => {})).toEqual([]);
   });
 
-  it('a new building site or street is a placement', () => {
+  it('a new building site or path is a placement', () => {
     expect(changed((s) => addBuilding(s, 'field', 20, 20))).toEqual(['placed']);
     expect(changed((s) => {
       unlockAll(s);
-      placeStreet(s, 22, 13);
+      drawPath(s, [[22.5, 13.5], [25.5, 13.5]]);
     })).toEqual(['placed']);
   });
 

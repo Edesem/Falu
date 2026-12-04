@@ -28,7 +28,7 @@ export function takeSnapshot(state: GameState): Snapshot {
   const result = state.festival.result;
   return {
     sites: state.buildings.length + state.plots.length,
-    streets: state.map.tiles.filter((t) => t.street).length,
+    streets: state.map.paths.reduce((n, p) => n + p.points.length, 0),
     built: state.buildings.filter((b) => b.done).length,
     families: activeFamilies(state).length,
     summary: state.summary !== undefined,

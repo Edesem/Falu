@@ -475,6 +475,19 @@
     },
     "clumpRadius": 3
   },
+  "paths": {
+    "width": 1.1,
+    "softEdge": 0.22,
+    "sampleStep": 0.25,
+    "minSpacing": 0.25,
+    "leash": 0.6,
+    "simplifyEpsilon": 0.12,
+    "snapRadius": 0.8,
+    "minLength": 1,
+    "maxPoints": 200,
+    "speedFactor": 1.6,
+    "nodeRadius": 0.25
+  },
   "orders": {
     "walkTilesPerDay": 40,
     "searchRadius": 12,

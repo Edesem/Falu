@@ -1,6 +1,8 @@
 import balance from './balance.json';
 import { applyCommand } from './commands';
-import { dailyGathering, homeTile, idleVillagers, tripTimes } from './orders';
+import { dailyGathering, homeTile, idleVillagers, tripTimes, villageCentre } from './orders';
+import { pathSamples } from './paths';
+import { nearestOnPolyline, polylineLength } from './spline';
 import { deserialize, serialize } from './save';
 import { createFullVillage, type GameState, type Villager } from './state';
 import { isStump, type GameNode, type NodeKind } from './nodes';
@@ -18,6 +20,31 @@ function setup() {
   const who = s.villagers.find((v) => v.age >= 20)!;
   return { s, who };
 }
+
+describe('the village centre', () => {
+  it('is the arc-length midpoint of the first path', () => {
+    const s = createFullVillage(1);
+    s.map.paths = [{ id: 1, points: [[10, 5], [20, 5]], width: balance.paths.width }];
+    const [x, y] = villageCentre(s);
+    expect(x).toBeCloseTo(15, 1);
+    expect(y).toBeCloseTo(5, 1);
+  });
+
+  it('lies on a curved path, as far along it as from its end', () => {
+    const s = createFullVillage(1);
+    s.map.paths = [{ id: 1, points: [[10, 5], [12, 9], [20, 10], [24, 6]], width: balance.paths.width }];
+    const line = pathSamples(s.map.paths[0]);
+    const mid = nearestOnPolyline(line, villageCentre(s));
+    expect(mid.dist).toBeLessThan(0.02);
+    expect(mid.t).toBeCloseTo(polylineLength(line) / 2, 1);
+  });
+
+  it('falls back to the middle of the map when there is no path', () => {
+    const s = createFullVillage(1);
+    s.map.paths = [];
+    expect(villageCentre(s)).toEqual([s.map.width / 2, s.map.height / 2]);
+  });
+});
 
 let nextNodeId = 1000;
 function addNode(s: GameState, who: Villager, kind: NodeKind, dx: number, amount: number, dy = 0): GameNode {

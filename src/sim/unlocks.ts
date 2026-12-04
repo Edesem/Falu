@@ -2,7 +2,7 @@ import balance from './balance.json';
 import { addLog, type GameState, type Resource } from './state';
 import type { BuildingKind } from './map';
 
-/** What can be locked: a building, or laying streets. */
+/** What can be locked: a building, or drawing paths. */
 export type Unlockable = BuildingKind | 'street';
 
 export interface UnlockRule {
@@ -26,7 +26,7 @@ export const UNLOCK_NAMES: Record<Unlockable, string> = {
   green: 'village green',
   quarry: 'stone quarry',
   gatherersHut: 'gatherer’s hut',
-  street: 'streets',
+  street: 'paths',
 };
 
 const rulesFor = (what: Unlockable) => RULES.find((r) => r.building === what);
@@ -71,7 +71,7 @@ export function lockProblem(state: GameState, what: Unlockable): string | null {
     .map((p) => p.text.charAt(0).toLowerCase() + p.text.slice(1))
     .join(' and ');
   const name = UNLOCK_NAMES[what];
-  const subject = what === 'street' ? 'Streets are' : `The ${name} is`;
+  const subject = what === 'street' ? 'Paths are' : `The ${name} is`;
   return `${subject} locked: ${how}${rule.gathered ? ' by hand' : ''} to learn it`;
 }
 
@@ -87,11 +87,11 @@ export function checkUnlocks(state: GameState): Unlockable[] {
   return fresh;
 }
 
-/** "The village has learned to lay new streets and build a storehouse." */
+/** "The village has learned to draw new paths and build a storehouse." */
 export function unlockSentence(list: Unlockable[]): string {
   const streets = list.includes('street');
   const things = list.filter((b) => b !== 'street').map((b) => `a ${UNLOCK_NAMES[b]}`);
-  const parts = [streets ? 'lay new streets' : '', things.length ? `build ${things.join(' and ')}` : ''].filter(Boolean);
+  const parts = [streets ? 'draw new paths' : '', things.length ? `build ${things.join(' and ')}` : ''].filter(Boolean);
   return `The village has learned to ${parts.join(' and ')}.`;
 }
 

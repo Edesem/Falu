@@ -1,6 +1,7 @@
 import balance from './balance.json';
 import start from './start.json';
-import { addBuilding, layStreet, markPlot } from './building';
+import { addBuilding, markPlot } from './building';
+import { drawPath } from './paths';
 import { sexOf } from './names';
 import { createRng } from './rng';
 import { generateNodes, type GameNode, type NodeKind } from './nodes';
@@ -268,14 +269,14 @@ interface StartLayout {
 }
 
 /**
- * Lays out a new game's planned village: its street, the family's plot and house, and the empty plots.
+ * Lays out a new game's planned village: its path, the family's plot and house, and the empty plots.
  * A plan the map refuses is a bug in the planner, so it throws rather than leave something out.
  */
 export function layOutPlannedVillage(state: GameState, plan: VillagePlan): void {
   const must = (refusal: string | null, what: string) => {
     if (refusal) throw new Error(`Village plan: ${what}: ${refusal}`);
   };
-  for (const [x, y] of plan.street) must(layStreet(state, x, y), `street at ${x},${y}`);
+  must(drawPath(state, plan.path), 'path');
   const [hx, hy] = plan.home;
   must(markPlot(state, hx, hy), `home plot at ${hx},${hy}`);
   addBuilding(state, 'house', hx, hy, { done: true, familyId: state.families[0].id, house: plan.house });
@@ -283,7 +284,7 @@ export function layOutPlannedVillage(state: GameState, plan: VillagePlan): void 
 }
 
 function layOutStartingVillage(state: GameState, L: StartLayout): void {
-  for (let x = L.street.fromX; x <= L.street.toX; x++) layStreet(state, x, L.street.y);
+  drawPath(state, [[L.street.fromX + 0.5, L.street.y + 0.5], [L.street.toX + 0.5, L.street.y + 0.5]]);
   state.families.forEach((f, i) => {
     const x = L.firstPlotX + i * 2;
     markPlot(state, x, L.street.y - 1);

@@ -3,7 +3,9 @@ import { applyCommand } from './commands';
 import { pointInPolygon, polygonArea } from './geom';
 import { deserialize, serialize } from './save';
 import start from './start.json';
-import { createFullVillage, type GameState } from './state';
+import balance from './balance.json';
+import { distanceToPaths } from './paths';
+import { createFullVillage, createInitialState, type GameState } from './state';
 import { advanceDay } from './tick';
 
 describe('save and load', () => {
@@ -133,5 +135,98 @@ describe('v5 save fixture', () => {
   it('keeps the regions on a v6 round trip', () => {
     const loaded = deserialize(raw);
     expect(deserialize(serialize(loaded)).map.regions).toEqual(loaded.map.regions);
+  });
+});
+
+describe('street tiles become paths', () => {
+  const half = balance.paths.width / 2;
+  const centre = (tx: number, ty: number): [number, number] => [tx + 0.5, ty + 0.5];
+
+  /** A save from before paths: only street tiles on the map, no `paths`. */
+  function oldSave(streets: [number, number][], version = 6): string {
+    const s = createInitialState(1);
+    for (const t of s.map.tiles) {
+      delete t.street;
+      delete t.plotId;
+      delete t.buildingId;
+    }
+    s.buildings = [];
+    s.plots = [];
+    for (const [x, y] of streets) s.map.tiles[y * s.map.width + x].street = true;
+    const state = JSON.parse(JSON.stringify(s));
+    delete state.map.paths;
+    return JSON.stringify({ format: 'falu-save', version, state });
+  }
+
+  function expectCovered(loaded: GameState, streets: [number, number][]) {
+    for (const [x, y] of streets) {
+      const [cx, cy] = centre(x, y);
+      expect(distanceToPaths(loaded, cx, cy)).toBeLessThanOrEqual(half);
+      expect(loaded.map.tiles[y * loaded.map.width + x].street).toBe(true);
+    }
+  }
+
+  const row = (x: number, y: number, n: number): [number, number][] => Array.from({ length: n }, (_, i) => [x + i, y]);
+  const column = (x: number, y: number, n: number): [number, number][] => Array.from({ length: n }, (_, i) => [x, y + i]);
+
+  it('turns a straight street into one two-point path', () => {
+    const streets = row(10, 12, 7);
+    const loaded = deserialize(oldSave(streets));
+    expect(loaded.map.paths).toHaveLength(1);
+    expect(loaded.map.paths[0].points).toEqual([centre(10, 12), centre(16, 12)]);
+    expect(loaded.map.paths[0].width).toBe(balance.paths.width);
+    expectCovered(loaded, streets);
+  });
+
+  it('turns a bent street into one path with a corner', () => {
+    const streets = [...row(8, 14, 6), ...column(13, 10, 4)];
+    const loaded = deserialize(oldSave(streets));
+    expect(loaded.map.paths).toHaveLength(1);
+    expect(loaded.map.paths[0].points).toHaveLength(3);
+    expectCovered(loaded, streets);
+  });
+
+  it('turns a T junction into chains that meet at the junction tile', () => {
+    const streets = [...row(8, 14, 9), ...column(12, 11, 3)];
+    const loaded = deserialize(oldSave(streets));
+    expect(loaded.map.paths.length).toBeGreaterThanOrEqual(3);
+    const ends = loaded.map.paths.flatMap((p) => [p.points[0], p.points[p.points.length - 1]]);
+    expect(ends.filter(([x, y]) => x === 12.5 && y === 14.5).length).toBeGreaterThanOrEqual(3);
+    expectCovered(loaded, streets);
+  });
+
+  it('turns a lone street tile into a short two-point stub over its centre', () => {
+    const loaded = deserialize(oldSave([[15, 15]]));
+    expect(loaded.map.paths).toHaveLength(1);
+    expect(loaded.map.paths[0].points).toHaveLength(2);
+    expectCovered(loaded, [[15, 15]]);
+  });
+
+  it('keeps a street that is a closed loop covered', () => {
+    const streets: [number, number][] = [...row(10, 10, 4), ...column(13, 11, 3), ...row(10, 14, 3), ...column(10, 11, 3)];
+    const loaded = deserialize(oldSave(streets));
+    expect(loaded.map.paths.length).toBeGreaterThanOrEqual(1);
+    expectCovered(loaded, streets);
+  });
+
+  it('covers every street tile centre of the v5 fixture, and a v6 round trip keeps the paths', () => {
+    const old = JSON.parse(JSON.stringify(fixtureV5));
+    expect(old.state.map.paths).toBeUndefined();
+    const w = old.state.map.width;
+    const streets: [number, number][] = old.state.map.tiles.flatMap((t: { street?: boolean }, i: number) => (t.street ? [[i % w, Math.floor(i / w)] as [number, number]] : []));
+    expect(streets.length).toBeGreaterThan(0);
+    const loaded = deserialize(JSON.stringify(old));
+    expect(loaded.map.paths.length).toBeGreaterThanOrEqual(1);
+    expectCovered(loaded, streets);
+    expect(deserialize(serialize(loaded)).map.paths).toEqual(loaded.map.paths);
+  });
+
+  it('also migrates a version 5 save of the same shape', () => {
+    const streets = [...row(8, 14, 6), ...column(13, 10, 4)];
+    expectCovered(deserialize(oldSave(streets, 5)), streets);
+  });
+
+  it('leaves a map with no streets with no paths', () => {
+    expect(deserialize(oldSave([])).map.paths).toEqual([]);
   });
 });

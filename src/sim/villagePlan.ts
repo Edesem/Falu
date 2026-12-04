@@ -2,6 +2,8 @@ import balance from './balance.json';
 import start from './start.json';
 import { NEIGHBOURS, SHUTTER_COLOURS, type HouseOptions } from './map';
 import { createRng } from './rng';
+import { samplePath, type Pt } from './spline';
+import { tilesNearPolyline } from './paths';
 
 export type Cell = [number, number];
 
@@ -13,10 +15,10 @@ export interface Rect {
   h: number;
 }
 
-/** Where a new game's village goes: its street, the family's plot, the empty plots and the clearing around them. */
+/** Where a new game's village goes: its path, the family's plot, the empty plots and the clearing around them. */
 export interface VillagePlan {
-  /** Street tiles, in order along the street. */
-  street: Cell[];
+  /** Control points of the village path, in order along it (world units). */
+  path: [number, number][];
   /** The front tile of the family's plot, where its house stands. */
   home: Cell;
   /** Front tiles of the empty plots waiting for newcomers. */
@@ -30,39 +32,55 @@ export interface VillagePlan {
 const P = start.plan;
 const DEPTH = balance.map.plotDepth;
 const key = ([x, y]: Cell) => `${x},${y}`;
+const round3 = (v: number) => Math.round(v * 1000) / 1000;
 
 /**
- * Plans the starting village from the seed alone: a street running any of four ways, sometimes with a bend,
- * the family's plot and a few empty plots beside it on either side, all placed somewhere on the map.
+ * Plans the starting village from the seed alone: a gently curved path running any of four ways, sometimes bending
+ * further, the family's plot and a few empty plots beside it on either side, all placed somewhere on the map.
+ * Plots are still tiles, so they are chosen against the tiles the path covers.
  */
 export function planVillage(seed: number, W: number, H: number): VillagePlan {
   const rng = createRng(seed ^ 0x7a11a6e);
   const between = ([lo, hi]: number[]) => lo + Math.floor(rng() * (hi - lo + 1));
+  const range = ([lo, hi]: number[]) => lo + rng() * (hi - lo);
 
-  // The street in its own frame: east from the origin, then perhaps a turn north or south.
+  // The path in its own frame: east along the middle of a row of tiles, wandering a little, perhaps drifting north or south.
   const length = between(P.streetLength);
+  const count = between(P.pathPoints);
   const bend = rng() < P.bendChance;
-  const first = bend ? between([3, length - 2]) : length;
   const turn = rng() < 0.5 ? 1 : -1;
-  const street: { at: Cell; dir: Cell }[] = [];
-  for (let i = 0; i < first; i++) street.push({ at: [i, 0], dir: [1, 0] });
-  for (let j = 1; j <= length - first; j++) street.push({ at: [first - 1, turn * j], dir: [0, turn] });
-  const onStreet = new Set(street.map((s) => key(s.at)));
-  const streetNeighbours = ([x, y]: Cell) => NEIGHBOURS.filter(([dx, dy]) => onStreet.has(key([x + dx, y + dy]))).length;
+  const drift = range(P.bendDrift);
+  const local: Pt[] = Array.from({ length: count }, (_, i) => {
+    const along = i / (count - 1);
+    const wobble = i === 0 ? 0 : (rng() - 0.5) * P.pathWobble;
+    return [0.5 + (length - 1) * along, 0.5 + wobble + (bend ? turn * drift * Math.max(0, along - 0.4) / 0.6 : 0)];
+  });
+
+  // Turn the whole village one of four ways (a quarter turn of the plane, then back onto whole tiles).
+  const quarter = Math.floor(rng() * 4);
+  const turned: Pt[] = local.map(([x, y]) => [[x, y], [-y, x], [-x, -y], [y, -x]][quarter] as Pt);
+  const dx = -Math.floor(Math.min(...turned.map((p) => p[0])) - 1);
+  const dy = -Math.floor(Math.min(...turned.map((p) => p[1])) - 1);
+  const path: Pt[] = turned.map(([x, y]) => [round3(x + dx), round3(y + dy)]);
+
+  // The tiles the path covers, in order along it, and which of them are street.
+  const covered = [...tilesNearPolyline(samplePath(path, balance.paths.sampleStep), balance.paths.width / 2, 1000, 1000)];
+  const street: Cell[] = covered.map((i) => [i % 1000, Math.floor(i / 1000)]);
+  const onStreet = new Set(street.map(key));
+  const streetNeighbours = ([x, y]: Cell) => NEIGHBOURS.filter(([ax, ay]) => onStreet.has(key([x + ax, y + ay]))).length;
 
   // Every place a plot could reach away from the street: only its front touches the street, and only one street tile.
   const candidates: Cell[][] = [];
-  for (const { at, dir } of street)
-    for (const side of [1, -1]) {
-      const n: Cell = [-dir[1] * side, dir[0] * side];
-      const cells = Array.from({ length: DEPTH }, (_, k): Cell => [at[0] + n[0] * (k + 1), at[1] + n[1] * (k + 1)]);
+  for (const at of street)
+    for (const [nx, ny] of NEIGHBOURS) {
+      const cells = Array.from({ length: DEPTH }, (_, k): Cell => [at[0] + nx * (k + 1), at[1] + ny * (k + 1)]);
       if (cells.every((c, k) => !onStreet.has(key(c)) && streetNeighbours(c) === (k === 0 ? 1 : 0))) candidates.push(cells);
     }
 
   // The family's plot anywhere along the street, then empty plots near it, a gap apart so each keeps its fence.
   const taken = new Set<string>();
   const fits = (cells: Cell[]) =>
-    cells.every(([x, y]) => !taken.has(key([x, y])) && NEIGHBOURS.every(([dx, dy]) => !taken.has(key([x + dx, y + dy]))));
+    cells.every(([x, y]) => !taken.has(key([x, y])) && NEIGHBOURS.every(([ax, ay]) => !taken.has(key([x + ax, y + ay]))));
   const take = (cells: Cell[]) => cells.forEach((c) => taken.add(key(c)));
   const home = candidates[Math.floor(rng() * candidates.length)];
   take(home);
@@ -78,10 +96,8 @@ export function planVillage(seed: number, W: number, H: number): VillagePlan {
     empty.push(cells);
   }
 
-  // Turn the whole village one of four ways, then set it down somewhere on the map.
-  const quarter = Math.floor(rng() * 4);
-  const rotate = ([x, y]: Cell): Cell => [[x, y], [-y, x], [-x, -y], [y, -x]][quarter] as Cell;
-  const all = [...street.map((s) => s.at), ...home, ...empty.flat()].map(rotate);
+  // Set the village down somewhere on the map, moved by whole tiles so the tiles it covers stay the same.
+  const all = [...street, ...home, ...empty.flat()];
   const xs = all.map((c) => c[0]);
   const ys = all.map((c) => c[1]);
   const pad = P.clearingPad;
@@ -90,13 +106,12 @@ export function planVillage(seed: number, W: number, H: number): VillagePlan {
   const m = P.edgeMargin;
   const cx = m + Math.floor(rng() * Math.max(1, W - 2 * m - w + 1));
   const cy = m + Math.floor(rng() * Math.max(1, H - 2 * m - h + 1));
-  const shift = (c: Cell): Cell => {
-    const [x, y] = rotate(c);
-    return [x - Math.min(...xs) + pad + cx, y - Math.min(...ys) + pad + cy];
-  };
+  const ox = pad + cx - Math.min(...xs);
+  const oy = pad + cy - Math.min(...ys);
+  const shift = (c: Cell): Cell => [c[0] + ox, c[1] + oy];
 
   return {
-    street: street.map((s) => shift(s.at)),
+    path: path.map(([x, y]) => [round3(x + ox), round3(y + oy)]),
     home: shift(home[0]),
     emptyPlots: empty.map((cells) => shift(cells[0])),
     clearing: { x: cx, y: cy, w, h },
