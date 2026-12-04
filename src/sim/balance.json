@@ -490,7 +490,6 @@
     "snapRadius": 0.8,
     "minLength": 1,
     "maxPoints": 200,
-    "speedFactor": 1.6,
     "nodeRadius": 0.25,
     "clickSlack": 0.15,
     "cutTolerance": 0.05

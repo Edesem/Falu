@@ -62,7 +62,7 @@ Canonical storage is control points. The sampled polyline (centripetal Catmull-R
 `src/sim/spatial.ts`: internal uniform hash (never saved, never visible). Start with linear scans; add only if a benchmark demands it (C3).
 
 ### 2.7 Movement
-Phase 1: straight lines, Euclidean distance; `walkTilesPerDay` renamed `walkUnitsPerDay`; `homeTile` becomes `homePoint`. Phase 2 (C1): path graph + A* with `paths.speedFactor`.
+Phase 1: straight lines, Euclidean distance; `walkTilesPerDay` renamed `walkUnitsPerDay`; `homeTile` becomes `homePoint`. Phase 2 (C1): path graph + A*; a path speed factor (1.6 was trialled) is reserved for that work and is not a current setting.
 
 ### 2.8 Commands
 `drawPath`, `removePath`, `markPlot {x,y}`, `removePlot`, `placeBuilding {kind,x,y,rot,house?}`, `cancelSite`.
@@ -71,7 +71,7 @@ Phase 1: straight lines, Euclidean distance; `walkTilesPerDay` renamed `walkUnit
 Nodes +0.5; pond/clay masks to polygons (marching squares + Chaikin); street tiles to chains to Paths (RDP 0.1); plots to OBBs; buildings to centre + facing rot with one pad each; drop `map.tiles`. Tested with a frozen v5 fixture.
 
 ### 2.10 balance.json additions
-`paths` (width 1.1, softEdge 0.22, sampleStep 0.25, minSpacing 0.25, leash 0.6, simplifyEpsilon 0.12, snapRadius 0.8, minLength 1, maxPoints 200, speedFactor 1.6), `placement` (rotationStep, alignToPath, gap, pathClearance, cancelRefund, nodeRadius, reach, nearForestTrees, plot), `map.regionVertices`, `spatial.cell`, `nav.joinRadius`.
+`paths` (width 1.1, softEdge 0.22, sampleStep 0.25, minSpacing 0.25, leash 0.6, simplifyEpsilon 0.12, snapRadius 0.8, minLength 1, maxPoints 200), `placement` (rotationStep, alignToPath, gap, pathClearance, cancelRefund, nodeRadius, reach, nearForestTrees, plot), `map.regionVertices`, `spatial.cell`, `nav.joinRadius`.
 
 ## 3. View
 
