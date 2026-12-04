@@ -1,5 +1,5 @@
 import { applyCommand } from './commands';
-import { dailyHeatingNeed, familyMood } from './winter';
+import { dailyHeatingNeed, familyMood, leave } from './winter';
 import { workerOutputMultiplier } from './jobs';
 import { createInitialState, type GameState } from './state';
 import { advanceDay, dailyDelta } from './tick';
@@ -258,6 +258,18 @@ describe('coming of age', () => {
     applyCommand(s, { type: 'resolveDecision', decisionId: 2, accept: false });
     expect(['smith', 'musician']).toContain(sandor.job);
     expect(familyMood(s, fam(s, 'Lakatos')).reasons).toContain('a child’s wish refused');
+  });
+});
+
+describe('a family leaving', () => {
+  it('drops pending decisions for its members and keeps the others', () => {
+    const s = createInitialState();
+    const leaver = s.villagers.find((v) => v.familyId === s.families[0].id)!;
+    const stayer = s.villagers.find((v) => v.familyId !== s.families[0].id)!;
+    s.decisions.push({ id: 1, type: 'comingOfAge', villagerId: leaver.id, wish: 'fisher' });
+    s.decisions.push({ id: 2, type: 'comingOfAge', villagerId: stayer.id, wish: 'farmer' });
+    leave(s, s.families[0]);
+    expect(s.decisions.map((d) => d.id)).toEqual([2]);
   });
 });
 
