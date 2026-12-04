@@ -24,6 +24,7 @@ export function dailyFoodNeed(state: GameState): number {
 
 /** Expected change per day for each resource (shown in the top bar). */
 export function dailyDelta(state: GameState): Resources {
+  // Overnight forest regrowth (see advanceDay) is a tiny gain per tree, so the forecast leaves it out.
   const produced = dailyProduction(state);
   const gathered = dailyGathering(state);
   const delta = Object.fromEntries(RESOURCES.map((r) => [r, (produced[r] ?? 0) + (gathered[r] ?? 0)])) as Resources;

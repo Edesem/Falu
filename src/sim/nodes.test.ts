@@ -1,5 +1,5 @@
 import { applyCommand } from './commands';
-import { generateNodes, harvestNode, regrowForests } from './nodes';
+import { gatherable, generateNodes, harvestNode, isStump, regrowForests } from './nodes';
 import { placeStreet, storageCap } from './building';
 import { hints } from './hints';
 import { deserialize, serialize } from './save';
@@ -226,21 +226,42 @@ describe('forest regrowth', () => {
     expect(t.amount).toBe(N.amount);
   });
 
-  it('brings a lone stump back slowly and a stump beside grown forest at the full rate', () => {
+  it('regrows a tree at the full rate beside grown forest and at the slow rate on its own', () => {
     const s = createFullVillage(1);
-    const [stump, ...rest] = trees(s);
+    const [cut, ...rest] = trees(s);
     for (const t of rest) t.amount = N.amount;
-    const loneId = rest.find((t) => !rest.some((o) => o !== t && Math.hypot(o.x - t.x, o.y - t.y) <= N.spreadRadius));
-    stump.amount = 0;
+    cut.amount = 0;
+    const beside = rest.some((o) => Math.hypot(o.x - cut.x, o.y - cut.y) <= N.spreadRadius);
     regrowForests(s);
-    const beside = rest.some((o) => Math.hypot(o.x - stump.x, o.y - stump.y) <= N.spreadRadius);
-    expect(stump.amount).toBeCloseTo(beside ? perDay : perDay * N.loneStumpFactor);
-    expect(loneId === undefined || loneId.amount === N.amount).toBe(true);
-    // An isolated stump regrows at the slow rate.
+    expect(cut.amount).toBeCloseTo(beside ? perDay : perDay * N.loneStumpFactor);
+    // Out on its own, with nothing grown near: slow.
     for (const t of rest) t.amount = 0;
-    stump.amount = 0;
+    cut.amount = 0;
     regrowForests(s);
-    expect(stump.amount).toBeCloseTo(perDay * N.loneStumpFactor);
+    expect(cut.amount).toBeCloseTo(perDay * N.loneStumpFactor);
+  });
+
+  it('keeps a lone stump slow for the whole climb, not just the first night', () => {
+    const s = createFullVillage(1);
+    for (const t of trees(s)) t.amount = 0;
+    const days = Math.round((N.regrowYears / N.loneStumpFactor) * 4 * balance.daysPerSeason);
+    const stump = trees(s)[0];
+    for (let i = 0; i < days / 2; i++) regrowForests(s);
+    expect(stump.amount).toBeCloseTo(N.amount / 2);
+    expect(stump.amount).toBeLessThan(N.amount);
+  });
+
+  it('does not offer a barely regrown tree to woodcutters or orders', () => {
+    const s = createFullVillage(1);
+    const t = trees(s)[0];
+    t.amount = 0;
+    regrowForests(s);
+    expect(t.amount).toBeGreaterThan(0);
+    expect(gatherable(s, t)).toBe(false);
+    expect(isStump(t)).toBe(true);
+    t.amount = N.minHarvest;
+    expect(gatherable(s, t)).toBe(true);
+    expect(isStump(t)).toBe(false);
   });
 
   it('leaves stones, bushes and outcrops alone', () => {

@@ -134,7 +134,7 @@ export function bearsBerries(day: number): boolean {
 
 /** Whether there is anything to gather from a node right now. */
 export function gatherable(state: Pick<GameState, 'day'>, n: GameNode): boolean {
-  return n.amount > 0 && (n.kind !== 'bush' || bearsBerries(state.day));
+  return n.amount > 0 && !(n.kind === 'tree' && isStump(n)) && (n.kind !== 'bush' || bearsBerries(state.day));
 }
 
 /** Every bush fruits again: run at the start of summer. */
@@ -166,19 +166,30 @@ export function harvestNode(state: GameState, id: number, want: number): number 
   return got;
 }
 
+/** A tree too young to cut (under one load) or a bare bush: drawn and described as a stump. */
+export function isStump(n: GameNode): boolean {
+  return n.kind === 'tree' ? n.amount < N.tree.minHarvest : n.kind === 'bush' && n.amount <= 0;
+}
+
 /**
- * Forests grow back slowly: every thinned tree gains stock each day, so a tree cut to a stump is full again after
- * `regrowYears`. A stump with grown forest beside it regrows at that rate (the forest spreads onto the clearing);
- * a stump out on its own takes `1 / loneStumpFactor` times as long. Run once a day.
+ * Forests grow back slowly: every tree below full stock gains stock each night. Beside grown forest (within
+ * `spreadRadius`) it takes `regrowYears` to fill up, so the forest spreads back onto its clearings; with none near,
+ * `1 / loneStumpFactor` times as long. Run once a day.
  */
 export function regrowForests(state: Pick<GameState, 'nodes'>): void {
   const T = N.tree;
   const perDay = T.amount / (T.regrowYears * 4 * balance.daysPerSeason);
-  const trees = state.nodes.filter((n) => n.kind === 'tree');
-  const grown = trees.filter((n) => n.amount >= T.amount);
-  for (const n of trees) {
-    if (n.amount >= T.amount) continue;
-    const seeded = n.amount > 0 || grown.some((o) => Math.hypot(o.x - n.x, o.y - n.y) <= T.spreadRadius);
-    n.amount = Math.min(T.amount, n.amount + (seeded ? perDay : perDay * T.loneStumpFactor));
+  const reach = Math.ceil(T.spreadRadius);
+  const grown = new Set<string>();
+  for (const n of state.nodes) if (n.kind === 'tree' && n.amount >= T.amount) grown.add(`${n.x},${n.y}`);
+  const hasGrownNear = (n: GameNode) => {
+    for (let dy = -reach; dy <= reach; dy++)
+      for (let dx = -reach; dx <= reach; dx++)
+        if ((dx || dy) && Math.hypot(dx, dy) <= T.spreadRadius && grown.has(`${n.x + dx},${n.y + dy}`)) return true;
+    return false;
+  };
+  for (const n of state.nodes) {
+    if (n.kind !== 'tree' || n.amount >= T.amount) continue;
+    n.amount = Math.min(T.amount, n.amount + (hasGrownNear(n) ? perDay : perDay * T.loneStumpFactor));
   }
 }
