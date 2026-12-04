@@ -809,6 +809,7 @@ export function VillageView() {
       cancelAnimationFrame(raf);
       unsub();
       ro.disconnect();
+      renderer.domElement.removeEventListener('wheel', onWheel, { capture: true });
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('keyup', onKey);
