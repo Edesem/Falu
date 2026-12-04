@@ -86,6 +86,8 @@ export interface SeasonSummary {
   story: string;
   /** Set when the woodcutters are using up the forest in reach. */
   forest?: string;
+  /** How the winter evenings at the fonó went, told in spring. */
+  fono?: string;
 }
 
 export interface DayReport {
@@ -179,6 +181,11 @@ export interface FonoState {
   youngAttendance: number;
   /** Ids of villagers who got engaged this winter after meeting at the fonó. */
   metThere: number[];
+  /** Who told the tale on the first evening of the winter, for the spring summary. */
+  tellerId?: number;
+  /** The tale and song of the first evening, told again in the spring summary. */
+  tale?: string;
+  song?: string;
 }
 
 export function emptyFono(): FonoState {

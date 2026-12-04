@@ -19,6 +19,7 @@ export function SeasonSummary() {
         <p className="story">{s.story}</p>
         <p>{s.next}</p>
         {s.forest && <p>{s.forest}</p>}
+        {s.fono && <p>{s.fono}</p>}
         <button
           autoFocus
           onClick={() => {
