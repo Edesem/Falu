@@ -68,4 +68,23 @@ describe('folk regions data', () => {
     expect(regionSpec('szekelyfold').yield.farmer?.spring).toBeLessThan(1);
     expect(regionSpec('marosKukullo').neighbours.hungarian).toBeGreaterThan(0);
   });
+
+  it('keeps terrain ranges ordered and sane, and modifiers plausible', () => {
+    for (const id of FOLK_REGION_IDS) {
+      const { terrain, heating, yield: y } = regionSpec(id);
+      for (const [lo, hi] of Object.values(terrain)) expect(lo).toBeLessThanOrEqual(hi);
+      expect(terrain.forestCover[0]).toBeGreaterThanOrEqual(0);
+      expect(terrain.forestCover[1]).toBeLessThanOrEqual(1);
+      expect(terrain.pondRadius[0]).toBeGreaterThan(0);
+      expect(terrain.clayRadius[0]).toBeGreaterThan(0);
+      expect(heating).toBeGreaterThanOrEqual(0.5);
+      expect(heating).toBeLessThanOrEqual(2);
+      for (const bySeason of Object.values(y)) for (const f of Object.values(bySeason as Record<string, number>)) expect(f).toBeLessThanOrEqual(2);
+    }
+  });
+
+  it('lists each adjacent pair once, in either order', () => {
+    const keys = FOLK_REGIONS.adjacent.map(([a, b]) => [a, b].sort().join('|'));
+    expect(new Set(keys).size).toBe(keys.length);
+  });
 });
