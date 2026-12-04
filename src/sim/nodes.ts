@@ -187,7 +187,7 @@ export function loadFrom(n: GameNode, want: number): number {
 /**
  * Forests grow back slowly: every tree below full stock gains stock each night. Beside forest, meaning trees holding at least `matureStock`
  * (within `spreadRadius`), it takes `regrowYears` to fill up, so the forest spreads back onto its clearings; with none near,
- * `1 / loneStumpFactor` times as long. Run once a day.
+ * `1 / loneStumpFactor` times as long. Run once a day. Trees stand on whole tiles (integer x, y).
  */
 export function regrowForests(state: Pick<GameState, 'nodes'>): void {
   const T = N.tree;

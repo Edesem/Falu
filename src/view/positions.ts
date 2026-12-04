@@ -1,5 +1,6 @@
 import balance from '../sim/balance.json';
 import { NEIGHBOURS, tileAt, type BuildingKind } from '../sim/map';
+import { loadFrom } from '../sim/nodes';
 import { homeTile, tripTimes, villageCentre } from '../sim/orders';
 import type { GameState, Villager } from '../sim/state';
 
@@ -70,7 +71,7 @@ function taskPosition(s: GameState, v: Villager, dayFraction: number, home: Poin
   const node = s.nodes.find((n) => n.id === t.nodeId);
   if (!node) return null;
   const at: Point = [node.x + 0.5, node.y + 0.5];
-  const load = Math.min(O.gather[t.kind].carry, node.amount);
+  const load = loadFrom(node, O.gather[t.kind].carry);
   const { walk, total } = tripTimes(s, v, t.kind, node.x, node.y, load);
   if (total <= 0) return at;
   const f = (t.trip + dayFraction / total) % 1;
