@@ -14,9 +14,9 @@ function freeInWinter(v: Villager): boolean {
   return spec.resource !== null && spec.perDay.winter === 0;
 }
 
-/** Who gathers at the fonó on a winter evening: grown-ups with no winter work, and the spinners. */
+/** Who gathers at the fonó on a winter evening: grown-ups with no winter work, the spinners, and every young single (evenings are after work). */
 export function fonoAttendees(state: GameState): Villager[] {
-  return state.villagers.filter((v) => v.age >= F.minAge && freeInWinter(v));
+  return state.villagers.filter((v) => v.age >= F.minAge && (freeInWinter(v) || isYoung(v)));
 }
 
 /** An unmarried young person of courting age. */

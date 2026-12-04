@@ -151,19 +151,28 @@ describe('winter evenings', () => {
     expect(found).toBe(true);
   });
 
-  it('with a warm fonó only those who go there are courted, so metThere is honest', () => {
-    for (let seed = 1; seed <= 15; seed++) {
+  it('young singles go in the evening even if they work by day, so a warm fonó never shrinks the pool', () => {
+    const s = village(1, true);
+    const girl = addGirl(s);
+    girl.job = 'woodcutter';
+    expect(fonoAttendees(s)).toContain(girl);
+    const old = village(1, true);
+    const wife = old.villagers.find((v) => v.spouseId !== undefined && v.age >= 17)!;
+    wife.job = 'woodcutter';
+    expect(fonoAttendees(old)).not.toContain(wife);
+  });
+
+  it('only attendees are ever recorded as having met there', () => {
+    for (let seed = 1; seed <= 10; seed++) {
       const s = village(seed, true);
-      const girl = addGirl(s);
-      girl.job = 'woodcutter'; // busy through the winter: not at the fonó
-      for (const man of s.villagers.filter((v) => v.sex === 'm' && v.age >= 17 && v.age <= 40)) man.job = 'woodcutter';
+      addGirl(s);
       for (let d = 0; d < balance.daysPerSeason; d++) {
         heatAndFeed(s);
         winterEvening(s);
         s.day += 1;
       }
-      expect(girl.betrothedId).toBeUndefined();
-      expect(s.fono.metThere).not.toContain(girl.id);
+      const going = new Set(fonoAttendees(s).map((v) => v.id));
+      for (const id of s.fono.metThere) expect(going.has(id)).toBe(true);
     }
   });
 
