@@ -36,3 +36,20 @@ A refinement of v1 with reference images, using `google/nano-banana-2.1/edit` (1
 
 - Much better costumes: six couples, left to right Székely, Kalotaszeg, Szék, Romanian, Saxon (from a text description, no photo), Roma with a violinist.
 - Weaknesses: the couples stand in a posed lineup rather than working, so it reads more like a costume sheet than gameplay. The village behind them is almost unchanged from v1. Clothing textures are still smoother and less blocky than the character references, and the grass is golden stubble rather than lush meadow.
+
+## village-gameplay-v3.png and village-gameplay-v3-ps2.png
+
+A gameplay screenshot: a high isometric camera the player controls, villagers working (harvest, building, ox cart, Roma coppersmith and violinist with dancers), a green ghost house being placed, a selected villager with a ring and portrait panel, a resource bar, a minimap and build buttons. Generated with `google/nano-banana-2.1/edit` (16:9, 2K, thinking level high) from the two character style references, v2 (for costumes only) and the lighting reference.
+
+The model would not crush the image hard enough, so `-ps2` is the same frame post-processed the way the game could render it: downscaled to 640×360, colour cut to 5 bits per channel, dithered to 256 colours, and scaled back up with nearest neighbour.
+
+```python
+from PIL import Image
+im = Image.open('village-gameplay-v3.png').convert('RGB')
+small = im.resize((640, 360), Image.BILINEAR).point(lambda v: (v >> 3) << 3)
+small = small.quantize(colors=256, dither=Image.Dither.FLOYDSTEINBERG).convert('RGB')
+small.resize(im.size, Image.NEAREST).save('village-gameplay-v3-ps2.png')
+```
+
+- Works: it reads as gameplay; the placement ghost and selection ring show the free (non-grid) building; a sense of a living village.
+- Off: buildings and church still echo v1; costumes are hard to tell apart at this size (bigger hats and stronger colour blocks would help); the selected villager is a man but the panel says "Anna".
