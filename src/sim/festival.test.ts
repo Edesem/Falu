@@ -96,7 +96,7 @@ describe('holding the festival at the end of summer', () => {
     s.festival.feast = 60;
     runTo(s, 60);
     const f = s.families[0];
-    for (const v of s.villagers) if (v.familyId === f.id) v.job = 'idle';
+    f.grievanceUntilDay = s.day + 10;
     expect(familyMood(s, f).mood).toBe('content');
     expect(familyMood(s, f).joys).toContain('enjoyed the festival');
   });
