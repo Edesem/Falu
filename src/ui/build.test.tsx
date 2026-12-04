@@ -41,9 +41,9 @@ describe('BuildMenu', () => {
     expect(screen.getByTestId('build-house').textContent).toMatch(/40 wood, 30 reed, 30 clay/);
   });
 
-  it('shows how many free spots a building has', () => {
+  it('shows whether a building has room to go up', () => {
     renderWith(<BuildMenu />);
-    expect(screen.getByTestId('build-clayPit').textContent).toMatch(/\d+ spots/);
+    expect(screen.getByTestId('build-clayPit').textContent).toMatch(/room to build/);
   });
 
   it('choosing a building picks it as the tool', () => {

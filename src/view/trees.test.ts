@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { createInitialState } from '../sim/state';
 import { buildTrees } from './nature';
 import { terrainHeight } from '../sim/terrain';
-import { addBuilding, freeSpots } from '../sim/building';
+import { addBuilding } from '../sim/building';
+import { findPose } from '../sim/testPose';
 import { unlockAll } from '../sim/unlocks';
 
 /** Shoots a ray straight down onto every forest tree the view drew, and returns where each hit tree stands and what it picks. */
@@ -87,7 +88,10 @@ describe('trees beside a levelled site', () => {
     const s = createInitialState(4);
     const trees = buildTrees(s);
     unlockAll(s);
-    for (const [x, y] of freeSpots(s, 'woodcutterHut').slice(0, 6)) addBuilding(s, 'woodcutterHut', x, y);
+    for (let i = 0; i < 6; i++) {
+      const pose = findPose(s, 'woodcutterHut');
+      if (pose) addBuilding(s, 'woodcutterHut', pose);
+    }
     trees.reseat(s.map);
     const trunks = trees.group.children[0] as THREE.InstancedMesh;
     const m = new THREE.Matrix4();

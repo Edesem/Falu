@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { createInitialState } from '../sim/state';
 import { terrainHeight } from '../sim/terrain';
-import { addBuilding, freeSpots } from '../sim/building';
+import { addBuilding } from '../sim/building';
+import { poseFor } from '../sim/testPose';
 import { buildGroundMesh, groundPointAt, groundTileAt, seat, updateGroundHeights } from './terrain';
 import { buildSurroundings } from './ground';
 import { inRegion } from '../sim/world';
@@ -47,8 +48,7 @@ describe('the playable ground', () => {
   });
 
   it('follows a building site levelled after it was built', () => {
-    const [x, y] = freeSpots(s, 'field')[0];
-    addBuilding(s, 'field', x, y);
+    addBuilding(s, 'field', poseFor(s, 'field'));
     updateGroundHeights(ground, s.map);
     const pos = ground.geometry.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < pos.count; i++) expect(pos.getY(i)).toBeCloseTo(terrainHeight(s.map, pos.getX(i), pos.getZ(i)), 5);
@@ -165,10 +165,10 @@ describe('the lake', () => {
 describe('buildings on rolling land', () => {
   it('stand on their levelled site', () => {
     const s = hillyState();
-    const [x, y] = freeSpots(s, 'field')[0];
-    const b = addBuilding(s, 'field', x, y, { done: true });
+    const pose = poseFor(s, 'field');
+    const b = addBuilding(s, 'field', pose, { done: true });
     const g = buildingModel(s, b, { season: 'summer', inhabited: false, festive: false });
-    expect(g.position.y).toBeCloseTo(terrainHeight(s.map, x + 1.5, y + 1.5));
-    expect(g.position.y).toBeCloseTo(terrainHeight(s.map, x, y));
+    expect(g.position.y).toBeCloseTo(terrainHeight(s.map, pose.x, pose.y));
+    expect(g.position).toMatchObject({ x: pose.x, z: pose.y });
   });
 });

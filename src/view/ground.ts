@@ -143,11 +143,20 @@ export function paintGround(canvas: HTMLCanvasElement, s: GameState, season: Sea
   const soil = rgb(winter ? '#e8eef2' : '#6e5236');
   const nc = noiseFor(W, H);
   const meadow = meadowFor(W, H, season);
-  // Per tile: which way garden rows run (0 none, 1 along x, 2 along y).
+  // Per tile: which way garden rows run (0 none, 1 along x, 2 along y), behind the house at the plot's front.
   const rows = new Uint8Array(width * height);
   for (const p of s.plots) {
-    const alongY = p.tiles.length > 1 && p.tiles[1][1] !== p.tiles[0][1];
-    for (const [tx, ty] of p.tiles.slice(1)) rows[ty * width + tx] = alongY ? 2 : 1;
+    const alongY = Math.abs(Math.cos(p.rot)) > Math.abs(Math.sin(p.rot));
+    const reach = Math.hypot(p.w, p.h) / 2;
+    for (let ty = Math.max(0, Math.floor(p.y - reach)); ty <= Math.min(height - 1, Math.floor(p.y + reach)); ty++)
+      for (let tx = Math.max(0, Math.floor(p.x - reach)); tx <= Math.min(width - 1, Math.floor(p.x + reach)); tx++) {
+        const dx = tx + 0.5 - p.x;
+        const dy = ty + 0.5 - p.y;
+        // Along the depth axis, from the front edge: the front unit is the house's, the rest is garden.
+        const depth = -dx * Math.sin(p.rot) + dy * Math.cos(p.rot) + p.h / 2;
+        const across = dx * Math.cos(p.rot) + dy * Math.sin(p.rot);
+        if (depth >= 1 && depth <= p.h && Math.abs(across) <= p.w / 2) rows[ty * width + tx] = alongY ? 2 : 1;
+      }
   }
   const kinds: Kind[] = [];
   for (let y = 0; y < height; y++)

@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { placementProblem } from '../sim/building';
+import { placementProblem, snapPose } from '../sim/building';
+import { distanceToPaths } from '../sim/paths';
 import { canWork } from '../sim/jobs';
 import type { OrderTarget } from '../sim/orders';
 import { calendarOf, type Season } from '../sim/calendar';
@@ -16,6 +17,7 @@ import { ribbonGeometry } from './pathRibbon';
 import { useGame } from '../ui/useGame';
 import { villagerPosition } from './positions';
 import { buildingKey, buildingModel, facing, litGlass, plotFences, type BuildingLook } from './buildings';
+import { obbCorners } from '../sim/geom';
 import { wind } from './crops';
 import { Birds, Smoke, Weather } from './effects';
 import { celestialLight, daylight, skyColors, timeOfDay } from './daylight';
@@ -23,7 +25,7 @@ import { buildSurroundings, groundSignature, LOOKS, paintGround, skyTexture } fr
 import { hash2 } from './noise';
 import { buildGrass } from './grass';
 import { buildPond, buildRocks, buildTrees } from './nature';
-import { buildGroundMesh, groundPointAt, groundTileAt, seat, updateGroundHeights } from './terrain';
+import { buildGroundMesh, groundPointAt, seat, updateGroundHeights } from './terrain';
 import { terrainHeight } from '../sim/terrain';
 import { pick, type Picked } from './picking';
 import { bushKey, bushLaden, bushModel } from './bushes';
@@ -35,11 +37,14 @@ function toolSize(tool: Tool): [number, number] {
   return [1, 1];
 }
 
-function toolProblem(state: GameState, tool: Tool, x: number, y: number): boolean {
-  if (tool.type === 'building') return placementProblem(state, tool.kind, x, y) !== null;
-  if (tool.type === 'path') return false;
-  const t = state.map.tiles[y * state.map.width + x];
-  return !t || t.terrain !== 'meadow' || !!t.street || t.plotId !== undefined || t.buildingId !== undefined;
+/** The box a tool would put down at a point: its pose (snapped as the sim will snap it) and whether the sim would refuse it. */
+function toolPreview(state: GameState, tool: Tool, x: number, y: number): { x: number; y: number; rot: number; blocked: boolean } {
+  if (tool.type === 'building') {
+    const pose = snapPose(state, tool.kind, x, y, 0);
+    return { ...pose, blocked: placementProblem(state, tool.kind, pose) !== null };
+  }
+  // A plot goes beside a path: the click only has to be near one.
+  return { x, y, rot: 0, blocked: distanceToPaths(state, x, y) > balance.placement.plot.frontReach };
 }
 
 type BadgeKind = 'cold' | 'hungry';
@@ -487,14 +492,7 @@ export function VillageView() {
 
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
-    function tileUnder(e: PointerEvent): [number, number] | null {
-      const r = renderer.domElement.getBoundingClientRect();
-      pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
-      raycaster.setFromCamera(pointer, camera);
-      return groundTileAt(raycaster, ground, store.state.map);
-    }
-
-    /** The exact ground point under the pointer (floats), for drawing paths. */
+    /** The exact ground point under the pointer (floats), for drawing paths and placing buildings. */
     function pointUnder(e: PointerEvent): [number, number] | null {
       const r = renderer.domElement.getBoundingClientRect();
       pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
@@ -560,7 +558,7 @@ export function VillageView() {
       const err =
         tool.type === 'plot'
           ? store.dispatch({ type: 'markPlot', x, y })
-          : store.dispatch({ type: 'placeBuilding', kind: tool.kind, x, y, house: tool.house });
+          : store.dispatch({ type: 'placeBuilding', kind: tool.kind, x, y, rot: 0, house: tool.house });
       notify(err);
       if (!err && tool.type === 'building') uiRef.current.setTool(null);
     }
@@ -573,24 +571,26 @@ export function VillageView() {
         if (at) stroke.pointer({ x: at[0], y: at[1] });
         showPreview();
       }
-      const tile = tool?.type === 'path' ? null : tileUnder(e);
+      const at = tool?.type === 'path' ? null : pointUnder(e);
       // A selected villager: show a pointing cursor over anything they can be sent to.
       const selected = uiRef.current.selection;
       renderer.domElement.style.cursor =
         !tool && selected?.type === 'villager' && orderTarget(pickAt(e)) ? 'pointer' : '';
-      if (!tile || !tool) {
+      if (!at || !tool || tool.type === 'path') {
         hover.visible = false;
         return;
       }
       const [w, h] = toolSize(tool);
+      const pose = toolPreview(store.state, tool, at[0], at[1]);
       hover.visible = true;
       hover.scale.set(w, 1, h);
-      hover.position.set(tile[0] + w / 2, 0, tile[1] + h / 2);
+      hover.position.set(pose.x, 0, pose.y);
+      hover.rotation.y = -pose.rot;
       // Stand the preview on the highest corner of the footprint so no slope hides it.
       let top = -Infinity;
-      for (const [cx, cz] of [[0, 0], [w, 0], [0, h], [w, h]]) top = Math.max(top, terrainHeight(store.state.map, tile[0] + cx, tile[1] + cz));
+      for (const [cx, cz] of obbCorners({ x: pose.x, y: pose.y, rot: pose.rot, w, h })) top = Math.max(top, terrainHeight(store.state.map, cx, cz));
       hover.position.y = top + 0.04;
-      const blocked = toolProblem(store.state, tool, tile[0], tile[1]);
+      const blocked = pose.blocked;
       (hoverFill.material as THREE.MeshBasicMaterial).color.set(blocked ? '#e0473a' : '#4fd34f');
       (hoverEdge.material as THREE.LineBasicMaterial).color.set(blocked ? '#ff6a5a' : '#8dff8d');
     }
@@ -610,8 +610,8 @@ export function VillageView() {
         return;
       }
       if (tool) {
-        const tile = tileUnder(e);
-        if (tile) applyTool(tile[0], tile[1]);
+        const at = pointUnder(e);
+        if (at) applyTool(at[0], at[1]);
         return;
       }
       pressedAt = { x: e.clientX, y: e.clientY };
@@ -680,9 +680,9 @@ export function VillageView() {
     // Home for a villager is beside the door on the yard side, not inside the walls.
     const yard = ([hx, hz]: [number, number]): [number, number] => {
       const s = store.state;
-      const b = s.buildings.find((o) => o.kind === 'house' && o.x === Math.floor(hx) && o.y === Math.floor(hz));
+      const b = s.buildings.find((o) => o.kind === 'house' && o.x === hx && o.y === hz);
       if (!b) return [hx, hz];
-      const a = facing(s, b);
+      const a = facing(b);
       const lx = 0.46;
       const lz = 0.12;
       return [hx + Math.cos(a) * lx + Math.sin(a) * lz, hz - Math.sin(a) * lx + Math.cos(a) * lz];
@@ -702,8 +702,8 @@ export function VillageView() {
         if (green) {
           // Festival: everyone gathers in a ring on the green and dances to the music.
           const a = (i / s.villagers.length) * Math.PI * 2 + t / 4;
-          x = green.x + green.w / 2 + Math.cos(a) * 0.9;
-          z = green.y + green.h / 2 + Math.sin(a) * 0.9;
+          x = green.x + Math.cos(a) * 0.9;
+          z = green.y + Math.sin(a) * 0.9;
         }
         const jitter = green ? 0 : ((v.id * 97) % 7) / 20 - 0.15;
         g.position.x = x + jitter;

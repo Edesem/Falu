@@ -38,7 +38,7 @@ describe('FestivalPanel winter warning', () => {
 describe('FestivalResult', () => {
   it('shows the score and lets you welcome a family', () => {
     const store = new GameStore(createFullVillage());
-    addBuilding(store.state, 'green', 20, 15, { done: true });
+    addBuilding(store.state, 'green', { x: 21, y: 16, rot: 0 }, { done: true });
     store.state.festival.feast = 60;
     while (store.state.day < 60) advanceDay(store.state);
     store.state.summary = undefined;

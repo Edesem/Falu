@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { canAfford, freeSpots } from '../sim/building';
+import { canAfford, hasSpot } from '../sim/building';
 import { effectiveBuildingCost } from '../sim/cultures';
 import { BUILDING_KINDS, DEFAULT_HOUSE, SHUTTER_COLOURS, type HouseOptions } from '../sim/map';
 import { RULES, isUnlocked, ruleProgress, type Unlockable } from '../sim/unlocks';
@@ -9,7 +9,7 @@ import { useGame } from './useGame';
 
 
 export function BuildMenu() {
-  const { state } = useGame();
+  const { state, version } = useGame();
   const { tool, setTool } = useUi();
   const [house, setHouseState] = useState<HouseOptions>(DEFAULT_HOUSE);
   // Keep a house tool that is already picked in step with the choices.
@@ -46,7 +46,7 @@ export function BuildMenu() {
         {BUILDING_KINDS.map((kind) => {
           const cost = effectiveBuildingCost(state, kind, kind === 'house' ? house : undefined);
           const locked = !isUnlocked(state, kind);
-          const spots = locked ? 0 : freeSpots(state, kind).length;
+          const room = !locked && hasSpot(state, kind, version);
           return (
             <li key={kind} data-testid={`build-${kind}`} className={locked ? 'locked' : undefined}>
               <button
@@ -60,7 +60,7 @@ export function BuildMenu() {
                 <small className="unlock-hint">{progressText(kind)}</small>
               ) : (
                 <small>
-                  {fmtCost(cost)} · {spots} spots
+                  {fmtCost(cost)} · {room ? 'room to build' : 'no room'}
                 </small>
               )}
             </li>

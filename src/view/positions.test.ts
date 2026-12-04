@@ -1,3 +1,4 @@
+import { pointInObb } from '../sim/geom';
 import balance from '../sim/balance.json';
 import { calendarOf } from '../sim/calendar';
 import { distanceToRegion, inRegion } from '../sim/world';
@@ -12,12 +13,12 @@ describe('villager positions', () => {
 
   it('home is the family house', () => {
     const house = s.buildings.find((b) => b.kind === 'house' && b.familyId === farmer.familyId)!;
-    expect(homeOf(s, farmer)).toEqual([house.x + 0.5, house.y + 0.5]);
+    expect(homeOf(s, farmer)).toEqual([house.x, house.y]);
   });
 
   it('a farmer works at a field', () => {
     const [x, y] = workplaceOf(s, farmer);
-    const field = s.buildings.find((b) => b.kind === 'field' && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
+    const field = s.buildings.find((b) => b.kind === 'field' && pointInObb([x, y], b));
     expect(field).toBeDefined();
   });
 
