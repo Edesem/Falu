@@ -10,7 +10,7 @@ import { obbOverlap, obbPolylineDistance, obbCorners, pointInObb, type Obb } fro
 import { nearestOnPolyline, rdp, samplePath, type Pt } from './spline';
 import { pathSamples } from './paths';
 import { vertexHeight } from './terrain';
-import type { Building, GameMap, Path, Plot } from './map';
+import { BUILDING_SPECS, type Building, type GameMap, type Path, type Plot } from './map';
 import type { GameState } from './state';
 
 /** One cell of an old save's grid. */
@@ -175,16 +175,39 @@ function migrateToBoxes(state: GameState, cells: readonly Cell[]): void {
       pathId,
     };
   });
-  state.plots = migrated.map((plot) => clearOfPath(state, plot, migrated));
+  state.plots = clearPlotsOfPaths(state, migrated);
+}
+
+/** The least depth a plot may keep: the deepest house footprint that stands on a plot. */
+const MIN_PLOT_DEPTH = Math.max(...Object.values(BUILDING_SPECS).filter((sp) => sp.rule === 'plot').map((sp) => sp.size[1]));
+
+/**
+ * Walks the plots in order and clears each of the path (see `clearOfPath`), comparing every one with the plots already
+ * adjusted before it and the untouched ones after it. A plot that cannot be made both clear of the path and at least a
+ * house deep is dropped: it was empty, and a sliver would only be a plot no house fits on.
+ */
+export function clearPlotsOfPaths(state: GameState, plots: readonly Plot[]): Plot[] {
+  const work = [...plots];
+  const kept: Plot[] = [];
+  work.forEach((plot, i) => {
+    const adjusted = clearOfPath(state, plot, work);
+    if (adjusted) {
+      work[i] = adjusted;
+      kept.push(adjusted);
+    } else {
+      work[i] = { ...plot, h: 0 }; // gone: it no longer stands in anyone's way
+    }
+  });
+  return kept;
 }
 
 /**
  * An old plot's front edge lay half a cell from the street's centre line, closer than a building may stand to a path.
  * An empty plot is pushed back along its depth, away from the path, until a house at its front is clear; if that would
- * leave the map or touch another plot or building, it is shortened from the front instead. A plot with a house on it
- * stays as it was, so it still fits its house.
+ * leave the map or touch another plot or building, it is shortened from the front instead, and if that would leave it
+ * shallower than a house, it is dropped (null). A plot with a house on it stays as it was, so it still fits its house.
  */
-function clearOfPath(state: GameState, plot: Plot, all: readonly Plot[]): Plot {
+function clearOfPath(state: GameState, plot: Plot, all: readonly Plot[]): Plot | null {
   if (state.buildings.some((b) => pointInObb([b.x, b.y], plot))) return plot;
   const path = state.map.paths.find((p) => p.id === plot.pathId);
   if (!path) return plot;
@@ -197,9 +220,11 @@ function clearOfPath(state: GameState, plot: Plot, all: readonly Plot[]): Plot {
   const pushed = at(plot.h, short);
   const fits = (o: Obb) =>
     obbCorners(o).every(([x, y]) => x >= 0 && y >= 0 && x <= state.map.width && y <= state.map.height) &&
-    !all.some((q) => q.id !== plot.id && obbOverlap(o, q, balance.placement.gap)) &&
+    !all.some((q) => q.id !== plot.id && q.h > 0 && obbOverlap(o, q, balance.placement.gap)) &&
     !state.buildings.some((b) => obbOverlap(o, b, balance.placement.gap));
-  return fits(pushed) ? pushed : at(plot.h - short, short / 2);
+  if (fits(pushed)) return pushed;
+  const shortened = at(plot.h - short, short / 2);
+  return shortened.h >= MIN_PLOT_DEPTH && fits(shortened) ? shortened : null;
 }
 
 /**
