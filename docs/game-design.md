@@ -35,7 +35,7 @@ Falu is set in Transylvania in the 1800s, across four real folk regions. Each re
 
 | Region | Landscape | Easy to make | Hard to get | Neighbours you'll usually meet |
 | --- | --- | --- | --- | --- |
-| **Mezőség** (Transylvanian Plain) | Rolling hills that are almost all farmland. Very few forests, plus fish ponds and lakes ([source](https://library.hungaricana.hu/en/view/Marisia_2015_2_035/?pg=21)) | Grain, sheep and cattle, fish, salt (Szék was a salt-mining town, [source](https://origin-production.wikiwand.com/en/Transylvanian_Plain)) | **Wood.** You'll need to trade for it | A real mix of Romanian and Hungarian villages ([source](https://Www.Wikipedia.org/wiki/Transylvanian_Plain)) |
+| **Mezőség** (Transylvanian Plain) | Rolling hills that are almost all farmland. Very few forests, plus fish ponds and lakes ([source](https://library.hungaricana.hu/en/view/Marisia_2015_2_035/?pg=21)) | Grain, sheep and cattle, fish, salt (Szék was a salt-mining town, [source](https://origin-production.wikiwand.com/en/Transylvanian_Plain)) | **Wood.** You'll need to trade for it | A real mix of Romanian and Hungarian villages ([source](https://en.wikipedia.org/wiki/Transylvanian_Plain)) |
 | **Kalotaszeg** | Hills and forest edges west of Kolozsvár ([source](https://en.wikipedia.org/wiki/%C8%9Aara_C%C4%83latei)) | Embroidery and textiles, wood carving, wool | Large amounts of grain | Hungarian villages surrounded by Romanian ones |
 | **Székelyföld** | Mountains, thick forests, long cold winters | Timber, carving (the famous carved gates), sheep and cheese | Grain and wine. The growing season is short | Mostly Hungarian (Székely) villages |
 | **Maros-Küküllő** | River valleys with vineyard slopes, part of Transylvania's oldest wine country ([source](https://visitmures.com/en/tarnava-mica-and-niraj-valleys/outdoor/adventure-and-experiences/The-T%C3%A2rnave-Wine-Region)) | Wine, fruit, river trade | Timber in large amounts | Mixed Hungarian and Romanian villages that shared their summer dances ([source](https://hagyomanyokhaza.hu/en/node/127)) |
@@ -47,11 +47,13 @@ Falu is set in Transylvania in the 1800s, across four real folk regions. Each re
 - **Székelyföld** is the self-reliant region. Wood is everywhere, but winters are hard, so food planning matters most here.
 - **Maros-Küküllő** is the long-game region. Vineyards take years to pay off, and it has the most mixed neighbourhoods.
 
-The setting is around 1800, with no year ever shown: the calendar reads "Year 1, Spring". Each new game generates its own location, a random spot somewhere between these regions that blends their landscapes, neighbours and dress, with generated village names in Hungarian, Romanian and German. Families are the heart of the village (see the MVP requirements doc).
+The setting is around 1800, with no year ever shown: the calendar reads "Year 1, Spring". Each new game generates its own location, a random spot somewhere between these regions that blends their landscapes, neighbours and dress, with generated village names in Hungarian, Romanian and German. Families are the heart of the village (the MVP requirements doc is not in the repo yet).
 
 ## Core loop
 
-[embedded content: core loop · a season loop inside a year loop]
+**Season loop (short):** gather wood, food and materials, build, and prepare for the coming season's festival and winter.
+
+**Year loop (long):** festival, then growth, then life events (marriages, births, newcomers), then a decision to keep your direction or try something new.
 
 The short loop runs every season and is about getting ready. The long loop runs once a year: the festival is the payoff, then the village grows, people's lives move on, and you decide whether to keep your direction or try something new.
 
@@ -259,7 +261,7 @@ Age and status show through dress too, which is real and makes a great visual sy
 | **Mezőség (wider)** | Bright red skirts for young women at field work, dark for older women; embroidered sheepskin vests | Young men's shirts tied with red at the neck, older men's with black; sheepskin vests with appliqué | [Lexikon](https://mek.oszk.hu/02100/02115/html/1-1948.html), [bunda vests](https://mek.oszk.hu/02100/02115/html/1-969.html) |
 | **Székely** | Striped homespun skirt with matching apron; black lace-edged cap tied under the chin, with a kerchief over it; black velvet stripes on the vest; red boots for girls and young wives | Tight white wool trousers (*harisnya*) whose cord colour showed rank; felt hat (fur cap in winter); sleeveless sheepskin vest; wide leather belt | [Lexikon](https://mek.oszk.hu/02100/02115/html/4-1597.html) |
 | **Maros-Küküllő** | Needs research | Needs research | Open question |
-| **Romanian (Transylvanian)** | Embroidered blouse (*ie*), apron panels front and back (*catrință*), sheepskin coat (*cojoc*), often with red embroidery and tassels in some areas | White shirt and trousers, hat (*clop*), leather sandals (*opinci*) or boots, sheepskin coat | [Romanian dress](<https://en.wikipedia.com/wiki/Clop_(hat)>), [Museum of the Romanian Peasant](https://artsandculture.google.com/story/fQWRO6DgyQfjJQ) |
+| **Romanian (Transylvanian)** | Embroidered blouse (*ie*), apron panels front and back (*catrință*), sheepskin coat (*cojoc*), often with red embroidery and tassels in some areas | White shirt and trousers, hat (*clop*), leather sandals (*opinci*) or boots, sheepskin coat | [Romanian dress](<https://en.wikipedia.org/wiki/Clop_(hat)>), [Museum of the Romanian Peasant](https://artsandculture.google.com/story/fQWRO6DgyQfjJQ) |
 
 These are 19th–20th century descriptions and vary by village. Treat this as a starting sheet, then check each look against museum photos before making final art.
 
