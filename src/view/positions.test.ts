@@ -24,7 +24,8 @@ describe('villager positions', () => {
     const w = createFullVillage();
     w.day = 3 * balance.daysPerSeason;
     expect(calendarOf(w.day).season).toBe('winter');
-    const f = w.villagers.find((v) => v.name === 'István')!;
+    const f = w.villagers.find((v) => v.job === 'farmer')!;
+    expect(f).toBeDefined();
     expect(workplaceOf(w, f)).toEqual(homeOf(w, f));
     expect(villagerPosition(w, f, 0.3)).toEqual(homeOf(w, f));
   });
