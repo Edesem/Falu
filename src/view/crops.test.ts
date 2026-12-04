@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Building } from '../sim/map';
+import { pointInObb } from '../sim/geom';
 import { field } from './crops';
 
 describe('wheat field', () => {
@@ -11,5 +12,32 @@ describe('wheat field', () => {
     expect(wheat).toBeDefined();
     expect(wheat.customDepthMaterial).toBeDefined();
     expect(wheat.customDepthMaterial!.onBeforeCompile).not.toBe(THREE.Material.prototype.onBeforeCompile);
+  });
+
+  it('plants only inside the field box when the field is turned', () => {
+    const rot = 0.7;
+    const b = { id: 1, kind: 'field', x: 20.3, y: 21.1, rot, w: 3, h: 3, done: true, progress: 10, required: 10 } as Building;
+    // Placed as the building model does: at the centre, turned about y the opposite way to the sim's rotation.
+    const g = new THREE.Group();
+    g.position.set(b.x, 0, b.y);
+    g.rotation.y = -b.rot;
+    field(g, b, 'summer', 1);
+    g.updateMatrixWorld(true);
+    const wheat = g.children.find((c) => c instanceof THREE.InstancedMesh && c.castShadow) as THREE.InstancedMesh;
+    expect(wheat.count).toBeGreaterThan(100);
+    const m = new THREE.Matrix4();
+    const at = new THREE.Vector3();
+    for (let i = 0; i < wheat.count; i++) {
+      wheat.getMatrixAt(i, m);
+      at.setFromMatrixPosition(m).applyMatrix4(wheat.matrixWorld);
+      expect(pointInObb([at.x, at.z], b)).toBe(true);
+    }
+    // Some plants stand beyond the unturned square's reach, so the box really is turned.
+    const far = Array.from({ length: wheat.count }, (_, i) => {
+      wheat.getMatrixAt(i, m);
+      at.setFromMatrixPosition(m).applyMatrix4(wheat.matrixWorld);
+      return Math.max(Math.abs(at.x - b.x), Math.abs(at.z - b.y));
+    });
+    expect(Math.max(...far)).toBeGreaterThan(b.w / 2);
   });
 });

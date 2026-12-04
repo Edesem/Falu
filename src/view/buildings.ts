@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { constructionStage } from '../sim/building';
 import type { Season } from '../sim/calendar';
-import { obbCorners } from '../sim/geom';
+import { fenceEdges } from './fences';
 import type { Building } from '../sim/map';
 import type { GameState } from '../sim/state';
 import { field } from './crops';
@@ -22,11 +22,6 @@ export interface BuildingLook {
   familyColor?: string;
   inhabited: boolean;
   festive: boolean;
-}
-
-/** The yaw of a building's model: its local -z points to the path, the opposite way to the sim's depth axis (local +y). */
-export function facing(b: Pick<Building, 'rot'>): number {
-  return -b.rot;
 }
 
 /** A '#rrggbb' colour made lighter (k > 1) or darker (k < 1). */
@@ -458,7 +453,8 @@ export function buildingModel(s: GameState, b: Building, look: BuildingLook): TH
   const g = new THREE.Group();
   // Builders level the ground under the footprint, so the building stands at its centre's height.
   g.position.set(b.x, terrainHeight(s.map, b.x, b.y), b.y);
-  g.rotation.y = facing(b);
+  // The sim's rotation runs from x towards y (clockwise on the map); three.js turns about y the other way round.
+  g.rotation.y = -b.rot;
   g.userData = { buildingId: b.id };
   const fill = b.done ? 1 : Math.min(1, b.progress / b.required);
   const patch = b.kind === 'field' || b.kind === 'reedBed' || b.kind === 'clayPit' || b.kind === 'green';
@@ -480,21 +476,17 @@ export function buildingModel(s: GameState, b: Building, look: BuildingLook): TH
   return g;
 }
 
-/** Wattle fences around the sides and back of each plot. */
+/** Wattle fences around the sides and back of each plot, left out where neighbouring plots share a side. */
 export function plotFences(s: GameState): THREE.Group {
   const g = new THREE.Group();
   // Each fence piece is about one unit long: its middle, its length and the direction it runs in (the ground plane's x, z).
   const segs: { x: number; z: number; len: number; angle: number }[] = [];
-  for (const p of s.plots) {
-    const c = obbCorners(p);
-    // Corners run -,- +,- +,+ -,+ in the plot's frame: the front is c[0]-c[1], so fence the other three sides.
-    for (const [a, b] of [[c[1], c[2]], [c[2], c[3]], [c[3], c[0]]] as const) {
-      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      const n = Math.max(1, Math.round(len));
-      for (let i = 0; i < n; i++) {
-        const f = (i + 0.5) / n;
-        segs.push({ x: a[0] + (b[0] - a[0]) * f, z: a[1] + (b[1] - a[1]) * f, len: len / n, angle: Math.atan2(b[1] - a[1], b[0] - a[0]) });
-      }
+  for (const [a, b] of fenceEdges(s.plots)) {
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const n = Math.max(1, Math.round(len));
+    for (let i = 0; i < n; i++) {
+      const f = (i + 0.5) / n;
+      segs.push({ x: a[0] + (b[0] - a[0]) * f, z: a[1] + (b[1] - a[1]) * f, len: len / n, angle: Math.atan2(b[1] - a[1], b[0] - a[0]) });
     }
   }
   if (!segs.length) return g;
