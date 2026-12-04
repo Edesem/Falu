@@ -94,7 +94,9 @@ export function dailyProduction(state: GameState, apply = false): Partial<Resour
 /** Practice: skill grows each day a villager works. */
 export function gainSkill(state: GameState): void {
   const perDay = W.skillPerSeason / balance.daysPerSeason;
-  const placed = fonoCanHeat(state) ? placedSpinners(state) : new Set<Villager>();
+  // In winter a spinner only practises while the fonó can be heated; in other seasons a place is enough.
+  const winter = calendarOf(state.day).season === 'winter';
+  const placed = !winter || fonoCanHeat(state) ? placedSpinners(state) : new Set<Villager>();
   for (const v of state.villagers) {
     if (!isWorking(v) || !canWork(v)) continue;
     if (v.job === 'spinner' && !placed.has(v)) continue;

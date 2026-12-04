@@ -88,6 +88,29 @@ describe('the spinning house (fonó)', () => {
     expect(ion.skills.spinner ?? 0).toBe(0);
   });
 
+  it('a placed spinner keeps learning in other seasons, but not in a cold winter fonó', () => {
+    const s = winterSpinner(true);
+    const ion = s.villagers.find((v) => v.name === 'Ion')!;
+    s.day = 10;
+    gainSkill(s);
+    expect(ion.skills.spinner).toBeGreaterThan(0);
+    const cold = winterSpinner(true);
+    cold.resources.wood = 0;
+    const ion2 = cold.villagers.find((v) => v.name === 'Ion')!;
+    gainSkill(cold);
+    expect(ion2.skills.spinner ?? 0).toBe(0);
+  });
+
+  it('an older save with an unfinished fonó keeps its spinners', () => {
+    const s = createFullVillage();
+    addBuilding(s, 'spinningHouse', { x: 30, y: 30, rot: 0 }, { done: false });
+    s.villagers.find((v) => v.name === 'Ion')!.job = 'spinner';
+    const old = JSON.parse(serialize(s));
+    old.version = 6;
+    delete old.state.fono;
+    expect(deserialize(JSON.stringify(old)).villagers.find((v) => v.name === 'Ion')!.job).toBe('spinner');
+  });
+
   it('only as many spinners work as the fonó has places', () => {
     const s = winterSpinner(true);
     const others = s.villagers.filter((v) => v.name !== 'Ion' && v.age >= 15);

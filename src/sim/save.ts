@@ -65,7 +65,7 @@ export function deserialize(json: string): GameState {
   // Version 7 added the winter spinning house record.
   state.fono ??= emptyFono();
   // Spinners now work in a spinning house. A village without one sends them back to idle, and says so.
-  if (data.version < 7 && !state.buildings.some((b) => b.kind === 'spinningHouse' && b.done)) {
+  if (data.version < 7 && !state.buildings.some((b) => b.kind === 'spinningHouse')) {
     const spinners = state.villagers.filter((v) => v.job === 'spinner');
     for (const v of spinners) v.job = 'idle';
     if (spinners.length) addLog(state, 'Spinners now work in a spinning house (fonó). Build one beside the street to put them back to work.', true);
