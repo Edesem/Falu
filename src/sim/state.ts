@@ -1,6 +1,6 @@
 import balance from './balance.json';
 import start from './start.json';
-import { addBuilding, markPlot } from './building';
+import { addBuilding, addPlot, markPlot, plotHousePose } from './building';
 import { drawPath } from './paths';
 import { sexOf } from './names';
 import { createRng } from './rng';
@@ -242,7 +242,7 @@ export function createInitialState(
   if (plan) layOutPlannedVillage(state, plan);
   else layOutStartingVillage(state, start.village.layout);
   const home = state.buildings.find((b) => b.kind === 'house');
-  state.nodes = generateNodes(state.map, seed, home && [home.x, home.y]);
+  state.nodes = generateNodes(state.map, seed, home && [home.x, home.y], [...state.plots, ...state.buildings]);
   unlockPresent(state);
   state.seasonStartPeople = state.villagers.length;
   return state;
@@ -277,21 +277,25 @@ export function layOutPlannedVillage(state: GameState, plan: VillagePlan): void 
     if (refusal) throw new Error(`Village plan: ${what}: ${refusal}`);
   };
   must(drawPath(state, plan.path), 'path');
-  const [hx, hy] = plan.home;
-  must(markPlot(state, hx, hy), `home plot at ${hx},${hy}`);
-  addBuilding(state, 'house', hx, hy, { done: true, familyId: state.families[0].id, house: plan.house });
-  for (const [x, y] of plan.emptyPlots) must(markPlot(state, x, y), `empty plot at ${x},${y}`);
+  const pathId = state.map.paths[state.map.paths.length - 1].id;
+  const at = (p: { x: number; y: number }) => `${p.x},${p.y}`;
+  must(addPlot(state, plan.home, pathId), `home plot at ${at(plan.home)}`);
+  const home = state.plots[state.plots.length - 1];
+  addBuilding(state, 'house', plotHousePose(home, 'house'), { done: true, familyId: state.families[0].id, house: plan.house });
+  for (const plot of plan.emptyPlots) must(addPlot(state, plot, pathId), `empty plot at ${at(plot)}`);
 }
 
 function layOutStartingVillage(state: GameState, L: StartLayout): void {
   drawPath(state, [[L.street.fromX + 0.5, L.street.y + 0.5], [L.street.toX + 0.5, L.street.y + 0.5]]);
   state.families.forEach((f, i) => {
     const x = L.firstPlotX + i * 2;
-    markPlot(state, x, L.street.y - 1);
-    addBuilding(state, 'house', x, L.street.y - 1, { done: true, familyId: f.id });
+    markPlot(state, x + 0.5, L.street.y - 0.5);
+    const plot = state.plots[state.plots.length - 1];
+    addBuilding(state, 'house', plotHousePose(plot, 'house'), { done: true, familyId: f.id });
   });
-  for (const [x, y] of L.fields) addBuilding(state, 'field', x, y, { done: true });
-  if (L.woodcutterHut) addBuilding(state, 'woodcutterHut', L.woodcutterHut[0], L.woodcutterHut[1], { done: true });
+  // The old layout names the top-left tile of each building.
+  for (const [x, y] of L.fields) addBuilding(state, 'field', { x: x + 1.5, y: y + 1.5, rot: 0 }, { done: true });
+  if (L.woodcutterHut) addBuilding(state, 'woodcutterHut', { x: L.woodcutterHut[0] + 0.5, y: L.woodcutterHut[1] + 0.5, rot: 0 }, { done: true });
 }
 
 export function familyOf(state: GameState, v: Villager): Family {

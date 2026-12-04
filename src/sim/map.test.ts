@@ -1,3 +1,4 @@
+import { pointInObb } from './geom';
 import { generateMap, tileAt } from './map';
 import { createFullVillage } from './state';
 
@@ -41,7 +42,7 @@ describe('starting village', () => {
 
   it('each house stands on a plot along the street', () => {
     for (const h of s.buildings.filter((b) => b.kind === 'house')) {
-      expect(tileAt(s.map, h.x, h.y)!.plotId).toBeDefined();
+      expect(s.plots.some((p) => pointInObb([h.x, h.y], p))).toBe(true);
     }
   });
 });

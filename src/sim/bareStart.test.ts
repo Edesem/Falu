@@ -1,5 +1,5 @@
 import balance from './balance.json';
-import { buildingCost, freeSpots, placementProblem } from './building';
+import { buildingCost, hasSpot, plotBuilt, plotHousePose } from './building';
 import { applyCommand } from './commands';
 import { hints } from './hints';
 import { openMarket } from './market';
@@ -7,6 +7,7 @@ import { deserialize, serialize } from './save';
 import { activeFamilies, createInitialState, type GameState } from './state';
 import { advanceDay } from './tick';
 import { startSeason } from './seasons';
+import { poseFor } from './testPose';
 import { BUILDING_KINDS, DEFAULT_HOUSE } from './map';
 
 const D = balance.daysPerSeason;
@@ -17,7 +18,7 @@ function runTo(s: GameState, day: number) {
 
 /** Houses for the village: finished and empty. */
 function emptyHouse(s: GameState) {
-  s.buildings.push({ id: s.nextId++, kind: 'house', x: 14, y: 12, w: 1, h: 1, progress: 40, required: 40, done: true });
+  s.buildings.push({ id: s.nextId++, kind: 'house', x: 14.5, y: 12.5, rot: 0, w: 1, h: 1, progress: 40, required: 40, done: true });
 }
 
 describe('the bare start', () => {
@@ -68,10 +69,7 @@ describe('never stuck', () => {
     // Clay comes from a clay pit, which costs only wood and is open from the start.
     const pit = BUILDING_KINDS.find((k) => k === 'clayPit')!;
     expect(Object.keys(buildingCost(pit))).toEqual(['wood']);
-    let spot = false;
-    for (let y = 0; y < s.map.height && !spot; y++)
-      for (let x = 0; x < s.map.width && !spot; x++) spot = placementProblem(s, pit, x, y) === null;
-    expect(spot).toBe(true);
+    expect(hasSpot(s, pit)).toBe(true);
   });
 
   it('keeps the last family in the village however hard it gets', () => {
@@ -202,11 +200,12 @@ describe('a first year from the bare start', () => {
     let worstHardship = 0;
     while (s.day < 4 * D) {
       if (s.day === 0) {
-        const plot = s.plots.find((p) => s.map.tiles[p.front[1] * s.map.width + p.front[0]].buildingId === undefined)!;
-        expect(applyCommand(s, { type: 'placeBuilding', kind: 'house', x: plot.front[0], y: plot.front[1] })).toBeNull();
+        const plot = s.plots.find((p) => !plotBuilt(s, p))!;
+        const pose = plotHousePose(plot, 'house');
+        expect(applyCommand(s, { type: 'placeBuilding', kind: 'house', x: pose.x, y: pose.y, rot: pose.rot })).toBeNull();
         // Fields are open from the start: food for more mouths than berries can feed.
-        const field = freeSpots(s, 'field')[0];
-        expect(applyCommand(s, { type: 'placeBuilding', kind: 'field', x: field[0], y: field[1] })).toBeNull();
+        const field = poseFor(s, 'field', { near: [hx, hy] });
+        expect(applyCommand(s, { type: 'placeBuilding', kind: 'field', x: field.x, y: field.y, rot: field.rot })).toBeNull();
       }
       for (const b of s.buildings)
         if (b.kind === 'field' && b.done) while (s.villagers.filter((v) => v.job === 'farmer').length < 2 && !applyCommand(s, { type: 'changeJobCount', job: 'farmer', delta: 1 }));

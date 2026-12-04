@@ -1,7 +1,10 @@
-import { freeSpots } from './building';
+import { hasSpot } from './building';
+import { obbCorners, obbOverlap, obbPolylineDistance, pointInObb } from './geom';
 import { NEIGHBOURS, tileAt } from './map';
 import { createFullVillage, createInitialState, layOutPlannedVillage, type GameState } from './state';
-import { inClearing, vertexHeight } from './terrain';
+import { inClearing, terrainHeight } from './terrain';
+import { nearestOnPolyline } from './spline';
+import { unlockAll } from './unlocks';
 import { pathSamples } from './paths';
 import { distanceToRegion } from './world';
 import balance from './balance.json';
@@ -35,16 +38,24 @@ describe('the starting village layout', () => {
     expect(horizontal).toContain(false);
   });
 
-  it('turns its plots and house to face the street from either side', () => {
-    const dirs = new Set<string>();
-    for (const s of villages) for (const p of s.plots) dirs.add(`${p.tiles[1][0] - p.tiles[0][0]},${p.tiles[1][1] - p.tiles[0][1]}`);
-    expect(dirs).toEqual(new Set(['1,0', '-1,0', '0,1', '0,-1']));
-  });
-
-  it('has a varying number of empty plots, never fewer than two', () => {
-    const empties = villages.map((s) => s.plots.length - 1);
-    expect(Math.min(...empties)).toBeGreaterThanOrEqual(2);
-    expect(Math.max(...empties)).toBeGreaterThan(Math.min(...empties));
+  it('puts its plots square to the path on either side of it, the house on the first', () => {
+    const sides = new Set<number>();
+    const bothSides = villages.filter((s) => {
+      const line = pathSamples(s.map.paths[0]);
+      const mine = new Set<number>();
+      for (const p of s.plots) {
+        // The depth axis runs away from the path, so it lies across the path's tangent where the plot's front meets it.
+        const depth: [number, number] = [-Math.sin(p.rot), Math.cos(p.rot)];
+        const n = nearestOnPolyline(line, [p.x - (depth[0] * p.h) / 2, p.y - (depth[1] * p.h) / 2]);
+        expect(Math.abs(depth[0] * n.tangent[0] + depth[1] * n.tangent[1])).toBeLessThan(0.25);
+        const side = Math.sign((p.x - n.point[0]) * -n.tangent[1] + (p.y - n.point[1]) * n.tangent[0]);
+        sides.add(side);
+        mine.add(side);
+      }
+      return mine.size === 2;
+    });
+    expect(sides).toEqual(new Set([1, -1]));
+    expect(bothSides.length).toBeGreaterThan(villages.length / 2);
   });
 
   it('keeps one connected street (steps may be diagonal), its plots beside it and apart, and the house on the first plot', () => {
@@ -63,32 +74,34 @@ describe('the starting village layout', () => {
           }
       }
       expect(seen.size).toBe(tiles.length);
-      expect(s.plots.flatMap((p) => p.tiles).length).toBe(new Set(s.plots.flatMap((p) => p.tiles.map((t) => t.join()))).size);
-      for (const p of s.plots) {
-        expect(p.tiles).toHaveLength(3);
-        const [fx, fy] = p.front;
-        const [dx, dy] = [p.tiles[1][0] - fx, p.tiles[1][1] - fy];
-        expect(tileAt(s.map, fx - dx, fy - dy)?.street).toBe(true);
-      }
+      const line = pathSamples(s.map.paths[0]);
+      const clear = balance.paths.width / 2 + balance.placement.pathClearance;
+      s.plots.forEach((p, i) => {
+        expect(p).toMatchObject({ w: balance.placement.plot.width, h: balance.map.plotDepth, pathId: s.map.paths[0].id });
+        // Its front stands just clear of the path, never touching it and never far from it.
+        const d = obbPolylineDistance(p, line);
+        expect(d).toBeGreaterThanOrEqual(clear - 1e-6);
+        expect(d).toBeLessThan(clear + 0.7);
+        for (const o of s.plots.slice(i + 1)) expect(obbOverlap(p, o)).toBe(false);
+      });
       const h = home(s);
-      expect(s.plots.some((p) => p.front[0] === h.x && p.front[1] === h.y)).toBe(true);
+      expect(s.plots.some((p) => obbCorners(h).every((c) => pointInObb(c, { ...p, w: p.w + 0.02, h: p.h + 0.02 })))).toBe(true);
     }
   });
 
   it('sits in a level, open clearing that moves with it', () => {
     for (const s of villages) {
-      const cells = [...streetTiles(s), ...s.plots.flatMap((p) => p.tiles)];
-      for (const [x, y] of cells) {
-        expect(inClearing(s.map, x, y)).toBe(true);
-        const corners = [vertexHeight(s.map, x, y), vertexHeight(s.map, x + 1, y), vertexHeight(s.map, x, y + 1), vertexHeight(s.map, x + 1, y + 1)];
-        expect(Math.max(...corners) - Math.min(...corners)).toBeLessThan(0.01);
-      }
+      const points = [...pathSamples(s.map.paths[0]), ...s.plots.flatMap((p) => obbCorners(p))];
+      for (const [x, y] of points) expect(inClearing(s.map, x, y)).toBe(true);
+      const heights = points.map(([x, y]) => terrainHeight(s.map, x, y));
+      expect(Math.max(...heights) - Math.min(...heights)).toBeLessThan(0.01);
     }
   });
 
-  it('still leaves room on every map for a reed bed, clay pit and woodcutter, and a thicket near home', () => {
+  it('still leaves room on every map for a reed bed, clay pit, woodcutter, field and green, and a thicket near home', () => {
     for (const s of villages) {
-      for (const kind of ['reedBed', 'clayPit', 'woodcutterHut'] as const) expect(freeSpots(s, kind).length).toBeGreaterThan(0);
+      unlockAll(s);
+      for (const kind of ['reedBed', 'clayPit', 'woodcutterHut', 'field', 'green'] as const) expect(hasSpot(s, kind)).toBe(true);
       const h = home(s);
       expect(s.nodes.filter((n) => n.kind === 'bush' && Math.hypot(n.x - h.x, n.y - h.y) <= 6).length).toBeGreaterThanOrEqual(3);
     }
@@ -158,7 +171,7 @@ describe('laying out a plan', () => {
     const s = createInitialState(1);
     const plan = planVillage(1, s.map.width, s.map.height);
     // An empty plot nowhere near the street.
-    const bad = { ...plan, emptyPlots: [[plan.path[0][0] + 20, plan.path[0][1] + 20].map(Math.floor) as [number, number]] };
+    const bad = { ...plan, emptyPlots: [{ x: plan.path[0][0] + 6, y: plan.path[0][1] + 6, rot: 0, w: 1.2, h: 3 }] };
     s.map.paths = [];
     s.map.tiles.forEach((t) => {
       delete t.street;

@@ -1,4 +1,5 @@
-import { addBuilding, markPlot } from './building';
+import { addBuilding } from './building';
+import { addHouseOnNewPlot } from './testPose';
 import { applyCommand } from './commands';
 import { festivalProblems, festivalScore, generateCandidate } from './festival';
 import { createFullVillage, type GameState } from './state';
@@ -9,7 +10,7 @@ import { familyMood } from './winter';
 const END_OF_SUMMER = 59;
 
 function withGreen(s: GameState): GameState {
-  addBuilding(s, 'green', 20, 15, { done: true });
+  addBuilding(s, 'green', { x: 21, y: 16, rot: 0 }, { done: true });
   return s;
 }
 
@@ -117,8 +118,7 @@ describe('newcomer families', () => {
 
   it('a good festival brings a family you choose, into an empty house', () => {
     const s = withGreen(createFullVillage());
-    markPlot(s, 27, 12);
-    addBuilding(s, 'house', 27, 12, { done: true });
+    addHouseOnNewPlot(s);
     s.festival.feast = 60;
     runTo(s, 60);
     const pick = s.festival.offer!.candidates[1];
@@ -187,8 +187,7 @@ describe('newcomer families', () => {
     expect(fam.waitingSinceDay).toBe(60);
     runTo(s, 75);
     expect(fam.leftOnDay).toBeUndefined();
-    markPlot(s, 27, 12);
-    addBuilding(s, 'house', 27, 12, { done: true });
+    addHouseOnNewPlot(s);
     runTo(s, 76);
     expect(fam.waitingSinceDay).toBeUndefined();
     expect(s.buildings.find((b) => b.familyId === fam.id)).toBeDefined();
