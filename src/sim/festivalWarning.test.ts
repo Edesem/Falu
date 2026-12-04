@@ -1,10 +1,10 @@
 import balance from './balance.json';
 import { festivalWarnings } from './festival';
-import { createFullVillage } from './state';
+import { activeFamilies, createFullVillage } from './state';
 import { familyFoodNeed } from './winter';
 
 describe('festivalWarnings', () => {
-  const winterNeed = (s: ReturnType<typeof createFullVillage>) => s.families.reduce((n, f) => n + familyFoodNeed(s, f), 0) * balance.daysPerSeason;
+  const winterNeed = (s: ReturnType<typeof createFullVillage>) => activeFamilies(s).reduce((n, f) => n + familyFoodNeed(s, f), 0) * balance.daysPerSeason;
 
   it('warns when the feast would leave less food than the village eats in a winter', () => {
     const s = createFullVillage();
