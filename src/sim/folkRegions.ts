@@ -7,7 +7,8 @@ import type { Culture, WorkJob } from './state';
  * the terrain ranges, yield modifiers, heating factor and neighbour culture weights all live in
  * balance.json under `regions`. (`regions.ts` is the unrelated polygon geometry for the lake and clay.)
  */
-export type FolkRegionId = 'mezoseg' | 'kalotaszeg' | 'szekelyfold' | 'marosKukullo';
+export const FOLK_REGION_IDS = ['mezoseg', 'kalotaszeg', 'szekelyfold', 'marosKukullo'] as const;
+export type FolkRegionId = (typeof FOLK_REGION_IDS)[number];
 
 export interface TerrainRanges {
   /** Share of the map that carries trees, drawn from [min, max]. */
@@ -37,11 +38,10 @@ export interface FolkRegionSpec {
 export const FOLK_REGIONS = balance.regions as unknown as {
   /** No season's yield factor may fall below this. */
   minYield: number;
+  /** Pairs of neighbouring regions a new game's location is blended from (story 2). */
   adjacent: [FolkRegionId, FolkRegionId][];
   table: Record<FolkRegionId, FolkRegionSpec>;
 };
-
-export const FOLK_REGION_IDS = ['mezoseg', 'kalotaszeg', 'szekelyfold', 'marosKukullo'] as const satisfies readonly FolkRegionId[];
 
 export function regionSpec(id: FolkRegionId): FolkRegionSpec {
   return FOLK_REGIONS.table[id];
