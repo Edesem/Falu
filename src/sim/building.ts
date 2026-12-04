@@ -344,8 +344,14 @@ export function canAfford(state: GameState, cost: Partial<Resources>): boolean {
 }
 
 /** Tree stumps and picked-clean bushes under a box are cleared away (a bush would otherwise fruit again inside the walls). */
-function clearStumps(state: GameState, o: Obb): void {
-  state.nodes = state.nodes.filter((n) => !((n.kind === 'tree' || n.kind === 'bush') && isStump(n) && obbCircleOverlap(o, [n.x, n.y], PL.nodeRadius[n.kind])));
+function clearStumps(state: GameState, o: Obb): GameNode[] {
+  const cleared: GameNode[] = [];
+  state.nodes = state.nodes.filter((n) => {
+    const gone = (n.kind === 'tree' || n.kind === 'bush') && isStump(n) && obbCircleOverlap(o, [n.x, n.y], PL.nodeRadius[n.kind]);
+    if (gone) cleared.push(n);
+    return !gone;
+  });
+  return cleared;
 }
 
 /** Levels the ground under a building: a pad at the mean height of its corners, or at the level of a pad it touches. */
@@ -382,7 +388,9 @@ export function addBuilding(
   };
   if (opts.paid) b.paid = opts.paid;
   state.buildings.push(b);
-  clearStumps(state, buildingObb(b));
+  const cleared = clearStumps(state, buildingObb(b));
+  // A site that is called off puts them back; a finished building keeps the ground it cleared.
+  if (!b.done && cleared.length) b.cleared = cleared;
   addPad(state, b);
   return b;
 }
@@ -417,6 +425,7 @@ export function cancelSite(state: GameState, buildingId: number): string | null 
   for (const r of RESOURCES) state.resources[r] += Math.floor((cost[r] ?? 0) * PL.cancelRefund);
   for (const v of state.villagers) if (v.task?.type === 'build' && v.task.buildingId === b.id) endTask(state, v);
   state.buildings = state.buildings.filter((x) => x !== b);
+  if (b.cleared) state.nodes.push(...b.cleared);
   state.map.pads = state.map.pads.filter((p) => p.ownerId !== b.id);
   return null;
 }
@@ -520,6 +529,7 @@ export function applyBuilderWork(state: GameState, points: number): void {
     if (b.progress >= b.required - 1e-9) {
       b.progress = b.required;
       b.done = true;
+      delete b.cleared;
       noteBuilt(state, b.kind);
     }
   }

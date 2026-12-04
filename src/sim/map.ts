@@ -1,5 +1,6 @@
 import balance from './balance.json';
 import { generateTerrain } from './terrain';
+import type { GameNode } from './nodes';
 import type { Rect } from './villagePlan';
 import type { Resources, WorkJob } from './state';
 
@@ -101,6 +102,8 @@ export interface Building {
   h: number;
   /** What the player paid for the site, refunded if it is cancelled. */
   paid?: Partial<Resources>;
+  /** Stumps and picked-clean bushes cleared for this site, put back if it is cancelled. Absent in older saves (none). */
+  cleared?: GameNode[];
   progress: number;
   required: number;
   done: boolean;

@@ -6,7 +6,7 @@ import { distanceToRegion } from './world';
 import { pathSamples } from './paths';
 import { nearestOnPolyline } from './spline';
 import { createInitialState } from './state';
-import { serialize } from './save';
+import { deserialize, serialize } from './save';
 import { terrainHeight } from './terrain';
 import { bareWorld, findPose, poseFor } from './testing/testPose';
 import { unlockAll } from './unlocks';
@@ -314,5 +314,21 @@ describe('house plot placement is pinned to the plot front', () => {
     const { s, plot } = plotWorld();
     addBuilding(s, 'house', plotHousePose(plot, 'house'), { done: true });
     expect(placementProblem(s, 'storehouse', plotHousePose(plot, 'storehouse'))).toMatch(/already built/);
+  });
+});
+
+describe('cancelling a site gives the cleared stumps back', () => {
+  it('restores the stumps placement cleared, and the field survives a save', () => {
+    const s = bareWorld();
+    s.nodes = [tree(2, 20, 10, 0.2), { id: 3, kind: 'bush' as const, x: 20.5, y: 10.3, amount: 0 }, tree(4, 26, 4, 0.2)];
+    s.resources.wood = 100;
+    expect(applyCommand(s, { type: 'placeBuilding', kind: 'field', x: 20, y: 10, rot: 0 })).toBeNull();
+    expect(s.nodes.map((n) => n.id)).toEqual([4]);
+    const site = s.buildings[0];
+    const loaded = deserialize(serialize(s));
+    expect(loaded.buildings[0].cleared?.map((n) => n.id)).toEqual([2, 3]);
+    expect(applyCommand(loaded, { type: 'cancelSite', buildingId: site.id })).toBeNull();
+    expect(loaded.nodes.map((n) => n.id).sort()).toEqual([2, 3, 4]);
+    expect(loaded.nodes.find((n) => n.id === 2)).toMatchObject({ x: 20, y: 10, amount: 0.2 });
   });
 });
