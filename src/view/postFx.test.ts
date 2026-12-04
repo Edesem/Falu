@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { daylight } from './daylight';
-import { AoPass, applyLook, GradeShader, hideFromAo, HazeShader } from './postFx';
+import { AoPass, AoShader, applyLook, GradeShader, hideFromAo, HazeShader } from './postFx';
 import { lookParams } from './postLook';
 import { swayMaterial } from './crops';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
@@ -9,7 +9,7 @@ import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 const declared = (src: string) => [...src.matchAll(/uniform\s+\w+\s+(\w+)\s*;/g)].map((m) => m[1]).sort();
 
 describe('post-processing shaders', () => {
-  for (const [name, shader] of [['haze', HazeShader], ['grade', GradeShader]] as const) {
+  for (const [name, shader] of [['ao', AoShader], ['haze', HazeShader], ['grade', GradeShader]] as const) {
     it(`${name}: declares exactly the uniforms it is given`, () => {
       expect(declared(shader.fragmentShader)).toEqual(Object.keys(shader.uniforms).sort());
     });
@@ -17,19 +17,20 @@ describe('post-processing shaders', () => {
 });
 
 describe('applyLook', () => {
-  const make = (s: typeof HazeShader | typeof GradeShader) => new THREE.ShaderMaterial({ ...s, uniforms: THREE.UniformsUtils.clone(s.uniforms) });
+  const make = (s: typeof AoShader | typeof HazeShader | typeof GradeShader) => new THREE.ShaderMaterial({ ...s, uniforms: THREE.UniformsUtils.clone(s.uniforms) });
   const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 400);
   camera.position.set(0, 10, 10);
   camera.lookAt(0, 0, 0);
   camera.updateMatrixWorld();
   const bloom = { strength: 0, radius: 0, threshold: 0 };
   const ao = new AoPass(new THREE.Scene(), camera);
+  const aoApply = make(AoShader);
 
   it('writes the grade, haze and bloom settings for the moment into the passes', () => {
     const haze = make(HazeShader);
     const grade = make(GradeShader);
     const p = lookParams('autumn', daylight(0.5, 'autumn'));
-    applyLook({ haze, grade, bloom, ao }, p, { camera, sunDir: [0, 1, 0], sunColor: '#ffd9a8', hazeColor: '#e3d6c2' });
+    applyLook({ haze, grade, bloom, ao, aoApply }, p, { camera, sunDir: [0, 1, 0], sunColor: '#ffd9a8', hazeColor: '#e3d6c2' });
     expect(grade.uniforms.saturation.value).toBe(p.grade.saturation);
     expect(grade.uniforms.highlight.value.toArray()).toEqual(p.grade.highlight);
     expect(haze.uniforms.density.value).toBe(p.haze.density);
@@ -43,7 +44,7 @@ describe('applyLook', () => {
     camera.position.set(0, 0, 0);
     camera.lookAt(0, 0, -1);
     camera.updateMatrixWorld();
-    applyLook({ haze, grade, bloom, ao }, lookParams('summer', daylight(0.5, 'summer')), { camera, sunDir: [0, 0, -1], sunColor: '#fff', hazeColor: '#fff' });
+    applyLook({ haze, grade, bloom, ao, aoApply }, lookParams('summer', daylight(0.5, 'summer')), { camera, sunDir: [0, 0, -1], sunColor: '#fff', hazeColor: '#fff' });
     const v = haze.uniforms.sunView.value as THREE.Vector3;
     expect(v.z).toBeCloseTo(-1);
     expect(haze.uniforms.sunWeight.value).toBeCloseTo(1);
@@ -56,7 +57,7 @@ describe('applyLook', () => {
     cam.lookAt(0, 0, -1);
     cam.updateMatrixWorld();
     cam.lookAt(1, 0, 0); // turned to face +x, matrices not yet updated
-    applyLook({ haze, grade, bloom, ao }, lookParams('summer', daylight(0.5, 'summer')), { camera: cam, sunDir: [1, 0, 0], sunColor: '#fff', hazeColor: '#fff' });
+    applyLook({ haze, grade, bloom, ao, aoApply }, lookParams('summer', daylight(0.5, 'summer')), { camera: cam, sunDir: [1, 0, 0], sunColor: '#fff', hazeColor: '#fff' });
     expect((haze.uniforms.sunView.value as THREE.Vector3).z).toBeCloseTo(-1);
   });
 });
@@ -110,25 +111,35 @@ describe('ambient occlusion pass', () => {
     const ao = new AoPass(scene, camera);
     const p = lookParams('spring', daylight(0.5, 'spring'));
     const haze = new THREE.ShaderMaterial({ ...HazeShader, uniforms: THREE.UniformsUtils.clone(HazeShader.uniforms) });
+    const aoApply = new THREE.ShaderMaterial({ ...AoShader, uniforms: THREE.UniformsUtils.clone(AoShader.uniforms) });
     applyLook(
-      { haze, grade: new THREE.ShaderMaterial({ ...GradeShader, uniforms: THREE.UniformsUtils.clone(GradeShader.uniforms) }), bloom: { strength: 0, radius: 0, threshold: 0 }, ao },
+      { haze, grade: new THREE.ShaderMaterial({ ...GradeShader, uniforms: THREE.UniformsUtils.clone(GradeShader.uniforms) }), bloom: { strength: 0, radius: 0, threshold: 0 }, ao, aoApply },
       p,
       { camera, sunDir: [0, 1, 0], sunColor: '#fff', hazeColor: '#fff' },
     );
-    expect(haze.uniforms.aoIntensity.value).toBe(p.ao.intensity);
+    expect(aoApply.uniforms.aoIntensity.value).toBe(p.ao.intensity);
+    expect(aoApply.uniforms.cameraFar.value).toBe(camera.far);
     expect(ao.gtaoMaterial.uniforms.radius.value).toBe(p.ao.radius);
     expect(ao.gtaoMaterial.uniforms.thickness.value).toBe(p.ao.thickness);
     ao.dispose();
   });
 });
 
-describe('haze pass and the occlusion', () => {
-  it('multiplies the occlusion into the linear scene colour before adding haze', () => {
-    expect(HazeShader.fragmentShader).toContain('col *= mix(1.0, texture2D(tAo, vUv).r, aoIntensity);');
+describe('applying the occlusion', () => {
+  it('multiplies it into the scene colour before bloom and haze, so glows and the air are not darkened', () => {
+    expect(AoShader.fragmentShader).toContain('mix(1.0, ao, aoIntensity * weight)');
+    expect(HazeShader.fragmentShader).not.toContain('tAo');
+  });
+
+  it('upsamples by depth: no occlusion on the sky or where the half-size map saw a different surface', () => {
+    const src = AoShader.fragmentShader;
+    expect(src).toContain('step(0.9999, depth)');
+    expect(src).toContain('perspectiveDepthToViewZ(texture2D(tAoDepth, vUv).r');
+    expect(src).toMatch(/smoothstep\([^;]*abs\(zFull - zHalf\)/);
   });
 
   it('reads plain white until it is handed an occlusion map, so a missing map never blackens the frame', () => {
-    const t = HazeShader.uniforms.tAo.value as THREE.DataTexture;
+    const t = AoShader.uniforms.tAo.value as THREE.DataTexture;
     expect(Array.from(t.image.data as Uint8Array)).toEqual([255, 255, 255, 255]);
   });
 });

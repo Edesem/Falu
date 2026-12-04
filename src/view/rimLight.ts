@@ -51,6 +51,9 @@ export function withRim<M extends THREE.Material>(m: M): M {
   const own = m as M & { defines?: Record<string, unknown> };
   own.defines = { ...own.defines, FALU_RIM: '' };
   const prev = m.onBeforeCompile;
+  // three keys programs by onBeforeCompile's source; ours is the same for every material, so keep the earlier key.
+  const prevKey = Object.prototype.hasOwnProperty.call(m, 'customProgramCacheKey') ? m.customProgramCacheKey.bind(m) : () => prev.toString();
+  m.customProgramCacheKey = () => `rim|${prevKey()}`;
   m.onBeforeCompile = (shader, renderer) => {
     prev.call(m, shader, renderer);
     shader.uniforms.faluRimDir = rimLight.faluRimDir;

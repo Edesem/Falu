@@ -52,6 +52,26 @@ describe('withRim', () => {
     expect(shader.uniforms.faluRimDir).toBe(rimLight.faluRimDir);
   });
 
+  it('keeps materials with different earlier patches in different programs', () => {
+    const a = new THREE.MeshStandardMaterial();
+    a.onBeforeCompile = (sh) => {
+      sh.fragmentShader += '// a';
+    };
+    const b = new THREE.MeshStandardMaterial();
+    b.onBeforeCompile = (sh) => {
+      sh.fragmentShader += '// b';
+    };
+    withRim(a);
+    withRim(b);
+    expect(a.customProgramCacheKey()).not.toBe(b.customProgramCacheKey());
+  });
+
+  it('keeps an explicit program key the material already had', () => {
+    const m = new THREE.MeshStandardMaterial();
+    m.customProgramCacheKey = () => 'sway0.3';
+    expect(withRim(m).customProgramCacheKey()).toContain('sway0.3');
+  });
+
   it('wraps a material only once', () => {
     const m = new THREE.MeshStandardMaterial();
     const once = withRim(m).onBeforeCompile;
