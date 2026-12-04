@@ -25,6 +25,16 @@ describe('FestivalPanel', () => {
   });
 });
 
+describe('FestivalPanel winter warning', () => {
+  it('cautions when the feast would leave too little food for winter', () => {
+    const store = new GameStore(createFullVillage());
+    store.state.resources.food = 120;
+    store.state.festival.feast = 100;
+    renderWith(<FestivalPanel />, store);
+    expect(screen.getByText(/After the feast 20 food is left/)).toBeTruthy();
+  });
+});
+
 describe('FestivalResult', () => {
   it('shows the score and lets you welcome a family', () => {
     const store = new GameStore(createFullVillage());

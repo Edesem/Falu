@@ -1,5 +1,5 @@
 import { calendarOf } from '../sim/calendar';
-import { festivalProblems, festivalScore } from '../sim/festival';
+import { festivalProblems, festivalScore, festivalWarnings } from '../sim/festival';
 import { useGame } from './useGame';
 
 export function FestivalPanel() {
@@ -8,6 +8,7 @@ export function FestivalPanel() {
   const { season, dayOfSeason } = calendarOf(state.day);
   const problems = festivalProblems(state);
   const score = festivalScore(state);
+  const warnings = festivalWarnings(state);
   const daysLeft = season === 'summer' ? 31 - dayOfSeason : null;
   return (
     <section className="panel festival">
@@ -38,6 +39,13 @@ export function FestivalPanel() {
         <ul className="needs">
           {problems.map((p) => (
             <li key={p}>{p}</li>
+          ))}
+        </ul>
+      )}
+      {warnings.length > 0 && (
+        <ul className="needs">
+          {warnings.map((w) => (
+            <li key={w}>{w}</li>
           ))}
         </ul>
       )}
