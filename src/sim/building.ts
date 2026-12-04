@@ -287,19 +287,17 @@ const spotMemo = new WeakMap<GameState, { key: string; found: Map<BuildingKind, 
  * What a state looks like to `hasSpot`: only what can change where a building may go (buildings, plots, paths, pads, the
  * blocking nodes and the mature trees, the unlocked kinds), never the day, the stores or the people.
  */
-function spotKey(state: GameState): string {
-  let blockers = 0;
-  let blockerIds = 0;
-  let mature = 0;
+export function spotKey(state: GameState): string {
+  // One pass: an order-sensitive rolling hash (FNV-1a style) over every node's id and its blocking and mature flags,
+  // so two different sets of blockers with the same count and the same id sum still differ.
+  let hash = 0x811c9d5c;
   for (const n of state.nodes) {
-    if (blocks(n)) {
-      blockers++;
-      blockerIds += n.id;
-    }
-    if (n.kind === 'tree' && n.amount >= balance.nodes.tree.matureStock) mature += n.id;
+    const flags = (blocks(n) ? 1 : 0) | (n.kind === 'tree' && n.amount >= balance.nodes.tree.matureStock ? 2 : 0);
+    hash = Math.imul(hash ^ (n.id * 4 + flags), 0x01000193);
+    hash ^= hash >>> 15;
   }
   const paths = state.map.paths.map((p) => `${p.id}:${p.points.length}:${p.width}`).join(',');
-  return [state.nextId, state.buildings.length, state.plots.length, state.map.pads.length, state.unlocked.length, blockers, blockerIds, mature, paths].join('|');
+  return [state.nextId, state.buildings.length, state.plots.length, state.map.pads.length, state.unlocked.length, state.nodes.length, hash >>> 0, paths].join('|');
 }
 
 /**
