@@ -131,10 +131,13 @@ export function buildTrees(s: GameState): {
     return new THREE.Vector3(t.scale * l.trunkWidth, t.scale * l.trunkHeight * tall, t.scale * l.trunkWidth);
   };
   const crownScale = (t: TreeSpot) => new THREE.Vector3().setScalar(t.scale * (t.look ?? FULL_LOOK).crown);
+  /** Whether the broadleaf trunks are drawn taller for winter, so every redraw keeps them so. */
+  let winterTrunks = false;
   const place = (mesh: THREE.InstancedMesh, list: TreeSpot[], offset = 0) =>
     list.forEach((t, i) => {
       q.setFromAxisAngle(up, t.rot);
-      const k = mesh === trunks ? trunkScale(t, 1) : crownScale(t);
+      // Broadleaf trunks (after the conifers') stand taller in winter, bare of leaves.
+      const k = mesh === trunks ? trunkScale(t, offset > 0 && winterTrunks ? 1.6 : 1) : crownScale(t);
       m.compose(new THREE.Vector3(t.x, t.y - 0.02, t.z), q, k);
       mesh.setMatrixAt(i + offset, m);
     });
@@ -151,8 +154,6 @@ export function buildTrees(s: GameState): {
   group.add(trunks, cones, blobs);
 
   const c = new THREE.Color();
-  /** Whether the broadleaf trunks are drawn taller for winter, so a reseat keeps them so. */
-  let winterTrunks = false;
   const recolor = (season: Season) => {
     winterTrunks = season === 'winter';
     const f = FOLIAGE[season];
@@ -196,7 +197,14 @@ export function buildTrees(s: GameState): {
   };
   const stages = new Map<number, TreeStage | 'gone'>();
   let seenDay = -1;
+  let seenNodes: unknown = null;
   const update = (state: GameState) => {
+    // A new game or a loaded save brings a new node list: forget what was drawn for the old one.
+    if (state.nodes !== seenNodes) {
+      seenNodes = state.nodes;
+      stages.clear();
+      seenDay = -1;
+    }
     if (state.day === seenDay) return;
     seenDay = state.day;
     let changed = false;

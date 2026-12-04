@@ -138,7 +138,8 @@ function ForestCard({ state, hutId }: { state: GameState; hutId: number }) {
     <>
       <p>About {Math.round(o.stock)} wood left nearby.</p>
       <p>
-        The forest regrows about {Math.round(o.regrowPerYear)} a year; the woodcutters take about {Math.round(o.cutPerYear)}.
+        The forest regrows about {Math.round(o.regrowPerYear)} a year
+        {o.cutPerYear > 0 && `; the woodcutters take about ${Math.round(o.cutPerYear)}`}.
       </p>
       {o.shrinking && o.cutPerYear > 0 && <p>Planting saplings nearby keeps the wood coming.</p>}
     </>

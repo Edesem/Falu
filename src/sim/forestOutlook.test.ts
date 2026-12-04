@@ -74,7 +74,7 @@ describe('forestOutlook', () => {
     ], 0);
     const estimate = forestOutlook(s)!.regrowPerYear;
     for (let i = 0; i < YEAR; i++) advanceDay(s);
-    expect(s.nodes[1].amount).toBeCloseTo(estimate, 0);
+    expect(s.nodes[1].amount).toBeCloseTo(estimate, 2);
   });
 
   it('says what the woodcutters take in a year and when it runs out', () => {

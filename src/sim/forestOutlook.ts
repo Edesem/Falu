@@ -48,12 +48,16 @@ export function forestOutlook(state: GameState, hutId?: number): ForestOutlook |
   return { stock, growing, regrowPerYear, cutPerYear, shrinking, seasonsLeft };
 }
 
-/** A line for the season summary when the woodcutters are using up the forest in reach; null when all is well (or nobody is cutting). */
+/** A line for the season summary when the woodcutters are using up the forest around a hut; null when all is well (or nobody is cutting). The worst hut speaks. */
 export function forestNote(state: GameState): string | null {
-  const o = forestOutlook(state);
-  if (!o || o.cutPerYear === 0) return null;
-  if (o.stock <= 0) return 'The woodcutters have run out of trees to cut nearby. Plant saplings, or build a hut by another wood.';
-  if (!o.shrinking) return null;
-  const seasons = Math.max(1, Math.round(o.seasonsLeft));
+  const outlooks = state.buildings
+    .filter((b) => b.kind === 'woodcutterHut' && b.done)
+    .map((b) => forestOutlook(state, b.id)!)
+    .filter((o) => o.cutPerYear > 0);
+  const dry = outlooks.find((o) => o.stock <= 0);
+  if (dry) return 'The woodcutters have run out of trees to cut nearby. Plant saplings, or build a hut by another wood.';
+  const worst = outlooks.filter((o) => o.shrinking).sort((a, b) => a.seasonsLeft - b.seasonsLeft)[0];
+  if (!worst) return null;
+  const seasons = Math.max(1, Math.round(worst.seasonsLeft));
   return `The woodcutters take more than the forest grows back: the wood near the hut will last about ${seasons} ${seasons === 1 ? 'season' : 'seasons'}. Planting saplings keeps it going.`;
 }
