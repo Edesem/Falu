@@ -63,7 +63,8 @@ export function buildTrees(s: GameState): {
   const spots: TreeSpot[] = [];
   const rnd = stream(42);
   for (const node of s.nodes) {
-    if (node.kind !== 'tree') continue;
+    // Planted trees are drawn by the view's own small models, which grow with their age.
+    if (node.kind !== 'tree' || node.plantedOn !== undefined) continue;
     const n = 2 + (hash2(node.x, node.y, 1) < 0.5 ? 1 : 0);
     for (let k = 0; k < n; k++) {
       const x = node.x + (rnd() - 0.5) * 0.7;

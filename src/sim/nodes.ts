@@ -23,6 +23,8 @@ export interface GameNode {
   y: number;
   /** What is left to gather. */
   amount: number;
+  /** The day a player planted this tree; absent on wild trees. A planted tree cannot be cut for `nodes.plant.cuttableYears`. */
+  plantedOn?: number;
 }
 
 const N = balance.nodes;
@@ -157,7 +159,12 @@ export function bearsBerries(day: number): boolean {
 
 /** Whether there is anything to gather from a node right now. */
 export function gatherable(state: Pick<GameState, 'day'>, n: GameNode): boolean {
-  return n.amount > 0 && !(n.kind === 'tree' && isStump(n)) && (n.kind !== 'bush' || bearsBerries(state.day));
+  return n.amount > 0 && !(n.kind === 'tree' && (isStump(n) || isSapling(state, n))) && (n.kind !== 'bush' || bearsBerries(state.day));
+}
+
+/** Whether a tree was planted by the player and is still too young to cut. */
+export function isSapling(state: Pick<GameState, 'day'>, n: GameNode): boolean {
+  return n.kind === 'tree' && n.plantedOn !== undefined && state.day - n.plantedOn < balance.nodes.plant.cuttableYears * 4 * balance.daysPerSeason;
 }
 
 /** Every bush fruits again: run at the start of summer. */
@@ -203,7 +210,7 @@ export function loadFrom(n: GameNode, want: number): number {
  * (within `spreadRadius`), it takes `regrowYears` to fill up, so the forest spreads back onto its clearings; with none near,
  * `1 / loneStumpFactor` times as long. Run once a day. Distances are between node centres.
  */
-export function regrowForests(state: Pick<GameState, 'nodes'>): void {
+export function regrowForests(state: Pick<GameState, 'nodes' | 'day'>): void {
   const T = N.tree;
   const perDay = T.amount / (T.regrowYears * 4 * balance.daysPerSeason);
   // Mature trees, bucketed in squares of `spreadRadius` so a tree only looks at its own and the eight neighbouring squares.
@@ -225,6 +232,26 @@ export function regrowForests(state: Pick<GameState, 'nodes'>): void {
   };
   for (const n of state.nodes) {
     if (n.kind !== 'tree' || n.amount >= T.amount) continue;
-    n.amount = Math.min(T.amount, n.amount + (hasGrownNear(n) ? perDay : perDay * T.loneStumpFactor));
+    n.amount = Math.min(T.amount, n.amount + (isSapling(state, n) || hasGrownNear(n) ? perDay : perDay * T.loneStumpFactor));
   }
+}
+
+/** Why a sapling cannot be planted at a point (cost, ground, room), or null if it can. */
+export function plantProblem(state: GameState, x: number, y: number): string | null {
+  const P = balance.nodes.plant;
+  if (state.resources.wood < P.cost.wood) return `Saplings cost ${P.cost.wood} wood`;
+  if (treesNear(state, x, y, P.spacing).length) return 'Too close to another tree';
+  if (!isOpenGround(state, x, y)) return 'Trees need open meadow here';
+  if (!clearOf([...state.plots, ...state.buildings], x, y, balance.placement.nodeRadius.tree)) return 'Too close to a building or plot';
+  return null;
+}
+
+/** Plants one sapling at a point, for wood. Returns why not, or null. */
+export function plantTree(state: GameState, x: number, y: number): string | null {
+  const problem = plantProblem(state, x, y);
+  if (problem) return problem;
+  state.resources.wood -= N.plant.cost.wood;
+  const id = state.nodes.reduce((m, n) => Math.max(m, n.id), 0) + 1;
+  state.nodes.push({ id, kind: 'tree', x, y, amount: N.tree.minHarvest, plantedOn: state.day });
+  return null;
 }

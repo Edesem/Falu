@@ -457,6 +457,13 @@
       "loneStumpFactor": 0.25,
       "spreadRadius": 1.5
     },
+    "plant": {
+      "cost": {
+        "wood": 2
+      },
+      "cuttableYears": 3,
+      "spacing": 0.8
+    },
     "bush": {
       "count": [
         22,

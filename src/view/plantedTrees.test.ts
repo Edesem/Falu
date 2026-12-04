@@ -1,0 +1,17 @@
+import balance from '../sim/balance.json';
+import { plantedGrowth, plantedKey } from './plantedTrees';
+
+const node = { id: 1, kind: 'tree' as const, x: 1, y: 1, amount: 1, plantedOn: 10 };
+const YEAR = 4 * balance.daysPerSeason;
+
+describe('planted tree look', () => {
+  it('grows from 0 to 1 over the cuttable years and stops', () => {
+    expect(plantedGrowth(10, node)).toBe(0);
+    expect(plantedGrowth(10 + (balance.nodes.plant.cuttableYears * YEAR) / 2, node)).toBeCloseTo(0.5);
+    expect(plantedGrowth(10 + 50 * YEAR, node)).toBe(1);
+  });
+  it('changes key only when the look changes', () => {
+    expect(plantedKey(10, node)).toBe(plantedKey(11, node));
+    expect(plantedKey(10, node)).not.toBe(plantedKey(10 + balance.nodes.plant.cuttableYears * YEAR, node));
+  });
+});

@@ -1,5 +1,6 @@
 import { constructionStage } from '../sim/building';
-import { bearsBerries, isStump } from '../sim/nodes';
+import balance from '../sim/balance.json';
+import { bearsBerries, isSapling, isStump } from '../sim/nodes';
 import { fullName } from '../sim/names';
 import { ageGroupOf, familyOf, JOBS, type GameState, type Job, type Task } from '../sim/state';
 import { BUILDING_LABELS, CULTURE_LABELS, JOB_LABELS } from './labels';
@@ -86,13 +87,17 @@ export function Inspector() {
     if (!n) return null;
     const name = NODE_LABELS[n.kind];
     const stump = isStump(n);
+    const sapling = isSapling(state, n);
+    const left = n.plantedOn === undefined ? 0 : Math.ceil((n.plantedOn + balance.nodes.plant.cuttableYears * 4 * balance.daysPerSeason - state.day) / balance.daysPerSeason);
     const resting = n.kind === 'bush' && !stump && !bearsBerries(state.day);
     return (
       <section className="panel inspector">
         {close}
-        <h2>{stump ? (n.kind === 'tree' ? 'Tree stump' : 'Bare bush') : name}</h2>
+        <h2>{sapling ? 'Sapling' : stump ? (n.kind === 'tree' ? 'Tree stump' : 'Bare bush') : name}</h2>
         <p>
-          {stump
+          {sapling
+            ? `You planted this; it can be cut in ${left} ${left === 1 ? 'season' : 'seasons'}`
+            : stump
             ? n.kind === 'bush'
               ? 'Picked clean; it fruits again next summer'
               : 'Growing back; it can be cut again in time'

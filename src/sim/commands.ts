@@ -8,6 +8,7 @@ import type { BuildingKind, HouseOptions } from './map';
 import { fullName } from './names';
 import { drawPath, removePath } from './paths';
 import { lockProblem } from './unlocks';
+import { plantTree } from './nodes';
 import balance from './balance.json';
 import { addLog, ageGroupOf, familyOf, type Culture, type GameState, type Job, type Villager, type WorkJob } from './state';
 
@@ -20,6 +21,7 @@ export type Command =
   | { type: 'removePath'; pathId: number }
   | { type: 'markPlot'; x: number; y: number }
   | { type: 'removePlot'; plotId: number }
+  | { type: 'plantTree'; x: number; y: number }
   | { type: 'placeBuilding'; kind: BuildingKind; x: number; y: number; rot: number; house?: HouseOptions }
   | { type: 'cancelSite'; buildingId: number }
   | { type: 'resolveDecision'; decisionId: number; accept: boolean }
@@ -83,6 +85,8 @@ export function applyCommand(state: GameState, cmd: Command): string | null {
       return markPlot(state, cmd.x, cmd.y);
     case 'removePlot':
       return removePlot(state, cmd.plotId);
+    case 'plantTree':
+      return plantTree(state, cmd.x, cmd.y);
     case 'placeBuilding':
       return placeBuilding(state, cmd.kind, cmd.x, cmd.y, cmd.rot, cmd.house);
     case 'cancelSite':

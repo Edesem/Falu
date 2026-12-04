@@ -1,4 +1,5 @@
 import balance from '../sim/balance.json';
+import { plantProblem } from '../sim/nodes';
 import { placementProblem, planPlot, resolvePose } from '../sim/building';
 import type { Obb } from '../sim/geom';
 import { BUILDING_SPECS } from '../sim/map';
@@ -30,5 +31,6 @@ export function toolPreview(state: GameState, tool: Tool, x: number, y: number):
     if ('box' in plan) return { box: plan.box, problem: null, ghost: null };
     return { box: { x, y, rot: 0, w: balance.placement.plot.width, h: balance.map.plotDepth }, problem: plan.problem, ghost: null };
   }
+  if (tool.type === 'plant') return { box: { x, y, rot: 0, w: 0.6, h: 0.6 }, problem: plantProblem(state, x, y), ghost: null };
   return null;
 }
