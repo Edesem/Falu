@@ -1,5 +1,6 @@
 import { constructionStage } from '../sim/building';
 import { bearsBerries, isSapling, isStump, saplingSeasonsLeft } from '../sim/nodes';
+import { forestOutlook } from '../sim/forestOutlook';
 import { fullName } from '../sim/names';
 import { ageGroupOf, familyOf, JOBS, type GameState, type Job, type Task } from '../sim/state';
 import { BUILDING_LABELS, CULTURE_LABELS, JOB_LABELS } from './labels';
@@ -120,9 +121,27 @@ export function Inspector() {
       <h2>{BUILDING_LABELS[b.kind]}</h2>
       {fam && <p>Home of the {fam.surname} family</p>}
       {b.kind === 'house' && !fam && <p>Empty</p>}
+      {b.kind === 'woodcutterHut' && b.done && <ForestCard state={state} hutId={b.id} />}
       <p>
         {stage === 'done' ? 'Finished' : `Under construction: ${stage} (${Math.floor(b.progress)}/${b.required})`}
       </p>
     </section>
+  );
+}
+
+/** The woodcutter hut's view of the forest in reach: advice, not a warning. */
+function ForestCard({ state, hutId }: { state: GameState; hutId: number }) {
+  const o = forestOutlook(state, hutId);
+  if (!o) return null;
+  if (o.stock <= 0 && o.growing === 0) return <p>There are no trees within reach of this hut.</p>;
+  return (
+    <>
+      <p>About {Math.round(o.stock)} wood left nearby.</p>
+      <p>
+        The forest regrows about {Math.round(o.regrowPerYear)} a year
+        {o.cutPerYear > 0 && `; the woodcutters take about ${Math.round(o.cutPerYear)}`}.
+      </p>
+      {o.shrinking && o.cutPerYear > 0 && <p>Planting saplings nearby keeps the wood coming.</p>}
+    </>
   );
 }

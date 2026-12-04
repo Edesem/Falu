@@ -4,6 +4,7 @@ import { fullName, familyName } from './names';
 import { nextRandom } from './rng';
 import { activeFamilies, addLog, familyOf, type Family, type GameState, type WorkJob } from './state';
 import { refillBushes } from './nodes';
+import { forestNote } from './forestOutlook';
 import { askToSettle, holdFestival } from './festival';
 import { births, courtship, deaths, expectedBirths, weddings } from './life';
 import { joinFamilyTrade } from './jobs';
@@ -97,6 +98,7 @@ export function startSeason(state: GameState): void {
   births(state);
   if (season === SEASONS[2] && activeFamilies(state).length >= balance.festival.minFamilies) holdFestival(state);
   if (season !== SEASONS[3]) askToSettle(state);
+  const forest = forestNote(state);
   state.summary = {
     year,
     season,
@@ -107,6 +109,7 @@ export function startSeason(state: GameState): void {
     peopleChange: state.villagers.length - state.seasonStartPeople,
     next: whatsNext(state),
     story: familyStory(state),
+    ...(forest ? { forest } : {}),
   };
   state.seasonStartPeople = state.villagers.length;
 }

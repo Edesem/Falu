@@ -51,3 +51,25 @@ describe('inspecting a node', () => {
     act(() => {});
   });
 });
+
+describe('inspecting a woodcutter hut', () => {
+  it('shows the wood left nearby and advises planting when cutting outpaces regrowth', () => {
+    const store = new GameStore();
+    const hut = { id: 9001, kind: 'woodcutterHut' as const, x: 10, y: 10, w: 1, h: 1, rot: 0, done: true, progress: 1, required: 1 };
+    store.state.buildings.push(hut as never);
+    store.state.nodes = [{ id: 1, kind: 'tree', x: 10, y: 11, amount: 30 }];
+    for (const v of store.state.villagers.slice(0, 1)) v.job = 'woodcutter';
+    show(store, { type: 'building', id: 9001 });
+    expect(screen.getByText(/30 wood left nearby/)).toBeTruthy();
+    expect(screen.getByText(/regrows about/i)).toBeTruthy();
+    expect(screen.getByText(/planting/i)).toBeTruthy();
+  });
+
+  it('says there is no forest in reach when there are no trees', () => {
+    const store = new GameStore();
+    store.state.buildings.push({ id: 9001, kind: 'woodcutterHut', x: 10, y: 10, w: 1, h: 1, rot: 0, done: true, progress: 1, required: 1 } as never);
+    store.state.nodes = [];
+    show(store, { type: 'building', id: 9001 });
+    expect(screen.getByText(/no trees within reach/i)).toBeTruthy();
+  });
+});

@@ -84,6 +84,8 @@ export interface SeasonSummary {
   peopleChange: number;
   next: string;
   story: string;
+  /** Set when the woodcutters are using up the forest in reach. */
+  forest?: string;
 }
 
 export interface DayReport {
