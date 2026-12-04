@@ -29,3 +29,10 @@ Villagers are busy: carrying firewood, chatting by the well, working the buildin
 
 Minimal game HUD overlay: a thin dark semi-transparent bar along the top with small resource icons (wood log, wheat sheaf, clay, stone, coins) and numbers, a small compass in the top right corner, and a short row of square building tool icons at the bottom centre. Keep UI subtle and small; no other text, no watermark, no logo.
 ```
+
+## village-screenshot-v2.png
+
+A refinement of v1 with reference images, using `google/nano-banana-2.1/edit` (16:9, 2K, thinking level high). The references were not committed: two close-ups of game characters for the rendering style, photos of Szék, Romanian, Kalotaszeg, Székely and Roma folk dress, one game screenshot for lighting and grass, and v1 for the layout. The prompt told the model to use the photos only for clothing and to invent new faces.
+
+- Much better costumes: six couples, left to right Székely, Kalotaszeg, Szék, Romanian, Saxon (from a text description, no photo), Roma with a violinist.
+- Weaknesses: the couples stand in a posed lineup rather than working, so it reads more like a costume sheet than gameplay. The village behind them is almost unchanged from v1. Clothing textures are still smoother and less blocky than the character references, and the grass is golden stubble rather than lush meadow.
