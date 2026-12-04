@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
 import { render, screen, fireEvent, cleanup, act } from '@testing-library/react';
+import { createFullVillage } from '../sim/state';
 import { GameStore } from '../sim/store';
 import { GameProvider } from './useGame';
 import { TopBar } from './TopBar';
 import { JobBoard } from './JobBoard';
+import { Settlers } from './Settlers';
+import { askToSettle } from '../sim/festival';
 import { FamilyRoster } from './FamilyRoster';
 import { deaths } from '../sim/life';
 import { UiProvider, useUi } from './uiState';
@@ -17,7 +20,7 @@ function NoticeProbe() {
 
 afterEach(cleanup);
 
-function renderWith(ui: React.ReactNode, store = new GameStore()) {
+function renderWith(ui: React.ReactNode, store = new GameStore(createFullVillage())) {
   render(
     <GameProvider store={store}>
       <UiProvider>
@@ -94,12 +97,41 @@ describe('FamilyRoster', () => {
   });
 
   it('a family whose line ended is not said to have moved away', () => {
-    const store = new GameStore();
+    const store = new GameStore(createFullVillage());
     const pad = store.state.families.find((f) => f.surname === 'Pădurariu')!;
     for (const v of store.state.villagers) if (v.familyId === pad.id) v.age = 99;
     deaths(store.state, () => 0);
     renderWith(<FamilyRoster />, store);
     expect(screen.getByText(/The family line ended in Year 1/)).toBeTruthy();
     expect(screen.queryByText(/for a neighbouring village/)).toBeNull();
+  });
+});
+
+describe('Settlers', () => {
+  it('shows a family asking to settle, and welcomes them', () => {
+    const store = renderWith(<Settlers />, new GameStore());
+    expect(screen.queryByText(/asks to settle/i)).toBeNull();
+    act(() => {
+      store.state.buildings.push({ id: 900, kind: 'house', x: 14, y: 12, w: 1, h: 1, progress: 40, required: 40, done: true });
+      askToSettle(store.state);
+      store.dispatch({ type: 'setFeast', amount: 0 });
+    });
+    const surname = store.state.settlers!.surname;
+    expect(screen.getByText(`The ${surname} family`)).toBeTruthy();
+    const before = store.state.families.length;
+    fireEvent.click(screen.getByRole('button', { name: /welcome them/i }));
+    expect(store.state.families.length).toBe(before + 1);
+    expect(screen.queryByText(/asks to settle/i)).toBeNull();
+  });
+
+  it('lets you turn them away', () => {
+    const store = renderWith(<Settlers />, new GameStore());
+    act(() => {
+      store.state.buildings.push({ id: 900, kind: 'house', x: 14, y: 12, w: 1, h: 1, progress: 40, required: 40, done: true });
+      askToSettle(store.state);
+      store.dispatch({ type: 'setFeast', amount: 0 });
+    });
+    fireEvent.click(screen.getByRole('button', { name: /turn them away/i }));
+    expect(store.state.settlers).toBeUndefined();
   });
 });
