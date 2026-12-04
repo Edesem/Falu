@@ -171,6 +171,38 @@ describe('family mood', () => {
   });
 });
 
+describe('family mood after a good festival', () => {
+  const afterFestival = () => {
+    const s = createFullVillage();
+    s.festival.last = { day: s.day, score: 150 };
+    return s;
+  };
+
+  it('does not hide a lack of work in the family trade', () => {
+    const s = afterFestival();
+    for (const v of s.villagers) if (v.familyId === fam(s, 'Szántó').id) v.job = 'idle';
+    const m = familyMood(s, fam(s, 'Szántó'));
+    expect(m.joys).toContain('enjoyed the festival');
+    expect(m.mood).toBe('worried');
+  });
+
+  it('does not hide a crowded house', () => {
+    const s = afterFestival();
+    const f = fam(s, 'Ács');
+    for (let i = 0; i < 3; i++) s.villagers.push({ id: 900 + i, familyId: f.id, name: 'X', age: 30, job: 'idle', skills: {} });
+    expect(familyMood(s, f).reasons).toContain('crowded house');
+    expect(familyMood(s, f).mood).toBe('worried');
+  });
+
+  it('still lifts a child’s refused wish', () => {
+    const s = afterFestival();
+    const f = fam(s, 'Szántó');
+    f.grievanceUntilDay = s.day + 10;
+    expect(familyMood(s, f).reasons).toContain('a child’s wish refused');
+    expect(familyMood(s, f).mood).toBe('content');
+  });
+});
+
 describe('spoilage', () => {
   it('0.3% of stored food spoils each day', () => {
     const s = inWinter();

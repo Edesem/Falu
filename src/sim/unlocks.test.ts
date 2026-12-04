@@ -86,7 +86,10 @@ describe('unlock rules', () => {
     applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'node', id: 1 } });
     for (let i = 0; i < 5; i++) advanceDay(s);
     expect(s.gathered.wood).toBeGreaterThan(0);
-    expect(s.gathered.wood).toBeCloseTo(30 - s.nodes[0].amount);
+    // The tree regrows a little each night, so it lost slightly less than what was picked, never more.
+    const regrown = (s.gathered.wood ?? 0) - (30 - s.nodes[0].amount);
+    expect(regrown).toBeGreaterThanOrEqual(-1e-9);
+    expect(regrown).toBeLessThanOrEqual(5 * (balance.nodes.tree.amount / (balance.nodes.tree.regrowYears * 4 * balance.daysPerSeason)) + 1e-9);
   });
 
   it('log a chronicle entry when something unlocks, once', () => {

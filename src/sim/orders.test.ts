@@ -3,7 +3,7 @@ import { applyCommand } from './commands';
 import { dailyGathering, homeTile, idleVillagers } from './orders';
 import { deserialize, serialize } from './save';
 import { createFullVillage, type GameState, type Villager } from './state';
-import type { GameNode, NodeKind } from './nodes';
+import { isStump, type GameNode, type NodeKind } from './nodes';
 import { advanceDay, dailyDelta } from './tick';
 
 /** A village in summer (when bushes bear) with no other work going on, and only the nodes the test lays out. */
@@ -123,6 +123,31 @@ describe('a gathering day', () => {
   });
 });
 
+describe('a tree that is growing back', () => {
+  it('cannot be ordered on yet, and says so', () => {
+    const { s, who } = setup();
+    const tree = addNode(s, who, 'tree', 3, 4);
+    tree.amount = 0.5;
+    expect(order(s, who, tree.id)).toBe('That tree is still growing back');
+    tree.amount = 0;
+    expect(order(s, who, tree.id)).toBe('That tree is still growing back');
+  });
+});
+
+describe('the top bar forecast', () => {
+  it('counts a tree that regrows past one load overnight, as the real day will', () => {
+    const { s, who } = setup();
+    const tree = addNode(s, who, 'tree', 3, 400);
+    order(s, who, tree.id);
+    tree.amount = balance.nodes.tree.minHarvest - 1e-4;
+    const before = tree.amount;
+    expect(dailyDelta(s).wood).toBeGreaterThan(0);
+    expect(tree.amount).toBe(before); // forecasting leaves the real forest alone
+    advanceDay(s);
+    expect(s.gathered.wood ?? 0).toBeGreaterThan(0);
+  });
+});
+
 describe('when a node runs out', () => {
   it('moves on to the nearest node of the same kind, then goes idle when none is near', () => {
     const { s, who } = setup();
@@ -133,9 +158,8 @@ describe('when a node runs out', () => {
     const distant = addNode(s, who, 'tree', 40, 30);
     order(s, who, first.id);
     days(s, 12);
-    expect(first.amount).toBe(0);
-    expect(nearer.amount).toBe(0);
-    expect(second.amount).toBe(0);
+    // Emptied trees start to regrow, but stay stumps (under one load) in the days since.
+    for (const t of [first, nearer, second]) expect(isStump(t)).toBe(true);
     expect(stone.amount).toBe(15);
     expect(distant.amount).toBe(30);
     expect(who.task).toBeUndefined();
@@ -204,6 +228,19 @@ describe('ordering a villager to build', () => {
     days(s, 10);
     expect(b.done).toBe(true);
     expect(who.task).toBeUndefined();
+  });
+
+  it('goes faster on a house when a Roma clay digger makes bricks', () => {
+    const progress = (brickmaker: boolean) => {
+      const { s, who } = setup();
+      if (brickmaker) s.villagers.find((v) => v.name === 'Gyula')!.job = 'clayDigger';
+      const b = { id: 9002, kind: 'house' as const, x: 1, y: 1, w: 2, h: 2, progress: 0, required: 500, done: false };
+      s.buildings.push(b);
+      applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'building', id: b.id } });
+      days(s, 1);
+      return b.progress;
+    };
+    expect(progress(true)).toBeGreaterThan(progress(false));
   });
 
   it('refuses a finished building, and children', () => {

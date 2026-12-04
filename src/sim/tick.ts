@@ -5,6 +5,7 @@ import { openMarket } from './market';
 import { applyBuilderWork, storageCap } from './building';
 import { assignHouses } from './festival';
 import { dailyBuildPoints, dailyProduction, gainSkill } from './jobs';
+import { regrowForests } from './nodes';
 import { dailyGathering, runOrders } from './orders';
 import { startSeason } from './seasons';
 import { checkUnlocks } from './unlocks';
@@ -23,8 +24,11 @@ export function dailyFoodNeed(state: GameState): number {
 
 /** Expected change per day for each resource (shown in the top bar). */
 export function dailyDelta(state: GameState): Resources {
-  const produced = dailyProduction(state);
-  const gathered = dailyGathering(state);
+  // Like advanceDay, the day's work sees the forest after overnight regrowth; only the trees are copied, so the real ones stay.
+  const day = { ...state, nodes: state.nodes.map((n) => (n.kind === 'tree' ? { ...n } : n)) };
+  regrowForests(day);
+  const produced = dailyProduction(day);
+  const gathered = dailyGathering(day);
   const delta = Object.fromEntries(RESOURCES.map((r) => [r, (produced[r] ?? 0) + (gathered[r] ?? 0)])) as Resources;
   delta.food -= dailyFoodNeed(state);
   // Spoilage hits what is left after the day's harvest and meals, as in advanceDay.
@@ -35,6 +39,8 @@ export function dailyDelta(state: GameState): Resources {
 }
 
 export function advanceDay(state: GameState): void {
+  // Forests regrow overnight, before the day's cutting.
+  regrowForests(state);
   const produced = dailyProduction(state, true);
   for (const r of RESOURCES) state.resources[r] += produced[r] ?? 0;
   runOrders(state);

@@ -134,7 +134,7 @@ export function bearsBerries(day: number): boolean {
 
 /** Whether there is anything to gather from a node right now. */
 export function gatherable(state: Pick<GameState, 'day'>, n: GameNode): boolean {
-  return n.amount > 0 && (n.kind !== 'bush' || bearsBerries(state.day));
+  return n.amount > 0 && !(n.kind === 'tree' && isStump(n)) && (n.kind !== 'bush' || bearsBerries(state.day));
 }
 
 /** Every bush fruits again: run at the start of summer. */
@@ -164,4 +164,45 @@ export function harvestNode(state: GameState, id: number, want: number): number 
   state.resources[NODE_YIELD[node.kind]] += got;
   if ((node.kind === 'stone' || node.kind === 'outcrop') && node.amount <= 0) state.nodes = state.nodes.filter((n) => n.id !== id);
   return got;
+}
+
+/**
+ * Trees: holding less than one load (`minHarvest`), so a stump or sapling too small to cut. Bushes: picked clean (0).
+ * A display and gating rule, not a berry check; whether a bush can be picked now is `gatherable`'s call (the season).
+ * The inspector describes these as stumps today; the view's stumps and saplings come with the feedback story.
+ */
+export function isStump(n: GameNode): boolean {
+  return n.kind === 'tree' ? n.amount < N.tree.minHarvest : n.kind === 'bush' && n.amount <= 0;
+}
+
+/**
+ * What one trip or day's work takes from a node: up to `want`, but a tree whose leftover would be under one load
+ * (`minHarvest`) is taken whole, so no unreachable sliver is stranded on it.
+ */
+export function loadFrom(n: GameNode, want: number): number {
+  const take = Math.min(n.amount, want);
+  return n.kind === 'tree' && n.amount - take > 0 && n.amount - take < N.tree.minHarvest ? n.amount : take;
+}
+
+/**
+ * Forests grow back slowly: every tree below full stock gains stock each night. Beside forest, meaning trees holding at least `matureStock`
+ * (within `spreadRadius`), it takes `regrowYears` to fill up, so the forest spreads back onto its clearings; with none near,
+ * `1 / loneStumpFactor` times as long. Run once a day. Trees stand on whole tiles (integer x, y).
+ */
+export function regrowForests(state: Pick<GameState, 'nodes'>): void {
+  const T = N.tree;
+  const perDay = T.amount / (T.regrowYears * 4 * balance.daysPerSeason);
+  const reach = Math.ceil(T.spreadRadius);
+  const grown = new Set<string>();
+  for (const n of state.nodes) if (n.kind === 'tree' && n.amount >= T.matureStock) grown.add(`${n.x},${n.y}`);
+  const hasGrownNear = (n: GameNode) => {
+    for (let dy = -reach; dy <= reach; dy++)
+      for (let dx = -reach; dx <= reach; dx++)
+        if ((dx || dy) && Math.hypot(dx, dy) <= T.spreadRadius && grown.has(`${n.x + dx},${n.y + dy}`)) return true;
+    return false;
+  };
+  for (const n of state.nodes) {
+    if (n.kind !== 'tree' || n.amount >= T.amount) continue;
+    n.amount = Math.min(T.amount, n.amount + (hasGrownNear(n) ? perDay : perDay * T.loneStumpFactor));
+  }
 }

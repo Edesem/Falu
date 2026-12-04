@@ -4,7 +4,7 @@ import { familyName, nameOfSex } from './names';
 import { nextRandom } from './rng';
 import { activeFamilies, addLog, marryFoundingCouple, type Culture, type Family, type FamilyCandidate, type GameState, type WorkJob } from './state';
 import { capitalise } from './calendar';
-import { leave } from './winter';
+import { familyFoodNeed, leave } from './winter';
 
 const F = balance.festival;
 
@@ -14,6 +14,15 @@ export function festivalProblems(state: GameState): string[] {
   if (!state.villagers.some((v) => v.job === 'musician')) problems.push('Assign at least one musician');
   if (state.festival.feast <= 0) problems.push('Set food aside for the feast');
   return problems;
+}
+
+/** Cautions that do not stop the festival: the feast should not eat the food needed to get through winter. */
+export function festivalWarnings(state: GameState): string[] {
+  const feast = Math.min(state.festival.feast, state.resources.food);
+  if (feast <= 0) return [];
+  const left = state.resources.food - feast;
+  const need = Math.ceil(activeFamilies(state).reduce((n, f) => n + familyFoodNeed(state, f), 0) * balance.daysPerSeason);
+  return left < need ? [`After the feast ${Math.round(left)} food is left, and a winter needs about ${need}`] : [];
 }
 
 export function festivalScore(state: GameState): { total: number; feast: number; music: number; houses: number } {

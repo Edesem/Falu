@@ -370,7 +370,8 @@
     "identityShare": 0.6,
     "saxonFamiliesForPerks": 2,
     "saxonBuildDiscount": 0.15,
-    "romaBrickClayDiscount": 0.3
+    "romaBrickClayDiscount": 0.3,
+    "romaBrickBuildBonus": 0.25
   },
   "market": {
     "dayOfSeason": 16,
@@ -413,6 +414,7 @@
       "stone"
     ],
     "limitPerGood": 40,
+    "sellDropPerUnit": 0.01,
     "minFamilies": 2
   },
   "life": {
@@ -446,7 +448,12 @@
       "boulderChance": 0.2
     },
     "tree": {
-      "amount": 30
+      "amount": 30,
+      "minHarvest": 1,
+      "matureStock": 10,
+      "regrowYears": 6,
+      "loneStumpFactor": 0.25,
+      "spreadRadius": 1.5
     },
     "bush": {
       "count": [
