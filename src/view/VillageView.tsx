@@ -20,6 +20,7 @@ import { buildSurroundings, groundSignature, LOOKS, paintGround, skyTexture } fr
 import { hash2 } from './noise';
 import { buildGrass } from './grass';
 import { buildPond, buildRocks, buildTrees } from './nature';
+import { bushKey, bushLaden, bushModel } from './bushes';
 import { stoneKey, stoneModel } from './stones';
 import { animatePerson, figureScale, makePerson, needsRebuild, type Person } from './people';
 
@@ -305,6 +306,10 @@ export function VillageView() {
     stones.name = 'stones';
     scene.add(stones);
     const stoneMeshes = new Map<number, { key: string; obj: THREE.Object3D }>();
+    const bushes = new THREE.Group();
+    bushes.name = 'bushes';
+    scene.add(bushes);
+    const bushMeshes = new Map<number, { key: string; obj: THREE.Object3D }>();
 
     function disposeInstances(o: THREE.Object3D) {
       o.traverse((c) => {
@@ -398,6 +403,25 @@ export function VillageView() {
         if (!stonesLeft.has(id)) {
           stones.remove(entry.obj);
           stoneMeshes.delete(id);
+        }
+
+      // Bushes show berries in summer and autumn and are bare once picked or out of season.
+      const bushesLeft = new Set<number>();
+      for (const n of s.nodes) {
+        if (n.kind !== 'bush') continue;
+        bushesLeft.add(n.id);
+        const key = bushKey(s.day, n);
+        const old = bushMeshes.get(n.id);
+        if (old?.key === key) continue;
+        if (old) bushes.remove(old.obj);
+        const obj = bushModel(n, bushLaden(s.day, n));
+        bushes.add(obj);
+        bushMeshes.set(n.id, { key, obj });
+      }
+      for (const [id, entry] of bushMeshes)
+        if (!bushesLeft.has(id)) {
+          bushes.remove(entry.obj);
+          bushMeshes.delete(id);
         }
 
       const alive = new Set(s.villagers.map((v) => v.id));
@@ -510,7 +534,7 @@ export function VillageView() {
       const r = renderer.domElement.getBoundingClientRect();
       pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
       raycaster.setFromCamera(pointer, camera);
-      const hits = raycaster.intersectObjects([...people.children, ...dynamic.children, ...stones.children], true);
+      const hits = raycaster.intersectObjects([...people.children, ...dynamic.children, ...stones.children, ...bushes.children], true);
       for (const h of hits) {
         let o: THREE.Object3D | null = h.object;
         while (o && o.userData.villagerId === undefined && o.userData.buildingId === undefined && o.userData.nodeId === undefined)
@@ -630,7 +654,7 @@ export function VillageView() {
         const b = s.buildings.find((o) => o.id === sel.id);
         ringSize = b ? Math.max(b.w, b.h) * 1.15 : 1;
       }
-      else if (sel?.type === 'node') target = stoneMeshes.get(sel.id)?.obj;
+      else if (sel?.type === 'node') target = (stoneMeshes.get(sel.id) ?? bushMeshes.get(sel.id))?.obj;
       selectRing.visible = !!target;
       if (target) {
         const pulse = 1 + Math.sin(t * 4) * 0.06;

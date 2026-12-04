@@ -1,3 +1,4 @@
+import balance from './balance.json';
 import { applyCommand } from './commands';
 import { dailyGathering, homeTile, idleVillagers } from './orders';
 import { deserialize, serialize } from './save';
@@ -5,9 +6,10 @@ import { createInitialState, type GameState, type Villager } from './state';
 import type { GameNode, NodeKind } from './nodes';
 import { advanceDay, dailyDelta } from './tick';
 
-/** A village with no other work going on, and only the nodes the test lays out. */
+/** A village in summer (when bushes bear) with no other work going on, and only the nodes the test lays out. */
 function setup() {
   const s = createInitialState(1);
+  s.day = balance.daysPerSeason;
   for (const v of s.villagers) v.job = 'idle';
   s.nodes = [];
   s.resources.wood = 0;

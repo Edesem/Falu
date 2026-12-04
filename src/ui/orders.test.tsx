@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useEffect } from 'react';
+import balance from '../sim/balance.json';
 import { GameStore } from '../sim/store';
 import { Inspector } from './Inspector';
 import { TopBar } from './TopBar';
@@ -74,10 +75,29 @@ describe('a villager with an order', () => {
 
   it('spells the plural of berry bush properly', () => {
     const store = new GameStore();
+    store.state.day = balance.daysPerSeason; // summer, when bushes bear
     const who = store.state.villagers.find((v) => v.age >= 20)!;
     const bush = store.state.nodes.find((n) => n.kind === 'bush')!;
     store.dispatch({ type: 'orderVillager', villagerId: who.id, target: { type: 'node', id: bush.id } });
     show(store, <><Select id={who.id} /><Inspector /></>);
     expect(screen.getByText(/berry bushes nearby/i)).toBeTruthy();
+  });
+
+  it('describes a bush by the season: bare in spring, laden in summer, picked clean after', () => {
+    const store = new GameStore();
+    const bush = store.state.nodes.find((n) => n.kind === 'bush')!;
+    show(store, <Inspector />);
+    act(() => ui.select({ type: 'node', id: bush.id }));
+    expect(screen.getByText(/they ripen in summer/i)).toBeTruthy();
+    act(() => {
+      store.state.day = balance.daysPerSeason;
+      (store as unknown as { changed(): void }).changed();
+    });
+    expect(screen.getByText(/berries? left|food left/i)).toBeTruthy();
+    act(() => {
+      bush.amount = 0;
+      (store as unknown as { changed(): void }).changed();
+    });
+    expect(screen.getByText(/fruits again next summer/i)).toBeTruthy();
   });
 });

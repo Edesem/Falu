@@ -2,7 +2,7 @@ import balance from './balance.json';
 import { calendarOf } from './calendar';
 import { storageCap } from './building';
 import { JOB_SPECS, canWork, hasRoomFor as jobHasRoom } from './jobs';
-import { NODE_YIELD, harvestNode, type GameNode, type NodeKind } from './nodes';
+import { NODE_YIELD, gatherable, harvestNode, type GameNode, type NodeKind } from './nodes';
 import { fullName } from './names';
 import { addLog, ageGroupOf, familyOf, type GameState, type Resources, type Task, type Villager } from './state';
 
@@ -30,11 +30,6 @@ export function homeTile(s: GameState, v: Villager): [number, number] {
 /** Working-age villagers with neither a job nor an order. */
 export function idleVillagers(s: GameState): Villager[] {
   return s.villagers.filter((v) => canWork(v) && v.job === 'idle' && !v.task);
-}
-
-/** Whether there is anything to gather from a node right now (bushes bear nothing in winter). */
-function gatherable(s: GameState, n: GameNode): boolean {
-  return n.amount > 0 && !(n.kind === 'bush' && calendarOf(s.day).season === 'winter');
 }
 
 /** How fast a villager works at a task, compared with a plain adult. */
@@ -73,7 +68,7 @@ export function orderVillager(s: GameState, villagerId: number, target: OrderTar
     if (!n) return 'Nothing like that to work';
     if (ageGroupOf(v) === 'child' && !(O.childKinds as string[]).includes(n.kind)) return `Children can't ${VERB[n.kind]}`;
     if (n.amount <= 0) return `That ${NAME[n.kind]} is empty`;
-    if (!gatherable(s, n)) return 'There are no berries in winter';
+    if (!gatherable(s, n)) return `There are no berries in ${calendarOf(s.day).season}`;
     v.task = { type: 'gather', nodeId: n.id, kind: n.kind, x: n.x, y: n.y, trip: 0, previousJob };
   } else {
     const b = s.buildings.find((x) => x.id === target.id);

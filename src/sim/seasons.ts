@@ -3,6 +3,7 @@ import { calendarOf, capitalise, SEASONS } from './calendar';
 import { fullName, familyName } from './names';
 import { nextRandom } from './rng';
 import { activeFamilies, addLog, familyOf, type Family, type GameState, type WorkJob } from './state';
+import { refillBushes } from './nodes';
 import { holdFestival } from './festival';
 import { births, courtship, deaths, expectedBirths, weddings } from './life';
 import { joinFamilyTrade } from './jobs';
@@ -91,6 +92,7 @@ export function startSeason(state: GameState): void {
     comeOfAge(state);
     weddings(state);
   }
+  if (season === SEASONS[1]) refillBushes(state);
   if (season === SEASONS[3]) courtship(state);
   births(state);
   if (season === SEASONS[2]) holdFestival(state);
