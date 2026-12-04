@@ -261,7 +261,7 @@ export function marryFoundingCouple(state: GameState, familyId: number): void {
   }
 }
 
-interface StartLayout {
+export interface StartLayout {
   street: { y: number; fromX: number; toX: number };
   firstPlotX: number;
   fields: number[][];
@@ -285,11 +285,13 @@ export function layOutPlannedVillage(state: GameState, plan: VillagePlan): void 
   for (const plot of plan.emptyPlots) must(addPlot(state, plot, pathId), `empty plot at ${at(plot)}`);
 }
 
-function layOutStartingVillage(state: GameState, L: StartLayout): void {
+/** Lays out the old four-family village from start.json. */
+export function layOutStartingVillage(state: GameState, L: StartLayout): void {
   drawPath(state, [[L.street.fromX + 0.5, L.street.y + 0.5], [L.street.toX + 0.5, L.street.y + 0.5]]);
   state.families.forEach((f, i) => {
     const x = L.firstPlotX + i * 2;
-    markPlot(state, x + 0.5, L.street.y - 0.5);
+    const refusal = markPlot(state, x + 0.5, L.street.y - 0.5);
+    if (refusal) throw new Error(`Starting layout: plot at ${x + 0.5},${L.street.y - 0.5}: ${refusal}`);
     const plot = state.plots[state.plots.length - 1];
     addBuilding(state, 'house', plotHousePose(plot, 'house'), { done: true, familyId: f.id });
   });
