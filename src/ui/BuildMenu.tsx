@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import balance from '../sim/balance.json';
 import { canAfford, hasSpots } from '../sim/building';
 import { effectiveBuildingCost } from '../sim/cultures';
 import { BUILDING_KINDS, DEFAULT_HOUSE, SHUTTER_COLOURS, type HouseOptions } from '../sim/map';
@@ -44,6 +45,13 @@ export function BuildMenu() {
         </button>
         <button aria-pressed={active('plot')} onClick={() => setTool(active('plot') ? null : { type: 'plot' })}>
           House plot
+        </button>
+        <button
+          aria-pressed={active('plant')}
+          title={`Plant a sapling for ${balance.nodes.plant.cost.wood} wood; it can be cut after ${balance.nodes.plant.cuttableYears} years`}
+          onClick={() => setTool(active('plant') ? null : { type: 'plant' })}
+        >
+          Plant trees
         </button>
         <button aria-pressed={active('remove')} onClick={() => setTool(active('remove') ? null : { type: 'remove' })}>
           Remove
@@ -107,6 +115,7 @@ export function BuildMenu() {
       </fieldset>
       {tool?.type === 'path' && <p className="hint">Drag to draw a path. Hold Shift for a straight line. Esc to stop.</p>}
       {tool?.type === 'plot' && <p className="hint">Click beside a path to mark a plot. Esc to stop.</p>}
+      {tool?.type === 'plant' && <p className="hint">Click open meadow to plant a sapling ({balance.nodes.plant.cost.wood} wood each). It can be cut after {balance.nodes.plant.cuttableYears} years. Esc to stop.</p>}
       {tool?.type === 'building' && <p className="hint">Click the map to place. R or E turns it right, Q left (Alt+wheel too). Esc to stop.</p>}
       {tool?.type === 'remove' && <p className="hint">Click a path, an empty plot or an unfinished site to remove it. Esc to stop.</p>}
     </section>

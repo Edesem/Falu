@@ -5,6 +5,7 @@ import type { BuildingKind, HouseOptions } from '../sim/map';
 export type Tool =
   | { type: 'path' }
   | { type: 'plot' }
+  | { type: 'plant' }
   | { type: 'remove' }
   /** `rot` is the turn the player has dialled in, in radians, clockwise on the map. */
   | { type: 'building'; kind: BuildingKind; rot: number; house?: HouseOptions };

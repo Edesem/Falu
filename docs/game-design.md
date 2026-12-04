@@ -177,7 +177,7 @@ The question that runs the whole game is gentle: **do we have enough food and wo
 
 ### Forests
 
-Forests regrow slowly: every thinned tree gains stock each night and is full again after about 6 years when real forest (trees holding at least 10 wood) stands within 1.5 world units (`spreadRadius`), and 4 times as long when none does, so a heavily cut area recovers slowly from its edges (`balance.nodes.tree`). A tree holding less than one load counts as a stump and cannot be cut yet; a cut that would leave less than one load takes the whole tree instead. Cut too much and they shrink, so wood gets scarce. You can plant trees, but they take years to grow. Planning ahead is rewarded, and there are no punishment screens.
+Forests regrow slowly: every thinned tree gains stock each night and is full again after about 6 years when real forest (trees holding at least 10 wood) stands within 1.5 world units (`spreadRadius`), and 4 times as long when none does, so a heavily cut area recovers slowly from its edges (`balance.nodes.tree`). A tree holding less than one load counts as a stump and cannot be cut yet; a cut that would leave less than one load takes the whole tree instead. Cut too much and they shrink, so wood gets scarce. You can plant trees: the Plant trees tool puts a sapling on open meadow for 2 wood (`balance.nodes.plant`), at least 0.8 from any other tree. A sapling cannot be cut for 3 years (`cuttableYears`); meanwhile it grows at the full rate (even with no forest beside it), blocks paths and buildings like any tree, and is drawn small and growing. Planted trees carry a `plantedOn` day on their node, so saves need no migration. Planning ahead is rewarded, and there are no punishment screens.
 
 ### When things go wrong (soft failure)
 

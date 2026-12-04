@@ -32,6 +32,7 @@ import { buildGroundMesh, groundPointAt, seat, updateGroundHeights } from './ter
 import { terrainHeight } from '../sim/terrain';
 import { pick, type Picked } from './picking';
 import { bushKey, bushLaden, bushModel } from './bushes';
+import { plantedKey, plantedModel } from './plantedTrees';
 import { outcropKey, outcropModel, stoneKey, stoneModel } from './stones';
 import { animatePerson, figureScale, makePerson, needsRebuild, type Person } from './people';
 
@@ -447,13 +448,14 @@ export function VillageView() {
       // Bushes show berries in summer and autumn and are bare once picked or out of season.
       const bushesLeft = new Set<number>();
       for (const n of s.nodes) {
-        if (n.kind !== 'bush') continue;
+        const planted = n.kind === 'tree' && n.plantedOn !== undefined;
+        if (n.kind !== 'bush' && !planted) continue;
         bushesLeft.add(n.id);
-        const key = bushKey(s.day, n);
+        const key = planted ? plantedKey(s.day, n) : bushKey(s.day, n);
         const old = bushMeshes.get(n.id);
         if (old?.key === key) continue;
         if (old) bushes.remove(old.obj);
-        const obj = bushModel(n, bushLaden(s.day, n));
+        const obj = planted ? plantedModel(s.day, n) : bushModel(n, bushLaden(s.day, n));
         seat(s.map, obj);
         bushes.add(obj);
         bushMeshes.set(n.id, { key, obj });
@@ -572,7 +574,9 @@ export function VillageView() {
           ? removeAt(store, x, y)
           : tool.type === 'plot'
             ? store.dispatch({ type: 'markPlot', x, y })
-            : store.dispatch({ type: 'placeBuilding', kind: tool.kind, x, y, rot: tool.rot, house: tool.house });
+            : tool.type === 'plant'
+              ? store.dispatch({ type: 'plantTree', x, y })
+              : store.dispatch({ type: 'placeBuilding', kind: tool.kind, x, y, rot: tool.rot, house: tool.house });
       notify(err);
       if (!err && tool.type === 'building') uiRef.current.setTool(null);
     }

@@ -387,10 +387,10 @@ describe('float node positions', () => {
     const t = (id: number, x: number, y: number, amount: number) => ({ id, kind: 'tree' as const, x, y, amount });
     const N = balance.nodes.tree;
     const perDay = N.amount / (N.regrowYears * 4 * balance.daysPerSeason);
-    const near = { nodes: [t(1, 10.2, 10.3, 0), t(2, 10.2 + N.spreadRadius * 0.9, 10.3, N.amount)] };
+    const near = { day: 1, nodes: [t(1, 10.2, 10.3, 0), t(2, 10.2 + N.spreadRadius * 0.9, 10.3, N.amount)] };
     regrowForests(near);
     expect(near.nodes[0].amount).toBeCloseTo(perDay);
-    const far = { nodes: [t(1, 10.2, 10.3, 0), t(2, 10.2 + N.spreadRadius * 1.1, 10.3, N.amount)] };
+    const far = { day: 1, nodes: [t(1, 10.2, 10.3, 0), t(2, 10.2 + N.spreadRadius * 1.1, 10.3, N.amount)] };
     regrowForests(far);
     expect(far.nodes[0].amount).toBeCloseTo(perDay * N.loneStumpFactor);
   });

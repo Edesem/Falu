@@ -3,7 +3,7 @@ import { calendarOf } from './calendar';
 import { storageCap } from './building';
 import { buildSpeedFor } from './cultures';
 import { JOB_SPECS, canWork, hasRoomFor as jobHasRoom } from './jobs';
-import { NODE_YIELD, bearsBerries, gatherable, harvestNode, isStump, loadFrom, type GameNode, type NodeKind } from './nodes';
+import { NODE_YIELD, bearsBerries, gatherable, harvestNode, isSapling, isStump, loadFrom, type GameNode, type NodeKind } from './nodes';
 import { fullName } from './names';
 import { noteBuilt } from './unlocks';
 import { addLog, ageGroupOf, familyOf, type GameState, type Resources, type Task, type Villager } from './state';
@@ -72,6 +72,7 @@ export function orderVillager(s: GameState, villagerId: number, target: OrderTar
     if (ageGroupOf(v) === 'child' && !(O.childKinds as string[]).includes(n.kind)) return `Children can't ${VERB[n.kind]}`;
     if (n.kind === 'tree' && isStump(n)) return 'That tree is still growing back';
     if (n.amount <= 0) return `That ${NAME[n.kind]} is empty`;
+    if (isSapling(s, n)) return 'That sapling is too young to cut';
     if (!gatherable(s, n)) return `There are no berries in ${calendarOf(s.day).season}`;
     v.task = { type: 'gather', nodeId: n.id, kind: n.kind, x: n.x, y: n.y, trip: 0, previousJob };
   } else {
