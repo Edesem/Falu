@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-import { render, screen, fireEvent, cleanup, within } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, within, act } from '@testing-library/react';
 import { welcomeFamily } from '../sim/festival';
 import { GameStore } from '../sim/store';
 import { advanceDay } from '../sim/tick';
 import { GameProvider } from './useGame';
-import { UiProvider } from './uiState';
+import { UiProvider, useUi } from './uiState';
 import { MarketDay } from './MarketDay';
 import { VillagePanel } from './VillagePanel';
 
@@ -85,5 +85,34 @@ describe('VillagePanel', () => {
     expect(screen.getByText(/Hungarian 67%/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Claim Hungarian identity' }));
     expect(store.state.identity).toBe('hungarian');
+  });
+});
+
+describe('MarketDay notices', () => {
+  function Raise({ text }: { text: string }) {
+    const ui = useUi();
+    return <button onClick={() => ui.notify(text)}>raise</button>;
+  }
+
+  it('does not show a stale notice from elsewhere when market day opens', () => {
+    const store = new GameStore();
+    while (store.state.day < 14) advanceDay(store.state);
+    store.state.summary = undefined;
+    renderWith(
+      <>
+        <Raise text="Not enough wood" />
+        <MarketDay />
+      </>,
+      store,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'raise' }));
+    act(() => {
+      store.speed = 'normal';
+      while (!store.state.market?.open) store.elapse(10_000);
+      store.state.summary = undefined;
+      store.speed = 'paused';
+      store.elapse(0);
+    });
+    expect(screen.getByRole('dialog').textContent).not.toMatch(/Not enough wood/);
   });
 });
