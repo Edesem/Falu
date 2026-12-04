@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Falu is a browser village-building game set in Transylvania around 1800 (React 19 + three.js + Vite, TypeScript strict). See `README.md` for the gameplay rules.
+Falu is a browser village-building game set in Transylvania around 1800 (React 19 + three.js + Vite, TypeScript strict). See `README.md` for the gameplay rules and `docs/game-design.md` for the game design doc (pillars, regions, cultures, festivals, art direction, prototype roadmap). Check the design doc before adding or changing gameplay, and update it when a design decision changes.
 
 ## Commands
 
