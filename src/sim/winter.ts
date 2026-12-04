@@ -2,6 +2,7 @@ import balance from './balance.json';
 import { jobCapacity } from './building';
 import { activePerks } from './cultures';
 import { calendarOf, capitalise } from './calendar';
+import { familyAtFono, fonoWellAttended } from './fono';
 import { forgetPartners, houseRoom } from './life';
 import { familyName } from './names';
 import { activeFamilies, addLog, ageGroupOf, type Family, type GameState } from './state';
@@ -94,6 +95,7 @@ export function spoilFood(state: GameState): number {
   return spoiled;
 }
 
+const FONO_JOY = 'warm evenings at the fonó';
 const SETTLING_IN = 'still settling in';
 const WISH_REFUSED = 'a child’s wish refused';
 const FESTIVAL_LIFTS = [SETTLING_IN, WISH_REFUSED];
@@ -110,6 +112,7 @@ export function familyMood(state: GameState, f: Family): { mood: Mood; reasons: 
     else if (last.score < balance.festival.poorBelow) reasons.push('a poor festival');
   }
   if (f.waitingSinceDay !== undefined) reasons.push('no house');
+  if (state.fono.warm && fonoWellAttended(state) && familyAtFono(state, f.id)) joys.push(FONO_JOY);
   if (f.cold) reasons.push('cold');
   if (f.hungry) reasons.push('hungry');
   const members = state.villagers.filter((v) => v.familyId === f.id);
@@ -152,8 +155,12 @@ export function leave(state: GameState, f: Family, text?: string): void {
 /** Counts hard days, warns, and lets families go when they have had enough. */
 export function updateHardship(state: GameState): void {
   for (const f of activeFamilies(state)) {
-    if (f.cold || f.hungry) f.hardshipDays += 1;
-    else f.hardshipDays = 0;
+    // A family that is cold (but fed) and spends its evenings at a well attended fonó takes the cold less hard: the
+    // days still count, only on some of them. The cold itself, the slower work and the wood burned stay as they are.
+    const relieved = f.cold && !f.hungry && fonoWellAttended(state) && familyAtFono(state, f.id);
+    if (f.cold || f.hungry) {
+      if (!relieved || state.day % balance.fono.coldReliefEvery === 0) f.hardshipDays += 1;
+    } else f.hardshipDays = 0;
     // The last family carries on, however hard it gets: there is no game over. Like cozy mode,
     // hold the count short of a warning so a family that suffered alone is not sent away the day a neighbour arrives.
     if (state.settings.cozy || activeFamilies(state).length === 1) {

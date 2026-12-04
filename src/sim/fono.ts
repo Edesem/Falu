@@ -30,6 +30,19 @@ export function winterCourtshipChance(state: GameState, young: number): number {
   return Math.min(1, F.courtshipWithFono * (1 + Math.min(F.youngBonusMax, F.youngBonusEach * young)));
 }
 
+/** Whether this winter's evenings at the fonó have drawn enough people on average (once there have been a few). */
+export function fonoWellAttended(state: GameState): boolean {
+  const { evenings, attendance } = state.fono;
+  return (
+    calendarOf(state.day).season === 'winter' && evenings >= F.minEvenings && attendance / evenings >= F.wellAttendedFrom
+  );
+}
+
+/** Whether someone of this family goes to the fonó on winter evenings. */
+export function familyAtFono(state: GameState, familyId: number): boolean {
+  return fonoAttendees(state).some((v) => v.familyId === familyId);
+}
+
 /**
  * One winter evening. With a warm fonó the grown-ups gather and the day's attendance is noted; courtship is
  * rolled every winter day, much rarer without a warm fonó. Called after the day's heating has set `fono.warm`.

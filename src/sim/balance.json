@@ -630,6 +630,9 @@
     "courtshipWithout": 0.12,
     "youngBonusEach": 0.05,
     "youngBonusMax": 0.5,
-    "craftBoost": 0.25
+    "craftBoost": 0.25,
+    "wellAttendedFrom": 3,
+    "minEvenings": 3,
+    "coldReliefEvery": 2
   }
 }
