@@ -38,6 +38,11 @@ export function deserialize(json: string): GameState {
     n.x += 0.5;
     n.y += 0.5;
   }
+  // Hand-given gather orders remember where their node stood, in the same units.
+  if (data.version < 6) for (const v of state.villagers) if (v.task?.type === 'gather') {
+    v.task.x += 0.5;
+    v.task.y += 0.5;
+  }
   // Saves from before the map was gridless: polygons, paths and free boxes are made from the old grid, which is then dropped.
   const forest = legacyForest(state.map);
   migrateLegacyMap(state);

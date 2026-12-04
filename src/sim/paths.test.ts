@@ -2,7 +2,7 @@ import balance from './balance.json';
 import { createInitialState, type GameState } from './state';
 import { markPlot } from './building';
 import { isOpenGround } from './world';
-import { distanceToPaths, drawPath, removePath } from './paths';
+import { blockAt, distanceToPaths, drawPath, pathSamples, removePath } from './paths';
 
 const P = balance.paths;
 
@@ -286,5 +286,24 @@ describe('removePath', () => {
     s.map.paths.push({ id: 700, points: [[tx + 0.5, ty + 0.5], [tx + 4.5, ty + 0.5]], width: balance.paths.width });
     expect(removePath(s, s.map.paths[0].id)).toBeNull();
     expect(isOpenGround(s, tx + 2.5, ty + 0.5)).toBe(false);
+  });
+});
+
+describe('drawPath: extending a path from its end', () => {
+  it('draws a separate path when the joined curve would swing into a plot beside the old one', () => {
+    const s = emptyState();
+    const { x, y } = dryRow(s);
+    expect(drawPath(s, [[x, y], [x + 4, y], [x + 8, y]])).toBeNull();
+    const old = s.map.paths[0];
+    const h = balance.map.plotDepth;
+    // A plot just clear of the straight path, near its end.
+    const front = P.width / 2 + balance.placement.pathClearance + 0.02;
+    s.plots.push({ id: 900, x: x + 6.8, y: y - front - h / 2, rot: Math.PI, w: balance.placement.plot.width, h, pathId: old.id });
+    // Turning sharply from the end re-fits the old last segment: it overshoots to the outside of the turn, toward the plot.
+    expect(drawPath(s, [[x + 8, y], [x + 8, y + 4]])).toBeNull();
+    // Every sample of every path stays out of the plot.
+    for (const path of s.map.paths) for (const p of pathSamples(path)) expect(blockAt(s, p[0], p[1])).toBeNull();
+    expect(s.map.paths).toHaveLength(2);
+    expect(s.map.paths[0].points).toEqual(old.points);
   });
 });

@@ -8,6 +8,9 @@ import { distanceToRegion } from './world';
 
 const P = balance.paths;
 
+/** Slack for floating-point error when deciding that a snapped point is exactly an endpoint (arc length). */
+const ENDPOINT_EPS = 1e-6;
+
 const round3 = (v: number) => Math.round(v * 1000) / 1000;
 
 /** The smooth polyline of a path, derived from its control points and cached; never saved. */
@@ -72,13 +75,13 @@ function snapTo(paths: readonly Path[], p: Pt): Snap | null {
     const n = nearestOnPolyline(line, p);
     if (n.dist > P.snapRadius || (best && n.dist >= best.dist)) return;
     const length = polylineLength(line);
-    const endpoint = n.t < 1e-6 ? 'start' : n.t > length - 1e-6 ? 'end' : undefined;
+    const endpoint = n.t < ENDPOINT_EPS ? 'start' : n.t > length - ENDPOINT_EPS ? 'end' : undefined;
     best = { point: endpoint === 'start' ? path.points[0] : endpoint === 'end' ? path.points[path.points.length - 1] : [round3(n.point[0]), round3(n.point[1])], index, endpoint, dist: n.dist };
   });
   return best;
 }
 
-/** Joins a new path onto the path whose endpoint it ends at. Returns whether it did. */
+/** Joins a new path onto the path whose endpoint it ends at. Returns whether it did (not if the joined curve would be blocked). */
 function extend(state: GameState, control: Pt[], at: 'first' | 'last', snap: Snap | null, other: Snap | null): boolean {
   if (!snap?.endpoint || snap.index === other?.index) return false;
   const target = state.map.paths[snap.index];
@@ -87,6 +90,8 @@ function extend(state: GameState, control: Pt[], at: 'first' | 'last', snap: Sna
   const fromJoint = at === 'first' ? control : [...control].reverse();
   const away = fromJoint.slice(1);
   const points = snap.endpoint === 'end' ? [...target.points, ...away] : [...away.reverse(), ...target.points];
+  // Joining re-fits the target's old last segment, which can bend into something: draw a separate path then.
+  if (firstBlockedSample(state, samplePath(points, P.sampleStep))) return false;
   state.map.paths[snap.index] = { ...target, points };
   return true;
 }

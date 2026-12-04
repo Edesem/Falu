@@ -313,3 +313,18 @@ describe('v5 buildings and plots become free-standing boxes', () => {
     expect(loaded.plots.some((p) => !loaded.buildings.some((b) => Math.hypot(b.x - p.x, b.y - p.y) < 1.2))).toBe(true);
   });
 });
+
+describe('v5 gather orders follow their nodes', () => {
+  it("moves a gather task's remembered spot by the same half cell as the nodes", () => {
+    const old = JSON.parse(JSON.stringify(fixtureV5));
+    const node = old.state.nodes[0];
+    const v = old.state.villagers[0];
+    v.task = { type: 'gather', nodeId: node.id, kind: node.kind, x: node.x, y: node.y, trip: 0.5, previousJob: 'idle' };
+    const loaded = deserialize(JSON.stringify(old));
+    const task = loaded.villagers[0].task;
+    expect(task).toMatchObject({ type: 'gather', x: node.x + 0.5, y: node.y + 0.5 });
+    // Build orders carry no position and are left alone.
+    old.state.villagers[0].task = { type: 'build', buildingId: 1, previousJob: 'idle' };
+    expect(deserialize(JSON.stringify(old)).villagers[0].task).toEqual({ type: 'build', buildingId: 1, previousJob: 'idle' });
+  });
+});
