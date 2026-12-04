@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useEffect } from 'react';
 import { GameStore } from '../sim/store';
+import { unlockAll } from '../sim/unlocks';
 import { Dock } from './Dock';
 import { Inspector } from './Inspector';
 import { Notice } from './Notice';
@@ -89,7 +90,9 @@ describe('Dock: the bottom toolbar', () => {
   });
 
   it('puts the building tool away when the build panel closes', () => {
-    renderWith(<Dock />);
+    const store = new GameStore();
+    unlockAll(store.state);
+    renderWith(<Dock />, store);
     fireEvent.keyDown(window, { key: 'b' });
     fireEvent.click(screen.getByRole('button', { name: 'Street' }));
     expect(ui.tool).toEqual({ type: 'street' });

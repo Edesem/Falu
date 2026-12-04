@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { canAfford, freeSpots } from '../sim/building';
 import { effectiveBuildingCost } from '../sim/cultures';
 import { BUILDING_KINDS, DEFAULT_HOUSE, type HouseOptions } from '../sim/map';
+import { RULES, isUnlocked, ruleProgress, type Unlockable } from '../sim/unlocks';
 import { BUILDING_LABELS, fmtCost } from './labels';
 import { useUi } from './uiState';
 import { useGame } from './useGame';
@@ -17,6 +18,11 @@ export function BuildMenu() {
     setHouseState(next);
     if (tool?.type === 'building' && tool.kind === 'house') setTool({ ...tool, house: next });
   };
+  const progressText = (what: Unlockable) => {
+    const rule = RULES.find((r) => r.building === what);
+    return rule ? ruleProgress(state, rule).map((p) => `${p.text}: ${p.have}/${p.need}`).join(', ') : '';
+  };
+  const streetLocked = !isUnlocked(state, 'street');
   const active = (k: string) =>
     tool?.type === 'building' ? tool.kind === k : tool?.type === k;
 
@@ -24,29 +30,40 @@ export function BuildMenu() {
     <section className="panel build">
       <h2>Build</h2>
       <div className="tools">
-        <button aria-pressed={active('street')} onClick={() => setTool(active('street') ? null : { type: 'street' })}>
+        <button
+          aria-pressed={active('street')}
+          disabled={streetLocked}
+          title={streetLocked ? progressText('street') : undefined}
+          onClick={() => setTool(active('street') ? null : { type: 'street' })}
+        >
           Street
         </button>
         <button aria-pressed={active('plot')} onClick={() => setTool(active('plot') ? null : { type: 'plot' })}>
           House plot
         </button>
       </div>
+      {streetLocked && <small className="unlock-hint">Streets: {progressText('street')}</small>}
       <ul className="buildlist">
         {BUILDING_KINDS.map((kind) => {
           const cost = effectiveBuildingCost(state, kind, kind === 'house' ? house : undefined);
-          const spots = freeSpots(state, kind).length;
+          const locked = !isUnlocked(state, kind);
+          const spots = locked ? 0 : freeSpots(state, kind).length;
           return (
-            <li key={kind} data-testid={`build-${kind}`}>
+            <li key={kind} data-testid={`build-${kind}`} className={locked ? 'locked' : undefined}>
               <button
                 aria-pressed={active(kind)}
-                disabled={!canAfford(state, cost) && !active(kind)}
+                disabled={locked || (!canAfford(state, cost) && !active(kind))}
                 onClick={() => setTool(active(kind) ? null : { type: 'building', kind, house: kind === 'house' ? house : undefined })}
               >
                 {BUILDING_LABELS[kind]}
               </button>{' '}
-              <small>
-                {fmtCost(cost)} · {spots} spots
-              </small>
+              {locked ? (
+                <small className="unlock-hint">{progressText(kind)}</small>
+              ) : (
+                <small>
+                  {fmtCost(cost)} · {spots} spots
+                </small>
+              )}
             </li>
           );
         })}

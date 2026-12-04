@@ -10,6 +10,7 @@ import { Hints } from './Hints';
 import { Inspector } from './Inspector';
 import { MarketDay } from './MarketDay';
 import { Notice } from './Notice';
+import { UnlockCelebration } from './UnlockCelebration';
 import { SeasonSummary } from './SeasonSummary';
 import { StartScreen } from './StartScreen';
 import { TopBar } from './TopBar';
@@ -77,6 +78,7 @@ function Game({ onNewGame }: { onNewGame: () => void }) {
           <Inspector />
         </div>
         <Notice />
+        <UnlockCelebration />
         <Dock />
       </main>
       <FestivalResult />

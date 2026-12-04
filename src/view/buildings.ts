@@ -240,6 +240,33 @@ function gate(g: THREE.Object3D, color: string, season: Season, x: number, z: nu
   part(gg, box(0.32, 0.025, 0.1), season === 'winter' ? mat(SNOW) : mat('#7a5236', { map: 'shingle' }), 0, 0.34, 0, [0.0, 0, 0]);
 }
 
+/** A low stone shed with cut blocks and a pick leaning on the wall. */
+function quarry(g: THREE.Group, look: BuildingLook): void {
+  const hw = 0.22;
+  const len = 0.46;
+  const wallH = 0.28;
+  part(g, box(hw * 2, wallH, len), mat('#8f8a80', { flat: true }), 0, wallH / 2, 0);
+  gableRoof(g, hw, len, wallH, 0.2, roofMaterial('shingle', look.season), mat('#6b4a2e', { map: 'planks', side: THREE.DoubleSide }), 0.07);
+  part(g, box(0.1, 0.18, 0.012), mat(DARK_WOOD, { map: 'planks' }), 0.04, 0.09, -len / 2 - 0.006);
+  for (let i = 0; i < 4; i++) part(g, box(0.12, 0.07, 0.1), mat(i % 2 ? '#a39d92' : '#9b958a', { flat: true }), -0.36, 0.035 + Math.floor(i / 2) * 0.07, -0.1 + (i % 2) * 0.12);
+  part(g, box(0.012, 0.012, 0.2), mat('#5a3a20'), 0.3, 0.14, -0.3, [0.5, 0, 0]);
+  part(g, box(0.07, 0.025, 0.012), mat('#9aa3aa', { rough: 0.4 }), 0.3, 0.23, -0.37, [0.5, 0, 0]);
+}
+
+/** A small wattle hut with baskets of berries by the door. */
+function gatherersHut(g: THREE.Group, look: BuildingLook): void {
+  const hw = 0.2;
+  const len = 0.4;
+  const wallH = 0.26;
+  part(g, box(hw * 2, wallH, len), mat('#b89a6a', { map: 'planks' }), 0, wallH / 2, 0);
+  gableRoof(g, hw, len, wallH, 0.24, roofMaterial('thatch', look.season), mat('#b89a6a', { map: 'planks', side: THREE.DoubleSide }), 0.08);
+  part(g, box(0.09, 0.17, 0.012), mat(DARK_WOOD, { map: 'planks' }), 0.04, 0.085, -len / 2 - 0.006);
+  for (const x of [-0.34, -0.24]) {
+    part(g, cyl(0.055, 0.045, 0.07, 8), mat('#a77b46'), x, 0.035, -0.3);
+    part(g, cyl(0.048, 0.048, 0.01, 8), mat('#b3213b', { rough: 0.4 }), x, 0.075, -0.3);
+  }
+}
+
 function woodcutterHut(g: THREE.Group, look: BuildingLook): void {
   const hw = 0.22;
   const len = 0.5;
@@ -454,6 +481,8 @@ export function buildingModel(s: GameState, b: Building, look: BuildingLook): TH
   if (!b.done) site(g, b, look);
   else if (b.kind === 'house') house(g, b, look);
   else if (b.kind === 'woodcutterHut') woodcutterHut(g, look);
+  else if (b.kind === 'quarry') quarry(g, look);
+  else if (b.kind === 'gatherersHut') gatherersHut(g, look);
   else storehouse(g, look);
   if (!look.inhabited) delete g.userData.smoke;
   return g;

@@ -176,6 +176,9 @@ button.small { font-size: 11px; padding: 0 5px; }
   background: #fbeee6; color: #8a2a20; border: 1px solid #e3b9a8; box-shadow: 0 4px 14px rgba(40,30,10,0.22);
   animation: toast-in 0.18s ease-out;
 }
+.toast.celebration { background: #fff6d6; color: #5a4210; border-color: #e6c766; }
+.buildlist li.locked { opacity: 0.65; }
+.buildlist .unlock-hint { display: block; font-style: italic; }
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, -6px); } }
 
 .menu { margin-left: auto; position: relative; }

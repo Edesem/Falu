@@ -5,6 +5,8 @@ export const JOB_LABELS: Record<Job, string> = {
   farmer: 'Farmer',
   fisher: 'Fisher',
   woodcutter: 'Woodcutter',
+  miner: 'Miner',
+  gatherer: 'Gatherer',
   reedCutter: 'Reed cutter',
   clayDigger: 'Clay digger',
   builder: 'Builder',
@@ -18,6 +20,8 @@ export const JOB_COLORS: Record<Job, string> = {
   farmer: '#4caf50',
   fisher: '#2f7bd8',
   woodcutter: '#7a4b22',
+  miner: '#8a8f99',
+  gatherer: '#b3213b',
   reedCutter: '#c9b458',
   clayDigger: '#c87f3a',
   builder: '#888888',
@@ -68,6 +72,8 @@ export const BUILDING_LABELS: Record<string, string> = {
   clayPit: 'Clay pit',
   storehouse: 'Storehouse',
   green: 'Village green',
+  quarry: 'Stone quarry',
+  gatherersHut: 'Gatherer’s hut',
 };
 
 export function fmtCost(cost: Partial<Record<Resource, number>>): string {
@@ -77,7 +83,7 @@ export function fmtCost(cost: Partial<Record<Resource, number>>): string {
     .join(', ');
 }
 
-export const NODE_LABELS: Record<NodeKind, string> = { tree: 'Tree', stone: 'Stone', bush: 'Berry bush' };
+export const NODE_LABELS: Record<NodeKind, string> = { tree: 'Tree', stone: 'Stone', bush: 'Berry bush', outcrop: 'Rock outcrop' };
 
 /** What a node's amount is counted in. */
-export const NODE_YIELD_LABELS: Record<NodeKind, string> = { tree: 'wood', stone: 'stone', bush: 'food' };
+export const NODE_YIELD_LABELS: Record<NodeKind, string> = { tree: 'wood', stone: 'stone', bush: 'food', outcrop: 'stone' };

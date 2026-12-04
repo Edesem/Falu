@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
-import { render, screen, fireEvent, cleanup, act } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, act, within } from '@testing-library/react';
 import { useEffect } from 'react';
 import { GameStore } from '../sim/store';
 import { GameProvider } from './useGame';
 import { UiProvider, useUi, type Selection } from './uiState';
 import { BuildMenu } from './BuildMenu';
+import { UnlockCelebration } from './UnlockCelebration';
 import { Inspector } from './Inspector';
+import { checkUnlocks, unlockAll } from '../sim/unlocks';
 
 afterEach(cleanup);
 
@@ -44,9 +46,40 @@ describe('BuildMenu', () => {
   });
 
   it('choosing a building picks it as the tool', () => {
-    renderWith(<BuildMenu />);
+    const store = new GameStore();
+    unlockAll(store.state);
+    renderWith(<BuildMenu />, store);
     fireEvent.click(screen.getByRole('button', { name: /Storehouse/ }));
     expect(screen.getByTestId('tool').textContent).toMatch(/storehouse/);
+  });
+
+  it('greys out locked buildings with what unlocks them and how far along the village is', () => {
+    const store = new GameStore();
+    store.state.unlocked = [];
+    store.state.gathered = { stone: 12 };
+    renderWith(<BuildMenu />, store);
+    const quarry = screen.getByTestId('build-quarry');
+    expect(quarry.textContent).toMatch(/Gather 30 stone: 12\/30/);
+    expect(within(quarry).getByRole('button').hasAttribute('disabled')).toBe(true);
+    expect(quarry.className).toMatch(/locked/);
+    expect(screen.getByTestId('build-gatherersHut').textContent).toMatch(/Pick 40 berries: 0\/40/);
+    expect(screen.getByTestId('build-storehouse').textContent).toMatch(/Build a new house: 0\/1/);
+    expect(screen.getByRole('button', { name: /^Street/ }).hasAttribute('disabled')).toBe(true);
+    // Unlocked buildings stay as they were.
+    expect(within(screen.getByTestId('build-house')).getByRole('button').hasAttribute('disabled')).toBe(false);
+  });
+
+  it('opens a building up once it is unlocked', () => {
+    const store = new GameStore();
+    store.state.unlocked = [];
+    renderWith(<BuildMenu />, store);
+    expect(screen.getByTestId('build-quarry').className).toMatch(/locked/);
+    act(() => {
+      store.state.gathered.stone = 30;
+      checkUnlocks(store.state);
+      store.dispatch({ type: 'setFeast', amount: 0 }); // any command makes the store announce a change
+    });
+    expect(screen.getByTestId('build-quarry').className).not.toMatch(/locked/);
   });
 
   it('house choices change the cost shown', () => {
@@ -74,7 +107,9 @@ describe('BuildMenu', () => {
   });
 
   it('has street and plot tools', () => {
-    renderWith(<BuildMenu />);
+    const store = new GameStore();
+    unlockAll(store.state);
+    renderWith(<BuildMenu />, store);
     fireEvent.click(screen.getByRole('button', { name: /Street/ }));
     expect(screen.getByTestId('tool').textContent).toMatch(/street/);
   });
@@ -138,5 +173,26 @@ describe('Inspector', () => {
     );
     expect(screen.getByText(/House/)).toBeTruthy();
     expect(screen.getByText(/Szántó/)).toBeTruthy();
+  });
+});
+
+describe('the unlock celebration', () => {
+  it('congratulates the village when a building is unlocked', () => {
+    const store = new GameStore();
+    store.state.unlocked = [];
+    renderWith(<UnlockCelebration />, store);
+    expect(screen.queryByTestId('celebration')).toBeNull();
+    act(() => {
+      store.state.gathered.food = 40;
+      checkUnlocks(store.state);
+      store.dispatch({ type: 'setFeast', amount: 0 });
+    });
+    expect(screen.getByTestId('celebration').textContent).toMatch(/learned to build a gatherer’s hut/i);
+  });
+
+  it('stays quiet for a game that is just loaded', () => {
+    const store = new GameStore();
+    renderWith(<UnlockCelebration />, store);
+    expect(screen.queryByTestId('celebration')).toBeNull();
   });
 });

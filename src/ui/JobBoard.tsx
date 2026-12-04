@@ -1,3 +1,4 @@
+import { jobCapacity } from '../sim/building';
 import { JOBS, type WorkJob } from '../sim/state';
 import { JOB_COLORS, JOB_LABELS } from './labels';
 import { useGame } from './useGame';
@@ -13,7 +14,7 @@ export function JobBoard() {
       <h2>Jobs</h2>
       <table>
         <tbody>
-          {JOBS.map((job) => (
+          {JOBS.filter((job) => job === 'idle' || count(job) > 0 || jobCapacity(game.state, job) > 0).map((job) => (
             <tr key={job}>
               <td>
                 <span className="dot" style={{ background: JOB_COLORS[job] }} /> {JOB_LABELS[job]}

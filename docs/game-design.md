@@ -110,7 +110,7 @@ Buildings unlock from what your villagers have actually done. Gather enough of s
 | Pick enough berries (for example 40) | **Gatherer's hut** (later: hunter's lodge, fields) | Assign a gatherer who picks nearby bushes |
 | Build the first new house | **New streets**, storehouse | Grow the village and welcome newcomers |
 
-The numbers are starting points to tune in playtests and live in `balance.json`. Unlocking never takes something away: you can still order anyone to gather by hand. Once a job building exists, the job board (see Villagers and jobs) appears for that job, so the routine work moves off your hands as the village grows.
+The numbers are starting points to tune in playtests and live in `balance.json` (`unlocks`). Building the first new house unlocks new streets and the storehouse. In the game, the build menu greys out locked buildings and shows what unlocks them with progress ("Chop 50 wood: 32/50"), the job board lists only jobs whose building exists, and an unlock gets a chronicle entry and a small celebration. Huts and the quarry have a work radius (`radius` per building): their workers take from the trees, outcrop or bushes within it, nearest first, so output falls as those run out. Only hand work counts towards unlocks, and the starting woodcutter's hut counts as already unlocked until the bare start arrives. Unlocking never takes something away: you can still order anyone to gather by hand. Once a job building exists, the job board (see Villagers and jobs) appears for that job, so the routine work moves off your hands as the village grows.
 
 ## Resources, villagers and seasons
 
@@ -337,7 +337,7 @@ These are 19th–20th century descriptions and vary by village. Treat this as a 
 
 - **Life pace with 2-hour years:** decided for now: children grow up 3 years per year (see Time). Revisit after playtests.
 - **The first winter with only berries:** bushes fruit in summer and autumn, so the first spring is lean. Playtest setting for now: a picker brings in about 3 food a day, and the map's ~35 bushes (11 berries each) hold roughly 1.7× what a family of three eats from summer to the end of winter, so they can just about fill the winter store with sensible play (spring needs the starting food). How much starting food does the family get, and does the first winter need hunting or a small garden to be survivable without being trivial?
-- **Do quarries run out?** Loose stones are finite for good. Quarry outcrops are proposed as large but finite; if a long game runs out of stone, should new outcrops appear, or stone come only from trade?
+- **Do quarries run out?** Loose stones are finite for good. Quarry outcrops are large (400 stone) but finite, three per map, and used-up ones vanish; if a long game runs out of stone, should new outcrops appear, or stone come only from trade?
 - **Festivals and markets in a one-family start:** the harvest festival needs a musician and the market needs goods to sell. When do they start: from year 1 with smaller asks, or once the village reaches a size?
 - **Era:** Decided: around 1800, no year shown. No serfdom or landlord demands: they would fight the cozy feel and the focus on building. If the middle game needs more goals later, add optional orders from a manor house or market town (for example, deliver 200 wood by autumn for coins and a favour).
 - **Maros-Küküllő dress:** needs proper research, along with local Romanian dress variants in Mezőség and along the Küküllő.
@@ -356,7 +356,7 @@ Phase 0: the hands-on rework (Dec 2026)
 - [x] Stone as a resource and finite stone nodes on the map
 - [x] Berry bushes as the early food source
 - [ ] The bare start: one house, father, wife and adult son
-- [ ] Learn-by-doing unlocks: woodcutter's hut, quarry, gatherer's hut, then the job board
+- [x] Learn-by-doing unlocks: woodcutter's hut, quarry, gatherer's hut, then the job board
 
 Phase 1: one village that lives through a year
 

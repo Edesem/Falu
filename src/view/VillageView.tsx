@@ -21,7 +21,7 @@ import { hash2 } from './noise';
 import { buildGrass } from './grass';
 import { buildPond, buildRocks, buildTrees } from './nature';
 import { bushKey, bushLaden, bushModel } from './bushes';
-import { stoneKey, stoneModel } from './stones';
+import { outcropKey, outcropModel, stoneKey, stoneModel } from './stones';
 import { animatePerson, figureScale, makePerson, needsRebuild, type Person } from './people';
 
 function toolSize(tool: Tool): [number, number] {
@@ -389,13 +389,13 @@ export function VillageView() {
       // Stones shrink as they are worked and vanish when used up.
       const stonesLeft = new Set<number>();
       for (const n of s.nodes) {
-        if (n.kind !== 'stone') continue;
+        if (n.kind !== 'stone' && n.kind !== 'outcrop') continue;
         stonesLeft.add(n.id);
-        const key = stoneKey(n);
+        const key = n.kind === 'outcrop' ? outcropKey(n) : stoneKey(n);
         const old = stoneMeshes.get(n.id);
         if (old?.key === key) continue;
         if (old) stones.remove(old.obj);
-        const obj = stoneModel(n);
+        const obj = n.kind === 'outcrop' ? outcropModel(n) : stoneModel(n);
         stones.add(obj);
         stoneMeshes.set(n.id, { key, obj });
       }

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, act } from '@testing-library/react';
 import { GameStore } from '../sim/store';
 import { GameProvider } from './useGame';
 import { TopBar } from './TopBar';
@@ -8,7 +8,7 @@ import { FamilyRoster } from './FamilyRoster';
 import { deaths } from '../sim/life';
 import { UiProvider, useUi } from './uiState';
 import { applyCommand } from '../sim/commands';
-import { JOBS } from '../sim/state';
+import { JOBS, type WorkJob } from '../sim/state';
 import { JOB_LABELS } from './labels';
 
 function NoticeProbe() {
@@ -57,12 +57,31 @@ describe('JobBoard', () => {
 
   it('shows the refusal when a job has no free places', () => {
     const store = renderWith(<JobBoard />);
-    const job = JOBS.filter((j) => j !== 'idle').find((j) =>
-      applyCommand(structuredClone(store.state), { type: 'changeJobCount', job: j, delta: 1 }),
+    const job = JOBS.filter((j): j is WorkJob => j !== 'idle' && !!screen.queryByRole('button', { name: `Add ${JOB_LABELS[j].toLowerCase()}` })).find(
+      (j) => applyCommand(structuredClone(store.state), { type: 'changeJobCount', job: j, delta: 1 }),
     );
     expect(job).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: `Add ${JOB_LABELS[job!].toLowerCase()}` }));
     expect(screen.getByTestId('notice').textContent).not.toBe('');
+  });
+});
+
+describe('JobBoard and buildings', () => {
+  it('lists only jobs whose building exists, or that someone already does', () => {
+    renderWith(<JobBoard />);
+    expect(screen.queryByTestId('job-miner-count')).toBeNull();
+    expect(screen.queryByTestId('job-gatherer-count')).toBeNull();
+    expect(screen.getByTestId('job-woodcutter-count')).toBeTruthy();
+    expect(screen.getByTestId('job-builder-count')).toBeTruthy();
+  });
+
+  it('shows the miner once a quarry is built', () => {
+    const store = renderWith(<JobBoard />);
+    act(() => {
+      store.state.buildings.push({ id: 700, kind: 'quarry', x: 1, y: 1, w: 1, h: 1, progress: 15, required: 15, done: true });
+      store.dispatch({ type: 'setFeast', amount: 0 });
+    });
+    expect(screen.getByTestId('job-miner-count')).toBeTruthy();
   });
 });
 
