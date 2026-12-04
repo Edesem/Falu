@@ -10,6 +10,10 @@ import { bankPoint } from '../sim/world';
 import { mat } from './materials';
 import { fbm, hash2, stream } from './noise';
 import { densityAt, forestDensity } from './forestDensity';
+import { treeStage, type TreeStage } from '../sim/nodes';
+import { treeLook, type TreeLook } from './treeLook';
+
+const FULL_LOOK = treeLook('mature');
 
 interface TreeSpot {
   x: number;
@@ -21,6 +25,8 @@ interface TreeSpot {
   conifer: boolean;
   /** The tree node a forest tree stands for; hill woods have none. */
   nodeId?: number;
+  /** How grown the tree looks now (`treeLook`); starts full. */
+  look?: TreeLook;
 }
 
 function coniferGeometry(): THREE.BufferGeometry {
@@ -56,6 +62,8 @@ export function buildTrees(s: GameState): {
   recolor: (season: Season) => void;
   /** Stands every tree on the land again, after builders levelled a site beside the forest. */
   reseat: (map: GameMap) => void;
+  /** Redraws trees whose stage changed (cut to stumps, regrown to young or mature); cheap when nothing changed. */
+  update: (s: GameState) => void;
   /** The id of the tree node a ray hit on the forest stands for, if any. */
   treeNodeAt: (hit: THREE.Intersection) => number | undefined;
 } {
@@ -117,10 +125,16 @@ export function buildTrees(s: GameState): {
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const up = new THREE.Vector3(0, 1, 0);
+  const trunkScale = (t: TreeSpot, tall: number) => {
+    const l = t.look ?? FULL_LOOK;
+    return new THREE.Vector3(t.scale * l.trunkWidth, t.scale * l.trunkHeight * tall, t.scale * l.trunkWidth);
+  };
+  const crownScale = (t: TreeSpot) => new THREE.Vector3().setScalar(t.scale * (t.look ?? FULL_LOOK).crown);
   const place = (mesh: THREE.InstancedMesh, list: TreeSpot[], offset = 0) =>
     list.forEach((t, i) => {
       q.setFromAxisAngle(up, t.rot);
-      m.compose(new THREE.Vector3(t.x, t.y - 0.02, t.z), q, new THREE.Vector3(t.scale, t.scale, t.scale));
+      const k = mesh === trunks ? trunkScale(t, 1) : crownScale(t);
+      m.compose(new THREE.Vector3(t.x, t.y - 0.02, t.z), q, k);
       mesh.setMatrixAt(i + offset, m);
     });
   place(trunks, conifers);
@@ -158,7 +172,7 @@ export function buildTrees(s: GameState): {
     broad.forEach((t, i) => {
       const k = season === 'winter' ? 1.6 : 1;
       q.setFromAxisAngle(up, t.rot);
-      m.compose(new THREE.Vector3(t.x, t.y - 0.02, t.z), q, new THREE.Vector3(t.scale, t.scale * k, t.scale));
+      m.compose(new THREE.Vector3(t.x, t.y - 0.02, t.z), q, trunkScale(t, k));
       trunks.setMatrixAt(conifers.length + i, m);
     });
     trunks.instanceMatrix.needsUpdate = true;
@@ -175,13 +189,32 @@ export function buildTrees(s: GameState): {
       mesh.computeBoundingSphere();
     }
   };
+  const stages = new Map<number, TreeStage>();
+  let seenDay = -1;
+  const update = (state: GameState) => {
+    if (state.day === seenDay) return;
+    seenDay = state.day;
+    let changed = false;
+    for (const n of state.nodes) {
+      if (n.kind !== 'tree' || n.plantedOn !== undefined) continue;
+      const stage = treeStage(state, n);
+      if (stages.get(n.id) === stage) continue;
+      stages.set(n.id, stage);
+      for (const t of byNode.get(n.id) ?? []) t.look = treeLook(stage);
+      changed = true;
+    }
+    if (!changed) return;
+    reseat(s.map);
+  };
+  const byNode = new Map<number, TreeSpot[]>();
+  for (const t of spots) if (t.nodeId !== undefined) byNode.set(t.nodeId, [...(byNode.get(t.nodeId) ?? []), t]);
   const spotsOf = new Map<THREE.Object3D, TreeSpot[]>([
     [trunks, [...conifers, ...broad]],
     [cones, conifers],
     [blobs, broad],
   ]);
   const treeNodeAt = (hit: THREE.Intersection) => (hit.instanceId === undefined ? undefined : spotsOf.get(hit.object)?.[hit.instanceId]?.nodeId);
-  return { group, recolor, reseat, treeNodeAt };
+  return { group, recolor, reseat, update, treeNodeAt };
 }
 
 /** Rocks and bushes dotted around the hills and the forest edge. */

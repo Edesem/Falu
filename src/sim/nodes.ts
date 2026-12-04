@@ -205,12 +205,8 @@ export function loadFrom(n: GameNode, want: number): number {
   return n.kind === 'tree' && n.amount - take > 0 && n.amount - take < N.tree.minHarvest ? n.amount : take;
 }
 
-/**
- * Forests grow back slowly: every tree below full stock gains stock each night. Beside forest, meaning trees holding at least `matureStock`
- * (within `spreadRadius`), it takes `regrowYears` to fill up, so the forest spreads back onto its clearings; with none near,
- * `1 / loneStumpFactor` times as long. Run once a day. Distances are between node centres.
- */
-export function regrowForests(state: Pick<GameState, 'nodes' | 'day'>): void {
+/** What each tree gains per night: the full rate beside forest, young planted trees included, and `loneStumpFactor` times that alone. */
+export function regrowthPerDay(state: Pick<GameState, 'nodes' | 'day'>): (n: GameNode) => number {
   const T = N.tree;
   const perDay = T.amount / (T.regrowYears * 4 * balance.daysPerSeason);
   // Mature trees, bucketed in squares of `spreadRadius` so a tree only looks at its own and the eight neighbouring squares.
@@ -230,10 +226,28 @@ export function regrowForests(state: Pick<GameState, 'nodes' | 'day'>): void {
         for (const o of buckets.get(`${cx},${cy}`) ?? []) if (o !== n && Math.hypot(o.x - n.x, o.y - n.y) <= r) return true;
     return false;
   };
+  return (n) => (isSapling(state, n) || hasGrownNear(n) ? perDay : perDay * T.loneStumpFactor);
+}
+
+/**
+ * Forests grow back slowly: every tree below full stock gains stock each night (see `regrowthPerDay`).
+ * Run once a day. Distances are between node centres.
+ */
+export function regrowForests(state: Pick<GameState, 'nodes' | 'day'>): void {
+  const rate = regrowthPerDay(state);
   for (const n of state.nodes) {
-    if (n.kind !== 'tree' || n.amount >= T.amount) continue;
-    n.amount = Math.min(T.amount, n.amount + (isSapling(state, n) || hasGrownNear(n) ? perDay : perDay * T.loneStumpFactor));
+    if (n.kind !== 'tree' || n.amount >= N.tree.amount) continue;
+    n.amount = Math.min(N.tree.amount, n.amount + rate(n));
   }
+}
+
+/** What a tree is: a stump (under one load), a planted sapling, a young tree (not yet `matureStock`) or a mature tree. */
+export type TreeStage = 'stump' | 'sapling' | 'young' | 'mature';
+
+export function treeStage(state: Pick<GameState, 'day'>, n: GameNode): TreeStage {
+  if (isSapling(state, n)) return 'sapling';
+  if (n.amount < N.tree.minHarvest) return 'stump';
+  return n.amount < N.tree.matureStock ? 'young' : 'mature';
 }
 
 /** Why a sapling cannot be planted at a point (ground, room, cost), or null if it can. Stumps do not count: planting clears them. */

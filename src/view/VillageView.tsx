@@ -365,6 +365,7 @@ export function VillageView() {
         weather.setSeason(now);
         birds.setSeason(now);
       }
+      trees.update(s);
       const sig = groundSignature(s, now);
       if (sig !== groundSig) {
         groundSig = sig;
