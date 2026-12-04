@@ -11,6 +11,7 @@ import {
   type HouseOptions,
   type Tile,
 } from './map';
+import { stoneAt } from './nodes';
 import { RESOURCES, type GameState, type Resources } from './state';
 
 /** Material cost of a building, including house choices. */
@@ -35,8 +36,8 @@ export function buildPointsFor(kind: BuildingKind, house: HouseOptions = DEFAULT
   return kind === 'house' && house.size === 'large' ? Math.round(base * balance.house.largeCostFactor) : base;
 }
 
-function isFree(t: Tile | undefined, terrain: Tile['terrain'] = 'meadow'): boolean {
-  return !!t && t.terrain === terrain && !t.street && t.plotId === undefined && t.buildingId === undefined;
+function isFree(t: Tile | undefined, terrain: Tile['terrain'] = 'meadow', stone = false): boolean {
+  return !stone && !!t && t.terrain === terrain && !t.street && t.plotId === undefined && t.buildingId === undefined;
 }
 
 function footprint(x: number, y: number, w: number, h: number): [number, number][] {
@@ -65,7 +66,7 @@ export function placementProblem(state: GameState, kind: BuildingKind, x: number
   }
   const cells = footprint(x, y, spec.size[0], spec.size[1]);
   const terrain = spec.rule === 'onClay' ? 'clay' : 'meadow';
-  if (!cells.every(([cx, cy]) => isFree(tileAt(state.map, cx, cy), terrain))) {
+  if (!cells.every(([cx, cy]) => isFree(tileAt(state.map, cx, cy), terrain, !!stoneAt(state, cx, cy)))) {
     return spec.rule === 'onClay' ? 'Must go on clay ground' : 'Needs free open land';
   }
   if (spec.rule === 'nearForest' && !touches(state, cells, (t) => t.terrain === 'forest')) return 'Must be next to the forest';
@@ -133,7 +134,7 @@ export function placeBuilding(
 
 export function placeStreet(state: GameState, x: number, y: number): string | null {
   const t = tileAt(state.map, x, y);
-  if (!isFree(t)) return 'Streets need free open land';
+  if (!isFree(t, 'meadow', !!stoneAt(state, x, y))) return 'Streets need free open land';
   t!.street = true;
   return null;
 }
@@ -144,7 +145,7 @@ export function markPlot(state: GameState, x: number, y: number): string | null 
   if (!dir) return 'Plots must start beside the street';
   const cells: [number, number][] = [];
   for (let i = 0; i < balance.map.plotDepth; i++) cells.push([x + dir[0] * i, y + dir[1] * i]);
-  if (!cells.every(([cx, cy]) => isFree(tileAt(state.map, cx, cy)))) return 'Plots need free open land';
+  if (!cells.every(([cx, cy]) => isFree(tileAt(state.map, cx, cy), 'meadow', !!stoneAt(state, cx, cy)))) return 'Plots need free open land';
   const id = state.nextId++;
   state.plots.push({ id, front: [x, y], tiles: cells });
   for (const [cx, cy] of cells) tileAt(state.map, cx, cy)!.plotId = id;

@@ -107,6 +107,7 @@ describe('house choices', () => {
     expect(buildingCost('house', { size: 'small', roof: 'shingle', porch: false, shutters: '#000' })).toEqual({
       wood: 70,
       clay: 30,
+      stone: 10,
     });
   });
 
@@ -115,6 +116,7 @@ describe('house choices', () => {
       wood: 65,
       reed: 45,
       clay: 45,
+      stone: 15,
     });
   });
 });

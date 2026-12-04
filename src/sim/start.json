@@ -5,7 +5,8 @@
     "reed": 30,
     "clay": 30,
     "coins": 50,
-    "cloth": 0
+    "cloth": 0,
+    "stone": 30
   },
   "families": [
     {

@@ -352,7 +352,7 @@ Phase 0: the hands-on rework (Dec 2026)
 
 - [ ] Slower time: 1-minute days, 30-day seasons, a day you can see (morning, work, dusk, night)
 - [ ] Villager orders: click a villager, then a tree, stone, bush or building site; repeat until it runs out; idle markers
-- [ ] Stone as a resource and finite stone nodes on the map
+- [x] Stone as a resource and finite stone nodes on the map
 - [ ] Berry bushes as the early food source
 - [ ] The bare start: one house, father, wife and adult son
 - [ ] Learn-by-doing unlocks: woodcutter's hut, quarry, gatherer's hut, then the job board

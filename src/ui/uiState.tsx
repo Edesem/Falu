@@ -6,7 +6,7 @@ export type Tool =
   | { type: 'plot' }
   | { type: 'building'; kind: BuildingKind; house?: HouseOptions };
 
-export type Selection = { type: 'villager'; id: number } | { type: 'building'; id: number } | null;
+export type Selection = { type: 'villager'; id: number } | { type: 'building'; id: number } | { type: 'node'; id: number } | null;
 
 interface UiState {
   tool: Tool | null;

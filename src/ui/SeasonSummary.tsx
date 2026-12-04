@@ -14,7 +14,7 @@ export function SeasonSummary() {
           {capitalise(s.season)}, Year {s.year}
         </h2>
         <p>
-          Food <b>{fmt(s.food)}</b> · Wood <b>{fmt(s.wood)}</b> · People <b>{s.people}</b> ({change})
+          Food <b>{fmt(s.food)}</b> · Wood <b>{fmt(s.wood)}</b> · Stone <b>{fmt(s.stone)}</b> · People <b>{s.people}</b> ({change})
         </p>
         <p className="story">{s.story}</p>
         <p>{s.next}</p>

@@ -15,7 +15,7 @@ export function hints(state: GameState): string[] {
     const wood = activeFamilies(state).length * balance.heating.winter * days;
     out.push(`Winter is coming in ${winterStarts - state.day} days. You’ll need about ${wood} wood to stay warm.`);
   }
-  if (!has('reedBed') || !has('clayPit')) out.push('New houses need reed and clay: build a reed bed by the pond and a clay pit on the clay.');
+  if (!has('reedBed') || !has('clayPit')) out.push('New houses need reed, clay and stone: build a reed bed by the pond and a clay pit on the clay, and buy stone at market until you can gather it.');
   if (!has('green') && state.day < days * 2) out.push('Build a village green and set feast food aside for the harvest festival at the end of summer.');
   return out.slice(0, MAX_HINTS);
 }

@@ -5,8 +5,8 @@ import { nextRandom } from './rng';
 import type { Culture, GameState, Resource } from './state';
 
 const M = balance.market;
-export type Good = 'food' | 'wood' | 'reed' | 'clay' | 'cloth';
-export const GOODS: Good[] = ['food', 'wood', 'reed', 'clay', 'cloth'];
+export type Good = 'food' | 'wood' | 'reed' | 'clay' | 'stone' | 'cloth';
+export const GOODS: Good[] = ['food', 'wood', 'reed', 'clay', 'stone', 'cloth'];
 
 export interface Neighbour {
   name: string;

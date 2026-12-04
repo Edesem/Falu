@@ -37,7 +37,7 @@ describe('sound events from game changes', () => {
   it('a new season, market day, festival result and decision each have a cue', () => {
     expect(
       changed((s) => {
-        s.summary = { year: 1, season: 'summer', food: 0, wood: 0, people: 0, peopleChange: 0, next: '', story: '' };
+        s.summary = { year: 1, season: 'summer', food: 0, wood: 0, stone: 0, people: 0, peopleChange: 0, next: '', story: '' };
       }),
     ).toEqual(['season']);
     expect(changed((s) => (s.market = { open: true, day: 0 } as GameState['market']))).toEqual(['market']);

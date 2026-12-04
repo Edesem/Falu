@@ -18,6 +18,7 @@ import { buildSurroundings, groundSignature, LOOKS, paintGround, skyTexture } fr
 import { hash2 } from './noise';
 import { buildGrass } from './grass';
 import { buildPond, buildRocks, buildTrees } from './nature';
+import { stoneKey, stoneModel } from './stones';
 import { animatePerson, figureScale, makePerson, needsRebuild, type Person } from './people';
 
 function toolSize(tool: Tool): [number, number] {
@@ -294,6 +295,10 @@ export function VillageView() {
     let season: Season | null = null;
     let groundSig = '';
     let badges: THREE.Sprite[] = [];
+    const stones = new THREE.Group();
+    stones.name = 'stones';
+    scene.add(stones);
+    const stoneMeshes = new Map<number, { key: string; obj: THREE.Object3D }>();
 
     function disposeInstances(o: THREE.Object3D) {
       o.traverse((c) => {
@@ -369,6 +374,25 @@ export function VillageView() {
           buildingMeshes.delete(id);
         }
       smoke.setSources(chimneys, now);
+
+      // Stones shrink as they are worked and vanish when used up.
+      const stonesLeft = new Set<number>();
+      for (const n of s.nodes) {
+        if (n.kind !== 'stone') continue;
+        stonesLeft.add(n.id);
+        const key = stoneKey(n);
+        const old = stoneMeshes.get(n.id);
+        if (old?.key === key) continue;
+        if (old) stones.remove(old.obj);
+        const obj = stoneModel(n);
+        stones.add(obj);
+        stoneMeshes.set(n.id, { key, obj });
+      }
+      for (const [id, entry] of stoneMeshes)
+        if (!stonesLeft.has(id)) {
+          stones.remove(entry.obj);
+          stoneMeshes.delete(id);
+        }
 
       const alive = new Set(s.villagers.map((v) => v.id));
       for (const [id, mesh] of villagerMeshes)
@@ -476,12 +500,14 @@ export function VillageView() {
       const r = renderer.domElement.getBoundingClientRect();
       pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
       raycaster.setFromCamera(pointer, camera);
-      const hits = raycaster.intersectObjects([...people.children, ...dynamic.children], true);
+      const hits = raycaster.intersectObjects([...people.children, ...dynamic.children, ...stones.children], true);
       for (const h of hits) {
         let o: THREE.Object3D | null = h.object;
-        while (o && o.userData.villagerId === undefined && o.userData.buildingId === undefined) o = o.parent;
+        while (o && o.userData.villagerId === undefined && o.userData.buildingId === undefined && o.userData.nodeId === undefined)
+          o = o.parent;
         if (o?.userData.villagerId !== undefined) return select({ type: 'villager', id: o.userData.villagerId });
         if (o?.userData.buildingId !== undefined) return select({ type: 'building', id: o.userData.buildingId });
+        if (o?.userData.nodeId !== undefined) return select({ type: 'node', id: o.userData.nodeId });
       }
       select(null);
     }
@@ -550,6 +576,7 @@ export function VillageView() {
         const b = s.buildings.find((o) => o.id === sel.id);
         ringSize = b ? Math.max(b.w, b.h) * 1.15 : 1;
       }
+      else if (sel?.type === 'node') target = stoneMeshes.get(sel.id)?.obj;
       selectRing.visible = !!target;
       if (target) {
         const pulse = 1 + Math.sin(t * 4) * 0.06;

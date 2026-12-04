@@ -1,0 +1,170 @@
+import { applyCommand } from './commands';
+import { generateNodes, harvestNode } from './nodes';
+import { placeStreet, storageCap } from './building';
+import { hints } from './hints';
+import { deserialize, serialize } from './save';
+import { createInitialState, RESOURCES } from './state';
+import { tileAt } from './map';
+import { GOODS } from './market';
+import { advanceDay } from './tick';
+
+describe('gatherable nodes', () => {
+  const s = createInitialState(1);
+  const stones = s.nodes.filter((n) => n.kind === 'stone');
+
+  it('are laid out the same for the same seed and differently for another', () => {
+    expect(createInitialState(1).nodes).toEqual(s.nodes);
+    expect(createInitialState(2).nodes).not.toEqual(s.nodes);
+  });
+
+  it('give every node a unique id, a tile on the map and something to gather', () => {
+    expect(new Set(s.nodes.map((n) => n.id)).size).toBe(s.nodes.length);
+    for (const n of s.nodes) {
+      expect(tileAt(s.map, n.x, n.y)).toBeDefined();
+      expect(n.amount).toBeGreaterThan(0);
+    }
+  });
+
+  it('scatter stones in clusters on open meadow, with rarer big boulders', () => {
+    expect(stones.length).toBeGreaterThan(10);
+    for (const n of stones) {
+      const t = tileAt(s.map, n.x, n.y)!;
+      expect(t.terrain).toBe('meadow');
+      expect(t.street || t.plotId !== undefined || t.buildingId !== undefined).toBeFalsy();
+    }
+    const amounts = stones.map((n) => n.amount);
+    const big = amounts.filter((a) => a === Math.max(...amounts)).length;
+    expect(Math.max(...amounts)).toBeGreaterThan(Math.min(...amounts));
+    expect(big).toBeLessThan(stones.length / 2);
+  });
+
+  it('puts trees on forest tiles and bushes in the open', () => {
+    const trees = s.nodes.filter((n) => n.kind === 'tree');
+    expect(trees.length).toBeGreaterThan(0);
+    for (const t of trees) expect(tileAt(s.map, t.x, t.y)!.terrain).toBe('forest');
+    expect(s.nodes.some((n) => n.kind === 'bush')).toBe(true);
+  });
+
+  it('keeps stones off the village once it is laid out', () => {
+    const map = createInitialState(1).map;
+    expect(generateNodes(map, 1).filter((n) => tileAt(map, n.x, n.y)!.buildingId !== undefined)).toEqual([]);
+  });
+});
+
+describe('harvesting', () => {
+  it('moves stone from the node into the stores and shrinks it', () => {
+    const s = createInitialState(1);
+    const node = s.nodes.find((n) => n.kind === 'stone')!;
+    const before = node.amount;
+    const stoneBefore = s.resources.stone;
+    expect(harvestNode(s, node.id, 5)).toBe(5);
+    expect(node.amount).toBe(before - 5);
+    expect(s.resources.stone).toBe(stoneBefore + 5);
+  });
+
+  it('removes a stone for good once it is used up, and gives only what was left', () => {
+    const s = createInitialState(1);
+    const node = s.nodes.find((n) => n.kind === 'stone')!;
+    const all = node.amount;
+    expect(harvestNode(s, node.id, all + 100)).toBe(all);
+    expect(s.nodes.find((n) => n.id === node.id)).toBeUndefined();
+    expect(harvestNode(s, node.id, 5)).toBe(0);
+  });
+
+  it('leaves a tree as an empty stump', () => {
+    const s = createInitialState(1);
+    const tree = s.nodes.find((n) => n.kind === 'tree')!;
+    const wood = s.resources.wood;
+    const full = tree.amount;
+    harvestNode(s, tree.id, full);
+    expect(s.nodes.find((n) => n.id === tree.id)?.amount).toBe(0);
+    expect(s.resources.wood).toBe(wood + full);
+    expect(harvestNode(s, tree.id, 3)).toBe(0);
+  });
+
+  it('gives nothing for an unknown node or a non-positive request', () => {
+    const s = createInitialState(1);
+    expect(harvestNode(s, 99999, 3)).toBe(0);
+    expect(harvestNode(s, s.nodes[0].id, 0)).toBe(0);
+    expect(harvestNode(s, s.nodes[0].id, -2)).toBe(0);
+  });
+
+  it('frees the tile of a used-up stone for building', () => {
+    const s = createInitialState(1);
+    const node = s.nodes.find((n) => n.kind === 'stone')!;
+    expect(placeStreet(s, node.x, node.y)).toMatch(/free/);
+    harvestNode(s, node.id, node.amount);
+    expect(placeStreet(s, node.x, node.y)).toBeNull();
+  });
+});
+
+describe('stone as a resource', () => {
+  it('is stored, traded and needed for houses', () => {
+    expect(RESOURCES).toContain('stone');
+    expect(GOODS).toContain('stone');
+    const s = createInitialState(1);
+    expect(s.resources.stone).toBeGreaterThan(0);
+  });
+
+  it('a house will not go up without stone', () => {
+    const s = createInitialState(1);
+    Object.assign(s.resources, { wood: 1000, reed: 1000, clay: 1000, stone: 0 });
+    applyCommand(s, { type: 'markPlot', x: 26, y: 12 });
+    expect(applyCommand(s, { type: 'placeBuilding', kind: 'house', x: 26, y: 12 })).toBe('Not enough materials');
+  });
+});
+
+describe('saves', () => {
+  it('round-trips harvested nodes', () => {
+    const s = createInitialState(4);
+    harvestNode(s, s.nodes.find((n) => n.kind === 'stone')!.id, 3);
+    expect(deserialize(serialize(s))).toEqual(s);
+  });
+
+  it('an old save gets the same nodes its seed would generate and no stone', () => {
+    const fresh = createInitialState(6);
+    const old = JSON.parse(JSON.stringify(fresh));
+    delete old.nodes;
+    delete old.resources.stone;
+    const loaded = deserialize(JSON.stringify({ format: 'falu-save', version: 2, state: old }));
+    expect(loaded.nodes).toEqual(fresh.nodes);
+    expect(loaded.resources.stone).toBe(0);
+  });
+});
+
+describe('season summary', () => {
+  it('reports the stone in store', () => {
+    const s = createInitialState(1);
+    s.day = 29;
+    advanceDay(s);
+    expect(s.summary?.stone).toBe(s.resources.stone);
+  });
+});
+
+describe('review fixes', () => {
+  it('an old save with a season summary open gets a stone figure in it', () => {
+    const fresh = createInitialState(6);
+    const old = JSON.parse(JSON.stringify(fresh));
+    old.summary = { year: 1, season: 'spring', food: 1, wood: 1, people: 1, peopleChange: 0, next: '', story: '' };
+    delete old.nodes;
+    delete old.resources.stone;
+    const loaded = deserialize(JSON.stringify({ format: 'falu-save', version: 2, state: old }));
+    expect(loaded.summary?.stone).toBe(0);
+  });
+
+  it('leaves what the stores cannot hold on the node instead of losing it', () => {
+    const s = createInitialState(1);
+    const node = s.nodes.find((n) => n.kind === 'stone')!;
+    const room = 4;
+    s.resources.stone = storageCap(s) - room;
+    const before = node.amount;
+    expect(harvestNode(s, node.id, 10)).toBe(room);
+    expect(node.amount).toBe(before - room);
+    expect(harvestNode(s, node.id, 10)).toBe(0);
+    expect(node.amount).toBe(before - room);
+  });
+
+  it('the first hint tells that houses need stone', () => {
+    expect(hints(createInitialState()).some((h) => h.includes('stone'))).toBe(true);
+  });
+});

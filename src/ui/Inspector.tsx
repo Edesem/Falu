@@ -2,6 +2,7 @@ import { constructionStage } from '../sim/building';
 import { fullName } from '../sim/names';
 import { ageGroupOf, familyOf, JOBS, type Job } from '../sim/state';
 import { BUILDING_LABELS, CULTURE_LABELS, JOB_LABELS } from './labels';
+import { NODE_LABELS, NODE_YIELD_LABELS } from './labels';
 import { useUi } from './uiState';
 import { useGame } from './useGame';
 
@@ -57,6 +58,23 @@ export function Inspector() {
               </li>
             ))}
         </ul>
+      </section>
+    );
+  }
+
+  if (selection.type === 'node') {
+    const n = state.nodes.find((x) => x.id === selection.id);
+    if (!n) return null;
+    const name = NODE_LABELS[n.kind];
+    const stump = n.kind !== 'stone' && n.amount <= 0;
+    return (
+      <section className="panel inspector">
+        {close}
+        <h2>{stump ? (n.kind === 'tree' ? 'Tree stump' : 'Bare bush') : name}</h2>
+        <p>
+          {stump ? 'Nothing left to gather' : `${Math.ceil(n.amount)} ${NODE_YIELD_LABELS[n.kind]} left`}
+        </p>
+        {n.kind === 'stone' && <p>Once used up, this stone is gone for good.</p>}
       </section>
     );
   }
