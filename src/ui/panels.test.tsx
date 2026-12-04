@@ -81,7 +81,7 @@ describe('JobBoard and buildings', () => {
   it('shows the miner once a quarry is built', () => {
     const store = renderWith(<JobBoard />);
     act(() => {
-      store.state.buildings.push({ id: 700, kind: 'quarry', x: 1, y: 1, w: 1, h: 1, progress: 15, required: 15, done: true });
+      store.state.buildings.push({ id: 700, kind: 'quarry', x: 1.5, y: 1.5, rot: 0, w: 1, h: 1, progress: 15, required: 15, done: true });
       store.dispatch({ type: 'setFeast', amount: 0 });
     });
     expect(screen.getByTestId('job-miner-count')).toBeTruthy();
@@ -127,7 +127,7 @@ describe('Settlers', () => {
     const store = renderWith(<Settlers />, new GameStore());
     expect(screen.queryByText(/asks to settle/i)).toBeNull();
     act(() => {
-      store.state.buildings.push({ id: 900, kind: 'house', x: 14, y: 12, w: 1, h: 1, progress: 40, required: 40, done: true });
+      store.state.buildings.push({ id: 900, kind: 'house', x: 14.5, y: 12.5, rot: 0, w: 1, h: 1, progress: 40, required: 40, done: true });
       askToSettle(store.state);
       store.dispatch({ type: 'setFeast', amount: 0 });
     });
@@ -142,7 +142,7 @@ describe('Settlers', () => {
   it('lets you turn them away', () => {
     const store = renderWith(<Settlers />, new GameStore());
     act(() => {
-      store.state.buildings.push({ id: 900, kind: 'house', x: 14, y: 12, w: 1, h: 1, progress: 40, required: 40, done: true });
+      store.state.buildings.push({ id: 900, kind: 'house', x: 14.5, y: 12.5, rot: 0, w: 1, h: 1, progress: 40, required: 40, done: true });
       askToSettle(store.state);
       store.dispatch({ type: 'setFeast', amount: 0 });
     });

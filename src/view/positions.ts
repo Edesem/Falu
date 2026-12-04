@@ -1,9 +1,10 @@
 import balance from '../sim/balance.json';
-import { NEIGHBOURS, tileAt, type BuildingKind } from '../sim/map';
+import type { Building, BuildingKind } from '../sim/map';
 import { calendarOf } from '../sim/calendar';
 import { JOB_SPECS } from '../sim/jobs';
+import { bankPoint } from '../sim/world';
 import { loadFrom } from '../sim/nodes';
-import { homeTile, tripTimes, villageCentre } from '../sim/orders';
+import { homePoint, tripTimes, villageCentre } from '../sim/orders';
 import type { GameState, Villager } from '../sim/state';
 
 const O = balance.orders;
@@ -20,17 +21,38 @@ const WORK_BUILDING: Partial<Record<string, BuildingKind>> = {
   musician: 'green',
 };
 
-export const homeOf = (s: GameState, v: Villager): Point => homeTile(s, v);
+export const homeOf = (s: GameState, v: Villager): Point => homePoint(s, v);
 
+/** Fishers stand on the bank beside the lake polygon's vertices, spread around it. */
 function pondEdge(s: GameState, i: number): Point {
-  const spots: Point[] = [];
-  s.map.tiles.forEach((t, idx) => {
-    if (t.terrain === 'pond') return;
-    const x = idx % s.map.width;
-    const y = Math.floor(idx / s.map.width);
-    if (NEIGHBOURS.some(([dx, dy]) => tileAt(s.map, x + dx, y + dy)?.terrain === 'pond')) spots.push([x + 0.5, y + 0.5]);
-  });
-  return spots[(i * 7) % spots.length] ?? villageCentre(s);
+  const pond = s.map.regions.find((r) => r.kind === 'pond');
+  if (!pond) return villageCentre(s);
+  return bankPoint(pond, i * 7, O.bankGap);
+}
+
+/** A point given in a building's own turned frame (x along its width, y along its depth, from its centre) as a world point. */
+function localToWorld(b: Pick<Building, 'x' | 'y' | 'rot'>, lx: number, ly: number): Point {
+  const c = Math.cos(b.rot);
+  const s = Math.sin(b.rot);
+  return [b.x + lx * c - ly * s, b.y + lx * s + ly * c];
+}
+
+/** The `slot`th standing place inside a building's footprint, in its own turned frame, as a world point. */
+export function slotPoint(b: Building, slot: number): Point {
+  const lx = (slot % b.w) - (b.w - 1) / 2;
+  const ly = (Math.floor(slot / b.w) % b.h) - (b.h - 1) / 2;
+  return localToWorld(b, lx, ly);
+}
+
+/** Beside the door on the yard side, not inside the walls: where a villager "at home" stands. */
+export function yardPoint(b: Building): Point {
+  return localToWorld(b, 0.46, 0.12);
+}
+
+/** Where a villager "at home" stands: the yard of their family's house, or the village centre if they have none. */
+export function yardOf(s: GameState, v: Villager): Point {
+  const house = s.buildings.find((b) => b.kind === 'house' && b.familyId === v.familyId);
+  return house ? yardPoint(house) : homeOf(s, v);
 }
 
 export function workplaceOf(s: GameState, v: Villager): Point {
@@ -41,7 +63,7 @@ export function workplaceOf(s: GameState, v: Villager): Point {
   if (v.job === 'fisher') return pondEdge(s, i);
   if (v.job === 'builder') {
     const site = s.buildings.find((b) => !b.done);
-    if (site) return [site.x + 0.5 + (i % site.w), site.y + 0.5 + (Math.floor(i / site.w) % site.h)];
+    if (site) return slotPoint(site, i);
     return homeOf(s, v);
   }
   const kind = WORK_BUILDING[v.job];
@@ -49,7 +71,7 @@ export function workplaceOf(s: GameState, v: Villager): Point {
   if (places.length === 0) return homeOf(s, v);
   const b = places[i % places.length];
   const slot = Math.floor(i / places.length);
-  return [b.x + 0.5 + (slot % b.w), b.y + 0.5 + (Math.floor(slot / b.w) % b.h)];
+  return slotPoint(b, slot);
 }
 
 function lerp(a: Point, b: Point, t: number): Point {
@@ -70,11 +92,11 @@ function taskPosition(s: GameState, v: Villager, dayFraction: number, home: Poin
   if (!t) return null;
   if (t.type === 'build') {
     const site = s.buildings.find((b) => b.id === t.buildingId && !b.done);
-    return site ? [site.x + 0.5 + (v.id % site.w), site.y + 0.5 + (v.id % site.h)] : null;
+    return site ? slotPoint(site, (v.id % site.h) * site.w + (v.id % site.w)) : null;
   }
   const node = s.nodes.find((n) => n.id === t.nodeId);
   if (!node) return null;
-  const at: Point = [node.x + 0.5, node.y + 0.5];
+  const at: Point = [node.x, node.y];
   const load = loadFrom(node, O.gather[t.kind].carry);
   const { walk, total } = tripTimes(s, v, t.kind, node.x, node.y, load);
   if (total <= 0) return at;
@@ -87,10 +109,10 @@ function taskPosition(s: GameState, v: Villager, dayFraction: number, home: Poin
 }
 
 /** Where a villager stands at a fraction (0..1) of the day: walk out, work, walk home, sleep. */
-export function villagerPosition(s: GameState, v: Villager, dayFraction: number, yard?: (home: Point) => Point): Point {
+export function villagerPosition(s: GameState, v: Villager, dayFraction: number, atYard = false): Point {
   const house = homeOf(s, v);
   // The view can move "home" from the middle of the house to its yard.
-  const home = yard ? yard(house) : house;
+  const home = atYard ? yardOf(s, v) : house;
   const ordered = taskPosition(s, v, dayFraction, home);
   if (ordered) return ordered;
   const job = workplaceOf(s, v);

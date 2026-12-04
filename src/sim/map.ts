@@ -1,25 +1,50 @@
 import balance from './balance.json';
 import { generateTerrain } from './terrain';
+import type { GameNode } from './nodes';
 import type { Rect } from './villagePlan';
 import type { Resources, WorkJob } from './state';
 
-export type Terrain = 'meadow' | 'forest' | 'pond' | 'clay';
+/** A closed counter-clockwise polygon in world units: the lake or the clay pit. */
+export interface Region {
+  kind: 'pond' | 'clay';
+  points: [number, number][];
+}
 
-export interface Tile {
-  terrain: Terrain;
-  street?: boolean;
-  plotId?: number;
-  buildingId?: number;
+/** A street: a curve through control points (world units, rounded to 1e-3). The sampled polyline is derived, see `paths.ts`. */
+export interface Path {
+  id: number;
+  points: [number, number][];
+  width: number;
+}
+
+/** A levelled building site: the ground is `level` inside the oriented rectangle and blends into the land over `blend` outside it. */
+export interface Pad {
+  x: number;
+  y: number;
+  rot: number;
+  w: number;
+  h: number;
+  level: number;
+  blend: number;
+  /** The building the pad was made for. */
+  ownerId: number;
 }
 
 export interface GameMap {
   width: number;
   height: number;
-  tiles: Tile[];
-  /** Height of every tile corner, row by row ((width + 1) × (height + 1)); maps from older saves have none and are flat. */
+  /** The village's streets. */
+  paths: Path[];
+  /** The lake and the clay pit as polygons. */
+  regions: Region[];
+  /** Levelled building sites, which `terrainHeight` pulls the ground toward. */
+  pads: Pad[];
+  /** The height lattice, row by row ((width + 1) × (height + 1) values one unit apart), interpolated between its vertices; maps from older saves have none and are flat. */
   heights?: number[];
   /** The lake's water level: its shore sits at this height. */
   waterLevel?: number;
+  /** The share of the map that carries trees, from a bare plain to thick woods; the trees themselves are nodes (see `forestCells`). */
+  forestCover?: number;
   /** How high the hills around the map climb (1 is average). */
   hills?: number;
   /** The seed the map grew from, for the noise of the hills around it. */
@@ -49,7 +74,7 @@ export interface BuildingSpec {
   rule: PlacementRule;
   jobs?: Partial<Record<WorkJob, number>>;
   storage?: number;
-  /** How far from the building its workers reach for nodes to work, in tiles. */
+  /** How far from the building its workers reach for nodes to work, in world units. */
   radius?: number;
 }
 export const BUILDING_SPECS = balance.buildings as unknown as Record<BuildingKind, BuildingSpec>;
@@ -68,10 +93,17 @@ export const DEFAULT_HOUSE: HouseOptions = { size: 'small', roof: 'thatch', porc
 export interface Building {
   id: number;
   kind: BuildingKind;
+  /** Its centre in world units. */
   x: number;
   y: number;
+  /** Rotation in radians; the depth axis (local +y) points away from the path it faces. */
+  rot: number;
   w: number;
   h: number;
+  /** What the player paid for the site, refunded if it is cancelled. */
+  paid?: Partial<Resources>;
+  /** Stumps and picked-clean bushes cleared for this site, put back if it is cancelled. Absent in older saves (none). */
+  cleared?: GameNode[];
   progress: number;
   required: number;
   done: boolean;
@@ -79,27 +111,23 @@ export interface Building {
   house?: HouseOptions;
 }
 
+/**
+ * A house plot: an oriented box whose front (local -y edge) faces the nearest point of a path.
+ * Local +y, (-sin rot, cos rot), runs away from the path, so `h` is the plot's depth and `w` its width along the path.
+ */
 export interface Plot {
   id: number;
-  front: [number, number];
-  tiles: [number, number][];
-}
-
-export function tileAt(map: GameMap, x: number, y: number): Tile | undefined {
-  if (x < 0 || y < 0 || x >= map.width || y >= map.height) return undefined;
-  return map.tiles[y * map.width + x];
+  x: number;
+  y: number;
+  rot: number;
+  w: number;
+  h: number;
+  pathId: number;
 }
 
 /** A new map from the seed alone, around the given village clearing: see `terrain.ts` for how the land is laid out. */
 export function generateMap(seed: number, clearing: Rect = balance.map.clearing): GameMap {
   const M = balance.map;
-  const { tiles, heights, waterLevel, hills } = generateTerrain(seed, M.width, M.height, clearing);
-  return { width: M.width, height: M.height, tiles, heights, waterLevel, hills, seed, clearing: { ...clearing } };
+  const { regions, heights, waterLevel, forestCover, hills } = generateTerrain(seed, M.width, M.height, clearing);
+  return { width: M.width, height: M.height, paths: [], regions, pads: [], heights, waterLevel, forestCover, hills, seed, clearing: { ...clearing } };
 }
-
-export const NEIGHBOURS: [number, number][] = [
-  [1, 0],
-  [-1, 0],
-  [0, 1],
-  [0, -1],
-];

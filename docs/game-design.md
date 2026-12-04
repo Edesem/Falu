@@ -76,10 +76,24 @@ Every new game grows its own map from its seed, all from Perlin noise (`src/sim/
 - **The lake** sits in a different place on every map, at its own size and with a ragged, noise-shaped shore, preferring low ground. A strip of meadow always runs along the shore, so there is room for a reed bed.
 - **The clay pit** also moves, grows and changes shape, always with room for a 2×2 pit.
 - **The land rises and falls.** Some maps are gentle, others hilly. The lake lies in a hollow with its shore at the water's level, and builders level the ground under each new building.
-- **The village itself** is laid out from the seed too (`src/sim/villagePlan.ts`, numbers in `start.json` under `plan`): it lies somewhere different on each map, its street runs east–west or north–south and sometimes bends once, and the family's house and two to four empty plots sit along it on either side, facing the street. The first house also gets its own roof, porch and shutter colour, and the small per-house details (proportions, whitewash, yard) differ between games.
+- **The village itself** is laid out from the seed too (`src/sim/villagePlan.ts`, numbers in `start.json` under `plan`): it lies somewhere different on each map, its path is a gently curved line of three to five control points running roughly east–west or north–south (sometimes bending further), and the family's house and two to four empty plots sit along it on either side, facing the street. The first house also gets its own roof, porch and shutter colour, and the small per-house details (proportions, whitewash, yard) differ between games.
 - **The village clearing** (around the starting street and plots, wherever they lie) is always open, level meadow with no loose stones.
 - **Stones and berry bushes** gather in clumps where their own noise fields peak, and how many there are changes from map to map. Bushes always hold enough berries for the lean first year (see Open questions).
 - **The hills around the map** are generated too, higher on some maps than others, with woods thickest behind the map's forested edges.
+
+### A free map, not a grid
+
+The map is not tiled. Everything has a continuous position in world units (1 unit equals the old tile, so balance numbers kept their values), and nothing snaps to a grid.
+
+- **Paths are drawn curves.** Drag to draw; the input is smoothed (a "lazy brush" leash, spacing filter and simplification), stored as a few control points and drawn as a centripetal Catmull-Rom spline, painted into the ground with a soft noisy edge. A live preview turns red where the path would be blocked, and the path is cut at the first obstacle instead of being refused (`src/sim/paths.ts`, `src/view/pathInput.ts`). Ends snap onto nearby paths so a path can branch or continue. Paths are free and instant, as before. This follows Manor Lords' free roads and Tiny Glade's smooth drawing; it deliberately skips Tiny Glade's procedural buildings.
+- **Buildings stay simple.** A building is a fixed model on a rectangular footprint placed at any free position; R/E and Q rotate it in 15 degree steps (Alt+wheel too). Near a path it turns to follow the path, and houses snap to the front of an empty plot. Placement is refused only for plain reasons (overlap, water, off-map, wrong terrain for the kind) with a message.
+- **Plots** are rectangles facing the nearest path point; click beside a path to mark one.
+- **Water, clay and forest are shapes, not tiles.** The lake and clay pit are polygons; forest is simply where the trees stand and the forest floor is shaded by tree density.
+- **Levelling** is a soft pad under each building rather than edited cells.
+- **Walking** is still in straight lines. Open question: let paths speed up walking (a path graph with A*), and let paths carve slightly into the ground.
+- Any internal lattice (height samples, ground texture, ground-scatter cells) is only an acceleration or sampling structure and is never player-visible. Never add tile logic.
+
+The design and research notes are in `docs/freemap-plan.md`.
 
 ### Gathering from the land
 
@@ -163,7 +177,7 @@ The question that runs the whole game is gentle: **do we have enough food and wo
 
 ### Forests
 
-Forests regrow slowly: every thinned tree gains stock each night and is full again after about 6 years when real forest (trees holding at least 10 wood) stands within a tile or so, and 4 times as long when none does, so a heavily cut area recovers slowly from its edges (`balance.nodes.tree`). A tree holding less than one load counts as a stump and cannot be cut yet; a cut that would leave less than one load takes the whole tree instead. Cut too much and they shrink, so wood gets scarce. You can plant trees, but they take years to grow. Planning ahead is rewarded, and there are no punishment screens.
+Forests regrow slowly: every thinned tree gains stock each night and is full again after about 6 years when real forest (trees holding at least 10 wood) stands within 1.5 world units (`spreadRadius`), and 4 times as long when none does, so a heavily cut area recovers slowly from its edges (`balance.nodes.tree`). A tree holding less than one load counts as a stump and cannot be cut yet; a cut that would leave less than one load takes the whole tree instead. Cut too much and they shrink, so wood gets scarce. You can plant trees, but they take years to grow. Planning ahead is rewarded, and there are no punishment screens.
 
 ### When things go wrong (soft failure)
 

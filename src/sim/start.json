@@ -92,6 +92,15 @@
       12
     ],
     "bendChance": 0.45,
+    "pathPoints": [
+      3,
+      5
+    ],
+    "pathWobble": 0.7,
+    "bendDrift": [
+      1.5,
+      3
+    ],
     "emptyPlots": [
       2,
       4

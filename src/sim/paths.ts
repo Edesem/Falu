@@ -1,0 +1,185 @@
+import balance from './balance.json';
+import { nearestOnPolyline, polylineLength, samplePath, type Pt } from './spline';
+import { closestOnSegment, obbPointDistance, obbPolylineDistance } from './geom';
+import { BUILDING_SPECS, type Building, type Path, type Plot } from './map';
+import { isStump } from './nodes';
+import type { GameState } from './state';
+import { distanceToRegion } from './world';
+
+const P = balance.paths;
+
+/** Slack for floating-point error when deciding that a snapped point is exactly an endpoint (arc length). */
+const ENDPOINT_EPS = 1e-6;
+
+/** Slack so a path laid exactly at the clearance is not refused for floating-point error. */
+const ROOM_EPS = 1e-6;
+
+const round3 = (v: number) => Math.round(v * 1000) / 1000;
+
+/** The smooth polyline of a path, derived from its control points and cached; never saved. */
+const sampled = new WeakMap<Path, Pt[]>();
+
+export function pathSamples(path: Path): Pt[] {
+  let s = sampled.get(path);
+  if (!s) {
+    s = samplePath(path.points, P.sampleStep);
+    sampled.set(path, s);
+  }
+  return s;
+}
+
+/** Why a path may not pass through (x, y), or null if it may. Stumps never block; they are cleared by `drawPath`. */
+export function blockAt(state: GameState, x: number, y: number): string | null {
+  const half = P.width / 2;
+  const { width, height } = state.map;
+  if (x < 0 || y < 0 || x > width || y > height) return 'Paths must stay on the map';
+  if (distanceToRegion(state.map, 'pond', x, y) < half) return 'Paths cannot go into the pond';
+  // Placement keeps a clearance between a path's edge and a box, so the path must leave the same room.
+  const room = half + balance.placement.pathClearance;
+  for (const b of state.buildings) if (obbPointDistance(b, [x, y]) < room - ROOM_EPS) return 'A building is in the way';
+  for (const plot of state.plots) if (obbPointDistance(plot, [x, y]) < room - ROOM_EPS) return 'A house plot is in the way';
+  for (const n of state.nodes) {
+    if (n.kind !== 'stone' && n.kind !== 'outcrop' && !(n.kind === 'tree' && !isStump(n))) continue;
+    if (Math.hypot(n.x - x, n.y - y) < half + P.nodeRadius) return n.kind === 'tree' ? 'A tree is in the way' : 'A stone is in the way';
+  }
+  return null;
+}
+
+/** The first sample of a polyline a path cannot cross, with the reason; null if the whole line is clear. */
+export function firstBlockedSample(state: GameState, samples: readonly Pt[]): { index: number; reason: string } | null {
+  for (let i = 0; i < samples.length; i++) {
+    const reason = blockAt(state, samples[i][0], samples[i][1]);
+    if (reason) return { index: i, reason };
+  }
+  return null;
+}
+
+/** Tree stumps lying on a path are cleared away. */
+function clearStumps(state: GameState, samples: readonly Pt[]): void {
+  const reach = P.width / 2 + P.nodeRadius;
+  const onPath = (x: number, y: number) =>
+    samples.some((p, i) => {
+      const q = closestOnSegment([x, y], samples[Math.max(0, i - 1)], p);
+      return Math.hypot(q[0] - x, q[1] - y) < reach;
+    });
+  state.nodes = state.nodes.filter((n) => !(n.kind === 'tree' && isStump(n) && onPath(n.x, n.y)));
+}
+
+interface Snap {
+  point: Pt;
+  index: number;
+  /** Set when the point is exactly an endpoint of that path. */
+  endpoint?: 'start' | 'end';
+}
+
+/** The nearest point on any path within the snap radius of `p`, if there is one. */
+function snapTo(paths: readonly Path[], p: Pt): Snap | null {
+  let best: (Snap & { dist: number }) | null = null;
+  paths.forEach((path, index) => {
+    const line = pathSamples(path);
+    const n = nearestOnPolyline(line, p);
+    if (n.dist > P.snapRadius || (best && n.dist >= best.dist)) return;
+    const length = polylineLength(line);
+    const endpoint = n.t < ENDPOINT_EPS ? 'start' : n.t > length - ENDPOINT_EPS ? 'end' : undefined;
+    best = { point: endpoint === 'start' ? path.points[0] : endpoint === 'end' ? path.points[path.points.length - 1] : [round3(n.point[0]), round3(n.point[1])], index, endpoint, dist: n.dist };
+  });
+  return best;
+}
+
+/** Joins a new path onto the path whose endpoint it ends at. Returns whether it did (not if the joined curve would be blocked). */
+function extend(state: GameState, control: Pt[], at: 'first' | 'last', snap: Snap | null, other: Snap | null): boolean {
+  if (!snap?.endpoint || snap.index === other?.index) return false;
+  const target = state.map.paths[snap.index];
+  if (target.points.length + control.length - 1 > P.maxPoints) return false;
+  // Orient the new path so that it begins at the joint, then glue it on at the matching end of the target.
+  const fromJoint = at === 'first' ? control : [...control].reverse();
+  const away = fromJoint.slice(1);
+  const points = snap.endpoint === 'end' ? [...target.points, ...away] : [...away.reverse(), ...target.points];
+  // Joining re-fits the target's old last segment, which can bend into something: draw a separate path then.
+  if (firstBlockedSample(state, samplePath(points, P.sampleStep))) return false;
+  state.map.paths[snap.index] = { ...target, points };
+  return true;
+}
+
+/**
+ * Draws a path through control points (world units), free and instant. Refuses with a reason when the curve
+ * would leave the map; see the freemap plan, section 2.4.
+ */
+export function drawPath(state: GameState, points: readonly Pt[]): string | null {
+  if (points.length < 2) return 'A path needs at least two points';
+  if (points.length > P.maxPoints) return 'That path has too many points';
+  const control: Pt[] = points.map(([x, y]) => [round3(x), round3(y)]);
+  // An end that comes close to another path snaps onto it.
+  const first = snapTo(state.map.paths, control[0]);
+  const last = snapTo(state.map.paths, control[control.length - 1]);
+  if (first) control[0] = first.point;
+  if (last) control[control.length - 1] = last.point;
+  const samples = samplePath(control, P.sampleStep);
+  if (polylineLength(samples) < P.minLength) return 'That path is too short';
+  const blocked = firstBlockedSample(state, samples);
+  if (blocked) return blocked.reason;
+  clearStumps(state, samples);
+  if (extend(state, control, 'first', first, last) || extend(state, control, 'last', last, first)) return null;
+  state.map.paths.push({ id: state.nextId++, points: control, width: P.width });
+  return null;
+}
+
+/** Distance from a point to the nearest path's centre line (Infinity if there is none). */
+export function distanceToPaths(state: Pick<GameState, 'map'>, x: number, y: number): number {
+  let best = Infinity;
+  for (const path of state.map.paths) best = Math.min(best, nearestOnPolyline(pathSamples(path), [x, y]).dist);
+  return best;
+}
+
+const PL = balance.placement;
+
+/** The path (other than the skipped one) nearest a plot's front and within its reach, if any. */
+function servingPath(state: Pick<GameState, 'map'>, plot: Plot, skip: number): Path | undefined {
+  const dirX = -Math.sin(plot.rot);
+  const dirY = Math.cos(plot.rot);
+  const front: Pt = [plot.x - (dirX * plot.h) / 2, plot.y - (dirY * plot.h) / 2];
+  let best: { path: Path; dist: number } | undefined;
+  for (const path of state.map.paths) {
+    if (path.id === skip) continue;
+    const dist = nearestOnPolyline(pathSamples(path), front).dist;
+    if (dist <= path.width / 2 + PL.pathClearance + PL.plot.frontReach && (!best || dist < best.dist)) best = { path, dist };
+  }
+  return best?.path;
+}
+
+/** Whether a building that must stand near a street would still have one (other than the skipped path) in reach. */
+function streetServed(state: Pick<GameState, 'map'>, b: Building, skip: number): boolean {
+  return state.map.paths.some((p) => p.id !== skip && obbPolylineDistance(b, pathSamples(p)) <= PL.reach.street);
+}
+
+/** Takes a path away, unless a house plot or a building that must be near a street needs it. Plots move to the nearest path left. */
+export function removePath(state: GameState, pathId: number): string | null {
+  if (!state.map.paths.some((p) => p.id === pathId)) return 'No such path';
+  const heirs = new Map<Plot, number>();
+  for (const plot of state.plots) {
+    if (plot.pathId !== pathId) continue;
+    const heir = servingPath(state, plot, pathId);
+    if (!heir) return 'A house plot depends on this path';
+    heirs.set(plot, heir.id);
+  }
+  if (state.buildings.some((b) => BUILDING_SPECS[b.kind].rule === 'nearStreet' && !streetServed(state, b, pathId))) {
+    return 'A building that must stand next to a street depends on this path';
+  }
+  for (const [plot, id] of heirs) plot.pathId = id;
+  state.map.paths = state.map.paths.filter((p) => p.id !== pathId);
+  return null;
+}
+
+/** The point at arc length `t` along a polyline (clamped to its ends). */
+export function pointAtLength(line: readonly Pt[], t: number): Pt {
+  if (line.length === 0) return [0, 0];
+  let rest = Math.max(0, t);
+  for (let i = 1; i < line.length; i++) {
+    const a = line[i - 1];
+    const b = line[i];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (rest <= len && len > 0) return [a[0] + ((b[0] - a[0]) * rest) / len, a[1] + ((b[1] - a[1]) * rest) / len];
+    rest -= len;
+  }
+  return [line[line.length - 1][0], line[line.length - 1][1]];
+}

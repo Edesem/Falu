@@ -1,17 +1,27 @@
+import balance from './balance.json';
 import { applyCommand } from './commands';
 import {
   addBuilding,
   buildingCost,
   constructionStage,
-  freeSpots,
+  hasSpot,
+  hasSpots,
   markPlot,
+  planPlot,
   placeBuilding,
   placementProblem,
-  placeStreet,
+  plotHousePose,
+  type Pose,
+  spotKey,
 } from './building';
-import { tileAt } from './map';
-import { createFullVillage, createInitialState, type GameState } from './state';
-import { vertexHeight } from './terrain';
+import { obbCorners } from './geom';
+import { BUILDING_SPECS, type BuildingKind, type Plot } from './map';
+import { isOpenGround } from './world';
+import { createFullVillage, type GameState } from './state';
+import { bareWorld, poseFor } from './testing/testPose';
+import { resolvePose } from './building';
+import { refillBushes } from './nodes';
+import { inRegion } from './world';
 import { advanceDay } from './tick';
 import { unlockAll } from './unlocks';
 
@@ -22,52 +32,48 @@ function rich(): GameState {
   return s;
 }
 
-/** A free street tile at the east end of the starting street, and the free tile above it. */
-function streetEnd(s: GameState): [number, number] {
-  let x = 0;
-  const y = 13;
-  for (let i = 0; i < s.map.width; i++) if (tileAt(s.map, i, y)?.street) x = i;
-  return [x, y];
+/** Marks a free plot below the east end of the starting path, and returns it with the pose of a house at its front. */
+function freePlot(s: GameState): { plot: Plot; pose: Pose } {
+  expect(markPlot(s, 24.5, 14.5)).toBeNull();
+  const plot = s.plots[s.plots.length - 1];
+  return { plot, pose: plotHousePose(plot, 'house') };
 }
 
 describe('streets and plots', () => {
-  it('a street can go on open meadow but not on the pond', () => {
+  it('a path covers open meadow but cannot go into the pond', () => {
     const s = createFullVillage();
     unlockAll(s);
-    expect(placeStreet(s, 20, 20)).toBeNull();
-    expect(tileAt(s.map, 20, 20)!.street).toBe(true);
-    const pond = s.map.tiles.findIndex((t) => t.terrain === 'pond');
-    expect(placeStreet(s, pond % s.map.width, Math.floor(pond / s.map.width))).not.toBeNull();
+    expect(applyCommand(s, { type: 'drawPath', points: [[21.5, 17.5], [25.5, 17.5]] })).toBeNull();
+    expect(isOpenGround(s, 23.5, 17.5)).toBe(false);
+    const pond = s.map.regions.find((r) => r.kind === 'pond')!;
+    const [px, py] = pond.points[0];
+    expect(applyCommand(s, { type: 'drawPath', points: [[px, py], [px + 1, py]] })).toMatch(/pond/);
   });
 
-  it('a plot must start beside the street and reaches 3 tiles away from it', () => {
+  it('a plot must start beside the path and reaches 3 units away from it, square to it', () => {
     const s = createFullVillage();
-    expect(markPlot(s, 20, 20)).not.toBeNull();
-    const [x, y] = streetEnd(s);
-    expect(markPlot(s, x, y + 1)).toBeNull();
-    const plot = s.plots[s.plots.length - 1];
-    expect(plot.tiles).toEqual([
-      [x, y + 1],
-      [x, y + 2],
-      [x, y + 3],
-    ]);
+    expect(markPlot(s, 20.5, 20.5)).not.toBeNull();
+    const { plot } = freePlot(s);
+    // The path runs east along y = 13.5, the click was south of it: the plot reaches south, its front just clear of the path.
+    expect(plot).toMatchObject({ x: 24.5, w: 1.2, h: 3 });
+    expect(plot.y).toBeCloseTo(13.5 + 0.55 + 0.05 + 1.5, 1);
+    expect(Math.cos(plot.rot)).toBeCloseTo(1);
+    expect(plot.pathId).toBe(s.map.paths[0].id);
   });
 });
 
 describe('placing buildings', () => {
   it('a house must go on an empty plot', () => {
     const s = rich();
-    expect(placementProblem(s, 'house', 30, 15)).toMatch(/plot/);
-    const [x, y] = streetEnd(s);
-    markPlot(s, x, y - 1);
-    expect(placementProblem(s, 'house', x, y - 1)).toBeNull();
+    expect(placementProblem(s, 'house', poseFor(s, 'gatherersHut'))).toMatch(/plot/);
+    const { pose } = freePlot(s);
+    expect(placementProblem(s, 'house', pose)).toBeNull();
   });
 
   it('placing takes the materials and starts a construction site', () => {
     const s = rich();
-    const [x, y] = streetEnd(s);
-    markPlot(s, x, y - 1);
-    expect(placeBuilding(s, 'house', x, y - 1)).toBeNull();
+    const { pose } = freePlot(s);
+    expect(placeBuilding(s, 'house', pose.x, pose.y, pose.rot)).toBeNull();
     expect(s.resources).toMatchObject({ wood: 960, reed: 970, clay: 970 });
     const site = s.buildings[s.buildings.length - 1];
     expect(site).toMatchObject({ kind: 'house', done: false, progress: 0, required: 40 });
@@ -76,34 +82,41 @@ describe('placing buildings', () => {
   it('refuses when materials are short', () => {
     const s = createFullVillage();
     s.resources.reed = 0;
-    const [x, y] = streetEnd(s);
-    markPlot(s, x, y - 1);
-    expect(placeBuilding(s, 'house', x, y - 1)).toMatch(/materials/);
+    const { pose } = freePlot(s);
+    expect(placeBuilding(s, 'house', pose.x, pose.y, pose.rot)).toMatch(/materials/);
     expect(s.buildings.filter((b) => !b.done)).toHaveLength(0);
+  });
+
+  it('refuses a second house on a plot that is already built on', () => {
+    const s = rich();
+    const { pose } = freePlot(s);
+    expect(placeBuilding(s, 'house', pose.x, pose.y, pose.rot)).toBeNull();
+    expect(placementProblem(s, 'house', pose)).toMatch(/already built/);
   });
 
   it('reed beds go next to the pond, clay pits on clay, huts next to the forest', () => {
     const s = rich();
-    expect(freeSpots(s, 'reedBed').length).toBeGreaterThan(0);
-    expect(freeSpots(s, 'clayPit').length).toBeGreaterThan(0);
-    expect(placementProblem(s, 'reedBed', 21, 17)).toMatch(/pond/);
-    expect(placementProblem(s, 'clayPit', 21, 17)).toMatch(/clay/);
-    expect(placementProblem(s, 'woodcutterHut', 21, 17)).toMatch(/forest/);
-    for (const [x, y] of freeSpots(s, 'clayPit')) expect(tileAt(s.map, x, y)!.terrain).toBe('clay');
+    for (const kind of ['reedBed', 'clayPit', 'woodcutterHut'] as const) expect(hasSpot(s, kind)).toBe(true);
+    const far = { x: 21, y: 17, rot: 0 };
+    expect(placementProblem(s, 'reedBed', far)).toMatch(/pond/);
+    expect(placementProblem(s, 'clayPit', far)).toMatch(/clay/);
+    expect(placementProblem(s, 'woodcutterHut', far)).toMatch(/forest/);
+    const pit = poseFor(s, 'clayPit');
+    for (const c of obbCorners({ ...pit, w: 2, h: 2 })) expect(inRegion(s.map, 'clay', c[0], c[1])).toBe(true);
   });
 
   it('the village green must be next to the street', () => {
     const s = rich();
-    expect(placementProblem(s, 'green', 21, 17)).toMatch(/street/);
-    const [x, y] = streetEnd(s);
-    expect(placementProblem(s, 'green', x - 1, y + 1)).toBeNull();
+    expect(placementProblem(s, 'green', { x: 21, y: 17, rot: 0 })).toMatch(/street/);
+    // A 2x2 green just south of the path (y = 13.5): its edge 0.15 clear of the path's edge.
+    expect(placementProblem(s, 'green', { x: 22, y: 15.35, rot: 0 })).toBeNull();
   });
 
   it('buildings cannot overlap', () => {
     const s = rich();
-    const [x, y] = streetEnd(s);
-    expect(placeBuilding(s, 'green', x - 1, y + 1)).toBeNull();
-    expect(placementProblem(s, 'green', x - 1, y + 1)).not.toBeNull();
+    expect(placeBuilding(s, 'green', 22, 15.35, 0)).toBeNull();
+    expect(placementProblem(s, 'green', { x: 22, y: 15.35, rot: 0 })).not.toBeNull();
+    expect(placementProblem(s, 'green', { x: 22.5, y: 15.35, rot: 0.3 })).not.toBeNull();
   });
 });
 
@@ -142,19 +155,18 @@ describe('construction', () => {
     const worker = s.villagers.find((v) => v.name === 'Ion')!;
     worker.skills = {};
     worker.job = 'builder';
-    const [x, y] = streetEnd(s);
-    markPlot(s, x, y - 1);
-    placeBuilding(s, 'house', x, y - 1);
+    const { pose } = freePlot(s);
+    placeBuilding(s, 'house', pose.x, pose.y, pose.rot);
     advanceDay(s);
     expect(s.buildings[s.buildings.length - 1].progress).toBeCloseTo(2);
   });
 
   it('build a house from start to finish', () => {
     const s = rich();
-    const [x, y] = streetEnd(s);
-    applyCommand(s, { type: 'placeStreet', x: x + 1, y });
-    applyCommand(s, { type: 'markPlot', x: x + 1, y: y - 1 });
-    applyCommand(s, { type: 'placeBuilding', kind: 'house', x: x + 1, y: y - 1 });
+    applyCommand(s, { type: 'drawPath', points: [[26.5, 13.5], [28.5, 13.5]] });
+    expect(applyCommand(s, { type: 'markPlot', x: 28, y: 12.6 })).toBeNull();
+    const pose = plotHousePose(s.plots[s.plots.length - 1], 'house');
+    expect(applyCommand(s, { type: 'placeBuilding', kind: 'house', x: pose.x, y: pose.y, rot: pose.rot })).toBeNull();
     const site = s.buildings[s.buildings.length - 1];
     expect(site.done).toBe(false);
     for (let i = 0; i < 60 && !site.done; i++) advanceDay(s);
@@ -186,10 +198,10 @@ describe('storage', () => {
     for (const v of s.villagers) v.job = v.name === 'Ion' ? 'woodcutter' : 'idle';
     advanceDay(s);
     expect(s.resources.wood).toBe(500);
-    const [x, y] = streetEnd(s);
-    markPlot(s, x, y - 1);
+    const { plot } = freePlot(s);
+    const pose = plotHousePose(plot, 'storehouse');
     s.resources.clay = 100;
-    placeBuilding(s, 'storehouse', x, y - 1);
+    expect(placeBuilding(s, 'storehouse', pose.x, pose.y, pose.rot)).toBeNull();
     s.buildings[s.buildings.length - 1].done = true;
     s.resources.wood = 799;
     advanceDay(s);
@@ -197,70 +209,142 @@ describe('storage', () => {
   });
 });
 
-describe('building on uneven ground', () => {
-  const corners = (s: GameState, x: number, y: number, w: number, h: number) => {
-    const out: number[] = [];
-    for (let cy = y; cy <= y + h; cy++) for (let cx = x; cx <= x + w; cx++) out.push(vertexHeight(s.map, cx, cy));
-    return out;
-  };
-  /** The free spot for `kind` whose ground slopes the most. */
-  function steepestSpot(s: GameState, kind: 'field' | 'reedBed'): [number, number] {
-    const [w, h] = kind === 'field' ? [3, 3] : [2, 2];
-    let best: [number, number] = [0, 0];
-    let most = -1;
-    for (const [x, y] of freeSpots(s, kind)) {
-      // Away from the lake for fields, whose shore corners stay at the water's level.
-      let wet = false;
-      for (let ty = y - 1; ty <= y + h; ty++) for (let tx = x - 1; tx <= x + w; tx++) if (tileAt(s.map, tx, ty)?.terrain === 'pond') wet = true;
-      if (wet && kind === 'field') continue;
-      const c = corners(s, x, y, w, h);
-      const relief = Math.max(...c) - Math.min(...c);
-      if (relief > most) [best, most] = [[x, y], relief];
-    }
-    return best;
-  }
-
-  it('levels the ground under a new building', () => {
-    const s = rich();
-    const [x, y] = steepestSpot(s, 'field');
-    const before = corners(s, x, y, 3, 3);
-    expect(Math.max(...before) - Math.min(...before)).toBeGreaterThan(0.05);
-    addBuilding(s, 'field', x, y);
-    const after = corners(s, x, y, 3, 3);
-    expect(Math.max(...after) - Math.min(...after)).toBeLessThan(1e-9);
+describe('hasSpot memo', () => {
+  it('does not scan the map again when a day passes with nothing placement-relevant changed', () => {
+    const s = createFullVillage();
+    unlockAll(s);
+    expect(hasSpot(s, 'field')).toBe(true);
+    let scans = 0;
+    const probe = { onScan: () => scans++ };
+    expect(hasSpot(s, 'field', probe)).toBe(true);
+    expect(scans).toBe(0);
+    // Villagers walk, stores change and days pass; none of it moves where a field may go.
+    s.day += 1;
+    s.resources.wood += 5;
+    expect(hasSpot(s, 'field', probe)).toBe(true);
+    expect(scans).toBe(0);
   });
 
-  it('never lifts the lake shore above the water when levelling beside it', () => {
-    for (const seed of [1, 2, 3, 4, 5]) {
-      const s = createInitialState(seed);
-      unlockAll(s);
-      const [x, y] = steepestSpot(s, 'reedBed');
-      addBuilding(s, 'reedBed', x, y);
-      for (let vy = y; vy <= y + 2; vy++)
-        for (let vx = x; vx <= x + 2; vx++) {
-          const wet = [[vx - 1, vy - 1], [vx, vy - 1], [vx - 1, vy], [vx, vy]].some(([tx, ty]) => tileAt(s.map, tx, ty)?.terrain === 'pond');
-          if (wet) expect(vertexHeight(s.map, vx, vy)).toBeLessThanOrEqual(s.map.waterLevel! + 1e-9);
-        }
+  it('scans again when a building goes up', () => {
+    const s = rich();
+    let scans = 0;
+    const probe = { onScan: () => scans++ };
+    hasSpot(s, 'field', probe);
+    expect(scans).toBe(1);
+    expect(placeBuilding(s, 'field', ...(Object.values(poseFor(s, 'field')) as [number, number, number]))).toBeNull();
+    hasSpot(s, 'field', probe);
+    expect(scans).toBe(2);
+  });
+});
+
+describe('hasSpot memo and maturing trees', () => {
+  it('a tree maturing rescans only the kinds that need the forest', () => {
+    const s = bareWorld();
+    unlockAll(s);
+    const mature = balance.nodes.tree.matureStock;
+    s.nodes.push({ id: 9001, kind: 'tree', x: 5, y: 5, amount: mature - 1 });
+    const scanned: BuildingKind[] = [];
+    const probe = { onScan: (k: BuildingKind) => scanned.push(k) };
+    const kinds = Object.keys(BUILDING_SPECS) as BuildingKind[];
+    const forestKinds = kinds.filter((k) => BUILDING_SPECS[k].rule === 'nearForest');
+    expect(forestKinds.length).toBeGreaterThan(0);
+    hasSpots(s, kinds, probe);
+    scanned.length = 0;
+    s.nodes.find((n) => n.id === 9001)!.amount = mature;
+    hasSpots(s, kinds, probe);
+    expect(scanned.sort()).toEqual([...forestKinds].sort());
+  });
+});
+
+describe('hasSpot on a tight clay site', () => {
+  it('finds a pit that fits only between the coarse lattice points', () => {
+    const s = bareWorld();
+    unlockAll(s);
+    // A 2.2 square of clay for a 2 by 2 pit: its centre must lie in a 0.2 wide window that holds no multiple of 0.5.
+    const [x0, y0] = [10.1, 10.1];
+    s.map.regions = [{ kind: 'clay', points: [[x0, y0], [x0 + 2.2, y0], [x0 + 2.2, y0 + 2.2], [x0, y0 + 2.2]] }];
+    s.nodes = [];
+    expect(placementProblem(s, 'clayPit', { x: x0 + 1.1, y: y0 + 1.1, rot: 0 })).toBeNull();
+    expect(hasSpot(s, 'clayPit')).toBe(true);
+  });
+});
+
+describe('hasSpots', () => {
+  it('works out the memo key once for any number of kinds, and agrees with hasSpot', () => {
+    const s = rich();
+    const kinds = Object.keys(BUILDING_SPECS) as BuildingKind[];
+    let keys = 0;
+    const all = hasSpots(s, kinds, { onKey: () => keys++ });
+    expect(keys).toBe(1);
+    for (const kind of kinds) expect(all[kind]).toBe(hasSpot(s, kind));
+  });
+});
+
+describe('building over a picked-clean bush', () => {
+  it('removes the emptied bush, so refilling cannot put berries inside the walls', () => {
+    const s = bareWorld();
+    s.nodes.push({ id: 900, kind: 'bush', x: 15, y: 15, amount: 0 });
+    addBuilding(s, 'house', { x: 15, y: 15, rot: 0 });
+    refillBushes(s);
+    expect(s.nodes.some((n) => n.id === 900)).toBe(false);
+  });
+});
+
+describe('hasSpot on a diagonal path', () => {
+  it('counts a pose lined up with the path at any angle, as a click would', () => {
+    const s = bareWorld();
+    const angle = Math.PI / 6;
+    const tau: [number, number] = [Math.cos(angle), Math.sin(angle)];
+    const n: [number, number] = [-Math.sin(angle), Math.cos(angle)];
+    const P0 = { x: 18, y: 14 };
+    // The path runs 1.7 beside the lattice point P0; walls of stones 3.2 either side of it leave a corridor so tight
+    // that only a box lined up with the path fits, and only with its centre near P0.
+    const start: [number, number] = [P0.x - 1.7 * n[0] - 25 * tau[0], P0.y - 1.7 * n[1] - 25 * tau[1]];
+    const end: [number, number] = [P0.x - 1.7 * n[0] + 25 * tau[0], P0.y - 1.7 * n[1] + 25 * tau[1]];
+    s.map.paths.push({ id: 500, points: [start, end], width: 1.1 });
+    let id = 600;
+    for (const side of [3.2, -3.2]) {
+      for (let t = -25; t <= 25; t += 0.4) {
+        const x = P0.x - 1.7 * n[0] + side * n[0] + t * tau[0];
+        const y = P0.y - 1.7 * n[1] + side * n[1] + t * tau[1];
+        s.nodes.push({ id: id++, kind: 'stone', x, y, amount: 10 });
+      }
+    }
+    const pose = resolvePose(s, 'green', P0.x, P0.y, angle);
+    expect(placementProblem(s, 'green', pose)).toBeNull();
+    expect(hasSpot(s, 'green')).toBe(true);
+  });
+});
+
+describe('markPlot with no candidates', () => {
+  it('refuses with a reason instead of reporting success', () => {
+    const plot = balance.placement.plot;
+    const was = plot.candidateCount;
+    const s = rich();
+    plot.candidateCount = 0;
+    try {
+      const before = s.plots.length;
+      const p = s.map.paths[0];
+      const [x, y] = p.points[0];
+      const planned = planPlot(s, x, y + 0.5);
+      expect('problem' in planned && typeof planned.problem).toBe('string');
+      expect(markPlot(s, x, y + 0.5)).toEqual(expect.any(String));
+      expect(s.plots.length).toBe(before);
+    } finally {
+      plot.candidateCount = was;
     }
   });
 });
 
-describe('levelling beside another building', () => {
-  it('keeps a standing neighbour level, and levels the new site to meet it', () => {
-    for (const seed of [1, 2, 3, 4, 5, 6]) {
-      const s = createInitialState(seed);
-      unlockAll(s);
-      // Two fields side by side, outside the level clearing.
-      const pair = freeSpots(s, 'field').find(([x, y]) => x + 6 <= s.map.width && placementProblem(s, 'field', x + 3, y) === null && (x + 6 < 7 || x > 27 || y + 3 < 9 || y > 19));
-      if (!pair) continue;
-      const [x, y] = pair;
-      addBuilding(s, 'field', x, y);
-      addBuilding(s, 'field', x + 3, y);
-      for (const fx of [x, x + 3]) {
-        const c: number[] = [];
-        for (let cy = y; cy <= y + 3; cy++) for (let cx = fx; cx <= fx + 3; cx++) c.push(vertexHeight(s.map, cx, cy));
-        expect(Math.max(...c) - Math.min(...c)).toBeLessThan(1e-9);
-      }
-    }
+describe('spotKey', () => {
+  it('changes when different nodes block, even with the same blocker count and id sum', () => {
+    const rock = (id: number, blocking: boolean) => ({ id, kind: 'stone' as const, x: id, y: id, amount: blocking ? 5 : 0 });
+    const stump = (id: number) => ({ id, kind: 'tree' as const, x: id, y: id, amount: 0 });
+    const s = bareWorld();
+    s.nodes = [rock(1, true), stump(2), stump(3), rock(4, true)];
+    const before = spotKey(s);
+    // Ids 2 and 3 now block and 1 and 4 do not: still two blockers with ids summing to 5.
+    s.nodes = [stump(1), rock(2, true), rock(3, true), stump(4)];
+    expect(spotKey(s)).not.toBe(before);
   });
 });

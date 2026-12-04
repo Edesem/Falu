@@ -1,11 +1,36 @@
 import balance from './balance.json';
 import start from './start.json';
-import { NEIGHBOURS, SHUTTER_COLOURS, type HouseOptions } from './map';
+import { obbCorners, obbOverlap, obbPolylineDistance, type Obb } from './geom';
+import { SHUTTER_COLOURS, type HouseOptions } from './map';
+import { plotCandidates } from './building';
 import { createRng } from './rng';
+import { polylineLength, samplePath, type Pt } from './spline';
+import { pointAtLength } from './paths';
 
-export type Cell = [number, number];
+/** Plots in a new village keep `fenceGap` of room between them, so each has its fence; the planner relaxes the candidate spacing no lower than `minCandidateSpacing`. */
+const { fenceGap: FENCE_GAP, minCandidateSpacing: MIN_SPACING } = balance.placement.plot;
 
-/** A rectangle of tiles. */
+/** Every place a plot could stand beside the path: square to it, `spacing` apart along it, on either side. */
+function plotsAlong(line: Pt[], total: number, spacing: number, need: number): PlotSpec[] {
+  const candidates: PlotSpec[] = [];
+  for (let s = spacing / 2; s <= total - spacing / 2 + 1e-9; s += spacing) {
+    const [px, py] = pointAtLength(line, s);
+    const ahead = pointAtLength(line, s + 0.1);
+    const behind = pointAtLength(line, s - 0.1);
+    const len = Math.hypot(ahead[0] - behind[0], ahead[1] - behind[1]) || 1;
+    const tangent: Pt = [(ahead[0] - behind[0]) / len, (ahead[1] - behind[1]) / len];
+    for (const side of [1, -1] as const) {
+      for (const plot of plotCandidates([px, py], tangent, side, balance.paths.width)) {
+        if (obbPolylineDistance(plot, line) < need - 1e-6) continue;
+        candidates.push(plot);
+        break;
+      }
+    }
+  }
+  return candidates;
+}
+
+/** A rectangle in world units. */
 export interface Rect {
   x: number;
   y: number;
@@ -13,14 +38,17 @@ export interface Rect {
   h: number;
 }
 
-/** Where a new game's village goes: its street, the family's plot, the empty plots and the clearing around them. */
+/** An oriented house plot as the plan lays it out. */
+export type PlotSpec = Obb;
+
+/** Where a new game's village goes: its path, the family's plot, the empty plots and the clearing around them. */
 export interface VillagePlan {
-  /** Street tiles, in order along the street. */
-  street: Cell[];
-  /** The front tile of the family's plot, where its house stands. */
-  home: Cell;
-  /** Front tiles of the empty plots waiting for newcomers. */
-  emptyPlots: Cell[];
+  /** Control points of the village path, in order along it (world units). */
+  path: [number, number][];
+  /** The family's plot, where its house stands. */
+  home: PlotSpec;
+  /** The empty plots waiting for newcomers. */
+  emptyPlots: PlotSpec[];
   /** The level, open ground the village sits in. */
   clearing: Rect;
   /** How the family's house is built. */
@@ -28,77 +56,83 @@ export interface VillagePlan {
 }
 
 const P = start.plan;
-const DEPTH = balance.map.plotDepth;
-const key = ([x, y]: Cell) => `${x},${y}`;
+const round3 = (v: number) => Math.round(v * 1000) / 1000;
 
 /**
- * Plans the starting village from the seed alone: a street running any of four ways, sometimes with a bend,
- * the family's plot and a few empty plots beside it on either side, all placed somewhere on the map.
+ * Plans the starting village from the seed alone: a gently curved path running any of four ways, sometimes bending
+ * further, the family's plot and a few empty plots beside it on either side, all placed somewhere on the map.
+ * Plots stand along the path at even arc lengths, on both sides, square to it.
  */
 export function planVillage(seed: number, W: number, H: number): VillagePlan {
   const rng = createRng(seed ^ 0x7a11a6e);
   const between = ([lo, hi]: number[]) => lo + Math.floor(rng() * (hi - lo + 1));
+  const range = ([lo, hi]: number[]) => lo + rng() * (hi - lo);
 
-  // The street in its own frame: east from the origin, then perhaps a turn north or south.
+  // The path in its own frame: east along the middle of a row of unit squares, wandering a little, perhaps drifting north or south.
   const length = between(P.streetLength);
+  const count = between(P.pathPoints);
   const bend = rng() < P.bendChance;
-  const first = bend ? between([3, length - 2]) : length;
   const turn = rng() < 0.5 ? 1 : -1;
-  const street: { at: Cell; dir: Cell }[] = [];
-  for (let i = 0; i < first; i++) street.push({ at: [i, 0], dir: [1, 0] });
-  for (let j = 1; j <= length - first; j++) street.push({ at: [first - 1, turn * j], dir: [0, turn] });
-  const onStreet = new Set(street.map((s) => key(s.at)));
-  const streetNeighbours = ([x, y]: Cell) => NEIGHBOURS.filter(([dx, dy]) => onStreet.has(key([x + dx, y + dy]))).length;
+  const drift = range(P.bendDrift);
+  const local: Pt[] = Array.from({ length: count }, (_, i) => {
+    const along = i / (count - 1);
+    const wobble = i === 0 ? 0 : (rng() - 0.5) * P.pathWobble;
+    return [0.5 + (length - 1) * along, 0.5 + wobble + (bend ? turn * drift * Math.max(0, along - 0.4) / 0.6 : 0)];
+  });
 
-  // Every place a plot could reach away from the street: only its front touches the street, and only one street tile.
-  const candidates: Cell[][] = [];
-  for (const { at, dir } of street)
-    for (const side of [1, -1]) {
-      const n: Cell = [-dir[1] * side, dir[0] * side];
-      const cells = Array.from({ length: DEPTH }, (_, k): Cell => [at[0] + n[0] * (k + 1), at[1] + n[1] * (k + 1)]);
-      if (cells.every((c, k) => !onStreet.has(key(c)) && streetNeighbours(c) === (k === 0 ? 1 : 0))) candidates.push(cells);
-    }
+  // Turn the whole village one of four ways (a quarter turn of the plane, then back onto whole units).
+  const quarter = Math.floor(rng() * 4);
+  const turned: Pt[] = local.map(([x, y]) => [[x, y], [-y, x], [-x, -y], [y, -x]][quarter] as Pt);
+  const dx = -Math.floor(Math.min(...turned.map((p) => p[0])) - 1);
+  const dy = -Math.floor(Math.min(...turned.map((p) => p[1])) - 1);
+  const path: Pt[] = turned.map(([x, y]) => [round3(x + dx), round3(y + dy)]);
+  const line = samplePath(path, balance.paths.sampleStep);
+  const total = polylineLength(line);
 
-  // The family's plot anywhere along the street, then empty plots near it, a gap apart so each keeps its fence.
-  const taken = new Set<string>();
-  const fits = (cells: Cell[]) =>
-    cells.every(([x, y]) => !taken.has(key([x, y])) && NEIGHBOURS.every(([dx, dy]) => !taken.has(key([x + dx, y + dy]))));
-  const take = (cells: Cell[]) => cells.forEach((c) => taken.add(key(c)));
+  // Every place a plot could stand beside the path: square to it, a fixed spacing apart along it, on either side.
+  const need = balance.paths.width / 2 + balance.placement.pathClearance;
+  // Where the usual spacing leaves nothing (a very short path), the spacing is halved until something fits.
+  let candidates: PlotSpec[] = [];
+  for (let spacing = balance.placement.plot.spacing; candidates.length === 0 && spacing >= MIN_SPACING; spacing /= 2) {
+    candidates = plotsAlong(line, total, spacing, need);
+  }
+  if (candidates.length === 0) throw new Error(`Village plan: no plot fits beside a path ${total.toFixed(1)} units long`);
+
+  // The family's plot anywhere along the path, then empty plots near it, a gap apart so each keeps its fence.
+  const taken: PlotSpec[] = [];
+  const fits = (o: PlotSpec) => taken.every((t) => !obbOverlap(o, t, FENCE_GAP));
   const home = candidates[Math.floor(rng() * candidates.length)];
-  take(home);
+  taken.push(home);
   const wanted = between(P.emptyPlots);
   const order = candidates
-    .map((cells) => ({ cells, d: Math.hypot(cells[0][0] - home[0][0], cells[0][1] - home[0][1]) + rng() * 3 }))
+    .map((o) => ({ o, d: Math.hypot(o.x - home.x, o.y - home.y) + rng() * 3 }))
     .sort((a, b) => a.d - b.d);
-  const empty: Cell[][] = [];
-  for (const { cells } of order) {
+  const empty: PlotSpec[] = [];
+  for (const { o } of order) {
     if (empty.length >= wanted) break;
-    if (!fits(cells)) continue;
-    take(cells);
-    empty.push(cells);
+    if (o === home || !fits(o)) continue;
+    taken.push(o);
+    empty.push(o);
   }
 
-  // Turn the whole village one of four ways, then set it down somewhere on the map.
-  const quarter = Math.floor(rng() * 4);
-  const rotate = ([x, y]: Cell): Cell => [[x, y], [-y, x], [-x, -y], [y, -x]][quarter] as Cell;
-  const all = [...street.map((s) => s.at), ...home, ...empty.flat()].map(rotate);
-  const xs = all.map((c) => c[0]);
-  const ys = all.map((c) => c[1]);
+  // Set the village down somewhere on the map, moved by whole units so the shapes stay exactly the same.
+  const corners = [...taken.flatMap((o) => obbCorners(o)), ...line];
+  const minX = Math.min(...corners.map((c) => c[0]));
+  const minY = Math.min(...corners.map((c) => c[1]));
   const pad = P.clearingPad;
-  const w = Math.max(...xs) - Math.min(...xs) + 1 + pad * 2;
-  const h = Math.max(...ys) - Math.min(...ys) + 1 + pad * 2;
+  const w = Math.ceil(Math.max(...corners.map((c) => c[0]))) - Math.floor(minX) + pad * 2;
+  const h = Math.ceil(Math.max(...corners.map((c) => c[1]))) - Math.floor(minY) + pad * 2;
   const m = P.edgeMargin;
   const cx = m + Math.floor(rng() * Math.max(1, W - 2 * m - w + 1));
   const cy = m + Math.floor(rng() * Math.max(1, H - 2 * m - h + 1));
-  const shift = (c: Cell): Cell => {
-    const [x, y] = rotate(c);
-    return [x - Math.min(...xs) + pad + cx, y - Math.min(...ys) + pad + cy];
-  };
+  const ox = pad + cx - Math.floor(minX);
+  const oy = pad + cy - Math.floor(minY);
+  const shift = (o: PlotSpec): PlotSpec => ({ ...o, x: round3(o.x + ox), y: round3(o.y + oy) });
 
   return {
-    street: street.map((s) => shift(s.at)),
-    home: shift(home[0]),
-    emptyPlots: empty.map((cells) => shift(cells[0])),
+    path: path.map(([x, y]) => [round3(x + ox), round3(y + oy)]),
+    home: shift(home),
+    emptyPlots: empty.map(shift),
     clearing: { x: cx, y: cy, w, h },
     house: {
       size: 'small',

@@ -37,18 +37,18 @@ describe('what a click picks', () => {
     const picked = pick(
       () => [],
       () => raycaster.intersectObject(trees.group, true),
-      (hit) => trees.treeNodeAt(s, hit),
+      (hit) => trees.treeNodeAt(hit),
     );
     expect(s.nodes.find((n) => n.id === picked?.nodeId)?.kind).toBe('tree');
   });
 
   it('picks a villager standing under a tree crown, not the tree in front of them', () => {
-    const { s, trees, at, raycaster } = forestTree();
+    const { trees, at, raycaster } = forestTree();
     const villager = villagerAt(at, 77);
     const picked = pick(
       () => raycaster.intersectObject(villager, true),
       () => raycaster.intersectObject(trees.group, true),
-      (hit) => trees.treeNodeAt(s, hit),
+      (hit) => trees.treeNodeAt(hit),
     );
     expect(picked).toEqual({ villagerId: 77, buildingId: undefined, nodeId: undefined });
   });

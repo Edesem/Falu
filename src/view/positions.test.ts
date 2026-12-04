@@ -1,8 +1,11 @@
+import { pointInObb } from '../sim/geom';
+import { addBuilding, buildingObb } from '../sim/building';
 import balance from '../sim/balance.json';
 import { calendarOf } from '../sim/calendar';
+import { distanceToRegion, inRegion } from '../sim/world';
 import { createFullVillage } from '../sim/state';
 import { DAY_START_HOUR } from './daylight';
-import { homeOf, workplaceOf, villagerPosition } from './positions';
+import { homeOf, workplaceOf, villagerPosition, yardOf, yardPoint } from './positions';
 
 describe('villager positions', () => {
   const s = createFullVillage();
@@ -11,12 +14,12 @@ describe('villager positions', () => {
 
   it('home is the family house', () => {
     const house = s.buildings.find((b) => b.kind === 'house' && b.familyId === farmer.familyId)!;
-    expect(homeOf(s, farmer)).toEqual([house.x + 0.5, house.y + 0.5]);
+    expect(homeOf(s, farmer)).toEqual([house.x, house.y]);
   });
 
   it('a farmer works at a field', () => {
     const [x, y] = workplaceOf(s, farmer);
-    const field = s.buildings.find((b) => b.kind === 'field' && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
+    const field = s.buildings.find((b) => b.kind === 'field' && pointInObb([x, y], b));
     expect(field).toBeDefined();
   });
 
@@ -59,13 +62,96 @@ describe('villager positions', () => {
     const g = createFullVillage();
     const who = g.villagers.find((v) => v.age >= 20)!;
     const home = homeOf(g, who);
-    g.nodes = [{ id: 1, kind: 'tree', x: Math.floor(home[0]) + 6, y: Math.floor(home[1]), amount: 100 }];
+    g.nodes = [{ id: 1, kind: 'tree', x: Math.floor(home[0]) + 6.3, y: Math.floor(home[1]) + 0.7, amount: 100 }];
     who.job = 'idle';
     who.task = { type: 'gather', nodeId: 1, kind: 'tree', x: g.nodes[0].x, y: g.nodes[0].y, trip: 0, previousJob: 'idle' };
-    const at = [g.nodes[0].x + 0.5, g.nodes[0].y + 0.5];
+    const at = [g.nodes[0].x, g.nodes[0].y];
     expect(villagerPosition(g, who, 0)).toEqual(home);
     const seen = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6].map((f) => villagerPosition(g, who, f));
     expect(seen.some((p) => p[0] === at[0] && p[1] === at[1])).toBe(true); // working at the node
     expect(seen[0][0]).toBeGreaterThan(home[0]); // on the way out
+  });
+});
+
+describe('fishers', () => {
+  it('stand on the bank, close to the lake polygon, never in the water', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const s = createFullVillage(seed);
+      s.day = 0;
+      const people = s.villagers.slice(0, 4);
+      people.forEach((v) => (v.job = 'fisher'));
+      for (const v of people) {
+        const [x, y] = workplaceOf(s, v);
+        expect(inRegion(s.map, 'pond', x, y)).toBe(false);
+        expect(distanceToRegion(s.map, 'pond', x, y)).toBeLessThan(0.6);
+      }
+    }
+  });
+});
+
+describe('standing places in a turned building', () => {
+  const turns = [0.6, Math.PI / 2 + 0.3, -2.2];
+
+  it('builders stand inside the rotated box of the site, each in their own spot', () => {
+    for (const rot of turns) {
+      const s = createFullVillage();
+      const site = addBuilding(s, 'field', { x: 20.3, y: 21.1, rot });
+      const crew = s.villagers.filter((v) => v.age >= 16).slice(0, 5);
+      crew.forEach((v) => (v.job = 'builder'));
+      const spots = crew.map((v) => workplaceOf(s, v));
+      for (const [x, y] of spots) expect(pointInObb([x, y], buildingObb(site))).toBe(true);
+      expect(new Set(spots.map((p) => p.join(','))).size).toBe(crew.length);
+    }
+  });
+
+  it('a villager ordered to build stands inside the rotated site', () => {
+    const s = createFullVillage();
+    const site = addBuilding(s, 'field', { x: 20.3, y: 21.1, rot: 0.6 });
+    for (const v of s.villagers.slice(0, 8)) {
+      v.task = { type: 'build', buildingId: site.id } as never;
+      const [x, y] = villagerPosition(s, v, 0.3);
+      expect(pointInObb([x, y], buildingObb(site))).toBe(true);
+    }
+  });
+
+  it('farmers work inside a turned field', () => {
+    const s = createFullVillage();
+    const field = s.buildings.find((b) => b.kind === 'field')!;
+    field.rot = 1.1;
+    const [x, y] = workplaceOf(s, s.villagers.find((v) => v.job === 'farmer')!);
+    expect(pointInObb([x, y], buildingObb(field))).toBe(true);
+  });
+
+  it('the yard beside a turned house lies in its box and turns with it', () => {
+    const s = createFullVillage();
+    const house = s.buildings.find((b) => b.kind === 'house')!;
+    house.rot = 0.9;
+    const [x, y] = yardPoint(house);
+    expect(pointInObb([x, y], buildingObb(house))).toBe(true);
+    house.rot = 0.9 + Math.PI;
+    const [ox, oy] = yardPoint(house);
+    expect(ox - house.x).toBeCloseTo(-(x - house.x));
+    expect(oy - house.y).toBeCloseTo(-(y - house.y));
+  });
+
+  it("a villager's yard is the yard of their own family's house, found by family and not by coordinates", () => {
+    const s = createFullVillage();
+    const farmer = s.villagers.find((v) => v.job === 'farmer')!;
+    const house = s.buildings.find((b) => b.kind === 'house' && b.familyId === farmer.familyId)!;
+    house.rot = 0.7;
+    expect(yardOf(s, farmer)).toEqual(yardPoint(house));
+    // A house a hair off its recorded spot is still found.
+    house.x += 1e-9;
+    expect(yardOf(s, farmer)).toEqual(yardPoint(house));
+    // Without a house of its own a family stands at the village centre.
+    s.buildings = s.buildings.filter((b) => b !== house);
+    expect(yardOf(s, farmer)).toEqual(homeOf(s, farmer));
+  });
+
+  it('at night a villager stands in the yard when the view asks for it', () => {
+    const s = createFullVillage();
+    const farmer = s.villagers.find((v) => v.job === 'farmer')!;
+    expect(villagerPosition(s, farmer, 1, true)).toEqual(yardOf(s, farmer));
+    expect(villagerPosition(s, farmer, 1)).toEqual(homeOf(s, farmer));
   });
 });

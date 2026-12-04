@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { constructionStage } from '../sim/building';
 import type { Season } from '../sim/calendar';
-import { NEIGHBOURS, tileAt, type Building } from '../sim/map';
+import { fenceEdges } from './fences';
+import type { Building } from '../sim/map';
 import type { GameState } from '../sim/state';
 import { field } from './crops';
 import { box, cyl, geo, mat, part } from './materials';
@@ -21,22 +22,6 @@ export interface BuildingLook {
   familyColor?: string;
   inhabited: boolean;
   festive: boolean;
-}
-
-/** Which way a building faces: local -z points to the street. */
-export function facing(s: GameState, b: Building): number {
-  const t = tileAt(s.map, b.x, b.y);
-  const plot = t?.plotId !== undefined ? s.plots.find((p) => p.id === t.plotId) : undefined;
-  if (plot && plot.tiles.length > 1) {
-    const dx = plot.tiles[1][0] - plot.tiles[0][0];
-    const dy = plot.tiles[1][1] - plot.tiles[0][1];
-    return Math.atan2(dx, dy);
-  }
-  for (const [dx, dy] of NEIGHBOURS)
-    for (let i = 0; i < b.w; i++)
-      if (tileAt(s.map, b.x + dx + i, b.y + dy)?.street || tileAt(s.map, b.x + dx, b.y + dy + i)?.street)
-        return Math.atan2(-dx, -dy);
-  return 0;
 }
 
 /** A '#rrggbb' colour made lighter (k > 1) or darker (k < 1). */
@@ -467,7 +452,9 @@ export function buildingKey(b: Building, look: BuildingLook): string {
 export function buildingModel(s: GameState, b: Building, look: BuildingLook): THREE.Group {
   const g = new THREE.Group();
   // Builders level the ground under the footprint, so the building stands at its centre's height.
-  g.position.set(b.x + b.w / 2, terrainHeight(s.map, b.x + b.w / 2, b.y + b.h / 2), b.y + b.h / 2);
+  g.position.set(b.x, terrainHeight(s.map, b.x, b.y), b.y);
+  // The sim's rotation runs from x towards y (clockwise on the map); three.js turns about y the other way round.
+  g.rotation.y = -b.rot;
   g.userData = { buildingId: b.id };
   const fill = b.done ? 1 : Math.min(1, b.progress / b.required);
   const patch = b.kind === 'field' || b.kind === 'reedBed' || b.kind === 'clayPit' || b.kind === 'green';
@@ -479,7 +466,6 @@ export function buildingModel(s: GameState, b: Building, look: BuildingLook): TH
     else green(g, b, look, fill);
     return g;
   }
-  g.rotation.y = facing(s, b);
   if (!b.done) site(g, b, look);
   else if (b.kind === 'house') house(g, b, look, s.map.seed ?? 0);
   else if (b.kind === 'woodcutterHut') woodcutterHut(g, look);
@@ -490,23 +476,17 @@ export function buildingModel(s: GameState, b: Building, look: BuildingLook): TH
   return g;
 }
 
-/** Wattle fences around the sides and back of each plot. */
+/** Wattle fences around the sides and back of each plot, left out where neighbouring plots share a side. */
 export function plotFences(s: GameState): THREE.Group {
   const g = new THREE.Group();
-  const segs: { x: number; z: number; alongX: boolean }[] = [];
-  for (const p of s.plots) {
-    const inPlot = (x: number, y: number) => p.tiles.some(([tx, ty]) => tx === x && ty === y);
-    for (const [x, y] of p.tiles) {
-      if (x === p.front[0] && y === p.front[1]) continue;
-      for (const [dx, dy] of NEIGHBOURS) {
-        if (inPlot(x + dx, y + dy)) continue;
-        const nb = tileAt(s.map, x + dx, y + dy);
-        if (nb?.street) continue;
-        // Neighbouring plots share one fence.
-        if (nb?.plotId !== undefined && dx + dy < 0) continue;
-        if (dx !== 0) segs.push({ x: x + 0.5 + dx * 0.5, z: y + 0.5, alongX: false });
-        else segs.push({ x: x + 0.5, z: y + 0.5 + dy * 0.5, alongX: true });
-      }
+  // Each fence piece is about one unit long: its middle, its length and the direction it runs in (the ground plane's x, z).
+  const segs: { x: number; z: number; len: number; angle: number }[] = [];
+  for (const [a, b] of fenceEdges(s.plots)) {
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const n = Math.max(1, Math.round(len));
+    for (let i = 0; i < n; i++) {
+      const f = (i + 0.5) / n;
+      segs.push({ x: a[0] + (b[0] - a[0]) * f, z: a[1] + (b[1] - a[1]) * f, len: len / n, angle: Math.atan2(b[1] - a[1], b[0] - a[0]) });
     }
   }
   if (!segs.length) return g;
@@ -515,17 +495,21 @@ export function plotFences(s: GameState): THREE.Group {
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const one = new THREE.Vector3(1, 1, 1);
+  const stretch = new THREE.Vector3();
   segs.forEach((sg, i) => {
-    q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), sg.alongX ? 0 : Math.PI / 2);
+    // Three.js turns about y the other way round from the ground plane's x towards z.
+    q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), -sg.angle);
+    const dx = Math.cos(sg.angle);
+    const dz = Math.sin(sg.angle);
     for (let k = 0; k < 3; k++) {
-      const o = -0.5 + k * 0.5;
-      const px = sg.x + (sg.alongX ? o : 0);
-      const pz = sg.z + (sg.alongX ? 0 : o);
+      const o = (-0.5 + k * 0.5) * sg.len;
+      const px = sg.x + dx * o;
+      const pz = sg.z + dz * o;
       m.compose(new THREE.Vector3(px, terrainHeight(s.map, px, pz) + 0.1, pz), q, one);
       posts.setMatrixAt(i * 3 + k, m);
     }
     for (let k = 0; k < 2; k++) {
-      m.compose(new THREE.Vector3(sg.x, terrainHeight(s.map, sg.x, sg.z) + 0.07 + k * 0.08, sg.z), q, one);
+      m.compose(new THREE.Vector3(sg.x, terrainHeight(s.map, sg.x, sg.z) + 0.07 + k * 0.08, sg.z), q, stretch.set(sg.len, 1, 1));
       rails.setMatrixAt(i * 2 + k, m);
     }
   });

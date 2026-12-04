@@ -1,11 +1,13 @@
 import balance from './balance.json';
 import start from './start.json';
+import { effectiveBuildingCost } from './cultures';
 import { addOutcrops, generateNodes } from './nodes';
+import { legacyForest, migrateLegacyMap } from './legacy';
 import { RULES, unlockPresent } from './unlocks';
 import { activeFamilies, marryFoundingCouple, villageLocation, type GameState } from './state';
 
 const FORMAT = 'falu-save';
-const VERSION = 5;
+const VERSION = 6;
 
 export function serialize(state: GameState): string {
   return JSON.stringify({ format: FORMAT, version: VERSION, state });
@@ -14,7 +16,7 @@ export function serialize(state: GameState): string {
 export function deserialize(json: string): GameState {
   const data = JSON.parse(json);
   if (data?.format !== FORMAT || !data.state) throw new Error('This is not a Falu save');
-  if (data.version !== 1 && data.version !== 2 && data.version !== 3 && data.version !== 4 && data.version !== VERSION) throw new Error(`Unsupported save version ${data.version}`);
+  if (data.version !== 1 && data.version !== 2 && data.version !== 3 && data.version !== 4 && data.version !== 5 && data.version !== VERSION) throw new Error(`Unsupported save version ${data.version}`);
   const state = data.state as GameState;
   // Saves from before villages had names.
   state.villageName ??= start.defaultVillageName;
@@ -30,17 +32,37 @@ export function deserialize(json: string): GameState {
   if (data.version < 3) {
     state.resources.stone ??= 0;
     if (state.summary) state.summary.stone ??= state.resources.stone;
-    state.nodes = generateNodes(state.map, state.rngSeed);
+  }
+  // Version 6 stores node centres in world units: a node that stood on cell (x, y) is now at (x + 0.5, y + 0.5).
+  // Done before anything below adds nodes, which are generated with float centres already.
+  if (data.version >= 3 && data.version < 6) for (const n of state.nodes) {
+    n.x += 0.5;
+    n.y += 0.5;
+  }
+  // Hand-given gather orders remember where their node stood, in the same units.
+  if (data.version < 6) for (const v of state.villagers) if (v.task?.type === 'gather') {
+    v.task.x += 0.5;
+    v.task.y += 0.5;
+  }
+  // Saves from before the map was gridless: polygons, paths and free boxes are made from the old grid, which is then dropped.
+  const forest = legacyForest(state.map);
+  migrateLegacyMap(state);
+  // Version 2 saves have no nodes yet: lay them out from the seed, around the buildings as a new game does.
+  if (data.version < 3) {
+    const home = state.buildings.find((b) => b.kind === 'house');
+    state.nodes = generateNodes(state.map, state.rngSeed, home && [home.x, home.y], [...state.plots, ...state.buildings], forest);
   }
   // Version 4 added direct orders (`Villager.task`), which is optional: older saves need no change.
   // Version 5 added rock outcrops, hand-gathered totals and unlocked buildings. An older village keeps
   // everything it already had; only the new quarry and gatherer's hut are earned.
   if (data.version < 5) {
-    if (!state.nodes.some((n) => n.kind === 'outcrop')) addOutcrops(state.map, state.rngSeed, state.nodes);
+    if (!state.nodes.some((n) => n.kind === 'outcrop')) addOutcrops(state.map, state.rngSeed, state.nodes, [...state.plots, ...state.buildings]);
     state.gathered ??= {};
     state.built ??= {};
     state.unlocked ??= RULES.map((r) => r.building).filter((b) => b !== 'quarry' && b !== 'gatherersHut');
     unlockPresent(state);
   }
+  // An unfinished site records what it cost, so a refund does not follow later changes to culture or house options.
+  for (const b of state.buildings) if (!b.done && !b.paid) b.paid = effectiveBuildingCost(state, b.kind, b.house);
   return state;
 }

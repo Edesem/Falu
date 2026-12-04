@@ -170,8 +170,8 @@ export function field(g: THREE.Group, b: Building, season: Season, fill: number)
         const j = (r * per + i) * across + a;
         const x = -w / 2 + 0.05 + ((i + hash2(j, 1, b.id)) / per) * (w - 0.1);
         const z = -d / 2 + ((r + 0.5) / rows) * d + (a - (across - 1) / 2) * 0.045 + (hash2(j, 2, b.id) - 0.5) * 0.03;
-        const wx = b.x + b.w / 2 + x;
-        const wz = b.y + b.h / 2 + z;
+        const wx = b.x + x;
+        const wz = b.y + z;
         // Patchy growth: some parts of the field are taller and riper than others.
         const patch = fbm(wx * 0.9, wz * 0.9, 3, 23);
         const base = summer ? 0.34 : spring ? 0.09 : 0.05;

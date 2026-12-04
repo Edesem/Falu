@@ -42,6 +42,6 @@ export function bushModel(n: GameNode, laden: boolean): THREE.Group {
     }
     g.add(berries);
   }
-  g.position.set(n.x + 0.3 + hash2(n.x, n.y, 1) * 0.4, 0, n.y + 0.3 + hash2(n.x, n.y, 2) * 0.4);
+  g.position.set(n.x, 0, n.y);
   return g;
 }

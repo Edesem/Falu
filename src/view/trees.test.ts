@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { createInitialState } from '../sim/state';
 import { buildTrees } from './nature';
 import { terrainHeight } from '../sim/terrain';
-import { addBuilding, freeSpots } from '../sim/building';
+import { addBuilding } from '../sim/building';
+import { findPose } from '../sim/testing/testPose';
 import { unlockAll } from '../sim/unlocks';
 
 /** Shoots a ray straight down onto every forest tree the view drew, and returns where each hit tree stands and what it picks. */
@@ -26,19 +27,21 @@ function clickEveryTree() {
     // The ray can meet a neighbour's crown first: what counts is the tree it hit.
     (hit.object as THREE.InstancedMesh).getMatrixAt(hit.instanceId, m);
     hitAt.setFromMatrixPosition(m);
-    picks.push({ x: hitAt.x, z: hitAt.z, nodeId: treeNodeAt(s, hit) });
+    picks.push({ x: hitAt.x, z: hitAt.z, nodeId: treeNodeAt(hit) });
   }
   return { s, picks };
 }
 
 describe('clicking a tree in the forest', () => {
-  it('picks the tree node on the tile the tree stands on, so a villager can be sent to chop it', () => {
+  it('picks the tree node the tree stands around, so a villager can be sent to chop it', () => {
     const { s, picks } = clickEveryTree();
     expect(picks.length).toBeGreaterThan(0);
     for (const p of picks) {
       const node = s.nodes.find((n) => n.id === p.nodeId);
       expect(node?.kind).toBe('tree');
-      expect([node?.x, node?.y]).toEqual([Math.floor(p.x), Math.floor(p.z)]);
+      // Each forest tree stands within the cluster radius of its node's centre.
+      expect(Math.abs(p.x - node!.x)).toBeLessThanOrEqual(0.35 + 1e-9);
+      expect(Math.abs(p.z - node!.y)).toBeLessThanOrEqual(0.35 + 1e-9);
     }
   });
 
@@ -58,7 +61,7 @@ describe('clicking a tree in the forest', () => {
       raycaster.set(new THREE.Vector3(at.x, 50, at.z), new THREE.Vector3(0, -1, 0));
       const hit = raycaster.intersectObject(trunks)[0];
       if (!hit) continue;
-      expect(treeNodeAt(s, hit)).toBeUndefined();
+      expect(treeNodeAt(hit)).toBeUndefined();
       checked++;
     }
     expect(checked).toBeGreaterThan(0);
@@ -85,7 +88,10 @@ describe('trees beside a levelled site', () => {
     const s = createInitialState(4);
     const trees = buildTrees(s);
     unlockAll(s);
-    for (const [x, y] of freeSpots(s, 'woodcutterHut').slice(0, 6)) addBuilding(s, 'woodcutterHut', x, y);
+    for (let i = 0; i < 6; i++) {
+      const pose = findPose(s, 'woodcutterHut');
+      if (pose) addBuilding(s, 'woodcutterHut', pose);
+    }
     trees.reseat(s.map);
     const trunks = trees.group.children[0] as THREE.InstancedMesh;
     const m = new THREE.Matrix4();

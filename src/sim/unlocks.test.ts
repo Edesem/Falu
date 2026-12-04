@@ -1,7 +1,8 @@
 import { applyCommand } from './commands';
-import { placeBuilding, placeStreet, jobCapacity, storageCap } from './building';
+import { placeBuilding, jobCapacity, storageCap } from './building';
 import { dailyProduction } from './jobs';
-import { homeTile } from './orders';
+import { homePoint } from './orders';
+import { findPose, poseFor } from './testing/testPose';
 import { deserialize, serialize } from './save';
 import { createFullVillage, createInitialState, type GameState, type Villager } from './state';
 import { advanceDay, dailyDelta } from './tick';
@@ -63,7 +64,7 @@ describe('unlock rules', () => {
     expect(isUnlocked(s, 'gatherersHut')).toBe(true);
   });
 
-  it('unlock streets and the storehouse when the first new house is finished', () => {
+  it('unlock paths and the storehouse when the first new house is finished', () => {
     const s = fresh();
     const site = s.buildings.find((b) => b.kind === 'house')!;
     site.done = false;
@@ -81,7 +82,7 @@ describe('unlock rules', () => {
     const s = fresh();
     const who = adult(s);
     for (const v of s.villagers) v.job = 'idle';
-    s.nodes = [{ id: 1, kind: 'tree', x: Math.floor(homeTile(s, who)[0]) + 2, y: Math.floor(homeTile(s, who)[1]), amount: 30 }];
+    s.nodes = [{ id: 1, kind: 'tree', x: Math.floor(homePoint(s, who)[0]) + 2, y: Math.floor(homePoint(s, who)[1]), amount: 30 }];
     s.resources.wood = 0;
     applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'node', id: 1 } });
     for (let i = 0; i < 5; i++) advanceDay(s);
@@ -117,10 +118,10 @@ describe('locked buildings', () => {
     const s = fresh();
     s.resources.wood = 500;
     s.resources.stone = 500;
-    expect(placeBuilding(s, 'quarry', 5, 5)).toBe('The stone quarry is locked: gather 30 stone by hand to learn it');
-    expect(placeBuilding(s, 'storehouse', 5, 5)).toMatch(/locked/);
-    expect(placeStreet(s, 5, 5)).toMatch(/streets are locked/i);
-    expect(applyCommand(s, { type: 'placeBuilding', kind: 'gatherersHut', x: 5, y: 5 })).toMatch(/locked/);
+    expect(placeBuilding(s, 'quarry', 5, 5, 0)).toBe('The stone quarry is locked: gather 30 stone by hand to learn it');
+    expect(placeBuilding(s, 'storehouse', 5, 5, 0)).toMatch(/locked/);
+    expect(applyCommand(s, { type: 'drawPath', points: [[5, 5], [8, 5]] })).toMatch(/paths are locked/i);
+    expect(applyCommand(s, { type: 'placeBuilding', kind: 'gatherersHut', x: 5, y: 5, rot: 0 })).toMatch(/locked/);
   });
 
   it('let go through once unlocked', () => {
@@ -128,10 +129,8 @@ describe('locked buildings', () => {
     s.resources.wood = 500;
     s.gathered.food = 40;
     checkUnlocks(s);
-    const spot = [...Array(s.map.width * s.map.height).keys()]
-      .map((i) => [i % s.map.width, Math.floor(i / s.map.width)] as const)
-      .find(([x, y]) => placeBuilding(Object.assign(structuredClone(s)), 'gatherersHut', x, y) === null)!;
-    expect(placeBuilding(s, 'gatherersHut', spot[0], spot[1])).toBeNull();
+    const spot = poseFor(s, 'gatherersHut');
+    expect(placeBuilding(s, 'gatherersHut', spot.x, spot.y, spot.rot)).toBeNull();
   });
 });
 
@@ -151,7 +150,7 @@ describe('huts work the nodes around them', () => {
   }
   function addHut(s: GameState, hut: 'woodcutterHut' | 'quarry' | 'gatherersHut') {
     s.unlocked.push(hut);
-    s.buildings.push({ id: 800, kind: hut, x: 10, y: 14, w: 1, h: 1, progress: 10, required: 10, done: true });
+    s.buildings.push({ id: 800, kind: hut, x: 10.5, y: 14.5, rot: 0, w: 1, h: 1, progress: 10, required: 10, done: true });
     return s.buildings[s.buildings.length - 1];
   }
 
@@ -231,12 +230,13 @@ describe('outcrops', () => {
     s.unlocked.push('quarry');
     s.resources.wood = 500;
     const o = s.nodes.find((n) => n.kind === 'outcrop')!;
-    expect(placeBuilding(s, 'quarry', o.x, o.y)).toBe('Needs free open land');
-    expect(placeBuilding(s, 'quarry', 0, 0)).not.toBeNull();
-    const next = [
-      [o.x + 1, o.y], [o.x - 1, o.y], [o.x, o.y + 1], [o.x, o.y - 1],
-    ].find(([x, y]) => placeBuilding(structuredClone(s), 'quarry', x, y) === null);
-    if (next) expect(placeBuilding(s, 'quarry', next[0], next[1])).toBeNull();
+    expect(placeBuilding(s, 'quarry', o.x, o.y, 0)).toMatch(/in the way|map/);
+    expect(placeBuilding(s, 'quarry', 0, 0, 0)).not.toBeNull();
+    const next = findPose(s, 'quarry', { near: [o.x, o.y] });
+    if (next) {
+      expect(Math.hypot(next.x - o.x, next.y - o.y)).toBeLessThan(2.5);
+      expect(placeBuilding(s, 'quarry', next.x, next.y, next.rot)).toBeNull();
+    }
   });
 });
 

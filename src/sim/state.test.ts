@@ -1,4 +1,4 @@
-import { createFullVillage, ageGroupOf } from './state';
+import { createFullVillage, createInitialState, layOutStartingVillage, ageGroupOf } from './state';
 
 describe('initial state', () => {
   const state = createFullVillage();
@@ -52,5 +52,20 @@ describe('village name and location', () => {
     const s = createFullVillage(4);
     expect(s.location).toMatch(/^Between \S+ and \S+$/);
     expect(createFullVillage(4).location).toBe(s.location);
+  });
+});
+
+describe('layOutStartingVillage', () => {
+  it('throws when a house plot is refused instead of stacking houses on the last plot', () => {
+    const s = createInitialState(3);
+    s.map.paths = [];
+    s.buildings = [];
+    s.plots = [];
+    s.nodes = [];
+    const c = s.map.clearing!;
+    // The first plot lies far from the street, so the map refuses it.
+    const layout = { street: { y: c.y + 3, fromX: c.x + 1, toX: c.x + 4 }, firstPlotX: c.x + 30, fields: [], woodcutterHut: null };
+    expect(() => layOutStartingVillage(s, layout)).toThrow(/Starting layout/);
+    expect(s.buildings).toHaveLength(0);
   });
 });

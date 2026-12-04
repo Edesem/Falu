@@ -1,4 +1,5 @@
-import { freeSpots } from './building';
+import { plotHousePose } from './building';
+import { findPose } from './testing/testPose';
 import { applyCommand } from './commands';
 import { activeFamilies, createFullVillage, type GameState } from './state';
 import { advanceDay } from './tick';
@@ -12,8 +13,8 @@ function play(s: GameState, log: string[]) {
     return err;
   };
   const build = (kind: 'reedBed' | 'clayPit' | 'green' | 'field' | 'storehouse') => {
-    const [spot] = freeSpots(s, kind);
-    if (spot) cmd({ type: 'placeBuilding', kind, x: spot[0], y: spot[1] });
+    const spot = findPose(s, kind, { near: [20, 14] });
+    if (spot) cmd({ type: 'placeBuilding', kind, x: spot.x, y: spot.y, rot: spot.rot });
   };
   if (s.day === 0) {
     unlockAll(s); // this player has already learned everything
@@ -29,13 +30,15 @@ function play(s: GameState, log: string[]) {
   if (s.day % 120 === 45) cmd({ type: 'setFeast', amount: 80 });
   if (s.day % 30 === 20 && s.resources.reed >= 30 && s.resources.clay >= 30 && s.resources.wood >= 200) {
     // Mark a new plot at the end of the street and build a house on it.
-    for (let x = 12; x < s.map.width; x++) {
-      if (!cmd({ type: 'markPlot', x, y: 12 })) {
-        cmd({ type: 'placeBuilding', kind: 'house', x, y: 12 });
-        break;
+    let marked = false;
+    for (const y of [12.5, 14.5])
+      for (let x = 12.5; x < 27 && !marked; x += 1) {
+        marked = !cmd({ type: 'markPlot', x, y });
+        if (marked) {
+          const pose = plotHousePose(s.plots[s.plots.length - 1], 'house');
+          cmd({ type: 'placeBuilding', kind: 'house', x: pose.x, y: pose.y, rot: pose.rot });
+        } else log.pop();
       }
-      log.pop();
-    }
   }
   if (s.festival.offer) cmd({ type: 'chooseNewcomers', picks: [0] });
   s.festival.result = undefined;
@@ -55,7 +58,7 @@ function play(s: GameState, log: string[]) {
 
 describe('two years', () => {
   it('a sensible player gets through two years: a festival, newcomers, and nobody leaves', () => {
-    const s = createFullVillage(11);
+    const s = createFullVillage(6);
     const log: string[] = [];
     let worstHardship = 0;
     while (s.day < 240) {

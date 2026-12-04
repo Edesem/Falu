@@ -16,17 +16,18 @@ export type OrderTarget = { type: 'node'; id: number } | { type: 'building'; id:
 const VERB: Record<NodeKind, string> = { tree: 'chop trees', stone: 'break stone', bush: 'pick berries', outcrop: 'break rock' };
 const NAME: Record<NodeKind, string> = { tree: 'tree', stone: 'stone', bush: 'bush', outcrop: 'rock outcrop' };
 
-/** The middle of the village street. */
+/** The middle of the village's houses; the middle of the clearing (or of the map) if there are none. Paths do not move it. */
 export function villageCentre(s: GameState): [number, number] {
-  const street = s.map.tiles.map((t, i) => (t.street ? i : -1)).filter((i) => i >= 0);
-  const mid = street[Math.floor(street.length / 2)] ?? 0;
-  return [(mid % s.map.width) + 0.5, Math.floor(mid / s.map.width) + 0.5];
+  const houses = s.buildings.filter((b) => b.kind === 'house');
+  if (houses.length) return [houses.reduce((t, b) => t + b.x, 0) / houses.length, houses.reduce((t, b) => t + b.y, 0) / houses.length];
+  const c = s.map.clearing;
+  return c ? [c.x + c.w / 2, c.y + c.h / 2] : [s.map.width / 2, s.map.height / 2];
 }
 
 /** Where a villager sets out from: the middle of their house, or of the street if the family has none. */
-export function homeTile(s: GameState, v: Villager): [number, number] {
+export function homePoint(s: GameState, v: Villager): [number, number] {
   const house = s.buildings.find((b) => b.kind === 'house' && b.familyId === v.familyId);
-  return house ? [house.x + 0.5, house.y + 0.5] : villageCentre(s);
+  return house ? [house.x, house.y] : villageCentre(s);
 }
 
 /** Working-age villagers with neither a job nor an order. */
@@ -46,11 +47,11 @@ function speed(s: GameState, v: Villager, skill: keyof typeof JOB_SPECS): number
 
 /** The fraction of a day a round trip to a node takes: walking there and back, and gathering a load. */
 export function tripTimes(s: GameState, v: Villager, kind: NodeKind, x: number, y: number, load: number) {
-  const [hx, hy] = homeTile(s, v);
-  const distance = Math.hypot(x + 0.5 - hx, y + 0.5 - hy);
+  const [hx, hy] = homePoint(s, v);
+  const distance = Math.hypot(x - hx, y - hy);
   const season = calendarOf(s.day).season === 'winter' ? O.winterSpeed : 1;
   const rate = O.gather[kind].perDay * speed(s, v, O.skill[kind] as keyof typeof JOB_SPECS) * season;
-  const walk = (2 * distance) / O.walkTilesPerDay;
+  const walk = (2 * distance) / O.walkUnitsPerDay;
   const work = load / rate;
   return { walk, work, total: walk + work };
 }

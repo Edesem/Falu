@@ -2,9 +2,11 @@
 import * as THREE from 'three';
 import { createInitialState } from '../sim/state';
 import { terrainHeight } from '../sim/terrain';
-import { addBuilding, freeSpots } from '../sim/building';
-import { buildGroundMesh, groundTileAt, seat, updateGroundHeights } from './terrain';
+import { addBuilding } from '../sim/building';
+import { poseFor } from '../sim/testing/testPose';
+import { buildGroundMesh, groundPointAt, seat, updateGroundHeights } from './terrain';
 import { buildSurroundings } from './ground';
+import { inRegion } from '../sim/world';
 import { buildPond } from './nature';
 import { buildingModel } from './buildings';
 
@@ -46,8 +48,7 @@ describe('the playable ground', () => {
   });
 
   it('follows a building site levelled after it was built', () => {
-    const [x, y] = freeSpots(s, 'field')[0];
-    addBuilding(s, 'field', x, y);
+    addBuilding(s, 'field', poseFor(s, 'field'));
     updateGroundHeights(ground, s.map);
     const pos = ground.geometry.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < pos.count; i++) expect(pos.getY(i)).toBeCloseTo(terrainHeight(s.map, pos.getX(i), pos.getZ(i)), 5);
@@ -59,8 +60,8 @@ describe('pointing at the ground', () => {
   const ground = buildGroundMesh(s.map, new THREE.Texture());
   ground.updateMatrixWorld(true);
 
-  it('finds the tile where a slanted ray meets the slope, not where it would meet flat ground', () => {
-    // The highest tile centre, seen at a low angle from the south.
+  it('finds the point where a slanted ray meets the slope, not where it would meet flat ground', () => {
+    // The highest point of a lattice of samples, seen at a low angle from the south.
     let at = { x: 0, z: 0, y: -Infinity };
     for (let z = 2; z < s.map.height - 2; z++)
       for (let x = 2; x < s.map.width - 2; x++) {
@@ -70,12 +71,24 @@ describe('pointing at the ground', () => {
     const target = new THREE.Vector3(at.x, at.y, at.z);
     const eye = new THREE.Vector3(at.x, at.y + 3, at.z + 9);
     const ray = new THREE.Raycaster(eye, target.clone().sub(eye).normalize());
-    expect(groundTileAt(ray, ground, s.map)).toEqual([Math.floor(at.x), Math.floor(at.z)]);
+    const [px, pz] = groundPointAt(ray, ground, s.map)!;
+    expect(px).toBeCloseTo(at.x, 1);
+    expect(pz).toBeCloseTo(at.z, 1);
   });
 
   it('finds nothing off the map', () => {
     const ray = new THREE.Raycaster(new THREE.Vector3(-5, 10, -5), new THREE.Vector3(0, -1, 0));
-    expect(groundTileAt(ray, ground, s.map)).toBeNull();
+    expect(groundPointAt(ray, ground, s.map)).toBeNull();
+  });
+
+  it('finds the exact point (floats) where a ray meets the ground', () => {
+    const x = 12.37;
+    const z = 9.81;
+    const top = new THREE.Vector3(x, 30, z);
+    const ray = new THREE.Raycaster(top, new THREE.Vector3(0, -1, 0));
+    const [px, pz] = groundPointAt(ray, ground, s.map)!;
+    expect(px).toBeCloseTo(x, 6);
+    expect(pz).toBeCloseTo(z, 6);
   });
 });
 
@@ -107,7 +120,14 @@ describe('the hills around the map', () => {
 });
 
 describe('the lake', () => {
-  it('lies at the water level over the map’s own pond tiles', () => {
+  it('has a water mesh with vertices for every seed', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const water = buildPond(createInitialState(seed).map).group.getObjectByName('water') as THREE.Mesh;
+      expect(water.geometry.getAttribute('position').count).toBeGreaterThan(0);
+    }
+  });
+
+  it('lies at the water level over the map’s lake polygon', () => {
     for (const seed of [1, 2, 3]) {
       const s = createInitialState(seed);
       const pond = buildPond(s.map);
@@ -116,20 +136,29 @@ describe('the lake', () => {
       const p = water.getWorldPosition(new THREE.Vector3());
       expect(p.y).toBeGreaterThanOrEqual(s.map.waterLevel!);
       expect(p.y).toBeLessThan(s.map.waterLevel! + 0.05);
-      const isPond = (x: number, z: number) => s.map.tiles[Math.floor(z) * s.map.width + Math.floor(x)]?.terrain === 'pond';
-      // The water spreads over every pond tile, and every lily pad floats on one.
-      const box = new THREE.Box3().setFromObject(water);
-      s.map.tiles.forEach((t, i) => {
-        if (t.terrain !== 'pond') return;
-        expect(box.containsPoint(new THREE.Vector3((i % s.map.width) + 0.5, box.min.y, Math.floor(i / s.map.width) + 0.5))).toBe(true);
-      });
+      // The water covers every vertex of the lake polygon, and every lily pad floats inside it.
+      const box = new THREE.Box3().setFromObject(water).expandByScalar(1e-4);
+      for (const [x, z] of s.map.regions.find((r) => r.kind === 'pond')!.points)
+        expect(box.containsPoint(new THREE.Vector3(x, box.min.y, z))).toBe(true);
       for (const pad of pond.group.getObjectByName('pads')!.children) {
         const at = pad.getWorldPosition(new THREE.Vector3());
-        expect(isPond(at.x, at.z)).toBe(true);
+        expect(inRegion(s.map, 'pond', at.x, at.z)).toBe(true);
       }
-      // The jetty starts on dry land beside the water.
+    }
+  });
+
+  it('puts the jetty on dry land beside the lake vertex nearest the village', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const s = createInitialState(seed);
+      const pond = buildPond(s.map);
+      pond.group.updateMatrixWorld(true);
       const jetty = pond.group.getObjectByName('jetty')!.getWorldPosition(new THREE.Vector3());
-      expect(isPond(jetty.x, jetty.z)).toBe(false);
+      expect(inRegion(s.map, 'pond', jetty.x, jetty.z)).toBe(false);
+      const C = s.map.clearing!;
+      const home = [C.x + C.w / 2, C.y + C.h / 2];
+      const poly = s.map.regions.find((r) => r.kind === 'pond')!.points;
+      const nearest = poly.reduce((a, b) => (Math.hypot(a[0] - home[0], a[1] - home[1]) <= Math.hypot(b[0] - home[0], b[1] - home[1]) ? a : b));
+      expect(Math.hypot(jetty.x - nearest[0], jetty.z - nearest[1])).toBeLessThan(0.7);
     }
   });
 });
@@ -137,10 +166,10 @@ describe('the lake', () => {
 describe('buildings on rolling land', () => {
   it('stand on their levelled site', () => {
     const s = hillyState();
-    const [x, y] = freeSpots(s, 'field')[0];
-    const b = addBuilding(s, 'field', x, y, { done: true });
+    const pose = poseFor(s, 'field');
+    const b = addBuilding(s, 'field', pose, { done: true });
     const g = buildingModel(s, b, { season: 'summer', inhabited: false, festive: false });
-    expect(g.position.y).toBeCloseTo(terrainHeight(s.map, x + 1.5, y + 1.5));
-    expect(g.position.y).toBeCloseTo(terrainHeight(s.map, x, y));
+    expect(g.position.y).toBeCloseTo(terrainHeight(s.map, pose.x, pose.y));
+    expect(g.position).toMatchObject({ x: pose.x, z: pose.y });
   });
 });

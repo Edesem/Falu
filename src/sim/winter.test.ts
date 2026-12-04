@@ -333,7 +333,7 @@ describe('crowding counts every house', () => {
   it('a family with two houses is not crowded until both are full', () => {
     const s = createFullVillage();
     const f = fam(s, 'Szántó');
-    s.buildings.push({ id: 998, kind: 'house', x: 0, y: 0, w: 1, h: 1, progress: 1, required: 1, done: true, familyId: f.id, house: { size: 'small', roof: 'thatch', porch: false, shutters: '#000' } });
+    s.buildings.push({ id: 998, kind: 'house', x: 0.5, y: 0.5, rot: 0, w: 1, h: 1, progress: 1, required: 1, done: true, familyId: f.id, house: { size: 'small', roof: 'thatch', porch: false, shutters: '#000' } });
     for (let i = 0; i < 3; i++) s.villagers.push({ id: 900 + i, familyId: f.id, name: 'Anna', age: 5, job: 'idle', skills: {} });
     expect(familyMood(s, f).reasons).not.toContain('crowded house');
   });

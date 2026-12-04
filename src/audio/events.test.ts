@@ -1,4 +1,5 @@
-import { addBuilding, placeStreet } from '../sim/building';
+import { addBuilding } from '../sim/building';
+import { drawPath } from '../sim/paths';
 import { unlockAll } from '../sim/unlocks';
 import { createInitialState, type GameState } from '../sim/state';
 import { soundEventsBetween, takeSnapshot } from './events';
@@ -15,17 +16,48 @@ describe('sound events from game changes', () => {
     expect(changed(() => {})).toEqual([]);
   });
 
-  it('a new building site or street is a placement', () => {
-    expect(changed((s) => addBuilding(s, 'field', 20, 20))).toEqual(['placed']);
+  it('a new building site or path is a placement', () => {
+    expect(changed((s) => addBuilding(s, 'field', { x: 20.5, y: 20.5, rot: 0 }))).toEqual(['placed']);
     expect(changed((s) => {
       unlockAll(s);
-      placeStreet(s, 24, 17);
+      s.nodes = []; // the seed's stones and bushes may lie on this line
+      drawPath(s, [[22.5, 13.5], [25.5, 13.5]]);
     })).toEqual(['placed']);
+  });
+
+  it('redrawing a path with as many control points as the one removed is still a placement', () => {
+    const state = createInitialState();
+    unlockAll(state);
+    state.nodes = [];
+    drawPath(state, [[22.5, 13.5], [25.5, 13.5]]);
+    const before = takeSnapshot(state);
+    state.map.paths = [];
+    drawPath(state, [[22.5, 15.5], [25.5, 15.5]]);
+    expect(soundEventsBetween(before, takeSnapshot(state))).toEqual(['placed']);
+  });
+
+  it('cancelling a site and placing another between two snapshots is still a placement', () => {
+    const state = createInitialState();
+    addBuilding(state, 'field', { x: 20.5, y: 20.5, rot: 0 });
+    const before = takeSnapshot(state);
+    state.buildings.pop();
+    addBuilding(state, 'field', { x: 30.5, y: 20.5, rot: 0 });
+    expect(soundEventsBetween(before, takeSnapshot(state))).toEqual(['placed']);
+  });
+
+  it('removing a path is silent', () => {
+    const state = createInitialState();
+    unlockAll(state);
+    state.nodes = [];
+    drawPath(state, [[22.5, 13.5], [25.5, 13.5]]);
+    const before = takeSnapshot(state);
+    state.map.paths = [];
+    expect(soundEventsBetween(before, takeSnapshot(state))).toEqual([]);
   });
 
   it('a site that finishes is a completed building', () => {
     const state = createInitialState();
-    const site = addBuilding(state, 'field', 20, 20);
+    const site = addBuilding(state, 'field', { x: 20.5, y: 20.5, rot: 0 });
     const before = takeSnapshot(state);
     site.done = true;
     expect(soundEventsBetween(before, takeSnapshot(state))).toEqual(['built']);

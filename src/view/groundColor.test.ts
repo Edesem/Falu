@@ -1,4 +1,4 @@
-import { hillColor, meadowColor } from './groundColor';
+import { hillColor, meadowColor, regionWeight } from './groundColor';
 
 describe('ground colour', () => {
   const W = 36;
@@ -22,5 +22,16 @@ describe('ground colour', () => {
 
   it('changes with the seasons', () => {
     expect(meadowColor(5, 5, 'winter')).not.toEqual(meadowColor(5, 5, 'summer'));
+  });
+});
+
+describe('region weight', () => {
+  const square: [number, number][] = [[2, 2], [8, 2], [8, 8], [2, 8]];
+  it('is 1 deep inside, 0 well outside, and falls smoothly across the edge', () => {
+    expect(regionWeight(square, 5, 5)).toBe(1);
+    expect(regionWeight(square, 12, 5)).toBe(0);
+    expect(regionWeight(square, 8, 5)).toBeCloseTo(0.5, 2);
+    const across = [7.7, 7.9, 8.0, 8.1, 8.3].map((x) => regionWeight(square, x, 5));
+    for (let i = 1; i < across.length; i++) expect(across[i]).toBeLessThan(across[i - 1]);
   });
 });

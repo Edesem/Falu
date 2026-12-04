@@ -1,11 +1,15 @@
 import { applyCommand } from './commands';
 import { gatherable, generateNodes, harvestNode, isStump, loadFrom, regrowForests } from './nodes';
-import { placeStreet, storageCap } from './building';
+import { plotHousePose, storageCap } from './building';
+import { distanceToPaths, drawPath } from './paths';
 import { hints } from './hints';
 import { deserialize, serialize } from './save';
 import balance from './balance.json';
 import { createFullVillage, createInitialState, RESOURCES, type GameState } from './state';
-import { tileAt } from './map';
+import { obbCircleOverlap, pointInObb } from './geom';
+import { bareWorld } from './testing/testPose';
+import { forestCells, inClearing } from './terrain';
+import { inRegion, isOpenGround } from './world';
 import { unlockAll } from './unlocks';
 import { GOODS } from './market';
 import { advanceDay } from './tick';
@@ -19,10 +23,13 @@ describe('gatherable nodes', () => {
     expect(createFullVillage(2).nodes).not.toEqual(s.nodes);
   });
 
-  it('give every node a unique id, a tile on the map and something to gather', () => {
+  it('give every node a unique id, a place on the map and something to gather', () => {
     expect(new Set(s.nodes.map((n) => n.id)).size).toBe(s.nodes.length);
     for (const n of s.nodes) {
-      expect(tileAt(s.map, n.x, n.y)).toBeDefined();
+      expect(n.x).toBeGreaterThan(0);
+      expect(n.y).toBeGreaterThan(0);
+      expect(n.x).toBeLessThan(s.map.width);
+      expect(n.y).toBeLessThan(s.map.height);
       expect(n.amount).toBeGreaterThan(0);
     }
   });
@@ -30,9 +37,7 @@ describe('gatherable nodes', () => {
   it('scatter stones in clusters on open meadow, with rarer big boulders', () => {
     expect(stones.length).toBeGreaterThan(10);
     for (const n of stones) {
-      const t = tileAt(s.map, n.x, n.y)!;
-      expect(t.terrain).toBe('meadow');
-      expect(t.street || t.plotId !== undefined || t.buildingId !== undefined).toBeFalsy();
+      expect(isOpenGround({ ...s, nodes: [] }, n.x, n.y)).toBe(true);
     }
     const amounts = stones.map((n) => n.amount);
     const big = amounts.filter((a) => a === Math.max(...amounts)).length;
@@ -40,16 +45,20 @@ describe('gatherable nodes', () => {
     expect(big).toBeLessThan(stones.length / 2);
   });
 
-  it('puts trees on forest tiles and bushes in the open', () => {
+  it('puts trees in the forest, clear of the lake, the clay pit and the village clearing, and bushes in the open', () => {
     const trees = s.nodes.filter((n) => n.kind === 'tree');
     expect(trees.length).toBeGreaterThan(0);
-    for (const t of trees) expect(tileAt(s.map, t.x, t.y)!.terrain).toBe('forest');
+    for (const t of trees) {
+      expect(inRegion(s.map, 'pond', t.x, t.y) || inRegion(s.map, 'clay', t.x, t.y)).toBe(false);
+      expect(inClearing(s.map, t.x, t.y)).toBe(false);
+    }
     expect(s.nodes.some((n) => n.kind === 'bush')).toBe(true);
   });
 
   it('keeps stones off the village once it is laid out', () => {
-    const map = createFullVillage(1).map;
-    expect(generateNodes(map, 1).filter((n) => tileAt(map, n.x, n.y)!.buildingId !== undefined)).toEqual([]);
+    const v = createFullVillage(1);
+    const boxes = [...v.plots, ...v.buildings];
+    expect(generateNodes(v.map, 1, undefined, boxes).filter((n) => boxes.some((b) => pointInObb([n.x, n.y], b)))).toEqual([]);
   });
 });
 
@@ -91,13 +100,17 @@ describe('harvesting', () => {
     expect(harvestNode(s, s.nodes[0].id, -2)).toBe(0);
   });
 
-  it('frees the tile of a used-up stone for building', () => {
+  it('frees the ground of a used-up stone for a path', () => {
     const s = createFullVillage(1);
     unlockAll(s);
     const node = s.nodes.find((n) => n.kind === 'stone')!;
-    expect(placeStreet(s, node.x, node.y)).toMatch(/free/);
+    // A path through the stone is refused until the stone is used up.
+    const through: [number, number][] = [[node.x - 1.5, node.y], [node.x + 1.5, node.y]];
+    s.nodes = s.nodes.filter((n) => n === node);
+    s.map.paths = [];
+    expect(drawPath(s, through)).toMatch(/stone|rock/);
     harvestNode(s, node.id, node.amount);
-    expect(placeStreet(s, node.x, node.y)).toBeNull();
+    expect(drawPath(s, through)).toBeNull();
   });
 });
 
@@ -112,8 +125,9 @@ describe('stone as a resource', () => {
   it('a house will not go up without stone', () => {
     const s = createFullVillage(1);
     Object.assign(s.resources, { wood: 1000, reed: 1000, clay: 1000, stone: 0 });
-    applyCommand(s, { type: 'markPlot', x: 26, y: 12 });
-    expect(applyCommand(s, { type: 'placeBuilding', kind: 'house', x: 26, y: 12 })).toBe('Not enough materials');
+    expect(applyCommand(s, { type: 'markPlot', x: 26.5, y: 12.5 })).toBeNull();
+    const pose = plotHousePose(s.plots[s.plots.length - 1], 'house');
+    expect(applyCommand(s, { type: 'placeBuilding', kind: 'house', x: pose.x, y: pose.y, rot: pose.rot })).toBe('Not enough materials');
   });
 });
 
@@ -334,5 +348,130 @@ describe('forest regrowth', () => {
       return trees(s).map((t) => t.amount);
     };
     expect(run()).toEqual(run());
+  });
+});
+
+describe('float node positions', () => {
+  const s = createFullVillage(1);
+  const trees = s.nodes.filter((n) => n.kind === 'tree');
+  const forest = forestCells(s.map, s.rngSeed);
+
+  it('puts trees at jittered, non-integer centres, at most one per forest cell (a cell under a plot, building or path has none)', () => {
+    expect(trees.length).toBeGreaterThan(0);
+    expect(trees.every((n) => !Number.isInteger(n.x) && !Number.isInteger(n.y))).toBe(true);
+    expect(trees.length).toBeLessThanOrEqual(forest.length);
+    expect(trees.length).toBeGreaterThan(forest.length - 10);
+    expect(new Set(trees.map((n) => `${Math.floor(n.x)},${Math.floor(n.y)}`)).size).toBe(trees.length);
+  });
+
+  it('keeps every tree within 0.35 of a lattice centre', () => {
+    for (const n of trees) {
+      expect(Math.abs(n.x - (Math.floor(n.x) + 0.5))).toBeLessThanOrEqual(0.35 + 1e-9);
+      expect(Math.abs(n.y - (Math.floor(n.y) + 0.5))).toBeLessThanOrEqual(0.35 + 1e-9);
+    }
+  });
+
+  it('gives stones, bushes and outcrops float centres too', () => {
+    for (const kind of ['stone', 'bush', 'outcrop'] as const) {
+      const ns = s.nodes.filter((n) => n.kind === kind);
+      expect(ns.length).toBeGreaterThan(0);
+      expect(ns.every((n) => !Number.isInteger(n.x) && !Number.isInteger(n.y))).toBe(true);
+    }
+  });
+
+  it('lays out identical nodes for the same seed', () => {
+    expect(generateNodes(s.map, 5)).toEqual(generateNodes(s.map, 5));
+  });
+
+  it('regrows by distance: a stump next to a grown tree at a non-lattice offset still regrows fast', () => {
+    const t = (id: number, x: number, y: number, amount: number) => ({ id, kind: 'tree' as const, x, y, amount });
+    const N = balance.nodes.tree;
+    const perDay = N.amount / (N.regrowYears * 4 * balance.daysPerSeason);
+    const near = { nodes: [t(1, 10.2, 10.3, 0), t(2, 10.2 + N.spreadRadius * 0.9, 10.3, N.amount)] };
+    regrowForests(near);
+    expect(near.nodes[0].amount).toBeCloseTo(perDay);
+    const far = { nodes: [t(1, 10.2, 10.3, 0), t(2, 10.2 + N.spreadRadius * 1.1, 10.3, N.amount)] };
+    regrowForests(far);
+    expect(far.nodes[0].amount).toBeCloseTo(perDay * N.loneStumpFactor);
+  });
+});
+
+describe('forest trees keep clear of what is built', () => {
+  it('lays no tree inside a plot, a building or a path', () => {
+    const s = bareWorld();
+    s.map.paths = [{ id: 1, points: [[10, 20.5], [20, 20.5]], width: balance.paths.width }];
+    const forest: [number, number][] = [];
+    for (let x = 8; x < 22; x++) for (let y = 8; y < 24; y++) forest.push([x, y]);
+    const box = { x: 12, y: 12, rot: 0, w: 3, h: 3 };
+    const nodes = generateNodes(s.map, 7, [15, 15], [box], forest);
+    const trees = nodes.filter((n) => n.kind === 'tree');
+    expect(trees.length).toBeGreaterThan(100);
+    for (const t of trees) {
+      expect(obbCircleOverlap(box, [t.x, t.y], 0.5)).toBe(false);
+      expect(distanceToPaths(s, t.x, t.y)).toBeGreaterThan(balance.paths.width / 2);
+    }
+  });
+});
+
+describe('regrowForests on a whole map', () => {
+  /** The plain all-pairs rule the spatial index must agree with. */
+  function regrowNaive(nodes: GameState['nodes']): void {
+    const T = balance.nodes.tree;
+    const perDay = T.amount / (T.regrowYears * 4 * balance.daysPerSeason);
+    const grown = nodes.filter((n) => n.kind === 'tree' && n.amount >= T.matureStock);
+    for (const n of nodes) {
+      if (n.kind !== 'tree' || n.amount >= T.amount) continue;
+      const near = grown.some((o) => o !== n && Math.hypot(o.x - n.x, o.y - n.y) <= T.spreadRadius);
+      n.amount = Math.min(T.amount, n.amount + (near ? perDay : perDay * T.loneStumpFactor));
+    }
+  }
+
+  function felled(seed: number): GameState {
+    const s = createInitialState(seed);
+    // Fell every third tree and thin another few to saplings, so there are stumps beside and far from mature trees.
+    s.nodes.forEach((n, i) => {
+      if (n.kind !== 'tree') return;
+      if (i % 3 === 0) n.amount = 0;
+      else if (i % 7 === 0) n.amount = balance.nodes.tree.matureStock - 1;
+    });
+    return s;
+  }
+
+  it('gives exactly the amounts of the all-pairs rule, day after day', () => {
+    const a = felled(11);
+    const b = felled(11);
+    for (let day = 0; day < 30; day++) {
+      regrowForests(a);
+      regrowNaive(b.nodes);
+      expect(a.nodes.map((n) => n.amount)).toEqual(b.nodes.map((n) => n.amount));
+    }
+  });
+
+  it('is deterministic', () => {
+    const a = felled(5);
+    const b = felled(5);
+    for (let day = 0; day < 10; day++) {
+      regrowForests(a);
+      regrowForests(b);
+    }
+    expect(a.nodes).toEqual(b.nodes);
+  });
+});
+
+describe('stones, bushes and outcrops keep to dry open ground', () => {
+  it('none lies in the pond or the clay, or on a path, over seeds 1..20', () => {
+    const bad: string[] = [];
+    for (let seed = 1; seed <= 20; seed++) {
+      const s = createInitialState(seed);
+      for (const n of s.nodes) {
+        if (n.kind === 'tree') continue;
+        if (inRegion(s.map, 'pond', n.x, n.y)) bad.push(`${seed}: ${n.kind} in pond`);
+        if (inRegion(s.map, 'clay', n.x, n.y)) bad.push(`${seed}: ${n.kind} in clay`);
+        const half = balance.paths.width / 2;
+        const reach = n.kind === 'bush' ? balance.nodes.pathYard : half;
+        if (distanceToPaths(s, n.x, n.y) <= reach) bad.push(`${seed}: ${n.kind} on a path`);
+      }
+    }
+    expect(bad).toEqual([]);
   });
 });

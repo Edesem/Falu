@@ -1,18 +1,21 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { placementProblem } from '../sim/building';
 import { canWork } from '../sim/jobs';
 import type { OrderTarget } from '../sim/orders';
 import { calendarOf, type Season } from '../sim/calendar';
-import { BUILDING_SPECS } from '../sim/map';
-import type { GameState } from '../sim/state';
-import { useUi, type Tool } from '../ui/uiState';
+import { useUi } from '../ui/uiState';
 import { HeldKeys, mouseButtonsFor, panStep, selectsOnRelease, startTarget } from './cameraPan';
-import { shouldPaint, type Tile } from './painting';
+import balance from '../sim/balance.json';
+import { PathStroke } from './pathInput';
+import { committedPoints, previewStroke, strokeReleaseAction, type StrokePreview } from './pathPreview';
+import { ribbonGeometry } from './pathRibbon';
 import { useGame } from '../ui/useGame';
 import { villagerPosition } from './positions';
-import { buildingKey, buildingModel, facing, litGlass, plotFences, type BuildingLook } from './buildings';
+import { buildingKey, buildingModel, litGlass, plotFences, type BuildingLook } from './buildings';
+import { obbCorners, type Obb } from '../sim/geom';
+import { toolPreview } from './toolPreview';
+import { removeAt, removeTarget } from './removeTarget';
 import { wind } from './crops';
 import { Birds, Smoke, Weather } from './effects';
 import { celestialLight, daylight, skyColors, timeOfDay } from './daylight';
@@ -20,23 +23,12 @@ import { buildSurroundings, groundSignature, LOOKS, paintGround, skyTexture } fr
 import { hash2 } from './noise';
 import { buildGrass } from './grass';
 import { buildPond, buildRocks, buildTrees } from './nature';
-import { buildGroundMesh, groundTileAt, seat, updateGroundHeights } from './terrain';
+import { buildGroundMesh, groundPointAt, seat, updateGroundHeights } from './terrain';
 import { terrainHeight } from '../sim/terrain';
 import { pick, type Picked } from './picking';
 import { bushKey, bushLaden, bushModel } from './bushes';
 import { outcropKey, outcropModel, stoneKey, stoneModel } from './stones';
 import { animatePerson, figureScale, makePerson, needsRebuild, type Person } from './people';
-
-function toolSize(tool: Tool): [number, number] {
-  if (tool.type === 'building') return BUILDING_SPECS[tool.kind].size as [number, number];
-  return [1, 1];
-}
-
-function toolProblem(state: GameState, tool: Tool, x: number, y: number): boolean {
-  if (tool.type === 'building') return placementProblem(state, tool.kind, x, y) !== null;
-  const t = state.map.tiles[y * state.map.width + x];
-  return !t || t.terrain !== 'meadow' || !!t.street || t.plotId !== undefined || t.buildingId !== undefined;
-}
 
 type BadgeKind = 'cold' | 'hungry';
 const badgeCache = new Map<BadgeKind, THREE.SpriteMaterial>();
@@ -287,6 +279,31 @@ export function VillageView() {
     hover.add(hoverFill, hoverEdge);
     hover.visible = false;
     scene.add(hover);
+    // Where the pointer itself is, drawn faintly when the box snapped away from it (to a plot front or along a path).
+    const ghost = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 0.1, 1).translate(0, 0.05, 0)),
+      new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.55 }),
+    );
+    ghost.visible = false;
+    scene.add(ghost);
+    /** Stands a unit box on the highest corner of an oriented footprint so no slope hides it. */
+    const seatBox = (obj: THREE.Object3D, o: Obb) => {
+      obj.scale.set(o.w, 1, o.h);
+      obj.rotation.y = -o.rot;
+      let top = -Infinity;
+      for (const [cx, cz] of obbCorners(o)) top = Math.max(top, terrainHeight(store.state.map, cx, cz));
+      obj.position.set(o.x, top + 0.04, o.y);
+    };
+
+    // The path being dragged: a soft ribbon, green while the way is clear and red from the first sample that is not.
+    const ribbon = new THREE.Mesh(
+      new THREE.BufferGeometry(),
+      new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
+    );
+    ribbon.renderOrder = 2;
+    ribbon.frustumCulled = false;
+    ribbon.visible = false;
+    scene.add(ribbon);
 
     // A pulsing ring under whatever is selected.
     const selectRing = new THREE.Mesh(
@@ -473,54 +490,125 @@ export function VillageView() {
 
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
-    function tileUnder(e: PointerEvent): [number, number] | null {
+    /** The exact ground point under the pointer (floats), for drawing paths and placing buildings. */
+    function pointUnder(e: PointerEvent): [number, number] | null {
       const r = renderer.domElement.getBoundingClientRect();
       pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
       raycaster.setFromCamera(pointer, camera);
-      return groundTileAt(raycaster, ground, store.state.map);
+      return groundPointAt(raycaster, ground, store.state.map);
     }
 
-    let painting = false;
-    let lastPainted: Tile | null = null;
+    // Dragging with the path tool: the stroke smooths the pointer, the preview shows where the path would go.
+    let stroke: PathStroke | null = null;
+    let strokePreview: StrokePreview | null = null;
+    const GREEN = new THREE.Color('#4fd34f');
+    const RED = new THREE.Color('#e0473a');
+    function showPreview() {
+      if (!stroke) return;
+      strokePreview = previewStroke(store.state, stroke.control());
+      const map = store.state.map;
+      const g = ribbonGeometry(
+        strokePreview.samples,
+        balance.paths.width,
+        balance.paths.softEdge,
+        (x, y) => terrainHeight(map, x, y),
+        0.03,
+        strokePreview.invalidFrom ?? undefined,
+      );
+      const colours = new Float32Array(g.alpha.length * 4);
+      for (let i = 0; i < g.alpha.length; i++) {
+        const c = GREEN.clone().lerp(RED, g.colorMix[i]);
+        colours.set([c.r, c.g, c.b, g.alpha[i] * 0.6], i * 4);
+      }
+      ribbon.geometry.dispose();
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.BufferAttribute(g.positions, 3));
+      geometry.setAttribute('color', new THREE.BufferAttribute(colours, 4));
+      geometry.setIndex(new THREE.BufferAttribute(g.indices, 1));
+      ribbon.geometry = geometry;
+      ribbon.visible = g.positions.length > 0;
+    }
+    function dropStroke() {
+      stroke?.cancel();
+      stroke = null;
+      strokePreview = null;
+      ribbon.visible = false;
+    }
+    function finishStroke(e: PointerEvent) {
+      if (!stroke) return;
+      const p = pointUnder(e);
+      if (p) stroke.pointer({ x: p[0], y: p[1] });
+      const control = stroke.finish();
+      stroke = null;
+      ribbon.visible = false;
+      const { notify } = uiRef.current;
+      const preview = previewStroke(store.state, control);
+      strokePreview = null;
+      if (control.length < 2) return notify('Drag to draw a path');
+      const points = committedPoints(store.state, preview);
+      if (!points) return notify(preview.reason ?? 'That path is too short');
+      notify(store.dispatch({ type: 'drawPath', points }));
+    }
+
     function applyTool(x: number, y: number) {
       const { tool, notify } = uiRef.current;
-      if (!tool) return;
+      if (!tool || tool.type === 'path') return;
       const err =
-        tool.type === 'street'
-          ? store.dispatch({ type: 'placeStreet', x, y })
+        tool.type === 'remove'
+          ? removeAt(store, x, y)
           : tool.type === 'plot'
             ? store.dispatch({ type: 'markPlot', x, y })
-            : store.dispatch({ type: 'placeBuilding', kind: tool.kind, x, y, house: tool.house });
+            : store.dispatch({ type: 'placeBuilding', kind: tool.kind, x, y, rot: tool.rot, house: tool.house });
       notify(err);
       if (!err && tool.type === 'building') uiRef.current.setTool(null);
     }
 
+    // The tool box follows the pointer; it is redrawn when the tool changes (a turn) while the pointer rests.
+    let lastAt: [number, number] | null = null;
+    let shownTool: unknown = null;
+    function showTool(tool: ReturnType<typeof useUi>['tool'], at: [number, number] | null) {
+      shownTool = tool;
+      if (!at || !tool || tool.type === 'path') {
+        hover.visible = false;
+        ghost.visible = false;
+        renderer.domElement.title = '';
+        return;
+      }
+      if (tool.type === 'remove') {
+        hover.visible = false;
+        ghost.visible = false;
+        renderer.domElement.style.cursor = removeTarget(store.state, at[0], at[1]) ? 'pointer' : '';
+        renderer.domElement.title = '';
+        return;
+      }
+      const preview = toolPreview(store.state, tool, at[0], at[1]);
+      if (!preview) return;
+      hover.visible = true;
+      seatBox(hover, preview.box);
+      ghost.visible = !!preview.ghost;
+      if (preview.ghost) seatBox(ghost, preview.ghost);
+      const blocked = preview.problem !== null;
+      // The refusal shows as a tooltip at the pointer, so a red box says why.
+      renderer.domElement.title = preview.problem ?? '';
+      (hoverFill.material as THREE.MeshBasicMaterial).color.set(blocked ? '#e0473a' : '#4fd34f');
+      (hoverEdge.material as THREE.LineBasicMaterial).color.set(blocked ? '#ff6a5a' : '#8dff8d');
+    }
+
     function onMove(e: PointerEvent) {
-      const tile = tileUnder(e);
       const tool = uiRef.current.tool;
+      if (stroke && tool?.type === 'path') {
+        const at = pointUnder(e);
+        stroke.setShiftStraight(e.shiftKey);
+        if (at) stroke.pointer({ x: at[0], y: at[1] });
+        showPreview();
+      }
+      const at = tool?.type === 'path' ? null : pointUnder(e);
       // A selected villager: show a pointing cursor over anything they can be sent to.
       const selected = uiRef.current.selection;
       renderer.domElement.style.cursor =
         !tool && selected?.type === 'villager' && orderTarget(pickAt(e)) ? 'pointer' : '';
-      if (!tile || !tool) {
-        hover.visible = false;
-        return;
-      }
-      const [w, h] = toolSize(tool);
-      hover.visible = true;
-      hover.scale.set(w, 1, h);
-      hover.position.set(tile[0] + w / 2, 0, tile[1] + h / 2);
-      // Stand the preview on the highest corner of the footprint so no slope hides it.
-      let top = -Infinity;
-      for (const [cx, cz] of [[0, 0], [w, 0], [0, h], [w, h]]) top = Math.max(top, terrainHeight(store.state.map, tile[0] + cx, tile[1] + cz));
-      hover.position.y = top + 0.04;
-      const blocked = toolProblem(store.state, tool, tile[0], tile[1]);
-      (hoverFill.material as THREE.MeshBasicMaterial).color.set(blocked ? '#e0473a' : '#4fd34f');
-      (hoverEdge.material as THREE.LineBasicMaterial).color.set(blocked ? '#ff6a5a' : '#8dff8d');
-      if (painting && tool.type === 'street' && shouldPaint(lastPainted, tile, blocked)) {
-        lastPainted = tile;
-        applyTool(tile[0], tile[1]);
-      }
+      lastAt = at;
+      showTool(tool, at);
     }
 
     // Without a tool, a left press may start a drag that pans the map: select only on a click.
@@ -528,16 +616,23 @@ export function VillageView() {
     function onDown(e: PointerEvent) {
       if (e.button !== 0) return;
       const { tool } = uiRef.current;
+      if (tool?.type === 'path') {
+        const at = pointUnder(e);
+        if (!at) return;
+        const { leash, minSpacing, simplifyEpsilon, snapRadius } = balance.paths;
+        stroke = new PathStroke({ leash, minSpacing, simplifyEpsilon, snapRadius });
+        stroke.setShiftStraight(e.shiftKey);
+        stroke.pointer({ x: at[0], y: at[1] });
+        return;
+      }
       if (tool) {
-        const tile = tileUnder(e);
-        if (tile) applyTool(tile[0], tile[1]);
-        painting = tool.type === 'street';
-        lastPainted = tile;
+        const at = pointUnder(e);
+        if (at) applyTool(at[0], at[1]);
         return;
       }
       pressedAt = { x: e.clientX, y: e.clientY };
     }
-    /** What is under the pointer: a villager, a building or a node (a forest tree stands for the tree node on its tile). */
+    /** What is under the pointer: a villager, a building or a node (a forest tree stands for the tree node it was grown from). */
     function pickAt(e: PointerEvent): Picked | null {
       const r = renderer.domElement.getBoundingClientRect();
       pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
@@ -545,7 +640,7 @@ export function VillageView() {
       return pick(
         () => raycaster.intersectObjects([...people.children, ...dynamic.children, ...stones.children, ...bushes.children], true),
         () => raycaster.intersectObject(trees.group, true),
-        (hit) => trees.treeNodeAt(store.state, hit),
+        (hit) => trees.treeNodeAt(hit),
       );
     }
     /** With a villager selected, trees, stones, bushes and unfinished sites are valid orders. */
@@ -572,16 +667,26 @@ export function VillageView() {
       select(null);
     }
     const onUp = (e: PointerEvent) => {
-      painting = false;
-      lastPainted = null;
+      if (stroke) {
+        if (strokeReleaseAction(e.button, uiRef.current.tool) === 'finish') finishStroke(e);
+        else dropStroke();
+      }
       const down = pressedAt;
       pressedAt = null;
       if (selectsOnRelease(down, { x: e.clientX, y: e.clientY }, e.button, !!uiRef.current.tool)) selectAt(e);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && e.type === 'keydown') {
+        // Esc first drops a path being dragged; only then does it put the tool away.
+        if (stroke) return dropStroke();
         uiRef.current.setTool(null);
         hover.visible = false;
+        ghost.visible = false;
+        renderer.domElement.title = '';
+      }
+      if (e.key === 'Shift' && stroke) {
+        stroke.setShiftStraight(e.type === 'keydown');
+        showPreview();
       }
     };
     const onContext = (e: MouseEvent) => e.preventDefault();
@@ -589,36 +694,37 @@ export function VillageView() {
     renderer.domElement.addEventListener('pointermove', onMove);
     renderer.domElement.addEventListener('pointerdown', onDown);
     renderer.domElement.addEventListener('contextmenu', onContext);
+    // Alt+wheel turns a building tool instead of zooming; the capture listener sees it before the camera controls do.
+    const onWheel = (e: WheelEvent) => {
+      if (!e.altKey || uiRef.current.tool?.type !== 'building') return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      // Some browsers turn Alt+wheel into a sideways scroll, so take whichever axis moved.
+      const delta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+      uiRef.current.rotateTool(delta > 0 ? 1 : -1);
+    };
+    renderer.domElement.addEventListener('wheel', onWheel, { capture: true, passive: false });
     window.addEventListener('pointerup', onUp);
     window.addEventListener('keydown', onKey);
-
-    // Home for a villager is beside the door on the yard side, not inside the walls.
-    const yard = ([hx, hz]: [number, number]): [number, number] => {
-      const s = store.state;
-      const b = s.buildings.find((o) => o.kind === 'house' && o.x === Math.floor(hx) && o.y === Math.floor(hz));
-      if (!b) return [hx, hz];
-      const a = facing(s, b);
-      const lx = 0.46;
-      const lz = 0.12;
-      return [hx + Math.cos(a) * lx + Math.sin(a) * lz, hz - Math.sin(a) * lx + Math.cos(a) * lz];
-    };
+    window.addEventListener('keyup', onKey);
 
     let raf = 0;
     let lastFrame = performance.now() / 1000;
     const animate = () => {
       const s = store.state;
+      if (uiRef.current.tool !== shownTool) showTool(uiRef.current.tool, lastAt);
       const frac = store.dayFraction;
       const t = performance.now() / 1000;
       const green = s.festival.result?.held ? s.buildings.find((b) => b.kind === 'green' && b.done) : undefined;
       s.villagers.forEach((v, i) => {
         const g = villagerMeshes.get(v.id);
         if (!g) return;
-        let [x, z] = villagerPosition(s, v, frac, yard);
+        let [x, z] = villagerPosition(s, v, frac, true);
         if (green) {
           // Festival: everyone gathers in a ring on the green and dances to the music.
           const a = (i / s.villagers.length) * Math.PI * 2 + t / 4;
-          x = green.x + green.w / 2 + Math.cos(a) * 0.9;
-          z = green.y + green.h / 2 + Math.sin(a) * 0.9;
+          x = green.x + Math.cos(a) * 0.9;
+          z = green.y + Math.sin(a) * 0.9;
         }
         const jitter = green ? 0 : ((v.id * 97) % 7) / 20 - 0.15;
         g.position.x = x + jitter;
@@ -703,8 +809,12 @@ export function VillageView() {
       cancelAnimationFrame(raf);
       unsub();
       ro.disconnect();
+      renderer.domElement.removeEventListener('wheel', onWheel, { capture: true });
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keyup', onKey);
+      ribbon.geometry.dispose();
+      (ribbon.material as THREE.Material).dispose();
       window.removeEventListener('keydown', onPanKey);
       window.removeEventListener('keyup', onPanKey);
       window.removeEventListener('blur', onBlur);

@@ -162,7 +162,7 @@ describe('life over the years', () => {
     s.festival.feast = 200;
     s.resources.food = 400;
     s.villagers.find((v) => v.job === 'farmer')!.job = 'musician';
-    s.buildings.push({ id: 999, kind: 'green', x: 0, y: 0, w: 2, h: 2, progress: 10, required: 10, done: true });
+    s.buildings.push({ id: 999, kind: 'green', x: 1, y: 1, rot: 0, w: 2, h: 2, progress: 10, required: 10, done: true });
     holdFestival(s);
     for (const c of s.festival.offer!.candidates) {
       const [a, b] = c.members;
@@ -433,7 +433,7 @@ describe('house room', () => {
     const s = createFullVillage();
     const szanto = fam(s, 'Szántó');
     expect(houseRoom(s, szanto.id)).toBe(balance.house.capacity.small);
-    s.buildings.push({ id: 998, kind: 'house', x: 0, y: 0, w: 1, h: 1, progress: 1, required: 1, done: true, familyId: szanto.id, house: { size: 'large', roof: 'thatch', porch: false, shutters: '#000' } });
+    s.buildings.push({ id: 998, kind: 'house', x: 0.5, y: 0.5, rot: 0, w: 1, h: 1, progress: 1, required: 1, done: true, familyId: szanto.id, house: { size: 'large', roof: 'thatch', porch: false, shutters: '#000' } });
     expect(houseRoom(s, szanto.id)).toBe(balance.house.capacity.small + balance.house.capacity.large);
   });
 });

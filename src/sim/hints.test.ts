@@ -16,8 +16,8 @@ describe('hints', () => {
   it('points to the reed bed and clay pit until they exist', () => {
     const s = createFullVillage();
     expect(hints(s).some((h) => h.includes('reed bed'))).toBe(true);
-    addBuilding(s, 'reedBed', 24, 4, { done: true });
-    addBuilding(s, 'clayPit', 29, 19, { done: true });
+    addBuilding(s, 'reedBed', { x: 25, y: 5, rot: 0 }, { done: true });
+    addBuilding(s, 'clayPit', { x: 30, y: 20, rot: 0 }, { done: true });
     expect(hints(s).some((h) => h.includes('reed bed'))).toBe(false);
   });
 

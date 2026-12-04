@@ -2,6 +2,7 @@
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { GameStore } from '../sim/store';
 import { GameProvider } from './useGame';
+import { UiProvider } from './uiState';
 import { Hints } from './Hints';
 import { StartScreen } from './StartScreen';
 import { isGameKey, useKeyboardControls } from './useKeyboardControls';
@@ -9,7 +10,11 @@ import { isGameKey, useKeyboardControls } from './useKeyboardControls';
 afterEach(cleanup);
 
 function renderWith(ui: React.ReactNode, store = new GameStore()) {
-  render(<GameProvider store={store}>{ui}</GameProvider>);
+  render(
+    <GameProvider store={store}>
+      <UiProvider>{ui}</UiProvider>
+    </GameProvider>,
+  );
   return store;
 }
 

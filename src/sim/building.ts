@@ -1,18 +1,34 @@
 import balance from './balance.json';
 import { buildSpeedFor, effectiveBuildingCost } from './cultures';
 import {
+  aabbOfObb,
+  type Aabb,
+  distanceToPolygon,
+  obbCircleOverlap,
+  obbCorners,
+  obbOverlap,
+  obbPointDistance,
+  obbPolylineDistance,
+  pointInObb,
+  pointInPolygon,
+  type Obb,
+} from './geom';
+import {
   BUILDING_SPECS,
   DEFAULT_HOUSE,
-  NEIGHBOURS,
-  tileAt,
   type Building,
   type BuildingKind,
   type BuildingSpec,
   type HouseOptions,
-  type Tile,
+  type Path,
+  type PlacementRule,
+  type Plot,
 } from './map';
-import { rockAt } from './nodes';
-import { levelGround } from './terrain';
+import { isStump, type GameNode } from './nodes';
+import { endTask } from './orders';
+import { pathSamples } from './paths';
+import { nearestOnPolyline, type NearestOnPolyline, type Pt } from './spline';
+import { terrainHeight } from './terrain';
 import { lockProblem, noteBuilt } from './unlocks';
 import { RESOURCES, type GameState, type Resources } from './state';
 
@@ -38,70 +54,348 @@ export function buildPointsFor(kind: BuildingKind, house: HouseOptions = DEFAULT
   return kind === 'house' && house.size === 'large' ? Math.round(base * balance.house.largeCostFactor) : base;
 }
 
-function isFree(t: Tile | undefined, terrain: Tile['terrain'] = 'meadow', stone = false): boolean {
-  return !stone && !!t && t.terrain === terrain && !t.street && t.plotId === undefined && t.buildingId === undefined;
+const PL = balance.placement;
+const round3 = (v: number) => Math.round(v * 1000) / 1000 + 0;
+/** Slack for floating-point rounding when a plot or a path clearance is exactly met. */
+const TOLERANCE = 1e-6;
+
+/** Where a building stands: its centre and rotation (radians). */
+export interface Pose {
+  x: number;
+  y: number;
+  rot: number;
 }
 
-function footprint(x: number, y: number, w: number, h: number): [number, number][] {
-  const out: [number, number][] = [];
-  for (let dy = 0; dy < h; dy++) for (let dx = 0; dx < w; dx++) out.push([x + dx, y + dy]);
-  return out;
+/** The oriented box a building of this kind would fill at the pose. */
+export function poseObb(kind: BuildingKind, pose: Pose): Obb {
+  const [w, h] = BUILDING_SPECS[kind].size;
+  return { x: pose.x, y: pose.y, rot: pose.rot, w, h };
 }
 
-function touches(state: GameState, cells: [number, number][], test: (t: Tile) => boolean): boolean {
-  return cells.some(([x, y]) =>
-    NEIGHBOURS.some(([dx, dy]) => {
-      const t = tileAt(state.map, x + dx, y + dy);
-      return !!t && test(t);
-    }),
+export function buildingObb(b: Pick<Building, 'x' | 'y' | 'rot' | 'w' | 'h'>): Obb {
+  return { x: b.x, y: b.y, rot: b.rot, w: b.w, h: b.h };
+}
+
+/** The unit vector pointing away from the path, into the plot. */
+function depthAxis(rot: number): Pt {
+  return [-Math.sin(rot), Math.cos(rot)];
+}
+
+/** Where a building of this kind stands at the front of a plot, facing the path. */
+export function plotHousePose(plot: Plot, kind: BuildingKind): Pose {
+  const [ax, ay] = depthAxis(plot.rot);
+  const back = -plot.h / 2 + BUILDING_SPECS[kind].size[1] / 2;
+  return { x: round3(plot.x + ax * back), y: round3(plot.y + ay * back), rot: plot.rot };
+}
+
+/** Whether something already stands on the plot. */
+export function plotBuilt(state: Pick<GameState, 'buildings'>, plot: Plot): boolean {
+  return state.buildings.some((b) => pointInObb([b.x, b.y], plot));
+}
+
+/** Whether every corner of `inner` lies in `outer`, give or take a hair. */
+function boxWithin(inner: Obb, outer: Obb): boolean {
+  const grown = { ...outer, w: outer.w + PL.plot.boxSlack, h: outer.h + PL.plot.boxSlack };
+  return obbCorners(inner).every((c) => pointInObb(c, grown));
+}
+
+/** Whether a node stops buildings: stones and outcrops always, trees and bushes unless they are stumps. */
+function blocks(n: GameNode): boolean {
+  return n.kind === 'stone' || n.kind === 'outcrop' || !isStump(n);
+}
+
+/** Does the box lie in the lake (or touch it)? */
+function inWater(state: GameState, o: Obb): boolean {
+  const corners = obbCorners(o);
+  return state.map.regions.some(
+    (r) =>
+      r.kind === 'pond' &&
+      (corners.some((c) => pointInPolygon(c, r.points)) || obbPolylineDistance(o, [...r.points, r.points[0]]) < TOLERANCE),
   );
 }
 
-function nextToOutcrop(state: GameState, cells: [number, number][]): boolean {
-  return cells.some(([x, y]) =>
-    NEIGHBOURS.some(([dx, dy]) => state.nodes.some((n) => n.kind === 'outcrop' && n.x === x + dx && n.y === y + dy)),
-  );
+/** The nearest distance between the box and the lake's shore (0 if they touch). */
+function distanceToPond(state: GameState, o: Obb): number {
+  let best = Infinity;
+  for (const r of state.map.regions) {
+    if (r.kind !== 'pond') continue;
+    for (const c of obbCorners(o)) best = Math.min(best, Math.max(0, distanceToPolygon(c, r.points)));
+    for (const v of r.points) best = Math.min(best, obbPointDistance(o, v));
+  }
+  return best;
 }
 
-/** Returns null if the building can go at (x, y), otherwise the reason it can't. */
-export function placementProblem(state: GameState, kind: BuildingKind, x: number, y: number): string | null {
-  const spec = BUILDING_SPECS[kind];
-  if (spec.rule === 'plot') {
-    const plot = state.plots.find((p) => p.front[0] === x && p.front[1] === y);
-    if (!plot) return 'Must go at the front of a house plot';
-    if (tileAt(state.map, x, y)!.buildingId !== undefined) return 'This plot is already built on';
-    return null;
+/** Why a box may not stand here, whatever it is for: off the map, in the lake, or in the way of something. */
+function siteProblem(state: GameState, o: Obb, rule: PlacementRule | 'plot-site'): string | null {
+  const corners = obbCorners(o);
+  const { width, height } = state.map;
+  if (corners.some(([x, y]) => x < 0 || y < 0 || x > width || y > height)) return 'Must stay on the map';
+  if (inWater(state, o)) return 'Cannot build on the water';
+  for (const b of state.buildings) {
+    if (obbOverlap(o, buildingObb(b), PL.gap)) return rule === 'plot' ? 'This plot is already built on' : 'Needs free open land';
   }
-  const cells = footprint(x, y, spec.size[0], spec.size[1]);
-  const terrain = spec.rule === 'onClay' ? 'clay' : 'meadow';
-  if (!cells.every(([cx, cy]) => isFree(tileAt(state.map, cx, cy), terrain, !!rockAt(state, cx, cy)))) {
-    return spec.rule === 'onClay' ? 'Must go on clay ground' : 'Needs free open land';
+  // A house goes inside its own plot, so plots only get in the way of everything else.
+  if (rule !== 'plot') for (const p of state.plots) if (obbOverlap(o, p, PL.gap)) return 'A house plot is in the way';
+  for (const path of state.map.paths) {
+    if (obbPolylineDistance(o, pathSamples(path)) < path.width / 2 + PL.pathClearance - TOLERANCE) return 'Too close to the path';
   }
-  if (spec.rule === 'nearForest' && !touches(state, cells, (t) => t.terrain === 'forest')) return 'Must be next to the forest';
-  if (spec.rule === 'nearPond' && !touches(state, cells, (t) => t.terrain === 'pond')) return 'Must be next to the pond';
-  if (spec.rule === 'nearStreet' && !touches(state, cells, (t) => !!t.street)) return 'Must be next to the street';
-  if (spec.rule === 'nearOutcrop' && !nextToOutcrop(state, cells)) return 'Must be next to a rock outcrop';
+  const box = aabbOfObb(o);
+  for (const n of state.nodes) {
+    const r = PL.nodeRadius[n.kind];
+    if (n.x < box.minX - r || n.x > box.maxX + r || n.y < box.minY - r || n.y > box.maxY + r) continue;
+    if (blocks(n) && obbCircleOverlap(o, [n.x, n.y], r)) return n.kind === 'tree' ? 'A tree is in the way' : n.kind === 'bush' ? 'A bush is in the way' : 'A stone is in the way';
+  }
   return null;
 }
 
-/** Every spot where the building could go, for the build menu. */
-export function freeSpots(state: GameState, kind: BuildingKind): [number, number][] {
-  const out: [number, number][] = [];
-  for (let y = 0; y < state.map.height; y++)
-    for (let x = 0; x < state.map.width; x++) if (!placementProblem(state, kind, x, y)) out.push([x, y]);
-  return out;
+/** Returns null if the building can stand at the pose, otherwise the reason it can't. */
+export function placementProblem(state: GameState, kind: BuildingKind, pose: Pose): string | null {
+  const locked = lockProblem(state, kind);
+  if (locked) return locked;
+  const spec = BUILDING_SPECS[kind];
+  const o = poseObb(kind, pose);
+  const problem = siteProblem(state, o, spec.rule);
+  if (problem) return problem;
+  switch (spec.rule) {
+    case 'open':
+      return null;
+    case 'onClay': {
+      const corners = obbCorners(o);
+      const onClay = state.map.regions.some((r) => r.kind === 'clay' && corners.every((c) => pointInPolygon(c, r.points)));
+      return onClay ? null : 'Must go on clay ground';
+    }
+    case 'nearForest': {
+      const trees = state.nodes.filter(
+        (n) => n.kind === 'tree' && n.amount >= balance.nodes.tree.matureStock && obbCircleOverlap(o, [n.x, n.y], PL.reach.forest),
+      );
+      return trees.length >= PL.nearForestTrees ? null : 'Must be next to the forest';
+    }
+    case 'nearPond':
+      return distanceToPond(state, o) <= PL.reach.pond ? null : 'Must be next to the pond';
+    case 'nearStreet':
+      return state.map.paths.some((p) => obbPolylineDistance(o, pathSamples(p)) <= PL.reach.street) ? null : 'Must be next to the street';
+    case 'nearOutcrop':
+      return state.nodes.some((n) => n.kind === 'outcrop' && obbCircleOverlap(o, [n.x, n.y], PL.reach.outcrop)) ? null : 'Must be next to a rock outcrop';
+    case 'plot': {
+      const plot = state.plots.find((p) => boxWithin(o, p));
+      if (!plot) return 'Must go at the front of a house plot';
+      if (plotBuilt(state, plot)) return 'This plot is already built on';
+      const front = plotHousePose(plot, kind);
+      const tol = PL.plot.poseTolerance;
+      const turn = Math.abs(Math.atan2(Math.sin(pose.rot - front.rot), Math.cos(pose.rot - front.rot)));
+      return Math.hypot(pose.x - front.x, pose.y - front.y) <= tol && turn <= tol ? null : 'Must go at the front of a house plot';
+    }
+  }
+}
+
+/** The angle of the path a building of the kind at (x, y) turned by `rot` stands near, if any is within street reach. */
+function pathAngleNear(state: GameState, kind: BuildingKind, x: number, y: number, rot: number): number | undefined {
+  if (!PL.alignToPath) return undefined;
+  const o = poseObb(kind, { x, y, rot });
+  let near: { dist: number; tangent: Pt } | undefined;
+  for (const path of state.map.paths) {
+    const dist = obbPolylineDistance(o, pathSamples(path));
+    if (dist <= PL.reach.street && (!near || dist < near.dist)) near = { dist, tangent: nearestOnPolyline(pathSamples(path), [x, y]).tangent };
+  }
+  return near ? Math.atan2(near.tangent[1], near.tangent[0]) : undefined;
+}
+
+/**
+ * Turns a pointer position into a pose. House plots take a house to their front and its rotation; near a path the building
+ * turns relative to it, in `placement.rotationStep` steps from the path's angle; anywhere else the rotation rounds to `placement.rotationStep` degrees.
+ */
+export function snapPose(state: GameState, kind: BuildingKind, x: number, y: number, rot: number): Pose {
+  const spec = BUILDING_SPECS[kind];
+  if (spec.rule === 'plot') {
+    let best: { pose: Pose; d: number } | undefined;
+    for (const plot of state.plots) {
+      if (plotBuilt(state, plot)) continue;
+      const pose = plotHousePose(plot, kind);
+      const d = Math.hypot(pose.x - x, pose.y - y);
+      if (d <= PL.plot.snapReach && (!best || d < best.d)) best = { pose, d };
+    }
+    if (best) return best.pose;
+  }
+  const step = (PL.rotationStep * Math.PI) / 180;
+  const along = pathAngleNear(state, kind, x, y, rot);
+  // Aligned to the path, but the player's turn is kept (in whole steps from the path's angle), so each key press still turns it.
+  if (along !== undefined) return { x, y, rot: along + Math.round((rot - along) / step) * step };
+  return { x, y, rot: Math.round(rot / step) * step };
+}
+
+/**
+ * The pose a click at (x, y) with rotation `rot` really gets: the pointer rounded to a thousandth, snapped, and the result
+ * rounded again. The preview and `placeBuilding` both use it, so what is shown is what is decided.
+ */
+export function resolvePose(state: GameState, kind: BuildingKind, x: number, y: number, rot: number): Pose {
+  const snapped = snapPose(state, kind, round3(x), round3(y), round3(rot));
+  return { x: round3(snapped.x), y: round3(snapped.y), rot: round3(snapped.rot) };
+}
+
+/** Candidate poses over the map, on a lattice and four turns; the same every time. */
+const ROTATIONS = [0, Math.PI / 4, Math.PI / 2, (3 * Math.PI) / 4];
+
+/** The part of the map where a building of the kind can possibly go, so the search skips the rest. */
+function searchBounds(state: GameState, kind: BuildingKind): Aabb {
+  const { width, height } = state.map;
+  const whole = { minX: 0, minY: 0, maxX: width, maxY: height };
+  const spec = BUILDING_SPECS[kind];
+  const reach = Math.hypot(spec.size[0], spec.size[1]) / 2;
+  const around = (points: readonly Pt[], margin: number): Aabb => ({
+    minX: Math.min(...points.map((p) => p[0])) - margin,
+    minY: Math.min(...points.map((p) => p[1])) - margin,
+    maxX: Math.max(...points.map((p) => p[0])) + margin,
+    maxY: Math.max(...points.map((p) => p[1])) + margin,
+  });
+  const regionPoints = (k: 'pond' | 'clay') => state.map.regions.filter((r) => r.kind === k).flatMap((r) => r.points);
+  let points: Pt[];
+  let margin: number;
+  if (spec.rule === 'onClay') [points, margin] = [regionPoints('clay'), 0];
+  else if (spec.rule === 'nearPond') [points, margin] = [regionPoints('pond'), PL.reach.pond + reach];
+  else if (spec.rule === 'nearStreet') [points, margin] = [state.map.paths.flatMap((p) => pathSamples(p)), PL.reach.street + reach];
+  else if (spec.rule === 'nearOutcrop') [points, margin] = [state.nodes.filter((n) => n.kind === 'outcrop').map((n): Pt => [n.x, n.y]), PL.reach.outcrop + reach];
+  else return whole;
+  return points.length ? around(points, margin) : { minX: 1, minY: 1, maxX: 0, maxY: 0 };
+}
+
+function* candidatePoses(state: GameState, kind: BuildingKind, step: number = PL.lattice): Generator<Pose> {
+  if (BUILDING_SPECS[kind].rule === 'plot') {
+    for (const plot of state.plots) yield plotHousePose(plot, kind);
+    return;
+  }
+  const box = searchBounds(state, kind);
+  const x0 = Math.max(step, Math.ceil(box.minX / step) * step);
+  const y0 = Math.max(step, Math.ceil(box.minY / step) * step);
+  for (const rot of ROTATIONS)
+    for (let y = y0; y <= box.maxY && y < state.map.height; y += step)
+      for (let x = x0; x <= box.maxX && x < state.map.width; x += step) yield { x, y, rot };
+  // Near a path a click lines the building up with the path at whatever angle it runs, not just at the fixed turns.
+  if (PL.alignToPath && state.map.paths.length > 0)
+    for (let y = y0; y <= box.maxY && y < state.map.height; y += step)
+      for (let x = x0; x <= box.maxX && x < state.map.width; x += step) {
+        const along = pathAngleNear(state, kind, x, y, 0);
+        if (along !== undefined) yield { x, y, rot: round3(along) };
+      }
+}
+
+/** Optional observers of `hasSpot`'s work, so a test can see what was recomputed rather than answered from the memo. */
+export interface SpotProbe {
+  /** The memo key was worked out (one pass over the state's nodes). */
+  onKey?: () => void;
+  /** The map was scanned for poses for a kind (not answered from the memo). */
+  onScan?: (kind: BuildingKind) => void;
+}
+
+const spotMemo = new WeakMap<GameState, { key: string; found: Map<BuildingKind, { forest: string; value: boolean }> }>();
+
+/** The two halves of a memo key: what every kind depends on, and the mature trees, which only the forest rule reads. */
+function spotKeyParts(state: GameState): { base: string; forest: string } {
+  // One pass: order-sensitive rolling hashes (FNV-1a style) over every node's id and blocking flag, and over the mature
+  // trees' ids, so two different sets with the same count and the same id sum still differ.
+  let hash = 0x811c9d5c;
+  let wood = 0x811c9d5c;
+  for (const n of state.nodes) {
+    hash = Math.imul(hash ^ (n.id * 2 + (blocks(n) ? 1 : 0)), 0x01000193);
+    hash ^= hash >>> 15;
+    if (n.kind === 'tree' && n.amount >= balance.nodes.tree.matureStock) {
+      wood = Math.imul(wood ^ n.id, 0x01000193);
+      wood ^= wood >>> 15;
+    }
+  }
+  const paths = state.map.paths.map((p) => `${p.id}:${p.points.length}:${p.width}`).join(',');
+  const base = [state.nextId, state.buildings.length, state.plots.length, state.map.pads.length, state.unlocked.length, state.nodes.length, hash >>> 0, paths].join('|');
+  return { base, forest: String(wood >>> 0) };
+}
+
+/**
+ * What a state looks like to `hasSpot`: only what can change where a building may go (buildings, plots, paths, pads, the
+ * blocking nodes and the mature trees, the unlocked kinds), never the day, the stores or the people.
+ */
+export function spotKey(state: GameState): string {
+  const { base, forest } = spotKeyParts(state);
+  return `${base}|${forest}`;
+}
+
+/**
+ * Whether the building could go anywhere on the map, for the build menu. Looks at a lattice of poses at four turns,
+ * and remembers the answer until something that affects placement changes.
+ */
+export function hasSpot(state: GameState, kind: BuildingKind, probe?: SpotProbe): boolean {
+  return hasSpots(state, [kind], probe)[kind] ?? false;
+}
+
+/** `hasSpot` for several kinds at once: the memo key, a pass over every node, is worked out once and shared. */
+export function hasSpots(state: GameState, kinds: readonly BuildingKind[], probe?: SpotProbe): Partial<Record<BuildingKind, boolean>> {
+  const { base: key, forest } = spotKeyParts(state);
+  probe?.onKey?.();
+  let memo = spotMemo.get(state);
+  if (!memo || memo.key !== key) spotMemo.set(state, (memo = { key, found: new Map() }));
+  const result: Partial<Record<BuildingKind, boolean>> = {};
+  for (const kind of kinds) {
+    if (lockProblem(state, kind)) {
+      result[kind] = false;
+      continue;
+    }
+    // Trees maturing only matter to kinds that must stand by the forest; the others keep their answer.
+    const cached = memo.found.get(kind);
+    let found = cached && (cached.forest === forest || BUILDING_SPECS[kind].rule !== 'nearForest') ? cached.value : undefined;
+    if (found === undefined) {
+      probe?.onScan?.(kind);
+      const fits = (step: number) => {
+        for (const pose of candidatePoses(state, kind, step)) if (placementProblem(state, kind, pose) === null) return true;
+        return false;
+      };
+      found = fits(PL.lattice);
+      // A narrow site (a clay patch, the gap beside an outcrop) can fall between the coarse lattice's points: look finer.
+      const rule = BUILDING_SPECS[kind].rule;
+      if (!found && (rule === 'onClay' || rule === 'nearOutcrop')) found = fits(PL.fineLattice);
+      memo.found.set(kind, { forest, value: found });
+    }
+    result[kind] = found;
+  }
+  return result;
 }
 
 export function canAfford(state: GameState, cost: Partial<Resources>): boolean {
   return RESOURCES.every((r) => state.resources[r] >= (cost[r] ?? 0));
 }
 
+/** Tree stumps and picked-clean bushes under a box are cleared away (a bush would otherwise fruit again inside the walls). */
+function clearStumps(state: GameState, o: Obb): GameNode[] {
+  const cleared: GameNode[] = [];
+  state.nodes = state.nodes.filter((n) => {
+    const gone = (n.kind === 'tree' || n.kind === 'bush') && isStump(n) && obbCircleOverlap(o, [n.x, n.y], PL.nodeRadius[n.kind]);
+    if (gone) cleared.push(n);
+    return !gone;
+  });
+  return cleared;
+}
+
+/** Whether a building, a plot or a path now covers a node's spot, so it cannot be put back there. */
+function occupied(state: GameState, n: GameNode): boolean {
+  const r = PL.nodeRadius[n.kind];
+  const at: Pt = [n.x, n.y];
+  return (
+    state.buildings.some((b) => obbCircleOverlap(buildingObb(b), at, r)) ||
+    state.plots.some((p) => obbCircleOverlap(p, at, r)) ||
+    state.map.paths.some((p) => nearestOnPolyline(pathSamples(p), at).dist < p.width / 2 + r)
+  );
+}
+
+/** Levels the ground under a building: a pad at the mean height of its corners, or at the level of a pad it touches. */
+function addPad(state: GameState, b: Building): void {
+  const o = buildingObb(b);
+  const touching = state.map.pads.find((p) => obbOverlap(o, p, PL.pad.join));
+  const heights = obbCorners(o).map(([cx, cy]) => terrainHeight(state.map, cx, cy));
+  const level = touching ? touching.level : round3(heights.reduce((t, v) => t + v, 0) / heights.length);
+  state.map.pads.push({ ...o, level, blend: PL.pad.blend, ownerId: b.id });
+}
+
 export function addBuilding(
   state: GameState,
   kind: BuildingKind,
-  x: number,
-  y: number,
-  opts: { done?: boolean; familyId?: number; house?: HouseOptions } = {},
+  pose: Pose,
+  opts: { done?: boolean; familyId?: number; house?: HouseOptions; paid?: Partial<Resources> } = {},
 ): Building {
   const spec = BUILDING_SPECS[kind];
   const house = kind === 'house' ? { ...(opts.house ?? DEFAULT_HOUSE) } : undefined;
@@ -109,8 +403,9 @@ export function addBuilding(
   const b: Building = {
     id: state.nextId++,
     kind,
-    x,
-    y,
+    x: pose.x,
+    y: pose.y,
+    rot: pose.rot,
     w: spec.size[0],
     h: spec.size[1],
     required,
@@ -119,53 +414,123 @@ export function addBuilding(
     familyId: opts.familyId,
     house,
   };
+  if (opts.paid) b.paid = opts.paid;
   state.buildings.push(b);
-  for (const [cx, cy] of footprint(x, y, b.w, b.h)) tileAt(state.map, cx, cy)!.buildingId = b.id;
-  levelGround(state.map, x, y, b.w, b.h, b.id);
+  const cleared = clearStumps(state, buildingObb(b));
+  // A site that is called off puts them back; a finished building keeps the ground it cleared.
+  if (!b.done && cleared.length) b.cleared = cleared;
+  addPad(state, b);
   return b;
 }
 
-/** Player places a building: checks the spot and materials, then starts a construction site. */
+/** Player places a building: snaps and checks the spot and the materials, then starts a construction site. */
 export function placeBuilding(
   state: GameState,
   kind: BuildingKind,
   x: number,
   y: number,
+  rot: number,
   house?: HouseOptions,
 ): string | null {
   const locked = lockProblem(state, kind);
   if (locked) return locked;
-  const problem = placementProblem(state, kind, x, y);
+  const pose = resolvePose(state, kind, x, y, rot);
+  const problem = placementProblem(state, kind, pose);
   if (problem) return problem;
   const cost = effectiveBuildingCost(state, kind, house);
   if (!canAfford(state, cost)) return 'Not enough materials';
   for (const r of RESOURCES) state.resources[r] -= cost[r] ?? 0;
-  addBuilding(state, kind, x, y, { house });
+  addBuilding(state, kind, pose, { house, paid: cost });
   return null;
 }
 
-export function placeStreet(state: GameState, x: number, y: number): string | null {
-  return lockProblem(state, 'street') ?? layStreet(state, x, y);
-}
-
-/** Lays a street tile without asking whether streets are unlocked (the starting village has one). */
-export function layStreet(state: GameState, x: number, y: number): string | null {
-  const t = tileAt(state.map, x, y);
-  if (!isFree(t, 'meadow', !!rockAt(state, x, y))) return 'Streets need free open land';
-  t!.street = true;
+/** Calls off a construction site that has not been finished: the materials come back and the ground is left as it was. */
+export function cancelSite(state: GameState, buildingId: number): string | null {
+  const b = state.buildings.find((x) => x.id === buildingId);
+  if (!b) return 'No such building site';
+  if (b.done) return 'That building is already finished';
+  const cost = b.paid ?? effectiveBuildingCost(state, b.kind, b.house);
+  for (const r of RESOURCES) state.resources[r] += Math.floor((cost[r] ?? 0) * PL.cancelRefund);
+  for (const v of state.villagers) if (v.task?.type === 'build' && v.task.buildingId === b.id) endTask(state, v);
+  state.buildings = state.buildings.filter((x) => x !== b);
+  if (b.cleared) state.nodes.push(...b.cleared.filter((n) => !occupied(state, n)));
+  state.map.pads = state.map.pads.filter((p) => p.ownerId !== b.id);
   return null;
 }
 
-/** Marks a long house plot reaching away from the street, starting at (x, y). */
+/**
+ * The plots that could stand square to a path at `point` (path tangent `tangent`) on one side (+1 or -1), with their
+ * fronts just clear of the path, the first at the closest and each next a hair further out. Where the path curves toward
+ * the plot its corners come closer than its middle, so the caller takes the first candidate that is clear.
+ */
+export function* plotCandidates(point: Pt, tangent: Pt, side: 1 | -1, pathWidth: number): Generator<Obb> {
+  const [tx, ty] = tangent;
+  const depth: Pt = [-ty * side, tx * side];
+  const rot = round3(Math.atan2(-depth[0], depth[1]));
+  const h = balance.map.plotDepth;
+  for (let k = 0; k < PL.plot.candidateCount; k++) {
+    const front = pathWidth / 2 + PL.pathClearance + PL.plot.candidateStart + k * PL.plot.candidateStep;
+    yield {
+      x: round3(point[0] + depth[0] * (front + h / 2)),
+      y: round3(point[1] + depth[1] * (front + h / 2)),
+      rot,
+      w: PL.plot.width,
+      h,
+    };
+  }
+}
+
+/** Why a plot box cannot go beside the path, or null if it can. Changes nothing. */
+function plotProblem(state: GameState, box: Obb, pathId: number): string | null {
+  const path = state.map.paths.find((p) => p.id === pathId);
+  if (!path || obbPolylineDistance(box, pathSamples(path)) > path.width / 2 + PL.pathClearance + PL.plot.frontReach) return 'Plots must stand beside a path';
+  return siteProblem(state, box, 'plot-site');
+}
+
+/** Puts a plot down, if its box is clear. Stumps under it are cleared. */
+export function addPlot(state: GameState, box: Obb, pathId: number): string | null {
+  const problem = plotProblem(state, box, pathId);
+  if (problem) return problem;
+  state.plots.push({ id: state.nextId++, ...box, pathId });
+  clearStumps(state, box);
+  return null;
+}
+
+/**
+ * The plot a click at (x, y) would mark, or why it would be refused. A click within `placement.plot.frontReach` of a path
+ * snaps to its nearest point; the plot stands square to the path there, on the side that was clicked, with its front just
+ * clear of the path. Changes nothing, so the view can show it as a preview.
+ */
+export function planPlot(state: GameState, x: number, y: number): { box: Obb; pathId: number } | { problem: string } {
+  let best: { path: Path; near: NearestOnPolyline } | undefined;
+  for (const path of state.map.paths) {
+    const near = nearestOnPolyline(pathSamples(path), [x, y]);
+    if (near.dist <= PL.plot.frontReach + TOLERANCE && (!best || near.dist < best.near.dist)) best = { path, near };
+  }
+  if (!best) return { problem: 'Plots must start beside a path' };
+  const { path, near } = best;
+  const side = (x - near.point[0]) * -near.tangent[1] + (y - near.point[1]) * near.tangent[0] >= 0 ? 1 : -1;
+  let problem: string | null = 'Plots need free open land beside a path';
+  for (const box of plotCandidates(near.point, near.tangent, side, path.width)) {
+    problem = plotProblem(state, box, path.id);
+    if (problem === null) return { box, pathId: path.id };
+    if (problem !== 'Too close to the path') break;
+  }
+  return { problem: problem === 'Too close to the path' ? 'Plots need free open land' : problem };
+}
+
+/** Marks a house plot beside a path; see `planPlot` for where it goes. */
 export function markPlot(state: GameState, x: number, y: number): string | null {
-  const dir = NEIGHBOURS.find(([dx, dy]) => tileAt(state.map, x - dx, y - dy)?.street);
-  if (!dir) return 'Plots must start beside the street';
-  const cells: [number, number][] = [];
-  for (let i = 0; i < balance.map.plotDepth; i++) cells.push([x + dir[0] * i, y + dir[1] * i]);
-  if (!cells.every(([cx, cy]) => isFree(tileAt(state.map, cx, cy), 'meadow', !!rockAt(state, cx, cy)))) return 'Plots need free open land';
-  const id = state.nextId++;
-  state.plots.push({ id, front: [x, y], tiles: cells });
-  for (const [cx, cy] of cells) tileAt(state.map, cx, cy)!.plotId = id;
+  const plan = planPlot(state, x, y);
+  return 'problem' in plan ? plan.problem : addPlot(state, plan.box, plan.pathId);
+}
+
+/** Takes an empty house plot away. */
+export function removePlot(state: GameState, plotId: number): string | null {
+  const plot = state.plots.find((p) => p.id === plotId);
+  if (!plot) return 'No such plot';
+  if (plotBuilt(state, plot)) return 'A house stands on this plot';
+  state.plots = state.plots.filter((p) => p !== plot);
   return null;
 }
 
@@ -192,6 +557,7 @@ export function applyBuilderWork(state: GameState, points: number): void {
     if (b.progress >= b.required - 1e-9) {
       b.progress = b.required;
       b.done = true;
+      delete b.cleared;
       noteBuilt(state, b.kind);
     }
   }

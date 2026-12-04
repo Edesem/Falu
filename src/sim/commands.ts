@@ -1,4 +1,4 @@
-import { markPlot, placeBuilding, placeStreet } from './building';
+import { cancelSite, markPlot, placeBuilding, removePlot } from './building';
 import { claimIdentity } from './cultures';
 import { endTask, orderVillager, type OrderTarget } from './orders';
 import { answerSettlers, chooseNewcomers } from './festival';
@@ -6,6 +6,8 @@ import { trade, type Good } from './market';
 import { canWork, hasRoomFor, isInFamilyTrade, joinFamilyTrade } from './jobs';
 import type { BuildingKind, HouseOptions } from './map';
 import { fullName } from './names';
+import { drawPath, removePath } from './paths';
+import { lockProblem } from './unlocks';
 import balance from './balance.json';
 import { addLog, ageGroupOf, familyOf, type Culture, type GameState, type Job, type Villager, type WorkJob } from './state';
 
@@ -14,9 +16,12 @@ export type Command =
   | { type: 'setJob'; villagerId: number; job: Job }
   | { type: 'orderVillager'; villagerId: number; target: OrderTarget }
   | { type: 'cancelOrder'; villagerId: number }
-  | { type: 'placeStreet'; x: number; y: number }
+  | { type: 'drawPath'; points: [number, number][] }
+  | { type: 'removePath'; pathId: number }
   | { type: 'markPlot'; x: number; y: number }
-  | { type: 'placeBuilding'; kind: BuildingKind; x: number; y: number; house?: HouseOptions }
+  | { type: 'removePlot'; plotId: number }
+  | { type: 'placeBuilding'; kind: BuildingKind; x: number; y: number; rot: number; house?: HouseOptions }
+  | { type: 'cancelSite'; buildingId: number }
   | { type: 'resolveDecision'; decisionId: number; accept: boolean }
   | { type: 'dismissSummary' }
   | { type: 'setCozy'; cozy: boolean }
@@ -70,12 +75,18 @@ export function applyCommand(state: GameState, cmd: Command): string | null {
       endTask(state, v);
       return null;
     }
-    case 'placeStreet':
-      return placeStreet(state, cmd.x, cmd.y);
+    case 'drawPath':
+      return lockProblem(state, 'street') ?? drawPath(state, cmd.points);
+    case 'removePath':
+      return removePath(state, cmd.pathId);
     case 'markPlot':
       return markPlot(state, cmd.x, cmd.y);
+    case 'removePlot':
+      return removePlot(state, cmd.plotId);
     case 'placeBuilding':
-      return placeBuilding(state, cmd.kind, cmd.x, cmd.y, cmd.house);
+      return placeBuilding(state, cmd.kind, cmd.x, cmd.y, cmd.rot, cmd.house);
+    case 'cancelSite':
+      return cancelSite(state, cmd.buildingId);
     case 'resolveDecision':
       return resolveDecision(state, cmd.decisionId, cmd.accept);
     case 'dismissSummary':

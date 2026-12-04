@@ -141,7 +141,7 @@
     "forest": {
       "minCover": 0.02,
       "maxCover": 0.45,
-      "minTiles": 14,
+      "minTrees": 14,
       "scale": 0.16,
       "edgeBias": 0.35
     },
@@ -155,7 +155,7 @@
         1.7
       ],
       "wobble": 0.35,
-      "minTiles": 6,
+      "minArea": 6,
       "depth": 0.25,
       "candidates": 6,
       "rimNoise": 0.45,
@@ -163,13 +163,14 @@
     },
     "clay": {
       "radius": [
-        1.3,
-        2.7
+        1.8,
+        2.9
       ],
       "stretch": [
         0.7,
         1.4
       ],
+      "minArea": 8,
       "wobble": 0.4,
       "rimNoise": 0.45,
       "rimWidth": 1
@@ -192,6 +193,7 @@
         "noiseScale": 0.05
       }
     },
+    "regionVertices": 48,
     "plotDepth": 3
   },
   "buildings": {
@@ -463,7 +465,8 @@
       "scale": 0.2,
       "jitter": 0.35,
       "edgeBonus": 0.6,
-      "homeBonus": 1.6,
+      "forestReach": 2.5,
+      "homeBonus": 3.4,
       "homeReach": 6,
       "amount": 11
     },
@@ -471,10 +474,29 @@
       "count": 3,
       "amount": 400
     },
-    "clumpRadius": 3
+    "clumpRadius": 3,
+    "jitter": 0.35,
+    "obstacleMargin": 0.5,
+    "pathYard": 1.8,
+    "treeClearance": 0.8
+  },
+  "paths": {
+    "width": 1.1,
+    "softEdge": 0.22,
+    "sampleStep": 0.25,
+    "minSpacing": 0.25,
+    "leash": 0.6,
+    "simplifyEpsilon": 0.12,
+    "snapRadius": 0.8,
+    "minLength": 1,
+    "maxPoints": 200,
+    "nodeRadius": 0.25,
+    "clickSlack": 0.15,
+    "cutTolerance": 0.05
   },
   "orders": {
-    "walkTilesPerDay": 40,
+    "walkUnitsPerDay": 40,
+    "bankGap": 0.3,
     "searchRadius": 12,
     "winterSpeed": 0.5,
     "childKinds": [
@@ -536,5 +558,45 @@
         "house": 1
       }
     }
-  ]
+  ],
+  "placement": {
+    "rotationStep": 15,
+    "alignToPath": true,
+    "gap": 0.05,
+    "pathClearance": 0.05,
+    "cancelRefund": 1,
+    "nodeRadius": {
+      "tree": 0.3,
+      "stone": 0.35,
+      "bush": 0.3,
+      "outcrop": 0.9
+    },
+    "reach": {
+      "forest": 1.5,
+      "pond": 1.5,
+      "street": 1.2,
+      "outcrop": 1.5
+    },
+    "nearForestTrees": 3,
+    "plot": {
+      "width": 1.2,
+      "frontReach": 1.0,
+      "snapReach": 3,
+      "spacing": 2,
+      "boxSlack": 0.02,
+      "poseTolerance": 0.01,
+      "candidateStart": 0.003,
+      "candidateStep": 0.01,
+      "candidateCount": 80,
+      "fenceGap": 0.3,
+      "minCandidateSpacing": 0.25
+    },
+    "pad": {
+      "blend": 0.8,
+      "join": 0.15,
+      "lakeHold": 0.4
+    },
+    "lattice": 0.5,
+    "fineLattice": 0.25
+  }
 }

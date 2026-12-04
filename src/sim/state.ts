@@ -1,6 +1,7 @@
 import balance from './balance.json';
 import start from './start.json';
-import { addBuilding, layStreet, markPlot } from './building';
+import { addBuilding, addPlot, markPlot, plotHousePose } from './building';
+import { drawPath } from './paths';
 import { sexOf } from './names';
 import { createRng } from './rng';
 import { generateNodes, type GameNode, type NodeKind } from './nodes';
@@ -97,7 +98,7 @@ export type Task =
       type: 'gather';
       nodeId: number;
       kind: NodeKind;
-      /** The tile of the node, to look for the next one from when it runs out. */
+      /** Where the node stood, to look for the next one from when it runs out. */
       x: number;
       y: number;
       /** How far through the current round trip they are (0..1). */
@@ -241,7 +242,7 @@ export function createInitialState(
   if (plan) layOutPlannedVillage(state, plan);
   else layOutStartingVillage(state, start.village.layout);
   const home = state.buildings.find((b) => b.kind === 'house');
-  state.nodes = generateNodes(state.map, seed, home && [home.x, home.y]);
+  state.nodes = generateNodes(state.map, seed, home && [home.x, home.y], [...state.plots, ...state.buildings]);
   unlockPresent(state);
   state.seasonStartPeople = state.villagers.length;
   return state;
@@ -260,7 +261,7 @@ export function marryFoundingCouple(state: GameState, familyId: number): void {
   }
 }
 
-interface StartLayout {
+export interface StartLayout {
   street: { y: number; fromX: number; toX: number };
   firstPlotX: number;
   fields: number[][];
@@ -268,29 +269,35 @@ interface StartLayout {
 }
 
 /**
- * Lays out a new game's planned village: its street, the family's plot and house, and the empty plots.
+ * Lays out a new game's planned village: its path, the family's plot and house, and the empty plots.
  * A plan the map refuses is a bug in the planner, so it throws rather than leave something out.
  */
 export function layOutPlannedVillage(state: GameState, plan: VillagePlan): void {
   const must = (refusal: string | null, what: string) => {
     if (refusal) throw new Error(`Village plan: ${what}: ${refusal}`);
   };
-  for (const [x, y] of plan.street) must(layStreet(state, x, y), `street at ${x},${y}`);
-  const [hx, hy] = plan.home;
-  must(markPlot(state, hx, hy), `home plot at ${hx},${hy}`);
-  addBuilding(state, 'house', hx, hy, { done: true, familyId: state.families[0].id, house: plan.house });
-  for (const [x, y] of plan.emptyPlots) must(markPlot(state, x, y), `empty plot at ${x},${y}`);
+  must(drawPath(state, plan.path), 'path');
+  const pathId = state.map.paths[state.map.paths.length - 1].id;
+  const at = (p: { x: number; y: number }) => `${p.x},${p.y}`;
+  must(addPlot(state, plan.home, pathId), `home plot at ${at(plan.home)}`);
+  const home = state.plots[state.plots.length - 1];
+  addBuilding(state, 'house', plotHousePose(home, 'house'), { done: true, familyId: state.families[0].id, house: plan.house });
+  for (const plot of plan.emptyPlots) must(addPlot(state, plot, pathId), `empty plot at ${at(plot)}`);
 }
 
-function layOutStartingVillage(state: GameState, L: StartLayout): void {
-  for (let x = L.street.fromX; x <= L.street.toX; x++) layStreet(state, x, L.street.y);
+/** Lays out the old four-family village from start.json. */
+export function layOutStartingVillage(state: GameState, L: StartLayout): void {
+  drawPath(state, [[L.street.fromX + 0.5, L.street.y + 0.5], [L.street.toX + 0.5, L.street.y + 0.5]]);
   state.families.forEach((f, i) => {
     const x = L.firstPlotX + i * 2;
-    markPlot(state, x, L.street.y - 1);
-    addBuilding(state, 'house', x, L.street.y - 1, { done: true, familyId: f.id });
+    const refusal = markPlot(state, x + 0.5, L.street.y - 0.5);
+    if (refusal) throw new Error(`Starting layout: plot at ${x + 0.5},${L.street.y - 0.5}: ${refusal}`);
+    const plot = state.plots[state.plots.length - 1];
+    addBuilding(state, 'house', plotHousePose(plot, 'house'), { done: true, familyId: f.id });
   });
-  for (const [x, y] of L.fields) addBuilding(state, 'field', x, y, { done: true });
-  if (L.woodcutterHut) addBuilding(state, 'woodcutterHut', L.woodcutterHut[0], L.woodcutterHut[1], { done: true });
+  // The layout names the unit square each building stands in, by its top-left corner.
+  for (const [x, y] of L.fields) addBuilding(state, 'field', { x: x + 1.5, y: y + 1.5, rot: 0 }, { done: true });
+  if (L.woodcutterHut) addBuilding(state, 'woodcutterHut', { x: L.woodcutterHut[0] + 0.5, y: L.woodcutterHut[1] + 0.5, rot: 0 }, { done: true });
 }
 
 export function familyOf(state: GameState, v: Villager): Family {

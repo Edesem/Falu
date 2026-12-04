@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { GOODS, NEIGHBOURS, neighbourToday, tradeLeft, tradeValue } from '../sim/market';
+import { GOODS, NEIGHBOUR_VILLAGES, neighbourToday, tradeLeft, tradeValue } from '../sim/market';
 import { CULTURE_LABELS, fmt, RESOURCE_LABELS } from './labels';
 import { useUi } from './uiState';
 import { useGame } from './useGame';
@@ -36,7 +36,7 @@ export function MarketDay() {
           <span key={ui.notices}>{ui.notice}</span>
         </p>
         <div className="neighbours">
-          {NEIGHBOURS.map((_, i) => {
+          {NEIGHBOUR_VILLAGES.map((_, i) => {
             const n = neighbourToday(state, i);
             return (
               <div key={n.name} className="neighbour">

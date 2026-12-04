@@ -1,0 +1,63 @@
+import type { Season } from '../sim/calendar';
+import { aabbOfObb, type Aabb, type Obb, type Pt } from '../sim/geom';
+import { pathSamples } from '../sim/paths';
+import type { GameState } from '../sim/state';
+import { TREE_SIGMA } from './forestDensity';
+import type { Feature } from './dirtyRect';
+
+/** A short stable string for a list of numbers, rounded to a thousandth. */
+function hashOf(values: readonly number[]): string {
+  let h = 2166136261;
+  for (const v of values) h = Math.imul(h ^ Math.round(v * 1000), 16777619) >>> 0;
+  return `${values.length}.${h.toString(36)}`;
+}
+
+/** A short stable string for a path's control points. */
+export function pathKey(points: readonly (readonly [number, number])[]): string {
+  return hashOf(points.flat());
+}
+
+const aabbOfPoints = (points: readonly Pt[], pad = 0): Aabb => ({
+  minX: Math.min(...points.map((p) => p[0])) - pad,
+  minY: Math.min(...points.map((p) => p[1])) - pad,
+  maxX: Math.max(...points.map((p) => p[0])) + pad,
+  maxY: Math.max(...points.map((p) => p[1])) + pad,
+});
+const poseKey = (o: Obb) => hashOf([o.x, o.y, o.rot, o.w, o.h]);
+
+/** Side of the blocks the trees are grouped in, so a changed tree dirties a block rather than the whole forest. */
+const BLOCK = 4;
+
+/**
+ * Everything the painted ground depends on, each with the world box it can colour: the paths (by id and control points),
+ * plots, the lake and clay pit, building pads and buildings, and the trees (in blocks, since the forest floor follows them).
+ */
+export function groundFeatures(s: GameState): Feature[] {
+  const out: Feature[] = [];
+  for (const p of s.map.paths) out.push({ id: `path:${p.id}`, hash: `${p.width}:${pathKey(p.points)}`, box: aabbOfPoints(pathSamples(p), p.width / 2) });
+  for (const p of s.plots) out.push({ id: `plot:${p.id}`, hash: poseKey(p), box: aabbOfObb(p) });
+  s.map.regions.forEach((r, i) => out.push({ id: `region:${i}:${r.kind}`, hash: pathKey(r.points), box: aabbOfPoints(r.points) }));
+  for (const p of s.map.pads) out.push({ id: `pad:${p.ownerId}`, hash: `${poseKey(p)}:${p.level}`, box: aabbOfObb(p) });
+  for (const b of s.buildings) out.push({ id: `building:${b.id}`, hash: poseKey(b), box: aabbOfObb(b) });
+  const blocks = new Map<string, number[]>();
+  for (const n of s.nodes) {
+    if (n.kind !== 'tree') continue;
+    const key = `${Math.floor(n.x / BLOCK)},${Math.floor(n.y / BLOCK)}`;
+    blocks.set(key, [...(blocks.get(key) ?? []), n.id, n.x, n.y]);
+  }
+  for (const [key, values] of blocks) {
+    const [bx, by] = key.split(',').map(Number);
+    const reach = 3 * TREE_SIGMA;
+    out.push({
+      id: `trees:${key}`,
+      hash: hashOf(values),
+      box: { minX: bx * BLOCK - reach, minY: by * BLOCK - reach, maxX: (bx + 1) * BLOCK + reach, maxY: (by + 1) * BLOCK + reach },
+    });
+  }
+  return out;
+}
+
+/** A key that changes whenever the painted ground would look different. */
+export function groundSignature(s: GameState, season: Season): string {
+  return season + groundFeatures(s).map((f) => `|${f.id}=${f.hash}`).join('');
+}
