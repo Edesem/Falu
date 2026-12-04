@@ -1,6 +1,7 @@
 import { applyCommand } from './commands';
 import { generateNodes, harvestNode } from './nodes';
-import { placeStreet } from './building';
+import { placeStreet, storageCap } from './building';
+import { hints } from './hints';
 import { deserialize, serialize } from './save';
 import { createInitialState, RESOURCES } from './state';
 import { tileAt } from './map';
@@ -137,5 +138,33 @@ describe('season summary', () => {
     s.day = 29;
     advanceDay(s);
     expect(s.summary?.stone).toBe(s.resources.stone);
+  });
+});
+
+describe('review fixes', () => {
+  it('an old save with a season summary open gets a stone figure in it', () => {
+    const fresh = createInitialState(6);
+    const old = JSON.parse(JSON.stringify(fresh));
+    old.summary = { year: 1, season: 'spring', food: 1, wood: 1, people: 1, peopleChange: 0, next: '', story: '' };
+    delete old.nodes;
+    delete old.resources.stone;
+    const loaded = deserialize(JSON.stringify({ format: 'falu-save', version: 2, state: old }));
+    expect(loaded.summary?.stone).toBe(0);
+  });
+
+  it('leaves what the stores cannot hold on the node instead of losing it', () => {
+    const s = createInitialState(1);
+    const node = s.nodes.find((n) => n.kind === 'stone')!;
+    const room = 4;
+    s.resources.stone = storageCap(s) - room;
+    const before = node.amount;
+    expect(harvestNode(s, node.id, 10)).toBe(room);
+    expect(node.amount).toBe(before - room);
+    expect(harvestNode(s, node.id, 10)).toBe(0);
+    expect(node.amount).toBe(before - room);
+  });
+
+  it('the first hint tells that houses need stone', () => {
+    expect(hints(createInitialState()).some((h) => h.includes('stone'))).toBe(true);
   });
 });

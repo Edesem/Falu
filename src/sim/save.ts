@@ -28,6 +28,7 @@ export function deserialize(json: string): GameState {
   // Version 2 saves come from before stone and gatherable nodes: lay them out from the seed.
   if (data.version < 3) {
     state.resources.stone ??= 0;
+    if (state.summary) state.summary.stone ??= state.resources.stone;
     state.nodes = generateNodes(state.map, state.rngSeed);
   }
   return state;

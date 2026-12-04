@@ -1,4 +1,5 @@
 import balance from './balance.json';
+import { storageCap } from './building';
 import type { GameMap } from './map';
 import { createRng } from './rng';
 import type { GameState, Resource } from './state';
@@ -71,13 +72,14 @@ export function stoneAt(state: Pick<GameState, 'nodes'>, x: number, y: number): 
 }
 
 /**
- * Takes up to `want` from a node into the stores and returns what was taken.
+ * Takes up to `want` from a node into the stores and returns what was taken; what the stores cannot hold stays on the node.
  * A used-up stone is gone for good; a tree or bush is left at 0 (a stump) for regrowth to bring back.
  */
 export function harvestNode(state: GameState, id: number, want: number): number {
   const node = state.nodes.find((n) => n.id === id);
   if (!node || !(want > 0)) return 0;
-  const got = Math.min(node.amount, want);
+  const room = Math.max(0, storageCap(state) - state.resources[NODE_YIELD[node.kind]]);
+  const got = Math.min(node.amount, want, room);
   node.amount -= got;
   state.resources[NODE_YIELD[node.kind]] += got;
   if (node.kind === 'stone' && node.amount <= 0) state.nodes = state.nodes.filter((n) => n.id !== id);
