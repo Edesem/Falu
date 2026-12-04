@@ -81,15 +81,17 @@ function gableRoof(
   part(g, box(0.04, 0.04, +(L + 0.02).toFixed(3)), mat(DARK_WOOD), 0, wallTop + rise + 0.03, 0);
 }
 
+/** The fonó's own glass, so its windows can glow on winter evenings while the houses' glow follows the night. */
+export const fonoGlass = new THREE.MeshStandardMaterial({ color: '#2c3a4a', roughness: 0.25, emissive: '#ffb04a', emissiveIntensity: 0 });
 /** Window glass of lived-in houses: it glows with lamplight after dark (the view sets the glow). */
 export const litGlass = new THREE.MeshStandardMaterial({ color: '#2c3a4a', roughness: 0.25, emissive: '#ffb04a', emissiveIntensity: 0 });
 
-function window(g: THREE.Object3D, shutters: string, x: number, y: number, z: number, rotY: number, lit = false): void {
+function window(g: THREE.Object3D, shutters: string, x: number, y: number, z: number, rotY: number, lit: boolean | THREE.Material = false): void {
   const w = new THREE.Group();
   w.position.set(x, y, z);
   w.rotation.y = rotY;
   part(w, box(0.1, 0.12, 0.012), mat('#efe6d6'), 0, 0, 0);
-  part(w, box(0.075, 0.095, 0.014), lit ? litGlass : mat('#2c3a4a', { rough: 0.25 }), 0, 0, 0.002);
+  part(w, box(0.075, 0.095, 0.014), lit === true ? litGlass : lit || mat('#2c3a4a', { rough: 0.25 }), 0, 0, 0.002);
   part(w, box(0.075, 0.008, 0.016), mat('#efe6d6'), 0, 0, 0.004);
   for (const side of [-1, 1]) part(w, box(0.045, 0.12, 0.012), mat(shutters), side * 0.075, 0, 0.004);
   g.add(w);
@@ -261,7 +263,7 @@ function spinningHouse(g: THREE.Group, look: BuildingLook): void {
   part(g, box(hw * 2, wallH, len), mat('#ece3d0'), 0, wallH / 2, 0);
   gableRoof(g, hw, len, wallH, 0.3, roofMaterial('thatch', look.season), mat('#ece3d0', { side: THREE.DoubleSide }), 0.09);
   part(g, box(0.1, 0.2, 0.012), mat(DARK_WOOD, { map: 'planks' }), 0, 0.1, -len / 2 - 0.006);
-  for (const z of [-0.2, 0.1, 0.3]) for (const side of [-1, 1]) window(g, '#a83a32', side * (hw + 0.006), 0.17, z, (side * Math.PI) / 2);
+  for (const z of [-0.2, 0.1, 0.3]) for (const side of [-1, 1]) window(g, '#a83a32', side * (hw + 0.006), 0.17, z, (side * Math.PI) / 2, fonoGlass);
 }
 
 function woodcutterHut(g: THREE.Group, look: BuildingLook): void {
