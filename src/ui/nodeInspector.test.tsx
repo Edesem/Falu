@@ -41,6 +41,7 @@ describe('inspecting a node', () => {
     tree.amount = 0;
     show(store, { type: 'node', id: tree.id });
     expect(screen.getByRole('heading', { name: 'Tree stump' })).toBeTruthy();
+    expect(screen.getByText(/Growing back/)).toBeTruthy();
   });
 
   it('shows nothing for a node that is gone', () => {

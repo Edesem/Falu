@@ -1,5 +1,5 @@
 import { applyCommand } from './commands';
-import { generateNodes, harvestNode } from './nodes';
+import { gatherable, generateNodes, harvestNode, isStump, loadFrom, regrowForests } from './nodes';
 import { placeStreet, storageCap } from './building';
 import { hints } from './hints';
 import { deserialize, serialize } from './save';
@@ -207,5 +207,132 @@ describe('random scatter of stones and bushes', () => {
         const list = v.nodes.filter((n) => n.kind === kind);
         for (const n of list) expect(list.some((o) => o !== n && Math.hypot(o.x - n.x, o.y - n.y) <= 3)).toBe(true);
       }
+  });
+});
+
+describe('forest regrowth', () => {
+  const N = balance.nodes.tree;
+  const perDay = N.amount / (N.regrowYears * 4 * balance.daysPerSeason);
+  const trees = (s: GameState) => s.nodes.filter((n) => n.kind === 'tree');
+
+  it('thinned trees grow back a little each day, up to full stock', () => {
+    const s = createFullVillage(1);
+    const t = trees(s)[0];
+    t.amount = 10;
+    regrowForests(s);
+    expect(t.amount).toBeCloseTo(10 + perDay);
+    t.amount = N.amount - perDay / 2;
+    regrowForests(s);
+    expect(t.amount).toBe(N.amount);
+  });
+
+  it('regrows a tree at the full rate beside grown forest and at the slow rate on its own', () => {
+    const s = createFullVillage(1);
+    const [cut, ...rest] = trees(s);
+    for (const t of rest) t.amount = N.amount;
+    cut.amount = 0;
+    expect(rest.some((o) => Math.hypot(o.x - cut.x, o.y - cut.y) <= N.spreadRadius)).toBe(true);
+    regrowForests(s);
+    expect(cut.amount).toBeCloseTo(perDay);
+    // Out on its own, with nothing grown near: slow.
+    for (const t of rest) t.amount = 0;
+    cut.amount = 0;
+    regrowForests(s);
+    expect(cut.amount).toBeCloseTo(perDay * N.loneStumpFactor);
+  });
+
+  it('counts any cuttable tree as forest, so a lightly cut forest still regrows at the full rate', () => {
+    const s = createFullVillage(1);
+    const [cut, ...rest] = trees(s);
+    const next = rest.find((o) => Math.hypot(o.x - cut.x, o.y - cut.y) <= N.spreadRadius);
+    expect(next).toBeDefined();
+    for (const t of rest) t.amount = 0;
+    next!.amount = N.amount - 0.1;
+    cut.amount = 0;
+    regrowForests(s);
+    expect(cut.amount).toBeCloseTo(perDay);
+  });
+
+  it('lets a few scraps of tree count for nothing: only real stock makes forest that speeds a clearing up', () => {
+    const s = createFullVillage(1);
+    const [cut, ...rest] = trees(s);
+    const next = rest.find((o) => Math.hypot(o.x - cut.x, o.y - cut.y) <= N.spreadRadius)!;
+    for (const t of rest) t.amount = 0;
+    cut.amount = 0;
+    next.amount = N.minHarvest; // one cuttable survivor
+    regrowForests(s);
+    expect(cut.amount).toBeCloseTo(perDay * N.loneStumpFactor);
+    next.amount = N.matureStock;
+    cut.amount = 0;
+    regrowForests(s);
+    expect(cut.amount).toBeCloseTo(perDay);
+  });
+
+  it('takes the whole remnant when a cut would leave less than one load', () => {
+    expect(loadFrom({ id: 1, kind: 'tree', x: 0, y: 0, amount: 1.4 }, 0.9)).toBeCloseTo(1.4);
+    expect(loadFrom({ id: 1, kind: 'tree', x: 0, y: 0, amount: 5 }, 4)).toBeCloseTo(4);
+    expect(loadFrom({ id: 1, kind: 'tree', x: 0, y: 0, amount: 2 }, 4)).toBe(2);
+    expect(loadFrom({ id: 1, kind: 'stone', x: 0, y: 0, amount: 1.4 }, 0.9)).toBeCloseTo(0.9);
+  });
+
+  it('never strands a sliver when woodcutters or orders cut a tree', () => {
+    const s = createFullVillage(1);
+    const t = trees(s)[0];
+    t.amount = 1.4;
+    s.resources.wood = 0;
+    const got = harvestNode(s, t.id, loadFrom(t, 0.9));
+    expect(got).toBeCloseTo(1.4);
+    expect(t.amount).toBe(0);
+  });
+
+  it('keeps a lone stump slow for the whole climb, not just the first night', () => {
+    const s = createFullVillage(1);
+    const stump = { ...trees(s)[0], amount: 0 };
+    s.nodes = [stump];
+    const days = Math.round((N.regrowYears / N.loneStumpFactor) * 4 * balance.daysPerSeason);
+    for (let i = 0; i < days / 2; i++) regrowForests(s);
+    expect(stump.amount).toBeCloseTo(N.amount / 2);
+    expect(stump.amount).toBeLessThan(N.amount);
+  });
+
+  it('does not offer a barely regrown tree to woodcutters or orders', () => {
+    const s = createFullVillage(1);
+    const t = trees(s)[0];
+    t.amount = 0;
+    regrowForests(s);
+    expect(t.amount).toBeGreaterThan(0);
+    expect(gatherable(s, t)).toBe(false);
+    expect(isStump(t)).toBe(true);
+    t.amount = N.minHarvest;
+    expect(gatherable(s, t)).toBe(true);
+    expect(isStump(t)).toBe(false);
+  });
+
+  it('leaves stones, bushes and outcrops alone', () => {
+    const s = createFullVillage(1);
+    const others = () => s.nodes.filter((n) => n.kind !== 'tree').map((n) => n.amount);
+    for (const n of s.nodes) if (n.kind === 'bush') n.amount = 1;
+    const before = others();
+    regrowForests(s);
+    expect(others()).toEqual(before);
+  });
+
+  it('runs every day: a felled forest is back to full stock after the regrowth years plus slack', () => {
+    const s = createFullVillage(1);
+    for (const t of trees(s)) t.amount = 0;
+    s.buildings = s.buildings.filter((b) => b.kind !== 'woodcutterHut');
+    const days = Math.ceil((N.regrowYears / N.loneStumpFactor) * 4 * balance.daysPerSeason) + 10;
+    for (let i = 0; i < days; i++) advanceDay(s);
+    expect(trees(s).every((t) => t.amount === N.amount)).toBe(true);
+  });
+
+  it('is the same on every run from the same seed', () => {
+    const run = () => {
+      const s = createFullVillage(3);
+      for (const t of trees(s)) t.amount = 0;
+      for (let i = 0; i < 400; i++) advanceDay(s);
+      return trees(s).map((t) => t.amount);
+    };
+    expect(run()).toEqual(run());
   });
 });

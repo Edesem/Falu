@@ -2,7 +2,7 @@ import balance from './balance.json';
 import { calendarOf } from './calendar';
 import { storageCap } from './building';
 import { JOB_SPECS, canWork, hasRoomFor as jobHasRoom } from './jobs';
-import { NODE_YIELD, bearsBerries, gatherable, harvestNode, type GameNode, type NodeKind } from './nodes';
+import { NODE_YIELD, bearsBerries, gatherable, harvestNode, isStump, loadFrom, type GameNode, type NodeKind } from './nodes';
 import { fullName } from './names';
 import { noteBuilt } from './unlocks';
 import { addLog, ageGroupOf, familyOf, type GameState, type Resources, type Task, type Villager } from './state';
@@ -68,6 +68,7 @@ export function orderVillager(s: GameState, villagerId: number, target: OrderTar
     const n = nodeOf(s, target.id);
     if (!n) return 'Nothing like that to work';
     if (ageGroupOf(v) === 'child' && !(O.childKinds as string[]).includes(n.kind)) return `Children can't ${VERB[n.kind]}`;
+    if (n.kind === 'tree' && isStump(n)) return 'That tree is still growing back';
     if (n.amount <= 0) return `That ${NAME[n.kind]} is empty`;
     if (!gatherable(s, n)) return `There are no berries in ${calendarOf(s.day).season}`;
     v.task = { type: 'gather', nodeId: n.id, kind: n.kind, x: n.x, y: n.y, trip: 0, previousJob };
@@ -132,7 +133,7 @@ function gather(s: GameState, v: Villager, t: Extract<Task, { type: 'gather' }>)
       t.trip = 0;
     }
     if (!hasRoomFor(s, t.kind)) return finish(s, v, 'finds the stores full');
-    const load = Math.min(O.gather[t.kind].carry, node.amount);
+    const load = loadFrom(node, O.gather[t.kind].carry);
     const { total } = tripTimes(s, v, t.kind, node.x, node.y, load);
     const need = (1 - t.trip) * total;
     worked = true;
@@ -184,7 +185,7 @@ export function dailyGathering(s: GameState): Partial<Resources> {
     if (t?.type !== 'gather') continue;
     const node = nodeOf(s, t.nodeId);
     if (!node || !gatherable(s, node) || !hasRoomFor(s, t.kind)) continue;
-    const load = Math.min(O.gather[t.kind].carry, node.amount);
+    const load = loadFrom(node, O.gather[t.kind].carry);
     const { total } = tripTimes(s, v, t.kind, node.x, node.y, load);
     const r = NODE_YIELD[t.kind];
     out[r] = (out[r] ?? 0) + load / total;
