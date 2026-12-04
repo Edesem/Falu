@@ -3,7 +3,7 @@ import { bearsBerries, gatherable, generateNodes } from './nodes';
 import { homeTile } from './orders';
 import { calendarOf } from './calendar';
 import balance from './balance.json';
-import { createInitialState, type GameState } from './state';
+import { createFullVillage, type GameState } from './state';
 import { tileAt } from './map';
 import { advanceDay } from './tick';
 
@@ -15,12 +15,12 @@ function runTo(s: GameState, day: number) {
 }
 
 describe('bush placement', () => {
-  const s = createInitialState(1);
+  const s = createFullVillage(1);
   const bushes = bushesOf(s);
 
   it('lays bushes out the same for the same seed', () => {
-    expect(bushesOf(createInitialState(1))).toEqual(bushes);
-    expect(bushesOf(createInitialState(2))).not.toEqual(bushes);
+    expect(bushesOf(createFullVillage(1))).toEqual(bushes);
+    expect(bushesOf(createFullVillage(2))).not.toEqual(bushes);
   });
 
   it('stands them on open meadow in clusters', () => {
@@ -57,7 +57,7 @@ describe('berry seasons', () => {
   });
 
   it('cannot be picked in spring or winter, even when full', () => {
-    const s = createInitialState(1);
+    const s = createFullVillage(1);
     const bush = bushesOf(s)[0];
     expect(gatherable(s, bush)).toBe(false);
     s.day = D;
@@ -67,7 +67,7 @@ describe('berry seasons', () => {
   });
 
   it('refuses an order to pick in spring with the season named', () => {
-    const s = createInitialState(1);
+    const s = createFullVillage(1);
     const who = s.villagers.find((v) => v.age >= 20)!;
     const bush = bushesOf(s)[0];
     const r = applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'node', id: bush.id } });
@@ -75,7 +75,7 @@ describe('berry seasons', () => {
   });
 
   it('are refilled at the start of summer, and only then', () => {
-    const s = createInitialState(1);
+    const s = createFullVillage(1);
     const full = bushesOf(s).map((b) => b.amount);
     runTo(s, D);
     for (const b of bushesOf(s)) b.amount = 0;
@@ -90,7 +90,7 @@ describe('berry seasons', () => {
   });
 
   it('does not refill in autumn', () => {
-    const s = createInitialState(1);
+    const s = createFullVillage(1);
     runTo(s, D);
     for (const b of bushesOf(s)) b.amount = 0;
     runTo(s, 2 * D + 1);
@@ -100,13 +100,16 @@ describe('berry seasons', () => {
 
 describe('the lean year', () => {
   function pickingFamily() {
-    const s = createInitialState(7);
+    const s = createFullVillage(7);
     const adults = s.villagers.filter((v) => v.age >= 16 && v.age < 60).slice(0, 2);
     const child = s.villagers.find((v) => v.age >= 8 && v.age < 14);
     const crew = child ? [...adults, child] : adults;
     s.families = s.families.slice(0, 1);
     s.villagers = s.villagers.filter((v) => crew.includes(v));
-    for (const v of s.villagers) v.job = 'idle';
+    for (const v of s.villagers) {
+      v.job = 'idle';
+      v.spouseId = undefined; // no babies to change the sums
+    }
     s.resources.food = 2.5 * D; // enough for a lean spring
     return { s, crew };
   }
@@ -135,7 +138,7 @@ describe('the lean year', () => {
 
 describe('the end of the berry season', () => {
   it('tells pickers the berries are over, not that the bushes ran out', () => {
-    const s = createInitialState(7);
+    const s = createFullVillage(7);
     const who = s.villagers.find((v) => v.age >= 20)!;
     for (const v of s.villagers) v.job = 'idle';
     s.resources.food = 200;

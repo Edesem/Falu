@@ -1,12 +1,12 @@
 {
   "resources": {
-    "food": 300,
-    "wood": 120,
+    "food": 120,
+    "wood": 100,
     "reed": 30,
     "clay": 30,
-    "coins": 50,
+    "coins": 0,
     "cloth": 0,
-    "stone": 30
+    "stone": 10
   },
   "families": [
     {
@@ -20,51 +20,16 @@
         {
           "name": "István",
           "age": 38,
-          "job": "farmer"
+          "job": "idle"
         },
         {
           "name": "Erzsébet",
           "age": 35,
-          "job": "farmer"
+          "job": "idle"
         },
         {
           "name": "Márton",
-          "age": 14,
-          "job": "idle"
-        },
-        {
-          "name": "Anna",
-          "age": 66,
-          "job": "idle"
-        }
-      ]
-    },
-    {
-      "surname": "Ács",
-      "culture": "hungarian",
-      "trade": [
-        "builder"
-      ],
-      "color": "#d9a066",
-      "members": [
-        {
-          "name": "János",
-          "age": 41,
-          "job": "builder"
-        },
-        {
-          "name": "Katalin",
-          "age": 37,
-          "job": "farmer"
-        },
-        {
-          "name": "Péter",
           "age": 19,
-          "job": "farmer"
-        },
-        {
-          "name": "Zsófia",
-          "age": 9,
           "job": "idle"
         }
       ]
@@ -79,17 +44,17 @@
       "members": [
         {
           "name": "Ion",
-          "age": 33,
-          "job": "woodcutter"
+          "age": 41,
+          "job": "idle"
         },
         {
           "name": "Maria",
-          "age": 30,
-          "job": "fisher"
+          "age": 37,
+          "job": "idle"
         },
         {
           "name": "Gheorghe",
-          "age": 63,
+          "age": 18,
           "job": "idle"
         }
       ]
@@ -105,17 +70,17 @@
       "members": [
         {
           "name": "Gyula",
-          "age": 36,
-          "job": "smith"
+          "age": 40,
+          "job": "idle"
         },
         {
           "name": "Rozália",
-          "age": 32,
-          "job": "musician"
+          "age": 36,
+          "job": "idle"
         },
         {
           "name": "Sándor",
-          "age": 14,
+          "age": 19,
           "job": "idle"
         }
       ]
@@ -125,23 +90,158 @@
     "street": {
       "y": 13,
       "fromX": 9,
-      "toX": 26
+      "toX": 18
     },
     "firstPlotX": 12,
-    "fields": [
-      [
-        12,
-        16
-      ],
-      [
-        16,
-        16
-      ]
+    "emptyPlots": 2,
+    "fields": [],
+    "woodcutterHut": null
+  },
+  "village": {
+    "resources": {
+      "food": 300,
+      "wood": 120,
+      "reed": 30,
+      "clay": 30,
+      "coins": 50,
+      "cloth": 0,
+      "stone": 30
+    },
+    "families": [
+      {
+        "surname": "Szántó",
+        "culture": "hungarian",
+        "trade": [
+          "farmer"
+        ],
+        "color": "#c8a2c8",
+        "members": [
+          {
+            "name": "István",
+            "age": 38,
+            "job": "farmer"
+          },
+          {
+            "name": "Erzsébet",
+            "age": 35,
+            "job": "farmer"
+          },
+          {
+            "name": "Márton",
+            "age": 14,
+            "job": "idle"
+          },
+          {
+            "name": "Anna",
+            "age": 66,
+            "job": "idle"
+          }
+        ]
+      },
+      {
+        "surname": "Ács",
+        "culture": "hungarian",
+        "trade": [
+          "builder"
+        ],
+        "color": "#d9a066",
+        "members": [
+          {
+            "name": "János",
+            "age": 41,
+            "job": "builder"
+          },
+          {
+            "name": "Katalin",
+            "age": 37,
+            "job": "farmer"
+          },
+          {
+            "name": "Péter",
+            "age": 19,
+            "job": "farmer"
+          },
+          {
+            "name": "Zsófia",
+            "age": 9,
+            "job": "idle"
+          }
+        ]
+      },
+      {
+        "surname": "Pădurariu",
+        "culture": "romanian",
+        "trade": [
+          "woodcutter"
+        ],
+        "color": "#6a8f4e",
+        "members": [
+          {
+            "name": "Ion",
+            "age": 33,
+            "job": "woodcutter"
+          },
+          {
+            "name": "Maria",
+            "age": 30,
+            "job": "fisher"
+          },
+          {
+            "name": "Gheorghe",
+            "age": 63,
+            "job": "idle"
+          }
+        ]
+      },
+      {
+        "surname": "Lakatos",
+        "culture": "roma",
+        "trade": [
+          "smith",
+          "musician"
+        ],
+        "color": "#b5403a",
+        "members": [
+          {
+            "name": "Gyula",
+            "age": 36,
+            "job": "smith"
+          },
+          {
+            "name": "Rozália",
+            "age": 32,
+            "job": "musician"
+          },
+          {
+            "name": "Sándor",
+            "age": 14,
+            "job": "idle"
+          }
+        ]
+      }
     ],
-    "woodcutterHut": [
-      7,
-      13
-    ]
+    "layout": {
+      "street": {
+        "y": 13,
+        "fromX": 9,
+        "toX": 26
+      },
+      "firstPlotX": 12,
+      "fields": [
+        [
+          12,
+          16
+        ],
+        [
+          16,
+          16
+        ]
+      ],
+      "woodcutterHut": [
+        7,
+        13
+      ]
+    }
   },
   "defaultVillageName": "Újfalu",
   "regionPairs": [

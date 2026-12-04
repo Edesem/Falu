@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen, fireEvent, cleanup, within, act } from '@testing-library/react';
 import { welcomeFamily } from '../sim/festival';
+import { createFullVillage } from '../sim/state';
 import { GameStore } from '../sim/store';
 import { advanceDay } from '../sim/tick';
 import { GameProvider } from './useGame';
@@ -10,7 +11,7 @@ import { VillagePanel } from './VillagePanel';
 
 afterEach(cleanup);
 
-function renderWith(ui: React.ReactNode, store = new GameStore()) {
+function renderWith(ui: React.ReactNode, store = new GameStore(createFullVillage())) {
   render(
     <GameProvider store={store}>
       <UiProvider>{ui}</UiProvider>
@@ -21,7 +22,7 @@ function renderWith(ui: React.ReactNode, store = new GameStore()) {
 
 describe('MarketDay', () => {
   it('opens on market day with the three neighbours and lets you sell', () => {
-    const store = new GameStore();
+    const store = new GameStore(createFullVillage());
     while (store.state.day < 15) advanceDay(store.state);
     store.state.summary = undefined;
     renderWith(<MarketDay />, store);
@@ -38,7 +39,7 @@ describe('MarketDay', () => {
 
 describe('MarketDay readability', () => {
   function openMarket() {
-    const store = new GameStore();
+    const store = new GameStore(createFullVillage());
     while (store.state.day < 15) advanceDay(store.state);
     store.state.summary = undefined;
     store.state.resources.coins = 500;
@@ -72,7 +73,7 @@ describe('MarketDay readability', () => {
 
 describe('VillagePanel', () => {
   it('shows the culture mix and claims an identity at 60%', () => {
-    const store = new GameStore();
+    const store = new GameStore(createFullVillage());
     welcomeFamily(store.state, {
       surname: 'Halász',
       culture: 'hungarian',
@@ -95,7 +96,7 @@ describe('MarketDay notices', () => {
   }
 
   it('does not show a stale notice from elsewhere when market day opens', () => {
-    const store = new GameStore();
+    const store = new GameStore(createFullVillage());
     while (store.state.day < 14) advanceDay(store.state);
     store.state.summary = undefined;
     renderWith(
@@ -117,7 +118,7 @@ describe('MarketDay notices', () => {
   });
 
   it('does not show a notice raised while a season summary hid the open market', () => {
-    const store = new GameStore();
+    const store = new GameStore(createFullVillage());
     while (store.state.day < 15) advanceDay(store.state);
     expect(store.state.market?.open).toBe(true);
     store.state.summary = { ...(store.state.summary ?? ({} as never)) };

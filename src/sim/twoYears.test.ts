@@ -1,6 +1,6 @@
 import { freeSpots } from './building';
 import { applyCommand } from './commands';
-import { activeFamilies, createInitialState, type GameState } from './state';
+import { activeFamilies, createFullVillage, type GameState } from './state';
 import { advanceDay } from './tick';
 import { unlockAll } from './unlocks';
 
@@ -55,7 +55,7 @@ function play(s: GameState, log: string[]) {
 
 describe('two years', () => {
   it('a sensible player gets through two years: a festival, newcomers, and nobody leaves', () => {
-    const s = createInitialState(11);
+    const s = createFullVillage(11);
     const log: string[] = [];
     let worstHardship = 0;
     while (s.day < 240) {

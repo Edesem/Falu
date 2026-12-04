@@ -4,7 +4,7 @@ import { fullName, familyName } from './names';
 import { nextRandom } from './rng';
 import { activeFamilies, addLog, familyOf, type Family, type GameState, type WorkJob } from './state';
 import { refillBushes } from './nodes';
-import { holdFestival } from './festival';
+import { askToSettle, holdFestival } from './festival';
 import { births, courtship, deaths, expectedBirths, weddings } from './life';
 import { joinFamilyTrade } from './jobs';
 import { dailyHeatingNeed, familyFoodNeed } from './winter';
@@ -95,7 +95,8 @@ export function startSeason(state: GameState): void {
   if (season === SEASONS[1]) refillBushes(state);
   if (season === SEASONS[3]) courtship(state);
   births(state);
-  if (season === SEASONS[2]) holdFestival(state);
+  if (season === SEASONS[2] && activeFamilies(state).length >= balance.festival.minFamilies) holdFestival(state);
+  if (season !== SEASONS[3]) askToSettle(state);
   state.summary = {
     year,
     season,

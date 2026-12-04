@@ -8,7 +8,7 @@ import { dailyBuildPoints, dailyProduction, gainSkill } from './jobs';
 import { dailyGathering, runOrders } from './orders';
 import { startSeason } from './seasons';
 import { checkUnlocks } from './unlocks';
-import { ageGroupOf, RESOURCES, type GameState, type Resources } from './state';
+import { activeFamilies, ageGroupOf, RESOURCES, type GameState, type Resources } from './state';
 import { dailyHeatingNeed, heatAndFeed, spoilFood, updateHardship } from './winter';
 
 const FOOD_PER_GROUP = {
@@ -61,5 +61,7 @@ export function advanceDay(state: GameState): void {
   }
   if (state.day % balance.daysPerSeason === 0) startSeason(state);
   if (state.market?.open) state.market.open = false; // market day is over
-  if (calendarOf(state.day).dayOfSeason === balance.market.dayOfSeason) openMarket(state);
+  if (calendarOf(state.day).dayOfSeason === balance.market.dayOfSeason && activeFamilies(state).length >= balance.market.minFamilies) {
+    openMarket(state);
+  }
 }

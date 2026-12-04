@@ -1,26 +1,26 @@
-import { createInitialState } from './state';
+import { createFullVillage } from './state';
 import { advanceDay, dailyFoodNeed } from './tick';
 
 describe('eating', () => {
   it('14 starting villagers need 12.5 food a day (adults and elders 1, children 0.5)', () => {
-    expect(dailyFoodNeed(createInitialState())).toBe(12.5);
+    expect(dailyFoodNeed(createFullVillage())).toBe(12.5);
   });
 
   it('advancing a day moves the clock forward by one', () => {
-    const state = createInitialState();
+    const state = createFullVillage();
     advanceDay(state);
     expect(state.day).toBe(1);
   });
 
   it('everyone eats every day', () => {
-    const state = createInitialState();
+    const state = createFullVillage();
     for (const v of state.villagers) v.job = 'idle';
     advanceDay(state);
     expect(state.lastDay!.eaten).toBeCloseTo(12.5);
   });
 
   it('food never drops below zero', () => {
-    const state = createInitialState();
+    const state = createFullVillage();
     for (const v of state.villagers) v.job = 'idle';
     state.resources.food = 5;
     advanceDay(state);
@@ -28,7 +28,7 @@ describe('eating', () => {
   });
 
   it('a year passes: idle villagers eat 1,500 food, as the design table says', () => {
-    const state = createInitialState();
+    const state = createFullVillage();
     for (const v of state.villagers) {
       v.job = 'idle';
       v.spouseId = undefined; // no babies this year, so the table's numbers hold
@@ -47,7 +47,7 @@ describe('eating', () => {
 
 describe('ageing', () => {
   it('everyone is one year older when a new year starts', () => {
-    const state = createInitialState();
+    const state = createFullVillage();
     const marton = state.villagers.find((v) => v.name === 'Márton')!;
     for (let i = 0; i < 119; i++) advanceDay(state);
     expect(marton.age).toBe(14);
@@ -56,7 +56,7 @@ describe('ageing', () => {
   });
 
   it('children grow up faster than a year a year, but stop at coming of age', () => {
-    const state = createInitialState();
+    const state = createFullVillage();
     const child = state.villagers.find((v) => v.age === 9)!;
     const before = child.age;
     const adult = state.villagers.find((v) => v.age >= 20 && v.age < 59)!;
@@ -73,7 +73,7 @@ describe('ageing', () => {
 describe('dailyDelta', () => {
   it('is production minus food eaten, for the top bar', async () => {
     const { dailyDelta } = await import('./tick');
-    const state = createInitialState();
+    const state = createFullVillage();
     for (const v of state.villagers) v.job = 'idle';
     state.villagers.find((v) => v.name === 'Ion')!.job = 'fisher';
     state.villagers.find((v) => v.name === 'Ion')!.skills = {};

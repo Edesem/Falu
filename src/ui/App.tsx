@@ -4,6 +4,7 @@ import { GameStore, shouldAutosave } from '../sim/store';
 import { VillageView } from '../view/VillageView';
 import { AudioProvider, useGameSounds } from './audio';
 import { Decisions } from './Decisions';
+import { Settlers } from './Settlers';
 import { Dock } from './Dock';
 import { FestivalResult } from './FestivalResult';
 import { Hints } from './Hints';
@@ -75,6 +76,7 @@ function Game({ onNewGame }: { onNewGame: () => void }) {
         <Hints />
         <div className="alerts">
           <Decisions />
+          <Settlers />
           <Inspector />
         </div>
         <Notice />

@@ -1,14 +1,14 @@
 import { applyCommand } from './commands';
 import { dailyHeatingNeed, familyMood, leave } from './winter';
 import { workerOutputMultiplier } from './jobs';
-import { createInitialState, type GameState } from './state';
+import { createFullVillage, type GameState } from './state';
 import { advanceDay, dailyDelta } from './tick';
 import { startSeason } from './seasons';
 
 const WINTER = 90;
 
 function inWinter(): GameState {
-  const s = createInitialState();
+  const s = createFullVillage();
   s.day = WINTER;
   return s;
 }
@@ -18,7 +18,7 @@ const person = (s: GameState, name: string) => s.villagers.find((v) => v.name ==
 
 describe('heating', () => {
   it('every lived-in house burns 2 wood a day in winter, 0.5 in other seasons', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     expect(dailyHeatingNeed(s)).toBeCloseTo(2);
     s.day = WINTER;
     expect(dailyHeatingNeed(s)).toBeCloseTo(8);
@@ -151,12 +151,12 @@ describe('families thinking of leaving', () => {
 
 describe('family mood', () => {
   it('a warm, fed family working its own trade is content', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     expect(familyMood(s, fam(s, 'Szántó')).mood).toBe('content');
   });
 
   it('is worried when nobody works in the family trade', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     for (const v of s.villagers) if (v.familyId === fam(s, 'Szántó').id) v.job = 'idle';
     const m = familyMood(s, fam(s, 'Szántó'));
     expect(m.mood).toBe('worried');
@@ -164,7 +164,7 @@ describe('family mood', () => {
   });
 
   it('is worried when the house is too crowded', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     const f = fam(s, 'Ács');
     for (let i = 0; i < 3; i++) s.villagers.push({ id: 900 + i, familyId: f.id, name: 'X', age: 30, job: 'idle', skills: {} });
     expect(familyMood(s, f).reasons).toContain('crowded house');
@@ -183,7 +183,7 @@ describe('spoilage', () => {
 
 describe('season summary', () => {
   it('is prepared at the start of each season with food, wood and people', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     for (let i = 0; i < 30; i++) advanceDay(s);
     expect(s.summary).toBeDefined();
     expect(s.summary!.season).toBe('summer');
@@ -195,7 +195,7 @@ describe('season summary', () => {
 
 describe('season story about departures', () => {
   function leaveBeforeSummary(withHouse: boolean) {
-    const s = createInitialState();
+    const s = createFullVillage();
     const f = fam(s, 'Szántó');
     if (!withHouse) for (const b of s.buildings) if (b.familyId === f.id) b.familyId = undefined;
     s.day = 85;
@@ -225,7 +225,7 @@ describe('a first winter', () => {
   }
 
   it('careless (no woodcutting, wood spent) is hard: a family ends up cold and thinking of leaving', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     applyCommand(s, { type: 'changeJobCount', job: 'woodcutter', delta: -1 });
     let worstHardship = 0;
     for (let d = 0; d < 120; d++) {
@@ -237,7 +237,7 @@ describe('a first winter', () => {
   });
 
   it('planned (an extra woodcutter before winter) is comfortable: nobody goes cold or hungry', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     applyCommand(s, { type: 'changeJobCount', job: 'woodcutter', delta: 1 });
     let anyHardship = false;
     for (let d = 0; d < 120; d++) {
@@ -252,7 +252,7 @@ describe('a first winter', () => {
 
 describe('coming of age', () => {
   it('a child turning 15 usually takes up the family trade, or asks to do something else', () => {
-    const s = createInitialState(3);
+    const s = createFullVillage(3);
     for (let d = 0; d < 120; d++) {
       advanceDay(s);
       s.summary = undefined;
@@ -268,7 +268,7 @@ describe('coming of age', () => {
   });
 
   it('letting them follow their wish changes their job; asking them to stay costs a little mood', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     const marton = person(s, 'Márton');
     marton.age = 15;
     s.decisions.push({ id: 1, type: 'comingOfAge', villagerId: marton.id, wish: 'fisher' });
@@ -287,7 +287,7 @@ describe('coming of age', () => {
 
 describe('a family leaving', () => {
   it('drops pending decisions for its members and keeps the others', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     const leaver = s.villagers.find((v) => v.familyId === s.families[0].id)!;
     const stayer = s.villagers.find((v) => v.familyId !== s.families[0].id)!;
     s.decisions.push({ id: 1, type: 'comingOfAge', villagerId: leaver.id, wish: 'fisher' });
@@ -299,7 +299,7 @@ describe('a family leaving', () => {
 
 describe('crowding counts every house', () => {
   it('a family with two houses is not crowded until both are full', () => {
-    const s = createInitialState();
+    const s = createFullVillage();
     const f = fam(s, 'Szántó');
     s.buildings.push({ id: 998, kind: 'house', x: 0, y: 0, w: 1, h: 1, progress: 1, required: 1, done: true, familyId: f.id, house: { size: 'small', roof: 'thatch', porch: false, shutters: '#000' } });
     for (let i = 0; i < 3; i++) s.villagers.push({ id: 900 + i, familyId: f.id, name: 'Anna', age: 5, job: 'idle', skills: {} });

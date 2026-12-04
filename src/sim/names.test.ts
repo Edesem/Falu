@@ -1,8 +1,8 @@
-import { createInitialState } from './state';
+import { createFullVillage } from './state';
 import { fullName, familyName } from './names';
 
 describe('names', () => {
-  const s = createInitialState();
+  const s = createFullVillage();
   const byName = (n: string) => s.villagers.find((v) => v.name === n)!;
 
   it('Hungarian names put the surname first', () => {

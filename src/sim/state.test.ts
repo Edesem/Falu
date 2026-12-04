@@ -1,7 +1,7 @@
-import { createInitialState, ageGroupOf } from './state';
+import { createFullVillage, ageGroupOf } from './state';
 
 describe('initial state', () => {
-  const state = createInitialState();
+  const state = createFullVillage();
 
   it('starts on day 0 (Year 1, Spring)', () => {
     expect(state.day).toBe(0);
@@ -29,9 +29,9 @@ describe('initial state', () => {
   });
 
   it('gives each new game its own trade lists', () => {
-    const other = createInitialState();
+    const other = createFullVillage();
     other.families[0].trade.push('builder');
-    expect(createInitialState().families[0].trade).not.toContain('builder');
+    expect(createFullVillage().families[0].trade).not.toContain('builder');
   });
 });
 
@@ -45,12 +45,12 @@ describe('ageGroupOf', () => {
 
 describe('village name and location', () => {
   it('uses the name you give it', () => {
-    expect(createInitialState(1, 'Fenyves').villageName).toBe('Fenyves');
+    expect(createFullVillage(1, 'Fenyves').villageName).toBe('Fenyves');
   });
 
   it('is placed at a generated spot between two neighbouring regions', () => {
-    const s = createInitialState(4);
+    const s = createFullVillage(4);
     expect(s.location).toMatch(/^Between \S+ and \S+$/);
-    expect(createInitialState(4).location).toBe(s.location);
+    expect(createFullVillage(4).location).toBe(s.location);
   });
 });

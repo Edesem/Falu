@@ -1,7 +1,7 @@
 import { markPlot, placeBuilding, placeStreet } from './building';
 import { claimIdentity } from './cultures';
 import { endTask, orderVillager, type OrderTarget } from './orders';
-import { chooseNewcomers } from './festival';
+import { answerSettlers, chooseNewcomers } from './festival';
 import { trade, type Good } from './market';
 import { canWork, hasRoomFor, isInFamilyTrade, joinFamilyTrade } from './jobs';
 import type { BuildingKind, HouseOptions } from './map';
@@ -21,6 +21,7 @@ export type Command =
   | { type: 'dismissSummary' }
   | { type: 'setCozy'; cozy: boolean }
   | { type: 'setFeast'; amount: number }
+  | { type: 'answerSettlers'; accept: boolean }
   | { type: 'chooseNewcomers'; picks: number[] }
   | { type: 'dismissFestival' }
   | { type: 'claimIdentity'; culture: Culture }
@@ -86,6 +87,8 @@ export function applyCommand(state: GameState, cmd: Command): string | null {
     case 'setFeast':
       state.festival.feast = Math.max(0, Math.min(Math.round(cmd.amount), Math.floor(state.resources.food)));
       return null;
+    case 'answerSettlers':
+      return answerSettlers(state, cmd.accept);
     case 'chooseNewcomers':
       return chooseNewcomers(state, cmd.picks);
     case 'dismissFestival':
