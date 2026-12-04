@@ -269,6 +269,9 @@ function* candidatePoses(state: GameState, kind: BuildingKind): Generator<Pose> 
 /** How many times `hasSpot` has scanned the map for poses (not answered from its memo); for tests. */
 export const spotScans = { count: 0 };
 
+/** How many times `spotKey` has passed over the state's nodes; for tests. */
+export const spotKeys = { count: 0 };
+
 const spotMemo = new WeakMap<GameState, { key: string; found: Map<BuildingKind, boolean> }>();
 
 /**
@@ -276,6 +279,7 @@ const spotMemo = new WeakMap<GameState, { key: string; found: Map<BuildingKind, 
  * blocking nodes and the mature trees, the unlocked kinds), never the day, the stores or the people.
  */
 function spotKey(state: GameState): string {
+  spotKeys.count++;
   let blockers = 0;
   let blockerIds = 0;
   let mature = 0;
@@ -295,23 +299,35 @@ function spotKey(state: GameState): string {
  * and remembers the answer until something that affects placement changes.
  */
 export function hasSpot(state: GameState, kind: BuildingKind): boolean {
-  if (lockProblem(state, kind)) return false;
+  return hasSpots(state, [kind])[kind] ?? false;
+}
+
+/** `hasSpot` for several kinds at once: the memo key, a pass over every node, is worked out once and shared. */
+export function hasSpots(state: GameState, kinds: readonly BuildingKind[]): Partial<Record<BuildingKind, boolean>> {
   const key = spotKey(state);
   let memo = spotMemo.get(state);
   if (!memo || memo.key !== key) spotMemo.set(state, (memo = { key, found: new Map() }));
-  let found = memo.found.get(kind);
-  if (found === undefined) {
-    found = false;
-    spotScans.count++;
-    for (const pose of candidatePoses(state, kind)) {
-      if (placementProblem(state, kind, pose) === null) {
-        found = true;
-        break;
-      }
+  const result: Partial<Record<BuildingKind, boolean>> = {};
+  for (const kind of kinds) {
+    if (lockProblem(state, kind)) {
+      result[kind] = false;
+      continue;
     }
-    memo.found.set(kind, found);
+    let found = memo.found.get(kind);
+    if (found === undefined) {
+      found = false;
+      spotScans.count++;
+      for (const pose of candidatePoses(state, kind)) {
+        if (placementProblem(state, kind, pose) === null) {
+          found = true;
+          break;
+        }
+      }
+      memo.found.set(kind, found);
+    }
+    result[kind] = found;
   }
-  return found;
+  return result;
 }
 
 export function canAfford(state: GameState, cost: Partial<Resources>): boolean {

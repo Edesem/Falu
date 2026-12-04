@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { canAfford, hasSpot } from '../sim/building';
+import { canAfford, hasSpots } from '../sim/building';
 import { effectiveBuildingCost } from '../sim/cultures';
 import { BUILDING_KINDS, DEFAULT_HOUSE, SHUTTER_COLOURS, type HouseOptions } from '../sim/map';
 import { RULES, isUnlocked, ruleProgress, type Unlockable } from '../sim/unlocks';
@@ -12,9 +12,7 @@ export function BuildMenu() {
   const { state, version } = useGame();
   // Where there is room is asked once per change of the store, not once per render.
   const room = useMemo(() => {
-    const found = {} as Record<string, boolean>;
-    for (const kind of BUILDING_KINDS) found[kind] = hasSpot(state, kind);
-    return found;
+    return hasSpots(state, BUILDING_KINDS);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the store mutates `state` in place; `version` says it changed
   }, [version]);
   const { tool, setTool } = useUi();

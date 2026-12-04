@@ -4,6 +4,8 @@ import {
   buildingCost,
   constructionStage,
   hasSpot,
+  hasSpots,
+  spotKeys,
   spotScans,
   markPlot,
   placeBuilding,
@@ -12,7 +14,7 @@ import {
   type Pose,
 } from './building';
 import { obbCorners } from './geom';
-import { type Plot } from './map';
+import { BUILDING_SPECS, type BuildingKind, type Plot } from './map';
 import { isOpenGround } from './world';
 import { createFullVillage, type GameState } from './state';
 import { bareWorld, poseFor } from './testPose';
@@ -226,6 +228,17 @@ describe('hasSpot memo', () => {
     expect(placeBuilding(s, 'field', ...(Object.values(poseFor(s, 'field')) as [number, number, number]))).toBeNull();
     hasSpot(s, 'field');
     expect(spotScans.count).toBe(before + 1);
+  });
+});
+
+describe('hasSpots', () => {
+  it('works out the memo key once for any number of kinds, and agrees with hasSpot', () => {
+    const s = rich();
+    const kinds = Object.keys(BUILDING_SPECS) as BuildingKind[];
+    const before = spotKeys.count;
+    const all = hasSpots(s, kinds);
+    expect(spotKeys.count).toBe(before + 1);
+    for (const kind of kinds) expect(all[kind]).toBe(hasSpot(s, kind));
   });
 });
 
