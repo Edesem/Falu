@@ -39,6 +39,8 @@ export function winterEvening(state: GameState): void {
   }
   // The season's chance is spread over its days, so the whole winter adds up to it.
   const daily = 1 - Math.pow(1 - winterCourtshipChance(state, young), 1 / balance.daysPerSeason);
-  const pairs = courtship(state, () => nextRandom(state), daily, going && new Set(going), going && ((woman, man) => metAtFonoStory(state, woman, man)));
+  const pool = going && new Set(going);
+  const story = going && ((woman: Villager, man: Villager) => metAtFonoStory(state, woman, man));
+  const pairs = courtship(state, () => nextRandom(state), daily, pool, story);
   if (going) for (const [woman, man] of pairs) fono.metThere.push(woman.id, man.id);
 }

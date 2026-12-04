@@ -2,6 +2,7 @@ import { addBuilding } from './building';
 import balance from './balance.json';
 import stories from './fonoStories.json';
 import { winterEvening } from './fono';
+import { firstEveningStory, fonoSummary, metAtFonoStory } from './fonoStories';
 import { createFullVillage, type GameState, type Villager } from './state';
 import { startSeason } from './seasons';
 import { heatAndFeed } from './winter';
@@ -32,6 +33,27 @@ function allStrings(x: unknown): string[] {
   if (x && typeof x === 'object') return Object.values(x).flatMap(allStrings);
   return [];
 }
+
+describe('story wording and the game dice', () => {
+  it('never draws from the game random stream, so wording cannot change what happens', () => {
+    const s = village(1);
+    const [a, b] = s.villagers.filter((v) => v.age >= 15);
+    const before = s.rngSeed;
+    firstEveningStory(s, [a, b]);
+    metAtFonoStory(s, a, b);
+    fonoSummary(s);
+    expect(s.rngSeed).toBe(before);
+  });
+
+  it('does not claim a teller when the opening line names none', () => {
+    for (let seed = 1; seed <= 30; seed++) {
+      const s = village(seed);
+      const told = firstEveningStory(s, s.villagers.filter((v) => v.age >= 15))!;
+      const named = s.villagers.some((v) => told.includes(v.name) && v.id === s.fono.tellerId);
+      expect(s.fono.tellerId !== undefined).toBe(named);
+    }
+  });
+});
 
 describe('fonó story data', () => {
   it('holds templates only, with no written dialogue', () => {
