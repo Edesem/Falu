@@ -71,10 +71,8 @@ describe('winter evenings', () => {
   it('start afresh when winter begins', () => {
     const s = village(1, true);
     s.fono = { warm: true, evenings: 5, attendance: 20, youngAttendance: 6, metThere: [3] };
-    s.day = WINTER - 1;
-    s.day += 1; // startSeason runs once the day counter has rolled over
-    startSeason(s);
-    expect(s.fono).toMatchObject({ evenings: 0, attendance: 0, youngAttendance: 0, metThere: [] });
+    startSeason(s); // runs once the day counter has rolled over into winter
+    expect(s.fono).toMatchObject({ evenings: 0, attendance: 0, youngAttendance: 0, metThere: [], warm: true });
   });
 
   it('are part of every winter day', () => {
