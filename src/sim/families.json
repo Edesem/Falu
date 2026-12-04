@@ -28,7 +28,9 @@
     ],
     "roma": [
       { "surname": "Lakatos", "trade": ["smith", "musician"] },
-      { "surname": "Rostás", "trade": ["reedCutter", "musician"] }
+      { "surname": "Rostás", "trade": ["reedCutter", "musician"] },
+      { "surname": "Kolompár", "trade": ["smith"] },
+      { "surname": "Bogdán", "trade": ["clayDigger"] }
     ]
   },
   "givenNames": {
