@@ -6,6 +6,7 @@
  */
 import balance from './balance.json';
 import { chaikin, maskToPolygons } from './regions';
+import { obbOverlap, obbPolylineDistance, obbCorners, pointInObb, type Obb } from './geom';
 import { nearestOnPolyline, rdp, samplePath, type Pt } from './spline';
 import { pathSamples } from './paths';
 import { vertexHeight } from './terrain';
@@ -27,6 +28,8 @@ interface CellPlot {
   tiles: [number, number][];
 }
 
+/** A hair of room beyond the clearance, so rounding cannot put a house back inside it. */
+const SLACK = 0.01;
 const round3 = (v: number) => Math.round(v * 1000) / 1000 + 0;
 const P = balance.paths;
 const STEPS4: [number, number][] = [
@@ -142,7 +145,7 @@ function migrateToBoxes(state: GameState, cells: readonly Cell[]): void {
     b.rot = round3(-facings.get(b.id)!);
     map.pads.push({ x: b.x, y: b.y, rot: b.rot, w: b.w, h: b.h, level: round3(level), blend: balance.placement.pad.blend, ownerId: b.id });
   }
-  state.plots = oldPlots.map((p): Plot => {
+  const migrated = oldPlots.map((p): Plot => {
     const n = p.tiles.length;
     let dx = 0;
     let dy = 1;
@@ -172,6 +175,31 @@ function migrateToBoxes(state: GameState, cells: readonly Cell[]): void {
       pathId,
     };
   });
+  state.plots = migrated.map((plot) => clearOfPath(state, plot, migrated));
+}
+
+/**
+ * An old plot's front edge lay half a cell from the street's centre line, closer than a building may stand to a path.
+ * An empty plot is pushed back along its depth, away from the path, until a house at its front is clear; if that would
+ * leave the map or touch another plot or building, it is shortened from the front instead. A plot with a house on it
+ * stays as it was, so it still fits its house.
+ */
+function clearOfPath(state: GameState, plot: Plot, all: readonly Plot[]): Plot {
+  if (state.buildings.some((b) => pointInObb([b.x, b.y], plot))) return plot;
+  const path = state.map.paths.find((p) => p.id === plot.pathId);
+  if (!path) return plot;
+  const need = path.width / 2 + balance.placement.pathClearance + SLACK;
+  const short = need - obbPolylineDistance(plot, pathSamples(path));
+  if (short <= 0) return plot;
+  const ax = -Math.sin(plot.rot);
+  const ay = Math.cos(plot.rot);
+  const at = (h: number, move: number): Plot => ({ ...plot, h: round3(h), x: round3(plot.x + ax * move), y: round3(plot.y + ay * move) });
+  const pushed = at(plot.h, short);
+  const fits = (o: Obb) =>
+    obbCorners(o).every(([x, y]) => x >= 0 && y >= 0 && x <= state.map.width && y <= state.map.height) &&
+    !all.some((q) => q.id !== plot.id && obbOverlap(o, q, balance.placement.gap)) &&
+    !state.buildings.some((b) => obbOverlap(o, b, balance.placement.gap));
+  return fits(pushed) ? pushed : at(plot.h - short, short / 2);
 }
 
 /**

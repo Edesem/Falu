@@ -10,6 +10,7 @@ import { effectiveBuildingCost } from './cultures';
 import { isOpenGround } from './world';
 import { createFullVillage, createInitialState, type GameState } from './state';
 import { advanceDay } from './tick';
+import { placementProblem, plotBuilt, plotHousePose } from './building';
 
 describe('save and load', () => {
   it('round-trips the whole game state through JSON', () => {
@@ -276,9 +277,15 @@ describe('v5 buildings and plots become free-standing boxes', () => {
       const dir = [b[0] - a[0], b[1] - a[1]];
       expect(p.id).toBe(was.id);
       expect(p.w).toBe(1.2);
-      expect(p.h).toBe(3);
-      expect(p.x).toBeCloseTo(a[0] + 0.5 + dir[0], 6);
-      expect(p.y).toBeCloseTo(a[1] + 0.5 + dir[1], 6);
+      // An empty plot is eased back from the path (see below), so it may sit a little deeper than its old cells.
+      const dx = p.x - (a[0] + 0.5 + dir[0]);
+      const dy = p.y - (a[1] + 0.5 + dir[1]);
+      const along = dx * dir[0] + dy * dir[1];
+      expect(along).toBeGreaterThanOrEqual(-1e-6);
+      expect(along).toBeLessThan(0.6);
+      expect(Math.abs(dx * dir[1] - dy * dir[0])).toBeLessThan(1e-6);
+      expect(p.h).toBeGreaterThan(2.4);
+      expect(p.h).toBeLessThanOrEqual(3);
       // Local +y (the depth) runs away from the path, along the old cell direction.
       expect(-Math.sin(p.rot)).toBeCloseTo(dir[0], 2);
       expect(Math.cos(p.rot)).toBeCloseTo(dir[1], 2);
@@ -308,10 +315,26 @@ describe('v5 buildings and plots become free-standing boxes', () => {
     expect(again.plots).toEqual(loaded.plots);
   });
 
-  it('lets a migrated game go on: a free plot takes a house', () => {
+  it('lets a migrated game go on: every free plot takes a house', () => {
     const loaded = deserialize(raw);
-    for (let i = 0; i < 5; i++) advanceDay(loaded);
-    expect(loaded.plots.some((p) => !loaded.buildings.some((b) => Math.hypot(b.x - p.x, b.y - p.y) < 1.2))).toBe(true);
+    const free = loaded.plots.filter((p) => !plotBuilt(loaded, p));
+    expect(free.length).toBeGreaterThan(0);
+    for (const plot of free) expect(placementProblem(loaded, 'house', plotHousePose(plot, 'house'))).toBeNull();
+    Object.assign(loaded.resources, { wood: 999, reed: 999, clay: 999, stone: 999 });
+    for (const plot of free) {
+      const pose = plotHousePose(plot, 'house');
+      const before = loaded.buildings.length;
+      expect(applyCommand(loaded, { type: 'placeBuilding', kind: 'house', x: pose.x, y: pose.y, rot: pose.rot })).toBeNull();
+      expect(loaded.buildings.length).toBe(before + 1);
+    }
+  });
+
+  it('keeps the plot that already holds a house around that house', () => {
+    const loaded = deserialize(raw);
+    const house = loaded.buildings.find((b) => b.kind === 'house')!;
+    const plot = loaded.plots.find((p) => plotBuilt(loaded, p))!;
+    expect(plot).toBeDefined();
+    expect(plotHousePose(plot, 'house')).toEqual({ x: house.x, y: house.y, rot: house.rot });
   });
 });
 
