@@ -167,6 +167,15 @@ describe('selling lowers the price', () => {
     expect(marketPrice(s, neighbourToday(s, 0), 'food', 'sell')).toBeLessThan(before);
   });
 
+  it('buying from a neighbour does not lower what they pay when you sell', () => {
+    const s = createFullVillage();
+    runTo(s, 15);
+    s.resources.coins = 500;
+    const before = marketPrice(s, neighbourToday(s, 0), 'wood', 'sell');
+    expect(applyCommand(s, { type: 'trade', neighbour: 0, resource: 'wood', amount: 30 })).toBeNull();
+    expect(marketPrice(s, neighbourToday(s, 0), 'wood', 'sell')).toBe(before);
+  });
+
   it('other goods and other neighbours are unaffected', () => {
     const s = createFullVillage();
     runTo(s, 15);
@@ -182,7 +191,7 @@ describe('selling lowers the price', () => {
     const s = createFullVillage();
     runTo(s, 15);
     const n = neighbourToday(s, 0);
-    const lots = [0, 1, 2, 3].reduce((sum, k) => sum + tradeValue(s, { ...n, traded: { clay: 10 * k } }, 'clay', 'sell', 10), 0);
+    const lots = [0, 1, 2, 3].reduce((sum, k) => sum + tradeValue(s, { ...n, sold: { clay: 10 * k } }, 'clay', 'sell', 10), 0);
     expect(lots).toBeLessThanOrEqual(tradeValue(s, n, 'clay', 'sell', 40));
     expect(tradeValue(s, n, 'clay', 'sell', 40)).toBeLessThan(Math.floor(40 * marketPrice(s, n, 'clay', 'sell')));
   });
@@ -215,7 +224,7 @@ describe('trade totals', () => {
       const n = neighbourToday(s, i);
       for (const g of ['food', 'wood', 'reed', 'clay', 'cloth'] as const) {
         // Sold one at a time, each unit is priced after the ones already sold.
-        const singles = Array.from({ length: 10 }, (_, k) => tradeValue(s, { ...n, traded: { [g]: k } }, g, 'sell', 1)).reduce((a, b) => a + b, 0);
+        const singles = Array.from({ length: 10 }, (_, k) => tradeValue(s, { ...n, sold: { [g]: k } }, g, 'sell', 1)).reduce((a, b) => a + b, 0);
         expect(singles).toBeLessThanOrEqual(tradeValue(s, n, g, 'sell', 10));
         expect(10 * tradeValue(s, n, g, 'buy', 1)).toBeGreaterThanOrEqual(tradeValue(s, n, g, 'buy', 10));
       }
