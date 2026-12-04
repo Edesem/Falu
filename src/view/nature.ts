@@ -1,9 +1,12 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Season } from '../sim/calendar';
-import { NEIGHBOURS, tileAt, type GameMap } from '../sim/map';
+import balance from '../sim/balance.json';
+import { distanceToPolygon, polygonArea } from '../sim/geom';
+import type { GameMap } from '../sim/map';
 import type { GameState } from '../sim/state';
 import { terrainHeight } from '../sim/terrain';
+import { bankPoint } from '../sim/world';
 import { mat } from './materials';
 import { fbm, hash2, stream } from './noise';
 
@@ -229,55 +232,51 @@ function rippleTexture(): THREE.CanvasTexture {
 }
 
 /**
- * A soft cone of light over each pond tile, added up, for the water's alpha. Its half-way line runs along the
- * lake's outer tile edges but cuts its corners and steps, so the tiles read as one rounded shore.
+ * The water's alpha: the lake polygon filled white and blurred, so the water fades out toward its edge. The mask covers
+ * the polygon's bounding box, which the water mesh's UVs map onto.
  */
-function shoreMask(cells: [number, number][], x0: number, z0: number, w: number, h: number): THREE.CanvasTexture | null {
+function shoreMask(points: [number, number][], x0: number, z0: number, w: number, h: number): THREE.CanvasTexture | null {
   if (typeof document === 'undefined') return null;
   const PX = 16;
   const c = document.createElement('canvas');
-  c.width = w * PX;
-  c.height = h * PX;
+  c.width = Math.ceil(w * PX);
+  c.height = Math.ceil(h * PX);
   const ctx = c.getContext('2d');
   if (!ctx) return null;
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, c.width, c.height);
-  ctx.globalCompositeOperation = 'lighter';
-  for (const [x, z] of cells) {
-    const cx = (x + 0.5 - x0) * PX;
-    const cz = (z + 0.5 - z0) * PX;
-    const g = ctx.createRadialGradient(cx, cz, 0, cx, cz, PX * 1.2);
-    g.addColorStop(0, 'rgba(255,255,255,0.55)');
-    g.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(cx - PX * 1.2, cz - PX * 1.2, PX * 2.4, PX * 2.4);
-  }
+  ctx.filter = `blur(${PX * 0.18}px)`;
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  points.forEach(([x, z], i) => (i ? ctx.lineTo((x - x0) * PX, (z - z0) * PX) : ctx.moveTo((x - x0) * PX, (z - z0) * PX)));
+  ctx.closePath();
+  ctx.fill();
   return new THREE.CanvasTexture(c);
 }
 
-/** The village lake, shaped by the map's pond tiles: rippling water in summer, ice in winter, with lily pads and a jetty. */
+/** The village lake, shaped by the map's lake polygon: rippling water in summer, ice in winter, with lily pads and a jetty. */
 export function buildPond(map: GameMap): { group: THREE.Group; setSeason: (s: Season) => void; animate: (t: number) => void } {
-  const { width } = map;
-  const cells: [number, number][] = [];
-  map.tiles.forEach((t, i) => {
-    if (t.terrain === 'pond') cells.push([i % width, Math.floor(i / width)]);
-  });
-  const isPond = (x: number, z: number) => tileAt(map, x, z)?.terrain === 'pond';
+  const poly = map.regions.find((r) => r.kind === 'pond');
   const level = map.waterLevel ?? 0;
   const group = new THREE.Group();
   group.position.y = level;
-  if (!cells.length) return { group, setSeason: () => {}, animate: () => {} };
+  if (!poly) return { group, setSeason: () => {}, animate: () => {} };
+  const points = poly.points;
 
-  // The lake's tiles and half a tile around them.
-  const x0 = Math.min(...cells.map((c) => c[0])) - 0.5;
-  const z0 = Math.min(...cells.map((c) => c[1])) - 0.5;
-  const w = Math.max(...cells.map((c) => c[0])) + 1.5 - x0;
-  const h = Math.max(...cells.map((c) => c[1])) + 1.5 - z0;
+  const x0 = Math.min(...points.map((p) => p[0]));
+  const z0 = Math.min(...points.map((p) => p[1]));
+  const w = Math.max(...points.map((p) => p[0])) - x0;
+  const h = Math.max(...points.map((p) => p[1])) - z0;
   const ripples = rippleTexture();
   ripples.repeat.set(w / 2.7, h / 2.7);
-  const mask = shoreMask(cells, x0, z0, w, h);
+  const mask = shoreMask(points, x0, z0, w, h);
+  // The shape lies in the XY plane and the mesh is laid flat, which sends shape y to world -z.
+  const geometry = new THREE.ShapeGeometry(new THREE.Shape(points.map(([x, z]) => new THREE.Vector2(x, -z))));
+  const pos = geometry.getAttribute('position');
+  const uv = geometry.getAttribute('uv');
+  for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) - x0) / w, (pos.getY(i) + z0 + h) / h);
   const water = new THREE.Mesh(
-    new THREE.PlaneGeometry(w, h),
+    geometry,
     new THREE.MeshStandardMaterial({
       color: '#3d7aa6',
       roughness: 0.08,
@@ -287,23 +286,26 @@ export function buildPond(map: GameMap): { group: THREE.Group; setSeason: (s: Se
       bumpMap: ripples,
       bumpScale: 0.6,
       alphaMap: mask,
-      alphaTest: mask ? 0.5 : 0,
     }),
   );
   water.name = 'water';
   water.rotation.x = -Math.PI / 2;
-  water.position.set(x0 + w / 2, 0.02, z0 + h / 2);
+  water.position.set(0, 0.02, 0);
   water.receiveShadow = true;
   group.add(water);
 
   const pads = new THREE.Group();
   pads.name = 'pads';
   const rnd = stream(3);
-  for (let i = 0; i < Math.min(14, cells.length * 2); i++) {
-    const [px, pz] = cells[Math.floor(rnd() * cells.length)];
+  const padCount = Math.min(14, Math.floor(polygonArea(points) * 1.5));
+  for (let i = 0, tries = 0; i < padCount && tries < 200; tries++) {
+    const px = x0 + rnd() * w;
+    const pz = z0 + rnd() * h;
+    if (distanceToPolygon([px, pz], points) > -0.2) continue;
+    i++;
     const pad = new THREE.Mesh(new THREE.CircleGeometry(0.09 + rnd() * 0.05, 10, 0.4, Math.PI * 1.8), mat('#4f8a3a'));
     pad.rotation.set(-Math.PI / 2, 0, rnd() * 6);
-    pad.position.set(px + 0.2 + rnd() * 0.6, 0.027, pz + 0.2 + rnd() * 0.6);
+    pad.position.set(px, 0.027, pz);
     pads.add(pad);
     if (rnd() < 0.35) {
       const flower = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 4), mat('#f6d6e6'));
@@ -316,15 +318,17 @@ export function buildPond(map: GameMap): { group: THREE.Group; setSeason: (s: Se
   // A little wooden jetty for the fishers, from a dry bank out over the water.
   const jetty = new THREE.Group();
   jetty.name = 'jetty';
-  const banks: { x: number; z: number; dx: number; dz: number }[] = [];
-  for (const [x, z] of cells)
-    for (const [dx, dz] of NEIGHBOURS) if (tileAt(map, x - dx, z - dz)?.terrain === 'meadow' && isPond(x + dx, z + dz)) banks.push({ x, z, dx, dz });
-  const bank = banks.sort((a, b) => b.dx - a.dx || a.z - b.z || a.x - b.x)[0];
-  if (bank) {
-    // Start just on the dry side of the shared edge and point into the lake.
-    jetty.position.set(bank.x + 0.5 - bank.dx * 0.6, 0, bank.z + 0.5 - bank.dz * 0.6);
-    jetty.rotation.y = -Math.atan2(bank.dz, bank.dx);
-  } else jetty.visible = false;
+  // Start on the dry bank at the lake vertex nearest the village and point toward the lake's middle.
+  const C = map.clearing ?? balance.map.clearing;
+  const home = [C.x + C.w / 2, C.y + C.h / 2];
+  let near = 0;
+  points.forEach((p, i) => {
+    if (Math.hypot(p[0] - home[0], p[1] - home[1]) < Math.hypot(points[near][0] - home[0], points[near][1] - home[1])) near = i;
+  });
+  const [bx, bz] = bankPoint(poly, near, 0.3);
+  const [vx, vz] = points[near];
+  jetty.position.set(bx, 0, bz);
+  jetty.rotation.y = -Math.atan2(vz - bz, vx - bx);
   for (let i = 0; i < 5; i++) {
     const plank = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.025, 0.4), mat('#8a6a45', { map: 'planks' }));
     plank.position.set(i * 0.17, 0.07, 0);

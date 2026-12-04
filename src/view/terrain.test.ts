@@ -5,6 +5,7 @@ import { terrainHeight } from '../sim/terrain';
 import { addBuilding, freeSpots } from '../sim/building';
 import { buildGroundMesh, groundTileAt, seat, updateGroundHeights } from './terrain';
 import { buildSurroundings } from './ground';
+import { inRegion } from '../sim/world';
 import { buildPond } from './nature';
 import { buildingModel } from './buildings';
 
@@ -107,7 +108,14 @@ describe('the hills around the map', () => {
 });
 
 describe('the lake', () => {
-  it('lies at the water level over the map’s own pond tiles', () => {
+  it('has a water mesh with vertices for every seed', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const water = buildPond(createInitialState(seed).map).group.getObjectByName('water') as THREE.Mesh;
+      expect(water.geometry.getAttribute('position').count).toBeGreaterThan(0);
+    }
+  });
+
+  it('lies at the water level over the map’s lake polygon', () => {
     for (const seed of [1, 2, 3]) {
       const s = createInitialState(seed);
       const pond = buildPond(s.map);
@@ -116,20 +124,29 @@ describe('the lake', () => {
       const p = water.getWorldPosition(new THREE.Vector3());
       expect(p.y).toBeGreaterThanOrEqual(s.map.waterLevel!);
       expect(p.y).toBeLessThan(s.map.waterLevel! + 0.05);
-      const isPond = (x: number, z: number) => s.map.tiles[Math.floor(z) * s.map.width + Math.floor(x)]?.terrain === 'pond';
-      // The water spreads over every pond tile, and every lily pad floats on one.
-      const box = new THREE.Box3().setFromObject(water);
-      s.map.tiles.forEach((t, i) => {
-        if (t.terrain !== 'pond') return;
-        expect(box.containsPoint(new THREE.Vector3((i % s.map.width) + 0.5, box.min.y, Math.floor(i / s.map.width) + 0.5))).toBe(true);
-      });
+      // The water covers every vertex of the lake polygon, and every lily pad floats inside it.
+      const box = new THREE.Box3().setFromObject(water).expandByScalar(1e-6);
+      for (const [x, z] of s.map.regions.find((r) => r.kind === 'pond')!.points)
+        expect(box.containsPoint(new THREE.Vector3(x, box.min.y, z))).toBe(true);
       for (const pad of pond.group.getObjectByName('pads')!.children) {
         const at = pad.getWorldPosition(new THREE.Vector3());
-        expect(isPond(at.x, at.z)).toBe(true);
+        expect(inRegion(s.map, 'pond', at.x, at.z)).toBe(true);
       }
-      // The jetty starts on dry land beside the water.
+    }
+  });
+
+  it('puts the jetty on dry land beside the lake vertex nearest the village', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const s = createInitialState(seed);
+      const pond = buildPond(s.map);
+      pond.group.updateMatrixWorld(true);
       const jetty = pond.group.getObjectByName('jetty')!.getWorldPosition(new THREE.Vector3());
-      expect(isPond(jetty.x, jetty.z)).toBe(false);
+      expect(inRegion(s.map, 'pond', jetty.x, jetty.z)).toBe(false);
+      const C = s.map.clearing!;
+      const home = [C.x + C.w / 2, C.y + C.h / 2];
+      const poly = s.map.regions.find((r) => r.kind === 'pond')!.points;
+      const nearest = poly.reduce((a, b) => (Math.hypot(a[0] - home[0], a[1] - home[1]) <= Math.hypot(b[0] - home[0], b[1] - home[1]) ? a : b));
+      expect(Math.hypot(jetty.x - nearest[0], jetty.z - nearest[1])).toBeLessThan(0.7);
     }
   });
 });

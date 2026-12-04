@@ -3,7 +3,8 @@ import type { Season } from '../sim/calendar';
 import type { GameMap } from '../sim/map';
 import type { GameState } from '../sim/state';
 import { terrainHeight } from '../sim/terrain';
-import { hillColor, meadowColor, mix, rgb, type RGB } from './groundColor';
+import { distanceToPolygon } from '../sim/geom';
+import { hillColor, meadowColor, mix, rgb, weightAtDistance, type RGB } from './groundColor';
 import { dirtyTileBox } from './dirtyBox';
 import { fbm, hash2, noise2 } from './noise';
 
@@ -146,7 +147,9 @@ export function paintGround(canvas: HTMLCanvasElement, s: GameState, season: Sea
   const dirs: ('h' | 'v')[] = [];
   for (let y = 0; y < height; y++)
     for (let x = 0; x < width; x++) {
-      kinds.push(tileKind(s, x, y)!);
+      const k = tileKind(s, x, y)!;
+      // The lake and the clay pit are shaded from their polygons below, not from tiles.
+      kinds.push(k === 'pond' || k === 'clay' ? 'meadow' : k);
       dirs.push(streetDir(s, x, y));
     }
   // Repaint only the tiles that changed since this canvas was last painted.
@@ -169,6 +172,35 @@ export function paintGround(canvas: HTMLCanvasElement, s: GameState, season: Sea
     const x = Math.floor(u);
     const y = Math.floor(v);
     return x >= 0 && y >= 0 && x < width && y < height ? kinds[y * width + x] : fallback;
+  };
+  // The lake and clay pit polygons, with the box (in tiles) within which a point can be near them.
+  // The signed distance to each is sampled once on a fine grid over its bounding box, then read back bilinearly per pixel.
+  const STEP = 1 / 8;
+  const regionOf = (kind: 'pond' | 'clay') => {
+    const poly = s.map.regions.find((r) => r.kind === kind)?.points;
+    if (!poly) return undefined;
+    const x0 = Math.min(...poly.map((p) => p[0])) - 0.6;
+    const y0 = Math.min(...poly.map((p) => p[1])) - 0.6;
+    const nx = Math.ceil((Math.max(...poly.map((p) => p[0])) + 0.6 - x0) / STEP) + 1;
+    const ny = Math.ceil((Math.max(...poly.map((p) => p[1])) + 0.6 - y0) / STEP) + 1;
+    const dist = new Float32Array(nx * ny);
+    for (let j = 0; j < ny; j++) for (let k = 0; k < nx; k++) dist[j * nx + k] = distanceToPolygon([x0 + k * STEP, y0 + j * STEP], poly);
+    return { x0, y0, nx, ny, dist };
+  };
+  const lake = regionOf('pond');
+  const pit = regionOf('clay');
+  const weightIn = (reg: ReturnType<typeof regionOf>, x: number, y: number) => {
+    if (!reg) return 0;
+    const gx = (x - reg.x0) / STEP;
+    const gy = (y - reg.y0) / STEP;
+    if (gx < 0 || gy < 0 || gx >= reg.nx - 1 || gy >= reg.ny - 1) return 0;
+    const k = Math.floor(gx);
+    const j = Math.floor(gy);
+    const fx = gx - k;
+    const fy = gy - j;
+    const o = j * reg.nx + k;
+    const d = (reg.dist[o] * (1 - fx) + reg.dist[o + 1] * fx) * (1 - fy) + (reg.dist[o + reg.nx] * (1 - fx) + reg.dist[o + reg.nx + 1] * fx) * fy;
+    return weightAtDistance(d);
   };
   const img = ctx.createImageData(bw, bh);
   const d = img.data;
@@ -203,6 +235,15 @@ export function paintGround(canvas: HTMLCanvasElement, s: GameState, season: Sea
       let kind = kindAt(nc.wu[i], nc.wv[i], exact);
       if (exact === 'street' || exact === 'plot' || kind === 'street' || kind === 'plot')
         kind = kindAt(u + (nc.wu[i] - u) * 0.35, v + (nc.wv[i] - v) * 0.35, exact);
+      // How far into the lake or the clay pit this (noise-warped) point is; open ground only.
+      let lakeW = 0;
+      let pitW = 0;
+      if (kind === 'meadow' || kind === 'forest') {
+        lakeW = weightIn(lake, nc.wu[i], nc.wv[i]);
+        if (lakeW === 0) pitW = weightIn(pit, nc.wu[i], nc.wv[i]);
+        if (lakeW >= 0.999) kind = 'pond';
+        else if (pitW >= 0.999) kind = 'clay';
+      }
       const fine = nc.fine[i];
       const clump = nc.clump[i];
       const mid = nc.mid[i];
@@ -259,6 +300,14 @@ export function paintGround(canvas: HTMLCanvasElement, s: GameState, season: Sea
           toward(soil, 0.35);
           toward(soil, clamp01(clump - 0.3));
         }
+      }
+      // The soft shore and clay rim, over whatever lies there.
+      if (lakeW > 0 && kind !== 'pond') {
+        toward(shore, lakeW);
+        toward(MUD, clamp01((mid - 0.5) * 2) * 0.4 * lakeW);
+      } else if (pitW > 0 && kind !== 'clay') {
+        toward(clay, pitW);
+        toward(CLAY_DARK, clamp01((clump - 0.4) * 2) * 0.5 * pitW);
       }
       const shade = 255 * (1 + (fine - 0.5) * (winter ? 0.04 : 0.1));
       const o = ((py - pY0) * bw + (px - pX0)) * 4;

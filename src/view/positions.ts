@@ -1,7 +1,8 @@
 import balance from '../sim/balance.json';
-import { NEIGHBOURS, tileAt, type BuildingKind } from '../sim/map';
+import type { BuildingKind } from '../sim/map';
 import { calendarOf } from '../sim/calendar';
 import { JOB_SPECS } from '../sim/jobs';
+import { bankPoint } from '../sim/world';
 import { loadFrom } from '../sim/nodes';
 import { homeTile, tripTimes, villageCentre } from '../sim/orders';
 import type { GameState, Villager } from '../sim/state';
@@ -22,15 +23,11 @@ const WORK_BUILDING: Partial<Record<string, BuildingKind>> = {
 
 export const homeOf = (s: GameState, v: Villager): Point => homeTile(s, v);
 
+/** Fishers stand on the bank beside the lake polygon's vertices, spread around it. */
 function pondEdge(s: GameState, i: number): Point {
-  const spots: Point[] = [];
-  s.map.tiles.forEach((t, idx) => {
-    if (t.terrain === 'pond') return;
-    const x = idx % s.map.width;
-    const y = Math.floor(idx / s.map.width);
-    if (NEIGHBOURS.some(([dx, dy]) => tileAt(s.map, x + dx, y + dy)?.terrain === 'pond')) spots.push([x + 0.5, y + 0.5]);
-  });
-  return spots[(i * 7) % spots.length] ?? villageCentre(s);
+  const pond = s.map.regions.find((r) => r.kind === 'pond');
+  if (!pond) return villageCentre(s);
+  return bankPoint(pond, i * 7, 0.3);
 }
 
 export function workplaceOf(s: GameState, v: Villager): Point {

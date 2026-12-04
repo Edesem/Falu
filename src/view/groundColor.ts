@@ -1,3 +1,4 @@
+import { distanceToPolygon } from '../sim/geom';
 import type { Season } from '../sim/calendar';
 import { fbm, hash2 } from './noise';
 import { LOOKS } from './looks';
@@ -59,4 +60,15 @@ export function hillColor(x: number, z: number, y: number, season: Season, width
   // Ease from the meadow over the first few units beyond the edge.
   const t = clamp01(dist / 6);
   return mix(meadow, far, t * t * (3 - 2 * t));
+}
+
+/** How much of a region's ground a point is, 0..1: 1 well inside the polygon, 0 outside, falling smoothly across its edge. */
+export function regionWeight(poly: readonly [number, number][], x: number, y: number, soft = 0.3): number {
+  return weightAtDistance(distanceToPolygon([x, y], poly), soft);
+}
+
+/** `regionWeight` from a signed distance to the polygon (negative inside). */
+export function weightAtDistance(d: number, soft = 0.3): number {
+  const t = clamp01(0.5 - d / soft);
+  return t * t * (3 - 2 * t);
 }

@@ -1,5 +1,6 @@
 import balance from '../sim/balance.json';
 import { calendarOf } from '../sim/calendar';
+import { distanceToRegion, inRegion } from '../sim/world';
 import { createFullVillage } from '../sim/state';
 import { DAY_START_HOUR } from './daylight';
 import { homeOf, workplaceOf, villagerPosition } from './positions';
@@ -67,5 +68,21 @@ describe('villager positions', () => {
     const seen = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6].map((f) => villagerPosition(g, who, f));
     expect(seen.some((p) => p[0] === at[0] && p[1] === at[1])).toBe(true); // working at the node
     expect(seen[0][0]).toBeGreaterThan(home[0]); // on the way out
+  });
+});
+
+describe('fishers', () => {
+  it('stand on the bank, close to the lake polygon, never in the water', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const s = createFullVillage(seed);
+      s.day = 0;
+      const people = s.villagers.slice(0, 4);
+      people.forEach((v) => (v.job = 'fisher'));
+      for (const v of people) {
+        const [x, y] = workplaceOf(s, v);
+        expect(inRegion(s.map, 'pond', x, y)).toBe(false);
+        expect(distanceToRegion(s.map, 'pond', x, y)).toBeLessThan(0.6);
+      }
+    }
   });
 });
