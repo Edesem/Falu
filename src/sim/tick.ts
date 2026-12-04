@@ -46,7 +46,13 @@ export function advanceDay(state: GameState): void {
 
   state.day += 1;
   if (state.day % (balance.daysPerSeason * 4) === 0) {
-    for (const v of state.villagers) v.age += 1;
+    // With long years, childhood would take hours of play: children grow up faster, up to coming of age.
+    for (const v of state.villagers) {
+      v.age =
+        v.age < balance.comingOfAgeYears
+          ? Math.min(balance.comingOfAgeYears, v.age + balance.childYearsPerYear)
+          : v.age + 1;
+    }
   }
   if (state.day % balance.daysPerSeason === 0) startSeason(state);
   if (state.market?.open) state.market.open = false; // market day is over

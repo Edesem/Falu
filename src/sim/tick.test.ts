@@ -54,6 +54,20 @@ describe('ageing', () => {
     advanceDay(state);
     expect(marton.age).toBe(15);
   });
+
+  it('children grow up faster than a year a year, but stop at coming of age', () => {
+    const state = createInitialState();
+    const child = state.villagers.find((v) => v.age === 9)!;
+    const before = child.age;
+    const adult = state.villagers.find((v) => v.age >= 20 && v.age < 59)!;
+    const adultBefore = adult.age;
+    for (let i = 0; i < 120; i++) advanceDay(state);
+    expect(child.age).toBe(before + 3);
+    expect(adult.age).toBe(adultBefore + 1);
+    child.age = 14;
+    for (let i = 0; i < 120; i++) advanceDay(state);
+    expect(child.age).toBe(15);
+  });
 });
 
 describe('dailyDelta', () => {
