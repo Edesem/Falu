@@ -151,6 +151,22 @@ describe('winter evenings', () => {
     expect(found).toBe(true);
   });
 
+  it('with a warm fonó only those who go there are courted, so metThere is honest', () => {
+    for (let seed = 1; seed <= 15; seed++) {
+      const s = village(seed, true);
+      const girl = addGirl(s);
+      girl.job = 'woodcutter'; // busy through the winter: not at the fonó
+      for (const man of s.villagers.filter((v) => v.sex === 'm' && v.age >= 17 && v.age <= 40)) man.job = 'woodcutter';
+      for (let d = 0; d < balance.daysPerSeason; d++) {
+        heatAndFeed(s);
+        winterEvening(s);
+        s.day += 1;
+      }
+      expect(girl.betrothedId).toBeUndefined();
+      expect(s.fono.metThere).not.toContain(girl.id);
+    }
+  });
+
   it('keep the old courtship chance by default for direct calls', () => {
     const s = village(1, true);
     const girl = addGirl(s);

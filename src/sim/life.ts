@@ -111,12 +111,14 @@ function canLeaveHome(state: GameState, v: Villager): boolean {
   return !home.some(young) || home.some(staying);
 }
 
-/** Young people meet at the spinning evenings and some start courting; returns the new couples. */
-export function courtship(state: GameState, rand: Rand = () => nextRandom(state), chance = L.courtshipChance): [Villager, Villager][] {
+/** Young people meet at the spinning evenings and some start courting; returns the new couples. A `pool` limits who can meet. */
+export function courtship(state: GameState, rand: Rand = () => nextRandom(state), chance = L.courtshipChance, pool?: ReadonlySet<Villager>): [Villager, Villager][] {
   const pairs: [Villager, Villager][] = [];
   const room = roomByFamily(state);
-  const men = state.villagers.filter((v) => sexOf(v) === 'm');
-  for (const woman of state.villagers.filter((v) => sexOf(v) === 'f' && free(state, v))) {
+  // With a pool, only people in it can meet (the fonó's attendees); otherwise everyone can.
+  const meets = (v: Villager) => !pool || pool.has(v);
+  const men = state.villagers.filter((v) => sexOf(v) === 'm' && meets(v));
+  for (const woman of state.villagers.filter((v) => sexOf(v) === 'f' && free(state, v) && meets(v))) {
     if (rand() >= chance) continue;
     if (!free(state, woman)) continue; // a sister promised earlier this evening may have changed things
     const man = men
