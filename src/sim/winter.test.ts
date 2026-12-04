@@ -3,6 +3,7 @@ import { dailyHeatingNeed, familyMood, leave } from './winter';
 import { workerOutputMultiplier } from './jobs';
 import { createInitialState, type GameState } from './state';
 import { advanceDay, dailyDelta } from './tick';
+import { startSeason } from './seasons';
 
 const WINTER = 90;
 
@@ -189,6 +190,29 @@ describe('season summary', () => {
     expect(s.summary!.food).toBeCloseTo(s.resources.food);
     expect(s.summary!.people).toBe(14);
     expect(s.summary!.story).toMatch(/family/);
+  });
+});
+
+describe('season story about departures', () => {
+  function leaveBeforeSummary(withHouse: boolean) {
+    const s = createInitialState();
+    const f = fam(s, 'Szántó');
+    if (!withHouse) for (const b of s.buildings) if (b.familyId === f.id) b.familyId = undefined;
+    s.day = 85;
+    leave(s, f);
+    s.day = 90;
+    startSeason(s);
+    return s.summary!.story;
+  }
+
+  it('says the house stands empty when a family with a house leaves', () => {
+    expect(leaveBeforeSummary(true)).toMatch(/Szántó.*house stands empty/);
+  });
+
+  it('does not mention an empty house when a houseless family moves on', () => {
+    const story = leaveBeforeSummary(false);
+    expect(story).not.toMatch(/house stands empty/);
+    expect(story).toMatch(/Szántó.*moved on/);
   });
 });
 
