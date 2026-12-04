@@ -186,9 +186,9 @@ export function applyBuilderWork(state: GameState, points: number): void {
     if (points <= 0) return;
     if (b.done) continue;
     const speed = buildSpeedFor(state, b.kind);
-    const used = Math.min(points * speed, b.required - b.progress);
-    b.progress += used;
-    points -= used / speed;
+    const spent = Math.min(points, (b.required - b.progress) / speed);
+    b.progress += spent * speed;
+    points -= spent;
     if (b.progress >= b.required - 1e-9) {
       b.progress = b.required;
       b.done = true;
