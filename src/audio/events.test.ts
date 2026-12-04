@@ -20,6 +20,7 @@ describe('sound events from game changes', () => {
     expect(changed((s) => addBuilding(s, 'field', { x: 20.5, y: 20.5, rot: 0 }))).toEqual(['placed']);
     expect(changed((s) => {
       unlockAll(s);
+      s.nodes = []; // the seed's stones and bushes may lie on this line
       drawPath(s, [[22.5, 13.5], [25.5, 13.5]]);
     })).toEqual(['placed']);
   });

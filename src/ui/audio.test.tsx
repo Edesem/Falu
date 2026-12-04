@@ -48,6 +48,7 @@ describe('game sounds', () => {
     const { audio, log } = recorder();
     const store = renderWith(<SoundsProbe />, audio);
     unlockAll(store.state);
+    store.state.nodes = []; // the seed's stones and bushes may lie on this line
     act(() => void store.dispatch({ type: 'drawPath', points: [[22.5, 13.5], [25.5, 13.5]] }));
     expect(log.played).toEqual(['placed']);
   });

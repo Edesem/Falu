@@ -39,6 +39,9 @@ export const NODE_YIELD: Record<NodeKind, Resource> = { tree: 'wood', stone: 'st
 /** Whether a lattice cell's middle is open meadow: nothing built, drawn, flooded or growing there, given the nodes laid out so far. */
 const openCell = (map: GameMap, nodes: readonly GameNode[], tx: number, ty: number) => isOpenGround({ map, plots: [], buildings: [], nodes }, tx + 0.5, ty + 0.5);
 
+/** Whether the actual (jittered) point is open meadow: not in the pond or clay, on a path or among trees, given the nodes laid out so far. */
+const openPoint = (map: GameMap, nodes: readonly GameNode[], x: number, y: number) => isOpenGround({ map, plots: [], buildings: [], nodes }, x, y);
+
 /**
  * Picks `count` free lattice cells (one candidate point each, jittered) where `score` is highest, in clumps: a pick with no other
  * pick within `clumpRadius` is swapped for the next best candidate until none is left alone (or the candidates run out).
@@ -103,7 +106,7 @@ export function generateNodes(
   const stoneCount = randCount(N.stone.count);
   const rockNoise = createPerlin(seed ^ 0x570e);
   // The village clearing is cleared ground: no loose stones in the way of plots and streets.
-  const stoneSpots = scatter(map, (x, y) => free(x, y) && !inClearing(map, x, y), stoneCount, rng, (x, y) => fractalNoise(rockNoise, x * N.stone.scale, y * N.stone.scale, 3) + (rng() - 0.5) * N.stone.jitter, (x, y) => clearOf(obstacles, x, y));
+  const stoneSpots = scatter(map, (x, y) => free(x, y) && !inClearing(map, x, y), stoneCount, rng, (x, y) => fractalNoise(rockNoise, x * N.stone.scale, y * N.stone.scale, 3) + (rng() - 0.5) * N.stone.jitter, (x, y) => clearOf(obstacles, x, y) && openPoint(map, nodes, x, y));
   for (const [x, y] of stoneSpots) add('stone', x, y, rng() < N.stone.boulderChance ? N.stone.boulder : N.stone.small);
 
   // Berry bushes grow in thickets, mostly where the meadow meets the forest.
@@ -121,7 +124,7 @@ export function generateNodes(
       // A thicket always grows near home, so the lean first year does not come down to luck.
       N.bush.homeBonus * Math.max(0, 1 - Math.hypot(x - home[0], y - home[1]) / N.bush.homeReach) +
       (rng() - 0.5) * N.bush.jitter,
-    (x, y) => clearOf(obstacles, x, y) && distanceToPaths({ map }, x, y) > N.pathYard,
+    (x, y) => clearOf(obstacles, x, y) && openPoint(map, nodes, x, y) && distanceToPaths({ map }, x, y) > N.pathYard,
   );
   for (const [x, y] of bushSpots) add('bush', x, y, N.bush.amount);
   addOutcrops(map, seed, nodes, obstacles);
@@ -139,7 +142,7 @@ export function addOutcrops(map: GameMap, seed: number, nodes: GameNode[], obsta
     if (taken.has(y * map.width + x) || !openCell(map, nodes, x, y)) continue;
     const ox = x + 0.5 + jitter(rng);
     const oy = y + 0.5 + jitter(rng);
-    if (inClearing(map, ox, oy) || !clearOf(obstacles, ox, oy, balance.placement.nodeRadius.outcrop + 0.1)) continue;
+    if (inClearing(map, ox, oy) || !clearOf(obstacles, ox, oy, balance.placement.nodeRadius.outcrop + 0.1) || !openPoint(map, nodes, ox, oy)) continue;
     nodes.push({ id: nextId++, kind: 'outcrop', x: ox, y: oy, amount: N.outcrop.amount });
     taken.add(y * map.width + x);
     placed++;

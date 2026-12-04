@@ -457,3 +457,21 @@ describe('regrowForests on a whole map', () => {
     expect(a.nodes).toEqual(b.nodes);
   });
 });
+
+describe('stones, bushes and outcrops keep to dry open ground', () => {
+  it('none lies in the pond or the clay, or on a path, over seeds 1..20', () => {
+    const bad: string[] = [];
+    for (let seed = 1; seed <= 20; seed++) {
+      const s = createInitialState(seed);
+      for (const n of s.nodes) {
+        if (n.kind === 'tree') continue;
+        if (inRegion(s.map, 'pond', n.x, n.y)) bad.push(`${seed}: ${n.kind} in pond`);
+        if (inRegion(s.map, 'clay', n.x, n.y)) bad.push(`${seed}: ${n.kind} in clay`);
+        const half = balance.paths.width / 2;
+        const reach = n.kind === 'bush' ? balance.nodes.pathYard : half;
+        if (n.kind !== 'tree' && distanceToPaths(s, n.x, n.y) <= reach) bad.push(`${seed}: ${n.kind} on a path`);
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+});
