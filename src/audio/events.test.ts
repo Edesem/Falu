@@ -25,6 +25,27 @@ describe('sound events from game changes', () => {
     })).toEqual(['placed']);
   });
 
+  it('redrawing a path with as many control points as the one removed is still a placement', () => {
+    const state = createInitialState();
+    unlockAll(state);
+    state.nodes = [];
+    drawPath(state, [[22.5, 13.5], [25.5, 13.5]]);
+    const before = takeSnapshot(state);
+    state.map.paths = [];
+    drawPath(state, [[22.5, 15.5], [25.5, 15.5]]);
+    expect(soundEventsBetween(before, takeSnapshot(state))).toEqual(['placed']);
+  });
+
+  it('removing a path is silent', () => {
+    const state = createInitialState();
+    unlockAll(state);
+    state.nodes = [];
+    drawPath(state, [[22.5, 13.5], [25.5, 13.5]]);
+    const before = takeSnapshot(state);
+    state.map.paths = [];
+    expect(soundEventsBetween(before, takeSnapshot(state))).toEqual([]);
+  });
+
   it('a site that finishes is a completed building', () => {
     const state = createInitialState();
     const site = addBuilding(state, 'field', { x: 20.5, y: 20.5, rot: 0 });

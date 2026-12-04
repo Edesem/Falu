@@ -15,7 +15,8 @@ export type SoundEvent =
 /** The few facts about the game that sounds react to. */
 export interface Snapshot {
   sites: number;
-  streets: number;
+  /** The paths as `id:controlPoints` pairs, so a redrawn path counts even when the point total is the same. */
+  streets: string;
   built: number;
   families: number;
   summary: boolean;
@@ -28,7 +29,7 @@ export function takeSnapshot(state: GameState): Snapshot {
   const result = state.festival.result;
   return {
     sites: state.buildings.length + state.plots.length,
-    streets: state.map.paths.reduce((n, p) => n + p.points.length, 0),
+    streets: state.map.paths.map((p) => `${p.id}:${p.points.length}`).join(','),
     built: state.buildings.filter((b) => b.done).length,
     families: activeFamilies(state).length,
     summary: state.summary !== undefined,
@@ -38,10 +39,22 @@ export function takeSnapshot(state: GameState): Snapshot {
   };
 }
 
+/** Whether `b` has a path `a` lacked, or one with more control points (a removal alone is not a placement). */
+function streetsGrew(a: string, b: string): boolean {
+  if (a === b) return false;
+  const before = new Map(a ? a.split(',').map((s) => s.split(':') as [string, string]) : []);
+  return b.split(',').some((s) => {
+    if (!s) return false;
+    const [id, n] = s.split(':');
+    const was = before.get(id);
+    return was === undefined || Number(n) > Number(was);
+  });
+}
+
 /** What should be heard when the game goes from `a` to `b`. */
 export function soundEventsBetween(a: Snapshot, b: Snapshot): SoundEvent[] {
   const out: SoundEvent[] = [];
-  if (b.sites > a.sites || b.streets > a.streets) out.push('placed');
+  if (b.sites > a.sites || streetsGrew(a.streets, b.streets)) out.push('placed');
   if (b.built > a.built) out.push('built');
   if (b.families > a.families) out.push('familyJoined');
   if (b.families < a.families) out.push('familyLeft');
