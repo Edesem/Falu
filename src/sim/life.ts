@@ -185,9 +185,10 @@ function marryTogether(state: GameState, waiting: Villager[]): void {
       const living = state.villagers.filter((v) => v.familyId === m.familyId).length;
       return living + (net.get(m.familyId) ?? 0) <= houseRoom(state, m.familyId);
     };
-    const next = group.filter(fits);
-    changed = next.length !== group.length;
-    group = next;
+    // Drop one couple at a time: a house that fits some of its arrivals should keep them.
+    const over = group.map(fits).lastIndexOf(false);
+    changed = over >= 0;
+    if (changed) group = group.filter((_, i) => i !== over);
   }
   for (const man of group) marry(state, man, find(state, man.betrothedId)!);
 }

@@ -311,7 +311,7 @@ describe('weddings between full houses', () => {
 
   it('three full families in a ring of promised daughters all marry', () => {
     const s = createInitialState();
-    // Ács, Lakatos and Pădurariu each fill up to their house size with a son and a daughter.
+    // Ács, Lakatos and Pădurariu each fill up to their house size with children.
     const fill = (surname: string, n: number) => {
       const id = fam(s, surname).id;
       while (s.villagers.filter((v) => v.familyId === id).length < n) addVillager(s, surname, `Fill${s.nextId}`, 5, 'm');
@@ -333,12 +333,30 @@ describe('weddings between full houses', () => {
     expect(daughterP.spouseId).toBe(sonA.id);
   });
 
-  it('a ring that would overfill a house still waits', () => {
+  it('when only some couples fit a house, the rest wait and the swap still happens', () => {
+    const s = createInitialState();
+    s.villagers = s.villagers.filter((v) => v.name !== 'Zsófia');
+    const ilona = addVillager(s, 'Ács', 'Ilona', 19, 'f');
+    const andras = addVillager(s, 'Ács', 'András', 20, 'm');
+    const julia = addVillager(s, 'Lakatos', 'Júlia', 19, 'f');
+    const lajos = addVillager(s, 'Lakatos', 'Lajos', 20, 'm');
+    const elena = addVillager(s, 'Pădurariu', 'Elena', 18, 'f');
+    const peter = person(s, 'Péter');
+    betroth(s, ilona, lajos);
+    betroth(s, julia, peter);
+    betroth(s, elena, andras);
+    weddings(s);
+    expect(ilona.spouseId).toBe(lajos.id);
+    expect(julia.spouseId).toBe(peter.id);
+    expect(elena.spouseId).toBeUndefined(); // Ács has no place left for a third arrival
+  });
+
+  it('a swap into a house that is already past its room still waits', () => {
     const s = createInitialState();
     const ilona = addVillager(s, 'Ács', 'Ilona', 19, 'f');
     const julia = addVillager(s, 'Lakatos', 'Júlia', 19, 'f');
     const lajos = addVillager(s, 'Lakatos', 'Lajos', 20, 'm');
-    addVillager(s, 'Lakatos', 'Extra', 1, 'm'); // Lakatos is over its room: nobody can arrive
+    addVillager(s, 'Lakatos', 'Extra', 1, 'm'); // Lakatos is already over its room: nobody can arrive
     betroth(s, ilona, lajos);
     betroth(s, julia, person(s, 'Péter'));
     weddings(s);
