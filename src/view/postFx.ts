@@ -60,8 +60,10 @@ varying vec2 vUv;
 const float HAZE_START = 22.0;
 const int RAY_SAMPLES = 24;
 
+// Open sky at uv; nothing outside the frame, so off-screen samples do not smear the edge into streaks.
 float isSky(vec2 uv) {
-  return step(0.9999, texture2D(tDepth, clamp(uv, 0.0, 1.0)).r);
+  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0;
+  return step(0.9999, texture2D(tDepth, uv).r);
 }
 
 void main() {
@@ -157,6 +159,8 @@ export interface LookScene {
 
 /** Writes a moment's look and the camera's view of the sun into the passes. */
 export function applyLook(t: LookTargets, p: LookParams, s: LookScene): void {
+  // The renderer refreshes these only while drawing; the camera may have moved since.
+  s.camera.updateMatrixWorld();
   const h = t.haze.uniforms;
   h.cameraNear.value = s.camera.near;
   h.cameraFar.value = s.camera.far;
@@ -232,9 +236,7 @@ export class PostFx {
   dispose(): void {
     this.composer.renderTarget1.depthTexture?.dispose();
     this.composer.renderTarget2.depthTexture?.dispose();
-    this.bloom.dispose();
-    this.haze.dispose();
-    this.grade.dispose();
+    for (const pass of this.composer.passes) pass.dispose();
     this.composer.dispose();
   }
 }

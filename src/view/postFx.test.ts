@@ -45,4 +45,15 @@ describe('applyLook', () => {
     expect(v.z).toBeCloseTo(-1);
     expect(haze.uniforms.sunWeight.value).toBeCloseTo(1);
   });
+
+  it('uses where the camera is now, even before the renderer has refreshed its matrices', () => {
+    const haze = make(HazeShader);
+    const grade = make(GradeShader);
+    const cam = new THREE.PerspectiveCamera(42, 1, 0.1, 400);
+    cam.lookAt(0, 0, -1);
+    cam.updateMatrixWorld();
+    cam.lookAt(1, 0, 0); // turned to face +x, matrices not yet updated
+    applyLook({ haze, grade, bloom }, lookParams('summer', daylight(0.5, 'summer')), { camera: cam, sunDir: [1, 0, 0], sunColor: '#fff', hazeColor: '#fff' });
+    expect((haze.uniforms.sunView.value as THREE.Vector3).z).toBeCloseTo(-1);
+  });
 });
