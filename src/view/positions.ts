@@ -1,5 +1,7 @@
 import balance from '../sim/balance.json';
 import { NEIGHBOURS, tileAt, type BuildingKind } from '../sim/map';
+import { calendarOf } from '../sim/calendar';
+import { JOB_SPECS } from '../sim/jobs';
 import { homeTile, tripTimes, villageCentre } from '../sim/orders';
 import type { GameState, Villager } from '../sim/state';
 
@@ -31,6 +33,8 @@ function pondEdge(s: GameState, i: number): Point {
 }
 
 export function workplaceOf(s: GameState, v: Villager): Point {
+  // Work that yields nothing this season (fields in winter) is done indoors.
+  if (v.job !== 'idle' && v.job !== 'builder' && JOB_SPECS[v.job]?.perDay[calendarOf(s.day).season] === 0) return homeOf(s, v);
   const coworkers = s.villagers.filter((o) => o.job === v.job);
   const i = coworkers.indexOf(v);
   if (v.job === 'fisher') return pondEdge(s, i);
