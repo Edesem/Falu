@@ -107,6 +107,7 @@ function resolveDecision(state: GameState, id: number, accept: boolean): string 
   state.decisions = state.decisions.filter((x) => x !== d);
   const v = state.villagers.find((x) => x.id === d.villagerId);
   if (!v) return null;
+  v.task = undefined; // a job chosen for them replaces any order
   if (accept) {
     v.job = hasRoomFor(state, d.wish) ? d.wish : 'idle';
     addLog(state, `${fullName(state, v)} sets out to become a ${d.wish.replace(/([A-Z])/g, ' $1').toLowerCase()}.`);

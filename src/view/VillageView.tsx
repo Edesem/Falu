@@ -295,6 +295,8 @@ export function VillageView() {
     const villagerMeshes = new Map<number, Person>();
     // A little spinning diamond over villagers who have nothing to do.
     const idleMarkers = new Map<number, THREE.Mesh>();
+    const idleGeometry = new THREE.OctahedronGeometry(0.07);
+    const idleMaterial = new THREE.MeshBasicMaterial({ color: '#ffd23f' });
     const buildingMeshes = new Map<number, { key: string; obj: THREE.Group }>();
     let season: Season | null = null;
     let groundSig = '';
@@ -530,7 +532,12 @@ export function VillageView() {
       const picked = pickAt(e);
       if (selection?.type === 'villager' && picked?.villagerId === undefined) {
         const target = orderTarget(picked);
-        if (target) return notify(store.dispatch({ type: 'orderVillager', villagerId: selection.id, target }));
+        if (target) {
+          const refusal = store.dispatch({ type: 'orderVillager', villagerId: selection.id, target });
+          if (!refusal) return notify(null);
+          // A refused order (an empty stump, say) still lets the player look at what they clicked.
+          notify(refusal);
+        }
       }
       if (picked?.villagerId !== undefined) return select({ type: 'villager', id: picked.villagerId });
       if (picked?.buildingId !== undefined) return select({ type: 'building', id: picked.buildingId });
@@ -598,7 +605,7 @@ export function VillageView() {
         let m = idleMarkers.get(v.id);
         const idle = !!g && canWork(v) && v.job === 'idle' && !v.task && !green;
         if (idle && !m) {
-          m = new THREE.Mesh(new THREE.OctahedronGeometry(0.07), new THREE.MeshBasicMaterial({ color: '#ffd23f' }));
+          m = new THREE.Mesh(idleGeometry, idleMaterial);
           scene.add(m);
           idleMarkers.set(v.id, m);
         }

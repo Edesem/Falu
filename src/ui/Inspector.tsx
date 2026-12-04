@@ -6,12 +6,14 @@ import { NODE_LABELS, NODE_YIELD_LABELS } from './labels';
 import { useUi } from './uiState';
 import { useGame } from './useGame';
 
+const PLURALS = { tree: 'trees', stone: 'stones', bush: 'berry bushes' } as const;
+
 function orderText(state: GameState, task: Task): string {
   if (task.type === 'build') {
     const b = state.buildings.find((x) => x.id === task.buildingId);
     return `Building the ${b ? BUILDING_LABELS[b.kind].toLowerCase() : 'site'}`;
   }
-  return `Gathering ${NODE_YIELD_LABELS[task.kind]} until the ${NODE_LABELS[task.kind].toLowerCase()}s nearby run out`;
+  return `Gathering ${NODE_YIELD_LABELS[task.kind]} until the ${PLURALS[task.kind]} nearby run out`;
 }
 
 export function Inspector() {

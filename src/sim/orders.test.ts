@@ -1,5 +1,5 @@
 import { applyCommand } from './commands';
-import { homeTile, idleVillagers } from './orders';
+import { dailyGathering, homeTile, idleVillagers } from './orders';
 import { deserialize, serialize } from './save';
 import { createInitialState, type GameState, type Villager } from './state';
 import type { GameNode, NodeKind } from './nodes';
@@ -229,6 +229,40 @@ describe('cancelling and changing jobs', () => {
     expect(who.task).toBeUndefined();
     order(s, who, tree.id);
     applyCommand(s, { type: 'setJob', villagerId: who.id, job: 'idle' });
+    expect(who.task).toBeUndefined();
+  });
+});
+
+describe('review fixes', () => {
+  it('does not claim someone stands idle when they go back to their job', () => {
+    const { s, who } = setup();
+    who.job = 'farmer';
+    const tree = addNode(s, who, 'tree', 3, 4);
+    order(s, who, tree.id);
+    days(s, 6);
+    expect(who.job).toBe('farmer');
+    expect(s.log.some((l) => l.text.includes(who.name) && l.text.includes('idle'))).toBe(false);
+    expect(s.log.some((l) => l.text.includes(who.name) && l.text.includes('back to'))).toBe(true);
+  });
+
+  it('ends the order when the stores are full, and forecasts nothing meanwhile', () => {
+    const { s, who } = setup();
+    const tree = addNode(s, who, 'tree', 3, 400);
+    order(s, who, tree.id);
+    s.resources.wood = 1e6;
+    expect(dailyGathering(s).wood ?? 0).toBe(0);
+    days(s, 3);
+    expect(tree.amount).toBe(400);
+    expect(who.task).toBeUndefined();
+  });
+
+  it('drops the order when a coming-of-age decision gives them a job', () => {
+    const { s, who } = setup();
+    who.age = 14;
+    const bush = addNode(s, who, 'bush', 3, 30);
+    order(s, who, bush.id);
+    s.decisions.push({ id: 77, type: 'comingOfAge', villagerId: who.id, wish: 'woodcutter' });
+    applyCommand(s, { type: 'resolveDecision', decisionId: 77, accept: true });
     expect(who.task).toBeUndefined();
   });
 });

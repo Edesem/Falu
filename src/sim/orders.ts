@@ -1,6 +1,7 @@
 import balance from './balance.json';
 import { calendarOf } from './calendar';
-import { JOB_SPECS, canWork, hasRoomFor } from './jobs';
+import { storageCap } from './building';
+import { JOB_SPECS, canWork, hasRoomFor as jobHasRoom } from './jobs';
 import { NODE_YIELD, harvestNode, type GameNode, type NodeKind } from './nodes';
 import { fullName } from './names';
 import { addLog, ageGroupOf, familyOf, type GameState, type Resources, type Task, type Villager } from './state';
@@ -90,12 +91,17 @@ export function endTask(s: GameState, v: Villager): void {
   const task = v.task;
   if (!task) return;
   v.task = undefined;
-  if (v.job === 'idle' && task.previousJob !== 'idle' && hasRoomFor(s, task.previousJob)) v.job = task.previousJob;
+  if (v.job === 'idle' && task.previousJob !== 'idle' && jobHasRoom(s, task.previousJob)) v.job = task.previousJob;
 }
 
 function finish(s: GameState, v: Villager, why: string): void {
   endTask(s, v);
-  addLog(s, `${fullName(s, v)} ${why} and stands idle.`);
+  addLog(s, `${fullName(s, v)} ${why} and ${v.job === 'idle' ? 'stands idle' : 'goes back to work'}.`);
+}
+
+/** Whether the stores have room for what a node yields. */
+function hasRoomFor(s: GameState, kind: NodeKind): boolean {
+  return s.resources[NODE_YIELD[kind]] < storageCap(s);
 }
 
 function nextNode(s: GameState, kind: NodeKind, x: number, y: number): GameNode | undefined {
@@ -128,6 +134,7 @@ function gather(s: GameState, v: Villager, t: Extract<Task, { type: 'gather' }>)
       t.y = node.y;
       t.trip = 0;
     }
+    if (!hasRoomFor(s, t.kind)) return finish(s, v, 'finds the stores full');
     const load = Math.min(O.gather[t.kind].carry, node.amount);
     const { total } = tripTimes(s, v, t.kind, node.x, node.y, load);
     const need = (1 - t.trip) * total;
@@ -176,7 +183,7 @@ export function dailyGathering(s: GameState): Partial<Resources> {
     const t = v.task;
     if (t?.type !== 'gather') continue;
     const node = nodeOf(s, t.nodeId);
-    if (!node || !gatherable(s, node)) continue;
+    if (!node || !gatherable(s, node) || !hasRoomFor(s, t.kind)) continue;
     const load = Math.min(O.gather[t.kind].carry, node.amount);
     const { total } = tripTimes(s, v, t.kind, node.x, node.y, load);
     const r = NODE_YIELD[t.kind];

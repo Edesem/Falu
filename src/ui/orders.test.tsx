@@ -71,4 +71,13 @@ describe('a villager with an order', () => {
     show(store, <><Select id={who.id} /><Inspector /></>);
     expect(screen.getByText(/click a tree, stone, bush or building site/i)).toBeTruthy();
   });
+
+  it('spells the plural of berry bush properly', () => {
+    const store = new GameStore();
+    const who = store.state.villagers.find((v) => v.age >= 20)!;
+    const bush = store.state.nodes.find((n) => n.kind === 'bush')!;
+    store.dispatch({ type: 'orderVillager', villagerId: who.id, target: { type: 'node', id: bush.id } });
+    show(store, <><Select id={who.id} /><Inspector /></>);
+    expect(screen.getByText(/berry bushes nearby/i)).toBeTruthy();
+  });
 });
