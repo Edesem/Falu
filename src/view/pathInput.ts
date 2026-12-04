@@ -1,9 +1,10 @@
 /**
  * Tiny Glade-style drag smoothing for path drawing (pure, deterministic).
  * Lazy-brush leash -> spacing filter -> RDP -> end snapping. The geometry
- * helpers (rdp, nearest point) are private and meant to be deduped with
- * sim/spline.ts later.
+ * (rdp, nearest point on a polyline) comes from sim/spline.ts.
  */
+import type { Pt as GeomPt } from '../sim/geom';
+import { nearestOnPolyline, rdp } from '../sim/spline';
 
 export interface Pt {
   x: number;
@@ -22,56 +23,8 @@ export interface PathStrokeOptions {
 }
 
 const dist = (a: Pt, b: Pt): number => Math.hypot(a.x - b.x, a.y - b.y);
-
-function distToSegment(p: Pt, a: Pt, b: Pt): number {
-  return dist(p, closestOnSegment(p, a, b));
-}
-
-function closestOnSegment(p: Pt, a: Pt, b: Pt): Pt {
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  const l2 = dx * dx + dy * dy;
-  if (l2 === 0) return { x: a.x, y: a.y };
-  const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2));
-  return { x: a.x + t * dx, y: a.y + t * dy };
-}
-
-/** Ramer-Douglas-Peucker simplification; always keeps first and last point. */
-function rdp(pts: readonly Pt[], eps: number): Pt[] {
-  if (pts.length <= 2) return pts.map((p) => ({ ...p }));
-  const keep = new Array<boolean>(pts.length).fill(false);
-  keep[0] = keep[pts.length - 1] = true;
-  const stack: Array<[number, number]> = [[0, pts.length - 1]];
-  while (stack.length) {
-    const [lo, hi] = stack.pop()!;
-    let worst = -1;
-    let at = -1;
-    for (let i = lo + 1; i < hi; i++) {
-      const d = distToSegment(pts[i], pts[lo], pts[hi]);
-      if (d > worst) {
-        worst = d;
-        at = i;
-      }
-    }
-    if (at >= 0 && worst > eps) {
-      keep[at] = true;
-      stack.push([lo, at], [at, hi]);
-    }
-  }
-  return pts.filter((_, i) => keep[i]).map((p) => ({ ...p }));
-}
-
-/** Nearest point on a polyline, with its distance. */
-function nearestOnPolyline(p: Pt, line: readonly Pt[]): { point: Pt; distance: number } | null {
-  let best: { point: Pt; distance: number } | null = null;
-  if (line.length === 1) return { point: { ...line[0] }, distance: dist(p, line[0]) };
-  for (let i = 0; i + 1 < line.length; i++) {
-    const q = closestOnSegment(p, line[i], line[i + 1]);
-    const d = dist(p, q);
-    if (!best || d < best.distance) best = { point: q, distance: d };
-  }
-  return best;
-}
+const tuple = (p: Pt): GeomPt => [p.x, p.y];
+const point = ([x, y]: GeomPt): Pt => ({ x, y });
 
 /** Stateful drag recorder: feed it pointer positions, read smoothed control points. */
 export class PathStroke {
@@ -115,7 +68,7 @@ export class PathStroke {
     const last = all[all.length - 1];
     if (last.x !== this.pen.x || last.y !== this.pen.y) all.push({ ...this.pen });
     if (this.straight) return all.length < 2 ? all : [all[0], all[all.length - 1]];
-    return rdp(all, this.opts.simplifyEpsilon);
+    return rdp(all.map(tuple), this.opts.simplifyEpsilon).map(point);
   }
 
   /** End the stroke and return its control points. */
@@ -145,13 +98,13 @@ export function snapEnds(
 ): Pt[] {
   const out = control.map((p) => ({ ...p }));
   const snap = (i: number): void => {
-    let best: { point: Pt; distance: number } | null = null;
+    let best: { point: GeomPt; dist: number } | null = null;
     for (const line of targetPolylines) {
       if (line.length === 0) continue;
-      const n = nearestOnPolyline(out[i], line);
-      if (n && (!best || n.distance < best.distance)) best = n;
+      const n = nearestOnPolyline(line.map(tuple), tuple(out[i]));
+      if (!best || n.dist < best.dist) best = n;
     }
-    if (best && best.distance <= snapRadius) out[i] = best.point;
+    if (best && best.dist <= snapRadius) out[i] = point(best.point);
   };
   if (out.length === 0) return out;
   snap(0);
