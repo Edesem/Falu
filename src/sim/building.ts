@@ -26,7 +26,7 @@ import {
 } from './map';
 import { isStump, type GameNode } from './nodes';
 import { endTask } from './orders';
-import { pathSamples, refreshStreetTiles } from './paths';
+import { pathSamples } from './paths';
 import { nearestOnPolyline, type NearestOnPolyline, type Pt } from './spline';
 import { terrainHeight } from './terrain';
 import { lockProblem, noteBuilt } from './unlocks';
@@ -335,7 +335,6 @@ export function addBuilding(
   state.buildings.push(b);
   clearStumps(state, buildingObb(b));
   addPad(state, b);
-  refreshStreetTiles(state);
   return b;
 }
 
@@ -371,7 +370,6 @@ export function cancelSite(state: GameState, buildingId: number): string | null 
   for (const v of state.villagers) if (v.task?.type === 'build' && v.task.buildingId === b.id) endTask(state, v);
   state.buildings = state.buildings.filter((x) => x !== b);
   state.map.pads = state.map.pads.filter((p) => p.ownerId !== b.id);
-  refreshStreetTiles(state);
   return null;
 }
 
@@ -410,7 +408,6 @@ export function addPlot(state: GameState, box: Obb, pathId: number): string | nu
   if (problem) return problem;
   state.plots.push({ id: state.nextId++, ...box, pathId });
   clearStumps(state, box);
-  refreshStreetTiles(state);
   return null;
 }
 
@@ -449,7 +446,6 @@ export function removePlot(state: GameState, plotId: number): string | null {
   if (!plot) return 'No such plot';
   if (plotBuilt(state, plot)) return 'A house stands on this plot';
   state.plots = state.plots.filter((p) => p !== plot);
-  refreshStreetTiles(state);
   return null;
 }
 

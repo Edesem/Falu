@@ -1,8 +1,8 @@
 import balance from './balance.json';
 import { createPerlin, fractalNoise } from './perlin';
 import { createRng } from './rng';
-import { obbPointDistance, pointInPolygon, polygonArea } from './geom';
-import type { GameMap, Pad, Region, Terrain, Tile } from './map';
+import { distanceToPolygon, obbPointDistance, pointInPolygon, polygonArea } from './geom';
+import type { GameMap, Pad, Region } from './map';
 import { blobPolygon } from './regions';
 import type { Rect } from './villagePlan';
 import { distanceToRegion } from './world';
@@ -14,7 +14,8 @@ import { distanceToRegion } from './world';
  */
 
 const M = balance.map;
-const NB: [number, number][] = [
+/** Steps between neighbouring lattice cells, for flood fills over the sampling lattice. */
+const STEPS: [number, number][] = [
   [1, 0],
   [-1, 0],
   [0, 1],
@@ -35,7 +36,7 @@ function clearingOf(map: Pick<GameMap, 'clearing'>): Rect {
   return map.clearing ?? M.clearing;
 }
 
-/** Whether a tile lies in the village clearing, which always stays open, level meadow. */
+/** Whether a world point lies in the village clearing, which always stays open, level meadow. */
 export function inClearing(map: Pick<GameMap, 'clearing'>, x: number, y: number): boolean {
   const C = clearingOf(map);
   return x >= C.x && y >= C.y && x < C.x + C.w && y < C.y + C.h;
@@ -48,7 +49,7 @@ function clearingDistance(C: Rect, x: number, y: number): number {
   return Math.hypot(dx, dy);
 }
 
-/** The height of a tile corner (vertex), 0 on maps from before heights. */
+/** The height of a lattice vertex of the height field, 0 on maps from before heights. */
 export function vertexHeight(map: GameMap, x: number, y: number): number {
   if (!map.heights) return 0;
   const cx = Math.min(map.width, Math.max(0, x));
@@ -56,7 +57,7 @@ export function vertexHeight(map: GameMap, x: number, y: number): number {
   return map.heights[cy * (map.width + 1) + cx] ?? 0;
 }
 
-/** Height of the playable ground at a world point inside the map, between its corners. */
+/** Height of the playable ground at a world point inside the map, interpolated between the lattice vertices. */
 function insideHeight(map: GameMap, x: number, z: number): number {
   if (!map.heights) return 0;
   const cx = Math.min(map.width, Math.max(0, x));
@@ -113,7 +114,7 @@ export function naturalHeight(map: GameMap, x: number, z: number): number {
   return inside + ramp * ramp * (1 + hills * O.hillHeight) * (map.hills ?? 1) + dist * O.slope;
 }
 
-/** The 4-connected part of `cells` that contains `start`. */
+/** The 4-connected part of the sampling lattice cells `cells` that contains `start`. */
 function patchFrom(cells: [number, number][], start: [number, number]): [number, number][] {
   const key = (x: number, y: number) => y * 10000 + x;
   const all = new Set(cells.map(([x, y]) => key(x, y)));
@@ -122,7 +123,7 @@ function patchFrom(cells: [number, number][], start: [number, number]): [number,
   const out: [number, number][] = [start];
   for (let i = 0; i < out.length; i++) {
     const [x, y] = out[i];
-    for (const [dx, dy] of NB) {
+    for (const [dx, dy] of STEPS) {
       const k = key(x + dx, y + dy);
       if (all.has(k) && !seen.has(k)) {
         seen.add(k);
@@ -133,7 +134,7 @@ function patchFrom(cells: [number, number][], start: [number, number]): [number,
   return out;
 }
 
-/** Tiles within `r` tiles (square) of any of `cells`. */
+/** Lattice cells within `r` cells (square) of any of `cells`, as `y * W + x`. */
 function ring(cells: [number, number][], r: number, W: number): Set<number> {
   const out = new Set<number>();
   for (const [x, y] of cells) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) out.add((y + dy) * W + (x + dx));
@@ -147,7 +148,7 @@ interface BlobSpec {
   rimNoise: number;
 }
 
-/** The tiles whose centre lies inside a polygon. */
+/** The lattice cells whose centre lies inside a polygon. */
 function cellsInside(poly: [number, number][], W: number, H: number): [number, number][] {
   const xs = poly.map((p) => p[0]);
   const ys = poly.map((p) => p[1]);
@@ -159,8 +160,8 @@ function cellsInside(poly: [number, number][], W: number, H: number): [number, n
 }
 
 /**
- * Places a ragged blob somewhere on the map, at least `margin` tiles from the map's edge and never on a tile `blocked` rejects.
- * The blob is a polygon (a noisy ellipse); its tiles are those whose centre lies inside. Of `candidates` good placements,
+ * Places a ragged blob somewhere on the map, at least `margin` units from the map's edge and never over a lattice cell `blocked` rejects.
+ * The blob is a polygon (a noisy ellipse); its cells are those whose centre lies inside. Of `candidates` good placements,
  * the one with the lowest `score` wins.
  */
 function placeBlob(
@@ -233,7 +234,8 @@ function placeBlob(
 }
 
 export interface GeneratedTerrain {
-  tiles: Tile[];
+  /** The share of the map that carries trees (see `forestCells`). */
+  forestCover: number;
   regions: Region[];
   heights: number[];
   waterLevel: number;
@@ -244,8 +246,6 @@ export interface GeneratedTerrain {
 export function generateTerrain(seed: number, W: number, H: number, clearing: Rect = M.clearing): GeneratedTerrain {
   const C = clearing;
   const rng = createRng(seed);
-  const terrain: Terrain[] = new Array(W * H).fill('meadow');
-  const at = (x: number, y: number) => terrain[y * W + x];
 
   // The rise and fall of the land: gentle on some maps, hilly on others.
   const heightNoise = createPerlin(seed ^ 0x1ee7);
@@ -275,62 +275,72 @@ export function generateTerrain(seed: number, W: number, H: number, clearing: Re
     candidates: M.pond.candidates,
     score: cornerMean,
   });
-  for (const [x, y] of pond) terrain[y * W + x] = 'pond';
+  const pondCells = new Set(pond.map(([x, y]) => y * W + x));
   // Meadow along the shore, for reed beds and the fishers' path.
   const shore = ring(pond, M.pond.shoreWidth, W);
 
   // The clay pit: on its own, off the clearing and the shore.
-  const { polygon: clayPolygon, cells: clay } = placeBlob(
+  const { polygon: clayPolygon } = placeBlob(
     rng,
     W,
     H,
     M.clay,
     createPerlin(seed ^ 0xc1a7),
-    (x, y) => clearingGap(x, y) || shore.has(y * W + x) || at(x, y) !== 'meadow',
-    { margin: 1, minArea: M.clay.minArea, core: 2, mustAvoid: (x, y) => clearingGap(x, y) || at(x, y) !== 'meadow' },
+    (x, y) => clearingGap(x, y) || shore.has(y * W + x) || pondCells.has(y * W + x),
+    { margin: 1, minArea: M.clay.minArea, core: 2, mustAvoid: (x, y) => clearingGap(x, y) || pondCells.has(y * W + x) },
   );
-  for (const [x, y] of clay) terrain[y * W + x] = 'clay';
-  const clayRim = ring(clay, M.clay.rimWidth, W);
 
-  // Forest: from a bare plain with a copse to thick woods, growing where the noise is highest and leaning to the map's edges.
-  const forestNoise = createPerlin(seed ^ 0xf0e57);
-  const F = M.forest;
-  const cover = within([F.minCover, F.maxCover], rng());
-  const eligible: { i: number; v: number }[] = [];
-  for (let y = 0; y < H; y++)
-    for (let x = 0; x < W; x++) {
-      const i = y * W + x;
-      if (at(x, y) !== 'meadow' || inClearing({ clearing: C }, x, y) || shore.has(i) || clayRim.has(i)) continue;
-      const edge = 1 - Math.min(x + 0.5, W - x - 0.5, y + 0.5, H - y - 0.5) / (Math.min(W, H) / 2);
-      eligible.push({ i, v: fractalNoise(forestNoise, x * F.scale, y * F.scale, 3) + edge * F.edgeBias });
-    }
-  eligible.sort((a, b) => b.v - a.v || a.i - b.i);
-  const target = Math.max(F.minTiles, Math.round(cover * W * H));
-  for (const { i } of eligible.slice(0, target)) terrain[i] = 'forest';
+  // How wooded the map is, from a bare plain with a copse to thick woods; `forestCells` plants it.
+  const forestCover = round3(within([M.forest.minCover, M.forest.maxCover], rng()));
 
-  // The lake lies in a hollow: its water level is the lowest ground around it, its shore sits at that level and its bed below.
-  const isPond = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H && at(x, y) === 'pond';
-  const pondNear = (x: number, y: number, r: number) => {
-    for (let ty = y - r; ty < y + r; ty++) for (let tx = x - r; tx < x + r; tx++) if (isPond(tx, ty)) return true;
-    return false;
-  };
+  // The lake lies in a hollow: its water level is the lowest ground near it, its shore sits at that level and its bed below.
+  const pondPoly = pondPolygon;
+  const lakeDistance = (x: number, y: number) => distanceToPolygon([x, y], pondPoly);
   let waterLevel = Infinity;
-  for (let y = 0; y <= H; y++) for (let x = 0; x <= W; x++) if (pondNear(x, y, 3)) waterLevel = Math.min(waterLevel, heights[y * VW + x]);
+  for (let y = 0; y <= H; y++) for (let x = 0; x <= W; x++) if (lakeDistance(x, y) < 3) waterLevel = Math.min(waterLevel, heights[y * VW + x]);
   for (let y = 0; y <= H; y++)
     for (let x = 0; x <= W; x++) {
-      if (!pondNear(x, y, 1)) continue;
-      const corners = [isPond(x - 1, y - 1), isPond(x, y - 1), isPond(x - 1, y), isPond(x, y)];
-      heights[y * VW + x] = round3(corners.every(Boolean) ? waterLevel - M.pond.depth : waterLevel);
+      const d = lakeDistance(x, y);
+      const i = y * VW + x;
+      // Dry land within a unit of the shore falls to the water's level; inside, the bed deepens away from it.
+      // The village clearing stays level whatever the lake does near it.
+      if (d >= 1 || clearingDistance(C, x, y) <= 0) continue;
+      heights[i] = round3(d > 0 ? lerp(heights[i], waterLevel, 1 - d) : waterLevel - M.pond.depth * smoothstep(-d));
     }
 
   return {
-    tiles: terrain.map((t) => ({ terrain: t })),
     regions: [
       { kind: 'pond', points: pondPolygon },
       { kind: 'clay', points: clayPolygon },
     ],
     heights,
     waterLevel,
+    forestCover,
     hills: round3(within(M.terrain.outerHills, rng())),
   };
+}
+
+/**
+ * The lattice cells (whole-unit squares, by their corner) that carry a tree when a map is laid out: forest from a bare plain
+ * with a copse to thick woods, growing where a Perlin field is highest and leaning to the map's edges, and keeping clear of
+ * the village clearing, the lake and its shore, and the clay pit and its rim. A pure function of the seed and the map's regions;
+ * the forest itself is the tree nodes made from these.
+ */
+export function forestCells(map: Pick<GameMap, 'width' | 'height' | 'regions' | 'clearing' | 'forestCover'>, seed: number): [number, number][] {
+  const { width: W, height: H } = map;
+  const F = M.forest;
+  const cover = map.forestCover ?? within([F.minCover, F.maxCover], createRng(seed ^ 0xc07e2)());
+  const forestNoise = createPerlin(seed ^ 0xf0e57);
+  const eligible: { x: number; y: number; v: number }[] = [];
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const cx = x + 0.5;
+      const cy = y + 0.5;
+      if (inClearing(map, cx, cy) || distanceToRegion(map, 'pond', cx, cy) <= M.pond.shoreWidth + 0.5 || distanceToRegion(map, 'clay', cx, cy) <= M.clay.rimWidth + 0.5) continue;
+      const edge = 1 - Math.min(cx, W - cx, cy, H - cy) / (Math.min(W, H) / 2);
+      eligible.push({ x, y, v: fractalNoise(forestNoise, x * F.scale, y * F.scale, 3) + edge * F.edgeBias });
+    }
+  eligible.sort((a, b) => b.v - a.v || a.y - b.y || a.x - b.x);
+  const target = Math.max(F.minTrees, Math.round(cover * W * H));
+  return eligible.slice(0, target).map(({ x, y }) => [x, y]);
 }

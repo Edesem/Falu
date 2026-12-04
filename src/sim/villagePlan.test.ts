@@ -1,11 +1,10 @@
 import { hasSpot } from './building';
 import { obbCorners, obbOverlap, obbPolylineDistance, pointInObb } from './geom';
-import { NEIGHBOURS, tileAt } from './map';
 import { createFullVillage, createInitialState, layOutPlannedVillage, type GameState } from './state';
 import { inClearing, terrainHeight } from './terrain';
-import { nearestOnPolyline } from './spline';
+import { nearestOnPolyline, polylineLength } from './spline';
 import { unlockAll } from './unlocks';
-import { pathSamples } from './paths';
+import { distanceToPaths, pathSamples } from './paths';
 import { distanceToRegion } from './world';
 import balance from './balance.json';
 import { planVillage } from './villagePlan';
@@ -13,8 +12,6 @@ import { planVillage } from './villagePlan';
 const SEEDS = Array.from({ length: 40 }, (_, i) => i + 1);
 const villages = SEEDS.map((seed) => createInitialState(seed));
 
-const streetTiles = (s: GameState) =>
-  s.map.tiles.flatMap((t, i) => (t.street ? [[i % s.map.width, Math.floor(i / s.map.width)] as [number, number]] : []));
 const home = (s: GameState) => s.buildings.find((b) => b.kind === 'house')!;
 
 describe('the starting village layout', () => {
@@ -58,22 +55,12 @@ describe('the starting village layout', () => {
     expect(bothSides.length).toBeGreaterThan(villages.length / 2);
   });
 
-  it('keeps one connected street (steps may be diagonal), its plots beside it and apart, and the house on the first plot', () => {
+  it('keeps one street of a few units, its plots beside it and apart, and the house on the first plot', () => {
     for (const s of villages) {
-      const tiles = streetTiles(s);
-      expect(tiles.length).toBeGreaterThanOrEqual(6);
-      expect(tiles.length).toBeLessThanOrEqual(24);
-      const seen = new Set([tiles[0].join()]);
-      const todo = [tiles[0]];
-      while (todo.length) {
-        const [x, y] = todo.pop()!;
-        for (const [dx, dy] of [...NEIGHBOURS, [1, 1], [1, -1], [-1, 1], [-1, -1]])
-          if (tileAt(s.map, x + dx, y + dy)?.street && !seen.has(`${x + dx},${y + dy}`)) {
-            seen.add(`${x + dx},${y + dy}`);
-            todo.push([x + dx, y + dy]);
-          }
-      }
-      expect(seen.size).toBe(tiles.length);
+      expect(s.map.paths).toHaveLength(1);
+      const length = polylineLength(pathSamples(s.map.paths[0]));
+      expect(length).toBeGreaterThanOrEqual(4.5);
+      expect(length).toBeLessThanOrEqual(24);
       const line = pathSamples(s.map.paths[0]);
       const clear = balance.paths.width / 2 + balance.placement.pathClearance;
       s.plots.forEach((p, i) => {
@@ -114,8 +101,9 @@ describe('the starting village layout', () => {
 
   it('leaves the test village of four families where it always was', () => {
     const s = createFullVillage(3);
-    expect(tileAt(s.map, 9, 13)?.street).toBe(true);
-    expect(tileAt(s.map, 26, 13)?.street).toBe(true);
+    const half = balance.paths.width / 2;
+    expect(distanceToPaths(s, 9.5, 13.5)).toBeLessThanOrEqual(half);
+    expect(distanceToPaths(s, 26.5, 13.5)).toBeLessThanOrEqual(half);
   });
 });
 
@@ -173,11 +161,6 @@ describe('laying out a plan', () => {
     // An empty plot nowhere near the street.
     const bad = { ...plan, emptyPlots: [{ x: plan.path[0][0] + 6, y: plan.path[0][1] + 6, rot: 0, w: 1.2, h: 3 }] };
     s.map.paths = [];
-    s.map.tiles.forEach((t) => {
-      delete t.street;
-      delete t.plotId;
-      delete t.buildingId;
-    });
     s.plots = [];
     s.buildings = [];
     expect(() => layOutPlannedVillage(s, bad)).toThrow(/plot/i);

@@ -7,7 +7,8 @@ import { obbCircleOverlap, type Obb } from './geom';
 import { createPerlin, fractalNoise } from './perlin';
 import { createRng } from './rng';
 import { distanceToPaths } from './paths';
-import { inClearing } from './terrain';
+import { isOpenGround, treesNear } from './world';
+import { forestCells, inClearing } from './terrain';
 import type { GameState, Resource } from './state';
 
 export type NodeKind = 'tree' | 'stone' | 'bush' | 'outcrop';
@@ -16,7 +17,7 @@ export type NodeKind = 'tree' | 'stone' | 'bush' | 'outcrop';
 export interface GameNode {
   id: number;
   kind: NodeKind;
-  /** Its centre in world units (1 unit = 1 old tile; east). */
+  /** Its centre in world units (east). */
   x: number;
   /** Its centre in world units (south). */
   y: number;
@@ -27,9 +28,6 @@ export interface GameNode {
 const N = balance.nodes;
 /** How far a node's centre may sit from the middle of its lattice cell. */
 const JITTER = 0.35;
-
-/** The tile square a world point lies in. */
-export const tileOf = (x: number, y: number): [number, number] => [Math.floor(x), Math.floor(y)];
 
 const jitter = (rng: () => number) => (rng() * 2 - 1) * JITTER;
 /** Where the founding family lived on maps from before random villages. */
@@ -44,15 +42,12 @@ const clearOf = (obstacles: readonly Obb[], x: number, y: number, margin = OBSTA
 /** What each kind of node yields. */
 export const NODE_YIELD: Record<NodeKind, Resource> = { tree: 'wood', stone: 'stone', bush: 'food', outcrop: 'stone' };
 
-function isOpenMeadow(map: GameMap, x: number, y: number): boolean {
-  if (x < 0 || y < 0 || x >= map.width || y >= map.height) return false;
-  const t = map.tiles[y * map.width + x];
-  return t.terrain === 'meadow' && !t.street && t.plotId === undefined && t.buildingId === undefined;
-}
+/** Whether a lattice cell's middle is open meadow: nothing built, drawn, flooded or growing there, given the nodes laid out so far. */
+const openCell = (map: GameMap, nodes: readonly GameNode[], tx: number, ty: number) => isOpenGround({ map, plots: [], buildings: [], nodes }, tx + 0.5, ty + 0.5);
 
 /**
- * Picks `count` free tiles where `score` is highest, in clumps: a pick with no other pick within `clumpRadius` tiles
- * is swapped for the next best tile until none is left alone (or the tiles run out).
+ * Picks `count` free lattice cells (one candidate point each, jittered) where `score` is highest, in clumps: a pick with no other
+ * pick within `clumpRadius` is swapped for the next best candidate until none is left alone (or the candidates run out).
  */
 function scatter(map: GameMap, free: (x: number, y: number) => boolean, count: number, rng: () => number, score: (x: number, y: number) => number, clear: (x: number, y: number) => boolean = () => true): [number, number][] {
   const ranked: { x: number; y: number; v: number }[] = [];
@@ -82,7 +77,14 @@ function scatter(map: GameMap, free: (x: number, y: number) => boolean, count: n
 }
 
 /** Lays out the map's trees, stones and bushes from the seed alone, with a berry thicket near `home`. */
-export function generateNodes(map: GameMap, seed: number, home: [number, number] = OLD_HOME, obstacles: readonly Obb[] = []): GameNode[] {
+export function generateNodes(
+  map: GameMap,
+  seed: number,
+  home: [number, number] = OLD_HOME,
+  obstacles: readonly Obb[] = [],
+  /** The lattice cells that carry trees; by default from the map's seed (`forestCells`). A save from before regions has its own. */
+  forest: readonly [number, number][] = forestCells(map, seed),
+): GameNode[] {
   const rng = createRng(seed ^ 0x5a17);
   const nodes: GameNode[] = [];
   const taken = new Set<number>();
@@ -91,15 +93,10 @@ export function generateNodes(map: GameMap, seed: number, home: [number, number]
     nodes.push({ id: nextId++, kind, x, y, amount });
     taken.add(Math.floor(y) * map.width + Math.floor(x));
   };
-  const free = (tx: number, ty: number) => isOpenMeadow(map, tx, ty) && !taken.has(ty * map.width + tx);
+  const free = (tx: number, ty: number) => !taken.has(ty * map.width + tx) && openCell(map, nodes, tx, ty);
 
-  // Trees: one jittered sample per lattice cell of forest, so the stock per forest unit square is unchanged.
-  map.tiles.forEach((t, i) => {
-    if (t.terrain !== 'forest') return;
-    const tx = i % map.width;
-    const ty = Math.floor(i / map.width);
-    add('tree', tx + 0.5 + jitter(rng), ty + 0.5 + jitter(rng), N.tree.amount);
-  });
+  // Trees: one jittered sample per forest cell, so the stock per forest unit square is steady.
+  for (const [tx, ty] of forest) add('tree', tx + 0.5 + jitter(rng), ty + 0.5 + jitter(rng), N.tree.amount);
 
   // Stones and bushes gather where a Perlin field of their own peaks, so each map has its own stony patches and thickets.
   const randCount = ([lo, hi]: number[]) => lo + Math.floor(rng() * (hi - lo + 1));
@@ -110,17 +107,7 @@ export function generateNodes(map: GameMap, seed: number, home: [number, number]
   for (const [x, y] of stoneSpots) add('stone', x, y, rng() < N.stone.boulderChance ? N.stone.boulder : N.stone.small);
 
   // Berry bushes grow in thickets, mostly where the meadow meets the forest.
-  const nearForest = (px: number, py: number) => {
-    const [x, y] = tileOf(px, py);
-    for (let dy = -2; dy <= 2; dy++)
-      for (let dx = -2; dx <= 2; dx++) {
-        const nx = x + dx;
-        const ny = y + dy;
-        if (nx >= 0 && ny >= 0 && nx < map.width && ny < map.height && map.tiles[ny * map.width + nx].terrain === 'forest')
-          return true;
-      }
-    return false;
-  };
+  const nearForest = (x: number, y: number) => treesNear({ nodes }, x, y, N.bush.forestReach).length > 0;
   const bushCount = randCount(N.bush.count);
   const thicket = createPerlin(seed ^ 0xb005);
   const bushSpots = scatter(
@@ -149,7 +136,7 @@ export function addOutcrops(map: GameMap, seed: number, nodes: GameNode[], obsta
   for (let placed = 0, tries = 0; placed < N.outcrop.count && tries < 500; tries++) {
     const x = Math.floor(rng() * map.width);
     const y = Math.floor(rng() * map.height);
-    if (!isOpenMeadow(map, x, y) || taken.has(y * map.width + x)) continue;
+    if (taken.has(y * map.width + x) || !openCell(map, nodes, x, y)) continue;
     const ox = x + 0.5 + jitter(rng);
     const oy = y + 0.5 + jitter(rng);
     if (inClearing(map, ox, oy) || !clearOf(obstacles, ox, oy, balance.placement.nodeRadius.outcrop + 0.1)) continue;
@@ -173,20 +160,6 @@ export function gatherable(state: Pick<GameState, 'day'>, n: GameNode): boolean 
 /** Every bush fruits again: run at the start of summer. */
 export function refillBushes(state: Pick<GameState, 'nodes'>): void {
   for (const n of state.nodes) if (n.kind === 'bush') n.amount = N.bush.amount;
-}
-
-/** Whether a node's centre lies within the tile square (tx, ty). */
-export function inTile(n: Pick<GameNode, 'x' | 'y'>, tx: number, ty: number): boolean {
-  return Math.floor(n.x) === tx && Math.floor(n.y) === ty;
-}
-
-/** A stone or rock outcrop within the tile: something that blocks building. */
-export function rockAt(state: Pick<GameState, 'nodes'>, x: number, y: number): GameNode | undefined {
-  return state.nodes.find((n) => (n.kind === 'stone' || n.kind === 'outcrop') && inTile(n, x, y));
-}
-
-export function stoneAt(state: Pick<GameState, 'nodes'>, x: number, y: number): GameNode | undefined {
-  return state.nodes.find((n) => n.kind === 'stone' && inTile(n, x, y));
 }
 
 /**

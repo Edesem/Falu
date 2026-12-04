@@ -53,7 +53,7 @@ export function tripTimes(s: GameState, v: Villager, kind: NodeKind, x: number, 
   const distance = Math.hypot(x - hx, y - hy);
   const season = calendarOf(s.day).season === 'winter' ? O.winterSpeed : 1;
   const rate = O.gather[kind].perDay * speed(s, v, O.skill[kind] as keyof typeof JOB_SPECS) * season;
-  const walk = (2 * distance) / O.walkTilesPerDay;
+  const walk = (2 * distance) / O.walkUnitsPerDay;
   const work = load / rate;
   return { walk, work, total: walk + work };
 }

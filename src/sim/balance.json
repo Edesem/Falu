@@ -141,7 +141,7 @@
     "forest": {
       "minCover": 0.02,
       "maxCover": 0.45,
-      "minTiles": 14,
+      "minTrees": 14,
       "scale": 0.16,
       "edgeBias": 0.35
     },
@@ -465,6 +465,7 @@
       "scale": 0.2,
       "jitter": 0.35,
       "edgeBonus": 0.6,
+      "forestReach": 2.5,
       "homeBonus": 3.4,
       "homeReach": 6,
       "amount": 11
@@ -489,7 +490,7 @@
     "nodeRadius": 0.25
   },
   "orders": {
-    "walkTilesPerDay": 40,
+    "walkUnitsPerDay": 40,
     "searchRadius": 12,
     "winterSpeed": 0.5,
     "childKinds": [

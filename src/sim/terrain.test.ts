@@ -1,44 +1,26 @@
 import balance from './balance.json';
 import { hasSpot } from './building';
-import { generateMap, NEIGHBOURS, tileAt, type GameMap, type Terrain } from './map';
+import { generateMap, type GameMap } from './map';
+import { generateNodes } from './nodes';
 import { createFullVillage, createInitialState } from './state';
 import { unlockAll } from './unlocks';
-import { pointInPolygon, polygonArea } from './geom';
+import { polygonArea } from './geom';
+import { distanceToRegion } from './world';
 import { generateTerrain, terrainHeight, vertexHeight } from './terrain';
 
 const SEEDS = Array.from({ length: 40 }, (_, i) => i + 1);
 const maps = SEEDS.map((s) => generateMap(s));
 
-const count = (m: GameMap, t: Terrain) => m.tiles.filter((x) => x.terrain === t).length;
-const cellsOf = (m: GameMap, t: Terrain): [number, number][] =>
-  m.tiles.flatMap((x, i) => (x.terrain === t ? [[i % m.width, Math.floor(i / m.width)] as [number, number]] : []));
-const centroid = (cells: [number, number][]) => cells.reduce(([a, b], [x, y]) => [a + x / cells.length, b + y / cells.length], [0, 0]);
-
-/** Whether all the given tiles are one 4-connected patch. */
-function connected(cells: [number, number][]): boolean {
-  const key = (x: number, y: number) => `${x},${y}`;
-  const all = new Set(cells.map(([x, y]) => key(x, y)));
-  const seen = new Set([key(...cells[0])]);
-  const todo = [cells[0]];
-  while (todo.length) {
-    const [x, y] = todo.pop()!;
-    for (const [dx, dy] of NEIGHBOURS) {
-      const k = key(x + dx, y + dy);
-      if (all.has(k) && !seen.has(k)) {
-        seen.add(k);
-        todo.push([x + dx, y + dy]);
-      }
-    }
-  }
-  return seen.size === all.size;
-}
+const treesOf = (s: number) => generateNodes(generateMap(s), s).filter((n) => n.kind === 'tree');
+const polygonOf = (m: GameMap, kind: 'pond' | 'clay') => m.regions.find((r) => r.kind === kind)!.points;
+const centroid = (poly: [number, number][]) => poly.reduce(([a, b], [x, y]) => [a + x / poly.length, b + y / poly.length], [0, 0]);
 
 const C = balance.map.clearing;
 const inClearing = (x: number, y: number) => x >= C.x && y >= C.y && x < C.x + C.w && y < C.y + C.h;
 
 describe('random worlds', () => {
   it('range from open plains with little wood to dense forest', () => {
-    const cover = maps.map((m) => count(m, 'forest') / m.tiles.length);
+    const cover = SEEDS.map((s) => treesOf(s).length / (maps[0].width * maps[0].height));
     expect(Math.min(...cover)).toBeLessThan(0.08);
     expect(Math.max(...cover)).toBeGreaterThan(0.3);
   });
@@ -47,18 +29,15 @@ describe('random worlds', () => {
     for (const s of SEEDS) {
       const state = createInitialState(s);
       unlockAll(state);
-      expect(count(state.map, 'forest')).toBeGreaterThanOrEqual(balance.map.forest.minTiles);
+      expect(state.nodes.filter((n) => n.kind === 'tree').length).toBeGreaterThanOrEqual(balance.map.forest.minTrees);
       expect(hasSpot(state, 'woodcutterHut')).toBe(true);
     }
   });
 
-  it('put the lake in different places, sizes and shapes, always in one piece', () => {
-    const ponds = maps.map((m) => cellsOf(m, 'pond'));
-    for (const p of ponds) {
-      expect(p.length).toBeGreaterThan(0);
-      expect(connected(p)).toBe(true);
-    }
-    const sizes = ponds.map((p) => p.length);
+  it('put the lake in different places, sizes and shapes', () => {
+    const ponds = maps.map((m) => polygonOf(m, 'pond'));
+    const sizes = ponds.map(polygonArea);
+    expect(Math.min(...sizes)).toBeGreaterThan(0);
     expect(Math.max(...sizes)).toBeGreaterThan(Math.min(...sizes) * 2);
     const places = new Set(ponds.map((p) => centroid(p).map((v) => Math.round(v / 4)).join()));
     expect(places.size).toBeGreaterThan(5);
@@ -66,21 +45,19 @@ describe('random worlds', () => {
     const aspect = ponds.map((p) => {
       const xs = p.map((c) => c[0]);
       const ys = p.map((c) => c[1]);
-      return (Math.max(...xs) - Math.min(...xs) + 1) / (Math.max(...ys) - Math.min(...ys) + 1);
+      return (Math.max(...xs) - Math.min(...xs)) / (Math.max(...ys) - Math.min(...ys));
     });
     expect(Math.min(...aspect)).toBeLessThan(1);
     expect(Math.max(...aspect)).toBeGreaterThan(1.3);
   });
 
-  it('put the clay pit in different places, always in one piece with room for a pit', () => {
+  it('put the clay pit in different places, with room for a pit', () => {
     const places = new Set<string>();
     for (const s of SEEDS) {
       const state = createInitialState(s);
       unlockAll(state);
-      const clay = cellsOf(state.map, 'clay');
-      expect(connected(clay)).toBe(true);
       expect(hasSpot(state, 'clayPit')).toBe(true);
-      places.add(centroid(clay).map((v) => Math.round(v / 4)).join());
+      places.add(centroid(polygonOf(state.map, 'clay')).map((v) => Math.round(v / 4)).join());
     }
     expect(places.size).toBeGreaterThan(5);
   });
@@ -94,16 +71,19 @@ describe('random worlds', () => {
   });
 
   it('keep the village clearing open meadow, so both starting villages fit', () => {
-    for (const m of maps)
-      m.tiles.forEach((t, i) => {
-        if (inClearing(i % m.width, Math.floor(i / m.width))) expect(t.terrain).toBe('meadow');
-      });
+    for (const s of SEEDS) {
+      const m = maps[s - 1];
+      for (const t of treesOf(s)) expect(inClearing(t.x, t.y)).toBe(false);
+      // Neither the lake nor the clay pit reaches into the clearing.
+      for (let x = C.x; x <= C.x + C.w; x += 0.5)
+        for (const y of [C.y, C.y + C.h]) for (const kind of ['pond', 'clay'] as const) expect(distanceToRegion(m, kind, x, y)).toBeGreaterThan(0);
+    }
     for (const s of SEEDS.slice(0, 10)) expect(() => createFullVillage(s)).not.toThrow();
   });
 });
 
 describe('terrain heights', () => {
-  it('give every tile corner a height', () => {
+  it('give every lattice vertex a height', () => {
     for (const m of maps) expect(m.heights).toHaveLength((m.width + 1) * (m.height + 1));
   });
 
@@ -126,13 +106,10 @@ describe('terrain heights', () => {
       const level = m.waterLevel!;
       for (let y = 0; y <= m.height; y++)
         for (let x = 0; x <= m.width; x++) {
-          const pondWithin = (r: number) => {
-            for (let ty = y - r; ty < y + r; ty++) for (let tx = x - r; tx < x + r; tx++) if (tileAt(m, tx, ty)?.terrain === 'pond') return true;
-            return false;
-          };
-          if (pondWithin(1)) expect(vertexHeight(m, x, y)).toBeLessThanOrEqual(level + 1e-6);
-          // The ground around the lake, two tiles out, is at least as high as the water.
-          else if (pondWithin(3)) expect(vertexHeight(m, x, y)).toBeGreaterThanOrEqual(level - 1e-6);
+          const d = distanceToRegion(m, 'pond', x, y);
+          if (d <= 0) expect(vertexHeight(m, x, y)).toBeLessThanOrEqual(level + 1e-6);
+          // The ground around the lake, a few units out, is at least as high as the water.
+          else if (d < 3) expect(vertexHeight(m, x, y)).toBeGreaterThanOrEqual(level - 1e-6);
         }
     }
   });
@@ -168,15 +145,14 @@ describe('placing the lake and clay pit on a cramped map', () => {
   it('falls back to a small pond and pit instead of failing', () => {
     for (const seed of [1, 2, 3]) {
       const t = generateTerrain(seed, 13, 8);
-      expect(t.tiles.some((x) => x.terrain === 'pond')).toBe(true);
-      expect(t.tiles.some((x) => x.terrain === 'clay')).toBe(true);
+      expect(t.regions.map((r) => r.kind)).toEqual(['pond', 'clay']);
+      for (const r of t.regions) expect(polygonArea(r.points)).toBeGreaterThan(0);
     }
   });
 });
 
 describe('lake and clay pit polygons', () => {
   const S20 = Array.from({ length: 20 }, (_, i) => i + 1);
-  const centre = (i: number, w: number): [number, number] => [(i % w) + 0.5, Math.floor(i / w) + 0.5];
 
   it('store a counter-clockwise lake and clay pit polygon on the map', () => {
     for (const s of S20) {
@@ -192,18 +168,6 @@ describe('lake and clay pit polygons', () => {
       const [pond, clay] = generateMap(s).regions;
       expect(polygonArea(pond.points)).toBeGreaterThanOrEqual(balance.map.pond.minArea);
       expect(polygonArea(clay.points)).toBeGreaterThanOrEqual(balance.map.clay.minArea);
-    }
-  });
-
-  it('own exactly the tiles whose centre lies inside', () => {
-    for (const s of S20) {
-      const m = generateMap(s);
-      for (const kind of ['pond', 'clay'] as const) {
-        const poly = m.regions.find((r) => r.kind === kind)!.points;
-        m.tiles.forEach((t, i) => {
-          expect(t.terrain === kind).toBe(pointInPolygon(centre(i, m.width), poly));
-        });
-      }
     }
   });
 

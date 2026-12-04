@@ -60,11 +60,6 @@ export function bareWorld(seed = 1): GameState {
     { kind: 'pond', points: [[2, 2], [6, 2], [6, 6], [2, 6]] },
     { kind: 'clay', points: [[24, 18], [29, 18], [29, 22], [24, 22]] },
   ];
-  for (const t of s.map.tiles) {
-    delete t.street;
-    delete t.plotId;
-    delete t.buildingId;
-  }
   return s;
 }
 

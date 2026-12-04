@@ -10,7 +10,7 @@ import { pointAtLength } from './paths';
 /** Plots in a new village keep this much room between them, so each has its fence. */
 const FENCE_GAP = 0.3;
 
-/** A rectangle of tiles. */
+/** A rectangle in world units. */
 export interface Rect {
   x: number;
   y: number;
@@ -48,7 +48,7 @@ export function planVillage(seed: number, W: number, H: number): VillagePlan {
   const between = ([lo, hi]: number[]) => lo + Math.floor(rng() * (hi - lo + 1));
   const range = ([lo, hi]: number[]) => lo + rng() * (hi - lo);
 
-  // The path in its own frame: east along the middle of a row of tiles, wandering a little, perhaps drifting north or south.
+  // The path in its own frame: east along the middle of a row of unit squares, wandering a little, perhaps drifting north or south.
   const length = between(P.streetLength);
   const count = between(P.pathPoints);
   const bend = rng() < P.bendChance;

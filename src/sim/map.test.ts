@@ -1,31 +1,29 @@
 import { pointInObb } from './geom';
-import { generateMap, tileAt } from './map';
+import { generateMap } from './map';
+import { generateNodes } from './nodes';
 import { createFullVillage } from './state';
 
 describe('generated map', () => {
   const map = generateMap(1);
 
-  it('has forest, a pond, a clay pit area and open meadow', () => {
-    const kinds = new Set(map.tiles.map((t) => t.terrain));
-    expect(kinds).toEqual(new Set(['meadow', 'forest', 'pond', 'clay']));
+  it('has a pond, a clay pit and forest where trees stand, and no tile grid', () => {
+    expect(map.regions.map((r) => r.kind)).toEqual(['pond', 'clay']);
+    expect(generateNodes(map, 1).some((n) => n.kind === 'tree')).toBe(true);
+    expect('tiles' in map).toBe(false);
   });
 
   it('is the same for the same seed', () => {
     expect(generateMap(1)).toEqual(map);
   });
 
-  it('tileAt returns undefined outside the map', () => {
-    expect(tileAt(map, -1, 0)).toBeUndefined();
-    expect(tileAt(map, map.width, 0)).toBeUndefined();
-    expect(tileAt(map, 0, 0)).toBeDefined();
-  });
 });
 
 describe('starting village', () => {
   const s = createFullVillage();
 
-  it('has a street', () => {
-    expect(s.map.tiles.some((t) => t.street)).toBe(true);
+  it('has a street, and no tile grid', () => {
+    expect(s.map.paths.length).toBeGreaterThan(0);
+    expect('tiles' in s.map).toBe(false);
   });
 
   it('has four finished houses, one per founding family', () => {

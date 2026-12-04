@@ -3,15 +3,6 @@ import { generateTerrain } from './terrain';
 import type { Rect } from './villagePlan';
 import type { Resources, WorkJob } from './state';
 
-export type Terrain = 'meadow' | 'forest' | 'pond' | 'clay';
-
-export interface Tile {
-  terrain: Terrain;
-  street?: boolean;
-  plotId?: number;
-  buildingId?: number;
-}
-
 /** A closed counter-clockwise polygon in world units: the lake or the clay pit. */
 export interface Region {
   kind: 'pond' | 'clay';
@@ -41,17 +32,18 @@ export interface Pad {
 export interface GameMap {
   width: number;
   height: number;
-  tiles: Tile[];
-  /** The village's streets. A tile's `street` flag is derived from them (its centre lies within half a path's width). */
+  /** The village's streets. */
   paths: Path[];
-  /** The lake and the clay pit as polygons; the tiles' pond and clay terrain is derived from them (tile centre inside). */
+  /** The lake and the clay pit as polygons. */
   regions: Region[];
   /** Levelled building sites, which `terrainHeight` pulls the ground toward. */
   pads: Pad[];
-  /** Height of every tile corner, row by row ((width + 1) × (height + 1)); maps from older saves have none and are flat. */
+  /** The height lattice, row by row ((width + 1) × (height + 1) values one unit apart), interpolated between its vertices; maps from older saves have none and are flat. */
   heights?: number[];
   /** The lake's water level: its shore sits at this height. */
   waterLevel?: number;
+  /** The share of the map that carries trees, from a bare plain to thick woods; the trees themselves are nodes (see `forestCells`). */
+  forestCover?: number;
   /** How high the hills around the map climb (1 is average). */
   hills?: number;
   /** The seed the map grew from, for the noise of the hills around it. */
@@ -81,7 +73,7 @@ export interface BuildingSpec {
   rule: PlacementRule;
   jobs?: Partial<Record<WorkJob, number>>;
   storage?: number;
-  /** How far from the building its workers reach for nodes to work, in tiles. */
+  /** How far from the building its workers reach for nodes to work, in world units. */
   radius?: number;
 }
 export const BUILDING_SPECS = balance.buildings as unknown as Record<BuildingKind, BuildingSpec>;
@@ -130,21 +122,9 @@ export interface Plot {
   pathId: number;
 }
 
-export function tileAt(map: GameMap, x: number, y: number): Tile | undefined {
-  if (x < 0 || y < 0 || x >= map.width || y >= map.height) return undefined;
-  return map.tiles[y * map.width + x];
-}
-
 /** A new map from the seed alone, around the given village clearing: see `terrain.ts` for how the land is laid out. */
 export function generateMap(seed: number, clearing: Rect = balance.map.clearing): GameMap {
   const M = balance.map;
-  const { tiles, regions, heights, waterLevel, hills } = generateTerrain(seed, M.width, M.height, clearing);
-  return { width: M.width, height: M.height, tiles, paths: [], regions, pads: [], heights, waterLevel, hills, seed, clearing: { ...clearing } };
+  const { regions, heights, waterLevel, forestCover, hills } = generateTerrain(seed, M.width, M.height, clearing);
+  return { width: M.width, height: M.height, paths: [], regions, pads: [], heights, waterLevel, forestCover, hills, seed, clearing: { ...clearing } };
 }
-
-export const NEIGHBOURS: [number, number][] = [
-  [1, 0],
-  [-1, 0],
-  [0, 1],
-  [0, -1],
-];

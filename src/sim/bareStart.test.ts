@@ -8,6 +8,8 @@ import { activeFamilies, createInitialState, type GameState } from './state';
 import { advanceDay } from './tick';
 import { startSeason } from './seasons';
 import { poseFor } from './testPose';
+import { pathSamples } from './paths';
+import { polylineLength } from './spline';
 import { BUILDING_KINDS, DEFAULT_HOUSE } from './map';
 
 const D = balance.daysPerSeason;
@@ -37,7 +39,7 @@ describe('the bare start', () => {
     expect(s.buildings[0].done).toBe(true);
     expect(s.buildings[0].familyId).toBe(s.families[0].id);
     expect(s.plots.length).toBeGreaterThanOrEqual(3);
-    expect(s.map.tiles.filter((t) => t.street).length).toBeLessThanOrEqual(12);
+    expect(s.map.paths.reduce((total, p) => total + polylineLength(pathSamples(p)), 0)).toBeLessThanOrEqual(12);
   });
 
   it('starts with a small store of food and wood', () => {

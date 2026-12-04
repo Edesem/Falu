@@ -10,7 +10,8 @@ import {
   type Pose,
 } from './building';
 import { obbCorners } from './geom';
-import { tileAt, type Plot } from './map';
+import { type Plot } from './map';
+import { isOpenGround } from './world';
 import { createFullVillage, type GameState } from './state';
 import { poseFor } from './testPose';
 import { inRegion } from './world';
@@ -32,11 +33,11 @@ function freePlot(s: GameState): { plot: Plot; pose: Pose } {
 }
 
 describe('streets and plots', () => {
-  it('a path makes street tiles on open meadow but cannot go into the pond', () => {
+  it('a path covers open meadow but cannot go into the pond', () => {
     const s = createFullVillage();
     unlockAll(s);
     expect(applyCommand(s, { type: 'drawPath', points: [[21.5, 17.5], [25.5, 17.5]] })).toBeNull();
-    expect(tileAt(s.map, 23, 17)!.street).toBe(true);
+    expect(isOpenGround(s, 23.5, 17.5)).toBe(false);
     const pond = s.map.regions.find((r) => r.kind === 'pond')!;
     const [px, py] = pond.points[0];
     expect(applyCommand(s, { type: 'drawPath', points: [[px, py], [px + 1, py]] })).toMatch(/pond/);

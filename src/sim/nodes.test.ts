@@ -1,12 +1,14 @@
 import { applyCommand } from './commands';
-import { gatherable, generateNodes, harvestNode, isStump, loadFrom, regrowForests, rockAt } from './nodes';
+import { gatherable, generateNodes, harvestNode, isStump, loadFrom, regrowForests } from './nodes';
 import { plotHousePose, storageCap } from './building';
 import { drawPath } from './paths';
 import { hints } from './hints';
 import { deserialize, serialize } from './save';
 import balance from './balance.json';
 import { createFullVillage, createInitialState, RESOURCES, type GameState } from './state';
-import { tileAt } from './map';
+import { pointInObb } from './geom';
+import { forestCells, inClearing } from './terrain';
+import { inRegion, isOpenGround } from './world';
 import { unlockAll } from './unlocks';
 import { GOODS } from './market';
 import { advanceDay } from './tick';
@@ -20,10 +22,13 @@ describe('gatherable nodes', () => {
     expect(createFullVillage(2).nodes).not.toEqual(s.nodes);
   });
 
-  it('give every node a unique id, a tile on the map and something to gather', () => {
+  it('give every node a unique id, a place on the map and something to gather', () => {
     expect(new Set(s.nodes.map((n) => n.id)).size).toBe(s.nodes.length);
     for (const n of s.nodes) {
-      expect(tileAt(s.map, Math.floor(n.x), Math.floor(n.y))).toBeDefined();
+      expect(n.x).toBeGreaterThan(0);
+      expect(n.y).toBeGreaterThan(0);
+      expect(n.x).toBeLessThan(s.map.width);
+      expect(n.y).toBeLessThan(s.map.height);
       expect(n.amount).toBeGreaterThan(0);
     }
   });
@@ -31,9 +36,7 @@ describe('gatherable nodes', () => {
   it('scatter stones in clusters on open meadow, with rarer big boulders', () => {
     expect(stones.length).toBeGreaterThan(10);
     for (const n of stones) {
-      const t = tileAt(s.map, Math.floor(n.x), Math.floor(n.y))!;
-      expect(t.terrain).toBe('meadow');
-      expect(t.street || t.plotId !== undefined || t.buildingId !== undefined).toBeFalsy();
+      expect(isOpenGround({ ...s, nodes: [] }, n.x, n.y)).toBe(true);
     }
     const amounts = stones.map((n) => n.amount);
     const big = amounts.filter((a) => a === Math.max(...amounts)).length;
@@ -41,16 +44,20 @@ describe('gatherable nodes', () => {
     expect(big).toBeLessThan(stones.length / 2);
   });
 
-  it('puts trees on forest tiles and bushes in the open', () => {
+  it('puts trees in the forest, clear of the lake, the clay pit and the village clearing, and bushes in the open', () => {
     const trees = s.nodes.filter((n) => n.kind === 'tree');
     expect(trees.length).toBeGreaterThan(0);
-    for (const t of trees) expect(tileAt(s.map, Math.floor(t.x), Math.floor(t.y))!.terrain).toBe('forest');
+    for (const t of trees) {
+      expect(inRegion(s.map, 'pond', t.x, t.y) || inRegion(s.map, 'clay', t.x, t.y)).toBe(false);
+      expect(inClearing(s.map, t.x, t.y)).toBe(false);
+    }
     expect(s.nodes.some((n) => n.kind === 'bush')).toBe(true);
   });
 
   it('keeps stones off the village once it is laid out', () => {
-    const map = createFullVillage(1).map;
-    expect(generateNodes(map, 1).filter((n) => tileAt(map, Math.floor(n.x), Math.floor(n.y))!.buildingId !== undefined)).toEqual([]);
+    const v = createFullVillage(1);
+    const boxes = [...v.plots, ...v.buildings];
+    expect(generateNodes(v.map, 1, undefined, boxes).filter((n) => boxes.some((b) => pointInObb([n.x, n.y], b)))).toEqual([]);
   });
 });
 
@@ -346,13 +353,12 @@ describe('forest regrowth', () => {
 describe('float node positions', () => {
   const s = createFullVillage(1);
   const trees = s.nodes.filter((n) => n.kind === 'tree');
-  const forestTiles = s.map.tiles.filter((t) => t.terrain === 'forest').length;
+  const forest = forestCells(s.map, s.rngSeed);
 
-  it('puts trees at jittered, non-integer centres, roughly one per forest unit square', () => {
+  it('puts trees at jittered, non-integer centres, one per forest cell', () => {
     expect(trees.length).toBeGreaterThan(0);
     expect(trees.every((n) => !Number.isInteger(n.x) && !Number.isInteger(n.y))).toBe(true);
-    expect(trees.length / forestTiles).toBeGreaterThan(0.85);
-    expect(trees.length / forestTiles).toBeLessThan(1.15);
+    expect(trees.length).toBe(forest.length);
   });
 
   it('keeps every tree within 0.35 of a lattice centre', () => {
@@ -384,11 +390,5 @@ describe('float node positions', () => {
     const far = { nodes: [t(1, 10.2, 10.3, 0), t(2, 10.2 + N.spreadRadius * 1.1, 10.3, N.amount)] };
     regrowForests(far);
     expect(far.nodes[0].amount).toBeCloseTo(perDay * N.loneStumpFactor);
-  });
-
-  it('rockAt finds a rock whose centre lies within the tile square', () => {
-    const rocks = { nodes: [{ id: 1, kind: 'stone' as const, x: 4.8, y: 7.2, amount: 3 }] };
-    expect(rockAt(rocks, 4, 7)?.id).toBe(1);
-    expect(rockAt(rocks, 5, 7)).toBeUndefined();
   });
 });

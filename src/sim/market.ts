@@ -15,7 +15,7 @@ export interface Neighbour {
   fair: boolean;
 }
 
-export const NEIGHBOURS: Neighbour[] = [
+export const NEIGHBOUR_VILLAGES: Neighbour[] = [
   { name: 'The Hungarian village over the hill', culture: 'hungarian', fair: false },
   { name: 'The Romanian village down the valley', culture: 'romanian', fair: false },
   { name: 'The Saxon market town', culture: 'saxon', fair: true },
@@ -87,7 +87,7 @@ export function tradeLeft(state: GameState, i: number, good: Good): number {
 
 export function neighbourToday(state: GameState, i: number): NeighbourToday {
   const today = state.market?.neighbours[i] ?? { surplus: '', wants: '' };
-  return { ...NEIGHBOURS[i], surplus: today.surplus, wants: today.wants, sold: 'sold' in today ? today.sold : {} };
+  return { ...NEIGHBOUR_VILLAGES[i], surplus: today.surplus, wants: today.wants, sold: 'sold' in today ? today.sold : {} };
 }
 
 export function openMarket(state: GameState): void {
@@ -95,7 +95,7 @@ export function openMarket(state: GameState): void {
   state.market = {
     open: true,
     day: state.day,
-    neighbours: NEIGHBOURS.map(() => {
+    neighbours: NEIGHBOUR_VILLAGES.map(() => {
       const surplus = goods[Math.floor(nextRandom(state) * goods.length)];
       const rest = goods.filter((g) => g !== surplus);
       return { surplus, wants: rest[Math.floor(nextRandom(state) * rest.length)], traded: {} };
@@ -106,7 +106,7 @@ export function openMarket(state: GameState): void {
 /** amount > 0 buys, amount < 0 sells. */
 export function trade(state: GameState, i: number, good: Good, amount: number): string | null {
   if (!state.market?.open || state.market.day !== state.day) return 'The market is not open today';
-  if (!Number.isInteger(i) || i < 0 || i >= NEIGHBOURS.length) return 'There is no such neighbour';
+  if (!Number.isInteger(i) || i < 0 || i >= NEIGHBOUR_VILLAGES.length) return 'There is no such neighbour';
   if (!Number.isInteger(amount) || amount === 0) return 'Trade a whole amount';
   if (!GOODS.includes(good)) return `${good} cannot be traded`;
   const n = neighbourToday(state, i);

@@ -98,7 +98,7 @@ export type Task =
       type: 'gather';
       nodeId: number;
       kind: NodeKind;
-      /** The tile of the node, to look for the next one from when it runs out. */
+      /** Where the node stood, to look for the next one from when it runs out. */
       x: number;
       y: number;
       /** How far through the current round trip they are (0..1). */
@@ -293,7 +293,7 @@ function layOutStartingVillage(state: GameState, L: StartLayout): void {
     const plot = state.plots[state.plots.length - 1];
     addBuilding(state, 'house', plotHousePose(plot, 'house'), { done: true, familyId: f.id });
   });
-  // The old layout names the top-left tile of each building.
+  // The layout names the unit square each building stands in, by its top-left corner.
   for (const [x, y] of L.fields) addBuilding(state, 'field', { x: x + 1.5, y: y + 1.5, rot: 0 }, { done: true });
   if (L.woodcutterHut) addBuilding(state, 'woodcutterHut', { x: L.woodcutterHut[0] + 0.5, y: L.woodcutterHut[1] + 0.5, rot: 0 }, { done: true });
 }

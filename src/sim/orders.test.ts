@@ -116,7 +116,7 @@ describe('a gathering day', () => {
 
   it('delivers nothing until the walk is done when the node is more than a day away', () => {
     const { s, who } = setup();
-    // About 15.5 tiles out: a round trip with a load takes more than a day.
+    // About 15.5 units out: a round trip with a load takes more than a day.
     const far = addNode(s, who, 'tree', 11, 400, 11);
     order(s, who, far.id);
     days(s, 1);
@@ -351,7 +351,7 @@ describe('saving', () => {
 });
 
 describe('tripTimes with float node centres', () => {
-  it('measures the walk from home to the node centre without a half-tile offset', () => {
+  it('measures the walk from home to the node centre without a half-unit offset', () => {
     const s = createFullVillage(1);
     const v = s.villagers.find((o) => o.age >= 20)!;
     const [hx, hy] = homePoint(s, v);

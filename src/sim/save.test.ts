@@ -6,6 +6,7 @@ import { deserialize, serialize } from './save';
 import start from './start.json';
 import balance from './balance.json';
 import { distanceToPaths } from './paths';
+import { isOpenGround } from './world';
 import { createFullVillage, createInitialState, type GameState } from './state';
 import { advanceDay } from './tick';
 
@@ -93,7 +94,7 @@ describe('departures this season', () => {
 describe('v5 save fixture', () => {
   const raw = JSON.stringify(fixtureV5);
 
-  it('loads with every node moved to its tile centre (+0.5) and keeps running', () => {
+  it('loads with every node moved to its cell centre (+0.5) and keeps running', () => {
     const old = JSON.parse(raw);
     expect(old.version).toBe(5);
     const loaded = deserialize(raw);
@@ -113,7 +114,7 @@ describe('v5 save fixture', () => {
     expect(deserialize(json).nodes).toEqual(loaded.nodes);
   });
 
-  it('traces the old pond and clay tiles into polygons that contain every old tile centre', () => {
+  it('traces the old pond and clay cells into polygons that contain every old cell centre', () => {
     const old = JSON.parse(raw);
     const w = old.state.map.width;
     expect(old.state.map.regions).toBeUndefined();
@@ -123,7 +124,8 @@ describe('v5 save fixture', () => {
       expect(regions.length).toBeGreaterThan(0);
       for (const r of regions) expect(polygonArea(r.points)).toBeGreaterThan(0);
       let n = 0;
-      old.state.map.tiles.forEach((t: { terrain: string }, i: number) => {
+      const { tiles: oldCells } = old.state.map;
+      oldCells.forEach((t: { terrain: string }, i: number) => {
         if (t.terrain !== kind) return;
         n++;
         const c: [number, number] = [(i % w) + 0.5, Math.floor(i / w) + 0.5];
@@ -133,28 +135,35 @@ describe('v5 save fixture', () => {
     }
   });
 
+  it('drops the old grid once everything that needed it is migrated, and still runs a season', () => {
+    const old = JSON.parse(raw);
+    expect(old.state.map).toHaveProperty('tiles');
+    const loaded = deserialize(raw);
+    expect(loaded.map).not.toHaveProperty('tiles');
+    expect(JSON.parse(serialize(loaded)).state.map).not.toHaveProperty('tiles');
+    for (let i = 0; i < 100; i++) advanceDay(loaded);
+    expect(loaded.day).toBe(old.state.day + 100);
+  });
+
   it('keeps the regions on a v6 round trip', () => {
     const loaded = deserialize(raw);
     expect(deserialize(serialize(loaded)).map.regions).toEqual(loaded.map.regions);
   });
 });
 
-describe('street tiles become paths', () => {
+describe('street cells of the old grid become paths', () => {
   const half = balance.paths.width / 2;
   const centre = (tx: number, ty: number): [number, number] => [tx + 0.5, ty + 0.5];
 
-  /** A save from before paths: only street tiles on the map, no `paths`. */
+  /** A save from before paths: the old grid of cells with only these street cells marked, and no `paths`. */
   function oldSave(streets: [number, number][], version = 6): string {
     const s = createInitialState(1);
-    for (const t of s.map.tiles) {
-      delete t.street;
-      delete t.plotId;
-      delete t.buildingId;
-    }
     s.buildings = [];
     s.plots = [];
-    for (const [x, y] of streets) s.map.tiles[y * s.map.width + x].street = true;
     const state = JSON.parse(JSON.stringify(s));
+    const cells: { terrain: string; street?: boolean }[] = Array.from({ length: s.map.width * s.map.height }, () => ({ terrain: 'meadow' }));
+    for (const [x, y] of streets) cells[y * s.map.width + x].street = true;
+    state.map.tiles = cells;
     delete state.map.paths;
     return JSON.stringify({ format: 'falu-save', version, state });
   }
@@ -163,7 +172,7 @@ describe('street tiles become paths', () => {
     for (const [x, y] of streets) {
       const [cx, cy] = centre(x, y);
       expect(distanceToPaths(loaded, cx, cy)).toBeLessThanOrEqual(half);
-      expect(loaded.map.tiles[y * loaded.map.width + x].street).toBe(true);
+      expect(isOpenGround(loaded, cx, cy)).toBe(false);
     }
   }
 
@@ -187,7 +196,7 @@ describe('street tiles become paths', () => {
     expectCovered(loaded, streets);
   });
 
-  it('turns a T junction into chains that meet at the junction tile', () => {
+  it('turns a T junction into chains that meet at the junction cell', () => {
     const streets = [...row(8, 14, 9), ...column(12, 11, 3)];
     const loaded = deserialize(oldSave(streets));
     expect(loaded.map.paths.length).toBeGreaterThanOrEqual(3);
@@ -196,7 +205,7 @@ describe('street tiles become paths', () => {
     expectCovered(loaded, streets);
   });
 
-  it('turns a lone street tile into a short two-point stub over its centre', () => {
+  it('turns a lone street cell into a short two-point stub over its centre', () => {
     const loaded = deserialize(oldSave([[15, 15]]));
     expect(loaded.map.paths).toHaveLength(1);
     expect(loaded.map.paths[0].points).toHaveLength(2);
@@ -210,11 +219,12 @@ describe('street tiles become paths', () => {
     expectCovered(loaded, streets);
   });
 
-  it('covers every street tile centre of the v5 fixture, and a v6 round trip keeps the paths', () => {
+  it('covers every street cell centre of the v5 fixture, and a v6 round trip keeps the paths', () => {
     const old = JSON.parse(JSON.stringify(fixtureV5));
     expect(old.state.map.paths).toBeUndefined();
     const w = old.state.map.width;
-    const streets: [number, number][] = old.state.map.tiles.flatMap((t: { street?: boolean }, i: number) => (t.street ? [[i % w, Math.floor(i / w)] as [number, number]] : []));
+    const { tiles: oldCells } = old.state.map;
+    const streets: [number, number][] = oldCells.flatMap((t: { street?: boolean }, i: number) => (t.street ? [[i % w, Math.floor(i / w)] as [number, number]] : []));
     expect(streets.length).toBeGreaterThan(0);
     const loaded = deserialize(JSON.stringify(old));
     expect(loaded.map.paths.length).toBeGreaterThanOrEqual(1);
@@ -242,7 +252,7 @@ describe('v5 buildings and plots become free-standing boxes', () => {
     const [was] = old.state.buildings;
     const b = loaded.buildings[0];
     expect(b).toMatchObject({ id: was.id, x: was.x + was.w / 2, y: was.y + was.h / 2, w: 1, h: 1, done: true });
-    // The house stood on a plot that ran south from its front tile: the old facing was 0.
+    // The house stood on a plot that ran south from its front cell: the old facing was 0.
     expect(Math.abs(b.rot)).toBeLessThan(1e-9);
   });
 
@@ -256,7 +266,7 @@ describe('v5 buildings and plots become free-standing boxes', () => {
     expect(terrainHeight(loaded.map, was.x + 0.5, was.y + 0.5)).toBeCloseTo(mean, 3);
   });
 
-  it('turns plot tile lists into boxes facing the nearest path', () => {
+  it('turns plot cell lists into boxes facing the nearest path', () => {
     const loaded = deserialize(raw);
     expect(loaded.plots).toHaveLength(old.state.plots.length);
     old.state.plots.forEach((was: { id: number; tiles: [number, number][] }, i: number) => {
@@ -268,7 +278,7 @@ describe('v5 buildings and plots become free-standing boxes', () => {
       expect(p.h).toBe(3);
       expect(p.x).toBeCloseTo(a[0] + 0.5 + dir[0], 6);
       expect(p.y).toBeCloseTo(a[1] + 0.5 + dir[1], 6);
-      // Local +y (the depth) runs away from the path, along the old tile direction.
+      // Local +y (the depth) runs away from the path, along the old cell direction.
       expect(-Math.sin(p.rot)).toBeCloseTo(dir[0], 2);
       expect(Math.cos(p.rot)).toBeCloseTo(dir[1], 2);
       expect(loaded.map.paths.map((q) => q.id)).toContain(p.pathId);
@@ -278,7 +288,8 @@ describe('v5 buildings and plots become free-standing boxes', () => {
   it('gives a building with no plot the old street-facing rotation', () => {
     const copy = JSON.parse(raw);
     const w = copy.state.map.width;
-    const street = copy.state.map.tiles.findIndex((t: { street?: boolean }) => t.street);
+    const { tiles: oldCells } = copy.state.map;
+    const street = oldCells.findIndex((t: { street?: boolean }) => t.street);
     const sx = street % w;
     const sy = Math.floor(street / w);
     copy.state.buildings.push({ id: 99, kind: 'gatherersHut', x: sx, y: sy - 1, w: 1, h: 1, required: 15, progress: 15, done: true });

@@ -1,7 +1,7 @@
 import balance from './balance.json';
-import { nearestOnPolyline, polylineLength, rdp, samplePath, type Pt } from './spline';
-import { closestOnSegment, obbPointDistance, pointInObb } from './geom';
-import { NEIGHBOURS, type GameMap, type Path } from './map';
+import { nearestOnPolyline, polylineLength, samplePath, type Pt } from './spline';
+import { closestOnSegment, obbPointDistance } from './geom';
+import type { Path } from './map';
 import { isStump } from './nodes';
 import type { GameState } from './state';
 import { distanceToRegion } from './world';
@@ -109,12 +109,8 @@ export function drawPath(state: GameState, points: readonly Pt[]): string | null
   const blocked = firstBlockedSample(state, samples);
   if (blocked) return blocked.reason;
   clearStumps(state, samples);
-  if (extend(state, control, 'first', first, last) || extend(state, control, 'last', last, first)) {
-    refreshStreetTiles(state);
-    return null;
-  }
+  if (extend(state, control, 'first', first, last) || extend(state, control, 'last', last, first)) return null;
   state.map.paths.push({ id: state.nextId++, points: control, width: P.width });
-  refreshStreetTiles(state);
   return null;
 }
 
@@ -123,63 +119,6 @@ export function distanceToPaths(state: Pick<GameState, 'map'>, x: number, y: num
   let best = Infinity;
   for (const path of state.map.paths) best = Math.min(best, nearestOnPolyline(pathSamples(path), [x, y]).dist);
   return best;
-}
-
-/** The tiles (as `y * width + x`) whose centres lie within `reach` of a polyline. */
-export function tilesNearPolyline(line: readonly Pt[], reach: number, width: number, height: number, into = new Set<number>()): Set<number> {
-  for (let i = 0; i < Math.max(1, line.length - 1); i++) {
-    const a = line[i];
-    const b = line[Math.min(i + 1, line.length - 1)];
-    if (!a) break;
-    const x0 = Math.max(0, Math.floor(Math.min(a[0], b[0]) - reach));
-    const x1 = Math.min(width - 1, Math.floor(Math.max(a[0], b[0]) + reach));
-    const y0 = Math.max(0, Math.floor(Math.min(a[1], b[1]) - reach));
-    const y1 = Math.min(height - 1, Math.floor(Math.max(a[1], b[1]) + reach));
-    for (let ty = y0; ty <= y1; ty++)
-      for (let tx = x0; tx <= x1; tx++) {
-        const c: Pt = [tx + 0.5, ty + 0.5];
-        const q = closestOnSegment(c, a, b);
-        if (Math.hypot(q[0] - c[0], q[1] - c[1]) <= reach) into.add(ty * width + tx);
-      }
-  }
-  return into;
-}
-
-/** The street tiles the given paths make: those whose centres lie within half a path's width. */
-function streetTiles(map: Pick<GameMap, 'paths' | 'width' | 'height'>, skip?: number): Set<number> {
-  const out = new Set<number>();
-  for (const path of map.paths) if (path.id !== skip) tilesNearPolyline(pathSamples(path), path.width / 2, map.width, map.height, out);
-  return out;
-}
-
-/** Tiles whose centres lie inside an oriented box, as indices into the map's tiles. */
-function tilesInBox(map: Pick<GameMap, 'width' | 'height'>, o: { x: number; y: number; rot: number; w: number; h: number }): number[] {
-  const reach = Math.hypot(o.w, o.h) / 2;
-  const out: number[] = [];
-  for (let ty = Math.max(0, Math.floor(o.y - reach)); ty <= Math.min(map.height - 1, Math.floor(o.y + reach)); ty++)
-    for (let tx = Math.max(0, Math.floor(o.x - reach)); tx <= Math.min(map.width - 1, Math.floor(o.x + reach)); tx++)
-      if (pointInObb([tx + 0.5, ty + 0.5], o)) out.push(ty * map.width + tx);
-  return out;
-}
-
-/**
- * The tiles are still what the ground and the scenery read: a tile carries the id of the plot and of the building whose box
- * holds its centre, and is a street tile when a path covers its centre and nothing else stands there.
- * Run after every change to the paths, plots or buildings.
- */
-export function refreshStreetTiles(state: Pick<GameState, 'map' | 'plots' | 'buildings'>): void {
-  const { tiles } = state.map;
-  for (const t of tiles) {
-    delete t.plotId;
-    delete t.buildingId;
-  }
-  for (const p of state.plots) for (const i of tilesInBox(state.map, p)) tiles[i].plotId = p.id;
-  for (const b of state.buildings) for (const i of tilesInBox(state.map, b)) tiles[i].buildingId = b.id;
-  const covered = streetTiles(state.map);
-  tiles.forEach((t, i) => {
-    if (covered.has(i) && t.plotId === undefined && t.buildingId === undefined) t.street = true;
-    else delete t.street;
-  });
 }
 
 /** Whether every house plot still has a path (other than the skipped one) within reach of its front. */
@@ -198,7 +137,6 @@ export function removePath(state: GameState, pathId: number): string | null {
   if (!state.map.paths.some((p) => p.id === pathId)) return 'No such path';
   if (!plotsServed(state, pathId)) return 'A house plot depends on this path';
   state.map.paths = state.map.paths.filter((p) => p.id !== pathId);
-  refreshStreetTiles(state);
   return null;
 }
 
@@ -214,67 +152,4 @@ export function pointAtLength(line: readonly Pt[], t: number): Pt {
     rest -= len;
   }
   return [line[line.length - 1][0], line[line.length - 1][1]];
-}
-
-/** Half the length of the stub a lone street tile becomes. */
-const STUB = 0.3;
-/** How far the simplified chain of an old street may stray from the tile centres it replaces. */
-const MIGRATE_EPSILON = 0.1;
-
-/**
- * Old street tiles as paths: the graph of 4-connected tiles is split into chains at junctions and ends, each chain runs
- * through the tile centres and is simplified (rdp), and a lone tile becomes a short stub. Every tile centre ends up within
- * half a path's width of a path.
- */
-export function pathsFromStreetTiles(tiles: readonly { street?: boolean }[], width: number, nextId: () => number): Path[] {
-  const street = new Set<number>();
-  tiles.forEach((t, i) => t.street && street.add(i));
-  const neighbours = (i: number) =>
-    NEIGHBOURS.map(([dx, dy]) => [(i % width) + dx, Math.floor(i / width) + dy] as const)
-      .filter(([x, y]) => x >= 0 && y >= 0 && x < width && street.has(y * width + x))
-      .map(([x, y]) => y * width + x);
-  const degree = new Map([...street].map((i) => [i, neighbours(i).length]));
-  const edge = (a: number, b: number) => (a < b ? `${a}|${b}` : `${b}|${a}`);
-  const used = new Set<string>();
-  const chains: number[][] = [];
-
-  const walk = (start: number, first: number): number[] => {
-    const chain = [start, first];
-    used.add(edge(start, first));
-    let prev = start;
-    let cur = first;
-    while (degree.get(cur) === 2 && cur !== start) {
-      const next = neighbours(cur).find((n) => n !== prev && !used.has(edge(cur, n)));
-      if (next === undefined) break;
-      used.add(edge(cur, next));
-      chain.push(next);
-      prev = cur;
-      cur = next;
-    }
-    return chain;
-  };
-  const order = [...street].sort((a, b) => a - b);
-  for (const start of order.filter((i) => degree.get(i) !== 2))
-    for (const nb of neighbours(start)) if (!used.has(edge(start, nb))) chains.push(walk(start, nb));
-  // What is left is closed loops of tiles with two neighbours each.
-  for (const start of order) for (const nb of neighbours(start)) if (!used.has(edge(start, nb))) chains.push(walk(start, nb));
-
-  const centre = (i: number): Pt => [(i % width) + 0.5, Math.floor(i / width) + 0.5];
-  const half = P.width / 2;
-  const covers = (points: Pt[], chain: number[]) => {
-    const line = samplePath(points, P.sampleStep);
-    return chain.every((i) => nearestOnPolyline(line, centre(i)).dist <= half);
-  };
-  const out: Path[] = [];
-  for (const chain of chains) {
-    const all = chain.map(centre);
-    let points = rdp(all, MIGRATE_EPSILON);
-    if (!covers(points, chain)) points = rdp(all, 0);
-    out.push({ id: nextId(), points: points.map(([x, y]) => [round3(x), round3(y)]), width: P.width });
-  }
-  for (const i of order.filter((t) => degree.get(t) === 0)) {
-    const [cx, cy] = centre(i);
-    out.push({ id: nextId(), points: [[cx - STUB, cy], [cx + STUB, cy]], width: P.width });
-  }
-  return out;
 }

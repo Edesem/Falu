@@ -4,7 +4,8 @@ import { homePoint } from './orders';
 import { calendarOf } from './calendar';
 import balance from './balance.json';
 import { createFullVillage, type GameState } from './state';
-import { tileAt } from './map';
+import { pointInObb } from './geom';
+import { isOpenGround } from './world';
 import { advanceDay } from './tick';
 
 const D = balance.daysPerSeason;
@@ -25,7 +26,7 @@ describe('bush placement', () => {
 
   it('stands them on open meadow in clusters', () => {
     expect(bushes.length).toBeGreaterThanOrEqual(20);
-    for (const b of bushes) expect(tileAt(s.map, Math.floor(b.x), Math.floor(b.y))!.terrain).toBe('meadow');
+    for (const b of bushes) expect(isOpenGround({ ...s, nodes: [] }, b.x, b.y)).toBe(true);
     for (const b of bushes) {
       const near = bushes.some((o) => o !== b && Math.hypot(o.x - b.x, o.y - b.y) <= 3);
       expect(near).toBe(true);
@@ -33,18 +34,16 @@ describe('bush placement', () => {
   });
 
   it('puts most clusters at the forest edge', () => {
-    const nearForest = (x: number, y: number) => {
-      for (let dy = -3; dy <= 3; dy++)
-        for (let dx = -3; dx <= 3; dx++) if (tileAt(s.map, x + dx, y + dy)?.terrain === 'forest') return true;
-      return false;
-    };
-    const share = bushes.filter((b) => nearForest(Math.floor(b.x), Math.floor(b.y))).length / bushes.length;
+    const trees = s.nodes.filter((n) => n.kind === 'tree');
+    const nearForest = (x: number, y: number) => trees.some((t) => Math.hypot(t.x - x, t.y - y) <= 3.5);
+    const share = bushes.filter((b) => nearForest(b.x, b.y)).length / bushes.length;
     expect(share).toBeGreaterThan(0.5);
   });
 
   it('keeps bushes off the village', () => {
-    for (const b of generateNodes(s.map, 1).filter((n) => n.kind === 'bush'))
-      expect(tileAt(s.map, Math.floor(b.x), Math.floor(b.y))!.buildingId).toBeUndefined();
+    const boxes = [...s.plots, ...s.buildings];
+    for (const b of generateNodes(s.map, 1, undefined, boxes).filter((n) => n.kind === 'bush'))
+      expect(boxes.some((o) => pointInObb([b.x, b.y], o))).toBe(false);
   });
 });
 

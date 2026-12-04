@@ -1,7 +1,7 @@
 import balance from './balance.json';
 import { createInitialState, type GameState } from './state';
 import { markPlot } from './building';
-import { tileAt } from './map';
+import { isOpenGround } from './world';
 import { distanceToPaths, drawPath, removePath } from './paths';
 
 const P = balance.paths;
@@ -13,11 +13,6 @@ function emptyState(seed = 3): GameState {
   s.buildings = [];
   s.plots = [];
   s.nodes = [];
-  for (const t of s.map.tiles) {
-    delete t.street;
-    delete t.plotId;
-    delete t.buildingId;
-  }
   return s;
 }
 
@@ -216,8 +211,8 @@ describe('drawPath: joining existing paths', () => {
   });
 });
 
-describe('street tiles derived from paths', () => {
-  /** A horizontal path through the centres of five tiles. */
+describe('ground a path covers', () => {
+  /** A horizontal path through five unit squares' centres. */
   function streetRow() {
     const s = emptyState();
     const { x, y } = dryRow(s);
@@ -227,13 +222,14 @@ describe('street tiles derived from paths', () => {
     return { s, tx, ty };
   }
 
-  it('marks the tiles whose centres lie within half the width', () => {
+  it('covers the points within half the width, and no others', () => {
     const { s, tx, ty } = streetRow();
-    for (let i = 0; i < 5; i++) expect(tileAt(s.map, tx + i, ty)!.street).toBe(true);
-    expect(tileAt(s.map, tx - 1, ty)?.street).toBeFalsy();
-    expect(tileAt(s.map, tx + 5, ty)?.street).toBeFalsy();
-    expect(tileAt(s.map, tx + 2, ty + 1)?.street).toBeFalsy();
-    expect(tileAt(s.map, tx + 2, ty - 1)?.street).toBeFalsy();
+    const half = P.width / 2;
+    for (let i = 0; i < 5; i++) expect(isOpenGround(s, tx + i + 0.5, ty + 0.5)).toBe(false);
+    expect(isOpenGround(s, tx + 2.5, ty + 0.5 + half - 0.05)).toBe(false);
+    expect(isOpenGround(s, tx + 2.5, ty + 0.5 + half + 0.05)).toBe(true);
+    expect(isOpenGround(s, tx - 1.5, ty + 0.5)).toBe(true);
+    expect(isOpenGround(s, tx + 6.5, ty + 0.5)).toBe(true);
   });
 
   it('lets a house plot start beside such a street', () => {
@@ -251,7 +247,7 @@ describe('street tiles derived from paths', () => {
 });
 
 describe('removePath', () => {
-  it('removes a path and the street tiles it made', () => {
+  it('removes a path and the ground it covered', () => {
     const s = emptyState();
     const { x, y } = dryRow(s);
     const tx = Math.floor(x);
@@ -260,7 +256,7 @@ describe('removePath', () => {
     const id = s.map.paths[0].id;
     expect(removePath(s, id)).toBeNull();
     expect(s.map.paths).toHaveLength(0);
-    expect(tileAt(s.map, tx + 2, ty)!.street).toBeFalsy();
+    expect(isOpenGround(s, tx + 2.5, ty + 0.5)).toBe(true);
   });
 
   it('refuses an unknown path', () => {
@@ -276,7 +272,7 @@ describe('removePath', () => {
     expect(markPlot(s, tx + 2.5, ty - 0.5)).toBeNull();
     expect(removePath(s, s.map.paths[0].id)).toMatch(/plot/i);
     expect(s.map.paths).toHaveLength(1);
-    expect(tileAt(s.map, tx + 2, ty)!.street).toBe(true);
+    expect(isOpenGround(s, tx + 2.5, ty + 0.5)).toBe(false);
   });
 
   it('is allowed when another path still serves the plot', () => {
@@ -286,9 +282,9 @@ describe('removePath', () => {
     const ty = Math.floor(y);
     drawPath(s, [[tx + 0.5, ty + 0.5], [tx + 4.5, ty + 0.5]]);
     markPlot(s, tx + 2.5, ty - 0.5);
-    // A second path over the same tiles, kept apart from the first by a fresh id.
+    // A second path over the same ground, kept apart from the first by a fresh id.
     s.map.paths.push({ id: 700, points: [[tx + 0.5, ty + 0.5], [tx + 4.5, ty + 0.5]], width: balance.paths.width });
     expect(removePath(s, s.map.paths[0].id)).toBeNull();
-    expect(tileAt(s.map, tx + 2, ty)!.street).toBe(true);
+    expect(isOpenGround(s, tx + 2.5, ty + 0.5)).toBe(false);
   });
 });
