@@ -19,6 +19,11 @@ import { removeAt, removeTarget } from './removeTarget';
 import { wind } from './crops';
 import { Birds, Smoke, Weather } from './effects';
 import { celestialLight, daylight, skyColors, timeOfDay } from './daylight';
+import { PostFx } from './postFx';
+import { lookParams } from './postLook';
+import { installShadeTint } from './shadeTint';
+import { graphics } from './graphics';
+import { makeMoon } from './moon';
 import { buildSurroundings, groundSignature, LOOKS, paintGround, skyTexture } from './ground';
 import { hash2 } from './noise';
 import { buildGrass } from './grass';
@@ -29,6 +34,9 @@ import { pick, type Picked } from './picking';
 import { bushKey, bushLaden, bushModel } from './bushes';
 import { outcropKey, outcropModel, stoneKey, stoneModel } from './stones';
 import { animatePerson, figureScale, makePerson, needsRebuild, type Person } from './people';
+
+// Coloured shade for every lit material; must run before the first material compiles.
+installShadeTint();
 
 type BadgeKind = 'cold' | 'hungry';
 const badgeCache = new Map<BadgeKind, THREE.SpriteMaterial>();
@@ -147,6 +155,7 @@ export function VillageView() {
     renderer.shadowMap.type = THREE.PCFShadowMap;
     mount.appendChild(renderer.domElement);
     const scene = new THREE.Scene();
+    let post: PostFx | null = null;
     const pmrem = new THREE.PMREMGenerator(renderer);
     const envs = new Map<Season, THREE.Texture>();
     scene.environmentIntensity = 0.45;
@@ -175,7 +184,7 @@ export function VillageView() {
     scene.background = skyTex;
     let skyKey = '';
     const stars = makeStars(centre.x, centre.z);
-    const moon = new THREE.Mesh(new THREE.CircleGeometry(4, 24), new THREE.MeshBasicMaterial({ color: '#f6f1dc', fog: false, transparent: true }));
+    const moon = makeMoon();
     scene.add(stars, moon);
     const nightBlue = new THREE.Color('#3a4d80');
     const moonLight = new THREE.Color('#9fb3e8');
@@ -218,7 +227,10 @@ export function VillageView() {
       moon.lookAt(centre);
       (moon.material as THREE.MeshBasicMaterial).opacity = d.night;
       moon.visible = d.night > 0.01;
+      lookNow = { params: lookParams(season, d), sunDir: light.dir, hazeColor: sky.fog };
     }
+    /** The screen look for this moment, handed to the post passes once the camera has moved for the frame. */
+    let lookNow: { params: ReturnType<typeof lookParams>; sunDir: [number, number, number]; hazeColor: string } | null = null;
 
     const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 400);
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -241,6 +253,7 @@ export function VillageView() {
     window.addEventListener('blur', onBlur);
     controls.screenSpacePanning = false;
     controls.update();
+    post = new PostFx(renderer, scene, camera);
 
     // The painted ground of the map, and the hills and mountains around it.
     const groundCanvas = document.createElement('canvas');
@@ -481,6 +494,7 @@ export function VillageView() {
       const w = mount.clientWidth;
       const h = mount.clientHeight;
       renderer.setSize(w, h);
+      post?.setSize(w, h, renderer.getPixelRatio());
       camera.aspect = w / Math.max(1, h);
       camera.updateProjectionMatrix();
     }
@@ -800,7 +814,10 @@ export function VillageView() {
       // Clamping moves the camera with its target, so the view slides along the edge instead of tilting.
       camera.position.add(controls.target.clone().sub(before));
       controls.update();
-      renderer.render(scene, camera);
+      if (post && lookNow && graphics.settings.effects) {
+        post.update(lookNow.params, { camera, sunDir: lookNow.sunDir, sunColor: sun.color, hazeColor: lookNow.hazeColor });
+        post.render();
+      } else renderer.render(scene, camera);
       raf = requestAnimationFrame(animate);
     };
     animate();
@@ -827,6 +844,7 @@ export function VillageView() {
       (stars.material as THREE.Material).dispose();
       moon.geometry.dispose();
       (moon.material as THREE.Material).dispose();
+      post?.dispose();
       renderer.dispose();
       mount.removeChild(renderer.domElement);
     };

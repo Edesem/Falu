@@ -23,6 +23,12 @@ export interface SeasonLook {
   flowers: string[];
   /** Crop strips on the hillsides. */
   strips: string[];
+  /** Screen grade applied after tone mapping: multipliers for bright and dark tones (linear RGB). */
+  grade: { highlight: [number, number, number]; shadow: [number, number, number]; saturation: number; contrast: number; vignette: number };
+  /** Aerial haze: density per world unit, glow towards the sun, and strength of the light shafts. */
+  haze: { density: number; sunGlow: number; rays: number };
+  /** Bloom on the brightest parts of the frame (before tone mapping). */
+  bloom: { strength: number; radius: number; threshold: number };
 }
 
 export const LOOKS: Record<Season, SeasonLook> = {
@@ -32,6 +38,9 @@ export const LOOKS: Record<Season, SeasonLook> = {
     sun: '#fff3dc', sunIntensity: 2.6, hemiSky: '#cfe6ff', hemiGround: '#5d6b3a', hemiIntensity: 1.1,
     hills: '#7c9c55', mountains: '#7d93a6', flowers: ['#ffffff', '#f5e15a', '#c99be0', '#ffd3e6'],
     strips: ['#7d6248', '#92b060', '#7fa257', '#a7b86a'],
+    grade: { highlight: [1.05, 1.0, 0.92], shadow: [0.94, 0.9, 1.04], saturation: 1.15, contrast: 1.04, vignette: 0.32 },
+    haze: { density: 0.012, sunGlow: 0.55, rays: 0.25 },
+    bloom: { strength: 0.28, radius: 0.55, threshold: 0.9 },
   },
   summer: {
     meadow: '#a0ad5c', meadowDark: '#829248', meadowDry: '#bdb469', forestFloor: '#56663a', clay: '#c19256', street: '#b89d78',
@@ -39,6 +48,9 @@ export const LOOKS: Record<Season, SeasonLook> = {
     sun: '#fff0cf', sunIntensity: 3.0, hemiSky: '#d6ebff', hemiGround: '#6b6a3a', hemiIntensity: 1.1,
     hills: '#879a4e', mountains: '#8396a8', flowers: ['#f5e15a', '#ffffff', '#e0573f', '#f0a640'],
     strips: ['#c9b35a', '#9aa851', '#b59a52', '#7f9a4a'],
+    grade: { highlight: [1.08, 0.99, 0.86], shadow: [0.95, 0.88, 1.02], saturation: 1.2, contrast: 1.05, vignette: 0.35 },
+    haze: { density: 0.014, sunGlow: 0.7, rays: 0.3 },
+    bloom: { strength: 0.32, radius: 0.6, threshold: 0.88 },
   },
   autumn: {
     meadow: '#a6a862', meadowDark: '#8c9050', meadowDry: '#b8a66a', forestFloor: '#7a5e38', clay: '#b4834f', street: '#a89070',
@@ -46,6 +58,9 @@ export const LOOKS: Record<Season, SeasonLook> = {
     sun: '#ffd9a8', sunIntensity: 2.4, hemiSky: '#e8dccb', hemiGround: '#6b5530', hemiIntensity: 1.0,
     hills: '#97894a', mountains: '#8c8f9c', flowers: ['#e8b04a', '#c4602e', '#f2e2b0'],
     strips: ['#8a6a42', '#a38f4e', '#7a6a3e', '#9a8a50'],
+    grade: { highlight: [1.1, 0.98, 0.82], shadow: [0.96, 0.87, 0.98], saturation: 1.18, contrast: 1.06, vignette: 0.38 },
+    haze: { density: 0.017, sunGlow: 0.8, rays: 0.35 },
+    bloom: { strength: 0.3, radius: 0.6, threshold: 0.88 },
   },
   winter: {
     meadow: '#eef3f6', meadowDark: '#d4dfe7', meadowDry: '#e4eaee', forestFloor: '#dfe6ea', clay: '#e7e2dc', street: '#b8b0a6',
@@ -53,5 +68,8 @@ export const LOOKS: Record<Season, SeasonLook> = {
     sun: '#e8f0ff', sunIntensity: 2.0, hemiSky: '#e4eeff', hemiGround: '#9aa6b0', hemiIntensity: 1.3,
     hills: '#e9eef2', mountains: '#b4c2cf', flowers: [],
     strips: ['#eef2f5', '#e6ecf0'],
+    grade: { highlight: [1.0, 1.0, 1.02], shadow: [0.9, 0.92, 1.06], saturation: 1.0, contrast: 1.03, vignette: 0.3 },
+    haze: { density: 0.02, sunGlow: 0.45, rays: 0.2 },
+    bloom: { strength: 0.22, radius: 0.5, threshold: 0.95 },
   },
 };
