@@ -1,5 +1,5 @@
 import { applyCommand } from './commands';
-import { placeBuilding, placeStreet, jobCapacity } from './building';
+import { placeBuilding, placeStreet, jobCapacity, storageCap } from './building';
 import { dailyProduction } from './jobs';
 import { homeTile } from './orders';
 import { deserialize, serialize } from './save';
@@ -138,7 +138,7 @@ describe('huts work the nodes around them', () => {
     for (const v of s.villagers) v.job = 'idle';
     s.nodes = [];
     s.resources.wood = s.resources.stone = 0;
-    s.resources.food = 500;
+    s.resources.food = 100;
     const b = s.buildings.find((x) => x.kind === hut) ?? addHut(s, hut);
     const node: GameNode = { id: 900, kind, x: b.x + 1, y: b.y, amount: 40 };
     s.nodes.push(node);
@@ -197,6 +197,14 @@ describe('huts work the nodes around them', () => {
     node.amount = 1;
     expect(dailyProduction(s).wood).toBeCloseTo(1);
     expect(dailyDelta(s).wood).toBeGreaterThan(-100);
+  });
+
+  it('does not use up the outcrop while the stores are full', () => {
+    const { s, node } = hutVillage('outcrop', 'miner', 'quarry');
+    s.resources.stone = storageCap(s);
+    advanceDay(s);
+    expect(node.amount).toBe(40);
+    expect(dailyProduction(s).stone ?? 0).toBe(0);
   });
 
   it('refuses a miner job when there is no quarry', () => {

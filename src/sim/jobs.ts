@@ -1,5 +1,5 @@
 import balance from './balance.json';
-import { jobCapacity } from './building';
+import { jobCapacity, storageCap } from './building';
 import { NODE_JOBS, drawFromNodes } from './nodeWork';
 import { calendarOf, type Season } from './calendar';
 import { ageGroupOf, familyOf, type GameState, type Job, type Resource, type Resources, type Villager, type WorkJob } from './state';
@@ -64,8 +64,10 @@ export function dailyProduction(state: GameState, apply = false): Partial<Resour
     out[spec.resource] = (out[spec.resource] ?? 0) + amount;
   }
   for (const [job, want] of Object.entries(wanted) as [WorkJob, number][]) {
-    const got = drawFromNodes(state, job, want, apply);
     const r = JOB_SPECS[job].resource!;
+    // Nothing is taken from a node while the stores are already full.
+    const full = state.resources[r] + (out[r] ?? 0) >= storageCap(state);
+    const got = full ? 0 : drawFromNodes(state, job, want, apply);
     if (got > 0) out[r] = (out[r] ?? 0) + got;
   }
   return out;
