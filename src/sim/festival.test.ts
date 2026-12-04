@@ -1,5 +1,5 @@
 import { addBuilding } from './building';
-import { addHouseOnNewPlot } from './testPose';
+import { addHouseOnNewPlot } from './testing/testPose';
 import { applyCommand } from './commands';
 import { festivalProblems, festivalScore, generateCandidate } from './festival';
 import { createFullVillage, type GameState } from './state';

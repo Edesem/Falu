@@ -1,5 +1,5 @@
 import { plotHousePose } from './building';
-import { findPose } from './testPose';
+import { findPose } from './testing/testPose';
 import { applyCommand } from './commands';
 import { activeFamilies, createFullVillage, type GameState } from './state';
 import { advanceDay } from './tick';

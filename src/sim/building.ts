@@ -266,11 +266,13 @@ function* candidatePoses(state: GameState, kind: BuildingKind): Generator<Pose> 
       for (let x = x0; x <= box.maxX && x < state.map.width; x += step) yield resolvePose(state, kind, x, y, 0);
 }
 
-/** How many times `hasSpot` has scanned the map for poses (not answered from its memo); for tests. */
-export const spotScans = { count: 0 };
-
-/** How many times `spotKey` has passed over the state's nodes; for tests. */
-export const spotKeys = { count: 0 };
+/** Optional observers of `hasSpot`'s work, so a test can see what was recomputed rather than answered from the memo. */
+export interface SpotProbe {
+  /** The memo key was worked out (one pass over the state's nodes). */
+  onKey?: () => void;
+  /** The map was scanned for poses for a kind (not answered from the memo). */
+  onScan?: (kind: BuildingKind) => void;
+}
 
 const spotMemo = new WeakMap<GameState, { key: string; found: Map<BuildingKind, boolean> }>();
 
@@ -279,7 +281,6 @@ const spotMemo = new WeakMap<GameState, { key: string; found: Map<BuildingKind, 
  * blocking nodes and the mature trees, the unlocked kinds), never the day, the stores or the people.
  */
 function spotKey(state: GameState): string {
-  spotKeys.count++;
   let blockers = 0;
   let blockerIds = 0;
   let mature = 0;
@@ -298,13 +299,14 @@ function spotKey(state: GameState): string {
  * Whether the building could go anywhere on the map, for the build menu. Looks at a lattice of poses at four turns,
  * and remembers the answer until something that affects placement changes.
  */
-export function hasSpot(state: GameState, kind: BuildingKind): boolean {
-  return hasSpots(state, [kind])[kind] ?? false;
+export function hasSpot(state: GameState, kind: BuildingKind, probe?: SpotProbe): boolean {
+  return hasSpots(state, [kind], probe)[kind] ?? false;
 }
 
 /** `hasSpot` for several kinds at once: the memo key, a pass over every node, is worked out once and shared. */
-export function hasSpots(state: GameState, kinds: readonly BuildingKind[]): Partial<Record<BuildingKind, boolean>> {
+export function hasSpots(state: GameState, kinds: readonly BuildingKind[], probe?: SpotProbe): Partial<Record<BuildingKind, boolean>> {
   const key = spotKey(state);
+  probe?.onKey?.();
   let memo = spotMemo.get(state);
   if (!memo || memo.key !== key) spotMemo.set(state, (memo = { key, found: new Map() }));
   const result: Partial<Record<BuildingKind, boolean>> = {};
@@ -316,7 +318,7 @@ export function hasSpots(state: GameState, kinds: readonly BuildingKind[]): Part
     let found = memo.found.get(kind);
     if (found === undefined) {
       found = false;
-      spotScans.count++;
+      probe?.onScan?.(kind);
       for (const pose of candidatePoses(state, kind)) {
         if (placementProblem(state, kind, pose) === null) {
           found = true;

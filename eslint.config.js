@@ -15,4 +15,12 @@ export default tseslint.config(
       'react-hooks/exhaustive-deps': 'warn',
     },
   },
+  {
+    // Test helpers live in `testing/` and may only be imported by tests, so the game build never reaches them.
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/**/*.test.{ts,tsx}', 'src/**/testing/**'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [{ group: ['**/testing/*', '**/testing'], message: 'Test helpers may only be imported by *.test.ts(x) files.' }] }],
+    },
+  },
 );

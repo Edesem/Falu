@@ -8,7 +8,7 @@ import { nearestOnPolyline } from './spline';
 import { createInitialState } from './state';
 import { serialize } from './save';
 import { terrainHeight } from './terrain';
-import { bareWorld, findPose, poseFor } from './testPose';
+import { bareWorld, findPose, poseFor } from './testing/testPose';
 import { unlockAll } from './unlocks';
 
 const deg = (d: number) => (d * Math.PI) / 180;

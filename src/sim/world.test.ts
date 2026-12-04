@@ -1,7 +1,7 @@
 import { bankPoint, distanceToRegion, inRegion, isOpenGround, obstaclesOverlapping, treesNear } from './world';
 import { addBuilding, markPlot } from './building';
 import { applyCommand } from './commands';
-import { bareWorld } from './testPose';
+import { bareWorld } from './testing/testPose';
 import type { GameMap } from './map';
 
 const square: [number, number][] = [

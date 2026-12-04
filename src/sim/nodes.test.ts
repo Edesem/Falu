@@ -7,7 +7,7 @@ import { deserialize, serialize } from './save';
 import balance from './balance.json';
 import { createFullVillage, createInitialState, RESOURCES, type GameState } from './state';
 import { obbCircleOverlap, pointInObb } from './geom';
-import { bareWorld } from './testPose';
+import { bareWorld } from './testing/testPose';
 import { forestCells, inClearing } from './terrain';
 import { inRegion, isOpenGround } from './world';
 import { unlockAll } from './unlocks';

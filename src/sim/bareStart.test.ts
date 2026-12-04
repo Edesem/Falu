@@ -7,7 +7,7 @@ import { deserialize, serialize } from './save';
 import { activeFamilies, createInitialState, type GameState } from './state';
 import { advanceDay } from './tick';
 import { startSeason } from './seasons';
-import { poseFor } from './testPose';
+import { poseFor } from './testing/testPose';
 import { pathSamples } from './paths';
 import { polylineLength } from './spline';
 import { BUILDING_KINDS, DEFAULT_HOUSE } from './map';

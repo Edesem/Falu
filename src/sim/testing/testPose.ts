@@ -1,8 +1,8 @@
 /** Test helpers: find valid building poses on a map instead of hard-coding coordinates. Not used by the game. */
-import { addBuilding, buildingObb, markPlot, plotHousePose, placementProblem, type Pose } from './building';
-import { BUILDING_SPECS, type Building, type BuildingKind } from './map';
-import { createInitialState, type GameState } from './state';
-import { unlockAll } from './unlocks';
+import { addBuilding, buildingObb, markPlot, plotHousePose, placementProblem, type Pose } from '../building';
+import { BUILDING_SPECS, type Building, type BuildingKind } from '../map';
+import { createInitialState, type GameState } from '../state';
+import { unlockAll } from '../unlocks';
 
 export interface FindOptions {
   /** Rotation to try (radians); default 0. */

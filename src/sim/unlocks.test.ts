@@ -2,7 +2,7 @@ import { applyCommand } from './commands';
 import { placeBuilding, jobCapacity, storageCap } from './building';
 import { dailyProduction } from './jobs';
 import { homePoint } from './orders';
-import { findPose, poseFor } from './testPose';
+import { findPose, poseFor } from './testing/testPose';
 import { deserialize, serialize } from './save';
 import { createFullVillage, createInitialState, type GameState, type Villager } from './state';
 import { advanceDay, dailyDelta } from './tick';

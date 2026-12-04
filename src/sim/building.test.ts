@@ -5,8 +5,6 @@ import {
   constructionStage,
   hasSpot,
   hasSpots,
-  spotKeys,
-  spotScans,
   markPlot,
   placeBuilding,
   placementProblem,
@@ -17,7 +15,7 @@ import { obbCorners } from './geom';
 import { BUILDING_SPECS, type BuildingKind, type Plot } from './map';
 import { isOpenGround } from './world';
 import { createFullVillage, type GameState } from './state';
-import { bareWorld, poseFor } from './testPose';
+import { bareWorld, poseFor } from './testing/testPose';
 import { resolvePose } from './building';
 import { refillBushes } from './nodes';
 import { inRegion } from './world';
@@ -213,21 +211,26 @@ describe('hasSpot memo', () => {
     const s = createFullVillage();
     unlockAll(s);
     expect(hasSpot(s, 'field')).toBe(true);
-    const scans = spotScans.count;
+    let scans = 0;
+    const probe = { onScan: () => scans++ };
+    expect(hasSpot(s, 'field', probe)).toBe(true);
+    expect(scans).toBe(0);
     // Villagers walk, stores change and days pass; none of it moves where a field may go.
     s.day += 1;
     s.resources.wood += 5;
-    expect(hasSpot(s, 'field')).toBe(true);
-    expect(spotScans.count).toBe(scans);
+    expect(hasSpot(s, 'field', probe)).toBe(true);
+    expect(scans).toBe(0);
   });
 
   it('scans again when a building goes up', () => {
     const s = rich();
-    hasSpot(s, 'field');
-    const before = spotScans.count;
+    let scans = 0;
+    const probe = { onScan: () => scans++ };
+    hasSpot(s, 'field', probe);
+    expect(scans).toBe(1);
     expect(placeBuilding(s, 'field', ...(Object.values(poseFor(s, 'field')) as [number, number, number]))).toBeNull();
-    hasSpot(s, 'field');
-    expect(spotScans.count).toBe(before + 1);
+    hasSpot(s, 'field', probe);
+    expect(scans).toBe(2);
   });
 });
 
@@ -235,9 +238,9 @@ describe('hasSpots', () => {
   it('works out the memo key once for any number of kinds, and agrees with hasSpot', () => {
     const s = rich();
     const kinds = Object.keys(BUILDING_SPECS) as BuildingKind[];
-    const before = spotKeys.count;
-    const all = hasSpots(s, kinds);
-    expect(spotKeys.count).toBe(before + 1);
+    let keys = 0;
+    const all = hasSpots(s, kinds, { onKey: () => keys++ });
+    expect(keys).toBe(1);
     for (const kind of kinds) expect(all[kind]).toBe(hasSpot(s, kind));
   });
 });
