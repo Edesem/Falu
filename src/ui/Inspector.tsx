@@ -121,7 +121,7 @@ export function Inspector() {
       <h2>{BUILDING_LABELS[b.kind]}</h2>
       {fam && <p>Home of the {fam.surname} family</p>}
       {b.kind === 'house' && !fam && <p>Empty</p>}
-      {b.kind === 'woodcutterHut' && b.done && <ForestCard state={state} />}
+      {b.kind === 'woodcutterHut' && b.done && <ForestCard state={state} hutId={b.id} />}
       <p>
         {stage === 'done' ? 'Finished' : `Under construction: ${stage} (${Math.floor(b.progress)}/${b.required})`}
       </p>
@@ -130,8 +130,8 @@ export function Inspector() {
 }
 
 /** The woodcutter hut's view of the forest in reach: advice, not a warning. */
-function ForestCard({ state }: { state: GameState }) {
-  const o = forestOutlook(state);
+function ForestCard({ state, hutId }: { state: GameState; hutId: number }) {
+  const o = forestOutlook(state, hutId);
   if (!o) return null;
   if (o.stock <= 0 && o.growing === 0) return <p>There are no trees within reach of this hut.</p>;
   return (

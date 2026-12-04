@@ -98,6 +98,7 @@ export function startSeason(state: GameState): void {
   births(state);
   if (season === SEASONS[2] && activeFamilies(state).length >= balance.festival.minFamilies) holdFestival(state);
   if (season !== SEASONS[3]) askToSettle(state);
+  const forest = forestNote(state);
   state.summary = {
     year,
     season,
@@ -108,7 +109,7 @@ export function startSeason(state: GameState): void {
     peopleChange: state.villagers.length - state.seasonStartPeople,
     next: whatsNext(state),
     story: familyStory(state),
-    ...(forestNote(state) ? { forest: forestNote(state)! } : {}),
+    ...(forest ? { forest } : {}),
   };
   state.seasonStartPeople = state.villagers.length;
 }

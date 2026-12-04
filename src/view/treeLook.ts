@@ -8,7 +8,7 @@ export interface TreeLook {
 }
 
 const LOOKS: Record<TreeStage, TreeLook> = {
-  stump: { trunkWidth: 1.3, trunkHeight: 0.22, crown: 0 },
+  stump: { trunkWidth: 1.3, trunkHeight: 0.22, crown: 0.001 },
   sapling: { trunkWidth: 0.4, trunkHeight: 0.4, crown: 0.35 },
   young: { trunkWidth: 0.7, trunkHeight: 0.65, crown: 0.65 },
   mature: { trunkWidth: 1, trunkHeight: 1, crown: 1 },

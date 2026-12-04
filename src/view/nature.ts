@@ -14,6 +14,7 @@ import { treeStage, type TreeStage } from '../sim/nodes';
 import { treeLook, type TreeLook } from './treeLook';
 
 const FULL_LOOK = treeLook('mature');
+const HIDDEN_LOOK: TreeLook = { trunkWidth: 0.001, trunkHeight: 0.001, crown: 0.001 };
 
 interface TreeSpot {
   x: number;
@@ -177,8 +178,8 @@ export function buildTrees(s: GameState): {
     });
     trunks.instanceMatrix.needsUpdate = true;
   };
-  const reseat = (map: GameMap) => {
-    for (const t of spots) t.y = terrainHeight(map, t.x, t.z);
+  /** Redraws every instance from the spots' current heights and looks. */
+  const replace = () => {
     place(trunks, conifers);
     place(trunks, broad, conifers.length);
     place(cones, conifers);
@@ -189,7 +190,11 @@ export function buildTrees(s: GameState): {
       mesh.computeBoundingSphere();
     }
   };
-  const stages = new Map<number, TreeStage>();
+  const reseat = (map: GameMap) => {
+    for (const t of spots) t.y = terrainHeight(map, t.x, t.z);
+    replace();
+  };
+  const stages = new Map<number, TreeStage | 'gone'>();
   let seenDay = -1;
   const update = (state: GameState) => {
     if (state.day === seenDay) return;
@@ -203,8 +208,15 @@ export function buildTrees(s: GameState): {
       for (const t of byNode.get(n.id) ?? []) t.look = treeLook(stage);
       changed = true;
     }
-    if (!changed) return;
-    reseat(s.map);
+    // A node that is gone (a stump cleared by planting or a path) leaves its spot hidden rather than frozen as a stump.
+    const present = new Set(state.nodes.map((n) => n.id));
+    for (const [id, spotList] of byNode)
+      if (!present.has(id) && stages.get(id) !== 'gone') {
+        stages.set(id, 'gone');
+        for (const t of spotList) t.look = HIDDEN_LOOK;
+        changed = true;
+      }
+    if (changed) replace();
   };
   const byNode = new Map<number, TreeSpot[]>();
   for (const t of spots) if (t.nodeId !== undefined) byNode.set(t.nodeId, [...(byNode.get(t.nodeId) ?? []), t]);

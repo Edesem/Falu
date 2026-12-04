@@ -90,4 +90,13 @@ describe('forestOutlook', () => {
     const s = game(trees, 1);
     expect(forestOutlook(s)!.shrinking).toBe(false);
   });
+
+  it('can look at one hut alone, with the cutters shared between huts', () => {
+    const s = game([{ id: 1, x: 10, y: 11, amount: 30 }, { id: 2, x: 60, y: 60, amount: 20 }], 2);
+    s.buildings.push({ id: 901, kind: 'woodcutterHut', x: 60, y: 59, w: 1, h: 1, rot: 0, done: true } as never);
+    expect(forestOutlook(s, 900)?.stock).toBe(30);
+    expect(forestOutlook(s, 901)?.stock).toBe(20);
+    expect(forestOutlook(s, 900)?.cutPerYear).toBeCloseTo(4 * YEAR);
+    expect(forestOutlook(s)?.stock).toBe(50);
+  });
 });
