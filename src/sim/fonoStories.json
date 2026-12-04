@@ -7,17 +7,17 @@
   "met": [
     "{woman} and {man} first caught each other’s eye at the fonó, and now they are courting.",
     "Between the songs and the spinning at the fonó, {woman} and {man} found each other. They are courting now.",
-    "{woman} and {man} sat side by side at the fonó all winter long, and now they are courting."
+    "{woman} and {man} sat side by side at the fonó, and now they are courting."
   ],
   "summary": {
-    "evenings": "The fonó saw {evenings} evenings this winter; {average} came on an average night.",
+    "evenings": "The fonó stood through {evenings} winter evenings; {average} came on an average night.",
     "told": "{teller} told {tale}, and {song} was sung again and again.",
     "couples": {
       "one": "One couple met there.",
       "many": "{count} couples met there."
     },
     "quiet": "The fonó stayed quiet this winter.",
-    "sung": "{song} was sung again and again."
+    "sung": "People sang {song} again and again."
   },
   "tales": {
     "hungarian": [
