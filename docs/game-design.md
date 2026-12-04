@@ -1,6 +1,6 @@
 # Falu — Game Design Doc
 
-Dec 3, 2026 · Levente Zoltán
+Dec 3, 2026 · Levente Zoltán · updated Dec 4, 2026 (slower days, hands-on early game, stone)
 
 ## Overview
 
@@ -9,9 +9,9 @@ Falu is a cozy village builder set in 1800s Transylvania. You grow a small villa
 **Design pillars**
 
 - **Your village, your pride (the main pillar).** The player should feel the village is theirs and be proud of it, the way Minecraft players are proud of what they build. Every other pillar serves this one.
-- **Earned, not grindy.** Building takes real in-game time, so what you have means something. The time comes from seasons, growth and construction you can watch, never from repeating the same clicks.
+- **Earned, not grindy.** Building takes real in-game time, so what you have means something. The time comes from seasons, growth and construction you can watch, never from repeating the same clicks. One order keeps a villager busy until the job is done.
 - **Chill first.** No game over and no war. Mistakes slow you down; they never end the game.
-- **Light management.** A small set of resources and a simple job board. Never a spreadsheet.
+- **Hands-on first, then delegate.** You start with one family and direct each person yourself: who chops, who gathers, who builds. As the village grows, buildings and jobs take over the routine work, so it never turns into a spreadsheet. A small set of resources keeps it light.
 - **Open choice.** Specialise or do a bit of everything. Compete with neighbours or ignore them. Lean into one culture or stay mixed. Nothing is locked; changing direction just takes time.
 - **Real culture as gameplay.** Festivals, house plots, building together (*kaláka*), winter spinning evenings (*fonó*) and regional folk dress are mechanics, not decoration.
 - **Life you can watch.** Villagers grow up, marry, get old and pass things down. Stories happen without any written dialogue.
@@ -27,7 +27,7 @@ Falu is a cozy village builder set in 1800s Transylvania. You grow a small villa
 - **Showing it off.** A photo mode, festival visitors who comment on the village, and a prettiest-village prize at regional festivals.
 - **Losses are real.** Families who leave don't come back on their own, which makes everything you keep worth more.
 
-**Pacing target (to tune in playtests):** first new house within your first season; a village you're proud of after about 10–15 hours; a church tower or market town as a goal several in-game years away. While waiting on something big, there is always something meaningful to do.
+**Pacing target (to tune in playtests):** a day lasts about 1 real minute and a season 30 days, so a season is about 30 minutes and a year about 2 hours at normal speed. Each season should feel long and memorable, not a blur. First new house within your first season; a village you're proud of after about 10–15 hours; a church tower or market town as a goal several in-game years away. While waiting on something big, there is always something meaningful to do.
 
 ## Setting
 
@@ -51,40 +51,96 @@ The setting is around 1800, with no year ever shown: the calendar reads "Year 1,
 
 ## Core loop
 
+**Day loop (shortest):** each morning, check who is idle and give them work: chop that tree, pick those bushes, carry stone to the building site. Villagers walk out, work, carry loads home, and come back to eat and sleep at dusk.
+
 **Season loop (short):** gather wood, food and materials, build, and prepare for the coming season's festival and winter.
 
 **Year loop (long):** festival, then growth, then life events (marriages, births, newcomers), then a decision to keep your direction or try something new.
 
-The short loop runs every season and is about getting ready. The long loop runs once a year: the festival is the payoff, then the village grows, people's lives move on, and you decide whether to keep your direction or try something new.
+The day loop is where you make small, personal decisions about each villager. The short loop runs every season and is about getting ready. The long loop runs once a year: the festival is the payoff, then the village grows, people's lives move on, and you decide whether to keep your direction or try something new.
+
+## Time and the early game
+
+### Time
+
+- **A day is about 1 minute** of real time at normal speed (today it is 2 seconds). **A season is 30 days**, so about 30 minutes, and a year about 2 hours. Fast speed is for waiting on something; normal speed is the intended way to play.
+- **A day matters.** It has a visible morning, working day, dusk and night. Villagers walk to their work, take a while to gather, carry what they gathered home, and stop at night. A trip to a far stone takes real time, so where you build matters.
+- **Seasons feel distinct and memorable**, with their own work, look, music and events, and enough time in each one to plan, build and get something done before winter.
+- **Life still moves.** People age one year per in-game year. With 2-hour years, coming of age, marriages and elders need their own tuning (see Open questions), so life events still happen within a play session.
+
+### Gathering from the land
+
+The map holds things to gather, each with a finite amount:
+
+| Node | Gives | Gathered by hand | Runs out? |
+| --- | --- | --- | --- |
+| **Tree** | Wood | Chop it down, then carry logs home | Yes: it becomes a stump. Forests regrow slowly (see Forests) |
+| **Stone** (loose rocks and boulders) | Stone | Break and carry it home | Yes, for good. Once harvested, the stone is gone |
+| **Berry bush** | Food | Pick berries in summer and autumn | Emptied for the year; it fruits again next summer |
+| **Animals** (later) | Food, hides | Hunting | Herds move and recover slowly |
+| **Crops** (later) | Food | Planting and harvesting fields | Replanted every spring |
+
+Each node shows how much is left when you click it. Gathering by hand is slow, so the nearest nodes go first and the village slowly clears its surroundings, which is visible on the map.
+
+### Giving orders
+
+- **Click a villager, then click a tree, stone or bush** to send them there. They keep working it, carrying loads home, and move on to the nearest node of the same kind until there is none nearby. Then they stand idle.
+- **Idle villagers are easy to spot:** an idle marker over their head and a count in the top bar, so each morning you can see who needs work.
+- Villagers can also be ordered to **build** a placed construction site or **carry** materials to it.
+- People still have skills (see Villagers and jobs): the son chops faster after a season of chopping, so who you send matters.
+
+### The opening: one house, one family
+
+The game starts bare:
+
+- **One house and one family of three:** a father, his wife and their adult son. No other buildings, no fields, no job board.
+- A small store of food and wood, enough to get started but not enough for winter.
+- Everything is gathered by hand: trees for wood, stones for stone, bushes for food. In the early game, food comes only from berry bushes; hunting and crops come later.
+- The first goals are clear and gentle: gather enough for a second building, and get food and wood stored before the first winter.
+
+### Learning by doing (unlocking buildings)
+
+Buildings unlock from what your villagers have actually done. Gather enough of something by hand, and the village learns to do it properly:
+
+| Done by hand | Unlocks | Lets you |
+| --- | --- | --- |
+| Chop enough wood (for example 50) | **Woodcutter's shack** | Assign someone as a woodcutter, who then cuts nearby trees on their own |
+| Gather enough stone (for example 30) | **Stone quarry** on a rock outcrop | Assign someone as a miner. Outcrops are large but still finite |
+| Pick enough berries (for example 40) | **Gatherer's hut** (later: hunter's lodge, fields) | Assign a gatherer who picks nearby bushes |
+| Build the first new house | **More house plots**, storehouse | Grow the village and welcome newcomers |
+
+The numbers are starting points to tune in playtests and live in `balance.json`. Unlocking never takes something away: you can still order anyone to gather by hand. Once a job building exists, the job board (see Villagers and jobs) appears for that job, so the routine work moves off your hands as the village grows.
 
 ## Resources, villagers and seasons
 
-You manage five basic resources and your people. That's enough to make choices matter, and few enough that it never feels like a spreadsheet.
+You manage six basic resources and your people. That's enough to make choices matter, and few enough that it never feels like a spreadsheet.
 
 | Resource | Where it comes from | Used for |
 | --- | --- | --- |
 | Wood | Forests (woodcutters) | Houses, tools, fuel for winter |
 | Reed | Rivers, ponds, marshes | Thatched roofs |
 | Clay | Clay pits | Mud-brick walls, pottery |
-| Food | Fields, gardens, animals, fishing | Feeding everyone, especially through winter |
+| Stone | Loose stones and boulders by hand (finite, gone once harvested); later a quarry on a rock outcrop | Foundations, chimneys and ovens, wells, later stone churches and walls |
+| Food | Berry bushes early; later fields, gardens, hunting, animals, fishing | Feeding everyone, especially through winter |
 | Coins | Selling at markets | Buying what you can't make, hiring craftspeople |
 
 **Products** like wine, cheese, embroidery, salt and pottery sit on top of these. You don't need them to survive. They're for trade, festivals and fame.
 
-**A new house costs wood + reed + clay, plus builders.** In regions without much wood, houses lean on clay and need less timber.
+**A new house costs wood + reed + clay + some stone for the foundation and chimney, plus builders.** In regions without much wood, houses lean on clay and need less timber.
 
 ### Villagers and jobs
 
-- Every building has job slots. A simple job board shows how many people are on each job; tap + or − and villagers move themselves.
-- If you want more control, drag a specific villager to a specific job.
+- **Early on there is no job board:** you give each villager orders by hand (see Giving orders).
+- Once a job building exists (woodcutter's shack, quarry, gatherer's hut…), it has job slots, and the job board shows how many people are on each job; tap + or − and villagers move themselves.
+- You can always step in: click any villager to give them a direct order, or drag them to a specific job. A direct order takes them off their job until it is done.
 - **Villagers get better with practice.** A woodcutter of ten years works faster than a beginner, so moving your best potter to the fields is a real decision.
 - **Life stages:** kids do small jobs (geese, garden), adults do the main work, and elders teach. An elder next to a young worker helps them learn faster.
 
 ### Seasons
 
-- **Spring:** plant, build, cut wood.
-- **Summer:** grow, harvest grain, build.
-- **Autumn:** big harvests, grape picking, storing food and wood for winter.
+- **Spring:** plant, build, cut wood, break stone.
+- **Summer:** grow, harvest grain, pick berries, build.
+- **Autumn:** big harvests, the last berries, grape picking, storing food and wood for winter.
 - **Winter:** no farm work. Villagers gather at the spinning house (*fonó*) for crafts, stories and courtship. Winter is when crafts get made and romances start.
 
 The question that runs the whole game is gentle: **do we have enough food and wood for winter?**
@@ -278,6 +334,10 @@ These are 19th–20th century descriptions and vary by village. Treat this as a 
 
 ### Open questions
 
+- **Life pace with 2-hour years:** coming of age at 15 would take about 30 hours of play. Options: start with an adult son and newcomers so the village grows without births; make children grow up faster than one year per year; or shorten childhood. Needs a decision before the time change ships.
+- **The first winter with only berries:** bushes fruit in summer and autumn, so the first spring is lean. How much starting food does the family get, and does the first winter need hunting or a small garden to be survivable without being trivial?
+- **Do quarries run out?** Loose stones are finite for good. Quarry outcrops are proposed as large but finite; if a long game runs out of stone, should new outcrops appear, or stone come only from trade?
+- **Festivals and markets in a one-family start:** the harvest festival needs a musician and the market needs goods to sell. When do they start: from year 1 with smaller asks, or once the village reaches a size?
 - **Era:** Decided: around 1800, no year shown. No serfdom or landlord demands: they would fight the cozy feel and the focus on building. If the middle game needs more goals later, add optional orders from a manor house or market town (for example, deliver 200 wood by autumn for coins and a favour).
 - **Maros-Küküllő dress:** needs proper research, along with local Romanian dress variants in Mezőség and along the Küküllő.
 - **Saxons and Roma:** Saxon towns were major markets near Maros-Küküllő, and Roma bands played the dance music for many villages. Should they appear as market towns, musician families or full cultures?
@@ -287,6 +347,15 @@ These are 19th–20th century descriptions and vary by village. Treat this as a 
 - **Campaign shape:** one long legacy village, short scenarios, or both?
 
 ### First prototype (small and playable)
+
+Phase 0: the hands-on rework (Dec 2026)
+
+- [ ] Slower time: 1-minute days, 30-day seasons, a day you can see (morning, work, dusk, night)
+- [ ] Villager orders: click a villager, then a tree, stone, bush or building site; repeat until it runs out; idle markers
+- [ ] Stone as a resource and finite stone nodes on the map
+- [ ] Berry bushes as the early food source
+- [ ] The bare start: one house, father, wife and adult son
+- [ ] Learn-by-doing unlocks: woodcutter's shack, quarry, gatherer's hut, then the job board
 
 Phase 1: one village that lives through a year
 
