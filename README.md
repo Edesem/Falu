@@ -8,7 +8,7 @@ This is the MVP: one village, two years, families, winter and a harvest festival
 
 - **Jobs**: open Jobs from the bottom toolbar and use + and −, or click a villager and pick a job.
   Fields, the woodcutter's hut, reed beds and clay pits each take a few workers.
-- **Build**: draw streets, mark long house plots beside them, then place houses
+- **Build**: drag to draw curved paths (hold Shift for a straight one, Esc to cancel), mark long house plots beside them, then place houses
   and storehouses on plots. Fields go on open land, reed beds by the pond, clay
   pits on clay, the hut by the forest, the green beside the street. Builders
   raise each site through foundation, walls, roof and whitewash. A house also
