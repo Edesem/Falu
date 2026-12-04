@@ -283,6 +283,88 @@ describe('room for brides and kin', () => {
   });
 });
 
+describe('weddings between full houses', () => {
+  function betroth(s: GameState, woman: Villager, man: Villager): void {
+    woman.betrothedId = man.id;
+    man.betrothedId = woman.id;
+    woman.betrothedOnDay = man.betrothedOnDay = s.day;
+  }
+
+  it('two full families that promise each other their daughters swap brides', () => {
+    const s = createInitialState();
+    const ilona = addVillager(s, 'Ács', 'Ilona', 19, 'f');
+    const julia = addVillager(s, 'Lakatos', 'Júlia', 19, 'f');
+    const lajos = addVillager(s, 'Lakatos', 'Lajos', 20, 'm');
+    const peter = person(s, 'Péter');
+    const acs = fam(s, 'Ács').id;
+    const lakatos = fam(s, 'Lakatos').id;
+    expect(s.villagers.filter((v) => v.familyId === acs)).toHaveLength(houseRoom(s, acs));
+    expect(s.villagers.filter((v) => v.familyId === lakatos)).toHaveLength(houseRoom(s, lakatos));
+    betroth(s, ilona, lajos);
+    betroth(s, julia, peter);
+    weddings(s);
+    expect(ilona.familyId).toBe(lakatos);
+    expect(julia.familyId).toBe(acs);
+    expect(ilona.spouseId).toBe(lajos.id);
+    expect(julia.spouseId).toBe(peter.id);
+  });
+
+  it('three full families in a ring of promised daughters all marry', () => {
+    const s = createInitialState();
+    // Ács, Lakatos and Pădurariu each fill up to their house size with children.
+    const fill = (surname: string, n: number) => {
+      const id = fam(s, surname).id;
+      while (s.villagers.filter((v) => v.familyId === id).length < n) addVillager(s, surname, `Fill${s.nextId}`, 5, 'm');
+    };
+    s.villagers = s.villagers.filter((v) => v.name !== 'Zsófia');
+    const sonA = person(s, 'Péter');
+    const daughterA = addVillager(s, 'Ács', 'Ilona', 19, 'f');
+    const sonL = addVillager(s, 'Lakatos', 'Lajos', 20, 'm');
+    const daughterL = addVillager(s, 'Lakatos', 'Júlia', 19, 'f');
+    const sonP = addVillager(s, 'Pădurariu', 'Vasile', 21, 'm');
+    const daughterP = addVillager(s, 'Pădurariu', 'Elena', 18, 'f');
+    for (const surname of ['Ács', 'Lakatos', 'Pădurariu']) fill(surname, houseRoom(s, fam(s, surname).id));
+    betroth(s, daughterA, sonL); // Ács -> Lakatos
+    betroth(s, daughterL, sonP); // Lakatos -> Pădurariu
+    betroth(s, daughterP, sonA); // Pădurariu -> Ács
+    weddings(s);
+    expect(daughterA.spouseId).toBe(sonL.id);
+    expect(daughterL.spouseId).toBe(sonP.id);
+    expect(daughterP.spouseId).toBe(sonA.id);
+  });
+
+  it('when only some couples fit a house, the rest wait and the swap still happens', () => {
+    const s = createInitialState();
+    s.villagers = s.villagers.filter((v) => v.name !== 'Zsófia');
+    const ilona = addVillager(s, 'Ács', 'Ilona', 19, 'f');
+    const andras = addVillager(s, 'Ács', 'András', 20, 'm');
+    const julia = addVillager(s, 'Lakatos', 'Júlia', 19, 'f');
+    const lajos = addVillager(s, 'Lakatos', 'Lajos', 20, 'm');
+    const elena = addVillager(s, 'Pădurariu', 'Elena', 18, 'f');
+    const peter = person(s, 'Péter');
+    betroth(s, ilona, lajos);
+    betroth(s, julia, peter);
+    betroth(s, elena, andras);
+    weddings(s);
+    expect(ilona.spouseId).toBe(lajos.id);
+    expect(julia.spouseId).toBe(peter.id);
+    expect(elena.spouseId).toBeUndefined(); // Ács has no place left for a third arrival
+  });
+
+  it('a swap into a house that is already past its room still waits', () => {
+    const s = createInitialState();
+    const ilona = addVillager(s, 'Ács', 'Ilona', 19, 'f');
+    const julia = addVillager(s, 'Lakatos', 'Júlia', 19, 'f');
+    const lajos = addVillager(s, 'Lakatos', 'Lajos', 20, 'm');
+    addVillager(s, 'Lakatos', 'Extra', 1, 'm'); // Lakatos is already over its room: nobody can arrive
+    betroth(s, ilona, lajos);
+    betroth(s, julia, person(s, 'Péter'));
+    weddings(s);
+    expect(ilona.spouseId).toBeUndefined();
+    expect(julia.spouseId).toBeUndefined();
+  });
+});
+
 describe('waiting and naming', () => {
   it('an engagement that waits too long for room is broken off', () => {
     const s = createInitialState();

@@ -154,6 +154,8 @@ export function weddings(state: GameState): void {
     }
     waiting = waiting.filter((m) => m.betrothedId !== undefined);
   }
+  marryTogether(state, waiting);
+  waiting = waiting.filter((m) => m.betrothedId !== undefined);
   // The rest wait for room in his house or for her to be free to leave, but not for ever.
   const year = balance.daysPerSeason * 4;
   for (const man of waiting) {
@@ -164,6 +166,31 @@ export function weddings(state: GameState): void {
     for (const p of [man, woman]) p.betrothedId = p.betrothedOnDay = undefined;
     addLog(state, `${fullName(state, woman)} and ${fullName(state, man)} broke off their engagement after waiting too long.`);
   }
+}
+
+/**
+ * Couples that block each other (full houses whose daughters are promised to each other's sons,
+ * in a pair or a longer ring) marry in one step if every house then stays within its room.
+ */
+function marryTogether(state: GameState, waiting: Villager[]): void {
+  let group = waiting.filter((m) => canLeaveHome(state, find(state, m.betrothedId)!));
+  for (let changed = true; changed; ) {
+    const net = new Map<number, number>();
+    const move = (familyId: number, n: number) => net.set(familyId, (net.get(familyId) ?? 0) + n);
+    for (const m of group) {
+      move(m.familyId, 1);
+      move(find(state, m.betrothedId)!.familyId, -1);
+    }
+    const fits = (m: Villager) => {
+      const living = state.villagers.filter((v) => v.familyId === m.familyId).length;
+      return living + (net.get(m.familyId) ?? 0) <= houseRoom(state, m.familyId);
+    };
+    // Drop one couple at a time: a house that fits some of its arrivals should keep them.
+    const over = group.map(fits).lastIndexOf(false);
+    changed = over >= 0;
+    if (changed) group = group.filter((_, i) => i !== over);
+  }
+  for (const man of group) marry(state, man, find(state, man.betrothedId)!);
 }
 
 function marry(state: GameState, man: Villager, woman: Villager): void {
