@@ -1,0 +1,99 @@
+// @vitest-environment jsdom
+import * as THREE from 'three';
+import { addBuilding } from '../sim/building';
+import balance from '../sim/balance.json';
+import { createFullVillage, type GameState } from '../sim/state';
+import { fonoGlass, buildingModel } from './buildings';
+import { daylight, timeOfDay } from './daylight';
+import { fonoGlow } from './fonoLight';
+import { homeOf, villagerPosition, workplaceOf } from './positions';
+
+const WINTER = 3 * balance.daysPerSeason;
+const EVENING = 0.55;
+
+function winterVillage(warm = true) {
+  const s = createFullVillage();
+  s.day = WINTER + 5;
+  const fono = addBuilding(s, 'spinningHouse', { x: 30, y: 30, rot: 0 }, { done: true });
+  s.fono.warm = warm;
+  for (const v of s.villagers) v.job = 'idle';
+  return { s, fono };
+}
+
+const dist = (a: [number, number], b: [number, number]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const grownUp = (s: GameState) => s.villagers.find((v) => v.age >= 17 && v.spouseId !== undefined)!;
+
+describe('villagers at the fonó on winter evenings', () => {
+  it('an idle grown-up is at the fonó in the evening, and home by the small hours', () => {
+    const { s, fono } = winterVillage();
+    const v = grownUp(s);
+    expect(dist(villagerPosition(s, v, EVENING), [fono.x, fono.y])).toBeLessThan(2);
+    expect(dist(villagerPosition(s, v, 0.95), [fono.x, fono.y])).toBeGreaterThan(2);
+    expect(villagerPosition(s, v, 0.95)).toEqual(homeOf(s, v));
+  });
+
+  it('they walk there rather than appear: part-way between home and the fonó', () => {
+    const { s, fono } = winterVillage();
+    const v = grownUp(s);
+    const walking = villagerPosition(s, v, 0.43);
+    expect(dist(walking, [fono.x, fono.y])).toBeLessThan(dist(homeOf(s, v), [fono.x, fono.y]));
+    expect(dist(walking, homeOf(s, v))).toBeGreaterThan(0.05);
+  });
+
+  it('nobody goes in summer, or when the fonó is cold', () => {
+    const { s, fono } = winterVillage();
+    const v = grownUp(s);
+    s.day = 40;
+    expect(dist(villagerPosition(s, v, EVENING), [fono.x, fono.y])).toBeGreaterThan(2);
+    const cold = winterVillage(false);
+    expect(dist(villagerPosition(cold.s, grownUp(cold.s), EVENING), [cold.fono.x, cold.fono.y])).toBeGreaterThan(2);
+  });
+
+  it('children stay home', () => {
+    const { s, fono } = winterVillage();
+    const child = s.villagers.find((v) => v.age < 10)!;
+    expect(dist(villagerPosition(s, child, EVENING), [fono.x, fono.y])).toBeGreaterThan(2);
+  });
+
+  it('spinners work at the fonó by day', () => {
+    const { s, fono } = winterVillage();
+    const v = grownUp(s);
+    v.job = 'spinner';
+    expect(dist(workplaceOf(s, v), [fono.x, fono.y])).toBeLessThan(2);
+    expect(dist(villagerPosition(s, v, 0.2), [fono.x, fono.y])).toBeLessThan(2);
+  });
+
+  it('several attendees do not stand on the same spot', () => {
+    const { s } = winterVillage();
+    const spots = s.villagers.filter((v) => v.age >= 17).map((v) => villagerPosition(s, v, EVENING).join(','));
+    expect(new Set(spots).size).toBe(spots.length);
+  });
+});
+
+describe('lit windows of the fonó', () => {
+  const dusk = (s: GameState) => daylight(timeOfDay(s.day, EVENING), 'winter');
+
+  it('glow on a winter evening when the fonó is warm', () => {
+    const { s } = winterVillage();
+    expect(fonoGlow(s, dusk(s))).toBeGreaterThan(0.5);
+  });
+
+  it('stay dark when the fonó is cold, in summer, or in broad daylight', () => {
+    expect(fonoGlow(winterVillage(false).s, dusk(winterVillage(false).s))).toBe(0);
+    const summer = winterVillage().s;
+    summer.day = 40;
+    expect(fonoGlow(summer, daylight(timeOfDay(summer.day, EVENING), 'summer'))).toBe(0);
+    const noon = winterVillage().s;
+    expect(fonoGlow(noon, daylight(0.5, 'winter'))).toBeLessThan(0.01);
+  });
+
+  it('the fonó model has windows with its own glass, which the day cycle can light', () => {
+    const { s, fono } = winterVillage();
+    const g = buildingModel(s, fono, { season: 'winter', inhabited: true, festive: false });
+    const glass: THREE.Object3D[] = [];
+    g.traverse((o) => {
+      if ((o as THREE.Mesh).material === fonoGlass) glass.push(o);
+    });
+    expect(glass.length).toBeGreaterThanOrEqual(4);
+  });
+});

@@ -11,8 +11,10 @@ import { PathStroke } from './pathInput';
 import { committedPoints, previewStroke, strokeReleaseAction, type StrokePreview } from './pathPreview';
 import { ribbonGeometry } from './pathRibbon';
 import { useGame } from '../ui/useGame';
+import type { GameState } from '../sim/state';
+import { fonoGlow } from './fonoLight';
 import { villagerPosition } from './positions';
-import { buildingKey, buildingModel, litGlass, plotFences, type BuildingLook } from './buildings';
+import { buildingKey, buildingModel, fonoGlass, litGlass, plotFences, type BuildingLook } from './buildings';
 import { obbCorners, type Obb } from '../sim/geom';
 import { toolPreview } from './toolPreview';
 import { removeAt, removeTarget } from './removeTarget';
@@ -192,7 +194,7 @@ export function VillageView() {
     const duskOrange = new THREE.Color('#ff8a3c');
     const sunDir = new THREE.Vector3();
     /** Sun, moon, sky and lamplight for the current moment. */
-    function applyDaylight(season: Season, tod: number) {
+    function applyDaylight(season: Season, tod: number, state: GameState) {
       const look = LOOKS[season];
       const d = daylight(tod, season);
       const sky = skyColors(season, d);
@@ -223,6 +225,7 @@ export function VillageView() {
       hemi.intensity = look.hemiIntensity * d.ambient;
       scene.environmentIntensity = 0.45 * (0.25 + 0.75 * (1 - d.night));
       litGlass.emissiveIntensity = d.night * 2.4 + d.warmth * 0.4;
+      fonoGlass.emissiveIntensity = fonoGlow(state, d);
       (stars.material as THREE.PointsMaterial).opacity = Math.max(0, d.night * 1.2 - 0.2);
       moon.position.copy(centre).addScaledVector(sunDir.set(...light.moonDir), 170);
       moon.lookAt(centre);
@@ -792,7 +795,7 @@ export function VillageView() {
       for (const b of badges) b.position.y = Math.sin(t * 2.5) * 0.05;
 
       wind.value = t;
-      if (season) applyDaylight(season, timeOfDay(s.day, frac));
+      if (season) applyDaylight(season, timeOfDay(s.day, frac), s);
       smoke.animate(t);
       weather.animate(t);
       birds.animate(t);

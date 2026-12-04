@@ -1,11 +1,13 @@
 import balance from '../sim/balance.json';
 import type { Building, BuildingKind } from '../sim/map';
 import { calendarOf } from '../sim/calendar';
+import { attendsFono, fonoAttendees } from '../sim/fonoAttendance';
 import { JOB_SPECS } from '../sim/jobs';
 import { bankPoint } from '../sim/world';
 import { loadFrom } from '../sim/nodes';
 import { homePoint, tripTimes, villageCentre } from '../sim/orders';
 import type { GameState, Villager } from '../sim/state';
+import { fonoOpen } from './fonoLight';
 
 const O = balance.orders;
 
@@ -86,6 +88,21 @@ function lerp(a: Point, b: Point, t: number): Point {
 const AT_WORK = 0.05;
 const LEAVE_WORK = 0.4;
 const HOME = 0.5;
+/** On a winter evening with the fonó open: walk there after work, stay until about 22:30, then walk home. */
+const AT_FONO = 0.47;
+const LEAVE_FONO = 0.62;
+const HOME_FROM_FONO = 0.7;
+
+/** Where one of the evening's company stands round the fonó, spread out so nobody shares a spot. */
+function fonoSpot(s: GameState, v: Villager): Point | null {
+  if (!fonoOpen(s) || !attendsFono(v)) return null;
+  const fono = s.buildings.find((b) => b.kind === 'spinningHouse' && b.done);
+  if (!fono) return null;
+  const i = fonoAttendees(s).indexOf(v);
+  const angle = i * 2.4; // the golden angle, so they fan out
+  const r = 0.95 + 0.15 * (i % 3);
+  return [fono.x + Math.cos(angle) * r, fono.y + Math.sin(angle) * r];
+}
 
 /** Where someone on a direct order is: walking out, working at the node, or carrying the load home. */
 function taskPosition(s: GameState, v: Villager, dayFraction: number, home: Point): Point | null {
@@ -120,6 +137,12 @@ export function villagerPosition(s: GameState, v: Villager, dayFraction: number,
   const work = job[0] === house[0] && job[1] === house[1] ? home : job;
   if (dayFraction <= AT_WORK) return lerp(home, work, dayFraction / AT_WORK);
   if (dayFraction < LEAVE_WORK) return work;
+  const spot = fonoSpot(s, v);
+  if (spot) {
+    if (dayFraction < AT_FONO) return lerp(work, spot, (dayFraction - LEAVE_WORK) / (AT_FONO - LEAVE_WORK));
+    if (dayFraction < LEAVE_FONO) return spot;
+    return dayFraction < HOME_FROM_FONO ? lerp(spot, home, (dayFraction - LEAVE_FONO) / (HOME_FROM_FONO - LEAVE_FONO)) : home;
+  }
   if (dayFraction < HOME) return lerp(work, home, (dayFraction - LEAVE_WORK) / (HOME - LEAVE_WORK));
   return home;
 }
