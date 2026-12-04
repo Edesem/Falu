@@ -1,3 +1,4 @@
+import fixtureV5 from './fixtures/save-v5.json';
 import { applyCommand } from './commands';
 import { deserialize, serialize } from './save';
 import start from './start.json';
@@ -82,5 +83,29 @@ describe('departures this season', () => {
     s.families[0].leftOnDay = 100;
     const loaded = deserialize(JSON.stringify({ format: 'falu-save', version: 1, state: s }));
     expect(loaded.families[0].departureTold).toBeUndefined();
+  });
+});
+
+describe('v5 save fixture', () => {
+  const raw = JSON.stringify(fixtureV5);
+
+  it('loads with every node moved to its tile centre (+0.5) and keeps running', () => {
+    const old = JSON.parse(raw);
+    expect(old.version).toBe(5);
+    const loaded = deserialize(raw);
+    expect(loaded.nodes.length).toBe(old.state.nodes.length);
+    loaded.nodes.forEach((n, i) => {
+      expect(n.x).toBe(old.state.nodes[i].x + 0.5);
+      expect(n.y).toBe(old.state.nodes[i].y + 0.5);
+    });
+    for (let i = 0; i < 10; i++) advanceDay(loaded);
+    expect(loaded.day).toBe(old.state.day + 10);
+  });
+
+  it('writes version 6 and does not shift nodes again on a v6 round trip', () => {
+    const loaded = deserialize(raw);
+    const json = serialize(loaded);
+    expect(JSON.parse(json).version).toBe(6);
+    expect(deserialize(json).nodes).toEqual(loaded.nodes);
   });
 });

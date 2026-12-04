@@ -5,7 +5,7 @@ import { RULES, unlockPresent } from './unlocks';
 import { activeFamilies, marryFoundingCouple, villageLocation, type GameState } from './state';
 
 const FORMAT = 'falu-save';
-const VERSION = 5;
+const VERSION = 6;
 
 export function serialize(state: GameState): string {
   return JSON.stringify({ format: FORMAT, version: VERSION, state });
@@ -14,7 +14,7 @@ export function serialize(state: GameState): string {
 export function deserialize(json: string): GameState {
   const data = JSON.parse(json);
   if (data?.format !== FORMAT || !data.state) throw new Error('This is not a Falu save');
-  if (data.version !== 1 && data.version !== 2 && data.version !== 3 && data.version !== 4 && data.version !== VERSION) throw new Error(`Unsupported save version ${data.version}`);
+  if (data.version !== 1 && data.version !== 2 && data.version !== 3 && data.version !== 4 && data.version !== 5 && data.version !== VERSION) throw new Error(`Unsupported save version ${data.version}`);
   const state = data.state as GameState;
   // Saves from before villages had names.
   state.villageName ??= start.defaultVillageName;
@@ -31,6 +31,12 @@ export function deserialize(json: string): GameState {
     state.resources.stone ??= 0;
     if (state.summary) state.summary.stone ??= state.resources.stone;
     state.nodes = generateNodes(state.map, state.rngSeed);
+  }
+  // Version 6 stores node centres in world units: a node that stood on tile (x, y) is now at (x + 0.5, y + 0.5).
+  // Done before anything below adds nodes, which are generated with float centres already.
+  if (data.version >= 3 && data.version < 6) for (const n of state.nodes) {
+    n.x += 0.5;
+    n.y += 0.5;
   }
   // Version 4 added direct orders (`Villager.task`), which is optional: older saves need no change.
   // Version 5 added rock outcrops, hand-gathered totals and unlocked buildings. An older village keeps
