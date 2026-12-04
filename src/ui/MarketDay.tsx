@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { GOODS, NEIGHBOURS, neighbourToday, tradeLeft, tradeValue } from '../sim/market';
 import { CULTURE_LABELS, fmt, RESOURCE_LABELS } from './labels';
 import { useUi } from './uiState';
@@ -9,6 +10,13 @@ export function MarketDay() {
   const game = useGame();
   const { state } = game;
   const ui = useUi();
+  const showing = !!state.market?.open && !state.summary && !state.festival.result;
+  const { notify } = ui;
+  // A notice raised elsewhere before market day is not about trading: drop it when the dialog appears.
+  useEffect(() => {
+    if (showing) notify(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showing]);
   if (!state.market?.open || state.summary || state.festival.result) return null;
   const tradeAt = (i: number, good: (typeof GOODS)[number], amount: number) => {
     const err = game.dispatch({ type: 'trade', neighbour: i, resource: good, amount });
