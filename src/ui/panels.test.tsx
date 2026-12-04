@@ -6,11 +6,25 @@ import { TopBar } from './TopBar';
 import { JobBoard } from './JobBoard';
 import { FamilyRoster } from './FamilyRoster';
 import { deaths } from '../sim/life';
+import { UiProvider, useUi } from './uiState';
+import { JOBS } from '../sim/state';
+import { JOB_LABELS } from './labels';
+
+function NoticeProbe() {
+  return <div data-testid="notice">{useUi().notice ?? ''}</div>;
+}
 
 afterEach(cleanup);
 
 function renderWith(ui: React.ReactNode, store = new GameStore()) {
-  render(<GameProvider store={store}>{ui}</GameProvider>);
+  render(
+    <GameProvider store={store}>
+      <UiProvider>
+        {ui}
+        <NoticeProbe />
+      </UiProvider>
+    </GameProvider>,
+  );
   return store;
 }
 
@@ -36,6 +50,16 @@ describe('JobBoard', () => {
     expect(screen.getByTestId('job-fisher-count').textContent).toBe(String(before));
     fireEvent.click(screen.getByRole('button', { name: 'Add fisher' }));
     expect(screen.getByTestId('job-fisher-count').textContent).toBe(String(before + 1));
+  });
+
+  it('shows the refusal when a job cannot change', () => {
+    const store = renderWith(<JobBoard />);
+    const job = JOBS.filter((j) => j !== 'idle').find(
+      (j) => !store.state.villagers.some((v) => v.job === j),
+    );
+    expect(job).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: `Remove ${JOB_LABELS[job!].toLowerCase()}` }));
+    expect(screen.getByTestId('notice').textContent).not.toBe('');
   });
 });
 

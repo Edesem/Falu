@@ -1,9 +1,11 @@
 import { activePerks, canClaim, cultureMix, CULTURES } from '../sim/cultures';
 import { CULTURE_COLORS, CULTURE_LABELS } from './labels';
 import { useGame } from './useGame';
+import { useUi } from './uiState';
 
 export function VillagePanel() {
   const game = useGame();
+  const { notify } = useUi();
   const { state } = game;
   const mix = cultureMix(state);
   const perks = activePerks(state);
@@ -34,7 +36,7 @@ export function VillagePanel() {
             <span className="swatch" style={{ background: CULTURE_COLORS[c] }} />
             {CULTURE_LABELS[c]} {Math.round(mix[c] * 100)}%{' '}
             {state.identity !== c && canClaim(state, c) && (
-              <button className="small" onClick={() => game.dispatch({ type: 'claimIdentity', culture: c })}>
+              <button className="small" onClick={() => notify(game.dispatch({ type: 'claimIdentity', culture: c }))}>
                 Claim {CULTURE_LABELS[c]} identity
               </button>
             )}
