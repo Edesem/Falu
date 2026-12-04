@@ -1,6 +1,7 @@
 import balance from './balance.json';
 import start from './start.json';
 import { addOutcrops, generateNodes } from './nodes';
+import { chaikin, maskToPolygons } from './regions';
 import { RULES, unlockPresent } from './unlocks';
 import { activeFamilies, marryFoundingCouple, villageLocation, type GameState } from './state';
 
@@ -37,6 +38,14 @@ export function deserialize(json: string): GameState {
   if (data.version >= 3 && data.version < 6) for (const n of state.nodes) {
     n.x += 0.5;
     n.y += 0.5;
+  }
+  // Saves from before regions stored the lake and the clay pit as tile terrain: trace polygons around those tiles and
+  // round them off. Smoothing only shaves corners (less than half a tile), so every old tile centre stays inside.
+  if (!state.map.regions) {
+    const { width, height, tiles } = state.map;
+    state.map.regions = (['pond', 'clay'] as const).flatMap((kind) =>
+      maskToPolygons(tiles.map((t) => t.terrain === kind), width, height).map((poly) => ({ kind, points: chaikin(poly, 2) })),
+    );
   }
   // Version 4 added direct orders (`Villager.task`), which is optional: older saves need no change.
   // Version 5 added rock outcrops, hand-gathered totals and unlocked buildings. An older village keeps

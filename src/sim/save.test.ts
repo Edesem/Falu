@@ -1,5 +1,6 @@
 import fixtureV5 from './fixtures/save-v5.json';
 import { applyCommand } from './commands';
+import { pointInPolygon, polygonArea } from './geom';
 import { deserialize, serialize } from './save';
 import start from './start.json';
 import { createFullVillage, type GameState } from './state';
@@ -107,5 +108,30 @@ describe('v5 save fixture', () => {
     const json = serialize(loaded);
     expect(JSON.parse(json).version).toBe(6);
     expect(deserialize(json).nodes).toEqual(loaded.nodes);
+  });
+
+  it('traces the old pond and clay tiles into polygons that contain every old tile centre', () => {
+    const old = JSON.parse(raw);
+    const w = old.state.map.width;
+    expect(old.state.map.regions).toBeUndefined();
+    const loaded = deserialize(raw);
+    for (const kind of ['pond', 'clay'] as const) {
+      const regions = loaded.map.regions.filter((r) => r.kind === kind);
+      expect(regions.length).toBeGreaterThan(0);
+      for (const r of regions) expect(polygonArea(r.points)).toBeGreaterThan(0);
+      let n = 0;
+      old.state.map.tiles.forEach((t: { terrain: string }, i: number) => {
+        if (t.terrain !== kind) return;
+        n++;
+        const c: [number, number] = [(i % w) + 0.5, Math.floor(i / w) + 0.5];
+        expect(regions.some((r) => pointInPolygon(c, r.points))).toBe(true);
+      });
+      expect(n).toBeGreaterThan(0);
+    }
+  });
+
+  it('keeps the regions on a v6 round trip', () => {
+    const loaded = deserialize(raw);
+    expect(deserialize(serialize(loaded)).map.regions).toEqual(loaded.map.regions);
   });
 });

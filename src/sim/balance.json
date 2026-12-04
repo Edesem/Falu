@@ -155,7 +155,7 @@
         1.7
       ],
       "wobble": 0.35,
-      "minTiles": 6,
+      "minArea": 6,
       "depth": 0.25,
       "candidates": 6,
       "rimNoise": 0.45,
@@ -170,6 +170,7 @@
         0.7,
         1.4
       ],
+      "minArea": 4,
       "wobble": 0.4,
       "rimNoise": 0.45,
       "rimWidth": 1
@@ -192,6 +193,7 @@
         "noiseScale": 0.05
       }
     },
+    "regionVertices": 48,
     "plotDepth": 3
   },
   "buildings": {

@@ -1,7 +1,9 @@
 import balance from './balance.json';
 import { createPerlin, fractalNoise } from './perlin';
 import { createRng } from './rng';
-import type { GameMap, Terrain, Tile } from './map';
+import { pointInPolygon, polygonArea } from './geom';
+import type { GameMap, Region, Terrain, Tile } from './map';
+import { blobPolygon } from './regions';
 import type { Rect } from './villagePlan';
 
 /**
@@ -90,28 +92,6 @@ export function terrainHeight(map: GameMap, x: number, z: number): number {
   return inside + ramp * ramp * (1 + hills * O.hillHeight) * (map.hills ?? 1) + dist * O.slope;
 }
 
-/** Tiles of a ragged blob: an ellipse whose rim is pushed in and out by noise. */
-function blob(
-  W: number,
-  H: number,
-  cx: number,
-  cy: number,
-  rx: number,
-  ry: number,
-  wobble: number,
-  rimNoise: number,
-  noise: (x: number, y: number) => number,
-): [number, number][] {
-  const cells: [number, number][] = [];
-  for (let y = Math.floor(cy - ry * 2); y <= Math.ceil(cy + ry * 2); y++)
-    for (let x = Math.floor(cx - rx * 2); x <= Math.ceil(cx + rx * 2); x++) {
-      if (x < 0 || y < 0 || x >= W || y >= H) continue;
-      const d = Math.hypot((x + 0.5 - cx) / rx, (y + 0.5 - cy) / ry);
-      if (d <= 1 + wobble * noise(x * rimNoise, y * rimNoise)) cells.push([x, y]);
-    }
-  return cells;
-}
-
 /** The 4-connected part of `cells` that contains `start`. */
 function patchFrom(cells: [number, number][], start: [number, number]): [number, number][] {
   const key = (x: number, y: number) => y * 10000 + x;
@@ -146,9 +126,21 @@ interface BlobSpec {
   rimNoise: number;
 }
 
+/** The tiles whose centre lies inside a polygon. */
+function cellsInside(poly: [number, number][], W: number, H: number): [number, number][] {
+  const xs = poly.map((p) => p[0]);
+  const ys = poly.map((p) => p[1]);
+  const cells: [number, number][] = [];
+  for (let y = Math.max(0, Math.floor(Math.min(...ys))); y <= Math.min(H - 1, Math.floor(Math.max(...ys))); y++)
+    for (let x = Math.max(0, Math.floor(Math.min(...xs))); x <= Math.min(W - 1, Math.floor(Math.max(...xs))); x++)
+      if (pointInPolygon([x + 0.5, y + 0.5], poly)) cells.push([x, y]);
+  return cells;
+}
+
 /**
  * Places a ragged blob somewhere on the map, at least `margin` tiles from the map's edge and never on a tile `blocked` rejects.
- * `core` tiles around the centre always belong to it. Of `candidates` good placements, the one with the lowest `score` wins.
+ * The blob is a polygon (a noisy ellipse); its tiles are those whose centre lies inside. Of `candidates` good placements,
+ * the one with the lowest `score` wins.
  */
 function placeBlob(
   rng: () => number,
@@ -159,16 +151,17 @@ function placeBlob(
   blocked: (x: number, y: number) => boolean,
   opts: {
     margin: number;
-    minTiles: number;
+    minArea: number;
+    /** Side of the square the fallback uses when nothing else fits. */
     core: number;
     candidates?: number;
     score?: (cells: [number, number][]) => number;
     /** What the fallback core square must still avoid when nothing else fits (default: `blocked`). */
     mustAvoid?: (x: number, y: number) => boolean;
   },
-): [number, number][] {
+): { polygon: [number, number][]; cells: [number, number][] } {
   const ok = (x: number, y: number) => x >= opts.margin && y >= opts.margin && x < W - opts.margin && y < H - opts.margin && !blocked(x, y);
-  let best: [number, number][] | undefined;
+  let best: { polygon: [number, number][]; cells: [number, number][] } | undefined;
   let bestScore = Infinity;
   let found = 0;
   for (let tries = 0; tries < 400 && found < (opts.candidates ?? 1); tries++) {
@@ -178,34 +171,49 @@ function placeBlob(
     const ry = r / Math.sqrt(stretch);
     const cx = opts.margin + rx + rng() * (W - 2 * (opts.margin + rx));
     const cy = opts.margin + ry + rng() * (H - 2 * (opts.margin + ry));
-    const c0: [number, number] = [Math.floor(cx), Math.floor(cy)];
-    const core: [number, number][] = [];
-    for (let dy = 0; dy < opts.core; dy++) for (let dx = 0; dx < opts.core; dx++) core.push([c0[0] + dx, c0[1] + dy]);
-    const shape = [...blob(W, H, cx, cy, rx, ry, spec.wobble, spec.rimNoise, noise), ...core];
-    if (!shape.every(([x, y]) => ok(x, y))) continue;
-    const cells = patchFrom(shape, c0);
-    if (cells.length < opts.minTiles) continue;
+    const polygon = blobPolygon(
+      { cx, cy, rx, ry, wobble: spec.wobble },
+      (a) => noise((cx + Math.cos(a) * rx) * spec.rimNoise, (cy + Math.sin(a) * ry) * spec.rimNoise),
+      M.regionVertices,
+    ).map(([x, y]) => [round3(x), round3(y)] as [number, number]);
+    if (polygon.some(([x, y]) => x < 0 || y < 0 || x > W || y > H)) continue;
+    if (polygonArea(polygon) < opts.minArea) continue;
+    const cells = cellsInside(polygon, W, H);
+    if (!cells.length || !cells.every(([x, y]) => ok(x, y))) continue;
+    if (patchFrom(cells, cells[0]).length !== cells.length) continue;
     found++;
     const score = opts.score?.(cells) ?? 0;
     if (score < bestScore) {
-      best = cells;
+      best = { polygon, cells };
       bestScore = score;
     }
   }
   if (best) return best;
-  // Nowhere fits a full blob: fall back to the first core square clear of what it must avoid, so a new game never fails.
+  // Nowhere fits a full blob: fall back to the first square clear of what it must avoid, so a new game never fails.
   const avoid = opts.mustAvoid ?? blocked;
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) {
       const core: [number, number][] = [];
       for (let dy = 0; dy < opts.core; dy++) for (let dx = 0; dx < opts.core; dx++) core.push([x + dx, y + dy]);
-      if (core.every(([cx, cy]) => cx < W && cy < H && !avoid(cx, cy))) return core;
+      if (core.every(([cx, cy]) => cx < W && cy < H && !avoid(cx, cy))) {
+        const n = opts.core;
+        return {
+          polygon: [
+            [x, y],
+            [x + n, y],
+            [x + n, y + n],
+            [x, y + n],
+          ],
+          cells: core,
+        };
+      }
     }
   throw new Error('No room on the map for the lake or the clay pit');
 }
 
 export interface GeneratedTerrain {
   tiles: Tile[];
+  regions: Region[];
   heights: number[];
   waterLevel: number;
   hills: number;
@@ -239,9 +247,9 @@ export function generateTerrain(seed: number, W: number, H: number, clearing: Re
 
   // The lake: somewhere off the village clearing, preferring low ground, in a ragged shape.
   const clearingGap = (x: number, y: number) => clearingDistance(C, x + 0.5, y + 0.5) < 1.5;
-  const pond = placeBlob(rng, W, H, M.pond, createPerlin(seed ^ 0x90d), clearingGap, {
+  const { polygon: pondPolygon, cells: pond } = placeBlob(rng, W, H, M.pond, createPerlin(seed ^ 0x90d), clearingGap, {
     margin: 1,
-    minTiles: M.pond.minTiles,
+    minArea: M.pond.minArea,
     core: 2,
     candidates: M.pond.candidates,
     score: cornerMean,
@@ -251,14 +259,14 @@ export function generateTerrain(seed: number, W: number, H: number, clearing: Re
   const shore = ring(pond, M.pond.shoreWidth, W);
 
   // The clay pit: on its own, off the clearing and the shore.
-  const clay = placeBlob(
+  const { polygon: clayPolygon, cells: clay } = placeBlob(
     rng,
     W,
     H,
     M.clay,
     createPerlin(seed ^ 0xc1a7),
     (x, y) => clearingGap(x, y) || shore.has(y * W + x) || at(x, y) !== 'meadow',
-    { margin: 1, minTiles: 4, core: 2, mustAvoid: (x, y) => clearingGap(x, y) || at(x, y) !== 'meadow' },
+    { margin: 1, minArea: M.clay.minArea, core: 2, mustAvoid: (x, y) => clearingGap(x, y) || at(x, y) !== 'meadow' },
   );
   for (const [x, y] of clay) terrain[y * W + x] = 'clay';
   const clayRim = ring(clay, M.clay.rimWidth, W);
@@ -296,6 +304,10 @@ export function generateTerrain(seed: number, W: number, H: number, clearing: Re
 
   return {
     tiles: terrain.map((t) => ({ terrain: t })),
+    regions: [
+      { kind: 'pond', points: pondPolygon },
+      { kind: 'clay', points: clayPolygon },
+    ],
     heights,
     waterLevel,
     hills: round3(within(M.terrain.outerHills, rng())),

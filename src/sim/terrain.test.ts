@@ -2,6 +2,7 @@ import balance from './balance.json';
 import { freeSpots } from './building';
 import { generateMap, NEIGHBOURS, tileAt, type GameMap, type Terrain } from './map';
 import { createFullVillage, createInitialState } from './state';
+import { pointInPolygon, polygonArea } from './geom';
 import { generateTerrain, terrainHeight, vertexHeight } from './terrain';
 
 const SEEDS = Array.from({ length: 40 }, (_, i) => i + 1);
@@ -52,7 +53,7 @@ describe('random worlds', () => {
   it('put the lake in different places, sizes and shapes, always in one piece', () => {
     const ponds = maps.map((m) => cellsOf(m, 'pond'));
     for (const p of ponds) {
-      expect(p.length).toBeGreaterThanOrEqual(balance.map.pond.minTiles);
+      expect(p.length).toBeGreaterThan(0);
       expect(connected(p)).toBe(true);
     }
     const sizes = ponds.map((p) => p.length);
@@ -163,5 +164,44 @@ describe('placing the lake and clay pit on a cramped map', () => {
       expect(t.tiles.some((x) => x.terrain === 'pond')).toBe(true);
       expect(t.tiles.some((x) => x.terrain === 'clay')).toBe(true);
     }
+  });
+});
+
+describe('lake and clay pit polygons', () => {
+  const S20 = Array.from({ length: 20 }, (_, i) => i + 1);
+  const centre = (i: number, w: number): [number, number] => [(i % w) + 0.5, Math.floor(i / w) + 0.5];
+
+  it('store a counter-clockwise lake and clay pit polygon on the map', () => {
+    for (const s of S20) {
+      const m = generateMap(s);
+      expect(m.regions.map((r) => r.kind)).toEqual(['pond', 'clay']);
+      for (const r of m.regions) expect(polygonArea(r.points)).toBeGreaterThan(0);
+      expect(m.regions[0].points.length).toBe(balance.map.regionVertices);
+    }
+  });
+
+  it('are at least the minimum area', () => {
+    for (const s of S20) {
+      const [pond, clay] = generateMap(s).regions;
+      expect(polygonArea(pond.points)).toBeGreaterThanOrEqual(balance.map.pond.minArea);
+      expect(polygonArea(clay.points)).toBeGreaterThanOrEqual(balance.map.clay.minArea);
+    }
+  });
+
+  it('own exactly the tiles whose centre lies inside', () => {
+    for (const s of S20) {
+      const m = generateMap(s);
+      for (const kind of ['pond', 'clay'] as const) {
+        const poly = m.regions.find((r) => r.kind === kind)!.points;
+        m.tiles.forEach((t, i) => {
+          expect(t.terrain === kind).toBe(pointInPolygon(centre(i, m.width), poly));
+        });
+      }
+    }
+  });
+
+  it('are the same for the same seed', () => {
+    expect(generateMap(7).regions).toEqual(generateMap(7).regions);
+    expect(generateMap(7).regions).not.toEqual(generateMap(8).regions);
   });
 });
