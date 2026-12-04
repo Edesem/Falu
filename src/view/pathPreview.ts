@@ -9,7 +9,7 @@ const P = balance.paths;
 type Tuple = [number, number];
 
 /** How far a path cut at an obstacle may stray from the line the player drew. */
-const CUT_EPSILON = 0.05;
+const CUT_EPSILON = P.cutTolerance;
 
 export interface StrokePreview {
   /** The stroke's control points after snapping its ends to existing paths. */

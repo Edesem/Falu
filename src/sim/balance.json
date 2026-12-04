@@ -491,10 +491,13 @@
     "minLength": 1,
     "maxPoints": 200,
     "speedFactor": 1.6,
-    "nodeRadius": 0.25
+    "nodeRadius": 0.25,
+    "clickSlack": 0.15,
+    "cutTolerance": 0.05
   },
   "orders": {
     "walkUnitsPerDay": 40,
+    "bankGap": 0.3,
     "searchRadius": 12,
     "winterSpeed": 0.5,
     "childKinds": [
@@ -584,7 +587,9 @@
       "boxSlack": 0.02,
       "candidateStart": 0.003,
       "candidateStep": 0.01,
-      "candidateCount": 80
+      "candidateCount": 80,
+      "fenceGap": 0.3,
+      "minCandidateSpacing": 0.25
     },
     "pad": {
       "blend": 0.8,

@@ -27,7 +27,7 @@ export const homeOf = (s: GameState, v: Villager): Point => homePoint(s, v);
 function pondEdge(s: GameState, i: number): Point {
   const pond = s.map.regions.find((r) => r.kind === 'pond');
   if (!pond) return villageCentre(s);
-  return bankPoint(pond, i * 7, 0.3);
+  return bankPoint(pond, i * 7, O.bankGap);
 }
 
 /** A point given in a building's own turned frame (x along its width, y along its depth, from its centre) as a world point. */

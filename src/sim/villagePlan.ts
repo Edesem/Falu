@@ -7,11 +7,8 @@ import { createRng } from './rng';
 import { polylineLength, samplePath, type Pt } from './spline';
 import { pointAtLength } from './paths';
 
-/** Plots in a new village keep this much room between them, so each has its fence. */
-const FENCE_GAP = 0.3;
-
-/** The smallest spacing between candidate plots the planner will relax to. */
-const MIN_SPACING = 0.25;
+/** Plots in a new village keep `fenceGap` of room between them, so each has its fence; the planner relaxes the candidate spacing no lower than `minCandidateSpacing`. */
+const { fenceGap: FENCE_GAP, minCandidateSpacing: MIN_SPACING } = balance.placement.plot;
 
 /** Every place a plot could stand beside the path: square to it, `spacing` apart along it, on either side. */
 function plotsAlong(line: Pt[], total: number, spacing: number, need: number): PlotSpec[] {

@@ -2,11 +2,12 @@ import { buildingObb } from '../sim/building';
 import type { Command } from '../sim/commands';
 import { pointInObb } from '../sim/geom';
 import { pathSamples } from '../sim/paths';
+import balance from '../sim/balance.json';
 import { nearestOnPolyline } from '../sim/spline';
 import type { GameState } from '../sim/state';
 
 /** How far beside a path's edge a click still counts as on it, in world units. */
-const PATH_SLACK = 0.15;
+const PATH_SLACK = balance.paths.clickSlack;
 
 export type RemoveCommand = Extract<Command, { type: 'removePath' | 'removePlot' | 'cancelSite' }>;
 
