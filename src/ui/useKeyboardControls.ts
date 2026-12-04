@@ -18,6 +18,7 @@ export function useKeyboardControls(): void {
         if (!e.repeat) game.setSpeed(game.speed === 'paused' ? 'normal' : 'paused');
       } else if (e.key === '1') game.setSpeed('normal');
       else if (e.key === '2') game.setSpeed('fast');
+      else if (e.key === '3') game.setSpeed('fastest');
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AudioEngine } from '../audio/engine';
-import { GameStore } from '../sim/store';
+import { GameStore, shouldAutosave } from '../sim/store';
 import { VillageView } from '../view/VillageView';
 import { AudioProvider, useGameSounds } from './audio';
 import { Decisions } from './Decisions';
@@ -32,12 +32,12 @@ function useClock(store: GameStore) {
   }, [store]);
 }
 
-/** Saves automatically whenever a new season begins. */
+/** Saves automatically whenever a new day begins. */
 function useAutosave(store: GameStore) {
   useEffect(() => {
     let lastSaved = -1;
     return store.subscribe(() => {
-      if (store.state.summary && store.state.day !== lastSaved) {
+      if (store.state.day > 0 && shouldAutosave(store.state, lastSaved)) {
         lastSaved = store.state.day;
         try {
           store.save();
