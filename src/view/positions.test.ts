@@ -1,3 +1,5 @@
+import balance from '../sim/balance.json';
+import { calendarOf } from '../sim/calendar';
 import { createFullVillage } from '../sim/state';
 import { DAY_START_HOUR } from './daylight';
 import { homeOf, workplaceOf, villagerPosition } from './positions';
@@ -16,6 +18,23 @@ describe('villager positions', () => {
     const [x, y] = workplaceOf(s, farmer);
     const field = s.buildings.find((b) => b.kind === 'field' && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
     expect(field).toBeDefined();
+  });
+
+  it('a farmer has no trip to the fields in winter, when they yield nothing', () => {
+    const w = createFullVillage();
+    w.day = 3 * balance.daysPerSeason;
+    expect(calendarOf(w.day).season).toBe('winter');
+    const f = w.villagers.find((v) => v.job === 'farmer')!;
+    expect(f).toBeDefined();
+    expect(workplaceOf(w, f)).toEqual(homeOf(w, f));
+    expect(villagerPosition(w, f, 0.3)).toEqual(homeOf(w, f));
+  });
+
+  it('a woodcutter still works outdoors in winter, when the work yields something', () => {
+    const w = createFullVillage();
+    w.day = 3 * balance.daysPerSeason;
+    const cutter = w.villagers.find((v) => v.job === 'woodcutter')!;
+    expect(workplaceOf(w, cutter)).not.toEqual(homeOf(w, cutter));
   });
 
   it('idle villagers stay home', () => {
