@@ -2,6 +2,7 @@ import balance from './balance.json';
 import { jobCapacity, storageCap } from './building';
 import { NODE_JOBS, drawFromNodes } from './nodeWork';
 import { calendarOf, type Season } from './calendar';
+import { fonoWarm } from './winter';
 import { ageGroupOf, familyOf, type GameState, type Job, type Resource, type Resources, type Villager, type WorkJob } from './state';
 
 const W = balance.work;
@@ -50,8 +51,11 @@ export function dailyProduction(state: GameState, apply = false): Partial<Resour
   const { season } = calendarOf(state.day);
   const out: Partial<Resources> = {};
   const wanted: Partial<Record<WorkJob, number>> = {};
+  // Spinners work in the spinning house: only as many as it has places, and only while it is warm.
+  let spinnerPlaces = fonoWarm(state) ? jobCapacity(state, 'spinner') : 0;
   for (const v of state.villagers) {
     if (!isWorking(v)) continue;
+    if (v.job === 'spinner' && canWork(v) && spinnerPlaces-- <= 0) continue;
     const spec = JOB_SPECS[v.job];
     const base = spec.perDay[season];
     if (!spec.resource || base === 0) continue;

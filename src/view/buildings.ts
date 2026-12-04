@@ -253,6 +253,17 @@ function gatherersHut(g: THREE.Group, look: BuildingLook): void {
   }
 }
 
+/** The winter spinning house (fonó): a long whitewashed house with a row of windows along its side. */
+function spinningHouse(g: THREE.Group, look: BuildingLook): void {
+  const hw = 0.3;
+  const len = 0.8;
+  const wallH = 0.3;
+  part(g, box(hw * 2, wallH, len), mat('#ece3d0'), 0, wallH / 2, 0);
+  gableRoof(g, hw, len, wallH, 0.3, roofMaterial('thatch', look.season), mat('#ece3d0', { side: THREE.DoubleSide }), 0.09);
+  part(g, box(0.1, 0.2, 0.012), mat(DARK_WOOD, { map: 'planks' }), 0, 0.1, -len / 2 - 0.006);
+  for (const z of [-0.2, 0.1, 0.3]) for (const side of [-1, 1]) window(g, '#a83a32', side * (hw + 0.006), 0.17, z, (side * Math.PI) / 2);
+}
+
 function woodcutterHut(g: THREE.Group, look: BuildingLook): void {
   const hw = 0.22;
   const len = 0.5;
@@ -471,6 +482,7 @@ export function buildingModel(s: GameState, b: Building, look: BuildingLook): TH
   else if (b.kind === 'woodcutterHut') woodcutterHut(g, look);
   else if (b.kind === 'quarry') quarry(g, look);
   else if (b.kind === 'gatherersHut') gatherersHut(g, look);
+  else if (b.kind === 'spinningHouse') spinningHouse(g, look);
   else storehouse(g, look);
   if (!look.inhabited) delete g.userData.smoke;
   return g;

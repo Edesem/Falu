@@ -16,8 +16,19 @@ function heatPerHouse(state: GameState): number {
   return calendarOf(state.day).season === 'winter' ? balance.heating.winter : balance.heating.other;
 }
 
+/** Wood the finished spinning houses burn on a day: only in winter, one fire each. */
+export function fonoHeatNeed(state: GameState): number {
+  if (calendarOf(state.day).season !== 'winter') return 0;
+  return state.buildings.filter((b) => b.kind === 'spinningHouse' && b.done).length * balance.fono.heatPerDay;
+}
+
+/** Whether the village's spinning house was heated on the last winter day. */
+export function fonoWarm(state: GameState): boolean {
+  return calendarOf(state.day).season === 'winter' && state.fono.warm;
+}
+
 export function dailyHeatingNeed(state: GameState): number {
-  return activeFamilies(state).filter((f) => houseOf(state, f)).length * heatPerHouse(state);
+  return activeFamilies(state).filter((f) => houseOf(state, f)).length * heatPerHouse(state) + fonoHeatNeed(state);
 }
 
 const FOOD = { adult: balance.food.perAdult, elder: balance.food.perElder, child: balance.food.perChild };
@@ -47,6 +58,13 @@ export function heatAndFeed(state: GameState): { eaten: number; burned: number }
     state.resources.food -= got;
     eaten += got;
     f.hungry = got + 1e-9 < need;
+  }
+  // The spinning house is heated after every home, so a short wood store leaves it cold, not the families.
+  const fonoHeat = fonoHeatNeed(state);
+  state.fono.warm = fonoHeat > 0 && state.resources.wood + 1e-9 >= fonoHeat;
+  if (state.fono.warm) {
+    state.resources.wood -= fonoHeat;
+    burned += fonoHeat;
   }
   state.resources.wood = Math.max(0, state.resources.wood);
   state.resources.food = Math.max(0, state.resources.food);

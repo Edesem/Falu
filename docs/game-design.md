@@ -171,7 +171,7 @@ You manage six basic resources and your people. That's enough to make choices ma
 - **Spring:** plant, build, cut wood, break stone.
 - **Summer:** grow, harvest grain, pick berries, build.
 - **Autumn:** big harvests, the last berries, grape picking, storing food and wood for winter.
-- **Winter:** no farm work and no berries, but wood and stone can still be gathered by hand (slower in the snow). Villagers gather at the spinning house (*fonó*) for crafts, stories and courtship. Winter is when crafts get made and romances start.
+- **Winter:** no farm work and no berries, but wood and stone can still be gathered by hand (slower in the snow). Villagers gather at the spinning house (*fonó*) for crafts, stories and courtship. Winter is when crafts get made and romances start. The spinning house is a building on the street: it burns wood to stay warm in winter, and cloth is only spun there (4 places each).
 
 The question that runs the whole game is gentle: **do we have enough food and wood for winter?**
 
