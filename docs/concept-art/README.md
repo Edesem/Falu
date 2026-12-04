@@ -53,3 +53,10 @@ small.resize(im.size, Image.NEAREST).save('village-gameplay-v3-ps2.png')
 
 - Works: it reads as gameplay; the placement ghost and selection ring show the free (non-grid) building; a sense of a living village.
 - Off: buildings and church still echo v1; costumes are hard to tell apart at this size (bigger hats and stronger colour blocks would help); the selected villager is a man but the panel says "Anna".
+
+## village-gameplay-v4.png
+
+v3 edited (`google/nano-banana-2.1/edit`, with the character style and lighting references) to put low-res pixelated textures on the surfaces instead of crushing the screen, and to cover the open ground in thick, tall grass blades with wildflowers.
+
+- Works: the grass is much closer to the target, thick and everywhere, growing against walls and fences and around villagers' legs. The plaster walls, shingles and church spire now have blotchy, blocky texel patterns.
+- Off: clothing is still mostly smooth flat colour, not the chunky pixel blocks of the character references. The roads became smooth sand. The selected villager is still a man, although the panel says "Anna".
