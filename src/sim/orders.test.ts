@@ -1,6 +1,6 @@
 import balance from './balance.json';
 import { applyCommand } from './commands';
-import { dailyGathering, homeTile, idleVillagers } from './orders';
+import { dailyGathering, homeTile, idleVillagers, tripTimes } from './orders';
 import { deserialize, serialize } from './save';
 import { createFullVillage, type GameState, type Villager } from './state';
 import { isStump, type GameNode, type NodeKind } from './nodes';
@@ -320,5 +320,17 @@ describe('saving', () => {
     const old = JSON.parse(serialize(s));
     old.version = 3;
     expect(() => deserialize(JSON.stringify(old))).not.toThrow();
+  });
+});
+
+describe('tripTimes with float node centres', () => {
+  it('measures the walk from home to the node centre without a half-tile offset', () => {
+    const s = createFullVillage(1);
+    const v = s.villagers.find((o) => o.age >= 20)!;
+    const [hx, hy] = homeTile(s, v);
+    const near = tripTimes(s, v, 'tree', hx + 3, hy, 1);
+    const far = tripTimes(s, v, 'tree', hx + 6, hy, 1);
+    // Walk time is proportional to distance: 3 units out is exactly half of 6 units out.
+    expect(far.walk).toBeCloseTo(near.walk * 2, 9);
   });
 });

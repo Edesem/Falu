@@ -14,14 +14,22 @@ export type NodeKind = 'tree' | 'stone' | 'bush' | 'outcrop';
 export interface GameNode {
   id: number;
   kind: NodeKind;
-  /** The tile it stands on. */
+  /** Its centre in world units (1 unit = 1 old tile; east). */
   x: number;
+  /** Its centre in world units (south). */
   y: number;
   /** What is left to gather. */
   amount: number;
 }
 
 const N = balance.nodes;
+/** How far a node's centre may sit from the middle of its lattice cell. */
+const JITTER = 0.35;
+
+/** The tile square a world point lies in. */
+export const tileOf = (x: number, y: number): [number, number] => [Math.floor(x), Math.floor(y)];
+
+const jitter = (rng: () => number) => (rng() * 2 - 1) * JITTER;
 /** Where the founding family lived on maps from before random villages. */
 const OLD_HOME: [number, number] = [start.village.layout.firstPlotX, start.village.layout.street.y - 1];
 
@@ -38,9 +46,16 @@ function isOpenMeadow(map: GameMap, x: number, y: number): boolean {
  * Picks `count` free tiles where `score` is highest, in clumps: a pick with no other pick within `clumpRadius` tiles
  * is swapped for the next best tile until none is left alone (or the tiles run out).
  */
-function scatter(map: GameMap, free: (x: number, y: number) => boolean, count: number, score: (x: number, y: number) => number): [number, number][] {
+function scatter(map: GameMap, free: (x: number, y: number) => boolean, count: number, rng: () => number, score: (x: number, y: number) => number): [number, number][] {
   const ranked: { x: number; y: number; v: number }[] = [];
-  for (let y = 0; y < map.height; y++) for (let x = 0; x < map.width; x++) if (free(x, y)) ranked.push({ x, y, v: score(x, y) });
+  // One candidate per free lattice cell, at a jittered point inside it.
+  for (let ty = 0; ty < map.height; ty++)
+    for (let tx = 0; tx < map.width; tx++)
+      if (free(tx, ty)) {
+        const x = tx + 0.5 + jitter(rng);
+        const y = ty + 0.5 + jitter(rng);
+        ranked.push({ x, y, v: score(x, y) });
+      }
   ranked.sort((a, b) => b.v - a.v || a.y - b.y || a.x - b.x);
   let picks = ranked.slice(0, count);
   let next = count;
@@ -66,12 +81,16 @@ export function generateNodes(map: GameMap, seed: number, home: [number, number]
   let nextId = 1;
   const add = (kind: NodeKind, x: number, y: number, amount: number) => {
     nodes.push({ id: nextId++, kind, x, y, amount });
-    taken.add(y * map.width + x);
+    taken.add(Math.floor(y) * map.width + Math.floor(x));
   };
-  const free = (x: number, y: number) => isOpenMeadow(map, x, y) && !taken.has(y * map.width + x);
+  const free = (tx: number, ty: number) => isOpenMeadow(map, tx, ty) && !taken.has(ty * map.width + tx);
 
+  // Trees: one jittered sample per lattice cell of forest, so the stock per forest unit square is unchanged.
   map.tiles.forEach((t, i) => {
-    if (t.terrain === 'forest') add('tree', i % map.width, Math.floor(i / map.width), N.tree.amount);
+    if (t.terrain !== 'forest') return;
+    const tx = i % map.width;
+    const ty = Math.floor(i / map.width);
+    add('tree', tx + 0.5 + jitter(rng), ty + 0.5 + jitter(rng), N.tree.amount);
   });
 
   // Stones and bushes gather where a Perlin field of their own peaks, so each map has its own stony patches and thickets.
@@ -79,11 +98,12 @@ export function generateNodes(map: GameMap, seed: number, home: [number, number]
   const stoneCount = randCount(N.stone.count);
   const rockNoise = createPerlin(seed ^ 0x570e);
   // The village clearing is cleared ground: no loose stones in the way of plots and streets.
-  const stoneSpots = scatter(map, (x, y) => free(x, y) && !inClearing(map, x, y), stoneCount, (x, y) => fractalNoise(rockNoise, x * N.stone.scale, y * N.stone.scale, 3) + (rng() - 0.5) * N.stone.jitter);
+  const stoneSpots = scatter(map, (x, y) => free(x, y) && !inClearing(map, x, y), stoneCount, rng, (x, y) => fractalNoise(rockNoise, x * N.stone.scale, y * N.stone.scale, 3) + (rng() - 0.5) * N.stone.jitter);
   for (const [x, y] of stoneSpots) add('stone', x, y, rng() < N.stone.boulderChance ? N.stone.boulder : N.stone.small);
 
   // Berry bushes grow in thickets, mostly where the meadow meets the forest.
-  const nearForest = (x: number, y: number) => {
+  const nearForest = (px: number, py: number) => {
+    const [x, y] = tileOf(px, py);
     for (let dy = -2; dy <= 2; dy++)
       for (let dx = -2; dx <= 2; dx++) {
         const nx = x + dx;
@@ -99,6 +119,7 @@ export function generateNodes(map: GameMap, seed: number, home: [number, number]
     map,
     free,
     bushCount,
+    rng,
     (x, y) =>
       fractalNoise(thicket, x * N.bush.scale, y * N.bush.scale, 3) +
       (nearForest(x, y) ? N.bush.edgeBonus : 0) +
@@ -115,12 +136,12 @@ export function generateNodes(map: GameMap, seed: number, home: [number, number]
 export function addOutcrops(map: GameMap, seed: number, nodes: GameNode[]): void {
   const rng = createRng(seed ^ 0x0c47);
   let nextId = nodes.reduce((m, n) => Math.max(m, n.id), 0) + 1;
-  const taken = new Set(nodes.map((n) => n.y * map.width + n.x));
+  const taken = new Set(nodes.map((n) => Math.floor(n.y) * map.width + Math.floor(n.x)));
   for (let placed = 0, tries = 0; placed < N.outcrop.count && tries < 500; tries++) {
     const x = Math.floor(rng() * map.width);
     const y = Math.floor(rng() * map.height);
     if (!isOpenMeadow(map, x, y) || taken.has(y * map.width + x)) continue;
-    nodes.push({ id: nextId++, kind: 'outcrop', x, y, amount: N.outcrop.amount });
+    nodes.push({ id: nextId++, kind: 'outcrop', x: x + 0.5 + jitter(rng), y: y + 0.5 + jitter(rng), amount: N.outcrop.amount });
     taken.add(y * map.width + x);
     placed++;
   }
@@ -142,13 +163,18 @@ export function refillBushes(state: Pick<GameState, 'nodes'>): void {
   for (const n of state.nodes) if (n.kind === 'bush') n.amount = N.bush.amount;
 }
 
-/** A stone or rock outcrop on the tile: something that blocks building. */
+/** Whether a node's centre lies within the tile square (tx, ty). */
+export function inTile(n: Pick<GameNode, 'x' | 'y'>, tx: number, ty: number): boolean {
+  return Math.floor(n.x) === tx && Math.floor(n.y) === ty;
+}
+
+/** A stone or rock outcrop within the tile: something that blocks building. */
 export function rockAt(state: Pick<GameState, 'nodes'>, x: number, y: number): GameNode | undefined {
-  return state.nodes.find((n) => (n.kind === 'stone' || n.kind === 'outcrop') && n.x === x && n.y === y);
+  return state.nodes.find((n) => (n.kind === 'stone' || n.kind === 'outcrop') && inTile(n, x, y));
 }
 
 export function stoneAt(state: Pick<GameState, 'nodes'>, x: number, y: number): GameNode | undefined {
-  return state.nodes.find((n) => n.kind === 'stone' && n.x === x && n.y === y);
+  return state.nodes.find((n) => n.kind === 'stone' && inTile(n, x, y));
 }
 
 /**
@@ -187,20 +213,13 @@ export function loadFrom(n: GameNode, want: number): number {
 /**
  * Forests grow back slowly: every tree below full stock gains stock each night. Beside forest, meaning trees holding at least `matureStock`
  * (within `spreadRadius`), it takes `regrowYears` to fill up, so the forest spreads back onto its clearings; with none near,
- * `1 / loneStumpFactor` times as long. Run once a day. Trees stand on whole tiles (integer x, y).
+ * `1 / loneStumpFactor` times as long. Run once a day. Distances are between node centres.
  */
 export function regrowForests(state: Pick<GameState, 'nodes'>): void {
   const T = N.tree;
   const perDay = T.amount / (T.regrowYears * 4 * balance.daysPerSeason);
-  const reach = Math.ceil(T.spreadRadius);
-  const grown = new Set<string>();
-  for (const n of state.nodes) if (n.kind === 'tree' && n.amount >= T.matureStock) grown.add(`${n.x},${n.y}`);
-  const hasGrownNear = (n: GameNode) => {
-    for (let dy = -reach; dy <= reach; dy++)
-      for (let dx = -reach; dx <= reach; dx++)
-        if ((dx || dy) && Math.hypot(dx, dy) <= T.spreadRadius && grown.has(`${n.x + dx},${n.y + dy}`)) return true;
-    return false;
-  };
+  const grown = state.nodes.filter((n) => n.kind === 'tree' && n.amount >= T.matureStock);
+  const hasGrownNear = (n: GameNode) => grown.some((o) => o !== n && Math.hypot(o.x - n.x, o.y - n.y) <= T.spreadRadius);
   for (const n of state.nodes) {
     if (n.kind !== 'tree' || n.amount >= T.amount) continue;
     n.amount = Math.min(T.amount, n.amount + (hasGrownNear(n) ? perDay : perDay * T.loneStumpFactor));

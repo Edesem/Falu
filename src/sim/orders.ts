@@ -47,7 +47,7 @@ function speed(s: GameState, v: Villager, skill: keyof typeof JOB_SPECS): number
 /** The fraction of a day a round trip to a node takes: walking there and back, and gathering a load. */
 export function tripTimes(s: GameState, v: Villager, kind: NodeKind, x: number, y: number, load: number) {
   const [hx, hy] = homeTile(s, v);
-  const distance = Math.hypot(x + 0.5 - hx, y + 0.5 - hy);
+  const distance = Math.hypot(x - hx, y - hy);
   const season = calendarOf(s.day).season === 'winter' ? O.winterSpeed : 1;
   const rate = O.gather[kind].perDay * speed(s, v, O.skill[kind] as keyof typeof JOB_SPECS) * season;
   const walk = (2 * distance) / O.walkTilesPerDay;

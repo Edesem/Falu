@@ -11,7 +11,7 @@ import {
   type HouseOptions,
   type Tile,
 } from './map';
-import { rockAt } from './nodes';
+import { inTile, rockAt } from './nodes';
 import { levelGround } from './terrain';
 import { lockProblem, noteBuilt } from './unlocks';
 import { RESOURCES, type GameState, type Resources } from './state';
@@ -59,7 +59,7 @@ function touches(state: GameState, cells: [number, number][], test: (t: Tile) =>
 
 function nextToOutcrop(state: GameState, cells: [number, number][]): boolean {
   return cells.some(([x, y]) =>
-    NEIGHBOURS.some(([dx, dy]) => state.nodes.some((n) => n.kind === 'outcrop' && n.x === x + dx && n.y === y + dy)),
+    NEIGHBOURS.some(([dx, dy]) => state.nodes.some((n) => n.kind === 'outcrop' && inTile(n, x + dx, y + dy))),
   );
 }
 

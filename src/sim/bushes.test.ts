@@ -25,7 +25,7 @@ describe('bush placement', () => {
 
   it('stands them on open meadow in clusters', () => {
     expect(bushes.length).toBeGreaterThanOrEqual(20);
-    for (const b of bushes) expect(tileAt(s.map, b.x, b.y)!.terrain).toBe('meadow');
+    for (const b of bushes) expect(tileAt(s.map, Math.floor(b.x), Math.floor(b.y))!.terrain).toBe('meadow');
     for (const b of bushes) {
       const near = bushes.some((o) => o !== b && Math.hypot(o.x - b.x, o.y - b.y) <= 3);
       expect(near).toBe(true);
@@ -38,13 +38,13 @@ describe('bush placement', () => {
         for (let dx = -3; dx <= 3; dx++) if (tileAt(s.map, x + dx, y + dy)?.terrain === 'forest') return true;
       return false;
     };
-    const share = bushes.filter((b) => nearForest(b.x, b.y)).length / bushes.length;
+    const share = bushes.filter((b) => nearForest(Math.floor(b.x), Math.floor(b.y))).length / bushes.length;
     expect(share).toBeGreaterThan(0.5);
   });
 
   it('keeps bushes off the village', () => {
     for (const b of generateNodes(s.map, 1).filter((n) => n.kind === 'bush'))
-      expect(tileAt(s.map, b.x, b.y)!.buildingId).toBeUndefined();
+      expect(tileAt(s.map, Math.floor(b.x), Math.floor(b.y))!.buildingId).toBeUndefined();
   });
 });
 
