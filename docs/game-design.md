@@ -163,7 +163,7 @@ The question that runs the whole game is gentle: **do we have enough food and wo
 
 ### Forests
 
-Forests regrow slowly. Cut too much and they shrink, so wood gets scarce. You can plant trees, but they take years to grow. Planning ahead is rewarded, and there are no punishment screens.
+Forests regrow slowly: a thinned tree gains stock every night and a stump is full again after about 6 years when grown forest stands beside it (4 times as long when it stands alone; `balance.nodes.tree`). Cut too much and they shrink, so wood gets scarce. You can plant trees, but they take years to grow. Planning ahead is rewarded, and there are no punishment screens.
 
 ### When things go wrong (soft failure)
 

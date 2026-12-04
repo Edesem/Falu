@@ -133,9 +133,8 @@ describe('when a node runs out', () => {
     const distant = addNode(s, who, 'tree', 40, 30);
     order(s, who, first.id);
     days(s, 12);
-    expect(first.amount).toBe(0);
-    expect(nearer.amount).toBe(0);
-    expect(second.amount).toBe(0);
+    // Emptied trees start to regrow, but only a sliver in the days since.
+    for (const t of [first, nearer, second]) expect(t.amount).toBeLessThan(1);
     expect(stone.amount).toBe(15);
     expect(distant.amount).toBe(30);
     expect(who.task).toBeUndefined();

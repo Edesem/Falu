@@ -5,6 +5,7 @@ import { openMarket } from './market';
 import { applyBuilderWork, storageCap } from './building';
 import { assignHouses } from './festival';
 import { dailyBuildPoints, dailyProduction, gainSkill } from './jobs';
+import { regrowForests } from './nodes';
 import { dailyGathering, runOrders } from './orders';
 import { startSeason } from './seasons';
 import { checkUnlocks } from './unlocks';
@@ -35,6 +36,8 @@ export function dailyDelta(state: GameState): Resources {
 }
 
 export function advanceDay(state: GameState): void {
+  // Forests regrow overnight, before the day's cutting.
+  regrowForests(state);
   const produced = dailyProduction(state, true);
   for (const r of RESOURCES) state.resources[r] += produced[r] ?? 0;
   runOrders(state);

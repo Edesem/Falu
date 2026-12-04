@@ -165,3 +165,20 @@ export function harvestNode(state: GameState, id: number, want: number): number 
   if ((node.kind === 'stone' || node.kind === 'outcrop') && node.amount <= 0) state.nodes = state.nodes.filter((n) => n.id !== id);
   return got;
 }
+
+/**
+ * Forests grow back slowly: every thinned tree gains stock each day, so a tree cut to a stump is full again after
+ * `regrowYears`. A stump with grown forest beside it regrows at that rate (the forest spreads onto the clearing);
+ * a stump out on its own takes `1 / loneStumpFactor` times as long. Run once a day.
+ */
+export function regrowForests(state: Pick<GameState, 'nodes'>): void {
+  const T = N.tree;
+  const perDay = T.amount / (T.regrowYears * 4 * balance.daysPerSeason);
+  const trees = state.nodes.filter((n) => n.kind === 'tree');
+  const grown = trees.filter((n) => n.amount >= T.amount);
+  for (const n of trees) {
+    if (n.amount >= T.amount) continue;
+    const seeded = n.amount > 0 || grown.some((o) => Math.hypot(o.x - n.x, o.y - n.y) <= T.spreadRadius);
+    n.amount = Math.min(T.amount, n.amount + (seeded ? perDay : perDay * T.loneStumpFactor));
+  }
+}

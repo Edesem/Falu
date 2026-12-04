@@ -446,7 +446,10 @@
       "boulderChance": 0.2
     },
     "tree": {
-      "amount": 30
+      "amount": 30,
+      "regrowYears": 6,
+      "loneStumpFactor": 0.25,
+      "spreadRadius": 1.5
     },
     "bush": {
       "count": [
