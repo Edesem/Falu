@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { formatDate } from '../sim/calendar';
 import { RESOURCES } from '../sim/state';
 import type { Speed } from '../sim/store';
 import { idleVillagers } from '../sim/orders';
 import { dailyDelta } from '../sim/tick';
+import { graphics } from '../view/graphics';
 import { useAudio } from './audio';
 import { fmt, fmtDelta, RESOURCE_LABELS } from './labels';
 import { useUi } from './uiState';
@@ -22,6 +23,7 @@ export function TopBar({ onNewGame }: { onNewGame?: () => void } = {}) {
   const delta = dailyDelta(state);
   const sound = useAudio();
   const { selection, select } = useUi();
+  const fx = useSyncExternalStore(graphics.subscribe, () => graphics.settings);
   const idle = idleVillagers(state);
   // Each press goes to the next idle villager after the one already selected.
   const selectNextIdle = () => {
@@ -105,6 +107,9 @@ export function TopBar({ onNewGame }: { onNewGame?: () => void } = {}) {
                 </button>
               </>
             )}
+            <button aria-label="Lighting effects" aria-pressed={fx.effects} title="Bloom, sun haze and colour grading. Turn off on slower machines." onClick={() => graphics.set({ effects: !fx.effects })}>
+              ☀ Lighting effects
+            </button>
             <label className="cozy" title="Shortages only slow things down; nobody leaves">
               <input
                 type="checkbox"

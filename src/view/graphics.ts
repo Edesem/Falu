@@ -1,0 +1,47 @@
+import type { KeyValueStorage } from '../sim/store';
+
+/** Player's graphics choices, kept in the browser like the audio settings. */
+export interface GraphicsSettings {
+  /** Bloom, sun haze and the colour grade. Off renders the scene directly, for slower machines. */
+  effects: boolean;
+}
+
+const SETTINGS_KEY = 'falu-graphics';
+
+/** The browser's storage, or none where there is no browser (tests in node). */
+function browserStorage(): KeyValueStorage | null {
+  return typeof localStorage === 'undefined' ? null : localStorage;
+}
+
+export function loadGraphicsSettings(storage: KeyValueStorage | null = browserStorage()): GraphicsSettings {
+  try {
+    const saved = JSON.parse(storage?.getItem(SETTINGS_KEY) ?? 'null');
+    if (saved && typeof saved === 'object') return { effects: saved.effects !== false };
+  } catch {
+    // Unreadable settings: use the defaults.
+  }
+  return { effects: true };
+}
+
+/** The current graphics settings, saved on change; React reads them with useSyncExternalStore. */
+export class GraphicsPrefs {
+  settings: GraphicsSettings;
+  private listeners = new Set<() => void>();
+
+  constructor(private storage: KeyValueStorage | null = browserStorage()) {
+    this.settings = loadGraphicsSettings(storage);
+  }
+
+  set(settings: GraphicsSettings): void {
+    this.settings = { ...settings };
+    this.storage?.setItem(SETTINGS_KEY, JSON.stringify(this.settings));
+    for (const l of this.listeners) l();
+  }
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+}
+
+export const graphics = new GraphicsPrefs();
