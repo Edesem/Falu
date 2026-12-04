@@ -2,6 +2,7 @@ import { addBuilding, markPlot } from './building';
 import { applyCommand } from './commands';
 import { festivalProblems, festivalScore, generateCandidate } from './festival';
 import { createInitialState, type GameState } from './state';
+import { startSeason } from './seasons';
 import { advanceDay } from './tick';
 import { familyMood } from './winter';
 
@@ -199,5 +200,19 @@ describe('newcomer families', () => {
     const waiting = t.families[t.families.length - 1];
     runTo(t, 91);
     expect(waiting.leftOnDay).toBeDefined();
+  });
+
+  it('a newcomer family that gave up waiting is not said to leave an empty house', () => {
+    const s = withGreen(createInitialState());
+    s.festival.feast = 60;
+    runTo(s, 60);
+    applyCommand(s, { type: 'chooseNewcomers', picks: [0] });
+    const waiting = s.families[s.families.length - 1];
+    runTo(s, 91);
+    expect(waiting.leftOnDay).toBeDefined();
+    s.day = 120;
+    startSeason(s);
+    expect(s.summary!.story).not.toMatch(/house stands empty/);
+    expect(s.summary!.story).toMatch(/moved on/);
   });
 });
