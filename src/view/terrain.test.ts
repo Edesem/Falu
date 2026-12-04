@@ -4,7 +4,7 @@ import { createInitialState } from '../sim/state';
 import { terrainHeight } from '../sim/terrain';
 import { addBuilding } from '../sim/building';
 import { poseFor } from '../sim/testPose';
-import { buildGroundMesh, groundPointAt, groundTileAt, seat, updateGroundHeights } from './terrain';
+import { buildGroundMesh, groundPointAt, seat, updateGroundHeights } from './terrain';
 import { buildSurroundings } from './ground';
 import { inRegion } from '../sim/world';
 import { buildPond } from './nature';
@@ -60,8 +60,8 @@ describe('pointing at the ground', () => {
   const ground = buildGroundMesh(s.map, new THREE.Texture());
   ground.updateMatrixWorld(true);
 
-  it('finds the tile where a slanted ray meets the slope, not where it would meet flat ground', () => {
-    // The highest tile centre, seen at a low angle from the south.
+  it('finds the point where a slanted ray meets the slope, not where it would meet flat ground', () => {
+    // The highest point of a lattice of samples, seen at a low angle from the south.
     let at = { x: 0, z: 0, y: -Infinity };
     for (let z = 2; z < s.map.height - 2; z++)
       for (let x = 2; x < s.map.width - 2; x++) {
@@ -71,16 +71,17 @@ describe('pointing at the ground', () => {
     const target = new THREE.Vector3(at.x, at.y, at.z);
     const eye = new THREE.Vector3(at.x, at.y + 3, at.z + 9);
     const ray = new THREE.Raycaster(eye, target.clone().sub(eye).normalize());
-    expect(groundTileAt(ray, ground, s.map)).toEqual([Math.floor(at.x), Math.floor(at.z)]);
+    const [px, pz] = groundPointAt(ray, ground, s.map)!;
+    expect(px).toBeCloseTo(at.x, 1);
+    expect(pz).toBeCloseTo(at.z, 1);
   });
 
   it('finds nothing off the map', () => {
     const ray = new THREE.Raycaster(new THREE.Vector3(-5, 10, -5), new THREE.Vector3(0, -1, 0));
-    expect(groundTileAt(ray, ground, s.map)).toBeNull();
     expect(groundPointAt(ray, ground, s.map)).toBeNull();
   });
 
-  it('finds the exact point (floats, not a tile) where a ray meets the ground', () => {
+  it('finds the exact point (floats) where a ray meets the ground', () => {
     const x = 12.37;
     const z = 9.81;
     const top = new THREE.Vector3(x, 30, z);

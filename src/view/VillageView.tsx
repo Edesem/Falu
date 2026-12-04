@@ -633,7 +633,7 @@ export function VillageView() {
       }
       pressedAt = { x: e.clientX, y: e.clientY };
     }
-    /** What is under the pointer: a villager, a building or a node (a forest tree stands for the tree node on its tile). */
+    /** What is under the pointer: a villager, a building or a node (a forest tree stands for the tree node it was grown from). */
     function pickAt(e: PointerEvent): Picked | null {
       const r = renderer.domElement.getBoundingClientRect();
       pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);

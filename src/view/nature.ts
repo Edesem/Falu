@@ -9,6 +9,7 @@ import { terrainHeight } from '../sim/terrain';
 import { bankPoint } from '../sim/world';
 import { mat } from './materials';
 import { fbm, hash2, stream } from './noise';
+import { densityAt, forestDensity } from './forestDensity';
 
 interface TreeSpot {
   x: number;
@@ -49,7 +50,7 @@ const FOLIAGE: Record<Season, { conifer: string; broad: string[] | null }> = {
   winter: { conifer: '#b9c9c8', broad: null },
 };
 
-/** Forest on the map's forest tiles and woods on the surrounding hills. */
+/** Forest where the tree nodes stand and woods on the surrounding hills. */
 export function buildTrees(s: GameState): {
   group: THREE.Group;
   recolor: (season: Season) => void;
@@ -79,6 +80,11 @@ export function buildTrees(s: GameState): {
       });
     }
   }
+  const density = forestDensity(
+    s.nodes.filter((n) => n.kind === 'tree'),
+    width,
+    height,
+  );
   // Woods on the hills: dense behind the map's own forest edges, patchy elsewhere.
   for (let i = 0; i < 5200; i++) {
     const x = -45 + rnd() * (width + 90);
@@ -87,8 +93,8 @@ export function buildTrees(s: GameState): {
     if (!out) continue;
     const dist = Math.hypot(Math.max(0, -x, x - width), Math.max(0, -z, z - height));
     const dens = fbm(x * 0.08, z * 0.08, 3, 4);
-    const edgeTile = s.map.tiles[Math.min(height - 1, Math.max(0, Math.floor(z))) * width + Math.min(width - 1, Math.max(0, Math.floor(x)))];
-    const behindForest = edgeTile.terrain === 'forest' ? 0.35 : 0;
+    // Dense where the map's own forest reaches its edge: how thickly trees stand at the nearest point of the map.
+    const behindForest = densityAt(density, Math.min(width, Math.max(0, x)), Math.min(height, Math.max(0, z))) > 0.3 ? 0.35 : 0;
     if (dens + behindForest < 0.52 + Math.max(0, 0.15 - dist * 0.05)) continue;
     spots.push({
       x,
@@ -181,13 +187,17 @@ export function buildTrees(s: GameState): {
 export function buildRocks(s: GameState): THREE.InstancedMesh {
   const { width, height } = s.map;
   const rnd = stream(7);
+  const density = forestDensity(
+    s.nodes.filter((n) => n.kind === 'tree'),
+    width,
+    height,
+  );
   const spots: [number, number, number][] = [];
   for (let i = 0; i < 260; i++) {
     const x = -20 + rnd() * (width + 40);
     const z = -20 + rnd() * (height + 40);
     if (x > -0.5 && z > -0.5 && x < width + 0.5 && z < height + 0.5) {
-      const t = s.map.tiles[Math.floor(z) * width + Math.floor(x)];
-      if (!t || t.terrain !== 'forest') continue;
+      if (densityAt(density, x, z) < 0.3) continue;
     }
     spots.push([x, terrainHeight(s.map, x, z), z]);
   }
@@ -214,7 +224,7 @@ function rippleTexture(): THREE.CanvasTexture {
     const img = ctx.createImageData(128, 128);
     for (let y = 0; y < 128; y++)
       for (let x = 0; x < 128; x++) {
-        // Tileable ripples from sines.
+        // Seamlessly repeating ripples from sines.
         const v =
           Math.sin((x / 128) * Math.PI * 6 + Math.sin((y / 128) * Math.PI * 4) * 1.5) * 0.5 +
           Math.sin((y / 128) * Math.PI * 10 + Math.sin((x / 128) * Math.PI * 2) * 2) * 0.5;

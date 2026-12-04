@@ -4,6 +4,7 @@ import type { Season } from '../sim/calendar';
 import type { GameState } from '../sim/state';
 import { swayMaterial } from './crops';
 import { terrainHeight } from '../sim/terrain';
+import { isOpenGround } from '../sim/world';
 import { hillColor, meadowColor } from './groundColor';
 import { geo } from './materials';
 import { fbm, hash2 } from './noise';
@@ -42,13 +43,17 @@ export function buildGrass(s: GameState, season: Season): THREE.Group {
   const M = 8;
   for (let y = -M; y < height + M; y++)
     for (let x = -M; x < width + M; x++) {
-      const inside = x >= 0 && y >= 0 && x < width && y < height;
-      const t = inside ? s.map.tiles[y * width + x] : undefined;
-      if (t && (t.terrain !== 'meadow' || t.street || t.plotId !== undefined || t.buildingId !== undefined)) continue;
       const out = Math.max(0, -x, x - width + 1, -y, y - height + 1);
       const lush = fbm(x * 0.3, y * 0.3, 3, 47);
       const n = Math.round((winter ? 2 : 4 + Math.max(0, lush - 0.35) * 40) * (1 - out / M));
-      for (let i = 0; i < n; i++) spots.push([x + hash2(x * 31 + i, y, 1), y + hash2(x, y * 31 + i, 2), hash2(x + i, y - i, 3)]);
+      for (let i = 0; i < n; i++) {
+        const sx = x + hash2(x * 31 + i, y, 1);
+        const sy = y + hash2(x, y * 31 + i, 2);
+        // Past the map's edge the hills are open; inside it, grass keeps off paths, plots, buildings, water and trees.
+        const inside = sx >= 0 && sy >= 0 && sx <= width && sy <= height;
+        if (inside && !isOpenGround(s, sx, sy)) continue;
+        spots.push([sx, sy, hash2(x + i, y - i, 3)]);
+      }
     }
   if (!spots.length) return group;
   const inst = new THREE.InstancedMesh(tuft(), swayMaterial('grass', '#ffffff', 0.35), spots.length);

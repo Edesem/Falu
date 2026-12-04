@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { GameMap } from '../sim/map';
 import { terrainHeight } from '../sim/terrain';
 
-/** Mesh vertices per map tile along each side. */
+/** Mesh vertices per world unit along each side. */
 const STEPS = 2;
 
 /** The playable ground: the painted map texture laid over the map's rolling land. */
@@ -25,16 +25,6 @@ export function updateGroundHeights(ground: THREE.Mesh, map: GameMap): void {
   ground.geometry.computeVertexNormals();
   ground.geometry.computeBoundingBox();
   ground.geometry.computeBoundingSphere();
-}
-
-/** The map tile a ray meets the ground at, or null off the map. */
-export function groundTileAt(raycaster: THREE.Raycaster, ground: THREE.Mesh, map: GameMap): [number, number] | null {
-  const hit = raycaster.intersectObject(ground, false)[0];
-  if (!hit) return null;
-  const x = Math.floor(hit.point.x);
-  const y = Math.floor(hit.point.z);
-  if (x < 0 || y < 0 || x >= map.width || y >= map.height) return null;
-  return [x, y];
 }
 
 /** The exact world point (x east, y south) where a ray meets the ground, or null off the map. */

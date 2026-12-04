@@ -19,7 +19,7 @@ const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
 /**
  * The meadow's colour at a world point (sRGB 0..1). Patches of lush and dry grass at
- * several scales, so neither the painted map nor the hills look like flat tiles.
+ * several scales, so neither the painted map nor the hills look like flat squares.
  */
 export function meadowColor(x: number, z: number, season: Season): RGB {
   const look = LOOKS[season];

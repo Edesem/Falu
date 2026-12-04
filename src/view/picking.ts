@@ -21,7 +21,7 @@ function firstTagged(hits: THREE.Intersection[]): Picked | null {
 
 /**
  * What a click picks. Villagers, buildings, stones and bushes win even behind a tree crown: people work among the trees.
- * Only when none of them is hit is the forest raycast, so hovering stays cheap, and a tree stands for the tree node on its tile.
+ * Only when none of them is hit is the forest raycast, so hovering stays cheap, and a tree stands for the tree node it was grown from.
  */
 export function pick(
   tagged: () => THREE.Intersection[],

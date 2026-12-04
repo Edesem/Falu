@@ -48,7 +48,7 @@ export function outcropKey(n: GameNode): string {
   return `${n.id}|${Math.round(Math.min(1, n.amount / balance.nodes.outcrop.amount) * 8)}`;
 }
 
-/** A procedural rock or boulder standing on the node's tile. */
+/** A procedural rock or boulder standing on the node's spot. */
 export function stoneModel(n: GameNode): THREE.Group {
   const g = new THREE.Group();
   g.userData.nodeId = n.id;

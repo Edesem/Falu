@@ -12,11 +12,6 @@ function bareState(): GameState {
   s.buildings = [];
   s.plots = [];
   s.nodes = [];
-  for (const t of s.map.tiles) {
-    delete t.street;
-    delete t.plotId;
-    delete t.buildingId;
-  }
   return s;
 }
 

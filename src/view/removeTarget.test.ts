@@ -9,7 +9,7 @@ describe('removeTarget', () => {
     return s;
   };
 
-  it('picks a path by its distance from the ground point, not by a tile', () => {
+  it('picks a path by its distance from the ground point, not by a grid square', () => {
     const s = village();
     const [path] = s.map.paths;
     expect(removeTarget(s, 24.4, 13.9)).toEqual({ type: 'removePath', pathId: path.id });
@@ -24,7 +24,7 @@ describe('removeTarget', () => {
   it('picks an unfinished building site inside its rotated box', () => {
     const s = village();
     const site = addBuilding(s, 'storehouse', { x: 20, y: 20, rot: Math.PI / 4 }, {});
-    // Inside the turned box near a corner that a tile-aligned box would miss.
+    // Inside the turned box near a corner that an unturned box would miss.
     const along = site.w / 2 - 0.05;
     const p: [number, number] = [20 + along * Math.cos(Math.PI / 4), 20 + along * Math.sin(Math.PI / 4)];
     expect(removeTarget(s, p[0], p[1])).toEqual({ type: 'cancelSite', buildingId: site.id });

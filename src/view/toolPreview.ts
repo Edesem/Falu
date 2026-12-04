@@ -16,7 +16,7 @@ export interface ToolPreview {
 
 const MOVED = 0.01;
 
-/** What a placing tool shows under the pointer at a ground point (floats, not a tile); null for tools that place no box. */
+/** What a placing tool shows under the pointer at a ground point (floats); null for tools that place no box. */
 export function toolPreview(state: GameState, tool: Tool, x: number, y: number): ToolPreview | null {
   if (tool.type === 'building') {
     const [w, h] = BUILDING_SPECS[tool.kind].size;
