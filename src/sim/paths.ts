@@ -157,6 +157,7 @@ export function removePath(state: GameState, pathId: number): string | null {
   if (!state.map.paths.some((p) => p.id === pathId)) return 'No such path';
   const heirs = new Map<Plot, number>();
   for (const plot of state.plots) {
+    if (plot.pathId !== pathId) continue;
     const heir = servingPath(state, plot, pathId);
     if (!heir) return 'A house plot depends on this path';
     heirs.set(plot, heir.id);

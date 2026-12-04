@@ -319,6 +319,22 @@ describe('removePath: what depends on the path', () => {
     });
   }
 
+  it('leaves the path of a plot alone when an unrelated path is removed', () => {
+    const s = emptyState();
+    const { x, y } = dryRow(s);
+    const tx = Math.floor(x);
+    const ty = Math.floor(y);
+    drawPath(s, [[tx + 0.5, ty + 0.5], [tx + 4.5, ty + 0.5]]);
+    const a = s.map.paths[0].id;
+    markPlot(s, tx + 2.5, ty - 0.5);
+    // A nearer path C (a little nearer to the plot than A) and an unrelated B far away.
+    s.map.paths.push({ id: 700, points: [[tx + 0.5, ty + 0.3], [tx + 4.5, ty + 0.3]], width: balance.paths.width });
+    s.map.paths.push({ id: 701, points: [[tx + 0.5, ty + 12.5], [tx + 4.5, ty + 12.5]], width: balance.paths.width });
+    s.plots[0].pathId = a;
+    expect(removePath(s, 701)).toBeNull();
+    expect(s.plots[0].pathId).toBe(a);
+  });
+
   it('is allowed when another path still keeps a nearStreet building in reach', () => {
     const s = emptyState();
     const { x, y } = dryRow(s);
