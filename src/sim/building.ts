@@ -95,7 +95,7 @@ export function plotBuilt(state: Pick<GameState, 'buildings'>, plot: Plot): bool
 
 /** Whether every corner of `inner` lies in `outer`, give or take a hair. */
 function boxWithin(inner: Obb, outer: Obb): boolean {
-  const grown = { ...outer, w: outer.w + 0.02, h: outer.h + 0.02 };
+  const grown = { ...outer, w: outer.w + PL.plot.boxSlack, h: outer.h + PL.plot.boxSlack };
   return obbCorners(inner).every((c) => pointInObb(c, grown));
 }
 
@@ -213,6 +213,15 @@ export function snapPose(state: GameState, kind: BuildingKind, x: number, y: num
   return { x, y, rot: Math.round(rot / step) * step };
 }
 
+/**
+ * The pose a click at (x, y) with rotation `rot` really gets: the pointer rounded to a thousandth, snapped, and the result
+ * rounded again. The preview and `placeBuilding` both use it, so what is shown is what is decided.
+ */
+export function resolvePose(state: GameState, kind: BuildingKind, x: number, y: number, rot: number): Pose {
+  const snapped = snapPose(state, kind, round3(x), round3(y), round3(rot));
+  return { x: round3(snapped.x), y: round3(snapped.y), rot: round3(snapped.rot) };
+}
+
 /** Candidate poses over the map, on a lattice and four turns; the same every time. */
 const ROTATIONS = [0, Math.PI / 4, Math.PI / 2, (3 * Math.PI) / 4];
 
@@ -253,32 +262,43 @@ function* candidatePoses(state: GameState, kind: BuildingKind): Generator<Pose> 
       for (let x = x0; x <= box.maxX && x < state.map.width; x += step) yield { x, y, rot };
 }
 
+/** How many times `hasSpot` has scanned the map for poses (not answered from its memo); for tests. */
+export const spotScans = { count: 0 };
+
 const spotMemo = new WeakMap<GameState, { key: string; found: Map<BuildingKind, boolean> }>();
 
-/** What a state looks like to `hasSpot`: anything that can change where a building may go. */
-function spotKey(state: GameState, version: number | undefined): string {
+/**
+ * What a state looks like to `hasSpot`: only what can change where a building may go (buildings, plots, paths, pads, the
+ * blocking nodes and the mature trees, the unlocked kinds), never the day, the stores or the people.
+ */
+function spotKey(state: GameState): string {
   let blockers = 0;
+  let blockerIds = 0;
   let mature = 0;
   for (const n of state.nodes) {
-    if (blocks(n)) blockers++;
-    if (n.kind === 'tree' && n.amount >= balance.nodes.tree.matureStock) mature++;
+    if (blocks(n)) {
+      blockers++;
+      blockerIds += n.id;
+    }
+    if (n.kind === 'tree' && n.amount >= balance.nodes.tree.matureStock) mature += n.id;
   }
-  const paths = state.map.paths.map((p) => `${p.id}:${p.points.length}`).join(',');
-  return [version, state.day, state.nextId, state.buildings.length, state.plots.length, state.unlocked.length, blockers, mature, paths].join('|');
+  const paths = state.map.paths.map((p) => `${p.id}:${p.points.length}:${p.width}`).join(',');
+  return [state.nextId, state.buildings.length, state.plots.length, state.map.pads.length, state.unlocked.length, blockers, blockerIds, mature, paths].join('|');
 }
 
 /**
  * Whether the building could go anywhere on the map, for the build menu. Looks at a lattice of poses at four turns,
- * and remembers the answer until something changes (pass the store's version to tell it when).
+ * and remembers the answer until something that affects placement changes.
  */
-export function hasSpot(state: GameState, kind: BuildingKind, version?: number): boolean {
+export function hasSpot(state: GameState, kind: BuildingKind): boolean {
   if (lockProblem(state, kind)) return false;
-  const key = spotKey(state, version);
+  const key = spotKey(state);
   let memo = spotMemo.get(state);
   if (!memo || memo.key !== key) spotMemo.set(state, (memo = { key, found: new Map() }));
   let found = memo.found.get(kind);
   if (found === undefined) {
     found = false;
+    spotScans.count++;
     for (const pose of candidatePoses(state, kind)) {
       if (placementProblem(state, kind, pose) === null) {
         found = true;
@@ -294,9 +314,9 @@ export function canAfford(state: GameState, cost: Partial<Resources>): boolean {
   return RESOURCES.every((r) => state.resources[r] >= (cost[r] ?? 0));
 }
 
-/** Tree stumps under a box are cleared away. */
+/** Tree stumps and picked-clean bushes under a box are cleared away (a bush would otherwise fruit again inside the walls). */
 function clearStumps(state: GameState, o: Obb): void {
-  state.nodes = state.nodes.filter((n) => !(n.kind === 'tree' && isStump(n) && obbCircleOverlap(o, [n.x, n.y], PL.nodeRadius.tree)));
+  state.nodes = state.nodes.filter((n) => !((n.kind === 'tree' || n.kind === 'bush') && isStump(n) && obbCircleOverlap(o, [n.x, n.y], PL.nodeRadius[n.kind])));
 }
 
 /** Levels the ground under a building: a pad at the mean height of its corners, or at the level of a pad it touches. */
@@ -349,8 +369,7 @@ export function placeBuilding(
 ): string | null {
   const locked = lockProblem(state, kind);
   if (locked) return locked;
-  const snapped = snapPose(state, kind, round3(x), round3(y), round3(rot));
-  const pose = { x: round3(snapped.x), y: round3(snapped.y), rot: round3(snapped.rot) };
+  const pose = resolvePose(state, kind, x, y, rot);
   const problem = placementProblem(state, kind, pose);
   if (problem) return problem;
   const cost = effectiveBuildingCost(state, kind, house);
@@ -383,8 +402,8 @@ export function* plotCandidates(point: Pt, tangent: Pt, side: 1 | -1, pathWidth:
   const depth: Pt = [-ty * side, tx * side];
   const rot = round3(Math.atan2(-depth[0], depth[1]));
   const h = balance.map.plotDepth;
-  for (let k = 0; k < 80; k++) {
-    const front = pathWidth / 2 + PL.pathClearance + 0.003 + k * 0.01;
+  for (let k = 0; k < PL.plot.candidateCount; k++) {
+    const front = pathWidth / 2 + PL.pathClearance + PL.plot.candidateStart + k * PL.plot.candidateStep;
     yield {
       x: round3(point[0] + depth[0] * (front + h / 2)),
       y: round3(point[1] + depth[1] * (front + h / 2)),

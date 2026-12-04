@@ -13,7 +13,7 @@ export function BuildMenu() {
   // Where there is room is asked once per change of the store, not once per render.
   const room = useMemo(() => {
     const found = {} as Record<string, boolean>;
-    for (const kind of BUILDING_KINDS) found[kind] = hasSpot(state, kind, version);
+    for (const kind of BUILDING_KINDS) found[kind] = hasSpot(state, kind);
     return found;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the store mutates `state` in place; `version` says it changed
   }, [version]);

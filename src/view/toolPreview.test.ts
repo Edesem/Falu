@@ -71,3 +71,26 @@ describe('toolPreview', () => {
     expect(toolPreview(s, { type: 'remove' }, 1, 1)).toBeNull();
   });
 });
+
+describe('toolPreview agrees with placeBuilding at a clearance boundary', () => {
+  it('gives the verdict the click would get, for raw pointer positions a hair either side of the line', () => {
+    const [sw] = BUILDING_SPECS.storehouse.size;
+    const [fw] = BUILDING_SPECS.field.size;
+    const edge = 15 + sw / 2 + fw / 2 + balance.placement.gap;
+    let disagreements = 0;
+    let accepted = 0;
+    for (let i = -30; i <= 30; i++) {
+      const s = bareWorld();
+      Object.assign(s.resources, { wood: 1000, reed: 1000, clay: 1000 });
+      addBuilding(s, 'storehouse', { x: 15, y: 8, rot: 0 }, { done: true });
+      const x = edge + i * 0.0001;
+      const preview = toolPreview(s, { type: 'building', kind: 'field', rot: 0 }, x, 8)!;
+      const refusal = applyCommand(s, { type: 'placeBuilding', kind: 'field', x, y: 8, rot: 0 });
+      if ((preview.problem === null) !== (refusal === null)) disagreements++;
+      if (refusal === null) accepted++;
+    }
+    expect(accepted).toBeGreaterThan(0);
+    expect(accepted).toBeLessThan(61);
+    expect(disagreements).toBe(0);
+  });
+});

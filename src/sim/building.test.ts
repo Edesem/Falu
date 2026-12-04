@@ -1,8 +1,10 @@
 import { applyCommand } from './commands';
 import {
+  addBuilding,
   buildingCost,
   constructionStage,
   hasSpot,
+  spotScans,
   markPlot,
   placeBuilding,
   placementProblem,
@@ -13,7 +15,8 @@ import { obbCorners } from './geom';
 import { type Plot } from './map';
 import { isOpenGround } from './world';
 import { createFullVillage, type GameState } from './state';
-import { poseFor } from './testPose';
+import { bareWorld, poseFor } from './testPose';
+import { refillBushes } from './nodes';
 import { inRegion } from './world';
 import { advanceDay } from './tick';
 import { unlockAll } from './unlocks';
@@ -199,5 +202,38 @@ describe('storage', () => {
     s.resources.wood = 799;
     advanceDay(s);
     expect(s.resources.wood).toBe(800);
+  });
+});
+
+describe('hasSpot memo', () => {
+  it('does not scan the map again when a day passes with nothing placement-relevant changed', () => {
+    const s = createFullVillage();
+    unlockAll(s);
+    expect(hasSpot(s, 'field')).toBe(true);
+    const scans = spotScans.count;
+    // Villagers walk, stores change and days pass; none of it moves where a field may go.
+    s.day += 1;
+    s.resources.wood += 5;
+    expect(hasSpot(s, 'field')).toBe(true);
+    expect(spotScans.count).toBe(scans);
+  });
+
+  it('scans again when a building goes up', () => {
+    const s = rich();
+    hasSpot(s, 'field');
+    const before = spotScans.count;
+    expect(placeBuilding(s, 'field', ...(Object.values(poseFor(s, 'field')) as [number, number, number]))).toBeNull();
+    hasSpot(s, 'field');
+    expect(spotScans.count).toBe(before + 1);
+  });
+});
+
+describe('building over a picked-clean bush', () => {
+  it('removes the emptied bush, so refilling cannot put berries inside the walls', () => {
+    const s = bareWorld();
+    s.nodes.push({ id: 900, kind: 'bush', x: 15, y: 15, amount: 0 });
+    addBuilding(s, 'house', { x: 15, y: 15, rot: 0 });
+    refillBushes(s);
+    expect(s.nodes.some((n) => n.id === 900)).toBe(false);
   });
 });
