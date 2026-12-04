@@ -397,11 +397,16 @@ export function* plotCandidates(point: Pt, tangent: Pt, side: 1 | -1, pathWidth:
   }
 }
 
-/** Puts a plot down, if its box is clear. Stumps under it are cleared. */
-export function addPlot(state: GameState, box: Obb, pathId: number): string | null {
+/** Why a plot box cannot go beside the path, or null if it can. Changes nothing. */
+function plotProblem(state: GameState, box: Obb, pathId: number): string | null {
   const path = state.map.paths.find((p) => p.id === pathId);
   if (!path || obbPolylineDistance(box, pathSamples(path)) > path.width / 2 + PL.pathClearance + PL.plot.frontReach) return 'Plots must stand beside a path';
-  const problem = siteProblem(state, box, 'plot-site');
+  return siteProblem(state, box, 'plot-site');
+}
+
+/** Puts a plot down, if its box is clear. Stumps under it are cleared. */
+export function addPlot(state: GameState, box: Obb, pathId: number): string | null {
+  const problem = plotProblem(state, box, pathId);
   if (problem) return problem;
   state.plots.push({ id: state.nextId++, ...box, pathId });
   clearStumps(state, box);
@@ -410,25 +415,32 @@ export function addPlot(state: GameState, box: Obb, pathId: number): string | nu
 }
 
 /**
- * Marks a house plot beside a path. A click within `placement.plot.frontReach` of a path snaps to its nearest point;
- * the plot stands square to the path there, on the side that was clicked, with its front just clear of the path.
+ * The plot a click at (x, y) would mark, or why it would be refused. A click within `placement.plot.frontReach` of a path
+ * snaps to its nearest point; the plot stands square to the path there, on the side that was clicked, with its front just
+ * clear of the path. Changes nothing, so the view can show it as a preview.
  */
-export function markPlot(state: GameState, x: number, y: number): string | null {
+export function planPlot(state: GameState, x: number, y: number): { box: Obb; pathId: number } | { problem: string } {
   let best: { path: Path; near: NearestOnPolyline } | undefined;
   for (const path of state.map.paths) {
     const near = nearestOnPolyline(pathSamples(path), [x, y]);
     if (near.dist <= PL.plot.frontReach + TOLERANCE && (!best || near.dist < best.near.dist)) best = { path, near };
   }
-  if (!best) return 'Plots must start beside a path';
+  if (!best) return { problem: 'Plots must start beside a path' };
   const { path, near } = best;
   const side = (x - near.point[0]) * -near.tangent[1] + (y - near.point[1]) * near.tangent[0] >= 0 ? 1 : -1;
   let problem: string | null = null;
   for (const box of plotCandidates(near.point, near.tangent, side, path.width)) {
-    problem = addPlot(state, box, path.id);
-    if (problem === null) return null;
+    problem = plotProblem(state, box, path.id);
+    if (problem === null) return { box, pathId: path.id };
     if (problem !== 'Too close to the path') break;
   }
-  return problem === 'Too close to the path' ? 'Plots need free open land' : problem;
+  return { problem: problem === 'Too close to the path' ? 'Plots need free open land' : problem! };
+}
+
+/** Marks a house plot beside a path; see `planPlot` for where it goes. */
+export function markPlot(state: GameState, x: number, y: number): string | null {
+  const plan = planPlot(state, x, y);
+  return 'problem' in plan ? plan.problem : addPlot(state, plan.box, plan.pathId);
 }
 
 /** Takes an empty house plot away. */

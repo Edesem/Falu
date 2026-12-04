@@ -1,5 +1,5 @@
 import balance from './balance.json';
-import { addBuilding, buildingObb, hasSpot, markPlot, placementProblem, snapPose } from './building';
+import { addBuilding, buildingObb, hasSpot, markPlot, placementProblem, planPlot, snapPose } from './building';
 import { applyCommand } from './commands';
 import { obbPointDistance } from './geom';
 import { distanceToRegion } from './world';
@@ -151,6 +151,24 @@ describe('snapping', () => {
     const s = bareWorld();
     applyCommand(s, { type: 'drawPath', points: [[8, 14], [20, 14]] });
     expect(markPlot(s, 14, 8)).toMatch(/path/);
+  });
+
+  it('plans the plot markPlot would make without making it', () => {
+    const s = bareWorld();
+    applyCommand(s, { type: 'drawPath', points: [[8, 14], [14, 17], [20, 14]] });
+    const plan = planPlot(s, 14, 16.2);
+    expect(plan).toHaveProperty('box');
+    expect(s.plots).toHaveLength(0);
+    expect(markPlot(s, 14, 16.2)).toBeNull();
+    const { box, pathId } = plan as { box: object; pathId: number };
+    expect(s.plots[0]).toMatchObject({ ...box, pathId });
+  });
+
+  it('plans a refusal with the reason markPlot gives', () => {
+    const s = bareWorld();
+    applyCommand(s, { type: 'drawPath', points: [[8, 14], [20, 14]] });
+    expect(planPlot(s, 14, 8)).toEqual({ problem: 'Plots must start beside a path' });
+    expect(markPlot(s, 14, 8)).toBe('Plots must start beside a path');
   });
 
   it('removes a plot with removePlot unless a house stands on it', () => {
