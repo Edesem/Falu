@@ -59,7 +59,9 @@ export function spoilFood(state: GameState): number {
   return spoiled;
 }
 
-const FESTIVAL_LIFTS = ['still settling in', 'a child’s wish refused'];
+const SETTLING_IN = 'still settling in';
+const WISH_REFUSED = 'a child’s wish refused';
+const FESTIVAL_LIFTS = [SETTLING_IN, WISH_REFUSED];
 
 export type Mood = 'content' | 'worried' | 'leaving';
 
@@ -84,9 +86,9 @@ export function familyMood(state: GameState, f: Family): { mood: Mood; reasons: 
   }
   const saxonTown = activePerks(state).saxonBuild > 0;
   if (saxonTown && f.culture !== 'saxon' && f.joinedOnDay > 0 && state.day - f.joinedOnDay < balance.daysPerSeason) {
-    reasons.push('still settling in');
+    reasons.push(SETTLING_IN);
   }
-  if (f.grievanceUntilDay !== undefined && state.day < f.grievanceUntilDay) reasons.push('a child’s wish refused');
+  if (f.grievanceUntilDay !== undefined && state.day < f.grievanceUntilDay) reasons.push(WISH_REFUSED);
   const serious = f.cold || f.hungry || f.waitingSinceDay !== undefined;
   // A good festival lifts feelings (a refused wish, settling in) but not a practical problem like no work or a crowded house.
   const practical = reasons.some((r) => !FESTIVAL_LIFTS.includes(r));
