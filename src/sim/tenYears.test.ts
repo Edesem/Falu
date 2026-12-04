@@ -29,13 +29,14 @@ function plantAround(s: GameState, n: number): number {
 function play(seed: number, cutters: number, plant: number) {
   const s = createFullVillage(seed);
   unlockAll(s);
+  expect(s.buildings.some((b) => b.kind === 'woodcutterHut' && b.done), 'the village starts with a woodcutter hut').toBe(true);
   const stock: number[] = [];
-  const planted: number[] = [];
+  const planted: number[] = new Array(10).fill(0);
   let coldDays = 0;
   for (let d = 0; d < 10 * YEAR; d++) {
     while (s.villagers.filter((v) => v.job === 'woodcutter').length < cutters && !applyCommand(s, { type: 'changeJobCount', job: 'woodcutter', delta: 1 }));
     // A fifth of the year's planting at the start of each season, paid for from the village's own wood.
-    if (plant && d % balance.daysPerSeason === 0) planted[Math.floor(d / YEAR)] = (planted[Math.floor(d / YEAR)] ?? 0) + plantAround(s, plant / 4);
+    if (plant && d % balance.daysPerSeason === 0) planted[Math.floor(d / YEAR)] += plantAround(s, plant / 4);
     advanceDay(s);
     if (s.families.some((f) => f.cold)) coldDays++;
     if (d % YEAR === YEAR - 1) stock.push(forestOutlook(s)!.stock);
@@ -43,11 +44,11 @@ function play(seed: number, cutters: number, plant: number) {
   return { stock, coldDays, planted, state: s };
 }
 
+// These windows depend on woodcutter output, the hut radius and `nodes.tree`: retune them together when those change.
 describe('ten years of wood', () => {
   it.each(SEEDS)('a player who plants every season keeps wood coming for ten years (seed %i)', (seed) => {
     const { stock, coldDays, planted } = play(seed, 1, 60);
     // The planting really happened (about 30 saplings a year, as much as the open ground in reach allows), from the village's own wood.
-    expect(planted).toHaveLength(10);
     expect(planted.reduce((a, b) => a + b, 0)).toBeGreaterThanOrEqual(300);
     expect(coldDays).toBe(0);
     // The forest ends the decade with real wood in reach.
