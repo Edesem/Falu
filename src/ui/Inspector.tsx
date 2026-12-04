@@ -7,7 +7,7 @@ import { NODE_LABELS, NODE_YIELD_LABELS } from './labels';
 import { useUi } from './uiState';
 import { useGame } from './useGame';
 
-const PLURALS = { tree: 'trees', stone: 'stones', bush: 'berry bushes' } as const;
+const PLURALS = { tree: 'trees', stone: 'stones', bush: 'berry bushes', outcrop: 'rock outcrops' } as const;
 
 function orderText(state: GameState, task: Task): string {
   if (task.type === 'build') {
@@ -85,7 +85,7 @@ export function Inspector() {
     const n = state.nodes.find((x) => x.id === selection.id);
     if (!n) return null;
     const name = NODE_LABELS[n.kind];
-    const stump = n.kind !== 'stone' && n.amount <= 0;
+    const stump = (n.kind === 'tree' || n.kind === 'bush') && n.amount <= 0;
     const resting = n.kind === 'bush' && !stump && !bearsBerries(state.day);
     return (
       <section className="panel inspector">
@@ -101,6 +101,7 @@ export function Inspector() {
               : `${Math.ceil(n.amount)} ${NODE_YIELD_LABELS[n.kind]} left`}
         </p>
         {n.kind === 'stone' && <p>Once used up, this stone is gone for good.</p>}
+        {n.kind === 'outcrop' && <p>A quarry beside it can work this rock for a long time, but not for ever.</p>}
       </section>
     );
   }

@@ -4,6 +4,7 @@ import { storageCap } from './building';
 import { JOB_SPECS, canWork, hasRoomFor as jobHasRoom } from './jobs';
 import { NODE_YIELD, bearsBerries, gatherable, harvestNode, type GameNode, type NodeKind } from './nodes';
 import { fullName } from './names';
+import { noteBuilt } from './unlocks';
 import { addLog, ageGroupOf, familyOf, type GameState, type Resources, type Task, type Villager } from './state';
 
 const O = balance.orders;
@@ -11,8 +12,8 @@ const W = balance.work;
 
 export type OrderTarget = { type: 'node'; id: number } | { type: 'building'; id: number };
 
-const VERB: Record<NodeKind, string> = { tree: 'chop trees', stone: 'break stone', bush: 'pick berries' };
-const NAME: Record<NodeKind, string> = { tree: 'tree', stone: 'stone', bush: 'bush' };
+const VERB: Record<NodeKind, string> = { tree: 'chop trees', stone: 'break stone', bush: 'pick berries', outcrop: 'break rock' };
+const NAME: Record<NodeKind, string> = { tree: 'tree', stone: 'stone', bush: 'bush', outcrop: 'rock outcrop' };
 
 /** The middle of the village street. */
 export function villageCentre(s: GameState): [number, number] {
@@ -122,7 +123,7 @@ function gather(s: GameState, v: Villager, t: Extract<Task, { type: 'gather' }>)
       node = nextNode(s, t.kind, t.x, t.y);
       if (!node) {
         if (t.kind === 'bush' && !bearsBerries(s.day)) return finish(s, v, 'finds the berry season is over');
-        const what = t.kind === 'tree' ? 'trees to cut' : t.kind === 'stone' ? 'stones to break' : 'bushes to pick';
+        const what = t.kind === 'tree' ? 'trees to cut' : t.kind === 'bush' ? 'bushes to pick' : t.kind === 'stone' ? 'stones to break' : 'rock to break';
         return finish(s, v, `has no more ${what} nearby`);
       }
       t.nodeId = node.id;
@@ -138,7 +139,9 @@ function gather(s: GameState, v: Villager, t: Extract<Task, { type: 'gather' }>)
     if (need <= time + 1e-9) {
       time -= need;
       t.trip = 0;
-      harvestNode(s, node.id, load);
+      const got = harvestNode(s, node.id, load);
+      const res = NODE_YIELD[t.kind];
+      if (got > 0) s.gathered[res] = (s.gathered[res] ?? 0) + got;
     } else {
       t.trip += time / total;
       time = 0;
@@ -158,6 +161,7 @@ function build(s: GameState, v: Villager, t: Extract<Task, { type: 'build' }>): 
   if (b.progress >= b.required - 1e-9) {
     b.progress = b.required;
     b.done = true;
+    noteBuilt(s, b.kind);
     finish(s, v, 'has finished the building');
   }
 }

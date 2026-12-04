@@ -1,4 +1,5 @@
 import { addBuilding, placeStreet } from '../sim/building';
+import { unlockAll } from '../sim/unlocks';
 import { createInitialState, type GameState } from '../sim/state';
 import { soundEventsBetween, takeSnapshot } from './events';
 
@@ -16,7 +17,10 @@ describe('sound events from game changes', () => {
 
   it('a new building site or street is a placement', () => {
     expect(changed((s) => addBuilding(s, 'field', 20, 20))).toEqual(['placed']);
-    expect(changed((s) => placeStreet(s, 20, 3))).toEqual(['placed']);
+    expect(changed((s) => {
+      unlockAll(s);
+      placeStreet(s, 20, 3);
+    })).toEqual(['placed']);
   });
 
   it('a site that finishes is a completed building', () => {

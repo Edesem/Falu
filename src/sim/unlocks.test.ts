@@ -1,0 +1,266 @@
+import { applyCommand } from './commands';
+import { placeBuilding, placeStreet, jobCapacity, storageCap } from './building';
+import { dailyProduction } from './jobs';
+import { homeTile } from './orders';
+import { deserialize, serialize } from './save';
+import { createInitialState, type GameState, type Villager } from './state';
+import { advanceDay, dailyDelta } from './tick';
+import { checkUnlocks, isUnlocked, ruleProgress, RULES } from './unlocks';
+import balance from './balance.json';
+import type { GameNode } from './nodes';
+
+const D = balance.daysPerSeason;
+
+/** A fresh village where nothing has been unlocked yet. */
+function fresh(): GameState {
+  const s = createInitialState(1);
+  s.unlocked = [];
+  s.gathered = {};
+  s.built = {};
+  return s;
+}
+
+function adult(s: GameState): Villager {
+  return s.villagers.find((v) => v.age >= 20)!;
+}
+
+describe('unlock rules', () => {
+  it('are data: wood to chop, stone to gather, berries to pick, a house to build', () => {
+    const by = Object.fromEntries(RULES.map((r) => [r.building, r]));
+    expect(by.woodcutterHut.gathered).toEqual({ wood: 50 });
+    expect(by.quarry.gathered).toEqual({ stone: 30 });
+    expect(by.gatherersHut.gathered).toEqual({ food: 40 });
+    expect(by.street.built).toEqual({ house: 1 });
+    expect(by.storehouse.built).toEqual({ house: 1 });
+  });
+
+  it('start with the woodcutter hut that is already in the village unlocked, and the rest locked', () => {
+    const s = createInitialState(1);
+    expect(isUnlocked(s, 'woodcutterHut')).toBe(true);
+    for (const k of ['quarry', 'gatherersHut', 'storehouse', 'street'] as const) expect(isUnlocked(s, k)).toBe(false);
+    expect(isUnlocked(s, 'house')).toBe(true);
+  });
+
+  it('unlock the woodcutter hut after 50 wood is chopped by hand', () => {
+    const s = fresh();
+    s.gathered.wood = 49;
+    checkUnlocks(s);
+    expect(isUnlocked(s, 'woodcutterHut')).toBe(false);
+    s.gathered.wood = 50;
+    expect(checkUnlocks(s)).toEqual(['woodcutterHut']);
+    expect(isUnlocked(s, 'woodcutterHut')).toBe(true);
+  });
+
+  it('unlock the quarry after 30 stone and the gatherer hut after 40 berries', () => {
+    const s = fresh();
+    s.gathered.stone = 30;
+    s.gathered.food = 39;
+    checkUnlocks(s);
+    expect(isUnlocked(s, 'quarry')).toBe(true);
+    expect(isUnlocked(s, 'gatherersHut')).toBe(false);
+    s.gathered.food = 40;
+    checkUnlocks(s);
+    expect(isUnlocked(s, 'gatherersHut')).toBe(true);
+  });
+
+  it('unlock streets and the storehouse when the first new house is finished', () => {
+    const s = fresh();
+    const site = s.buildings.find((b) => b.kind === 'house')!;
+    site.done = false;
+    site.progress = site.required - 1;
+    for (const v of s.villagers) v.job = 'builder';
+    s.resources.food = 500;
+    advanceDay(s);
+    expect(site.done).toBe(true);
+    expect(s.built.house).toBe(1);
+    expect(isUnlocked(s, 'street')).toBe(true);
+    expect(isUnlocked(s, 'storehouse')).toBe(true);
+  });
+
+  it('count what villagers pick up on orders', () => {
+    const s = fresh();
+    const who = adult(s);
+    for (const v of s.villagers) v.job = 'idle';
+    s.nodes = [{ id: 1, kind: 'tree', x: Math.floor(homeTile(s, who)[0]) + 2, y: Math.floor(homeTile(s, who)[1]), amount: 30 }];
+    s.resources.wood = 0;
+    applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'node', id: 1 } });
+    for (let i = 0; i < 5; i++) advanceDay(s);
+    expect(s.gathered.wood).toBeGreaterThan(0);
+    expect(s.gathered.wood).toBeCloseTo(30 - s.nodes[0].amount);
+  });
+
+  it('log a chronicle entry when something unlocks, once', () => {
+    const s = fresh();
+    s.gathered.stone = 30;
+    checkUnlocks(s);
+    checkUnlocks(s);
+    const entries = s.log.filter((l) => l.chronicle && /quarry/i.test(l.text));
+    expect(entries).toHaveLength(1);
+  });
+
+  it('report progress towards a rule as text with counts', () => {
+    const s = fresh();
+    s.gathered.wood = 32.4;
+    const rule = RULES.find((r) => r.building === 'woodcutterHut')!;
+    expect(ruleProgress(s, rule)).toEqual([{ text: 'Chop 50 wood', have: 32, need: 50 }]);
+    const berries = RULES.find((r) => r.building === 'gatherersHut')!;
+    expect(ruleProgress(s, berries)[0].text).toBe('Pick 40 berries');
+    expect(ruleProgress(s, RULES.find((r) => r.building === 'street')!)[0].text).toBe('Build a new house');
+  });
+});
+
+describe('locked buildings', () => {
+  it('placeBuilding refuses them with a readable notice naming what unlocks them', () => {
+    const s = fresh();
+    s.resources.wood = 500;
+    s.resources.stone = 500;
+    expect(placeBuilding(s, 'quarry', 5, 5)).toBe('The stone quarry is locked: gather 30 stone by hand to learn it');
+    expect(placeBuilding(s, 'storehouse', 5, 5)).toMatch(/locked/);
+    expect(placeStreet(s, 5, 5)).toMatch(/streets are locked/i);
+    expect(applyCommand(s, { type: 'placeBuilding', kind: 'gatherersHut', x: 5, y: 5 })).toMatch(/locked/);
+  });
+
+  it('let go through once unlocked', () => {
+    const s = fresh();
+    s.resources.wood = 500;
+    s.gathered.food = 40;
+    checkUnlocks(s);
+    const spot = [...Array(s.map.width * s.map.height).keys()]
+      .map((i) => [i % s.map.width, Math.floor(i / s.map.width)] as const)
+      .find(([x, y]) => placeBuilding(Object.assign(structuredClone(s)), 'gatherersHut', x, y) === null)!;
+    expect(placeBuilding(s, 'gatherersHut', spot[0], spot[1])).toBeNull();
+  });
+});
+
+describe('huts work the nodes around them', () => {
+  function hutVillage(kind: 'tree' | 'outcrop' | 'bush', job: 'woodcutter' | 'miner' | 'gatherer', hut: 'woodcutterHut' | 'quarry' | 'gatherersHut') {
+    const s = createInitialState(1);
+    for (const v of s.villagers) v.job = 'idle';
+    s.nodes = [];
+    s.resources.wood = s.resources.stone = 0;
+    s.resources.food = 100;
+    const b = s.buildings.find((x) => x.kind === hut) ?? addHut(s, hut);
+    const node: GameNode = { id: 900, kind, x: b.x + 1, y: b.y, amount: 40 };
+    s.nodes.push(node);
+    const worker = adult(s);
+    worker.job = job;
+    return { s, node, worker, b };
+  }
+  function addHut(s: GameState, hut: 'woodcutterHut' | 'quarry' | 'gatherersHut') {
+    s.unlocked.push(hut);
+    s.buildings.push({ id: 800, kind: hut, x: 10, y: 14, w: 1, h: 1, progress: 10, required: 10, done: true });
+    return s.buildings[s.buildings.length - 1];
+  }
+
+  it('woodcutters take wood from trees near the hut, and the trees shrink', () => {
+    const { s, node } = hutVillage('tree', 'woodcutter', 'woodcutterHut');
+    const expected = dailyProduction(s).wood!;
+    expect(expected).toBeGreaterThan(0);
+    advanceDay(s);
+    expect(node.amount).toBeCloseTo(40 - expected);
+  });
+
+  it('produce nothing from nowhere: no trees in reach, no wood', () => {
+    const { s, node } = hutVillage('tree', 'woodcutter', 'woodcutterHut');
+    node.x = 0;
+    node.y = 0;
+    expect(dailyProduction(s).wood ?? 0).toBe(0);
+    advanceDay(s);
+    expect(s.resources.wood).toBe(0);
+  });
+
+  it('miners need a quarry and mine its outcrop until it is used up', () => {
+    const { s, node, worker } = hutVillage('outcrop', 'miner', 'quarry');
+    expect(jobCapacity(s, 'miner')).toBeGreaterThan(0);
+    node.amount = 5;
+    for (let i = 0; i < 4; i++) advanceDay(s);
+    expect(s.resources.stone).toBeCloseTo(5);
+    expect(s.nodes.find((n) => n.id === node.id)).toBeUndefined(); // used up for good
+    const before = s.resources.stone;
+    advanceDay(s);
+    expect(s.resources.stone).toBe(before);
+    expect(worker.job).toBe('miner');
+  });
+
+  it('gatherers pick berries only in summer and autumn', () => {
+    const { s, node } = hutVillage('bush', 'gatherer', 'gatherersHut');
+    s.day = 0; // spring
+    expect(dailyProduction(s).food ?? 0).toBe(0);
+    s.day = D;
+    expect(dailyProduction(s).food ?? 0).toBeGreaterThan(0);
+    advanceDay(s);
+    expect(node.amount).toBeLessThan(40);
+  });
+
+  it('output falls as nearby nodes run out', () => {
+    const { s, node } = hutVillage('tree', 'woodcutter', 'woodcutterHut');
+    node.amount = 1;
+    expect(dailyProduction(s).wood).toBeCloseTo(1);
+    expect(dailyDelta(s).wood).toBeGreaterThan(-100);
+  });
+
+  it('does not use up the outcrop while the stores are full', () => {
+    const { s, node } = hutVillage('outcrop', 'miner', 'quarry');
+    s.resources.stone = storageCap(s);
+    advanceDay(s);
+    expect(node.amount).toBe(40);
+    expect(dailyProduction(s).stone ?? 0).toBe(0);
+  });
+
+  it('refuses a miner job when there is no quarry', () => {
+    const s = createInitialState(1);
+    const who = adult(s);
+    who.job = 'idle';
+    expect(applyCommand(s, { type: 'setJob', villagerId: who.id, job: 'miner' })).toMatch(/free places/);
+  });
+});
+
+describe('outcrops', () => {
+  it('are generated from the seed, large and finite, on open meadow', () => {
+    const a = createInitialState(3).nodes.filter((n) => n.kind === 'outcrop');
+    expect(a.length).toBe(balance.nodes.outcrop.count);
+    expect(a.every((n) => n.amount === balance.nodes.outcrop.amount)).toBe(true);
+    expect(createInitialState(3).nodes.filter((n) => n.kind === 'outcrop')).toEqual(a);
+  });
+
+  it('block building, and a quarry must stand next to one', () => {
+    const s = fresh();
+    s.unlocked.push('quarry');
+    s.resources.wood = 500;
+    const o = s.nodes.find((n) => n.kind === 'outcrop')!;
+    expect(placeBuilding(s, 'quarry', o.x, o.y)).toBe('Needs free open land');
+    expect(placeBuilding(s, 'quarry', 0, 0)).not.toBeNull();
+    const next = [
+      [o.x + 1, o.y], [o.x - 1, o.y], [o.x, o.y + 1], [o.x, o.y - 1],
+    ].find(([x, y]) => placeBuilding(structuredClone(s), 'quarry', x, y) === null);
+    if (next) expect(placeBuilding(s, 'quarry', next[0], next[1])).toBeNull();
+  });
+});
+
+describe('saves', () => {
+  it('round-trip what was gathered and unlocked', () => {
+    const s = fresh();
+    s.gathered.wood = 12;
+    s.gathered.stone = 31;
+    checkUnlocks(s);
+    const back = deserialize(serialize(s));
+    expect(back.gathered).toEqual(s.gathered);
+    expect(back.unlocked).toEqual(s.unlocked);
+    expect(back.built).toEqual(s.built);
+  });
+
+  it('give an old save everything it already had, and no quarry yet', () => {
+    const s = createInitialState(1);
+    const old = JSON.parse(serialize(s));
+    old.version = 4;
+    delete old.state.gathered;
+    delete old.state.built;
+    delete old.state.unlocked;
+    old.state.nodes = old.state.nodes.filter((n: GameNode) => n.kind !== 'outcrop');
+    const back = deserialize(JSON.stringify(old));
+    for (const k of ['woodcutterHut', 'storehouse', 'street'] as const) expect(isUnlocked(back, k)).toBe(true);
+    expect(isUnlocked(back, 'quarry')).toBe(false);
+    expect(back.nodes.filter((n) => n.kind === 'outcrop')).toHaveLength(balance.nodes.outcrop.count);
+    expect(back.gathered).toEqual({});
+  });
+});

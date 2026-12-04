@@ -10,6 +10,8 @@ export type Point = [number, number];
 const WORK_BUILDING: Partial<Record<string, BuildingKind>> = {
   farmer: 'field',
   woodcutter: 'woodcutterHut',
+  miner: 'quarry',
+  gatherer: 'gatherersHut',
   reedCutter: 'reedBed',
   clayDigger: 'clayPit',
   musician: 'green',

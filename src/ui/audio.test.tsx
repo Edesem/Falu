@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { AudioSettings } from '../audio/engine';
 import type { SoundEvent } from '../audio/events';
 import { GameStore } from '../sim/store';
+import { unlockAll } from '../sim/unlocks';
 import { AudioProvider, useGameSounds, type GameAudio } from './audio';
 import { TopBar } from './TopBar';
 import { UiProvider, useUi } from './uiState';
@@ -46,6 +47,7 @@ describe('game sounds', () => {
   it('plays a cue when something happens in the village', () => {
     const { audio, log } = recorder();
     const store = renderWith(<SoundsProbe />, audio);
+    unlockAll(store.state);
     act(() => void store.dispatch({ type: 'placeStreet', x: 20, y: 3 }));
     expect(log.played).toEqual(['placed']);
   });

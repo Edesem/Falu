@@ -1,5 +1,6 @@
 import balance from './balance.json';
-import { jobCapacity } from './building';
+import { jobCapacity, storageCap } from './building';
+import { NODE_JOBS, drawFromNodes } from './nodeWork';
 import { calendarOf, type Season } from './calendar';
 import { ageGroupOf, familyOf, type GameState, type Job, type Resource, type Resources, type Villager, type WorkJob } from './state';
 
@@ -41,9 +42,14 @@ export function workerOutputMultiplier(state: GameState, v: Villager): number {
   return m;
 }
 
-export function dailyProduction(state: GameState): Partial<Resources> {
+/**
+ * What the jobs bring in on a day. Woodcutters, miners and gatherers work the nodes around their
+ * building, so they bring in no more than is left there; with `apply` those nodes are used up.
+ */
+export function dailyProduction(state: GameState, apply = false): Partial<Resources> {
   const { season } = calendarOf(state.day);
   const out: Partial<Resources> = {};
+  const wanted: Partial<Record<WorkJob, number>> = {};
   for (const v of state.villagers) {
     if (!isWorking(v)) continue;
     const spec = JOB_SPECS[v.job];
@@ -51,7 +57,18 @@ export function dailyProduction(state: GameState): Partial<Resources> {
     if (!spec.resource || base === 0) continue;
     const amount = base * workerOutputMultiplier(state, v);
     if (amount === 0) continue;
+    if (NODE_JOBS[v.job]) {
+      wanted[v.job] = (wanted[v.job] ?? 0) + amount;
+      continue;
+    }
     out[spec.resource] = (out[spec.resource] ?? 0) + amount;
+  }
+  for (const [job, want] of Object.entries(wanted) as [WorkJob, number][]) {
+    const r = JOB_SPECS[job].resource!;
+    // Nothing is taken from a node while the stores are already full.
+    const full = state.resources[r] + (out[r] ?? 0) >= storageCap(state);
+    const got = full ? 0 : drawFromNodes(state, job, want, apply);
+    if (got > 0) out[r] = (out[r] ?? 0) + got;
   }
   return out;
 }

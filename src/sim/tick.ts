@@ -7,6 +7,7 @@ import { assignHouses } from './festival';
 import { dailyBuildPoints, dailyProduction, gainSkill } from './jobs';
 import { dailyGathering, runOrders } from './orders';
 import { startSeason } from './seasons';
+import { checkUnlocks } from './unlocks';
 import { ageGroupOf, RESOURCES, type GameState, type Resources } from './state';
 import { dailyHeatingNeed, heatAndFeed, spoilFood, updateHardship } from './winter';
 
@@ -34,10 +35,11 @@ export function dailyDelta(state: GameState): Resources {
 }
 
 export function advanceDay(state: GameState): void {
-  const produced = dailyProduction(state);
+  const produced = dailyProduction(state, true);
   for (const r of RESOURCES) state.resources[r] += produced[r] ?? 0;
   runOrders(state);
   applyBuilderWork(state, dailyBuildPoints(state));
+  checkUnlocks(state);
   gainSkill(state);
   const { eaten, burned } = heatAndFeed(state);
   const spoiled = spoilFood(state);

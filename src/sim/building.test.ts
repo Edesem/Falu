@@ -11,9 +11,11 @@ import {
 import { tileAt } from './map';
 import { createInitialState, type GameState } from './state';
 import { advanceDay } from './tick';
+import { unlockAll } from './unlocks';
 
 function rich(): GameState {
   const s = createInitialState();
+  unlockAll(s);
   Object.assign(s.resources, { wood: 1000, reed: 1000, clay: 1000 });
   return s;
 }
@@ -29,6 +31,7 @@ function streetEnd(s: GameState): [number, number] {
 describe('streets and plots', () => {
   it('a street can go on open meadow but not on the pond', () => {
     const s = createInitialState();
+    unlockAll(s);
     expect(placeStreet(s, 20, 20)).toBeNull();
     expect(tileAt(s.map, 20, 20)!.street).toBe(true);
     const pond = s.map.tiles.findIndex((t) => t.terrain === 'pond');
@@ -176,6 +179,7 @@ describe('job places', () => {
 describe('storage', () => {
   it('stores hold 500 of each resource, +300 per storehouse', () => {
     const s = createInitialState();
+    unlockAll(s);
     s.resources.wood = 499;
     for (const v of s.villagers) v.job = v.name === 'Ion' ? 'woodcutter' : 'idle';
     advanceDay(s);
