@@ -16,6 +16,21 @@ export const JOB_LABELS: Record<Job, string> = {
   idle: 'Idle',
 };
 
+export const JOB_ICONS: Record<Job, string> = {
+  farmer: '🌾',
+  fisher: '🐟',
+  woodcutter: '🪓',
+  miner: '⛏',
+  gatherer: '🧺',
+  reedCutter: '🌿',
+  clayDigger: '🧱',
+  builder: '🔨',
+  spinner: '🧵',
+  musician: '🎻',
+  smith: '⚒',
+  idle: '💤',
+};
+
 export const JOB_COLORS: Record<Job, string> = {
   farmer: '#4caf50',
   fisher: '#2f7bd8',
