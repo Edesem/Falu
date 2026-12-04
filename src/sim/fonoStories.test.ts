@@ -55,7 +55,29 @@ describe('story wording and the game dice', () => {
   });
 });
 
+describe('the summary and the chronicle agree', () => {
+  it('the spring summary tells the same tale and song as the first evening', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const s = village(seed);
+      const told = firstEveningStory(s, s.villagers.filter((v) => v.age >= 15))!;
+      s.fono = { ...s.fono, warm: true, evenings: 30, attendance: 90, youngAttendance: 0, metThere: [] };
+      const summary = fonoSummary(s)!;
+      expect(s.fono.tale && s.fono.song).toBeTruthy();
+      expect(told.includes(s.fono.tale!) || told.includes(s.fono.song!)).toBe(true);
+      expect(summary).toContain(s.fono.song!);
+      if (s.fono.tellerId !== undefined) expect(summary).toContain(s.fono.tale!);
+    }
+  });
+});
+
 describe('fonó story data', () => {
+  it('has tales and songs for every culture', () => {
+    for (const c of ['hungarian', 'romanian', 'saxon', 'roma']) {
+      expect(stories.tales[c as keyof typeof stories.tales].length).toBeGreaterThan(0);
+      expect(stories.songs[c as keyof typeof stories.songs].length).toBeGreaterThan(0);
+    }
+  });
+
   it('holds templates only, with no written dialogue', () => {
     const texts = allStrings(stories);
     expect(texts.length).toBeGreaterThan(10);

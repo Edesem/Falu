@@ -41,7 +41,11 @@ export function firstEveningStory(state: GameState, going: Villager[]): string |
   const template = pick(rand, stories.first);
   // The spring summary names the same teller, but only if this opening line really had one.
   state.fono.tellerId = template.includes('{teller}') ? teller.id : undefined;
-  return fill(template, { teller: fullName(state, teller), ...material(rand, cultureOf(state, teller)) });
+  const { tale, song } = material(rand, cultureOf(state, teller));
+  // Kept so the spring summary tells of the same tale and song.
+  state.fono.tale = tale;
+  state.fono.song = song;
+  return fill(template, { teller: fullName(state, teller), tale, song });
 }
 
 /** A couple who met at the fonó. */
@@ -60,7 +64,8 @@ export function fonoSummary(state: GameState): string | undefined {
   const parts = [fill(S.evenings, { evenings, average: Math.max(1, Math.round(attendance / evenings)) })];
   // The teller is whoever opened the winter, if they are still with us; otherwise only the singing is told.
   const teller = state.villagers.find((v) => v.id === state.fono.tellerId);
-  parts.push(fill(teller ? S.told : S.sung, { teller: teller ? fullName(state, teller) : '', ...material(rand, cultureOf(state, teller)) }));
+  const { tale, song } = state.fono.tale && state.fono.song ? { tale: state.fono.tale, song: state.fono.song } : material(rand, cultureOf(state, teller));
+  parts.push(fill(teller ? S.told : S.sung, { teller: teller ? fullName(state, teller) : '', tale, song }));
   const couples = metThere.length / 2;
   if (couples >= 1) parts.push(couples === 1 ? S.couples.one : fill(S.couples.many, { count: couples }));
   return parts.join(' ');

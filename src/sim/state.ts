@@ -183,6 +183,9 @@ export interface FonoState {
   metThere: number[];
   /** Who told the tale on the first evening of the winter, for the spring summary. */
   tellerId?: number;
+  /** The tale and song of the first evening, told again in the spring summary. */
+  tale?: string;
+  song?: string;
 }
 
 export function emptyFono(): FonoState {
