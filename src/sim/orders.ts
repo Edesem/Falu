@@ -2,7 +2,7 @@ import balance from './balance.json';
 import { calendarOf } from './calendar';
 import { storageCap } from './building';
 import { JOB_SPECS, canWork, hasRoomFor as jobHasRoom } from './jobs';
-import { NODE_YIELD, gatherable, harvestNode, type GameNode, type NodeKind } from './nodes';
+import { NODE_YIELD, bearsBerries, gatherable, harvestNode, type GameNode, type NodeKind } from './nodes';
 import { fullName } from './names';
 import { addLog, ageGroupOf, familyOf, type GameState, type Resources, type Task, type Villager } from './state';
 
@@ -121,6 +121,7 @@ function gather(s: GameState, v: Villager, t: Extract<Task, { type: 'gather' }>)
     if (!node || !gatherable(s, node)) {
       node = nextNode(s, t.kind, t.x, t.y);
       if (!node) {
+        if (t.kind === 'bush' && !bearsBerries(s.day)) return finish(s, v, 'finds the berry season is over');
         const what = t.kind === 'tree' ? 'trees to cut' : t.kind === 'stone' ? 'stones to break' : 'bushes to pick';
         return finish(s, v, `has no more ${what} nearby`);
       }

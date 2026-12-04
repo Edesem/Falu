@@ -132,3 +132,21 @@ describe('the lean year', () => {
     expect(s.resources.food).toBeGreaterThanOrEqual(2.5 * D * 0.9);
   });
 });
+
+describe('the end of the berry season', () => {
+  it('tells pickers the berries are over, not that the bushes ran out', () => {
+    const s = createInitialState(7);
+    const who = s.villagers.find((v) => v.age >= 20)!;
+    for (const v of s.villagers) v.job = 'idle';
+    s.resources.food = 200;
+    s.day = 3 * D - 1; // last day of autumn
+    const bush = bushesOf(s)[0];
+    applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'node', id: bush.id } });
+    advanceDay(s); // winter begins
+    advanceDay(s);
+    expect(who.task).toBeUndefined();
+    const text = s.log.map((l) => l.text).join('\n');
+    expect(text).toMatch(/berry season is over/);
+    expect(text).not.toMatch(/no more bushes/);
+  });
+});
