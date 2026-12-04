@@ -287,6 +287,27 @@ describe('sites and spots', () => {
     expect(applyCommand(s, { type: 'cancelSite', buildingId: 9999 })).toMatch(/no such/i);
   });
 
+  it('does not put a cleared bush back onto a path drawn since the site was placed', () => {
+    const s = bareWorld();
+    s.resources.wood = 100;
+    const bush = { id: 501, kind: 'bush' as const, x: 15, y: 10, amount: 0 };
+    s.nodes = [bush];
+    expect(applyCommand(s, { type: 'placeBuilding', kind: 'field', x: 15, y: 10, rot: 0 })).toBeNull();
+    expect(s.nodes).toHaveLength(0);
+    s.map.paths.push({ id: 800, points: [[10, 10], [20, 10]], width: balance.paths.width });
+    expect(applyCommand(s, { type: 'cancelSite', buildingId: s.buildings[0].id })).toBeNull();
+    expect(s.nodes).toHaveLength(0);
+  });
+
+  it('puts a cleared bush back when nothing now stands on its spot', () => {
+    const s = bareWorld();
+    s.resources.wood = 100;
+    s.nodes = [{ id: 501, kind: 'bush' as const, x: 15, y: 10, amount: 0 }];
+    applyCommand(s, { type: 'placeBuilding', kind: 'field', x: 15, y: 10, rot: 0 });
+    applyCommand(s, { type: 'cancelSite', buildingId: s.buildings[0].id });
+    expect(s.nodes).toHaveLength(1);
+  });
+
   it('is deterministic: the same seed and commands give the same game', () => {
     const play = () => {
       const s = createInitialState(7);

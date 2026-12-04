@@ -371,6 +371,17 @@ function clearStumps(state: GameState, o: Obb): GameNode[] {
   return cleared;
 }
 
+/** Whether a building, a plot or a path now covers a node's spot, so it cannot be put back there. */
+function occupied(state: GameState, n: GameNode): boolean {
+  const r = PL.nodeRadius[n.kind];
+  const at: Pt = [n.x, n.y];
+  return (
+    state.buildings.some((b) => obbCircleOverlap(buildingObb(b), at, r)) ||
+    state.plots.some((p) => obbCircleOverlap(p, at, r)) ||
+    state.map.paths.some((p) => nearestOnPolyline(pathSamples(p), at).dist < p.width / 2 + r)
+  );
+}
+
 /** Levels the ground under a building: a pad at the mean height of its corners, or at the level of a pad it touches. */
 function addPad(state: GameState, b: Building): void {
   const o = buildingObb(b);
@@ -442,7 +453,7 @@ export function cancelSite(state: GameState, buildingId: number): string | null 
   for (const r of RESOURCES) state.resources[r] += Math.floor((cost[r] ?? 0) * PL.cancelRefund);
   for (const v of state.villagers) if (v.task?.type === 'build' && v.task.buildingId === b.id) endTask(state, v);
   state.buildings = state.buildings.filter((x) => x !== b);
-  if (b.cleared) state.nodes.push(...b.cleared);
+  if (b.cleared) state.nodes.push(...b.cleared.filter((n) => !occupied(state, n)));
   state.map.pads = state.map.pads.filter((p) => p.ownerId !== b.id);
   return null;
 }
