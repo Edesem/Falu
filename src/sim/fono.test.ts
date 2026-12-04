@@ -4,7 +4,8 @@ import { dailyProduction, gainSkill, placedSpinners } from './jobs';
 import { deserialize, serialize } from './save';
 import { createFullVillage, type GameState } from './state';
 import { advanceDay } from './tick';
-import { dailyHeatingNeed, fonoWarm } from './winter';
+import { hints } from './hints';
+import { dailyHeatingNeed, fonoWarm, winterWoodNeed } from './winter';
 import balance from './balance.json';
 
 const WINTER = 90;
@@ -132,6 +133,14 @@ describe('the spinning house (fonó)', () => {
     advanceDay(s);
     expect(s.fono.warm).toBe(true);
     expect(before - s.resources.wood).toBeGreaterThanOrEqual(dailyHeatingNeed(s) - 1e-6);
+  });
+
+  it('is counted in the wood a whole winter needs, for the autumn summary and the hints', () => {
+    const plain = winterSpinner(false);
+    const s = winterSpinner(true);
+    expect(winterWoodNeed(s) - winterWoodNeed(plain)).toBeCloseTo(balance.fono.heatPerDay * balance.daysPerSeason);
+    s.day = 70;
+    expect(hints(s).join(' ')).toContain(`about ${winterWoodNeed(s)} wood`);
   });
 
   it('goes cold when the wood runs short, while the houses are heated first', () => {

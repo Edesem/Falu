@@ -22,6 +22,13 @@ export function fonoHeatNeed(state: GameState): number {
   return state.buildings.filter((b) => b.kind === 'spinningHouse' && b.done).length * balance.fono.heatPerDay;
 }
 
+/** The wood a whole winter takes: every family's house, plus the spinning houses already standing. */
+export function winterWoodNeed(state: GameState): number {
+  const houses = activeFamilies(state).length;
+  const fonos = state.buildings.filter((b) => b.kind === 'spinningHouse' && b.done).length;
+  return (houses * balance.heating.winter + fonos * balance.fono.heatPerDay) * balance.daysPerSeason;
+}
+
 /** Whether the village's spinning house was heated on the last winter day (the record set when the wood is burned). */
 export function fonoWarm(state: GameState): boolean {
   return calendarOf(state.day).season === 'winter' && state.fono.warm;
