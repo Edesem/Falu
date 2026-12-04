@@ -166,7 +166,11 @@ export function harvestNode(state: GameState, id: number, want: number): number 
   return got;
 }
 
-/** A tree holding less than one load (a stump or sapling, too small to cut) or a bare bush: described as a stump (the inspector today; the view's stumps and saplings come with the feedback story). */
+/**
+ * Trees: holding less than one load (`minHarvest`), so a stump or sapling too small to cut. Bushes: picked clean (0).
+ * A display and gating rule, not a berry check; whether a bush can be picked now is `gatherable`'s call (the season).
+ * The inspector describes these as stumps today; the view's stumps and saplings come with the feedback story.
+ */
 export function isStump(n: GameNode): boolean {
   return n.kind === 'tree' ? n.amount < N.tree.minHarvest : n.kind === 'bush' && n.amount <= 0;
 }
