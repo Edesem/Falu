@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createInitialState } from '../sim/state';
 import { buildTrees } from './nature';
+import { terrainHeight } from '../sim/terrain';
 
 /** Shoots a ray straight down onto every forest tree the view drew, and returns where each hit tree stands and what it picks. */
 function clickEveryTree() {
@@ -59,5 +60,20 @@ describe('clicking a tree in the forest', () => {
       checked++;
     }
     expect(checked).toBeGreaterThan(0);
+  });
+});
+
+describe('trees on rolling land', () => {
+  it('every tree, in the forest and on the hills, stands on the ground beneath it', () => {
+    const s = createInitialState(4);
+    const { group } = buildTrees(s);
+    const trunks = group.children[0] as THREE.InstancedMesh;
+    const m = new THREE.Matrix4();
+    const at = new THREE.Vector3();
+    for (let i = 0; i < trunks.count; i += 7) {
+      trunks.getMatrixAt(i, m);
+      at.setFromMatrixPosition(m);
+      expect(at.y).toBeCloseTo(terrainHeight(s.map, at.x, at.z) - 0.02, 4);
+    }
   });
 });

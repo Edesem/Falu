@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import balance from '../sim/balance.json';
 import type { Season } from '../sim/calendar';
+import { NEIGHBOURS, tileAt, type GameMap } from '../sim/map';
 import type { GameState } from '../sim/state';
-import { outerHeight } from './ground';
+import { terrainHeight } from '../sim/terrain';
 import { mat } from './materials';
 import { fbm, hash2, stream } from './noise';
 
@@ -61,19 +61,22 @@ export function buildTrees(s: GameState): {
     const tx = i % width;
     const ty = Math.floor(i / width);
     const n = 2 + (hash2(tx, ty, 1) < 0.5 ? 1 : 0);
-    for (let k = 0; k < n; k++)
+    for (let k = 0; k < n; k++) {
+      const x = tx + 0.15 + rnd() * 0.7;
+      const z = ty + 0.15 + rnd() * 0.7;
       spots.push({
-        x: tx + 0.15 + rnd() * 0.7,
-        y: 0,
-        z: ty + 0.15 + rnd() * 0.7,
+        x,
+        y: terrainHeight(s.map, x, z),
+        z,
         scale: 0.75 + rnd() * 0.55,
         rot: rnd() * 6.28,
         tint: rnd(),
         conifer: rnd() < 0.72,
         tile: [tx, ty],
       });
+    }
   });
-  // Woods on the hills: dense to the west behind the village forest, patchy elsewhere.
+  // Woods on the hills: dense behind the map's own forest edges, patchy elsewhere.
   for (let i = 0; i < 5200; i++) {
     const x = -45 + rnd() * (width + 90);
     const z = -40 + rnd() * (height + 80);
@@ -81,11 +84,12 @@ export function buildTrees(s: GameState): {
     if (!out) continue;
     const dist = Math.hypot(Math.max(0, -x, x - width), Math.max(0, -z, z - height));
     const dens = fbm(x * 0.08, z * 0.08, 3, 4);
-    const west = x < 1 ? 0.35 : 0;
-    if (dens + west < 0.52 + Math.max(0, 0.15 - dist * 0.05)) continue;
+    const edgeTile = s.map.tiles[Math.min(height - 1, Math.max(0, Math.floor(z))) * width + Math.min(width - 1, Math.max(0, Math.floor(x)))];
+    const behindForest = edgeTile.terrain === 'forest' ? 0.35 : 0;
+    if (dens + behindForest < 0.52 + Math.max(0, 0.15 - dist * 0.05)) continue;
     spots.push({
       x,
-      y: outerHeight(x, z, width, height),
+      y: terrainHeight(s.map, x, z),
       z,
       scale: 0.9 + rnd() * 0.8,
       rot: rnd() * 6.28,
@@ -171,7 +175,7 @@ export function buildRocks(s: GameState): THREE.InstancedMesh {
       const t = s.map.tiles[Math.floor(z) * width + Math.floor(x)];
       if (!t || t.terrain !== 'forest') continue;
     }
-    spots.push([x, outerHeight(x, z, width, height), z]);
+    spots.push([x, terrainHeight(s.map, x, z), z]);
   }
   const geo = new THREE.DodecahedronGeometry(0.12, 0);
   const rocks = new THREE.InstancedMesh(geo, mat('#8f8a80', { flat: true }), spots.length);
@@ -213,45 +217,103 @@ function rippleTexture(): THREE.CanvasTexture {
   return t;
 }
 
-/** The village pond: rippling water in summer, ice in winter, with lily pads. */
-export function buildPond(): { group: THREE.Group; setSeason: (s: Season) => void; animate: (t: number) => void } {
-  const P = balance.map.pond;
+/**
+ * A soft cone of light over each pond tile, added up, for the water's alpha. Its half-way line runs along the
+ * lake's outer tile edges but cuts its corners and steps, so the tiles read as one rounded shore.
+ */
+function shoreMask(cells: [number, number][], x0: number, z0: number, w: number, h: number): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
+  const PX = 16;
+  const c = document.createElement('canvas');
+  c.width = w * PX;
+  c.height = h * PX;
+  const ctx = c.getContext('2d');
+  if (!ctx) return null;
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, c.width, c.height);
+  ctx.globalCompositeOperation = 'lighter';
+  for (const [x, z] of cells) {
+    const cx = (x + 0.5 - x0) * PX;
+    const cz = (z + 0.5 - z0) * PX;
+    const g = ctx.createRadialGradient(cx, cz, 0, cx, cz, PX * 1.2);
+    g.addColorStop(0, 'rgba(255,255,255,0.55)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(cx - PX * 1.2, cz - PX * 1.2, PX * 2.4, PX * 2.4);
+  }
+  return new THREE.CanvasTexture(c);
+}
+
+/** The village lake, shaped by the map's pond tiles: rippling water in summer, ice in winter, with lily pads and a jetty. */
+export function buildPond(map: GameMap): { group: THREE.Group; setSeason: (s: Season) => void; animate: (t: number) => void } {
+  const { width } = map;
+  const cells: [number, number][] = [];
+  map.tiles.forEach((t, i) => {
+    if (t.terrain === 'pond') cells.push([i % width, Math.floor(i / width)]);
+  });
+  const isPond = (x: number, z: number) => tileAt(map, x, z)?.terrain === 'pond';
+  const level = map.waterLevel ?? 0;
   const group = new THREE.Group();
-  group.position.set(P.x + 0.5, 0, P.y + 0.5);
+  group.position.y = level;
+  if (!cells.length) return { group, setSeason: () => {}, animate: () => {} };
+
+  // The lake's tiles and half a tile around them.
+  const x0 = Math.min(...cells.map((c) => c[0])) - 0.5;
+  const z0 = Math.min(...cells.map((c) => c[1])) - 0.5;
+  const w = Math.max(...cells.map((c) => c[0])) + 1.5 - x0;
+  const h = Math.max(...cells.map((c) => c[1])) + 1.5 - z0;
   const ripples = rippleTexture();
+  ripples.repeat.set(w / 2.7, h / 2.7);
+  const mask = shoreMask(cells, x0, z0, w, h);
   const water = new THREE.Mesh(
-    new THREE.CircleGeometry(1, 64),
-    new THREE.MeshStandardMaterial({ color: '#3d7aa6', roughness: 0.08, metalness: 0.15, transparent: true, opacity: 0.9, bumpMap: ripples, bumpScale: 0.6 }),
+    new THREE.PlaneGeometry(w, h),
+    new THREE.MeshStandardMaterial({
+      color: '#3d7aa6',
+      roughness: 0.08,
+      metalness: 0.15,
+      transparent: true,
+      opacity: 0.9,
+      bumpMap: ripples,
+      bumpScale: 0.6,
+      alphaMap: mask,
+      alphaTest: mask ? 0.5 : 0,
+    }),
   );
+  water.name = 'water';
   water.rotation.x = -Math.PI / 2;
-  water.scale.set(P.rx + 0.45, P.ry + 0.45, 1);
-  water.position.y = 0.025;
+  water.position.set(x0 + w / 2, 0.02, z0 + h / 2);
   water.receiveShadow = true;
-  // A darker band where the bank drops off.
-  const bank = new THREE.Mesh(new THREE.RingGeometry(0.93, 1.06, 64), mat('#5a5236'));
-  bank.rotation.x = -Math.PI / 2;
-  bank.scale.copy(water.scale);
-  bank.position.y = 0.012;
-  group.add(bank, water);
+  group.add(water);
+
   const pads = new THREE.Group();
+  pads.name = 'pads';
   const rnd = stream(3);
-  for (let i = 0; i < 14; i++) {
-    const a = rnd() * Math.PI * 2;
-    const r = 0.55 + rnd() * 0.35;
+  for (let i = 0; i < Math.min(14, cells.length * 2); i++) {
+    const [px, pz] = cells[Math.floor(rnd() * cells.length)];
     const pad = new THREE.Mesh(new THREE.CircleGeometry(0.09 + rnd() * 0.05, 10, 0.4, Math.PI * 1.8), mat('#4f8a3a'));
     pad.rotation.set(-Math.PI / 2, 0, rnd() * 6);
-    pad.position.set(Math.cos(a) * r * (P.rx + 0.45), 0.032, Math.sin(a) * r * (P.ry + 0.45));
+    pad.position.set(px + 0.2 + rnd() * 0.6, 0.027, pz + 0.2 + rnd() * 0.6);
     pads.add(pad);
     if (rnd() < 0.35) {
       const flower = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 4), mat('#f6d6e6'));
-      flower.position.set(pad.position.x + 0.02, 0.05, pad.position.z);
+      flower.position.set(pad.position.x + 0.02, 0.045, pad.position.z);
       pads.add(flower);
     }
   }
   group.add(pads);
-  // A little wooden jetty for the fishers.
+
+  // A little wooden jetty for the fishers, from a dry bank out over the water.
   const jetty = new THREE.Group();
-  jetty.position.set(-(P.rx + 0.4), 0, 0.6);
+  jetty.name = 'jetty';
+  const banks: { x: number; z: number; dx: number; dz: number }[] = [];
+  for (const [x, z] of cells)
+    for (const [dx, dz] of NEIGHBOURS) if (tileAt(map, x - dx, z - dz)?.terrain === 'meadow' && isPond(x + dx, z + dz)) banks.push({ x, z, dx, dz });
+  const bank = banks.sort((a, b) => b.dx - a.dx || a.z - b.z || a.x - b.x)[0];
+  if (bank) {
+    // Start just on the dry side of the shared edge and point into the lake.
+    jetty.position.set(bank.x + 0.5 - bank.dx * 0.6, 0, bank.z + 0.5 - bank.dz * 0.6);
+    jetty.rotation.y = -Math.atan2(bank.dz, bank.dx);
+  } else jetty.visible = false;
   for (let i = 0; i < 5; i++) {
     const plank = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.025, 0.4), mat('#8a6a45', { map: 'planks' }));
     plank.position.set(i * 0.17, 0.07, 0);
