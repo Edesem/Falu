@@ -66,7 +66,7 @@ The day loop is where you make small, personal decisions about each villager. Th
 - **A day is about 1 minute** of real time at normal speed. **A season is 30 days**, so about 30 minutes, and a year about 2 hours. Fast speed is for waiting on something; normal speed is the intended way to play.
 - **A day matters.** It has a visible morning, working day, dusk and night. Villagers walk to their work, take a while to gather, carry what they gathered home, and stop at night. A trip to a far stone takes real time, so where you build matters.
 - **Seasons feel distinct and memorable**, with their own work, look, music and events, and enough time in each one to plan, build and get something done before winter.
-- **Life still moves.** People age one year per in-game year. Adults age one year per in-game year, but children grow up three years per year (`childYearsPerYear`), so a newborn comes of age after about 5 years (10 hours) and the starting children within an hour or two. Marriages and births stay per season. Speeds are 1×, 3× and 10× (`speedFactors`, keys 1–3); the game saves itself every day.
+- **Life still moves.** People age one year per in-game year. Adults age one year per in-game year, but children grow up three years per year (`childYearsPerYear`), so a newborn comes of age after about 5 years (10 hours) and the starting children within about 2 to 4 hours. Marriages and births stay per season. Speeds are 1×, 3× and 10× (`speedFactors`, keys 1–3); the game saves itself every day.
 
 ### Gathering from the land
 

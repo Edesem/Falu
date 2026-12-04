@@ -41,6 +41,8 @@ describe('TopBar', () => {
     const store = renderWith(<TopBar />);
     fireEvent.click(screen.getByRole('button', { name: 'Fast' }));
     expect(store.speed).toBe('fast');
+    fireEvent.click(screen.getByRole('button', { name: 'Fastest' }));
+    expect(store.speed).toBe('fastest');
   });
 });
 

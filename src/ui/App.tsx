@@ -36,7 +36,12 @@ function useClock(store: GameStore) {
 function useAutosave(store: GameStore) {
   useEffect(() => {
     let lastSaved = -1;
+    let gameId = store.gameId;
     return store.subscribe(() => {
+      if (store.gameId !== gameId) {
+        gameId = store.gameId; // a different game starts saving afresh
+        lastSaved = -1;
+      }
       if (store.state.day > 0 && shouldAutosave(store.state, lastSaved)) {
         lastSaved = store.state.day;
         try {
