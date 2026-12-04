@@ -123,6 +123,17 @@ describe('a gathering day', () => {
   });
 });
 
+describe('a tree that is growing back', () => {
+  it('cannot be ordered on yet, and says so', () => {
+    const { s, who } = setup();
+    const tree = addNode(s, who, 'tree', 3, 4);
+    tree.amount = 0.5;
+    expect(order(s, who, tree.id)).toBe('That tree is still growing back');
+    tree.amount = 0;
+    expect(order(s, who, tree.id)).toBe('That tree is empty');
+  });
+});
+
 describe('when a node runs out', () => {
   it('moves on to the nearest node of the same kind, then goes idle when none is near', () => {
     const { s, who } = setup();

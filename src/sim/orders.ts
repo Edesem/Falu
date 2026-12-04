@@ -68,7 +68,8 @@ export function orderVillager(s: GameState, villagerId: number, target: OrderTar
     const n = nodeOf(s, target.id);
     if (!n) return 'Nothing like that to work';
     if (ageGroupOf(v) === 'child' && !(O.childKinds as string[]).includes(n.kind)) return `Children can't ${VERB[n.kind]}`;
-    if (n.amount <= 0 || (n.kind === 'tree' && isStump(n))) return `That ${NAME[n.kind]} is empty`;
+    if (n.kind === 'tree' && n.amount > 0 && isStump(n)) return 'That tree is still growing back';
+    if (n.amount <= 0) return `That ${NAME[n.kind]} is empty`;
     if (!gatherable(s, n)) return `There are no berries in ${calendarOf(s.day).season}`;
     v.task = { type: 'gather', nodeId: n.id, kind: n.kind, x: n.x, y: n.y, trip: 0, previousJob };
   } else {

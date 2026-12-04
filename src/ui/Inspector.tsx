@@ -95,10 +95,12 @@ export function Inspector() {
           {stump
             ? n.kind === 'bush'
               ? 'Picked clean; it fruits again next summer'
-              : 'Nothing left to gather'
+              : n.amount > 0
+                ? 'Growing back; it can be cut again in time'
+                : 'Nothing left to gather'
             : resting
               ? 'No berries now; they ripen in summer'
-              : `${n.kind === 'tree' ? Math.floor(n.amount) : Math.ceil(n.amount)} ${NODE_YIELD_LABELS[n.kind]} left`}
+              : `${Math.ceil(n.amount)} ${NODE_YIELD_LABELS[n.kind]} left`}
         </p>
         {n.kind === 'stone' && <p>Once used up, this stone is gone for good.</p>}
         {n.kind === 'outcrop' && <p>A quarry beside it can work this rock for a long time, but not for ever.</p>}

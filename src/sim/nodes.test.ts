@@ -241,11 +241,23 @@ describe('forest regrowth', () => {
     expect(cut.amount).toBeCloseTo(perDay * N.loneStumpFactor);
   });
 
+  it('counts any cuttable tree as forest, so a lightly cut forest still regrows at the full rate', () => {
+    const s = createFullVillage(1);
+    const [cut, ...rest] = trees(s);
+    const next = rest.find((o) => Math.hypot(o.x - cut.x, o.y - cut.y) <= N.spreadRadius);
+    expect(next).toBeDefined();
+    for (const t of rest) t.amount = 0;
+    next!.amount = N.amount - 0.1;
+    cut.amount = 0;
+    regrowForests(s);
+    expect(cut.amount).toBeCloseTo(perDay);
+  });
+
   it('keeps a lone stump slow for the whole climb, not just the first night', () => {
     const s = createFullVillage(1);
-    for (const t of trees(s)) t.amount = 0;
+    const stump = { ...trees(s)[0], amount: 0 };
+    s.nodes = [stump];
     const days = Math.round((N.regrowYears / N.loneStumpFactor) * 4 * balance.daysPerSeason);
-    const stump = trees(s)[0];
     for (let i = 0; i < days / 2; i++) regrowForests(s);
     expect(stump.amount).toBeCloseTo(N.amount / 2);
     expect(stump.amount).toBeLessThan(N.amount);
