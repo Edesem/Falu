@@ -79,9 +79,10 @@ export function terrainHeight(map: GameMap, x: number, z: number): number {
   const seed = map.seed ?? 0;
   let noise = outerNoise.get(seed);
   if (!noise) outerNoise.set(seed, (noise = createPerlin(seed ^ 0x4111)));
-  const hills = fractalNoise(noise, x * 0.05, z * 0.05, 4) * 0.5 + 0.5;
-  const ramp = Math.min(1, dist / 14);
-  return inside + ramp * ramp * (1 + hills * 7) * (map.hills ?? 1) + dist * 0.06;
+  const O = M.terrain.outer;
+  const hills = fractalNoise(noise, x * O.noiseScale, z * O.noiseScale, 4) * 0.5 + 0.5;
+  const ramp = Math.min(1, dist / O.reach);
+  return inside + ramp * ramp * (1 + hills * O.hillHeight) * (map.hills ?? 1) + dist * O.slope;
 }
 
 /** Tiles of a ragged blob: an ellipse whose rim is pushed in and out by noise. */
@@ -93,6 +94,7 @@ function blob(
   rx: number,
   ry: number,
   wobble: number,
+  rimNoise: number,
   noise: (x: number, y: number) => number,
 ): [number, number][] {
   const cells: [number, number][] = [];
@@ -100,7 +102,7 @@ function blob(
     for (let x = Math.floor(cx - rx * 2); x <= Math.ceil(cx + rx * 2); x++) {
       if (x < 0 || y < 0 || x >= W || y >= H) continue;
       const d = Math.hypot((x + 0.5 - cx) / rx, (y + 0.5 - cy) / ry);
-      if (d <= 1 + wobble * noise(x * 0.45, y * 0.45)) cells.push([x, y]);
+      if (d <= 1 + wobble * noise(x * rimNoise, y * rimNoise)) cells.push([x, y]);
     }
   return cells;
 }
@@ -136,6 +138,7 @@ interface BlobSpec {
   radius: number[];
   stretch: number[];
   wobble: number;
+  rimNoise: number;
 }
 
 /**
@@ -149,8 +152,17 @@ function placeBlob(
   spec: BlobSpec,
   noise: (x: number, y: number) => number,
   blocked: (x: number, y: number) => boolean,
-  opts: { margin: number; minTiles: number; core: number; candidates?: number; score?: (cells: [number, number][]) => number },
+  opts: {
+    margin: number;
+    minTiles: number;
+    core: number;
+    candidates?: number;
+    score?: (cells: [number, number][]) => number;
+    /** What the fallback core square must still avoid when nothing else fits (default: `blocked`). */
+    mustAvoid?: (x: number, y: number) => boolean;
+  },
 ): [number, number][] {
+  const ok = (x: number, y: number) => x >= opts.margin && y >= opts.margin && x < W - opts.margin && y < H - opts.margin && !blocked(x, y);
   let best: [number, number][] | undefined;
   let bestScore = Infinity;
   let found = 0;
@@ -164,8 +176,7 @@ function placeBlob(
     const c0: [number, number] = [Math.floor(cx), Math.floor(cy)];
     const core: [number, number][] = [];
     for (let dy = 0; dy < opts.core; dy++) for (let dx = 0; dx < opts.core; dx++) core.push([c0[0] + dx, c0[1] + dy]);
-    const shape = [...blob(W, H, cx, cy, rx, ry, spec.wobble, noise), ...core];
-    const ok = (x: number, y: number) => x >= opts.margin && y >= opts.margin && x < W - opts.margin && y < H - opts.margin && !blocked(x, y);
+    const shape = [...blob(W, H, cx, cy, rx, ry, spec.wobble, spec.rimNoise, noise), ...core];
     if (!shape.every(([x, y]) => ok(x, y))) continue;
     const cells = patchFrom(shape, c0);
     if (cells.length < opts.minTiles) continue;
@@ -176,8 +187,16 @@ function placeBlob(
       bestScore = score;
     }
   }
-  if (!best) throw new Error('Could not place terrain feature');
-  return best;
+  if (best) return best;
+  // Nowhere fits a full blob: fall back to the first core square clear of what it must avoid, so a new game never fails.
+  const avoid = opts.mustAvoid ?? blocked;
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const core: [number, number][] = [];
+      for (let dy = 0; dy < opts.core; dy++) for (let dx = 0; dx < opts.core; dx++) core.push([x + dx, y + dy]);
+      if (core.every(([cx, cy]) => cx < W && cy < H && !avoid(cx, cy))) return core;
+    }
+  throw new Error('No room on the map for the lake or the clay pit');
 }
 
 export interface GeneratedTerrain {
@@ -223,7 +242,7 @@ export function generateTerrain(seed: number, W: number, H: number): GeneratedTe
   });
   for (const [x, y] of pond) terrain[y * W + x] = 'pond';
   // Meadow along the shore, for reed beds and the fishers' path.
-  const shore = ring(pond, 2, W);
+  const shore = ring(pond, M.pond.shoreWidth, W);
 
   // The clay pit: on its own, off the clearing and the shore.
   const clay = placeBlob(
@@ -233,10 +252,10 @@ export function generateTerrain(seed: number, W: number, H: number): GeneratedTe
     M.clay,
     createPerlin(seed ^ 0xc1a7),
     (x, y) => clearingGap(x, y) || shore.has(y * W + x) || at(x, y) !== 'meadow',
-    { margin: 1, minTiles: 4, core: 2 },
+    { margin: 1, minTiles: 4, core: 2, mustAvoid: (x, y) => clearingGap(x, y) || at(x, y) !== 'meadow' },
   );
   for (const [x, y] of clay) terrain[y * W + x] = 'clay';
-  const clayRim = ring(clay, 1, W);
+  const clayRim = ring(clay, M.clay.rimWidth, W);
 
   // Forest: from a bare plain with a copse to thick woods, growing where the noise is highest and leaning to the map's edges.
   const forestNoise = createPerlin(seed ^ 0xf0e57);
@@ -279,9 +298,10 @@ export function generateTerrain(seed: number, W: number, H: number): GeneratedTe
 
 /**
  * Builders level the ground under a footprint: its corners all take their mean height.
- * Corners on the lake shore stay at the water's level, so the lake never spills.
+ * Corners on the lake shore stay at the water's level, so the lake never spills, and corners shared with
+ * another building stay put, so its site stays level: the new site is then levelled to meet them.
  */
-export function levelGround(map: GameMap, x: number, y: number, w: number, h: number): void {
+export function levelGround(map: GameMap, x: number, y: number, w: number, h: number, buildingId?: number): void {
   const heights = map.heights;
   if (!heights) return;
   const VW = map.width + 1;
@@ -289,9 +309,20 @@ export function levelGround(map: GameMap, x: number, y: number, w: number, h: nu
     [[vx - 1, vy - 1], [vx, vy - 1], [vx - 1, vy], [vx, vy]].some(
       ([tx, ty]) => tx >= 0 && ty >= 0 && tx < map.width && ty < map.height && map.tiles[ty * map.width + tx].terrain === 'pond',
     );
-  const dry: number[] = [];
-  for (let vy = y; vy <= y + h; vy++) for (let vx = x; vx <= x + w; vx++) if (!wet(vx, vy)) dry.push(vy * VW + vx);
-  if (!dry.length) return;
-  const level = round3(dry.reduce((t, i) => t + heights[i], 0) / dry.length);
-  for (const i of dry) heights[i] = level;
+  const held = (vx: number, vy: number) =>
+    [[vx - 1, vy - 1], [vx, vy - 1], [vx - 1, vy], [vx, vy]].some(([tx, ty]) => {
+      const id = tx >= 0 && ty >= 0 && tx < map.width && ty < map.height ? map.tiles[ty * map.width + tx].buildingId : undefined;
+      return id !== undefined && id !== buildingId;
+    });
+  const free: number[] = [];
+  const fixed: number[] = [];
+  for (let vy = y; vy <= y + h; vy++)
+    for (let vx = x; vx <= x + w; vx++) {
+      if (wet(vx, vy)) continue;
+      (held(vx, vy) ? fixed : free).push(vy * VW + vx);
+    }
+  const base = fixed.length ? fixed : free;
+  if (!base.length) return;
+  const level = round3(base.reduce((t, i) => t + heights[i], 0) / base.length);
+  for (const i of free) heights[i] = level;
 }

@@ -157,7 +157,9 @@
       "wobble": 0.35,
       "minTiles": 6,
       "depth": 0.25,
-      "candidates": 6
+      "candidates": 6,
+      "rimNoise": 0.45,
+      "shoreWidth": 2
     },
     "clay": {
       "radius": [
@@ -168,7 +170,9 @@
         0.7,
         1.4
       ],
-      "wobble": 0.4
+      "wobble": 0.4,
+      "rimNoise": 0.45,
+      "rimWidth": 1
     },
     "terrain": {
       "rise": [
@@ -180,7 +184,13 @@
       "outerHills": [
         0.4,
         1.8
-      ]
+      ],
+      "outer": {
+        "reach": 14,
+        "hillHeight": 7,
+        "slope": 0.06,
+        "noiseScale": 0.05
+      }
     },
     "plotDepth": 3
   },
@@ -453,7 +463,8 @@
     "outcrop": {
       "count": 3,
       "amount": 400
-    }
+    },
+    "clumpRadius": 3
   },
   "orders": {
     "walkTilesPerDay": 40,

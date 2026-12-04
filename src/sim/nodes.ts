@@ -35,7 +35,7 @@ function isOpenMeadow(map: GameMap, x: number, y: number): boolean {
 }
 
 /**
- * Picks `count` free tiles where `score` is highest, in clumps: a pick with no other pick within 3 tiles
+ * Picks `count` free tiles where `score` is highest, in clumps: a pick with no other pick within `clumpRadius` tiles
  * is swapped for the next best tile until none is left alone (or the tiles run out).
  */
 function scatter(map: GameMap, free: (x: number, y: number) => boolean, count: number, score: (x: number, y: number) => number): [number, number][] {
@@ -44,7 +44,7 @@ function scatter(map: GameMap, free: (x: number, y: number) => boolean, count: n
   ranked.sort((a, b) => b.v - a.v || a.y - b.y || a.x - b.x);
   let picks = ranked.slice(0, count);
   let next = count;
-  const alone = (p: { x: number; y: number }) => !picks.some((o) => o !== p && Math.hypot(o.x - p.x, o.y - p.y) <= 3);
+  const alone = (p: { x: number; y: number }) => !picks.some((o) => o !== p && Math.hypot(o.x - p.x, o.y - p.y) <= N.clumpRadius);
   for (let round = 0; round < 50; round++) {
     const lonely = picks.filter(alone);
     if (!lonely.length) break;

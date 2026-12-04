@@ -2,7 +2,7 @@ import balance from './balance.json';
 import { freeSpots } from './building';
 import { generateMap, NEIGHBOURS, tileAt, type GameMap, type Terrain } from './map';
 import { createFullVillage, createInitialState } from './state';
-import { terrainHeight, vertexHeight } from './terrain';
+import { generateTerrain, terrainHeight, vertexHeight } from './terrain';
 
 const SEEDS = Array.from({ length: 40 }, (_, i) => i + 1);
 const maps = SEEDS.map((s) => generateMap(s));
@@ -153,5 +153,15 @@ describe('terrain heights', () => {
     delete m.heights;
     expect(terrainHeight(m, 5.5, 7.2)).toBe(0);
     expect(vertexHeight(m, 5, 7)).toBe(0);
+  });
+});
+
+describe('placing the lake and clay pit on a cramped map', () => {
+  it('falls back to a small pond and pit instead of failing', () => {
+    for (const seed of [1, 2, 3]) {
+      const t = generateTerrain(seed, 13, 8);
+      expect(t.tiles.some((x) => x.terrain === 'pond')).toBe(true);
+      expect(t.tiles.some((x) => x.terrain === 'clay')).toBe(true);
+    }
   });
 });

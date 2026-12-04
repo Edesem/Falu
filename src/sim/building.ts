@@ -121,7 +121,7 @@ export function addBuilding(
   };
   state.buildings.push(b);
   for (const [cx, cy] of footprint(x, y, b.w, b.h)) tileAt(state.map, cx, cy)!.buildingId = b.id;
-  levelGround(state.map, x, y, b.w, b.h);
+  levelGround(state.map, x, y, b.w, b.h, b.id);
   return b;
 }
 

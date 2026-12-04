@@ -336,8 +336,11 @@ export function VillageView() {
         groundSig = sig;
         paintGround(groundCanvas, s, now);
         groundTex.needsUpdate = true;
-        // A new building may have levelled its site.
+        // A new building may have levelled its site: the ground and everything standing on it follow.
         updateGroundHeights(ground, s.map);
+        trees.reseat(s.map);
+        for (const { obj } of stoneMeshes.values()) seat(s.map, obj);
+        for (const { obj } of bushMeshes.values()) seat(s.map, obj);
         scene.remove(fences, grass);
         disposeInstances(fences);
         disposeInstances(grass);

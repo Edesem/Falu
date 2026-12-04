@@ -50,6 +50,8 @@ const FOLIAGE: Record<Season, { conifer: string; broad: string[] | null }> = {
 export function buildTrees(s: GameState): {
   group: THREE.Group;
   recolor: (season: Season) => void;
+  /** Stands every tree on the land again, after builders levelled a site beside the forest. */
+  reseat: (map: GameMap) => void;
   /** The id of the tree node a ray hit on the forest stands for, if any. */
   treeNodeAt: (state: GameState, hit: THREE.Intersection) => number | undefined;
 } {
@@ -126,7 +128,10 @@ export function buildTrees(s: GameState): {
   group.add(trunks, cones, blobs);
 
   const c = new THREE.Color();
+  /** Whether the broadleaf trunks are drawn taller for winter, so a reseat keeps them so. */
+  let winterTrunks = false;
   const recolor = (season: Season) => {
+    winterTrunks = season === 'winter';
     const f = FOLIAGE[season];
     conifers.forEach((t, i) => {
       c.set(f.conifer).multiplyScalar(0.8 + t.tint * 0.4);
@@ -150,6 +155,18 @@ export function buildTrees(s: GameState): {
     });
     trunks.instanceMatrix.needsUpdate = true;
   };
+  const reseat = (map: GameMap) => {
+    for (const t of spots) t.y = terrainHeight(map, t.x, t.z);
+    place(trunks, conifers);
+    place(trunks, broad, conifers.length);
+    place(cones, conifers);
+    place(blobs, broad);
+    if (winterTrunks) recolor('winter');
+    for (const mesh of [trunks, cones, blobs]) {
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.computeBoundingSphere();
+    }
+  };
   const spotsOf = new Map<THREE.Object3D, TreeSpot[]>([
     [trunks, [...conifers, ...broad]],
     [cones, conifers],
@@ -160,7 +177,7 @@ export function buildTrees(s: GameState): {
     if (!tile) return undefined;
     return state.nodes.find((n) => n.kind === 'tree' && n.x === tile[0] && n.y === tile[1])?.id;
   };
-  return { group, recolor, treeNodeAt };
+  return { group, recolor, reseat, treeNodeAt };
 }
 
 /** Rocks and bushes dotted around the hills and the forest edge. */

@@ -244,3 +244,23 @@ describe('building on uneven ground', () => {
     }
   });
 });
+
+describe('levelling beside another building', () => {
+  it('keeps a standing neighbour level, and levels the new site to meet it', () => {
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const s = createInitialState(seed);
+      unlockAll(s);
+      // Two fields side by side, outside the level clearing.
+      const pair = freeSpots(s, 'field').find(([x, y]) => x + 6 <= s.map.width && placementProblem(s, 'field', x + 3, y) === null && (x + 6 < 7 || x > 27 || y + 3 < 9 || y > 19));
+      if (!pair) continue;
+      const [x, y] = pair;
+      addBuilding(s, 'field', x, y);
+      addBuilding(s, 'field', x + 3, y);
+      for (const fx of [x, x + 3]) {
+        const c: number[] = [];
+        for (let cy = y; cy <= y + 3; cy++) for (let cx = fx; cx <= fx + 3; cx++) c.push(vertexHeight(s.map, cx, cy));
+        expect(Math.max(...c) - Math.min(...c)).toBeLessThan(1e-9);
+      }
+    }
+  });
+});
