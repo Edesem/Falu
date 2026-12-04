@@ -94,8 +94,8 @@ describe('Dock: the bottom toolbar', () => {
     unlockAll(store.state);
     renderWith(<Dock />, store);
     fireEvent.keyDown(window, { key: 'b' });
-    fireEvent.click(screen.getByRole('button', { name: 'Street' }));
-    expect(ui.tool).toEqual({ type: 'street' });
+    fireEvent.click(screen.getByRole('button', { name: 'Path' }));
+    expect(ui.tool).toEqual({ type: 'path' });
     fireEvent.keyDown(window, { key: 'b' });
     expect(ui.tool).toBeNull();
   });
@@ -105,8 +105,8 @@ describe('Notice: refusals float over the village', () => {
   it('shows the latest notice and can be dismissed', () => {
     renderWith(<Notice />);
     expect(screen.queryByRole('status')).toBeNull();
-    act(() => ui.notify('Streets need free open land'));
-    expect(screen.getByRole('status').textContent).toMatch(/Streets need free open land/);
+    act(() => ui.notify('Paths need free open land'));
+    expect(screen.getByRole('status').textContent).toMatch(/Paths need free open land/);
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
     expect(screen.queryByRole('status')).toBeNull();
   });

@@ -9,7 +9,10 @@ import { BUILDING_SPECS } from '../sim/map';
 import type { GameState } from '../sim/state';
 import { useUi, type Tool } from '../ui/uiState';
 import { HeldKeys, mouseButtonsFor, panStep, selectsOnRelease, startTarget } from './cameraPan';
-import { shouldPaint, type Tile } from './painting';
+import balance from '../sim/balance.json';
+import { PathStroke } from './pathInput';
+import { committedPoints, previewStroke, type StrokePreview } from './pathPreview';
+import { ribbonGeometry } from './pathRibbon';
 import { useGame } from '../ui/useGame';
 import { villagerPosition } from './positions';
 import { buildingKey, buildingModel, facing, litGlass, plotFences, type BuildingLook } from './buildings';
@@ -20,7 +23,7 @@ import { buildSurroundings, groundSignature, LOOKS, paintGround, skyTexture } fr
 import { hash2 } from './noise';
 import { buildGrass } from './grass';
 import { buildPond, buildRocks, buildTrees } from './nature';
-import { buildGroundMesh, groundTileAt, seat, updateGroundHeights } from './terrain';
+import { buildGroundMesh, groundPointAt, groundTileAt, seat, updateGroundHeights } from './terrain';
 import { terrainHeight } from '../sim/terrain';
 import { pick, type Picked } from './picking';
 import { bushKey, bushLaden, bushModel } from './bushes';
@@ -34,6 +37,7 @@ function toolSize(tool: Tool): [number, number] {
 
 function toolProblem(state: GameState, tool: Tool, x: number, y: number): boolean {
   if (tool.type === 'building') return placementProblem(state, tool.kind, x, y) !== null;
+  if (tool.type === 'path') return false;
   const t = state.map.tiles[y * state.map.width + x];
   return !t || t.terrain !== 'meadow' || !!t.street || t.plotId !== undefined || t.buildingId !== undefined;
 }
@@ -288,6 +292,16 @@ export function VillageView() {
     hover.visible = false;
     scene.add(hover);
 
+    // The path being dragged: a soft ribbon, green while the way is clear and red from the first sample that is not.
+    const ribbon = new THREE.Mesh(
+      new THREE.BufferGeometry(),
+      new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
+    );
+    ribbon.renderOrder = 2;
+    ribbon.frustumCulled = false;
+    ribbon.visible = false;
+    scene.add(ribbon);
+
     // A pulsing ring under whatever is selected.
     const selectRing = new THREE.Mesh(
       new THREE.RingGeometry(0.42, 0.5, 40).rotateX(-Math.PI / 2),
@@ -480,24 +494,86 @@ export function VillageView() {
       return groundTileAt(raycaster, ground, store.state.map);
     }
 
-    let painting = false;
-    let lastPainted: Tile | null = null;
+    /** The exact ground point under the pointer (floats), for drawing paths. */
+    function pointUnder(e: PointerEvent): [number, number] | null {
+      const r = renderer.domElement.getBoundingClientRect();
+      pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      raycaster.setFromCamera(pointer, camera);
+      return groundPointAt(raycaster, ground, store.state.map);
+    }
+
+    // Dragging with the path tool: the stroke smooths the pointer, the preview shows where the path would go.
+    let stroke: PathStroke | null = null;
+    let strokePreview: StrokePreview | null = null;
+    const GREEN = new THREE.Color('#4fd34f');
+    const RED = new THREE.Color('#e0473a');
+    function showPreview() {
+      if (!stroke) return;
+      strokePreview = previewStroke(store.state, stroke.control());
+      const map = store.state.map;
+      const g = ribbonGeometry(
+        strokePreview.samples,
+        balance.paths.width,
+        balance.paths.softEdge,
+        (x, y) => terrainHeight(map, x, y),
+        0.03,
+        strokePreview.invalidFrom ?? undefined,
+      );
+      const colours = new Float32Array(g.alpha.length * 4);
+      for (let i = 0; i < g.alpha.length; i++) {
+        const c = GREEN.clone().lerp(RED, g.colorMix[i]);
+        colours.set([c.r, c.g, c.b, g.alpha[i] * 0.6], i * 4);
+      }
+      ribbon.geometry.dispose();
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.BufferAttribute(g.positions, 3));
+      geometry.setAttribute('color', new THREE.BufferAttribute(colours, 4));
+      geometry.setIndex(new THREE.BufferAttribute(g.indices, 1));
+      ribbon.geometry = geometry;
+      ribbon.visible = g.positions.length > 0;
+    }
+    function dropStroke() {
+      stroke?.cancel();
+      stroke = null;
+      strokePreview = null;
+      ribbon.visible = false;
+    }
+    function finishStroke(e: PointerEvent) {
+      if (!stroke) return;
+      const p = pointUnder(e);
+      if (p) stroke.pointer({ x: p[0], y: p[1] });
+      const control = stroke.finish();
+      stroke = null;
+      ribbon.visible = false;
+      const { notify } = uiRef.current;
+      const preview = previewStroke(store.state, control);
+      strokePreview = null;
+      if (control.length < 2) return notify('Drag to draw a path');
+      const points = committedPoints(store.state, preview);
+      if (!points) return notify(preview.reason ?? 'That path is too short');
+      notify(store.dispatch({ type: 'drawPath', points }));
+    }
+
     function applyTool(x: number, y: number) {
       const { tool, notify } = uiRef.current;
-      if (!tool) return;
+      if (!tool || tool.type === 'path') return;
       const err =
-        tool.type === 'street'
-          ? store.dispatch({ type: 'placeStreet', x, y })
-          : tool.type === 'plot'
-            ? store.dispatch({ type: 'markPlot', x, y })
-            : store.dispatch({ type: 'placeBuilding', kind: tool.kind, x, y, house: tool.house });
+        tool.type === 'plot'
+          ? store.dispatch({ type: 'markPlot', x, y })
+          : store.dispatch({ type: 'placeBuilding', kind: tool.kind, x, y, house: tool.house });
       notify(err);
       if (!err && tool.type === 'building') uiRef.current.setTool(null);
     }
 
     function onMove(e: PointerEvent) {
-      const tile = tileUnder(e);
       const tool = uiRef.current.tool;
+      if (stroke && tool?.type === 'path') {
+        const at = pointUnder(e);
+        stroke.setShiftStraight(e.shiftKey);
+        if (at) stroke.pointer({ x: at[0], y: at[1] });
+        showPreview();
+      }
+      const tile = tool?.type === 'path' ? null : tileUnder(e);
       // A selected villager: show a pointing cursor over anything they can be sent to.
       const selected = uiRef.current.selection;
       renderer.domElement.style.cursor =
@@ -517,10 +593,6 @@ export function VillageView() {
       const blocked = toolProblem(store.state, tool, tile[0], tile[1]);
       (hoverFill.material as THREE.MeshBasicMaterial).color.set(blocked ? '#e0473a' : '#4fd34f');
       (hoverEdge.material as THREE.LineBasicMaterial).color.set(blocked ? '#ff6a5a' : '#8dff8d');
-      if (painting && tool.type === 'street' && shouldPaint(lastPainted, tile, blocked)) {
-        lastPainted = tile;
-        applyTool(tile[0], tile[1]);
-      }
     }
 
     // Without a tool, a left press may start a drag that pans the map: select only on a click.
@@ -528,11 +600,18 @@ export function VillageView() {
     function onDown(e: PointerEvent) {
       if (e.button !== 0) return;
       const { tool } = uiRef.current;
+      if (tool?.type === 'path') {
+        const at = pointUnder(e);
+        if (!at) return;
+        const { leash, minSpacing, simplifyEpsilon, snapRadius } = balance.paths;
+        stroke = new PathStroke({ leash, minSpacing, simplifyEpsilon, snapRadius });
+        stroke.setShiftStraight(e.shiftKey);
+        stroke.pointer({ x: at[0], y: at[1] });
+        return;
+      }
       if (tool) {
         const tile = tileUnder(e);
         if (tile) applyTool(tile[0], tile[1]);
-        painting = tool.type === 'street';
-        lastPainted = tile;
         return;
       }
       pressedAt = { x: e.clientX, y: e.clientY };
@@ -572,16 +651,21 @@ export function VillageView() {
       select(null);
     }
     const onUp = (e: PointerEvent) => {
-      painting = false;
-      lastPainted = null;
+      if (stroke) finishStroke(e);
       const down = pressedAt;
       pressedAt = null;
       if (selectsOnRelease(down, { x: e.clientX, y: e.clientY }, e.button, !!uiRef.current.tool)) selectAt(e);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && e.type === 'keydown') {
+        // Esc first drops a path being dragged; only then does it put the tool away.
+        if (stroke) return dropStroke();
         uiRef.current.setTool(null);
         hover.visible = false;
+      }
+      if (e.key === 'Shift' && stroke) {
+        stroke.setShiftStraight(e.type === 'keydown');
+        showPreview();
       }
     };
     const onContext = (e: MouseEvent) => e.preventDefault();
@@ -591,6 +675,7 @@ export function VillageView() {
     renderer.domElement.addEventListener('contextmenu', onContext);
     window.addEventListener('pointerup', onUp);
     window.addEventListener('keydown', onKey);
+    window.addEventListener('keyup', onKey);
 
     // Home for a villager is beside the door on the yard side, not inside the walls.
     const yard = ([hx, hz]: [number, number]): [number, number] => {
@@ -705,6 +790,9 @@ export function VillageView() {
       ro.disconnect();
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keyup', onKey);
+      ribbon.geometry.dispose();
+      (ribbon.material as THREE.Material).dispose();
       window.removeEventListener('keydown', onPanKey);
       window.removeEventListener('keyup', onPanKey);
       window.removeEventListener('blur', onBlur);

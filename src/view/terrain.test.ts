@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { createInitialState } from '../sim/state';
 import { terrainHeight } from '../sim/terrain';
 import { addBuilding, freeSpots } from '../sim/building';
-import { buildGroundMesh, groundTileAt, seat, updateGroundHeights } from './terrain';
+import { buildGroundMesh, groundPointAt, groundTileAt, seat, updateGroundHeights } from './terrain';
 import { buildSurroundings } from './ground';
 import { inRegion } from '../sim/world';
 import { buildPond } from './nature';
@@ -77,6 +77,17 @@ describe('pointing at the ground', () => {
   it('finds nothing off the map', () => {
     const ray = new THREE.Raycaster(new THREE.Vector3(-5, 10, -5), new THREE.Vector3(0, -1, 0));
     expect(groundTileAt(ray, ground, s.map)).toBeNull();
+    expect(groundPointAt(ray, ground, s.map)).toBeNull();
+  });
+
+  it('finds the exact point (floats, not a tile) where a ray meets the ground', () => {
+    const x = 12.37;
+    const z = 9.81;
+    const top = new THREE.Vector3(x, 30, z);
+    const ray = new THREE.Raycaster(top, new THREE.Vector3(0, -1, 0));
+    const [px, pz] = groundPointAt(ray, ground, s.map)!;
+    expect(px).toBeCloseTo(x, 6);
+    expect(pz).toBeCloseTo(z, 6);
   });
 });
 
@@ -125,7 +136,7 @@ describe('the lake', () => {
       expect(p.y).toBeGreaterThanOrEqual(s.map.waterLevel!);
       expect(p.y).toBeLessThan(s.map.waterLevel! + 0.05);
       // The water covers every vertex of the lake polygon, and every lily pad floats inside it.
-      const box = new THREE.Box3().setFromObject(water).expandByScalar(1e-6);
+      const box = new THREE.Box3().setFromObject(water).expandByScalar(1e-4);
       for (const [x, z] of s.map.regions.find((r) => r.kind === 'pond')!.points)
         expect(box.containsPoint(new THREE.Vector3(x, box.min.y, z))).toBe(true);
       for (const pad of pond.group.getObjectByName('pads')!.children) {

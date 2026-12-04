@@ -21,7 +21,7 @@ export function BuildMenu() {
     const rule = RULES.find((r) => r.building === what);
     return rule ? ruleProgress(state, rule).map((p) => `${p.text}: ${p.have}/${p.need}`).join(', ') : '';
   };
-  const streetLocked = !isUnlocked(state, 'street');
+  const pathLocked = !isUnlocked(state, 'street');
   const active = (k: string) =>
     tool?.type === 'building' ? tool.kind === k : tool?.type === k;
 
@@ -30,18 +30,18 @@ export function BuildMenu() {
       <h2>Build</h2>
       <div className="tools">
         <button
-          aria-pressed={active('street')}
-          disabled={streetLocked}
-          title={streetLocked ? progressText('street') : undefined}
-          onClick={() => setTool(active('street') ? null : { type: 'street' })}
+          aria-pressed={active('path')}
+          disabled={pathLocked}
+          title={pathLocked ? progressText('street') : 'Drag to draw a path'}
+          onClick={() => setTool(active('path') ? null : { type: 'path' })}
         >
-          Street
+          Path
         </button>
         <button aria-pressed={active('plot')} onClick={() => setTool(active('plot') ? null : { type: 'plot' })}>
           House plot
         </button>
       </div>
-      {streetLocked && <small className="unlock-hint">Streets: {progressText('street')}</small>}
+      {pathLocked && <small className="unlock-hint">Paths: {progressText('street')}</small>}
       <ul className="buildlist">
         {BUILDING_KINDS.map((kind) => {
           const cost = effectiveBuildingCost(state, kind, kind === 'house' ? house : undefined);
@@ -98,7 +98,8 @@ export function BuildMenu() {
           ))}
         </span>
       </fieldset>
-      {tool && <p className="hint">Click the map to place. Esc to stop.</p>}
+      {tool?.type === 'path' && <p className="hint">Drag to draw a path. Hold Shift for a straight line. Esc to stop.</p>}
+      {tool && tool.type !== 'path' && <p className="hint">Click the map to place. Esc to stop.</p>}
     </section>
   );
 }

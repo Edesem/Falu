@@ -65,7 +65,7 @@ describe('BuildMenu', () => {
     expect(quarry.className).toMatch(/locked/);
     expect(screen.getByTestId('build-gatherersHut').textContent).toMatch(/Pick 40 berries: 0\/40/);
     expect(screen.getByTestId('build-storehouse').textContent).toMatch(/Build a new house: 0\/1/);
-    expect(screen.getByRole('button', { name: /^Street/ }).hasAttribute('disabled')).toBe(true);
+    expect(screen.getByRole('button', { name: /^Path/ }).hasAttribute('disabled')).toBe(true);
     // Unlocked buildings stay as they were.
     expect(within(screen.getByTestId('build-house')).getByRole('button').hasAttribute('disabled')).toBe(false);
   });
@@ -107,12 +107,35 @@ describe('BuildMenu', () => {
     expect(screen.getByTestId('tool').textContent).toBe('none');
   });
 
-  it('has street and plot tools', () => {
+  it('has path and plot tools', () => {
     const store = new GameStore(createFullVillage());
     unlockAll(store.state);
     renderWith(<BuildMenu />, store);
-    fireEvent.click(screen.getByRole('button', { name: /Street/ }));
-    expect(screen.getByTestId('tool').textContent).toMatch(/street/);
+    fireEvent.click(screen.getByRole('button', { name: /^Path/ }));
+    expect(JSON.parse(screen.getByTestId('tool').textContent!)).toEqual({ type: 'path' });
+    fireEvent.click(screen.getByRole('button', { name: /^Path/ }));
+    expect(screen.getByTestId('tool').textContent).toBe('none');
+    fireEvent.click(screen.getByRole('button', { name: /House plot/ }));
+    expect(JSON.parse(screen.getByTestId('tool').textContent!)).toEqual({ type: 'plot' });
+  });
+
+  it('tells you to drag when the path tool is picked', () => {
+    const store = new GameStore(createFullVillage());
+    unlockAll(store.state);
+    renderWith(<BuildMenu />, store);
+    fireEvent.click(screen.getByRole('button', { name: /^Path/ }));
+    expect(screen.getByText(/Drag to draw a path/)).toBeTruthy();
+  });
+
+  it('keeps the path tool locked until the village has learned paths', () => {
+    const store = new GameStore(createFullVillage());
+    store.state.unlocked = store.state.unlocked.filter((u) => u !== 'street');
+    renderWith(<BuildMenu />, store);
+    const button = screen.getByRole('button', { name: /^Path/ });
+    expect(button.hasAttribute('disabled')).toBe(true);
+    expect(screen.getByText(/Paths: Build a new house/)).toBeTruthy();
+    fireEvent.click(button);
+    expect(screen.getByTestId('tool').textContent).toBe('none');
   });
 });
 

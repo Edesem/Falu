@@ -2,7 +2,7 @@ import { createContext, useContext, useState, type ReactNode } from 'react';
 import type { BuildingKind, HouseOptions } from '../sim/map';
 
 export type Tool =
-  | { type: 'street' }
+  | { type: 'path' }
   | { type: 'plot' }
   | { type: 'building'; kind: BuildingKind; house?: HouseOptions };
 

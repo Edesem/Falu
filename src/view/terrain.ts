@@ -37,6 +37,15 @@ export function groundTileAt(raycaster: THREE.Raycaster, ground: THREE.Mesh, map
   return [x, y];
 }
 
+/** The exact world point (x east, y south) where a ray meets the ground, or null off the map. */
+export function groundPointAt(raycaster: THREE.Raycaster, ground: THREE.Mesh, map: GameMap): [number, number] | null {
+  const hit = raycaster.intersectObject(ground, false)[0];
+  if (!hit) return null;
+  const { x, z: y } = hit.point;
+  if (x < 0 || y < 0 || x > map.width || y > map.height) return null;
+  return [x, y];
+}
+
 /** Stands an object on the land under its x and z, `lift` above it. */
 export function seat(map: GameMap, obj: THREE.Object3D, lift = 0): void {
   obj.position.y = terrainHeight(map, obj.position.x, obj.position.z) + lift;
