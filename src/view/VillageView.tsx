@@ -529,13 +529,18 @@ export function VillageView() {
       }
       pressedAt = { x: e.clientX, y: e.clientY };
     }
-    /** What is under the pointer: a villager, a building or a node. */
+    /** What is under the pointer: a villager, a building or a node (a forest tree stands for the tree node on its tile). */
     function pickAt(e: PointerEvent): { villagerId?: number; buildingId?: number; nodeId?: number } | null {
       const r = renderer.domElement.getBoundingClientRect();
       pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
       raycaster.setFromCamera(pointer, camera);
-      const hits = raycaster.intersectObjects([...people.children, ...dynamic.children, ...stones.children, ...bushes.children], true);
+      const hits = raycaster.intersectObjects(
+        [...people.children, ...dynamic.children, ...stones.children, ...bushes.children, trees.group],
+        true,
+      );
       for (const h of hits) {
+        const treeId = trees.treeNodeAt(store.state, h);
+        if (treeId !== undefined) return { nodeId: treeId };
         let o: THREE.Object3D | null = h.object;
         while (o && o.userData.villagerId === undefined && o.userData.buildingId === undefined && o.userData.nodeId === undefined)
           o = o.parent;

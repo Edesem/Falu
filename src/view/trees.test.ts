@@ -1,0 +1,63 @@
+import * as THREE from 'three';
+import { createInitialState } from '../sim/state';
+import { buildTrees } from './nature';
+
+/** Shoots a ray straight down onto every forest tree the view drew, and returns where each hit tree stands and what it picks. */
+function clickEveryTree() {
+  const s = createInitialState(1);
+  const { group, treeNodeAt } = buildTrees(s);
+  group.updateMatrixWorld(true);
+  const trunks = group.children[0] as THREE.InstancedMesh;
+  const raycaster = new THREE.Raycaster();
+  const m = new THREE.Matrix4();
+  const at = new THREE.Vector3();
+  const picks: { x: number; z: number; nodeId: number | undefined }[] = [];
+  const hitAt = new THREE.Vector3();
+  for (let i = 0; i < trunks.count; i++) {
+    trunks.getMatrixAt(i, m);
+    at.setFromMatrixPosition(m);
+    if (at.x < 0 || at.z < 0 || at.x > s.map.width || at.z > s.map.height) continue; // woods on the hills
+    raycaster.set(new THREE.Vector3(at.x, 10, at.z), new THREE.Vector3(0, -1, 0));
+    const hit = raycaster.intersectObject(group, true)[0];
+    if (!hit || hit.instanceId === undefined) continue;
+    // The ray can meet a neighbour's crown first: what counts is the tree it hit.
+    (hit.object as THREE.InstancedMesh).getMatrixAt(hit.instanceId, m);
+    hitAt.setFromMatrixPosition(m);
+    picks.push({ x: hitAt.x, z: hitAt.z, nodeId: treeNodeAt(s, hit) });
+  }
+  return { s, picks };
+}
+
+describe('clicking a tree in the forest', () => {
+  it('picks the tree node on the tile the tree stands on, so a villager can be sent to chop it', () => {
+    const { s, picks } = clickEveryTree();
+    expect(picks.length).toBeGreaterThan(0);
+    for (const p of picks) {
+      const node = s.nodes.find((n) => n.id === p.nodeId);
+      expect(node?.kind).toBe('tree');
+      expect([node?.x, node?.y]).toEqual([Math.floor(p.x), Math.floor(p.z)]);
+    }
+  });
+
+  it('picks nothing for the woods on the hills outside the map', () => {
+    const s = createInitialState(1);
+    const { group, treeNodeAt } = buildTrees(s);
+    group.updateMatrixWorld(true);
+    const trunks = group.children[0] as THREE.InstancedMesh;
+    const m = new THREE.Matrix4();
+    const at = new THREE.Vector3();
+    const raycaster = new THREE.Raycaster();
+    let checked = 0;
+    for (let i = 0; i < trunks.count && checked < 20; i++) {
+      trunks.getMatrixAt(i, m);
+      at.setFromMatrixPosition(m);
+      if (at.x >= -1 && at.z >= -1 && at.x <= s.map.width + 1 && at.z <= s.map.height + 1) continue;
+      raycaster.set(new THREE.Vector3(at.x, 50, at.z), new THREE.Vector3(0, -1, 0));
+      const hit = raycaster.intersectObject(trunks)[0];
+      if (!hit) continue;
+      expect(treeNodeAt(s, hit)).toBeUndefined();
+      checked++;
+    }
+    expect(checked).toBeGreaterThan(0);
+  });
+});
