@@ -3,7 +3,7 @@ import { applyCommand } from './commands';
 import { dailyGathering, homeTile, idleVillagers } from './orders';
 import { deserialize, serialize } from './save';
 import { createFullVillage, type GameState, type Villager } from './state';
-import type { GameNode, NodeKind } from './nodes';
+import { isStump, type GameNode, type NodeKind } from './nodes';
 import { advanceDay, dailyDelta } from './tick';
 
 /** A village in summer (when bushes bear) with no other work going on, and only the nodes the test lays out. */
@@ -133,8 +133,8 @@ describe('when a node runs out', () => {
     const distant = addNode(s, who, 'tree', 40, 30);
     order(s, who, first.id);
     days(s, 12);
-    // Emptied trees start to regrow, but only a sliver in the days since.
-    for (const t of [first, nearer, second]) expect(t.amount).toBeLessThan(1);
+    // Emptied trees start to regrow, but stay stumps (under one load) in the days since.
+    for (const t of [first, nearer, second]) expect(isStump(t)).toBe(true);
     expect(stone.amount).toBe(15);
     expect(distant.amount).toBe(30);
     expect(who.task).toBeUndefined();
