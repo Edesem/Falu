@@ -340,7 +340,6 @@ export function hasSpots(state: GameState, kinds: readonly BuildingKind[], probe
     const cached = memo.found.get(kind);
     let found = cached && (cached.forest === forest || BUILDING_SPECS[kind].rule !== 'nearForest') ? cached.value : undefined;
     if (found === undefined) {
-      found = false;
       probe?.onScan?.(kind);
       const fits = (step: number) => {
         for (const pose of candidatePoses(state, kind, step)) if (placementProblem(state, kind, pose) === null) return true;
