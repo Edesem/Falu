@@ -8,6 +8,7 @@ import { buildGroundMesh, groundPointAt, seat, updateGroundHeights } from './ter
 import { buildSurroundings } from './ground';
 import { inRegion } from '../sim/world';
 import { buildPond } from './nature';
+import { compile } from './shaderTestUtil';
 import { buildingModel } from './buildings';
 
 // jsdom has no 2D canvas: the textures fall back to plain ones.
@@ -171,5 +172,16 @@ describe('buildings on rolling land', () => {
     const g = buildingModel(s, b, { season: 'summer', inhabited: false, festive: false });
     expect(g.position.y).toBeCloseTo(terrainHeight(s.map, pose.x, pose.y));
     expect(g.position).toMatchObject({ x: pose.x, z: pose.y });
+  });
+});
+
+describe('the lake', () => {
+  it('is drawn with the water material and follows the sky', () => {
+    const pond = buildPond(createInitialState(1).map);
+    const water = pond.group.getObjectByName('water') as THREE.Mesh;
+    const shader = compile(water.material as THREE.Material);
+    expect(shader.fragmentShader).toContain('faluWaves(');
+    pond.setSky('#123456');
+    expect(shader.uniforms.faluWaterSky.value.getHex()).toBe(0x123456);
   });
 });

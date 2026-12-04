@@ -230,6 +230,7 @@ export function VillageView() {
       (moon.material as THREE.MeshBasicMaterial).opacity = d.night;
       moon.visible = d.night > 0.01;
       setRimLight(light.dir, sun.color, light.byMoon ? 0 : rimStrength(season, d));
+      pond.setSky(sky.horizon);
       lookNow = { params: lookParams(season, d), sunDir: light.dir, hazeColor: sky.fog };
     }
     /** The screen look for this moment, handed to the post passes once the camera has moved for the frame. */

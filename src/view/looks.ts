@@ -35,6 +35,11 @@ export interface SeasonLook {
   ao: { radius: number; thickness: number; intensity: number };
   /** Meadow grass: colour multipliers at the root and the tip of each blade, and how much sun glows through. */
   grass: { root: [number, number, number]; tip: [number, number, number]; glow: number };
+  /**
+   * The lake: body colour (ice in winter), foam colour and amount along the shore, how much the sky shows by
+   * Fresnel, ripple slope, roughness and opacity.
+   */
+  water: { color: string; foam: string; foamAmount: number; skyMix: number; ripple: number; roughness: number; opacity: number };
 }
 
 export const LOOKS: Record<Season, SeasonLook> = {
@@ -50,6 +55,7 @@ export const LOOKS: Record<Season, SeasonLook> = {
     rim: 0.55,
     ao: { radius: 0.5, thickness: 1, intensity: 0.7 },
     grass: { root: [0.42, 0.5, 0.36], tip: [1.12, 1.18, 0.98], glow: 0.9 },
+    water: { color: '#3d7aa6', foam: '#eef3ec', foamAmount: 0.75, skyMix: 0.6, ripple: 0.14, roughness: 0.14, opacity: 0.9 },
   },
   summer: {
     meadow: '#a0ad5c', meadowDark: '#829248', meadowDry: '#bdb469', forestFloor: '#56663a', clay: '#c19256', street: '#b89d78',
@@ -63,6 +69,7 @@ export const LOOKS: Record<Season, SeasonLook> = {
     rim: 0.6,
     ao: { radius: 0.5, thickness: 1, intensity: 0.72 },
     grass: { root: [0.45, 0.48, 0.36], tip: [1.18, 1.15, 0.95], glow: 1.0 },
+    water: { color: '#3a77a0', foam: '#f2f3ea', foamAmount: 0.7, skyMix: 0.6, ripple: 0.12, roughness: 0.14, opacity: 0.9 },
   },
   autumn: {
     meadow: '#a6a862', meadowDark: '#8c9050', meadowDry: '#b8a66a', forestFloor: '#7a5e38', clay: '#b4834f', street: '#a89070',
@@ -76,6 +83,7 @@ export const LOOKS: Record<Season, SeasonLook> = {
     rim: 0.7,
     ao: { radius: 0.5, thickness: 1, intensity: 0.75 },
     grass: { root: [0.48, 0.44, 0.34], tip: [1.22, 1.1, 0.86], glow: 1.1 },
+    water: { color: '#4a7090', foam: '#ece6da', foamAmount: 0.85, skyMix: 0.55, ripple: 0.17, roughness: 0.16, opacity: 0.9 },
   },
   winter: {
     meadow: '#eef3f6', meadowDark: '#d4dfe7', meadowDry: '#e4eaee', forestFloor: '#dfe6ea', clay: '#e7e2dc', street: '#b8b0a6',
@@ -89,5 +97,6 @@ export const LOOKS: Record<Season, SeasonLook> = {
     rim: 0.45,
     ao: { radius: 0.55, thickness: 1, intensity: 0.6 },
     grass: { root: [0.6, 0.56, 0.5], tip: [1.08, 1.04, 0.96], glow: 0.6 },
+    water: { color: '#9fc3d8', foam: '#ffffff', foamAmount: 0, skyMix: 0.35, ripple: 0.02, roughness: 0.15, opacity: 0.97 },
   },
 };
