@@ -10,13 +10,13 @@ export function MarketDay() {
   const game = useGame();
   const { state } = game;
   const ui = useUi();
-  const marketOpen = !!state.market?.open;
+  const showing = !!state.market?.open && !state.summary && !state.festival.result;
   const { notify } = ui;
-  // A notice raised elsewhere before market day is not about trading: drop it when the market opens.
+  // A notice raised elsewhere before market day is not about trading: drop it when the dialog appears.
   useEffect(() => {
-    if (marketOpen) notify(null);
+    if (showing) notify(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [marketOpen]);
+  }, [showing]);
   if (!state.market?.open || state.summary || state.festival.result) return null;
   const tradeAt = (i: number, good: (typeof GOODS)[number], amount: number) => {
     const err = game.dispatch({ type: 'trade', neighbour: i, resource: good, amount });

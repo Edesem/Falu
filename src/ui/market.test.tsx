@@ -115,4 +115,24 @@ describe('MarketDay notices', () => {
     });
     expect(screen.getByRole('dialog').textContent).not.toMatch(/Not enough wood/);
   });
+
+  it('does not show a notice raised while a season summary hid the open market', () => {
+    const store = new GameStore();
+    while (store.state.day < 15) advanceDay(store.state);
+    expect(store.state.market?.open).toBe(true);
+    store.state.summary = { ...(store.state.summary ?? ({} as never)) };
+    renderWith(
+      <>
+        <Raise text="Not enough wood" />
+        <MarketDay />
+      </>,
+      store,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'raise' }));
+    act(() => {
+      store.state.summary = undefined;
+      store.setSpeed('paused');
+    });
+    expect(screen.getByRole('dialog').textContent).not.toMatch(/Not enough wood/);
+  });
 });
