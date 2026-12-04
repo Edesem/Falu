@@ -15,8 +15,8 @@ interface TreeSpot {
   rot: number;
   tint: number;
   conifer: boolean;
-  /** The map tile of a forest tree, whose tree node it stands for; hill woods have none. */
-  tile?: [number, number];
+  /** The tree node a forest tree stands for; hill woods have none. */
+  nodeId?: number;
 }
 
 function coniferGeometry(): THREE.BufferGeometry {
@@ -53,19 +53,17 @@ export function buildTrees(s: GameState): {
   /** Stands every tree on the land again, after builders levelled a site beside the forest. */
   reseat: (map: GameMap) => void;
   /** The id of the tree node a ray hit on the forest stands for, if any. */
-  treeNodeAt: (state: GameState, hit: THREE.Intersection) => number | undefined;
+  treeNodeAt: (hit: THREE.Intersection) => number | undefined;
 } {
   const { width, height } = s.map;
   const spots: TreeSpot[] = [];
   const rnd = stream(42);
-  s.map.tiles.forEach((t, i) => {
-    if (t.terrain !== 'forest') return;
-    const tx = i % width;
-    const ty = Math.floor(i / width);
-    const n = 2 + (hash2(tx, ty, 1) < 0.5 ? 1 : 0);
+  for (const node of s.nodes) {
+    if (node.kind !== 'tree') continue;
+    const n = 2 + (hash2(node.x, node.y, 1) < 0.5 ? 1 : 0);
     for (let k = 0; k < n; k++) {
-      const x = tx + 0.15 + rnd() * 0.7;
-      const z = ty + 0.15 + rnd() * 0.7;
+      const x = node.x + (rnd() - 0.5) * 0.7;
+      const z = node.y + (rnd() - 0.5) * 0.7;
       spots.push({
         x,
         y: terrainHeight(s.map, x, z),
@@ -74,10 +72,10 @@ export function buildTrees(s: GameState): {
         rot: rnd() * 6.28,
         tint: rnd(),
         conifer: rnd() < 0.72,
-        tile: [tx, ty],
+        nodeId: node.id,
       });
     }
-  });
+  }
   // Woods on the hills: dense behind the map's own forest edges, patchy elsewhere.
   for (let i = 0; i < 5200; i++) {
     const x = -45 + rnd() * (width + 90);
@@ -172,11 +170,7 @@ export function buildTrees(s: GameState): {
     [cones, conifers],
     [blobs, broad],
   ]);
-  const treeNodeAt = (state: GameState, hit: THREE.Intersection) => {
-    const tile = hit.instanceId === undefined ? undefined : spotsOf.get(hit.object)?.[hit.instanceId]?.tile;
-    if (!tile) return undefined;
-    return state.nodes.find((n) => n.kind === 'tree' && n.x === tile[0] && n.y === tile[1])?.id;
-  };
+  const treeNodeAt = (hit: THREE.Intersection) => (hit.instanceId === undefined ? undefined : spotsOf.get(hit.object)?.[hit.instanceId]?.nodeId);
   return { group, recolor, reseat, treeNodeAt };
 }
 

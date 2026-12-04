@@ -59,10 +59,10 @@ describe('villager positions', () => {
     const g = createFullVillage();
     const who = g.villagers.find((v) => v.age >= 20)!;
     const home = homeOf(g, who);
-    g.nodes = [{ id: 1, kind: 'tree', x: Math.floor(home[0]) + 6, y: Math.floor(home[1]), amount: 100 }];
+    g.nodes = [{ id: 1, kind: 'tree', x: Math.floor(home[0]) + 6.3, y: Math.floor(home[1]) + 0.7, amount: 100 }];
     who.job = 'idle';
     who.task = { type: 'gather', nodeId: 1, kind: 'tree', x: g.nodes[0].x, y: g.nodes[0].y, trip: 0, previousJob: 'idle' };
-    const at = [g.nodes[0].x + 0.5, g.nodes[0].y + 0.5];
+    const at = [g.nodes[0].x, g.nodes[0].y];
     expect(villagerPosition(g, who, 0)).toEqual(home);
     const seen = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6].map((f) => villagerPosition(g, who, f));
     expect(seen.some((p) => p[0] === at[0] && p[1] === at[1])).toBe(true); // working at the node

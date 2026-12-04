@@ -74,7 +74,7 @@ function taskPosition(s: GameState, v: Villager, dayFraction: number, home: Poin
   }
   const node = s.nodes.find((n) => n.id === t.nodeId);
   if (!node) return null;
-  const at: Point = [node.x + 0.5, node.y + 0.5];
+  const at: Point = [node.x, node.y];
   const load = loadFrom(node, O.gather[t.kind].carry);
   const { walk, total } = tripTimes(s, v, t.kind, node.x, node.y, load);
   if (total <= 0) return at;

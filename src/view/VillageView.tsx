@@ -545,7 +545,7 @@ export function VillageView() {
       return pick(
         () => raycaster.intersectObjects([...people.children, ...dynamic.children, ...stones.children, ...bushes.children], true),
         () => raycaster.intersectObject(trees.group, true),
-        (hit) => trees.treeNodeAt(store.state, hit),
+        (hit) => trees.treeNodeAt(hit),
       );
     }
     /** With a villager selected, trees, stones, bushes and unfinished sites are valid orders. */

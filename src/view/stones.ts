@@ -39,7 +39,7 @@ export function outcropModel(n: GameNode): THREE.Group {
     rock.castShadow = rock.receiveShadow = true;
     g.add(rock);
   });
-  g.position.set(n.x + 0.5, 0, n.y + 0.5);
+  g.position.set(n.x, 0, n.y);
   return g;
 }
 
@@ -62,6 +62,6 @@ export function stoneModel(n: GameNode): THREE.Group {
   rock.rotation.y = hash2(n.x, n.y, 9) * Math.PI * 2;
   rock.castShadow = rock.receiveShadow = true;
   g.add(rock);
-  g.position.set(n.x + 0.3 + hash2(n.x, n.y, 1) * 0.4, 0, n.y + 0.3 + hash2(n.x, n.y, 2) * 0.4);
+  g.position.set(n.x, 0, n.y);
   return g;
 }
