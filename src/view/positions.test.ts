@@ -5,7 +5,7 @@ import { calendarOf } from '../sim/calendar';
 import { distanceToRegion, inRegion } from '../sim/world';
 import { createFullVillage } from '../sim/state';
 import { DAY_START_HOUR } from './daylight';
-import { homeOf, workplaceOf, villagerPosition, yardPoint } from './positions';
+import { homeOf, workplaceOf, villagerPosition, yardOf, yardPoint } from './positions';
 
 describe('villager positions', () => {
   const s = createFullVillage();
@@ -132,5 +132,26 @@ describe('standing places in a turned building', () => {
     const [ox, oy] = yardPoint(house);
     expect(ox - house.x).toBeCloseTo(-(x - house.x));
     expect(oy - house.y).toBeCloseTo(-(y - house.y));
+  });
+
+  it("a villager's yard is the yard of their own family's house, found by family and not by coordinates", () => {
+    const s = createFullVillage();
+    const farmer = s.villagers.find((v) => v.job === 'farmer')!;
+    const house = s.buildings.find((b) => b.kind === 'house' && b.familyId === farmer.familyId)!;
+    house.rot = 0.7;
+    expect(yardOf(s, farmer)).toEqual(yardPoint(house));
+    // A house a hair off its recorded spot is still found.
+    house.x += 1e-9;
+    expect(yardOf(s, farmer)).toEqual(yardPoint(house));
+    // Without a house of its own a family stands at the village centre.
+    s.buildings = s.buildings.filter((b) => b !== house);
+    expect(yardOf(s, farmer)).toEqual(homeOf(s, farmer));
+  });
+
+  it('at night a villager stands in the yard when the view asks for it', () => {
+    const s = createFullVillage();
+    const farmer = s.villagers.find((v) => v.job === 'farmer')!;
+    expect(villagerPosition(s, farmer, 1, true)).toEqual(yardOf(s, farmer));
+    expect(villagerPosition(s, farmer, 1)).toEqual(homeOf(s, farmer));
   });
 });

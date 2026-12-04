@@ -49,6 +49,12 @@ export function yardPoint(b: Building): Point {
   return localToWorld(b, 0.46, 0.12);
 }
 
+/** Where a villager "at home" stands: the yard of their family's house, or the village centre if they have none. */
+export function yardOf(s: GameState, v: Villager): Point {
+  const house = s.buildings.find((b) => b.kind === 'house' && b.familyId === v.familyId);
+  return house ? yardPoint(house) : homeOf(s, v);
+}
+
 export function workplaceOf(s: GameState, v: Villager): Point {
   // Work that yields nothing this season (fields in winter) is done indoors.
   if (v.job !== 'idle' && v.job !== 'builder' && JOB_SPECS[v.job]?.perDay[calendarOf(s.day).season] === 0) return homeOf(s, v);
@@ -103,10 +109,10 @@ function taskPosition(s: GameState, v: Villager, dayFraction: number, home: Poin
 }
 
 /** Where a villager stands at a fraction (0..1) of the day: walk out, work, walk home, sleep. */
-export function villagerPosition(s: GameState, v: Villager, dayFraction: number, yard?: (home: Point) => Point): Point {
+export function villagerPosition(s: GameState, v: Villager, dayFraction: number, atYard = false): Point {
   const house = homeOf(s, v);
   // The view can move "home" from the middle of the house to its yard.
-  const home = yard ? yard(house) : house;
+  const home = atYard ? yardOf(s, v) : house;
   const ordered = taskPosition(s, v, dayFraction, home);
   if (ordered) return ordered;
   const job = workplaceOf(s, v);

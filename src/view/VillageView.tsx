@@ -16,7 +16,6 @@ import { buildingKey, buildingModel, litGlass, plotFences, type BuildingLook } f
 import { obbCorners, type Obb } from '../sim/geom';
 import { toolPreview } from './toolPreview';
 import { removeAt, removeTarget } from './removeTarget';
-import { yardPoint } from './positions';
 import { wind } from './crops';
 import { Birds, Smoke, Weather } from './effects';
 import { celestialLight, daylight, skyColors, timeOfDay } from './daylight';
@@ -706,14 +705,6 @@ export function VillageView() {
     window.addEventListener('keydown', onKey);
     window.addEventListener('keyup', onKey);
 
-    // Home for a villager is beside the door on the yard side, not inside the walls.
-    const yard = ([hx, hz]: [number, number]): [number, number] => {
-      const s = store.state;
-      const b = s.buildings.find((o) => o.kind === 'house' && o.x === hx && o.y === hz);
-      if (!b) return [hx, hz];
-      return yardPoint(b);
-    };
-
     let raf = 0;
     let lastFrame = performance.now() / 1000;
     const animate = () => {
@@ -725,7 +716,7 @@ export function VillageView() {
       s.villagers.forEach((v, i) => {
         const g = villagerMeshes.get(v.id);
         if (!g) return;
-        let [x, z] = villagerPosition(s, v, frac, yard);
+        let [x, z] = villagerPosition(s, v, frac, true);
         if (green) {
           // Festival: everyone gathers in a ring on the green and dances to the music.
           const a = (i / s.villagers.length) * Math.PI * 2 + t / 4;
