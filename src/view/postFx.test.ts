@@ -80,6 +80,13 @@ describe('ambient occlusion pass', () => {
     ao.dispose();
   });
 
+  it('hands over its map texel by texel, matching the depth texel the upsample checks it against', () => {
+    const ao = new AoPass(scene, camera);
+    expect(ao.gtaoMap.magFilter).toBe(THREE.NearestFilter);
+    expect(ao.gtaoMap.minFilter).toBe(THREE.NearestFilter);
+    ao.dispose();
+  });
+
   it('sees double-sided surfaces from behind as well', () => {
     const ao = new AoPass(scene, camera);
     expect(ao.normalMaterial.side).toBe(THREE.DoubleSide);

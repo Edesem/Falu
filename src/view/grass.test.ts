@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { createInitialState } from '../sim/state';
 import { buildGrass, grassMaterial, GRASS_SWAY } from './grass';
 import { LOOKS } from './looks';
+import { swayMaterial } from './crops';
 import { rimLight } from './rimLight';
 import { compile, declaredUniforms } from './shaderTestUtil';
 
@@ -54,6 +55,14 @@ describe('grass material', () => {
     expect(plain).toContain('grass|');
     expect(plain).toContain(`sway${GRASS_SWAY}`);
     expect(plain).toContain('rim|');
+  });
+
+  it('leaves the shared sway materials alone', () => {
+    const grass = grassMaterial('winter');
+    const sway = swayMaterial('grass-winter', '#ffffff', GRASS_SWAY);
+    expect(sway).not.toBe(grass);
+    expect(sway.vertexColors).toBe(true);
+    expect(compile(sway).fragmentShader).not.toContain('faluGrassRoot');
   });
 
   it('is what the meadow grass is drawn with', () => {

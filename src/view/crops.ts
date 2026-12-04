@@ -34,15 +34,21 @@ function patchSway(m: THREE.Material, strength: number): void {
   m.customProgramCacheKey = () => `sway${strength}`;
 }
 
-/** A material for plants that bend in the wind. */
-export function swayMaterial(key: string, color: string, strength: number): THREE.MeshStandardMaterial {
-  let m = swayMats.get(key) as THREE.MeshStandardMaterial | undefined;
-  if (m) return m;
-  m = new THREE.MeshStandardMaterial({ color, roughness: 0.85, vertexColors: true, side: THREE.DoubleSide });
+/** A new (uncached) material for plants that bend in the wind, with the sunlit rim. */
+export function makeSwayMaterial(color: string, strength: number, vertexColors = true): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial({ color, roughness: 0.85, vertexColors, side: THREE.DoubleSide });
   patchSway(m, strength);
   withRim(m);
   // The ambient occlusion pass draws the scene with its own material, which cannot bend in the wind.
   m.userData.noAo = true;
+  return m;
+}
+
+/** A shared material for plants that bend in the wind. */
+export function swayMaterial(key: string, color: string, strength: number): THREE.MeshStandardMaterial {
+  let m = swayMats.get(key) as THREE.MeshStandardMaterial | undefined;
+  if (m) return m;
+  m = makeSwayMaterial(color, strength);
   swayMats.set(key, m);
   return m;
 }

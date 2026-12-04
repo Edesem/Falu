@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Season } from '../sim/calendar';
 import type { GameState } from '../sim/state';
-import { swayMaterial } from './crops';
+import { makeSwayMaterial } from './crops';
 import { terrainHeight } from '../sim/terrain';
 import { isOpenGround } from '../sim/world';
 import { hillColor, meadowColor } from './groundColor';
@@ -44,9 +44,8 @@ const grassMats = new Map<Season, THREE.MeshStandardMaterial>();
 export function grassMaterial(season: Season): THREE.MeshStandardMaterial {
   let m = grassMats.get(season);
   if (m) return m;
-  const mat = swayMaterial(`grass-${season}`, '#ffffff', GRASS_SWAY);
   // The tuft has no vertex colours of its own; the gradient lives in the shader.
-  mat.vertexColors = false;
+  const mat = makeSwayMaterial('#ffffff', GRASS_SWAY, false);
   const { root, tip, glow } = LOOKS[season].grass;
   const uniforms = {
     faluGrassRoot: { value: new THREE.Color(...root) },

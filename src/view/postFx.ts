@@ -279,6 +279,9 @@ export class AoPass extends GTAOPass {
     // Only compute the AO here; the AO apply pass multiplies it into the frame.
     this.output = GTAOPass.OUTPUT.Off;
     this.updateGtaoMaterial({ samples: AO_SAMPLES });
+    // Read texel by texel, like the depth texel the AO apply pass checks it against, so a neighbour's
+    // occlusion is not blended across a silhouette.
+    this.gtaoMap.magFilter = this.gtaoMap.minFilter = THREE.NearestFilter;
     // Roofs, boards and the boat are double-sided: they occlude from behind too.
     this.normalMaterial.side = THREE.DoubleSide;
   }
