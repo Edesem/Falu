@@ -596,6 +596,7 @@
       "join": 0.15,
       "lakeHold": 0.4
     },
-    "lattice": 0.5
+    "lattice": 0.5,
+    "fineLattice": 0.25
   }
 }

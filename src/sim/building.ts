@@ -258,12 +258,11 @@ function searchBounds(state: GameState, kind: BuildingKind): Aabb {
   return points.length ? around(points, margin) : { minX: 1, minY: 1, maxX: 0, maxY: 0 };
 }
 
-function* candidatePoses(state: GameState, kind: BuildingKind): Generator<Pose> {
+function* candidatePoses(state: GameState, kind: BuildingKind, step: number = PL.lattice): Generator<Pose> {
   if (BUILDING_SPECS[kind].rule === 'plot') {
     for (const plot of state.plots) yield plotHousePose(plot, kind);
     return;
   }
-  const step = PL.lattice;
   const box = searchBounds(state, kind);
   const x0 = Math.max(step, Math.ceil(box.minX / step) * step);
   const y0 = Math.max(step, Math.ceil(box.minY / step) * step);
@@ -343,12 +342,14 @@ export function hasSpots(state: GameState, kinds: readonly BuildingKind[], probe
     if (found === undefined) {
       found = false;
       probe?.onScan?.(kind);
-      for (const pose of candidatePoses(state, kind)) {
-        if (placementProblem(state, kind, pose) === null) {
-          found = true;
-          break;
-        }
-      }
+      const fits = (step: number) => {
+        for (const pose of candidatePoses(state, kind, step)) if (placementProblem(state, kind, pose) === null) return true;
+        return false;
+      };
+      found = fits(PL.lattice);
+      // A narrow site (a clay patch, the gap beside an outcrop) can fall between the coarse lattice's points: look finer.
+      const rule = BUILDING_SPECS[kind].rule;
+      if (!found && (rule === 'onClay' || rule === 'nearOutcrop')) found = fits(PL.fineLattice);
       memo.found.set(kind, { forest, value: found });
     }
     result[kind] = found;

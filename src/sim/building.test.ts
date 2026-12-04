@@ -256,6 +256,19 @@ describe('hasSpot memo and maturing trees', () => {
   });
 });
 
+describe('hasSpot on a tight clay site', () => {
+  it('finds a pit that fits only between the coarse lattice points', () => {
+    const s = bareWorld();
+    unlockAll(s);
+    // A 2.2 square of clay for a 2 by 2 pit: its centre must lie in a 0.2 wide window that holds no multiple of 0.5.
+    const [x0, y0] = [10.1, 10.1];
+    s.map.regions = [{ kind: 'clay', points: [[x0, y0], [x0 + 2.2, y0], [x0 + 2.2, y0 + 2.2], [x0, y0 + 2.2]] }];
+    s.nodes = [];
+    expect(placementProblem(s, 'clayPit', { x: x0 + 1.1, y: y0 + 1.1, rot: 0 })).toBeNull();
+    expect(hasSpot(s, 'clayPit')).toBe(true);
+  });
+});
+
 describe('hasSpots', () => {
   it('works out the memo key once for any number of kinds, and agrees with hasSpot', () => {
     const s = rich();
