@@ -1,3 +1,4 @@
+import { terrainHeight } from './terrain';
 import fixtureV5 from './fixtures/save-v5.json';
 import { applyCommand } from './commands';
 import { pointInPolygon, polygonArea } from './geom';
@@ -228,5 +229,76 @@ describe('street tiles become paths', () => {
 
   it('leaves a map with no streets with no paths', () => {
     expect(deserialize(oldSave([])).map.paths).toEqual([]);
+  });
+});
+
+describe('v5 buildings and plots become free-standing boxes', () => {
+  const raw = JSON.stringify(fixtureV5);
+  const old = JSON.parse(raw);
+  const oldHeight = (x: number, y: number) => old.state.map.heights[y * (old.state.map.width + 1) + x];
+
+  it('moves a building to its centre, with the rotation of the old facing rule', () => {
+    const loaded = deserialize(raw);
+    const [was] = old.state.buildings;
+    const b = loaded.buildings[0];
+    expect(b).toMatchObject({ id: was.id, x: was.x + was.w / 2, y: was.y + was.h / 2, w: 1, h: 1, done: true });
+    // The house stood on a plot that ran south from its front tile: the old facing was 0.
+    expect(Math.abs(b.rot)).toBeLessThan(1e-9);
+  });
+
+  it('gives each building one pad at the mean height of its corners', () => {
+    const loaded = deserialize(raw);
+    expect(loaded.map.pads).toHaveLength(1);
+    const [was] = old.state.buildings;
+    const mean = (oldHeight(was.x, was.y) + oldHeight(was.x + 1, was.y) + oldHeight(was.x, was.y + 1) + oldHeight(was.x + 1, was.y + 1)) / 4;
+    expect(loaded.map.pads[0]).toMatchObject({ x: was.x + 0.5, y: was.y + 0.5, w: 1, h: 1, ownerId: was.id });
+    expect(loaded.map.pads[0].level).toBeCloseTo(mean, 3);
+    expect(terrainHeight(loaded.map, was.x + 0.5, was.y + 0.5)).toBeCloseTo(mean, 3);
+  });
+
+  it('turns plot tile lists into boxes facing the nearest path', () => {
+    const loaded = deserialize(raw);
+    expect(loaded.plots).toHaveLength(old.state.plots.length);
+    old.state.plots.forEach((was: { id: number; tiles: [number, number][] }, i: number) => {
+      const p = loaded.plots[i];
+      const [a, b] = [was.tiles[0], was.tiles[1]];
+      const dir = [b[0] - a[0], b[1] - a[1]];
+      expect(p.id).toBe(was.id);
+      expect(p.w).toBe(1.2);
+      expect(p.h).toBe(3);
+      expect(p.x).toBeCloseTo(a[0] + 0.5 + dir[0], 6);
+      expect(p.y).toBeCloseTo(a[1] + 0.5 + dir[1], 6);
+      // Local +y (the depth) runs away from the path, along the old tile direction.
+      expect(-Math.sin(p.rot)).toBeCloseTo(dir[0], 2);
+      expect(Math.cos(p.rot)).toBeCloseTo(dir[1], 2);
+      expect(loaded.map.paths.map((q) => q.id)).toContain(p.pathId);
+    });
+  });
+
+  it('gives a building with no plot the old street-facing rotation', () => {
+    const copy = JSON.parse(raw);
+    const w = copy.state.map.width;
+    const street = copy.state.map.tiles.findIndex((t: { street?: boolean }) => t.street);
+    const sx = street % w;
+    const sy = Math.floor(street / w);
+    copy.state.buildings.push({ id: 99, kind: 'gatherersHut', x: sx, y: sy - 1, w: 1, h: 1, required: 15, progress: 15, done: true });
+    const loaded = deserialize(JSON.stringify(copy));
+    const hut = loaded.buildings.find((b) => b.id === 99)!;
+    // The street lies south of the hut, so the old rule turned it half a way round (local -z to the street).
+    expect(Math.cos(hut.rot)).toBeCloseTo(-1, 3);
+  });
+
+  it('keeps the buildings, pads and plots on a v6 round trip', () => {
+    const loaded = deserialize(raw);
+    const again = deserialize(serialize(loaded));
+    expect(again.buildings).toEqual(loaded.buildings);
+    expect(again.map.pads).toEqual(loaded.map.pads);
+    expect(again.plots).toEqual(loaded.plots);
+  });
+
+  it('lets a migrated game go on: a free plot takes a house', () => {
+    const loaded = deserialize(raw);
+    for (let i = 0; i < 5; i++) advanceDay(loaded);
+    expect(loaded.plots.some((p) => !loaded.buildings.some((b) => Math.hypot(b.x - p.x, b.y - p.y) < 1.2))).toBe(true);
   });
 });
