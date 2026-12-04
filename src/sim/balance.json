@@ -315,7 +315,8 @@
     "pointsPerHouse": 5,
     "oneFamily": 100,
     "twoFamilies": 180,
-    "poorBelow": 50
+    "poorBelow": 50,
+    "minFamilies": 2
   },
   "newcomerWaitDays": 30,
   "cultures": {
@@ -364,7 +365,8 @@
       "clay",
       "stone"
     ],
-    "limitPerGood": 40
+    "limitPerGood": 40,
+    "minFamilies": 2
   },
   "life": {
     "marriageAge": [

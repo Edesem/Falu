@@ -1,4 +1,5 @@
 import balance from './balance.json';
+import { jobCapacity } from './building';
 import { activePerks } from './cultures';
 import { calendarOf, capitalise } from './calendar';
 import { forgetPartners, houseRoom } from './life';
@@ -75,7 +76,8 @@ export function familyMood(state: GameState, f: Family): { mood: Mood; reasons: 
   const members = state.villagers.filter((v) => v.familyId === f.id);
   if (houseOf(state, f) && members.length > houseRoom(state, f.id)) reasons.push('crowded house');
   const workers = members.filter((v) => v.age >= balance.work.minWorkingAge);
-  if (workers.length > 0 && !workers.some((v) => (f.trade as string[]).includes(v.job))) {
+  const hasWorkplace = f.trade.some((t) => jobCapacity(state, t) > 0);
+  if (hasWorkplace && workers.length > 0 && !workers.some((v) => (f.trade as string[]).includes(v.job))) {
     reasons.push('no work in their trade');
   }
   const saxonTown = activePerks(state).saxonBuild > 0;
@@ -117,6 +119,8 @@ export function updateHardship(state: GameState): void {
       f.hardshipDays = Math.min(f.hardshipDays, H.warnAfterDays - 1);
       continue;
     }
+    // The last family carries on, however hard it gets: there is no game over.
+    if (activeFamilies(state).length === 1) continue;
     if (f.hardshipDays === H.warnAfterDays) {
       const why = [f.cold && 'cold', f.hungry && 'hungry'].filter(Boolean).join(' and ');
       addLog(

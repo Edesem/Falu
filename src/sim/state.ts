@@ -159,6 +159,8 @@ export interface GameState {
   festival: FestivalState;
   identity?: Culture;
   market?: import('./market').MarketState;
+  /** A family asking to settle in a free house, waiting for the player's answer. */
+  settlers?: FamilyCandidate;
 }
 
 export function ageGroupOf(v: { age: number }): AgeGroup {
@@ -174,12 +176,22 @@ export function villageLocation(seed: number): string {
   return `Between ${a} and ${b}`;
 }
 
-export function createInitialState(seed = 1, villageName = start.defaultVillageName): GameState {
+/**
+ * A new game: the bare start of one family of three in one house, whose culture comes from the seed.
+ * `'village'` is the old four-family village with fields and a woodcutter's hut, kept for tests.
+ */
+export function createInitialState(
+  seed = 1,
+  villageName = start.defaultVillageName,
+  kind: 'bare' | 'village' = 'bare',
+): GameState {
+  const setup = kind === 'village' ? start.village : start;
+  const families = kind === 'village' ? setup.families : [setup.families[(Math.abs(seed) + setup.families.length - 1) % setup.families.length]];
   const state: GameState = {
     villageName,
     location: villageLocation(seed),
     day: 0,
-    resources: { ...start.resources },
+    resources: { ...setup.resources },
     families: [],
     villagers: [],
     map: generateMap(seed),
@@ -197,7 +209,7 @@ export function createInitialState(seed = 1, villageName = start.defaultVillageN
     seasonStartPeople: 0,
     festival: { feast: 0 },
   };
-  for (const f of start.families) {
+  for (const f of families) {
     const family: Family = {
       id: state.nextId++,
       surname: f.surname,
@@ -223,7 +235,7 @@ export function createInitialState(seed = 1, villageName = start.defaultVillageN
     }
   }
   for (const f of state.families) marryFoundingCouple(state, f.id);
-  layOutStartingVillage(state);
+  layOutStartingVillage(state, setup.layout);
   state.nodes = generateNodes(state.map, seed);
   unlockPresent(state);
   state.seasonStartPeople = state.villagers.length;
@@ -243,16 +255,25 @@ export function marryFoundingCouple(state: GameState, familyId: number): void {
   }
 }
 
-function layOutStartingVillage(state: GameState): void {
-  const L = start.layout;
+interface StartLayout {
+  street: { y: number; fromX: number; toX: number };
+  firstPlotX: number;
+  emptyPlots?: number;
+  fields: number[][];
+  woodcutterHut: number[] | null;
+}
+
+function layOutStartingVillage(state: GameState, L: StartLayout): void {
   for (let x = L.street.fromX; x <= L.street.toX; x++) layStreet(state, x, L.street.y);
   state.families.forEach((f, i) => {
     const x = L.firstPlotX + i * 2;
     markPlot(state, x, L.street.y - 1);
     addBuilding(state, 'house', x, L.street.y - 1, { done: true, familyId: f.id });
   });
+  // A few empty plots wait for the village to grow.
+  for (let i = 0; i < (L.emptyPlots ?? 0); i++) markPlot(state, L.firstPlotX + (state.families.length + i) * 2, L.street.y - 1);
   for (const [x, y] of L.fields) addBuilding(state, 'field', x, y, { done: true });
-  addBuilding(state, 'woodcutterHut', L.woodcutterHut[0], L.woodcutterHut[1], { done: true });
+  if (L.woodcutterHut) addBuilding(state, 'woodcutterHut', L.woodcutterHut[0], L.woodcutterHut[1], { done: true });
 }
 
 export function familyOf(state: GameState, v: Villager): Family {
@@ -267,4 +288,9 @@ export function activeFamilies(state: GameState): Family[] {
 
 export function addLog(state: GameState, text: string, chronicle = false): void {
   state.log.push({ day: state.day, text, chronicle: chronicle || undefined });
+}
+
+/** The old four-family village with fields and a woodcutter's hut: a busy start for tests of the wider game. */
+export function createFullVillage(seed = 1, villageName = start.defaultVillageName): GameState {
+  return createInitialState(seed, villageName, 'village');
 }

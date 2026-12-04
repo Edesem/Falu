@@ -154,6 +154,24 @@ export function assignHouses(state: GameState): void {
   }
 }
 
+/** A family asks to settle when there is a free house, in any season but winter (before the village can hold a festival). */
+export function askToSettle(state: GameState): void {
+  if (state.settlers) return;
+  const free = state.buildings.some((b) => b.kind === 'house' && b.done && b.familyId === undefined);
+  if (!free || activeFamilies(state).some((f) => f.waitingSinceDay !== undefined)) return;
+  state.settlers = generateCandidate(state);
+  addLog(state, `The ${state.settlers.surname} family asks to settle in the empty house.`, true);
+}
+
+export function answerSettlers(state: GameState, accept: boolean): string | null {
+  const c = state.settlers;
+  if (!c) return 'Nobody is asking to settle';
+  state.settlers = undefined;
+  if (accept) welcomeFamily(state, c);
+  else addLog(state, `The ${c.surname} family moved on.`);
+  return null;
+}
+
 export function chooseNewcomers(state: GameState, picks: number[]): string | null {
   const offer = state.festival.offer;
   if (!offer) return 'No families are asking to join';
