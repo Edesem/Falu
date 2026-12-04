@@ -77,7 +77,8 @@ export function heatAndFeed(state: GameState): { eaten: number; burned: number }
     eaten += got;
     f.hungry = got + 1e-9 < need;
   }
-  // The spinning house is heated after every home, so a short wood store leaves it cold, not the families.
+  // The spinning house is heated after every home, so a short wood store leaves it cold before any family. It burns
+  // less than a house (one stove), so on a day a house goes cold for want of wood the fonó may still be warm.
   const fonoHeat = fonoHeatNeed(state);
   state.fono.warm = fonoHeat > 0 && state.resources.wood + 1e-9 >= fonoHeat;
   if (state.fono.warm) {
