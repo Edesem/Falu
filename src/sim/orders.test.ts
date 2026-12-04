@@ -130,7 +130,7 @@ describe('a tree that is growing back', () => {
     tree.amount = 0.5;
     expect(order(s, who, tree.id)).toBe('That tree is still growing back');
     tree.amount = 0;
-    expect(order(s, who, tree.id)).toBe('That tree is empty');
+    expect(order(s, who, tree.id)).toBe('That tree is still growing back');
   });
 });
 

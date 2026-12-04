@@ -231,9 +231,9 @@ describe('forest regrowth', () => {
     const [cut, ...rest] = trees(s);
     for (const t of rest) t.amount = N.amount;
     cut.amount = 0;
-    const beside = rest.some((o) => Math.hypot(o.x - cut.x, o.y - cut.y) <= N.spreadRadius);
+    expect(rest.some((o) => Math.hypot(o.x - cut.x, o.y - cut.y) <= N.spreadRadius)).toBe(true);
     regrowForests(s);
-    expect(cut.amount).toBeCloseTo(beside ? perDay : perDay * N.loneStumpFactor);
+    expect(cut.amount).toBeCloseTo(perDay);
     // Out on its own, with nothing grown near: slow.
     for (const t of rest) t.amount = 0;
     cut.amount = 0;

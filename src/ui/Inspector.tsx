@@ -95,9 +95,7 @@ export function Inspector() {
           {stump
             ? n.kind === 'bush'
               ? 'Picked clean; it fruits again next summer'
-              : n.amount > 0
-                ? 'Growing back; it can be cut again in time'
-                : 'Nothing left to gather'
+              : 'Growing back; it can be cut again in time'
             : resting
               ? 'No berries now; they ripen in summer'
               : `${Math.ceil(n.amount)} ${NODE_YIELD_LABELS[n.kind]} left`}
