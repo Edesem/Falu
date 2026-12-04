@@ -166,3 +166,17 @@ describe('laying out a plan', () => {
     expect(() => layOutPlannedVillage(s, bad)).toThrow(/plot/i);
   });
 });
+
+describe('planVillage with an awkward plot spacing', () => {
+  it('still finds a home plot when the usual spacing leaves no room along the path', () => {
+    const spacing = balance.placement.plot.spacing;
+    balance.placement.plot.spacing = 1000;
+    try {
+      const plan = planVillage(5, 36, 26);
+      expect(plan.home).toBeDefined();
+      expect(plan.path.length).toBeGreaterThan(1);
+    } finally {
+      balance.placement.plot.spacing = spacing;
+    }
+  });
+});

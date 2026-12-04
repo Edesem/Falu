@@ -10,6 +10,29 @@ import { pointAtLength } from './paths';
 /** Plots in a new village keep this much room between them, so each has its fence. */
 const FENCE_GAP = 0.3;
 
+/** The smallest spacing between candidate plots the planner will relax to. */
+const MIN_SPACING = 0.25;
+
+/** Every place a plot could stand beside the path: square to it, `spacing` apart along it, on either side. */
+function plotsAlong(line: Pt[], total: number, spacing: number, need: number): PlotSpec[] {
+  const candidates: PlotSpec[] = [];
+  for (let s = spacing / 2; s <= total - spacing / 2 + 1e-9; s += spacing) {
+    const [px, py] = pointAtLength(line, s);
+    const ahead = pointAtLength(line, s + 0.1);
+    const behind = pointAtLength(line, s - 0.1);
+    const len = Math.hypot(ahead[0] - behind[0], ahead[1] - behind[1]) || 1;
+    const tangent: Pt = [(ahead[0] - behind[0]) / len, (ahead[1] - behind[1]) / len];
+    for (const side of [1, -1] as const) {
+      for (const plot of plotCandidates([px, py], tangent, side, balance.paths.width)) {
+        if (obbPolylineDistance(plot, line) < need - 1e-6) continue;
+        candidates.push(plot);
+        break;
+      }
+    }
+  }
+  return candidates;
+}
+
 /** A rectangle in world units. */
 export interface Rect {
   x: number;
@@ -71,22 +94,12 @@ export function planVillage(seed: number, W: number, H: number): VillagePlan {
 
   // Every place a plot could stand beside the path: square to it, a fixed spacing apart along it, on either side.
   const need = balance.paths.width / 2 + balance.placement.pathClearance;
-  const candidates: PlotSpec[] = [];
-  const spacing = balance.placement.plot.spacing;
-  for (let s = spacing / 2; s <= total - spacing / 2 + 1e-9; s += spacing) {
-    const [px, py] = pointAtLength(line, s);
-    const ahead = pointAtLength(line, s + 0.1);
-    const behind = pointAtLength(line, s - 0.1);
-    const len = Math.hypot(ahead[0] - behind[0], ahead[1] - behind[1]) || 1;
-    const tangent: Pt = [(ahead[0] - behind[0]) / len, (ahead[1] - behind[1]) / len];
-    for (const side of [1, -1] as const) {
-      for (const plot of plotCandidates([px, py], tangent, side, balance.paths.width)) {
-        if (obbPolylineDistance(plot, line) < need - 1e-6) continue;
-        candidates.push(plot);
-        break;
-      }
-    }
+  // Where the usual spacing leaves nothing (a very short path), the spacing is halved until something fits.
+  let candidates: PlotSpec[] = [];
+  for (let spacing = balance.placement.plot.spacing; candidates.length === 0 && spacing >= MIN_SPACING; spacing /= 2) {
+    candidates = plotsAlong(line, total, spacing, need);
   }
+  if (candidates.length === 0) throw new Error(`Village plan: no plot fits beside a path ${total.toFixed(1)} units long`);
 
   // The family's plot anywhere along the path, then empty plots near it, a gap apart so each keeps its fence.
   const taken: PlotSpec[] = [];
