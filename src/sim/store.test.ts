@@ -58,7 +58,7 @@ describe('GameStore dayFraction', () => {
 describe('GameStore dispatch', () => {
   it('returns why a command was refused', () => {
     const g = new GameStore(createFullVillage());
-    expect(g.dispatch({ type: 'markPlot', x: 0, y: 0 })).toMatch(/street/);
+    expect(g.dispatch({ type: 'markPlot', x: 0, y: 0 })).toMatch(/path/);
   });
 });
 

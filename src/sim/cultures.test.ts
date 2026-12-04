@@ -1,5 +1,5 @@
 import { applyCommand } from './commands';
-import { addBuilding, applyBuilderWork } from './building';
+import { addBuilding, applyBuilderWork, plotHousePose } from './building';
 import { activePerks, cultureMix, effectiveBuildingCost } from './cultures';
 import { welcomeFamily } from './festival';
 import { createFullVillage, type Culture, type GameState } from './state';
@@ -64,7 +64,7 @@ describe('Roma perks', () => {
     const progressOf = (kind: 'house' | 'storehouse', brickmaker: boolean) => {
       const s = createFullVillage();
       if (brickmaker) s.villagers.find((v) => v.name === 'Gyula')!.job = 'clayDigger';
-      const site = addBuilding(s, kind, 26, 12);
+      const site = addBuilding(s, kind, { x: 26.5, y: 12.5, rot: 0 });
       applyBuilderWork(s, 10);
       return site.progress;
     };
@@ -75,8 +75,9 @@ describe('Roma perks', () => {
   it('placing a house uses the cheaper cost', () => {
     const s = createFullVillage();
     s.villagers.find((v) => v.name === 'Gyula')!.job = 'clayDigger';
-    applyCommand(s, { type: 'markPlot', x: 26, y: 12 });
-    applyCommand(s, { type: 'placeBuilding', kind: 'house', x: 26, y: 12 });
+    expect(applyCommand(s, { type: 'markPlot', x: 26.5, y: 12.5 })).toBeNull();
+    const pose = plotHousePose(s.plots[s.plots.length - 1], 'house');
+    expect(applyCommand(s, { type: 'placeBuilding', kind: 'house', x: pose.x, y: pose.y, rot: pose.rot })).toBeNull();
     expect(s.resources.clay).toBe(30 - 21);
   });
 });

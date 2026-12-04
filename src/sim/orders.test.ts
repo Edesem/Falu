@@ -1,6 +1,6 @@
 import balance from './balance.json';
 import { applyCommand } from './commands';
-import { dailyGathering, homeTile, idleVillagers, tripTimes, villageCentre } from './orders';
+import { dailyGathering, homePoint, idleVillagers, tripTimes, villageCentre } from './orders';
 import { pathSamples } from './paths';
 import { nearestOnPolyline, polylineLength } from './spline';
 import { deserialize, serialize } from './save';
@@ -48,7 +48,7 @@ describe('the village centre', () => {
 
 let nextNodeId = 1000;
 function addNode(s: GameState, who: Villager, kind: NodeKind, dx: number, amount: number, dy = 0): GameNode {
-  const [hx, hy] = homeTile(s, who);
+  const [hx, hy] = homePoint(s, who);
   const n: GameNode = { id: nextNodeId++, kind, x: Math.floor(hx) + dx, y: Math.floor(hy) + dy, amount };
   s.nodes.push(n);
   return n;
@@ -245,7 +245,7 @@ describe('ordering a villager to build', () => {
   it('works the chosen site until it is finished, then frees them', () => {
     const { s, who } = setup();
     const b = {
-      id: 9001, kind: 'storehouse' as const, x: 1, y: 1, w: 1, h: 1, progress: 0, required: 6, done: false,
+      id: 9001, kind: 'storehouse' as const, x: 1.5, y: 1.5, rot: 0, w: 1, h: 1, progress: 0, required: 6, done: false,
     };
     s.buildings.push(b);
     expect(applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'building', id: b.id } })).toBeNull();
@@ -261,7 +261,7 @@ describe('ordering a villager to build', () => {
     const progress = (brickmaker: boolean) => {
       const { s, who } = setup();
       if (brickmaker) s.villagers.find((v) => v.name === 'Gyula')!.job = 'clayDigger';
-      const b = { id: 9002, kind: 'house' as const, x: 1, y: 1, w: 2, h: 2, progress: 0, required: 500, done: false };
+      const b = { id: 9002, kind: 'house' as const, x: 2, y: 2, rot: 0, w: 2, h: 2, progress: 0, required: 500, done: false };
       s.buildings.push(b);
       applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'building', id: b.id } });
       days(s, 1);
@@ -277,7 +277,7 @@ describe('ordering a villager to build', () => {
     expect(applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: target(done.id) })).toBe(
       'That is already finished',
     );
-    const open = { id: 9002, kind: 'storehouse' as const, x: 1, y: 1, w: 1, h: 1, progress: 0, required: 6, done: false };
+    const open = { id: 9002, kind: 'storehouse' as const, x: 1.5, y: 1.5, rot: 0, w: 1, h: 1, progress: 0, required: 6, done: false };
     s.buildings.push(open);
     who.age = 12;
     expect(applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: target(open.id) })).toBe(
@@ -354,7 +354,7 @@ describe('tripTimes with float node centres', () => {
   it('measures the walk from home to the node centre without a half-tile offset', () => {
     const s = createFullVillage(1);
     const v = s.villagers.find((o) => o.age >= 20)!;
-    const [hx, hy] = homeTile(s, v);
+    const [hx, hy] = homePoint(s, v);
     const near = tripTimes(s, v, 'tree', hx + 3, hy, 1);
     const far = tripTimes(s, v, 'tree', hx + 6, hy, 1);
     // Walk time is proportional to distance: 3 units out is exactly half of 6 units out.

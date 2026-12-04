@@ -3,8 +3,10 @@ import start from './start.json';
 import { calendarOf } from './calendar';
 import { storageCap } from './building';
 import type { GameMap } from './map';
+import { obbCircleOverlap, type Obb } from './geom';
 import { createPerlin, fractalNoise } from './perlin';
 import { createRng } from './rng';
+import { distanceToPaths } from './paths';
 import { inClearing } from './terrain';
 import type { GameState, Resource } from './state';
 
@@ -33,6 +35,12 @@ const jitter = (rng: () => number) => (rng() * 2 - 1) * JITTER;
 /** Where the founding family lived on maps from before random villages. */
 const OLD_HOME: [number, number] = [start.village.layout.firstPlotX, start.village.layout.street.y - 1];
 
+/** Nodes keep this far from plots and buildings when the map is laid out. */
+const OBSTACLE_MARGIN = 0.5;
+/** Berry bushes keep this far from a path, so there is room beside it for a green, a field or a plot. */
+const PATH_YARD = 1.8;
+const clearOf = (obstacles: readonly Obb[], x: number, y: number, margin = OBSTACLE_MARGIN) => !obstacles.some((o) => obbCircleOverlap(o, [x, y], margin));
+
 /** What each kind of node yields. */
 export const NODE_YIELD: Record<NodeKind, Resource> = { tree: 'wood', stone: 'stone', bush: 'food', outcrop: 'stone' };
 
@@ -46,7 +54,7 @@ function isOpenMeadow(map: GameMap, x: number, y: number): boolean {
  * Picks `count` free tiles where `score` is highest, in clumps: a pick with no other pick within `clumpRadius` tiles
  * is swapped for the next best tile until none is left alone (or the tiles run out).
  */
-function scatter(map: GameMap, free: (x: number, y: number) => boolean, count: number, rng: () => number, score: (x: number, y: number) => number): [number, number][] {
+function scatter(map: GameMap, free: (x: number, y: number) => boolean, count: number, rng: () => number, score: (x: number, y: number) => number, clear: (x: number, y: number) => boolean = () => true): [number, number][] {
   const ranked: { x: number; y: number; v: number }[] = [];
   // One candidate per free lattice cell, at a jittered point inside it.
   for (let ty = 0; ty < map.height; ty++)
@@ -54,7 +62,7 @@ function scatter(map: GameMap, free: (x: number, y: number) => boolean, count: n
       if (free(tx, ty)) {
         const x = tx + 0.5 + jitter(rng);
         const y = ty + 0.5 + jitter(rng);
-        ranked.push({ x, y, v: score(x, y) });
+        if (clear(x, y)) ranked.push({ x, y, v: score(x, y) });
       }
   ranked.sort((a, b) => b.v - a.v || a.y - b.y || a.x - b.x);
   let picks = ranked.slice(0, count);
@@ -74,7 +82,7 @@ function scatter(map: GameMap, free: (x: number, y: number) => boolean, count: n
 }
 
 /** Lays out the map's trees, stones and bushes from the seed alone, with a berry thicket near `home`. */
-export function generateNodes(map: GameMap, seed: number, home: [number, number] = OLD_HOME): GameNode[] {
+export function generateNodes(map: GameMap, seed: number, home: [number, number] = OLD_HOME, obstacles: readonly Obb[] = []): GameNode[] {
   const rng = createRng(seed ^ 0x5a17);
   const nodes: GameNode[] = [];
   const taken = new Set<number>();
@@ -98,7 +106,7 @@ export function generateNodes(map: GameMap, seed: number, home: [number, number]
   const stoneCount = randCount(N.stone.count);
   const rockNoise = createPerlin(seed ^ 0x570e);
   // The village clearing is cleared ground: no loose stones in the way of plots and streets.
-  const stoneSpots = scatter(map, (x, y) => free(x, y) && !inClearing(map, x, y), stoneCount, rng, (x, y) => fractalNoise(rockNoise, x * N.stone.scale, y * N.stone.scale, 3) + (rng() - 0.5) * N.stone.jitter);
+  const stoneSpots = scatter(map, (x, y) => free(x, y) && !inClearing(map, x, y), stoneCount, rng, (x, y) => fractalNoise(rockNoise, x * N.stone.scale, y * N.stone.scale, 3) + (rng() - 0.5) * N.stone.jitter, (x, y) => clearOf(obstacles, x, y));
   for (const [x, y] of stoneSpots) add('stone', x, y, rng() < N.stone.boulderChance ? N.stone.boulder : N.stone.small);
 
   // Berry bushes grow in thickets, mostly where the meadow meets the forest.
@@ -126,14 +134,15 @@ export function generateNodes(map: GameMap, seed: number, home: [number, number]
       // A thicket always grows near home, so the lean first year does not come down to luck.
       N.bush.homeBonus * Math.max(0, 1 - Math.hypot(x - home[0], y - home[1]) / N.bush.homeReach) +
       (rng() - 0.5) * N.bush.jitter,
+    (x, y) => clearOf(obstacles, x, y) && distanceToPaths({ map }, x, y) > PATH_YARD,
   );
   for (const [x, y] of bushSpots) add('bush', x, y, N.bush.amount);
-  addOutcrops(map, seed, nodes);
+  addOutcrops(map, seed, nodes, obstacles);
   return nodes;
 }
 
 /** Adds the map's large rock outcrops (for quarries) to `nodes`, from the seed alone; ids continue after the existing ones. */
-export function addOutcrops(map: GameMap, seed: number, nodes: GameNode[]): void {
+export function addOutcrops(map: GameMap, seed: number, nodes: GameNode[], obstacles: readonly Obb[] = []): void {
   const rng = createRng(seed ^ 0x0c47);
   let nextId = nodes.reduce((m, n) => Math.max(m, n.id), 0) + 1;
   const taken = new Set(nodes.map((n) => Math.floor(n.y) * map.width + Math.floor(n.x)));
@@ -141,7 +150,10 @@ export function addOutcrops(map: GameMap, seed: number, nodes: GameNode[]): void
     const x = Math.floor(rng() * map.width);
     const y = Math.floor(rng() * map.height);
     if (!isOpenMeadow(map, x, y) || taken.has(y * map.width + x)) continue;
-    nodes.push({ id: nextId++, kind: 'outcrop', x: x + 0.5 + jitter(rng), y: y + 0.5 + jitter(rng), amount: N.outcrop.amount });
+    const ox = x + 0.5 + jitter(rng);
+    const oy = y + 0.5 + jitter(rng);
+    if (inClearing(map, ox, oy) || !clearOf(obstacles, ox, oy, balance.placement.nodeRadius.outcrop + 0.1)) continue;
+    nodes.push({ id: nextId++, kind: 'outcrop', x: ox, y: oy, amount: N.outcrop.amount });
     taken.add(y * map.width + x);
     placed++;
   }

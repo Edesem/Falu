@@ -17,7 +17,7 @@ describe('sound events from game changes', () => {
   });
 
   it('a new building site or path is a placement', () => {
-    expect(changed((s) => addBuilding(s, 'field', 20, 20))).toEqual(['placed']);
+    expect(changed((s) => addBuilding(s, 'field', { x: 20.5, y: 20.5, rot: 0 }))).toEqual(['placed']);
     expect(changed((s) => {
       unlockAll(s);
       drawPath(s, [[22.5, 13.5], [25.5, 13.5]]);
@@ -26,7 +26,7 @@ describe('sound events from game changes', () => {
 
   it('a site that finishes is a completed building', () => {
     const state = createInitialState();
-    const site = addBuilding(state, 'field', 20, 20);
+    const site = addBuilding(state, 'field', { x: 20.5, y: 20.5, rot: 0 });
     const before = takeSnapshot(state);
     site.done = true;
     expect(soundEventsBetween(before, takeSnapshot(state))).toEqual(['built']);

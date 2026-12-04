@@ -27,9 +27,9 @@ export function villageCentre(s: GameState): [number, number] {
 }
 
 /** Where a villager sets out from: the middle of their house, or of the street if the family has none. */
-export function homeTile(s: GameState, v: Villager): [number, number] {
+export function homePoint(s: GameState, v: Villager): [number, number] {
   const house = s.buildings.find((b) => b.kind === 'house' && b.familyId === v.familyId);
-  return house ? [house.x + 0.5, house.y + 0.5] : villageCentre(s);
+  return house ? [house.x, house.y] : villageCentre(s);
 }
 
 /** Working-age villagers with neither a job nor an order. */
@@ -49,7 +49,7 @@ function speed(s: GameState, v: Villager, skill: keyof typeof JOB_SPECS): number
 
 /** The fraction of a day a round trip to a node takes: walking there and back, and gathering a load. */
 export function tripTimes(s: GameState, v: Villager, kind: NodeKind, x: number, y: number, load: number) {
-  const [hx, hy] = homeTile(s, v);
+  const [hx, hy] = homePoint(s, v);
   const distance = Math.hypot(x - hx, y - hy);
   const season = calendarOf(s.day).season === 'winter' ? O.winterSpeed : 1;
   const rate = O.gather[kind].perDay * speed(s, v, O.skill[kind] as keyof typeof JOB_SPECS) * season;

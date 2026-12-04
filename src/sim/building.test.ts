@@ -1,16 +1,19 @@
 import { applyCommand } from './commands';
 import {
-  addBuilding,
   buildingCost,
   constructionStage,
-  freeSpots,
+  hasSpot,
   markPlot,
   placeBuilding,
   placementProblem,
+  plotHousePose,
+  type Pose,
 } from './building';
-import { tileAt } from './map';
-import { createFullVillage, createInitialState, type GameState } from './state';
-import { vertexHeight } from './terrain';
+import { obbCorners } from './geom';
+import { tileAt, type Plot } from './map';
+import { createFullVillage, type GameState } from './state';
+import { poseFor } from './testPose';
+import { inRegion } from './world';
 import { advanceDay } from './tick';
 import { unlockAll } from './unlocks';
 
@@ -21,12 +24,11 @@ function rich(): GameState {
   return s;
 }
 
-/** A free street tile at the east end of the starting street, and the free tile above it. */
-function streetEnd(s: GameState): [number, number] {
-  let x = 0;
-  const y = 13;
-  for (let i = 0; i < s.map.width; i++) if (tileAt(s.map, i, y)?.street) x = i;
-  return [x, y];
+/** Marks a free plot below the east end of the starting path, and returns it with the pose of a house at its front. */
+function freePlot(s: GameState): { plot: Plot; pose: Pose } {
+  expect(markPlot(s, 24.5, 14.5)).toBeNull();
+  const plot = s.plots[s.plots.length - 1];
+  return { plot, pose: plotHousePose(plot, 'house') };
 }
 
 describe('streets and plots', () => {
@@ -35,40 +37,35 @@ describe('streets and plots', () => {
     unlockAll(s);
     expect(applyCommand(s, { type: 'drawPath', points: [[21.5, 17.5], [25.5, 17.5]] })).toBeNull();
     expect(tileAt(s.map, 23, 17)!.street).toBe(true);
-    const pond = s.map.tiles.findIndex((t) => t.terrain === 'pond');
-    const px = (pond % s.map.width) + 0.5;
-    const py = Math.floor(pond / s.map.width) + 0.5;
+    const pond = s.map.regions.find((r) => r.kind === 'pond')!;
+    const [px, py] = pond.points[0];
     expect(applyCommand(s, { type: 'drawPath', points: [[px, py], [px + 1, py]] })).toMatch(/pond/);
   });
 
-  it('a plot must start beside the street and reaches 3 tiles away from it', () => {
+  it('a plot must start beside the path and reaches 3 units away from it, square to it', () => {
     const s = createFullVillage();
-    expect(markPlot(s, 20, 20)).not.toBeNull();
-    const [x, y] = streetEnd(s);
-    expect(markPlot(s, x, y + 1)).toBeNull();
-    const plot = s.plots[s.plots.length - 1];
-    expect(plot.tiles).toEqual([
-      [x, y + 1],
-      [x, y + 2],
-      [x, y + 3],
-    ]);
+    expect(markPlot(s, 20.5, 20.5)).not.toBeNull();
+    const { plot } = freePlot(s);
+    // The path runs east along y = 13.5, the click was south of it: the plot reaches south, its front just clear of the path.
+    expect(plot).toMatchObject({ x: 24.5, w: 1.2, h: 3 });
+    expect(plot.y).toBeCloseTo(13.5 + 0.55 + 0.05 + 1.5, 1);
+    expect(Math.cos(plot.rot)).toBeCloseTo(1);
+    expect(plot.pathId).toBe(s.map.paths[0].id);
   });
 });
 
 describe('placing buildings', () => {
   it('a house must go on an empty plot', () => {
     const s = rich();
-    expect(placementProblem(s, 'house', 30, 15)).toMatch(/plot/);
-    const [x, y] = streetEnd(s);
-    markPlot(s, x, y - 1);
-    expect(placementProblem(s, 'house', x, y - 1)).toBeNull();
+    expect(placementProblem(s, 'house', poseFor(s, 'gatherersHut'))).toMatch(/plot/);
+    const { pose } = freePlot(s);
+    expect(placementProblem(s, 'house', pose)).toBeNull();
   });
 
   it('placing takes the materials and starts a construction site', () => {
     const s = rich();
-    const [x, y] = streetEnd(s);
-    markPlot(s, x, y - 1);
-    expect(placeBuilding(s, 'house', x, y - 1)).toBeNull();
+    const { pose } = freePlot(s);
+    expect(placeBuilding(s, 'house', pose.x, pose.y, pose.rot)).toBeNull();
     expect(s.resources).toMatchObject({ wood: 960, reed: 970, clay: 970 });
     const site = s.buildings[s.buildings.length - 1];
     expect(site).toMatchObject({ kind: 'house', done: false, progress: 0, required: 40 });
@@ -77,34 +74,41 @@ describe('placing buildings', () => {
   it('refuses when materials are short', () => {
     const s = createFullVillage();
     s.resources.reed = 0;
-    const [x, y] = streetEnd(s);
-    markPlot(s, x, y - 1);
-    expect(placeBuilding(s, 'house', x, y - 1)).toMatch(/materials/);
+    const { pose } = freePlot(s);
+    expect(placeBuilding(s, 'house', pose.x, pose.y, pose.rot)).toMatch(/materials/);
     expect(s.buildings.filter((b) => !b.done)).toHaveLength(0);
+  });
+
+  it('refuses a second house on a plot that is already built on', () => {
+    const s = rich();
+    const { pose } = freePlot(s);
+    expect(placeBuilding(s, 'house', pose.x, pose.y, pose.rot)).toBeNull();
+    expect(placementProblem(s, 'house', pose)).toMatch(/already built/);
   });
 
   it('reed beds go next to the pond, clay pits on clay, huts next to the forest', () => {
     const s = rich();
-    expect(freeSpots(s, 'reedBed').length).toBeGreaterThan(0);
-    expect(freeSpots(s, 'clayPit').length).toBeGreaterThan(0);
-    expect(placementProblem(s, 'reedBed', 21, 17)).toMatch(/pond/);
-    expect(placementProblem(s, 'clayPit', 21, 17)).toMatch(/clay/);
-    expect(placementProblem(s, 'woodcutterHut', 21, 17)).toMatch(/forest/);
-    for (const [x, y] of freeSpots(s, 'clayPit')) expect(tileAt(s.map, x, y)!.terrain).toBe('clay');
+    for (const kind of ['reedBed', 'clayPit', 'woodcutterHut'] as const) expect(hasSpot(s, kind)).toBe(true);
+    const far = { x: 21, y: 17, rot: 0 };
+    expect(placementProblem(s, 'reedBed', far)).toMatch(/pond/);
+    expect(placementProblem(s, 'clayPit', far)).toMatch(/clay/);
+    expect(placementProblem(s, 'woodcutterHut', far)).toMatch(/forest/);
+    const pit = poseFor(s, 'clayPit');
+    for (const c of obbCorners({ ...pit, w: 2, h: 2 })) expect(inRegion(s.map, 'clay', c[0], c[1])).toBe(true);
   });
 
   it('the village green must be next to the street', () => {
     const s = rich();
-    expect(placementProblem(s, 'green', 21, 17)).toMatch(/street/);
-    const [x, y] = streetEnd(s);
-    expect(placementProblem(s, 'green', x - 1, y + 1)).toBeNull();
+    expect(placementProblem(s, 'green', { x: 21, y: 17, rot: 0 })).toMatch(/street/);
+    // A 2x2 green just south of the path (y = 13.5): its edge 0.15 clear of the path's edge.
+    expect(placementProblem(s, 'green', { x: 22, y: 15.35, rot: 0 })).toBeNull();
   });
 
   it('buildings cannot overlap', () => {
     const s = rich();
-    const [x, y] = streetEnd(s);
-    expect(placeBuilding(s, 'green', x - 1, y + 1)).toBeNull();
-    expect(placementProblem(s, 'green', x - 1, y + 1)).not.toBeNull();
+    expect(placeBuilding(s, 'green', 22, 15.35, 0)).toBeNull();
+    expect(placementProblem(s, 'green', { x: 22, y: 15.35, rot: 0 })).not.toBeNull();
+    expect(placementProblem(s, 'green', { x: 22.5, y: 15.35, rot: 0.3 })).not.toBeNull();
   });
 });
 
@@ -143,19 +147,18 @@ describe('construction', () => {
     const worker = s.villagers.find((v) => v.name === 'Ion')!;
     worker.skills = {};
     worker.job = 'builder';
-    const [x, y] = streetEnd(s);
-    markPlot(s, x, y - 1);
-    placeBuilding(s, 'house', x, y - 1);
+    const { pose } = freePlot(s);
+    placeBuilding(s, 'house', pose.x, pose.y, pose.rot);
     advanceDay(s);
     expect(s.buildings[s.buildings.length - 1].progress).toBeCloseTo(2);
   });
 
   it('build a house from start to finish', () => {
     const s = rich();
-    const [x, y] = streetEnd(s);
-    applyCommand(s, { type: 'drawPath', points: [[x + 0.5, y + 0.5], [x + 2.5, y + 0.5]] });
-    applyCommand(s, { type: 'markPlot', x: x + 1, y: y - 1 });
-    applyCommand(s, { type: 'placeBuilding', kind: 'house', x: x + 1, y: y - 1 });
+    applyCommand(s, { type: 'drawPath', points: [[26.5, 13.5], [28.5, 13.5]] });
+    expect(applyCommand(s, { type: 'markPlot', x: 28, y: 12.6 })).toBeNull();
+    const pose = plotHousePose(s.plots[s.plots.length - 1], 'house');
+    expect(applyCommand(s, { type: 'placeBuilding', kind: 'house', x: pose.x, y: pose.y, rot: pose.rot })).toBeNull();
     const site = s.buildings[s.buildings.length - 1];
     expect(site.done).toBe(false);
     for (let i = 0; i < 60 && !site.done; i++) advanceDay(s);
@@ -187,88 +190,13 @@ describe('storage', () => {
     for (const v of s.villagers) v.job = v.name === 'Ion' ? 'woodcutter' : 'idle';
     advanceDay(s);
     expect(s.resources.wood).toBe(500);
-    const [x, y] = streetEnd(s);
-    markPlot(s, x, y - 1);
+    const { plot } = freePlot(s);
+    const pose = plotHousePose(plot, 'storehouse');
     s.resources.clay = 100;
-    placeBuilding(s, 'storehouse', x, y - 1);
+    expect(placeBuilding(s, 'storehouse', pose.x, pose.y, pose.rot)).toBeNull();
     s.buildings[s.buildings.length - 1].done = true;
     s.resources.wood = 799;
     advanceDay(s);
     expect(s.resources.wood).toBe(800);
-  });
-});
-
-describe('building on uneven ground', () => {
-  const corners = (s: GameState, x: number, y: number, w: number, h: number) => {
-    const out: number[] = [];
-    for (let cy = y; cy <= y + h; cy++) for (let cx = x; cx <= x + w; cx++) out.push(vertexHeight(s.map, cx, cy));
-    return out;
-  };
-  /** The free spot for `kind` whose ground slopes the most. */
-  function steepestSpot(s: GameState, kind: 'field' | 'reedBed'): [number, number] {
-    const [w, h] = kind === 'field' ? [3, 3] : [2, 2];
-    let best: [number, number] = [0, 0];
-    let most = -1;
-    for (const [x, y] of freeSpots(s, kind)) {
-      // Away from the lake for fields, whose shore corners stay at the water's level.
-      let wet = false;
-      for (let ty = y - 1; ty <= y + h; ty++) for (let tx = x - 1; tx <= x + w; tx++) if (tileAt(s.map, tx, ty)?.terrain === 'pond') wet = true;
-      if (wet && kind === 'field') continue;
-      const c = corners(s, x, y, w, h);
-      const relief = Math.max(...c) - Math.min(...c);
-      if (relief > most) [best, most] = [[x, y], relief];
-    }
-    return best;
-  }
-
-  it('levels the ground under a new building', () => {
-    const s = rich();
-    const [x, y] = steepestSpot(s, 'field');
-    const before = corners(s, x, y, 3, 3);
-    expect(Math.max(...before) - Math.min(...before)).toBeGreaterThan(0.05);
-    addBuilding(s, 'field', x, y);
-    const after = corners(s, x, y, 3, 3);
-    expect(Math.max(...after) - Math.min(...after)).toBeLessThan(1e-9);
-  });
-
-  it('never lifts the lake shore above the water when levelling beside it', () => {
-    for (const seed of [1, 2, 3, 4, 5]) {
-      const s = createInitialState(seed);
-      unlockAll(s);
-      const [x, y] = steepestSpot(s, 'reedBed');
-      addBuilding(s, 'reedBed', x, y);
-      for (let vy = y; vy <= y + 2; vy++)
-        for (let vx = x; vx <= x + 2; vx++) {
-          const wet = [[vx - 1, vy - 1], [vx, vy - 1], [vx - 1, vy], [vx, vy]].some(([tx, ty]) => tileAt(s.map, tx, ty)?.terrain === 'pond');
-          if (wet) expect(vertexHeight(s.map, vx, vy)).toBeLessThanOrEqual(s.map.waterLevel! + 1e-9);
-        }
-    }
-  });
-});
-
-/** Whether any tile of the rectangle is lake, whose shore corners the builders leave at the water's level. */
-function wetNear(s: GameState, x: number, y: number, w: number, h: number): boolean {
-  for (let ty = y; ty < y + h; ty++) for (let tx = x; tx < x + w; tx++) if (tileAt(s.map, tx, ty)?.terrain === 'pond') return true;
-  return false;
-}
-
-describe('levelling beside another building', () => {
-  it('keeps a standing neighbour level, and levels the new site to meet it', () => {
-    for (const seed of [1, 2, 3, 4, 5, 6]) {
-      const s = createInitialState(seed);
-      unlockAll(s);
-      // Two fields side by side, outside the level clearing.
-      const c = s.map.clearing!;
-      const pair = freeSpots(s, 'field').find(([x, y]) => x + 6 <= s.map.width && placementProblem(s, 'field', x + 3, y) === null && !wetNear(s, x - 1, y - 1, 8, 5) && (x + 6 < c.x - 1 || x > c.x + c.w || y + 3 < c.y - 1 || y > c.y + c.h));
-      if (!pair) continue;
-      const [x, y] = pair;
-      addBuilding(s, 'field', x, y);
-      addBuilding(s, 'field', x + 3, y);
-      for (const fx of [x, x + 3]) {
-        const c: number[] = [];
-        for (let cy = y; cy <= y + 3; cy++) for (let cx = fx; cx <= fx + 3; cx++) c.push(vertexHeight(s.map, cx, cy));
-        expect(Math.max(...c) - Math.min(...c)).toBeLessThan(1e-9);
-      }
-    }
   });
 });

@@ -1,6 +1,6 @@
 import { applyCommand } from './commands';
 import { gatherable, generateNodes, harvestNode, isStump, loadFrom, regrowForests, rockAt } from './nodes';
-import { storageCap } from './building';
+import { plotHousePose, storageCap } from './building';
 import { drawPath } from './paths';
 import { hints } from './hints';
 import { deserialize, serialize } from './save';
@@ -117,8 +117,9 @@ describe('stone as a resource', () => {
   it('a house will not go up without stone', () => {
     const s = createFullVillage(1);
     Object.assign(s.resources, { wood: 1000, reed: 1000, clay: 1000, stone: 0 });
-    applyCommand(s, { type: 'markPlot', x: 26, y: 12 });
-    expect(applyCommand(s, { type: 'placeBuilding', kind: 'house', x: 26, y: 12 })).toBe('Not enough materials');
+    expect(applyCommand(s, { type: 'markPlot', x: 26.5, y: 12.5 })).toBeNull();
+    const pose = plotHousePose(s.plots[s.plots.length - 1], 'house');
+    expect(applyCommand(s, { type: 'placeBuilding', kind: 'house', x: pose.x, y: pose.y, rot: pose.rot })).toBe('Not enough materials');
   });
 });
 

@@ -1,6 +1,6 @@
 import balance from './balance.json';
 import { nearestOnPolyline, polylineLength, rdp, samplePath, type Pt } from './spline';
-import { closestOnSegment } from './geom';
+import { closestOnSegment, obbPointDistance, pointInObb } from './geom';
 import { NEIGHBOURS, type GameMap, type Path } from './map';
 import { isStump } from './nodes';
 import type { GameState } from './state';
@@ -22,20 +22,14 @@ export function pathSamples(path: Path): Pt[] {
   return s;
 }
 
-/** Distance from a point to a tile-aligned rectangle (0 inside). */
-function rectDistance(x: number, y: number, rx: number, ry: number, rw: number, rh: number): number {
-  return Math.hypot(Math.max(0, rx - x, x - (rx + rw)), Math.max(0, ry - y, y - (ry + rh)));
-}
-
 /** Why a path may not pass through (x, y), or null if it may. Stumps never block; they are cleared by `drawPath`. */
 export function blockAt(state: GameState, x: number, y: number): string | null {
   const half = P.width / 2;
   const { width, height } = state.map;
   if (x < 0 || y < 0 || x > width || y > height) return 'Paths must stay on the map';
   if (distanceToRegion(state.map, 'pond', x, y) < half) return 'Paths cannot go into the pond';
-  for (const b of state.buildings) if (rectDistance(x, y, b.x, b.y, b.w, b.h) < half) return 'A building is in the way';
-  for (const plot of state.plots)
-    for (const [tx, ty] of plot.tiles) if (rectDistance(x, y, tx, ty, 1, 1) < half) return 'A house plot is in the way';
+  for (const b of state.buildings) if (obbPointDistance(b, [x, y]) < half) return 'A building is in the way';
+  for (const plot of state.plots) if (obbPointDistance(plot, [x, y]) < half) return 'A house plot is in the way';
   for (const n of state.nodes) {
     if (n.kind !== 'stone' && n.kind !== 'outcrop' && !(n.kind === 'tree' && !isStump(n))) continue;
     if (Math.hypot(n.x - x, n.y - y) < half + P.nodeRadius) return n.kind === 'tree' ? 'A tree is in the way' : 'A stone is in the way';
@@ -158,37 +152,51 @@ function streetTiles(map: Pick<GameMap, 'paths' | 'width' | 'height'>, skip?: nu
   return out;
 }
 
+/** Tiles whose centres lie inside an oriented box, as indices into the map's tiles. */
+function tilesInBox(map: Pick<GameMap, 'width' | 'height'>, o: { x: number; y: number; rot: number; w: number; h: number }): number[] {
+  const reach = Math.hypot(o.w, o.h) / 2;
+  const out: number[] = [];
+  for (let ty = Math.max(0, Math.floor(o.y - reach)); ty <= Math.min(map.height - 1, Math.floor(o.y + reach)); ty++)
+    for (let tx = Math.max(0, Math.floor(o.x - reach)); tx <= Math.min(map.width - 1, Math.floor(o.x + reach)); tx++)
+      if (pointInObb([tx + 0.5, ty + 0.5], o)) out.push(ty * map.width + tx);
+  return out;
+}
+
 /**
- * Buildings, plots and `nearStreet` still work on tiles, so a tile is a street tile when a path covers its centre.
- * Run after every change to the paths.
+ * The tiles are still what the ground and the scenery read: a tile carries the id of the plot and of the building whose box
+ * holds its centre, and is a street tile when a path covers its centre and nothing else stands there.
+ * Run after every change to the paths, plots or buildings.
  */
-export function refreshStreetTiles(state: Pick<GameState, 'map'>): void {
+export function refreshStreetTiles(state: Pick<GameState, 'map' | 'plots' | 'buildings'>): void {
+  const { tiles } = state.map;
+  for (const t of tiles) {
+    delete t.plotId;
+    delete t.buildingId;
+  }
+  for (const p of state.plots) for (const i of tilesInBox(state.map, p)) tiles[i].plotId = p.id;
+  for (const b of state.buildings) for (const i of tilesInBox(state.map, b)) tiles[i].buildingId = b.id;
   const covered = streetTiles(state.map);
-  state.map.tiles.forEach((t, i) => {
+  tiles.forEach((t, i) => {
     if (covered.has(i) && t.plotId === undefined && t.buildingId === undefined) t.street = true;
     else delete t.street;
   });
 }
 
-/** Whether every house plot still has a street tile behind its front, given which tiles are street. */
-function plotsServed(state: Pick<GameState, 'map' | 'plots'>, street: Set<number>): boolean {
-  const { width, height } = state.map;
-  const isStreet = (x: number, y: number) => x >= 0 && y >= 0 && x < width && y < height && street.has(y * width + x);
-  return state.plots.every((p) => {
-    const [fx, fy] = p.front;
-    if (p.tiles.length > 1) {
-      const dx = Math.sign(p.tiles[1][0] - p.tiles[0][0]);
-      const dy = Math.sign(p.tiles[1][1] - p.tiles[0][1]);
-      return isStreet(fx - dx, fy - dy);
-    }
-    return NEIGHBOURS.some(([dx, dy]) => isStreet(fx + dx, fy + dy));
+/** Whether every house plot still has a path (other than the skipped one) within reach of its front. */
+function plotsServed(state: Pick<GameState, 'map' | 'plots'>, skip: number): boolean {
+  const others = state.map.paths.filter((p) => p.id !== skip);
+  return state.plots.every((plot) => {
+    const dirX = -Math.sin(plot.rot);
+    const dirY = Math.cos(plot.rot);
+    const front: Pt = [plot.x - (dirX * plot.h) / 2, plot.y - (dirY * plot.h) / 2];
+    return others.some((p) => nearestOnPolyline(pathSamples(p), front).dist <= p.width / 2 + balance.placement.pathClearance + balance.placement.plot.frontReach);
   });
 }
 
 /** Takes a path away, unless a house plot needs it to reach a street. */
 export function removePath(state: GameState, pathId: number): string | null {
   if (!state.map.paths.some((p) => p.id === pathId)) return 'No such path';
-  if (!plotsServed(state, streetTiles(state.map, pathId))) return 'A house plot depends on this path';
+  if (!plotsServed(state, pathId)) return 'A house plot depends on this path';
   state.map.paths = state.map.paths.filter((p) => p.id !== pathId);
   refreshStreetTiles(state);
   return null;

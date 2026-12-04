@@ -120,10 +120,10 @@ describe('drawPath: obstacles', () => {
   it('refuses a path through a building or a house plot', () => {
     const s = emptyState();
     const { x, y } = dryRow(s);
-    s.buildings.push({ id: 901, kind: 'field', x: Math.floor(x + 2), y: Math.floor(y), w: 1, h: 1, progress: 0, required: 1, done: true });
+    s.buildings.push({ id: 901, kind: 'field', x: Math.floor(x + 2) + 0.5, y: Math.floor(y) + 0.5, rot: 0, w: 1, h: 1, progress: 0, required: 1, done: true });
     expect(drawPath(s, [[x, y], [x + 4, y]])).toMatch(/building|plot/i);
     const t = emptyState();
-    t.plots.push({ id: 902, front: [Math.floor(x + 2), Math.floor(y)], tiles: [[Math.floor(x + 2), Math.floor(y)], [Math.floor(x + 2), Math.floor(y) - 1]] });
+    t.plots.push({ id: 902, x: Math.floor(x + 2) + 0.5, y: Math.floor(y), rot: 0, w: 1.2, h: 3, pathId: 0 });
     expect(drawPath(t, [[x, y], [x + 4, y]])).toMatch(/building|plot/i);
   });
 
@@ -238,7 +238,7 @@ describe('street tiles derived from paths', () => {
 
   it('lets a house plot start beside such a street', () => {
     const { s, tx, ty } = streetRow();
-    expect(markPlot(s, tx + 2, ty - 1)).toBeNull();
+    expect(markPlot(s, tx + 2.5, ty - 0.5)).toBeNull();
   });
 
   it('measures the distance to the nearest path', () => {
@@ -273,7 +273,7 @@ describe('removePath', () => {
     const tx = Math.floor(x);
     const ty = Math.floor(y);
     drawPath(s, [[tx + 0.5, ty + 0.5], [tx + 4.5, ty + 0.5]]);
-    expect(markPlot(s, tx + 2, ty - 1)).toBeNull();
+    expect(markPlot(s, tx + 2.5, ty - 0.5)).toBeNull();
     expect(removePath(s, s.map.paths[0].id)).toMatch(/plot/i);
     expect(s.map.paths).toHaveLength(1);
     expect(tileAt(s.map, tx + 2, ty)!.street).toBe(true);
@@ -285,7 +285,7 @@ describe('removePath', () => {
     const tx = Math.floor(x);
     const ty = Math.floor(y);
     drawPath(s, [[tx + 0.5, ty + 0.5], [tx + 4.5, ty + 0.5]]);
-    markPlot(s, tx + 2, ty - 1);
+    markPlot(s, tx + 2.5, ty - 0.5);
     // A second path over the same tiles, kept apart from the first by a fresh id.
     s.map.paths.push({ id: 700, points: [[tx + 0.5, ty + 0.5], [tx + 4.5, ty + 0.5]], width: balance.paths.width });
     expect(removePath(s, s.map.paths[0].id)).toBeNull();

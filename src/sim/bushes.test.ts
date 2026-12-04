@@ -1,6 +1,6 @@
 import { applyCommand } from './commands';
 import { bearsBerries, gatherable, generateNodes } from './nodes';
-import { homeTile } from './orders';
+import { homePoint } from './orders';
 import { calendarOf } from './calendar';
 import balance from './balance.json';
 import { createFullVillage, type GameState } from './state';
@@ -125,7 +125,7 @@ describe('the lean year', () => {
   it('lets pickers just about store enough for winter', () => {
     const { s, crew } = pickingFamily();
     runTo(s, D);
-    const [hx, hy] = homeTile(s, crew[0]);
+    const [hx, hy] = homePoint(s, crew[0]);
     const nearest = bushesOf(s).sort(
       (a, b) => Math.hypot(a.x - hx, a.y - hy) - Math.hypot(b.x - hx, b.y - hy),
     );
