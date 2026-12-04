@@ -104,5 +104,5 @@ export function selectsOnRelease(
 /** Where the camera first looks: the family's house, wherever the village lies, or the middle of the map. */
 export function startTarget(s: Pick<GameState, 'buildings' | 'map'>): Ground {
   const home = s.buildings.find((b) => b.kind === 'house');
-  return home ? { x: home.x + 0.5, z: home.y + 0.5 } : { x: s.map.width / 2, z: s.map.height / 2 };
+  return home ? { x: home.x, z: home.y } : { x: s.map.width / 2, z: s.map.height / 2 };
 }

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { createInitialState } from '../sim/state';
 import { terrainHeight } from '../sim/terrain';
 import { addBuilding } from '../sim/building';
-import { poseFor } from '../sim/testPose';
+import { poseFor } from '../sim/testing/testPose';
 import { buildGroundMesh, groundPointAt, seat, updateGroundHeights } from './terrain';
 import { buildSurroundings } from './ground';
 import { inRegion } from '../sim/world';

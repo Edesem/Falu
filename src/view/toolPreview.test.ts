@@ -2,7 +2,7 @@ import { obbCorners } from '../sim/geom';
 import { BUILDING_SPECS } from '../sim/map';
 import { addBuilding, markPlot } from '../sim/building';
 import { applyCommand } from '../sim/commands';
-import { bareWorld } from '../sim/testPose';
+import { bareWorld } from '../sim/testing/testPose';
 import balance from '../sim/balance.json';
 import { toolPreview } from './toolPreview';
 

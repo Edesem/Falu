@@ -3,7 +3,7 @@ import { createInitialState } from '../sim/state';
 import { buildTrees } from './nature';
 import { terrainHeight } from '../sim/terrain';
 import { addBuilding } from '../sim/building';
-import { findPose } from '../sim/testPose';
+import { findPose } from '../sim/testing/testPose';
 import { unlockAll } from '../sim/unlocks';
 
 /** Shoots a ray straight down onto every forest tree the view drew, and returns where each hit tree stands and what it picks. */

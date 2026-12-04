@@ -107,7 +107,7 @@ describe('where the camera first looks', () => {
     for (const seed of [1, 2, 3]) {
       const s = createInitialState(seed);
       const h = s.buildings.find((b) => b.kind === 'house')!;
-      expect(startTarget(s)).toEqual({ x: h.x + 0.5, z: h.y + 0.5 });
+      expect(startTarget(s)).toEqual({ x: h.x, z: h.y });
     }
   });
 
