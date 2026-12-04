@@ -1,0 +1,306 @@
+# Falu — Game Design Doc
+
+Dec 3, 2026 · Levente Zoltán
+
+## Overview
+
+Falu is a cozy village builder set in 1800s Transylvania. You grow a small village over many years by managing wood, food and people, getting ready for each season's festival, and choosing what kind of village you want to be. It's easy to learn, with enough to manage to keep you thinking, and there's no single right way to play.
+
+**Design pillars**
+
+- **Your village, your pride (the main pillar).** The player should feel the village is theirs and be proud of it, the way Minecraft players are proud of what they build. Every other pillar serves this one.
+- **Earned, not grindy.** Building takes real in-game time, so what you have means something. The time comes from seasons, growth and construction you can watch, never from repeating the same clicks.
+- **Chill first.** No game over and no war. Mistakes slow you down; they never end the game.
+- **Light management.** A small set of resources and a simple job board. Never a spreadsheet.
+- **Open choice.** Specialise or do a bit of everything. Compete with neighbours or ignore them. Lean into one culture or stay mixed. Nothing is locked; changing direction just takes time.
+- **Real culture as gameplay.** Festivals, house plots, building together (*kaláka*), winter spinning evenings (*fonó*) and regional folk dress are mechanics, not decoration.
+- **Life you can watch.** Villagers grow up, marry, get old and pass things down. Stories happen without any written dialogue.
+
+### How the game builds ownership
+
+- **You shape it.** You lay out the street, decide where each plot, the church and the village green go, and build each house from parts: size, roof, porch, gate, colours and carvings. No two players' villages look alike.
+- **Effort you can see.** Construction happens in visible stages (foundation, walls, roof, whitewash) using materials your own villagers gathered. Big projects like a church tower take several seasons and the whole village working together.
+- **Time leaves marks.** Trees you plant grow over years, paths wear in where people walk, and houses get extended, repaired and decorated. A building you placed in Year 1 still stands in Year 20.
+- **The village remembers.** The chronicle records who built what and when ("Built by the Ács family, Year 3"), every family's history, and every festival.
+- **A thriving village shows it.** Content families add flowers, paint their shutters and carve their gates on their own, so good management turns into visible beauty.
+- **Your name on it.** You name the village, choose its festival decorations, and can carve a gate inscription.
+- **Showing it off.** A photo mode, festival visitors who comment on the village, and a prettiest-village prize at regional festivals.
+- **Losses are real.** Families who leave don't come back on their own, which makes everything you keep worth more.
+
+**Pacing target (to tune in playtests):** first new house within your first season; a village you're proud of after about 10–15 hours; a church tower or market town as a goal several in-game years away. While waiting on something big, there is always something meaningful to do.
+
+## Setting
+
+Falu is set in Transylvania in the 1800s, across four real folk regions. Each region gives your village a different landscape, different things that are easy to make, and a different mix of neighbours. The region you start in shapes your early game, but it never locks you into a style.
+
+| Region | Landscape | Easy to make | Hard to get | Neighbours you'll usually meet |
+| --- | --- | --- | --- | --- |
+| **Mezőség** (Transylvanian Plain) | Rolling hills that are almost all farmland. Very few forests, plus fish ponds and lakes ([source](https://library.hungaricana.hu/en/view/Marisia_2015_2_035/?pg=21)) | Grain, sheep and cattle, fish, salt (Szék was a salt-mining town, [source](https://origin-production.wikiwand.com/en/Transylvanian_Plain)) | **Wood.** You'll need to trade for it | A real mix of Romanian and Hungarian villages ([source](https://Www.Wikipedia.org/wiki/Transylvanian_Plain)) |
+| **Kalotaszeg** | Hills and forest edges west of Kolozsvár ([source](https://en.wikipedia.org/wiki/%C8%9Aara_C%C4%83latei)) | Embroidery and textiles, wood carving, wool | Large amounts of grain | Hungarian villages surrounded by Romanian ones |
+| **Székelyföld** | Mountains, thick forests, long cold winters | Timber, carving (the famous carved gates), sheep and cheese | Grain and wine. The growing season is short | Mostly Hungarian (Székely) villages |
+| **Maros-Küküllő** | River valleys with vineyard slopes, part of Transylvania's oldest wine country ([source](https://visitmures.com/en/tarnava-mica-and-niraj-valleys/outdoor/adventure-and-experiences/The-T%C3%A2rnave-Wine-Region)) | Wine, fruit, river trade | Timber in large amounts | Mixed Hungarian and Romanian villages that shared their summer dances ([source](https://hagyomanyokhaza.hu/en/node/127)) |
+
+**How the regions play differently**
+
+- **Mezőség** is the trading region. You can feed lots of people, but wood is scarce, so good relations with neighbours matter early.
+- **Kalotaszeg** is the crafts region. Your village becomes famous for beautiful things, and its festivals and dress are the most striking.
+- **Székelyföld** is the self-reliant region. Wood is everywhere, but winters are hard, so food planning matters most here.
+- **Maros-Küküllő** is the long-game region. Vineyards take years to pay off, and it has the most mixed neighbourhoods.
+
+The setting is around 1800, with no year ever shown: the calendar reads "Year 1, Spring". Each new game generates its own location, a random spot somewhere between these regions that blends their landscapes, neighbours and dress, with generated village names in Hungarian, Romanian and German. Families are the heart of the village (see the MVP requirements doc).
+
+## Core loop
+
+[embedded content: core loop · a season loop inside a year loop]
+
+The short loop runs every season and is about getting ready. The long loop runs once a year: the festival is the payoff, then the village grows, people's lives move on, and you decide whether to keep your direction or try something new.
+
+## Resources, villagers and seasons
+
+You manage five basic resources and your people. That's enough to make choices matter, and few enough that it never feels like a spreadsheet.
+
+| Resource | Where it comes from | Used for |
+| --- | --- | --- |
+| Wood | Forests (woodcutters) | Houses, tools, fuel for winter |
+| Reed | Rivers, ponds, marshes | Thatched roofs |
+| Clay | Clay pits | Mud-brick walls, pottery |
+| Food | Fields, gardens, animals, fishing | Feeding everyone, especially through winter |
+| Coins | Selling at markets | Buying what you can't make, hiring craftspeople |
+
+**Products** like wine, cheese, embroidery, salt and pottery sit on top of these. You don't need them to survive. They're for trade, festivals and fame.
+
+**A new house costs wood + reed + clay, plus builders.** In regions without much wood, houses lean on clay and need less timber.
+
+### Villagers and jobs
+
+- Every building has job slots. A simple job board shows how many people are on each job; tap + or − and villagers move themselves.
+- If you want more control, drag a specific villager to a specific job.
+- **Villagers get better with practice.** A woodcutter of ten years works faster than a beginner, so moving your best potter to the fields is a real decision.
+- **Life stages:** kids do small jobs (geese, garden), adults do the main work, and elders teach. An elder next to a young worker helps them learn faster.
+
+### Seasons
+
+- **Spring:** plant, build, cut wood.
+- **Summer:** grow, harvest grain, build.
+- **Autumn:** big harvests, grape picking, storing food and wood for winter.
+- **Winter:** no farm work. Villagers gather at the spinning house (*fonó*) for crafts, stories and courtship. Winter is when crafts get made and romances start.
+
+The question that runs the whole game is gentle: **do we have enough food and wood for winter?**
+
+### Forests
+
+Forests regrow slowly. Cut too much and they shrink, so wood gets scarce. You can plant trees, but they take years to grow. Planning ahead is rewarded, and there are no punishment screens.
+
+### When things go wrong (soft failure)
+
+- Short on food or wood: villagers get cold and grumpy, work slower, and one family might move to a neighbouring village.
+- You can always recover. There is no game over.
+- **Cozy setting:** nobody ever leaves, and shortages only slow things down.
+
+## Specialise or do a bit of everything
+
+Any village can make anything. The land just makes some things cheaper, and you can always trade for the rest.
+
+| Product | Easiest in | What it needs | Good for |
+| --- | --- | --- | --- |
+| Wine | Maros-Küküllő | Vineyard (years to mature), press house, cellar | High-value trade, harvest festival |
+| Grain and bread | Mezőség | Fields, mill, bakery | Feeding a big population, St Stephen's Day |
+| Salt | Mezőség | Salt mine or spring | Trade everyone needs, preserving food for winter |
+| Fish | Mezőség, river villages | Ponds or river, fishers | Steady food, Lent |
+| Timber and carving | Székelyföld | Forest, carpenters, carvers | Selling to wood-poor villages, carved gates |
+| Cheese and wool | Székelyföld, Kalotaszeg | Sheep, shepherds, a sheepfold | Food that keeps through winter, textiles |
+| Embroidery and textiles | Kalotaszeg | Flax or hemp, wool, winter spinning house | Fame, wedding chests, festival prizes |
+| Fruit and pálinka | Maros-Küküllő | Orchard, still | Trade, celebrations |
+
+**Two broad styles (and everything between)**
+
+- **Specialist:** make one or two things really well. Quality and price rise the more you make, because your village gets a name for it. You earn more but depend on trade for basics.
+- **Jack of all trades:** make a bit of everything and look after yourself. Safer and calmer, with more varied festivals.
+
+**Fame.** Each product has a fame level for your village. Fame grows as you make and sell good batches and win festival prizes. It drops slowly if you stop. High fame brings better prices and draws craftspeople who want to work in a famous village.
+
+**Changing direction is allowed, it just takes time.** A new vineyard gives poor wine for a few years. Retraining a woodcutter as a potter takes a season. The world sets the cost, not a rule.
+
+## Culture and identity
+
+Every villager belongs to a culture, and your village's identity comes from who lives there. You can stay a mixed village, lean into one Hungarian regional culture, or become a Romanian village. Each path has real upsides and downsides, and the best choice depends on your neighbours.
+
+### The cultures
+
+- **Hungarian**, with four regional variants: Mezőség, Kalotaszeg, Székely and Maros-Küküllő. Each has its own dress, dances, crafts and festival flavour.
+- **Romanian**, with its own dress, crafts, church and festival calendar (for example Christmas carolling, *colindat*).
+- **Mixed**, which is not a culture but a village identity. Many real villages in these regions were mixed.
+
+### Population mix
+
+- The village screen shows your mix as percentages, for example 62% Hungarian (Mezőség), 38% Romanian.
+- The mix changes only through people's own lives: who moves in, who marries whom, and how children of mixed families grow up. Nobody is ever forced to change or leave.
+- **You influence the mix by what you build and welcome:** which church you build, which festivals you host, which newcomers you invite at market days, and which villages you send helpers to.
+- **Claiming an identity:** once about 60% of villagers share a culture and the village has that culture's church and a festival, you can declare that identity. Below that, you're a mixed village. (60% is a starting number to tune.)
+
+### Trade and neighbours
+
+Trade runs on trust, and trust runs on shared language, family ties and church. In game terms:
+
+- **Same culture = better trade.** A Romanian village trading with Romanian neighbours, or a Székely village with Székely ones, gets better prices and more families wanting to move in.
+- **Different culture = normal trade, not blocked.** Prices are a bit worse and deals take longer. Friendship built through helping each other closes the gap over time.
+- **Mixed villages are go-betweens.** They get fair prices with everyone, can host bilingual market days, and can broker deals between villages that don't trade well with each other.
+
+Neighbours are generated for each new map, weighted by region. Most of a Székelyföld map will be Hungarian, while Mezőség and Maros-Küküllő maps roll a real mix. So the smart choice changes from map to map: surrounded by Romanian villages, leaning Romanian pays off; surrounded by Hungarian ones, the opposite.
+
+### Upsides and downsides
+
+| Path | Upsides | Downsides |
+| --- | --- | --- |
+| Mixed village | Fair trade with everyone; go-between deals; both festival calendars; widest choice of newcomers | No big trade bonus with anyone; no culture-specific crafts at full strength |
+| Hungarian regional (e.g. Kalotaszeg) | Strong trade with matching villages; that region's signature craft and dress at full strength; fame grows faster in that craft | Weaker trade with Romanian and other-region villages; fewer newcomers from them |
+| Romanian | Strong trade with Romanian villages; Romanian crafts, church and festivals at full strength | Weaker trade with Hungarian villages; fewer newcomers from them |
+
+### Design guardrails
+
+This is a real place with a painful history between these communities, so the system stays warm:
+
+- No expulsion, forced conversion or ethnic conflict events. Change only comes from welcoming people and from family life.
+- No culture is "better". Every path has the same depth of buildings, crafts and festivals.
+- Romanian culture gets the same care and research as Hungarian, ideally with Romanian folklore sources or advisors checking it.
+- Mixed villages are a strong, attractive choice, not a halfway state.
+
+## Neighbouring villages
+
+Each map has 3–6 computer-run neighbouring villages on a small region map. You can trade, help, compete or mostly ignore them. There is never war.
+
+**How neighbours are made**
+
+- Generated for each new map from your region: a culture mix, a specialty and a personality.
+- Examples: a proud wine village on the Küküllő slopes; a busy grain village on the plain; a Székely timber village up the valley that always has spare wood.
+- Neighbours grow, have good and bad years, and remember how you treated them.
+
+**Ways to deal with them**
+
+- **Trade:** swap goods directly. Prices depend on culture, friendship and what each side has too much of.
+- **Market days (*vásár*):** regular regional fairs where every village sells. Prices rise and fall with who brings what.
+- **Help each other:** build a shared bridge or road, or send helpers to a neighbour's big build. Friendship grows and trade improves.
+- **Friendly competitions** at regional festivals: best wine, best bread, best embroidery, best dance group. Winning brings fame, visitors and new families.
+
+**Competition setting** (chosen at the start, changeable any time)
+
+| Setting | What happens |
+| --- | --- |
+| Off | Neighbours only trade and help. Pure chill. |
+| Friendly | Competitions happen; losing costs nothing. |
+| Ambitious | Neighbours compete for market rights, famous craftspeople and new families. The strongest village can become a market town (*mezőváros*) and host the regional fair. |
+
+## Festivals and ambitions
+
+Festivals are the main gentle goal: each one asks for things, and a well-prepared village throws a bigger, happier celebration that draws new families. There are no forced win conditions; players pick ambitions if they want them.
+
+### Festival calendar (first pass)
+
+| Season | Festival | What it asks for |
+| --- | --- | --- |
+| Winter | Christmas carolling (Hungarian *kántálás*, Romanian *colindat*) | Food for visitors, a choir, a warm spinning house |
+| Winter | Luca's chair (built bit by bit from 13 December) | A carpenter and a different wood each day |
+| Late winter | Carnival before Lent (*farsang*) | Masks, music, a big feast |
+| Spring | Easter (two dates in a mixed village: Western and Orthodox) | Decorated eggs, a well, a clean main street |
+| Early summer | Midsummer bonfires (Hungarian *Szent Iván*, Romanian *Sânziene*) | Firewood, flowers, an open green |
+| Summer | End of harvest | Grain fields, a harvest wreath, a dance |
+| Autumn | Grape harvest (*szüret*) | Vineyards, a press house, a parade |
+| Autumn | St Martin's Day (11 November) | Geese and a long table |
+
+Each culture brings its own festival flavour. Mixed villages can host both versions, so they get the busiest calendar. The exact list needs checking against folklore sources for each region (see Open questions).
+
+### Ambitions (all optional)
+
+- Become a market town and host the regional fair
+- Make the region's most famous wine, cheese or embroidery
+- Never trade with anyone, fully self-sufficient
+- Reach 100 villagers
+- Win the regional dance competition
+- Build the prettiest village (judged at festivals)
+- Five generations on the same family plot
+- Become the region's best go-between as a mixed village
+
+### Example players on the same kind of map
+
+- **Anna** turns competition off, does a bit of everything, and decorates houses for hours. Her Kalotaszeg village is small, beautiful and self-sufficient.
+- **Bence** goes all in on wine in Maros-Küküllő and trades for everything else. He's rich but watches the market.
+- **Csilla** plays on Ambitious in Mezőség. Her neighbours are mostly Romanian, so she welcomes Romanian families, builds an Orthodox church and becomes a market town on good trade.
+- **Dávid** stays mixed on purpose and becomes the go-between every other village depends on.
+
+## Art direction
+
+**Recommendation: a "painted wooden toy" diorama.** The village looks like a hand-carved, hand-painted wooden toy set: low-poly 3D with flat colours, no realistic textures. Villagers are like painted wooden peg dolls, with their folk dress painted on in bands of colour and stitched-looking patterns. It fits the culture (carving and painted furniture are core Transylvanian crafts), it doesn't look AI-generated, and almost all of it can be built by code from rules.
+
+### Options considered
+
+| Style | Looks AI-made? | Easy to build with code? | Can show folk dress clearly? | Verdict |
+| --- | --- | --- | --- | --- |
+| **Painted wooden toy (low-poly 3D, flat colour)** | No, it reads as handcrafted | Yes: shapes, colours and patterns from data | Yes, through silhouette, colour bands and patterns | **Recommended** |
+| Flat folk-art 2D (like painted furniture) | No | Yes (vector shapes) | Very clearly | Strong second choice, good for menus and portraits |
+| Pixel art | No | Partly | Too small for dress details | Crowded market; dress gets lost |
+| Hand-painted 2D | Often yes, if made with AI image tools | No, needs an artist for consistency | Yes | Too costly and hard to keep consistent |
+
+### How you tell cultures apart at a glance
+
+Every villager is read in three layers, from far away to close up:
+
+1. **Silhouette:** headwear and skirt shape (a beaded crown versus a kerchief, a tall felt hat versus a fur cap).
+2. **Colour code:** each culture and age has a palette. In many Transylvanian Hungarian villages young women wore bright red and older women darker colours ([source](https://mek.oszk.hu/02100/02115/html/1-1948.html)).
+3. **One signature detail:** a ribbon bow, embroidered boots, a feather in the hat, cord on trousers.
+
+Age and status show through dress too, which is real and makes a great visual system: you can read who is young, married or an elder just by looking at the village.
+
+### Signature looks (first pass, to check with museum photos)
+
+| Culture | Women | Men | Sources |
+| --- | --- | --- | --- |
+| **Kalotaszeg** | Black finely pleated skirt (*muszuj*) with a coloured hem lining; girls wear a beaded crown (*párta*) and red pointed boots embroidered with flowers and birds; older women wear soft black boots | Black felt hat with an ostrich feather and a beaded posy; ornate neckerchief; grey or brown coat with red trim | [Magyar Néprajzi Lexikon](https://mek.oszk.hu/02100/02115/html/2-1812.html) |
+| **Mezőség (Szék)** | Red-and-black dress: red and black skirts over several underskirts, black vest with a red ribbon bow on the shoulders, boots with a tulip pattern at the heel, black kerchief with small flowers | Blue broadcloth vest | [OSZK](https://oszk.hu/printpdf/4819) |
+| **Mezőség (wider)** | Bright red skirts for young women at field work, dark for older women; embroidered sheepskin vests | Young men's shirts tied with red at the neck, older men's with black; sheepskin vests with appliqué | [Lexikon](https://mek.oszk.hu/02100/02115/html/1-1948.html), [bunda vests](https://mek.oszk.hu/02100/02115/html/1-969.html) |
+| **Székely** | Striped homespun skirt with matching apron; black lace-edged cap tied under the chin, with a kerchief over it; black velvet stripes on the vest; red boots for girls and young wives | Tight white wool trousers (*harisnya*) whose cord colour showed rank; felt hat (fur cap in winter); sleeveless sheepskin vest; wide leather belt | [Lexikon](https://mek.oszk.hu/02100/02115/html/4-1597.html) |
+| **Maros-Küküllő** | Needs research | Needs research | Open question |
+| **Romanian (Transylvanian)** | Embroidered blouse (*ie*), apron panels front and back (*catrință*), sheepskin coat (*cojoc*), often with red embroidery and tassels in some areas | White shirt and trousers, hat (*clop*), leather sandals (*opinci*) or boots, sheepskin coat | [Romanian dress](<https://en.wikipedia.com/wiki/Clop_(hat)>), [Museum of the Romanian Peasant](https://artsandculture.google.com/story/fQWRO6DgyQfjJQ) |
+
+These are 19th–20th century descriptions and vary by village. Treat this as a starting sheet, then check each look against museum photos before making final art.
+
+### How it's built (mostly code, not AI images)
+
+- **Costumes as data.** Each culture has a small file listing garments, shapes, colours by age and status, and pattern names. The game paints villagers from that file, so adding a culture means adding data, not drawing.
+- **Pattern generator.** Embroidery is grid-based, which suits code perfectly. Generate symmetrical stitch motifs (rosettes, tulips, pomegranates, birds) from a small set of rules and a culture's palette, then use them on clothes, pillows and wedding chests. Kalotaszeg pillow ends with pomegranate motifs are a good first reference ([source](https://mek.oszk.hu/02100/02115/html/2-1809.html)).
+- **Houses from parts.** Walls (clay or timber), roofs (thatch or shingles), porch, chimney and gate are snapped together by rules, with a style per culture, such as carved gates in Székelyföld.
+- **Terrain from noise,** with presets per region: rolling bare hills for Mezőség, forested mountains for Székelyföld, vineyard slopes for Maros-Küküllő.
+- **Where AI helps:** writing the generator code, suggesting pattern variations, and speeding up research. Final art comes from the rules, so everything stays consistent and handcrafted-looking.
+- **Tech:** React Three Fiber (React for 3D in the browser) fits your current skills. Godot is the alternative if you want a desktop or Steam build later.
+
+## Open questions and next steps
+
+### Open questions
+
+- **Era:** Decided: around 1800, no year shown. No serfdom or landlord demands: they would fight the cozy feel and the focus on building. If the middle game needs more goals later, add optional orders from a manor house or market town (for example, deliver 200 wood by autumn for coins and a favour).
+- **Maros-Küküllő dress:** needs proper research, along with local Romanian dress variants in Mezőség and along the Küküllő.
+- **Saxons and Roma:** Saxon towns were major markets near Maros-Küküllő, and Roma bands played the dance music for many villages. Should they appear as market towns, musician families or full cultures?
+- **Churches:** how much detail (Reformed, Catholic, Unitarian, Orthodox, Greek Catholic)? Is it flavour only, or does it affect festivals?
+- **Languages:** should villager names and festival words appear in Hungarian and Romanian, with an English interface?
+- **Checking:** who reviews the cultural content? Ideally someone from each community, plus museum and folklore sources.
+- **Campaign shape:** one long legacy village, short scenarios, or both?
+
+### First prototype (small and playable)
+
+Phase 1: one village that lives through a year
+
+- [ ] One region (Kalotaszeg or Mezőség), one long house plot, terrain from noise
+- [ ] House builder from parts: walls, roof, porch, gate
+- [ ] One peg-doll villager painted from a costume data file
+- [ ] Job board with wood and food; seasons cycling
+
+Phase 2: make it feel like Falu
+
+- [ ] Winter, the spinning house and soft failure
+- [ ] One festival from start to finish
+- [ ] Embroidery pattern generator
+
+Phase 3: the wider world
+
+- [ ] A second culture's costumes and houses
+- [ ] Two generated neighbours, trade and market day
+- [ ] Population mix and the identity screen
