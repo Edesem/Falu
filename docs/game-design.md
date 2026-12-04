@@ -81,6 +81,20 @@ Every new game grows its own map from its seed, all from Perlin noise (`src/sim/
 - **Stones and berry bushes** gather in clumps where their own noise fields peak, and how many there are changes from map to map. Bushes always hold enough berries for the lean first year (see Open questions).
 - **The hills around the map** are generated too, higher on some maps than others, with woods thickest behind the map's forested edges.
 
+### A free map, not a grid
+
+The map is not tiled. Everything has a continuous position in world units (1 unit equals the old tile, so balance numbers kept their values), and nothing snaps to a grid.
+
+- **Paths are drawn curves.** Drag to draw; the input is smoothed (a "lazy brush" leash, spacing filter and simplification), stored as a few control points and drawn as a centripetal Catmull-Rom spline, painted into the ground with a soft noisy edge. A live preview turns red where the path would be blocked, and the path is cut at the first obstacle instead of being refused (`src/sim/paths.ts`, `src/view/pathInput.ts`). Ends snap onto nearby paths so a path can branch or continue. Paths are free and instant, as before. This follows Manor Lords' free roads and Tiny Glade's smooth drawing; it deliberately skips Tiny Glade's procedural buildings.
+- **Buildings stay simple.** A building is a fixed model on a rectangular footprint placed at any free position; R/E and Q rotate it in 15 degree steps (Alt+wheel too). Near a path it turns to follow the path, and houses snap to the front of an empty plot. Placement is refused only for plain reasons (overlap, water, off-map, wrong terrain for the kind) with a message.
+- **Plots** are rectangles facing the nearest path point; click beside a path to mark one.
+- **Water, clay and forest are shapes, not tiles.** The lake and clay pit are polygons; forest is simply where the trees stand and the forest floor is shaded by tree density.
+- **Levelling** is a soft pad under each building rather than edited cells.
+- **Walking** is still in straight lines. Open question: let paths speed up walking (a path graph with A*), and let paths carve slightly into the ground.
+- Any internal lattice (height samples, ground texture, ground-scatter cells) is only an acceleration or sampling structure and is never player-visible. Never add tile logic.
+
+The design and research notes are in `docs/freemap-plan.md`.
+
 ### Gathering from the land
 
 The map holds things to gather, each with a finite amount:
