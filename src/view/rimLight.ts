@@ -1,0 +1,63 @@
+import * as THREE from 'three';
+import type { Season } from '../sim/calendar';
+import type { Daylight } from './daylight';
+import { LOOKS } from './looks';
+
+/**
+ * A rim of sunlight on edges that face away from the camera towards the sun: people, grass tips
+ * and roof edges glow when the sun is behind them, the backlit look of the golden hour.
+ *   rim = pow(1 - N·V, 3) · max(-V·sunDir, 0) · sunColour
+ * Every rim material shares these two uniforms; applyDaylight writes them once a frame.
+ */
+export const rimLight = {
+  /** Unit vector towards the sun, world space. */
+  faluRimDir: { value: new THREE.Vector3(0, 1, 0) },
+  /** Sun colour times the rim strength; black at night. */
+  faluRimColor: { value: new THREE.Color(0, 0, 0) },
+};
+
+const MARK = '// falu: rim light';
+
+/** Patches three's shared lighting chunks once; only materials with the FALU_RIM define compile the rim in. */
+export function installRimLight(): void {
+  if (THREE.ShaderChunk.lights_fragment_end.includes(MARK)) return;
+  THREE.ShaderChunk.lights_pars_begin += `\n${MARK}\n#ifdef FALU_RIM\nuniform vec3 faluRimDir;\nuniform vec3 faluRimColor;\n#endif\n`;
+  THREE.ShaderChunk.lights_fragment_end += `
+${MARK}
+#ifdef FALU_RIM
+{
+  vec3 rimSun = normalize((viewMatrix * vec4(faluRimDir, 0.0)).xyz);
+  float rimEdge = pow(1.0 - saturate(dot(normal, geometryViewDir)), 3.0);
+  reflectedLight.directDiffuse += rimEdge * max(dot(-geometryViewDir, rimSun), 0.0) * faluRimColor * material.diffuseColor;
+}
+#endif
+`;
+}
+
+const wrapped = new WeakSet<THREE.Material>();
+
+/** Gives a lit material the rim, keeping any onBeforeCompile it already has. */
+export function withRim<M extends THREE.Material>(m: M): M {
+  if (wrapped.has(m)) return m;
+  wrapped.add(m);
+  const own = m as M & { defines?: Record<string, unknown> };
+  own.defines = { ...own.defines, FALU_RIM: '' };
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (shader, renderer) => {
+    prev.call(m, shader, renderer);
+    shader.uniforms.faluRimDir = rimLight.faluRimDir;
+    shader.uniforms.faluRimColor = rimLight.faluRimColor;
+  };
+  return m;
+}
+
+/** How bright the rim is for a moment: only while the sun is up, brightest when it is low and warm. */
+export function rimStrength(season: Season, d: Daylight): number {
+  return LOOKS[season].rim * Math.min(1, d.sun * 4) * (1 - d.night) * (1 + d.warmth * 1.5);
+}
+
+/** Points the rim at the sun and colours it; strength 0 switches it off. */
+export function setRimLight(dir: readonly [number, number, number], sunColor: THREE.Color, strength: number): void {
+  rimLight.faluRimDir.value.set(...dir);
+  rimLight.faluRimColor.value.copy(sunColor).multiplyScalar(strength);
+}

@@ -103,3 +103,12 @@ describe('trees beside a levelled site', () => {
     }
   });
 });
+
+describe('tree crowns', () => {
+  it('catch the sunlit rim when the sun is behind them', () => {
+    const { group } = buildTrees(createInitialState(1));
+    const crowns = group.children.filter((c) => c instanceof THREE.InstancedMesh).slice(1) as THREE.InstancedMesh[];
+    expect(crowns.length).toBeGreaterThan(0);
+    for (const c of crowns) expect((c.material as THREE.MeshStandardMaterial).defines).toHaveProperty('FALU_RIM');
+  });
+});

@@ -4,6 +4,7 @@ import type { Season } from '../sim/calendar';
 import type { Building } from '../sim/map';
 import { geo, mat, part } from './materials';
 import { fbm, hash2, noise2 } from './noise';
+import { withRim } from './rimLight';
 
 /** Seconds of wind, shared by every swaying plant; the view advances it each frame. */
 export const wind = { value: 0 };
@@ -39,6 +40,7 @@ export function swayMaterial(key: string, color: string, strength: number): THRE
   if (m) return m;
   m = new THREE.MeshStandardMaterial({ color, roughness: 0.85, vertexColors: true, side: THREE.DoubleSide });
   patchSway(m, strength);
+  withRim(m);
   swayMats.set(key, m);
   return m;
 }

@@ -22,6 +22,7 @@ import { celestialLight, daylight, skyColors, timeOfDay } from './daylight';
 import { PostFx } from './postFx';
 import { lookParams } from './postLook';
 import { installShadeTint } from './shadeTint';
+import { installRimLight, rimStrength, setRimLight } from './rimLight';
 import { graphics } from './graphics';
 import { makeMoon } from './moon';
 import { buildSurroundings, groundSignature, LOOKS, paintGround, skyTexture } from './ground';
@@ -37,6 +38,7 @@ import { animatePerson, figureScale, makePerson, needsRebuild, type Person } fro
 
 // Coloured shade for every lit material; must run before the first material compiles.
 installShadeTint();
+installRimLight();
 
 type BadgeKind = 'cold' | 'hungry';
 const badgeCache = new Map<BadgeKind, THREE.SpriteMaterial>();
@@ -227,6 +229,7 @@ export function VillageView() {
       moon.lookAt(centre);
       (moon.material as THREE.MeshBasicMaterial).opacity = d.night;
       moon.visible = d.night > 0.01;
+      setRimLight(light.dir, sun.color, light.byMoon ? 0 : rimStrength(season, d));
       lookNow = { params: lookParams(season, d), sunDir: light.dir, hazeColor: sky.fog };
     }
     /** The screen look for this moment, handed to the post passes once the camera has moved for the frame. */

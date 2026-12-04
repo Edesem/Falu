@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { hash2 } from './noise';
+import { withRim } from './rimLight';
 
 /** Shared geometries and materials, so rebuilding a building allocates nothing new. */
 
@@ -11,15 +12,17 @@ export function mat(color: string, opts: { rough?: number; flat?: boolean; map?:
   const key = `${color}|${opts.rough ?? 0.9}|${opts.flat ? 1 : 0}|${opts.map ?? ''}|${opts.side ?? 0}|${opts.vertex ? 1 : 0}`;
   let m = mats.get(key) as THREE.MeshStandardMaterial | undefined;
   if (!m) {
-    m = new THREE.MeshStandardMaterial({
-      color,
-      roughness: opts.rough ?? 0.9,
-      metalness: 0,
-      flatShading: opts.flat ?? false,
-      map: opts.map ? texture(opts.map) : null,
-      side: opts.side ?? THREE.FrontSide,
-      vertexColors: opts.vertex ?? false,
-    });
+    m = withRim(
+      new THREE.MeshStandardMaterial({
+        color,
+        roughness: opts.rough ?? 0.9,
+        metalness: 0,
+        flatShading: opts.flat ?? false,
+        map: opts.map ? texture(opts.map) : null,
+        side: opts.side ?? THREE.FrontSide,
+        vertexColors: opts.vertex ?? false,
+      }),
+    );
     mats.set(key, m);
   }
   return m;

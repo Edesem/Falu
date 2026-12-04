@@ -8,6 +8,7 @@ import type { GameState } from '../sim/state';
 import { terrainHeight } from '../sim/terrain';
 import { bankPoint } from '../sim/world';
 import { mat } from './materials';
+import { withRim } from './rimLight';
 import { fbm, hash2, stream } from './noise';
 import { densityAt, forestDensity } from './forestDensity';
 
@@ -111,8 +112,8 @@ export function buildTrees(s: GameState): {
   const broad = spots.filter((t) => !t.conifer);
   const trunkGeo = new THREE.CylinderGeometry(0.05, 0.08, 0.5, 6).translate(0, 0.25, 0);
   const trunks = new THREE.InstancedMesh(trunkGeo, mat('#5a4030'), spots.length);
-  const cones = new THREE.InstancedMesh(coniferGeometry(), new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true }), conifers.length);
-  const blobs = new THREE.InstancedMesh(broadleafGeometry(), new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true }), broad.length);
+  const cones = new THREE.InstancedMesh(coniferGeometry(), withRim(new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true })), conifers.length);
+  const blobs = new THREE.InstancedMesh(broadleafGeometry(), withRim(new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true })), broad.length);
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const up = new THREE.Vector3(0, 1, 0);

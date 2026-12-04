@@ -29,6 +29,8 @@ export interface SeasonLook {
   haze: { density: number; sunGlow: number; rays: number };
   /** Bloom on the brightest parts of the frame (before tone mapping). */
   bloom: { strength: number; radius: number; threshold: number };
+  /** Strength of the sunlit rim on edges with the sun behind them (see rimLight.ts). */
+  rim: number;
 }
 
 export const LOOKS: Record<Season, SeasonLook> = {
@@ -41,6 +43,7 @@ export const LOOKS: Record<Season, SeasonLook> = {
     grade: { highlight: [1.05, 1.0, 0.92], shadow: [0.94, 0.9, 1.04], saturation: 1.15, contrast: 1.04, vignette: 0.32 },
     haze: { density: 0.012, sunGlow: 0.55, rays: 0.25 },
     bloom: { strength: 0.28, radius: 0.55, threshold: 0.9 },
+    rim: 0.55,
   },
   summer: {
     meadow: '#a0ad5c', meadowDark: '#829248', meadowDry: '#bdb469', forestFloor: '#56663a', clay: '#c19256', street: '#b89d78',
@@ -51,6 +54,7 @@ export const LOOKS: Record<Season, SeasonLook> = {
     grade: { highlight: [1.08, 0.99, 0.86], shadow: [0.95, 0.88, 1.02], saturation: 1.2, contrast: 1.05, vignette: 0.35 },
     haze: { density: 0.014, sunGlow: 0.7, rays: 0.3 },
     bloom: { strength: 0.32, radius: 0.6, threshold: 0.88 },
+    rim: 0.6,
   },
   autumn: {
     meadow: '#a6a862', meadowDark: '#8c9050', meadowDry: '#b8a66a', forestFloor: '#7a5e38', clay: '#b4834f', street: '#a89070',
@@ -61,6 +65,7 @@ export const LOOKS: Record<Season, SeasonLook> = {
     grade: { highlight: [1.1, 0.98, 0.82], shadow: [0.96, 0.87, 0.98], saturation: 1.18, contrast: 1.06, vignette: 0.38 },
     haze: { density: 0.017, sunGlow: 0.8, rays: 0.35 },
     bloom: { strength: 0.3, radius: 0.6, threshold: 0.88 },
+    rim: 0.7,
   },
   winter: {
     meadow: '#eef3f6', meadowDark: '#d4dfe7', meadowDry: '#e4eaee', forestFloor: '#dfe6ea', clay: '#e7e2dc', street: '#b8b0a6',
@@ -71,5 +76,6 @@ export const LOOKS: Record<Season, SeasonLook> = {
     grade: { highlight: [1.0, 1.0, 1.02], shadow: [0.9, 0.92, 1.06], saturation: 1.0, contrast: 1.03, vignette: 0.3 },
     haze: { density: 0.02, sunGlow: 0.45, rays: 0.2 },
     bloom: { strength: 0.22, radius: 0.5, threshold: 0.95 },
+    rim: 0.45,
   },
 };

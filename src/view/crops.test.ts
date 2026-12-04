@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import type { Building } from '../sim/map';
 import { pointInObb } from '../sim/geom';
-import { field } from './crops';
+import { field, swayMaterial, wind } from './crops';
+import { rimLight } from './rimLight';
+import { compile } from './shaderTestUtil';
 
 describe('wheat field', () => {
   it('casts shadows that sway with the wheat', () => {
@@ -39,5 +41,14 @@ describe('wheat field', () => {
       return Math.max(Math.abs(at.x - b.x), Math.abs(at.z - b.y));
     });
     expect(Math.max(...far)).toBeGreaterThan(b.w / 2);
+  });
+});
+
+describe('sway materials', () => {
+  it('sway in the wind and keep the sunlit rim', () => {
+    const shader = compile(swayMaterial('test-sway', '#ffffff', 0.1));
+    expect(shader.uniforms.uWind).toBe(wind);
+    expect(shader.uniforms.faluRimDir).toBe(rimLight.faluRimDir);
+    expect(shader.vertexShader).toContain('uniform float uWind;');
   });
 });
