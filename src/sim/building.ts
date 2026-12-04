@@ -12,6 +12,7 @@ import {
   type Tile,
 } from './map';
 import { rockAt } from './nodes';
+import { levelGround } from './terrain';
 import { lockProblem, noteBuilt } from './unlocks';
 import { RESOURCES, type GameState, type Resources } from './state';
 
@@ -120,6 +121,7 @@ export function addBuilding(
   };
   state.buildings.push(b);
   for (const [cx, cy] of footprint(x, y, b.w, b.h)) tileAt(state.map, cx, cy)!.buildingId = b.id;
+  levelGround(state.map, x, y, b.w, b.h);
   return b;
 }
 

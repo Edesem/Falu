@@ -1,5 +1,5 @@
 import balance from './balance.json';
-import { createRng } from './rng';
+import { generateTerrain } from './terrain';
 import type { Resources, WorkJob } from './state';
 
 export type Terrain = 'meadow' | 'forest' | 'pond' | 'clay';
@@ -15,6 +15,14 @@ export interface GameMap {
   width: number;
   height: number;
   tiles: Tile[];
+  /** Height of every tile corner, row by row ((width + 1) × (height + 1)); maps from older saves have none and are flat. */
+  heights?: number[];
+  /** The lake's water level: its shore sits at this height. */
+  waterLevel?: number;
+  /** How high the hills around the map climb (1 is average). */
+  hills?: number;
+  /** The seed the map grew from, for the noise of the hills around it. */
+  seed?: number;
 }
 
 export type BuildingKind =
@@ -76,22 +84,11 @@ export function tileAt(map: GameMap, x: number, y: number): Tile | undefined {
   return map.tiles[y * map.width + x];
 }
 
+/** A new map from the seed alone: see `terrain.ts` for how the land is laid out. */
 export function generateMap(seed: number): GameMap {
   const M = balance.map;
-  const rng = createRng(seed);
-  const tiles: Tile[] = [];
-  for (let y = 0; y < M.height; y++) {
-    for (let x = 0; x < M.width; x++) {
-      let terrain: Terrain = 'meadow';
-      const dx = (x - M.pond.x) / M.pond.rx;
-      const dy = (y - M.pond.y) / M.pond.ry;
-      if (x <= M.forestEdge && !(x === M.forestEdge && rng() < 0.3)) terrain = 'forest';
-      else if (dx * dx + dy * dy <= 1) terrain = 'pond';
-      else if (x >= M.clay.x && x < M.clay.x + M.clay.w && y >= M.clay.y && y < M.clay.y + M.clay.h) terrain = 'clay';
-      tiles.push({ terrain });
-    }
-  }
-  return { width: M.width, height: M.height, tiles };
+  const { tiles, heights, waterLevel, hills } = generateTerrain(seed, M.width, M.height);
+  return { width: M.width, height: M.height, tiles, heights, waterLevel, hills, seed };
 }
 
 export const NEIGHBOURS: [number, number][] = [

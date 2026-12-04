@@ -19,7 +19,7 @@ describe('sound events from game changes', () => {
     expect(changed((s) => addBuilding(s, 'field', 20, 20))).toEqual(['placed']);
     expect(changed((s) => {
       unlockAll(s);
-      placeStreet(s, 20, 3);
+      placeStreet(s, 24, 17);
     })).toEqual(['placed']);
   });
 
