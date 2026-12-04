@@ -34,7 +34,11 @@ export class GraphicsPrefs {
 
   set(settings: GraphicsSettings): void {
     this.settings = { ...settings };
-    this.storage?.setItem(SETTINGS_KEY, JSON.stringify(this.settings));
+    try {
+      this.storage?.setItem(SETTINGS_KEY, JSON.stringify(this.settings));
+    } catch {
+      // Storage full or blocked: the choice still holds for this visit.
+    }
     for (const l of this.listeners) l();
   }
 

@@ -28,4 +28,13 @@ describe('graphics settings', () => {
     expect(store.data['falu-graphics']).toBe('{"effects":false}');
     expect(heard).toBe(1);
   });
+
+  it('still applies and announces a change the browser refuses to save', () => {
+    const prefs = new GraphicsPrefs({ getItem: () => null, setItem: () => { throw new Error('quota'); } });
+    let heard = 0;
+    prefs.subscribe(() => heard++);
+    prefs.set({ effects: false });
+    expect(prefs.settings.effects).toBe(false);
+    expect(heard).toBe(1);
+  });
 });
