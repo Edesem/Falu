@@ -34,6 +34,7 @@ function play(seed: number, cutters: number, plant: number) {
   const planted: number[] = new Array(10).fill(0);
   let coldDays = 0;
   for (let d = 0; d < 10 * YEAR; d++) {
+    // Villagers drift off jobs over the years, so the crew is topped up daily to exactly the minimum asked for.
     while (s.villagers.filter((v) => v.job === 'woodcutter').length < cutters && !applyCommand(s, { type: 'changeJobCount', job: 'woodcutter', delta: 1 }));
     // A fifth of the year's planting at the start of each season, paid for from the village's own wood.
     if (plant && d % balance.daysPerSeason === 0) planted[Math.floor(d / YEAR)] += plantAround(s, plant / 4);
