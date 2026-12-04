@@ -1,4 +1,5 @@
 import { constructionStage } from '../sim/building';
+import { bearsBerries } from '../sim/nodes';
 import { fullName } from '../sim/names';
 import { ageGroupOf, familyOf, JOBS, type GameState, type Job, type Task } from '../sim/state';
 import { BUILDING_LABELS, CULTURE_LABELS, JOB_LABELS } from './labels';
@@ -85,12 +86,19 @@ export function Inspector() {
     if (!n) return null;
     const name = NODE_LABELS[n.kind];
     const stump = n.kind !== 'stone' && n.amount <= 0;
+    const resting = n.kind === 'bush' && !stump && !bearsBerries(state.day);
     return (
       <section className="panel inspector">
         {close}
         <h2>{stump ? (n.kind === 'tree' ? 'Tree stump' : 'Bare bush') : name}</h2>
         <p>
-          {stump ? 'Nothing left to gather' : `${Math.ceil(n.amount)} ${NODE_YIELD_LABELS[n.kind]} left`}
+          {stump
+            ? n.kind === 'bush'
+              ? 'Picked clean; it fruits again next summer'
+              : 'Nothing left to gather'
+            : resting
+              ? 'No berries now; they ripen in summer'
+              : `${Math.ceil(n.amount)} ${NODE_YIELD_LABELS[n.kind]} left`}
         </p>
         {n.kind === 'stone' && <p>Once used up, this stone is gone for good.</p>}
       </section>

@@ -351,8 +351,14 @@
       "amount": 30
     },
     "bush": {
-      "count": 12,
-      "amount": 8
+      "clusters": 13,
+      "perCluster": [
+        4,
+        6
+      ],
+      "spread": 2,
+      "edgeChance": 0.8,
+      "amount": 11
     }
   },
   "orders": {

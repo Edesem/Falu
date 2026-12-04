@@ -1,4 +1,5 @@
 import balance from './balance.json';
+import { calendarOf } from './calendar';
 import { storageCap } from './building';
 import type { GameMap } from './map';
 import { createRng } from './rng';
@@ -56,15 +57,53 @@ export function generateNodes(map: GameMap, seed: number): GameNode[] {
     }
   }
 
-  for (let b = 0, tries = 0; b < N.bush.count && tries < 500; tries++) {
-    const x = Math.floor(rng() * map.width);
-    const y = Math.floor(rng() * map.height);
-    if (free(x, y)) {
-      add('bush', x, y, N.bush.amount);
-      b++;
+  // Berry bushes grow in thickets, mostly where the meadow meets the forest.
+  const nearForest = (x: number, y: number) => {
+    for (let dy = -2; dy <= 2; dy++)
+      for (let dx = -2; dx <= 2; dx++) {
+        const nx = x + dx;
+        const ny = y + dy;
+        if (nx >= 0 && ny >= 0 && nx < map.width && ny < map.height && map.tiles[ny * map.width + nx].terrain === 'forest')
+          return true;
+      }
+    return false;
+  };
+  const meadow: [number, number][] = [];
+  map.tiles.forEach((_, i) => {
+    const x = i % map.width;
+    const y = Math.floor(i / map.width);
+    if (isOpenMeadow(map, x, y)) meadow.push([x, y]);
+  });
+  const edge = meadow.filter(([x, y]) => nearForest(x, y));
+  for (let c = 0; c < N.bush.clusters; c++) {
+    const pool = edge.length && rng() < N.bush.edgeChance ? edge : meadow;
+    if (!pool.length) break;
+    const [cx, cy] = pool[Math.floor(rng() * pool.length)];
+    const [lo, hi] = N.bush.perCluster;
+    const count = lo + Math.floor(rng() * (hi - lo + 1));
+    for (let k = 0; k < count; k++) {
+      const x = cx + Math.round((rng() * 2 - 1) * N.bush.spread);
+      const y = cy + Math.round((rng() * 2 - 1) * N.bush.spread);
+      if (free(x, y)) add('bush', x, y, N.bush.amount);
     }
   }
   return nodes;
+}
+
+/** Whether bushes carry berries on this day: summer and autumn only. */
+export function bearsBerries(day: number): boolean {
+  const { season } = calendarOf(day);
+  return season === 'summer' || season === 'autumn';
+}
+
+/** Whether there is anything to gather from a node right now. */
+export function gatherable(state: Pick<GameState, 'day'>, n: GameNode): boolean {
+  return n.amount > 0 && (n.kind !== 'bush' || bearsBerries(state.day));
+}
+
+/** Every bush fruits again: run at the start of summer. */
+export function refillBushes(state: Pick<GameState, 'nodes'>): void {
+  for (const n of state.nodes) if (n.kind === 'bush') n.amount = N.bush.amount;
 }
 
 export function stoneAt(state: Pick<GameState, 'nodes'>, x: number, y: number): GameNode | undefined {

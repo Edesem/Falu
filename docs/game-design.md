@@ -76,7 +76,7 @@ The map holds things to gather, each with a finite amount:
 | --- | --- | --- | --- |
 | **Tree** | Wood | Chop it down, then carry logs home | Yes: it becomes a stump. Forests regrow slowly (see Forests) |
 | **Stone** (loose rocks and boulders) | Stone | Break and carry it home | Yes, for good. Once harvested, the stone is gone |
-| **Berry bush** | Food | Pick berries in summer and autumn | Emptied for the year; it fruits again next summer |
+| **Berry bush** | Food | Pick berries in summer and autumn | Emptied for the year; it fruits again at the start of next summer. Bushes grow in thickets, mostly where the meadow meets the forest, and show berries only in season |
 | **Animals** (later) | Food, hides | Hunting | Herds move and recover slowly |
 | **Crops** (later) | Food | Planting and harvesting fields | Replanted every spring |
 
@@ -336,7 +336,7 @@ These are 19th–20th century descriptions and vary by village. Treat this as a 
 ### Open questions
 
 - **Life pace with 2-hour years:** decided for now: children grow up 3 years per year (see Time). Revisit after playtests.
-- **The first winter with only berries:** bushes fruit in summer and autumn, so the first spring is lean. How much starting food does the family get, and does the first winter need hunting or a small garden to be survivable without being trivial?
+- **The first winter with only berries:** bushes fruit in summer and autumn, so the first spring is lean. Playtest setting for now: a picker brings in about 3 food a day, and the map's ~35 bushes (11 berries each) hold roughly 1.7× what a family of three eats from summer to the end of winter, so they can just about fill the winter store with sensible play (spring needs the starting food). How much starting food does the family get, and does the first winter need hunting or a small garden to be survivable without being trivial?
 - **Do quarries run out?** Loose stones are finite for good. Quarry outcrops are proposed as large but finite; if a long game runs out of stone, should new outcrops appear, or stone come only from trade?
 - **Festivals and markets in a one-family start:** the harvest festival needs a musician and the market needs goods to sell. When do they start: from year 1 with smaller asks, or once the village reaches a size?
 - **Era:** Decided: around 1800, no year shown. No serfdom or landlord demands: they would fight the cozy feel and the focus on building. If the middle game needs more goals later, add optional orders from a manor house or market town (for example, deliver 200 wood by autumn for coins and a favour).
@@ -354,7 +354,7 @@ Phase 0: the hands-on rework (Dec 2026)
 - [ ] Slower time: 1-minute days, 30-day seasons, a day you can see (morning, work, dusk, night)
 - [ ] Villager orders: click a villager, then a tree, stone, bush or building site; repeat until it runs out; idle markers
 - [x] Stone as a resource and finite stone nodes on the map
-- [ ] Berry bushes as the early food source
+- [x] Berry bushes as the early food source
 - [ ] The bare start: one house, father, wife and adult son
 - [ ] Learn-by-doing unlocks: woodcutter's hut, quarry, gatherer's hut, then the job board
 
