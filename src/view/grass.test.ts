@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createInitialState } from '../sim/state';
-import { buildGrass, grassMaterial } from './grass';
+import { buildGrass, grassMaterial, GRASS_SWAY } from './grass';
 import { LOOKS } from './looks';
 import { rimLight } from './rimLight';
 import { compile, declaredUniforms } from './shaderTestUtil';
@@ -51,7 +51,7 @@ describe('grass material', () => {
 
   it('compiles its own program, apart from the other swaying plants', () => {
     const plain = grassMaterial('spring').customProgramCacheKey();
-    expect(plain).toContain('grass');
+    expect(plain).toBe(`grass-sway${GRASS_SWAY}`);
   });
 
   it('is what the meadow grass is drawn with', () => {

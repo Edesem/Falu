@@ -165,6 +165,8 @@ export function VillageView() {
     const { width, height } = store.state.map;
     const centre = new THREE.Vector3(width / 2, 0, height / 2);
     const hemi = new THREE.HemisphereLight('#cfe6ff', '#5d6b3a', 1);
+    // The only directional light (the moon borrows it by night): the rim light and grass glow read its shadow
+    // as the last directional light in three's light loop (see rimLight.ts). Keep it the only one.
     const sun = new THREE.DirectionalLight('#fff3dc', 2.6);
     sun.position.set(centre.x - 16, 24, centre.z + 9);
     sun.target.position.copy(centre);

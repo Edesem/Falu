@@ -3,6 +3,7 @@ import { daylight } from './daylight';
 import { AoPass, applyLook, GradeShader, hideFromAo, HazeShader } from './postFx';
 import { lookParams } from './postLook';
 import { swayMaterial } from './crops';
+import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 
 /** Uniform names a GLSL source declares. */
 const declared = (src: string) => [...src.matchAll(/uniform\s+\w+\s+(\w+)\s*;/g)].map((m) => m[1]).sort();
@@ -71,9 +72,16 @@ describe('ambient occlusion pass', () => {
     ao.dispose();
   });
 
-  it('darkens the scene frame in place, so later passes still read the scene depth', () => {
+  it('only computes the occlusion: it draws nothing into the frame and swaps no buffers', () => {
     const ao = new AoPass(scene, camera);
     expect(ao.needsSwap).toBe(false);
+    expect(ao.output).toBe(GTAOPass.OUTPUT.Off);
+    ao.dispose();
+  });
+
+  it('sees double-sided surfaces from behind as well', () => {
+    const ao = new AoPass(scene, camera);
+    expect(ao.normalMaterial.side).toBe(THREE.DoubleSide);
     ao.dispose();
   });
 
@@ -101,15 +109,27 @@ describe('ambient occlusion pass', () => {
   it('takes its strength, reach and thickness from the moment look', () => {
     const ao = new AoPass(scene, camera);
     const p = lookParams('spring', daylight(0.5, 'spring'));
+    const haze = new THREE.ShaderMaterial({ ...HazeShader, uniforms: THREE.UniformsUtils.clone(HazeShader.uniforms) });
     applyLook(
-      { haze: new THREE.ShaderMaterial({ ...HazeShader, uniforms: THREE.UniformsUtils.clone(HazeShader.uniforms) }), grade: new THREE.ShaderMaterial({ ...GradeShader, uniforms: THREE.UniformsUtils.clone(GradeShader.uniforms) }), bloom: { strength: 0, radius: 0, threshold: 0 }, ao },
+      { haze, grade: new THREE.ShaderMaterial({ ...GradeShader, uniforms: THREE.UniformsUtils.clone(GradeShader.uniforms) }), bloom: { strength: 0, radius: 0, threshold: 0 }, ao },
       p,
       { camera, sunDir: [0, 1, 0], sunColor: '#fff', hazeColor: '#fff' },
     );
-    expect(ao.blendIntensity).toBe(p.ao.intensity);
+    expect(haze.uniforms.aoIntensity.value).toBe(p.ao.intensity);
     expect(ao.gtaoMaterial.uniforms.radius.value).toBe(p.ao.radius);
     expect(ao.gtaoMaterial.uniforms.thickness.value).toBe(p.ao.thickness);
     ao.dispose();
+  });
+});
+
+describe('haze pass and the occlusion', () => {
+  it('multiplies the occlusion into the linear scene colour before adding haze', () => {
+    expect(HazeShader.fragmentShader).toContain('col *= mix(1.0, texture2D(tAo, vUv).r, aoIntensity);');
+  });
+
+  it('reads plain white until it is handed an occlusion map, so a missing map never blackens the frame', () => {
+    const t = HazeShader.uniforms.tAo.value as THREE.DataTexture;
+    expect(Array.from(t.image.data as Uint8Array)).toEqual([255, 255, 255, 255]);
   });
 });
 

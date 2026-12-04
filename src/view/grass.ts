@@ -31,6 +31,9 @@ function tuft(): THREE.BufferGeometry {
   });
 }
 
+/** How far the grass bends in the wind (see swayMaterial). */
+export const GRASS_SWAY = 0.35;
+
 const grassMats = new Map<Season, THREE.MeshStandardMaterial>();
 
 /**
@@ -41,7 +44,7 @@ const grassMats = new Map<Season, THREE.MeshStandardMaterial>();
 export function grassMaterial(season: Season): THREE.MeshStandardMaterial {
   let m = grassMats.get(season);
   if (m) return m;
-  const mat = swayMaterial(`grass-${season}`, '#ffffff', 0.35);
+  const mat = swayMaterial(`grass-${season}`, '#ffffff', GRASS_SWAY);
   // The tuft has no vertex colours of its own; the gradient lives in the shader.
   mat.vertexColors = false;
   const { root, tip, glow } = LOOKS[season].grass;
@@ -71,7 +74,7 @@ export function grassMaterial(season: Season): THREE.MeshStandardMaterial {
         }`,
       );
   };
-  mat.customProgramCacheKey = () => 'grass-sway0.35';
+  mat.customProgramCacheKey = () => `grass-sway${GRASS_SWAY}`;
   m = mat;
   grassMats.set(season, m);
   return m;

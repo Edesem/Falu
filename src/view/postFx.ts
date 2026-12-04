@@ -3,7 +3,6 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import type { LookParams } from './postLook';
@@ -23,11 +22,17 @@ void main() {
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`;
 
+/** Plain white, the occlusion map's stand-in until the AO pass provides one: no occlusion. */
+const WHITE = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+WHITE.needsUpdate = true;
+
 export const HazeShader = {
   name: 'FaluHaze',
   uniforms: {
     tDiffuse: { value: null as THREE.Texture | null },
     tDepth: { value: null as THREE.Texture | null },
+    tAo: { value: WHITE as THREE.Texture },
+    aoIntensity: { value: 0 },
     cameraNear: { value: 0.1 },
     cameraFar: { value: 400 },
     projInv: { value: new THREE.Matrix4() },
@@ -45,6 +50,8 @@ export const HazeShader = {
 #include <packing>
 uniform sampler2D tDiffuse;
 uniform sampler2D tDepth;
+uniform sampler2D tAo;
+uniform float aoIntensity;
 uniform float cameraNear;
 uniform float cameraFar;
 uniform mat4 projInv;
@@ -70,6 +77,8 @@ float isSky(vec2 uv) {
 
 void main() {
   vec3 col = texture2D(tDiffuse, vUv).rgb;
+  // Ambient occlusion from the AO pass, on the surfaces before the air in front of them is added.
+  col *= mix(1.0, texture2D(tAo, vUv).r, aoIntensity);
   float depth = texture2D(tDepth, vUv).r;
   float sky = step(0.9999, depth);
 
@@ -149,7 +158,7 @@ export interface LookTargets {
   haze: { uniforms: Uniforms };
   grade: { uniforms: Uniforms };
   bloom: { strength: number; radius: number; threshold: number };
-  ao: { blendIntensity: number; updateGtaoMaterial(p: { radius?: number; thickness?: number }): void };
+  ao: { updateGtaoMaterial(p: { radius?: number; thickness?: number }): void };
 }
 
 export interface LookScene {
@@ -189,7 +198,7 @@ export function applyLook(t: LookTargets, p: LookParams, s: LookScene): void {
   t.bloom.radius = p.bloom.radius;
   t.bloom.threshold = p.bloom.threshold;
 
-  t.ao.blendIntensity = p.ao.intensity;
+  h.aoIntensity.value = p.ao.intensity;
   t.ao.updateGtaoMaterial({ radius: p.ao.radius, thickness: p.ao.thickness });
 }
 
@@ -218,22 +227,23 @@ export function hideFromAo(scene: THREE.Object3D): () => void {
 const AO_SAMPLES = 12;
 
 /**
- * Ground-truth ambient occlusion at half resolution, multiplied straight onto the scene frame. It does not swap
- * buffers, so the haze pass after it still reads the frame the scene (and its depth) was drawn into.
+ * Ground-truth ambient occlusion at half resolution. It only computes the occlusion map (gtaoMap); the haze pass
+ * multiplies it into the frame. Blending it here would mean drawing into the multisampled scene target again
+ * after it has been resolved, which some browsers invalidate. It draws nothing and swaps no buffers, so the
+ * haze pass still reads the frame the scene (and its depth) was drawn into.
  * Being a full-frame multiply, it also shades direct light, and pixels of things hidden from its depth pass
  * (water, smoke, swaying plants) take the occlusion of what lies behind them. Both are slight at the subtle
  * strengths in looks.ts; lookParams eases it off at night so lit windows keep their glow.
  */
 export class AoPass extends GTAOPass {
-  private readonly blendQuad: FullScreenQuad;
-
   constructor(scene: THREE.Scene, camera: THREE.Camera) {
     super(scene, camera, 1, 1);
     this.needsSwap = false;
     // Only compute the AO here; render() blends it in place.
     this.output = GTAOPass.OUTPUT.Off;
     this.updateGtaoMaterial({ samples: AO_SAMPLES });
-    this.blendQuad = new FullScreenQuad(this.blendMaterial);
+    // Roofs, boards and the boat are double-sided: they occlude from behind too.
+    this.normalMaterial.side = THREE.DoubleSide;
   }
 
   override setSize(width: number, height: number): void {
@@ -251,18 +261,9 @@ export class AoPass extends GTAOPass {
       show();
       renderer.shadowMap.autoUpdate = shadows;
     }
-
-    const autoClear = renderer.autoClear;
-    renderer.autoClear = false;
-    this.blendMaterial.uniforms.intensity.value = this.blendIntensity;
-    this.blendMaterial.uniforms.tDiffuse.value = this.gtaoMap;
-    renderer.setRenderTarget(readBuffer);
-    this.blendQuad.render(renderer);
-    renderer.autoClear = autoClear;
   }
 
   override dispose(): void {
-    this.blendQuad.dispose();
     this.blendMaterial.dispose();
     this.gtaoMaterial.dispose();
     super.dispose();
@@ -296,6 +297,8 @@ export class PostFx {
     this.ao = new AoPass(scene, camera);
     this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.3, 0.6, 0.9);
     this.haze = new HazePass();
+    // The occlusion map keeps its texture object across resizes, so it is handed over once.
+    this.haze.uniforms.tAo.value = this.ao.gtaoMap;
     this.grade = new ShaderPass(GradeShader);
     this.composer.addPass(new RenderPass(scene, camera));
     this.composer.addPass(this.ao);
