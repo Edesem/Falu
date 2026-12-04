@@ -1,3 +1,4 @@
+import balance from './balance.json';
 import { addBuilding } from './building';
 import { createFullVillage, type GameState, type Villager } from './state';
 import { dailyProduction, workerOutputMultiplier } from './jobs';
@@ -37,13 +38,13 @@ describe('production per job', () => {
     expect(dailyProduction(atSeason(soloVillage('clayDigger'), 3)).clay ?? 0).toBe(0);
   });
 
-  it('a spinner makes 1 cloth a day, only in winter', () => {
+  it('a spinner makes 1 cloth a day (1.25 by a warm fonó), only in winter', () => {
     const warm = (s: GameState) => {
       addBuilding(s, 'spinningHouse', { x: 30, y: 30, rot: 0 }, { done: true });
       return s;
     };
     expect(dailyProduction(warm(soloVillage('spinner'))).cloth ?? 0).toBe(0);
-    expect(dailyProduction(atSeason(warm(soloVillage('spinner')), 3)).cloth).toBeCloseTo(1);
+    expect(dailyProduction(atSeason(warm(soloVillage('spinner')), 3)).cloth).toBeCloseTo(1 + balance.fono.craftBoost);
   });
 
   it('a musician earns 2 coins and a smith 3 coins a day', () => {
