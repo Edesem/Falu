@@ -12,7 +12,7 @@ import { deaths } from '../sim/life';
 import { UiProvider, useUi } from './uiState';
 import { applyCommand } from '../sim/commands';
 import { JOBS, type WorkJob } from '../sim/state';
-import { JOB_LABELS } from './labels';
+import { JOB_ICONS, JOB_LABELS } from './labels';
 
 function NoticeProbe() {
   return <div data-testid="notice">{useUi().notice ?? ''}</div>;
@@ -94,6 +94,21 @@ describe('FamilyRoster', () => {
     expect(screen.getByText('Szántó', { selector: 'b' })).toBeTruthy();
     expect(screen.getByText(/Ács János/)).toBeTruthy();
     expect(screen.getByText(/Ion Pădurariu/)).toBeTruthy();
+  });
+
+  it('shows each family\'s trade icon next to its colour', () => {
+    renderWith(<FamilyRoster />);
+    const head = screen.getByText('Szántó', { selector: 'b' }).closest('.family-head')!;
+    const icons = head.querySelectorAll('.trade-icon');
+    expect(icons.length).toBe(1);
+    expect(icons[0].textContent).toBe(JOB_ICONS.farmer);
+    expect(icons[0].getAttribute('title')).toBe('Farmer');
+  });
+
+  it('every job has its own icon', () => {
+    const icons = Object.values(JOB_ICONS);
+    expect(Object.keys(JOB_ICONS).sort()).toEqual(Object.keys(JOB_LABELS).sort());
+    expect(new Set(icons).size).toBe(icons.length);
   });
 
   it('a family whose line ended is not said to have moved away', () => {

@@ -2,7 +2,7 @@ import { calendarOf } from '../sim/calendar';
 import { fullName } from '../sim/names';
 import { ageGroupOf } from '../sim/state';
 import { familyMood } from '../sim/winter';
-import { CULTURE_LABELS, JOB_LABELS } from './labels';
+import { CULTURE_LABELS, JOB_ICONS, JOB_LABELS } from './labels';
 import { useGame } from './useGame';
 
 function seasonsBetween(a: number, b: number) {
@@ -19,6 +19,11 @@ export function FamilyRoster() {
         const head = (
           <div className="family-head">
             <span className="swatch" style={{ background: f.color }} />
+            {f.trade.map((t) => (
+              <span key={t} className="trade-icon" title={JOB_LABELS[t]}>
+                {JOB_ICONS[t]}
+              </span>
+            ))}
             <b>{f.surname}</b> · {CULTURE_LABELS[f.culture]} · {f.trade.map((t) => JOB_LABELS[t]).join(' & ')}
           </div>
         );
