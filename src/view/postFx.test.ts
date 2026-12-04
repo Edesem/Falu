@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { daylight } from './daylight';
-import { applyLook, GradeShader, HazeShader } from './postFx';
+import { AoPass, applyLook, GradeShader, HazeShader } from './postFx';
 import { lookParams } from './postLook';
 
 /** Uniform names a GLSL source declares. */
@@ -21,12 +21,13 @@ describe('applyLook', () => {
   camera.lookAt(0, 0, 0);
   camera.updateMatrixWorld();
   const bloom = { strength: 0, radius: 0, threshold: 0 };
+  const ao = new AoPass(new THREE.Scene(), camera);
 
   it('writes the grade, haze and bloom settings for the moment into the passes', () => {
     const haze = make(HazeShader);
     const grade = make(GradeShader);
     const p = lookParams('autumn', daylight(0.5, 'autumn'));
-    applyLook({ haze, grade, bloom }, p, { camera, sunDir: [0, 1, 0], sunColor: '#ffd9a8', hazeColor: '#e3d6c2' });
+    applyLook({ haze, grade, bloom, ao }, p, { camera, sunDir: [0, 1, 0], sunColor: '#ffd9a8', hazeColor: '#e3d6c2' });
     expect(grade.uniforms.saturation.value).toBe(p.grade.saturation);
     expect(grade.uniforms.highlight.value.toArray()).toEqual(p.grade.highlight);
     expect(haze.uniforms.density.value).toBe(p.haze.density);
@@ -40,7 +41,7 @@ describe('applyLook', () => {
     camera.position.set(0, 0, 0);
     camera.lookAt(0, 0, -1);
     camera.updateMatrixWorld();
-    applyLook({ haze, grade, bloom }, lookParams('summer', daylight(0.5, 'summer')), { camera, sunDir: [0, 0, -1], sunColor: '#fff', hazeColor: '#fff' });
+    applyLook({ haze, grade, bloom, ao }, lookParams('summer', daylight(0.5, 'summer')), { camera, sunDir: [0, 0, -1], sunColor: '#fff', hazeColor: '#fff' });
     const v = haze.uniforms.sunView.value as THREE.Vector3;
     expect(v.z).toBeCloseTo(-1);
     expect(haze.uniforms.sunWeight.value).toBeCloseTo(1);
@@ -53,7 +54,39 @@ describe('applyLook', () => {
     cam.lookAt(0, 0, -1);
     cam.updateMatrixWorld();
     cam.lookAt(1, 0, 0); // turned to face +x, matrices not yet updated
-    applyLook({ haze, grade, bloom }, lookParams('summer', daylight(0.5, 'summer')), { camera: cam, sunDir: [1, 0, 0], sunColor: '#fff', hazeColor: '#fff' });
+    applyLook({ haze, grade, bloom, ao }, lookParams('summer', daylight(0.5, 'summer')), { camera: cam, sunDir: [1, 0, 0], sunColor: '#fff', hazeColor: '#fff' });
     expect((haze.uniforms.sunView.value as THREE.Vector3).z).toBeCloseTo(-1);
+  });
+});
+
+describe('ambient occlusion pass', () => {
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 400);
+
+  it('works at half resolution to keep its cost down', () => {
+    const ao = new AoPass(scene, camera);
+    ao.setSize(800, 601);
+    expect([ao.width, ao.height]).toEqual([400, 301]);
+    ao.dispose();
+  });
+
+  it('darkens the scene frame in place, so later passes still read the scene depth', () => {
+    const ao = new AoPass(scene, camera);
+    expect(ao.needsSwap).toBe(false);
+    ao.dispose();
+  });
+
+  it('takes its strength, reach and thickness from the moment look', () => {
+    const ao = new AoPass(scene, camera);
+    const p = lookParams('spring', daylight(0.5, 'spring'));
+    applyLook(
+      { haze: new THREE.ShaderMaterial({ ...HazeShader, uniforms: THREE.UniformsUtils.clone(HazeShader.uniforms) }), grade: new THREE.ShaderMaterial({ ...GradeShader, uniforms: THREE.UniformsUtils.clone(GradeShader.uniforms) }), bloom: { strength: 0, radius: 0, threshold: 0 }, ao },
+      p,
+      { camera, sunDir: [0, 1, 0], sunColor: '#fff', hazeColor: '#fff' },
+    );
+    expect(ao.blendIntensity).toBe(p.ao.intensity);
+    expect(ao.gtaoMaterial.uniforms.radius.value).toBe(p.ao.radius);
+    expect(ao.gtaoMaterial.uniforms.thickness.value).toBe(p.ao.thickness);
+    ao.dispose();
   });
 });

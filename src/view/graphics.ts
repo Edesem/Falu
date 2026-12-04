@@ -2,7 +2,7 @@ import type { KeyValueStorage } from '../sim/store';
 
 /** Player's graphics choices, kept in the browser like the audio settings. */
 export interface GraphicsSettings {
-  /** Bloom, sun haze and the colour grade. Off renders the scene directly, for slower machines. */
+  /** Ambient occlusion, bloom, sun haze and the colour grade. Off renders the scene directly, for slower machines. */
   effects: boolean;
 }
 

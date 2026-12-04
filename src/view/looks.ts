@@ -31,6 +31,8 @@ export interface SeasonLook {
   bloom: { strength: number; radius: number; threshold: number };
   /** Strength of the sunlit rim on edges with the sun behind them (see rimLight.ts). */
   rim: number;
+  /** Ambient occlusion: reach in world units, how thick surfaces count as, and blend strength (0 none, 1 full). */
+  ao: { radius: number; thickness: number; intensity: number };
 }
 
 export const LOOKS: Record<Season, SeasonLook> = {
@@ -44,6 +46,7 @@ export const LOOKS: Record<Season, SeasonLook> = {
     haze: { density: 0.012, sunGlow: 0.55, rays: 0.25 },
     bloom: { strength: 0.28, radius: 0.55, threshold: 0.9 },
     rim: 0.55,
+    ao: { radius: 0.5, thickness: 1, intensity: 0.7 },
   },
   summer: {
     meadow: '#a0ad5c', meadowDark: '#829248', meadowDry: '#bdb469', forestFloor: '#56663a', clay: '#c19256', street: '#b89d78',
@@ -55,6 +58,7 @@ export const LOOKS: Record<Season, SeasonLook> = {
     haze: { density: 0.014, sunGlow: 0.7, rays: 0.3 },
     bloom: { strength: 0.32, radius: 0.6, threshold: 0.88 },
     rim: 0.6,
+    ao: { radius: 0.5, thickness: 1, intensity: 0.72 },
   },
   autumn: {
     meadow: '#a6a862', meadowDark: '#8c9050', meadowDry: '#b8a66a', forestFloor: '#7a5e38', clay: '#b4834f', street: '#a89070',
@@ -66,6 +70,7 @@ export const LOOKS: Record<Season, SeasonLook> = {
     haze: { density: 0.017, sunGlow: 0.8, rays: 0.35 },
     bloom: { strength: 0.3, radius: 0.6, threshold: 0.88 },
     rim: 0.7,
+    ao: { radius: 0.5, thickness: 1, intensity: 0.75 },
   },
   winter: {
     meadow: '#eef3f6', meadowDark: '#d4dfe7', meadowDry: '#e4eaee', forestFloor: '#dfe6ea', clay: '#e7e2dc', street: '#b8b0a6',
@@ -77,5 +82,6 @@ export const LOOKS: Record<Season, SeasonLook> = {
     haze: { density: 0.02, sunGlow: 0.45, rays: 0.2 },
     bloom: { strength: 0.22, radius: 0.5, threshold: 0.95 },
     rim: 0.45,
+    ao: { radius: 0.55, thickness: 1, intensity: 0.6 },
   },
 };

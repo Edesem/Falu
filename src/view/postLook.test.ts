@@ -67,3 +67,18 @@ describe('sunOnScreen', () => {
     expect(side.weight).toBeLessThan(1);
   });
 });
+
+describe('ambient occlusion look', () => {
+  it('is subtle in every season: it grounds things without blackening them', () => {
+    for (const look of Object.values(LOOKS)) {
+      expect(look.ao.intensity).toBeGreaterThan(0);
+      expect(look.ao.intensity).toBeLessThan(1);
+      expect(look.ao.radius).toBeGreaterThan(0);
+    }
+  });
+
+  it('passes the season ambient occlusion through for every moment', () => {
+    const p = lookParams('winter', daylight(0, 'winter'));
+    expect(p.ao).toEqual(LOOKS.winter.ao);
+  });
+});

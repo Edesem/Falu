@@ -1,15 +1,17 @@
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import type { LookParams } from './postLook';
 import { sunOnScreen } from './postLook';
 
 /*
- * The screen look, in four passes after the scene is drawn:
- *   bloom (HDR glow on the brightest parts) → haze (aerial depth, glow and shafts towards the sun)
+ * The screen look, in five passes after the scene is drawn:
+ *   ambient occlusion (contact shade where things meet the ground and each other) → bloom (HDR glow on the brightest parts) → haze (aerial depth, glow and shafts towards the sun)
  *   → output (ACES tone mapping, sRGB) → grade (warm highlights, violet shadows, saturation, vignette).
  * Haze works on linear light and needs depth; the grade works on display colours, so it comes last.
  */
@@ -147,6 +149,7 @@ export interface LookTargets {
   haze: { uniforms: Uniforms };
   grade: { uniforms: Uniforms };
   bloom: { strength: number; radius: number; threshold: number };
+  ao: { blendIntensity: number; updateGtaoMaterial(p: { radius?: number; thickness?: number }): void };
 }
 
 export interface LookScene {
@@ -185,6 +188,55 @@ export function applyLook(t: LookTargets, p: LookParams, s: LookScene): void {
   t.bloom.strength = p.bloom.strength;
   t.bloom.radius = p.bloom.radius;
   t.bloom.threshold = p.bloom.threshold;
+
+  t.ao.blendIntensity = p.ao.intensity;
+  t.ao.updateGtaoMaterial({ radius: p.ao.radius, thickness: p.ao.thickness });
+}
+
+/** AO samples per pixel: fewer than three's default of 16, since the denoise pass smooths it anyway. */
+const AO_SAMPLES = 12;
+
+/**
+ * Ground-truth ambient occlusion at half resolution, multiplied straight onto the scene frame. It does not swap
+ * buffers, so the haze pass after it still reads the frame the scene (and its depth) was drawn into.
+ */
+export class AoPass extends GTAOPass {
+  private readonly blendQuad: FullScreenQuad;
+
+  constructor(scene: THREE.Scene, camera: THREE.Camera) {
+    super(scene, camera, 1, 1);
+    this.needsSwap = false;
+    // Only compute the AO here; render() blends it in place.
+    this.output = GTAOPass.OUTPUT.Off;
+    this.updateGtaoMaterial({ samples: AO_SAMPLES });
+    this.blendQuad = new FullScreenQuad(this.blendMaterial);
+  }
+
+  override setSize(width: number, height: number): void {
+    super.setSize(Math.max(1, Math.ceil(width / 2)), Math.max(1, Math.ceil(height / 2)));
+  }
+
+  override render(renderer: THREE.WebGLRenderer, writeBuffer: THREE.WebGLRenderTarget, readBuffer: THREE.WebGLRenderTarget, deltaTime: number, maskActive: boolean): void {
+    // The scene pass has already drawn this frame's shadow maps; the normal pass must not draw them again.
+    const shadows = renderer.shadowMap.autoUpdate;
+    renderer.shadowMap.autoUpdate = false;
+    super.render(renderer, writeBuffer, readBuffer, deltaTime, maskActive);
+    renderer.shadowMap.autoUpdate = shadows;
+
+    const autoClear = renderer.autoClear;
+    renderer.autoClear = false;
+    this.blendMaterial.uniforms.intensity.value = this.blendIntensity;
+    this.blendMaterial.uniforms.tDiffuse.value = this.gtaoMap;
+    renderer.setRenderTarget(readBuffer);
+    this.blendQuad.render(renderer);
+    renderer.autoClear = autoClear;
+  }
+
+  override dispose(): void {
+    this.blendQuad.dispose();
+    this.blendMaterial.dispose();
+    super.dispose();
+  }
 }
 
 /** Hands the haze pass the depth of the frame the scene was just drawn into. */
@@ -201,6 +253,7 @@ class HazePass extends ShaderPass {
 /** The scene drawn through bloom, haze, tone mapping and the grade. */
 export class PostFx {
   readonly composer: EffectComposer;
+  private readonly ao: AoPass;
   private readonly bloom: UnrealBloomPass;
   private readonly haze: HazePass;
   private readonly grade: ShaderPass;
@@ -210,10 +263,12 @@ export class PostFx {
     const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
     target.depthTexture = new THREE.DepthTexture(1, 1);
     this.composer = new EffectComposer(renderer, target);
+    this.ao = new AoPass(scene, camera);
     this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.3, 0.6, 0.9);
     this.haze = new HazePass();
     this.grade = new ShaderPass(GradeShader);
     this.composer.addPass(new RenderPass(scene, camera));
+    this.composer.addPass(this.ao);
     this.composer.addPass(this.bloom);
     this.composer.addPass(this.haze);
     this.composer.addPass(new OutputPass());
@@ -226,7 +281,7 @@ export class PostFx {
   }
 
   update(p: LookParams, s: LookScene): void {
-    applyLook({ haze: this.haze, grade: this.grade, bloom: this.bloom }, p, s);
+    applyLook({ haze: this.haze, grade: this.grade, bloom: this.bloom, ao: this.ao }, p, s);
   }
 
   render(): void {
