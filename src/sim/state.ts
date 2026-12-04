@@ -38,6 +38,8 @@ export interface Family {
   waitingSinceDay?: number;
   /** Set when the family's last member died or married out (leftOnDay is set too). */
   lineEnded?: boolean;
+  /** Set when the family left a house of its own behind (false/unset: it never had one). */
+  leftHouse?: boolean;
   /** Set once a season summary has told of the family leaving or its line ending. */
   departureTold?: boolean;
 }

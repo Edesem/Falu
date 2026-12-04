@@ -92,6 +92,7 @@ export function familyMood(state: GameState, f: Family): { mood: Mood; reasons: 
 export function leave(state: GameState, f: Family, text?: string): void {
   const { year, season } = calendarOf(state.day);
   f.leftOnDay = state.day;
+  f.leftHouse = state.buildings.some((b) => b.familyId === f.id);
   f.waitingSinceDay = undefined;
   state.villagers = state.villagers.filter((v) => v.familyId !== f.id);
   state.decisions = state.decisions.filter((d) => state.villagers.some((v) => v.id === d.villagerId));

@@ -46,9 +46,11 @@ function familyStory(state: GameState): string {
   );
   for (const f of fams) if (f.leftOnDay !== undefined) f.departureTold = true;
   if (leavers.length) {
-    const told = leavers.map((f) =>
-      f.lineEnded ? `${capitalise(familyName(f))} line has ended.` : `${capitalise(familyName(f))}’s house stands empty now.`,
-    );
+    const told = leavers.map((f) => {
+      const name = capitalise(familyName(f));
+      if (f.lineEnded) return `${name} line has ended.`;
+      return f.leftHouse ? `${name}’s house stands empty now.` : `${name} moved on.`;
+    });
     return `${told.join(' ')} The neighbours still talk about them.`;
   }
   const active = activeFamilies(state);
