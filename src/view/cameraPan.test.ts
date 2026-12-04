@@ -1,4 +1,5 @@
-import { HeldKeys, isClick, mouseButtonsFor, panStep, selectsOnRelease } from './cameraPan';
+import { createInitialState } from '../sim/state';
+import { HeldKeys, isClick, mouseButtonsFor, panStep, selectsOnRelease, startTarget } from './cameraPan';
 
 const key = (type: 'keydown' | 'keyup', code: string, init: Partial<KeyboardEvent> = {}) =>
   ({ type, code, ctrlKey: false, metaKey: false, altKey: false, target: null, preventDefault() {}, ...init }) as KeyboardEvent;
@@ -98,5 +99,21 @@ describe('camera panning', () => {
   it('ignores key events without a code, such as those Chrome autofill sends', () => {
     const held = new HeldKeys();
     expect(() => held.handle({ type: 'keydown' } as KeyboardEvent)).not.toThrow();
+  });
+});
+
+describe('where the camera first looks', () => {
+  it('looks at the family’s house, wherever the village lies', () => {
+    for (const seed of [1, 2, 3]) {
+      const s = createInitialState(seed);
+      const h = s.buildings.find((b) => b.kind === 'house')!;
+      expect(startTarget(s)).toEqual({ x: h.x + 0.5, z: h.y + 0.5 });
+    }
+  });
+
+  it('looks at the middle of the map when no house stands', () => {
+    const s = createInitialState(1);
+    s.buildings = [];
+    expect(startTarget(s)).toEqual({ x: s.map.width / 2, z: s.map.height / 2 });
   });
 });

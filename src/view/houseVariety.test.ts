@@ -33,4 +33,9 @@ describe('house variety', () => {
       expect(n).toBeLessThan(55);
     }
   });
+
+  it('differs for the same house id on different maps, so the first house is not the same every game', () => {
+    const keys = new Set(Array.from({ length: 12 }, (_, seed) => JSON.stringify(houseVariety(5, seed + 1))));
+    expect(keys.size).toBeGreaterThan(8);
+  });
 });

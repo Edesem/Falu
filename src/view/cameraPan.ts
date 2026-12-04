@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { GameState } from '../sim/state';
 import { isGameKey } from '../ui/useKeyboardControls';
 
 /** Keys that pan the camera, as [forward, right] steps relative to where the camera looks. */
@@ -98,4 +99,10 @@ export function selectsOnRelease(
   toolInHand: boolean,
 ): boolean {
   return button === 0 && !!down && !toolInHand && isClick(down, up);
+}
+
+/** Where the camera first looks: the family's house, wherever the village lies, or the middle of the map. */
+export function startTarget(s: Pick<GameState, 'buildings' | 'map'>): Ground {
+  const home = s.buildings.find((b) => b.kind === 'house');
+  return home ? { x: home.x + 0.5, z: home.y + 0.5 } : { x: s.map.width / 2, z: s.map.height / 2 };
 }

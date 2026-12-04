@@ -8,7 +8,7 @@ import { calendarOf, type Season } from '../sim/calendar';
 import { BUILDING_SPECS } from '../sim/map';
 import type { GameState } from '../sim/state';
 import { useUi, type Tool } from '../ui/uiState';
-import { HeldKeys, mouseButtonsFor, panStep, selectsOnRelease } from './cameraPan';
+import { HeldKeys, mouseButtonsFor, panStep, selectsOnRelease, startTarget } from './cameraPan';
 import { shouldPaint, type Tile } from './painting';
 import { useGame } from '../ui/useGame';
 import { villagerPosition } from './positions';
@@ -229,9 +229,11 @@ export function VillageView() {
     }
 
     const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 400);
-    camera.position.set(centre.x - 2, 12, centre.z + 15);
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.copy(centre);
+    // Open on the family's house, wherever the village lies.
+    const look0 = startTarget(store.state);
+    controls.target.set(look0.x, terrainHeight(store.state.map, look0.x, look0.z), look0.z);
+    camera.position.set(look0.x - 2, controls.target.y + 12, look0.z + 15);
     controls.minDistance = 4;
     controls.maxDistance = 45;
     controls.maxPolarAngle = 1.35;
