@@ -3,9 +3,10 @@ import start from './start.json';
 import { addBuilding, markPlot, placeStreet } from './building';
 import { sexOf } from './names';
 import { createRng } from './rng';
+import { generateNodes, type GameNode } from './nodes';
 import { generateMap, type Building, type GameMap, type Plot } from './map';
 
-export const RESOURCES = ['food', 'wood', 'reed', 'clay', 'coins', 'cloth'] as const;
+export const RESOURCES = ['food', 'wood', 'reed', 'clay', 'stone', 'coins', 'cloth'] as const;
 export type Resource = (typeof RESOURCES)[number];
 export type Resources = Record<Resource, number>;
 
@@ -75,6 +76,7 @@ export interface SeasonSummary {
   season: string;
   food: number;
   wood: number;
+  stone: number;
   people: number;
   peopleChange: number;
   next: string;
@@ -119,6 +121,8 @@ export interface GameState {
   map: GameMap;
   plots: Plot[];
   buildings: Building[];
+  /** Finite trees, stones and bushes to gather from. */
+  nodes: GameNode[];
   nextId: number;
   rngSeed: number;
   log: LogEntry[];
@@ -157,6 +161,7 @@ export function createInitialState(seed = 1, villageName = start.defaultVillageN
     map: generateMap(seed),
     plots: [],
     buildings: [],
+    nodes: [],
     nextId: 1,
     rngSeed: seed,
     log: [],
@@ -192,6 +197,7 @@ export function createInitialState(seed = 1, villageName = start.defaultVillageN
   }
   for (const f of state.families) marryFoundingCouple(state, f.id);
   layOutStartingVillage(state);
+  state.nodes = generateNodes(state.map, seed);
   state.seasonStartPeople = state.villagers.length;
   return state;
 }

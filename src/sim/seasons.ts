@@ -99,6 +99,7 @@ export function startSeason(state: GameState): void {
     season,
     food: state.resources.food,
     wood: state.resources.wood,
+    stone: state.resources.stone,
     people: state.villagers.length,
     peopleChange: state.villagers.length - state.seasonStartPeople,
     next: whatsNext(state),

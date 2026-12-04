@@ -31,6 +31,7 @@ export const RESOURCE_LABELS: Record<Resource, string> = {
   wood: 'Wood',
   reed: 'Reed',
   clay: 'Clay',
+  stone: 'Stone',
   coins: 'Coins',
   cloth: 'Cloth',
 };

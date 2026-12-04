@@ -1,9 +1,10 @@
 import balance from './balance.json';
 import start from './start.json';
+import { generateNodes } from './nodes';
 import { activeFamilies, marryFoundingCouple, villageLocation, type GameState } from './state';
 
 const FORMAT = 'falu-save';
-const VERSION = 2;
+const VERSION = 3;
 
 export function serialize(state: GameState): string {
   return JSON.stringify({ format: FORMAT, version: VERSION, state });
@@ -12,7 +13,7 @@ export function serialize(state: GameState): string {
 export function deserialize(json: string): GameState {
   const data = JSON.parse(json);
   if (data?.format !== FORMAT || !data.state) throw new Error('This is not a Falu save');
-  if (data.version !== 1 && data.version !== VERSION) throw new Error(`Unsupported save version ${data.version}`);
+  if (data.version !== 1 && data.version !== 2 && data.version !== VERSION) throw new Error(`Unsupported save version ${data.version}`);
   const state = data.state as GameState;
   // Saves from before villages had names.
   state.villageName ??= start.defaultVillageName;
@@ -23,6 +24,11 @@ export function deserialize(json: string): GameState {
     const seasonStart = state.day - (state.day % balance.daysPerSeason);
     for (const f of state.families) if (f.leftOnDay !== undefined && f.leftOnDay < seasonStart) f.departureTold = true;
     for (const f of activeFamilies(state)) marryFoundingCouple(state, f.id);
+  }
+  // Version 2 saves come from before stone and gatherable nodes: lay them out from the seed.
+  if (data.version < 3) {
+    state.resources.stone ??= 0;
+    state.nodes = generateNodes(state.map, state.rngSeed);
   }
   return state;
 }
