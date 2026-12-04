@@ -1,13 +1,12 @@
 import { useState } from 'react';
 import { canAfford, freeSpots } from '../sim/building';
 import { effectiveBuildingCost } from '../sim/cultures';
-import { BUILDING_KINDS, DEFAULT_HOUSE, type HouseOptions } from '../sim/map';
+import { BUILDING_KINDS, DEFAULT_HOUSE, SHUTTER_COLOURS, type HouseOptions } from '../sim/map';
 import { RULES, isUnlocked, ruleProgress, type Unlockable } from '../sim/unlocks';
 import { BUILDING_LABELS, fmtCost } from './labels';
 import { useUi } from './uiState';
 import { useGame } from './useGame';
 
-const SHUTTERS = ['#3b6ea5', '#2f7d4f', '#a83a32', '#6b4f2a'];
 
 export function BuildMenu() {
   const { state } = useGame();
@@ -88,7 +87,7 @@ export function BuildMenu() {
           <input type="checkbox" checked={house.porch} onChange={(e) => setHouse({ ...house, porch: e.target.checked })} /> Porch
         </label>
         <span className="shutters">
-          {SHUTTERS.map((c) => (
+          {SHUTTER_COLOURS.map((c) => (
             <button
               key={c}
               aria-label={`Shutters ${c}`}

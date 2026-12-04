@@ -1,5 +1,6 @@
 import balance from './balance.json';
 import { generateTerrain } from './terrain';
+import type { Rect } from './villagePlan';
 import type { Resources, WorkJob } from './state';
 
 export type Terrain = 'meadow' | 'forest' | 'pond' | 'clay';
@@ -23,6 +24,8 @@ export interface GameMap {
   hills?: number;
   /** The seed the map grew from, for the noise of the hills around it. */
   seed?: number;
+  /** The level, open ground the starting village sits in; older saves have the old fixed one from balance.json. */
+  clearing?: Rect;
 }
 
 export type BuildingKind =
@@ -57,6 +60,9 @@ export interface HouseOptions {
   porch: boolean;
   shutters: string;
 }
+/** The shutter colours a house can be painted. */
+export const SHUTTER_COLOURS = ['#3b6ea5', '#2f7d4f', '#a83a32', '#6b4f2a'];
+
 export const DEFAULT_HOUSE: HouseOptions = { size: 'small', roof: 'thatch', porch: false, shutters: '#3b6ea5' };
 
 export interface Building {
@@ -84,11 +90,11 @@ export function tileAt(map: GameMap, x: number, y: number): Tile | undefined {
   return map.tiles[y * map.width + x];
 }
 
-/** A new map from the seed alone: see `terrain.ts` for how the land is laid out. */
-export function generateMap(seed: number): GameMap {
+/** A new map from the seed alone, around the given village clearing: see `terrain.ts` for how the land is laid out. */
+export function generateMap(seed: number, clearing: Rect = balance.map.clearing): GameMap {
   const M = balance.map;
-  const { tiles, heights, waterLevel, hills } = generateTerrain(seed, M.width, M.height);
-  return { width: M.width, height: M.height, tiles, heights, waterLevel, hills, seed };
+  const { tiles, heights, waterLevel, hills } = generateTerrain(seed, M.width, M.height, clearing);
+  return { width: M.width, height: M.height, tiles, heights, waterLevel, hills, seed, clearing: { ...clearing } };
 }
 
 export const NEIGHBOURS: [number, number][] = [

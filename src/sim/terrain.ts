@@ -2,6 +2,7 @@ import balance from './balance.json';
 import { createPerlin, fractalNoise } from './perlin';
 import { createRng } from './rng';
 import type { GameMap, Terrain, Tile } from './map';
+import type { Rect } from './villagePlan';
 
 /**
  * World generation from a game's seed, all driven by Perlin noise:
@@ -26,15 +27,19 @@ const smoothstep = (t: number) => {
 /** Rounded to keep saves small; `+ 0` turns -0 into 0 so a save loads back equal. */
 const round3 = (v: number) => Math.round(v * 1000) / 1000 + 0;
 
+/** The map's village clearing; maps from older saves have the old fixed one. */
+function clearingOf(map: Pick<GameMap, 'clearing'>): Rect {
+  return map.clearing ?? M.clearing;
+}
+
 /** Whether a tile lies in the village clearing, which always stays open, level meadow. */
-export function inClearing(x: number, y: number): boolean {
-  const C = M.clearing;
+export function inClearing(map: Pick<GameMap, 'clearing'>, x: number, y: number): boolean {
+  const C = clearingOf(map);
   return x >= C.x && y >= C.y && x < C.x + C.w && y < C.y + C.h;
 }
 
-/** Distance from a point to the village clearing's rectangle (0 inside). */
-function clearingDistance(x: number, y: number): number {
-  const C = M.clearing;
+/** Distance from a point to a clearing's rectangle (0 inside). */
+function clearingDistance(C: Rect, x: number, y: number): number {
   const dx = Math.max(0, C.x - x, x - (C.x + C.w));
   const dy = Math.max(0, C.y - y, y - (C.y + C.h));
   return Math.hypot(dx, dy);
@@ -206,8 +211,9 @@ export interface GeneratedTerrain {
   hills: number;
 }
 
-/** Lays out the map's land from the seed alone. */
-export function generateTerrain(seed: number, W: number, H: number): GeneratedTerrain {
+/** Lays out the map's land from the seed alone, around a village clearing that stays open and level. */
+export function generateTerrain(seed: number, W: number, H: number, clearing: Rect = M.clearing): GeneratedTerrain {
+  const C = clearing;
   const rng = createRng(seed);
   const terrain: Terrain[] = new Array(W * H).fill('meadow');
   const at = (x: number, y: number) => terrain[y * W + x];
@@ -217,12 +223,12 @@ export function generateTerrain(seed: number, W: number, H: number): GeneratedTe
   const rise = within(M.terrain.rise, rng());
   const VW = W + 1;
   const heights: number[] = [];
-  const clearingLevel = fractalNoise(heightNoise, (M.clearing.x + M.clearing.w / 2) * M.terrain.scale, (M.clearing.y + M.clearing.h / 2) * M.terrain.scale) * rise;
+  const clearingLevel = fractalNoise(heightNoise, (C.x + C.w / 2) * M.terrain.scale, (C.y + C.h / 2) * M.terrain.scale) * rise;
   for (let y = 0; y <= H; y++)
     for (let x = 0; x <= W; x++) {
       const raw = fractalNoise(heightNoise, x * M.terrain.scale, y * M.terrain.scale, 4) * rise;
       // The village sits on a level floor that blends into the slopes around it.
-      const t = smoothstep(clearingDistance(x, y) / M.terrain.clearingBlend);
+      const t = smoothstep(clearingDistance(C, x, y) / M.terrain.clearingBlend);
       heights.push(round3(lerp(clearingLevel, raw, t)));
     }
   const cornerMean = (cells: [number, number][]) => {
@@ -232,7 +238,7 @@ export function generateTerrain(seed: number, W: number, H: number): GeneratedTe
   };
 
   // The lake: somewhere off the village clearing, preferring low ground, in a ragged shape.
-  const clearingGap = (x: number, y: number) => clearingDistance(x + 0.5, y + 0.5) < 1.5;
+  const clearingGap = (x: number, y: number) => clearingDistance(C, x + 0.5, y + 0.5) < 1.5;
   const pond = placeBlob(rng, W, H, M.pond, createPerlin(seed ^ 0x90d), clearingGap, {
     margin: 1,
     minTiles: M.pond.minTiles,
@@ -265,7 +271,7 @@ export function generateTerrain(seed: number, W: number, H: number): GeneratedTe
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) {
       const i = y * W + x;
-      if (at(x, y) !== 'meadow' || inClearing(x, y) || shore.has(i) || clayRim.has(i)) continue;
+      if (at(x, y) !== 'meadow' || inClearing({ clearing: C }, x, y) || shore.has(i) || clayRim.has(i)) continue;
       const edge = 1 - Math.min(x + 0.5, W - x - 0.5, y + 0.5, H - y - 0.5) / (Math.min(W, H) / 2);
       eligible.push({ i, v: fractalNoise(forestNoise, x * F.scale, y * F.scale, 3) + edge * F.edgeBias });
     }

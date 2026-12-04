@@ -6,6 +6,7 @@ import { createRng } from './rng';
 import { generateNodes, type GameNode, type NodeKind } from './nodes';
 import { generateMap, type Building, type BuildingKind, type GameMap, type Plot } from './map';
 import { unlockPresent, type Unlockable } from './unlocks';
+import { planVillage, type VillagePlan } from './villagePlan';
 
 export const RESOURCES = ['food', 'wood', 'reed', 'clay', 'stone', 'coins', 'cloth'] as const;
 export type Resource = (typeof RESOURCES)[number];
@@ -186,6 +187,8 @@ export function createInitialState(
   kind: 'bare' | 'village' = 'bare',
 ): GameState {
   const setup = kind === 'village' ? start.village : start;
+  // A new game plans its village from the seed; the test village keeps its old fixed layout.
+  const plan = kind === 'bare' ? planVillage(seed, balance.map.width, balance.map.height) : undefined;
   const families = kind === 'village' ? setup.families : [setup.families[(Math.abs(seed) + setup.families.length - 1) % setup.families.length]];
   const state: GameState = {
     villageName,
@@ -194,7 +197,7 @@ export function createInitialState(
     resources: { ...setup.resources },
     families: [],
     villagers: [],
-    map: generateMap(seed),
+    map: generateMap(seed, plan?.clearing),
     plots: [],
     buildings: [],
     nodes: [],
@@ -235,8 +238,10 @@ export function createInitialState(
     }
   }
   for (const f of state.families) marryFoundingCouple(state, f.id);
-  layOutStartingVillage(state, setup.layout);
-  state.nodes = generateNodes(state.map, seed);
+  if (plan) layOutPlannedVillage(state, plan);
+  else layOutStartingVillage(state, start.village.layout);
+  const home = state.buildings.find((b) => b.kind === 'house');
+  state.nodes = generateNodes(state.map, seed, home && [home.x, home.y]);
   unlockPresent(state);
   state.seasonStartPeople = state.villagers.length;
   return state;
@@ -258,9 +263,17 @@ export function marryFoundingCouple(state: GameState, familyId: number): void {
 interface StartLayout {
   street: { y: number; fromX: number; toX: number };
   firstPlotX: number;
-  emptyPlots?: number;
   fields: number[][];
   woodcutterHut: number[] | null;
+}
+
+/** Lays out a new game's planned village: its street, the family's plot and house, and the empty plots. */
+function layOutPlannedVillage(state: GameState, plan: VillagePlan): void {
+  for (const [x, y] of plan.street) layStreet(state, x, y);
+  const [hx, hy] = plan.home;
+  markPlot(state, hx, hy);
+  addBuilding(state, 'house', hx, hy, { done: true, familyId: state.families[0].id, house: plan.house });
+  for (const [x, y] of plan.emptyPlots) markPlot(state, x, y);
 }
 
 function layOutStartingVillage(state: GameState, L: StartLayout): void {
@@ -270,8 +283,6 @@ function layOutStartingVillage(state: GameState, L: StartLayout): void {
     markPlot(state, x, L.street.y - 1);
     addBuilding(state, 'house', x, L.street.y - 1, { done: true, familyId: f.id });
   });
-  // A few empty plots wait for the village to grow.
-  for (let i = 0; i < (L.emptyPlots ?? 0); i++) markPlot(state, L.firstPlotX + (state.families.length + i) * 2, L.street.y - 1);
   for (const [x, y] of L.fields) addBuilding(state, 'field', x, y, { done: true });
   if (L.woodcutterHut) addBuilding(state, 'woodcutterHut', L.woodcutterHut[0], L.woodcutterHut[1], { done: true });
 }

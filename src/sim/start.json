@@ -86,16 +86,20 @@
       ]
     }
   ],
-  "layout": {
-    "street": {
-      "y": 13,
-      "fromX": 9,
-      "toX": 18
-    },
-    "firstPlotX": 12,
-    "emptyPlots": 2,
-    "fields": [],
-    "woodcutterHut": null
+  "plan": {
+    "streetLength": [
+      6,
+      12
+    ],
+    "bendChance": 0.45,
+    "emptyPlots": [
+      2,
+      4
+    ],
+    "edgeMargin": 2,
+    "clearingPad": 2,
+    "porchChance": 0.4,
+    "shingleChance": 0.4
   },
   "village": {
     "resources": {
