@@ -76,7 +76,8 @@ Every new game grows its own map from its seed, all from Perlin noise (`src/sim/
 - **The lake** sits in a different place on every map, at its own size and with a ragged, noise-shaped shore, preferring low ground. A strip of meadow always runs along the shore, so there is room for a reed bed.
 - **The clay pit** also moves, grows and changes shape, always with room for a 2×2 pit.
 - **The land rises and falls.** Some maps are gentle, others hilly. The lake lies in a hollow with its shore at the water's level, and builders level the ground under each new building.
-- **The village clearing** (where the starting street and plots go) is always open, level meadow with no loose stones.
+- **The village itself** is laid out from the seed too (`src/sim/villagePlan.ts`, numbers in `start.json` under `plan`): it lies somewhere different on each map, its street runs east–west or north–south and sometimes bends once, and the family's house and two to four empty plots sit along it on either side, facing the street. The first house also gets its own roof, porch and shutter colour, and the small per-house details (proportions, whitewash, yard) differ between games.
+- **The village clearing** (around the starting street and plots, wherever they lie) is always open, level meadow with no loose stones.
 - **Stones and berry bushes** gather in clumps where their own noise fields peak, and how many there are changes from map to map. Bushes always hold enough berries for the lean first year (see Open questions).
 - **The hills around the map** are generated too, higher on some maps than others, with woods thickest behind the map's forested edges.
 
@@ -104,7 +105,7 @@ Each node shows how much is left when you click it. Gathering by hand is slow, s
 
 ### The opening: one house, one family
 
-**As built:** a new game starts with one family of three (father, mother, adult son; Hungarian, Romanian or Roma, chosen from the seed), one house on a short street with two empty plots, and a small store (120 food, 100 wood, 30 reed, 30 clay, 10 stone: enough to build a second house at once). No fields, no job board, no market. A free finished house makes a family ask to settle at the start of spring, summer or autumn; you can welcome them or turn them away. The last family never leaves, however hard it gets.
+**As built:** a new game starts with one family of three (father, mother, adult son; Hungarian, Romanian or Roma, chosen from the seed), one house on a short street with two to four empty plots (where the village lies, which way its street runs and where the plots go all come from the seed), and a small store (120 food, 100 wood, 30 reed, 30 clay, 10 stone: enough to build a second house at once). No fields, no job board, no market. A free finished house makes a family ask to settle at the start of spring, summer or autumn; you can welcome them or turn them away. The last family never leaves, however hard it gets.
 
 The game starts bare:
 

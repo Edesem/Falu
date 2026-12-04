@@ -21,8 +21,9 @@ export interface HouseVariety {
 
 const WALLS = ['#f7f3ea', '#f3ecdc', '#eef1ee', '#f6ead3', '#ecf0f4', '#f8f1e4'];
 
-export function houseVariety(id: number): HouseVariety {
-  const r = (k: number) => hash2(id, k, 77);
+/** The variety of house `id` on the map grown from `mapSeed`, so the same id looks different in another game. */
+export function houseVariety(id: number, mapSeed = 0): HouseVariety {
+  const r = (k: number) => hash2(id, k + mapSeed * 31, 77);
   return {
     length: 0.92 + r(1) * 0.16,
     pitch: 0.88 + r(2) * 0.27,

@@ -111,9 +111,9 @@ function window(g: THREE.Object3D, shutters: string, x: number, y: number, z: nu
 }
 
 /** The house of a family: whitewashed, steep roof with its gable to the street, and its own small differences. */
-function house(g: THREE.Group, b: Building, look: BuildingLook): void {
+function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number): void {
   const opts = b.house ?? { size: 'small', roof: 'thatch', porch: false, shutters: '#3b6ea5' };
-  const v = houseVariety(b.id);
+  const v = houseVariety(b.id, mapSeed);
   const winter = look.season === 'winter';
   const large = opts.size === 'large';
   const hw = large ? 0.31 : 0.26;
@@ -481,7 +481,7 @@ export function buildingModel(s: GameState, b: Building, look: BuildingLook): TH
   }
   g.rotation.y = facing(s, b);
   if (!b.done) site(g, b, look);
-  else if (b.kind === 'house') house(g, b, look);
+  else if (b.kind === 'house') house(g, b, look, s.map.seed ?? 0);
   else if (b.kind === 'woodcutterHut') woodcutterHut(g, look);
   else if (b.kind === 'quarry') quarry(g, look);
   else if (b.kind === 'gatherersHut') gatherersHut(g, look);

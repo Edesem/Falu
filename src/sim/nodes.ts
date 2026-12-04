@@ -22,8 +22,8 @@ export interface GameNode {
 }
 
 const N = balance.nodes;
-/** The first house plot of a new game, where the founding family lives. */
-const HOME = [start.layout.firstPlotX, start.layout.street.y - 1];
+/** Where the founding family lived on maps from before random villages. */
+const OLD_HOME: [number, number] = [start.village.layout.firstPlotX, start.village.layout.street.y - 1];
 
 /** What each kind of node yields. */
 export const NODE_YIELD: Record<NodeKind, Resource> = { tree: 'wood', stone: 'stone', bush: 'food', outcrop: 'stone' };
@@ -58,8 +58,8 @@ function scatter(map: GameMap, free: (x: number, y: number) => boolean, count: n
   return picks.map((p) => [p.x, p.y]);
 }
 
-/** Lays out the map's trees, stones and bushes from the seed alone. */
-export function generateNodes(map: GameMap, seed: number): GameNode[] {
+/** Lays out the map's trees, stones and bushes from the seed alone, with a berry thicket near `home`. */
+export function generateNodes(map: GameMap, seed: number, home: [number, number] = OLD_HOME): GameNode[] {
   const rng = createRng(seed ^ 0x5a17);
   const nodes: GameNode[] = [];
   const taken = new Set<number>();
@@ -79,7 +79,7 @@ export function generateNodes(map: GameMap, seed: number): GameNode[] {
   const stoneCount = randCount(N.stone.count);
   const rockNoise = createPerlin(seed ^ 0x570e);
   // The village clearing is cleared ground: no loose stones in the way of plots and streets.
-  const stoneSpots = scatter(map, (x, y) => free(x, y) && !inClearing(x, y), stoneCount, (x, y) => fractalNoise(rockNoise, x * N.stone.scale, y * N.stone.scale, 3) + (rng() - 0.5) * N.stone.jitter);
+  const stoneSpots = scatter(map, (x, y) => free(x, y) && !inClearing(map, x, y), stoneCount, (x, y) => fractalNoise(rockNoise, x * N.stone.scale, y * N.stone.scale, 3) + (rng() - 0.5) * N.stone.jitter);
   for (const [x, y] of stoneSpots) add('stone', x, y, rng() < N.stone.boulderChance ? N.stone.boulder : N.stone.small);
 
   // Berry bushes grow in thickets, mostly where the meadow meets the forest.
@@ -103,7 +103,7 @@ export function generateNodes(map: GameMap, seed: number): GameNode[] {
       fractalNoise(thicket, x * N.bush.scale, y * N.bush.scale, 3) +
       (nearForest(x, y) ? N.bush.edgeBonus : 0) +
       // A thicket always grows near home, so the lean first year does not come down to luck.
-      N.bush.homeBonus * Math.max(0, 1 - Math.hypot(x - HOME[0], y - HOME[1]) / N.bush.homeReach) +
+      N.bush.homeBonus * Math.max(0, 1 - Math.hypot(x - home[0], y - home[1]) / N.bush.homeReach) +
       (rng() - 0.5) * N.bush.jitter,
   );
   for (const [x, y] of bushSpots) add('bush', x, y, N.bush.amount);
