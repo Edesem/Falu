@@ -1,6 +1,6 @@
 import balance from './balance.json';
 import { createInitialState, type GameState } from './state';
-import { markPlot } from './building';
+import { addBuilding, markPlot } from './building';
 import { isOpenGround } from './world';
 import { blockAt, distanceToPaths, drawPath, pathSamples, removePath } from './paths';
 
@@ -286,6 +286,48 @@ describe('removePath', () => {
     s.map.paths.push({ id: 700, points: [[tx + 0.5, ty + 0.5], [tx + 4.5, ty + 0.5]], width: balance.paths.width });
     expect(removePath(s, s.map.paths[0].id)).toBeNull();
     expect(isOpenGround(s, tx + 2.5, ty + 0.5)).toBe(false);
+  });
+});
+
+describe('removePath: what depends on the path', () => {
+  it('hands a plot over to the nearest remaining path', () => {
+    const s = emptyState();
+    const { x, y } = dryRow(s);
+    const tx = Math.floor(x);
+    const ty = Math.floor(y);
+    drawPath(s, [[tx + 0.5, ty + 0.5], [tx + 4.5, ty + 0.5]]);
+    const first = s.map.paths[0].id;
+    markPlot(s, tx + 2.5, ty - 0.5);
+    expect(s.plots[0].pathId).toBe(first);
+    s.map.paths.push({ id: 700, points: [[tx + 0.5, ty + 0.5], [tx + 4.5, ty + 0.5]], width: balance.paths.width });
+    expect(removePath(s, first)).toBeNull();
+    expect(s.plots[0].pathId).toBe(700);
+  });
+
+  for (const done of [true, false]) {
+    it(`is refused while a ${done ? 'finished' : 'unfinished'} building that must be near a street would lose its street`, () => {
+      const s = emptyState();
+      const { x, y } = dryRow(s);
+      const tx = Math.floor(x);
+      const ty = Math.floor(y);
+      drawPath(s, [[tx + 0.5, ty + 0.5], [tx + 4.5, ty + 0.5]]);
+      // A second path well away from the building.
+      s.map.paths.push({ id: 700, points: [[tx + 0.5, ty + 12.5], [tx + 4.5, ty + 12.5]], width: balance.paths.width });
+      addBuilding(s, 'green', { x: tx + 2.5, y: ty + 1.5, rot: 0 }, { done });
+      expect(removePath(s, s.map.paths[0].id)).toMatch(/street/i);
+      expect(s.map.paths).toHaveLength(2);
+    });
+  }
+
+  it('is allowed when another path still keeps a nearStreet building in reach', () => {
+    const s = emptyState();
+    const { x, y } = dryRow(s);
+    const tx = Math.floor(x);
+    const ty = Math.floor(y);
+    drawPath(s, [[tx + 0.5, ty + 0.5], [tx + 4.5, ty + 0.5]]);
+    s.map.paths.push({ id: 700, points: [[tx + 0.5, ty + 0.5], [tx + 4.5, ty + 0.5]], width: balance.paths.width });
+    addBuilding(s, 'green', { x: tx + 2.5, y: ty + 1.5, rot: 0 }, { done: true });
+    expect(removePath(s, s.map.paths[0].id)).toBeNull();
   });
 });
 

@@ -1,7 +1,7 @@
 import balance from './balance.json';
 import { nearestOnPolyline, polylineLength, samplePath, type Pt } from './spline';
-import { closestOnSegment, obbPointDistance } from './geom';
-import type { Path } from './map';
+import { closestOnSegment, obbPointDistance, obbPolylineDistance } from './geom';
+import { BUILDING_SPECS, type Building, type Path, type Plot } from './map';
 import { isStump } from './nodes';
 import type { GameState } from './state';
 import { distanceToRegion } from './world';
@@ -126,21 +126,40 @@ export function distanceToPaths(state: Pick<GameState, 'map'>, x: number, y: num
   return best;
 }
 
-/** Whether every house plot still has a path (other than the skipped one) within reach of its front. */
-function plotsServed(state: Pick<GameState, 'map' | 'plots'>, skip: number): boolean {
-  const others = state.map.paths.filter((p) => p.id !== skip);
-  return state.plots.every((plot) => {
-    const dirX = -Math.sin(plot.rot);
-    const dirY = Math.cos(plot.rot);
-    const front: Pt = [plot.x - (dirX * plot.h) / 2, plot.y - (dirY * plot.h) / 2];
-    return others.some((p) => nearestOnPolyline(pathSamples(p), front).dist <= p.width / 2 + balance.placement.pathClearance + balance.placement.plot.frontReach);
-  });
+const PL = balance.placement;
+
+/** The path (other than the skipped one) nearest a plot's front and within its reach, if any. */
+function servingPath(state: Pick<GameState, 'map'>, plot: Plot, skip: number): Path | undefined {
+  const dirX = -Math.sin(plot.rot);
+  const dirY = Math.cos(plot.rot);
+  const front: Pt = [plot.x - (dirX * plot.h) / 2, plot.y - (dirY * plot.h) / 2];
+  let best: { path: Path; dist: number } | undefined;
+  for (const path of state.map.paths) {
+    if (path.id === skip) continue;
+    const dist = nearestOnPolyline(pathSamples(path), front).dist;
+    if (dist <= path.width / 2 + PL.pathClearance + PL.plot.frontReach && (!best || dist < best.dist)) best = { path, dist };
+  }
+  return best?.path;
 }
 
-/** Takes a path away, unless a house plot needs it to reach a street. */
+/** Whether a building that must stand near a street would still have one (other than the skipped path) in reach. */
+function streetServed(state: Pick<GameState, 'map'>, b: Building, skip: number): boolean {
+  return state.map.paths.some((p) => p.id !== skip && obbPolylineDistance(b, pathSamples(p)) <= PL.reach.street);
+}
+
+/** Takes a path away, unless a house plot or a building that must be near a street needs it. Plots move to the nearest path left. */
 export function removePath(state: GameState, pathId: number): string | null {
   if (!state.map.paths.some((p) => p.id === pathId)) return 'No such path';
-  if (!plotsServed(state, pathId)) return 'A house plot depends on this path';
+  const heirs = new Map<Plot, number>();
+  for (const plot of state.plots) {
+    const heir = servingPath(state, plot, pathId);
+    if (!heir) return 'A house plot depends on this path';
+    heirs.set(plot, heir.id);
+  }
+  if (state.buildings.some((b) => BUILDING_SPECS[b.kind].rule === 'nearStreet' && !streetServed(state, b, pathId))) {
+    return 'A building that must stand next to a street depends on this path';
+  }
+  for (const [plot, id] of heirs) plot.pathId = id;
   state.map.paths = state.map.paths.filter((p) => p.id !== pathId);
   return null;
 }
