@@ -86,7 +86,8 @@ Each node shows how much is left when you click it. Gathering by hand is slow, s
 
 - **Click a villager, then click a tree, stone or bush** to send them there. They keep working it, carrying loads home, and move on to the nearest node of the same kind until there is none nearby. Then they stand idle.
 - **Idle villagers are easy to spot:** an idle marker over their head and a count in the top bar, so each morning you can see who needs work.
-- Villagers can also be ordered to **build** a placed construction site or **carry** materials to it.
+- Villagers can also be ordered to **build** a placed construction site. (Carrying materials to a site is not built yet.)
+- **How a gathering day works:** the villager walks to the node, gathers a load at a rate set by the node kind and their skill, and carries it home; stores grow when the load arrives. Far nodes mean longer walks and fewer loads a day. Children may only pick berries. Bushes bear nothing in winter, and winter gathering is slower. When a node is used up they move to the nearest node of the same kind within a short radius, then stand idle and return to the job they were taken from.
 - People still have skills (see Villagers and jobs): the son chops faster after a season of chopping, so who you send matters.
 
 ### The opening: one house, one family

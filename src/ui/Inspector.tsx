@@ -1,10 +1,20 @@
 import { constructionStage } from '../sim/building';
 import { fullName } from '../sim/names';
-import { ageGroupOf, familyOf, JOBS, type Job } from '../sim/state';
+import { ageGroupOf, familyOf, JOBS, type GameState, type Job, type Task } from '../sim/state';
 import { BUILDING_LABELS, CULTURE_LABELS, JOB_LABELS } from './labels';
 import { NODE_LABELS, NODE_YIELD_LABELS } from './labels';
 import { useUi } from './uiState';
 import { useGame } from './useGame';
+
+const PLURALS = { tree: 'trees', stone: 'stones', bush: 'berry bushes' } as const;
+
+function orderText(state: GameState, task: Task): string {
+  if (task.type === 'build') {
+    const b = state.buildings.find((x) => x.id === task.buildingId);
+    return `Building the ${b ? BUILDING_LABELS[b.kind].toLowerCase() : 'site'}`;
+  }
+  return `Gathering ${NODE_YIELD_LABELS[task.kind]} until the ${PLURALS[task.kind]} nearby run out`;
+}
 
 export function Inspector() {
   const game = useGame();
@@ -49,6 +59,14 @@ export function Inspector() {
             ))}
           </select>
         </label>
+        <p className="order">
+          {v.task ? orderText(state, v.task) : 'Click a tree, stone, bush or building site to send them there.'}
+        </p>
+        {v.task && (
+          <button className="small" onClick={() => notify(game.dispatch({ type: 'cancelOrder', villagerId: v.id }))}>
+            Cancel order
+          </button>
+        )}
         <ul className="skills">
           {Object.entries(v.skills)
             .filter(([, n]) => (n ?? 0) > 0)

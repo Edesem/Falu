@@ -1,0 +1,193 @@
+import balance from './balance.json';
+import { calendarOf } from './calendar';
+import { storageCap } from './building';
+import { JOB_SPECS, canWork, hasRoomFor as jobHasRoom } from './jobs';
+import { NODE_YIELD, harvestNode, type GameNode, type NodeKind } from './nodes';
+import { fullName } from './names';
+import { addLog, ageGroupOf, familyOf, type GameState, type Resources, type Task, type Villager } from './state';
+
+const O = balance.orders;
+const W = balance.work;
+
+export type OrderTarget = { type: 'node'; id: number } | { type: 'building'; id: number };
+
+const VERB: Record<NodeKind, string> = { tree: 'chop trees', stone: 'break stone', bush: 'pick berries' };
+const NAME: Record<NodeKind, string> = { tree: 'tree', stone: 'stone', bush: 'bush' };
+
+/** The middle of the village street. */
+export function villageCentre(s: GameState): [number, number] {
+  const street = s.map.tiles.map((t, i) => (t.street ? i : -1)).filter((i) => i >= 0);
+  const mid = street[Math.floor(street.length / 2)] ?? 0;
+  return [(mid % s.map.width) + 0.5, Math.floor(mid / s.map.width) + 0.5];
+}
+
+/** Where a villager sets out from: the middle of their house, or of the street if the family has none. */
+export function homeTile(s: GameState, v: Villager): [number, number] {
+  const house = s.buildings.find((b) => b.kind === 'house' && b.familyId === v.familyId);
+  return house ? [house.x + 0.5, house.y + 0.5] : villageCentre(s);
+}
+
+/** Working-age villagers with neither a job nor an order. */
+export function idleVillagers(s: GameState): Villager[] {
+  return s.villagers.filter((v) => canWork(v) && v.job === 'idle' && !v.task);
+}
+
+/** Whether there is anything to gather from a node right now (bushes bear nothing in winter). */
+function gatherable(s: GameState, n: GameNode): boolean {
+  return n.amount > 0 && !(n.kind === 'bush' && calendarOf(s.day).season === 'winter');
+}
+
+/** How fast a villager works at a task, compared with a plain adult. */
+function speed(s: GameState, v: Villager, skill: keyof typeof JOB_SPECS): number {
+  const group = ageGroupOf(v);
+  let m = group === 'child' ? W.childSpeed : group === 'elder' ? W.elderSpeed : 1;
+  m *= 1 + Math.min(W.maxSkill, v.skills[skill] ?? 0);
+  const fam = familyOf(s, v);
+  if (fam.cold || fam.hungry) m *= balance.hardship.speed;
+  return m;
+}
+
+/** The fraction of a day a round trip to a node takes: walking there and back, and gathering a load. */
+export function tripTimes(s: GameState, v: Villager, kind: NodeKind, x: number, y: number, load: number) {
+  const [hx, hy] = homeTile(s, v);
+  const distance = Math.hypot(x + 0.5 - hx, y + 0.5 - hy);
+  const season = calendarOf(s.day).season === 'winter' ? O.winterSpeed : 1;
+  const rate = O.gather[kind].perDay * speed(s, v, O.skill[kind] as keyof typeof JOB_SPECS) * season;
+  const walk = (2 * distance) / O.walkTilesPerDay;
+  const work = load / rate;
+  return { walk, work, total: walk + work };
+}
+
+function nodeOf(s: GameState, id: number): GameNode | undefined {
+  return s.nodes.find((n) => n.id === id);
+}
+
+/** Applies an order from the player. Returns null on success, or why it was refused. */
+export function orderVillager(s: GameState, villagerId: number, target: OrderTarget): string | null {
+  const v = s.villagers.find((x) => x.id === villagerId);
+  if (!v) return 'No such villager';
+  if (!canWork(v)) return 'Too young to work';
+  const previousJob = v.task?.previousJob ?? v.job;
+  if (target.type === 'node') {
+    const n = nodeOf(s, target.id);
+    if (!n) return 'Nothing like that to work';
+    if (ageGroupOf(v) === 'child' && !(O.childKinds as string[]).includes(n.kind)) return `Children can't ${VERB[n.kind]}`;
+    if (n.amount <= 0) return `That ${NAME[n.kind]} is empty`;
+    if (!gatherable(s, n)) return 'There are no berries in winter';
+    v.task = { type: 'gather', nodeId: n.id, kind: n.kind, x: n.x, y: n.y, trip: 0, previousJob };
+  } else {
+    const b = s.buildings.find((x) => x.id === target.id);
+    if (!b) return 'Nothing like that to work';
+    if (b.done) return 'That is already finished';
+    if (ageGroupOf(v) === 'child') return "Children can't build";
+    v.task = { type: 'build', buildingId: b.id, previousJob };
+  }
+  v.job = 'idle';
+  return null;
+}
+
+/** Drops a villager's order, putting them back on the job they left (or idle if it is full). */
+export function endTask(s: GameState, v: Villager): void {
+  const task = v.task;
+  if (!task) return;
+  v.task = undefined;
+  if (v.job === 'idle' && task.previousJob !== 'idle' && jobHasRoom(s, task.previousJob)) v.job = task.previousJob;
+}
+
+function finish(s: GameState, v: Villager, why: string): void {
+  endTask(s, v);
+  addLog(s, `${fullName(s, v)} ${why} and ${v.job === 'idle' ? 'stands idle' : 'goes back to work'}.`);
+}
+
+/** Whether the stores have room for what a node yields. */
+function hasRoomFor(s: GameState, kind: NodeKind): boolean {
+  return s.resources[NODE_YIELD[kind]] < storageCap(s);
+}
+
+function nextNode(s: GameState, kind: NodeKind, x: number, y: number): GameNode | undefined {
+  let best: GameNode | undefined;
+  let bestD = Infinity;
+  for (const n of s.nodes) {
+    if (n.kind !== kind || !gatherable(s, n)) continue;
+    const d = Math.hypot(n.x - x, n.y - y);
+    if (d <= O.searchRadius && d < bestD) {
+      best = n;
+      bestD = d;
+    }
+  }
+  return best;
+}
+
+function gather(s: GameState, v: Villager, t: Extract<Task, { type: 'gather' }>): void {
+  let time = 1;
+  let worked = false;
+  for (let guard = 0; time > 1e-9 && guard < 100; guard++) {
+    let node = nodeOf(s, t.nodeId);
+    if (!node || !gatherable(s, node)) {
+      node = nextNode(s, t.kind, t.x, t.y);
+      if (!node) {
+        const what = t.kind === 'tree' ? 'trees to cut' : t.kind === 'stone' ? 'stones to break' : 'bushes to pick';
+        return finish(s, v, `has no more ${what} nearby`);
+      }
+      t.nodeId = node.id;
+      t.x = node.x;
+      t.y = node.y;
+      t.trip = 0;
+    }
+    if (!hasRoomFor(s, t.kind)) return finish(s, v, 'finds the stores full');
+    const load = Math.min(O.gather[t.kind].carry, node.amount);
+    const { total } = tripTimes(s, v, t.kind, node.x, node.y, load);
+    const need = (1 - t.trip) * total;
+    worked = true;
+    if (need <= time + 1e-9) {
+      time -= need;
+      t.trip = 0;
+      harvestNode(s, node.id, load);
+    } else {
+      t.trip += time / total;
+      time = 0;
+    }
+  }
+  if (worked && v.task === t) {
+    const key = O.skill[t.kind] as keyof typeof JOB_SPECS;
+    v.skills[key] = Math.min(W.maxSkill, (v.skills[key] ?? 0) + W.skillPerSeason / balance.daysPerSeason);
+  }
+}
+
+function build(s: GameState, v: Villager, t: Extract<Task, { type: 'build' }>): void {
+  const b = s.buildings.find((x) => x.id === t.buildingId);
+  if (!b || b.done) return finish(s, v, 'has nothing left to build');
+  const points = JOB_SPECS.builder.perDay[calendarOf(s.day).season] * speed(s, v, 'builder');
+  b.progress = Math.min(b.required, b.progress + points);
+  if (b.progress >= b.required - 1e-9) {
+    b.progress = b.required;
+    b.done = true;
+    finish(s, v, 'has finished the building');
+  }
+}
+
+/** One day of everyone's direct orders: walking, gathering, carrying loads home, building. */
+export function runOrders(s: GameState): void {
+  for (const v of s.villagers) {
+    const t = v.task;
+    if (!t) continue;
+    if (t.type === 'gather') gather(s, v, t);
+    else build(s, v, t);
+  }
+}
+
+/** What the current orders bring in on an ordinary day, for the top bar forecast. */
+export function dailyGathering(s: GameState): Partial<Resources> {
+  const out: Partial<Resources> = {};
+  for (const v of s.villagers) {
+    const t = v.task;
+    if (t?.type !== 'gather') continue;
+    const node = nodeOf(s, t.nodeId);
+    if (!node || !gatherable(s, node) || !hasRoomFor(s, t.kind)) continue;
+    const load = Math.min(O.gather[t.kind].carry, node.amount);
+    const { total } = tripTimes(s, v, t.kind, node.x, node.y, load);
+    const r = NODE_YIELD[t.kind];
+    out[r] = (out[r] ?? 0) + load / total;
+  }
+  return out;
+}

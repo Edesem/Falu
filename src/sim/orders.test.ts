@@ -1,0 +1,285 @@
+import { applyCommand } from './commands';
+import { dailyGathering, homeTile, idleVillagers } from './orders';
+import { deserialize, serialize } from './save';
+import { createInitialState, type GameState, type Villager } from './state';
+import type { GameNode, NodeKind } from './nodes';
+import { advanceDay, dailyDelta } from './tick';
+
+/** A village with no other work going on, and only the nodes the test lays out. */
+function setup() {
+  const s = createInitialState(1);
+  for (const v of s.villagers) v.job = 'idle';
+  s.nodes = [];
+  s.resources.wood = 0;
+  s.resources.stone = 0;
+  s.resources.food = 100;
+  const who = s.villagers.find((v) => v.age >= 20)!;
+  return { s, who };
+}
+
+let nextNodeId = 1000;
+function addNode(s: GameState, who: Villager, kind: NodeKind, dx: number, amount: number, dy = 0): GameNode {
+  const [hx, hy] = homeTile(s, who);
+  const n: GameNode = { id: nextNodeId++, kind, x: Math.floor(hx) + dx, y: Math.floor(hy) + dy, amount };
+  s.nodes.push(n);
+  return n;
+}
+
+const order = (s: GameState, who: Villager, nodeId: number) =>
+  applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'node', id: nodeId } });
+
+function days(s: GameState, n: number) {
+  for (let i = 0; i < n; i++) advanceDay(s);
+}
+
+describe('ordering a villager to gather', () => {
+  it('sends them to the node and takes them off their job', () => {
+    const { s, who } = setup();
+    who.job = 'farmer';
+    const tree = addNode(s, who, 'tree', 3, 30);
+    expect(order(s, who, tree.id)).toBeNull();
+    expect(who.task).toMatchObject({ type: 'gather', nodeId: tree.id });
+    expect(who.job).toBe('idle');
+    expect(idleVillagers(s)).not.toContain(who);
+  });
+
+  it('refuses children the heavy work and the very young any work', () => {
+    const { s, who } = setup();
+    const stone = addNode(s, who, 'stone', 3, 15);
+    const bush = addNode(s, who, 'bush', 3, 8);
+    who.age = 12;
+    expect(order(s, who, stone.id)).toBe("Children can't break stone");
+    expect(order(s, who, bush.id)).toBeNull();
+    who.task = undefined;
+    who.age = 6;
+    expect(order(s, who, bush.id)).toBe('Too young to work');
+  });
+
+  it('refuses an empty node, a missing one and bushes in winter', () => {
+    const { s, who } = setup();
+    const bush = addNode(s, who, 'bush', 3, 0);
+    expect(order(s, who, bush.id)).toBe('That bush is empty');
+    expect(order(s, who, 424242)).toBe('Nothing like that to work');
+    bush.amount = 8;
+    s.day = 90 + 5; // winter
+    expect(order(s, who, bush.id)).toBe('There are no berries in winter');
+  });
+});
+
+describe('a gathering day', () => {
+  it('carries a load home only once the trip is done, and a near node yields more than a far one', () => {
+    const near = setup();
+    const far = setup();
+    const nearTree = addNode(near.s, near.who, 'tree', 4, 400);
+    const farTree = addNode(far.s, far.who, 'tree', 11, 400, 0);
+    order(near.s, near.who, nearTree.id);
+    order(far.s, far.who, farTree.id);
+    days(near.s, 10);
+    days(far.s, 10);
+    const nearCut = 400 - nearTree.amount;
+    const farCut = 400 - farTree.amount;
+    expect(farCut).toBeGreaterThan(0);
+    expect(nearCut).toBeGreaterThan(farCut);
+    // Wood arrives in whole loads (4 a trip).
+    expect(nearCut % 4).toBe(0);
+    expect(farCut % 4).toBe(0);
+  });
+
+  it('delivers nothing until the walk is done when the node is more than a day away', () => {
+    const { s, who } = setup();
+    // About 15.5 tiles out: a round trip with a load takes more than a day.
+    const far = addNode(s, who, 'tree', 11, 400, 11);
+    order(s, who, far.id);
+    days(s, 1);
+    expect(far.amount).toBe(400);
+    days(s, 2);
+    expect(far.amount).toBeLessThan(400);
+  });
+
+  it('is slower for a child than for an adult', () => {
+    const a = setup();
+    const c = setup();
+    const t1 = addNode(a.s, a.who, 'bush', 3, 400);
+    const t2 = addNode(c.s, c.who, 'bush', 3, 400);
+    c.who.age = 12;
+    order(a.s, a.who, t1.id);
+    order(c.s, c.who, t2.id);
+    days(a.s, 8);
+    days(c.s, 8);
+    // Compare what was picked, not the stores: a child also eats less.
+    expect(400 - t1.amount).toBeGreaterThan(400 - t2.amount);
+    expect(400 - t2.amount).toBeGreaterThan(0);
+  });
+
+  it('practises the matching skill', () => {
+    const { s, who } = setup();
+    const tree = addNode(s, who, 'tree', 3, 400);
+    const before = who.skills.woodcutter ?? 0;
+    order(s, who, tree.id);
+    days(s, 5);
+    expect(who.skills.woodcutter ?? 0).toBeGreaterThan(before);
+  });
+});
+
+describe('when a node runs out', () => {
+  it('moves on to the nearest node of the same kind, then goes idle when none is near', () => {
+    const { s, who } = setup();
+    const first = addNode(s, who, 'tree', 3, 4);
+    const second = addNode(s, who, 'tree', 5, 4);
+    const nearer = addNode(s, who, 'tree', 4, 4, 1);
+    const stone = addNode(s, who, 'stone', 3, 15, 1);
+    const distant = addNode(s, who, 'tree', 40, 30);
+    order(s, who, first.id);
+    days(s, 12);
+    expect(first.amount).toBe(0);
+    expect(nearer.amount).toBe(0);
+    expect(second.amount).toBe(0);
+    expect(stone.amount).toBe(15);
+    expect(distant.amount).toBe(30);
+    expect(who.task).toBeUndefined();
+    expect(idleVillagers(s)).toContain(who);
+  });
+
+  it('puts them back on the job they were taken from', () => {
+    const { s, who } = setup();
+    who.job = 'farmer';
+    const tree = addNode(s, who, 'tree', 3, 4);
+    order(s, who, tree.id);
+    days(s, 6);
+    expect(who.task).toBeUndefined();
+    expect(who.job).toBe('farmer');
+  });
+
+  it('tells the village log when someone stands idle', () => {
+    const { s, who } = setup();
+    const tree = addNode(s, who, 'tree', 3, 4);
+    order(s, who, tree.id);
+    days(s, 6);
+    expect(s.log.some((l) => l.text.includes(who.name) && l.text.includes('idle'))).toBe(true);
+  });
+
+  it('stops at a used-up stone, which is gone for good', () => {
+    const { s, who } = setup();
+    const stone = addNode(s, who, 'stone', 3, 4);
+    order(s, who, stone.id);
+    days(s, 10);
+    expect(s.nodes.find((n) => n.id === stone.id)).toBeUndefined();
+    expect(s.resources.stone).toBe(4);
+    expect(who.task).toBeUndefined();
+  });
+});
+
+describe('forecast and idle villagers', () => {
+  it('puts the gathered income into the daily forecast', () => {
+    const { s, who } = setup();
+    const before = dailyDelta(s).wood;
+    const tree = addNode(s, who, 'tree', 3, 400);
+    order(s, who, tree.id);
+    expect(dailyDelta(s).wood).toBeGreaterThan(before);
+  });
+
+  it('counts working-age villagers with neither a job nor an order as idle', () => {
+    const { s, who } = setup();
+    const grown = s.villagers.filter((v) => v.age >= 10);
+    expect(idleVillagers(s)).toHaveLength(grown.length);
+    const tree = addNode(s, who, 'tree', 3, 30);
+    order(s, who, tree.id);
+    expect(idleVillagers(s)).toHaveLength(grown.length - 1);
+  });
+});
+
+describe('ordering a villager to build', () => {
+  it('works the chosen site until it is finished, then frees them', () => {
+    const { s, who } = setup();
+    const b = {
+      id: 9001, kind: 'storehouse' as const, x: 1, y: 1, w: 1, h: 1, progress: 0, required: 6, done: false,
+    };
+    s.buildings.push(b);
+    expect(applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'building', id: b.id } })).toBeNull();
+    expect(who.task).toMatchObject({ type: 'build', buildingId: b.id });
+    days(s, 1);
+    expect(b.progress).toBeGreaterThan(0);
+    days(s, 10);
+    expect(b.done).toBe(true);
+    expect(who.task).toBeUndefined();
+  });
+
+  it('refuses a finished building, and children', () => {
+    const { s, who } = setup();
+    const done = s.buildings.find((b) => b.done)!;
+    const target = (id: number) => ({ type: 'building' as const, id });
+    expect(applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: target(done.id) })).toBe(
+      'That is already finished',
+    );
+    const open = { id: 9002, kind: 'storehouse' as const, x: 1, y: 1, w: 1, h: 1, progress: 0, required: 6, done: false };
+    s.buildings.push(open);
+    who.age = 12;
+    expect(applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: target(open.id) })).toBe(
+      "Children can't build",
+    );
+  });
+});
+
+describe('cancelling and changing jobs', () => {
+  it('drops the order when the player sets a job or cancels', () => {
+    const { s, who } = setup();
+    const tree = addNode(s, who, 'tree', 3, 30);
+    order(s, who, tree.id);
+    expect(applyCommand(s, { type: 'cancelOrder', villagerId: who.id })).toBeNull();
+    expect(who.task).toBeUndefined();
+    order(s, who, tree.id);
+    applyCommand(s, { type: 'setJob', villagerId: who.id, job: 'idle' });
+    expect(who.task).toBeUndefined();
+  });
+});
+
+describe('review fixes', () => {
+  it('does not claim someone stands idle when they go back to their job', () => {
+    const { s, who } = setup();
+    who.job = 'farmer';
+    const tree = addNode(s, who, 'tree', 3, 4);
+    order(s, who, tree.id);
+    days(s, 6);
+    expect(who.job).toBe('farmer');
+    expect(s.log.some((l) => l.text.includes(who.name) && l.text.includes('idle'))).toBe(false);
+    expect(s.log.some((l) => l.text.includes(who.name) && l.text.includes('back to'))).toBe(true);
+  });
+
+  it('ends the order when the stores are full, and forecasts nothing meanwhile', () => {
+    const { s, who } = setup();
+    const tree = addNode(s, who, 'tree', 3, 400);
+    order(s, who, tree.id);
+    s.resources.wood = 1e6;
+    expect(dailyGathering(s).wood ?? 0).toBe(0);
+    days(s, 3);
+    expect(tree.amount).toBe(400);
+    expect(who.task).toBeUndefined();
+  });
+
+  it('drops the order when a coming-of-age decision gives them a job', () => {
+    const { s, who } = setup();
+    who.age = 14;
+    const bush = addNode(s, who, 'bush', 3, 30);
+    order(s, who, bush.id);
+    s.decisions.push({ id: 77, type: 'comingOfAge', villagerId: who.id, wish: 'woodcutter' });
+    applyCommand(s, { type: 'resolveDecision', decisionId: 77, accept: true });
+    expect(who.task).toBeUndefined();
+  });
+});
+
+describe('saving', () => {
+  it('keeps orders through a save and load', () => {
+    const { s, who } = setup();
+    const tree = addNode(s, who, 'tree', 3, 30);
+    order(s, who, tree.id);
+    const back = deserialize(serialize(s));
+    expect(back.villagers.find((v) => v.id === who.id)?.task).toEqual(who.task);
+  });
+
+  it('still loads version 3 saves', () => {
+    const s = createInitialState(1);
+    const old = JSON.parse(serialize(s));
+    old.version = 3;
+    expect(() => deserialize(JSON.stringify(old))).not.toThrow();
+  });
+});

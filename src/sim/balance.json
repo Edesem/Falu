@@ -354,5 +354,32 @@
       "count": 12,
       "amount": 8
     }
+  },
+  "orders": {
+    "walkTilesPerDay": 40,
+    "searchRadius": 12,
+    "winterSpeed": 0.5,
+    "childKinds": [
+      "bush"
+    ],
+    "gather": {
+      "tree": {
+        "perDay": 6,
+        "carry": 4
+      },
+      "stone": {
+        "perDay": 3,
+        "carry": 2
+      },
+      "bush": {
+        "perDay": 5,
+        "carry": 3
+      }
+    },
+    "skill": {
+      "tree": "woodcutter",
+      "stone": "clayDigger",
+      "bush": "farmer"
+    }
   }
 }

@@ -3,7 +3,7 @@ import start from './start.json';
 import { addBuilding, markPlot, placeStreet } from './building';
 import { sexOf } from './names';
 import { createRng } from './rng';
-import { generateNodes, type GameNode } from './nodes';
+import { generateNodes, type GameNode, type NodeKind } from './nodes';
 import { generateMap, type Building, type GameMap, type Plot } from './map';
 
 export const RESOURCES = ['food', 'wood', 'reed', 'clay', 'stone', 'coins', 'cloth'] as const;
@@ -89,12 +89,29 @@ export interface DayReport {
   spoiled: number;
 }
 
+/** What a villager has been ordered to do by hand. It takes them off their job until it is done. */
+export type Task =
+  | {
+      type: 'gather';
+      nodeId: number;
+      kind: NodeKind;
+      /** The tile of the node, to look for the next one from when it runs out. */
+      x: number;
+      y: number;
+      /** How far through the current round trip they are (0..1). */
+      trip: number;
+      previousJob: Job;
+    }
+  | { type: 'build'; buildingId: number; previousJob: Job };
+
 export interface Villager {
   id: number;
   familyId: number;
   name: string;
   age: number;
   job: Job;
+  /** A direct order from the player, if any. */
+  task?: Task;
   skills: Partial<Record<WorkJob, number>>;
   /** Stored for people born in the game; older saves fall back to the given name. */
   sex?: 'f' | 'm';

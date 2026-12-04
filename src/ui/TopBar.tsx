@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { formatDate } from '../sim/calendar';
 import { RESOURCES } from '../sim/state';
 import type { Speed } from '../sim/store';
+import { idleVillagers } from '../sim/orders';
 import { dailyDelta } from '../sim/tick';
 import { useAudio } from './audio';
 import { fmt, fmtDelta, RESOURCE_LABELS } from './labels';
+import { useUi } from './uiState';
 import { useGame } from './useGame';
 
 const SPEEDS: { speed: Speed; label: string; icon: string }[] = [
@@ -19,6 +21,14 @@ export function TopBar({ onNewGame }: { onNewGame?: () => void } = {}) {
   const { state } = game;
   const delta = dailyDelta(state);
   const sound = useAudio();
+  const { selection, select } = useUi();
+  const idle = idleVillagers(state);
+  // Each press goes to the next idle villager after the one already selected.
+  const selectNextIdle = () => {
+    const at = selection?.type === 'villager' ? idle.findIndex((v) => v.id === selection.id) : -1;
+    const next = idle[(at + 1) % idle.length];
+    if (next) select({ type: 'villager', id: next.id });
+  };
   const [menuOpen, setMenuOpen] = useState(false);
   const menu = useRef<HTMLSpanElement>(null);
   // Like any pop-up menu: Esc or a click anywhere else closes it.
@@ -61,6 +71,16 @@ export function TopBar({ onNewGame }: { onNewGame?: () => void } = {}) {
           </span>
         ))}
       </span>
+      {idle.length > 0 && (
+        <button
+          className="idle-count"
+          aria-label={`${idle.length} idle villagers: select next`}
+          title="Select the next idle villager"
+          onClick={selectNextIdle}
+        >
+          💤 {idle.length} idle
+        </button>
+      )}
       <span className="menu" ref={menu}>
         <button aria-label="Menu" title="Menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
           ☰

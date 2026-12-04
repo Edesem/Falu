@@ -1,5 +1,6 @@
 import { markPlot, placeBuilding, placeStreet } from './building';
 import { claimIdentity } from './cultures';
+import { endTask, orderVillager, type OrderTarget } from './orders';
 import { chooseNewcomers } from './festival';
 import { trade, type Good } from './market';
 import { canWork, hasRoomFor, isInFamilyTrade, joinFamilyTrade } from './jobs';
@@ -11,6 +12,8 @@ import { addLog, ageGroupOf, familyOf, type Culture, type GameState, type Job, t
 export type Command =
   | { type: 'changeJobCount'; job: WorkJob; delta: 1 | -1 }
   | { type: 'setJob'; villagerId: number; job: Job }
+  | { type: 'orderVillager'; villagerId: number; target: OrderTarget }
+  | { type: 'cancelOrder'; villagerId: number }
   | { type: 'placeStreet'; x: number; y: number }
   | { type: 'markPlot'; x: number; y: number }
   | { type: 'placeBuilding'; kind: BuildingKind; x: number; y: number; house?: HouseOptions }
@@ -27,7 +30,7 @@ export type Command =
 const GROUP_ORDER = { adult: 0, elder: 1, child: 2 } as const;
 
 function pickForJob(state: GameState, job: WorkJob): Villager | undefined {
-  const candidates = state.villagers.filter((v) => v.job === 'idle' && canWork(v));
+  const candidates = state.villagers.filter((v) => v.job === 'idle' && !v.task && canWork(v));
   const score = (v: Villager) =>
     (familyOf(state, v).trade.includes(job) ? 0 : 10) + GROUP_ORDER[ageGroupOf(v)] - (v.skills[job] ?? 0);
   return candidates.sort((a, b) => score(a) - score(b))[0];
@@ -54,7 +57,16 @@ export function applyCommand(state: GameState, cmd: Command): string | null {
       if (!v) return 'No such villager';
       if (cmd.job !== 'idle' && !canWork(v)) return 'Too young to work';
       if (v.job !== cmd.job && !hasRoomFor(state, cmd.job)) return 'No free places for this job — build more';
+      v.task = undefined; // choosing a job by hand replaces any order
       v.job = cmd.job;
+      return null;
+    }
+    case 'orderVillager':
+      return orderVillager(state, cmd.villagerId, cmd.target);
+    case 'cancelOrder': {
+      const v = state.villagers.find((x) => x.id === cmd.villagerId);
+      if (!v) return 'No such villager';
+      endTask(state, v);
       return null;
     }
     case 'placeStreet':
@@ -95,6 +107,7 @@ function resolveDecision(state: GameState, id: number, accept: boolean): string 
   state.decisions = state.decisions.filter((x) => x !== d);
   const v = state.villagers.find((x) => x.id === d.villagerId);
   if (!v) return null;
+  v.task = undefined; // a job chosen for them replaces any order
   if (accept) {
     v.job = hasRoomFor(state, d.wish) ? d.wish : 'idle';
     addLog(state, `${fullName(state, v)} sets out to become a ${d.wish.replace(/([A-Z])/g, ' $1').toLowerCase()}.`);

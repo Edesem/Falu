@@ -4,7 +4,7 @@ import { generateNodes } from './nodes';
 import { activeFamilies, marryFoundingCouple, villageLocation, type GameState } from './state';
 
 const FORMAT = 'falu-save';
-const VERSION = 3;
+const VERSION = 4;
 
 export function serialize(state: GameState): string {
   return JSON.stringify({ format: FORMAT, version: VERSION, state });
@@ -13,7 +13,7 @@ export function serialize(state: GameState): string {
 export function deserialize(json: string): GameState {
   const data = JSON.parse(json);
   if (data?.format !== FORMAT || !data.state) throw new Error('This is not a Falu save');
-  if (data.version !== 1 && data.version !== 2 && data.version !== VERSION) throw new Error(`Unsupported save version ${data.version}`);
+  if (data.version !== 1 && data.version !== 2 && data.version !== 3 && data.version !== VERSION) throw new Error(`Unsupported save version ${data.version}`);
   const state = data.state as GameState;
   // Saves from before villages had names.
   state.villageName ??= start.defaultVillageName;
@@ -31,5 +31,6 @@ export function deserialize(json: string): GameState {
     if (state.summary) state.summary.stone ??= state.resources.stone;
     state.nodes = generateNodes(state.map, state.rngSeed);
   }
+  // Version 4 added direct orders (`Villager.task`), which is optional: older saves need no change.
   return state;
 }
