@@ -56,16 +56,18 @@ describe('winter evenings', () => {
     expect(s.fono.youngAttendance).toBeGreaterThanOrEqual(1);
   });
 
-  it('are not held with no fonó, or a cold one', () => {
+  it('are not held with no fonó at all; a cold fonó counts the evening with no one there', () => {
     const none = village(1, false);
     heatAndFeed(none);
     winterEvening(none);
     expect(none.fono.evenings).toBe(0);
+    // A cold fonó still has its evening on the books, but nobody comes: that pulls the average down.
     const cold = village(1, true);
     cold.resources.wood = 0;
     heatAndFeed(cold);
     winterEvening(cold);
-    expect(cold.fono.evenings).toBe(0);
+    expect(cold.fono.evenings).toBe(1);
+    expect(cold.fono.attendance).toBe(0);
   });
 
   it('start afresh when winter begins', () => {

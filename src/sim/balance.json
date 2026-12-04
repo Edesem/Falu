@@ -624,7 +624,7 @@
     "fineLattice": 0.25
   },
   "fono": {
-    "heatPerDay": 2,
+    "heatPerDay": 1,
     "minAge": 15,
     "courtshipWithFono": 0.6,
     "courtshipWithout": 0.12,

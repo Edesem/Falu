@@ -24,10 +24,11 @@ export function winterEvening(state: GameState): void {
   const fono = state.fono;
   let young = 0;
   let going: Villager[] | undefined;
+  // Every winter evening of a standing fonó is on the books; a cold one draws nobody, which pulls the average down.
+  if (state.buildings.some((b) => b.kind === 'spinningHouse' && b.done)) fono.evenings += 1;
   if (fono.warm) {
     going = fonoAttendees(state);
     young = going.filter(isYoung).length;
-    fono.evenings += 1;
     fono.attendance += going.length;
     fono.youngAttendance += young;
   }

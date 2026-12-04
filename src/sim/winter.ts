@@ -100,6 +100,11 @@ const SETTLING_IN = 'still settling in';
 const WISH_REFUSED = 'a child’s wish refused';
 const FESTIVAL_LIFTS = [SETTLING_IN, WISH_REFUSED];
 
+/** Whether the family has the warm evenings of a well attended fonó today. */
+function fonoComforts(state: GameState, f: Family): boolean {
+  return state.fono.warm && fonoWellAttended(state) && familyAtFono(state, f.id);
+}
+
 export type Mood = 'content' | 'worried' | 'leaving';
 
 export function familyMood(state: GameState, f: Family): { mood: Mood; reasons: string[]; joys: string[] } {
@@ -112,7 +117,7 @@ export function familyMood(state: GameState, f: Family): { mood: Mood; reasons: 
     else if (last.score < balance.festival.poorBelow) reasons.push('a poor festival');
   }
   if (f.waitingSinceDay !== undefined) reasons.push('no house');
-  if (state.fono.warm && fonoWellAttended(state) && familyAtFono(state, f.id)) joys.push(FONO_JOY);
+  if (fonoComforts(state, f)) joys.push(FONO_JOY);
   if (f.cold) reasons.push('cold');
   if (f.hungry) reasons.push('hungry');
   const members = state.villagers.filter((v) => v.familyId === f.id);
@@ -157,9 +162,9 @@ export function updateHardship(state: GameState): void {
   for (const f of activeFamilies(state)) {
     // A family that is cold (but fed) and spends its evenings at a well attended fonó takes the cold less hard: the
     // days still count, only on some of them. The cold itself, the slower work and the wood burned stay as they are.
-    const relieved = f.cold && !f.hungry && fonoWellAttended(state) && familyAtFono(state, f.id);
+    const relieved = f.cold && !f.hungry && fonoComforts(state, f);
     if (f.cold || f.hungry) {
-      if (!relieved || (state.day + f.id) % balance.fono.coldReliefEvery === 0) f.hardshipDays += 1;
+      if (!relieved || (state.day + f.id) % Math.max(1, balance.fono.coldReliefEvery) === 0) f.hardshipDays += 1;
     } else f.hardshipDays = 0;
     // The last family carries on, however hard it gets: there is no game over. Like cozy mode,
     // hold the count short of a warning so a family that suffered alone is not sent away the day a neighbour arrives.

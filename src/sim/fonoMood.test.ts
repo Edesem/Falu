@@ -2,7 +2,7 @@ import { addBuilding } from './building';
 import balance from './balance.json';
 import { fonoWellAttended } from './fono';
 import { createFullVillage, type GameState } from './state';
-import { dailyHeatingNeed, familyMood, updateHardship } from './winter';
+import { dailyHeatingNeed, familyMood, heatAndFeed, updateHardship } from './winter';
 
 const WINTER = 90;
 const JOY = 'warm evenings at the fonó';
@@ -46,6 +46,11 @@ describe('winter mood at the fonó', () => {
     for (const v of busy.villagers.filter((x) => x.familyId === family(busy).id)) v.job = 'woodcutter';
     for (const v of busy.villagers.filter((x) => x.familyId === family(busy).id)) v.age = 5;
     expect(familyMood(busy, family(busy)).joys).not.toContain(JOY);
+  });
+
+  it('is a poorer fonó if the evenings it spent cold are counted', () => {
+    const s = winterVillage({ evenings: 30, attendance: 3 * 10 }); // warm only 10 of 30 evenings
+    expect(fonoWellAttended(s)).toBe(false);
   });
 
   it('does not change how much wood the houses and the fonó burn', () => {
@@ -94,6 +99,20 @@ describe('cold worry with a well attended fonó', () => {
       updateHardship(spring);
     }
     expect(f.hardshipDays).toBe(8);
+  });
+
+  it('no relief while the fonó is cold today', () => {
+    expect(coldDays(winterVillage(GOOD, false), 8)).toBe(8);
+  });
+
+  it('really happens in a day: one house goes cold on short wood while the fonó stays warm', () => {
+    const s = winterVillage(GOOD, false);
+    s.resources.wood = 8 - 1; // three houses heated, the fourth short, one wood left for the fonó
+    heatAndFeed(s);
+    expect(s.fono.warm).toBe(true);
+    expect(s.families.filter((f) => f.cold)).toHaveLength(1);
+    const cold = s.families.find((f) => f.cold)!;
+    expect(familyMood(s, cold).joys).toContain(JOY);
   });
 
   it('a hungry family gets no relief', () => {
