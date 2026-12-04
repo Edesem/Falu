@@ -94,6 +94,7 @@ export function leave(state: GameState, f: Family, text?: string): void {
   f.leftOnDay = state.day;
   f.waitingSinceDay = undefined;
   state.villagers = state.villagers.filter((v) => v.familyId !== f.id);
+  state.decisions = state.decisions.filter((d) => state.villagers.some((v) => v.id === d.villagerId));
   forgetPartners(state);
   for (const b of state.buildings) if (b.familyId === f.id) b.familyId = undefined;
   addLog(
