@@ -46,3 +46,8 @@ export function committedPoints(state: GameState, preview: StrokePreview): Tuple
   }
   return null;
 }
+
+/** What a pointer release does to a path stroke: commit it only for the primary button with the path tool still in hand. */
+export function strokeReleaseAction(button: number, tool: { type: string } | null): 'finish' | 'drop' {
+  return button === 0 && tool?.type === 'path' ? 'finish' : 'drop';
+}

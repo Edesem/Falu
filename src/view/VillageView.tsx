@@ -8,7 +8,7 @@ import { useUi } from '../ui/uiState';
 import { HeldKeys, mouseButtonsFor, panStep, selectsOnRelease, startTarget } from './cameraPan';
 import balance from '../sim/balance.json';
 import { PathStroke } from './pathInput';
-import { committedPoints, previewStroke, type StrokePreview } from './pathPreview';
+import { committedPoints, previewStroke, strokeReleaseAction, type StrokePreview } from './pathPreview';
 import { ribbonGeometry } from './pathRibbon';
 import { useGame } from '../ui/useGame';
 import { villagerPosition } from './positions';
@@ -667,7 +667,10 @@ export function VillageView() {
       select(null);
     }
     const onUp = (e: PointerEvent) => {
-      if (stroke) finishStroke(e);
+      if (stroke) {
+        if (strokeReleaseAction(e.button, uiRef.current.tool) === 'finish') finishStroke(e);
+        else dropStroke();
+      }
       const down = pressedAt;
       pressedAt = null;
       if (selectsOnRelease(down, { x: e.clientX, y: e.clientY }, e.button, !!uiRef.current.tool)) selectAt(e);

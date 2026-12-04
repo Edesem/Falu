@@ -2,7 +2,7 @@ import balance from '../sim/balance.json';
 import { drawPath } from '../sim/paths';
 import { createInitialState, type GameState } from '../sim/state';
 import { distanceToRegion } from '../sim/world';
-import { committedPoints, previewStroke } from './pathPreview';
+import { committedPoints, previewStroke, strokeReleaseAction } from './pathPreview';
 
 const P = balance.paths;
 
@@ -69,5 +69,18 @@ describe('previewStroke', () => {
     const preview = previewStroke(s, xy([[10, 10]]));
     expect(preview.samples).toEqual([]);
     expect(committedPoints(s, preview)).toBeNull();
+  });
+});
+
+describe('strokeReleaseAction', () => {
+  const path = { type: 'path' } as const;
+  it('commits only a primary-button release with the path tool still in hand', () => {
+    expect(strokeReleaseAction(0, path)).toBe('finish');
+  });
+  it('drops the stroke for another button or another tool', () => {
+    expect(strokeReleaseAction(2, path)).toBe('drop');
+    expect(strokeReleaseAction(1, path)).toBe('drop');
+    expect(strokeReleaseAction(0, null)).toBe('drop');
+    expect(strokeReleaseAction(0, { type: 'plot' })).toBe('drop');
   });
 });
