@@ -81,6 +81,21 @@ describe('cold worry with a well attended fonó', () => {
     expect(family(s).cold).toBe(true);
   });
 
+  it('a family with nobody at the fonó, or outside winter, gets no relief', () => {
+    const away = winterVillage(GOOD);
+    for (const v of away.villagers.filter((x) => x.familyId === family(away).id)) Object.assign(v, { age: 5 });
+    expect(coldDays(away, 8)).toBe(8);
+    const spring = winterVillage(GOOD);
+    const f = family(spring);
+    f.hardshipDays = 0;
+    for (let i = 0; i < 8; i++) {
+      spring.day = 130 + i;
+      f.cold = true;
+      updateHardship(spring);
+    }
+    expect(f.hardshipDays).toBe(8);
+  });
+
   it('a hungry family gets no relief', () => {
     expect(coldDays(winterVillage(GOOD), 8, true)).toBe(8);
   });

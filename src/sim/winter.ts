@@ -2,7 +2,7 @@ import balance from './balance.json';
 import { jobCapacity } from './building';
 import { activePerks } from './cultures';
 import { calendarOf, capitalise } from './calendar';
-import { familyAtFono, fonoWellAttended } from './fono';
+import { familyAtFono, fonoWellAttended } from './fonoAttendance';
 import { forgetPartners, houseRoom } from './life';
 import { familyName } from './names';
 import { activeFamilies, addLog, ageGroupOf, type Family, type GameState } from './state';
@@ -159,7 +159,7 @@ export function updateHardship(state: GameState): void {
     // days still count, only on some of them. The cold itself, the slower work and the wood burned stay as they are.
     const relieved = f.cold && !f.hungry && fonoWellAttended(state) && familyAtFono(state, f.id);
     if (f.cold || f.hungry) {
-      if (!relieved || state.day % balance.fono.coldReliefEvery === 0) f.hardshipDays += 1;
+      if (!relieved || (state.day + f.id) % balance.fono.coldReliefEvery === 0) f.hardshipDays += 1;
     } else f.hardshipDays = 0;
     // The last family carries on, however hard it gets: there is no game over. Like cozy mode,
     // hold the count short of a warning so a family that suffered alone is not sent away the day a neighbour arrives.
