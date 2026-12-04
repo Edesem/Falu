@@ -358,6 +358,7 @@ These are 19th–20th century descriptions and vary by village. Treat this as a 
 - **Houses from parts.** Walls (clay or timber), roofs (thatch or shingles), porch, chimney and gate are snapped together by rules, with a style per culture, such as carved gates in Székelyföld.
 - **Terrain from noise,** with presets per region: rolling bare hills for Mezőség, forested mountains for Székelyföld, vineyard slopes for Maros-Küküllő.
 - **Where AI helps:** writing the generator code, suggesting pattern variations, and speeding up research. Final art comes from the rules, so everything stays consistent and handcrafted-looking.
+- **Light and atmosphere: a warm, painted golden hour.** The toy pieces sit in soft, warm light, like a painted vista. Shade is coloured (warm violet), never grey. Haze builds up with distance and glows towards the sun, with gentle light shafts. Highlights bloom slightly, and the frame is split-toned (amber lights, cool-violet darks) with a soft vignette. Each season has its own grade, haze and bloom settings in `src/view/looks.ts`. Dawn and dusk push the grade warmer; night turns it blue and grey and lets lit windows bloom. Code: `shadeTint.ts` (coloured shade in every lit material), `postLook.ts` (per-moment settings) and `postFx.ts` (bloom → haze → tone mapping → grade).
 - **Tech:** React Three Fiber (React for 3D in the browser) fits your current skills. Godot is the alternative if you want a desktop or Steam build later.
 
 ## Open questions and next steps
