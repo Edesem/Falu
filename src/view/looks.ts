@@ -33,6 +33,8 @@ export interface SeasonLook {
   rim: number;
   /** Ambient occlusion: reach in world units, how thick surfaces count as, and blend strength (0 none, 1 full). */
   ao: { radius: number; thickness: number; intensity: number };
+  /** Meadow grass: colour multipliers at the root and the tip of each blade, and how much sun glows through. */
+  grass: { root: [number, number, number]; tip: [number, number, number]; glow: number };
 }
 
 export const LOOKS: Record<Season, SeasonLook> = {
@@ -47,6 +49,7 @@ export const LOOKS: Record<Season, SeasonLook> = {
     bloom: { strength: 0.28, radius: 0.55, threshold: 0.9 },
     rim: 0.55,
     ao: { radius: 0.5, thickness: 1, intensity: 0.7 },
+    grass: { root: [0.42, 0.5, 0.36], tip: [1.12, 1.18, 0.98], glow: 0.9 },
   },
   summer: {
     meadow: '#a0ad5c', meadowDark: '#829248', meadowDry: '#bdb469', forestFloor: '#56663a', clay: '#c19256', street: '#b89d78',
@@ -59,6 +62,7 @@ export const LOOKS: Record<Season, SeasonLook> = {
     bloom: { strength: 0.32, radius: 0.6, threshold: 0.88 },
     rim: 0.6,
     ao: { radius: 0.5, thickness: 1, intensity: 0.72 },
+    grass: { root: [0.45, 0.48, 0.36], tip: [1.18, 1.15, 0.95], glow: 1.0 },
   },
   autumn: {
     meadow: '#a6a862', meadowDark: '#8c9050', meadowDry: '#b8a66a', forestFloor: '#7a5e38', clay: '#b4834f', street: '#a89070',
@@ -71,6 +75,7 @@ export const LOOKS: Record<Season, SeasonLook> = {
     bloom: { strength: 0.3, radius: 0.6, threshold: 0.88 },
     rim: 0.7,
     ao: { radius: 0.5, thickness: 1, intensity: 0.75 },
+    grass: { root: [0.48, 0.44, 0.34], tip: [1.22, 1.1, 0.86], glow: 1.1 },
   },
   winter: {
     meadow: '#eef3f6', meadowDark: '#d4dfe7', meadowDry: '#e4eaee', forestFloor: '#dfe6ea', clay: '#e7e2dc', street: '#b8b0a6',
@@ -83,5 +88,6 @@ export const LOOKS: Record<Season, SeasonLook> = {
     bloom: { strength: 0.22, radius: 0.5, threshold: 0.95 },
     rim: 0.45,
     ao: { radius: 0.55, thickness: 1, intensity: 0.6 },
+    grass: { root: [0.6, 0.56, 0.5], tip: [1.08, 1.04, 0.96], glow: 0.6 },
   },
 };
