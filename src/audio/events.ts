@@ -14,7 +14,8 @@ export type SoundEvent =
 
 /** The few facts about the game that sounds react to. */
 export interface Snapshot {
-  sites: number;
+  /** Ids of the buildings and of the plots, so a cancelled site and a new one in the same interval still count. */
+  siteIds: readonly string[];
   /** The paths as `id:controlPoints` pairs, so a redrawn path counts even when the point total is the same. */
   streets: string;
   built: number;
@@ -28,7 +29,7 @@ export interface Snapshot {
 export function takeSnapshot(state: GameState): Snapshot {
   const result = state.festival.result;
   return {
-    sites: state.buildings.length + state.plots.length,
+    siteIds: [...state.buildings.map((b) => `b${b.id}`), ...state.plots.map((p) => `p${p.id}`)],
     streets: state.map.paths.map((p) => `${p.id}:${p.points.length}`).join(','),
     built: state.buildings.filter((b) => b.done).length,
     families: activeFamilies(state).length,
@@ -54,7 +55,8 @@ function streetsGrew(a: string, b: string): boolean {
 /** What should be heard when the game goes from `a` to `b`. */
 export function soundEventsBetween(a: Snapshot, b: Snapshot): SoundEvent[] {
   const out: SoundEvent[] = [];
-  if (b.sites > a.sites || streetsGrew(a.streets, b.streets)) out.push('placed');
+  const had = new Set(a.siteIds);
+  if (b.siteIds.some((id) => !had.has(id)) || streetsGrew(a.streets, b.streets)) out.push('placed');
   if (b.built > a.built) out.push('built');
   if (b.families > a.families) out.push('familyJoined');
   if (b.families < a.families) out.push('familyLeft');

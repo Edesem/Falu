@@ -36,6 +36,15 @@ describe('sound events from game changes', () => {
     expect(soundEventsBetween(before, takeSnapshot(state))).toEqual(['placed']);
   });
 
+  it('cancelling a site and placing another between two snapshots is still a placement', () => {
+    const state = createInitialState();
+    addBuilding(state, 'field', { x: 20.5, y: 20.5, rot: 0 });
+    const before = takeSnapshot(state);
+    state.buildings.pop();
+    addBuilding(state, 'field', { x: 30.5, y: 20.5, rot: 0 });
+    expect(soundEventsBetween(before, takeSnapshot(state))).toEqual(['placed']);
+  });
+
   it('removing a path is silent', () => {
     const state = createInitialState();
     unlockAll(state);
