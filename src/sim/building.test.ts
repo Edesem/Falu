@@ -16,6 +16,7 @@ import { type Plot } from './map';
 import { isOpenGround } from './world';
 import { createFullVillage, type GameState } from './state';
 import { bareWorld, poseFor } from './testPose';
+import { resolvePose } from './building';
 import { refillBushes } from './nodes';
 import { inRegion } from './world';
 import { advanceDay } from './tick';
@@ -235,5 +236,31 @@ describe('building over a picked-clean bush', () => {
     addBuilding(s, 'house', { x: 15, y: 15, rot: 0 });
     refillBushes(s);
     expect(s.nodes.some((n) => n.id === 900)).toBe(false);
+  });
+});
+
+describe('hasSpot on a diagonal path', () => {
+  it('counts a pose lined up with the path at any angle, as a click would', () => {
+    const s = bareWorld();
+    const angle = Math.PI / 6;
+    const tau: [number, number] = [Math.cos(angle), Math.sin(angle)];
+    const n: [number, number] = [-Math.sin(angle), Math.cos(angle)];
+    const P0 = { x: 18, y: 14 };
+    // The path runs 1.7 beside the lattice point P0; walls of stones 3.2 either side of it leave a corridor so tight
+    // that only a box lined up with the path fits, and only with its centre near P0.
+    const start: [number, number] = [P0.x - 1.7 * n[0] - 25 * tau[0], P0.y - 1.7 * n[1] - 25 * tau[1]];
+    const end: [number, number] = [P0.x - 1.7 * n[0] + 25 * tau[0], P0.y - 1.7 * n[1] + 25 * tau[1]];
+    s.map.paths.push({ id: 500, points: [start, end], width: 1.1 });
+    let id = 600;
+    for (const side of [3.2, -3.2]) {
+      for (let t = -25; t <= 25; t += 0.4) {
+        const x = P0.x - 1.7 * n[0] + side * n[0] + t * tau[0];
+        const y = P0.y - 1.7 * n[1] + side * n[1] + t * tau[1];
+        s.nodes.push({ id: id++, kind: 'stone', x, y, amount: 10 });
+      }
+    }
+    const pose = resolvePose(s, 'green', P0.x, P0.y, 0);
+    expect(placementProblem(s, 'green', pose)).toBeNull();
+    expect(hasSpot(s, 'green')).toBe(true);
   });
 });

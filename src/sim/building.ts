@@ -260,6 +260,10 @@ function* candidatePoses(state: GameState, kind: BuildingKind): Generator<Pose> 
   for (const rot of ROTATIONS)
     for (let y = y0; y <= box.maxY && y < state.map.height; y += step)
       for (let x = x0; x <= box.maxX && x < state.map.width; x += step) yield { x, y, rot };
+  // Near a path a click lines the building up with the path at whatever angle it runs, not just at the fixed turns.
+  if (PL.alignToPath && state.map.paths.length > 0)
+    for (let y = y0; y <= box.maxY && y < state.map.height; y += step)
+      for (let x = x0; x <= box.maxX && x < state.map.width; x += step) yield resolvePose(state, kind, x, y, 0);
 }
 
 /** How many times `hasSpot` has scanned the map for poses (not answered from its memo); for tests. */
