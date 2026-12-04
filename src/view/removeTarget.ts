@@ -1,0 +1,39 @@
+import { buildingObb } from '../sim/building';
+import type { Command } from '../sim/commands';
+import { pointInObb } from '../sim/geom';
+import { pathSamples } from '../sim/paths';
+import { nearestOnPolyline } from '../sim/spline';
+import type { GameState } from '../sim/state';
+
+/** How far beside a path's edge a click still counts as on it, in world units. */
+const PATH_SLACK = 0.15;
+
+export type RemoveCommand = Extract<Command, { type: 'removePath' | 'removePlot' | 'cancelSite' }>;
+
+/**
+ * What the Remove tool would take away at a ground point: an unfinished site first, then a plot, then a path.
+ * It reads the sim's geometry (boxes and the path's centre line), so it works at any rotation and curve.
+ */
+export function removeTarget(state: GameState, x: number, y: number): RemoveCommand | null {
+  const p: [number, number] = [x, y];
+  const site = state.buildings.find((b) => !b.done && pointInObb(p, buildingObb(b)));
+  if (site) return { type: 'cancelSite', buildingId: site.id };
+  const plot = state.plots.find((q) => pointInObb(p, q));
+  if (plot) return { type: 'removePlot', plotId: plot.id };
+  let best: { id: number; dist: number } | undefined;
+  for (const path of state.map.paths) {
+    const dist = nearestOnPolyline(pathSamples(path), p).dist - path.width / 2;
+    if (dist <= PATH_SLACK && (!best || dist < best.dist)) best = { id: path.id, dist };
+  }
+  return best ? { type: 'removePath', pathId: best.id } : null;
+}
+
+/** Removes whatever is at the point. Returns the reason it was refused, or null once it is gone. */
+export function removeAt(
+  game: { state: GameState; dispatch: (cmd: Command) => string | null },
+  x: number,
+  y: number,
+): string | null {
+  const cmd = removeTarget(game.state, x, y);
+  return cmd ? game.dispatch(cmd) : 'Nothing to remove here';
+}

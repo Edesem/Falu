@@ -1,0 +1,34 @@
+import balance from '../sim/balance.json';
+import { placementProblem, planPlot, snapPose } from '../sim/building';
+import type { Obb } from '../sim/geom';
+import { BUILDING_SPECS } from '../sim/map';
+import type { GameState } from '../sim/state';
+import type { Tool } from '../ui/uiState';
+
+export interface ToolPreview {
+  /** The box the tool would put down, where the sim would put it (snapped). */
+  box: Obb;
+  /** Why the sim would refuse it, or null if it would accept. */
+  problem: string | null;
+  /** The box the pointer asked for, when snapping moved or turned it; null if snapping changed nothing. */
+  ghost: Obb | null;
+}
+
+const MOVED = 0.01;
+
+/** What a placing tool shows under the pointer at a ground point (floats, not a tile); null for tools that place no box. */
+export function toolPreview(state: GameState, tool: Tool, x: number, y: number): ToolPreview | null {
+  if (tool.type === 'building') {
+    const [w, h] = BUILDING_SPECS[tool.kind].size;
+    const pose = snapPose(state, tool.kind, x, y, tool.rot);
+    const box = { ...pose, w, h };
+    const moved = Math.hypot(pose.x - x, pose.y - y) > MOVED || Math.abs(Math.sin(pose.rot - tool.rot)) > MOVED;
+    return { box, problem: placementProblem(state, tool.kind, pose), ghost: moved ? { x, y, rot: tool.rot, w, h } : null };
+  }
+  if (tool.type === 'plot') {
+    const plan = planPlot(state, x, y);
+    if ('box' in plan) return { box: plan.box, problem: null, ghost: null };
+    return { box: { x, y, rot: 0, w: balance.placement.plot.width, h: balance.map.plotDepth }, problem: plan.problem, ghost: null };
+  }
+  return null;
+}

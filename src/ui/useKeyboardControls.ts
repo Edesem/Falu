@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { useUi } from './uiState';
 import { useGame } from './useGame';
 
 /** True for a plain key press meant for the game: not typing in a form field, not a Ctrl/Alt/Cmd shortcut. */
@@ -10,6 +11,7 @@ export function isGameKey(e: KeyboardEvent, target: EventTarget | null = e.targe
 
 export function useKeyboardControls(): void {
   const game = useGame();
+  const { rotateTool } = useUi();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!isGameKey(e)) return;
@@ -19,8 +21,10 @@ export function useKeyboardControls(): void {
       } else if (e.key === '1') game.setSpeed('normal');
       else if (e.key === '2') game.setSpeed('fast');
       else if (e.key === '3') game.setSpeed('fastest');
+      else if (e.key === 'r' || e.key === 'R' || e.key === 'e' || e.key === 'E') rotateTool(1);
+      else if (e.key === 'q' || e.key === 'Q') rotateTool(-1);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [game]);
+  }, [game, rotateTool]);
 }

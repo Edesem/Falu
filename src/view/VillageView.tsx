@@ -1,14 +1,10 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { placementProblem, snapPose } from '../sim/building';
-import { distanceToPaths } from '../sim/paths';
 import { canWork } from '../sim/jobs';
 import type { OrderTarget } from '../sim/orders';
 import { calendarOf, type Season } from '../sim/calendar';
-import { BUILDING_SPECS } from '../sim/map';
-import type { GameState } from '../sim/state';
-import { useUi, type Tool } from '../ui/uiState';
+import { useUi } from '../ui/uiState';
 import { HeldKeys, mouseButtonsFor, panStep, selectsOnRelease, startTarget } from './cameraPan';
 import balance from '../sim/balance.json';
 import { PathStroke } from './pathInput';
@@ -16,8 +12,11 @@ import { committedPoints, previewStroke, type StrokePreview } from './pathPrevie
 import { ribbonGeometry } from './pathRibbon';
 import { useGame } from '../ui/useGame';
 import { villagerPosition } from './positions';
-import { buildingKey, buildingModel, facing, litGlass, plotFences, type BuildingLook } from './buildings';
-import { obbCorners } from '../sim/geom';
+import { buildingKey, buildingModel, litGlass, plotFences, type BuildingLook } from './buildings';
+import { obbCorners, type Obb } from '../sim/geom';
+import { toolPreview } from './toolPreview';
+import { removeAt, removeTarget } from './removeTarget';
+import { yardPoint } from './positions';
 import { wind } from './crops';
 import { Birds, Smoke, Weather } from './effects';
 import { celestialLight, daylight, skyColors, timeOfDay } from './daylight';
@@ -31,21 +30,6 @@ import { pick, type Picked } from './picking';
 import { bushKey, bushLaden, bushModel } from './bushes';
 import { outcropKey, outcropModel, stoneKey, stoneModel } from './stones';
 import { animatePerson, figureScale, makePerson, needsRebuild, type Person } from './people';
-
-function toolSize(tool: Tool): [number, number] {
-  if (tool.type === 'building') return BUILDING_SPECS[tool.kind].size as [number, number];
-  return [1, 1];
-}
-
-/** The box a tool would put down at a point: its pose (snapped as the sim will snap it) and whether the sim would refuse it. */
-function toolPreview(state: GameState, tool: Tool, x: number, y: number): { x: number; y: number; rot: number; blocked: boolean } {
-  if (tool.type === 'building') {
-    const pose = snapPose(state, tool.kind, x, y, 0);
-    return { ...pose, blocked: placementProblem(state, tool.kind, pose) !== null };
-  }
-  // A plot goes beside a path: the click only has to be near one.
-  return { x, y, rot: 0, blocked: distanceToPaths(state, x, y) > balance.placement.plot.frontReach };
-}
 
 type BadgeKind = 'cold' | 'hungry';
 const badgeCache = new Map<BadgeKind, THREE.SpriteMaterial>();
@@ -296,6 +280,21 @@ export function VillageView() {
     hover.add(hoverFill, hoverEdge);
     hover.visible = false;
     scene.add(hover);
+    // Where the pointer itself is, drawn faintly when the box snapped away from it (to a plot front or along a path).
+    const ghost = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 0.1, 1).translate(0, 0.05, 0)),
+      new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.55 }),
+    );
+    ghost.visible = false;
+    scene.add(ghost);
+    /** Stands a unit box on the highest corner of an oriented footprint so no slope hides it. */
+    const seatBox = (obj: THREE.Object3D, o: Obb) => {
+      obj.scale.set(o.w, 1, o.h);
+      obj.rotation.y = -o.rot;
+      let top = -Infinity;
+      for (const [cx, cz] of obbCorners(o)) top = Math.max(top, terrainHeight(store.state.map, cx, cz));
+      obj.position.set(o.x, top + 0.04, o.y);
+    };
 
     // The path being dragged: a soft ribbon, green while the way is clear and red from the first sample that is not.
     const ribbon = new THREE.Mesh(
@@ -556,11 +555,44 @@ export function VillageView() {
       const { tool, notify } = uiRef.current;
       if (!tool || tool.type === 'path') return;
       const err =
-        tool.type === 'plot'
-          ? store.dispatch({ type: 'markPlot', x, y })
-          : store.dispatch({ type: 'placeBuilding', kind: tool.kind, x, y, rot: 0, house: tool.house });
+        tool.type === 'remove'
+          ? removeAt(store, x, y)
+          : tool.type === 'plot'
+            ? store.dispatch({ type: 'markPlot', x, y })
+            : store.dispatch({ type: 'placeBuilding', kind: tool.kind, x, y, rot: tool.rot, house: tool.house });
       notify(err);
       if (!err && tool.type === 'building') uiRef.current.setTool(null);
+    }
+
+    // The tool box follows the pointer; it is redrawn when the tool changes (a turn) while the pointer rests.
+    let lastAt: [number, number] | null = null;
+    let shownTool: unknown = null;
+    function showTool(tool: ReturnType<typeof useUi>['tool'], at: [number, number] | null) {
+      shownTool = tool;
+      if (!at || !tool || tool.type === 'path') {
+        hover.visible = false;
+        ghost.visible = false;
+        renderer.domElement.title = '';
+        return;
+      }
+      if (tool.type === 'remove') {
+        hover.visible = false;
+        ghost.visible = false;
+        renderer.domElement.style.cursor = removeTarget(store.state, at[0], at[1]) ? 'pointer' : '';
+        renderer.domElement.title = '';
+        return;
+      }
+      const preview = toolPreview(store.state, tool, at[0], at[1]);
+      if (!preview) return;
+      hover.visible = true;
+      seatBox(hover, preview.box);
+      ghost.visible = !!preview.ghost;
+      if (preview.ghost) seatBox(ghost, preview.ghost);
+      const blocked = preview.problem !== null;
+      // The refusal shows as a tooltip at the pointer, so a red box says why.
+      renderer.domElement.title = preview.problem ?? '';
+      (hoverFill.material as THREE.MeshBasicMaterial).color.set(blocked ? '#e0473a' : '#4fd34f');
+      (hoverEdge.material as THREE.LineBasicMaterial).color.set(blocked ? '#ff6a5a' : '#8dff8d');
     }
 
     function onMove(e: PointerEvent) {
@@ -576,23 +608,8 @@ export function VillageView() {
       const selected = uiRef.current.selection;
       renderer.domElement.style.cursor =
         !tool && selected?.type === 'villager' && orderTarget(pickAt(e)) ? 'pointer' : '';
-      if (!at || !tool || tool.type === 'path') {
-        hover.visible = false;
-        return;
-      }
-      const [w, h] = toolSize(tool);
-      const pose = toolPreview(store.state, tool, at[0], at[1]);
-      hover.visible = true;
-      hover.scale.set(w, 1, h);
-      hover.position.set(pose.x, 0, pose.y);
-      hover.rotation.y = -pose.rot;
-      // Stand the preview on the highest corner of the footprint so no slope hides it.
-      let top = -Infinity;
-      for (const [cx, cz] of obbCorners({ x: pose.x, y: pose.y, rot: pose.rot, w, h })) top = Math.max(top, terrainHeight(store.state.map, cx, cz));
-      hover.position.y = top + 0.04;
-      const blocked = pose.blocked;
-      (hoverFill.material as THREE.MeshBasicMaterial).color.set(blocked ? '#e0473a' : '#4fd34f');
-      (hoverEdge.material as THREE.LineBasicMaterial).color.set(blocked ? '#ff6a5a' : '#8dff8d');
+      lastAt = at;
+      showTool(tool, at);
     }
 
     // Without a tool, a left press may start a drag that pans the map: select only on a click.
@@ -662,6 +679,8 @@ export function VillageView() {
         if (stroke) return dropStroke();
         uiRef.current.setTool(null);
         hover.visible = false;
+        ghost.visible = false;
+        renderer.domElement.title = '';
       }
       if (e.key === 'Shift' && stroke) {
         stroke.setShiftStraight(e.type === 'keydown');
@@ -673,6 +692,16 @@ export function VillageView() {
     renderer.domElement.addEventListener('pointermove', onMove);
     renderer.domElement.addEventListener('pointerdown', onDown);
     renderer.domElement.addEventListener('contextmenu', onContext);
+    // Alt+wheel turns a building tool instead of zooming; the capture listener sees it before the camera controls do.
+    const onWheel = (e: WheelEvent) => {
+      if (!e.altKey || uiRef.current.tool?.type !== 'building') return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      // Some browsers turn Alt+wheel into a sideways scroll, so take whichever axis moved.
+      const delta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+      uiRef.current.rotateTool(delta > 0 ? 1 : -1);
+    };
+    renderer.domElement.addEventListener('wheel', onWheel, { capture: true, passive: false });
     window.addEventListener('pointerup', onUp);
     window.addEventListener('keydown', onKey);
     window.addEventListener('keyup', onKey);
@@ -682,16 +711,14 @@ export function VillageView() {
       const s = store.state;
       const b = s.buildings.find((o) => o.kind === 'house' && o.x === hx && o.y === hz);
       if (!b) return [hx, hz];
-      const a = facing(b);
-      const lx = 0.46;
-      const lz = 0.12;
-      return [hx + Math.cos(a) * lx + Math.sin(a) * lz, hz - Math.sin(a) * lx + Math.cos(a) * lz];
+      return yardPoint(b);
     };
 
     let raf = 0;
     let lastFrame = performance.now() / 1000;
     const animate = () => {
       const s = store.state;
+      if (uiRef.current.tool !== shownTool) showTool(uiRef.current.tool, lastAt);
       const frac = store.dayFraction;
       const t = performance.now() / 1000;
       const green = s.festival.result?.held ? s.buildings.find((b) => b.kind === 'green' && b.done) : undefined;

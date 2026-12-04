@@ -4,11 +4,20 @@ import { useEffect } from 'react';
 import { createFullVillage } from '../sim/state';
 import { GameStore } from '../sim/store';
 import { GameProvider } from './useGame';
-import { UiProvider, useUi, type Selection } from './uiState';
+import { UiProvider, useUi, type Selection, type Tool } from './uiState';
 import { BuildMenu } from './BuildMenu';
 import { UnlockCelebration } from './UnlockCelebration';
 import { Inspector } from './Inspector';
 import { checkUnlocks, unlockAll } from '../sim/unlocks';
+import { addBuilding, markPlot } from '../sim/building';
+import { useKeyboardControls } from './useKeyboardControls';
+import { removeAt } from '../view/removeTarget';
+import * as building from '../sim/building';
+
+vi.mock('../sim/building', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../sim/building')>();
+  return { ...actual, hasSpot: vi.fn(actual.hasSpot) };
+});
 
 afterEach(cleanup);
 
@@ -44,6 +53,30 @@ describe('BuildMenu', () => {
   it('shows whether a building has room to go up', () => {
     renderWith(<BuildMenu />);
     expect(screen.getByTestId('build-clayPit').textContent).toMatch(/room to build/);
+  });
+
+  it('says there is no room yet when nothing fits', () => {
+    const store = new GameStore(createFullVillage());
+    unlockAll(store.state);
+    store.state.map.regions = store.state.map.regions.filter((r) => r.kind !== 'clay');
+    renderWith(<BuildMenu />, store);
+    expect(screen.getByTestId('build-clayPit').textContent).toMatch(/no room yet/);
+    expect(screen.getByTestId('build-field').textContent).toMatch(/room to build/);
+  });
+
+  it('asks where there is room only when the store changes, not on every render', () => {
+    const store = renderWith(<BuildMenu />);
+    const spy = vi.mocked(building.hasSpot);
+    spy.mockClear();
+    act(() => {
+      store.dispatch({ type: 'setFeast', amount: 0 });
+    });
+    expect(spy).toHaveBeenCalled();
+    spy.mockClear();
+    // Picking a house option re-renders the menu but is no change to the village.
+    fireEvent.change(screen.getByLabelText('Roof'), { target: { value: 'shingle' } });
+    fireEvent.click(screen.getByLabelText('Porch'));
+    expect(spy).not.toHaveBeenCalled();
   });
 
   it('choosing a building picks it as the tool', () => {
@@ -136,6 +169,126 @@ describe('BuildMenu', () => {
     expect(screen.getByText(/Paths: Build a new house/)).toBeTruthy();
     fireEvent.click(button);
     expect(screen.getByTestId('tool').textContent).toBe('none');
+  });
+});
+
+function Keys() {
+  useKeyboardControls();
+  return null;
+}
+
+function SetTool({ tool }: { tool: Tool }) {
+  const { setTool } = useUi();
+  useEffect(() => setTool(tool), [tool, setTool]);
+  return null;
+}
+
+const STEP = (15 * Math.PI) / 180;
+const currentTool = () => JSON.parse(screen.getByTestId('tool').textContent!);
+
+describe('rotating a building tool', () => {
+  const house: Tool = { type: 'building', kind: 'storehouse', rot: 0 };
+
+  it('R and E turn it clockwise by the placement step and Q turns it back', () => {
+    renderWith(
+      <>
+        <Keys />
+        <SetTool tool={house} />
+      </>,
+    );
+    fireEvent.keyDown(window, { key: 'r' });
+    expect(currentTool().rot).toBeCloseTo(STEP);
+    fireEvent.keyDown(window, { key: 'E' });
+    expect(currentTool().rot).toBeCloseTo(2 * STEP);
+    fireEvent.keyDown(window, { key: 'q' });
+    expect(currentTool().rot).toBeCloseTo(STEP);
+  });
+
+  it('leaves other tools alone', () => {
+    renderWith(
+      <>
+        <Keys />
+        <SetTool tool={{ type: 'plot' }} />
+      </>,
+    );
+    fireEvent.keyDown(window, { key: 'r' });
+    expect(currentTool()).toEqual({ type: 'plot' });
+  });
+
+  it('does not rotate while typing in a field', () => {
+    renderWith(
+      <>
+        <Keys />
+        <SetTool tool={house} />
+        <input aria-label="name" />
+      </>,
+    );
+    fireEvent.keyDown(screen.getByLabelText('name'), { key: 'r' });
+    expect(currentTool().rot).toBe(0);
+  });
+
+  it('keeps the turn when the house choices change', () => {
+    renderWith(
+      <>
+        <Keys />
+        <BuildMenu />
+      </>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /^House$/ }));
+    fireEvent.keyDown(window, { key: 'r' });
+    fireEvent.change(screen.getByLabelText('Roof'), { target: { value: 'shingle' } });
+    expect(currentTool().rot).toBeCloseTo(STEP);
+  });
+});
+
+describe('the remove tool', () => {
+  it('is a button in the build menu', () => {
+    renderWith(<BuildMenu />);
+    fireEvent.click(screen.getByRole('button', { name: /^Remove/ }));
+    expect(currentTool()).toEqual({ type: 'remove' });
+    expect(screen.getByText(/to remove it/)).toBeTruthy();
+  });
+
+  const villageWithExtras = () => {
+    const store = new GameStore(createFullVillage());
+    const s = store.state;
+    expect(markPlot(s, 22.5, 12.9)).toBeNull();
+    const plot = s.plots[s.plots.length - 1];
+    const site = addBuilding(s, 'storehouse', { x: 20, y: 20, rot: 0.5 });
+    return { store, plot, site, path: s.map.paths[0] };
+  };
+
+  it('removes an empty plot', () => {
+    const { store, plot } = villageWithExtras();
+    expect(removeAt(store, plot.x, plot.y)).toBeNull();
+    expect(store.state.plots.some((p) => p.id === plot.id)).toBe(false);
+  });
+
+  it('cancels an unfinished site', () => {
+    const { store, site } = villageWithExtras();
+    expect(removeAt(store, site.x, site.y)).toBeNull();
+    expect(store.state.buildings.some((b) => b.id === site.id)).toBe(false);
+  });
+
+  it('removes a path that no plot needs, and says why when one does', () => {
+    const { store, plot, path } = villageWithExtras();
+    expect(removeAt(store, 24.4, 13.5)).toMatch(/plot depends on this path/);
+    expect(store.state.map.paths).toHaveLength(1);
+    store.state.plots = store.state.plots.filter((p) => p.id !== plot.id);
+    store.state.plots = [];
+    expect(removeAt(store, 24.4, 13.5)).toBeNull();
+    expect(store.state.map.paths.some((p) => p.id === path.id)).toBe(false);
+  });
+
+  it('shows the sim’s refusal for a plot with a house on it', () => {
+    const { store } = villageWithExtras();
+    const home = store.state.plots[0];
+    expect(removeAt(store, home.x, home.y)).toBe('A house stands on this plot');
+  });
+
+  it('says so when there is nothing there', () => {
+    const { store } = villageWithExtras();
+    expect(removeAt(store, 3, 3)).toBe('Nothing to remove here');
   });
 });
 

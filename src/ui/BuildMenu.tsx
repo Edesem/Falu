@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { canAfford, hasSpot } from '../sim/building';
 import { effectiveBuildingCost } from '../sim/cultures';
 import { BUILDING_KINDS, DEFAULT_HOUSE, SHUTTER_COLOURS, type HouseOptions } from '../sim/map';
@@ -10,6 +10,13 @@ import { useGame } from './useGame';
 
 export function BuildMenu() {
   const { state, version } = useGame();
+  // Where there is room is asked once per change of the store, not once per render.
+  const room = useMemo(() => {
+    const found = {} as Record<string, boolean>;
+    for (const kind of BUILDING_KINDS) found[kind] = hasSpot(state, kind, version);
+    return found;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the store mutates `state` in place; `version` says it changed
+  }, [version]);
   const { tool, setTool } = useUi();
   const [house, setHouseState] = useState<HouseOptions>(DEFAULT_HOUSE);
   // Keep a house tool that is already picked in step with the choices.
@@ -40,19 +47,21 @@ export function BuildMenu() {
         <button aria-pressed={active('plot')} onClick={() => setTool(active('plot') ? null : { type: 'plot' })}>
           House plot
         </button>
+        <button aria-pressed={active('remove')} onClick={() => setTool(active('remove') ? null : { type: 'remove' })}>
+          Remove
+        </button>
       </div>
       {pathLocked && <small className="unlock-hint">Paths: {progressText('street')}</small>}
       <ul className="buildlist">
         {BUILDING_KINDS.map((kind) => {
           const cost = effectiveBuildingCost(state, kind, kind === 'house' ? house : undefined);
           const locked = !isUnlocked(state, kind);
-          const room = !locked && hasSpot(state, kind, version);
           return (
             <li key={kind} data-testid={`build-${kind}`} className={locked ? 'locked' : undefined}>
               <button
                 aria-pressed={active(kind)}
                 disabled={locked || (!canAfford(state, cost) && !active(kind))}
-                onClick={() => setTool(active(kind) ? null : { type: 'building', kind, house: kind === 'house' ? house : undefined })}
+                onClick={() => setTool(active(kind) ? null : { type: 'building', kind, rot: 0, house: kind === 'house' ? house : undefined })}
               >
                 {BUILDING_LABELS[kind]}
               </button>{' '}
@@ -60,7 +69,7 @@ export function BuildMenu() {
                 <small className="unlock-hint">{progressText(kind)}</small>
               ) : (
                 <small>
-                  {fmtCost(cost)} · {room ? 'room to build' : 'no room'}
+                  {fmtCost(cost)} · {room[kind] ? 'room to build' : 'no room yet'}
                 </small>
               )}
             </li>
@@ -99,7 +108,9 @@ export function BuildMenu() {
         </span>
       </fieldset>
       {tool?.type === 'path' && <p className="hint">Drag to draw a path. Hold Shift for a straight line. Esc to stop.</p>}
-      {tool && tool.type !== 'path' && <p className="hint">Click the map to place. Esc to stop.</p>}
+      {tool?.type === 'plot' && <p className="hint">Click beside a path to mark a plot. Esc to stop.</p>}
+      {tool?.type === 'building' && <p className="hint">Click the map to place. R or E turns it right, Q left (Alt+wheel too). Esc to stop.</p>}
+      {tool?.type === 'remove' && <p className="hint">Click a path, an empty plot or an unfinished site to remove it. Esc to stop.</p>}
     </section>
   );
 }

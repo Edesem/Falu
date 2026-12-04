@@ -1,0 +1,73 @@
+import { obbCorners } from '../sim/geom';
+import { BUILDING_SPECS } from '../sim/map';
+import { addBuilding, markPlot } from '../sim/building';
+import { applyCommand } from '../sim/commands';
+import { bareWorld } from '../sim/testPose';
+import balance from '../sim/balance.json';
+import { toolPreview } from './toolPreview';
+
+const deg = (d: number) => (d * Math.PI) / 180;
+
+describe('toolPreview', () => {
+  it('shows a building tool as its rotated footprint box, valid in open meadow', () => {
+    const s = bareWorld();
+    const p = toolPreview(s, { type: 'building', kind: 'field', rot: deg(45) }, 15, 8)!;
+    const [w, h] = BUILDING_SPECS.field.size;
+    expect(p.box).toMatchObject({ x: 15, y: 8, w, h });
+    expect(p.box.rot).toBeCloseTo(deg(45));
+    expect(p.problem).toBeNull();
+    expect(p.ghost).toBeNull();
+  });
+
+  it('gives the refusal as the reason when the box overlaps something', () => {
+    const s = bareWorld();
+    addBuilding(s, 'storehouse', { x: 15, y: 8, rot: 0 }, { done: true });
+    const p = toolPreview(s, { type: 'building', kind: 'field', rot: deg(30) }, 15.4, 8)!;
+    expect(p.problem).toMatch(/free open land/);
+    expect(p.box.rot).toBeCloseTo(deg(30));
+  });
+
+  it('shows where a building snaps to a path as a ghost of what the pointer asked for', () => {
+    const s = bareWorld();
+    applyCommand(s, { type: 'drawPath', points: [[8, 16], [14, 18], [22, 16]] });
+    const p = toolPreview(s, { type: 'building', kind: 'field', rot: deg(15) }, 15, 14.8)!;
+    expect(p.ghost).not.toBeNull();
+    expect(p.ghost!.rot).toBeCloseTo(deg(15));
+    expect(p.ghost!.rot).not.toBeCloseTo(p.box.rot, 2);
+  });
+
+  it('shows a house snapping to the front of a free plot', () => {
+    const s = bareWorld();
+    applyCommand(s, { type: 'drawPath', points: [[8, 14], [20, 14]] });
+    expect(markPlot(s, 14, 13.2)).toBeNull();
+    const plot = s.plots[0];
+    const p = toolPreview(s, { type: 'building', kind: 'house', rot: 0 }, plot.x + 0.3, plot.y + 0.4)!;
+    expect(p.problem).toBeNull();
+    expect(p.box.rot).toBeCloseTo(plot.rot);
+    expect(p.ghost).not.toBeNull();
+  });
+
+  it('shows the plot a click beside a path would mark, as markPlot would place it', () => {
+    const s = bareWorld();
+    applyCommand(s, { type: 'drawPath', points: [[8, 14], [14, 17], [20, 14]] });
+    const p = toolPreview(s, { type: 'plot' }, 14, 16.2)!;
+    expect(p.problem).toBeNull();
+    expect(markPlot(s, 14, 16.2)).toBeNull();
+    expect(p.box).toMatchObject({ x: s.plots[0].x, y: s.plots[0].y, rot: s.plots[0].rot });
+    expect(obbCorners(p.box)).toHaveLength(4);
+  });
+
+  it('shows a plot with a reason when nothing can be marked there', () => {
+    const s = bareWorld();
+    applyCommand(s, { type: 'drawPath', points: [[8, 14], [20, 14]] });
+    const p = toolPreview(s, { type: 'plot' }, 14, 8)!;
+    expect(p.problem).toMatch(/beside a path/);
+    expect(p.box).toMatchObject({ x: 14, y: 8, w: balance.placement.plot.width, h: balance.map.plotDepth });
+  });
+
+  it('has no box for the path and remove tools', () => {
+    const s = bareWorld();
+    expect(toolPreview(s, { type: 'path' }, 1, 1)).toBeNull();
+    expect(toolPreview(s, { type: 'remove' }, 1, 1)).toBeNull();
+  });
+});
