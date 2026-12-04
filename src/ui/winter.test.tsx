@@ -8,6 +8,7 @@ import { Decisions } from './Decisions';
 import { VillageLog } from './VillageLog';
 import { FamilyRoster } from './FamilyRoster';
 import { TopBar } from './TopBar';
+import { UiProvider } from './uiState';
 
 afterEach(cleanup);
 
@@ -81,7 +82,7 @@ describe('FamilyRoster moods', () => {
 
 describe('Cozy setting', () => {
   it('can be switched on from the top bar menu', () => {
-    const store = renderWith(<TopBar />);
+    const store = renderWith(<UiProvider><TopBar /></UiProvider>);
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     fireEvent.click(screen.getByLabelText('Cozy'));
     expect(store.state.settings.cozy).toBe(true);
