@@ -86,6 +86,8 @@ export interface SeasonSummary {
   story: string;
   /** Set when the woodcutters are using up the forest in reach. */
   forest?: string;
+  /** How the winter evenings at the fonó went, told in spring. */
+  fono?: string;
 }
 
 export interface DayReport {

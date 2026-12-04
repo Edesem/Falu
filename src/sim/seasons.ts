@@ -5,6 +5,7 @@ import { nextRandom } from './rng';
 import { activeFamilies, addLog, emptyFono, familyOf, type Family, type GameState, type WorkJob } from './state';
 import { refillBushes } from './nodes';
 import { forestNote } from './forestOutlook';
+import { fonoSummary } from './fonoStories';
 import { askToSettle, holdFestival } from './festival';
 import { births, deaths, expectedBirths, weddings } from './life';
 import { joinFamilyTrade } from './jobs';
@@ -17,7 +18,7 @@ const TRADE_STORIES: Record<string, string> = {
   builder: 'kept the village’s roofs and walls in good repair',
   reedCutter: 'cut reed for new roofs',
   clayDigger: 'dug clay for new walls',
-  spinner: 'spun cloth by the fire',
+  spinner: 'spun cloth and sang by the fire at the fonó',
   musician: 'played music that carried down the street',
   smith: 'kept the forge ringing and the tools sharp',
 };
@@ -98,6 +99,8 @@ export function startSeason(state: GameState): void {
   if (season === SEASONS[2] && activeFamilies(state).length >= balance.festival.minFamilies) holdFestival(state);
   if (season !== SEASONS[3]) askToSettle(state);
   const forest = forestNote(state);
+  // Told in spring, once the winter's evenings are over (the record is cleared when the next winter starts).
+  const fono = season === SEASONS[0] ? fonoSummary(state) : undefined;
   state.summary = {
     year,
     season,
@@ -109,6 +112,7 @@ export function startSeason(state: GameState): void {
     next: whatsNext(state),
     story: familyStory(state),
     ...(forest ? { forest } : {}),
+    ...(fono ? { fono } : {}),
   };
   state.seasonStartPeople = state.villagers.length;
 }

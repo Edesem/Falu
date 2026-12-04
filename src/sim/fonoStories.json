@@ -1,0 +1,33 @@
+{
+  "first": [
+    "The first evening at the fonó: {teller} told {tale} while the spindles hummed.",
+    "The first evening at the fonó: the young people sang {song} and the wheels kept time.",
+    "The first evening at the fonó: {teller} began {tale}, and the whole room fell quiet."
+  ],
+  "met": [
+    "{woman} and {man} first caught each other’s eye at the fonó, and now they are courting.",
+    "Between the songs and the spinning at the fonó, {woman} and {man} found each other. They are courting now.",
+    "{woman} and {man} sat side by side at the fonó all winter long, and now they are courting."
+  ],
+  "summary": {
+    "evenings": "The fonó saw {evenings} evenings this winter, with {average} people a night on average.",
+    "told": "{teller} told {tale}, and {song} was sung again and again.",
+    "couples": {
+      "one": "One couple met there.",
+      "many": "{count} couples met there."
+    },
+    "quiet": "The fonó stayed quiet this winter."
+  },
+  "tales": {
+    "hungarian": ["the ballad of Kelemen the Mason", "the tale of the prince and the golden apples", "the story of the Fairy Ilona"],
+    "romanian": ["the ballad of Miorița, the little ewe", "the tale of Greuceanu and the dragon", "the story of Youth Without Age"],
+    "saxon": ["the tale of the Pied Piper", "the story of the mountain spirit and the miner", "the tale of the golden cradle"],
+    "roma": ["the tale of the wandering fiddler", "the story of the moon who lost her way", "the tale of the seven brothers and the fire"]
+  },
+  "songs": {
+    "hungarian": ["a lament from the Kalotaszeg hills", "a wedding round from the Mezőség", "a shepherd’s song"],
+    "romanian": ["a doina of the old shepherds", "a colind for the winter nights", "a wedding song from the valley"],
+    "saxon": ["an old Saxon choral", "a spinning song from the Burzenland", "a harvest round"],
+    "roma": ["a slow lament for the road", "a quick dance tune on the fiddle", "a song of the open fire"]
+  }
+}

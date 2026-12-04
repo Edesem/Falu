@@ -1,0 +1,109 @@
+import { addBuilding } from './building';
+import balance from './balance.json';
+import stories from './fonoStories.json';
+import { winterEvening } from './fono';
+import { createFullVillage, type GameState, type Villager } from './state';
+import { startSeason } from './seasons';
+import { heatAndFeed } from './winter';
+
+const WINTER = 90;
+
+function village(seed: number, withFono = true): GameState {
+  const s = createFullVillage(seed);
+  s.day = WINTER;
+  s.resources.wood = 500;
+  s.resources.food = 500;
+  if (withFono) addBuilding(s, 'spinningHouse', { x: 30, y: 30, rot: 0 }, { done: true });
+  for (const v of s.villagers) v.job = 'idle';
+  return s;
+}
+
+function evening(s: GameState): void {
+  heatAndFeed(s);
+  winterEvening(s);
+  s.day += 1;
+}
+
+const chronicle = (s: GameState) => s.log.filter((e) => e.chronicle).map((e) => e.text);
+
+function allStrings(x: unknown): string[] {
+  if (typeof x === 'string') return [x];
+  if (Array.isArray(x)) return x.flatMap(allStrings);
+  if (x && typeof x === 'object') return Object.values(x).flatMap(allStrings);
+  return [];
+}
+
+describe('fonó story data', () => {
+  it('holds templates only, with no written dialogue', () => {
+    const texts = allStrings(stories);
+    expect(texts.length).toBeGreaterThan(10);
+    for (const t of texts) expect(t).not.toMatch(/["“”«»]/);
+  });
+});
+
+describe('fonó stories in the chronicle', () => {
+  it('tell of the first evening of the winter once, in the chronicle', () => {
+    const s = village(1);
+    evening(s);
+    const first = chronicle(s).filter((t) => /fonó/i.test(t));
+    expect(first).toHaveLength(1);
+    evening(s);
+    evening(s);
+    expect(chronicle(s).filter((t) => /first evening/i.test(t))).toHaveLength(1);
+  });
+
+  it('tell nothing without a fonó, or when it is cold', () => {
+    const none = village(1, false);
+    evening(none);
+    expect(chronicle(none).filter((t) => /fonó/i.test(t))).toHaveLength(0);
+    const cold = village(1);
+    cold.resources.wood = 0;
+    evening(cold);
+    expect(chronicle(cold).filter((t) => /fonó/i.test(t))).toHaveLength(0);
+  });
+
+  it('name a couple who met there, once, in place of the plain courting line', () => {
+    let seen = false;
+    for (let seed = 1; seed <= 30 && !seen; seed++) {
+      const s = village(seed);
+      const girl: Villager = { id: s.nextId++, familyId: s.families[0].id, name: 'Ilona', age: 19, job: 'idle', skills: {}, sex: 'f' };
+      s.villagers.push(girl);
+      for (let d = 0; d < balance.daysPerSeason && girl.betrothedId === undefined; d++) evening(s);
+      if (girl.betrothedId === undefined) continue;
+      seen = true;
+      const man = s.villagers.find((v) => v.id === girl.betrothedId)!;
+      const told = chronicle(s).filter((t) => t.includes('Ilona') && t.includes(man.name));
+      expect(told).toHaveLength(1);
+      expect(s.log.filter((e) => e.text.includes('are courting after the spinning evenings') && e.text.includes('Ilona'))).toHaveLength(0);
+    }
+    expect(seen).toBe(true);
+  });
+
+  it('are the same for the same seed', () => {
+    const run = () => {
+      const s = village(7);
+      for (let d = 0; d < 10; d++) evening(s);
+      return s.log.map((e) => e.text);
+    };
+    expect(run()).toEqual(run());
+  });
+});
+
+describe('fonó in the season summary', () => {
+  it('spring tells how the winter evenings went', () => {
+    const s = village(1);
+    for (let d = 0; d < balance.daysPerSeason; d++) evening(s);
+    s.day = balance.daysPerSeason * 4; // spring
+    startSeason(s);
+    expect(s.summary!.fono).toMatch(new RegExp(`${balance.daysPerSeason}`));
+    expect(s.summary!.fono).toMatch(/fonó/);
+  });
+
+  it('is left out when there was no fonó', () => {
+    const s = village(1, false);
+    for (let d = 0; d < balance.daysPerSeason; d++) evening(s);
+    s.day = balance.daysPerSeason * 4;
+    startSeason(s);
+    expect(s.summary!.fono).toBeUndefined();
+  });
+});

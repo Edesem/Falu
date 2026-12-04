@@ -30,6 +30,13 @@ describe('SeasonSummary', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('tells how the winter evenings at the fonó went', () => {
+    const store = new GameStore(createFullVillage());
+    store.state.summary = { year: 2, season: 'spring', food: 1, wood: 1, stone: 0, people: 4, peopleChange: 0, next: 'Next', story: 'A story.', fono: 'The fonó saw 30 evenings this winter.' };
+    renderWith(<SeasonSummary />, store);
+    expect(screen.getByRole('dialog').textContent).toMatch(/The fonó saw 30 evenings/);
+  });
+
   it('continues at the speed the game had before the season ended', () => {
     const store = new GameStore(createFullVillage());
     store.setSpeed('fast');

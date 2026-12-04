@@ -111,8 +111,8 @@ function canLeaveHome(state: GameState, v: Villager): boolean {
   return !home.some(young) || home.some(staying);
 }
 
-/** Young people meet at the spinning evenings and some start courting; returns the new couples. A `pool` limits who can meet. */
-export function courtship(state: GameState, rand: Rand = () => nextRandom(state), chance = L.courtshipChance, pool?: ReadonlySet<Villager>): [Villager, Villager][] {
+/** Young people meet at the spinning evenings and some start courting; returns the new couples. A `pool` limits who can meet; a `story` tells each new couple in its own words instead of the plain line. */
+export function courtship(state: GameState, rand: Rand = () => nextRandom(state), chance = L.courtshipChance, pool?: ReadonlySet<Villager>, story?: (woman: Villager, man: Villager) => string): [Villager, Villager][] {
   const pairs: [Villager, Villager][] = [];
   const room = roomByFamily(state);
   // With a pool, only people in it can meet (the fonó's attendees); otherwise everyone can.
@@ -137,7 +137,8 @@ export function courtship(state: GameState, rand: Rand = () => nextRandom(state)
     room.set(man.familyId, room.get(man.familyId)! - 1);
     room.set(woman.familyId, room.get(woman.familyId)! + 1);
     pairs.push([woman, man]);
-    addLog(state, `${fullName(state, woman)} and ${fullName(state, man)} are courting after the spinning evenings.`);
+    if (story) addLog(state, story(woman, man), true);
+    else addLog(state, `${fullName(state, woman)} and ${fullName(state, man)} are courting after the spinning evenings.`);
   }
   return pairs;
 }

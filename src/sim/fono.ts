@@ -2,8 +2,9 @@ import balance from './balance.json';
 import { calendarOf } from './calendar';
 import { courtship } from './life';
 import { fonoAttendees, isYoung } from './fonoAttendance';
+import { firstEveningStory, metAtFonoStory } from './fonoStories';
 import { nextRandom } from './rng';
-import type { GameState, Villager } from './state';
+import { addLog, type GameState, type Villager } from './state';
 
 export { familyAtFono, fonoAttendees, fonoWellAttended } from './fonoAttendance';
 
@@ -29,11 +30,15 @@ export function winterEvening(state: GameState): void {
   if (fono.warm) {
     going = fonoAttendees(state);
     young = going.filter(isYoung).length;
+    if (fono.attendance === 0 && going.length) {
+      const told = firstEveningStory(state, going);
+      if (told) addLog(state, told, true);
+    }
     fono.attendance += going.length;
     fono.youngAttendance += young;
   }
   // The season's chance is spread over its days, so the whole winter adds up to it.
   const daily = 1 - Math.pow(1 - winterCourtshipChance(state, young), 1 / balance.daysPerSeason);
-  const pairs = courtship(state, () => nextRandom(state), daily, going && new Set(going));
+  const pairs = courtship(state, () => nextRandom(state), daily, going && new Set(going), going && ((woman, man) => metAtFonoStory(state, woman, man)));
   if (going) for (const [woman, man] of pairs) fono.metThere.push(woman.id, man.id);
 }
