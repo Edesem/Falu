@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { daylight } from './daylight';
-import { AoPass, applyLook, GradeShader, HazeShader } from './postFx';
+import { AoPass, applyLook, GradeShader, hideFromAo, HazeShader } from './postFx';
 import { lookParams } from './postLook';
 
 /** Uniform names a GLSL source declares. */
@@ -88,5 +88,21 @@ describe('ambient occlusion pass', () => {
     expect(ao.gtaoMaterial.uniforms.radius.value).toBe(p.ao.radius);
     expect(ao.gtaoMaterial.uniforms.thickness.value).toBe(p.ao.thickness);
     ao.dispose();
+  });
+});
+
+describe('hideFromAo', () => {
+  it('hides sprites and see-through objects that write no depth while the AO reads the scene, then restores them', () => {
+    const scene = new THREE.Scene();
+    const smoke = new THREE.Sprite(new THREE.SpriteMaterial({ depthWrite: false }));
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }));
+    const house = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial());
+    const hidden = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial());
+    hidden.visible = false;
+    scene.add(smoke, glow, house, hidden);
+    const restore = hideFromAo(scene);
+    expect([smoke.visible, glow.visible, house.visible, hidden.visible]).toEqual([false, false, true, false]);
+    restore();
+    expect([smoke.visible, glow.visible, house.visible, hidden.visible]).toEqual([true, true, true, false]);
   });
 });

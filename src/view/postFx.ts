@@ -193,6 +193,26 @@ export function applyLook(t: LookTargets, p: LookParams, s: LookScene): void {
   t.ao.updateGtaoMaterial({ radius: p.ao.radius, thickness: p.ao.thickness });
 }
 
+/**
+ * Hides what should not occlude in the AO's own depth/normal pass: sprites (smoke, snow) and see-through things
+ * that write no depth, which the pass would otherwise draw as solid. Returns a function that shows them again.
+ */
+export function hideFromAo(scene: THREE.Object3D): () => void {
+  const hidden: THREE.Object3D[] = [];
+  scene.traverse((o) => {
+    if (!o.visible) return;
+    const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+    const noDepth = !!m && (Array.isArray(m) ? m.every((x) => !x.depthWrite) : !m.depthWrite);
+    if ((o as THREE.Sprite).isSprite || noDepth) {
+      o.visible = false;
+      hidden.push(o);
+    }
+  });
+  return () => {
+    for (const o of hidden) o.visible = true;
+  };
+}
+
 /** AO samples per pixel: fewer than three's default of 16, since the denoise pass smooths it anyway. */
 const AO_SAMPLES = 12;
 
@@ -220,7 +240,9 @@ export class AoPass extends GTAOPass {
     // The scene pass has already drawn this frame's shadow maps; the normal pass must not draw them again.
     const shadows = renderer.shadowMap.autoUpdate;
     renderer.shadowMap.autoUpdate = false;
+    const show = hideFromAo(this.scene);
     super.render(renderer, writeBuffer, readBuffer, deltaTime, maskActive);
+    show();
     renderer.shadowMap.autoUpdate = shadows;
 
     const autoClear = renderer.autoClear;
