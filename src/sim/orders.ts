@@ -1,6 +1,7 @@
 import balance from './balance.json';
 import { calendarOf } from './calendar';
 import { storageCap } from './building';
+import { buildSpeedFor } from './cultures';
 import { JOB_SPECS, canWork, hasRoomFor as jobHasRoom } from './jobs';
 import { NODE_YIELD, bearsBerries, gatherable, harvestNode, isStump, loadFrom, type GameNode, type NodeKind } from './nodes';
 import { fullName } from './names';
@@ -157,7 +158,7 @@ function gather(s: GameState, v: Villager, t: Extract<Task, { type: 'gather' }>)
 function build(s: GameState, v: Villager, t: Extract<Task, { type: 'build' }>): void {
   const b = s.buildings.find((x) => x.id === t.buildingId);
   if (!b || b.done) return finish(s, v, 'has nothing left to build');
-  const points = JOB_SPECS.builder.perDay[calendarOf(s.day).season] * speed(s, v, 'builder');
+  const points = JOB_SPECS.builder.perDay[calendarOf(s.day).season] * speed(s, v, 'builder') * buildSpeedFor(s, b.kind);
   b.progress = Math.min(b.required, b.progress + points);
   if (b.progress >= b.required - 1e-9) {
     b.progress = b.required;

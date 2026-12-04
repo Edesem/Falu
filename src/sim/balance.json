@@ -370,7 +370,8 @@
     "identityShare": 0.6,
     "saxonFamiliesForPerks": 2,
     "saxonBuildDiscount": 0.15,
-    "romaBrickClayDiscount": 0.3
+    "romaBrickClayDiscount": 0.3,
+    "romaBrickBuildBonus": 0.25
   },
   "market": {
     "dayOfSeason": 16,

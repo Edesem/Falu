@@ -1,5 +1,5 @@
 import balance from './balance.json';
-import { effectiveBuildingCost } from './cultures';
+import { buildSpeedFor, effectiveBuildingCost } from './cultures';
 import {
   BUILDING_SPECS,
   DEFAULT_HOUSE,
@@ -185,9 +185,10 @@ export function applyBuilderWork(state: GameState, points: number): void {
   for (const b of state.buildings) {
     if (points <= 0) return;
     if (b.done) continue;
-    const used = Math.min(points, b.required - b.progress);
-    b.progress += used;
-    points -= used;
+    const speed = buildSpeedFor(state, b.kind);
+    const spent = Math.min(points, (b.required - b.progress) / speed);
+    b.progress += spent * speed;
+    points -= spent;
     if (b.progress >= b.required - 1e-9) {
       b.progress = b.required;
       b.done = true;
