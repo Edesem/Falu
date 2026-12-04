@@ -262,7 +262,8 @@ export function VillageView() {
     const pond = buildPond(map);
     const smoke = new Smoke();
     const weather = new Weather(width, height);
-    const birds = new Birds(centre.x, centre.z);
+    // Birds wheel over the village, wherever it lies.
+    const birds = new Birds(look0.x, look0.z);
     scene.add(ground, surroundings.hills, surroundings.mountains, trees.group, buildRocks(store.state), pond.group, smoke.group, weather.points, birds.group);
 
     const dynamic = new THREE.Group();

@@ -267,13 +267,19 @@ interface StartLayout {
   woodcutterHut: number[] | null;
 }
 
-/** Lays out a new game's planned village: its street, the family's plot and house, and the empty plots. */
-function layOutPlannedVillage(state: GameState, plan: VillagePlan): void {
-  for (const [x, y] of plan.street) layStreet(state, x, y);
+/**
+ * Lays out a new game's planned village: its street, the family's plot and house, and the empty plots.
+ * A plan the map refuses is a bug in the planner, so it throws rather than leave something out.
+ */
+export function layOutPlannedVillage(state: GameState, plan: VillagePlan): void {
+  const must = (refusal: string | null, what: string) => {
+    if (refusal) throw new Error(`Village plan: ${what}: ${refusal}`);
+  };
+  for (const [x, y] of plan.street) must(layStreet(state, x, y), `street at ${x},${y}`);
   const [hx, hy] = plan.home;
-  markPlot(state, hx, hy);
+  must(markPlot(state, hx, hy), `home plot at ${hx},${hy}`);
   addBuilding(state, 'house', hx, hy, { done: true, familyId: state.families[0].id, house: plan.house });
-  for (const [x, y] of plan.emptyPlots) markPlot(state, x, y);
+  for (const [x, y] of plan.emptyPlots) must(markPlot(state, x, y), `empty plot at ${x},${y}`);
 }
 
 function layOutStartingVillage(state: GameState, L: StartLayout): void {

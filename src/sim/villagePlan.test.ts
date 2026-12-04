@@ -1,6 +1,6 @@
 import { freeSpots } from './building';
 import { NEIGHBOURS, tileAt } from './map';
-import { createFullVillage, createInitialState, type GameState } from './state';
+import { createFullVillage, createInitialState, layOutPlannedVillage, type GameState } from './state';
 import { inClearing, vertexHeight } from './terrain';
 import { planVillage } from './villagePlan';
 
@@ -107,5 +107,22 @@ describe('the starting village layout', () => {
     const s = createFullVillage(3);
     expect(tileAt(s.map, 9, 13)?.street).toBe(true);
     expect(tileAt(s.map, 26, 13)?.street).toBe(true);
+  });
+});
+
+describe('laying out a plan', () => {
+  it('fails loudly instead of quietly leaving out a plot the plan got wrong', () => {
+    const s = createInitialState(1);
+    const plan = planVillage(1, s.map.width, s.map.height);
+    // An empty plot nowhere near the street.
+    const bad = { ...plan, emptyPlots: [[plan.street[0][0] + 20, plan.street[0][1] + 20] as [number, number]] };
+    s.map.tiles.forEach((t) => {
+      delete t.street;
+      delete t.plotId;
+      delete t.buildingId;
+    });
+    s.plots = [];
+    s.buildings = [];
+    expect(() => layOutPlannedVillage(s, bad)).toThrow(/plot/i);
   });
 });
