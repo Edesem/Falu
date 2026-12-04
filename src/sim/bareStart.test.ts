@@ -236,3 +236,24 @@ describe('a first year from the bare start', () => {
     expect(s.resources.wood).toBeGreaterThan(0);
   });
 });
+
+describe('review fixes', () => {
+  it('does not take in settlers once the free house has been given away', () => {
+    const s = createInitialState(1);
+    emptyHouse(s);
+    s.day = D;
+    startSeason(s);
+    s.buildings.find((b) => b.kind === 'house' && b.familyId === undefined)!.familyId = s.families[0].id; // taken meanwhile
+    expect(applyCommand(s, { type: 'answerSettlers', accept: true })).toBe('The empty house has been taken');
+    expect(s.settlers).toBeUndefined();
+    expect(activeFamilies(s)).toHaveLength(1);
+  });
+
+  it('does not let a family that suffered alone leave the moment a second family arrives', () => {
+    const s = createInitialState(1);
+    s.resources.food = 0;
+    runTo(s, 25);
+    expect(s.families[0].hungry).toBe(true);
+    expect(s.families[0].hardshipDays).toBeLessThan(balance.hardship.warnAfterDays);
+  });
+});

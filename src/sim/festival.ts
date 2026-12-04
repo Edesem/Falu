@@ -167,6 +167,8 @@ export function answerSettlers(state: GameState, accept: boolean): string | null
   const c = state.settlers;
   if (!c) return 'Nobody is asking to settle';
   state.settlers = undefined;
+  const free = state.buildings.some((b) => b.kind === 'house' && b.done && b.familyId === undefined);
+  if (accept && !free) return 'The empty house has been taken';
   if (accept) welcomeFamily(state, c);
   else addLog(state, `The ${c.surname} family moved on.`);
   return null;

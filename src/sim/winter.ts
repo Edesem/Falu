@@ -113,14 +113,14 @@ export function updateHardship(state: GameState): void {
   for (const f of activeFamilies(state)) {
     if (f.cold || f.hungry) f.hardshipDays += 1;
     else f.hardshipDays = 0;
-    if (state.settings.cozy) {
+    // The last family carries on, however hard it gets: there is no game over. Like cozy mode,
+    // hold the count short of a warning so a family that suffered alone is not sent away the day a neighbour arrives.
+    if (state.settings.cozy || activeFamilies(state).length === 1) {
       // Nobody leaves in cozy mode; hold the count short of a warning so turning
       // cozy off later still gives the full warning before anyone goes.
       f.hardshipDays = Math.min(f.hardshipDays, H.warnAfterDays - 1);
       continue;
     }
-    // The last family carries on, however hard it gets: there is no game over.
-    if (activeFamilies(state).length === 1) continue;
     if (f.hardshipDays === H.warnAfterDays) {
       const why = [f.cold && 'cold', f.hungry && 'hungry'].filter(Boolean).join(' and ');
       addLog(
