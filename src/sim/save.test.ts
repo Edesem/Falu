@@ -6,6 +6,7 @@ import { deserialize, serialize } from './save';
 import start from './start.json';
 import balance from './balance.json';
 import { distanceToPaths } from './paths';
+import { effectiveBuildingCost } from './cultures';
 import { isOpenGround } from './world';
 import { createFullVillage, createInitialState, type GameState } from './state';
 import { advanceDay } from './tick';
@@ -326,5 +327,20 @@ describe('v5 gather orders follow their nodes', () => {
     // Build orders carry no position and are left alone.
     old.state.villagers[0].task = { type: 'build', buildingId: 1, previousJob: 'idle' };
     expect(deserialize(JSON.stringify(old)).villagers[0].task).toEqual({ type: 'build', buildingId: 1, previousJob: 'idle' });
+  });
+});
+
+describe('v5 unfinished sites remember what they cost', () => {
+  it('sets `paid` to the cost at load time, so a later change of cost cannot change the refund', () => {
+    const old = JSON.parse(JSON.stringify(fixtureV5));
+    const house = old.state.buildings[0];
+    old.state.buildings.push({ ...house, id: 9999, kind: 'field', done: false, x: house.x + 5 });
+    const loaded = deserialize(JSON.stringify(old));
+    const site = loaded.buildings.find((b) => b.id === 9999)!;
+    expect(site.done).toBe(false);
+    expect(site.paid).toEqual(effectiveBuildingCost(loaded, 'field', site.house));
+    expect(Object.keys(site.paid!).length).toBeGreaterThan(0);
+    // Finished buildings need no refund record.
+    expect(loaded.buildings.find((b) => b.id === house.id)!.paid).toBeUndefined();
   });
 });

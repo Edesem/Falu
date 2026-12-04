@@ -1,5 +1,6 @@
 import balance from './balance.json';
 import start from './start.json';
+import { effectiveBuildingCost } from './cultures';
 import { addOutcrops, generateNodes } from './nodes';
 import { legacyForest, migrateLegacyMap } from './legacy';
 import { RULES, unlockPresent } from './unlocks';
@@ -61,5 +62,7 @@ export function deserialize(json: string): GameState {
     state.unlocked ??= RULES.map((r) => r.building).filter((b) => b !== 'quarry' && b !== 'gatherersHut');
     unlockPresent(state);
   }
+  // An unfinished site records what it cost, so a refund does not follow later changes to culture or house options.
+  for (const b of state.buildings) if (!b.done && !b.paid) b.paid = effectiveBuildingCost(state, b.kind, b.house);
   return state;
 }
