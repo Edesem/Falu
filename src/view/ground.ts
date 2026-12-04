@@ -9,6 +9,7 @@ import { dirtyRect, type Feature } from './dirtyRect';
 import { densityAt, forestDensity } from './forestDensity';
 import { groundFeatures } from './groundFeatures';
 import { fbm, hash2, noise2 } from './noise';
+import { createKeyedMemo, createScratch, fillRect, treeSignature } from './paintCache';
 import { coverage, splatPaths } from './pathSplat';
 import { pathSamples } from '../sim/paths';
 import balance from '../sim/balance.json';
@@ -34,6 +35,10 @@ let cache: NoiseCache | null = null;
 /** What each canvas was last painted with, so a repaint can redo only what changed. */
 const painted = new WeakMap<HTMLCanvasElement, { season: Season; features: Feature[] }>();
 const meadowCache = new Map<string, Float32Array>();
+/** Buffers and grids reused between repaints, so a repaint allocates no full-canvas arrays and rebuilds the forest only when trees change. */
+const pathDistScratch = createScratch();
+const pathAlongScratch = createScratch();
+const densityMemo = createKeyedMemo<ReturnType<typeof forestDensity>>();
 
 /** Noise fields that never change for a map size, computed once. */
 function noiseFor(W: number, H: number): NoiseCache {
@@ -164,8 +169,12 @@ export function paintGround(canvas: HTMLCanvasElement, s: GameState, season: Sea
   const bh = (box.y1 - box.y0) * PX;
   // How far every pixel lies from the nearest path, and how far along that path: the ground is painted from these.
   // The box is a unit wider all round, so the grass blades drawn at its edge know about the paths too.
-  const pathDist = new Float32Array(W * H).fill(Infinity);
-  const pathAlong = new Float32Array(W * H);
+  // The buffers are reused, so only the repainted box (and its margin) is reset: nothing else is read this paint.
+  const pathDist = pathDistScratch.get(W * H);
+  const pathAlong = pathAlongScratch.get(W * H);
+  const splatRect = { x0: pX0 - PX, y0: pY0 - PX, x1: pX0 + bw + PX, y1: pY0 + bh + PX };
+  fillRect(pathDist, W, splatRect, Infinity);
+  fillRect(pathAlong, W, splatRect, 0);
   if (s.map.paths.length)
     splatPaths(
       {
@@ -173,17 +182,19 @@ export function paintGround(canvas: HTMLCanvasElement, s: GameState, season: Sea
         halfWidth: pathHalf,
         soft: pathSoft,
         px: PX,
-        rect: { x0: pX0 - PX, y0: pY0 - PX, x1: pX0 + bw + PX, y1: pY0 + bh + PX },
+        rect: splatRect,
         width: W,
         height: H,
       },
       { dist: pathDist, along: pathAlong },
     );
-  // Where trees stand thick: the forest floor, litter and shade follow this, not a grid.
-  const density = forestDensity(
-    s.nodes.filter((n) => n.kind === 'tree'),
-    width,
-    height,
+  // Where trees stand thick: the forest floor, litter and shade follow this, not a grid. Rebuilt only when the trees change.
+  const density = densityMemo.get(`${width}x${height}:${treeSignature(s.nodes)}`, () =>
+    forestDensity(
+      s.nodes.filter((n) => n.kind === 'tree'),
+      width,
+      height,
+    ),
   );
   // Which pixels are a house plot's garden (1 plain, 2 with rows) and how far across the plot each lies, from the plot boxes.
   // The border wanders a little with the noise, less than meadow and forest do.
