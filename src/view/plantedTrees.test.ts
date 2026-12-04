@@ -14,4 +14,12 @@ describe('planted tree look', () => {
     expect(plantedKey(10, node)).toBe(plantedKey(11, node));
     expect(plantedKey(10, node)).not.toBe(plantedKey(10 + balance.nodes.plant.cuttableYears * YEAR, node));
   });
+
+  it('keeps growing with its stock once cuttable, and shows a stump when cut', () => {
+    const grown = 10 + balance.nodes.plant.cuttableYears * YEAR;
+    const small = { ...node, amount: 5 };
+    const big = { ...node, amount: balance.nodes.tree.amount };
+    expect(plantedKey(grown, small)).not.toBe(plantedKey(grown, big));
+    expect(plantedKey(grown, { ...node, amount: 0 })).toContain('stump');
+  });
 });

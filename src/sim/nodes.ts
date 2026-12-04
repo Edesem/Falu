@@ -190,7 +190,7 @@ export function harvestNode(state: GameState, id: number, want: number): number 
 /**
  * Trees: holding less than one load (`minHarvest`), so a stump or sapling too small to cut. Bushes: picked clean (0).
  * A display and gating rule, not a berry check; whether a bush can be picked now is `gatherable`'s call (the season).
- * The inspector describes these as stumps today; the view's stumps and saplings come with the feedback story.
+ * Planted saplings are not stumps (`isSapling`): they start with one load but cannot be cut until grown.
  */
 export function isStump(n: GameNode): boolean {
   return n.kind === 'tree' ? n.amount < N.tree.minHarvest : n.kind === 'bush' && n.amount <= 0;
@@ -218,7 +218,7 @@ export function regrowForests(state: Pick<GameState, 'nodes' | 'day'>): void {
   const cell = (v: number) => Math.floor(v / r);
   const buckets = new Map<string, GameNode[]>();
   for (const n of state.nodes) {
-    if (n.kind !== 'tree' || n.amount < T.matureStock) continue;
+    if (n.kind !== 'tree' || n.amount < T.matureStock || isSapling(state, n)) continue;
     const key = `${cell(n.x)},${cell(n.y)}`;
     const bucket = buckets.get(key);
     if (bucket) bucket.push(n);
@@ -242,7 +242,10 @@ export function plantProblem(state: GameState, x: number, y: number): string | n
   if (state.resources.wood < P.cost.wood) return `Saplings cost ${P.cost.wood} wood`;
   if (treesNear(state, x, y, P.spacing).length) return 'Too close to another tree';
   if (!isOpenGround(state, x, y)) return 'Trees need open meadow here';
-  if (!clearOf([...state.plots, ...state.buildings], x, y, balance.placement.nodeRadius.tree)) return 'Too close to a building or plot';
+  const room = balance.placement.nodeRadius.tree;
+  if (state.nodes.some((n) => n.kind !== 'tree' && Math.hypot(n.x - x, n.y - y) < room + balance.placement.nodeRadius[n.kind])) return 'Something else is growing there';
+  if (!clearOf([...state.plots, ...state.buildings], x, y, room)) return 'Too close to a building or plot';
+  if (distanceToPaths(state, x, y) < balance.paths.width / 2 + room) return 'Too close to a path';
   return null;
 }
 

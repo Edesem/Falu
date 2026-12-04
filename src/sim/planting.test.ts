@@ -19,8 +19,8 @@ function bareGame(): GameState {
 }
 
 /** An open spot at least `gap` from everything. */
-function openSpot(s: GameState, from = 0): [number, number] {
-  for (let x = 1 + from; x < s.map.width; x += 0.7)
+function openSpot(s: GameState): [number, number] {
+  for (let x = 1; x < s.map.width; x += 0.7)
     for (let y = 1; y < s.map.height; y += 0.7) if (isOpenGround(s, x, y)) return [x, y];
   throw new Error('no open ground');
 }
@@ -73,10 +73,11 @@ describe('planting trees', () => {
     applyCommand(s, { type: 'plantTree', x, y });
     const n = treesNear(s, x, y, 0.01)[0];
     s.buildings.push({ id: 900, kind: 'woodcutterHut', x, y: y + 1, w: 1, h: 1, rot: 0, done: true } as never);
-    expect(nodesInReach(s, 'woodcutter')).toHaveLength(0);
     s.day += P.cuttableYears * YEAR;
     n.amount = 5;
     expect(nodesInReach(s, 'woodcutter')).toContain(n);
+    s.day -= 1;
+    expect(nodesInReach(s, 'woodcutter')).not.toContain(n);
   });
 
   it('grows a lone young sapling at the full rate', () => {
@@ -94,7 +95,7 @@ describe('planting trees', () => {
 
   it('blocks a path over a young sapling', () => {
     const s = bareGame();
-    const [x, y] = [s.map.width / 2, s.map.height / 2].map((v) => v) as [number, number];
+    const [x, y] = [s.map.width / 2, s.map.height / 2];
     s.nodes = [];
     applyCommand(s, { type: 'plantTree', x, y });
     expect(drawPath(s, [[x - 1.5, y], [x + 1.5, y]])).toMatch(/tree/i);
@@ -108,5 +109,36 @@ describe('planting trees', () => {
     expect(treesNear(back, x, y, 0.01)[0].plantedOn).toBe(s.day);
     const old = createInitialState(2, 'Old');
     expect(old.nodes.every((n) => n.plantedOn === undefined && !isSapling(old, n))).toBe(true);
+  });
+
+  it('refuses on a stone or a bush', () => {
+    const s = bareGame();
+    const [x, y] = openSpot(s);
+    s.nodes.push({ id: 800, kind: 'stone', x, y, amount: 3 });
+    expect(applyCommand(s, { type: 'plantTree', x, y })).toMatch(/growing/i);
+    expect(applyCommand(s, { type: 'plantTree', x: x + 0.1, y })).not.toBeNull();
+    s.nodes[s.nodes.length - 1] = { id: 800, kind: 'bush', x, y, amount: 3 };
+    expect(applyCommand(s, { type: 'plantTree', x, y })).not.toBeNull();
+  });
+
+  it('refuses beside the edge of a path', () => {
+    const s = bareGame();
+    s.nodes = [];
+    const [x, y] = [s.map.width / 2, s.map.height / 2];
+    expect(drawPath(s, [[x - 1.5, y], [x + 1.5, y]])).toBeNull();
+    const edge = balance.paths.width / 2 + 0.01;
+    expect(applyCommand(s, { type: 'plantTree', x, y: y + edge })).toMatch(/path/i);
+    expect(applyCommand(s, { type: 'plantTree', x, y: y + balance.paths.width / 2 + balance.placement.nodeRadius.tree + 0.05 })).toBeNull();
+  });
+
+  it('does not count a sapling as forest for stumps beside it', () => {
+    const s = bareGame();
+    s.nodes = [
+      { id: 1, kind: 'tree', x: 10, y: 10, amount: balance.nodes.tree.matureStock + 1, plantedOn: s.day },
+      { id: 2, kind: 'tree', x: 10.5, y: 10, amount: 0 },
+    ];
+    regrowForests(s);
+    const T = balance.nodes.tree;
+    expect(s.nodes[1].amount).toBeCloseTo((T.amount / (T.regrowYears * YEAR)) * T.loneStumpFactor);
   });
 });
