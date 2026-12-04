@@ -151,6 +151,17 @@ describe('planting trees', () => {
     expect(treesNear(s, x, y, 1)).toHaveLength(1);
   });
 
+  it('leaves stumps that do not touch the new sapling, and never reuses a freed id', () => {
+    const s = bareGame();
+    const [x, y] = openSpot(s);
+    s.nodes.push({ id: 700, kind: 'tree', x: x + 0.6, y, amount: 0 });
+    expect(applyCommand(s, { type: 'plantTree', x, y })).toBeNull();
+    expect(s.nodes.some((n) => n.id === 700)).toBe(true);
+    s.nodes.push({ id: 900, kind: 'tree', x: x - 0.2, y, amount: 0 });
+    expect(applyCommand(s, { type: 'plantTree', x: x + 3, y })).toBeNull();
+    expect(s.nodes.some((n) => n.id === 901)).toBe(true);
+  });
+
   it('reports the ground problem before the cost', () => {
     const s = bareGame();
     s.resources.wood = 0;

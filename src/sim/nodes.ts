@@ -261,9 +261,9 @@ export function plantTree(state: GameState, x: number, y: number): string | null
   const problem = plantProblem(state, x, y);
   if (problem) return problem;
   state.resources.wood -= N.plant.cost.wood;
-  // Replanting clears the stumps under the new tree.
-  state.nodes = state.nodes.filter((n) => !(n.kind === 'tree' && isStump(n) && Math.hypot(n.x - x, n.y - y) < N.plant.spacing));
   const id = state.nodes.reduce((m, n) => Math.max(m, n.id), 0) + 1;
+  // Replanting clears only the stumps under the new sapling.
+  state.nodes = state.nodes.filter((n) => !(n.kind === 'tree' && isStump(n) && Math.hypot(n.x - x, n.y - y) < N.plant.footprint / 2));
   state.nodes.push({ id, kind: 'tree', x, y, amount: N.tree.minHarvest, plantedOn: state.day });
   return null;
 }
