@@ -156,3 +156,14 @@ export function obbPolylineDistance(o: Obb, line: readonly Pt[]): number {
   }
   return best;
 }
+
+/** Distance from `p` to the OBB (0 inside or on it). */
+export function obbPointDistance(o: Obb, p: Pt): number {
+  const c = Math.cos(o.rot);
+  const s = Math.sin(o.rot);
+  const dx = p[0] - o.x;
+  const dy = p[1] - o.y;
+  const lx = dx * c + dy * s;
+  const ly = -dx * s + dy * c;
+  return Math.hypot(Math.max(0, Math.abs(lx) - o.w / 2), Math.max(0, Math.abs(ly) - o.h / 2));
+}

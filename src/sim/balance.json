@@ -163,14 +163,14 @@
     },
     "clay": {
       "radius": [
-        1.3,
-        2.7
+        1.8,
+        2.9
       ],
       "stretch": [
         0.7,
         1.4
       ],
-      "minArea": 4,
+      "minArea": 8,
       "wobble": 0.4,
       "rimNoise": 0.45,
       "rimWidth": 1
@@ -465,7 +465,7 @@
       "scale": 0.2,
       "jitter": 0.35,
       "edgeBonus": 0.6,
-      "homeBonus": 1.6,
+      "homeBonus": 3.4,
       "homeReach": 6,
       "amount": 11
     },
@@ -551,5 +551,37 @@
         "house": 1
       }
     }
-  ]
+  ],
+  "placement": {
+    "rotationStep": 15,
+    "alignToPath": true,
+    "gap": 0.05,
+    "pathClearance": 0.05,
+    "cancelRefund": 1,
+    "nodeRadius": {
+      "tree": 0.3,
+      "stone": 0.35,
+      "bush": 0.3,
+      "outcrop": 0.9
+    },
+    "reach": {
+      "forest": 1.5,
+      "pond": 1.5,
+      "street": 1.2,
+      "outcrop": 1.5
+    },
+    "nearForestTrees": 3,
+    "plot": {
+      "width": 1.2,
+      "frontReach": 1.0,
+      "snapReach": 3,
+      "spacing": 2
+    },
+    "pad": {
+      "blend": 0.8,
+      "join": 0.15,
+      "lakeHold": 0.4
+    },
+    "lattice": 0.5
+  }
 }

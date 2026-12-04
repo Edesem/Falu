@@ -5,6 +5,7 @@ import {
   obbCircleOverlap,
   obbCorners,
   obbOverlap,
+  obbPointDistance,
   obbPolylineDistance,
   pointInObb,
   pointInPolygon,
@@ -188,5 +189,16 @@ describe('pointInObb', () => {
     const o = box(0, 0, Math.PI / 2, 4, 2);
     expect(pointInObb([0, 1.9], o)).toBe(true);
     expect(pointInObb([1.9, 0], o)).toBe(false);
+  });
+});
+
+describe('obbPointDistance', () => {
+  it('is 0 inside and measures to the nearest edge or corner outside, in the box frame', () => {
+    const o: Obb = { x: 5, y: 5, rot: Math.PI / 2, w: 4, h: 2 };
+    expect(obbPointDistance(o, [5, 5])).toBe(0);
+    // Rotated a quarter turn, the box is 2 wide (x) and 4 tall (y).
+    expect(obbPointDistance(o, [7, 5])).toBeCloseTo(1);
+    expect(obbPointDistance(o, [5, 9])).toBeCloseTo(2);
+    expect(obbPointDistance(o, [7, 8])).toBeCloseTo(Math.hypot(1, 1));
   });
 });

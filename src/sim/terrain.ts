@@ -1,10 +1,11 @@
 import balance from './balance.json';
 import { createPerlin, fractalNoise } from './perlin';
 import { createRng } from './rng';
-import { pointInPolygon, polygonArea } from './geom';
-import type { GameMap, Region, Terrain, Tile } from './map';
+import { obbPointDistance, pointInPolygon, polygonArea } from './geom';
+import type { GameMap, Pad, Region, Terrain, Tile } from './map';
 import { blobPolygon } from './regions';
 import type { Rect } from './villagePlan';
+import { distanceToRegion } from './world';
 
 /**
  * World generation from a game's seed, all driven by Perlin noise:
@@ -73,11 +74,31 @@ function insideHeight(map: GameMap, x: number, z: number): number {
 
 const outerNoise = new Map<number, ReturnType<typeof createPerlin>>();
 
+/** How strongly a pad holds the ground at a point: 1 inside its rectangle, easing to 0 over its blend outside, and 0 over the lake. */
+function padWeight(map: GameMap, pad: Pad, x: number, z: number): number {
+  const d = obbPointDistance(pad, [x, z]);
+  if (d >= pad.blend) return 0;
+  const w = d <= 0 ? 1 : smoothstep(1 - d / pad.blend);
+  // The lake is never touched: the pull fades out over `lakeHold` before the shore.
+  return w * smoothstep(distanceToRegion(map, 'pond', x, z) / balance.placement.pad.lakeHold);
+}
+
 /**
  * Height of the land at any world point (x along the map's width, z along its height):
- * the map's own rolling ground inside, and hills climbing away from its edge outside, as high as the map's seed made them.
+ * the map's own rolling ground inside, and hills climbing away from its edge outside, as high as the map's seed made them;
+ * pulled toward the level of every building pad it is near.
  */
 export function terrainHeight(map: GameMap, x: number, z: number): number {
+  let h = naturalHeight(map, x, z);
+  for (const pad of map.pads ?? []) {
+    const w = padWeight(map, pad, x, z);
+    if (w > 0) h = lerp(h, pad.level, w);
+  }
+  return h;
+}
+
+/** The land before any building pad levels it. */
+export function naturalHeight(map: GameMap, x: number, z: number): number {
   const inside = insideHeight(map, x, z);
   const dx = Math.max(0, -x, x - map.width);
   const dz = Math.max(0, -z, z - map.height);
@@ -312,35 +333,4 @@ export function generateTerrain(seed: number, W: number, H: number, clearing: Re
     waterLevel,
     hills: round3(within(M.terrain.outerHills, rng())),
   };
-}
-
-/**
- * Builders level the ground under a footprint: its corners all take their mean height.
- * Corners on the lake shore stay at the water's level, so the lake never spills, and corners shared with
- * another building stay put, so its site stays level: the new site is then levelled to meet them.
- */
-export function levelGround(map: GameMap, x: number, y: number, w: number, h: number, buildingId?: number): void {
-  const heights = map.heights;
-  if (!heights) return;
-  const VW = map.width + 1;
-  const wet = (vx: number, vy: number) =>
-    [[vx - 1, vy - 1], [vx, vy - 1], [vx - 1, vy], [vx, vy]].some(
-      ([tx, ty]) => tx >= 0 && ty >= 0 && tx < map.width && ty < map.height && map.tiles[ty * map.width + tx].terrain === 'pond',
-    );
-  const held = (vx: number, vy: number) =>
-    [[vx - 1, vy - 1], [vx, vy - 1], [vx - 1, vy], [vx, vy]].some(([tx, ty]) => {
-      const id = tx >= 0 && ty >= 0 && tx < map.width && ty < map.height ? map.tiles[ty * map.width + tx].buildingId : undefined;
-      return id !== undefined && id !== buildingId;
-    });
-  const free: number[] = [];
-  const fixed: number[] = [];
-  for (let vy = y; vy <= y + h; vy++)
-    for (let vx = x; vx <= x + w; vx++) {
-      if (wet(vx, vy)) continue;
-      (held(vx, vy) ? fixed : free).push(vy * VW + vx);
-    }
-  const base = fixed.length ? fixed : free;
-  if (!base.length) return;
-  const level = round3(base.reduce((t, i) => t + heights[i], 0) / base.length);
-  for (const i of free) heights[i] = level;
 }

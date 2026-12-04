@@ -1,7 +1,8 @@
 import balance from './balance.json';
-import { freeSpots } from './building';
+import { hasSpot } from './building';
 import { generateMap, NEIGHBOURS, tileAt, type GameMap, type Terrain } from './map';
 import { createFullVillage, createInitialState } from './state';
+import { unlockAll } from './unlocks';
 import { pointInPolygon, polygonArea } from './geom';
 import { generateTerrain, terrainHeight, vertexHeight } from './terrain';
 
@@ -45,8 +46,9 @@ describe('random worlds', () => {
   it('always leave some forest to cut and a spot for a woodcutter', () => {
     for (const s of SEEDS) {
       const state = createInitialState(s);
+      unlockAll(state);
       expect(count(state.map, 'forest')).toBeGreaterThanOrEqual(balance.map.forest.minTiles);
-      expect(freeSpots(state, 'woodcutterHut').length).toBeGreaterThan(0);
+      expect(hasSpot(state, 'woodcutterHut')).toBe(true);
     }
   });
 
@@ -74,16 +76,21 @@ describe('random worlds', () => {
     const places = new Set<string>();
     for (const s of SEEDS) {
       const state = createInitialState(s);
+      unlockAll(state);
       const clay = cellsOf(state.map, 'clay');
       expect(connected(clay)).toBe(true);
-      expect(freeSpots(state, 'clayPit').length).toBeGreaterThan(0);
+      expect(hasSpot(state, 'clayPit')).toBe(true);
       places.add(centroid(clay).map((v) => Math.round(v / 4)).join());
     }
     expect(places.size).toBeGreaterThan(5);
   });
 
   it('always leave room for a reed bed by the lake', () => {
-    for (const s of SEEDS) expect(freeSpots(createInitialState(s), 'reedBed').length).toBeGreaterThan(0);
+    for (const s of SEEDS) {
+      const state = createInitialState(s);
+      unlockAll(state);
+      expect(hasSpot(state, 'reedBed')).toBe(true);
+    }
   });
 
   it('keep the village clearing open meadow, so both starting villages fit', () => {
