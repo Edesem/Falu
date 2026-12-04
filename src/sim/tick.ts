@@ -5,6 +5,7 @@ import { openMarket } from './market';
 import { applyBuilderWork, storageCap } from './building';
 import { assignHouses } from './festival';
 import { dailyBuildPoints, dailyProduction, gainSkill } from './jobs';
+import { dailyGathering, runOrders } from './orders';
 import { startSeason } from './seasons';
 import { ageGroupOf, RESOURCES, type GameState, type Resources } from './state';
 import { dailyHeatingNeed, heatAndFeed, spoilFood, updateHardship } from './winter';
@@ -22,7 +23,8 @@ export function dailyFoodNeed(state: GameState): number {
 /** Expected change per day for each resource (shown in the top bar). */
 export function dailyDelta(state: GameState): Resources {
   const produced = dailyProduction(state);
-  const delta = Object.fromEntries(RESOURCES.map((r) => [r, produced[r] ?? 0])) as Resources;
+  const gathered = dailyGathering(state);
+  const delta = Object.fromEntries(RESOURCES.map((r) => [r, (produced[r] ?? 0) + (gathered[r] ?? 0)])) as Resources;
   delta.food -= dailyFoodNeed(state);
   // Spoilage hits what is left after the day's harvest and meals, as in advanceDay.
   const leftover = Math.max(0, state.resources.food + delta.food);
@@ -34,6 +36,7 @@ export function dailyDelta(state: GameState): Resources {
 export function advanceDay(state: GameState): void {
   const produced = dailyProduction(state);
   for (const r of RESOURCES) state.resources[r] += produced[r] ?? 0;
+  runOrders(state);
   applyBuilderWork(state, dailyBuildPoints(state));
   gainSkill(state);
   const { eaten, burned } = heatAndFeed(state);
