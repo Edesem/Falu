@@ -47,6 +47,8 @@ Falu is set in Transylvania in the 1800s, across four real folk regions. Each re
 - **Székelyföld** is the self-reliant region. Wood is everywhere, but winters are hard, so food planning matters most here.
 - **Maros-Küküllő** is the long-game region. Vineyards take years to pay off, and it has the most mixed neighbourhoods.
 
+**Region numbers (data in `balance.json` `regions`, tuned in playtests).** Kalotaszeg is the neutral baseline (no modifiers). Mezőség: forest cover 2–12%, larger ponds, woodcutters ×0.8, farmers ×1.2 in summer and autumn, fishers ×1.3. Székelyföld: forest cover 35–60%, steep hills, woodcutters ×1.2, farmers ×0.6 in spring and ×0.8 in autumn, houses burn ×1.3 wood in winter. Maros-Küküllő: forest cover 8–25%, gatherers ×1.2, fishers ×1.1, woodcutters ×0.85, houses burn ×0.9 wood. Neighbour culture weights per region are stored as data for the neighbouring-villages feature.
+
 The setting is around 1800, with no year ever shown: the calendar reads "Year 1, Spring". Each new game generates its own location, a random spot somewhere between these regions that blends their landscapes, neighbours and dress, with generated village names in Hungarian, Romanian and German. Families are the heart of the village (the MVP requirements doc is not in the repo yet).
 
 ## Core loop
