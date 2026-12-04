@@ -26,7 +26,7 @@ export interface FolkRegionSpec {
   easy: string[];
   hard: string[];
   terrain: TerrainRanges;
-  /** Output factor per job and season; `'*'` covers every season, a missing entry is 1. */
+  /** Output factor per job and season; `'*'` covers every season, a missing entry is 1. A job uses either `'*'` or season entries, never both. */
   yield: Partial<Record<WorkJob, Partial<Record<Season | '*', number>>>>;
   /** Multiplier on the wood houses burn in winter. */
   heating: number;

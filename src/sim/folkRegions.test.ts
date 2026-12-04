@@ -87,4 +87,16 @@ describe('folk regions data', () => {
     const keys = FOLK_REGIONS.adjacent.map(([a, b]) => [a, b].sort().join('|'));
     expect(new Set(keys).size).toBe(keys.length);
   });
+
+  it('has a table entry for every id and no others', () => {
+    expect(Object.keys(FOLK_REGIONS.table).sort()).toEqual([...FOLK_REGION_IDS].sort());
+  });
+
+  it('never mixes a whole-year factor with a season factor for one job', () => {
+    for (const id of FOLK_REGION_IDS)
+      for (const bySeason of Object.values(regionSpec(id).yield)) {
+        const keys = Object.keys(bySeason as object);
+        if (keys.includes('*')) expect(keys).toEqual(['*']);
+      }
+  });
 });
