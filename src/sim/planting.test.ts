@@ -1,6 +1,6 @@
 import balance from './balance.json';
 import { applyCommand } from './commands';
-import { gatherable, isSapling, regrowForests } from './nodes';
+import { gatherable, isSapling, plantProblem, regrowForests, saplingSeasonsLeft } from './nodes';
 import { nodesInReach } from './nodeWork';
 import { drawPath } from './paths';
 import { deserialize, serialize } from './save';
@@ -140,5 +140,32 @@ describe('planting trees', () => {
     regrowForests(s);
     const T = balance.nodes.tree;
     expect(s.nodes[1].amount).toBeCloseTo((T.amount / (T.regrowYears * YEAR)) * T.loneStumpFactor);
+  });
+
+  it('replants over a stump, clearing it', () => {
+    const s = bareGame();
+    const [x, y] = openSpot(s);
+    s.nodes.push({ id: 700, kind: 'tree', x: x + 0.2, y, amount: 0 });
+    expect(applyCommand(s, { type: 'plantTree', x, y })).toBeNull();
+    expect(s.nodes.some((n) => n.id === 700)).toBe(false);
+    expect(treesNear(s, x, y, 1)).toHaveLength(1);
+  });
+
+  it('reports the ground problem before the cost', () => {
+    const s = bareGame();
+    s.resources.wood = 0;
+    expect(plantProblem(s, -3, 2)).toMatch(/open meadow/i);
+    const [x, y] = openSpot(s);
+    expect(plantProblem(s, x, y)).toMatch(/wood/i);
+  });
+
+  it('counts the seasons left until a sapling can be cut', () => {
+    const s = bareGame();
+    const [x, y] = openSpot(s);
+    applyCommand(s, { type: 'plantTree', x, y });
+    const n = treesNear(s, x, y, 0.01)[0];
+    expect(saplingSeasonsLeft(s, n)).toBe(P.cuttableYears * 4);
+    s.day += balance.daysPerSeason + 1;
+    expect(saplingSeasonsLeft(s, n)).toBe(P.cuttableYears * 4 - 1);
   });
 });

@@ -1,6 +1,5 @@
 import { constructionStage } from '../sim/building';
-import balance from '../sim/balance.json';
-import { bearsBerries, isSapling, isStump } from '../sim/nodes';
+import { bearsBerries, isSapling, isStump, saplingSeasonsLeft } from '../sim/nodes';
 import { fullName } from '../sim/names';
 import { ageGroupOf, familyOf, JOBS, type GameState, type Job, type Task } from '../sim/state';
 import { BUILDING_LABELS, CULTURE_LABELS, JOB_LABELS } from './labels';
@@ -88,7 +87,7 @@ export function Inspector() {
     const name = NODE_LABELS[n.kind];
     const stump = isStump(n);
     const sapling = isSapling(state, n);
-    const left = n.plantedOn === undefined ? 0 : Math.ceil((n.plantedOn + balance.nodes.plant.cuttableYears * 4 * balance.daysPerSeason - state.day) / balance.daysPerSeason);
+    const left = saplingSeasonsLeft(state, n);
     const resting = n.kind === 'bush' && !stump && !bearsBerries(state.day);
     return (
       <section className="panel inspector">

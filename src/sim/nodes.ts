@@ -236,17 +236,24 @@ export function regrowForests(state: Pick<GameState, 'nodes' | 'day'>): void {
   }
 }
 
-/** Why a sapling cannot be planted at a point (cost, ground, room), or null if it can. */
+/** Why a sapling cannot be planted at a point (ground, room, cost), or null if it can. Stumps do not count: planting clears them. */
 export function plantProblem(state: GameState, x: number, y: number): string | null {
-  const P = balance.nodes.plant;
-  if (state.resources.wood < P.cost.wood) return `Saplings cost ${P.cost.wood} wood`;
-  if (treesNear(state, x, y, P.spacing).length) return 'Too close to another tree';
-  if (!isOpenGround(state, x, y)) return 'Trees need open meadow here';
+  const P = N.plant;
+  const standing = { ...state, nodes: state.nodes.filter((n) => !(n.kind === 'tree' && isStump(n))) };
+  if (treesNear(standing, x, y, P.spacing).length) return 'Too close to another tree';
+  if (!isOpenGround(standing, x, y)) return 'Trees need open meadow here';
   const room = balance.placement.nodeRadius.tree;
   if (state.nodes.some((n) => n.kind !== 'tree' && Math.hypot(n.x - x, n.y - y) < room + balance.placement.nodeRadius[n.kind])) return 'Something else is growing there';
   if (!clearOf([...state.plots, ...state.buildings], x, y, room)) return 'Too close to a building or plot';
   if (distanceToPaths(state, x, y) < balance.paths.width / 2 + room) return 'Too close to a path';
+  if (state.resources.wood < P.cost.wood) return `Saplings cost ${P.cost.wood} wood`;
   return null;
+}
+
+/** Whole seasons until a planted tree can be cut (0 for a tree that is not a sapling). */
+export function saplingSeasonsLeft(state: Pick<GameState, 'day'>, n: GameNode): number {
+  if (!isSapling(state, n) || n.plantedOn === undefined) return 0;
+  return Math.ceil((n.plantedOn + N.plant.cuttableYears * 4 * balance.daysPerSeason - state.day) / balance.daysPerSeason);
 }
 
 /** Plants one sapling at a point, for wood. Returns why not, or null. */
@@ -254,6 +261,8 @@ export function plantTree(state: GameState, x: number, y: number): string | null
   const problem = plantProblem(state, x, y);
   if (problem) return problem;
   state.resources.wood -= N.plant.cost.wood;
+  // Replanting clears the stumps under the new tree.
+  state.nodes = state.nodes.filter((n) => !(n.kind === 'tree' && isStump(n) && Math.hypot(n.x - x, n.y - y) < N.plant.spacing));
   const id = state.nodes.reduce((m, n) => Math.max(m, n.id), 0) + 1;
   state.nodes.push({ id, kind: 'tree', x, y, amount: N.tree.minHarvest, plantedOn: state.day });
   return null;
