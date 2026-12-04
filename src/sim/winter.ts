@@ -31,10 +31,10 @@ export function fonoWarm(state: GameState): boolean {
  * Whether the stores can heat the spinning house today, after the houses: used by the day's work, which comes
  * before the heating, so cloth is spun on the first winter day too and the forecast sees it.
  */
-export function fonoCanHeat(state: GameState): boolean {
+export function fonoCanHeat(state: GameState, extraWood = 0): boolean {
   const need = fonoHeatNeed(state);
   const houses = activeFamilies(state).filter((f) => houseOf(state, f)).length * heatPerHouse(state);
-  return need > 0 && state.resources.wood + 1e-9 >= houses + need;
+  return need > 0 && state.resources.wood + extraWood + 1e-9 >= houses + need;
 }
 
 export function dailyHeatingNeed(state: GameState): number {

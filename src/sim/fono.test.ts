@@ -49,6 +49,19 @@ describe('the spinning house (fonó)', () => {
     expect(dailyProduction(s).cloth).toBeCloseTo(1);
   });
 
+  it('counts wood brought in today towards heating the fonó', () => {
+    const s = winterSpinner(true);
+    s.resources.wood = 9; // 1 short of houses plus fonó...
+    const ion = s.villagers.find((v) => v.name === 'Ion')!;
+    const cutter = s.villagers.find((v) => v !== ion && v.age >= 15)!;
+    Object.assign(cutter, { job: 'farmer' }); // ...and a farmer's food does not help
+    expect(dailyProduction(s).cloth ?? 0).toBe(0);
+    s.buildings.push({ id: 990, kind: 'woodcutterHut', x: 10, y: 10, w: 1, h: 1, rot: 0, done: true } as never);
+    cutter.job = 'woodcutter';
+    expect(dailyProduction(s).wood ?? 0).toBeGreaterThan(0);
+    expect(dailyProduction(s).cloth).toBeCloseTo(1);
+  });
+
   it('makes no cloth when there is not enough wood to heat the fonó after the houses', () => {
     const s = winterSpinner(true);
     s.resources.wood = 9; // 8 for the houses, 1 short for the fonó
@@ -122,5 +135,27 @@ describe('the spinning house (fonó)', () => {
     delete old.state.fono;
     const loaded = deserialize(JSON.stringify(old));
     expect(loaded.fono).toEqual({ warm: false, evenings: 0, attendance: 0, youngAttendance: 0, metThere: [] });
+  });
+
+  it('an older save with spinners and no fonó sends them to idle and tells the chronicle', () => {
+    const s = createFullVillage();
+    const ion = s.villagers.find((v) => v.name === 'Ion')!;
+    ion.job = 'spinner';
+    const old = JSON.parse(serialize(s));
+    old.version = 6;
+    delete old.state.fono;
+    const loaded = deserialize(JSON.stringify(old));
+    expect(loaded.villagers.find((v) => v.name === 'Ion')!.job).toBe('idle');
+    expect(loaded.log.some((e) => e.text.includes('spinning house'))).toBe(true);
+  });
+
+  it('an older save with a finished fonó keeps its spinners', () => {
+    const s = createFullVillage();
+    addBuilding(s, 'spinningHouse', { x: 30, y: 30, rot: 0 }, { done: true });
+    s.villagers.find((v) => v.name === 'Ion')!.job = 'spinner';
+    const old = JSON.parse(serialize(s));
+    old.version = 6;
+    delete old.state.fono;
+    expect(deserialize(JSON.stringify(old)).villagers.find((v) => v.name === 'Ion')!.job).toBe('spinner');
   });
 });

@@ -58,8 +58,9 @@ export function dailyProduction(state: GameState, apply = false): Partial<Resour
   const { season } = calendarOf(state.day);
   const out: Partial<Resources> = {};
   const wanted: Partial<Record<WorkJob, number>> = {};
-  // Spinners work in the spinning house: only those with a place, and only while it can be heated.
-  const placed = fonoCanHeat(state) ? placedSpinners(state) : new Set<Villager>();
+  // Spinners work in the spinning house: only those with a place, and only if it can be heated (decided below, once the day's wood is known).
+  const placed = placedSpinners(state);
+  let cloth = 0;
   for (const v of state.villagers) {
     if (!isWorking(v)) continue;
     if (v.job === 'spinner' && !placed.has(v)) continue;
@@ -72,6 +73,10 @@ export function dailyProduction(state: GameState, apply = false): Partial<Resour
       wanted[v.job] = (wanted[v.job] ?? 0) + amount;
       continue;
     }
+    if (v.job === 'spinner') {
+      cloth += amount;
+      continue;
+    }
     out[spec.resource] = (out[spec.resource] ?? 0) + amount;
   }
   for (const [job, want] of Object.entries(wanted) as [WorkJob, number][]) {
@@ -81,13 +86,15 @@ export function dailyProduction(state: GameState, apply = false): Partial<Resour
     const got = full ? 0 : drawFromNodes(state, job, want, apply);
     if (got > 0) out[r] = (out[r] ?? 0) + got;
   }
+  // Heating comes after the day's work, so wood brought in today counts towards keeping the fonó warm.
+  if (cloth > 0 && fonoCanHeat(state, out.wood ?? 0)) out.cloth = (out.cloth ?? 0) + cloth;
   return out;
 }
 
 /** Practice: skill grows each day a villager works. */
 export function gainSkill(state: GameState): void {
   const perDay = W.skillPerSeason / balance.daysPerSeason;
-  const placed = placedSpinners(state);
+  const placed = fonoCanHeat(state) ? placedSpinners(state) : new Set<Villager>();
   for (const v of state.villagers) {
     if (!isWorking(v) || !canWork(v)) continue;
     if (v.job === 'spinner' && !placed.has(v)) continue;
