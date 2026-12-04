@@ -5,6 +5,7 @@ import { openMarket } from './market';
 import { applyBuilderWork, storageCap } from './building';
 import { assignHouses } from './festival';
 import { dailyBuildPoints, dailyProduction, gainSkill } from './jobs';
+import { winterEvening } from './fono';
 import { regrowForests } from './nodes';
 import { dailyGathering, runOrders } from './orders';
 import { startSeason } from './seasons';
@@ -48,6 +49,7 @@ export function advanceDay(state: GameState): void {
   checkUnlocks(state);
   gainSkill(state);
   const { eaten, burned } = heatAndFeed(state);
+  winterEvening(state);
   const spoiled = spoilFood(state);
   state.lastDay = { eaten, burned, spoiled };
   const cap = storageCap(state);

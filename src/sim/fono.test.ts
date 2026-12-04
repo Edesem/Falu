@@ -47,7 +47,7 @@ describe('the spinning house (fonó)', () => {
   it('makes cloth on the first winter day, when the wood can heat the fonó', () => {
     const s = winterSpinner(true);
     expect(s.fono.warm).toBe(false); // the record is still from autumn
-    expect(dailyProduction(s).cloth).toBeCloseTo(1);
+    expect(dailyProduction(s).cloth).toBeCloseTo(1 + balance.fono.craftBoost);
   });
 
   it('counts wood brought in today towards heating the fonó', () => {
@@ -60,7 +60,7 @@ describe('the spinning house (fonó)', () => {
     s.buildings.push({ id: 990, kind: 'woodcutterHut', x: 10, y: 10, w: 1, h: 1, rot: 0, done: true } as never);
     cutter.job = 'woodcutter';
     expect(dailyProduction(s).wood ?? 0).toBeGreaterThan(0);
-    expect(dailyProduction(s).cloth).toBeCloseTo(1);
+    expect(dailyProduction(s).cloth).toBeCloseTo(1 + balance.fono.craftBoost);
   });
 
   it('makes no cloth when there is not enough wood to heat the fonó after the houses', () => {

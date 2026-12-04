@@ -624,6 +624,12 @@
     "fineLattice": 0.25
   },
   "fono": {
-    "heatPerDay": 2
+    "heatPerDay": 2,
+    "minAge": 15,
+    "courtshipWithFono": 0.6,
+    "courtshipWithout": 0.12,
+    "youngBonusEach": 0.05,
+    "youngBonusMax": 0.5,
+    "craftBoost": 0.25
   }
 }

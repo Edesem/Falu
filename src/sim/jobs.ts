@@ -87,7 +87,8 @@ export function dailyProduction(state: GameState, apply = false): Partial<Resour
     if (got > 0) out[r] = (out[r] ?? 0) + got;
   }
   // Heating comes after the day's work, so wood brought in today counts towards keeping the fonó warm.
-  if (cloth > 0 && fonoCanHeat(state, out.wood ?? 0)) out.cloth = (out.cloth ?? 0) + cloth;
+  // Crafts go better by the warm fire of the fonó.
+  if (cloth > 0 && fonoCanHeat(state, out.wood ?? 0)) out.cloth = (out.cloth ?? 0) + cloth * (1 + balance.fono.craftBoost);
   return out;
 }
 

@@ -2,11 +2,11 @@ import balance from './balance.json';
 import { calendarOf, capitalise, SEASONS } from './calendar';
 import { fullName, familyName } from './names';
 import { nextRandom } from './rng';
-import { activeFamilies, addLog, familyOf, type Family, type GameState, type WorkJob } from './state';
+import { activeFamilies, addLog, emptyFono, familyOf, type Family, type GameState, type WorkJob } from './state';
 import { refillBushes } from './nodes';
 import { forestNote } from './forestOutlook';
 import { askToSettle, holdFestival } from './festival';
-import { births, courtship, deaths, expectedBirths, weddings } from './life';
+import { births, deaths, expectedBirths, weddings } from './life';
 import { joinFamilyTrade } from './jobs';
 import { dailyHeatingNeed, familyFoodNeed, winterWoodNeed } from './winter';
 
@@ -93,7 +93,7 @@ export function startSeason(state: GameState): void {
     weddings(state);
   }
   if (season === SEASONS[1]) refillBushes(state);
-  if (season === SEASONS[3]) courtship(state);
+  if (season === SEASONS[3]) state.fono = { ...emptyFono(), warm: state.fono.warm };
   births(state);
   if (season === SEASONS[2] && activeFamilies(state).length >= balance.festival.minFamilies) holdFestival(state);
   if (season !== SEASONS[3]) askToSettle(state);

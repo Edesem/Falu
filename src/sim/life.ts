@@ -111,12 +111,13 @@ function canLeaveHome(state: GameState, v: Villager): boolean {
   return !home.some(young) || home.some(staying);
 }
 
-/** Winter: young people meet at the spinning evenings and some start courting. */
-export function courtship(state: GameState, rand: Rand = () => nextRandom(state)): void {
+/** Young people meet at the spinning evenings and some start courting; returns the new couples. */
+export function courtship(state: GameState, rand: Rand = () => nextRandom(state), chance = L.courtshipChance): [Villager, Villager][] {
+  const pairs: [Villager, Villager][] = [];
   const room = roomByFamily(state);
   const men = state.villagers.filter((v) => sexOf(v) === 'm');
   for (const woman of state.villagers.filter((v) => sexOf(v) === 'f' && free(state, v))) {
-    if (rand() >= L.courtshipChance) continue;
+    if (rand() >= chance) continue;
     if (!free(state, woman)) continue; // a sister promised earlier this evening may have changed things
     const man = men
       .filter(
@@ -133,8 +134,10 @@ export function courtship(state: GameState, rand: Rand = () => nextRandom(state)
     woman.betrothedOnDay = man.betrothedOnDay = state.day;
     room.set(man.familyId, room.get(man.familyId)! - 1);
     room.set(woman.familyId, room.get(woman.familyId)! + 1);
+    pairs.push([woman, man]);
     addLog(state, `${fullName(state, woman)} and ${fullName(state, man)} are courting after the spinning evenings.`);
   }
+  return pairs;
 }
 
 /** Spring: courting couples marry, and the bride moves into the groom’s family. */
