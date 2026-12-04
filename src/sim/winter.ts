@@ -22,9 +22,19 @@ export function fonoHeatNeed(state: GameState): number {
   return state.buildings.filter((b) => b.kind === 'spinningHouse' && b.done).length * balance.fono.heatPerDay;
 }
 
-/** Whether the village's spinning house was heated on the last winter day. */
+/** Whether the village's spinning house was heated on the last winter day (the record set when the wood is burned). */
 export function fonoWarm(state: GameState): boolean {
   return calendarOf(state.day).season === 'winter' && state.fono.warm;
+}
+
+/**
+ * Whether the stores can heat the spinning house today, after the houses: used by the day's work, which comes
+ * before the heating, so cloth is spun on the first winter day too and the forecast sees it.
+ */
+export function fonoCanHeat(state: GameState): boolean {
+  const need = fonoHeatNeed(state);
+  const houses = activeFamilies(state).filter((f) => houseOf(state, f)).length * heatPerHouse(state);
+  return need > 0 && state.resources.wood + 1e-9 >= houses + need;
 }
 
 export function dailyHeatingNeed(state: GameState): number {

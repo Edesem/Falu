@@ -1,6 +1,6 @@
 import { addBuilding, placementProblem } from './building';
 import { applyCommand } from './commands';
-import { dailyProduction } from './jobs';
+import { dailyProduction, gainSkill, placedSpinners } from './jobs';
 import { deserialize, serialize } from './save';
 import { createFullVillage, type GameState } from './state';
 import { advanceDay } from './tick';
@@ -43,21 +43,40 @@ describe('the spinning house (fonó)', () => {
     expect(dailyProduction(winterSpinner(false)).cloth ?? 0).toBe(0);
   });
 
-  it('makes cloth in winter when the fonó is warm', () => {
+  it('makes cloth on the first winter day, when the wood can heat the fonó', () => {
     const s = winterSpinner(true);
-    s.fono.warm = true;
+    expect(s.fono.warm).toBe(false); // the record is still from autumn
     expect(dailyProduction(s).cloth).toBeCloseTo(1);
   });
 
-  it('makes no cloth while the fonó is cold', () => {
+  it('makes no cloth when there is not enough wood to heat the fonó after the houses', () => {
     const s = winterSpinner(true);
-    s.fono.warm = false;
+    s.resources.wood = 9; // 8 for the houses, 1 short for the fonó
     expect(dailyProduction(s).cloth ?? 0).toBe(0);
+  });
+
+  it('gives the places to the most skilled working spinners, not to children or array order', () => {
+    const s = winterSpinner(true);
+    const people = s.villagers.filter((v) => v.age >= 15);
+    for (const v of s.villagers) v.job = 'idle';
+    people.slice(0, 5).forEach((v, i) => Object.assign(v, { job: 'spinner', skills: { spinner: i === 4 ? 0.5 : 0 } }));
+    const child = s.villagers.find((v) => v.age < 15)!;
+    child.job = 'spinner';
+    const placed = placedSpinners(s);
+    expect(placed.size).toBe(4);
+    expect(placed.has(people[4])).toBe(true);
+    expect(placed.has(child)).toBe(false);
+  });
+
+  it('a spinner without a place learns nothing', () => {
+    const s = winterSpinner(false);
+    const ion = s.villagers.find((v) => v.name === 'Ion')!;
+    gainSkill(s);
+    expect(ion.skills.spinner ?? 0).toBe(0);
   });
 
   it('only as many spinners work as the fonó has places', () => {
     const s = winterSpinner(true);
-    s.fono.warm = true;
     const others = s.villagers.filter((v) => v.name !== 'Ion' && v.age >= 15);
     for (const v of others.slice(0, 5)) v.job = 'spinner';
     const spinners = s.villagers.filter((v) => v.job === 'spinner').length;

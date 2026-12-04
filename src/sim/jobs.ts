@@ -2,7 +2,7 @@ import balance from './balance.json';
 import { jobCapacity, storageCap } from './building';
 import { NODE_JOBS, drawFromNodes } from './nodeWork';
 import { calendarOf, type Season } from './calendar';
-import { fonoWarm } from './winter';
+import { fonoCanHeat } from './winter';
 import { ageGroupOf, familyOf, type GameState, type Job, type Resource, type Resources, type Villager, type WorkJob } from './state';
 
 const W = balance.work;
@@ -43,6 +43,13 @@ export function workerOutputMultiplier(state: GameState, v: Villager): number {
   return m;
 }
 
+/** The spinners who have a place at the spinning house: the most productive working-age ones, as many as it has places. */
+export function placedSpinners(state: GameState): Set<Villager> {
+  const spinners = state.villagers.filter((v) => v.job === 'spinner' && canWork(v));
+  spinners.sort((a, b) => workerOutputMultiplier(state, b) - workerOutputMultiplier(state, a) || a.id - b.id);
+  return new Set(spinners.slice(0, jobCapacity(state, 'spinner')));
+}
+
 /**
  * What the jobs bring in on a day. Woodcutters, miners and gatherers work the nodes around their
  * building, so they bring in no more than is left there; with `apply` those nodes are used up.
@@ -51,11 +58,11 @@ export function dailyProduction(state: GameState, apply = false): Partial<Resour
   const { season } = calendarOf(state.day);
   const out: Partial<Resources> = {};
   const wanted: Partial<Record<WorkJob, number>> = {};
-  // Spinners work in the spinning house: only as many as it has places, and only while it is warm.
-  let spinnerPlaces = fonoWarm(state) ? jobCapacity(state, 'spinner') : 0;
+  // Spinners work in the spinning house: only those with a place, and only while it can be heated.
+  const placed = fonoCanHeat(state) ? placedSpinners(state) : new Set<Villager>();
   for (const v of state.villagers) {
     if (!isWorking(v)) continue;
-    if (v.job === 'spinner' && canWork(v) && spinnerPlaces-- <= 0) continue;
+    if (v.job === 'spinner' && !placed.has(v)) continue;
     const spec = JOB_SPECS[v.job];
     const base = spec.perDay[season];
     if (!spec.resource || base === 0) continue;
@@ -80,8 +87,10 @@ export function dailyProduction(state: GameState, apply = false): Partial<Resour
 /** Practice: skill grows each day a villager works. */
 export function gainSkill(state: GameState): void {
   const perDay = W.skillPerSeason / balance.daysPerSeason;
+  const placed = placedSpinners(state);
   for (const v of state.villagers) {
     if (!isWorking(v) || !canWork(v)) continue;
+    if (v.job === 'spinner' && !placed.has(v)) continue;
     let gain = perDay;
     if (isInFamilyTrade(state, v)) gain *= W.familyTradeLearning;
     const elderBeside = state.villagers.some((o) => o !== v && o.job === v.job && ageGroupOf(o) === 'elder');

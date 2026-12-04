@@ -40,7 +40,6 @@ describe('production per job', () => {
   it('a spinner makes 1 cloth a day, only in winter', () => {
     const warm = (s: GameState) => {
       addBuilding(s, 'spinningHouse', { x: 30, y: 30, rot: 0 }, { done: true });
-      s.fono.warm = true;
       return s;
     };
     expect(dailyProduction(warm(soloVillage('spinner'))).cloth ?? 0).toBe(0);
