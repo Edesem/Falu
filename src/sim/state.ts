@@ -1,10 +1,11 @@
 import balance from './balance.json';
 import start from './start.json';
-import { addBuilding, markPlot, placeStreet } from './building';
+import { addBuilding, layStreet, markPlot } from './building';
 import { sexOf } from './names';
 import { createRng } from './rng';
 import { generateNodes, type GameNode, type NodeKind } from './nodes';
-import { generateMap, type Building, type GameMap, type Plot } from './map';
+import { generateMap, type Building, type BuildingKind, type GameMap, type Plot } from './map';
+import { unlockPresent, type Unlockable } from './unlocks';
 
 export const RESOURCES = ['food', 'wood', 'reed', 'clay', 'stone', 'coins', 'cloth'] as const;
 export type Resource = (typeof RESOURCES)[number];
@@ -14,7 +15,7 @@ export type Culture = 'hungarian' | 'romanian' | 'roma' | 'saxon';
 export type AgeGroup = 'child' | 'adult' | 'elder';
 
 export const JOBS = [
-  'farmer', 'fisher', 'woodcutter', 'reedCutter', 'clayDigger', 'builder', 'spinner', 'musician', 'smith', 'idle',
+  'farmer', 'fisher', 'woodcutter', 'miner', 'gatherer', 'reedCutter', 'clayDigger', 'builder', 'spinner', 'musician', 'smith', 'idle',
 ] as const;
 export type Job = (typeof JOBS)[number];
 export type WorkJob = Exclude<Job, 'idle'>;
@@ -140,6 +141,12 @@ export interface GameState {
   buildings: Building[];
   /** Finite trees, stones and bushes to gather from. */
   nodes: GameNode[];
+  /** Lifetime amounts villagers have gathered by hand, which unlock buildings. */
+  gathered: Partial<Record<Resource, number>>;
+  /** How many of each building the villagers have finished building (the starting village does not count). */
+  built: Partial<Record<BuildingKind, number>>;
+  /** Buildings the village has learned to make; see `unlocks` in balance.json. */
+  unlocked: Unlockable[];
   nextId: number;
   rngSeed: number;
   log: LogEntry[];
@@ -179,6 +186,9 @@ export function createInitialState(seed = 1, villageName = start.defaultVillageN
     plots: [],
     buildings: [],
     nodes: [],
+    gathered: {},
+    built: {},
+    unlocked: [],
     nextId: 1,
     rngSeed: seed,
     log: [],
@@ -215,6 +225,7 @@ export function createInitialState(seed = 1, villageName = start.defaultVillageN
   for (const f of state.families) marryFoundingCouple(state, f.id);
   layOutStartingVillage(state);
   state.nodes = generateNodes(state.map, seed);
+  unlockPresent(state);
   state.seasonStartPeople = state.villagers.length;
   return state;
 }
@@ -234,7 +245,7 @@ export function marryFoundingCouple(state: GameState, familyId: number): void {
 
 function layOutStartingVillage(state: GameState): void {
   const L = start.layout;
-  for (let x = L.street.fromX; x <= L.street.toX; x++) placeStreet(state, x, L.street.y);
+  for (let x = L.street.fromX; x <= L.street.toX; x++) layStreet(state, x, L.street.y);
   state.families.forEach((f, i) => {
     const x = L.firstPlotX + i * 2;
     markPlot(state, x, L.street.y - 1);

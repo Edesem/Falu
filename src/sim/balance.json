@@ -96,6 +96,24 @@
         "autumn": 2,
         "winter": 2
       }
+    },
+    "miner": {
+      "resource": "stone",
+      "perDay": {
+        "spring": 3,
+        "summer": 3,
+        "autumn": 3,
+        "winter": 2
+      }
+    },
+    "gatherer": {
+      "resource": "food",
+      "perDay": {
+        "spring": 0,
+        "summer": 4,
+        "autumn": 4,
+        "winter": 0
+      }
     }
   },
   "work": {
@@ -170,7 +188,8 @@
       "rule": "nearForest",
       "jobs": {
         "woodcutter": 3
-      }
+      },
+      "radius": 10
     },
     "reedBed": {
       "cost": {
@@ -223,6 +242,36 @@
         2
       ],
       "rule": "nearStreet"
+    },
+    "quarry": {
+      "cost": {
+        "wood": 20
+      },
+      "buildPoints": 15,
+      "size": [
+        1,
+        1
+      ],
+      "rule": "nearOutcrop",
+      "radius": 4,
+      "jobs": {
+        "miner": 3
+      }
+    },
+    "gatherersHut": {
+      "cost": {
+        "wood": 15
+      },
+      "buildPoints": 12,
+      "size": [
+        1,
+        1
+      ],
+      "rule": "open",
+      "radius": 8,
+      "jobs": {
+        "gatherer": 3
+      }
     }
   },
   "house": {
@@ -359,6 +408,10 @@
       "spread": 2,
       "edgeChance": 0.8,
       "amount": 11
+    },
+    "outcrop": {
+      "count": 3,
+      "amount": 400
     }
   },
   "orders": {
@@ -380,12 +433,49 @@
       "bush": {
         "perDay": 5,
         "carry": 3
+      },
+      "outcrop": {
+        "perDay": 3,
+        "carry": 2
       }
     },
     "skill": {
       "tree": "woodcutter",
       "stone": "clayDigger",
-      "bush": "farmer"
+      "bush": "farmer",
+      "outcrop": "clayDigger"
     }
-  }
+  },
+  "unlocks": [
+    {
+      "building": "woodcutterHut",
+      "gathered": {
+        "wood": 50
+      }
+    },
+    {
+      "building": "quarry",
+      "gathered": {
+        "stone": 30
+      }
+    },
+    {
+      "building": "gatherersHut",
+      "gathered": {
+        "food": 40
+      }
+    },
+    {
+      "building": "street",
+      "built": {
+        "house": 1
+      }
+    },
+    {
+      "building": "storehouse",
+      "built": {
+        "house": 1
+      }
+    }
+  ]
 }

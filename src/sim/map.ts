@@ -17,10 +17,19 @@ export interface GameMap {
   tiles: Tile[];
 }
 
-export type BuildingKind = 'house' | 'field' | 'woodcutterHut' | 'reedBed' | 'clayPit' | 'storehouse' | 'green';
+export type BuildingKind =
+  | 'house'
+  | 'field'
+  | 'woodcutterHut'
+  | 'reedBed'
+  | 'clayPit'
+  | 'storehouse'
+  | 'green'
+  | 'quarry'
+  | 'gatherersHut';
 export const BUILDING_KINDS = Object.keys(balance.buildings) as BuildingKind[];
 
-export type PlacementRule = 'plot' | 'open' | 'nearForest' | 'nearPond' | 'onClay' | 'nearStreet';
+export type PlacementRule = 'plot' | 'open' | 'nearForest' | 'nearPond' | 'onClay' | 'nearStreet' | 'nearOutcrop';
 
 export interface BuildingSpec {
   cost: Partial<Resources>;
@@ -29,6 +38,8 @@ export interface BuildingSpec {
   rule: PlacementRule;
   jobs?: Partial<Record<WorkJob, number>>;
   storage?: number;
+  /** How far from the building its workers reach for nodes to work, in tiles. */
+  radius?: number;
 }
 export const BUILDING_SPECS = balance.buildings as unknown as Record<BuildingKind, BuildingSpec>;
 

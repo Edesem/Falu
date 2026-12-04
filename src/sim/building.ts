@@ -11,7 +11,8 @@ import {
   type HouseOptions,
   type Tile,
 } from './map';
-import { stoneAt } from './nodes';
+import { rockAt } from './nodes';
+import { lockProblem, noteBuilt } from './unlocks';
 import { RESOURCES, type GameState, type Resources } from './state';
 
 /** Material cost of a building, including house choices. */
@@ -55,6 +56,12 @@ function touches(state: GameState, cells: [number, number][], test: (t: Tile) =>
   );
 }
 
+function nextToOutcrop(state: GameState, cells: [number, number][]): boolean {
+  return cells.some(([x, y]) =>
+    NEIGHBOURS.some(([dx, dy]) => state.nodes.some((n) => n.kind === 'outcrop' && n.x === x + dx && n.y === y + dy)),
+  );
+}
+
 /** Returns null if the building can go at (x, y), otherwise the reason it can't. */
 export function placementProblem(state: GameState, kind: BuildingKind, x: number, y: number): string | null {
   const spec = BUILDING_SPECS[kind];
@@ -66,12 +73,13 @@ export function placementProblem(state: GameState, kind: BuildingKind, x: number
   }
   const cells = footprint(x, y, spec.size[0], spec.size[1]);
   const terrain = spec.rule === 'onClay' ? 'clay' : 'meadow';
-  if (!cells.every(([cx, cy]) => isFree(tileAt(state.map, cx, cy), terrain, !!stoneAt(state, cx, cy)))) {
+  if (!cells.every(([cx, cy]) => isFree(tileAt(state.map, cx, cy), terrain, !!rockAt(state, cx, cy)))) {
     return spec.rule === 'onClay' ? 'Must go on clay ground' : 'Needs free open land';
   }
   if (spec.rule === 'nearForest' && !touches(state, cells, (t) => t.terrain === 'forest')) return 'Must be next to the forest';
   if (spec.rule === 'nearPond' && !touches(state, cells, (t) => t.terrain === 'pond')) return 'Must be next to the pond';
   if (spec.rule === 'nearStreet' && !touches(state, cells, (t) => !!t.street)) return 'Must be next to the street';
+  if (spec.rule === 'nearOutcrop' && !nextToOutcrop(state, cells)) return 'Must be next to a rock outcrop';
   return null;
 }
 
@@ -123,6 +131,8 @@ export function placeBuilding(
   y: number,
   house?: HouseOptions,
 ): string | null {
+  const locked = lockProblem(state, kind);
+  if (locked) return locked;
   const problem = placementProblem(state, kind, x, y);
   if (problem) return problem;
   const cost = effectiveBuildingCost(state, kind, house);
@@ -133,8 +143,13 @@ export function placeBuilding(
 }
 
 export function placeStreet(state: GameState, x: number, y: number): string | null {
+  return lockProblem(state, 'street') ?? layStreet(state, x, y);
+}
+
+/** Lays a street tile without asking whether streets are unlocked (the starting village has one). */
+export function layStreet(state: GameState, x: number, y: number): string | null {
   const t = tileAt(state.map, x, y);
-  if (!isFree(t, 'meadow', !!stoneAt(state, x, y))) return 'Streets need free open land';
+  if (!isFree(t, 'meadow', !!rockAt(state, x, y))) return 'Streets need free open land';
   t!.street = true;
   return null;
 }
@@ -145,7 +160,7 @@ export function markPlot(state: GameState, x: number, y: number): string | null 
   if (!dir) return 'Plots must start beside the street';
   const cells: [number, number][] = [];
   for (let i = 0; i < balance.map.plotDepth; i++) cells.push([x + dir[0] * i, y + dir[1] * i]);
-  if (!cells.every(([cx, cy]) => isFree(tileAt(state.map, cx, cy), 'meadow', !!stoneAt(state, cx, cy)))) return 'Plots need free open land';
+  if (!cells.every(([cx, cy]) => isFree(tileAt(state.map, cx, cy), 'meadow', !!rockAt(state, cx, cy)))) return 'Plots need free open land';
   const id = state.nextId++;
   state.plots.push({ id, front: [x, y], tiles: cells });
   for (const [cx, cy] of cells) tileAt(state.map, cx, cy)!.plotId = id;
@@ -174,6 +189,7 @@ export function applyBuilderWork(state: GameState, points: number): void {
     if (b.progress >= b.required - 1e-9) {
       b.progress = b.required;
       b.done = true;
+      noteBuilt(state, b.kind);
     }
   }
 }

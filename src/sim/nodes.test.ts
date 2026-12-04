@@ -5,6 +5,7 @@ import { hints } from './hints';
 import { deserialize, serialize } from './save';
 import { createInitialState, RESOURCES } from './state';
 import { tileAt } from './map';
+import { unlockAll } from './unlocks';
 import { GOODS } from './market';
 import { advanceDay } from './tick';
 
@@ -91,6 +92,7 @@ describe('harvesting', () => {
 
   it('frees the tile of a used-up stone for building', () => {
     const s = createInitialState(1);
+    unlockAll(s);
     const node = s.nodes.find((n) => n.kind === 'stone')!;
     expect(placeStreet(s, node.x, node.y)).toMatch(/free/);
     harvestNode(s, node.id, node.amount);

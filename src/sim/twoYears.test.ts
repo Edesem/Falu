@@ -2,6 +2,7 @@ import { freeSpots } from './building';
 import { applyCommand } from './commands';
 import { activeFamilies, createInitialState, type GameState } from './state';
 import { advanceDay } from './tick';
+import { unlockAll } from './unlocks';
 
 /** A simple, sensible player: builds the basics, keeps wood up, feasts, welcomes families. */
 function play(s: GameState, log: string[]) {
@@ -15,6 +16,7 @@ function play(s: GameState, log: string[]) {
     if (spot) cmd({ type: 'placeBuilding', kind, x: spot[0], y: spot[1] });
   };
   if (s.day === 0) {
+    unlockAll(s); // this player has already learned everything
     build('reedBed');
     build('clayPit');
     build('green');
