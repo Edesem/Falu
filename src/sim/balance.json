@@ -474,7 +474,11 @@
       "count": 3,
       "amount": 400
     },
-    "clumpRadius": 3
+    "clumpRadius": 3,
+    "jitter": 0.35,
+    "obstacleMargin": 0.5,
+    "pathYard": 1.8,
+    "treeClearance": 0.8
   },
   "paths": {
     "width": 1.1,
@@ -576,7 +580,11 @@
       "width": 1.2,
       "frontReach": 1.0,
       "snapReach": 3,
-      "spacing": 2
+      "spacing": 2,
+      "boxSlack": 0.02,
+      "candidateStart": 0.003,
+      "candidateStep": 0.01,
+      "candidateCount": 80
     },
     "pad": {
       "blend": 0.8,

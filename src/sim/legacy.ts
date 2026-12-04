@@ -47,7 +47,7 @@ export function legacyForest(map: GameMap): [number, number][] | undefined {
   return cells?.flatMap((c, i) => (c.terrain === 'forest' ? [[i % map.width, Math.floor(i / map.width)] as [number, number]] : []));
 }
 
-/** Half the length of the stub a lone street cell becomes. */
+/** Half the length of the stub a lone street cell becomes (a migration detail of old saves, not a balance number). */
 const STUB = 0.3;
 /** How far the simplified chain of an old street may stray from the cell centres it replaces. */
 const MIGRATE_EPSILON = 0.1;

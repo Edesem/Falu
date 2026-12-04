@@ -1,3 +1,4 @@
+import balance from './balance.json';
 import { distanceToPolygon, obbOverlap, pointInObb, pointInPolygon, type Obb } from './geom';
 import type { Building, GameMap, Plot, Region } from './map';
 import type { GameNode } from './nodes';
@@ -47,8 +48,8 @@ export interface World {
   nodes: readonly GameNode[];
 }
 
-/** How close to a tree's centre the ground still counts as under its crown, which is not open ground. */
-export const TREE_CLEARANCE = 0.8;
+/** How close to a tree's centre the ground still counts as under its crown, which is not open ground (`nodes.treeClearance`). */
+export const TREE_CLEARANCE = balance.nodes.treeClearance;
 
 /** The tree nodes (stumps included) whose centres lie within `r` of a point. */
 export function treesNear(world: Pick<World, 'nodes'>, x: number, y: number, r: number): GameNode[] {

@@ -26,18 +26,12 @@ export interface GameNode {
 }
 
 const N = balance.nodes;
-/** How far a node's centre may sit from the middle of its lattice cell. */
-const JITTER = 0.35;
-
-const jitter = (rng: () => number) => (rng() * 2 - 1) * JITTER;
+/** A random offset within `nodes.jitter` of the middle of a lattice cell. */
+const jitter = (rng: () => number) => (rng() * 2 - 1) * N.jitter;
 /** Where the founding family lived on maps from before random villages. */
 const OLD_HOME: [number, number] = [start.village.layout.firstPlotX, start.village.layout.street.y - 1];
 
-/** Nodes keep this far from plots and buildings when the map is laid out. */
-const OBSTACLE_MARGIN = 0.5;
-/** Berry bushes keep this far from a path, so there is room beside it for a green, a field or a plot. */
-const PATH_YARD = 1.8;
-const clearOf = (obstacles: readonly Obb[], x: number, y: number, margin = OBSTACLE_MARGIN) => !obstacles.some((o) => obbCircleOverlap(o, [x, y], margin));
+const clearOf = (obstacles: readonly Obb[], x: number, y: number, margin = N.obstacleMargin) => !obstacles.some((o) => obbCircleOverlap(o, [x, y], margin));
 
 /** What each kind of node yields. */
 export const NODE_YIELD: Record<NodeKind, Resource> = { tree: 'wood', stone: 'stone', bush: 'food', outcrop: 'stone' };
@@ -96,7 +90,13 @@ export function generateNodes(
   const free = (tx: number, ty: number) => !taken.has(ty * map.width + tx) && openCell(map, nodes, tx, ty);
 
   // Trees: one jittered sample per forest cell, so the stock per forest unit square is steady.
-  for (const [tx, ty] of forest) add('tree', tx + 0.5 + jitter(rng), ty + 0.5 + jitter(rng), N.tree.amount);
+  // A tree that would stand in a plot, a building or a path is left out (the jitter is still drawn, so the rest do not move).
+  const pathHalf = balance.paths.width / 2 + balance.paths.nodeRadius;
+  for (const [tx, ty] of forest) {
+    const x = tx + 0.5 + jitter(rng);
+    const y = ty + 0.5 + jitter(rng);
+    if (clearOf(obstacles, x, y) && distanceToPaths({ map }, x, y) > pathHalf) add('tree', x, y, N.tree.amount);
+  }
 
   // Stones and bushes gather where a Perlin field of their own peaks, so each map has its own stony patches and thickets.
   const randCount = ([lo, hi]: number[]) => lo + Math.floor(rng() * (hi - lo + 1));
@@ -121,7 +121,7 @@ export function generateNodes(
       // A thicket always grows near home, so the lean first year does not come down to luck.
       N.bush.homeBonus * Math.max(0, 1 - Math.hypot(x - home[0], y - home[1]) / N.bush.homeReach) +
       (rng() - 0.5) * N.bush.jitter,
-    (x, y) => clearOf(obstacles, x, y) && distanceToPaths({ map }, x, y) > PATH_YARD,
+    (x, y) => clearOf(obstacles, x, y) && distanceToPaths({ map }, x, y) > N.pathYard,
   );
   for (const [x, y] of bushSpots) add('bush', x, y, N.bush.amount);
   addOutcrops(map, seed, nodes, obstacles);
@@ -203,8 +203,23 @@ export function loadFrom(n: GameNode, want: number): number {
 export function regrowForests(state: Pick<GameState, 'nodes'>): void {
   const T = N.tree;
   const perDay = T.amount / (T.regrowYears * 4 * balance.daysPerSeason);
-  const grown = state.nodes.filter((n) => n.kind === 'tree' && n.amount >= T.matureStock);
-  const hasGrownNear = (n: GameNode) => grown.some((o) => o !== n && Math.hypot(o.x - n.x, o.y - n.y) <= T.spreadRadius);
+  // Mature trees, bucketed in squares of `spreadRadius` so a tree only looks at its own and the eight neighbouring squares.
+  const r = T.spreadRadius;
+  const cell = (v: number) => Math.floor(v / r);
+  const buckets = new Map<string, GameNode[]>();
+  for (const n of state.nodes) {
+    if (n.kind !== 'tree' || n.amount < T.matureStock) continue;
+    const key = `${cell(n.x)},${cell(n.y)}`;
+    const bucket = buckets.get(key);
+    if (bucket) bucket.push(n);
+    else buckets.set(key, [n]);
+  }
+  const hasGrownNear = (n: GameNode) => {
+    for (let cy = cell(n.y) - 1; cy <= cell(n.y) + 1; cy++)
+      for (let cx = cell(n.x) - 1; cx <= cell(n.x) + 1; cx++)
+        for (const o of buckets.get(`${cx},${cy}`) ?? []) if (o !== n && Math.hypot(o.x - n.x, o.y - n.y) <= r) return true;
+    return false;
+  };
   for (const n of state.nodes) {
     if (n.kind !== 'tree' || n.amount >= T.amount) continue;
     n.amount = Math.min(T.amount, n.amount + (hasGrownNear(n) ? perDay : perDay * T.loneStumpFactor));

@@ -1,12 +1,13 @@
 import { applyCommand } from './commands';
 import { gatherable, generateNodes, harvestNode, isStump, loadFrom, regrowForests } from './nodes';
 import { plotHousePose, storageCap } from './building';
-import { drawPath } from './paths';
+import { distanceToPaths, drawPath } from './paths';
 import { hints } from './hints';
 import { deserialize, serialize } from './save';
 import balance from './balance.json';
 import { createFullVillage, createInitialState, RESOURCES, type GameState } from './state';
-import { pointInObb } from './geom';
+import { obbCircleOverlap, pointInObb } from './geom';
+import { bareWorld } from './testPose';
 import { forestCells, inClearing } from './terrain';
 import { inRegion, isOpenGround } from './world';
 import { unlockAll } from './unlocks';
@@ -355,10 +356,12 @@ describe('float node positions', () => {
   const trees = s.nodes.filter((n) => n.kind === 'tree');
   const forest = forestCells(s.map, s.rngSeed);
 
-  it('puts trees at jittered, non-integer centres, one per forest cell', () => {
+  it('puts trees at jittered, non-integer centres, at most one per forest cell (a cell under a plot, building or path has none)', () => {
     expect(trees.length).toBeGreaterThan(0);
     expect(trees.every((n) => !Number.isInteger(n.x) && !Number.isInteger(n.y))).toBe(true);
-    expect(trees.length).toBe(forest.length);
+    expect(trees.length).toBeLessThanOrEqual(forest.length);
+    expect(trees.length).toBeGreaterThan(forest.length - 10);
+    expect(new Set(trees.map((n) => `${Math.floor(n.x)},${Math.floor(n.y)}`)).size).toBe(trees.length);
   });
 
   it('keeps every tree within 0.35 of a lattice centre', () => {
@@ -390,5 +393,67 @@ describe('float node positions', () => {
     const far = { nodes: [t(1, 10.2, 10.3, 0), t(2, 10.2 + N.spreadRadius * 1.1, 10.3, N.amount)] };
     regrowForests(far);
     expect(far.nodes[0].amount).toBeCloseTo(perDay * N.loneStumpFactor);
+  });
+});
+
+describe('forest trees keep clear of what is built', () => {
+  it('lays no tree inside a plot, a building or a path', () => {
+    const s = bareWorld();
+    s.map.paths = [{ id: 1, points: [[10, 20.5], [20, 20.5]], width: balance.paths.width }];
+    const forest: [number, number][] = [];
+    for (let x = 8; x < 22; x++) for (let y = 8; y < 24; y++) forest.push([x, y]);
+    const box = { x: 12, y: 12, rot: 0, w: 3, h: 3 };
+    const nodes = generateNodes(s.map, 7, [15, 15], [box], forest);
+    const trees = nodes.filter((n) => n.kind === 'tree');
+    expect(trees.length).toBeGreaterThan(100);
+    for (const t of trees) {
+      expect(obbCircleOverlap(box, [t.x, t.y], 0.5)).toBe(false);
+      expect(distanceToPaths(s, t.x, t.y)).toBeGreaterThan(balance.paths.width / 2);
+    }
+  });
+});
+
+describe('regrowForests on a whole map', () => {
+  /** The plain all-pairs rule the spatial index must agree with. */
+  function regrowNaive(nodes: GameState['nodes']): void {
+    const T = balance.nodes.tree;
+    const perDay = T.amount / (T.regrowYears * 4 * balance.daysPerSeason);
+    const grown = nodes.filter((n) => n.kind === 'tree' && n.amount >= T.matureStock);
+    for (const n of nodes) {
+      if (n.kind !== 'tree' || n.amount >= T.amount) continue;
+      const near = grown.some((o) => o !== n && Math.hypot(o.x - n.x, o.y - n.y) <= T.spreadRadius);
+      n.amount = Math.min(T.amount, n.amount + (near ? perDay : perDay * T.loneStumpFactor));
+    }
+  }
+
+  function felled(seed: number): GameState {
+    const s = createInitialState(seed);
+    // Fell every third tree and thin another few to saplings, so there are stumps beside and far from mature trees.
+    s.nodes.forEach((n, i) => {
+      if (n.kind !== 'tree') return;
+      if (i % 3 === 0) n.amount = 0;
+      else if (i % 7 === 0) n.amount = balance.nodes.tree.matureStock - 1;
+    });
+    return s;
+  }
+
+  it('gives exactly the amounts of the all-pairs rule, day after day', () => {
+    const a = felled(11);
+    const b = felled(11);
+    for (let day = 0; day < 30; day++) {
+      regrowForests(a);
+      regrowNaive(b.nodes);
+      expect(a.nodes.map((n) => n.amount)).toEqual(b.nodes.map((n) => n.amount));
+    }
+  });
+
+  it('is deterministic', () => {
+    const a = felled(5);
+    const b = felled(5);
+    for (let day = 0; day < 10; day++) {
+      regrowForests(a);
+      regrowForests(b);
+    }
+    expect(a.nodes).toEqual(b.nodes);
   });
 });
