@@ -20,7 +20,7 @@ export function FamilyRoster() {
           <div className="family-head">
             <span className="swatch" style={{ background: f.color }} />
             {f.trade.map((t) => (
-              <span key={t} className="trade-icon" title={JOB_LABELS[t]}>
+              <span key={t} className="trade-icon" title={JOB_LABELS[t]} aria-hidden="true">
                 {JOB_ICONS[t]}
               </span>
             ))}

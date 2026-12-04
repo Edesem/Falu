@@ -191,3 +191,4 @@ button.small { font-size: 11px; padding: 0 5px; }
 .menu-popup hr { border: 0; border-top: 1px dashed #d8c6a4; width: 100%; margin: 2px 0; }
 @media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
 .topbar .idle-count { background: #ffd23f; color: #3b2a10; font-weight: 600; }
+.trade-icon { margin: 0 0.25em; }

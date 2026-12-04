@@ -97,12 +97,12 @@ describe('FamilyRoster', () => {
   });
 
   it('shows each family\'s trade icon next to its colour', () => {
-    renderWith(<FamilyRoster />);
+    const store = renderWith(<FamilyRoster />);
     const head = screen.getByText('Szántó', { selector: 'b' }).closest('.family-head')!;
-    const icons = head.querySelectorAll('.trade-icon');
-    expect(icons.length).toBe(1);
-    expect(icons[0].textContent).toBe(JOB_ICONS.farmer);
-    expect(icons[0].getAttribute('title')).toBe('Farmer');
+    const trade = store.state.families.find((f) => f.surname === 'Szántó')!.trade;
+    const icons = [...head.querySelectorAll('.trade-icon')];
+    expect(icons.map((i) => i.textContent)).toEqual(trade.map((t) => JOB_ICONS[t]));
+    expect(icons.map((i) => i.getAttribute('title'))).toEqual(trade.map((t) => JOB_LABELS[t]));
   });
 
   it('every job has its own icon', () => {
