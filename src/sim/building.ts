@@ -176,8 +176,15 @@ export function placementProblem(state: GameState, kind: BuildingKind, pose: Pos
       return state.map.paths.some((p) => obbPolylineDistance(o, pathSamples(p)) <= PL.reach.street) ? null : 'Must be next to the street';
     case 'nearOutcrop':
       return state.nodes.some((n) => n.kind === 'outcrop' && obbCircleOverlap(o, [n.x, n.y], PL.reach.outcrop)) ? null : 'Must be next to a rock outcrop';
-    case 'plot':
-      return state.plots.some((p) => boxWithin(o, p)) ? null : 'Must go at the front of a house plot';
+    case 'plot': {
+      const plot = state.plots.find((p) => boxWithin(o, p));
+      if (!plot) return 'Must go at the front of a house plot';
+      if (plotBuilt(state, plot)) return 'This plot is already built on';
+      const front = plotHousePose(plot, kind);
+      const tol = PL.plot.poseTolerance;
+      const turn = Math.abs(Math.atan2(Math.sin(pose.rot - front.rot), Math.cos(pose.rot - front.rot)));
+      return Math.hypot(pose.x - front.x, pose.y - front.y) <= tol && turn <= tol ? null : 'Must go at the front of a house plot';
+    }
   }
 }
 

@@ -585,6 +585,7 @@
       "snapReach": 3,
       "spacing": 2,
       "boxSlack": 0.02,
+      "poseTolerance": 0.01,
       "candidateStart": 0.003,
       "candidateStep": 0.01,
       "candidateCount": 80,

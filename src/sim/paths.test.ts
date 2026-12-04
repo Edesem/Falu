@@ -1,6 +1,6 @@
 import balance from './balance.json';
 import { createInitialState, type GameState } from './state';
-import { addBuilding, markPlot } from './building';
+import { addBuilding, markPlot, placementProblem, plotHousePose } from './building';
 import { isOpenGround } from './world';
 import { blockAt, distanceToPaths, drawPath, pathSamples, removePath } from './paths';
 
@@ -347,5 +347,47 @@ describe('drawPath: extending a path from its end', () => {
     for (const path of s.map.paths) for (const p of pathSamples(path)) expect(blockAt(s, p[0], p[1])).toBeNull();
     expect(s.map.paths).toHaveLength(2);
     expect(s.map.paths[0].points).toEqual(old.points);
+  });
+});
+
+describe('drawPath leaves room for a house on a plot', () => {
+  it('stops a path that comes within the placement clearance of an empty plot front', () => {
+    const s = emptyState();
+    const { x, y } = dryRow(s);
+    expect(drawPath(s, [[x, y], [x + 8, y]])).toBeNull();
+    expect(markPlot(s, x + 4, y + 1)).toBeNull();
+    const plot = s.plots[0];
+    s.map.paths = [];
+    s.nodes = [];
+    // A path whose edge ends up 0.02 inside the placement clearance of the plot front, but outside half its width.
+    const dir: [number, number] = [-Math.sin(plot.rot), Math.cos(plot.rot)];
+    const frontX = plot.x - (dir[0] * plot.h) / 2;
+    const frontY = plot.y - (dir[1] * plot.h) / 2;
+    const gap = P.width / 2 + 0.02;
+    const cx = frontX - dir[0] * gap;
+    const cy = frontY - dir[1] * gap;
+    const along: [number, number] = [dir[1], -dir[0]];
+    const refusal = drawPath(s, [[cx - along[0] * 3, cy - along[1] * 3], [cx + along[0] * 3, cy + along[1] * 3]]);
+    expect(refusal ?? 'drew the path').toMatch(/plot/i);
+    expect(s.map.paths).toHaveLength(0);
+  });
+
+  it('keeps a house placeable after a path is drawn beside the plot', () => {
+    const s = emptyState();
+    const { x, y } = dryRow(s);
+    expect(drawPath(s, [[x, y], [x + 8, y]])).toBeNull();
+    expect(markPlot(s, x + 4, y + 1)).toBeNull();
+    const plot = s.plots[0];
+    const dir: [number, number] = [-Math.sin(plot.rot), Math.cos(plot.rot)];
+    const along: [number, number] = [dir[1], -dir[0]];
+    const frontX = plot.x - (dir[0] * plot.h) / 2;
+    const frontY = plot.y - (dir[1] * plot.h) / 2;
+    // A second path crossing the front of the plot 0.1 away.
+    const cx = frontX - dir[0] * (P.width / 2 + 0.1);
+    const cy = frontY - dir[1] * (P.width / 2 + 0.1);
+    drawPath(s, [[cx - along[0] * 3, cy - along[1] * 3], [cx + along[0] * 3, cy + along[1] * 3]]);
+    s.unlocked = ['house'] as never;
+    const pose = { ...plotHousePose(plot, 'house') };
+    expect(placementProblem(s, 'house', pose)).toBeNull();
   });
 });

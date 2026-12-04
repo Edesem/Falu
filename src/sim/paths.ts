@@ -11,6 +11,9 @@ const P = balance.paths;
 /** Slack for floating-point error when deciding that a snapped point is exactly an endpoint (arc length). */
 const ENDPOINT_EPS = 1e-6;
 
+/** Slack so a path laid exactly at the clearance is not refused for floating-point error. */
+const ROOM_EPS = 1e-6;
+
 const round3 = (v: number) => Math.round(v * 1000) / 1000;
 
 /** The smooth polyline of a path, derived from its control points and cached; never saved. */
@@ -31,8 +34,10 @@ export function blockAt(state: GameState, x: number, y: number): string | null {
   const { width, height } = state.map;
   if (x < 0 || y < 0 || x > width || y > height) return 'Paths must stay on the map';
   if (distanceToRegion(state.map, 'pond', x, y) < half) return 'Paths cannot go into the pond';
-  for (const b of state.buildings) if (obbPointDistance(b, [x, y]) < half) return 'A building is in the way';
-  for (const plot of state.plots) if (obbPointDistance(plot, [x, y]) < half) return 'A house plot is in the way';
+  // Placement keeps a clearance between a path's edge and a box, so the path must leave the same room.
+  const room = half + balance.placement.pathClearance;
+  for (const b of state.buildings) if (obbPointDistance(b, [x, y]) < room - ROOM_EPS) return 'A building is in the way';
+  for (const plot of state.plots) if (obbPointDistance(plot, [x, y]) < room - ROOM_EPS) return 'A house plot is in the way';
   for (const n of state.nodes) {
     if (n.kind !== 'stone' && n.kind !== 'outcrop' && !(n.kind === 'tree' && !isStump(n))) continue;
     if (Math.hypot(n.x - x, n.y - y) < half + P.nodeRadius) return n.kind === 'tree' ? 'A tree is in the way' : 'A stone is in the way';

@@ -1,5 +1,5 @@
 import balance from './balance.json';
-import { addBuilding, buildingObb, hasSpot, markPlot, placementProblem, planPlot, snapPose } from './building';
+import { addBuilding, buildingObb, hasSpot, markPlot, placementProblem, planPlot, plotHousePose, snapPose } from './building';
 import { applyCommand } from './commands';
 import { obbPointDistance } from './geom';
 import { distanceToRegion } from './world';
@@ -283,5 +283,36 @@ describe('sites and spots', () => {
       return serialize(s);
     };
     expect(play()).toBe(play());
+  });
+});
+
+describe('house plot placement is pinned to the plot front', () => {
+  function plotWorld() {
+    const s = bareWorld();
+    applyCommand(s, { type: 'drawPath', points: [[8, 16], [22, 16]] });
+    expect(markPlot(s, 15, 15.5)).toBeNull();
+    return { s, plot: s.plots[0] };
+  }
+
+  it('refuses a second house at the back of an already built plot', () => {
+    const { s, plot } = plotWorld();
+    const front = plotHousePose(plot, 'house');
+    expect(placementProblem(s, 'house', front)).toBeNull();
+    addBuilding(s, 'house', front, { done: true });
+    const back = { x: front.x + 1.5 * -Math.sin(plot.rot), y: front.y + 1.5 * Math.cos(plot.rot), rot: plot.rot };
+    expect(placementProblem(s, 'house', back)).not.toBeNull();
+  });
+
+  it('refuses a house off the plot front even on an empty plot', () => {
+    const { s, plot } = plotWorld();
+    const front = plotHousePose(plot, 'house');
+    const back = { x: front.x + 0.6 * -Math.sin(plot.rot), y: front.y + 0.6 * Math.cos(plot.rot), rot: plot.rot };
+    expect(placementProblem(s, 'house', back)).toMatch(/front of a house plot/);
+  });
+
+  it('refuses a plot-kind building when its plot is already built, with a matching reason', () => {
+    const { s, plot } = plotWorld();
+    addBuilding(s, 'house', plotHousePose(plot, 'house'), { done: true });
+    expect(placementProblem(s, 'storehouse', plotHousePose(plot, 'storehouse'))).toMatch(/already built/);
   });
 });
