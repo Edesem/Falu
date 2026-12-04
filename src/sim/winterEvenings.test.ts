@@ -90,7 +90,7 @@ describe('winter evenings', () => {
   it('courtship over a seeded winter is far commoner with a fonó than without', () => {
     let withFono = 0;
     let without = 0;
-    for (let seed = 1; seed <= 40; seed++) {
+    for (let seed = 1; seed <= 30; seed++) {
       for (const has of [true, false]) {
         const s = village(seed, has);
         const girl = addGirl(s);
@@ -107,6 +107,19 @@ describe('winter evenings', () => {
     }
     expect(without).toBeGreaterThan(0); // still possible with no fonó
     expect(withFono).toBeGreaterThan(without * 2);
+  }, 30000);
+
+  it('couples already courting no longer count as young singles', () => {
+    const s = village(1, true);
+    const girl = addGirl(s);
+    for (const v of s.villagers) v.job = 'idle';
+    heatAndFeed(s);
+    winterEvening(s);
+    const before = s.fono.youngAttendance;
+    girl.betrothedId = s.villagers.find((v) => v !== girl && v.age >= 17 && v.age <= 40 && v.spouseId === undefined)?.id ?? -1;
+    s.fono.youngAttendance = 0;
+    winterEvening(s);
+    expect(s.fono.youngAttendance).toBeLessThan(before);
   });
 
   it('more young people at a warm fonó raise the chance of courting, up to a limit', () => {

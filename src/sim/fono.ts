@@ -21,7 +21,7 @@ export function fonoAttendees(state: GameState): Villager[] {
 
 /** An unmarried young person of courting age. */
 function isYoung(v: Villager): boolean {
-  return v.spouseId === undefined && v.age >= balance.life.marriageAge[0] && v.age <= balance.life.marriageAge[1];
+  return v.spouseId === undefined && v.betrothedId === undefined && v.age >= balance.life.marriageAge[0] && v.age <= balance.life.marriageAge[1];
 }
 
 /** The chance that a young woman is courted over a whole winter, from the fonó and how many young people come. */
