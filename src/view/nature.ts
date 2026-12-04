@@ -15,6 +15,8 @@ interface TreeSpot {
   rot: number;
   tint: number;
   conifer: boolean;
+  /** The map tile of a forest tree, whose tree node it stands for; hill woods have none. */
+  tile?: [number, number];
 }
 
 function coniferGeometry(): THREE.BufferGeometry {
@@ -45,7 +47,12 @@ const FOLIAGE: Record<Season, { conifer: string; broad: string[] | null }> = {
 };
 
 /** Forest on the map's forest tiles and woods on the surrounding hills. */
-export function buildTrees(s: GameState): { group: THREE.Group; recolor: (season: Season) => void } {
+export function buildTrees(s: GameState): {
+  group: THREE.Group;
+  recolor: (season: Season) => void;
+  /** The id of the tree node a ray hit on the forest stands for, if any. */
+  treeNodeAt: (state: GameState, hit: THREE.Intersection) => number | undefined;
+} {
   const { width, height } = s.map;
   const spots: TreeSpot[] = [];
   const rnd = stream(42);
@@ -63,6 +70,7 @@ export function buildTrees(s: GameState): { group: THREE.Group; recolor: (season
         rot: rnd() * 6.28,
         tint: rnd(),
         conifer: rnd() < 0.72,
+        tile: [tx, ty],
       });
   });
   // Woods on the hills: dense to the west behind the village forest, patchy elsewhere.
@@ -138,7 +146,17 @@ export function buildTrees(s: GameState): { group: THREE.Group; recolor: (season
     });
     trunks.instanceMatrix.needsUpdate = true;
   };
-  return { group, recolor };
+  const spotsOf = new Map<THREE.Object3D, TreeSpot[]>([
+    [trunks, [...conifers, ...broad]],
+    [cones, conifers],
+    [blobs, broad],
+  ]);
+  const treeNodeAt = (state: GameState, hit: THREE.Intersection) => {
+    const tile = hit.instanceId === undefined ? undefined : spotsOf.get(hit.object)?.[hit.instanceId]?.tile;
+    if (!tile) return undefined;
+    return state.nodes.find((n) => n.kind === 'tree' && n.x === tile[0] && n.y === tile[1])?.id;
+  };
+  return { group, recolor, treeNodeAt };
 }
 
 /** Rocks and bushes dotted around the hills and the forest edge. */
