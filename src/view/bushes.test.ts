@@ -27,4 +27,7 @@ describe('bush look', () => {
     expect(berries(laden)).toBeDefined();
     expect(berries(bushModel(bush(5), false))).toBeUndefined();
   });
+  it('puts its berries in the shade of whatever stands between them and the sun', () => {
+    for (const b of bushModel(bush(5), true).getObjectByName('berries')!.children) expect(b.receiveShadow).toBe(true);
+  });
 });

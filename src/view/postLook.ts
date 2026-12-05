@@ -10,6 +10,7 @@ export interface LookParams {
   grade: { highlight: Rgb; shadow: Rgb; saturation: number; contrast: number; vignette: number };
   haze: { density: number; sunGlow: number; rays: number };
   bloom: { strength: number; radius: number; threshold: number };
+  ao: { radius: number; thickness: number; intensity: number };
 }
 
 /** The amber the highlights lean towards at sunrise and sunset. */
@@ -25,7 +26,7 @@ const mixRgb = (a: Rgb, b: Rgb, t: number): Rgb => [mix(a[0], b[0], t), mix(a[1]
  * by night with no sun glow, and with more bloom at night so lit windows glow.
  */
 export function lookParams(season: Season, d: Daylight): LookParams {
-  const { grade, haze, bloom } = LOOKS[season];
+  const { grade, haze, bloom, ao } = LOOKS[season];
   const sunUp = d.sun * (1 - d.night);
   return {
     grade: {
@@ -45,6 +46,8 @@ export function lookParams(season: Season, d: Daylight): LookParams {
       radius: bloom.radius,
       threshold: mix(bloom.threshold, bloom.threshold * 0.6, d.night),
     },
+    // The AO multiplies the whole frame, lit windows included, so it eases off at night.
+    ao: { ...ao, intensity: ao.intensity * (1 - 0.5 * d.night) },
   };
 }
 

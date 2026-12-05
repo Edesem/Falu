@@ -8,6 +8,7 @@ import { buildGroundMesh, groundPointAt, seat, updateGroundHeights } from './ter
 import { buildSurroundings } from './ground';
 import { inRegion } from '../sim/world';
 import { buildPond } from './nature';
+import { compile } from './shaderTestUtil';
 import { buildingModel } from './buildings';
 
 // jsdom has no 2D canvas: the textures fall back to plain ones.
@@ -171,5 +172,33 @@ describe('buildings on rolling land', () => {
     const g = buildingModel(s, b, { season: 'summer', inhabited: false, festive: false });
     expect(g.position.y).toBeCloseTo(terrainHeight(s.map, pose.x, pose.y));
     expect(g.position).toMatchObject({ x: pose.x, z: pose.y });
+  });
+});
+
+describe('the lake', () => {
+  it('is drawn with the water material and follows the sky', () => {
+    const pond = buildPond(createInitialState(1).map);
+    const water = pond.group.getObjectByName('water') as THREE.Mesh;
+    const shader = compile(water.material as THREE.Material);
+    expect(shader.fragmentShader).toContain('faluWaves(');
+    pond.setSky('#123456');
+    expect(shader.uniforms.faluWaterSky.value.getHex()).toBe(0x123456);
+  });
+});
+
+describe('the lake\'s jetty, boat and lily pads', () => {
+  it('receive shadows on every part with a sunlit rim, so the rim stays out of shade', () => {
+    const pond = buildPond(createInitialState(1).map);
+    pond.group.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+      if (m?.defines && 'FALU_RIM' in m.defines) expect(o.receiveShadow, o.type).toBe(true);
+    });
+  });
+});
+
+describe('the lake surface', () => {
+  it('is in the occlusion\'s depth, so its pixels find their own flat surface there and not the lakebed', () => {
+    const water = buildPond(createInitialState(1).map).group.getObjectByName('water')!;
+    expect(water.layers.isEnabled(0)).toBe(true);
   });
 });

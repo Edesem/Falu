@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Season } from '../sim/calendar';
 import { texture } from './materials';
+import { markOverlay } from './aoLayer';
 import { stream } from './noise';
 
 const PUFFS = 7;
@@ -18,7 +19,8 @@ export class Smoke {
     this.strength = season === 'winter' ? 1.4 : season === 'autumn' ? 1 : 0.6;
     const need = points.length * PUFFS;
     while (this.sprites.length < need) {
-      const s = new THREE.Sprite(this.material.clone());
+      // Drawn with the overlays, after the occlusion, so the puffs sort with them (they write no depth).
+      const s = markOverlay(new THREE.Sprite(this.material.clone()));
       this.sprites.push(s);
       this.group.add(s);
     }
@@ -61,9 +63,8 @@ export class Weather {
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    this.points = new THREE.Points(
-      geo,
-      new THREE.PointsMaterial({ map: texture('soft'), size: 0.09, transparent: true, depthWrite: false, color: '#ffffff' }),
+    this.points = markOverlay(
+      new THREE.Points(geo, new THREE.PointsMaterial({ map: texture('soft'), size: 0.09, transparent: true, depthWrite: false, color: '#ffffff' })),
     );
     this.points.frustumCulled = false;
     this.points.visible = false;
@@ -108,7 +109,8 @@ export class Birds {
       const g = new THREE.Group();
       const wings = [-1, 1].map((side) => {
         const pivot = new THREE.Group();
-        const w = new THREE.Mesh(wingGeo, m);
+        // Drawn after the occlusion: a passing bird neither casts it nor takes the shade of what is behind it.
+        const w = markOverlay(new THREE.Mesh(wingGeo, m));
         w.rotation.x = -Math.PI / 2;
         pivot.add(w);
         pivot.scale.x = side;

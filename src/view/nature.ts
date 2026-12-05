@@ -8,6 +8,8 @@ import type { GameState } from '../sim/state';
 import { terrainHeight } from '../sim/terrain';
 import { bankPoint } from '../sim/world';
 import { mat } from './materials';
+import { withRim } from './rimLight';
+import { waterMaterial } from './water';
 import { fbm, hash2, stream } from './noise';
 import { densityAt, forestDensity } from './forestDensity';
 import { treeStage, type TreeStage } from '../sim/nodes';
@@ -121,8 +123,8 @@ export function buildTrees(s: GameState): {
   const broad = spots.filter((t) => !t.conifer);
   const trunkGeo = new THREE.CylinderGeometry(0.05, 0.08, 0.5, 6).translate(0, 0.25, 0);
   const trunks = new THREE.InstancedMesh(trunkGeo, mat('#5a4030'), spots.length);
-  const cones = new THREE.InstancedMesh(coniferGeometry(), new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true }), conifers.length);
-  const blobs = new THREE.InstancedMesh(broadleafGeometry(), new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true }), broad.length);
+  const cones = new THREE.InstancedMesh(coniferGeometry(), withRim(new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true })), conifers.length);
+  const blobs = new THREE.InstancedMesh(broadleafGeometry(), withRim(new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true })), broad.length);
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const up = new THREE.Vector3(0, 1, 0);
@@ -270,31 +272,6 @@ export function buildRocks(s: GameState): THREE.InstancedMesh {
   return rocks;
 }
 
-function rippleTexture(): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = c.height = 128;
-  const ctx = c.getContext('2d');
-  if (ctx) {
-    const img = ctx.createImageData(128, 128);
-    for (let y = 0; y < 128; y++)
-      for (let x = 0; x < 128; x++) {
-        // Seamlessly repeating ripples from sines.
-        const v =
-          Math.sin((x / 128) * Math.PI * 6 + Math.sin((y / 128) * Math.PI * 4) * 1.5) * 0.5 +
-          Math.sin((y / 128) * Math.PI * 10 + Math.sin((x / 128) * Math.PI * 2) * 2) * 0.5;
-        const k = 128 + v * 60;
-        const i = (y * 128 + x) * 4;
-        img.data[i] = img.data[i + 1] = img.data[i + 2] = k;
-        img.data[i + 3] = 255;
-      }
-    ctx.putImageData(img, 0, 0);
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(3, 2);
-  return t;
-}
-
 /**
  * The water's alpha: the lake polygon filled white and blurred, so the water fades out toward its edge. The mask covers
  * the polygon's bounding box, which the water mesh's UVs map onto.
@@ -319,39 +296,33 @@ function shoreMask(points: [number, number][], x0: number, z0: number, w: number
 }
 
 /** The village lake, shaped by the map's lake polygon: rippling water in summer, ice in winter, with lily pads and a jetty. */
-export function buildPond(map: GameMap): { group: THREE.Group; setSeason: (s: Season) => void; animate: (t: number) => void } {
+export function buildPond(map: GameMap): {
+  group: THREE.Group;
+  setSeason: (s: Season) => void;
+  animate: (t: number) => void;
+  /** The sky colour the water mirrors. */
+  setSky: (c: THREE.ColorRepresentation) => void;
+} {
   const poly = map.regions.find((r) => r.kind === 'pond');
   const level = map.waterLevel ?? 0;
   const group = new THREE.Group();
   group.position.y = level;
-  if (!poly) return { group, setSeason: () => {}, animate: () => {} };
+  if (!poly) return { group, setSeason: () => {}, animate: () => {}, setSky: () => {} };
   const points = poly.points;
 
   const x0 = Math.min(...points.map((p) => p[0]));
   const z0 = Math.min(...points.map((p) => p[1]));
   const w = Math.max(...points.map((p) => p[0])) - x0;
   const h = Math.max(...points.map((p) => p[1])) - z0;
-  const ripples = rippleTexture();
-  ripples.repeat.set(w / 2.7, h / 2.7);
   const mask = shoreMask(points, x0, z0, w, h);
   // The shape lies in the XY plane and the mesh is laid flat, which sends shape y to world -z.
   const geometry = new THREE.ShapeGeometry(new THREE.Shape(points.map(([x, z]) => new THREE.Vector2(x, -z))));
   const pos = geometry.getAttribute('position');
   const uv = geometry.getAttribute('uv');
   for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) - x0) / w, (pos.getY(i) + z0 + h) / h);
-  const water = new THREE.Mesh(
-    geometry,
-    new THREE.MeshStandardMaterial({
-      color: '#3d7aa6',
-      roughness: 0.08,
-      metalness: 0.15,
-      transparent: true,
-      opacity: 0.9,
-      bumpMap: ripples,
-      bumpScale: 0.6,
-      alphaMap: mask,
-    }),
-  );
+  const surface = waterMaterial();
+  surface.material.alphaMap = mask;
+  const water = new THREE.Mesh(geometry, surface.material);
   water.name = 'water';
   water.rotation.x = -Math.PI / 2;
   water.position.set(0, 0.02, 0);
@@ -370,10 +341,12 @@ export function buildPond(map: GameMap): { group: THREE.Group; setSeason: (s: Se
     const pad = new THREE.Mesh(new THREE.CircleGeometry(0.09 + rnd() * 0.05, 10, 0.4, Math.PI * 1.8), mat('#4f8a3a'));
     pad.rotation.set(-Math.PI / 2, 0, rnd() * 6);
     pad.position.set(px, 0.027, pz);
+    pad.receiveShadow = true;
     pads.add(pad);
     if (rnd() < 0.35) {
       const flower = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 4), mat('#f6d6e6'));
       flower.position.set(pad.position.x + 0.02, 0.045, pad.position.z);
+      flower.receiveShadow = true;
       pads.add(flower);
     }
   }
@@ -402,31 +375,27 @@ export function buildPond(map: GameMap): { group: THREE.Group; setSeason: (s: Se
   for (const x of [0, 0.7]) for (const z of [-0.18, 0.18]) {
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.16, 6), mat('#5a4030'));
     post.position.set(x, 0.03, z);
+    post.receiveShadow = true;
     jetty.add(post);
   }
   const boat = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), mat('#7a5232', { map: 'planks', side: THREE.DoubleSide }));
   boat.scale.set(0.4, 0.22, 0.16);
   boat.position.set(0.95, 0.05, 0.35);
-  boat.castShadow = true;
+  boat.castShadow = boat.receiveShadow = true;
   jetty.add(boat);
   group.add(jetty);
 
-  const wm = water.material as THREE.MeshStandardMaterial;
   let frozen = false;
   const setSeason = (s: Season) => {
     frozen = s === 'winter';
     pads.visible = !frozen && s !== 'autumn';
     boat.visible = !frozen;
-    wm.color.set(frozen ? '#9fc3d8' : s === 'autumn' ? '#4a7090' : '#3d7aa6');
-    wm.roughness = frozen ? 0.15 : 0.08;
-    wm.opacity = frozen ? 0.97 : 0.9;
-    wm.bumpScale = frozen ? 0.1 : 0.6;
+    surface.setSeason(s);
   };
   const animate = (t: number) => {
     if (frozen) return;
-    ripples.offset.set(t * 0.012, t * 0.008);
     pads.position.y = Math.sin(t * 1.3) * 0.002;
     boat.rotation.z = Math.sin(t * 0.9) * 0.05;
   };
-  return { group, setSeason, animate };
+  return { group, setSeason, animate, setSky: surface.setSky };
 }

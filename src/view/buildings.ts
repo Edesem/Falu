@@ -331,6 +331,8 @@ function reedBed(g: THREE.Group, b: Building, look: BuildingLook, fill: number):
     tops.setMatrixAt(i, m);
   }
   inst.castShadow = true;
+  // Receiving shadows lets the sunlit rim know when the reeds stand in shade.
+  inst.receiveShadow = tops.receiveShadow = true;
   g.add(inst, tops);
 }
 

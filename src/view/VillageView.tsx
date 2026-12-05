@@ -22,8 +22,10 @@ import { wind } from './crops';
 import { Birds, Smoke, Weather } from './effects';
 import { celestialLight, daylight, skyColors, timeOfDay } from './daylight';
 import { PostFx } from './postFx';
+import { excludeFromAo, markOverlay, seeAllLayers } from './aoLayer';
 import { lookParams } from './postLook';
 import { installShadeTint } from './shadeTint';
+import { installRimLight, rimStrength, setRimLight } from './rimLight';
 import { graphics } from './graphics';
 import { makeMoon } from './moon';
 import { buildSurroundings, groundSignature, LOOKS, paintGround, skyTexture } from './ground';
@@ -40,6 +42,7 @@ import { animatePerson, figureScale, makePerson, needsRebuild, type Person } fro
 
 // Coloured shade for every lit material; must run before the first material compiles.
 installShadeTint();
+installRimLight();
 
 type BadgeKind = 'cold' | 'hungry';
 const badgeCache = new Map<BadgeKind, THREE.SpriteMaterial>();
@@ -102,7 +105,7 @@ function badge(kind: BadgeKind): THREE.Sprite {
     m = new THREE.SpriteMaterial({ map: t, depthTest: false });
     badgeCache.set(kind, m);
   }
-  const s = new THREE.Sprite(m);
+  const s = markOverlay(new THREE.Sprite(m));
   s.scale.set(0.32, 0.32, 1);
   s.renderOrder = 10;
   return s;
@@ -137,7 +140,7 @@ function makeStars(cx: number, cz: number): THREE.Points {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   const m = new THREE.PointsMaterial({ color: '#fffaf0', size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false, fog: false });
-  return new THREE.Points(g, m);
+  return excludeFromAo(new THREE.Points(g, m));
 }
 
 export function VillageView() {
@@ -166,6 +169,8 @@ export function VillageView() {
     const { width, height } = store.state.map;
     const centre = new THREE.Vector3(width / 2, 0, height / 2);
     const hemi = new THREE.HemisphereLight('#cfe6ff', '#5d6b3a', 1);
+    // The only directional light (the moon borrows it by night): the rim light and grass glow read its shadow
+    // as the last directional light in three's light loop (see rimLight.ts). Keep it the only one.
     const sun = new THREE.DirectionalLight('#fff3dc', 2.6);
     sun.position.set(centre.x - 16, 24, centre.z + 9);
     sun.target.position.copy(centre);
@@ -212,6 +217,7 @@ export function VillageView() {
           skyTex.needsUpdate = true;
         }
         (scene.fog as THREE.Fog | null)?.color.set(sky.fog);
+        pond.setSky(sky.horizon);
       }
       // By night the moon takes over the shadow-casting light; both fade out near the horizon.
       const light = celestialLight(d);
@@ -231,6 +237,7 @@ export function VillageView() {
       moon.lookAt(centre);
       (moon.material as THREE.MeshBasicMaterial).opacity = d.night;
       moon.visible = d.night > 0.01;
+      setRimLight(light.dir, sun.color, light.byMoon ? 0 : rimStrength(season, d));
       lookNow = { params: lookParams(season, d), sunDir: light.dir, hazeColor: sky.fog };
     }
     /** The screen look for this moment, handed to the post passes once the camera has moved for the frame. */
@@ -293,6 +300,8 @@ export function VillageView() {
       new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 0.3, 1).translate(0, 0.15, 0)),
       new THREE.LineBasicMaterial({ color: '#3c3' }),
     );
+    markOverlay(hoverFill);
+    markOverlay(hoverEdge);
     hover.add(hoverFill, hoverEdge);
     hover.visible = false;
     scene.add(hover);
@@ -301,6 +310,7 @@ export function VillageView() {
       new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 0.1, 1).translate(0, 0.05, 0)),
       new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.55 }),
     );
+    markOverlay(ghost);
     ghost.visible = false;
     scene.add(ghost);
     /** Stands a unit box on the highest corner of an oriented footprint so no slope hides it. */
@@ -317,6 +327,7 @@ export function VillageView() {
       new THREE.BufferGeometry(),
       new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
     );
+    markOverlay(ribbon);
     ribbon.renderOrder = 2;
     ribbon.frustumCulled = false;
     ribbon.visible = false;
@@ -327,6 +338,7 @@ export function VillageView() {
       new THREE.RingGeometry(0.42, 0.5, 40).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({ color: '#ffd35a', transparent: true, opacity: 0.9, depthWrite: false }),
     );
+    markOverlay(selectRing);
     selectRing.visible = false;
     scene.add(selectRing);
 
@@ -509,6 +521,9 @@ export function VillageView() {
     resize();
 
     const raycaster = new THREE.Raycaster();
+    // Overlays, smoke, snow and birds have their own layer, drawn after the occlusion; stars and the moon sit
+    // on the no-AO layer. The view and the pointer see both.
+    seeAllLayers(camera, raycaster, [sun, hemi]);
     const pointer = new THREE.Vector2();
     /** The exact ground point under the pointer (floats), for drawing paths and placing buildings. */
     function pointUnder(e: PointerEvent): [number, number] | null {
@@ -760,7 +775,7 @@ export function VillageView() {
         let m = idleMarkers.get(v.id);
         const idle = !!g && canWork(v) && v.job === 'idle' && !v.task && !green;
         if (idle && !m) {
-          m = new THREE.Mesh(idleGeometry, idleMaterial);
+          m = markOverlay(new THREE.Mesh(idleGeometry, idleMaterial));
           scene.add(m);
           idleMarkers.set(v.id, m);
         }

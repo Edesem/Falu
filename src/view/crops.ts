@@ -4,6 +4,7 @@ import type { Season } from '../sim/calendar';
 import type { Building } from '../sim/map';
 import { geo, mat, part } from './materials';
 import { fbm, hash2, noise2 } from './noise';
+import { withRim } from './rimLight';
 
 /** Seconds of wind, shared by every swaying plant; the view advances it each frame. */
 export const wind = { value: 0 };
@@ -33,12 +34,19 @@ function patchSway(m: THREE.Material, strength: number): void {
   m.customProgramCacheKey = () => `sway${strength}`;
 }
 
-/** A material for plants that bend in the wind. */
+/** A new (uncached) material for plants that bend in the wind, with the sunlit rim. */
+export function makeSwayMaterial(color: string, strength: number, vertexColors = true): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial({ color, roughness: 0.85, vertexColors, side: THREE.DoubleSide });
+  patchSway(m, strength);
+  withRim(m);
+  return m;
+}
+
+/** A shared material for plants that bend in the wind. */
 export function swayMaterial(key: string, color: string, strength: number): THREE.MeshStandardMaterial {
   let m = swayMats.get(key) as THREE.MeshStandardMaterial | undefined;
   if (m) return m;
-  m = new THREE.MeshStandardMaterial({ color, roughness: 0.85, vertexColors: true, side: THREE.DoubleSide });
-  patchSway(m, strength);
+  m = makeSwayMaterial(color, strength);
   swayMats.set(key, m);
   return m;
 }
@@ -212,6 +220,7 @@ function edgeFlowers(g: THREE.Group, b: Building, w: number, d: number): void {
     inst.setMatrixAt(i, m);
     inst.setColorAt(i, col.set(hash2(i, 5, b.id) < 0.65 ? '#d0301f' : '#4a6fd8'));
   }
+  inst.receiveShadow = true;
   g.add(inst);
 }
 

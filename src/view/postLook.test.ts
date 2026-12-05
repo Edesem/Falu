@@ -67,3 +67,26 @@ describe('sunOnScreen', () => {
     expect(side.weight).toBeLessThan(1);
   });
 });
+
+describe('ambient occlusion look', () => {
+  it('is subtle in every season: it grounds things without blackening them', () => {
+    for (const look of Object.values(LOOKS)) {
+      expect(look.ao.intensity).toBeGreaterThan(0);
+      expect(look.ao.intensity).toBeLessThan(1);
+      expect(look.ao.radius).toBeGreaterThan(0);
+    }
+  });
+
+  it('takes reach and thickness from the season, every moment', () => {
+    const p = lookParams('winter', daylight(0, 'winter'));
+    expect(p.ao.radius).toBe(LOOKS.winter.ao.radius);
+    expect(p.ao.thickness).toBe(LOOKS.winter.ao.thickness);
+  });
+
+  it('is gentler at night, since it darkens the whole frame, lit windows included', () => {
+    const day = lookParams('summer', daylight(0.5, 'summer')).ao.intensity;
+    const night = lookParams('summer', daylight(0, 'summer')).ao.intensity;
+    expect(day).toBeCloseTo(LOOKS.summer.ao.intensity);
+    expect(night).toBeLessThan(day * 0.7);
+  });
+});

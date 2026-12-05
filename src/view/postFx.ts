@@ -1,15 +1,21 @@
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { FullScreenQuad, Pass } from 'three/examples/jsm/postprocessing/Pass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { CopyShader } from 'three/examples/jsm/shaders/CopyShader.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { NO_AO_LAYER, OVERLAY_LAYER } from './aoLayer';
 import type { LookParams } from './postLook';
 import { sunOnScreen } from './postLook';
 
+export { excludeFromAo, markOverlay, NO_AO_LAYER, OVERLAY_LAYER, seeAllLayers } from './aoLayer';
+
 /*
- * The screen look, in four passes after the scene is drawn:
- *   bloom (HDR glow on the brightest parts) → haze (aerial depth, glow and shafts towards the sun)
+ * The screen look, in passes after the scene is drawn:
+ *   ambient occlusion (contact shade where things meet the ground and each other; computed, then applied) → bloom (HDR glow on the brightest parts) → haze (aerial depth, glow and shafts towards the sun)
  *   → output (ACES tone mapping, sRGB) → grade (warm highlights, violet shadows, saturation, vignette).
  * Haze works on linear light and needs depth; the grade works on display colours, so it comes last.
  */
@@ -20,6 +26,64 @@ void main() {
   vUv = uv;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`;
+
+/** Plain white, the occlusion map's stand-in until the AO pass provides one: no occlusion. */
+const WHITE = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+WHITE.needsUpdate = true;
+
+export const AoShader = {
+  name: 'FaluAo',
+  uniforms: {
+    tDiffuse: { value: null as THREE.Texture | null },
+    tDepth: { value: null as THREE.Texture | null },
+    tAo: { value: WHITE as THREE.Texture },
+    tAoDepth: { value: WHITE as THREE.Texture },
+    aoTexel: { value: new THREE.Vector2(1, 1) },
+    aoIntensity: { value: 0 },
+    cameraNear: { value: 0.1 },
+    cameraFar: { value: 400 },
+  },
+  vertexShader: FULLSCREEN_VERT,
+  fragmentShader: /* glsl */ `
+#include <packing>
+uniform sampler2D tDiffuse;
+uniform sampler2D tDepth;
+uniform sampler2D tAo;
+uniform sampler2D tAoDepth;
+uniform vec2 aoTexel;
+uniform float aoIntensity;
+uniform float cameraNear;
+uniform float cameraFar;
+varying vec2 vUv;
+
+void main() {
+  vec4 c = texture2D(tDiffuse, vUv);
+  float depth = texture2D(tDepth, vUv).r;
+  float sky = step(0.9999, depth);
+  // The occlusion map is half size. Blend the four nearest texels, each by how closely the depth it saw matches
+  // this pixel's (relative to the distance, so near and far are judged alike): at a silhouette (a roof edge
+  // against the sky, a person against the far meadow) only the texels on this pixel's own surface count.
+  float zFull = -perspectiveDepthToViewZ(depth, cameraNear, cameraFar);
+  vec2 base = (floor(vUv / aoTexel - 0.5) + 0.5) * aoTexel;
+  vec2 f = fract(vUv / aoTexel - 0.5);
+  float sum = 0.0;
+  float total = 0.0;
+  for (int i = 0; i < 4; i++) {
+    vec2 o = vec2(float(i - (i / 2) * 2), float(i / 2));
+    vec2 uv = base + o * aoTexel;
+    float z = -perspectiveDepthToViewZ(texture2D(tAoDepth, uv).r, cameraNear, cameraFar);
+    vec2 near = mix(1.0 - f, f, o);
+    float bilinear = near.x * near.y;
+    float w = bilinear * (1.0 - smoothstep(0.02, 0.06, abs(z - zFull) / zFull));
+    sum += texture2D(tAo, uv).r * w;
+    total += w;
+  }
+  // Thinner than a texel (a fence post, a leg): no texel saw it, so take the nearest one's contact shade.
+  float ao = total > 1e-3 ? sum / total : texture2D(tAo, vUv).r;
+  float weight = 1.0 - sky;
+  gl_FragColor = vec4(c.rgb * mix(1.0, ao, aoIntensity * weight), c.a);
+}`,
+};
 
 export const HazeShader = {
   name: 'FaluHaze',
@@ -147,6 +211,8 @@ export interface LookTargets {
   haze: { uniforms: Uniforms };
   grade: { uniforms: Uniforms };
   bloom: { strength: number; radius: number; threshold: number };
+  ao: { updateGtaoMaterial(p: { radius?: number; thickness?: number }): void };
+  aoApply: { uniforms: Uniforms };
 }
 
 export interface LookScene {
@@ -185,35 +251,220 @@ export function applyLook(t: LookTargets, p: LookParams, s: LookScene): void {
   t.bloom.strength = p.bloom.strength;
   t.bloom.radius = p.bloom.radius;
   t.bloom.threshold = p.bloom.threshold;
+
+  const a = t.aoApply.uniforms;
+  a.aoIntensity.value = p.ao.intensity;
+  a.cameraNear.value = s.camera.near;
+  a.cameraFar.value = s.camera.far;
+  t.ao.updateGtaoMaterial({ radius: p.ao.radius, thickness: p.ao.thickness });
 }
 
-/** Hands the haze pass the depth of the frame the scene was just drawn into. */
-class HazePass extends ShaderPass {
-  constructor() {
-    super(HazeShader);
+/** AO samples per pixel: fewer than three's default of 16, since the denoise pass smooths it anyway. */
+const AO_SAMPLES = 12;
+
+/**
+ * Ground-truth ambient occlusion at half resolution. It only computes the occlusion map (gtaoMap); the AO apply
+ * pass (AoShader) multiplies it into the frame before bloom, upsampling by depth. Blending it here would mean
+ * drawing into the multisampled scene target again after it has been resolved, which some browsers invalidate.
+ * Being a full-frame multiply, it also shades direct light and lit windows (and so their bloom a little), and pixels
+ * that no half-size texel saw (thin posts) take the nearest texel's. Both are slight at the subtle strengths in
+ * looks.ts, and lookParams eases it off at night.
+ */
+export class AoPass extends GTAOPass {
+  constructor(scene: THREE.Scene, camera: THREE.Camera) {
+    super(scene, camera, 1, 1);
+    this.needsSwap = false;
+    // Only compute the AO here; the AO apply pass multiplies it into the frame.
+    this.output = GTAOPass.OUTPUT.Off;
+    this.updateGtaoMaterial({ samples: AO_SAMPLES });
+    // Read texel by texel, like the depth texel the AO apply pass checks it against, so a neighbour's
+    // occlusion is not blended across a silhouette.
+    this.gtaoMap.magFilter = this.gtaoMap.minFilter = THREE.NearestFilter;
+    // three's GTAOPass walks the whole scene every frame to hide points and lines; here they sit on the
+    // excluded layers instead (stars, snow, overlay outlines), so skip the walk.
+    Object.assign(this, { _overrideVisibility: () => {}, _restoreVisibility: () => {} });
+    // Roofs, boards and the boat are double-sided: they occlude from behind too.
+    this.normalMaterial.side = THREE.DoubleSide;
+  }
+
+  override setSize(width: number, height: number): void {
+    super.setSize(Math.max(1, Math.ceil(width / 2)), Math.max(1, Math.ceil(height / 2)));
+  }
+
+  override render(renderer: THREE.WebGLRenderer, writeBuffer: THREE.WebGLRenderTarget, readBuffer: THREE.WebGLRenderTarget, deltaTime: number, maskActive: boolean): void {
+    // The scene pass has already drawn this frame's shadow maps; the normal pass must not draw them again.
+    const shadows = renderer.shadowMap.autoUpdate;
+    renderer.shadowMap.autoUpdate = false;
+    // Leave out what must not occlude, and the overlays (see aoLayer.ts).
+    const layers = this.camera.layers.mask;
+    this.camera.layers.disable(NO_AO_LAYER);
+    this.camera.layers.disable(OVERLAY_LAYER);
+    // The scene pass already brought every matrix up to date this frame.
+    const matrices = this.scene.matrixWorldAutoUpdate;
+    this.scene.matrixWorldAutoUpdate = false;
+    try {
+      super.render(renderer, writeBuffer, readBuffer, deltaTime, maskActive);
+    } finally {
+      this.scene.matrixWorldAutoUpdate = matrices;
+      this.camera.layers.mask = layers;
+      renderer.shadowMap.autoUpdate = shadows;
+    }
+  }
+
+  override dispose(): void {
+    this.blendMaterial.dispose();
+    this.gtaoMaterial.dispose();
+    super.dispose();
+  }
+}
+
+/**
+ * Draws the world (everything but the overlays, which OverlayPass adds after the occlusion) and notes which
+ * target's depth texture holds this frame's depth (the composer alternates targets).
+ */
+export class ScenePass extends RenderPass {
+  readonly depth = { value: null as THREE.Texture | null };
+  override render(renderer: THREE.WebGLRenderer, writeBuffer: THREE.WebGLRenderTarget, readBuffer: THREE.WebGLRenderTarget, deltaTime: number, maskActive: boolean) {
+    const layers = this.camera.layers.mask;
+    this.camera.layers.disable(OVERLAY_LAYER);
+    try {
+      super.render(renderer, writeBuffer, readBuffer, deltaTime, maskActive);
+    } finally {
+      this.camera.layers.mask = layers;
+    }
+    this.depth.value = readBuffer.depthTexture;
+  }
+}
+
+/**
+ * Draws only the game overlays onto the frame, after the ambient occlusion so it never dims them. It draws into
+ * the scene target without clearing, so the scene's depth still hides overlays behind buildings, and without
+ * the sky background, which would paint over everything.
+ */
+export class OverlayPass extends Pass {
+  constructor(
+    private readonly scene: THREE.Scene,
+    private readonly camera: THREE.Camera,
+  ) {
+    super();
+    this.needsSwap = false;
+  }
+
+  // writeBuffer, deltaTime and maskActive are unused: the overlays go straight onto the frame.
+  override render(...[renderer, , readBuffer]: [THREE.WebGLRenderer, THREE.WebGLRenderTarget, THREE.WebGLRenderTarget, number?, boolean?]): void {
+    const layers = this.camera.layers.mask;
+    const background = this.scene.background;
+    const autoClear = renderer.autoClear;
+    const shadows = renderer.shadowMap.autoUpdate;
+    const matrices = this.scene.matrixWorldAutoUpdate;
+    this.camera.layers.set(OVERLAY_LAYER);
+    this.scene.background = null;
+    // The scene pass already brought every matrix up to date this frame.
+    this.scene.matrixWorldAutoUpdate = false;
+    renderer.autoClear = false;
+    renderer.shadowMap.autoUpdate = false;
+    try {
+      renderer.setRenderTarget(readBuffer);
+      renderer.render(this.scene, this.camera);
+    } finally {
+      this.camera.layers.mask = layers;
+      this.scene.background = background;
+      this.scene.matrixWorldAutoUpdate = matrices;
+      renderer.autoClear = autoClear;
+      renderer.shadowMap.autoUpdate = shadows;
+    }
+  }
+}
+
+/** A shader pass that reads the scene's depth, wherever the composer has put the frame since. */
+class DepthShaderPass extends ShaderPass {
+  constructor(
+    shader: { uniforms: Uniforms; vertexShader: string; fragmentShader: string },
+    private readonly depth: { value: THREE.Texture | null },
+  ) {
+    super(shader);
   }
   override render(renderer: THREE.WebGLRenderer, writeBuffer: THREE.WebGLRenderTarget, readBuffer: THREE.WebGLRenderTarget, deltaTime: number, maskActive: boolean) {
-    this.uniforms.tDepth.value = readBuffer.depthTexture;
+    this.uniforms.tDepth.value = this.depth.value;
     super.render(renderer, writeBuffer, readBuffer, deltaTime, maskActive);
   }
 }
 
-/** The scene drawn through bloom, haze, tone mapping and the grade. */
+/**
+ * Multiplies the occlusion map into the frame (AoShader), via the spare buffer and copied straight back, so the
+ * frame stays in the scene's own target and nothing swaps. Swapping would make the haze pass draw into the target
+ * whose depth texture it reads: a feedback loop where the depth texture is attached directly. The copy overwrites
+ * every pixel, so it is safe on a multisampled target that was already resolved (unlike blending onto it).
+ */
+export class AoApplyPass extends DepthShaderPass {
+  private readonly copy = new FullScreenQuad(new THREE.ShaderMaterial({ ...CopyShader, uniforms: THREE.UniformsUtils.clone(CopyShader.uniforms), depthTest: false, depthWrite: false }));
+
+  constructor(depth: { value: THREE.Texture | null }) {
+    super(AoShader, depth);
+    this.needsSwap = false;
+  }
+
+  /** The AO map is half the frame's size (see AoPass.setSize); the shader steps between its texels. */
+  override setSize(width: number, height: number): void {
+    this.uniforms.aoTexel.value.set(1 / Math.max(1, Math.ceil(width / 2)), 1 / Math.max(1, Math.ceil(height / 2)));
+  }
+
+  override render(renderer: THREE.WebGLRenderer, writeBuffer: THREE.WebGLRenderTarget, readBuffer: THREE.WebGLRenderTarget, deltaTime: number, maskActive: boolean) {
+    super.render(renderer, writeBuffer, readBuffer, deltaTime, maskActive);
+    (this.copy.material as THREE.ShaderMaterial).uniforms.tDiffuse.value = writeBuffer.texture;
+    // No clear: it would wipe the scene depth the haze pass reads from this target.
+    const autoClear = renderer.autoClear;
+    renderer.autoClear = false;
+    try {
+      renderer.setRenderTarget(readBuffer);
+      this.copy.render(renderer);
+    } finally {
+      renderer.autoClear = autoClear;
+    }
+  }
+
+  override dispose(): void {
+    (this.copy.material as THREE.Material).dispose();
+    this.copy.dispose();
+    super.dispose();
+  }
+}
+
+/**
+ * Multisamples for the scene target. three discards a multisampled target's colour after each resolve in Oculus
+ * Browser, which makes any later blend onto it (overlays, bloom) undefined; there the scene is not multisampled.
+ */
+export function sceneSamples(userAgent: string): number {
+  return /OculusBrowser/.test(userAgent) ? 0 : 4;
+}
+
+/** The scene drawn through ambient occlusion, bloom, haze, tone mapping and the grade. */
 export class PostFx {
   readonly composer: EffectComposer;
+  private readonly ao: AoPass;
+  private readonly aoApply: AoApplyPass;
   private readonly bloom: UnrealBloomPass;
-  private readonly haze: HazePass;
+  private readonly haze: DepthShaderPass;
   private readonly grade: ShaderPass;
 
   constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera) {
     // Multisampled HDR target with a depth texture: antialiasing survives, and the haze can read depth.
-    const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
+    const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: sceneSamples(typeof navigator === 'undefined' ? '' : navigator.userAgent) });
     target.depthTexture = new THREE.DepthTexture(1, 1);
     this.composer = new EffectComposer(renderer, target);
+    const scenePass = new ScenePass(scene, camera);
+    this.ao = new AoPass(scene, camera);
+    this.aoApply = new AoApplyPass(scenePass.depth);
+    // The occlusion map and its depth keep their texture objects across resizes, so they are handed over once.
+    this.aoApply.uniforms.tAo.value = this.ao.gtaoMap;
+    this.aoApply.uniforms.tAoDepth.value = this.ao.depthTexture;
     this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.3, 0.6, 0.9);
-    this.haze = new HazePass();
+    this.haze = new DepthShaderPass(HazeShader, scenePass.depth);
     this.grade = new ShaderPass(GradeShader);
-    this.composer.addPass(new RenderPass(scene, camera));
+    this.composer.addPass(scenePass);
+    this.composer.addPass(this.ao);
+    this.composer.addPass(this.aoApply);
+    this.composer.addPass(new OverlayPass(scene, camera));
     this.composer.addPass(this.bloom);
     this.composer.addPass(this.haze);
     this.composer.addPass(new OutputPass());
@@ -226,7 +477,7 @@ export class PostFx {
   }
 
   update(p: LookParams, s: LookScene): void {
-    applyLook({ haze: this.haze, grade: this.grade, bloom: this.bloom }, p, s);
+    applyLook({ haze: this.haze, grade: this.grade, bloom: this.bloom, ao: this.ao, aoApply: this.aoApply }, p, s);
   }
 
   render(): void {
