@@ -24,6 +24,13 @@ describe('installRimLight', () => {
     expect(ours).toContain('* faluSunLit');
   });
 
+  it('lights edges that face the horizon, not broad flat surfaces such as fields and planks', () => {
+    installRimLight();
+    const end = THREE.ShaderChunk.lights_fragment_end;
+    expect(end).toContain('(vec4(normal, 0.0) * viewMatrix).y');
+    expect(end).toContain('1.0 - abs(rimUp)');
+  });
+
   it('patches the chunks only once however often it is installed', () => {
     installRimLight();
     installRimLight();

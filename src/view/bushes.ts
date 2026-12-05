@@ -38,6 +38,7 @@ export function bushModel(n: GameNode, laden: boolean): THREE.Group {
       const r = 0.2 + hash2(n.x, n.y, 40 + i) * 0.16;
       const b = new THREE.Mesh(geo('bush-berry', () => new THREE.SphereGeometry(0.045, 6, 5)), mat('#b3213b', { rough: 0.4 }));
       b.position.set(Math.cos(a) * r, 0.2 + hash2(n.x, n.y, 60 + i) * 0.22, Math.sin(a) * r);
+      b.receiveShadow = true;
       berries.add(b);
     }
     g.add(berries);

@@ -25,7 +25,8 @@ export function installRimLight(): void {
   THREE.ShaderChunk.lights_fragment_end += `
 ${MARK}
 #ifdef FALU_RIM
-// How much sun reaches this point, 0 in its shadow (grass glow uses it too). three's light loop leaves
+// How much sun reaches this point, 0 in its shadow (grass glow uses it too). Only meshes that receive shadows
+// know about shadow, so rim-lit meshes should set receiveShadow. three's light loop leaves
 // directLight holding the last directional light, the sun, with its shadow already applied: compare it with
 // the unshadowed sun instead of sampling the shadow map a second time.
 float faluSunLit = 1.0;
@@ -34,7 +35,9 @@ faluSunLit = dot(directLight.color, vec3(1.0)) / max(dot(directionalLights[ NUM_
 #endif
 {
   vec3 rimSun = normalize((viewMatrix * vec4(faluRimDir, 0.0)).xyz);
-  float rimEdge = pow(1.0 - saturate(dot(normal, geometryViewDir)), 3.0);
+  // Only surfaces that face the horizon: a flat field or plank seen at a low angle is not an edge.
+  float rimUp = (vec4(normal, 0.0) * viewMatrix).y;
+  float rimEdge = pow(1.0 - saturate(dot(normal, geometryViewDir)), 3.0) * (1.0 - abs(rimUp));
   reflectedLight.directDiffuse += rimEdge * max(dot(-geometryViewDir, rimSun), 0.0) * faluRimColor * faluSunLit * material.diffuseColor;
 }
 #endif
