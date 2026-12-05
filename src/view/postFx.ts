@@ -74,7 +74,8 @@ void main() {
     sum += texture2D(tAo, uv).r * w;
     total += w;
   }
-  float ao = total > 1e-3 ? sum / total : 1.0;
+  // Thinner than a texel (a fence post, a leg): no texel saw it, so take the nearest one's contact shade.
+  float ao = total > 1e-3 ? sum / total : texture2D(tAo, vUv).r;
   float weight = 1.0 - sky;
   gl_FragColor = vec4(c.rgb * mix(1.0, ao, aoIntensity * weight), c.a);
 }`,
@@ -262,8 +263,8 @@ const AO_SAMPLES = 12;
  * pass (AoShader) multiplies it into the frame before bloom, upsampling by depth. Blending it here would mean
  * drawing into the multisampled scene target again after it has been resolved, which some browsers invalidate.
  * Being a full-frame multiply, it also shades direct light and lit windows (and so their bloom a little), and pixels
- * of things hidden from its depth pass (water, smoke, swaying plants) take the occlusion of what lies behind
- * them. Both are slight at the subtle strengths in looks.ts, and lookParams eases it off at night.
+ * of things hidden from its depth pass (the lake) take the occlusion of what lies behind them. Both are slight
+ * at the subtle strengths in looks.ts, and lookParams eases it off at night.
  */
 export class AoPass extends GTAOPass {
   constructor(scene: THREE.Scene, camera: THREE.Camera) {

@@ -8,8 +8,9 @@ import * as THREE from 'three';
 export const NO_AO_LAYER = 1;
 
 /**
- * The layer for game overlays (selection ring, placement fill, path ribbon, badges, idle markers). The screen
- * effects draw them after the ambient occlusion, so it never dims the signals the player reads.
+ * The layer for game overlays (selection ring, placement fill, path ribbon, badges, idle markers), and the smoke
+ * and snow that sort with them. The screen effects draw it after the ambient occlusion, so the occlusion never
+ * dims the signals the player reads, and the AO's depth pass never sees it.
  */
 export const OVERLAY_LAYER = 2;
 

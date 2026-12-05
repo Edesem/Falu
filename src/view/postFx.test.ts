@@ -196,6 +196,10 @@ describe('applying the occlusion', () => {
     expect(src).toContain('for (int i = 0; i < 4; i++)');
   });
 
+  it('falls back to the nearest texel on things thinner than a texel, so fence posts and legs keep their contact shade', () => {
+    expect(AoShader.fragmentShader).toContain('total > 1e-3 ? sum / total : texture2D(tAo, vUv).r');
+  });
+
   it('measures the depth mismatch relative to the distance, so far meadows and near grass are judged alike', () => {
     expect(AoShader.fragmentShader).toContain('abs(z - zFull) / zFull');
   });

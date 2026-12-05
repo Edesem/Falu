@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Season } from '../sim/calendar';
 import { texture } from './materials';
-import { excludeFromAo } from './aoLayer';
+import { excludeFromAo, markOverlay } from './aoLayer';
 import { stream } from './noise';
 
 const PUFFS = 7;
@@ -19,7 +19,8 @@ export class Smoke {
     this.strength = season === 'winter' ? 1.4 : season === 'autumn' ? 1 : 0.6;
     const need = points.length * PUFFS;
     while (this.sprites.length < need) {
-      const s = excludeFromAo(new THREE.Sprite(this.material.clone()));
+      // Drawn with the overlays, after the occlusion, so the puffs sort with them (they write no depth).
+      const s = markOverlay(new THREE.Sprite(this.material.clone()));
       this.sprites.push(s);
       this.group.add(s);
     }
@@ -62,7 +63,7 @@ export class Weather {
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    this.points = excludeFromAo(
+    this.points = markOverlay(
       new THREE.Points(geo, new THREE.PointsMaterial({ map: texture('soft'), size: 0.09, transparent: true, depthWrite: false, color: '#ffffff' })),
     );
     this.points.frustumCulled = false;
