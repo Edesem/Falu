@@ -399,6 +399,14 @@ export class AoApplyPass extends DepthShaderPass {
   }
 }
 
+/**
+ * Multisamples for the scene target. three discards a multisampled target's colour after each resolve in Oculus
+ * Browser, which makes any later blend onto it (overlays, bloom) undefined; there the scene is not multisampled.
+ */
+export function sceneSamples(userAgent: string): number {
+  return /OculusBrowser/.test(userAgent) ? 0 : 4;
+}
+
 /** The scene drawn through ambient occlusion, bloom, haze, tone mapping and the grade. */
 export class PostFx {
   readonly composer: EffectComposer;
@@ -410,7 +418,7 @@ export class PostFx {
 
   constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera) {
     // Multisampled HDR target with a depth texture: antialiasing survives, and the haze can read depth.
-    const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
+    const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: sceneSamples(typeof navigator === 'undefined' ? '' : navigator.userAgent) });
     target.depthTexture = new THREE.DepthTexture(1, 1);
     this.composer = new EffectComposer(renderer, target);
     const scenePass = new ScenePass(scene, camera);

@@ -25,10 +25,15 @@ export function excludeFromAo<T extends THREE.Object3D>(o: T): T {
   return o;
 }
 
-/** Lets the view camera and the pointer's raycaster see the no-AO and overlay layers as well as the default one. */
-export function seeAllLayers(camera: THREE.Camera, raycaster: THREE.Raycaster): void {
+/**
+ * Lets the view camera and the pointer's raycaster see the no-AO and overlay layers as well as the default one,
+ * and puts the lights on every layer: three gathers lights by the camera's layers, so a pass that draws one
+ * layer must still find the same lights, or three rebuilds every lit material's state each frame.
+ */
+export function seeAllLayers(camera: THREE.Camera, raycaster: THREE.Raycaster, lights: THREE.Light[]): void {
   for (const l of [NO_AO_LAYER, OVERLAY_LAYER]) {
     camera.layers.enable(l);
     raycaster.layers.enable(l);
   }
+  for (const light of lights) light.layers.enableAll();
 }

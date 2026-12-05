@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { daylight } from './daylight';
-import { AoApplyPass, AoPass, AoShader, applyLook, excludeFromAo, GradeShader, HazeShader, markOverlay, NO_AO_LAYER, OVERLAY_LAYER, OverlayPass, ScenePass, seeAllLayers } from './postFx';
+import { AoApplyPass, AoPass, AoShader, applyLook, excludeFromAo, GradeShader, sceneSamples, HazeShader, markOverlay, NO_AO_LAYER, OVERLAY_LAYER, OverlayPass, ScenePass, seeAllLayers } from './postFx';
 import { lookParams } from './postLook';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 
@@ -94,7 +94,7 @@ describe('ambient occlusion pass', () => {
 
   it('draws its depth and normals without the excluded layer, and restores camera and shadows even if drawing fails', () => {
     const cam = new THREE.PerspectiveCamera();
-    seeAllLayers(cam, new THREE.Raycaster());
+    seeAllLayers(cam, new THREE.Raycaster(), []);
     const ao = new AoPass(new THREE.Scene(), cam);
     let seen: boolean | null = null;
     // A renderer that records what the camera sees at its first draw, then fails.
@@ -202,14 +202,26 @@ describe('keeping things out of the occlusion', () => {
     expect(smoke.layers.isEnabled(0)).toBe(false);
   });
 
-  it('lets the view camera and the pointer see every layer', () => {
+  it('lets the view camera, the pointer and the lights see every layer', () => {
     const cam = new THREE.PerspectiveCamera();
     const ray = new THREE.Raycaster();
-    seeAllLayers(cam, ray);
+    const sun = new THREE.DirectionalLight();
+    seeAllLayers(cam, ray, [sun]);
     for (const l of [0, NO_AO_LAYER, OVERLAY_LAYER]) {
       expect(cam.layers.isEnabled(l)).toBe(true);
       expect(ray.layers.isEnabled(l)).toBe(true);
     }
+  });
+
+  it('keeps the lights in every pass, so three\'s light setup is the same for the world and the overlays', () => {
+    const cam = new THREE.PerspectiveCamera();
+    const sun = new THREE.DirectionalLight();
+    seeAllLayers(cam, new THREE.Raycaster(), [sun]);
+    const overlaysOnly = new THREE.Layers();
+    overlaysOnly.set(OVERLAY_LAYER);
+    const world = new THREE.Layers();
+    world.set(0);
+    expect(sun.layers.test(overlaysOnly) && sun.layers.test(world)).toBe(true);
   });
 
   it('puts game overlays on their own layer', () => {
@@ -242,12 +254,19 @@ function recordingRenderer(camera: THREE.Camera, scene: THREE.Scene) {
   return { renderer: renderer as unknown as THREE.WebGLRenderer, draws, raw: renderer };
 }
 
+describe('sceneSamples', () => {
+  it('multisamples the scene, except in the one browser where three discards a resolved target\'s colour', () => {
+    expect(sceneSamples('Mozilla/5.0 (X11; Linux x86_64) Chrome/130.0')).toBe(4);
+    expect(sceneSamples('Mozilla/5.0 (X11; Linux x86_64; Quest 3) OculusBrowser/35.0 Chrome/130.0')).toBe(0);
+  });
+});
+
 describe('game overlays and the screen effects', () => {
   const setup = () => {
     const scene = new THREE.Scene();
     scene.background = new THREE.Color('#88aaff');
     const camera = new THREE.PerspectiveCamera();
-    seeAllLayers(camera, new THREE.Raycaster());
+    seeAllLayers(camera, new THREE.Raycaster(), []);
     return { scene, camera, target: new THREE.WebGLRenderTarget(1, 1) };
   };
 

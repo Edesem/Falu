@@ -297,6 +297,7 @@ export function VillageView() {
       new THREE.LineBasicMaterial({ color: '#3c3' }),
     );
     markOverlay(hoverFill);
+    markOverlay(hoverEdge);
     hover.add(hoverFill, hoverEdge);
     hover.visible = false;
     scene.add(hover);
@@ -305,6 +306,7 @@ export function VillageView() {
       new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 0.1, 1).translate(0, 0.05, 0)),
       new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.55 }),
     );
+    markOverlay(ghost);
     ghost.visible = false;
     scene.add(ghost);
     /** Stands a unit box on the highest corner of an oriented footprint so no slope hides it. */
@@ -514,7 +516,7 @@ export function VillageView() {
 
     const raycaster = new THREE.Raycaster();
     // Overlays have their own layer, and smoke, water and swaying plants the no-AO layer; the view and the pointer see both.
-    seeAllLayers(camera, raycaster);
+    seeAllLayers(camera, raycaster, [sun, hemi]);
     const pointer = new THREE.Vector2();
     /** The exact ground point under the pointer (floats), for drawing paths and placing buildings. */
     function pointUnder(e: PointerEvent): [number, number] | null {
