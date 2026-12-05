@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import * as THREE from 'three';
 import { Birds, Smoke, Weather } from './effects';
-import { NO_AO_LAYER, OVERLAY_LAYER } from './postFx';
+import { OVERLAY_LAYER } from './postFx';
 
 // jsdom has no 2D canvas: the textures fall back to plain ones.
 beforeAll(() => {
@@ -18,12 +18,12 @@ describe('chimney smoke', () => {
 });
 
 describe('birds', () => {
-  it('flap without casting contact shade: their wings stay out of the occlusion pass', () => {
+  it('are drawn after the occlusion: they cast none and take none from what is behind them', () => {
     const birds = new Birds(10, 10);
     const meshes: THREE.Object3D[] = [];
     birds.group.traverse((o) => (o as THREE.Mesh).isMesh && meshes.push(o));
     expect(meshes.length).toBeGreaterThan(0);
-    for (const m of meshes) expect(m.layers.isEnabled(NO_AO_LAYER) && !m.layers.isEnabled(0)).toBe(true);
+    for (const m of meshes) expect(m.layers.isEnabled(OVERLAY_LAYER) && !m.layers.isEnabled(0)).toBe(true);
   });
 });
 

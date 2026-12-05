@@ -515,8 +515,8 @@ export function VillageView() {
     resize();
 
     const raycaster = new THREE.Raycaster();
-    // Overlays, smoke and snow have their own layer, drawn after the occlusion; stars, the moon and bird wings
-    // sit on the no-AO layer. The view and the pointer see both.
+    // Overlays, smoke, snow and birds have their own layer, drawn after the occlusion; stars and the moon sit
+    // on the no-AO layer. The view and the pointer see both.
     seeAllLayers(camera, raycaster, [sun, hemi]);
     const pointer = new THREE.Vector2();
     /** The exact ground point under the pointer (floats), for drawing paths and placing buildings. */
