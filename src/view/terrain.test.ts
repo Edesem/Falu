@@ -9,7 +9,6 @@ import { buildSurroundings } from './ground';
 import { inRegion } from '../sim/world';
 import { buildPond } from './nature';
 import { compile } from './shaderTestUtil';
-import { NO_AO_LAYER } from './postFx';
 import { buildingModel } from './buildings';
 
 // jsdom has no 2D canvas: the textures fall back to plain ones.
@@ -198,8 +197,8 @@ describe('the lake\'s jetty, boat and lily pads', () => {
 });
 
 describe('the lake surface', () => {
-  it('stays out of the occlusion pass, which would see its faded shore as solid', () => {
+  it('is in the occlusion\'s depth, so its pixels find their own flat surface there and not the lakebed', () => {
     const water = buildPond(createInitialState(1).map).group.getObjectByName('water')!;
-    expect(water.layers.isEnabled(NO_AO_LAYER) && !water.layers.isEnabled(0)).toBe(true);
+    expect(water.layers.isEnabled(0)).toBe(true);
   });
 });

@@ -196,6 +196,12 @@ describe('applying the occlusion', () => {
     expect(src).toContain('for (int i = 0; i < 4; i++)');
   });
 
+  it('weights the four texels by distance as well as by depth, so the occlusion is smooth, not in 2x2 blocks', () => {
+    const src = AoShader.fragmentShader;
+    expect(src).toContain('vec2 f = fract(vUv / aoTexel - 0.5);');
+    expect(src).toMatch(/float w = bilinear \* \(1\.0 - smoothstep/);
+  });
+
   it('falls back to the nearest texel on things thinner than a texel, so fence posts and legs keep their contact shade', () => {
     expect(AoShader.fragmentShader).toContain('total > 1e-3 ? sum / total : texture2D(tAo, vUv).r');
   });
@@ -256,7 +262,7 @@ describe('keeping things out of the occlusion', () => {
 
 /** A renderer that records, at each draw, which layers the camera saw, the background and whether it cleared. */
 function recordingRenderer(camera: THREE.Camera, scene: THREE.Scene) {
-  const draws: { overlays: boolean; world: boolean; background: unknown; autoClear: boolean }[] = [];
+  const draws: { overlays: boolean; world: boolean; background: unknown; autoClear: boolean; matrices: boolean }[] = [];
   const renderer = {
     autoClear: true,
     shadowMap: { autoUpdate: true },
@@ -271,7 +277,7 @@ function recordingRenderer(camera: THREE.Camera, scene: THREE.Scene) {
     setClearColor() {},
     setClearAlpha() {},
     render() {
-      draws.push({ overlays: camera.layers.isEnabled(OVERLAY_LAYER), world: camera.layers.isEnabled(0), background: scene.background, autoClear: this.autoClear });
+      draws.push({ overlays: camera.layers.isEnabled(OVERLAY_LAYER), world: camera.layers.isEnabled(0), background: scene.background, autoClear: this.autoClear, matrices: scene.matrixWorldAutoUpdate });
     },
   };
   return { renderer: renderer as unknown as THREE.WebGLRenderer, draws, raw: renderer };
@@ -307,7 +313,8 @@ describe('game overlays and the screen effects', () => {
     const pass = new OverlayPass(scene, camera);
     expect(pass.needsSwap).toBe(false);
     pass.render(renderer, target, target, 0, false);
-    expect(draws).toEqual([{ overlays: true, world: false, background: null, autoClear: false }]);
+    expect(draws).toEqual([{ overlays: true, world: false, background: null, autoClear: false, matrices: false }]);
+    expect(scene.matrixWorldAutoUpdate).toBe(true);
     expect(camera.layers.isEnabled(0) && camera.layers.isEnabled(OVERLAY_LAYER)).toBe(true);
     expect(scene.background).not.toBeNull();
     expect(raw.autoClear).toBe(true);

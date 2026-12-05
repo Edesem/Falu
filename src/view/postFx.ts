@@ -65,12 +65,16 @@ void main() {
   // against the sky, a person against the far meadow) only the texels on this pixel's own surface count.
   float zFull = -perspectiveDepthToViewZ(depth, cameraNear, cameraFar);
   vec2 base = (floor(vUv / aoTexel - 0.5) + 0.5) * aoTexel;
+  vec2 f = fract(vUv / aoTexel - 0.5);
   float sum = 0.0;
   float total = 0.0;
   for (int i = 0; i < 4; i++) {
-    vec2 uv = base + vec2(float(i - (i / 2) * 2), float(i / 2)) * aoTexel;
+    vec2 o = vec2(float(i - (i / 2) * 2), float(i / 2));
+    vec2 uv = base + o * aoTexel;
     float z = -perspectiveDepthToViewZ(texture2D(tAoDepth, uv).r, cameraNear, cameraFar);
-    float w = 1.0 - smoothstep(0.02, 0.06, abs(z - zFull) / zFull);
+    vec2 near = mix(1.0 - f, f, o);
+    float bilinear = near.x * near.y;
+    float w = bilinear * (1.0 - smoothstep(0.02, 0.06, abs(z - zFull) / zFull));
     sum += texture2D(tAo, uv).r * w;
     total += w;
   }
@@ -263,8 +267,8 @@ const AO_SAMPLES = 12;
  * pass (AoShader) multiplies it into the frame before bloom, upsampling by depth. Blending it here would mean
  * drawing into the multisampled scene target again after it has been resolved, which some browsers invalidate.
  * Being a full-frame multiply, it also shades direct light and lit windows (and so their bloom a little), and pixels
- * of things hidden from its depth pass (the lake) take the occlusion of what lies behind them. Both are slight
- * at the subtle strengths in looks.ts, and lookParams eases it off at night.
+ * that no half-size texel saw (thin posts) take the nearest texel's. Both are slight at the subtle strengths in
+ * looks.ts, and lookParams eases it off at night.
  */
 export class AoPass extends GTAOPass {
   constructor(scene: THREE.Scene, camera: THREE.Camera) {
@@ -295,9 +299,13 @@ export class AoPass extends GTAOPass {
     const layers = this.camera.layers.mask;
     this.camera.layers.disable(NO_AO_LAYER);
     this.camera.layers.disable(OVERLAY_LAYER);
+    // The scene pass already brought every matrix up to date this frame.
+    const matrices = this.scene.matrixWorldAutoUpdate;
+    this.scene.matrixWorldAutoUpdate = false;
     try {
       super.render(renderer, writeBuffer, readBuffer, deltaTime, maskActive);
     } finally {
+      this.scene.matrixWorldAutoUpdate = matrices;
       this.camera.layers.mask = layers;
       renderer.shadowMap.autoUpdate = shadows;
     }
@@ -348,8 +356,11 @@ export class OverlayPass extends Pass {
     const background = this.scene.background;
     const autoClear = renderer.autoClear;
     const shadows = renderer.shadowMap.autoUpdate;
+    const matrices = this.scene.matrixWorldAutoUpdate;
     this.camera.layers.set(OVERLAY_LAYER);
     this.scene.background = null;
+    // The scene pass already brought every matrix up to date this frame.
+    this.scene.matrixWorldAutoUpdate = false;
     renderer.autoClear = false;
     renderer.shadowMap.autoUpdate = false;
     try {
@@ -358,6 +369,7 @@ export class OverlayPass extends Pass {
     } finally {
       this.camera.layers.mask = layers;
       this.scene.background = background;
+      this.scene.matrixWorldAutoUpdate = matrices;
       renderer.autoClear = autoClear;
       renderer.shadowMap.autoUpdate = shadows;
     }
