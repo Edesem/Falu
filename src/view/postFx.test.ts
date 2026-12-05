@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { daylight } from './daylight';
-import { AoApplyPass, AoPass, AoShader, applyLook, excludeFromAo, GradeShader, HazeShader, NO_AO_LAYER, seeAllLayers } from './postFx';
+import { AoApplyPass, AoPass, AoShader, applyLook, excludeFromAo, GradeShader, HazeShader, markOverlay, NO_AO_LAYER, OVERLAY_LAYER, OverlayPass, ScenePass, seeAllLayers } from './postFx';
 import { lookParams } from './postLook';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 
@@ -94,14 +94,14 @@ describe('ambient occlusion pass', () => {
 
   it('draws its depth and normals without the excluded layer, and restores camera and shadows even if drawing fails', () => {
     const cam = new THREE.PerspectiveCamera();
-    cam.layers.enable(NO_AO_LAYER);
+    seeAllLayers(cam, new THREE.Raycaster());
     const ao = new AoPass(new THREE.Scene(), cam);
     let seen: boolean | null = null;
     // A renderer that records what the camera sees at its first draw, then fails.
     const broken = {
       shadowMap: { autoUpdate: true },
       getClearColor() {
-        seen = cam.layers.isEnabled(NO_AO_LAYER);
+        seen = cam.layers.isEnabled(NO_AO_LAYER) || cam.layers.isEnabled(OVERLAY_LAYER);
         throw new Error('no GL');
       },
     } as unknown as THREE.WebGLRenderer;
@@ -109,6 +109,7 @@ describe('ambient occlusion pass', () => {
     expect(() => ao.render(broken, target, target, 0, false)).toThrow('no GL');
     expect(seen).toBe(false);
     expect(cam.layers.isEnabled(NO_AO_LAYER)).toBe(true);
+    expect(cam.layers.isEnabled(OVERLAY_LAYER)).toBe(true);
     expect(broken.shadowMap.autoUpdate).toBe(true);
     ao.dispose();
   });
@@ -201,11 +202,73 @@ describe('keeping things out of the occlusion', () => {
     expect(smoke.layers.isEnabled(0)).toBe(false);
   });
 
-  it('lets the view camera and the pointer see both layers', () => {
+  it('lets the view camera and the pointer see every layer', () => {
     const cam = new THREE.PerspectiveCamera();
     const ray = new THREE.Raycaster();
     seeAllLayers(cam, ray);
-    expect(cam.layers.isEnabled(0) && cam.layers.isEnabled(NO_AO_LAYER)).toBe(true);
-    expect(ray.layers.isEnabled(0) && ray.layers.isEnabled(NO_AO_LAYER)).toBe(true);
+    for (const l of [0, NO_AO_LAYER, OVERLAY_LAYER]) {
+      expect(cam.layers.isEnabled(l)).toBe(true);
+      expect(ray.layers.isEnabled(l)).toBe(true);
+    }
+  });
+
+  it('puts game overlays on their own layer', () => {
+    const ring = markOverlay(new THREE.Mesh());
+    expect(ring.layers.isEnabled(OVERLAY_LAYER)).toBe(true);
+    expect(ring.layers.isEnabled(0)).toBe(false);
+  });
+});
+
+/** A renderer that records, at each draw, which layers the camera saw, the background and whether it cleared. */
+function recordingRenderer(camera: THREE.Camera, scene: THREE.Scene) {
+  const draws: { overlays: boolean; world: boolean; background: unknown; autoClear: boolean }[] = [];
+  const renderer = {
+    autoClear: true,
+    shadowMap: { autoUpdate: true },
+    setRenderTarget() {},
+    clear() {},
+    getClearColor(c: THREE.Color) {
+      return c;
+    },
+    getClearAlpha() {
+      return 1;
+    },
+    setClearColor() {},
+    setClearAlpha() {},
+    render() {
+      draws.push({ overlays: camera.layers.isEnabled(OVERLAY_LAYER), world: camera.layers.isEnabled(0), background: scene.background, autoClear: this.autoClear });
+    },
+  };
+  return { renderer: renderer as unknown as THREE.WebGLRenderer, draws, raw: renderer };
+}
+
+describe('game overlays and the screen effects', () => {
+  const setup = () => {
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#88aaff');
+    const camera = new THREE.PerspectiveCamera();
+    seeAllLayers(camera, new THREE.Raycaster());
+    return { scene, camera, target: new THREE.WebGLRenderTarget(1, 1) };
+  };
+
+  it('draws the world without the overlays, so the occlusion is not multiplied into them', () => {
+    const { scene, camera, target } = setup();
+    const { renderer, draws } = recordingRenderer(camera, scene);
+    new ScenePass(scene, camera).render(renderer, target, target, 0, false);
+    expect(draws).toEqual([expect.objectContaining({ overlays: false, world: true })]);
+    expect(camera.layers.isEnabled(OVERLAY_LAYER)).toBe(true);
+  });
+
+  it('then draws only the overlays onto the frame, depth-tested, without clearing it or repainting the sky', () => {
+    const { scene, camera, target } = setup();
+    const { renderer, draws, raw } = recordingRenderer(camera, scene);
+    const pass = new OverlayPass(scene, camera);
+    expect(pass.needsSwap).toBe(false);
+    pass.render(renderer, target, target, 0, false);
+    expect(draws).toEqual([{ overlays: true, world: false, background: null, autoClear: false }]);
+    expect(camera.layers.isEnabled(0) && camera.layers.isEnabled(OVERLAY_LAYER)).toBe(true);
+    expect(scene.background).not.toBeNull();
+    expect(raw.autoClear).toBe(true);
+    expect(raw.shadowMap.autoUpdate).toBe(true);
   });
 });

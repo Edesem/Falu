@@ -3,15 +3,15 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
+import { FullScreenQuad, Pass } from 'three/examples/jsm/postprocessing/Pass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { CopyShader } from 'three/examples/jsm/shaders/CopyShader.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { NO_AO_LAYER } from './aoLayer';
+import { NO_AO_LAYER, OVERLAY_LAYER } from './aoLayer';
 import type { LookParams } from './postLook';
 import { sunOnScreen } from './postLook';
 
-export { excludeFromAo, NO_AO_LAYER, seeAllLayers } from './aoLayer';
+export { excludeFromAo, markOverlay, NO_AO_LAYER, OVERLAY_LAYER, seeAllLayers } from './aoLayer';
 
 /*
  * The screen look, in passes after the scene is drawn:
@@ -277,9 +277,10 @@ export class AoPass extends GTAOPass {
     // The scene pass has already drawn this frame's shadow maps; the normal pass must not draw them again.
     const shadows = renderer.shadowMap.autoUpdate;
     renderer.shadowMap.autoUpdate = false;
-    // Leave out what must not occlude (see aoLayer.ts).
+    // Leave out what must not occlude, and the overlays (see aoLayer.ts).
     const layers = this.camera.layers.mask;
     this.camera.layers.disable(NO_AO_LAYER);
+    this.camera.layers.disable(OVERLAY_LAYER);
     try {
       super.render(renderer, writeBuffer, readBuffer, deltaTime, maskActive);
     } finally {
@@ -295,12 +296,57 @@ export class AoPass extends GTAOPass {
   }
 }
 
-/** Draws the scene and notes which target's depth texture holds this frame's depth (the composer alternates targets). */
-class ScenePass extends RenderPass {
+/**
+ * Draws the world (everything but the overlays, which OverlayPass adds after the occlusion) and notes which
+ * target's depth texture holds this frame's depth (the composer alternates targets).
+ */
+export class ScenePass extends RenderPass {
   readonly depth = { value: null as THREE.Texture | null };
   override render(renderer: THREE.WebGLRenderer, writeBuffer: THREE.WebGLRenderTarget, readBuffer: THREE.WebGLRenderTarget, deltaTime: number, maskActive: boolean) {
-    super.render(renderer, writeBuffer, readBuffer, deltaTime, maskActive);
+    const layers = this.camera.layers.mask;
+    this.camera.layers.disable(OVERLAY_LAYER);
+    try {
+      super.render(renderer, writeBuffer, readBuffer, deltaTime, maskActive);
+    } finally {
+      this.camera.layers.mask = layers;
+    }
     this.depth.value = readBuffer.depthTexture;
+  }
+}
+
+/**
+ * Draws only the game overlays onto the frame, after the ambient occlusion so it never dims them. It draws into
+ * the scene target without clearing, so the scene's depth still hides overlays behind buildings, and without
+ * the sky background, which would paint over everything.
+ */
+export class OverlayPass extends Pass {
+  constructor(
+    private readonly scene: THREE.Scene,
+    private readonly camera: THREE.Camera,
+  ) {
+    super();
+    this.needsSwap = false;
+  }
+
+  // writeBuffer, deltaTime and maskActive are unused: the overlays go straight onto the frame.
+  override render(...[renderer, , readBuffer]: [THREE.WebGLRenderer, THREE.WebGLRenderTarget, THREE.WebGLRenderTarget, number?, boolean?]): void {
+    const layers = this.camera.layers.mask;
+    const background = this.scene.background;
+    const autoClear = renderer.autoClear;
+    const shadows = renderer.shadowMap.autoUpdate;
+    this.camera.layers.set(OVERLAY_LAYER);
+    this.scene.background = null;
+    renderer.autoClear = false;
+    renderer.shadowMap.autoUpdate = false;
+    try {
+      renderer.setRenderTarget(readBuffer);
+      renderer.render(this.scene, this.camera);
+    } finally {
+      this.camera.layers.mask = layers;
+      this.scene.background = background;
+      renderer.autoClear = autoClear;
+      renderer.shadowMap.autoUpdate = shadows;
+    }
   }
 }
 
@@ -379,6 +425,7 @@ export class PostFx {
     this.composer.addPass(scenePass);
     this.composer.addPass(this.ao);
     this.composer.addPass(this.aoApply);
+    this.composer.addPass(new OverlayPass(scene, camera));
     this.composer.addPass(this.bloom);
     this.composer.addPass(this.haze);
     this.composer.addPass(new OutputPass());

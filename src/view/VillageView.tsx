@@ -20,7 +20,7 @@ import { wind } from './crops';
 import { Birds, Smoke, Weather } from './effects';
 import { celestialLight, daylight, skyColors, timeOfDay } from './daylight';
 import { PostFx } from './postFx';
-import { excludeFromAo, seeAllLayers } from './aoLayer';
+import { markOverlay, seeAllLayers } from './aoLayer';
 import { lookParams } from './postLook';
 import { installShadeTint } from './shadeTint';
 import { installRimLight, rimStrength, setRimLight } from './rimLight';
@@ -102,7 +102,7 @@ function badge(kind: BadgeKind): THREE.Sprite {
     m = new THREE.SpriteMaterial({ map: t, depthTest: false });
     badgeCache.set(kind, m);
   }
-  const s = excludeFromAo(new THREE.Sprite(m));
+  const s = markOverlay(new THREE.Sprite(m));
   s.scale.set(0.32, 0.32, 1);
   s.renderOrder = 10;
   return s;
@@ -296,7 +296,7 @@ export function VillageView() {
       new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 0.3, 1).translate(0, 0.15, 0)),
       new THREE.LineBasicMaterial({ color: '#3c3' }),
     );
-    excludeFromAo(hoverFill);
+    markOverlay(hoverFill);
     hover.add(hoverFill, hoverEdge);
     hover.visible = false;
     scene.add(hover);
@@ -321,7 +321,7 @@ export function VillageView() {
       new THREE.BufferGeometry(),
       new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
     );
-    excludeFromAo(ribbon);
+    markOverlay(ribbon);
     ribbon.renderOrder = 2;
     ribbon.frustumCulled = false;
     ribbon.visible = false;
@@ -332,7 +332,7 @@ export function VillageView() {
       new THREE.RingGeometry(0.42, 0.5, 40).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({ color: '#ffd35a', transparent: true, opacity: 0.9, depthWrite: false }),
     );
-    excludeFromAo(selectRing);
+    markOverlay(selectRing);
     selectRing.visible = false;
     scene.add(selectRing);
 
@@ -513,7 +513,7 @@ export function VillageView() {
     resize();
 
     const raycaster = new THREE.Raycaster();
-    // Overlays, smoke, water and swaying plants sit on the no-AO layer; the view and the pointer see it too.
+    // Overlays have their own layer, and smoke, water and swaying plants the no-AO layer; the view and the pointer see both.
     seeAllLayers(camera, raycaster);
     const pointer = new THREE.Vector2();
     /** The exact ground point under the pointer (floats), for drawing paths and placing buildings. */
@@ -764,7 +764,7 @@ export function VillageView() {
         let m = idleMarkers.get(v.id);
         const idle = !!g && canWork(v) && v.job === 'idle' && !v.task && !green;
         if (idle && !m) {
-          m = excludeFromAo(new THREE.Mesh(idleGeometry, idleMaterial));
+          m = markOverlay(new THREE.Mesh(idleGeometry, idleMaterial));
           scene.add(m);
           idleMarkers.set(v.id, m);
         }

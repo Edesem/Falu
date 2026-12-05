@@ -7,14 +7,28 @@ import * as THREE from 'three';
  */
 export const NO_AO_LAYER = 1;
 
+/**
+ * The layer for game overlays (selection ring, placement fill, path ribbon, badges, idle markers). The screen
+ * effects draw them after the ambient occlusion, so it never dims the signals the player reads.
+ */
+export const OVERLAY_LAYER = 2;
+
+/** Moves an object (not its children) onto the overlay layer. */
+export function markOverlay<T extends THREE.Object3D>(o: T): T {
+  o.layers.set(OVERLAY_LAYER);
+  return o;
+}
+
 /** Moves an object (not its children) onto the no-AO layer. */
 export function excludeFromAo<T extends THREE.Object3D>(o: T): T {
   o.layers.set(NO_AO_LAYER);
   return o;
 }
 
-/** Lets the view camera and the pointer's raycaster see the no-AO layer as well as the default one. */
+/** Lets the view camera and the pointer's raycaster see the no-AO and overlay layers as well as the default one. */
 export function seeAllLayers(camera: THREE.Camera, raycaster: THREE.Raycaster): void {
-  camera.layers.enable(NO_AO_LAYER);
-  raycaster.layers.enable(NO_AO_LAYER);
+  for (const l of [NO_AO_LAYER, OVERLAY_LAYER]) {
+    camera.layers.enable(l);
+    raycaster.layers.enable(l);
+  }
 }
