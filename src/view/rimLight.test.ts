@@ -24,6 +24,11 @@ describe('installRimLight', () => {
     expect(ours).toContain('* faluSunLit');
   });
 
+  it('counts a nearly dark sun as unshadowed rather than dividing by almost nothing', () => {
+    installRimLight();
+    expect(THREE.ShaderChunk.lights_fragment_end).toContain('faluSunFull < 1e-4 ? 1.0 :');
+  });
+
   it('lights only meshes that receive shadows, since only they know when they stand in shade', () => {
     installRimLight();
     expect(THREE.ShaderChunk.lights_fragment_end).toContain('receiveShadow ? ');

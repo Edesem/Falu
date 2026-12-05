@@ -62,7 +62,9 @@ void main() {
   // does not bleed across silhouettes (roof edges against the sky, people against the far meadow).
   float zFull = -perspectiveDepthToViewZ(depth, cameraNear, cameraFar);
   float zHalf = -perspectiveDepthToViewZ(texture2D(tAoDepth, vUv).r, cameraNear, cameraFar);
-  float weight = (1.0 - sky) * (1.0 - smoothstep(0.02, 0.06, abs(zFull - zHalf) / max(zFull, 1e-3)));
+  // In world units: grass and crops (left out of the AO's depth) sit within a few tenths of the ground the map
+  // saw and keep its occlusion steadily as they sway; a real silhouette is much further from what lies behind.
+  float weight = (1.0 - sky) * (1.0 - smoothstep(0.3, 0.6, abs(zFull - zHalf)));
   float ao = texture2D(tAo, vUv).r;
   gl_FragColor = vec4(c.rgb * mix(1.0, ao, aoIntensity * weight), c.a);
 }`,

@@ -31,7 +31,8 @@ ${MARK}
 // the unshadowed sun instead of sampling the shadow map a second time.
 float faluSunLit = 1.0;
 #if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )
-faluSunLit = dot(directLight.color, vec3(1.0)) / max(dot(directionalLights[ NUM_DIR_LIGHTS - 1 ].color, vec3(1.0)), 1e-4);
+float faluSunFull = dot(directionalLights[ NUM_DIR_LIGHTS - 1 ].color, vec3(1.0));
+faluSunLit = faluSunFull < 1e-4 ? 1.0 : dot(directLight.color, vec3(1.0)) / faluSunFull;
 #endif
 #ifdef USE_SHADOWMAP
 // A mesh that receives no shadows cannot tell when it stands in shade, so it gets no rim at all.

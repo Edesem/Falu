@@ -183,6 +183,10 @@ describe('applying the occlusion', () => {
     expect(src).toMatch(/smoothstep\([^;]*abs\(zFull - zHalf\)/);
   });
 
+  it('measures the depth mismatch in world units, so grass a hand above the ground keeps steady occlusion', () => {
+    expect(AoShader.fragmentShader).toContain('smoothstep(0.3, 0.6, abs(zFull - zHalf))');
+  });
+
   it('reads plain white until it is handed an occlusion map, so a missing map never blackens the frame', () => {
     const t = AoShader.uniforms.tAo.value as THREE.DataTexture;
     expect(Array.from(t.image.data as Uint8Array)).toEqual([255, 255, 255, 255]);
