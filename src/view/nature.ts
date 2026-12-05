@@ -10,6 +10,7 @@ import { bankPoint } from '../sim/world';
 import { mat } from './materials';
 import { withRim } from './rimLight';
 import { waterMaterial } from './water';
+import { excludeFromAo } from './aoLayer';
 import { fbm, hash2, stream } from './noise';
 import { densityAt, forestDensity } from './forestDensity';
 
@@ -273,6 +274,7 @@ export function buildPond(map: GameMap): {
   water.rotation.x = -Math.PI / 2;
   water.position.set(0, 0.02, 0);
   water.receiveShadow = true;
+  excludeFromAo(water);
   group.add(water);
 
   const pads = new THREE.Group();

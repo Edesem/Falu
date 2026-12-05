@@ -5,6 +5,7 @@ import type { Building } from '../sim/map';
 import { geo, mat, part } from './materials';
 import { fbm, hash2, noise2 } from './noise';
 import { withRim } from './rimLight';
+import { excludeFromAo } from './aoLayer';
 
 /** Seconds of wind, shared by every swaying plant; the view advances it each frame. */
 export const wind = { value: 0 };
@@ -39,8 +40,6 @@ export function makeSwayMaterial(color: string, strength: number, vertexColors =
   const m = new THREE.MeshStandardMaterial({ color, roughness: 0.85, vertexColors, side: THREE.DoubleSide });
   patchSway(m, strength);
   withRim(m);
-  // The ambient occlusion pass draws the scene with its own material, which cannot bend in the wind.
-  m.userData.noAo = true;
   return m;
 }
 
@@ -199,6 +198,7 @@ export function field(g: THREE.Group, b: Building, season: Season, fill: number)
   inst.castShadow = true;
   inst.receiveShadow = true;
   inst.customDepthMaterial = swayDepthMaterial(strength);
+  excludeFromAo(inst);
   g.add(inst);
 
   if (summer && fill >= 1) edgeFlowers(g, b, w, d);

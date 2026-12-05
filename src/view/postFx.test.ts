@@ -1,8 +1,7 @@
 import * as THREE from 'three';
 import { daylight } from './daylight';
-import { AoApplyPass, AoPass, AoShader, applyLook, GradeShader, hideFromAo, HazeShader } from './postFx';
+import { AoApplyPass, AoPass, AoShader, applyLook, excludeFromAo, GradeShader, HazeShader, NO_AO_LAYER, seeAllLayers } from './postFx';
 import { lookParams } from './postLook';
-import { swayMaterial } from './crops';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 
 /** Uniform names a GLSL source declares. */
@@ -93,16 +92,23 @@ describe('ambient occlusion pass', () => {
     ao.dispose();
   });
 
-  it('shows hidden objects and turns shadow updates back on even if drawing fails', () => {
-    const sc = new THREE.Scene();
-    const smoke = new THREE.Sprite(new THREE.SpriteMaterial({ depthWrite: false }));
-    sc.add(smoke);
-    const ao = new AoPass(sc, camera);
-    // A renderer that can do nothing: the pass throws as soon as it draws.
-    const broken = { shadowMap: { autoUpdate: true } } as unknown as THREE.WebGLRenderer;
+  it('draws its depth and normals without the excluded layer, and restores camera and shadows even if drawing fails', () => {
+    const cam = new THREE.PerspectiveCamera();
+    cam.layers.enable(NO_AO_LAYER);
+    const ao = new AoPass(new THREE.Scene(), cam);
+    let seen: boolean | null = null;
+    // A renderer that records what the camera sees at its first draw, then fails.
+    const broken = {
+      shadowMap: { autoUpdate: true },
+      getClearColor() {
+        seen = cam.layers.isEnabled(NO_AO_LAYER);
+        throw new Error('no GL');
+      },
+    } as unknown as THREE.WebGLRenderer;
     const target = new THREE.WebGLRenderTarget(1, 1);
-    expect(() => ao.render(broken, target, target, 0, false)).toThrow();
-    expect(smoke.visible).toBe(true);
+    expect(() => ao.render(broken, target, target, 0, false)).toThrow('no GL');
+    expect(seen).toBe(false);
+    expect(cam.layers.isEnabled(NO_AO_LAYER)).toBe(true);
     expect(broken.shadowMap.autoUpdate).toBe(true);
     ao.dispose();
   });
@@ -183,37 +189,19 @@ describe('applying the occlusion', () => {
   });
 });
 
-describe('hideFromAo', () => {
-  it('hides sprites and see-through objects that write no depth while the AO reads the scene, then restores them', () => {
-    const scene = new THREE.Scene();
-    const smoke = new THREE.Sprite(new THREE.SpriteMaterial({ depthWrite: false }));
-    const glow = new THREE.Mesh(new THREE.PlaneGeometry(), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }));
-    const house = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial());
-    const hidden = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial());
-    hidden.visible = false;
-    // The lake writes depth but fades out at its shore: the AO would see the whole polygon as solid.
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(), new THREE.MeshStandardMaterial({ transparent: true }));
-    // Swaying grass: the AO's override material would draw it unbent.
-    const grass = new THREE.Mesh(new THREE.PlaneGeometry(), swayMaterial('ao-test-grass', '#ffffff', 0.3));
-    scene.add(smoke, glow, house, hidden, water, grass);
-    const all = () => [smoke, glow, house, hidden, water, grass].map((o) => o.visible);
-    const restore = hideFromAo(scene);
-    expect(all()).toEqual([false, false, true, false, false, false]);
-    restore();
-    expect(all()).toEqual([true, true, true, false, true, true]);
+describe('keeping things out of the occlusion', () => {
+  it('moves an object onto its own layer, which the occlusion pass leaves out', () => {
+    const smoke = new THREE.Sprite();
+    excludeFromAo(smoke);
+    expect(smoke.layers.isEnabled(NO_AO_LAYER)).toBe(true);
+    expect(smoke.layers.isEnabled(0)).toBe(false);
   });
 
-  it('keeps separate lists for overlapping calls, so nothing stays hidden', () => {
-    const a = new THREE.Scene();
-    const b = new THREE.Scene();
-    const sa = new THREE.Sprite();
-    const sb = new THREE.Sprite();
-    a.add(sa);
-    b.add(sb);
-    const showA = hideFromAo(a);
-    const showB = hideFromAo(b);
-    showA();
-    showB();
-    expect([sa.visible, sb.visible]).toEqual([true, true]);
+  it('lets the view camera and the pointer see both layers', () => {
+    const cam = new THREE.PerspectiveCamera();
+    const ray = new THREE.Raycaster();
+    seeAllLayers(cam, ray);
+    expect(cam.layers.isEnabled(0) && cam.layers.isEnabled(NO_AO_LAYER)).toBe(true);
+    expect(ray.layers.isEnabled(0) && ray.layers.isEnabled(NO_AO_LAYER)).toBe(true);
   });
 });

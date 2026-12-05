@@ -4,6 +4,7 @@ import { pointInObb } from '../sim/geom';
 import { field, swayMaterial, wind } from './crops';
 import { rimLight } from './rimLight';
 import { compile } from './shaderTestUtil';
+import { NO_AO_LAYER } from './postFx';
 
 describe('wheat field', () => {
   it('casts shadows that sway with the wheat', () => {
@@ -14,6 +15,8 @@ describe('wheat field', () => {
     expect(wheat).toBeDefined();
     expect(wheat.customDepthMaterial).toBeDefined();
     expect(wheat.customDepthMaterial!.onBeforeCompile).not.toBe(THREE.Material.prototype.onBeforeCompile);
+    // Kept out of the occlusion pass, which would draw it unbent.
+    expect(wheat.layers.isEnabled(NO_AO_LAYER) && !wheat.layers.isEnabled(0)).toBe(true);
   });
 
   it('plants only inside the field box when the field is turned', () => {

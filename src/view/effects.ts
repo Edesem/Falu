@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Season } from '../sim/calendar';
 import { texture } from './materials';
+import { excludeFromAo } from './aoLayer';
 import { stream } from './noise';
 
 const PUFFS = 7;
@@ -18,7 +19,7 @@ export class Smoke {
     this.strength = season === 'winter' ? 1.4 : season === 'autumn' ? 1 : 0.6;
     const need = points.length * PUFFS;
     while (this.sprites.length < need) {
-      const s = new THREE.Sprite(this.material.clone());
+      const s = excludeFromAo(new THREE.Sprite(this.material.clone()));
       this.sprites.push(s);
       this.group.add(s);
     }

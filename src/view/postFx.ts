@@ -7,8 +7,11 @@ import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { CopyShader } from 'three/examples/jsm/shaders/CopyShader.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { NO_AO_LAYER } from './aoLayer';
 import type { LookParams } from './postLook';
 import { sunOnScreen } from './postLook';
+
+export { excludeFromAo, NO_AO_LAYER, seeAllLayers } from './aoLayer';
 
 /*
  * The screen look, in passes after the scene is drawn:
@@ -239,28 +242,6 @@ export function applyLook(t: LookTargets, p: LookParams, s: LookScene): void {
   t.ao.updateGtaoMaterial({ radius: p.ao.radius, thickness: p.ao.thickness });
 }
 
-const skipForAo = (x: THREE.Material) => x.transparent || !x.depthWrite || x.userData.noAo === true;
-
-/**
- * Hides what should not occlude in the AO's own depth/normal pass, which draws everything solid and unbent:
- * sprites (smoke), see-through things (the lake, which fades out at its shore; glows) and swaying plants.
- * Returns a function that shows them again.
- */
-export function hideFromAo(scene: THREE.Object3D): () => void {
-  const hidden: THREE.Object3D[] = [];
-  scene.traverse((o) => {
-    if (!o.visible) return;
-    const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
-    if ((o as THREE.Sprite).isSprite || (m && (Array.isArray(m) ? m.every(skipForAo) : skipForAo(m)))) {
-      o.visible = false;
-      hidden.push(o);
-    }
-  });
-  return () => {
-    for (const o of hidden) o.visible = true;
-  };
-}
-
 /** AO samples per pixel: fewer than three's default of 16, since the denoise pass smooths it anyway. */
 const AO_SAMPLES = 12;
 
@@ -294,11 +275,13 @@ export class AoPass extends GTAOPass {
     // The scene pass has already drawn this frame's shadow maps; the normal pass must not draw them again.
     const shadows = renderer.shadowMap.autoUpdate;
     renderer.shadowMap.autoUpdate = false;
-    const show = hideFromAo(this.scene);
+    // Leave out what must not occlude (see aoLayer.ts).
+    const layers = this.camera.layers.mask;
+    this.camera.layers.disable(NO_AO_LAYER);
     try {
       super.render(renderer, writeBuffer, readBuffer, deltaTime, maskActive);
     } finally {
-      show();
+      this.camera.layers.mask = layers;
       renderer.shadowMap.autoUpdate = shadows;
     }
   }

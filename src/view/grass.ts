@@ -8,6 +8,7 @@ import { isOpenGround } from '../sim/world';
 import { hillColor, meadowColor } from './groundColor';
 import { geo } from './materials';
 import { LOOKS } from './looks';
+import { excludeFromAo } from './aoLayer';
 import { fbm, hash2 } from './noise';
 
 /** A tuft of unit height: five narrow blades fanning out. The grass shader darkens the root and lights the tip. */
@@ -127,6 +128,7 @@ export function buildGrass(s: GameState, season: Season): THREE.Group {
     inst.setColorAt(i, c);
   });
   inst.receiveShadow = true;
+  excludeFromAo(inst);
   group.add(inst);
   return group;
 }
