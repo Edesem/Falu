@@ -109,7 +109,7 @@ export class Birds {
       const g = new THREE.Group();
       const wings = [-1, 1].map((side) => {
         const pivot = new THREE.Group();
-        const w = new THREE.Mesh(wingGeo, m);
+        const w = excludeFromAo(new THREE.Mesh(wingGeo, m));
         w.rotation.x = -Math.PI / 2;
         pivot.add(w);
         pivot.scale.x = side;

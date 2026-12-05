@@ -26,18 +26,22 @@ export function installRimLight(): void {
 ${MARK}
 #ifdef FALU_RIM
 // How much sun reaches this point, 0 in its shadow (grass glow uses it too). Only meshes that receive shadows
-// know about shadow, so rim-lit meshes should set receiveShadow. three's light loop leaves
+// know about shadow, so the others get no rim (below). three's light loop leaves
 // directLight holding the last directional light, the sun, with its shadow already applied: compare it with
 // the unshadowed sun instead of sampling the shadow map a second time.
 float faluSunLit = 1.0;
 #if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )
 faluSunLit = dot(directLight.color, vec3(1.0)) / max(dot(directionalLights[ NUM_DIR_LIGHTS - 1 ].color, vec3(1.0)), 1e-4);
 #endif
+#ifdef USE_SHADOWMAP
+// A mesh that receives no shadows cannot tell when it stands in shade, so it gets no rim at all.
+faluSunLit = receiveShadow ? faluSunLit : 0.0;
+#endif
 {
   vec3 rimSun = normalize((viewMatrix * vec4(faluRimDir, 0.0)).xyz);
-  // Only surfaces that face the horizon: a flat field or plank seen at a low angle is not an edge.
+  // Not on (nearly) flat surfaces: a field or plank seen at a low angle is not an edge.
   float rimUp = (vec4(normal, 0.0) * viewMatrix).y;
-  float rimEdge = pow(1.0 - saturate(dot(normal, geometryViewDir)), 3.0) * (1.0 - abs(rimUp));
+  float rimEdge = pow(1.0 - saturate(dot(normal, geometryViewDir)), 3.0) * (1.0 - smoothstep(0.7, 0.95, abs(rimUp)));
   reflectedLight.directDiffuse += rimEdge * max(dot(-geometryViewDir, rimSun), 0.0) * faluRimColor * faluSunLit * material.diffuseColor;
 }
 #endif

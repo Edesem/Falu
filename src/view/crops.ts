@@ -222,6 +222,7 @@ function edgeFlowers(g: THREE.Group, b: Building, w: number, d: number): void {
     inst.setMatrixAt(i, m);
     inst.setColorAt(i, col.set(hash2(i, 5, b.id) < 0.65 ? '#d0301f' : '#4a6fd8'));
   }
+  inst.receiveShadow = true;
   g.add(inst);
 }
 

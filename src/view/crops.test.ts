@@ -47,6 +47,17 @@ describe('wheat field', () => {
   });
 });
 
+describe('field edge flowers', () => {
+  it('receive shadows, so their sunlit rim stays out of shade', () => {
+    const g = new THREE.Group();
+    const b = { id: 1, kind: 'field', x: 2, y: 2, w: 3, h: 3, done: true, progress: 10, required: 10 } as Building;
+    field(g, b, 'summer', 1);
+    const flowers = g.children.filter((c) => c instanceof THREE.InstancedMesh && !c.castShadow);
+    expect(flowers.length).toBeGreaterThan(0);
+    for (const f of flowers) expect(f.receiveShadow).toBe(true);
+  });
+});
+
 describe('sway materials', () => {
   it('sway in the wind and keep the sunlit rim', () => {
     const shader = compile(swayMaterial('test-sway', '#ffffff', 0.1));

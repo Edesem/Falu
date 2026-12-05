@@ -764,7 +764,7 @@ export function VillageView() {
         let m = idleMarkers.get(v.id);
         const idle = !!g && canWork(v) && v.job === 'idle' && !v.task && !green;
         if (idle && !m) {
-          m = new THREE.Mesh(idleGeometry, idleMaterial);
+          m = excludeFromAo(new THREE.Mesh(idleGeometry, idleMaterial));
           scene.add(m);
           idleMarkers.set(v.id, m);
         }
