@@ -5,7 +5,6 @@ import type { Building } from '../sim/map';
 import { geo, mat, part } from './materials';
 import { fbm, hash2, noise2 } from './noise';
 import { withRim } from './rimLight';
-import { excludeFromAo } from './aoLayer';
 
 /** Seconds of wind, shared by every swaying plant; the view advances it each frame. */
 export const wind = { value: 0 };
@@ -198,7 +197,6 @@ export function field(g: THREE.Group, b: Building, season: Season, fill: number)
   inst.castShadow = true;
   inst.receiveShadow = true;
   inst.customDepthMaterial = swayDepthMaterial(strength);
-  excludeFromAo(inst);
   g.add(inst);
 
   if (summer && fill >= 1) edgeFlowers(g, b, w, d);

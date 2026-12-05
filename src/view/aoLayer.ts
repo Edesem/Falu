@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 /**
  * The layer for things the ambient occlusion pass must not draw into its depth and normals: it draws everything
- * solid and unbent, so smoke would be a square, the lake's faded shore a hard edge and swaying plants static.
+ * solid, so smoke would be a square and the lake's faded shore a hard edge; points (stars, snow) never occlude.
  * The AO pass's camera leaves this layer out; the view camera and the pointer see it like any other.
  */
 export const NO_AO_LAYER = 1;

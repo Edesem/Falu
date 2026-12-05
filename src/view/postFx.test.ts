@@ -92,6 +92,17 @@ describe('ambient occlusion pass', () => {
     ao.dispose();
   });
 
+  it('does not walk the scene each frame to hide points and lines; those sit on the excluded layers', () => {
+    const sc = new THREE.Scene();
+    const ao = new AoPass(sc, camera);
+    const walk = vi.spyOn(sc, 'traverse');
+    const broken = { shadowMap: { autoUpdate: true } } as unknown as THREE.WebGLRenderer;
+    const target = new THREE.WebGLRenderTarget(1, 1);
+    expect(() => ao.render(broken, target, target, 0, false)).toThrow();
+    expect(walk).not.toHaveBeenCalled();
+    ao.dispose();
+  });
+
   it('draws its depth and normals without the excluded layer, and restores camera and shadows even if drawing fails', () => {
     const cam = new THREE.PerspectiveCamera();
     seeAllLayers(cam, new THREE.Raycaster(), []);
@@ -177,15 +188,23 @@ describe('applying the occlusion', () => {
     expect(HazeShader.fragmentShader).not.toContain('tAo');
   });
 
-  it('upsamples by depth: no occlusion on the sky or where the half-size map saw a different surface', () => {
+  it('upsamples by depth from the four nearest half-size texels, trusting those that saw this pixel\'s surface', () => {
     const src = AoShader.fragmentShader;
     expect(src).toContain('step(0.9999, depth)');
-    expect(src).toContain('perspectiveDepthToViewZ(texture2D(tAoDepth, vUv).r');
-    expect(src).toMatch(/smoothstep\([^;]*abs\(zFull - zHalf\)/);
+    expect(src).toContain('aoTexel');
+    expect(src.match(/texture2D\(tAoDepth, /g)!.length).toBe(1);
+    expect(src).toContain('for (int i = 0; i < 4; i++)');
   });
 
-  it('measures the depth mismatch in world units, so grass a hand above the ground keeps steady occlusion', () => {
-    expect(AoShader.fragmentShader).toContain('smoothstep(0.3, 0.6, abs(zFull - zHalf))');
+  it('measures the depth mismatch relative to the distance, so far meadows and near grass are judged alike', () => {
+    expect(AoShader.fragmentShader).toContain('abs(z - zFull) / zFull');
+  });
+
+  it('is told the half-size texel by the pass, from the frame size', () => {
+    const pass = new AoApplyPass({ value: null });
+    pass.setSize(801, 600);
+    expect(pass.uniforms.aoTexel.value.toArray()).toEqual([1 / 401, 1 / 300]);
+    pass.dispose();
   });
 
   it('reads plain white until it is handed an occlusion map, so a missing map never blackens the frame', () => {

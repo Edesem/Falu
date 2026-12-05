@@ -62,9 +62,8 @@ export class Weather {
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    this.points = new THREE.Points(
-      geo,
-      new THREE.PointsMaterial({ map: texture('soft'), size: 0.09, transparent: true, depthWrite: false, color: '#ffffff' }),
+    this.points = excludeFromAo(
+      new THREE.Points(geo, new THREE.PointsMaterial({ map: texture('soft'), size: 0.09, transparent: true, depthWrite: false, color: '#ffffff' })),
     );
     this.points.frustumCulled = false;
     this.points.visible = false;

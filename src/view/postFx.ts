@@ -38,6 +38,7 @@ export const AoShader = {
     tDepth: { value: null as THREE.Texture | null },
     tAo: { value: WHITE as THREE.Texture },
     tAoDepth: { value: WHITE as THREE.Texture },
+    aoTexel: { value: new THREE.Vector2(1, 1) },
     aoIntensity: { value: 0 },
     cameraNear: { value: 0.1 },
     cameraFar: { value: 400 },
@@ -49,6 +50,7 @@ uniform sampler2D tDiffuse;
 uniform sampler2D tDepth;
 uniform sampler2D tAo;
 uniform sampler2D tAoDepth;
+uniform vec2 aoTexel;
 uniform float aoIntensity;
 uniform float cameraNear;
 uniform float cameraFar;
@@ -58,14 +60,22 @@ void main() {
   vec4 c = texture2D(tDiffuse, vUv);
   float depth = texture2D(tDepth, vUv).r;
   float sky = step(0.9999, depth);
-  // The occlusion map is half size: trust it only where it saw the same surface as this pixel, so it
-  // does not bleed across silhouettes (roof edges against the sky, people against the far meadow).
+  // The occlusion map is half size. Blend the four nearest texels, each by how closely the depth it saw matches
+  // this pixel's (relative to the distance, so near and far are judged alike): at a silhouette (a roof edge
+  // against the sky, a person against the far meadow) only the texels on this pixel's own surface count.
   float zFull = -perspectiveDepthToViewZ(depth, cameraNear, cameraFar);
-  float zHalf = -perspectiveDepthToViewZ(texture2D(tAoDepth, vUv).r, cameraNear, cameraFar);
-  // In world units: grass and crops (left out of the AO's depth) sit within a few tenths of the ground the map
-  // saw and keep its occlusion steadily as they sway; a real silhouette is much further from what lies behind.
-  float weight = (1.0 - sky) * (1.0 - smoothstep(0.3, 0.6, abs(zFull - zHalf)));
-  float ao = texture2D(tAo, vUv).r;
+  vec2 base = (floor(vUv / aoTexel - 0.5) + 0.5) * aoTexel;
+  float sum = 0.0;
+  float total = 0.0;
+  for (int i = 0; i < 4; i++) {
+    vec2 uv = base + vec2(float(i - (i / 2) * 2), float(i / 2)) * aoTexel;
+    float z = -perspectiveDepthToViewZ(texture2D(tAoDepth, uv).r, cameraNear, cameraFar);
+    float w = 1.0 - smoothstep(0.02, 0.06, abs(z - zFull) / zFull);
+    sum += texture2D(tAo, uv).r * w;
+    total += w;
+  }
+  float ao = total > 1e-3 ? sum / total : 1.0;
+  float weight = 1.0 - sky;
   gl_FragColor = vec4(c.rgb * mix(1.0, ao, aoIntensity * weight), c.a);
 }`,
 };
@@ -265,6 +275,9 @@ export class AoPass extends GTAOPass {
     // Read texel by texel, like the depth texel the AO apply pass checks it against, so a neighbour's
     // occlusion is not blended across a silhouette.
     this.gtaoMap.magFilter = this.gtaoMap.minFilter = THREE.NearestFilter;
+    // three's GTAOPass walks the whole scene every frame to hide points and lines; here they sit on the
+    // excluded layers instead (stars, snow, overlay outlines), so skip the walk.
+    Object.assign(this, { _overrideVisibility: () => {}, _restoreVisibility: () => {} });
     // Roofs, boards and the boat are double-sided: they occlude from behind too.
     this.normalMaterial.side = THREE.DoubleSide;
   }
@@ -376,6 +389,11 @@ export class AoApplyPass extends DepthShaderPass {
   constructor(depth: { value: THREE.Texture | null }) {
     super(AoShader, depth);
     this.needsSwap = false;
+  }
+
+  /** The AO map is half the frame's size (see AoPass.setSize); the shader steps between its texels. */
+  override setSize(width: number, height: number): void {
+    this.uniforms.aoTexel.value.set(1 / Math.max(1, Math.ceil(width / 2)), 1 / Math.max(1, Math.ceil(height / 2)));
   }
 
   override render(renderer: THREE.WebGLRenderer, writeBuffer: THREE.WebGLRenderTarget, readBuffer: THREE.WebGLRenderTarget, deltaTime: number, maskActive: boolean) {

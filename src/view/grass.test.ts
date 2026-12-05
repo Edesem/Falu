@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { createInitialState } from '../sim/state';
 import { buildGrass, grassMaterial, GRASS_SWAY } from './grass';
 import { LOOKS } from './looks';
-import { NO_AO_LAYER } from './postFx';
 import { swayMaterial } from './crops';
 import { rimLight } from './rimLight';
 import { compile, declaredUniforms } from './shaderTestUtil';
@@ -70,8 +69,7 @@ describe('grass material', () => {
     const g = buildGrass(createInitialState(1), 'summer');
     const tufts = g.children[0] as THREE.InstancedMesh;
     expect(tufts.material).toBe(grassMaterial('summer'));
-    // The occlusion pass would draw it unbent.
-    expect(tufts.layers.isEnabled(NO_AO_LAYER)).toBe(true);
-    expect(tufts.layers.isEnabled(0)).toBe(false);
+    // In the occlusion's depth, so its pixels find a matching depth there (its sway is under a hundredth of a unit).
+    expect(tufts.layers.isEnabled(0)).toBe(true);
   });
 });
