@@ -5,6 +5,7 @@ import { JOB_COLORS } from '../ui/labels';
 import { box, cyl, geo, mat, part } from './materials';
 import { hash2 } from './noise';
 import { outfitFor, type Outfit } from './outfits';
+import { mergeStatic } from './mergeStatic';
 import { sexOf } from '../sim/names';
 
 const SKIN = ['#f1c9a5', '#e0b08a', '#c99470', '#a8795a'];
@@ -125,8 +126,8 @@ export function needsRebuild(p: Person, v: Pick<Villager, 'job' | 'familyId'>): 
   return p.userData.job !== v.job || p.userData.familyId !== v.familyId;
 }
 
-/** A villager in the folk costume of their culture: trousers and hats for men, skirts and scarves for women. */
-export function makePerson(v: Villager, culture: Culture): Person {
+/** The figure as many small parts, with each limb marked as a merge unit. See `makePerson` for the drawable one. */
+export function makePersonUnmerged(v: Villager, culture: Culture): Person {
   const g = new THREE.Group() as Person;
   const woman = sexOf(v) === 'f';
   const o = outfitFor(culture, woman, v.id);
@@ -134,7 +135,7 @@ export function makePerson(v: Villager, culture: Culture): Person {
   const hair = mat(HAIR[Math.floor(hash2(v.id, 4) * HAIR.length)], { rough: 1 });
   const shirt = mat(o.shirt);
   const legsMat = mat(o.legs);
-  const boots = mat('#1e1a17', { rough: 0.6 });
+  const boots = mat('#1e1a17');
   const legs: THREE.Object3D[] = [];
   for (const side of [-1, 1]) {
     const hip = new THREE.Group();
@@ -142,6 +143,7 @@ export function makePerson(v: Villager, culture: Culture): Person {
     part(hip, box(woman ? 0.026 : 0.035, 0.12, woman ? 0.03 : 0.04), legsMat, 0, -0.06, 0);
     part(hip, box(0.038, 0.025, 0.055), boots, 0, -0.115, 0.008);
     if (!woman) part(hip, box(0.04, 0.04, 0.045), boots, 0, -0.095, 0);
+    hip.userData.mergeUnit = true;
     g.add(hip);
     legs.push(hip);
   }
@@ -170,6 +172,7 @@ export function makePerson(v: Villager, culture: Culture): Person {
       TOOL[v.job]!(t);
       sh.add(t);
     }
+    sh.userData.mergeUnit = true;
     g.add(sh);
     arms.push(sh);
   }
@@ -184,6 +187,23 @@ export function makePerson(v: Villager, culture: Culture): Person {
   hat(g, o, hair);
   g.userData = { villagerId: v.id, familyId: v.familyId, legs, arms, job: v.job, last: new THREE.Vector2(NaN, NaN), heading: 0, size: woman ? 0.94 : 1 };
   return g;
+}
+
+/** A villager in the folk costume of their culture: trousers and hats for men, skirts and scarves for women. Merged to a handful of meshes. */
+export function makePerson(v: Villager, culture: Culture): Person {
+  const g = makePersonUnmerged(v, culture);
+  for (const limb of g.userData.legs) mergeStatic(limb);
+  for (const limb of g.userData.arms) mergeStatic(limb);
+  mergeStatic(g);
+  return g;
+}
+
+/** Frees the merged geometry a figure owns. Shared, cached geometry and materials are left alone. */
+export function disposePerson(p: THREE.Object3D): void {
+  p.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (m.isMesh && m.userData.ownGeometry) m.geometry.dispose();
+  });
 }
 
 /** Swing limbs while walking; bob gently in place otherwise. */
