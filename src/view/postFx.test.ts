@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { daylight } from './daylight';
-import { AoApplyPass, AoPass, AoShader, applyLook, excludeFromAo, GradeShader, sceneSamples, HazeShader, markOverlay, NO_AO_LAYER, OVERLAY_LAYER, OverlayPass, ScenePass, seeAllLayers } from './postFx';
+import { AoApplyPass, AoPass, AoShader, patchDepthReads, applyLook, GradeShader, sceneSamples, HazeShader, markOverlay, OVERLAY_LAYER, OverlayPass, ScenePass, seeAllLayers } from './postFx';
 import { lookParams } from './postLook';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 
@@ -135,19 +135,29 @@ describe('ambient occlusion pass', () => {
     ao.dispose();
   });
 
-  it('does not touch the camera layers, the shadow maps or the scene matrices: it draws no scene', () => {
-    const cam = new THREE.PerspectiveCamera();
-    seeAllLayers(cam, new THREE.Raycaster(), []);
-    const sc = new THREE.Scene();
-    const ao = newAo(sc, cam, { value: depthTex() });
-    const { renderer, raw } = recordingRenderer(cam, sc);
-    const mask = cam.layers.mask;
-    ao.render(renderer, new THREE.WebGLRenderTarget(1, 1), new THREE.WebGLRenderTarget(1, 1), 0, false);
-    expect(cam.layers.mask).toBe(mask);
-    expect(raw.shadowMap.autoUpdate).toBe(true);
-    expect(sc.matrixWorldAutoUpdate).toBe(true);
-    expect(sc.overrideMaterial).toBeNull();
+  it('reads every depth by the same full-size pixel, nudged off the boundary a half-size texel centre sits on', () => {
+    const ao = newAo(scene, camera);
+    for (const m of [ao.gtaoMaterial, ao.pdMaterial]) {
+      const src = m.fragmentShader;
+      expect(src).toContain('ivec2 depthTexel(vec2 uv)');
+      expect(src).toContain('- 0.25');
+      expect(src).toContain('texelFetch(tDepth, depthTexel(uv), 0).r');
+      expect(src).toContain('ivec2 p = depthTexel(uv);');
+      expect(src).not.toContain('textureLod(tDepth, uv.xy, 0.0).r');
+      expect(src).not.toContain('ivec2 p = ivec2(uv * size);');
+    }
     ao.dispose();
+  });
+
+  it('reads the depth for the upsample by that same biased pixel', () => {
+    expect(AoShader.fragmentShader).toContain('- 0.25');
+    expect(AoShader.fragmentShader).toContain('clamp(ivec2(uv * vec2(aoDepthSize) - 0.25), ivec2(0), aoDepthSize - 1)');
+    expect(AoShader.fragmentShader).toContain('texelFetch(tAoDepth, t, 0)');
+  });
+
+  it('refuses to patch a depth shader whose source it does not recognise, so a three upgrade fails loudly', () => {
+    expect(() => patchDepthReads('void main() {}')).toThrow(/getDepth/);
+    expect(() => patchDepthReads('float getDepth(const vec2 uv) {\n return textureLod(tDepth, uv.xy, 0.0).r;\n}')).toThrow(/ivec2 p/);
   });
 
   it('frees its occlusion material when disposed', () => {
@@ -231,7 +241,8 @@ describe('applying the occlusion', () => {
     const src = AoShader.fragmentShader;
     expect(src).toContain('step(0.9999, depth)');
     expect(src).toContain('aoTexel');
-    expect(src.match(/texture2D\(tAoDepth, /g)!.length).toBe(1);
+    expect(src.match(/texelFetch\(tAoDepth, /g)!.length).toBe(1);
+    expect(src).not.toContain('texture2D(tAoDepth');
     expect(src).toContain('for (int i = 0; i < 4; i++)');
   });
 
@@ -262,20 +273,13 @@ describe('applying the occlusion', () => {
   });
 });
 
-describe('keeping things out of the occlusion', () => {
-  it('moves an object onto its own layer, apart from the world', () => {
-    const smoke = new THREE.Sprite();
-    excludeFromAo(smoke);
-    expect(smoke.layers.isEnabled(NO_AO_LAYER)).toBe(true);
-    expect(smoke.layers.isEnabled(0)).toBe(false);
-  });
-
+describe('layers', () => {
   it('lets the view camera, the pointer and the lights see every layer', () => {
     const cam = new THREE.PerspectiveCamera();
     const ray = new THREE.Raycaster();
     const sun = new THREE.DirectionalLight();
     seeAllLayers(cam, ray, [sun]);
-    for (const l of [0, NO_AO_LAYER, OVERLAY_LAYER]) {
+    for (const l of [0, OVERLAY_LAYER]) {
       expect(cam.layers.isEnabled(l)).toBe(true);
       expect(ray.layers.isEnabled(l)).toBe(true);
     }

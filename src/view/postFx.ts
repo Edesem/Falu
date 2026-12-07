@@ -11,7 +11,7 @@ import { OVERLAY_LAYER } from './aoLayer';
 import type { LookParams } from './postLook';
 import { sunOnScreen } from './postLook';
 
-export { excludeFromAo, markOverlay, NO_AO_LAYER, OVERLAY_LAYER, seeAllLayers } from './aoLayer';
+export { markOverlay, OVERLAY_LAYER, seeAllLayers } from './aoLayer';
 
 /*
  * The screen look, in passes after the scene is drawn:
@@ -60,19 +60,23 @@ void main() {
   vec4 c = texture2D(tDiffuse, vUv);
   float depth = texture2D(tDepth, vUv).r;
   float sky = step(0.9999, depth);
-  // The occlusion map is half size, and tAoDepth is the full-size scene depth (nearest-filtered), read at the
-  // map's texel centres: the depth of a full-size pixel inside each texel. Blend the four nearest texels, each by how closely the depth it saw matches
-  // this pixel's (relative to the distance, so near and far are judged alike): at a silhouette (a roof edge
-  // against the sky, a person against the far meadow) only the texels on this pixel's own surface count.
+  // The occlusion map is half size, and tAoDepth is the full-size scene depth, read at the map's texel centres
+  // by the very pixel the occlusion pass read (see depthTexel in patchDepthReads). Blend the four nearest texels,
+  // each by how closely the depth it saw matches this pixel's (relative to the distance, so near and far are
+  // judged alike): at a silhouette (a roof edge against the sky, a person against the far meadow) only the
+  // texels on this pixel's own surface count.
   float zFull = -perspectiveDepthToViewZ(depth, cameraNear, cameraFar);
   vec2 base = (floor(vUv / aoTexel - 0.5) + 0.5) * aoTexel;
   vec2 f = fract(vUv / aoTexel - 0.5);
+  ivec2 aoDepthSize = textureSize(tAoDepth, 0);
   float sum = 0.0;
   float total = 0.0;
   for (int i = 0; i < 4; i++) {
     vec2 o = vec2(float(i - (i / 2) * 2), float(i / 2));
     vec2 uv = base + o * aoTexel;
-    float z = -perspectiveDepthToViewZ(texture2D(tAoDepth, uv).r, cameraNear, cameraFar);
+    // A texel centre sits on the boundary between two full-size pixels; the quarter-pixel bias picks the first.
+    ivec2 t = clamp(ivec2(uv * vec2(aoDepthSize) - 0.25), ivec2(0), aoDepthSize - 1);
+    float z = -perspectiveDepthToViewZ(texelFetch(tAoDepth, t, 0).r, cameraNear, cameraFar);
     vec2 near = mix(1.0 - f, f, o);
     float bilinear = near.x * near.y;
     float w = bilinear * (1.0 - smoothstep(0.02, 0.06, abs(z - zFull) / zFull));
@@ -260,6 +264,30 @@ export function applyLook(t: LookTargets, p: LookParams, s: LookScene): void {
   t.ao.updateGtaoMaterial({ radius: p.ao.radius, thickness: p.ao.thickness });
 }
 
+/** Replaces `from` in a shader source, or throws: a three upgrade that moves it must fail loudly, not silently unpatch. */
+function replaceOnce(src: string, from: string, to: string, what: string): string {
+  if (!src.includes(from)) throw new Error(`Cannot patch the depth reads: ${what} not found in the shader`);
+  return src.replace(from, () => to);
+}
+
+/**
+ * Makes three's GTAO and denoise shaders read depth by one full-size pixel, the same one wherever they read it.
+ * The occlusion is drawn at half size, so a texel centre falls exactly on the boundary between two full-size depth
+ * pixels, where getDepth (a filtered fetch) and the normal's texelFetch could round to different pixels and speckle
+ * the normals at silhouettes. depthTexel nudges a quarter pixel so the centre is unambiguously the first of the
+ * two (elsewhere the shift is negligible), and clamps, since texelFetch out of range is undefined.
+ */
+export function patchDepthReads(src: string): string {
+  let out = replaceOnce(
+    src,
+    'float getDepth(const vec2 uv) {',
+    'ivec2 depthTexel(vec2 uv) {\n\t\t\tivec2 size = textureSize(tDepth, 0);\n\t\t\treturn clamp(ivec2(uv * vec2(size) - 0.25), ivec2(0), size - 1);\n\t\t}\n\n\t\tfloat getDepth(const vec2 uv) {',
+    'getDepth',
+  );
+  out = replaceOnce(out, 'return textureLod(tDepth, uv.xy, 0.0).r;', 'return texelFetch(tDepth, depthTexel(uv), 0).r;', 'getDepth body');
+  return replaceOnce(out, 'ivec2 p = ivec2(uv * size);', 'ivec2 p = depthTexel(uv);', 'ivec2 p in computeNormalFromDepth');
+}
+
 /** AO samples per pixel: fewer than three's default of 16, since the denoise pass smooths it anyway. */
 const AO_SAMPLES = 12;
 
@@ -297,6 +325,10 @@ export class AoPass extends GTAOPass {
     // Read texel by texel, like the depth texel the AO apply pass checks it against, so a neighbour's
     // occlusion is not blended across a silhouette.
     this.gtaoMap.magFilter = this.gtaoMap.minFilter = THREE.NearestFilter;
+    for (const m of [this.gtaoMaterial, this.pdMaterial]) {
+      m.fragmentShader = patchDepthReads(m.fragmentShader);
+      m.needsUpdate = true;
+    }
   }
 
   override setSize(width: number, height: number): void {
