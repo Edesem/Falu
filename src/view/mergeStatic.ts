@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { isBakeable, vertexColoured } from './materials';
 
 type Candidate = { mesh: THREE.Mesh; rel: THREE.Matrix4 };
 
@@ -14,10 +15,16 @@ function isMergeable(o: THREE.Object3D): o is THREE.Mesh {
   return true;
 }
 
+/** The material the part is drawn with once merged: mat() materials share one white vertex-coloured stand-in. */
+function mergedMaterial(m: THREE.Mesh): THREE.Material {
+  const material = m.material as THREE.Material;
+  return isBakeable(material) ? vertexColoured(material) : material;
+}
+
 function groupKey(m: THREE.Mesh): string {
   const g = m.geometry;
   const attrs = Object.keys(g.attributes).sort().join(',');
-  return [(m.material as THREE.Material).uuid, m.castShadow, m.receiveShadow, g.index !== null, attrs].join('|');
+  return [mergedMaterial(m).uuid, m.castShadow, m.receiveShadow, g.index !== null, attrs].join('|');
 }
 
 /**
@@ -44,14 +51,29 @@ export function mergeStatic(root: THREE.Object3D): void {
   const parents = new Set<THREE.Object3D>();
   for (const list of groups.values()) {
     if (list.length < 2) continue;
-    const clones = list.map(({ mesh, rel }) => mesh.geometry.clone().applyMatrix4(rel));
+    const clones = list.map(({ mesh, rel }) => {
+      const clone = mesh.geometry.clone().applyMatrix4(rel);
+      const material = mesh.material as THREE.Material;
+      if (isBakeable(material)) {
+        // Colours are already in linear working space, which is what vertex colours hold.
+        const n = clone.getAttribute('position').count;
+        const colors = new Float32Array(n * 3);
+        for (let i = 0; i < n; i++) {
+          colors[i * 3] = material.color.r;
+          colors[i * 3 + 1] = material.color.g;
+          colors[i * 3 + 2] = material.color.b;
+        }
+        clone.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      }
+      return clone;
+    });
     const merged = mergeGeometries(clones, false);
     for (const c of clones) c.dispose();
     if (!merged) continue;
     merged.computeBoundingSphere();
     merged.computeBoundingBox();
     const first = list[0].mesh;
-    const out = new THREE.Mesh(merged, first.material);
+    const out = new THREE.Mesh(merged, mergedMaterial(first));
     out.castShadow = first.castShadow;
     out.receiveShadow = first.receiveShadow;
     out.userData.ownGeometry = true;

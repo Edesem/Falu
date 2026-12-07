@@ -1,5 +1,8 @@
+// @vitest-environment jsdom
+HTMLCanvasElement.prototype.getContext = (() => null) as never;
 import * as THREE from 'three';
 import { mergeStatic } from './mergeStatic';
+import { mat } from './materials';
 
 const boxGeo = () => new THREE.BoxGeometry(1, 1, 1);
 const meshes = (o: THREE.Object3D) => {
@@ -64,7 +67,7 @@ describe('mergeStatic', () => {
     mergeStatic(root);
     const ms = meshes(root);
     expect(ms).toHaveLength(4);
-    expect(new Set(ms.map((m) => `${m.material.uuid}|${m.castShadow}|${m.receiveShadow}`)).size).toBe(4);
+    expect(new Set(ms.map((m) => `${(m.material as THREE.Material).uuid}|${m.castShadow}|${m.receiveShadow}`)).size).toBe(4);
   });
 
   it('leaves instanced meshes, sprites and custom depth materials in place', () => {
@@ -153,5 +156,55 @@ describe('mergeStatic', () => {
     expect(root.children).toContain(kept);
     expect(kept.children).toContain(inst);
     expect(root.children).toHaveLength(2); // kept + merged mesh
+  });
+});
+
+describe('mergeStatic colour baking', () => {
+  // Textures need a canvas; mat() with no map never asks for one.
+  it('merges mat() materials of different colours into one vertex-coloured mesh', () => {
+    const root = new THREE.Group();
+    add(root, boxGeo(), mat('#ff0000'));
+    add(root, boxGeo(), mat('#0000ff'), 1, 0, 0);
+    mergeStatic(root);
+    const ms = meshes(root);
+    expect(ms).toHaveLength(1);
+    expect((ms[0].material as THREE.MeshStandardMaterial).vertexColors).toBe(true);
+    const color = ms[0].geometry.getAttribute('color');
+    expect(color.itemSize).toBe(3);
+    expect(color.count).toBe(48);
+    const red = new THREE.Color('#ff0000');
+    const blue = new THREE.Color('#0000ff');
+    expect([color.getX(0), color.getY(0), color.getZ(0)]).toEqual([red.r, red.g, red.b].map(Math.fround));
+    expect([color.getX(24), color.getY(24), color.getZ(24)]).toEqual([blue.r, blue.g, blue.b].map(Math.fround));
+  });
+
+  it('never bakes hand-made materials', () => {
+    const root = new THREE.Group();
+    const glass = new THREE.MeshStandardMaterial({ color: '#2c3a4a' });
+    add(root, boxGeo(), glass);
+    add(root, boxGeo(), glass, 1, 0, 0);
+    add(root, boxGeo(), mat('#ff0000'), 2, 0, 0);
+    add(root, boxGeo(), new THREE.MeshStandardMaterial({ color: '#ff0000' }), 3, 0, 0);
+    mergeStatic(root);
+    const glassMesh = meshes(root).find((m) => m.material === glass)!;
+    expect(glassMesh.geometry.getAttribute('color')).toBeUndefined();
+    expect(meshes(root)).toHaveLength(3);
+  });
+
+  it('does not merge materials that differ in roughness or side', () => {
+    const root = new THREE.Group();
+    add(root, boxGeo(), mat('#ff0000'));
+    add(root, boxGeo(), mat('#ff0000', { rough: 0.2 }), 1, 0, 0);
+    add(root, boxGeo(), mat('#ff0000', { side: THREE.DoubleSide }), 2, 0, 0);
+    mergeStatic(root);
+    expect(meshes(root)).toHaveLength(3);
+  });
+
+  it('does not merge a textured mat() with an untextured one', () => {
+    const root = new THREE.Group();
+    add(root, boxGeo(), mat('#ffffff', { map: 'plaster' }));
+    add(root, boxGeo(), mat('#ffffff'), 1, 0, 0);
+    mergeStatic(root);
+    expect(meshes(root)).toHaveLength(2);
   });
 });
