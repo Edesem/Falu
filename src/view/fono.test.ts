@@ -103,6 +103,10 @@ describe('lit windows of the fonó', () => {
     g.traverse((o) => {
       if ((o as THREE.Mesh).material === fonoGlass) glass.push(o);
     });
-    expect(glass.length).toBeGreaterThanOrEqual(4);
+    // Merging joins the panes into one mesh that keeps the shared glass material, so the glow still lights every window.
+    expect(glass.length).toBeGreaterThanOrEqual(1);
+    const pane = new THREE.BoxGeometry(0.075, 0.095, 0.014).getAttribute('position').count;
+    const verts = glass.reduce((n, o) => n + (o as THREE.Mesh).geometry.getAttribute('position').count, 0);
+    expect(verts).toBeGreaterThanOrEqual(4 * pane);
   });
 });
