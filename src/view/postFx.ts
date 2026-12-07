@@ -247,26 +247,25 @@ export interface LookScene {
 export function applyLook(t: LookTargets, p: LookParams, s: LookScene): void {
   // The renderer refreshes these only while drawing; the camera may have moved since.
   s.camera.updateMatrixWorld();
-  const h = t.final.uniforms;
-  h.cameraNear.value = s.camera.near;
-  h.cameraFar.value = s.camera.far;
-  (h.projInv.value as THREE.Matrix4).copy(s.camera.projectionMatrixInverse);
-  (h.sunView.value as THREE.Vector3).set(...s.sunDir).transformDirection(s.camera.matrixWorldInverse);
+  const u = t.final.uniforms;
+  u.cameraNear.value = s.camera.near;
+  u.cameraFar.value = s.camera.far;
+  (u.projInv.value as THREE.Matrix4).copy(s.camera.projectionMatrixInverse);
+  (u.sunView.value as THREE.Vector3).set(...s.sunDir).transformDirection(s.camera.matrixWorldInverse);
   const sun = sunOnScreen(s.camera, s.sunDir);
-  (h.sunUv.value as THREE.Vector2).set(sun.x, sun.y);
-  h.sunWeight.value = sun.weight;
-  (h.sunColor.value as THREE.Color).set(s.sunColor);
-  (h.hazeColor.value as THREE.Color).set(s.hazeColor);
-  h.density.value = p.haze.density;
-  h.sunGlow.value = p.haze.sunGlow;
-  h.rays.value = p.haze.rays;
+  (u.sunUv.value as THREE.Vector2).set(sun.x, sun.y);
+  u.sunWeight.value = sun.weight;
+  (u.sunColor.value as THREE.Color).set(s.sunColor);
+  (u.hazeColor.value as THREE.Color).set(s.hazeColor);
+  u.density.value = p.haze.density;
+  u.sunGlow.value = p.haze.sunGlow;
+  u.rays.value = p.haze.rays;
 
-  const g = h;
-  (g.highlight.value as THREE.Vector3).set(...p.grade.highlight);
-  (g.shadow.value as THREE.Vector3).set(...p.grade.shadow);
-  g.saturation.value = p.grade.saturation;
-  g.contrast.value = p.grade.contrast;
-  g.vignette.value = p.grade.vignette;
+  (u.highlight.value as THREE.Vector3).set(...p.grade.highlight);
+  (u.shadow.value as THREE.Vector3).set(...p.grade.shadow);
+  u.saturation.value = p.grade.saturation;
+  u.contrast.value = p.grade.contrast;
+  u.vignette.value = p.grade.vignette;
 
   t.bloom.strength = p.bloom.strength;
   t.bloom.radius = p.bloom.radius;
