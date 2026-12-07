@@ -526,6 +526,8 @@ export function buildSurroundings(map: GameMap): {
   hills: THREE.Mesh;
   mountains: THREE.Mesh;
   recolor: (season: Season) => void;
+  /** The baked hill colours and the world rectangle they cover. */
+  hillColors: { texture: THREE.DataTexture; origin: [number, number]; size: [number, number] };
 } {
   const { width, height } = map;
   const pad = 60;
@@ -563,7 +565,6 @@ export function buildSurroundings(map: GameMap): {
   };
   const hills = new THREE.Mesh(geo, material);
   hills.receiveShadow = true;
-  hills.userData.colorMap = { texture: colorMap, origin, size };
 
   // Far ridges: a ring of jagged peaks.
   const ring = new THREE.CylinderGeometry(115, 115, 1, 240, 24, true);
@@ -614,7 +615,7 @@ export function buildSurroundings(map: GameMap): {
     }
     ring.attributes.color.needsUpdate = true;
   };
-  return { hills, mountains, recolor };
+  return { hills, mountains, recolor, hillColors: { texture: colorMap, origin, size } };
 }
 
 /** A vertical sky gradient for the scene background. */

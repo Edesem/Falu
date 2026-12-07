@@ -54,6 +54,57 @@ function surface(geo: THREE.BufferGeometry) {
   };
 }
 
+/**
+ * Edges used by one triangle only. Each is fine on the outer bounds, or when its open side lies in the hole
+ * under the playable ground and no triangle covers it; anything else is a crack. Edges used more than twice are problems too.
+ */
+function openEdgeProblems(geo: THREE.BufferGeometry, m: GameMap): { open: number; problems: string[] } {
+  const p = geo.attributes.position as THREE.BufferAttribute;
+  const idx = geo.index!.array;
+  const at = surface(geo);
+  const N = p.count;
+  const edges = new Map<number, { n: number; third: number }>();
+  for (let t = 0; t < idx.length; t += 3)
+    for (let k = 0; k < 3; k++) {
+      const [a, b, c] = [idx[t + k], idx[t + ((k + 1) % 3)], idx[t + ((k + 2) % 3)]];
+      const key = Math.min(a, b) * N + Math.max(a, b);
+      const e = edges.get(key) ?? { n: 0, third: c };
+      e.n++;
+      e.third = c;
+      edges.set(key, e);
+    }
+  const problems: string[] = [];
+  let open = 0;
+  const near = (u: number, v: number) => Math.abs(u - v) < 1e-4;
+  for (const [key, { n, third }] of edges) {
+    const a = Math.floor(key / N);
+    const b = key % N;
+    const [ax, az, bx, bz] = [p.getX(a), p.getZ(a), p.getX(b), p.getZ(b)];
+    const label = `edge (${ax.toFixed(2)},${az.toFixed(2)})-(${bx.toFixed(2)},${bz.toFixed(2)})`;
+    if (n > 2) problems.push(`${label} used ${n} times`);
+    if (n !== 1) continue;
+    open++;
+    const onBounds = [
+      [ax, bx, -PAD],
+      [ax, bx, m.width + PAD],
+      [az, bz, -PAD],
+      [az, bz, m.height + PAD],
+    ].some(([u, v, line]) => near(u, line) && near(v, line));
+    if (onBounds) continue;
+    // A point just across the edge, away from the triangle that owns it.
+    const mx = (ax + bx) / 2;
+    const mz = (az + bz) / 2;
+    const len = Math.hypot(bx - ax, bz - az);
+    let nx = -(bz - az) / len;
+    let nz = (bx - ax) / len;
+    if (nx * (p.getX(third) - mx) + nz * (p.getZ(third) - mz) > 0) [nx, nz] = [-nx, -nz];
+    const [ox, oz] = [mx + nx * 0.01, mz + nz * 0.01];
+    const inHole = ox > 1 && ox < m.width - 1 && oz > 1 && oz < m.height - 1;
+    if (!inHole || at(ox, oz) !== null) problems.push(label);
+  }
+  return { open, problems };
+}
+
 describe('the hills mesh', () => {
   it('uses at most a third of the triangles the old uniform grid did', () => {
     for (const m of [maps[0], hilliest]) {
@@ -106,38 +157,40 @@ describe('the hills mesh', () => {
     }
   }, 60000);
 
-  it('leaves no cracks: each edge is shared by two triangles unless it lies on the bounds or the hole border', () => {
+  it('leaves no cracks: every open edge runs along the bounds or has the hole, not mesh, on its open side', () => {
     for (const m of [maps[0], hilliest]) {
-      const geo = build(m);
-      const p = geo.attributes.position as THREE.BufferAttribute;
-      const idx = geo.index!.array;
-      const counts = new Map<number, number>();
-      const N = p.count;
-      for (let t = 0; t < idx.length; t += 3)
-        for (let k = 0; k < 3; k++) {
-          const a = idx[t + k];
-          const b = idx[t + ((k + 1) % 3)];
-          const key = Math.min(a, b) * N + Math.max(a, b);
-          counts.set(key, (counts.get(key) ?? 0) + 1);
-        }
-      let open = 0;
-      for (const [key, n] of counts) {
-        expect(n).toBeLessThanOrEqual(2);
-        if (n === 2) continue;
-        open++;
-        const a = Math.floor(key / N);
-        const b = key % N;
-        const [ax, az, bx, bz] = [p.getX(a), p.getZ(a), p.getX(b), p.getZ(b)];
-        const onBounds =
-          (ax === bx && Math.abs(Math.abs(ax - (m.width / 2)) - (m.width / 2 + PAD)) < 1e-4) ||
-          (az === bz && Math.abs(Math.abs(az - (m.height / 2)) - (m.height / 2 + PAD)) < 1e-4);
-        const mx = (ax + bx) / 2;
-        const mz = (az + bz) / 2;
-        const onHole = mx >= 1 - 1e-4 && mx <= m.width - 1 + 1e-4 && mz >= 1 - 1e-4 && mz <= m.height - 1 + 1e-4;
-        expect(onBounds || onHole).toBe(true);
-      }
+      const { open, problems } = openEdgeProblems(build(m), m);
       expect(open).toBeGreaterThan(0);
+      expect(problems).toEqual([]);
     }
+  });
+
+  it('catches a missing triangle and an unwelded vertex', () => {
+    const m = maps[0];
+    const geo = build(m);
+    const at = surface(geo);
+    const idx = geo.index!.array as Uint32Array;
+    const p = geo.attributes.position as THREE.BufferAttribute;
+    // A triangle far from the map, found by its centroid.
+    let t = 0;
+    for (; t < idx.length; t += 3) {
+      const cx = ([0, 1, 2].reduce((sum, k) => sum + p.getX(idx[t + k]), 0)) / 3;
+      const cz = ([0, 1, 2].reduce((sum, k) => sum + p.getZ(idx[t + k]), 0)) / 3;
+      if (cx < -20 && cz < -20) break;
+    }
+    expect(at(-30, -30)).not.toBeNull();
+    const dropped = build(m);
+    dropped.setIndex(Array.from(idx.slice(0, t)).concat(Array.from(idx.slice(t + 3))));
+    expect(openEdgeProblems(dropped, m).problems.length).toBeGreaterThan(0);
+    // Give one triangle its own copy of a vertex: the seam it shared with its neighbours opens.
+    const welded = build(m);
+    const wp = welded.attributes.position as THREE.BufferAttribute;
+    const copy = wp.count;
+    welded.setAttribute('position', new THREE.BufferAttribute(new Float32Array([...wp.array, wp.getX(idx[t]), wp.getY(idx[t]), wp.getZ(idx[t])]), 3));
+    const split = Array.from(idx);
+    split[t] = copy;
+    welded.setIndex(split);
+    expect(openEdgeProblems(welded, m).problems.length).toBeGreaterThan(0);
   });
 
   it('lies under the playable ground inside the map, as far as the full lattice itself does', () => {
@@ -169,12 +222,7 @@ describe('the hills mesh', () => {
 
 describe('the hills colour map', () => {
   const m = maps[0];
-  const { hills, recolor } = buildSurroundings(m);
-  const info = hills.userData.colorMap as {
-    texture: THREE.DataTexture;
-    origin: [number, number];
-    size: [number, number];
-  };
+  const { hills, recolor, hillColors: info } = buildSurroundings(m);
 
   it('holds hillColor at the texel centres, per season', () => {
     const { width: tw, height: th, data } = info.texture.image as { width: number; height: number; data: Uint8Array };
