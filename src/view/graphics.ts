@@ -1,9 +1,15 @@
 import type { KeyValueStorage } from '../sim/store';
 
 /** Player's graphics choices, kept in the browser like the audio settings. */
+export type ResolutionMode = 'auto' | 'sharp' | 'fast';
+
+const RESOLUTION_MODES: readonly ResolutionMode[] = ['auto', 'sharp', 'fast'];
+
 export interface GraphicsSettings {
   /** Ambient occlusion, bloom, sun haze and the colour grade. Off renders the scene directly, for slower machines. */
   effects: boolean;
+  /** Render sharpness: auto lowers it when the frame rate drops, sharp is full screen resolution, fast is standard resolution. */
+  resolution: ResolutionMode;
 }
 
 const SETTINGS_KEY = 'falu-graphics';
@@ -16,11 +22,14 @@ function browserStorage(): KeyValueStorage | null {
 export function loadGraphicsSettings(storage: KeyValueStorage | null = browserStorage()): GraphicsSettings {
   try {
     const saved = JSON.parse(storage?.getItem(SETTINGS_KEY) ?? 'null');
-    if (saved && typeof saved === 'object') return { effects: saved.effects !== false };
+    if (saved && typeof saved === 'object') {
+      const resolution = RESOLUTION_MODES.includes(saved.resolution) ? saved.resolution : 'auto';
+      return { effects: saved.effects !== false, resolution };
+    }
   } catch {
     // Unreadable settings: use the defaults.
   }
-  return { effects: true };
+  return { effects: true, resolution: 'auto' };
 }
 
 /** The current graphics settings, saved on change; React reads them with useSyncExternalStore. */

@@ -27,6 +27,7 @@ import { lookParams } from './postLook';
 import { installShadeTint } from './shadeTint';
 import { installRimLight, rimStrength, setRimLight } from './rimLight';
 import { graphics } from './graphics';
+import { AdaptiveResolution, pixelRatioCap } from './resolution';
 import { hasSwayingCasters, ShadowSchedule, shadowsOnDemand } from './shadowSchedule';
 import { makeMoon } from './moon';
 import { buildSurroundings, groundSignature, LOOKS, paintGround, skyTexture } from './ground';
@@ -155,7 +156,9 @@ export function VillageView() {
     const mount = mountRef.current!;
     const store = game;
     const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
+    let deviceRatio = window.devicePixelRatio;
+    const adaptive = new AdaptiveResolution({ cap: pixelRatioCap(deviceRatio, graphics.settings) });
+    renderer.setPixelRatio(adaptive.ratio);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;
     renderer.shadowMap.enabled = true;
@@ -520,7 +523,26 @@ export function VillageView() {
     }
     refresh();
     const unsub = store.subscribe(refresh);
-    const unsubGraphics = graphics.subscribe(() => shadowKey++);
+    /** Switches the render scale; resize() resizes the renderer and the post-processing targets to match. */
+    function applyPixelRatio(r: number) {
+      if (r !== renderer.getPixelRatio()) {
+        renderer.setPixelRatio(r);
+        resize();
+      }
+    }
+    const isAdaptive = () => graphics.settings.effects && graphics.settings.resolution === 'auto';
+    let wasAdaptive = isAdaptive();
+    function refreshCap() {
+      adaptive.setCap(pixelRatioCap(deviceRatio, graphics.settings));
+      // Leaving or entering adaptive mode starts again from the cap, even when the cap itself did not change.
+      if (!isAdaptive() || !wasAdaptive) adaptive.restore();
+      wasAdaptive = isAdaptive();
+      applyPixelRatio(adaptive.ratio);
+    }
+    const unsubGraphics = graphics.subscribe(() => {
+      shadowKey++;
+      refreshCap();
+    });
 
     function resize() {
       const w = mount.clientWidth;
@@ -530,7 +552,30 @@ export function VillageView() {
       camera.aspect = w / Math.max(1, h);
       camera.updateProjectionMatrix();
     }
-    const ro = new ResizeObserver(resize);
+    /** Picks up a new screen pixel density (window moved to another monitor), then resizes. */
+    function checkDeviceRatio() {
+      if (window.devicePixelRatio !== deviceRatio) {
+        deviceRatio = window.devicePixelRatio;
+        refreshCap();
+      }
+      resize();
+    }
+    const ro = new ResizeObserver(checkDeviceRatio);
+    // The CSS size can stay the same when the density changes, so also watch the density itself, re-armed each time.
+    let densityQuery: MediaQueryList | null = null;
+    const onDensityChange = () => {
+      watchDensity();
+      checkDeviceRatio();
+    };
+    function watchDensity() {
+      densityQuery?.removeEventListener('change', onDensityChange);
+      densityQuery = window.matchMedia?.(`(resolution: ${window.devicePixelRatio}dppx)`) ?? null;
+      densityQuery?.addEventListener('change', onDensityChange);
+    }
+    watchDensity();
+    // A hidden tab pauses frames; the first one back is not a measure of load.
+    const onVisibility = () => adaptive.reset();
+    document.addEventListener('visibilitychange', onVisibility);
     ro.observe(mount);
     resize();
 
@@ -830,6 +875,10 @@ export function VillageView() {
       pond.animate(t);
       // Held pan keys: speed grows with zoom so the view moves at the same pace on screen.
       const dt = Math.min(0.1, t - lastFrame);
+      if (isAdaptive()) {
+        const next = adaptive.frame((t - lastFrame) * 1000);
+        if (next !== null) applyPixelRatio(next);
+      }
       lastFrame = t;
       const pressed = heldKeys.pressed();
       if (pressed.size) {
@@ -868,6 +917,8 @@ export function VillageView() {
       for (const g of villagerMeshes.values()) disposePerson(g);
       villagerMeshes.clear();
       ro.disconnect();
+      densityQuery?.removeEventListener('change', onDensityChange);
+      document.removeEventListener('visibilitychange', onVisibility);
       renderer.domElement.removeEventListener('wheel', onWheel, { capture: true });
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('keydown', onKey);
