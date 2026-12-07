@@ -7,7 +7,7 @@ import { FullScreenQuad, Pass } from 'three/examples/jsm/postprocessing/Pass.js'
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { CopyShader } from 'three/examples/jsm/shaders/CopyShader.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { NO_AO_LAYER, OVERLAY_LAYER } from './aoLayer';
+import { OVERLAY_LAYER } from './aoLayer';
 import type { LookParams } from './postLook';
 import { sunOnScreen } from './postLook';
 
@@ -60,7 +60,8 @@ void main() {
   vec4 c = texture2D(tDiffuse, vUv);
   float depth = texture2D(tDepth, vUv).r;
   float sky = step(0.9999, depth);
-  // The occlusion map is half size. Blend the four nearest texels, each by how closely the depth it saw matches
+  // The occlusion map is half size, and tAoDepth is the full-size scene depth (nearest-filtered), read at the
+  // map's texel centres: the depth of a full-size pixel inside each texel. Blend the four nearest texels, each by how closely the depth it saw matches
   // this pixel's (relative to the distance, so near and far are judged alike): at a silhouette (a roof edge
   // against the sky, a person against the far meadow) only the texels on this pixel's own surface count.
   float zFull = -perspectiveDepthToViewZ(depth, cameraNear, cameraFar);
@@ -266,13 +267,29 @@ const AO_SAMPLES = 12;
  * Ground-truth ambient occlusion at half resolution. It only computes the occlusion map (gtaoMap); the AO apply
  * pass (AoShader) multiplies it into the frame before bloom, upsampling by depth. Blending it here would mean
  * drawing into the multisampled scene target again after it has been resolved, which some browsers invalidate.
+ *
+ * It draws no geometry of its own. It reads the scene pass's resolved depth texture (full size, so the half-size
+ * occlusion map samples it at every second pixel) and reconstructs the normals from that depth, so the world is
+ * drawn twice a frame (shadow map, main view) rather than three times. What occludes is therefore whatever writes
+ * depth in the scene pass: the sky, stars and the moon write none, and the overlays are drawn after this pass.
  * Being a full-frame multiply, it also shades direct light and lit windows (and so their bloom a little), and pixels
  * that no half-size texel saw (thin posts) take the nearest texel's. Both are slight at the subtle strengths in
  * looks.ts, and lookParams eases it off at night.
  */
 export class AoPass extends GTAOPass {
-  constructor(scene: THREE.Scene, camera: THREE.Camera) {
-    super(scene, camera, 1, 1);
+  /**
+   * @param depth holds the depth texture of the target the scene pass drew into this frame; the composer
+   *   alternates two targets, so it changes between frames.
+   * @param initialDepth one of those depth textures. Handing it to three's constructor means no normal+depth
+   *   target is ever made.
+   */
+  constructor(
+    scene: THREE.Scene,
+    camera: THREE.Camera,
+    private readonly depth: { value: THREE.Texture | null },
+    initialDepth: THREE.DepthTexture,
+  ) {
+    super(scene, camera, 1, 1, { depthTexture: initialDepth });
     this.needsSwap = false;
     // Only compute the AO here; the AO apply pass multiplies it into the frame.
     this.output = GTAOPass.OUTPUT.Off;
@@ -280,11 +297,6 @@ export class AoPass extends GTAOPass {
     // Read texel by texel, like the depth texel the AO apply pass checks it against, so a neighbour's
     // occlusion is not blended across a silhouette.
     this.gtaoMap.magFilter = this.gtaoMap.minFilter = THREE.NearestFilter;
-    // three's GTAOPass walks the whole scene every frame to hide points and lines; here they sit on the
-    // excluded layers instead (stars, snow, overlay outlines), so skip the walk.
-    Object.assign(this, { _overrideVisibility: () => {}, _restoreVisibility: () => {} });
-    // Roofs, boards and the boat are double-sided: they occlude from behind too.
-    this.normalMaterial.side = THREE.DoubleSide;
   }
 
   override setSize(width: number, height: number): void {
@@ -292,23 +304,16 @@ export class AoPass extends GTAOPass {
   }
 
   override render(renderer: THREE.WebGLRenderer, writeBuffer: THREE.WebGLRenderTarget, readBuffer: THREE.WebGLRenderTarget, deltaTime: number, maskActive: boolean): void {
-    // The scene pass has already drawn this frame's shadow maps; the normal pass must not draw them again.
-    const shadows = renderer.shadowMap.autoUpdate;
-    renderer.shadowMap.autoUpdate = false;
-    // Leave out what must not occlude, and the overlays (see aoLayer.ts).
-    const layers = this.camera.layers.mask;
-    this.camera.layers.disable(NO_AO_LAYER);
-    this.camera.layers.disable(OVERLAY_LAYER);
-    // The scene pass already brought every matrix up to date this frame.
-    const matrices = this.scene.matrixWorldAutoUpdate;
-    this.scene.matrixWorldAutoUpdate = false;
-    try {
-      super.render(renderer, writeBuffer, readBuffer, deltaTime, maskActive);
-    } finally {
-      this.scene.matrixWorldAutoUpdate = matrices;
-      this.camera.layers.mask = layers;
-      renderer.shadowMap.autoUpdate = shadows;
+    const d = this.depth.value;
+    if (d && d !== this.depthTexture) {
+      // Not setGBuffer: it flags the materials for recompiling, and this happens every frame as the composer
+      // alternates its targets. The shaders only differ by this uniform.
+      this.depthTexture = d as THREE.DepthTexture;
+      this.gtaoMaterial.uniforms.tDepth.value = d;
+      this.pdMaterial.uniforms.tDepth.value = d;
+      this.depthRenderMaterial.uniforms.tDepth.value = d;
     }
+    super.render(renderer, writeBuffer, readBuffer, deltaTime, maskActive);
   }
 
   override dispose(): void {
@@ -380,7 +385,7 @@ export class OverlayPass extends Pass {
 class DepthShaderPass extends ShaderPass {
   constructor(
     shader: { uniforms: Uniforms; vertexShader: string; fragmentShader: string },
-    private readonly depth: { value: THREE.Texture | null },
+    protected readonly depth: { value: THREE.Texture | null },
   ) {
     super(shader);
   }
@@ -410,6 +415,9 @@ export class AoApplyPass extends DepthShaderPass {
   }
 
   override render(renderer: THREE.WebGLRenderer, writeBuffer: THREE.WebGLRenderTarget, readBuffer: THREE.WebGLRenderTarget, deltaTime: number, maskActive: boolean) {
+    // The occlusion was computed from this same full-size depth; sampled at the half-size texel centres it is the
+    // depth of a full-size pixel inside each texel, which is what the shader compares each pixel's own depth to.
+    this.uniforms.tAoDepth.value = this.depth.value;
     super.render(renderer, writeBuffer, readBuffer, deltaTime, maskActive);
     (this.copy.material as THREE.ShaderMaterial).uniforms.tDiffuse.value = writeBuffer.texture;
     // No clear: it would wipe the scene depth the haze pass reads from this target.
@@ -450,14 +458,14 @@ export class PostFx {
   constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera) {
     // Multisampled HDR target with a depth texture: antialiasing survives, and the haze can read depth.
     const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: sceneSamples(typeof navigator === 'undefined' ? '' : navigator.userAgent) });
-    target.depthTexture = new THREE.DepthTexture(1, 1);
+    const depthTexture = new THREE.DepthTexture(1, 1);
+    target.depthTexture = depthTexture;
     this.composer = new EffectComposer(renderer, target);
     const scenePass = new ScenePass(scene, camera);
-    this.ao = new AoPass(scene, camera);
+    this.ao = new AoPass(scene, camera, scenePass.depth, depthTexture);
     this.aoApply = new AoApplyPass(scenePass.depth);
-    // The occlusion map and its depth keep their texture objects across resizes, so they are handed over once.
+    // The occlusion map keeps its texture object across resizes, so it is handed over once.
     this.aoApply.uniforms.tAo.value = this.ao.gtaoMap;
-    this.aoApply.uniforms.tAoDepth.value = this.ao.depthTexture;
     this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.3, 0.6, 0.9);
     this.haze = new DepthShaderPass(HazeShader, scenePass.depth);
     this.grade = new ShaderPass(GradeShader);
