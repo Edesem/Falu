@@ -7,6 +7,7 @@ import { aabbOfObb, distanceToPolygon, pointInObb } from '../sim/geom';
 import { hillColor, meadowColor, mix, rgb, weightAtDistance, type RGB } from './groundColor';
 import { dirtyRect, type Feature } from './dirtyRect';
 import { densityAt, forestDensity } from './forestDensity';
+import { buildHillGeometry } from './hillMesh';
 import { groundFeatures } from './groundFeatures';
 import { fbm, hash2, noise2 } from './noise';
 import { createKeyedMemo, createScratch, fillRect, treeSignature } from './paintCache';
@@ -514,6 +515,12 @@ function grainTexture(): { texture: THREE.CanvasTexture; mean: number } {
   return { texture, mean: mean || 1 };
 }
 
+/** Height of the hills' surface: the land, kept just under the playable ground inside the map. */
+export function hillHeight(map: GameMap, x: number, z: number): number {
+  const inside = x > 0 && z > 0 && x < map.width && z < map.height;
+  return terrainHeight(map, x, z) - (inside ? 0.05 : 0);
+}
+
 /** The hills ringing the village, as high as the map's seed made them, and the far Carpathian ridges. */
 export function buildSurroundings(map: GameMap): {
   hills: THREE.Mesh;
@@ -522,26 +529,41 @@ export function buildSurroundings(map: GameMap): {
 } {
   const { width, height } = map;
   const pad = 60;
-  const geo = new THREE.PlaneGeometry(width + pad * 2, height + pad * 2, 300, 280);
-  geo.rotateX(-Math.PI / 2);
-  geo.translate(width / 2, 0, height / 2);
-  const pos = geo.attributes.position as THREE.BufferAttribute;
-  const uv = geo.attributes.uv as THREE.BufferAttribute;
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const z = pos.getZ(i);
-    // Inside the map the playable ground covers it: keep it just underneath.
-    const inside = x > 0 && z > 0 && x < width && z < height;
-    pos.setY(i, terrainHeight(map, x, z) - (inside ? 0.05 : 0));
-    // World-space UVs: the grain texture repeats every two units.
-    uv.setXY(i, pos.getX(i) / 2, pos.getZ(i) / 2);
-  }
-  geo.computeVertexNormals();
-  const colors = new Float32Array(pos.count * 3);
-  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  const { geometry: geo, lattice } = buildHillGeometry(
+    (x, z) => hillHeight(map, x, z),
+    { minX: -pad, minZ: -pad, maxX: width + pad, maxZ: height + pad },
+    { minX: 0, minZ: 0, maxX: width, maxZ: height },
+  );
+  // The colour lives in a texture with a texel on every lattice point, so a coarse mesh keeps the old detail.
+  const texW = lattice.nx + 1;
+  const texH = lattice.nz + 1;
+  const colorData = new Uint8Array(texW * texH * 4);
+  const colorMap = new THREE.DataTexture(colorData, texW, texH, THREE.RGBAFormat, THREE.UnsignedByteType);
+  colorMap.colorSpace = THREE.SRGBColorSpace;
+  colorMap.magFilter = THREE.LinearFilter;
+  colorMap.minFilter = THREE.LinearMipmapLinearFilter;
+  colorMap.generateMipmaps = true;
+  colorMap.wrapS = colorMap.wrapT = THREE.ClampToEdgeWrapping;
+  const origin: [number, number] = [lattice.x0 - lattice.dx / 2, lattice.z0 - lattice.dz / 2];
+  const size: [number, number] = [texW * lattice.dx, texH * lattice.dz];
   const detail = grainTexture();
-  const hills = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, map: detail.texture }));
+  const material = new THREE.MeshStandardMaterial({ roughness: 1, map: detail.texture });
+  // Divide out the grain's average so the hills keep the meadow's colour on average.
+  material.color.setScalar(1 / detail.mean);
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.hillColors = { value: colorMap };
+    shader.uniforms.hillOrigin = { value: new THREE.Vector2(...origin) };
+    shader.uniforms.hillSize = { value: new THREE.Vector2(...size) };
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vHillXZ;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvHillXZ = position.xz;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vHillXZ;\nuniform sampler2D hillColors;\nuniform vec2 hillOrigin;\nuniform vec2 hillSize;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= texture2D(hillColors, (vHillXZ - hillOrigin) / hillSize).rgb;');
+  };
+  const hills = new THREE.Mesh(geo, material);
   hills.receiveShadow = true;
+  hills.userData.colorMap = { texture: colorMap, origin, size };
 
   // Far ridges: a ring of jagged peaks.
   const ring = new THREE.CylinderGeometry(115, 115, 1, 240, 24, true);
@@ -562,16 +584,17 @@ export function buildSurroundings(map: GameMap): {
 
   const recolor = (season: Season) => {
     const look = LOOKS[season];
+    for (let j = 0; j < texH; j++)
+      for (let i = 0; i < texW; i++) {
+        const [r, g, b] = hillColor(lattice.x0 + i * lattice.dx, lattice.z0 + j * lattice.dz, lattice.height(i, j), season, width, height);
+        const o = (j * texW + i) * 4;
+        colorData[o] = Math.round(r * 255);
+        colorData[o + 1] = Math.round(g * 255);
+        colorData[o + 2] = Math.round(b * 255);
+        colorData[o + 3] = 255;
+      }
+    colorMap.needsUpdate = true;
     const c = new THREE.Color();
-    for (let i = 0; i < pos.count; i++) {
-      const [r, g, b] = hillColor(pos.getX(i), pos.getZ(i), pos.getY(i), season, width, height);
-      // Divide out the grain's average so the hills keep the meadow's colour on average.
-      c.setRGB(r, g, b, THREE.SRGBColorSpace).multiplyScalar(1 / detail.mean);
-      colors[i * 3] = c.r;
-      colors[i * 3 + 1] = c.g;
-      colors[i * 3 + 2] = c.b;
-    }
-    geo.attributes.color.needsUpdate = true;
     const rock = new THREE.Color(look.mountains);
     const snow = new THREE.Color(season === 'winter' ? '#f4f7fa' : '#e8eef4');
     // Forest clothes the lower slopes, a little bluer with distance; bare rock and snow above.
