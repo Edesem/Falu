@@ -10,6 +10,7 @@ import { densityAt, forestDensity } from './forestDensity';
 import { buildHillGeometry } from './hillMesh';
 import { groundFeatures } from './groundFeatures';
 import { fbm, hash2, noise2 } from './noise';
+import { freeze } from './staticMatrix';
 import { createKeyedMemo, createScratch, fillRect, treeSignature } from './paintCache';
 import { coverage, splatPaths } from './pathSplat';
 import { pathSamples } from '../sim/paths';
@@ -615,6 +616,8 @@ export function buildSurroundings(map: GameMap): {
     }
     ring.attributes.color.needsUpdate = true;
   };
+  freeze(hills);
+  freeze(mountains);
   return { hills, mountains, recolor, hillColors: { texture: colorMap, origin, size } };
 }
 

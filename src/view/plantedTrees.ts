@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import balance from '../sim/balance.json';
 import type { GameNode } from '../sim/nodes';
 import { geo, mat } from './materials';
+import { freeze } from './staticMatrix';
 
 const GROW_DAYS = balance.nodes.plant.cuttableYears * 4 * balance.daysPerSeason;
 const STEPS = 6;
@@ -47,5 +48,5 @@ export function plantedModel(day: number, n: GameNode): THREE.Group {
   }
   trunk.castShadow = trunk.receiveShadow = true;
   g.position.set(n.x, 0, n.y);
-  return g;
+  return freeze(g);
 }

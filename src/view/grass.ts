@@ -7,6 +7,7 @@ import { terrainHeight } from '../sim/terrain';
 import { isOpenGround } from '../sim/world';
 import { hillColor, meadowColor } from './groundColor';
 import { geo } from './materials';
+import { freeze } from './staticMatrix';
 import { LOOKS } from './looks';
 import { fbm, hash2 } from './noise';
 
@@ -106,7 +107,7 @@ export function buildGrass(s: GameState, season: Season): THREE.Group {
         spots.push([sx, sy, hash2(x + i, y - i, 3)]);
       }
     }
-  if (!spots.length) return group;
+  if (!spots.length) return freeze(group);
   const inst = new THREE.InstancedMesh(tuft(), grassMaterial(season), spots.length);
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
@@ -128,5 +129,5 @@ export function buildGrass(s: GameState, season: Season): THREE.Group {
   });
   inst.receiveShadow = true;
   group.add(inst);
-  return group;
+  return freeze(group);
 }

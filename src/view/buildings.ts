@@ -9,6 +9,7 @@ import { box, cyl, geo, mat, part } from './materials';
 import { houseVariety } from './houseVariety';
 import { hash2 } from './noise';
 import { mergeStatic } from './mergeStatic';
+import { freeze } from './staticMatrix';
 import { terrainHeight } from '../sim/terrain';
 
 const WOOD = '#6b4a2e';
@@ -469,7 +470,7 @@ export function buildingKey(b: Building, look: BuildingLook): string {
 export function buildingModel(s: GameState, b: Building, look: BuildingLook): THREE.Group {
   const g = buildingModelUnmerged(s, b, look);
   mergeStatic(g);
-  return g;
+  return freeze(g);
 }
 
 /** The building assembled part by part, before merging. */
@@ -514,7 +515,7 @@ export function plotFences(s: GameState): THREE.Group {
       segs.push({ x: a[0] + (b[0] - a[0]) * f, z: a[1] + (b[1] - a[1]) * f, len: len / n, angle: Math.atan2(b[1] - a[1], b[0] - a[0]) });
     }
   }
-  if (!segs.length) return g;
+  if (!segs.length) return freeze(g);
   const posts = new THREE.InstancedMesh(box(0.03, 0.2, 0.03), mat('#6b4a2e'), segs.length * 3);
   const rails = new THREE.InstancedMesh(box(1, 0.05, 0.02), mat('#8a6a42', { map: 'logs' }), segs.length * 2);
   const m = new THREE.Matrix4();
@@ -541,5 +542,5 @@ export function plotFences(s: GameState): THREE.Group {
   posts.castShadow = rails.castShadow = true;
   posts.receiveShadow = rails.receiveShadow = true;
   g.add(posts, rails);
-  return g;
+  return freeze(g);
 }

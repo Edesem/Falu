@@ -34,6 +34,7 @@ import { buildSurroundings, groundSignature, LOOKS, paintGround, skyTexture } fr
 import { hash2 } from './noise';
 import { buildGrass } from './grass';
 import { buildPond, buildRocks, buildTrees } from './nature';
+import { freeze } from './staticMatrix';
 import { buildGroundMesh, groundPointAt, seat, updateGroundHeights } from './terrain';
 import { terrainHeight } from '../sim/terrain';
 import { pick, type Picked } from './picking';
@@ -294,9 +295,10 @@ export function VillageView() {
     const birds = new Birds(look0.x, look0.z);
     scene.add(ground, surroundings.hills, surroundings.mountains, trees.group, buildRocks(store.state), pond.group, smoke.group, weather.points, birds.group);
 
-    const dynamic = new THREE.Group();
+    // The containers sit at the origin and never move; what they hold keeps its own flags.
+    const dynamic = freeze(new THREE.Group());
     dynamic.name = 'dynamic';
-    const people = new THREE.Group();
+    const people = freeze(new THREE.Group());
     people.name = 'people';
     let fences = new THREE.Group();
     let grass = new THREE.Group();
@@ -363,11 +365,11 @@ export function VillageView() {
     let season: Season | null = null;
     let groundSig = '';
     let badges: THREE.Sprite[] = [];
-    const stones = new THREE.Group();
+    const stones = freeze(new THREE.Group());
     stones.name = 'stones';
     scene.add(stones);
     const stoneMeshes = new Map<number, { key: string; obj: THREE.Object3D }>();
-    const bushes = new THREE.Group();
+    const bushes = freeze(new THREE.Group());
     bushes.name = 'bushes';
     scene.add(bushes);
     const bushMeshes = new Map<number, { key: string; obj: THREE.Object3D }>();

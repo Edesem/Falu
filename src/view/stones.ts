@@ -3,6 +3,7 @@ import balance from '../sim/balance.json';
 import type { GameNode } from '../sim/nodes';
 import { geo, mat } from './materials';
 import { hash2 } from './noise';
+import { freeze } from './staticMatrix';
 
 /** Visual size of a stone with `amount` left: boulders are big, and every stone shrinks as it is worked. */
 export function stoneScale(amount: number): number {
@@ -40,7 +41,7 @@ export function outcropModel(n: GameNode): THREE.Group {
     g.add(rock);
   });
   g.position.set(n.x, 0, n.y);
-  return g;
+  return freeze(g);
 }
 
 /** Changes whenever the outcrop should look different. */
@@ -63,5 +64,5 @@ export function stoneModel(n: GameNode): THREE.Group {
   rock.castShadow = rock.receiveShadow = true;
   g.add(rock);
   g.position.set(n.x, 0, n.y);
-  return g;
+  return freeze(g);
 }

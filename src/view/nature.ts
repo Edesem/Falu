@@ -8,6 +8,7 @@ import type { GameState } from '../sim/state';
 import { terrainHeight } from '../sim/terrain';
 import { bankPoint } from '../sim/world';
 import { mat } from './materials';
+import { freeze } from './staticMatrix';
 import { withRim } from './rimLight';
 import { waterMaterial } from './water';
 import { fbm, hash2, stream } from './noise';
@@ -236,7 +237,7 @@ export function buildTrees(s: GameState): {
     const spot = hit.instanceId === undefined ? undefined : spotsOf.get(hit.object)?.[hit.instanceId];
     return spot?.look === HIDDEN_LOOK ? undefined : spot?.nodeId;
   };
-  return { group, recolor, reseat, update, treeNodeAt };
+  return { group: freeze(group), recolor, reseat, update, treeNodeAt };
 }
 
 /** Rocks and bushes dotted around the hills and the forest edge. */
@@ -269,7 +270,7 @@ export function buildRocks(s: GameState): THREE.InstancedMesh {
     rocks.setMatrixAt(i, m);
   });
   rocks.castShadow = rocks.receiveShadow = true;
-  return rocks;
+  return freeze(rocks);
 }
 
 /**
@@ -386,6 +387,10 @@ export function buildPond(map: GameMap): {
   boat.castShadow = boat.receiveShadow = true;
   jetty.add(boat);
   group.add(jetty);
+  freeze(group);
+  // animate() moves these every frame.
+  pads.matrixAutoUpdate = true;
+  boat.matrixAutoUpdate = true;
 
   let frozen = false;
   const setSeason = (s: Season) => {

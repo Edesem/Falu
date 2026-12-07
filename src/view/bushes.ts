@@ -3,6 +3,7 @@ import balance from '../sim/balance.json';
 import { bearsBerries, type GameNode } from '../sim/nodes';
 import { geo, mat } from './materials';
 import { hash2 } from './noise';
+import { freeze } from './staticMatrix';
 
 const FULL = balance.nodes.bush.amount;
 
@@ -44,5 +45,5 @@ export function bushModel(n: GameNode, laden: boolean): THREE.Group {
     g.add(berries);
   }
   g.position.set(n.x, 0, n.y);
-  return g;
+  return freeze(g);
 }
