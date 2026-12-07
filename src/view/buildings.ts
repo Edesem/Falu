@@ -5,7 +5,7 @@ import { fenceEdges } from './fences';
 import type { Building } from '../sim/map';
 import type { GameState } from '../sim/state';
 import { field } from './crops';
-import { box, cyl, geo, mat, part } from './materials';
+import { box, cyl, geo, markShared, mat, part } from './materials';
 import { houseVariety } from './houseVariety';
 import { hash2 } from './noise';
 import { mergeStatic } from './mergeStatic';
@@ -84,9 +84,9 @@ function gableRoof(
 }
 
 /** The fonó's own glass, so its windows can glow on winter evenings while the houses' glow follows the night. */
-export const fonoGlass = new THREE.MeshStandardMaterial({ color: '#2c3a4a', roughness: 0.25, emissive: '#ffb04a', emissiveIntensity: 0 });
+export const fonoGlass = markShared(new THREE.MeshStandardMaterial({ color: '#2c3a4a', roughness: 0.25, emissive: '#ffb04a', emissiveIntensity: 0 }));
 /** Window glass of lived-in houses: it glows with lamplight after dark (the view sets the glow). */
-export const litGlass = new THREE.MeshStandardMaterial({ color: '#2c3a4a', roughness: 0.25, emissive: '#ffb04a', emissiveIntensity: 0 });
+export const litGlass = markShared(new THREE.MeshStandardMaterial({ color: '#2c3a4a', roughness: 0.25, emissive: '#ffb04a', emissiveIntensity: 0 }));
 
 function window(g: THREE.Object3D, shutters: string, x: number, y: number, z: number, rotY: number, lit: boolean | THREE.Material = false): void {
   const w = new THREE.Group();

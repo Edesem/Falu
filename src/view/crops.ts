@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Season } from '../sim/calendar';
 import type { Building } from '../sim/map';
-import { geo, mat, part } from './materials';
+import { geo, markShared, mat, part } from './materials';
 import { fbm, hash2, noise2 } from './noise';
 import { withRim } from './rimLight';
 
@@ -46,7 +46,7 @@ export function makeSwayMaterial(color: string, strength: number, vertexColors =
 export function swayMaterial(key: string, color: string, strength: number): THREE.MeshStandardMaterial {
   let m = swayMats.get(key) as THREE.MeshStandardMaterial | undefined;
   if (m) return m;
-  m = makeSwayMaterial(color, strength);
+  m = markShared(makeSwayMaterial(color, strength));
   swayMats.set(key, m);
   return m;
 }
@@ -58,6 +58,7 @@ export function swayDepthMaterial(strength: number): THREE.MeshDepthMaterial {
   if (m) return m;
   m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   patchSway(m, strength);
+  markShared(m);
   swayMats.set(key, m);
   return m;
 }

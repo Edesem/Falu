@@ -553,6 +553,8 @@ export function buildSurroundings(map: GameMap): {
   const material = new THREE.MeshStandardMaterial({ roughness: 1, map: detail.texture });
   // Divide out the grain's average so the hills keep the meadow's colour on average.
   material.color.setScalar(1 / detail.mean);
+  // The baked colours only live in a shader uniform, which a scan of the material's properties does not find.
+  material.userData.ownedTextures = [colorMap];
   material.onBeforeCompile = (shader) => {
     shader.uniforms.hillColors = { value: colorMap };
     shader.uniforms.hillOrigin = { value: new THREE.Vector2(...origin) };

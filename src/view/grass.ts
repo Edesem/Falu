@@ -6,7 +6,7 @@ import { makeSwayMaterial } from './crops';
 import { terrainHeight } from '../sim/terrain';
 import { isOpenGround } from '../sim/world';
 import { hillColor, meadowColor } from './groundColor';
-import { geo } from './materials';
+import { geo, markShared } from './materials';
 import { freeze } from './staticMatrix';
 import { LOOKS } from './looks';
 import { fbm, hash2 } from './noise';
@@ -76,7 +76,7 @@ export function grassMaterial(season: Season): THREE.MeshStandardMaterial {
   };
   const swayKey = mat.customProgramCacheKey.bind(mat);
   mat.customProgramCacheKey = () => `grass|${swayKey()}`;
-  m = mat;
+  m = markShared(mat);
   grassMats.set(season, m);
   return m;
 }
