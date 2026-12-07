@@ -27,6 +27,7 @@ import { lookParams } from './postLook';
 import { installShadeTint } from './shadeTint';
 import { installRimLight, rimStrength, setRimLight } from './rimLight';
 import { graphics } from './graphics';
+import { AdaptiveResolution, pixelRatioCap } from './resolution';
 import { hasSwayingCasters, ShadowSchedule, shadowsOnDemand } from './shadowSchedule';
 import { makeMoon } from './moon';
 import { buildSurroundings, groundSignature, LOOKS, paintGround, skyTexture } from './ground';
@@ -155,7 +156,9 @@ export function VillageView() {
     const mount = mountRef.current!;
     const store = game;
     const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
+    let deviceRatio = window.devicePixelRatio;
+    const adaptive = new AdaptiveResolution({ cap: pixelRatioCap(deviceRatio, graphics.settings) });
+    renderer.setPixelRatio(adaptive.ratio);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;
     renderer.shadowMap.enabled = true;
@@ -520,7 +523,21 @@ export function VillageView() {
     }
     refresh();
     const unsub = store.subscribe(refresh);
-    const unsubGraphics = graphics.subscribe(() => shadowKey++);
+    /** Switches the render scale; resize() resizes the renderer and the post-processing targets to match. */
+    function applyPixelRatio(r: number) {
+      if (r !== renderer.getPixelRatio()) {
+        renderer.setPixelRatio(r);
+        resize();
+      }
+    }
+    function refreshCap() {
+      adaptive.setCap(pixelRatioCap(deviceRatio, graphics.settings));
+      applyPixelRatio(adaptive.ratio);
+    }
+    const unsubGraphics = graphics.subscribe(() => {
+      shadowKey++;
+      refreshCap();
+    });
 
     function resize() {
       const w = mount.clientWidth;
@@ -530,7 +547,14 @@ export function VillageView() {
       camera.aspect = w / Math.max(1, h);
       camera.updateProjectionMatrix();
     }
-    const ro = new ResizeObserver(resize);
+    const ro = new ResizeObserver(() => {
+      // The window may have moved to a screen with another pixel density.
+      if (window.devicePixelRatio !== deviceRatio) {
+        deviceRatio = window.devicePixelRatio;
+        refreshCap();
+      }
+      resize();
+    });
     ro.observe(mount);
     resize();
 
@@ -830,6 +854,10 @@ export function VillageView() {
       pond.animate(t);
       // Held pan keys: speed grows with zoom so the view moves at the same pace on screen.
       const dt = Math.min(0.1, t - lastFrame);
+      if (graphics.settings.effects && graphics.settings.resolution === 'auto') {
+        const next = adaptive.frame((t - lastFrame) * 1000);
+        if (next !== null) applyPixelRatio(next);
+      }
       lastFrame = t;
       const pressed = heldKeys.pressed();
       if (pressed.size) {
