@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { daylight } from './daylight';
-import { AoApplyPass, AoPass, AoShader, patchDepthReads, applyLook, GradeShader, sceneSamples, HazeShader, markOverlay, OVERLAY_LAYER, OverlayPass, ScenePass, seeAllLayers } from './postFx';
+import { AoApplyPass, AoPass, AoShader, BloomPass, FinalPass, FinalShader, patchDepthReads, applyLook, PostFx, sceneSamples, markOverlay, OVERLAY_LAYER, OverlayPass, ScenePass, seeAllLayers } from './postFx';
 import { lookParams } from './postLook';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 
@@ -12,15 +12,58 @@ const depthTex = () => new THREE.DepthTexture(1, 1);
 const newAo = (scene: THREE.Scene, camera: THREE.Camera, depth = { value: null as THREE.Texture | null }) => new AoPass(scene, camera, depth, depthTex());
 
 describe('post-processing shaders', () => {
-  for (const [name, shader] of [['ao', AoShader], ['haze', HazeShader], ['grade', GradeShader]] as const) {
-    it(`${name}: declares exactly the uniforms it is given`, () => {
-      expect(declared(shader.fragmentShader)).toEqual(Object.keys(shader.uniforms).sort());
-    });
-  }
+  it('ao: declares exactly the uniforms it is given', () => {
+    expect(declared(AoShader.fragmentShader)).toEqual(Object.keys(AoShader.uniforms).sort());
+  });
+
+  it('final: declares exactly the uniforms it is given, bar the exposure that three\'s tone mapping chunk declares', () => {
+    expect(declared(FinalShader.fragmentShader)).toEqual(Object.keys(FinalShader.uniforms).filter((k) => k !== 'toneMappingExposure').sort());
+    expect(FinalShader.uniforms).toHaveProperty('toneMappingExposure');
+  });
+});
+
+describe('the final shader', () => {
+  const src = FinalShader.fragmentShader;
+  const at = (s: string) => {
+    const i = src.indexOf(s);
+    expect(i, `${s} is in the shader`).toBeGreaterThanOrEqual(0);
+    return i;
+  };
+
+  it('tone maps like three\'s OutputShader: its chunk, every mapping, then the sRGB transfer', () => {
+    at('#include <tonemapping_pars_fragment>');
+    for (const m of ['LINEAR', 'REINHARD', 'CINEON', 'ACES_FILMIC', 'AGX', 'NEUTRAL', 'CUSTOM']) at(`${m}_TONE_MAPPING`);
+    at('ACESFilmicToneMapping(');
+    expect(src).toContain('#ifdef SRGB_TRANSFER');
+    at('sRGBTransferOETF(');
+  });
+
+  it('does not include three\'s colour space chunk, which three adds to every shader material itself', () => {
+    expect(src).not.toContain('colorspace_pars_fragment');
+  });
+
+  it('adds the bloom before the haze, then tone maps, converts to sRGB, and only then grades the display colour', () => {
+    const bloom = at('texture2D(tBloom, vUv).rgb');
+    const haze = at('float haze = 1.0 - exp');
+    const shafts = at('shafts /= float(RAY_SAMPLES)');
+    const tone = at('ACESFilmicToneMapping(');
+    const srgb = at('sRGBTransferOETF(');
+    const grade = at('Split toning');
+    const clamp = at('clamp(c, 0.0, 1.0)');
+    expect(bloom).toBeLessThan(haze);
+    expect(shafts).toBeLessThan(tone);
+    expect(tone).toBeLessThan(srgb);
+    expect(srgb).toBeLessThan(grade);
+    expect(grade).toBeLessThan(clamp);
+  });
+
+  it('keeps the haze\'s 24 light shaft samples', () => {
+    expect(src).toContain('const int RAY_SAMPLES = 24;');
+  });
 });
 
 describe('applyLook', () => {
-  const make = (s: typeof AoShader | typeof HazeShader | typeof GradeShader) => new THREE.ShaderMaterial({ ...s, uniforms: THREE.UniformsUtils.clone(s.uniforms) });
+  const make = (s: typeof AoShader | typeof FinalShader) => new THREE.ShaderMaterial({ ...s, uniforms: THREE.UniformsUtils.clone(s.uniforms) });
   const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 400);
   camera.position.set(0, 10, 10);
   camera.lookAt(0, 0, 0);
@@ -30,38 +73,35 @@ describe('applyLook', () => {
   const aoApply = make(AoShader);
 
   it('writes the grade, haze and bloom settings for the moment into the passes', () => {
-    const haze = make(HazeShader);
-    const grade = make(GradeShader);
+    const final = make(FinalShader);
     const p = lookParams('autumn', daylight(0.5, 'autumn'));
-    applyLook({ haze, grade, bloom, ao, aoApply }, p, { camera, sunDir: [0, 1, 0], sunColor: '#ffd9a8', hazeColor: '#e3d6c2' });
-    expect(grade.uniforms.saturation.value).toBe(p.grade.saturation);
-    expect(grade.uniforms.highlight.value.toArray()).toEqual(p.grade.highlight);
-    expect(haze.uniforms.density.value).toBe(p.haze.density);
+    applyLook({ final, bloom, ao, aoApply }, p, { camera, sunDir: [0, 1, 0], sunColor: '#ffd9a8', hazeColor: '#e3d6c2' });
+    expect(final.uniforms.saturation.value).toBe(p.grade.saturation);
+    expect(final.uniforms.highlight.value.toArray()).toEqual(p.grade.highlight);
+    expect(final.uniforms.density.value).toBe(p.haze.density);
     expect(bloom.strength).toBe(p.bloom.strength);
-    expect(haze.uniforms.cameraNear.value).toBe(0.1);
+    expect(final.uniforms.cameraNear.value).toBe(0.1);
   });
 
   it('expresses the sun direction in view space for the haze glow', () => {
-    const haze = make(HazeShader);
-    const grade = make(GradeShader);
+    const final = make(FinalShader);
     camera.position.set(0, 0, 0);
     camera.lookAt(0, 0, -1);
     camera.updateMatrixWorld();
-    applyLook({ haze, grade, bloom, ao, aoApply }, lookParams('summer', daylight(0.5, 'summer')), { camera, sunDir: [0, 0, -1], sunColor: '#fff', hazeColor: '#fff' });
-    const v = haze.uniforms.sunView.value as THREE.Vector3;
+    applyLook({ final, bloom, ao, aoApply }, lookParams('summer', daylight(0.5, 'summer')), { camera, sunDir: [0, 0, -1], sunColor: '#fff', hazeColor: '#fff' });
+    const v = final.uniforms.sunView.value as THREE.Vector3;
     expect(v.z).toBeCloseTo(-1);
-    expect(haze.uniforms.sunWeight.value).toBeCloseTo(1);
+    expect(final.uniforms.sunWeight.value).toBeCloseTo(1);
   });
 
   it('uses where the camera is now, even before the renderer has refreshed its matrices', () => {
-    const haze = make(HazeShader);
-    const grade = make(GradeShader);
+    const final = make(FinalShader);
     const cam = new THREE.PerspectiveCamera(42, 1, 0.1, 400);
     cam.lookAt(0, 0, -1);
     cam.updateMatrixWorld();
     cam.lookAt(1, 0, 0); // turned to face +x, matrices not yet updated
-    applyLook({ haze, grade, bloom, ao, aoApply }, lookParams('summer', daylight(0.5, 'summer')), { camera: cam, sunDir: [1, 0, 0], sunColor: '#fff', hazeColor: '#fff' });
-    expect((haze.uniforms.sunView.value as THREE.Vector3).z).toBeCloseTo(-1);
+    applyLook({ final, bloom, ao, aoApply }, lookParams('summer', daylight(0.5, 'summer')), { camera: cam, sunDir: [1, 0, 0], sunColor: '#fff', hazeColor: '#fff' });
+    expect((final.uniforms.sunView.value as THREE.Vector3).z).toBeCloseTo(-1);
   });
 });
 
@@ -170,10 +210,10 @@ describe('ambient occlusion pass', () => {
   it('takes its strength, reach and thickness from the moment look', () => {
     const ao = newAo(scene, camera);
     const p = lookParams('spring', daylight(0.5, 'spring'));
-    const haze = new THREE.ShaderMaterial({ ...HazeShader, uniforms: THREE.UniformsUtils.clone(HazeShader.uniforms) });
+    const final = new THREE.ShaderMaterial({ ...FinalShader, uniforms: THREE.UniformsUtils.clone(FinalShader.uniforms) });
     const aoApply = new THREE.ShaderMaterial({ ...AoShader, uniforms: THREE.UniformsUtils.clone(AoShader.uniforms) });
     applyLook(
-      { haze, grade: new THREE.ShaderMaterial({ ...GradeShader, uniforms: THREE.UniformsUtils.clone(GradeShader.uniforms) }), bloom: { strength: 0, radius: 0, threshold: 0 }, ao, aoApply },
+      { final, bloom: { strength: 0, radius: 0, threshold: 0 }, ao, aoApply },
       p,
       { camera, sunDir: [0, 1, 0], sunColor: '#fff', hazeColor: '#fff' },
     );
@@ -234,7 +274,7 @@ describe('applying the occlusion', () => {
 
   it('multiplies it into the scene colour before bloom and haze, so glows and the air are not darkened', () => {
     expect(AoShader.fragmentShader).toContain('mix(1.0, ao, aoIntensity * weight)');
-    expect(HazeShader.fragmentShader).not.toContain('tAo');
+    expect(FinalShader.fragmentShader).not.toContain('tAo');
   });
 
   it('upsamples by depth from the four nearest half-size texels, trusting those that saw this pixel\'s surface', () => {
@@ -378,5 +418,216 @@ describe('game overlays and the screen effects', () => {
     raw.shadowMap.needsUpdate = false;
     new OverlayPass(scene, camera).render(renderer, target, target, 0, false);
     expect(raw.shadowMap.needsUpdate).toBe(false);
+  });
+});
+
+describe('applyLook, every setting', () => {
+  it('writes each of the look\'s settings into the final material, the bloom and the occlusion passes', () => {
+    const final = new THREE.ShaderMaterial({ ...FinalShader, uniforms: THREE.UniformsUtils.clone(FinalShader.uniforms) });
+    const aoApply = new THREE.ShaderMaterial({ ...AoShader, uniforms: THREE.UniformsUtils.clone(AoShader.uniforms) });
+    const bloom = { strength: -1, radius: -1, threshold: -1 };
+    const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 400);
+    const ao = newAo(new THREE.Scene(), camera);
+    const p = {
+      grade: { highlight: [1.1, 1.2, 1.3], shadow: [0.7, 0.8, 0.9], saturation: 0.61, contrast: 1.07, vignette: 0.33 },
+      haze: { density: 0.0123, sunGlow: 0.45, rays: 0.28 },
+      bloom: { strength: 0.52, radius: 0.37, threshold: 0.81 },
+      ao: { radius: 2.5, thickness: 1.5, intensity: 0.4 },
+    } satisfies ReturnType<typeof lookParams>;
+    applyLook({ final, bloom, ao, aoApply }, p, { camera, sunDir: [0, 1, 0], sunColor: '#fff', hazeColor: '#fff' });
+    const u = final.uniforms;
+    expect((u.highlight.value as THREE.Vector3).toArray()).toEqual(p.grade.highlight);
+    expect((u.shadow.value as THREE.Vector3).toArray()).toEqual(p.grade.shadow);
+    expect([u.saturation.value, u.contrast.value, u.vignette.value]).toEqual([0.61, 1.07, 0.33]);
+    expect([u.density.value, u.sunGlow.value, u.rays.value]).toEqual([0.0123, 0.45, 0.28]);
+    expect(bloom).toEqual({ strength: 0.52, radius: 0.37, threshold: 0.81 });
+    expect([ao.gtaoMaterial.uniforms.radius.value, ao.gtaoMaterial.uniforms.thickness.value]).toEqual([2.5, 1.5]);
+    expect(aoApply.uniforms.aoIntensity.value).toBe(0.4);
+    ao.dispose();
+  });
+});
+
+/** A renderer that tracks the current target and, per draw, which textures the drawn material reads. */
+function traceRenderer() {
+  let current: THREE.WebGLRenderTarget | null = null;
+  const draws: { target: THREE.WebGLRenderTarget | null; scene: boolean; reads: THREE.Texture[] }[] = [];
+  const renderer = {
+    autoClear: true,
+    autoClearColor: true,
+    autoClearDepth: true,
+    autoClearStencil: true,
+    toneMapping: THREE.ACESFilmicToneMapping as THREE.ToneMapping,
+    toneMappingExposure: 1.05,
+    outputColorSpace: THREE.SRGBColorSpace as THREE.ColorSpace,
+    shadowMap: { autoUpdate: true, needsUpdate: false },
+    getPixelRatio: () => 1,
+    getSize: (v: THREE.Vector2) => v.set(1, 1),
+    getRenderTarget: () => current,
+    setRenderTarget(t: THREE.WebGLRenderTarget | null) {
+      current = t;
+    },
+    clear() {},
+    getClearColor: (c: THREE.Color) => c,
+    getClearAlpha: () => 1,
+    setClearColor() {},
+    setClearAlpha() {},
+    render(obj: THREE.Object3D) {
+      const mat = (obj as THREE.Mesh).material as THREE.ShaderMaterial | undefined;
+      const reads: THREE.Texture[] = [];
+      if (mat?.uniforms) for (const u of Object.values(mat.uniforms)) if ((u.value as THREE.Texture | null)?.isTexture) reads.push(u.value as THREE.Texture);
+      draws.push({ target: current, scene: (obj as THREE.Scene).isScene === true, reads });
+    },
+  };
+  return { renderer: renderer as unknown as THREE.WebGLRenderer, raw: renderer, draws };
+}
+
+describe('the final pass', () => {
+  const make = () => {
+    const bloom = { texture: new THREE.Texture() };
+    const pass = new FinalPass({ value: null }, bloom);
+    return { pass, bloom, ...traceRenderer() };
+  };
+  const target = () => new THREE.WebGLRenderTarget(1, 1);
+
+  it('leaves tone mapping to its own shader, so three does not add a second one', () => {
+    const { pass } = make();
+    expect(pass.material.toneMapped).toBe(false);
+    pass.dispose();
+  });
+
+  it('reads the bloom pass\'s texture, the scene depth and the renderer\'s exposure', () => {
+    const holder = { value: depthTex() as THREE.Texture | null };
+    const bloom = { texture: new THREE.Texture() };
+    const pass = new FinalPass(holder, bloom);
+    const { renderer, raw } = traceRenderer();
+    raw.toneMappingExposure = 0.77;
+    pass.render(renderer, target(), target(), 0, false);
+    expect(pass.uniforms.tBloom.value).toBe(bloom.texture);
+    expect(pass.uniforms.tDepth.value).toBe(holder.value);
+    expect(pass.uniforms.toneMappingExposure.value).toBe(0.77);
+    pass.dispose();
+  });
+
+  it('takes the renderer\'s tone mapping and sRGB output as defines, as three\'s OutputPass does', () => {
+    const { pass, renderer } = make();
+    pass.render(renderer, target(), target(), 0, false);
+    expect(pass.material.defines).toEqual({ SRGB_TRANSFER: '', ACES_FILMIC_TONE_MAPPING: '' });
+    pass.dispose();
+  });
+
+  it('switches the define when the renderer\'s tone mapping changes, and recompiles only then', () => {
+    const { pass, renderer, raw } = make();
+    pass.render(renderer, target(), target(), 0, false);
+    const v = pass.material.version;
+    pass.render(renderer, target(), target(), 0, false);
+    expect(pass.material.version).toBe(v);
+    raw.toneMapping = THREE.NeutralToneMapping;
+    pass.render(renderer, target(), target(), 0, false);
+    expect(pass.material.defines).toEqual({ SRGB_TRANSFER: '', NEUTRAL_TONE_MAPPING: '' });
+    expect(pass.material.version).toBe(v + 1);
+    raw.outputColorSpace = THREE.LinearSRGBColorSpace;
+    raw.toneMapping = THREE.NoToneMapping;
+    pass.render(renderer, target(), target(), 0, false);
+    expect(pass.material.defines).toEqual({});
+    pass.dispose();
+  });
+});
+
+describe('the bloom pass', () => {
+  const setup = () => {
+    const pass = new BloomPass(new THREE.Vector2(64, 48), 0.3, 0.6, 0.9);
+    pass.setSize(64, 48);
+    const trace = traceRenderer();
+    const read = new THREE.WebGLRenderTarget(64, 48);
+    const write = new THREE.WebGLRenderTarget(64, 48);
+    return { pass, read, write, ...trace };
+  };
+
+  it('leaves its composite in its own texture and never draws into the frame it reads', () => {
+    const { pass, read, write, renderer, draws } = setup();
+    pass.render(renderer, write, read, 0, false);
+    expect(pass.texture).toBe(pass.renderTargetsHorizontal[0].texture);
+    expect(draws.length).toBeGreaterThan(0);
+    for (const d of draws) {
+      expect(d.target).not.toBeNull();
+      expect(d.target).not.toBe(read);
+      expect(d.target).not.toBe(write);
+    }
+    expect(draws[draws.length - 1].target).toBe(pass.renderTargetsHorizontal[0]);
+    pass.dispose();
+  });
+
+  it('runs three\'s high pass, blurs and composite, but not the additive blend onto the frame', () => {
+    const { pass, read, write, renderer, draws } = setup();
+    pass.render(renderer, write, read, 0, false);
+    expect(draws.length).toBe(1 + 2 * pass.nMips + 1);
+    expect(draws[0].reads).toContain(read.texture);
+    pass.dispose();
+  });
+
+  it('reads its settings each frame, and gives the renderer\'s clear settings back', () => {
+    const { pass, read, write, renderer, raw } = setup();
+    pass.strength = 0.9;
+    pass.radius = 0.2;
+    pass.threshold = 0.5;
+    raw.autoClear = true;
+    pass.render(renderer, write, read, 0, false);
+    expect(pass.compositeMaterial.uniforms.bloomStrength.value).toBe(0.9);
+    expect(pass.compositeMaterial.uniforms.bloomRadius.value).toBe(0.2);
+    expect(pass.highPassUniforms.luminosityThreshold.value).toBe(0.5);
+    expect(raw.autoClear).toBe(true);
+    pass.dispose();
+  });
+});
+
+describe('the whole post-processing chain', () => {
+  const build = () => {
+    const trace = traceRenderer();
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 400);
+    seeAllLayers(camera, new THREE.Raycaster(), []);
+    const fx = new PostFx(trace.renderer, scene, camera);
+    fx.setSize(64, 48, 1);
+    return { fx, scene, camera, ...trace };
+  };
+
+  it('draws the scene, occlusion, overlays, bloom and one final pass: six passes, no separate output or grade', () => {
+    const { fx } = build();
+    expect(fx.composer.passes.map((p) => p.constructor)).toEqual([ScenePass, AoPass, AoApplyPass, OverlayPass, BloomPass, FinalPass]);
+    fx.dispose();
+  });
+
+  it('puts only the final pass on the screen', () => {
+    const { fx, draws } = build();
+    fx.render();
+    const onScreen = draws.filter((d) => d.target === null);
+    expect(onScreen.length).toBe(1);
+    expect(draws[draws.length - 1].target).toBeNull();
+    fx.dispose();
+  });
+
+  it('never reads a texture of the target it draws into, depth included, in any frame', () => {
+    const { fx, draws } = build();
+    for (let frame = 0; frame < 3; frame++) {
+      draws.length = 0;
+      fx.render();
+      expect(draws.length).toBeGreaterThan(0);
+      for (const d of draws) {
+        if (!d.target) continue;
+        expect(d.reads).not.toContain(d.target.texture);
+        if (d.target.depthTexture) expect(d.reads).not.toContain(d.target.depthTexture);
+      }
+    }
+    fx.dispose();
+  });
+
+  it('never draws into the multisampled scene target once the bloom has begun, so nothing is blended onto its resolved colour', () => {
+    const { fx, draws } = build();
+    fx.render();
+    const first = draws.findIndex((d) => d.target?.texture.name === 'UnrealBloomPass.bright');
+    expect(first).toBeGreaterThan(0);
+    expect(draws[first - 1].target?.samples).toBeGreaterThan(0); // the overlays, still in the scene target
+    for (const d of draws.slice(first)) expect(d.target?.samples ?? 0).toBe(0);
+    fx.dispose();
   });
 });
