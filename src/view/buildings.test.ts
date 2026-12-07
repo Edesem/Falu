@@ -1,0 +1,60 @@
+// @vitest-environment jsdom
+import * as THREE from 'three';
+import { addBuilding } from '../sim/building';
+import { createInitialState } from '../sim/state';
+import { BUILDING_KINDS } from '../sim/map';
+import { buildingModel, buildingModelUnmerged, type BuildingLook } from './buildings';
+import { pick } from './picking';
+
+HTMLCanvasElement.prototype.getContext = (() => null) as never;
+
+const look: BuildingLook = { season: 'summer', inhabited: true, festive: false, familyColor: '#3b6ea5' };
+const meshCount = (o: THREE.Object3D) => {
+  let n = 0;
+  o.traverse((c) => {
+    if ((c as THREE.Mesh).isMesh) n++;
+  });
+  return n;
+};
+const bounds = (o: THREE.Object3D) => {
+  o.updateMatrixWorld(true);
+  return new THREE.Box3().setFromObject(o, true);
+};
+
+describe('buildingModel merging', () => {
+  it('builds a finished house from at most 15 meshes', () => {
+    const s = createInitialState(1, 'x');
+    const b = addBuilding(s, 'house', { x: 30, y: 30, rot: 0.4 }, { done: true });
+    expect(meshCount(buildingModel(s, b, look))).toBeLessThanOrEqual(15);
+  });
+
+  for (const kind of BUILDING_KINDS) {
+    for (const done of [true, false]) {
+      it(`${kind} (${done ? 'finished' : 'under construction'}) keeps its bounding box`, () => {
+        const s = createInitialState(1, 'x');
+        const b = addBuilding(s, kind, { x: 30, y: 30, rot: 0.4 }, { done });
+        if (!done) b.progress = b.required * 0.6;
+        const plain = buildingModelUnmerged(s, b, look);
+        const merged = buildingModel(s, b, look);
+        const p = bounds(plain);
+        const m = bounds(merged);
+        expect(m.min.distanceTo(p.min)).toBeLessThan(1e-4);
+        expect(m.max.distanceTo(p.max)).toBeLessThan(1e-4);
+        expect(meshCount(merged)).toBeLessThanOrEqual(meshCount(plain));
+        expect(merged.userData.buildingId).toBe(b.id);
+      });
+    }
+  }
+
+  it('a ray that hits a merged house resolves to its building', () => {
+    const s = createInitialState(1, 'x');
+    const b = addBuilding(s, 'house', { x: 30, y: 30, rot: 0 }, { done: true });
+    const g = buildingModel(s, b, look);
+    g.updateMatrixWorld(true);
+    const c = bounds(g).getCenter(new THREE.Vector3());
+    const ray = new THREE.Raycaster(new THREE.Vector3(c.x, 50, c.z), new THREE.Vector3(0, -1, 0));
+    const hits = ray.intersectObject(g, true);
+    expect(hits.length).toBeGreaterThan(0);
+    expect(pick(() => hits, () => [], () => undefined)).toEqual({ buildingId: b.id, villagerId: undefined, nodeId: undefined });
+  });
+});

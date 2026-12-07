@@ -8,6 +8,7 @@ import { field } from './crops';
 import { box, cyl, geo, mat, part } from './materials';
 import { houseVariety } from './houseVariety';
 import { hash2 } from './noise';
+import { mergeStatic } from './mergeStatic';
 import { terrainHeight } from '../sim/terrain';
 
 const WOOD = '#6b4a2e';
@@ -464,7 +465,15 @@ export function buildingKey(b: Building, look: BuildingLook): string {
   return [b.kind, f, look.season, look.familyColor, look.inhabited, look.festive, JSON.stringify(b.house)].join('|');
 }
 
+/** A building's model with its plain static parts merged into a few meshes: one per material, not one per plank. */
 export function buildingModel(s: GameState, b: Building, look: BuildingLook): THREE.Group {
+  const g = buildingModelUnmerged(s, b, look);
+  mergeStatic(g);
+  return g;
+}
+
+/** The building assembled part by part, before merging. */
+export function buildingModelUnmerged(s: GameState, b: Building, look: BuildingLook): THREE.Group {
   const g = new THREE.Group();
   // Builders level the ground under the footprint, so the building stands at its centre's height.
   g.position.set(b.x, terrainHeight(s.map, b.x, b.y), b.y);
