@@ -1,11 +1,15 @@
 import * as THREE from 'three';
 import { daylight } from './daylight';
-import { AoApplyPass, AoPass, AoShader, applyLook, excludeFromAo, GradeShader, sceneSamples, HazeShader, markOverlay, NO_AO_LAYER, OVERLAY_LAYER, OverlayPass, ScenePass, seeAllLayers } from './postFx';
+import { AoApplyPass, AoPass, AoShader, patchDepthReads, applyLook, GradeShader, sceneSamples, HazeShader, markOverlay, OVERLAY_LAYER, OverlayPass, ScenePass, seeAllLayers } from './postFx';
 import { lookParams } from './postLook';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 
 /** Uniform names a GLSL source declares. */
 const declared = (src: string) => [...src.matchAll(/uniform\s+\w+\s+(\w+)\s*;/g)].map((m) => m[1]).sort();
+
+/** A depth texture standing in for one of the composer's targets', and a holder pointing at it. */
+const depthTex = () => new THREE.DepthTexture(1, 1);
+const newAo = (scene: THREE.Scene, camera: THREE.Camera, depth = { value: null as THREE.Texture | null }) => new AoPass(scene, camera, depth, depthTex());
 
 describe('post-processing shaders', () => {
   for (const [name, shader] of [['ao', AoShader], ['haze', HazeShader], ['grade', GradeShader]] as const) {
@@ -22,7 +26,7 @@ describe('applyLook', () => {
   camera.lookAt(0, 0, 0);
   camera.updateMatrixWorld();
   const bloom = { strength: 0, radius: 0, threshold: 0 };
-  const ao = new AoPass(new THREE.Scene(), camera);
+  const ao = newAo(new THREE.Scene(), camera);
   const aoApply = make(AoShader);
 
   it('writes the grade, haze and bloom settings for the moment into the passes', () => {
@@ -66,74 +70,105 @@ describe('ambient occlusion pass', () => {
   const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 400);
 
   it('works at half resolution to keep its cost down', () => {
-    const ao = new AoPass(scene, camera);
+    const ao = newAo(scene, camera);
     ao.setSize(800, 601);
     expect([ao.width, ao.height]).toEqual([400, 301]);
     ao.dispose();
   });
 
   it('only computes the occlusion: it draws nothing into the frame and swaps no buffers', () => {
-    const ao = new AoPass(scene, camera);
+    const ao = newAo(scene, camera);
     expect(ao.needsSwap).toBe(false);
     expect(ao.output).toBe(GTAOPass.OUTPUT.Off);
     ao.dispose();
   });
 
   it('hands over its map texel by texel, matching the depth texel the upsample checks it against', () => {
-    const ao = new AoPass(scene, camera);
+    const ao = newAo(scene, camera);
     expect(ao.gtaoMap.magFilter).toBe(THREE.NearestFilter);
     expect(ao.gtaoMap.minFilter).toBe(THREE.NearestFilter);
     ao.dispose();
   });
 
-  it('sees double-sided surfaces from behind as well', () => {
-    const ao = new AoPass(scene, camera);
-    expect(ao.normalMaterial.side).toBe(THREE.DoubleSide);
+  it('draws no normal pass of its own: normals come from the scene depth', () => {
+    const ao = newAo(scene, camera);
+    expect((ao as unknown as { normalRenderTarget?: unknown }).normalRenderTarget).toBeUndefined();
+    expect(ao.gtaoMaterial.defines.NORMAL_VECTOR_TYPE).toBe(0);
+    expect(ao.pdMaterial.defines.NORMAL_VECTOR_TYPE).toBe(0);
     ao.dispose();
   });
 
-  it('does not walk the scene each frame to hide points and lines; those sit on the excluded layers', () => {
+  it('never draws the scene, and reads the scene pass\'s depth for the occlusion and the denoise', () => {
     const sc = new THREE.Scene();
-    const ao = new AoPass(sc, camera);
-    const walk = vi.spyOn(sc, 'traverse');
-    const broken = { shadowMap: { autoUpdate: true } } as unknown as THREE.WebGLRenderer;
+    const holder = { value: depthTex() as THREE.Texture | null };
+    const ao = newAo(sc, camera, holder);
+    const { renderer, drawn } = recordingRenderer(camera, sc);
     const target = new THREE.WebGLRenderTarget(1, 1);
-    expect(() => ao.render(broken, target, target, 0, false)).toThrow();
-    expect(walk).not.toHaveBeenCalled();
+    ao.render(renderer, target, target, 0, false);
+    expect(drawn).not.toContain(sc);
+    expect(drawn.length).toBeGreaterThan(0); // the full-screen passes did draw
+    expect(ao.gtaoMaterial.uniforms.tDepth.value).toBe(holder.value);
+    expect(ao.pdMaterial.uniforms.tDepth.value).toBe(holder.value);
+    expect(ao.depthRenderMaterial.uniforms.tDepth.value).toBe(holder.value);
+    expect(ao.depthTexture).toBe(holder.value);
     ao.dispose();
   });
 
-  it('draws its depth and normals without the excluded layer, and restores camera and shadows even if drawing fails', () => {
-    const cam = new THREE.PerspectiveCamera();
-    seeAllLayers(cam, new THREE.Raycaster(), []);
-    const ao = new AoPass(new THREE.Scene(), cam);
-    let seen: boolean | null = null;
-    // A renderer that records what the camera sees at its first draw, then fails.
-    const broken = {
-      shadowMap: { autoUpdate: true },
-      getClearColor() {
-        seen = cam.layers.isEnabled(NO_AO_LAYER) || cam.layers.isEnabled(OVERLAY_LAYER);
-        throw new Error('no GL');
-      },
-    } as unknown as THREE.WebGLRenderer;
+  it('follows the composer\'s alternating targets by swapping uniforms, never recompiling its materials', () => {
+    const a = depthTex();
+    const b = depthTex();
+    const holder = { value: a as THREE.Texture | null };
+    const ao = new AoPass(new THREE.Scene(), camera, holder, a);
+    const { renderer } = recordingRenderer(camera, new THREE.Scene());
     const target = new THREE.WebGLRenderTarget(1, 1);
-    expect(() => ao.render(broken, target, target, 0, false)).toThrow('no GL');
-    expect(seen).toBe(false);
-    expect(cam.layers.isEnabled(NO_AO_LAYER)).toBe(true);
-    expect(cam.layers.isEnabled(OVERLAY_LAYER)).toBe(true);
-    expect(broken.shadowMap.autoUpdate).toBe(true);
+    const versions = () => [ao.gtaoMaterial.version, ao.pdMaterial.version, ao.depthRenderMaterial.version];
+    ao.render(renderer, target, target, 0, false);
+    const before = versions();
+    for (const next of [b, a, b, a]) {
+      holder.value = next;
+      ao.render(renderer, target, target, 0, false);
+      expect(ao.gtaoMaterial.uniforms.tDepth.value).toBe(next);
+      expect(ao.pdMaterial.uniforms.tDepth.value).toBe(next);
+    }
+    expect(versions()).toEqual(before);
+    expect(ao.gtaoMaterial.defines.NORMAL_VECTOR_TYPE).toBe(0);
     ao.dispose();
+  });
+
+  it('reads every depth by the same full-size pixel, nudged off the boundary a half-size texel centre sits on', () => {
+    const ao = newAo(scene, camera);
+    for (const m of [ao.gtaoMaterial, ao.pdMaterial]) {
+      const src = m.fragmentShader;
+      expect(src).toContain('ivec2 depthTexel(vec2 uv)');
+      expect(src).toContain('- 0.25');
+      expect(src).toContain('texelFetch(tDepth, depthTexel(uv), 0).r');
+      expect(src).toContain('ivec2 p = depthTexel(uv);');
+      expect(src).not.toContain('textureLod(tDepth, uv.xy, 0.0).r');
+      expect(src).not.toContain('ivec2 p = ivec2(uv * size);');
+    }
+    ao.dispose();
+  });
+
+  it('reads the depth for the upsample by that same biased pixel', () => {
+    expect(AoShader.fragmentShader).toContain('- 0.25');
+    expect(AoShader.fragmentShader).toContain('clamp(ivec2(uv * vec2(aoDepthSize) - 0.25), ivec2(0), aoDepthSize - 1)');
+    expect(AoShader.fragmentShader).toContain('texelFetch(tAoDepth, t, 0)');
+  });
+
+  it('refuses to patch a depth shader whose source it does not recognise, so a three upgrade fails loudly', () => {
+    expect(() => patchDepthReads('void main() {}')).toThrow(/getDepth/);
+    expect(() => patchDepthReads('float getDepth(const vec2 uv) {\n return textureLod(tDepth, uv.xy, 0.0).r;\n}')).toThrow(/ivec2 p/);
   });
 
   it('frees its occlusion material when disposed', () => {
-    const ao = new AoPass(scene, camera);
+    const ao = newAo(scene, camera);
     const spy = vi.spyOn(ao.gtaoMaterial, 'dispose');
     ao.dispose();
     expect(spy).toHaveBeenCalled();
   });
 
   it('takes its strength, reach and thickness from the moment look', () => {
-    const ao = new AoPass(scene, camera);
+    const ao = newAo(scene, camera);
     const p = lookParams('spring', daylight(0.5, 'spring'));
     const haze = new THREE.ShaderMaterial({ ...HazeShader, uniforms: THREE.UniformsUtils.clone(HazeShader.uniforms) });
     const aoApply = new THREE.ShaderMaterial({ ...AoShader, uniforms: THREE.UniformsUtils.clone(AoShader.uniforms) });
@@ -176,6 +211,20 @@ describe('applying the occlusion', () => {
   });
 
 
+  it('reads the full-size scene depth as the depth the occlusion saw, wherever the composer has put it', () => {
+    const holder = { value: null as THREE.Texture | null };
+    const pass = new AoApplyPass(holder);
+    const target = new THREE.WebGLRenderTarget(1, 1);
+    const { renderer } = recordingRenderer(new THREE.PerspectiveCamera(), new THREE.Scene());
+    for (const tex of [depthTex(), depthTex()]) {
+      holder.value = tex;
+      pass.render(renderer, target, target, 0, false);
+      expect(pass.uniforms.tAoDepth.value).toBe(tex);
+      expect(pass.uniforms.tDepth.value).toBe(tex);
+    }
+    pass.dispose();
+  });
+
   it('leaves the frame in the scene target, so the haze never draws into the target whose depth it reads', () => {
     const pass = new AoApplyPass({ value: null });
     expect(pass.needsSwap).toBe(false);
@@ -192,7 +241,8 @@ describe('applying the occlusion', () => {
     const src = AoShader.fragmentShader;
     expect(src).toContain('step(0.9999, depth)');
     expect(src).toContain('aoTexel');
-    expect(src.match(/texture2D\(tAoDepth, /g)!.length).toBe(1);
+    expect(src.match(/texelFetch\(tAoDepth, /g)!.length).toBe(1);
+    expect(src).not.toContain('texture2D(tAoDepth');
     expect(src).toContain('for (int i = 0; i < 4; i++)');
   });
 
@@ -223,20 +273,13 @@ describe('applying the occlusion', () => {
   });
 });
 
-describe('keeping things out of the occlusion', () => {
-  it('moves an object onto its own layer, which the occlusion pass leaves out', () => {
-    const smoke = new THREE.Sprite();
-    excludeFromAo(smoke);
-    expect(smoke.layers.isEnabled(NO_AO_LAYER)).toBe(true);
-    expect(smoke.layers.isEnabled(0)).toBe(false);
-  });
-
+describe('layers', () => {
   it('lets the view camera, the pointer and the lights see every layer', () => {
     const cam = new THREE.PerspectiveCamera();
     const ray = new THREE.Raycaster();
     const sun = new THREE.DirectionalLight();
     seeAllLayers(cam, ray, [sun]);
-    for (const l of [0, NO_AO_LAYER, OVERLAY_LAYER]) {
+    for (const l of [0, OVERLAY_LAYER]) {
       expect(cam.layers.isEnabled(l)).toBe(true);
       expect(ray.layers.isEnabled(l)).toBe(true);
     }
@@ -262,6 +305,7 @@ describe('keeping things out of the occlusion', () => {
 
 /** A renderer that records, at each draw, which layers the camera saw, the background and whether it cleared. */
 function recordingRenderer(camera: THREE.Camera, scene: THREE.Scene) {
+  const drawn: unknown[] = [];
   const draws: { overlays: boolean; world: boolean; background: unknown; autoClear: boolean; matrices: boolean }[] = [];
   const renderer = {
     autoClear: true,
@@ -276,11 +320,12 @@ function recordingRenderer(camera: THREE.Camera, scene: THREE.Scene) {
     },
     setClearColor() {},
     setClearAlpha() {},
-    render() {
+    render(obj: unknown) {
+      drawn.push(obj);
       draws.push({ overlays: camera.layers.isEnabled(OVERLAY_LAYER), world: camera.layers.isEnabled(0), background: scene.background, autoClear: this.autoClear, matrices: scene.matrixWorldAutoUpdate });
     },
   };
-  return { renderer: renderer as unknown as THREE.WebGLRenderer, draws, raw: renderer };
+  return { renderer: renderer as unknown as THREE.WebGLRenderer, draws, drawn, raw: renderer };
 }
 
 describe('sceneSamples', () => {

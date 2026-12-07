@@ -22,7 +22,7 @@ import { wind } from './crops';
 import { Birds, Smoke, Weather } from './effects';
 import { celestialLight, daylight, skyColors, timeOfDay } from './daylight';
 import { PostFx } from './postFx';
-import { excludeFromAo, markOverlay, seeAllLayers } from './aoLayer';
+import { markOverlay, seeAllLayers } from './aoLayer';
 import { lookParams } from './postLook';
 import { installShadeTint } from './shadeTint';
 import { installRimLight, rimStrength, setRimLight } from './rimLight';
@@ -127,7 +127,7 @@ function applySeasonLook(scene: THREE.Scene, season: Season, envs: Map<Season, T
   scene.environment = env;
 }
 
-/** A dome of stars that fades in at night. */
+/** A dome of stars that fades in at night. They write no depth, so the ambient occlusion (which reads the scene depth) ignores them. */
 function makeStars(cx: number, cz: number): THREE.Points {
   const n = 900;
   const pos = new Float32Array(n * 3);
@@ -140,7 +140,7 @@ function makeStars(cx: number, cz: number): THREE.Points {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   const m = new THREE.PointsMaterial({ color: '#fffaf0', size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false, fog: false });
-  return excludeFromAo(new THREE.Points(g, m));
+  return new THREE.Points(g, m);
 }
 
 export function VillageView() {
@@ -521,8 +521,7 @@ export function VillageView() {
     resize();
 
     const raycaster = new THREE.Raycaster();
-    // Overlays, smoke, snow and birds have their own layer, drawn after the occlusion; stars and the moon sit
-    // on the no-AO layer. The view and the pointer see both.
+    // Overlays, smoke, snow and birds have their own layer, drawn after the occlusion. The view and the pointer see it.
     seeAllLayers(camera, raycaster, [sun, hemi]);
     const pointer = new THREE.Vector2();
     /** The exact ground point under the pointer (floats), for drawing paths and placing buildings. */
