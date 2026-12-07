@@ -200,6 +200,36 @@ describe('AdaptiveResolution', () => {
     expect(a.ratio).toBe(1.75);
   });
 
+  it('restore returns to the cap with no history', () => {
+    const a = new AdaptiveResolution({ cap: 1.5 });
+    windows(a, 40, 2);
+    expect(a.ratio).toBe(1.25);
+    a.restore();
+    expect(a.ratio).toBe(1.5);
+    // History is gone: a single slow window after the restore is not enough.
+    expect(windows(a, 40, 1)).toEqual([]);
+    expect(windows(a, 40, 1)).toEqual([{ window: 1, ratio: 1.25 }]);
+  });
+
+  it('forgets a failed raise after a long calm stretch', () => {
+    const a = new AdaptiveResolution({ cap: 1.5 });
+    windows(a, 40, 2); // down
+    expect(windows(a, 10, 5)).toEqual([{ window: 5, ratio: 1.5 }]); // up
+    windows(a, 10, 30); // holds for a long time
+    expect(windows(a, 40, 2)).toEqual([{ window: 2, ratio: 1.25 }]);
+    // Not treated as a failed raise: the next raise needs the usual three fast windows.
+    expect(windows(a, 10, 5)).toEqual([{ window: 5, ratio: 1.5 }]);
+  });
+
+  it('still backs off when a raise fails soon after', () => {
+    const a = new AdaptiveResolution({ cap: 1.5 });
+    windows(a, 40, 2);
+    windows(a, 10, 5);
+    windows(a, 10, 5);
+    windows(a, 40, 2); // down again, the raise failed
+    expect(windows(a, 10, 5)).toEqual([]);
+  });
+
   it('resets to the new cap and forgets history on setCap', () => {
     const a = new AdaptiveResolution({ cap: 2 });
     run(a, 40, 1.1);

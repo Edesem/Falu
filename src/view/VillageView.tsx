@@ -530,8 +530,13 @@ export function VillageView() {
         resize();
       }
     }
+    const isAdaptive = () => graphics.settings.effects && graphics.settings.resolution === 'auto';
+    let wasAdaptive = isAdaptive();
     function refreshCap() {
       adaptive.setCap(pixelRatioCap(deviceRatio, graphics.settings));
+      // Leaving or entering adaptive mode starts again from the cap, even when the cap itself did not change.
+      if (!isAdaptive() || !wasAdaptive) adaptive.restore();
+      wasAdaptive = isAdaptive();
       applyPixelRatio(adaptive.ratio);
     }
     const unsubGraphics = graphics.subscribe(() => {
@@ -870,7 +875,7 @@ export function VillageView() {
       pond.animate(t);
       // Held pan keys: speed grows with zoom so the view moves at the same pace on screen.
       const dt = Math.min(0.1, t - lastFrame);
-      if (graphics.settings.effects && graphics.settings.resolution === 'auto') {
+      if (isAdaptive()) {
         const next = adaptive.frame((t - lastFrame) * 1000);
         if (next !== null) applyPixelRatio(next);
       }

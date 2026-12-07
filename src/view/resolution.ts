@@ -19,6 +19,8 @@ const FAST_WINDOWS = 3;
 /** After a raised ratio fails again, the fast windows needed before the next raise grow by this factor, up to the max. */
 const BACKOFF_FACTOR = 4;
 const MAX_FAST_WINDOWS = 48;
+/** Windows without slowness after which a raise counts as having held, so its backoff is forgotten. */
+const CALM_WINDOWS = 30;
 const COOLDOWN_WINDOWS = 2;
 
 /** The highest render pixel ratio the settings allow on a screen with this device pixel ratio. */
@@ -44,6 +46,7 @@ export class AdaptiveResolution {
   private cooldown = 0;
   private fastNeeded = FAST_WINDOWS;
   private lastWasUp = false;
+  private calm = 0;
 
   constructor({ cap }: { cap: number }) {
     this.cap = cap;
@@ -58,11 +61,17 @@ export class AdaptiveResolution {
   setCap(cap: number): void {
     if (cap === this.cap) return;
     this.cap = cap;
-    this.current = cap;
+    this.restore();
+  }
+
+  /** Back to the cap with no history, e.g. when the mode stops being adaptive. */
+  restore(): void {
+    this.current = this.cap;
     this.reset();
     this.cooldown = 0;
     this.fastNeeded = FAST_WINDOWS;
     this.lastWasUp = false;
+    this.calm = 0;
   }
 
   /** Forgets the current partial window and streaks (after the tab was hidden), keeping the ratio. */
@@ -82,6 +91,11 @@ export class AdaptiveResolution {
     const average = this.elapsed / this.frames;
     this.elapsed = 0;
     this.frames = 0;
+    if (average > SLOW_FRAME_MS) this.calm = 0;
+    else if (++this.calm >= CALM_WINDOWS && this.lastWasUp) {
+      this.lastWasUp = false;
+      this.fastNeeded = FAST_WINDOWS;
+    }
     if (this.cooldown > 0) {
       this.cooldown--;
       return null;
@@ -105,6 +119,7 @@ export class AdaptiveResolution {
     // A raise that fails again must wait much longer before the next try.
     if (!up && this.lastWasUp) this.fastNeeded = Math.min(MAX_FAST_WINDOWS, this.fastNeeded * BACKOFF_FACTOR);
     this.lastWasUp = up;
+    this.calm = 0;
     this.current = next;
     this.slow = 0;
     this.fast = 0;
