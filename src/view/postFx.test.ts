@@ -458,7 +458,7 @@ function traceRenderer() {
     autoClearStencil: true,
     toneMapping: THREE.ACESFilmicToneMapping as THREE.ToneMapping,
     toneMappingExposure: 1.05,
-    outputColorSpace: THREE.SRGBColorSpace as THREE.ColorSpace,
+    outputColorSpace: THREE.SRGBColorSpace as string,
     shadowMap: { autoUpdate: true, needsUpdate: false },
     getPixelRatio: () => 1,
     getSize: (v: THREE.Vector2) => v.set(1, 1),
@@ -574,7 +574,7 @@ describe('the bloom pass', () => {
     pass.render(renderer, write, read, 0, false);
     expect(pass.compositeMaterial.uniforms.bloomStrength.value).toBe(0.9);
     expect(pass.compositeMaterial.uniforms.bloomRadius.value).toBe(0.2);
-    expect(pass.highPassUniforms.luminosityThreshold.value).toBe(0.5);
+    expect((pass.highPassUniforms as Record<string, THREE.IUniform>).luminosityThreshold.value).toBe(0.5);
     expect(raw.autoClear).toBe(true);
     pass.dispose();
   });
