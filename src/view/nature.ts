@@ -302,12 +302,14 @@ export function buildPond(map: GameMap): {
   animate: (t: number) => void;
   /** The sky colour the water mirrors. */
   setSky: (c: THREE.ColorRepresentation) => void;
+  /** Whether the boat is out and rocking, so its shadow moves with real time. */
+  rocking: () => boolean;
 } {
   const poly = map.regions.find((r) => r.kind === 'pond');
   const level = map.waterLevel ?? 0;
   const group = new THREE.Group();
   group.position.y = level;
-  if (!poly) return { group, setSeason: () => {}, animate: () => {}, setSky: () => {} };
+  if (!poly) return { group, setSeason: () => {}, animate: () => {}, setSky: () => {}, rocking: () => false };
   const points = poly.points;
 
   const x0 = Math.min(...points.map((p) => p[0]));
@@ -397,5 +399,5 @@ export function buildPond(map: GameMap): {
     pads.position.y = Math.sin(t * 1.3) * 0.002;
     boat.rotation.z = Math.sin(t * 0.9) * 0.05;
   };
-  return { group, setSeason, animate, setSky: surface.setSky };
+  return { group, setSeason, animate, setSky: surface.setSky, rocking: () => !frozen };
 }

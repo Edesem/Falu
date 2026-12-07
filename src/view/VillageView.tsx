@@ -27,6 +27,7 @@ import { lookParams } from './postLook';
 import { installShadeTint } from './shadeTint';
 import { installRimLight, rimStrength, setRimLight } from './rimLight';
 import { graphics } from './graphics';
+import { hasSwayingCasters, ShadowSchedule, shadowsOnDemand } from './shadowSchedule';
 import { makeMoon } from './moon';
 import { buildSurroundings, groundSignature, LOOKS, paintGround, skyTexture } from './ground';
 import { hash2 } from './noise';
@@ -159,6 +160,12 @@ export function VillageView() {
     renderer.toneMappingExposure = 1.05;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
+    // Redrawn only when it could have changed (see ShadowSchedule), not every frame.
+    shadowsOnDemand(renderer);
+    const shadowSchedule = new ShadowSchedule();
+    /** Bumped whenever casters, ground, season or graphics change, so the shadow map is redrawn. */
+    let shadowKey = 0;
+    let swaying = false;
     mount.appendChild(renderer.domElement);
     const scene = new THREE.Scene();
     let post: PostFx | null = null;
@@ -239,8 +246,10 @@ export function VillageView() {
       moon.visible = d.night > 0.01;
       setRimLight(light.dir, sun.color, light.byMoon ? 0 : rimStrength(season, d));
       lookNow = { params: lookParams(season, d), sunDir: light.dir, hazeColor: sky.fog };
+      lightNow = { dir: light.dir, byMoon: light.byMoon };
     }
     /** The screen look for this moment, handed to the post passes once the camera has moved for the frame. */
+    let lightNow: { dir: [number, number, number]; byMoon: boolean } | null = null;
     let lookNow: { params: ReturnType<typeof lookParams>; sunDir: [number, number, number]; hazeColor: string } | null = null;
 
     const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 400);
@@ -506,9 +515,12 @@ export function VillageView() {
         }
         g.scale.setScalar(figureScale(v.age) * g.userData.size);
       }
+      swaying = hasSwayingCasters(scene);
+      shadowKey++;
     }
     refresh();
     const unsub = store.subscribe(refresh);
+    const unsubGraphics = graphics.subscribe(() => shadowKey++);
 
     function resize() {
       const w = mount.clientWidth;
@@ -838,6 +850,9 @@ export function VillageView() {
       // Clamping moves the camera with its target, so the view slides along the edge instead of tilting.
       camera.position.add(controls.target.clone().sub(before));
       controls.update();
+      if (lightNow && shadowSchedule.decide({ now: performance.now() / 1000, dir: lightNow.dir, intensity: sun.intensity, byMoon: lightNow.byMoon, staticKey: shadowKey, dynamic: villagerMeshes.size > 0 || swaying || pond.rocking() })) {
+        renderer.shadowMap.needsUpdate = true;
+      }
       if (post && lookNow && graphics.settings.effects) {
         post.update(lookNow.params, { camera, sunDir: lookNow.sunDir, sunColor: sun.color, hazeColor: lookNow.hazeColor });
         post.render();
@@ -849,6 +864,7 @@ export function VillageView() {
     return () => {
       cancelAnimationFrame(raf);
       unsub();
+      unsubGraphics();
       for (const g of villagerMeshes.values()) disposePerson(g);
       villagerMeshes.clear();
       ro.disconnect();

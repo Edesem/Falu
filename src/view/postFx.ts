@@ -393,6 +393,7 @@ export class OverlayPass extends Pass {
     const background = this.scene.background;
     const autoClear = renderer.autoClear;
     const shadows = renderer.shadowMap.autoUpdate;
+    const shadowsPending = renderer.shadowMap.needsUpdate;
     const matrices = this.scene.matrixWorldAutoUpdate;
     this.camera.layers.set(OVERLAY_LAYER);
     this.scene.background = null;
@@ -400,6 +401,8 @@ export class OverlayPass extends Pass {
     this.scene.matrixWorldAutoUpdate = false;
     renderer.autoClear = false;
     renderer.shadowMap.autoUpdate = false;
+    // Three tests casters against this camera's layers, so a pending redraw must wait for the world pass.
+    renderer.shadowMap.needsUpdate = false;
     try {
       renderer.setRenderTarget(readBuffer);
       renderer.render(this.scene, this.camera);
@@ -409,6 +412,7 @@ export class OverlayPass extends Pass {
       this.scene.matrixWorldAutoUpdate = matrices;
       renderer.autoClear = autoClear;
       renderer.shadowMap.autoUpdate = shadows;
+      renderer.shadowMap.needsUpdate = shadowsPending;
     }
   }
 }
