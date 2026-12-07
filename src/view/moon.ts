@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 /**
- * The moon's disc. It writes no depth, like the stars, so the haze pass reads it as open sky and
+ * The moon's disc. It writes no depth, like the stars, so the final pass's haze reads it as open sky and
  * leaves it bright instead of fading it into the distance fog, and the ambient occlusion (which reads
  * the scene's depth) ignores it.
  */
