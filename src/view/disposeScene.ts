@@ -26,7 +26,7 @@ export function disposeScene(root: THREE.Object3D): void {
   };
   root.traverse((o) => {
     // three's renderer.dispose() leaves a light's shadow map behind.
-    (o as THREE.Light).shadow?.dispose();
+    (o as { shadow?: THREE.LightShadow }).shadow?.dispose();
     const obj = o as THREE.Mesh;
     // A sprite's geometry is three's own, shared by every sprite.
     if (obj.geometry && !(o as THREE.Sprite).isSprite) free(obj.geometry);
