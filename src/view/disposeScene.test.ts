@@ -97,6 +97,29 @@ describe('disposeScene', () => {
     for (const r of [m, g, tex, vertexColoured(m), litGlass, grassMaterial('summer'), swayMaterial('t', '#fff', 0.2), swayDepthMaterial(0.2)]) expect(count(r)).toBe(0);
   });
 
+  it('frees an owned material but not the shared texture it holds', () => {
+    const plaster = texture('plaster');
+    const soft = texture('soft');
+    const lit = new THREE.MeshStandardMaterial({ map: plaster });
+    const puff = new THREE.SpriteMaterial({ map: soft });
+    const root = new THREE.Group();
+    root.add(new THREE.Mesh(box(1, 1, 1), lit), new THREE.Sprite(puff));
+    const count = watch(lit, puff, plaster, soft);
+    disposeScene(root);
+    expect([count(lit), count(puff)]).toEqual([1, 1]);
+    expect([count(plaster), count(soft)]).toEqual([0, 0]);
+  });
+
+  it('frees the shadow map of a shadow-casting light', () => {
+    const sun = new THREE.DirectionalLight();
+    sun.castShadow = true;
+    const spy = vi.spyOn(sun.shadow, 'dispose');
+    const scene = new THREE.Scene();
+    scene.add(sun, new THREE.HemisphereLight());
+    disposeScene(scene);
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
   it('leaves the shared geometry of a sprite alone but frees its own material', () => {
     const material = new THREE.SpriteMaterial();
     const sprite = new THREE.Sprite(material);

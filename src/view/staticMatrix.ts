@@ -28,4 +28,6 @@ export function refreeze(obj: THREE.Object3D): void {
   if (obj.matrixAutoUpdate) return;
   obj.updateMatrix();
   obj.updateMatrixWorld(true);
+  // The object may not have its parent yet (seat() runs before it is added): keep the next scene update recomputing it.
+  obj.matrixWorldNeedsUpdate = true;
 }

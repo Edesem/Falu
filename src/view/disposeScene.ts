@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { isShared } from './materials';
 
 /**
- * Frees the GPU resources of everything under `root`: geometries, materials and the textures they hold.
+ * Frees the GPU resources of everything under `root`: geometries, materials and the textures they hold, and
+ * the shadow maps of lights.
  * Resources marked shared (see `markShared`) are kept, since they are cached for the page's lifetime and a
  * view mounted later reuses them. Each resource is disposed once, however many objects use it.
  *
@@ -24,6 +25,8 @@ export function disposeScene(root: THREE.Object3D): void {
     free(m);
   };
   root.traverse((o) => {
+    // three's renderer.dispose() leaves a light's shadow map behind.
+    (o as THREE.Light).shadow?.dispose();
     const obj = o as THREE.Mesh;
     // A sprite's geometry is three's own, shared by every sprite.
     if (obj.geometry && !(o as THREE.Sprite).isSprite) free(obj.geometry);

@@ -89,6 +89,24 @@ describe('freeze', () => {
   });
 });
 
+describe('refreeze before the object has a parent', () => {
+  it('still picks up a parent added afterwards', () => {
+    const s = createInitialState(1);
+    const obj = freeze(new THREE.Group());
+    obj.position.set(20, 0, 20);
+    seat(s.map, obj);
+    const parent = new THREE.Group();
+    parent.position.set(5, 0, -4);
+    freeze(parent);
+    // The parent is frozen and settled (like the view's containers), so only the child's own flag can make the next update reach it.
+    parent.updateMatrixWorld();
+    parent.add(obj);
+    parent.updateMatrixWorld();
+    expect(obj.matrixWorld.elements[12]).toBeCloseTo(25, 6);
+    expect(obj.matrixWorld.elements[14]).toBeCloseTo(16, 6);
+  });
+});
+
 describe('seat on a frozen object', () => {
   it('stands it on the new ground height after the land moved', () => {
     const s = createInitialState(1);
