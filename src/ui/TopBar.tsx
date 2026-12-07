@@ -5,13 +5,13 @@ import type { Speed } from '../sim/store';
 import { idleVillagers } from '../sim/orders';
 import { dailyDelta } from '../sim/tick';
 import { graphics, type ResolutionMode } from '../view/graphics';
-
-const RESOLUTION_NEXT: Record<ResolutionMode, ResolutionMode> = { auto: 'sharp', sharp: 'fast', fast: 'auto' };
-const RESOLUTION_LABEL: Record<ResolutionMode, string> = { auto: 'Auto', sharp: 'Sharp', fast: 'Fast' };
 import { useAudio } from './audio';
 import { fmt, fmtDelta, RESOURCE_LABELS } from './labels';
 import { useUi } from './uiState';
 import { useGame } from './useGame';
+
+const RESOLUTION_NEXT: Record<ResolutionMode, ResolutionMode> = { auto: 'sharp', sharp: 'fast', fast: 'auto' };
+const RESOLUTION_LABEL: Record<ResolutionMode, string> = { auto: 'Auto', sharp: 'Sharp', fast: 'Fast' };
 
 const SPEEDS: { speed: Speed; label: string; icon: string }[] = [
   { speed: 'paused', label: 'Pause', icon: '⏸' },

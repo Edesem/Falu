@@ -547,14 +547,30 @@ export function VillageView() {
       camera.aspect = w / Math.max(1, h);
       camera.updateProjectionMatrix();
     }
-    const ro = new ResizeObserver(() => {
-      // The window may have moved to a screen with another pixel density.
+    /** Picks up a new screen pixel density (window moved to another monitor), then resizes. */
+    function checkDeviceRatio() {
       if (window.devicePixelRatio !== deviceRatio) {
         deviceRatio = window.devicePixelRatio;
         refreshCap();
       }
       resize();
-    });
+    }
+    const ro = new ResizeObserver(checkDeviceRatio);
+    // The CSS size can stay the same when the density changes, so also watch the density itself, re-armed each time.
+    let densityQuery: MediaQueryList | null = null;
+    const onDensityChange = () => {
+      watchDensity();
+      checkDeviceRatio();
+    };
+    function watchDensity() {
+      densityQuery?.removeEventListener('change', onDensityChange);
+      densityQuery = window.matchMedia?.(`(resolution: ${window.devicePixelRatio}dppx)`) ?? null;
+      densityQuery?.addEventListener('change', onDensityChange);
+    }
+    watchDensity();
+    // A hidden tab pauses frames; the first one back is not a measure of load.
+    const onVisibility = () => adaptive.reset();
+    document.addEventListener('visibilitychange', onVisibility);
     ro.observe(mount);
     resize();
 
@@ -896,6 +912,8 @@ export function VillageView() {
       for (const g of villagerMeshes.values()) disposePerson(g);
       villagerMeshes.clear();
       ro.disconnect();
+      densityQuery?.removeEventListener('change', onDensityChange);
+      document.removeEventListener('visibilitychange', onVisibility);
       renderer.domElement.removeEventListener('wheel', onWheel, { capture: true });
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('keydown', onKey);
