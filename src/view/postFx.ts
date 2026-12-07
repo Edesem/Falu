@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { FullScreenQuad, Pass } from 'three/examples/jsm/postprocessing/Pass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
@@ -15,9 +14,13 @@ export { markOverlay, OVERLAY_LAYER, seeAllLayers } from './aoLayer';
 
 /*
  * The screen look, in passes after the scene is drawn:
- *   ambient occlusion (contact shade where things meet the ground and each other; computed, then applied) → bloom (HDR glow on the brightest parts) → haze (aerial depth, glow and shafts towards the sun)
- *   → output (ACES tone mapping, sRGB) → grade (warm highlights, violet shadows, saturation, vignette).
- * Haze works on linear light and needs depth; the grade works on display colours, so it comes last.
+ *   scene → ambient occlusion (contact shade where things meet the ground and each other; computed, then applied)
+ *   → overlays → bloom (HDR glow on the brightest parts, left in its own small texture) → final: one full-screen pass
+ *   that adds the bloom, hazes (aerial depth, glow and shafts towards the sun), tone maps (ACES), converts to sRGB
+ *   and grades (warm highlights, violet shadows, saturation, vignette), straight to the screen.
+ * Haze works on linear light and needs depth; the grade works on display colours, so it comes last in the shader.
+ * Three full-size passes (AO apply and its copy, final) instead of the six that separate bloom blend, haze, output
+ * and grade passes cost.
  */
 
 const FULLSCREEN_VERT = /* glsl */ `
@@ -90,11 +93,13 @@ void main() {
 }`,
 };
 
-export const HazeShader = {
-  name: 'FaluHaze',
+export const FinalShader = {
+  name: 'FaluFinal',
   uniforms: {
     tDiffuse: { value: null as THREE.Texture | null },
     tDepth: { value: null as THREE.Texture | null },
+    tBloom: { value: null as THREE.Texture | null },
+    toneMappingExposure: { value: 1 },
     cameraNear: { value: 0.1 },
     cameraFar: { value: 400 },
     projInv: { value: new THREE.Matrix4() },
@@ -106,12 +111,20 @@ export const HazeShader = {
     density: { value: 0 },
     sunGlow: { value: 0 },
     rays: { value: 0 },
+    highlight: { value: new THREE.Vector3(1, 1, 1) },
+    shadow: { value: new THREE.Vector3(1, 1, 1) },
+    saturation: { value: 1 },
+    contrast: { value: 1 },
+    vignette: { value: 0 },
   },
   vertexShader: FULLSCREEN_VERT,
   fragmentShader: /* glsl */ `
 #include <packing>
+// Declares toneMappingExposure and the tone mapping functions; the material is toneMapped = false so three does not add them too.
+#include <tonemapping_pars_fragment>
 uniform sampler2D tDiffuse;
 uniform sampler2D tDepth;
+uniform sampler2D tBloom;
 uniform float cameraNear;
 uniform float cameraFar;
 uniform mat4 projInv;
@@ -123,6 +136,11 @@ uniform vec3 sunColor;
 uniform float density;
 uniform float sunGlow;
 uniform float rays;
+uniform vec3 highlight;
+uniform vec3 shadow;
+uniform float saturation;
+uniform float contrast;
+uniform float vignette;
 varying vec2 vUv;
 
 // Haze starts a little in front of the camera so close-ups stay crisp.
@@ -136,7 +154,8 @@ float isSky(vec2 uv) {
 }
 
 void main() {
-  vec3 col = texture2D(tDiffuse, vUv).rgb;
+  // The bloom is added to the frame here, as three's own bloom pass blended it before the haze.
+  vec3 col = texture2D(tDiffuse, vUv).rgb + texture2D(tBloom, vUv).rgb;
   float depth = texture2D(tDepth, vUv).r;
   float sky = step(0.9999, depth);
 
@@ -170,32 +189,29 @@ void main() {
     shafts /= float(RAY_SAMPLES);
     col += sunColor * shafts * rays * sunWeight * (1.0 - sky * 0.5);
   }
-  gl_FragColor = vec4(col, 1.0);
-}`,
-};
 
-export const GradeShader = {
-  name: 'FaluGrade',
-  uniforms: {
-    tDiffuse: { value: null as THREE.Texture | null },
-    highlight: { value: new THREE.Vector3(1, 1, 1) },
-    shadow: { value: new THREE.Vector3(1, 1, 1) },
-    saturation: { value: 1 },
-    contrast: { value: 1 },
-    vignette: { value: 0 },
-  },
-  vertexShader: FULLSCREEN_VERT,
-  fragmentShader: /* glsl */ `
-uniform sampler2D tDiffuse;
-uniform vec3 highlight;
-uniform vec3 shadow;
-uniform float saturation;
-uniform float contrast;
-uniform float vignette;
-varying vec2 vUv;
+  // Tone mapping and the sRGB transfer, as three's OutputShader does them.
+  #ifdef LINEAR_TONE_MAPPING
+    col = LinearToneMapping(col);
+  #elif defined(REINHARD_TONE_MAPPING)
+    col = ReinhardToneMapping(col);
+  #elif defined(CINEON_TONE_MAPPING)
+    col = CineonToneMapping(col);
+  #elif defined(ACES_FILMIC_TONE_MAPPING)
+    col = ACESFilmicToneMapping(col);
+  #elif defined(AGX_TONE_MAPPING)
+    col = AgXToneMapping(col);
+  #elif defined(NEUTRAL_TONE_MAPPING)
+    col = NeutralToneMapping(col);
+  #elif defined(CUSTOM_TONE_MAPPING)
+    col = CustomToneMapping(col);
+  #endif
+  #ifdef SRGB_TRANSFER
+    col = sRGBTransferOETF(vec4(col, 1.0)).rgb;
+  #endif
 
-void main() {
-  vec3 c = texture2D(tDiffuse, vUv).rgb;
+  // The grade works on display colours, so it comes after.
+  vec3 c = col;
   float l = dot(c, vec3(0.299, 0.587, 0.114));
   // Split toning: violet-cool in the darks, amber in the lights.
   c *= mix(shadow, highlight, smoothstep(0.05, 0.85, l));
@@ -211,10 +227,9 @@ void main() {
 
 type Uniforms = Record<string, THREE.IUniform>;
 
-/** What applyLook writes into: the haze and grade materials and the bloom pass settings. */
+/** What applyLook writes into: the final material (haze and grade), the bloom pass settings and the occlusion passes. */
 export interface LookTargets {
-  haze: { uniforms: Uniforms };
-  grade: { uniforms: Uniforms };
+  final: { uniforms: Uniforms };
   bloom: { strength: number; radius: number; threshold: number };
   ao: { updateGtaoMaterial(p: { radius?: number; thickness?: number }): void };
   aoApply: { uniforms: Uniforms };
@@ -232,26 +247,25 @@ export interface LookScene {
 export function applyLook(t: LookTargets, p: LookParams, s: LookScene): void {
   // The renderer refreshes these only while drawing; the camera may have moved since.
   s.camera.updateMatrixWorld();
-  const h = t.haze.uniforms;
-  h.cameraNear.value = s.camera.near;
-  h.cameraFar.value = s.camera.far;
-  (h.projInv.value as THREE.Matrix4).copy(s.camera.projectionMatrixInverse);
-  (h.sunView.value as THREE.Vector3).set(...s.sunDir).transformDirection(s.camera.matrixWorldInverse);
+  const u = t.final.uniforms;
+  u.cameraNear.value = s.camera.near;
+  u.cameraFar.value = s.camera.far;
+  (u.projInv.value as THREE.Matrix4).copy(s.camera.projectionMatrixInverse);
+  (u.sunView.value as THREE.Vector3).set(...s.sunDir).transformDirection(s.camera.matrixWorldInverse);
   const sun = sunOnScreen(s.camera, s.sunDir);
-  (h.sunUv.value as THREE.Vector2).set(sun.x, sun.y);
-  h.sunWeight.value = sun.weight;
-  (h.sunColor.value as THREE.Color).set(s.sunColor);
-  (h.hazeColor.value as THREE.Color).set(s.hazeColor);
-  h.density.value = p.haze.density;
-  h.sunGlow.value = p.haze.sunGlow;
-  h.rays.value = p.haze.rays;
+  (u.sunUv.value as THREE.Vector2).set(sun.x, sun.y);
+  u.sunWeight.value = sun.weight;
+  (u.sunColor.value as THREE.Color).set(s.sunColor);
+  (u.hazeColor.value as THREE.Color).set(s.hazeColor);
+  u.density.value = p.haze.density;
+  u.sunGlow.value = p.haze.sunGlow;
+  u.rays.value = p.haze.rays;
 
-  const g = t.grade.uniforms;
-  (g.highlight.value as THREE.Vector3).set(...p.grade.highlight);
-  (g.shadow.value as THREE.Vector3).set(...p.grade.shadow);
-  g.saturation.value = p.grade.saturation;
-  g.contrast.value = p.grade.contrast;
-  g.vignette.value = p.grade.vignette;
+  (u.highlight.value as THREE.Vector3).set(...p.grade.highlight);
+  (u.shadow.value as THREE.Vector3).set(...p.grade.shadow);
+  u.saturation.value = p.grade.saturation;
+  u.contrast.value = p.grade.contrast;
+  u.vignette.value = p.grade.vignette;
 
   t.bloom.strength = p.bloom.strength;
   t.bloom.radius = p.bloom.radius;
@@ -431,11 +445,133 @@ class DepthShaderPass extends ShaderPass {
   }
 }
 
+/** three's UnrealBloomPass internals that its typings leave out. */
+interface BloomInternals {
+  _fsQuad: FullScreenQuad;
+  _oldClearColor: THREE.Color;
+  _oldClearAlpha: number;
+  materialHighPassFilter: THREE.ShaderMaterial;
+  highPassUniforms: Record<string, THREE.IUniform>;
+}
+
+const BLUR_X = new THREE.Vector2(1, 0);
+const BLUR_Y = new THREE.Vector2(0, 1);
+
+/**
+ * three's bloom, minus its last step. UnrealBloomPass blends the blurred glow additively onto the frame it read,
+ * a full-size pass that also draws into the (resolved, multisampled) scene target again, which some browsers
+ * invalidate (#126). This one stops once the glow is composited, leaves it in `texture` and draws only into its
+ * own small targets; the final pass adds it. Steps 1 to 3 below mirror UnrealBloomPass.render in three 0.187.
+ */
+export class BloomPass extends UnrealBloomPass {
+  /** The blurred glow, half size. */
+  get texture(): THREE.Texture {
+    return this.renderTargetsHorizontal[0].texture;
+  }
+
+  override render(renderer: THREE.WebGLRenderer, _writeBuffer: THREE.WebGLRenderTarget, readBuffer: THREE.WebGLRenderTarget, _deltaTime?: number, maskActive?: boolean): void {
+    const self = this as unknown as BloomInternals;
+    const quad = self._fsQuad;
+    renderer.getClearColor(self._oldClearColor);
+    self._oldClearAlpha = renderer.getClearAlpha();
+    const oldAutoClear = renderer.autoClear;
+    renderer.autoClear = false;
+    renderer.setClearColor(this.clearColor, 0);
+    if (maskActive) renderer.state.buffers.stencil.setTest(false);
+
+    // 1. Extract bright areas
+    self.highPassUniforms.tDiffuse.value = readBuffer.texture;
+    self.highPassUniforms.luminosityThreshold.value = this.threshold;
+    quad.material = self.materialHighPassFilter;
+    renderer.setRenderTarget(this.renderTargetBright);
+    renderer.clear();
+    quad.render(renderer);
+
+    // 2. Blur all the mips progressively
+    let input = this.renderTargetBright;
+    for (let i = 0; i < this.nMips; i++) {
+      const blur = this.separableBlurMaterials[i];
+      quad.material = blur;
+      blur.uniforms.colorTexture.value = input.texture;
+      blur.uniforms.direction.value = BLUR_X;
+      renderer.setRenderTarget(this.renderTargetsHorizontal[i]);
+      renderer.clear();
+      quad.render(renderer);
+      blur.uniforms.colorTexture.value = this.renderTargetsHorizontal[i].texture;
+      blur.uniforms.direction.value = BLUR_Y;
+      renderer.setRenderTarget(this.renderTargetsVertical[i]);
+      renderer.clear();
+      quad.render(renderer);
+      input = this.renderTargetsVertical[i];
+    }
+
+    // 3. Composite all the mips
+    quad.material = this.compositeMaterial;
+    this.compositeMaterial.uniforms.bloomStrength.value = this.strength;
+    this.compositeMaterial.uniforms.bloomRadius.value = this.radius;
+    this.compositeMaterial.uniforms.bloomTintColors.value = this.bloomTintColors;
+    renderer.setRenderTarget(this.renderTargetsHorizontal[0]);
+    renderer.clear();
+    quad.render(renderer);
+
+    // (three's step 4, the additive blend onto readBuffer, is the final pass's `+ bloom`.)
+    if (maskActive) renderer.state.buffers.stencil.setTest(true);
+    renderer.setClearColor(self._oldClearColor, self._oldClearAlpha);
+    renderer.autoClear = oldAutoClear;
+  }
+}
+
+/**
+ * Bloom, haze, tone mapping, sRGB and grade in one pass, drawn to the screen (FinalShader). It is the last pass,
+ * so the frame it reads (and the scene depth, in the same target) is never the one it draws into.
+ * The shader does the tone mapping itself, with defines kept in step with the renderer exactly like three's OutputPass.
+ */
+export class FinalPass extends DepthShaderPass {
+  private outputColorSpace: string | null = null;
+  private toneMapping: THREE.ToneMapping | null = null;
+
+  constructor(
+    depth: { value: THREE.Texture | null },
+    private readonly bloom: { readonly texture: THREE.Texture },
+  ) {
+    super(FinalShader, depth);
+    // Three would otherwise inject its own tone mapping into the program, on top of the one in the shader.
+    this.material.toneMapped = false;
+  }
+
+  override render(renderer: THREE.WebGLRenderer, writeBuffer: THREE.WebGLRenderTarget, readBuffer: THREE.WebGLRenderTarget, deltaTime: number, maskActive: boolean) {
+    this.uniforms.tBloom.value = this.bloom.texture;
+    this.uniforms.toneMappingExposure.value = renderer.toneMappingExposure;
+    if (this.outputColorSpace !== renderer.outputColorSpace || this.toneMapping !== renderer.toneMapping) {
+      this.outputColorSpace = renderer.outputColorSpace;
+      this.toneMapping = renderer.toneMapping;
+      const defines: Record<string, string> = {};
+      if (THREE.ColorManagement.getTransfer(renderer.outputColorSpace) === THREE.SRGBTransfer) defines.SRGB_TRANSFER = '';
+      const mapping = TONE_MAPPING_DEFINES[this.toneMapping];
+      if (mapping) defines[mapping] = '';
+      this.material.defines = defines;
+      this.material.needsUpdate = true;
+    }
+    super.render(renderer, writeBuffer, readBuffer, deltaTime, maskActive);
+  }
+}
+
+const TONE_MAPPING_DEFINES: Partial<Record<THREE.ToneMapping, string>> = {
+  [THREE.LinearToneMapping]: 'LINEAR_TONE_MAPPING',
+  [THREE.ReinhardToneMapping]: 'REINHARD_TONE_MAPPING',
+  [THREE.CineonToneMapping]: 'CINEON_TONE_MAPPING',
+  [THREE.ACESFilmicToneMapping]: 'ACES_FILMIC_TONE_MAPPING',
+  [THREE.AgXToneMapping]: 'AGX_TONE_MAPPING',
+  [THREE.NeutralToneMapping]: 'NEUTRAL_TONE_MAPPING',
+  [THREE.CustomToneMapping]: 'CUSTOM_TONE_MAPPING',
+};
+
 /**
  * Multiplies the occlusion map into the frame (AoShader), via the spare buffer and copied straight back, so the
- * frame stays in the scene's own target and nothing swaps. Swapping would make the haze pass draw into the target
- * whose depth texture it reads: a feedback loop where the depth texture is attached directly. The copy overwrites
- * every pixel, so it is safe on a multisampled target that was already resolved (unlike blending onto it).
+ * frame stays in the scene's own target and nothing swaps. Swapping would put the overlays (drawn next) into the
+ * spare target, whose depth buffer lacks the scene depth they must test against. Applying the occlusion in the final
+ * shader instead would darken those overlays and let the bloom pick from the un-occluded frame. The copy
+ * overwrites every pixel, so it is safe on a multisampled target that was already resolved (unlike blending onto it).
  */
 export class AoApplyPass extends DepthShaderPass {
   private readonly copy = new FullScreenQuad(new THREE.ShaderMaterial({ ...CopyShader, uniforms: THREE.UniformsUtils.clone(CopyShader.uniforms), depthTest: false, depthWrite: false }));
@@ -456,7 +592,7 @@ export class AoApplyPass extends DepthShaderPass {
     this.uniforms.tAoDepth.value = this.depth.value;
     super.render(renderer, writeBuffer, readBuffer, deltaTime, maskActive);
     (this.copy.material as THREE.ShaderMaterial).uniforms.tDiffuse.value = writeBuffer.texture;
-    // No clear: it would wipe the scene depth the haze pass reads from this target.
+    // No clear: it would wipe the scene depth the final pass reads from this target.
     const autoClear = renderer.autoClear;
     renderer.autoClear = false;
     try {
@@ -482,14 +618,13 @@ export function sceneSamples(userAgent: string): number {
   return /OculusBrowser/.test(userAgent) ? 0 : 4;
 }
 
-/** The scene drawn through ambient occlusion, bloom, haze, tone mapping and the grade. */
+/** The scene drawn through ambient occlusion, bloom, and one final pass of haze, tone mapping and the grade. */
 export class PostFx {
   readonly composer: EffectComposer;
   private readonly ao: AoPass;
   private readonly aoApply: AoApplyPass;
-  private readonly bloom: UnrealBloomPass;
-  private readonly haze: DepthShaderPass;
-  private readonly grade: ShaderPass;
+  private readonly bloom: BloomPass;
+  private readonly final: FinalPass;
 
   constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera) {
     // Multisampled HDR target with a depth texture: antialiasing survives, and the haze can read depth.
@@ -502,17 +637,14 @@ export class PostFx {
     this.aoApply = new AoApplyPass(scenePass.depth);
     // The occlusion map keeps its texture object across resizes, so it is handed over once.
     this.aoApply.uniforms.tAo.value = this.ao.gtaoMap;
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.3, 0.6, 0.9);
-    this.haze = new DepthShaderPass(HazeShader, scenePass.depth);
-    this.grade = new ShaderPass(GradeShader);
+    this.bloom = new BloomPass(new THREE.Vector2(1, 1), 0.3, 0.6, 0.9);
+    this.final = new FinalPass(scenePass.depth, this.bloom);
     this.composer.addPass(scenePass);
     this.composer.addPass(this.ao);
     this.composer.addPass(this.aoApply);
     this.composer.addPass(new OverlayPass(scene, camera));
     this.composer.addPass(this.bloom);
-    this.composer.addPass(this.haze);
-    this.composer.addPass(new OutputPass());
-    this.composer.addPass(this.grade);
+    this.composer.addPass(this.final);
   }
 
   setSize(w: number, h: number, pixelRatio: number): void {
@@ -521,7 +653,7 @@ export class PostFx {
   }
 
   update(p: LookParams, s: LookScene): void {
-    applyLook({ haze: this.haze, grade: this.grade, bloom: this.bloom, ao: this.ao, aoApply: this.aoApply }, p, s);
+    applyLook({ final: this.final, bloom: this.bloom, ao: this.ao, aoApply: this.aoApply }, p, s);
   }
 
   render(): void {
