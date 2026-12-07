@@ -306,10 +306,11 @@ describe('layers', () => {
 /** A renderer that records, at each draw, which layers the camera saw, the background and whether it cleared. */
 function recordingRenderer(camera: THREE.Camera, scene: THREE.Scene) {
   const drawn: unknown[] = [];
+  const needsDuringDraw: boolean[] = [];
   const draws: { overlays: boolean; world: boolean; background: unknown; autoClear: boolean; matrices: boolean }[] = [];
   const renderer = {
     autoClear: true,
-    shadowMap: { autoUpdate: true },
+    shadowMap: { autoUpdate: true, needsUpdate: false },
     setRenderTarget() {},
     clear() {},
     getClearColor(c: THREE.Color) {
@@ -322,10 +323,11 @@ function recordingRenderer(camera: THREE.Camera, scene: THREE.Scene) {
     setClearAlpha() {},
     render(obj: unknown) {
       drawn.push(obj);
+      needsDuringDraw.push(this.shadowMap.needsUpdate);
       draws.push({ overlays: camera.layers.isEnabled(OVERLAY_LAYER), world: camera.layers.isEnabled(0), background: scene.background, autoClear: this.autoClear, matrices: scene.matrixWorldAutoUpdate });
     },
   };
-  return { renderer: renderer as unknown as THREE.WebGLRenderer, draws, drawn, raw: renderer };
+  return { renderer: renderer as unknown as THREE.WebGLRenderer, draws, drawn, raw: renderer, needsDuringDraw };
 }
 
 describe('sceneSamples', () => {
@@ -364,5 +366,17 @@ describe('game overlays and the screen effects', () => {
     expect(scene.background).not.toBeNull();
     expect(raw.autoClear).toBe(true);
     expect(raw.shadowMap.autoUpdate).toBe(true);
+  });
+
+  it('never lets a pending shadow redraw be consumed by its overlay-layer draw, and hands it back untouched', () => {
+    const { scene, camera, target } = setup();
+    const { renderer, raw, needsDuringDraw } = recordingRenderer(camera, scene);
+    raw.shadowMap.needsUpdate = true;
+    new OverlayPass(scene, camera).render(renderer, target, target, 0, false);
+    expect(needsDuringDraw).toEqual([false]);
+    expect(raw.shadowMap.needsUpdate).toBe(true);
+    raw.shadowMap.needsUpdate = false;
+    new OverlayPass(scene, camera).render(renderer, target, target, 0, false);
+    expect(raw.shadowMap.needsUpdate).toBe(false);
   });
 });
