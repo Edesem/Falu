@@ -32,6 +32,7 @@ function groupKey(m: THREE.Mesh): string {
 /**
  * Collapses the plain static meshes under `root` into one mesh per (material, shadow flags, geometry layout).
  * Merged geometry is expressed in root's local space, so root keeps its own transform and userData.
+ * A group with `userData.mergeUnit` set is left alone (merge it on its own by calling this on it).
  * Instanced meshes, sprites, meshes with custom depth materials and mirrored meshes stay as they are.
  * The source geometries are shared and cached, so they are cloned, never changed or disposed.
  */
@@ -42,6 +43,8 @@ export function mergeStatic(root: THREE.Object3D): void {
   const collect = (o: THREE.Object3D) => {
     // A hidden, layered or ordered subtree would be lost if its meshes moved up to root.
     if (o !== root && (!o.visible || o.layers.mask !== 1 || o.renderOrder !== 0)) return;
+    // A merge unit keeps its meshes (and its place in the tree) so it can move on its own, like a limb.
+    if (o !== root && o.userData.mergeUnit) return;
     if (o !== root && isMergeable(o)) {
       const rel = inverse.clone().multiply(o.matrixWorld);
       // A mirrored transform flips the triangle winding.

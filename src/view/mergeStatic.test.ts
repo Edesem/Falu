@@ -276,3 +276,35 @@ describe('mergeStatic skips special subtrees', () => {
     expect(inner.children).toEqual([a, b]);
   });
 });
+
+describe('mergeStatic merge units', () => {
+  it('keeps a marked subtree in place with its own meshes and position', () => {
+    const root = new THREE.Group();
+    const m = mat('#aa3322');
+    add(root, boxGeo(), m, 0, 0, 0);
+    add(root, boxGeo(), m, 1, 0, 0);
+    const unit = new THREE.Group();
+    unit.userData.mergeUnit = true;
+    unit.position.set(3, 1, 0);
+    root.add(unit);
+    add(unit, boxGeo(), m, 0, 1, 0);
+    add(unit, boxGeo(), m, 0, 2, 0);
+    mergeStatic(root);
+    expect(unit.parent).toBe(root);
+    expect(unit.position.toArray()).toEqual([3, 1, 0]);
+    expect(meshes(unit)).toHaveLength(2);
+    expect(root.children.filter((c) => (c as THREE.Mesh).isMesh)).toHaveLength(1);
+  });
+
+  it('merges the meshes of a marked group when it is the root', () => {
+    const unit = new THREE.Group();
+    unit.userData.mergeUnit = true;
+    unit.position.set(3, 1, 0);
+    const m = mat('#aa3322');
+    add(unit, boxGeo(), m, 0, 1, 0);
+    add(unit, boxGeo(), m, 0, 2, 0);
+    mergeStatic(unit);
+    expect(meshes(unit)).toHaveLength(1);
+    expect(unit.position.toArray()).toEqual([3, 1, 0]);
+  });
+});
