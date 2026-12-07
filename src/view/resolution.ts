@@ -9,11 +9,16 @@ export const MIN_PIXEL_RATIO = 1;
 
 const STEP = 0.25;
 const WINDOW_MS = 1000;
-const HITCH_MS = 250;
-const SLOW_MS = 33;
+/** Frames longer than this are a gap (hidden tab, resume), not load, and are discarded. */
+const GAP_MS = 1000;
+/** Average frame time above which a window is slow: a bit above a 30 Hz frame so a 30 fps refresh cap isn't mistaken for load. */
+export const SLOW_FRAME_MS = 36;
 const FAST_MS = 20;
 const SLOW_WINDOWS = 2;
 const FAST_WINDOWS = 3;
+/** After a raised ratio fails again, the fast windows needed before the next raise grow by this factor, up to the max. */
+const BACKOFF_FACTOR = 4;
+const MAX_FAST_WINDOWS = 48;
 const COOLDOWN_WINDOWS = 2;
 
 /** The highest render pixel ratio the settings allow on a screen with this device pixel ratio. */
@@ -37,6 +42,8 @@ export class AdaptiveResolution {
   private slow = 0;
   private fast = 0;
   private cooldown = 0;
+  private fastNeeded = FAST_WINDOWS;
+  private lastWasUp = false;
 
   constructor({ cap }: { cap: number }) {
     this.cap = cap;
@@ -47,19 +54,28 @@ export class AdaptiveResolution {
     return this.current;
   }
 
+  /** A new ceiling restarts at that ceiling with no history; the same ceiling changes nothing. */
   setCap(cap: number): void {
+    if (cap === this.cap) return;
     this.cap = cap;
     this.current = cap;
+    this.reset();
+    this.cooldown = 0;
+    this.fastNeeded = FAST_WINDOWS;
+    this.lastWasUp = false;
+  }
+
+  /** Forgets the current partial window and streaks (after the tab was hidden), keeping the ratio. */
+  reset(): void {
     this.elapsed = 0;
     this.frames = 0;
     this.slow = 0;
     this.fast = 0;
-    this.cooldown = 0;
   }
 
   /** Call once per animation frame with the real time since the last one; returns the new ratio when it changed. */
   frame(frameMs: number): number | null {
-    if (!(frameMs > 0) || frameMs > HITCH_MS) return null;
+    if (!(frameMs > 0) || frameMs > GAP_MS) return null;
     this.elapsed += frameMs;
     this.frames++;
     if (this.elapsed < WINDOW_MS) return null;
@@ -70,7 +86,7 @@ export class AdaptiveResolution {
       this.cooldown--;
       return null;
     }
-    if (average > SLOW_MS) {
+    if (average > SLOW_FRAME_MS) {
       this.slow++;
       this.fast = 0;
     } else if (average < FAST_MS) {
@@ -83,8 +99,12 @@ export class AdaptiveResolution {
     const floor = Math.min(MIN_PIXEL_RATIO, this.cap);
     let next = this.current;
     if (this.slow >= SLOW_WINDOWS) next = Math.max(floor, this.current - STEP);
-    else if (this.fast >= FAST_WINDOWS) next = Math.min(this.cap, this.current + STEP);
+    else if (this.fast >= this.fastNeeded) next = Math.min(this.cap, this.current + STEP);
     if (next === this.current) return null;
+    const up = next > this.current;
+    // A raise that fails again must wait much longer before the next try.
+    if (!up && this.lastWasUp) this.fastNeeded = Math.min(MAX_FAST_WINDOWS, this.fastNeeded * BACKOFF_FACTOR);
+    this.lastWasUp = up;
     this.current = next;
     this.slow = 0;
     this.fast = 0;

@@ -1,4 +1,4 @@
-import { AdaptiveResolution, EFFECTS_PIXEL_RATIO_CAP, MAX_PIXEL_RATIO, pixelRatioCap } from './resolution';
+import { AdaptiveResolution, EFFECTS_PIXEL_RATIO_CAP, MAX_PIXEL_RATIO, pixelRatioCap, SLOW_FRAME_MS } from './resolution';
 
 describe('pixelRatioCap', () => {
   it('exposes the defaults in one place', () => {
@@ -30,6 +30,19 @@ describe('pixelRatioCap', () => {
   });
 });
 
+/** Feeds whole windows of frames at `ms`; reports the 1-based window of each change. */
+function windows(a: AdaptiveResolution, ms: number, count: number): { window: number; ratio: number }[] {
+  const out: { window: number; ratio: number }[] = [];
+  const perWindow = Math.ceil(1000 / ms);
+  for (let w = 1; w <= count; w++) {
+    for (let i = 0; i < perWindow; i++) {
+      const r = a.frame(ms);
+      if (r !== null) out.push({ window: w, ratio: r });
+    }
+  }
+  return out;
+}
+
 /** Feeds `seconds` of frames at `ms` each; returns the last non-null ratio change. */
 function run(a: AdaptiveResolution, ms: number, seconds: number): number[] {
   const changes: number[] = [];
@@ -53,14 +66,57 @@ describe('AdaptiveResolution', () => {
     expect(a.ratio).toBe(1.75);
   });
 
-  it('waits a cooldown of two windows before the next change', () => {
+  it('waits a cooldown of two windows before the next step down', () => {
     const a = new AdaptiveResolution({ cap: 2 });
-    const changes = run(a, 40, 12);
-    expect(changes[0]).toBe(1.75);
-    expect(changes[1]).toBe(1.5);
-    // Two slow windows to the first change, two cooldown, two more to the second: 6 windows minimum.
-    const b = new AdaptiveResolution({ cap: 2 });
-    expect(run(b, 40, 5.5).length).toBe(1);
+    const changes = windows(a, 40, 8);
+    // Slow windows 1-2 step down; 3-4 are cooldown; 5-6 are slow again, so the second step is window 6.
+    expect(changes).toEqual([
+      { window: 2, ratio: 1.75 },
+      { window: 6, ratio: 1.5 },
+    ]);
+  });
+
+  it('waits a cooldown after a step up too', () => {
+    const a = new AdaptiveResolution({ cap: 2 });
+    windows(a, 40, 2); // down to 1.75
+    const up = windows(a, 10, 5); // two cooldown windows, then three fast windows
+    expect(up).toEqual([{ window: 5, ratio: 2 }]);
+    // Slow again straight away: two cooldown windows, then two slow windows.
+    expect(windows(a, 40, 4)).toEqual([{ window: 4, ratio: 1.75 }]);
+  });
+
+  it('resets the slow streak when a window falls in the band', () => {
+    const a = new AdaptiveResolution({ cap: 2 });
+    windows(a, 40, 1);
+    windows(a, 25, 1);
+    expect(windows(a, 40, 1)).toEqual([]);
+    expect(a.ratio).toBe(2);
+  });
+
+  it('does not mistake a 30 fps refresh cap for load', () => {
+    expect(SLOW_FRAME_MS).toBeGreaterThan(33.4);
+    const a = new AdaptiveResolution({ cap: 2 });
+    expect(run(a, 33.4, 120)).toEqual([]);
+    expect(a.ratio).toBe(2);
+  });
+
+  it('adapts on a persistently slow machine with 300 ms frames', () => {
+    const a = new AdaptiveResolution({ cap: 2 });
+    expect(run(a, 300, 30).length).toBeGreaterThan(0);
+    expect(a.ratio).toBeLessThan(2);
+  });
+
+  it('does not flip forever when only the higher ratio is too slow', () => {
+    const a = new AdaptiveResolution({ cap: 1.5 });
+    const changes: number[] = [];
+    for (let t = 0; t < 120000; ) {
+      const ms = a.ratio >= 1.5 ? 40 : 18;
+      const r = a.frame(ms);
+      if (r !== null) changes.push(r);
+      t += ms;
+    }
+    expect(changes.length).toBeLessThanOrEqual(7);
+    expect(a.ratio).toBe(1.25);
   });
 
   it('never goes below 1', () => {
@@ -109,18 +165,39 @@ describe('AdaptiveResolution', () => {
     expect(a.ratio).toBe(lowered);
   });
 
-  it('ignores hitches longer than 250 ms', () => {
+  it('discards gaps longer than a second', () => {
     const a = new AdaptiveResolution({ cap: 2 });
-    for (let i = 0; i < 20; i++) expect(a.frame(1000)).toBeNull();
-    expect(a.ratio).toBe(2);
-    // Hitches do not count towards a window either: 2 s of fast frames with hitches mixed in stay fast.
+    for (let i = 0; i < 20; i++) expect(a.frame(5000)).toBeNull();
     expect(run(a, 16, 2)).toEqual([]);
+    // A gap in the middle of a slow window does not count towards it.
+    const b = new AdaptiveResolution({ cap: 2 });
+    windows(b, 40, 1);
+    b.frame(5000);
+    expect(windows(b, 40, 1)).toEqual([{ window: 1, ratio: 1.75 }]);
+  });
+
+  it('reset clears a partial window and the streaks but keeps the ratio', () => {
+    const a = new AdaptiveResolution({ cap: 2 });
+    windows(a, 40, 2);
+    expect(a.ratio).toBe(1.75);
+    for (let i = 0; i < 24; i++) a.frame(40); // 960 ms of a slow window
+    a.reset();
+    expect(a.ratio).toBe(1.75);
+    a.frame(40); // would have completed the window without the reset
+    expect(windows(a, 40, 1)).toEqual([]);
   });
 
   it('stays at a cap below 1', () => {
     const a = new AdaptiveResolution({ cap: 0.75 });
     expect(run(a, 60, 20)).toEqual([]);
     expect(a.ratio).toBe(0.75);
+  });
+
+  it('keeps the adapted ratio when setCap gets the same cap', () => {
+    const a = new AdaptiveResolution({ cap: 2 });
+    windows(a, 40, 2);
+    a.setCap(2);
+    expect(a.ratio).toBe(1.75);
   });
 
   it('resets to the new cap and forgets history on setCap', () => {
