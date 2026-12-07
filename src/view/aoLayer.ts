@@ -1,16 +1,16 @@
 import * as THREE from 'three';
 
 /**
- * The layer for things the ambient occlusion pass must not draw into its depth and normals: it draws everything
- * solid, so the moon would be a disc of shade; points (stars) never occlude.
- * The AO pass's camera leaves this layer out; the view camera and the pointer see it like any other.
+ * The layer for the stars and the moon, which draw no depth and so never reach the ambient occlusion (it reads the
+ * scene pass's depth, not a pass of its own). Kept as a marker for such things; the view camera and the pointer
+ * see it like any other layer.
  */
 export const NO_AO_LAYER = 1;
 
 /**
  * The layer for game overlays (selection ring, placement fill, path ribbon, badges, idle markers), and the smoke,
  * snow and birds drawn with them. The screen effects draw it after the ambient occlusion, so the occlusion never
- * dims the signals the player reads, and the AO's depth pass never sees it.
+ * dims the signals the player reads, and the scene depth the occlusion reads never holds it.
  */
 export const OVERLAY_LAYER = 2;
 
