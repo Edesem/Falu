@@ -5,10 +5,11 @@ import { fenceEdges } from './fences';
 import type { Building } from '../sim/map';
 import type { GameState } from '../sim/state';
 import { field } from './crops';
-import { box, cyl, geo, mat, part } from './materials';
+import { box, cyl, geo, markShared, mat, part } from './materials';
 import { houseVariety } from './houseVariety';
 import { hash2 } from './noise';
 import { mergeStatic } from './mergeStatic';
+import { freeze } from './staticMatrix';
 import { terrainHeight } from '../sim/terrain';
 
 const WOOD = '#6b4a2e';
@@ -83,9 +84,9 @@ function gableRoof(
 }
 
 /** The fonó's own glass, so its windows can glow on winter evenings while the houses' glow follows the night. */
-export const fonoGlass = new THREE.MeshStandardMaterial({ color: '#2c3a4a', roughness: 0.25, emissive: '#ffb04a', emissiveIntensity: 0 });
+export const fonoGlass = markShared(new THREE.MeshStandardMaterial({ color: '#2c3a4a', roughness: 0.25, emissive: '#ffb04a', emissiveIntensity: 0 }));
 /** Window glass of lived-in houses: it glows with lamplight after dark (the view sets the glow). */
-export const litGlass = new THREE.MeshStandardMaterial({ color: '#2c3a4a', roughness: 0.25, emissive: '#ffb04a', emissiveIntensity: 0 });
+export const litGlass = markShared(new THREE.MeshStandardMaterial({ color: '#2c3a4a', roughness: 0.25, emissive: '#ffb04a', emissiveIntensity: 0 }));
 
 function window(g: THREE.Object3D, shutters: string, x: number, y: number, z: number, rotY: number, lit: boolean | THREE.Material = false): void {
   const w = new THREE.Group();
@@ -469,7 +470,7 @@ export function buildingKey(b: Building, look: BuildingLook): string {
 export function buildingModel(s: GameState, b: Building, look: BuildingLook): THREE.Group {
   const g = buildingModelUnmerged(s, b, look);
   mergeStatic(g);
-  return g;
+  return freeze(g);
 }
 
 /** The building assembled part by part, before merging. */
@@ -514,7 +515,7 @@ export function plotFences(s: GameState): THREE.Group {
       segs.push({ x: a[0] + (b[0] - a[0]) * f, z: a[1] + (b[1] - a[1]) * f, len: len / n, angle: Math.atan2(b[1] - a[1], b[0] - a[0]) });
     }
   }
-  if (!segs.length) return g;
+  if (!segs.length) return freeze(g);
   const posts = new THREE.InstancedMesh(box(0.03, 0.2, 0.03), mat('#6b4a2e'), segs.length * 3);
   const rails = new THREE.InstancedMesh(box(1, 0.05, 0.02), mat('#8a6a42', { map: 'logs' }), segs.length * 2);
   const m = new THREE.Matrix4();
@@ -541,5 +542,5 @@ export function plotFences(s: GameState): THREE.Group {
   posts.castShadow = rails.castShadow = true;
   posts.receiveShadow = rails.receiveShadow = true;
   g.add(posts, rails);
-  return g;
+  return freeze(g);
 }

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { GameMap } from '../sim/map';
 import { terrainHeight } from '../sim/terrain';
+import { freeze, refreeze } from './staticMatrix';
 
 /** Mesh vertices per world unit along each side. */
 const STEPS = 2;
@@ -14,7 +15,7 @@ export function buildGroundMesh(map: GameMap, texture: THREE.Texture): THREE.Mes
   ground.receiveShadow = true;
   ground.name = 'ground';
   updateGroundHeights(ground, map);
-  return ground;
+  return freeze(ground);
 }
 
 /** Lifts the ground's vertices to the map's heights again, after builders levelled a site. */
@@ -36,7 +37,8 @@ export function groundPointAt(raycaster: THREE.Raycaster, ground: THREE.Mesh, ma
   return [x, y];
 }
 
-/** Stands an object on the land under its x and z, `lift` above it. */
+/** Stands an object on the land under its x and z, `lift` above it. A frozen object's matrices follow. */
 export function seat(map: GameMap, obj: THREE.Object3D, lift = 0): void {
   obj.position.y = terrainHeight(map, obj.position.x, obj.position.z) + lift;
+  refreeze(obj);
 }

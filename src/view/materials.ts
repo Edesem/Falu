@@ -10,12 +10,22 @@ const texes = new Map<string, THREE.Texture>();
 /** Materials made by mat(): plain lit surfaces that may be merged with others of a different colour (see vertexColoured). */
 const bakeable = new WeakSet<THREE.Material>();
 const vertexMats = new Map<string, THREE.MeshStandardMaterial>();
+/** Resources that live as long as the page: disposeScene leaves them alone, so a remounted view can reuse them. */
+const shared = new WeakSet<object>();
+
+/** Marks a geometry, material or texture as shared and long-lived, and hands it back. */
+export function markShared<T extends object>(r: T): T {
+  shared.add(r);
+  return r;
+}
+
+export const isShared = (r: object): boolean => shared.has(r);
 
 export function mat(color: string, opts: { rough?: number; flat?: boolean; map?: string; side?: THREE.Side; vertex?: boolean } = {}): THREE.MeshStandardMaterial {
   const key = `${color}|${opts.rough ?? 0.9}|${opts.flat ? 1 : 0}|${opts.map ?? ''}|${opts.side ?? 0}|${opts.vertex ? 1 : 0}`;
   let m = mats.get(key) as THREE.MeshStandardMaterial | undefined;
   if (!m) {
-    m = withRim(
+    m = markShared(withRim(
       new THREE.MeshStandardMaterial({
         color,
         roughness: opts.rough ?? 0.9,
@@ -25,7 +35,7 @@ export function mat(color: string, opts: { rough?: number; flat?: boolean; map?:
         side: opts.side ?? THREE.FrontSide,
         vertexColors: opts.vertex ?? false,
       }),
-    );
+    ));
     mats.set(key, m);
     if (!opts.vertex) bakeable.add(m);
   }
@@ -43,7 +53,7 @@ export function vertexColoured(m: THREE.MeshStandardMaterial): THREE.MeshStandar
   const key = [m.map?.uuid ?? '', m.roughness, m.metalness, m.side, m.flatShading ? 1 : 0, m.transparent ? 1 : 0, m.opacity].join('|');
   let v = vertexMats.get(key);
   if (!v) {
-    v = withRim(
+    v = markShared(withRim(
       new THREE.MeshStandardMaterial({
         color: 0xffffff,
         vertexColors: true,
@@ -55,7 +65,7 @@ export function vertexColoured(m: THREE.MeshStandardMaterial): THREE.MeshStandar
         transparent: m.transparent,
         opacity: m.opacity,
       }),
-    );
+    ));
     vertexMats.set(key, v);
   }
   return v;
@@ -64,7 +74,7 @@ export function vertexColoured(m: THREE.MeshStandardMaterial): THREE.MeshStandar
 export function geo<T extends THREE.BufferGeometry>(key: string, make: () => T): T {
   let g = geos.get(key) as T | undefined;
   if (!g) {
-    g = make();
+    g = markShared(make());
     geos.set(key, g);
   }
   return g;
@@ -107,6 +117,7 @@ function canvasTexture(key: string, w: number, h: number, paint: Painter): THREE
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.anisotropy = 8;
+  markShared(t);
   texes.set(key, t);
   return t;
 }

@@ -10,6 +10,7 @@ import { densityAt, forestDensity } from './forestDensity';
 import { buildHillGeometry } from './hillMesh';
 import { groundFeatures } from './groundFeatures';
 import { fbm, hash2, noise2 } from './noise';
+import { freeze } from './staticMatrix';
 import { createKeyedMemo, createScratch, fillRect, treeSignature } from './paintCache';
 import { coverage, splatPaths } from './pathSplat';
 import { pathSamples } from '../sim/paths';
@@ -552,6 +553,8 @@ export function buildSurroundings(map: GameMap): {
   const material = new THREE.MeshStandardMaterial({ roughness: 1, map: detail.texture });
   // Divide out the grain's average so the hills keep the meadow's colour on average.
   material.color.setScalar(1 / detail.mean);
+  // The baked colours only live in a shader uniform, which a scan of the material's properties does not find.
+  material.userData.ownedTextures = [colorMap];
   material.onBeforeCompile = (shader) => {
     shader.uniforms.hillColors = { value: colorMap };
     shader.uniforms.hillOrigin = { value: new THREE.Vector2(...origin) };
@@ -615,6 +618,8 @@ export function buildSurroundings(map: GameMap): {
     }
     ring.attributes.color.needsUpdate = true;
   };
+  freeze(hills);
+  freeze(mountains);
   return { hills, mountains, recolor, hillColors: { texture: colorMap, origin, size } };
 }
 

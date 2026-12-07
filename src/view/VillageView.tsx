@@ -34,6 +34,9 @@ import { buildSurroundings, groundSignature, LOOKS, paintGround, skyTexture } fr
 import { hash2 } from './noise';
 import { buildGrass } from './grass';
 import { buildPond, buildRocks, buildTrees } from './nature';
+import { freeze } from './staticMatrix';
+import { disposeScene } from './disposeScene';
+import { markShared } from './materials';
 import { buildGroundMesh, groundPointAt, seat, updateGroundHeights } from './terrain';
 import { terrainHeight } from '../sim/terrain';
 import { pick, type Picked } from './picking';
@@ -102,9 +105,9 @@ function badge(kind: BadgeKind): THREE.Sprite {
         }
       }
     }
-    const t = new THREE.CanvasTexture(c);
+    const t = markShared(new THREE.CanvasTexture(c));
     t.colorSpace = THREE.SRGBColorSpace;
-    m = new THREE.SpriteMaterial({ map: t, depthTest: false });
+    m = markShared(new THREE.SpriteMaterial({ map: t, depthTest: false }));
     badgeCache.set(kind, m);
   }
   const s = markOverlay(new THREE.Sprite(m));
@@ -294,9 +297,10 @@ export function VillageView() {
     const birds = new Birds(look0.x, look0.z);
     scene.add(ground, surroundings.hills, surroundings.mountains, trees.group, buildRocks(store.state), pond.group, smoke.group, weather.points, birds.group);
 
-    const dynamic = new THREE.Group();
+    // The containers sit at the origin and never move; what they hold keeps its own flags.
+    const dynamic = freeze(new THREE.Group());
     dynamic.name = 'dynamic';
-    const people = new THREE.Group();
+    const people = freeze(new THREE.Group());
     people.name = 'people';
     let fences = new THREE.Group();
     let grass = new THREE.Group();
@@ -363,11 +367,11 @@ export function VillageView() {
     let season: Season | null = null;
     let groundSig = '';
     let badges: THREE.Sprite[] = [];
-    const stones = new THREE.Group();
+    const stones = freeze(new THREE.Group());
     stones.name = 'stones';
     scene.add(stones);
     const stoneMeshes = new Map<number, { key: string; obj: THREE.Object3D }>();
-    const bushes = new THREE.Group();
+    const bushes = freeze(new THREE.Group());
     bushes.name = 'bushes';
     scene.add(bushes);
     const bushMeshes = new Map<number, { key: string; obj: THREE.Object3D }>();
@@ -914,7 +918,6 @@ export function VillageView() {
       cancelAnimationFrame(raf);
       unsub();
       unsubGraphics();
-      for (const g of villagerMeshes.values()) disposePerson(g);
       villagerMeshes.clear();
       ro.disconnect();
       densityQuery?.removeEventListener('change', onDensityChange);
@@ -923,20 +926,18 @@ export function VillageView() {
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('keyup', onKey);
-      ribbon.geometry.dispose();
-      (ribbon.material as THREE.Material).dispose();
       window.removeEventListener('keydown', onPanKey);
       window.removeEventListener('keyup', onPanKey);
       window.removeEventListener('blur', onBlur);
       controls.dispose();
       for (const env of envs.values()) env.dispose();
       pmrem.dispose();
-      groundTex.dispose();
       skyTex.dispose();
-      stars.geometry.dispose();
-      (stars.material as THREE.Material).dispose();
-      moon.geometry.dispose();
-      (moon.material as THREE.Material).dispose();
+      // Everything in the scene: villagers, buildings, ground, sky objects and overlays. Cached, shared resources stay.
+      disposeScene(scene);
+      // The idle markers are not in the scene while nobody is idle.
+      idleGeometry.dispose();
+      idleMaterial.dispose();
       post?.dispose();
       renderer.dispose();
       mount.removeChild(renderer.domElement);
