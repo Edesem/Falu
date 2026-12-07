@@ -38,7 +38,7 @@ import { pick, type Picked } from './picking';
 import { bushKey, bushLaden, bushModel } from './bushes';
 import { plantedKey, plantedModel } from './plantedTrees';
 import { outcropKey, outcropModel, stoneKey, stoneModel } from './stones';
-import { animatePerson, figureScale, makePerson, needsRebuild, type Person } from './people';
+import { animatePerson, disposePerson, figureScale, makePerson, needsRebuild, type Person } from './people';
 
 // Coloured shade for every lit material; must run before the first material compiles.
 installShadeTint();
@@ -486,12 +486,14 @@ export function VillageView() {
       for (const [id, mesh] of villagerMeshes)
         if (!alive.has(id)) {
           people.remove(mesh);
+          disposePerson(mesh);
           villagerMeshes.delete(id);
         }
       for (const v of s.villagers) {
         let g = villagerMeshes.get(v.id);
         if (g && needsRebuild(g, v)) {
           people.remove(g);
+          disposePerson(g);
           g = undefined;
         }
         if (!g) {
@@ -847,6 +849,8 @@ export function VillageView() {
     return () => {
       cancelAnimationFrame(raf);
       unsub();
+      for (const g of villagerMeshes.values()) disposePerson(g);
+      villagerMeshes.clear();
       ro.disconnect();
       renderer.domElement.removeEventListener('wheel', onWheel, { capture: true });
       window.removeEventListener('pointerup', onUp);
