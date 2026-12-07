@@ -208,3 +208,43 @@ describe('mergeStatic colour baking', () => {
     expect(meshes(root)).toHaveLength(2);
   });
 });
+
+describe('mergeStatic leaves special meshes alone', () => {
+  const twoPlus = (tweak: (m: THREE.Mesh) => void) => {
+    const root = new THREE.Group();
+    const material = new THREE.MeshStandardMaterial();
+    const a = add(root, boxGeo(), material);
+    const b = add(root, boxGeo(), material, 1, 0, 0);
+    add(root, boxGeo(), material, 2, 0, 0);
+    add(root, boxGeo(), material, 3, 0, 0);
+    tweak(a);
+    tweak(b);
+    mergeStatic(root);
+    return { root, a, b };
+  };
+
+  it('keeps meshes that own their geometry, which would otherwise leak', () => {
+    const { root, a, b } = twoPlus((m) => (m.userData.ownGeometry = true));
+    expect(root.children).toContain(a);
+    expect(root.children).toContain(b);
+  });
+
+  it('keeps hidden meshes', () => {
+    const { root, a, b } = twoPlus((m) => (m.visible = false));
+    expect(root.children).toContain(a);
+    expect(root.children).toContain(b);
+  });
+
+  it('keeps meshes on another layer', () => {
+    const { root, a, b } = twoPlus((m) => m.layers.set(2));
+    expect(root.children).toContain(a);
+    expect(root.children).toContain(b);
+  });
+
+  it('keeps meshes with a render order or without frustum culling', () => {
+    const order = twoPlus((m) => (m.renderOrder = 3));
+    expect(order.root.children).toContain(order.a);
+    const cull = twoPlus((m) => (m.frustumCulled = false));
+    expect(cull.root.children).toContain(cull.a);
+  });
+});

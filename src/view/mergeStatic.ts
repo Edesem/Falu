@@ -9,6 +9,8 @@ function isMergeable(o: THREE.Object3D): o is THREE.Mesh {
   if (!m.isMesh) return false;
   if ((m as THREE.InstancedMesh).isInstancedMesh || (m as THREE.SkinnedMesh).isSkinnedMesh) return false;
   if (Array.isArray(m.material)) return false;
+  // Merging would reset these, or leak a geometry the mesh owns.
+  if (m.userData.ownGeometry || !m.visible || m.layers.mask !== 1 || m.renderOrder !== 0 || !m.frustumCulled) return false;
   if (m.customDepthMaterial || m.customDistanceMaterial) return false;
   // A subclass or instance that hooks rendering expects to stay its own object.
   if (Object.prototype.hasOwnProperty.call(m, 'onBeforeRender') || m.onBeforeRender !== THREE.Object3D.prototype.onBeforeRender) return false;
