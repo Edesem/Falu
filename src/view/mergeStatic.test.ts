@@ -248,3 +248,31 @@ describe('mergeStatic leaves special meshes alone', () => {
     expect(cull.root.children).toContain(cull.a);
   });
 });
+
+describe('mergeStatic skips special subtrees', () => {
+  const underGroup = (tweak: (g: THREE.Group) => void) => {
+    const root = new THREE.Group();
+    const material = new THREE.MeshStandardMaterial();
+    const sub = new THREE.Group();
+    const inner = new THREE.Group();
+    sub.add(inner);
+    root.add(sub);
+    const a = add(inner, boxGeo(), material);
+    const b = add(inner, boxGeo(), material, 1, 0, 0);
+    add(root, boxGeo(), material, 2, 0, 0);
+    add(root, boxGeo(), material, 3, 0, 0);
+    tweak(sub);
+    mergeStatic(root);
+    return { root, sub, inner, a, b };
+  };
+
+  it.each([
+    ['hidden', (g: THREE.Group) => (g.visible = false)],
+    ['on another layer', (g: THREE.Group) => g.layers.set(2)],
+    ['with a render order', (g: THREE.Group) => (g.renderOrder = 2)],
+  ])('keeps meshes under a group that is %s', (_name, tweak) => {
+    const { root, sub, inner, a, b } = underGroup(tweak);
+    expect(root.children).toContain(sub);
+    expect(inner.children).toEqual([a, b]);
+  });
+});

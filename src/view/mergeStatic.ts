@@ -39,16 +39,22 @@ export function mergeStatic(root: THREE.Object3D): void {
   root.updateMatrixWorld(true);
   const inverse = root.matrixWorld.clone().invert();
   const groups = new Map<string, Candidate[]>();
-  root.traverse((o) => {
-    if (o === root || !isMergeable(o)) return;
-    const rel = inverse.clone().multiply(o.matrixWorld);
-    // A mirrored transform flips the triangle winding.
-    if (rel.determinant() <= 0) return;
-    const key = groupKey(o);
-    const list = groups.get(key);
-    if (list) list.push({ mesh: o, rel });
-    else groups.set(key, [{ mesh: o, rel }]);
-  });
+  const collect = (o: THREE.Object3D) => {
+    // A hidden, layered or ordered subtree would be lost if its meshes moved up to root.
+    if (o !== root && (!o.visible || o.layers.mask !== 1 || o.renderOrder !== 0)) return;
+    if (o !== root && isMergeable(o)) {
+      const rel = inverse.clone().multiply(o.matrixWorld);
+      // A mirrored transform flips the triangle winding.
+      if (rel.determinant() > 0) {
+        const key = groupKey(o);
+        const list = groups.get(key);
+        if (list) list.push({ mesh: o, rel });
+        else groups.set(key, [{ mesh: o, rel }]);
+      }
+    }
+    o.children.forEach(collect);
+  };
+  collect(root);
 
   const parents = new Set<THREE.Object3D>();
   for (const list of groups.values()) {
