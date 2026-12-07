@@ -7,6 +7,9 @@ import { withRim } from './rimLight';
 const mats = new Map<string, THREE.Material>();
 const geos = new Map<string, THREE.BufferGeometry>();
 const texes = new Map<string, THREE.Texture>();
+/** Materials made by mat(): plain lit surfaces that may be merged with others of a different colour (see vertexColoured). */
+const bakeable = new WeakSet<THREE.Material>();
+const vertexMats = new Map<string, THREE.MeshStandardMaterial>();
 
 export function mat(color: string, opts: { rough?: number; flat?: boolean; map?: string; side?: THREE.Side; vertex?: boolean } = {}): THREE.MeshStandardMaterial {
   const key = `${color}|${opts.rough ?? 0.9}|${opts.flat ? 1 : 0}|${opts.map ?? ''}|${opts.side ?? 0}|${opts.vertex ? 1 : 0}`;
@@ -24,8 +27,38 @@ export function mat(color: string, opts: { rough?: number; flat?: boolean; map?:
       }),
     );
     mats.set(key, m);
+    if (!opts.vertex) bakeable.add(m);
   }
   return m;
+}
+
+/** Whether a material came from mat() without vertex colours, so its colour can be baked into vertex colours. */
+export const isBakeable = (m: THREE.Material): m is THREE.MeshStandardMaterial => bakeable.has(m);
+
+/**
+ * The shared white material that stands in for every mat() material with the same map, roughness, side and shading,
+ * with each part's own colour carried by a 'color' vertex attribute instead.
+ */
+export function vertexColoured(m: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
+  const key = [m.map?.uuid ?? '', m.roughness, m.metalness, m.side, m.flatShading ? 1 : 0, m.transparent ? 1 : 0, m.opacity].join('|');
+  let v = vertexMats.get(key);
+  if (!v) {
+    v = withRim(
+      new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        vertexColors: true,
+        map: m.map,
+        roughness: m.roughness,
+        metalness: m.metalness,
+        side: m.side,
+        flatShading: m.flatShading,
+        transparent: m.transparent,
+        opacity: m.opacity,
+      }),
+    );
+    vertexMats.set(key, v);
+  }
+  return v;
 }
 
 export function geo<T extends THREE.BufferGeometry>(key: string, make: () => T): T {
