@@ -63,7 +63,7 @@ export function Inspector() {
           </select>
         </label>
         <p className="order">
-          {v.task ? orderText(state, v.task) : 'Click a tree, stone, bush or building site to send them there, or right-click the ground to walk them to a spot.'}
+          {v.task ? orderText(state, v.task) : 'Click a tree, stone, bush or building site to send them there, or right-click (on a touch screen, press and hold) the ground to walk them to a spot.'}
         </p>
         {v.task && (
           <button className="small" onClick={() => notify(game.dispatch({ type: 'cancelOrder', villagerId: v.id }))}>

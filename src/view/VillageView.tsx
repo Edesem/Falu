@@ -5,6 +5,7 @@ import { canWork } from '../sim/jobs';
 import type { OrderTarget } from '../sim/orders';
 import { calendarOf, type Season } from '../sim/calendar';
 import { useUi } from '../ui/uiState';
+import { isLongPress, moveMarkerAt } from './moveMarker';
 import { HeldKeys, mouseButtonsFor, ordersOnRelease, panStep, selectsOnRelease, startTarget } from './cameraPan';
 import balance from '../sim/balance.json';
 import { PathStroke } from './pathInput';
@@ -359,6 +360,17 @@ export function VillageView() {
     selectRing.visible = false;
     scene.add(selectRing);
 
+    // A flag on the ground where the selected villager was sent: a ring with a short post.
+    const moveMarker = new THREE.Group();
+    const moveMaterial = new THREE.MeshBasicMaterial({ color: '#7fe07f', transparent: true, opacity: 0.9, depthWrite: false });
+    moveMarker.add(new THREE.Mesh(new THREE.RingGeometry(0.22, 0.28, 32).rotateX(-Math.PI / 2), moveMaterial));
+    const movePost = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.5, 6), moveMaterial);
+    movePost.position.y = 0.25;
+    moveMarker.add(movePost);
+    markOverlay(moveMarker);
+    moveMarker.visible = false;
+    scene.add(moveMarker);
+
     const villagerMeshes = new Map<number, Person>();
     // A little spinning diamond over villagers who have nothing to do.
     const idleMarkers = new Map<number, THREE.Mesh>();
@@ -712,7 +724,7 @@ export function VillageView() {
     }
 
     // Without a tool, a left press may start a drag that pans the map: select only on a click.
-    let pressedAt: { x: number; y: number } | null = null;
+    let pressedAt: { x: number; y: number; t: number } | null = null;
     // A right press may start a drag that turns the camera: order only on a click.
     let rightPressedAt: { x: number; y: number } | null = null;
     function onDown(e: PointerEvent) {
@@ -733,7 +745,7 @@ export function VillageView() {
         if (at) applyTool(at[0], at[1]);
         return;
       }
-      pressedAt = { x: e.clientX, y: e.clientY };
+      pressedAt = { x: e.clientX, y: e.clientY, t: e.timeStamp };
     }
     /** What is under the pointer: a villager, a building or a node (a forest tree stands for the tree node it was grown from). */
     function pickAt(e: PointerEvent): Picked | null {
@@ -790,7 +802,9 @@ export function VillageView() {
       }
       const down = pressedAt;
       pressedAt = null;
-      if (selectsOnRelease(down, { x: e.clientX, y: e.clientY }, e.button, !!uiRef.current.tool)) selectAt(e);
+      // On a touch screen a still, held press stands in for the right-click order.
+      if (isLongPress(down, { x: e.clientX, y: e.clientY, t: e.timeStamp }, e.pointerType) && !uiRef.current.tool) orderAt(e);
+      else if (selectsOnRelease(down, { x: e.clientX, y: e.clientY }, e.button, !!uiRef.current.tool)) selectAt(e);
       const rightDown = e.button === 2 ? rightPressedAt : null;
       if (e.button === 2) rightPressedAt = null;
       if (ordersOnRelease(rightDown, { x: e.clientX, y: e.clientY }, e.button, !!uiRef.current.tool)) orderAt(e);
@@ -896,6 +910,9 @@ export function VillageView() {
         selectRing.position.set(target.position.x, target.position.y + 0.03, target.position.z);
         selectRing.scale.setScalar(ringSize * pulse);
       }
+      const flag = moveMarkerAt(s, sel);
+      moveMarker.visible = !!flag;
+      if (flag) moveMarker.position.set(flag[0], terrainHeight(s.map, flag[0], flag[1]) + 0.03, flag[1]);
       for (const b of badges) b.position.y = Math.sin(t * 2.5) * 0.05;
 
       wind.value = t;
