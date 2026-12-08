@@ -817,7 +817,7 @@ export function VillageView() {
       const frac = store.dayFraction;
       const t = performance.now() / 1000;
       const green = s.festival.result?.held ? s.buildings.find((b) => b.kind === 'green' && b.done) : undefined;
-      const frameDt = Math.min(0.1, t - lastFrame);
+      const frameDt = Math.min(0.5, t - lastFrame);
       const speedFactor = balance.speedFactors[store.speed];
       walkers.prune(villagerMeshes);
       s.villagers.forEach((v, i) => {

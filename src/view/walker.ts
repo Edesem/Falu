@@ -2,8 +2,10 @@ import type { Point } from './positions';
 
 /** Walking pace in world units per real second at normal game speed. */
 export const WALK_SPEED = 2.2;
-/** A target that moves further than this in one frame is a jump (new job or order), not schedule motion. */
+/** A target that moves further than this (or the schedule's expected motion for the frame, if larger) in one frame is a jump (new job or order), not schedule motion. */
 export const JUMP_DISTANCE = 0.75;
+/** Fastest ordinary schedule motion in world units per real second at normal speed; scales with game speed. */
+export const SCHEDULE_PACE = 8;
 /** Closer than this to the live target, a walker is "there" and follows it exactly again. */
 const ARRIVE = 0.02;
 
@@ -26,7 +28,8 @@ export function createWalkers() {
         walks.set(id, { drawn: [target[0], target[1]], target: [target[0], target[1]], walking: false });
         return [target[0], target[1]];
       }
-      if (Math.hypot(target[0] - w.target[0], target[1] - w.target[1]) > JUMP_DISTANCE) w.walking = true;
+      const jump = Math.max(JUMP_DISTANCE, SCHEDULE_PACE * Math.max(1, speedFactor) * dtSeconds);
+      if (Math.hypot(target[0] - w.target[0], target[1] - w.target[1]) > jump) w.walking = true;
       w.target = [target[0], target[1]];
       if (w.walking) {
         const dx = target[0] - w.drawn[0];

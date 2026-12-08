@@ -54,4 +54,24 @@ describe('walkers', () => {
     w.forget(1);
     expect(w.step(1, [30, 30], 0.016, 1)).toEqual([30, 30]);
   });
+
+  it('follows fast schedule motion exactly at top speed and low frame rate', () => {
+    const w = createWalkers();
+    w.step(1, [0, 0], 0.25, 10);
+    for (let i = 1; i <= 20; i++) expect(w.step(1, [i * 5, 0], 0.25, 10)).toEqual([i * 5, 0]);
+  });
+
+  it('still walks a 15 unit jump at low frame rate and arrives in a sensible time', () => {
+    const w = createWalkers();
+    w.step(1, [0, 0], 0.25, 1);
+    let p = w.step(1, [15, 0], 0.25, 1);
+    expect(p[0]).toBeLessThan(15);
+    let seconds = 0.25;
+    while (p[0] < 15 && seconds < 30) {
+      p = w.step(1, [15, 0], 0.25, 1);
+      seconds += 0.25;
+    }
+    expect(p).toEqual([15, 0]);
+    expect(seconds).toBeLessThan(10);
+  });
 });
