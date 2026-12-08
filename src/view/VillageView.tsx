@@ -14,6 +14,7 @@ import { useGame } from '../ui/useGame';
 import type { GameState } from '../sim/state';
 import { fonoGlow } from './fonoLight';
 import { villagerPosition } from './positions';
+import { createWalkers } from './walker';
 import { buildingKey, buildingModel, fonoGlass, litGlass, plotFences, type BuildingLook } from './buildings';
 import { obbCorners, type Obb } from '../sim/geom';
 import { toolPreview } from './toolPreview';
@@ -809,12 +810,16 @@ export function VillageView() {
 
     let raf = 0;
     let lastFrame = performance.now() / 1000;
+    const walkers = createWalkers();
     const animate = () => {
       const s = store.state;
       if (uiRef.current.tool !== shownTool) showTool(uiRef.current.tool, lastAt);
       const frac = store.dayFraction;
       const t = performance.now() / 1000;
       const green = s.festival.result?.held ? s.buildings.find((b) => b.kind === 'green' && b.done) : undefined;
+      const frameDt = Math.min(0.5, t - lastFrame);
+      const speedFactor = balance.speedFactors[store.speed];
+      walkers.prune(villagerMeshes);
       s.villagers.forEach((v, i) => {
         const g = villagerMeshes.get(v.id);
         if (!g) return;
@@ -825,6 +830,8 @@ export function VillageView() {
           x = green.x + Math.cos(a) * 0.9;
           z = green.y + Math.sin(a) * 0.9;
         }
+        // A new job or order moves the target at once; walk there instead of jumping.
+        [x, z] = walkers.step(v.id, [x, z], frameDt, speedFactor);
         const jitter = green ? 0 : ((v.id * 97) % 7) / 20 - 0.15;
         g.position.x = x + jitter;
         g.position.z = z - jitter;
