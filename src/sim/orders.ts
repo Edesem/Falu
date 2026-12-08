@@ -13,7 +13,11 @@ import { addLog, ageGroupOf, familyOf, type GameState, type Resources, type Task
 const O = balance.orders;
 const W = balance.work;
 
-export type OrderTarget = { type: 'node'; id: number } | { type: 'building'; id: number } | { type: 'point'; x: number; y: number; dayFraction?: number };
+/** `dayFraction` is when in the day the order is given, so walks start where the villager is shown. */
+export type OrderTarget =
+  | { type: 'node'; id: number; dayFraction?: number }
+  | { type: 'building'; id: number; dayFraction?: number }
+  | { type: 'point'; x: number; y: number; dayFraction?: number };
 
 const VERB: Record<NodeKind, string> = { tree: 'chop trees', stone: 'break stone', bush: 'pick berries', outcrop: 'break rock' };
 const NAME: Record<NodeKind, string> = { tree: 'tree', stone: 'stone', bush: 'bush', outcrop: 'rock outcrop' };
@@ -69,6 +73,8 @@ export function orderVillager(s: GameState, villagerId: number, target: OrderTar
   const previousJob = v.task?.previousJob ?? v.job;
   if (target.type === 'point') return sendTo(s, v, target, previousJob);
   if (!canWork(v)) return 'Too young to work';
+  const at = Math.max(0, Math.min(1, target.dayFraction ?? 0));
+  const lead = v.task?.type === 'go' ? { ...xy(currentSpot(s, v, at)), day: s.day, at } : undefined;
   if (target.type === 'node') {
     const n = nodeOf(s, target.id);
     if (!n) return 'Nothing like that to work';
@@ -85,6 +91,7 @@ export function orderVillager(s: GameState, villagerId: number, target: OrderTar
     if (ageGroupOf(v) === 'child') return "Children can't build";
     v.task = { type: 'build', buildingId: b.id, previousJob };
   }
+  if (lead) v.task.lead = lead;
   v.job = 'idle';
   return null;
 }
@@ -107,6 +114,8 @@ export function walkProgress(s: GameState, t: Walk, dayFraction: number): number
  * work until about 17:40, home by 20:00 and there for the night.
  */
 export const WORK_DAY = { atWork: 0.05, leaveWork: 0.4, home: 0.5 } as const;
+
+const xy = ([x, y]: [number, number]) => ({ x, y });
 
 const lerp2 = (a: [number, number], b: [number, number], f: number): [number, number] => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
 

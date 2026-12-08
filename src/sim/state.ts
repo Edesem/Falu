@@ -97,6 +97,15 @@ export interface DayReport {
 }
 
 /** What a villager has been ordered to do by hand. It takes them off their job until it is done. */
+/** Where someone stood when sent to work from a spot the player moved them to, so they walk to the work from there. */
+export interface Lead {
+  x: number;
+  y: number;
+  /** The day and fraction of it when the order was given. */
+  day: number;
+  at: number;
+}
+
 export type Task =
   | {
       type: 'gather';
@@ -108,8 +117,9 @@ export type Task =
       /** How far through the current round trip they are (0..1). */
       trip: number;
       previousJob: Job;
+      lead?: Lead;
     }
-  | { type: 'build'; buildingId: number; previousJob: Job }
+  | { type: 'build'; buildingId: number; previousJob: Job; lead?: Lead }
   | {
       type: 'go';
       /** Where they were sent, and where they set out from. */

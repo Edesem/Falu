@@ -125,13 +125,27 @@ function taskPosition(s: GameState, v: Villager, dayFraction: number, home: Poin
   return lerp(at, home, (f - back) / out);
 }
 
+/**
+ * Someone sent to work from a spot the player moved them to walks from that spot into their work route,
+ * blending towards where the route has them, so neither end of the walk jumps.
+ */
+function fromLead(s: GameState, v: Villager, dayFraction: number, route: Point): Point {
+  const lead = v.task && v.task.type !== 'go' ? v.task.lead : undefined;
+  if (!lead) return route;
+  const elapsed = s.day - lead.day + dayFraction - lead.at;
+  if (elapsed < 0) return [lead.x, lead.y];
+  const days = Math.hypot(route[0] - lead.x, route[1] - lead.y) / O.walkUnitsPerDay;
+  if (elapsed >= days) return route;
+  return lerp([lead.x, lead.y], route, elapsed / days);
+}
+
 /** Where a villager stands at a fraction (0..1) of the day: walk out, work, walk home, sleep. */
 export function villagerPosition(s: GameState, v: Villager, dayFraction: number, atYard = false): Point {
   const house = homeOf(s, v);
   // The view can move "home" from the middle of the house to its yard.
   const home = atYard ? yardOf(s, v) : house;
   const ordered = taskPosition(s, v, dayFraction, home);
-  if (ordered) return ordered;
+  if (ordered) return fromLead(s, v, dayFraction, ordered);
   const job = workplaceOf(s, v);
   const work = job[0] === house[0] && job[1] === house[1] ? home : job;
   if (dayFraction <= AT_WORK) return lerp(home, work, dayFraction / AT_WORK);

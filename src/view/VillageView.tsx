@@ -760,9 +760,9 @@ export function VillageView() {
     }
     /** With a villager selected, trees, stones, bushes and unfinished sites are valid orders. */
     function orderTarget(picked: ReturnType<typeof pickAt>): OrderTarget | null {
-      if (picked?.nodeId !== undefined) return { type: 'node', id: picked.nodeId };
+      if (picked?.nodeId !== undefined) return { type: 'node', id: picked.nodeId, dayFraction: store.dayFraction };
       const site = picked?.buildingId !== undefined && store.state.buildings.find((b) => b.id === picked.buildingId);
-      return site && !site.done ? { type: 'building', id: site.id } : null;
+      return site && !site.done ? { type: 'building', id: site.id, dayFraction: store.dayFraction } : null;
     }
     /** Right-click with a villager selected: work what was clicked, or walk to the ground point. */
     /** Returns whether an order was given (or refused), so a long press on nothing to order can select instead. */

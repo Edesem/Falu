@@ -505,3 +505,23 @@ describe('someone sent to a spot, day by day', () => {
 });
 
 const xy = ([x, y]: [number, number]) => ({ x, y });
+
+describe('a moved villager given work', () => {
+  it('remembers where they were standing, so they walk to the work from there', () => {
+    const { s, who } = setup();
+    const home = homePoint(s, who);
+    const spot = openSpot(s, home[0], home[1], 6);
+    applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'point', x: spot[0], y: spot[1] } });
+    days(s, 1);
+    const tree = addNode(s, who, 'tree', 3, 30);
+    expect(applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'node', id: tree.id, dayFraction: 0.2 } })).toBeNull();
+    expect(who.task).toMatchObject({ type: 'gather', lead: { x: spot[0], y: spot[1], day: s.day, at: 0.2 } });
+  });
+
+  it('starts from home as before when they were not on a walk', () => {
+    const { s, who } = setup();
+    const tree = addNode(s, who, 'tree', 3, 30);
+    order(s, who, tree.id);
+    expect(who.task && 'lead' in who.task).toBe(false);
+  });
+});
