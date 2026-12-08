@@ -5,7 +5,7 @@ import { attendsFono } from '../sim/fonoAttendance';
 import { JOB_SPECS } from '../sim/jobs';
 import { bankPoint } from '../sim/world';
 import { loadFrom } from '../sim/nodes';
-import { homePoint, tripTimes, villageCentre, walkProgress } from '../sim/orders';
+import { homePoint, tripTimes, villageCentre, walkerSpot, WORK_DAY } from '../sim/orders';
 import type { GameState, Villager } from '../sim/state';
 import { fonoOpen } from './fonoLight';
 
@@ -85,9 +85,7 @@ function lerp(a: Point, b: Point, t: number): Point {
  * The working day as fractions of a game day, which starts at 08:00 (see `DAY_START_HOUR`):
  * walk out until about 09:10, work until about 17:40, home by 20:00 and there for the night.
  */
-const AT_WORK = 0.05;
-const LEAVE_WORK = 0.4;
-const HOME = 0.5;
+const { atWork: AT_WORK, leaveWork: LEAVE_WORK, home: HOME } = WORK_DAY;
 /** On a winter evening with the fonó open: walk there after work, stay until about 22:30, then walk home. */
 const AT_FONO = 0.47;
 const LEAVE_FONO = 0.605;
@@ -108,9 +106,7 @@ function fonoSpot(s: GameState, v: Villager): Point | null {
 function taskPosition(s: GameState, v: Villager, dayFraction: number, home: Point): Point | null {
   const t = v.task;
   if (!t) return null;
-  if (t.type === 'go') {
-    return lerp([t.fromX, t.fromY], [t.x, t.y], walkProgress(s, t, dayFraction));
-  }
+  if (t.type === 'go') return walkerSpot(s, t, home, dayFraction);
   if (t.type === 'build') {
     const site = s.buildings.find((b) => b.id === t.buildingId && !b.done);
     return site ? slotPoint(site, (v.id % site.h) * site.w + (v.id % site.w)) : null;

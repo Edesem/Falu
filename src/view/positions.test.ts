@@ -157,7 +157,7 @@ describe('standing places in a turned building', () => {
 });
 
 describe('a villager sent to a point', () => {
-  it('walks from where they set out and then stands at the point', async () => {
+  it('walks from where they set out, then heads home for the night', async () => {
     const { createFullVillage } = await import('../sim/state');
     const { applyCommand } = await import('../sim/commands');
     const s = createFullVillage(1);
@@ -168,6 +168,7 @@ describe('a villager sent to a point', () => {
     expect(villagerPosition(s, v, 0)).toEqual([hx, hy]);
     const mid = villagerPosition(s, v, 0.25);
     expect(mid[0]).toBeCloseTo(hx + d / 2, 6);
-    expect(villagerPosition(s, v, 0.75)).toEqual([hx + d, hy]);
+    expect(villagerPosition(s, v, 0.5)).toEqual([hx + d, hy]);
+    expect(villagerPosition(s, v, 0.75)).toEqual([hx, hy]);
   });
 });

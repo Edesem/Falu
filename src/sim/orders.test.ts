@@ -1,6 +1,7 @@
 import balance from './balance.json';
 import { applyCommand } from './commands';
-import { dailyGathering, homePoint, idleVillagers, tripTimes, villageCentre, walkable, walkPerDay } from './orders';
+import { dailyGathering, homePoint, idleVillagers, tripTimes, villageCentre, walkable, walkPerDay, currentSpot, WORK_DAY } from './orders';
+import { attendsFono } from './fonoAttendance';
 import { deserialize, serialize } from './save';
 import { createFullVillage, type GameState, type Villager } from './state';
 import { isStump, type GameNode, type NodeKind } from './nodes';
@@ -469,3 +470,38 @@ function openSpot(s: GameState, x: number, y: number, d: number): [number, numbe
   }
   throw new Error('no open spot');
 }
+
+describe('someone sent to a spot, day by day', () => {
+  const goTo = (s: GameState, who: Villager, x: number, y: number) =>
+    applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'point', x, y } });
+
+  it('stands at the spot by day and walks home for the night once there', () => {
+    const { s, who } = setup();
+    const home = homePoint(s, who);
+    const spot = openSpot(s, home[0], home[1], 6);
+    goTo(s, who, ...spot);
+    days(s, 1);
+    expect(currentSpot(s, who, 0)).toEqual(home);
+    expect(currentSpot(s, who, WORK_DAY.atWork + 0.01)).toEqual(spot);
+    expect(currentSpot(s, who, WORK_DAY.home + 0.01)).toEqual(home);
+  });
+
+  it('heads home after arriving if they get there after the working day', () => {
+    const { s, who } = setup();
+    const home = homePoint(s, who);
+    goTo(s, who, ...openSpot(s, home[0], home[1], 6));
+    applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'point', ...xy(openSpot(s, home[0], home[1], 8)), dayFraction: 0.9 } });
+    expect(currentSpot(s, who, 0.99)).not.toEqual(home);
+  });
+
+  it('skips the winter spinning evenings', () => {
+    const { s, who } = setup();
+    who.job = 'idle';
+    expect(attendsFono(who)).toBe(true);
+    const home = homePoint(s, who);
+    goTo(s, who, ...openSpot(s, home[0], home[1], 4));
+    expect(attendsFono(who)).toBe(false);
+  });
+});
+
+const xy = ([x, y]: [number, number]) => ({ x, y });

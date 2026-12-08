@@ -102,12 +102,37 @@ export function walkProgress(s: GameState, t: Walk, dayFraction: number): number
   return Math.max(0, Math.min(1, t.walked + dayFraction * walkPerDay(s, t)));
 }
 
+/**
+ * The working day as fractions of a game day (which starts at 08:00): walk out until about 09:10,
+ * work until about 17:40, home by 20:00 and there for the night.
+ */
+export const WORK_DAY = { atWork: 0.05, leaveWork: 0.4, home: 0.5 } as const;
+
+const lerp2 = (a: [number, number], b: [number, number], f: number): [number, number] => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+
+/**
+ * Where someone sent to a spot is at a fraction of the day. The first day they walk there from where they were ordered;
+ * after that they keep working hours like anyone else: out to the spot in the morning, home for the night.
+ */
+export function walkerSpot(s: GameState, t: Walk, home: [number, number], dayFraction: number): [number, number] {
+  const spot: [number, number] = [t.x, t.y];
+  const { atWork, leaveWork, home: atHome } = WORK_DAY;
+  const goHome = (from: number) =>
+    dayFraction < from ? spot : dayFraction < from + (atHome - leaveWork) ? lerp2(spot, home, (dayFraction - from) / (atHome - leaveWork)) : home;
+  if (t.walked >= 1) {
+    if (dayFraction < atWork) return lerp2(home, spot, dayFraction / atWork);
+    return goHome(leaveWork);
+  }
+  // Still on the way today: walk on, then keep the rest of the working day and go home.
+  const arrives = (1 - t.walked) / walkPerDay(s, t);
+  if (dayFraction < arrives) return lerp2([t.fromX, t.fromY], spot, walkProgress(s, t, dayFraction));
+  return goHome(Math.max(leaveWork, arrives));
+}
+
 /** Where someone on a walk order is at a fraction of the day, or where they would set out from. */
 export function currentSpot(s: GameState, v: Villager, dayFraction = 0): [number, number] {
   const t = v.task;
-  if (t?.type !== 'go') return homePoint(s, v);
-  const f = walkProgress(s, t, dayFraction);
-  return [t.fromX + (t.x - t.fromX) * f, t.fromY + (t.y - t.fromY) * f];
+  return t?.type === 'go' ? walkerSpot(s, t, homePoint(s, v), dayFraction) : homePoint(s, v);
 }
 
 /** The fraction of the walk a villager covers in one day: slower in winter, like trips to gather. */
