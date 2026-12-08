@@ -6,13 +6,14 @@ import { JOB_SPECS, canWork, hasRoomFor as jobHasRoom } from './jobs';
 import { NODE_YIELD, bearsBerries, gatherable, harvestNode, isSapling, isStump, loadFrom, type GameNode, type NodeKind } from './nodes';
 import { fullName } from './names';
 import { noteBuilt } from './unlocks';
+import { pointInObb } from './geom';
 import { inRegion } from './world';
 import { addLog, ageGroupOf, familyOf, type GameState, type Resources, type Task, type Villager } from './state';
 
 const O = balance.orders;
 const W = balance.work;
 
-export type OrderTarget = { type: 'node'; id: number } | { type: 'building'; id: number } | { type: 'point'; x: number; y: number };
+export type OrderTarget = { type: 'node'; id: number } | { type: 'building'; id: number } | { type: 'point'; x: number; y: number; dayFraction?: number };
 
 const VERB: Record<NodeKind, string> = { tree: 'chop trees', stone: 'break stone', bush: 'pick berries', outcrop: 'break rock' };
 const NAME: Record<NodeKind, string> = { tree: 'tree', stone: 'stone', bush: 'bush', outcrop: 'rock outcrop' };
@@ -66,7 +67,7 @@ export function orderVillager(s: GameState, villagerId: number, target: OrderTar
   const v = s.villagers.find((x) => x.id === villagerId);
   if (!v) return 'No such villager';
   const previousJob = v.task?.previousJob ?? v.job;
-  if (target.type === 'point') return sendTo(s, v, target.x, target.y, previousJob);
+  if (target.type === 'point') return sendTo(s, v, target, previousJob);
   if (!canWork(v)) return 'Too young to work';
   if (target.type === 'node') {
     const n = nodeOf(s, target.id);
@@ -88,29 +89,45 @@ export function orderVillager(s: GameState, villagerId: number, target: OrderTar
   return null;
 }
 
-/** Whether someone can stand at a world point: on the map and not in the lake. */
+/** Whether someone can stand at a world point: on the map, not in the lake and not inside a building. */
 export function walkable(s: GameState, x: number, y: number): boolean {
-  return x >= 0 && y >= 0 && x <= s.map.width && y <= s.map.height && !inRegion(s.map, 'pond', x, y);
+  if (x < 0 || y < 0 || x > s.map.width || y > s.map.height) return false;
+  return !inRegion(s.map, 'pond', x, y) && !s.buildings.some((b) => pointInObb([x, y], b));
 }
 
-/** Where someone on a walk order is now (at the start of the day), or would set out from. */
-export function currentSpot(s: GameState, v: Villager): [number, number] {
+type Walk = Extract<Task, { type: 'go' }>;
+
+/** How far along a walk someone is at a fraction of the day (0..1). `walked` can start below 0 for an order given mid-day. */
+export function walkProgress(s: GameState, t: Walk, dayFraction: number): number {
+  return Math.max(0, Math.min(1, t.walked + dayFraction * walkPerDay(s, t)));
+}
+
+/** Where someone on a walk order is at a fraction of the day, or where they would set out from. */
+export function currentSpot(s: GameState, v: Villager, dayFraction = 0): [number, number] {
   const t = v.task;
-  if (t?.type === 'go') return [t.fromX + (t.x - t.fromX) * t.walked, t.fromY + (t.y - t.fromY) * t.walked];
-  return homePoint(s, v);
+  if (t?.type !== 'go') return homePoint(s, v);
+  const f = walkProgress(s, t, dayFraction);
+  return [t.fromX + (t.x - t.fromX) * f, t.fromY + (t.y - t.fromY) * f];
 }
 
-/** The fraction of the walk a villager covers in one day. */
-export function walkPerDay(t: Extract<Task, { type: 'go' }>): number {
+/** The fraction of the walk a villager covers in one day: slower in winter, like trips to gather. */
+export function walkPerDay(s: GameState, t: Walk): number {
   const d = Math.hypot(t.x - t.fromX, t.y - t.fromY);
-  return d <= 1e-9 ? 1 : O.walkUnitsPerDay / d;
+  if (d <= 1e-9) return 1;
+  const season = calendarOf(s.day).season === 'winter' ? O.winterSpeed : 1;
+  return (O.walkUnitsPerDay * season) / d;
 }
 
 /** Sends a villager (any age) to stand at a point, like moving a unit by hand. */
-function sendTo(s: GameState, v: Villager, x: number, y: number, previousJob: Villager['job']): string | null {
+function sendTo(s: GameState, v: Villager, target: Extract<OrderTarget, { type: 'point' }>, previousJob: Villager['job']): string | null {
+  const { x, y } = target;
   if (!walkable(s, x, y)) return "They can't walk there";
-  const [fromX, fromY] = currentSpot(s, v);
-  v.task = { type: 'go', x, y, fromX, fromY, walked: 0, previousJob };
+  const f = Math.max(0, Math.min(1, target.dayFraction ?? 0));
+  const [fromX, fromY] = currentSpot(s, v, f);
+  const task: Walk = { type: 'go', x, y, fromX, fromY, walked: 0, previousJob };
+  // Ordered partway through the day: the walk starts now, not at dawn.
+  if (f > 0) task.walked = -f * walkPerDay(s, task);
+  v.task = task;
   v.job = 'idle';
   return null;
 }
@@ -206,7 +223,7 @@ export function runOrders(s: GameState): void {
     if (!t) continue;
     if (t.type === 'gather') gather(s, v, t);
     else if (t.type === 'build') build(s, v, t);
-    else t.walked = Math.min(1, t.walked + walkPerDay(t));
+    else t.walked = Math.min(1, t.walked + walkPerDay(s, t));
   }
 }
 

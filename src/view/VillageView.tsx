@@ -762,7 +762,7 @@ export function VillageView() {
       if (!target) {
         const at = pointUnder(e);
         if (!at) return;
-        target = { type: 'point', x: at[0], y: at[1] };
+        target = { type: 'point', x: at[0], y: at[1], dayFraction: store.dayFraction };
       }
       notify(store.dispatch({ type: 'orderVillager', villagerId: selection.id, target }));
     }

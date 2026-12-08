@@ -5,7 +5,7 @@ import { attendsFono } from '../sim/fonoAttendance';
 import { JOB_SPECS } from '../sim/jobs';
 import { bankPoint } from '../sim/world';
 import { loadFrom } from '../sim/nodes';
-import { homePoint, tripTimes, villageCentre, walkPerDay } from '../sim/orders';
+import { homePoint, tripTimes, villageCentre, walkProgress } from '../sim/orders';
 import type { GameState, Villager } from '../sim/state';
 import { fonoOpen } from './fonoLight';
 
@@ -109,8 +109,7 @@ function taskPosition(s: GameState, v: Villager, dayFraction: number, home: Poin
   const t = v.task;
   if (!t) return null;
   if (t.type === 'go') {
-    const f = Math.min(1, t.walked + dayFraction * walkPerDay(t));
-    return lerp([t.fromX, t.fromY], [t.x, t.y], f);
+    return lerp([t.fromX, t.fromY], [t.x, t.y], walkProgress(s, t, dayFraction));
   }
   if (t.type === 'build') {
     const site = s.buildings.find((b) => b.id === t.buildingId && !b.done);
