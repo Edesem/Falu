@@ -58,7 +58,7 @@ describe('walkers', () => {
   it('follows fast schedule motion exactly at top speed and low frame rate', () => {
     const w = createWalkers();
     w.step(1, [0, 0], 0.25, 10);
-    for (let i = 1; i <= 20; i++) expect(w.step(1, [i * 5, 0], 0.25, 10)).toEqual([i * 5, 0]);
+    for (let i = 1; i <= 20; i++) expect(w.step(1, [i * 12, 0], 0.25, 10)).toEqual([i * 12, 0]);
   });
 
   it('still walks a 15 unit jump at low frame rate and arrives in a sensible time', () => {
