@@ -109,7 +109,18 @@ export type Task =
       trip: number;
       previousJob: Job;
     }
-  | { type: 'build'; buildingId: number; previousJob: Job };
+  | { type: 'build'; buildingId: number; previousJob: Job }
+  | {
+      type: 'go';
+      /** Where they were sent, and where they set out from. */
+      x: number;
+      y: number;
+      fromX: number;
+      fromY: number;
+      /** How far along the walk they are at the start of the day (0..1); they stay once they arrive. */
+      walked: number;
+      previousJob: Job;
+    };
 
 export interface Villager {
   id: number;

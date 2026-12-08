@@ -363,3 +363,63 @@ describe('tripTimes with float node centres', () => {
     expect(far.walk).toBeCloseTo(near.walk * 2, 9);
   });
 });
+
+describe('ordering a villager to walk to a point', () => {
+  const goTo = (s: GameState, who: Villager, x: number, y: number) =>
+    applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'point', x, y } });
+
+  it('sends them towards the point and takes them off their job', () => {
+    const { s, who } = setup();
+    who.job = 'farmer';
+    const [hx, hy] = homePoint(s, who);
+    expect(goTo(s, who, hx + 4, hy)).toBeNull();
+    expect(who.job).toBe('idle');
+    expect(who.task).toMatchObject({ type: 'go', x: hx + 4, y: hy, fromX: hx, fromY: hy, walked: 0, previousJob: 'farmer' });
+  });
+
+  it('lets children walk too', () => {
+    const { s } = setup();
+    const child = s.villagers.find((v) => v.age < 10)!;
+    const [hx, hy] = homePoint(s, child);
+    expect(goTo(s, child, hx + 2, hy)).toBeNull();
+  });
+
+  it('refuses points off the map or in the lake', () => {
+    const { s, who } = setup();
+    expect(goTo(s, who, -5, -5)).toBe("They can't walk there");
+    const pond = s.map.regions.find((r) => r.kind === 'pond');
+    if (pond) {
+      const [px, py] = pond.points.reduce(([ax, ay], [x, y]) => [ax + x / pond.points.length, ay + y / pond.points.length], [0, 0]);
+      expect(goTo(s, who, px, py)).toBe("They can't walk there");
+    }
+  });
+
+  it('walks there over the days and then stays put until told otherwise', () => {
+    const { s, who } = setup();
+    const [hx, hy] = homePoint(s, who);
+    const far = balance.orders.walkUnitsPerDay * 0.5;
+    goTo(s, who, hx + far, hy);
+    days(s, 1);
+    expect(who.task).toMatchObject({ type: 'go', walked: 1 });
+    days(s, 5);
+    expect(who.task?.type).toBe('go');
+  });
+
+  it('can be cancelled, putting them back on their old job', () => {
+    const { s, who } = setup();
+    who.job = 'farmer';
+    const [hx, hy] = homePoint(s, who);
+    goTo(s, who, hx + 3, hy);
+    expect(applyCommand(s, { type: 'cancelOrder', villagerId: who.id })).toBeNull();
+    expect(who.task).toBeUndefined();
+    expect(who.job).toBe('farmer');
+  });
+
+  it('survives a save and load', () => {
+    const { s, who } = setup();
+    const [hx, hy] = homePoint(s, who);
+    goTo(s, who, hx + 3, hy);
+    const back = deserialize(serialize(s));
+    expect(back.villagers.find((v) => v.id === who.id)!.task).toEqual(who.task);
+  });
+});
