@@ -634,5 +634,218 @@
     "wellAttendedFrom": 3,
     "minEvenings": 3,
     "coldReliefEvery": 2
+  },
+  "regions": {
+    "minYield": 0.5,
+    "adjacent": [
+      [
+        "kalotaszeg",
+        "mezoseg"
+      ],
+      [
+        "mezoseg",
+        "szekelyfold"
+      ],
+      [
+        "mezoseg",
+        "marosKukullo"
+      ],
+      [
+        "marosKukullo",
+        "szekelyfold"
+      ]
+    ],
+    "table": {
+      "mezoseg": {
+        "name": "Mezőség",
+        "easy": [
+          "grain",
+          "sheep and cattle",
+          "fish",
+          "salt"
+        ],
+        "hard": [
+          "wood"
+        ],
+        "terrain": {
+          "forestCover": [
+            0.02,
+            0.12
+          ],
+          "pondRadius": [
+            2.4,
+            4.8
+          ],
+          "clayRadius": [
+            1.8,
+            2.9
+          ],
+          "rise": [
+            0.4,
+            1.4
+          ],
+          "outerHills": [
+            0.3,
+            0.9
+          ]
+        },
+        "yield": {
+          "farmer": {
+            "summer": 1.2,
+            "autumn": 1.2
+          },
+          "fisher": {
+            "*": 1.3
+          },
+          "woodcutter": {
+            "*": 0.8
+          }
+        },
+        "heating": 1,
+        "neighbours": {
+          "hungarian": 0.45,
+          "romanian": 0.45,
+          "roma": 0.1
+        }
+      },
+      "kalotaszeg": {
+        "name": "Kalotaszeg",
+        "easy": [
+          "embroidery",
+          "wood carving",
+          "wool"
+        ],
+        "hard": [
+          "grain in large amounts"
+        ],
+        "terrain": {
+          "forestCover": [
+            0.02,
+            0.45
+          ],
+          "pondRadius": [
+            1.6,
+            4.2
+          ],
+          "clayRadius": [
+            1.8,
+            2.9
+          ],
+          "rise": [
+            0.6,
+            2.6
+          ],
+          "outerHills": [
+            0.4,
+            1.8
+          ]
+        },
+        "yield": {},
+        "heating": 1,
+        "neighbours": {
+          "hungarian": 0.4,
+          "romanian": 0.55,
+          "roma": 0.05
+        }
+      },
+      "szekelyfold": {
+        "name": "Székelyföld",
+        "easy": [
+          "timber",
+          "carving",
+          "sheep and cheese"
+        ],
+        "hard": [
+          "grain",
+          "wine"
+        ],
+        "terrain": {
+          "forestCover": [
+            0.35,
+            0.6
+          ],
+          "pondRadius": [
+            1.6,
+            4.2
+          ],
+          "clayRadius": [
+            1.8,
+            2.9
+          ],
+          "rise": [
+            1.6,
+            3.2
+          ],
+          "outerHills": [
+            1.4,
+            2.4
+          ]
+        },
+        "yield": {
+          "farmer": {
+            "spring": 0.6,
+            "autumn": 0.8
+          },
+          "woodcutter": {
+            "*": 1.2
+          }
+        },
+        "heating": 1.3,
+        "neighbours": {
+          "hungarian": 0.9,
+          "romanian": 0.1
+        }
+      },
+      "marosKukullo": {
+        "name": "Maros-Küküllő",
+        "easy": [
+          "wine",
+          "fruit",
+          "river trade"
+        ],
+        "hard": [
+          "timber in large amounts"
+        ],
+        "terrain": {
+          "forestCover": [
+            0.08,
+            0.25
+          ],
+          "pondRadius": [
+            1.6,
+            4.2
+          ],
+          "clayRadius": [
+            1.8,
+            2.9
+          ],
+          "rise": [
+            1.0,
+            2.2
+          ],
+          "outerHills": [
+            0.4,
+            1.8
+          ]
+        },
+        "yield": {
+          "gatherer": {
+            "*": 1.2
+          },
+          "fisher": {
+            "*": 1.1
+          },
+          "woodcutter": {
+            "*": 0.85
+          }
+        },
+        "heating": 0.9,
+        "neighbours": {
+          "hungarian": 0.5,
+          "romanian": 0.4,
+          "saxon": 0.1
+        }
+      }
+    }
   }
 }
