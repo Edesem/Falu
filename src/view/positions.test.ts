@@ -155,3 +155,38 @@ describe('standing places in a turned building', () => {
     expect(villagerPosition(s, farmer, 1)).toEqual(homeOf(s, farmer));
   });
 });
+
+describe('a villager sent to a point', () => {
+  it('walks from where they set out, then heads home for the night', async () => {
+    const { createFullVillage } = await import('../sim/state');
+    const { applyCommand } = await import('../sim/commands');
+    const s = createFullVillage(1);
+    const v = s.villagers.find((x) => x.age >= 20)!;
+    const [hx, hy] = homeOf(s, v);
+    const d = balance.orders.walkUnitsPerDay * 0.5;
+    applyCommand(s, { type: 'orderVillager', villagerId: v.id, target: { type: 'point', x: hx + d, y: hy } });
+    expect(villagerPosition(s, v, 0)).toEqual([hx, hy]);
+    const mid = villagerPosition(s, v, 0.25);
+    expect(mid[0]).toBeCloseTo(hx + d / 2, 6);
+    expect(villagerPosition(s, v, 0.5)).toEqual([hx + d, hy]);
+    expect(villagerPosition(s, v, 0.75)).toEqual([hx, hy]);
+  });
+});
+
+describe('a moved villager sent to work', () => {
+  it('walks from their spot into the work route without jumping', async () => {
+    const { applyCommand } = await import('../sim/commands');
+    const s = createFullVillage(1);
+    const v = s.villagers.find((x) => x.age >= 20)!;
+    const b = s.buildings.find((x) => x.kind === 'house')!;
+    const site = addBuilding(s, 'woodcutterHut', { x: b.x + 6, y: b.y, rot: 0 }, { done: false });
+    v.task = { type: 'go', x: b.x - 4, y: b.y + 3, fromX: b.x - 4, fromY: b.y + 3, walked: 1, previousJob: 'idle' };
+    expect(applyCommand(s, { type: 'orderVillager', villagerId: v.id, target: { type: 'building', id: site.id, dayFraction: 0.2 } })).toBeNull();
+    expect(villagerPosition(s, v, 0.2)).toEqual([b.x - 4, b.y + 3]);
+    const mid = villagerPosition(s, v, 0.21);
+    expect(Math.hypot(mid[0] - (b.x - 4), mid[1] - (b.y + 3))).toBeLessThan(1);
+    const later = villagerPosition(s, v, 0.6);
+    delete (v.task as { lead?: unknown }).lead;
+    expect(later).toEqual(villagerPosition(s, v, 0.6));
+  });
+});
