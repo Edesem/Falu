@@ -11,6 +11,7 @@ import { useGame } from './useGame';
 const PLURALS = { tree: 'trees', stone: 'stones', bush: 'berry bushes', outcrop: 'rock outcrops' } as const;
 
 function orderText(state: GameState, task: Task): string {
+  if (task.type === 'go') return task.walked >= 1 ? 'Waiting where you sent them' : 'Walking where you sent them';
   if (task.type === 'build') {
     const b = state.buildings.find((x) => x.id === task.buildingId);
     return `Building the ${b ? BUILDING_LABELS[b.kind].toLowerCase() : 'site'}`;
@@ -62,7 +63,7 @@ export function Inspector() {
           </select>
         </label>
         <p className="order">
-          {v.task ? orderText(state, v.task) : 'Click a tree, stone, bush or building site to send them there.'}
+          {v.task ? orderText(state, v.task) : 'Click a tree, stone, bush or building site to send them there, or right-click the ground to walk them to a spot.'}
         </p>
         {v.task && (
           <button className="small" onClick={() => notify(game.dispatch({ type: 'cancelOrder', villagerId: v.id }))}>

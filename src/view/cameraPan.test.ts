@@ -1,5 +1,5 @@
 import { createInitialState } from '../sim/state';
-import { HeldKeys, isClick, mouseButtonsFor, panStep, selectsOnRelease, startTarget } from './cameraPan';
+import { HeldKeys, isClick, mouseButtonsFor, ordersOnRelease, panStep, selectsOnRelease, startTarget } from './cameraPan';
 
 const key = (type: 'keydown' | 'keyup', code: string, init: Partial<KeyboardEvent> = {}) =>
   ({ type, code, ctrlKey: false, metaKey: false, altKey: false, target: null, preventDefault() {}, ...init }) as KeyboardEvent;
@@ -115,5 +115,15 @@ describe('where the camera first looks', () => {
     const s = createInitialState(1);
     s.buildings = [];
     expect(startTarget(s)).toEqual({ x: s.map.width / 2, z: s.map.height / 2 });
+  });
+});
+
+describe('right-click orders', () => {
+  it('is a right press released without dragging', () => {
+    expect(ordersOnRelease({ x: 10, y: 10 }, { x: 11, y: 10 }, 2, false)).toBe(true);
+    expect(ordersOnRelease({ x: 10, y: 10 }, { x: 60, y: 10 }, 2, false)).toBe(false);
+    expect(ordersOnRelease({ x: 10, y: 10 }, { x: 10, y: 10 }, 0, false)).toBe(false);
+    expect(ordersOnRelease({ x: 10, y: 10 }, { x: 10, y: 10 }, 2, true)).toBe(false);
+    expect(ordersOnRelease(null, { x: 10, y: 10 }, 2, false)).toBe(false);
   });
 });

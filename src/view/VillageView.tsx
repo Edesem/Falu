@@ -5,7 +5,7 @@ import { canWork } from '../sim/jobs';
 import type { OrderTarget } from '../sim/orders';
 import { calendarOf, type Season } from '../sim/calendar';
 import { useUi } from '../ui/uiState';
-import { HeldKeys, mouseButtonsFor, panStep, selectsOnRelease, startTarget } from './cameraPan';
+import { HeldKeys, mouseButtonsFor, ordersOnRelease, panStep, selectsOnRelease, startTarget } from './cameraPan';
 import balance from '../sim/balance.json';
 import { PathStroke } from './pathInput';
 import { committedPoints, previewStroke, strokeReleaseAction, type StrokePreview } from './pathPreview';
@@ -713,7 +713,10 @@ export function VillageView() {
 
     // Without a tool, a left press may start a drag that pans the map: select only on a click.
     let pressedAt: { x: number; y: number } | null = null;
+    // A right press may start a drag that turns the camera: order only on a click.
+    let rightPressedAt: { x: number; y: number } | null = null;
     function onDown(e: PointerEvent) {
+      if (e.button === 2) rightPressedAt = { x: e.clientX, y: e.clientY };
       if (e.button !== 0) return;
       const { tool } = uiRef.current;
       if (tool?.type === 'path') {
@@ -749,6 +752,20 @@ export function VillageView() {
       const site = picked?.buildingId !== undefined && store.state.buildings.find((b) => b.id === picked.buildingId);
       return site && !site.done ? { type: 'building', id: site.id } : null;
     }
+    /** Right-click with a villager selected: work what was clicked, or walk to the ground point. */
+    function orderAt(e: PointerEvent) {
+      const { selection, notify } = uiRef.current;
+      if (selection?.type !== 'villager') return;
+      const picked = pickAt(e);
+      if (picked?.villagerId !== undefined) return;
+      let target = orderTarget(picked);
+      if (!target) {
+        const at = pointUnder(e);
+        if (!at) return;
+        target = { type: 'point', x: at[0], y: at[1] };
+      }
+      notify(store.dispatch({ type: 'orderVillager', villagerId: selection.id, target }));
+    }
     function selectAt(e: PointerEvent) {
       const { select, selection, notify } = uiRef.current;
       const picked = pickAt(e);
@@ -774,6 +791,9 @@ export function VillageView() {
       const down = pressedAt;
       pressedAt = null;
       if (selectsOnRelease(down, { x: e.clientX, y: e.clientY }, e.button, !!uiRef.current.tool)) selectAt(e);
+      const rightDown = e.button === 2 ? rightPressedAt : null;
+      if (e.button === 2) rightPressedAt = null;
+      if (ordersOnRelease(rightDown, { x: e.clientX, y: e.clientY }, e.button, !!uiRef.current.tool)) orderAt(e);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && e.type === 'keydown') {

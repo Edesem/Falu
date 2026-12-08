@@ -155,3 +155,19 @@ describe('standing places in a turned building', () => {
     expect(villagerPosition(s, farmer, 1)).toEqual(homeOf(s, farmer));
   });
 });
+
+describe('a villager sent to a point', () => {
+  it('walks from where they set out and then stands at the point', async () => {
+    const { createFullVillage } = await import('../sim/state');
+    const { applyCommand } = await import('../sim/commands');
+    const s = createFullVillage(1);
+    const v = s.villagers.find((x) => x.age >= 20)!;
+    const [hx, hy] = homeOf(s, v);
+    const d = balance.orders.walkUnitsPerDay * 0.5;
+    applyCommand(s, { type: 'orderVillager', villagerId: v.id, target: { type: 'point', x: hx + d, y: hy } });
+    expect(villagerPosition(s, v, 0)).toEqual([hx, hy]);
+    const mid = villagerPosition(s, v, 0.25);
+    expect(mid[0]).toBeCloseTo(hx + d / 2, 6);
+    expect(villagerPosition(s, v, 0.75)).toEqual([hx + d, hy]);
+  });
+});
