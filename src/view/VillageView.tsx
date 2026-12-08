@@ -765,18 +765,20 @@ export function VillageView() {
       return site && !site.done ? { type: 'building', id: site.id } : null;
     }
     /** Right-click with a villager selected: work what was clicked, or walk to the ground point. */
-    function orderAt(e: PointerEvent) {
+    /** Returns whether an order was given (or refused), so a long press on nothing to order can select instead. */
+    function orderAt(e: PointerEvent): boolean {
       const { selection, notify } = uiRef.current;
-      if (selection?.type !== 'villager') return;
+      if (selection?.type !== 'villager') return false;
       const picked = pickAt(e);
-      if (picked?.villagerId !== undefined) return;
+      if (picked?.villagerId !== undefined) return false;
       let target = orderTarget(picked);
       if (!target) {
         const at = pointUnder(e);
-        if (!at) return;
+        if (!at) return false;
         target = { type: 'point', x: at[0], y: at[1], dayFraction: store.dayFraction };
       }
       notify(store.dispatch({ type: 'orderVillager', villagerId: selection.id, target }));
+      return true;
     }
     function selectAt(e: PointerEvent) {
       const { select, selection, notify } = uiRef.current;
@@ -802,12 +804,13 @@ export function VillageView() {
       }
       const down = pressedAt;
       pressedAt = null;
-      // On a touch screen a still, held press stands in for the right-click order.
-      if (isLongPress(down, { x: e.clientX, y: e.clientY, t: e.timeStamp }, e.pointerType) && !uiRef.current.tool) orderAt(e);
-      else if (selectsOnRelease(down, { x: e.clientX, y: e.clientY }, e.button, !!uiRef.current.tool)) selectAt(e);
       const rightDown = e.button === 2 ? rightPressedAt : null;
       if (e.button === 2) rightPressedAt = null;
       if (ordersOnRelease(rightDown, { x: e.clientX, y: e.clientY }, e.button, !!uiRef.current.tool)) orderAt(e);
+      // On a touch screen a still, held press stands in for the right-click order.
+      const held = !uiRef.current.tool && isLongPress(down, { x: e.clientX, y: e.clientY, t: e.timeStamp }, e.pointerType);
+      if (held && orderAt(e)) return;
+      if (selectsOnRelease(down, { x: e.clientX, y: e.clientY }, e.button, !!uiRef.current.tool)) selectAt(e);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && e.type === 'keydown') {
