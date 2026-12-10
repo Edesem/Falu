@@ -15,7 +15,10 @@ npx vitest run -t "burns wood"             # tests whose name matches
 npm run lint                        # ESLint
 npm run typecheck                   # tsc --noEmit
 npm run build                       # typecheck + vite build
+npm run lint && npm test && npm run build   # the full check; run before opening a PR
 ```
+
+There is no `npm run check` script, Prettier config, coverage gate or CI workflow in this repo. The line above is the whole check, and nothing else runs on a PR.
 
 Tests sit next to the code (`src/**/*.test.ts(x)`). The default Vitest environment is `node`; React component tests start with `// @vitest-environment jsdom`. Vitest globals are on.
 
@@ -61,14 +64,14 @@ The user permits this file to override any session-assigned branch name: create 
 
 Invoke the `anthropic-skills:test-driven-development` skill and follow it for the implementation:
 
-1. Write a failing test in `tests/` for the behaviour you are adding or the bug you are fixing.
-2. Run `npm test` and confirm the new test fails for the expected reason.
+1. Write a failing test for the behaviour you are adding or the bug you are fixing. Put it next to the code it covers, as `src/**/<name>.test.ts(x)`.
+2. Run that test file alone (`npx vitest run <file>`) and confirm it fails for the expected reason.
 3. Write the minimum code to make it pass.
 4. Refactor while keeping the tests green.
 
-Before you open the PR, `npm run check` must pass. It runs what CI runs: the Prettier check, lint, the tests with the 80% coverage gate, typecheck and build.
+While you work, run only the test files you touched. Before you open the PR, `npm run lint && npm test && npm run build` must pass.
 
-> Current repo state: tests are colocated as `src/**/*.test.ts(x)` (no `tests/` directory yet), and there is no `npm run check` script, Prettier config, coverage gate or CI workflow yet. Until those exist, put tests next to the code they cover and run `npm run lint && npm test && npm run build` instead, and say so in the report.
+Some tests time out at 5 s under full-suite load on `main` too (#110, #134). If one of those fails and passes when run alone, note it in the report and carry on; do not investigate it in this task.
 
 ### 3. Open the pull request
 
@@ -90,7 +93,11 @@ For each related finding:
 1. Fix it, using TDD (add or update a test that catches it first, where practical).
 2. Commit and push the fix to the same PR.
 
-Then run `/code-review medium` again. Repeat steps 4–5 until the review reports no related findings. If the same finding keeps coming back after 3 rounds, stop and report it to the user instead of looping.
+Then run `/code-review medium` again.
+
+Run at most **2** review rounds in total. After round 2, fix only related findings marked `important`, file every other open finding as an issue (step 6), and go on to merge. Never start a third round without asking the user.
+
+For a small change (under about 50 changed lines, or CSS, copy or data only), run one round with `/code-review low` instead.
 
 ### 6. File issues for unrelated findings
 
@@ -107,7 +114,7 @@ Do not fix unrelated findings in the current PR. Check for an existing open issu
 
 ### 7. Merge the PR
 
-When the review shows no related findings, all checks pass, and the issues for unrelated findings exist, merge the PR into `main` (squash merge). The user has authorised these merges in advance through this file.
+When the review rounds are done, the checks above pass, and the issues for open findings exist, merge the PR into `main` (squash merge). The user has authorised these merges in advance through this file.
 
 If merging or creating issues is blocked (for example by permissions), do not work around it. Report to the user what is left to do, with the PR link and the full text of any issues that could not be created.
 
