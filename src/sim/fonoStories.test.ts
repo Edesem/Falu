@@ -149,15 +149,14 @@ describe('fonó in the season summary', () => {
     expect(s.summary!.fono).not.toContain(elder.name);
   });
 
-  it('every spring summary sentence starts with a capital, whichever lines are picked', () => {
-    for (let seed = 1; seed <= 30; seed++) {
-      for (const tellerId of [undefined, -1]) {
-        const s = village(seed);
-        s.day = WINTER + 29;
-        s.fono = { warm: true, evenings: 30, attendance: 90, youngAttendance: 0, metThere: [1, 2], tellerId };
-        const text = fonoSummary(s)!;
-        expect(text).not.toMatch(/(^|[.!?] )[a-zß-ÿ]/);
-      }
+  // One case per seed, so no single test comes near the 5 s timeout under load.
+  it.each(Array.from({ length: 30 }, (_, i) => i + 1))('every spring summary sentence starts with a capital, whichever lines are picked (seed %i)', (seed) => {
+    for (const tellerId of [undefined, -1]) {
+      const s = village(seed);
+      s.day = WINTER + 29;
+      s.fono = { warm: true, evenings: 30, attendance: 90, youngAttendance: 0, metThere: [1, 2], tellerId };
+      const text = fonoSummary(s)!;
+      expect(text).not.toMatch(/(^|[.!?] )[a-zß-ÿ]/);
     }
   });
 
