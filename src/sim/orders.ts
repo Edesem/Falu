@@ -6,12 +6,18 @@ import { JOB_SPECS, canWork, hasRoomFor as jobHasRoom } from './jobs';
 import { NODE_YIELD, bearsBerries, gatherable, harvestNode, isSapling, isStump, loadFrom, type GameNode, type NodeKind } from './nodes';
 import { fullName } from './names';
 import { noteBuilt } from './unlocks';
+import { pointInObb } from './geom';
+import { inRegion } from './world';
 import { addLog, ageGroupOf, familyOf, type GameState, type Resources, type Task, type Villager } from './state';
 
 const O = balance.orders;
 const W = balance.work;
 
-export type OrderTarget = { type: 'node'; id: number } | { type: 'building'; id: number };
+/** `dayFraction` is when in the day the order is given, so walks start where the villager is shown. */
+export type OrderTarget =
+  | { type: 'node'; id: number; dayFraction?: number }
+  | { type: 'building'; id: number; dayFraction?: number }
+  | { type: 'point'; x: number; y: number; dayFraction?: number };
 
 const VERB: Record<NodeKind, string> = { tree: 'chop trees', stone: 'break stone', bush: 'pick berries', outcrop: 'break rock' };
 const NAME: Record<NodeKind, string> = { tree: 'tree', stone: 'stone', bush: 'bush', outcrop: 'rock outcrop' };
@@ -64,8 +70,11 @@ function nodeOf(s: GameState, id: number): GameNode | undefined {
 export function orderVillager(s: GameState, villagerId: number, target: OrderTarget): string | null {
   const v = s.villagers.find((x) => x.id === villagerId);
   if (!v) return 'No such villager';
-  if (!canWork(v)) return 'Too young to work';
   const previousJob = v.task?.previousJob ?? v.job;
+  if (target.type === 'point') return sendTo(s, v, target, previousJob);
+  if (!canWork(v)) return 'Too young to work';
+  const at = Math.max(0, Math.min(1, target.dayFraction ?? 0));
+  const lead = v.task?.type === 'go' ? { ...xy(currentSpot(s, v, at)), day: s.day, at } : undefined;
   if (target.type === 'node') {
     const n = nodeOf(s, target.id);
     if (!n) return 'Nothing like that to work';
@@ -82,6 +91,77 @@ export function orderVillager(s: GameState, villagerId: number, target: OrderTar
     if (ageGroupOf(v) === 'child') return "Children can't build";
     v.task = { type: 'build', buildingId: b.id, previousJob };
   }
+  if (lead) v.task.lead = lead;
+  v.job = 'idle';
+  return null;
+}
+
+/** Whether someone can stand at a world point: on the map, not in the lake and not inside a building. */
+export function walkable(s: GameState, x: number, y: number): boolean {
+  if (x < 0 || y < 0 || x > s.map.width || y > s.map.height) return false;
+  return !inRegion(s.map, 'pond', x, y) && !s.buildings.some((b) => pointInObb([x, y], b));
+}
+
+type Walk = Extract<Task, { type: 'go' }>;
+
+/** How far along a walk someone is at a fraction of the day (0..1). `walked` can start below 0 for an order given mid-day. */
+export function walkProgress(s: GameState, t: Walk, dayFraction: number): number {
+  return Math.max(0, Math.min(1, t.walked + dayFraction * walkPerDay(s, t)));
+}
+
+/**
+ * The working day as fractions of a game day (which starts at 08:00): walk out until about 09:10,
+ * work until about 17:40, home by 20:00 and there for the night.
+ */
+export const WORK_DAY = { atWork: 0.05, leaveWork: 0.4, home: 0.5 } as const;
+
+const xy = ([x, y]: [number, number]) => ({ x, y });
+
+const lerp2 = (a: [number, number], b: [number, number], f: number): [number, number] => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+
+/**
+ * Where someone sent to a spot is at a fraction of the day. The first day they walk there from where they were ordered;
+ * after that they keep working hours like anyone else: out to the spot in the morning, home for the night.
+ */
+export function walkerSpot(s: GameState, t: Walk, home: [number, number], dayFraction: number): [number, number] {
+  const spot: [number, number] = [t.x, t.y];
+  const { atWork, leaveWork, home: atHome } = WORK_DAY;
+  const goHome = (from: number) =>
+    dayFraction < from ? spot : dayFraction < from + (atHome - leaveWork) ? lerp2(spot, home, (dayFraction - from) / (atHome - leaveWork)) : home;
+  if (t.walked >= 1) {
+    if (dayFraction < atWork) return lerp2(home, spot, dayFraction / atWork);
+    return goHome(leaveWork);
+  }
+  // Still on the way today: walk on, then keep the rest of the working day and go home.
+  const arrives = (1 - t.walked) / walkPerDay(s, t);
+  if (dayFraction < arrives) return lerp2([t.fromX, t.fromY], spot, walkProgress(s, t, dayFraction));
+  return goHome(Math.max(leaveWork, arrives));
+}
+
+/** Where someone on a walk order is at a fraction of the day, or where they would set out from. */
+export function currentSpot(s: GameState, v: Villager, dayFraction = 0): [number, number] {
+  const t = v.task;
+  return t?.type === 'go' ? walkerSpot(s, t, homePoint(s, v), dayFraction) : homePoint(s, v);
+}
+
+/** The fraction of the walk a villager covers in one day: slower in winter, like trips to gather. */
+export function walkPerDay(s: GameState, t: Walk): number {
+  const d = Math.hypot(t.x - t.fromX, t.y - t.fromY);
+  if (d <= 1e-9) return 1;
+  const season = calendarOf(s.day).season === 'winter' ? O.winterSpeed : 1;
+  return (O.walkUnitsPerDay * season) / d;
+}
+
+/** Sends a villager (any age) to stand at a point, like moving a unit by hand. */
+function sendTo(s: GameState, v: Villager, target: Extract<OrderTarget, { type: 'point' }>, previousJob: Villager['job']): string | null {
+  const { x, y } = target;
+  if (!walkable(s, x, y)) return "They can't walk there";
+  const f = Math.max(0, Math.min(1, target.dayFraction ?? 0));
+  const [fromX, fromY] = currentSpot(s, v, f);
+  const task: Walk = { type: 'go', x, y, fromX, fromY, walked: 0, previousJob };
+  // Ordered partway through the day: the walk starts now, not at dawn.
+  if (f > 0) task.walked = -f * walkPerDay(s, task);
+  v.task = task;
   v.job = 'idle';
   return null;
 }
@@ -176,7 +256,8 @@ export function runOrders(s: GameState): void {
     const t = v.task;
     if (!t) continue;
     if (t.type === 'gather') gather(s, v, t);
-    else build(s, v, t);
+    else if (t.type === 'build') build(s, v, t);
+    else t.walked = Math.min(1, t.walked + walkPerDay(s, t));
   }
 }
 
