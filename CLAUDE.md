@@ -18,7 +18,7 @@ npm run build                       # typecheck + vite build
 npm run lint && npm test && npm run build   # the full check; run before opening a PR
 ```
 
-There is no `npm run check` script, Prettier config, coverage gate or CI workflow in this repo. The line above is the whole check, and nothing else runs on a PR.
+There is no `npm run check` script, Prettier config or coverage gate in this repo. `.github/workflows/ci.yml` runs lint, typecheck, tests and build on every PR to `main` and on pushes to `main`. CI must be green before merging.
 
 Tests sit next to the code (`src/**/*.test.ts(x)`). The default Vitest environment is `node`; React component tests start with `// @vitest-environment jsdom`. Vitest globals are on.
 
