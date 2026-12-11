@@ -79,10 +79,12 @@ describe('toolPreview agrees with placeBuilding at a clearance boundary', () => 
     const edge = 15 + sw / 2 + fw / 2 + balance.placement.gap;
     let disagreements = 0;
     let accepted = 0;
+    // Build the world once: bareWorld() is the expensive part. Each click is applied to a copy.
+    const base = bareWorld();
+    Object.assign(base.resources, { wood: 1000, reed: 1000, clay: 1000 });
+    addBuilding(base, 'storehouse', { x: 15, y: 8, rot: 0 }, { done: true });
     for (let i = -30; i <= 30; i++) {
-      const s = bareWorld();
-      Object.assign(s.resources, { wood: 1000, reed: 1000, clay: 1000 });
-      addBuilding(s, 'storehouse', { x: 15, y: 8, rot: 0 }, { done: true });
+      const s = structuredClone(base);
       const x = edge + i * 0.0001;
       const preview = toolPreview(s, { type: 'building', kind: 'field', rot: 0 }, x, 8)!;
       const refusal = applyCommand(s, { type: 'placeBuilding', kind: 'field', x, y: 8, rot: 0 });
