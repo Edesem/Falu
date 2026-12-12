@@ -1,10 +1,12 @@
 # Falu — Game Design Doc
 
-Dec 3, 2026 · Levente Zoltán · updated Dec 4, 2026 (slower days, hands-on early game, stone)
+Dec 3, 2026 · Levente Zoltán · updated Dec 12, 2026 (vision, short nights)
 
 ## Overview
 
 Falu is a cozy village builder set in 1800s Transylvania. You grow a small village over many years by managing wood, stone, food and people, getting ready for each season's festival, and choosing what kind of village you want to be. It's easy to learn, with enough to manage to keep you thinking, and there's no single right way to play.
+
+**Vision:** Age of Empires 2's early-game village economy, without the war, on a Stardew Valley calendar of days, seasons and years. Within a day the economy flows like Age of Empires: villagers walk out, gather, carry loads home, and distance matters. Seasons and years carry the Stardew rhythm: a season summary, festivals, different work each season, getting ready for winter, and things that grow over years. Where Age of Empires gets its long-term goals from war, Falu gets them from unlocks, building the village up (a church tower, a market town), festivals and the neighbouring villages.
 
 **Design pillars**
 
@@ -64,7 +66,8 @@ The day loop is where you make small, personal decisions about each villager. Th
 ### Time
 
 - **A day is about 1 minute** of real time at normal speed. **A season is 30 days**, so about 30 minutes, and a year about 2 hours. Fast speed is for waiting on something; normal speed is the intended way to play.
-- **A day matters.** It has a visible morning, working day, dusk and night. Villagers walk to their work, take a while to gather, carry what they gathered home, and stop at night. A trip to a far stone takes real time, so where you build matters.
+- **A day matters.** It has a visible morning, working day and dusk. Villagers walk to their work, take a while to gather, carry what they gathered home, and are home by sunset. A trip to a far stone takes real time, so where you build matters. The day is the Age of Empires rhythm (work flows and never stops while the sun is up); the season is the Stardew rhythm, so a day has no planning screen of its own.
+- **The night is a short handover, not time you play through.** The view's clock turns unevenly (`src/view/daylight.ts`): the working day runs from 08:00 to the season's sunset over 85% of the real day (about 51 seconds), the evening (dusk, walking home, the winter fonó) runs to 23:00 over the next 10% (about 6 seconds), and the night and dawn pass in the last 5% (about 3 seconds). Villagers stop work at 72% of the day and are home by sunset, whether they have a job or are on an order. Each season is dark for under a fifth of the real day. The sim is unchanged: it counts each day's work whole, however the clock is drawn.
 - **Seasons feel distinct and memorable**, with their own work, look, music and events, and enough time in each one to plan, build and get something done before winter.
 - **Life still moves.** People age one year per in-game year. Adults age one year per in-game year, but children grow up three years per year (`childYearsPerYear`), so a newborn comes of age after about 5 years (10 hours) and the starting children within about 2 to 4 hours. Marriages and births stay per season. Speeds are 1×, 3× and 10× (`speedFactors`, keys 1–3); the game saves itself every day.
 
@@ -381,7 +384,7 @@ These are 19th–20th century descriptions and vary by village. Treat this as a 
 
 Phase 0: the hands-on rework (Dec 2026)
 
-- [ ] Slower time: 1-minute days, 30-day seasons, a day you can see (morning, work, dusk, night)
+- [ ] Slower time: 1-minute days, 30-day seasons, a day you can see (morning, work, dusk, and a short night)
 - [ ] Villager orders: click a villager, then a tree, stone, bush or building site; repeat until it runs out; idle markers
 - [x] Stone as a resource and finite stone nodes on the map
 - [x] Berry bushes as the early food source
