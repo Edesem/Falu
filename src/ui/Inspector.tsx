@@ -53,7 +53,7 @@ export function Inspector() {
           <select
             aria-label="Job"
             value={v.job}
-            onChange={(e) => notify(game.dispatch({ type: 'setJob', villagerId: v.id, job: e.target.value as Job }))}
+            onChange={(e) => notify(game.dispatch({ type: 'setJob', villagerId: v.id, job: e.target.value as Job, dayFraction: game.dayFraction }))}
           >
             {JOBS.map((j) => (
               <option key={j} value={j}>
@@ -66,7 +66,7 @@ export function Inspector() {
           {v.task ? orderText(state, v.task) : 'Click a tree, stone, bush or building site to send them there, or right-click (on a touch screen, press and hold) the ground to walk them to a spot.'}
         </p>
         {v.task && (
-          <button className="small" onClick={() => notify(game.dispatch({ type: 'cancelOrder', villagerId: v.id }))}>
+          <button className="small" onClick={() => notify(game.dispatch({ type: 'cancelOrder', villagerId: v.id, dayFraction: game.dayFraction }))}>
             Cancel order
           </button>
         )}

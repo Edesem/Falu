@@ -236,3 +236,91 @@ describe('a moved villager sent to work', () => {
     expect(dist(after)).toBeGreaterThanOrEqual(dist(before) - 1e-6);
   });
 });
+
+describe('a moved villager whose order ends', () => {
+  async function moved() {
+    const { applyCommand } = await import('../sim/commands');
+    const s = createFullVillage(1);
+    const v = s.villagers.find((x) => x.age >= 20 && x.job === 'farmer') ?? s.villagers.find((x) => x.age >= 20)!;
+    const h = homeOf(s, v);
+    const spot: [number, number] = [h[0] - 12, h[1] + 9];
+    v.task = { type: 'go', x: spot[0], y: spot[1], fromX: spot[0], fromY: spot[1], walked: 1, previousJob: v.job };
+    return { applyCommand, s, v, spot };
+  }
+  const jump = (a: [number, number], b: [number, number]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+  it('does not jump when the order is cancelled mid-day', async () => {
+    const { applyCommand, s, v, spot } = await moved();
+    expect(applyCommand(s, { type: 'cancelOrder', villagerId: v.id, dayFraction: 0.2 })).toBeNull();
+    expect(jump(villagerPosition(s, v, 0.2), spot)).toBeLessThan(0.01);
+    expect(jump(villagerPosition(s, v, 0.21), spot)).toBeLessThan(1);
+  });
+
+  it('does not jump when a job is chosen for them mid-day', async () => {
+    const { applyCommand, s, v, spot } = await moved();
+    expect(applyCommand(s, { type: 'setJob', villagerId: v.id, job: 'idle', dayFraction: 0.2 })).toBeNull();
+    expect(jump(villagerPosition(s, v, 0.2), spot)).toBeLessThan(0.01);
+  });
+
+  it('walks back between the spot and their routine, then reaches the routine', async () => {
+    const { applyCommand, s, v, spot } = await moved();
+    applyCommand(s, { type: 'cancelOrder', villagerId: v.id, dayFraction: 0.2 });
+    const routine = (f: number) => {
+      const lead = v.lead;
+      delete v.lead;
+      const p = villagerPosition(s, v, f);
+      v.lead = lead;
+      return p;
+    };
+    const mid = villagerPosition(s, v, 0.22);
+    expect(jump(mid, spot)).toBeGreaterThan(0.01);
+    expect(jump(mid, routine(0.22))).toBeGreaterThan(0.01);
+    const withLead = villagerPosition(s, v, 0.9);
+    delete v.lead;
+    expect(withLead).toEqual(villagerPosition(s, v, 0.9));
+  });
+});
+
+describe('a decision resolved for a moved villager', () => {
+  it('does not make them jump', async () => {
+    const { applyCommand } = await import('../sim/commands');
+    const s = createFullVillage(1);
+    const v = s.villagers.find((x) => x.age >= 20)!;
+    const h = homeOf(s, v);
+    const spot: [number, number] = [h[0] - 12, h[1] + 9];
+    v.task = { type: 'go', x: spot[0], y: spot[1], fromX: spot[0], fromY: spot[1], walked: 1, previousJob: v.job };
+    s.decisions = [{ id: 99, villagerId: v.id, wish: 'farmer' } as (typeof s.decisions)[number]];
+    expect(applyCommand(s, { type: 'resolveDecision', decisionId: 99, accept: false, dayFraction: 0.2 })).toBeNull();
+    const p = villagerPosition(s, v, 0.2);
+    expect(Math.hypot(p[0] - spot[0], p[1] - spot[1])).toBeLessThan(0.01);
+  });
+});
+
+describe('a new order for someone walking back from a cancelled order', () => {
+  it('starts the new walk from where they are shown, not from home', async () => {
+    const { applyCommand } = await import('../sim/commands');
+    const { currentSpot } = await import('../sim/orders');
+    const s = createFullVillage(1);
+    const v = s.villagers.find((x) => x.age >= 20)!;
+    const h = homeOf(s, v);
+    v.lead = { x: h[0] - 12, y: h[1] + 9, day: s.day, at: 0.2 };
+    const p = currentSpot(s, v, 0.2);
+    expect(Math.hypot(p[0] - v.lead.x, p[1] - v.lead.y)).toBeLessThan(0.01);
+    expect(applyCommand(s, { type: 'orderVillager', villagerId: v.id, target: { type: 'point', x: h[0] - 2, y: h[1] + 1, dayFraction: 0.2 } })).toBeNull();
+    const t = v.task as { fromX: number; fromY: number };
+    expect(Math.hypot(t.fromX - (h[0] - 12), t.fromY - (h[1] + 9))).toBeLessThan(0.01);
+  });
+});
+
+describe('an order given after the walk back has finished', () => {
+  it('does not start from home', async () => {
+    const { applyCommand } = await import('../sim/commands');
+    const s = createFullVillage(1);
+    const v = s.villagers.find((x) => x.age >= 20)!;
+    const h = homeOf(s, v);
+    v.lead = { x: h[0] - 3, y: h[1] + 2, day: s.day, at: 0 };
+    s.nodes = [{ id: 7001, kind: 'tree', x: h[0] + 8, y: h[1] + 8, amount: 50 } as (typeof s.nodes)[number]];
+    applyCommand(s, { type: 'orderVillager', villagerId: v.id, target: { type: 'node', id: 7001, dayFraction: 0.9 } });
+    expect(v.task && 'lead' in v.task ? v.task.lead : undefined).toBeUndefined();
+  });
+});
