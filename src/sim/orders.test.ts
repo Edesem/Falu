@@ -408,6 +408,21 @@ describe('ordering a villager to walk to a point', () => {
     expect(who.task?.type).toBe('go');
   });
 
+  it('goes home at night when re-ordered to the spot they already stand on', () => {
+    const { s, who } = setup();
+    const [hx, hy] = homePoint(s, who);
+    const [tx, ty] = openSpot(s, hx, hy, 4);
+    goTo(s, who, tx, ty);
+    days(s, 1);
+    const order = (dayFraction: number) =>
+      applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'point', x: tx, y: ty, dayFraction } });
+    expect(order(0.3)).toBeNull();
+    const t = who.task as Extract<Villager['task'], { type: 'go' }>;
+    expect(t.walked).toBeGreaterThanOrEqual(1);
+    const [nx, ny] = currentSpot(s, who, 0.9);
+    expect(Math.hypot(nx - hx, ny - hy)).toBeLessThan(1e-6);
+  });
+
   it('can be cancelled, putting them back on their old job', () => {
     const { s, who } = setup();
     who.job = 'farmer';

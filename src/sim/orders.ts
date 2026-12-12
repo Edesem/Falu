@@ -175,7 +175,8 @@ function sendTo(s: GameState, v: Villager, target: Extract<OrderTarget, { type: 
   const [fromX, fromY] = currentSpot(s, v, f);
   const task: Walk = { type: 'go', x, y, fromX, fromY, walked: 0, previousJob };
   // Ordered partway through the day: the walk starts now, not at dawn.
-  if (f > 0) task.walked = -f * walkPerDay(s, task);
+  if (Math.hypot(x - fromX, y - fromY) <= 1e-9) task.walked = 1;
+  else if (f > 0) task.walked = -f * walkPerDay(s, task);
   v.task = task;
   v.job = 'idle';
   return null;

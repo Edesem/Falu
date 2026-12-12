@@ -96,7 +96,6 @@ export interface DayReport {
   spoiled: number;
 }
 
-/** What a villager has been ordered to do by hand. It takes them off their job until it is done. */
 /** Where someone stood when sent to work from a spot the player moved them to, so they walk to the work from there. */
 export interface Lead {
   x: number;
@@ -106,6 +105,7 @@ export interface Lead {
   at: number;
 }
 
+/** What a villager has been ordered to do by hand. It takes them off their job until it is done. */
 export type Task =
   | {
       type: 'gather';
