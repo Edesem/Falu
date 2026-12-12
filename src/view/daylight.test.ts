@@ -1,6 +1,14 @@
 import balance from '../sim/balance.json';
 import { GameStore } from '../sim/store';
-import { celestialLight, DAY_START_HOUR, daylight, skyColors, timeOfDay } from './daylight';
+import { celestialLight, clockHour, DAY_START_HOUR, daylight, EVENING_ENDS, fractionAt, skyColors, timeOfDay, WORK_ENDS } from './daylight';
+
+const D = balance.daysPerSeason;
+const SEASON_DAYS = [
+  ['spring', 0],
+  ['summer', D],
+  ['autumn', 2 * D],
+  ['winter', 3 * D],
+] as const;
 import { LOOKS } from './looks';
 
 describe('day and night', () => {
@@ -15,10 +23,51 @@ describe('day and night', () => {
     expect(t).toBeLessThan(1);
   });
 
-  it('starts each game day at dawn and has a night in the middle of every day', () => {
+  it('starts each game day in the morning and ends it with a short night', () => {
     expect(timeOfDay(4, 0) * 24).toBeCloseTo(DAY_START_HOUR);
-    expect(daylight(timeOfDay(4, 0.25), 'summer').night).toBe(0);
-    expect(daylight(timeOfDay(4, 0.75), 'summer').night).toBe(1);
+    expect(daylight(timeOfDay(4, 0.25), 'spring').night).toBe(0);
+    expect(daylight(timeOfDay(4, 0.97), 'spring').night).toBe(1);
+  });
+
+  it('spends most of each game day in daylight in every season: the night is a short handover to the next morning', () => {
+    for (const [season, day] of SEASON_DAYS) {
+      const n = 1000;
+      let dark = 0;
+      for (let i = 0; i < n; i++) if (daylight(timeOfDay(day, i / n), season).night >= 0.5) dark++;
+      expect(dark / n).toBeLessThan(0.2);
+    }
+  });
+
+  it('ends the working day at sunset in every season', () => {
+    for (const [season, day] of SEASON_DAYS) {
+      expect(daylight(timeOfDay(day, WORK_ENDS), season).sun).toBeGreaterThan(0.2);
+      expect(daylight(timeOfDay(day, EVENING_ENDS), season).night).toBe(1);
+    }
+  });
+
+  it('runs the clock from 08:00 to 08:00 the next morning, never backwards', () => {
+    for (const [season] of SEASON_DAYS) {
+      expect(clockHour(0, season)).toBeCloseTo(DAY_START_HOUR);
+      expect(clockHour(1, season)).toBeCloseTo(DAY_START_HOUR + 24);
+      for (let f = 0; f < 1; f += 0.01) expect(clockHour(f + 0.01, season)).toBeGreaterThan(clockHour(f, season));
+    }
+  });
+
+  it('turns smoothly from the last day of one season into the first of the next', () => {
+    const last = balance.daysPerSeason - 1;
+    expect(timeOfDay(last, 1)).toBeCloseTo(timeOfDay(last + 1, 0));
+    expect(timeOfDay(last, 0.999)).toBeCloseTo(timeOfDay(last + 1, 0), 1);
+  });
+
+  it('finds the fraction of the day at which the clock shows an hour', () => {
+    for (const [season] of SEASON_DAYS) {
+      for (const hour of [8, 9.5, 12, 15, 21.5, 23, 2, 7.9]) {
+        const f = fractionAt(hour, season);
+        expect(f).toBeGreaterThanOrEqual(0);
+        expect(f).toBeLessThan(1);
+        expect(clockHour(f, season) % 24).toBeCloseTo(hour % 24);
+      }
+    }
   });
 
   it('starts every game day in daylight in every season, so paused screens are never dark', () => {
@@ -37,9 +86,10 @@ describe('day and night', () => {
     const quarterDayMs = (balance.secondsPerDay * 1000) / 4;
     normal.elapse(quarterDayMs);
     fast.elapse(quarterDayMs);
-    const hours = (g: GameStore) => (timeOfDay(g.state.day, g.dayFraction) * 24 - DAY_START_HOUR + 24) % 24;
-    expect(hours(normal)).toBeCloseTo(6);
-    expect(hours(fast)).toBeCloseTo(18);
+    const hour = (g: GameStore) => timeOfDay(g.state.day, g.dayFraction) * 24;
+    expect(hour(normal)).toBeCloseTo(clockHour(0.25, 'spring'));
+    expect(hour(fast)).toBeCloseTo(clockHour(0.75, 'spring'));
+    expect(hour(fast)).toBeGreaterThan(hour(normal));
   });
 
   it('starts a new game in the morning', () => {
