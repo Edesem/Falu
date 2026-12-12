@@ -67,10 +67,11 @@ describe('villager positions', () => {
     who.job = 'idle';
     who.task = { type: 'gather', nodeId: 1, kind: 'tree', x: g.nodes[0].x, y: g.nodes[0].y, trip: 0, previousJob: 'idle' };
     const at = [g.nodes[0].x, g.nodes[0].y];
-    expect(villagerPosition(g, who, 0)).toEqual(home);
+    const spawn = yardOf(g, who);
+    expect(villagerPosition(g, who, 0)).toEqual(spawn);
     const seen = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6].map((f) => villagerPosition(g, who, f));
     expect(seen.some((p) => p[0] === at[0] && p[1] === at[1])).toBe(true); // working at the node
-    expect(seen[0][0]).toBeGreaterThan(home[0]); // on the way out
+    expect(seen[0][0]).toBeGreaterThan(spawn[0]); // on the way out
   });
 });
 
@@ -189,6 +190,31 @@ describe('standing places in a turned building', () => {
     const other = s.buildings.find((b) => b.kind === 'house')!;
     s.buildings.push({ ...other, id: 99998, familyId: -2, x: other.x + 15, y: other.y + 15 });
     expect(yardOf(s, who)).toEqual(before);
+  });
+
+  it("a gatherer carries the load back to their own spawn spot (their yard spot), not to the house", () => {
+    const g = createFullVillage();
+    const who = g.villagers.find((v) => v.age >= 20)!;
+    const spawn = yardOf(g, who);
+    const house = homeOf(g, who);
+    g.nodes = [{ id: 1, kind: 'tree', x: Math.floor(house[0]) + 6.3, y: Math.floor(house[1]) + 0.7, amount: 100 }];
+    who.job = 'idle';
+    who.task = { type: 'gather', nodeId: 1, kind: 'tree', x: g.nodes[0].x, y: g.nodes[0].y, trip: 0, previousJob: 'idle' };
+    expect(spawn).not.toEqual(house);
+    for (const atYard of [false, true]) {
+      // trip start (f=0 of the cycle) and end: the drop-off is the spawn spot
+      expect(villagerPosition(g, who, 0, atYard)).toEqual(spawn);
+      who.task = { ...who.task, trip: 0.999999 } as typeof who.task;
+      const end = villagerPosition(g, who, 0.0001, atYard);
+      expect(Math.hypot(end[0] - spawn[0], end[1] - spawn[1])).toBeLessThan(0.05);
+      who.task = { ...who.task, trip: 0 } as typeof who.task;
+    }
+  });
+
+  it('a villager not gathering still stays at the house by default (unchanged)', () => {
+    const g = createFullVillage();
+    const v = g.villagers.find((x) => x.job === 'idle')!;
+    expect(villagerPosition(g, v, 1)).toEqual(homeOf(g, v));
   });
 
   it('at night a villager stands in the yard when the view asks for it', () => {
