@@ -200,14 +200,16 @@ describe('standing places in a turned building', () => {
     g.nodes = [{ id: 1, kind: 'tree', x: Math.floor(house[0]) + 6.3, y: Math.floor(house[1]) + 0.7, amount: 100 }];
     who.job = 'idle';
     who.task = { type: 'gather', nodeId: 1, kind: 'tree', x: g.nodes[0].x, y: g.nodes[0].y, trip: 0, previousJob: 'idle' };
-    expect(spawn).not.toEqual(house);
+    const apart = Math.hypot(spawn[0] - house[0], spawn[1] - house[1]);
+    expect(apart).toBeGreaterThan(0.5);
+    const task = { type: 'gather' as const, nodeId: 1, kind: 'tree' as const, x: g.nodes[0].x, y: g.nodes[0].y, previousJob: 'idle' as const };
     for (const atYard of [false, true]) {
-      // trip start (f=0 of the cycle) and end: the drop-off is the spawn spot
+      who.task = { ...task, trip: 0 };
       expect(villagerPosition(g, who, 0, atYard)).toEqual(spawn);
-      who.task = { ...who.task, trip: 0.999999 } as typeof who.task;
-      const end = villagerPosition(g, who, 0.0001, atYard);
-      expect(Math.hypot(end[0] - spawn[0], end[1] - spawn[1])).toBeLessThan(0.05);
-      who.task = { ...who.task, trip: 0 } as typeof who.task;
+      who.task = { ...task, trip: 0.9999999 };
+      const end = villagerPosition(g, who, 0, atYard);
+      expect(Math.hypot(end[0] - spawn[0], end[1] - spawn[1])).toBeLessThan(0.01);
+      expect(Math.hypot(end[0] - house[0], end[1] - house[1])).toBeGreaterThan(0.4);
     }
   });
 
