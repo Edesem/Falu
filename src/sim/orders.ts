@@ -92,6 +92,7 @@ export function orderVillager(s: GameState, villagerId: number, target: OrderTar
     v.task = { type: 'build', buildingId: b.id, previousJob };
   }
   if (lead) v.task.lead = lead;
+  v.lead = undefined;
   v.job = 'idle';
   return null;
 }
@@ -114,6 +115,8 @@ export function walkProgress(s: GameState, t: Walk, dayFraction: number): number
  * work until about 17:40, home by 20:00 and there for the night.
  */
 export const WORK_DAY = { atWork: 0.05, leaveWork: 0.4, home: 0.5 } as const;
+
+const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
 
 const xy = ([x, y]: [number, number]) => ({ x, y });
 
@@ -162,14 +165,17 @@ function sendTo(s: GameState, v: Villager, target: Extract<OrderTarget, { type: 
   // Ordered partway through the day: the walk starts now, not at dawn.
   if (f > 0) task.walked = -f * walkPerDay(s, task);
   v.task = task;
+  v.lead = undefined;
   v.job = 'idle';
   return null;
 }
 
 /** Drops a villager's order, putting them back on the job they left (or idle if it is full). */
-export function endTask(s: GameState, v: Villager): void {
+export function endTask(s: GameState, v: Villager, dayFraction = 0): void {
   const task = v.task;
   if (!task) return;
+  // A walk that ends mid-day leaves them standing where they are; the view walks them back from there.
+  if (task.type === 'go') v.lead = { ...xy(currentSpot(s, v, clamp01(dayFraction))), day: s.day, at: clamp01(dayFraction) };
   v.task = undefined;
   if (v.job === 'idle' && task.previousJob !== 'idle' && jobHasRoom(s, task.previousJob)) v.job = task.previousJob;
 }

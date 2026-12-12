@@ -14,9 +14,9 @@ import { addLog, ageGroupOf, familyOf, type Culture, type GameState, type Job, t
 
 export type Command =
   | { type: 'changeJobCount'; job: WorkJob; delta: 1 | -1 }
-  | { type: 'setJob'; villagerId: number; job: Job }
+  | { type: 'setJob'; villagerId: number; job: Job; dayFraction?: number }
   | { type: 'orderVillager'; villagerId: number; target: OrderTarget }
-  | { type: 'cancelOrder'; villagerId: number }
+  | { type: 'cancelOrder'; villagerId: number; dayFraction?: number }
   | { type: 'drawPath'; points: [number, number][] }
   | { type: 'removePath'; pathId: number }
   | { type: 'markPlot'; x: number; y: number }
@@ -65,7 +65,7 @@ export function applyCommand(state: GameState, cmd: Command): string | null {
       if (!v) return 'No such villager';
       if (cmd.job !== 'idle' && !canWork(v)) return 'Too young to work';
       if (v.job !== cmd.job && !hasRoomFor(state, cmd.job)) return 'No free places for this job — build more';
-      v.task = undefined; // choosing a job by hand replaces any order
+      endTask(state, v, cmd.dayFraction); // choosing a job by hand replaces any order
       v.job = cmd.job;
       return null;
     }
@@ -74,7 +74,7 @@ export function applyCommand(state: GameState, cmd: Command): string | null {
     case 'cancelOrder': {
       const v = state.villagers.find((x) => x.id === cmd.villagerId);
       if (!v) return 'No such villager';
-      endTask(state, v);
+      endTask(state, v, cmd.dayFraction);
       return null;
     }
     case 'drawPath':

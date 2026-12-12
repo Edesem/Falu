@@ -130,7 +130,7 @@ function taskPosition(s: GameState, v: Villager, dayFraction: number, home: Poin
  * blending towards where the route has them, so neither end of the walk jumps.
  */
 function fromLead(s: GameState, v: Villager, dayFraction: number, route: Point): Point {
-  const lead = v.task && v.task.type !== 'go' ? v.task.lead : undefined;
+  const lead = v.task ? (v.task.type !== 'go' ? v.task.lead : undefined) : v.lead;
   if (!lead) return route;
   const elapsed = s.day - lead.day + dayFraction - lead.at;
   if (elapsed < 0) return [lead.x, lead.y];
@@ -146,6 +146,10 @@ export function villagerPosition(s: GameState, v: Villager, dayFraction: number,
   const home = atYard ? yardOf(s, v) : house;
   const ordered = taskPosition(s, v, dayFraction, home);
   if (ordered) return fromLead(s, v, dayFraction, ordered);
+  return fromLead(s, v, dayFraction, routinePosition(s, v, dayFraction, house, home));
+}
+
+function routinePosition(s: GameState, v: Villager, dayFraction: number, house: Point, home: Point): Point {
   const job = workplaceOf(s, v);
   const work = job[0] === house[0] && job[1] === house[1] ? home : job;
   if (dayFraction <= AT_WORK) return lerp(home, work, dayFraction / AT_WORK);
