@@ -38,14 +38,37 @@ describe('walkers', () => {
     expect(p[0]).toBeCloseTo(10 + 1999 * 0.001, 5);
   });
 
-  it('still walks while the game is paused, and faster at higher speed', () => {
+  it('keeps everyone still while the game is paused, even when the target jumps', () => {
+    const w = createWalkers();
+    w.step(1, [0, 0], 0.016, 0);
+    for (let i = 0; i < 20; i++) expect(w.step(1, [10, 0], 0.1, 0)).toEqual([0, 0]);
+  });
+
+  it('still follows small continuous target motion while paused', () => {
+    const w = createWalkers();
+    w.step(1, [0, 0], 0.016, 0);
+    expect(w.step(1, [0.3, 0], 0.016, 0)).toEqual([0.3, 0]);
+  });
+
+  it('heads for the latest target after resuming from a pause with several jumps', () => {
+    const w = createWalkers();
+    w.step(1, [0, 0], 0.016, 0);
+    w.step(1, [10, 0], 0.1, 0);
+    w.step(1, [0, 10], 0.1, 0);
+    const p = w.step(1, [0, 10], 0.1, 1);
+    expect(p[0]).toBeCloseTo(0, 9);
+    expect(p[1]).toBeGreaterThan(0);
+  });
+
+  it('walks over to the jumped target once the game resumes, faster at higher speed', () => {
     const a = createWalkers();
     a.step(1, [0, 0], 0.016, 0);
-    const paused = a.step(1, [10, 0], 0.1, 0)[0];
-    expect(paused).toBeGreaterThan(0);
+    a.step(1, [10, 0], 0.1, 0);
+    const normal = a.step(1, [10, 0], 0.1, 1)[0];
+    expect(normal).toBeGreaterThan(0);
     const b = createWalkers();
     b.step(1, [0, 0], 0.016, 10);
-    expect(b.step(1, [10, 0], 0.1, 10)[0]).toBeGreaterThan(paused);
+    expect(b.step(1, [10, 0], 0.1, 10)[0]).toBeGreaterThan(normal);
   });
 
   it('forget() makes the next sighting snap again', () => {
