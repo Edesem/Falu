@@ -497,15 +497,12 @@ describe('someone sent to a spot, day by day', () => {
   it('is home by the end of the day even when they arrive late, without jumping at midnight', () => {
     const { s, who } = setup();
     const home = homePoint(s, who);
-    const first = openSpot(s, home[0], home[1], 6);
-    goTo(s, who, ...first);
-    // By 0.9 they are home again; a short new walk ordered then arrives between 0.9 and 1.
-    const target = openSpot(s, home[0], home[1], 2);
-    applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'point', ...xy(target), dayFraction: 0.9 } });
-    const t = who.task as Extract<NonNullable<Villager['task']>, { type: 'go' }>;
-    const arrives = (1 - t.walked) / walkPerDay(s, t);
-    expect(arrives).toBeGreaterThan(0.9);
-    expect(arrives).toBeLessThan(1);
+    const spot = openSpot(s, home[0], home[1], 6);
+    // A walk that started at home and arrives at 0.95 of the day, pinned so balance changes can't move it.
+    const task = { type: 'go' as const, x: spot[0], y: spot[1], fromX: home[0], fromY: home[1], walked: 0, previousJob: 'idle' as const };
+    task.walked = 1 - 0.95 * walkPerDay(s, task);
+    who.task = task;
+    who.job = 'idle';
     const end = currentSpot(s, who, 0.9999);
     expect(Math.hypot(end[0] - home[0], end[1] - home[1])).toBeLessThan(0.05);
     // Nothing teleports between the last instant of the day and the start of the next.
