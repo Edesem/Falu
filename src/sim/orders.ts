@@ -74,7 +74,7 @@ export function orderVillager(s: GameState, villagerId: number, target: OrderTar
   if (target.type === 'point') return sendTo(s, v, target, previousJob);
   if (!canWork(v)) return 'Too young to work';
   const at = Math.max(0, Math.min(1, target.dayFraction ?? 0));
-  const lead = v.task?.type === 'go' ? { ...xy(currentSpot(s, v, at)), day: s.day, at } : undefined;
+  const lead = v.task?.type === 'go' || (!v.task && v.lead) ? { ...xy(currentSpot(s, v, at)), day: s.day, at } : undefined;
   if (target.type === 'node') {
     const n = nodeOf(s, target.id);
     if (!n) return 'Nothing like that to work';
@@ -144,7 +144,17 @@ export function walkerSpot(s: GameState, t: Walk, home: [number, number], dayFra
 /** Where someone on a walk order is at a fraction of the day, or where they would set out from. */
 export function currentSpot(s: GameState, v: Villager, dayFraction = 0): [number, number] {
   const t = v.task;
-  return t?.type === 'go' ? walkerSpot(s, t, homePoint(s, v), dayFraction) : homePoint(s, v);
+  if (t?.type === 'go') return walkerSpot(s, t, homePoint(s, v), dayFraction);
+  const home = homePoint(s, v);
+  const l = v.lead;
+  if (!t && l) {
+    // Walking back from a cancelled order: towards home (the sim does not know their workplace route).
+    const elapsed = s.day - l.day + dayFraction - l.at;
+    const days = Math.hypot(home[0] - l.x, home[1] - l.y) / O.walkUnitsPerDay;
+    if (elapsed < 0 || days <= 0) return [l.x, l.y];
+    if (elapsed < days) return lerp2([l.x, l.y], home, elapsed / days);
+  }
+  return home;
 }
 
 /** The fraction of the walk a villager covers in one day: slower in winter, like trips to gather. */

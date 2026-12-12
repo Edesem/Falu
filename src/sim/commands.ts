@@ -24,7 +24,7 @@ export type Command =
   | { type: 'plantTree'; x: number; y: number }
   | { type: 'placeBuilding'; kind: BuildingKind; x: number; y: number; rot: number; house?: HouseOptions }
   | { type: 'cancelSite'; buildingId: number }
-  | { type: 'resolveDecision'; decisionId: number; accept: boolean }
+  | { type: 'resolveDecision'; decisionId: number; accept: boolean; dayFraction?: number }
   | { type: 'dismissSummary' }
   | { type: 'setCozy'; cozy: boolean }
   | { type: 'setFeast'; amount: number }
@@ -92,7 +92,7 @@ export function applyCommand(state: GameState, cmd: Command): string | null {
     case 'cancelSite':
       return cancelSite(state, cmd.buildingId);
     case 'resolveDecision':
-      return resolveDecision(state, cmd.decisionId, cmd.accept);
+      return resolveDecision(state, cmd.decisionId, cmd.accept, cmd.dayFraction);
     case 'dismissSummary':
       state.summary = undefined;
       return null;
@@ -119,13 +119,13 @@ export function applyCommand(state: GameState, cmd: Command): string | null {
   }
 }
 
-function resolveDecision(state: GameState, id: number, accept: boolean): string | null {
+function resolveDecision(state: GameState, id: number, accept: boolean, dayFraction?: number): string | null {
   const d = state.decisions.find((x) => x.id === id);
   if (!d) return 'Nothing to decide';
   state.decisions = state.decisions.filter((x) => x !== d);
   const v = state.villagers.find((x) => x.id === d.villagerId);
   if (!v) return null;
-  v.task = undefined; // a job chosen for them replaces any order
+  endTask(state, v, dayFraction); // a job chosen for them replaces any order
   if (accept) {
     v.job = hasRoomFor(state, d.wish) ? d.wish : 'idle';
     addLog(state, `${fullName(state, v)} sets out to become a ${d.wish.replace(/([A-Z])/g, ' $1').toLowerCase()}.`);
