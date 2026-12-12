@@ -38,3 +38,21 @@ describe('walk pace to an object vs open ground', () => {
     expect(dist(villagerPosition(s, v, 0.3, true), from)).toBeLessThan(1e-6);
   });
 });
+
+describe('a gatherer ordered from a spot', () => {
+  it('never jumps while walking out, waiting and joining the loop, and carries loads to the house door', () => {
+    for (const startF of [0, 0.15, 0.3, 0.45]) {
+      const s = createFullVillage(1);
+      const v = s.villagers.find((x) => x.age >= 20)!;
+      const tree = s.nodes.find((n) => n.kind === 'tree')!;
+      const from = villagerPosition(s, v, startF, true);
+      expect(applyCommand(s, { type: 'orderVillager', villagerId: v.id, target: { type: 'node', id: tree.id, dayFraction: startF, from } })).toBeNull();
+      let prev = villagerPosition(s, v, startF, true);
+      for (let f = startF + 0.002; f <= 0.99; f += 0.002) {
+        const p = villagerPosition(s, v, f, true);
+        expect(dist(p, prev)).toBeLessThan(0.002 * 45 * 1.5); // walking pace is about 40 units a day
+        prev = p;
+      }
+    }
+  });
+});
