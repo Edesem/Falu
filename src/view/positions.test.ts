@@ -204,6 +204,9 @@ describe('standing places in a turned building', () => {
     const task = { type: 'gather' as const, nodeId: 1, kind: 'tree' as const, x: g.nodes[0].x, y: g.nodes[0].y, previousJob: 'idle' as const };
     expect(Math.hypot(spawn[0] - door[0], spawn[1] - door[1])).toBeGreaterThan(0.3); // spawn and the house are apart
     for (const atYard of [false, true]) {
+      who.task = { ...task, trip: 0 }; // the start of a trip: out from the door too
+      const start = villagerPosition(g, who, 0, atYard);
+      expect(Math.hypot(start[0] - door[0], start[1] - door[1])).toBeLessThan(0.01);
       who.task = { ...task, trip: 0.9999999 }; // the end of a trip: the load arrives
       const end = villagerPosition(g, who, 0, atYard);
       expect(Math.hypot(end[0] - door[0], end[1] - door[1])).toBeLessThan(0.01);

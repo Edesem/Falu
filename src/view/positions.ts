@@ -113,18 +113,21 @@ function taskPosition(s: GameState, v: Villager, dayFraction: number, home: Poin
   const dropOff = dropOffPoint(s, v);
   const out = walk / 2 / total;
   const back = 1 - out;
-  const lead = sameDayLead(s, v);
+  const lead = gatherLead(v);
   if (lead) {
     // Sent to work from a spot: walk straight to the node at the plain walking pace (as a move order would), wait there
     // until the route's own working time, then follow the route. No blending with the route's moving start.
-    const e = dayFraction - lead.at;
+    // Times are in today's day fractions, so a walk that runs past midnight carries on without a jump.
+    const leadAt = lead.at - (s.day - lead.day);
+    const e = dayFraction - leadAt;
     if (e < 0) return [lead.x, lead.y];
     const d = Math.hypot(at[0] - lead.x, at[1] - lead.y);
     const days = d / walkUnitsPerDay(s, lead.day); // the pace when they set out, so a season change mid-walk doesn't rewind them
     if (e < days) return lerp([lead.x, lead.y], at, e / days);
-    const fAtArrival = (t.trip + (lead.at + days) / total) % 1;
+    const arrives = leadAt + days;
+    const fAtArrival = (((t.trip + arrives / total) % 1) + 1) % 1;
     const wait = fAtArrival < out ? (out - fAtArrival) * total : fAtArrival >= back ? (1 - fAtArrival + out) * total : 0;
-    if (e < days + wait) return at;
+    if (dayFraction < arrives + wait) return at;
   }
   const f = (t.trip + dayFraction / total) % 1;
   if (f < out) return lerp(dropOff, at, f / out);
@@ -132,10 +135,10 @@ function taskPosition(s: GameState, v: Villager, dayFraction: number, home: Poin
   return lerp(at, dropOff, (f - back) / out);
 }
 
-/** The spot a gatherer was sent from today (a lead from an earlier day falls back to the blend in `fromLead`). */
-function sameDayLead(s: GameState, v: Villager) {
+/** The spot a gatherer was sent from, if they were sent from one: their first leg is walked by `taskPosition`. */
+function gatherLead(v: Villager) {
   const t = v.task;
-  return t && t.type === 'gather' && t.lead && t.lead.day === s.day ? t.lead : undefined;
+  return t && t.type === 'gather' ? t.lead : undefined;
 }
 
 /**
@@ -158,7 +161,7 @@ export function villagerPosition(s: GameState, v: Villager, dayFraction: number,
   // The view can move "home" from the middle of the house to its yard.
   const home = atYard ? yardOf(s, v) : house;
   const ordered = taskPosition(s, v, dayFraction, home, house);
-  if (ordered) return sameDayLead(s, v) ? ordered : fromLead(s, v, dayFraction, ordered);
+  if (ordered) return gatherLead(v) ? ordered : fromLead(s, v, dayFraction, ordered);
   return fromLead(s, v, dayFraction, routinePosition(s, v, dayFraction, house, home));
 }
 

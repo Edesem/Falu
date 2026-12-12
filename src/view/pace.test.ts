@@ -55,4 +55,21 @@ describe('a gatherer ordered from a spot', () => {
       }
     }
   });
+
+  it('does not jump when a far walk runs past midnight', () => {
+    const s = createFullVillage(1);
+    const v = s.villagers.find((x) => x.age >= 20)!;
+    const tree = s.nodes.find((n) => n.kind === 'tree')!;
+    const h = homeOf(s, v);
+    const far = Array.from({ length: 720 }, (_, i) => [h[0] + Math.cos(i) * 22, h[1] + Math.sin(i) * 22]).find(([x, y]) => walkable(s, x, y))!;
+    tree.x = far[0];
+    tree.y = far[1];
+    tree.amount = 100;
+    const from = villagerPosition(s, v, 0.9, true);
+    expect(applyCommand(s, { type: 'orderVillager', villagerId: v.id, target: { type: 'node', id: tree.id, dayFraction: 0.9, from } })).toBeNull();
+    const before = villagerPosition(s, v, 0.999, true);
+    s.day += 1;
+    const after = villagerPosition(s, v, 0, true);
+    expect(dist(before, after)).toBeLessThan(0.5);
+  });
 });
