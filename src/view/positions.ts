@@ -5,7 +5,7 @@ import { attendsFono } from '../sim/fonoAttendance';
 import { JOB_SPECS } from '../sim/jobs';
 import { bankPoint } from '../sim/world';
 import { loadFrom } from '../sim/nodes';
-import { homePoint, tripTimes, villageCentre, walkerSpot, walkUnitsPerDay, WORK_DAY } from '../sim/orders';
+import { homePoint, tripTimes, yardOf, yardPoint, villageCentre, walkerSpot, walkUnitsPerDay, WORK_DAY } from '../sim/orders';
 import type { GameState, Villager } from '../sim/state';
 import { fonoOpen } from './fonoLight';
 
@@ -47,16 +47,7 @@ export function slotPoint(b: Building, slot: number): Point {
   return localToWorld(b, lx, ly);
 }
 
-/** Beside the door on the yard side, not inside the walls: where a villager "at home" stands. */
-export function yardPoint(b: Building): Point {
-  return localToWorld(b, 0.46, 0.12);
-}
-
-/** Where a villager "at home" stands: the yard of their family's house, or the village centre if they have none. */
-export function yardOf(s: GameState, v: Villager): Point {
-  const house = s.buildings.find((b) => b.kind === 'house' && b.familyId === v.familyId);
-  return house ? yardPoint(house) : homeOf(s, v);
-}
+export { yardPoint, yardOf };
 
 export function workplaceOf(s: GameState, v: Villager): Point {
   // Work that yields nothing this season (fields in winter) is done indoors.

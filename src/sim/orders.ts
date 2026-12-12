@@ -7,6 +7,7 @@ import { NODE_YIELD, bearsBerries, gatherable, harvestNode, isSapling, isStump, 
 import { fullName } from './names';
 import { noteBuilt } from './unlocks';
 import { pointInObb } from './geom';
+import type { Building } from './map';
 import { inRegion } from './world';
 import { addLog, ageGroupOf, familyOf, type GameState, type Resources, type Task, type Villager } from './state';
 
@@ -35,6 +36,20 @@ export function villageCentre(s: GameState): [number, number] {
 export function homePoint(s: GameState, v: Villager): [number, number] {
   const house = s.buildings.find((b) => b.kind === 'house' && b.familyId === v.familyId);
   return house ? [house.x, house.y] : villageCentre(s);
+}
+
+/** Beside the door on the yard side, not inside the walls: where a villager "at home" stands. */
+export function yardPoint(b: Pick<Building, 'x' | 'y' | 'rot'>): [number, number] {
+  const [lx, ly] = [0.46, 0.12];
+  const c = Math.cos(b.rot);
+  const s = Math.sin(b.rot);
+  return [b.x + lx * c - ly * s, b.y + lx * s + ly * c];
+}
+
+/** Where a villager "at home" stands: the yard of their family's house, or the village centre if they have none. */
+export function yardOf(s: GameState, v: Villager): [number, number] {
+  const house = s.buildings.find((b) => b.kind === 'house' && b.familyId === v.familyId);
+  return house ? yardPoint(house) : villageCentre(s);
 }
 
 /** Working-age villagers with neither a job nor an order. */
@@ -160,7 +175,7 @@ export function walkerSpot(s: GameState, t: Walk, home: [number, number], dayFra
 function leadActive(s: GameState, v: Villager, dayFraction: number): boolean {
   const l = v.lead;
   if (!l) return false;
-  const [hx, hy] = homePoint(s, v);
+  const [hx, hy] = yardOf(s, v);
   const elapsed = s.day - l.day + dayFraction - l.at;
   return elapsed < Math.hypot(hx - l.x, hy - l.y) / O.walkUnitsPerDay;
 }
@@ -168,8 +183,8 @@ function leadActive(s: GameState, v: Villager, dayFraction: number): boolean {
 /** Where someone on a walk order is at a fraction of the day, or where they would set out from. */
 export function currentSpot(s: GameState, v: Villager, dayFraction = 0): [number, number] {
   const t = v.task;
-  if (t?.type === 'go') return walkerSpot(s, t, homePoint(s, v), dayFraction);
-  const home = homePoint(s, v);
+  if (t?.type === 'go') return walkerSpot(s, t, yardOf(s, v), dayFraction);
+  const home = yardOf(s, v);
   const l = v.lead;
   if (!t && l) {
     // Walking back from a cancelled order: towards home (the sim does not know their workplace route).
