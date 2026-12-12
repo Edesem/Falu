@@ -52,13 +52,23 @@ function speed(s: GameState, v: Villager, skill: keyof typeof JOB_SPECS): number
   return m;
 }
 
+/** How far someone walks in a day: slower in winter. The one place walking pace is decided. */
+export function winterFactor(s: GameState, day = s.day): number {
+  return calendarOf(day).season === 'winter' ? O.winterSpeed : 1;
+}
+
+/** Units walked in a day, at the pace of the season on `day` (default today). */
+export function walkUnitsPerDay(s: GameState, day = s.day): number {
+  return O.walkUnitsPerDay * winterFactor(s, day);
+}
+
 /** The fraction of a day a round trip to a node takes: walking there and back, and gathering a load. */
 export function tripTimes(s: GameState, v: Villager, kind: NodeKind, x: number, y: number, load: number) {
   const [hx, hy] = homePoint(s, v);
   const distance = Math.hypot(x - hx, y - hy);
-  const season = calendarOf(s.day).season === 'winter' ? O.winterSpeed : 1;
+  const season = winterFactor(s);
   const rate = O.gather[kind].perDay * speed(s, v, O.skill[kind] as keyof typeof JOB_SPECS) * season;
-  const walk = (2 * distance) / O.walkUnitsPerDay;
+  const walk = (2 * distance) / walkUnitsPerDay(s);
   const work = load / rate;
   return { walk, work, total: walk + work };
 }
@@ -149,8 +159,7 @@ export function currentSpot(s: GameState, v: Villager, dayFraction = 0): [number
 export function walkPerDay(s: GameState, t: Walk): number {
   const d = Math.hypot(t.x - t.fromX, t.y - t.fromY);
   if (d <= 1e-9) return 1;
-  const season = calendarOf(s.day).season === 'winter' ? O.winterSpeed : 1;
-  return (O.walkUnitsPerDay * season) / d;
+  return walkUnitsPerDay(s) / d;
 }
 
 /** Sends a villager (any age) to stand at a point, like moving a unit by hand. */
