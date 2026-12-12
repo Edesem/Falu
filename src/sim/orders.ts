@@ -17,7 +17,8 @@ const W = balance.work;
 export type OrderTarget =
   | { type: 'node'; id: number; dayFraction?: number }
   | { type: 'building'; id: number; dayFraction?: number }
-  | { type: 'point'; x: number; y: number; dayFraction?: number };
+  /** `from` is where the villager is drawn when the order is given, if they are not already walking (the sim cannot see their job route). */
+  | { type: 'point'; x: number; y: number; dayFraction?: number; from?: [number, number] };
 
 const VERB: Record<NodeKind, string> = { tree: 'chop trees', stone: 'break stone', bush: 'pick berries', outcrop: 'break rock' };
 const NAME: Record<NodeKind, string> = { tree: 'tree', stone: 'stone', bush: 'bush', outcrop: 'rock outcrop' };
@@ -51,13 +52,23 @@ function speed(s: GameState, v: Villager, skill: keyof typeof JOB_SPECS): number
   return m;
 }
 
+/** How far someone walks in a day: slower in winter. The one place walking pace is decided. */
+export function winterFactor(s: GameState, day = s.day): number {
+  return calendarOf(day).season === 'winter' ? O.winterSpeed : 1;
+}
+
+/** Units walked in a day, at the pace of the season on `day` (default today). */
+export function walkUnitsPerDay(s: GameState, day = s.day): number {
+  return O.walkUnitsPerDay * winterFactor(s, day);
+}
+
 /** The fraction of a day a round trip to a node takes: walking there and back, and gathering a load. */
 export function tripTimes(s: GameState, v: Villager, kind: NodeKind, x: number, y: number, load: number) {
   const [hx, hy] = homePoint(s, v);
   const distance = Math.hypot(x - hx, y - hy);
-  const season = calendarOf(s.day).season === 'winter' ? O.winterSpeed : 1;
+  const season = winterFactor(s);
   const rate = O.gather[kind].perDay * speed(s, v, O.skill[kind] as keyof typeof JOB_SPECS) * season;
-  const walk = (2 * distance) / O.walkUnitsPerDay;
+  const walk = (2 * distance) / walkUnitsPerDay(s);
   const work = load / rate;
   return { walk, work, total: walk + work };
 }
@@ -121,8 +132,7 @@ const lerp2 = (a: [number, number], b: [number, number], f: number): [number, nu
 
 /** The fraction of a day it takes to walk between home and a spot, one way (slower in winter). */
 function tripDays(s: GameState, home: [number, number], spot: [number, number]): number {
-  const season = calendarOf(s.day).season === 'winter' ? O.winterSpeed : 1;
-  return Math.hypot(spot[0] - home[0], spot[1] - home[1]) / (O.walkUnitsPerDay * season);
+  return Math.hypot(spot[0] - home[0], spot[1] - home[1]) / walkUnitsPerDay(s);
 }
 
 /** Whether a spot is too far to go home from each day. Judged in summer walking days, so winter doesn't flip it. */
@@ -139,8 +149,12 @@ function campsAt(home: [number, number], spot: [number, number]): boolean {
 export function walkerSpot(s: GameState, t: Walk, home: [number, number], dayFraction: number): [number, number] {
   const spot: [number, number] = [t.x, t.y];
   const { leaveWork, home: atHome } = WORK_DAY;
-  const goHome = (from: number, duration: number) =>
-    dayFraction < from ? spot : dayFraction < from + duration ? lerp2(spot, home, (dayFraction - from) / duration) : home;
+  // The walk home never runs past the end of the day: someone who arrives late hurries so they are home by midnight
+  // rather than still walking when the next day starts.
+  const goHome = (from: number, duration: number) => {
+    const end = Math.min(from + duration, 1);
+    return dayFraction < from ? spot : dayFraction < end ? lerp2(spot, home, (dayFraction - from) / (end - from)) : home;
+  };
   if (t.walked >= 1) {
     if (campsAt(home, spot)) return spot;
     const trip = tripDays(s, home, spot);
@@ -152,9 +166,7 @@ export function walkerSpot(s: GameState, t: Walk, home: [number, number], dayFra
   const arrives = (1 - t.walked) / walkPerDay(s, t);
   if (dayFraction < arrives) return lerp2([t.fromX, t.fromY], spot, walkProgress(s, t, dayFraction));
   if (campsAt(home, spot)) return spot;
-  // Arriving late (a long first walk, or winter) must not leave them mid-way home at midnight, or they would jump at dawn.
-  const from = Math.max(arrives, Math.min(Math.max(leaveWork, arrives), 0.95));
-  return goHome(from, Math.max(Math.min(Math.max(atHome - leaveWork, tripDays(s, home, spot)), 1 - from), 1e-6));
+  return goHome(Math.max(leaveWork, arrives), Math.max(atHome - leaveWork, tripDays(s, home, spot)));
 }
 
 /** Where someone on a walk order is at a fraction of the day, or where they would set out from. */
@@ -167,8 +179,7 @@ export function currentSpot(s: GameState, v: Villager, dayFraction = 0): [number
 export function walkPerDay(s: GameState, t: Walk): number {
   const d = Math.hypot(t.x - t.fromX, t.y - t.fromY);
   if (d <= 1e-9) return 1;
-  const season = calendarOf(s.day).season === 'winter' ? O.winterSpeed : 1;
-  return (O.walkUnitsPerDay * season) / d;
+  return walkUnitsPerDay(s) / d;
 }
 
 /** Sends a villager (any age) to stand at a point, like moving a unit by hand. */
@@ -176,10 +187,13 @@ function sendTo(s: GameState, v: Villager, target: Extract<OrderTarget, { type: 
   const { x, y } = target;
   if (!walkable(s, x, y)) return "They can't walk there";
   const f = Math.max(0, Math.min(1, target.dayFraction ?? 0));
-  const [fromX, fromY] = currentSpot(s, v, f);
+  const drawn = target.from;
+  const useDrawn = v.task?.type !== 'go' && drawn && Number.isFinite(drawn[0]) && Number.isFinite(drawn[1]) && drawn[0] >= 0 && drawn[1] >= 0 && drawn[0] <= s.map.width && drawn[1] <= s.map.height;
+  const [fromX, fromY] = useDrawn ? drawn : currentSpot(s, v, f);
   const task: Walk = { type: 'go', x, y, fromX, fromY, walked: 0, previousJob };
   // Ordered partway through the day: the walk starts now, not at dawn.
-  if (f > 0) task.walked = -f * walkPerDay(s, task);
+  if (Math.hypot(x - fromX, y - fromY) <= 1e-9) task.walked = 1;
+  else if (f > 0) task.walked = -f * walkPerDay(s, task);
   v.task = task;
   v.job = 'idle';
   return null;

@@ -407,6 +407,21 @@ describe('ordering a villager to walk to a point', () => {
     expect(who.task?.type).toBe('go');
   });
 
+  it('goes home at night when re-ordered to the spot they already stand on', () => {
+    const { s, who } = setup();
+    const [hx, hy] = homePoint(s, who);
+    const [tx, ty] = openSpot(s, hx, hy, 4);
+    goTo(s, who, tx, ty);
+    days(s, 1);
+    const order = (dayFraction: number) =>
+      applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'point', x: tx, y: ty, dayFraction } });
+    expect(order(0.3)).toBeNull();
+    const t = who.task as Extract<Villager['task'], { type: 'go' }>;
+    expect(t.walked).toBeGreaterThanOrEqual(1);
+    const [nx, ny] = currentSpot(s, who, 0.9);
+    expect(Math.hypot(nx - hx, ny - hy)).toBeLessThan(1e-6);
+  });
+
   it('can be cancelled, putting them back on their old job', () => {
     const { s, who } = setup();
     who.job = 'farmer';
@@ -429,6 +444,48 @@ describe('ordering a villager to walk to a point', () => {
 describe('walk order fixes', () => {
   const goTo = (s: GameState, who: Villager, x: number, y: number, dayFraction?: number) =>
     applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'point', x, y, dayFraction } });
+
+  it('moved mid-day while working, sets out from where they are drawn, not from the house', () => {
+    const { s, who } = setup();
+    const [hx, hy] = homePoint(s, who);
+    const [fx, fy] = openSpot(s, hx, hy, 6);
+    const [tx, ty] = openSpot(s, hx, hy, 9);
+    expect(
+      applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'point', x: tx, y: ty, dayFraction: 0.3, from: [fx, fy] } }),
+    ).toBeNull();
+    const t = who.task as Extract<Villager['task'], { type: 'go' }>;
+    expect([t.fromX, t.fromY]).toEqual([fx, fy]);
+  });
+
+  it('ignores a drawn position that is not a finite number', () => {
+    const { s, who } = setup();
+    const [hx, hy] = homePoint(s, who);
+    const [tx, ty] = openSpot(s, hx, hy, 9);
+    applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'point', x: tx, y: ty, dayFraction: 0.3, from: [NaN, 1] } });
+    const t = who.task as Extract<Villager['task'], { type: 'go' }>;
+    expect([t.fromX, t.fromY]).toEqual([hx, hy]);
+  });
+
+  it('keeps the walk it is on when a drawn position is also given', () => {
+    const { s, who } = setup();
+    const [hx, hy] = homePoint(s, who);
+    const [ax, ay] = openSpot(s, hx, hy, 10);
+    goTo(s, who, ax, ay);
+    const [bx, by] = openSpot(s, hx, hy, 5);
+    const expected = currentSpot(s, who, 0.1);
+    applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'point', x: bx, y: by, dayFraction: 0.1, from: [hx + 1, hy + 1] } });
+    const t = who.task as Extract<Villager['task'], { type: 'go' }>;
+    expect([t.fromX, t.fromY]).toEqual(expected);
+  });
+
+  it('ignores a drawn position outside the map', () => {
+    const { s, who } = setup();
+    const [hx, hy] = homePoint(s, who);
+    const [tx, ty] = openSpot(s, hx, hy, 9);
+    applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'point', x: tx, y: ty, dayFraction: 0.3, from: [1e9, 1e9] } });
+    const t = who.task as Extract<Villager['task'], { type: 'go' }>;
+    expect([t.fromX, t.fromY]).toEqual([hx, hy]);
+  });
 
   it('re-ordered mid-day, sets out from where they are shown, not where they were at dawn', () => {
     const { s, who } = setup();
@@ -545,6 +602,23 @@ describe('someone sent to a spot, day by day', () => {
     goTo(s, who, ...openSpot(s, home[0], home[1], 6));
     applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'point', ...xy(openSpot(s, home[0], home[1], 8)), dayFraction: 0.9 } });
     expect(currentSpot(s, who, 0.99)).not.toEqual(home);
+  });
+
+  it('is home by the end of the day even when they arrive late, without jumping at midnight', () => {
+    const { s, who } = setup();
+    const home = homePoint(s, who);
+    const spot = openSpot(s, home[0], home[1], 6);
+    // A walk that started at home and arrives at 0.95 of the day, pinned so balance changes can't move it.
+    const task = { type: 'go' as const, x: spot[0], y: spot[1], fromX: home[0], fromY: home[1], walked: 0, previousJob: 'idle' as const };
+    task.walked = 1 - 0.95 * walkPerDay(s, task);
+    who.task = task;
+    who.job = 'idle';
+    const end = currentSpot(s, who, 0.9999);
+    expect(Math.hypot(end[0] - home[0], end[1] - home[1])).toBeLessThan(0.05);
+    // Nothing teleports between the last instant of the day and the start of the next.
+    days(s, 1);
+    const dawn = currentSpot(s, who, 0);
+    expect(Math.hypot(end[0] - dawn[0], end[1] - dawn[1])).toBeLessThan(0.05);
   });
 
   it('skips the winter spinning evenings', () => {

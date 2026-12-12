@@ -764,8 +764,10 @@ export function VillageView() {
       const site = picked?.buildingId !== undefined && store.state.buildings.find((b) => b.id === picked.buildingId);
       return site && !site.done ? { type: 'building', id: site.id, dayFraction: store.dayFraction } : null;
     }
-    /** Right-click with a villager selected: work what was clicked, or walk to the ground point. */
-    /** Returns whether an order was given (or refused), so a long press on nothing to order can select instead. */
+    /**
+     * Right-click with a villager selected: work what was clicked, or walk to the ground point.
+     * Returns whether an order was given (or refused), so a long press on nothing to order can select instead.
+     */
     function orderAt(e: PointerEvent): boolean {
       const { selection, notify } = uiRef.current;
       if (selection?.type !== 'villager') return false;
@@ -775,7 +777,9 @@ export function VillageView() {
       if (!target) {
         const at = pointUnder(e);
         if (!at) return false;
-        target = { type: 'point', x: at[0], y: at[1], dayFraction: store.dayFraction };
+        const who = store.state.villagers.find((v) => v.id === selection.id);
+        const from = who ? villagerPosition(store.state, who, store.dayFraction, true) : undefined;
+        target = { type: 'point', x: at[0], y: at[1], dayFraction: store.dayFraction, from };
       }
       notify(store.dispatch({ type: 'orderVillager', villagerId: selection.id, target }));
       return true;
