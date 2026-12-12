@@ -17,7 +17,8 @@ const W = balance.work;
 export type OrderTarget =
   | { type: 'node'; id: number; dayFraction?: number }
   | { type: 'building'; id: number; dayFraction?: number }
-  | { type: 'point'; x: number; y: number; dayFraction?: number };
+  /** `from` is where the villager is drawn when the order is given, if they are not already walking (the sim cannot see their job route). */
+  | { type: 'point'; x: number; y: number; dayFraction?: number; from?: [number, number] };
 
 const VERB: Record<NodeKind, string> = { tree: 'chop trees', stone: 'break stone', bush: 'pick berries', outcrop: 'break rock' };
 const NAME: Record<NodeKind, string> = { tree: 'tree', stone: 'stone', bush: 'bush', outcrop: 'rock outcrop' };
@@ -157,7 +158,9 @@ function sendTo(s: GameState, v: Villager, target: Extract<OrderTarget, { type: 
   const { x, y } = target;
   if (!walkable(s, x, y)) return "They can't walk there";
   const f = Math.max(0, Math.min(1, target.dayFraction ?? 0));
-  const [fromX, fromY] = currentSpot(s, v, f);
+  const drawn = target.from;
+  const useDrawn = v.task?.type !== 'go' && drawn && Number.isFinite(drawn[0]) && Number.isFinite(drawn[1]);
+  const [fromX, fromY] = useDrawn ? drawn : currentSpot(s, v, f);
   const task: Walk = { type: 'go', x, y, fromX, fromY, walked: 0, previousJob };
   // Ordered partway through the day: the walk starts now, not at dawn.
   if (f > 0) task.walked = -f * walkPerDay(s, task);
