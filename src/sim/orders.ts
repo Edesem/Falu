@@ -8,7 +8,7 @@ import { fullName } from './names';
 import { noteBuilt } from './unlocks';
 import { pointInObb } from './geom';
 import type { Building } from './map';
-import { inRegion } from './world';
+import { inRegion, isOpenGround } from './world';
 import { addLog, ageGroupOf, familyOf, type GameState, type Resources, type Task, type Villager } from './state';
 
 const O = balance.orders;
@@ -46,10 +46,34 @@ export function yardPoint(b: Pick<Building, 'x' | 'y' | 'rot'>): [number, number
   return [b.x + lx * c - ly * s, b.y + lx * s + ly * c];
 }
 
-/** Where a villager "at home" stands: the yard of their family's house, or the village centre if they have none. */
+/** A stable pseudo-random number in [0, 1) from a villager id and a salt, so the scatter needs no saved state. */
+function hash01(id: number, salt: number): number {
+  let h = Math.imul(id + 1, 0x9e3779b1) ^ Math.imul(salt + 1, 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
+  h = Math.imul(h ^ (h >>> 12), 0x297a2d39);
+  return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
+}
+
+/** How far from the yard (or the village centre) a villager "at home" may stand, and how many spots are tried. */
+const SCATTER_RADIUS = 2.6;
+const SCATTER_TRIES = 12;
+
+/**
+ * Where a villager "at home" stands: somewhere of their own near their family's house (or the village centre if they
+ * have none), on open ground, so the village is scattered rather than bunched. Derived from the villager's id, so it
+ * is the same on every run and is not saved.
+ */
 export function yardOf(s: GameState, v: Villager): [number, number] {
   const house = s.buildings.find((b) => b.kind === 'house' && b.familyId === v.familyId);
-  return house ? yardPoint(house) : villageCentre(s);
+  const [cx, cy] = house ? yardPoint(house) : villageCentre(s);
+  for (let i = 0; i < SCATTER_TRIES; i++) {
+    const a = hash01(v.id, 2 * i) * Math.PI * 2;
+    const r = (0.5 + 0.5 * hash01(v.id, 2 * i + 1)) * SCATTER_RADIUS;
+    const x = cx + Math.cos(a) * r;
+    const y = cy + Math.sin(a) * r;
+    if (isOpenGround(s, x, y)) return [x, y];
+  }
+  return [cx, cy];
 }
 
 /** Working-age villagers with neither a job nor an order. */

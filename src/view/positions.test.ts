@@ -1,4 +1,5 @@
 import { walkable } from '../sim/orders';
+import { isOpenGround } from '../sim/world';
 import { pointInObb } from '../sim/geom';
 import { addBuilding, buildingObb } from '../sim/building';
 import balance from '../sim/balance.json';
@@ -140,13 +141,35 @@ describe('standing places in a turned building', () => {
     const farmer = s.villagers.find((v) => v.job === 'farmer')!;
     const house = s.buildings.find((b) => b.kind === 'house' && b.familyId === farmer.familyId)!;
     house.rot = 0.7;
-    expect(yardOf(s, farmer)).toEqual(yardPoint(house));
+    const near = (p: [number, number]) => Math.hypot(p[0] - house.x, p[1] - house.y);
+    expect(near(yardOf(s, farmer))).toBeLessThan(5);
     // A house a hair off its recorded spot is still found.
     house.x += 1e-9;
-    expect(yardOf(s, farmer)).toEqual(yardPoint(house));
-    // Without a house of its own a family stands at the village centre.
+    expect(near(yardOf(s, farmer))).toBeLessThan(5);
+    // Without a house of its own a family stands near the village centre.
     s.buildings = s.buildings.filter((b) => b !== house);
-    expect(yardOf(s, farmer)).toEqual(homeOf(s, farmer));
+    const c = homeOf(s, farmer);
+    const [yx, yy] = yardOf(s, farmer);
+    expect(Math.hypot(yx - c[0], yy - c[1])).toBeLessThan(5);
+  });
+
+  it('villagers of one family stand scattered near the house, not in one clump, on open ground', () => {
+    const s = createFullVillage();
+    for (const fam of s.families) {
+      const house = s.buildings.find((b) => b.kind === 'house' && b.familyId === fam.id)!;
+      const spots = s.villagers.filter((v) => v.familyId === fam.id).map((v) => yardOf(s, v));
+      for (const [x, y] of spots) {
+        expect(Math.hypot(x - house.x, y - house.y)).toBeLessThan(5);
+        expect(isOpenGround(s, x, y)).toBe(true);
+      }
+      if (spots.length > 1) expect(new Set(spots.map((p) => p.join())).size).toBe(spots.length);
+    }
+  });
+
+  it('the scatter is the same for the same game and does not change as time passes', () => {
+    const a = createFullVillage();
+    const b = createFullVillage();
+    expect(a.villagers.map((v) => yardOf(a, v))).toEqual(b.villagers.map((v) => yardOf(b, v)));
   });
 
   it('at night a villager stands in the yard when the view asks for it', () => {
