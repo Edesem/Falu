@@ -49,6 +49,15 @@ export function yardPoint(b: Pick<Building, 'x' | 'y' | 'rot'>): [number, number
   return [b.x + lx * c - ly * s, b.y + lx * s + ly * c];
 }
 
+/**
+ * Where a gatherer's loads go and their trips set out from: the door of the house their family lives in (the
+ * scattered yard spot if the family has no house). The view walks this route and `tripTimes` measures it.
+ */
+export function dropOffPoint(s: GameState, v: Villager): [number, number] {
+  const house = s.buildings.find((b) => b.kind === 'house' && b.familyId === v.familyId);
+  return house ? yardPoint(house) : yardOf(s, v);
+}
+
 /** A stable pseudo-random number in [0, 1) from a villager id and a salt, so the scatter needs no saved state. */
 function hash01(id: number, salt: number): number {
   let h = Math.imul(id + 1, 0x9e3779b1) ^ Math.imul(salt + 1, 0x85ebca6b);
@@ -113,7 +122,7 @@ export function walkUnitsPerDay(s: GameState, day = s.day): number {
 
 /** The fraction of a day a round trip to a node takes: walking there and back, and gathering a load. */
 export function tripTimes(s: GameState, v: Villager, kind: NodeKind, x: number, y: number, load: number) {
-  const [hx, hy] = yardOf(s, v);
+  const [hx, hy] = dropOffPoint(s, v);
   const distance = Math.hypot(x - hx, y - hy);
   const season = winterFactor(s);
   const rate = O.gather[kind].perDay * speed(s, v, O.skill[kind] as keyof typeof JOB_SPECS) * season;
