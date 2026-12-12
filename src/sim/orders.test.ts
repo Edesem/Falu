@@ -563,25 +563,28 @@ describe('someone sent to a spot, day by day', () => {
     const { s, who } = setup();
     const home = homePoint(s, who);
     const far = (balance.orders.dailyTripMax + 0.1) * balance.orders.walkUnitsPerDay;
-    const dir = home[0] > s.map.width / 2 ? -1 : 1;
-    const spot: [number, number] = [home[0] + dir * far, home[1]];
+    const spot = openSpot(s, home[0], home[1], far);
     expect(far).toBeGreaterThan(balance.orders.dailyTripMax * balance.orders.walkUnitsPerDay);
     const t = { type: 'go' as const, x: spot[0], y: spot[1], fromX: home[0], fromY: home[1], walked: 1, previousJob: 'idle' as const };
     who.task = t;
     expect(walkerSpot(s, t, home, 0)).toEqual(spot);
     expect(walkerSpot(s, t, home, 0.99)).toEqual(spot);
-    // And still there when the next day begins, not back home.
-    expect(walkerSpot(s, t, home, 0)).toEqual(spot);
+    // Also from the yard: the choice to camp doesn't depend on which home point is used.
+    const yard: [number, number] = [home[0] + 0.8, home[1]];
+    expect(walkerSpot(s, t, yard, 0.99, home)).toEqual(spot);
   });
 
   it('camps on arrival the first day, with no jump the next morning', () => {
     const { s, who } = setup();
     const home = homePoint(s, who);
     const far = (balance.orders.dailyTripMax + 0.1) * balance.orders.walkUnitsPerDay;
-    const dir = home[0] > s.map.width / 2 ? -1 : 1;
-    const spot: [number, number] = [home[0] + dir * far, home[1]];
+    const spot = openSpot(s, home[0], home[1], far);
     const t = { type: 'go' as const, x: spot[0], y: spot[1], fromX: home[0], fromY: home[1], walked: 0.5, previousJob: 'idle' as const };
     who.task = t;
+    expect(walkerSpot(s, t, home, 0.99)).toEqual(spot);
+    // Arrived: the next day starts at the spot, not at home.
+    t.walked = 1;
+    expect(walkerSpot(s, t, home, 0)).toEqual(spot);
     expect(walkerSpot(s, t, home, 0.99)).toEqual(spot);
   });
 
