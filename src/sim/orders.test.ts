@@ -1,6 +1,6 @@
 import balance from './balance.json';
 import { applyCommand } from './commands';
-import { dailyGathering, homePoint, yardOf, idleVillagers, tripTimes, villageCentre, walkable, walkPerDay, currentSpot, WORK_DAY } from './orders';
+import { dailyGathering, homePoint, yardOf, idleVillagers, tripTimes, villageCentre, walkable, walkPerDay, walkerSpot, currentSpot, WORK_DAY } from './orders';
 import { attendsFono } from './fonoAttendance';
 import { deserialize, serialize } from './save';
 import { createFullVillage, type GameState, type Villager } from './state';
@@ -535,13 +535,69 @@ describe('someone sent to a spot, day by day', () => {
 
   it('stands at the spot by day and walks home for the night once there', () => {
     const { s, who } = setup();
-    const home = homePoint(s, who);
+    const home = yardOf(s, who);
     const spot = openSpot(s, home[0], home[1], 6);
     goTo(s, who, ...spot);
     days(s, 1);
-    expect(currentSpot(s, who, 0)).toEqual(yardOf(s, who));
-    expect(currentSpot(s, who, WORK_DAY.atWork + 0.01)).toEqual(spot);
-    expect(currentSpot(s, who, WORK_DAY.home + 0.01)).toEqual(yardOf(s, who));
+    expect(currentSpot(s, who, 0)).toEqual(home);
+    expect(currentSpot(s, who, WORK_DAY.leaveWork - 0.01)).toEqual(spot);
+    expect(currentSpot(s, who, 0.99)).toEqual(home);
+  });
+
+  it('takes as long each morning as the first walk would, scaled by distance', () => {
+    const { s, who } = setup();
+    const home = yardOf(s, who);
+    const spot = openSpot(s, home[0], home[1], 6);
+    goTo(s, who, ...spot);
+    days(s, 1);
+    const w = 6 / balance.orders.walkUnitsPerDay;
+    const at = currentSpot(s, who, w / 2);
+    expect(Math.hypot(at[0] - home[0], at[1] - home[1])).toBeCloseTo(3, 3);
+    expect(currentSpot(s, who, w + 0.01)).toEqual(spot);
+    // Leaves at the usual time and needs the same walk to get home.
+    const back = currentSpot(s, who, WORK_DAY.leaveWork + w / 2);
+    expect(Math.hypot(back[0] - spot[0], back[1] - spot[1])).toBeCloseTo(3, 3);
+    expect(currentSpot(s, who, WORK_DAY.leaveWork + w + 0.01)).toEqual(home);
+  });
+
+  it('stays at the spot overnight when it is too far to walk there and back in a day', () => {
+    const { s, who } = setup();
+    const home = homePoint(s, who);
+    const far = (balance.orders.dailyTripMax + 0.1) * balance.orders.walkUnitsPerDay;
+    const spot = openSpot(s, home[0], home[1], far);
+    expect(far).toBeGreaterThan(balance.orders.dailyTripMax * balance.orders.walkUnitsPerDay);
+    const t = { type: 'go' as const, x: spot[0], y: spot[1], fromX: home[0], fromY: home[1], walked: 1, previousJob: 'idle' as const };
+    who.task = t;
+    expect(walkerSpot(s, t, home, 0)).toEqual(spot);
+    expect(walkerSpot(s, t, home, 0.99)).toEqual(spot);
+    // Also from the yard: the choice to camp doesn't depend on which home point is used.
+    const yard: [number, number] = [home[0] + 0.8, home[1]];
+    expect(walkerSpot(s, t, yard, 0.99, home)).toEqual(spot);
+  });
+
+  it('camps on arrival the first day, with no jump the next morning', () => {
+    const { s, who } = setup();
+    const home = homePoint(s, who);
+    const far = (balance.orders.dailyTripMax + 0.1) * balance.orders.walkUnitsPerDay;
+    const spot = openSpot(s, home[0], home[1], far);
+    const t = { type: 'go' as const, x: spot[0], y: spot[1], fromX: home[0], fromY: home[1], walked: 0.5, previousJob: 'idle' as const };
+    who.task = t;
+    expect(walkerSpot(s, t, home, 0.99)).toEqual(spot);
+    // Arrived: the next day starts at the spot, not at home.
+    t.walked = 1;
+    expect(walkerSpot(s, t, home, 0)).toEqual(spot);
+    expect(walkerSpot(s, t, home, 0.99)).toEqual(spot);
+  });
+
+  it('is home by the end of the day after a late first-day arrival', () => {
+    const { s, who } = setup();
+    const home = homePoint(s, who);
+    const spot = openSpot(s, home[0], home[1], 6);
+    const from = openSpot(s, home[0], home[1], 7.9);
+    const t = { type: 'go' as const, x: spot[0], y: spot[1], fromX: from[0], fromY: from[1], walked: -0.7, previousJob: 'idle' as const };
+    who.task = t;
+    const end = walkerSpot(s, t, home, 0.9999);
+    expect(Math.hypot(end[0] - home[0], end[1] - home[1])).toBeLessThan(0.1);
   });
 
   it('heads home after arriving if they get there after the working day', () => {

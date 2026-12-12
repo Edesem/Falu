@@ -137,8 +137,8 @@ export function walkProgress(s: GameState, t: Walk, dayFraction: number): number
 }
 
 /**
- * The working day as fractions of a game day (which starts at 08:00): walk out until about 09:10,
- * work until about 17:40, home by 20:00 and there for the night.
+ * The base working day as fractions of a game day (which starts at 08:00): walk out until about 09:10,
+ * work until about 17:40, home by 20:00 and there for the night. `walkerSpot` stretches the walks for far spots.
  */
 export const WORK_DAY = { atWork: 0.05, leaveWork: 0.4, home: 0.5 } as const;
 
@@ -148,27 +148,44 @@ const xy = ([x, y]: [number, number]) => ({ x, y });
 
 const lerp2 = (a: [number, number], b: [number, number], f: number): [number, number] => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
 
+/** The fraction of a day it takes to walk between home and a spot, one way (slower in winter). */
+function tripDays(s: GameState, home: [number, number], spot: [number, number]): number {
+  return Math.hypot(spot[0] - home[0], spot[1] - home[1]) / walkUnitsPerDay(s);
+}
+
+/** Whether a spot is too far to go home from each day. Judged in summer walking days, so winter doesn't flip it. */
+function campsAt(home: [number, number], spot: [number, number]): boolean {
+  return Math.hypot(spot[0] - home[0], spot[1] - home[1]) / O.walkUnitsPerDay > O.dailyTripMax;
+}
+
 /**
  * Where someone sent to a spot is at a fraction of the day. The first day they walk there from where they were ordered;
- * after that they keep working hours like anyone else: out to the spot in the morning, home for the night.
+ * after that they keep working hours like anyone else: out to the spot in the morning, home for the night. The daily
+ * trips take as long as the distance needs, so a far spot means a later arrival and an earlier start home. A spot
+ * further than `dailyTripMax` of a summer day's walk from the `house` (the yard point the view walks to can differ from
+ * it, but must not change the answer) is too far to go home from: they camp there.
  */
-export function walkerSpot(s: GameState, t: Walk, home: [number, number], dayFraction: number): [number, number] {
+export function walkerSpot(s: GameState, t: Walk, home: [number, number], dayFraction: number, house = home): [number, number] {
   const spot: [number, number] = [t.x, t.y];
-  const { atWork, leaveWork, home: atHome } = WORK_DAY;
-  // The walk home takes `atHome - leaveWork` of a day, but never runs past the end of the day: someone who arrives
-  // late hurries so they are home by midnight rather than still walking when the next day starts.
-  const goHome = (from: number) => {
-    const end = Math.min(from + (atHome - leaveWork), 1);
+  const { leaveWork, home: atHome } = WORK_DAY;
+  // The walk home never runs past the end of the day: someone who arrives late hurries so they are home by midnight
+  // rather than still walking when the next day starts.
+  const goHome = (from: number, duration: number) => {
+    const end = Math.min(from + duration, 1);
     return dayFraction < from ? spot : dayFraction < end ? lerp2(spot, home, (dayFraction - from) / (end - from)) : home;
   };
   if (t.walked >= 1) {
-    if (dayFraction < atWork) return lerp2(home, spot, dayFraction / atWork);
-    return goHome(leaveWork);
+    if (campsAt(house, spot)) return spot;
+    const trip = tripDays(s, home, spot);
+    const out = Math.max(WORK_DAY.atWork, trip);
+    if (dayFraction < out) return lerp2(home, spot, Math.min(1, dayFraction / out));
+    return goHome(Math.max(leaveWork, out), Math.max(atHome - leaveWork, trip));
   }
   // Still on the way today: walk on, then keep the rest of the working day and go home.
   const arrives = (1 - t.walked) / walkPerDay(s, t);
   if (dayFraction < arrives) return lerp2([t.fromX, t.fromY], spot, walkProgress(s, t, dayFraction));
-  return goHome(Math.max(leaveWork, arrives));
+  if (campsAt(house, spot)) return spot;
+  return goHome(Math.max(leaveWork, arrives), Math.max(atHome - leaveWork, tripDays(s, home, spot)));
 }
 
 /** Whether someone is still walking back from where a cancelled walk order left them. */
@@ -183,7 +200,7 @@ function leadActive(s: GameState, v: Villager, dayFraction: number): boolean {
 /** Where someone on a walk order is at a fraction of the day, or where they would set out from. */
 export function currentSpot(s: GameState, v: Villager, dayFraction = 0): [number, number] {
   const t = v.task;
-  if (t?.type === 'go') return walkerSpot(s, t, yardOf(s, v), dayFraction);
+  if (t?.type === 'go') return walkerSpot(s, t, yardOf(s, v), dayFraction, homePoint(s, v));
   const home = yardOf(s, v);
   const l = v.lead;
   if (!t && l) {

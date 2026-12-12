@@ -94,10 +94,10 @@ function fonoSpot(s: GameState, v: Villager): Point | null {
 }
 
 /** Where someone on a direct order is: walking out, working at the node, or carrying the load home. */
-function taskPosition(s: GameState, v: Villager, dayFraction: number, home: Point): Point | null {
+function taskPosition(s: GameState, v: Villager, dayFraction: number, home: Point, house: Point = home): Point | null {
   const t = v.task;
   if (!t) return null;
-  if (t.type === 'go') return walkerSpot(s, t, home, dayFraction);
+  if (t.type === 'go') return walkerSpot(s, t, home, dayFraction, house);
   if (t.type === 'build') {
     const site = s.buildings.find((b) => b.id === t.buildingId && !b.done);
     return site ? slotPoint(site, (v.id % site.h) * site.w + (v.id % site.w)) : null;
@@ -135,7 +135,7 @@ export function villagerPosition(s: GameState, v: Villager, dayFraction: number,
   const house = homeOf(s, v);
   // The view can move "home" from the middle of the house to its yard.
   const home = atYard ? yardOf(s, v) : house;
-  const ordered = taskPosition(s, v, dayFraction, home);
+  const ordered = taskPosition(s, v, dayFraction, home, house);
   if (ordered) return fromLead(s, v, dayFraction, ordered);
   return fromLead(s, v, dayFraction, routinePosition(s, v, dayFraction, house, home));
 }
