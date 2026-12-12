@@ -140,6 +140,8 @@ export interface Villager {
   job: Job;
   /** A direct order from the player, if any. */
   task?: Task;
+  /** Where they stood when a walk order ended, so they walk back to their routine from there instead of jumping. */
+  lead?: Lead;
   skills: Partial<Record<WorkJob, number>>;
   /** Stored for people born in the game; older saves fall back to the given name. */
   sex?: 'f' | 'm';

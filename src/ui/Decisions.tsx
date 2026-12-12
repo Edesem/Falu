@@ -17,8 +17,8 @@ export function Decisions() {
             <p>
               {fullName(state, v)} wants to become a {JOB_LABELS[d.wish].toLowerCase()}.
             </p>
-            <button onClick={() => game.dispatch({ type: 'resolveDecision', decisionId: d.id, accept: true })}>Let them</button>{' '}
-            <button onClick={() => game.dispatch({ type: 'resolveDecision', decisionId: d.id, accept: false })}>
+            <button onClick={() => game.dispatch({ type: 'resolveDecision', decisionId: d.id, accept: true, dayFraction: game.dayFraction })}>Let them</button>{' '}
+            <button onClick={() => game.dispatch({ type: 'resolveDecision', decisionId: d.id, accept: false, dayFraction: game.dayFraction })}>
               Ask them to stay
             </button>
           </div>
