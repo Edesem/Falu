@@ -265,3 +265,16 @@ describe('a new order for someone walking back from a cancelled order', () => {
     expect(Math.hypot(t.fromX - (h[0] - 12), t.fromY - (h[1] + 9))).toBeLessThan(0.01);
   });
 });
+
+describe('an order given after the walk back has finished', () => {
+  it('does not start from home', async () => {
+    const { applyCommand } = await import('../sim/commands');
+    const s = createFullVillage(1);
+    const v = s.villagers.find((x) => x.age >= 20)!;
+    const h = homeOf(s, v);
+    v.lead = { x: h[0] - 3, y: h[1] + 2, day: s.day, at: 0 };
+    s.nodes = [{ id: 7001, kind: 'tree', x: h[0] + 8, y: h[1] + 8, amount: 50 } as (typeof s.nodes)[number]];
+    applyCommand(s, { type: 'orderVillager', villagerId: v.id, target: { type: 'node', id: 7001, dayFraction: 0.9 } });
+    expect(v.task && 'lead' in v.task ? v.task.lead : undefined).toBeUndefined();
+  });
+});

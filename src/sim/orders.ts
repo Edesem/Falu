@@ -74,7 +74,7 @@ export function orderVillager(s: GameState, villagerId: number, target: OrderTar
   if (target.type === 'point') return sendTo(s, v, target, previousJob);
   if (!canWork(v)) return 'Too young to work';
   const at = Math.max(0, Math.min(1, target.dayFraction ?? 0));
-  const lead = v.task?.type === 'go' || (!v.task && v.lead) ? { ...xy(currentSpot(s, v, at)), day: s.day, at } : undefined;
+  const lead = v.task?.type === 'go' || (!v.task && leadActive(s, v, at)) ? { ...xy(currentSpot(s, v, at)), day: s.day, at } : undefined;
   if (target.type === 'node') {
     const n = nodeOf(s, target.id);
     if (!n) return 'Nothing like that to work';
@@ -139,6 +139,15 @@ export function walkerSpot(s: GameState, t: Walk, home: [number, number], dayFra
   const arrives = (1 - t.walked) / walkPerDay(s, t);
   if (dayFraction < arrives) return lerp2([t.fromX, t.fromY], spot, walkProgress(s, t, dayFraction));
   return goHome(Math.max(leaveWork, arrives));
+}
+
+/** Whether someone is still walking back from where a cancelled walk order left them. */
+function leadActive(s: GameState, v: Villager, dayFraction: number): boolean {
+  const l = v.lead;
+  if (!l) return false;
+  const [hx, hy] = homePoint(s, v);
+  const elapsed = s.day - l.day + dayFraction - l.at;
+  return elapsed < Math.hypot(hx - l.x, hy - l.y) / O.walkUnitsPerDay;
 }
 
 /** Where someone on a walk order is at a fraction of the day, or where they would set out from. */
