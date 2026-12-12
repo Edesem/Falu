@@ -159,7 +159,7 @@ function sendTo(s: GameState, v: Villager, target: Extract<OrderTarget, { type: 
   if (!walkable(s, x, y)) return "They can't walk there";
   const f = Math.max(0, Math.min(1, target.dayFraction ?? 0));
   const drawn = target.from;
-  const useDrawn = v.task?.type !== 'go' && drawn && Number.isFinite(drawn[0]) && Number.isFinite(drawn[1]);
+  const useDrawn = v.task?.type !== 'go' && drawn && Number.isFinite(drawn[0]) && Number.isFinite(drawn[1]) && drawn[0] >= 0 && drawn[1] >= 0 && drawn[0] <= s.map.width && drawn[1] <= s.map.height;
   const [fromX, fromY] = useDrawn ? drawn : currentSpot(s, v, f);
   const task: Walk = { type: 'go', x, y, fromX, fromY, walked: 0, previousJob };
   // Ordered partway through the day: the walk starts now, not at dawn.
