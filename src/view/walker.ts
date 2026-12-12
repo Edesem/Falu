@@ -32,7 +32,7 @@ export function createWalkers() {
       if (Math.hypot(target[0] - w.target[0], target[1] - w.target[1]) > jump) w.walking = true;
       w.target = [target[0], target[1]];
       // Paused time freezes everyone: a jumped target is walked over to once the clock runs again.
-      if (speedFactor <= 0) return [w.drawn[0], w.drawn[1]];
+      if (speedFactor <= 0 && w.walking) return [w.drawn[0], w.drawn[1]];
       if (w.walking) {
         const dx = target[0] - w.drawn[0];
         const dy = target[1] - w.drawn[1];

@@ -44,6 +44,22 @@ describe('walkers', () => {
     for (let i = 0; i < 20; i++) expect(w.step(1, [10, 0], 0.1, 0)).toEqual([0, 0]);
   });
 
+  it('still follows small continuous target motion while paused', () => {
+    const w = createWalkers();
+    w.step(1, [0, 0], 0.016, 0);
+    expect(w.step(1, [0.3, 0], 0.016, 0)).toEqual([0.3, 0]);
+  });
+
+  it('heads for the latest target after resuming from a pause with several jumps', () => {
+    const w = createWalkers();
+    w.step(1, [0, 0], 0.016, 0);
+    w.step(1, [10, 0], 0.1, 0);
+    w.step(1, [0, 10], 0.1, 0);
+    const p = w.step(1, [0, 10], 0.1, 1);
+    expect(p[0]).toBeCloseTo(0, 9);
+    expect(p[1]).toBeGreaterThan(0);
+  });
+
   it('walks over to the jumped target once the game resumes, faster at higher speed', () => {
     const a = createWalkers();
     a.step(1, [0, 0], 0.016, 0);
