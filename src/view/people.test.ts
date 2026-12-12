@@ -66,17 +66,17 @@ const meshCount = (o: THREE.Object3D) => {
 };
 
 describe('merged figures', () => {
-  it('have at most 10 meshes for every culture, sex, job and outfit', () => {
+  // One case per culture, so no single test comes near the 5 s timeout under load.
+  it.each(CULTURES)('have at most 10 meshes for every sex, job and outfit (%s)', (culture) => {
     let max = 0;
     let unmergedMax = 0;
-    for (const culture of CULTURES)
-      for (const name of NAMES)
-        for (const job of JOBS)
-          for (let id = 1; id <= 25; id++) {
-            const v = vil(id, name, job);
-            max = Math.max(max, meshCount(makePerson(v, culture)));
-            unmergedMax = Math.max(unmergedMax, meshCount(makePersonUnmerged(v, culture)));
-          }
+    for (const name of NAMES)
+      for (const job of JOBS)
+        for (let id = 1; id <= 25; id++) {
+          const v = vil(id, name, job);
+          max = Math.max(max, meshCount(makePerson(v, culture)));
+          unmergedMax = Math.max(unmergedMax, meshCount(makePersonUnmerged(v, culture)));
+        }
     expect(unmergedMax).toBeGreaterThan(20);
     expect(max).toBeLessThanOrEqual(10);
   });

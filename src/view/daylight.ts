@@ -1,10 +1,11 @@
-import type { Season } from '../sim/calendar';
+import { calendarOf, type Season } from '../sim/calendar';
 import { LOOKS } from './looks';
 
 /**
  * The hour each game day begins: morning, after sunrise in every season, so the moments the game
  * pauses itself (always at the start of a day) are in daylight. One game day is one full turn
  * of day and night, so the sky follows the game clock: faster at fast speed, still when paused.
+ * The turn is uneven (see `clockHour`): long days, a short night.
  */
 export const DAY_START_HOUR = 8;
 
@@ -29,9 +30,52 @@ export interface Daylight {
   sunDir: [number, number, number];
 }
 
+/**
+ * The shape of a game day, as fractions of it. The working day runs from 08:00 until the season's
+ * sunset and takes most of the real day; villagers stop work at `WORK_ENDS` and are home by sunset.
+ * The evening (dusk, and the fonó in winter) runs from sunset to 23:00 and ends at `EVENING_ENDS`;
+ * the night and the dawn pass in the rest, a short handover to the next morning rather than time you play through.
+ */
+export const WORK_ENDS = 0.72;
+export const SUNSET_AT = 0.85;
+export const EVENING_ENDS = 0.95;
+const EVENING_END_HOUR = 23;
+
+/** The game clock: [fraction of the game day, hour] points for a season, joined by straight lines. */
+function clockPoints(season: Season): [number, number][] {
+  return [
+    [0, DAY_START_HOUR],
+    [SUNSET_AT, DAY_HOURS[season][1]],
+    [EVENING_ENDS, EVENING_END_HOUR],
+    [1, DAY_START_HOUR + 24],
+  ];
+}
+
+/** The hour the clock shows at a fraction (0..1) of a game day in a season: 08:00 at 0, 08:00 the next morning (32) at 1. */
+export function clockHour(dayFraction: number, season: Season): number {
+  const pts = clockPoints(season);
+  const f = Math.min(1, Math.max(0, dayFraction));
+  let i = 1;
+  while (i < pts.length - 1 && f > pts[i][0]) i++;
+  const [f0, h0] = pts[i - 1];
+  const [f1, h1] = pts[i];
+  return h0 + ((h1 - h0) * (f - f0)) / (f1 - f0);
+}
+
+/** The fraction (0..1) of a game day in a season at which the clock shows an hour of the day (0..24). */
+export function fractionAt(hour: number, season: Season): number {
+  const pts = clockPoints(season);
+  const h = ((((hour - DAY_START_HOUR) % 24) + 24) % 24) + DAY_START_HOUR;
+  let i = 1;
+  while (i < pts.length - 1 && h > pts[i][1]) i++;
+  const [f0, h0] = pts[i - 1];
+  const [f1, h1] = pts[i];
+  return f0 + ((f1 - f0) * (h - h0)) / (h1 - h0);
+}
+
 /** Time of day in [0, 1) (0 = midnight, 0.5 = noon) from the game day and how far through it the clock is. */
 export function timeOfDay(day: number, dayFraction: number): number {
-  const t = day + dayFraction + DAY_START_HOUR / 24;
+  const t = day + clockHour(dayFraction, calendarOf(day).season) / 24;
   return t - Math.floor(t);
 }
 

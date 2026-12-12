@@ -73,14 +73,17 @@ function lerp(a: Point, b: Point, t: number): Point {
 }
 
 /**
- * The working day as fractions of a game day, which starts at 08:00 (see `DAY_START_HOUR`):
- * walk out until about 09:10, work until about 17:40, home by 20:00 and there for the night.
+ * The working day as fractions of a game day (see `daylight.ts` for the clock): walk out from 08:00,
+ * work until `WORK_ENDS`, home by sunset and there for the night.
  */
 const { atWork: AT_WORK, leaveWork: LEAVE_WORK, home: HOME } = WORK_DAY;
-/** On a winter evening with the fonó open: walk there after work, stay until about 22:30, then walk home. */
-const AT_FONO = 0.47;
-const LEAVE_FONO = 0.605;
-const HOME_FROM_FONO = 0.69;
+/**
+ * On a winter evening with the fonó open: walk there after work, stay until about 21:20, then walk home,
+ * at a walking pace, so the last of them get in a little after midnight.
+ */
+const AT_FONO = 0.8;
+const LEAVE_FONO = 0.925;
+const HOME_FROM_FONO = 0.96;
 
 /** Where one of the evening's company stands round the fonó, spread out so nobody shares a spot. */
 function fonoSpot(s: GameState, v: Villager): Point | null {
@@ -93,52 +96,70 @@ function fonoSpot(s: GameState, v: Villager): Point | null {
   return [fono.x + Math.cos(angle) * r, fono.y + Math.sin(angle) * r];
 }
 
-/** Where someone on a direct order is: walking out, working at the node, or carrying the load home. */
-function taskPosition(s: GameState, v: Villager, dayFraction: number, home: Point, house: Point = home): Point | null {
+/**
+ * Where someone on a build or gather order is during the working day, `w` from 0 (starting work) to 1 (stopping):
+ * at the building site, or walking out to the node, working there and carrying the load home.
+ */
+function workPosition(s: GameState, v: Villager): ((w: number) => Point) | null {
   const t = v.task;
-  if (!t) return null;
-  if (t.type === 'go') return walkerSpot(s, t, home, dayFraction, house);
+  if (!t || t.type === 'go') return null;
   if (t.type === 'build') {
     const site = s.buildings.find((b) => b.id === t.buildingId && !b.done);
-    return site ? slotPoint(site, (v.id % site.h) * site.w + (v.id % site.w)) : null;
+    if (!site) return null;
+    const at = slotPoint(site, (v.id % site.h) * site.w + (v.id % site.w));
+    return () => at;
   }
   const node = s.nodes.find((n) => n.id === t.nodeId);
   if (!node) return null;
   const at: Point = [node.x, node.y];
   const load = loadFrom(node, O.gather[t.kind].carry);
   const { walk, total } = tripTimes(s, v, t.kind, node.x, node.y, load);
-  if (total <= 0) return at;
+  if (total <= 0) return () => at;
   // Loads are carried back to the house the villager belongs to (not their scattered spawn spot), matching tripTimes.
-  // `home` is deliberately not used for this leg.
   const dropOff = dropOffPoint(s, v);
   const out = walk / 2 / total;
   const back = 1 - out;
-  const lead = gatherLead(v);
-  if (lead) {
-    // Sent to work from a spot: walk straight to the node at the plain walking pace (as a move order would), wait there
-    // until the route's own working time, then follow the route. No blending with the route's moving start.
-    // Times are in today's day fractions, so a walk that runs past midnight carries on without a jump.
-    const leadAt = lead.at - (s.day - lead.day);
-    const e = dayFraction - leadAt;
-    if (e < 0) return [lead.x, lead.y];
-    const d = Math.hypot(at[0] - lead.x, at[1] - lead.y);
-    const days = d / walkUnitsPerDay(s, lead.day); // the pace when they set out, so a season change mid-walk doesn't rewind them
-    if (e < days) return lerp([lead.x, lead.y], at, e / days);
-    const arrives = leadAt + days;
-    const fAtArrival = (((t.trip + arrives / total) % 1) + 1) % 1;
-    const wait = fAtArrival < out ? (out - fAtArrival) * total : fAtArrival >= back ? (1 - fAtArrival + out) * total : 0;
-    if (dayFraction < arrives + wait) return at;
-  }
-  const f = (t.trip + dayFraction / total) % 1;
-  if (f < out) return lerp(dropOff, at, f / out);
-  if (f < back) return at;
-  return lerp(at, dropOff, (f - back) / out);
+  return (w) => {
+    const f = (t.trip + w / total) % 1;
+    if (f < out) return lerp(dropOff, at, f / out);
+    if (f < back) return at;
+    return lerp(at, dropOff, (f - back) / out);
+  };
 }
 
-/** The spot a gatherer was sent from, if they were sent from one: their first leg is walked by `taskPosition`. */
+/** The spot a gatherer was sent from, if they were sent from one: their first leg is walked by `gatherLeadPosition`. */
 function gatherLead(v: Villager) {
   const t = v.task;
   return t && t.type === 'gather' ? t.lead : undefined;
+}
+
+/**
+ * A gatherer sent to work from a spot walks straight to the node at the plain walking pace (as a move order would),
+ * waits there until the route's own working time, then follows the route (`null`: the route takes over).
+ * Times are in today's day fractions, so a walk that runs past midnight carries on without a jump.
+ */
+function gatherLeadPosition(s: GameState, v: Villager, dayFraction: number): Point | null {
+  const t = v.task;
+  const lead = gatherLead(v);
+  if (!t || t.type !== 'gather' || !lead) return null;
+  const node = s.nodes.find((n) => n.id === t.nodeId);
+  if (!node) return null;
+  const at: Point = [node.x, node.y];
+  const { walk, total } = tripTimes(s, v, t.kind, node.x, node.y, loadFrom(node, O.gather[t.kind].carry));
+  if (total <= 0) return null;
+  const out = walk / 2 / total;
+  const back = 1 - out;
+  const leadAt = lead.at - (s.day - lead.day);
+  const e = dayFraction - leadAt;
+  if (e < 0) return [lead.x, lead.y];
+  const days = Math.hypot(at[0] - lead.x, at[1] - lead.y) / walkUnitsPerDay(s, lead.day); // the pace when they set out, so a season change mid-walk doesn't rewind them
+  if (e < days) return lerp([lead.x, lead.y], at, e / days);
+  const arrives = leadAt + days;
+  if (arrives >= LEAVE_WORK) return null;
+  const span = LEAVE_WORK - AT_WORK;
+  const fAtArrival = (((t.trip + Math.max(0, (arrives - AT_WORK) / span) / total) % 1) + 1) % 1;
+  const wait = (fAtArrival < out ? (out - fAtArrival) * total : fAtArrival >= back ? (1 - fAtArrival + out) * total : 0) * span;
+  return dayFraction < Math.max(arrives, AT_WORK) + wait ? at : null;
 }
 
 /**
@@ -155,21 +176,29 @@ function fromLead(s: GameState, v: Villager, dayFraction: number, route: Point):
   return lerp([lead.x, lead.y], route, elapsed / days);
 }
 
-/** Where a villager stands at a fraction (0..1) of the day: walk out, work, walk home, sleep. */
+/** Where a villager stands at a fraction (0..1) of the day: walk out, work, walk home (by way of the fonó on winter evenings), sleep. */
 export function villagerPosition(s: GameState, v: Villager, dayFraction: number, atYard = false): Point {
   const house = homeOf(s, v);
   // The view can move "home" from the middle of the house to its yard.
   const home = atYard ? yardOf(s, v) : house;
-  const ordered = taskPosition(s, v, dayFraction, home, house);
-  if (ordered) return gatherLead(v) ? ordered : fromLead(s, v, dayFraction, ordered);
-  return fromLead(s, v, dayFraction, routinePosition(s, v, dayFraction, house, home));
+  // A move order keeps its own day, stretched for far spots.
+  if (v.task && v.task.type === 'go') return walkerSpot(s, v.task, home, dayFraction, house);
+  const led = gatherLeadPosition(s, v, dayFraction);
+  if (led) return led;
+  const route = routinePosition(s, v, dayFraction, house, home);
+  return gatherLead(v) ? route : fromLead(s, v, dayFraction, route);
 }
 
 function routinePosition(s: GameState, v: Villager, dayFraction: number, house: Point, home: Point): Point {
-  const job = workplaceOf(s, v);
-  const work = job[0] === house[0] && job[1] === house[1] ? home : job;
-  if (dayFraction <= AT_WORK) return lerp(home, work, dayFraction / AT_WORK);
-  if (dayFraction < LEAVE_WORK) return work;
+  let workAt = workPosition(s, v);
+  if (!workAt) {
+    const job = workplaceOf(s, v);
+    const work = job[0] === house[0] && job[1] === house[1] ? home : job;
+    workAt = () => work;
+  }
+  if (dayFraction <= AT_WORK) return lerp(home, workAt(0), dayFraction / AT_WORK);
+  if (dayFraction < LEAVE_WORK) return workAt((dayFraction - AT_WORK) / (LEAVE_WORK - AT_WORK));
+  const work = workAt(1);
   const spot = fonoSpot(s, v);
   if (spot) {
     if (dayFraction < AT_FONO) return lerp(work, spot, (dayFraction - LEAVE_WORK) / (AT_FONO - LEAVE_WORK));
