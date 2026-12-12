@@ -119,23 +119,34 @@ const xy = ([x, y]: [number, number]) => ({ x, y });
 
 const lerp2 = (a: [number, number], b: [number, number], f: number): [number, number] => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
 
+/** The fraction of a day it takes to walk between home and a spot, one way (slower in winter). */
+function tripDays(s: GameState, home: [number, number], spot: [number, number]): number {
+  const season = calendarOf(s.day).season === 'winter' ? O.winterSpeed : 1;
+  return Math.hypot(spot[0] - home[0], spot[1] - home[1]) / (O.walkUnitsPerDay * season);
+}
+
 /**
  * Where someone sent to a spot is at a fraction of the day. The first day they walk there from where they were ordered;
- * after that they keep working hours like anyone else: out to the spot in the morning, home for the night.
+ * after that they keep working hours like anyone else: out to the spot in the morning, home for the night. The daily
+ * trips take as long as the distance needs, so a far spot means a later arrival and an earlier start home. A spot
+ * further than `dailyTripMax` of a day's walk is too far to go home from: they camp there.
  */
 export function walkerSpot(s: GameState, t: Walk, home: [number, number], dayFraction: number): [number, number] {
   const spot: [number, number] = [t.x, t.y];
-  const { atWork, leaveWork, home: atHome } = WORK_DAY;
-  const goHome = (from: number) =>
-    dayFraction < from ? spot : dayFraction < from + (atHome - leaveWork) ? lerp2(spot, home, (dayFraction - from) / (atHome - leaveWork)) : home;
+  const { leaveWork, home: atHome } = WORK_DAY;
+  const goHome = (from: number, duration: number) =>
+    dayFraction < from ? spot : dayFraction < from + duration ? lerp2(spot, home, (dayFraction - from) / duration) : home;
   if (t.walked >= 1) {
-    if (dayFraction < atWork) return lerp2(home, spot, dayFraction / atWork);
-    return goHome(leaveWork);
+    const trip = tripDays(s, home, spot);
+    if (trip > O.dailyTripMax) return spot;
+    const out = Math.max(WORK_DAY.atWork, trip);
+    if (dayFraction < out) return lerp2(home, spot, Math.min(1, dayFraction / out));
+    return goHome(leaveWork, Math.max(atHome - leaveWork, trip));
   }
   // Still on the way today: walk on, then keep the rest of the working day and go home.
   const arrives = (1 - t.walked) / walkPerDay(s, t);
   if (dayFraction < arrives) return lerp2([t.fromX, t.fromY], spot, walkProgress(s, t, dayFraction));
-  return goHome(Math.max(leaveWork, arrives));
+  return goHome(Math.max(leaveWork, arrives), Math.max(atHome - leaveWork, tripDays(s, home, spot)));
 }
 
 /** Where someone on a walk order is at a fraction of the day, or where they would set out from. */

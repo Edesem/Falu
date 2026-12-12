@@ -1,6 +1,6 @@
 import balance from './balance.json';
 import { applyCommand } from './commands';
-import { dailyGathering, homePoint, idleVillagers, tripTimes, villageCentre, walkable, walkPerDay, currentSpot, WORK_DAY } from './orders';
+import { dailyGathering, homePoint, idleVillagers, tripTimes, villageCentre, walkable, walkPerDay, walkerSpot, currentSpot, WORK_DAY } from './orders';
 import { attendsFono } from './fonoAttendance';
 import { deserialize, serialize } from './save';
 import { createFullVillage, type GameState, type Villager } from './state';
@@ -482,8 +482,35 @@ describe('someone sent to a spot, day by day', () => {
     goTo(s, who, ...spot);
     days(s, 1);
     expect(currentSpot(s, who, 0)).toEqual(home);
-    expect(currentSpot(s, who, WORK_DAY.atWork + 0.01)).toEqual(spot);
-    expect(currentSpot(s, who, WORK_DAY.home + 0.01)).toEqual(home);
+    expect(currentSpot(s, who, 0.35)).toEqual(spot);
+    expect(currentSpot(s, who, 0.8)).toEqual(home);
+  });
+
+  it('takes as long each morning as the first walk would, scaled by distance', () => {
+    const { s, who } = setup();
+    const home = homePoint(s, who);
+    const spot = openSpot(s, home[0], home[1], 8);
+    goTo(s, who, ...spot);
+    days(s, 1);
+    const w = 8 / balance.orders.walkUnitsPerDay;
+    const at = currentSpot(s, who, w / 2);
+    expect(Math.hypot(at[0] - home[0], at[1] - home[1])).toBeCloseTo(4, 3);
+    expect(currentSpot(s, who, w + 0.01)).toEqual(spot);
+    // Leaves at the usual time and needs the same walk to get home.
+    const back = currentSpot(s, who, WORK_DAY.leaveWork + w / 2);
+    expect(Math.hypot(back[0] - spot[0], back[1] - spot[1])).toBeCloseTo(4, 3);
+    expect(currentSpot(s, who, WORK_DAY.leaveWork + w + 0.01)).toEqual(home);
+  });
+
+  it('stays at the spot overnight when it is too far to walk there and back in a day', () => {
+    const { s, who } = setup();
+    const home = homePoint(s, who);
+    const far = (balance.orders.dailyTripMax + 0.1) * balance.orders.walkUnitsPerDay;
+    const spot: [number, number] = [Math.min(s.map.width - 1, home[0] + far), home[1]];
+    const t = { type: 'go' as const, x: spot[0], y: spot[1], fromX: home[0], fromY: home[1], walked: 1, previousJob: 'idle' as const };
+    who.task = t;
+    expect(walkerSpot(s, t, home, 0)).toEqual(spot);
+    expect(walkerSpot(s, t, home, 0.99)).toEqual(spot);
   });
 
   it('heads home after arriving if they get there after the working day', () => {

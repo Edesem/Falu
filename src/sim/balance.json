@@ -520,6 +520,7 @@
   },
   "orders": {
     "walkUnitsPerDay": 40,
+    "dailyTripMax": 0.3,
     "bankGap": 0.3,
     "searchRadius": 12,
     "winterSpeed": 0.5,
