@@ -760,9 +760,11 @@ export function VillageView() {
     }
     /** With a villager selected, trees, stones, bushes and unfinished sites are valid orders. */
     function orderTarget(picked: ReturnType<typeof pickAt>): OrderTarget | null {
-      if (picked?.nodeId !== undefined) return { type: 'node', id: picked.nodeId, dayFraction: store.dayFraction };
+      const who = uiRef.current.selection?.type === 'villager' ? store.state.villagers.find((v) => v.id === uiRef.current.selection!.id) : undefined;
+      const from = who ? villagerPosition(store.state, who, store.dayFraction, true) : undefined;
+      if (picked?.nodeId !== undefined) return { type: 'node', id: picked.nodeId, dayFraction: store.dayFraction, from };
       const site = picked?.buildingId !== undefined && store.state.buildings.find((b) => b.id === picked.buildingId);
-      return site && !site.done ? { type: 'building', id: site.id, dayFraction: store.dayFraction } : null;
+      return site && !site.done ? { type: 'building', id: site.id, dayFraction: store.dayFraction, from } : null;
     }
     /**
      * Right-click with a villager selected: work what was clicked, or walk to the ground point.

@@ -16,9 +16,9 @@ const W = balance.work;
 
 /** `dayFraction` is when in the day the order is given, so walks start where the villager is shown. */
 export type OrderTarget =
-  | { type: 'node'; id: number; dayFraction?: number }
-  | { type: 'building'; id: number; dayFraction?: number }
   /** `from` is where the villager is drawn when the order is given, if they are not already walking (the sim cannot see their job route). */
+  | { type: 'node'; id: number; dayFraction?: number; from?: [number, number] }
+  | { type: 'building'; id: number; dayFraction?: number; from?: [number, number] }
   | { type: 'point'; x: number; y: number; dayFraction?: number; from?: [number, number] };
 
 const VERB: Record<NodeKind, string> = { tree: 'chop trees', stone: 'break stone', bush: 'pick berries', outcrop: 'break rock' };
@@ -92,6 +92,11 @@ function nodeOf(s: GameState, id: number): GameNode | undefined {
   return s.nodes.find((n) => n.id === id);
 }
 
+/** The drawn spot an order starts from, if it is a point on the map. */
+function validFrom(s: GameState, from: [number, number] | undefined): [number, number] | undefined {
+  return from && Number.isFinite(from[0]) && Number.isFinite(from[1]) && from[0] >= 0 && from[1] >= 0 && from[0] <= s.map.width && from[1] <= s.map.height ? from : undefined;
+}
+
 /** Applies an order from the player. Returns null on success, or why it was refused. */
 export function orderVillager(s: GameState, villagerId: number, target: OrderTarget): string | null {
   const v = s.villagers.find((x) => x.id === villagerId);
@@ -100,7 +105,9 @@ export function orderVillager(s: GameState, villagerId: number, target: OrderTar
   if (target.type === 'point') return sendTo(s, v, target, previousJob);
   if (!canWork(v)) return 'Too young to work';
   const at = Math.max(0, Math.min(1, target.dayFraction ?? 0));
-  const lead = v.task?.type === 'go' || (!v.task && leadActive(s, v, at)) ? { ...xy(currentSpot(s, v, at)), day: s.day, at } : undefined;
+  const drawn = validFrom(s, target.from);
+  // Walking from where they are drawn (like a move order) keeps the pace the same; otherwise the view would race them to the route.
+  const lead = v.task?.type === 'go' || (!v.task && leadActive(s, v, at)) ? { ...xy(currentSpot(s, v, at)), day: s.day, at } : drawn ? { ...xy(drawn), day: s.day, at } : undefined;
   if (target.type === 'node') {
     const n = nodeOf(s, target.id);
     if (!n) return 'Nothing like that to work';
@@ -225,9 +232,8 @@ function sendTo(s: GameState, v: Villager, target: Extract<OrderTarget, { type: 
   const { x, y } = target;
   if (!walkable(s, x, y)) return "They can't walk there";
   const f = Math.max(0, Math.min(1, target.dayFraction ?? 0));
-  const drawn = target.from;
-  const useDrawn = v.task?.type !== 'go' && drawn && Number.isFinite(drawn[0]) && Number.isFinite(drawn[1]) && drawn[0] >= 0 && drawn[1] >= 0 && drawn[0] <= s.map.width && drawn[1] <= s.map.height;
-  const [fromX, fromY] = useDrawn ? drawn : currentSpot(s, v, f);
+  const useDrawn = v.task?.type !== 'go' ? validFrom(s, target.from) : undefined;
+  const [fromX, fromY] = useDrawn ?? currentSpot(s, v, f);
   const task: Walk = { type: 'go', x, y, fromX, fromY, walked: 0, previousJob };
   // Ordered partway through the day: the walk starts now, not at dawn.
   if (Math.hypot(x - fromX, y - fromY) <= 1e-9) task.walked = 1;
