@@ -214,5 +214,25 @@ describe('a moved villager sent to work', () => {
     // Past the summer arrival time, but short of the winter one, they are still on the way.
     const p = villagerPosition(s, v, 0.2 + summerDays * 1.5);
     expect(Math.hypot(p[0] - route[0], p[1] - route[1])).toBeGreaterThan(1e-6);
+    // ...and they arrive at the winter time.
+    const q = villagerPosition(s, v, 0.2 + (summerDays / balance.orders.winterSpeed) * 1.01);
+    expect(q).toEqual(route);
+  });
+
+  it('does not rewind when the season turns mid-walk', async () => {
+    const { applyCommand } = await import('../sim/commands');
+    const s = createFullVillage(1);
+    s.day = 3 * balance.daysPerSeason - 1; // last day of autumn
+    const v = s.villagers.find((x) => x.age >= 20)!;
+    const b = s.buildings.find((x) => x.kind === 'house')!;
+    const site = addBuilding(s, 'woodcutterHut', { x: b.x + 6, y: b.y, rot: 0 }, { done: false });
+    v.task = { type: 'go', x: b.x - 30, y: b.y, fromX: b.x - 30, fromY: b.y, walked: 1, previousJob: 'idle' };
+    expect(applyCommand(s, { type: 'orderVillager', villagerId: v.id, target: { type: 'building', id: site.id, dayFraction: 0.8 } })).toBeNull();
+    const before = villagerPosition(s, v, 0.99);
+    s.day += 1;
+    const after = villagerPosition(s, v, 0);
+    const route = (v.task as { lead?: { x: number; y: number } }).lead!;
+    const dist = (p: number[]) => Math.hypot(p[0] - route.x, p[1] - route.y);
+    expect(dist(after)).toBeGreaterThanOrEqual(dist(before) - 1e-6);
   });
 });

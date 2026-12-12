@@ -134,7 +134,7 @@ function fromLead(s: GameState, v: Villager, dayFraction: number, route: Point):
   if (!lead) return route;
   const elapsed = s.day - lead.day + dayFraction - lead.at;
   if (elapsed < 0) return [lead.x, lead.y];
-  const days = Math.hypot(route[0] - lead.x, route[1] - lead.y) / walkUnitsPerDay(s);
+  const days = Math.hypot(route[0] - lead.x, route[1] - lead.y) / walkUnitsPerDay(s, lead.day); // the pace when they set out, so a season change mid-walk doesn't rewind them
   if (elapsed >= days) return route;
   return lerp([lead.x, lead.y], route, elapsed / days);
 }
