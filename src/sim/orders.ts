@@ -65,8 +65,10 @@ const SCATTER_TRIES = 12;
  */
 export function yardOf(s: GameState, v: Villager): [number, number] {
   const house = s.buildings.find((b) => b.kind === 'house' && b.familyId === v.familyId);
-  const [cx, cy] = house ? yardPoint(house) : villageCentre(s);
   const { map } = s;
+  // Houseless families use the middle of the clearing (or map), not villageCentre, which moves as houses are built.
+  const still: [number, number] = map.clearing ? [map.clearing.x + map.clearing.w / 2, map.clearing.y + map.clearing.h / 2] : [map.width / 2, map.height / 2];
+  const [cx, cy] = house ? yardPoint(house) : still;
   // Only things that never move are checked (map edge, lake, clay, the family's own house), so the spot does not
   // jump when something is built, a path drawn or a tree felled: walks are measured from it.
   const free = (x: number, y: number) =>

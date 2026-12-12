@@ -181,6 +181,16 @@ describe('standing places in a turned building', () => {
     expect(yardOf(s, who)).toEqual(before);
   });
 
+  it('a villager with no house of their own does not jump when another house is built', () => {
+    const s = createFullVillage();
+    const who = s.villagers[0];
+    s.buildings = s.buildings.filter((b) => !(b.kind === 'house' && b.familyId === who.familyId));
+    const before = yardOf(s, who);
+    const other = s.buildings.find((b) => b.kind === 'house')!;
+    s.buildings.push({ ...other, id: 99998, familyId: -2, x: other.x + 15, y: other.y + 15 });
+    expect(yardOf(s, who)).toEqual(before);
+  });
+
   it('at night a villager stands in the yard when the view asks for it', () => {
     const s = createFullVillage();
     const farmer = s.villagers.find((v) => v.job === 'farmer')!;
