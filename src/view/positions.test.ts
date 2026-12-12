@@ -1,10 +1,12 @@
+import { walkable, WORK_DAY } from '../sim/orders';
 import { pointInObb } from '../sim/geom';
 import { addBuilding, buildingObb } from '../sim/building';
 import balance from '../sim/balance.json';
 import { calendarOf } from '../sim/calendar';
 import { distanceToRegion, inRegion } from '../sim/world';
 import { createFullVillage } from '../sim/state';
-import { fractionAt } from './daylight';
+import { fractionAt, SUNSET_AT, WORK_ENDS } from './daylight';
+import { dropOffPoint } from '../sim/orders';
 import { homeOf, workplaceOf, villagerPosition, yardOf, yardPoint } from './positions';
 
 describe('villager positions', () => {
@@ -66,10 +68,11 @@ describe('villager positions', () => {
     who.job = 'idle';
     who.task = { type: 'gather', nodeId: 1, kind: 'tree', x: g.nodes[0].x, y: g.nodes[0].y, trip: 0, previousJob: 'idle' };
     const at = [g.nodes[0].x, g.nodes[0].y];
-    expect(villagerPosition(g, who, 0)).toEqual(home);
+    const spawn = dropOffPoint(g, who);
+    expect(villagerPosition(g, who, 0)).toEqual(home); // at home before the working day starts
     const seen = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6].map((f) => villagerPosition(g, who, f));
     expect(seen.some((p) => p[0] === at[0] && p[1] === at[1])).toBe(true); // working at the node
-    expect(seen[0][0]).toBeGreaterThan(home[0]); // on the way out
+    expect(seen[0][0]).toBeGreaterThan(spawn[0]); // on the way out
   });
 });
 
@@ -177,13 +180,82 @@ describe('standing places in a turned building', () => {
     const farmer = s.villagers.find((v) => v.job === 'farmer')!;
     const house = s.buildings.find((b) => b.kind === 'house' && b.familyId === farmer.familyId)!;
     house.rot = 0.7;
-    expect(yardOf(s, farmer)).toEqual(yardPoint(house));
+    const near = (p: [number, number]) => Math.hypot(p[0] - house.x, p[1] - house.y);
+    expect(near(yardOf(s, farmer))).toBeLessThan(5);
     // A house a hair off its recorded spot is still found.
     house.x += 1e-9;
-    expect(yardOf(s, farmer)).toEqual(yardPoint(house));
-    // Without a house of its own a family stands at the village centre.
+    expect(near(yardOf(s, farmer))).toBeLessThan(5);
+    // Without a house of its own a family stands near the village centre.
     s.buildings = s.buildings.filter((b) => b !== house);
-    expect(yardOf(s, farmer)).toEqual(homeOf(s, farmer));
+    const c = homeOf(s, farmer);
+    const [yx, yy] = yardOf(s, farmer);
+    expect(Math.hypot(yx - c[0], yy - c[1])).toBeLessThan(5);
+  });
+
+  it('villagers of one family stand scattered near the house, not in one clump, off the house and lake', () => {
+    const s = createFullVillage();
+    for (const fam of s.families) {
+      const house = s.buildings.find((b) => b.kind === 'house' && b.familyId === fam.id)!;
+      const spots = s.villagers.filter((v) => v.familyId === fam.id).map((v) => yardOf(s, v));
+      for (const [x, y] of spots) {
+        expect(Math.hypot(x - house.x, y - house.y)).toBeLessThan(5);
+        expect(pointInObb([x, y], buildingObb(house))).toBe(false);
+        expect(inRegion(s.map, 'pond', x, y)).toBe(false);
+      }
+      if (spots.length > 1) expect(new Set(spots.map((p) => p.join())).size).toBe(spots.length);
+    }
+  });
+
+  it('the scatter is the same for the same game and does not change as time passes', () => {
+    const a = createFullVillage();
+    const b = createFullVillage();
+    expect(a.villagers.map((v) => yardOf(a, v))).toEqual(b.villagers.map((v) => yardOf(b, v)));
+  });
+
+  it('a villager does not jump when something is built or a tree changes near their spot', () => {
+    const s = createFullVillage();
+    const who = s.villagers[0];
+    const before = yardOf(s, who);
+    s.buildings.push({ ...s.buildings.find((b) => b.kind === 'house')!, id: 99999, familyId: -1, x: before[0], y: before[1] });
+    s.nodes = s.nodes.filter((n) => Math.hypot(n.x - before[0], n.y - before[1]) > 3);
+    expect(yardOf(s, who)).toEqual(before);
+  });
+
+  it('a villager with no house of their own does not jump when another house is built', () => {
+    const s = createFullVillage();
+    const who = s.villagers[0];
+    s.buildings = s.buildings.filter((b) => !(b.kind === 'house' && b.familyId === who.familyId));
+    const before = yardOf(s, who);
+    const other = s.buildings.find((b) => b.kind === 'house')!;
+    s.buildings.push({ ...other, id: 99998, familyId: -2, x: other.x + 15, y: other.y + 15 });
+    expect(yardOf(s, who)).toEqual(before);
+  });
+
+  it("a gatherer carries each load back to the door of the house they belong to, not to their scattered spawn spot", () => {
+    const g = createFullVillage();
+    const who = g.villagers.find((v) => v.age >= 20)!;
+    const house = g.buildings.find((b) => b.kind === 'house' && b.familyId === who.familyId)!;
+    const door = yardPoint(house);
+    const spawn = yardOf(g, who);
+    g.nodes = [{ id: 1, kind: 'tree', x: Math.floor(house.x) + 6.3, y: Math.floor(house.y) + 0.7, amount: 100 }];
+    who.job = 'idle';
+    const task = { type: 'gather' as const, nodeId: 1, kind: 'tree' as const, x: g.nodes[0].x, y: g.nodes[0].y, previousJob: 'idle' as const };
+    expect(Math.hypot(spawn[0] - door[0], spawn[1] - door[1])).toBeGreaterThan(0.3); // spawn and the house are apart
+    for (const atYard of [false, true]) {
+      who.task = { ...task, trip: 0 }; // the start of a trip: out from the door too
+      const start = villagerPosition(g, who, WORK_DAY.atWork, atYard);
+      expect(Math.hypot(start[0] - door[0], start[1] - door[1])).toBeLessThan(0.01);
+      who.task = { ...task, trip: 0.9999999 }; // the end of a trip: the load arrives
+      const end = villagerPosition(g, who, WORK_DAY.atWork + 1e-9, atYard);
+      expect(Math.hypot(end[0] - door[0], end[1] - door[1])).toBeLessThan(0.01);
+      expect(Math.hypot(end[0] - spawn[0], end[1] - spawn[1])).toBeGreaterThan(0.3);
+    }
+  });
+
+  it('a villager not gathering still stays at the house by default (unchanged)', () => {
+    const g = createFullVillage();
+    const v = g.villagers.find((x) => x.job === 'idle')!;
+    expect(villagerPosition(g, v, 1)).toEqual(homeOf(g, v));
   });
 
   it('at night a villager stands in the yard when the view asks for it', () => {
@@ -191,5 +263,185 @@ describe('standing places in a turned building', () => {
     const farmer = s.villagers.find((v) => v.job === 'farmer')!;
     expect(villagerPosition(s, farmer, 1, true)).toEqual(yardOf(s, farmer));
     expect(villagerPosition(s, farmer, 1)).toEqual(homeOf(s, farmer));
+  });
+});
+
+describe('a villager sent to a point', () => {
+  it('walks from where they set out, then heads home for the night', async () => {
+    const { createFullVillage } = await import('../sim/state');
+    const { applyCommand } = await import('../sim/commands');
+    const s = createFullVillage(1);
+    const v = s.villagers.find((x) => x.age >= 20)!;
+    const [hx, hy] = yardOf(s, v);
+    const d = balance.orders.walkUnitsPerDay * 0.15;
+    const dir = [1, -1].map((k) => [hx + k * d, hy] as const).find(([x, y]) => walkable(s, x, y));
+    expect(dir).toBeDefined();
+    const [sx, sy] = dir!;
+    expect(applyCommand(s, { type: 'orderVillager', villagerId: v.id, target: { type: 'point', x: sx, y: sy } })).toBeNull();
+    expect(villagerPosition(s, v, 0, true)).toEqual([hx, hy]);
+    const mid = villagerPosition(s, v, 0.075, true);
+    expect(mid[0]).toBeCloseTo((hx + sx) / 2, 6);
+    expect(villagerPosition(s, v, 0.2, true)).toEqual([sx, sy]);
+    expect(villagerPosition(s, v, 0.9, true)).toEqual([hx, hy]);
+  });
+});
+
+describe('a moved villager sent to work', () => {
+  it('walks from their spot into the work route without jumping', async () => {
+    const { applyCommand } = await import('../sim/commands');
+    const s = createFullVillage(1);
+    const v = s.villagers.find((x) => x.age >= 20)!;
+    const b = s.buildings.find((x) => x.kind === 'house')!;
+    const site = addBuilding(s, 'woodcutterHut', { x: b.x + 6, y: b.y, rot: 0 }, { done: false });
+    v.task = { type: 'go', x: b.x - 4, y: b.y + 3, fromX: b.x - 4, fromY: b.y + 3, walked: 1, previousJob: 'idle' };
+    expect(applyCommand(s, { type: 'orderVillager', villagerId: v.id, target: { type: 'building', id: site.id, dayFraction: 0.2 } })).toBeNull();
+    expect(villagerPosition(s, v, 0.2)).toEqual([b.x - 4, b.y + 3]);
+    const mid = villagerPosition(s, v, 0.21);
+    expect(Math.hypot(mid[0] - (b.x - 4), mid[1] - (b.y + 3))).toBeLessThan(1);
+    const later = villagerPosition(s, v, 0.6);
+    delete (v.task as { lead?: unknown }).lead;
+    expect(later).toEqual(villagerPosition(s, v, 0.6));
+  });
+
+  it('walks at the winter pace in winter', async () => {
+    const { applyCommand } = await import('../sim/commands');
+    const s = createFullVillage(1);
+    s.day = 3 * balance.daysPerSeason;
+    expect(calendarOf(s.day).season).toBe('winter');
+    const v = s.villagers.find((x) => x.age >= 20)!;
+    const b = s.buildings.find((x) => x.kind === 'house')!;
+    const site = addBuilding(s, 'woodcutterHut', { x: b.x + 6, y: b.y, rot: 0 }, { done: false });
+    v.task = { type: 'go', x: b.x - 4, y: b.y + 3, fromX: b.x - 4, fromY: b.y + 3, walked: 1, previousJob: 'idle' };
+    expect(applyCommand(s, { type: 'orderVillager', villagerId: v.id, target: { type: 'building', id: site.id, dayFraction: 0.2 } })).toBeNull();
+    const lead = (v.task as unknown as { lead: { x: number; y: number } }).lead;
+    const route = (() => {
+      const saved = v.task as { lead?: unknown };
+      const l = saved.lead;
+      delete saved.lead;
+      const r = villagerPosition(s, v, 0.2);
+      saved.lead = l;
+      return r;
+    })();
+    const d = Math.hypot(route[0] - lead.x, route[1] - lead.y);
+    const summerDays = d / balance.orders.walkUnitsPerDay;
+    // Past the summer arrival time, but short of the winter one, they are still on the way.
+    const p = villagerPosition(s, v, 0.2 + summerDays * 1.5);
+    expect(Math.hypot(p[0] - route[0], p[1] - route[1])).toBeGreaterThan(1e-6);
+    // ...and they arrive at the winter time.
+    const q = villagerPosition(s, v, 0.2 + (summerDays / balance.orders.winterSpeed) * 1.01);
+    expect(q).toEqual(route);
+  });
+
+  it('does not rewind when the season turns mid-walk', async () => {
+    const { applyCommand } = await import('../sim/commands');
+    const s = createFullVillage(1);
+    s.day = 3 * balance.daysPerSeason - 1; // last day of autumn
+    const v = s.villagers.find((x) => x.age >= 20)!;
+    const b = s.buildings.find((x) => x.kind === 'house')!;
+    const site = addBuilding(s, 'woodcutterHut', { x: b.x + 6, y: b.y, rot: 0 }, { done: false });
+    v.task = { type: 'go', x: b.x - 30, y: b.y, fromX: b.x - 30, fromY: b.y, walked: 1, previousJob: 'idle' };
+    expect(applyCommand(s, { type: 'orderVillager', villagerId: v.id, target: { type: 'building', id: site.id, dayFraction: 0.8 } })).toBeNull();
+    const before = villagerPosition(s, v, 0.99);
+    s.day += 1;
+    const after = villagerPosition(s, v, 0);
+    const route = (v.task as { lead?: { x: number; y: number } }).lead!;
+    const dist = (p: number[]) => Math.hypot(p[0] - route.x, p[1] - route.y);
+    expect(dist(after)).toBeGreaterThanOrEqual(dist(before) - 1e-6);
+  });
+});
+
+describe('a moved villager whose order ends', () => {
+  async function moved() {
+    const { applyCommand } = await import('../sim/commands');
+    const s = createFullVillage(1);
+    const v = s.villagers.find((x) => x.age >= 20 && x.job === 'farmer') ?? s.villagers.find((x) => x.age >= 20)!;
+    const h = homeOf(s, v);
+    const spot: [number, number] = [h[0] - 12, h[1] + 9];
+    v.task = { type: 'go', x: spot[0], y: spot[1], fromX: spot[0], fromY: spot[1], walked: 1, previousJob: v.job };
+    return { applyCommand, s, v, spot };
+  }
+  const jump = (a: [number, number], b: [number, number]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+  it('does not jump when the order is cancelled mid-day', async () => {
+    const { applyCommand, s, v, spot } = await moved();
+    expect(applyCommand(s, { type: 'cancelOrder', villagerId: v.id, dayFraction: 0.2 })).toBeNull();
+    expect(jump(villagerPosition(s, v, 0.2), spot)).toBeLessThan(0.01);
+    expect(jump(villagerPosition(s, v, 0.21), spot)).toBeLessThan(1);
+  });
+
+  it('does not jump when a job is chosen for them mid-day', async () => {
+    const { applyCommand, s, v, spot } = await moved();
+    expect(applyCommand(s, { type: 'setJob', villagerId: v.id, job: 'idle', dayFraction: 0.2 })).toBeNull();
+    expect(jump(villagerPosition(s, v, 0.2), spot)).toBeLessThan(0.01);
+  });
+
+  it('walks back between the spot and their routine, then reaches the routine', async () => {
+    const { applyCommand, s, v, spot } = await moved();
+    applyCommand(s, { type: 'cancelOrder', villagerId: v.id, dayFraction: 0.2 });
+    const routine = (f: number) => {
+      const lead = v.lead;
+      delete v.lead;
+      const p = villagerPosition(s, v, f);
+      v.lead = lead;
+      return p;
+    };
+    const mid = villagerPosition(s, v, 0.22);
+    expect(jump(mid, spot)).toBeGreaterThan(0.01);
+    expect(jump(mid, routine(0.22))).toBeGreaterThan(0.01);
+    const withLead = villagerPosition(s, v, 0.9);
+    delete v.lead;
+    expect(withLead).toEqual(villagerPosition(s, v, 0.9));
+  });
+});
+
+describe('a decision resolved for a moved villager', () => {
+  it('does not make them jump', async () => {
+    const { applyCommand } = await import('../sim/commands');
+    const s = createFullVillage(1);
+    const v = s.villagers.find((x) => x.age >= 20)!;
+    const h = homeOf(s, v);
+    const spot: [number, number] = [h[0] - 12, h[1] + 9];
+    v.task = { type: 'go', x: spot[0], y: spot[1], fromX: spot[0], fromY: spot[1], walked: 1, previousJob: v.job };
+    s.decisions = [{ id: 99, villagerId: v.id, wish: 'farmer' } as (typeof s.decisions)[number]];
+    expect(applyCommand(s, { type: 'resolveDecision', decisionId: 99, accept: false, dayFraction: 0.2 })).toBeNull();
+    const p = villagerPosition(s, v, 0.2);
+    expect(Math.hypot(p[0] - spot[0], p[1] - spot[1])).toBeLessThan(0.01);
+  });
+});
+
+describe('a new order for someone walking back from a cancelled order', () => {
+  it('starts the new walk from where they are shown, not from home', async () => {
+    const { applyCommand } = await import('../sim/commands');
+    const { currentSpot } = await import('../sim/orders');
+    const s = createFullVillage(1);
+    const v = s.villagers.find((x) => x.age >= 20)!;
+    const h = homeOf(s, v);
+    v.lead = { x: h[0] - 12, y: h[1] + 9, day: s.day, at: 0.2 };
+    const p = currentSpot(s, v, 0.2);
+    expect(Math.hypot(p[0] - v.lead.x, p[1] - v.lead.y)).toBeLessThan(0.01);
+    expect(applyCommand(s, { type: 'orderVillager', villagerId: v.id, target: { type: 'point', x: h[0] - 2, y: h[1] + 1, dayFraction: 0.2 } })).toBeNull();
+    const t = v.task as { fromX: number; fromY: number };
+    expect(Math.hypot(t.fromX - (h[0] - 12), t.fromY - (h[1] + 9))).toBeLessThan(0.01);
+  });
+});
+
+describe('an order given after the walk back has finished', () => {
+  it('does not start from home', async () => {
+    const { applyCommand } = await import('../sim/commands');
+    const s = createFullVillage(1);
+    const v = s.villagers.find((x) => x.age >= 20)!;
+    const h = homeOf(s, v);
+    v.lead = { x: h[0] - 3, y: h[1] + 2, day: s.day, at: 0 };
+    s.nodes = [{ id: 7001, kind: 'tree', x: h[0] + 8, y: h[1] + 8, amount: 50 } as (typeof s.nodes)[number]];
+    applyCommand(s, { type: 'orderVillager', villagerId: v.id, target: { type: 'node', id: 7001, dayFraction: 0.9 } });
+    expect(v.task && 'lead' in v.task ? v.task.lead : undefined).toBeUndefined();
+  });
+});
+
+describe('working day', () => {
+  it('the sim working day matches the view clock', async () => {
+    const { WORK_DAY } = await import('../sim/orders');
+    expect(WORK_DAY.leaveWork).toBe(WORK_ENDS);
+    expect(WORK_DAY.home).toBe(SUNSET_AT);
   });
 });

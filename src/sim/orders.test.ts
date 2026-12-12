@@ -1,6 +1,7 @@
 import balance from './balance.json';
 import { applyCommand } from './commands';
-import { dailyGathering, homePoint, idleVillagers, tripTimes, villageCentre } from './orders';
+import { dailyGathering, dropOffPoint, homePoint, yardOf, yardPoint, idleVillagers, tripTimes, villageCentre, walkable, walkPerDay, walkerSpot, currentSpot, WORK_DAY } from './orders';
+import { attendsFono } from './fonoAttendance';
 import { deserialize, serialize } from './save';
 import { createFullVillage, type GameState, type Villager } from './state';
 import { isStump, type GameNode, type NodeKind } from './nodes';
@@ -353,13 +354,371 @@ describe('saving', () => {
 });
 
 describe('tripTimes with float node centres', () => {
-  it('measures the walk from home to the node centre without a half-unit offset', () => {
+  it('measures the walk from the house door to the node centre without a half-unit offset', () => {
     const s = createFullVillage(1);
     const v = s.villagers.find((o) => o.age >= 20)!;
-    const [hx, hy] = homePoint(s, v);
+    const [hx, hy] = dropOffPoint(s, v);
     const near = tripTimes(s, v, 'tree', hx + 3, hy, 1);
     const far = tripTimes(s, v, 'tree', hx + 6, hy, 1);
     // Walk time is proportional to distance: 3 units out is exactly half of 6 units out.
     expect(far.walk).toBeCloseTo(near.walk * 2, 9);
+  });
+});
+
+describe('dropOffPoint', () => {
+  it("is the door of the villager's own family house, and the yard spot if the family has no house", () => {
+    const s = createFullVillage(1);
+    const v = s.villagers.find((o) => o.age >= 20)!;
+    const house = s.buildings.find((b) => b.kind === 'house' && b.familyId === v.familyId)!;
+    expect(dropOffPoint(s, v)).toEqual(yardPoint(house));
+    s.buildings = s.buildings.filter((b) => b !== house);
+    expect(dropOffPoint(s, v)).toEqual(yardOf(s, v));
+  });
+});
+
+describe('ordering a villager to walk to a point', () => {
+  const goTo = (s: GameState, who: Villager, x: number, y: number) =>
+    applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'point', x, y } });
+
+  it('sends them towards the point and takes them off their job', () => {
+    const { s, who } = setup();
+    who.job = 'farmer';
+    const [hx, hy] = homePoint(s, who);
+    const [tx, ty] = openSpot(s, hx, hy, 4);
+    expect(goTo(s, who, tx, ty)).toBeNull();
+    expect(who.job).toBe('idle');
+    const [yx, yy] = yardOf(s, who);
+    expect(who.task).toMatchObject({ type: 'go', x: tx, y: ty, fromX: yx, fromY: yy, walked: 0, previousJob: 'farmer' });
+  });
+
+  it('lets children walk too', () => {
+    const { s } = setup();
+    const child = s.villagers.find((v) => v.age < 10)!;
+    const [hx, hy] = homePoint(s, child);
+    expect(goTo(s, child, ...openSpot(s, hx, hy, 3))).toBeNull();
+  });
+
+  it('refuses points off the map or in the lake', () => {
+    const { s, who } = setup();
+    expect(goTo(s, who, -5, -5)).toBe("They can't walk there");
+    const pond = s.map.regions.find((r) => r.kind === 'pond');
+    if (pond) {
+      const [px, py] = pond.points.reduce(([ax, ay], [x, y]) => [ax + x / pond.points.length, ay + y / pond.points.length], [0, 0]);
+      expect(goTo(s, who, px, py)).toBe("They can't walk there");
+    }
+  });
+
+  it('walks there over the days and then stays put until told otherwise', () => {
+    const { s, who } = setup();
+    const [hx, hy] = homePoint(s, who);
+    const far = balance.orders.walkUnitsPerDay * 0.5;
+    goTo(s, who, hx + far, hy);
+    days(s, 1);
+    expect(who.task).toMatchObject({ type: 'go', walked: 1 });
+    days(s, 5);
+    expect(who.task?.type).toBe('go');
+  });
+
+  it('goes home at night when re-ordered to the spot they already stand on', () => {
+    const { s, who } = setup();
+    const [hx, hy] = yardOf(s, who);
+    const [tx, ty] = openSpot(s, hx, hy, 4);
+    goTo(s, who, tx, ty);
+    days(s, 1);
+    const order = (dayFraction: number) =>
+      applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'point', x: tx, y: ty, dayFraction } });
+    expect(order(0.3)).toBeNull();
+    const t = who.task as Extract<Villager['task'], { type: 'go' }>;
+    expect(t.walked).toBeGreaterThanOrEqual(1);
+    const [nx, ny] = currentSpot(s, who, 0.9);
+    expect(Math.hypot(nx - hx, ny - hy)).toBeLessThan(1e-6);
+  });
+
+  it('can be cancelled, putting them back on their old job', () => {
+    const { s, who } = setup();
+    who.job = 'farmer';
+    const [hx, hy] = homePoint(s, who);
+    goTo(s, who, hx + 3, hy);
+    expect(applyCommand(s, { type: 'cancelOrder', villagerId: who.id })).toBeNull();
+    expect(who.task).toBeUndefined();
+    expect(who.job).toBe('farmer');
+  });
+
+  it('survives a save and load', () => {
+    const { s, who } = setup();
+    const [hx, hy] = homePoint(s, who);
+    goTo(s, who, hx + 3, hy);
+    const back = deserialize(serialize(s));
+    expect(back.villagers.find((v) => v.id === who.id)!.task).toEqual(who.task);
+  });
+});
+
+describe('walk order fixes', () => {
+  const goTo = (s: GameState, who: Villager, x: number, y: number, dayFraction?: number) =>
+    applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'point', x, y, dayFraction } });
+
+  it('moved mid-day while working, sets out from where they are drawn, not from the house', () => {
+    const { s, who } = setup();
+    const [hx, hy] = homePoint(s, who);
+    const [fx, fy] = openSpot(s, hx, hy, 6);
+    const [tx, ty] = openSpot(s, hx, hy, 9);
+    expect(
+      applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'point', x: tx, y: ty, dayFraction: 0.3, from: [fx, fy] } }),
+    ).toBeNull();
+    const t = who.task as Extract<Villager['task'], { type: 'go' }>;
+    expect([t.fromX, t.fromY]).toEqual([fx, fy]);
+  });
+
+  it('ignores a drawn position that is not a finite number', () => {
+    const { s, who } = setup();
+    const [hx, hy] = yardOf(s, who);
+    const [tx, ty] = openSpot(s, hx, hy, 9);
+    applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'point', x: tx, y: ty, dayFraction: 0.3, from: [NaN, 1] } });
+    const t = who.task as Extract<Villager['task'], { type: 'go' }>;
+    expect([t.fromX, t.fromY]).toEqual([hx, hy]);
+  });
+
+  it('keeps the walk it is on when a drawn position is also given', () => {
+    const { s, who } = setup();
+    const [hx, hy] = homePoint(s, who);
+    const [ax, ay] = openSpot(s, hx, hy, 10);
+    goTo(s, who, ax, ay);
+    const [bx, by] = openSpot(s, hx, hy, 5);
+    const expected = currentSpot(s, who, 0.1);
+    applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'point', x: bx, y: by, dayFraction: 0.1, from: [hx + 1, hy + 1] } });
+    const t = who.task as Extract<Villager['task'], { type: 'go' }>;
+    expect([t.fromX, t.fromY]).toEqual(expected);
+  });
+
+  it('ignores a drawn position outside the map', () => {
+    const { s, who } = setup();
+    const [hx, hy] = yardOf(s, who);
+    const [tx, ty] = openSpot(s, hx, hy, 9);
+    applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'point', x: tx, y: ty, dayFraction: 0.3, from: [1e9, 1e9] } });
+    const t = who.task as Extract<Villager['task'], { type: 'go' }>;
+    expect([t.fromX, t.fromY]).toEqual([hx, hy]);
+  });
+
+  it('re-ordered mid-day, sets out from where they are shown, not where they were at dawn', () => {
+    const { s, who } = setup();
+    const [hx, hy] = yardOf(s, who);
+    const d = 10;
+    const [ax, ay] = openSpot(s, hx, hy, d);
+    goTo(s, who, ax, ay);
+    expect(goTo(s, who, ...openSpot(s, hx, hy, 5), 0.1)).toBeNull();
+    const t = who.task as Extract<Villager['task'], { type: 'go' }>;
+    const f = (0.1 * balance.orders.walkUnitsPerDay) / Math.hypot(ax - hx, ay - hy);
+    expect(t.fromX).toBeCloseTo(hx + (ax - hx) * f, 6);
+    expect(t.fromY).toBeCloseTo(hy + (ay - hy) * f, 6);
+  });
+
+  it('walks at half speed in winter', () => {
+    const { s, who } = setup();
+    s.day = balance.daysPerSeason * 3;
+    const [hx, hy] = homePoint(s, who);
+    expect(goTo(s, who, ...openSpot(s, hx, hy, 10))).toBeNull();
+    const t = who.task as Extract<Villager['task'], { type: 'go' }>;
+    const winter = walkPerDay(s, t);
+    s.day = balance.daysPerSeason;
+    expect(winter).toBeCloseTo(walkPerDay(s, t) * balance.orders.winterSpeed, 6);
+  });
+
+  it('refuses points inside a building', () => {
+    const { s, who } = setup();
+    const house = s.buildings.find((b) => b.kind === 'house')!;
+    expect(goTo(s, who, house.x, house.y)).toBe("They can't walk there");
+  });
+});
+
+/** A walkable spot `d` units from (x, y), trying directions round the circle. */
+function openSpot(s: GameState, x: number, y: number, d: number): [number, number] {
+  for (let i = 0; i < 64; i++) {
+    const a = (i / 64) * Math.PI * 2;
+    const p: [number, number] = [x + Math.cos(a) * d, y + Math.sin(a) * d];
+    if (walkable(s, p[0], p[1])) return p;
+  }
+  throw new Error('no open spot');
+}
+
+describe('someone sent to a spot, day by day', () => {
+  const goTo = (s: GameState, who: Villager, x: number, y: number) =>
+    applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'point', x, y } });
+
+  it('stands at the spot by day and walks home for the night once there', () => {
+    const { s, who } = setup();
+    const home = yardOf(s, who);
+    const spot = openSpot(s, home[0], home[1], 6);
+    goTo(s, who, ...spot);
+    days(s, 1);
+    expect(currentSpot(s, who, 0)).toEqual(home);
+    expect(currentSpot(s, who, WORK_DAY.leaveWork - 0.01)).toEqual(spot);
+    expect(currentSpot(s, who, 0.99)).toEqual(home);
+  });
+
+  it('takes as long each morning as the first walk would, scaled by distance', () => {
+    const { s, who } = setup();
+    const home = yardOf(s, who);
+    const spot = openSpot(s, home[0], home[1], 6);
+    goTo(s, who, ...spot);
+    days(s, 1);
+    const w = 6 / balance.orders.walkUnitsPerDay;
+    const at = currentSpot(s, who, w / 2);
+    expect(Math.hypot(at[0] - home[0], at[1] - home[1])).toBeCloseTo(3, 3);
+    expect(currentSpot(s, who, w + 0.01)).toEqual(spot);
+    // Leaves at the usual time and needs the same walk to get home.
+    const back = currentSpot(s, who, WORK_DAY.leaveWork + w / 2);
+    expect(Math.hypot(back[0] - spot[0], back[1] - spot[1])).toBeCloseTo(3, 3);
+    expect(currentSpot(s, who, WORK_DAY.leaveWork + w + 0.01)).toEqual(home);
+  });
+
+  it('stays at the spot overnight when it is too far to walk there and back in a day', () => {
+    const { s, who } = setup();
+    const home = homePoint(s, who);
+    const far = (balance.orders.dailyTripMax + 0.1) * balance.orders.walkUnitsPerDay;
+    const spot = openSpot(s, home[0], home[1], far);
+    expect(far).toBeGreaterThan(balance.orders.dailyTripMax * balance.orders.walkUnitsPerDay);
+    const t = { type: 'go' as const, x: spot[0], y: spot[1], fromX: home[0], fromY: home[1], walked: 1, previousJob: 'idle' as const };
+    who.task = t;
+    expect(walkerSpot(s, t, home, 0)).toEqual(spot);
+    expect(walkerSpot(s, t, home, 0.99)).toEqual(spot);
+    // Also from the yard: the choice to camp doesn't depend on which home point is used.
+    const yard: [number, number] = [home[0] + 0.8, home[1]];
+    expect(walkerSpot(s, t, yard, 0.99, home)).toEqual(spot);
+  });
+
+  it('camps on arrival the first day, with no jump the next morning', () => {
+    const { s, who } = setup();
+    const home = homePoint(s, who);
+    const far = (balance.orders.dailyTripMax + 0.1) * balance.orders.walkUnitsPerDay;
+    const spot = openSpot(s, home[0], home[1], far);
+    const t = { type: 'go' as const, x: spot[0], y: spot[1], fromX: home[0], fromY: home[1], walked: 0.5, previousJob: 'idle' as const };
+    who.task = t;
+    expect(walkerSpot(s, t, home, 0.99)).toEqual(spot);
+    // Arrived: the next day starts at the spot, not at home.
+    t.walked = 1;
+    expect(walkerSpot(s, t, home, 0)).toEqual(spot);
+    expect(walkerSpot(s, t, home, 0.99)).toEqual(spot);
+  });
+
+  it('is home by the end of the day after a late first-day arrival', () => {
+    const { s, who } = setup();
+    const home = homePoint(s, who);
+    const spot = openSpot(s, home[0], home[1], 6);
+    const from = openSpot(s, home[0], home[1], 7.9);
+    const t = { type: 'go' as const, x: spot[0], y: spot[1], fromX: from[0], fromY: from[1], walked: -0.7, previousJob: 'idle' as const };
+    who.task = t;
+    const end = walkerSpot(s, t, home, 0.9999);
+    expect(Math.hypot(end[0] - home[0], end[1] - home[1])).toBeLessThan(0.1);
+  });
+
+  it('heads home after arriving if they get there after the working day', () => {
+    const { s, who } = setup();
+    const home = homePoint(s, who);
+    goTo(s, who, ...openSpot(s, home[0], home[1], 6));
+    applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'point', ...xy(openSpot(s, home[0], home[1], 8)), dayFraction: 0.9 } });
+    expect(currentSpot(s, who, 0.99)).not.toEqual(yardOf(s, who));
+  });
+
+  it('is home by the end of the day even when they arrive late, without jumping at midnight', () => {
+    const { s, who } = setup();
+    const home = yardOf(s, who);
+    const spot = openSpot(s, home[0], home[1], 6);
+    // A walk that started at home and arrives at 0.95 of the day, pinned so balance changes can't move it.
+    const task = { type: 'go' as const, x: spot[0], y: spot[1], fromX: home[0], fromY: home[1], walked: 0, previousJob: 'idle' as const };
+    task.walked = 1 - 0.95 * walkPerDay(s, task);
+    who.task = task;
+    who.job = 'idle';
+    const end = currentSpot(s, who, 0.9999);
+    expect(Math.hypot(end[0] - home[0], end[1] - home[1])).toBeLessThan(0.05);
+    // Nothing teleports between the last instant of the day and the start of the next.
+    days(s, 1);
+    const dawn = currentSpot(s, who, 0);
+    expect(Math.hypot(end[0] - dawn[0], end[1] - dawn[1])).toBeLessThan(0.05);
+  });
+
+  it('skips the winter spinning evenings', () => {
+    const { s, who } = setup();
+    who.job = 'idle';
+    expect(attendsFono(who)).toBe(true);
+    const home = homePoint(s, who);
+    goTo(s, who, ...openSpot(s, home[0], home[1], 4));
+    expect(attendsFono(who)).toBe(false);
+  });
+});
+
+const xy = ([x, y]: [number, number]) => ({ x, y });
+
+describe('orders start from the yard, not the middle of the house', () => {
+  it('a walk ordered at dawn sets out from the yard', () => {
+    const { s, who } = setup();
+    const home = homePoint(s, who);
+    const yard = yardOf(s, who);
+    expect(yard).not.toEqual(home);
+    const spot = openSpot(s, home[0], home[1], 6);
+    applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'point', x: spot[0], y: spot[1] } });
+    expect(who.task).toMatchObject({ type: 'go', fromX: yard[0], fromY: yard[1] });
+  });
+
+  it('work ordered while on a walk from home leads from the yard', () => {
+    const { s, who } = setup();
+    const home = homePoint(s, who);
+    const yard = yardOf(s, who);
+    const spot = openSpot(s, home[0], home[1], 6);
+    applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'point', x: spot[0], y: spot[1] } });
+    const tree = addNode(s, who, 'tree', 3, 30);
+    applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'node', id: tree.id } });
+    expect(currentSpot(s, who, 0)).toEqual(yard);
+  });
+});
+
+describe('a moved villager given work', () => {
+  it('remembers where they were standing, so they walk to the work from there', () => {
+    const { s, who } = setup();
+    const home = homePoint(s, who);
+    const spot = openSpot(s, home[0], home[1], 6);
+    applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'point', x: spot[0], y: spot[1] } });
+    days(s, 1);
+    const tree = addNode(s, who, 'tree', 3, 30);
+    expect(applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'node', id: tree.id, dayFraction: 0.2 } })).toBeNull();
+    expect(who.task).toMatchObject({ type: 'gather', lead: { x: spot[0], y: spot[1], day: s.day, at: 0.2 } });
+  });
+
+  it('starts from home as before when they were not on a walk', () => {
+    const { s, who } = setup();
+    const tree = addNode(s, who, 'tree', 3, 30);
+    order(s, who, tree.id);
+    expect(who.task && 'lead' in who.task).toBe(false);
+  });
+});
+
+describe('orders start from the drawn spot', () => {
+  function setup() {
+    const s = createFullVillage(1);
+    const v = s.villagers.find((x) => x.age >= 20)!;
+    const tree = s.nodes.find((n) => n.kind === 'tree' && !isStump(n))!;
+    return { s, v, tree };
+  }
+  const order = (s: GameState, v: Villager, id: number, from?: [number, number]) =>
+    applyCommand(s, { type: 'orderVillager', villagerId: v.id, target: { type: 'node', id, dayFraction: 0.3, from } });
+
+  it('keeps a valid drawn spot as the lead', () => {
+    const { s, v, tree } = setup();
+    expect(order(s, v, tree.id, [10, 12])).toBeNull();
+    expect(v.task && 'lead' in v.task ? v.task.lead : undefined).toMatchObject({ x: 10, y: 12, at: 0.3 });
+  });
+
+  it('ignores NaN, negative and off-map spots', () => {
+    for (const bad of [[NaN, 1], [-1, 5], [1e9, 5]] as [number, number][]) {
+      const { s, v, tree } = setup();
+      expect(order(s, v, tree.id, bad)).toBeNull();
+      expect(v.task && 'lead' in v.task ? v.task.lead : undefined).toBeUndefined();
+    }
+  });
+
+  it('prefers the walk already under way over the drawn spot', () => {
+    const { s, v, tree } = setup();
+    v.task = { type: 'go', x: 20, y: 20, fromX: 20, fromY: 20, walked: 1, previousJob: 'idle' };
+    expect(order(s, v, tree.id, [10, 12])).toBeNull();
+    expect(v.task && 'lead' in v.task ? v.task.lead : undefined).toMatchObject({ x: 20, y: 20 });
   });
 });

@@ -17,8 +17,9 @@ export function isYoung(v: Villager): boolean {
   return v.spouseId === undefined && v.betrothedId === undefined && v.age >= balance.life.marriageAge[0] && v.age <= balance.life.marriageAge[1];
 }
 
-/** Whether this villager gathers at the fonó on a winter evening. */
+/** Whether this villager gathers at the fonó on a winter evening. Someone the player sent to a spot goes straight home instead. */
 export function attendsFono(v: Villager): boolean {
+  if (v.task?.type === 'go') return false;
   return v.age >= F.minAge && (freeInWinter(v.job) || isYoung(v));
 }
 

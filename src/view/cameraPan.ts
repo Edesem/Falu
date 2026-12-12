@@ -101,6 +101,16 @@ export function selectsOnRelease(
   return button === 0 && !!down && !toolInHand && isClick(down, up);
 }
 
+/** A right press released where it started (not a drag to turn the camera): an order, as in classic strategy games. */
+export function ordersOnRelease(
+  down: { x: number; y: number } | null,
+  up: { x: number; y: number },
+  button: number,
+  toolInHand: boolean,
+): boolean {
+  return button === 2 && !!down && !toolInHand && isClick(down, up);
+}
+
 /** Where the camera first looks: the family's house, wherever the village lies, or the middle of the map. */
 export function startTarget(s: Pick<GameState, 'buildings' | 'map'>): Ground {
   const home = s.buildings.find((b) => b.kind === 'house');
