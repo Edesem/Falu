@@ -16,7 +16,10 @@ const W = balance.work;
 
 /** `dayFraction` is when in the day the order is given, so walks start where the villager is shown. */
 export type OrderTarget =
-  /** `from` is where the villager is drawn when the order is given, if they are not already walking (the sim cannot see their job route). */
+  /**
+   * `from` (on every variant) is where the villager is drawn when the order is given, if they are not already walking
+   * (the sim cannot see their job route). Walks start there at the shared pace instead of the view racing them over.
+   */
   | { type: 'node'; id: number; dayFraction?: number; from?: [number, number] }
   | { type: 'building'; id: number; dayFraction?: number; from?: [number, number] }
   | { type: 'point'; x: number; y: number; dayFraction?: number; from?: [number, number] };

@@ -27,4 +27,14 @@ describe('walk pace to an object vs open ground', () => {
       expect(probe('tree')).toBeCloseTo(probe('move'), 3);
     });
   }
+
+  it('re-ordering a working villager also walks from where they are drawn', () => {
+    const s = createFullVillage(1);
+    const v = s.villagers.find((x) => x.age >= 20)!;
+    const [a, b] = s.nodes.filter((n) => n.kind === 'tree' && n.amount > 0);
+    expect(applyCommand(s, { type: 'orderVillager', villagerId: v.id, target: { type: 'node', id: a.id, dayFraction: 0 } })).toBeNull();
+    const from = villagerPosition(s, v, 0.3, true);
+    expect(applyCommand(s, { type: 'orderVillager', villagerId: v.id, target: { type: 'node', id: b.id, dayFraction: 0.3, from } })).toBeNull();
+    expect(dist(villagerPosition(s, v, 0.3, true), from)).toBeLessThan(1e-6);
+  });
 });
