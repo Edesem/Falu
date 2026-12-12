@@ -7,7 +7,7 @@ import { bankPoint } from '../sim/world';
 import { loadFrom } from '../sim/nodes';
 import { homePoint, tripTimes, villageCentre } from '../sim/orders';
 import type { GameState, Villager } from '../sim/state';
-import { EVENING_ENDS, SUNSET_AT, WORK_ENDS } from './daylight';
+import { SUNSET_AT, WORK_ENDS } from './daylight';
 import { fonoOpen } from './fonoLight';
 
 const O = balance.orders;
@@ -89,10 +89,13 @@ function lerp(a: Point, b: Point, t: number): Point {
 const AT_WORK = 0.05;
 const LEAVE_WORK = WORK_ENDS;
 const HOME = SUNSET_AT;
-/** On a winter evening with the fonó open: walk there after work, stay until about half past ten, then walk home. */
+/**
+ * On a winter evening with the fonó open: walk there after work, stay until about 21:20, then walk home,
+ * at a walking pace, so the last of them get in a little after midnight.
+ */
 const AT_FONO = 0.8;
-const LEAVE_FONO = 0.93;
-const HOME_FROM_FONO = EVENING_ENDS;
+const LEAVE_FONO = 0.925;
+const HOME_FROM_FONO = 0.96;
 
 /** Where one of the evening's company stands round the fonó, spread out so nobody shares a spot. */
 function fonoSpot(s: GameState, v: Villager): Point | null {
