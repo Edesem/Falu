@@ -7,6 +7,7 @@ import { bankPoint } from '../sim/world';
 import { loadFrom } from '../sim/nodes';
 import { homePoint, tripTimes, villageCentre } from '../sim/orders';
 import type { GameState, Villager } from '../sim/state';
+import { EVENING_ENDS, SUNSET_AT, WORK_ENDS } from './daylight';
 import { fonoOpen } from './fonoLight';
 
 const O = balance.orders;
@@ -82,16 +83,16 @@ function lerp(a: Point, b: Point, t: number): Point {
 }
 
 /**
- * The working day as fractions of a game day, which starts at 08:00 (see `DAY_START_HOUR`):
- * walk out until about 09:10, work until about 17:40, home by 20:00 and there for the night.
+ * The working day as fractions of a game day (see `daylight.ts` for the clock): walk out from 08:00,
+ * work until `WORK_ENDS`, home by sunset and there for the night.
  */
 const AT_WORK = 0.05;
-const LEAVE_WORK = 0.4;
-const HOME = 0.5;
-/** On a winter evening with the fonó open: walk there after work, stay until about 22:30, then walk home. */
-const AT_FONO = 0.47;
-const LEAVE_FONO = 0.605;
-const HOME_FROM_FONO = 0.69;
+const LEAVE_WORK = WORK_ENDS;
+const HOME = SUNSET_AT;
+/** On a winter evening with the fonó open: walk there after work, stay until about half past ten, then walk home. */
+const AT_FONO = 0.8;
+const LEAVE_FONO = 0.93;
+const HOME_FROM_FONO = EVENING_ENDS;
 
 /** Where one of the evening's company stands round the fonó, spread out so nobody shares a spot. */
 function fonoSpot(s: GameState, v: Villager): Point | null {
@@ -104,39 +105,50 @@ function fonoSpot(s: GameState, v: Villager): Point | null {
   return [fono.x + Math.cos(angle) * r, fono.y + Math.sin(angle) * r];
 }
 
-/** Where someone on a direct order is: walking out, working at the node, or carrying the load home. */
-function taskPosition(s: GameState, v: Villager, dayFraction: number, home: Point): Point | null {
+/**
+ * Where someone on a direct order is during the working day, `w` from 0 (starting work) to 1 (stopping):
+ * at the building site, or walking out to the node, working there and carrying the load home.
+ */
+function taskPosition(s: GameState, v: Villager, home: Point): ((w: number) => Point) | null {
   const t = v.task;
   if (!t) return null;
   if (t.type === 'build') {
     const site = s.buildings.find((b) => b.id === t.buildingId && !b.done);
-    return site ? slotPoint(site, (v.id % site.h) * site.w + (v.id % site.w)) : null;
+    if (!site) return null;
+    const at = slotPoint(site, (v.id % site.h) * site.w + (v.id % site.w));
+    return () => at;
   }
   const node = s.nodes.find((n) => n.id === t.nodeId);
   if (!node) return null;
   const at: Point = [node.x, node.y];
   const load = loadFrom(node, O.gather[t.kind].carry);
   const { walk, total } = tripTimes(s, v, t.kind, node.x, node.y, load);
-  if (total <= 0) return at;
-  const f = (t.trip + dayFraction / total) % 1;
+  if (total <= 0) return () => at;
   const out = walk / 2 / total;
   const back = 1 - out;
-  if (f < out) return lerp(home, at, f / out);
-  if (f < back) return at;
-  return lerp(at, home, (f - back) / out);
+  // As many trips in the working day as the sim counts in a whole day.
+  return (w) => {
+    const f = (t.trip + w / total) % 1;
+    if (f < out) return lerp(home, at, f / out);
+    if (f < back) return at;
+    return lerp(at, home, (f - back) / out);
+  };
 }
 
-/** Where a villager stands at a fraction (0..1) of the day: walk out, work, walk home, sleep. */
+/** Where a villager stands at a fraction (0..1) of the day: walk out, work, walk home (by way of the fonó on winter evenings), sleep. */
 export function villagerPosition(s: GameState, v: Villager, dayFraction: number, atYard = false): Point {
   const house = homeOf(s, v);
   // The view can move "home" from the middle of the house to its yard.
   const home = atYard ? yardOf(s, v) : house;
-  const ordered = taskPosition(s, v, dayFraction, home);
-  if (ordered) return ordered;
-  const job = workplaceOf(s, v);
-  const work = job[0] === house[0] && job[1] === house[1] ? home : job;
-  if (dayFraction <= AT_WORK) return lerp(home, work, dayFraction / AT_WORK);
-  if (dayFraction < LEAVE_WORK) return work;
+  let workAt = taskPosition(s, v, home);
+  if (!workAt) {
+    const job = workplaceOf(s, v);
+    const work = job[0] === house[0] && job[1] === house[1] ? home : job;
+    workAt = () => work;
+  }
+  if (dayFraction <= AT_WORK) return lerp(home, workAt(0), dayFraction / AT_WORK);
+  if (dayFraction < LEAVE_WORK) return workAt((dayFraction - AT_WORK) / (LEAVE_WORK - AT_WORK));
+  const work = workAt(1);
   const spot = fonoSpot(s, v);
   if (spot) {
     if (dayFraction < AT_FONO) return lerp(work, spot, (dayFraction - LEAVE_WORK) / (AT_FONO - LEAVE_WORK));

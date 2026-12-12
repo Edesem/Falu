@@ -4,7 +4,7 @@ import balance from '../sim/balance.json';
 import { calendarOf } from '../sim/calendar';
 import { distanceToRegion, inRegion } from '../sim/world';
 import { createFullVillage } from '../sim/state';
-import { DAY_START_HOUR } from './daylight';
+import { fractionAt } from './daylight';
 import { homeOf, workplaceOf, villagerPosition, yardOf, yardPoint } from './positions';
 
 describe('villager positions', () => {
@@ -51,7 +51,7 @@ describe('villager positions', () => {
   });
 
   it('works while the sun is up and is home for the night', () => {
-    const at = (hour: number) => villagerPosition(s, farmer, ((hour - DAY_START_HOUR + 24) % 24) / 24);
+    const at = (hour: number) => villagerPosition(s, farmer, fractionAt(hour, calendarOf(s.day).season));
     expect(at(10)).toEqual(workplaceOf(s, farmer));
     expect(at(16)).toEqual(workplaceOf(s, farmer));
     expect(at(22)).toEqual(homeOf(s, farmer));
@@ -70,6 +70,44 @@ describe('villager positions', () => {
     const seen = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6].map((f) => villagerPosition(g, who, f));
     expect(seen.some((p) => p[0] === at[0] && p[1] === at[1])).toBe(true); // working at the node
     expect(seen[0][0]).toBeGreaterThan(home[0]); // on the way out
+  });
+});
+
+
+describe('villagers on an order keep the working day', () => {
+  function gatherer() {
+    const g = createFullVillage();
+    const who = g.villagers.find((v) => v.age >= 20)!;
+    const home = homeOf(g, who);
+    g.nodes = [{ id: 1, kind: 'tree', x: Math.floor(home[0]) + 6.3, y: Math.floor(home[1]) + 0.7, amount: 100 }];
+    who.job = 'idle';
+    who.task = { type: 'gather', nodeId: 1, kind: 'tree', x: g.nodes[0].x, y: g.nodes[0].y, trip: 0.3, previousJob: 'idle' };
+    return { g, who, home };
+  }
+  const night = (s: ReturnType<typeof createFullVillage>) => [22, 23.5, 2, 6].map((h) => fractionAt(h, calendarOf(s.day).season));
+
+  it('someone gathering on an order is home for the night', () => {
+    const { g, who, home } = gatherer();
+    for (const f of night(g)) expect(villagerPosition(g, who, f)).toEqual(home);
+  });
+
+  it('someone building on an order works at the site by day and is home for the night', () => {
+    const g = createFullVillage();
+    const who = g.villagers.find((v) => v.age >= 20)!;
+    const site = addBuilding(g, 'house', { x: 30, y: 30, rot: 0 }, { done: false });
+    who.task = { type: 'build', buildingId: site.id, previousJob: who.job };
+    expect(pointInObb(villagerPosition(g, who, 0.4), buildingObb(site))).toBe(true);
+    for (const f of night(g)) expect(villagerPosition(g, who, f)).toEqual(homeOf(g, who));
+  });
+
+  it('walks out in the morning and home at dusk without jumping', () => {
+    const { g, who } = gatherer();
+    let last = villagerPosition(g, who, 0);
+    for (let i = 1; i <= 2000; i++) {
+      const p = villagerPosition(g, who, i / 2000);
+      expect(Math.hypot(p[0] - last[0], p[1] - last[1])).toBeLessThan(0.2);
+      last = p;
+    }
   });
 });
 
