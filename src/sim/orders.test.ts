@@ -354,10 +354,10 @@ describe('saving', () => {
 });
 
 describe('tripTimes with float node centres', () => {
-  it('measures the walk from home to the node centre without a half-unit offset', () => {
+  it('measures the walk from the yard to the node centre without a half-unit offset', () => {
     const s = createFullVillage(1);
     const v = s.villagers.find((o) => o.age >= 20)!;
-    const [hx, hy] = homePoint(s, v);
+    const [hx, hy] = yardOf(s, v);
     const near = tripTimes(s, v, 'tree', hx + 3, hy, 1);
     const far = tripTimes(s, v, 'tree', hx + 6, hy, 1);
     // Walk time is proportional to distance: 3 units out is exactly half of 6 units out.
