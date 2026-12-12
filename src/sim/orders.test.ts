@@ -1,6 +1,6 @@
 import balance from './balance.json';
 import { applyCommand } from './commands';
-import { dailyGathering, homePoint, idleVillagers, tripTimes, villageCentre, walkable, walkPerDay, currentSpot, WORK_DAY } from './orders';
+import { dailyGathering, homePoint, yardOf, idleVillagers, tripTimes, villageCentre, walkable, walkPerDay, currentSpot, WORK_DAY } from './orders';
 import { attendsFono } from './fonoAttendance';
 import { deserialize, serialize } from './save';
 import { createFullVillage, type GameState, type Villager } from './state';
@@ -376,7 +376,8 @@ describe('ordering a villager to walk to a point', () => {
     const [tx, ty] = openSpot(s, hx, hy, 4);
     expect(goTo(s, who, tx, ty)).toBeNull();
     expect(who.job).toBe('idle');
-    expect(who.task).toMatchObject({ type: 'go', x: tx, y: ty, fromX: hx, fromY: hy, walked: 0, previousJob: 'farmer' });
+    const [yx, yy] = yardOf(s, who);
+    expect(who.task).toMatchObject({ type: 'go', x: tx, y: ty, fromX: yx, fromY: yy, walked: 0, previousJob: 'farmer' });
   });
 
   it('lets children walk too', () => {
@@ -432,13 +433,13 @@ describe('walk order fixes', () => {
 
   it('re-ordered mid-day, sets out from where they are shown, not where they were at dawn', () => {
     const { s, who } = setup();
-    const [hx, hy] = homePoint(s, who);
+    const [hx, hy] = yardOf(s, who);
     const d = 10;
     const [ax, ay] = openSpot(s, hx, hy, d);
     goTo(s, who, ax, ay);
     expect(goTo(s, who, ...openSpot(s, hx, hy, 5), 0.1)).toBeNull();
     const t = who.task as Extract<Villager['task'], { type: 'go' }>;
-    const f = (0.1 * balance.orders.walkUnitsPerDay) / d;
+    const f = (0.1 * balance.orders.walkUnitsPerDay) / Math.hypot(ax - hx, ay - hy);
     expect(t.fromX).toBeCloseTo(hx + (ax - hx) * f, 6);
     expect(t.fromY).toBeCloseTo(hy + (ay - hy) * f, 6);
   });
@@ -481,9 +482,9 @@ describe('someone sent to a spot, day by day', () => {
     const spot = openSpot(s, home[0], home[1], 6);
     goTo(s, who, ...spot);
     days(s, 1);
-    expect(currentSpot(s, who, 0)).toEqual(home);
+    expect(currentSpot(s, who, 0)).toEqual(yardOf(s, who));
     expect(currentSpot(s, who, WORK_DAY.atWork + 0.01)).toEqual(spot);
-    expect(currentSpot(s, who, WORK_DAY.home + 0.01)).toEqual(home);
+    expect(currentSpot(s, who, WORK_DAY.home + 0.01)).toEqual(yardOf(s, who));
   });
 
   it('heads home after arriving if they get there after the working day', () => {
@@ -491,7 +492,7 @@ describe('someone sent to a spot, day by day', () => {
     const home = homePoint(s, who);
     goTo(s, who, ...openSpot(s, home[0], home[1], 6));
     applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'point', ...xy(openSpot(s, home[0], home[1], 8)), dayFraction: 0.9 } });
-    expect(currentSpot(s, who, 0.99)).not.toEqual(home);
+    expect(currentSpot(s, who, 0.99)).not.toEqual(yardOf(s, who));
   });
 
   it('skips the winter spinning evenings', () => {
@@ -505,6 +506,29 @@ describe('someone sent to a spot, day by day', () => {
 });
 
 const xy = ([x, y]: [number, number]) => ({ x, y });
+
+describe('orders start from the yard, not the middle of the house', () => {
+  it('a walk ordered at dawn sets out from the yard', () => {
+    const { s, who } = setup();
+    const home = homePoint(s, who);
+    const yard = yardOf(s, who);
+    expect(yard).not.toEqual(home);
+    const spot = openSpot(s, home[0], home[1], 6);
+    applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'point', x: spot[0], y: spot[1] } });
+    expect(who.task).toMatchObject({ type: 'go', fromX: yard[0], fromY: yard[1] });
+  });
+
+  it('work ordered while on a walk from home leads from the yard', () => {
+    const { s, who } = setup();
+    const home = homePoint(s, who);
+    const yard = yardOf(s, who);
+    const spot = openSpot(s, home[0], home[1], 6);
+    applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'point', x: spot[0], y: spot[1] } });
+    const tree = addNode(s, who, 'tree', 3, 30);
+    applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'node', id: tree.id } });
+    expect(currentSpot(s, who, 0)).toEqual(yard);
+  });
+});
 
 describe('a moved villager given work', () => {
   it('remembers where they were standing, so they walk to the work from there', () => {

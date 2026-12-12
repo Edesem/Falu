@@ -162,14 +162,14 @@ describe('a villager sent to a point', () => {
     const { applyCommand } = await import('../sim/commands');
     const s = createFullVillage(1);
     const v = s.villagers.find((x) => x.age >= 20)!;
-    const [hx, hy] = homeOf(s, v);
+    const [hx, hy] = yardOf(s, v);
     const d = balance.orders.walkUnitsPerDay * 0.5;
     applyCommand(s, { type: 'orderVillager', villagerId: v.id, target: { type: 'point', x: hx + d, y: hy } });
-    expect(villagerPosition(s, v, 0)).toEqual([hx, hy]);
-    const mid = villagerPosition(s, v, 0.25);
+    expect(villagerPosition(s, v, 0, true)).toEqual([hx, hy]);
+    const mid = villagerPosition(s, v, 0.25, true);
     expect(mid[0]).toBeCloseTo(hx + d / 2, 6);
-    expect(villagerPosition(s, v, 0.5)).toEqual([hx + d, hy]);
-    expect(villagerPosition(s, v, 0.75)).toEqual([hx, hy]);
+    expect(villagerPosition(s, v, 0.5, true)).toEqual([hx + d, hy]);
+    expect(villagerPosition(s, v, 0.75, true)).toEqual([hx, hy]);
   });
 });
 
