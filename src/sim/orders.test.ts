@@ -679,3 +679,35 @@ describe('a moved villager given work', () => {
     expect(who.task && 'lead' in who.task).toBe(false);
   });
 });
+
+describe('orders start from the drawn spot', () => {
+  function setup() {
+    const s = createFullVillage(1);
+    const v = s.villagers.find((x) => x.age >= 20)!;
+    const tree = s.nodes.find((n) => n.kind === 'tree' && !isStump(n))!;
+    return { s, v, tree };
+  }
+  const order = (s: GameState, v: Villager, id: number, from?: [number, number]) =>
+    applyCommand(s, { type: 'orderVillager', villagerId: v.id, target: { type: 'node', id, dayFraction: 0.3, from } });
+
+  it('keeps a valid drawn spot as the lead', () => {
+    const { s, v, tree } = setup();
+    expect(order(s, v, tree.id, [10, 12])).toBeNull();
+    expect(v.task && 'lead' in v.task ? v.task.lead : undefined).toMatchObject({ x: 10, y: 12, at: 0.3 });
+  });
+
+  it('ignores NaN, negative and off-map spots', () => {
+    for (const bad of [[NaN, 1], [-1, 5], [1e9, 5]] as [number, number][]) {
+      const { s, v, tree } = setup();
+      expect(order(s, v, tree.id, bad)).toBeNull();
+      expect(v.task && 'lead' in v.task ? v.task.lead : undefined).toBeUndefined();
+    }
+  });
+
+  it('prefers the walk already under way over the drawn spot', () => {
+    const { s, v, tree } = setup();
+    v.task = { type: 'go', x: 20, y: 20, fromX: 20, fromY: 20, walked: 1, previousJob: 'idle' };
+    expect(order(s, v, tree.id, [10, 12])).toBeNull();
+    expect(v.task && 'lead' in v.task ? v.task.lead : undefined).toMatchObject({ x: 20, y: 20 });
+  });
+});
