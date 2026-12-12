@@ -49,10 +49,41 @@ export function yardPoint(b: Pick<Building, 'x' | 'y' | 'rot'>): [number, number
   return [b.x + lx * c - ly * s, b.y + lx * s + ly * c];
 }
 
-/** Where a villager "at home" stands: the yard of their family's house, or the village centre if they have none. */
+/** A stable pseudo-random number in [0, 1) from a villager id and a salt, so the scatter needs no saved state. */
+function hash01(id: number, salt: number): number {
+  let h = Math.imul(id + 1, 0x9e3779b1) ^ Math.imul(salt + 1, 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
+  h = Math.imul(h ^ (h >>> 12), 0x297a2d39);
+  return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
+}
+
+/** How far from the yard (or the village centre) a villager "at home" may stand, and how many spots are tried. */
+const SCATTER_RADIUS = 2.6;
+const SCATTER_TRIES = 12;
+
+/**
+ * Where a villager "at home" stands: somewhere of their own near their family's house (or the village centre if they
+ * have none), off the house, lake and clay, so the village is scattered rather than bunched. Derived from the villager's id and
+ * static terrain only, so it is the same on every run, does not move as the village changes, and is not saved.
+ */
 export function yardOf(s: GameState, v: Villager): [number, number] {
   const house = s.buildings.find((b) => b.kind === 'house' && b.familyId === v.familyId);
-  return house ? yardPoint(house) : villageCentre(s);
+  const { map } = s;
+  // Houseless families use the middle of the clearing (or map), not villageCentre, which moves as houses are built.
+  const still: [number, number] = map.clearing ? [map.clearing.x + map.clearing.w / 2, map.clearing.y + map.clearing.h / 2] : [map.width / 2, map.height / 2];
+  const [cx, cy] = house ? yardPoint(house) : still;
+  // Only things that never move are checked (map edge, lake, clay, the family's own house), so the spot does not
+  // jump when something is built, a path drawn or a tree felled: walks are measured from it.
+  const free = (x: number, y: number) =>
+    x >= 0 && y >= 0 && x <= map.width && y <= map.height && !inRegion(map, 'pond', x, y) && !inRegion(map, 'clay', x, y) && !(house && pointInObb([x, y], house));
+  for (let i = 0; i < SCATTER_TRIES; i++) {
+    const a = hash01(v.id, 2 * i) * Math.PI * 2;
+    const r = (0.5 + 0.5 * hash01(v.id, 2 * i + 1)) * SCATTER_RADIUS;
+    const x = cx + Math.cos(a) * r;
+    const y = cy + Math.sin(a) * r;
+    if (free(x, y)) return [x, y];
+  }
+  return [cx, cy];
 }
 
 /** Working-age villagers with neither a job nor an order. */
@@ -82,7 +113,7 @@ export function walkUnitsPerDay(s: GameState, day = s.day): number {
 
 /** The fraction of a day a round trip to a node takes: walking there and back, and gathering a load. */
 export function tripTimes(s: GameState, v: Villager, kind: NodeKind, x: number, y: number, load: number) {
-  const [hx, hy] = homePoint(s, v);
+  const [hx, hy] = yardOf(s, v);
   const distance = Math.hypot(x - hx, y - hy);
   const season = winterFactor(s);
   const rate = O.gather[kind].perDay * speed(s, v, O.skill[kind] as keyof typeof JOB_SPECS) * season;
