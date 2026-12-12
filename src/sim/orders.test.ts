@@ -445,6 +445,48 @@ describe('walk order fixes', () => {
   const goTo = (s: GameState, who: Villager, x: number, y: number, dayFraction?: number) =>
     applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'point', x, y, dayFraction } });
 
+  it('moved mid-day while working, sets out from where they are drawn, not from the house', () => {
+    const { s, who } = setup();
+    const [hx, hy] = homePoint(s, who);
+    const [fx, fy] = openSpot(s, hx, hy, 6);
+    const [tx, ty] = openSpot(s, hx, hy, 9);
+    expect(
+      applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'point', x: tx, y: ty, dayFraction: 0.3, from: [fx, fy] } }),
+    ).toBeNull();
+    const t = who.task as Extract<Villager['task'], { type: 'go' }>;
+    expect([t.fromX, t.fromY]).toEqual([fx, fy]);
+  });
+
+  it('ignores a drawn position that is not a finite number', () => {
+    const { s, who } = setup();
+    const [hx, hy] = homePoint(s, who);
+    const [tx, ty] = openSpot(s, hx, hy, 9);
+    applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'point', x: tx, y: ty, dayFraction: 0.3, from: [NaN, 1] } });
+    const t = who.task as Extract<Villager['task'], { type: 'go' }>;
+    expect([t.fromX, t.fromY]).toEqual([hx, hy]);
+  });
+
+  it('keeps the walk it is on when a drawn position is also given', () => {
+    const { s, who } = setup();
+    const [hx, hy] = homePoint(s, who);
+    const [ax, ay] = openSpot(s, hx, hy, 10);
+    goTo(s, who, ax, ay);
+    const [bx, by] = openSpot(s, hx, hy, 5);
+    const expected = currentSpot(s, who, 0.1);
+    applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'point', x: bx, y: by, dayFraction: 0.1, from: [hx + 1, hy + 1] } });
+    const t = who.task as Extract<Villager['task'], { type: 'go' }>;
+    expect([t.fromX, t.fromY]).toEqual(expected);
+  });
+
+  it('ignores a drawn position outside the map', () => {
+    const { s, who } = setup();
+    const [hx, hy] = homePoint(s, who);
+    const [tx, ty] = openSpot(s, hx, hy, 9);
+    applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'point', x: tx, y: ty, dayFraction: 0.3, from: [1e9, 1e9] } });
+    const t = who.task as Extract<Villager['task'], { type: 'go' }>;
+    expect([t.fromX, t.fromY]).toEqual([hx, hy]);
+  });
+
   it('re-ordered mid-day, sets out from where they are shown, not where they were at dawn', () => {
     const { s, who } = setup();
     const [hx, hy] = homePoint(s, who);

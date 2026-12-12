@@ -777,7 +777,9 @@ export function VillageView() {
       if (!target) {
         const at = pointUnder(e);
         if (!at) return false;
-        target = { type: 'point', x: at[0], y: at[1], dayFraction: store.dayFraction };
+        const who = store.state.villagers.find((v) => v.id === selection.id);
+        const from = who ? villagerPosition(store.state, who, store.dayFraction, true) : undefined;
+        target = { type: 'point', x: at[0], y: at[1], dayFraction: store.dayFraction, from };
       }
       notify(store.dispatch({ type: 'orderVillager', villagerId: selection.id, target }));
       return true;
