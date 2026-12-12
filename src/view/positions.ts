@@ -108,12 +108,15 @@ function taskPosition(s: GameState, v: Villager, dayFraction: number, home: Poin
   const load = loadFrom(node, O.gather[t.kind].carry);
   const { walk, total } = tripTimes(s, v, t.kind, node.x, node.y, load);
   if (total <= 0) return at;
+  // Loads go out from and back to the villager's own spawn spot (their yard spot), not the house, matching tripTimes.
+  // `home` is deliberately not used for this leg.
+  const spawn = yardOf(s, v);
   const f = (t.trip + dayFraction / total) % 1;
   const out = walk / 2 / total;
   const back = 1 - out;
-  if (f < out) return lerp(home, at, f / out);
+  if (f < out) return lerp(spawn, at, f / out);
   if (f < back) return at;
-  return lerp(at, home, (f - back) / out);
+  return lerp(at, spawn, (f - back) / out);
 }
 
 /**
