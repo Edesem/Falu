@@ -506,10 +506,23 @@ describe('someone sent to a spot, day by day', () => {
     const { s, who } = setup();
     const home = homePoint(s, who);
     const far = (balance.orders.dailyTripMax + 0.1) * balance.orders.walkUnitsPerDay;
-    const spot: [number, number] = [Math.min(s.map.width - 1, home[0] + far), home[1]];
+    const dir = home[0] > s.map.width / 2 ? -1 : 1;
+    const spot: [number, number] = [home[0] + dir * far, home[1]];
+    expect(far).toBeGreaterThan(balance.orders.dailyTripMax * balance.orders.walkUnitsPerDay);
     const t = { type: 'go' as const, x: spot[0], y: spot[1], fromX: home[0], fromY: home[1], walked: 1, previousJob: 'idle' as const };
     who.task = t;
     expect(walkerSpot(s, t, home, 0)).toEqual(spot);
+    expect(walkerSpot(s, t, home, 0.99)).toEqual(spot);
+  });
+
+  it('camps on arrival the first day, with no jump the next morning', () => {
+    const { s, who } = setup();
+    const home = homePoint(s, who);
+    const far = (balance.orders.dailyTripMax + 0.1) * balance.orders.walkUnitsPerDay;
+    const dir = home[0] > s.map.width / 2 ? -1 : 1;
+    const spot: [number, number] = [home[0] + dir * far, home[1]];
+    const t = { type: 'go' as const, x: spot[0], y: spot[1], fromX: home[0], fromY: home[1], walked: 0.5, previousJob: 'idle' as const };
+    who.task = t;
     expect(walkerSpot(s, t, home, 0.99)).toEqual(spot);
   });
 
