@@ -5,7 +5,7 @@ import { attendsFono } from '../sim/fonoAttendance';
 import { JOB_SPECS } from '../sim/jobs';
 import { bankPoint } from '../sim/world';
 import { loadFrom } from '../sim/nodes';
-import { homePoint, tripTimes, villageCentre, walkerSpot, WORK_DAY } from '../sim/orders';
+import { homePoint, tripTimes, villageCentre, walkerSpot, walkUnitsPerDay, WORK_DAY } from '../sim/orders';
 import type { GameState, Villager } from '../sim/state';
 import { fonoOpen } from './fonoLight';
 
@@ -134,7 +134,7 @@ function fromLead(s: GameState, v: Villager, dayFraction: number, route: Point):
   if (!lead) return route;
   const elapsed = s.day - lead.day + dayFraction - lead.at;
   if (elapsed < 0) return [lead.x, lead.y];
-  const days = Math.hypot(route[0] - lead.x, route[1] - lead.y) / O.walkUnitsPerDay;
+  const days = Math.hypot(route[0] - lead.x, route[1] - lead.y) / walkUnitsPerDay(s);
   if (elapsed >= days) return route;
   return lerp([lead.x, lead.y], route, elapsed / days);
 }
