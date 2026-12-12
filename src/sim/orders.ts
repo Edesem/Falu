@@ -137,8 +137,12 @@ const lerp2 = (a: [number, number], b: [number, number], f: number): [number, nu
 export function walkerSpot(s: GameState, t: Walk, home: [number, number], dayFraction: number): [number, number] {
   const spot: [number, number] = [t.x, t.y];
   const { atWork, leaveWork, home: atHome } = WORK_DAY;
-  const goHome = (from: number) =>
-    dayFraction < from ? spot : dayFraction < from + (atHome - leaveWork) ? lerp2(spot, home, (dayFraction - from) / (atHome - leaveWork)) : home;
+  // The walk home takes `atHome - leaveWork` of a day, but never runs past the end of the day: someone who arrives
+  // late hurries so they are home by midnight rather than still walking when the next day starts.
+  const goHome = (from: number) => {
+    const end = Math.min(from + (atHome - leaveWork), 1);
+    return dayFraction < from ? spot : dayFraction < end ? lerp2(spot, home, (dayFraction - from) / (end - from)) : home;
+  };
   if (t.walked >= 1) {
     if (dayFraction < atWork) return lerp2(home, spot, dayFraction / atWork);
     return goHome(leaveWork);
