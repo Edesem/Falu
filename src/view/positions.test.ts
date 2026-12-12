@@ -1,3 +1,4 @@
+import { walkable } from '../sim/orders';
 import { pointInObb } from '../sim/geom';
 import { addBuilding, buildingObb } from '../sim/building';
 import balance from '../sim/balance.json';
@@ -164,7 +165,6 @@ describe('a villager sent to a point', () => {
     const v = s.villagers.find((x) => x.age >= 20)!;
     const [hx, hy] = homeOf(s, v);
     const d = balance.orders.walkUnitsPerDay * 0.15;
-    const { walkable } = await import('../sim/orders');
     const dir = [1, -1].map((k) => [hx + k * d, hy] as const).find(([x, y]) => walkable(s, x, y));
     expect(dir).toBeDefined();
     const [sx, sy] = dir!;

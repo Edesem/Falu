@@ -152,7 +152,9 @@ export function walkerSpot(s: GameState, t: Walk, home: [number, number], dayFra
   const arrives = (1 - t.walked) / walkPerDay(s, t);
   if (dayFraction < arrives) return lerp2([t.fromX, t.fromY], spot, walkProgress(s, t, dayFraction));
   if (campsAt(home, spot)) return spot;
-  return goHome(Math.max(leaveWork, arrives), Math.max(atHome - leaveWork, tripDays(s, home, spot)));
+  // Arriving late (a long first walk, or winter) must not leave them mid-way home at midnight, or they would jump at dawn.
+  const from = Math.max(arrives, Math.min(Math.max(leaveWork, arrives), 0.95));
+  return goHome(from, Math.max(Math.min(Math.max(atHome - leaveWork, tripDays(s, home, spot)), 1 - from), 1e-6));
 }
 
 /** Where someone on a walk order is at a fraction of the day, or where they would set out from. */
