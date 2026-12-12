@@ -410,7 +410,7 @@ describe('ordering a villager to walk to a point', () => {
 
   it('goes home at night when re-ordered to the spot they already stand on', () => {
     const { s, who } = setup();
-    const [hx, hy] = homePoint(s, who);
+    const [hx, hy] = yardOf(s, who);
     const [tx, ty] = openSpot(s, hx, hy, 4);
     goTo(s, who, tx, ty);
     days(s, 1);
