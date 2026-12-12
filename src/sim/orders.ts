@@ -8,7 +8,7 @@ import { fullName } from './names';
 import { noteBuilt } from './unlocks';
 import { pointInObb } from './geom';
 import type { Building } from './map';
-import { inRegion, isOpenGround } from './world';
+import { inRegion } from './world';
 import { addLog, ageGroupOf, familyOf, type GameState, type Resources, type Task, type Villager } from './state';
 
 const O = balance.orders;
@@ -60,18 +60,23 @@ const SCATTER_TRIES = 12;
 
 /**
  * Where a villager "at home" stands: somewhere of their own near their family's house (or the village centre if they
- * have none), on open ground, so the village is scattered rather than bunched. Derived from the villager's id, so it
- * is the same on every run and is not saved.
+ * have none), off the house, lake and clay, so the village is scattered rather than bunched. Derived from the villager's id and
+ * static terrain only, so it is the same on every run, does not move as the village changes, and is not saved.
  */
 export function yardOf(s: GameState, v: Villager): [number, number] {
   const house = s.buildings.find((b) => b.kind === 'house' && b.familyId === v.familyId);
   const [cx, cy] = house ? yardPoint(house) : villageCentre(s);
+  const { map } = s;
+  // Only things that never move are checked (map edge, lake, clay, the family's own house), so the spot does not
+  // jump when something is built, a path drawn or a tree felled: walks are measured from it.
+  const free = (x: number, y: number) =>
+    x >= 0 && y >= 0 && x <= map.width && y <= map.height && !inRegion(map, 'pond', x, y) && !inRegion(map, 'clay', x, y) && !(house && pointInObb([x, y], house));
   for (let i = 0; i < SCATTER_TRIES; i++) {
     const a = hash01(v.id, 2 * i) * Math.PI * 2;
     const r = (0.5 + 0.5 * hash01(v.id, 2 * i + 1)) * SCATTER_RADIUS;
     const x = cx + Math.cos(a) * r;
     const y = cy + Math.sin(a) * r;
-    if (isOpenGround(s, x, y)) return [x, y];
+    if (free(x, y)) return [x, y];
   }
   return [cx, cy];
 }
