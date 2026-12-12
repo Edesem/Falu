@@ -1,6 +1,6 @@
 import balance from './balance.json';
 import { applyCommand } from './commands';
-import { dailyGathering, homePoint, yardOf, idleVillagers, tripTimes, villageCentre, walkable, walkPerDay, walkerSpot, currentSpot, WORK_DAY } from './orders';
+import { dailyGathering, dropOffPoint, homePoint, yardOf, yardPoint, idleVillagers, tripTimes, villageCentre, walkable, walkPerDay, walkerSpot, currentSpot, WORK_DAY } from './orders';
 import { attendsFono } from './fonoAttendance';
 import { deserialize, serialize } from './save';
 import { createFullVillage, type GameState, type Villager } from './state';
@@ -354,14 +354,25 @@ describe('saving', () => {
 });
 
 describe('tripTimes with float node centres', () => {
-  it('measures the walk from the yard to the node centre without a half-unit offset', () => {
+  it('measures the walk from the house door to the node centre without a half-unit offset', () => {
     const s = createFullVillage(1);
     const v = s.villagers.find((o) => o.age >= 20)!;
-    const [hx, hy] = yardOf(s, v);
+    const [hx, hy] = dropOffPoint(s, v);
     const near = tripTimes(s, v, 'tree', hx + 3, hy, 1);
     const far = tripTimes(s, v, 'tree', hx + 6, hy, 1);
     // Walk time is proportional to distance: 3 units out is exactly half of 6 units out.
     expect(far.walk).toBeCloseTo(near.walk * 2, 9);
+  });
+});
+
+describe('dropOffPoint', () => {
+  it("is the door of the villager's own family house, and the yard spot if the family has no house", () => {
+    const s = createFullVillage(1);
+    const v = s.villagers.find((o) => o.age >= 20)!;
+    const house = s.buildings.find((b) => b.kind === 'house' && b.familyId === v.familyId)!;
+    expect(dropOffPoint(s, v)).toEqual(yardPoint(house));
+    s.buildings = s.buildings.filter((b) => b !== house);
+    expect(dropOffPoint(s, v)).toEqual(yardOf(s, v));
   });
 });
 

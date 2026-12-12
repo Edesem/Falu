@@ -5,7 +5,7 @@ import { attendsFono } from '../sim/fonoAttendance';
 import { JOB_SPECS } from '../sim/jobs';
 import { bankPoint } from '../sim/world';
 import { loadFrom } from '../sim/nodes';
-import { homePoint, tripTimes, yardOf, yardPoint, villageCentre, walkerSpot, walkUnitsPerDay, WORK_DAY } from '../sim/orders';
+import { dropOffPoint, homePoint, tripTimes, yardOf, yardPoint, villageCentre, walkerSpot, walkUnitsPerDay, WORK_DAY } from '../sim/orders';
 import type { GameState, Villager } from '../sim/state';
 import { fonoOpen } from './fonoLight';
 
@@ -108,15 +108,15 @@ function taskPosition(s: GameState, v: Villager, dayFraction: number, home: Poin
   const load = loadFrom(node, O.gather[t.kind].carry);
   const { walk, total } = tripTimes(s, v, t.kind, node.x, node.y, load);
   if (total <= 0) return at;
-  // Loads go out from and back to the villager's own spawn spot (their yard spot), not the house, matching tripTimes.
+  // Loads are carried back to the house the villager belongs to (not their scattered spawn spot), matching tripTimes.
   // `home` is deliberately not used for this leg.
-  const spawn = yardOf(s, v);
+  const dropOff = dropOffPoint(s, v);
   const f = (t.trip + dayFraction / total) % 1;
   const out = walk / 2 / total;
   const back = 1 - out;
-  if (f < out) return lerp(spawn, at, f / out);
+  if (f < out) return lerp(dropOff, at, f / out);
   if (f < back) return at;
-  return lerp(at, spawn, (f - back) / out);
+  return lerp(at, dropOff, (f - back) / out);
 }
 
 /**

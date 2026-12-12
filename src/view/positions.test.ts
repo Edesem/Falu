@@ -6,6 +6,7 @@ import { calendarOf } from '../sim/calendar';
 import { distanceToRegion, inRegion } from '../sim/world';
 import { createFullVillage } from '../sim/state';
 import { DAY_START_HOUR } from './daylight';
+import { dropOffPoint } from '../sim/orders';
 import { homeOf, workplaceOf, villagerPosition, yardOf, yardPoint } from './positions';
 
 describe('villager positions', () => {
@@ -67,7 +68,7 @@ describe('villager positions', () => {
     who.job = 'idle';
     who.task = { type: 'gather', nodeId: 1, kind: 'tree', x: g.nodes[0].x, y: g.nodes[0].y, trip: 0, previousJob: 'idle' };
     const at = [g.nodes[0].x, g.nodes[0].y];
-    const spawn = yardOf(g, who);
+    const spawn = dropOffPoint(g, who);
     expect(villagerPosition(g, who, 0)).toEqual(spawn);
     const seen = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6].map((f) => villagerPosition(g, who, f));
     expect(seen.some((p) => p[0] === at[0] && p[1] === at[1])).toBe(true); // working at the node
@@ -192,24 +193,21 @@ describe('standing places in a turned building', () => {
     expect(yardOf(s, who)).toEqual(before);
   });
 
-  it("a gatherer carries the load back to their own spawn spot (their yard spot), not to the house", () => {
+  it("a gatherer carries each load back to the door of the house they belong to, not to their scattered spawn spot", () => {
     const g = createFullVillage();
     const who = g.villagers.find((v) => v.age >= 20)!;
+    const house = g.buildings.find((b) => b.kind === 'house' && b.familyId === who.familyId)!;
+    const door = yardPoint(house);
     const spawn = yardOf(g, who);
-    const house = homeOf(g, who);
-    g.nodes = [{ id: 1, kind: 'tree', x: Math.floor(house[0]) + 6.3, y: Math.floor(house[1]) + 0.7, amount: 100 }];
+    g.nodes = [{ id: 1, kind: 'tree', x: Math.floor(house.x) + 6.3, y: Math.floor(house.y) + 0.7, amount: 100 }];
     who.job = 'idle';
-    who.task = { type: 'gather', nodeId: 1, kind: 'tree', x: g.nodes[0].x, y: g.nodes[0].y, trip: 0, previousJob: 'idle' };
-    const apart = Math.hypot(spawn[0] - house[0], spawn[1] - house[1]);
-    expect(apart).toBeGreaterThan(0.5);
     const task = { type: 'gather' as const, nodeId: 1, kind: 'tree' as const, x: g.nodes[0].x, y: g.nodes[0].y, previousJob: 'idle' as const };
+    expect(Math.hypot(spawn[0] - door[0], spawn[1] - door[1])).toBeGreaterThan(0.3); // spawn and the house are apart
     for (const atYard of [false, true]) {
-      who.task = { ...task, trip: 0 };
-      expect(villagerPosition(g, who, 0, atYard)).toEqual(spawn);
-      who.task = { ...task, trip: 0.9999999 };
+      who.task = { ...task, trip: 0.9999999 }; // the end of a trip: the load arrives
       const end = villagerPosition(g, who, 0, atYard);
-      expect(Math.hypot(end[0] - spawn[0], end[1] - spawn[1])).toBeLessThan(0.01);
-      expect(Math.hypot(end[0] - house[0], end[1] - house[1])).toBeGreaterThan(0.4);
+      expect(Math.hypot(end[0] - door[0], end[1] - door[1])).toBeLessThan(0.01);
+      expect(Math.hypot(end[0] - spawn[0], end[1] - spawn[1])).toBeGreaterThan(0.3);
     }
   });
 
