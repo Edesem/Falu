@@ -4,12 +4,13 @@ import { addBuilding } from '../sim/building';
 import balance from '../sim/balance.json';
 import { createFullVillage, type GameState } from '../sim/state';
 import { fonoGlass, buildingModel } from './buildings';
-import { daylight, timeOfDay } from './daylight';
+import { daylight, fractionAt, timeOfDay, WORK_ENDS } from './daylight';
 import { fonoGlow } from './fonoLight';
 import { homeOf, villagerPosition, workplaceOf } from './positions';
 
 const WINTER = 3 * balance.daysPerSeason;
-const EVENING = 0.55;
+const EVENING = fractionAt(21, 'winter');
+const SMALL_HOURS = fractionAt(2, 'winter');
 
 function winterVillage(warm = true) {
   const s = createFullVillage();
@@ -28,16 +29,30 @@ describe('villagers at the fonó on winter evenings', () => {
     const { s, fono } = winterVillage();
     const v = grownUp(s);
     expect(dist(villagerPosition(s, v, EVENING), [fono.x, fono.y])).toBeLessThan(2);
-    expect(dist(villagerPosition(s, v, 0.95), [fono.x, fono.y])).toBeGreaterThan(2);
-    expect(villagerPosition(s, v, 0.95)).toEqual(homeOf(s, v));
+    expect(dist(villagerPosition(s, v, SMALL_HOURS), [fono.x, fono.y])).toBeGreaterThan(2);
+    expect(villagerPosition(s, v, SMALL_HOURS)).toEqual(homeOf(s, v));
   });
 
   it('they walk there rather than appear: part-way between home and the fonó', () => {
     const { s, fono } = winterVillage();
     const v = grownUp(s);
-    const walking = villagerPosition(s, v, 0.43);
+    const walking = villagerPosition(s, v, WORK_ENDS + 0.04);
     expect(dist(walking, [fono.x, fono.y])).toBeLessThan(dist(homeOf(s, v), [fono.x, fono.y]));
     expect(dist(walking, homeOf(s, v))).toBeGreaterThan(0.05);
+  });
+
+  it('they walk home at a walking pace, not in a dash', () => {
+    const { s, fono } = winterVillage();
+    const v = grownUp(s);
+    const spot = villagerPosition(s, v, EVENING);
+    let walking = 0;
+    for (let i = 0; i <= 1000; i++) {
+      const p = villagerPosition(s, v, EVENING + ((1 - EVENING) * i) / 1000);
+      if (dist(p, spot) > 1e-6 && dist(p, homeOf(s, v)) > 1e-6) walking++;
+    }
+    expect(dist(spot, [fono.x, fono.y])).toBeLessThan(2);
+    // At least 3% of the day on the way home (about 2 seconds at normal speed).
+    expect(walking / 1000).toBeGreaterThan(0.03 / (1 - EVENING));
   });
 
   it('nobody goes in summer, or when the fonó is cold', () => {
