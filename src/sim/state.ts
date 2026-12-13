@@ -114,10 +114,17 @@ export type Task =
       /** Where the node stood, to look for the next one from when it runs out. */
       x: number;
       y: number;
-      /** How far through the current round trip they are (0..1). */
-      trip: number;
+      /** Which part of the round trip they are on: walking out to the node, working it, or carrying a load home. */
+      leg: 'out' | 'work' | 'back';
+      /** How far along the walk they are (0..1) while on the way out or back. */
+      legT: number;
+      /** Where the walk out starts when that is not their door: where they were when ordered, or the node they have just left. */
+      from?: { x: number; y: number };
+      /** Where they were when the working day ended, from where the view walks them home for the night. Cleared at dawn. */
+      dusk?: { x: number; y: number };
+      /** Set when they are carrying their last load home: why they stop once it is delivered. */
+      ending?: string;
       previousJob: Job;
-      lead?: Lead;
     }
   | { type: 'build'; buildingId: number; previousJob: Job; lead?: Lead }
   | {
@@ -140,6 +147,8 @@ export interface Villager {
   job: Job;
   /** A direct order from the player, if any. */
   task?: Task;
+  /** What they are holding from gathering: it goes into the village's stores when they reach the house. */
+  carrying?: { resource: Resource; amount: number };
   /** Where they stood when a walk order ended, so they walk back to their routine from there instead of jumping. */
   lead?: Lead;
   skills: Partial<Record<WorkJob, number>>;
@@ -162,6 +171,8 @@ export interface GameState {
   /** A generated spot blending two neighbouring regions; never a real village. */
   location: string;
   day: number;
+  /** How far through today (0..1) the villagers' work has been played out. Live gathering runs up to here; a new day starts it at 0. */
+  dayClock: number;
   resources: Resources;
   families: Family[];
   villagers: Villager[];
@@ -245,6 +256,7 @@ export function createInitialState(
     villageName,
     location: villageLocation(seed),
     day: 0,
+    dayClock: 0,
     resources: { ...setup.resources },
     families: [],
     villagers: [],

@@ -3,7 +3,8 @@ import { calendarOf } from './calendar';
 import { storageCap } from './building';
 import { buildSpeedFor } from './cultures';
 import { JOB_SPECS, canWork, hasRoomFor as jobHasRoom } from './jobs';
-import { NODE_YIELD, bearsBerries, gatherable, harvestNode, isSapling, isStump, loadFrom, type GameNode, type NodeKind } from './nodes';
+import { NODE_YIELD, bearsBerries, gatherable, isSapling, isStump, takeFromNode, type GameNode, type NodeKind } from './nodes';
+import { fonoOpen } from './fonoAttendance';
 import { fullName } from './names';
 import { noteBuilt } from './unlocks';
 import { pointInObb } from './geom';
@@ -120,14 +121,32 @@ export function walkUnitsPerDay(s: GameState, day = s.day): number {
   return O.walkUnitsPerDay * winterFactor(s, day);
 }
 
-/** The fraction of a day a round trip to a node takes: walking there and back, and gathering a load. */
-export function tripTimes(s: GameState, v: Villager, kind: NodeKind, x: number, y: number, load: number) {
+/**
+ * Real seconds, at normal speed, that a whole day fraction of daylight lasts (the night is fast-forwarded and nobody
+ * works in it). Villagers' work is played in these seconds: a unit gathered is `secondsPerUnit` of them.
+ */
+export const DAYLIGHT_SECONDS_PER_DAY = (balance.secondsPerDay - balance.nightSeconds) / balance.nightStartsAt;
+
+/** The day fraction at which the night's fast-forward starts: later on a winter evening with the fonó open. */
+export function nightStartOf(s: GameState): number {
+  return fonoOpen(s) ? balance.nightStartsAtFono : balance.nightStartsAt;
+}
+
+/** Units walked in a real second at normal speed, at the pace of the season on `day`: the same pace as a move order. */
+export function walkUnitsPerSecond(s: GameState, day = s.day): number {
+  return walkUnitsPerDay(s, day) / DAYLIGHT_SECONDS_PER_DAY;
+}
+
+/** Units gathered per real second at normal speed: faster with skill, slower in winter. */
+export function gatherRate(s: GameState, v: Villager, kind: NodeKind): number {
+  return (speed(s, v, O.skill[kind] as keyof typeof JOB_SPECS) * winterFactor(s)) / O.gather[kind].secondsPerUnit;
+}
+
+/** Real seconds a round trip to a node takes at normal speed: walking there and back, and gathering `load`. */
+export function tripSeconds(s: GameState, v: Villager, kind: NodeKind, x: number, y: number, load: number) {
   const [hx, hy] = dropOffPoint(s, v);
-  const distance = Math.hypot(x - hx, y - hy);
-  const season = winterFactor(s);
-  const rate = (GATHER_ROUTE_SECONDS / O.gather[kind].secondsPerUnit) * speed(s, v, O.skill[kind] as keyof typeof JOB_SPECS) * season;
-  const walk = (2 * distance) / walkUnitsPerDay(s);
-  const work = load / rate;
+  const walk = (2 * Math.hypot(x - hx, y - hy)) / walkUnitsPerSecond(s);
+  const work = load / gatherRate(s, v, kind);
   return { walk, work, total: walk + work };
 }
 
@@ -150,7 +169,7 @@ export function orderVillager(s: GameState, villagerId: number, target: OrderTar
   const at = Math.max(0, Math.min(1, target.dayFraction ?? 0));
   const drawn = validFrom(s, target.from);
   // Walking from where they are drawn (like a move order) keeps the pace the same; otherwise the view would race them to the route.
-  const lead = v.task?.type === 'go' || (!v.task && leadActive(s, v, at)) ? { ...xy(currentSpot(s, v, at)), day: s.day, at } : drawn ? { ...xy(drawn), day: s.day, at } : undefined;
+  const lead = v.task?.type === 'go' || v.task?.type === 'gather' || (!v.task && leadActive(s, v, at)) ? { ...xy(currentSpot(s, v, at)), day: s.day, at } : drawn ? { ...xy(drawn), day: s.day, at } : undefined;
   if (target.type === 'node') {
     const n = nodeOf(s, target.id);
     if (!n) return 'Nothing like that to work';
@@ -159,7 +178,9 @@ export function orderVillager(s: GameState, villagerId: number, target: OrderTar
     if (n.amount <= 0) return `That ${NAME[n.kind]} is empty`;
     if (isSapling(s, n)) return 'That sapling is too young to cut';
     if (!gatherable(s, n)) return `There are no berries in ${calendarOf(s.day).season}`;
-    v.task = { type: 'gather', nodeId: n.id, kind: n.kind, x: n.x, y: n.y, trip: 0, previousJob };
+    // What they hold of another resource goes in the stores first; the same resource they keep filling.
+    if (v.carrying && v.carrying.resource !== NODE_YIELD[n.kind]) deposit(s, v);
+    v.task = { type: 'gather', nodeId: n.id, kind: n.kind, x: n.x, y: n.y, leg: 'out', legT: 0, previousJob };
   } else {
     const b = s.buildings.find((x) => x.id === target.id);
     if (!b) return 'Nothing like that to work';
@@ -167,7 +188,10 @@ export function orderVillager(s: GameState, villagerId: number, target: OrderTar
     if (ageGroupOf(v) === 'child') return "Children can't build";
     v.task = { type: 'build', buildingId: b.id, previousJob };
   }
-  if (lead) v.task.lead = lead;
+  if (lead) {
+    if (v.task.type === 'gather') v.task.from = { x: lead.x, y: lead.y };
+    else v.task.lead = lead;
+  }
   v.lead = undefined;
   v.job = 'idle';
   return null;
@@ -192,14 +216,6 @@ export function walkProgress(s: GameState, t: Walk, dayFraction: number): number
  * the sim may not import from the view). `walkerSpot` stretches the walks for far spots.
  */
 export const WORK_DAY = { atWork: 0.05, leaveWork: 0.72, home: 0.85 } as const;
-
-/**
- * Real seconds, at normal speed, that one unit of route time lasts. A gatherer's whole round trip is played inside the working
- * window (`WORK_DAY`), which the daylight clock spreads over this many seconds; `balance.orders.gather.*.secondsPerUnit`
- * is how many of them one resource takes, so a 10-unit load is 10 seconds of work with the default of 1.
- */
-export const GATHER_ROUTE_SECONDS =
-  ((WORK_DAY.leaveWork - WORK_DAY.atWork) / balance.nightStartsAt) * (balance.secondsPerDay - balance.nightSeconds);
 
 const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
 
@@ -269,6 +285,7 @@ function leadActive(s: GameState, v: Villager, dayFraction: number): boolean {
 export function currentSpot(s: GameState, v: Villager, dayFraction = 0): [number, number] {
   const t = v.task;
   if (t?.type === 'go') return walkerSpot(s, t, yardOf(s, v), dayFraction, homePoint(s, v));
+  if (t?.type === 'gather') return t.dusk ? [t.dusk.x, t.dusk.y] : gatherSpot(s, v, t);
   const home = yardOf(s, v);
   const l = v.lead;
   if (!t && l) {
@@ -310,13 +327,13 @@ export function endTask(s: GameState, v: Villager, dayFraction = 0): void {
   const task = v.task;
   if (!task) return;
   // A walk that ends mid-day leaves them standing where they are; the view walks them back from there.
-  if (task.type === 'go') v.lead = { ...xy(currentSpot(s, v, clamp01(dayFraction))), day: s.day, at: clamp01(dayFraction) };
+  if (task.type === 'go' || task.type === 'gather') v.lead = { ...xy(currentSpot(s, v, clamp01(dayFraction))), day: s.day, at: clamp01(dayFraction) };
   v.task = undefined;
   if (v.job === 'idle' && task.previousJob !== 'idle' && jobHasRoom(s, task.previousJob)) v.job = task.previousJob;
 }
 
 function finish(s: GameState, v: Villager, why: string): void {
-  endTask(s, v);
+  endTask(s, v, s.dayClock);
   addLog(s, `${fullName(s, v)} ${why} and ${v.job === 'idle' ? 'stands idle' : 'goes back to work'}.`);
 }
 
@@ -339,50 +356,213 @@ function nextNode(s: GameState, kind: NodeKind, x: number, y: number): GameNode 
   return best;
 }
 
-/** A day's practice at the task's skill, for any day they got some work done. */
-function practise(v: Villager, t: Extract<Task, { type: 'gather' }>): void {
-  const key = O.skill[t.kind] as keyof typeof JOB_SPECS;
-  v.skills[key] = Math.min(W.maxSkill, (v.skills[key] ?? 0) + W.skillPerSeason / balance.daysPerSeason);
+type Gather = Extract<Task, { type: 'gather' }>;
+
+/** How far past a node's own radius a worker stands, so they work beside it rather than inside it. */
+const STAND_GAP = 0.25;
+
+/**
+ * Where a worker stands to work a node: on the side they came from, just outside the node's radius,
+ * fanned out a little by id so a crew does not stack on one spot.
+ */
+export function standingSpot(node: { kind: keyof typeof balance.placement.nodeRadius; x: number; y: number }, from: [number, number], id: number): [number, number] {
+  const away = Math.atan2(from[1] - node.y, from[0] - node.x) + ((id % 5) - 2) * 0.4;
+  const r = balance.placement.nodeRadius[node.kind] + STAND_GAP;
+  return [node.x + Math.cos(away) * r, node.y + Math.sin(away) * r];
 }
 
-function gather(s: GameState, v: Villager, t: Extract<Task, { type: 'gather' }>): void {
-  let time = 1;
-  let worked = false;
-  for (let guard = 0; time > 1e-9 && guard < 100; guard++) {
-    let node = nodeOf(s, t.nodeId);
-    if (!node || !gatherable(s, node)) {
-      node = nextNode(s, t.kind, t.x, t.y);
-      if (!node) {
-        if (t.kind === 'bush' && !bearsBerries(s.day)) return finish(s, v, 'finds the berry season is over');
-        const what = t.kind === 'tree' ? 'trees to cut' : t.kind === 'bush' ? 'bushes to pick' : t.kind === 'stone' ? 'stones to break' : 'rock to break';
-        return finish(s, v, `has no more ${what} nearby`);
+/** Where a gatherer is now, from how far along the round trip they are: the door, the spot beside the node, or between. */
+export function gatherSpot(s: GameState, v: Villager, t: Gather): [number, number] {
+  const door = dropOffPoint(s, v);
+  const at = standingSpot({ kind: t.kind, x: t.x, y: t.y }, door, v.id);
+  if (t.leg === 'work') return at;
+  const from: [number, number] | undefined = t.from && [t.from.x, t.from.y];
+  return t.leg === 'out' ? lerp2(from ?? door, at, t.legT) : lerp2(from ?? at, door, t.legT);
+}
+
+/** Real seconds it takes to walk between two points at normal speed. */
+function walkSeconds(s: GameState, a: [number, number], b: [number, number]): number {
+  return Math.hypot(b[0] - a[0], b[1] - a[1]) / walkUnitsPerSecond(s);
+}
+
+/** Puts what a villager carries into the stores, as far as there is room. Returns whether all of it went in. */
+function deposit(s: GameState, v: Villager): boolean {
+  const c = v.carrying;
+  if (!c) return true;
+  const put = Math.min(c.amount, Math.max(0, storageCap(s) - s.resources[c.resource]));
+  if (put > 0) {
+    s.resources[c.resource] += put;
+    s.gathered[c.resource] = (s.gathered[c.resource] ?? 0) + put;
+    c.amount -= put;
+  }
+  if (c.amount <= 1e-9) v.carrying = undefined;
+  return !v.carrying;
+}
+
+/**
+ * Their node is used up or out of season: on to the nearest one of the same kind, walking from where they stand now.
+ * With none near, they carry what they hold home and stop there, or stop at once with empty hands. Returns whether they go on.
+ */
+function retarget(s: GameState, v: Villager, t: Gather): boolean {
+  const here = gatherSpot(s, v, t);
+  const next = nextNode(s, t.kind, t.x, t.y);
+  if (next) {
+    t.nodeId = next.id;
+    t.x = next.x;
+    t.y = next.y;
+    t.leg = 'out';
+    t.legT = 0;
+    t.from = { x: here[0], y: here[1] };
+    return true;
+  }
+  const what = t.kind === 'tree' ? 'trees to cut' : t.kind === 'bush' ? 'bushes to pick' : t.kind === 'stone' ? 'stones to break' : 'rock to break';
+  const why = t.kind === 'bush' && !bearsBerries(s.day) ? 'finds the berry season is over' : `has no more ${what} nearby`;
+  if (v.carrying) {
+    t.ending = why;
+    t.leg = 'back';
+    t.legT = 0;
+    t.from = { x: here[0], y: here[1] };
+  } else finish(s, v, why);
+  return false;
+}
+
+/**
+ * Plays `time` real seconds (normal speed) of a gather order: walk out to the node, take one unit a second off it into
+ * the villager's hands until they hold a full load, walk it home and put it in the stores, and go back out.
+ */
+function stepGather(s: GameState, v: Villager, t: Gather, time: number): void {
+  const res = NODE_YIELD[t.kind];
+  const cap = O.gather[t.kind].carry;
+  for (let guard = 0; time > 1e-9 && guard < 200 && v.task === t; guard++) {
+    const door = dropOffPoint(s, v);
+    const at = standingSpot({ kind: t.kind, x: t.x, y: t.y }, door, v.id);
+    const from: [number, number] | undefined = t.from && [t.from.x, t.from.y];
+    if (t.leg !== 'back') {
+      const node = nodeOf(s, t.nodeId);
+      if (!node || !gatherable(s, node)) {
+        retarget(s, v, t);
+        continue;
       }
-      t.nodeId = node.id;
-      t.x = node.x;
-      t.y = node.y;
-      t.trip = 0;
     }
-    if (!hasRoomFor(s, t.kind)) {
-      // Work already done today still counts, even though the stores filled before the day ended.
-      if (worked) practise(v, t);
-      return finish(s, v, 'finds the stores full');
-    }
-    const load = loadFrom(node, O.gather[t.kind].carry);
-    const { total } = tripTimes(s, v, t.kind, node.x, node.y, load);
-    const need = (1 - t.trip) * total;
-    worked = true;
-    if (need <= time + 1e-9) {
-      time -= need;
-      t.trip = 0;
-      const got = harvestNode(s, node.id, load);
-      const res = NODE_YIELD[t.kind];
-      if (got > 0) s.gathered[res] = (s.gathered[res] ?? 0) + got;
+    if (t.leg === 'out') {
+      if (!v.carrying && !hasRoomFor(s, t.kind)) return finish(s, v, 'finds the stores full');
+      const dur = walkSeconds(s, from ?? door, at);
+      const left = (1 - t.legT) * dur;
+      if (left <= time + 1e-9) {
+        time -= Math.max(0, left);
+        t.leg = 'work';
+        t.legT = 0;
+        t.from = undefined;
+      } else {
+        t.legT += time / dur;
+        time = 0;
+      }
+    } else if (t.leg === 'work') {
+      const rate = gatherRate(s, v, t.kind);
+      const have = v.carrying?.amount ?? 0;
+      const want = Math.min(cap - have, rate * time);
+      if (want <= 1e-9) {
+        t.leg = 'back';
+        t.legT = 0;
+        continue;
+      }
+      const got = takeFromNode(s, t.nodeId, want);
+      if (got > 0) v.carrying = { resource: res, amount: have + got };
+      time -= got / rate;
+      if (got <= 1e-9) {
+        // Nothing came off: the node is empty, and the next pass moves them on.
+        const node = nodeOf(s, t.nodeId);
+        if (node && gatherable(s, node)) node.amount = 0;
+        continue;
+      }
+      if ((v.carrying?.amount ?? 0) >= cap - 1e-9) {
+        t.leg = 'back';
+        t.legT = 0;
+      }
     } else {
-      t.trip += time / total;
-      time = 0;
+      const dur = walkSeconds(s, from ?? at, door);
+      const left = (1 - t.legT) * dur;
+      if (left > time + 1e-9) {
+        t.legT += time / dur;
+        time = 0;
+        continue;
+      }
+      time -= Math.max(0, left);
+      t.legT = 1;
+      t.from = undefined;
+      if (!deposit(s, v)) return finish(s, v, 'finds the stores full');
+      if (t.ending) return finish(s, v, t.ending);
+      t.leg = 'out';
+      t.legT = 0;
     }
   }
-  if (worked && v.task === t) practise(v, t);
+}
+
+/** Real seconds of the working day (from setting out to heading home) at normal speed, with the usual night start. */
+const WINDOW_SECONDS = () => (WORK_DAY.leaveWork - WORK_DAY.atWork) * DAYLIGHT_SECONDS_PER_DAY;
+
+/** The working day ends: everyone heads home for the night, and what they carry goes in the stores. The orders stand for tomorrow. */
+function endWorkDay(s: GameState): void {
+  for (const v of s.villagers) {
+    const t = v.task;
+    if (t?.type === 'gather') {
+      const at = gatherSpot(s, v, t);
+      t.dusk = { x: at[0], y: at[1] };
+      t.leg = 'out';
+      t.legT = 0;
+      t.from = undefined;
+      deposit(s, v);
+      if (t.ending && !v.carrying) finish(s, v, t.ending);
+    } else if (v.carrying) deposit(s, v); // sent off to build or walk with a load in their hands: it still goes home tonight
+  }
+}
+
+/**
+ * Plays the working day forward to `to` (a fraction of today, 0..1) in real time: every gatherer walks, works and
+ * carries as the clock runs, and the stores grow as loads arrive. `nightStart` says how the day's daylight maps to seconds.
+ * Called each frame by the store; `advanceDay` plays whatever is left of the day. Returns whether anything may have changed.
+ */
+export function stepWork(s: GameState, to: number, nightStart = balance.nightStartsAt): boolean {
+  const end = clamp01(to);
+  const start = s.dayClock;
+  if (end <= start) return false;
+  const perDay = (balance.secondsPerDay - balance.nightSeconds) / nightStart;
+  const a = Math.max(start, WORK_DAY.atWork);
+  const b = Math.min(end, WORK_DAY.leaveWork);
+  let active = false;
+  if (b > a && s.villagers.some((v) => v.task?.type === 'gather' || v.carrying)) {
+    active = true;
+    s.dayClock = a;
+    const window = (WORK_DAY.leaveWork - WORK_DAY.atWork) * perDay;
+    // In steps of at most a second, so a crowd shares nodes and stores fairly however big the jump.
+    for (let left = (b - a) * perDay; left > 1e-9; ) {
+      const dt = Math.min(1, left);
+      left -= dt;
+      for (const v of s.villagers) {
+        const t = v.task;
+        if (t?.type === 'gather') {
+          stepGather(s, v, t, dt);
+          // A day's practice comes from a day's work.
+          const key = O.skill[t.kind] as keyof typeof JOB_SPECS;
+          v.skills[key] = Math.min(W.maxSkill, (v.skills[key] ?? 0) + (W.skillPerSeason / balance.daysPerSeason) * (dt / window));
+        } else if (v.carrying && !v.task && !leadActive(s, v, s.dayClock)) deposit(s, v);
+      }
+      s.dayClock += dt / perDay;
+    }
+  }
+  if (start < WORK_DAY.leaveWork && end >= WORK_DAY.leaveWork) {
+    s.dayClock = WORK_DAY.leaveWork;
+    endWorkDay(s);
+    active = true;
+  }
+  s.dayClock = end;
+  return active;
+}
+
+/** A new day: the clock starts again and the evening's walk home is over. */
+export function startDay(s: GameState): void {
+  s.dayClock = 0;
+  for (const v of s.villagers) if (v.task?.type === 'gather') v.task.dusk = undefined;
 }
 
 function build(s: GameState, v: Villager, t: Extract<Task, { type: 'build' }>): void {
@@ -403,13 +583,13 @@ export function runOrders(s: GameState): void {
   for (const v of s.villagers) {
     const t = v.task;
     if (!t) continue;
-    if (t.type === 'gather') gather(s, v, t);
+    if (t.type === 'gather') continue; // played live by `stepWork`
     else if (t.type === 'build') build(s, v, t);
     else t.walked = Math.min(1, t.walked + walkPerDay(s, t));
   }
 }
 
-/** What the current orders bring in on an ordinary day, for the top bar forecast. */
+/** What the current orders bring in on an ordinary day, for the top bar forecast (never more than the stores have room for). */
 export function dailyGathering(s: GameState): Partial<Resources> {
   const out: Partial<Resources> = {};
   for (const v of s.villagers) {
@@ -417,10 +597,10 @@ export function dailyGathering(s: GameState): Partial<Resources> {
     if (t?.type !== 'gather') continue;
     const node = nodeOf(s, t.nodeId);
     if (!node || !gatherable(s, node) || !hasRoomFor(s, t.kind)) continue;
-    const load = loadFrom(node, O.gather[t.kind].carry);
-    const { total } = tripTimes(s, v, t.kind, node.x, node.y, load);
+    const carry = O.gather[t.kind].carry;
+    const { total } = tripSeconds(s, v, t.kind, node.x, node.y, carry);
     const r = NODE_YIELD[t.kind];
-    out[r] = (out[r] ?? 0) + load / total;
+    out[r] = (out[r] ?? 0) + (WINDOW_SECONDS() * carry) / total;
   }
   // The stores only take so much: a forecast beyond their room would never come true.
   for (const r of Object.keys(out) as (keyof Resources)[]) out[r] = Math.min(out[r] ?? 0, Math.max(0, storageCap(s) - s.resources[r]));
