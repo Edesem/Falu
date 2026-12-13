@@ -229,3 +229,24 @@ describe('an order given at dawn', () => {
     expect(t?.type === 'gather' && t.legT).toBeGreaterThan(0);
   });
 });
+
+describe('gatherers sharing a scarce node (#221)', () => {
+  it('take turns at first pick, not always the first in the list', () => {
+    const { s, who } = setup();
+    const other = s.villagers.find((v) => v.age >= 20 && v !== who)!;
+    const bush = addNode(s, who, 'bush', 3, 100);
+    const got = new Map<number, number>([[who.id, 0], [other.id, 0]]);
+    for (let i = 0; i < 10; i++) {
+      // Less than one second's picking is left, so only one of them gets any.
+      bush.amount = 0.5;
+      for (const v of [who, other]) {
+        v.carrying = undefined;
+        v.task = { type: 'gather', nodeId: bush.id, kind: 'bush', x: bush.x, y: bush.y, leg: 'work', legT: 0, previousJob: 'idle' };
+      }
+      stepWork(s, s.dayClock + 1 / DAYLIGHT_SECONDS_PER_DAY);
+      for (const v of [who, other]) if (v.carrying) got.set(v.id, got.get(v.id)! + 1);
+    }
+    expect(got.get(who.id)).toBeGreaterThan(0);
+    expect(got.get(other.id)).toBeGreaterThan(0);
+  });
+});

@@ -567,7 +567,11 @@ export function stepWork(s: GameState, to: number, nightStart = balance.nightSta
     for (let left = (b - a) * perDay; left > 1e-9; ) {
       const dt = Math.min(balance.orders.stepSeconds, left);
       left -= dt;
-      for (const v of s.villagers) {
+      // Whoever goes first takes from a shared node or store first, so the first pick goes round those at work, a step each.
+      const busy = s.villagers.filter((v) => v.task?.type === 'gather' || v.carrying);
+      const first = busy.length ? Math.floor(s.dayClock * perDay + 1e-6) % busy.length : 0;
+      for (let k = 0; k < busy.length; k++) {
+        const v = busy[(first + k) % busy.length];
         const t = v.task;
         if (t?.type === 'gather') {
           if (s.dayClock < WORK_DAY.atWork && !t.early) continue; // a standing order waits for the usual hour
