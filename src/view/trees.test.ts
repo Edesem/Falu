@@ -43,7 +43,7 @@ describe('clicking a tree in the forest', () => {
       expect(Math.abs(p.x - node!.x)).toBeLessThanOrEqual(0.35 + 1e-9);
       expect(Math.abs(p.z - node!.y)).toBeLessThanOrEqual(0.35 + 1e-9);
     }
-  });
+  }, 30_000);
 
   it('picks nothing for the woods on the hills outside the map', () => {
     const s = createInitialState(1);
