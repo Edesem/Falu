@@ -900,22 +900,17 @@ export function VillageView() {
       );
     }
     /** With a villager selected, trees, stones, bushes and unfinished sites are valid orders. */
-    function orderTarget(picked: ReturnType<typeof pickAt>, from?: [number, number]): OrderTarget | null {
-      if (picked?.nodeId !== undefined) return { type: 'node', id: picked.nodeId, dayFraction: store.dayFraction, from };
+    function orderTarget(picked: ReturnType<typeof pickAt>): OrderTarget | null {
+      if (picked?.nodeId !== undefined) return { type: 'node', id: picked.nodeId, dayFraction: store.dayFraction };
       const site = picked?.buildingId !== undefined && store.state.buildings.find((b) => b.id === picked.buildingId);
-      return site && !site.done ? { type: 'building', id: site.id, dayFraction: store.dayFraction, from } : null;
+      return site && !site.done ? { type: 'building', id: site.id, dayFraction: store.dayFraction } : null;
     }
-    /** Where a villager is drawn now, so an order starts the walk from there. */
-    function fromOf(id: number): [number, number] | undefined {
-      const who = store.state.villagers.find((v) => v.id === id);
-      return who ? villagerPosition(store.state, who, store.dayFraction, true) : undefined;
-    }
-    /** Gives the order to every selected villager; the refusal is only reported when nobody took it. */
-    function orderSelected(make: (from?: [number, number]) => OrderTarget | null): string | null {
+    /** Gives the order to every selected villager (the sim starts each walk where they are drawn); the refusal is only reported when nobody took it. */
+    function orderSelected(make: () => OrderTarget | null): string | null {
       let refusal: string | null = null;
       let taken = 0;
       for (const id of selectedVillagerIds(uiRef.current.selection)) {
-        const target = make(fromOf(id));
+        const target = make();
         if (!target) continue;
         const r = store.dispatch({ type: 'orderVillager', villagerId: id, target });
         if (r) refusal ??= r;
@@ -934,14 +929,14 @@ export function VillageView() {
       if (picked?.villagerId !== undefined) return false;
       const at = orderTarget(picked) ? null : pointUnder(e);
       if (!at && !orderTarget(picked)) return false;
-      notify(orderSelected((from) => orderTarget(picked, from) ?? { type: 'point', x: at![0], y: at![1], dayFraction: store.dayFraction, from }));
+      notify(orderSelected(() => orderTarget(picked) ?? { type: 'point', x: at![0], y: at![1], dayFraction: store.dayFraction }));
       return true;
     }
     function selectAt(e: PointerEvent) {
       const { select, selection, notify } = uiRef.current;
       const picked = pickAt(e);
       if (selectedVillagerIds(selection).length > 0 && picked?.villagerId === undefined && orderTarget(picked)) {
-        const refusal = orderSelected((from) => orderTarget(picked, from));
+        const refusal = orderSelected(() => orderTarget(picked));
         if (!refusal) return notify(null);
         // A refused order (an empty stump, say) still lets the player look at what they clicked.
         notify(refusal);

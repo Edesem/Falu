@@ -1,6 +1,6 @@
 import balance from './balance.json';
 import { applyCommand } from './commands';
-import { dailyGathering, dropOffPoint, homePoint, yardOf, yardPoint, idleVillagers, tripSeconds, villageCentre, walkable, walkPerDay, walkerSpot, currentSpot, WORK_DAY } from './orders';
+import { dailyGathering, dropOffPoint, homePoint, yardOf, yardPoint, idleVillagers, orderVillager, tripSeconds, villageCentre, walkable, walkPerDay, walkerSpot, currentSpot, WORK_DAY } from './orders';
 import { attendsFono } from './fonoAttendance';
 import { deserialize, serialize } from './save';
 import { createFullVillage, type GameState, type Villager } from './state';
@@ -352,7 +352,8 @@ describe('saving', () => {
     const tree = addNode(s, who, 'tree', 3, 30);
     order(s, who, tree.id);
     const back = deserialize(serialize(s));
-    expect(back.villagers.find((v) => v.id === who.id)?.task).toEqual(who.task);
+    // A loaded game starts again at dawn, so where the walk out set off from is dropped (they leave from the door).
+    expect(back.villagers.find((v) => v.id === who.id)?.task).toEqual({ ...who.task, from: undefined });
   });
 
   it('still loads version 3 saves', () => {
@@ -472,41 +473,21 @@ describe('walk order fixes', () => {
     const [hx, hy] = homePoint(s, who);
     const [fx, fy] = openSpot(s, hx, hy, 6);
     const [tx, ty] = openSpot(s, hx, hy, 9);
-    expect(
-      applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'point', x: tx, y: ty, dayFraction: 0.3, from: [fx, fy] } }),
-    ).toBeNull();
+    expect(orderVillager(s, who.id, { type: 'point', x: tx, y: ty, dayFraction: 0.3 }, [fx, fy])).toBeNull();
     const t = who.task as Extract<Villager['task'], { type: 'go' }>;
     expect([t.fromX, t.fromY]).toEqual([fx, fy]);
   });
 
-  it('ignores a drawn position that is not a finite number', () => {
-    const { s, who } = setup();
-    const [hx, hy] = yardOf(s, who);
-    const [tx, ty] = openSpot(s, hx, hy, 9);
-    applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'point', x: tx, y: ty, dayFraction: 0.3, from: [NaN, 1] } });
-    const t = who.task as Extract<Villager['task'], { type: 'go' }>;
-    expect([t.fromX, t.fromY]).toEqual([hx, hy]);
-  });
-
-  it('keeps the walk it is on when a drawn position is also given', () => {
+  it('re-ordered while walking, sets out from where the walk has them', () => {
     const { s, who } = setup();
     const [hx, hy] = homePoint(s, who);
     const [ax, ay] = openSpot(s, hx, hy, 10);
     goTo(s, who, ax, ay);
     const [bx, by] = openSpot(s, hx, hy, 5);
     const expected = currentSpot(s, who, 0.1);
-    applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'point', x: bx, y: by, dayFraction: 0.1, from: [hx + 1, hy + 1] } });
+    goTo(s, who, bx, by, 0.1);
     const t = who.task as Extract<Villager['task'], { type: 'go' }>;
     expect([t.fromX, t.fromY]).toEqual(expected);
-  });
-
-  it('ignores a drawn position outside the map', () => {
-    const { s, who } = setup();
-    const [hx, hy] = yardOf(s, who);
-    const [tx, ty] = openSpot(s, hx, hy, 9);
-    applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'point', x: tx, y: ty, dayFraction: 0.3, from: [1e9, 1e9] } });
-    const t = who.task as Extract<Villager['task'], { type: 'go' }>;
-    expect([t.fromX, t.fromY]).toEqual([hx, hy]);
   });
 
   it('re-ordered mid-day, sets out from where they are shown, not where they were at dawn', () => {
@@ -586,7 +567,7 @@ describe('someone sent to a spot, day by day', () => {
     const home = yardOf(s, who);
     const spot = openSpot(s, home[0], home[1], 5);
     // Ordered just before dusk, so the walk out is not over when the villagers start home.
-    expect(applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'point', x: spot[0], y: spot[1], dayFraction: WORK_DAY.leaveWork - 0.001, from: home } })).toBeNull();
+    expect(applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'point', x: spot[0], y: spot[1], dayFraction: WORK_DAY.leaveWork - 0.001 } })).toBeNull();
     const dist = (p: [number, number], q: [number, number]) => Math.hypot(p[0] - q[0], p[1] - q[1]);
     const atDusk = currentSpot(s, who, WORK_DAY.leaveWork);
     expect(dist(atDusk, spot)).toBeGreaterThan(0.5); // never reached the spot
@@ -711,27 +692,18 @@ describe('orders start from the drawn spot', () => {
     const tree = s.nodes.find((n) => n.kind === 'tree' && !isStump(n))!;
     return { s, v, tree };
   }
-  const order = (s: GameState, v: Villager, id: number, from?: [number, number]) =>
-    applyCommand(s, { type: 'orderVillager', villagerId: v.id, target: { type: 'node', id, dayFraction: 0.3, from } });
+  const order = (s: GameState, v: Villager, id: number) => applyCommand(s, { type: 'orderVillager', villagerId: v.id, target: { type: 'node', id, dayFraction: 0.3 } });
 
-  it('keeps a valid drawn spot as where the walk out starts', () => {
+  it('keeps the given start as where the walk out starts', () => {
     const { s, v, tree } = setup();
-    expect(order(s, v, tree.id, [10, 12])).toBeNull();
+    expect(orderVillager(s, v.id, { type: 'node', id: tree.id, dayFraction: 0.3 }, [10, 12])).toBeNull();
     expect(v.task && 'from' in v.task ? v.task.from : undefined).toMatchObject({ x: 10, y: 12 });
   });
 
-  it('ignores NaN, negative and off-map spots', () => {
-    for (const bad of [[NaN, 1], [-1, 5], [1e9, 5]] as [number, number][]) {
-      const { s, v, tree } = setup();
-      expect(order(s, v, tree.id, bad)).toBeNull();
-      expect(v.task && 'from' in v.task ? v.task.from : undefined).toBeUndefined();
-    }
-  });
-
-  it('prefers the walk already under way over the drawn spot', () => {
+  it('starts from the walk already under way', () => {
     const { s, v, tree } = setup();
     v.task = { type: 'go', x: 20, y: 20, fromX: 20, fromY: 20, walked: 1, previousJob: 'idle' };
-    expect(order(s, v, tree.id, [10, 12])).toBeNull();
+    expect(order(s, v, tree.id)).toBeNull();
     expect(v.task && 'from' in v.task ? v.task.from : undefined).toMatchObject({ x: 20, y: 20 });
   });
 });

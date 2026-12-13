@@ -69,6 +69,11 @@ export function deserialize(json: string): GameState {
   // The working day is played live and a loaded game starts again at dawn: gatherers set out from their door, carrying what they hold.
   state.dayClock = 0;
   for (const v of state.villagers) {
+    // Leads are timed within the day, which restarts at dawn: one kept would hold the villager frozen until the clock caught up.
+    v.lead = undefined;
+    if (v.task?.type === 'build') v.task.lead = undefined;
+  }
+  for (const v of state.villagers) {
     const t = v.task;
     if (t?.type !== 'gather') continue;
     t.leg = 'out';

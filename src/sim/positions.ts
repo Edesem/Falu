@@ -129,7 +129,7 @@ export function villagerPosition(s: GameState, v: Villager, dayFraction: number,
   // The view can move "home" from the middle of the house to its yard.
   const home = atYard ? yardOf(s, v) : house;
   // A move order keeps its own day, stretched for far spots.
-  if (v.task && v.task.type === 'go') return walkerSpot(s, v.task, home, dayFraction, house);
+  if (v.task && v.task.type === 'go') return walkerSpot(s, v.task, home, dayFraction, yardOf(s, v));
   const route = routinePosition(s, v, dayFraction, house, home);
   return v.task?.type === 'gather' ? route : fromLead(s, v, dayFraction, route);
 }
