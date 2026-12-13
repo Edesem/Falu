@@ -11,7 +11,7 @@ import { isOpenGround, treesNear } from './world';
 import { forestCells, inClearing } from './terrain';
 import type { GameState, Resource } from './state';
 
-export type NodeKind = 'tree' | 'stone' | 'bush' | 'outcrop';
+export type NodeKind = 'tree' | 'stone' | 'bush' | 'outcrop' | 'sheep';
 
 /** Something finite on the map that people gather from. */
 export interface GameNode {
@@ -25,6 +25,8 @@ export interface GameNode {
   amount: number;
   /** The day a player planted this tree; absent on wild trees. A planted tree cannot be cut for `nodes.plant.cuttableYears`. */
   plantedOn?: number;
+  /** What a sheep held when it was born, so a work bar knows how much of it is left; absent on other kinds. */
+  full?: number;
 }
 
 const N = balance.nodes;
@@ -36,7 +38,7 @@ const OLD_HOME: [number, number] = [start.village.layout.firstPlotX, start.villa
 const clearOf = (obstacles: readonly Obb[], x: number, y: number, margin = N.obstacleMargin) => !obstacles.some((o) => obbCircleOverlap(o, [x, y], margin));
 
 /** What each kind of node yields. */
-export const NODE_YIELD: Record<NodeKind, Resource> = { tree: 'wood', stone: 'stone', bush: 'food', outcrop: 'stone' };
+export const NODE_YIELD: Record<NodeKind, Resource> = { tree: 'wood', stone: 'stone', bush: 'food', outcrop: 'stone', sheep: 'food' };
 
 /** Whether a lattice cell's middle is open meadow: nothing built, drawn, flooded or growing there, given the nodes laid out so far. */
 const openCell = (map: GameMap, nodes: readonly GameNode[], tx: number, ty: number) => isOpenGround({ map, plots: [], buildings: [], nodes }, tx + 0.5, ty + 0.5);
@@ -130,6 +132,7 @@ export function generateNodes(
   );
   for (const [x, y] of bushSpots) add('bush', x, y, N.bush.amount);
   addOutcrops(map, seed, nodes, obstacles);
+  addSheep(map, seed, nodes, obstacles);
   return nodes;
 }
 
@@ -149,6 +152,52 @@ export function addOutcrops(map: GameMap, seed: number, nodes: GameNode[], obsta
     taken.add(y * map.width + x);
     placed++;
   }
+}
+
+/**
+ * Scatters the flock over open meadow, from the seed alone; ids continue after the existing ones. Sheep stand still
+ * (placeholder livestock) and each holds `nodes.sheep.amount` food, a whole number from its range.
+ */
+export function addSheep(map: GameMap, seed: number, nodes: GameNode[], obstacles: readonly Obb[] = []): void {
+  const rng = createRng(seed ^ 0x5ee9);
+  const [lo, hi] = N.sheep.amount;
+  const count = N.sheep.count[0] + Math.floor(rng() * (N.sheep.count[1] - N.sheep.count[0] + 1));
+  let nextId = nodes.reduce((m, n) => Math.max(m, n.id), 0) + 1;
+  const room = balance.placement.nodeRadius.sheep;
+  for (let placed = 0, tries = 0; placed < count && tries < 1000; tries++) {
+    const x = rng() * map.width;
+    const y = rng() * map.height;
+    if (inClearing(map, x, y) || !clearOf(obstacles, x, y, room + 0.1) || !openPoint(map, nodes, x, y)) continue;
+    if (nodes.some((n) => Math.hypot(n.x - x, n.y - y) < room + balance.placement.nodeRadius[n.kind] + 0.2)) continue;
+    const amount = lo + Math.floor(rng() * (hi - lo + 1));
+    nodes.push({ id: nextId++, kind: 'sheep', x, y, amount, full: amount });
+    placed++;
+  }
+}
+
+/** Why a sheep cannot be set down at a point (off the map, in the pond, on a building, among trees or other things), or null if it can. */
+export function sheepSpotProblem(state: GameState, id: number, x: number, y: number): string | null {
+  const room = balance.placement.nodeRadius.sheep;
+  if (!(x >= 0 && y >= 0 && x <= state.map.width && y <= state.map.height)) return 'Sheep must stay on the map';
+  if (!isOpenGround(state, x, y)) return 'Sheep need open meadow';
+  if (!clearOf([...state.plots, ...state.buildings], x, y, room)) return 'Too close to a building or plot';
+  if (state.nodes.some((n) => n.id !== id && n.kind !== 'tree' && Math.hypot(n.x - x, n.y - y) < room + balance.placement.nodeRadius[n.kind])) return 'Something else is there';
+  return null;
+}
+
+/** Drags a sheep to a new spot; anyone working it follows. Returns why not, or null. */
+export function moveSheep(state: GameState, id: number, x: number, y: number): string | null {
+  const sheep = state.nodes.find((n) => n.id === id);
+  if (!sheep || sheep.kind !== 'sheep') return 'Only sheep can be moved';
+  const problem = sheepSpotProblem(state, id, x, y);
+  if (problem) return problem;
+  sheep.x = x;
+  sheep.y = y;
+  for (const v of state.villagers) if (v.task?.type === 'gather' && v.task.nodeId === id) {
+    v.task.x = x;
+    v.task.y = y;
+  }
+  return null;
 }
 
 /** Whether bushes carry berries on this day: summer and autumn only. */
@@ -183,7 +232,7 @@ export function harvestNode(state: GameState, id: number, want: number): number 
   const got = Math.min(node.amount, want, room);
   node.amount -= got;
   state.resources[NODE_YIELD[node.kind]] += got;
-  if ((node.kind === 'stone' || node.kind === 'outcrop') && node.amount <= 0) state.nodes = state.nodes.filter((n) => n.id !== id);
+  if ((node.kind === 'stone' || node.kind === 'outcrop' || node.kind === 'sheep') && node.amount <= 0) state.nodes = state.nodes.filter((n) => n.id !== id);
   return got;
 }
 
@@ -196,7 +245,7 @@ export function takeFromNode(state: GameState, id: number, want: number): number
   if (!node || !(want > 0)) return 0;
   const take = loadFrom(node, want);
   node.amount = Math.max(0, node.amount - take);
-  if ((node.kind === 'stone' || node.kind === 'outcrop') && node.amount <= 1e-9) state.nodes = state.nodes.filter((n) => n.id !== id);
+  if ((node.kind === 'stone' || node.kind === 'outcrop' || node.kind === 'sheep') && node.amount <= 1e-9) state.nodes = state.nodes.filter((n) => n.id !== id);
   return take;
 }
 

@@ -8,7 +8,7 @@ import { NODE_LABELS, NODE_YIELD_LABELS, RESOURCE_LABELS } from './labels';
 import { useUi } from './uiState';
 import { useGame } from './useGame';
 
-const PLURALS = { tree: 'trees', stone: 'stones', bush: 'berry bushes', outcrop: 'rock outcrops' } as const;
+const PLURALS = { tree: 'trees', stone: 'stones', bush: 'berry bushes', outcrop: 'rock outcrops', sheep: 'sheep' } as const;
 
 function orderText(state: GameState, task: Task): string {
   if (task.type === 'go') return task.walked >= 1 ? 'Waiting where you sent them' : 'Walking where you sent them';
@@ -63,7 +63,7 @@ export function Inspector() {
           </select>
         </label>
         <p className="order">
-          {v.task ? orderText(state, v.task) : 'Click a tree, stone, bush or building site to send them there, or right-click (on a touch screen, press and hold) the ground to walk them to a spot.'}
+          {v.task ? orderText(state, v.task) : 'Click a tree, stone, bush, sheep or building site to send them there, or right-click (on a touch screen, press and hold) the ground to walk them to a spot.'}
         </p>
         {v.carrying && v.carrying.amount >= 1 && (
           <p className="carrying">
@@ -112,6 +112,7 @@ export function Inspector() {
               : `${Math.ceil(n.amount)} ${NODE_YIELD_LABELS[n.kind]} left`}
         </p>
         {n.kind === 'stone' && <p>Once used up, this stone is gone for good.</p>}
+        {n.kind === 'sheep' && <p>Send a villager to slaughter it for meat. You can also drag it to a better spot.</p>}
         {n.kind === 'outcrop' && <p>A quarry beside it can work this rock for a long time, but not for ever.</p>}
       </section>
     );

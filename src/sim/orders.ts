@@ -25,8 +25,8 @@ export type OrderTarget =
   | { type: 'building'; id: number; dayFraction?: number; from?: [number, number] }
   | { type: 'point'; x: number; y: number; dayFraction?: number; from?: [number, number] };
 
-const VERB: Record<NodeKind, string> = { tree: 'chop trees', stone: 'break stone', bush: 'pick berries', outcrop: 'break rock' };
-const NAME: Record<NodeKind, string> = { tree: 'tree', stone: 'stone', bush: 'bush', outcrop: 'rock outcrop' };
+const VERB: Record<NodeKind, string> = { tree: 'chop trees', stone: 'break stone', bush: 'pick berries', outcrop: 'break rock', sheep: 'slaughter sheep' };
+const NAME: Record<NodeKind, string> = { tree: 'tree', stone: 'stone', bush: 'bush', outcrop: 'rock outcrop', sheep: 'sheep' };
 
 /** The middle of the village's houses; the middle of the clearing (or of the map) if there are none. Paths do not move it. */
 export function villageCentre(s: GameState): [number, number] {
@@ -415,7 +415,7 @@ function retarget(s: GameState, v: Villager, t: Gather): boolean {
     t.from = { x: here[0], y: here[1] };
     return true;
   }
-  const what = t.kind === 'tree' ? 'trees to cut' : t.kind === 'bush' ? 'bushes to pick' : t.kind === 'stone' ? 'stones to break' : 'rock to break';
+  const what = t.kind === 'tree' ? 'trees to cut' : t.kind === 'bush' ? 'bushes to pick' : t.kind === 'stone' ? 'stones to break' : t.kind === 'sheep' ? 'sheep to slaughter' : 'rock to break';
   const why = t.kind === 'bush' && !bearsBerries(s.day) ? 'finds the berry season is over' : `has no more ${what} nearby`;
   if (v.carrying) {
     t.ending = why;
