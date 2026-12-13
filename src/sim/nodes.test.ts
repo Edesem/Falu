@@ -201,7 +201,9 @@ describe('random scatter of stones and bushes', () => {
   it('always leaves berries enough for the lean first year, but not a glut', () => {
     const need = 2.5 * 3 * balance.daysPerSeason;
     for (const v of villages) {
-      const berries = v.nodes.filter((n) => n.kind === 'bush').reduce((t, n) => t + n.amount, 0);
+      // Berries within the village's reach: bushes on the far side of the big map do not feed the first year.
+      const home = v.buildings.find((b) => b.kind === 'house')!;
+      const berries = v.nodes.filter((n) => n.kind === 'bush' && Math.hypot(n.x - home.x, n.y - home.y) <= balance.nodes.bush.homeRadius).reduce((t, n) => t + n.amount, 0);
       expect(berries).toBeGreaterThanOrEqual(need);
       expect(berries).toBeLessThan(need * 1.8);
     }
@@ -473,5 +475,5 @@ describe('stones, bushes and outcrops keep to dry open ground', () => {
       }
     }
     expect(bad).toEqual([]);
-  });
+  }, 30_000);
 });

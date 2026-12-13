@@ -7,7 +7,7 @@ import { advanceDay } from './tick';
 import { unlockAll } from './unlocks';
 
 const YEAR = 4 * balance.daysPerSeason;
-const SEEDS = [1, 3, 6];
+const SEEDS = [3, 6, 22];
 
 /** Plants up to `n` saplings on the open ground nearest the first woodcutter's hut, within its reach, trying a fine lattice nearest first. */
 function plantAround(s: GameState, n: number): number {

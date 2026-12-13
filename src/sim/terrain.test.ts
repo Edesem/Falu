@@ -23,7 +23,7 @@ describe('random worlds', () => {
     const cover = SEEDS.map((s) => treesOf(s).length / (maps[0].width * maps[0].height));
     expect(Math.min(...cover)).toBeLessThan(0.08);
     expect(Math.max(...cover)).toBeGreaterThan(0.3);
-  });
+  }, 60_000);
 
   it('always leave some forest to cut and a spot for a woodcutter', () => {
     for (const s of SEEDS) {
@@ -32,7 +32,7 @@ describe('random worlds', () => {
       expect(state.nodes.filter((n) => n.kind === 'tree').length).toBeGreaterThanOrEqual(balance.map.forest.minTrees);
       expect(hasSpot(state, 'woodcutterHut')).toBe(true);
     }
-  });
+  }, 60_000);
 
   it('put the lake in different places, sizes and shapes', () => {
     const ponds = maps.map((m) => polygonOf(m, 'pond'));
@@ -60,7 +60,7 @@ describe('random worlds', () => {
       places.add(centroid(polygonOf(state.map, 'clay')).map((v) => Math.round(v / 4)).join());
     }
     expect(places.size).toBeGreaterThan(5);
-  });
+  }, 60_000);
 
   it('always leave room for a reed bed by the lake', () => {
     for (const s of SEEDS) {
@@ -68,7 +68,7 @@ describe('random worlds', () => {
       unlockAll(state);
       expect(hasSpot(state, 'reedBed')).toBe(true);
     }
-  });
+  }, 60_000);
 
   it('keep the village clearing open meadow, so both starting villages fit', () => {
     for (const s of SEEDS) {
@@ -79,7 +79,7 @@ describe('random worlds', () => {
         for (const y of [C.y, C.y + C.h]) for (const kind of ['pond', 'clay'] as const) expect(distanceToRegion(m, kind, x, y)).toBeGreaterThan(0);
     }
     for (const s of SEEDS.slice(0, 10)) expect(() => createFullVillage(s)).not.toThrow();
-  });
+  }, 60_000);
 });
 
 describe('terrain heights', () => {

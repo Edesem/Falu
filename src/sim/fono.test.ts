@@ -29,7 +29,7 @@ function winterSpinner(withFono: boolean): GameState {
 describe('the spinning house (fonó)', () => {
   it('must be built next to the street', () => {
     const s = villageWithStreet();
-    expect(placementProblem(s, 'spinningHouse', { x: 21, y: 8, rot: 0 })).toMatch(/street/);
+    expect(placementProblem(s, 'spinningHouse', { x: 21, y: 19, rot: 0 })).toMatch(/street/);
   });
 
   it('gives spinners four places each, and none without one', () => {

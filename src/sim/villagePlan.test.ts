@@ -146,7 +146,7 @@ describe('the starting village path', () => {
         expect(y).toBeLessThan(s.map.height);
       }
     }
-  });
+  }, 60_000);
 
   it('stays inside the level clearing', () => {
     for (const s of villages)

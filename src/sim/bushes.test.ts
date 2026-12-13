@@ -115,7 +115,9 @@ describe('the lean year', () => {
 
   it('has berries enough on the map to feed a family of three through to spring', () => {
     const { s } = pickingFamily();
-    const total = bushesOf(s).reduce((t, b) => t + b.amount, 0);
+    // Berries within the village's reach: on the big map a family cannot live off bushes on the far side of it.
+    const home = s.buildings.find((b) => b.kind === 'house')!;
+    const total = bushesOf(s).filter((b) => Math.hypot(b.x - home.x, b.y - home.y) <= balance.nodes.bush.homeRadius).reduce((t, b) => t + b.amount, 0);
     const need = 2.5 * 3 * D; // summer, autumn and winter
     expect(total).toBeGreaterThanOrEqual(need);
     expect(total).toBeLessThan(need * 1.8);

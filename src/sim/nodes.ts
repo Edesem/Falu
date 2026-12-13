@@ -113,21 +113,25 @@ export function generateNodes(
 
   // Berry bushes grow in thickets, mostly where the meadow meets the forest.
   const nearForest = (x: number, y: number) => treesNear({ nodes }, x, y, N.bush.forestReach).length > 0;
-  const bushCount = randCount(N.bush.count);
+  // A thicket of `bush.count` bushes always grows within `homeRadius` of home, so the lean first year does not come down to luck
+  // however big the map is; `bush.wildCount` more are scattered over the rest of it.
   const thicket = createPerlin(seed ^ 0xb005);
-  const bushSpots = scatter(
+  const bushCandidate = (x: number, y: number) => clearOf(obstacles, x, y) && openPoint(map, nodes, x, y) && distanceToPaths({ map }, x, y) > N.pathYard;
+  const nearHome = (x: number, y: number) => Math.hypot(x - home[0], y - home[1]) <= N.bush.homeRadius;
+  const bushScore = (x: number, y: number) =>
+    fractalNoise(thicket, x * N.bush.scale, y * N.bush.scale, 3) + (nearForest(x, y) ? N.bush.edgeBonus : 0) + (rng() - 0.5) * N.bush.jitter;
+  const homeCount = randCount(N.bush.count);
+  const homeSpots = scatter(
     map,
-    free,
-    bushCount,
+    (x, y) => free(x, y) && nearHome(x + 0.5, y + 0.5),
+    homeCount,
     rng,
-    (x, y) =>
-      fractalNoise(thicket, x * N.bush.scale, y * N.bush.scale, 3) +
-      (nearForest(x, y) ? N.bush.edgeBonus : 0) +
-      // A thicket always grows near home, so the lean first year does not come down to luck.
-      N.bush.homeBonus * Math.max(0, 1 - Math.hypot(x - home[0], y - home[1]) / N.bush.homeReach) +
-      (rng() - 0.5) * N.bush.jitter,
-    (x, y) => clearOf(obstacles, x, y) && openPoint(map, nodes, x, y) && distanceToPaths({ map }, x, y) > N.pathYard,
+    (x, y) => bushScore(x, y) + N.bush.homeBonus * Math.max(0, 1 - Math.hypot(x - home[0], y - home[1]) / N.bush.homeReach),
+    (x, y) => nearHome(x, y) && bushCandidate(x, y),
   );
+  for (const [x, y] of homeSpots) add('bush', x, y, N.bush.amount);
+  const wildSpots = scatter(map, (x, y) => free(x, y) && !nearHome(x + 0.5, y + 0.5), randCount(N.bush.wildCount), rng, bushScore, (x, y) => !nearHome(x, y) && bushCandidate(x, y));
+  const bushSpots = wildSpots;
   for (const [x, y] of bushSpots) add('bush', x, y, N.bush.amount);
   addOutcrops(map, seed, nodes, obstacles);
   return nodes;

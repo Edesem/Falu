@@ -123,8 +123,14 @@ export function planVillage(seed: number, W: number, H: number): VillagePlan {
   const w = Math.ceil(Math.max(...corners.map((c) => c[0]))) - Math.floor(minX) + pad * 2;
   const h = Math.ceil(Math.max(...corners.map((c) => c[1]))) - Math.floor(minY) + pad * 2;
   const m = P.edgeMargin;
-  const cx = m + Math.floor(rng() * Math.max(1, W - 2 * m - w + 1));
-  const cy = m + Math.floor(rng() * Math.max(1, H - 2 * m - h + 1));
+  // On a big map the clearing's middle lands in the central `centralShare` of it (all of the map when that is 1).
+  const spot = (size: number, span: number) => {
+    const lo = Math.max(m, Math.ceil((span * (1 - P.centralShare)) / 2 - size / 2));
+    const hi = Math.max(lo, Math.min(span - m - size, Math.floor((span * (1 + P.centralShare)) / 2 - size / 2)));
+    return lo + Math.floor(rng() * (hi - lo + 1));
+  };
+  const cx = spot(w, W);
+  const cy = spot(h, H);
   const ox = pad + cx - Math.floor(minX);
   const oy = pad + cy - Math.floor(minY);
   const shift = (o: PlotSpec): PlotSpec => ({ ...o, x: round3(o.x + ox), y: round3(o.y + oy) });
