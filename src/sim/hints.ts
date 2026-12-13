@@ -1,4 +1,5 @@
 import balance from './balance.json';
+import { YEAR_DAYS } from './calendar';
 import { activeFamilies, type GameState } from './state';
 import { winterWoodNeed } from './winter';
 
@@ -8,7 +9,7 @@ const MAX_HINTS = 4;
 export function hints(state: GameState): string[] {
   const days = balance.daysPerSeason;
   const winterStarts = days * 3;
-  if (state.day >= days * 4) return [];
+  if (state.day >= YEAR_DAYS) return [];
   const out: string[] = [];
   const has = (kind: string) => state.buildings.some((b) => b.kind === kind);
   const houses = state.buildings.filter((b) => b.kind === 'house').length;

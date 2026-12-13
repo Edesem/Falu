@@ -1,4 +1,5 @@
 import balance from './balance.json';
+import { YEAR_DAYS } from './calendar';
 import { BUILDING_SPECS } from './map';
 import { gatherable, regrowthPerDay } from './nodes';
 import { JOB_SPECS, workerOutputMultiplier } from './jobs';
@@ -20,7 +21,6 @@ export interface ForestOutlook {
   seasonsLeft: number;
 }
 
-const DAYS_PER_YEAR = 4 * balance.daysPerSeason;
 
 /** The woodcutter huts' surroundings in numbers; null with no finished hut. Estimates, not promises: the real cut depends on the season and the stores. */
 export function forestOutlook(state: GameState, hutId?: number): ForestOutlook | null {
@@ -41,8 +41,8 @@ export function forestOutlook(state: GameState, hutId?: number): ForestOutlook |
   // Each worker's yearly cut, with skill and hardship, shared out between the huts.
   const perDay = Object.values(JOB_SPECS.woodcutter.perDay).reduce((a, b) => a + b, 0) / 4;
   const crew = state.villagers.filter((v) => v.job === 'woodcutter').reduce((sum, v) => sum + workerOutputMultiplier(state, v), 0);
-  const cutPerYear = ((crew * perDay) / all.length) * huts.length * DAYS_PER_YEAR;
-  const regrowPerYear = regrow * DAYS_PER_YEAR;
+  const cutPerYear = ((crew * perDay) / all.length) * huts.length * YEAR_DAYS;
+  const regrowPerYear = regrow * YEAR_DAYS;
   const shrinking = cutPerYear > regrowPerYear;
   const seasonsLeft = shrinking ? stock / ((cutPerYear - regrowPerYear) / 4) : Infinity;
   return { stock, growing, regrowPerYear, cutPerYear, shrinking, seasonsLeft };
