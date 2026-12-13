@@ -26,7 +26,7 @@ export interface GameNode {
   amount: number;
   /** The day a player planted this tree; absent on wild trees. A planted tree cannot be cut for `nodes.plant.cuttableYears`. */
   plantedOn?: number;
-  /** What a sheep held when it was born, so a work bar knows how much of it is left; absent on other kinds. */
+  /** What a sheep or stone held when it was made, so a work bar knows how much of it is left; absent on other kinds and older stones. */
   full?: number;
 }
 
@@ -92,7 +92,8 @@ export function generateNodes(
   const taken = new Set<number>();
   let nextId = 1;
   const add = (kind: NodeKind, x: number, y: number, amount: number) => {
-    nodes.push({ id: nextId++, kind, x, y, amount });
+    // A stone's size is not told by what is left of it once it is worked, so it remembers it.
+    nodes.push(kind === 'stone' ? { id: nextId++, kind, x, y, amount, full: amount } : { id: nextId++, kind, x, y, amount });
     taken.add(Math.floor(y) * map.width + Math.floor(x));
   };
   // A hash grid of the trees placed so far, cell size = spacing, so the spacing check looks at 9 cells instead of every node.
