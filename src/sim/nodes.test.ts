@@ -15,7 +15,7 @@ const createInitialState = (...args: Parameters<typeof newGame>) => openMap(newG
 import { obbCircleOverlap, pointInObb } from './geom';
 import { bareWorld } from './testing/testPose';
 import { forestCells, inClearing } from './terrain';
-import { inRegion, isOpenGround } from './world';
+import { inRegion, isOpenGround, treesNear } from './world';
 import { unlockAll } from './unlocks';
 import { GOODS } from './market';
 import { advanceDay } from './tick';
@@ -518,9 +518,11 @@ describe('node ids and generation (trees backlog)', () => {
     }
   });
 
-  it('keeps trees spacing apart and generates the same trees as the O(n²) rule (#278)', () => {
+  it('keeps generated trees spacing apart (#278)', () => {
     const s = createInitialState(4);
     const trees = s.nodes.filter((n) => n.kind === 'tree');
-    for (let i = 0; i < trees.length; i++) for (let j = i + 1; j < trees.length; j++) expect(Math.hypot(trees[i].x - trees[j].x, trees[i].y - trees[j].y)).toBeGreaterThanOrEqual(balance.nodes.tree.spacing);
+    expect(trees.length).toBeGreaterThan(100);
+    const crowded = trees.filter((t) => treesNear(s, t.x, t.y, balance.nodes.tree.spacing - 1e-9, (o) => o !== t).length > 0);
+    expect(crowded).toEqual([]);
   });
 });
