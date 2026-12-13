@@ -14,6 +14,7 @@ import { useKeyboardControls } from './useKeyboardControls';
 import { removeAt } from '../view/removeTarget';
 import * as building from '../sim/building';
 
+vi.mock('../view/buildingPreview', () => ({ buildingPreview: vi.fn(() => null) }));
 vi.mock('../sim/building', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../sim/building')>();
   return { ...actual, hasSpots: vi.fn(actual.hasSpots) };
@@ -32,6 +33,8 @@ function Select({ sel }: { sel: Selection }) {
   return null;
 }
 
+const openTab = (name: RegExp | string) => fireEvent.click(screen.getByRole('tab', { name }));
+
 function renderWith(ui: React.ReactNode, store = new GameStore(createFullVillage())) {
   render(
     <GameProvider store={store}>
@@ -45,6 +48,42 @@ function renderWith(ui: React.ReactNode, store = new GameStore(createFullVillage
 }
 
 describe('BuildMenu', () => {
+  it('groups what can be built under tabs and shows one group at a time', () => {
+    renderWith(<BuildMenu />);
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Homes', 'Jobs', 'Village', 'Land']);
+    expect(screen.getByRole('tab', { name: 'Homes' }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.queryByTestId('build-field')).toBeNull();
+    openTab('Jobs');
+    expect(screen.getByTestId('build-field')).toBeTruthy();
+    expect(screen.getByTestId('build-woodcutterHut')).toBeTruthy();
+    expect(screen.getByTestId('build-reedBed')).toBeTruthy();
+    expect(screen.queryByTestId('build-house')).toBeNull();
+  });
+
+  it('shows a picture of each building when one can be drawn', async () => {
+    const preview = await import('../view/buildingPreview');
+    vi.mocked(preview.buildingPreview).mockReturnValue('data:image/png;base64,AAAA');
+    renderWith(<BuildMenu />);
+    openTab('Jobs');
+    const img = within(screen.getByTestId('build-field')).getByTestId('thumb-field') as HTMLImageElement;
+    expect(img.tagName).toBe('IMG');
+    expect(img.getAttribute('src')).toBe('data:image/png;base64,AAAA');
+    vi.mocked(preview.buildingPreview).mockReturnValue(null);
+  });
+
+  it('falls back to an icon when no picture can be drawn', () => {
+    renderWith(<BuildMenu />);
+    openTab('Jobs');
+    expect(within(screen.getByTestId('build-field')).getByTestId('thumb-field').tagName).not.toBe('IMG');
+  });
+
+  it('shows the house choices only under Homes', () => {
+    renderWith(<BuildMenu />);
+    expect(screen.getByLabelText('Roof')).toBeTruthy();
+    openTab('Jobs');
+    expect(screen.queryByLabelText('Roof')).toBeNull();
+  });
+
   it('shows what each building costs', () => {
     renderWith(<BuildMenu />);
     expect(screen.getByTestId('build-house').textContent).toMatch(/40 wood, 30 reed, 30 clay/);
@@ -52,6 +91,7 @@ describe('BuildMenu', () => {
 
   it('shows whether a building has room to go up', () => {
     renderWith(<BuildMenu />);
+    openTab('Jobs');
     expect(screen.getByTestId('build-clayPit').textContent).toMatch(/room to build/);
   });
 
@@ -60,6 +100,7 @@ describe('BuildMenu', () => {
     unlockAll(store.state);
     store.state.map.regions = store.state.map.regions.filter((r) => r.kind !== 'clay');
     renderWith(<BuildMenu />, store);
+    openTab('Jobs');
     expect(screen.getByTestId('build-clayPit').textContent).toMatch(/no room yet/);
     expect(screen.getByTestId('build-field').textContent).toMatch(/room to build/);
   });
@@ -83,6 +124,7 @@ describe('BuildMenu', () => {
     const store = new GameStore(createFullVillage());
     unlockAll(store.state);
     renderWith(<BuildMenu />, store);
+    openTab('Village');
     fireEvent.click(screen.getByRole('button', { name: /Storehouse/ }));
     expect(screen.getByTestId('tool').textContent).toMatch(/storehouse/);
   });
@@ -92,14 +134,18 @@ describe('BuildMenu', () => {
     store.state.unlocked = [];
     store.state.gathered = { stone: 12 };
     renderWith(<BuildMenu />, store);
+    openTab('Jobs');
     const quarry = screen.getByTestId('build-quarry');
     expect(quarry.textContent).toMatch(/Gather 30 stone: 12\/30/);
     expect(within(quarry).getByRole('button').hasAttribute('disabled')).toBe(true);
     expect(quarry.className).toMatch(/locked/);
     expect(screen.getByTestId('build-gatherersHut').textContent).toMatch(/Pick 40 berries: 0\/40/);
+    openTab('Village');
     expect(screen.getByTestId('build-storehouse').textContent).toMatch(/Build a new house: 0\/1/);
+    openTab('Land');
     expect(screen.getByRole('button', { name: /^Path/ }).hasAttribute('disabled')).toBe(true);
     // Unlocked buildings stay as they were.
+    openTab('Homes');
     expect(within(screen.getByTestId('build-house')).getByRole('button').hasAttribute('disabled')).toBe(false);
   });
 
@@ -107,6 +153,7 @@ describe('BuildMenu', () => {
     const store = new GameStore(createFullVillage());
     store.state.unlocked = [];
     renderWith(<BuildMenu />, store);
+    openTab('Jobs');
     expect(screen.getByTestId('build-quarry').className).toMatch(/locked/);
     act(() => {
       store.state.gathered.stone = 30;
@@ -131,6 +178,7 @@ describe('BuildMenu', () => {
 
   it('a picked building can still be unpicked when it becomes too dear', () => {
     const store = renderWith(<BuildMenu />);
+    openTab('Village');
     fireEvent.click(screen.getByRole('button', { name: /Storehouse/ }));
     act(() => {
       store.state.resources.wood = 0;
@@ -144,10 +192,12 @@ describe('BuildMenu', () => {
     const store = new GameStore(createFullVillage());
     unlockAll(store.state);
     renderWith(<BuildMenu />, store);
+    openTab('Land');
     fireEvent.click(screen.getByRole('button', { name: /^Path/ }));
     expect(JSON.parse(screen.getByTestId('tool').textContent!)).toEqual({ type: 'path' });
     fireEvent.click(screen.getByRole('button', { name: /^Path/ }));
     expect(screen.getByTestId('tool').textContent).toBe('none');
+    openTab('Homes');
     fireEvent.click(screen.getByRole('button', { name: /House plot/ }));
     expect(JSON.parse(screen.getByTestId('tool').textContent!)).toEqual({ type: 'plot' });
   });
@@ -156,6 +206,7 @@ describe('BuildMenu', () => {
     const store = new GameStore(createFullVillage());
     unlockAll(store.state);
     renderWith(<BuildMenu />, store);
+    openTab('Land');
     fireEvent.click(screen.getByRole('button', { name: /^Path/ }));
     expect(screen.getByText(/Drag to draw a path/)).toBeTruthy();
   });
@@ -164,6 +215,7 @@ describe('BuildMenu', () => {
     const store = new GameStore(createFullVillage());
     store.state.unlocked = store.state.unlocked.filter((u) => u !== 'street');
     renderWith(<BuildMenu />, store);
+    openTab('Land');
     const button = screen.getByRole('button', { name: /^Path/ });
     expect(button.hasAttribute('disabled')).toBe(true);
     expect(screen.getByText(/Paths: Build a new house/)).toBeTruthy();
@@ -244,6 +296,7 @@ describe('rotating a building tool', () => {
 describe('the remove tool', () => {
   it('is a button in the build menu', () => {
     renderWith(<BuildMenu />);
+    openTab('Land');
     fireEvent.click(screen.getByRole('button', { name: /^Remove/ }));
     expect(currentTool()).toEqual({ type: 'remove' });
     expect(screen.getByText(/to remove it/)).toBeTruthy();

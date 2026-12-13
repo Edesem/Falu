@@ -94,6 +94,7 @@ describe('Dock: the bottom toolbar', () => {
     unlockAll(store.state);
     renderWith(<Dock />, store);
     fireEvent.keyDown(window, { key: 'b' });
+    fireEvent.click(screen.getByRole('tab', { name: 'Land' }));
     fireEvent.click(screen.getByRole('button', { name: 'Path' }));
     expect(ui.tool).toEqual({ type: 'path' });
     fireEvent.keyDown(window, { key: 'b' });
