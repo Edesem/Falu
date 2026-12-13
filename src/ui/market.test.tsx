@@ -136,4 +136,24 @@ describe('MarketDay notices', () => {
     });
     expect(screen.getByRole('dialog').textContent).not.toMatch(/Not enough wood/);
   });
+
+  it('disables Sell when you hold fewer than a full lot, instead of previewing a sale it would refuse', () => {
+    const store = new GameStore(createFullVillage());
+    while (store.state.day < 15) advanceDay(store.state);
+    store.state.summary = undefined;
+    store.state.resources.wood = 3;
+    renderWith(<MarketDay />, store);
+    const dialog = screen.getByRole('dialog');
+    for (const b of within(dialog).getAllByRole('button', { name: /^Sell 10 wood/ })) {
+      expect((b as HTMLButtonElement).disabled).toBe(true);
+    }
+  });
+
+  it('explains that sell prices fall as the stores fill', () => {
+    const store = new GameStore(createFullVillage());
+    while (store.state.day < 15) advanceDay(store.state);
+    store.state.summary = undefined;
+    renderWith(<MarketDay />, store);
+    expect(screen.getByRole('dialog').textContent).toMatch(/stores fill|full stores/i);
+  });
 });
