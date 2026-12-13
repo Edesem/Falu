@@ -16,6 +16,7 @@ import { UnlockCelebration } from './UnlockCelebration';
 import { SeasonSummary } from './SeasonSummary';
 import { leaveGame } from './leaveGame';
 import { MainMenu } from './MainMenu';
+import { Minimap } from './Minimap';
 import { TopBar } from './TopBar';
 import { UiProvider } from './uiState';
 import { useGame, GameProvider } from './useGame';
@@ -85,6 +86,7 @@ function Game({ onNewGame }: { onNewGame: () => void }) {
         <DayBanner />
         <UnlockCelebration />
         <Dock />
+        <Minimap />
       </main>
       <FestivalResult />
       <SeasonSummary />
