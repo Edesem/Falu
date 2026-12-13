@@ -1,6 +1,11 @@
 import { hasSpot } from './building';
 import { obbCorners, obbOverlap, obbPolylineDistance, pointInObb } from './geom';
-import { createFullVillage, createInitialState, layOutPlannedVillage, type GameState } from './state';
+import { createFullVillage as newVillage, createInitialState as newGame, layOutPlannedVillage, type GameState } from './state';
+import { openMap } from './testing/openMap';
+
+/** These tests place things anywhere on the map, so the fog is lifted. */
+const createFullVillage = (...args: Parameters<typeof newVillage>) => openMap(newVillage(...args));
+const createInitialState = (...args: Parameters<typeof newGame>) => openMap(newGame(...args));
 import { inClearing, terrainHeight } from './terrain';
 import { nearestOnPolyline, polylineLength } from './spline';
 import { unlockAll } from './unlocks';
