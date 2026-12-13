@@ -41,6 +41,21 @@ describe('treesNear (bucket index)', () => {
     expect(treesNear({ nodes }, 10, 10, 8)).toEqual(scan(nodes, 10, 10, 8));
   });
 
+  it('sees a tree swapped in place for another without the length changing', () => {
+    const nodes = randomNodes(6, 120, 30, 30);
+    treesNear({ nodes }, 15, 15, 4);
+    const i = nodes.findIndex((n) => n.kind === 'tree');
+    nodes.splice(i, 1);
+    nodes.push({ id: 5000, kind: 'tree', x: 15, y: 15, amount: 30 });
+    expect(treesNear({ nodes }, 15, 15, 40)).toEqual(scan(nodes, 15, 15, 40));
+  });
+
+  it('can leave out trees that a filter rejects, without a fresh array', () => {
+    const nodes = randomNodes(7, 300, 40, 40);
+    const stump = (n: GameNode) => n.id % 3 === 0;
+    expect(treesNear({ nodes }, 20, 20, 9, (n) => !stump(n))).toEqual(scan(nodes, 20, 20, 9).filter((n) => !stump(n)));
+  });
+
   it('works on an empty list and with a zero radius', () => {
     expect(treesNear({ nodes: [] }, 5, 5, 3)).toEqual([]);
     const nodes: GameNode[] = [{ id: 1, kind: 'tree', x: 5, y: 5, amount: 1 }];

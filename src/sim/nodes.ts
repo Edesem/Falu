@@ -131,8 +131,7 @@ export function generateNodes(
   );
   for (const [x, y] of homeSpots) add('bush', x, y, N.bush.amount);
   const wildSpots = scatter(map, (x, y) => free(x, y) && !nearHome(x + 0.5, y + 0.5), randCount(N.bush.wildCount), rng, bushScore, (x, y) => !nearHome(x, y) && bushCandidate(x, y));
-  const bushSpots = wildSpots;
-  for (const [x, y] of bushSpots) add('bush', x, y, N.bush.amount);
+  for (const [x, y] of wildSpots) add('bush', x, y, N.bush.amount);
   addOutcrops(map, seed, nodes, obstacles);
   return nodes;
 }
@@ -257,9 +256,10 @@ export function treeStage(state: Pick<GameState, 'day'>, n: GameNode): TreeStage
 /** Why a sapling cannot be planted at a point (ground, room, cost), or null if it can. Stumps do not count: planting clears them. */
 export function plantProblem(state: GameState, x: number, y: number): string | null {
   const P = N.plant;
-  const standing = { ...state, nodes: state.nodes.filter((n) => !(n.kind === 'tree' && isStump(n))) };
-  if (treesNear(standing, x, y, P.spacing).length) return 'Too close to another tree';
-  if (!isOpenGround(standing, x, y)) return 'Trees need open meadow here';
+  // Stumps do not count, and are skipped in the query so the index on `state.nodes` is reused.
+  const standingTree = (n: GameNode) => !isStump(n);
+  if (treesNear(state, x, y, P.spacing, standingTree).length) return 'Too close to another tree';
+  if (!isOpenGround(state, x, y, standingTree)) return 'Trees need open meadow here';
   const room = balance.placement.nodeRadius.tree;
   if (state.nodes.some((n) => n.kind !== 'tree' && Math.hypot(n.x - x, n.y - y) < room + balance.placement.nodeRadius[n.kind])) return 'Something else is growing there';
   if (!clearOf([...state.plots, ...state.buildings], x, y, room)) return 'Too close to a building or plot';

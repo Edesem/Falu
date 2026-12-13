@@ -7,6 +7,8 @@ import { advanceDay } from './tick';
 import { unlockAll } from './unlocks';
 
 const YEAR = 4 * balance.daysPerSeason;
+// Seeds whose first hut has a moderate stock of wood in reach (2,000-3,500): the windows below are tuned for that. Seed 1 and others
+// land beside thin woods on the 100 x 75 map, which is a property of the layout, not a regression.
 const SEEDS = [3, 6, 22];
 
 /** Plants up to `n` saplings on the open ground nearest the first woodcutter's hut, within its reach, trying a fine lattice nearest first. */
