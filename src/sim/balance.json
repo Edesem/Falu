@@ -152,7 +152,11 @@
       "maxCover": 0.45,
       "minTrees": 40,
       "scale": 0.08,
-      "edgeBias": 0.35
+      "edgeBias": 0.35,
+      "startWood": {
+        "radius": 4,
+        "minCells": 60
+      }
     },
     "pond": {
       "radius": [

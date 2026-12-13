@@ -342,5 +342,19 @@ export function forestCells(map: Pick<GameMap, 'width' | 'height' | 'regions' | 
     }
   eligible.sort((a, b) => b.v - a.v || a.y - b.y || a.x - b.x);
   const target = Math.max(F.minTrees, Math.round(cover * W * H));
-  return eligible.slice(0, target).map(({ x, y }) => [x, y]);
+  const picked = eligible.slice(0, target);
+  // However thin the woods, a copse always stands close to the village clearing, so the first woodcutter is never short of wood:
+  // the best-ranked cells near it take the place of the lowest-ranked far ones, and the tree count stays the same.
+  const C = clearingOf(map);
+  const isNear = (c: { x: number; y: number }) => clearingDistance(C, c.x + 0.5, c.y + 0.5) <= F.startWood.radius;
+  const have = picked.filter(isNear).length;
+  const missing = Math.min(F.startWood.minCells - have, target - have);
+  if (missing > 0) {
+    const chosen = new Set(picked);
+    const extra = eligible.filter((c) => !chosen.has(c) && isNear(c)).slice(0, missing);
+    const keep = picked.filter(isNear);
+    const far = picked.filter((c) => !isNear(c)).slice(0, Math.max(0, picked.length - keep.length - extra.length));
+    return [...keep, ...extra, ...far].map(({ x, y }) => [x, y]);
+  }
+  return picked.map(({ x, y }) => [x, y]);
 }
