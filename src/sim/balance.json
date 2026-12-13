@@ -532,20 +532,20 @@
     ],
     "gather": {
       "tree": {
-        "perDay": 6,
-        "carry": 4
+        "secondsPerUnit": 1,
+        "carry": 10
       },
       "stone": {
-        "perDay": 3,
-        "carry": 2
+        "secondsPerUnit": 1,
+        "carry": 10
       },
       "bush": {
-        "perDay": 5,
-        "carry": 3
+        "secondsPerUnit": 1,
+        "carry": 10
       },
       "outcrop": {
-        "perDay": 3,
-        "carry": 2
+        "secondsPerUnit": 1,
+        "carry": 10
       }
     },
     "skill": {

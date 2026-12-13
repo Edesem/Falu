@@ -125,7 +125,7 @@ export function tripTimes(s: GameState, v: Villager, kind: NodeKind, x: number, 
   const [hx, hy] = dropOffPoint(s, v);
   const distance = Math.hypot(x - hx, y - hy);
   const season = winterFactor(s);
-  const rate = O.gather[kind].perDay * speed(s, v, O.skill[kind] as keyof typeof JOB_SPECS) * season;
+  const rate = (GATHER_ROUTE_SECONDS / O.gather[kind].secondsPerUnit) * speed(s, v, O.skill[kind] as keyof typeof JOB_SPECS) * season;
   const walk = (2 * distance) / walkUnitsPerDay(s);
   const work = load / rate;
   return { walk, work, total: walk + work };
@@ -192,6 +192,14 @@ export function walkProgress(s: GameState, t: Walk, dayFraction: number): number
  * the sim may not import from the view). `walkerSpot` stretches the walks for far spots.
  */
 export const WORK_DAY = { atWork: 0.05, leaveWork: 0.72, home: 0.85 } as const;
+
+/**
+ * Real seconds, at normal speed, that one unit of route time lasts. A gatherer's whole round trip is played inside the working
+ * window (`WORK_DAY`), which the daylight clock spreads over this many seconds; `balance.orders.gather.*.secondsPerUnit`
+ * is how many of them one resource takes, so a 10-unit load is 10 seconds of work with the default of 1.
+ */
+export const GATHER_ROUTE_SECONDS =
+  ((WORK_DAY.leaveWork - WORK_DAY.atWork) / balance.nightStartsAt) * (balance.secondsPerDay - balance.nightSeconds);
 
 const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
 
@@ -331,6 +339,12 @@ function nextNode(s: GameState, kind: NodeKind, x: number, y: number): GameNode 
   return best;
 }
 
+/** A day's practice at the task's skill, for any day they got some work done. */
+function practise(v: Villager, t: Extract<Task, { type: 'gather' }>): void {
+  const key = O.skill[t.kind] as keyof typeof JOB_SPECS;
+  v.skills[key] = Math.min(W.maxSkill, (v.skills[key] ?? 0) + W.skillPerSeason / balance.daysPerSeason);
+}
+
 function gather(s: GameState, v: Villager, t: Extract<Task, { type: 'gather' }>): void {
   let time = 1;
   let worked = false;
@@ -348,7 +362,11 @@ function gather(s: GameState, v: Villager, t: Extract<Task, { type: 'gather' }>)
       t.y = node.y;
       t.trip = 0;
     }
-    if (!hasRoomFor(s, t.kind)) return finish(s, v, 'finds the stores full');
+    if (!hasRoomFor(s, t.kind)) {
+      // Work already done today still counts, even though the stores filled before the day ended.
+      if (worked) practise(v, t);
+      return finish(s, v, 'finds the stores full');
+    }
     const load = loadFrom(node, O.gather[t.kind].carry);
     const { total } = tripTimes(s, v, t.kind, node.x, node.y, load);
     const need = (1 - t.trip) * total;
@@ -364,10 +382,7 @@ function gather(s: GameState, v: Villager, t: Extract<Task, { type: 'gather' }>)
       time = 0;
     }
   }
-  if (worked && v.task === t) {
-    const key = O.skill[t.kind] as keyof typeof JOB_SPECS;
-    v.skills[key] = Math.min(W.maxSkill, (v.skills[key] ?? 0) + W.skillPerSeason / balance.daysPerSeason);
-  }
+  if (worked && v.task === t) practise(v, t);
 }
 
 function build(s: GameState, v: Villager, t: Extract<Task, { type: 'build' }>): void {
@@ -407,5 +422,7 @@ export function dailyGathering(s: GameState): Partial<Resources> {
     const r = NODE_YIELD[t.kind];
     out[r] = (out[r] ?? 0) + load / total;
   }
+  // The stores only take so much: a forecast beyond their room would never come true.
+  for (const r of Object.keys(out) as (keyof Resources)[]) out[r] = Math.min(out[r] ?? 0, Math.max(0, storageCap(s) - s.resources[r]));
   return out;
 }
