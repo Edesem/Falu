@@ -1,9 +1,7 @@
 import balance from './balance.json';
-import { createInitialState as newGame, type GameState } from './state';
-import { openMap } from './testing/openMap';
-
+import { type GameState } from './state';
 /** These tests place things anywhere on the map, so the fog is lifted. */
-const createInitialState = (...args: Parameters<typeof newGame>) => openMap(newGame(...args));
+import { createOpenInitialState as createInitialState } from './testing/openMap';
 import { addBuilding, markPlot, placementProblem, plotHousePose } from './building';
 import { isOpenGround } from './world';
 import { blockAt, distanceToPath, distanceToPaths, drawPath, pathSamples, removePath } from './paths';

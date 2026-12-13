@@ -1,11 +1,9 @@
 import { plotHousePose } from './building';
 import { findPose } from './testing/testPose';
 import { applyCommand } from './commands';
-import { activeFamilies, createFullVillage as newVillage, type GameState } from './state';
-import { openMap } from './testing/openMap';
-
+import { activeFamilies, type GameState } from './state';
 /** These tests place things anywhere on the map, so the fog is lifted. */
-const createFullVillage = (...args: Parameters<typeof newVillage>) => openMap(newVillage(...args));
+import { createOpenFullVillage as createFullVillage } from './testing/openMap';
 import { advanceDay } from './tick';
 import { unlockAll } from './unlocks';
 
