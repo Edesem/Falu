@@ -39,7 +39,7 @@ import { buildSurroundings, groundSignature, LOOKS, paintGround, skyTexture } fr
 import { hash2 } from './noise';
 import { buildGrass } from './grass';
 import { buildFog } from './fogLayer';
-import { isExplored, reveal } from '../sim/fog';
+import { isExplored } from '../sim/fog';
 import { buildPond, buildRocks, buildTrees } from './nature';
 import { freeze } from './staticMatrix';
 import { disposeScene } from './disposeScene';
@@ -238,8 +238,8 @@ export function VillageView() {
         }
         (scene.fog as THREE.Fog | null)?.color.set(sky.fog);
         pond.setSky(sky.horizon);
-        fog.setLook(sky.fog, 1);
       }
+      fog.setLook(sky.fog, 1 - 0.5 * d.night);
       // By night the moon takes over the shadow-casting light; both fade out near the horizon.
       const light = celestialLight(d);
       sunDir.set(...light.dir);
@@ -417,7 +417,12 @@ export function VillageView() {
     /** Whether the land under a world point has been seen. */
     const seen = (x: number, z: number) => isExplored(store.state, x, z);
     /** Redraws the fog and leaves out of the draw calls everything that stands under it. */
+    let fogCells = -1;
     function applyFogState() {
+      // Only when ground was opened since the last time (or the game changed): repacking trees and grass is not free.
+      const cells = store.state.explored.reduce((t, v) => t + v, 0);
+      if (cells === fogCells) return;
+      fogCells = cells;
       fog.update(store.state);
       trees.applyFog(seen);
       (grass.userData.applyFog as ((f: typeof seen) => void) | undefined)?.(seen);
@@ -826,7 +831,7 @@ export function VillageView() {
       pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
       raycaster.setFromCamera(pointer, camera);
       return pick(
-        () => raycaster.intersectObjects([...people.children, ...dynamic.children, ...stones.children, ...bushes.children], true),
+        () => raycaster.intersectObjects([...people.children, ...dynamic.children, ...stones.children.filter((c) => c.visible), ...bushes.children.filter((c) => c.visible)], true),
         () => raycaster.intersectObject(trees.group, true),
         (hit) => trees.treeNodeAt(hit),
       );
@@ -939,7 +944,6 @@ export function VillageView() {
     let lastFrame = performance.now() / 1000;
     const walkers = createWalkers();
     const workBarSprites = new WorkBarSprites(scene);
-    let lastSight = 0;
     const animate = () => {
       const s = store.state;
       if (uiRef.current.tool !== shownTool) showTool(uiRef.current.tool, lastAt);
@@ -968,13 +972,8 @@ export function VillageView() {
         animatePerson(g, g.position.x, g.position.z, t, !!green);
       });
 
-      // Wherever villagers walk they see the ground around them, and the fog lifts there.
-      if (t - lastSight > 0.25) {
-        lastSight = t;
-        let lifted = false;
-        for (const g of villagerMeshes.values()) if (reveal(s, g.position.x, g.position.z, balance.fog.sightRadius)) lifted = true;
-        if (lifted) applyFogState();
-      }
+      // Wherever villagers walk they see the ground around them, and the fog lifts there (the store tells the panels).
+      store.explore([...villagerMeshes.values()].map((g) => [g.position.x, g.position.z] as const), balance.fog.sightRadius);
 
       for (const v of s.villagers) {
         const g = villagerMeshes.get(v.id);

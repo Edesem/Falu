@@ -12,8 +12,15 @@ const F = balance.fog;
 
 /** The fog lattice for a map: how many cells across and down. */
 export function fogGrid(map: Pick<GameMap, 'width' | 'height'>): { cols: number; rows: number; cell: number } {
-  return { cols: Math.ceil(map.width / F.cell), rows: Math.ceil(map.height / F.cell), cell: F.cell };
+  const key = map.width * 100000 + map.height;
+  let grid = grids.get(key);
+  if (!grid) {
+    grid = { cols: Math.ceil(map.width / F.cell), rows: Math.ceil(map.height / F.cell), cell: F.cell };
+    grids.set(key, grid);
+  }
+  return grid;
 }
+const grids = new Map<number, { cols: number; rows: number; cell: number }>();
 
 /** A fresh, fully hidden map. */
 export function emptyExplored(map: Pick<GameMap, 'width' | 'height'>): number[] {
