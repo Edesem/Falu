@@ -64,6 +64,8 @@ const FOLIAGE: Record<Season, { conifer: string; broad: string[] | null }> = {
 export function buildTrees(s: GameState): {
   group: THREE.Group;
   recolor: (season: Season) => void;
+  /** Draws only the trees on explored ground (`seen` answers for a world point); the rest are left out of the draw calls. */
+  applyFog: (seen: (x: number, z: number) => boolean) => void;
   /** Stands every tree on the land again, after builders levelled a site beside the forest. */
   reseat: (map: GameMap) => void;
   /** Redraws trees whose stage changed (cut to stumps, regrown to young or mature); cheap when nothing changed. */
@@ -120,8 +122,9 @@ export function buildTrees(s: GameState): {
     });
   }
 
-  const conifers = spots.filter((t) => t.conifer);
-  const broad = spots.filter((t) => !t.conifer);
+  const allSpots = spots;
+  let conifers = spots.filter((t) => t.conifer);
+  let broad = spots.filter((t) => !t.conifer);
   const trunkGeo = new THREE.CylinderGeometry(0.05, 0.08, 0.5, 6).translate(0, 0.25, 0);
   const trunks = new THREE.InstancedMesh(trunkGeo, mat('#5a4030'), spots.length);
   const cones = new THREE.InstancedMesh(coniferGeometry(), withRim(new THREE.MeshStandardMaterial({ roughness: 0.95, flatShading: true })), conifers.length);
@@ -157,7 +160,9 @@ export function buildTrees(s: GameState): {
   group.add(trunks, cones, blobs);
 
   const c = new THREE.Color();
+  let lookSeason: Season | null = null;
   const recolor = (season: Season) => {
+    lookSeason = season;
     winterTrunks = season === 'winter';
     const f = FOLIAGE[season];
     conifers.forEach((t, i) => {
@@ -233,11 +238,29 @@ export function buildTrees(s: GameState): {
     [cones, conifers],
     [blobs, broad],
   ]);
+  /**
+   * Draws only the trees standing where `seen` says the land is explored: the instance lists are packed with the
+   * visible trees and the meshes' counts cut to match, so hidden woods cost the GPU nothing.
+   */
+  const applyFog = (seen: (x: number, z: number) => boolean) => {
+    const live = allSpots.filter((t) => seen(t.x, t.z));
+    conifers = live.filter((t) => t.conifer);
+    broad = live.filter((t) => !t.conifer);
+    trunks.count = live.length;
+    cones.count = conifers.length;
+    blobs.count = broad.length;
+    spotsOf.set(trunks, [...conifers, ...broad]);
+    spotsOf.set(cones, conifers);
+    spotsOf.set(blobs, broad);
+    replace();
+    if (lookSeason) recolor(lookSeason);
+    for (const mesh of [cones, blobs]) if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  };
   const treeNodeAt = (hit: THREE.Intersection) => {
     const spot = hit.instanceId === undefined ? undefined : spotsOf.get(hit.object)?.[hit.instanceId];
     return spot?.look === HIDDEN_LOOK ? undefined : spot?.nodeId;
   };
-  return { group: freeze(group), recolor, reseat, update, treeNodeAt };
+  return { group: freeze(group), recolor, applyFog, reseat, update, treeNodeAt };
 }
 
 /** Rocks and bushes dotted around the hills and the forest edge. */

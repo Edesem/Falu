@@ -129,14 +129,15 @@ Each node shows how much is left when you click it. Gathering by hand is slow, s
 
 ### Exploring and fog of war
 
-*Planned, not built yet.* The map is about 100 × 75 units and starts almost entirely hidden, like Age of Empires. The point is the pleasure of finding out what is out there, never a threat: nothing in the fog can hurt you.
+*Fog and walking reveal are built; the scout order and hidden villages are still planned.* The map is about 100 × 75 units and starts almost entirely hidden, like Age of Empires. The point is the pleasure of finding out what is out there, never a threat: nothing in the fog can hurt you.
 
 - **The start:** everything is fogged except a clear radius of about 15 units around your village. Your own village is never fogged.
+- **How it is drawn (built):** a few translucent mist sheets over the land, painted from the mask. Trees, grass, stones and bushes on fogged ground are left out of the draw calls (instance counts are cut), so a big unexplored map costs almost nothing. Building and path placement are refused on fogged ground.
 - **What the fog hides:** the land itself, and also the *world*. You do not know how many villages exist, who you can trade with, or what kind they are, until you find them. There is no list of neighbours and no map marker for a village you have not found.
-- **Villagers reveal fog as they walk.** Anyone sent to gather from a far tree or stone uncovers the ground around the path, so ordinary work slowly opens the map.
+- **Villagers reveal fog as they walk** (built: the view lifts the fog within `fog.sightRadius`, 5 units, of every villager a few times a second). Anyone sent to gather from a far tree or stone uncovers the ground around the path, so ordinary work slowly opens the map.
 - **Scouting is an order.** A scout is simply a villager sent on an order to a point in the fog (the order system in `src/sim/orders.ts` already exists; scouting is a new order kind). They walk there, uncovering ground on the way, and then stand idle or return to their previous job, like any other order. Nothing new to manage: the cost is a person's time, and the trip takes real time because the map is big.
 - **Discovery is immediate.** When a scout reaches a village, it is discovered at once; the scout does not need to walk home to report. The chronicle records it ("Found Szentmárton, Year 2") and the village appears on the map.
-- **Explored ground stays explored.** Fog is a coarse explored/unexplored mask (about 2.5 units per cell, so a 100 × 75 map is about 40 × 30 cells), saved as packed bits. It is only a visibility layer: the map itself stays gridless and continuous, and the mask is an internal lattice like the others (see A free map, not a grid).
+- **Explored ground stays explored.** Fog is a coarse explored/unexplored mask (`fog.cell` = 2.5 units per cell, so a 100 × 75 map is 40 × 30 cells), saved as `GameState.explored`, one 0/1 flag per cell (packing it into bits is left for later). It is only a visibility layer: the map itself stays gridless and continuous, and the mask is an internal lattice like the others (see A free map, not a grid).
 - **No penalty for staying home.** A player who never explores simply never meets neighbours; this fits "Compete with neighbours or ignore them" (Open choice). Trade, helping and festival visitors from a village only start once it is found.
 
 ### The opening: one house, one family
@@ -444,7 +445,7 @@ Phase 4: a bigger map, fog and visitable villages (planned)
 
 1. [ ] **A bigger map plus a spatial index.** About 100 × 75 units (up from 36 × 26), with a spatial index so queries on trees, stones, bushes and buildings stay fast.
 2. [ ] **Camera-following shadows and a chunked view.** Shadows follow the camera and only nearby chunks are drawn, so the big map runs well.
-3. [ ] **Fog of war.** A coarse explored mask (about 2.5 units per cell) saved as packed bits; a clear radius of about 15 units around the village; villagers reveal fog as they walk.
+3. [x] **Fog of war.** A coarse explored mask (2.5 units per cell, one 0/1 flag per cell in the save); a clear radius of about 15 units around the village (plus any lake or clay within about 30 units of it); villagers reveal fog as they walk.
 4. [ ] **Hidden villages and the scout order.** 3–6 villages per map, each with culture, specialty and personality, at least about 25 units away with a reachability check; discovered immediately when a villager or scout reaches them.
 5. [ ] **Visiting villages and distance-based trade.** A small real scene (a handful of houses and a church in the culture's style) per found village, and trade only with discovered villages, with the trip's cost set by distance.
 

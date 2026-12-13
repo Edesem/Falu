@@ -4,6 +4,7 @@ import { closestOnSegment, obbPointDistance, obbPolylineDistance } from './geom'
 import { BUILDING_SPECS, type Building, type Path, type Plot } from './map';
 import { isStump } from './nodes';
 import type { GameState } from './state';
+import { isExplored } from './fog';
 import { distanceToRegion } from './world';
 
 const P = balance.paths;
@@ -33,6 +34,7 @@ export function blockAt(state: GameState, x: number, y: number): string | null {
   const half = P.width / 2;
   const { width, height } = state.map;
   if (x < 0 || y < 0 || x > width || y > height) return 'Paths must stay on the map';
+  if (!isExplored(state, x, y)) return 'Unexplored ground: send someone to look first';
   if (distanceToRegion(state.map, 'pond', x, y) < half) return 'Paths cannot go into the pond';
   // Placement keeps a clearance between a path's edge and a box, so the path must leave the same room.
   const room = half + balance.placement.pathClearance;

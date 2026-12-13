@@ -2,7 +2,12 @@ import balance from './balance.json';
 import { hasSpot } from './building';
 import { generateMap, type GameMap } from './map';
 import { generateNodes } from './nodes';
-import { createFullVillage, createInitialState } from './state';
+import { createFullVillage as newVillage, createInitialState as newGame } from './state';
+import { openMap } from './testing/openMap';
+
+/** These tests place things anywhere on the map, so the fog is lifted. */
+const createFullVillage = (...args: Parameters<typeof newVillage>) => openMap(newVillage(...args));
+const createInitialState = (...args: Parameters<typeof newGame>) => openMap(newGame(...args));
 import { unlockAll } from './unlocks';
 import { polygonArea } from './geom';
 import { distanceToRegion } from './world';

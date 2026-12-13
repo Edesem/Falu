@@ -38,6 +38,8 @@ import { makeMoon } from './moon';
 import { buildSurroundings, groundSignature, LOOKS, paintGround, skyTexture } from './ground';
 import { hash2 } from './noise';
 import { buildGrass } from './grass';
+import { buildFog } from './fogLayer';
+import { isExplored } from '../sim/fog';
 import { buildPond, buildRocks, buildTrees } from './nature';
 import { freeze } from './staticMatrix';
 import { disposeScene } from './disposeScene';
@@ -237,6 +239,7 @@ export function VillageView() {
         (scene.fog as THREE.Fog | null)?.color.set(sky.fog);
         pond.setSky(sky.horizon);
       }
+      fog.setLook(sky.fog, 1 - 0.5 * d.night);
       // By night the moon takes over the shadow-casting light; both fade out near the horizon.
       const light = celestialLight(d);
       sunDir.set(...light.dir);
@@ -296,11 +299,12 @@ export function VillageView() {
     const surroundings = buildSurroundings(map);
     const trees = buildTrees(store.state);
     const pond = buildPond(map);
+    const fog = buildFog(map, store.state);
     const smoke = new Smoke();
     const weather = new Weather(width, height);
     // Birds wheel over the village, wherever it lies.
     const birds = new Birds(look0.x, look0.z);
-    scene.add(ground, surroundings.hills, surroundings.mountains, trees.group, buildRocks(store.state), pond.group, smoke.group, weather.points, birds.group);
+    scene.add(ground, surroundings.hills, surroundings.mountains, trees.group, buildRocks(store.state), pond.group, smoke.group, weather.points, birds.group, fog.group);
 
     // The containers sit at the origin and never move; what they hold keeps its own flags.
     const dynamic = freeze(new THREE.Group());
@@ -410,6 +414,27 @@ export function VillageView() {
       });
     }
 
+    /** Whether the land under a world point has been seen. */
+    const seen = (x: number, z: number) => isExplored(store.state, x, z);
+    /** Redraws the fog and leaves out of the draw calls everything that stands under it. */
+    let fogCells = -1;
+    let fogState = store.state;
+    function applyFogState() {
+      // A loaded or new game replaces the state: its fog is redrawn whatever the count.
+      if (store.state !== fogState) {
+        fogState = store.state;
+        fogCells = -1;
+      }
+      // Only when ground was opened since the last time (or the game changed): repacking trees and grass is not free.
+      const cells = store.state.explored.reduce((t, v) => t + v, 0);
+      if (cells === fogCells) return;
+      fogCells = cells;
+      fog.update(store.state);
+      trees.applyFog(seen);
+      (grass.userData.applyFog as ((f: typeof seen) => void) | undefined)?.(seen);
+      for (const group of [stoneMeshes, bushMeshes]) for (const { obj } of group.values()) obj.visible = seen(obj.position.x, obj.position.z);
+    }
+
     function refresh() {
       const s = store.state;
       const now = calendarOf(s.day).season;
@@ -440,6 +465,7 @@ export function VillageView() {
         fences = plotFences(s);
         grass = buildGrass(s, now);
         scene.add(fences, grass);
+        (grass.userData.applyFog as ((f: typeof seen) => void) | undefined)?.(seen);
       }
 
       const festive = !!s.festival.result?.held;
@@ -495,6 +521,7 @@ export function VillageView() {
         if (old) stones.remove(old.obj);
         const obj = n.kind === 'outcrop' ? outcropModel(n) : stoneModel(n);
         seat(s.map, obj);
+        obj.visible = seen(obj.position.x, obj.position.z);
         stones.add(obj);
         stoneMeshes.set(n.id, { key, obj });
       }
@@ -516,6 +543,7 @@ export function VillageView() {
         if (old) bushes.remove(old.obj);
         const obj = planted ? plantedModel(s.day, n) : bushModel(n, bushLaden(s.day, n));
         seat(s.map, obj);
+        obj.visible = seen(obj.position.x, obj.position.z);
         bushes.add(obj);
         bushMeshes.set(n.id, { key, obj });
       }
@@ -553,7 +581,11 @@ export function VillageView() {
       shadowKey++;
     }
     refresh();
-    const unsub = store.subscribe(refresh);
+    applyFogState();
+    const unsub = store.subscribe(() => {
+      refresh();
+      applyFogState();
+    });
     /** Switches the render scale; resize() resizes the renderer and the post-processing targets to match. */
     function applyPixelRatio(r: number) {
       if (r !== renderer.getPixelRatio()) {
@@ -805,7 +837,7 @@ export function VillageView() {
       pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
       raycaster.setFromCamera(pointer, camera);
       return pick(
-        () => raycaster.intersectObjects([...people.children, ...dynamic.children, ...stones.children, ...bushes.children], true),
+        () => raycaster.intersectObjects([...people.children, ...dynamic.children, ...stones.children.filter((c) => c.visible), ...bushes.children.filter((c) => c.visible)], true),
         () => raycaster.intersectObject(trees.group, true),
         (hit) => trees.treeNodeAt(hit),
       );
@@ -918,6 +950,7 @@ export function VillageView() {
     let lastFrame = performance.now() / 1000;
     const walkers = createWalkers();
     const workBarSprites = new WorkBarSprites(scene);
+    let lastSight = 0;
     const animate = () => {
       const s = store.state;
       if (uiRef.current.tool !== shownTool) showTool(uiRef.current.tool, lastAt);
@@ -945,6 +978,12 @@ export function VillageView() {
         seat(s.map, g, green ? Math.abs(Math.sin(t * 5 + i)) * 0.08 : 0);
         animatePerson(g, g.position.x, g.position.z, t, !!green);
       });
+
+      // Wherever villagers walk they see the ground around them, and the fog lifts there (the store tells the panels).
+      if (t - lastSight > 0.2) {
+        lastSight = t;
+        store.explore([...villagerMeshes.values()].map((g) => [g.position.x, g.position.z] as const), balance.fog.sightRadius);
+      }
 
       for (const v of s.villagers) {
         const g = villagerMeshes.get(v.id);
@@ -1003,6 +1042,7 @@ export function VillageView() {
       weather.animate(t);
       birds.animate(t);
       pond.animate(t);
+      fog.animate(t);
       // Held pan keys: speed grows with zoom so the view moves at the same pace on screen.
       const dt = Math.min(0.1, t - lastFrame);
       if (isAdaptive()) {
@@ -1045,6 +1085,7 @@ export function VillageView() {
       unsubGraphics();
       villagerMeshes.clear();
       workBarSprites.dispose();
+      fog.dispose();
       ro.disconnect();
       densityQuery?.removeEventListener('change', onDensityChange);
       document.removeEventListener('visibilitychange', onVisibility);

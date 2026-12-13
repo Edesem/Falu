@@ -86,6 +86,7 @@ export function grassMaterial(season: Season): THREE.MeshStandardMaterial {
  * In winter only a few dry stalks poke through the snow.
  */
 export function buildGrass(s: GameState, season: Season): THREE.Group {
+  // `group.userData.applyFog(seen)`, when there is any grass, packs the tufts on explored ground for drawing.
   const group = new THREE.Group();
   group.name = 'grass';
   const winter = season === 'winter';
@@ -129,5 +130,24 @@ export function buildGrass(s: GameState, season: Season): THREE.Group {
   });
   inst.receiveShadow = true;
   group.add(inst);
+  // Every tuft's matrix and colour as built, so the fog can pack just the explored ones into the instance buffers.
+  const allMatrices = (inst.instanceMatrix.array as Float32Array).slice();
+  const allColors = (inst.instanceColor!.array as Float32Array).slice();
+  const total = spots.length;
+  group.userData.applyFog = (seen: (x: number, z: number) => boolean) => {
+    const matrices = inst.instanceMatrix.array as Float32Array;
+    const colors = inst.instanceColor!.array as Float32Array;
+    let n = 0;
+    for (let i = 0; i < total; i++) {
+      if (!seen(spots[i][0], spots[i][1])) continue;
+      matrices.set(allMatrices.subarray(i * 16, i * 16 + 16), n * 16);
+      colors.set(allColors.subarray(i * 3, i * 3 + 3), n * 3);
+      n++;
+    }
+    inst.count = n;
+    inst.instanceMatrix.needsUpdate = true;
+    inst.instanceColor!.needsUpdate = true;
+    inst.computeBoundingSphere();
+  };
   return freeze(group);
 }
