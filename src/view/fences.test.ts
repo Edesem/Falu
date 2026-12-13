@@ -20,18 +20,22 @@ describe('fenceEdges', () => {
     expect(fenceEdges([plot(1, 10, 10, -2.3)])).toHaveLength(3);
   });
 
-  it('skips the edge two neighbouring plots share', () => {
+  it('builds exactly one fence on the edge two neighbouring plots share', () => {
     const edges = fenceEdges([plot(1, 10, 10), plot(2, 11.2, 10)]);
-    expect(edges).toHaveLength(4);
-    // Nothing runs along the shared line x = 10.6.
-    expect(edges.every(([a, b]) => !(Math.abs(a[0] - 10.6) < 1e-6 && Math.abs(b[0] - 10.6) < 1e-6))).toBe(true);
+    expect(edges).toHaveLength(5);
+    // One fence runs along the shared line x = 10.6.
+    expect(edges.filter(([a, b]) => Math.abs(a[0] - 10.6) < 1e-6 && Math.abs(b[0] - 10.6) < 1e-6)).toHaveLength(1);
+  });
+
+  it('keeps one fence between every pair in a row of plots', () => {
+    expect(fenceEdges([plot(1, 10, 10), plot(2, 11.2, 10), plot(3, 12.4, 10)])).toHaveLength(7);
   });
 
   it('skips a shared edge on a curve of turned plots, within 0.05', () => {
     const a = plot(1, 10, 10, 0.5);
     const along: [number, number] = [Math.cos(0.5) * 1.2, Math.sin(0.5) * 1.2];
     const b = plot(2, 10 + along[0] + 0.03, 10 + along[1], 0.5);
-    expect(fenceEdges([a, b])).toHaveLength(4);
+    expect(fenceEdges([a, b])).toHaveLength(5);
   });
 
   it('keeps fences between plots with a gap, or plots that meet only at a corner', () => {
@@ -56,6 +60,6 @@ describe('plotFences', () => {
   it('builds fewer where plots share a side', () => {
     const s = createFullVillage();
     s.plots = [plot(1, 10, 10), plot(2, 11.2, 10)];
-    expect((plotFences(s).children[0] as THREE.InstancedMesh).count).toBe((2 * 7 - 2 * 3) * 3);
+    expect((plotFences(s).children[0] as THREE.InstancedMesh).count).toBe((2 * 7 - 3) * 3);
   });
 });

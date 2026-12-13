@@ -25,7 +25,7 @@ function sharesLine([a, b]: Edge, [c, d]: Edge): boolean {
 
 /**
  * The fence runs around the plots: the three sides of each plot box that are not its front (the front is the local -y edge,
- * facing the path). A side two plots have in common is left out, so a row of plots shares one fence between neighbours.
+ * facing the path). A side two plots have in common is fenced once: the plot with the lower id builds it, the other leaves it out.
  */
 export function fenceEdges(plots: readonly Plot[]): Edge[] {
   const edges: Edge[] = [];
@@ -35,9 +35,10 @@ export function fenceEdges(plots: readonly Plot[]): Edge[] {
     const sides: Edge[] = [[c[1], c[2]], [c[2], c[3]], [c[3], c[0]]];
     for (const side of sides) {
       const shared = plots.some((q) => {
-        if (q === p) return false;
+        if (q === p || q.id > p.id) return false;
+        // Only a side the other plot actually fences counts: its front is never built.
         const k = obbCorners(q);
-        return ([[k[0], k[1]], [k[1], k[2]], [k[2], k[3]], [k[3], k[0]]] as Edge[]).some((e) => sharesLine(side, e));
+        return ([[k[1], k[2]], [k[2], k[3]], [k[3], k[0]]] as Edge[]).some((e) => sharesLine(side, e));
       });
       if (!shared) edges.push(side);
     }
