@@ -15,7 +15,7 @@ import { ribbonGeometry } from './pathRibbon';
 import { useGame } from '../ui/useGame';
 import type { GameState } from '../sim/state';
 import { fonoGlow } from './fonoLight';
-import { villagerPosition } from './positions';
+import { villagerPosition } from '../sim/positions';
 import { createWalkers } from './walker';
 import { buildingKey, buildingModel, fonoGlass, litGlass, plotFences, type BuildingLook } from './buildings';
 import { obbCorners, type Obb } from '../sim/geom';
@@ -950,7 +950,6 @@ export function VillageView() {
     let lastFrame = performance.now() / 1000;
     const walkers = createWalkers();
     const workBarSprites = new WorkBarSprites(scene);
-    let lastSight = 0;
     const animate = () => {
       const s = store.state;
       if (uiRef.current.tool !== shownTool) showTool(uiRef.current.tool, lastAt);
@@ -978,12 +977,6 @@ export function VillageView() {
         seat(s.map, g, green ? Math.abs(Math.sin(t * 5 + i)) * 0.08 : 0);
         animatePerson(g, g.position.x, g.position.z, t, !!green);
       });
-
-      // Wherever villagers walk they see the ground around them, and the fog lifts there (the store tells the panels).
-      if (t - lastSight > 0.2) {
-        lastSight = t;
-        store.explore([...villagerMeshes.values()].map((g) => [g.position.x, g.position.z] as const), balance.fog.sightRadius);
-      }
 
       for (const v of s.villagers) {
         const g = villagerMeshes.get(v.id);

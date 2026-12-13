@@ -2,8 +2,7 @@ import balance from './balance.json';
 import { addBuilding } from './building';
 import { SUNSET_AT } from '../view/daylight';
 import { WORK_DAY } from './orders';
-import { createFullVillage, createInitialState } from './state';
-import { isExplored } from './fog';
+import { createFullVillage } from './state';
 import { dayFractionAt, GameStore, shouldAutosave } from './store';
 
 const DAY_MS = balance.secondsPerDay * 1000;
@@ -237,17 +236,16 @@ describe('gathering while the day runs', () => {
   });
 });
 
-describe('exploring', () => {
-  it('opens fog around the given points and notifies subscribers once, only when something opened', () => {
-    const store = new GameStore(createInitialState(1));
+describe('GameStore sight', () => {
+  it('opens fog during the day as villagers walk, before the day ends, and tells subscribers', () => {
+    const g = new GameStore(createFullVillage());
+    g.state.explored.fill(0);
+    g.setSpeed('normal');
     let calls = 0;
-    store.subscribe(() => calls++);
-    const x = store.state.map.width - 3;
-    const y = store.state.map.height - 3;
-    expect(store.explore([[x, y], [x - 1, y]], 5)).toBe(true);
-    expect(calls).toBe(1);
-    expect(isExplored(store.state, x, y)).toBe(true);
-    expect(store.explore([[x, y]], 5)).toBe(false);
-    expect(calls).toBe(1);
+    g.subscribe(() => calls++);
+    g.elapse(DAY_MS / 3);
+    expect(g.state.day).toBe(0);
+    expect(g.state.explored.some((c) => c === 1)).toBe(true);
+    expect(calls).toBeGreaterThan(0);
   });
 });
