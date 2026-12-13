@@ -11,7 +11,7 @@ const createInitialState = (...args: Parameters<typeof newGame>) => openMap(newG
 import { unlockAll } from './unlocks';
 import { polygonArea } from './geom';
 import { distanceToRegion } from './world';
-import { generateTerrain, terrainHeight, vertexHeight } from './terrain';
+import { forestCells, generateTerrain, terrainHeight, vertexHeight } from './terrain';
 
 const SEEDS = Array.from({ length: 40 }, (_, i) => i + 1);
 const maps = SEEDS.map((s) => generateMap(s));
@@ -179,5 +179,25 @@ describe('lake and clay pit polygons', () => {
   it('are the same for the same seed', () => {
     expect(generateMap(7).regions).toEqual(generateMap(7).regions);
     expect(generateMap(7).regions).not.toEqual(generateMap(8).regions);
+  });
+});
+
+describe('wood near the start (#229)', () => {
+  const near = balance.map.forest.startWood;
+  // Distance from a cell's centre to the village clearing's rectangle.
+  const distToClearing = (c: { x: number; y: number; w: number; h: number }, x: number, y: number) =>
+    Math.hypot(Math.max(0, c.x - x - 0.5, x + 0.5 - c.x - c.w), Math.max(0, c.y - y - 0.5, y + 0.5 - c.y - c.h));
+
+  it.each([7, 17, 30, 20, 12, 27])('keeps enough forest close to the clearing even on a thin map (seed %i)', (seed) => {
+    const s = newVillage(seed);
+    const c = s.map.clearing!;
+    const cells = forestCells(s.map, s.rngSeed).filter(([x, y]) => distToClearing(c, x, y) <= near.radius);
+    expect(cells.length).toBeGreaterThanOrEqual(near.minCells);
+  });
+
+  it('does not change how many trees a map has', () => {
+    const s = newVillage(7);
+    const target = Math.max(balance.map.forest.minTrees, Math.round((s.map.forestCover ?? 0) * s.map.width * s.map.height));
+    expect(forestCells(s.map, s.rngSeed).length).toBe(target);
   });
 });
