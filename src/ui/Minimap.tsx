@@ -9,7 +9,7 @@ export function Minimap() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const s = game.state;
   // Redraw when the day turns or something changes on the map, not on every frame of villagers walking.
-  const key = [game.gameId, s.day, s.buildings.length, s.nodes.length, s.map.paths.length, Math.round(exploredFraction(s) * 1e4)].join(':');
+  const key = [game.gameId, s.day, s.buildings.reduce((t, b) => t + b.id, 0), s.nodes.reduce((t, n) => t + n.id, 0), s.map.paths.length, Math.round(exploredFraction(s) * 1e4)].join(':');
   useEffect(() => {
     const ctx = canvas.current?.getContext('2d');
     if (!ctx) return; // no canvas support (tests)
