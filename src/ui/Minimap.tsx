@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { exploredFraction } from '../sim/fog';
-import { MINIMAP_SCALE, renderMinimap } from './minimap';
+import { MINIMAP_SCALE, renderMinimap } from './minimapRender';
 import { useGame } from './useGame';
 
 /** The whole map in the bottom right corner: black where the fog still lies, a rough sketch of the land elsewhere. */
