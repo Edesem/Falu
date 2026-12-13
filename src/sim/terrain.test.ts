@@ -253,13 +253,28 @@ describe('distinct hills', () => {
     }
   });
 
-  it('leave the village clearing and the lake alone', () => {
+  it('leave the village clearing alone, and keep clear of it however much the outline wobbles', () => {
     for (const s of SEEDS) {
       for (const h of hillsOf(s)) {
         expect(inClearing(h.x, h.y)).toBe(false);
         for (let x = C.x; x <= C.x + C.w; x += 2) for (let y = C.y; y <= C.y + C.h; y += 2) expect(hillHeightAt([h], x, y)).toBe(0);
       }
     }
+  });
+
+  it('stand on the map: no summit lies nearer the border than half the hill\'s radius', () => {
+    for (const s of SEEDS)
+      for (const h of hillsOf(s)) {
+        const reach = Math.max(h.rx, h.ry);
+        expect(Math.min(h.x, W - h.x, h.y, H - h.y)).toBeGreaterThanOrEqual(reach * 0.5 - 1e-6);
+      }
+  });
+
+  it('keep the whole foot, wobble included, outside the clearing\'s blend', () => {
+    for (const s of SEEDS)
+      for (const h of hillsOf(s)) {
+        for (let x = C.x - 3; x <= C.x + C.w + 3; x += 1) for (let y = C.y - 3; y <= C.y + C.h + 3; y += 1) expect(hillHeightAt([h], x, y)).toBe(0);
+      }
   });
 
   it('make the land hillier than before: most maps carry a rise of several units', () => {

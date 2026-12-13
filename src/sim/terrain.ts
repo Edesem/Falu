@@ -248,6 +248,10 @@ export interface Hill {
   noise: number;
 }
 
+/** The outline wobble is kept within this range, so a hill never reaches further than `1 / MIN_WOBBLE` times its radius. */
+const MIN_WOBBLE = 0.85;
+const MAX_WOBBLE = 1.15;
+
 const hillNoise = new Map<number, ReturnType<typeof createPerlin>>();
 
 /** How high the hills of `hills` lift the land at a world point: the highest one there, 0 beyond all their feet. */
@@ -262,9 +266,12 @@ export function hillHeightAt(hills: Hill[], x: number, y: number): number {
     const v = (-dx * s + dy * c) / h.ry;
     // The outline wobbles with the angle, so no hill is a clean ellipse.
     let noise = hillNoise.get(h.noise);
-    if (!noise) hillNoise.set(h.noise, (noise = createPerlin(h.noise)));
+    if (!noise) {
+      if (hillNoise.size > 64) hillNoise.clear();
+      hillNoise.set(h.noise, (noise = createPerlin(h.noise)));
+    }
     const a = Math.atan2(v, u);
-    const wobble = 1 + fractalNoise(noise, Math.cos(a) * 1.3, Math.sin(a) * 1.3) * M.hills.edgeWobble;
+    const wobble = Math.min(MAX_WOBBLE, Math.max(MIN_WOBBLE, 1 + fractalNoise(noise, Math.cos(a) * 1.3, Math.sin(a) * 1.3) * M.hills.edgeWobble));
     const r = Math.hypot(u, v) / wobble;
     if (r >= 1) continue;
     // A rounded crown that falls away over the whole flank: (1 - r²)² keeps the summit flat and the foot feathered.
@@ -286,19 +293,21 @@ export function generateHills(seed: number, W: number, H: number, clearing: Rect
   for (let tries = 0; tries < 200 && hills.length < want; tries++) {
     const r = within(G.radius, rng());
     const stretch = within(G.stretch, rng());
+    // Whole hills only: the summit keeps half a radius from the map's border, so none is cut into a wall at the edge.
+    const margin = r * 0.5 * Math.max(Math.sqrt(stretch), 1 / Math.sqrt(stretch));
     const hill: Hill = {
-      x: round3(rng() * W),
-      y: round3(rng() * H),
+      x: round3(margin + rng() * (W - 2 * margin)),
+      y: round3(margin + rng() * (H - 2 * margin)),
       rx: round3(r * Math.sqrt(stretch)),
       ry: round3(r / Math.sqrt(stretch)),
       rot: round3(rng() * Math.PI),
       height: round3(r * within(G.heightRatio, rng())),
       noise: Math.floor(rng() * 0x7fffffff),
     };
-    const reach = Math.max(hill.rx, hill.ry);
+    const reach = Math.max(hill.rx, hill.ry) / MIN_WOBBLE;
     // Not over the village, and not piled on another hill: hills stand apart, with a valley between.
     if (clearingDistance(clearing, hill.x, hill.y) < reach + G.clearingGap) continue;
-    if (hills.some((o) => Math.hypot(o.x - hill.x, o.y - hill.y) < (Math.max(o.rx, o.ry) + reach) * 0.8)) continue;
+    if (hills.some((o) => Math.hypot(o.x - hill.x, o.y - hill.y) < (Math.max(o.rx, o.ry) / MIN_WOBBLE + reach) * 0.8)) continue;
     hills.push(hill);
   }
   return hills;

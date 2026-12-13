@@ -228,7 +228,7 @@
       ],
       "edgeWobble": 0.25,
       "clearingGap": 3,
-      "lakeGap": 5,
+      "lakeGap": 8,
       "maxSlope": 0.8
     },
     "regionVertices": 48,
