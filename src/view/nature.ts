@@ -12,7 +12,7 @@ import { freeze } from './staticMatrix';
 import { withRim } from './rimLight';
 import { waterMaterial } from './water';
 import { fbm, hash2, stream } from './noise';
-import { densityAt, forestDensity } from './forestDensity';
+import { densityAt, forestDensity, wildTrees } from './forestDensity';
 import { treeStage, type TreeStage } from '../sim/nodes';
 import { treeLook, type TreeLook } from './treeLook';
 
@@ -53,7 +53,8 @@ function broadleafGeometry(): THREE.BufferGeometry {
   return g;
 }
 
-const FOLIAGE: Record<Season, { conifer: string; broad: string[] | null }> = {
+/** Tree colours by season, shared with the planted trees (`plantedTrees.ts`). */
+export const FOLIAGE: Record<Season, { conifer: string; broad: string[] | null }> = {
   spring: { conifer: '#2f5a2c', broad: ['#6fa845', '#7fb84f', '#5e9a3e'] },
   summer: { conifer: '#2a5228', broad: ['#4f8a35', '#5a9438', '#467d30'] },
   autumn: { conifer: '#2d4f2a', broad: ['#d18a2e', '#c4552a', '#e0b23a', '#9a6a2a'] },
@@ -91,11 +92,7 @@ export function buildTrees(s: GameState): {
       nodeId: node.id,
     });
   }
-  const density = forestDensity(
-    s.nodes.filter((n) => n.kind === 'tree'),
-    width,
-    height,
-  );
+  const density = forestDensity(wildTrees(s.nodes), width, height);
   // Woods on the hills: dense behind the map's own forest edges, patchy elsewhere.
   for (let i = 0; i < 5200; i++) {
     const x = -45 + rnd() * (width + 90);
@@ -268,11 +265,7 @@ export function buildTrees(s: GameState): {
 export function buildRocks(s: GameState): THREE.InstancedMesh {
   const { width, height } = s.map;
   const rnd = stream(7);
-  const density = forestDensity(
-    s.nodes.filter((n) => n.kind === 'tree'),
-    width,
-    height,
-  );
+  const density = forestDensity(wildTrees(s.nodes), width, height);
   const spots: [number, number, number][] = [];
   for (let i = 0; i < 260; i++) {
     const x = -20 + rnd() * (width + 40);

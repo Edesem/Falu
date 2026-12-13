@@ -16,7 +16,8 @@ describe('ground material', () => {
 
   it('blends the grass, dirt and forest textures by the weight maps, sampled by world position', () => {
     const shader = compile(make().material);
-    expect(shader.vertexShader).toContain('vFaluXZ = position.xz');
+    // World position, so the weight map stays aligned however the ground mesh is placed (#285).
+    expect(shader.vertexShader).toContain('vFaluXZ = (modelMatrix * vec4(transformed, 1.0)).xz');
     for (const n of ['faluW1', 'faluW2', 'faluGrass', 'faluDirt', 'faluForest']) expect(shader.fragmentShader).toContain(`uniform sampler2D ${n}`);
     expect(shader.fragmentShader).toContain('texture2D(faluW1');
     expect(shader.fragmentShader).toContain('faluAlbedo(faluGrass');
@@ -58,9 +59,22 @@ describe('ground material', () => {
     }
   });
 
-  it('shows no texture detail until a texture has loaded, so the ground is never dark', () => {
+  it('shows no texture detail until a texture has loaded, judged by the image arriving, not its colour (#282)', () => {
+    const textures = { grass: new THREE.Texture(), dirt: new THREE.Texture(), forest: new THREE.Texture() };
+    const g = groundMaterial(createGroundWeights({ width: 10, height: 6 }), { width: 10, height: 6 }, textures);
+    const shader = compile(g.material);
+    expect(shader.fragmentShader).toContain('uniform vec3 faluLoaded');
+    expect(shader.fragmentShader).not.toContain('step(0.02');
+    expect((shader.uniforms.faluLoaded.value as THREE.Vector3).toArray()).toEqual([0, 0, 0]);
+    // A very dark image still counts as loaded.
+    textures.dirt.image = { width: 64, height: 64 };
+    expect((shader.uniforms.faluLoaded.value as THREE.Vector3).toArray()).toEqual([0, 1, 0]);
+  });
+
+  it('reads the mean of each texture from its own top mip level, whatever its size (#282)', () => {
     const { fragmentShader } = compile(make().material);
-    expect(fragmentShader).toContain('faluLoaded');
+    expect(fragmentShader).toContain('textureSize(t, 0)');
+    expect(fragmentShader).not.toContain('11.0');
   });
 
   it('does not touch the colour uniforms when the season has not changed', () => {

@@ -1,6 +1,7 @@
 import balance from '../sim/balance.json';
 import { pathSamples } from '../sim/paths';
 import { createFullVillage, createInitialState } from '../sim/state';
+import { weightAtDistance } from './groundColor';
 import { createGroundWeights, syncGroundWeights, updateGroundWeights, weightsAt, WEIGHT_PX } from './groundWeights';
 
 const centroidOf = (pts: readonly [number, number][]): [number, number] => [
@@ -148,5 +149,53 @@ describe('groundWeights', () => {
     syncGroundWeights(w, s, 'spring');
     expect(syncGroundWeights(w, s, 'summer')).toBe(true);
     expect(syncGroundWeights(w, s, 'summer')).toBe(false);
+  });
+
+  it('paints no forest floor under a planted grove (#113)', () => {
+    const s = createFullVillage(3);
+    const c = s.map.clearing!;
+    const [cx, cy] = [c.x + c.w / 2, c.y + c.h / 2];
+    let id = 50000;
+    for (let i = -2; i <= 2; i++)
+      for (let j = -2; j <= 2; j++)
+        s.nodes.push({ id: id++, kind: 'tree', x: cx + i * 0.6, y: cy + j * 0.6, amount: 5, plantedOn: s.day });
+    expect(weightsAt(full(s), cx, cy).forest).toBeLessThan(0.05);
+  });
+
+  it('weights gardens exactly as the distance to the nearest plot, for rotated and overlapping plots (#284)', () => {
+    const s = createFullVillage(3);
+    s.plots = [
+      { id: 1, x: 20, y: 20, rot: 0.4, w: 3, h: 2, pathId: 0 },
+      { id: 2, x: 21.5, y: 21, rot: -0.9, w: 2.5, h: 4, pathId: 0 },
+      { id: 3, x: 30.2, y: 12.7, rot: 2, w: 1.3, h: 1.1, pathId: 0 },
+    ];
+    s.map.paths = [];
+    const w = full(s);
+    const obbDist = (o: (typeof s.plots)[number], x: number, y: number) => {
+      const c = Math.cos(o.rot);
+      const sn = Math.sin(o.rot);
+      const lx = Math.abs((x - o.x) * c + (y - o.y) * sn) - o.w / 2;
+      const ly = Math.abs(-(x - o.x) * sn + (y - o.y) * c) - o.h / 2;
+      return Math.hypot(Math.max(lx, 0), Math.max(ly, 0)) + Math.min(Math.max(lx, ly), 0);
+    };
+    let inside = 0;
+    for (let ty = 8 * WEIGHT_PX; ty < 26 * WEIGHT_PX; ty++)
+      for (let tx = 15 * WEIGHT_PX; tx < 34 * WEIGHT_PX; tx++) {
+        const x = (tx + 0.5) / WEIGHT_PX;
+        const y = (ty + 0.5) / WEIGHT_PX;
+        const d = Math.min(...s.plots.map((p) => obbDist(p, x, y)));
+        const expected = d >= 0.3 ? 0 : weightAtDistance(d, 0.3);
+        if (expected > 0.99) inside++;
+        const lake = weightsAt(w, x, y).shore + weightsAt(w, x, y).clay;
+        if (lake > 0) continue;
+        expect(Math.abs(w.w1[(ty * w.width + tx) * 4 + 2] / 255 - expected)).toBeLessThan(1 / 255 + 1e-9);
+      }
+    expect(inside).toBeGreaterThan(100);
+  });
+
+  it('refuses to sync onto a map of another size instead of mis-indexing it (#283)', () => {
+    const s = createFullVillage(3);
+    const w = createGroundWeights({ width: s.map.width + 4, height: s.map.height });
+    expect(() => syncGroundWeights(w, s, 'spring')).toThrow(/size/);
   });
 });

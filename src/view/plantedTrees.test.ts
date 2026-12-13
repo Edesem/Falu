@@ -1,5 +1,6 @@
 import balance from '../sim/balance.json';
-import { plantedGrowth, plantedKey } from './plantedTrees';
+import * as THREE from 'three';
+import { plantedGrowth, plantedKey, plantedModel } from './plantedTrees';
 
 const node = { id: 1, kind: 'tree' as const, x: 1, y: 1, amount: 1, plantedOn: 10 };
 const YEAR = 4 * balance.daysPerSeason;
@@ -21,5 +22,19 @@ describe('planted tree look', () => {
     const big = { ...node, amount: balance.nodes.tree.amount };
     expect(plantedKey(grown, small)).not.toBe(plantedKey(grown, big));
     expect(plantedKey(grown, { ...node, amount: 0 })).toContain('stump');
+  });
+
+  it('changes colour with the season like the forest (#114)', () => {
+    const summer = 10 + YEAR / 4;
+    const winter = 10 + (YEAR * 3) / 4;
+    expect(plantedKey(summer, node)).not.toBe(plantedKey(winter, node));
+    const crown = (day: number) => {
+      let c = '';
+      plantedModel(day, node).traverse((o) => {
+        if (o instanceof THREE.Mesh && o.geometry instanceof THREE.ConeGeometry) c = (o.material as THREE.MeshStandardMaterial).color.getHexString();
+      });
+      return c;
+    };
+    expect(crown(summer)).not.toBe(crown(winter));
   });
 });

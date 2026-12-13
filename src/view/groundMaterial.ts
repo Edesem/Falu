@@ -29,6 +29,12 @@ export function loadGroundTextures(anisotropy: number, base = import.meta.env.BA
   return { grass: load(GROUND_TEXTURES.grass), dirt: load(GROUND_TEXTURES.dirt), forest: load(GROUND_TEXTURES.forest) };
 }
 
+/** 1 once a texture's image has arrived (a loader texture has no image, or an empty one, until then), else 0. */
+function isLoaded(t: THREE.Texture): number {
+  const img = t.image as { width?: number } | null | undefined;
+  return img && (img.width ?? 0) > 0 ? 1 : 0;
+}
+
 /** World units one repeat of a texture covers. */
 const TILE = 4;
 
@@ -53,6 +59,7 @@ uniform vec3 faluShore;
 uniform vec3 faluClay;
 uniform float faluDetail;
 uniform float faluTile;
+uniform vec3 faluLoaded;
 varying vec2 vFaluXZ;
 
 float faluHash(vec2 p) {
@@ -73,16 +80,15 @@ vec3 faluSample(sampler2D t, vec2 p) {
   vec3 b = texture2D(t, mat2(0.8, 0.6, -0.6, 0.8) * uv * 0.61 + 0.37).rgb;
   return mix(a, b, smoothstep(0.3, 0.7, faluNoise(p * 0.23)));
 }
-// The texture's average colour (its smallest mip), so a tint colour is the ground's average colour.
-// A level past the last is clamped to it, so 11 reaches the 1x1 level of any texture up to 2048.
+// The texture's average colour (its top, 1x1 mip, whatever the texture's size), so a tint colour is the ground's average colour.
 vec3 faluMean(sampler2D t) {
-  return textureLod(t, vec2(0.5), 11.0).rgb;
+  ivec2 size = textureSize(t, 0);
+  return textureLod(t, vec2(0.5), floor(log2(float(max(size.x, size.y))))).rgb;
 }
-// Until a texture has loaded it samples as black: show the plain tint then, never a dark ground.
-vec3 faluAlbedo(sampler2D t, vec2 p, vec3 colour) {
+// Until a texture has loaded (its loaded flag is 0) it samples as black: show the plain tint then, never a dark ground.
+vec3 faluAlbedo(sampler2D t, vec2 p, vec3 colour, float loaded) {
   vec3 mean = faluMean(t);
-  float faluLoaded = step(0.02, dot(mean, vec3(0.3333)));
-  return colour * mix(vec3(1.0), faluSample(t, p) / max(mean, vec3(0.02)), faluDetail * faluLoaded);
+  return colour * mix(vec3(1.0), faluSample(t, p) / max(mean, vec3(0.004)), faluDetail * loaded);
 }
 `;
 
@@ -101,13 +107,13 @@ const MAIN = /* glsl */ `
   float clay = smoothstep(0.3, 0.7, w2.a + jit);
   // Clumps of lighter and darker meadow, a few to a unit.
   vec3 meadow = w2.rgb * (0.93 + 0.14 * faluNoise(gp * 3.1));
-  vec3 grass = faluAlbedo(faluGrass, gp, meadow);
-  vec3 wood = faluAlbedo(faluForest, gp, faluForestColor);
+  vec3 grass = faluAlbedo(faluGrass, gp, meadow, faluLoaded.x);
+  vec3 wood = faluAlbedo(faluForest, gp, faluForestColor, faluLoaded.z);
   vec3 earth = faluStreet;
   earth = mix(earth, faluGarden, garden);
   earth = mix(earth, faluShore, shore);
   earth = mix(earth, faluClay, clay);
-  vec3 earthCol = faluAlbedo(faluDirt, gp, earth);
+  vec3 earthCol = faluAlbedo(faluDirt, gp, earth, faluLoaded.y);
   diffuseColor.rgb *= mix(mix(grass, wood, forest), earthCol, dirt);
 }
 `;
@@ -131,6 +137,7 @@ export function groundMaterial(weights: GroundWeights, map: { width: number; hei
     t.needsUpdate = true;
     return t;
   };
+  const loaded = new THREE.Vector3();
   // The meadow colour is stored as sRGB, so it is decoded on sampling; the weights are plain numbers.
   const weightTextures = { w1: dataTexture(weights.w1, THREE.NoColorSpace), w2: dataTexture(weights.w2, THREE.SRGBColorSpace) };
   const uniforms = {
@@ -147,6 +154,12 @@ export function groundMaterial(weights: GroundWeights, map: { width: number; hei
     faluClay: { value: new THREE.Color() },
     faluDetail: { value: 1 },
     faluTile: { value: TILE },
+    // 1 for each texture (grass, dirt, forest) once its image has arrived; read each time the uniforms are uploaded.
+    faluLoaded: {
+      get value() {
+        return loaded.set(isLoaded(textures.grass), isLoaded(textures.dirt), isLoaded(textures.forest));
+      },
+    },
   };
   const material = new THREE.MeshStandardMaterial({ roughness: 1 });
   material.userData.ownedTextures = [weightTextures.w1, weightTextures.w2, textures.grass, textures.dirt, textures.forest];
@@ -154,7 +167,8 @@ export function groundMaterial(weights: GroundWeights, map: { width: number; hei
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec2 vFaluXZ;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFaluXZ = position.xz;');
+      // World position, so the weight map stays aligned with the land however the mesh is placed.
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFaluXZ = (modelMatrix * vec4(transformed, 1.0)).xz;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${GLSL}`)
       .replace('#include <map_fragment>', MAIN);

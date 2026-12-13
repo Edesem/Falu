@@ -15,7 +15,7 @@ import { distanceToPolygon, type Obb } from '../sim/geom';
 import { pathSamples } from '../sim/paths';
 import balance from '../sim/balance.json';
 import { dirtyRect, type Feature } from './dirtyRect';
-import { densityAt, forestDensity, type DensityGrid } from './forestDensity';
+import { densityAt, forestDensity, wildTrees, type DensityGrid } from './forestDensity';
 import { groundFeatures } from './groundFeatures';
 import { meadowColor, weightAtDistance } from './groundColor';
 import { createKeyedMemo, createScratch, fillRect, treeSignature } from './paintCache';
@@ -53,6 +53,7 @@ export function forestWeight(density: number): number {
 
 const pathDistScratch = createScratch();
 const pathAlongScratch = createScratch();
+const gardenScratch = createScratch();
 const densityMemo = createKeyedMemo<DensityGrid>();
 
 /** Distance from a point to an oriented box (negative inside, by how far in from the nearest side). */
@@ -102,13 +103,8 @@ export function updateGroundWeights(
       { dist: pathDist, along: pathAlong },
     );
 
-  const density = densityMemo.get(`${s.map.width}x${s.map.height}:${treeSignature(s.nodes)}`, () =>
-    forestDensity(
-      s.nodes.filter((n) => n.kind === 'tree'),
-      s.map.width,
-      s.map.height,
-    ),
-  );
+  const wild = wildTrees(s.nodes);
+  const density = densityMemo.get(`${s.map.width}x${s.map.height}:${treeSignature(wild)}`, () => forestDensity(wild, s.map.width, s.map.height));
   const lake = s.map.regions.find((r) => r.kind === 'pond')?.points;
   const pit = s.map.regions.find((r) => r.kind === 'clay')?.points;
   const reach = 0.6;
@@ -124,7 +120,26 @@ export function updateGroundWeights(
   const pitNear = near(pit);
   const regionWeight = (r: ReturnType<typeof near>, x: number, y: number) =>
     r && x >= r.minX && x <= r.maxX && y >= r.minY && y <= r.maxY ? weightAtDistance(distanceToPolygon([x, y], r.poly)) : 0;
-  const plots = s.plots;
+  // Garden weight per texel, splatted plot by plot over each plot's own texel box (widened by the soft edge), so a
+  // texel costs nothing for the plots far from it.
+  const GARDEN_EDGE = 0.3;
+  const garden = gardenScratch.get(W * H);
+  fillRect(garden, W, box, 0);
+  for (const p of s.plots) {
+    const r = Math.hypot(p.w, p.h) / 2 + GARDEN_EDGE;
+    const px0 = Math.max(x0, Math.floor((p.x - r) * WEIGHT_PX));
+    const px1 = Math.min(x1, Math.ceil((p.x + r) * WEIGHT_PX));
+    const py0 = Math.max(y0, Math.floor((p.y - r) * WEIGHT_PX));
+    const py1 = Math.min(y1, Math.ceil((p.y + r) * WEIGHT_PX));
+    for (let ty = py0; ty < py1; ty++)
+      for (let tx = px0; tx < px1; tx++) {
+        const d = obbSignedDistance(p, (tx + 0.5) / WEIGHT_PX, (ty + 0.5) / WEIGHT_PX);
+        if (d < GARDEN_EDGE) {
+          const i = ty * W + tx;
+          garden[i] = Math.max(garden[i], weightAtDistance(d, GARDEN_EDGE));
+        }
+      }
+  }
   const pathHalf = balance.paths.width / 2;
   const pathSoft = balance.paths.softEdge;
 
@@ -147,22 +162,15 @@ export function updateGroundWeights(
       const path = pd < pathHalf + pathSoft ? coverage(pd, pathHalf, pathSoft) : 0;
       const lakeW = regionWeight(lakeNear, x, y);
       const pitW = lakeW > 0.999 ? 0 : regionWeight(pitNear, x, y);
-      let garden = 0;
-      for (const p of plots) {
-        // Skip a plot that cannot be within the soft edge: its bounding circle, widened by the edge, is far away.
-        const reachP = Math.hypot(p.w, p.h) / 2 + 0.3;
-        if (Math.abs(x - p.x) > reachP || Math.abs(y - p.y) > reachP) continue;
-        const d = obbSignedDistance(p, x, y);
-        if (d < 0.3) garden = Math.max(garden, weightAtDistance(d, 0.3));
-      }
-      const ground = Math.max(garden, lakeW, pitW);
+      const gardenW = garden[i];
+      const ground = Math.max(gardenW, lakeW, pitW);
       // A path lies over everything; the tints under it give way.
       const keep = 1 - path;
-      const forest = forestWeight(densityAt(density, x, y)) * (1 - Math.max(garden, lakeW, pitW));
+      const forest = forestWeight(densityAt(density, x, y)) * (1 - ground);
       const o = i * 4;
       w1[o] = byte(Math.max(path, ground));
       w1[o + 1] = byte(forest * keep);
-      w1[o + 2] = byte(garden * keep);
+      w1[o + 2] = byte(gardenW * keep);
       w1[o + 3] = byte(lakeW * keep);
       w2[o + 3] = byte(pitW * keep);
       // Meadow colour: bilinear from the coarse lattice.
@@ -185,9 +193,14 @@ export function updateGroundWeights(
 
 /**
  * Brings the weights up to date with the state, rewriting only the area around what changed since the last sync
- * (the whole map for a first sync, a new season or a new size). Returns whether anything was written.
+ * (the whole map for a first sync or a new season). Returns whether anything was written.
+ *
+ * The weights and their textures are sized once for a map: the view is rebuilt for every game (`VillageView` is keyed
+ * by the game id), so a state with a map of another size is a bug, and throws rather than mis-indexing the buffers.
  */
 export function syncGroundWeights(out: GroundWeights, s: GameState, season: Season): boolean {
+  if (out.width !== s.map.width * WEIGHT_PX || out.height !== s.map.height * WEIGHT_PX)
+    throw new Error(`ground weights are ${out.width}x${out.height} texels but the map needs another size: rebuild the view for a new map`);
   const features = groundFeatures(s);
   const prev = out.painted;
   const fresh = !prev || prev.season !== season;

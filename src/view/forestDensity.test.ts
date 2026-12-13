@@ -1,5 +1,5 @@
 import { createFullVillage } from '../sim/state';
-import { densityAt, forestDensity } from './forestDensity';
+import { densityAt, forestDensity, wildTrees } from './forestDensity';
 
 describe('forest density', () => {
   it('is higher under a tree than in the open meadow, and falls off smoothly', () => {
@@ -31,5 +31,15 @@ describe('forest density', () => {
     const c = s.map.clearing!;
     expect(mean).toBeGreaterThan(0.3);
     expect(densityAt(grid, c.x + c.w / 2, c.y + c.h / 2)).toBe(0);
+  });
+
+  it('counts only wild trees: planted saplings and groves do not make forest (#113)', () => {
+    const nodes = [
+      { id: 1, kind: 'tree', x: 1, y: 1, amount: 50 },
+      { id: 2, kind: 'tree', x: 2, y: 1, amount: 0 },
+      { id: 3, kind: 'tree', x: 3, y: 1, amount: 5, plantedOn: 4 },
+      { id: 4, kind: 'bush', x: 4, y: 1, amount: 5 },
+    ];
+    expect(wildTrees(nodes).map((n) => n.id)).toEqual([1, 2]);
   });
 });

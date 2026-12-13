@@ -21,6 +21,14 @@ export interface DensityGrid {
   data: Float32Array;
 }
 
+/**
+ * The trees that make a forest: wild tree nodes, standing or cut to stumps. Planted trees are left out: a grove of
+ * saplings is drawn as small models and should not shade the ground or the hills as a wood.
+ */
+export function wildTrees<N extends { kind: string; plantedOn?: number }>(nodes: readonly N[]): N[] {
+  return nodes.filter((n) => n.kind === 'tree' && n.plantedOn === undefined);
+}
+
 /** The density buffer of a set of trees over a map of the given size. */
 export function forestDensity(trees: readonly { x: number; y: number }[], width: number, height: number): DensityGrid {
   const step = DENSITY_STEP;

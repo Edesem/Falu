@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import balance from '../sim/balance.json';
-import { YEAR_DAYS } from '../sim/calendar';
+import { calendarOf, YEAR_DAYS } from '../sim/calendar';
 import type { GameNode } from '../sim/nodes';
 import { geo, mat } from './materials';
+import { FOLIAGE } from './nature';
 import { freeze } from './staticMatrix';
 
 const GROW_DAYS = balance.nodes.plant.cuttableYears * YEAR_DAYS;
@@ -24,9 +25,9 @@ function stage(day: number, n: GameNode): string {
   return `tree${Math.ceil((n.amount / TREE.amount) * 4)}`;
 }
 
-/** Changes whenever a planted tree should look different. */
+/** Changes whenever a planted tree should look different: a new stage, or a new season's colour. */
 export function plantedKey(day: number, n: GameNode): string {
-  return `${n.id}|planted|${stage(day, n)}`;
+  return `${n.id}|planted|${stage(day, n)}|${calendarOf(day).season}`;
 }
 
 /** A planted tree: a trunk and a cone of needles. It grows from a sapling to a young tree, then fills out with its stock; a cut one is a stump. */
@@ -41,7 +42,7 @@ export function plantedModel(day: number, n: GameNode): THREE.Group {
   trunk.scale.set(scale, stump ? 0.25 : scale, scale);
   g.add(trunk);
   if (!stump) {
-    const crown = new THREE.Mesh(geo('planted-crown', () => new THREE.ConeGeometry(0.28, 0.9, 7)), mat('#3f6b34', { flat: true }));
+    const crown = new THREE.Mesh(geo('planted-crown', () => new THREE.ConeGeometry(0.28, 0.9, 7)), mat(FOLIAGE[calendarOf(day).season].conifer, { flat: true }));
     crown.position.y = 0.8 * scale;
     crown.scale.setScalar(scale);
     crown.castShadow = crown.receiveShadow = true;
