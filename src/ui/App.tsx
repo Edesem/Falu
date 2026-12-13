@@ -3,6 +3,7 @@ import { AudioEngine } from '../audio/engine';
 import { GameStore, shouldAutosave } from '../sim/store';
 import { VillageView } from '../view/VillageView';
 import { AudioProvider, useGameSounds } from './audio';
+import { DayBanner } from './DayBanner';
 import { Decisions } from './Decisions';
 import { Settlers } from './Settlers';
 import { Dock } from './Dock';
@@ -80,6 +81,7 @@ function Game({ onNewGame }: { onNewGame: () => void }) {
           <Inspector />
         </div>
         <Notice />
+        <DayBanner />
         <UnlockCelebration />
         <Dock />
       </main>

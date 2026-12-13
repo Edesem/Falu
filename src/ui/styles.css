@@ -179,6 +179,14 @@ button.small { font-size: 11px; padding: 0 5px; }
 .toast.celebration { background: #fff6d6; color: #5a4210; border-color: #e6c766; }
 .buildlist li.locked { opacity: 0.65; }
 .buildlist .unlock-hint { display: block; font-style: italic; }
+/* "Day N" announcement: upper middle of the village view, fades in and out, never blocks clicks. */
+.day-banner {
+  position: absolute; left: 50%; top: 14%; transform: translateX(-50%); z-index: 4; pointer-events: none;
+  font-size: clamp(48px, 9vw, 120px); font-weight: 700; letter-spacing: 0.04em; white-space: nowrap;
+  color: #fff6d6; text-shadow: 0 2px 0 rgba(60,40,10,0.55), 0 4px 24px rgba(20,10,0,0.6);
+  opacity: 0; animation: day-banner-fade ease-in-out both;
+}
+@keyframes day-banner-fade { 0% { opacity: 0; } 20% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, -6px); } }
 
 .menu { margin-left: auto; position: relative; }
@@ -189,6 +197,6 @@ button.small { font-size: 11px; padding: 0 5px; }
 }
 .menu-popup button { text-align: left; }
 .menu-popup hr { border: 0; border-top: 1px dashed #d8c6a4; width: 100%; margin: 2px 0; }
-@media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .toast { animation: none; } .day-banner { animation-name: none; opacity: 1; } }
 .topbar .idle-count { background: #ffd23f; color: #3b2a10; font-weight: 600; }
 .trade-icon { margin: 0 0.25em; }
