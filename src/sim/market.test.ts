@@ -1,5 +1,6 @@
 import { applyCommand } from './commands';
 import { welcomeFamily } from './festival';
+import { storageCap } from './building';
 import { marketPrice, NEIGHBOUR_VILLAGES, neighbourToday, tradeLeft, tradeValue } from './market';
 import { createFullVillage, type Culture, type GameState } from './state';
 import { advanceDay } from './tick';
@@ -239,5 +240,37 @@ describe('trade totals', () => {
     applyCommand(s, { type: 'trade', neighbour: 1, resource: 'food', amount: -10 });
     expect(tradeLeft(s, 1, 'food')).toBe(30);
     expect(tradeLeft(s, 0, 'food')).toBe(40);
+  });
+});
+
+describe('stock-aware selling', () => {
+  const saxon = () => ({ ...NEIGHBOUR_VILLAGES[2], surplus: 'clay', wants: 'reed' }) as const;
+
+  it('pays full price while the stores are below the threshold', () => {
+    const s = createFullVillage();
+    s.resources.food = 0;
+    expect(marketPrice(s, saxon(), 'food', 'sell')).toBeCloseTo(0.6);
+  });
+
+  it('pays less the closer the stock is to the storage cap, and never touches buying', () => {
+    const s = createFullVillage();
+    const cap = storageCap(s);
+    s.resources.food = cap * 0.9;
+    const high = marketPrice(s, saxon(), 'food', 'sell');
+    s.resources.food = cap;
+    const full = marketPrice(s, saxon(), 'food', 'sell');
+    expect(high).toBeLessThan(0.6);
+    expect(full).toBeLessThan(high);
+    expect(marketPrice(s, saxon(), 'food', 'buy')).toBeCloseTo(1);
+  });
+
+  it('prices each unit by the stock left, so splitting a sale never pays more', () => {
+    const s = createFullVillage();
+    s.resources.food = storageCap(s);
+    const n = saxon();
+    const whole = tradeValue(s, n, 'food', 'sell', 20);
+    let parts = 0;
+    for (let i = 0; i < 20; i++) parts += tradeValue(s, { ...n, sold: { food: i } }, 'food', 'sell', 1);
+    expect(parts).toBeLessThanOrEqual(whole);
   });
 });

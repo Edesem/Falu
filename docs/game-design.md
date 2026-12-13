@@ -256,6 +256,7 @@ Trade runs on trust, and trust runs on shared language, family ties and church. 
 
 - **Same culture = better trade.** A Romanian village trading with Romanian neighbours, or a Székely village with Székely ones, gets better prices and more families wanting to move in.
 - **Different culture = normal trade, not blocked.** Prices are a bit worse and deals take longer. Friendship built through helping each other closes the gap over time.
+- **Selling is not free money.** Each unit you sell a neighbour in one market day lowers what they pay for the next (1% a unit, `sellDropPerUnit`), and a full barn weakens your hand: once a good fills more than 70% of the storage cap (`glutStart`) the sell price falls, reaching 40% less at a completely full store (`glutDrop`). Buying is not affected. Sell before the stores are bursting, or build storage.
 - **Mixed villages are go-betweens.** They get fair prices with everyone, can host bilingual market days, and can broker deals between villages that don't trade well with each other.
 
 Neighbours are generated for each new map, weighted by region. Most of a Székelyföld map will be Hungarian, while Mezőség and Maros-Küküllő maps roll a real mix. So the smart choice changes from map to map: surrounded by Romanian villages, leaning Romanian pays off; surrounded by Hungarian ones, the opposite. You only learn who your neighbours are by finding them (see Exploring and fog of war), so the mix is something you discover, not something you are told at the start.
