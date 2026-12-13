@@ -46,7 +46,7 @@ export function Inspector() {
             onChange={(e) => {
               const job = e.target.value as Job;
               const refusals = group.map((v) => game.dispatch({ type: 'setJob', villagerId: v.id, job, dayFraction: game.dayFraction })).filter(Boolean);
-              notify(refusals.length === group.length ? refusals[0] : null);
+              notify(refusals.length === 0 ? null : refusals.length === group.length ? refusals[0] : `${refusals.length} of ${group.length} could not take that job: ${refusals[0]}`);
             }}
           >
             <option value="" disabled>

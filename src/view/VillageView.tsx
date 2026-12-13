@@ -775,6 +775,12 @@ export function VillageView() {
       boxEl.hidden = false;
       Object.assign(boxEl.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.right - box.left}px`, height: `${box.bottom - box.top}px` });
     }
+    // An interrupted drag (a cancelled pointer, alt-tab) drops the box without selecting.
+    function dropBox() {
+      boxing = false;
+      pressedAt = null;
+      boxEl.hidden = true;
+    }
     function endBox(e: PointerEvent) {
       boxing = false;
       boxEl.hidden = true;
@@ -900,6 +906,8 @@ export function VillageView() {
     };
     renderer.domElement.addEventListener('wheel', onWheel, { capture: true, passive: false });
     window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', dropBox);
+    window.addEventListener('blur', dropBox);
     window.addEventListener('keydown', onKey);
     window.addEventListener('keyup', onKey);
 
@@ -1039,6 +1047,8 @@ export function VillageView() {
       document.removeEventListener('visibilitychange', onVisibility);
       renderer.domElement.removeEventListener('wheel', onWheel, { capture: true });
       window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', dropBox);
+      window.removeEventListener('blur', dropBox);
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('keyup', onKey);
       window.removeEventListener('keydown', onPanKey);

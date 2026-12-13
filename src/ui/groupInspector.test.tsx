@@ -39,3 +39,31 @@ describe('a boxed group of villagers', () => {
     for (const v of group) expect(store.state.villagers.find((x) => x.id === v.id)!.job).toBe('idle');
   });
 });
+
+describe('a group job change that only partly works', () => {
+  it('says how many could not take the job', () => {
+    const store = new GameStore();
+    const [a, b, child] = store.state.villagers;
+    a.age = 30;
+    b.age = 30;
+    child.age = 5;
+    a.job = 'farmer';
+    b.job = 'farmer';
+    let notice: string | null = null;
+    function Watch() {
+      notice = useUi().notice;
+      return null;
+    }
+    render(
+      <GameProvider store={store}>
+        <UiProvider>
+          <Watch />
+          <Select ids={[a.id, b.id, child.id]} />
+          <Inspector />
+        </UiProvider>
+      </GameProvider>,
+    );
+    fireEvent.change(screen.getByLabelText('Job'), { target: { value: 'farmer' } });
+    expect(notice).toMatch(/could not take that job/);
+  });
+});
