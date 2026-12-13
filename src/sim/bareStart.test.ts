@@ -202,6 +202,12 @@ describe('a first year from the bare start', () => {
       s.nodes
         .filter((n) => n.kind === kind && n.amount > 0 && (kind !== 'bush' || (s.day >= D && s.day < 3 * D)))
         .sort((a, b) => Math.hypot(a.x - hx, a.y - hy) - Math.hypot(b.x - hx, b.y - hy))[0];
+    // No fallback to trees: if the stone near the house ran out, the test says so instead of hiding it.
+    const stone = () => {
+      const n = nearest('stone');
+      expect(n, `stone left to gather on day ${s.day}`).toBeDefined();
+      return n;
+    };
     let worstHardship = 0;
     while (s.day < 4 * D) {
       if (s.day === 0) {
@@ -227,7 +233,7 @@ describe('a first year from the bare start', () => {
               ? ({ type: 'node', id: berries.id } as const)
               : s.resources.wood < 160
                 ? ({ type: 'node', id: nearest('tree').id } as const)
-                : ({ type: 'node', id: (nearest('stone') ?? nearest('tree')).id } as const);
+                : ({ type: 'node', id: stone().id } as const);
         applyCommand(s, { type: 'orderVillager', villagerId: v.id, target });
       }
       advanceDay(s);
