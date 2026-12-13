@@ -44,6 +44,10 @@ describe('closestOnSegment', () => {
 });
 
 describe('pointInPolygon', () => {
+  it('counts a point a hair outside an edge as outside, and one within 1e-10 of it as on it', () => {
+    expect(pointInPolygon([2, -1e-6], square)).toBe(false);
+    expect(pointInPolygon([2, -1e-10], square)).toBe(true);
+  });
   it('convex', () => {
     expect(pointInPolygon([2, 2], square)).toBe(true);
     expect(pointInPolygon([5, 2], square)).toBe(false);

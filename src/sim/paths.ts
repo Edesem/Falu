@@ -1,5 +1,5 @@
 import balance from './balance.json';
-import { nearestOnPolyline, polylineLength, samplePath, type Pt } from './spline';
+import { distanceToPolyline, nearestOnPolyline, polylineLength, samplePath, type Pt } from './spline';
 import { closestOnSegment, obbPointDistance, obbPolylineDistance } from './geom';
 import { BUILDING_SPECS, type Building, type Path, type Plot } from './map';
 import { isStump } from './nodes';
@@ -20,6 +20,8 @@ const round3 = (v: number) => Math.round(v * 1000) / 1000;
 /** The smooth polyline of a path, derived from its control points and cached; never saved. */
 const sampled = new WeakMap<Path, Pt[]>();
 
+const bounded = new WeakMap<Path, [number, number, number, number]>();
+
 export function pathSamples(path: Path): Pt[] {
   let s = sampled.get(path);
   if (!s) {
@@ -27,6 +29,27 @@ export function pathSamples(path: Path): Pt[] {
     sampled.set(path, s);
   }
   return s;
+}
+
+/**
+ * Distance from (x, y) to a path's centre line, or Infinity when the point is provably farther than `limit` (judged by the
+ * path's bounding box, cached with its samples). Ground queries ask this of every cell of a big map, almost all far from any path.
+ */
+export function distanceToPath(path: Path, x: number, y: number, limit = Infinity): number {
+  const line = pathSamples(path);
+  let box = bounded.get(path);
+  if (!box) {
+    box = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const [px, py] of line) {
+      box[0] = Math.min(box[0], px);
+      box[1] = Math.min(box[1], py);
+      box[2] = Math.max(box[2], px);
+      box[3] = Math.max(box[3], py);
+    }
+    bounded.set(path, box);
+  }
+  if (line.length > 1 && Math.max(box[0] - x, x - box[2], box[1] - y, y - box[3]) > limit) return Infinity;
+  return distanceToPolyline(line, [x, y]);
 }
 
 /** Why a path may not pass through (x, y), or null if it may. Stumps never block; they are cleared by `drawPath`. */
@@ -129,7 +152,7 @@ export function drawPath(state: GameState, points: readonly Pt[]): string | null
 /** Distance from a point to the nearest path's centre line (Infinity if there is none). */
 export function distanceToPaths(state: Pick<GameState, 'map'>, x: number, y: number): number {
   let best = Infinity;
-  for (const path of state.map.paths) best = Math.min(best, nearestOnPolyline(pathSamples(path), [x, y]).dist);
+  for (const path of state.map.paths) best = Math.min(best, distanceToPath(path, x, y, best));
   return best;
 }
 
