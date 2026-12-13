@@ -195,6 +195,18 @@ describe('wood near the start (#229)', () => {
     expect(cells.length).toBeGreaterThanOrEqual(near.minCells);
   });
 
+  it.each([7, 17, 30, 20, 12, 27])('still stands that many trees near the clearing once spacing has thinned them (seed %i)', (seed) => {
+    const s = newVillage(seed);
+    const c = s.map.clearing!;
+    const trees = s.nodes.filter((n) => n.kind === 'tree' && distToClearing(c, Math.floor(n.x), Math.floor(n.y)) <= near.radius);
+    expect(trees.length).toBeGreaterThanOrEqual(near.minTrees);
+  });
+
+  it.each([7, 17, 30, 20, 12, 27])('keeps at least minTrees trees on a thin map (seed %i)', (seed) => {
+    const s = newVillage(seed);
+    expect(s.nodes.filter((n) => n.kind === 'tree').length).toBeGreaterThanOrEqual(balance.map.forest.minTrees);
+  });
+
   it('does not change how many trees a map has', () => {
     const s = newVillage(7);
     const target = Math.max(balance.map.forest.minTrees, Math.round((s.map.forestCover ?? 0) * s.map.width * s.map.height));

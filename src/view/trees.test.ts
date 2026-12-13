@@ -53,7 +53,9 @@ describe('the forest is made of individual trees', () => {
     }
     const wild = s.nodes.filter((n) => n.kind === 'tree' && n.plantedOn === undefined);
     expect(wild.length).toBeGreaterThan(0);
-    for (const n of wild) expect(perNode.get(n.id) ?? 1).toBe(1);
+    const inMap = wild.filter((n) => n.x >= 0 && n.y >= 0 && n.x <= s.map.width && n.y <= s.map.height);
+    expect(perNode.size).toBeGreaterThan(inMap.length * 0.9); // nearly every node has its tree (a neighbour's crown can cover one)
+    for (const n of inMap) expect(perNode.get(n.id) ?? 1).toBe(1);
     // No drawn tree is shared: every in-map trunk belongs to its own node.
     expect([...perNode.values()].every((c) => c === 1)).toBe(true);
   }, 30_000);

@@ -155,7 +155,8 @@
       "edgeBias": 0.35,
       "startWood": {
         "radius": 4,
-        "minCells": 60
+        "minCells": 90,
+        "minTrees": 60
       }
     },
     "pond": {

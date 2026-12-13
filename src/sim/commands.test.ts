@@ -72,6 +72,7 @@ describe('path commands', () => {
   it('drawPath adds a path once unlocked, and removePath takes it away again', () => {
     const { s, row, x } = bare();
     unlockAll(s);
+    s.nodes = s.nodes.filter((n) => n.kind === 'sheep' || Math.abs(n.y - row) > 2 || n.x < x - 2 || n.x > x + 6); // keep the corridor free, whatever the map put there
     expect(applyCommand(s, { type: 'drawPath', points: [[x, row], [x + 4, row]] })).toBeNull();
     expect(s.map.paths).toHaveLength(2);
     expect(applyCommand(s, { type: 'removePath', pathId: s.map.paths[1].id })).toBeNull();
