@@ -6,7 +6,7 @@ import type { OrderTarget } from '../sim/orders';
 import { calendarOf, type Season } from '../sim/calendar';
 import { useUi } from '../ui/uiState';
 import { isLongPress, moveMarkerAt } from './moveMarker';
-import { HeldKeys, isClick, mouseButtonsFor, ordersOnRelease, panStep, selectsOnRelease, startTarget } from './cameraPan';
+import { HeldKeys, mouseButtonsFor, ordersOnRelease, panStep, selectsOnRelease, startTarget } from './cameraPan';
 import balance from '../sim/balance.json';
 import { PathStroke } from './pathInput';
 import { committedPoints, previewStroke, strokeReleaseAction, type StrokePreview } from './pathPreview';
@@ -45,6 +45,7 @@ import { buildGroundMesh, groundPointAt, seat, updateGroundHeights } from './ter
 import { terrainHeight } from '../sim/terrain';
 import { pick, type Picked } from './picking';
 import { sheepKey, sheepModel } from './sheep';
+import { SheepDrag } from './sheepDrag';
 import { bushKey, bushLaden, bushModel } from './bushes';
 import { plantedKey, plantedModel } from './plantedTrees';
 import { outcropKey, outcropModel, stoneKey, stoneModel } from './stones';
@@ -757,18 +758,29 @@ export function VillageView() {
     // A right press may start a drag that turns the camera: order only on a click.
     let rightPressedAt: { x: number; y: number } | null = null;
     // A left press on a sheep may become a drag that carries it across the meadow; a plain click selects (or orders) as usual.
-    let sheepDrag: { id: number; start: { x: number; y: number }; moving: boolean } | null = null;
+    const sheepDrag = new SheepDrag();
+    /** However a press on a sheep ends, the camera gets its mouse back. Returns whether it had been a drag. */
+    function endSheepPress(): boolean {
+      const { wasActive, dragged } = sheepDrag.end();
+      if (wasActive) {
+        controls.enabled = true;
+        renderer.domElement.style.cursor = '';
+      }
+      return dragged;
+    }
     function onSheepDown(e: PointerEvent) {
       if (e.button !== 0 || uiRef.current.tool) return;
       const id = pickAt(e)?.nodeId;
       if (id === undefined || store.state.nodes.find((n) => n.id === id)?.kind !== 'sheep') return;
       controls.enabled = false; // the press is the sheep's, not the camera's
-      sheepDrag = { id, start: { x: e.clientX, y: e.clientY }, moving: false };
+      sheepDrag.begin(id, e.clientX, e.clientY);
     }
+    let lastSheepMove = 0;
     function dragSheep(e: PointerEvent) {
-      if (!sheepDrag) return;
-      if (!sheepDrag.moving && isClick(sheepDrag.start, { x: e.clientX, y: e.clientY })) return;
-      sheepDrag.moving = true;
+      if (!sheepDrag.move(e.clientX, e.clientY)) return;
+      // High-rate mice fire far more moves than frames: one store update per ~frame is plenty.
+      if (e.timeStamp - lastSheepMove < 16) return;
+      lastSheepMove = e.timeStamp;
       const at = pointUnder(e);
       // A spot the sheep cannot stand on leaves it where it last was.
       if (at) store.dispatch({ type: 'moveSheep', id: sheepDrag.id, x: at[0], y: at[1] });
@@ -851,13 +863,7 @@ export function VillageView() {
       select(null);
     }
     const onUp = (e: PointerEvent) => {
-      const dragged = sheepDrag?.moving;
-      if (sheepDrag) {
-        sheepDrag = null;
-        controls.enabled = true;
-        renderer.domElement.style.cursor = '';
-      }
-      if (dragged) {
+      if (endSheepPress()) {
         pressedAt = null;
         return;
       }
@@ -906,6 +912,8 @@ export function VillageView() {
     };
     renderer.domElement.addEventListener('wheel', onWheel, { capture: true, passive: false });
     window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', endSheepPress);
+    window.addEventListener('blur', endSheepPress);
     window.addEventListener('keydown', onKey);
     window.addEventListener('keyup', onKey);
 
@@ -1039,6 +1047,8 @@ export function VillageView() {
       renderer.domElement.removeEventListener('wheel', onWheel, { capture: true });
       renderer.domElement.removeEventListener('pointerdown', onSheepDown, { capture: true });
       window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', endSheepPress);
+      window.removeEventListener('blur', endSheepPress);
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('keyup', onKey);
       window.removeEventListener('keydown', onPanKey);

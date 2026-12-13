@@ -62,6 +62,7 @@ export function deserialize(json: string): GameState {
     state.unlocked ??= RULES.map((r) => r.building).filter((b) => b !== 'quarry' && b !== 'gatherersHut');
     unlockPresent(state);
   }
+  // Sheep arrived without a save-version bump: a village saved before them simply has no flock.
   // The working day is played live and a loaded game starts again at dawn: gatherers set out from their door, carrying what they hold.
   state.dayClock = 0;
   for (const v of state.villagers) {

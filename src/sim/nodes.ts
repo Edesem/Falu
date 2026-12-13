@@ -167,8 +167,8 @@ export function addSheep(map: GameMap, seed: number, nodes: GameNode[], obstacle
   for (let placed = 0, tries = 0; placed < count && tries < 1000; tries++) {
     const x = rng() * map.width;
     const y = rng() * map.height;
-    if (inClearing(map, x, y) || !clearOf(obstacles, x, y, room + 0.1) || !openPoint(map, nodes, x, y)) continue;
-    if (nodes.some((n) => Math.hypot(n.x - x, n.y - y) < room + balance.placement.nodeRadius[n.kind] + 0.2)) continue;
+    if (inClearing(map, x, y) || !clearOf(obstacles, x, y, room + N.sheep.clearance) || !openPoint(map, nodes, x, y)) continue;
+    if (nodes.some((n) => Math.hypot(n.x - x, n.y - y) < room + balance.placement.nodeRadius[n.kind] + N.sheep.spacing)) continue;
     const amount = lo + Math.floor(rng() * (hi - lo + 1));
     nodes.push({ id: nextId++, kind: 'sheep', x, y, amount, full: amount });
     placed++;

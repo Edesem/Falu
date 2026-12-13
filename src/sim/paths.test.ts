@@ -96,11 +96,11 @@ describe('drawPath: obstacles', () => {
   });
 
   it('refuses a path through a stone or a rock outcrop', () => {
-    for (const kind of ['stone', 'outcrop'] as const) {
+    for (const kind of ['stone', 'outcrop', 'sheep'] as const) {
       const s = emptyState();
       const { x, y } = dryRow(s);
       s.nodes.push({ id: 900, kind, x: x + 2, y: y + 0.1, amount: 10 });
-      expect(drawPath(s, [[x, y], [x + 4, y]])).toMatch(/stone|rock/i);
+      expect(drawPath(s, [[x, y], [x + 4, y]])).toMatch(/stone|rock|sheep/i);
       expect(s.map.paths).toHaveLength(0);
     }
   });
