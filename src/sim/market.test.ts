@@ -1,5 +1,7 @@
 import { applyCommand } from './commands';
 import { welcomeFamily } from './festival';
+import balance from './balance.json';
+import { storageCap } from './building';
 import { marketPrice, NEIGHBOUR_VILLAGES, neighbourToday, tradeLeft, tradeValue } from './market';
 import { createFullVillage, type Culture, type GameState } from './state';
 import { advanceDay } from './tick';
@@ -239,5 +241,67 @@ describe('trade totals', () => {
     applyCommand(s, { type: 'trade', neighbour: 1, resource: 'food', amount: -10 });
     expect(tradeLeft(s, 1, 'food')).toBe(30);
     expect(tradeLeft(s, 0, 'food')).toBe(40);
+  });
+});
+
+describe('stock-aware selling', () => {
+  const saxon = () => ({ ...NEIGHBOUR_VILLAGES[2], surplus: 'clay', wants: 'reed' }) as const;
+
+  it('pays full price while the stores are below the threshold', () => {
+    const s = createFullVillage();
+    s.resources.food = 0;
+    expect(marketPrice(s, saxon(), 'food', 'sell')).toBeCloseTo(0.6);
+  });
+
+  it('pays less the closer the stock is to the storage cap, and never touches buying', () => {
+    const s = createFullVillage();
+    const cap = storageCap(s);
+    s.resources.food = cap * 0.9;
+    const high = marketPrice(s, saxon(), 'food', 'sell');
+    s.resources.food = cap;
+    const full = marketPrice(s, saxon(), 'food', 'sell');
+    expect(high).toBeLessThan(0.6);
+    expect(full).toBeLessThan(high);
+    expect(marketPrice(s, saxon(), 'food', 'buy')).toBeCloseTo(1);
+  });
+
+  it('prices each unit by the stock left, so splitting a sale never pays more', () => {
+    const whole = createFullVillage();
+    whole.resources.food = storageCap(whole);
+    whole.resources.coins = 0;
+    const split = createFullVillage();
+    split.resources.food = storageCap(split);
+    split.resources.coins = 0;
+    for (const s of [whole, split]) {
+      runTo(s, 15);
+      s.resources.food = storageCap(s);
+      s.resources.coins = 0;
+    }
+    expect(applyCommand(whole, { type: 'trade', neighbour: 2, resource: 'food', amount: -20 })).toBeNull();
+    for (let i = 0; i < 20; i++) {
+      expect(applyCommand(split, { type: 'trade', neighbour: 2, resource: 'food', amount: -1 })).toBeNull();
+    }
+    expect(split.resources.coins).toBeLessThanOrEqual(whole.resources.coins);
+  });
+
+  it('keeps sell prices finite when a balance edit sets glutStart to 1 or more', () => {
+    const s = createFullVillage();
+    s.resources.food = storageCap(s);
+    const saved = balance.market.glutStart;
+    try {
+      for (const glutStart of [1, 1.5]) {
+        balance.market.glutStart = glutStart;
+        expect(Number.isFinite(marketPrice(s, saxon(), 'food', 'sell'))).toBe(true);
+      }
+    } finally {
+      balance.market.glutStart = saved;
+    }
+  });
+
+  it('keeps its balance numbers in a range that gives a sane price', () => {
+    expect(balance.market.glutStart).toBeGreaterThanOrEqual(0);
+    expect(balance.market.glutStart).toBeLessThan(1);
+    expect(balance.market.glutDrop).toBeGreaterThanOrEqual(0);
+    expect(balance.market.glutDrop).toBeLessThanOrEqual(1);
   });
 });

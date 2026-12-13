@@ -49,6 +49,7 @@ export { buildingObb };
  */
 export function bareWorld(seed = 1): GameState {
   const s = createInitialState(seed);
+  s.explored.fill(1);
   unlockAll(s);
   s.nodes = [];
   s.buildings = [];

@@ -1,4 +1,4 @@
-import type { Point } from './positions';
+import type { Point } from '../sim/positions';
 
 /** Walking pace in world units per real second at normal game speed. */
 export const WALK_SPEED = 2.2;

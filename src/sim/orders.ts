@@ -1,3 +1,4 @@
+import { reveal } from './fog';
 import balance from './balance.json';
 import { calendarOf } from './calendar';
 import { storageCap } from './building';
@@ -542,6 +543,8 @@ export function stepWork(s: GameState, to: number, nightStart = balance.nightSta
         const t = v.task;
         if (t?.type === 'gather') {
           stepGather(s, v, t, dt);
+          const [gx, gy] = gatherSpot(s, v, t);
+          reveal(s, gx, gy, balance.fog.sightRadius);
           // A day's practice comes from a day's work.
           const key = O.skill[t.kind] as keyof typeof JOB_SPECS;
           v.skills[key] = Math.min(W.maxSkill, (v.skills[key] ?? 0) + (W.skillPerSeason / balance.daysPerSeason) * (dt / window));

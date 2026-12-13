@@ -1,0 +1,83 @@
+import { createRng } from './rng';
+import type { GameNode } from './nodes';
+import { treesNear } from './world';
+
+const KINDS = ['tree', 'tree', 'tree', 'stone', 'bush', 'outcrop'] as const;
+
+function randomNodes(seed: number, n: number, w: number, h: number): GameNode[] {
+  const rng = createRng(seed);
+  return Array.from({ length: n }, (_, i) => ({ id: i + 1, kind: KINDS[Math.floor(rng() * KINDS.length)], x: rng() * w, y: rng() * h, amount: 10 }));
+}
+
+/** The old linear scan, kept here as the reference the index must match. */
+const scan = (nodes: readonly GameNode[], x: number, y: number, r: number) => nodes.filter((n) => n.kind === 'tree' && Math.hypot(n.x - x, n.y - y) <= r);
+
+describe('treesNear (bucket index)', () => {
+  it('returns exactly what a linear scan returns, in the same order, on random states', () => {
+    for (let seed = 1; seed <= 6; seed++) {
+      const nodes = randomNodes(seed, 600, 100, 75);
+      const rng = createRng(seed * 77);
+      for (let q = 0; q < 300; q++) {
+        const x = rng() * 110 - 5;
+        const y = rng() * 85 - 5;
+        const r = [0.3, 0.8, 1.5, 2.5, 6, 13][Math.floor(rng() * 6)];
+        expect(treesNear({ nodes }, x, y, r)).toEqual(scan(nodes, x, y, r));
+      }
+    }
+  });
+
+  it('sees nodes pushed onto the same array after an earlier query', () => {
+    const nodes = randomNodes(3, 100, 40, 40);
+    expect(treesNear({ nodes }, 20, 20, 5)).toEqual(scan(nodes, 20, 20, 5));
+    nodes.push({ id: 999, kind: 'tree', x: 20, y: 20, amount: 30 });
+    expect(treesNear({ nodes }, 20, 20, 5)).toEqual(scan(nodes, 20, 20, 5));
+    expect(treesNear({ nodes }, 20, 20, 0.1).map((n) => n.id)).toContain(999);
+  });
+
+  it('sees removals made by replacing the array', () => {
+    let nodes = randomNodes(4, 200, 40, 40);
+    treesNear({ nodes }, 10, 10, 3);
+    nodes = nodes.filter((n) => n.id % 2 === 0);
+    expect(treesNear({ nodes }, 10, 10, 8)).toEqual(scan(nodes, 10, 10, 8));
+  });
+
+  it('sees a tree swapped in place for another without the length changing', () => {
+    const nodes = randomNodes(6, 120, 30, 30);
+    treesNear({ nodes }, 15, 15, 4);
+    const i = nodes.findIndex((n) => n.kind === 'tree');
+    nodes.splice(i, 1);
+    nodes.push({ id: 5000, kind: 'tree', x: 15, y: 15, amount: 30 });
+    expect(treesNear({ nodes }, 15, 15, 40)).toEqual(scan(nodes, 15, 15, 40));
+  });
+
+  it('can leave out trees that a filter rejects, without a fresh array', () => {
+    const nodes = randomNodes(7, 300, 40, 40);
+    const stump = (n: GameNode) => n.id % 3 === 0;
+    expect(treesNear({ nodes }, 20, 20, 9, (n) => !stump(n))).toEqual(scan(nodes, 20, 20, 9).filter((n) => !stump(n)));
+  });
+
+  it('works on an empty list and with a zero radius', () => {
+    expect(treesNear({ nodes: [] }, 5, 5, 3)).toEqual([]);
+    const nodes: GameNode[] = [{ id: 1, kind: 'tree', x: 5, y: 5, amount: 1 }];
+    expect(treesNear({ nodes }, 5, 5, 0)).toHaveLength(1);
+  });
+
+  it('is not stored in the saved state', () => {
+    const state = { nodes: randomNodes(5, 50, 30, 30) };
+    treesNear(state, 10, 10, 4);
+    expect(Object.keys(state)).toEqual(['nodes']);
+    expect(JSON.stringify(state)).toBe(JSON.stringify({ nodes: state.nodes }));
+  });
+
+  it('looks at only the nodes in nearby buckets, not every node', () => {
+    let reads = 0;
+    const nodes: GameNode[] = randomNodes(8, 2000, 100, 75).map((n) => {
+      const x = n.x;
+      return Object.defineProperty({ ...n }, 'x', { get: () => (reads++, x), enumerable: true });
+    });
+    treesNear({ nodes }, 50, 40, 1); // builds the index
+    reads = 0;
+    for (let i = 0; i < 20; i++) treesNear({ nodes }, 50, 40, 1);
+    expect(reads / 20).toBeLessThan(60);
+  });
+});

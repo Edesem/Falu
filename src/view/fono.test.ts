@@ -6,7 +6,7 @@ import { createFullVillage, type GameState } from '../sim/state';
 import { fonoGlass, buildingModel } from './buildings';
 import { daylight, fractionAt, timeOfDay, WORK_ENDS } from './daylight';
 import { fonoGlow } from './fonoLight';
-import { homeOf, villagerPosition, workplaceOf } from './positions';
+import { homeOf, villagerPosition, workplaceOf } from '../sim/positions';
 
 const WINTER = 3 * balance.daysPerSeason;
 const EVENING = fractionAt(21, 'winter');

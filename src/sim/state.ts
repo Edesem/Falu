@@ -7,6 +7,7 @@ import { createRng } from './rng';
 import { generateNodes, type GameNode, type NodeKind } from './nodes';
 import { generateMap, type Building, type BuildingKind, type GameMap, type Plot } from './map';
 import { unlockPresent, type Unlockable } from './unlocks';
+import { emptyExplored, revealVillage } from './fog';
 import { planVillage, type VillagePlan } from './villagePlan';
 
 export const RESOURCES = ['food', 'wood', 'reed', 'clay', 'stone', 'coins', 'cloth'] as const;
@@ -179,6 +180,8 @@ export interface GameState {
   map: GameMap;
   plots: Plot[];
   buildings: Building[];
+  /** The fog of war: one 0/1 flag per cell of the map's fog lattice (see `fog.ts`), 1 once a villager has seen it. */
+  explored: number[];
   /** Finite trees, stones and bushes to gather from. */
   nodes: GameNode[];
   /** Lifetime amounts villagers have gathered by hand, which unlock buildings. */
@@ -252,6 +255,7 @@ export function createInitialState(
   // A new game plans its village from the seed; the test village keeps its old fixed layout.
   const plan = kind === 'bare' ? planVillage(seed, balance.map.width, balance.map.height) : undefined;
   const families = kind === 'village' ? setup.families : [setup.families[(Math.abs(seed) + setup.families.length - 1) % setup.families.length]];
+  const map0 = generateMap(seed, plan?.clearing);
   const state: GameState = {
     villageName,
     location: villageLocation(seed),
@@ -260,9 +264,10 @@ export function createInitialState(
     resources: { ...setup.resources },
     families: [],
     villagers: [],
-    map: generateMap(seed, plan?.clearing),
+    map: map0,
     plots: [],
     buildings: [],
+    explored: emptyExplored(map0),
     nodes: [],
     gathered: {},
     built: {},
@@ -302,10 +307,14 @@ export function createInitialState(
     }
   }
   for (const f of state.families) marryFoundingCouple(state, f.id);
+  // The village is laid out on open ground, then the fog closes over everything but its surroundings.
+  state.explored.fill(1);
   if (plan) layOutPlannedVillage(state, plan);
   else layOutStartingVillage(state, start.village.layout);
   const home = state.buildings.find((b) => b.kind === 'house');
   state.nodes = generateNodes(state.map, seed, home && [home.x, home.y], [...state.plots, ...state.buildings]);
+  state.explored.fill(0);
+  revealVillage(state);
   unlockPresent(state);
   state.seasonStartPeople = state.villagers.length;
   return state;

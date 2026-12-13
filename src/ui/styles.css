@@ -63,6 +63,9 @@ h2 { font: 600 16px/1.2 var(--serif); margin: 0 0 8px; color: var(--wood); lette
 
 .view { position: absolute; inset: 0; }
 .view canvas { display: block; }
+/* The drag-select box, drawn over the map. */
+.select-box { position: absolute; pointer-events: none; border: 1px solid #ffd35a; background: rgba(255, 211, 90, 0.15); }
+.select-box[hidden] { display: none; }
 .tools { display: flex; gap: 6px; margin-bottom: 6px; }
 /* The build bar is wide and short so the village stays in view while the player picks. */
 .dock-panel.build-panel { width: min(960px, calc(100vw - 24px)); overflow-x: hidden; overflow-y: auto; }
@@ -151,9 +154,19 @@ button.small { font-size: 11px; padding: 0 5px; }
 .hints ul { list-style: none; margin: 0; padding: 0; }
 .hints li { margin: 2px 0; }
 .hints button { position: absolute; right: 6px; top: 6px; }
-.start .modal label input { font: inherit; padding: 3px 8px; border: 1px solid #c9b28a; border-radius: 5px; background: #fff; }
-.start .modal h2 { font-size: 34px; letter-spacing: 0.04em; color: var(--red); margin-bottom: 4px; }
-.start.modal-backdrop { background: radial-gradient(ellipse at center, rgba(30,22,12,0.25), rgba(30,22,12,0.6)); }
+.main-menu {
+  position: fixed; inset: 0; display: grid; place-items: center; z-index: 10;
+  background: radial-gradient(ellipse at center, #f3e8d0, #cdb88f);
+}
+.main-menu-card { width: min(360px, 90vw); text-align: center; }
+.main-menu h1 { font: 600 64px/1 var(--serif); letter-spacing: 0.06em; color: var(--red); margin: 0; }
+.main-menu .tagline { font-family: var(--serif); font-style: italic; color: var(--wood); margin: 6px 0 4px; }
+.main-menu .tagline::after { content: ''; display: block; height: 6px; margin: 16px 0 22px; background: var(--folk-band); }
+.menu-buttons { display: flex; flex-direction: column; gap: 10px; }
+.menu-buttons button { font-size: 17px; padding: 8px 14px; }
+.menu-buttons label { display: flex; flex-direction: column; gap: 4px; text-align: left; font-size: 14px; }
+.menu-buttons label input { font: inherit; font-size: 16px; padding: 6px 10px; border: 1px solid #c9b28a; border-radius: 5px; background: #fff; }
+.menu-buttons p { margin: 0; font-size: 13px; }
 .festival-score b, .modal h2 { font-family: var(--serif); }
 .log li.chronicle { font-family: var(--serif); }
 .location { margin: -6px 0 6px; font-size: 12px; }
@@ -215,3 +228,9 @@ button.small { font-size: 11px; padding: 0 5px; }
 @media (prefers-reduced-motion: reduce) { .toast { animation: none; } .day-banner { animation-name: none; opacity: 1; } }
 .topbar .idle-count { background: #ffd23f; color: #3b2a10; font-weight: 600; }
 .trade-icon { margin: 0 0.25em; }
+
+.minimap {
+  position: absolute; right: 12px; bottom: 12px; z-index: 3; width: 200px; max-width: 30vw; height: auto;
+  background: #000; border: 2px solid #5a4630; border-radius: 4px; box-shadow: 0 4px 14px rgba(40,30,10,0.4);
+  image-rendering: pixelated; pointer-events: none;
+}

@@ -4,7 +4,11 @@ import { gatherable, isSapling, plantProblem, regrowForests, saplingSeasonsLeft 
 import { nodesInReach } from './nodeWork';
 import { drawPath } from './paths';
 import { deserialize, serialize } from './save';
-import { createInitialState, type GameState } from './state';
+import { createInitialState as newGame, type GameState } from './state';
+import { openMap } from './testing/openMap';
+
+/** These tests place things anywhere on the map, so the fog is lifted. */
+const createInitialState = (...args: Parameters<typeof newGame>) => openMap(newGame(...args));
 import { treesNear, isOpenGround } from './world';
 
 const P = balance.nodes.plant;
@@ -21,7 +25,7 @@ function bareGame(): GameState {
 /** An open spot at least `gap` from everything. */
 function openSpot(s: GameState): [number, number] {
   for (let x = 1; x < s.map.width; x += 0.7)
-    for (let y = 1; y < s.map.height; y += 0.7) if (isOpenGround(s, x, y)) return [x, y];
+    for (let y = 1; y < s.map.height; y += 0.7) if (isOpenGround(s, x, y) && !s.nodes.some((n) => Math.hypot(n.x - x, n.y - y) < 5)) return [x, y];
   throw new Error('no open ground');
 }
 
@@ -154,12 +158,13 @@ describe('planting trees', () => {
   it('leaves stumps that do not touch the new sapling, and never reuses a freed id', () => {
     const s = bareGame();
     const [x, y] = openSpot(s);
-    s.nodes.push({ id: 700, kind: 'tree', x: x + 0.6, y, amount: 0 });
+    const top = s.nodes.reduce((m, n) => Math.max(m, n.id), 0);
+    s.nodes.push({ id: top + 100, kind: 'tree', x: x + 0.6, y, amount: 0 });
     expect(applyCommand(s, { type: 'plantTree', x, y })).toBeNull();
-    expect(s.nodes.some((n) => n.id === 700)).toBe(true);
-    s.nodes.push({ id: 900, kind: 'tree', x: x - 0.2, y, amount: 0 });
+    expect(s.nodes.some((n) => n.id === top + 100)).toBe(true);
+    s.nodes.push({ id: top + 200, kind: 'tree', x: x - 0.2, y, amount: 0 });
     expect(applyCommand(s, { type: 'plantTree', x: x + 3, y })).toBeNull();
-    expect(s.nodes.some((n) => n.id === 901)).toBe(true);
+    expect(s.nodes.some((n) => n.id === top + 201)).toBe(true);
   });
 
   it('reports the ground problem before the cost', () => {

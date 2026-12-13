@@ -51,20 +51,31 @@ function festivalBonus(state: GameState): number {
   return state.day - last.day < balance.daysPerSeason ? M.festivalBonus : 0;
 }
 
-function unitPrice(state: GameState, n: NeighbourToday, good: Good, side: 'buy' | 'sell', alreadyTraded: number): number {
+/** Sell-price multiplier for a good held in `stock`: 1 below `glutStart` of the storage cap, falling to `1 - glutDrop` at the cap. */
+function glutFactor(state: GameState, stock: number): number {
+  const cap = storageCap(state);
+  if (cap <= 0 || M.glutStart >= 1) return 1;
+  const over = (stock / cap - M.glutStart) / (1 - M.glutStart);
+  return 1 - M.glutDrop * Math.min(1, Math.max(0, over));
+}
+
+function unitPrice(state: GameState, n: NeighbourToday, good: Good, side: 'buy' | 'sell', alreadyTraded: number, stock: number): number {
   let price = M.prices[good][side];
   if (n.culture === 'saxon' && good === 'cloth' && side === 'sell') price *= 1 + M.saxonClothBonus;
   if (n.surplus === good) price *= M.surplusFactor;
   if (n.wants === good) price *= M.wantsFactor;
   const better = cultureBonus(state, n) + festivalBonus(state);
   price *= side === 'sell' ? 1 + better : 1 - better;
-  if (side === 'sell') price *= Math.max(0, 1 - M.sellDropPerUnit * alreadyTraded);
+  if (side === 'sell') {
+    price *= Math.max(0, 1 - M.sellDropPerUnit * alreadyTraded);
+    price *= glutFactor(state, stock);
+  }
   return Math.round(price * 100) / 100;
 }
 
-/** Coins per unit when you buy from or sell to this neighbour now (selling gets cheaper as you sell more today). */
+/** Coins per unit when you buy from or sell to this neighbour now (selling gets cheaper as you sell more today and as the stores near full). */
 export function marketPrice(state: GameState, n: NeighbourToday, good: Good, side: 'buy' | 'sell'): number {
-  return unitPrice(state, n, good, side, n.sold?.[good] ?? 0);
+  return unitPrice(state, n, good, side, n.sold?.[good] ?? 0, state.resources[good as Resource]);
 }
 
 /**
@@ -75,8 +86,9 @@ export function marketPrice(state: GameState, n: NeighbourToday, good: Good, sid
 export function tradeValue(state: GameState, n: NeighbourToday, good: Good, side: 'buy' | 'sell', qty: number): number {
   // Work in whole hundredths (prices carry two decimals) to avoid float error before rounding.
   const sold = n.sold?.[good] ?? 0;
+  const stock = state.resources[good as Resource];
   let hundredths = 0;
-  for (let k = 0; k < qty; k++) hundredths += Math.round(unitPrice(state, n, good, side, sold + k) * 100);
+  for (let k = 0; k < qty; k++) hundredths += Math.round(unitPrice(state, n, good, side, sold + k, stock - k) * 100);
   return side === 'buy' ? Math.ceil(hundredths / 100) : Math.floor(hundredths / 100);
 }
 

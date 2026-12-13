@@ -2,6 +2,7 @@ import { applyCommand } from './commands';
 import { gatherable, takeFromNode } from './nodes';
 import { createFullVillage, type GameState } from './state';
 import { isOpenGround } from './world';
+import { isExplored } from './fog';
 import { homePoint } from './orders';
 import balance from './balance.json';
 
@@ -59,7 +60,7 @@ describe('moving sheep', () => {
     applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'node', id: sheep.id, dayFraction: 0 } });
     const [hx, hy] = homePoint(s, who);
     const spot: [number, number] = [hx + 6, hy + 6];
-    const free = isOpenGround(s, spot[0], spot[1]);
+    const free = isOpenGround(s, spot[0], spot[1]) && isExplored(s, spot[0], spot[1]);
     const err = applyCommand(s, { type: 'moveSheep', id: sheep.id, x: spot[0], y: spot[1] });
     if (free) {
       expect(err).toBeNull();
@@ -82,5 +83,14 @@ describe('moving sheep', () => {
     const tree = s.nodes.find((n) => n.kind === 'tree')!;
     expect(applyCommand(s, { type: 'moveSheep', id: tree.id, x: 10, y: 10 })).not.toBeNull();
     expect(applyCommand(s, { type: 'moveSheep', id: 99999, x: 10, y: 10 })).not.toBeNull();
+  });
+});
+
+describe('moving sheep under the fog', () => {
+  it('refuses a spot on unexplored land', () => {
+    const s = createFullVillage(1);
+    const sheep = sheepOf(s)[0];
+    s.explored.fill(0);
+    expect(applyCommand(s, { type: 'moveSheep', id: sheep.id, x: 10, y: 10 })).toMatch(/unexplored/);
   });
 });

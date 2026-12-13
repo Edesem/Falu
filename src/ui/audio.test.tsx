@@ -3,6 +3,8 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { AudioSettings } from '../audio/engine';
 import type { SoundEvent } from '../audio/events';
 import { GameStore } from '../sim/store';
+import { createInitialState } from '../sim/state';
+import { openMap } from '../sim/testing/openMap';
 import { unlockAll } from '../sim/unlocks';
 import { AudioProvider, useGameSounds, type GameAudio } from './audio';
 import { TopBar } from './TopBar';
@@ -32,7 +34,7 @@ function SoundsProbe() {
   return null;
 }
 
-function renderWith(ui: React.ReactNode, audio: GameAudio, store = new GameStore()) {
+function renderWith(ui: React.ReactNode, audio: GameAudio, store = new GameStore(openMap(createInitialState()))) {
   render(
     <GameProvider store={store}>
       <UiProvider>

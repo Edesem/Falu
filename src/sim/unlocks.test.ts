@@ -4,7 +4,12 @@ import { dailyProduction } from './jobs';
 import { homePoint } from './orders';
 import { findPose, poseFor } from './testing/testPose';
 import { deserialize, serialize } from './save';
-import { createFullVillage, createInitialState, type GameState, type Villager } from './state';
+import { createFullVillage as newVillage, createInitialState as newGame, type GameState, type Villager } from './state';
+import { openMap } from './testing/openMap';
+
+/** These tests place things anywhere on the map, so the fog is lifted. */
+const createFullVillage = (...args: Parameters<typeof newVillage>) => openMap(newVillage(...args));
+const createInitialState = (...args: Parameters<typeof newGame>) => openMap(newGame(...args));
 import { advanceDay, dailyDelta } from './tick';
 import { checkUnlocks, isUnlocked, ruleProgress, RULES } from './unlocks';
 import balance from './balance.json';

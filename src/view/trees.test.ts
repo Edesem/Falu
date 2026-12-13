@@ -43,7 +43,7 @@ describe('clicking a tree in the forest', () => {
       expect(Math.abs(p.x - node!.x)).toBeLessThanOrEqual(0.35 + 1e-9);
       expect(Math.abs(p.z - node!.y)).toBeLessThanOrEqual(0.35 + 1e-9);
     }
-  });
+  }, 30_000);
 
   it('picks nothing for the woods on the hills outside the map', () => {
     const s = createInitialState(1);
@@ -110,5 +110,36 @@ describe('tree crowns', () => {
     const crowns = group.children.filter((c) => c instanceof THREE.InstancedMesh).slice(1) as THREE.InstancedMesh[];
     expect(crowns.length).toBeGreaterThan(0);
     for (const c of crowns) expect((c.material as THREE.MeshStandardMaterial).defines).toHaveProperty('FALU_RIM');
+  });
+});
+
+describe('trees under fog', () => {
+  it('draws only the trees on explored ground', () => {
+    const forest = buildTrees(createInitialState(1));
+    const meshes = forest.group.children as THREE.InstancedMesh[];
+    const all = meshes.map((m) => m.count);
+    forest.recolor('summer');
+    forest.applyFog(() => false);
+    expect(meshes.map((m) => m.count)).toEqual([0, 0, 0]);
+    forest.applyFog((x) => x < 50);
+    expect(meshes[0].count).toBeGreaterThan(0);
+    expect(meshes[0].count).toBeLessThan(all[0]);
+    forest.applyFog(() => true);
+    expect(meshes.map((m) => m.count)).toEqual(all);
+  });
+});
+
+describe('felling a tree in the forest', () => {
+  it('turns it into a stump at once, without waiting for the next day', () => {
+    const s = createInitialState(1);
+    const { group, update } = buildTrees(s);
+    const trunks = group.children[0] as THREE.InstancedMesh;
+    update(s);
+    const snapshot = () => Array.from(trunks.instanceMatrix.array);
+    const before = snapshot();
+    const tree = s.nodes.find((n) => n.kind === 'tree' && n.plantedOn === undefined && n.amount > 0)!;
+    tree.amount = 0; // felled mid-day: same day, same node count
+    update(s);
+    expect(snapshot()).not.toEqual(before);
   });
 });

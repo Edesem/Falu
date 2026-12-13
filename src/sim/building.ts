@@ -1,3 +1,4 @@
+import { isExplored } from './fog';
 import balance from './balance.json';
 import { buildSpeedFor, effectiveBuildingCost } from './cultures';
 import {
@@ -130,6 +131,7 @@ function siteProblem(state: GameState, o: Obb, rule: PlacementRule | 'plot-site'
   const corners = obbCorners(o);
   const { width, height } = state.map;
   if (corners.some(([x, y]) => x < 0 || y < 0 || x > width || y > height)) return 'Must stay on the map';
+  if (corners.some(([x, y]) => !isExplored(state, x, y))) return 'Unexplored ground: send someone to look first';
   if (inWater(state, o)) return 'Cannot build on the water';
   for (const b of state.buildings) {
     if (obbOverlap(o, buildingObb(b), PL.gap)) return rule === 'plot' ? 'This plot is already built on' : 'Needs free open land';

@@ -17,7 +17,11 @@ import {
 import { obbCorners } from './geom';
 import { BUILDING_SPECS, type BuildingKind, type Plot } from './map';
 import { isOpenGround } from './world';
-import { createFullVillage, type GameState } from './state';
+import { createFullVillage as newVillage, type GameState } from './state';
+import { openMap } from './testing/openMap';
+
+/** These tests place buildings anywhere on the map, so the fog is lifted. */
+const createFullVillage = (...args: Parameters<typeof newVillage>) => openMap(newVillage(...args));
 import { bareWorld, poseFor } from './testing/testPose';
 import { resolvePose } from './building';
 import { refillBushes } from './nodes';
@@ -163,8 +167,8 @@ describe('construction', () => {
 
   it('build a house from start to finish', () => {
     const s = rich();
-    applyCommand(s, { type: 'drawPath', points: [[26.5, 13.5], [28.5, 13.5]] });
-    expect(applyCommand(s, { type: 'markPlot', x: 28, y: 12.6 })).toBeNull();
+    applyCommand(s, { type: 'drawPath', points: [[26.5, 13.5], [27.5, 13.5]] });
+    expect(applyCommand(s, { type: 'markPlot', x: 27, y: 12.6 })).toBeNull();
     const pose = plotHousePose(s.plots[s.plots.length - 1], 'house');
     expect(applyCommand(s, { type: 'placeBuilding', kind: 'house', x: pose.x, y: pose.y, rot: pose.rot })).toBeNull();
     const site = s.buildings[s.buildings.length - 1];
@@ -287,6 +291,28 @@ describe('building over a picked-clean bush', () => {
     addBuilding(s, 'house', { x: 15, y: 15, rot: 0 });
     refillBushes(s);
     expect(s.nodes.some((n) => n.id === 900)).toBe(false);
+  });
+});
+
+describe('building on a live berry bush', () => {
+  it('refuses a building whose box covers a bush', () => {
+    const s = bareWorld();
+    const pose = poseFor(s, 'field');
+    s.nodes.push({ id: 901, kind: 'bush', x: pose.x, y: pose.y, amount: 5 });
+    expect(placementProblem(s, 'field', pose)).toBe('A bush is in the way');
+    expect(placeBuilding(s, 'field', pose.x, pose.y, pose.rot)).toBe('A bush is in the way');
+    expect(s.buildings).toHaveLength(0);
+  });
+
+  it('refuses a house plot that covers a bush', () => {
+    const s = bareWorld();
+    s.map.paths.push({ id: 500, points: [[10, 14], [30, 14]], width: 1.1 });
+    expect(markPlot(s, 24.5, 14.5)).toBeNull();
+    const plot = s.plots[0];
+    s.plots = [];
+    s.nodes.push({ id: 902, kind: 'bush', x: plot.x, y: plot.y, amount: 5 });
+    expect(markPlot(s, 24.5, 14.5)).toBe('A bush is in the way');
+    expect(s.plots).toHaveLength(0);
   });
 });
 

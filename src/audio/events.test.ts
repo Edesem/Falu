@@ -1,7 +1,11 @@
 import { addBuilding } from '../sim/building';
 import { drawPath } from '../sim/paths';
 import { unlockAll } from '../sim/unlocks';
-import { createInitialState, type GameState } from '../sim/state';
+import { createInitialState as newGame, type GameState } from '../sim/state';
+import { openMap } from '../sim/testing/openMap';
+
+/** These tests draw paths and sites anywhere on the map, so the fog is lifted. */
+const createInitialState = (...args: Parameters<typeof newGame>) => openMap(newGame(...args));
 import { soundEventsBetween, takeSnapshot } from './events';
 
 function changed(mutate: (s: GameState) => void) {

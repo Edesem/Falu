@@ -4,7 +4,8 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { canWork } from '../sim/jobs';
 import type { OrderTarget } from '../sim/orders';
 import { calendarOf, type Season } from '../sim/calendar';
-import { useUi } from '../ui/uiState';
+import { selectedVillagerIds, useUi } from '../ui/uiState';
+import { boxRect, idsInRect, selectionOf, startsBoxDrag } from './boxSelect';
 import { isLongPress, moveMarkerAt } from './moveMarker';
 import { HeldKeys, mouseButtonsFor, ordersOnRelease, panStep, selectsOnRelease, startTarget } from './cameraPan';
 import balance from '../sim/balance.json';
@@ -14,7 +15,7 @@ import { ribbonGeometry } from './pathRibbon';
 import { useGame } from '../ui/useGame';
 import type { GameState } from '../sim/state';
 import { fonoGlow } from './fonoLight';
-import { villagerPosition } from './positions';
+import { villagerPosition } from '../sim/positions';
 import { createWalkers } from './walker';
 import { buildingKey, buildingModel, fonoGlass, litGlass, plotFences, type BuildingLook } from './buildings';
 import { obbCorners, type Obb } from '../sim/geom';
@@ -37,6 +38,8 @@ import { makeMoon } from './moon';
 import { buildSurroundings, groundSignature, LOOKS, paintGround, skyTexture } from './ground';
 import { hash2 } from './noise';
 import { buildGrass } from './grass';
+import { buildFog } from './fogLayer';
+import { isExplored } from '../sim/fog';
 import { buildPond, buildRocks, buildTrees } from './nature';
 import { freeze } from './staticMatrix';
 import { disposeScene } from './disposeScene';
@@ -238,6 +241,7 @@ export function VillageView() {
         (scene.fog as THREE.Fog | null)?.color.set(sky.fog);
         pond.setSky(sky.horizon);
       }
+      fog.setLook(sky.fog, 1 - 0.5 * d.night);
       // By night the moon takes over the shadow-casting light; both fade out near the horizon.
       const light = celestialLight(d);
       sunDir.set(...light.dir);
@@ -275,7 +279,7 @@ export function VillageView() {
     controls.maxPolarAngle = 1.35;
     controls.enableDamping = true;
     controls.dampingFactor = 0.12;
-    controls.mouseButtons = mouseButtonsFor(false) as typeof controls.mouseButtons;
+    controls.mouseButtons = mouseButtonsFor() as typeof controls.mouseButtons;
     // WASD and the arrow keys glide the camera over the ground while held.
     const heldKeys = new HeldKeys(() => !!document.querySelector('.modal-backdrop'));
     const onPanKey = (e: KeyboardEvent) => heldKeys.handle(e);
@@ -297,11 +301,12 @@ export function VillageView() {
     const surroundings = buildSurroundings(map);
     const trees = buildTrees(store.state);
     const pond = buildPond(map);
+    const fog = buildFog(map, store.state);
     const smoke = new Smoke();
     const weather = new Weather(width, height);
     // Birds wheel over the village, wherever it lies.
     const birds = new Birds(look0.x, look0.z);
-    scene.add(ground, surroundings.hills, surroundings.mountains, trees.group, buildRocks(store.state), pond.group, smoke.group, weather.points, birds.group);
+    scene.add(ground, surroundings.hills, surroundings.mountains, trees.group, buildRocks(store.state), pond.group, smoke.group, weather.points, birds.group, fog.group);
 
     // The containers sit at the origin and never move; what they hold keeps its own flags.
     const dynamic = freeze(new THREE.Group());
@@ -363,6 +368,17 @@ export function VillageView() {
     markOverlay(selectRing);
     selectRing.visible = false;
     scene.add(selectRing);
+    // A boxed group gets a ring each, made on demand.
+    const groupRings: THREE.Mesh[] = [];
+    function ringFor(i: number) {
+      if (!groupRings[i]) {
+        const ring = new THREE.Mesh(selectRing.geometry, selectRing.material);
+        markOverlay(ring);
+        scene.add(ring);
+        groupRings[i] = ring;
+      }
+      return groupRings[i];
+    }
 
     // A flag on the ground where the selected villager was sent: a ring with a short post.
     const moveMarker = new THREE.Group();
@@ -405,6 +421,27 @@ export function VillageView() {
       });
     }
 
+    /** Whether the land under a world point has been seen. */
+    const seen = (x: number, z: number) => isExplored(store.state, x, z);
+    /** Redraws the fog and leaves out of the draw calls everything that stands under it. */
+    let fogCells = -1;
+    let fogState = store.state;
+    function applyFogState() {
+      // A loaded or new game replaces the state: its fog is redrawn whatever the count.
+      if (store.state !== fogState) {
+        fogState = store.state;
+        fogCells = -1;
+      }
+      // Only when ground was opened since the last time (or the game changed): repacking trees and grass is not free.
+      const cells = store.state.explored.reduce((t, v) => t + v, 0);
+      if (cells === fogCells) return;
+      fogCells = cells;
+      fog.update(store.state);
+      trees.applyFog(seen);
+      (grass.userData.applyFog as ((f: typeof seen) => void) | undefined)?.(seen);
+      for (const group of [stoneMeshes, bushMeshes, sheepMeshes]) for (const { obj } of group.values()) obj.visible = seen(obj.position.x, obj.position.z);
+    }
+
     function refresh() {
       const s = store.state;
       const now = calendarOf(s.day).season;
@@ -436,6 +473,7 @@ export function VillageView() {
         fences = plotFences(s);
         grass = buildGrass(s, now);
         scene.add(fences, grass);
+        (grass.userData.applyFog as ((f: typeof seen) => void) | undefined)?.(seen);
       }
 
       const festive = !!s.festival.result?.held;
@@ -491,6 +529,7 @@ export function VillageView() {
         if (old) stones.remove(old.obj);
         const obj = n.kind === 'outcrop' ? outcropModel(n) : stoneModel(n);
         seat(s.map, obj);
+        obj.visible = seen(obj.position.x, obj.position.z);
         stones.add(obj);
         stoneMeshes.set(n.id, { key, obj });
       }
@@ -512,6 +551,7 @@ export function VillageView() {
         if (old) bushes.remove(old.obj);
         const obj = planted ? plantedModel(s.day, n) : bushModel(n, bushLaden(s.day, n));
         seat(s.map, obj);
+        obj.visible = seen(obj.position.x, obj.position.z);
         bushes.add(obj);
         bushMeshes.set(n.id, { key, obj });
       }
@@ -531,6 +571,7 @@ export function VillageView() {
         if (old) flock.remove(old.obj);
         const obj = sheepModel(n);
         seat(s.map, obj);
+        obj.visible = seen(obj.position.x, obj.position.z);
         flock.add(obj);
         sheepMeshes.set(n.id, { key, obj });
       }
@@ -568,7 +609,11 @@ export function VillageView() {
       shadowKey++;
     }
     refresh();
-    const unsub = store.subscribe(refresh);
+    applyFogState();
+    const unsub = store.subscribe(() => {
+      refresh();
+      applyFogState();
+    });
     /** Switches the render scale; resize() resizes the renderer and the post-processing targets to match. */
     function applyPixelRatio(r: number) {
       if (r !== renderer.getPixelRatio()) {
@@ -746,9 +791,9 @@ export function VillageView() {
       }
       const at = tool?.type === 'path' ? null : pointUnder(e);
       // A selected villager: show a pointing cursor over anything they can be sent to.
-      const selected = uiRef.current.selection;
-      renderer.domElement.style.cursor =
-        !tool && selected?.type === 'villager' && orderTarget(pickAt(e), false) ? 'pointer' : '';
+      const hasVillagers = selectedVillagerIds(uiRef.current.selection).length > 0;
+      renderer.domElement.style.cursor = !tool && hasVillagers && orderTarget(pickAt(e)) ? 'pointer' : '';
+      if (pressedAt && !sheepDrag.active && startsBoxDrag(pressedAt, { x: e.clientX, y: e.clientY }, 0, !!tool, e.pointerType)) showBox(e);
       lastAt = at;
       showTool(tool, at);
     }
@@ -804,7 +849,45 @@ export function VillageView() {
         if (at) applyTool(at[0], at[1]);
         return;
       }
+      // Alt+left-drag pans the map instead of selecting.
+      if (e.altKey) return;
       pressedAt = { x: e.clientX, y: e.clientY, t: e.timeStamp };
+    }
+    // Dragging with the left button and nothing in hand draws a box; letting go selects every villager inside it.
+    const boxEl = document.createElement('div');
+    boxEl.className = 'select-box';
+    boxEl.hidden = true;
+    mount.appendChild(boxEl);
+    let boxing = false;
+    function showBox(e: PointerEvent) {
+      if (!pressedAt) return;
+      const r = renderer.domElement.getBoundingClientRect();
+      const box = boxRect({ x: pressedAt.x - r.left, y: pressedAt.y - r.top }, { x: e.clientX - r.left, y: e.clientY - r.top });
+      boxing = true;
+      boxEl.hidden = false;
+      Object.assign(boxEl.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.right - box.left}px`, height: `${box.bottom - box.top}px` });
+    }
+    // An interrupted drag (a cancelled pointer, alt-tab) drops the box without selecting.
+    function dropBox() {
+      boxing = false;
+      pressedAt = null;
+      boxEl.hidden = true;
+    }
+    function endBox(e: PointerEvent) {
+      boxing = false;
+      boxEl.hidden = true;
+      if (!pressedAt) return;
+      const r = renderer.domElement.getBoundingClientRect();
+      const box = boxRect({ x: pressedAt.x, y: pressedAt.y }, { x: e.clientX, y: e.clientY });
+      const spot = new THREE.Vector3();
+      const people: { id: number; x: number; y: number }[] = [];
+      // Only villagers: buildings, trees and stones are never swept up.
+      for (const [id, mesh] of villagerMeshes) {
+        if (!mesh.visible) continue;
+        spot.copy(mesh.position).setY(mesh.position.y + 0.6).project(camera);
+        people.push({ id, x: r.left + ((spot.x + 1) / 2) * r.width, y: r.top + ((1 - spot.y) / 2) * r.height });
+      }
+      uiRef.current.select(selectionOf(idsInRect(people, box)));
     }
     /** What is under the pointer: a villager, a building or a node (a forest tree stands for the tree node it was grown from). */
     function pickAt(e: PointerEvent): Picked | null {
@@ -812,50 +895,57 @@ export function VillageView() {
       pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
       raycaster.setFromCamera(pointer, camera);
       return pick(
-        () => raycaster.intersectObjects([...people.children, ...dynamic.children, ...stones.children, ...bushes.children, ...flock.children], true),
+        () => raycaster.intersectObjects([...people.children, ...dynamic.children, ...stones.children.filter((c) => c.visible), ...bushes.children.filter((c) => c.visible), ...flock.children.filter((c) => c.visible)], true),
         () => raycaster.intersectObject(trees.group, true),
         (hit) => trees.treeNodeAt(hit),
       );
     }
     /** With a villager selected, trees, stones, bushes and unfinished sites are valid orders. */
-    function orderTarget(picked: ReturnType<typeof pickAt>, withFrom = true): OrderTarget | null {
-      const who = withFrom && uiRef.current.selection?.type === 'villager' ? store.state.villagers.find((v) => v.id === uiRef.current.selection!.id) : undefined;
-      const from = who ? villagerPosition(store.state, who, store.dayFraction, true) : undefined;
+    function orderTarget(picked: ReturnType<typeof pickAt>, from?: [number, number]): OrderTarget | null {
       if (picked?.nodeId !== undefined) return { type: 'node', id: picked.nodeId, dayFraction: store.dayFraction, from };
       const site = picked?.buildingId !== undefined && store.state.buildings.find((b) => b.id === picked.buildingId);
       return site && !site.done ? { type: 'building', id: site.id, dayFraction: store.dayFraction, from } : null;
     }
+    /** Where a villager is drawn now, so an order starts the walk from there. */
+    function fromOf(id: number): [number, number] | undefined {
+      const who = store.state.villagers.find((v) => v.id === id);
+      return who ? villagerPosition(store.state, who, store.dayFraction, true) : undefined;
+    }
+    /** Gives the order to every selected villager; the refusal is only reported when nobody took it. */
+    function orderSelected(make: (from?: [number, number]) => OrderTarget | null): string | null {
+      let refusal: string | null = null;
+      let taken = 0;
+      for (const id of selectedVillagerIds(uiRef.current.selection)) {
+        const target = make(fromOf(id));
+        if (!target) continue;
+        const r = store.dispatch({ type: 'orderVillager', villagerId: id, target });
+        if (r) refusal ??= r;
+        else taken++;
+      }
+      return taken > 0 ? null : refusal;
+    }
     /**
-     * Right-click with a villager selected: work what was clicked, or walk to the ground point.
+     * Right-click with villagers selected: work what was clicked, or walk to the ground point.
      * Returns whether an order was given (or refused), so a long press on nothing to order can select instead.
      */
     function orderAt(e: PointerEvent): boolean {
       const { selection, notify } = uiRef.current;
-      if (selection?.type !== 'villager') return false;
+      if (selectedVillagerIds(selection).length === 0) return false;
       const picked = pickAt(e);
       if (picked?.villagerId !== undefined) return false;
-      let target = orderTarget(picked);
-      if (!target) {
-        const at = pointUnder(e);
-        if (!at) return false;
-        const who = store.state.villagers.find((v) => v.id === selection.id);
-        const from = who ? villagerPosition(store.state, who, store.dayFraction, true) : undefined;
-        target = { type: 'point', x: at[0], y: at[1], dayFraction: store.dayFraction, from };
-      }
-      notify(store.dispatch({ type: 'orderVillager', villagerId: selection.id, target }));
+      const at = orderTarget(picked) ? null : pointUnder(e);
+      if (!at && !orderTarget(picked)) return false;
+      notify(orderSelected((from) => orderTarget(picked, from) ?? { type: 'point', x: at![0], y: at![1], dayFraction: store.dayFraction, from }));
       return true;
     }
     function selectAt(e: PointerEvent) {
       const { select, selection, notify } = uiRef.current;
       const picked = pickAt(e);
-      if (selection?.type === 'villager' && picked?.villagerId === undefined) {
-        const target = orderTarget(picked);
-        if (target) {
-          const refusal = store.dispatch({ type: 'orderVillager', villagerId: selection.id, target });
-          if (!refusal) return notify(null);
-          // A refused order (an empty stump, say) still lets the player look at what they clicked.
-          notify(refusal);
-        }
+      if (selectedVillagerIds(selection).length > 0 && picked?.villagerId === undefined && orderTarget(picked)) {
+        const refusal = orderSelected((from) => orderTarget(picked, from));
+        if (!refusal) return notify(null);
+        // A refused order (an empty stump, say) still lets the player look at what they clicked.
+        notify(refusal);
       }
       if (picked?.villagerId !== undefined) return select({ type: 'villager', id: picked.villagerId });
       if (picked?.buildingId !== undefined) return select({ type: 'building', id: picked.buildingId });
@@ -871,6 +961,7 @@ export function VillageView() {
         if (strokeReleaseAction(e.button, uiRef.current.tool) === 'finish') finishStroke(e);
         else dropStroke();
       }
+      if (boxing && e.button === 0) endBox(e);
       const down = pressedAt;
       pressedAt = null;
       const rightDown = e.button === 2 ? rightPressedAt : null;
@@ -882,6 +973,7 @@ export function VillageView() {
       if (selectsOnRelease(down, { x: e.clientX, y: e.clientY }, e.button, !!uiRef.current.tool)) selectAt(e);
     };
     const onKey = (e: KeyboardEvent) => {
+      controls.mouseButtons.LEFT = mouseButtonsFor(e.altKey).LEFT as THREE.MOUSE;
       if (e.key === 'Escape' && e.type === 'keydown') {
         // Esc first drops a path being dragged; only then does it put the tool away.
         if (stroke) return dropStroke();
@@ -912,6 +1004,8 @@ export function VillageView() {
     };
     renderer.domElement.addEventListener('wheel', onWheel, { capture: true, passive: false });
     window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', dropBox);
+    window.addEventListener('blur', dropBox);
     window.addEventListener('pointercancel', endSheepPress);
     window.addEventListener('blur', endSheepPress);
     window.addEventListener('keydown', onKey);
@@ -980,6 +1074,14 @@ export function VillageView() {
         ringSize = b ? Math.max(b.w, b.h) * 1.15 : 1;
       }
       else if (sel?.type === 'node') target = (stoneMeshes.get(sel.id) ?? bushMeshes.get(sel.id) ?? sheepMeshes.get(sel.id))?.obj;
+      const members = sel?.type === 'villagers' ? sel.ids.map((id) => villagerMeshes.get(id)).filter((m): m is Person => !!m) : [];
+      groupRings.forEach((r, i) => (r.visible = i < members.length));
+      members.forEach((m, i) => {
+        const ring = ringFor(i);
+        ring.visible = true;
+        ring.position.set(m.position.x, m.position.y + 0.03, m.position.z);
+        ring.scale.setScalar(0.5 * (1 + Math.sin(t * 4) * 0.06));
+      });
       selectRing.visible = !!target;
       if (target) {
         const pulse = 1 + Math.sin(t * 4) * 0.06;
@@ -998,6 +1100,7 @@ export function VillageView() {
       weather.animate(t);
       birds.animate(t);
       pond.animate(t);
+      fog.animate(t);
       // Held pan keys: speed grows with zoom so the view moves at the same pace on screen.
       const dt = Math.min(0.1, t - lastFrame);
       if (isAdaptive()) {
@@ -1016,7 +1119,6 @@ export function VillageView() {
           controls.target.add(move);
         }
       }
-      controls.mouseButtons.LEFT = mouseButtonsFor(!!uiRef.current.tool).LEFT as THREE.MOUSE;
       const before = controls.target.clone();
       controls.target.x = THREE.MathUtils.clamp(controls.target.x, 0, width);
       controls.target.z = THREE.MathUtils.clamp(controls.target.z, 0, height);
@@ -1041,12 +1143,15 @@ export function VillageView() {
       unsubGraphics();
       villagerMeshes.clear();
       workBarSprites.dispose();
+      fog.dispose();
       ro.disconnect();
       densityQuery?.removeEventListener('change', onDensityChange);
       document.removeEventListener('visibilitychange', onVisibility);
       renderer.domElement.removeEventListener('wheel', onWheel, { capture: true });
       renderer.domElement.removeEventListener('pointerdown', onSheepDown, { capture: true });
       window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', dropBox);
+      window.removeEventListener('blur', dropBox);
       window.removeEventListener('pointercancel', endSheepPress);
       window.removeEventListener('blur', endSheepPress);
       window.removeEventListener('keydown', onKey);
@@ -1066,6 +1171,7 @@ export function VillageView() {
       post?.dispose();
       renderer.dispose();
       mount.removeChild(renderer.domElement);
+      mount.removeChild(boxEl);
     };
   }, [game]);
 

@@ -4,14 +4,12 @@ import { RESOURCES } from '../sim/state';
 import type { Speed } from '../sim/store';
 import { idleVillagers } from '../sim/orders';
 import { dailyDelta } from '../sim/tick';
-import { graphics, type ResolutionMode } from '../view/graphics';
+import { graphics } from '../view/graphics';
 import { useAudio } from './audio';
+import { RESOLUTION_LABEL, RESOLUTION_NEXT } from './graphicsLabels';
 import { fmt, fmtDelta, RESOURCE_LABELS } from './labels';
 import { useUi } from './uiState';
 import { useGame } from './useGame';
-
-const RESOLUTION_NEXT: Record<ResolutionMode, ResolutionMode> = { auto: 'sharp', sharp: 'fast', fast: 'auto' };
-const RESOLUTION_LABEL: Record<ResolutionMode, string> = { auto: 'Auto', sharp: 'Sharp', fast: 'Fast' };
 
 const SPEEDS: { speed: Speed; label: string; icon: string }[] = [
   { speed: 'paused', label: 'Pause', icon: '⏸' },
@@ -130,7 +128,7 @@ export function TopBar({ onNewGame }: { onNewGame?: () => void } = {}) {
                 <hr />
                 <button onClick={() => { game.save(); setMenuOpen(false); }}>Save</button>
                 <button onClick={() => { game.load(); setMenuOpen(false); }}>Load</button>
-                <button onClick={() => { setMenuOpen(false); onNewGame(); }}>New game</button>
+                <button onClick={() => { setMenuOpen(false); onNewGame(); }}>Main menu</button>
               </>
             )}
           </div>

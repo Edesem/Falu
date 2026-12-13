@@ -3,7 +3,7 @@ import { createFullVillage } from '../sim/state';
 import { dropOffPoint, startDay, stepWork, walkable, WORK_DAY } from '../sim/orders';
 import type { GameState, Villager } from '../sim/state';
 import { applyCommand } from '../sim/commands';
-import { homeOf, villagerPosition } from './positions';
+import { homeOf, villagerPosition } from '../sim/positions';
 
 const dist = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 

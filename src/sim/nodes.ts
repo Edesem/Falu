@@ -1,12 +1,13 @@
 import balance from './balance.json';
 import start from './start.json';
-import { calendarOf } from './calendar';
+import { calendarOf, YEAR_DAYS } from './calendar';
 import { storageCap } from './building';
 import type { GameMap } from './map';
 import { obbCircleOverlap, type Obb } from './geom';
 import { createPerlin, fractalNoise } from './perlin';
 import { createRng } from './rng';
 import { distanceToPaths } from './paths';
+import { isExplored } from './fog';
 import { isOpenGround, treesNear } from './world';
 import { forestCells, inClearing } from './terrain';
 import type { GameState, Resource } from './state';
@@ -115,22 +116,25 @@ export function generateNodes(
 
   // Berry bushes grow in thickets, mostly where the meadow meets the forest.
   const nearForest = (x: number, y: number) => treesNear({ nodes }, x, y, N.bush.forestReach).length > 0;
-  const bushCount = randCount(N.bush.count);
+  // A thicket of `bush.count` bushes always grows within `homeRadius` of home, so the lean first year does not come down to luck
+  // however big the map is; `bush.wildCount` more are scattered over the rest of it.
   const thicket = createPerlin(seed ^ 0xb005);
-  const bushSpots = scatter(
+  const bushCandidate = (x: number, y: number) => clearOf(obstacles, x, y) && openPoint(map, nodes, x, y) && distanceToPaths({ map }, x, y) > N.pathYard;
+  const nearHome = (x: number, y: number) => Math.hypot(x - home[0], y - home[1]) <= N.bush.homeRadius;
+  const bushScore = (x: number, y: number) =>
+    fractalNoise(thicket, x * N.bush.scale, y * N.bush.scale, 3) + (nearForest(x, y) ? N.bush.edgeBonus : 0) + (rng() - 0.5) * N.bush.jitter;
+  const homeCount = randCount(N.bush.count);
+  const homeSpots = scatter(
     map,
-    free,
-    bushCount,
+    (x, y) => free(x, y) && nearHome(x + 0.5, y + 0.5),
+    homeCount,
     rng,
-    (x, y) =>
-      fractalNoise(thicket, x * N.bush.scale, y * N.bush.scale, 3) +
-      (nearForest(x, y) ? N.bush.edgeBonus : 0) +
-      // A thicket always grows near home, so the lean first year does not come down to luck.
-      N.bush.homeBonus * Math.max(0, 1 - Math.hypot(x - home[0], y - home[1]) / N.bush.homeReach) +
-      (rng() - 0.5) * N.bush.jitter,
-    (x, y) => clearOf(obstacles, x, y) && openPoint(map, nodes, x, y) && distanceToPaths({ map }, x, y) > N.pathYard,
+    (x, y) => bushScore(x, y) + N.bush.homeBonus * Math.max(0, 1 - Math.hypot(x - home[0], y - home[1]) / N.bush.homeReach),
+    (x, y) => nearHome(x, y) && bushCandidate(x, y),
   );
-  for (const [x, y] of bushSpots) add('bush', x, y, N.bush.amount);
+  for (const [x, y] of homeSpots) add('bush', x, y, N.bush.amount);
+  const wildSpots = scatter(map, (x, y) => free(x, y) && !nearHome(x + 0.5, y + 0.5), randCount(N.bush.wildCount), rng, bushScore, (x, y) => !nearHome(x, y) && bushCandidate(x, y));
+  for (const [x, y] of wildSpots) add('bush', x, y, N.bush.amount);
   addOutcrops(map, seed, nodes, obstacles);
   addSheep(map, seed, nodes, obstacles);
   return nodes;
@@ -179,6 +183,7 @@ export function addSheep(map: GameMap, seed: number, nodes: GameNode[], obstacle
 export function sheepSpotProblem(state: GameState, id: number, x: number, y: number): string | null {
   const room = balance.placement.nodeRadius.sheep;
   if (!(x >= 0 && y >= 0 && x <= state.map.width && y <= state.map.height)) return 'Sheep must stay on the map';
+  if (!isExplored(state, x, y)) return 'Sheep cannot be moved into unexplored land';
   if (!isOpenGround(state, x, y)) return 'Sheep need open meadow';
   if (!clearOf([...state.plots, ...state.buildings], x, y, room)) return 'Too close to a building or plot';
   if (state.nodes.some((n) => n.id !== id && n.kind !== 'tree' && Math.hypot(n.x - x, n.y - y) < room + balance.placement.nodeRadius[n.kind])) return 'Something else is there';
@@ -213,7 +218,7 @@ export function gatherable(state: Pick<GameState, 'day'>, n: GameNode): boolean 
 
 /** Whether a tree was planted by the player and is still too young to cut. */
 export function isSapling(state: Pick<GameState, 'day'>, n: GameNode): boolean {
-  return n.kind === 'tree' && n.plantedOn !== undefined && state.day - n.plantedOn < balance.nodes.plant.cuttableYears * 4 * balance.daysPerSeason;
+  return n.kind === 'tree' && n.plantedOn !== undefined && state.day - n.plantedOn < balance.nodes.plant.cuttableYears * YEAR_DAYS;
 }
 
 /** Every bush fruits again: run at the start of summer. */
@@ -270,7 +275,7 @@ export function loadFrom(n: GameNode, want: number): number {
 /** What each tree gains per night: the full rate beside forest, young planted trees included, and `loneStumpFactor` times that alone. */
 export function regrowthPerDay(state: Pick<GameState, 'nodes' | 'day'>): (n: GameNode) => number {
   const T = N.tree;
-  const perDay = T.amount / (T.regrowYears * 4 * balance.daysPerSeason);
+  const perDay = T.amount / (T.regrowYears * YEAR_DAYS);
   // Mature trees, bucketed in squares of `spreadRadius` so a tree only looks at its own and the eight neighbouring squares.
   const r = T.spreadRadius;
   const cell = (v: number) => Math.floor(v / r);
@@ -315,9 +320,10 @@ export function treeStage(state: Pick<GameState, 'day'>, n: GameNode): TreeStage
 /** Why a sapling cannot be planted at a point (ground, room, cost), or null if it can. Stumps do not count: planting clears them. */
 export function plantProblem(state: GameState, x: number, y: number): string | null {
   const P = N.plant;
-  const standing = { ...state, nodes: state.nodes.filter((n) => !(n.kind === 'tree' && isStump(n))) };
-  if (treesNear(standing, x, y, P.spacing).length) return 'Too close to another tree';
-  if (!isOpenGround(standing, x, y)) return 'Trees need open meadow here';
+  // Stumps do not count, and are skipped in the query so the index on `state.nodes` is reused.
+  const standingTree = (n: GameNode) => !isStump(n);
+  if (treesNear(state, x, y, P.spacing, standingTree).length) return 'Too close to another tree';
+  if (!isOpenGround(state, x, y, standingTree)) return 'Trees need open meadow here';
   const room = balance.placement.nodeRadius.tree;
   if (state.nodes.some((n) => n.kind !== 'tree' && Math.hypot(n.x - x, n.y - y) < room + balance.placement.nodeRadius[n.kind])) return 'Something else is growing there';
   if (!clearOf([...state.plots, ...state.buildings], x, y, room)) return 'Too close to a building or plot';
@@ -329,7 +335,7 @@ export function plantProblem(state: GameState, x: number, y: number): string | n
 /** Whole seasons until a planted tree can be cut (0 for a tree that is not a sapling). */
 export function saplingSeasonsLeft(state: Pick<GameState, 'day'>, n: GameNode): number {
   if (!isSapling(state, n) || n.plantedOn === undefined) return 0;
-  return Math.ceil((n.plantedOn + N.plant.cuttableYears * 4 * balance.daysPerSeason - state.day) / balance.daysPerSeason);
+  return Math.ceil((n.plantedOn + N.plant.cuttableYears * YEAR_DAYS - state.day) / balance.daysPerSeason);
 }
 
 /** Plants one sapling at a point, for wood. Returns why not, or null. */

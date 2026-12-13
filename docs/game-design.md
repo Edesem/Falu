@@ -77,7 +77,7 @@ The day loop is where you make small, personal decisions about each villager. Th
 Every new game grows its own map from its seed, all from Perlin noise (`src/sim/terrain.ts`, numbers in `balance.json` under `map`):
 
 - **The map is big, and most of it starts unknown.** Planned: about 100 × 75 world units, up from 36 × 26 today. Your village sits in a small clear patch; the rest is fogged until you explore it (see Exploring and fog of war). The terrain below is generated for the whole map from the start, fogged or not.
-- **Forest cover** ranges from an open plain with a single copse to thick woods covering almost half the map. Woods grow where a noise field peaks and lean towards the map's edges. There is always enough forest for a woodcutter near the village, and the woods can be dense enough to block the way to a far village (see Neighbouring villages).
+- **Forest cover** ranges from an open plain with a single copse to thick woods covering almost half the map. Woods grow where a noise field peaks and lean towards the map's edges. There is always enough forest for a woodcutter near the village (a minimum number of trees stand within a few units of the village clearing, set in `balance.json` `map.forest.startWood`), and the woods can be dense enough to block the way to a far village (see Neighbouring villages).
 - **The lake** sits in a different place on every map, at its own size and with a ragged, noise-shaped shore, preferring low ground. A strip of meadow always runs along the shore, so there is room for a reed bed.
 - **The clay pit** also moves, grows and changes shape, always with room for a 2×2 pit.
 - **The land rises and falls.** Some maps are gentle, others hilly. The lake lies in a hollow with its shore at the water's level, and builders level the ground under each new building.
@@ -130,14 +130,16 @@ Each node shows how much is left when you click it. Gathering by hand is slow, s
 
 ### Exploring and fog of war
 
-*Planned, not built yet.* The map is about 100 × 75 units and starts almost entirely hidden, like Age of Empires. The point is the pleasure of finding out what is out there, never a threat: nothing in the fog can hurt you.
+*Fog and walking reveal are built; the scout order and hidden villages are still planned.* The map is about 100 × 75 units and starts almost entirely hidden, like Age of Empires. The point is the pleasure of finding out what is out there, never a threat: nothing in the fog can hurt you.
 
 - **The start:** everything is fogged except a clear radius of about 15 units around your village. Your own village is never fogged.
+- **How it is drawn (built):** a few translucent mist sheets over the land, painted from the mask. Trees, grass, stones and bushes on fogged ground are left out of the draw calls (instance counts are cut), so a big unexplored map costs almost nothing. Building and path placement are refused on fogged ground.
+- **The minimap (built):** a 200 px sketch of the whole map in the bottom right corner (`src/ui/minimapRender.ts`). Fogged ground is plain black; explored ground shows land, lake, clay, streets, buildings, trees and stones. It is read-only for now.
 - **What the fog hides:** the land itself, and also the *world*. You do not know how many villages exist, who you can trade with, or what kind they are, until you find them. There is no list of neighbours and no map marker for a village you have not found.
-- **Villagers reveal fog as they walk.** Anyone sent to gather from a far tree or stone uncovers the ground around the path, so ordinary work slowly opens the map.
+- **Villagers reveal fog as they walk** (built: the sim lifts the fog within `fog.sightRadius`, 5 units, along every villager's walk, as the day runs and for whole days that pass unwatched, so it does not depend on the view or the frame rate). Anyone sent to gather from a far tree or stone uncovers the ground around the path, so ordinary work slowly opens the map.
 - **Scouting is an order.** A scout is simply a villager sent on an order to a point in the fog (the order system in `src/sim/orders.ts` already exists; scouting is a new order kind). They walk there, uncovering ground on the way, and then stand idle or return to their previous job, like any other order. Nothing new to manage: the cost is a person's time, and the trip takes real time because the map is big.
 - **Discovery is immediate.** When a scout reaches a village, it is discovered at once; the scout does not need to walk home to report. The chronicle records it ("Found Szentmárton, Year 2") and the village appears on the map.
-- **Explored ground stays explored.** Fog is a coarse explored/unexplored mask (about 2.5 units per cell, so a 100 × 75 map is about 40 × 30 cells), saved as packed bits. It is only a visibility layer: the map itself stays gridless and continuous, and the mask is an internal lattice like the others (see A free map, not a grid).
+- **Explored ground stays explored.** Fog is a coarse explored/unexplored mask (`fog.cell` = 2.5 units per cell, so a 100 × 75 map is 40 × 30 cells), saved as `GameState.explored`, one 0/1 flag per cell (packing it into bits is left for later). It is only a visibility layer: the map itself stays gridless and continuous, and the mask is an internal lattice like the others (see A free map, not a grid).
 - **No penalty for staying home.** A player who never explores simply never meets neighbours; this fits "Compete with neighbours or ignore them" (Open choice). Trade, helping and festival visitors from a village only start once it is found.
 
 ### The opening: one house, one family
@@ -162,7 +164,7 @@ Buildings unlock from what your villagers have actually done. Gather enough of s
 | Pick enough berries (for example 40) | **Gatherer's hut** (later: hunter's lodge, fields) | Assign a gatherer who picks nearby bushes |
 | Build the first new house | **New streets**, storehouse | Grow the village and welcome newcomers |
 
-The numbers are starting points to tune in playtests and live in `balance.json` (`unlocks`). Building the first new house unlocks new streets and the storehouse. The build menu is a wide, short bar above the dock so the village stays in view. It is split into tabs (Homes, Jobs, Village, Land; `ui/buildCategories.ts` says where each building goes, so a new building is one line), and each building is a card with a picture drawn from its own 3D model (`view/buildingPreview.ts`), its name and its cost. In it, locked buildings are greyed and shows what unlocks them with progress ("Chop 50 wood: 32/50"), the job board lists only jobs whose building exists, and an unlock gets a chronicle entry and a small celebration. Huts and the quarry have a work radius (`radius` per building): their workers take from the trees, outcrop or bushes within it, nearest first, so output falls as those run out. Only hand work counts towards unlocks. (Before the bare start the starting village had a woodcutter's hut; an older save keeps what it had.) Unlocking never takes something away: you can still order anyone to gather by hand. Once a job building exists, the job board (see Villagers and jobs) appears for that job, so the routine work moves off your hands as the village grows.
+The numbers are starting points to tune in playtests and live in `balance.json` (`unlocks`). Building the first new house unlocks new streets and the storehouse. The build menu is a wide, short bar above the dock so the village stays in view. It is split into tabs (Homes, Jobs, Village, Land; `ui/buildCategories.ts` says where each building goes, so a new building is one line), and each building is a card with a picture drawn from its own 3D model (`view/buildingPreview.ts`), its name and its cost. In it, locked buildings are greyed out and show what unlocks them with progress ("Chop 50 wood: 32/50"), the job board lists only jobs whose building exists, and an unlock gets a chronicle entry and a small celebration. Huts and the quarry have a work radius (`radius` per building): their workers take from the trees, outcrop or bushes within it, nearest first, so output falls as those run out. Only hand work counts towards unlocks. (Before the bare start the starting village had a woodcutter's hut; an older save keeps what it had.) Unlocking never takes something away: you can still order anyone to gather by hand. Once a job building exists, the job board (see Villagers and jobs) appears for that job, so the routine work moves off your hands as the village grows.
 
 ## Resources, villagers and seasons
 
@@ -185,7 +187,7 @@ You manage six basic resources and your people. That's enough to make choices ma
 
 - **Early on there is no job board:** you give each villager orders by hand (see Giving orders).
 - Once a job building exists (woodcutter's hut, quarry, gatherer's hut…), it has job slots, and the job board shows how many people are on each job; tap + or − and villagers move themselves.
-- You can always step in: click any villager to give them a direct order, or drag them to a specific job. A direct order takes them off their job until it is done.
+- You can always step in: click any villager, or drag a box over several (Age of Empires style; only villagers are picked), to give them a direct order, or drag them to a specific job. A direct order takes them off their job until it is done.
 - **Villagers get better with practice.** A woodcutter of a few seasons works faster than a beginner, so moving your best potter to the fields is a real decision.
 - **Life stages:** kids do small jobs (geese, garden), adults do the main work, and elders teach. An elder next to a young worker helps them learn faster.
 
@@ -255,6 +257,7 @@ Trade runs on trust, and trust runs on shared language, family ties and church. 
 
 - **Same culture = better trade.** A Romanian village trading with Romanian neighbours, or a Székely village with Székely ones, gets better prices and more families wanting to move in.
 - **Different culture = normal trade, not blocked.** Prices are a bit worse and deals take longer. Friendship built through helping each other closes the gap over time.
+- **Selling is not free money.** Each unit you sell a neighbour in one market day lowers what they pay for the next (1% a unit, `sellDropPerUnit`), and a full barn weakens your hand: once a good fills more than 70% of the storage cap (`glutStart`) the sell price falls, reaching 40% less at a completely full store (`glutDrop`). Buying is not affected. Sell before the stores are bursting, or build storage.
 - **Mixed villages are go-betweens.** They get fair prices with everyone, can host bilingual market days, and can broker deals between villages that don't trade well with each other.
 
 Neighbours are generated for each new map, weighted by region. Most of a Székelyföld map will be Hungarian, while Mezőség and Maros-Küküllő maps roll a real mix. So the smart choice changes from map to map: surrounded by Romanian villages, leaning Romanian pays off; surrounded by Hungarian ones, the opposite. You only learn who your neighbours are by finding them (see Exploring and fog of war), so the mix is something you discover, not something you are told at the start.
@@ -445,7 +448,7 @@ Phase 4: a bigger map, fog and visitable villages (planned)
 
 1. [ ] **A bigger map plus a spatial index.** About 100 × 75 units (up from 36 × 26), with a spatial index so queries on trees, stones, bushes and buildings stay fast.
 2. [ ] **Camera-following shadows and a chunked view.** Shadows follow the camera and only nearby chunks are drawn, so the big map runs well.
-3. [ ] **Fog of war.** A coarse explored mask (about 2.5 units per cell) saved as packed bits; a clear radius of about 15 units around the village; villagers reveal fog as they walk.
+3. [x] **Fog of war.** A coarse explored mask (2.5 units per cell, one 0/1 flag per cell in the save); a clear radius of about 15 units around the village (plus any lake or clay within about 30 units of it); villagers reveal fog as they walk.
 4. [ ] **Hidden villages and the scout order.** 3–6 villages per map, each with culture, specialty and personality, at least about 25 units away with a reachability check; discovered immediately when a villager or scout reaches them.
 5. [ ] **Visiting villages and distance-based trade.** A small real scene (a handful of houses and a church in the culture's style) per found village, and trade only with discovered villages, with the trip's cost set by distance.
 

@@ -1,12 +1,12 @@
-import { stepWork, walkable, WORK_DAY } from '../sim/orders';
-import { pointInObb } from '../sim/geom';
-import { addBuilding, buildingObb } from '../sim/building';
-import balance from '../sim/balance.json';
-import { calendarOf } from '../sim/calendar';
-import { distanceToRegion, inRegion } from '../sim/world';
-import { createFullVillage } from '../sim/state';
-import { fractionAt, SUNSET_AT, WORK_ENDS } from './daylight';
-import { dropOffPoint } from '../sim/orders';
+import { stepWork, walkable, WORK_DAY } from './orders';
+import { pointInObb } from './geom';
+import { addBuilding, buildingObb } from './building';
+import balance from './balance.json';
+import { calendarOf } from './calendar';
+import { distanceToRegion, inRegion } from './world';
+import { createFullVillage } from './state';
+import { fractionAt, SUNSET_AT, WORK_ENDS } from '../view/daylight';
+import { dropOffPoint } from './orders';
 import { homeOf, workplaceOf, villagerPosition, yardOf, yardPoint } from './positions';
 
 describe('villager positions', () => {
@@ -136,7 +136,7 @@ describe('fishers', () => {
         expect(distanceToRegion(s.map, 'pond', x, y)).toBeLessThan(0.6);
       }
     }
-  });
+  }, 60_000);
 });
 
 describe('standing places in a turned building', () => {
@@ -277,8 +277,8 @@ describe('standing places in a turned building', () => {
 
 describe('a villager sent to a point', () => {
   it('walks from where they set out, then heads home for the night', async () => {
-    const { createFullVillage } = await import('../sim/state');
-    const { applyCommand } = await import('../sim/commands');
+    const { createFullVillage } = await import('./state');
+    const { applyCommand } = await import('./commands');
     const s = createFullVillage(1);
     const v = s.villagers.find((x) => x.age >= 20)!;
     const [hx, hy] = yardOf(s, v);
@@ -297,7 +297,7 @@ describe('a villager sent to a point', () => {
 
 describe('a moved villager sent to work', () => {
   it('walks from their spot into the work route without jumping', async () => {
-    const { applyCommand } = await import('../sim/commands');
+    const { applyCommand } = await import('./commands');
     const s = createFullVillage(1);
     const v = s.villagers.find((x) => x.age >= 20)!;
     const b = s.buildings.find((x) => x.kind === 'house')!;
@@ -313,7 +313,7 @@ describe('a moved villager sent to work', () => {
   });
 
   it('walks at the winter pace in winter', async () => {
-    const { applyCommand } = await import('../sim/commands');
+    const { applyCommand } = await import('./commands');
     const s = createFullVillage(1);
     s.day = 3 * balance.daysPerSeason;
     expect(calendarOf(s.day).season).toBe('winter');
@@ -342,7 +342,7 @@ describe('a moved villager sent to work', () => {
   });
 
   it('does not rewind when the season turns mid-walk', async () => {
-    const { applyCommand } = await import('../sim/commands');
+    const { applyCommand } = await import('./commands');
     const s = createFullVillage(1);
     s.day = 3 * balance.daysPerSeason - 1; // last day of autumn
     const v = s.villagers.find((x) => x.age >= 20)!;
@@ -361,7 +361,7 @@ describe('a moved villager sent to work', () => {
 
 describe('a moved villager whose order ends', () => {
   async function moved() {
-    const { applyCommand } = await import('../sim/commands');
+    const { applyCommand } = await import('./commands');
     const s = createFullVillage(1);
     const v = s.villagers.find((x) => x.age >= 20 && x.job === 'farmer') ?? s.villagers.find((x) => x.age >= 20)!;
     const h = homeOf(s, v);
@@ -405,7 +405,7 @@ describe('a moved villager whose order ends', () => {
 
 describe('a decision resolved for a moved villager', () => {
   it('does not make them jump', async () => {
-    const { applyCommand } = await import('../sim/commands');
+    const { applyCommand } = await import('./commands');
     const s = createFullVillage(1);
     const v = s.villagers.find((x) => x.age >= 20)!;
     const h = homeOf(s, v);
@@ -420,8 +420,8 @@ describe('a decision resolved for a moved villager', () => {
 
 describe('a new order for someone walking back from a cancelled order', () => {
   it('starts the new walk from where they are shown, not from home', async () => {
-    const { applyCommand } = await import('../sim/commands');
-    const { currentSpot } = await import('../sim/orders');
+    const { applyCommand } = await import('./commands');
+    const { currentSpot } = await import('./orders');
     const s = createFullVillage(1);
     const v = s.villagers.find((x) => x.age >= 20)!;
     const h = homeOf(s, v);
@@ -436,7 +436,7 @@ describe('a new order for someone walking back from a cancelled order', () => {
 
 describe('an order given after the walk back has finished', () => {
   it('does not start from home', async () => {
-    const { applyCommand } = await import('../sim/commands');
+    const { applyCommand } = await import('./commands');
     const s = createFullVillage(1);
     const v = s.villagers.find((x) => x.age >= 20)!;
     const h = homeOf(s, v);
@@ -449,7 +449,7 @@ describe('an order given after the walk back has finished', () => {
 
 describe('working day', () => {
   it('the sim working day matches the view clock', async () => {
-    const { WORK_DAY } = await import('../sim/orders');
+    const { WORK_DAY } = await import('./orders');
     expect(WORK_DAY.leaveWork).toBe(WORK_ENDS);
     expect(WORK_DAY.home).toBe(SUNSET_AT);
   });

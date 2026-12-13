@@ -1,5 +1,6 @@
+import { revealWalkedDay } from './sight';
 import balance from './balance.json';
-import { calendarOf } from './calendar';
+import { calendarOf, YEAR_DAYS } from './calendar';
 import { activePerks } from './cultures';
 import { openMarket } from './market';
 import { applyBuilderWork, storageCap } from './building';
@@ -36,10 +37,15 @@ export function dailyDelta(state: GameState): Resources {
   const leftover = Math.max(0, state.resources.food + delta.food);
   delta.food -= leftover * balance.spoilagePerDay * activePerks(state).spoilageFactor;
   delta.wood -= dailyHeatingNeed(state);
+  // advanceDay caps the stores after the day's harvest, meals and heating, so no stock can rise by more than its room.
+  const cap = storageCap(state);
+  for (const r of RESOURCES) if (r !== 'coins') delta[r] = Math.min(delta[r], Math.max(0, cap - state.resources[r]));
   return delta;
 }
 
 export function advanceDay(state: GameState): void {
+  // The ground villagers walk past today, followed from the state the day began in, before the day's work and orders change it.
+  revealWalkedDay(state);
   // Forests regrow overnight, before the day's cutting.
   regrowForests(state);
   const produced = dailyProduction(state, true);
@@ -60,7 +66,7 @@ export function advanceDay(state: GameState): void {
 
   state.day += 1;
   startDay(state);
-  if (state.day % (balance.daysPerSeason * 4) === 0) {
+  if (state.day % (YEAR_DAYS) === 0) {
     // With long years, childhood would take hours of play: children grow up faster, up to coming of age.
     for (const v of state.villagers) {
       v.age =

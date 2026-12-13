@@ -1,6 +1,10 @@
 import balance from '../sim/balance.json';
 import { drawPath } from '../sim/paths';
-import { createInitialState, type GameState } from '../sim/state';
+import { createInitialState as newGame, type GameState } from '../sim/state';
+import { openMap } from '../sim/testing/openMap';
+
+/** These tests place things anywhere on the map, so the fog is lifted. */
+const createInitialState = (...args: Parameters<typeof newGame>) => openMap(newGame(...args));
 import { distanceToRegion } from '../sim/world';
 import { committedPoints, previewStroke, strokeReleaseAction } from './pathPreview';
 
@@ -44,7 +48,8 @@ describe('previewStroke', () => {
     const cy = pond.reduce((t, p) => t + p[1], 0) / pond.length;
     // Straight toward the pond's middle from open ground to one side of it.
     const dir = cx > s.map.width / 2 ? -1 : 1;
-    const from: [number, number] = [cx + dir * 6, cy];
+    const reach = Math.max(...pond.map(([x, y]) => Math.hypot(x - cx, y - cy)));
+    const from: [number, number] = [cx + dir * (reach + 2), cy];
     const preview = previewStroke(s, xy([from, [cx, cy]]));
     expect(preview.invalidFrom).not.toBeNull();
     expect(preview.reason).toMatch(/pond/i);
