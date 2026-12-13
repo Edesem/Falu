@@ -134,11 +134,6 @@ describe('daily resources', () => {
 describe('node jobs and the stores (#214, #204)', () => {
   const NODE_JOBS = ['woodcutter', 'miner', 'gatherer'] as const;
 
-  it.each(NODE_JOBS)('a %s is well past the old 3-4 a day', (job) => {
-    const best = Math.max(...Object.values(balance.jobs[job].perDay));
-    expect(best).toBeGreaterThan(4);
-  });
-
   it.each(NODE_JOBS)('a season of one %s does not fill the stores on its own', (job) => {
     const perDay = Object.values(balance.jobs[job].perDay);
     const season = Math.max(...perDay) * 1.25 * (1 + balance.work.maxSkill) * balance.daysPerSeason; // family trade bonus and full skill

@@ -58,14 +58,20 @@ describe('ten years of wood', () => {
     expect(stock[9]).toBeGreaterThan(300);
   }, 120_000);
 
-  it.each(SEEDS)('cutting with no planting runs the forest dry in three to five years (seed %i)', (seed) => {
-    // One cutter at the 6 a day of balance.json takes the forest dry in year 3 or 4 on these seeds. Two cutters dry it in year 2 or 3 (seed 22: year 2, outside the window), so the crew is one: retune this with `jobs.woodcutter.perDay`.
-    const { stock, state } = play(seed, 1, 0);
+  // The year the forest runs dry, by crew size: measured on these seeds with `jobs.woodcutter.perDay` at 6 (one cutter: year 4-5, two: 3-4, three: 2-3), each window a year wider either side. Retune them with the rate, the hut radius and `nodes.tree`.
+  const DRY_YEARS = [
+    { cutters: 1, from: 3, to: 5 },
+    { cutters: 2, from: 2, to: 4 },
+    { cutters: 3, from: 1, to: 3 },
+  ];
+  const CASES = DRY_YEARS.flatMap((w) => SEEDS.map((seed) => ({ ...w, seed })));
+  it.each(CASES)('cutting with no planting runs the forest dry in years $from to $to with $cutters cutters (seed $seed)', ({ cutters, from, to, seed }) => {
+    const { stock, state } = play(seed, cutters, 0);
     const dry = stock.findIndex((v) => v < 5);
     expect(dry, 'the forest should run dry within ten years').not.toBe(-1);
     const dryYear = dry + 1;
-    expect(dryYear).toBeGreaterThanOrEqual(3);
-    expect(dryYear).toBeLessThanOrEqual(5);
+    expect(dryYear).toBeGreaterThanOrEqual(from);
+    expect(dryYear).toBeLessThanOrEqual(to);
     // No game over: the village is still running, with its people, just short of wood.
     expect(state.villagers.length).toBeGreaterThan(0);
   }, 120_000);

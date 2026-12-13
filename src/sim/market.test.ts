@@ -266,22 +266,21 @@ describe('stock-aware selling', () => {
   });
 
   it('prices each unit by the stock left, so splitting a sale never pays more', () => {
-    const whole = createFullVillage();
-    whole.resources.food = storageCap(whole);
-    whole.resources.coins = 0;
-    const split = createFullVillage();
-    split.resources.food = storageCap(split);
-    split.resources.coins = 0;
-    for (const s of [whole, split]) {
+    const sell = (amounts: number[], food: number) => {
+      const s = createFullVillage();
       runTo(s, 15);
-      s.resources.food = storageCap(s);
+      s.resources.food = food;
       s.resources.coins = 0;
-    }
-    expect(applyCommand(whole, { type: 'trade', neighbour: 2, resource: 'food', amount: -20 })).toBeNull();
-    for (let i = 0; i < 20; i++) {
-      expect(applyCommand(split, { type: 'trade', neighbour: 2, resource: 'food', amount: -1 })).toBeNull();
-    }
-    expect(split.resources.coins).toBeLessThanOrEqual(whole.resources.coins);
+      for (const amount of amounts) expect(applyCommand(s, { type: 'trade', neighbour: 2, resource: 'food', amount })).toBeNull();
+      return s.resources.coins;
+    };
+    const cap = storageCap(createFullVillage());
+    const whole = sell([-20], cap);
+    const split = sell(new Array(20).fill(-1), cap);
+    expect(whole).toBeGreaterThan(0);
+    expect(split).toBeLessThanOrEqual(whole);
+    // Prices follow the stock: the same sale pays strictly less at full stores than at low stock.
+    expect(sell([-20], cap)).toBeLessThan(sell([-20], cap * 0.3));
   });
 
   it('keeps sell prices finite when a balance edit sets glutStart to 1 or more', () => {
