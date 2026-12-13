@@ -122,3 +122,15 @@ If merging or creating issues is blocked (for example by permissions), do not wo
 ### 8. Report
 
 End with a short summary: the PR link, what changed, tests added, review rounds run, related findings fixed, and links to the issues filed.
+
+## Backlog mode
+
+Use backlog mode when a task says "backlog mode" and gives a list of existing issues to fix (for example, an unattended overnight session working through one cluster of related issues). It changes the required workflow above only where stated here. Every other step still applies.
+
+- **Scope.** Work only on the listed issues. Fix them in one branch and one PR. Use the branch name `<type>/backlog-<cluster-name>` (for example `fix/backlog-move-orders`). Put `Closes #N` in the PR description for each issue the PR fixes. When the listed issues are done, stop. Do not pick up other issues.
+- **Check first.** Before fixing an issue, check that it still happens on the latest `origin/main`. If the code it names has changed and the problem no longer applies, close the issue with a comment that gives the evidence (the commit, PR or code that changed it). Do not fix it.
+- **Skip what is too big.** If a fix needs a design decision, or grows past about 150 changed lines, do not do it. Add a comment to the issue that says what you found and what decision is needed, add the `needs-decision` label, and go on to the next issue.
+- **Review.** Instead of steps 4 and 5, run one round of `/code-review low`. Fix the related findings. Do not run a second round.
+- **New issues.** Instead of step 6, file a new issue only for an unrelated finding marked `important`. List the other unrelated findings under a "Review notes" heading in the PR description. Do not file them as issues.
+- **Merge.** Merge as in step 7 when CI is green. If CI fails and you cannot fix it in two attempts, leave the PR open and say so in the report.
+- **Report.** In step 8, also list the issues closed as obsolete and the issues labelled `needs-decision`.
