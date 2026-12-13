@@ -20,6 +20,7 @@ const round3 = (v: number) => Math.round(v * 1000) / 1000;
 /** The smooth polyline of a path, derived from its control points and cached; never saved. */
 const sampled = new WeakMap<Path, Pt[]>();
 
+/** Bounding box of a path's samples (minX, minY, maxX, maxY). Built from `sampled`, so it lives and dies with it: clear both together. */
 const bounded = new WeakMap<Path, [number, number, number, number]>();
 
 export function pathSamples(path: Path): Pt[] {
@@ -32,7 +33,7 @@ export function pathSamples(path: Path): Pt[] {
 }
 
 /**
- * Distance from (x, y) to a path's centre line, or Infinity when the point is provably farther than `limit` (judged by the
+ * Distance from (x, y) to a path's centre line, exact when it is within `limit`, and Infinity when the point is provably farther than `limit` (judged by the
  * path's bounding box, cached with its samples). Ground queries ask this of every cell of a big map, almost all far from any path.
  */
 export function distanceToPath(path: Path, x: number, y: number, limit = Infinity): number {

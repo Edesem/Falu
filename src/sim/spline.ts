@@ -147,7 +147,7 @@ function distToSegment(p: Pt, a: Pt, b: Pt): number {
   return Math.hypot(p[0] - (a[0] + dx * u), p[1] - (a[1] + dy * u));
 }
 
-/** Distance from `p` to a polyline (0 for an empty one, as `nearestOnPolyline` says). `nearestOnPolyline(...).dist` without the allocations, for hot loops. */
+/** Distance from `p` to a polyline (0 for an empty one, as `nearestOnPolyline` says). Must agree with `nearestOnPolyline(...).dist` (a test checks), minus its allocations, for hot loops. */
 export function distanceToPolyline(polyline: readonly Pt[], p: Pt): number {
   if (polyline.length === 0) return 0;
   if (polyline.length === 1) return dist(p, polyline[0]);
