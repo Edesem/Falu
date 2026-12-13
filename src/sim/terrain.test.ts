@@ -8,7 +8,7 @@ import { createOpenFullVillage as createFullVillage, createOpenInitialState as c
 import { unlockAll } from './unlocks';
 import { polygonArea } from './geom';
 import { distanceToRegion } from './world';
-import { forestCells, generateTerrain, terrainHeight, vertexHeight } from './terrain';
+import { forestCells, generateHills, generateTerrain, hillHeightAt, terrainHeight, vertexHeight } from './terrain';
 
 const SEEDS = Array.from({ length: 40 }, (_, i) => i + 1);
 const maps = SEEDS.map((s) => generateMap(s));
@@ -208,5 +208,77 @@ describe('wood near the start (#229)', () => {
     const s = newVillage(7);
     const target = Math.max(balance.map.forest.minTrees, Math.round((s.map.forestCover ?? 0) * s.map.width * s.map.height));
     expect(forestCells(s.map, s.rngSeed).length).toBe(target);
+  });
+});
+
+describe('distinct hills', () => {
+  const W = balance.map.width;
+  const H = balance.map.height;
+  const hillsOf = (s: number) => generateHills(s, W, H, C);
+
+  it('rise on every map, each a clear mound that stands well above the rolling ground', () => {
+    for (const s of SEEDS) {
+      const hills = hillsOf(s);
+      expect(hills.length).toBeGreaterThanOrEqual(balance.map.hills.count[0]);
+      for (const h of hills) {
+        expect(h.height).toBeGreaterThanOrEqual(2.4);
+        expect(hillHeightAt([h], h.x, h.y)).toBeCloseTo(h.height, 1);
+      }
+    }
+  });
+
+  it('differ between seeds in number, place and height', () => {
+    const counts = new Set(SEEDS.map((s) => hillsOf(s).length));
+    expect(counts.size).toBeGreaterThan(1);
+    const heights = SEEDS.flatMap((s) => hillsOf(s).map((h) => h.height));
+    expect(Math.max(...heights)).toBeGreaterThan(Math.min(...heights) * 1.5);
+    const places = new Set(SEEDS.flatMap((s) => hillsOf(s).map((h) => `${Math.round(h.x / 8)},${Math.round(h.y / 8)}`)));
+    expect(places.size).toBeGreaterThan(8);
+  });
+
+  it('are the same for the same seed', () => {
+    expect(hillsOf(7)).toEqual(hillsOf(7));
+  });
+
+  it('are climbable: no hill flank is steeper than the limit, so a hill is never a cliff or a mountain', () => {
+    for (const s of SEEDS) {
+      const hills = hillsOf(s);
+      let steepest = 0;
+      for (let y = 0; y <= H; y++)
+        for (let x = 0; x <= W; x++) {
+          const here = hillHeightAt(hills, x, y);
+          steepest = Math.max(steepest, Math.abs(hillHeightAt(hills, x + 1, y) - here), Math.abs(hillHeightAt(hills, x, y + 1) - here));
+        }
+      expect(steepest).toBeLessThanOrEqual(balance.map.hills.maxSlope);
+    }
+  });
+
+  it('leave the village clearing alone, and keep clear of it however much the outline wobbles', () => {
+    for (const s of SEEDS) {
+      for (const h of hillsOf(s)) {
+        expect(inClearing(h.x, h.y)).toBe(false);
+        for (let x = C.x; x <= C.x + C.w; x += 2) for (let y = C.y; y <= C.y + C.h; y += 2) expect(hillHeightAt([h], x, y)).toBe(0);
+      }
+    }
+  });
+
+  it('stand on the map: no summit lies nearer the border than half the hill\'s radius', () => {
+    for (const s of SEEDS)
+      for (const h of hillsOf(s)) {
+        const reach = Math.max(h.rx, h.ry);
+        expect(Math.min(h.x, W - h.x, h.y, H - h.y)).toBeGreaterThanOrEqual(reach * 0.5 - 1e-6);
+      }
+  });
+
+  it('keep the whole foot, wobble included, outside the clearing\'s blend', () => {
+    for (const s of SEEDS)
+      for (const h of hillsOf(s)) {
+        for (let x = C.x - 3; x <= C.x + C.w + 3; x += 1) for (let y = C.y - 3; y <= C.y + C.h + 3; y += 1) expect(hillHeightAt([h], x, y)).toBe(0);
+      }
+  });
+
+  it('make the land hillier than before: most maps carry a rise of several units', () => {
+    const relief = maps.map((m) => Math.max(...m.heights!) - Math.min(...m.heights!));
+    expect(relief.filter((r) => r >= 4).length).toBeGreaterThan(SEEDS.length * 0.9);
   });
 });
