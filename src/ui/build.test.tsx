@@ -1,11 +1,8 @@
 // @vitest-environment jsdom
 import { render, screen, fireEvent, cleanup, act, within } from '@testing-library/react';
 import { useEffect, useState } from 'react';
-import { createFullVillage as newVillage } from '../sim/state';
-import { openMap } from '../sim/testing/openMap';
-
 /** These tests place buildings anywhere on the map, so the fog is lifted. */
-const createFullVillage = (...args: Parameters<typeof newVillage>) => openMap(newVillage(...args));
+import { createOpenFullVillage as createFullVillage } from '../sim/testing/openMap';
 import { GameStore } from '../sim/store';
 import { GameProvider } from './useGame';
 import { UiProvider, useUi, type Selection, type Tool } from './uiState';

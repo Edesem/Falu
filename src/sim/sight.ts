@@ -1,5 +1,6 @@
 import balance from './balance.json';
 import { reveal } from './fog';
+import { WORK_DAY } from './orders';
 import { villagerPosition, type Point } from './positions';
 import type { GameState, Villager } from './state';
 
@@ -9,8 +10,10 @@ const MAX_DEPTH = 6;
 
 /**
  * Opens the ground every villager passes near between two moments of the current day (fractions 0..1, the whole day by default),
- * by following their day as `villagerPosition` has it. Call it with the state as the day begins, before the day's work changes it.
- * It depends on the state alone, so it is the same at any speed, with no view, and for days that pass while nobody is watching.
+ * by following their day as `villagerPosition` has it for the state as it is now. The store calls it as the day runs, each
+ * time from where it last stopped, and `advanceDay` follows the rest of the day; a day that passes unwatched is followed
+ * whole. An order given mid-day only moves them from its own moment (before it, `villagerPosition` keeps them where it
+ * found them), so following a day after an order never walks a path they did not take.
  * Returns whether any fog lifted.
  */
 export function revealWalkedDay(state: GameState, from = 0, to = 1): boolean {
@@ -30,8 +33,15 @@ export function revealWalkedDay(state: GameState, from = 0, to = 1): boolean {
     between(v, f, p, f1, p1, depth + 1);
   };
   for (const v of state.villagers) {
-    // Gatherers are played live by `stepWork`, which opens the ground where they stand as it moves them.
-    if (v.task?.type === 'gather') continue;
+    // Gatherers are played live by `stepWork` through the working day, which opens the ground where they stand as it
+    // moves them; their walk home after it is followed here like anyone's.
+    const start = v.task?.type === 'gather' ? Math.max(from, WORK_DAY.leaveWork) : from;
+    if (to <= start) continue;
+    walk(v, start);
+  }
+  return lifted;
+
+  function walk(v: Villager, from: number) {
     let f0 = from;
     let p0 = villagerPosition(state, v, from, true);
     look(p0);
@@ -47,5 +57,4 @@ export function revealWalkedDay(state: GameState, from = 0, to = 1): boolean {
       p0 = p1;
     }
   }
-  return lifted;
 }

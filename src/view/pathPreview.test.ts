@@ -1,10 +1,8 @@
 import balance from '../sim/balance.json';
 import { drawPath } from '../sim/paths';
-import { createInitialState as newGame, type GameState } from '../sim/state';
-import { openMap } from '../sim/testing/openMap';
-
+import { type GameState } from '../sim/state';
 /** These tests place things anywhere on the map, so the fog is lifted. */
-const createInitialState = (...args: Parameters<typeof newGame>) => openMap(newGame(...args));
+import { createOpenInitialState as createInitialState } from '../sim/testing/openMap';
 import { distanceToRegion } from '../sim/world';
 import { committedPoints, previewStroke, strokeReleaseAction } from './pathPreview';
 

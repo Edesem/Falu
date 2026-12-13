@@ -6,12 +6,9 @@ import { regrowthPerDay } from './nodes';
 import { YEAR_DAYS } from './calendar';
 import { findPose, poseFor } from './testing/testPose';
 import { deserialize, serialize } from './save';
-import { createFullVillage as newVillage, createInitialState as newGame, type GameState, type Villager } from './state';
-import { openMap } from './testing/openMap';
-
+import { type GameState, type Villager } from './state';
 /** These tests place things anywhere on the map, so the fog is lifted. */
-const createFullVillage = (...args: Parameters<typeof newVillage>) => openMap(newVillage(...args));
-const createInitialState = (...args: Parameters<typeof newGame>) => openMap(newGame(...args));
+import { createOpenFullVillage as createFullVillage, createOpenInitialState as createInitialState } from './testing/openMap';
 import { advanceDay, dailyDelta } from './tick';
 import { checkUnlocks, isUnlocked, ruleProgress, RULES } from './unlocks';
 import balance from './balance.json';

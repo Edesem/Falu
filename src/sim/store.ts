@@ -135,7 +135,7 @@ export class GameStore {
     let advanced = false;
     while (this.carryMs >= MS_PER_DAY && this.speed !== 'paused') {
       this.carryMs -= MS_PER_DAY;
-      advanceDay(this.state);
+      advanceDay(this.state, this.sightTo);
       this.sightTo = 0;
       this.nightStart = nightStartFor(this.state);
       advanced = true;
@@ -149,10 +149,13 @@ export class GameStore {
     let worked = false;
     if (this.speed !== 'paused') {
       worked = stepWork(this.state, this.dayFraction, this.nightStart);
-      // Villagers see the ground as they walk it today, not only when the day ends.
+      // Villagers see the ground as they walk it today, not only when the day ends: looked at every `sightStep` of the
+      // day, not every frame, each time from where the last look stopped.
       const frac = this.dayFraction;
-      if (revealWalkedDay(this.state, this.sightTo, frac)) advanced = true;
-      this.sightTo = Math.max(this.sightTo, frac);
+      if (frac - this.sightTo >= balance.fog.sightStep) {
+        if (revealWalkedDay(this.state, this.sightTo, frac)) advanced = true;
+        this.sightTo = frac;
+      }
     }
     if (worked) this.workMs += ms;
     if (advanced || (worked && this.workMs >= WORK_NOTIFY_MS)) {

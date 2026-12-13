@@ -5,11 +5,8 @@ import { obbPointDistance } from './geom';
 import { distanceToRegion } from './world';
 import { pathSamples } from './paths';
 import { nearestOnPolyline } from './spline';
-import { createInitialState as newGame } from './state';
-import { openMap } from './testing/openMap';
-
 /** These tests place buildings anywhere on the map, so the fog is lifted. */
-const createInitialState = (...args: Parameters<typeof newGame>) => openMap(newGame(...args));
+import { createOpenInitialState as createInitialState } from './testing/openMap';
 import { deserialize, serialize } from './save';
 import { terrainHeight } from './terrain';
 import { bareWorld, findPose, poseFor } from './testing/testPose';
