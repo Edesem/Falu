@@ -22,6 +22,8 @@ import { toolPreview } from './toolPreview';
 import { removeAt, removeTarget } from './removeTarget';
 import { wind } from './crops';
 import { Birds, Smoke, Weather } from './effects';
+import { workBars } from './workBars';
+import { WorkBarSprites } from './workBarSprites';
 import { celestialLight, daylight, skyColors, timeOfDay } from './daylight';
 import { PostFx } from './postFx';
 import { markOverlay, seeAllLayers } from './aoLayer';
@@ -854,6 +856,7 @@ export function VillageView() {
     let raf = 0;
     let lastFrame = performance.now() / 1000;
     const walkers = createWalkers();
+    const workBarSprites = new WorkBarSprites(scene);
     const animate = () => {
       const s = store.state;
       if (uiRef.current.tool !== shownTool) showTool(uiRef.current.tool, lastAt);
@@ -922,6 +925,7 @@ export function VillageView() {
       const flag = moveMarkerAt(s, sel);
       moveMarker.visible = !!flag;
       if (flag) moveMarker.position.set(flag[0], terrainHeight(s.map, flag[0], flag[1]) + 0.03, flag[1]);
+      workBarSprites.update(green ? [] : workBars(s, frac), (x, y) => terrainHeight(s.map, x, y));
       for (const b of badges) b.position.y = Math.sin(t * 2.5) * 0.05;
 
       wind.value = t;
@@ -972,6 +976,7 @@ export function VillageView() {
       unsub();
       unsubGraphics();
       villagerMeshes.clear();
+      workBarSprites.dispose();
       ro.disconnect();
       densityQuery?.removeEventListener('change', onDensityChange);
       document.removeEventListener('visibilitychange', onVisibility);

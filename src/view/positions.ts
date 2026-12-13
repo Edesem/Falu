@@ -103,7 +103,7 @@ const STAND_GAP = 0.25;
  * Where a worker stands to work a node: on the side they came from, just outside the node's radius,
  * fanned out a little by id so a crew does not stack on one spot.
  */
-function standingSpot(node: { kind: keyof typeof balance.placement.nodeRadius; x: number; y: number }, from: Point, id: number): Point {
+export function standingSpot(node: { kind: keyof typeof balance.placement.nodeRadius; x: number; y: number }, from: Point, id: number): Point {
   const away = Math.atan2(from[1] - node.y, from[0] - node.x) + ((id % 5) - 2) * 0.4;
   const r = balance.placement.nodeRadius[node.kind] + STAND_GAP;
   return [node.x + Math.cos(away) * r, node.y + Math.sin(away) * r];
