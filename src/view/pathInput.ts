@@ -111,24 +111,3 @@ export function snapEnds(
   if (out.length > 1) snap(out.length - 1);
   return out;
 }
-
-/** Cut control points at an arc length from the start; the cut point is interpolated. */
-export function truncateAt(control: readonly Pt[], cutArcLength: number): Pt[] {
-  if (control.length === 0) return [];
-  const out: Pt[] = [{ ...control[0] }];
-  let acc = 0;
-  for (let i = 1; i < control.length; i++) {
-    const seg = dist(control[i - 1], control[i]);
-    if (acc + seg >= cutArcLength) {
-      const t = seg === 0 ? 0 : Math.max(0, (cutArcLength - acc) / seg);
-      out.push({
-        x: control[i - 1].x + (control[i].x - control[i - 1].x) * t,
-        y: control[i - 1].y + (control[i].y - control[i - 1].y) * t,
-      });
-      return out;
-    }
-    acc += seg;
-    out.push({ ...control[i] });
-  }
-  return out;
-}
