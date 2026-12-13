@@ -279,5 +279,30 @@
       "Székelyföld",
       "Barcaság"
     ]
-  ]
+  ],
+  "saxonFamily": {
+    "surname": "Schmidt",
+    "culture": "saxon",
+    "trade": [
+      "smith"
+    ],
+    "color": "#4f7cac",
+    "members": [
+      {
+        "name": "Johann",
+        "age": 42,
+        "job": "idle"
+      },
+      {
+        "name": "Katharina",
+        "age": 38,
+        "job": "idle"
+      },
+      {
+        "name": "Georg",
+        "age": 17,
+        "job": "idle"
+      }
+    ]
+  }
 }

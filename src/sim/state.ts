@@ -5,6 +5,7 @@ import { drawPath } from './paths';
 import { sexOf } from './names';
 import { createRng } from './rng';
 import { generateNodes, type GameNode, type NodeKind } from './nodes';
+import { REGIONS, terrainStyleFor, type NewGameOptions } from './newGame';
 import { generateMap, type Building, type BuildingKind, type GameMap, type Plot } from './map';
 import { unlockPresent, type Unlockable } from './unlocks';
 import { emptyExplored, revealVillage } from './fog';
@@ -238,7 +239,8 @@ export function ageGroupOf(v: { age: number }): AgeGroup {
 }
 
 /** Where the village lies, from the game's seed: "Between X and Y". */
-export function villageLocation(seed: number): string {
+export function villageLocation(seed: number, region?: number): string {
+  if (region !== undefined && REGIONS[region]) return REGIONS[region];
   const pairs = start.regionPairs;
   const [a, b] = pairs[Math.floor(createRng(seed + 101)() * pairs.length)];
   return `Between ${a} and ${b}`;
@@ -252,15 +254,18 @@ export function createInitialState(
   seed = 1,
   villageName = start.defaultVillageName,
   kind: 'bare' | 'village' = 'bare',
+  options: NewGameOptions = {},
 ): GameState {
   const setup = kind === 'village' ? start.village : start;
   // A new game plans its village from the seed; the test village keeps its old fixed layout.
   const plan = kind === 'bare' ? planVillage(seed, balance.map.width, balance.map.height) : undefined;
-  const families = kind === 'village' ? setup.families : [setup.families[(Math.abs(seed) + setup.families.length - 1) % setup.families.length]];
-  const map0 = generateMap(seed, plan?.clearing);
+  const founders = [...start.families, start.saxonFamily];
+  const chosen = options.culture && founders.find((f) => f.culture === options.culture);
+  const families = kind === 'village' ? setup.families : [chosen || setup.families[(Math.abs(seed) + setup.families.length - 1) % setup.families.length]];
+  const map0 = generateMap(seed, plan?.clearing, terrainStyleFor(options));
   const state: GameState = {
     villageName,
-    location: villageLocation(seed),
+    location: villageLocation(seed, options.region),
     day: 0,
     dayClock: 0,
     resources: { ...setup.resources },
@@ -278,7 +283,7 @@ export function createInitialState(
     rngSeed: seed,
     log: [],
     decisions: [],
-    settings: { cozy: false },
+    settings: { cozy: options.cozy ?? false },
     seasonStartPeople: 0,
     festival: { feast: 0 },
     fono: emptyFono(),

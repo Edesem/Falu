@@ -2,6 +2,8 @@ import { useState, useSyncExternalStore } from 'react';
 import { graphics } from '../view/graphics';
 import { useAudio } from './audio';
 import { RESOLUTION_LABEL, RESOLUTION_NEXT } from './graphicsLabels';
+import { REGIONS, type NewGameOptions, type TerrainChoice, type WoodsChoice } from '../sim/newGame';
+import type { Culture } from '../sim/state';
 import { useGame } from './useGame';
 
 type Screen = 'main' | 'new' | 'settings';
@@ -47,16 +49,37 @@ function Main({ canContinue, onStart, go }: { canContinue: boolean; onStart: () 
   );
 }
 
+/** A typed seed: a number as it is, any other text hashed to one; empty means a fresh random map. */
+export function seedFromText(text: string): number | undefined {
+  const t = text.trim();
+  if (!t) return undefined;
+  if (/^\d{1,9}$/.test(t)) return Number(t);
+  let h = 2166136261;
+  for (const c of t) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  return Math.abs(h) % 1e9;
+}
+
 function NewGame({ onStart, back }: { onStart: () => void; back: () => void }) {
   const game = useGame();
   const [name, setName] = useState(DEFAULT_NAME);
+  const [culture, setCulture] = useState('random');
+  const [region, setRegion] = useState('random');
+  const [terrain, setTerrain] = useState<TerrainChoice | 'random'>('random');
+  const [woods, setWoods] = useState<WoodsChoice | 'random'>('random');
+  const [cozy, setCozy] = useState(false);
+  const [seedText, setSeedText] = useState('');
   return (
     <form
       className="menu-buttons"
       aria-label="New village"
       onSubmit={(e) => {
         e.preventDefault();
-        game.newGame(name.trim() || DEFAULT_NAME);
+        const options: NewGameOptions = { cozy };
+        if (culture !== 'random') options.culture = culture as Culture;
+        if (region !== 'random') options.region = Number(region);
+        if (terrain !== 'random') options.terrain = terrain;
+        if (woods !== 'random') options.woods = woods;
+        game.newGame(name.trim() || DEFAULT_NAME, seedFromText(seedText), options);
         onStart();
       }}
     >
@@ -64,8 +87,50 @@ function NewGame({ onStart, back }: { onStart: () => void; back: () => void }) {
         Village name
         <input aria-label="Village name" value={name} onChange={(e) => setName(e.target.value)} maxLength={30} autoFocus />
       </label>
+      <label>
+        Founding family
+        <select aria-label="Culture" value={culture} onChange={(e) => setCulture(e.target.value)}>
+          <option value="random">Random</option>
+          <option value="hungarian">Hungarian</option>
+          <option value="romanian">Romanian</option>
+          <option value="roma">Roma</option>
+          <option value="saxon">Saxon</option>
+        </select>
+      </label>
+      <label>
+        Location
+        <select aria-label="Location" value={region} onChange={(e) => setRegion(e.target.value)}>
+          <option value="random">Random</option>
+          {REGIONS.map((r, i) => <option key={r} value={i}>{r}</option>)}
+        </select>
+      </label>
+      <label>
+        Land
+        <select aria-label="Land" value={terrain} onChange={(e) => setTerrain(e.target.value as TerrainChoice | 'random')}>
+          <option value="random">Random</option>
+          <option value="flat">Flat</option>
+          <option value="rolling">Rolling</option>
+          <option value="hilly">Very hilly</option>
+        </select>
+      </label>
+      <label>
+        Woods
+        <select aria-label="Woods" value={woods} onChange={(e) => setWoods(e.target.value as WoodsChoice | 'random')}>
+          <option value="random">Random</option>
+          <option value="sparse">Sparse</option>
+          <option value="normal">Normal</option>
+          <option value="thick">Thick</option>
+        </select>
+      </label>
+      <label>
+        <input type="checkbox" aria-label="Cozy mode" checked={cozy} onChange={(e) => setCozy(e.target.checked)} /> Cozy mode: shortages only slow things down; nobody leaves
+      </label>
+      <label>
+        Map seed (optional)
+        <input aria-label="Map seed" value={seedText} onChange={(e) => setSeedText(e.target.value)} maxLength={30} placeholder="Leave empty for a new map" />
+      </label>
       <p className="muted">
-        Four families settle by a street in the hills. Guide them through two years: assign work, prepare for winter,
+        One family settles by a street in the hills. Guide them through two years: assign work, prepare for winter,
         and put on a harvest festival worth remembering.
       </p>
       <p className="muted">Space pauses. WASD, arrow keys or left-drag to move, right-drag to rotate, scroll to zoom.</p>

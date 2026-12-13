@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { GameStore } from '../sim/store';
 import { GameProvider } from './useGame';
-import { MainMenu } from './MainMenu';
+import { MainMenu, seedFromText } from './MainMenu';
 
 afterEach(cleanup);
 
@@ -71,5 +71,36 @@ describe('MainMenu', () => {
     expect(screen.getByRole('button', { name: /Resolution/ })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(screen.getByRole('button', { name: 'New Game' })).toBeTruthy();
+  });
+
+  it('New Game offers culture, location, land, woods, cozy and seed choices', () => {
+    const { store } = renderMenu();
+    fireEvent.click(screen.getByRole('button', { name: 'New Game' }));
+    fireEvent.change(screen.getByLabelText('Culture'), { target: { value: 'saxon' } });
+    fireEvent.change(screen.getByLabelText('Location'), { target: { value: '2' } });
+    fireEvent.change(screen.getByLabelText('Land'), { target: { value: 'flat' } });
+    fireEvent.change(screen.getByLabelText('Woods'), { target: { value: 'thick' } });
+    fireEvent.click(screen.getByLabelText('Cozy mode'));
+    fireEvent.change(screen.getByLabelText('Map seed'), { target: { value: '42' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Found the village' }));
+    expect(store.state.families[0].culture).toBe('saxon');
+    expect(store.state.location).toBe('Between Szilágyság and Kalotaszeg');
+    expect(store.state.settings.cozy).toBe(true);
+    expect(store.state.rngSeed).toBe(42);
+  });
+
+  it('leaves everything random by default', () => {
+    const { store } = renderMenu();
+    fireEvent.click(screen.getByRole('button', { name: 'New Game' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Found the village' }));
+    expect(store.state.settings.cozy).toBe(false);
+    expect(store.state.families).toHaveLength(1);
+  });
+
+  it('turns seed text into a stable seed', () => {
+    expect(seedFromText('')).toBeUndefined();
+    expect(seedFromText('123')).toBe(123);
+    expect(seedFromText('Falu')).toBe(seedFromText(' Falu '));
+    expect(seedFromText('Falu')).not.toBe(seedFromText('Fala'));
   });
 });

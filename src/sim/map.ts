@@ -1,5 +1,5 @@
 import balance from './balance.json';
-import { generateTerrain } from './terrain';
+import { generateTerrain, type TerrainStyle } from './terrain';
 import type { GameNode } from './nodes';
 import type { Rect } from './villagePlan';
 import type { Resources, WorkJob } from './state';
@@ -127,8 +127,8 @@ export interface Plot {
 }
 
 /** A new map from the seed alone, around the given village clearing: see `terrain.ts` for how the land is laid out. */
-export function generateMap(seed: number, clearing: Rect = balance.map.clearing): GameMap {
+export function generateMap(seed: number, clearing: Rect = balance.map.clearing, style?: TerrainStyle): GameMap {
   const M = balance.map;
-  const { regions, heights, waterLevel, forestCover, hills } = generateTerrain(seed, M.width, M.height, clearing);
+  const { regions, heights, waterLevel, forestCover, hills } = generateTerrain(seed, M.width, M.height, clearing, style);
   return { width: M.width, height: M.height, paths: [], regions, pads: [], heights, waterLevel, forestCover, hills, seed, clearing: { ...clearing } };
 }
