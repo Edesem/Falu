@@ -1,7 +1,7 @@
 import { useState, useSyncExternalStore } from 'react';
 import { graphics } from '../view/graphics';
 import { useAudio } from './audio';
-import { RESOLUTION_LABEL, RESOLUTION_NEXT } from './graphicsLabels';
+import { GRASS_LABEL, GRASS_NEXT, RESOLUTION_LABEL, RESOLUTION_NEXT } from './graphicsLabels';
 import { REGIONS, type NewGameOptions, type TerrainChoice, type WoodsChoice } from '../sim/newGame';
 import type { Culture } from '../sim/state';
 import { useGame } from './useGame';
@@ -160,6 +160,9 @@ function Settings({ back }: { back: () => void }) {
       </button>
       <button aria-label="Resolution" title="Auto lowers sharpness when the frame rate drops; Sharp renders at full screen resolution; Fast renders at standard resolution for slower machines." onClick={() => graphics.set({ ...fx, resolution: RESOLUTION_NEXT[fx.resolution] })}>
         ▦ Resolution: {RESOLUTION_LABEL[fx.resolution]}
+      </button>
+      <button aria-label="Grass" title="Full grows the meadow thick and tall; Reduced halves the blades, for slower machines." onClick={() => graphics.set({ ...fx, grass: GRASS_NEXT[fx.grass] })}>
+        🌾 Grass: {GRASS_LABEL[fx.grass]}
       </button>
       <button onClick={back}>Back</button>
     </div>

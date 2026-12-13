@@ -5,11 +5,16 @@ export type ResolutionMode = 'auto' | 'sharp' | 'fast';
 
 const RESOLUTION_MODES: readonly ResolutionMode[] = ['auto', 'sharp', 'fast'];
 
+/** How thick the meadow grass grows: reduced halves the blades, for slower machines (see `grassDensity`). */
+export type GrassQuality = 'full' | 'reduced';
+
 export interface GraphicsSettings {
   /** Ambient occlusion, bloom, sun haze and the colour grade. Off renders the scene directly, for slower machines. */
   effects: boolean;
   /** Render sharpness: auto lowers it when the frame rate drops, sharp is full screen resolution, fast is standard resolution. */
   resolution: ResolutionMode;
+  /** Meadow grass density. */
+  grass: GrassQuality;
 }
 
 const SETTINGS_KEY = 'falu-graphics';
@@ -24,12 +29,12 @@ export function loadGraphicsSettings(storage: KeyValueStorage | null = browserSt
     const saved = JSON.parse(storage?.getItem(SETTINGS_KEY) ?? 'null');
     if (saved && typeof saved === 'object') {
       const resolution = RESOLUTION_MODES.includes(saved.resolution) ? saved.resolution : 'auto';
-      return { effects: saved.effects !== false, resolution };
+      return { effects: saved.effects !== false, resolution, grass: saved.grass === 'reduced' ? 'reduced' : 'full' };
     }
   } catch {
     // Unreadable settings: use the defaults.
   }
-  return { effects: true, resolution: 'auto' };
+  return { effects: true, resolution: 'auto', grass: 'full' };
 }
 
 /** The current graphics settings, saved on change; React reads them with useSyncExternalStore. */

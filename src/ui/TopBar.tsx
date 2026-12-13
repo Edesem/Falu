@@ -7,7 +7,7 @@ import { idleVillagers } from '../sim/orders';
 import { dailyDelta } from '../sim/tick';
 import { graphics } from '../view/graphics';
 import { useAudio } from './audio';
-import { RESOLUTION_LABEL, RESOLUTION_NEXT } from './graphicsLabels';
+import { GRASS_LABEL, GRASS_NEXT, RESOLUTION_LABEL, RESOLUTION_NEXT } from './graphicsLabels';
 import { fmt, fmtDelta, RESOURCE_LABELS } from './labels';
 import { useUi } from './uiState';
 import { useGame } from './useGame';
@@ -136,6 +136,9 @@ export function TopBar({ onNewGame }: { onNewGame?: () => void } = {}) {
             </button>
             <button aria-label="Resolution" title="Auto lowers sharpness when the frame rate drops; Sharp renders at full screen resolution; Fast renders at standard resolution for slower machines." onClick={() => graphics.set({ ...fx, resolution: RESOLUTION_NEXT[fx.resolution] })}>
               ▦ Resolution: {RESOLUTION_LABEL[fx.resolution]}
+            </button>
+            <button aria-label="Grass" title="Full grows the meadow thick and tall; Reduced halves the blades, for slower machines." onClick={() => graphics.set({ ...fx, grass: GRASS_NEXT[fx.grass] })}>
+              🌾 Grass: {GRASS_LABEL[fx.grass]}
             </button>
             <label className="cozy" title="Shortages only slow things down; nobody leaves">
               <input

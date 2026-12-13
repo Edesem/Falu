@@ -143,6 +143,20 @@ describe('groundWeights', () => {
     expect(changedFar).toBe(0);
   });
 
+  it('reports the box it repainted, so what stands on the ground can follow', () => {
+    const s = createFullVillage(3);
+    const w = createGroundWeights(s.map);
+    syncGroundWeights(w, s, 'spring');
+    expect(w.changed).toEqual({ minX: 0, minY: 0, maxX: s.map.width, maxY: s.map.height });
+    s.map.paths.push({ id: 997, points: [[2, 2], [6, 3]], width: balance.paths.width });
+    syncGroundWeights(w, s, 'spring');
+    expect(w.changed!.minX).toBeLessThan(2);
+    expect(w.changed!.maxX).toBeGreaterThan(6);
+    expect(w.changed!.maxX).toBeLessThan(s.map.width / 2);
+    expect(syncGroundWeights(w, s, 'spring')).toBe(false);
+    expect(w.changed).toBeNull();
+  });
+
   it('repaints everything when the season changes', () => {
     const s = createFullVillage(3);
     const w = createGroundWeights(s.map);
