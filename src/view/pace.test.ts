@@ -1,10 +1,17 @@
 import balance from '../sim/balance.json';
 import { createFullVillage } from '../sim/state';
-import { dropOffPoint, walkable, WORK_DAY } from '../sim/orders';
+import { dropOffPoint, startDay, stepWork, walkable, WORK_DAY } from '../sim/orders';
+import type { GameState, Villager } from '../sim/state';
 import { applyCommand } from '../sim/commands';
 import { homeOf, villagerPosition } from './positions';
 
 const dist = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+/** Plays the working day up to a fraction of it (gatherers are live in the sim), then says where the villager is drawn. */
+function at(s: GameState, v: Villager, f: number) {
+  stepWork(s, f);
+  return villagerPosition(s, v, f, true);
+}
 
 describe('walk pace to an object vs open ground', () => {
   for (const startF of [0, 0.3]) {
@@ -18,12 +25,14 @@ describe('walk pace to an object vs open ground', () => {
         tree.x = spot[0];
         tree.y = spot[1];
         tree.amount = 100;
-        const from = villagerPosition(s, v, startF, true);
-        const target = kind === 'tree' ? ({ type: 'node', id: tree.id, dayFraction: startF, from } as const) : ({ type: 'point', x: spot[0], y: spot[1], dayFraction: startF, from } as const);
+        // Gatherers start walking when the working day does.
+        const f0 = Math.max(startF, WORK_DAY.atWork);
+        const from = at(s, v, f0);
+        const target = kind === 'tree' ? ({ type: 'node', id: tree.id, dayFraction: f0, from } as const) : ({ type: 'point', x: spot[0], y: spot[1], dayFraction: f0, from } as const);
         expect(applyCommand(s, { type: 'orderVillager', villagerId: v.id, target })).toBeNull();
-        const p0 = villagerPosition(s, v, startF, true);
-        // Short enough that the gatherer is still on the way out: a load is 10 seconds of work now, so the route loops within minutes.
-        const p1 = villagerPosition(s, v, startF + 0.01, true);
+        const p0 = at(s, v, f0);
+        // Short enough that the gatherer is still on the way out: a load is 10 seconds of work, so they turn round within about 20 seconds.
+        const p1 = at(s, v, f0 + 0.01);
         return dist(p0, p1);
       };
       // The gatherer stops beside the tree (not on it), so they cover a little less ground than a walk to the same point.
@@ -36,35 +45,35 @@ describe('walk pace to an object vs open ground', () => {
     const v = s.villagers.find((x) => x.age >= 20)!;
     const [a, b] = s.nodes.filter((n) => n.kind === 'tree' && n.amount > 0);
     expect(applyCommand(s, { type: 'orderVillager', villagerId: v.id, target: { type: 'node', id: a.id, dayFraction: 0 } })).toBeNull();
-    const from = villagerPosition(s, v, 0.3, true);
+    const from = at(s, v, 0.3);
     expect(applyCommand(s, { type: 'orderVillager', villagerId: v.id, target: { type: 'node', id: b.id, dayFraction: 0.3, from } })).toBeNull();
     expect(dist(villagerPosition(s, v, 0.3, true), from)).toBeLessThan(1e-6);
   });
 });
 
 describe('a gatherer ordered from a spot', () => {
-  it('never jumps while walking out, waiting and joining the loop, and carries loads to the house door', () => {
+  it('never jumps while walking out, working and carrying loads to the house door', () => {
     for (const startF of [0, 0.15, 0.3, 0.45, 0.6]) {
       const s = createFullVillage(1);
       const v = s.villagers.find((x) => x.age >= 20)!;
       const tree = s.nodes.find((n) => n.kind === 'tree')!;
-      const from = villagerPosition(s, v, startF, true);
+      const from = at(s, v, startF);
       expect(applyCommand(s, { type: 'orderVillager', villagerId: v.id, target: { type: 'node', id: tree.id, dayFraction: startF, from } })).toBeNull();
-      let prev = villagerPosition(s, v, startF, true);
+      let prev = at(s, v, startF);
       for (let f = startF + 0.002; f <= WORK_DAY.leaveWork; f += 0.002) {
-        const p = villagerPosition(s, v, f, true);
+        const p = at(s, v, f);
         expect(dist(p, prev)).toBeLessThan(0.002 * balance.orders.walkUnitsPerDay * 1.5); // a step is at most the walking pace
         prev = p;
       }
     }
   });
 
-  it('does not jump where the walk from a spot hands over to the work route', () => {
+  it('does not jump where the walk from a spot becomes the work loop', () => {
     const s = createFullVillage(1);
     const v = s.villagers.find((x) => x.age >= 20)!;
     const tree = s.nodes.find((n) => n.kind === 'tree')!;
     tree.amount = 100;
-    const door = villagerPosition(s, v, 0.2, true);
+    const door = at(s, v, 0.2);
     // A tree close to the door, so the walk from the spot is short and the route takes over mid-day.
     const h = dropOffPoint(s, v);
     tree.x = h[0] + 4;
@@ -73,9 +82,9 @@ describe('a gatherer ordered from a spot', () => {
     const from = [2 * tree.x - door[0], 2 * tree.y - door[1]];
     expect(applyCommand(s, { type: 'orderVillager', villagerId: v.id, target: { type: 'node', id: tree.id, dayFraction: 0.2, from: from as [number, number] } })).toBeNull();
     const dt = 0.0002;
-    let prev = villagerPosition(s, v, 0.2, true);
+    let prev = at(s, v, 0.2);
     for (let f = 0.2 + dt; f <= WORK_DAY.leaveWork; f += dt) {
-      const p = villagerPosition(s, v, f, true);
+      const p = at(s, v, f);
       expect(dist(p, prev), `at ${f}`).toBeLessThan(dt * balance.orders.walkUnitsPerDay * 1.6);
       prev = p;
     }
@@ -90,10 +99,11 @@ describe('a gatherer ordered from a spot', () => {
     tree.x = far[0];
     tree.y = far[1];
     tree.amount = 100;
-    const from = villagerPosition(s, v, 0.995, true);
+    const from = at(s, v, 0.995);
     expect(applyCommand(s, { type: 'orderVillager', villagerId: v.id, target: { type: 'node', id: tree.id, dayFraction: 0.995, from } })).toBeNull();
     const before = villagerPosition(s, v, 0.9999, true);
     s.day += 1;
+    startDay(s);
     const after = villagerPosition(s, v, 0, true);
     expect(dist(before, after)).toBeLessThan(0.5);
   });

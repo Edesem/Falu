@@ -4,7 +4,7 @@ import { forestOutlook } from '../sim/forestOutlook';
 import { fullName } from '../sim/names';
 import { ageGroupOf, familyOf, JOBS, type GameState, type Job, type Task } from '../sim/state';
 import { BUILDING_LABELS, CULTURE_LABELS, JOB_LABELS } from './labels';
-import { NODE_LABELS, NODE_YIELD_LABELS } from './labels';
+import { NODE_LABELS, NODE_YIELD_LABELS, RESOURCE_LABELS } from './labels';
 import { useUi } from './uiState';
 import { useGame } from './useGame';
 
@@ -65,6 +65,11 @@ export function Inspector() {
         <p className="order">
           {v.task ? orderText(state, v.task) : 'Click a tree, stone, bush or building site to send them there, or right-click (on a touch screen, press and hold) the ground to walk them to a spot.'}
         </p>
+        {v.carrying && (
+          <p className="carrying">
+            Carrying {Math.floor(v.carrying.amount + 1e-6)} {RESOURCE_LABELS[v.carrying.resource].toLowerCase()}
+          </p>
+        )}
         {v.task && (
           <button className="small" onClick={() => notify(game.dispatch({ type: 'cancelOrder', villagerId: v.id, dayFraction: game.dayFraction }))}>
             Cancel order

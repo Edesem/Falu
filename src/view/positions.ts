@@ -4,8 +4,7 @@ import { calendarOf } from '../sim/calendar';
 import { attendsFono } from '../sim/fonoAttendance';
 import { JOB_SPECS } from '../sim/jobs';
 import { bankPoint } from '../sim/world';
-import { loadFrom } from '../sim/nodes';
-import { dropOffPoint, homePoint, tripTimes, yardOf, yardPoint, villageCentre, walkerSpot, walkUnitsPerDay, WORK_DAY } from '../sim/orders';
+import { gatherSpot, homePoint, standingSpot, yardOf, yardPoint, villageCentre, walkerSpot, walkUnitsPerDay, WORK_DAY } from '../sim/orders';
 import type { GameState, Villager } from '../sim/state';
 import { fonoOpen } from './fonoLight';
 
@@ -96,83 +95,19 @@ function fonoSpot(s: GameState, v: Villager): Point | null {
   return [fono.x + Math.cos(angle) * r, fono.y + Math.sin(angle) * r];
 }
 
-/** How far past a node's own radius a worker stands, so they work beside it rather than inside it. */
-const STAND_GAP = 0.25;
+export { standingSpot };
 
 /**
- * Where a worker stands to work a node: on the side they came from, just outside the node's radius,
- * fanned out a little by id so a crew does not stack on one spot.
- */
-export function standingSpot(node: { kind: keyof typeof balance.placement.nodeRadius; x: number; y: number }, from: Point, id: number): Point {
-  const away = Math.atan2(from[1] - node.y, from[0] - node.x) + ((id % 5) - 2) * 0.4;
-  const r = balance.placement.nodeRadius[node.kind] + STAND_GAP;
-  return [node.x + Math.cos(away) * r, node.y + Math.sin(away) * r];
-}
-
-/**
- * Where someone on a build or gather order is during the working day, `w` from 0 (starting work) to 1 (stopping):
- * at the building site, or walking out to the node, working there and carrying the load home.
+ * Where someone on a build order is during the working day, `w` from 0 (starting work) to 1 (stopping): at the site.
+ * (A gatherer is not on a schedule: the sim plays their walking and working live and `gatherSpot` says where they are.)
  */
 function workPosition(s: GameState, v: Villager): ((w: number) => Point) | null {
   const t = v.task;
-  if (!t || t.type === 'go') return null;
-  if (t.type === 'build') {
-    const site = s.buildings.find((b) => b.id === t.buildingId && !b.done);
-    if (!site) return null;
-    const at = slotPoint(site, (v.id % site.h) * site.w + (v.id % site.w));
-    return () => at;
-  }
-  const node = s.nodes.find((n) => n.id === t.nodeId);
-  if (!node) return null;
-  const dropOff = dropOffPoint(s, v);
-  const at = standingSpot(node, dropOff, v.id);
-  const load = loadFrom(node, O.gather[t.kind].carry);
-  const { walk, total } = tripTimes(s, v, t.kind, node.x, node.y, load);
-  if (total <= 0) return () => at;
-  // Loads are carried back to the house the villager belongs to (not their scattered spawn spot), matching tripTimes.
-  const out = walk / 2 / total;
-  const back = 1 - out;
-  return (w) => {
-    const f = (t.trip + w / total) % 1;
-    if (f < out) return lerp(dropOff, at, f / out);
-    if (f < back) return at;
-    return lerp(at, dropOff, (f - back) / out);
-  };
-}
-
-/** The spot a gatherer was sent from, if they were sent from one: their first leg is walked by `gatherLeadPosition`. */
-function gatherLead(v: Villager) {
-  const t = v.task;
-  return t && t.type === 'gather' ? t.lead : undefined;
-}
-
-/**
- * A gatherer sent to work from a spot walks straight to the node at the plain walking pace (as a move order would),
- * waits there until the route's own working time, then follows the route (`null`: the route takes over).
- * Times are in today's day fractions, so a walk that runs past midnight carries on without a jump.
- */
-function gatherLeadPosition(s: GameState, v: Villager, dayFraction: number): Point | null {
-  const t = v.task;
-  const lead = gatherLead(v);
-  if (!t || t.type !== 'gather' || !lead) return null;
-  const node = s.nodes.find((n) => n.id === t.nodeId);
-  if (!node) return null;
-  const at = standingSpot(node, dropOffPoint(s, v), v.id); // the same spot the route works at, so the hand-over does not jump
-  const { walk, total } = tripTimes(s, v, t.kind, node.x, node.y, loadFrom(node, O.gather[t.kind].carry));
-  if (total <= 0) return null;
-  const out = walk / 2 / total;
-  const back = 1 - out;
-  const leadAt = lead.at - (s.day - lead.day);
-  const e = dayFraction - leadAt;
-  if (e < 0) return [lead.x, lead.y];
-  const days = Math.hypot(at[0] - lead.x, at[1] - lead.y) / walkUnitsPerDay(s, lead.day); // the pace when they set out, so a season change mid-walk doesn't rewind them
-  if (e < days) return lerp([lead.x, lead.y], at, e / days);
-  const arrives = leadAt + days;
-  if (arrives >= LEAVE_WORK) return null;
-  const span = LEAVE_WORK - AT_WORK;
-  const fAtArrival = (((t.trip + Math.max(0, (arrives - AT_WORK) / span) / total) % 1) + 1) % 1;
-  const wait = (fAtArrival < out ? (out - fAtArrival) * total : fAtArrival >= back ? (1 - fAtArrival + out) * total : 0) * span;
-  return dayFraction < Math.max(arrives, AT_WORK) + wait ? at : null;
+  if (!t || t.type !== 'build') return null;
+  const site = s.buildings.find((b) => b.id === t.buildingId && !b.done);
+  if (!site) return null;
+  const at = slotPoint(site, (v.id % site.h) * site.w + (v.id % site.w));
+  return () => at;
 }
 
 /**
@@ -180,7 +115,7 @@ function gatherLeadPosition(s: GameState, v: Villager, dayFraction: number): Poi
  * blending towards where the route has them, so neither end of the walk jumps.
  */
 function fromLead(s: GameState, v: Villager, dayFraction: number, route: Point): Point {
-  const lead = v.task ? (v.task.type !== 'go' ? v.task.lead : undefined) : v.lead;
+  const lead = v.task ? (v.task.type === 'build' ? v.task.lead : undefined) : v.lead;
   if (!lead) return route;
   const elapsed = s.day - lead.day + dayFraction - lead.at;
   if (elapsed < 0) return [lead.x, lead.y];
@@ -196,14 +131,19 @@ export function villagerPosition(s: GameState, v: Villager, dayFraction: number,
   const home = atYard ? yardOf(s, v) : house;
   // A move order keeps its own day, stretched for far spots.
   if (v.task && v.task.type === 'go') return walkerSpot(s, v.task, home, dayFraction, house);
-  const led = gatherLeadPosition(s, v, dayFraction);
-  if (led) return led;
   const route = routinePosition(s, v, dayFraction, house, home);
-  return gatherLead(v) ? route : fromLead(s, v, dayFraction, route);
+  return v.task?.type === 'gather' ? route : fromLead(s, v, dayFraction, route);
 }
 
 function routinePosition(s: GameState, v: Villager, dayFraction: number, house: Point, home: Point): Point {
   let workAt = workPosition(s, v);
+  const task = v.task;
+  if (task?.type === 'gather') {
+    // Played live by the sim: where they are now inside the working day, and where they were when it ended after.
+    const here = gatherSpot(s, v, task);
+    const dusk: Point = task.dusk ? [task.dusk.x, task.dusk.y] : here;
+    workAt = (w) => (w >= 1 ? dusk : here);
+  }
   if (!workAt) {
     const job = workplaceOf(s, v);
     const work = job[0] === house[0] && job[1] === house[1] ? home : job;

@@ -925,7 +925,7 @@ export function VillageView() {
       const flag = moveMarkerAt(s, sel);
       moveMarker.visible = !!flag;
       if (flag) moveMarker.position.set(flag[0], terrainHeight(s.map, flag[0], flag[1]) + 0.03, flag[1]);
-      workBarSprites.update(green ? [] : workBars(s, frac, walkers.isWalking), (x, y) => terrainHeight(s.map, x, y));
+      workBarSprites.update(green ? [] : workBars(s, walkers.isWalking), (x, y) => terrainHeight(s.map, x, y));
       for (const b of badges) b.position.y = Math.sin(t * 2.5) * 0.05;
 
       wind.value = t;
