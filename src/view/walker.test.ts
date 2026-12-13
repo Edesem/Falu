@@ -98,3 +98,15 @@ describe('walkers', () => {
     expect(seconds).toBeLessThan(10);
   });
 });
+
+describe('isWalking', () => {
+  it('is true while a jumped target is being walked to, false once there', () => {
+    const w = createWalkers();
+    w.step(1, [0, 0], 0.016, 1);
+    expect(w.isWalking(1)).toBe(false);
+    w.step(1, [10, 0], 0.016, 1);
+    expect(w.isWalking(1)).toBe(true);
+    for (let i = 0; i < 1000; i++) w.step(1, [10, 0], 0.016, 1);
+    expect(w.isWalking(1)).toBe(false);
+  });
+});

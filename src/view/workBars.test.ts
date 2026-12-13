@@ -54,4 +54,15 @@ describe('work bars', () => {
     const { g } = gatherer(500);
     expect(workBars(g, 0.5)[0].left).toBe(1);
   });
+
+  it('waits for a villager the view is still walking to the node', () => {
+    const { g, who } = gatherer(10);
+    expect(workBars(g, 0.5, (id) => id === who.id)).toEqual([]);
+    expect(workBars(g, 0.5, () => false)).toHaveLength(1);
+  });
+
+  it('shows nothing for a node that cannot be gathered now, like a bush out of season', () => {
+    const { g } = gatherer(0);
+    expect(workBars(g, 0.5)).toEqual([]);
+  });
 });

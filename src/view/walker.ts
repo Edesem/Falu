@@ -44,6 +44,10 @@ export function createWalkers() {
       if (!w.walking) w.drawn = [target[0], target[1]];
       return [w.drawn[0], w.drawn[1]];
     },
+    /** Whether the drawn villager is still walking over to a jumped target. */
+    isWalking(id: number): boolean {
+      return walks.get(id)?.walking ?? false;
+    },
     forget(id: number): void {
       walks.delete(id);
     },

@@ -1,6 +1,6 @@
 import balance from '../sim/balance.json';
 import { dropOffPoint } from '../sim/orders';
-import type { GameNode } from '../sim/nodes';
+import { gatherable, type GameNode } from '../sim/nodes';
 import type { GameState } from '../sim/state';
 import { standingSpot, villagerPosition } from './positions';
 
@@ -22,14 +22,17 @@ export interface WorkBar {
   left: number;
 }
 
-/** A bar for each node somebody is standing at, working it, at this fraction of the day. */
-export function workBars(s: GameState, dayFraction: number): WorkBar[] {
+/**
+ * A bar for each node somebody is standing at, working it, at this fraction of the day.
+ * `walking` says whether the view is still walking a villager over to their spot, who is not there yet.
+ */
+export function workBars(s: GameState, dayFraction: number, walking: (villagerId: number) => boolean = () => false): WorkBar[] {
   const bars = new Map<number, WorkBar>();
   for (const v of s.villagers) {
     const t = v.task;
-    if (t?.type !== 'gather' || bars.has(t.nodeId)) continue;
+    if (t?.type !== 'gather' || bars.has(t.nodeId) || walking(v.id)) continue;
     const node = s.nodes.find((n) => n.id === t.nodeId);
-    if (!node) continue;
+    if (!node || !gatherable(s, node)) continue;
     const spot = standingSpot(node, dropOffPoint(s, v), v.id);
     const at = villagerPosition(s, v, dayFraction);
     if (Math.hypot(at[0] - spot[0], at[1] - spot[1]) > AT_SPOT) continue;
