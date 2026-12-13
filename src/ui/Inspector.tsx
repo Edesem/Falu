@@ -30,6 +30,45 @@ export function Inspector() {
     </button>
   );
 
+  if (selection.type === 'villagers') {
+    const group = selection.ids.map((id) => state.villagers.find((x) => x.id === id)).filter((v): v is NonNullable<typeof v> => !!v);
+    if (group.length === 0) return null;
+    return (
+      <section className="panel inspector">
+        {close}
+        <h2>{group.length} villagers</h2>
+        <p className="order">Click a tree, stone, bush or building site to send them all there, or right-click the ground to walk them to a spot.</p>
+        <label>
+          Job{' '}
+          <select
+            aria-label="Job"
+            value=""
+            onChange={(e) => {
+              const job = e.target.value as Job;
+              const refusals = group.map((v) => game.dispatch({ type: 'setJob', villagerId: v.id, job, dayFraction: game.dayFraction })).filter(Boolean);
+              notify(refusals.length === group.length ? refusals[0] : null);
+            }}
+          >
+            <option value="" disabled>
+              Set job for all…
+            </option>
+            {JOBS.map((j) => (
+              <option key={j} value={j}>
+                {JOB_LABELS[j]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          className="small"
+          onClick={() => notify(group.map((v) => game.dispatch({ type: 'cancelOrder', villagerId: v.id, dayFraction: game.dayFraction })).find(Boolean) ?? null)}
+        >
+          Cancel orders
+        </button>
+      </section>
+    );
+  }
+
   if (selection.type === 'villager') {
     const v = state.villagers.find((x) => x.id === selection.id);
     if (!v) return null;
