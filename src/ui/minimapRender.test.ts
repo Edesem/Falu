@@ -1,5 +1,5 @@
 import { createInitialState } from '../sim/state';
-import { MINIMAP_COLORS, MINIMAP_SCALE, renderMinimap } from './minimap';
+import { MINIMAP_COLORS, MINIMAP_SCALE, renderMinimap } from './minimapRender';
 
 const px = (img: { data: Uint8ClampedArray; width: number }, x: number, y: number) => {
   const i = (Math.floor(y * MINIMAP_SCALE) * img.width + Math.floor(x * MINIMAP_SCALE)) * 4;
