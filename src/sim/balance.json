@@ -3,6 +3,7 @@
   "secondsPerDay": 780,
   "nightSeconds": 20,
   "nightStartsAt": 0.85,
+  "nightStartsAtFono": 0.96,
   "speedFactors": {
     "paused": 0,
     "normal": 1,

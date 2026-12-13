@@ -1,5 +1,6 @@
 import balance from './balance.json';
 import { applyCommand, type Command } from './commands';
+import { fonoOpen } from './fonoAttendance';
 import { WORK_DAY } from './orders';
 import { deserialize, serialize } from './save';
 import { createInitialState, type GameState } from './state';
@@ -24,10 +25,13 @@ export const DUSK_REFUSAL = 'It is getting dark: everyone is heading home for th
  * The day fraction (0..1) at `ms` into a day. Daylight runs steadily up to `nightStartsAt`, then the night
  * (the rest of the day) is fast-forwarded, taking only `nightSeconds` of real time.
  */
-export function dayFractionAt(ms: number): number {
-  const start = balance.nightStartsAt;
+export function dayFractionAt(ms: number, start = balance.nightStartsAt): number {
   if (ms < DAYTIME_MS) return (ms / DAYTIME_MS) * start;
   return start + ((ms - DAYTIME_MS) / NIGHT_MS) * (1 - start);
+}
+
+function nightStartFor(s: GameState): number {
+  return fonoOpen(s) ? balance.nightStartsAtFono : balance.nightStartsAt;
 }
 
 /** Days are 13 minutes long, so the game saves itself every new day, not only at each season. */
@@ -45,15 +49,18 @@ export class GameStore {
   /** Changes whenever a different game is started or loaded. */
   gameId = 0;
   private carryMs = 0;
+  /** Where the night's fast-forward begins today: later while the winter fonó evening is on. Fixed at dawn so the clock never jumps. */
+  private nightStart: number;
   private listeners = new Set<() => void>();
 
   constructor(state: GameState = createInitialState()) {
     this.state = state;
+    this.nightStart = nightStartFor(state);
   }
 
   /** How far through the current day the clock is (0..1), for animation. */
   get dayFraction(): number {
-    return dayFractionAt(this.carryMs);
+    return dayFractionAt(this.carryMs, this.nightStart);
   }
 
   subscribe(fn: () => void): () => void {
@@ -72,6 +79,7 @@ export class GameStore {
     this.speed = 'paused';
     this.resumeSpeed = 'normal';
     this.carryMs = 0;
+    this.nightStart = nightStartFor(this.state);
     this.changed();
   }
 
@@ -88,6 +96,7 @@ export class GameStore {
     this.speed = 'paused';
     this.resumeSpeed = 'normal';
     this.carryMs = 0;
+    this.nightStart = nightStartFor(this.state);
     this.changed();
     return true;
   }
@@ -105,7 +114,7 @@ export class GameStore {
   /** Applies a command; returns null on success or the reason it was refused. */
   dispatch(cmd: Command): string | null {
     // Once the villagers start home at dark the player cannot move them until morning.
-    if ((cmd.type === 'orderVillager' || cmd.type === 'cancelOrder' || cmd.type === 'setJob') && this.dayFraction >= WORK_DAY.leaveWork) return DUSK_REFUSAL;
+    if ((cmd.type === 'orderVillager' || cmd.type === 'cancelOrder' || cmd.type === 'setJob' || cmd.type === 'resolveDecision') && this.dayFraction >= WORK_DAY.leaveWork) return DUSK_REFUSAL;
     const result = applyCommand(this.state, cmd);
     this.changed();
     return result;
@@ -118,6 +127,7 @@ export class GameStore {
     while (this.carryMs >= MS_PER_DAY && this.speed !== 'paused') {
       this.carryMs -= MS_PER_DAY;
       advanceDay(this.state);
+      this.nightStart = nightStartFor(this.state);
       advanced = true;
       if (this.state.summary || this.state.market?.day === this.state.day) {
         this.resumeSpeed = this.speed;

@@ -1,11 +1,8 @@
-import { calendarOf } from '../sim/calendar';
+import { fonoOpen } from '../sim/fonoAttendance';
 import type { GameState } from '../sim/state';
 import type { Daylight } from './daylight';
 
-/** Whether a warm spinning house is open on a winter day, so its windows can be lit and people gather there. */
-export function fonoOpen(s: GameState): boolean {
-  return calendarOf(s.day).season === 'winter' && s.fono.warm && s.buildings.some((b) => b.kind === 'spinningHouse' && b.done);
-}
+export { fonoOpen };
 
 /** How brightly the fonó's windows glow: only while it is open, and only as the light fails. */
 export function fonoGlow(s: GameState, d: Daylight): number {

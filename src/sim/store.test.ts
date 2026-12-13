@@ -1,4 +1,6 @@
 import balance from './balance.json';
+import { addBuilding } from './building';
+import { SUNSET_AT } from '../view/daylight';
 import { WORK_DAY } from './orders';
 import { createFullVillage } from './state';
 import { dayFractionAt, GameStore, shouldAutosave } from './store';
@@ -25,6 +27,31 @@ describe('GameStore clock', () => {
     expect(g.state.day).toBe(0);
     g.elapse(balance.nightSeconds * 500);
     expect(g.state.day).toBe(1);
+  });
+
+  it('keeps the winter fonó evening at normal speed: the fast-forward waits until it is over', () => {
+    const s = createFullVillage();
+    s.day = 3 * balance.daysPerSeason + 5;
+    addBuilding(s, 'spinningHouse', { x: 30, y: 30, rot: 0 }, { done: true });
+    s.fono.warm = true;
+    const g = new GameStore(s);
+    g.setSpeed('normal');
+    g.elapse(DAY_MS - balance.nightSeconds * 1000);
+    expect(g.dayFraction).toBeCloseTo(0.96);
+    g.elapse(balance.nightSeconds * 1000);
+    expect(g.state.day).toBe(3 * balance.daysPerSeason + 6);
+  });
+
+  it('starts the fast-forward when the villagers are home, matching the clock and the working day', () => {
+    expect(balance.nightStartsAt).toBe(WORK_DAY.home);
+    expect(balance.nightStartsAt).toBe(SUNSET_AT);
+  });
+
+  it('refuses a coming-of-age decision after dark too, since it re-sends the villager', () => {
+    const g = new GameStore(createFullVillage());
+    g.setSpeed('normal');
+    g.elapse(DAY_MS * 0.9);
+    expect(g.dispatch({ type: 'resolveDecision', decisionId: 1, accept: true, dayFraction: g.dayFraction })).toMatch(/dark|home/i);
   });
 
   it('moves the day fraction steadily by day, so the sky never jumps', () => {
