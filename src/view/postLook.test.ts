@@ -7,7 +7,7 @@ const warmth = (c: [number, number, number]) => c[0] - c[2];
 
 describe('lookParams', () => {
   const noon = daylight(0.5, 'summer');
-  const dusk = daylight(19.4 / 24, 'summer');
+  const dusk = daylight(18.3 / 24, 'summer');
   const night = daylight(0, 'summer');
 
   it('gives every season a golden-hour grade', () => {

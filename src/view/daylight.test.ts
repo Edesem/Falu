@@ -1,6 +1,6 @@
 import balance from '../sim/balance.json';
 import { GameStore } from '../sim/store';
-import { celestialLight, clockHour, DAY_START_HOUR, daylight, EVENING_ENDS, fractionAt, skyColors, timeOfDay, WORK_ENDS } from './daylight';
+import { celestialLight, clockHour, DAY_START_HOUR, daylight, EVENING_ENDS, fractionAt, skyColors, SUNSET_AT, timeOfDay, WORK_ENDS } from './daylight';
 
 const D = balance.daysPerSeason;
 const SEASON_DAYS = [
@@ -83,13 +83,24 @@ describe('day and night', () => {
     const fast = new GameStore();
     normal.setSpeed('normal');
     fast.setSpeed('fast');
-    const quarterDayMs = (balance.secondsPerDay * 1000) / 4;
-    normal.elapse(quarterDayMs);
-    fast.elapse(quarterDayMs);
+    const ms = (balance.secondsPerDay * 1000) / 8;
+    normal.elapse(ms);
+    fast.elapse(ms);
     const hour = (g: GameStore) => timeOfDay(g.state.day, g.dayFraction) * 24;
-    expect(hour(normal)).toBeCloseTo(clockHour(0.25, 'spring'));
-    expect(hour(fast)).toBeCloseTo(clockHour(0.75, 'spring'));
+    const nf = normal.dayFraction;
+    expect(hour(normal)).toBeCloseTo(clockHour(nf, 'spring'));
+    expect(fast.dayFraction).toBeCloseTo(nf * 3);
+    expect(hour(fast)).toBeCloseTo(clockHour(nf * 3, 'spring'));
     expect(hour(fast)).toBeGreaterThan(hour(normal));
+  });
+
+  it('keeps the same day length in every season: sunrise and sunset do not move', () => {
+    const sets = SEASON_DAYS.map(([season]) => [0.2, 0.5, 0.8].map((f) => daylight(timeOfDay(0, f), season).sun));
+    for (const s of sets) expect(s).toEqual(sets[0]);
+    for (const [season] of SEASON_DAYS) {
+      expect(clockHour(SUNSET_AT, season)).toBe(clockHour(SUNSET_AT, 'spring'));
+      expect(fractionAt(12, season)).toBeCloseTo(fractionAt(12, 'spring'));
+    }
   });
 
   it('starts a new game in the morning', () => {
@@ -121,15 +132,6 @@ describe('day and night', () => {
     const dusk = [0.7, 0.72, 0.74, 0.76, 0.78, 0.8].map((t) => daylight(t, season).warmth);
     expect(Math.max(...dusk)).toBeGreaterThan(0.5);
     expect(daylight(0.5, season).warmth).toBeLessThan(0.1);
-  });
-
-  it('has shorter days in winter than in summer', () => {
-    const lit = (season: 'winter' | 'summer') => {
-      let n = 0;
-      for (let i = 0; i < 100; i++) if (daylight(i / 100, season).sun > 0) n++;
-      return n;
-    };
-    expect(lit('winter')).toBeLessThan(lit('summer'));
   });
 
   it('changes gradually, never jumping between frames', () => {

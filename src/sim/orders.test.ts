@@ -571,6 +571,19 @@ describe('someone sent to a spot, day by day', () => {
     expect(currentSpot(s, who, WORK_DAY.leaveWork + w + 0.01)).toEqual(home);
   });
 
+  it('turns someone still walking out at dusk round and sends them home', () => {
+    const { s, who } = setup();
+    const home = yardOf(s, who);
+    const spot = openSpot(s, home[0], home[1], 5);
+    // Ordered late, so the walk out (0.125 of a day) is not over when the villagers start home.
+    expect(applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'point', x: spot[0], y: spot[1], dayFraction: 0.65, from: home } })).toBeNull();
+    const dist = (p: [number, number], q: [number, number]) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+    const atDusk = currentSpot(s, who, WORK_DAY.leaveWork);
+    expect(dist(atDusk, spot)).toBeGreaterThan(0.5); // never reached the spot
+    expect(dist(currentSpot(s, who, WORK_DAY.leaveWork + 0.05), home)).toBeLessThan(dist(atDusk, home));
+    expect(currentSpot(s, who, WORK_DAY.home + 0.01)).toEqual(home);
+  });
+
   it('stays at the spot overnight when it is too far to walk there and back in a day', () => {
     const { s, who } = setup();
     const home = homePoint(s, who);
@@ -611,14 +624,6 @@ describe('someone sent to a spot, day by day', () => {
     expect(Math.hypot(end[0] - home[0], end[1] - home[1])).toBeLessThan(0.1);
   });
 
-  it('heads home after arriving if they get there after the working day', () => {
-    const { s, who } = setup();
-    const home = homePoint(s, who);
-    goTo(s, who, ...openSpot(s, home[0], home[1], 6));
-    applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'point', ...xy(openSpot(s, home[0], home[1], 8)), dayFraction: 0.9 } });
-    expect(currentSpot(s, who, 0.99)).not.toEqual(yardOf(s, who));
-  });
-
   it('is home by the end of the day even when they arrive late, without jumping at midnight', () => {
     const { s, who } = setup();
     const home = yardOf(s, who);
@@ -645,8 +650,6 @@ describe('someone sent to a spot, day by day', () => {
     expect(attendsFono(who)).toBe(false);
   });
 });
-
-const xy = ([x, y]: [number, number]) => ({ x, y });
 
 describe('orders start from the yard, not the middle of the house', () => {
   it('a walk ordered at dawn sets out from the yard', () => {

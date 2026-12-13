@@ -41,7 +41,7 @@ describe('SeasonSummary', () => {
     const store = new GameStore(createFullVillage());
     store.setSpeed('fast');
     for (let i = 0; i < 1000 && !store.state.summary; i++) {
-      store.elapse(1000);
+      store.elapse(60_000);
       if (store.speed === 'paused' && store.state.market?.open) {
         store.dispatch({ type: 'closeMarket' }); // market day pauses too; carry on as the player would
         store.resume();

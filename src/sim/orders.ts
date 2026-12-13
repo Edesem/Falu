@@ -234,6 +234,14 @@ export function walkerSpot(s: GameState, t: Walk, home: [number, number], dayFra
   }
   // Still on the way today: walk on, then keep the rest of the working day and go home.
   const arrives = (1 - t.walked) / walkPerDay(s, t);
+  if (arrives > leaveWork && !campsAt(house, spot)) {
+    // Not there yet when the villagers start home at dark: they turn round where they are and walk back.
+    if (dayFraction < leaveWork) return lerp2([t.fromX, t.fromY], spot, walkProgress(s, t, dayFraction));
+    const turned = lerp2([t.fromX, t.fromY], spot, walkProgress(s, t, leaveWork));
+    const back = Math.hypot(turned[0] - home[0], turned[1] - home[1]) / walkUnitsPerDay(s);
+    const end = Math.min(leaveWork + Math.max(atHome - leaveWork, back), 1);
+    return dayFraction < end ? lerp2(turned, home, (dayFraction - leaveWork) / (end - leaveWork)) : home;
+  }
   if (dayFraction < arrives) return lerp2([t.fromX, t.fromY], spot, walkProgress(s, t, dayFraction));
   if (campsAt(house, spot)) return spot;
   return goHome(Math.max(leaveWork, arrives), Math.max(atHome - leaveWork, tripDays(s, home, spot)));

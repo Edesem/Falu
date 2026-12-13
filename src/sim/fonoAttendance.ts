@@ -38,3 +38,8 @@ export function fonoWellAttended(state: GameState): boolean {
 export function familyAtFono(state: GameState, familyId: number): boolean {
   return state.villagers.some((v) => v.familyId === familyId && attendsFono(v));
 }
+
+/** Whether a warm spinning house is open on a winter day, so its windows can be lit and people gather there. */
+export function fonoOpen(s: GameState): boolean {
+  return calendarOf(s.day).season === 'winter' && s.fono.warm && s.buildings.some((b) => b.kind === 'spinningHouse' && b.done);
+}
