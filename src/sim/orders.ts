@@ -440,7 +440,7 @@ function stepGather(s: GameState, v: Villager, t: Gather, time: number): void {
     if (t.leg !== 'back') {
       const node = nodeOf(s, t.nodeId);
       if (!node || !gatherable(s, node)) {
-        if (!retarget(s, v, t)) continue;
+        retarget(s, v, t);
         continue;
       }
     }
@@ -513,7 +513,7 @@ function endWorkDay(s: GameState): void {
       t.from = undefined;
       deposit(s, v);
       if (t.ending && !v.carrying) finish(s, v, t.ending);
-    } else if (v.carrying && !v.task) deposit(s, v);
+    } else if (v.carrying) deposit(s, v); // sent off to build or walk with a load in their hands: it still goes home tonight
   }
 }
 

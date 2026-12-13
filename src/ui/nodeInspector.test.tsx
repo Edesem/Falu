@@ -84,5 +84,9 @@ describe('inspecting a villager who is gathering', () => {
     who.carrying = { resource: 'wood', amount: 7.4 };
     show(store, { type: 'villager', id: who.id });
     expect(screen.getByText('Carrying 7 wood')).toBeTruthy();
+    cleanup();
+    who.carrying = { resource: 'wood', amount: 0.6 };
+    show(store, { type: 'villager', id: who.id });
+    expect(screen.queryByText(/Carrying/)).toBeNull(); // less than a unit is not worth a line
   });
 });

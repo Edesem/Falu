@@ -65,7 +65,7 @@ export function Inspector() {
         <p className="order">
           {v.task ? orderText(state, v.task) : 'Click a tree, stone, bush or building site to send them there, or right-click (on a touch screen, press and hold) the ground to walk them to a spot.'}
         </p>
-        {v.carrying && (
+        {v.carrying && v.carrying.amount >= 1 && (
           <p className="carrying">
             Carrying {Math.floor(v.carrying.amount + 1e-6)} {RESOURCE_LABELS[v.carrying.resource].toLowerCase()}
           </p>

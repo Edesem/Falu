@@ -160,3 +160,60 @@ describe('gathering as it happens', () => {
     expect(dailyGathering(s).wood ?? 0).toBeLessThanOrEqual(20 + 1e-9);
   });
 });
+
+describe('loads in odd situations', () => {
+  it('delivers what a gatherer holds even when they are sent to walk somewhere, once the working day ends', () => {
+    const { s, who } = setup();
+    const tree = addNode(s, who, 'tree', 5, 400);
+    order(s, who, tree.id);
+    until(s, atNode(who));
+    work(s, 4);
+    const holding = who.carrying!.amount;
+    const [hx, hy] = homePoint(s, who);
+    expect(applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'point', x: hx + 8, y: hy + 3, dayFraction: s.dayClock } })).toBeNull();
+    expect(who.carrying!.amount).toBeCloseTo(holding, 6);
+    stepWork(s, WORK_DAY.leaveWork + 0.01);
+    expect(who.carrying).toBeUndefined();
+    expect(s.resources.wood).toBeCloseTo(holding, 6);
+  });
+
+  it('puts the part of a load that fits in the stores and stops when they are full', () => {
+    const { s, who } = setup();
+    const tree = addNode(s, who, 'tree', 5, 400);
+    s.resources.wood = 495;
+    order(s, who, tree.id);
+    work(s, 120);
+    expect(s.resources.wood).toBe(500);
+    expect(who.task).toBeUndefined();
+    expect(s.log.map((l) => l.text).join('\n')).toMatch(/stores full/);
+  });
+
+  it('hands in a load of the old resource before gathering a different one', () => {
+    const { s, who } = setup();
+    const tree = addNode(s, who, 'tree', 5, 400);
+    const bush = addNode(s, who, 'bush', 6, 400);
+    order(s, who, tree.id);
+    until(s, atNode(who));
+    work(s, 3);
+    const holding = who.carrying!.amount;
+    order(s, who, bush.id);
+    expect(s.resources.wood).toBeCloseTo(holding, 6);
+    expect(who.carrying).toBeUndefined();
+  });
+
+  it('picks berries a second at a time and ends the order when the season is over', () => {
+    const { s, who } = setup();
+    const bush = addNode(s, who, 'bush', 5, 400);
+    order(s, who, bush.id);
+    until(s, atNode(who));
+    const before = bush.amount;
+    work(s, 2);
+    expect(before - bush.amount).toBeCloseTo(2 * (1 + (who.skills.farmer ?? 0)), 1); // berries are picked faster with farming skill
+    expect(who.carrying?.resource).toBe('food');
+    s.day = 3 * 30 + 5; // winter
+    work(s, 120);
+    expect(who.task).toBeUndefined();
+    expect(who.carrying).toBeUndefined();
+    expect(s.log.map((l) => l.text).join('\n')).toMatch(/berry season is over/);
+  });
+});
