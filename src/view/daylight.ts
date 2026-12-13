@@ -37,6 +37,8 @@ export const EVENING_ENDS = 0.95;
 const EVENING_END_HOUR = 23;
 
 /** The game clock: [fraction of the game day, hour] points for a season, joined by straight lines. */
+// The season is unused on purpose: the day is the same length all year. Callers keep passing it.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 function clockPoints(_season: Season): [number, number][] {
   return [
     [0, DAY_START_HOUR],
@@ -80,6 +82,7 @@ function smoothstep(a: number, b: number, x: number): number {
 }
 
 /** Light for a time of day: sun height, night depth and the warm glow of dawn and dusk. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 export function daylight(t: number, _season?: Season): Daylight {
   const [rise, set] = DAY_HOURS;
   const len = set - rise;

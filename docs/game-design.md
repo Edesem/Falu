@@ -29,7 +29,7 @@ Falu is a cozy village builder set in 1800s Transylvania. You grow a small villa
 - **Showing it off.** A photo mode, festival visitors who comment on the village, and a prettiest-village prize at regional festivals.
 - **Losses are real.** Families who leave don't come back on their own, which makes everything you keep worth more.
 
-**Pacing target (to tune in playtests):** a day lasts about 1 real minute and a season 30 days, so a season is about 30 minutes and a year about 2 hours at normal speed. Each season should feel long and memorable, not a blur. First new house within your first season; a village you're proud of after about 10–15 hours; a church tower or market town as a goal several in-game years away. While waiting on something big, there is always something meaningful to do.
+**Pacing target (to tune in playtests):** a day lasts 13 real minutes (the night is fast-forwarded) and a season 30 days, so a season is about 6½ hours and a year about 26 hours at normal speed. Each season should feel long and memorable, not a blur. First new house within your first season; a village you're proud of after about 10–15 hours; a church tower or market town as a goal several in-game years away. While waiting on something big, there is always something meaningful to do.
 
 ## Setting
 
@@ -65,7 +65,8 @@ The day loop is where you make small, personal decisions about each villager. Th
 
 ### Time
 
-- **A day is about 1 minute** of real time at normal speed. **A season is 30 days**, so about 30 minutes, and a year about 2 hours. Fast speed is for waiting on something; normal speed is the intended way to play.
+- **A day is 13 minutes** of real time at normal speed (`balance.secondsPerDay`). Daylight plays at a steady pace up to dusk (`nightStartsAt`, 0.85 of the day); the night then **fast-forwards** and takes only `nightSeconds` (20 s). **Seasons never change the length of the day**: sunrise and sunset are the same all year. **A season is 30 days**. Fast speed is for waiting on something; normal speed is the intended way to play.
+- **Dusk locks the villagers.** From `WORK_DAY.leaveWork` (0.72 of the day) villagers stop what they are doing and walk home; until morning the player cannot order, cancel or re-job anyone (the store refuses it with a notice). Someone still walking out to a spot when dusk comes turns back and goes home; only a spot too far to come home from (`dailyTripMax`) keeps its overnight camp.
 - **A day matters.** It has a visible morning, working day and dusk. Villagers walk to their work, take a while to gather, carry what they gathered home, and are home by sunset. A trip to a far stone takes real time, so where you build matters. The day is the Age of Empires rhythm (work flows and never stops while the sun is up); the season is the Stardew rhythm, so a day has no planning screen of its own.
 - **The night is a short handover, not time you play through.** The view's clock turns unevenly (`src/view/daylight.ts`): the working day runs from 08:00 to the season's sunset over 85% of the real day (about 51 seconds), the evening (dusk, walking home, the winter fonó) runs to 23:00 over the next 10% (about 6 seconds), and the night and dawn pass in the last 5% (about 3 seconds). Villagers stop work at 72% of the day and are home by sunset, whether they have a job or are on an order. Each season is dark for under a fifth of the real day. The sim is unchanged: it counts each day's work whole, however the clock is drawn.
 - **Seasons feel distinct and memorable**, with their own work, look, music and events, and enough time in each one to plan, build and get something done before winter.
@@ -387,7 +388,7 @@ These are 19th–20th century descriptions and vary by village. Treat this as a 
 
 Phase 0: the hands-on rework (Dec 2026)
 
-- [ ] Slower time: 1-minute days, 30-day seasons, a day you can see (morning, work, dusk, and a short night)
+- [x] Slower time: 13-minute days, 30-day seasons, a day you can see (morning, work, dusk, and a fast-forwarded night)
 - [ ] Villager orders: click a villager, then a tree, stone, bush or building site; repeat until it runs out; idle markers
 - [x] Stone as a resource and finite stone nodes on the map
 - [x] Berry bushes as the early food source
