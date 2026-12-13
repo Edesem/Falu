@@ -78,7 +78,7 @@ export function MarketDay() {
                             <button
                               className="sell"
                               aria-label={`Sell ${STEP} ${g} for ${gain} coins`}
-                              disabled={done}
+                              disabled={done || state.resources[g] < STEP}
                               onClick={() => tradeAt(i, g, -STEP)}
                             >
                               +{gain}
@@ -97,7 +97,8 @@ export function MarketDay() {
         <p className="muted">
           Each click trades {STEP}. <span className="coin-out">−</span> coins you pay,{' '}
           <span className="coin-in">+</span> coins you receive. &ldquo;Left&rdquo; is how much more of that good the
-          neighbour will trade today.
+          neighbour will trade today. Selling gets less as your stores fill (past 70% of the cap) and with each unit you
+          sell; buying is not affected.
         </p>
         <button
           onClick={() => {
