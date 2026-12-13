@@ -8,6 +8,7 @@ import {
   bladeHeight,
   buildGrass,
   chunkLod,
+  grassDirtyBoxes,
   grassFeatures,
   grassLod,
   grassMaterial,
@@ -154,6 +155,14 @@ describe('grass material', () => {
     expect(sway).not.toBe(grass);
     expect(sway.vertexColors).toBe(true);
     expect(compile(sway).fragmentShader).not.toContain('faluGrassRoot');
+  });
+
+  it('takes its mask thresholds and tints from the balance numbers', () => {
+    const u = compile(grassMaterial('summer')).uniforms;
+    expect((u.faluGrassMask.value as THREE.Vector4).toArray()).toEqual([G.mask.bare[0], G.mask.bare[1], G.mask.wood[0], G.mask.wood[1]]);
+    expect((u.faluGrassMask2.value as THREE.Vector4).toArray()).toEqual([G.mask.fog[0], G.mask.fog[1], G.hill.reach, G.hill.mix]);
+    expect((u.faluGrassShade.value as number)).toBe(G.look.shade);
+    expect(u.faluGrassDry.value.toArray()).toEqual(new THREE.Color().setRGB(...(G.straw as [number, number, number]), THREE.SRGBColorSpace).toArray());
   });
 
   it('is shared, and shared by every chunk', () => {
@@ -387,7 +396,7 @@ describe('rebuilding part of the grass', () => {
     const spot = { x: b.x + 4, y: b.y + 4 };
     const house = { ...b, id: 9999, x: spot.x, y: spot.y, rot: 0 };
     s.buildings.push(house);
-    rebuildGrassArea(g, s, 'summer', 1, { minX: spot.x - 2, minY: spot.y - 2, maxX: spot.x + 2, maxY: spot.y + 2 });
+    rebuildGrassArea(g, s, 'summer', 1, [{ minX: spot.x - 2, minY: spot.y - 2, maxX: spot.x + 2, maxY: spot.y + 2 }]);
     const after = new Map((g.children as THREE.Mesh[]).map((m) => [m.name, m]));
     expect(after.size).toBe(before.size);
     let redone = 0;
@@ -421,6 +430,39 @@ describe('what makes the grass need redoing', () => {
   });
 });
 
+describe('what makes the grass need redoing: plots and distant changes', () => {
+  it('includes plots, whose edges grow tall grass', () => {
+    const s = createInitialState(1, 'x');
+    const before = grassFeatures(s);
+    expect(before.some((f) => f.id.startsWith('plot:'))).toBe(true);
+    const p = s.plots[0];
+    s.plots.push({ ...p, id: 7777, x: p.x + 6, y: p.y + 6 });
+    expect(dirtyRect(before, grassFeatures(s))).not.toBeNull();
+    s.plots.pop();
+    s.plots.shift();
+    expect(dirtyRect(before, grassFeatures(s))).not.toBeNull();
+  });
+
+  it('gives one box per changed thing, so two far-apart changes do not redo the map between them', () => {
+    const s = createInitialState(1, 'x');
+    const before = grassFeatures(s);
+    const b = s.buildings[0];
+    s.buildings.push({ ...b, id: 9001, x: 8, y: 8 });
+    s.buildings.push({ ...b, id: 9002, x: s.map.width - 8, y: s.map.height - 8 });
+    const boxes = grassDirtyBoxes(before, grassFeatures(s));
+    expect(boxes.length).toBe(2);
+    expect(boxes.every((x) => x.maxX - x.minX < 20)).toBe(true);
+    expect(grassDirtyBoxes(before, before)).toEqual([]);
+    const g = buildGrass(s, 'summer');
+    const kept = new Map((g.children as THREE.Mesh[]).map((m) => [m.name, m]));
+    rebuildGrassArea(g, s, 'summer', 1, boxes);
+    let redone = 0;
+    for (const m of g.children as THREE.Mesh[]) if (kept.get(m.name) !== m) redone++;
+    expect(redone).toBeGreaterThan(0);
+    expect(redone).toBeLessThan(kept.size / 3);
+  });
+});
+
 describe('building the grass', () => {
   it('takes far less than the old per-tuft loop on the starting map', () => {
     const s = createInitialState(1, 'x');
@@ -440,6 +482,15 @@ describe('building the grass', () => {
 });
 
 describe('disposing the grass', () => {
+  it('gives each chunk its own copy of the blade attributes, so freeing one leaves the others\' buffers', () => {
+    const g = buildGrass(createInitialState(1, 'x'), 'summer');
+    const chunk = g.children[0] as THREE.Mesh;
+    const kind = (chunk.userData.grass as ChunkInfo).kind;
+    const base = bladeGeometry(kind);
+    expect(chunk.geometry.index).not.toBe(base.index);
+    for (const name of Object.keys(base.attributes)) expect(chunk.geometry.getAttribute(name)).not.toBe(base.getAttribute(name));
+  });
+
   it('frees every chunk\'s geometry and keeps the shared material and blades', () => {
     const g = buildGrass(createInitialState(1, 'x'), 'summer');
     const chunk = g.children[0] as THREE.Mesh;

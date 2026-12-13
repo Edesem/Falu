@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import balance from '../sim/balance.json';
 import type { Season } from '../sim/calendar';
-import { pointInObb, aabbOfObb, type Obb } from '../sim/geom';
+import { pointInObb, aabbOfObb, type Aabb, type Obb } from '../sim/geom';
 import type { GameState } from '../sim/state';
 import { terrainHeight } from '../sim/terrain';
 import { wind } from './crops';
-import type { Feature } from './dirtyRect';
+import { dirtyRect, type Feature } from './dirtyRect';
 import { groundFeatures } from './groundFeatures';
 import { geo, markShared } from './materials';
 import { freeze } from './staticMatrix';
@@ -172,6 +172,9 @@ uniform vec2 faluGrassWidth;
 uniform vec3 faluGrassDry;
 uniform float faluGrassUseDry;
 uniform vec3 faluGrassHill;
+uniform vec4 faluGrassMask;
+uniform vec4 faluGrassMask2;
+uniform float faluGrassShade;
 varying float vFaluH;
 varying vec3 vFaluCol;
 `;
@@ -198,8 +201,8 @@ float faluIn = step(0.0, faluUv.x) * step(faluUv.x, 1.0) * step(0.0, faluUv.y) *
 vec4 faluW1 = texture2D(faluGrassW1, faluUv);
 vec4 faluW2 = texture2D(faluGrassW2, faluUv);
 float faluBare = max(max(faluW1.r, faluW1.b), max(faluW1.a, faluW2.a));
-float faluKeep = mix(1.0, (1.0 - smoothstep(0.2, 0.55, faluBare)) * (1.0 - smoothstep(0.4, 0.85, faluW1.g)), faluIn);
-faluKeep *= smoothstep(0.35, 0.7, texture2D(faluGrassFog, faluUv).r);
+float faluKeep = mix(1.0, (1.0 - smoothstep(faluGrassMask.x, faluGrassMask.y, faluBare)) * (1.0 - smoothstep(faluGrassMask.z, faluGrassMask.w, faluW1.g)), faluIn);
+faluKeep *= smoothstep(faluGrassMask2.x, faluGrassMask2.y, texture2D(faluGrassFog, faluUv).r);
 
 // Near blades give way to far ones across the blend band, and everything fades out at the far limit.
 vec3 faluToCam = cameraPosition - faluRoot;
@@ -246,8 +249,8 @@ vFaluH = faluH;
 {
   // The meadow colour under the root, so the blade melts into the ground; past the map's edge the hills' tint.
   float faluOut = length(faluRoot.xz - clamp(faluRoot.xz, vec2(0.0), faluGrassMap));
-  vec3 faluMeadow = mix(faluW2.rgb, faluGrassHill, smoothstep(0.0, 6.0, faluOut) * 0.5);
-  vFaluCol = mix(faluMeadow, faluGrassDry, faluGrassUseDry) * (0.88 + 0.24 * faluRand);
+  vec3 faluMeadow = mix(faluW2.rgb, faluGrassHill, smoothstep(0.0, faluGrassMask2.z, faluOut) * faluGrassMask2.w);
+  vFaluCol = mix(faluMeadow, faluGrassDry, faluGrassUseDry) * (1.0 + faluGrassShade * (faluRand - 0.5));
 }
 `;
 
@@ -275,9 +278,12 @@ export function grassMaterial(season: Season): THREE.MeshStandardMaterial {
     faluGrassSize: { value: new THREE.Vector4(sizes.pasture[0], sizes.pasture[1], sizes.tall[0], sizes.tall[1]) },
     faluGrassWidth: { value: new THREE.Vector2(G.width.pasture, G.width.tall) },
     // Winter's few stalks are straw-coloured whatever the snow under them, as the old tufts were.
-    faluGrassDry: { value: new THREE.Color().setRGB(0.62, 0.55, 0.4, THREE.SRGBColorSpace) },
+    faluGrassDry: { value: new THREE.Color().setRGB(G.straw[0], G.straw[1], G.straw[2], THREE.SRGBColorSpace) },
     faluGrassUseDry: { value: winter ? 1 : 0 },
     faluGrassHill: { value: new THREE.Color(LOOKS[season].hills) },
+    faluGrassMask: { value: new THREE.Vector4(G.mask.bare[0], G.mask.bare[1], G.mask.wood[0], G.mask.wood[1]) },
+    faluGrassMask2: { value: new THREE.Vector4(G.mask.fog[0], G.mask.fog[1], G.hill.reach, G.hill.mix) },
+    faluGrassShade: { value: G.look.shade },
   };
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uWind = wind;
@@ -397,7 +403,7 @@ function scatterChunk(s: GameState, season: Season, mult: number, cx: number, cy
   const { width, height } = s.map;
   const look = G.seasons[season];
   const cells = size * size;
-  const counts = new Uint8Array(cells);
+  const counts = new Uint16Array(cells);
   const pTall = new Float32Array(cells);
   const random = rng(cx * 7919 + cy * 104729 + G.seed);
   const trees = obstacles?.trees ?? [];
@@ -500,8 +506,9 @@ function buildChunk(s: GameState, season: Season, mult: number, cx: number, cy: 
   for (const kind of ['near', 'far'] as const) {
     const base = bladeGeometry(kind);
     const g = new THREE.InstancedBufferGeometry();
-    g.index = base.index;
-    for (const name of Object.keys(base.attributes)) g.setAttribute(name, base.getAttribute(name));
+    // Own copies, so freeing one chunk's geometry never drops the buffers the others draw with.
+    g.index = base.index!.clone();
+    for (const name of Object.keys(base.attributes)) g.setAttribute(name, base.getAttribute(name).clone());
     g.setAttribute('faluInst', instance);
     // The far blades are a thinned, even subset of the same buffer.
     g.instanceCount = kind === 'near' ? count : Math.ceil(count * G.lod.farKeep);
@@ -539,39 +546,56 @@ export function buildGrass(s: GameState, season: Season, density = 1): THREE.Gro
 }
 
 /**
- * What the built grass depends on, with the box each can reach: buildings, levelled building sites and trees.
- * The rest of what clears the grass (paths, plots, water, shore, clay, the fog) lives in the shader's masks. Compare
- * two lists with `dirtyRect` to find the area to give to `rebuildGrassArea`.
+ * What the built grass depends on, with the box each can reach: buildings, levelled building sites, trees and plots
+ * (their edges grow tall grass). The rest of what clears the grass (paths, the plots' own ground, water, shore, clay,
+ * the fog) lives in the shader's masks. Compare two lists with `grassDirtyBoxes` to find the areas for `rebuildGrassArea`.
  */
 export function grassFeatures(s: GameState): Feature[] {
-  return groundFeatures(s).filter((f) => /^(building|pad|trees):/.test(f.id));
+  return groundFeatures(s).filter((f) => /^(building|pad|trees|plot):/.test(f.id));
+}
+
+/** The box of each feature that appeared, vanished or changed between two lists (one box each, so distant changes stay apart). */
+export function grassDirtyBoxes(prev: readonly Feature[], next: readonly Feature[]): Aabb[] {
+  const before = new Map(prev.map((f) => [f.id, f]));
+  const boxes: Aabb[] = [];
+  for (const f of next) {
+    const was = before.get(f.id);
+    if (!was || was.hash !== f.hash) boxes.push(dirtyRect(was ? [was] : [], [f])!);
+    before.delete(f.id);
+  }
+  for (const f of before.values()) boxes.push(dirtyRect([f], [])!);
+  return boxes;
 }
 
 /**
- * Redoes the chunks that touch a world box (after a building went up or came down, or the ground under it was levelled).
+ * Redoes the chunks that touch any of the world boxes (after a building went up or came down, or the ground under it was levelled).
  * The rest of the grass is untouched. Disposes the old chunks' geometry.
  */
-export function rebuildGrassArea(group: THREE.Group, s: GameState, season: Season, density: number, box: { minX: number; minY: number; maxX: number; maxY: number }): void {
+export function rebuildGrassArea(group: THREE.Group, s: GameState, season: Season, density: number, boxes: readonly Aabb[]): void {
   const { cols, rows } = chunkGrid(s);
-  const c0 = Math.max(0, Math.floor((box.minX + G.margin) / G.chunk));
-  const c1 = Math.min(cols - 1, Math.floor((box.maxX + G.margin) / G.chunk));
-  const r0 = Math.max(0, Math.floor((box.minY + G.margin) / G.chunk));
-  const r1 = Math.min(rows - 1, Math.floor((box.maxY + G.margin) / G.chunk));
-  const redo = (m: THREE.Object3D) => {
+  const redo = new Set<number>();
+  for (const box of boxes) {
+    const c0 = Math.max(0, Math.floor((box.minX + G.margin) / G.chunk));
+    const c1 = Math.min(cols - 1, Math.floor((box.maxX + G.margin) / G.chunk));
+    const r0 = Math.max(0, Math.floor((box.minY + G.margin) / G.chunk));
+    const r1 = Math.min(rows - 1, Math.floor((box.maxY + G.margin) / G.chunk));
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) redo.add(r * cols + c);
+  }
+  for (const m of [...group.children]) {
     const info = m.userData.grass as ChunkInfo;
-    return info.cx >= c0 && info.cx <= c1 && info.cy >= r0 && info.cy <= r1;
-  };
-  for (const m of [...group.children].filter(redo)) {
+    if (!redo.has(info.cy * cols + info.cx)) continue;
     group.remove(m);
     (m as THREE.Mesh).geometry.dispose();
   }
   const obstacles = indexObstacles(s);
-  for (let cy = r0; cy <= r1; cy++)
-    for (let cx = c0; cx <= c1; cx++)
-      for (const m of buildChunk(s, season, density, cx, cy, obstacles.get(cy * cols + cx))) {
-        freeze(m);
-        group.add(m);
-      }
+  for (const key of redo) {
+    const cx = key % cols;
+    const cy = Math.floor(key / cols);
+    for (const m of buildChunk(s, season, density, cx, cy, obstacles.get(key))) {
+      freeze(m);
+      group.add(m);
+    }
+  }
 }
 
 /**

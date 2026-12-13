@@ -39,8 +39,8 @@ import { buildSurroundings, LOOKS, skyTexture } from './ground';
 import { groundMaterial, loadGroundTextures } from './groundMaterial';
 import { createGroundWeights, syncGroundWeights } from './groundWeights';
 import { hash2 } from './noise';
-import { bindGrassMasks, buildGrass, grassDensity, grassFeatures, rebuildGrassArea, updateGrassLod } from './grass';
-import { dirtyRect, type Feature } from './dirtyRect';
+import { bindGrassMasks, buildGrass, grassDensity, grassDirtyBoxes, grassFeatures, rebuildGrassArea, updateGrassLod } from './grass';
+import type { Feature } from './dirtyRect';
 import { buildFog } from './fogLayer';
 import { isExplored } from '../sim/fog';
 import { buildPond, buildRocks, buildTrees } from './nature';
@@ -455,8 +455,8 @@ export function VillageView() {
         grass = buildGrass(s, now, density);
         scene.add(grass);
       } else {
-        const box = dirtyRect(grassFor.features, features);
-        if (box) rebuildGrassArea(grass, s, now, density, box);
+        const boxes = grassDirtyBoxes(grassFor.features, features);
+        if (boxes.length) rebuildGrassArea(grass, s, now, density, boxes);
       }
       grassFor = { state: s, season: now, density, features };
     }
