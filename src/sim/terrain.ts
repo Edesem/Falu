@@ -319,6 +319,8 @@ export interface TerrainStyle {
   relief?: number;
   /** Multiplies how many distinct hills there are. */
   hillCount?: number;
+  /** The slice of the rolling-ground range to roll in, as fractions of it (0..1). */
+  riseRange?: [number, number];
   /** The slice of the forest-cover range to roll in, as fractions of it (0..1). */
   coverRange?: [number, number];
 }
@@ -340,7 +342,8 @@ export function generateTerrain(seed: number, W: number, H: number, clearing: Re
 
   // The rise and fall of the land: gentle on some maps, hilly on others.
   const heightNoise = createPerlin(seed ^ 0x1ee7);
-  const rise = within(M.terrain.rise, rng()) * relief;
+  const [riseLo, riseHi] = style.riseRange ?? [0, 1];
+  const rise = within([within(M.terrain.rise, riseLo), within(M.terrain.rise, riseHi)], rng()) * relief;
   const VW = W + 1;
   const heights: number[] = [];
   const clearingLevel = fractalNoise(heightNoise, (C.x + C.w / 2) * M.terrain.scale, (C.y + C.h / 2) * M.terrain.scale) * rise;

@@ -47,6 +47,14 @@ describe('new game options', () => {
     }
   });
 
+  it('rolling land and normal woods are narrower than random, not the same as it', () => {
+    const range = (o: object) => createInitialState(6, 'T', 'bare', o).map.heights!.join();
+    expect(range({ terrain: 'rolling' })).not.toBe(range({}));
+    const cover = (o: object) => createInitialState(6, 'T', 'bare', o).map.forestCover!;
+    expect(cover({ woods: 'normal' })).toBeGreaterThan(cover({ woods: 'sparse' }));
+    expect(cover({ woods: 'normal' })).toBeLessThan(cover({ woods: 'thick' }));
+  });
+
   it('cozy mode can be chosen at the start', () => {
     expect(createInitialState(1, 'T', 'bare', { cozy: true }).settings.cozy).toBe(true);
     expect(createInitialState(1, 'T').settings.cozy).toBe(false);

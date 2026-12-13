@@ -1,3 +1,4 @@
+import balance from './balance.json';
 import start from './start.json';
 import type { TerrainStyle } from './terrain';
 import type { Culture } from './state';
@@ -20,19 +21,13 @@ export interface NewGameOptions {
 /** The places a village can lie between ("Between A and B"). */
 export const REGIONS: string[] = start.regionPairs.map(([a, b]) => `Between ${a} and ${b}`);
 
-export const TERRAIN_STYLES: Record<TerrainChoice, TerrainStyle> = {
-  flat: { relief: 0.3, hillCount: 0 },
-  rolling: {},
-  hilly: { relief: 1.5, hillCount: 1.8 },
-};
+export const TERRAIN_STYLES = balance.map.styles.terrain as Record<TerrainChoice, TerrainStyle>;
+export const WOODS_STYLES = balance.map.styles.woods as Record<WoodsChoice, TerrainStyle>;
 
-export const WOODS_STYLES: Record<WoodsChoice, TerrainStyle> = {
-  sparse: { coverRange: [0, 0.3] },
-  normal: {},
-  thick: { coverRange: [0.6, 1] },
-};
-
-/** The map style for the options' terrain and woods; empty when neither is chosen. */
+/** The map style for the options' terrain and woods; a choice left unset (random) leaves the seed's own roll. */
 export function terrainStyleFor(options: NewGameOptions = {}): TerrainStyle {
-  return { ...TERRAIN_STYLES[options.terrain ?? 'rolling'], ...WOODS_STYLES[options.woods ?? 'normal'] };
+  return {
+    ...(options.terrain ? TERRAIN_STYLES[options.terrain] : {}),
+    ...(options.woods ? WOODS_STYLES[options.woods] : {}),
+  };
 }

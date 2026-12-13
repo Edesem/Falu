@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { GameStore } from '../sim/store';
+import { createInitialState } from '../sim/state';
 import { GameProvider } from './useGame';
 import { MainMenu, seedFromText } from './MainMenu';
 
@@ -95,6 +96,10 @@ describe('MainMenu', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Found the village' }));
     expect(store.state.settings.cozy).toBe(false);
     expect(store.state.families).toHaveLength(1);
+    const plain = createInitialState(store.state.rngSeed, 'Újfalu');
+    expect(store.state.map.heights).toEqual(plain.map.heights);
+    expect(store.state.location).toBe(plain.location);
+    expect(store.state.families[0].culture).toBe(plain.families[0].culture);
   });
 
   it('turns seed text into a stable seed', () => {
