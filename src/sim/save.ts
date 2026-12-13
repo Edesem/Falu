@@ -1,14 +1,16 @@
 import balance from './balance.json';
 import start from './start.json';
 import { effectiveBuildingCost } from './cultures';
-import { addOutcrops, generateNodes } from './nodes';
+import { addOutcrops, generateNodes, isSapling } from './nodes';
 import { legacyForest, migrateLegacyMap } from './legacy';
 import { emptyExplored, revealVillage } from './fog';
 import { RULES, unlockPresent } from './unlocks';
 import { activeFamilies, addLog, emptyFono, marryFoundingCouple, villageLocation, type GameState } from './state';
 
 const FORMAT = 'falu-save';
-const VERSION = 7;
+const VERSION = 8;
+/** What a full tree held before version 8. */
+const OLD_TREE_AMOUNT = 30;
 
 export function serialize(state: GameState): string {
   return JSON.stringify({ format: FORMAT, version: VERSION, state });
@@ -17,7 +19,7 @@ export function serialize(state: GameState): string {
 export function deserialize(json: string): GameState {
   const data = JSON.parse(json);
   if (data?.format !== FORMAT || !data.state) throw new Error('This is not a Falu save');
-  if (data.version !== 1 && data.version !== 2 && data.version !== 3 && data.version !== 4 && data.version !== 5 && data.version !== 6 && data.version !== VERSION) throw new Error(`Unsupported save version ${data.version}`);
+  if (data.version !== 1 && data.version !== 2 && data.version !== 3 && data.version !== 4 && data.version !== 5 && data.version !== 6 && data.version !== 7 && data.version !== VERSION) throw new Error(`Unsupported save version ${data.version}`);
   const state = data.state as GameState;
   // Saves from before villages had names.
   state.villageName ??= start.defaultVillageName;
@@ -77,6 +79,8 @@ export function deserialize(json: string): GameState {
     delete (t as { trip?: number }).trip;
     delete (t as { lead?: unknown }).lead;
   }
+  // Version 8 raised a tree's wood from 30 to 50 (an amount above 30 is already new): an old tree holds the same share of its capacity as before, so none regrows for free.
+  if (data.version < 8) for (const n of state.nodes) if (n.kind === 'tree' && n.amount <= OLD_TREE_AMOUNT && !isSapling(state, n)) n.amount = Math.round((n.amount * balance.nodes.tree.amount) / OLD_TREE_AMOUNT);
   // Version 7 added the winter spinning house record.
   state.fono ??= emptyFono();
   // Spinners now work in a spinning house. A village without one sends them back to idle, and says so.

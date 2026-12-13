@@ -25,25 +25,37 @@ interface Grid {
   seen: number;
   /** The last node looked at, to notice an array edited in place. */
   last?: GameNode;
-  buckets: Map<number, Entry[]>;
+  buckets: Map<string, Entry[]>;
+  /** Cell range holding any tree, so a huge radius never loops over empty space. */
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
 }
 
 const grids = new WeakMap<readonly GameNode[], Grid>();
 
 const cellOf = (v: number) => Math.floor(v / BUCKET_SIZE);
-const keyOf = (cx: number, cy: number) => cx * 65536 + cy;
+/** Collision-free for any pair of whole cells, negatives included. */
+const keyOf = (cx: number, cy: number) => `${cx},${cy}`;
 
 function gridFor(nodes: readonly GameNode[]): Grid {
   let grid = grids.get(nodes);
   if (!grid || grid.seen > nodes.length || (grid.seen > 0 && nodes[grid.seen - 1] !== grid.last)) {
-    grid = { seen: 0, buckets: new Map() };
+    grid = { seen: 0, buckets: new Map(), minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity };
     grids.set(nodes, grid);
   }
   for (; grid.seen < nodes.length; grid.seen++) {
     const node = nodes[grid.seen];
     grid.last = node;
     if (node.kind !== 'tree') continue;
-    const key = keyOf(cellOf(node.x), cellOf(node.y));
+    const cx = cellOf(node.x);
+    const cy = cellOf(node.y);
+    grid.minX = Math.min(grid.minX, cx);
+    grid.maxX = Math.max(grid.maxX, cx);
+    grid.minY = Math.min(grid.minY, cy);
+    grid.maxY = Math.max(grid.maxY, cy);
+    const key = keyOf(cx, cy);
     const bucket = grid.buckets.get(key);
     const entry = { node, at: grid.seen };
     if (bucket) bucket.push(entry);
@@ -54,10 +66,11 @@ function gridFor(nodes: readonly GameNode[]): Grid {
 
 /** The tree nodes (stumps included) whose centres lie within `r` of a point and that `keep` accepts (all by default), in array order. */
 export function treesWithin(nodes: readonly GameNode[], x: number, y: number, r: number, keep?: (n: GameNode) => boolean): GameNode[] {
-  const { buckets } = gridFor(nodes);
+  const { buckets, minX, maxX, minY, maxY } = gridFor(nodes);
   const found: Entry[] = [];
-  for (let cy = cellOf(y - r); cy <= cellOf(y + r); cy++)
-    for (let cx = cellOf(x - r); cx <= cellOf(x + r); cx++)
+  // Only cells that can hold a tree are visited, so r = Infinity or 1e9 costs no more than the occupied area.
+  for (let cy = Math.max(cellOf(y - r), minY); cy <= Math.min(cellOf(y + r), maxY); cy++)
+    for (let cx = Math.max(cellOf(x - r), minX); cx <= Math.min(cellOf(x + r), maxX); cx++)
       for (const e of buckets.get(keyOf(cx, cy)) ?? []) if (Math.hypot(e.node.x - x, e.node.y - y) <= r && (!keep || keep(e.node))) found.push(e);
   return found.sort((a, b) => a.at - b.at).map((e) => e.node);
 }

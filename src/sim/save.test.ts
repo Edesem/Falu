@@ -109,10 +109,10 @@ describe('v5 save fixture', () => {
     expect(loaded.day).toBe(old.state.day + 10);
   });
 
-  it('writes version 7 and does not shift nodes again on a v6 round trip', () => {
+  it('writes version 8 and does not shift nodes again on a v6 round trip', () => {
     const loaded = deserialize(raw);
     const json = serialize(loaded);
-    expect(JSON.parse(json).version).toBe(7);
+    expect(JSON.parse(json).version).toBe(8);
     expect(deserialize(json).nodes).toEqual(loaded.nodes);
   });
 
@@ -365,5 +365,38 @@ describe('v5 unfinished sites remember what they cost', () => {
     expect(Object.keys(site.paid!).length).toBeGreaterThan(0);
     // Finished buildings need no refund record.
     expect(loaded.buildings.find((b) => b.id === house.id)!.paid).toBeUndefined();
+  });
+});
+
+describe('tree wood migration (v7 to v8)', () => {
+  const v7 = (mutate: (s: GameState) => void) => {
+    const s = createInitialState(3);
+    mutate(s);
+    return deserialize(JSON.stringify({ format: 'falu-save', version: 7, state: s }));
+  };
+
+  it('scales an old tree by 50/30 so a full tree stays full, and leaves stumps and saplings alone', () => {
+    const s = createInitialState(3);
+    const trees = s.nodes.filter((n) => n.kind === 'tree');
+    const [full, half, stump, sapling] = trees;
+    const loaded = v7((st) => {
+      const t = st.nodes.filter((n) => n.kind === 'tree');
+      t[0].amount = 30;
+      t[1].amount = 15;
+      t[2].amount = 0;
+      t[3].amount = 1;
+      t[3].plantedOn = st.day;
+    });
+    const at = (id: number) => loaded.nodes.find((n) => n.id === id)!;
+    expect(at(full.id).amount).toBe(balance.nodes.tree.amount);
+    expect(at(half.id).amount).toBe(balance.nodes.tree.amount / 2);
+    expect(at(stump.id).amount).toBe(0);
+    expect(at(sapling.id).amount).toBe(1);
+  });
+
+  it('does not scale again on a current save', () => {
+    const s = createInitialState(3);
+    const loaded = deserialize(serialize(s));
+    expect(loaded.nodes.filter((n) => n.kind === 'tree').map((n) => n.amount)).toEqual(s.nodes.filter((n) => n.kind === 'tree').map((n) => n.amount));
   });
 });

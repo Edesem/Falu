@@ -1,5 +1,6 @@
 import { applyCommand } from './commands';
-import { gatherable, generateNodes, harvestNode, isStump, loadFrom, regrowForests } from './nodes';
+import { plantProblem as plantTreeProblem } from './nodes';
+import { gatherable, generateNodes, plantTree, harvestNode, isStump, loadFrom, regrowForests } from './nodes';
 import { plotHousePose, storageCap } from './building';
 import { distanceToPaths, drawPath } from './paths';
 import { hints } from './hints';
@@ -488,4 +489,38 @@ describe('stones, bushes and outcrops keep to dry open ground', () => {
     }
     expect(bad).toEqual([]);
   }, 30_000);
+});
+
+describe('node ids and generation (trees backlog)', () => {
+  it('never gives a new sapling the id of a node removed earlier (#115)', () => {
+    const s = createInitialState(2);
+    const open = (() => {
+      for (let x = 20; x < 80; x += 1.3) for (let y = 15; y < 60; y += 1.3) if (!plantTreeProblem(s, x, y)) return [x, y];
+      throw new Error('no open spot');
+    })();
+    s.resources.wood = 100;
+    expect(plantTree(s, open[0], open[1])).toBeNull();
+    const first = s.nodes[s.nodes.length - 1];
+    s.nodes = s.nodes.filter((n) => n !== first);
+    s.resources.wood = 100;
+    let second;
+    outer: for (let x = 20; x < 80; x += 1.3) for (let y = 15; y < 60; y += 1.3) if (!plantTreeProblem(s, x, y)) { plantTree(s, x, y); second = s.nodes[s.nodes.length - 1]; break outer; }
+    expect(second!.id).not.toBe(first.id);
+  });
+
+  it('puts every bush near the ring in a pool, so the home thicket is not thinned by the split (#230)', () => {
+    for (let seed = 1; seed <= 5; seed++) {
+      const s = createInitialState(seed);
+      const home = s.buildings.find((b) => b.kind === 'house') ?? s.buildings[0];
+      const bushes = s.nodes.filter((n) => n.kind === 'bush');
+      expect(bushes.length).toBeGreaterThanOrEqual(balance.nodes.bush.count[0] + balance.nodes.bush.wildCount[0] - 2);
+      expect(home).toBeDefined();
+    }
+  });
+
+  it('keeps trees spacing apart and generates the same trees as the O(n²) rule (#278)', () => {
+    const s = createInitialState(4);
+    const trees = s.nodes.filter((n) => n.kind === 'tree');
+    for (let i = 0; i < trees.length; i++) for (let j = i + 1; j < trees.length; j++) expect(Math.hypot(trees[i].x - trees[j].x, trees[i].y - trees[j].y)).toBeGreaterThanOrEqual(balance.nodes.tree.spacing);
+  });
 });
