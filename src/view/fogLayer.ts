@@ -9,7 +9,7 @@ export function fogMask(s: Pick<GameState, 'explored'>): Uint8Array {
   return Uint8Array.from(s.explored, (v) => (v ? 255 : 0));
 }
 
-/** How high above the land each of the fog's layers floats. */
+/** How high above the land each of the fog's layers floats. Look-only constants (layers, density), deliberately not balance numbers. */
 const LAYERS = [0.7, 1.7, 2.7];
 
 const vertex = /* glsl */ `

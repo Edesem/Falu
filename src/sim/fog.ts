@@ -83,7 +83,7 @@ export function revealVillage(state: Pick<GameState, 'map' | 'explored' | 'build
     if (r.kind !== 'pond' && r.kind !== 'clay') continue;
     const cx = r.points.reduce((t, p) => t + p[0], 0) / r.points.length;
     const cy = r.points.reduce((t, p) => t + p[1], 0) / r.points.length;
-    if (Math.hypot(cx - home.x, cy - home.y) > F.startRadius * 2) continue;
+    if (Math.hypot(cx - home.x, cy - home.y) > F.waterClayRadius) continue;
     for (const [x, y] of r.points) reveal(state, x, y, F.buildingRadius);
     reveal(state, cx, cy, F.buildingRadius);
   }

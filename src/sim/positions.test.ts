@@ -341,21 +341,34 @@ describe('a moved villager sent to work', () => {
     expect(q).toEqual(route);
   });
 
-  it('does not rewind when the season turns mid-walk', async () => {
+  it('does not jump or rewind when a walk ordered at dusk crosses into winter', async () => {
     const { applyCommand } = await import('./commands');
+    const { advanceDay } = await import('./tick');
     const s = createFullVillage(1);
     s.day = 3 * balance.daysPerSeason - 1; // last day of autumn
+    expect(calendarOf(s.day).season).toBe('autumn');
     const v = s.villagers.find((x) => x.age >= 20)!;
-    const b = s.buildings.find((x) => x.kind === 'house')!;
-    const site = addBuilding(s, 'woodcutterHut', { x: b.x + 6, y: b.y, rot: 0 }, { done: false });
-    v.task = { type: 'go', x: b.x - 30, y: b.y, fromX: b.x - 30, fromY: b.y, walked: 1, previousJob: 'idle' };
-    expect(applyCommand(s, { type: 'orderVillager', villagerId: v.id, target: { type: 'building', id: site.id, dayFraction: 0.8 } })).toBeNull();
-    const before = villagerPosition(s, v, 0.99);
-    s.day += 1;
+    const house = s.buildings.find((x) => x.kind === 'house')!;
+    // A long walk across the map, ordered just before midnight, so it is still under way when winter starts.
+    const x = house.x + 40;
+    expect(applyCommand(s, { type: 'orderVillager', villagerId: v.id, target: { type: 'point', x, y: house.y, dayFraction: 0.99 } })).toBeNull();
+    const task = v.task as Extract<NonNullable<typeof v.task>, { type: 'go' }>;
+    expect(task.walked).toBeLessThan(0);
+    const d = Math.hypot(task.x - task.fromX, task.y - task.fromY);
+    const dist = (p: number[]) => Math.hypot(p[0] - task.fromX, p[1] - task.fromY);
+    const before = villagerPosition(s, v, 0.9999);
+    expect(dist(before)).toBeGreaterThan(0);
+    expect(dist(before)).toBeLessThan(d);
+    advanceDay(s);
+    expect(calendarOf(s.day).season).toBe('winter');
+    // Midnight: no jump, and no step back along the route.
     const after = villagerPosition(s, v, 0);
-    const route = (v.task as { lead?: { x: number; y: number } }).lead!;
-    const dist = (p: number[]) => Math.hypot(p[0] - route.x, p[1] - route.y);
     expect(dist(after)).toBeGreaterThanOrEqual(dist(before) - 1e-6);
+    expect(Math.hypot(after[0] - before[0], after[1] - before[1])).toBeLessThan(0.5);
+    // The rest of the walk is at the winter pace, not the autumn one.
+    const winterStep = (balance.orders.walkUnitsPerDay * balance.orders.winterSpeed) / d;
+    const mid = villagerPosition(s, v, 0.1);
+    expect(dist(mid)).toBeCloseTo(Math.min(1, task.walked + 0.1 * winterStep) * d, 6);
   });
 });
 

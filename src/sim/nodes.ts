@@ -95,6 +95,16 @@ export function generateNodes(
     nodes.push({ id: nextId++, kind, x, y, amount });
     taken.add(Math.floor(y) * map.width + Math.floor(x));
   };
+  // A hash grid of the trees placed so far, cell size = spacing, so the spacing check looks at 9 cells instead of every node.
+  const treeCells = new Map<string, { x: number; y: number }[]>();
+  const treeCell = (v: number) => Math.floor(v / N.tree.spacing);
+  const tooCloseToTree = (x: number, y: number) => {
+    const cx = treeCell(x);
+    const cy = treeCell(y);
+    for (let j = cy - 1; j <= cy + 1; j++)
+      for (let i = cx - 1; i <= cx + 1; i++) if (treeCells.get(`${i},${j}`)?.some((o) => Math.hypot(o.x - x, o.y - y) < N.tree.spacing)) return true;
+    return false;
+  };
   const free = (tx: number, ty: number) => !taken.has(ty * map.width + tx) && openCell(map, nodes, tx, ty);
 
   // Trees: one jittered sample per forest cell, so the stock per forest unit square is steady.
@@ -104,8 +114,13 @@ export function generateNodes(
     const x = tx + 0.5 + jitter(rng);
     const y = ty + 0.5 + jitter(rng);
     // Trees keep `spacing` apart so none stands inside another's crown.
-    const crowded = nodes.some((o) => o.kind === 'tree' && Math.hypot(o.x - x, o.y - y) < N.tree.spacing);
-    if (!crowded && clearOf(obstacles, x, y) && distanceToPaths({ map }, x, y) > pathHalf) add('tree', x, y, N.tree.amount);
+    if (!tooCloseToTree(x, y) && clearOf(obstacles, x, y) && distanceToPaths({ map }, x, y) > pathHalf) {
+      add('tree', x, y, N.tree.amount);
+      const key = `${treeCell(x)},${treeCell(y)}`;
+      const cell = treeCells.get(key);
+      if (cell) cell.push({ x, y });
+      else treeCells.set(key, [{ x, y }]);
+    }
   }
 
   // Stones and bushes gather where a Perlin field of their own peaks, so each map has its own stony patches and thickets.
@@ -122,20 +137,23 @@ export function generateNodes(
   // however big the map is; `bush.wildCount` more are scattered over the rest of it.
   const thicket = createPerlin(seed ^ 0xb005);
   const bushCandidate = (x: number, y: number) => clearOf(obstacles, x, y) && openPoint(map, nodes, x, y) && distanceToPaths({ map }, x, y) > N.pathYard;
-  const nearHome = (x: number, y: number) => Math.hypot(x - home[0], y - home[1]) <= N.bush.homeRadius;
+  // A cell may hold a home or a wild bush if any point of it can, so the cell filters are loose by half a cell's diagonal and the
+  // jittered point decides; a point near the ring then always lands in one pool or the other.
+  const CELL_SLACK = Math.SQRT1_2;
+  const nearHome = (x: number, y: number, slack = 0) => Math.hypot(x - home[0], y - home[1]) <= N.bush.homeRadius + slack;
   const bushScore = (x: number, y: number) =>
     fractalNoise(thicket, x * N.bush.scale, y * N.bush.scale, 3) + (nearForest(x, y) ? N.bush.edgeBonus : 0) + (rng() - 0.5) * N.bush.jitter;
   const homeCount = randCount(N.bush.count);
   const homeSpots = scatter(
     map,
-    (x, y) => free(x, y) && nearHome(x + 0.5, y + 0.5),
+    (x, y) => free(x, y) && nearHome(x + 0.5, y + 0.5, CELL_SLACK),
     homeCount,
     rng,
     (x, y) => bushScore(x, y) + N.bush.homeBonus * Math.max(0, 1 - Math.hypot(x - home[0], y - home[1]) / N.bush.homeReach),
     (x, y) => nearHome(x, y) && bushCandidate(x, y),
   );
   for (const [x, y] of homeSpots) add('bush', x, y, N.bush.amount);
-  const wildSpots = scatter(map, (x, y) => free(x, y) && !nearHome(x + 0.5, y + 0.5), randCount(N.bush.wildCount), rng, bushScore, (x, y) => !nearHome(x, y) && bushCandidate(x, y));
+  const wildSpots = scatter(map, (x, y) => free(x, y) && !nearHome(x + 0.5, y + 0.5, -CELL_SLACK), randCount(N.bush.wildCount), rng, bushScore, (x, y) => !nearHome(x, y) && bushCandidate(x, y));
   for (const [x, y] of wildSpots) add('bush', x, y, N.bush.amount);
   addOutcrops(map, seed, nodes, obstacles);
   addSheep(map, seed, nodes, obstacles);
@@ -345,7 +363,9 @@ export function plantTree(state: GameState, x: number, y: number): string | null
   const problem = plantProblem(state, x, y);
   if (problem) return problem;
   state.resources.wood -= N.plant.cost.wood;
-  const id = state.nodes.reduce((m, n) => Math.max(m, n.id), 0) + 1;
+  // Ids come from the state's counter, which only grows, so a removed node's id is never given to a new one.
+  state.nextId = Math.max(state.nextId, state.nodes.reduce((m, n) => Math.max(m, n.id), 0) + 1);
+  const id = state.nextId++;
   // Replanting clears only the stumps under the new sapling.
   state.nodes = state.nodes.filter((n) => !(n.kind === 'tree' && isStump(n) && Math.hypot(n.x - x, n.y - y) < N.plant.footprint / 2));
   state.nodes.push({ id, kind: 'tree', x, y, amount: N.tree.minHarvest, plantedOn: state.day });

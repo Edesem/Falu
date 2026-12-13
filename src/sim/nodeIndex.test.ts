@@ -81,3 +81,37 @@ describe('treesNear (bucket index)', () => {
     expect(reads / 20).toBeLessThan(60);
   });
 });
+
+describe('treesNear edge cases', () => {
+  it('answers a huge or infinite radius without walking empty space', () => {
+    const nodes = randomNodes(5, 200, 60, 60);
+    for (const r of [1e9, Infinity]) expect(treesNear({ nodes }, 30, 30, r)).toEqual(scan(nodes, 30, 30, r));
+  });
+
+  it('does not mix up cells at negative coordinates or far past 65535 cells', () => {
+    const far = 4.5 * 70000;
+    const nodes: GameNode[] = [
+      { id: 1, kind: 'tree', x: -1, y: 1, amount: 10 },
+      { id: 2, kind: 'tree', x: 1, y: -1, amount: 10 },
+      { id: 3, kind: 'tree', x: far, y: 1, amount: 10 },
+      { id: 4, kind: 'tree', x: 1, y: 1, amount: 10 },
+    ];
+    expect(treesNear({ nodes }, -1, 1, 0.5).map((n) => n.id)).toEqual([1]);
+    expect(treesNear({ nodes }, 1, -1, 0.5).map((n) => n.id)).toEqual([2]);
+    expect(treesNear({ nodes }, far, 1, 0.5).map((n) => n.id)).toEqual([3]);
+    expect(treesNear({ nodes }, 1, 1, 0.5).map((n) => n.id)).toEqual([4]);
+  });
+});
+
+describe('the tree index relies on arrays being replaced, not edited in place', () => {
+  it('no sim code assigns into or splices a node array in place', () => {
+    const files = import.meta.glob<string>(['./*.ts', '!./*.test.ts'], { query: '?raw', import: 'default', eager: true });
+    const offenders: string[] = [];
+    for (const [f, text] of Object.entries(files)) {
+      text.split('\n').forEach((line, i) => {
+        if (/\bnodes\.(splice|sort|reverse|copyWithin|fill|pop|shift|unshift)\(|\bnodes\[[^\]]+\]\s*=[^=]/.test(line)) offenders.push(`${f}:${i + 1}: ${line.trim()}`);
+      });
+    }
+    expect(offenders).toEqual([]);
+  });
+});
