@@ -73,13 +73,13 @@ function lerp(a: Point, b: Point, t: number): Point {
 }
 
 /**
- * The working day as fractions of a game day (see `daylight.ts` for the clock): walk out from 08:00,
- * work until `WORK_ENDS`, home by sunset and there for the night.
+ * The working day as fractions of a game day (see `daylight.ts` for the clock): set out at 08:00 (the walk lasts as long as the distance needs, capped by its window),
+ * work until `WORK_ENDS`, walk home by sunset and be there for the night.
  */
 const { atWork: AT_WORK, leaveWork: LEAVE_WORK, home: HOME } = WORK_DAY;
 /**
  * On a winter evening with the fonó open: walk there after work, stay until about 21:20, then walk home,
- * at a walking pace, so the last of them get in a little after midnight.
+ * at a walking pace, so they are home soon after the evening ends.
  */
 const AT_FONO = 0.8;
 const LEAVE_FONO = 0.925;
@@ -196,15 +196,21 @@ function routinePosition(s: GameState, v: Villager, dayFraction: number, house: 
     const work = job[0] === house[0] && job[1] === house[1] ? home : job;
     workAt = () => work;
   }
-  if (dayFraction <= AT_WORK) return lerp(home, workAt(0), dayFraction / AT_WORK);
+  const pace = walkUnitsPerDay(s);
+  // Each leg takes as long as the distance needs at the walking pace, within its window of the day, then they stand and wait.
+  const leg = (from: Point, to: Point, start: number, window: number): Point => {
+    const days = Math.min(window, Math.hypot(to[0] - from[0], to[1] - from[1]) / pace);
+    return days <= 0 || dayFraction >= start + days ? to : lerp(from, to, Math.max(0, dayFraction - start) / days);
+  };
+  if (dayFraction <= AT_WORK) return leg(home, workAt(0), 0, AT_WORK);
   if (dayFraction < LEAVE_WORK) return workAt((dayFraction - AT_WORK) / (LEAVE_WORK - AT_WORK));
   const work = workAt(1);
   const spot = fonoSpot(s, v);
   if (spot) {
-    if (dayFraction < AT_FONO) return lerp(work, spot, (dayFraction - LEAVE_WORK) / (AT_FONO - LEAVE_WORK));
+    if (dayFraction < AT_FONO) return leg(work, spot, LEAVE_WORK, AT_FONO - LEAVE_WORK);
     if (dayFraction < LEAVE_FONO) return spot;
-    return dayFraction < HOME_FROM_FONO ? lerp(spot, home, (dayFraction - LEAVE_FONO) / (HOME_FROM_FONO - LEAVE_FONO)) : home;
+    return dayFraction < HOME_FROM_FONO ? leg(spot, home, LEAVE_FONO, HOME_FROM_FONO - LEAVE_FONO) : home;
   }
-  if (dayFraction < HOME) return lerp(work, home, (dayFraction - LEAVE_WORK) / (HOME - LEAVE_WORK));
+  if (dayFraction < HOME) return leg(work, home, LEAVE_WORK, HOME - LEAVE_WORK);
   return home;
 }

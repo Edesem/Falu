@@ -224,7 +224,7 @@ describe('a first year from the bare start', () => {
               ? ({ type: 'node', id: berries.id } as const)
               : s.resources.wood < 160
                 ? ({ type: 'node', id: nearest('tree').id } as const)
-                : ({ type: 'node', id: nearest('stone').id } as const);
+                : ({ type: 'node', id: (nearest('stone') ?? nearest('tree')).id } as const);
         applyCommand(s, { type: 'orderVillager', villagerId: v.id, target });
       }
       advanceDay(s);

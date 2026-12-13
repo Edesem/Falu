@@ -117,14 +117,12 @@ describe('a gathering day', () => {
     expect(farCut % 4).toBe(0);
   });
 
-  it('delivers nothing until the walk is done when the node is more than a day away', () => {
+  it('delivers a load the first day even from a node at the edge of the search radius', () => {
     const { s, who } = setup();
-    // About 15.5 units out: a round trip with a load takes more than a day.
+    // About 15.5 units out: the round trip is a few real seconds, so it is no obstacle.
     const far = addNode(s, who, 'tree', 11, 400, 11);
     order(s, who, far.id);
     days(s, 1);
-    expect(far.amount).toBe(400);
-    days(s, 2);
     expect(far.amount).toBeLessThan(400);
   });
 
@@ -411,8 +409,8 @@ describe('ordering a villager to walk to a point', () => {
   it('walks there over the days and then stays put until told otherwise', () => {
     const { s, who } = setup();
     const [hx, hy] = homePoint(s, who);
-    const far = balance.orders.walkUnitsPerDay * 0.5;
-    goTo(s, who, hx + far, hy);
+    const [fx, fy] = openSpot(s, hx, hy, 10);
+    goTo(s, who, fx, fy);
     days(s, 1);
     expect(who.task).toMatchObject({ type: 'go', walked: 1 });
     days(s, 5);
@@ -505,9 +503,9 @@ describe('walk order fixes', () => {
     const d = 10;
     const [ax, ay] = openSpot(s, hx, hy, d);
     goTo(s, who, ax, ay);
-    expect(goTo(s, who, ...openSpot(s, hx, hy, 5), 0.1)).toBeNull();
+    expect(goTo(s, who, ...openSpot(s, hx, hy, 5), 0.002)).toBeNull();
     const t = who.task as Extract<Villager['task'], { type: 'go' }>;
-    const f = (0.1 * balance.orders.walkUnitsPerDay) / Math.hypot(ax - hx, ay - hy);
+    const f = (0.002 * balance.orders.walkUnitsPerDay) / Math.hypot(ax - hx, ay - hy);
     expect(t.fromX).toBeCloseTo(hx + (ax - hx) * f, 6);
     expect(t.fromY).toBeCloseTo(hy + (ay - hy) * f, 6);
   });
@@ -564,19 +562,19 @@ describe('someone sent to a spot, day by day', () => {
     const w = 6 / balance.orders.walkUnitsPerDay;
     const at = currentSpot(s, who, w / 2);
     expect(Math.hypot(at[0] - home[0], at[1] - home[1])).toBeCloseTo(3, 3);
-    expect(currentSpot(s, who, w + 0.01)).toEqual(spot);
+    expect(currentSpot(s, who, w + 0.001)).toEqual(spot);
     // Leaves at the usual time and needs the same walk to get home.
     const back = currentSpot(s, who, WORK_DAY.leaveWork + w / 2);
     expect(Math.hypot(back[0] - spot[0], back[1] - spot[1])).toBeCloseTo(3, 3);
-    expect(currentSpot(s, who, WORK_DAY.leaveWork + w + 0.01)).toEqual(home);
+    expect(currentSpot(s, who, WORK_DAY.leaveWork + w + 0.001)).toEqual(home);
   });
 
   it('turns someone still walking out at dusk round and sends them home', () => {
     const { s, who } = setup();
     const home = yardOf(s, who);
     const spot = openSpot(s, home[0], home[1], 5);
-    // Ordered late, so the walk out (0.125 of a day) is not over when the villagers start home.
-    expect(applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'point', x: spot[0], y: spot[1], dayFraction: 0.65, from: home } })).toBeNull();
+    // Ordered just before dusk, so the walk out is not over when the villagers start home.
+    expect(applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'point', x: spot[0], y: spot[1], dayFraction: WORK_DAY.leaveWork - 0.001, from: home } })).toBeNull();
     const dist = (p: [number, number], q: [number, number]) => Math.hypot(p[0] - q[0], p[1] - q[1]);
     const atDusk = currentSpot(s, who, WORK_DAY.leaveWork);
     expect(dist(atDusk, spot)).toBeGreaterThan(0.5); // never reached the spot
@@ -587,7 +585,7 @@ describe('someone sent to a spot, day by day', () => {
   it('stays at the spot overnight when it is too far to walk there and back in a day', () => {
     const { s, who } = setup();
     const home = homePoint(s, who);
-    const far = (balance.orders.dailyTripMax + 0.1) * balance.orders.walkUnitsPerDay;
+    const far = (balance.orders.dailyTripMax + 0.005) * balance.orders.walkUnitsPerDay;
     const spot = openSpot(s, home[0], home[1], far);
     expect(far).toBeGreaterThan(balance.orders.dailyTripMax * balance.orders.walkUnitsPerDay);
     const t = { type: 'go' as const, x: spot[0], y: spot[1], fromX: home[0], fromY: home[1], walked: 1, previousJob: 'idle' as const };
@@ -602,7 +600,7 @@ describe('someone sent to a spot, day by day', () => {
   it('camps on arrival the first day, with no jump the next morning', () => {
     const { s, who } = setup();
     const home = homePoint(s, who);
-    const far = (balance.orders.dailyTripMax + 0.1) * balance.orders.walkUnitsPerDay;
+    const far = (balance.orders.dailyTripMax + 0.005) * balance.orders.walkUnitsPerDay;
     const spot = openSpot(s, home[0], home[1], far);
     const t = { type: 'go' as const, x: spot[0], y: spot[1], fromX: home[0], fromY: home[1], walked: 0.5, previousJob: 'idle' as const };
     who.task = t;
@@ -723,5 +721,22 @@ describe('orders start from the drawn spot', () => {
     v.task = { type: 'go', x: 20, y: 20, fromX: 20, fromY: 20, walked: 1, previousJob: 'idle' };
     expect(order(s, v, tree.id, [10, 12])).toBeNull();
     expect(v.task && 'lead' in v.task ? v.task.lead : undefined).toMatchObject({ x: 20, y: 20 });
+  });
+});
+
+describe('walking pace', () => {
+  it('gets a 10 unit move order done within a few real seconds at normal speed', () => {
+    const { s, who } = setup();
+    const home = yardOf(s, who);
+    const spot = openSpot(s, home[0], home[1], 6);
+    applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'point', x: spot[0], y: spot[1] } });
+    const fiveSeconds = 5 / balance.secondsPerDay;
+    expect(currentSpot(s, who, fiveSeconds)).toEqual(spot);
+  });
+
+  it('keeps the camping distance about where it was (around 8 world units) despite the faster pace', () => {
+    const campUnits = balance.orders.dailyTripMax * balance.orders.walkUnitsPerDay;
+    expect(campUnits).toBeGreaterThan(6);
+    expect(campUnits).toBeLessThan(10);
   });
 });
