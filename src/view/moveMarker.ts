@@ -1,9 +1,10 @@
+import balance from '../sim/balance.json';
 import type { GameState } from '../sim/state';
 import type { Selection } from '../ui/uiState';
 import { isClick } from './cameraPan';
 
 /** How long a still touch must be held to give an order, standing in for a right-click (ms). */
-export const LONG_PRESS_MS = 450;
+export const LONG_PRESS_MS = balance.orders.longPressMs;
 
 /** Where to show the flag for the spot the selected villager was sent to, if any. */
 export function moveMarkerAt(s: GameState, selection: Selection): [number, number] | null {

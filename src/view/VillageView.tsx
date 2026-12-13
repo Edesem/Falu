@@ -818,15 +818,16 @@ export function VillageView() {
       controls.enabled = false; // the press is the sheep's, not the camera's
       sheepDrag.begin(id, e.clientX, e.clientY);
     }
-    let lastSheepMove = 0;
-    function dragSheep(e: PointerEvent) {
-      if (!sheepDrag.move(e.clientX, e.clientY)) return;
-      // High-rate mice fire far more moves than frames: one store update per ~frame is plenty.
-      if (e.timeStamp - lastSheepMove < 16) return;
-      lastSheepMove = e.timeStamp;
+    function placeSheep(e: PointerEvent) {
       const at = pointUnder(e);
       // A spot the sheep cannot stand on leaves it where it last was.
       if (at) store.dispatch({ type: 'moveSheep', id: sheepDrag.id, x: at[0], y: at[1] });
+    }
+    function dragSheep(e: PointerEvent) {
+      if (!sheepDrag.move(e.clientX, e.clientY)) return;
+      // One store update per ~frame is plenty; the release applies a move held back here.
+      if (!sheepDrag.throttle(e.timeStamp)) return;
+      placeSheep(e);
       renderer.domElement.style.cursor = 'grabbing';
     }
     function onDown(e: PointerEvent) {
@@ -946,6 +947,9 @@ export function VillageView() {
       select(null);
     }
     const onUp = (e: PointerEvent) => {
+      // Another button's release (a right tap during a left drag) leaves the drag alone.
+      if (sheepDrag.active && e.button !== 0) return;
+      if (sheepDrag.takeUnsent()) placeSheep(e);
       if (endSheepPress()) {
         pressedAt = null;
         return;

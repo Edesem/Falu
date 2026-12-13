@@ -450,7 +450,7 @@ Phase 4: a bigger map, fog and visitable villages (planned)
 
 1. [ ] **A bigger map plus a spatial index.** About 100 × 75 units (up from 36 × 26), with a spatial index so queries on trees, stones, bushes and buildings stay fast.
 2. [ ] **Camera-following shadows and a chunked view.** Shadows follow the camera and only nearby chunks are drawn, so the big map runs well.
-3. [x] **Fog of war.** A coarse explored mask (2.5 units per cell, one 0/1 flag per cell in the save); a clear radius of about 15 units around the village (plus any lake or clay within about 30 units of it); villagers reveal fog as they walk.
+3. [x] **Fog of war.** A coarse explored mask (2.5 units per cell, one 0/1 flag per cell in the save); a clear radius of about 15 units around the village (plus any lake or clay within `fog.waterClayRadius`, 30 units, of it); villagers reveal fog as they walk.
 4. [ ] **Hidden villages and the scout order.** 3–6 villages per map, each with culture, specialty and personality, at least about 25 units away with a reachability check; discovered immediately when a villager or scout reaches them.
 5. [ ] **Visiting villages and distance-based trade.** A small real scene (a handful of houses and a church in the culture's style) per found village, and trade only with discovered villages, with the trip's cost set by distance.
 

@@ -135,6 +135,7 @@
   "fog": {
     "cell": 2.5,
     "startRadius": 15,
+    "waterClayRadius": 30,
     "sightRadius": 5,
     "buildingRadius": 6
   },
@@ -560,6 +561,14 @@
     "bankGap": 0.3,
     "searchRadius": 12,
     "winterSpeed": 0.5,
+    "workDay": {
+      "atWork": 0.05,
+      "leaveWork": 0.72,
+      "home": 0.85
+    },
+    "stepSeconds": 1,
+    "notifyMs": 150,
+    "longPressMs": 450,
     "childKinds": [
       "bush"
     ],
