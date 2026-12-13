@@ -1,7 +1,6 @@
 import balance from './balance.json';
 import { applyCommand, type Command } from './commands';
-import { fonoOpen } from './fonoAttendance';
-import { WORK_DAY } from './orders';
+import { nightStartOf, stepWork, WORK_DAY } from './orders';
 import { deserialize, serialize } from './save';
 import { createInitialState, type GameState } from './state';
 
@@ -30,9 +29,10 @@ export function dayFractionAt(ms: number, start = balance.nightStartsAt): number
   return start + ((ms - DAYTIME_MS) / NIGHT_MS) * (1 - start);
 }
 
-function nightStartFor(s: GameState): number {
-  return fonoOpen(s) ? balance.nightStartsAtFono : balance.nightStartsAt;
-}
+const nightStartFor = nightStartOf;
+
+/** How often, in real milliseconds, the screen is told about gathering that goes on between days (loads arriving, stocks and trees changing). */
+const WORK_NOTIFY_MS = 150;
 
 /** Days are 13 minutes long, so the game saves itself every new day, not only at each season. */
 export function shouldAutosave(state: GameState, lastSavedDay: number): boolean {
@@ -49,6 +49,8 @@ export class GameStore {
   /** Changes whenever a different game is started or loaded. */
   gameId = 0;
   private carryMs = 0;
+  /** Real time since the screen was last told about live work. */
+  private workMs = 0;
   /** Where the night's fast-forward begins today: later while the winter fonó evening is on. Fixed at dawn so the clock never jumps. */
   private nightStart: number;
   private listeners = new Set<() => void>();
@@ -115,6 +117,8 @@ export class GameStore {
   dispatch(cmd: Command): string | null {
     // Once the villagers start home at dark the player cannot move them until morning.
     if ((cmd.type === 'orderVillager' || cmd.type === 'cancelOrder' || cmd.type === 'setJob' || cmd.type === 'resolveDecision') && this.dayFraction >= WORK_DAY.leaveWork) return DUSK_REFUSAL;
+    // Orders start from where the villagers are now, so play the work up to this moment first.
+    stepWork(this.state, this.dayFraction, this.nightStart);
     const result = applyCommand(this.state, cmd);
     this.changed();
     return result;
@@ -135,6 +139,13 @@ export class GameStore {
         this.carryMs = 0;
       }
     }
-    if (advanced) this.changed();
+    // Gatherers walk, work and carry as the day runs; the stores grow as each load reaches the house.
+    let worked = false;
+    if (this.speed !== 'paused') worked = stepWork(this.state, this.dayFraction, this.nightStart);
+    if (worked) this.workMs += ms;
+    if (advanced || (worked && this.workMs >= WORK_NOTIFY_MS)) {
+      this.workMs = 0;
+      this.changed();
+    }
   }
 }

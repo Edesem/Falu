@@ -204,3 +204,34 @@ describe('autosave', () => {
     expect(shouldAutosave(g.state, 0)).toBe(true);
   });
 });
+
+describe('gathering while the day runs', () => {
+  it('puts each load in the stores as it reaches the house, not when the day ends', () => {
+    const s = createFullVillage(1);
+    s.day = 30;
+    for (const v of s.villagers) v.job = 'idle';
+    s.resources.wood = 0;
+    const who = s.villagers.find((v) => v.age >= 20)!;
+    const [hx, hy] = [Math.floor(s.buildings.find((b) => b.kind === 'house' && b.familyId === who.familyId)!.x), Math.floor(s.buildings.find((b) => b.kind === 'house' && b.familyId === who.familyId)!.y)];
+    s.nodes = [{ id: 1, kind: 'tree', x: hx + 5, y: hy, amount: 30 }];
+    const g = new GameStore(s);
+    g.setSpeed('normal');
+    expect(g.dispatch({ type: 'orderVillager', villagerId: who.id, target: { type: 'node', id: 1, dayFraction: g.dayFraction } })).toBeNull();
+    let changes = 0;
+    g.subscribe(() => changes++);
+    const seen: { wood: number; tree: number; carried: number }[] = [];
+    for (let i = 0; i < 1500; i++) {
+      g.elapse(100); // 150 seconds of play in tenths of a second, like frames
+      seen.push({ wood: s.resources.wood, tree: s.nodes[0].amount, carried: who.carrying?.amount ?? 0 });
+    }
+    expect(g.state.day).toBe(30); // all of it within the first day
+    expect(changes).toBeGreaterThan(5); // the screen is told as it happens
+    // The tree only ever shrinks, a second at a time, into the villager's hands...
+    expect(seen.some((p) => p.carried > 0 && p.carried < 10 && p.tree < 30 - p.carried + 1e-6)).toBe(true);
+    // ...and the stores jump by a whole load of 10 when the villager gets home.
+    const jumps = seen.map((p, i) => p.wood - (seen[i - 1]?.wood ?? 0)).filter((d) => d > 1e-9);
+    expect(jumps.length).toBeGreaterThanOrEqual(1);
+    expect(jumps[0]).toBeCloseTo(10, 6);
+    expect(s.resources.wood + (who.carrying?.amount ?? 0) + s.nodes[0].amount).toBeCloseTo(30, 6);
+  });
+});

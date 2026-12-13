@@ -62,6 +62,19 @@ export function deserialize(json: string): GameState {
     state.unlocked ??= RULES.map((r) => r.building).filter((b) => b !== 'quarry' && b !== 'gatherersHut');
     unlockPresent(state);
   }
+  // The working day is played live and a loaded game starts again at dawn: gatherers set out from their door, carrying what they hold.
+  state.dayClock = 0;
+  for (const v of state.villagers) {
+    const t = v.task;
+    if (t?.type !== 'gather') continue;
+    t.leg = 'out';
+    t.legT = 0;
+    t.from = undefined;
+    t.dusk = undefined;
+    t.ending = undefined;
+    delete (t as { trip?: number }).trip;
+    delete (t as { lead?: unknown }).lead;
+  }
   // Version 7 added the winter spinning house record.
   state.fono ??= emptyFono();
   // Spinners now work in a spinning house. A village without one sends them back to idle, and says so.

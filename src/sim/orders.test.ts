@@ -1,6 +1,6 @@
 import balance from './balance.json';
 import { applyCommand } from './commands';
-import { dailyGathering, dropOffPoint, homePoint, yardOf, yardPoint, idleVillagers, tripTimes, villageCentre, walkable, walkPerDay, walkerSpot, currentSpot, WORK_DAY, GATHER_ROUTE_SECONDS } from './orders';
+import { dailyGathering, dropOffPoint, homePoint, yardOf, yardPoint, idleVillagers, tripSeconds, villageCentre, walkable, walkPerDay, walkerSpot, currentSpot, WORK_DAY } from './orders';
 import { attendsFono } from './fonoAttendance';
 import { deserialize, serialize } from './save';
 import { createFullVillage, type GameState, type Villager } from './state';
@@ -112,7 +112,7 @@ describe('ordering a villager to gather', () => {
 });
 
 describe('a gathering day', () => {
-  it('carries a load home only once the trip is done, and a near node yields more than a far one', () => {
+  it('a near node yields more than a far one, since the walks are shorter', () => {
     const near = setup();
     const far = setup();
     const nearTree = addNode(near.s, near.who, 'tree', 4, 400);
@@ -125,9 +125,6 @@ describe('a gathering day', () => {
     const farCut = 400 - farTree.amount;
     expect(farCut).toBeGreaterThan(0);
     expect(nearCut).toBeGreaterThan(farCut);
-    // Wood arrives in whole loads (10 a trip).
-    expect(nearCut % 10).toBe(0);
-    expect(farCut % 10).toBe(0);
   });
 
   it('delivers a load the first day even from a node at the edge of the search radius', () => {
@@ -364,13 +361,13 @@ describe('saving', () => {
   });
 });
 
-describe('tripTimes with float node centres', () => {
+describe('tripSeconds with float node centres', () => {
   it('measures the walk from the house door to the node centre without a half-unit offset', () => {
     const s = createFullVillage(1);
     const v = s.villagers.find((o) => o.age >= 20)!;
     const [hx, hy] = dropOffPoint(s, v);
-    const near = tripTimes(s, v, 'tree', hx + 3, hy, 1);
-    const far = tripTimes(s, v, 'tree', hx + 6, hy, 1);
+    const near = tripSeconds(s, v, 'tree', hx + 3, hy, 1);
+    const far = tripSeconds(s, v, 'tree', hx + 6, hy, 1);
     // Walk time is proportional to distance: 3 units out is exactly half of 6 units out.
     expect(far.walk).toBeCloseTo(near.walk * 2, 9);
   });
@@ -694,7 +691,7 @@ describe('a moved villager given work', () => {
     days(s, 1);
     const tree = addNode(s, who, 'tree', 3, 30);
     expect(applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'node', id: tree.id, dayFraction: 0.2 } })).toBeNull();
-    expect(who.task).toMatchObject({ type: 'gather', lead: { x: spot[0], y: spot[1], day: s.day, at: 0.2 } });
+    expect(who.task).toMatchObject({ type: 'gather', from: { x: spot[0], y: spot[1] } });
   });
 
   it('starts from home as before when they were not on a walk', () => {
@@ -715,17 +712,17 @@ describe('orders start from the drawn spot', () => {
   const order = (s: GameState, v: Villager, id: number, from?: [number, number]) =>
     applyCommand(s, { type: 'orderVillager', villagerId: v.id, target: { type: 'node', id, dayFraction: 0.3, from } });
 
-  it('keeps a valid drawn spot as the lead', () => {
+  it('keeps a valid drawn spot as where the walk out starts', () => {
     const { s, v, tree } = setup();
     expect(order(s, v, tree.id, [10, 12])).toBeNull();
-    expect(v.task && 'lead' in v.task ? v.task.lead : undefined).toMatchObject({ x: 10, y: 12, at: 0.3 });
+    expect(v.task && 'from' in v.task ? v.task.from : undefined).toMatchObject({ x: 10, y: 12 });
   });
 
   it('ignores NaN, negative and off-map spots', () => {
     for (const bad of [[NaN, 1], [-1, 5], [1e9, 5]] as [number, number][]) {
       const { s, v, tree } = setup();
       expect(order(s, v, tree.id, bad)).toBeNull();
-      expect(v.task && 'lead' in v.task ? v.task.lead : undefined).toBeUndefined();
+      expect(v.task && 'from' in v.task ? v.task.from : undefined).toBeUndefined();
     }
   });
 
@@ -733,7 +730,7 @@ describe('orders start from the drawn spot', () => {
     const { s, v, tree } = setup();
     v.task = { type: 'go', x: 20, y: 20, fromX: 20, fromY: 20, walked: 1, previousJob: 'idle' };
     expect(order(s, v, tree.id, [10, 12])).toBeNull();
-    expect(v.task && 'lead' in v.task ? v.task.lead : undefined).toMatchObject({ x: 20, y: 20 });
+    expect(v.task && 'from' in v.task ? v.task.from : undefined).toMatchObject({ x: 20, y: 20 });
   });
 });
 
@@ -761,18 +758,8 @@ describe('carrying capacity and gather pace', () => {
 
   it('gathers one unit per real second at normal speed, so a full load takes 10 seconds of work', () => {
     const { s, who } = setup();
-    // Route time is in "working days"; one of those lasts GATHER_ROUTE_SECONDS of real time at normal speed.
-    const { work } = tripTimes(s, who, 'tree', 0, 0, 10);
-    expect(work * GATHER_ROUTE_SECONDS).toBeCloseTo(10 * (1 / (1 + (who.skills.woodcutter ?? 0))), 6);
-  });
-
-  it('delivers a whole 10-unit load per trip', () => {
-    const { s, who } = setup();
-    const tree = addNode(s, who, 'tree', 4, 400);
-    order(s, who, tree.id);
-    daysWithRoom(s, 1);
-    expect((400 - tree.amount) % 10).toBe(0);
-    expect(400 - tree.amount).toBeGreaterThan(0);
+    const { work } = tripSeconds(s, who, 'tree', 0, 0, 10);
+    expect(work).toBeCloseTo(10 * (1 / (1 + (who.skills.woodcutter ?? 0))), 6);
   });
 });
 
@@ -795,5 +782,36 @@ describe('review fixes for carrying', () => {
     advanceDay(s);
     expect(who.task).toBeUndefined();
     expect(who.skills.woodcutter ?? 0).toBeGreaterThan(before);
+  });
+});
+
+describe('saves from before gathering was played live', () => {
+  it('turns an old trip-based gather order into one that sets out from the door at dawn, keeping what is carried', () => {
+    const { s, who } = setup();
+    const tree = addNode(s, who, 'tree', 4, 30);
+    order(s, who, tree.id);
+    const old = JSON.parse(serialize(s));
+    const task = old.state.villagers.find((v: Villager) => v.id === who.id).task;
+    delete task.leg;
+    delete task.legT;
+    task.trip = 0.6;
+    old.state.villagers.find((v: Villager) => v.id === who.id).carrying = { resource: 'wood', amount: 3 };
+    delete old.state.dayClock;
+    const back = deserialize(JSON.stringify(old));
+    const t = back.villagers.find((v) => v.id === who.id)!.task;
+    expect(t).toMatchObject({ type: 'gather', leg: 'out', legT: 0 });
+    expect(t && 'trip' in t).toBe(false);
+    expect(back.dayClock).toBe(0);
+    expect(back.villagers.find((v) => v.id === who.id)!.carrying).toEqual({ resource: 'wood', amount: 3 });
+  });
+
+  it('keeps a live order and what is carried through a save and load', () => {
+    const { s, who } = setup();
+    const tree = addNode(s, who, 'tree', 4, 30);
+    order(s, who, tree.id);
+    who.carrying = { resource: 'wood', amount: 6 };
+    const back = deserialize(serialize(s));
+    expect(back.villagers.find((v) => v.id === who.id)!.carrying).toEqual({ resource: 'wood', amount: 6 });
+    expect(back.villagers.find((v) => v.id === who.id)!.task).toMatchObject({ type: 'gather', nodeId: tree.id });
   });
 });

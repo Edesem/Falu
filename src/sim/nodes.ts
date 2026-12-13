@@ -188,6 +188,19 @@ export function harvestNode(state: GameState, id: number, want: number): number 
 }
 
 /**
+ * Takes up to `want` off a node as a villager gathers it, and returns what came off (a tree's last sliver comes with it,
+ * see `loadFrom`). Nothing goes to the stores: the villager carries it home. A used-up stone or outcrop is gone for good.
+ */
+export function takeFromNode(state: GameState, id: number, want: number): number {
+  const node = state.nodes.find((n) => n.id === id);
+  if (!node || !(want > 0)) return 0;
+  const take = loadFrom(node, want);
+  node.amount = Math.max(0, node.amount - take);
+  if ((node.kind === 'stone' || node.kind === 'outcrop') && node.amount <= 1e-9) state.nodes = state.nodes.filter((n) => n.id !== id);
+  return take;
+}
+
+/**
  * Trees: holding less than one load (`minHarvest`), so a stump or sapling too small to cut. Bushes: picked clean (0).
  * A display and gating rule, not a berry check; whether a bush can be picked now is `gatherable`'s call (the season).
  * Planted saplings are not stumps (`isSapling`): they start with one load but cannot be cut until grown.

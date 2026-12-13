@@ -7,7 +7,7 @@ import { assignHouses } from './festival';
 import { dailyBuildPoints, dailyProduction, gainSkill } from './jobs';
 import { winterEvening } from './fono';
 import { regrowForests } from './nodes';
-import { dailyGathering, runOrders } from './orders';
+import { dailyGathering, nightStartOf, runOrders, startDay, stepWork } from './orders';
 import { startSeason } from './seasons';
 import { checkUnlocks } from './unlocks';
 import { activeFamilies, ageGroupOf, RESOURCES, type GameState, type Resources } from './state';
@@ -44,6 +44,7 @@ export function advanceDay(state: GameState): void {
   regrowForests(state);
   const produced = dailyProduction(state, true);
   for (const r of RESOURCES) state.resources[r] += produced[r] ?? 0;
+  stepWork(state, 1, nightStartOf(state)); // plays out whatever is left of today's gathering
   runOrders(state);
   applyBuilderWork(state, dailyBuildPoints(state));
   checkUnlocks(state);
@@ -58,6 +59,7 @@ export function advanceDay(state: GameState): void {
   assignHouses(state);
 
   state.day += 1;
+  startDay(state);
   if (state.day % (balance.daysPerSeason * 4) === 0) {
     // With long years, childhood would take hours of play: children grow up faster, up to coming of age.
     for (const v of state.villagers) {
