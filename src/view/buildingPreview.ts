@@ -1,0 +1,84 @@
+import * as THREE from 'three';
+import { BUILDING_SPECS, DEFAULT_HOUSE, type Building, type BuildingKind, type HouseOptions } from '../sim/map';
+import { createInitialState, type GameState } from '../sim/state';
+import { buildingModelUnmerged } from './buildings';
+
+/** Thumbnail size in CSS pixels; drawn at twice that so it stays sharp. */
+export const PREVIEW_W = 160;
+export const PREVIEW_H = 104;
+
+const cache = new Map<string, string | null>();
+let renderer: THREE.WebGLRenderer | null | undefined;
+let world: GameState | undefined;
+
+function getRenderer(): THREE.WebGLRenderer | null {
+  if (renderer !== undefined) return renderer;
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = PREVIEW_W * 2;
+    canvas.height = PREVIEW_H * 2;
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
+    renderer.setSize(PREVIEW_W * 2, PREVIEW_H * 2, false);
+    renderer.setClearColor(0x000000, 0);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+  } catch {
+    renderer = null; // no WebGL here (a test, an old browser): the menu shows an icon instead
+  }
+  return renderer;
+}
+
+/**
+ * What a building will look like, drawn from the same model the village uses: a small picture
+ * as a data URL, or null when the browser cannot draw one. Each look is drawn once and kept.
+ */
+export function buildingPreview(kind: BuildingKind, house?: HouseOptions): string | null {
+  const key = kind === 'house' ? `house|${JSON.stringify({ ...DEFAULT_HOUSE, ...house })}` : kind;
+  if (cache.has(key)) return cache.get(key)!;
+  const url = draw(kind, house);
+  cache.set(key, url);
+  return url;
+}
+
+function draw(kind: BuildingKind, house?: HouseOptions): string | null {
+  const gl = getRenderer();
+  if (!gl) return null;
+  try {
+    world ??= createInitialState(1);
+    const s = world;
+    // A finished building made on the spot, never added to the world, so nothing is left behind.
+    const [w, h] = BUILDING_SPECS[kind].size;
+    const b: Building = { id: -1, kind, x: 0, y: 0, rot: 0, w, h, required: 1, progress: 1, done: true, house: kind === 'house' ? { ...DEFAULT_HOUSE, ...house } : undefined };
+    const model = buildingModelUnmerged(s, b, { season: 'summer', inhabited: false, festive: false, familyColor: '#b3213b' });
+    model.position.set(0, 0, 0);
+    model.rotation.y = Math.PI * 0.12;
+
+    const scene = new THREE.Scene();
+    scene.add(model);
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(2.6, 40), new THREE.MeshStandardMaterial({ color: '#8fa666', roughness: 1 }));
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -0.01;
+    scene.add(ground);
+    scene.add(new THREE.HemisphereLight('#fff4dc', '#6b7a52', 1.5));
+    const sun = new THREE.DirectionalLight('#fff0cf', 2.4);
+    sun.position.set(-3, 5, 4);
+    scene.add(sun);
+
+    // Frame whatever was built, from a three-quarter view above.
+    const box = new THREE.Box3().setFromObject(model);
+    const size = box.getSize(new THREE.Vector3());
+    const centre = box.getCenter(new THREE.Vector3());
+    const span = Math.max(size.x, size.z, size.y * 1.3, 1);
+    const camera = new THREE.PerspectiveCamera(30, PREVIEW_W / PREVIEW_H, 0.1, 100);
+    camera.position.set(centre.x + span * 0.9, centre.y + span * 1.05, centre.z + span * 1.55);
+    camera.lookAt(centre.x, centre.y - size.y * 0.1, centre.z);
+
+    gl.render(scene, camera);
+    const url = gl.domElement.toDataURL('image/png');
+    scene.remove(model);
+    ground.geometry.dispose();
+    (ground.material as THREE.Material).dispose();
+    return url;
+  } catch {
+    return null;
+  }
+}

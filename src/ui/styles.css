@@ -64,10 +64,24 @@ h2 { font: 600 16px/1.2 var(--serif); margin: 0 0 8px; color: var(--wood); lette
 .view { position: absolute; inset: 0; }
 .view canvas { display: block; }
 .tools { display: flex; gap: 6px; margin-bottom: 6px; }
-.buildlist { list-style: none; margin: 0 0 6px; padding: 0; }
-.buildlist li { margin: 3px 0; }
-.buildlist small { color: #6d6252; }
-.house-options { border: 1px solid #e0d5c0; border-radius: 4px; display: flex; flex-wrap: wrap; gap: 6px; font-size: 13px; }
+/* The build bar is wide and short so the village stays in view while the player picks. */
+.dock-panel.build-panel { width: min(960px, calc(100vw - 24px)); overflow-x: hidden; overflow-y: auto; }
+.dock-panel.build-panel .build { padding-bottom: 6px; }
+.build-head { display: flex; align-items: center; gap: 14px; padding-right: 30px; flex-wrap: wrap; }
+.build-head h2 { margin: 0; }
+.build-head .hint { margin: 0; flex: 1; min-width: 160px; font-size: 12px; }
+.build-tabs { display: flex; gap: 4px; }
+.build-tabs button { padding: 3px 12px; }
+.build-tabs button[aria-selected='true'] { background: var(--red); color: #fff; }
+.build-body { display: flex; gap: 12px; align-items: flex-start; margin-top: 4px; }
+.buildlist { list-style: none; margin: 0; padding: 0 0 4px; display: flex; gap: 8px; overflow-x: auto; flex: 1; min-width: 0; }
+.buildlist li.card { flex: 0 0 140px; display: flex; flex-direction: column; gap: 2px; }
+.buildlist li.card > button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 3px; width: 100%; }
+.buildlist .thumb { width: 132px; height: 78px; object-fit: contain; border-radius: 5px; background: linear-gradient(#cfe0e8, #dfe6c8); }
+.buildlist .thumb.icon { display: flex; align-items: center; justify-content: center; font-size: 34px; }
+.buildlist .name { font-weight: 600; font-size: 12px; line-height: 1.15; text-align: center; }
+.buildlist small { color: #6d6252; font-size: 11px; line-height: 1.2; }
+.house-options { border: 1px solid #e0d5c0; border-radius: 4px; display: flex; flex-direction: column; justify-content: center; gap: 6px; font-size: 13px; margin: 0; flex: 0 0 auto; }
 .shutters button { width: 16px; height: 16px; padding: 0; margin-right: 3px; }
 .shutters button[aria-pressed='true'] { outline: 2px solid #2b2622; }
 .hint { color: #5b6b3a; margin: 4px 0 0; }
@@ -178,6 +192,7 @@ button.small { font-size: 11px; padding: 0 5px; }
 }
 .toast.celebration { background: #fff6d6; color: #5a4210; border-color: #e6c766; }
 .buildlist li.locked { opacity: 0.65; }
+.buildlist li.locked .thumb { filter: grayscale(1); }
 .buildlist .unlock-hint { display: block; font-style: italic; }
 /* "Day N" announcement: upper middle of the village view, fades in and out, never blocks clicks. */
 .day-banner {

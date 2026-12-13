@@ -3,11 +3,35 @@ import balance from '../sim/balance.json';
 import { canAfford, hasSpots } from '../sim/building';
 import { effectiveBuildingCost } from '../sim/cultures';
 import { BUILDING_KINDS, DEFAULT_HOUSE, SHUTTER_COLOURS, type HouseOptions } from '../sim/map';
+import { buildingPreview } from '../view/buildingPreview';
+import { BUILD_CATEGORIES, type BuildEntry } from './buildCategories';
 import { RULES, isUnlocked, ruleProgress, type Unlockable } from '../sim/unlocks';
 import { BUILDING_LABELS, fmtCost } from './labels';
 import { useUi } from './uiState';
 import { useGame } from './useGame';
 
+const TOOL_INFO = {
+  plot: { label: 'House plot', icon: '🏡', title: 'Mark a plot for a house' },
+  path: { label: 'Path', icon: '🛤', title: 'Drag to draw a path' },
+  plant: { label: 'Plant trees', icon: '🌱', title: '' },
+  remove: { label: 'Remove', icon: '🧹', title: 'Remove a path, an empty plot or an unfinished site' },
+} as const;
+
+const KIND_ICONS: Record<string, string> = {
+  house: '🏠', field: '🌾', woodcutterHut: '🪓', reedBed: '🌿', clayPit: '🧱',
+  storehouse: '📦', green: '🌳', quarry: '⛏', gatherersHut: '🧺', spinningHouse: '🧵',
+};
+
+/** A picture of the building as it will stand, or an icon where the browser cannot draw one. */
+function Thumb({ id, icon, picture }: { id: string; icon: string; picture: string | null }) {
+  return picture ? (
+    <img className="thumb" data-testid={`thumb-${id}`} src={picture} alt="" draggable={false} />
+  ) : (
+    <span className="thumb icon" data-testid={`thumb-${id}`} aria-hidden="true">
+      {icon}
+    </span>
+  );
+}
 
 export function BuildMenu() {
   const { state, version } = useGame();
@@ -17,6 +41,7 @@ export function BuildMenu() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the store mutates `state` in place; `version` says it changed
   }, [version]);
   const { tool, setTool } = useUi();
+  const [category, setCategory] = useState(BUILD_CATEGORIES[0].id);
   const [house, setHouseState] = useState<HouseOptions>(DEFAULT_HOUSE);
   // Keep a house tool that is already picked in step with the choices.
   const setHouse = (next: HouseOptions) => {
@@ -31,93 +56,100 @@ export function BuildMenu() {
   const active = (k: string) =>
     tool?.type === 'building' ? tool.kind === k : tool?.type === k;
 
+  const current = BUILD_CATEGORIES.find((c) => c.id === category) ?? BUILD_CATEGORIES[0];
+  const hint =
+    tool?.type === 'path' ? 'Drag to draw a path. Hold Shift for a straight line. Esc to stop.'
+    : tool?.type === 'plot' ? 'Click beside a path to mark a plot. Esc to stop.'
+    : tool?.type === 'plant' ? `Click open meadow to plant a sapling (${balance.nodes.plant.cost.wood} wood each). It can be cut after ${balance.nodes.plant.cuttableYears} years. Esc to stop.`
+    : tool?.type === 'building' ? 'Click the map to place. R or E turns it right, Q left (Alt+wheel too). Esc to stop.'
+    : tool?.type === 'remove' ? 'Click a path, an empty plot or an unfinished site to remove it. Esc to stop.'
+    : '';
+
+  const card = (entry: BuildEntry) => {
+    if (entry.type !== 'building') {
+      const info = TOOL_INFO[entry.type];
+      const locked = entry.type === 'path' && pathLocked;
+      const title =
+        entry.type === 'plant' ? `Plant a sapling for ${balance.nodes.plant.cost.wood} wood; it can be cut after ${balance.nodes.plant.cuttableYears} years` : locked ? progressText('street') : info.title;
+      return (
+        <li key={entry.type} data-testid={`build-${entry.type}`} className={locked ? 'card locked' : 'card'}>
+          <button aria-pressed={active(entry.type)} disabled={locked} title={title} onClick={() => setTool(active(entry.type) ? null : { type: entry.type })}>
+            <Thumb id={entry.type} icon={info.icon} picture={null} />
+            <span className="name">{info.label}</span>
+          </button>
+          {locked && <small className="unlock-hint">Paths: {progressText('street')}</small>}
+        </li>
+      );
+    }
+    const kind = entry.kind;
+    const cost = effectiveBuildingCost(state, kind, kind === 'house' ? house : undefined);
+    const locked = !isUnlocked(state, kind);
+    return (
+      <li key={kind} data-testid={`build-${kind}`} className={locked ? 'card locked' : 'card'}>
+        <button
+          aria-pressed={active(kind)}
+          disabled={locked || (!canAfford(state, cost) && !active(kind))}
+          onClick={() => setTool(active(kind) ? null : { type: 'building', kind, rot: 0, house: kind === 'house' ? house : undefined })}
+        >
+          <Thumb id={kind} icon={KIND_ICONS[kind] ?? '🏠'} picture={buildingPreview(kind, kind === 'house' ? house : undefined)} />
+          <span className="name">{BUILDING_LABELS[kind]}</span>
+        </button>
+        {locked ? (
+          <small className="unlock-hint">{progressText(kind)}</small>
+        ) : (
+          <small>
+            {fmtCost(cost)} · {room[kind] ? 'room to build' : 'no room yet'}
+          </small>
+        )}
+      </li>
+    );
+  };
+
   return (
     <section className="panel build">
-      <h2>Build</h2>
-      <div className="tools">
-        <button
-          aria-pressed={active('path')}
-          disabled={pathLocked}
-          title={pathLocked ? progressText('street') : 'Drag to draw a path'}
-          onClick={() => setTool(active('path') ? null : { type: 'path' })}
-        >
-          Path
-        </button>
-        <button aria-pressed={active('plot')} onClick={() => setTool(active('plot') ? null : { type: 'plot' })}>
-          House plot
-        </button>
-        <button
-          aria-pressed={active('plant')}
-          title={`Plant a sapling for ${balance.nodes.plant.cost.wood} wood; it can be cut after ${balance.nodes.plant.cuttableYears} years`}
-          onClick={() => setTool(active('plant') ? null : { type: 'plant' })}
-        >
-          Plant trees
-        </button>
-        <button aria-pressed={active('remove')} onClick={() => setTool(active('remove') ? null : { type: 'remove' })}>
-          Remove
-        </button>
-      </div>
-      {pathLocked && <small className="unlock-hint">Paths: {progressText('street')}</small>}
-      <ul className="buildlist">
-        {BUILDING_KINDS.map((kind) => {
-          const cost = effectiveBuildingCost(state, kind, kind === 'house' ? house : undefined);
-          const locked = !isUnlocked(state, kind);
-          return (
-            <li key={kind} data-testid={`build-${kind}`} className={locked ? 'locked' : undefined}>
-              <button
-                aria-pressed={active(kind)}
-                disabled={locked || (!canAfford(state, cost) && !active(kind))}
-                onClick={() => setTool(active(kind) ? null : { type: 'building', kind, rot: 0, house: kind === 'house' ? house : undefined })}
-              >
-                {BUILDING_LABELS[kind]}
-              </button>{' '}
-              {locked ? (
-                <small className="unlock-hint">{progressText(kind)}</small>
-              ) : (
-                <small>
-                  {fmtCost(cost)} · {room[kind] ? 'room to build' : 'no room yet'}
-                </small>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-      <fieldset className="house-options">
-        <legend>House</legend>
-        <label>
-          Size{' '}
-          <select aria-label="Size" value={house.size} onChange={(e) => setHouse({ ...house, size: e.target.value as HouseOptions['size'] })}>
-            <option value="small">Small (5)</option>
-            <option value="large">Large (8)</option>
-          </select>
-        </label>
-        <label>
-          Roof{' '}
-          <select aria-label="Roof" value={house.roof} onChange={(e) => setHouse({ ...house, roof: e.target.value as HouseOptions['roof'] })}>
-            <option value="thatch">Thatch</option>
-            <option value="shingle">Shingle</option>
-          </select>
-        </label>
-        <label>
-          <input type="checkbox" checked={house.porch} onChange={(e) => setHouse({ ...house, porch: e.target.checked })} /> Porch
-        </label>
-        <span className="shutters">
-          {SHUTTER_COLOURS.map((c) => (
-            <button
-              key={c}
-              aria-label={`Shutters ${c}`}
-              aria-pressed={house.shutters === c}
-              style={{ background: c }}
-              onClick={() => setHouse({ ...house, shutters: c })}
-            />
+      <header className="build-head">
+        <h2>Build</h2>
+        <div role="tablist" aria-label="What to build" className="build-tabs">
+          {BUILD_CATEGORIES.map((c) => (
+            <button key={c.id} role="tab" aria-selected={c.id === current.id} onClick={() => setCategory(c.id)}>
+              {c.label}
+            </button>
           ))}
-        </span>
-      </fieldset>
-      {tool?.type === 'path' && <p className="hint">Drag to draw a path. Hold Shift for a straight line. Esc to stop.</p>}
-      {tool?.type === 'plot' && <p className="hint">Click beside a path to mark a plot. Esc to stop.</p>}
-      {tool?.type === 'plant' && <p className="hint">Click open meadow to plant a sapling ({balance.nodes.plant.cost.wood} wood each). It can be cut after {balance.nodes.plant.cuttableYears} years. Esc to stop.</p>}
-      {tool?.type === 'building' && <p className="hint">Click the map to place. R or E turns it right, Q left (Alt+wheel too). Esc to stop.</p>}
-      {tool?.type === 'remove' && <p className="hint">Click a path, an empty plot or an unfinished site to remove it. Esc to stop.</p>}
+        </div>
+        <p className="hint">{hint}</p>
+      </header>
+      <div className="build-body">
+        <ul className="buildlist" role="tabpanel">
+          {current.entries.map(card)}
+        </ul>
+        {current.id === 'homes' && (
+          <fieldset className="house-options">
+            <legend>House</legend>
+            <label>
+              Size{' '}
+              <select aria-label="Size" value={house.size} onChange={(e) => setHouse({ ...house, size: e.target.value as HouseOptions['size'] })}>
+                <option value="small">Small (5)</option>
+                <option value="large">Large (8)</option>
+              </select>
+            </label>
+            <label>
+              Roof{' '}
+              <select aria-label="Roof" value={house.roof} onChange={(e) => setHouse({ ...house, roof: e.target.value as HouseOptions['roof'] })}>
+                <option value="thatch">Thatch</option>
+                <option value="shingle">Shingle</option>
+              </select>
+            </label>
+            <label>
+              <input type="checkbox" checked={house.porch} onChange={(e) => setHouse({ ...house, porch: e.target.checked })} /> Porch
+            </label>
+            <span className="shutters">
+              {SHUTTER_COLOURS.map((c) => (
+                <button key={c} aria-label={`Shutters ${c}`} aria-pressed={house.shutters === c} style={{ background: c }} onClick={() => setHouse({ ...house, shutters: c })} />
+              ))}
+            </span>
+          </fieldset>
+        )}
+      </div>
     </section>
   );
 }

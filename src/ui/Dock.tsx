@@ -49,7 +49,7 @@ export function Dock() {
   return (
     <div className="dock-area">
       {current && (
-        <div className="dock-panel" key={current.id}>
+        <div className={`dock-panel ${current.id}-panel`} key={current.id}>
           <button className="small close" aria-label="Close panel" onClick={() => setOpen(null)}>
             ✕
           </button>
