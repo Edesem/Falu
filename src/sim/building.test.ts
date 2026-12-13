@@ -294,6 +294,28 @@ describe('building over a picked-clean bush', () => {
   });
 });
 
+describe('building on a live berry bush', () => {
+  it('refuses a building whose box covers a bush', () => {
+    const s = bareWorld();
+    const pose = poseFor(s, 'field');
+    s.nodes.push({ id: 901, kind: 'bush', x: pose.x, y: pose.y, amount: 5 });
+    expect(placementProblem(s, 'field', pose)).toBe('A bush is in the way');
+    expect(placeBuilding(s, 'field', pose.x, pose.y, pose.rot)).toBe('A bush is in the way');
+    expect(s.buildings).toHaveLength(0);
+  });
+
+  it('refuses a house plot that covers a bush', () => {
+    const s = bareWorld();
+    s.map.paths.push({ id: 500, points: [[10, 14], [30, 14]], width: 1.1 });
+    expect(markPlot(s, 24.5, 14.5)).toBeNull();
+    const plot = s.plots[0];
+    s.plots = [];
+    s.nodes.push({ id: 902, kind: 'bush', x: plot.x, y: plot.y, amount: 5 });
+    expect(markPlot(s, 24.5, 14.5)).toBe('A bush is in the way');
+    expect(s.plots).toHaveLength(0);
+  });
+});
+
 describe('hasSpot on a diagonal path', () => {
   it('counts a pose lined up with the path at any angle, as a click would', () => {
     const s = bareWorld();
