@@ -39,7 +39,8 @@ import { buildSurroundings, LOOKS, skyTexture } from './ground';
 import { groundMaterial, loadGroundTextures } from './groundMaterial';
 import { createGroundWeights, syncGroundWeights } from './groundWeights';
 import { hash2 } from './noise';
-import { buildGrass } from './grass';
+import { bindGrassMasks, buildGrass, grassDensity, grassFeatures, rebuildGrassArea, updateGrassLod } from './grass';
+import { dirtyRect, type Feature } from './dirtyRect';
 import { buildFog } from './fogLayer';
 import { isExplored } from '../sim/fog';
 import { buildPond, buildRocks, buildTrees } from './nature';
@@ -314,7 +315,11 @@ export function VillageView() {
     const people = freeze(new THREE.Group());
     people.name = 'people';
     let fences = new THREE.Group();
+    // The meadow grass reads the ground's weight maps and the fog mask on the GPU, so a path or a lifted fog needs no new grass.
+    bindGrassMasks({ w1: groundMat.weightTextures.w1, w2: groundMat.weightTextures.w2, fog: fog.mask }, map);
     let grass = new THREE.Group();
+    /** What the grass was built for: a new or loaded game, a season (heights, colours) or a density setting means all new grass. */
+    let grassFor: { state: typeof store.state; season: Season | null; density: number; features: Feature[] } = { state: store.state, season: null, density: 0, features: [] };
     scene.add(dynamic, people, fences, grass);
 
     // Placement preview: a tinted footprint with a bright outline.
@@ -437,8 +442,23 @@ export function VillageView() {
       fogCells = cells;
       fog.update(store.state);
       trees.applyFog(seen);
-      (grass.userData.applyFog as ((f: typeof seen) => void) | undefined)?.(seen);
       for (const group of [stoneMeshes, bushMeshes, sheepMeshes]) for (const { obj } of group.values()) obj.visible = seen(obj.position.x, obj.position.z);
+    }
+
+    /** Builds the grass anew when it must (game, season, density), else redoes just the chunks a building, site or tree changed. */
+    function refreshGrass(s: typeof store.state, now: Season) {
+      const density = grassDensity(graphics.settings.grass);
+      const features = grassFeatures(s);
+      if (grassFor.state !== s || grassFor.season !== now || grassFor.density !== density) {
+        scene.remove(grass);
+        disposeInstances(grass);
+        grass = buildGrass(s, now, density);
+        scene.add(grass);
+      } else {
+        const box = dirtyRect(grassFor.features, features);
+        if (box) rebuildGrassArea(grass, s, now, density, box);
+      }
+      grassFor = { state: s, season: now, density, features };
     }
 
     function refresh() {
@@ -456,7 +476,8 @@ export function VillageView() {
       }
       trees.update(s);
       groundMat.setSeason(now);
-      if (syncGroundWeights(groundWeights, s, now)) {
+      const groundChanged = syncGroundWeights(groundWeights, s, now);
+      if (groundChanged) {
         groundMat.weightTextures.w1.needsUpdate = true;
         groundMat.weightTextures.w2.needsUpdate = true;
         // A new building may have levelled its site: the ground and everything standing on it follow.
@@ -465,14 +486,12 @@ export function VillageView() {
         for (const { obj } of stoneMeshes.values()) seat(s.map, obj);
         for (const { obj } of bushMeshes.values()) seat(s.map, obj);
         for (const { obj } of sheepMeshes.values()) seat(s.map, obj);
-        scene.remove(fences, grass);
+        scene.remove(fences);
         disposeInstances(fences);
-        disposeInstances(grass);
         fences = plotFences(s);
-        grass = buildGrass(s, now);
-        scene.add(fences, grass);
-        (grass.userData.applyFog as ((f: typeof seen) => void) | undefined)?.(seen);
+        scene.add(fences);
       }
+      if (groundChanged || grassFor.state !== s || grassFor.season !== now) refreshGrass(s, now);
 
       const festive = !!s.festival.result?.held;
       badges = badges.filter((b) => b.parent?.parent && dynamic.children.includes(b.parent.parent));
@@ -629,6 +648,8 @@ export function VillageView() {
       applyPixelRatio(adaptive.ratio);
     }
     const unsubGraphics = graphics.subscribe(() => {
+      // Grass density changed: refresh() would only see it on the next store change.
+      if (grassFor.density !== grassDensity(graphics.settings.grass)) refreshGrass(store.state, calendarOf(store.state.day).season);
       shadowKey++;
       refreshCap();
     });
@@ -1098,6 +1119,7 @@ export function VillageView() {
       birds.animate(t);
       pond.animate(t);
       fog.animate(t);
+      updateGrassLod(grass, camera.position);
       // Held pan keys: speed grows with zoom so the view moves at the same pace on screen.
       const dt = Math.min(0.1, t - lastFrame);
       if (isAdaptive()) {
