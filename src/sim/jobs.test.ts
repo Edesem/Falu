@@ -3,6 +3,7 @@ import { addBuilding } from './building';
 import { createFullVillage, type GameState, type Villager } from './state';
 import { dailyProduction, workerOutputMultiplier } from './jobs';
 import { advanceDay } from './tick';
+import { DAYLIGHT_SECONDS_PER_DAY, WORK_DAY } from './orders';
 
 function soloVillage(job: string, opts: Partial<Villager> = {}): GameState {
   const state = createFullVillage();
@@ -52,8 +53,8 @@ describe('production per job', () => {
     expect(dailyProduction(soloVillage('smith')).coins).toBeCloseTo(3);
   });
 
-  it('a woodcutter in the family trade makes 4 wood × 1.25', () => {
-    expect(dailyProduction(soloVillage('woodcutter')).wood).toBeCloseTo(5);
+  it('a woodcutter in the family trade makes 400 wood × 1.25', () => {
+    expect(dailyProduction(soloVillage('woodcutter')).wood).toBeCloseTo(500);
   });
 
   it('idle villagers make nothing', () => {
@@ -128,5 +129,33 @@ describe('daily resources', () => {
     const s = soloVillage('woodcutter');
     advanceDay(s);
     expect(s.resources.wood).toBeCloseTo(120 + 5 - 2); // +5 cut, −2 heating
+  });
+});
+
+describe('node jobs match the hand-gather pace (#214)', () => {
+  /** What a hand order gathers in a day's working window, ignoring the walk: 1 unit a second at `secondsPerUnit` 1. */
+  const handDay = (kind: 'tree' | 'outcrop' | 'bush') =>
+    ((WORK_DAY.leaveWork - WORK_DAY.atWork) * DAYLIGHT_SECONDS_PER_DAY) / balance.orders.gather[kind].secondsPerUnit;
+
+  const withHutAndNodes = (job: 'woodcutter' | 'miner' | 'gatherer', kind: 'tree' | 'outcrop' | 'bush', building: 'woodcutterHut' | 'quarry' | 'gatherersHut', season: 0 | 1 | 2 | 3) => {
+    const s = atSeason(soloVillage(job, { age: 30 }), season);
+    s.nodes = [];
+    s.resources.wood = s.resources.stone = s.resources.food = 0;
+    const b = addBuilding(s, building, { x: 30, y: 30, rot: 0 }, { done: true });
+    for (let i = 0; i < 10; i++) s.nodes.push({ id: 9000 + i, kind, x: b.x + 2 + i * 0.3, y: b.y, amount: 1000 });
+    return s;
+  };
+
+  it.each([
+    ['woodcutter', 'tree', 'woodcutterHut', 'wood', 1],
+    ['miner', 'outcrop', 'quarry', 'stone', 1],
+    ['gatherer', 'bush', 'gatherersHut', 'food', 1],
+  ] as const)('a %s at the hut brings in about between half and all of a day of hand gathering in summer', (job, kind, building, res, season) => {
+    const s = withHutAndNodes(job, kind, building, season);
+    s.villagers.find((v) => v.job === job)!.skills = {};
+    s.villagers.find((v) => v.job === job)!.job = job;
+    const got = dailyProduction(s)[res] ?? 0;
+    expect(got / workerOutputMultiplier(s, s.villagers.find((v) => v.job === job)!)).toBeLessThanOrEqual(handDay(kind) + 1e-9);
+    expect(got / workerOutputMultiplier(s, s.villagers.find((v) => v.job === job)!)).toBeGreaterThan(handDay(kind) * 0.5);
   });
 });
