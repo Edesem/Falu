@@ -96,6 +96,19 @@ function fonoSpot(s: GameState, v: Villager): Point | null {
   return [fono.x + Math.cos(angle) * r, fono.y + Math.sin(angle) * r];
 }
 
+/** How far past a node's own radius a worker stands, so they work beside it rather than inside it. */
+const STAND_GAP = 0.25;
+
+/**
+ * Where a worker stands to work a node: on the side they came from, just outside the node's radius,
+ * fanned out a little by id so a crew does not stack on one spot.
+ */
+function standingSpot(node: { kind: keyof typeof balance.placement.nodeRadius; x: number; y: number }, from: Point, id: number): Point {
+  const away = Math.atan2(from[1] - node.y, from[0] - node.x) + ((id % 5) - 2) * 0.4;
+  const r = balance.placement.nodeRadius[node.kind] + STAND_GAP;
+  return [node.x + Math.cos(away) * r, node.y + Math.sin(away) * r];
+}
+
 /**
  * Where someone on a build or gather order is during the working day, `w` from 0 (starting work) to 1 (stopping):
  * at the building site, or walking out to the node, working there and carrying the load home.
@@ -111,12 +124,12 @@ function workPosition(s: GameState, v: Villager): ((w: number) => Point) | null 
   }
   const node = s.nodes.find((n) => n.id === t.nodeId);
   if (!node) return null;
-  const at: Point = [node.x, node.y];
+  const dropOff = dropOffPoint(s, v);
+  const at = standingSpot(node, dropOff, v.id);
   const load = loadFrom(node, O.gather[t.kind].carry);
   const { walk, total } = tripTimes(s, v, t.kind, node.x, node.y, load);
   if (total <= 0) return () => at;
   // Loads are carried back to the house the villager belongs to (not their scattered spawn spot), matching tripTimes.
-  const dropOff = dropOffPoint(s, v);
   const out = walk / 2 / total;
   const back = 1 - out;
   return (w) => {
@@ -144,7 +157,7 @@ function gatherLeadPosition(s: GameState, v: Villager, dayFraction: number): Poi
   if (!t || t.type !== 'gather' || !lead) return null;
   const node = s.nodes.find((n) => n.id === t.nodeId);
   if (!node) return null;
-  const at: Point = [node.x, node.y];
+  const at = standingSpot(node, dropOffPoint(s, v), v.id); // the same spot the route works at, so the hand-over does not jump
   const { walk, total } = tripTimes(s, v, t.kind, node.x, node.y, loadFrom(node, O.gather[t.kind].carry));
   if (total <= 0) return null;
   const out = walk / 2 / total;

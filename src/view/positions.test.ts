@@ -67,11 +67,15 @@ describe('villager positions', () => {
     g.nodes = [{ id: 1, kind: 'tree', x: Math.floor(home[0]) + 6.3, y: Math.floor(home[1]) + 0.7, amount: 100 }];
     who.job = 'idle';
     who.task = { type: 'gather', nodeId: 1, kind: 'tree', x: g.nodes[0].x, y: g.nodes[0].y, trip: 0, previousJob: 'idle' };
-    const at = [g.nodes[0].x, g.nodes[0].y];
+    const node = g.nodes[0];
     const spawn = dropOffPoint(g, who);
     expect(villagerPosition(g, who, 0)).toEqual(home); // at home before the working day starts
     const seen = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6].map((f) => villagerPosition(g, who, f));
-    expect(seen.some((p) => p[0] === at[0] && p[1] === at[1])).toBe(true); // working at the node
+    const gap = (p: number[]) => Math.hypot(p[0] - node.x, p[1] - node.y);
+    const reach = balance.placement.nodeRadius.tree;
+    // Working beside the node: close, but never inside it.
+    expect(seen.some((p) => gap(p) > reach && gap(p) < reach + 0.6)).toBe(true);
+    expect(Math.min(...seen.map(gap))).toBeGreaterThan(reach);
     expect(seen[0][0]).toBeGreaterThan(spawn[0]); // on the way out
   });
 });

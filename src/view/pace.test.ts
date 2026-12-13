@@ -1,6 +1,6 @@
 import balance from '../sim/balance.json';
 import { createFullVillage } from '../sim/state';
-import { walkable, WORK_DAY } from '../sim/orders';
+import { dropOffPoint, walkable, WORK_DAY } from '../sim/orders';
 import { applyCommand } from '../sim/commands';
 import { homeOf, villagerPosition } from './positions';
 
@@ -25,7 +25,8 @@ describe('walk pace to an object vs open ground', () => {
         const p1 = villagerPosition(s, v, startF + 0.1, true);
         return dist(p0, p1);
       };
-      expect(probe('tree')).toBeCloseTo(probe('move'), 3);
+      // The gatherer stops beside the tree (not on it), so they cover a little less ground than a walk to the same point.
+      expect(Math.abs(probe('tree') - probe('move'))).toBeLessThan(probe('move') * 0.04);
     });
   }
 
@@ -54,6 +55,28 @@ describe('a gatherer ordered from a spot', () => {
         expect(dist(p, prev)).toBeLessThan(0.002 * balance.orders.walkUnitsPerDay * 1.5); // a step is at most the walking pace
         prev = p;
       }
+    }
+  });
+
+  it('does not jump where the walk from a spot hands over to the work route', () => {
+    const s = createFullVillage(1);
+    const v = s.villagers.find((x) => x.age >= 20)!;
+    const tree = s.nodes.find((n) => n.kind === 'tree')!;
+    tree.amount = 100;
+    const door = villagerPosition(s, v, 0.2, true);
+    // A tree close to the door, so the walk from the spot is short and the route takes over mid-day.
+    const h = dropOffPoint(s, v);
+    tree.x = h[0] + 4;
+    tree.y = h[1];
+    // Sent from the far side of the tree from where they live.
+    const from = [2 * tree.x - door[0], 2 * tree.y - door[1]];
+    expect(applyCommand(s, { type: 'orderVillager', villagerId: v.id, target: { type: 'node', id: tree.id, dayFraction: 0.2, from: from as [number, number] } })).toBeNull();
+    const dt = 0.0002;
+    let prev = villagerPosition(s, v, 0.2, true);
+    for (let f = 0.2 + dt; f <= WORK_DAY.leaveWork; f += dt) {
+      const p = villagerPosition(s, v, f, true);
+      expect(dist(p, prev), `at ${f}`).toBeLessThan(dt * balance.orders.walkUnitsPerDay * 1.6);
+      prev = p;
     }
   });
 
