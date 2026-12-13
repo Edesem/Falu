@@ -62,4 +62,16 @@ describe('fog of war', () => {
     expect(isExplored(loaded, home.x, home.y)).toBe(true);
     expect(isExplored(loaded, 90, 60)).toBe(false);
   });
+
+  it('an old save opens the ground around gather and go order targets', () => {
+    const s = createInitialState(2);
+    const [a, b] = s.villagers;
+    a.task = { type: 'gather', nodeId: 1, kind: 'tree', x: 90, y: 60, leg: 'out', legT: 0.5, previousJob: a.job };
+    b.task = { type: 'go', x: 20, y: 70, fromX: 25, fromY: 65, walked: 0, previousJob: b.job };
+    const old = JSON.parse(serialize(s));
+    delete old.state.explored;
+    const loaded = deserialize(JSON.stringify(old));
+    expect(isExplored(loaded, 90, 60)).toBe(true);
+    expect(isExplored(loaded, 20, 70)).toBe(true);
+  });
 });

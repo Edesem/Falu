@@ -60,12 +60,22 @@ export function exploredFraction(state: Pick<GameState, 'explored'>): number {
   return state.explored.reduce((t, v) => t + v, 0) / state.explored.length;
 }
 
-/** Opens the ground around everything the village has built: houses, plots and paths. Used for a new game and for older saves. */
+/** Opens the ground around everything the village has built (houses, plots, paths) and where villagers on orders are going. Used for a new game and for older saves. */
 export function revealVillage(state: Pick<GameState, 'map' | 'explored' | 'buildings' | 'plots' | 'villagers'>): void {
   for (const b of state.buildings) reveal(state, b.x, b.y, b.kind === 'house' ? F.startRadius : F.buildingRadius);
   for (const p of state.plots) reveal(state, p.x, p.y, F.buildingRadius);
   for (const path of state.map.paths)
     for (const [x, y] of path.points) reveal(state, x, y, F.buildingRadius);
+  // Villagers out on a hand order (older saves): open the ground they are heading to, leaving from, or were led to.
+  for (const v of state.villagers) {
+    const pts: { x: number; y: number }[] = [];
+    const t = v.task;
+    if (t?.type === 'gather') pts.push(t, ...(t.from ? [t.from] : []), ...(t.dusk ? [t.dusk] : []));
+    else if (t?.type === 'go') pts.push(t, { x: t.fromX, y: t.fromY });
+    if (v.lead) pts.push(v.lead);
+    if (t?.type === 'build' && t.lead) pts.push(t.lead);
+    for (const p of pts) reveal(state, p.x, p.y, F.buildingRadius);
+  }
   // The lake and clay pit the family can see from its door are part of the starting view, so a new game is never stuck without clay or water.
   const home = state.buildings.find((b) => b.kind === 'house');
   if (!home) return;
