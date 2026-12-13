@@ -284,6 +284,20 @@ describe('stock-aware selling', () => {
     expect(split.resources.coins).toBeLessThanOrEqual(whole.resources.coins);
   });
 
+  it('keeps sell prices finite when a balance edit sets glutStart to 1 or more', () => {
+    const s = createFullVillage();
+    s.resources.food = storageCap(s);
+    const saved = balance.market.glutStart;
+    try {
+      for (const glutStart of [1, 1.5]) {
+        balance.market.glutStart = glutStart;
+        expect(Number.isFinite(marketPrice(s, saxon(), 'food', 'sell'))).toBe(true);
+      }
+    } finally {
+      balance.market.glutStart = saved;
+    }
+  });
+
   it('keeps its balance numbers in a range that gives a sane price', () => {
     expect(balance.market.glutStart).toBeGreaterThanOrEqual(0);
     expect(balance.market.glutStart).toBeLessThan(1);
