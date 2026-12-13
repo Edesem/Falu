@@ -30,7 +30,7 @@ function hillyState() {
 
 describe('the playable ground', () => {
   const s = hillyState();
-  const ground = buildGroundMesh(s.map, new THREE.Texture());
+  const ground = buildGroundMesh(s.map, new THREE.MeshStandardMaterial());
 
   it('rises and falls with the map’s heights', () => {
     const pos = ground.geometry.attributes.position as THREE.BufferAttribute;
@@ -58,7 +58,7 @@ describe('the playable ground', () => {
 
 describe('pointing at the ground', () => {
   const s = hillyState();
-  const ground = buildGroundMesh(s.map, new THREE.Texture());
+  const ground = buildGroundMesh(s.map, new THREE.MeshStandardMaterial());
   ground.updateMatrixWorld(true);
 
   it('finds the point where a slanted ray meets the slope, not where it would meet flat ground', () => {

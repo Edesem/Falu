@@ -35,7 +35,9 @@ import { graphics } from './graphics';
 import { AdaptiveResolution, pixelRatioCap } from './resolution';
 import { hasSwayingCasters, ShadowSchedule, shadowsOnDemand } from './shadowSchedule';
 import { makeMoon } from './moon';
-import { buildSurroundings, groundSignature, LOOKS, paintGround, skyTexture } from './ground';
+import { buildSurroundings, LOOKS, skyTexture } from './ground';
+import { groundMaterial, loadGroundTextures } from './groundMaterial';
+import { createGroundWeights, syncGroundWeights } from './groundWeights';
 import { hash2 } from './noise';
 import { buildGrass } from './grass';
 import { buildFog } from './fogLayer';
@@ -292,12 +294,10 @@ export function VillageView() {
     post = new PostFx(renderer, scene, camera);
 
     // The painted ground of the map, and the hills and mountains around it.
-    const groundCanvas = document.createElement('canvas');
-    const groundTex = new THREE.CanvasTexture(groundCanvas);
-    groundTex.colorSpace = THREE.SRGBColorSpace;
-    groundTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
     const map = store.state.map;
-    const ground = buildGroundMesh(map, groundTex);
+    const groundWeights = createGroundWeights(map);
+    const groundMat = groundMaterial(groundWeights, map, loadGroundTextures(renderer.capabilities.getMaxAnisotropy()));
+    const ground = buildGroundMesh(map, groundMat.material);
     const surroundings = buildSurroundings(map);
     const trees = buildTrees(store.state);
     const pond = buildPond(map);
@@ -398,7 +398,6 @@ export function VillageView() {
     const idleMaterial = new THREE.MeshBasicMaterial({ color: '#ffd23f' });
     const buildingMeshes = new Map<number, { key: string; obj: THREE.Group }>();
     let season: Season | null = null;
-    let groundSig = '';
     let badges: THREE.Sprite[] = [];
     const stones = freeze(new THREE.Group());
     stones.name = 'stones';
@@ -456,11 +455,10 @@ export function VillageView() {
         birds.setSeason(now);
       }
       trees.update(s);
-      const sig = groundSignature(s, now);
-      if (sig !== groundSig) {
-        groundSig = sig;
-        paintGround(groundCanvas, s, now);
-        groundTex.needsUpdate = true;
+      groundMat.setSeason(now);
+      if (syncGroundWeights(groundWeights, s, now)) {
+        groundMat.weightTextures.w1.needsUpdate = true;
+        groundMat.weightTextures.w2.needsUpdate = true;
         // A new building may have levelled its site: the ground and everything standing on it follow.
         updateGroundHeights(ground, s.map);
         trees.reseat(s.map);

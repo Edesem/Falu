@@ -6,12 +6,12 @@ import { freeze, refreeze } from './staticMatrix';
 /** Mesh vertices per world unit along each side. */
 const STEPS = 2;
 
-/** The playable ground: the painted map texture laid over the map's rolling land. */
-export function buildGroundMesh(map: GameMap, texture: THREE.Texture): THREE.Mesh {
+/** The playable ground: the map's rolling land, wearing the ground material (see `groundMaterial.ts`). */
+export function buildGroundMesh(map: GameMap, material: THREE.Material): THREE.Mesh {
   const geo = new THREE.PlaneGeometry(map.width, map.height, map.width * STEPS, map.height * STEPS);
   geo.rotateX(-Math.PI / 2);
   geo.translate(map.width / 2, 0, map.height / 2);
-  const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: texture, roughness: 1 }));
+  const ground = new THREE.Mesh(geo, material);
   ground.receiveShadow = true;
   ground.name = 'ground';
   updateGroundHeights(ground, map);

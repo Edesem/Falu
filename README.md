@@ -63,7 +63,7 @@ npm run typecheck
   in `src/sim/start.json`; newcomer names and trades in `src/sim/families.json`.
 - `src/ui/` — React panels. They read game state and send commands.
 - `src/view/` — the three.js 3D view. `VillageView.tsx` wires up the renderer, lights and input;
-  `ground.ts` paints the terrain and hills, `buildings.ts`, `people.ts` and `nature.ts` build the
-  models, `effects.ts` adds smoke, snow, leaves and birds. Everything is procedural: no image assets.
+  `groundWeights.ts` and `groundMaterial.ts` make the textured ground (three tiling textures blended by a weight map), `ground.ts` builds the hills, `buildings.ts`, `people.ts` and `nature.ts` build the
+  models, `effects.ts` adds smoke, snow, leaves and birds. Everything is procedural except the ground's three placeholder textures in `public/textures/`.
 - `src/audio/` — music and sound, also procedural (Web Audio, no sound files). `events.ts` turns
   game changes into sound cues, `music.ts` composes the seasonal tunes, `engine.ts` plays them.

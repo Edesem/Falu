@@ -16,7 +16,7 @@ export interface SplatInput {
   halfWidth: number;
   /** Half the width of the soft edge band, in world units. */
   soft: number;
-  /** Pixels per world unit (ground.ts PX). */
+  /** Pixels per world unit (groundWeights.ts WEIGHT_PX). */
   px: number;
   /** Region of the buffers that may be written, in pixel coordinates. */
   rect: PixelRect;
@@ -49,7 +49,7 @@ export function coverage(d: number, halfWidth: number, soft: number, noise = 0.5
 /**
  * Splats every polyline segment into `out`, visiting only pixels inside the segment's
  * bounding box grown by halfWidth + soft (clipped to rect and buffers). Pixel (ix, iy)
- * samples world point (ix / px, iy / px), matching ground.ts. Keeps the per-pixel minimum
+ * samples world point (ix / px, iy / px), matching groundWeights.ts. Keeps the per-pixel minimum
  * distance and the arc-length parameter at the nearest point.
  */
 export function splatPaths(input: SplatInput, out: SplatBuffers): void {

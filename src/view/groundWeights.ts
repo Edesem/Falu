@@ -1,0 +1,218 @@
+/**
+ * The ground's material weights: a low-resolution map (8 texels per world unit) of how much of each ground material
+ * lies at every point, which the ground shader blends the three tiling textures by (see `groundMaterial.ts`).
+ *
+ * Two RGBA8 maps share the texel grid (row j is world y = j / WEIGHT_PX, so a texture over the map needs no flip):
+ *  - `w1`: R dirt (paths, and the packed earth under gardens, shore and clay), G forest floor,
+ *          B garden tint, A shore tint. All linear weights 0..1.
+ *  - `w2`: RGB the season's meadow colour (sRGB, so the map is sampled as an sRGB texture), A clay tint (linear).
+ * Borders are kept clean here; the shader roughens them with noise.
+ */
+import type { Season } from '../sim/calendar';
+import type { GameMap } from '../sim/map';
+import type { GameState } from '../sim/state';
+import { distanceToPolygon, type Obb } from '../sim/geom';
+import { pathSamples } from '../sim/paths';
+import balance from '../sim/balance.json';
+import { dirtyRect, type Feature } from './dirtyRect';
+import { densityAt, forestDensity, type DensityGrid } from './forestDensity';
+import { groundFeatures } from './groundFeatures';
+import { meadowColor, weightAtDistance } from './groundColor';
+import { createKeyedMemo, createScratch, fillRect, treeSignature } from './paintCache';
+import { coverage, splatPaths } from './pathSplat';
+
+/** Texels per world unit in the weight maps. */
+export const WEIGHT_PX = 8;
+/** The meadow colour is smooth, so it is sampled every few texels and interpolated. */
+const MEADOW_STEP = 4;
+
+export interface GroundWeights {
+  /** Size in texels. */
+  width: number;
+  height: number;
+  w1: Uint8Array;
+  w2: Uint8Array;
+  /** What was last written, so a sync can redo only what changed. */
+  painted?: { season: Season; features: Feature[] };
+}
+
+export function createGroundWeights(map: Pick<GameMap, 'width' | 'height'>): GroundWeights {
+  const width = map.width * WEIGHT_PX;
+  const height = map.height * WEIGHT_PX;
+  return { width, height, w1: new Uint8Array(width * height * 4), w2: new Uint8Array(width * height * 4) };
+}
+
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+const byte = (v: number) => Math.round(clamp01(v) * 255);
+
+/** How much forest floor a tree density makes: nothing in the open, all of it in the heart of a wood. */
+export function forestWeight(density: number): number {
+  const t = clamp01((density - 0.2) / 0.5);
+  return t * t * (3 - 2 * t);
+}
+
+const pathDistScratch = createScratch();
+const pathAlongScratch = createScratch();
+const densityMemo = createKeyedMemo<DensityGrid>();
+
+/** Distance from a point to an oriented box (negative inside, by how far in from the nearest side). */
+function obbSignedDistance(o: Obb, x: number, y: number): number {
+  const c = Math.cos(o.rot);
+  const s = Math.sin(o.rot);
+  const dx = x - o.x;
+  const dy = y - o.y;
+  const lx = Math.abs(dx * c + dy * s) - o.w / 2;
+  const ly = Math.abs(-dx * s + dy * c) - o.h / 2;
+  return Math.hypot(Math.max(lx, 0), Math.max(ly, 0)) + Math.min(Math.max(lx, ly), 0);
+}
+
+/** Writes the weights for the texels inside `rect` (world units; the whole map when omitted). */
+export function updateGroundWeights(
+  out: GroundWeights,
+  s: GameState,
+  season: Season,
+  rect: { minX: number; minY: number; maxX: number; maxY: number } = { minX: 0, minY: 0, maxX: s.map.width, maxY: s.map.height },
+): void {
+  const { width: W, height: H, w1, w2 } = out;
+  const x0 = Math.max(0, Math.floor(rect.minX * WEIGHT_PX));
+  const y0 = Math.max(0, Math.floor(rect.minY * WEIGHT_PX));
+  const x1 = Math.min(W, Math.ceil(rect.maxX * WEIGHT_PX));
+  const y1 = Math.min(H, Math.ceil(rect.maxY * WEIGHT_PX));
+  if (x1 <= x0 || y1 <= y0) return;
+
+  // Distance to the nearest path for the texels in the rect. A texel's centre is the point it samples, so the
+  // polylines are shifted by half a texel to suit `splatPaths`, which samples texel corners.
+  const half = 0.5 / WEIGHT_PX;
+  const pathDist = pathDistScratch.get(W * H);
+  const pathAlong = pathAlongScratch.get(W * H);
+  const box = { x0, y0, x1, y1 };
+  fillRect(pathDist, W, box, Infinity);
+  fillRect(pathAlong, W, box, 0);
+  if (s.map.paths.length)
+    splatPaths(
+      {
+        polylines: s.map.paths.map((p) => pathSamples(p).map(([x, y]): [number, number] => [x - half, y - half])),
+        halfWidth: balance.paths.width / 2,
+        soft: balance.paths.softEdge,
+        px: WEIGHT_PX,
+        rect: box,
+        width: W,
+        height: H,
+      },
+      { dist: pathDist, along: pathAlong },
+    );
+
+  const density = densityMemo.get(`${s.map.width}x${s.map.height}:${treeSignature(s.nodes)}`, () =>
+    forestDensity(
+      s.nodes.filter((n) => n.kind === 'tree'),
+      s.map.width,
+      s.map.height,
+    ),
+  );
+  const lake = s.map.regions.find((r) => r.kind === 'pond')?.points;
+  const pit = s.map.regions.find((r) => r.kind === 'clay')?.points;
+  const reach = 0.6;
+  const near = (poly: [number, number][] | undefined) =>
+    poly && {
+      poly,
+      minX: Math.min(...poly.map((p) => p[0])) - reach,
+      maxX: Math.max(...poly.map((p) => p[0])) + reach,
+      minY: Math.min(...poly.map((p) => p[1])) - reach,
+      maxY: Math.max(...poly.map((p) => p[1])) + reach,
+    };
+  const lakeNear = near(lake);
+  const pitNear = near(pit);
+  const regionWeight = (r: ReturnType<typeof near>, x: number, y: number) =>
+    r && x >= r.minX && x <= r.maxX && y >= r.minY && y <= r.maxY ? weightAtDistance(distanceToPolygon([x, y], r.poly)) : 0;
+  const plots = s.plots;
+  const pathHalf = balance.paths.width / 2;
+  const pathSoft = balance.paths.softEdge;
+
+  // The meadow colour, on a coarse lattice anchored at texel 0 so a partial update reads the same lattice as a full one.
+  const gx0 = Math.floor(x0 / MEADOW_STEP);
+  const gy0 = Math.floor(y0 / MEADOW_STEP);
+  const gw = Math.ceil(x1 / MEADOW_STEP) - gx0 + 1;
+  const gh = Math.ceil(y1 / MEADOW_STEP) - gy0 + 1;
+  const grid = new Float32Array(gw * gh * 3);
+  for (let j = 0; j < gh; j++)
+    for (let i = 0; i < gw; i++)
+      grid.set(meadowColor(((gx0 + i) * MEADOW_STEP + 0.5) / WEIGHT_PX, ((gy0 + j) * MEADOW_STEP + 0.5) / WEIGHT_PX, season), (j * gw + i) * 3);
+
+  for (let ty = y0; ty < y1; ty++) {
+    const y = (ty + 0.5) / WEIGHT_PX;
+    for (let tx = x0; tx < x1; tx++) {
+      const x = (tx + 0.5) / WEIGHT_PX;
+      const i = ty * W + tx;
+      const pd = pathDist[i];
+      const path = pd < pathHalf + pathSoft ? coverage(pd, pathHalf, pathSoft) : 0;
+      const lakeW = regionWeight(lakeNear, x, y);
+      const pitW = lakeW > 0.999 ? 0 : regionWeight(pitNear, x, y);
+      let garden = 0;
+      for (const p of plots) {
+        // Skip a plot that cannot be within the soft edge: its bounding circle, widened by the edge, is far away.
+        const reachP = Math.hypot(p.w, p.h) / 2 + 0.3;
+        if (Math.abs(x - p.x) > reachP || Math.abs(y - p.y) > reachP) continue;
+        const d = obbSignedDistance(p, x, y);
+        if (d < 0.3) garden = Math.max(garden, weightAtDistance(d, 0.3));
+      }
+      const ground = Math.max(garden, lakeW, pitW);
+      // A path lies over everything; the tints under it give way.
+      const keep = 1 - path;
+      const forest = forestWeight(densityAt(density, x, y)) * (1 - Math.max(garden, lakeW, pitW));
+      const o = i * 4;
+      w1[o] = byte(Math.max(path, ground));
+      w1[o + 1] = byte(forest * keep);
+      w1[o + 2] = byte(garden * keep);
+      w1[o + 3] = byte(lakeW * keep);
+      w2[o + 3] = byte(pitW * keep);
+      // Meadow colour: bilinear from the coarse lattice.
+      const fx = (tx - gx0 * MEADOW_STEP) / MEADOW_STEP;
+      const fy = (ty - gy0 * MEADOW_STEP) / MEADOW_STEP;
+      const ix = Math.floor(fx);
+      const iy = Math.floor(fy);
+      const ax = fx - ix;
+      const ay = fy - iy;
+      for (let k = 0; k < 3; k++) {
+        const a = grid[(iy * gw + ix) * 3 + k];
+        const b = grid[(iy * gw + ix + 1) * 3 + k];
+        const c = grid[((iy + 1) * gw + ix) * 3 + k];
+        const d = grid[((iy + 1) * gw + ix + 1) * 3 + k];
+        w2[o + k] = byte((a * (1 - ax) + b * ax) * (1 - ay) + (c * (1 - ax) + d * ax) * ay);
+      }
+    }
+  }
+}
+
+/**
+ * Brings the weights up to date with the state, rewriting only the area around what changed since the last sync
+ * (the whole map for a first sync, a new season or a new size). Returns whether anything was written.
+ */
+export function syncGroundWeights(out: GroundWeights, s: GameState, season: Season): boolean {
+  const features = groundFeatures(s);
+  const prev = out.painted;
+  const fresh = !prev || prev.season !== season;
+  const rect = fresh ? { minX: 0, minY: 0, maxX: s.map.width, maxY: s.map.height } : dirtyRect(prev.features, features);
+  out.painted = { season, features };
+  if (!rect) return false;
+  updateGroundWeights(out, s, season, rect);
+  return true;
+}
+
+/** The weights at a world point (nearest texel), as 0..1 numbers; the meadow colour is sRGB 0..1. */
+export function weightsAt(
+  w: GroundWeights,
+  x: number,
+  y: number,
+): { dirt: number; forest: number; garden: number; shore: number; clay: number; meadow: [number, number, number] } {
+  const tx = Math.min(w.width - 1, Math.max(0, Math.floor(x * WEIGHT_PX)));
+  const ty = Math.min(w.height - 1, Math.max(0, Math.floor(y * WEIGHT_PX)));
+  const o = (ty * w.width + tx) * 4;
+  return {
+    dirt: w.w1[o] / 255,
+    forest: w.w1[o + 1] / 255,
+    garden: w.w1[o + 2] / 255,
+    shore: w.w1[o + 3] / 255,
+    clay: w.w2[o + 3] / 255,
+    meadow: [w.w2[o] / 255, w.w2[o + 1] / 255, w.w2[o + 2] / 255],
+  };
+}

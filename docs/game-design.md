@@ -96,7 +96,7 @@ The map is not tiled. Everything has a continuous position in world units (1 uni
 - **Water, clay and forest are shapes, not tiles.** The lake and clay pit are polygons; forest is simply where the trees stand and the forest floor is shaded by tree density.
 - **Levelling** is a soft pad under each building rather than edited cells.
 - **Walking** is still in straight lines. Open question: let paths speed up walking (a path graph with A*), and let paths carve slightly into the ground.
-- Any internal lattice (height samples, ground texture, ground-scatter cells) is only an acceleration or sampling structure and is never player-visible. Never add tile logic.
+- Any internal lattice (height samples, the ground weight map, ground-scatter cells) is only an acceleration or sampling structure and is never player-visible. Never add tile logic.
 
 The design and research notes are in `docs/freemap-plan.md`.
 
@@ -350,6 +350,8 @@ Each culture brings its own festival flavour. Mixed villages can host both versi
 ## Art direction
 
 **Recommendation: a "painted wooden toy" diorama.** The village looks like a hand-carved, hand-painted wooden toy set: low-poly 3D with flat colours, no realistic textures. Villagers are like painted wooden peg dolls, with their folk dress painted on in bands of colour and stitched-looking patterns. It fits the culture (carving and painted furniture are core Transylvanian crafts), it doesn't look AI-generated, and almost all of it can be built by code from rules.
+
+**The ground (built, placeholder).** The one realistic-textured element so far: the meadow, the packed earth of paths, gardens, shore and clay pit, and the forest floor are three tiling textures (`public/textures/`), blended in the ground shader by a low-resolution weight map built from the paths, trees, lake, clay pit and plots (`src/view/groundWeights.ts`, `src/view/groundMaterial.ts`), and tinted per season from `looks.ts` (autumn tones, whitened and smoothed under winter snow). The textures are generated placeholders, tinted to the season colours; expect to replace them. **Planned direction:** realistic textured terrain meshes with far more grass, built up from this step. The "no realistic textures" line above describes the buildings and people; the ground is moving away from it, and the art direction should be revisited when the terrain mesh lands.
 
 ### Options considered
 

@@ -151,7 +151,7 @@ describe('builders freeze what never moves', () => {
     expectFrozen(buildGrass(s, 'summer'));
     expectFrozen(buildTrees(s).group);
     expectFrozen(buildRocks(s));
-    expectFrozen(buildGroundMesh(s.map, new THREE.Texture()));
+    expectFrozen(buildGroundMesh(s.map, new THREE.MeshStandardMaterial()));
     const { hills, mountains } = buildSurroundings(s.map);
     expectFrozen(hills);
     expectFrozen(mountains);
