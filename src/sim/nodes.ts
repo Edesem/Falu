@@ -1,6 +1,6 @@
 import balance from './balance.json';
 import start from './start.json';
-import { calendarOf } from './calendar';
+import { calendarOf, YEAR_DAYS } from './calendar';
 import { storageCap } from './building';
 import type { GameMap } from './map';
 import { obbCircleOverlap, type Obb } from './geom';
@@ -167,7 +167,7 @@ export function gatherable(state: Pick<GameState, 'day'>, n: GameNode): boolean 
 
 /** Whether a tree was planted by the player and is still too young to cut. */
 export function isSapling(state: Pick<GameState, 'day'>, n: GameNode): boolean {
-  return n.kind === 'tree' && n.plantedOn !== undefined && state.day - n.plantedOn < balance.nodes.plant.cuttableYears * 4 * balance.daysPerSeason;
+  return n.kind === 'tree' && n.plantedOn !== undefined && state.day - n.plantedOn < balance.nodes.plant.cuttableYears * YEAR_DAYS;
 }
 
 /** Every bush fruits again: run at the start of summer. */
@@ -224,7 +224,7 @@ export function loadFrom(n: GameNode, want: number): number {
 /** What each tree gains per night: the full rate beside forest, young planted trees included, and `loneStumpFactor` times that alone. */
 export function regrowthPerDay(state: Pick<GameState, 'nodes' | 'day'>): (n: GameNode) => number {
   const T = N.tree;
-  const perDay = T.amount / (T.regrowYears * 4 * balance.daysPerSeason);
+  const perDay = T.amount / (T.regrowYears * YEAR_DAYS);
   // Mature trees, bucketed in squares of `spreadRadius` so a tree only looks at its own and the eight neighbouring squares.
   const r = T.spreadRadius;
   const cell = (v: number) => Math.floor(v / r);
@@ -284,7 +284,7 @@ export function plantProblem(state: GameState, x: number, y: number): string | n
 /** Whole seasons until a planted tree can be cut (0 for a tree that is not a sapling). */
 export function saplingSeasonsLeft(state: Pick<GameState, 'day'>, n: GameNode): number {
   if (!isSapling(state, n) || n.plantedOn === undefined) return 0;
-  return Math.ceil((n.plantedOn + N.plant.cuttableYears * 4 * balance.daysPerSeason - state.day) / balance.daysPerSeason);
+  return Math.ceil((n.plantedOn + N.plant.cuttableYears * YEAR_DAYS - state.day) / balance.daysPerSeason);
 }
 
 /** Plants one sapling at a point, for wood. Returns why not, or null. */

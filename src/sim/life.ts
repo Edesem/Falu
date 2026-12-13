@@ -1,6 +1,6 @@
 import balance from './balance.json';
 import families from './families.json';
-import { capitalise } from './calendar';
+import { capitalise, YEAR_DAYS } from './calendar';
 import { familyName, fullName, nameOfSex, sexOf } from './names';
 import { nextRandom } from './rng';
 import { joinFamilyTrade } from './jobs';
@@ -163,11 +163,10 @@ export function weddings(state: GameState): void {
   marryTogether(state, waiting);
   waiting = waiting.filter((m) => m.betrothedId !== undefined);
   // The rest wait for room in his house or for her to be free to leave, but not for ever.
-  const year = balance.daysPerSeason * 4;
   for (const man of waiting) {
     const woman = find(state, man.betrothedId)!;
     // Courtship starts in winter, one season before the first spring.
-    const springsWaited = Math.floor((state.day - (man.betrothedOnDay ?? state.day)) / year) + 1;
+    const springsWaited = Math.floor((state.day - (man.betrothedOnDay ?? state.day)) / YEAR_DAYS) + 1;
     if (springsWaited < L.engagementMaxSprings) continue;
     for (const p of [man, woman]) p.betrothedId = p.betrothedOnDay = undefined;
     addLog(state, `${fullName(state, woman)} and ${fullName(state, man)} broke off their engagement after waiting too long.`);

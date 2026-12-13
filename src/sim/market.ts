@@ -54,7 +54,7 @@ function festivalBonus(state: GameState): number {
 /** Sell-price multiplier for a good held in `stock`: 1 below `glutStart` of the storage cap, falling to `1 - glutDrop` at the cap. */
 function glutFactor(state: GameState, stock: number): number {
   const cap = storageCap(state);
-  if (cap <= 0) return 1;
+  if (cap <= 0 || M.glutStart >= 1) return 1;
   const over = (stock / cap - M.glutStart) / (1 - M.glutStart);
   return 1 - M.glutDrop * Math.min(1, Math.max(0, over));
 }

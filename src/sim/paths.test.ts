@@ -6,7 +6,7 @@ import { openMap } from './testing/openMap';
 const createInitialState = (...args: Parameters<typeof newGame>) => openMap(newGame(...args));
 import { addBuilding, markPlot, placementProblem, plotHousePose } from './building';
 import { isOpenGround } from './world';
-import { blockAt, distanceToPaths, drawPath, pathSamples, removePath } from './paths';
+import { blockAt, distanceToPath, distanceToPaths, drawPath, pathSamples, removePath } from './paths';
 
 const P = balance.paths;
 
@@ -247,6 +247,15 @@ describe('ground a path covers', () => {
     const { s: t, tx, ty } = streetRow();
     expect(distanceToPaths(t, tx + 2, ty + 0.5 + 0.3)).toBeCloseTo(0.3, 2);
     expect(distanceToPaths(t, tx + 8.5, ty + 0.5)).toBeCloseTo(4, 2);
+  });
+
+  it('answers the exact distance within a limit and Infinity only beyond it', () => {
+    const { s, tx, ty } = streetRow();
+    const path = s.map.paths[0];
+    expect(distanceToPath(path, tx + 2, ty + 0.5 + 0.3, 1)).toBeCloseTo(0.3, 2);
+    expect(distanceToPath(path, tx + 8.5, ty + 0.5, 4.5)).toBeCloseTo(4, 2);
+    expect(distanceToPath(path, tx + 8.5, ty + 0.5, 3)).toBe(Infinity); // farther than the limit: the exact figure is not wanted
+    expect(distanceToPath(path, tx + 100, ty + 100)).toBeGreaterThan(100);
   });
 });
 

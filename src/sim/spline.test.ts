@@ -1,5 +1,6 @@
 import {
   catmullRomCentripetal,
+  distanceToPolyline,
   nearestOnPolyline,
   polylineLength,
   rdp,
@@ -145,5 +146,18 @@ describe('samplePath', () => {
       expect(dist(a[i - 1], a[i])).toBeGreaterThan(0.4);
     }
     expect(nearestOnPolyline(dense, a[10]).dist).toBeLessThan(0.01);
+  });
+});
+
+describe('distanceToPolyline', () => {
+  const line: Pt[] = [[0, 0], [4, 0], [4, 3], [4, 3], [1, 7]];
+  it('agrees with nearestOnPolyline().dist, including past the ends and on a repeated vertex', () => {
+    for (const p of [[2, 1], [-3, 0], [6, 2], [4, 3], [0, 9], [2.5, 5]] as Pt[]) {
+      expect(distanceToPolyline(line, p)).toBeCloseTo(nearestOnPolyline(line, p).dist, 12);
+    }
+  });
+  it('treats a single point as a point and an empty line as 0, like nearestOnPolyline', () => {
+    expect(distanceToPolyline([[1, 1]], [4, 5])).toBeCloseTo(5);
+    expect(distanceToPolyline([], [4, 5])).toBe(0);
   });
 });
