@@ -44,16 +44,20 @@ function KeyProbe() {
 }
 
 describe('keyboard speed controls', () => {
-  it('space toggles pause, 1/2 set normal and fast', () => {
+  it('space toggles pause, Z/X/C set normal, fast and fastest', () => {
     const store = renderWith(<KeyProbe />);
     fireEvent.keyDown(window, { key: ' ' });
     expect(store.speed).toBe('normal');
     fireEvent.keyDown(window, { key: ' ' });
     expect(store.speed).toBe('paused');
-    fireEvent.keyDown(window, { key: '2' });
+    fireEvent.keyDown(window, { key: 'x' });
     expect(store.speed).toBe('fast');
-    fireEvent.keyDown(window, { key: '1' });
+    fireEvent.keyDown(window, { key: 'z' });
     expect(store.speed).toBe('normal');
+    fireEvent.keyDown(window, { key: 'C' });
+    expect(store.speed).toBe('fastest');
+    fireEvent.keyDown(window, { key: '3' });
+    expect(store.speed).toBe('fastest');
   });
 
   it('holding space toggles once, and shortcuts with Ctrl, Alt or Cmd are left alone', () => {
@@ -62,9 +66,9 @@ describe('keyboard speed controls', () => {
     fireEvent.keyDown(window, { key: ' ', repeat: true });
     fireEvent.keyDown(window, { key: ' ', repeat: true });
     expect(store.speed).toBe('normal');
-    fireEvent.keyDown(window, { key: '2', ctrlKey: true });
-    fireEvent.keyDown(window, { key: '2', metaKey: true });
-    fireEvent.keyDown(window, { key: '2', altKey: true });
+    fireEvent.keyDown(window, { key: 'x', ctrlKey: true });
+    fireEvent.keyDown(window, { key: 'x', metaKey: true });
+    fireEvent.keyDown(window, { key: 'x', altKey: true });
     expect(store.speed).toBe('normal');
   });
 });

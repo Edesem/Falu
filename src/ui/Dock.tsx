@@ -11,12 +11,12 @@ import { VillagePanel } from './VillagePanel';
 type PanelId = 'build' | 'jobs' | 'festival' | 'village' | 'families' | 'log';
 
 const PANELS: { id: PanelId; label: string; icon: string; key: string; render: () => ReactNode }[] = [
-  { id: 'build', label: 'Build', icon: '🔨', key: 'b', render: () => <BuildMenu /> },
-  { id: 'jobs', label: 'Jobs', icon: '⚒', key: 'j', render: () => <JobBoard /> },
-  { id: 'festival', label: 'Festival', icon: '🎻', key: 'f', render: () => <FestivalPanel /> },
-  { id: 'village', label: 'Village', icon: '⛪', key: 'v', render: () => <VillagePanel /> },
-  { id: 'families', label: 'Families', icon: '👪', key: 'h', render: () => <FamilyRoster /> },
-  { id: 'log', label: 'News', icon: '📜', key: 'l', render: () => <VillageLog /> },
+  { id: 'build', label: 'Build', icon: '🔨', key: '1', render: () => <BuildMenu /> },
+  { id: 'jobs', label: 'Jobs', icon: '⚒', key: '2', render: () => <JobBoard /> },
+  { id: 'festival', label: 'Festival', icon: '🎻', key: '3', render: () => <FestivalPanel /> },
+  { id: 'village', label: 'Village', icon: '⛪', key: '4', render: () => <VillagePanel /> },
+  { id: 'families', label: 'Families', icon: '👪', key: '5', render: () => <FamilyRoster /> },
+  { id: 'log', label: 'News', icon: '📜', key: '6', render: () => <VillageLog /> },
 ];
 
 /**
@@ -61,14 +61,14 @@ export function Dock() {
           <button
             key={p.id}
             aria-pressed={open === p.id}
-            title={`${p.label} (${p.key.toUpperCase()})`}
+            title={`${p.label} (${p.key})`}
             onClick={() => toggle(p.id)}
           >
             <span className="dock-icon" aria-hidden="true">
               {p.icon}
             </span>
             {p.label}
-            <kbd aria-hidden="true">{p.key.toUpperCase()}</kbd>
+            <kbd aria-hidden="true">{p.key}</kbd>
           </button>
         ))}
       </nav>
