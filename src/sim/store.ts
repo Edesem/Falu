@@ -3,7 +3,9 @@ import balance from './balance.json';
 import { applyCommand, type Command } from './commands';
 import { nightStartOf, stepWork, WORK_DAY } from './orders';
 import { deserialize, serialize } from './save';
-import { createInitialState, type GameState } from './state';
+import { calendarOf, SEASONS, type Season } from './calendar';
+import { createInitialState, RESOURCES, type GameState } from './state';
+import { advanceDay } from './tick';
 
 export interface KeyValueStorage {
   getItem(key: string): string | null;
@@ -11,7 +13,6 @@ export interface KeyValueStorage {
 }
 
 const SAVE_KEY = 'falu-save';
-import { advanceDay } from './tick';
 
 export type Speed = 'paused' | 'normal' | 'fast' | 'fastest';
 const SPEED_FACTOR: Record<Speed, number> = balance.speedFactors;
@@ -28,6 +29,12 @@ export const DUSK_REFUSAL = 'It is getting dark: everyone is heading home for th
 export function dayFractionAt(ms: number, start = balance.nightStartsAt): number {
   if (ms < DAYTIME_MS) return (ms / DAYTIME_MS) * start;
   return start + ((ms - DAYTIME_MS) / NIGHT_MS) * (1 - start);
+}
+
+/** The real milliseconds into a day at which the clock shows `fraction`: the inverse of `dayFractionAt`. */
+export function msAtDayFraction(fraction: number, start = balance.nightStartsAt): number {
+  if (fraction < start) return (fraction / start) * DAYTIME_MS;
+  return DAYTIME_MS + ((fraction - start) / (1 - start)) * NIGHT_MS;
 }
 
 const nightStartFor = nightStartOf;
@@ -127,6 +134,47 @@ export class GameStore {
     const result = applyCommand(this.state, cmd);
     this.changed();
     return result;
+  }
+
+  /** Dev tool: puts the clock at a point of the current day (0..1), without advancing the day. */
+  setDayFraction(fraction: number): void {
+    this.carryMs = msAtDayFraction(Math.min(0.999, Math.max(0, fraction)), this.nightStart);
+    stepWork(this.state, this.dayFraction, this.nightStart);
+    this.changed();
+  }
+
+  /** Dev tool: runs `n` whole days at once, with no season summary left open, and starts the next day at dawn. */
+  skipDays(n: number): void {
+    for (let i = 0; i < n; i++) {
+      advanceDay(this.state, this.sightTo);
+      this.sightTo = 0;
+      delete this.state.summary;
+    }
+    this.nightStart = nightStartFor(this.state);
+    this.carryMs = 0;
+    this.changed();
+  }
+
+  /** Dev tool: runs on to the first day of the next `season`; does nothing if it is already that season. */
+  skipToSeason(season: Season): void {
+    const DAYS = balance.daysPerSeason;
+    const from = calendarOf(this.state.day).season;
+    if (from === season) return;
+    const ahead = (SEASONS.indexOf(season) - SEASONS.indexOf(from) + SEASONS.length) % SEASONS.length;
+    const startOfThis = this.state.day - (calendarOf(this.state.day).dayOfSeason - 1);
+    this.skipDays(startOfThis + ahead * DAYS - this.state.day);
+  }
+
+  /** Dev tool: adds `amount` of every resource. */
+  grantResources(amount: number): void {
+    for (const r of RESOURCES) this.state.resources[r] += amount;
+    this.changed();
+  }
+
+  /** Dev tool: lifts the fog over the whole map. */
+  revealMap(): void {
+    this.state.explored.fill(1);
+    this.changed();
   }
 
   /** Feed real elapsed milliseconds; advances whole days as they accumulate. */

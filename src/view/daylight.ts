@@ -70,6 +70,17 @@ export function fractionAt(hour: number, season: Season): number {
   return f0 + ((f1 - f0) * (h - h0)) / (h1 - h0);
 }
 
+/** The fraction (0..1) of a game day at which the clock shows `hour`. Hours before 08:00 are the early morning of the next day. */
+export function fractionAtHour(hour: number, season: Season = 'spring'): number {
+  const pts = clockPoints(season);
+  const h = hour < DAY_START_HOUR ? hour + 24 : hour;
+  let i = 1;
+  while (i < pts.length - 1 && h > pts[i][1]) i++;
+  const [f0, h0] = pts[i - 1];
+  const [f1, h1] = pts[i];
+  return Math.min(1, Math.max(0, f0 + ((f1 - f0) * (h - h0)) / (h1 - h0)));
+}
+
 /** Time of day in [0, 1) (0 = midnight, 0.5 = noon) from the game day and how far through it the clock is. */
 export function timeOfDay(day: number, dayFraction: number): number {
   const t = day + clockHour(dayFraction, calendarOf(day).season) / 24;
