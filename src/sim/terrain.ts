@@ -282,7 +282,7 @@ export function hillHeightAt(hills: Hill[], x: number, y: number): number {
 }
 
 /**
- * The distinct hills of a map, from its seed alone (a stream of its own, so the lake, clay and forest stay where they were).
+ * The distinct hills of a map, from its seed alone (a random stream of its own, so the forest and outer hills are unchanged; the lake prefers low ground, so it may sit elsewhere).
  * Each keeps clear of the village clearing and its blend; their height is tied to their size so the flanks stay climbable.
  */
 export function generateHills(seed: number, W: number, H: number, clearing: Rect = M.clearing): Hill[] {
