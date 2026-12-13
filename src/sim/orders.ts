@@ -339,6 +339,12 @@ function nextNode(s: GameState, kind: NodeKind, x: number, y: number): GameNode 
   return best;
 }
 
+/** A day's practice at the task's skill, for any day they got some work done. */
+function practise(v: Villager, t: Extract<Task, { type: 'gather' }>): void {
+  const key = O.skill[t.kind] as keyof typeof JOB_SPECS;
+  v.skills[key] = Math.min(W.maxSkill, (v.skills[key] ?? 0) + W.skillPerSeason / balance.daysPerSeason);
+}
+
 function gather(s: GameState, v: Villager, t: Extract<Task, { type: 'gather' }>): void {
   let time = 1;
   let worked = false;
@@ -356,7 +362,11 @@ function gather(s: GameState, v: Villager, t: Extract<Task, { type: 'gather' }>)
       t.y = node.y;
       t.trip = 0;
     }
-    if (!hasRoomFor(s, t.kind)) return finish(s, v, 'finds the stores full');
+    if (!hasRoomFor(s, t.kind)) {
+      // Work already done today still counts, even though the stores filled before the day ended.
+      if (worked) practise(v, t);
+      return finish(s, v, 'finds the stores full');
+    }
     const load = loadFrom(node, O.gather[t.kind].carry);
     const { total } = tripTimes(s, v, t.kind, node.x, node.y, load);
     const need = (1 - t.trip) * total;
@@ -372,10 +382,7 @@ function gather(s: GameState, v: Villager, t: Extract<Task, { type: 'gather' }>)
       time = 0;
     }
   }
-  if (worked && v.task === t) {
-    const key = O.skill[t.kind] as keyof typeof JOB_SPECS;
-    v.skills[key] = Math.min(W.maxSkill, (v.skills[key] ?? 0) + W.skillPerSeason / balance.daysPerSeason);
-  }
+  if (worked && v.task === t) practise(v, t);
 }
 
 function build(s: GameState, v: Villager, t: Extract<Task, { type: 'build' }>): void {
@@ -415,5 +422,7 @@ export function dailyGathering(s: GameState): Partial<Resources> {
     const r = NODE_YIELD[t.kind];
     out[r] = (out[r] ?? 0) + load / total;
   }
+  // The stores only take so much: a forecast beyond their room would never come true.
+  for (const r of Object.keys(out) as (keyof Resources)[]) out[r] = Math.min(out[r] ?? 0, Math.max(0, storageCap(s) - s.resources[r]));
   return out;
 }

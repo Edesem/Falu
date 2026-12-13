@@ -775,3 +775,25 @@ describe('carrying capacity and gather pace', () => {
     expect(400 - tree.amount).toBeGreaterThan(0);
   });
 });
+
+describe('review fixes for carrying', () => {
+  it('forecasts no more than the stores have room for', () => {
+    const { s, who } = setup();
+    const tree = addNode(s, who, 'tree', 3, 4000);
+    order(s, who, tree.id);
+    s.resources.wood = 450;
+    expect(dailyGathering(s).wood ?? 0).toBeLessThanOrEqual(50 + 1e-9);
+    expect(dailyDelta(s).wood).toBeLessThanOrEqual(50 + 1e-9);
+  });
+
+  it('still practises the skill on the day the stores fill', () => {
+    const { s, who } = setup();
+    const tree = addNode(s, who, 'tree', 3, 4000);
+    const before = who.skills.woodcutter ?? 0;
+    order(s, who, tree.id);
+    s.resources.wood = 480; // fills mid-day
+    advanceDay(s);
+    expect(who.task).toBeUndefined();
+    expect(who.skills.woodcutter ?? 0).toBeGreaterThan(before);
+  });
+});
