@@ -73,3 +73,18 @@ describe('grass material', () => {
     expect(tufts.layers.isEnabled(0)).toBe(true);
   });
 });
+
+describe('grass under fog', () => {
+  it('draws only the tufts on explored ground', () => {
+    const group = buildGrass(createInitialState(1), 'spring');
+    const tufts = group.children[0] as THREE.InstancedMesh;
+    const all = tufts.count;
+    group.userData.applyFog(() => false);
+    expect(tufts.count).toBe(0);
+    group.userData.applyFog((x: number) => x < 50);
+    expect(tufts.count).toBeGreaterThan(0);
+    expect(tufts.count).toBeLessThan(all);
+    group.userData.applyFog(() => true);
+    expect(tufts.count).toBe(all);
+  });
+});

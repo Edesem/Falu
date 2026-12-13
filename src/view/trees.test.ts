@@ -112,3 +112,19 @@ describe('tree crowns', () => {
     for (const c of crowns) expect((c.material as THREE.MeshStandardMaterial).defines).toHaveProperty('FALU_RIM');
   });
 });
+
+describe('trees under fog', () => {
+  it('draws only the trees on explored ground', () => {
+    const forest = buildTrees(createInitialState(1));
+    const meshes = forest.group.children as THREE.InstancedMesh[];
+    const all = meshes.map((m) => m.count);
+    forest.recolor('summer');
+    forest.applyFog(() => false);
+    expect(meshes.map((m) => m.count)).toEqual([0, 0, 0]);
+    forest.applyFog((x) => x < 50);
+    expect(meshes[0].count).toBeGreaterThan(0);
+    expect(meshes[0].count).toBeLessThan(all[0]);
+    forest.applyFog(() => true);
+    expect(meshes.map((m) => m.count)).toEqual(all);
+  });
+});
