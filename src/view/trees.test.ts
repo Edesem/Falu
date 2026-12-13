@@ -128,3 +128,18 @@ describe('trees under fog', () => {
     expect(meshes.map((m) => m.count)).toEqual(all);
   });
 });
+
+describe('felling a tree in the forest', () => {
+  it('turns it into a stump at once, without waiting for the next day', () => {
+    const s = createInitialState(1);
+    const { group, update } = buildTrees(s);
+    const trunks = group.children[0] as THREE.InstancedMesh;
+    update(s);
+    const snapshot = () => Array.from(trunks.instanceMatrix.array);
+    const before = snapshot();
+    const tree = s.nodes.find((n) => n.kind === 'tree' && n.plantedOn === undefined && n.amount > 0)!;
+    tree.amount = 0; // felled mid-day: same day, same node count
+    update(s);
+    expect(snapshot()).not.toEqual(before);
+  });
+});

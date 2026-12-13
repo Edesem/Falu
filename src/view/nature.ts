@@ -206,12 +206,17 @@ export function buildTrees(s: GameState): {
   const stages = new Map<number, TreeStage | 'gone'>();
   let seenDay = -1;
   let seenCount = -1;
+  let seenStock = -1;
   const update = (state: GameState) => {
-    // Redrawn on a new day, or when nodes appear or vanish mid-day (a stump cleared by planting); a load of an earlier day starts afresh.
+    // Redrawn on a new day, when nodes appear or vanish mid-day (a stump cleared by planting), or when wood is cut
+    // mid-day (stock only falls within a day, so its total changes); a load of an earlier day starts afresh.
     if (state.day < seenDay) stages.clear();
-    if (state.day === seenDay && state.nodes.length === seenCount) return;
+    let stock = 0;
+    for (const n of state.nodes) if (n.kind === 'tree') stock += n.amount;
+    if (state.day === seenDay && state.nodes.length === seenCount && stock === seenStock) return;
     seenDay = state.day;
     seenCount = state.nodes.length;
+    seenStock = stock;
     let changed = false;
     for (const n of state.nodes) {
       if (n.kind !== 'tree' || n.plantedOn !== undefined) continue;
