@@ -103,7 +103,7 @@ describe('rimStrength', () => {
 
   it('is strongest at golden hour, when the sun is low and warm', () => {
     const noon = rimStrength('summer', daylight(0.5, 'summer'));
-    const evening = rimStrength('summer', daylight(18.6 / 24, 'summer'));
+    const evening = rimStrength('summer', daylight(18.0 / 24, 'summer'));
     expect(noon).toBeGreaterThan(0);
     expect(evening).toBeGreaterThan(noon);
   });

@@ -1,5 +1,6 @@
 import balance from './balance.json';
 import { applyCommand, type Command } from './commands';
+import { WORK_DAY } from './orders';
 import { deserialize, serialize } from './save';
 import { createInitialState, type GameState } from './state';
 
@@ -14,8 +15,22 @@ import { advanceDay } from './tick';
 export type Speed = 'paused' | 'normal' | 'fast' | 'fastest';
 const SPEED_FACTOR: Record<Speed, number> = balance.speedFactors;
 const MS_PER_DAY = balance.secondsPerDay * 1000;
+const NIGHT_MS = balance.nightSeconds * 1000;
+const DAYTIME_MS = MS_PER_DAY - NIGHT_MS;
+/** The refusal for orders given once the villagers have started home for the night. */
+export const DUSK_REFUSAL = 'It is getting dark: everyone is heading home for the night';
 
-/** Days are a minute long, so the game saves itself every new day, not only at each season. */
+/**
+ * The day fraction (0..1) at `ms` into a day. Daylight runs steadily up to `nightStartsAt`, then the night
+ * (the rest of the day) is fast-forwarded, taking only `nightSeconds` of real time.
+ */
+export function dayFractionAt(ms: number): number {
+  const start = balance.nightStartsAt;
+  if (ms < DAYTIME_MS) return (ms / DAYTIME_MS) * start;
+  return start + ((ms - DAYTIME_MS) / NIGHT_MS) * (1 - start);
+}
+
+/** Days are 13 minutes long, so the game saves itself every new day, not only at each season. */
 export function shouldAutosave(state: GameState, lastSavedDay: number): boolean {
   return state.day !== lastSavedDay;
 }
@@ -38,7 +53,7 @@ export class GameStore {
 
   /** How far through the current day the clock is (0..1), for animation. */
   get dayFraction(): number {
-    return this.carryMs / MS_PER_DAY;
+    return dayFractionAt(this.carryMs);
   }
 
   subscribe(fn: () => void): () => void {
@@ -89,6 +104,8 @@ export class GameStore {
 
   /** Applies a command; returns null on success or the reason it was refused. */
   dispatch(cmd: Command): string | null {
+    // Once the villagers start home at dark the player cannot move them until morning.
+    if ((cmd.type === 'orderVillager' || cmd.type === 'cancelOrder' || cmd.type === 'setJob') && this.dayFraction >= WORK_DAY.leaveWork) return DUSK_REFUSAL;
     const result = applyCommand(this.state, cmd);
     this.changed();
     return result;

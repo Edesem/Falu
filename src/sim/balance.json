@@ -1,6 +1,8 @@
 {
   "daysPerSeason": 30,
-  "secondsPerDay": 60,
+  "secondsPerDay": 780,
+  "nightSeconds": 20,
+  "nightStartsAt": 0.85,
   "speedFactors": {
     "paused": 0,
     "normal": 1,

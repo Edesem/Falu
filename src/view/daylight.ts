@@ -9,13 +9,8 @@ import { LOOKS } from './looks';
  */
 export const DAY_START_HOUR = 8;
 
-/** Sunrise and sunset hours per season, centred on noon. */
-const DAY_HOURS: Record<Season, [number, number]> = {
-  spring: [5.5, 18.5],
-  summer: [4.5, 19.5],
-  autumn: [6.5, 17.5],
-  winter: [7.5, 16.5],
-};
+/** Sunrise and sunset, centred on noon. The same in every season: seasons do not change how long the day is. */
+const DAY_HOURS: [number, number] = [5.5, 18.5];
 
 export interface Daylight {
   /** Strength of direct sunlight, 0 (none) to 1 (noon). */
@@ -42,10 +37,10 @@ export const EVENING_ENDS = 0.95;
 const EVENING_END_HOUR = 23;
 
 /** The game clock: [fraction of the game day, hour] points for a season, joined by straight lines. */
-function clockPoints(season: Season): [number, number][] {
+function clockPoints(_season: Season): [number, number][] {
   return [
     [0, DAY_START_HOUR],
-    [SUNSET_AT, DAY_HOURS[season][1]],
+    [SUNSET_AT, DAY_HOURS[1]],
     [EVENING_ENDS, EVENING_END_HOUR],
     [1, DAY_START_HOUR + 24],
   ];
@@ -85,8 +80,8 @@ function smoothstep(a: number, b: number, x: number): number {
 }
 
 /** Light for a time of day: sun height, night depth and the warm glow of dawn and dusk. */
-export function daylight(t: number, season: Season): Daylight {
-  const [rise, set] = DAY_HOURS[season];
+export function daylight(t: number, _season?: Season): Daylight {
+  const [rise, set] = DAY_HOURS;
   const len = set - rise;
   const h = (((t % 1) + 1) % 1) * 24;
   // Sun height: a half sine over the day, a negative half sine over the night.
