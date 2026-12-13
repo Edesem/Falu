@@ -1,0 +1,89 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { calendarOf } from '../sim/calendar';
+import { GameStore } from '../sim/store';
+import { createFullVillage } from '../sim/state';
+import { DevMenu, devMenuAvailable } from './DevMenu';
+import { GameProvider } from './useGame';
+
+afterEach(cleanup);
+
+function setup() {
+  const store = new GameStore(createFullVillage());
+  render(
+    <GameProvider store={store}>
+      <DevMenu available />
+    </GameProvider>,
+  );
+  return store;
+}
+const open = () => act(() => void fireEvent.keyDown(window, { key: '`' }));
+
+describe('DevMenu', () => {
+  it('is hidden until the backtick key opens it, and the key closes it again', () => {
+    setup();
+    expect(screen.queryByRole('dialog', { name: 'Dev menu' })).toBeNull();
+    open();
+    expect(screen.getByRole('dialog', { name: 'Dev menu' })).toBeTruthy();
+    open();
+    expect(screen.queryByRole('dialog', { name: 'Dev menu' })).toBeNull();
+  });
+
+  it('does nothing when dev tools are not available', () => {
+    render(
+      <GameProvider store={new GameStore(createFullVillage())}>
+        <DevMenu available={false} />
+      </GameProvider>,
+    );
+    open();
+    expect(screen.queryByRole('dialog', { name: 'Dev menu' })).toBeNull();
+  });
+
+  it('a season button jumps to that season', () => {
+    const store = setup();
+    open();
+    fireEvent.click(screen.getByRole('button', { name: 'Winter' }));
+    expect(calendarOf(store.state.day).season).toBe('winter');
+  });
+
+  it('a time-of-day button sets the clock', () => {
+    const store = setup();
+    open();
+    fireEvent.click(screen.getByRole('button', { name: 'Noon' }));
+    expect(store.dayFraction).toBeGreaterThan(0.3);
+    expect(store.dayFraction).toBeLessThan(0.6);
+  });
+
+  it('skip buttons advance the days', () => {
+    const store = setup();
+    open();
+    fireEvent.click(screen.getByRole('button', { name: '+1 day' }));
+    fireEvent.click(screen.getByRole('button', { name: '+7 days' }));
+    expect(store.state.day).toBe(8);
+  });
+
+  it('the resource button adds stock', () => {
+    const store = setup();
+    const before = store.state.resources.wood;
+    open();
+    fireEvent.click(screen.getByRole('button', { name: '+100 of everything' }));
+    expect(store.state.resources.wood).toBe(before + 100);
+  });
+
+  it('typing in a field does not toggle it', () => {
+    setup();
+    const input = document.createElement('input');
+    document.body.appendChild(input);
+    act(() => void fireEvent.keyDown(input, { key: '`' }));
+    expect(screen.queryByRole('dialog', { name: 'Dev menu' })).toBeNull();
+    input.remove();
+  });
+});
+
+describe('devMenuAvailable', () => {
+  it('is on in development and with ?dev, off otherwise', () => {
+    expect(devMenuAvailable(true, '')).toBe(true);
+    expect(devMenuAvailable(false, '?dev')).toBe(true);
+    expect(devMenuAvailable(false, '')).toBe(false);
+  });
+});

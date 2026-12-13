@@ -1,0 +1,105 @@
+import { useEffect, useState } from 'react';
+import { calendarOf, capitalise, SEASONS } from '../sim/calendar';
+import balance from '../sim/balance.json';
+import { exploredFraction } from '../sim/fog';
+import type { Speed } from '../sim/store';
+import { clockHour, fractionAtHour } from '../view/daylight';
+import { isGameKey } from './useKeyboardControls';
+import { useGame } from './useGame';
+
+/** Dev tools show in `npm run dev`, or in any build opened with `?dev` in the address. */
+export function devMenuAvailable(isDev: boolean, search: string): boolean {
+  return isDev || new URLSearchParams(search).has('dev');
+}
+
+const TIMES: { label: string; hour: number }[] = [
+  { label: 'Dawn', hour: 5.5 },
+  { label: 'Morning', hour: 8 },
+  { label: 'Noon', hour: 12 },
+  { label: 'Afternoon', hour: 16 },
+  { label: 'Sunset', hour: 18.5 },
+  { label: 'Evening', hour: 21 },
+  { label: 'Night', hour: 23 },
+];
+const SPEEDS: Speed[] = ['paused', 'normal', 'fast', 'fastest'];
+
+function formatHour(h: number): string {
+  const hh = Math.floor(h) % 24;
+  const mm = Math.floor((h % 1) * 60);
+  return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+}
+
+/** Developer panel, toggled with the backtick key: season, time of day, time skips, stock and fog. */
+export function DevMenu({ available = devMenuAvailable(import.meta.env.DEV, window.location.search) }: { available?: boolean }) {
+  const game = useGame();
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!available) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === '`' && isGameKey(e)) setOpen((o) => !o);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [available]);
+  if (!available || !open) return null;
+
+  const date = calendarOf(game.state.day);
+  const season = date.season;
+  const hour = clockHour(game.dayFraction, season);
+  return (
+    <aside className="dev-menu" role="dialog" aria-label="Dev menu">
+      <header>
+        <strong>Dev menu</strong>
+        <button className="small" aria-label="Close dev menu" onClick={() => setOpen(false)}>✕</button>
+      </header>
+      <p className="dev-readout">
+        Day {game.state.day} · Year {date.year}, {capitalise(season)} {date.dayOfSeason}/{balance.daysPerSeason} · {formatHour(hour)}
+      </p>
+
+      <h4>Season (runs ahead to its first day)</h4>
+      <div className="dev-row">
+        {SEASONS.map((s) => (
+          <button key={s} aria-pressed={s === season} onClick={() => game.skipToSeason(s)}>{capitalise(s)}</button>
+        ))}
+      </div>
+
+      <h4>Time of day</h4>
+      <div className="dev-row">
+        {TIMES.map((t) => (
+          <button key={t.label} onClick={() => game.setDayFraction(fractionAtHour(t.hour, season))}>{t.label}</button>
+        ))}
+      </div>
+      <input
+        type="range"
+        aria-label="Time of day"
+        min={0}
+        max={1}
+        step={0.005}
+        value={game.dayFraction}
+        onChange={(e) => game.setDayFraction(Number(e.target.value))}
+      />
+
+      <h4>Time skip</h4>
+      <div className="dev-row">
+        <button onClick={() => game.skipDays(1)}>+1 day</button>
+        <button onClick={() => game.skipDays(7)}>+7 days</button>
+        <button onClick={() => game.skipDays(balance.daysPerSeason)}>+1 season</button>
+        <button onClick={() => game.skipDays(balance.daysPerSeason * SEASONS.length)}>+1 year</button>
+      </div>
+
+      <h4>Speed</h4>
+      <div className="dev-row">
+        {SPEEDS.map((s) => (
+          <button key={s} aria-pressed={game.speed === s} onClick={() => game.setSpeed(s)}>{capitalise(s)}</button>
+        ))}
+      </div>
+
+      <h4>Cheats</h4>
+      <div className="dev-row">
+        <button onClick={() => game.grantResources(100)}>+100 of everything</button>
+        <button onClick={() => game.revealMap()}>Reveal map ({Math.round(exploredFraction(game.state) * 100)}%)</button>
+      </div>
+      <p className="dev-hint">Press ` to show or hide. Skipping runs the real daily simulation; going back is not possible.</p>
+    </aside>
+  );
+}

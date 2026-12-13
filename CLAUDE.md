@@ -22,6 +22,10 @@ There is no `npm run check` script, Prettier config or coverage gate in this rep
 
 Tests sit next to the code (`src/**/*.test.ts(x)`). The default Vitest environment is `node`; React component tests start with `// @vitest-environment jsdom`. Vitest globals are on.
 
+## Dev menu
+
+Press the backtick key (`` ` ``) in `npm run dev`, or in any build opened with `?dev`, for the dev menu (`src/ui/DevMenu.tsx`): jump to a season, set the time of day, skip days, change speed, add stock, reveal the map. The logic lives on `GameStore` (`skipDays`, `skipToSeason`, `setDayFraction`, `grantResources`, `revealMap`), so it is unit tested; add new dev tools there.
+
 ## Architecture
 
 Three layers with a one-way dependency: `view/` and `ui/` depend on `sim/`; `sim/` depends on nothing UI-related.
