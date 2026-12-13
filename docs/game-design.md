@@ -76,12 +76,13 @@ The day loop is where you make small, personal decisions about each villager. Th
 
 Every new game grows its own map from its seed, all from Perlin noise (`src/sim/terrain.ts`, numbers in `balance.json` under `map`):
 
-- **Forest cover** ranges from an open plain with a single copse to thick woods covering almost half the map. Woods grow where a noise field peaks and lean towards the map's edges. There is always enough forest for a woodcutter.
+- **The map is big, and most of it starts unknown.** Planned: about 100 × 75 world units, up from 36 × 26 today. Your village sits in a small clear patch; the rest is fogged until you explore it (see Exploring and fog of war). The terrain below is generated for the whole map from the start, fogged or not.
+- **Forest cover** ranges from an open plain with a single copse to thick woods covering almost half the map. Woods grow where a noise field peaks and lean towards the map's edges. There is always enough forest for a woodcutter near the village, and the woods can be dense enough to block the way to a far village (see Neighbouring villages).
 - **The lake** sits in a different place on every map, at its own size and with a ragged, noise-shaped shore, preferring low ground. A strip of meadow always runs along the shore, so there is room for a reed bed.
 - **The clay pit** also moves, grows and changes shape, always with room for a 2×2 pit.
 - **The land rises and falls.** Some maps are gentle, others hilly. The lake lies in a hollow with its shore at the water's level, and builders level the ground under each new building.
 - **The village itself** is laid out from the seed too (`src/sim/villagePlan.ts`, numbers in `start.json` under `plan`): it lies somewhere different on each map, its path is a gently curved line of three to five control points running roughly east–west or north–south (sometimes bending further), and the family's house and two to four empty plots sit along it on either side, facing the street. The first house also gets its own roof, porch and shutter colour, and the small per-house details (proportions, whitewash, yard) differ between games.
-- **The village clearing** (around the starting street and plots, wherever they lie) is always open, level meadow with no loose stones.
+- **The village clearing** (around the starting street and plots, wherever they lie) is always open, level meadow with no loose stones. On the bigger map the clear patch of fog around the village is a separate, wider circle (about 15 units, see Exploring and fog of war).
 - **Stones and berry bushes** gather in clumps where their own noise fields peak, and how many there are changes from map to map. Bushes always hold enough berries for the lean first year (see Open questions).
 - **The hills around the map** are generated too, higher on some maps than others, with woods thickest behind the map's forested edges.
 
@@ -125,6 +126,18 @@ Each node shows how much is left when you click it. Gathering by hand is slow, s
 - Villagers can also be ordered to **build** a placed construction site. (Carrying materials to a site is not built yet.)
 - **How a gathering day works:** the villager walks to the node, gathers a load, and carries it home; stores grow when the load arrives. **Age of Empires style carrying:** a villager holds **10** of anything (wood, stone, berries) and walks home as soon as their hands are full. Gathering takes **1 real second per unit at normal speed** (`orders.gather.*.secondsPerUnit`, sped up by skill, halved in winter), so a full load is about 10 seconds of work plus the walk. For now "home" is the villager's own house; later the drop-off should become a town centre or storehouse. At this pace a single gatherer can fill the 500-unit stores in a day, so costs and unlock thresholds need retuning. Far nodes mean longer walks and fewer loads a day. Children may only pick berries. Bushes bear nothing in winter, and winter gathering is slower. When a node is used up they move to the nearest node of the same kind within a short radius, then stand idle and return to the job they were taken from.
 - People still have skills (see Villagers and jobs): the son chops faster after a season of chopping, so who you send matters.
+
+### Exploring and fog of war
+
+*Planned, not built yet.* The map is about 100 × 75 units and starts almost entirely hidden, like Age of Empires. The point is the pleasure of finding out what is out there, never a threat: nothing in the fog can hurt you.
+
+- **The start:** everything is fogged except a clear radius of about 15 units around your village. Your own village is never fogged.
+- **What the fog hides:** the land itself, and also the *world*. You do not know how many villages exist, who you can trade with, or what kind they are, until you find them. There is no list of neighbours and no map marker for a village you have not found.
+- **Villagers reveal fog as they walk.** Anyone sent to gather from a far tree or stone uncovers the ground around the path, so ordinary work slowly opens the map.
+- **Scouting is an order.** A scout is simply a villager sent on an order to a point in the fog (the order system in `src/sim/orders.ts` already exists; scouting is a new order kind). They walk there, uncovering ground on the way, and then stand idle or return to their previous job, like any other order. Nothing new to manage: the cost is a person's time, and the trip takes real time because the map is big.
+- **Discovery is immediate.** When a scout reaches a village, it is discovered at once; the scout does not need to walk home to report. The chronicle records it ("Found Szentmárton, Year 2") and the village appears on the map.
+- **Explored ground stays explored.** Fog is a coarse explored/unexplored mask (about 2.5 units per cell, so a 100 × 75 map is about 40 × 30 cells), saved as packed bits. It is only a visibility layer: the map itself stays gridless and continuous, and the mask is an internal lattice like the others (see A free map, not a grid).
+- **No penalty for staying home.** A player who never explores simply never meets neighbours; this fits "Compete with neighbours or ignore them" (Open choice). Trade, helping and festival visitors from a village only start once it is found.
 
 ### The opening: one house, one family
 
@@ -243,7 +256,10 @@ Trade runs on trust, and trust runs on shared language, family ties and church. 
 - **Different culture = normal trade, not blocked.** Prices are a bit worse and deals take longer. Friendship built through helping each other closes the gap over time.
 - **Mixed villages are go-betweens.** They get fair prices with everyone, can host bilingual market days, and can broker deals between villages that don't trade well with each other.
 
-Neighbours are generated for each new map, weighted by region. Most of a Székelyföld map will be Hungarian, while Mezőség and Maros-Küküllő maps roll a real mix. So the smart choice changes from map to map: surrounded by Romanian villages, leaning Romanian pays off; surrounded by Hungarian ones, the opposite.
+Neighbours are generated for each new map, weighted by region. Most of a Székelyföld map will be Hungarian, while Mezőség and Maros-Küküllő maps roll a real mix. So the smart choice changes from map to map: surrounded by Romanian villages, leaning Romanian pays off; surrounded by Hungarian ones, the opposite. You only learn who your neighbours are by finding them (see Exploring and fog of war), so the mix is something you discover, not something you are told at the start.
+
+- **You can only trade with a village you have discovered.** Before that it does not exist for you.
+- **Distance is a real cost.** A neighbour is at least about 25 units away, so a trade trip is a real journey of villagers walking there and back, not a menu click. This is the "a trip to a far stone takes real time" idea (see Time) applied to trade, and it makes where you explore, and which neighbours you bother with, a real choice.
 
 ### Upsides and downsides
 
@@ -264,17 +280,20 @@ This is a real place with a painful history between these communities, so the sy
 
 ## Neighbouring villages
 
-Each map has 3–6 computer-run neighbouring villages on a small region map. You can trade, help, compete or mostly ignore them. There is never war.
+*Planned, not built yet (see the prototype roadmap).* Each map has 3–6 computer-run neighbouring villages, scattered over the big map. They are real places in the world that you find and can visit, not entries in a menu. You can trade, help, compete or mostly ignore them. There is never war.
 
 **How neighbours are made**
 
-- Generated for each new map from your region: a culture mix, a specialty and a personality.
+- Generated for each new map from your region: a culture mix (weighted by region), a specialty and a personality.
 - Examples: a proud wine village on the Küküllő slopes; a busy grain village on the plain; a Székely timber village up the valley that always has spare wood.
+- **Placement:** at least about 25 units from the player village, so reaching one takes a real trip. A reachability check keeps each one findable and walkable: a village is never placed behind the lake or in dense forest that villagers cannot cross, and placement is retried until the check passes.
+- **Hidden until found.** Neighbours are abstract until discovered: just a culture, specialty, personality and a position, with no scene and no map marker. You do not know how many there are or what they are like (see Exploring and fog of war). A scout or any villager reaching one discovers it at once.
+- **A small real scene once found.** A discovered village gets a small scene in its culture's style, built from the same procedural parts as yours: a handful of houses and a church. The player can walk villagers there and look around. It does not need to be a full simulated village; it is there to make the neighbour feel like a place.
 - Neighbours grow, have good and bad years, and remember how you treated them.
 
 **Ways to deal with them**
 
-- **Trade:** swap goods directly. Prices depend on culture, friendship and what each side has too much of.
+- **Trade:** swap goods directly, once you have discovered the village. Prices depend on culture, friendship and what each side has too much of, and the trip there has a cost in time because of the distance.
 - **Market days (*vásár*):** regular regional fairs where every village sells. Prices rise and fall with who brings what.
 - **Help each other:** build a shared bridge or road, or send helpers to a neighbour's big build. Friendship grows and trade improves.
 - **Friendly competitions** at regional festivals: best wine, best bread, best embroidery, best dance group. Winning brings fame, visitors and new families.
@@ -385,6 +404,10 @@ These are 19th–20th century descriptions and vary by village. Treat this as a 
 - **Languages:** should villager names and festival words appear in Hungarian and Romanian, with an English interface?
 - **Checking:** who reviews the cultural content? Ideally someone from each community, plus museum and folklore sources.
 - **Campaign shape:** one long legacy village, short scenarios, or both?
+- **Hidden-village placement:** how do we guarantee every neighbour is reachable (not behind the lake or dense forest) without making the map feel arranged? Retry placement from the seed and test reachability on many seeds.
+- **Targeting scout points:** how does the player pick a point in the fog to send a scout to? Clicking the ground is the first answer; a minimap may be a later phase.
+- **Walking speed against the day:** on a 100 × 75 map, a trip of 25+ units must be a real journey without eating the 13-minute day. Villager walking speed needs tuning (see Time), and trade trips may need to span days.
+- **Scene size for found villages:** how much of a neighbour's scene (houses, church, people) should be drawn, and does it need to be rebuilt each visit or can it be cached?
 
 ### First prototype (small and playable)
 
@@ -414,5 +437,15 @@ Phase 2: make it feel like Falu
 Phase 3: the wider world
 
 - [ ] A second culture's costumes and houses
-- [ ] Two generated neighbours, trade and market day
+- [ ] Two generated neighbours, trade and market day (this grows into the exploration phases below)
 - [ ] Population mix and the identity screen
+
+Phase 4: a bigger map, fog and visitable villages (planned)
+
+1. [ ] **A bigger map plus a spatial index.** About 100 × 75 units (up from 36 × 26), with a spatial index so queries on trees, stones, bushes and buildings stay fast.
+2. [ ] **Camera-following shadows and a chunked view.** Shadows follow the camera and only nearby chunks are drawn, so the big map runs well.
+3. [ ] **Fog of war.** A coarse explored mask (about 2.5 units per cell) saved as packed bits; a clear radius of about 15 units around the village; villagers reveal fog as they walk.
+4. [ ] **Hidden villages and the scout order.** 3–6 villages per map, each with culture, specialty and personality, at least about 25 units away with a reachability check; discovered immediately when a villager or scout reaches them.
+5. [ ] **Visiting villages and distance-based trade.** A small real scene (a handful of houses and a church in the culture's style) per found village, and trade only with discovered villages, with the trip's cost set by distance.
+
+Open risks for Phase 4: hidden-village placement reachability; a UI for targeting scout points (a minimap may be a later phase); and tuning villager walking speed against the 13-minute day.
