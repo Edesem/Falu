@@ -518,6 +518,18 @@
       "count": 8,
       "amount": 400
     },
+    "sheep": {
+      "count": [
+        10,
+        16
+      ],
+      "amount": [
+        10,
+        30
+      ],
+      "clearance": 0.1,
+      "spacing": 0.2
+    },
     "clumpRadius": 3,
     "jitter": 0.35,
     "obstacleMargin": 0.5,
@@ -563,13 +575,18 @@
       "outcrop": {
         "secondsPerUnit": 1,
         "carry": 10
+      },
+      "sheep": {
+        "secondsPerUnit": 1.5,
+        "carry": 10
       }
     },
     "skill": {
       "tree": "woodcutter",
       "stone": "clayDigger",
       "bush": "farmer",
-      "outcrop": "clayDigger"
+      "outcrop": "clayDigger",
+      "sheep": "farmer"
     }
   },
   "unlocks": [
@@ -614,7 +631,8 @@
       "tree": 0.3,
       "stone": 0.35,
       "bush": 0.3,
-      "outcrop": 0.9
+      "outcrop": 0.9,
+      "sheep": 0.3
     },
     "reach": {
       "forest": 1.5,

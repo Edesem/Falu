@@ -3,8 +3,9 @@ import { gatherable, type GameNode } from '../sim/nodes';
 import type { GameState } from '../sim/state';
 
 /** What a fresh node of this kind holds. A stone's size is told from what is left: more than a small stone's worth means a boulder. */
-export function nodeFullAmount(n: Pick<GameNode, 'kind' | 'amount'>): number {
+export function nodeFullAmount(n: Pick<GameNode, 'kind' | 'amount' | 'full'>): number {
   const N = balance.nodes;
+  if (n.kind === 'sheep') return n.full ?? n.amount;
   if (n.kind === 'stone') return n.amount > N.stone.small ? N.stone.boulder : N.stone.small;
   return N[n.kind].amount;
 }

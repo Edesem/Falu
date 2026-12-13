@@ -1,0 +1,35 @@
+import { isClick } from './cameraPan';
+
+/**
+ * A left press on a sheep that may turn into a drag. Pure bookkeeping, so the view can reset it from every way a press
+ * ends (release, pointercancel, window blur) and the camera is never left disabled.
+ */
+export class SheepDrag {
+  id = -1;
+  active = false;
+  private start = { x: 0, y: 0 };
+  private moving = false;
+
+  begin(id: number, x: number, y: number) {
+    this.id = id;
+    this.active = true;
+    this.moving = false;
+    this.start = { x, y };
+  }
+
+  /** Whether the sheep should follow the pointer now: only once the press has travelled past a click's slop. */
+  move(x: number, y: number): boolean {
+    if (!this.active) return false;
+    if (!this.moving && isClick(this.start, { x, y })) return false;
+    this.moving = true;
+    return true;
+  }
+
+  /** Ends the press (however it ended) and says whether it had been a drag, which must not also count as a click. */
+  end(): { wasActive: boolean; dragged: boolean } {
+    const out = { wasActive: this.active, dragged: this.active && this.moving };
+    this.active = false;
+    this.moving = false;
+    return out;
+  }
+}

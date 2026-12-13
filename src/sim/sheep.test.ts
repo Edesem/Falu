@@ -1,0 +1,96 @@
+import { applyCommand } from './commands';
+import { gatherable, takeFromNode } from './nodes';
+import { createFullVillage, type GameState } from './state';
+import { isOpenGround } from './world';
+import { isExplored } from './fog';
+import { homePoint } from './orders';
+import balance from './balance.json';
+
+const sheepOf = (s: GameState) => s.nodes.filter((n) => n.kind === 'sheep');
+
+describe('sheep placement', () => {
+  const s = createFullVillage(1);
+  const flock = sheepOf(s);
+
+  it('scatters a flock on open meadow, the same for the same seed', () => {
+    expect(flock.length).toBeGreaterThanOrEqual(balance.nodes.sheep.count[0]);
+    expect(flock.length).toBeLessThanOrEqual(balance.nodes.sheep.count[1]);
+    expect(sheepOf(createFullVillage(1))).toEqual(flock);
+    expect(sheepOf(createFullVillage(2))).not.toEqual(flock);
+    for (const n of flock) expect(isOpenGround({ ...s, nodes: s.nodes.filter((o) => o.kind === 'tree') }, n.x, n.y)).toBe(true);
+  });
+
+  it('gives each sheep 10 to 30 food', () => {
+    for (const n of flock) {
+      expect(n.amount).toBeGreaterThanOrEqual(10);
+      expect(n.amount).toBeLessThanOrEqual(30);
+      expect(Number.isInteger(n.amount)).toBe(true);
+    }
+    expect(new Set(flock.map((n) => n.amount)).size).toBeGreaterThan(1);
+  });
+});
+
+describe('killing sheep', () => {
+  it('is possible all year round, and a used-up sheep is gone', () => {
+    const s = createFullVillage(1);
+    const sheep = sheepOf(s)[0];
+    s.day = 3 * balance.daysPerSeason; // winter
+    expect(gatherable(s, sheep)).toBe(true);
+    const got = takeFromNode(s, sheep.id, 1000);
+    expect(got).toBeGreaterThanOrEqual(10);
+    expect(s.nodes.some((n) => n.id === sheep.id)).toBe(false);
+  });
+
+  it('can be ordered by an adult villager and yields food', () => {
+    const s = createFullVillage(1);
+    const sheep = sheepOf(s)[0];
+    const who = s.villagers.find((v) => v.age >= 20)!;
+    expect(applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'node', id: sheep.id, dayFraction: 0 } })).toBeNull();
+    expect(who.task).toMatchObject({ type: 'gather', kind: 'sheep', nodeId: sheep.id });
+    const child = s.villagers.find((v) => v.age < 12);
+    if (child) expect(applyCommand(s, { type: 'orderVillager', villagerId: child.id, target: { type: 'node', id: sheep.id } })).not.toBeNull();
+  });
+});
+
+describe('moving sheep', () => {
+  it('drags a sheep to open ground and lets a gatherer follow it', () => {
+    const s = createFullVillage(1);
+    const sheep = sheepOf(s)[0];
+    const who = s.villagers.find((v) => v.age >= 20)!;
+    applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'node', id: sheep.id, dayFraction: 0 } });
+    const [hx, hy] = homePoint(s, who);
+    const spot: [number, number] = [hx + 6, hy + 6];
+    const free = isOpenGround(s, spot[0], spot[1]) && isExplored(s, spot[0], spot[1]);
+    const err = applyCommand(s, { type: 'moveSheep', id: sheep.id, x: spot[0], y: spot[1] });
+    if (free) {
+      expect(err).toBeNull();
+      expect([sheep.x, sheep.y]).toEqual(spot);
+      expect(who.task).toMatchObject({ x: spot[0], y: spot[1] });
+    } else expect(err).not.toBeNull();
+  });
+
+  it('refuses the pond, buildings, other kinds of node and unknown ids', () => {
+    const s = createFullVillage(1);
+    const sheep = sheepOf(s)[0];
+    const before = [sheep.x, sheep.y];
+    const pond = s.map.regions.find((r) => r.kind === 'pond')!;
+    const [px, py] = pond.points[0];
+    expect(applyCommand(s, { type: 'moveSheep', id: sheep.id, x: px, y: py })).not.toBeNull();
+    const b = s.buildings[0];
+    expect(applyCommand(s, { type: 'moveSheep', id: sheep.id, x: b.x, y: b.y })).not.toBeNull();
+    expect(applyCommand(s, { type: 'moveSheep', id: sheep.id, x: -5, y: 2 })).not.toBeNull();
+    expect([sheep.x, sheep.y]).toEqual(before);
+    const tree = s.nodes.find((n) => n.kind === 'tree')!;
+    expect(applyCommand(s, { type: 'moveSheep', id: tree.id, x: 10, y: 10 })).not.toBeNull();
+    expect(applyCommand(s, { type: 'moveSheep', id: 99999, x: 10, y: 10 })).not.toBeNull();
+  });
+});
+
+describe('moving sheep under the fog', () => {
+  it('refuses a spot on unexplored land', () => {
+    const s = createFullVillage(1);
+    const sheep = sheepOf(s)[0];
+    s.explored.fill(0);
+    expect(applyCommand(s, { type: 'moveSheep', id: sheep.id, x: 10, y: 10 })).toMatch(/unexplored/);
+  });
+});

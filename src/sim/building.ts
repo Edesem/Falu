@@ -145,7 +145,7 @@ function siteProblem(state: GameState, o: Obb, rule: PlacementRule | 'plot-site'
   for (const n of state.nodes) {
     const r = PL.nodeRadius[n.kind];
     if (n.x < box.minX - r || n.x > box.maxX + r || n.y < box.minY - r || n.y > box.maxY + r) continue;
-    if (blocks(n) && obbCircleOverlap(o, [n.x, n.y], r)) return n.kind === 'tree' ? 'A tree is in the way' : n.kind === 'bush' ? 'A bush is in the way' : 'A stone is in the way';
+    if (blocks(n) && obbCircleOverlap(o, [n.x, n.y], r)) return n.kind === 'tree' ? 'A tree is in the way' : n.kind === 'bush' ? 'A bush is in the way' : n.kind === 'sheep' ? 'A sheep is in the way' : 'A stone is in the way';
   }
   return null;
 }

@@ -99,7 +99,7 @@ export function fmtCost(cost: Partial<Record<Resource, number>>): string {
     .join(', ');
 }
 
-export const NODE_LABELS: Record<NodeKind, string> = { tree: 'Tree', stone: 'Stone', bush: 'Berry bush', outcrop: 'Rock outcrop' };
+export const NODE_LABELS: Record<NodeKind, string> = { tree: 'Tree', stone: 'Stone', bush: 'Berry bush', outcrop: 'Rock outcrop', sheep: 'Sheep' };
 
 /** What a node's amount is counted in. */
-export const NODE_YIELD_LABELS: Record<NodeKind, string> = { tree: 'wood', stone: 'stone', bush: 'food', outcrop: 'stone' };
+export const NODE_YIELD_LABELS: Record<NodeKind, string> = { tree: 'wood', stone: 'stone', bush: 'food', outcrop: 'stone', sheep: 'food' };
