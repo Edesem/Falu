@@ -26,7 +26,7 @@ import {
   type Plot,
 } from './map';
 import { isSapling, isStump, type GameNode } from './nodes';
-import { endTask } from './orders';
+import { endOrdersInside, endTask } from './orders';
 import { pathSamples } from './paths';
 import { nearestOnPolyline, type NearestOnPolyline, type Pt } from './spline';
 import { terrainHeight } from './terrain';
@@ -442,7 +442,8 @@ export function placeBuilding(
   const cost = effectiveBuildingCost(state, kind, house);
   if (!canAfford(state, cost)) return 'Not enough materials';
   for (const r of RESOURCES) state.resources[r] -= cost[r] ?? 0;
-  addBuilding(state, kind, pose, { house, paid: cost });
+  const b = addBuilding(state, kind, pose, { house, paid: cost });
+  endOrdersInside(state, b);
   return null;
 }
 

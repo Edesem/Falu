@@ -555,6 +555,8 @@
   "orders": {
     "walkUnitsPerDay": 1200,
     "dailyTripMax": 0.007,
+    "scatterRadius": 2.6,
+    "scatterTries": 12,
     "bankGap": 0.3,
     "searchRadius": 12,
     "winterSpeed": 0.5,

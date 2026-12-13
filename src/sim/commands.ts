@@ -1,6 +1,7 @@
 import { cancelSite, markPlot, placeBuilding, removePlot } from './building';
 import { claimIdentity } from './cultures';
-import { endTask, orderVillager, type OrderTarget } from './orders';
+import { dayFractionOf, endTask, orderVillager, type OrderTarget } from './orders';
+import { villagerPosition } from './positions';
 import { answerSettlers, chooseNewcomers } from './festival';
 import { trade, type Good } from './market';
 import { canWork, hasRoomFor, isInFamilyTrade, joinFamilyTrade } from './jobs';
@@ -66,16 +67,20 @@ export function applyCommand(state: GameState, cmd: Command): string | null {
       if (!v) return 'No such villager';
       if (cmd.job !== 'idle' && !canWork(v)) return 'Too young to work';
       if (v.job !== cmd.job && !hasRoomFor(state, cmd.job)) return 'No free places for this job — build more';
-      endTask(state, v, cmd.dayFraction); // choosing a job by hand replaces any order
+      endTask(state, v, dayFractionOf(cmd.dayFraction), { restoreJob: false }); // choosing a job by hand replaces any order
       v.job = cmd.job;
       return null;
     }
-    case 'orderVillager':
-      return orderVillager(state, cmd.villagerId, cmd.target);
+    case 'orderVillager': {
+      // The walk starts where the villager is drawn, worked out here (the sim knows their job route) rather than taken from the client.
+      const v = state.villagers.find((x) => x.id === cmd.villagerId);
+      if (!v) return 'No such villager';
+      return orderVillager(state, v.id, cmd.target, villagerPosition(state, v, dayFractionOf(cmd.target.dayFraction), true));
+    }
     case 'cancelOrder': {
       const v = state.villagers.find((x) => x.id === cmd.villagerId);
       if (!v) return 'No such villager';
-      endTask(state, v, cmd.dayFraction);
+      endTask(state, v, dayFractionOf(cmd.dayFraction));
       return null;
     }
     case 'drawPath':
@@ -128,7 +133,7 @@ function resolveDecision(state: GameState, id: number, accept: boolean, dayFract
   state.decisions = state.decisions.filter((x) => x !== d);
   const v = state.villagers.find((x) => x.id === d.villagerId);
   if (!v) return null;
-  endTask(state, v, dayFraction); // a job chosen for them replaces any order
+  endTask(state, v, dayFractionOf(dayFraction), { restoreJob: false }); // a job chosen for them replaces any order
   if (accept) {
     v.job = hasRoomFor(state, d.wish) ? d.wish : 'idle';
     addLog(state, `${fullName(state, v)} sets out to become a ${d.wish.replace(/([A-Z])/g, ' $1').toLowerCase()}.`);
