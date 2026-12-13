@@ -93,7 +93,7 @@ Build menu: "Street" becomes "Path" (drag to draw), "House plot" click beside a 
 - **A3 regions** `src/sim/regions.ts`: blobPolygon, maskToPolygons, Chaikin.
 - **A4 path splat** `src/view/pathSplat.ts`: splatPaths, coverage.
 - **A5 ribbon** `src/view/pathRibbon.ts`: ribbonGeometry.
-- **A6 drag input** `src/view/pathInput.ts`: leash smoothing, snapEnds, Shift mode, truncateAt.
+- **A6 drag input** `src/view/pathInput.ts`: leash smoothing, snapEnds, Shift mode.
 
 ### Phase B: switch sim and view (serial)
 - **B1** float nodes (+ save v6, node +0.5).
