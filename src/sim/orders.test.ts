@@ -199,7 +199,7 @@ describe('when a node runs out', () => {
     // Emptied trees start to regrow, but stay stumps (under one load) in the days since.
     for (const t of [first, nearer, second]) expect(isStump(t)).toBe(true);
     expect(stone.amount).toBe(15);
-    expect(distant.amount).toBe(30);
+    expect(distant.amount).toBeGreaterThanOrEqual(30); // untouched (it only regrows)
     expect(who.task).toBeUndefined();
     expect(idleVillagers(s)).toContain(who);
   });

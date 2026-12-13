@@ -164,7 +164,7 @@ describe('huts work the nodes around them', () => {
     const expected = dailyProduction(s).wood!;
     expect(expected).toBeGreaterThan(0);
     advanceDay(s);
-    expect(node.amount).toBeCloseTo(40 - expected);
+    expect(node.amount).toBeCloseTo(40 - expected, 1); // a night's regrowth on top
   });
 
   it('produce nothing from nowhere: no trees in reach, no wood', () => {

@@ -167,7 +167,8 @@ describe('construction', () => {
 
   it('build a house from start to finish', () => {
     const s = rich();
-    applyCommand(s, { type: 'drawPath', points: [[26.5, 13.5], [27.5, 13.5]] });
+    s.nodes = s.nodes.filter((n) => Math.hypot(n.x - 27, n.y - 13.5) > 3); // the test lays its own path here, whatever the map put there
+    expect(applyCommand(s, { type: 'drawPath', points: [[26.5, 13.5], [27.5, 13.5]] })).toBeNull();
     expect(applyCommand(s, { type: 'markPlot', x: 27, y: 12.6 })).toBeNull();
     const pose = plotHousePose(s.plots[s.plots.length - 1], 'house');
     expect(applyCommand(s, { type: 'placeBuilding', kind: 'house', x: pose.x, y: pose.y, rot: pose.rot })).toBeNull();

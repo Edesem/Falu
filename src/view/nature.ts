@@ -79,21 +79,17 @@ export function buildTrees(s: GameState): {
   for (const node of s.nodes) {
     // Planted trees are drawn by the view's own small models, which grow with their age.
     if (node.kind !== 'tree' || node.plantedOn !== undefined) continue;
-    const n = 2 + (hash2(node.x, node.y, 1) < 0.5 ? 1 : 0);
-    for (let k = 0; k < n; k++) {
-      const x = node.x + (rnd() - 0.5) * 0.7;
-      const z = node.y + (rnd() - 0.5) * 0.7;
-      spots.push({
-        x,
-        y: terrainHeight(s.map, x, z),
-        z,
-        scale: 0.75 + rnd() * 0.55,
-        rot: rnd() * 6.28,
-        tint: rnd(),
-        conifer: rnd() < 0.72,
-        nodeId: node.id,
-      });
-    }
+    // One node is one tree: cutting it leaves one stump.
+    spots.push({
+      x: node.x,
+      y: terrainHeight(s.map, node.x, node.y),
+      z: node.y,
+      scale: 0.95 + rnd() * 0.45,
+      rot: rnd() * 6.28,
+      tint: rnd(),
+      conifer: rnd() < 0.72,
+      nodeId: node.id,
+    });
   }
   const density = forestDensity(
     s.nodes.filter((n) => n.kind === 'tree'),
