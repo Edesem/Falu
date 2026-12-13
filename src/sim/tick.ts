@@ -43,9 +43,10 @@ export function dailyDelta(state: GameState): Resources {
   return delta;
 }
 
-export function advanceDay(state: GameState): void {
-  // The ground villagers walk past today, followed from the state the day began in, before the day's work and orders change it.
-  revealWalkedDay(state);
+/** Ends the day. `sightFrom` is how much of it the store already followed with `revealWalkedDay` (none for a day nobody watched). */
+export function advanceDay(state: GameState, sightFrom = 0): void {
+  // The ground villagers walk past for the rest of today, before the night's changes (new day, finished orders) move them.
+  revealWalkedDay(state, sightFrom);
   // Forests regrow overnight, before the day's cutting.
   regrowForests(state);
   const produced = dailyProduction(state, true);

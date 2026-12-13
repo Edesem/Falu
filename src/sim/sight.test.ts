@@ -1,6 +1,6 @@
 import balance from './balance.json';
 import { applyCommand } from './commands';
-import { homePoint } from './orders';
+import { homePoint, WORK_DAY } from './orders';
 import { createFullVillage, createInitialState } from './state';
 import { isExplored } from './fog';
 import { advanceDay } from './tick';
@@ -63,5 +63,46 @@ describe('sight from the day\'s walking', () => {
     expect(isExplored(s, node.x, node.y)).toBe(false);
     revealWalkedDay(s, 0, 1);
     expect(isExplored(s, node.x, node.y)).toBe(true);
+  });
+});
+
+describe('a gatherer\'s evening (#259)', () => {
+  it('opens the ground on the walk home after work, which the live work no longer follows', () => {
+    const s = createFullVillage(1);
+    const v = s.villagers.find((x) => x.age >= 20)!;
+    const [hx, hy] = homePoint(s, v);
+    const dusk = { x: Math.min(s.map.width - 1, hx + 40), y: hy };
+    v.task = { type: 'gather', nodeId: -1, kind: 'tree', x: dusk.x, y: dusk.y, leg: 'out', legT: 0, previousJob: 'idle', dusk };
+    s.explored.fill(0);
+    revealWalkedDay(s, WORK_DAY.leaveWork, 1);
+    for (let i = 0; i <= 100; i++) {
+      const [x, y] = villagerPosition(s, v, WORK_DAY.leaveWork + ((1 - WORK_DAY.leaveWork) * i) / 100, true);
+      expect(isExplored(s, x, y)).toBe(true);
+    }
+  });
+
+  it('leaves the working day to the live work', () => {
+    const s = createFullVillage(1);
+    const v = s.villagers.find((x) => x.age >= 20)!;
+    for (const o of s.villagers) if (o !== v) o.task = undefined;
+    const [hx, hy] = homePoint(s, v);
+    const far = { x: Math.min(s.map.width - 1, hx + 40), y: hy };
+    v.task = { type: 'gather', nodeId: -1, kind: 'tree', x: far.x, y: far.y, leg: 'work', legT: 0, previousJob: 'idle' };
+    s.explored.fill(0);
+    revealWalkedDay(s, 0.2, 0.5);
+    expect(isExplored(s, far.x, far.y)).toBe(false);
+  });
+});
+
+describe('an order given mid-day (#261)', () => {
+  it('is not replayed from dawn: before the order they are where it found them', () => {
+    const s = createFullVillage(1);
+    const v = s.villagers.find((x) => x.age >= 20)!;
+    const [hx, hy] = homePoint(s, v);
+    expect(applyCommand(s, { type: 'orderVillager', villagerId: v.id, target: { type: 'point', x: Math.min(s.map.width - 1, hx + 40), y: hy, dayFraction: 0.6 } })).toBeNull();
+    const t = v.task!;
+    expect(t.type).toBe('go');
+    const start = t.type === 'go' ? [t.fromX, t.fromY] : [];
+    for (const f of [0, 0.2, 0.4, 0.59]) expect(villagerPosition(s, v, f, true)).toEqual(start);
   });
 });
