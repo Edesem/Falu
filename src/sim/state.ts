@@ -121,6 +121,8 @@ export type Task =
       legT: number;
       /** Where the walk out starts when that is not their door: where they were when ordered, or the node they have just left. */
       from?: { x: number; y: number };
+      /** Ordered before the working day began: they set out at once rather than at the usual hour. Cleared at dawn. */
+      early?: boolean;
       /** Where they were when the working day ended, from where the view walks them home for the night. Cleared at dawn. */
       dusk?: { x: number; y: number };
       /** Set when they are carrying their last load home: why they stop once it is delivered. */

@@ -189,6 +189,8 @@ export function orderVillager(s: GameState, villagerId: number, target: OrderTar
     if (ageGroupOf(v) === 'child') return "Children can't build";
     v.task = { type: 'build', buildingId: b.id, previousJob };
   }
+  // Ordered before the working day starts: they set out now, like a move order, not after a wait for the usual hour.
+  if (v.task.type === 'gather' && at < WORK_DAY.atWork) v.task.early = true;
   if (lead) {
     if (v.task.type === 'gather') v.task.from = { x: lead.x, y: lead.y };
     else v.task.lead = lead;
@@ -528,7 +530,9 @@ export function stepWork(s: GameState, to: number, nightStart = balance.nightSta
   const start = s.dayClock;
   if (end <= start) return false;
   const perDay = (balance.secondsPerDay - balance.nightSeconds) / nightStart;
-  const a = Math.max(start, WORK_DAY.atWork);
+  // Gatherers ordered at dawn set out at once, so the day's play starts at the clock rather than at the usual hour.
+  const early = start < WORK_DAY.atWork && s.villagers.some((v) => v.task?.type === 'gather' && v.task.early);
+  const a = early ? start : Math.max(start, WORK_DAY.atWork);
   const b = Math.min(end, WORK_DAY.leaveWork);
   let active = false;
   if (b > a && s.villagers.some((v) => v.task?.type === 'gather' || v.carrying)) {
@@ -542,6 +546,7 @@ export function stepWork(s: GameState, to: number, nightStart = balance.nightSta
       for (const v of s.villagers) {
         const t = v.task;
         if (t?.type === 'gather') {
+          if (s.dayClock < WORK_DAY.atWork && !t.early) continue; // a standing order waits for the usual hour
           stepGather(s, v, t, dt);
           const [gx, gy] = gatherSpot(s, v, t);
           reveal(s, gx, gy, balance.fog.sightRadius);
@@ -565,7 +570,11 @@ export function stepWork(s: GameState, to: number, nightStart = balance.nightSta
 /** A new day: the clock starts again and the evening's walk home is over. */
 export function startDay(s: GameState): void {
   s.dayClock = 0;
-  for (const v of s.villagers) if (v.task?.type === 'gather') v.task.dusk = undefined;
+  for (const v of s.villagers) {
+    if (v.task?.type !== 'gather') continue;
+    v.task.dusk = undefined;
+    v.task.early = undefined;
+  }
 }
 
 function build(s: GameState, v: Villager, t: Extract<Task, { type: 'build' }>): void {
