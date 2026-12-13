@@ -137,6 +137,7 @@
     "startRadius": 15,
     "waterClayRadius": 30,
     "sightRadius": 5,
+    "sightStep": 0.004,
     "buildingRadius": 6
   },
   "map": {

@@ -4,11 +4,9 @@ import { gatherable, isSapling, plantProblem, regrowForests, saplingSeasonsLeft 
 import { nodesInReach } from './nodeWork';
 import { drawPath } from './paths';
 import { deserialize, serialize } from './save';
-import { createInitialState as newGame, type GameState } from './state';
-import { openMap } from './testing/openMap';
-
+import { type GameState } from './state';
 /** These tests place things anywhere on the map, so the fog is lifted. */
-const createInitialState = (...args: Parameters<typeof newGame>) => openMap(newGame(...args));
+import { createOpenInitialState as createInitialState } from './testing/openMap';
 import { treesNear, isOpenGround } from './world';
 
 const P = balance.nodes.plant;

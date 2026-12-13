@@ -6,12 +6,9 @@ import { distanceToPaths, drawPath } from './paths';
 import { hints } from './hints';
 import { deserialize, serialize } from './save';
 import balance from './balance.json';
-import { createFullVillage as newVillage, createInitialState as newGame, RESOURCES, type GameState } from './state';
-import { openMap } from './testing/openMap';
-
+import { RESOURCES, type GameState } from './state';
 /** These tests place things anywhere on the map, so the fog is lifted. */
-const createFullVillage = (...args: Parameters<typeof newVillage>) => openMap(newVillage(...args));
-const createInitialState = (...args: Parameters<typeof newGame>) => openMap(newGame(...args));
+import { createOpenFullVillage as createFullVillage, createOpenInitialState as createInitialState } from './testing/openMap';
 import { obbCircleOverlap, pointInObb } from './geom';
 import { bareWorld } from './testing/testPose';
 import { forestCells, inClearing } from './terrain';
