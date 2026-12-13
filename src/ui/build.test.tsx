@@ -273,6 +273,25 @@ describe('rotating a building tool', () => {
     expect(currentTool()).toEqual({ type: 'plot' });
   });
 
+  it('does not repeat while the key is held, nor turn under an open dialog', () => {
+    renderWith(
+      <>
+        <Keys />
+        <SetTool tool={house} />
+      </>,
+    );
+    fireEvent.keyDown(window, { key: 'r', repeat: true });
+    expect(currentTool().rot).toBe(0);
+    const backdrop = document.createElement('div');
+    backdrop.className = 'modal-backdrop';
+    document.body.appendChild(backdrop);
+    fireEvent.keyDown(window, { key: 'e' });
+    expect(currentTool().rot).toBe(0);
+    backdrop.remove();
+    fireEvent.keyDown(window, { key: 'e' });
+    expect(currentTool().rot).toBeCloseTo(STEP);
+  });
+
   it('does not rotate while typing in a field', () => {
     renderWith(
       <>

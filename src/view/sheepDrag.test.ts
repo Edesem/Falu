@@ -17,6 +17,17 @@ describe('SheepDrag', () => {
     expect(d.end()).toEqual({ wasActive: true, dragged: true });
   });
 
+  it('lets one move per interval through and remembers the one it held back', () => {
+    const d = new SheepDrag();
+    d.begin(3, 0, 0);
+    expect(d.throttle(100)).toBe(true);
+    expect(d.throttle(105)).toBe(false);
+    expect(d.takeUnsent()).toBe(true);
+    expect(d.takeUnsent()).toBe(false);
+    expect(d.throttle(120)).toBe(true);
+    expect(d.takeUnsent()).toBe(false);
+  });
+
   it('ignores moves when nothing is pressed and resets after end (or cancel)', () => {
     const d = new SheepDrag();
     expect(d.move(500, 500)).toBe(false);
