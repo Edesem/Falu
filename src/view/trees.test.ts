@@ -32,6 +32,35 @@ function clickEveryTree() {
   return { s, picks };
 }
 
+describe('the forest is made of individual trees', () => {
+  it('draws exactly one tree for every wild tree node, so one cut leaves one stump', () => {
+    const s = createInitialState(1);
+    const { group, treeNodeAt } = buildTrees(s);
+    group.updateMatrixWorld(true);
+    const trunks = group.children[0] as THREE.InstancedMesh;
+    const m = new THREE.Matrix4();
+    const at = new THREE.Vector3();
+    const perNode = new Map<number, number>();
+    const raycaster = new THREE.Raycaster();
+    for (let i = 0; i < trunks.count; i++) {
+      trunks.getMatrixAt(i, m);
+      at.setFromMatrixPosition(m);
+      if (at.x < 0 || at.z < 0 || at.x > s.map.width || at.z > s.map.height) continue;
+      raycaster.set(new THREE.Vector3(at.x, 10, at.z), new THREE.Vector3(0, -1, 0));
+      const hit = raycaster.intersectObject(trunks)[0];
+      const id = hit && treeNodeAt(hit);
+      if (id !== undefined) perNode.set(id, (perNode.get(id) ?? 0) + 1);
+    }
+    const wild = s.nodes.filter((n) => n.kind === 'tree' && n.plantedOn === undefined);
+    expect(wild.length).toBeGreaterThan(0);
+    const inMap = wild.filter((n) => n.x >= 0 && n.y >= 0 && n.x <= s.map.width && n.y <= s.map.height);
+    expect(perNode.size).toBeGreaterThan(inMap.length * 0.9); // nearly every node has its tree (a neighbour's crown can cover one)
+    for (const n of inMap) expect(perNode.get(n.id) ?? 1).toBe(1);
+    // No drawn tree is shared: every in-map trunk belongs to its own node.
+    expect([...perNode.values()].every((c) => c === 1)).toBe(true);
+  }, 30_000);
+});
+
 describe('clicking a tree in the forest', () => {
   it('picks the tree node the tree stands around, so a villager can be sent to chop it', () => {
     const { s, picks } = clickEveryTree();

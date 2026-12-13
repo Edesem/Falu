@@ -103,7 +103,9 @@ export function generateNodes(
   for (const [tx, ty] of forest) {
     const x = tx + 0.5 + jitter(rng);
     const y = ty + 0.5 + jitter(rng);
-    if (clearOf(obstacles, x, y) && distanceToPaths({ map }, x, y) > pathHalf) add('tree', x, y, N.tree.amount);
+    // Trees keep `spacing` apart so none stands inside another's crown.
+    const crowded = nodes.some((o) => o.kind === 'tree' && Math.hypot(o.x - x, o.y - y) < N.tree.spacing);
+    if (!crowded && clearOf(obstacles, x, y) && distanceToPaths({ map }, x, y) > pathHalf) add('tree', x, y, N.tree.amount);
   }
 
   // Stones and bushes gather where a Perlin field of their own peaks, so each map has its own stony patches and thickets.
