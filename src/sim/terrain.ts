@@ -285,10 +285,10 @@ export function hillHeightAt(hills: Hill[], x: number, y: number): number {
  * The distinct hills of a map, from its seed alone (a random stream of its own, so the forest and outer hills are unchanged; the lake prefers low ground, so it may sit elsewhere).
  * Each keeps clear of the village clearing and its blend; their height is tied to their size so the flanks stay climbable.
  */
-export function generateHills(seed: number, W: number, H: number, clearing: Rect = M.clearing): Hill[] {
+export function generateHills(seed: number, W: number, H: number, clearing: Rect = M.clearing, countScale = 1): Hill[] {
   const G = M.hills;
   const rng = createRng(seed ^ 0x8111);
-  const want = Math.round(within(G.count, rng()));
+  const want = Math.round(within(G.count, rng()) * countScale);
   const hills: Hill[] = [];
   for (let tries = 0; tries < 200 && hills.length < want; tries++) {
     const r = within(G.radius, rng());
@@ -313,6 +313,18 @@ export function generateHills(seed: number, W: number, H: number, clearing: Rect
   return hills;
 }
 
+/** How a player's choice bends the map: scales on the seed's own rolls, so a map with no style is unchanged. */
+export interface TerrainStyle {
+  /** Multiplies the rolling ground and the outer hills. */
+  relief?: number;
+  /** Multiplies how many distinct hills there are. */
+  hillCount?: number;
+  /** The slice of the rolling-ground range to roll in, as fractions of it (0..1). */
+  riseRange?: [number, number];
+  /** The slice of the forest-cover range to roll in, as fractions of it (0..1). */
+  coverRange?: [number, number];
+}
+
 export interface GeneratedTerrain {
   /** The share of the map that carries trees (see `forestCells`). */
   forestCover: number;
@@ -323,13 +335,15 @@ export interface GeneratedTerrain {
 }
 
 /** Lays out the map's land from the seed alone, around a village clearing that stays open and level. */
-export function generateTerrain(seed: number, W: number, H: number, clearing: Rect = M.clearing): GeneratedTerrain {
+export function generateTerrain(seed: number, W: number, H: number, clearing: Rect = M.clearing, style: TerrainStyle = {}): GeneratedTerrain {
   const C = clearing;
+  const relief = style.relief ?? 1;
   const rng = createRng(seed);
 
   // The rise and fall of the land: gentle on some maps, hilly on others.
   const heightNoise = createPerlin(seed ^ 0x1ee7);
-  const rise = within(M.terrain.rise, rng());
+  const [riseLo, riseHi] = style.riseRange ?? [0, 1];
+  const rise = within([within(M.terrain.rise, riseLo), within(M.terrain.rise, riseHi)], rng()) * relief;
   const VW = W + 1;
   const heights: number[] = [];
   const clearingLevel = fractalNoise(heightNoise, (C.x + C.w / 2) * M.terrain.scale, (C.y + C.h / 2) * M.terrain.scale) * rise;
@@ -341,7 +355,7 @@ export function generateTerrain(seed: number, W: number, H: number, clearing: Re
       heights.push(round3(lerp(clearingLevel, raw, t)));
     }
   // Distinct hills on top of the rolling ground, kept off the village clearing's level floor.
-  const hills = generateHills(seed, W, H, C);
+  const hills = generateHills(seed, W, H, C, style.hillCount ?? 1);
   const hillField: number[] = [];
   for (let y = 0; y <= H; y++)
     for (let x = 0; x <= W; x++) hillField.push(hillHeightAt(hills, x, y) * smoothstep(clearingDistance(C, x, y) / M.hills.clearingGap));
@@ -378,7 +392,8 @@ export function generateTerrain(seed: number, W: number, H: number, clearing: Re
   );
 
   // How wooded the map is, from a bare plain with a copse to thick woods; `forestCells` plants it.
-  const forestCover = round3(within([M.forest.minCover, M.forest.maxCover], rng()));
+  const [coverLo, coverHi] = style.coverRange ?? [0, 1];
+  const forestCover = round3(within([within([M.forest.minCover, M.forest.maxCover], coverLo), within([M.forest.minCover, M.forest.maxCover], coverHi)], rng()));
 
   // The lake lies in a hollow: its water level is the lowest ground near it, its shore sits at that level and its bed below.
   const pondPoly = pondPolygon;
@@ -406,7 +421,7 @@ export function generateTerrain(seed: number, W: number, H: number, clearing: Re
     heights,
     waterLevel,
     forestCover,
-    hills: round3(within(M.terrain.outerHills, rng())),
+    hills: round3(within(M.terrain.outerHills, rng()) * relief),
   };
 }
 

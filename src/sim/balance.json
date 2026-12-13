@@ -231,6 +231,18 @@
       "lakeGap": 8,
       "maxSlope": 0.8
     },
+    "styles": {
+      "terrain": {
+        "flat": { "relief": 0.3, "hillCount": 0 },
+        "rolling": { "riseRange": [0.35, 0.65] },
+        "hilly": { "relief": 1.5, "hillCount": 1.8 }
+      },
+      "woods": {
+        "sparse": { "coverRange": [0, 0.3] },
+        "normal": { "coverRange": [0.35, 0.65] },
+        "thick": { "coverRange": [0.6, 1] }
+      }
+    },
     "regionVertices": 48,
     "plotDepth": 3
   },

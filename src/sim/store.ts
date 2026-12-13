@@ -4,6 +4,7 @@ import { applyCommand, type Command } from './commands';
 import { nightStartOf, stepWork, WORK_DAY } from './orders';
 import { deserialize, serialize } from './save';
 import { calendarOf, SEASONS, type Season } from './calendar';
+import type { NewGameOptions } from './newGame';
 import { createInitialState, RESOURCES, type GameState } from './state';
 import { advanceDay } from './tick';
 
@@ -85,8 +86,8 @@ export class GameStore {
     for (const fn of this.listeners) fn();
   }
 
-  newGame(villageName: string, seed = Math.floor(Math.random() * 1e9)): void {
-    this.state = createInitialState(seed, villageName);
+  newGame(villageName: string, seed = Math.floor(Math.random() * 1e9), options: NewGameOptions = {}): void {
+    this.state = createInitialState(seed, villageName, 'bare', options);
     this.gameId++;
     this.speed = 'paused';
     this.resumeSpeed = 'normal';

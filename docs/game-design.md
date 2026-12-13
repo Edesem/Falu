@@ -142,9 +142,13 @@ Each node shows how much is left when you click it. Gathering by hand is slow, s
 - **Explored ground stays explored.** Fog is a coarse explored/unexplored mask (`fog.cell` = 2.5 units per cell, so a 100 × 75 map is 40 × 30 cells), saved as `GameState.explored`, one 0/1 flag per cell (packing it into bits is left for later). It is only a visibility layer: the map itself stays gridless and continuous, and the mask is an internal lattice like the others (see A free map, not a grid).
 - **No penalty for staying home.** A player who never explores simply never meets neighbours; this fits "Compete with neighbours or ignore them" (Open choice). Trade, helping and festival visitors from a village only start once it is found.
 
+### Starting a new game
+
+The New Game screen lets the player shape the start, and every choice can stay **Random** (left to the seed): the founding family's culture (Hungarian, Romanian, Roma or Saxon), the location ("Between X and Y", from `regionPairs`), the land (flat, rolling or very hilly: scales the rolling ground, the outer hills and the number of distinct hills; flat has none), the woods (sparse, normal or thick: which slice of the forest-cover range is rolled), Cozy mode, and an optional map seed (a number, or any text hashed to one) to replay or share a map. The village clearing stays level whatever the land. Code: `src/sim/newGame.ts`, `src/ui/MainMenu.tsx`.
+
 ### The opening: one house, one family
 
-**As built:** a new game starts with one family of three (father, mother, adult son; Hungarian, Romanian or Roma, chosen from the seed), one house on a short street with two to four empty plots (where the village lies, which way its street runs and where the plots go all come from the seed), and a small store (120 food, 100 wood, 30 reed, 30 clay, 10 stone: enough to build a second house at once). No fields, no job board, no market. A free finished house makes a family ask to settle at the start of spring, summer or autumn; you can welcome them or turn them away. The last family never leaves, however hard it gets.
+**As built:** a new game starts with one family of three (father, mother, adult son; Hungarian, Romanian or Roma from the seed, or whichever culture the player picked, Saxon included), one house on a short street with two to four empty plots (where the village lies, which way its street runs and where the plots go all come from the seed), and a small store (120 food, 100 wood, 30 reed, 30 clay, 10 stone: enough to build a second house at once). No fields, no job board, no market. A free finished house makes a family ask to settle at the start of spring, summer or autumn; you can welcome them or turn them away. The last family never leaves, however hard it gets.
 
 The game starts bare:
 
