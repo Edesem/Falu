@@ -6,7 +6,7 @@ import type { OrderTarget } from '../sim/orders';
 import { calendarOf, type Season } from '../sim/calendar';
 import { useUi } from '../ui/uiState';
 import { isLongPress, moveMarkerAt } from './moveMarker';
-import { HeldKeys, mouseButtonsFor, ordersOnRelease, panStep, selectsOnRelease, startTarget } from './cameraPan';
+import { HeldKeys, isClick, mouseButtonsFor, ordersOnRelease, panStep, selectsOnRelease, startTarget } from './cameraPan';
 import balance from '../sim/balance.json';
 import { PathStroke } from './pathInput';
 import { committedPoints, previewStroke, strokeReleaseAction, type StrokePreview } from './pathPreview';
@@ -44,6 +44,7 @@ import { markShared } from './materials';
 import { buildGroundMesh, groundPointAt, seat, updateGroundHeights } from './terrain';
 import { terrainHeight } from '../sim/terrain';
 import { pick, type Picked } from './picking';
+import { sheepKey, sheepModel } from './sheep';
 import { bushKey, bushLaden, bushModel } from './bushes';
 import { plantedKey, plantedModel } from './plantedTrees';
 import { outcropKey, outcropModel, stoneKey, stoneModel } from './stones';
@@ -390,6 +391,11 @@ export function VillageView() {
     bushes.name = 'bushes';
     scene.add(bushes);
     const bushMeshes = new Map<number, { key: string; obj: THREE.Object3D }>();
+    // Sheep stand still unless the player drags one; the group is also hit-tested for picking.
+    const flock = freeze(new THREE.Group());
+    flock.name = 'sheep';
+    scene.add(flock);
+    const sheepMeshes = new Map<number, { key: string; obj: THREE.Object3D }>();
 
     function disposeInstances(o: THREE.Object3D) {
       o.traverse((c) => {
@@ -422,6 +428,7 @@ export function VillageView() {
         trees.reseat(s.map);
         for (const { obj } of stoneMeshes.values()) seat(s.map, obj);
         for (const { obj } of bushMeshes.values()) seat(s.map, obj);
+        for (const { obj } of sheepMeshes.values()) seat(s.map, obj);
         scene.remove(fences, grass);
         disposeInstances(fences);
         disposeInstances(grass);
@@ -511,6 +518,25 @@ export function VillageView() {
         if (!bushesLeft.has(id)) {
           bushes.remove(entry.obj);
           bushMeshes.delete(id);
+        }
+
+      const sheepLeft = new Set<number>();
+      for (const n of s.nodes) {
+        if (n.kind !== 'sheep') continue;
+        sheepLeft.add(n.id);
+        const key = sheepKey(n);
+        const old = sheepMeshes.get(n.id);
+        if (old?.key === key) continue;
+        if (old) flock.remove(old.obj);
+        const obj = sheepModel(n);
+        seat(s.map, obj);
+        flock.add(obj);
+        sheepMeshes.set(n.id, { key, obj });
+      }
+      for (const [id, entry] of sheepMeshes)
+        if (!sheepLeft.has(id)) {
+          flock.remove(entry.obj);
+          sheepMeshes.delete(id);
         }
 
       const alive = new Set(s.villagers.map((v) => v.id));
@@ -709,6 +735,7 @@ export function VillageView() {
     }
 
     function onMove(e: PointerEvent) {
+      dragSheep(e);
       const tool = uiRef.current.tool;
       if (stroke && tool?.type === 'path') {
         const at = pointUnder(e);
@@ -729,6 +756,24 @@ export function VillageView() {
     let pressedAt: { x: number; y: number; t: number } | null = null;
     // A right press may start a drag that turns the camera: order only on a click.
     let rightPressedAt: { x: number; y: number } | null = null;
+    // A left press on a sheep may become a drag that carries it across the meadow; a plain click selects (or orders) as usual.
+    let sheepDrag: { id: number; start: { x: number; y: number }; moving: boolean } | null = null;
+    function onSheepDown(e: PointerEvent) {
+      if (e.button !== 0 || uiRef.current.tool) return;
+      const id = pickAt(e)?.nodeId;
+      if (id === undefined || store.state.nodes.find((n) => n.id === id)?.kind !== 'sheep') return;
+      controls.enabled = false; // the press is the sheep's, not the camera's
+      sheepDrag = { id, start: { x: e.clientX, y: e.clientY }, moving: false };
+    }
+    function dragSheep(e: PointerEvent) {
+      if (!sheepDrag) return;
+      if (!sheepDrag.moving && isClick(sheepDrag.start, { x: e.clientX, y: e.clientY })) return;
+      sheepDrag.moving = true;
+      const at = pointUnder(e);
+      // A spot the sheep cannot stand on leaves it where it last was.
+      if (at) store.dispatch({ type: 'moveSheep', id: sheepDrag.id, x: at[0], y: at[1] });
+      renderer.domElement.style.cursor = 'grabbing';
+    }
     function onDown(e: PointerEvent) {
       if (e.button === 2) rightPressedAt = { x: e.clientX, y: e.clientY };
       if (e.button !== 0) return;
@@ -755,7 +800,7 @@ export function VillageView() {
       pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
       raycaster.setFromCamera(pointer, camera);
       return pick(
-        () => raycaster.intersectObjects([...people.children, ...dynamic.children, ...stones.children, ...bushes.children], true),
+        () => raycaster.intersectObjects([...people.children, ...dynamic.children, ...stones.children, ...bushes.children, ...flock.children], true),
         () => raycaster.intersectObject(trees.group, true),
         (hit) => trees.treeNodeAt(hit),
       );
@@ -806,6 +851,16 @@ export function VillageView() {
       select(null);
     }
     const onUp = (e: PointerEvent) => {
+      const dragged = sheepDrag?.moving;
+      if (sheepDrag) {
+        sheepDrag = null;
+        controls.enabled = true;
+        renderer.domElement.style.cursor = '';
+      }
+      if (dragged) {
+        pressedAt = null;
+        return;
+      }
       if (stroke) {
         if (strokeReleaseAction(e.button, uiRef.current.tool) === 'finish') finishStroke(e);
         else dropStroke();
@@ -837,6 +892,7 @@ export function VillageView() {
     const onContext = (e: MouseEvent) => e.preventDefault();
 
     renderer.domElement.addEventListener('pointermove', onMove);
+    renderer.domElement.addEventListener('pointerdown', onSheepDown, { capture: true });
     renderer.domElement.addEventListener('pointerdown', onDown);
     renderer.domElement.addEventListener('contextmenu', onContext);
     // Alt+wheel turns a building tool instead of zooming; the capture listener sees it before the camera controls do.
@@ -915,7 +971,7 @@ export function VillageView() {
         const b = s.buildings.find((o) => o.id === sel.id);
         ringSize = b ? Math.max(b.w, b.h) * 1.15 : 1;
       }
-      else if (sel?.type === 'node') target = (stoneMeshes.get(sel.id) ?? bushMeshes.get(sel.id))?.obj;
+      else if (sel?.type === 'node') target = (stoneMeshes.get(sel.id) ?? bushMeshes.get(sel.id) ?? sheepMeshes.get(sel.id))?.obj;
       selectRing.visible = !!target;
       if (target) {
         const pulse = 1 + Math.sin(t * 4) * 0.06;
@@ -981,6 +1037,7 @@ export function VillageView() {
       densityQuery?.removeEventListener('change', onDensityChange);
       document.removeEventListener('visibilitychange', onVisibility);
       renderer.domElement.removeEventListener('wheel', onWheel, { capture: true });
+      renderer.domElement.removeEventListener('pointerdown', onSheepDown, { capture: true });
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('keyup', onKey);
