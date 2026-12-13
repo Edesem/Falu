@@ -15,6 +15,7 @@ import {
   spotKey,
 } from './building';
 import { obbCorners } from './geom';
+import { stepWork, WORK_DAY } from './orders';
 import { BUILDING_SPECS, type BuildingKind, type Plot } from './map';
 import { isOpenGround } from './world';
 import { type GameState } from './state';
@@ -151,7 +152,7 @@ describe('construction', () => {
     expect(constructionStage({ ...b, progress: 40, done: true })).toBe('done');
   });
 
-  it('builders add 2 build points a day (adjusted for skill and trade)', () => {
+  it('builders add 1 build point per second of work, live as the day runs (adjusted for skill and trade)', () => {
     const s = rich();
     for (const v of s.villagers) v.job = 'idle';
     const worker = s.villagers.find((v) => v.name === 'Ion')!;
@@ -159,8 +160,29 @@ describe('construction', () => {
     worker.job = 'builder';
     const { pose } = freePlot(s);
     placeBuilding(s, 'house', pose.x, pose.y, pose.rot);
-    advanceDay(s);
-    expect(s.buildings[s.buildings.length - 1].progress).toBeCloseTo(2);
+    const site = s.buildings[s.buildings.length - 1];
+    const perDay = (balance.secondsPerDay - balance.nightSeconds) / balance.nightStartsAt;
+    const at = WORK_DAY.atWork + 10 / perDay;
+    stepWork(s, at);
+    expect(site.progress).toBeCloseTo(10, 0);
+    stepWork(s, at + 5 / perDay);
+    expect(site.progress).toBeCloseTo(15, 0);
+  });
+
+  it('a house that needs 40 points is finished after 40 seconds of one builder\'s work', () => {
+    const s = rich();
+    for (const v of s.villagers) v.job = 'idle';
+    const worker = s.villagers.find((v) => v.name === 'Ion')!;
+    worker.skills = {};
+    worker.job = 'builder';
+    const { pose } = freePlot(s);
+    placeBuilding(s, 'house', pose.x, pose.y, pose.rot);
+    const site = s.buildings[s.buildings.length - 1];
+    const perDay = (balance.secondsPerDay - balance.nightSeconds) / balance.nightStartsAt;
+    stepWork(s, WORK_DAY.atWork + 39 / perDay);
+    expect(site.done).toBe(false);
+    stepWork(s, WORK_DAY.atWork + 41 / perDay);
+    expect(site.done).toBe(true);
   });
 
   it('build a house from start to finish', () => {

@@ -1,9 +1,9 @@
 import { reveal } from './fog';
 import balance from './balance.json';
 import { calendarOf } from './calendar';
-import { storageCap } from './building';
+import { applyBuilderWork, storageCap } from './building';
 import { buildSpeedFor } from './cultures';
-import { JOB_SPECS, canWork, hasRoomFor as jobHasRoom } from './jobs';
+import { JOB_SPECS, buildPointsPerSecond, canWork, hasRoomFor as jobHasRoom } from './jobs';
 import { NODE_YIELD, bearsBerries, gatherable, isSapling, isStump, takeFromNode, type GameNode, type NodeKind } from './nodes';
 import { fonoOpen } from './fonoAttendance';
 import { fullName } from './names';
@@ -559,7 +559,7 @@ export function stepWork(s: GameState, to: number, nightStart = balance.nightSta
   const a = early ? start : Math.max(start, WORK_DAY.atWork);
   const b = Math.min(end, WORK_DAY.leaveWork);
   let active = false;
-  if (b > a && s.villagers.some((v) => v.task?.type === 'gather' || v.carrying)) {
+  if (b > a && s.villagers.some((v) => v.task?.type === 'gather' || v.task?.type === 'build' || v.job === 'builder' || v.carrying)) {
     active = true;
     s.dayClock = a;
     const window = (WORK_DAY.leaveWork - WORK_DAY.atWork) * perDay;
@@ -582,6 +582,11 @@ export function stepWork(s: GameState, to: number, nightStart = balance.nightSta
           const key = O.skill[t.kind] as keyof typeof JOB_SPECS;
           v.skills[key] = Math.min(W.maxSkill, (v.skills[key] ?? 0) + (W.skillPerSeason / balance.daysPerSeason) * (dt / window));
         } else if (v.carrying && !v.task && !leadActive(s, v, s.dayClock)) deposit(s, v);
+      }
+      // Builders add to their sites second by second, so a house that needs 40 points stands after 40 seconds of work.
+      if (s.dayClock >= WORK_DAY.atWork - 1e-9) {
+        applyBuilderWork(s, buildPointsPerSecond(s) * dt);
+        for (const v of s.villagers) if (v.task?.type === 'build') build(s, v, v.task, dt);
       }
       s.dayClock += dt / perDay;
     }
@@ -611,10 +616,11 @@ export function startDay(s: GameState): void {
   }
 }
 
-function build(s: GameState, v: Villager, t: Extract<Task, { type: 'build' }>): void {
+/** `dt` seconds of building work on the site this villager was sent to: one point a second at ordinary skill. */
+function build(s: GameState, v: Villager, t: Extract<Task, { type: 'build' }>, dt: number): void {
   const b = s.buildings.find((x) => x.id === t.buildingId);
   if (!b || b.done) return finish(s, v, 'has nothing left to build');
-  const points = JOB_SPECS.builder.perDay[calendarOf(s.day).season] * speed(s, v, 'builder') * buildSpeedFor(s, b.kind);
+  const points = dt * O.buildPointsPerSecond * speed(s, v, 'builder') * buildSpeedFor(s, b.kind);
   b.progress = Math.min(b.required, b.progress + points);
   if (b.progress >= b.required - 1e-9) {
     b.progress = b.required;
@@ -630,7 +636,7 @@ export function runOrders(s: GameState): void {
     const t = v.task;
     if (!t) continue;
     if (t.type === 'gather') continue; // played live by `stepWork`
-    else if (t.type === 'build') build(s, v, t);
+    else if (t.type === 'build') continue; // played live by `stepWork`
     else t.walked = Math.min(1, t.walked + walkPerDay(s, t));
   }
 }

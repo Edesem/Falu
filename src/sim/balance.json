@@ -562,6 +562,7 @@
     "bankGap": 0.3,
     "searchRadius": 12,
     "winterSpeed": 0.5,
+    "buildPointsPerSecond": 1,
     "workDay": {
       "atWork": 0.05,
       "leaveWork": 0.72,
