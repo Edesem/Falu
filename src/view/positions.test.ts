@@ -108,7 +108,7 @@ describe('villagers on an order keep the working day', () => {
     let last = villagerPosition(g, who, 0);
     for (let i = 1; i <= 2000; i++) {
       const p = villagerPosition(g, who, i / 2000);
-      expect(Math.hypot(p[0] - last[0], p[1] - last[1])).toBeLessThan(0.2);
+      expect(Math.hypot(p[0] - last[0], p[1] - last[1])).toBeLessThan((balance.orders.walkUnitsPerDay / 2000) * 1.5); // at most a step of the walking pace
       last = p;
     }
   });
@@ -273,13 +273,13 @@ describe('a villager sent to a point', () => {
     const s = createFullVillage(1);
     const v = s.villagers.find((x) => x.age >= 20)!;
     const [hx, hy] = yardOf(s, v);
-    const d = balance.orders.walkUnitsPerDay * 0.15;
+    const d = 6; // near enough to go home from each night
     const dir = [1, -1].map((k) => [hx + k * d, hy] as const).find(([x, y]) => walkable(s, x, y));
     expect(dir).toBeDefined();
     const [sx, sy] = dir!;
     expect(applyCommand(s, { type: 'orderVillager', villagerId: v.id, target: { type: 'point', x: sx, y: sy } })).toBeNull();
     expect(villagerPosition(s, v, 0, true)).toEqual([hx, hy]);
-    const mid = villagerPosition(s, v, 0.075, true);
+    const mid = villagerPosition(s, v, d / balance.orders.walkUnitsPerDay / 2, true);
     expect(mid[0]).toBeCloseTo((hx + sx) / 2, 6);
     expect(villagerPosition(s, v, 0.2, true)).toEqual([sx, sy]);
     expect(villagerPosition(s, v, 0.9, true)).toEqual([hx, hy]);
@@ -296,7 +296,7 @@ describe('a moved villager sent to work', () => {
     v.task = { type: 'go', x: b.x - 4, y: b.y + 3, fromX: b.x - 4, fromY: b.y + 3, walked: 1, previousJob: 'idle' };
     expect(applyCommand(s, { type: 'orderVillager', villagerId: v.id, target: { type: 'building', id: site.id, dayFraction: 0.2 } })).toBeNull();
     expect(villagerPosition(s, v, 0.2)).toEqual([b.x - 4, b.y + 3]);
-    const mid = villagerPosition(s, v, 0.21);
+    const mid = villagerPosition(s, v, 0.2005);
     expect(Math.hypot(mid[0] - (b.x - 4), mid[1] - (b.y + 3))).toBeLessThan(1);
     const later = villagerPosition(s, v, 0.6);
     delete (v.task as { lead?: unknown }).lead;
@@ -366,7 +366,7 @@ describe('a moved villager whose order ends', () => {
     const { applyCommand, s, v, spot } = await moved();
     expect(applyCommand(s, { type: 'cancelOrder', villagerId: v.id, dayFraction: 0.2 })).toBeNull();
     expect(jump(villagerPosition(s, v, 0.2), spot)).toBeLessThan(0.01);
-    expect(jump(villagerPosition(s, v, 0.21), spot)).toBeLessThan(1);
+    expect(jump(villagerPosition(s, v, 0.2005), spot)).toBeLessThan(1);
   });
 
   it('does not jump when a job is chosen for them mid-day', async () => {
@@ -385,9 +385,9 @@ describe('a moved villager whose order ends', () => {
       v.lead = lead;
       return p;
     };
-    const mid = villagerPosition(s, v, 0.22);
+    const mid = villagerPosition(s, v, 0.2005);
     expect(jump(mid, spot)).toBeGreaterThan(0.01);
-    expect(jump(mid, routine(0.22))).toBeGreaterThan(0.01);
+    expect(jump(mid, routine(0.2005))).toBeGreaterThan(0.01);
     const withLead = villagerPosition(s, v, 0.9);
     delete v.lead;
     expect(withLead).toEqual(villagerPosition(s, v, 0.9));
@@ -443,5 +443,31 @@ describe('working day', () => {
     const { WORK_DAY } = await import('../sim/orders');
     expect(WORK_DAY.leaveWork).toBe(WORK_ENDS);
     expect(WORK_DAY.home).toBe(SUNSET_AT);
+  });
+});
+
+describe('the daily commute pace', () => {
+  const s = createFullVillage();
+  const farmer = s.villagers.find((v) => v.name === 'István')!;
+  const dist = (a: [number, number], b: [number, number]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+  it('walks out at a real walking pace, not stretched over the whole morning window', () => {
+    const home = villagerPosition(s, farmer, 0, true);
+    const work = villagerPosition(s, farmer, WORK_DAY.atWork + 0.001, true);
+    const d = dist(home, work);
+    expect(d).toBeGreaterThan(1);
+    // Arrives well before the morning window closes: the walk takes only distance / pace of a day.
+    const walkDays = d / balance.orders.walkUnitsPerDay;
+    expect(walkDays).toBeLessThan(WORK_DAY.atWork / 2);
+    const arrived = villagerPosition(s, farmer, walkDays + 0.002, true);
+    expect(dist(arrived, work)).toBeLessThan(1e-6);
+  });
+
+  it('walks home at a real pace after work, then waits at the door', () => {
+    const work = villagerPosition(s, farmer, WORK_DAY.leaveWork - 0.001, true);
+    const home = villagerPosition(s, farmer, 0.99, true);
+    const walkDays = dist(work, home) / balance.orders.walkUnitsPerDay;
+    const there = villagerPosition(s, farmer, WORK_DAY.leaveWork + walkDays + 0.002, true);
+    expect(dist(there, home)).toBeLessThan(1e-6);
   });
 });

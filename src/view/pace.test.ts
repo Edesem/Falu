@@ -1,3 +1,4 @@
+import balance from '../sim/balance.json';
 import { createFullVillage } from '../sim/state';
 import { walkable, WORK_DAY } from '../sim/orders';
 import { applyCommand } from '../sim/commands';
@@ -50,7 +51,7 @@ describe('a gatherer ordered from a spot', () => {
       let prev = villagerPosition(s, v, startF, true);
       for (let f = startF + 0.002; f <= WORK_DAY.leaveWork; f += 0.002) {
         const p = villagerPosition(s, v, f, true);
-        expect(dist(p, prev)).toBeLessThan(0.002 * 45 * 1.5); // walking pace is about 40 units a day
+        expect(dist(p, prev)).toBeLessThan(0.002 * balance.orders.walkUnitsPerDay * 1.5); // a step is at most the walking pace
         prev = p;
       }
     }
@@ -65,9 +66,9 @@ describe('a gatherer ordered from a spot', () => {
     tree.x = far[0];
     tree.y = far[1];
     tree.amount = 100;
-    const from = villagerPosition(s, v, 0.9, true);
-    expect(applyCommand(s, { type: 'orderVillager', villagerId: v.id, target: { type: 'node', id: tree.id, dayFraction: 0.9, from } })).toBeNull();
-    const before = villagerPosition(s, v, 0.999, true);
+    const from = villagerPosition(s, v, 0.995, true);
+    expect(applyCommand(s, { type: 'orderVillager', villagerId: v.id, target: { type: 'node', id: tree.id, dayFraction: 0.995, from } })).toBeNull();
+    const before = villagerPosition(s, v, 0.9999, true);
     s.day += 1;
     const after = villagerPosition(s, v, 0, true);
     expect(dist(before, after)).toBeLessThan(0.5);
