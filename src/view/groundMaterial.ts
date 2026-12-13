@@ -74,11 +74,15 @@ vec3 faluSample(sampler2D t, vec2 p) {
   return mix(a, b, smoothstep(0.3, 0.7, faluNoise(p * 0.23)));
 }
 // The texture's average colour (its smallest mip), so a tint colour is the ground's average colour.
+// A level past the last is clamped to it, so 11 reaches the 1x1 level of any texture up to 2048.
 vec3 faluMean(sampler2D t) {
-  return max(textureLod(t, vec2(0.5), 11.0).rgb, vec3(0.02));
+  return textureLod(t, vec2(0.5), 11.0).rgb;
 }
+// Until a texture has loaded it samples as black: show the plain tint then, never a dark ground.
 vec3 faluAlbedo(sampler2D t, vec2 p, vec3 colour) {
-  return colour * mix(vec3(1.0), faluSample(t, p) / faluMean(t), faluDetail);
+  vec3 mean = faluMean(t);
+  float faluLoaded = step(0.02, dot(mean, vec3(0.3333)));
+  return colour * mix(vec3(1.0), faluSample(t, p) / max(mean, vec3(0.02)), faluDetail * faluLoaded);
 }
 `;
 
@@ -103,8 +107,8 @@ const MAIN = /* glsl */ `
   earth = mix(earth, faluGarden, garden);
   earth = mix(earth, faluShore, shore);
   earth = mix(earth, faluClay, clay);
-  vec3 packed = faluAlbedo(faluDirt, gp, earth);
-  diffuseColor.rgb *= mix(mix(grass, wood, forest), packed, dirt);
+  vec3 earthCol = faluAlbedo(faluDirt, gp, earth);
+  diffuseColor.rgb *= mix(mix(grass, wood, forest), earthCol, dirt);
 }
 `;
 
@@ -155,7 +159,10 @@ export function groundMaterial(weights: GroundWeights, map: { width: number; hei
       .replace('#include <common>', `#include <common>\n${GLSL}`)
       .replace('#include <map_fragment>', MAIN);
   };
+  let current: Season | null = null;
   const setSeason = (season: Season) => {
+    if (season === current) return;
+    current = season;
     const look = LOOKS[season];
     const winter = season === 'winter';
     uniforms.faluStreet.value.set(look.street);

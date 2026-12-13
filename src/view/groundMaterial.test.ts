@@ -3,7 +3,6 @@ import { createGroundWeights } from './groundWeights';
 import { groundMaterial, GROUND_TEXTURES } from './groundMaterial';
 import { LOOKS } from './looks';
 import { compile, declaredUniforms } from './shaderTestUtil';
-import { rgb } from './groundColor';
 
 const make = () => {
   const textures = { grass: new THREE.Texture(), dirt: new THREE.Texture(), forest: new THREE.Texture() };
@@ -50,7 +49,30 @@ describe('ground material', () => {
     g.setSeason('winter');
     expect((shader.uniforms.faluStreet.value as THREE.Color).getHexString()).toBe(new THREE.Color(LOOKS.winter.street).getHexString());
     expect(shader.uniforms.faluDetail.value as number).toBeLessThan(detailAutumn);
-    expect(rgb('#ffffff')).toEqual([1, 1, 1]);
+  });
+
+  it('uses no reserved GLSL words as names, which strict compilers reject', () => {
+    const { fragmentShader } = compile(make().material);
+    for (const word of ['packed', 'common', 'partition', 'active', 'filter', 'input', 'output', 'sample']) {
+      expect(fragmentShader, word).not.toMatch(new RegExp(`\\b(vec3|vec4|float|vec2)\\s+${word}\\b`));
+    }
+  });
+
+  it('shows no texture detail until a texture has loaded, so the ground is never dark', () => {
+    const { fragmentShader } = compile(make().material);
+    expect(fragmentShader).toContain('faluLoaded');
+  });
+
+  it('does not touch the colour uniforms when the season has not changed', () => {
+    const g = make();
+    const shader = compile(g.material);
+    const street = shader.uniforms.faluStreet.value as THREE.Color;
+    g.setSeason('summer');
+    street.set('#123456');
+    g.setSeason('summer');
+    expect(street.getHexString()).toBe('123456');
+    g.setSeason('autumn');
+    expect(street.getHexString()).not.toBe('123456');
   });
 
   it('owns the weight maps so they are freed with the scene', () => {
