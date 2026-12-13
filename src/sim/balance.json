@@ -722,5 +722,91 @@
     "wellAttendedFrom": 3,
     "minEvenings": 3,
     "coldReliefEvery": 2
+  },
+  "grass": {
+    "chunk": 8,
+    "margin": 8,
+    "seed": 61,
+    "density": {
+      "base": 30,
+      "lushGain": 260,
+      "lushFrom": 0.35,
+      "lushMax": 0.7
+    },
+    "tall": {
+      "from": 0.5,
+      "range": 0.12,
+      "edgeRadius": 2.2,
+      "edgeBonus": 0.35
+    },
+    "seasons": {
+      "spring": {
+        "density": 0.8,
+        "tallShare": 0.8,
+        "pasture": [
+          0.07,
+          0.17
+        ],
+        "tall": [
+          0.22,
+          0.45
+        ]
+      },
+      "summer": {
+        "density": 1,
+        "tallShare": 1,
+        "pasture": [
+          0.1,
+          0.24
+        ],
+        "tall": [
+          0.4,
+          0.9
+        ]
+      },
+      "autumn": {
+        "density": 0.85,
+        "tallShare": 0.7,
+        "pasture": [
+          0.08,
+          0.18
+        ],
+        "tall": [
+          0.25,
+          0.5
+        ]
+      },
+      "winter": {
+        "density": 0.1,
+        "tallShare": 0,
+        "pasture": [
+          0.05,
+          0.1
+        ],
+        "tall": [
+          0.08,
+          0.12
+        ]
+      }
+    },
+    "width": {
+      "pasture": 0.02,
+      "tall": 0.026,
+      "far": 2
+    },
+    "lod": {
+      "near": 14,
+      "blend": 3,
+      "far": 40,
+      "fade": 12,
+      "farKeep": 0.5
+    },
+    "look": {
+      "facing": 0.35,
+      "round": 0.6,
+      "upBias": 0.5,
+      "lean": 0.5
+    },
+    "reducedDensity": 0.5
   }
 }
