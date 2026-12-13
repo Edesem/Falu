@@ -13,6 +13,7 @@ import { addBuilding, markPlot } from '../sim/building';
 import { useKeyboardControls } from './useKeyboardControls';
 import { removeAt } from '../view/removeTarget';
 import * as building from '../sim/building';
+import { buildingPreview } from '../view/buildingPreview';
 
 vi.mock('../view/buildingPreview', () => ({ buildingPreview: vi.fn(() => null) }));
 vi.mock('../sim/building', async (importOriginal) => {
@@ -20,7 +21,10 @@ vi.mock('../sim/building', async (importOriginal) => {
   return { ...actual, hasSpots: vi.fn(actual.hasSpots) };
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.mocked(buildingPreview).mockReturnValue(null);
+});
 
 function ToolProbe() {
   const { tool } = useUi();
@@ -60,15 +64,13 @@ describe('BuildMenu', () => {
     expect(screen.queryByTestId('build-house')).toBeNull();
   });
 
-  it('shows a picture of each building when one can be drawn', async () => {
-    const preview = await import('../view/buildingPreview');
-    vi.mocked(preview.buildingPreview).mockReturnValue('data:image/png;base64,AAAA');
+  it('shows a picture of each building when one can be drawn', () => {
+    vi.mocked(buildingPreview).mockReturnValue('data:image/png;base64,AAAA');
     renderWith(<BuildMenu />);
     openTab('Jobs');
     const img = within(screen.getByTestId('build-field')).getByTestId('thumb-field') as HTMLImageElement;
     expect(img.tagName).toBe('IMG');
     expect(img.getAttribute('src')).toBe('data:image/png;base64,AAAA');
-    vi.mocked(preview.buildingPreview).mockReturnValue(null);
   });
 
   it('falls back to an icon when no picture can be drawn', () => {

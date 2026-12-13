@@ -1,6 +1,5 @@
 import * as THREE from 'three';
-import { addBuilding } from '../sim/building';
-import { DEFAULT_HOUSE, type BuildingKind, type HouseOptions } from '../sim/map';
+import { BUILDING_SPECS, DEFAULT_HOUSE, type Building, type BuildingKind, type HouseOptions } from '../sim/map';
 import { createInitialState, type GameState } from '../sim/state';
 import { buildingModelUnmerged } from './buildings';
 
@@ -46,9 +45,10 @@ function draw(kind: BuildingKind, house?: HouseOptions): string | null {
   try {
     world ??= createInitialState(1);
     const s = world;
-    const b = addBuilding(s, kind, { x: 0, y: 0, rot: 0 }, { done: true, house });
+    // A finished building made on the spot, never added to the world, so nothing is left behind.
+    const [w, h] = BUILDING_SPECS[kind].size;
+    const b: Building = { id: -1, kind, x: 0, y: 0, rot: 0, w, h, required: 1, progress: 1, done: true, house: kind === 'house' ? { ...DEFAULT_HOUSE, ...house } : undefined };
     const model = buildingModelUnmerged(s, b, { season: 'summer', inhabited: false, festive: false, familyColor: '#b3213b' });
-    s.buildings.pop();
     model.position.set(0, 0, 0);
     model.rotation.y = Math.PI * 0.12;
 

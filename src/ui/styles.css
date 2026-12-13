@@ -65,7 +65,7 @@ h2 { font: 600 16px/1.2 var(--serif); margin: 0 0 8px; color: var(--wood); lette
 .view canvas { display: block; }
 .tools { display: flex; gap: 6px; margin-bottom: 6px; }
 /* The build bar is wide and short so the village stays in view while the player picks. */
-.dock-panel.build-panel { width: min(960px, calc(100vw - 24px)); overflow: hidden; }
+.dock-panel.build-panel { width: min(960px, calc(100vw - 24px)); overflow-x: hidden; overflow-y: auto; }
 .dock-panel.build-panel .build { padding-bottom: 6px; }
 .build-head { display: flex; align-items: center; gap: 14px; padding-right: 30px; flex-wrap: wrap; }
 .build-head h2 { margin: 0; }
