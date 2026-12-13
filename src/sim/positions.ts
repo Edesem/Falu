@@ -154,7 +154,7 @@ function routinePosition(s: GameState, v: Villager, dayFraction: number, house: 
     const days = Math.min(window, Math.hypot(to[0] - from[0], to[1] - from[1]) / pace);
     return days <= 0 || dayFraction >= start + days ? to : lerp(from, to, Math.max(0, dayFraction - start) / days);
   };
-  if (dayFraction <= AT_WORK) return leg(home, workAt(0), 0, AT_WORK);
+  if (dayFraction <= AT_WORK && !(task?.type === 'gather' && task.early)) return leg(home, workAt(0), 0, AT_WORK);
   if (dayFraction < LEAVE_WORK) return workAt((dayFraction - AT_WORK) / (LEAVE_WORK - AT_WORK));
   const work = workAt(1);
   const spot = fonoSpot(s, v);

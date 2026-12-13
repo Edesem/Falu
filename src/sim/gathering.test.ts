@@ -217,3 +217,15 @@ describe('loads in odd situations', () => {
     expect(s.log.map((l) => l.text).join('\n')).toMatch(/berry season is over/);
   });
 });
+
+describe('an order given at dawn', () => {
+  it('starts walking at once instead of waiting for the working day to begin', () => {
+    const { s, who } = setup();
+    s.dayClock = 0; // the very start of a day, before WORK_DAY.atWork
+    const tree = addNode(s, who, 'tree', 5, 30);
+    expect(order(s, who, tree.id)).toBeNull();
+    stepWork(s, 1 / DAYLIGHT_SECONDS_PER_DAY); // one second of play
+    const t = who.task;
+    expect(t?.type === 'gather' && t.legT).toBeGreaterThan(0);
+  });
+});
