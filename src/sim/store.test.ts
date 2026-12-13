@@ -2,8 +2,7 @@ import balance from './balance.json';
 import { addBuilding } from './building';
 import { SUNSET_AT } from '../view/daylight';
 import { WORK_DAY } from './orders';
-import { createFullVillage, createInitialState } from './state';
-import { isExplored } from './fog';
+import { createFullVillage } from './state';
 import { dayFractionAt, GameStore, shouldAutosave } from './store';
 
 const DAY_MS = balance.secondsPerDay * 1000;
@@ -234,20 +233,5 @@ describe('gathering while the day runs', () => {
     expect(jumps.length).toBeGreaterThanOrEqual(1);
     expect(jumps[0]).toBeCloseTo(10, 6);
     expect(s.resources.wood + (who.carrying?.amount ?? 0) + s.nodes[0].amount).toBeCloseTo(30, 6);
-  });
-});
-
-describe('exploring', () => {
-  it('opens fog around the given points and notifies subscribers once, only when something opened', () => {
-    const store = new GameStore(createInitialState(1));
-    let calls = 0;
-    store.subscribe(() => calls++);
-    const x = store.state.map.width - 3;
-    const y = store.state.map.height - 3;
-    expect(store.explore([[x, y], [x - 1, y]], 5)).toBe(true);
-    expect(calls).toBe(1);
-    expect(isExplored(store.state, x, y)).toBe(true);
-    expect(store.explore([[x, y]], 5)).toBe(false);
-    expect(calls).toBe(1);
   });
 });

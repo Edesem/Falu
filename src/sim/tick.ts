@@ -1,3 +1,4 @@
+import { revealWalkedDay } from './sight';
 import balance from './balance.json';
 import { calendarOf } from './calendar';
 import { activePerks } from './cultures';
@@ -57,6 +58,7 @@ export function advanceDay(state: GameState): void {
   for (const r of RESOURCES) if (r !== 'coins') state.resources[r] = Math.min(cap, state.resources[r]);
   updateHardship(state);
   assignHouses(state);
+  revealWalkedDay(state);
 
   state.day += 1;
   startDay(state);

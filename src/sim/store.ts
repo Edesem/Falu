@@ -1,4 +1,3 @@
-import { reveal } from './fog';
 import balance from './balance.json';
 import { applyCommand, type Command } from './commands';
 import { nightStartOf, stepWork, WORK_DAY } from './orders';
@@ -69,14 +68,6 @@ export class GameStore {
   subscribe(fn: () => void): () => void {
     this.listeners.add(fn);
     return () => this.listeners.delete(fn);
-  }
-
-  /** Opens the ground within `radius` of each point (where villagers stand) and tells subscribers once if any fog lifted. Returns whether it did. */
-  explore(points: Iterable<readonly [number, number]>, radius: number): boolean {
-    let lifted = false;
-    for (const [x, y] of points) if (reveal(this.state, x, y, radius)) lifted = true;
-    if (lifted) this.changed();
-    return lifted;
   }
 
   protected changed(): void {

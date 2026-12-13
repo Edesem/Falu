@@ -1,6 +1,6 @@
 import balance from '../sim/balance.json';
 import { createFullVillage } from '../sim/state';
-import { homeOf } from './positions';
+import { homeOf } from '../sim/positions';
 import { nodeFullAmount, workBars } from './workBars';
 
 function gatherer(amount: number, kind: 'tree' | 'stone' = 'tree', leg: 'out' | 'work' | 'back' = 'work') {

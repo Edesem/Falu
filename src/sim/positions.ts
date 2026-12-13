@@ -1,12 +1,11 @@
-import balance from '../sim/balance.json';
-import type { Building, BuildingKind } from '../sim/map';
-import { calendarOf } from '../sim/calendar';
-import { attendsFono } from '../sim/fonoAttendance';
-import { JOB_SPECS } from '../sim/jobs';
-import { bankPoint } from '../sim/world';
-import { gatherSpot, homePoint, standingSpot, yardOf, yardPoint, villageCentre, walkerSpot, walkUnitsPerDay, WORK_DAY } from '../sim/orders';
-import type { GameState, Villager } from '../sim/state';
-import { fonoOpen } from './fonoLight';
+import balance from './balance.json';
+import type { Building, BuildingKind } from './map';
+import { calendarOf } from './calendar';
+import { attendsFono, fonoOpen } from './fonoAttendance';
+import { JOB_SPECS } from './jobs';
+import { bankPoint } from './world';
+import { gatherSpot, homePoint, standingSpot, yardOf, yardPoint, villageCentre, walkerSpot, walkUnitsPerDay, WORK_DAY } from './orders';
+import type { GameState, Villager } from './state';
 
 const O = balance.orders;
 
