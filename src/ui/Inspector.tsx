@@ -11,7 +11,7 @@ import { useGame } from './useGame';
 const PLURALS = { tree: 'trees', stone: 'stones', bush: 'berry bushes', outcrop: 'rock outcrops', sheep: 'sheep' } as const;
 
 function orderText(state: GameState, task: Task): string {
-  if (task.type === 'go') return task.walked >= 1 ? 'Waiting where you sent them' : 'Walking where you sent them';
+  if (task.type === 'go') return task.walked >= 1 ? 'Spending the day where you sent them' : 'Walking where you sent them';
   if (task.type === 'build') {
     const b = state.buildings.find((x) => x.id === task.buildingId);
     return `Building the ${b ? BUILDING_LABELS[b.kind].toLowerCase() : 'site'}`;
