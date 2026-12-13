@@ -75,10 +75,10 @@ export class HeldKeys {
   }
 }
 
-/** Left belongs to the map: it selects (a click or a dragged box), places or paints, so only middle-drag pans. */
-export function mouseButtonsFor() {
+/** Left belongs to the map: it selects (a click or a dragged box), places or paints. Middle-drag pans, and so does left-drag with Alt held. */
+export function mouseButtonsFor(altHeld = false) {
   return {
-    LEFT: null,
+    LEFT: altHeld ? THREE.MOUSE.PAN : null,
     MIDDLE: THREE.MOUSE.PAN,
     RIGHT: THREE.MOUSE.ROTATE,
   };

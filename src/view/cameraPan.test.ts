@@ -61,6 +61,11 @@ describe('camera panning', () => {
     expect(mouseButtonsFor().RIGHT).toBe(0); // THREE.MOUSE.ROTATE
   });
 
+  it('holding Alt turns left-drag into a pan, for mice without a middle button', () => {
+    expect(mouseButtonsFor(true).LEFT).toBe(2); // THREE.MOUSE.PAN
+    expect(mouseButtonsFor(false).LEFT).toBeNull();
+  });
+
   it('a press and release in nearly the same place is a click, a longer move is a drag', () => {
     expect(isClick({ x: 10, y: 10 }, { x: 12, y: 13 })).toBe(true);
     expect(isClick({ x: 10, y: 10 }, { x: 30, y: 10 })).toBe(false);

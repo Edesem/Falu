@@ -759,6 +759,8 @@ export function VillageView() {
         if (at) applyTool(at[0], at[1]);
         return;
       }
+      // Alt+left-drag pans the map instead of selecting.
+      if (e.altKey) return;
       pressedAt = { x: e.clientX, y: e.clientY, t: e.timeStamp };
     }
     // Dragging with the left button and nothing in hand draws a box; letting go selects every villager inside it.
@@ -877,6 +879,7 @@ export function VillageView() {
       if (selectsOnRelease(down, { x: e.clientX, y: e.clientY }, e.button, !!uiRef.current.tool)) selectAt(e);
     };
     const onKey = (e: KeyboardEvent) => {
+      controls.mouseButtons.LEFT = mouseButtonsFor(e.altKey).LEFT as THREE.MOUSE;
       if (e.key === 'Escape' && e.type === 'keydown') {
         // Esc first drops a path being dragged; only then does it put the tool away.
         if (stroke) return dropStroke();
