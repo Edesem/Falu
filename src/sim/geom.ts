@@ -28,9 +28,19 @@ export function closestOnSegment(p: Pt, a: Pt, b: Pt): Pt {
   return [a[0] + dx * t, a[1] + dy * t];
 }
 
+/** Squared distance from `p` to segment a-b. Allocation-free: the hot loops of ground queries call it millions of times. */
+function distToSegmentSq(p: Pt, a: Pt, b: Pt): number {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const len2 = dx * dx + dy * dy;
+  const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / len2));
+  const ex = p[0] - (a[0] + dx * t);
+  const ey = p[1] - (a[1] + dy * t);
+  return ex * ex + ey * ey;
+}
+
 function distToSegment(p: Pt, a: Pt, b: Pt): number {
-  const c = closestOnSegment(p, a, b);
-  return Math.hypot(p[0] - c[0], p[1] - c[1]);
+  return Math.sqrt(distToSegmentSq(p, a, b));
 }
 
 /** Ray-casting point-in-polygon. Points on an edge or vertex count as inside. */
@@ -40,7 +50,7 @@ export function pointInPolygon(p: Pt, poly: readonly Pt[]): boolean {
   for (let i = 0, j = n - 1; i < n; j = i++) {
     const a = poly[i];
     const b = poly[j];
-    if (distToSegment(p, a, b) < 1e-9) return true;
+    if (distToSegmentSq(p, a, b) < 1e-18) return true;
     if (a[1] > p[1] !== b[1] > p[1] && p[0] < ((b[0] - a[0]) * (p[1] - a[1])) / (b[1] - a[1]) + a[0]) {
       inside = !inside;
     }

@@ -147,6 +147,24 @@ function distToSegment(p: Pt, a: Pt, b: Pt): number {
   return Math.hypot(p[0] - (a[0] + dx * u), p[1] - (a[1] + dy * u));
 }
 
+/** Distance from `p` to a polyline (0 for an empty one, as `nearestOnPolyline` says). Must agree with `nearestOnPolyline(...).dist` (a test checks), minus its allocations, for hot loops. */
+export function distanceToPolyline(polyline: readonly Pt[], p: Pt): number {
+  if (polyline.length === 0) return 0;
+  if (polyline.length === 1) return dist(p, polyline[0]);
+  let best = Infinity;
+  for (let i = 1; i < polyline.length; i++) {
+    const a = polyline[i - 1];
+    const b = polyline[i];
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
+    const len = Math.hypot(dx, dy);
+    const u = len < EPS ? 0 : Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (len * len)));
+    const d = Math.hypot(p[0] - (a[0] + dx * u), p[1] - (a[1] + dy * u));
+    if (d < best) best = d;
+  }
+  return best;
+}
+
 /** Closest point on a polyline to `p`, with its arc-length position, distance and segment tangent. */
 export function nearestOnPolyline(polyline: readonly Pt[], p: Pt): NearestOnPolyline {
   if (polyline.length === 0) return { point: [p[0], p[1]], t: 0, dist: 0, tangent: [1, 0] };

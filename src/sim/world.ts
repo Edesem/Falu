@@ -3,8 +3,7 @@ import { distanceToPolygon, obbOverlap, pointInObb, pointInPolygon, type Obb } f
 import type { Building, GameMap, Plot, Region } from './map';
 import type { GameNode } from './nodes';
 import { treesWithin } from './nodeIndex';
-import { pathSamples } from './paths';
-import { nearestOnPolyline } from './spline';
+import { distanceToPath } from './paths';
 
 /** Questions about the continuous world, answered from the map's polygons. */
 
@@ -74,6 +73,6 @@ export function isOpenGround(world: World, x: number, y: number, treeCounts?: (n
   if (x < 0 || y < 0 || x > map.width || y > map.height) return false;
   if (inRegion(map, 'pond', x, y) || inRegion(map, 'clay', x, y)) return false;
   if (world.plots.some((p) => pointInObb([x, y], p)) || world.buildings.some((b) => pointInObb([x, y], b))) return false;
-  if (map.paths.some((p) => nearestOnPolyline(pathSamples(p), [x, y]).dist <= p.width / 2)) return false;
+  if (map.paths.some((p) => distanceToPath(p, x, y, p.width / 2) <= p.width / 2)) return false;
   return treesNear(world, x, y, TREE_CLEARANCE, treeCounts).length === 0;
 }
