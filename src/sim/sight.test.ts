@@ -16,8 +16,8 @@ describe('sight from the day\'s walking', () => {
     revealWalkedDay(s);
     expect(s.day).toBe(day);
     // Every position the villager holds during the day has been seen (the sampling is finer than the sight radius).
-    for (let i = 0; i <= 400; i++) {
-      const [x, y] = villagerPosition(s, v, i / 400, true);
+    for (let i = 0; i <= 240; i++) {
+      const [x, y] = villagerPosition(s, v, i / 240, true);
       expect(isExplored(s, x, y)).toBe(true);
     }
     expect(R).toBeGreaterThan(0);

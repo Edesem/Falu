@@ -4,7 +4,7 @@ import { villagerPosition } from './positions';
 import type { GameState } from './state';
 
 /** How many points along each villager's day are looked at. Fine enough that a walk never skips more than a fraction of the sight radius. */
-const SAMPLES_PER_DAY = 240;
+const SAMPLES_PER_DAY = 60;
 
 /**
  * Opens the ground every villager passes near during the current day, by following their working day from dawn to night.
@@ -12,6 +12,7 @@ const SAMPLES_PER_DAY = 240;
  * Returns whether any fog lifted.
  */
 export function revealWalkedDay(state: GameState): boolean {
+  if (state.explored.every((c) => c === 1)) return false;
   let lifted = false;
   for (const v of state.villagers)
     for (let i = 0; i <= SAMPLES_PER_DAY; i++) {
