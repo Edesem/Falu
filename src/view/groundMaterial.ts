@@ -1,0 +1,170 @@
+import * as THREE from 'three';
+import type { Season } from '../sim/calendar';
+import { LOOKS } from './looks';
+import type { GroundWeights } from './groundWeights';
+
+/** The three repeating ground textures (placeholders: see docs/game-design.md), relative to the site root. */
+export const GROUND_TEXTURES = {
+  grass: 'textures/grass.jpg',
+  dirt: 'textures/dirt.jpg',
+  forest: 'textures/forest-floor.jpg',
+};
+
+export interface GroundTextures {
+  grass: THREE.Texture;
+  dirt: THREE.Texture;
+  forest: THREE.Texture;
+}
+
+/** Loads the repeating textures (they appear on the ground as soon as each arrives). */
+export function loadGroundTextures(anisotropy: number, base = import.meta.env.BASE_URL): GroundTextures {
+  const loader = new THREE.TextureLoader();
+  const load = (path: string) => {
+    const t = loader.load(base + path);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = anisotropy;
+    return t;
+  };
+  return { grass: load(GROUND_TEXTURES.grass), dirt: load(GROUND_TEXTURES.dirt), forest: load(GROUND_TEXTURES.forest) };
+}
+
+/** World units one repeat of a texture covers. */
+const TILE = 4;
+
+/** How much of a texture's own detail shows over its tint, by season: snow smooths the ground. */
+const DETAIL: Record<Season, number> = { spring: 0.9, summer: 0.9, autumn: 0.95, winter: 0.35 };
+
+/** The dark soil colour garden dirt is tinted towards, and the pale cover it has under snow. */
+const SOIL = '#6e5236';
+const SOIL_WINTER = '#e8eef2';
+
+const GLSL = /* glsl */ `
+uniform sampler2D faluW1;
+uniform sampler2D faluW2;
+uniform sampler2D faluGrass;
+uniform sampler2D faluDirt;
+uniform sampler2D faluForest;
+uniform vec2 faluMapSize;
+uniform vec3 faluStreet;
+uniform vec3 faluForestColor;
+uniform vec3 faluGarden;
+uniform vec3 faluShore;
+uniform vec3 faluClay;
+uniform float faluDetail;
+uniform float faluTile;
+varying vec2 vFaluXZ;
+
+float faluHash(vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
+float faluNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(faluHash(i), faluHash(i + vec2(1.0, 0.0)), f.x), mix(faluHash(i + vec2(0.0, 1.0)), faluHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+// A texture by world position: two scales and angles blended by a slow noise, so the repeat is hard to see.
+vec3 faluSample(sampler2D t, vec2 p) {
+  vec2 uv = p / faluTile;
+  vec3 a = texture2D(t, uv).rgb;
+  vec3 b = texture2D(t, mat2(0.8, 0.6, -0.6, 0.8) * uv * 0.61 + 0.37).rgb;
+  return mix(a, b, smoothstep(0.3, 0.7, faluNoise(p * 0.23)));
+}
+// The texture's average colour (its smallest mip), so a tint colour is the ground's average colour.
+vec3 faluMean(sampler2D t) {
+  return max(textureLod(t, vec2(0.5), 11.0).rgb, vec3(0.02));
+}
+vec3 faluAlbedo(sampler2D t, vec2 p, vec3 colour) {
+  return colour * mix(vec3(1.0), faluSample(t, p) / faluMean(t), faluDetail);
+}
+`;
+
+const MAIN = /* glsl */ `
+{
+  vec2 gp = vFaluXZ;
+  vec2 muv = gp / faluMapSize;
+  vec4 w1 = texture2D(faluW1, muv);
+  vec4 w2 = texture2D(faluW2, muv);
+  // Noise moves the borders between materials, so they wander instead of following the 8-texel weight map.
+  float jit = (faluNoise(gp * 1.6) - 0.5) * 0.34 + (faluNoise(gp * 7.0 + 3.0) - 0.5) * 0.16;
+  float dirt = smoothstep(0.32, 0.68, w1.r + jit);
+  float forest = smoothstep(0.32, 0.68, w1.g + jit * 1.2);
+  float garden = smoothstep(0.3, 0.7, w1.b + jit);
+  float shore = smoothstep(0.3, 0.7, w1.a + jit);
+  float clay = smoothstep(0.3, 0.7, w2.a + jit);
+  // Clumps of lighter and darker meadow, a few to a unit.
+  vec3 meadow = w2.rgb * (0.93 + 0.14 * faluNoise(gp * 3.1));
+  vec3 grass = faluAlbedo(faluGrass, gp, meadow);
+  vec3 wood = faluAlbedo(faluForest, gp, faluForestColor);
+  vec3 earth = faluStreet;
+  earth = mix(earth, faluGarden, garden);
+  earth = mix(earth, faluShore, shore);
+  earth = mix(earth, faluClay, clay);
+  vec3 packed = faluAlbedo(faluDirt, gp, earth);
+  diffuseColor.rgb *= mix(mix(grass, wood, forest), packed, dirt);
+}
+`;
+
+export interface GroundMaterial {
+  material: THREE.MeshStandardMaterial;
+  /** The weight maps; `needsUpdate` them after rewriting `weights`. */
+  weightTextures: { w1: THREE.DataTexture; w2: THREE.DataTexture };
+  setSeason(season: Season): void;
+}
+
+/** The ground's material: the three repeating textures blended by the weight maps over the season's tints. */
+export function groundMaterial(weights: GroundWeights, map: { width: number; height: number }, textures: GroundTextures): GroundMaterial {
+  const dataTexture = (data: Uint8Array, space: string) => {
+    const t = new THREE.DataTexture(data, weights.width, weights.height, THREE.RGBAFormat, THREE.UnsignedByteType);
+    t.colorSpace = space;
+    t.magFilter = THREE.LinearFilter;
+    t.minFilter = THREE.LinearFilter;
+    t.generateMipmaps = false;
+    t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+    t.needsUpdate = true;
+    return t;
+  };
+  // The meadow colour is stored as sRGB, so it is decoded on sampling; the weights are plain numbers.
+  const weightTextures = { w1: dataTexture(weights.w1, THREE.NoColorSpace), w2: dataTexture(weights.w2, THREE.SRGBColorSpace) };
+  const uniforms = {
+    faluW1: { value: weightTextures.w1 },
+    faluW2: { value: weightTextures.w2 },
+    faluGrass: { value: textures.grass },
+    faluDirt: { value: textures.dirt },
+    faluForest: { value: textures.forest },
+    faluMapSize: { value: new THREE.Vector2(map.width, map.height) },
+    faluStreet: { value: new THREE.Color() },
+    faluForestColor: { value: new THREE.Color() },
+    faluGarden: { value: new THREE.Color() },
+    faluShore: { value: new THREE.Color() },
+    faluClay: { value: new THREE.Color() },
+    faluDetail: { value: 1 },
+    faluTile: { value: TILE },
+  };
+  const material = new THREE.MeshStandardMaterial({ roughness: 1 });
+  material.userData.ownedTextures = [weightTextures.w1, weightTextures.w2, textures.grass, textures.dirt, textures.forest];
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vFaluXZ;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFaluXZ = position.xz;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\n${GLSL}`)
+      .replace('#include <map_fragment>', MAIN);
+  };
+  const setSeason = (season: Season) => {
+    const look = LOOKS[season];
+    const winter = season === 'winter';
+    uniforms.faluStreet.value.set(look.street);
+    uniforms.faluForestColor.value.set(look.forestFloor);
+    uniforms.faluGarden.value.set(look.garden).lerp(new THREE.Color(winter ? SOIL_WINTER : SOIL), winter ? 0.2 : 0.4);
+    uniforms.faluShore.value.set(look.shore);
+    uniforms.faluClay.value.set(look.clay);
+    uniforms.faluDetail.value = DETAIL[season];
+  };
+  setSeason('spring');
+  return { material, weightTextures, setSeason };
+}

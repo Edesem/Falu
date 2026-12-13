@@ -58,7 +58,7 @@ describe('groundWeights', () => {
     }, { t: trees[0], n: -1 }).t;
     expect(weightsAt(w, deepest.x, deepest.y).forest).toBeGreaterThan(0.9);
     // The village clearing has no trees: its middle is meadow.
-    const c = s.map.clearing;
+    const c = s.map.clearing!;
     const m = weightsAt(w, c.x + c.w / 2, c.y + c.h / 2);
     expect(m.forest).toBeLessThan(0.05);
   });
@@ -119,8 +119,8 @@ describe('groundWeights', () => {
     const dirty = syncGroundWeights(inc, s, 'spring');
     expect(dirty).toBe(true);
     const fresh = full(s);
-    expect(Buffer.from(inc.w1).equals(Buffer.from(fresh.w1))).toBe(true);
-    expect(Buffer.from(inc.w2).equals(Buffer.from(fresh.w2))).toBe(true);
+    expect(inc.w1).toEqual(fresh.w1);
+    expect(inc.w2).toEqual(fresh.w2);
     // Nothing changed since: nothing to upload.
     expect(syncGroundWeights(inc, s, 'spring')).toBe(false);
   });

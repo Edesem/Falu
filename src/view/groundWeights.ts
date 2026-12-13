@@ -1,6 +1,6 @@
 /**
  * The ground's material weights: a low-resolution map (8 texels per world unit) of how much of each ground material
- * lies at every point, which the ground shader blends the three tiling textures by (see `ground.ts`).
+ * lies at every point, which the ground shader blends the three tiling textures by (see `groundMaterial.ts`).
  *
  * Two RGBA8 maps share the texel grid (row j is world y = j / WEIGHT_PX, so a texture over the map needs no flip):
  *  - `w1`: R dirt (paths, and the packed earth under gardens, shore and clay), G forest floor,
@@ -149,6 +149,9 @@ export function updateGroundWeights(
       const pitW = lakeW > 0.999 ? 0 : regionWeight(pitNear, x, y);
       let garden = 0;
       for (const p of plots) {
+        // Skip a plot that cannot be within the soft edge: its bounding circle, widened by the edge, is far away.
+        const reachP = Math.hypot(p.w, p.h) / 2 + 0.3;
+        if (Math.abs(x - p.x) > reachP || Math.abs(y - p.y) > reachP) continue;
         const d = obbSignedDistance(p, x, y);
         if (d < 0.3) garden = Math.max(garden, weightAtDistance(d, 0.3));
       }
