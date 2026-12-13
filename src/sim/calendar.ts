@@ -11,6 +11,9 @@ export interface CalendarDate {
 
 const DAYS = balance.daysPerSeason;
 
+/** Days in a full year: one `daysPerSeason` per season. */
+export const YEAR_DAYS = SEASONS.length * DAYS;
+
 export function calendarOf(day: number): CalendarDate {
   const seasonIndex = Math.floor(day / DAYS);
   return {

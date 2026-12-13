@@ -1,6 +1,6 @@
 import { revealWalkedDay } from './sight';
 import balance from './balance.json';
-import { calendarOf } from './calendar';
+import { calendarOf, YEAR_DAYS } from './calendar';
 import { activePerks } from './cultures';
 import { openMarket } from './market';
 import { applyBuilderWork, storageCap } from './building';
@@ -63,7 +63,7 @@ export function advanceDay(state: GameState): void {
 
   state.day += 1;
   startDay(state);
-  if (state.day % (balance.daysPerSeason * 4) === 0) {
+  if (state.day % (YEAR_DAYS) === 0) {
     // With long years, childhood would take hours of play: children grow up faster, up to coming of age.
     for (const v of state.villagers) {
       v.age =

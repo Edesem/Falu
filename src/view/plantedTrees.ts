@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import balance from '../sim/balance.json';
+import { YEAR_DAYS } from '../sim/calendar';
 import type { GameNode } from '../sim/nodes';
 import { geo, mat } from './materials';
 import { freeze } from './staticMatrix';
 
-const GROW_DAYS = balance.nodes.plant.cuttableYears * 4 * balance.daysPerSeason;
+const GROW_DAYS = balance.nodes.plant.cuttableYears * YEAR_DAYS;
 const STEPS = 6;
 
 /** How grown a planted tree looks, 0 (just planted) to 1 (cuttable age), in `STEPS` steps so it is only rebuilt when it visibly changes. */

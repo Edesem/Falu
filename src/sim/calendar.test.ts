@@ -1,6 +1,13 @@
-import { calendarOf, formatDate } from './calendar';
+import balance from './balance.json';
+import { calendarOf, formatDate, SEASONS, YEAR_DAYS } from './calendar';
 
 describe('calendar', () => {
+  it('has a year of one season length per season, and year 2 starts on its last day + 1', () => {
+    expect(YEAR_DAYS).toBe(SEASONS.length * balance.daysPerSeason);
+    expect(calendarOf(YEAR_DAYS - 1).year).toBe(1);
+    expect(calendarOf(YEAR_DAYS)).toEqual({ year: 2, season: 'spring', dayOfSeason: 1 });
+  });
+
   it('starts in spring of year 1 on day 1', () => {
     expect(calendarOf(0)).toEqual({ year: 1, season: 'spring', dayOfSeason: 1 });
   });
