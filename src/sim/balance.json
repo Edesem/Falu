@@ -40,10 +40,10 @@
     "woodcutter": {
       "resource": "wood",
       "perDay": {
-        "spring": 4,
-        "summer": 4,
-        "autumn": 4,
-        "winter": 4
+        "spring": 6,
+        "summer": 6,
+        "autumn": 6,
+        "winter": 6
       }
     },
     "reedCutter": {
@@ -103,18 +103,18 @@
     "miner": {
       "resource": "stone",
       "perDay": {
-        "spring": 3,
-        "summer": 3,
-        "autumn": 3,
-        "winter": 2
+        "spring": 5,
+        "summer": 5,
+        "autumn": 5,
+        "winter": 3
       }
     },
     "gatherer": {
       "resource": "food",
       "perDay": {
         "spring": 0,
-        "summer": 4,
-        "autumn": 4,
+        "summer": 6,
+        "autumn": 6,
         "winter": 0
       }
     }

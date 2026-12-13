@@ -1,5 +1,5 @@
 import balance from './balance.json';
-import { addBuilding } from './building';
+import { addBuilding, storageCap } from './building';
 import { createFullVillage, type GameState, type Villager } from './state';
 import { dailyProduction, workerOutputMultiplier } from './jobs';
 import { advanceDay } from './tick';
@@ -52,8 +52,8 @@ describe('production per job', () => {
     expect(dailyProduction(soloVillage('smith')).coins).toBeCloseTo(3);
   });
 
-  it('a woodcutter in the family trade makes 4 wood × 1.25', () => {
-    expect(dailyProduction(soloVillage('woodcutter')).wood).toBeCloseTo(5);
+  it('a woodcutter in the family trade makes its rate × 1.25', () => {
+    expect(dailyProduction(soloVillage('woodcutter')).wood).toBeCloseTo(balance.jobs.woodcutter.perDay.summer * 1.25);
   });
 
   it('idle villagers make nothing', () => {
@@ -127,6 +127,21 @@ describe('daily resources', () => {
   it('production is added to stores each day', () => {
     const s = soloVillage('woodcutter');
     advanceDay(s);
-    expect(s.resources.wood).toBeCloseTo(120 + 5 - 2); // +5 cut, −2 heating
+    expect(s.resources.wood).toBeCloseTo(120 + balance.jobs.woodcutter.perDay.summer * 1.25 - 2); // the cut, −2 heating
+  });
+});
+
+describe('node jobs and the stores (#214, #204)', () => {
+  const NODE_JOBS = ['woodcutter', 'miner', 'gatherer'] as const;
+
+  it.each(NODE_JOBS)('a %s is well past the old 3-4 a day', (job) => {
+    const best = Math.max(...Object.values(balance.jobs[job].perDay));
+    expect(best).toBeGreaterThan(4);
+  });
+
+  it.each(NODE_JOBS)('a season of one %s does not fill the stores on its own', (job) => {
+    const perDay = Object.values(balance.jobs[job].perDay);
+    const season = Math.max(...perDay) * 1.25 * (1 + balance.work.maxSkill) * balance.daysPerSeason; // family trade bonus and full skill
+    expect(season).toBeLessThan(storageCap(createFullVillage()));
   });
 });
