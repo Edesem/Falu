@@ -235,3 +235,17 @@ describe('gathering while the day runs', () => {
     expect(s.resources.wood + (who.carrying?.amount ?? 0) + s.nodes[0].amount).toBeCloseTo(30, 6);
   });
 });
+
+describe('GameStore sight', () => {
+  it('opens fog during the day as villagers walk, before the day ends, and tells subscribers', () => {
+    const g = new GameStore(createFullVillage());
+    g.state.explored.fill(0);
+    g.setSpeed('normal');
+    let calls = 0;
+    g.subscribe(() => calls++);
+    g.elapse(DAY_MS / 3);
+    expect(g.state.day).toBe(0);
+    expect(g.state.explored.some((c) => c === 1)).toBe(true);
+    expect(calls).toBeGreaterThan(0);
+  });
+});

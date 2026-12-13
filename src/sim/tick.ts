@@ -41,6 +41,8 @@ export function dailyDelta(state: GameState): Resources {
 }
 
 export function advanceDay(state: GameState): void {
+  // The ground villagers walk past today, followed from the state the day began in, before the day's work and orders change it.
+  revealWalkedDay(state);
   // Forests regrow overnight, before the day's cutting.
   regrowForests(state);
   const produced = dailyProduction(state, true);
@@ -58,7 +60,6 @@ export function advanceDay(state: GameState): void {
   for (const r of RESOURCES) if (r !== 'coins') state.resources[r] = Math.min(cap, state.resources[r]);
   updateHardship(state);
   assignHouses(state);
-  revealWalkedDay(state);
 
   state.day += 1;
   startDay(state);

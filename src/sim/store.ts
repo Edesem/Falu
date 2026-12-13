@@ -1,3 +1,4 @@
+import { revealWalkedDay } from './sight';
 import balance from './balance.json';
 import { applyCommand, type Command } from './commands';
 import { nightStartOf, stepWork, WORK_DAY } from './orders';
@@ -53,6 +54,8 @@ export class GameStore {
   private workMs = 0;
   /** Where the night's fast-forward begins today: later while the winter fonó evening is on. Fixed at dawn so the clock never jumps. */
   private nightStart: number;
+  /** How far through today the villagers' sight has been followed (0..1). */
+  private sightTo = 0;
   private listeners = new Set<() => void>();
 
   constructor(state: GameState = createInitialState()) {
@@ -82,6 +85,7 @@ export class GameStore {
     this.resumeSpeed = 'normal';
     this.carryMs = 0;
     this.nightStart = nightStartFor(this.state);
+    this.sightTo = 0;
     this.changed();
   }
 
@@ -99,6 +103,7 @@ export class GameStore {
     this.resumeSpeed = 'normal';
     this.carryMs = 0;
     this.nightStart = nightStartFor(this.state);
+    this.sightTo = 0;
     this.changed();
     return true;
   }
@@ -131,6 +136,7 @@ export class GameStore {
     while (this.carryMs >= MS_PER_DAY && this.speed !== 'paused') {
       this.carryMs -= MS_PER_DAY;
       advanceDay(this.state);
+      this.sightTo = 0;
       this.nightStart = nightStartFor(this.state);
       advanced = true;
       if (this.state.summary || this.state.market?.day === this.state.day) {
@@ -141,7 +147,13 @@ export class GameStore {
     }
     // Gatherers walk, work and carry as the day runs; the stores grow as each load reaches the house.
     let worked = false;
-    if (this.speed !== 'paused') worked = stepWork(this.state, this.dayFraction, this.nightStart);
+    if (this.speed !== 'paused') {
+      worked = stepWork(this.state, this.dayFraction, this.nightStart);
+      // Villagers see the ground as they walk it today, not only when the day ends.
+      const frac = this.dayFraction;
+      if (revealWalkedDay(this.state, this.sightTo, frac)) advanced = true;
+      this.sightTo = Math.max(this.sightTo, frac);
+    }
     if (worked) this.workMs += ms;
     if (advanced || (worked && this.workMs >= WORK_NOTIFY_MS)) {
       this.workMs = 0;
