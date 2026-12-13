@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { clockText, dayPeriod, hourOf } from './clock';
 import { formatDate } from '../sim/calendar';
 import { RESOURCES } from '../sim/state';
 import type { Speed } from '../sim/store';
@@ -17,6 +18,27 @@ const SPEEDS: { speed: Speed; label: string; icon: string }[] = [
   { speed: 'fast', label: 'Fast', icon: '⏩' },
   { speed: 'fastest', label: 'Fastest', icon: '⏭' },
 ];
+
+const PERIOD_ICON = { Morning: '🌅', Afternoon: '☀️', Evening: '🌇', Night: '🌙' } as const;
+
+/** The time of day. The store's clock runs between store changes, so this looks at it a few times a second. */
+function Clock() {
+  const game = useGame();
+  const read = () => Math.floor(hourOf(game.state.day, game.dayFraction) * 12); // changes every 5 game minutes
+  const [, setStep] = useState(read);
+  useEffect(() => {
+    const id = setInterval(() => setStep(read()), 250);
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [game]);
+  const hour = hourOf(game.state.day, game.dayFraction);
+  const period = dayPeriod(hour);
+  return (
+    <span className="clock" data-testid="clock" title="Time of day">
+      {PERIOD_ICON[period]} {clockText(Math.floor(hour * 12) / 12)} <small>{period}</small>
+    </span>
+  );
+}
 
 export function TopBar({ onNewGame }: { onNewGame?: () => void } = {}) {
   const game = useGame();
@@ -54,6 +76,7 @@ export function TopBar({ onNewGame }: { onNewGame?: () => void } = {}) {
         <b>{state.villageName}</b>
       </span>
       <strong className="date">{formatDate(state.day)}</strong>
+      <Clock />
       <span className="speeds">
         {SPEEDS.map((s) => (
           <button
