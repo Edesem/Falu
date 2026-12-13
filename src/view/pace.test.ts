@@ -22,7 +22,8 @@ describe('walk pace to an object vs open ground', () => {
         const target = kind === 'tree' ? ({ type: 'node', id: tree.id, dayFraction: startF, from } as const) : ({ type: 'point', x: spot[0], y: spot[1], dayFraction: startF, from } as const);
         expect(applyCommand(s, { type: 'orderVillager', villagerId: v.id, target })).toBeNull();
         const p0 = villagerPosition(s, v, startF, true);
-        const p1 = villagerPosition(s, v, startF + 0.1, true);
+        // Short enough that the gatherer is still on the way out: a load is 10 seconds of work now, so the route loops within minutes.
+        const p1 = villagerPosition(s, v, startF + 0.01, true);
         return dist(p0, p1);
       };
       // The gatherer stops beside the tree (not on it), so they cover a little less ground than a walk to the same point.

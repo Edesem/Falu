@@ -1,6 +1,6 @@
 import balance from './balance.json';
 import { applyCommand } from './commands';
-import { dailyGathering, dropOffPoint, homePoint, yardOf, yardPoint, idleVillagers, tripTimes, villageCentre, walkable, walkPerDay, walkerSpot, currentSpot, WORK_DAY } from './orders';
+import { dailyGathering, dropOffPoint, homePoint, yardOf, yardPoint, idleVillagers, tripTimes, villageCentre, walkable, walkPerDay, walkerSpot, currentSpot, WORK_DAY, GATHER_ROUTE_SECONDS } from './orders';
 import { attendsFono } from './fonoAttendance';
 import { deserialize, serialize } from './save';
 import { createFullVillage, type GameState, type Villager } from './state';
@@ -64,6 +64,19 @@ function days(s: GameState, n: number) {
   for (let i = 0; i < n; i++) advanceDay(s);
 }
 
+/**
+ * Days with the stores emptied each morning: a gatherer fills 500 of a resource in a day now (a load is 10, a second a unit),
+ * and a full store ends the order, so tests that count what was cut need room every day.
+ */
+function daysWithRoom(s: GameState, n: number) {
+  for (let i = 0; i < n; i++) {
+    s.resources.wood = 0;
+    s.resources.stone = 0;
+    s.resources.food = 100;
+    advanceDay(s);
+  }
+}
+
 describe('ordering a villager to gather', () => {
   it('sends them to the node and takes them off their job', () => {
     const { s, who } = setup();
@@ -106,15 +119,15 @@ describe('a gathering day', () => {
     const farTree = addNode(far.s, far.who, 'tree', 11, 400, 0);
     order(near.s, near.who, nearTree.id);
     order(far.s, far.who, farTree.id);
-    days(near.s, 10);
-    days(far.s, 10);
+    daysWithRoom(near.s, 1);
+    daysWithRoom(far.s, 1);
     const nearCut = 400 - nearTree.amount;
     const farCut = 400 - farTree.amount;
     expect(farCut).toBeGreaterThan(0);
     expect(nearCut).toBeGreaterThan(farCut);
-    // Wood arrives in whole loads (4 a trip).
-    expect(nearCut % 4).toBe(0);
-    expect(farCut % 4).toBe(0);
+    // Wood arrives in whole loads (10 a trip).
+    expect(nearCut % 10).toBe(0);
+    expect(farCut % 10).toBe(0);
   });
 
   it('delivers a load the first day even from a node at the edge of the search radius', () => {
@@ -134,8 +147,8 @@ describe('a gathering day', () => {
     c.who.age = 12;
     order(a.s, a.who, t1.id);
     order(c.s, c.who, t2.id);
-    days(a.s, 8);
-    days(c.s, 8);
+    daysWithRoom(a.s, 1);
+    daysWithRoom(c.s, 1);
     // Compare what was picked, not the stores: a child also eats less.
     expect(400 - t1.amount).toBeGreaterThan(400 - t2.amount);
     expect(400 - t2.amount).toBeGreaterThan(0);
@@ -143,10 +156,10 @@ describe('a gathering day', () => {
 
   it('practises the matching skill', () => {
     const { s, who } = setup();
-    const tree = addNode(s, who, 'tree', 3, 400);
+    const tree = addNode(s, who, 'tree', 3, 4000);
     const before = who.skills.woodcutter ?? 0;
     order(s, who, tree.id);
-    days(s, 5);
+    daysWithRoom(s, 1);
     expect(who.skills.woodcutter ?? 0).toBeGreaterThan(before);
   });
 });
@@ -738,5 +751,27 @@ describe('walking pace', () => {
     const campUnits = balance.orders.dailyTripMax * balance.orders.walkUnitsPerDay;
     expect(campUnits).toBeGreaterThan(6);
     expect(campUnits).toBeLessThan(10);
+  });
+});
+
+describe('carrying capacity and gather pace', () => {
+  it('holds 10 of anything before heading home', () => {
+    for (const kind of ['tree', 'stone', 'bush', 'outcrop'] as const) expect(balance.orders.gather[kind].carry).toBe(10);
+  });
+
+  it('gathers one unit per real second at normal speed, so a full load takes 10 seconds of work', () => {
+    const { s, who } = setup();
+    // Route time is in "working days"; one of those lasts GATHER_ROUTE_SECONDS of real time at normal speed.
+    const { work } = tripTimes(s, who, 'tree', 0, 0, 10);
+    expect(work * GATHER_ROUTE_SECONDS).toBeCloseTo(10 * (1 / (1 + (who.skills.woodcutter ?? 0))), 6);
+  });
+
+  it('delivers a whole 10-unit load per trip', () => {
+    const { s, who } = setup();
+    const tree = addNode(s, who, 'tree', 4, 400);
+    order(s, who, tree.id);
+    daysWithRoom(s, 1);
+    expect((400 - tree.amount) % 10).toBe(0);
+    expect(400 - tree.amount).toBeGreaterThan(0);
   });
 });

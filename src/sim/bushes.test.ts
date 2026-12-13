@@ -1,6 +1,6 @@
 import { applyCommand } from './commands';
 import { bearsBerries, gatherable, generateNodes } from './nodes';
-import { homePoint } from './orders';
+import { dropOffPoint, homePoint } from './orders';
 import { calendarOf } from './calendar';
 import balance from './balance.json';
 import { createFullVillage, type GameState } from './state';
@@ -140,9 +140,13 @@ describe('the end of the berry season', () => {
     const s = createFullVillage(7);
     const who = s.villagers.find((v) => v.age >= 20)!;
     for (const v of s.villagers) v.job = 'idle';
-    s.resources.food = 200;
+    s.resources.food = 0; // room for a day of picking: a picker fills the stores in a day or two now (10 a trip, a second a berry)
     s.day = 3 * D - 1; // last day of autumn
     const bush = bushesOf(s)[0];
+    bush.amount = 100000; // so the bushes cannot run out before the season does
+    const door = dropOffPoint(s, who);
+    bush.x = door[0] + 10; // far enough that a day's picking does not fill the stores
+    bush.y = door[1];
     applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'node', id: bush.id } });
     advanceDay(s); // winter begins
     advanceDay(s);
