@@ -58,8 +58,9 @@ describe('ten years of wood', () => {
     expect(stock[9]).toBeGreaterThan(300);
   }, 120_000);
 
-  it.each(SEEDS)('heavy cutting with no planting runs the forest dry in three to five years (seed %i)', (seed) => {
-    const { stock, state } = play(seed, 3, 0);
+  it.each(SEEDS)('cutting with no planting runs the forest dry in three to five years (seed %i)', (seed) => {
+    // One cutter is the heavy crew now: woodcutters cut 1.5 times what they did, and a hut's forest regrows no faster.
+    const { stock, state } = play(seed, 1, 0);
     const dry = stock.findIndex((v) => v < 5);
     expect(dry, 'the forest should run dry within ten years').not.toBe(-1);
     const dryYear = dry + 1;

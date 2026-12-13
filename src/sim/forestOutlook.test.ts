@@ -6,6 +6,9 @@ import { advanceDay } from './tick';
 
 const T = balance.nodes.tree;
 const YEAR = 4 * balance.daysPerSeason;
+/** What one plain woodcutter cuts in a day: the job's rate in balance.json, so a retune does not break these. */
+const CUT = balance.jobs.woodcutter.perDay;
+const CUT_PER_DAY = (CUT.spring + CUT.summer + CUT.autumn + CUT.winter) / 4;
 
 type Tree = { id: number; x: number; y: number; amount: number; plantedOn?: number };
 
@@ -80,7 +83,7 @@ describe('forestOutlook', () => {
   it('says what the woodcutters take in a year and when it runs out', () => {
     const s = game([{ id: 1, x: 10, y: 11, amount: 30 }], 1);
     const o = forestOutlook(s)!;
-    expect(o.cutPerYear).toBeCloseTo(4 * YEAR);
+    expect(o.cutPerYear).toBeCloseTo(CUT_PER_DAY * YEAR);
     expect(o.shrinking).toBe(true);
     expect(o.seasonsLeft).toBeLessThan(1);
   });
@@ -96,7 +99,7 @@ describe('forestOutlook', () => {
     s.buildings.push({ id: 901, kind: 'woodcutterHut', x: 60, y: 59, w: 1, h: 1, rot: 0, done: true } as never);
     expect(forestOutlook(s, 900)?.stock).toBe(30);
     expect(forestOutlook(s, 901)?.stock).toBe(20);
-    expect(forestOutlook(s, 900)?.cutPerYear).toBeCloseTo(4 * YEAR);
+    expect(forestOutlook(s, 900)?.cutPerYear).toBeCloseTo(CUT_PER_DAY * YEAR);
     expect(forestOutlook(s)?.stock).toBe(50);
   });
 });
