@@ -5,6 +5,7 @@ import { VillageView } from '../view/VillageView';
 import { AudioProvider, useGameSounds } from './audio';
 import { DayBanner } from './DayBanner';
 import { Decisions } from './Decisions';
+import { DevMenu } from './DevMenu';
 import { Settlers } from './Settlers';
 import { Dock } from './Dock';
 import { FestivalResult } from './FestivalResult';
@@ -87,6 +88,7 @@ function Game({ onNewGame }: { onNewGame: () => void }) {
         <UnlockCelebration />
         <Dock />
         <Minimap />
+        <DevMenu />
       </main>
       <FestivalResult />
       <SeasonSummary />
