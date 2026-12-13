@@ -25,6 +25,7 @@ describe('clock labels', () => {
     expect(clockText(12)).toBe('12:00 pm');
     expect(clockText(15.5)).toBe('3:30 pm');
     expect(clockText(24)).toBe('12:00 am');
+    for (let m = 0; m < 24 * 12; m++) expect(clockText(m / 12)).toMatch(new RegExp(`:${String((m % 12) * 5).padStart(2, '0')} `)); // every 5 minutes, no float slips
     expect(clockText(32.25)).toBe('8:15 am'); // hours past 24 wrap to the next morning
   });
 });

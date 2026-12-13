@@ -12,7 +12,7 @@ export function dayPeriod(hour: number): 'Morning' | 'Afternoon' | 'Evening' | '
 
 /** An hour as people say it: "9:00 am", "3:30 pm". */
 export function clockText(hour: number): string {
-  const total = Math.floor((((hour % 24) + 24) % 24) * 60);
+  const total = Math.floor((((hour % 24) + 24) % 24) * 60 + 1e-6); // the epsilon keeps 35 minutes from reading as 34.999…
   const h = Math.floor(total / 60);
   const m = total % 60;
   return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`;
