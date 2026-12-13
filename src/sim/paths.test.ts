@@ -109,6 +109,17 @@ describe('drawPath: obstacles', () => {
     }
   });
 
+  it('refuses a path through a live bush but clears a picked-clean one', () => {
+    const s = emptyState();
+    const { x, y } = dryRow(s);
+    s.nodes.push({ id: 907, kind: 'bush', x: x + 2, y, amount: 10 });
+    expect(drawPath(s, [[x, y], [x + 4, y]])).toMatch(/bush/i);
+    expect(s.map.paths).toHaveLength(0);
+    s.nodes[0].amount = 0;
+    expect(drawPath(s, [[x, y], [x + 4, y]])).toBeNull();
+    expect(s.nodes).toHaveLength(0);
+  });
+
   it('lets a path pass beside a stone', () => {
     const s = emptyState();
     const { x, y } = dryRow(s);
