@@ -46,6 +46,8 @@ const fragment = /* glsl */ `
 
 export interface FogLayer {
   group: THREE.Group;
+  /** The mask texture (one byte per fog cell, 255 seen), which the grass reads to keep off unexplored ground. */
+  mask: THREE.DataTexture;
   /** Redraws the fog from the explored flags. Cheap: one small texture upload. */
   update: (s: Pick<GameState, 'explored'>) => void;
   /** Tints the fog to the sky's haze colour and dims it at night. */
@@ -57,7 +59,7 @@ export interface FogLayer {
 /**
  * A dense mist lying over the land that has not been explored: a few translucent sheets that follow the terrain,
  * all painted from one low-resolution mask of the fog cells. Linear filtering and noise in the shader soften the edge.
- * Nothing under the fog needs to be drawn at all (see `applyFog` on trees and grass and `hiddenByFog` for objects),
+ * Nothing under the fog needs to be drawn at all (see `applyFog` on trees, `hiddenByFog` for objects, and the fog mask the grass shader reads),
  * so the sheets only have to look thick.
  */
 export function buildFog(map: GameMap, s: Pick<GameState, 'explored'>): FogLayer {
@@ -106,6 +108,7 @@ export function buildFog(map: GameMap, s: Pick<GameState, 'explored'>): FogLayer
   });
   return {
     group,
+    mask: texture,
     update(state) {
       (texture.image.data as Uint8Array).set(fogMask(state));
       texture.needsUpdate = true;

@@ -34,6 +34,8 @@ export interface GroundWeights {
   w2: Uint8Array;
   /** What was last written, so a sync can redo only what changed. */
   painted?: { season: Season; features: Feature[] };
+  /** The world box the last sync repainted (null when it changed nothing), for what stands on the ground to follow. */
+  changed?: { minX: number; minY: number; maxX: number; maxY: number } | null;
 }
 
 export function createGroundWeights(map: Pick<GameMap, 'width' | 'height'>): GroundWeights {
@@ -206,6 +208,7 @@ export function syncGroundWeights(out: GroundWeights, s: GameState, season: Seas
   const fresh = !prev || prev.season !== season;
   const rect = fresh ? { minX: 0, minY: 0, maxX: s.map.width, maxY: s.map.height } : dirtyRect(prev.features, features);
   out.painted = { season, features };
+  out.changed = rect;
   if (!rect) return false;
   updateGroundWeights(out, s, season, rect);
   return true;
