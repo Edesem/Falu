@@ -59,7 +59,7 @@ describe('ten years of wood', () => {
   }, 120_000);
 
   it.each(SEEDS)('cutting with no planting runs the forest dry in three to five years (seed %i)', (seed) => {
-    // One cutter is the heavy crew now: woodcutters cut 1.5 times what they did, and a hut's forest regrows no faster.
+    // One cutter at the 6 a day of balance.json takes the forest dry in year 3 or 4 on these seeds. Two cutters dry it in year 2 or 3 (seed 22: year 2, outside the window), so the crew is one: retune this with `jobs.woodcutter.perDay`.
     const { stock, state } = play(seed, 1, 0);
     const dry = stock.findIndex((v) => v < 5);
     expect(dry, 'the forest should run dry within ten years').not.toBe(-1);
