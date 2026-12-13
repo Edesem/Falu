@@ -33,7 +33,7 @@ export function dayFractionAt(ms: number, start = balance.nightStartsAt): number
 const nightStartFor = nightStartOf;
 
 /** How often, in real milliseconds, the screen is told about gathering that goes on between days (loads arriving, stocks and trees changing). */
-const WORK_NOTIFY_MS = 150;
+const WORK_NOTIFY_MS = balance.orders.notifyMs;
 
 /** Days are 13 minutes long, so the game saves itself every new day, not only at each season. */
 export function shouldAutosave(state: GameState, lastSavedDay: number): boolean {
