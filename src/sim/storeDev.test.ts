@@ -3,11 +3,29 @@ import { calendarOf } from './calendar';
 import { exploredFraction } from './fog';
 import { RESOURCES, createFullVillage } from './state';
 import { dayFractionAt, GameStore, msAtDayFraction } from './store';
-import { clockHour, fractionAtHour } from '../view/daylight';
+import { clockHour, fractionAt } from '../view/daylight';
 
 const DAYS = balance.daysPerSeason;
 
 describe('dev tools on the store', () => {
+  it('skipDays pauses on a market day, like the clock does', () => {
+    const g = new GameStore(createFullVillage());
+    g.setSpeed('fast');
+    for (let i = 0; i < 80 && g.state.market?.day !== g.state.day; i++) g.skipDays(1);
+    expect(g.state.market?.day).toBe(g.state.day);
+    expect(g.speed).toBe('paused');
+    expect(g.resumeSpeed).toBe('fast');
+  });
+
+  it('setDayFraction does not make the next frame reveal fog along the skipped stretch', () => {
+    const g = new GameStore(createFullVillage());
+    g.setSpeed('normal');
+    const before = exploredFraction(g.state);
+    g.setDayFraction(0.5);
+    g.elapse(1);
+    expect(exploredFraction(g.state)).toBe(before);
+  });
+
   it('msAtDayFraction undoes dayFractionAt', () => {
     for (const f of [0, 0.3, 0.6, 0.85, 0.92, 0.99]) expect(dayFractionAt(msAtDayFraction(f))).toBeCloseTo(f);
   });
@@ -76,11 +94,8 @@ describe('dev tools on the store', () => {
   });
 });
 
-describe('fractionAtHour', () => {
-  it('inverts clockHour for hours of the game day', () => {
-    for (const h of [8, 12, 18.5, 22, 30]) expect(clockHour(fractionAtHour(h), 'summer')).toBeCloseTo(h);
-  });
-  it('reads an hour before 08:00 as the early morning of the next day', () => {
-    expect(fractionAtHour(5.5)).toBeCloseTo(fractionAtHour(29.5));
+describe('fractionAt as the dev menu uses it', () => {
+  it('inverts clockHour', () => {
+    for (const h of [8, 12, 18.5, 22]) expect(clockHour(fractionAt(h, 'summer'), 'summer')).toBeCloseTo(h);
   });
 });

@@ -140,6 +140,7 @@ export class GameStore {
   setDayFraction(fraction: number): void {
     this.carryMs = msAtDayFraction(Math.min(0.999, Math.max(0, fraction)), this.nightStart);
     stepWork(this.state, this.dayFraction, this.nightStart);
+    this.sightTo = this.dayFraction; // the jump is not a walk: nobody sees the ground along it
     this.changed();
   }
 
@@ -148,10 +149,14 @@ export class GameStore {
     for (let i = 0; i < n; i++) {
       advanceDay(this.state, this.sightTo);
       this.sightTo = 0;
-      delete this.state.summary;
+      this.state.summary = undefined;
     }
     this.nightStart = nightStartFor(this.state);
     this.carryMs = 0;
+    if (this.speed !== 'paused' && this.state.market?.day === this.state.day) {
+      this.resumeSpeed = this.speed;
+      this.speed = 'paused';
+    }
     this.changed();
   }
 

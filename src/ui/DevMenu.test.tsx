@@ -70,6 +70,12 @@ describe('DevMenu', () => {
     expect(store.state.resources.wood).toBe(before + 100);
   });
 
+  it('opens on layouts where the backtick key reports as a dead key', () => {
+    setup();
+    act(() => void fireEvent.keyDown(window, { key: 'Dead', code: 'Backquote' }));
+    expect(screen.getByRole('dialog', { name: 'Dev menu' })).toBeTruthy();
+  });
+
   it('typing in a field does not toggle it', () => {
     setup();
     const input = document.createElement('input');

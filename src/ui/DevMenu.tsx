@@ -3,7 +3,7 @@ import { calendarOf, capitalise, SEASONS } from '../sim/calendar';
 import balance from '../sim/balance.json';
 import { exploredFraction } from '../sim/fog';
 import type { Speed } from '../sim/store';
-import { clockHour, fractionAtHour } from '../view/daylight';
+import { clockHour, fractionAt } from '../view/daylight';
 import { isGameKey } from './useKeyboardControls';
 import { useGame } from './useGame';
 
@@ -36,7 +36,7 @@ export function DevMenu({ available = devMenuAvailable(import.meta.env.DEV, wind
   useEffect(() => {
     if (!available) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === '`' && isGameKey(e)) setOpen((o) => !o);
+      if ((e.key === '`' || e.code === 'Backquote') && isGameKey(e)) setOpen((o) => !o);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -66,7 +66,7 @@ export function DevMenu({ available = devMenuAvailable(import.meta.env.DEV, wind
       <h4>Time of day</h4>
       <div className="dev-row">
         {TIMES.map((t) => (
-          <button key={t.label} onClick={() => game.setDayFraction(fractionAtHour(t.hour, season))}>{t.label}</button>
+          <button key={t.label} onClick={() => game.setDayFraction(fractionAt(t.hour, season))}>{t.label}</button>
         ))}
       </div>
       <input
