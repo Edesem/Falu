@@ -53,7 +53,7 @@ export function distanceToPath(path: Path, x: number, y: number, limit = Infinit
   return distanceToPolyline(line, [x, y]);
 }
 
-/** Why a path may not pass through (x, y), or null if it may. Stumps never block; they are cleared by `drawPath`. */
+/** Why a path may not pass through (x, y), or null if it may. Stumps and picked-clean bushes never block; they are cleared by `drawPath`. */
 export function blockAt(state: GameState, x: number, y: number): string | null {
   const half = P.width / 2;
   const { width, height } = state.map;
@@ -65,8 +65,8 @@ export function blockAt(state: GameState, x: number, y: number): string | null {
   for (const b of state.buildings) if (obbPointDistance(b, [x, y]) < room - ROOM_EPS) return 'A building is in the way';
   for (const plot of state.plots) if (obbPointDistance(plot, [x, y]) < room - ROOM_EPS) return 'A house plot is in the way';
   for (const n of state.nodes) {
-    if (n.kind !== 'stone' && n.kind !== 'outcrop' && n.kind !== 'sheep' && !(n.kind === 'tree' && !isStump(n))) continue;
-    if (Math.hypot(n.x - x, n.y - y) < half + P.nodeRadius) return n.kind === 'tree' ? 'A tree is in the way' : n.kind === 'sheep' ? 'A sheep is in the way' : 'A stone is in the way';
+    if (n.kind !== 'stone' && n.kind !== 'outcrop' && n.kind !== 'sheep' && !((n.kind === 'tree' || n.kind === 'bush') && !isStump(n))) continue;
+    if (Math.hypot(n.x - x, n.y - y) < half + P.nodeRadius) return n.kind === 'tree' ? 'A tree is in the way' : n.kind === 'bush' ? 'A bush is in the way' : n.kind === 'sheep' ? 'A sheep is in the way' : 'A stone is in the way';
   }
   return null;
 }
@@ -80,7 +80,7 @@ export function firstBlockedSample(state: GameState, samples: readonly Pt[]): { 
   return null;
 }
 
-/** Tree stumps lying on a path are cleared away. */
+/** Tree stumps and picked-clean bushes lying on a path are cleared away. */
 function clearStumps(state: GameState, samples: readonly Pt[]): void {
   const reach = P.width / 2 + P.nodeRadius;
   const onPath = (x: number, y: number) =>
@@ -88,7 +88,7 @@ function clearStumps(state: GameState, samples: readonly Pt[]): void {
       const q = closestOnSegment([x, y], samples[Math.max(0, i - 1)], p);
       return Math.hypot(q[0] - x, q[1] - y) < reach;
     });
-  state.nodes = state.nodes.filter((n) => !(n.kind === 'tree' && isStump(n) && onPath(n.x, n.y)));
+  state.nodes = state.nodes.filter((n) => !((n.kind === 'tree' || n.kind === 'bush') && isStump(n) && onPath(n.x, n.y)));
 }
 
 interface Snap {
