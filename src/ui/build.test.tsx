@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { render, screen, fireEvent, cleanup, act, within } from '@testing-library/react';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { createFullVillage as newVillage } from '../sim/state';
 import { openMap } from '../sim/testing/openMap';
 
@@ -243,6 +243,48 @@ function SetTool({ tool }: { tool: Tool }) {
 
 const STEP = (15 * Math.PI) / 180;
 const currentTool = () => JSON.parse(screen.getByTestId('tool').textContent!);
+
+describe('BuildMenu tabs', () => {
+  function Toggle() {
+    const [open, setOpen] = useState(true);
+    return (
+      <>
+        <button onClick={() => setOpen(!open)}>toggle</button>
+        {open && <BuildMenu />}
+      </>
+    );
+  }
+
+  it('remembers the chosen tab after the panel is closed and reopened', () => {
+    renderWith(<Toggle />);
+    openTab('Jobs');
+    fireEvent.click(screen.getByText('toggle'));
+    fireEvent.click(screen.getByText('toggle'));
+    expect(screen.getByRole('tab', { name: 'Jobs' }).getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('links each tab to the panel, and only the selected tab is in the tab order', () => {
+    renderWith(<BuildMenu />);
+    const tabs = screen.getAllByRole('tab');
+    const panel = screen.getByRole('tabpanel');
+    expect(tabs[0].getAttribute('aria-controls')).toBe(panel.id);
+    expect(panel.getAttribute('aria-labelledby')).toBe(tabs[0].id);
+    expect(tabs.map((t) => t.tabIndex)).toEqual([0, -1, -1, -1]);
+  });
+
+  it('moves between tabs with the arrow keys, wrapping round, and Home and End', () => {
+    renderWith(<BuildMenu />);
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'Homes' }), { key: 'ArrowRight' });
+    expect(screen.getByRole('tab', { name: 'Jobs' }).getAttribute('aria-selected')).toBe('true');
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'Jobs' }), { key: 'ArrowLeft' });
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'Homes' }), { key: 'ArrowLeft' });
+    expect(screen.getByRole('tab', { name: 'Land' }).getAttribute('aria-selected')).toBe('true');
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'Land' }), { key: 'Home' });
+    expect(screen.getByRole('tab', { name: 'Homes' }).getAttribute('aria-selected')).toBe('true');
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'Homes' }), { key: 'End' });
+    expect(screen.getByRole('tab', { name: 'Land' }).getAttribute('aria-selected')).toBe('true');
+  });
+});
 
 describe('rotating a building tool', () => {
   const house: Tool = { type: 'building', kind: 'storehouse', rot: 0 };
