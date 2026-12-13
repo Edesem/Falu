@@ -218,7 +218,7 @@ export function walkProgress(s: GameState, t: Walk, dayFraction: number): number
  * work until `WORK_ENDS` and be home by sunset (the same shape as `view/daylight.ts`, which a test checks, since
  * the sim may not import from the view). `walkerSpot` stretches the walks for far spots.
  */
-export const WORK_DAY = { atWork: 0.05, leaveWork: 0.72, home: 0.85 } as const;
+export const WORK_DAY = balance.orders.workDay;
 
 const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
 
@@ -539,9 +539,9 @@ export function stepWork(s: GameState, to: number, nightStart = balance.nightSta
     active = true;
     s.dayClock = a;
     const window = (WORK_DAY.leaveWork - WORK_DAY.atWork) * perDay;
-    // In steps of at most a second, so a crowd shares nodes and stores fairly however big the jump.
+    // In steps of at most `orders.stepSeconds`, so a crowd shares nodes and stores fairly however big the jump.
     for (let left = (b - a) * perDay; left > 1e-9; ) {
-      const dt = Math.min(1, left);
+      const dt = Math.min(balance.orders.stepSeconds, left);
       left -= dt;
       for (const v of s.villagers) {
         const t = v.task;
