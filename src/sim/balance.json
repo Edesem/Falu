@@ -132,6 +132,12 @@
     "smithSpeedMax": 0.2,
     "foundingTradeSkill": 0.2
   },
+  "fog": {
+    "cell": 2.5,
+    "startRadius": 15,
+    "sightRadius": 5,
+    "buildingRadius": 6
+  },
   "map": {
     "width": 100,
     "height": 75,

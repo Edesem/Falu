@@ -1,0 +1,73 @@
+import balance from './balance.json';
+import type { GameMap } from './map';
+import type { GameState } from './state';
+
+/**
+ * Fog of war. The map is generated whole, but the player sees only what villagers have walked near.
+ * The land is split into square cells (`fog.cell` units a side) and `GameState.explored` holds one 0/1 flag per cell,
+ * row by row. The cells are a bookkeeping lattice for the fog only; nothing else on the map uses them.
+ */
+
+const F = balance.fog;
+
+/** The fog lattice for a map: how many cells across and down. */
+export function fogGrid(map: Pick<GameMap, 'width' | 'height'>): { cols: number; rows: number; cell: number } {
+  return { cols: Math.ceil(map.width / F.cell), rows: Math.ceil(map.height / F.cell), cell: F.cell };
+}
+
+/** A fresh, fully hidden map. */
+export function emptyExplored(map: Pick<GameMap, 'width' | 'height'>): number[] {
+  const { cols, rows } = fogGrid(map);
+  return new Array<number>(cols * rows).fill(0);
+}
+
+/** Whether a world point has been seen. Ground off the map counts as seen when the nearest point on the map is. */
+export function isExplored(state: Pick<GameState, 'map' | 'explored'>, x: number, y: number): boolean {
+  const { cols, rows, cell } = fogGrid(state.map);
+  const cx = Math.min(cols - 1, Math.max(0, Math.floor(x / cell)));
+  const cy = Math.min(rows - 1, Math.max(0, Math.floor(y / cell)));
+  return state.explored[cy * cols + cx] === 1;
+}
+
+/** Opens every cell whose centre lies within `radius` of the point. Returns whether any cell was newly opened. */
+export function reveal(state: Pick<GameState, 'map' | 'explored'>, x: number, y: number, radius: number): boolean {
+  const { cols, rows, cell } = fogGrid(state.map);
+  const x0 = Math.max(0, Math.floor((x - radius) / cell));
+  const x1 = Math.min(cols - 1, Math.floor((x + radius) / cell));
+  const y0 = Math.max(0, Math.floor((y - radius) / cell));
+  const y1 = Math.min(rows - 1, Math.floor((y + radius) / cell));
+  let changed = false;
+  for (let cy = y0; cy <= y1; cy++)
+    for (let cx = x0; cx <= x1; cx++) {
+      const i = cy * cols + cx;
+      if (state.explored[i] === 1) continue;
+      if (Math.hypot((cx + 0.5) * cell - x, (cy + 0.5) * cell - y) > radius) continue;
+      state.explored[i] = 1;
+      changed = true;
+    }
+  return changed;
+}
+
+/** The share (0..1) of the map that has been seen. */
+export function exploredFraction(state: Pick<GameState, 'explored'>): number {
+  return state.explored.reduce((t, v) => t + v, 0) / state.explored.length;
+}
+
+/** Opens the ground around everything the village has built: houses, plots and paths. Used for a new game and for older saves. */
+export function revealVillage(state: Pick<GameState, 'map' | 'explored' | 'buildings' | 'plots' | 'villagers'>): void {
+  for (const b of state.buildings) reveal(state, b.x, b.y, b.kind === 'house' ? F.startRadius : F.buildingRadius);
+  for (const p of state.plots) reveal(state, p.x, p.y, F.buildingRadius);
+  for (const path of state.map.paths)
+    for (const [x, y] of path.points) reveal(state, x, y, F.buildingRadius);
+  // The lake and clay pit the family can see from its door are part of the starting view, so a new game is never stuck without clay or water.
+  const home = state.buildings.find((b) => b.kind === 'house');
+  if (!home) return;
+  for (const r of state.map.regions) {
+    if (r.kind !== 'pond' && r.kind !== 'clay') continue;
+    const cx = r.points.reduce((t, p) => t + p[0], 0) / r.points.length;
+    const cy = r.points.reduce((t, p) => t + p[1], 0) / r.points.length;
+    if (Math.hypot(cx - home.x, cy - home.y) > F.startRadius * 2) continue;
+    for (const [x, y] of r.points) reveal(state, x, y, F.buildingRadius);
+    reveal(state, cx, cy, F.buildingRadius);
+  }
+}

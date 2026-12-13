@@ -3,6 +3,7 @@ import start from './start.json';
 import { effectiveBuildingCost } from './cultures';
 import { addOutcrops, generateNodes } from './nodes';
 import { legacyForest, migrateLegacyMap } from './legacy';
+import { emptyExplored, revealVillage } from './fog';
 import { RULES, unlockPresent } from './unlocks';
 import { activeFamilies, addLog, emptyFono, marryFoundingCouple, villageLocation, type GameState } from './state';
 
@@ -82,6 +83,11 @@ export function deserialize(json: string): GameState {
     const spinners = state.villagers.filter((v) => v.job === 'spinner');
     for (const v of spinners) v.job = 'idle';
     if (spinners.length) addLog(state, 'Spinners now work in a spinning house (fonó). Build one beside the street to put them back to work.', true);
+  }
+  // Saves from before the fog of war: the ground around the village is known, the rest of the map is not.
+  if (!state.explored) {
+    state.explored = emptyExplored(state.map);
+    revealVillage(state);
   }
   // An unfinished site records what it cost, so a refund does not follow later changes to culture or house options.
   for (const b of state.buildings) if (!b.done && !b.paid) b.paid = effectiveBuildingCost(state, b.kind, b.house);
