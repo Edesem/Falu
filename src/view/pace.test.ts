@@ -1,6 +1,6 @@
 import balance from '../sim/balance.json';
 import { createFullVillage } from '../sim/state';
-import { dropOffPoint, startDay, stepWork, walkable, WORK_DAY } from '../sim/orders';
+import { dropOffPoint, orderVillager, startDay, stepWork, walkable, WORK_DAY } from '../sim/orders';
 import type { GameState, Villager } from '../sim/state';
 import { applyCommand } from '../sim/commands';
 import { homeOf, villagerPosition } from '../sim/positions';
@@ -27,8 +27,8 @@ describe('walk pace to an object vs open ground', () => {
         tree.amount = 100;
         // Gatherers start walking when the working day does.
         const f0 = Math.max(startF, WORK_DAY.atWork);
-        const from = at(s, v, f0);
-        const target = kind === 'tree' ? ({ type: 'node', id: tree.id, dayFraction: f0, from } as const) : ({ type: 'point', x: spot[0], y: spot[1], dayFraction: f0, from } as const);
+        at(s, v, f0);
+        const target = kind === 'tree' ? ({ type: 'node', id: tree.id, dayFraction: f0 } as const) : ({ type: 'point', x: spot[0], y: spot[1], dayFraction: f0 } as const);
         expect(applyCommand(s, { type: 'orderVillager', villagerId: v.id, target })).toBeNull();
         const p0 = at(s, v, f0);
         // Short enough that the gatherer is still on the way out: a load is 10 seconds of work, so they turn round within about 20 seconds.
@@ -46,7 +46,7 @@ describe('walk pace to an object vs open ground', () => {
     const [a, b] = s.nodes.filter((n) => n.kind === 'tree' && n.amount > 0);
     expect(applyCommand(s, { type: 'orderVillager', villagerId: v.id, target: { type: 'node', id: a.id, dayFraction: 0 } })).toBeNull();
     const from = at(s, v, 0.3);
-    expect(applyCommand(s, { type: 'orderVillager', villagerId: v.id, target: { type: 'node', id: b.id, dayFraction: 0.3, from } })).toBeNull();
+    expect(applyCommand(s, { type: 'orderVillager', villagerId: v.id, target: { type: 'node', id: b.id, dayFraction: 0.3 } })).toBeNull();
     expect(dist(villagerPosition(s, v, 0.3, true), from)).toBeLessThan(1e-6);
   });
 });
@@ -57,8 +57,8 @@ describe('a gatherer ordered from a spot', () => {
       const s = createFullVillage(1);
       const v = s.villagers.find((x) => x.age >= 20)!;
       const tree = s.nodes.find((n) => n.kind === 'tree')!;
-      const from = at(s, v, startF);
-      expect(applyCommand(s, { type: 'orderVillager', villagerId: v.id, target: { type: 'node', id: tree.id, dayFraction: startF, from } })).toBeNull();
+      at(s, v, startF);
+      expect(applyCommand(s, { type: 'orderVillager', villagerId: v.id, target: { type: 'node', id: tree.id, dayFraction: startF } })).toBeNull();
       let prev = at(s, v, startF);
       for (let f = startF + 0.002; f <= WORK_DAY.leaveWork; f += 0.002) {
         const p = at(s, v, f);
@@ -80,7 +80,7 @@ describe('a gatherer ordered from a spot', () => {
     tree.y = h[1];
     // Sent from the far side of the tree from where they live.
     const from = [2 * tree.x - door[0], 2 * tree.y - door[1]];
-    expect(applyCommand(s, { type: 'orderVillager', villagerId: v.id, target: { type: 'node', id: tree.id, dayFraction: 0.2, from: from as [number, number] } })).toBeNull();
+    expect(orderVillager(s, v.id, { type: 'node', id: tree.id, dayFraction: 0.2 }, from as [number, number])).toBeNull();
     const dt = 0.0002;
     let prev = at(s, v, 0.2);
     for (let f = 0.2 + dt; f <= WORK_DAY.leaveWork; f += dt) {
@@ -99,8 +99,8 @@ describe('a gatherer ordered from a spot', () => {
     tree.x = far[0];
     tree.y = far[1];
     tree.amount = 100;
-    const from = at(s, v, 0.995);
-    expect(applyCommand(s, { type: 'orderVillager', villagerId: v.id, target: { type: 'node', id: tree.id, dayFraction: 0.995, from } })).toBeNull();
+    at(s, v, 0.995);
+    expect(applyCommand(s, { type: 'orderVillager', villagerId: v.id, target: { type: 'node', id: tree.id, dayFraction: 0.995 } })).toBeNull();
     const before = villagerPosition(s, v, 0.9999, true);
     s.day += 1;
     startDay(s);

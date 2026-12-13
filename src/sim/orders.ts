@@ -11,20 +11,19 @@ import { noteBuilt } from './unlocks';
 import { pointInObb } from './geom';
 import type { Building } from './map';
 import { inRegion } from './world';
-import { addLog, ageGroupOf, familyOf, type GameState, type Resources, type Task, type Villager } from './state';
+import { addLog, ageGroupOf, familyOf, type GameState, type Lead, type Resources, type Task, type Villager } from './state';
 
 const O = balance.orders;
 const W = balance.work;
 
-/** `dayFraction` is when in the day the order is given, so walks start where the villager is shown. */
+/**
+ * `dayFraction` is when in the day the order is given, so walks start where the villager is shown. Where that is, is
+ * worked out by the sim (`applyCommand` asks `villagerPosition`), never taken from the client.
+ */
 export type OrderTarget =
-  /**
-   * `from` (on every variant) is where the villager is drawn when the order is given, if they are not already walking
-   * (the sim cannot see their job route). Walks start there at the shared pace instead of the view racing them over.
-   */
-  | { type: 'node'; id: number; dayFraction?: number; from?: [number, number] }
-  | { type: 'building'; id: number; dayFraction?: number; from?: [number, number] }
-  | { type: 'point'; x: number; y: number; dayFraction?: number; from?: [number, number] };
+  | { type: 'node'; id: number; dayFraction?: number }
+  | { type: 'building'; id: number; dayFraction?: number }
+  | { type: 'point'; x: number; y: number; dayFraction?: number };
 
 const VERB: Record<NodeKind, string> = { tree: 'chop trees', stone: 'break stone', bush: 'pick berries', outcrop: 'break rock', sheep: 'slaughter sheep' };
 const NAME: Record<NodeKind, string> = { tree: 'tree', stone: 'stone', bush: 'bush', outcrop: 'rock outcrop', sheep: 'sheep' };
@@ -37,9 +36,14 @@ export function villageCentre(s: GameState): [number, number] {
   return c ? [c.x + c.w / 2, c.y + c.h / 2] : [s.map.width / 2, s.map.height / 2];
 }
 
+/** The house a villager's family lives in: a finished one, never a site still being built. */
+export function familyHouse(s: GameState, v: Villager): Building | undefined {
+  return s.buildings.find((b) => b.kind === 'house' && b.done && b.familyId === v.familyId);
+}
+
 /** Where a villager sets out from: the middle of their house, or of the street if the family has none. */
 export function homePoint(s: GameState, v: Villager): [number, number] {
-  const house = s.buildings.find((b) => b.kind === 'house' && b.familyId === v.familyId);
+  const house = familyHouse(s, v);
   return house ? [house.x, house.y] : villageCentre(s);
 }
 
@@ -56,7 +60,7 @@ export function yardPoint(b: Pick<Building, 'x' | 'y' | 'rot'>): [number, number
  * scattered yard spot if the family has no house). The view walks this route and `tripTimes` measures it.
  */
 export function dropOffPoint(s: GameState, v: Villager): [number, number] {
-  const house = s.buildings.find((b) => b.kind === 'house' && b.familyId === v.familyId);
+  const house = familyHouse(s, v);
   return house ? yardPoint(house) : yardOf(s, v);
 }
 
@@ -68,17 +72,13 @@ function hash01(id: number, salt: number): number {
   return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
 }
 
-/** How far from the yard (or the village centre) a villager "at home" may stand, and how many spots are tried. */
-const SCATTER_RADIUS = 2.6;
-const SCATTER_TRIES = 12;
-
 /**
  * Where a villager "at home" stands: somewhere of their own near their family's house (or the village centre if they
  * have none), off the house, lake and clay, so the village is scattered rather than bunched. Derived from the villager's id and
  * static terrain only, so it is the same on every run, does not move as the village changes, and is not saved.
  */
 export function yardOf(s: GameState, v: Villager): [number, number] {
-  const house = s.buildings.find((b) => b.kind === 'house' && b.familyId === v.familyId);
+  const house = familyHouse(s, v);
   const { map } = s;
   // Houseless families use the middle of the clearing (or map), not villageCentre, which moves as houses are built.
   const still: [number, number] = map.clearing ? [map.clearing.x + map.clearing.w / 2, map.clearing.y + map.clearing.h / 2] : [map.width / 2, map.height / 2];
@@ -87,14 +87,17 @@ export function yardOf(s: GameState, v: Villager): [number, number] {
   // jump when something is built, a path drawn or a tree felled: walks are measured from it.
   const free = (x: number, y: number) =>
     x >= 0 && y >= 0 && x <= map.width && y <= map.height && !inRegion(map, 'pond', x, y) && !inRegion(map, 'clay', x, y) && !(house && pointInObb([x, y], house));
-  for (let i = 0; i < SCATTER_TRIES; i++) {
+  for (let i = 0; i < O.scatterTries; i++) {
     const a = hash01(v.id, 2 * i) * Math.PI * 2;
-    const r = (0.5 + 0.5 * hash01(v.id, 2 * i + 1)) * SCATTER_RADIUS;
+    const r = (0.5 + 0.5 * hash01(v.id, 2 * i + 1)) * O.scatterRadius;
     const x = cx + Math.cos(a) * r;
     const y = cy + Math.sin(a) * r;
     if (free(x, y)) return [x, y];
   }
-  return [cx, cy];
+  // Nowhere free near by: just outside the yard-side wall, never inside the house.
+  if (!house) return [cx, cy];
+  const lx = house.w / 2 + STAND_GAP;
+  return [house.x + lx * Math.cos(house.rot), house.y + lx * Math.sin(house.rot)];
 }
 
 /** Working-age villagers with neither a job nor an order. */
@@ -155,22 +158,21 @@ function nodeOf(s: GameState, id: number): GameNode | undefined {
   return s.nodes.find((n) => n.id === id);
 }
 
-/** The drawn spot an order starts from, if it is a point on the map. */
-function validFrom(s: GameState, from: [number, number] | undefined): [number, number] | undefined {
-  return from && Number.isFinite(from[0]) && Number.isFinite(from[1]) && from[0] >= 0 && from[1] >= 0 && from[0] <= s.map.width && from[1] <= s.map.height ? from : undefined;
-}
-
-/** Applies an order from the player. Returns null on success, or why it was refused. */
-export function orderVillager(s: GameState, villagerId: number, target: OrderTarget): string | null {
+/**
+ * Applies an order from the player. Returns null on success, or why it was refused. `start` is where the villager
+ * stands when the order is given (`applyCommand` passes `villagerPosition`, which also knows job routes); without it the
+ * walk starts from what the orders alone know (`currentSpot`).
+ */
+export function orderVillager(s: GameState, villagerId: number, target: OrderTarget, start?: [number, number]): string | null {
   const v = s.villagers.find((x) => x.id === villagerId);
   if (!v) return 'No such villager';
   const previousJob = v.task?.previousJob ?? v.job;
-  if (target.type === 'point') return sendTo(s, v, target, previousJob);
+  const at = dayFractionOf(target.dayFraction);
+  if (target.type === 'point') return sendTo(s, v, target, previousJob, start);
   if (!canWork(v)) return 'Too young to work';
-  const at = Math.max(0, Math.min(1, target.dayFraction ?? 0));
-  const drawn = validFrom(s, target.from);
-  // Walking from where they are drawn (like a move order) keeps the pace the same; otherwise the view would race them to the route.
-  const lead = v.task?.type === 'go' || v.task?.type === 'gather' || (!v.task && leadActive(s, v, at)) ? { ...xy(currentSpot(s, v, at)), day: s.day, at } : drawn ? { ...xy(drawn), day: s.day, at } : undefined;
+  // Walking from where they stand (like a move order) keeps the pace the same; otherwise the view would race them to the route.
+  const here = start ?? (v.task?.type === 'go' || v.task?.type === 'gather' || (!v.task && leadActive(s, v, at)) ? currentSpot(s, v, at) : undefined);
+  const lead = here ? { ...xy(here), day: s.day, at } : undefined;
   if (target.type === 'node') {
     const n = nodeOf(s, target.id);
     if (!n) return 'Nothing like that to work';
@@ -220,7 +222,12 @@ export function walkProgress(s: GameState, t: Walk, dayFraction: number): number
  */
 export const WORK_DAY = balance.orders.workDay;
 
-const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
+/** A day fraction in 0..1; anything that is not a number (a bad command) counts as dawn. */
+export function dayFractionOf(n: number | undefined): number {
+  return n !== undefined && Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 0;
+}
+
+const clamp01 = dayFractionOf;
 
 const xy = ([x, y]: [number, number]) => ({ x, y });
 
@@ -231,7 +238,7 @@ function tripDays(s: GameState, home: [number, number], spot: [number, number]):
   return Math.hypot(spot[0] - home[0], spot[1] - home[1]) / walkUnitsPerDay(s);
 }
 
-/** Whether a spot is too far to go home from each day. Judged in summer walking days, so winter doesn't flip it. */
+/** Whether a spot is too far to go home from each day, from where the daily walk starts. Judged in summer walking days, so winter doesn't flip it. */
 function campsAt(home: [number, number], spot: [number, number]): boolean {
   return Math.hypot(spot[0] - home[0], spot[1] - home[1]) / O.walkUnitsPerDay > O.dailyTripMax;
 }
@@ -240,8 +247,8 @@ function campsAt(home: [number, number], spot: [number, number]): boolean {
  * Where someone sent to a spot is at a fraction of the day. The first day they walk there from where they were ordered;
  * after that they keep working hours like anyone else: out to the spot in the morning, home for the night. The daily
  * trips take as long as the distance needs, so a far spot means a later arrival and an earlier start home. A spot
- * further than `dailyTripMax` of a summer day's walk from the `house` (the yard point the view walks to can differ from
- * it, but must not change the answer) is too far to go home from: they camp there.
+ * further than `dailyTripMax` of a summer day's walk from `house` is too far to go home from: they camp there. Callers
+ * pass the villager's yard spot (`yardOf`), where the daily walk really starts, whatever `home` the walk is drawn to.
  */
 export function walkerSpot(s: GameState, t: Walk, home: [number, number], dayFraction: number, house = home): [number, number] {
   const spot: [number, number] = [t.x, t.y];
@@ -275,26 +282,30 @@ export function walkerSpot(s: GameState, t: Walk, home: [number, number], dayFra
   return goHome(Math.max(leaveWork, arrives), tripDays(s, home, spot));
 }
 
-/** Whether someone is still walking back from where a cancelled walk order left them. */
+/**
+ * Whether someone is still walking back from where a cancelled walk order left them. The sim only knows the walk to
+ * their yard spot, not the job route the view blends to (`fromLead`); orders from the player do not depend on it, since
+ * they start from `villagerPosition`. It decides when a load they carry goes into the stores.
+ */
 function leadActive(s: GameState, v: Villager, dayFraction: number): boolean {
   const l = v.lead;
   if (!l) return false;
   const [hx, hy] = yardOf(s, v);
   const elapsed = s.day - l.day + dayFraction - l.at;
-  return elapsed < Math.hypot(hx - l.x, hy - l.y) / O.walkUnitsPerDay;
+  return elapsed < Math.hypot(hx - l.x, hy - l.y) / walkUnitsPerDay(s, l.day);
 }
 
 /** Where someone on a walk order is at a fraction of the day, or where they would set out from. */
 export function currentSpot(s: GameState, v: Villager, dayFraction = 0): [number, number] {
   const t = v.task;
-  if (t?.type === 'go') return walkerSpot(s, t, yardOf(s, v), dayFraction, homePoint(s, v));
+  if (t?.type === 'go') return walkerSpot(s, t, yardOf(s, v), dayFraction);
   if (t?.type === 'gather') return t.dusk ? [t.dusk.x, t.dusk.y] : gatherSpot(s, v, t);
   const home = yardOf(s, v);
   const l = v.lead;
   if (!t && l) {
     // Walking back from a cancelled order: towards home (the sim does not know their workplace route).
     const elapsed = s.day - l.day + dayFraction - l.at;
-    const days = Math.hypot(home[0] - l.x, home[1] - l.y) / O.walkUnitsPerDay;
+    const days = Math.hypot(home[0] - l.x, home[1] - l.y) / walkUnitsPerDay(s, l.day); // the pace when they set out, like the view
     if (elapsed < 0 || days <= 0) return [l.x, l.y];
     if (elapsed < days) return lerp2([l.x, l.y], home, elapsed / days);
   }
@@ -309,12 +320,11 @@ export function walkPerDay(s: GameState, t: Walk): number {
 }
 
 /** Sends a villager (any age) to stand at a point, like moving a unit by hand. */
-function sendTo(s: GameState, v: Villager, target: Extract<OrderTarget, { type: 'point' }>, previousJob: Villager['job']): string | null {
+function sendTo(s: GameState, v: Villager, target: Extract<OrderTarget, { type: 'point' }>, previousJob: Villager['job'], start?: [number, number]): string | null {
   const { x, y } = target;
   if (!walkable(s, x, y)) return "They can't walk there";
-  const f = Math.max(0, Math.min(1, target.dayFraction ?? 0));
-  const useDrawn = v.task?.type !== 'go' ? validFrom(s, target.from) : undefined;
-  const [fromX, fromY] = useDrawn ?? currentSpot(s, v, f);
+  const f = dayFractionOf(target.dayFraction);
+  const [fromX, fromY] = start ?? currentSpot(s, v, f);
   const task: Walk = { type: 'go', x, y, fromX, fromY, walked: 0, previousJob };
   // Ordered partway through the day: the walk starts now, not at dawn.
   if (Math.hypot(x - fromX, y - fromY) <= 1e-9) task.walked = 1;
@@ -325,14 +335,28 @@ function sendTo(s: GameState, v: Villager, target: Extract<OrderTarget, { type: 
   return null;
 }
 
-/** Drops a villager's order, putting them back on the job they left (or idle if it is full). */
-export function endTask(s: GameState, v: Villager, dayFraction = 0): void {
+/**
+ * Drops a villager's order at `dayFraction` (default: the sim clock), putting them back on the job they left (or idle if
+ * it is full). A caller that chooses their next job itself passes `restoreJob: false`, so the old job does not take a place first.
+ */
+export function endTask(s: GameState, v: Villager, dayFraction = s.dayClock, { restoreJob = true } = {}): void {
   const task = v.task;
   if (!task) return;
+  const at = clamp01(dayFraction);
   // A walk that ends mid-day leaves them standing where they are; the view walks them back from there.
-  if (task.type === 'go' || task.type === 'gather') v.lead = { ...xy(currentSpot(s, v, clamp01(dayFraction))), day: s.day, at: clamp01(dayFraction) };
+  if (task.type === 'go' || task.type === 'gather') v.lead = { ...xy(currentSpot(s, v, at)), day: s.day, at };
   v.task = undefined;
-  if (v.job === 'idle' && task.previousJob !== 'idle' && jobHasRoom(s, task.previousJob)) v.job = task.previousJob;
+  if (restoreJob && v.job === 'idle' && task.previousJob !== 'idle' && jobHasRoom(s, task.previousJob)) v.job = task.previousJob;
+}
+
+/** Ends move orders whose spot a new building now covers: nobody is sent to stand inside walls. */
+export function endOrdersInside(s: GameState, b: Building): void {
+  for (const v of s.villagers) {
+    const t = v.task;
+    if (t?.type !== 'go' || !pointInObb([t.x, t.y], b)) continue;
+    endTask(s, v);
+    addLog(s, `${fullName(s, v)} makes way for the new ${b.kind === 'house' ? 'house' : 'building'} and ${v.job === 'idle' ? 'stands idle' : 'goes back to work'}.`);
+  }
 }
 
 function finish(s: GameState, v: Villager, why: string): void {
@@ -570,6 +594,12 @@ export function stepWork(s: GameState, to: number, nightStart = balance.nightSta
 /** A new day: the clock starts again and the evening's walk home is over. */
 export function startDay(s: GameState): void {
   s.dayClock = 0;
+  // A walk back from a lead takes far less than a day (the map is small), so leads from before yesterday are spent.
+  const spent = (l: Lead | undefined) => l !== undefined && s.day > l.day + 1;
+  for (const v of s.villagers) {
+    if (spent(v.lead)) v.lead = undefined;
+    if (v.task?.type === 'build' && spent(v.task.lead)) v.task.lead = undefined;
+  }
   for (const v of s.villagers) {
     if (v.task?.type !== 'gather') continue;
     v.task.dusk = undefined;
