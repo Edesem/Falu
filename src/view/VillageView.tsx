@@ -418,7 +418,13 @@ export function VillageView() {
     const seen = (x: number, z: number) => isExplored(store.state, x, z);
     /** Redraws the fog and leaves out of the draw calls everything that stands under it. */
     let fogCells = -1;
+    let fogState = store.state;
     function applyFogState() {
+      // A loaded or new game replaces the state: its fog is redrawn whatever the count.
+      if (store.state !== fogState) {
+        fogState = store.state;
+        fogCells = -1;
+      }
       // Only when ground was opened since the last time (or the game changed): repacking trees and grass is not free.
       const cells = store.state.explored.reduce((t, v) => t + v, 0);
       if (cells === fogCells) return;
@@ -944,6 +950,7 @@ export function VillageView() {
     let lastFrame = performance.now() / 1000;
     const walkers = createWalkers();
     const workBarSprites = new WorkBarSprites(scene);
+    let lastSight = 0;
     const animate = () => {
       const s = store.state;
       if (uiRef.current.tool !== shownTool) showTool(uiRef.current.tool, lastAt);
@@ -973,7 +980,10 @@ export function VillageView() {
       });
 
       // Wherever villagers walk they see the ground around them, and the fog lifts there (the store tells the panels).
-      store.explore([...villagerMeshes.values()].map((g) => [g.position.x, g.position.z] as const), balance.fog.sightRadius);
+      if (t - lastSight > 0.2) {
+        lastSight = t;
+        store.explore([...villagerMeshes.values()].map((g) => [g.position.x, g.position.z] as const), balance.fog.sightRadius);
+      }
 
       for (const v of s.villagers) {
         const g = villagerMeshes.get(v.id);
