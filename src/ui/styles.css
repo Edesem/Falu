@@ -154,9 +154,19 @@ button.small { font-size: 11px; padding: 0 5px; }
 .hints ul { list-style: none; margin: 0; padding: 0; }
 .hints li { margin: 2px 0; }
 .hints button { position: absolute; right: 6px; top: 6px; }
-.start .modal label input { font: inherit; padding: 3px 8px; border: 1px solid #c9b28a; border-radius: 5px; background: #fff; }
-.start .modal h2 { font-size: 34px; letter-spacing: 0.04em; color: var(--red); margin-bottom: 4px; }
-.start.modal-backdrop { background: radial-gradient(ellipse at center, rgba(30,22,12,0.25), rgba(30,22,12,0.6)); }
+.main-menu {
+  position: fixed; inset: 0; display: grid; place-items: center; z-index: 10;
+  background: radial-gradient(ellipse at center, #f3e8d0, #cdb88f);
+}
+.main-menu-card { width: min(360px, 90vw); text-align: center; }
+.main-menu h1 { font: 600 64px/1 var(--serif); letter-spacing: 0.06em; color: var(--red); margin: 0; }
+.main-menu .tagline { font-family: var(--serif); font-style: italic; color: var(--wood); margin: 6px 0 4px; }
+.main-menu .tagline::after { content: ''; display: block; height: 6px; margin: 16px 0 22px; background: var(--folk-band); }
+.menu-buttons { display: flex; flex-direction: column; gap: 10px; }
+.menu-buttons button { font-size: 17px; padding: 8px 14px; }
+.menu-buttons label { display: flex; flex-direction: column; gap: 4px; text-align: left; font-size: 14px; }
+.menu-buttons label input { font: inherit; font-size: 16px; padding: 6px 10px; border: 1px solid #c9b28a; border-radius: 5px; background: #fff; }
+.menu-buttons p { margin: 0; font-size: 13px; }
 .festival-score b, .modal h2 { font-family: var(--serif); }
 .log li.chronicle { font-family: var(--serif); }
 .location { margin: -6px 0 6px; font-size: 12px; }
