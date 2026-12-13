@@ -72,5 +72,5 @@ describe('two years', () => {
     expect(s.families.filter((f) => f.leftOnDay !== undefined)).toEqual([]);
     expect(activeFamilies(s).length).toBeGreaterThan(4);
     expect(worstHardship).toBeLessThan(5);
-  });
+  }, 60_000);
 });

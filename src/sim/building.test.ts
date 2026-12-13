@@ -163,8 +163,8 @@ describe('construction', () => {
 
   it('build a house from start to finish', () => {
     const s = rich();
-    applyCommand(s, { type: 'drawPath', points: [[26.5, 13.5], [28.5, 13.5]] });
-    expect(applyCommand(s, { type: 'markPlot', x: 28, y: 12.6 })).toBeNull();
+    applyCommand(s, { type: 'drawPath', points: [[26.5, 13.5], [27.5, 13.5]] });
+    expect(applyCommand(s, { type: 'markPlot', x: 27, y: 12.6 })).toBeNull();
     const pose = plotHousePose(s.plots[s.plots.length - 1], 'house');
     expect(applyCommand(s, { type: 'placeBuilding', kind: 'house', x: pose.x, y: pose.y, rot: pose.rot })).toBeNull();
     const site = s.buildings[s.buildings.length - 1];

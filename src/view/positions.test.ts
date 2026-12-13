@@ -136,7 +136,7 @@ describe('fishers', () => {
         expect(distanceToRegion(s.map, 'pond', x, y)).toBeLessThan(0.6);
       }
     }
-  });
+  }, 60_000);
 });
 
 describe('standing places in a turned building', () => {

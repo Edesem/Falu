@@ -133,8 +133,8 @@
     "foundingTradeSkill": 0.2
   },
   "map": {
-    "width": 36,
-    "height": 26,
+    "width": 100,
+    "height": 75,
     "clearing": {
       "x": 7,
       "y": 9,
@@ -144,38 +144,38 @@
     "forest": {
       "minCover": 0.02,
       "maxCover": 0.45,
-      "minTrees": 14,
-      "scale": 0.16,
+      "minTrees": 40,
+      "scale": 0.08,
       "edgeBias": 0.35
     },
     "pond": {
       "radius": [
-        1.6,
-        4.2
+        3.5,
+        8.5
       ],
       "stretch": [
         0.6,
         1.7
       ],
       "wobble": 0.35,
-      "minArea": 6,
+      "minArea": 20,
       "depth": 0.25,
-      "candidates": 6,
-      "rimNoise": 0.45,
+      "candidates": 8,
+      "rimNoise": 0.3,
       "shoreWidth": 2
     },
     "clay": {
       "radius": [
-        1.8,
-        2.9
+        2.4,
+        4.2
       ],
       "stretch": [
         0.7,
         1.4
       ],
-      "minArea": 8,
+      "minArea": 14,
       "wobble": 0.4,
-      "rimNoise": 0.45,
+      "rimNoise": 0.3,
       "rimWidth": 1
     },
     "terrain": {
@@ -183,7 +183,7 @@
         0.6,
         2.6
       ],
-      "scale": 0.11,
+      "scale": 0.06,
       "clearingBlend": 4,
       "outerHills": [
         0.4,
@@ -459,10 +459,10 @@
   "nodes": {
     "stone": {
       "count": [
-        12,
-        40
+        60,
+        160
       ],
-      "scale": 0.22,
+      "scale": 0.12,
       "jitter": 0.35,
       "small": 15,
       "boulder": 60,
@@ -489,7 +489,12 @@
         22,
         35
       ],
-      "scale": 0.2,
+      "wildCount": [
+        20,
+        55
+      ],
+      "homeRadius": 16,
+      "scale": 0.1,
       "jitter": 0.35,
       "edgeBonus": 0.6,
       "forestReach": 2.5,
@@ -498,7 +503,7 @@
       "amount": 11
     },
     "outcrop": {
-      "count": 3,
+      "count": 8,
       "amount": 400
     },
     "clumpRadius": 3,

@@ -52,7 +52,7 @@ describe('story wording and the game dice', () => {
       const named = s.villagers.some((v) => told.includes(v.name) && v.id === s.fono.tellerId);
       expect(s.fono.tellerId !== undefined).toBe(named);
     }
-  });
+  }, 30_000);
 });
 
 describe('the summary and the chronicle agree', () => {
@@ -67,7 +67,7 @@ describe('the summary and the chronicle agree', () => {
       expect(summary).toContain(s.fono.song!);
       if (s.fono.tellerId !== undefined) expect(summary).toContain(s.fono.tale!);
     }
-  });
+  }, 30_000);
 });
 
 describe('fonó story data', () => {

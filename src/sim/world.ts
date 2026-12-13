@@ -2,6 +2,7 @@ import balance from './balance.json';
 import { distanceToPolygon, obbOverlap, pointInObb, pointInPolygon, type Obb } from './geom';
 import type { Building, GameMap, Plot, Region } from './map';
 import type { GameNode } from './nodes';
+import { treesWithin } from './nodeIndex';
 import { pathSamples } from './paths';
 import { nearestOnPolyline } from './spline';
 
@@ -51,9 +52,9 @@ export interface World {
 /** How close to a tree's centre the ground still counts as under its crown, which is not open ground (`nodes.treeClearance`). */
 export const TREE_CLEARANCE = balance.nodes.treeClearance;
 
-/** The tree nodes (stumps included) whose centres lie within `r` of a point. */
-export function treesNear(world: Pick<World, 'nodes'>, x: number, y: number, r: number): GameNode[] {
-  return world.nodes.filter((n) => n.kind === 'tree' && Math.hypot(n.x - x, n.y - y) <= r);
+/** The tree nodes (stumps included, unless `keep` rejects them) whose centres lie within `r` of a point. */
+export function treesNear(world: Pick<World, 'nodes'>, x: number, y: number, r: number, keep?: (n: GameNode) => boolean): GameNode[] {
+  return treesWithin(world.nodes, x, y, r, keep);
 }
 
 /** The plots and buildings whose boxes overlap the given box (touching does not count). */
@@ -66,13 +67,13 @@ export function obstaclesOverlapping(world: Pick<World, 'plots' | 'buildings'>, 
 
 /**
  * Whether a world point is open meadow: on the map, and not in the lake or the clay pit, on a path, in a plot or a
- * building's footprint, or under a tree. Stones and bushes are found with the node queries, not here.
+ * building's footprint, or under a tree (only those `treeCounts` accepts, when given). Stones and bushes are found with the node queries, not here.
  */
-export function isOpenGround(world: World, x: number, y: number): boolean {
+export function isOpenGround(world: World, x: number, y: number, treeCounts?: (n: GameNode) => boolean): boolean {
   const { map } = world;
   if (x < 0 || y < 0 || x > map.width || y > map.height) return false;
   if (inRegion(map, 'pond', x, y) || inRegion(map, 'clay', x, y)) return false;
   if (world.plots.some((p) => pointInObb([x, y], p)) || world.buildings.some((b) => pointInObb([x, y], b))) return false;
   if (map.paths.some((p) => nearestOnPolyline(pathSamples(p), [x, y]).dist <= p.width / 2)) return false;
-  return treesNear(world, x, y, TREE_CLEARANCE).length === 0;
+  return treesNear(world, x, y, TREE_CLEARANCE, treeCounts).length === 0;
 }

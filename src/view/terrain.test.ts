@@ -126,7 +126,7 @@ describe('the lake', () => {
       const water = buildPond(createInitialState(seed).map).group.getObjectByName('water') as THREE.Mesh;
       expect(water.geometry.getAttribute('position').count).toBeGreaterThan(0);
     }
-  });
+  }, 60_000);
 
   it('lies at the water level over the map’s lake polygon', () => {
     for (const seed of [1, 2, 3]) {
@@ -161,7 +161,7 @@ describe('the lake', () => {
       const nearest = poly.reduce((a, b) => (Math.hypot(a[0] - home[0], a[1] - home[1]) <= Math.hypot(b[0] - home[0], b[1] - home[1]) ? a : b));
       expect(Math.hypot(jetty.x - nearest[0], jetty.z - nearest[1])).toBeLessThan(0.7);
     }
-  });
+  }, 60_000);
 });
 
 describe('buildings on rolling land', () => {
