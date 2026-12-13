@@ -19,7 +19,12 @@ export function rotatedTool(tool: Tool | null, steps: number): Tool | null {
   return { ...tool, rot: Math.round(turn * 1e6) / 1e6 };
 }
 
-export type Selection = { type: 'villager'; id: number } | { type: 'building'; id: number } | { type: 'node'; id: number } | null;
+export type Selection = { type: 'villager'; id: number } | { type: 'villagers'; ids: number[] } | { type: 'building'; id: number } | { type: 'node'; id: number } | null;
+
+/** The villagers a selection holds: one, a boxed group, or none. */
+export function selectedVillagerIds(sel: Selection): number[] {
+  return sel?.type === 'villager' ? [sel.id] : sel?.type === 'villagers' ? sel.ids : [];
+}
 
 interface UiState {
   tool: Tool | null;
