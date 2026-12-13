@@ -37,6 +37,9 @@ export function dailyDelta(state: GameState): Resources {
   const leftover = Math.max(0, state.resources.food + delta.food);
   delta.food -= leftover * balance.spoilagePerDay * activePerks(state).spoilageFactor;
   delta.wood -= dailyHeatingNeed(state);
+  // advanceDay caps the stores after the day's harvest, meals and heating, so no stock can rise by more than its room.
+  const cap = storageCap(state);
+  for (const r of RESOURCES) if (r !== 'coins') delta[r] = Math.min(delta[r], Math.max(0, cap - state.resources[r]));
   return delta;
 }
 
