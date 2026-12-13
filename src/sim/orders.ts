@@ -584,8 +584,10 @@ export function stepWork(s: GameState, to: number, nightStart = balance.nightSta
         } else if (v.carrying && !v.task && !leadActive(s, v, s.dayClock)) deposit(s, v);
       }
       // Builders add to their sites second by second, so a house that needs 40 points stands after 40 seconds of work.
-      applyBuilderWork(s, buildPointsPerSecond(s) * dt);
-      for (const v of s.villagers) if (v.task?.type === 'build') build(s, v, v.task, dt);
+      if (s.dayClock >= WORK_DAY.atWork - 1e-9) {
+        applyBuilderWork(s, buildPointsPerSecond(s) * dt);
+        for (const v of s.villagers) if (v.task?.type === 'build') build(s, v, v.task, dt);
+      }
       s.dayClock += dt / perDay;
     }
   }
