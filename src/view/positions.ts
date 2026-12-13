@@ -73,13 +73,13 @@ function lerp(a: Point, b: Point, t: number): Point {
 }
 
 /**
- * The working day as fractions of a game day (see `daylight.ts` for the clock): walk out from 08:00,
- * work until `WORK_ENDS`, home by sunset and there for the night.
+ * The working day as fractions of a game day (see `daylight.ts` for the clock): set out at 08:00 (the walk lasts as long as the distance needs, capped by its window),
+ * work until `WORK_ENDS`, walk home by sunset and be there for the night.
  */
 const { atWork: AT_WORK, leaveWork: LEAVE_WORK, home: HOME } = WORK_DAY;
 /**
  * On a winter evening with the fonó open: walk there after work, stay until about 21:20, then walk home,
- * at a walking pace, so the last of them get in a little after midnight.
+ * at a walking pace, so they are home soon after the evening ends.
  */
 const AT_FONO = 0.8;
 const LEAVE_FONO = 0.925;

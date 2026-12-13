@@ -725,9 +725,13 @@ describe('orders start from the drawn spot', () => {
 });
 
 describe('walking pace', () => {
-  it('is brisk in real time: at least a unit per real second at normal speed, so short walks never feel like waiting', () => {
-    const realSecondsPerUnit = balance.secondsPerDay / balance.orders.walkUnitsPerDay;
-    expect(realSecondsPerUnit).toBeLessThanOrEqual(1);
+  it('gets a 10 unit move order done within a few real seconds at normal speed', () => {
+    const { s, who } = setup();
+    const home = yardOf(s, who);
+    const spot = openSpot(s, home[0], home[1], 6);
+    applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'point', x: spot[0], y: spot[1] } });
+    const fiveSeconds = 5 / balance.secondsPerDay;
+    expect(currentSpot(s, who, fiveSeconds)).toEqual(spot);
   });
 
   it('keeps the camping distance about where it was (around 8 world units) despite the faster pace', () => {

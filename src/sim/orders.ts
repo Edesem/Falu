@@ -187,7 +187,7 @@ export function walkProgress(s: GameState, t: Walk, dayFraction: number): number
 }
 
 /**
- * The base working day as fractions of a game day (which starts at 08:00): walk out until about 09:10,
+ * The base working day as fractions of a game day (which starts at 08:00): set out at 08:00 and arrive as soon as the distance allows (the window ends about 09:10),
  * work until `WORK_ENDS` and be home by sunset (the same shape as `view/daylight.ts`, which a test checks, since
  * the sim may not import from the view). `walkerSpot` stretches the walks for far spots.
  */
