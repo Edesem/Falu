@@ -25,7 +25,7 @@ import {
   type PlacementRule,
   type Plot,
 } from './map';
-import { isStump, type GameNode } from './nodes';
+import { isSapling, isStump, type GameNode } from './nodes';
 import { endTask } from './orders';
 import { pathSamples } from './paths';
 import { nearestOnPolyline, type NearestOnPolyline, type Pt } from './spline';
@@ -168,7 +168,7 @@ export function placementProblem(state: GameState, kind: BuildingKind, pose: Pos
     }
     case 'nearForest': {
       const trees = state.nodes.filter(
-        (n) => n.kind === 'tree' && n.amount >= balance.nodes.tree.matureStock && obbCircleOverlap(o, [n.x, n.y], PL.reach.forest),
+        (n) => n.kind === 'tree' && n.amount >= balance.nodes.tree.matureStock && !isSapling(state, n) && obbCircleOverlap(o, [n.x, n.y], PL.reach.forest),
       );
       return trees.length >= PL.nearForestTrees ? null : 'Must be next to the forest';
     }
@@ -293,13 +293,13 @@ const spotMemo = new WeakMap<GameState, { key: string; found: Map<BuildingKind, 
 /** The two halves of a memo key: what every kind depends on, and the mature trees, which only the forest rule reads. */
 function spotKeyParts(state: GameState): { base: string; forest: string } {
   // One pass: order-sensitive rolling hashes (FNV-1a style) over every node's id and blocking flag, and over the mature
-  // trees' ids, so two different sets with the same count and the same id sum still differ.
+  // cuttable trees' ids (saplings join when they come of age, which changes the hash without the day being in the key), so two different sets with the same count and the same id sum still differ.
   let hash = 0x811c9d5c;
   let wood = 0x811c9d5c;
   for (const n of state.nodes) {
     hash = Math.imul(hash ^ (n.id * 2 + (blocks(n) ? 1 : 0)), 0x01000193);
     hash ^= hash >>> 15;
-    if (n.kind === 'tree' && n.amount >= balance.nodes.tree.matureStock) {
+    if (n.kind === 'tree' && n.amount >= balance.nodes.tree.matureStock && !isSapling(state, n)) {
       wood = Math.imul(wood ^ n.id, 0x01000193);
       wood ^= wood >>> 15;
     }

@@ -374,3 +374,29 @@ describe('spotKey', () => {
     expect(spotKey(s)).not.toBe(before);
   });
 });
+
+describe('woodcutter hut and planted saplings', () => {
+  function sapling(s: ReturnType<typeof bareWorld>, id: number, x: number, y: number) {
+    s.nodes.push({ id, kind: 'tree', x, y, amount: balance.nodes.tree.matureStock, plantedOn: s.day });
+  }
+
+  it('does not count saplings as forest, until they come of age', () => {
+    const s = bareWorld();
+    unlockAll(s);
+    const need = balance.placement.nearForestTrees;
+    for (let i = 0; i < need; i++) sapling(s, 9100 + i, 12 + i * 0.3, 10);
+    const pose = { x: 12.3, y: 11.5, rot: 0 };
+    expect(placementProblem(s, 'woodcutterHut', pose)).toMatch(/forest/);
+    s.day += balance.nodes.plant.cuttableYears * 4 * balance.daysPerSeason;
+    expect(placementProblem(s, 'woodcutterHut', pose)).toBeNull();
+  });
+
+  it('refreshes the remembered spots when saplings come of age', () => {
+    const s = bareWorld();
+    unlockAll(s);
+    for (let i = 0; i < balance.placement.nearForestTrees; i++) sapling(s, 9100 + i, 12 + i * 0.3, 10);
+    expect(hasSpot(s, 'woodcutterHut')).toBe(false);
+    s.day += balance.nodes.plant.cuttableYears * 4 * balance.daysPerSeason;
+    expect(hasSpot(s, 'woodcutterHut')).toBe(true);
+  });
+});
