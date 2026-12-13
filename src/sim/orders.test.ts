@@ -274,7 +274,7 @@ describe('ordering a villager to build', () => {
     const progress = (brickmaker: boolean) => {
       const { s, who } = setup();
       if (brickmaker) s.villagers.find((v) => v.name === 'Gyula')!.job = 'clayDigger';
-      const b = { id: 9002, kind: 'house' as const, x: 2, y: 2, rot: 0, w: 2, h: 2, progress: 0, required: 500, done: false };
+      const b = { id: 9002, kind: 'house' as const, x: 2, y: 2, rot: 0, w: 2, h: 2, progress: 0, required: 50000, done: false };
       s.buildings.push(b);
       applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'building', id: b.id } });
       days(s, 1);

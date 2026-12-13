@@ -3,9 +3,9 @@ import balance from './balance.json';
 import { calendarOf, YEAR_DAYS } from './calendar';
 import { activePerks } from './cultures';
 import { openMarket } from './market';
-import { applyBuilderWork, storageCap } from './building';
+import { storageCap } from './building';
 import { assignHouses } from './festival';
-import { dailyBuildPoints, dailyProduction, gainSkill } from './jobs';
+import { dailyProduction, gainSkill } from './jobs';
 import { winterEvening } from './fono';
 import { regrowForests } from './nodes';
 import { dailyGathering, nightStartOf, runOrders, startDay, stepWork } from './orders';
@@ -53,7 +53,6 @@ export function advanceDay(state: GameState, sightFrom = 0): void {
   for (const r of RESOURCES) state.resources[r] += produced[r] ?? 0;
   stepWork(state, 1, nightStartOf(state)); // plays out whatever is left of today's gathering
   runOrders(state);
-  applyBuilderWork(state, dailyBuildPoints(state));
   checkUnlocks(state);
   gainSkill(state);
   const { eaten, burned } = heatAndFeed(state);

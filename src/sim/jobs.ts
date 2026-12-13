@@ -113,11 +113,11 @@ export function gainSkill(state: GameState): void {
   }
 }
 
-/** Build points all builders add today. */
-export function dailyBuildPoints(state: GameState): number {
+/** Build points all builders with the builder's job add in one second of work (one point a second at ordinary skill). */
+export function buildPointsPerSecond(state: GameState): number {
   return state.villagers
     .filter((v) => v.job === 'builder')
-    .reduce((sum, v) => sum + JOB_SPECS.builder.perDay[calendarOf(state.day).season] * workerOutputMultiplier(state, v), 0);
+    .reduce((sum, v) => sum + balance.orders.buildPointsPerSecond * workerOutputMultiplier(state, v), 0);
 }
 
 /** Whether one more villager can take this job; idle always has room. */
