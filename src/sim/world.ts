@@ -2,6 +2,7 @@ import balance from './balance.json';
 import { distanceToPolygon, obbOverlap, pointInObb, pointInPolygon, type Obb } from './geom';
 import type { Building, GameMap, Plot, Region } from './map';
 import type { GameNode } from './nodes';
+import { treesWithin } from './nodeIndex';
 import { pathSamples } from './paths';
 import { nearestOnPolyline } from './spline';
 
@@ -53,7 +54,7 @@ export const TREE_CLEARANCE = balance.nodes.treeClearance;
 
 /** The tree nodes (stumps included) whose centres lie within `r` of a point. */
 export function treesNear(world: Pick<World, 'nodes'>, x: number, y: number, r: number): GameNode[] {
-  return world.nodes.filter((n) => n.kind === 'tree' && Math.hypot(n.x - x, n.y - y) <= r);
+  return treesWithin(world.nodes, x, y, r);
 }
 
 /** The plots and buildings whose boxes overlap the given box (touching does not count). */
