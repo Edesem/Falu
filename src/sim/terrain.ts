@@ -233,6 +233,77 @@ function placeBlob(
   throw new Error('No room on the map for the lake or the clay pit');
 }
 
+/** A distinct hill of the playable land: a broad, thick mound, wider than it is tall, that a village can climb onto. */
+export interface Hill {
+  x: number;
+  y: number;
+  /** Half-extents along the hill's own axes. */
+  rx: number;
+  ry: number;
+  /** Turn of the hill's long axis, in radians. */
+  rot: number;
+  /** The summit's height above the rolling ground. */
+  height: number;
+  /** Seed of the noise that roughens its outline. */
+  noise: number;
+}
+
+const hillNoise = new Map<number, ReturnType<typeof createPerlin>>();
+
+/** How high the hills of `hills` lift the land at a world point: the highest one there, 0 beyond all their feet. */
+export function hillHeightAt(hills: Hill[], x: number, y: number): number {
+  let best = 0;
+  for (const h of hills) {
+    const dx = x - h.x;
+    const dy = y - h.y;
+    const c = Math.cos(h.rot);
+    const s = Math.sin(h.rot);
+    const u = (dx * c + dy * s) / h.rx;
+    const v = (-dx * s + dy * c) / h.ry;
+    // The outline wobbles with the angle, so no hill is a clean ellipse.
+    let noise = hillNoise.get(h.noise);
+    if (!noise) hillNoise.set(h.noise, (noise = createPerlin(h.noise)));
+    const a = Math.atan2(v, u);
+    const wobble = 1 + fractalNoise(noise, Math.cos(a) * 1.3, Math.sin(a) * 1.3) * M.hills.edgeWobble;
+    const r = Math.hypot(u, v) / wobble;
+    if (r >= 1) continue;
+    // A rounded crown that falls away over the whole flank: (1 - r²)² keeps the summit flat and the foot feathered.
+    const k = 1 - r * r;
+    best = Math.max(best, h.height * k * k);
+  }
+  return best;
+}
+
+/**
+ * The distinct hills of a map, from its seed alone (a stream of its own, so the lake, clay and forest stay where they were).
+ * Each keeps clear of the village clearing and its blend; their height is tied to their size so the flanks stay climbable.
+ */
+export function generateHills(seed: number, W: number, H: number, clearing: Rect = M.clearing): Hill[] {
+  const G = M.hills;
+  const rng = createRng(seed ^ 0x8111);
+  const want = Math.round(within(G.count, rng()));
+  const hills: Hill[] = [];
+  for (let tries = 0; tries < 200 && hills.length < want; tries++) {
+    const r = within(G.radius, rng());
+    const stretch = within(G.stretch, rng());
+    const hill: Hill = {
+      x: round3(rng() * W),
+      y: round3(rng() * H),
+      rx: round3(r * Math.sqrt(stretch)),
+      ry: round3(r / Math.sqrt(stretch)),
+      rot: round3(rng() * Math.PI),
+      height: round3(r * within(G.heightRatio, rng())),
+      noise: Math.floor(rng() * 0x7fffffff),
+    };
+    const reach = Math.max(hill.rx, hill.ry);
+    // Not over the village, and not piled on another hill: hills stand apart, with a valley between.
+    if (clearingDistance(clearing, hill.x, hill.y) < reach + G.clearingGap) continue;
+    if (hills.some((o) => Math.hypot(o.x - hill.x, o.y - hill.y) < (Math.max(o.rx, o.ry) + reach) * 0.8)) continue;
+    hills.push(hill);
+  }
+  return hills;
+}
+
 export interface GeneratedTerrain {
   /** The share of the map that carries trees (see `forestCells`). */
   forestCover: number;
@@ -260,9 +331,16 @@ export function generateTerrain(seed: number, W: number, H: number, clearing: Re
       const t = smoothstep(clearingDistance(C, x, y) / M.terrain.clearingBlend);
       heights.push(round3(lerp(clearingLevel, raw, t)));
     }
+  // Distinct hills on top of the rolling ground, kept off the village clearing's level floor.
+  const hills = generateHills(seed, W, H, C);
+  const hillField: number[] = [];
+  for (let y = 0; y <= H; y++)
+    for (let x = 0; x <= W; x++) hillField.push(hillHeightAt(hills, x, y) * smoothstep(clearingDistance(C, x, y) / M.hills.clearingGap));
   const cornerMean = (cells: [number, number][]) => {
     let sum = 0;
-    for (const [x, y] of cells) sum += heights[y * VW + x] + heights[y * VW + x + 1] + heights[(y + 1) * VW + x] + heights[(y + 1) * VW + x + 1];
+    for (const [x, y] of cells) sum +=
+        heights[y * VW + x] + hillField[y * VW + x] + heights[y * VW + x + 1] + hillField[y * VW + x + 1] +
+        heights[(y + 1) * VW + x] + hillField[(y + 1) * VW + x] + heights[(y + 1) * VW + x + 1] + hillField[(y + 1) * VW + x + 1];
     return sum / (cells.length * 4);
   };
 
@@ -296,6 +374,9 @@ export function generateTerrain(seed: number, W: number, H: number, clearing: Re
   // The lake lies in a hollow: its water level is the lowest ground near it, its shore sits at that level and its bed below.
   const pondPoly = pondPolygon;
   const lakeDistance = (x: number, y: number) => distanceToPolygon([x, y], pondPoly);
+  // The hills fade out toward the lake, so none of them is cut through by its shore.
+  for (let y = 0; y <= H; y++)
+    for (let x = 0; x <= W; x++) heights[y * VW + x] = round3(heights[y * VW + x] + hillField[y * VW + x] * smoothstep(lakeDistance(x, y) / M.hills.lakeGap));
   let waterLevel = Infinity;
   for (let y = 0; y <= H; y++) for (let x = 0; x <= W; x++) if (lakeDistance(x, y) < 3) waterLevel = Math.min(waterLevel, heights[y * VW + x]);
   for (let y = 0; y <= H; y++)

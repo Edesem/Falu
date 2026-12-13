@@ -209,6 +209,28 @@
         "noiseScale": 0.05
       }
     },
+    "hills": {
+      "count": [
+        2,
+        4
+      ],
+      "radius": [
+        12,
+        20
+      ],
+      "heightRatio": [
+        0.2,
+        0.34
+      ],
+      "stretch": [
+        0.7,
+        1.5
+      ],
+      "edgeWobble": 0.25,
+      "clearingGap": 3,
+      "lakeGap": 5,
+      "maxSlope": 0.8
+    },
     "regionVertices": 48,
     "plotDepth": 3
   },
