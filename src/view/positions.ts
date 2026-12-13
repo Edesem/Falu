@@ -157,7 +157,7 @@ function gatherLeadPosition(s: GameState, v: Villager, dayFraction: number): Poi
   if (!t || t.type !== 'gather' || !lead) return null;
   const node = s.nodes.find((n) => n.id === t.nodeId);
   if (!node) return null;
-  const at = standingSpot(node, [lead.x, lead.y], v.id);
+  const at = standingSpot(node, dropOffPoint(s, v), v.id); // the same spot the route works at, so the hand-over does not jump
   const { walk, total } = tripTimes(s, v, t.kind, node.x, node.y, loadFrom(node, O.gather[t.kind].carry));
   if (total <= 0) return null;
   const out = walk / 2 / total;
