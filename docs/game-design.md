@@ -110,7 +110,7 @@ The map holds things to gather, each with a finite amount:
 | **Stone** (loose rocks and boulders) | Stone | Break and carry it home | Yes, for good. Once harvested, the stone is gone |
 | **Berry bush** | Food | Pick berries in summer and autumn | Emptied for the year; it fruits again at the start of next summer. Bushes grow in thickets, mostly where the meadow meets the forest, and show berries only in season |
 | **Sheep** (placeholder livestock) | Food | Send a villager to slaughter it, any season | Gone once used up. Each sheep holds a whole number of food, 10 to 30 (`nodes.sheep.amount`). A flock of 10 to 16 stands scattered over open meadow from the start; sheep never wander, as in Age of Empires. Click one to select it, and **left-drag it** to move it anywhere open (not on the pond, a plot or a building); a gatherer working it follows. Children cannot slaughter them |
-| **Animals** (later) | Food, hides | Hunting | Herds move and recover slowly |
+| **Wild animals** (later) | Food, hides | Hunting | Herds move and recover slowly |
 | **Crops** (later) | Food | Planting and harvesting fields | Replanted every spring |
 
 Each node shows how much is left when you click it. Gathering by hand is slow, so the nearest nodes go first and the village slowly clears its surroundings, which is visible on the map.
