@@ -2,11 +2,15 @@ import balance from '../sim/balance.json';
 import { gatherable, type GameNode } from '../sim/nodes';
 import type { GameState } from '../sim/state';
 
-/** What a fresh node of this kind holds. A stone's size is told from what is left: more than a small stone's worth means a boulder. */
+/**
+ * What a fresh node of this kind holds. Sheep and stones remember it (`full`); a stone from an older save is guessed
+ * from what is left: more than a small stone's worth means a boulder. Trees grow back to the full amount, so a part-grown
+ * tree's bar shows how grown it is.
+ */
 export function nodeFullAmount(n: Pick<GameNode, 'kind' | 'amount' | 'full'>): number {
   const N = balance.nodes;
   if (n.kind === 'sheep') return n.full ?? n.amount;
-  if (n.kind === 'stone') return n.amount > N.stone.small ? N.stone.boulder : N.stone.small;
+  if (n.kind === 'stone') return n.full ?? (n.amount > N.stone.small ? N.stone.boulder : N.stone.small);
   return N[n.kind].amount;
 }
 
@@ -23,13 +27,25 @@ export interface WorkBar {
  * `walking` says whether the view is still walking a villager over to their spot, who is not there yet.
  */
 export function workBars(s: GameState, walking: (villagerId: number) => boolean = () => false): WorkBar[] {
-  const bars = new Map<number, WorkBar>();
+  // The nodes someone stands at now; most frames (and every night) there are none, and the nodes are not looked at.
+  const worked = new Set<number>();
   for (const v of s.villagers) {
     const t = v.task;
-    if (t?.type !== 'gather' || t.leg !== 'work' || bars.has(t.nodeId) || walking(v.id)) continue;
-    const node = s.nodes.find((n) => n.id === t.nodeId);
-    if (!node || !gatherable(s, node)) continue;
-    bars.set(node.id, { nodeId: node.id, x: node.x, y: node.y, left: Math.max(0, Math.min(1, node.amount / nodeFullAmount(node))) });
+    if (t?.type === 'gather' && t.leg === 'work' && !walking(v.id)) worked.add(t.nodeId);
   }
-  return [...bars.values()];
+  if (worked.size === 0) return [];
+  // One pass over the nodes, however many villagers are at work.
+  const found = new Map<number, GameNode>();
+  for (const n of s.nodes) {
+    if (!worked.has(n.id)) continue;
+    found.set(n.id, n);
+    if (found.size === worked.size) break;
+  }
+  const bars: WorkBar[] = [];
+  for (const id of worked) {
+    const node = found.get(id);
+    if (!node || !gatherable(s, node)) continue;
+    bars.push({ nodeId: node.id, x: node.x, y: node.y, left: Math.max(0, Math.min(1, node.amount / nodeFullAmount(node))) });
+  }
+  return bars;
 }

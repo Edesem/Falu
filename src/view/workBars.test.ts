@@ -65,3 +65,45 @@ describe('work bars', () => {
     expect(workBars(g)).toEqual([]);
   });
 });
+
+describe('a worn boulder (#208)', () => {
+  it('is measured against the boulder it was, not a small stone', () => {
+    const { g } = gatherer(12, 'stone');
+    g.nodes[0].full = balance.nodes.stone.boulder;
+    expect(workBars(g)[0].left).toBeCloseTo(12 / balance.nodes.stone.boulder);
+  });
+
+  it('new stones know how big they were', () => {
+    const g = createFullVillage(1);
+    const stones = g.nodes.filter((n) => n.kind === 'stone');
+    expect(stones.length).toBeGreaterThan(0);
+    for (const n of stones) expect(n.full).toBe(n.amount);
+  });
+
+  it('falls back to a guess from what is left for stones from older saves', () => {
+    expect(nodeFullAmount({ kind: 'stone', amount: balance.nodes.stone.small + 1 })).toBe(balance.nodes.stone.boulder);
+    expect(nodeFullAmount({ kind: 'stone', amount: 3 })).toBe(balance.nodes.stone.small);
+  });
+});
+
+describe('finding the worked nodes (#210)', () => {
+  it('looks through the nodes once, however many villagers are at work', () => {
+    const g = createFullVillage(1);
+    const nodes = g.nodes.filter((n) => n.kind === 'tree').slice(0, 200);
+    const workers = g.villagers.filter((v) => v.age >= 20).slice(0, 3);
+    expect(workers).toHaveLength(3);
+    workers.forEach((v, i) => {
+      const n = nodes[nodes.length - 1 - i];
+      v.task = { type: 'gather', nodeId: n.id, kind: 'tree', x: n.x, y: n.y, leg: 'work', legT: 0, previousJob: 'idle' };
+    });
+    let reads = 0;
+    g.nodes = new Proxy(nodes, {
+      get(target, key, recv) {
+        if (typeof key === 'string' && /^\d+$/.test(key)) reads++;
+        return Reflect.get(target, key, recv);
+      },
+    });
+    expect(workBars(g)).toHaveLength(3);
+    expect(reads).toBeLessThanOrEqual(nodes.length + 3);
+  });
+});
