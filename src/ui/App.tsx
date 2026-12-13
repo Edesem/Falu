@@ -14,6 +14,7 @@ import { MarketDay } from './MarketDay';
 import { Notice } from './Notice';
 import { UnlockCelebration } from './UnlockCelebration';
 import { SeasonSummary } from './SeasonSummary';
+import { leaveGame } from './leaveGame';
 import { MainMenu } from './MainMenu';
 import { TopBar } from './TopBar';
 import { UiProvider } from './uiState';
@@ -105,7 +106,7 @@ export function App() {
           {inMenu ? (
             <MainMenu canContinue={hasSave()} onStart={() => setInMenu(false)} />
           ) : (
-            <Game onNewGame={() => { store.setSpeed('paused'); setInMenu(true); }} />
+            <Game onNewGame={() => { leaveGame(store); setInMenu(true); }} />
           )}
         </AudioProvider>
       </UiProvider>
