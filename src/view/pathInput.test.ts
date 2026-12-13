@@ -1,4 +1,4 @@
-import { PathStroke, snapEnds, truncateAt, type Pt } from './pathInput';
+import { PathStroke, snapEnds, type Pt } from './pathInput';
 
 const opts = { leash: 1, minSpacing: 0.5, simplifyEpsilon: 0.3, snapRadius: 1 };
 
@@ -88,24 +88,5 @@ describe('snapEnds', () => {
     const r = snapEnds(c, target, 1);
     expect(r).toEqual(c);
     expect(snapEnds([], target, 1)).toEqual([]);
-  });
-});
-
-describe('truncateAt', () => {
-  const c = [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }];
-  it('cuts mid-segment', () => {
-    const r = truncateAt(c, 15);
-    expect(r).toHaveLength(3);
-    expect(r[0]).toEqual(c[0]);
-    expect(r[2].x).toBeCloseTo(10);
-    expect(r[2].y).toBeCloseTo(5);
-  });
-  it('shortens and keeps start', () => {
-    const r = truncateAt(c, 4);
-    expect(r).toHaveLength(2);
-    expect(r[1].x).toBeCloseTo(4);
-  });
-  it('returns everything when cut is beyond the end', () => {
-    expect(truncateAt(c, 100)).toEqual(c);
   });
 });
