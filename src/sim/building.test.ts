@@ -17,7 +17,11 @@ import {
 import { obbCorners } from './geom';
 import { BUILDING_SPECS, type BuildingKind, type Plot } from './map';
 import { isOpenGround } from './world';
-import { createFullVillage, type GameState } from './state';
+import { createFullVillage as newVillage, type GameState } from './state';
+import { openMap } from './testing/openMap';
+
+/** These tests place buildings anywhere on the map, so the fog is lifted. */
+const createFullVillage = (...args: Parameters<typeof newVillage>) => openMap(newVillage(...args));
 import { bareWorld, poseFor } from './testing/testPose';
 import { resolvePose } from './building';
 import { refillBushes } from './nodes';

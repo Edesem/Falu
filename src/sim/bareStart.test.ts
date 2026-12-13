@@ -1,3 +1,4 @@
+import { openMap } from './testing/openMap';
 import balance from './balance.json';
 import { buildingCost, hasSpot, plotBuilt, plotHousePose } from './building';
 import { applyCommand } from './commands';
@@ -71,6 +72,8 @@ describe('never stuck', () => {
     // Clay comes from a clay pit, which costs only wood and is open from the start.
     const pit = BUILDING_KINDS.find((k) => k === 'clayPit')!;
     expect(Object.keys(buildingCost(pit))).toEqual(['wood']);
+    // The clay may lie far off in the fog: it is there to be found once someone has walked out to look.
+    openMap(s);
     expect(hasSpot(s, pit)).toBe(true);
   });
 
