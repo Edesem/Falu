@@ -14,7 +14,8 @@ import { MarketDay } from './MarketDay';
 import { Notice } from './Notice';
 import { UnlockCelebration } from './UnlockCelebration';
 import { SeasonSummary } from './SeasonSummary';
-import { StartScreen } from './StartScreen';
+import { leaveGame } from './leaveGame';
+import { MainMenu } from './MainMenu';
 import { TopBar } from './TopBar';
 import { UiProvider } from './uiState';
 import { useGame, GameProvider } from './useGame';
@@ -95,15 +96,18 @@ function Game({ onNewGame }: { onNewGame: () => void }) {
 export function App() {
   const store = useMemo(() => new GameStore(), []);
   const audio = useMemo(() => new AudioEngine(), []);
-  const [starting, setStarting] = useState(true);
+  const [inMenu, setInMenu] = useState(true);
   useClock(store);
   useAutosave(store);
   return (
     <GameProvider store={store}>
       <UiProvider>
         <AudioProvider audio={audio}>
-          <Game onNewGame={() => { store.setSpeed('paused'); setStarting(true); }} />
-          {starting && <StartScreen canLoad={hasSave()} onDone={() => setStarting(false)} />}
+          {inMenu ? (
+            <MainMenu canContinue={hasSave()} onStart={() => setInMenu(false)} />
+          ) : (
+            <Game onNewGame={() => { leaveGame(store); setInMenu(true); }} />
+          )}
         </AudioProvider>
       </UiProvider>
     </GameProvider>
