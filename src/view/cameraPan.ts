@@ -75,10 +75,10 @@ export class HeldKeys {
   }
 }
 
-/** Left-drag pans the map, except while a build tool is in hand: then left places or paints. */
-export function mouseButtonsFor(toolInHand: boolean) {
+/** Left belongs to the map: it selects (a click or a dragged box), places or paints. Middle-drag pans, and so does left-drag with Alt held. */
+export function mouseButtonsFor(altHeld = false) {
   return {
-    LEFT: toolInHand ? null : THREE.MOUSE.PAN,
+    LEFT: altHeld ? THREE.MOUSE.PAN : null,
     MIDDLE: THREE.MOUSE.PAN,
     RIGHT: THREE.MOUSE.ROTATE,
   };

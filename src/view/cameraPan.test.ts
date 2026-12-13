@@ -55,10 +55,15 @@ describe('camera panning', () => {
     expect(held.codes.size).toBe(0);
   });
 
-  it('left-drag pans the map unless a build tool is in hand', () => {
-    expect(mouseButtonsFor(false).LEFT).toBe(2); // THREE.MOUSE.PAN
-    expect(mouseButtonsFor(true).LEFT).toBeNull();
-    expect(mouseButtonsFor(false).RIGHT).toBe(0); // THREE.MOUSE.ROTATE
+  it('left-drag is left to selecting; middle pans and right turns', () => {
+    expect(mouseButtonsFor().LEFT).toBeNull();
+    expect(mouseButtonsFor().MIDDLE).toBe(2); // THREE.MOUSE.PAN
+    expect(mouseButtonsFor().RIGHT).toBe(0); // THREE.MOUSE.ROTATE
+  });
+
+  it('holding Alt turns left-drag into a pan, for mice without a middle button', () => {
+    expect(mouseButtonsFor(true).LEFT).toBe(2); // THREE.MOUSE.PAN
+    expect(mouseButtonsFor(false).LEFT).toBeNull();
   });
 
   it('a press and release in nearly the same place is a click, a longer move is a drag', () => {
