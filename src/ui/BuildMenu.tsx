@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import balance from '../sim/balance.json';
 import { canAfford, hasSpots } from '../sim/building';
 import { effectiveBuildingCost } from '../sim/cultures';
@@ -40,8 +40,7 @@ export function BuildMenu() {
     return hasSpots(state, BUILDING_KINDS);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the store mutates `state` in place; `version` says it changed
   }, [version]);
-  const { tool, setTool } = useUi();
-  const [category, setCategory] = useState(BUILD_CATEGORIES[0].id);
+  const { tool, setTool, buildCategory: category, setBuildCategory: setCategory } = useUi();
   const [house, setHouseState] = useState<HouseOptions>(DEFAULT_HOUSE);
   // Keep a house tool that is already picked in step with the choices.
   const setHouse = (next: HouseOptions) => {
@@ -64,6 +63,16 @@ export function BuildMenu() {
     : tool?.type === 'building' ? 'Click the map to place. R or E turns it right, Q left (Alt+wheel too). Esc to stop.'
     : tool?.type === 'remove' ? 'Click a path, an empty plot or an unfinished site to remove it. Esc to stop.'
     : '';
+
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const onTabKey = (e: React.KeyboardEvent, i: number) => {
+    const last = BUILD_CATEGORIES.length - 1;
+    const to = e.key === 'ArrowRight' ? (i === last ? 0 : i + 1) : e.key === 'ArrowLeft' ? (i === 0 ? last : i - 1) : e.key === 'Home' ? 0 : e.key === 'End' ? last : -1;
+    if (to < 0) return;
+    e.preventDefault();
+    setCategory(BUILD_CATEGORIES[to].id);
+    tabRefs.current[to]?.focus();
+  };
 
   const card = (entry: BuildEntry) => {
     if (entry.type !== 'building') {
@@ -110,8 +119,20 @@ export function BuildMenu() {
       <header className="build-head">
         <h2>Build</h2>
         <div role="tablist" aria-label="What to build" className="build-tabs">
-          {BUILD_CATEGORIES.map((c) => (
-            <button key={c.id} role="tab" aria-selected={c.id === current.id} onClick={() => setCategory(c.id)}>
+          {BUILD_CATEGORIES.map((c, i) => (
+            <button
+              key={c.id}
+              ref={(el) => {
+                tabRefs.current[i] = el;
+              }}
+              role="tab"
+              id={`build-tab-${c.id}`}
+              aria-selected={c.id === current.id}
+              aria-controls="build-panel"
+              tabIndex={c.id === current.id ? 0 : -1}
+              onKeyDown={(e) => onTabKey(e, i)}
+              onClick={() => setCategory(c.id)}
+            >
               {c.label}
             </button>
           ))}
@@ -119,7 +140,7 @@ export function BuildMenu() {
         <p className="hint">{hint}</p>
       </header>
       <div className="build-body">
-        <ul className="buildlist" role="tabpanel">
+        <ul className="buildlist" role="tabpanel" id="build-panel" aria-labelledby={`build-tab-${current.id}`}>
           {current.entries.map(card)}
         </ul>
         {current.id === 'homes' && (

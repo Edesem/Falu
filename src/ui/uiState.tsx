@@ -1,3 +1,4 @@
+import { BUILD_CATEGORIES } from './buildCategories';
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
 import balance from '../sim/balance.json';
 import type { BuildingKind, HouseOptions } from '../sim/map';
@@ -35,6 +36,9 @@ interface UiState {
   select: (s: Selection) => void;
   notice: string | null;
   notify: (msg: string | null) => void;
+  /** The Build panel's open tab, kept here so it survives closing the panel. */
+  buildCategory: string;
+  setBuildCategory: (id: string) => void;
   /** Goes up with every message, even one repeated word for word. */
   notices: number;
 }
@@ -46,13 +50,14 @@ export function UiProvider({ children }: { children: ReactNode }) {
   const [selection, select] = useState<Selection>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [notices, setNotices] = useState(0);
+  const [buildCategory, setBuildCategory] = useState(BUILD_CATEGORIES[0].id);
   const rotateTool = useCallback((steps: number) => setTool((t) => rotatedTool(t, steps)), []);
   const notify = (msg: string | null) => {
     setNotice(msg);
     if (msg) setNotices((n) => n + 1);
   };
   return (
-    <UiContext.Provider value={{ tool, setTool, rotateTool, selection, select, notice, notify, notices }}>{children}</UiContext.Provider>
+    <UiContext.Provider value={{ tool, setTool, rotateTool, selection, select, notice, notify, notices, buildCategory, setBuildCategory }}>{children}</UiContext.Provider>
   );
 }
 

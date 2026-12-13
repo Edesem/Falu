@@ -2,6 +2,8 @@ import { applyCommand } from './commands';
 import { placeBuilding, jobCapacity, storageCap } from './building';
 import { dailyProduction } from './jobs';
 import { homePoint } from './orders';
+import { regrowthPerDay } from './nodes';
+import { YEAR_DAYS } from './calendar';
 import { findPose, poseFor } from './testing/testPose';
 import { deserialize, serialize } from './save';
 import { createFullVillage as newVillage, createInitialState as newGame, type GameState, type Villager } from './state';
@@ -163,8 +165,12 @@ describe('huts work the nodes around them', () => {
     const { s, node } = hutVillage('tree', 'woodcutter', 'woodcutterHut');
     const expected = dailyProduction(s).wood!;
     expect(expected).toBeGreaterThan(0);
+    // The night's regrowth comes before the day's cutting. A lone mature tree grows back at the stump rate, straight from balance.
+    const T = balance.nodes.tree;
+    const regrowth = (T.amount / (T.regrowYears * YEAR_DAYS)) * T.loneStumpFactor;
+    expect(regrowthPerDay(s)(node)).toBeCloseTo(regrowth, 12);
     advanceDay(s);
-    expect(node.amount).toBeCloseTo(40 - expected, 1); // a night's regrowth on top
+    expect(node.amount).toBeCloseTo(40 + regrowth - expected, 10);
   });
 
   it('produce nothing from nowhere: no trees in reach, no wood', () => {
