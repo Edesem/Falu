@@ -82,3 +82,17 @@ describe('dailyDelta', () => {
     expect(d.wood).toBeCloseTo(-2); // 4 houses × 0.5 heating outside winter
   });
 });
+
+describe('dailyDelta storage clamp', () => {
+  it('never forecasts more than the stores have room for, after production, meals and heating', async () => {
+    const { dailyDelta } = await import('./tick');
+    const { storageCap } = await import('./building');
+    const state = createFullVillage();
+    for (const v of state.villagers) v.job = 'woodcutter';
+    const room = 5;
+    state.resources.wood = storageCap(state) - room;
+    expect(dailyDelta(state).wood).toBeLessThanOrEqual(room + 1e-9);
+    state.resources.wood = storageCap(state);
+    expect(dailyDelta(state).wood).toBeLessThanOrEqual(1e-9);
+  });
+});
