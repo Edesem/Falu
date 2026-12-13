@@ -18,9 +18,9 @@ export function useKeyboardControls(): void {
       if (e.key === ' ') {
         e.preventDefault();
         if (!e.repeat) game.setSpeed(game.speed === 'paused' ? 'normal' : 'paused');
-      } else if (e.key === '1') game.setSpeed('normal');
-      else if (e.key === '2') game.setSpeed('fast');
-      else if (e.key === '3') game.setSpeed('fastest');
+      } else if (e.key === 'z' || e.key === 'Z') game.setSpeed('normal');
+      else if (e.key === 'x' || e.key === 'X') game.setSpeed('fast');
+      else if (e.key === 'c' || e.key === 'C') game.setSpeed('fastest');
       else if (e.key === 'r' || e.key === 'R' || e.key === 'e' || e.key === 'E') rotateTool(1);
       else if (e.key === 'q' || e.key === 'Q') rotateTool(-1);
     };

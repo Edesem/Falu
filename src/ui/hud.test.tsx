@@ -58,23 +58,36 @@ describe('Dock: the bottom toolbar', () => {
     expect(heading('Build')).toBeNull();
   });
 
-  it('opens panels with letter keys and closes them with Esc, but not while typing', () => {
+  it('opens panels with number keys 1-6 and closes them with Esc, but not while typing', () => {
     renderWith(<Dock />);
-    fireEvent.keyDown(window, { key: 'j' });
+    fireEvent.keyDown(window, { key: '2' });
     expect(heading('Jobs')).toBeTruthy();
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(heading('Jobs')).toBeNull();
-    fireEvent.keyDown(window, { key: 'f' });
+    fireEvent.keyDown(window, { key: '3' });
     const feast = screen.getByLabelText('Feast food');
-    fireEvent.keyDown(feast, { key: 'b' });
+    fireEvent.keyDown(feast, { key: '1' });
     expect(heading('Build')).toBeNull();
     expect(heading('Harvest festival')).toBeTruthy();
   });
 
+  it('numbers the dock buttons 1 to 6 and ignores the old letter keys', () => {
+    renderWith(<Dock />);
+    const names = ['Build', 'Jobs', 'Festival', 'Village', 'Families', 'News'];
+    names.forEach((name, i) => {
+      expect(screen.getByRole('button', { name: new RegExp(name) }).textContent).toContain(String(i + 1));
+    });
+    fireEvent.keyDown(window, { key: '6' });
+    expect(screen.getByRole('button', { name: /News/ }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.keyDown(window, { key: '6' });
+    for (const k of ['b', 'j', 'f', 'v', 'h', 'l']) fireEvent.keyDown(window, { key: k });
+    expect(document.querySelector('.dock-panel')).toBeNull();
+  });
+
   it('ignores a held key, so the panel does not flicker', () => {
     renderWith(<Dock />);
-    fireEvent.keyDown(window, { key: 'j' });
-    fireEvent.keyDown(window, { key: 'j', repeat: true });
+    fireEvent.keyDown(window, { key: '2' });
+    fireEvent.keyDown(window, { key: '2', repeat: true });
     expect(heading('Jobs')).toBeTruthy();
   });
 
@@ -85,7 +98,7 @@ describe('Dock: the bottom toolbar', () => {
         <Dock />
       </>,
     );
-    fireEvent.keyDown(window, { key: 'j' });
+    fireEvent.keyDown(window, { key: '2' });
     expect(heading('Jobs')).toBeNull();
   });
 
@@ -93,11 +106,11 @@ describe('Dock: the bottom toolbar', () => {
     const store = new GameStore();
     unlockAll(store.state);
     renderWith(<Dock />, store);
-    fireEvent.keyDown(window, { key: 'b' });
+    fireEvent.keyDown(window, { key: '1' });
     fireEvent.click(screen.getByRole('tab', { name: 'Land' }));
     fireEvent.click(screen.getByRole('button', { name: 'Path' }));
     expect(ui.tool).toEqual({ type: 'path' });
-    fireEvent.keyDown(window, { key: 'b' });
+    fireEvent.keyDown(window, { key: '1' });
     expect(ui.tool).toBeNull();
   });
 });
