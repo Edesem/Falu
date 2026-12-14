@@ -4,6 +4,9 @@ import { createRng } from '../sim/rng';
 import { FOLIAGE } from './looks';
 import { hash2 } from './noise';
 
+/** EZ-Tree's leaf textures are green: a season tint is multiplied into them, so it is brightened to land on the season colour. */
+export const LEAF_GAIN = 1.6;
+
 /** The two kinds of tree on screen: conifers are EZ-Tree pines, broadleaf trees are EZ-Tree oaks. */
 export type Species = 'pine' | 'oak';
 

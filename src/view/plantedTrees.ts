@@ -4,6 +4,8 @@ import { calendarOf, YEAR_DAYS } from '../sim/calendar';
 import type { GameNode } from '../sim/nodes';
 import { geo, mat } from './materials';
 import { FOLIAGE } from './looks';
+import type { TreeLibrary } from './ezTreeLibrary';
+import { LEAF_GAIN, leafLook, treeHeight, type Species } from './treeSpecies';
 import { freeze } from './staticMatrix';
 
 const GROW_DAYS = balance.nodes.plant.cuttableYears * YEAR_DAYS;
@@ -17,6 +19,20 @@ export function plantedGrowth(day: number, n: GameNode): number {
 
 const TREE = balance.nodes.tree;
 
+/** The EZ-Tree models, once loaded; until then planted trees keep the toy cone. */
+let library: TreeLibrary | null = null;
+const leafMaterials = new Map<string, THREE.MeshPhongMaterial>();
+
+export function setPlantedTreeLibrary(lib: TreeLibrary | null): void {
+  library = lib;
+  leafMaterials.clear();
+}
+
+/** Planted trees are mostly pines, with an oak now and then: fixed by the node's id. */
+export function plantedSpecies(id: number): Species {
+  return id % 3 === 0 ? 'oak' : 'pine';
+}
+
 /** What stage a planted tree shows: still growing (by growth step), a cuttable tree (by how much wood it holds), or a stump after cutting. */
 function stage(day: number, n: GameNode): string {
   const g = plantedGrowth(day, n);
@@ -27,13 +43,14 @@ function stage(day: number, n: GameNode): string {
 
 /** Changes whenever a planted tree should look different: a new stage, or a new season's colour. */
 export function plantedKey(day: number, n: GameNode): string {
-  return `${n.id}|planted|${stage(day, n)}|${calendarOf(day).season}`;
+  return `${n.id}|planted|${stage(day, n)}|${calendarOf(day).season}${library ? '|ez' : ''}`;
 }
 
 /** A planted tree: a trunk and a cone of needles. It grows from a sapling to a young tree, then fills out with its stock; a cut one is a stump. */
 export function plantedModel(day: number, n: GameNode): THREE.Group {
   const g = new THREE.Group();
   g.userData.nodeId = n.id;
+  if (library && !(plantedGrowth(day, n) >= 1 && n.amount < TREE.minHarvest)) return ezPlanted(g, day, n, library);
   const growth = plantedGrowth(day, n);
   const stump = growth >= 1 && n.amount < TREE.minHarvest;
   const scale = growth < 1 ? 0.3 + 0.7 * growth : 1 + 0.6 * Math.min(1, n.amount / TREE.amount);
@@ -49,6 +66,38 @@ export function plantedModel(day: number, n: GameNode): THREE.Group {
     g.add(crown);
   }
   trunk.castShadow = trunk.receiveShadow = true;
+  g.position.set(n.x, 0, n.y);
+  return freeze(g);
+}
+
+/** A planted tree as a small EZ-Tree: a sapling-sized small model while it grows, a medium one once cuttable, in the season's leaf colour. */
+function ezPlanted(g: THREE.Group, day: number, n: GameNode, lib: TreeLibrary): THREE.Group {
+  const species = plantedSpecies(n.id);
+  const growth = plantedGrowth(day, n);
+  const tier = growth < 1 ? 'small' : 'medium';
+  const k = growth < 1 ? 0.3 + 0.7 * growth : 0.65 + 0.35 * Math.min(1, n.amount / TREE.amount);
+  const model = lib[species][tier][n.id % lib[species][tier].length];
+  const season = calendarOf(day).season;
+  const look = leafLook(species, season, (n.id * 0.381966) % 1, n.id);
+  const holder = new THREE.Group();
+  const branches = new THREE.Mesh(model.branches, model.bark);
+  branches.castShadow = branches.receiveShadow = true;
+  holder.add(branches);
+  if (look.visible) {
+    const key = `${species}|${look.color}`;
+    let leafMat = leafMaterials.get(key);
+    if (!leafMat) {
+      leafMat = model.leaf.clone();
+      leafMat.color.set(look.color).multiplyScalar(LEAF_GAIN);
+      leafMaterials.set(key, leafMat);
+    }
+    const leaves = new THREE.Mesh(model.leaves, leafMat);
+    leaves.castShadow = leaves.receiveShadow = true;
+    holder.add(leaves);
+  }
+  holder.scale.setScalar(treeHeight(species, tier) * k);
+  holder.rotation.y = n.id * 2.399963;
+  g.add(holder);
   g.position.set(n.x, 0, n.y);
   return freeze(g);
 }
