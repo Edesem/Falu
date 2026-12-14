@@ -139,4 +139,17 @@ describe('node jobs and the stores (#214, #204)', () => {
     const season = Math.max(...perDay) * 1.25 * (1 + balance.work.maxSkill) * balance.daysPerSeason; // family trade bonus and full skill
     expect(season).toBeLessThan(storageCap(createFullVillage()));
   });
+
+  // #254: the rule above is for ONE worker. A full hut holds several (`buildings.*.jobs`) and can
+  // out-produce the stores in a season if nothing is spent. That is by design: the player is
+  // expected to heat, build and trade with it. Pinned here so a rebalance changes it on purpose.
+  it.each([
+    ['woodcutter', 'woodcutterHut'],
+  ] as const)('a full %s hut can saturate the stores if nothing is spent', (job, hut) => {
+    const workers = (balance.buildings[hut].jobs as Record<string, number>)[job];
+    const perDay = Math.max(...Object.values(balance.jobs[job].perDay));
+    const season = perDay * 1.25 * (1 + balance.work.maxSkill) * balance.daysPerSeason;
+    expect(workers).toBeGreaterThan(1);
+    expect(season * workers).toBeGreaterThan(storageCap(createFullVillage()));
+  });
 });
