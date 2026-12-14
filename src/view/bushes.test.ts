@@ -1,5 +1,7 @@
 import balance from '../sim/balance.json';
-import { bushLaden, bushKey, bushModel } from './bushes';
+import { berryCount, bushKey, bushLaden, bushLeafLook, bushModel, bushVariant, setBushLibrary } from './bushes';
+
+const FULL = balance.nodes.bush.amount;
 
 const D = balance.daysPerSeason;
 const bush = (amount: number) => ({ id: 1, kind: 'bush' as const, x: 3, y: 4, amount });
@@ -29,5 +31,38 @@ describe('bush look', () => {
   });
   it('puts its berries in the shade of whatever stands between them and the sun', () => {
     for (const b of bushModel(bush(5), true).getObjectByName('berries')!.children) expect(b.receiveShadow).toBe(true);
+  });
+});
+
+describe('bush variants and seasons', () => {
+  it('picks the same Bush 1/2/3 variant for a node every time, from the game seed', () => {
+    const picks = (seed: number) => Array.from({ length: 60 }, (_, id) => bushVariant(seed, id));
+    expect(picks(7)).toEqual(picks(7));
+    expect(picks(7)).not.toEqual(picks(8));
+    for (const v of picks(7)) expect([0, 1, 2]).toContain(v);
+    expect(new Set(picks(7)).size).toBe(3);
+  });
+
+  it('is fresh in spring, deep in summer, turns in autumn and is bare in winter', () => {
+    const look = (s: 'spring' | 'summer' | 'autumn' | 'winter') => bushLeafLook(s, 3);
+    expect(look('spring').visible && look('summer').visible && look('autumn').visible).toBe(true);
+    expect(look('winter').visible).toBe(false);
+    expect(new Set([look('spring').color, look('summer').color, look('autumn').color]).size).toBe(3);
+  });
+
+  it('thins the berries out as the bush is picked, and has none when clean', () => {
+    const counts = [0, 1, 3, 5, 8, 10].map((a) => berryCount(a));
+    expect(counts[0]).toBe(0);
+    for (let i = 1; i < counts.length; i++) expect(counts[i]).toBeGreaterThanOrEqual(counts[i - 1]);
+    expect(berryCount(FULL)).toBeGreaterThan(berryCount(1));
+    // Same count for every amount that shares a bushKey, so a redraw is never needed in between.
+    for (let a = 1; a <= FULL; a++) for (let b = 1; b <= FULL; b++) if (bushKey(D, bush(a)) === bushKey(D, bush(b))) expect(berryCount(a)).toBe(berryCount(b));
+  });
+
+  it('uses the toy mound until the library has loaded', () => {
+    setBushLibrary(null, 1);
+    const g = bushModel(bush(5), true);
+    expect(g.getObjectByName('bush-ez')).toBeUndefined();
+    expect(bushKey(D, bush(5))).toBe('1|laden|' + Math.min(4, Math.ceil((5 / FULL) * 4)));
   });
 });
