@@ -4,8 +4,8 @@ import { calendarOf, YEAR_DAYS } from '../sim/calendar';
 import type { GameNode } from '../sim/nodes';
 import { geo, mat } from './materials';
 import { FOLIAGE } from './looks';
-import type { TreeLibrary } from './ezTreeLibrary';
-import { LEAF_GAIN, leafLook, treeHeight, type Species } from './treeSpecies';
+import { leafTint, type TreeLibrary } from './ezTreeLibrary';
+import { leafLook, treeHeight, type Species } from './treeSpecies';
 import { freeze } from './staticMatrix';
 
 const GROW_DAYS = balance.nodes.plant.cuttableYears * YEAR_DAYS;
@@ -88,7 +88,7 @@ function ezPlanted(g: THREE.Group, day: number, n: GameNode, lib: TreeLibrary): 
     let leafMat = leafMaterials.get(key);
     if (!leafMat) {
       leafMat = model.leaf.clone();
-      leafMat.color.set(look.color).multiplyScalar(LEAF_GAIN);
+      leafMat.color.copy(leafTint(species, new THREE.Color(look.color)));
       leafMaterials.set(key, leafMat);
     }
     const leaves = new THREE.Mesh(model.leaves, leafMat);

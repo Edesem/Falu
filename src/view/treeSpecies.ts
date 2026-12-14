@@ -4,9 +4,6 @@ import { createRng } from '../sim/rng';
 import { FOLIAGE } from './looks';
 import { hash2 } from './noise';
 
-/** EZ-Tree's leaf textures are green: a season tint is multiplied into them, so it is brightened to land on the season colour. */
-export const LEAF_GAIN = 1.6;
-
 /** The two kinds of tree on screen: conifers are EZ-Tree pines, broadleaf trees are EZ-Tree oaks. */
 export type Species = 'pine' | 'oak';
 
@@ -75,7 +72,7 @@ export function leafLook(species: Species, season: Season, tint: number, index: 
 
 /** The parts of EZ-Tree's options that are tuned: enough shape to read as the preset, few enough vertices to draw thousands. */
 export interface TunableOptions {
-  leaves: { count: number };
+  leaves: { count: number; size: number };
   branch: {
     levels: number;
     children: Record<number, number>;
@@ -98,6 +95,8 @@ export function tunedOptions<T extends TunableOptions>(preset: T, species: Speci
     if (o.branch.segments[k] !== undefined) o.branch.segments[k] = far ? Math.min(o.branch.segments[k], 3) : cut(o.branch.segments[k], 0.55, 3);
     if (o.branch.sections[k] !== undefined) o.branch.sections[k] = cut(o.branch.sections[k], far ? 0.3 : 0.6, far ? 2 : 3);
   }
+  // Fewer leaves must still cover the crown: the ones left are bigger.
+  o.leaves.size *= far ? 3 : species === 'pine' ? 2.2 : 1.7;
   if (species === 'pine') o.branch.children[0] = Math.round(o.branch.children[0] * (far ? 0.07 : tier === 'small' ? 0.4 : 0.5));
   else o.branch.levels = far ? Math.min(o.branch.levels, 1) : Math.min(o.branch.levels, 2);
   return o;

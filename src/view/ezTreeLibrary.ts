@@ -19,6 +19,21 @@ const PRESETS: Record<Species, Record<ModelTier, string>> = {
   oak: { small: 'Oak Small', medium: 'Oak Medium', far: 'Oak Medium' },
 };
 
+/** The average colour of EZ-Tree's pine and oak leaf textures, in linear RGB (their opaque pixels, measured once). */
+const LEAF_TEXTURE_MEAN: Record<Species, [number, number, number]> = {
+  pine: [0.1, 0.159, 0.022],
+  oak: [0.117, 0.209, 0.037],
+};
+
+/**
+ * The instance colour that makes a leaf of `species` look `target` once the (green) leaf texture is multiplied in:
+ * the target divided by the texture's mean colour, channel by channel. Values above 1 are fine for instance colours.
+ */
+export function leafTint(species: Species, target: THREE.Color): THREE.Color {
+  const [r, g, b] = LEAF_TEXTURE_MEAN[species];
+  return new THREE.Color(target.r / r, target.g / g, target.b / b);
+}
+
 export function modelVertices(m: TreeModel): number {
   return m.branches.attributes.position.count + m.leaves.attributes.position.count;
 }

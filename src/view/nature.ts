@@ -16,8 +16,8 @@ import { densityAt, forestDensity, wildTrees } from './forestDensity';
 import { treeStage, type TreeStage } from '../sim/nodes';
 import { treeLook, type TreeLook } from './treeLook';
 import { FOLIAGE } from './looks';
-import type { TreeLibrary, TreeModel } from './ezTreeLibrary';
-import { LEAF_GAIN, TREE_TIERS, VARIANTS, leafLook, pickVariant, speciesOf, tierFor, treeHeight, type Species } from './treeSpecies';
+import { leafTint, type TreeLibrary, type TreeModel } from './ezTreeLibrary';
+import { TREE_TIERS, VARIANTS, leafLook, pickVariant, speciesOf, tierFor, treeHeight, type Species } from './treeSpecies';
 
 const FULL_LOOK = treeLook('mature');
 /** Wild trees within this many world units of the camera focus use the full models. */
@@ -215,7 +215,7 @@ export function buildTrees(s: GameState): {
       if (!shown || part.spots.length === 0) continue;
       part.spots.forEach((t, i) => {
         const look = leafLook(part.species, season, t.tint, Math.round(t.x * 100) * 7 + Math.round(t.z * 100));
-        c.set(look.color).multiplyScalar(LEAF_GAIN * (0.85 + t.tint * 0.3));
+        c.copy(leafTint(part.species, c.set(look.color))).multiplyScalar(0.85 + t.tint * 0.3);
         part.leaves.setColorAt(i, c);
       });
       part.leaves.instanceColor!.needsUpdate = true;

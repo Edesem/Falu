@@ -79,7 +79,7 @@ describe('seasonal leaf look', () => {
 
 describe('tuned EZ-Tree options', () => {
   const preset = () => ({
-    leaves: { count: 30 },
+    leaves: { count: 30, size: 1 },
     branch: {
       levels: 3,
       children: { 0: 80, 1: 3, 2: 5 },
@@ -96,6 +96,13 @@ describe('tuned EZ-Tree options', () => {
     expect(far.branch.children[0]).toBeLessThan(near.branch.children[0]);
     expect(far.branch.segments[0]).toBeLessThanOrEqual(near.branch.segments[0]);
     expect(near.branch.segments[0]).toBeLessThan(8);
+  });
+
+  it('makes the remaining leaves bigger to make up for the ones taken out', () => {
+    const near = tunedOptions(preset(), 'oak', 'medium');
+    const far = tunedOptions(preset(), 'oak', 'far');
+    expect(near.leaves.size).toBeGreaterThan(1);
+    expect(far.leaves.size).toBeGreaterThan(near.leaves.size);
   });
 
   it('does not change the preset it was given', () => {

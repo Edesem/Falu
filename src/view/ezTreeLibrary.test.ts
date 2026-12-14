@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { buildTreeLibrary, modelVertices, type TreeLibrary } from './ezTreeLibrary';
+import * as THREE from 'three';
+import { buildTreeLibrary, leafTint, modelVertices, type TreeLibrary } from './ezTreeLibrary';
 import { VARIANTS } from './treeSpecies';
 
 // The real EZ-Tree module: it is large and builds textures at load, so import it once for the whole file.
@@ -57,5 +58,24 @@ describe('the EZ-Tree variant library', () => {
     expect((m.bark as { map?: unknown }).map).toBeTruthy();
     expect(m.leaf.alphaTest).toBeGreaterThan(0);
     expect(m.leaf.map).toBeTruthy();
+  });
+});
+
+describe('leaf tint', () => {
+  it('lands the lit leaf on the season colour: texture colour times tint is the target, whatever the texture', () => {
+    for (const sp of ['pine', 'oak'] as const)
+      for (const hex of ['#2a5228', '#d18a2e', '#b9c9c8']) {
+        const target = new THREE.Color(hex);
+        const tint = leafTint(sp, target);
+        // Tinting white gives the inverse of the texture's mean, so tint(target) / tint(white) is the target.
+        const white = leafTint(sp, new THREE.Color(1, 1, 1));
+        expect(tint.r / white.r).toBeCloseTo(target.r, 5);
+        expect(tint.g / white.g).toBeCloseTo(target.g, 5);
+        expect(tint.b / white.b).toBeCloseTo(target.b, 5);
+      }
+  });
+
+  it('brightens a dark colour so a green texture does not swallow it', () => {
+    expect(leafTint('pine', new THREE.Color('#2a5228')).g).toBeGreaterThan(new THREE.Color('#2a5228').g);
   });
 });
