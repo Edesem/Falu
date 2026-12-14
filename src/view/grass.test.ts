@@ -910,8 +910,20 @@ describe('grass colour, seed heads and flowers by season', () => {
   });
 
   it('keeps the seed stalks few and dark, not pale flecks on the field', () => {
-    expect(Math.max(...(G.seedHead.pale as number[]))).toBeLessThanOrEqual(0.62);
+    expect(Math.max(...(G.seedHead.pale as number[]))).toBeLessThanOrEqual(0.4);
     for (const season of ['spring', 'summer', 'autumn'] as const) expect(G.seasons[season].seed).toBeLessThanOrEqual(0.015);
+  });
+
+  it('keeps the wildflowers sparse and small, not drifts of colour across the field', () => {
+    for (const season of ['spring', 'summer'] as const) expect(G.seasons[season].flower).toBeLessThanOrEqual(0.02);
+    expect(G.flower.patchFrom).toBeGreaterThanOrEqual(0.66);
+  });
+
+  it('draws a seed head only a little wider than its stalk: the head width in the shader is a thin spikelet', () => {
+    const v = compile(grassMaterial('summer')).vertexShader;
+    const m = v.match(/mix\(0\.3, ([0-9.]+), step\(0\.5, faluH\)\), faluSeed\)/);
+    expect(m).not.toBeNull();
+    expect(Number(m![1])).toBeLessThanOrEqual(1.4);
   });
 
   it('is a rich green in spring and summer: the blades\' average colour leans green over red and blue', () => {

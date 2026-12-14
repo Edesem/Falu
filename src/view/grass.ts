@@ -419,7 +419,7 @@ float faluHalfC = max(faluHalf, faluGrassPixel.x / (2.0 * faluPx) * faluS);
 float faluNarrow = clamp(1.0 - faluWide / faluGrassPixel.x, 0.0, 1.0);
 
 // Seed heads and flowers are a thin stem with a thick head on top; grass tapers to its tip.
-float faluProf = mix(1.0 - faluH * 0.9, mix(0.3, 2.4, step(0.5, faluH)), faluSeed);
+float faluProf = mix(1.0 - faluH * 0.9, mix(0.3, 1.2, step(0.5, faluH)), faluSeed);
 faluProf = mix(faluProf, mix(0.3, 3.6, step(0.5, faluH)), faluBloom);
 float faluX = faluSide * faluProf;
 
