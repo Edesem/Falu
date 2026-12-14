@@ -201,3 +201,21 @@ describe('the forest once EZ-Tree has loaded', () => {
     for (const h of ray.intersectObject(trees.group, true)) expect(trees.treeNodeAt(h)).toBeUndefined();
   });
 });
+
+describe('the selection halo source once EZ-Tree has loaded', () => {
+  it('traces the EZ-Tree model the tree is drawn with, not the toy cone', () => {
+    const s = createInitialState(1);
+    const node = s.nodes.find((n) => n.kind === 'tree' && n.plantedOn === undefined)!;
+    const trees = buildTrees(s);
+    trees.upgrade(lib);
+    const src = trees.outlineSource(node.id)!;
+    const geos = new Set<THREE.BufferGeometry>();
+    src.traverse((o) => o instanceof THREE.Mesh && geos.add(o.geometry));
+    const modelGeos = new Set<THREE.BufferGeometry>();
+    for (const sp of ['pine', 'oak'] as const)
+      for (const tier of ['small', 'medium', 'far'] as const)
+        for (const m of lib[sp][tier]) modelGeos.add(m.branches).add(m.leaves);
+    expect([...geos].some((g) => modelGeos.has(g))).toBe(true);
+    expect(trees.outlineSource(node.id)).toBe(src);
+  });
+});

@@ -456,15 +456,24 @@ export function buildTrees(s: GameState): {
     const t = allSpots.find((o) => o.nodeId === nodeId);
     if (!t || t.stage === 'gone') return null;
     const crown = (t.look ?? FULL_LOOK).crown;
-    // The same stand-in while the tree is unchanged; a new one once it is moved, regrown or cut.
-    const key = [t.stage, t.x, t.y, t.z, t.scale, t.rot, crown, t.conifer].join();
+    // Once EZ-Tree is loaded, the part that draws this tree gives its real model (bare oaks show no leaves).
+    const part = ez ? [...ez.parts.values()].find((p) => p.spots.includes(t)) : undefined;
+    const leaves = part?.leaves.visible ?? true;
+    // The same stand-in while the tree is unchanged; a new one once it is moved, regrown, cut or drawn with another model.
+    const key = [part?.model.branches.uuid ?? 'toy', leaves, t.stage, t.x, t.y, t.z, t.scale, t.rot, crown, t.conifer].join();
     const old = outlines.get(nodeId);
     if (old?.key === key) return old.tree;
     const tree = new THREE.Group();
-    tree.add(new THREE.Mesh(trunkGeo), new THREE.Mesh(t.conifer ? cones.geometry : blobs.geometry));
+    if (part) {
+      tree.add(new THREE.Mesh(part.model.branches));
+      if (leaves) tree.add(new THREE.Mesh(part.model.leaves));
+      tree.scale.setScalar(ezScale(part, t));
+    } else {
+      tree.add(new THREE.Mesh(trunkGeo), new THREE.Mesh(t.conifer ? cones.geometry : blobs.geometry));
+      tree.scale.setScalar(t.scale * crown);
+    }
     tree.position.set(t.x, t.y - 0.02, t.z);
     tree.rotation.y = t.rot;
-    tree.scale.setScalar(t.scale * crown);
     outlines.set(nodeId, { key, tree });
     return tree;
   };
