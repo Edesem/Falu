@@ -162,7 +162,7 @@
       "edgeBias": 0.35,
       "startWood": {
         "radius": 4,
-        "minCells": 90,
+        "minCells": 125,
         "minTrees": 60
       }
     },
@@ -525,7 +525,7 @@
     "tree": {
       "amount": 50,
       "minHarvest": 1,
-      "spacing": 0.8,
+      "spacing": 1.0,
       "matureStock": 10,
       "regrowYears": 5,
       "loneStumpFactor": 0.25,
