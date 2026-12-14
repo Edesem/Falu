@@ -169,6 +169,10 @@ button.small { font-size: 11px; padding: 0 5px; }
 .menu-buttons label { display: flex; flex-direction: column; gap: 4px; text-align: left; font-size: 14px; }
 .menu-buttons label input { font: inherit; font-size: 16px; padding: 6px 10px; border: 1px solid #c9b28a; border-radius: 5px; background: #fff; }
 .menu-buttons p { margin: 0; font-size: 13px; }
+.choice-field { display: flex; flex-direction: column; gap: 4px; text-align: left; font-size: 14px; }
+.choice-group { display: flex; flex-wrap: wrap; gap: 6px; }
+.menu-buttons .choice-group button { font-size: 14px; padding: 5px 10px; }
+.choice-group button[aria-checked='true'] { background: var(--red); color: #fff; border-color: var(--red); }
 .festival-score b, .modal h2 { font-family: var(--serif); }
 .log li.chronicle { font-family: var(--serif); }
 .location { margin: -6px 0 6px; font-size: 12px; }
