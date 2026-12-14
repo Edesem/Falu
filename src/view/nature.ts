@@ -86,7 +86,7 @@ export function buildTrees(s: GameState): {
    */
   upgrade: (lib: TreeLibrary) => void;
   /** Where the camera looks: nearby wild trees are drawn with the full EZ-Tree models, the rest with the thin far ones. */
-  setFocus: (x: number, z: number) => void;
+  setFocus: (x: number, z: number) => boolean;
 } {
   const { width, height } = s.map;
   const spots: TreeSpot[] = [];
@@ -325,10 +325,12 @@ export function buildTrees(s: GameState): {
     replaceEz();
   };
 
-  /** Tells the forest where the camera looks; trees are redrawn with the right model once the focus has moved a few units. */
+  /** Tells the forest where the camera looks; trees are redrawn with the right model once the focus has moved a few units. Returns whether they were repacked (the shadows then need redrawing). */
   const setFocus = (x: number, z: number) => {
     focus = { x, z };
-    if (ez && (!lodFocus || Math.hypot(lodFocus.x - x, lodFocus.z - z) > LOD_STEP)) replaceEz();
+    if (!ez || (lodFocus && Math.hypot(lodFocus.x - x, lodFocus.z - z) <= LOD_STEP)) return false;
+    replaceEz();
+    return true;
   };
   const recolor = (season: Season) => {
     lookSeason = season;
