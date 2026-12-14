@@ -157,10 +157,10 @@ button.small { font-size: 11px; padding: 0 5px; }
 .hints li { margin: 2px 0; }
 .hints button { position: absolute; right: 6px; top: 6px; }
 .main-menu {
-  position: fixed; inset: 0; display: grid; place-items: center; z-index: 10;
+  position: fixed; inset: 0; display: flex; overflow-y: auto; z-index: 10;
   background: radial-gradient(ellipse at center, #f3e8d0, #cdb88f);
 }
-.main-menu-card { width: min(360px, 90vw); text-align: center; }
+.main-menu-card { width: min(360px, 90vw); text-align: center; margin: auto; padding: 24px 0; }
 .main-menu h1 { font: 600 64px/1 var(--serif); letter-spacing: 0.06em; color: var(--red); margin: 0; }
 .main-menu .tagline { font-family: var(--serif); font-style: italic; color: var(--wood); margin: 6px 0 4px; }
 .main-menu .tagline::after { content: ''; display: block; height: 6px; margin: 16px 0 22px; background: var(--folk-band); }
