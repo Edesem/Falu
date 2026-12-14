@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Season } from '../sim/calendar';
 import { LOOKS } from './looks';
 import type { GroundWeights } from './groundWeights';
+import { GRASS, bladeMeanColor } from './grass';
 
 /** The three repeating ground textures (placeholders: see docs/game-design.md), relative to the site root. */
 export const GROUND_TEXTURES = {
@@ -60,6 +61,11 @@ uniform vec3 faluClay;
 uniform float faluDetail;
 uniform float faluTile;
 uniform vec3 faluLoaded;
+uniform vec3 faluBladeMean;
+uniform vec3 faluDryColor;
+uniform float faluDryShare;
+uniform vec3 faluTint;
+uniform float faluMeadowAo;
 varying vec2 vFaluXZ;
 
 float faluHash(vec2 p) {
@@ -107,7 +113,13 @@ const MAIN = /* glsl */ `
   float clay = smoothstep(0.3, 0.7, w2.a + jit);
   // Clumps of lighter and darker meadow, a few to a unit.
   vec3 meadow = w2.rgb * (0.93 + 0.14 * faluNoise(gp * 3.1));
-  vec3 grass = faluAlbedo(faluGrass, gp, meadow, faluLoaded.x);
+  // From a distance the meadow takes the colour the blades average to (their root-to-tip gradient over the meadow colour,
+  // and the dry ones), so where the blades thin out the ground has the same colour and value, and no ring shows.
+  float tintT = faluTint.z * smoothstep(faluTint.x, faluTint.y, length(vViewPosition));
+  vec3 bladeCol = mix(meadow, faluDryColor, faluDryShare) * faluBladeMean;
+  vec3 grass = faluAlbedo(faluGrass, gp, mix(meadow, bladeCol, tintT), faluLoaded.x);
+  // Under dense, tall grass the earth is in shadow: a little darkening, in broad lush patches (the blades' own lushness is a different noise, so this is a stand-in), so gaps between blades read as depth.
+  grass *= 1.0 - faluMeadowAo * (0.55 + 0.45 * faluNoise(gp * 0.3)) * (1.0 - 0.6 * tintT);
   vec3 wood = faluAlbedo(faluForest, gp, faluForestColor, faluLoaded.z);
   vec3 earth = faluStreet;
   earth = mix(earth, faluGarden, garden);
@@ -154,6 +166,12 @@ export function groundMaterial(weights: GroundWeights, map: { width: number; hei
     faluClay: { value: new THREE.Color() },
     faluDetail: { value: 1 },
     faluTile: { value: TILE },
+    faluBladeMean: { value: new THREE.Color() },
+    faluDryColor: { value: new THREE.Color().setRGB(GRASS.straw[0], GRASS.straw[1], GRASS.straw[2], THREE.SRGBColorSpace) },
+    faluDryShare: { value: 0 },
+    // Where the tint starts and ends (distance from the camera), and how much of it: none under snow, where the blades are few.
+    faluTint: { value: new THREE.Vector3(GRASS.ground.tintFrom, GRASS.ground.tintTo, GRASS.ground.tint) },
+    faluMeadowAo: { value: GRASS.ground.ao },
     // 1 for each texture (grass, dirt, forest) once its image has arrived; read each time the uniforms are uploaded.
     faluLoaded: {
       get value() {
@@ -185,6 +203,10 @@ export function groundMaterial(weights: GroundWeights, map: { width: number; hei
     uniforms.faluShore.value.set(look.shore);
     uniforms.faluClay.value.set(look.clay);
     uniforms.faluDetail.value = DETAIL[season];
+    uniforms.faluBladeMean.value.copy(bladeMeanColor(season));
+    uniforms.faluDryShare.value = GRASS.seasons[season].dry * GRASS.look.dryMix;
+    uniforms.faluTint.value.z = winter ? 0 : GRASS.ground.tint;
+    uniforms.faluMeadowAo.value = winter ? 0 : GRASS.ground.ao;
   };
   setSeason('spring');
   return { material, weightTextures, setSeason };

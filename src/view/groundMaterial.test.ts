@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { createGroundWeights } from './groundWeights';
 import { groundMaterial, GROUND_TEXTURES } from './groundMaterial';
 import { LOOKS } from './looks';
+import balance from '../sim/balance.json';
+import { bladeMeanColor } from './grass';
 import { compile, declaredUniforms } from './shaderTestUtil';
 
 const make = () => {
@@ -94,5 +96,32 @@ describe('ground material', () => {
     expect(g.material.userData.ownedTextures).toEqual(expect.arrayContaining([g.weightTextures.w1, g.weightTextures.w2]));
     expect(g.weightTextures.w2.colorSpace).toBe(THREE.SRGBColorSpace);
     expect(g.weightTextures.w1.colorSpace).toBe(THREE.NoColorSpace);
+  });
+
+  it('tints the meadow toward the blades\' average colour as the camera draws away, from the balance and look numbers', () => {
+    const g = make();
+    const shader = compile(g.material);
+    const T = balance.grass.ground;
+    for (const season of ['spring', 'summer', 'autumn', 'winter'] as const) {
+      g.setSeason(season);
+      expect((shader.uniforms.faluBladeMean.value as THREE.Color).toArray()).toEqual(bladeMeanColor(season).toArray());
+      const tint = shader.uniforms.faluTint.value as THREE.Vector3;
+      expect(tint.x).toBe(T.tintFrom);
+      expect(tint.y).toBe(T.tintTo);
+      expect(tint.z).toBe(season === 'winter' ? 0 : T.tint);
+    }
+    expect(shader.fragmentShader).toContain('length(vViewPosition)');
+    expect(shader.fragmentShader).toContain('faluBladeMean');
+    expect(shader.fragmentShader).toContain('faluTint');
+  });
+
+  it('darkens meadow ground a little under the grass, so gaps between blades read as depth', () => {
+    const g = make();
+    const shader = compile(g.material);
+    g.setSeason('summer');
+    expect(shader.uniforms.faluMeadowAo.value).toBe(balance.grass.ground.ao);
+    g.setSeason('winter');
+    expect(shader.uniforms.faluMeadowAo.value).toBe(0);
+    expect(shader.fragmentShader).toContain('faluMeadowAo');
   });
 });

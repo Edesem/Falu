@@ -39,7 +39,8 @@ import { buildSurroundings, LOOKS, skyTexture } from './ground';
 import { groundMaterial, loadGroundTextures } from './groundMaterial';
 import { createGroundWeights, syncGroundWeights } from './groundWeights';
 import { hash2 } from './noise';
-import { bindGrassMasks, buildGrass, grassDensity, grassDirtyBoxes, grassFeatures, rebuildGrassArea, updateGrassLod } from './grass';
+import { bindGrassMasks, buildGrass, grassDensity, grassDirtyBoxes, grassFeatures, grassPixelsPerUnit, grassViewHeight, rebuildGrassArea, setGrassViewHeight, updateGrassLod } from './grass';
+import { CAMERA_MAX_DISTANCE, CAMERA_MIN_DISTANCE } from './cameraLimits';
 import type { Feature } from './dirtyRect';
 import { buildFog } from './fogLayer';
 import { isExplored } from '../sim/fog';
@@ -277,8 +278,8 @@ export function VillageView() {
     const look0 = startTarget(store.state);
     controls.target.set(look0.x, terrainHeight(store.state.map, look0.x, look0.z), look0.z);
     camera.position.set(look0.x - 2, controls.target.y + 12, look0.z + 15);
-    controls.minDistance = 4;
-    controls.maxDistance = 45;
+    controls.minDistance = CAMERA_MIN_DISTANCE;
+    controls.maxDistance = CAMERA_MAX_DISTANCE;
     controls.maxPolarAngle = 1.35;
     controls.enableDamping = true;
     controls.dampingFactor = 0.12;
@@ -661,6 +662,8 @@ export function VillageView() {
       post?.setSize(w, h, renderer.getPixelRatio());
       camera.aspect = w / Math.max(1, h);
       camera.updateProjectionMatrix();
+      // The grass thins and sizes its blades by how big they look in the drawing buffer, whatever the window and render scale.
+      setGrassViewHeight(h * renderer.getPixelRatio());
     }
     /** Picks up a new screen pixel density (window moved to another monitor), then resizes. */
     function checkDeviceRatio() {
@@ -1119,7 +1122,7 @@ export function VillageView() {
       birds.animate(t);
       pond.animate(t);
       fog.animate(t);
-      updateGrassLod(grass, camera.position);
+      updateGrassLod(grass, camera.position, grassPixelsPerUnit(grassViewHeight(), camera));
       // Held pan keys: speed grows with zoom so the view moves at the same pace on screen.
       const dt = Math.min(0.1, t - lastFrame);
       if (isAdaptive()) {
