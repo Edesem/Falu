@@ -41,6 +41,34 @@ describe('the forest once EZ-Tree has loaded', () => {
     expect(total(meshesOf(trees.group, 'pine-branches-far')) + total(meshesOf(trees.group, 'oak-branches-far'))).toBeGreaterThan(1000);
   });
 
+  it('draws only the trees near the camera focus with the full models, the rest thin', () => {
+    const s = createInitialState(1);
+    const trees = buildTrees(s);
+    trees.upgrade(lib);
+    const near = () => ['pine', 'oak'].reduce((t, sp) => t + total(meshesOf(trees.group, `${sp}-branches-medium`)) + total(meshesOf(trees.group, `${sp}-branches-small`)), 0);
+    const far = () => total(meshesOf(trees.group, 'pine-branches-far')) + total(meshesOf(trees.group, 'oak-branches-far'));
+    const all = near() + far();
+    trees.setFocus(-500, -500);
+    expect(near()).toBe(0);
+    expect(far()).toBe(all);
+    trees.setFocus(s.map.width / 2, s.map.height / 2);
+    expect(near()).toBeGreaterThan(0);
+    expect(near()).toBeLessThan(s.nodes.filter((n) => n.kind === 'tree').length);
+    expect(near() + far()).toBe(all);
+  });
+
+  it('still picks a tree drawn with the far model', () => {
+    const s = createInitialState(1);
+    const trees = buildTrees(s);
+    trees.upgrade(lib);
+    trees.setFocus(-500, -500);
+    trees.group.updateMatrixWorld(true);
+    const n = s.nodes.find((x) => x.kind === 'tree' && x.plantedOn === undefined)!;
+    const ray = new THREE.Raycaster(new THREE.Vector3(n.x, 20, n.y), new THREE.Vector3(0, -1, 0));
+    const hit = ray.intersectObject(trees.group, true).find((h) => trees.treeNodeAt(h) !== undefined);
+    expect(hit).toBeTruthy();
+  });
+
   it('keeps pines leafy in winter and bares the oaks, then clothes them again in spring', () => {
     const trees = buildTrees(createInitialState(1));
     trees.upgrade(lib);

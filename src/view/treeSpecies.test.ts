@@ -30,6 +30,14 @@ describe('which model a tree uses', () => {
     expect(tierFor('gone', false)).toBe('none');
   });
 
+  it('draws wild trees far from the camera focus with the thin far model, but keeps stumps and gone trees as they are', () => {
+    expect(tierFor('mature', false, false)).toBe('far');
+    expect(tierFor('young', false, false)).toBe('far');
+    expect(tierFor('stump', false, false)).toBe('stump');
+    expect(tierFor('gone', false, false)).toBe('none');
+    expect(tierFor('mature', false, true)).toBe('medium');
+  });
+
   it('draws mature trees taller than young ones', () => {
     for (const sp of ['pine', 'oak'] as const) expect(treeHeight(sp, 'medium')).toBeGreaterThan(treeHeight(sp, 'small'));
   });

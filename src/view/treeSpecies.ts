@@ -12,7 +12,7 @@ export type Species = 'pine' | 'oak';
 
 /**
  * Which model a tree is drawn with. `small` serves saplings and young trees, `medium` mature ones, `far` the hill woods
- * (a much thinner model), `stump` is the cut trunk and `none` a tree that is gone.
+ * (a much thinner model, also used for wild trees far from the camera), `stump` is the cut trunk and `none` a tree that is gone.
  */
 export type Tier = 'small' | 'medium' | 'far' | 'stump' | 'none';
 
@@ -31,10 +31,12 @@ export function pickVariant(x: number, z: number, count = VARIANTS): number {
   return Math.min(count - 1, Math.floor(hash2(Math.round(x * 100), Math.round(z * 100), 11) * count));
 }
 
-export function tierFor(stage: TreeStage | 'gone', hill: boolean): Tier {
+export function tierFor(stage: TreeStage | 'gone', hill: boolean, near = true): Tier {
   if (stage === 'gone') return 'none';
   if (hill) return 'far';
   if (stage === 'stump') return 'stump';
+  // Trees far from the camera focus use the thin model: the full ones are only worth their vertices up close.
+  if (!near) return 'far';
   return stage === 'mature' ? 'medium' : 'small';
 }
 
@@ -89,14 +91,14 @@ export interface TunableOptions {
 export function tunedOptions<T extends TunableOptions>(preset: T, species: Species, tier: 'small' | 'medium' | 'far'): T {
   const o = JSON.parse(JSON.stringify(preset)) as T;
   const far = tier === 'far';
-  const leaves = species === 'pine' ? (far ? 0 : 0.25) : far ? 0.2 : 0.5;
+  const leaves = (species === 'pine' ? (far ? 0 : 0.18) : far ? 0.1 : 0.4) * (tier === 'small' ? 0.7 : 1);
   o.leaves.count = far && species === 'pine' ? 2 : Math.max(2, Math.round(o.leaves.count * leaves));
   const cut = (v: number, k: number, min: number) => Math.max(min, Math.ceil(v * k));
   for (const k of [0, 1, 2, 3]) {
     if (o.branch.segments[k] !== undefined) o.branch.segments[k] = far ? Math.min(o.branch.segments[k], 3) : cut(o.branch.segments[k], 0.55, 3);
-    if (o.branch.sections[k] !== undefined) o.branch.sections[k] = cut(o.branch.sections[k], far ? 0.4 : 0.6, far ? 2 : 3);
+    if (o.branch.sections[k] !== undefined) o.branch.sections[k] = cut(o.branch.sections[k], far ? 0.3 : 0.6, far ? 2 : 3);
   }
-  if (species === 'pine') o.branch.children[0] = Math.round(o.branch.children[0] * (far ? 0.2 : 0.6));
+  if (species === 'pine') o.branch.children[0] = Math.round(o.branch.children[0] * (far ? 0.07 : tier === 'small' ? 0.4 : 0.5));
   else o.branch.levels = far ? Math.min(o.branch.levels, 1) : Math.min(o.branch.levels, 2);
   return o;
 }

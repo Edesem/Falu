@@ -20,6 +20,10 @@ import type { TreeLibrary, TreeModel } from './ezTreeLibrary';
 import { LEAF_GAIN, TREE_TIERS, VARIANTS, leafLook, pickVariant, speciesOf, tierFor, treeHeight, type Species } from './treeSpecies';
 
 const FULL_LOOK = treeLook('mature');
+/** Wild trees within this many world units of the camera focus use the full models. */
+const NEAR_RADIUS = 24;
+/** The focus must move this far before the trees are sorted into models again. */
+const LOD_STEP = 3;
 const HIDDEN_LOOK: TreeLook = { trunkWidth: 0.001, trunkHeight: 0.001, crown: 0.001 };
 
 interface TreeSpot {
@@ -81,6 +85,8 @@ export function buildTrees(s: GameState): {
    * forest stands; fog and season are applied again on the swap.
    */
   upgrade: (lib: TreeLibrary) => void;
+  /** Where the camera looks: nearby wild trees are drawn with the full EZ-Tree models, the rest with the thin far ones. */
+  setFocus: (x: number, z: number) => void;
 } {
   const { width, height } = s.map;
   const spots: TreeSpot[] = [];
@@ -184,8 +190,16 @@ export function buildTrees(s: GameState): {
   }
   let ez: { parts: Map<string, EzPart>; pick: THREE.InstancedMesh } | null = null;
   const partKey = (species: Species, tier: string, variant: number) => `${species}-${tier}-${variant}`;
-  const ezScale = (part: EzPart, t: TreeSpot) =>
-    t.scale * treeHeight(part.species, part.tier) * (part.tier === 'small' ? (t.look ?? FULL_LOOK).crown / 0.65 : 1);
+  const ezScale = (part: EzPart, t: TreeSpot) => {
+    const crown = (t.look ?? FULL_LOOK).crown;
+    // The small model is drawn at its young size; a distant young tree uses the far (mature-sized) model scaled down.
+    const grown = part.tier === 'small' ? crown / 0.65 : part.tier === 'far' && !t.hill ? crown : 1;
+    return t.scale * treeHeight(part.species, part.tier) * grown;
+  };
+  /** The point the camera looks at: wild trees within `NEAR_RADIUS` of it use the full models, the rest the far one. */
+  let focus: { x: number; z: number } | null = null;
+  let lodFocus: { x: number; z: number } | null = null;
+  const isNear = (t: TreeSpot) => !focus || Math.hypot(t.x - focus.x, t.z - focus.z) < NEAR_RADIUS;
   const spotsOf = new Map<THREE.Object3D, TreeSpot[]>([
     [trunks, [...conifers, ...broad]],
     [cones, conifers],
@@ -212,16 +226,19 @@ export function buildTrees(s: GameState): {
     if (!ez) return;
     for (const part of ez.parts.values()) part.spots = [];
     const stumps: TreeSpot[] = [];
-    const picks: TreeSpot[] = [];
+    const picks: [TreeSpot, EzPart][] = [];
+    lodFocus = focus && { ...focus };
     for (const t of live) {
-      const tier = tierFor(t.stage, t.hill);
+      const tier = tierFor(t.stage, t.hill, isNear(t));
       if (tier === 'none') continue;
       if (tier === 'stump') {
         stumps.push(t);
         continue;
       }
-      ez.parts.get(partKey(speciesOf(t.conifer), tier, t.variant))?.spots.push(t);
-      if (!t.hill) picks.push(t);
+      const part = ez.parts.get(partKey(speciesOf(t.conifer), tier, t.variant));
+      if (!part) continue;
+      part.spots.push(t);
+      if (!t.hill) picks.push([t, part]);
     }
     for (const part of ez.parts.values()) {
       part.spots.forEach((t, i) => {
@@ -243,8 +260,7 @@ export function buildTrees(s: GameState): {
     trunks.computeBoundingSphere();
     spotsOf.set(trunks, stumps);
     // The pick volume: a tall cylinder round every standing forest tree, so a click on a gap between leaf cards still hits.
-    picks.forEach((t, i) => {
-      const part = ez!.parts.get(partKey(speciesOf(t.conifer), tierFor(t.stage, false), t.variant))!;
+    picks.forEach(([t, part], i) => {
       q.setFromAxisAngle(up, t.rot);
       m.compose(new THREE.Vector3(t.x, t.y - 0.02, t.z), q, new THREE.Vector3().setScalar(ezScale(part, t)));
       ez!.pick.setMatrixAt(i, m);
@@ -252,7 +268,7 @@ export function buildTrees(s: GameState): {
     ez.pick.count = picks.length;
     ez.pick.instanceMatrix.needsUpdate = true;
     ez.pick.computeBoundingSphere();
-    spotsOf.set(ez.pick, picks);
+    spotsOf.set(ez.pick, picks.map(([t]) => t));
     paintEz();
   };
   const upgrade = (lib: TreeLibrary) => {
@@ -261,7 +277,7 @@ export function buildTrees(s: GameState): {
     let near = 0;
     for (const t of allSpots) {
       const sp = speciesOf(t.conifer);
-      const tiers = t.hill ? ['far'] : ['small', 'medium'];
+      const tiers = t.hill ? ['far'] : ['small', 'medium', 'far'];
       for (const tier of tiers) caps.set(partKey(sp, tier, t.variant), (caps.get(partKey(sp, tier, t.variant)) ?? 0) + 1);
       if (!t.hill) near++;
     }
@@ -300,6 +316,11 @@ export function buildTrees(s: GameState): {
     replaceEz();
   };
 
+  /** Tells the forest where the camera looks; trees are redrawn with the right model once the focus has moved a few units. */
+  const setFocus = (x: number, z: number) => {
+    focus = { x, z };
+    if (ez && (!lodFocus || Math.hypot(lodFocus.x - x, lodFocus.z - z) > LOD_STEP)) replaceEz();
+  };
   const recolor = (season: Season) => {
     lookSeason = season;
     winterTrunks = season === 'winter';
@@ -417,7 +438,7 @@ export function buildTrees(s: GameState): {
     const spot = hit.instanceId === undefined ? undefined : spotsOf.get(hit.object)?.[hit.instanceId];
     return spot?.stage === 'gone' || spot?.look === HIDDEN_LOOK ? undefined : spot?.nodeId;
   };
-  return { group: freeze(group), recolor, applyFog, reseat, update, treeNodeAt, upgrade };
+  return { group: freeze(group), recolor, applyFog, reseat, update, treeNodeAt, upgrade, setFocus };
 }
 
 /** Rocks and bushes dotted around the hills and the forest edge. */
