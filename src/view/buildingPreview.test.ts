@@ -11,7 +11,8 @@ describe('buildingPreview', () => {
     const done = vi.fn();
     const p = requestBuildingPreview('field').then(done);
     expect(done).not.toHaveBeenCalled();
-    expect(await Promise.all([p])).toBeDefined();
+    expect(cachedBuildingPreview('field')).toBeUndefined(); // not drawn inside the request
+    await p;
     expect(done).toHaveBeenCalledWith(null);
     expect(cachedBuildingPreview('field')).toBeNull();
   });

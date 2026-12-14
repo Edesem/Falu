@@ -27,7 +27,8 @@ function BuildingThumb({ kind, house }: { kind: BuildingKind; house?: HouseOptio
   const [picture, setPicture] = useState<string | null>(() => cachedBuildingPreview(kind, house) ?? null);
   useEffect(() => {
     let live = true;
-    setPicture(cachedBuildingPreview(kind, house) ?? null);
+    const known = cachedBuildingPreview(kind, house);
+    if (known !== undefined) setPicture(known);
     void requestBuildingPreview(kind, house).then((url) => live && setPicture(url));
     return () => {
       live = false;
