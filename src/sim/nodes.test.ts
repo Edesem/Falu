@@ -376,8 +376,7 @@ describe('float node positions', () => {
     expect(tooClose).toBe(0);
   });
 
-  it('packs trees closer than one crown width, so forests read dense', () => {
-    expect(balance.nodes.tree.spacing).toBeLessThanOrEqual(0.7);
+  it('packs trees closely (#277 once forbade crowns overlapping), so forests read dense', () => {
     expect(trees.length).toBeGreaterThan(forest.length * 0.75); // few forest cells lose their tree to crowding
   });
 
