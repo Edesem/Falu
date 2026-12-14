@@ -27,8 +27,10 @@ import {
   unpackBlade,
   unpackFlags,
   updateGrassLod,
+  bladeHalfWidth,
+  GRASS_VERTEX_SHAPE,
 } from './grass';
-import { CAMERA_MAX_DISTANCE } from './cameraLimits';
+import { CAMERA_FOV, CAMERA_MAX_DISTANCE, START_CAMERA_DISTANCE } from './cameraLimits';
 import { dirtyRect } from './dirtyRect';
 import { LOOKS } from './looks';
 import { swayMaterial } from './crops';
@@ -333,21 +335,28 @@ describe('grass density', () => {
     expect(peak).toBeGreaterThan(G.density.base * G.seasons.summer.density);
   });
 
-  it('is a wall of grass with no bare ground: dense in every lush or dry chunk, and nearly all blades kept at the default and farthest zoom', () => {
+  it('is a wall of grass with no bare ground: dense in every chunk of an empty map, lush or dry', () => {
+    // Nothing built and no trees, so the start village's buildings and woods do not decide the result.
+    const empty = structuredClone(s);
+    empty.buildings = [];
+    empty.nodes = [];
+    empty.plots = [];
     const area = G.chunk * G.chunk;
-    const inside = meshes(summer)
+    const inside = meshes(buildGrass(empty, 'summer'))
       .filter((m) => {
         const c = m.userData.grass as ChunkInfo & { minX: number; maxX: number; minZ: number; maxZ: number };
-        return c.minX >= 0 && c.maxX <= s.map.width && c.minZ >= 0 && c.maxZ <= s.map.height;
+        return c.minX >= 0 && c.maxX <= empty.map.width && c.minZ >= 0 && c.maxZ <= empty.map.height;
       })
       .map((m) => countOf(m) / area)
       .sort((a, b) => a - b);
-    // Inside the map, even a thin chunk (cut by buildings and the close-set trees of a wood) keeps at least half the base density.
     expect(inside.length).toBeGreaterThan(30);
-    expect(inside[Math.floor(inside.length * 0.1)]).toBeGreaterThanOrEqual(0.5 * G.density.base * G.seasons.summer.density);
-    const cam = new THREE.PerspectiveCamera(42, 16 / 9, 0.1, 400);
+    expect(inside[Math.floor(inside.length * 0.1)]).toBeGreaterThanOrEqual(0.8 * G.density.base * G.seasons.summer.density);
+  });
+
+  it('keeps nearly all blades at the starting and the farthest zoom', () => {
+    const cam = new THREE.PerspectiveCamera(CAMERA_FOV, 16 / 9, 0.1, 400);
     const ppu = grassPixelsPerUnit(720, cam);
-    expect(grassKeepFraction(ppu / 19)).toBeGreaterThanOrEqual(0.95);
+    expect(grassKeepFraction(ppu / START_CAMERA_DISTANCE)).toBeGreaterThanOrEqual(0.95);
     expect(grassKeepFraction(ppu / CAMERA_MAX_DISTANCE)).toBeGreaterThanOrEqual(0.7);
   });
 
@@ -461,7 +470,7 @@ describe('grass heights', () => {
       for (const m of meshes(g)) {
         const a = instances(m);
         const e = extras(m);
-        for (let i = 0; i < a.count; i += 5) tallest = Math.max(tallest, bladeHeight(season, unpackBlade(a.getW(i)), unpackFlags(e.getZ(i)).kind));
+        for (let i = 0; i < a.count; i++) tallest = Math.max(tallest, bladeHeight(season, unpackBlade(a.getW(i)), unpackFlags(e.getZ(i)).kind));
       }
       expect(tallest).toBeGreaterThan(0);
       expect(tallest, season).toBeLessThan(CEILING);
@@ -531,15 +540,14 @@ describe('grass thinning by projected size', () => {
     }
   });
 
-  it('keeps coverage constant: kept count times width stays within 15 % across the distance range, until the floor', () => {
-    const base = grassCoverage(G.keep.fullPx);
-    for (const px of sizes.filter((p) => p >= G.keep.fullPx * Math.sqrt(G.keep.min))) {
-      expect(grassCoverage(px) / base).toBeGreaterThan(0.85);
-      expect(grassCoverage(px) / base).toBeLessThan(1.15);
-    }
-    // Past the floor the blades keep widening in proportion, so coverage still holds.
-    expect(grassCoverage(5) / base).toBeGreaterThan(0.85);
-    expect(grassCoverage(5) / base).toBeLessThan(1.15);
+  it('keeps coverage constant: kept share times the half width the shader draws stays at 1 across the distance range', () => {
+    for (const px of [...sizes, 5]) expect(grassCoverage(px)).toBeCloseTo(1, 6);
+  });
+
+  it('draws the same half width in the shader as its TypeScript mirror, widening kept blades by 1 / keep', () => {
+    expect(GRASS_VERTEX_SHAPE).toContain('float faluHalf = faluH0 / (2.0 * faluGrassAspect) / faluKeepF * faluS;');
+    expect(bladeHalfWidth(0.4, 0.5, 1)).toBeCloseTo(0.4 / (2 * G.width.aspect) / 0.5, 9);
+    expect(bladeHalfWidth(0.4, 1, 0.5)).toBeCloseTo(0.4 / (2 * G.width.aspect) * 0.5, 9);
   });
 
   it('shrinks only a blade that is on its way out: every blade is full size while nothing is being thinned', () => {
@@ -950,11 +958,10 @@ describe('grass colour, seed heads and flowers by season', () => {
     expect(G.flower.patchFrom).toBeGreaterThanOrEqual(0.66);
   });
 
-  it('draws a seed head only a little wider than its stalk: the head width in the shader is a thin spikelet', () => {
-    const v = compile(grassMaterial('summer')).vertexShader;
-    const m = v.match(/mix\(0\.3, ([0-9.]+), step\(0\.5, faluH\)\), faluSeed\)/);
-    expect(m).not.toBeNull();
-    expect(Number(m![1])).toBeLessThanOrEqual(1.4);
+  it('draws a seed head only a little wider than its stalk: the head width the shader gets is a thin spikelet', () => {
+    const profile = compile(grassMaterial('summer')).uniforms.faluGrassProfile.value as THREE.Vector4;
+    expect(profile.y).toBeLessThanOrEqual(1.4);
+    expect(GRASS_VERTEX_SHAPE).toContain('mix(faluGrassProfile.x, faluGrassProfile.y, step(0.5, faluH)), faluSeed)');
   });
 
   it('is a rich green in spring and summer: the blades\' average colour leans green over red and blue', () => {
@@ -1026,5 +1033,63 @@ describe('what a blade reaches', () => {
     const top = Math.max(G.seasons.summer.tall[1] * G.seedHead.height[1], G.seasons.summer.pasture[1] * G.flower.height[1]);
     expect(r.up).toBeGreaterThanOrEqual(top);
     expect(r.out).toBeGreaterThanOrEqual(top * (G.look.lean * 1.3 + GRASS_SWAY + G.wave.strength));
+  });
+});
+
+describe('grass and the game seed (#303)', () => {
+  it('scatters the blades differently in a game with another map seed', () => {
+    const s = createInitialState(1, 'x');
+    const other = structuredClone(s);
+    other.map.seed = (s.map.seed ?? 1) + 1;
+    // A chunk inside the map, where the land is the same in both games: only where the blades stand may differ.
+    const inside = (g: THREE.Group) =>
+      meshes(g).find((m) => {
+        const c = m.userData.grass as ChunkInfo & { minX: number; minZ: number };
+        return c.minX > 10 && c.minZ > 10 && countOf(m) > 0;
+      })!;
+    const roots = (m: THREE.Mesh) => {
+      const a = instances(m);
+      return Array.from({ length: a.count }, (_, i) => [a.getX(i), a.getZ(i)]);
+    };
+    const a = roots(inside(buildGrass(s, 'summer')));
+    expect(roots(inside(buildGrass(s, 'summer')))).toEqual(a);
+    expect(roots(inside(buildGrass(other, 'summer')))).not.toEqual(a);
+  });
+});
+
+describe('grass features (#306)', () => {
+  it('filters a ground feature list it is given instead of computing it again', () => {
+    const s = createInitialState(1, 'x');
+    const given = [
+      { id: 'building:1', hash: 'a', minX: 0, minY: 0, maxX: 1, maxY: 1 },
+      { id: 'path:2', hash: 'b', minX: 0, minY: 0, maxX: 1, maxY: 1 },
+    ];
+    expect(grassFeatures(s, given as never).map((f) => f.id)).toEqual(['building:1']);
+  });
+});
+
+describe('grass shape numbers come from balance.json (#304, #314)', () => {
+  it('hands the shader the profile, taper, leaving, far-shrink, lean and curve numbers', () => {
+    const u = compile(grassMaterial('summer')).uniforms;
+    const S = G.shape;
+    expect((u.faluGrassProfile.value as THREE.Vector4).toArray()).toEqual([S.seedProfile[0], S.seedProfile[1], S.flowerProfile[0], S.flowerProfile[1]]);
+    expect((u.faluGrassShape.value as THREE.Vector4).toArray()).toEqual([S.taper, S.leaveMin, S.farShrink, S.leanBase]);
+    expect(u.faluGrassCurve.value).toBe(S.curve);
+    expect(GRASS_SWAY).toBe(S.sway);
+    expect(GRASS_VERTEX_SHAPE).not.toMatch(/mix\(0\.3, 3\.6|mix\(0\.3, 1\.2|faluH \* 0\.9|0\.25 \* faluLean|\(0\.3 \+ faluRand\)|faluGrassLod\.y \* 0\.25/);
+  });
+
+  it('shrinks a leaving blade to the balance minimum, not a hard-coded half', () => {
+    expect(bladeLeavingScale(0.5, 0.5 - 1e-9 + 0)).toBeGreaterThanOrEqual(G.shape.leaveMin - 1e-9);
+    expect(bladeLeavingScale(0.2, 0.2 + 0.5)).toBeCloseTo(1 + (G.shape.leaveMin - 1) * Math.min(1, 0.8 / G.keep.fadeBand), 9);
+  });
+
+  it('pads the chunk bounds for the widest head profile and the smallest view in balance.json, at the shared camera fov', () => {
+    const top = Math.max(G.seasons.summer.tall[1], G.seasons.summer.pasture[1], G.seasons.summer.tall[1] * G.seedHead.height[1], G.seasons.summer.pasture[1] * G.flower.height[1]);
+    const head = Math.max(G.shape.seedProfile[1], G.shape.flowerProfile[1]);
+    const pxAtFar = (G.pixel.minViewHeight * 0.5) / Math.tan((CAMERA_FOV * Math.PI) / 360) / GRASS_FAR;
+    const widest = Math.max(head * (top / (2 * G.width.aspect) / G.keep.min), G.pixel.minWidth / (2 * pxAtFar));
+    const out = top * (G.look.lean * 1.3 + G.shape.sway * 1.1 + G.wave.strength) + G.clump.radius + widest;
+    expect(grassReach('summer').out).toBeCloseTo(out, 9);
   });
 });

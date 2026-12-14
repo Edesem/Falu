@@ -13,14 +13,23 @@ import { LOOKS } from './looks';
 import type { GrassQuality } from './graphics';
 import { fbm, noise2 } from './noise';
 import { withRim } from './rimLight';
-import { CAMERA_MAX_DISTANCE } from './cameraLimits';
+import { CAMERA_FOV, CAMERA_MAX_DISTANCE } from './cameraLimits';
 
 /** The meadow grass's numbers: densities, heights, widths, chunk size and level-of-detail distances (`balance.json`). */
 export const GRASS = balance.grass;
 const G = GRASS;
 
+/* Geometric safety margins, not look numbers, so they stay here rather than in balance.json. */
+/** Half the diagonal of a unit cell, rounded up: how far a blade in a cell can be from the cell's centre. */
+const CELL_HALF_DIAGONAL = 0.71;
+/** How far a blade's root sits below the interpolated ground, so it never floats over a slope. */
+const ROOT_SINK = 0.02;
+/** Slack taken off a chunk's nearest distance before thinning it, and the nearest distance thinning ever assumes. */
+const LOD_SLACK = 0.3;
+const LOD_NEAREST = 0.5;
+
 /** How far the grass bends in the wind (see grassMaterial). */
-export const GRASS_SWAY = 0.35;
+export const GRASS_SWAY = G.shape.sway;
 
 
 /** The density multiplier for a grass setting. */
@@ -49,7 +58,7 @@ export function bladeGeometry(lod: 'near' | 'far'): THREE.BufferGeometry {
     const side: number[] = [];
     const index: number[] = [];
     for (const y of rows) {
-      const w = 1 - y * 0.9;
+      const w = 1 - y * G.shape.taper;
       if (near) {
         pos.push(-w, y, 0, 0, y, 0, w, y, 0);
         side.push(-1, 0, 1);
@@ -132,9 +141,8 @@ export function bladeHeight(season: Season, b: BladeLook, kind: BladeKind = 'gra
   return base;
 }
 
-/** The smallest drawing buffer (pixels tall) the grass pads its bounds for, and the camera's `projectionMatrix[1][1]` (1 / tan(fov / 2) for the 42 degree view). */
-const MIN_VIEW_HEIGHT = 300;
-const MAX_PROJECTION = 1 / Math.tan((21 * Math.PI) / 180);
+/** The camera's `projectionMatrix[1][1]`: 1 / tan(fov / 2) for the shared camera fov. */
+const MAX_PROJECTION = 1 / Math.tan((CAMERA_FOV * Math.PI) / 360);
 
 /**
  * How far a blade of a season can reach from its root: straight up (the tallest seed head or flower stem) and sideways
@@ -143,11 +151,12 @@ const MAX_PROJECTION = 1 / Math.tan((21 * Math.PI) / 180);
 export function grassReach(season: Season): { up: number; out: number } {
   const s = G.seasons[season];
   const top = Math.max(s.tall[1], s.pasture[1], s.tall[1] * G.seedHead.height[1], s.pasture[1] * G.flower.height[1]);
-  // The widest a blade can be each side of its root: a head 3.6 times the grass profile on a stalk widened by the thinning, or
-  // the minimum pixel width on the smallest drawing buffer (MIN_VIEW_HEIGHT) at the farthest distance.
-  const thinned = top / (2 * G.width.aspect) / G.keep.min;
-  const pxAtFar = (MIN_VIEW_HEIGHT * 0.5 * MAX_PROJECTION) / GRASS_FAR;
-  const widest = Math.max(3.6 * thinned, G.pixel.minWidth / (2 * pxAtFar));
+  // The widest a blade can be each side of its root: the widest seed or flower head (times the grass profile) on a stalk
+  // widened by the thinning, or the minimum pixel width on the smallest drawing buffer (`pixel.minViewHeight`) at the farthest distance.
+  const thinned = bladeHalfWidth(top, G.keep.min, 1);
+  const head = Math.max(G.shape.seedProfile[1], G.shape.flowerProfile[1]);
+  const pxAtFar = (G.pixel.minViewHeight * 0.5 * MAX_PROJECTION) / GRASS_FAR;
+  const widest = Math.max(head * thinned, G.pixel.minWidth / (2 * pxAtFar));
   return { up: top, out: top * (G.look.lean * 1.3 + GRASS_SWAY * 1.1 + G.wave.strength) + G.clump.radius + widest };
 }
 
@@ -177,9 +186,18 @@ export function bladeWidthScale(px: number): number {
   return 1 / grassKeepFraction(px);
 }
 
-/** Kept blades times their width, relative to the full field: stays at 1 at every distance. */
+/**
+ * A blade's half width at its root, as the shader draws it (`faluHalf`): 1:aspect of its height `h0`, widened by 1 / `keep` so
+ * the blades kept cover as much as the full field, times the shrink `s` (mask, leaving, far edge).
+ */
+export function bladeHalfWidth(h0: number, keep: number, s: number): number {
+  return (h0 / (2 * G.width.aspect) / keep) * s;
+}
+
+/** Kept blades times the width the shader draws them at, relative to the full field: stays at 1 at every distance. */
 export function grassCoverage(px: number): number {
-  return grassKeepFraction(px) * bladeWidthScale(px);
+  const keep = grassKeepFraction(px);
+  return (keep * bladeHalfWidth(1, keep, 1)) / bladeHalfWidth(1, 1, 1);
 }
 
 /**
@@ -189,7 +207,8 @@ export function grassCoverage(px: number): number {
  */
 export function bladeLeavingScale(keep: number, thin: number): number {
   const band = G.keep.fadeBand;
-  const leaving = 0.5 + 0.5 * Math.min(1, Math.max(0, (keep - thin) / band));
+  const min = G.shape.leaveMin;
+  const leaving = min + (1 - min) * Math.min(1, Math.max(0, (keep - thin) / band));
   const active = Math.min(1, Math.max(0, (1 - keep) / band));
   return 1 + (leaving - 1) * active;
 }
@@ -254,6 +273,11 @@ const common = {
   faluGrassWave: { value: new THREE.Vector4(...unit2(G.wave.direction), 1 / G.wave.length, G.wave.speed) },
   faluGrassWaveMix: { value: new THREE.Vector2(G.wave.strength, G.wave.light) },
   faluGrassDecor: { value: new THREE.Vector4(G.seedHead.height[0], G.seedHead.height[1], G.flower.height[0], G.flower.height[1]) },
+  /** Stem and head widths of seed stalks and flowers, as a share of the grass profile. */
+  faluGrassProfile: { value: new THREE.Vector4(G.shape.seedProfile[0], G.shape.seedProfile[1], G.shape.flowerProfile[0], G.shape.flowerProfile[1]) },
+  /** The grass's taper to its tip, the smallest a leaving blade shrinks to, where the far shrink starts (share of the fade) and the least lean. */
+  faluGrassShape: { value: new THREE.Vector4(G.shape.taper, G.shape.leaveMin, G.shape.farShrink, G.shape.leanBase) },
+  faluGrassCurve: { value: G.shape.curve },
   faluGrassPatch: { value: new THREE.Vector4(G.patch.scale, G.patch.hue, G.patch.value, G.patch.clump) },
   faluGrassDryMix: { value: G.look.dryMix },
   faluGrassTipMix: { value: G.ground.tipMix },
@@ -325,6 +349,9 @@ uniform vec2 faluGrassFlatten;
 uniform vec4 faluGrassWave;
 uniform vec2 faluGrassWaveMix;
 uniform vec4 faluGrassDecor;
+uniform vec4 faluGrassProfile;
+uniform vec4 faluGrassShape;
+uniform float faluGrassCurve;
 uniform vec4 faluGrassPatch;
 uniform vec3 faluGrassSeed;
 uniform vec3 faluGrassFlowers[4];
@@ -365,7 +392,7 @@ float faluVNoise(vec2 p) {
  * frame. Runs where the normal is set up, since the normal is part of it. Positions are world positions: the chunk
  * meshes sit at the origin.
  */
-const BLADE_FRAME = /* glsl */ `
+export const GRASS_VERTEX_SHAPE = /* glsl */ `
 float faluPk = faluInst.w;
 float faluTall = step(4194304.0, faluPk);
 faluPk -= faluTall * 4194304.0;
@@ -401,10 +428,10 @@ float faluDist = length(faluToCam);
 float faluPx = faluGrassView * 0.5 * projectionMatrix[1][1] / max(faluDist, 0.05);
 float faluKeepF = clamp(pow(faluPx / faluGrassKeep.x, faluGrassKeep.y), faluGrassKeep.z, 1.0);
 float faluPresent = step(faluThin, faluKeepF);
-float faluLeaving = mix(1.0, mix(0.5, 1.0, clamp((faluKeepF - faluThin) / faluGrassKeep.w, 0.0, 1.0)), clamp((1.0 - faluKeepF) / faluGrassKeep.w, 0.0, 1.0));
+float faluLeaving = mix(1.0, mix(faluGrassShape.y, 1.0, clamp((faluKeepF - faluThin) / faluGrassKeep.w, 0.0, 1.0)), clamp((1.0 - faluKeepF) / faluGrassKeep.w, 0.0, 1.0));
 // Past the farthest distance the colour goes to the ground's first and the blade shrinks last.
 float faluGroundMix = smoothstep(faluGrassLod.x - faluGrassLod.y, faluGrassLod.x, faluDist);
-float faluFarShrink = 1.0 - smoothstep(faluGrassLod.x - faluGrassLod.y * 0.25, faluGrassLod.x, faluDist);
+float faluFarShrink = 1.0 - smoothstep(faluGrassLod.x - faluGrassLod.y * faluGrassShape.z, faluGrassLod.x, faluDist);
 float faluS = faluMask * faluPresent * faluLeaving * faluFarShrink;
 
 vec2 faluSize = mix(faluGrassSize.xy, faluGrassSize.zw, faluTall);
@@ -418,8 +445,8 @@ float faluHalfC = max(faluHalf, faluGrassPixel.x / (2.0 * faluPx) * faluS);
 float faluNarrow = clamp(1.0 - faluWide / faluGrassPixel.x, 0.0, 1.0);
 
 // Seed heads and flowers are a thin stem with a thick head on top; grass tapers to its tip.
-float faluProf = mix(1.0 - faluH * 0.9, mix(0.3, 1.2, step(0.5, faluH)), faluSeed);
-faluProf = mix(faluProf, mix(0.3, 3.6, step(0.5, faluH)), faluBloom);
+float faluProf = mix(1.0 - faluH * faluGrassShape.x, mix(faluGrassProfile.x, faluGrassProfile.y, step(0.5, faluH)), faluSeed);
+faluProf = mix(faluProf, mix(faluGrassProfile.z, faluGrassProfile.w, step(0.5, faluH)), faluBloom);
 float faluX = faluSide * faluProf;
 
 // Turn a blade that is close to edge-on toward the camera, so it never vanishes. Blades are the same either side
@@ -432,13 +459,13 @@ vec3 faluF = vec3(-sin(faluAngle), 0.0, cos(faluAngle));
 
 // The blade curves along its length: it leans over the more, the higher the point (blades at a clump's edge lean the
 // most, outward), and gusts and the wind wave add to the lean. The wave travels with the wind and bends whole bands together.
-float faluLean = faluGrassLean * (0.3 + faluRand) * (0.7 + 0.6 * faluRadial);
+float faluLean = faluGrassLean * (faluGrassShape.w + faluRand) * (0.7 + 0.6 * faluRadial);
 float faluGust = sin(uWind * 1.3 + faluRoot.x * 0.9 + faluRoot.z * 0.6) * 0.6 + sin(uWind * 2.9 + faluRoot.x * 2.3 - faluRoot.z * 1.7) * 0.4;
 float faluAlong = dot(faluRoot.xz, faluGrassWave.xy);
 float faluAcross = dot(faluRoot.xz, vec2(-faluGrassWave.y, faluGrassWave.x));
 float faluWave = faluVNoise(vec2((faluAlong - uWind * faluGrassWave.w) * faluGrassWave.z, faluAcross * faluGrassWave.z * 0.7));
 float faluY = position.y;
-float faluUp = faluY * (1.0 - 0.25 * faluLean * faluLean * faluY);
+float faluUp = faluY * (1.0 - faluGrassCurve * faluLean * faluLean * faluY);
 float faluOver = faluLean * faluY * faluY;
 float faluSway = faluGust * faluGrassStyle.w * faluY * faluY;
 float faluBend = faluWave * faluGrassWaveMix.x * faluY * faluY;
@@ -530,7 +557,7 @@ export function grassMaterial(season: Season): THREE.MeshStandardMaterial {
     Object.assign(shader.uniforms, masks, common, uniforms);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${VERTEX_DECLARATIONS}`)
-      .replace('#include <beginnormal_vertex>', BLADE_FRAME)
+      .replace('#include <beginnormal_vertex>', GRASS_VERTEX_SHAPE)
       .replace('#include <begin_vertex>', BLADE_POSITION);
     shader.fragmentShader = shader.fragmentShader
       .replace(
@@ -678,12 +705,13 @@ function scatterChunk(s: GameState, season: Season, mult: number, cx: number, cy
   const cells = size * size;
   const counts = new Uint16Array(cells);
   const pTall = new Float32Array(cells);
-  const random = rng(cx * 7919 + cy * 104729 + G.seed);
+  // Keyed by the game's map seed too, so each game has its own scatter (and the same one every time it is rebuilt).
+  const random = rng(Math.imul(s.map.seed ?? 1, 0x9e3779b1) ^ (cx * 7919 + cy * 104729 + G.seed));
   const trees = obstacles?.trees ?? [];
   const plots = obstacles?.plots ?? [];
   const edge2 = G.tall.edgeRadius * G.tall.edgeRadius;
   // The trees each cell has to look at: those within the tall-grass edge of the cell (a cell in a wood has a few, not the wood's hundreds).
-  const reachCell = G.tall.edgeRadius + 0.71;
+  const reachCell = G.tall.edgeRadius + CELL_HALF_DIAGONAL;
   const reachCell2 = reachCell * reachCell;
   const cellTrees: number[] = [];
   const treeFrom = new Int32Array(cells + 1);
@@ -777,7 +805,7 @@ function scatterChunk(s: GameState, season: Season, mult: number, cx: number, cy
           const y = (lattice[a] * (1 - lx) + lattice[a + 1] * lx) * (1 - lz) + (lattice[a + size + 1] * (1 - lx) + lattice[a + size + 2] * lx) * lz;
           const o = n * REC;
           rec[o] = x;
-          rec[o + 1] = y - 0.02;
+          rec[o + 1] = y - ROOT_SINK;
           rec[o + 2] = z;
           rec[o + 3] = rotI * 2048 + heightI + (tall ? TALL_BIT : 0);
           rec[o + 4] = thin;
@@ -885,8 +913,8 @@ export function buildGrass(s: GameState, season: Season, density = 1): THREE.Gro
  * (their edges grow tall grass). The rest of what clears the grass (paths, the plots' own ground, water, shore, clay,
  * the fog) lives in the shader's masks. Compare two lists with `grassDirtyBoxes` to find the areas for `rebuildGrassArea`.
  */
-export function grassFeatures(s: GameState): Feature[] {
-  return groundFeatures(s).filter((f) => /^(building|pad|trees|plot):/.test(f.id));
+export function grassFeatures(s: GameState, features: readonly Feature[] = groundFeatures(s)): Feature[] {
+  return features.filter((f) => /^(building|pad|trees|plot):/.test(f.id));
 }
 
 /** The box of each feature that appeared, vanished or changed between two lists (one box each, so distant changes stay apart). */
@@ -953,7 +981,7 @@ export function updateGrassLod(group: THREE.Group, camera: THREE.Vector3, pxPerU
     if (!m.visible) continue;
     // Draw only the blades the threshold can keep at the chunk's nearest point (the buffer is sorted by it): the rest
     // would be shrunk to nothing in the shader, so they cost nothing to leave out and the picture is the same.
-    const keep = grassKeepFraction(pxPerUnit / Math.max(dMin - 0.3, 0.5));
+    const keep = grassKeepFraction(pxPerUnit / Math.max(dMin - LOD_SLACK, LOD_NEAREST));
     (m as THREE.Mesh<THREE.InstancedBufferGeometry>).geometry.instanceCount = c.cum[Math.min(BUCKETS, Math.ceil(keep * BUCKETS))];
   }
 }
