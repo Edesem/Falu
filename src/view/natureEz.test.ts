@@ -1,0 +1,193 @@
+// @vitest-environment jsdom
+import * as THREE from 'three';
+import { createInitialState } from '../sim/state';
+import { buildTrees } from './nature';
+import { buildTreeLibrary, type TreeLibrary } from './ezTreeLibrary';
+
+let lib: TreeLibrary;
+beforeAll(async () => {
+  lib = buildTreeLibrary(await import('@dgreenheck/ez-tree'), 1);
+}, 60000);
+
+function meshesOf(group: THREE.Object3D, name: string): THREE.InstancedMesh[] {
+  const out: THREE.InstancedMesh[] = [];
+  group.traverse((o) => {
+    if (o instanceof THREE.InstancedMesh && o.name.startsWith(name)) out.push(o);
+  });
+  return out;
+}
+const total = (ms: THREE.InstancedMesh[]) => ms.reduce((t, m) => t + m.count, 0);
+const drawn = (ms: THREE.InstancedMesh[]) => ms.filter((m) => m.visible);
+
+describe('the forest once EZ-Tree has loaded', () => {
+  it('draws the toy cones and blobs no more, and EZ-Tree pines and oaks instead', () => {
+    const trees = buildTrees(createInitialState(1));
+    const toy = trees.group.children.filter((c): c is THREE.InstancedMesh => c instanceof THREE.InstancedMesh);
+    expect(toy.length).toBe(3);
+    trees.upgrade(lib);
+    expect(toy[1].count + toy[2].count).toBe(0);
+    expect(total(meshesOf(trees.group, 'pine-leaves'))).toBeGreaterThan(0);
+    expect(total(meshesOf(trees.group, 'oak-leaves'))).toBeGreaterThan(0);
+    expect(total(meshesOf(trees.group, 'pine-branches'))).toBe(total(meshesOf(trees.group, 'pine-leaves')));
+  });
+
+  it('draws every tree once: hill woods in the far tier, wild trees in small or medium', () => {
+    const s = createInitialState(1);
+    const trees = buildTrees(s);
+    trees.upgrade(lib);
+    const nearTrees = total(meshesOf(trees.group, 'pine-branches-small')) + total(meshesOf(trees.group, 'pine-branches-medium')) + total(meshesOf(trees.group, 'oak-branches-small')) + total(meshesOf(trees.group, 'oak-branches-medium'));
+    const wild = s.nodes.filter((n) => n.kind === 'tree' && n.plantedOn === undefined).length;
+    expect(nearTrees).toBe(wild);
+    expect(total(meshesOf(trees.group, 'pine-branches-far')) + total(meshesOf(trees.group, 'oak-branches-far'))).toBeGreaterThan(1000);
+  });
+
+  it('draws only the trees near the camera focus with the full models, the rest thin', () => {
+    const s = createInitialState(1);
+    const trees = buildTrees(s);
+    trees.upgrade(lib);
+    const near = () => ['pine', 'oak'].reduce((t, sp) => t + total(meshesOf(trees.group, `${sp}-branches-medium`)) + total(meshesOf(trees.group, `${sp}-branches-small`)), 0);
+    const far = () => total(meshesOf(trees.group, 'pine-branches-far')) + total(meshesOf(trees.group, 'oak-branches-far'));
+    const all = near() + far();
+    trees.setFocus(-500, -500);
+    expect(near()).toBe(0);
+    expect(far()).toBe(all);
+    trees.setFocus(s.map.width / 2, s.map.height / 2);
+    expect(near()).toBeGreaterThan(0);
+    expect(near()).toBeLessThan(s.nodes.filter((n) => n.kind === 'tree').length);
+    expect(near() + far()).toBe(all);
+  });
+
+  it('keeps shadows for wild trees on the far model, and none for the hill woods', () => {
+    const trees = buildTrees(createInitialState(1));
+    trees.upgrade(lib);
+    const parts = [...meshesOf(trees.group, 'pine-'), ...meshesOf(trees.group, 'oak-')];
+    const hill = parts.filter((m) => m.name.endsWith('-hill'));
+    const wild = parts.filter((m) => !m.name.endsWith('-hill'));
+    expect(hill.length).toBeGreaterThan(0);
+    expect(hill.every((m) => !m.castShadow)).toBe(true);
+    // A wild tree keeps its shadow when the camera moves and it switches between the full and the far model.
+    expect(wild.every((m) => m.castShadow)).toBe(true);
+    expect(wild.some((m) => m.name.includes('-far-'))).toBe(true);
+  });
+
+  it('still picks a tree drawn with the far model', () => {
+    const s = createInitialState(1);
+    const trees = buildTrees(s);
+    trees.upgrade(lib);
+    trees.setFocus(-500, -500);
+    trees.group.updateMatrixWorld(true);
+    const n = s.nodes.find((x) => x.kind === 'tree' && x.plantedOn === undefined)!;
+    const ray = new THREE.Raycaster(new THREE.Vector3(n.x, 20, n.y), new THREE.Vector3(0, -1, 0));
+    const hit = ray.intersectObject(trees.group, true).find((h) => trees.treeNodeAt(h) !== undefined);
+    expect(hit).toBeTruthy();
+  });
+
+  it('keeps pines leafy in winter and bares the oaks, then clothes them again in spring', () => {
+    const trees = buildTrees(createInitialState(1));
+    trees.upgrade(lib);
+    trees.recolor('winter');
+    expect(drawn(meshesOf(trees.group, 'pine-leaves')).length).toBeGreaterThan(0);
+    expect(drawn(meshesOf(trees.group, 'oak-leaves'))).toHaveLength(0);
+    expect(drawn(meshesOf(trees.group, 'oak-branches')).length).toBeGreaterThan(0);
+    trees.recolor('spring');
+    expect(drawn(meshesOf(trees.group, 'oak-leaves')).length).toBeGreaterThan(0);
+  });
+
+  it('colours oak leaves differently from tree to tree in autumn', () => {
+    const trees = buildTrees(createInitialState(1));
+    trees.upgrade(lib);
+    trees.recolor('autumn');
+    const colours = new Set<string>();
+    const c = new THREE.Color();
+    for (const m of meshesOf(trees.group, 'oak-leaves-medium'))
+      for (let i = 0; i < m.count; i++) {
+        m.getColorAt(i, c);
+        colours.add(c.getHexString());
+      }
+    expect(colours.size).toBeGreaterThan(8);
+  });
+
+  it('applies the season again when it is upgraded after recolor', () => {
+    const trees = buildTrees(createInitialState(1));
+    trees.recolor('winter');
+    trees.upgrade(lib);
+    expect(drawn(meshesOf(trees.group, 'oak-leaves'))).toHaveLength(0);
+  });
+
+  it('draws only trees on explored ground', () => {
+    const trees = buildTrees(createInitialState(1));
+    trees.upgrade(lib);
+    const parts = [...meshesOf(trees.group, 'pine-'), ...meshesOf(trees.group, 'oak-')];
+    const before = total(parts);
+    trees.applyFog(() => false);
+    expect(total(parts)).toBe(0);
+    trees.applyFog((x) => x < 50);
+    expect(total(parts)).toBeGreaterThan(0);
+    expect(total(parts)).toBeLessThan(before);
+    trees.applyFog(() => true);
+    expect(total(parts)).toBe(before);
+  });
+
+  it('keeps fog when the trees upgrade afterwards', () => {
+    const trees = buildTrees(createInitialState(1));
+    trees.applyFog(() => false);
+    trees.upgrade(lib);
+    expect(total([...meshesOf(trees.group, 'pine-'), ...meshesOf(trees.group, 'oak-')])).toBe(0);
+  });
+
+  it('turns a felled tree into a stump: its tree leaves the draw and a short trunk takes its place', () => {
+    const s = createInitialState(1);
+    const trees = buildTrees(s);
+    trees.upgrade(lib);
+    trees.update(s);
+    const parts = [...meshesOf(trees.group, 'pine-branches'), ...meshesOf(trees.group, 'oak-branches')];
+    const trunks = trees.group.children[0] as THREE.InstancedMesh;
+    const before = total(parts);
+    const stumps = trunks.count;
+    const tree = s.nodes.find((n) => n.kind === 'tree' && n.plantedOn === undefined && n.amount > 0)!;
+    tree.amount = 0;
+    trees.update(s);
+    expect(total(parts)).toBe(before - 1);
+    expect(trunks.count).toBe(stumps + 1);
+  });
+
+  it('seats trees on the ground again after reseat', () => {
+    const s = createInitialState(4);
+    const trees = buildTrees(s);
+    trees.upgrade(lib);
+    trees.reseat(s.map);
+    const m = new THREE.Matrix4();
+    const at = new THREE.Vector3();
+    const mesh = meshesOf(trees.group, 'oak-branches-medium')[0];
+    expect(mesh.count).toBeGreaterThan(0);
+    mesh.getMatrixAt(0, m);
+    at.setFromMatrixPosition(m);
+    expect(Number.isFinite(at.y)).toBe(true);
+  });
+
+  it('picks the tree node when a ray hits a tree, and nothing on the hill woods', () => {
+    const s = createInitialState(1);
+    const trees = buildTrees(s);
+    trees.upgrade(lib);
+    trees.update(s);
+    trees.group.updateMatrixWorld(true);
+    const ray = new THREE.Raycaster();
+    const wild = s.nodes.filter((n) => n.kind === 'tree' && n.plantedOn === undefined && n.amount >= 10).slice(0, 25);
+    let picked = 0;
+    for (const n of wild) {
+      ray.set(new THREE.Vector3(n.x, 20, n.y), new THREE.Vector3(0, -1, 0));
+      const hit = ray.intersectObject(trees.group, true).find((h) => trees.treeNodeAt(h) !== undefined);
+      expect(hit).toBeTruthy();
+      expect(s.nodes.find((x) => x.id === trees.treeNodeAt(hit!))?.kind).toBe('tree');
+      picked++;
+    }
+    expect(picked).toBe(wild.length);
+    const far = meshesOf(trees.group, 'pine-branches-far')[0];
+    const m = new THREE.Matrix4();
+    const at = new THREE.Vector3();
+    far.getMatrixAt(0, m);
+    at.setFromMatrixPosition(m);
+    ray.set(new THREE.Vector3(at.x, 80, at.z), new THREE.Vector3(0, -1, 0));
+    for (const h of ray.intersectObject(trees.group, true)) expect(trees.treeNodeAt(h)).toBeUndefined();
+  });
+});

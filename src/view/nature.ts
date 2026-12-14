@@ -15,8 +15,15 @@ import { fbm, hash2, stream } from './noise';
 import { densityAt, forestDensity, wildTrees } from './forestDensity';
 import { treeStage, type TreeStage } from '../sim/nodes';
 import { treeLook, type TreeLook } from './treeLook';
+import { FOLIAGE } from './looks';
+import { leafTint, type TreeLibrary, type TreeModel } from './ezTreeLibrary';
+import { TREE_TIERS, VARIANTS, leafLook, pickVariant, speciesOf, tierFor, treeHeight, type Species } from './treeSpecies';
 
 const FULL_LOOK = treeLook('mature');
+/** Wild trees within this many world units of the camera focus use the full models. */
+const NEAR_RADIUS = 24;
+/** The focus must move this far before the trees are sorted into models again. */
+const LOD_STEP = 5;
 const HIDDEN_LOOK: TreeLook = { trunkWidth: 0.001, trunkHeight: 0.001, crown: 0.001 };
 
 interface TreeSpot {
@@ -31,6 +38,12 @@ interface TreeSpot {
   nodeId?: number;
   /** How grown the tree looks now (`treeLook`); starts full. */
   look?: TreeLook;
+  /** The growth stage drawn now; trees start mature, and `update` follows the nodes. */
+  stage: TreeStage | 'gone';
+  /** A wood on the surrounding hills: drawn thin and far, never picked. */
+  hill: boolean;
+  /** Which of the species' EZ-Tree variants this tree is. */
+  variant: number;
 }
 
 function coniferGeometry(): THREE.BufferGeometry {
@@ -53,13 +66,7 @@ function broadleafGeometry(): THREE.BufferGeometry {
   return g;
 }
 
-/** Tree colours by season, shared with the planted trees (`plantedTrees.ts`). */
-export const FOLIAGE: Record<Season, { conifer: string; broad: string[] | null }> = {
-  spring: { conifer: '#2f5a2c', broad: ['#6fa845', '#7fb84f', '#5e9a3e'] },
-  summer: { conifer: '#2a5228', broad: ['#4f8a35', '#5a9438', '#467d30'] },
-  autumn: { conifer: '#2d4f2a', broad: ['#d18a2e', '#c4552a', '#e0b23a', '#9a6a2a'] },
-  winter: { conifer: '#b9c9c8', broad: null },
-};
+export { FOLIAGE };
 
 /** Forest where the tree nodes stand and woods on the surrounding hills. */
 export function buildTrees(s: GameState): {
@@ -73,6 +80,13 @@ export function buildTrees(s: GameState): {
   update: (s: GameState) => void;
   /** The id of the tree node a ray hit on the forest stands for, if any. */
   treeNodeAt: (hit: THREE.Intersection) => number | undefined;
+  /**
+   * Swaps the toy cones and blobs for the EZ-Tree models once they are generated. Until then (and in tests) the toy
+   * forest stands; fog and season are applied again on the swap.
+   */
+  upgrade: (lib: TreeLibrary) => void;
+  /** Where the camera looks: nearby wild trees are drawn with the full EZ-Tree models, the rest with the thin far ones. */
+  setFocus: (x: number, z: number) => void;
 } {
   const { width, height } = s.map;
   const spots: TreeSpot[] = [];
@@ -90,6 +104,9 @@ export function buildTrees(s: GameState): {
       tint: rnd(),
       conifer: rnd() < 0.72,
       nodeId: node.id,
+      stage: 'mature',
+      hill: false,
+      variant: 0,
     });
   }
   const density = forestDensity(wildTrees(s.nodes), width, height);
@@ -112,10 +129,16 @@ export function buildTrees(s: GameState): {
       rot: rnd() * 6.28,
       tint: rnd(),
       conifer: rnd() < (dist > 8 ? 0.8 : 0.6),
+      stage: 'mature',
+      hill: true,
+      variant: 0,
     });
   }
+  for (const t of spots) t.variant = pickVariant(t.x, t.z);
 
   const allSpots = spots;
+  /** The trees on explored ground (all of them until `applyFog` says otherwise). */
+  let live = allSpots;
   let conifers = spots.filter((t) => t.conifer);
   let broad = spots.filter((t) => !t.conifer);
   const trunkGeo = new THREE.CylinderGeometry(0.05, 0.08, 0.5, 6).translate(0, 0.25, 0);
@@ -125,6 +148,8 @@ export function buildTrees(s: GameState): {
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const up = new THREE.Vector3(0, 1, 0);
+  const at = new THREE.Vector3();
+  const size = new THREE.Vector3();
   const trunkScale = (t: TreeSpot, tall: number) => {
     const l = t.look ?? FULL_LOOK;
     return new THREE.Vector3(t.scale * l.trunkWidth, t.scale * l.trunkHeight * tall, t.scale * l.trunkWidth);
@@ -154,9 +179,164 @@ export function buildTrees(s: GameState): {
 
   const c = new THREE.Color();
   let lookSeason: Season | null = null;
+
+  // ---- The EZ-Tree forest: instanced pines and oaks that replace the toy cones and blobs once loaded. ----
+  interface EzPart {
+    species: Species;
+    tier: 'small' | 'medium' | 'far';
+    /** The hill woods have their own far meshes: they cast no shadow, while wild trees on the far model do. */
+    hill: boolean;
+    model: TreeModel;
+    branches: THREE.InstancedMesh;
+    leaves: THREE.InstancedMesh;
+    /** The trees drawn by this part, in instance order. */
+    spots: TreeSpot[];
+  }
+  let ez: { parts: Map<string, EzPart>; pick: THREE.InstancedMesh } | null = null;
+  const partKey = (species: Species, tier: string, variant: number, hill = false) => `${species}-${tier}-${variant}${hill ? '-hill' : ''}`;
+  const ezScale = (part: EzPart, t: TreeSpot) => {
+    const crown = (t.look ?? FULL_LOOK).crown;
+    // The small model is drawn at its young size; a distant young tree uses the far (mature-sized) model scaled down.
+    const grown = part.tier === 'small' ? crown / 0.65 : part.tier === 'far' && !t.hill ? crown : 1;
+    return t.scale * treeHeight(part.species, part.tier) * grown;
+  };
+  /** The point the camera looks at: wild trees within `NEAR_RADIUS` of it use the full models, the rest the far one. */
+  let focus: { x: number; z: number } | null = null;
+  let lodFocus: { x: number; z: number } | null = null;
+  const isNear = (t: TreeSpot) => !focus || Math.hypot(t.x - focus.x, t.z - focus.z) < NEAR_RADIUS;
+  const spotsOf = new Map<THREE.Object3D, TreeSpot[]>([
+    [trunks, [...conifers, ...broad]],
+    [cones, conifers],
+    [blobs, broad],
+  ]);
+  /** Colours and shows or hides every leaf mesh for the season: bare oaks in winter, a tint per tree otherwise. */
+  const paintEz = () => {
+    if (!ez) return;
+    const season = lookSeason ?? 'summer';
+    for (const part of ez.parts.values()) {
+      const shown = leafLook(part.species, season, 0, 0).visible;
+      part.leaves.visible = shown;
+      if (!shown || part.spots.length === 0) continue;
+      part.spots.forEach((t, i) => {
+        const look = leafLook(part.species, season, t.tint, Math.round(t.x * 100) * 7 + Math.round(t.z * 100));
+        c.copy(leafTint(part.species, c.set(look.color))).multiplyScalar(0.85 + t.tint * 0.3);
+        part.leaves.setColorAt(i, c);
+      });
+      part.leaves.instanceColor!.needsUpdate = true;
+    }
+  };
+  /** Packs the live trees into their variant's instanced meshes and the stumps into the trunk mesh. */
+  const replaceEz = () => {
+    if (!ez) return;
+    for (const part of ez.parts.values()) part.spots = [];
+    const stumps: TreeSpot[] = [];
+    const picks: [TreeSpot, EzPart][] = [];
+    lodFocus = focus && { ...focus };
+    for (const t of live) {
+      const tier = tierFor(t.stage, t.hill, isNear(t));
+      if (tier === 'none') continue;
+      if (tier === 'stump') {
+        stumps.push(t);
+        continue;
+      }
+      const part = ez.parts.get(partKey(speciesOf(t.conifer), tier, t.variant, t.hill));
+      if (!part) continue;
+      part.spots.push(t);
+      if (!t.hill) picks.push([t, part]);
+    }
+    for (const part of ez.parts.values()) {
+      part.spots.forEach((t, i) => {
+        q.setFromAxisAngle(up, t.rot);
+        m.compose(at.set(t.x, t.y - 0.02, t.z), q, size.setScalar(ezScale(part, t)));
+        part.branches.setMatrixAt(i, m);
+        part.leaves.setMatrixAt(i, m);
+      });
+      for (const mesh of [part.branches, part.leaves]) {
+        mesh.count = part.spots.length;
+        mesh.instanceMatrix.needsUpdate = true;
+        mesh.computeBoundingSphere();
+        spotsOf.set(mesh, part.spots);
+      }
+    }
+    place(trunks, stumps);
+    trunks.count = stumps.length;
+    trunks.instanceMatrix.needsUpdate = true;
+    trunks.computeBoundingSphere();
+    spotsOf.set(trunks, stumps);
+    // The pick volume: a tall cylinder round every standing forest tree, so a click on a gap between leaf cards still hits.
+    picks.forEach(([t, part], i) => {
+      q.setFromAxisAngle(up, t.rot);
+      m.compose(at.set(t.x, t.y - 0.02, t.z), q, size.setScalar(ezScale(part, t)));
+      ez!.pick.setMatrixAt(i, m);
+    });
+    ez.pick.count = picks.length;
+    ez.pick.instanceMatrix.needsUpdate = true;
+    ez.pick.computeBoundingSphere();
+    spotsOf.set(ez.pick, picks.map(([t]) => t));
+    paintEz();
+  };
+  const upgrade = (lib: TreeLibrary) => {
+    if (ez) return;
+    const caps = new Map<string, number>();
+    let near = 0;
+    for (const t of allSpots) {
+      const sp = speciesOf(t.conifer);
+      const tiers = t.hill ? ['far'] : ['small', 'medium', 'far'];
+      for (const tier of tiers) {
+        const key = partKey(sp, tier, t.variant, t.hill);
+        caps.set(key, (caps.get(key) ?? 0) + 1);
+      }
+      if (!t.hill) near++;
+    }
+    const ezGroup = new THREE.Group();
+    const parts = new Map<string, EzPart>();
+    for (const species of ['pine', 'oak'] as const)
+      for (const tier of TREE_TIERS)
+        for (const hill of tier === 'far' ? [false, true] : [false])
+          for (let v = 0; v < VARIANTS; v++) {
+            const cap = caps.get(partKey(species, tier, v, hill)) ?? 0;
+            if (cap === 0) continue;
+            const model = lib[species][tier][v];
+            const branches = new THREE.InstancedMesh(model.branches, model.bark, cap);
+            const leaves = new THREE.InstancedMesh(model.leaves, model.leaf, cap);
+            const suffix = hill ? '-hill' : '';
+            branches.name = `${species}-branches-${tier}-${v}${suffix}`;
+            leaves.name = `${species}-leaves-${tier}-${v}${suffix}`;
+            for (const mesh of [branches, leaves]) {
+              // The hill woods lie outside the village: they need no shadows.
+              mesh.castShadow = !hill;
+              mesh.receiveShadow = true;
+              mesh.count = 0;
+              ezGroup.add(mesh);
+            }
+            parts.set(partKey(species, tier, v, hill), { species, tier, hill, model, branches, leaves, spots: [] });
+          }
+    const pickGeo = new THREE.CylinderGeometry(0.22, 0.28, 1, 6).translate(0, 0.5, 0);
+    // Never drawn (the material is invisible) but still hit by rays.
+    const pick = new THREE.InstancedMesh(pickGeo, new THREE.MeshBasicMaterial({ visible: false }), Math.max(1, near));
+    pick.name = 'tree-pick';
+    pick.count = 0;
+    ezGroup.add(pick);
+    ez = { parts, pick };
+    cones.count = 0;
+    blobs.count = 0;
+    cones.visible = blobs.visible = false;
+    group.add(freeze(ezGroup));
+    replaceEz();
+  };
+
+  /** Tells the forest where the camera looks; trees are redrawn with the right model once the focus has moved a few units. */
+  const setFocus = (x: number, z: number) => {
+    focus = { x, z };
+    if (ez && (!lodFocus || Math.hypot(lodFocus.x - x, lodFocus.z - z) > LOD_STEP)) replaceEz();
+  };
   const recolor = (season: Season) => {
     lookSeason = season;
     winterTrunks = season === 'winter';
+    if (ez) {
+      paintEz();
+      return;
+    }
     const f = FOLIAGE[season];
     conifers.forEach((t, i) => {
       c.set(f.conifer).multiplyScalar(0.8 + t.tint * 0.4);
@@ -182,6 +362,10 @@ export function buildTrees(s: GameState): {
   };
   /** Redraws every instance from the spots' current heights and looks. */
   const replace = () => {
+    if (ez) {
+      replaceEz();
+      return;
+    }
     place(trunks, conifers);
     place(trunks, broad, conifers.length, true);
     place(cones, conifers);
@@ -216,7 +400,10 @@ export function buildTrees(s: GameState): {
       const stage = treeStage(state, n);
       if (stages.get(n.id) === stage) continue;
       stages.set(n.id, stage);
-      for (const t of byNode.get(n.id) ?? []) t.look = treeLook(stage);
+      for (const t of byNode.get(n.id) ?? []) {
+        t.look = treeLook(stage);
+        t.stage = stage;
+      }
       changed = true;
     }
     // A node that is gone (a stump cleared by planting or a path) leaves its spot hidden rather than frozen as a stump.
@@ -224,24 +411,26 @@ export function buildTrees(s: GameState): {
     for (const [id, spotList] of byNode)
       if (!present.has(id) && stages.get(id) !== 'gone') {
         stages.set(id, 'gone');
-        for (const t of spotList) t.look = HIDDEN_LOOK;
+        for (const t of spotList) {
+          t.look = HIDDEN_LOOK;
+          t.stage = 'gone';
+        }
         changed = true;
       }
     if (changed) replace();
   };
   const byNode = new Map<number, TreeSpot[]>();
   for (const t of spots) if (t.nodeId !== undefined) byNode.set(t.nodeId, [...(byNode.get(t.nodeId) ?? []), t]);
-  const spotsOf = new Map<THREE.Object3D, TreeSpot[]>([
-    [trunks, [...conifers, ...broad]],
-    [cones, conifers],
-    [blobs, broad],
-  ]);
   /**
    * Draws only the trees standing where `seen` says the land is explored: the instance lists are packed with the
    * visible trees and the meshes' counts cut to match, so hidden woods cost the GPU nothing.
    */
   const applyFog = (seen: (x: number, z: number) => boolean) => {
-    const live = allSpots.filter((t) => seen(t.x, t.z));
+    live = allSpots.filter((t) => seen(t.x, t.z));
+    if (ez) {
+      replaceEz();
+      return;
+    }
     conifers = live.filter((t) => t.conifer);
     broad = live.filter((t) => !t.conifer);
     trunks.count = live.length;
@@ -256,9 +445,9 @@ export function buildTrees(s: GameState): {
   };
   const treeNodeAt = (hit: THREE.Intersection) => {
     const spot = hit.instanceId === undefined ? undefined : spotsOf.get(hit.object)?.[hit.instanceId];
-    return spot?.look === HIDDEN_LOOK ? undefined : spot?.nodeId;
+    return spot?.stage === 'gone' || spot?.look === HIDDEN_LOOK ? undefined : spot?.nodeId;
   };
-  return { group: freeze(group), recolor, applyFog, reseat, update, treeNodeAt };
+  return { group: freeze(group), recolor, applyFog, reseat, update, treeNodeAt, upgrade, setFocus };
 }
 
 /** Rocks and bushes dotted around the hills and the forest edge. */

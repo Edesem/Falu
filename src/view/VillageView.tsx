@@ -54,7 +54,8 @@ import { pick, type Picked } from './picking';
 import { sheepKey, sheepModel } from './sheep';
 import { SheepDrag } from './sheepDrag';
 import { bushKey, bushLaden, bushModel } from './bushes';
-import { plantedKey, plantedModel } from './plantedTrees';
+import { plantedKey, plantedModel, setPlantedTreeLibrary } from './plantedTrees';
+import { loadTreeLibrary } from './ezTreeLibrary';
 import { outcropKey, outcropModel, stoneKey, stoneModel } from './stones';
 import { animatePerson, disposePerson, figureScale, makePerson, needsRebuild, type Person } from './people';
 
@@ -302,6 +303,17 @@ export function VillageView() {
     const ground = buildGroundMesh(map, groundMat.material);
     const surroundings = buildSurroundings(map);
     const trees = buildTrees(store.state);
+    // The realistic EZ-Tree models are big, so they load after the first frame; the toy trees stand until then.
+    let viewClosed = false;
+    loadTreeLibrary(map.seed ?? 1).then(
+      (lib) => {
+        if (viewClosed) return;
+        trees.upgrade(lib);
+        setPlantedTreeLibrary(lib);
+        refresh();
+      },
+      (err) => console.warn('EZ-Tree models did not load; keeping the simple trees.', err),
+    );
     const pond = buildPond(map);
     const fog = buildFog(map, store.state);
     const smoke = new Smoke();
@@ -1150,6 +1162,7 @@ export function VillageView() {
       // Clamping moves the camera with its target, so the view slides along the edge instead of tilting.
       camera.position.add(controls.target.clone().sub(before));
       controls.update();
+      trees.setFocus(controls.target.x, controls.target.z);
       if (lightNow && shadowSchedule.decide({ now: performance.now() / 1000, dir: lightNow.dir, intensity: sun.intensity, byMoon: lightNow.byMoon, staticKey: shadowKey, dynamic: villagerMeshes.size > 0 || swaying || pond.rocking() })) {
         renderer.shadowMap.needsUpdate = true;
       }
@@ -1162,6 +1175,8 @@ export function VillageView() {
     animate();
 
     return () => {
+      viewClosed = true;
+      setPlantedTreeLibrary(null);
       cancelAnimationFrame(raf);
       unsub();
       unsubGraphics();

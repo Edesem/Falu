@@ -100,3 +100,11 @@ export const LOOKS: Record<Season, SeasonLook> = {
     water: { color: '#9fc3d8', foam: '#ffffff', foamAmount: 0, skyMix: 0.35, ripple: 0, roughness: 0.15, opacity: 0.97 },
   },
 };
+
+/** Tree colours by season: pine needles and oak leaves (`broad`, null when the oak is bare). Shared by the forest and the planted trees. */
+export const FOLIAGE: Record<Season, { conifer: string; broad: string[] | null }> = {
+  spring: { conifer: '#2f5a2c', broad: ['#6fa845', '#7fb84f', '#5e9a3e'] },
+  summer: { conifer: '#2a5228', broad: ['#4f8a35', '#5a9438', '#467d30'] },
+  autumn: { conifer: '#2d4f2a', broad: ['#d18a2e', '#c4552a', '#e0b23a', '#9a6a2a'] },
+  winter: { conifer: '#b9c9c8', broad: null },
+};
