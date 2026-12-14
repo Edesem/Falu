@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from 'react';
+import { useId, useState, useSyncExternalStore } from 'react';
 import { graphics } from '../view/graphics';
 import { useAudio } from './audio';
 import { GRASS_LABEL, GRASS_NEXT, RESOLUTION_LABEL, RESOLUTION_NEXT } from './graphicsLabels';
@@ -66,12 +66,13 @@ function ChoiceGroup<T extends string>({ label, value, options, onChange }: {
   options: { value: T; label: string }[];
   onChange: (v: T) => void;
 }) {
+  const id = useId();
   return (
     <div className="choice-field">
-      <span className="choice-label">{label}</span>
-      <div className="choice-group" role="radiogroup" aria-label={label}>
+      <span id={id} className="choice-label">{label}</span>
+      <div className="choice-group" role="group" aria-labelledby={id}>
         {options.map((o) => (
-          <button key={o.value} type="button" role="radio" aria-checked={o.value === value} onClick={() => onChange(o.value)}>
+          <button key={o.value} type="button" aria-pressed={o.value === value} onClick={() => onChange(o.value)}>
             {o.label}
           </button>
         ))}
