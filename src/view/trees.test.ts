@@ -172,3 +172,26 @@ describe('felling a tree in the forest', () => {
     expect(snapshot()).not.toEqual(before);
   });
 });
+
+describe('tree selection halo source', () => {
+  it('stands where the tree node stands, and is null for an unknown node', () => {
+    const s = createInitialState(1);
+    const node = s.nodes.find((n) => n.kind === 'tree' && n.plantedOn === undefined)!;
+    const { outlineSource } = buildTrees(s);
+    const src = outlineSource(node.id)!;
+    expect(src.position.x).toBeCloseTo(node.x);
+    expect(src.position.z).toBeCloseTo(node.y);
+    expect(outlineSource(-1)).toBeNull();
+  });
+
+  it('keeps the same stand-in while the tree is unchanged, and none once it is felled', () => {
+    const s = createInitialState(1);
+    const node = s.nodes.find((n) => n.kind === 'tree' && n.plantedOn === undefined)!;
+    const { outlineSource, update } = buildTrees(s);
+    const first = outlineSource(node.id);
+    expect(outlineSource(node.id)).toBe(first);
+    s.nodes = s.nodes.filter((n) => n.id !== node.id);
+    update(s);
+    expect(outlineSource(node.id)).toBeNull();
+  });
+});

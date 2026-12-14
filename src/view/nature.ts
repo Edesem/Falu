@@ -80,6 +80,8 @@ export function buildTrees(s: GameState): {
   update: (s: GameState) => void;
   /** The id of the tree node a ray hit on the forest stands for, if any. */
   treeNodeAt: (hit: THREE.Intersection) => number | undefined;
+  /** A stand-in for the tree of a node, placed and sized like it (null if it is gone), for the selection halo to trace. */
+  outlineSource: (nodeId: number) => THREE.Object3D | null;
   /**
    * Swaps the toy cones and blobs for the EZ-Tree models once they are generated. Until then (and in tests) the toy
    * forest stands; fog and season are applied again on the swap.
@@ -449,7 +451,24 @@ export function buildTrees(s: GameState): {
     const spot = hit.instanceId === undefined ? undefined : spotsOf.get(hit.object)?.[hit.instanceId];
     return spot?.stage === 'gone' || spot?.look === HIDDEN_LOOK ? undefined : spot?.nodeId;
   };
-  return { group: freeze(group), recolor, applyFog, reseat, update, treeNodeAt, upgrade, setFocus };
+  const outlines = new Map<number, { key: string; tree: THREE.Group }>();
+  const outlineSource = (nodeId: number) => {
+    const t = allSpots.find((o) => o.nodeId === nodeId);
+    if (!t || t.stage === 'gone') return null;
+    const crown = (t.look ?? FULL_LOOK).crown;
+    // The same stand-in while the tree is unchanged; a new one once it is moved, regrown or cut.
+    const key = [t.stage, t.x, t.y, t.z, t.scale, t.rot, crown, t.conifer].join();
+    const old = outlines.get(nodeId);
+    if (old?.key === key) return old.tree;
+    const tree = new THREE.Group();
+    tree.add(new THREE.Mesh(trunkGeo), new THREE.Mesh(t.conifer ? cones.geometry : blobs.geometry));
+    tree.position.set(t.x, t.y - 0.02, t.z);
+    tree.rotation.y = t.rot;
+    tree.scale.setScalar(t.scale * crown);
+    outlines.set(nodeId, { key, tree });
+    return tree;
+  };
+  return { group: freeze(group), recolor, applyFog, reseat, update, treeNodeAt, outlineSource, upgrade, setFocus };
 }
 
 /** Rocks and bushes dotted around the hills and the forest edge. */
