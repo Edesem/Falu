@@ -89,9 +89,12 @@ export function revealVillage(state: Pick<GameState, 'map' | 'explored' | 'build
   }
   // Rivers and creeks within the same sight of the door are seen too, opened every few units along their course.
   for (const stream of state.map.streams ?? []) {
-    for (let i = 0; i < stream.points.length; i += 8) {
-      const [x, y] = stream.points[i];
+    // Step along by distance (not by index), and take the last point too.
+    let last: [number, number] | undefined;
+    stream.points.forEach(([x, y], i) => {
+      if (last && i < stream.points.length - 1 && Math.hypot(x - last[0], y - last[1]) < F.buildingRadius) return;
+      last = [x, y];
       if (Math.hypot(x - home.x, y - home.y) <= F.waterClayRadius) reveal(state, x, y, F.buildingRadius);
-    }
+    });
   }
 }

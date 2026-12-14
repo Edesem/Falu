@@ -6,7 +6,7 @@ import { isStump } from './nodes';
 import type { GameState } from './state';
 import { isExplored } from './fog';
 import { distanceToRegion } from './world';
-import { nearestOnStream, streamDistance } from './streams';
+import { nearestOnStream, segmentCrossesStream, streamDistance } from './streams';
 
 const P = balance.paths;
 
@@ -79,6 +79,7 @@ export function firstBlockedSample(state: GameState, samples: readonly Pt[]): { 
   let wetLength = 0;
   let wetWidth = 0;
   let wetSine = 1;
+  let wetStart = 0;
   for (let i = 0; i < samples.length; i++) {
     const reason = blockAt(state, samples[i][0], samples[i][1]);
     if (reason) return { index: i, reason };
@@ -97,11 +98,18 @@ export function firstBlockedSample(state: GameState, samples: readonly Pt[]): { 
       if (along > 0) sine = Math.min(sine, Math.abs((samples[i][0] - prev[0]) * (b[1] - a[1]) - (samples[i][1] - prev[1]) * (b[0] - a[0])) / along);
     }
     if (width === 0) {
+      // A stretch that went into the water and came out on the same side is running along the bank, not crossing.
+      if (wetLength > 0) {
+        const from = Math.max(0, wetStart - 1);
+        const crossed = streams.some((s) => samples.slice(from, i + 1).some((p, k, w) => k > 0 && segmentCrossesStream(s, w[k - 1], p)));
+        if (!crossed) return { index: i, reason: 'A path may cross a river or creek, but not run along in the water' };
+      }
       wetLength = 0;
       wetWidth = 0;
       wetSine = 1;
       continue;
     }
+    if (wetLength === 0) wetStart = i;
     wetLength += i ? Math.hypot(samples[i][0] - samples[i - 1][0], samples[i][1] - samples[i - 1][1]) : 0;
     wetWidth = Math.max(wetWidth, width);
     // Slanted crossings run further through the water, down to a slant of `crossingAngle`; shallower than that is running along.

@@ -58,7 +58,14 @@ export function inWater(map: Pick<GameMap, 'regions' | 'streams'>, x: number, y:
  * A point on dry land beside a river, for the `i`th person standing at it: the banks are walked from the stretch nearest `near`,
  * `spacing` apart along the centreline, alternating sides and set `gap` off the water.
  */
-export function riverBankPoint(river: Stream, near: [number, number], i: number, gap: number, spacing: number): [number, number] {
+export function riverBankPoint(
+  river: Stream,
+  near: [number, number],
+  i: number,
+  gap: number,
+  spacing: number,
+  bounds?: { width: number; height: number },
+): [number, number] {
   const pts = river.points;
   let start = 0;
   let best = Infinity;
@@ -77,7 +84,10 @@ export function riverBankPoint(river: Stream, near: [number, number], i: number,
   const ny = (b[0] - a[0]) / len;
   const side = i % 2 === 0 ? 1 : -1;
   const off = river.widths[k] / 2 + gap;
-  return [pts[k][0] + nx * off * side, pts[k][1] + ny * off * side];
+  const at = (sd: number): [number, number] => [pts[k][0] + nx * off * sd, pts[k][1] + ny * off * sd];
+  const onMap = (p: [number, number]) => !bounds || (p[0] >= 0 && p[1] >= 0 && p[0] <= bounds.width && p[1] <= bounds.height);
+  // A bank that falls off the map is taken from the other side.
+  return onMap(at(side)) ? at(side) : at(-side);
 }
 
 const pathStep = (pts: readonly [number, number][]) => (pts.length > 1 ? Math.hypot(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]) : 0);
