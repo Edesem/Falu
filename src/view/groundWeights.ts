@@ -48,7 +48,7 @@ export function createGroundWeights(map: Pick<GameMap, 'width' | 'height'>): Gro
 }
 
 /** How far past a stream's water edge its bank is bare earth, like the lake's shore. */
-const BANK_SOFT = 0.45;
+const BANK_SOFT = balance.map.streams.look.bankSoft;
 
 const bankMemo = new WeakMap<Stream[], Float32Array>();
 

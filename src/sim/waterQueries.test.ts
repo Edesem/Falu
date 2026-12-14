@@ -6,7 +6,8 @@ import { applyCommand } from './commands';
 import { bareWorld } from './testing/testPose';
 import { workplaceOf } from './positions';
 import { distanceToWater, inWater, isOpenGround, riverBankPoint } from './world';
-import { revealVillage } from './fog';
+import { revealVillage, isExplored } from './fog';
+import { obbStreamDistance } from './building';
 import { streamDistance } from './streams';
 import { forestCells } from './terrain';
 
@@ -174,4 +175,34 @@ describe('fog and trees near streams', () => {
       expect(streamDistance(s.map.streams![1], x + 0.5, y + 0.5)).toBeGreaterThan(0.8);
     }
   });
+
+describe('water edge cases', () => {
+  it('keeps a river bank spot on the map', () => {
+    const river = straight('river', [0.5, 0], [0.5, 40], 2);
+    for (let n = 0; n < 6; n++) {
+      const [x, y] = riverBankPoint(river, [0.5, 20], n, 0.3, 4, { width: 100, height: 100 });
+      expect(x).toBeGreaterThanOrEqual(0);
+      expect(y).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  it('lifts the fog over a short creek that passes near the door', () => {
+    const s = bareWorld();
+    s.explored.fill(0);
+    s.buildings.push({ id: 1, kind: 'house', x: 60, y: 60, rot: 0, w: 2, h: 2, progress: 1, required: 1, done: true });
+    // Five points, the first 35 away from the door, the rest within sight: only the first was ever tried.
+    const points: [number, number][] = [[95, 60], [80, 60], [75, 62], [72, 64], [70, 66]];
+    s.map.streams = [{ kind: 'creek', points, widths: points.map(() => 0.5), levels: points.map(() => 0) }];
+    revealVillage(s);
+    expect(isExplored(s, 80, 60)).toBe(true);
+  });
+
+  it('measures distance to a widening river at the box, not at the wider end', () => {
+    const s = bareWorld();
+    s.map.streams = [{ kind: 'river', points: [[40, 0], [40, 10]], widths: [1.2, 1.5], levels: [0, 0] }];
+    // A box beside the narrow end (half-width 0.6), 0.1 clear of that bank.
+    const box = { x: 40 + 0.6 + 0.1 + 0.5, y: 0.5, w: 1, h: 1, rot: 0 };
+    expect(obbStreamDistance(s, box)).toBeGreaterThan(0.08);
+  });
+});
 });

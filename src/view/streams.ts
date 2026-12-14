@@ -8,9 +8,9 @@ import { freeze } from './staticMatrix';
 import { waterMaterial } from './water';
 
 /** How far in from a bank the water is fully opaque, in world units; the foam band sits within it. */
-const EDGE = 0.3;
+const EDGE = balance.map.streams.look.edge;
 /** A hair above the lake's water, so a river's mouth does not flicker against it. */
-const LIFT = 0.024;
+const LIFT = balance.map.streams.look.lift;
 
 /**
  * The water of a river or creek as a flat ribbon along its centreline, each point at its own water level. Three vertices

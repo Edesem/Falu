@@ -54,8 +54,8 @@ function pondEdge(s: GameState, i: number): Point {
       dist,
       at: (n) => {
         // Where the river bends back on itself or meets the lake the bank can be water: take the next spot along instead.
-        let p = riverBankPoint(river, here, n, O.bankGap, balance.map.streams.fisherSpacing);
-        for (let k = 1; k < balance.map.streams.bankRetries && distanceToWater(s.map, p[0], p[1], O.bankGap) < O.bankGap * balance.map.streams.bankClearance; k++) p = riverBankPoint(river, here, n + 2 * k, O.bankGap, balance.map.streams.fisherSpacing);
+        let p = riverBankPoint(river, here, n, O.bankGap, balance.map.streams.fisherSpacing, s.map);
+        for (let k = 1; k < balance.map.streams.bankRetries && distanceToWater(s.map, p[0], p[1], O.bankGap) < O.bankGap * balance.map.streams.bankClearance; k++) p = riverBankPoint(river, here, n + 2 * k, O.bankGap, balance.map.streams.fisherSpacing, s.map);
         return p;
       },
     });

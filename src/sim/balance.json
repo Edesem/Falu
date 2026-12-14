@@ -237,7 +237,8 @@
       "fisherSpread": 10,
       "fisherSpacing": 3,
       "bankClearance": 0.9,
-      "bankRetries": 24
+      "bankRetries": 24,
+      "look": { "edge": 0.3, "lift": 0.024, "bankSoft": 0.45 }
     },
     "clay": {
       "radius": [

@@ -3,6 +3,7 @@ import balance from './balance.json';
 import { buildSpeedFor, effectiveBuildingCost } from './cultures';
 import {
   aabbOfObb,
+  closestOnSegment,
   type Aabb,
   distanceToPolygon,
   obbCircleOverlap,
@@ -121,7 +122,7 @@ function inWater(state: GameState, o: Obb): boolean {
  * The nearest distance between the box and the water's edge of any river or creek (0 if they touch, never negative).
  * Only streams within about the reed beds' reach are searched: further out it returns Infinity, which is all the placement rules need.
  */
-function obbStreamDistance(state: GameState, o: Obb): number {
+export function obbStreamDistance(state: GameState, o: Obb): number {
   const box = aabbOfObb(o);
   let best = Infinity;
   for (const s of state.map.streams ?? []) {
@@ -135,7 +136,22 @@ function obbStreamDistance(state: GameState, o: Obb): number {
       if (Math.max(a[0], c[0]) + half + best < box.minX || Math.min(a[0], c[0]) - half - best > box.maxX) continue;
       if (Math.max(a[1], c[1]) + half + best < box.minY || Math.min(a[1], c[1]) - half - best > box.maxY) continue;
       // A box whose middle lies in the water is in it, however narrow the water.
-      best = Math.min(best, Math.max(0, obbPolylineDistance(o, [a, c]) - half));
+      const gap = obbPolylineDistance(o, [a, c]);
+      if (gap === 0) {
+        best = 0;
+        continue;
+      }
+      // The water's edge is measured at the segment's point nearest the box, where the river is as wide as it is there.
+      let nearest = a;
+      let near = Infinity;
+      for (const q of [a, c, ...obbCorners(o).map((k) => closestOnSegment(k, a, c))]) {
+        const d = obbPointDistance(o, q);
+        if (d < near) [near, nearest] = [d, q];
+      }
+      const len = Math.hypot(c[0] - a[0], c[1] - a[1]);
+      const t = len > 0 ? Math.hypot(nearest[0] - a[0], nearest[1] - a[1]) / len : 0;
+      const here = (s.widths[i] + (s.widths[i + 1] - s.widths[i]) * t) / 2;
+      best = Math.min(best, Math.max(0, gap - here));
     }
   }
   return best;
