@@ -1,6 +1,7 @@
 import balance from './balance.json';
 import { distanceToPolygon, obbOverlap, pointInObb, pointInPolygon, type Obb } from './geom';
-import type { Building, GameMap, Plot, Region } from './map';
+import { streamDistance } from './streams';
+import type { Building, GameMap, Plot, Region, Stream } from './map';
 import type { GameNode } from './nodes';
 import { treesWithin } from './nodeIndex';
 import { distanceToPath } from './paths';
@@ -18,6 +19,68 @@ export function distanceToRegion(map: Pick<GameMap, 'regions'>, kind: Region['ki
   for (const r of map.regions) if (r.kind === kind) best = Math.min(best, distanceToPolygon([x, y], r.points));
   return best;
 }
+
+/**
+ * Signed distance from a point to the nearest water, the lake or any river or creek: negative in the water, positive on dry land,
+ * Infinity if the map has none. Exact up to `limit`; further out it may return any larger value, which lets far points skip the search.
+ */
+export function distanceToWater(map: Pick<GameMap, 'regions' | 'streams'>, x: number, y: number, limit = Infinity): number {
+  let best = Infinity;
+  for (const r of map.regions) {
+    if (r.kind !== 'pond') continue;
+    if (limit < Infinity && polygonFar(r, x, y, limit)) continue;
+    best = Math.min(best, distanceToPolygon([x, y], r.points));
+  }
+  for (const s of map.streams ?? []) best = Math.min(best, streamDistance(s, x, y, Math.min(limit, best)));
+  return best;
+}
+
+/** Whether a point is further than `r` from a polygon region's bounding box (so certainly further than `r` from the region). */
+function polygonFar(r: Region, x: number, y: number, limit: number): boolean {
+  let box = regionBoxes.get(r);
+  if (!box) {
+    const xs = r.points.map((p) => p[0]);
+    const ys = r.points.map((p) => p[1]);
+    box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+    regionBoxes.set(r, box);
+  }
+  return x < box[0] - limit || x > box[2] + limit || y < box[1] - limit || y > box[3] + limit;
+}
+const regionBoxes = new WeakMap<Region, [number, number, number, number]>();
+
+/** Whether a world point is in water: the lake, or a river or creek. */
+export function inWater(map: Pick<GameMap, 'regions' | 'streams'>, x: number, y: number): boolean {
+  for (const r of map.regions) if (r.kind === 'pond' && !polygonFar(r, x, y, 0) && pointInPolygon([x, y], r.points)) return true;
+  return (map.streams ?? []).some((s) => streamDistance(s, x, y, 0) < 0);
+}
+
+/**
+ * A point on dry land beside a river, for the `i`th person standing at it: the banks are walked from the stretch nearest `near`,
+ * `spacing` apart along the centreline, alternating sides and set `gap` off the water.
+ */
+export function riverBankPoint(river: Stream, near: [number, number], i: number, gap: number, spacing: number): [number, number] {
+  const pts = river.points;
+  let start = 0;
+  let best = Infinity;
+  pts.forEach((p, k) => {
+    const d = Math.hypot(p[0] - near[0], p[1] - near[1]);
+    if (d < best) [best, start] = [d, k];
+  });
+  const stepIdx = Math.max(1, Math.round(spacing / (pathStep(pts) || 0.5)));
+  const pair = Math.floor(i / 2);
+  const dir = pair % 2 === 0 ? 1 : -1;
+  const k = Math.max(0, Math.min(pts.length - 1, start + dir * Math.ceil(pair / 2) * stepIdx));
+  const a = pts[Math.max(0, k - 1)];
+  const b = pts[Math.min(pts.length - 1, k + 1)];
+  const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+  const nx = -(b[1] - a[1]) / len;
+  const ny = (b[0] - a[0]) / len;
+  const side = i % 2 === 0 ? 1 : -1;
+  const off = river.widths[k] / 2 + gap;
+  return [pts[k][0] + nx * off * side, pts[k][1] + ny * off * side];
+}
+
+const pathStep = (pts: readonly [number, number][]) => (pts.length > 1 ? Math.hypot(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]) : 0);
 
 /**
  * A point on dry land just outside a region's vertex `i` (wrapping around), pushed away from the region's centre
@@ -65,13 +128,13 @@ export function obstaclesOverlapping(world: Pick<World, 'plots' | 'buildings'>, 
 }
 
 /**
- * Whether a world point is open meadow: on the map, and not in the lake or the clay pit, on a path, in a plot or a
+ * Whether a world point is open meadow: on the map, and not in the lake, a river or creek, or the clay pit, on a path, in a plot or a
  * building's footprint, or under a tree (only those `treeCounts` accepts, when given). Stones and bushes are found with the node queries, not here.
  */
 export function isOpenGround(world: World, x: number, y: number, treeCounts?: (n: GameNode) => boolean): boolean {
   const { map } = world;
   if (x < 0 || y < 0 || x > map.width || y > map.height) return false;
-  if (inRegion(map, 'pond', x, y) || inRegion(map, 'clay', x, y)) return false;
+  if (inWater(map, x, y) || inRegion(map, 'clay', x, y)) return false;
   if (world.plots.some((p) => pointInObb([x, y], p)) || world.buildings.some((b) => pointInObb([x, y], b))) return false;
   if (map.paths.some((p) => distanceToPath(p, x, y, p.width / 2) <= p.width / 2)) return false;
   return treesNear(world, x, y, TREE_CLEARANCE, treeCounts).length === 0;

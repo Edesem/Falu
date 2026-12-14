@@ -120,16 +120,23 @@ describe('the hills around the map', () => {
   });
 });
 
+/** The first `n` seeds whose map has a lake (some maps have only rivers and creeks). */
+function lakeSeeds(n: number): number[] {
+  const seeds: number[] = [];
+  for (let seed = 1; seeds.length < n; seed++) if (createInitialState(seed).map.regions.some((r) => r.kind === 'pond')) seeds.push(seed);
+  return seeds;
+}
+
 describe('the lake', () => {
   it('has a water mesh with vertices for every seed', () => {
-    for (let seed = 1; seed <= 20; seed++) {
+    for (const seed of lakeSeeds(20)) {
       const water = buildPond(createInitialState(seed).map).group.getObjectByName('water') as THREE.Mesh;
       expect(water.geometry.getAttribute('position').count).toBeGreaterThan(0);
     }
   }, 60_000);
 
   it('lies at the water level over the map’s lake polygon', () => {
-    for (const seed of [1, 2, 3]) {
+    for (const seed of lakeSeeds(3)) {
       const s = createInitialState(seed);
       const pond = buildPond(s.map);
       pond.group.updateMatrixWorld(true);
@@ -149,7 +156,7 @@ describe('the lake', () => {
   });
 
   it('puts the jetty on dry land beside the lake vertex nearest the village', () => {
-    for (let seed = 1; seed <= 20; seed++) {
+    for (const seed of lakeSeeds(20)) {
       const s = createInitialState(seed);
       const pond = buildPond(s.map);
       pond.group.updateMatrixWorld(true);
@@ -177,7 +184,7 @@ describe('buildings on rolling land', () => {
 
 describe('the lake', () => {
   it('is drawn with the water material and follows the sky', () => {
-    const pond = buildPond(createInitialState(1).map);
+    const pond = buildPond(createInitialState(lakeSeeds(1)[0]).map);
     const water = pond.group.getObjectByName('water') as THREE.Mesh;
     const shader = compile(water.material as THREE.Material);
     expect(shader.fragmentShader).toContain('faluWaves(');
@@ -188,7 +195,7 @@ describe('the lake', () => {
 
 describe('the lake\'s jetty, boat and lily pads', () => {
   it('receive shadows on every part with a sunlit rim, so the rim stays out of shade', () => {
-    const pond = buildPond(createInitialState(1).map);
+    const pond = buildPond(createInitialState(lakeSeeds(1)[0]).map);
     pond.group.traverse((o) => {
       const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
       if (m?.defines && 'FALU_RIM' in m.defines) expect(o.receiveShadow, o.type).toBe(true);
@@ -198,7 +205,7 @@ describe('the lake\'s jetty, boat and lily pads', () => {
 
 describe('the lake surface', () => {
   it('is in the occlusion\'s depth, so its pixels find their own flat surface there and not the lakebed', () => {
-    const water = buildPond(createInitialState(1).map).group.getObjectByName('water')!;
+    const water = buildPond(createInitialState(lakeSeeds(1)[0]).map).group.getObjectByName('water')!;
     expect(water.layers.isEnabled(0)).toBe(true);
   });
 });

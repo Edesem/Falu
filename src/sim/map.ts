@@ -10,6 +10,18 @@ export interface Region {
   points: [number, number][];
 }
 
+/**
+ * A river or creek: a meandering centreline sampled about every half unit (rounded to 1e-3), with the stream's width and
+ * water surface height at every point. Levels never rise from the source to the mouth. A stream ends at the map's edge, in the lake,
+ * or in another stream. Older saves have none.
+ */
+export interface Stream {
+  kind: 'river' | 'creek';
+  points: [number, number][];
+  widths: number[];
+  levels: number[];
+}
+
 /** A street: a curve through control points (world units, rounded to 1e-3). The sampled polyline is derived, see `paths.ts`. */
 export interface Path {
   id: number;
@@ -35,14 +47,16 @@ export interface GameMap {
   height: number;
   /** The village's streets. */
   paths: Path[];
-  /** The lake and the clay pit as polygons. */
+  /** The lake (maps may have none) and the clay pit as polygons. */
   regions: Region[];
   /** Levelled building sites, which `terrainHeight` pulls the ground toward. */
   pads: Pad[];
   /** The height lattice, row by row ((width + 1) × (height + 1) values one unit apart), interpolated between its vertices; maps from older saves have none and are flat. */
   heights?: number[];
-  /** The lake's water level: its shore sits at this height. */
+  /** The lake's water level: its shore sits at this height. Absent when the map has no lake. */
   waterLevel?: number;
+  /** The rivers and creeks. Absent on maps from older saves, and on maps that have none. */
+  streams?: Stream[];
   /** The share of the map that carries trees, from a bare plain to thick woods; the trees themselves are nodes (see `forestCells`). */
   forestCover?: number;
   /** How high the hills around the map climb (1 is average). */
@@ -134,6 +148,6 @@ export function generateMap(
   size: { width: number; height: number } = balance.map,
 ): GameMap {
   const { width, height } = size;
-  const { regions, heights, waterLevel, forestCover, hills } = generateTerrain(seed, width, height, clearing, style);
-  return { width, height, paths: [], regions, pads: [], heights, waterLevel, forestCover, hills, seed, clearing: { ...clearing } };
+  const { regions, streams, heights, waterLevel, forestCover, hills } = generateTerrain(seed, width, height, clearing, style);
+  return { width, height, paths: [], regions, streams, pads: [], heights, waterLevel, forestCover, hills, seed, clearing: { ...clearing } };
 }
