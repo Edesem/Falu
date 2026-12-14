@@ -553,6 +553,36 @@ describe('grass level of detail', () => {
     expect((g.children as THREE.Mesh[]).map((m) => m.visible)).toEqual(before);
   });
 
+  it('draws only the blades of a chunk its distance can keep: fewer the farther it is, never one that would be seen missing', () => {
+    const s = createInitialState(1, 'x');
+    const g = buildGrass(s, 'summer');
+    const px = 900;
+    const counts = (cam: THREE.Vector3) => {
+      updateGrassLod(g, cam, px);
+      return new Map((g.children as THREE.Mesh[]).filter((m) => m.visible).map((m) => [m.name.replace(/-(near|far)$/, ''), { name: m.name, count: (m.geometry as THREE.InstancedBufferGeometry).instanceCount }]));
+    };
+    const here = counts(new THREE.Vector3(s.map.width / 2, 14, s.map.height / 2));
+    const there = counts(new THREE.Vector3(s.map.width / 2, 40, s.map.height / 2));
+    let fewer = 0;
+    for (const [name, now] of there) {
+      const m = (g.children as THREE.Mesh[]).find((c) => c.name === now.name)!;
+      const a = now.count;
+      const b = here.get(name);
+      if (!b) continue;
+      const before = b.count;
+      expect(a).toBeLessThanOrEqual(before);
+      if (a < before && m.name.endsWith('far') && b.name.endsWith('far')) fewer++;
+      // Every blade left out is one the threshold removes at the chunk's nearest distance.
+      const info = m.userData.grass as ChunkInfo & { minX: number; maxX: number; minY: number; maxY: number; minZ: number; maxZ: number };
+      const cam = new THREE.Vector3(s.map.width / 2, 40, s.map.height / 2);
+      const d = Math.hypot(Math.max(info.minX - cam.x, 0, cam.x - info.maxX), Math.max(info.minY - cam.y, 0, cam.y - info.maxY), Math.max(info.minZ - cam.z, 0, cam.z - info.maxZ));
+      const keep = grassKeepFraction(px / Math.max(d - 0.3, 0.5));
+      const e = extras(m);
+      for (let i = a; i < Math.min(e.count, a + 5); i++) expect(e.getX(i)).toBeGreaterThanOrEqual(keep - 1 / 256 - 1e-9);
+    }
+    expect(fewer).toBeGreaterThan(0);
+  });
+
   it('shows no blade fully hidden at the camera\'s farthest distance: every chunk within the limit is drawn', () => {
     const s = createInitialState(1, 'x');
     const g = buildGrass(s, 'summer');

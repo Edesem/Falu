@@ -568,6 +568,8 @@ interface ChunkInfo {
   maxZ: number;
   /** Shared by the chunk's near and far meshes: whether the chunk is on its far blades (see `chunkIsFar`). */
   state: { far: boolean };
+  /** How many blades have a thinning number in a bucket below each index: `cum[b]` is the prefix that holds every blade under bucket `b`. */
+  cum: Uint32Array;
 }
 
 function chunkGrid(s: GameState): { cols: number; rows: number } {
@@ -640,6 +642,8 @@ interface Scattered {
   inst2: Float32Array;
   /** How many of the blades (the first ones) a far chunk draws: those the per-blade threshold can still keep once the chunk is far. */
   farCount: number;
+  /** Cumulative blade counts by thinning bucket (BUCKETS + 1 entries). */
+  cum: Uint32Array;
 }
 
 /**
@@ -768,8 +772,9 @@ function scatterChunk(s: GameState, season: Season, mult: number, cx: number, cy
   // The counting sort: blades in ascending order of their thinning number.
   const start = new Int32Array(BUCKETS);
   for (let b = 1; b < BUCKETS; b++) start[b] = start[b - 1] + bucketCount[b - 1];
-  const cutBucket = Math.ceil(FAR_CUT * BUCKETS);
-  const farCount = cutBucket >= BUCKETS ? n : start[cutBucket];
+  const cum = new Uint32Array(BUCKETS + 1);
+  for (let b = 0; b < BUCKETS; b++) cum[b + 1] = cum[b] + bucketCount[b];
+  const farCount = cum[Math.min(BUCKETS, Math.ceil(FAR_CUT * BUCKETS))];
   const inst = new Float32Array(n * 4);
   const inst2 = new Float32Array(n * 4);
   for (let r = 0; r < n; r++) {
@@ -784,12 +789,12 @@ function scatterChunk(s: GameState, season: Season, mult: number, cx: number, cy
     inst2[at * 4 + 2] = rec[o + 6];
     inst2[at * 4 + 3] = rec[o + 7];
   }
-  return { inst, inst2, farCount };
+  return { inst, inst2, farCount, cum };
 }
 
 /** The near and far meshes of one chunk, sharing their instance buffers. Empty for a chunk with no grass. */
 function buildChunk(s: GameState, season: Season, mult: number, cx: number, cy: number, obstacles: Obstacles | undefined): THREE.Mesh[] {
-  const { inst: data, inst2, farCount } = scatterChunk(s, season, mult, cx, cy, obstacles);
+  const { inst: data, inst2, farCount, cum } = scatterChunk(s, season, mult, cx, cy, obstacles);
   const count = data.length / 4;
   if (!count) return [];
   const size = G.chunk;
@@ -830,7 +835,7 @@ function buildChunk(s: GameState, season: Season, mult: number, cx: number, cy: 
     mesh.receiveShadow = true;
     mesh.raycast = () => {};
     mesh.userData.ownGeometry = true;
-    mesh.userData.grass = { kind, cx, cy, count, minX, maxX: minX + size, minY, maxY, minZ, maxZ: minZ + size, state } satisfies ChunkInfo;
+    mesh.userData.grass = { kind, cx, cy, count, minX, maxX: minX + size, minY, maxY, minZ, maxZ: minZ + size, state, cum } satisfies ChunkInfo;
     meshes.push(mesh);
   }
   return meshes;
@@ -925,5 +930,10 @@ export function updateGrassLod(group: THREE.Group, camera: THREE.Vector3, pxPerU
     const dMin = Math.sqrt(dx * dx + dy * dy + dz * dz);
     c.state.far = chunkIsFar(c.state.far, dMin, switchAt);
     m.visible = dMin < GRASS_FAR && (c.kind === 'far') === c.state.far;
+    if (!m.visible) continue;
+    // Draw only the blades the threshold can keep at the chunk's nearest point (the buffer is sorted by it): the rest
+    // would be shrunk to nothing in the shader, so they cost nothing to leave out and the picture is the same.
+    const keep = grassKeepFraction(pxPerUnit / Math.max(dMin - 0.3, 0.5));
+    (m as THREE.Mesh<THREE.InstancedBufferGeometry>).geometry.instanceCount = c.cum[Math.min(BUCKETS, Math.ceil(keep * BUCKETS))];
   }
 }
