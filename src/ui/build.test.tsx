@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, fireEvent, cleanup, act, within } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, act, within, waitFor } from '@testing-library/react';
 import { useEffect, useState } from 'react';
 /** These tests place buildings anywhere on the map, so the fog is lifted. */
 import { createOpenFullVillage as createFullVillage } from '../sim/testing/openMap';
@@ -14,9 +14,12 @@ import { addBuilding, markPlot } from '../sim/building';
 import { useKeyboardControls } from './useKeyboardControls';
 import { removeAt } from '../view/removeTarget';
 import * as building from '../sim/building';
-import { buildingPreview } from '../view/buildingPreview';
+import { cachedBuildingPreview, requestBuildingPreview } from '../view/buildingPreview';
 
-vi.mock('../view/buildingPreview', () => ({ buildingPreview: vi.fn(() => null) }));
+vi.mock('../view/buildingPreview', () => ({
+  cachedBuildingPreview: vi.fn((): string | null | undefined => undefined),
+  requestBuildingPreview: vi.fn(async (): Promise<string | null> => null),
+}));
 vi.mock('../sim/building', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../sim/building')>();
   return { ...actual, hasSpots: vi.fn(actual.hasSpots) };
@@ -24,7 +27,8 @@ vi.mock('../sim/building', async (importOriginal) => {
 
 afterEach(() => {
   cleanup();
-  vi.mocked(buildingPreview).mockReturnValue(null);
+  vi.mocked(cachedBuildingPreview).mockReturnValue(undefined);
+  vi.mocked(requestBuildingPreview).mockResolvedValue(null);
 });
 
 function ToolProbe() {
@@ -65,11 +69,16 @@ describe('BuildMenu', () => {
     expect(screen.queryByTestId('build-house')).toBeNull();
   });
 
-  it('shows a picture of each building when one can be drawn', () => {
-    vi.mocked(buildingPreview).mockReturnValue('data:image/png;base64,AAAA');
+  it('shows the icon at first, then the picture once it is drawn, outside the render', async () => {
+    vi.mocked(requestBuildingPreview).mockResolvedValue('data:image/png;base64,AAAA');
     renderWith(<BuildMenu />);
     openTab('Jobs');
-    const img = within(screen.getByTestId('build-field')).getByTestId('thumb-field') as HTMLImageElement;
+    expect(within(screen.getByTestId('build-field')).getByTestId('thumb-field').tagName).toBe('SPAN');
+    const img = (await waitFor(() => {
+      const el = within(screen.getByTestId('build-field')).getByTestId('thumb-field');
+      expect(el.tagName).toBe('IMG');
+      return el;
+    })) as HTMLImageElement;
     expect(img.tagName).toBe('IMG');
     expect(img.getAttribute('src')).toBe('data:image/png;base64,AAAA');
   });
