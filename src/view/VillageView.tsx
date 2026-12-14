@@ -662,8 +662,9 @@ export function VillageView() {
       post?.setSize(w, h, renderer.getPixelRatio());
       camera.aspect = w / Math.max(1, h);
       camera.updateProjectionMatrix();
-      // The grass thins and sizes its blades by how big they look in the drawing buffer, whatever the window and render scale.
-      setGrassViewHeight(h * renderer.getPixelRatio());
+      // The grass thins and sizes its blades by how big they look at full resolution (the screen's pixels), not in the adaptive
+      // render scale's smaller buffer: a lower render scale must not thin the meadow, or the cheaper frame would raise the scale again.
+      setGrassViewHeight(h * deviceRatio);
     }
     /** Picks up a new screen pixel density (window moved to another monitor), then resizes. */
     function checkDeviceRatio() {

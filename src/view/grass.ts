@@ -132,6 +132,10 @@ export function bladeHeight(season: Season, b: BladeLook, kind: BladeKind = 'gra
   return base;
 }
 
+/** The smallest drawing buffer (pixels tall) the grass pads its bounds for, and the camera's `projectionMatrix[1][1]` (1 / tan(fov / 2) for the 42 degree view). */
+const MIN_VIEW_HEIGHT = 300;
+const MAX_PROJECTION = 1 / Math.tan((21 * Math.PI) / 180);
+
 /**
  * How far a blade of a season can reach from its root: straight up (the tallest seed head or flower stem) and sideways
  * (the lean, the gust sway, the wind wave, the clump's spread and the width). The chunks' boxes and spheres are padded by it.
@@ -139,7 +143,11 @@ export function bladeHeight(season: Season, b: BladeLook, kind: BladeKind = 'gra
 export function grassReach(season: Season): { up: number; out: number } {
   const s = G.seasons[season];
   const top = Math.max(s.tall[1], s.pasture[1], s.tall[1] * G.seedHead.height[1], s.pasture[1] * G.flower.height[1]);
-  const widest = 0.1;
+  // The widest a blade can be each side of its root: a head 3.6 times the grass profile on a stalk widened by the thinning, or
+  // the minimum pixel width on the smallest drawing buffer (MIN_VIEW_HEIGHT) at the farthest distance.
+  const thinned = top / (2 * G.width.aspect) / G.keep.min;
+  const pxAtFar = (MIN_VIEW_HEIGHT * 0.5 * MAX_PROJECTION) / GRASS_FAR;
+  const widest = Math.max(3.6 * thinned, G.pixel.minWidth / (2 * pxAtFar));
   return { up: top, out: top * (G.look.lean * 1.3 + GRASS_SWAY * 1.1 + G.wave.strength) + G.clump.radius + widest };
 }
 
@@ -184,7 +192,7 @@ export function clampBladeWidth(half: number, px: number): { half: number; widen
   return { half: wanted, widened: 1 - (half * 2 * px) / G.pixel.minWidth };
 }
 
-/** Pixels one unit spans at distance 1: the drawing buffer's height times the camera's projection. The same wherever the window and pixel ratio are. */
+/** Pixels one unit spans at distance 1: the screen's height in device pixels times the camera's projection. */
 export function grassPixelsPerUnit(viewHeightPx: number, camera: THREE.Camera): number {
   return viewHeightPx * 0.5 * camera.projectionMatrix.elements[5];
 }
@@ -238,7 +246,7 @@ const common = {
   faluGrassSeed: { value: new THREE.Color(...(G.seedHead.pale as [number, number, number])) },
   faluGrassDryMix: { value: G.look.dryMix },
   faluGrassTipMix: { value: G.ground.tipMix },
-  /** The drawing buffer's height in pixels. */
+  /** The screen's height in device pixels (full resolution). */
   faluGrassView: { value: 1080 },
 };
 
@@ -248,14 +256,14 @@ function unit2(v: readonly number[]): [number, number] {
 }
 
 /**
- * Tells the grass how tall the drawing buffer is in pixels (call it on resize and when the pixel ratio changes), so the
- * level of detail follows the size blades have on screen, not the window or the render scale.
+ * Tells the grass how tall the screen is in device pixels at full resolution (call it on resize and when the device pixel ratio
+ * changes), so the level of detail follows the size blades have on screen and not the adaptive render scale.
  */
 export function setGrassViewHeight(px: number): void {
   common.faluGrassView.value = Math.max(1, px);
 }
 
-/** The drawing buffer's height the grass is working with. */
+/** The screen height the grass is working with. */
 export function grassViewHeight(): number {
   return common.faluGrassView.value;
 }
@@ -374,7 +382,7 @@ float faluBare = max(max(faluW1.r, faluW1.b), max(faluW1.a, faluW2.a));
 float faluMask = mix(1.0, (1.0 - smoothstep(faluGrassMask.x, faluGrassMask.y, faluBare)) * (1.0 - smoothstep(faluGrassMask.z, faluGrassMask.w, faluW1.g)), faluIn);
 faluMask *= smoothstep(faluGrassMask2.x, faluGrassMask2.y, texture2D(faluGrassFog, faluUv).r);
 
-// How big a ground unit looks at the root, in pixels (the same for any window or render scale). Blades are thinned by a
+// How big a ground unit looks at the root, in pixels at full screen resolution (the same for any adaptive render scale). Blades are thinned by a
 // stable number of their own, so the same ones come and go; those that stay widen to keep the cover; and a leaving blade
 // shrinks a little first. The same maths as grassKeepFraction in grass.ts.
 vec3 faluToCam = cameraPosition - faluRoot;

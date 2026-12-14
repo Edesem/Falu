@@ -681,14 +681,15 @@ describe('what makes the grass need redoing: plots and distant changes', () => {
 });
 
 describe('building the grass', () => {
-  it('takes far less than the old per-tuft loop on the starting map', () => {
+  it('takes far less than the old per-tuft loop on the starting map: well under a microsecond a blade', () => {
     const s = createInitialState(1, 'x');
     buildGrass(s, 'summer');
     const t = performance.now();
-    buildGrass(s, 'summer');
-    // About 170 ms on a normal machine for the dense meadow (about 2.3 times the blades of the first instanced grass, which took about
-    // 30 ms and was bound at 150 ms); the old per-tuft loop took ~250 ms for a fraction of them. Loose so a loaded machine does not flake.
-    expect(performance.now() - t).toBeLessThan(400);
+    const g = buildGrass(s, 'summer');
+    const ms = performance.now() - t;
+    // About 0.16 microseconds a blade on a normal machine (the dense meadow takes ~190 ms); the old per-tuft loop took ~250 ms for a
+    // fraction of the blades. Per blade, so a density change does not need a new bound; loose so a loaded machine does not flake.
+    expect(ms / total(g)).toBeLessThan(0.0004);
   });
 
   it('is the same grass every time for a game', () => {
@@ -757,9 +758,38 @@ describe('grass clumps', () => {
     expect(median).toBeLessThanOrEqual(hi);
   });
 
-  it('lean every blade outward from its clump centre: the rotation faces the centre line', () => {
-    expect(G.clump.radius).toBeGreaterThan(0.03);
-    expect(G.clump.radius).toBeLessThan(0.4);
+  it('lean every blade outward from its clump centre: its facing direction points away from the clump\'s middle', () => {
+    let tested = 0;
+    let outward = 0;
+    for (const m of meshes(g).slice(10, 40)) {
+      const a = instances(m);
+      const e = extras(m);
+      const byClump = new Map<number, number[]>();
+      for (let i = 0; i < a.count; i++) {
+        const id = e.getW(i);
+        if (!byClump.has(id)) byClump.set(id, []);
+        byClump.get(id)!.push(i);
+      }
+      for (const members of byClump.values()) {
+        if (members.length < 6) continue;
+        const cx = members.reduce((t, i) => t + a.getX(i), 0) / members.length;
+        const cz = members.reduce((t, i) => t + a.getZ(i), 0) / members.length;
+        for (const i of members) {
+          const dx = a.getX(i) - cx;
+          const dz = a.getZ(i) - cz;
+          const d = Math.hypot(dx, dz);
+          // Blades near the middle have no clear outward direction (and the middle is only estimated).
+          if (d < 0.7 * G.clump.radius) continue;
+          const rot = unpackBlade(a.getW(i)).rotation;
+          // The blade leans along its facing direction, perpendicular to its width axis (cos rot, sin rot).
+          const facing = [-Math.sin(rot), Math.cos(rot)];
+          tested++;
+          if ((facing[0] * dx + facing[1] * dz) / d > 0.5) outward++;
+        }
+      }
+    }
+    expect(tested).toBeGreaterThan(100);
+    expect(outward / tested).toBeGreaterThan(0.85);
   });
 });
 
@@ -866,6 +896,18 @@ describe('grass shader look', () => {
 });
 
 describe('what a blade reaches', () => {
+  it('pads the sides for the widest blade: a thick seed head widened by the thinning, and the minimum pixel width on a small buffer far away', () => {
+    const r = grassReach('summer');
+    const top = G.seasons.summer.tall[1] * G.seedHead.height[1];
+    const tilt = top * (G.look.lean * 1.3 + GRASS_SWAY * 1.1 + G.wave.strength);
+    const head = 3.6 * (top / (2 * G.width.aspect) / G.keep.min);
+    // A 300 px tall buffer at the farthest distance: units per pixel there, and the half width the clamp gives.
+    const px = (300 * 0.5 * (1 / Math.tan((21 * Math.PI) / 180))) / GRASS_FAR;
+    const clamp = G.pixel.minWidth / (2 * px);
+    expect(r.out - tilt - G.clump.radius).toBeGreaterThanOrEqual(head - 1e-9);
+    expect(r.out - tilt - G.clump.radius).toBeGreaterThanOrEqual(clamp - 1e-9);
+  });
+
   it('is the full height and the lean, sway and wave that can push it sideways', () => {
     const r = grassReach('summer');
     const top = Math.max(G.seasons.summer.tall[1] * G.seedHead.height[1], G.seasons.summer.pasture[1] * G.flower.height[1]);
