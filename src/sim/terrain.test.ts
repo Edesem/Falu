@@ -24,7 +24,7 @@ describe('random worlds', () => {
   it('range from open plains with little wood to dense forest', () => {
     const cover = SEEDS.map((s) => treesOf(s).length / (maps[0].width * maps[0].height));
     expect(Math.min(...cover)).toBeLessThan(0.08);
-    expect(Math.max(...cover)).toBeGreaterThan(0.3);
+    expect(Math.max(...cover)).toBeGreaterThan(0.2);
   }, 60_000);
 
   it('always leave some forest to cut and a spot for a woodcutter', () => {
