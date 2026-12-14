@@ -480,6 +480,7 @@ export function VillageView() {
       if (groundChanged) {
         groundMat.weightTextures.w1.needsUpdate = true;
         groundMat.weightTextures.w2.needsUpdate = true;
+        groundMat.weightTextures.w3.needsUpdate = true;
         // A new building may have levelled its site: the ground and everything standing on it follow.
         updateGroundHeights(ground, s.map);
         trees.reseat(s.map);
