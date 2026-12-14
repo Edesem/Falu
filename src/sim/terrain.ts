@@ -285,7 +285,7 @@ export function hillHeightAt(hills: Hill[], x: number, y: number): number {
  * The distinct hills of a map, from its seed alone (a random stream of its own, so the forest and outer hills are unchanged; the lake prefers low ground, so it may sit elsewhere).
  * Each keeps clear of the village clearing and its blend; their height is tied to their size so the flanks stay climbable.
  */
-export function generateHills(seed: number, W: number, H: number, clearing: Rect = M.clearing, countScale = 1): Hill[] {
+export function generateHills(seed: number, W: number, H: number, clearing: Rect = M.clearing, countScale = 1, heightScale = 1): Hill[] {
   const G = M.hills;
   const rng = createRng(seed ^ 0x8111);
   const want = Math.round(within(G.count, rng()) * countScale);
@@ -301,7 +301,7 @@ export function generateHills(seed: number, W: number, H: number, clearing: Rect
       rx: round3(r * Math.sqrt(stretch)),
       ry: round3(r / Math.sqrt(stretch)),
       rot: round3(rng() * Math.PI),
-      height: round3(r * within(G.heightRatio, rng())),
+      height: round3(r * within(G.heightRatio, rng()) * heightScale),
       noise: Math.floor(rng() * 0x7fffffff),
     };
     const reach = Math.max(hill.rx, hill.ry) / MIN_WOBBLE;
@@ -321,7 +321,9 @@ export interface TerrainStyle {
   hillCount?: number;
   /** The slice of the rolling-ground range to roll in, as fractions of it (0..1). */
   riseRange?: [number, number];
-  /** The slice of the forest-cover range to roll in, as fractions of it (0..1). */
+  /** Multiplies how tall the distinct hills stand. */
+  hillHeight?: number;
+  /** The slice of the forest-cover range to roll in, as fractions of it. Above 1 goes past the usual ceiling, for extreme woods. */
   coverRange?: [number, number];
 }
 
@@ -355,7 +357,7 @@ export function generateTerrain(seed: number, W: number, H: number, clearing: Re
       heights.push(round3(lerp(clearingLevel, raw, t)));
     }
   // Distinct hills on top of the rolling ground, kept off the village clearing's level floor.
-  const hills = generateHills(seed, W, H, C, (style.hillCount ?? 1) * ((W * H) / (M.width * M.height)));
+  const hills = generateHills(seed, W, H, C, (style.hillCount ?? 1) * ((W * H) / (M.width * M.height)), style.hillHeight ?? 1);
   const hillField: number[] = [];
   for (let y = 0; y <= H; y++)
     for (let x = 0; x <= W; x++) hillField.push(hillHeightAt(hills, x, y) * smoothstep(clearingDistance(C, x, y) / M.hills.clearingGap));

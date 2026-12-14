@@ -3,7 +3,7 @@ import { REGIONS } from './newGame';
 import { createInitialState } from './state';
 import { GameStore } from './store';
 
-const relief = (seed: number, terrain: 'flat' | 'hilly') => {
+const relief = (seed: number, terrain: 'flat' | 'rolling' | 'hilly') => {
   const m = createInitialState(seed, 'T', 'bare', { terrain }).map;
   const hs = m.heights!;
   return { range: Math.max(...hs) - Math.min(...hs) };
@@ -36,6 +36,22 @@ describe('new game options', () => {
       const flat = relief(seed, 'flat');
       const hilly = relief(seed, 'hilly');
       expect(flat.range).toBeLessThan(hilly.range);
+    }
+  });
+
+  it('very hilly land is extreme: far higher than rolling land, with tall hills', () => {
+    for (const seed of [1, 2, 3, 4]) {
+      const rolling = relief(seed, 'rolling');
+      const hilly = relief(seed, 'hilly');
+      expect(hilly.range).toBeGreaterThan(rolling.range * 2);
+      expect(hilly.range).toBeGreaterThan(9);
+    }
+  });
+
+  it('thick woods are extremely thick: at least half the map is forest', () => {
+    for (const seed of [1, 2, 3, 4]) {
+      const thick = createInitialState(seed, 'T', 'bare', { woods: 'thick' }).map.forestCover!;
+      expect(thick).toBeGreaterThanOrEqual(0.5);
     }
   });
 
