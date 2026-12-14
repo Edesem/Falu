@@ -344,7 +344,7 @@ describe('grass density', () => {
       .sort((a, b) => a - b);
     // Inside the map, even a thin chunk (cut by buildings and trees) has about a hundred blades per square unit.
     expect(inside.length).toBeGreaterThan(30);
-    expect(inside[Math.floor(inside.length * 0.1)]).toBeGreaterThanOrEqual(90);
+    expect(inside[Math.floor(inside.length * 0.1)]).toBeGreaterThanOrEqual(0.8 * G.density.base * G.seasons.summer.density);
     const cam = new THREE.PerspectiveCamera(42, 16 / 9, 0.1, 400);
     const ppu = grassPixelsPerUnit(720, cam);
     expect(grassKeepFraction(ppu / 19)).toBeGreaterThanOrEqual(0.95);
@@ -438,6 +438,20 @@ describe('grass heights', () => {
       expect(g.pasture[1], season).toBeGreaterThanOrEqual(g.tall[0] * 0.9);
       expect(g.pasture[0], season).toBeGreaterThanOrEqual(g.tall[0] * 0.55);
     }
+  });
+
+  it('has a ceiling no season\'s tallest blade, seed stalk or flower can pass, from the numbers alone', () => {
+    for (const season of ['spring', 'summer', 'autumn', 'winter'] as const) {
+      const g = G.seasons[season];
+      const tallest = Math.max(g.tall[1], g.tall[1] * G.seedHead.height[1], g.pasture[1], g.pasture[1] * G.flower.height[1]);
+      expect(tallest, season).toBeLessThan(CEILING);
+    }
+  });
+
+  it('steps gently between seasons: autumn grass is at least half as tall as summer\'s, and spring at least half as tall as summer\'s', () => {
+    expect(G.seasons.autumn.tall[1]).toBeGreaterThanOrEqual(G.seasons.summer.tall[1] * 0.5);
+    expect(G.seasons.autumn.pasture[1]).toBeGreaterThanOrEqual(G.seasons.summer.pasture[1] * 0.5);
+    expect(G.seasons.spring.tall[1]).toBeGreaterThanOrEqual(G.seasons.summer.tall[1] * 0.5);
   });
 
   it('never grows a blade, seed stalk or flower past a sensible ceiling, in any season', () => {
@@ -915,6 +929,15 @@ describe('grass colour, seed heads and flowers by season', () => {
       const t = tally(season);
       expect((t.seed + t.flower) / t.all, season).toBeLessThan(0.05);
     }
+  });
+
+  it('gives autumn seed stalks a golden colour, lighter than the dark summer ones, to match the dry grass', () => {
+    const lum = (c: number[]) => c[0] + c[1] + c[2];
+    expect(lum(G.seedHead.autumn)).toBeGreaterThan(lum(G.seedHead.pale));
+    const summer = compile(grassMaterial('summer')).uniforms.faluGrassSeed.value as THREE.Color;
+    const autumn = compile(grassMaterial('autumn')).uniforms.faluGrassSeed.value as THREE.Color;
+    expect(summer.toArray()).toEqual(new THREE.Color(...(G.seedHead.pale as [number, number, number])).toArray());
+    expect(autumn.toArray()).toEqual(new THREE.Color(...(G.seedHead.autumn as [number, number, number])).toArray());
   });
 
   it('keeps the seed stalks few and dark, not pale flecks on the field', () => {
