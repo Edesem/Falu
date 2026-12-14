@@ -54,11 +54,11 @@ export const LOOKS: Record<Season, SeasonLook> = {
     bloom: { strength: 0.28, radius: 0.55, threshold: 0.9 },
     rim: 0.55,
     ao: { radius: 0.5, thickness: 1, intensity: 0.7 },
-    grass: { root: [0.34, 0.44, 0.28], tip: [1.14, 1.2, 0.9], glow: 0.9 },
+    grass: { root: [0.18, 0.34, 0.14], tip: [0.72, 1.05, 0.42], glow: 0.9 },
     water: { color: '#3d7aa6', foam: '#eef3ec', foamAmount: 0.75, skyMix: 0.6, ripple: 0.14, roughness: 0.14, opacity: 0.9 },
   },
   summer: {
-    meadow: '#a0ad5c', meadowDark: '#829248', meadowDry: '#bdb469', forestFloor: '#56663a', clay: '#c19256', street: '#b89d78',
+    meadow: '#8aa04e', meadowDark: '#6f8a40', meadowDry: '#bdb469', forestFloor: '#56663a', clay: '#c19256', street: '#b89d78',
     garden: '#8a9a50', shore: '#83864f', skyTop: '#3f88d4', skyHorizon: '#e6f0ef', fog: '#dbe6e2',
     sun: '#fff0cf', sunIntensity: 3.0, hemiSky: '#d6ebff', hemiGround: '#6b6a3a', hemiIntensity: 1.1,
     hills: '#879a4e', mountains: '#8396a8', flowers: ['#f5e15a', '#ffffff', '#e0573f', '#6d8fd9'],
@@ -68,7 +68,7 @@ export const LOOKS: Record<Season, SeasonLook> = {
     bloom: { strength: 0.32, radius: 0.6, threshold: 0.88 },
     rim: 0.6,
     ao: { radius: 0.5, thickness: 1, intensity: 0.72 },
-    grass: { root: [0.3, 0.42, 0.26], tip: [1.1, 1.22, 0.84], glow: 1.0 },
+    grass: { root: [0.16, 0.32, 0.12], tip: [0.7, 1.05, 0.38], glow: 1.0 },
     water: { color: '#3a77a0', foam: '#f2f3ea', foamAmount: 0.7, skyMix: 0.6, ripple: 0.12, roughness: 0.14, opacity: 0.9 },
   },
   autumn: {

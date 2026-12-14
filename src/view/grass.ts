@@ -255,7 +255,6 @@ const common = {
   faluGrassWaveMix: { value: new THREE.Vector2(G.wave.strength, G.wave.light) },
   faluGrassDecor: { value: new THREE.Vector4(G.seedHead.height[0], G.seedHead.height[1], G.flower.height[0], G.flower.height[1]) },
   faluGrassPatch: { value: new THREE.Vector4(G.patch.scale, G.patch.hue, G.patch.value, G.patch.clump) },
-  faluGrassSeed: { value: new THREE.Color(...(G.seedHead.pale as [number, number, number])) },
   faluGrassDryMix: { value: G.look.dryMix },
   faluGrassTipMix: { value: G.ground.tipMix },
   /** The screen's height in device pixels (full resolution). */
@@ -419,7 +418,7 @@ float faluHalfC = max(faluHalf, faluGrassPixel.x / (2.0 * faluPx) * faluS);
 float faluNarrow = clamp(1.0 - faluWide / faluGrassPixel.x, 0.0, 1.0);
 
 // Seed heads and flowers are a thin stem with a thick head on top; grass tapers to its tip.
-float faluProf = mix(1.0 - faluH * 0.9, mix(0.3, 2.4, step(0.5, faluH)), faluSeed);
+float faluProf = mix(1.0 - faluH * 0.9, mix(0.3, 1.2, step(0.5, faluH)), faluSeed);
 faluProf = mix(faluProf, mix(0.3, 3.6, step(0.5, faluH)), faluBloom);
 float faluX = faluSide * faluProf;
 
@@ -515,6 +514,8 @@ export function grassMaterial(season: Season): THREE.MeshStandardMaterial {
     faluGrassTip: { value: new THREE.Color(...tip) },
     faluGrassGlow: { value: glow },
     faluGrassSize: { value: new THREE.Vector4(sizes.pasture[0], sizes.pasture[1], sizes.tall[0], sizes.tall[1]) },
+    // Seed stalks are dark in the green seasons and golden in autumn, with the dry grass.
+    faluGrassSeed: { value: new THREE.Color(...((season === 'autumn' ? G.seedHead.autumn : G.seedHead.pale) as [number, number, number])) },
     faluGrassFlowers: { value: flowerColors(season) },
     // Winter's few stalks are straw-coloured whatever the snow under them, as the old tufts were.
     faluGrassDry: { value: new THREE.Color().setRGB(G.straw[0], G.straw[1], G.straw[2], THREE.SRGBColorSpace) },
