@@ -53,9 +53,9 @@ import { terrainHeight } from '../sim/terrain';
 import { pick, type Picked } from './picking';
 import { sheepKey, sheepModel } from './sheep';
 import { SheepDrag } from './sheepDrag';
-import { bushKey, bushLaden, bushModel } from './bushes';
+import { bushKey, bushLaden, bushModel, setBushLibrary } from './bushes';
 import { plantedKey, plantedModel, setPlantedTreeLibrary } from './plantedTrees';
-import { loadTreeLibrary } from './ezTreeLibrary';
+import { loadBushLibrary, loadTreeLibrary } from './ezTreeLibrary';
 import { outcropKey, outcropModel, stoneKey, stoneModel } from './stones';
 import { animatePerson, disposePerson, figureScale, makePerson, needsRebuild, type Person } from './people';
 
@@ -313,6 +313,14 @@ export function VillageView() {
         refresh();
       },
       (err) => console.warn('EZ-Tree models did not load; keeping the simple trees.', err),
+    );
+    loadBushLibrary(map.seed ?? 1).then(
+      (lib) => {
+        if (viewClosed) return;
+        setBushLibrary(lib, map.seed ?? 1);
+        refresh();
+      },
+      (err) => console.warn('EZ-Tree bushes did not load; keeping the simple bushes.', err),
     );
     const pond = buildPond(map);
     const fog = buildFog(map, store.state);
@@ -580,7 +588,7 @@ export function VillageView() {
         const old = bushMeshes.get(n.id);
         if (old?.key === key) continue;
         if (old) bushes.remove(old.obj);
-        const obj = planted ? plantedModel(s.day, n) : bushModel(n, bushLaden(s.day, n));
+        const obj = planted ? plantedModel(s.day, n) : bushModel(n, bushLaden(s.day, n), s.day);
         seat(s.map, obj);
         obj.visible = seen(obj.position.x, obj.position.z);
         bushes.add(obj);
@@ -1178,6 +1186,7 @@ export function VillageView() {
     return () => {
       viewClosed = true;
       setPlantedTreeLibrary(null);
+      setBushLibrary(null, 1);
       cancelAnimationFrame(raf);
       unsub();
       unsubGraphics();

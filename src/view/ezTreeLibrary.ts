@@ -97,3 +97,63 @@ export function loadTreeLibrary(gameSeed: number): Promise<TreeLibrary> {
   }
   return lib;
 }
+
+/** The three berry-bush models, one per EZ-Tree preset ('Bush 1', 'Bush 2', 'Bush 3'), thinned out like the trees. */
+export type BushLibrary = TreeModel[];
+
+const BUSH_PRESETS = ['Bush 1', 'Bush 2', 'Bush 3'] as const;
+
+/** Leaf texture mean used to tint bush leaves (the ash and aspen leaves are close to the oak's). */
+export function bushLeafTint(target: THREE.Color): THREE.Color {
+  return leafTint('oak', target);
+}
+
+/** Generates the Bush 1/2/3 models: a few hundred vertices each, normalised to unit height like the trees. */
+export function buildBushLibrary(ez: EzModule, gameSeed: number): BushLibrary {
+  const seeds = variantSeeds(gameSeed, 'oak', BUSH_PRESETS.length).map((s) => (s + 977) % 65535 || 1);
+  let leaf: THREE.MeshPhongMaterial | null = null;
+  let bark: THREE.Material | null = null;
+  return BUSH_PRESETS.map((name, i) => {
+    const preset = ez.TreePreset[name as keyof typeof ez.TreePreset] as unknown as TunableOptions;
+    const tree = new ez.Tree();
+    const o = JSON.parse(JSON.stringify(preset)) as TunableOptions;
+    // Coarser branches and bigger, fewer leaf cards keep a bush to a few hundred vertices.
+    for (const k of [0, 1, 2, 3]) {
+      if (o.branch.segments[k] !== undefined) o.branch.segments[k] = Math.max(3, Math.ceil(o.branch.segments[k] * 0.55));
+      if (o.branch.sections[k] !== undefined) o.branch.sections[k] = Math.max(2, Math.ceil(o.branch.sections[k] * 0.6));
+    }
+    for (const k of [0, 1, 2]) if (o.branch.children[k] !== undefined) o.branch.children[k] = Math.max(1, Math.round(o.branch.children[k] * (k === 0 ? 0.8 : 0.45)));
+    o.leaves.count = Math.max(2, Math.round(o.leaves.count * 0.35));
+    o.leaves.size *= 1.7;
+    tree.options.copy({ ...(o as object), seed: seeds[i] } as never);
+    tree.generate();
+    const source = tree.leavesMesh.material as THREE.MeshPhongMaterial;
+    bark ??= tree.branchesMesh.material as THREE.Material;
+    leaf ??= new THREE.MeshPhongMaterial({ map: source.map, side: THREE.DoubleSide, alphaTest: source.alphaTest, dithering: true });
+    const branches = tree.branchesMesh.geometry;
+    const leaves = tree.leavesMesh.geometry;
+    branches.computeBoundingBox();
+    leaves.computeBoundingBox();
+    const box = branches.boundingBox!.clone().union(leaves.boundingBox!);
+    const k = 1 / Math.max(0.001, box.max.y - box.min.y);
+    const fit = new THREE.Matrix4().makeScale(k, k, k).multiply(new THREE.Matrix4().makeTranslation(0, -box.min.y, 0));
+    branches.applyMatrix4(fit);
+    leaves.applyMatrix4(fit);
+    branches.computeBoundingSphere();
+    leaves.computeBoundingSphere();
+    return { branches, leaves, bark, leaf };
+  });
+}
+
+const loadingBushes = new Map<number, Promise<BushLibrary>>();
+
+/** Loads the bush models through the same lazy EZ-Tree import as the trees (the module is fetched once). */
+export function loadBushLibrary(gameSeed: number): Promise<BushLibrary> {
+  let lib = loadingBushes.get(gameSeed);
+  if (!lib) {
+    lib = import('@dgreenheck/ez-tree').then((ez) => buildBushLibrary(ez, gameSeed));
+    lib.catch(() => loadingBushes.delete(gameSeed));
+    loadingBushes.set(gameSeed, lib);
+  }
+  return lib;
+}
