@@ -108,7 +108,7 @@ describe('orders and streams', () => {
 });
 
 describe('fishers and streams', () => {
-  it('stand on the dry bank of a river when it is the nearest water, not on a creek', () => {
+  it('stand on the dry bank of a river when there is one, rather than on a creek', () => {
     const s = world();
     // No lake: the river is the only fishing water (the creek is too small).
     s.map.regions = s.map.regions.filter((r) => r.kind !== 'pond');
@@ -123,6 +123,16 @@ describe('fishers and streams', () => {
       seen.add(`${x.toFixed(1)},${y.toFixed(1)}`);
     }
     expect(seen.size).toBeGreaterThan(1);
+  });
+
+  it('fall back to a creek bank when creeks are the only water', () => {
+    const s = world();
+    s.map.regions = s.map.regions.filter((r) => r.kind !== 'pond');
+    s.map.streams = [straight('creek', [20, 50], [60, 50], 0.6)];
+    s.buildings.push({ id: 1, kind: 'house', x: 36, y: 40, rot: 0, w: 2, h: 2, progress: 1, required: 1, done: true });
+    const [x, y] = workplaceOf(s, s.villagers.map((v) => ((v.job = 'fisher'), v))[0]);
+    expect(inWater(s.map, x, y)).toBe(false);
+    expect(streamDistance(s.map.streams[0], x, y)).toBeLessThan(1);
   });
 
   it('riverBankPoint stands beside the water on alternating banks', () => {

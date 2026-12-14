@@ -235,7 +235,9 @@
       "hillGap": 3,
       "clayGap": 3,
       "fisherSpread": 10,
-      "fisherSpacing": 3
+      "fisherSpacing": 3,
+      "bankClearance": 0.9,
+      "bankRetries": 24
     },
     "clay": {
       "radius": [

@@ -25,7 +25,7 @@ const WORK_BUILDING: Partial<Record<string, BuildingKind>> = {
 export const homeOf = (s: GameState, v: Villager): Point => homePoint(s, v);
 
 /**
- * Fishers stand on the bank of the lake (beside its polygon's vertices, spread around it) or of a river (creeks are too small to fish),
+ * Fishers stand on the bank of the lake (beside its polygon's vertices, spread around it) or of a river (a creek only when it is the map's only water),
  * whichever is nearest the village, sharing out between waters of about the same distance.
  */
 function pondEdge(s: GameState, i: number): Point {
@@ -40,20 +40,22 @@ function pondEdge(s: GameState, i: number): Point {
       at: (n) => {
         // A stream running into the lake can cover the bank spot: take the next one round the shore.
         let p = bankPoint(pond, n * 7, O.bankGap);
-        for (let k = 1; k < pond.points.length && distanceToWater(s.map, p[0], p[1], O.bankGap) < O.bankGap * 0.9; k++) p = bankPoint(pond, n * 7 + k, O.bankGap);
+        for (let k = 1; k < pond.points.length && distanceToWater(s.map, p[0], p[1], O.bankGap) < O.bankGap * balance.map.streams.bankClearance; k++) p = bankPoint(pond, n * 7 + k, O.bankGap);
         return p;
       },
     });
   }
-  for (const river of s.map.streams ?? []) {
-    if (river.kind !== 'river') continue;
+  // Rivers are fished; creeks only when the map has no lake and no river.
+  const streams = s.map.streams ?? [];
+  const fishable = sources.length || streams.some((st) => st.kind === 'river') ? streams.filter((st) => st.kind === 'river') : streams;
+  for (const river of fishable) {
     const dist = river.points.reduce((best, p) => Math.min(best, Math.hypot(p[0] - here[0], p[1] - here[1])), Infinity);
     sources.push({
       dist,
       at: (n) => {
         // Where the river bends back on itself or meets the lake the bank can be water: take the next spot along instead.
         let p = riverBankPoint(river, here, n, O.bankGap, balance.map.streams.fisherSpacing);
-        for (let k = 1; k < 24 && distanceToWater(s.map, p[0], p[1], O.bankGap) < O.bankGap * 0.9; k++) p = riverBankPoint(river, here, n + 2 * k, O.bankGap, balance.map.streams.fisherSpacing);
+        for (let k = 1; k < balance.map.streams.bankRetries && distanceToWater(s.map, p[0], p[1], O.bankGap) < O.bankGap * balance.map.streams.bankClearance; k++) p = riverBankPoint(river, here, n + 2 * k, O.bankGap, balance.map.streams.fisherSpacing);
         return p;
       },
     });

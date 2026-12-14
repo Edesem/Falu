@@ -155,11 +155,18 @@ export function buildCrossings(): { group: THREE.Group; update: (map: Pick<GameM
   const group = new THREE.Group();
   group.name = 'crossings';
   let key = '';
+  // A path that changes is a new object (or array), so the same objects mean the same crossings.
+  let seen: readonly unknown[] = [];
   const update = (map: Pick<GameMap, 'paths' | 'streams'>) => {
+    const now = [map.streams, ...map.paths.map((p) => p.points)];
+    if (now.length === seen.length && now.every((p, i) => p === seen[i])) return;
+    seen = now;
     const crossings = pathCrossings(map);
     const next = JSON.stringify(crossings.map((c) => [c.kind, c.x, c.y, c.angle, c.length]));
     if (next === key) return;
     key = next;
+    // Free what the old bridges and fords used on the graphics card (the materials are shared).
+    group.traverse((o) => o instanceof THREE.Mesh && o.geometry.dispose());
     group.clear();
     for (const c of crossings) group.add(c.kind === 'bridge' ? bridgeModel(c) : fordModel(c));
     freeze(group);

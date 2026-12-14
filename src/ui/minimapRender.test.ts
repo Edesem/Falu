@@ -57,6 +57,11 @@ describe('renderMinimap', () => {
     expect(px(img, 60, 50)).toEqual(MINIMAP_COLORS.pond);
     expect(px(img, 80, 50)).toEqual(MINIMAP_COLORS.pond);
     expect(px(img, 70, 50)).not.toEqual(MINIMAP_COLORS.pond);
+    // A river drawn as wide as it runs there: narrow at the source, wide at the mouth.
+    s.map.streams = [{ kind: 'river', points: [[10, 50], [30, 50], [50, 50]], widths: [1, 1, 4], levels: [0, 0, 0] }];
+    const tapered = renderMinimap(s);
+    expect(px(tapered, 10, 51.2)).not.toEqual(MINIMAP_COLORS.pond);
+    expect(px(tapered, 50, 51.8)).toEqual(MINIMAP_COLORS.pond);
     s.explored.fill(0);
     expect(px(renderMinimap(s), 60, 50)).toEqual([0, 0, 0, 255]);
   });

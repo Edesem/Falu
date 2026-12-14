@@ -117,7 +117,10 @@ function inWater(state: GameState, o: Obb): boolean {
   return inLake || obbStreamDistance(state, o) < TOLERANCE;
 }
 
-/** The nearest distance between the box and the water's edge of any river or creek (0 if they touch, never negative). */
+/**
+ * The nearest distance between the box and the water's edge of any river or creek (0 if they touch, never negative).
+ * Only streams within about the reed beds' reach are searched: further out it returns Infinity, which is all the placement rules need.
+ */
 function obbStreamDistance(state: GameState, o: Obb): number {
   const box = aabbOfObb(o);
   let best = Infinity;

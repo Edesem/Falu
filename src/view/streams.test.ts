@@ -82,8 +82,13 @@ describe('buildCrossings', () => {
     const before = view.group.children.length;
     view.update(s.map);
     expect(view.group.children.length).toBe(before);
+    const geometries: THREE.BufferGeometry[] = [];
+    view.group.traverse((o) => o instanceof THREE.Mesh && geometries.push(o.geometry));
+    const disposed = geometries.map((g) => vi.spyOn(g, 'dispose'));
     s.map.paths = [];
     view.update(s.map);
     expect(view.group.children).toHaveLength(0);
+    // The meshes that went are freed from the graphics card.
+    expect(disposed.some((d) => d.mock.calls.length > 0)).toBe(true);
   });
 });

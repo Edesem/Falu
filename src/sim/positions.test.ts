@@ -133,8 +133,7 @@ describe('fishers', () => {
       for (const v of people) {
         const [x, y] = workplaceOf(s, v);
         expect(inWater(s.map, x, y)).toBe(false);
-        // Creeks are too small to fish: a map with only creeks sends fishers to the village.
-        if (s.map.regions.some((r) => r.kind === 'pond') || s.map.streams?.some((st) => st.kind === 'river')) expect(distanceToWater(s.map, x, y)).toBeLessThan(0.6);
+        expect(distanceToWater(s.map, x, y)).toBeLessThan(0.6);
       }
     }
   }, 60_000);
