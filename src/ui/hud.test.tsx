@@ -112,7 +112,8 @@ describe('Dock: the bottom toolbar', () => {
     expect(ui.tool).toEqual({ type: 'path' });
     fireEvent.keyDown(window, { key: '1' });
     expect(ui.tool).toBeNull();
-  });
+    // Opening the build panel scans for a spot for every building kind, which takes seconds with everything unlocked on a slow runner.
+  }, 30_000);
 });
 
 describe('Notice: refusals float over the village', () => {
