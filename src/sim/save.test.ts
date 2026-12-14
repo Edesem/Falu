@@ -375,7 +375,7 @@ describe('tree wood migration (v7 to v8)', () => {
     return deserialize(JSON.stringify({ format: 'falu-save', version: 7, state: s }));
   };
 
-  it('scales an old tree by 50/30 so a full tree stays full, and leaves stumps and saplings alone', () => {
+  it('scales an old tree up to the current full size (from 30) so a full tree stays full, and leaves stumps and saplings alone', () => {
     const s = createInitialState(3);
     const trees = s.nodes.filter((n) => n.kind === 'tree');
     const [full, half, stump, sapling] = trees;
@@ -389,7 +389,7 @@ describe('tree wood migration (v7 to v8)', () => {
     });
     const at = (id: number) => loaded.nodes.find((n) => n.id === id)!;
     expect(at(full.id).amount).toBe(balance.nodes.tree.amount);
-    expect(at(half.id).amount).toBe(balance.nodes.tree.amount / 2);
+    expect(at(half.id).amount).toBe(Math.round(balance.nodes.tree.amount / 2));
     expect(at(stump.id).amount).toBe(0);
     expect(at(sapling.id).amount).toBe(1);
   });

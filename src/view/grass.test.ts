@@ -342,9 +342,9 @@ describe('grass density', () => {
       })
       .map((m) => countOf(m) / area)
       .sort((a, b) => a - b);
-    // Inside the map, even a thin chunk (cut by buildings and trees) has about a hundred blades per square unit.
+    // Inside the map, even a thin chunk (cut by buildings and the close-set trees of a wood) keeps at least half the base density.
     expect(inside.length).toBeGreaterThan(30);
-    expect(inside[Math.floor(inside.length * 0.1)]).toBeGreaterThanOrEqual(0.8 * G.density.base * G.seasons.summer.density);
+    expect(inside[Math.floor(inside.length * 0.1)]).toBeGreaterThanOrEqual(0.5 * G.density.base * G.seasons.summer.density);
     const cam = new THREE.PerspectiveCamera(42, 16 / 9, 0.1, 400);
     const ppu = grassPixelsPerUnit(720, cam);
     expect(grassKeepFraction(ppu / 19)).toBeGreaterThanOrEqual(0.95);

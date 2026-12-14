@@ -376,8 +376,9 @@ describe('float node positions', () => {
     expect(tooClose).toBe(0);
   });
 
-  it('spaces trees at least one conifer crown width apart (#277)', () => {
-    expect(balance.nodes.tree.spacing).toBeGreaterThanOrEqual(1.0);
+  it('packs trees closer than one crown width, so forests read dense', () => {
+    expect(balance.nodes.tree.spacing).toBeLessThanOrEqual(0.7);
+    expect(trees.length).toBeGreaterThan(forest.length * 0.75); // few forest cells lose their tree to crowding
   });
 
   it('keeps every tree within 0.35 of a lattice centre', () => {
