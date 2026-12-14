@@ -117,19 +117,52 @@ describe('BuildMenu', () => {
     expect(screen.getByTestId('build-field').textContent).toMatch(/room to build/);
   });
 
-  it('asks where there is room only when the store changes, not on every render', () => {
-    const store = renderWith(<BuildMenu />);
-    const spy = vi.mocked(building.hasSpots);
-    spy.mockClear();
-    act(() => {
-      store.dispatch({ type: 'setFeast', amount: 0 });
-    });
-    expect(spy).toHaveBeenCalled();
-    spy.mockClear();
-    // Picking a house option re-renders the menu but is no change to the village.
-    fireEvent.change(screen.getByLabelText('Roof'), { target: { value: 'shingle' } });
-    fireEvent.click(screen.getByLabelText('Porch'));
-    expect(spy).not.toHaveBeenCalled();
+  it('asks where there is room after the store settles, not during the render that follows each change', () => {
+    vi.useFakeTimers();
+    try {
+      const store = renderWith(<BuildMenu />);
+      const spy = vi.mocked(building.hasSpots);
+      spy.mockClear();
+      // A burst of changes (villagers picking berries at fast speed) costs one scan, and not inside the render.
+      act(() => {
+        store.dispatch({ type: 'setFeast', amount: 0 });
+        store.dispatch({ type: 'setFeast', amount: 1 });
+        store.dispatch({ type: 'setFeast', amount: 0 });
+      });
+      expect(spy).not.toHaveBeenCalled();
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(spy).toHaveBeenCalledTimes(1);
+      spy.mockClear();
+      // Picking a house option re-renders the menu but is no change to the village.
+      fireEvent.change(screen.getByLabelText('Roof'), { target: { value: 'shingle' } });
+      fireEvent.click(screen.getByLabelText('Porch'));
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(spy).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('still refreshes where there is room while the store keeps changing', () => {
+    vi.useFakeTimers();
+    try {
+      const store = renderWith(<BuildMenu />);
+      const spy = vi.mocked(building.hasSpots);
+      spy.mockClear();
+      // A change every 100 ms for two seconds never lets a debounce settle.
+      for (let i = 0; i < 20; i++)
+        act(() => {
+          store.dispatch({ type: 'setFeast', amount: i % 2 });
+          vi.advanceTimersByTime(100);
+        });
+      expect(spy).toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('choosing a building picks it as the tool', () => {

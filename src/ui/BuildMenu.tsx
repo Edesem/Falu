@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import balance from '../sim/balance.json';
 import { canAfford, hasSpots } from '../sim/building';
 import { effectiveBuildingCost } from '../sim/cultures';
+import type { GameState } from '../sim/state';
 import { BUILDING_KINDS, DEFAULT_HOUSE, SHUTTER_COLOURS, type BuildingKind, type HouseOptions } from '../sim/map';
 import { cachedBuildingPreview, requestBuildingPreview } from '../view/buildingPreview';
 import { BUILD_CATEGORIES, type BuildEntry } from './buildCategories';
@@ -48,13 +49,44 @@ function Thumb({ id, icon, picture }: { id: string; icon: string; picture: strin
   );
 }
 
+/** The longest the room answer may lag a store change (villagers change nodes every few frames at speed). */
+const ROOM_DELAY_MS = 300;
+
+/**
+ * Where there is room to build. The first answer comes with the first render; after a store change the scan (heavy: a
+ * lattice of poses per kind) runs at most once per delay, outside the render, and the last answer shows meanwhile.
+ * A throttle, not a debounce: constant changes must not hold the scan off for ever.
+ */
+function useRoom(state: GameState, version: number) {
+  const [room, setRoom] = useState(() => hasSpots(state, BUILDING_KINDS));
+  const first = useRef(true);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const latest = useRef(state);
+  latest.current = state;
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    if (timer.current !== undefined) return;
+    timer.current = setTimeout(() => {
+      timer.current = undefined;
+      setRoom(hasSpots(latest.current, BUILDING_KINDS));
+    }, ROOM_DELAY_MS);
+  }, [state, version]);
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current);
+      timer.current = undefined;
+    },
+    [],
+  );
+  return room;
+}
+
 export function BuildMenu() {
   const { state, version } = useGame();
-  // Where there is room is asked once per change of the store, not once per render.
-  const room = useMemo(() => {
-    return hasSpots(state, BUILDING_KINDS);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the store mutates `state` in place; `version` says it changed
-  }, [version]);
+  const room = useRoom(state, version);
   const { tool, setTool, buildCategory: category, setBuildCategory: setCategory } = useUi();
   const [house, setHouseState] = useState<HouseOptions>(DEFAULT_HOUSE);
   // Keep a house tool that is already picked in step with the choices.
