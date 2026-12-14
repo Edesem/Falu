@@ -11,9 +11,9 @@ This is the MVP: one village, two years, families, winter and a harvest festival
 - **Build**: drag to draw curved paths (hold Shift for a straight one, Esc to cancel), mark long house plots beside them, then place houses
   and storehouses on plots. Nothing snaps to a grid: R/E turn a building clockwise and Q
   anticlockwise (Alt+wheel too), and the Remove tool takes back a path, an empty plot or an
-  unfinished site. Fields go on open land, reed beds by the pond, clay
+  unfinished site. Fields go on open land, reed beds by the pond (or a river or creek), clay
   pits on clay, the hut by the forest, the green beside the street. Builders
-  raise each site through foundation, walls, roof and whitewash. A house also
+  raise each site through foundation, walls, roof and whitewash. Some maps have a river, a creek or a big lake and some have none; paths may cross a stream (a bridge or a ford) but buildings cannot stand in one. A house also
   needs 10 stone. Loose stones and boulders lie on the meadow; click one to see
   how much is left. Stone you use up never comes back.
 - **Winter**: no farming, reed or clay; every house burns 2 wood a day. Cold or

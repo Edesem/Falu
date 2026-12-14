@@ -10,7 +10,7 @@ import { fullName } from './names';
 import { noteBuilt } from './unlocks';
 import { pointInObb } from './geom';
 import type { Building } from './map';
-import { inRegion } from './world';
+import { inRegion, inWater } from './world';
 import { addLog, ageGroupOf, familyOf, type GameState, type Lead, type Resources, type Task, type Villager } from './state';
 
 const O = balance.orders;
@@ -86,7 +86,7 @@ export function yardOf(s: GameState, v: Villager): [number, number] {
   // Only things that never move are checked (map edge, lake, clay, the family's own house), so the spot does not
   // jump when something is built, a path drawn or a tree felled: walks are measured from it.
   const free = (x: number, y: number) =>
-    x >= 0 && y >= 0 && x <= map.width && y <= map.height && !inRegion(map, 'pond', x, y) && !inRegion(map, 'clay', x, y) && !(house && pointInObb([x, y], house));
+    x >= 0 && y >= 0 && x <= map.width && y <= map.height && !inWater(map, x, y) && !inRegion(map, 'clay', x, y) && !(house && pointInObb([x, y], house));
   for (let i = 0; i < O.scatterTries; i++) {
     const a = hash01(v.id, 2 * i) * Math.PI * 2;
     const r = (0.5 + 0.5 * hash01(v.id, 2 * i + 1)) * O.scatterRadius;
@@ -202,10 +202,10 @@ export function orderVillager(s: GameState, villagerId: number, target: OrderTar
   return null;
 }
 
-/** Whether someone can stand at a world point: on the map, not in the lake and not inside a building. */
+/** Whether someone can stand at a world point: on the map, not in the lake, a river or a creek, and not inside a building. */
 export function walkable(s: GameState, x: number, y: number): boolean {
   if (x < 0 || y < 0 || x > s.map.width || y > s.map.height) return false;
-  return !inRegion(s.map, 'pond', x, y) && !s.buildings.some((b) => pointInObb([x, y], b));
+  return !inWater(s.map, x, y) && !s.buildings.some((b) => pointInObb([x, y], b));
 }
 
 type Walk = Extract<Task, { type: 'go' }>;

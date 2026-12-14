@@ -46,6 +46,7 @@ import type { Feature } from './dirtyRect';
 import { buildFog } from './fogLayer';
 import { isExplored } from '../sim/fog';
 import { buildPond, buildRocks, buildTrees } from './nature';
+import { buildCrossings, buildStreams } from './streams';
 import { buildOutline } from './selectionOutline';
 import { freeze } from './staticMatrix';
 import { disposeScene } from './disposeScene';
@@ -244,6 +245,7 @@ export function VillageView() {
         }
         (scene.fog as THREE.Fog | null)?.color.set(sky.fog);
         pond.setSky(sky.horizon);
+        streamsView.setSky(sky.horizon);
       }
       fog.setLook(sky.fog, 1 - 0.5 * d.night);
       // By night the moon takes over the shadow-casting light; both fade out near the horizon.
@@ -306,12 +308,14 @@ export function VillageView() {
     const stopTreeLoad = startEzTrees(loadTreeLibrary(map.seed ?? 1), trees, () => refresh());
     const stopBushLoad = startEzBushes(loadBushLibrary(map.seed ?? 1), map.seed ?? 1, () => refresh());
     const pond = buildPond(map);
+    const streamsView = buildStreams(map);
+    const crossings = buildCrossings();
     const fog = buildFog(map, store.state);
     const smoke = new Smoke();
     const weather = new Weather(width, height);
     // Birds wheel over the village, wherever it lies.
     const birds = new Birds(look0.x, look0.z);
-    scene.add(ground, surroundings.hills, surroundings.mountains, trees.group, buildRocks(store.state), pond.group, smoke.group, weather.points, birds.group, fog.group);
+    scene.add(ground, surroundings.hills, surroundings.mountains, trees.group, buildRocks(store.state), pond.group, streamsView.group, crossings.group, smoke.group, weather.points, birds.group, fog.group);
 
     // The containers sit at the origin and never move; what they hold keeps its own flags.
     const dynamic = freeze(new THREE.Group());
@@ -486,10 +490,12 @@ export function VillageView() {
         surroundings.recolor(now);
         trees.recolor(now);
         pond.setSeason(now);
+        streamsView.setSeason(now);
         weather.setSeason(now);
         birds.setSeason(now);
       }
       trees.update(s);
+      crossings.update(s.map);
       groundMat.setSeason(now);
       const groundChanged = syncGroundWeights(groundWeights, s, now);
       if (groundChanged) {

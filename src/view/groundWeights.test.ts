@@ -239,3 +239,22 @@ describe('groundWeights', () => {
     expect(weightsAt(b, p.x, p.y).rowAngle).toBe(weightsAt(a, p.x, p.y).rowAngle);
   });
 });
+
+describe('groundWeights along rivers and creeks', () => {
+  it('lays the shore texture in a stream and on its banks, and leaves open meadow beyond them', () => {
+    const s = createInitialState(2);
+    s.map.streams = [
+      { kind: 'river', points: [[60, 40], [60, 50], [60, 60]], widths: [2, 2, 2], levels: [0, 0, 0] },
+      { kind: 'creek', points: [[80, 40], [80, 50], [80, 60]], widths: [0.5, 0.5, 0.5], levels: [0, 0, 0] },
+    ];
+    s.nodes = [];
+    s.map.paths = [];
+    const w = full(s);
+    expect(weightsAt(w, 60, 50).shore).toBeGreaterThan(0.95);
+    expect(weightsAt(w, 61.1, 50).shore).toBeGreaterThan(0.2);
+    expect(weightsAt(w, 63, 50).shore).toBe(0);
+    expect(weightsAt(w, 80, 50).shore).toBeGreaterThan(0.9);
+    expect(weightsAt(w, 83, 50).shore).toBe(0);
+  });
+});
+

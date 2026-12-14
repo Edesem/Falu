@@ -37,7 +37,7 @@ describe('random worlds', () => {
   }, 60_000);
 
   it('put the lake in different places, sizes and shapes', () => {
-    const ponds = maps.map((m) => polygonOf(m, 'pond'));
+    const ponds = maps.filter((m) => m.regions.some((r) => r.kind === 'pond')).map((m) => polygonOf(m, 'pond'));
     const sizes = ponds.map(polygonArea);
     expect(Math.min(...sizes)).toBeGreaterThan(0);
     expect(Math.max(...sizes)).toBeGreaterThan(Math.min(...sizes) * 2);
@@ -105,13 +105,14 @@ describe('terrain heights', () => {
 
   it('sit the lake in a hollow: water never spills over its shore', () => {
     for (const m of maps) {
-      const level = m.waterLevel!;
+      if (m.waterLevel === undefined) continue;
+      const level = m.waterLevel;
       for (let y = 0; y <= m.height; y++)
         for (let x = 0; x <= m.width; x++) {
           const d = distanceToRegion(m, 'pond', x, y);
           if (d <= 0) expect(vertexHeight(m, x, y)).toBeLessThanOrEqual(level + 1e-6);
-          // The ground around the lake, a few units out, is at least as high as the water.
-          else if (d < 3) expect(vertexHeight(m, x, y)).toBeGreaterThanOrEqual(level - 1e-6);
+          // The ground around the lake, a few units out, is at least as high as the water (unless a stream cuts its channel there).
+          else if (d < 3 && !m.streams) expect(vertexHeight(m, x, y)).toBeGreaterThanOrEqual(level - 1e-6);
         }
     }
   });
@@ -159,16 +160,19 @@ describe('lake and clay pit polygons', () => {
   it('store a counter-clockwise lake and clay pit polygon on the map', () => {
     for (const s of S20) {
       const m = generateMap(s);
-      expect(m.regions.map((r) => r.kind)).toEqual(['pond', 'clay']);
+      // The lake comes first when the map has one; some maps have only streams.
+      expect(m.regions.map((r) => r.kind)).toEqual(m.regions.length === 2 ? ['pond', 'clay'] : ['clay']);
       for (const r of m.regions) expect(polygonArea(r.points)).toBeGreaterThan(0);
-      expect(m.regions[0].points.length).toBe(balance.map.regionVertices);
+      expect(m.regions[m.regions.length - 1].points.length).toBe(balance.map.regionVertices);
     }
   });
 
   it('are at least the minimum area', () => {
     for (const s of S20) {
-      const [pond, clay] = generateMap(s).regions;
-      expect(polygonArea(pond.points)).toBeGreaterThanOrEqual(balance.map.pond.minArea);
+      const regions = generateMap(s).regions;
+      const clay = regions[regions.length - 1];
+      // The smallest pond a size class makes, or the 2 x 2 square the map falls back on when nothing fits.
+      if (regions.length === 2) expect(polygonArea(regions[0].points)).toBeGreaterThanOrEqual(4);
       expect(polygonArea(clay.points)).toBeGreaterThanOrEqual(balance.map.clay.minArea);
     }
   });

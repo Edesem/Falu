@@ -37,6 +37,7 @@ export function groundFeatures(s: GameState): Feature[] {
   for (const p of s.map.paths) out.push({ id: `path:${p.id}`, hash: `${p.width}:${pathKey(p.points)}`, box: aabbOfPoints(pathSamples(p), p.width / 2) });
   for (const p of s.plots) out.push({ id: `plot:${p.id}`, hash: poseKey(p), box: aabbOfObb(p) });
   s.map.regions.forEach((r, i) => out.push({ id: `region:${i}:${r.kind}`, hash: pathKey(r.points), box: aabbOfPoints(r.points) }));
+  (s.map.streams ?? []).forEach((st, i) => out.push({ id: `stream:${i}`, hash: pathKey(st.points), box: aabbOfPoints(st.points, Math.max(...st.widths) / 2 + 1) }));
   for (const p of s.map.pads) out.push({ id: `pad:${p.ownerId}`, hash: `${poseKey(p)}:${p.level}`, box: aabbOfObb(p) });
   for (const b of s.buildings) out.push({ id: `building:${b.id}`, hash: poseKey(b), box: aabbOfObb(b) });
   const blocks = new Map<string, number[]>();

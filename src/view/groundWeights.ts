@@ -11,7 +11,7 @@
  * Borders are kept clean here; the shader roughens them with noise.
  */
 import type { Season } from '../sim/calendar';
-import type { GameMap } from '../sim/map';
+import type { GameMap, Stream } from '../sim/map';
 import type { GameState } from '../sim/state';
 import { distanceToPolygon, type Obb } from '../sim/geom';
 import { pathSamples } from '../sim/paths';
@@ -45,6 +45,47 @@ export function createGroundWeights(map: Pick<GameMap, 'width' | 'height'>): Gro
   const width = map.width * WEIGHT_PX;
   const height = map.height * WEIGHT_PX;
   return { width, height, w1: new Uint8Array(width * height * 4), w2: new Uint8Array(width * height * 4), w3: new Uint8Array(width * height * 4) };
+}
+
+/** How far past a stream's water edge its bank is bare earth, like the lake's shore. */
+const BANK_SOFT = 0.45;
+
+const bankMemo = new WeakMap<Stream[], Float32Array>();
+
+/**
+ * The shore weight of every texel from the map's streams: 1 in the water, falling off over the bank. Streams do not change after a map is made,
+ * so it is built once, texel by texel only around each stream's segments, and kept.
+ */
+export function streamBanks(streams: Stream[], width: number, height: number): Float32Array {
+  let out = bankMemo.get(streams);
+  if (out && out.length === width * height) return out;
+  out = new Float32Array(width * height);
+  for (const s of streams)
+    for (let i = 0; i + 1 < s.points.length; i++) {
+      const [ax, ay] = s.points[i];
+      const [bx, by] = s.points[i + 1];
+      const half = Math.max(s.widths[i], s.widths[i + 1]) / 2;
+      const r = half + BANK_SOFT;
+      const tx0 = Math.max(0, Math.floor((Math.min(ax, bx) - r) * WEIGHT_PX));
+      const tx1 = Math.min(width - 1, Math.ceil((Math.max(ax, bx) + r) * WEIGHT_PX));
+      const ty0 = Math.max(0, Math.floor((Math.min(ay, by) - r) * WEIGHT_PX));
+      const ty1 = Math.min(height - 1, Math.ceil((Math.max(ay, by) + r) * WEIGHT_PX));
+      const dx = bx - ax;
+      const dy = by - ay;
+      const len2 = dx * dx + dy * dy || 1;
+      for (let ty = ty0; ty <= ty1; ty++)
+        for (let tx = tx0; tx <= tx1; tx++) {
+          const x = (tx + 0.5) / WEIGHT_PX;
+          const y = (ty + 0.5) / WEIGHT_PX;
+          const t = clamp01(((x - ax) * dx + (y - ay) * dy) / len2);
+          const w = (s.widths[i] + (s.widths[i + 1] - s.widths[i]) * t) / 2;
+          const d = Math.hypot(x - ax - dx * t, y - ay - dy * t) - w;
+          const k = weightAtDistance(d, BANK_SOFT);
+          if (k > out[ty * width + tx]) out[ty * width + tx] = k;
+        }
+    }
+  bankMemo.set(streams, out);
+  return out;
 }
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
@@ -111,6 +152,7 @@ export function updateGroundWeights(
 
   const wild = wildTrees(s.nodes);
   const density = densityMemo.get(`${s.map.width}x${s.map.height}:${treeSignature(wild)}`, () => forestDensity(wild, s.map.width, s.map.height));
+  const banks = s.map.streams?.length ? streamBanks(s.map.streams, W, H) : undefined;
   const lake = s.map.regions.find((r) => r.kind === 'pond')?.points;
   const pit = s.map.regions.find((r) => r.kind === 'clay')?.points;
   const reach = 0.6;
@@ -172,7 +214,7 @@ export function updateGroundWeights(
       const i = ty * W + tx;
       const pd = pathDist[i];
       const path = pd < pathHalf + pathSoft ? coverage(pd, pathHalf, pathSoft) : 0;
-      const lakeW = regionWeight(lakeNear, x, y);
+      const lakeW = Math.max(regionWeight(lakeNear, x, y), banks ? banks[i] : 0);
       const pitW = lakeW > 0.999 ? 0 : regionWeight(pitNear, x, y);
       const gardenW = garden[i];
       const ground = Math.max(gardenW, lakeW, pitW);

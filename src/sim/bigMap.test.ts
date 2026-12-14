@@ -56,10 +56,16 @@ describe('a new game on the big map', () => {
 
   it('has a lake and a clay pit that are big enough to see on the map but do not swallow it', () => {
     for (const [, s] of games) {
+      // A map may have no lake at all; a lake can be a tiny pond or a huge water, but not most of the map.
       for (const kind of ['pond', 'clay'] as const) {
-        const area = polygonArea(s.map.regions.find((r) => r.kind === kind)!.points);
-        expect(area).toBeGreaterThan(kind === 'pond' ? 25 : 12);
-        expect(area).toBeLessThan(0.08 * 100 * 75);
+        const region = s.map.regions.find((r) => r.kind === kind);
+        if (!region) {
+          expect(kind).toBe('pond');
+          continue;
+        }
+        const area = polygonArea(region.points);
+        expect(area).toBeGreaterThan(kind === 'pond' ? 4 : 12);
+        expect(area).toBeLessThan(0.25 * s.map.width * s.map.height);
       }
     }
   });

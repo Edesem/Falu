@@ -6,6 +6,7 @@ import { isStump } from './nodes';
 import type { GameState } from './state';
 import { isExplored } from './fog';
 import { distanceToRegion } from './world';
+import { nearestOnStream, streamDistance } from './streams';
 
 const P = balance.paths;
 
@@ -73,9 +74,40 @@ export function blockAt(state: GameState, x: number, y: number): string | null {
 
 /** The first sample of a polyline a path cannot cross, with the reason; null if the whole line is clear. */
 export function firstBlockedSample(state: GameState, samples: readonly Pt[]): { index: number; reason: string } | null {
+  const streams = state.map.streams ?? [];
+  // A path may cross a river or creek (a ford, a plank bridge) but not run along inside it: how long the current stretch in water is, and how wide that water.
+  let wetLength = 0;
+  let wetWidth = 0;
+  let wetSine = 1;
   for (let i = 0; i < samples.length; i++) {
     const reason = blockAt(state, samples[i][0], samples[i][1]);
     if (reason) return { index: i, reason };
+    if (!streams.length) continue;
+    let width = 0;
+    let sine = 1;
+    for (const s of streams) {
+      if (streamDistance(s, samples[i][0], samples[i][1], 0) >= 0) continue;
+      const near = nearestOnStream(s, samples[i][0], samples[i][1]);
+      width = Math.max(width, near.half * 2);
+      // How square the street runs to the stream here (1 straight across, 0 along it).
+      const a = s.points[near.index];
+      const b = s.points[near.index + 1];
+      const prev = samples[Math.max(0, i - 1)];
+      const along = Math.hypot(samples[i][0] - prev[0], samples[i][1] - prev[1]) * Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (along > 0) sine = Math.min(sine, Math.abs((samples[i][0] - prev[0]) * (b[1] - a[1]) - (samples[i][1] - prev[1]) * (b[0] - a[0])) / along);
+    }
+    if (width === 0) {
+      wetLength = 0;
+      wetWidth = 0;
+      wetSine = 1;
+      continue;
+    }
+    wetLength += i ? Math.hypot(samples[i][0] - samples[i - 1][0], samples[i][1] - samples[i - 1][1]) : 0;
+    wetWidth = Math.max(wetWidth, width);
+    // Slanted crossings run further through the water, down to a slant of `crossingAngle`; shallower than that is running along.
+    wetSine = Math.min(wetSine, Math.max(sine, Math.sin((P.crossingAngle * Math.PI) / 180)));
+    if (i === 0 || i === samples.length - 1) return { index: i, reason: 'A path must start and end on dry land, not in a river or creek' };
+    if (wetLength > wetWidth / wetSine + P.crossingSlack) return { index: i, reason: 'A path may cross a river or creek, but not run along in the water' };
   }
   return null;
 }

@@ -43,4 +43,26 @@ describe('renderMinimap', () => {
     expect(px(img, s.map.width - 0.5, s.map.height - 0.5)[3]).toBe(255);
     expect(px(img, s.map.width - 0.5, s.map.height - 0.5)).not.toEqual([0, 0, 0, 255]);
   });
+
+  it('draws rivers and creeks in the water colour, and nothing of them under the fog', () => {
+    const s = createInitialState(1, 'T');
+    s.explored.fill(1);
+    s.nodes = [];
+    s.map.paths = [];
+    s.map.streams = [
+      { kind: 'river', points: [[60, 40], [60, 50], [60, 60]], widths: [2, 2, 2], levels: [0, 0, 0] },
+      { kind: 'creek', points: [[80, 40], [80, 50], [80, 60]], widths: [0.5, 0.5, 0.5], levels: [0, 0, 0] },
+    ];
+    const img = renderMinimap(s);
+    expect(px(img, 60, 50)).toEqual(MINIMAP_COLORS.pond);
+    expect(px(img, 80, 50)).toEqual(MINIMAP_COLORS.pond);
+    expect(px(img, 70, 50)).not.toEqual(MINIMAP_COLORS.pond);
+    // A river drawn as wide as it runs there: narrow at the source, wide at the mouth.
+    s.map.streams = [{ kind: 'river', points: [[10, 50], [30, 50], [50, 50]], widths: [1, 1, 4], levels: [0, 0, 0] }];
+    const tapered = renderMinimap(s);
+    expect(px(tapered, 10, 51.2)).not.toEqual(MINIMAP_COLORS.pond);
+    expect(px(tapered, 50, 51.8)).toEqual(MINIMAP_COLORS.pond);
+    s.explored.fill(0);
+    expect(px(renderMinimap(s), 60, 50)).toEqual([0, 0, 0, 255]);
+  });
 });
