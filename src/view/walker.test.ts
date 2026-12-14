@@ -38,10 +38,15 @@ describe('walkers', () => {
     expect(p[0]).toBeCloseTo(10 + 1999 * 0.001, 5);
   });
 
-  it('keeps everyone still while the game is paused, even when the target jumps', () => {
+  it('keeps walking toward a jumped target while the game is paused', () => {
     const w = createWalkers();
     w.step(1, [0, 0], 0.016, 0);
-    for (let i = 0; i < 20; i++) expect(w.step(1, [10, 0], 0.1, 0)).toEqual([0, 0]);
+    const p = w.step(1, [10, 0], 0.1, 0);
+    expect(p[0]).toBeGreaterThan(0);
+    expect(p[0]).toBeLessThanOrEqual(WALK_SPEED * 0.1 + 1e-9);
+    let q = p;
+    for (let i = 0; i < 100; i++) q = w.step(1, [10, 0], 0.1, 0);
+    expect(q).toEqual([10, 0]);
   });
 
   it('still follows small continuous target motion while paused', () => {
@@ -50,13 +55,12 @@ describe('walkers', () => {
     expect(w.step(1, [0.3, 0], 0.016, 0)).toEqual([0.3, 0]);
   });
 
-  it('heads for the latest target after resuming from a pause with several jumps', () => {
+  it('heads for the latest target after several jumps while paused', () => {
     const w = createWalkers();
     w.step(1, [0, 0], 0.016, 0);
     w.step(1, [10, 0], 0.1, 0);
     w.step(1, [0, 10], 0.1, 0);
-    const p = w.step(1, [0, 10], 0.1, 1);
-    expect(p[0]).toBeCloseTo(0, 9);
+    const p = w.step(1, [0, 10], 0.1, 0);
     expect(p[1]).toBeGreaterThan(0);
   });
 
