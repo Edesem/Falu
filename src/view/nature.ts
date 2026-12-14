@@ -69,7 +69,10 @@ function broadleafGeometry(): THREE.BufferGeometry {
 export { FOLIAGE };
 
 /** Forest where the tree nodes stand and woods on the surrounding hills. */
-export function buildTrees(s: GameState): {
+export function buildTrees(
+  s: GameState,
+  opts: { holdToyTrees?: boolean } = {},
+): {
   group: THREE.Group;
   recolor: (season: Season) => void;
   /** Draws only the trees on explored ground (`seen` answers for a world point); the rest are left out of the draw calls. */
@@ -84,11 +87,14 @@ export function buildTrees(s: GameState): {
   outlineSource: (nodeId: number) => THREE.Object3D | null;
   /**
    * Swaps the toy cones and blobs for the EZ-Tree models once they are generated. Until then (and in tests) the toy
-   * forest stands; fog and season are applied again on the swap.
+   * forest stands, unless `holdToyTrees` keeps the whole forest undrawn so the toy look never flashes on screen;
+   * fog and season are applied again on the swap.
    */
   upgrade: (lib: TreeLibrary) => void;
   /** Where the camera looks: nearby wild trees are drawn with the full EZ-Tree models, the rest with the thin far ones. */
   setFocus: (x: number, z: number) => boolean;
+  /** Draws the toy forest after all, for when the EZ-Tree models failed to load (only needed with `holdToyTrees`). */
+  showToyTrees: () => void;
 } {
   const { width, height } = s.map;
   const spots: TreeSpot[] = [];
@@ -324,7 +330,11 @@ export function buildTrees(s: GameState): {
     blobs.count = 0;
     cones.visible = blobs.visible = false;
     group.add(freeze(ezGroup));
+    group.visible = true;
     replaceEz();
+  };
+  const showToyTrees = () => {
+    group.visible = true;
   };
 
   /** Tells the forest where the camera looks; trees are redrawn with the right model once the focus has moved a few units. Returns whether they were repacked (the shadows then need redrawing). */
@@ -477,7 +487,8 @@ export function buildTrees(s: GameState): {
     outlines.set(nodeId, { key, tree });
     return tree;
   };
-  return { group: freeze(group), recolor, applyFog, reseat, update, treeNodeAt, outlineSource, upgrade, setFocus };
+  group.visible = !opts.holdToyTrees;
+  return { group: freeze(group), recolor, applyFog, reseat, update, treeNodeAt, outlineSource, upgrade, setFocus, showToyTrees };
 }
 
 /** Rocks and bushes dotted around the hills and the forest edge. */
