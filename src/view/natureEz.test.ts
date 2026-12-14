@@ -57,6 +57,16 @@ describe('the forest once EZ-Tree has loaded', () => {
     expect(near() + far()).toBe(all);
   });
 
+  it('reports whether setFocus repacked the trees, so the shadow map can be redrawn', () => {
+    const s = createInitialState(1);
+    const trees = buildTrees(s);
+    expect(trees.setFocus(-500, -500)).toBe(false);
+    trees.upgrade(lib);
+    expect(trees.setFocus(-500, -500)).toBe(false);
+    expect(trees.setFocus(-499, -500)).toBe(false);
+    expect(trees.setFocus(s.map.width / 2, s.map.height / 2)).toBe(true);
+  });
+
   it('keeps shadows for wild trees on the far model, and none for the hill woods', () => {
     const trees = buildTrees(createInitialState(1));
     trees.upgrade(lib);

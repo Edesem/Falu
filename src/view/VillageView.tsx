@@ -1162,7 +1162,8 @@ export function VillageView() {
       // Clamping moves the camera with its target, so the view slides along the edge instead of tilting.
       camera.position.add(controls.target.clone().sub(before));
       controls.update();
-      trees.setFocus(controls.target.x, controls.target.z);
+      // The far and full tree models cast different shadows, so a repack invalidates the shadow map.
+      if (trees.setFocus(controls.target.x, controls.target.z)) shadowKey++;
       if (lightNow && shadowSchedule.decide({ now: performance.now() / 1000, dir: lightNow.dir, intensity: sun.intensity, byMoon: lightNow.byMoon, staticKey: shadowKey, dynamic: villagerMeshes.size > 0 || swaying || pond.rocking() })) {
         renderer.shadowMap.needsUpdate = true;
       }
