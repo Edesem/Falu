@@ -76,7 +76,7 @@ describe('MainMenu', () => {
   });
 
   const pick = (group: string, option: string | RegExp) =>
-    fireEvent.click(within(screen.getByRole('group', { name: group })).getByRole('button', { name: option }));
+    fireEvent.click(within(screen.getByRole('radiogroup', { name: group })).getByRole('radio', { name: option }));
 
   it('New Game offers culture, location, land, woods, cozy and seed choices as buttons', () => {
     const { store } = renderMenu();
@@ -98,19 +98,52 @@ describe('MainMenu', () => {
   it('marks the chosen button and defaults each group to Random', () => {
     renderMenu();
     fireEvent.click(screen.getByRole('button', { name: 'New Game' }));
-    const land = within(screen.getByRole('group', { name: 'Land' }));
-    expect(land.getByRole('button', { name: 'Random' }).getAttribute('aria-pressed')).toBe('true');
+    const land = within(screen.getByRole('radiogroup', { name: 'Land' }));
+    expect(land.getByRole('radio', { name: 'Random' }).getAttribute('aria-checked')).toBe('true');
     pick('Land', 'Rolling');
-    expect(land.getByRole('button', { name: 'Rolling' }).getAttribute('aria-pressed')).toBe('true');
-    expect(land.getByRole('button', { name: 'Random' }).getAttribute('aria-pressed')).toBe('false');
+    expect(land.getByRole('radio', { name: 'Rolling' }).getAttribute('aria-checked')).toBe('true');
+    expect(land.getByRole('radio', { name: 'Random' }).getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('gives each choice group one tab stop and moves the choice with the arrow keys', () => {
+    renderMenu();
+    fireEvent.click(screen.getByRole('button', { name: 'New Game' }));
+    const land = within(screen.getByRole('radiogroup', { name: 'Land' }));
+    const tabStops = () => land.getAllByRole('radio').filter((r) => r.tabIndex === 0).map((r) => r.textContent);
+    expect(tabStops()).toEqual(['Random']);
+    fireEvent.keyDown(land.getByRole('radio', { name: 'Random' }), { key: 'ArrowRight' });
+    expect(land.getByRole('radio', { name: 'Flat' }).getAttribute('aria-checked')).toBe('true');
+    expect(document.activeElement).toBe(land.getByRole('radio', { name: 'Flat' }));
+    expect(tabStops()).toEqual(['Flat']);
+    fireEvent.keyDown(land.getByRole('radio', { name: 'Flat' }), { key: 'ArrowLeft' });
+    fireEvent.keyDown(land.getByRole('radio', { name: 'Random' }), { key: 'ArrowLeft' });
+    expect(land.getByRole('radio', { name: 'Very hilly' }).getAttribute('aria-checked')).toBe('true');
+    fireEvent.keyDown(land.getByRole('radio', { name: 'Very hilly' }), { key: 'Home' });
+    expect(land.getByRole('radio', { name: 'Random' }).getAttribute('aria-checked')).toBe('true');
+    fireEvent.keyDown(land.getByRole('radio', { name: 'Random' }), { key: 'End' });
+    expect(land.getByRole('radio', { name: 'Very hilly' }).getAttribute('aria-checked')).toBe('true');
+  });
+
+  it("passes 'Very hilly' and the picked region index on to the new game", () => {
+    const { store } = renderMenu();
+    const newGame = vi.spyOn(store, 'newGame');
+    fireEvent.click(screen.getByRole('button', { name: 'New Game' }));
+    pick('Land', 'Very hilly');
+    pick('Location', REGIONS[3]);
+    fireEvent.click(screen.getByRole('button', { name: 'Found the village' }));
+    expect(newGame.mock.calls[0][2]).toMatchObject({ terrain: 'hilly', region: 3 });
+  });
+
+  it('has a unique label for every region, so each Location choice can be named', () => {
+    expect(new Set(REGIONS).size).toBe(REGIONS.length);
   });
 
   it('New Game lets you pick the map size, small by default', () => {
     const { store } = renderMenu();
     fireEvent.click(screen.getByRole('button', { name: 'New Game' }));
-    const size = within(screen.getByRole('group', { name: 'Map size' }));
-    expect(size.getByRole('button', { name: /Small/ }).getAttribute('aria-pressed')).toBe('true');
-    expect(size.getAllByRole('button')).toHaveLength(3);
+    const size = within(screen.getByRole('radiogroup', { name: 'Map size' }));
+    expect(size.getByRole('radio', { name: /Small/ }).getAttribute('aria-checked')).toBe('true');
+    expect(size.getAllByRole('radio')).toHaveLength(3);
     pick('Map size', /Large/);
     fireEvent.click(screen.getByRole('button', { name: 'Found the village' }));
     expect([store.state.map.width, store.state.map.height]).toEqual([180, 135]);

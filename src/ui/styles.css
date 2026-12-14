@@ -171,9 +171,10 @@ button.small { font-size: 11px; padding: 0 5px; }
 .menu-buttons p { margin: 0; font-size: 13px; }
 .choice-field { display: flex; flex-direction: column; gap: 4px; text-align: left; font-size: 14px; }
 .choice-group { display: flex; flex-wrap: wrap; gap: 6px; }
-.menu-buttons .choice-group button { font-size: 14px; padding: 5px 10px; }
-.menu-buttons .choice-group button { flex: 1 1 auto; }
-.choice-group button[aria-pressed='true'], .choice-group button[aria-pressed='true']:hover { background: var(--red); color: #fff; border-color: var(--red); }
+.menu-buttons .choice-group button { font-size: 14px; padding: 5px 10px; flex: 1 1 auto; }
+.choice-group button[aria-checked='true'], .choice-group button[aria-checked='true']:hover { background: var(--red); color: #fff; border-color: var(--red); }
+/* The chosen button is red, so its focus ring sits off the fill where it can still be seen. */
+.choice-group button[aria-checked='true']:focus-visible { outline: 2px solid #d9a040; outline-offset: 2px; }
 .festival-score b, .modal h2 { font-family: var(--serif); }
 .log li.chronicle { font-family: var(--serif); }
 .location { margin: -6px 0 6px; font-size: 12px; }
