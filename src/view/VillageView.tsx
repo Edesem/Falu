@@ -45,6 +45,7 @@ import type { Feature } from './dirtyRect';
 import { buildFog } from './fogLayer';
 import { isExplored } from '../sim/fog';
 import { buildPond, buildRocks, buildTrees } from './nature';
+import { buildOutline } from './selectionOutline';
 import { freeze } from './staticMatrix';
 import { disposeScene } from './disposeScene';
 import { markShared } from './materials';
@@ -386,6 +387,22 @@ export function VillageView() {
     markOverlay(selectRing);
     selectRing.visible = false;
     scene.add(selectRing);
+    // A golden halo around the selected rock, bush or tree, rebuilt when the selection changes.
+    let halo: THREE.Group | null = null;
+    let haloFor: THREE.Object3D | null = null;
+    function setHalo(source: THREE.Object3D | null) {
+      if (source === haloFor) return;
+      haloFor = source;
+      if (halo) scene.remove(halo);
+      halo = source ? buildOutline(source) : null;
+      if (halo) scene.add(halo);
+    }
+    // A tree's stand-in is made once per selected tree.
+    let treeHalo: { id: number; obj: THREE.Object3D | null } | null = null;
+    function treeHaloFor(id: number) {
+      if (treeHalo?.id !== id) treeHalo = { id, obj: trees.outlineSource(id) };
+      return treeHalo.obj;
+    }
     // A boxed group gets a ring each, made on demand.
     const groupRings: THREE.Mesh[] = [];
     function ringFor(i: number) {
@@ -1117,6 +1134,13 @@ export function VillageView() {
         ring.position.set(m.position.x, m.position.y + 0.03, m.position.z);
         ring.scale.setScalar(0.5 * (1 + Math.sin(t * 4) * 0.06));
       });
+      // Rocks, bushes and trees get a halo around their shape (sheep keep the ring only).
+      let haloSource: THREE.Object3D | null = null;
+      if (sel?.type === 'node') {
+        const solid = stoneMeshes.get(sel.id) ?? bushMeshes.get(sel.id);
+        haloSource = solid ? solid.obj : sheepMeshes.has(sel.id) ? null : treeHaloFor(sel.id);
+      }
+      setHalo(haloSource);
       selectRing.visible = !!target;
       if (target) {
         const pulse = 1 + Math.sin(t * 4) * 0.06;

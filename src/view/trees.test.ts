@@ -172,3 +172,15 @@ describe('felling a tree in the forest', () => {
     expect(snapshot()).not.toEqual(before);
   });
 });
+
+describe('tree selection halo source', () => {
+  it('stands where the tree node stands, and is null for an unknown node', () => {
+    const s = createInitialState(1);
+    const node = s.nodes.find((n) => n.kind === 'tree' && n.plantedOn === undefined)!;
+    const { outlineSource } = buildTrees(s);
+    const src = outlineSource(node.id)!;
+    expect(src.position.x).toBeCloseTo(node.x);
+    expect(src.position.z).toBeCloseTo(node.y);
+    expect(outlineSource(-1)).toBeNull();
+  });
+});
