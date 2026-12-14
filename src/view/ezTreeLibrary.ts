@@ -25,13 +25,17 @@ const LEAF_TEXTURE_MEAN: Record<Species, [number, number, number]> = {
   oak: [0.117, 0.209, 0.037],
 };
 
+/** Dense needle crowns shade themselves and the season greens are dark, so pines are drawn brighter than their colour. */
+const LEAF_BRIGHTNESS: Record<Species, number> = { pine: 2.6, oak: 1.3 };
+
 /**
  * The instance colour that makes a leaf of `species` look `target` once the (green) leaf texture is multiplied in:
  * the target divided by the texture's mean colour, channel by channel. Values above 1 are fine for instance colours.
  */
 export function leafTint(species: Species, target: THREE.Color): THREE.Color {
   const [r, g, b] = LEAF_TEXTURE_MEAN[species];
-  return new THREE.Color(target.r / r, target.g / g, target.b / b);
+  const k = LEAF_BRIGHTNESS[species];
+  return new THREE.Color((target.r * k) / r, (target.g * k) / g, (target.b * k) / b);
 }
 
 export function modelVertices(m: TreeModel): number {
