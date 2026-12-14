@@ -3,6 +3,7 @@ import { forestOutlook } from './forestOutlook';
 import { treeStage } from './nodes';
 import { createInitialState, type GameState } from './state';
 import { advanceDay } from './tick';
+import { storageCap } from './building';
 
 const T = balance.nodes.tree;
 const YEAR = 4 * balance.daysPerSeason;
@@ -101,5 +102,15 @@ describe('forestOutlook', () => {
     expect(forestOutlook(s, 901)?.stock).toBe(20);
     expect(forestOutlook(s, 900)?.cutPerYear).toBeCloseTo(CUT_PER_DAY * YEAR);
     expect(forestOutlook(s)?.stock).toBe(50);
+  });
+});
+
+describe('forestOutlook and the stores', () => {
+  it('counts no cutting while the wood store is full, as the woodcutters then cut nothing', () => {
+    const s = game([{ id: 1, x: 10, y: 11, amount: T.amount }]);
+    s.resources.wood = storageCap(s);
+    const o = forestOutlook(s)!;
+    expect(o.cutPerYear).toBe(0);
+    expect(o.shrinking).toBe(false);
   });
 });

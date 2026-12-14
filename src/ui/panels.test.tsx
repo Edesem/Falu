@@ -50,6 +50,16 @@ describe('TopBar', () => {
 });
 
 describe('JobBoard', () => {
+  it('says when a hut job has nothing left in reach', () => {
+    const state = createFullVillage();
+    state.villagers.find((v) => v.job === 'idle' || v.job === 'fisher')!.job = 'miner';
+    state.buildings.push({ id: 901, kind: 'quarry', x: 10, y: 10, w: 1, h: 1, rot: 0, done: true } as never);
+    state.nodes = state.nodes.filter((n) => n.kind !== 'outcrop');
+    renderWith(<JobBoard />, new GameStore(state));
+    expect(screen.getByTestId('job-miner-empty').textContent).toMatch(/nothing left in reach/i);
+    expect(screen.queryByTestId('job-fisher-empty')).toBeNull();
+  });
+
   it('shows each job with its count, and + adds a worker', () => {
     const store = renderWith(<JobBoard />);
     const before = store.state.villagers.filter((v) => v.job === 'fisher').length;

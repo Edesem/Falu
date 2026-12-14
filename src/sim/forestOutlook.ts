@@ -1,5 +1,6 @@
 import balance from './balance.json';
 import { YEAR_DAYS } from './calendar';
+import { storageCap } from './building';
 import { BUILDING_SPECS } from './map';
 import { gatherable, regrowthPerDay } from './nodes';
 import { JOB_SPECS, workerOutputMultiplier } from './jobs';
@@ -41,8 +42,10 @@ export function forestOutlook(state: GameState, hutId?: number): ForestOutlook |
   // Each worker's yearly cut, with skill and hardship, shared out between the huts.
   const perDay = Object.values(JOB_SPECS.woodcutter.perDay).reduce((a, b) => a + b, 0) / 4;
   const crew = state.villagers.filter((v) => v.job === 'woodcutter').reduce((sum, v) => sum + workerOutputMultiplier(state, v), 0);
-  const cutPerYear = ((crew * perDay) / all.length) * huts.length * YEAR_DAYS;
   const regrowPerYear = regrow * YEAR_DAYS;
+  // Nobody cuts while the wood store is full (see dailyProduction), so the outlook then shows no pressure.
+  const storesFull = state.resources.wood >= storageCap(state);
+  const cutPerYear = storesFull ? 0 : ((crew * perDay) / all.length) * huts.length * YEAR_DAYS;
   const shrinking = cutPerYear > regrowPerYear;
   const seasonsLeft = shrinking ? stock / ((cutPerYear - regrowPerYear) / 4) : Infinity;
   return { stock, growing, regrowPerYear, cutPerYear, shrinking, seasonsLeft };
