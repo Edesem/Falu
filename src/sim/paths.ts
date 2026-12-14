@@ -6,6 +6,7 @@ import { isStump } from './nodes';
 import type { GameState } from './state';
 import { isExplored } from './fog';
 import { distanceToRegion } from './world';
+import { nearestOnStream, streamDistance } from './streams';
 
 const P = balance.paths;
 
@@ -73,9 +74,27 @@ export function blockAt(state: GameState, x: number, y: number): string | null {
 
 /** The first sample of a polyline a path cannot cross, with the reason; null if the whole line is clear. */
 export function firstBlockedSample(state: GameState, samples: readonly Pt[]): { index: number; reason: string } | null {
+  const streams = state.map.streams ?? [];
+  // A path may cross a river or creek (a ford, a plank bridge) but not run along inside it: how long the current stretch in water is, and how wide that water.
+  let wetLength = 0;
+  let wetWidth = 0;
   for (let i = 0; i < samples.length; i++) {
     const reason = blockAt(state, samples[i][0], samples[i][1]);
     if (reason) return { index: i, reason };
+    if (!streams.length) continue;
+    let width = 0;
+    for (const s of streams) {
+      if (streamDistance(s, samples[i][0], samples[i][1], 0) < 0) width = Math.max(width, nearestOnStream(s, samples[i][0], samples[i][1]).half * 2);
+    }
+    if (width === 0) {
+      wetLength = 0;
+      wetWidth = 0;
+      continue;
+    }
+    wetLength += i ? Math.hypot(samples[i][0] - samples[i - 1][0], samples[i][1] - samples[i - 1][1]) : 0;
+    wetWidth = Math.max(wetWidth, width);
+    if (i === 0 || i === samples.length - 1) return { index: i, reason: 'A path must start and end on dry land, not in a river or creek' };
+    if (wetLength > wetWidth + P.crossingSlack) return { index: i, reason: 'A path may cross a river or creek, but not run along in the water' };
   }
   return null;
 }

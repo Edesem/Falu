@@ -28,6 +28,7 @@ import {
 import { isSapling, isStump, type GameNode } from './nodes';
 import { endOrdersInside, endTask } from './orders';
 import { pathSamples } from './paths';
+import { streamBox } from './streams';
 import { nearestOnPolyline, type NearestOnPolyline, type Pt } from './spline';
 import { terrainHeight } from './terrain';
 import { lockProblem, noteBuilt } from './unlocks';
@@ -105,19 +106,41 @@ function blocks(n: GameNode): boolean {
   return n.kind === 'stone' || n.kind === 'outcrop' || !isStump(n);
 }
 
-/** Does the box lie in the lake (or touch it)? */
+/** Does the box lie in the lake, a river or a creek (or touch it)? */
 function inWater(state: GameState, o: Obb): boolean {
   const corners = obbCorners(o);
-  return state.map.regions.some(
+  const inLake = state.map.regions.some(
     (r) =>
       r.kind === 'pond' &&
       (corners.some((c) => pointInPolygon(c, r.points)) || obbPolylineDistance(o, [...r.points, r.points[0]]) < TOLERANCE),
   );
+  return inLake || obbStreamDistance(state, o) < TOLERANCE;
 }
 
-/** The nearest distance between the box and the lake's shore (0 if they touch). */
-function distanceToPond(state: GameState, o: Obb): number {
+/** The nearest distance between the box and the water's edge of any river or creek (0 if they touch, never negative). */
+function obbStreamDistance(state: GameState, o: Obb): number {
+  const box = aabbOfObb(o);
   let best = Infinity;
+  for (const s of state.map.streams ?? []) {
+    const b = streamBox(s);
+    const reach = b.half + Math.min(best, PL.reach.pond + 1);
+    if (box.maxX < b.minX - reach || box.minX > b.maxX + reach || box.maxY < b.minY - reach || box.minY > b.maxY + reach) continue;
+    for (let i = 0; i + 1 < s.points.length; i++) {
+      const a = s.points[i];
+      const c = s.points[i + 1];
+      const half = Math.max(s.widths[i], s.widths[i + 1]) / 2;
+      if (Math.max(a[0], c[0]) + half + best < box.minX || Math.min(a[0], c[0]) - half - best > box.maxX) continue;
+      if (Math.max(a[1], c[1]) + half + best < box.minY || Math.min(a[1], c[1]) - half - best > box.maxY) continue;
+      // A box whose middle lies in the water is in it, however narrow the water.
+      best = Math.min(best, Math.max(0, obbPolylineDistance(o, [a, c]) - half));
+    }
+  }
+  return best;
+}
+
+/** The nearest distance between the box and the water's edge, lake or stream (0 if they touch). */
+function distanceToPond(state: GameState, o: Obb): number {
+  let best = obbStreamDistance(state, o);
   for (const r of state.map.regions) {
     if (r.kind !== 'pond') continue;
     for (const c of obbCorners(o)) best = Math.min(best, Math.max(0, distanceToPolygon(c, r.points)));
@@ -173,7 +196,7 @@ export function placementProblem(state: GameState, kind: BuildingKind, pose: Pos
       return trees.length >= PL.nearForestTrees ? null : 'Must be next to the forest';
     }
     case 'nearPond':
-      return distanceToPond(state, o) <= PL.reach.pond ? null : 'Must be next to the pond';
+      return distanceToPond(state, o) <= PL.reach.pond ? null : 'Must be next to the pond, a river or a creek';
     case 'nearStreet':
       return state.map.paths.some((p) => obbPolylineDistance(o, pathSamples(p)) <= PL.reach.street) ? null : 'Must be next to the street';
     case 'nearOutcrop':
@@ -250,10 +273,11 @@ function searchBounds(state: GameState, kind: BuildingKind): Aabb {
     maxY: Math.max(...points.map((p) => p[1])) + margin,
   });
   const regionPoints = (k: 'pond' | 'clay') => state.map.regions.filter((r) => r.kind === k).flatMap((r) => r.points);
+  const waterPoints = () => [...regionPoints('pond'), ...(state.map.streams ?? []).flatMap((st) => st.points)];
   let points: Pt[];
   let margin: number;
   if (spec.rule === 'onClay') [points, margin] = [regionPoints('clay'), 0];
-  else if (spec.rule === 'nearPond') [points, margin] = [regionPoints('pond'), PL.reach.pond + reach];
+  else if (spec.rule === 'nearPond') [points, margin] = [waterPoints(), PL.reach.pond + reach + 1];
   else if (spec.rule === 'nearStreet') [points, margin] = [state.map.paths.flatMap((p) => pathSamples(p)), PL.reach.street + reach];
   else if (spec.rule === 'nearOutcrop') [points, margin] = [state.nodes.filter((n) => n.kind === 'outcrop').map((n): Pt => [n.x, n.y]), PL.reach.outcrop + reach];
   else return whole;

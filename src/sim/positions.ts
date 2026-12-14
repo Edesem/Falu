@@ -3,7 +3,7 @@ import type { Building, BuildingKind } from './map';
 import { calendarOf } from './calendar';
 import { attendsFono, fonoOpen } from './fonoAttendance';
 import { JOB_SPECS } from './jobs';
-import { bankPoint } from './world';
+import { bankPoint, distanceToWater, riverBankPoint } from './world';
 import { gatherSpot, homePoint, standingSpot, yardOf, yardPoint, villageCentre, walkerSpot, walkUnitsPerDay, WORK_DAY } from './orders';
 import type { GameState, Villager } from './state';
 
@@ -24,11 +24,44 @@ const WORK_BUILDING: Partial<Record<string, BuildingKind>> = {
 
 export const homeOf = (s: GameState, v: Villager): Point => homePoint(s, v);
 
-/** Fishers stand on the bank beside the lake polygon's vertices, spread around it. */
+/**
+ * Fishers stand on the bank of the lake (beside its polygon's vertices, spread around it) or of a river (creeks are too small to fish),
+ * whichever is nearest the village, sharing out between waters of about the same distance.
+ */
 function pondEdge(s: GameState, i: number): Point {
   const pond = s.map.regions.find((r) => r.kind === 'pond');
-  if (!pond) return villageCentre(s);
-  return bankPoint(pond, i * 7, O.bankGap);
+  const here = villageCentre(s);
+  type Source = { dist: number; at: (n: number) => Point };
+  const sources: Source[] = [];
+  if (pond) {
+    const dist = pond.points.reduce((best, p) => Math.min(best, Math.hypot(p[0] - here[0], p[1] - here[1])), Infinity);
+    sources.push({
+      dist,
+      at: (n) => {
+        // A stream running into the lake can cover the bank spot: take the next one round the shore.
+        let p = bankPoint(pond, n * 7, O.bankGap);
+        for (let k = 1; k < pond.points.length && distanceToWater(s.map, p[0], p[1], O.bankGap) < O.bankGap * 0.9; k++) p = bankPoint(pond, n * 7 + k, O.bankGap);
+        return p;
+      },
+    });
+  }
+  for (const river of s.map.streams ?? []) {
+    if (river.kind !== 'river') continue;
+    const dist = river.points.reduce((best, p) => Math.min(best, Math.hypot(p[0] - here[0], p[1] - here[1])), Infinity);
+    sources.push({
+      dist,
+      at: (n) => {
+        // Where the river bends back on itself or meets the lake the bank can be water: take the next spot along instead.
+        let p = riverBankPoint(river, here, n, O.bankGap, balance.map.streams.fisherSpacing);
+        for (let k = 1; k < 24 && distanceToWater(s.map, p[0], p[1], O.bankGap) < O.bankGap * 0.9; k++) p = riverBankPoint(river, here, n + 2 * k, O.bankGap, balance.map.streams.fisherSpacing);
+        return p;
+      },
+    });
+  }
+  if (!sources.length) return villageCentre(s);
+  sources.sort((a, b) => a.dist - b.dist);
+  const near = sources.filter((src) => src.dist <= sources[0].dist + balance.map.streams.fisherSpread);
+  return near[i % near.length].at(Math.floor(i / near.length));
 }
 
 /** A point given in a building's own turned frame (x along its width, y along its depth, from its centre) as a world point. */

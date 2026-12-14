@@ -57,6 +57,7 @@ export function bareWorld(seed = 1): GameState {
   s.map.paths = [];
   s.map.pads = [];
   s.map.heights = s.map.heights!.map(() => 0);
+  s.map.streams = undefined;
   s.map.regions = [
     { kind: 'pond', points: [[2, 2], [6, 2], [6, 6], [2, 6]] },
     { kind: 'clay', points: [[24, 18], [29, 18], [29, 22], [24, 22]] },

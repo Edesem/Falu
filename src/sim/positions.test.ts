@@ -3,7 +3,7 @@ import { pointInObb } from './geom';
 import { addBuilding, buildingObb } from './building';
 import balance from './balance.json';
 import { calendarOf } from './calendar';
-import { distanceToRegion, inRegion } from './world';
+import { distanceToWater, inRegion, inWater } from './world';
 import { createFullVillage } from './state';
 import { fractionAt, SUNSET_AT, WORK_ENDS } from '../view/daylight';
 import { dropOffPoint } from './orders';
@@ -124,7 +124,7 @@ describe('villagers on an order keep the working day', () => {
 });
 
 describe('fishers', () => {
-  it('stand on the bank, close to the lake polygon, never in the water', () => {
+  it('stand on the bank, close to the lake or river, never in the water', () => {
     for (let seed = 1; seed <= 20; seed++) {
       const s = createFullVillage(seed);
       s.day = 0;
@@ -132,8 +132,9 @@ describe('fishers', () => {
       people.forEach((v) => (v.job = 'fisher'));
       for (const v of people) {
         const [x, y] = workplaceOf(s, v);
-        expect(inRegion(s.map, 'pond', x, y)).toBe(false);
-        expect(distanceToRegion(s.map, 'pond', x, y)).toBeLessThan(0.6);
+        expect(inWater(s.map, x, y)).toBe(false);
+        // Creeks are too small to fish: a map with only creeks sends fishers to the village.
+        if (s.map.regions.some((r) => r.kind === 'pond') || s.map.streams?.some((st) => st.kind === 'river')) expect(distanceToWater(s.map, x, y)).toBeLessThan(0.6);
       }
     }
   }, 60_000);

@@ -1,0 +1,157 @@
+import { drawPath } from './paths';
+import { placementProblem } from './building';
+import type { GameState } from './state';
+import type { Stream } from './map';
+import { applyCommand } from './commands';
+import { bareWorld } from './testing/testPose';
+import { workplaceOf } from './positions';
+import { distanceToWater, inWater, isOpenGround, riverBankPoint } from './world';
+import { revealVillage } from './fog';
+import { streamDistance } from './streams';
+import { forestCells } from './terrain';
+
+/** A straight stream along (x0, y0) to (x1, y1), a point every half unit. */
+function straight(kind: Stream['kind'], [x0, y0]: [number, number], [x1, y1]: [number, number], width: number): Stream {
+  const n = Math.round(Math.hypot(x1 - x0, y1 - y0) / 0.5);
+  const points = Array.from({ length: n + 1 }, (_, i): [number, number] => [x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n]);
+  return { kind, points, widths: points.map(() => width), levels: points.map(() => 0) };
+}
+
+/** The bare world with the lake at (2..6, 2..6), a river down x = 40 (2 wide) and a creek along y = 50 (0.6 wide). */
+function world(): GameState {
+  const s = bareWorld();
+  s.map.streams = [straight('river', [40, 0], [40, 40], 2), straight('creek', [20, 50], [60, 50], 0.6)];
+  return s;
+}
+
+describe('water queries', () => {
+  it('tell the lake, the rivers and the creeks from dry land', () => {
+    const s = world();
+    expect(inWater(s.map, 4, 4)).toBe(true);
+    expect(inWater(s.map, 40, 20)).toBe(true);
+    expect(inWater(s.map, 40.9, 20)).toBe(true);
+    expect(inWater(s.map, 41.2, 20)).toBe(false);
+    expect(inWater(s.map, 30, 50.2)).toBe(true);
+    expect(inWater(s.map, 30, 50.5)).toBe(false);
+    expect(inWater(s.map, 70, 30)).toBe(false);
+  });
+
+  it('measure the signed distance to the nearest water, negative inside', () => {
+    const s = world();
+    expect(distanceToWater(s.map, 40, 20)).toBeCloseTo(-1);
+    expect(distanceToWater(s.map, 43, 20)).toBeCloseTo(2);
+    expect(distanceToWater(s.map, 30, 52)).toBeCloseTo(1.7);
+    expect(distanceToWater(s.map, 8, 4)).toBeCloseTo(2);
+    expect(distanceToWater(s.map, 90, 70, 5)).toBeGreaterThan(5);
+    s.map.regions = s.map.regions.filter((r) => r.kind !== 'pond');
+    s.map.streams = undefined;
+    expect(distanceToWater(s.map, 8, 4)).toBe(Infinity);
+    expect(inWater(s.map, 8, 4)).toBe(false);
+  });
+
+  it('count a stream as water for open-ground checks', () => {
+    const s = world();
+    expect(isOpenGround(s, 40, 20)).toBe(false);
+    expect(isOpenGround(s, 45, 20)).toBe(true);
+  });
+});
+
+describe('building by the water', () => {
+  it('refuses a building standing in a river or a creek', () => {
+    const s = world();
+    expect(placementProblem(s, 'field', { x: 40, y: 20, rot: 0 })).toBe('Cannot build on the water');
+    expect(placementProblem(s, 'field', { x: 30, y: 50, rot: 0 })).toBe('Cannot build on the water');
+    // A box that straddles the bank still touches the water.
+    expect(placementProblem(s, 'field', { x: 42, y: 20, rot: 0 })).toBe('Cannot build on the water');
+    expect(placementProblem(s, 'field', { x: 50, y: 20, rot: 0 })).toBeNull();
+  });
+
+  it('lets a reed bed go next to a creek or a river, and not far from any water', () => {
+    const s = world();
+    expect(placementProblem(s, 'reedBed', { x: 30, y: 52, rot: 0 })).toBeNull();
+    expect(placementProblem(s, 'reedBed', { x: 43, y: 20, rot: 0 })).toBeNull();
+    expect(placementProblem(s, 'reedBed', { x: 70, y: 20, rot: 0 })).toMatch(/pond/);
+  });
+});
+
+describe('paths and streams', () => {
+  it('may cross a river or a creek, as a ford or a bridge', () => {
+    const s = world();
+    expect(drawPath(s, [[35, 20], [45, 20]])).toBeNull();
+    expect(drawPath(s, [[30, 46], [30, 54]])).toBeNull();
+  });
+
+  it('may not run along inside the water', () => {
+    const s = world();
+    expect(drawPath(s, [[40, 5], [40, 15]])).toMatch(/water|river|creek/i);
+    expect(drawPath(s, [[30, 50], [40, 50.1]])).toMatch(/water|river|creek/i);
+    expect(s.map.paths).toHaveLength(0);
+  });
+
+  it('may not end in the water', () => {
+    const s = world();
+    expect(drawPath(s, [[35, 20], [40, 20]])).toMatch(/water|river|creek/i);
+  });
+});
+
+const goTo = (s: GameState, who: GameState['villagers'][number], x: number, y: number) =>
+  applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'point', x, y } });
+
+describe('orders and streams', () => {
+  it('refuses a move order into a river, but allows one across it', () => {
+    const s = world();
+    const who = s.villagers[0];
+    expect(goTo(s, who, 40, 20)).toBe("They can't walk there");
+    expect(goTo(s, who, 30, 50)).toBe("They can't walk there");
+    expect(goTo(s, who, 45, 20)).toBeNull();
+  });
+});
+
+describe('fishers and streams', () => {
+  it('stand on the dry bank of a river when it is the nearest water, not on a creek', () => {
+    const s = world();
+    // No lake: the river is the only fishing water (the creek is too small).
+    s.map.regions = s.map.regions.filter((r) => r.kind !== 'pond');
+    s.buildings.push({ id: 1, kind: 'house', x: 36, y: 25, rot: 0, w: 2, h: 2, progress: 1, required: 1, done: true });
+    const fishers = s.villagers.slice(0, 4);
+    fishers.forEach((v) => (v.job = 'fisher'));
+    const seen = new Set<string>();
+    for (const v of fishers) {
+      const [x, y] = workplaceOf(s, v);
+      expect(inWater(s.map, x, y)).toBe(false);
+      expect(streamDistance(s.map.streams![0], x, y)).toBeLessThan(1);
+      seen.add(`${x.toFixed(1)},${y.toFixed(1)}`);
+    }
+    expect(seen.size).toBeGreaterThan(1);
+  });
+
+  it('riverBankPoint stands beside the water on alternating banks', () => {
+    const river = straight('river', [40, 0], [40, 40], 2);
+    const a = riverBankPoint(river, [40, 20], 0, 0.3, 3);
+    const b = riverBankPoint(river, [40, 20], 1, 0.3, 3);
+    expect(Math.abs(a[0] - 40)).toBeCloseTo(1.3);
+    expect(Math.abs(b[0] - 40)).toBeCloseTo(1.3);
+    expect(Math.sign(a[0] - 40)).not.toBe(Math.sign(b[0] - 40));
+  });
+});
+
+describe('fog and trees near streams', () => {
+  it('lifts the fog over a stream near the village', () => {
+    const s = world();
+    s.explored.fill(0);
+    s.buildings.push({ id: 1, kind: 'house', x: 15, y: 15, rot: 0, w: 2, h: 2, progress: 1, required: 1, done: true });
+    revealVillage(s);
+    const col = Math.floor(40 / 2.5);
+    const row = Math.floor(20 / 2.5);
+    const cols = Math.ceil(s.map.width / 2.5);
+    expect(s.explored[row * cols + col]).toBe(1);
+  });
+
+  it('keeps trees off the water and its banks', () => {
+    const s = world();
+    for (const [x, y] of forestCells(s.map, 3)) {
+      expect(streamDistance(s.map.streams![0], x + 0.5, y + 0.5)).toBeGreaterThan(1.5);
+      expect(streamDistance(s.map.streams![1], x + 0.5, y + 0.5)).toBeGreaterThan(0.8);
+    }
+  });
+});
