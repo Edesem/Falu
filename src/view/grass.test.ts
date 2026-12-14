@@ -2,21 +2,32 @@ import * as THREE from 'three';
 import balance from '../sim/balance.json';
 import { createInitialState } from '../sim/state';
 import { pointInObb } from '../sim/geom';
+import { terrainHeight } from '../sim/terrain';
 import {
   bindGrassMasks,
   bladeGeometry,
   bladeHeight,
   buildGrass,
-  chunkLod,
+  chunkIsFar,
+  clampBladeWidth,
+  grassCoverage,
   grassDirtyBoxes,
   grassFeatures,
-  grassLod,
+  bladeLeavingScale,
+  grassKeepFraction,
+  grassKept,
   grassMaterial,
+  grassPixelsPerUnit,
+  grassReach,
+  grassSwitchDistance,
+  GRASS_FAR,
   GRASS_SWAY,
   rebuildGrassArea,
   unpackBlade,
+  unpackFlags,
   updateGrassLod,
 } from './grass';
+import { CAMERA_MAX_DISTANCE } from './cameraLimits';
 import { dirtyRect } from './dirtyRect';
 import { LOOKS } from './looks';
 import { swayMaterial } from './crops';
@@ -26,6 +37,8 @@ import { disposeScene } from './disposeScene';
 import { isShared } from './materials';
 
 const G = balance.grass;
+// The dense meadow has over a million blades, so some tests here walk many of them: allow more than the default 5 s on a slow runner.
+vi.setConfig({ testTimeout: 30000 });
 
 interface ChunkInfo {
   kind: 'near' | 'far';
@@ -37,12 +50,17 @@ const meshes = (g: THREE.Group, kind: 'near' | 'far' = 'near') => (g.children as
 const countOf = (m: THREE.Mesh) => (m.userData.grass as ChunkInfo).count;
 const total = (g: THREE.Group) => meshes(g).reduce((t, m) => t + countOf(m), 0);
 const instances = (m: THREE.Mesh) => (m.geometry as THREE.InstancedBufferGeometry).getAttribute('faluInst') as THREE.InstancedBufferAttribute;
+const extras = (m: THREE.Mesh) => (m.geometry as THREE.InstancedBufferGeometry).getAttribute('faluInst2') as THREE.InstancedBufferAttribute;
+/** A villager's height (src/view/people.ts: body at y 0.325 plus the hat). */
+const VILLAGER = 0.42;
 
 describe('blade geometry', () => {
-  it('has a near blade of 3 segments: 7 vertices and 5 triangles, indexed', () => {
+  it('has a near blade of 3 folded segments: a centre vertex per row, 10 vertices and 10 triangles, indexed', () => {
     const g = bladeGeometry('near');
-    expect(g.getAttribute('position').count).toBe(7);
-    expect(g.index!.count / 3).toBe(5);
+    expect(g.getAttribute('position').count).toBe(10);
+    expect(g.index!.count / 3).toBe(10);
+    const side = Array.from(g.getAttribute('faluSide').array as Float32Array);
+    expect(side.filter((v) => v === 0).length).toBe(4);
   });
 
   it('has a far blade of one triangle', () => {
@@ -69,12 +87,17 @@ describe('blade geometry', () => {
     }
   });
 
-  it('makes the far blade wider than the near one, to make up for the thinning', () => {
-    const width = (lod: 'near' | 'far') => {
-      const p = bladeGeometry(lod).getAttribute('position');
-      return Math.max(...Array.from({ length: p.count }, (_, i) => p.getX(i)));
+  it('gives the far blade the same root width and tip as the near one: it only drops curve segments', () => {
+    const root = (lod: 'near' | 'far') => {
+      const g = bladeGeometry(lod);
+      const p = g.getAttribute('position');
+      const h = g.getAttribute('faluH');
+      const xs = Array.from({ length: p.count }, (_, i) => (h.getX(i) === 0 ? Math.abs(p.getX(i)) : 0));
+      return Math.max(...xs);
     };
-    expect(width('far')).toBeGreaterThan(width('near'));
+    expect(root('far')).toBe(root('near'));
+    expect(G).not.toHaveProperty('width.far');
+    expect(bladeGeometry('far').getAttribute('position').count).toBeLessThan(bladeGeometry('near').getAttribute('position').count);
   });
 });
 
@@ -222,11 +245,33 @@ describe('grass chunks', () => {
         expect(sphere.center.x).toBeLessThanOrEqual(x0 + size);
         expect(sphere.center.z).toBeGreaterThanOrEqual(z0);
         expect(sphere.center.z).toBeLessThanOrEqual(z0 + size);
-        // ... and is no bigger than the chunk plus the tallest blade.
-        expect(sphere.radius).toBeLessThan((size * Math.SQRT2) / 2 + 2);
+        // ... and is no bigger than the chunk plus the blades' full reach.
+        expect(sphere.radius).toBeLessThan((size * Math.SQRT2) / 2 + 3);
         // Every blade lies inside it.
         const a = instances(m);
         for (let i = 0; i < a.count; i += 7) expect(Math.hypot(a.getX(i) - sphere.center.x, a.getZ(i) - sphere.center.z)).toBeLessThanOrEqual(sphere.radius);
+      }
+  });
+
+  it('hold every vertex of every blade at full height, lean and sway inside the bounding sphere and box (#302)', () => {
+    const tilt = G.look.lean * 1.3 + GRASS_SWAY * 1.1 + G.wave.strength;
+    for (const kind of ['near', 'far'] as const)
+      for (const m of meshes(group, kind)) {
+        const sphere = m.geometry.boundingSphere!;
+        const box = m.geometry.boundingBox!;
+        const a = instances(m);
+        const e = extras(m);
+        const p = new THREE.Vector3();
+        let outside = 0;
+        for (let i = 0; i < a.count; i++) {
+          const h = bladeHeight('summer', unpackBlade(a.getW(i)), unpackFlags(e.getZ(i)).kind);
+          // The worst case of the blade's tip: straight up the full height, and over to every side by the lean and sway.
+          for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [0, 0]]) {
+            p.set(a.getX(i) + dx * h * tilt, a.getY(i) + h, a.getZ(i) + dz * h * tilt);
+            if (!sphere.containsPoint(p) || !box.containsPoint(p)) outside++;
+          }
+        }
+        expect(outside, m.name).toBe(0);
       }
   });
 
@@ -243,8 +288,22 @@ describe('grass chunks', () => {
     expect(b).toBeDefined();
     for (const m of meshes(group)) {
       const a = instances(m);
-      for (let i = 0; i < a.count; i++) expect(pointInObb([a.getX(i), a.getZ(i)], b)).toBe(false);
+      for (let i = 0; i < a.count; i += 3) expect(pointInObb([a.getX(i), a.getZ(i)], b)).toBe(false);
     }
+  });
+
+  it('lie on the land, even a blade of a clump that spills over the edge of its cell', () => {
+    const s2 = createInitialState(1, 'x');
+    const g2 = buildGrass(s2, 'summer');
+    const errs: number[] = [];
+    for (const m of meshes(g2)) {
+      const a = instances(m);
+      for (let i = 0; i < a.count; i += 3) errs.push(Math.abs(a.getY(i) + 0.02 - terrainHeight(s2.map, a.getX(i), a.getZ(i))));
+    }
+    errs.sort((x, y) => x - y);
+    // The 1-unit lattice cannot follow the steepest edges of a levelled building site, so judge the bulk, not the worst blade.
+    expect(errs[Math.floor(errs.length * 0.99)]).toBeLessThan(0.02);
+    expect(errs[Math.floor(errs.length * 0.5)]).toBeLessThan(0.002);
   });
 
   it('lie on the land', () => {
@@ -286,12 +345,38 @@ describe('grass density', () => {
     expect(ratio).toBeLessThan(0.55);
   });
 
-  it('draws the far chunks with a thinned subset of the same blades', () => {
+  it('gives the far mesh the very same blades: one shared buffer, cut only where the per-blade threshold removes them anyway', () => {
     const near = meshes(summer).find((m) => countOf(m) > 100)!;
-    const far = meshes(summer, 'far').find((m) => (m.userData.grass as ChunkInfo).cx === (near.userData.grass as ChunkInfo).cx && (m.userData.grass as ChunkInfo).cy === (near.userData.grass as ChunkInfo).cy)!;
+    const info = near.userData.grass as ChunkInfo;
+    const far = meshes(summer, 'far').find((m) => (m.userData.grass as ChunkInfo).cx === info.cx && (m.userData.grass as ChunkInfo).cy === info.cy)!;
     expect(instances(far)).toBe(instances(near));
-    expect((far.geometry as THREE.InstancedBufferGeometry).instanceCount).toBe(Math.ceil(countOf(near) * G.lod.farKeep));
-    expect((near.geometry as THREE.InstancedBufferGeometry).instanceCount).toBe(countOf(near));
+    expect(extras(far)).toBe(extras(near));
+    const nearCount = (near.geometry as THREE.InstancedBufferGeometry).instanceCount;
+    const farCount = (far.geometry as THREE.InstancedBufferGeometry).instanceCount;
+    expect(nearCount).toBe(countOf(near));
+    expect(farCount).toBeLessThanOrEqual(nearCount);
+    // Every blade the shader could keep on a far chunk is drawn; every blade left out has a threshold above the cut.
+    const cut = grassKeepFraction(G.lod.segmentPx / (1 - G.lod.hysteresis));
+    const e = extras(near);
+    for (let i = 0; i < nearCount; i++) {
+      if (i < farCount) continue;
+      expect(e.getX(i)).toBeGreaterThanOrEqual(cut - 1e-9);
+    }
+    for (let i = 0; i < farCount - 1; i++) expect(e.getX(i)).toBeLessThanOrEqual(cut + 1 / 256 + 1e-9);
+  });
+
+  it('stores each chunk\'s blades in ascending order of their thinning number, so a prefix is a stable thinning', () => {
+    for (const m of meshes(summer).slice(0, 30)) {
+      const e = extras(m);
+      let last = -1;
+      for (let i = 0; i < e.count; i++) {
+        expect(e.getX(i)).toBeGreaterThanOrEqual(0);
+        expect(e.getX(i)).toBeLessThan(1);
+        // Ordered by the 1/256 bucket (a counting sort), so within a bucket the numbers are free.
+        expect(Math.floor(e.getX(i) * 256)).toBeGreaterThanOrEqual(last);
+        last = Math.floor(e.getX(i) * 256);
+      }
+    }
   });
 });
 
@@ -314,7 +399,30 @@ describe('grass heights', () => {
     expect(summer).toBeGreaterThan(tallest('spring'));
     expect(summer).toBeLessThanOrEqual(G.seasons.summer.tall[1] + 1e-6);
     expect(summer).toBeGreaterThan(G.seasons.summer.tall[1] * 0.9);
-    expect(summer).toBeGreaterThanOrEqual(0.4);
+  });
+
+  it('keeps summer pasture at ankle to mid-shin and hay meadow at knee to thigh: every blade below a villager', () => {
+    expect(G.seasons.summer.pasture[0]).toBeGreaterThanOrEqual(0.04 - 1e-9);
+    expect(G.seasons.summer.pasture[1]).toBeLessThanOrEqual(0.09 + 1e-9);
+    expect(G.seasons.summer.tall[0]).toBeGreaterThanOrEqual(0.12 - 1e-9);
+    expect(G.seasons.summer.tall[1]).toBeLessThanOrEqual(0.24 + 1e-9);
+    for (const season of ['spring', 'summer', 'autumn', 'winter'] as const) {
+      const g = buildGrass(s, season);
+      let tallest = 0;
+      for (const m of meshes(g)) {
+        const a = instances(m);
+        const e = extras(m);
+        for (let i = 0; i < a.count; i++) tallest = Math.max(tallest, bladeHeight(season, unpackBlade(a.getW(i)), unpackFlags(e.getZ(i)).kind));
+      }
+      expect(tallest).toBeGreaterThan(0);
+      expect(tallest, season).toBeLessThan(VILLAGER);
+      if (season !== 'summer') expect(G.seasons[season].tall[1]).toBeLessThanOrEqual(G.seasons.summer.tall[1]);
+    }
+  });
+
+  it('keeps a high aspect ratio: a blade is 1:15 to 1:40 as wide as it is tall', () => {
+    expect(G.width.aspect).toBeGreaterThanOrEqual(15);
+    expect(G.width.aspect).toBeLessThanOrEqual(40);
   });
 
   it('has tall blades only where it is lush, and none in winter', () => {
@@ -347,43 +455,182 @@ describe('grass heights', () => {
   });
 });
 
+describe('grass thinning by projected size', () => {
+  const sizes = [400, 300, 200, 150, 100, 70, 50, 35, 25, 18, 12, 8, 5];
+
+  it('keeps a smaller share of the blades the smaller a unit looks on screen, never below the floor', () => {
+    let last = 2;
+    for (const px of sizes) {
+      const k = grassKeepFraction(px);
+      expect(k).toBeLessThanOrEqual(last);
+      expect(k).toBeGreaterThanOrEqual(G.keep.min);
+      expect(k).toBeLessThanOrEqual(1);
+      last = k;
+    }
+    expect(grassKeepFraction(1e6)).toBe(1);
+    expect(grassKeepFraction(0.001)).toBe(G.keep.min);
+  });
+
+  it('is stable: a blade kept at one distance is kept at every nearer one, for every blade', () => {
+    for (let r = 0; r < 1; r += 0.01) {
+      let keptBefore = false;
+      // From far (small px) to near (large px): once kept, always kept.
+      for (const px of [...sizes].reverse()) {
+        const kept = grassKept(px, r);
+        if (keptBefore) expect(kept, `blade ${r} at ${px}`).toBe(true);
+        keptBefore = keptBefore || kept;
+      }
+    }
+  });
+
+  it('keeps coverage constant: kept count times width stays within 15 % across the distance range, until the floor', () => {
+    const base = grassCoverage(G.keep.fullPx);
+    for (const px of sizes.filter((p) => p >= G.keep.fullPx * Math.sqrt(G.keep.min))) {
+      expect(grassCoverage(px) / base).toBeGreaterThan(0.85);
+      expect(grassCoverage(px) / base).toBeLessThan(1.15);
+    }
+    // Past the floor the blades keep widening in proportion, so coverage still holds.
+    expect(grassCoverage(5) / base).toBeGreaterThan(0.85);
+    expect(grassCoverage(5) / base).toBeLessThan(1.15);
+  });
+
+  it('shrinks only a blade that is on its way out: every blade is full size while nothing is being thinned', () => {
+    // Close up the whole field is kept: no blade is stunted, whatever its thinning number.
+    for (let thin = 0; thin < 1; thin += 0.01) expect(bladeLeavingScale(1, thin)).toBe(1);
+    // As the share kept falls, the blades just under the threshold shrink (never to a point), the rest stay full size.
+    const keep = 0.7;
+    expect(bladeLeavingScale(keep, keep - 0.001)).toBeLessThan(0.7);
+    expect(bladeLeavingScale(keep, keep - 0.001)).toBeGreaterThanOrEqual(0.5);
+    expect(bladeLeavingScale(keep, 0.1)).toBe(1);
+    // Continuous in the share kept: a blade does not jump in size as the camera crosses full density.
+    expect(Math.abs(bladeLeavingScale(0.999, 0.99) - bladeLeavingScale(1, 0.99))).toBeLessThan(0.05);
+  });
+
+  it('clamps a blade to a minimum width on screen and leaves a near blade alone', () => {
+    const half = 0.003;
+    expect(clampBladeWidth(half, 400).half).toBe(half);
+    expect(clampBladeWidth(half, 400).widened).toBe(0);
+    for (const px of [30, 10, 2]) {
+      const c = clampBladeWidth(half, px);
+      expect(c.half * 2 * px).toBeGreaterThanOrEqual(G.pixel.minWidth - 1e-9);
+      expect(c.half).toBeGreaterThanOrEqual(half);
+      expect(c.widened).toBeGreaterThan(0);
+      expect(c.widened).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('turns pixels per unit into the same number whatever the window: height times the projection', () => {
+    const cam = new THREE.PerspectiveCamera(42, 16 / 9, 0.1, 400);
+    expect(grassPixelsPerUnit(720, cam)).toBeCloseTo(720 / (2 * Math.tan((21 * Math.PI) / 180)), 3);
+    expect(grassPixelsPerUnit(1440, cam)).toBeCloseTo(grassPixelsPerUnit(720, cam) * 2, 3);
+  });
+});
+
 describe('grass level of detail', () => {
-  it('picks near, far or hidden by the balance distances', () => {
-    expect(grassLod(0)).toBe('near');
-    expect(grassLod(G.lod.near - 0.01)).toBe('near');
-    expect(grassLod(G.lod.near + 0.01)).toBe('far');
-    expect(grassLod(G.lod.far - 0.01)).toBe('far');
-    expect(grassLod(G.lod.far + 0.01)).toBe('hidden');
+  it('draws grass right out to beyond the camera\'s farthest distance, from one shared constant', () => {
+    expect(GRASS_FAR).toBeGreaterThanOrEqual(CAMERA_MAX_DISTANCE + 20);
+    expect(CAMERA_MAX_DISTANCE).toBe(45);
   });
 
-  it('draws both for a chunk across the blend band, so blades swap by size and never pop', () => {
-    expect(chunkLod(0, 5)).toEqual({ near: true, far: false });
-    expect(chunkLod(G.lod.near - 1, G.lod.near + 6)).toEqual({ near: true, far: true });
-    expect(chunkLod(G.lod.near + 1, G.lod.near + 9)).toEqual({ near: false, far: true });
-    expect(chunkLod(G.lod.far + 1, G.lod.far + 9)).toEqual({ near: false, far: false });
+  it('switches segment count at a distance that follows the pixels per unit, not a fixed distance', () => {
+    expect(grassSwitchDistance(1000)).toBeCloseTo(1000 / G.lod.segmentPx, 6);
+    expect(grassSwitchDistance(2000)).toBeCloseTo(2 * grassSwitchDistance(1000), 6);
   });
 
-  it('shows each chunk by its distance to the camera, each frame', () => {
+  it('has hysteresis: a chunk does not flip back for distance changes smaller than the margin', () => {
+    const T = 20;
+    const h = G.lod.hysteresis;
+    // Walk out across the threshold and back, in small steps inside the band: no flip at all.
+    let far = false;
+    let flips = 0;
+    for (const f of [0.9, 0.95, 1.0, 1.05, 1.0, 0.95, 0.9, 0.95, 1.0]) {
+      const next = chunkIsFar(far, T * f, T);
+      if (next !== far) flips++;
+      far = next;
+    }
+    expect(flips).toBe(0);
+    // Past the margin it goes far, and it stays far until it comes a margin inside the threshold.
+    far = chunkIsFar(false, T * (1 + h) + 0.01, T);
+    expect(far).toBe(true);
+    expect(chunkIsFar(true, T * (1 - h) + 0.01, T)).toBe(true);
+    expect(chunkIsFar(true, T * (1 - h) - 0.01, T)).toBe(false);
+    expect(chunkIsFar(false, T * (1 + h) - 0.01, T)).toBe(false);
+  });
+
+  it('shows each chunk\'s near or far mesh with hysteresis, hides those past the far limit, and allocates nothing', () => {
     const s = createInitialState(1, 'x');
     const g = buildGrass(s, 'summer');
     const cam = new THREE.Vector3(s.map.width / 2, 12, s.map.height / 2);
-    updateGrassLod(g, cam);
+    const px = 900;
+    updateGrassLod(g, cam, px);
     const visible = (kind: 'near' | 'far') => meshes(g, kind).filter((m) => m.visible).length;
     expect(visible('near')).toBeGreaterThan(0);
     expect(visible('far')).toBeGreaterThan(0);
-    expect(visible('near')).toBeLessThan(meshes(g).length);
-    // Far above the map: all hidden.
-    updateGrassLod(g, new THREE.Vector3(50, 400, 40));
+    // Exactly one mesh of each chunk is drawn.
+    const chunks = new Map<string, number>();
+    for (const m of g.children as THREE.Mesh[]) if (m.visible) chunks.set(`${(m.userData.grass as ChunkInfo).cx},${(m.userData.grass as ChunkInfo).cy}`, (chunks.get(`${(m.userData.grass as ChunkInfo).cx},${(m.userData.grass as ChunkInfo).cy}`) ?? 0) + 1);
+    for (const n of chunks.values()) expect(n).toBe(1);
+    // Far above the limit: all hidden.
+    updateGrassLod(g, new THREE.Vector3(50, GRASS_FAR + 400, 40), px);
     expect(visible('near') + visible('far')).toBe(0);
-    // Close to the ground: only a few near chunks.
-    updateGrassLod(g, new THREE.Vector3(50, 1, 40));
-    for (const m of meshes(g)) if (m.visible) expect(Math.hypot((m.geometry.boundingSphere!.center.x - 50), m.geometry.boundingSphere!.center.z - 40)).toBeLessThan(G.lod.near + G.chunk * 2);
+    // Close to the ground: only near chunks around, and the same camera twice gives the same picture.
+    updateGrassLod(g, new THREE.Vector3(50, 1, 40), px);
+    const before = (g.children as THREE.Mesh[]).map((m) => m.visible);
+    updateGrassLod(g, new THREE.Vector3(50, 1, 40), px);
+    expect((g.children as THREE.Mesh[]).map((m) => m.visible)).toEqual(before);
+    // Nudging the camera by less than the margin flips no chunk.
+    updateGrassLod(g, new THREE.Vector3(50.2, 1, 40), px);
+    expect((g.children as THREE.Mesh[]).map((m) => m.visible)).toEqual(before);
   });
 
-  it('allocates nothing per frame: the verdicts are shared objects', () => {
-    expect(chunkLod(0, 5)).toBe(chunkLod(1, 6));
-    expect(chunkLod(G.lod.near - 1, G.lod.near + 6)).toBe(chunkLod(G.lod.near - 2, G.lod.near + 7));
-    expect(chunkLod(G.lod.far + 1, G.lod.far + 9)).toBe(chunkLod(G.lod.far + 3, G.lod.far + 11));
+  it('draws only the blades of a chunk its distance can keep: fewer the farther it is, never one that would be seen missing', () => {
+    const s = createInitialState(1, 'x');
+    const g = buildGrass(s, 'summer');
+    const px = 900;
+    const counts = (cam: THREE.Vector3) => {
+      updateGrassLod(g, cam, px);
+      return new Map((g.children as THREE.Mesh[]).filter((m) => m.visible).map((m) => [m.name.replace(/-(near|far)$/, ''), { name: m.name, count: (m.geometry as THREE.InstancedBufferGeometry).instanceCount }]));
+    };
+    const here = counts(new THREE.Vector3(s.map.width / 2, 14, s.map.height / 2));
+    const there = counts(new THREE.Vector3(s.map.width / 2, 40, s.map.height / 2));
+    let fewer = 0;
+    for (const [name, now] of there) {
+      const m = (g.children as THREE.Mesh[]).find((c) => c.name === now.name)!;
+      const a = now.count;
+      const b = here.get(name);
+      if (!b) continue;
+      const before = b.count;
+      expect(a).toBeLessThanOrEqual(before);
+      if (a < before && m.name.endsWith('far') && b.name.endsWith('far')) fewer++;
+      // Every blade left out is one the threshold removes at the chunk's nearest distance.
+      const info = m.userData.grass as ChunkInfo & { minX: number; maxX: number; minY: number; maxY: number; minZ: number; maxZ: number };
+      const cam = new THREE.Vector3(s.map.width / 2, 40, s.map.height / 2);
+      const d = Math.hypot(Math.max(info.minX - cam.x, 0, cam.x - info.maxX), Math.max(info.minY - cam.y, 0, cam.y - info.maxY), Math.max(info.minZ - cam.z, 0, cam.z - info.maxZ));
+      const keep = grassKeepFraction(px / Math.max(d - 0.3, 0.5));
+      const e = extras(m);
+      for (let i = a; i < Math.min(e.count, a + 5); i++) expect(e.getX(i)).toBeGreaterThanOrEqual(keep - 1 / 256 - 1e-9);
+    }
+    expect(fewer).toBeGreaterThan(0);
+  });
+
+  it('shows no blade fully hidden at the camera\'s farthest distance: every chunk within the limit is drawn', () => {
+    const s = createInitialState(1, 'x');
+    const g = buildGrass(s, 'summer');
+    const cx = s.map.width / 2;
+    const cz = s.map.height / 2;
+    // A camera at max distance from a target at the map centre, looking down at 45 degrees.
+    const cam = new THREE.Vector3(cx, CAMERA_MAX_DISTANCE * 0.7, cz + CAMERA_MAX_DISTANCE * 0.7);
+    updateGrassLod(g, cam, 900);
+    const drawn = new Set<string>();
+    for (const m of g.children as THREE.Mesh[]) if (m.visible) drawn.add(`${(m.userData.grass as ChunkInfo).cx},${(m.userData.grass as ChunkInfo).cy}`);
+    for (const m of g.children as THREE.Mesh[]) {
+      const c = m.userData.grass as ChunkInfo & { minX: number; maxX: number; minZ: number; maxZ: number; minY: number; maxY: number };
+      const dx = Math.max(c.minX - cam.x, 0, cam.x - c.maxX);
+      const dz = Math.max(c.minZ - cam.z, 0, cam.z - c.maxZ);
+      if (Math.hypot(dx, cam.y, dz) < CAMERA_MAX_DISTANCE + 10) expect(drawn.has(`${c.cx},${c.cy}`), `${c.cx},${c.cy}`).toBe(true);
+    }
+    const anyVisible = (g.children as THREE.Mesh[]).filter((m) => m.visible).length;
+    expect(anyVisible).toBeGreaterThan(meshes(g).length * 0.8);
   });
 });
 
@@ -405,7 +652,7 @@ describe('rebuilding part of the grass', () => {
     expect(redone).toBeLessThan(before.size / 4);
     for (const m of meshes(g)) {
       const a = instances(m);
-      for (let i = 0; i < a.count; i++) expect(pointInObb([a.getX(i), a.getZ(i)], house)).toBe(false);
+      for (let i = 0; i < a.count; i += 3) expect(pointInObb([a.getX(i), a.getZ(i)], house)).toBe(false);
     }
   });
 });
@@ -464,13 +711,15 @@ describe('what makes the grass need redoing: plots and distant changes', () => {
 });
 
 describe('building the grass', () => {
-  it('takes far less than the old per-tuft loop on the starting map', () => {
+  it('takes far less than the old per-tuft loop on the starting map: well under a microsecond a blade', () => {
     const s = createInitialState(1, 'x');
     buildGrass(s, 'summer');
     const t = performance.now();
-    buildGrass(s, 'summer');
-    // About 30 ms on a normal machine; the old build took ~250 ms. The bound is loose so a loaded machine does not flake.
-    expect(performance.now() - t).toBeLessThan(150);
+    const g = buildGrass(s, 'summer');
+    const ms = performance.now() - t;
+    // About 0.16 microseconds a blade on a normal machine (the dense meadow takes ~190 ms); the old per-tuft loop took ~250 ms for a
+    // fraction of the blades. Per blade, so a density change does not need a new bound; loose so a loaded machine does not flake.
+    expect(ms / total(g)).toBeLessThan(0.0008);
   });
 
   it('is the same grass every time for a game', () => {
@@ -504,5 +753,195 @@ describe('disposing the grass', () => {
     expect(freed).toBe(1);
     expect(materialFreed).toBe(0);
     expect(bladeFreed).toBe(0);
+  });
+});
+
+/* ------------------------------------------------------------------------------------------------ the meadow look */
+
+describe('grass clumps', () => {
+  const s = createInitialState(1, 'x');
+  const g = buildGrass(s, 'summer');
+
+  it('grow blades in clumps of the balance size, each within the clump radius of the others', () => {
+    const [lo, hi] = G.clump.size;
+    let sizes: number[] = [];
+    for (const m of meshes(g).slice(10, 22)) {
+      const a = instances(m);
+      const e = extras(m);
+      const byClump = new Map<number, number[]>();
+      for (let i = 0; i < a.count; i++) {
+        const id = e.getW(i);
+        if (!byClump.has(id)) byClump.set(id, []);
+        byClump.get(id)!.push(i);
+      }
+      for (const members of byClump.values()) {
+        sizes.push(members.length);
+        expect(members.length).toBeLessThanOrEqual(hi);
+        for (const i of members) for (const j of members) expect(Math.hypot(a.getX(i) - a.getX(j), a.getZ(i) - a.getZ(j))).toBeLessThanOrEqual(2 * G.clump.radius + 1e-4);
+      }
+    }
+    sizes = sizes.sort((x, y) => x - y);
+    expect(sizes.length).toBeGreaterThan(50);
+    // Clumps a building or a tree cut into are smaller, so the middle of the range is what counts.
+    const median = sizes[Math.floor(sizes.length / 2)];
+    expect(median).toBeGreaterThanOrEqual(lo);
+    expect(median).toBeLessThanOrEqual(hi);
+  });
+
+  it('lean every blade outward from its clump centre: its facing direction points away from the clump\'s middle', () => {
+    let tested = 0;
+    let outward = 0;
+    for (const m of meshes(g).slice(10, 22)) {
+      const a = instances(m);
+      const e = extras(m);
+      const byClump = new Map<number, number[]>();
+      for (let i = 0; i < a.count; i++) {
+        const id = e.getW(i);
+        if (!byClump.has(id)) byClump.set(id, []);
+        byClump.get(id)!.push(i);
+      }
+      for (const members of byClump.values()) {
+        if (members.length < 6) continue;
+        const cx = members.reduce((t, i) => t + a.getX(i), 0) / members.length;
+        const cz = members.reduce((t, i) => t + a.getZ(i), 0) / members.length;
+        for (const i of members) {
+          const dx = a.getX(i) - cx;
+          const dz = a.getZ(i) - cz;
+          const d = Math.hypot(dx, dz);
+          // Blades near the middle have no clear outward direction (and the middle is only estimated).
+          if (d < 0.7 * G.clump.radius) continue;
+          const rot = unpackBlade(a.getW(i)).rotation;
+          // The blade leans along its facing direction, perpendicular to its width axis (cos rot, sin rot).
+          const facing = [-Math.sin(rot), Math.cos(rot)];
+          tested++;
+          if ((facing[0] * dx + facing[1] * dz) / d > 0.5) outward++;
+        }
+      }
+    }
+    expect(tested).toBeGreaterThan(100);
+    expect(outward / tested).toBeGreaterThan(0.85);
+  });
+});
+
+describe('grass colour, seed heads and flowers by season', () => {
+  const s = createInitialState(1, 'x');
+  const tally = (season: 'spring' | 'summer' | 'autumn' | 'winter') => {
+    const g = buildGrass(s, season);
+    const t = { all: 0, dry: 0, seed: 0, flower: 0, tallSeed: 0 };
+    for (const m of meshes(g)) {
+      const e = extras(m);
+      const a = instances(m);
+      for (let i = 0; i < a.count; i++) {
+        const f = unpackFlags(e.getZ(i));
+        t.all++;
+        if (f.dry) t.dry++;
+        if (f.kind === 'seed') {
+          t.seed++;
+          if (unpackBlade(a.getW(i)).tall) t.tallSeed++;
+        }
+        if (f.kind === 'flower') {
+          t.flower++;
+          expect(f.flower).toBeGreaterThanOrEqual(0);
+          expect(f.flower).toBeLessThan(4);
+        }
+      }
+    }
+    return t;
+  };
+
+  it('marks a share of blades dry, as the balance numbers say, and more in autumn', () => {
+    const summer = tally('summer');
+    expect(summer.dry / summer.all).toBeGreaterThan(G.seasons.summer.dry * 0.75);
+    expect(summer.dry / summer.all).toBeLessThan(G.seasons.summer.dry * 1.25);
+    expect(G.seasons.summer.dry).toBeGreaterThanOrEqual(0.1);
+    expect(G.seasons.summer.dry).toBeLessThanOrEqual(0.2);
+    const autumn = tally('autumn');
+    expect(autumn.dry / autumn.all).toBeGreaterThan(summer.dry / summer.all);
+  });
+
+  it('grows seed heads only on hay-meadow blades, from late spring to autumn, and never in winter', () => {
+    for (const season of ['spring', 'summer', 'autumn'] as const) {
+      const t = tally(season);
+      expect(t.seed, season).toBeGreaterThan(0);
+      expect(t.seed).toBe(t.tallSeed);
+    }
+    expect(tally('winter').seed).toBe(0);
+  });
+
+  it('scatters wildflowers in spring and summer only', () => {
+    expect(tally('spring').flower).toBeGreaterThan(0);
+    expect(tally('summer').flower).toBeGreaterThan(0);
+    expect(tally('autumn').flower).toBe(0);
+    expect(tally('winter').flower).toBe(0);
+  });
+
+  it('keeps seed heads and flowers together under 5 % of the blades', () => {
+    for (const season of ['spring', 'summer', 'autumn', 'winter'] as const) {
+      const t = tally(season);
+      expect((t.seed + t.flower) / t.all, season).toBeLessThan(0.05);
+    }
+  });
+
+  it('colours the flowers from the season look', () => {
+    expect(LOOKS.summer.flowers.length).toBeGreaterThan(0);
+    const u = compile(grassMaterial('summer')).uniforms.faluGrassFlowers.value as THREE.Color[];
+    expect(u.length).toBe(4);
+    expect(u[0].getHexString()).toBe(new THREE.Color(LOOKS.summer.flowers[0]).getHexString());
+  });
+});
+
+describe('grass shader look', () => {
+  const v = () => compile(grassMaterial('summer')).vertexShader;
+
+  it('thins and sizes blades by projected pixels, with a stable per-blade number and a minimum pixel width', () => {
+    expect(v()).toContain('projectionMatrix[1][1]');
+    expect(v()).toContain('faluInst2.x');
+    const u = compile(grassMaterial('summer')).uniforms;
+    expect(u.faluGrassView).toBeDefined();
+    expect((u.faluGrassKeep.value as THREE.Vector4).toArray()).toEqual([G.keep.fullPx, G.keep.exponent, G.keep.min, G.keep.fadeBand]);
+    expect(u.faluGrassPixel.value.x).toBe(G.pixel.minWidth);
+  });
+
+  it('blends the normal toward the ground\'s up normal with distance', () => {
+    expect(v()).toMatch(/mix\(.*faluUpN|faluFlat/);
+    expect((compile(grassMaterial('summer')).uniforms.faluGrassFlatten.value as THREE.Vector2).toArray()).toEqual(G.lod.flatten);
+  });
+
+  it('folds each blade into a V and bends whole bands of grass in a travelling wind wave', () => {
+    const u = compile(grassMaterial('summer')).uniforms;
+    expect(v()).toContain('faluFold');
+    expect(v()).toContain('faluWave');
+    expect((u.faluGrassWave.value as THREE.Vector4).toArray()).toEqual([G.wave.direction[0], G.wave.direction[1], 1 / G.wave.length, G.wave.speed]);
+    expect(u.faluGrassWaveMix.value.x).toBe(G.wave.strength);
+    expect(u.faluGrassWaveMix.value.y).toBe(G.wave.light);
+    expect(u.faluGrassFold.value).toBe(G.look.fold);
+    expect(v()).toContain('uWind');
+  });
+
+  it('fades the colour toward the ground first and shrinks the blade last, past the farthest distance', () => {
+    const u = compile(grassMaterial('summer')).uniforms;
+    expect((u.faluGrassLod.value as THREE.Vector4).toArray().slice(0, 2)).toEqual([GRASS_FAR, G.lod.fade]);
+    expect(v()).toContain('faluGround');
+  });
+});
+
+describe('what a blade reaches', () => {
+  it('pads the sides for the widest blade: a thick seed head widened by the thinning, and the minimum pixel width on a small buffer far away', () => {
+    const r = grassReach('summer');
+    const top = G.seasons.summer.tall[1] * G.seedHead.height[1];
+    const tilt = top * (G.look.lean * 1.3 + GRASS_SWAY * 1.1 + G.wave.strength);
+    const head = 3.6 * (top / (2 * G.width.aspect) / G.keep.min);
+    // A 300 px tall buffer at the farthest distance: units per pixel there, and the half width the clamp gives.
+    const px = (300 * 0.5 * (1 / Math.tan((21 * Math.PI) / 180))) / GRASS_FAR;
+    const clamp = G.pixel.minWidth / (2 * px);
+    expect(r.out - tilt - G.clump.radius).toBeGreaterThanOrEqual(head - 1e-9);
+    expect(r.out - tilt - G.clump.radius).toBeGreaterThanOrEqual(clamp - 1e-9);
+  });
+
+  it('is the full height and the lean, sway and wave that can push it sideways', () => {
+    const r = grassReach('summer');
+    const top = Math.max(G.seasons.summer.tall[1] * G.seedHead.height[1], G.seasons.summer.pasture[1] * G.flower.height[1]);
+    expect(r.up).toBeGreaterThanOrEqual(top);
+    expect(r.out).toBeGreaterThanOrEqual(top * (G.look.lean * 1.3 + GRASS_SWAY + G.wave.strength));
   });
 });
