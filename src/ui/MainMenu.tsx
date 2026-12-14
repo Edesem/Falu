@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from 'react';
+import { useId, useState, useSyncExternalStore } from 'react';
 import { graphics } from '../view/graphics';
 import { useAudio } from './audio';
 import { GRASS_LABEL, GRASS_NEXT, RESOLUTION_LABEL, RESOLUTION_NEXT } from './graphicsLabels';
@@ -59,6 +59,28 @@ export function seedFromText(text: string): number | undefined {
   return Math.abs(h) % 1e9;
 }
 
+/** One setting shown as a row of buttons, one per choice, instead of a dropdown. */
+function ChoiceGroup<T extends string>({ label, value, options, onChange }: {
+  label: string;
+  value: T;
+  options: { value: T; label: string }[];
+  onChange: (v: T) => void;
+}) {
+  const id = useId();
+  return (
+    <div className="choice-field">
+      <span id={id} className="choice-label">{label}</span>
+      <div className="choice-group" role="group" aria-labelledby={id}>
+        {options.map((o) => (
+          <button key={o.value} type="button" aria-pressed={o.value === value} onClick={() => onChange(o.value)}>
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function NewGame({ onStart, back }: { onStart: () => void; back: () => void }) {
   const game = useGame();
   const [name, setName] = useState(DEFAULT_NAME);
@@ -88,49 +110,56 @@ function NewGame({ onStart, back }: { onStart: () => void; back: () => void }) {
         Village name
         <input aria-label="Village name" value={name} onChange={(e) => setName(e.target.value)} maxLength={30} autoFocus />
       </label>
-      <label>
-        Founding family
-        <select aria-label="Culture" value={culture} onChange={(e) => setCulture(e.target.value)}>
-          <option value="random">Random</option>
-          <option value="hungarian">Hungarian</option>
-          <option value="romanian">Romanian</option>
-          <option value="roma">Roma</option>
-          <option value="saxon">Saxon</option>
-        </select>
-      </label>
-      <label>
-        Location
-        <select aria-label="Location" value={region} onChange={(e) => setRegion(e.target.value)}>
-          <option value="random">Random</option>
-          {REGIONS.map((r, i) => <option key={r} value={i}>{r}</option>)}
-        </select>
-      </label>
-      <label>
-        Land
-        <select aria-label="Land" value={terrain} onChange={(e) => setTerrain(e.target.value as TerrainChoice | 'random')}>
-          <option value="random">Random</option>
-          <option value="flat">Flat</option>
-          <option value="rolling">Rolling</option>
-          <option value="hilly">Very hilly</option>
-        </select>
-      </label>
-      <label>
-        Woods
-        <select aria-label="Woods" value={woods} onChange={(e) => setWoods(e.target.value as WoodsChoice | 'random')}>
-          <option value="random">Random</option>
-          <option value="sparse">Sparse</option>
-          <option value="normal">Normal</option>
-          <option value="thick">Thick</option>
-        </select>
-      </label>
-      <label>
-        Map size
-        <select aria-label="Map size" value={mapSize} onChange={(e) => setMapSize(e.target.value as MapSize)}>
-          <option value="small">Small (100 × 75)</option>
-          <option value="medium">Medium (140 × 105)</option>
-          <option value="large">Large (180 × 135)</option>
-        </select>
-      </label>
+      <ChoiceGroup
+        label="Founding family"
+        value={culture}
+        onChange={setCulture}
+        options={[
+          { value: 'random', label: 'Random' },
+          { value: 'hungarian', label: 'Hungarian' },
+          { value: 'romanian', label: 'Romanian' },
+          { value: 'roma', label: 'Roma' },
+          { value: 'saxon', label: 'Saxon' },
+        ]}
+      />
+      <ChoiceGroup
+        label="Location"
+        value={region}
+        onChange={setRegion}
+        options={[{ value: 'random', label: 'Random' }, ...REGIONS.map((r, i) => ({ value: String(i), label: r }))]}
+      />
+      <ChoiceGroup
+        label="Land"
+        value={terrain}
+        onChange={setTerrain}
+        options={[
+          { value: 'random', label: 'Random' },
+          { value: 'flat', label: 'Flat' },
+          { value: 'rolling', label: 'Rolling' },
+          { value: 'hilly', label: 'Very hilly' },
+        ]}
+      />
+      <ChoiceGroup
+        label="Woods"
+        value={woods}
+        onChange={setWoods}
+        options={[
+          { value: 'random', label: 'Random' },
+          { value: 'sparse', label: 'Sparse' },
+          { value: 'normal', label: 'Normal' },
+          { value: 'thick', label: 'Thick' },
+        ]}
+      />
+      <ChoiceGroup
+        label="Map size"
+        value={mapSize}
+        onChange={setMapSize}
+        options={[
+          { value: 'small', label: 'Small (100 × 75)' },
+          { value: 'medium', label: 'Medium (140 × 105)' },
+          { value: 'large', label: 'Large (180 × 135)' },
+        ]}
+      />
       <label>
         <input type="checkbox" aria-label="Cozy mode" checked={cozy} onChange={(e) => setCozy(e.target.checked)} /> Cozy mode: shortages only slow things down; nobody leaves
       </label>
