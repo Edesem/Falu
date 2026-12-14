@@ -21,6 +21,14 @@ describe('hints', () => {
     expect(hints(s).some((h) => h.includes('reed bed'))).toBe(false);
   });
 
+  it('tells reed cutters with no reed bed that they have no work', () => {
+    const s = createFullVillage();
+    s.families[0].trade = ['reedCutter'];
+    expect(hints(s).some((h) => h.includes('reed cutters'))).toBe(true);
+    addBuilding(s, 'reedBed', { x: 25, y: 5, rot: 0 }, { done: true });
+    expect(hints(s).some((h) => h.includes('reed cutters'))).toBe(false);
+  });
+
   it('suggests a spinning house to a village with a spinning family and no fonó', () => {
     const s = createFullVillage();
     s.day = 70;

@@ -29,6 +29,9 @@ export function hints(state: GameState): string[] {
   if (!has('spinningHouse') && activeFamilies(state).some((f) => f.trade.includes('spinner'))) {
     out.push('Build a spinning house (fonó) next to the street: your spinners can only spin cloth there, and it needs wood to stay warm in winter.');
   }
+  if (!state.buildings.some((b) => b.done && b.kind === 'reedBed') && activeFamilies(state).some((f) => f.trade.includes('reedCutter'))) {
+    out.push('Your reed cutters have no work yet: build a reed bed by the pond for them.');
+  }
   if (houses > 1 && (!has('reedBed') || !has('clayPit'))) out.push('New houses need reed, clay and stone: build a reed bed by the pond and a clay pit on the clay, and buy stone at market until you can gather it.');
   if (activeFamilies(state).length > 1 && !has('green') && state.day < days * 2) out.push('Build a village green and set feast food aside for the harvest festival at the end of summer.');
   return out.slice(0, MAX_HINTS);
