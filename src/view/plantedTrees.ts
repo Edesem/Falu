@@ -25,7 +25,14 @@ const leafMaterials = new Map<string, THREE.MeshPhongMaterial>();
 
 export function setPlantedTreeLibrary(lib: TreeLibrary | null): void {
   library = lib;
+  // The tinted leaf materials are ours (clones), so no scene disposal reaches them.
+  for (const m of leafMaterials.values()) m.dispose();
   leafMaterials.clear();
+}
+
+/** The tinted leaf materials made so far, for tests. */
+export function leafMaterialsMade(): THREE.MeshPhongMaterial[] {
+  return [...leafMaterials.values()];
 }
 
 /** Planted trees are mostly pines, with an oak now and then: fixed by the node's id. */

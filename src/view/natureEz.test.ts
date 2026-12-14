@@ -57,6 +57,19 @@ describe('the forest once EZ-Tree has loaded', () => {
     expect(near() + far()).toBe(all);
   });
 
+  it('keeps shadows for wild trees on the far model, and none for the hill woods', () => {
+    const trees = buildTrees(createInitialState(1));
+    trees.upgrade(lib);
+    const parts = [...meshesOf(trees.group, 'pine-'), ...meshesOf(trees.group, 'oak-')];
+    const hill = parts.filter((m) => m.name.endsWith('-hill'));
+    const wild = parts.filter((m) => !m.name.endsWith('-hill'));
+    expect(hill.length).toBeGreaterThan(0);
+    expect(hill.every((m) => !m.castShadow)).toBe(true);
+    // A wild tree keeps its shadow when the camera moves and it switches between the full and the far model.
+    expect(wild.every((m) => m.castShadow)).toBe(true);
+    expect(wild.some((m) => m.name.includes('-far-'))).toBe(true);
+  });
+
   it('still picks a tree drawn with the far model', () => {
     const s = createInitialState(1);
     const trees = buildTrees(s);

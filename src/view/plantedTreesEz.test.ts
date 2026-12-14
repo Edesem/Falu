@@ -2,7 +2,7 @@
 import balance from '../sim/balance.json';
 import * as THREE from 'three';
 import { buildTreeLibrary } from './ezTreeLibrary';
-import { plantedKey, plantedModel, plantedSpecies, setPlantedTreeLibrary } from './plantedTrees';
+import { leafMaterialsMade, plantedKey, plantedModel, plantedSpecies, setPlantedTreeLibrary } from './plantedTrees';
 
 const YEAR = 4 * balance.daysPerSeason;
 const planted = (id: number, amount = 1) => ({ id, kind: 'tree' as const, x: 1, y: 1, amount, plantedOn: 10 });
@@ -13,8 +13,10 @@ const meshes = (g: THREE.Object3D) => {
   return out;
 };
 
+let ezModule: typeof import('@dgreenheck/ez-tree');
 beforeAll(async () => {
-  setPlantedTreeLibrary(buildTreeLibrary(await import('@dgreenheck/ez-tree'), 3));
+  ezModule = await import('@dgreenheck/ez-tree');
+  setPlantedTreeLibrary(buildTreeLibrary(ezModule, 3));
 }, 60000);
 afterAll(() => setPlantedTreeLibrary(null));
 
@@ -55,7 +57,19 @@ describe('planted trees once EZ-Tree has loaded', () => {
     expect(meshes(g).every((m) => m.geometry.type === 'CylinderGeometry')).toBe(true);
   });
 
+  it('frees the leaf materials it made when the library is dropped', () => {
+    const lib = buildTreeLibrary(ezModule, 3);
+    setPlantedTreeLibrary(lib);
+    plantedModel(10 + 3 * YEAR, planted(1));
+    const made = leafMaterialsMade();
+    expect(made.length).toBeGreaterThan(0);
+    const spies = made.map((m) => vi.spyOn(m, 'dispose'));
+    setPlantedTreeLibrary(null);
+    for (const spy of spies) expect(spy).toHaveBeenCalled();
+  });
+
   it('rebuilds when the library arrives, so models drawn earlier are replaced', () => {
+    setPlantedTreeLibrary(buildTreeLibrary(ezModule, 3));
     const withLib = plantedKey(20, planted(1));
     setPlantedTreeLibrary(null);
     const without = plantedKey(20, planted(1));

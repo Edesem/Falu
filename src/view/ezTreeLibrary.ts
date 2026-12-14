@@ -81,8 +81,19 @@ export function buildTreeLibrary(ez: EzModule, gameSeed: number): TreeLibrary {
   return lib;
 }
 
-/** Loads EZ-Tree on demand (it is about 4 MB with its textures, and unit tests must not load it) and builds the library. */
-export async function loadTreeLibrary(gameSeed: number): Promise<TreeLibrary> {
-  const ez = await import('@dgreenheck/ez-tree');
-  return buildTreeLibrary(ez, gameSeed);
+const loading = new Map<number, Promise<TreeLibrary>>();
+
+/**
+ * Loads EZ-Tree on demand (it is about 4 MB with its textures, and unit tests must not load it) and builds the library.
+ * One build per game seed: a view that mounts twice (React StrictMode in dev) shares it instead of generating every tree again.
+ */
+export function loadTreeLibrary(gameSeed: number): Promise<TreeLibrary> {
+  let lib = loading.get(gameSeed);
+  if (!lib) {
+    lib = import('@dgreenheck/ez-tree').then((ez) => buildTreeLibrary(ez, gameSeed));
+    // A failed load is not kept, so the next mount can try again.
+    lib.catch(() => loading.delete(gameSeed));
+    loading.set(gameSeed, lib);
+  }
+  return lib;
 }

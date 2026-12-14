@@ -305,14 +305,15 @@ export function VillageView() {
     const trees = buildTrees(store.state);
     // The realistic EZ-Tree models are big, so they load after the first frame; the toy trees stand until then.
     let viewClosed = false;
-    loadTreeLibrary(map.seed ?? 1)
-      .then((lib) => {
+    loadTreeLibrary(map.seed ?? 1).then(
+      (lib) => {
         if (viewClosed) return;
         trees.upgrade(lib);
         setPlantedTreeLibrary(lib);
         refresh();
-      })
-      .catch((err) => console.warn('EZ-Tree models did not load; keeping the simple trees.', err));
+      },
+      (err) => console.warn('EZ-Tree models did not load; keeping the simple trees.', err),
+    );
     const pond = buildPond(map);
     const fog = buildFog(map, store.state);
     const smoke = new Smoke();

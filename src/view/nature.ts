@@ -23,7 +23,7 @@ const FULL_LOOK = treeLook('mature');
 /** Wild trees within this many world units of the camera focus use the full models. */
 const NEAR_RADIUS = 24;
 /** The focus must move this far before the trees are sorted into models again. */
-const LOD_STEP = 3;
+const LOD_STEP = 5;
 const HIDDEN_LOOK: TreeLook = { trunkWidth: 0.001, trunkHeight: 0.001, crown: 0.001 };
 
 interface TreeSpot {
@@ -148,6 +148,8 @@ export function buildTrees(s: GameState): {
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const up = new THREE.Vector3(0, 1, 0);
+  const at = new THREE.Vector3();
+  const size = new THREE.Vector3();
   const trunkScale = (t: TreeSpot, tall: number) => {
     const l = t.look ?? FULL_LOOK;
     return new THREE.Vector3(t.scale * l.trunkWidth, t.scale * l.trunkHeight * tall, t.scale * l.trunkWidth);
@@ -182,6 +184,8 @@ export function buildTrees(s: GameState): {
   interface EzPart {
     species: Species;
     tier: 'small' | 'medium' | 'far';
+    /** The hill woods have their own far meshes: they cast no shadow, while wild trees on the far model do. */
+    hill: boolean;
     model: TreeModel;
     branches: THREE.InstancedMesh;
     leaves: THREE.InstancedMesh;
@@ -189,7 +193,7 @@ export function buildTrees(s: GameState): {
     spots: TreeSpot[];
   }
   let ez: { parts: Map<string, EzPart>; pick: THREE.InstancedMesh } | null = null;
-  const partKey = (species: Species, tier: string, variant: number) => `${species}-${tier}-${variant}`;
+  const partKey = (species: Species, tier: string, variant: number, hill = false) => `${species}-${tier}-${variant}${hill ? '-hill' : ''}`;
   const ezScale = (part: EzPart, t: TreeSpot) => {
     const crown = (t.look ?? FULL_LOOK).crown;
     // The small model is drawn at its young size; a distant young tree uses the far (mature-sized) model scaled down.
@@ -235,7 +239,7 @@ export function buildTrees(s: GameState): {
         stumps.push(t);
         continue;
       }
-      const part = ez.parts.get(partKey(speciesOf(t.conifer), tier, t.variant));
+      const part = ez.parts.get(partKey(speciesOf(t.conifer), tier, t.variant, t.hill));
       if (!part) continue;
       part.spots.push(t);
       if (!t.hill) picks.push([t, part]);
@@ -243,7 +247,7 @@ export function buildTrees(s: GameState): {
     for (const part of ez.parts.values()) {
       part.spots.forEach((t, i) => {
         q.setFromAxisAngle(up, t.rot);
-        m.compose(new THREE.Vector3(t.x, t.y - 0.02, t.z), q, new THREE.Vector3().setScalar(ezScale(part, t)));
+        m.compose(at.set(t.x, t.y - 0.02, t.z), q, size.setScalar(ezScale(part, t)));
         part.branches.setMatrixAt(i, m);
         part.leaves.setMatrixAt(i, m);
       });
@@ -262,7 +266,7 @@ export function buildTrees(s: GameState): {
     // The pick volume: a tall cylinder round every standing forest tree, so a click on a gap between leaf cards still hits.
     picks.forEach(([t, part], i) => {
       q.setFromAxisAngle(up, t.rot);
-      m.compose(new THREE.Vector3(t.x, t.y - 0.02, t.z), q, new THREE.Vector3().setScalar(ezScale(part, t)));
+      m.compose(at.set(t.x, t.y - 0.02, t.z), q, size.setScalar(ezScale(part, t)));
       ez!.pick.setMatrixAt(i, m);
     });
     ez.pick.count = picks.length;
@@ -278,30 +282,35 @@ export function buildTrees(s: GameState): {
     for (const t of allSpots) {
       const sp = speciesOf(t.conifer);
       const tiers = t.hill ? ['far'] : ['small', 'medium', 'far'];
-      for (const tier of tiers) caps.set(partKey(sp, tier, t.variant), (caps.get(partKey(sp, tier, t.variant)) ?? 0) + 1);
+      for (const tier of tiers) {
+        const key = partKey(sp, tier, t.variant, t.hill);
+        caps.set(key, (caps.get(key) ?? 0) + 1);
+      }
       if (!t.hill) near++;
     }
     const ezGroup = new THREE.Group();
     const parts = new Map<string, EzPart>();
     for (const species of ['pine', 'oak'] as const)
       for (const tier of TREE_TIERS)
-        for (let v = 0; v < VARIANTS; v++) {
-          const cap = caps.get(partKey(species, tier, v)) ?? 0;
-          if (cap === 0) continue;
-          const model = lib[species][tier][v];
-          const branches = new THREE.InstancedMesh(model.branches, model.bark, cap);
-          const leaves = new THREE.InstancedMesh(model.leaves, model.leaf, cap);
-          branches.name = `${species}-branches-${tier}-${v}`;
-          leaves.name = `${species}-leaves-${tier}-${v}`;
-          for (const mesh of [branches, leaves]) {
-            // The hill woods lie outside the village: they need no shadows.
-            mesh.castShadow = tier !== 'far';
-            mesh.receiveShadow = true;
-            mesh.count = 0;
-            ezGroup.add(mesh);
+        for (const hill of tier === 'far' ? [false, true] : [false])
+          for (let v = 0; v < VARIANTS; v++) {
+            const cap = caps.get(partKey(species, tier, v, hill)) ?? 0;
+            if (cap === 0) continue;
+            const model = lib[species][tier][v];
+            const branches = new THREE.InstancedMesh(model.branches, model.bark, cap);
+            const leaves = new THREE.InstancedMesh(model.leaves, model.leaf, cap);
+            const suffix = hill ? '-hill' : '';
+            branches.name = `${species}-branches-${tier}-${v}${suffix}`;
+            leaves.name = `${species}-leaves-${tier}-${v}${suffix}`;
+            for (const mesh of [branches, leaves]) {
+              // The hill woods lie outside the village: they need no shadows.
+              mesh.castShadow = !hill;
+              mesh.receiveShadow = true;
+              mesh.count = 0;
+              ezGroup.add(mesh);
+            }
+            parts.set(partKey(species, tier, v, hill), { species, tier, hill, model, branches, leaves, spots: [] });
           }
-          parts.set(partKey(species, tier, v), { species, tier, model, branches, leaves, spots: [] });
-        }
     const pickGeo = new THREE.CylinderGeometry(0.22, 0.28, 1, 6).translate(0, 0.5, 0);
     // Never drawn (the material is invisible) but still hit by rays.
     const pick = new THREE.InstancedMesh(pickGeo, new THREE.MeshBasicMaterial({ visible: false }), Math.max(1, near));

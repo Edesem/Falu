@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import * as THREE from 'three';
-import { buildTreeLibrary, leafTint, modelVertices, type TreeLibrary } from './ezTreeLibrary';
+import { buildTreeLibrary, leafTint, loadTreeLibrary, modelVertices, type TreeLibrary } from './ezTreeLibrary';
 import { VARIANTS } from './treeSpecies';
 
 // The real EZ-Tree module: it is large and builds textures at load, so import it once for the whole file.
@@ -78,4 +78,13 @@ describe('leaf tint', () => {
   it('brightens a dark colour so a green texture does not swallow it', () => {
     expect(leafTint('pine', new THREE.Color('#2a5228')).g).toBeGreaterThan(new THREE.Color('#2a5228').g);
   });
+});
+
+describe('loading the library', () => {
+  it('builds it once per game seed, however many times the view mounts', async () => {
+    const a = loadTreeLibrary(11);
+    expect(loadTreeLibrary(11)).toBe(a);
+    expect(loadTreeLibrary(12)).not.toBe(a);
+    expect((await a).pine.medium).toHaveLength(VARIANTS);
+  }, 60000);
 });
