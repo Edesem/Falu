@@ -54,7 +54,7 @@ export const LOOKS: Record<Season, SeasonLook> = {
     bloom: { strength: 0.28, radius: 0.55, threshold: 0.9 },
     rim: 0.55,
     ao: { radius: 0.5, thickness: 1, intensity: 0.7 },
-    grass: { root: [0.34, 0.44, 0.28], tip: [1.14, 1.2, 0.9], glow: 0.9 },
+    grass: { root: [0.2, 0.36, 0.16], tip: [0.85, 1.15, 0.5], glow: 0.9 },
     water: { color: '#3d7aa6', foam: '#eef3ec', foamAmount: 0.75, skyMix: 0.6, ripple: 0.14, roughness: 0.14, opacity: 0.9 },
   },
   summer: {
@@ -68,7 +68,7 @@ export const LOOKS: Record<Season, SeasonLook> = {
     bloom: { strength: 0.32, radius: 0.6, threshold: 0.88 },
     rim: 0.6,
     ao: { radius: 0.5, thickness: 1, intensity: 0.72 },
-    grass: { root: [0.3, 0.42, 0.26], tip: [1.1, 1.22, 0.84], glow: 1.0 },
+    grass: { root: [0.18, 0.34, 0.14], tip: [0.8, 1.15, 0.45], glow: 1.0 },
     water: { color: '#3a77a0', foam: '#f2f3ea', foamAmount: 0.7, skyMix: 0.6, ripple: 0.12, roughness: 0.14, opacity: 0.9 },
   },
   autumn: {

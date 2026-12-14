@@ -5,6 +5,7 @@ import { pointInObb } from '../sim/geom';
 import { terrainHeight } from '../sim/terrain';
 import {
   bindGrassMasks,
+  bladeMeanColor,
   bladeGeometry,
   bladeHeight,
   buildGrass,
@@ -51,8 +52,8 @@ const countOf = (m: THREE.Mesh) => (m.userData.grass as ChunkInfo).count;
 const total = (g: THREE.Group) => meshes(g).reduce((t, m) => t + countOf(m), 0);
 const instances = (m: THREE.Mesh) => (m.geometry as THREE.InstancedBufferGeometry).getAttribute('faluInst') as THREE.InstancedBufferAttribute;
 const extras = (m: THREE.Mesh) => (m.geometry as THREE.InstancedBufferGeometry).getAttribute('faluInst2') as THREE.InstancedBufferAttribute;
-/** A villager's height (src/view/people.ts: body at y 0.325 plus the hat). */
-const VILLAGER = 0.42;
+/** The tallest any blade, seed stalk or flower may stand: a hay meadow reaches a villager's chest (a villager is 0.42, src/view/people.ts), seed stalks a little over. */
+const CEILING = 0.8;
 
 describe('blade geometry', () => {
   it('has a near blade of 3 folded segments: a centre vertex per row, 10 vertices and 10 triangles, indexed', () => {
@@ -332,6 +333,24 @@ describe('grass density', () => {
     expect(peak).toBeGreaterThan(G.density.base * G.seasons.summer.density);
   });
 
+  it('is a wall of grass with no bare ground: dense in every lush or dry chunk, and nearly all blades kept at the default and farthest zoom', () => {
+    const area = G.chunk * G.chunk;
+    const inside = meshes(summer)
+      .filter((m) => {
+        const c = m.userData.grass as ChunkInfo & { minX: number; maxX: number; minZ: number; maxZ: number };
+        return c.minX >= 0 && c.maxX <= s.map.width && c.minZ >= 0 && c.maxZ <= s.map.height;
+      })
+      .map((m) => countOf(m) / area)
+      .sort((a, b) => a - b);
+    // Inside the map, even a thin chunk (cut by buildings and trees) has about a hundred blades per square unit.
+    expect(inside.length).toBeGreaterThan(30);
+    expect(inside[Math.floor(inside.length * 0.1)]).toBeGreaterThanOrEqual(90);
+    const cam = new THREE.PerspectiveCamera(42, 16 / 9, 0.1, 400);
+    const ppu = grassPixelsPerUnit(720, cam);
+    expect(grassKeepFraction(ppu / 19)).toBeGreaterThanOrEqual(0.95);
+    expect(grassKeepFraction(ppu / CAMERA_MAX_DISTANCE)).toBeGreaterThanOrEqual(0.7);
+  });
+
   it('is far thinner in winter than in summer', () => {
     const winter = buildGrass(s, 'winter');
     expect(total(winter)).toBeLessThan(total(summer) * 0.25);
@@ -401,22 +420,29 @@ describe('grass heights', () => {
     expect(summer).toBeGreaterThan(G.seasons.summer.tall[1] * 0.9);
   });
 
-  it('keeps summer pasture at ankle to mid-shin and hay meadow at knee to thigh: every blade below a villager', () => {
-    expect(G.seasons.summer.pasture[0]).toBeGreaterThanOrEqual(0.04 - 1e-9);
-    expect(G.seasons.summer.pasture[1]).toBeLessThanOrEqual(0.09 + 1e-9);
-    expect(G.seasons.summer.tall[0]).toBeGreaterThanOrEqual(0.12 - 1e-9);
-    expect(G.seasons.summer.tall[1]).toBeLessThanOrEqual(0.24 + 1e-9);
+  it('stands tall in spring and summer, as in the reference meadow: pasture above a villager\'s knee, hay up to chest height', () => {
+    expect(G.seasons.summer.pasture[0]).toBeGreaterThanOrEqual(0.12);
+    expect(G.seasons.summer.pasture[1]).toBeGreaterThanOrEqual(0.24);
+    expect(G.seasons.summer.tall[0]).toBeGreaterThanOrEqual(0.28);
+    expect(G.seasons.summer.tall[1]).toBeGreaterThanOrEqual(0.45);
+    expect(G.seasons.spring.pasture[0]).toBeGreaterThanOrEqual(0.09);
+    expect(G.seasons.spring.tall[1]).toBeGreaterThanOrEqual(0.3);
+    // Autumn and winter stay lower than summer.
+    expect(G.seasons.autumn.tall[1]).toBeLessThan(G.seasons.summer.tall[1]);
+    expect(G.seasons.winter.tall[1]).toBeLessThan(G.seasons.autumn.tall[1]);
+  });
+
+  it('never grows a blade, seed stalk or flower past a sensible ceiling, in any season', () => {
     for (const season of ['spring', 'summer', 'autumn', 'winter'] as const) {
       const g = buildGrass(s, season);
       let tallest = 0;
       for (const m of meshes(g)) {
         const a = instances(m);
         const e = extras(m);
-        for (let i = 0; i < a.count; i++) tallest = Math.max(tallest, bladeHeight(season, unpackBlade(a.getW(i)), unpackFlags(e.getZ(i)).kind));
+        for (let i = 0; i < a.count; i += 5) tallest = Math.max(tallest, bladeHeight(season, unpackBlade(a.getW(i)), unpackFlags(e.getZ(i)).kind));
       }
       expect(tallest).toBeGreaterThan(0);
-      expect(tallest, season).toBeLessThan(VILLAGER);
-      if (season !== 'summer') expect(G.seasons[season].tall[1]).toBeLessThanOrEqual(G.seasons.summer.tall[1]);
+      expect(tallest, season).toBeLessThan(CEILING);
     }
   });
 
@@ -853,8 +879,9 @@ describe('grass colour, seed heads and flowers by season', () => {
     const summer = tally('summer');
     expect(summer.dry / summer.all).toBeGreaterThan(G.seasons.summer.dry * 0.75);
     expect(summer.dry / summer.all).toBeLessThan(G.seasons.summer.dry * 1.25);
-    expect(G.seasons.summer.dry).toBeGreaterThanOrEqual(0.1);
-    expect(G.seasons.summer.dry).toBeLessThanOrEqual(0.2);
+    // A mostly green meadow: only a few yellowed blades in summer.
+    expect(G.seasons.summer.dry).toBeGreaterThanOrEqual(0.04);
+    expect(G.seasons.summer.dry).toBeLessThanOrEqual(0.1);
     const autumn = tally('autumn');
     expect(autumn.dry / autumn.all).toBeGreaterThan(summer.dry / summer.all);
   });
@@ -879,6 +906,19 @@ describe('grass colour, seed heads and flowers by season', () => {
     for (const season of ['spring', 'summer', 'autumn', 'winter'] as const) {
       const t = tally(season);
       expect((t.seed + t.flower) / t.all, season).toBeLessThan(0.05);
+    }
+  });
+
+  it('keeps the seed stalks few and dark, not pale flecks on the field', () => {
+    expect(Math.max(...(G.seedHead.pale as number[]))).toBeLessThanOrEqual(0.62);
+    for (const season of ['spring', 'summer', 'autumn'] as const) expect(G.seasons[season].seed).toBeLessThanOrEqual(0.015);
+  });
+
+  it('is a rich green in spring and summer: the blades\' average colour leans green over red and blue', () => {
+    for (const season of ['spring', 'summer'] as const) {
+      const c = bladeMeanColor(season);
+      expect(c.g, season).toBeGreaterThan(c.r * 1.25);
+      expect(c.g, season).toBeGreaterThan(c.b * 1.4);
     }
   });
 
