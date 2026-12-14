@@ -66,3 +66,9 @@ describe('bush variants and seasons', () => {
     expect(bushKey(D, bush(5))).toBe('1|laden|' + Math.min(4, Math.ceil((5 / FULL) * 4)));
   });
 });
+
+describe('bushVariant with large game seeds', () => {
+  it('hashes in exact 32-bit arithmetic, so a seed past 2^32 keeps its low bits', () => {
+    for (let id = 0; id < 50; id++) expect(bushVariant(4_000_000_000 + 2 ** 32, id)).toBe(bushVariant(4_000_000_000, id));
+  });
+});

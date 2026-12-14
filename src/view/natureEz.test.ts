@@ -111,6 +111,15 @@ describe('the forest once EZ-Tree has loaded', () => {
     expect(hit).toBeTruthy();
   });
 
+  it('gives every leaf mesh instance colours even when it is upgraded in winter, with the oaks bare', () => {
+    const trees = buildTrees(createInitialState(1));
+    trees.recolor('winter');
+    trees.upgrade(lib);
+    const leaves = meshesOf(trees.group, 'oak-leaves').concat(meshesOf(trees.group, 'pine-leaves'));
+    expect(leaves.length).toBeGreaterThan(0);
+    for (const m of leaves) expect(m.instanceColor).not.toBeNull();
+  });
+
   it('keeps pines leafy in winter and bares the oaks, then clothes them again in spring', () => {
     const trees = buildTrees(createInitialState(1));
     trees.upgrade(lib);

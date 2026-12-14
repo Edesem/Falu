@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { markShared } from './materials';
 import { TREE_TIERS, VARIANTS, tunedOptions, variantSeeds, type Species, type TunableOptions } from './treeSpecies';
 
 /** One generated tree shape: branch and leaf geometry normalised to unit height, with the species' shared materials. */
@@ -38,6 +39,17 @@ export function leafTint(species: Species, target: THREE.Color): THREE.Color {
   return new THREE.Color((target.r * k) / r, (target.g * k) / g, (target.b * k) / b);
 }
 
+/**
+ * Marks a model's geometry, materials and their textures shared: the library is cached per game seed for the page's
+ * lifetime (see loadTreeLibrary), so a view's disposeScene must leave them for the next view to reuse.
+ */
+function shareModel(m: TreeModel): TreeModel {
+  for (const r of [m.branches, m.leaves, m.bark, m.leaf]) markShared(r);
+  for (const material of [m.bark, m.leaf])
+    for (const value of Object.values(material)) if ((value as THREE.Texture | null)?.isTexture) markShared(value as THREE.Texture);
+  return m;
+}
+
 export function modelVertices(m: TreeModel): number {
   return m.branches.attributes.position.count + m.leaves.attributes.position.count;
 }
@@ -74,7 +86,7 @@ export function buildTreeLibrary(ez: EzModule, gameSeed: number): TreeLibrary {
         leaves.applyMatrix4(fit);
         branches.computeBoundingSphere();
         leaves.computeBoundingSphere();
-        return { branches, leaves, bark, leaf };
+        return shareModel({ branches, leaves, bark, leaf });
       });
     }
   }
@@ -141,7 +153,7 @@ export function buildBushLibrary(ez: EzModule, gameSeed: number): BushLibrary {
     leaves.applyMatrix4(fit);
     branches.computeBoundingSphere();
     leaves.computeBoundingSphere();
-    return { branches, leaves, bark, leaf };
+    return shareModel({ branches, leaves, bark, leaf });
   });
 }
 

@@ -76,3 +76,18 @@ describe('planted trees once EZ-Tree has loaded', () => {
     expect(withLib).not.toBe(without);
   });
 });
+
+describe('planted-tree leaf materials', () => {
+  it('keeps the tinted leaf materials when the same library is set again', () => {
+    const lib = buildTreeLibrary(ezModule, 3);
+    setPlantedTreeLibrary(lib);
+    plantedModel(10 + 3 * YEAR, planted(1));
+    const made = leafMaterialsMade();
+    expect(made.length).toBeGreaterThan(0);
+    let disposed = 0;
+    for (const m of made) m.addEventListener('dispose', () => disposed++);
+    setPlantedTreeLibrary(lib);
+    expect(leafMaterialsMade()).toEqual(made);
+    expect(disposed).toBe(0);
+  });
+});
