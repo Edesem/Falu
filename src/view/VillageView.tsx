@@ -41,7 +41,7 @@ import { groundMaterial, loadGroundTextures } from './groundMaterial';
 import { createGroundWeights, syncGroundWeights } from './groundWeights';
 import { hash2 } from './noise';
 import { bindGrassMasks, buildGrass, grassDensity, grassDirtyBoxes, grassFeatures, grassPixelsPerUnit, grassViewHeight, rebuildGrassArea, setGrassViewHeight, updateGrassLod } from './grass';
-import { CAMERA_MAX_DISTANCE, CAMERA_MIN_DISTANCE } from './cameraLimits';
+import { CAMERA_FOV, CAMERA_MAX_DISTANCE, CAMERA_MIN_DISTANCE, START_CAMERA_OFFSET } from './cameraLimits';
 import type { Feature } from './dirtyRect';
 import { buildFog } from './fogLayer';
 import { isExplored } from '../sim/fog';
@@ -272,12 +272,12 @@ export function VillageView() {
     let lightNow: { dir: [number, number, number]; byMoon: boolean } | null = null;
     let lookNow: { params: ReturnType<typeof lookParams>; sunDir: [number, number, number]; hazeColor: string } | null = null;
 
-    const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 400);
+    const camera = new THREE.PerspectiveCamera(CAMERA_FOV, 1, 0.1, 400);
     const controls = new OrbitControls(camera, renderer.domElement);
     // Open on the family's house, wherever the village lies.
     const look0 = startTarget(store.state);
     controls.target.set(look0.x, terrainHeight(store.state.map, look0.x, look0.z), look0.z);
-    camera.position.set(look0.x - 2, controls.target.y + 12, look0.z + 15);
+    camera.position.set(look0.x + START_CAMERA_OFFSET.x, controls.target.y + START_CAMERA_OFFSET.y, look0.z + START_CAMERA_OFFSET.z);
     controls.minDistance = CAMERA_MIN_DISTANCE;
     controls.maxDistance = CAMERA_MAX_DISTANCE;
     controls.maxPolarAngle = 1.35;
@@ -462,7 +462,8 @@ export function VillageView() {
     /** Builds the grass anew when it must (game, season, density), else redoes just the chunks a building, site or tree changed. */
     function refreshGrass(s: typeof store.state, now: Season) {
       const density = grassDensity(graphics.settings.grass);
-      const features = grassFeatures(s);
+      // The ground weights were just synced from this state, so their feature list is reused rather than computed again.
+      const features = grassFeatures(s, groundWeights.painted?.features);
       if (grassFor.state !== s || grassFor.season !== now || grassFor.density !== density) {
         scene.remove(grass);
         disposeInstances(grass);
