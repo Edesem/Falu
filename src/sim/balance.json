@@ -523,9 +523,9 @@
       "boulderChance": 0.2
     },
     "tree": {
-      "amount": 50,
+      "amount": 33,
       "minHarvest": 1,
-      "spacing": 1.0,
+      "spacing": 0.7,
       "matureStock": 10,
       "regrowYears": 5,
       "loneStumpFactor": 0.25,
