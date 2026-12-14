@@ -62,6 +62,16 @@ export function renderMinimap(s: Pick<GameState, 'map' | 'explored' | 'nodes' | 
     for (let dy = 0; dy < size; dy++)
       for (let dx = 0; dx < size; dx++) if (seen(cx + dx, cy + dy)) put(cx + dx, cy + dy, c);
   };
+  // Rivers and creeks are drawn along their centreline, as wide as they run.
+  for (const stream of s.map.streams ?? []) {
+    const size = Math.max(1, Math.round(Math.max(...stream.widths) * MINIMAP_SCALE));
+    for (const [x, y] of stream.points) {
+      const x0 = Math.round(x * MINIMAP_SCALE - size / 2);
+      const y0 = Math.round(y * MINIMAP_SCALE - size / 2);
+      for (let dy = 0; dy < size; dy++)
+        for (let dx = 0; dx < size; dx++) if (seen(x0 + dx, y0 + dy)) put(x0 + dx, y0 + dy, MINIMAP_COLORS.pond);
+    }
+  }
   for (const path of s.map.paths)
     for (const [x, y] of pathSamples(path)) dot(x, y, MINIMAP_COLORS.path);
   for (const n of s.nodes) {
