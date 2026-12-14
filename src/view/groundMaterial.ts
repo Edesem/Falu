@@ -3,17 +3,20 @@ import type { Season } from '../sim/calendar';
 import { LOOKS } from './looks';
 import type { GroundWeights } from './groundWeights';
 
-/** The three repeating ground textures (placeholders: see docs/game-design.md), relative to the site root. */
+/** The four repeating ground textures (placeholders: see docs/game-design.md), relative to the site root. */
 export const GROUND_TEXTURES = {
   grass: 'textures/grass.jpg',
   dirt: 'textures/dirt.jpg',
   forest: 'textures/forest-floor.jpg',
+  /** Meadow dotted with wildflowers, drifted into the grass in spring and summer. */
+  flowers: 'textures/flower-meadow.jpg',
 };
 
 export interface GroundTextures {
   grass: THREE.Texture;
   dirt: THREE.Texture;
   forest: THREE.Texture;
+  flowers: THREE.Texture;
 }
 
 /** Loads the repeating textures (they appear on the ground as soon as each arrives). */
@@ -26,7 +29,7 @@ export function loadGroundTextures(anisotropy: number, base = import.meta.env.BA
     t.anisotropy = anisotropy;
     return t;
   };
-  return { grass: load(GROUND_TEXTURES.grass), dirt: load(GROUND_TEXTURES.dirt), forest: load(GROUND_TEXTURES.forest) };
+  return { grass: load(GROUND_TEXTURES.grass), dirt: load(GROUND_TEXTURES.dirt), forest: load(GROUND_TEXTURES.forest), flowers: load(GROUND_TEXTURES.flowers) };
 }
 
 /** 1 once a texture's image has arrived (a loader texture has no image, or an empty one, until then), else 0. */
@@ -41,6 +44,9 @@ const TILE = 4;
 /** How much of a texture's own detail shows over its tint, by season: snow smooths the ground. */
 const DETAIL: Record<Season, number> = { spring: 0.9, summer: 0.9, autumn: 0.95, winter: 0.35 };
 
+/** How much of the meadow is flowering, by season (0 none, 1 the densest drifts). Autumn and winter keep the plain grass. */
+export const FLOWER_AMOUNT: Record<Season, number> = { spring: 1, summer: 0.8, autumn: 0, winter: 0 };
+
 /** The dark soil colour garden dirt is tinted towards, and the pale cover it has under snow. */
 const SOIL = '#6e5236';
 const SOIL_WINTER = '#e8eef2';
@@ -51,6 +57,7 @@ uniform sampler2D faluW2;
 uniform sampler2D faluGrass;
 uniform sampler2D faluDirt;
 uniform sampler2D faluForest;
+uniform sampler2D faluFlowers;
 uniform vec2 faluMapSize;
 uniform vec3 faluStreet;
 uniform vec3 faluForestColor;
@@ -59,7 +66,8 @@ uniform vec3 faluShore;
 uniform vec3 faluClay;
 uniform float faluDetail;
 uniform float faluTile;
-uniform vec3 faluLoaded;
+uniform float faluFlowerAmount;
+uniform vec4 faluLoaded;
 varying vec2 vFaluXZ;
 
 float faluHash(vec2 p) {
@@ -108,6 +116,9 @@ const MAIN = /* glsl */ `
   // Clumps of lighter and darker meadow, a few to a unit.
   vec3 meadow = w2.rgb * (0.93 + 0.14 * faluNoise(gp * 3.1));
   vec3 grass = faluAlbedo(faluGrass, gp, meadow, faluLoaded.x);
+  // Flowers come in drifts: a slow noise says where the meadow is in bloom, and how strongly the season allows.
+  float bloom = smoothstep(0.42, 0.62, faluNoise(gp * 0.11 + 17.0) * 0.7 + faluNoise(gp * 0.37) * 0.3) * faluFlowerAmount * faluLoaded.w;
+  grass = mix(grass, faluAlbedo(faluFlowers, gp * 0.8, meadow, faluLoaded.w), bloom);
   vec3 wood = faluAlbedo(faluForest, gp, faluForestColor, faluLoaded.z);
   vec3 earth = faluStreet;
   earth = mix(earth, faluGarden, garden);
@@ -137,7 +148,7 @@ export function groundMaterial(weights: GroundWeights, map: { width: number; hei
     t.needsUpdate = true;
     return t;
   };
-  const loaded = new THREE.Vector3();
+  const loaded = new THREE.Vector4();
   // The meadow colour is stored as sRGB, so it is decoded on sampling; the weights are plain numbers.
   const weightTextures = { w1: dataTexture(weights.w1, THREE.NoColorSpace), w2: dataTexture(weights.w2, THREE.SRGBColorSpace) };
   const uniforms = {
@@ -146,6 +157,8 @@ export function groundMaterial(weights: GroundWeights, map: { width: number; hei
     faluGrass: { value: textures.grass },
     faluDirt: { value: textures.dirt },
     faluForest: { value: textures.forest },
+    faluFlowers: { value: textures.flowers },
+    faluFlowerAmount: { value: 0 },
     faluMapSize: { value: new THREE.Vector2(map.width, map.height) },
     faluStreet: { value: new THREE.Color() },
     faluForestColor: { value: new THREE.Color() },
@@ -154,15 +167,15 @@ export function groundMaterial(weights: GroundWeights, map: { width: number; hei
     faluClay: { value: new THREE.Color() },
     faluDetail: { value: 1 },
     faluTile: { value: TILE },
-    // 1 for each texture (grass, dirt, forest) once its image has arrived; read each time the uniforms are uploaded.
+    // 1 for each texture (grass, dirt, forest, flowers) once its image has arrived; read each time the uniforms are uploaded.
     faluLoaded: {
       get value() {
-        return loaded.set(isLoaded(textures.grass), isLoaded(textures.dirt), isLoaded(textures.forest));
+        return loaded.set(isLoaded(textures.grass), isLoaded(textures.dirt), isLoaded(textures.forest), isLoaded(textures.flowers));
       },
     },
   };
   const material = new THREE.MeshStandardMaterial({ roughness: 1 });
-  material.userData.ownedTextures = [weightTextures.w1, weightTextures.w2, textures.grass, textures.dirt, textures.forest];
+  material.userData.ownedTextures = [weightTextures.w1, weightTextures.w2, textures.grass, textures.dirt, textures.forest, textures.flowers];
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
@@ -185,6 +198,7 @@ export function groundMaterial(weights: GroundWeights, map: { width: number; hei
     uniforms.faluShore.value.set(look.shore);
     uniforms.faluClay.value.set(look.clay);
     uniforms.faluDetail.value = DETAIL[season];
+    uniforms.faluFlowerAmount.value = FLOWER_AMOUNT[season];
   };
   setSeason('spring');
   return { material, weightTextures, setSeason };

@@ -1,17 +1,41 @@
 import * as THREE from 'three';
 import { createGroundWeights } from './groundWeights';
-import { groundMaterial, GROUND_TEXTURES } from './groundMaterial';
+import { groundMaterial, GROUND_TEXTURES, FLOWER_AMOUNT } from './groundMaterial';
 import { LOOKS } from './looks';
 import { compile, declaredUniforms } from './shaderTestUtil';
 
 const make = () => {
-  const textures = { grass: new THREE.Texture(), dirt: new THREE.Texture(), forest: new THREE.Texture() };
+  const textures = { grass: new THREE.Texture(), dirt: new THREE.Texture(), forest: new THREE.Texture(), flowers: new THREE.Texture() };
   return groundMaterial(createGroundWeights({ width: 10, height: 6 }), { width: 10, height: 6 }, textures);
 };
 
 describe('ground material', () => {
-  it('names its three repeating textures', () => {
-    expect(GROUND_TEXTURES).toEqual({ grass: 'textures/grass.jpg', dirt: 'textures/dirt.jpg', forest: 'textures/forest-floor.jpg' });
+  it('names its four repeating textures', () => {
+    expect(GROUND_TEXTURES).toEqual({
+      grass: 'textures/grass.jpg',
+      dirt: 'textures/dirt.jpg',
+      forest: 'textures/forest-floor.jpg',
+      flowers: 'textures/flower-meadow.jpg',
+    });
+  });
+
+  it('ships the flower meadow texture', () => {
+    expect(Object.keys(import.meta.glob('/public/textures/*.jpg'))).toContain(`/public/${GROUND_TEXTURES.flowers}`);
+  });
+
+  it('blends the flower meadow into the grass in drifts, by season (#286)', () => {
+    const shader = compile(make().material);
+    expect(shader.fragmentShader).toContain('uniform sampler2D faluFlowers');
+    expect(shader.fragmentShader).toContain('faluAlbedo(faluFlowers');
+    expect(FLOWER_AMOUNT.spring).toBeGreaterThan(0);
+    expect(FLOWER_AMOUNT.summer).toBeGreaterThan(0);
+    expect(FLOWER_AMOUNT.winter).toBe(0);
+    const g = make();
+    const s = compile(g.material);
+    g.setSeason('summer');
+    expect(s.uniforms.faluFlowerAmount.value).toBe(FLOWER_AMOUNT.summer);
+    g.setSeason('winter');
+    expect(s.uniforms.faluFlowerAmount.value).toBe(0);
   });
 
   it('blends the grass, dirt and forest textures by the weight maps, sampled by world position', () => {
@@ -60,15 +84,15 @@ describe('ground material', () => {
   });
 
   it('shows no texture detail until a texture has loaded, judged by the image arriving, not its colour (#282)', () => {
-    const textures = { grass: new THREE.Texture(), dirt: new THREE.Texture(), forest: new THREE.Texture() };
+    const textures = { grass: new THREE.Texture(), dirt: new THREE.Texture(), forest: new THREE.Texture(), flowers: new THREE.Texture() };
     const g = groundMaterial(createGroundWeights({ width: 10, height: 6 }), { width: 10, height: 6 }, textures);
     const shader = compile(g.material);
-    expect(shader.fragmentShader).toContain('uniform vec3 faluLoaded');
+    expect(shader.fragmentShader).toContain('uniform vec4 faluLoaded');
     expect(shader.fragmentShader).not.toContain('step(0.02');
-    expect((shader.uniforms.faluLoaded.value as THREE.Vector3).toArray()).toEqual([0, 0, 0]);
+    expect((shader.uniforms.faluLoaded.value as THREE.Vector4).toArray()).toEqual([0, 0, 0, 0]);
     // A very dark image still counts as loaded.
     textures.dirt.image = { width: 64, height: 64 };
-    expect((shader.uniforms.faluLoaded.value as THREE.Vector3).toArray()).toEqual([0, 1, 0]);
+    expect((shader.uniforms.faluLoaded.value as THREE.Vector4).toArray()).toEqual([0, 1, 0, 0]);
   });
 
   it('reads the mean of each texture from its own top mip level, whatever its size (#282)', () => {
