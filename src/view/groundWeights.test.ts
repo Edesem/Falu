@@ -226,4 +226,16 @@ describe('groundWeights', () => {
     // Open meadow far from any plot has no furrows.
     expect(weightsAt(w, 0.5, 0.5).furrow).toBe(0);
   });
+
+  it('writes the same furrow weights in a partial update as in a full one (#286)', () => {
+    const s = createFullVillage(3);
+    const a = full(s);
+    const b = createGroundWeights(s.map);
+    updateGroundWeights(b, s, 'spring');
+    const p = s.plots[0];
+    b.w3.fill(0);
+    updateGroundWeights(b, s, 'spring', { minX: p.x - 4, minY: p.y - 4, maxX: p.x + 4, maxY: p.y + 4 });
+    expect(weightsAt(b, p.x, p.y).furrow).toBe(weightsAt(a, p.x, p.y).furrow);
+    expect(weightsAt(b, p.x, p.y).rowAngle).toBe(weightsAt(a, p.x, p.y).rowAngle);
+  });
 });

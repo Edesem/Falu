@@ -139,7 +139,7 @@ const MAIN = /* glsl */ `
   float rowA = w3.r * 3.14159265;
   float across = dot(gp, vec2(-sin(rowA), cos(rowA))) / faluFurrowSpacing + faluNoise(gp * 2.3) * 0.35;
   float ridge = 0.5 + 0.5 * cos(across * 6.2831853);
-  float furrow = w3.g * smoothstep(0.3, 0.7, w1.b + jit) * faluFurrowAmount;
+  float furrow = w3.g * garden * faluFurrowAmount;
   earthCol *= 1.0 - furrow * (0.3 - 0.3 * ridge) + furrow * 0.06 * ridge;
   diffuseColor.rgb *= mix(mix(grass, wood, forest), earthCol, dirt);
 }
