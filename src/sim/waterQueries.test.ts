@@ -81,6 +81,16 @@ describe('paths and streams', () => {
     expect(drawPath(s, [[30, 46], [30, 54]])).toBeNull();
   });
 
+  it('may cross a wide river at a slant, but not at a shallow angle that runs along it', () => {
+    const s = world();
+    s.map.streams = [straight('river', [40, 0], [40, 40], 2.4)];
+    const at = (deg: number): [[number, number], [number, number]] => [[34, 14], [46, 14 + 12 / Math.tan((deg * Math.PI) / 180)]];
+    // 35 degrees to the river: about 4.2 units wet along the street, a crossing all the same.
+    expect(drawPath(s, at(35))).toBeNull();
+    // 15 degrees: it would stay in the water for about 9 units, which is walking along it.
+    expect(drawPath(s, [[37, 40 - 0.1], [43, 40 - 0.1 - 6 / Math.tan((15 * Math.PI) / 180)]])).toMatch(/water|river|creek/i);
+  });
+
   it('may not run along inside the water', () => {
     const s = world();
     expect(drawPath(s, [[40, 5], [40, 15]])).toMatch(/water|river|creek/i);
