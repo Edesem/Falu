@@ -2,7 +2,7 @@ import { useState, useSyncExternalStore } from 'react';
 import { graphics } from '../view/graphics';
 import { useAudio } from './audio';
 import { GRASS_LABEL, GRASS_NEXT, RESOLUTION_LABEL, RESOLUTION_NEXT } from './graphicsLabels';
-import { REGIONS, type NewGameOptions, type TerrainChoice, type WoodsChoice } from '../sim/newGame';
+import { REGIONS, type MapSize, type NewGameOptions, type TerrainChoice, type WoodsChoice } from '../sim/newGame';
 import type { Culture } from '../sim/state';
 import { useGame } from './useGame';
 
@@ -66,6 +66,7 @@ function NewGame({ onStart, back }: { onStart: () => void; back: () => void }) {
   const [region, setRegion] = useState('random');
   const [terrain, setTerrain] = useState<TerrainChoice | 'random'>('random');
   const [woods, setWoods] = useState<WoodsChoice | 'random'>('random');
+  const [mapSize, setMapSize] = useState<MapSize>('small');
   const [cozy, setCozy] = useState(false);
   const [seedText, setSeedText] = useState('');
   return (
@@ -74,7 +75,7 @@ function NewGame({ onStart, back }: { onStart: () => void; back: () => void }) {
       aria-label="New village"
       onSubmit={(e) => {
         e.preventDefault();
-        const options: NewGameOptions = { cozy };
+        const options: NewGameOptions = { cozy, mapSize };
         if (culture !== 'random') options.culture = culture as Culture;
         if (region !== 'random') options.region = Number(region);
         if (terrain !== 'random') options.terrain = terrain;
@@ -120,6 +121,14 @@ function NewGame({ onStart, back }: { onStart: () => void; back: () => void }) {
           <option value="sparse">Sparse</option>
           <option value="normal">Normal</option>
           <option value="thick">Thick</option>
+        </select>
+      </label>
+      <label>
+        Map size
+        <select aria-label="Map size" value={mapSize} onChange={(e) => setMapSize(e.target.value as MapSize)}>
+          <option value="small">Small (100 × 75)</option>
+          <option value="medium">Medium (140 × 105)</option>
+          <option value="large">Large (180 × 135)</option>
         </select>
       </label>
       <label>

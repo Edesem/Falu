@@ -6,6 +6,8 @@
  *  - `w1`: R dirt (paths, and the packed earth under gardens, shore and clay), G forest floor,
  *          B garden tint, A shore tint. All linear weights 0..1.
  *  - `w2`: RGB the season's meadow colour (sRGB, so the map is sampled as an sRGB texture), A clay tint (linear).
+ *  - `w3`: R the direction of the garden rows under each texel (the plot's rotation modulo a half turn, 0..255 for
+ *          0..pi), G the furrow weight (garden under no path). Sampled without filtering, so angles never blend.
  * Borders are kept clean here; the shader roughens them with noise.
  */
 import type { Season } from '../sim/calendar';
@@ -32,6 +34,7 @@ export interface GroundWeights {
   height: number;
   w1: Uint8Array;
   w2: Uint8Array;
+  w3: Uint8Array;
   /** What was last written, so a sync can redo only what changed. */
   painted?: { season: Season; features: Feature[] };
   /** The world box the last sync repainted (null when it changed nothing), for what stands on the ground to follow. */
@@ -41,7 +44,7 @@ export interface GroundWeights {
 export function createGroundWeights(map: Pick<GameMap, 'width' | 'height'>): GroundWeights {
   const width = map.width * WEIGHT_PX;
   const height = map.height * WEIGHT_PX;
-  return { width, height, w1: new Uint8Array(width * height * 4), w2: new Uint8Array(width * height * 4) };
+  return { width, height, w1: new Uint8Array(width * height * 4), w2: new Uint8Array(width * height * 4), w3: new Uint8Array(width * height * 4) };
 }
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
@@ -56,6 +59,7 @@ export function forestWeight(density: number): number {
 const pathDistScratch = createScratch();
 const pathAlongScratch = createScratch();
 const gardenScratch = createScratch();
+const rowScratch = createScratch();
 const densityMemo = createKeyedMemo<DensityGrid>();
 
 /** Distance from a point to an oriented box (negative inside, by how far in from the nearest side). */
@@ -76,7 +80,7 @@ export function updateGroundWeights(
   season: Season,
   rect: { minX: number; minY: number; maxX: number; maxY: number } = { minX: 0, minY: 0, maxX: s.map.width, maxY: s.map.height },
 ): void {
-  const { width: W, height: H, w1, w2 } = out;
+  const { width: W, height: H, w1, w2, w3 } = out;
   const x0 = Math.max(0, Math.floor(rect.minX * WEIGHT_PX));
   const y0 = Math.max(0, Math.floor(rect.minY * WEIGHT_PX));
   const x1 = Math.min(W, Math.ceil(rect.maxX * WEIGHT_PX));
@@ -126,7 +130,9 @@ export function updateGroundWeights(
   // texel costs nothing for the plots far from it.
   const GARDEN_EDGE = 0.3;
   const garden = gardenScratch.get(W * H);
+  const rowAngle = rowScratch.get(W * H);
   fillRect(garden, W, box, 0);
+  fillRect(rowAngle, W, box, 0);
   for (const p of s.plots) {
     const r = Math.hypot(p.w, p.h) / 2 + GARDEN_EDGE;
     const px0 = Math.max(x0, Math.floor((p.x - r) * WEIGHT_PX));
@@ -138,7 +144,11 @@ export function updateGroundWeights(
         const d = obbSignedDistance(p, (tx + 0.5) / WEIGHT_PX, (ty + 0.5) / WEIGHT_PX);
         if (d < GARDEN_EDGE) {
           const i = ty * W + tx;
-          garden[i] = Math.max(garden[i], weightAtDistance(d, GARDEN_EDGE));
+          const g = weightAtDistance(d, GARDEN_EDGE);
+          if (g >= garden[i]) {
+            garden[i] = g;
+            rowAngle[i] = ((p.rot % Math.PI) + Math.PI) % Math.PI;
+          }
         }
       }
   }
@@ -175,6 +185,8 @@ export function updateGroundWeights(
       w1[o + 2] = byte(gardenW * keep);
       w1[o + 3] = byte(lakeW * keep);
       w2[o + 3] = byte(pitW * keep);
+      w3[o] = byte(rowAngle[i] / Math.PI);
+      w3[o + 1] = byte(gardenW * keep);
       // Meadow colour: bilinear from the coarse lattice.
       const fx = (tx - gx0 * MEADOW_STEP) / MEADOW_STEP;
       const fy = (ty - gy0 * MEADOW_STEP) / MEADOW_STEP;
@@ -219,7 +231,7 @@ export function weightsAt(
   w: GroundWeights,
   x: number,
   y: number,
-): { dirt: number; forest: number; garden: number; shore: number; clay: number; meadow: [number, number, number] } {
+): { dirt: number; forest: number; garden: number; shore: number; clay: number; furrow: number; rowAngle: number; meadow: [number, number, number] } {
   const tx = Math.min(w.width - 1, Math.max(0, Math.floor(x * WEIGHT_PX)));
   const ty = Math.min(w.height - 1, Math.max(0, Math.floor(y * WEIGHT_PX)));
   const o = (ty * w.width + tx) * 4;
@@ -229,6 +241,8 @@ export function weightsAt(
     garden: w.w1[o + 2] / 255,
     shore: w.w1[o + 3] / 255,
     clay: w.w2[o + 3] / 255,
+    furrow: w.w3[o + 1] / 255,
+    rowAngle: (w.w3[o] / 255) * Math.PI,
     meadow: [w.w2[o] / 255, w.w2[o + 1] / 255, w.w2[o + 2] / 255],
   };
 }

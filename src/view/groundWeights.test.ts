@@ -212,4 +212,30 @@ describe('groundWeights', () => {
     const w = createGroundWeights({ width: s.map.width + 4, height: s.map.height });
     expect(() => syncGroundWeights(w, s, 'spring')).toThrow(/size/);
   });
+
+  it('records the row direction of the plot under each garden texel, for the furrows (#286)', () => {
+    const s = createFullVillage(3);
+    const w = full(s);
+    expect(w.w3.length).toBe(w.width * w.height * 4);
+    const plot = s.plots[0];
+    const at = weightsAt(w, plot.x, plot.y);
+    expect(at.furrow).toBeGreaterThan(0.95);
+    // Rows run along the plot's own axis, stored modulo a half turn.
+    const half = ((plot.rot % Math.PI) + Math.PI) % Math.PI;
+    expect(at.rowAngle).toBeCloseTo(half, 1);
+    // Open meadow far from any plot has no furrows.
+    expect(weightsAt(w, 0.5, 0.5).furrow).toBe(0);
+  });
+
+  it('writes the same furrow weights in a partial update as in a full one (#286)', () => {
+    const s = createFullVillage(3);
+    const a = full(s);
+    const b = createGroundWeights(s.map);
+    updateGroundWeights(b, s, 'spring');
+    const p = s.plots[0];
+    b.w3.fill(0);
+    updateGroundWeights(b, s, 'spring', { minX: p.x - 4, minY: p.y - 4, maxX: p.x + 4, maxY: p.y + 4 });
+    expect(weightsAt(b, p.x, p.y).furrow).toBe(weightsAt(a, p.x, p.y).furrow);
+    expect(weightsAt(b, p.x, p.y).rowAngle).toBe(weightsAt(a, p.x, p.y).rowAngle);
+  });
 });

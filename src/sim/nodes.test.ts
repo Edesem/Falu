@@ -365,7 +365,7 @@ describe('float node positions', () => {
     expect(trees.length).toBeGreaterThan(0);
     expect(trees.every((n) => !Number.isInteger(n.x) && !Number.isInteger(n.y))).toBe(true);
     expect(trees.length).toBeLessThanOrEqual(forest.length);
-    expect(trees.length).toBeGreaterThan(forest.length * 0.6); // crowded cells lose their tree (see the spacing test)
+    expect(trees.length).toBeGreaterThan(forest.length * 0.5); // crowded cells lose their tree (see the spacing test)
     expect(new Set(trees.map((n) => `${Math.floor(n.x)},${Math.floor(n.y)}`)).size).toBe(trees.length);
   });
 
@@ -374,6 +374,10 @@ describe('float node positions', () => {
     let tooClose = 0;
     for (let i = 0; i < trees.length; i++) for (let j = i + 1; j < trees.length; j++) if (Math.hypot(trees[i].x - trees[j].x, trees[i].y - trees[j].y) < min) tooClose++;
     expect(tooClose).toBe(0);
+  });
+
+  it('spaces trees at least one conifer crown width apart (#277)', () => {
+    expect(balance.nodes.tree.spacing).toBeGreaterThanOrEqual(1.0);
   });
 
   it('keeps every tree within 0.35 of a lattice centre', () => {

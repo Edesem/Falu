@@ -5,7 +5,7 @@ import { drawPath } from './paths';
 import { sexOf } from './names';
 import { createRng } from './rng';
 import { generateNodes, type GameNode, type NodeKind } from './nodes';
-import { REGIONS, terrainStyleFor, type NewGameOptions } from './newGame';
+import { REGIONS, mapDimensionsFor, terrainStyleFor, type NewGameOptions } from './newGame';
 import { generateMap, type Building, type BuildingKind, type GameMap, type Plot } from './map';
 import { unlockPresent, type Unlockable } from './unlocks';
 import { emptyExplored, revealVillage } from './fog';
@@ -258,11 +258,12 @@ export function createInitialState(
 ): GameState {
   const setup = kind === 'village' ? start.village : start;
   // A new game plans its village from the seed; the test village keeps its old fixed layout.
-  const plan = kind === 'bare' ? planVillage(seed, balance.map.width, balance.map.height) : undefined;
+  const size = mapDimensionsFor(options);
+  const plan = kind === 'bare' ? planVillage(seed, size.width, size.height) : undefined;
   const founders = [...start.families, start.saxonFamily];
   const chosen = options.culture && founders.find((f) => f.culture === options.culture);
   const families = kind === 'village' ? setup.families : [chosen || setup.families[(Math.abs(seed) + setup.families.length - 1) % setup.families.length]];
-  const map0 = generateMap(seed, plan?.clearing, terrainStyleFor(options));
+  const map0 = generateMap(seed, plan?.clearing, terrainStyleFor(options), size);
   const state: GameState = {
     villageName,
     location: villageLocation(seed, options.region),
