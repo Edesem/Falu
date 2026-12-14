@@ -104,3 +104,14 @@ export function streamDistance(s: Stream, x: number, y: number, limit = Infinity
 export function streamPoint(s: Stream, i: number): Pt {
   return s.points[Math.max(0, Math.min(s.points.length - 1, i))];
 }
+
+/** Whether the segment a to b cuts across a stream's centreline (touching an end counts). */
+export function segmentCrossesStream(s: Stream, a: Pt, b: Pt): boolean {
+  const side = (p: Pt, q: Pt, r: Pt) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+  for (let i = 0; i + 1 < s.points.length; i++) {
+    const c = s.points[i];
+    const d = s.points[i + 1];
+    if (side(a, b, c) * side(a, b, d) <= 0 && side(c, d, a) * side(c, d, b) <= 0) return true;
+  }
+  return false;
+}

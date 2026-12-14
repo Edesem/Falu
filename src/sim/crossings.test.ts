@@ -33,4 +33,21 @@ describe('pathCrossings', () => {
     drawPath(s, [[10, 10], [20, 10]]);
     expect(pathCrossings(s.map)).toEqual([]);
   });
+
+  it('finds a ford where no street sample lies in a narrow creek', () => {
+    const s = bareWorld();
+    // A street sample every 0.25 can step clean over a 0.3 wide creek running at an angle to it.
+    s.map.streams = [straight('creek', [30.125, 40], [30.125, 60], 0.2)];
+    expect(drawPath(s, [[20, 50], [40, 50]])).toBeNull();
+    const found = pathCrossings(s.map);
+    expect(found.map((c) => c.kind)).toEqual(['ford']);
+    expect(found[0].x).toBeCloseTo(30.125, 0);
+  });
+
+  it('refuses a street that dips into a river and leaves on the same side', () => {
+    const s = bareWorld();
+    s.map.streams = [straight('river', [40, 0], [40, 40], 2)];
+    expect(drawPath(s, [[30, 20], [39.6, 20], [30, 21]])).toMatch(/cross/);
+    expect(pathCrossings(s.map)).toEqual([]);
+  });
 });
