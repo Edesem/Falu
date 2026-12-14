@@ -727,7 +727,7 @@
     "chunk": 8,
     "margin": 8,
     "seed": 61,
-    "density": { "base": 30, "lushGain": 260, "lushFrom": 0.35, "lushMax": 0.7 },
+    "density": { "base": 45, "lushGain": 390, "lushFrom": 0.35, "lushMax": 0.7 },
     "tall": { "from": 0.5, "range": 0.12, "edgeRadius": 2.2, "edgeBonus": 0.35 },
     "seasons": {
       "spring": { "density": 0.8, "tallShare": 0.8, "pasture": [0.03, 0.07], "tall": [0.08, 0.16], "dry": 0.06, "seed": 0.01, "flower": 0.03 },
@@ -737,7 +737,7 @@
     },
     "width": { "aspect": 30 },
     "lod": { "segmentPx": 45, "hysteresis": 0.12, "margin": 40, "fade": 30, "flatten": [15, 60] },
-    "keep": { "fullPx": 100, "exponent": 2, "min": 0.12, "fadeBand": 0.06 },
+    "keep": { "fullPx": 40, "exponent": 1.5, "min": 0.4, "fadeBand": 0.06 },
     "pixel": { "minWidth": 0.75, "darken": 0.35 },
     "clump": { "size": [4, 12], "radius": 0.12 },
     "look": { "facing": 0.35, "round": 0.6, "upBias": 0.5, "lean": 0.5, "shade": 0.24, "fold": 0.6, "dryMix": 0.8 },
