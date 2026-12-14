@@ -47,6 +47,12 @@ const DETAIL: Record<Season, number> = { spring: 0.9, summer: 0.9, autumn: 0.95,
 /** How much of the meadow is flowering, by season (0 none, 1 the densest drifts). Autumn and winter keep the plain grass. */
 export const FLOWER_AMOUNT: Record<Season, number> = { spring: 1, summer: 0.8, autumn: 0, winter: 0 };
 
+/** How deeply garden soil is furrowed, by season (0 smooth). Snow hides the rows. */
+export const FURROW_AMOUNT: Record<Season, number> = { spring: 0.7, summer: 1, autumn: 0.8, winter: 0 };
+
+/** World units between furrows. */
+const FURROW_SPACING = 0.32;
+
 /** The dark soil colour garden dirt is tinted towards, and the pale cover it has under snow. */
 const SOIL = '#6e5236';
 const SOIL_WINTER = '#e8eef2';
@@ -54,6 +60,7 @@ const SOIL_WINTER = '#e8eef2';
 const GLSL = /* glsl */ `
 uniform sampler2D faluW1;
 uniform sampler2D faluW2;
+uniform sampler2D faluW3;
 uniform sampler2D faluGrass;
 uniform sampler2D faluDirt;
 uniform sampler2D faluForest;
@@ -67,6 +74,8 @@ uniform vec3 faluClay;
 uniform float faluDetail;
 uniform float faluTile;
 uniform float faluFlowerAmount;
+uniform float faluFurrowAmount;
+uniform float faluFurrowSpacing;
 uniform vec4 faluLoaded;
 varying vec2 vFaluXZ;
 
@@ -106,6 +115,7 @@ const MAIN = /* glsl */ `
   vec2 muv = gp / faluMapSize;
   vec4 w1 = texture2D(faluW1, muv);
   vec4 w2 = texture2D(faluW2, muv);
+  vec4 w3 = texture2D(faluW3, muv);
   // Noise moves the borders between materials, so they wander instead of following the 8-texel weight map.
   float jit = (faluNoise(gp * 1.6) - 0.5) * 0.34 + (faluNoise(gp * 7.0 + 3.0) - 0.5) * 0.16;
   float dirt = smoothstep(0.32, 0.68, w1.r + jit);
@@ -125,6 +135,12 @@ const MAIN = /* glsl */ `
   earth = mix(earth, faluShore, shore);
   earth = mix(earth, faluClay, clay);
   vec3 earthCol = faluAlbedo(faluDirt, gp, earth, faluLoaded.y);
+  // Furrows: rows along the plot (its angle is in w3, unfiltered), dark in the grooves and a touch lighter on the ridges.
+  float rowA = w3.r * 3.14159265;
+  float across = dot(gp, vec2(-sin(rowA), cos(rowA))) / faluFurrowSpacing + faluNoise(gp * 2.3) * 0.35;
+  float ridge = 0.5 + 0.5 * cos(across * 6.2831853);
+  float furrow = w3.g * garden * faluFurrowAmount;
+  earthCol *= 1.0 - furrow * (0.3 - 0.3 * ridge) + furrow * 0.06 * ridge;
   diffuseColor.rgb *= mix(mix(grass, wood, forest), earthCol, dirt);
 }
 `;
@@ -132,7 +148,7 @@ const MAIN = /* glsl */ `
 export interface GroundMaterial {
   material: THREE.MeshStandardMaterial;
   /** The weight maps; `needsUpdate` them after rewriting `weights`. */
-  weightTextures: { w1: THREE.DataTexture; w2: THREE.DataTexture };
+  weightTextures: { w1: THREE.DataTexture; w2: THREE.DataTexture; w3: THREE.DataTexture };
   setSeason(season: Season): void;
 }
 
@@ -150,15 +166,20 @@ export function groundMaterial(weights: GroundWeights, map: { width: number; hei
   };
   const loaded = new THREE.Vector4();
   // The meadow colour is stored as sRGB, so it is decoded on sampling; the weights are plain numbers.
-  const weightTextures = { w1: dataTexture(weights.w1, THREE.NoColorSpace), w2: dataTexture(weights.w2, THREE.SRGBColorSpace) };
+  const weightTextures = { w1: dataTexture(weights.w1, THREE.NoColorSpace), w2: dataTexture(weights.w2, THREE.SRGBColorSpace), w3: dataTexture(weights.w3, THREE.NoColorSpace) };
+  // Row angles must not blend between neighbouring plots.
+  weightTextures.w3.magFilter = weightTextures.w3.minFilter = THREE.NearestFilter;
   const uniforms = {
     faluW1: { value: weightTextures.w1 },
     faluW2: { value: weightTextures.w2 },
+    faluW3: { value: weightTextures.w3 },
     faluGrass: { value: textures.grass },
     faluDirt: { value: textures.dirt },
     faluForest: { value: textures.forest },
     faluFlowers: { value: textures.flowers },
     faluFlowerAmount: { value: 0 },
+    faluFurrowAmount: { value: 0 },
+    faluFurrowSpacing: { value: FURROW_SPACING },
     faluMapSize: { value: new THREE.Vector2(map.width, map.height) },
     faluStreet: { value: new THREE.Color() },
     faluForestColor: { value: new THREE.Color() },
@@ -175,7 +196,7 @@ export function groundMaterial(weights: GroundWeights, map: { width: number; hei
     },
   };
   const material = new THREE.MeshStandardMaterial({ roughness: 1 });
-  material.userData.ownedTextures = [weightTextures.w1, weightTextures.w2, textures.grass, textures.dirt, textures.forest, textures.flowers];
+  material.userData.ownedTextures = [weightTextures.w1, weightTextures.w2, weightTextures.w3, textures.grass, textures.dirt, textures.forest, textures.flowers];
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
@@ -199,6 +220,7 @@ export function groundMaterial(weights: GroundWeights, map: { width: number; hei
     uniforms.faluClay.value.set(look.clay);
     uniforms.faluDetail.value = DETAIL[season];
     uniforms.faluFlowerAmount.value = FLOWER_AMOUNT[season];
+    uniforms.faluFurrowAmount.value = FURROW_AMOUNT[season];
   };
   setSeason('spring');
   return { material, weightTextures, setSeason };

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createGroundWeights } from './groundWeights';
-import { groundMaterial, GROUND_TEXTURES, FLOWER_AMOUNT } from './groundMaterial';
+import { groundMaterial, GROUND_TEXTURES, FLOWER_AMOUNT, FURROW_AMOUNT } from './groundMaterial';
 import { LOOKS } from './looks';
 import { compile, declaredUniforms } from './shaderTestUtil';
 
@@ -118,5 +118,20 @@ describe('ground material', () => {
     expect(g.material.userData.ownedTextures).toEqual(expect.arrayContaining([g.weightTextures.w1, g.weightTextures.w2]));
     expect(g.weightTextures.w2.colorSpace).toBe(THREE.SRGBColorSpace);
     expect(g.weightTextures.w1.colorSpace).toBe(THREE.NoColorSpace);
+  });
+
+  it('cuts furrows into garden soil along the plot rows, by season (#286)', () => {
+    const shader = compile(make().material);
+    expect(shader.fragmentShader).toContain('uniform sampler2D faluW3');
+    expect(shader.fragmentShader).toContain('texture2D(faluW3');
+    expect(FURROW_AMOUNT.summer).toBeGreaterThan(0);
+    expect(FURROW_AMOUNT.winter).toBe(0);
+    const g = make();
+    const s = compile(g.material);
+    g.setSeason('summer');
+    expect(s.uniforms.faluFurrowAmount.value).toBe(FURROW_AMOUNT.summer);
+    g.setSeason('winter');
+    expect(s.uniforms.faluFurrowAmount.value).toBe(0);
+    expect(g.weightTextures.w3.magFilter).toBe(THREE.NearestFilter);
   });
 });
