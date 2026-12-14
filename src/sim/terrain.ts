@@ -355,7 +355,7 @@ export function generateTerrain(seed: number, W: number, H: number, clearing: Re
       heights.push(round3(lerp(clearingLevel, raw, t)));
     }
   // Distinct hills on top of the rolling ground, kept off the village clearing's level floor.
-  const hills = generateHills(seed, W, H, C, style.hillCount ?? 1);
+  const hills = generateHills(seed, W, H, C, (style.hillCount ?? 1) * ((W * H) / (M.width * M.height)));
   const hillField: number[] = [];
   for (let y = 0; y <= H; y++)
     for (let x = 0; x <= W; x++) hillField.push(hillHeightAt(hills, x, y) * smoothstep(clearingDistance(C, x, y) / M.hills.clearingGap));

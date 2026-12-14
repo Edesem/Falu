@@ -127,8 +127,13 @@ export interface Plot {
 }
 
 /** A new map from the seed alone, around the given village clearing: see `terrain.ts` for how the land is laid out. */
-export function generateMap(seed: number, clearing: Rect = balance.map.clearing, style?: TerrainStyle): GameMap {
-  const M = balance.map;
-  const { regions, heights, waterLevel, forestCover, hills } = generateTerrain(seed, M.width, M.height, clearing, style);
-  return { width: M.width, height: M.height, paths: [], regions, pads: [], heights, waterLevel, forestCover, hills, seed, clearing: { ...clearing } };
+export function generateMap(
+  seed: number,
+  clearing: Rect = balance.map.clearing,
+  style?: TerrainStyle,
+  size: { width: number; height: number } = balance.map,
+): GameMap {
+  const { width, height } = size;
+  const { regions, heights, waterLevel, forestCover, hills } = generateTerrain(seed, width, height, clearing, style);
+  return { width, height, paths: [], regions, pads: [], heights, waterLevel, forestCover, hills, seed, clearing: { ...clearing } };
 }
