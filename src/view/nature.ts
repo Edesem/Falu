@@ -68,6 +68,8 @@ function broadleafGeometry(): THREE.BufferGeometry {
 
 export { FOLIAGE };
 
+const WHITE = new THREE.Color(1, 1, 1);
+
 /** Forest where the tree nodes stand and woods on the surrounding hills. */
 export function buildTrees(
   s: GameState,
@@ -307,6 +309,8 @@ export function buildTrees(
             const model = lib[species][tier][v];
             const branches = new THREE.InstancedMesh(model.branches, model.bark, cap);
             const leaves = new THREE.InstancedMesh(model.leaves, model.leaf, cap);
+            // Colours exist from the start (paintEz skips bare or empty parts), so leaves never draw untinted.
+            leaves.setColorAt(0, WHITE);
             const suffix = hill ? '-hill' : '';
             branches.name = `${species}-branches-${tier}-${v}${suffix}`;
             leaves.name = `${species}-leaves-${tier}-${v}${suffix}`;
