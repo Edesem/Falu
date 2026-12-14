@@ -103,12 +103,12 @@ export type BushLibrary = TreeModel[];
 
 const BUSH_PRESETS = ['Bush 1', 'Bush 2', 'Bush 3'] as const;
 
-/** Leaf texture mean used to tint bush leaves (the ash and aspen leaves are close to the oak's). */
+/** Tints a bush leaf like an oak leaf: the oak's texture mean is used for all three presets, which is close enough to read as green. */
 export function bushLeafTint(target: THREE.Color): THREE.Color {
   return leafTint('oak', target);
 }
 
-/** Generates the Bush 1/2/3 models: a few hundred vertices each, normalised to unit height like the trees. */
+/** Generates the Bush 1/2/3 models: about 1,000 to 2,500 vertices each, normalised to unit height like the trees. */
 export function buildBushLibrary(ez: EzModule, gameSeed: number): BushLibrary {
   const seeds = variantSeeds(gameSeed, 'oak', BUSH_PRESETS.length).map((s) => (s + 977) % 65535 || 1);
   let leaf: THREE.MeshPhongMaterial | null = null;

@@ -102,10 +102,18 @@ function ezBush(g: THREE.Group, day: number, n: GameNode, laden: boolean, lib: B
     berries.name = 'berries';
     const count = berryCount(n.amount);
     const v = new THREE.Vector3();
+    // The outer half of the leaf corners (by distance from the crown's centre), each used once, so berries sit on the surface.
+    const outer = Array.from({ length: pos.count }, (_, i) => i)
+      .map((i) => ({ i, d: v.fromBufferAttribute(pos, i).sub(centre).setY(0).lengthSq() }))
+      .sort((a, b) => b.d - a.d || a.i - b.i)
+      .slice(0, Math.max(count, Math.floor(pos.count / 2)))
+      .map((e) => e.i);
     for (let i = 0; i < count; i++) {
-      v.fromBufferAttribute(pos, Math.floor(hash2(n.x, n.y, 20 + i) * pos.count));
+      const pick = Math.floor(hash2(n.x, n.y, 20 + i) * outer.length);
+      const at = outer.splice(pick, 1)[0];
+      v.fromBufferAttribute(pos, at);
       v.sub(centre).multiplyScalar(1.02).add(centre);
-      v.y = Math.max(v.y, 0.18);
+      v.y = Math.max(v.y, 0.1);
       const b = new THREE.Mesh(geo('bush-berry', () => new THREE.SphereGeometry(0.045, 6, 5)), mat('#b3213b', { rough: 0.4 }));
       b.position.copy(v).multiplyScalar(k).applyAxisAngle(new THREE.Vector3(0, 1, 0), holder.rotation.y);
       b.receiveShadow = true;

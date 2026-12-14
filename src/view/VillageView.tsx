@@ -1186,7 +1186,7 @@ export function VillageView() {
     return () => {
       viewClosed = true;
       setPlantedTreeLibrary(null);
-      setBushLibrary(null, 1);
+      setBushLibrary(null, map.seed ?? 1);
       cancelAnimationFrame(raf);
       unsub();
       unsubGraphics();

@@ -60,3 +60,13 @@ describe('EZ-Tree berry bushes', () => {
     expect(ray.intersectObject(g, true).length).toBeGreaterThan(0);
   });
 });
+
+describe('berry placement', () => {
+  it('puts every berry in its own spot', () => {
+    setBushLibrary(lib, 1);
+    for (const id of [1, 2, 3, 4, 5, 6]) {
+      const spots = berries(bushModel(bush(id), true, D)).map((b) => b.position.toArray().map((x) => x.toFixed(4)).join());
+      expect(new Set(spots).size).toBe(spots.length);
+    }
+  });
+});
