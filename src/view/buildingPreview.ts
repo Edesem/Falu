@@ -27,16 +27,61 @@ function getRenderer(): THREE.WebGLRenderer | null {
   return renderer;
 }
 
+function previewKey(kind: BuildingKind, house?: HouseOptions): string {
+  return kind === 'house' ? `house|${JSON.stringify({ ...DEFAULT_HOUSE, ...house })}` : kind;
+}
+
 /**
- * What a building will look like, drawn from the same model the village uses: a small picture
- * as a data URL, or null when the browser cannot draw one. Each look is drawn once and kept.
+ * The picture already drawn for this look: a data URL, null when the browser cannot draw one,
+ * or undefined when it has not been drawn yet. Never draws, so it is safe to call in a render.
  */
-export function buildingPreview(kind: BuildingKind, house?: HouseOptions): string | null {
-  const key = kind === 'house' ? `house|${JSON.stringify({ ...DEFAULT_HOUSE, ...house })}` : kind;
-  if (cache.has(key)) return cache.get(key)!;
-  const url = draw(kind, house);
-  cache.set(key, url);
-  return url;
+export function cachedBuildingPreview(kind: BuildingKind, house?: HouseOptions): string | null | undefined {
+  return cache.get(previewKey(kind, house));
+}
+
+const pending = new Map<string, Promise<string | null>>();
+const queue: Array<() => void> = [];
+let draining = false;
+
+function later(fn: () => void): void {
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(() => fn(), { timeout: 200 });
+  else setTimeout(fn, 0);
+}
+
+/** Draw one queued look per idle slot, so opening a tab never stalls a frame with many draws. */
+function drain(): void {
+  if (draining) return;
+  draining = true;
+  later(function step() {
+    queue.shift()?.();
+    if (queue.length) later(step);
+    else draining = false;
+  });
+}
+
+/**
+ * What a building will look like, drawn from the same model the village uses. The picture is
+ * drawn later, one at a time, outside the caller's frame; each look is drawn once and kept.
+ * Resolves to a small picture as a data URL, or null when the browser cannot draw one.
+ */
+export function requestBuildingPreview(kind: BuildingKind, house?: HouseOptions): Promise<string | null> {
+  const key = previewKey(kind, house);
+  const known = cache.get(key);
+  if (known !== undefined) return Promise.resolve(known);
+  let p = pending.get(key);
+  if (!p) {
+    p = new Promise<string | null>((resolve) => {
+      queue.push(() => {
+        const url = draw(kind, house);
+        cache.set(key, url);
+        pending.delete(key);
+        resolve(url);
+      });
+    });
+    pending.set(key, p);
+    drain();
+  }
+  return p;
 }
 
 function draw(kind: BuildingKind, house?: HouseOptions): string | null {

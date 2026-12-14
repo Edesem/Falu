@@ -3,8 +3,8 @@ import balance from '../sim/balance.json';
 import { canAfford, hasSpots } from '../sim/building';
 import { effectiveBuildingCost } from '../sim/cultures';
 import type { GameState } from '../sim/state';
-import { BUILDING_KINDS, DEFAULT_HOUSE, SHUTTER_COLOURS, type HouseOptions } from '../sim/map';
-import { buildingPreview } from '../view/buildingPreview';
+import { BUILDING_KINDS, DEFAULT_HOUSE, SHUTTER_COLOURS, type BuildingKind, type HouseOptions } from '../sim/map';
+import { cachedBuildingPreview, requestBuildingPreview } from '../view/buildingPreview';
 import { BUILD_CATEGORIES, type BuildEntry } from './buildCategories';
 import { RULES, isUnlocked, ruleProgress, type Unlockable } from '../sim/unlocks';
 import { BUILDING_LABELS, fmtCost } from './labels';
@@ -22,6 +22,21 @@ const KIND_ICONS: Record<string, string> = {
   house: '🏠', field: '🌾', woodcutterHut: '🪓', reedBed: '🌿', clayPit: '🧱',
   storehouse: '📦', green: '🌳', quarry: '⛏', gatherersHut: '🧺', spinningHouse: '🧵',
 };
+
+/** The building's picture, drawn after the render; the icon shows until it is ready. */
+function BuildingThumb({ kind, house }: { kind: BuildingKind; house?: HouseOptions }) {
+  const [picture, setPicture] = useState<string | null>(() => cachedBuildingPreview(kind, house) ?? null);
+  useEffect(() => {
+    let live = true;
+    const known = cachedBuildingPreview(kind, house);
+    if (known !== undefined) setPicture(known);
+    void requestBuildingPreview(kind, house).then((url) => live && setPicture(url));
+    return () => {
+      live = false;
+    };
+  }, [kind, house]);
+  return <Thumb id={kind} icon={KIND_ICONS[kind] ?? '🏠'} picture={picture} />;
+}
 
 /** A picture of the building as it will stand, or an icon where the browser cannot draw one. */
 function Thumb({ id, icon, picture }: { id: string; icon: string; picture: string | null }) {
@@ -132,7 +147,7 @@ export function BuildMenu() {
           disabled={locked || (!canAfford(state, cost) && !active(kind))}
           onClick={() => setTool(active(kind) ? null : { type: 'building', kind, rot: 0, house: kind === 'house' ? house : undefined })}
         >
-          <Thumb id={kind} icon={KIND_ICONS[kind] ?? '🏠'} picture={buildingPreview(kind, kind === 'house' ? house : undefined)} />
+          <BuildingThumb kind={kind} house={kind === 'house' ? house : undefined} />
           <span className="name">{BUILDING_LABELS[kind]}</span>
         </button>
         {locked ? (
