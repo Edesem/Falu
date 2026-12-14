@@ -1,4 +1,4 @@
-import { useId, useState, useSyncExternalStore } from 'react';
+import { useId, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
 import { graphics } from '../view/graphics';
 import { useAudio } from './audio';
 import { GRASS_LABEL, GRASS_NEXT, RESOLUTION_LABEL, RESOLUTION_NEXT } from './graphicsLabels';
@@ -59,7 +59,20 @@ export function seedFromText(text: string): number | undefined {
   return Math.abs(h) % 1e9;
 }
 
-/** One setting shown as a row of buttons, one per choice, instead of a dropdown. */
+/** Keys that move the choice in a radio group, as a step from the current one or to an end. */
+const RADIO_KEYS: Record<string, (i: number, n: number) => number> = {
+  ArrowRight: (i, n) => (i + 1) % n,
+  ArrowDown: (i, n) => (i + 1) % n,
+  ArrowLeft: (i, n) => (i - 1 + n) % n,
+  ArrowUp: (i, n) => (i - 1 + n) % n,
+  Home: () => 0,
+  End: (_i, n) => n - 1,
+};
+
+/**
+ * One setting shown as a row of buttons, one per choice, instead of a dropdown. It is a radio group:
+ * one tab stop (the chosen button) and the arrow keys move the choice.
+ */
 function ChoiceGroup<T extends string>({ label, value, options, onChange }: {
   label: string;
   value: T;
@@ -67,12 +80,28 @@ function ChoiceGroup<T extends string>({ label, value, options, onChange }: {
   onChange: (v: T) => void;
 }) {
   const id = useId();
+  const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>, i: number) => {
+    const step = RADIO_KEYS[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const next = step(i, options.length);
+    onChange(options[next].value);
+    (e.currentTarget.parentElement?.children[next] as HTMLElement | undefined)?.focus();
+  };
   return (
     <div className="choice-field">
       <span id={id} className="choice-label">{label}</span>
-      <div className="choice-group" role="group" aria-labelledby={id}>
-        {options.map((o) => (
-          <button key={o.value} type="button" aria-pressed={o.value === value} onClick={() => onChange(o.value)}>
+      <div className="choice-group" role="radiogroup" aria-labelledby={id}>
+        {options.map((o, i) => (
+          <button
+            key={o.value}
+            type="button"
+            role="radio"
+            aria-checked={o.value === value}
+            tabIndex={o.value === value ? 0 : -1}
+            onClick={() => onChange(o.value)}
+            onKeyDown={(e) => onKeyDown(e, i)}
+          >
             {o.label}
           </button>
         ))}
