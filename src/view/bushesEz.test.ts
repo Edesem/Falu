@@ -2,7 +2,23 @@
 import * as THREE from 'three';
 import balance from '../sim/balance.json';
 import { buildBushLibrary, type BushLibrary } from './ezTreeLibrary';
-import { bushKey, bushModel, bushVertices, setBushLibrary } from './bushes';
+import { bushKey, bushModel, setBushLibrary } from './bushes';
+import { disposeScene } from './disposeScene';
+
+/** Vertices drawn by a bush model's own meshes (not the pick volume), for budgets. */
+function bushVertices(g: THREE.Object3D): number {
+  let v = 0;
+  g.traverse((o) => {
+    if (o instanceof THREE.Mesh && o.visible && o.name.startsWith('bush-') && o.name !== 'bush-pick') v += o.geometry.attributes.position.count;
+  });
+  return v;
+}
+const meshNamed = (g: THREE.Object3D, name: string) => g.getObjectByName(name) as THREE.Mesh;
+const onDispose = (r: THREE.EventDispatcher<{ dispose: object }>) => {
+  const seen = { disposed: false };
+  r.addEventListener('dispose', () => (seen.disposed = true));
+  return seen;
+};
 
 const D = balance.daysPerSeason;
 const FULL = balance.nodes.bush.amount;
@@ -68,5 +84,42 @@ describe('berry placement', () => {
       const spots = berries(bushModel(bush(id), true, D)).map((b) => b.position.toArray().map((x) => x.toFixed(4)).join());
       expect(new Set(spots).size).toBe(spots.length);
     }
+  });
+});
+
+describe('EZ-Tree bush resources', () => {
+  it('shares one invisible pick material between bushes, so rebuilding them leaks none', () => {
+    setBushLibrary(lib, 1);
+    const a = meshNamed(bushModel(bush(5), true, D), 'bush-pick');
+    const b = meshNamed(bushModel(bush(6), false, 2 * D), 'bush-pick');
+    expect(a.material).toBe(b.material);
+  });
+
+  it('puts no more berries than the model has leaf corners, and none at NaN', () => {
+    const leaves = new THREE.BufferGeometry();
+    leaves.setAttribute('position', new THREE.BufferAttribute(new Float32Array(Array.from({ length: 8 * 3 }, (_, i) => (i % 3) * 0.1 + i * 0.01)), 3));
+    setBushLibrary([{ ...lib[0], leaves }], 1);
+    const got = berries(bushModel(bush(5), true, D));
+    expect(got.length).toBeGreaterThan(0);
+    expect(got.length).toBeLessThanOrEqual(8);
+    for (const b of got) expect(Number.isFinite(b.position.x + b.position.y + b.position.z)).toBe(true);
+  });
+
+  it('keeps its tinted leaf materials when the same library is set again', () => {
+    setBushLibrary(lib, 1);
+    const leaf = meshNamed(bushModel(bush(5), true, D), 'bush-leaves').material as THREE.Material;
+    const seen = onDispose(leaf);
+    setBushLibrary(lib, 1);
+    expect(seen.disposed).toBe(false);
+    expect(meshNamed(bushModel(bush(5), true, D), 'bush-leaves').material).toBe(leaf);
+  });
+
+  it("leaves the cached library's geometry, materials and textures alone when a view's scene is disposed", () => {
+    setBushLibrary(lib, 1);
+    const scene = new THREE.Scene();
+    scene.add(bushModel(bush(5), true, D));
+    const watched = [lib[0].branches, lib[0].leaves, lib[0].bark, lib[0].leaf, lib[0].leaf.map!].map(onDispose);
+    disposeScene(scene);
+    expect(watched.map((w) => w.disposed)).toEqual([false, false, false, false, false]);
   });
 });

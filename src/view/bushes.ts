@@ -5,7 +5,7 @@ import { createRng } from '../sim/rng';
 import { bushLeafTint, type BushLibrary } from './ezTreeLibrary';
 import { leafLook, type LeafLook } from './treeSpecies';
 import { bearsBerries, type GameNode } from '../sim/nodes';
-import { geo, mat } from './materials';
+import { geo, markShared, mat } from './materials';
 import { hash2 } from './noise';
 import { freeze } from './staticMatrix';
 
@@ -22,16 +22,21 @@ let librarySeed = 1;
 const leafMaterials = new Map<string, THREE.MeshPhongMaterial>();
 
 export function setBushLibrary(lib: BushLibrary | null, gameSeed: number): void {
-  library = lib;
   librarySeed = gameSeed;
+  // Setting the same library again (a remounted view) keeps the tinted materials live bushes still use.
+  if (lib === library) return;
+  library = lib;
   // The tinted leaf materials are ours (clones), so no scene disposal reaches them.
   for (const m of leafMaterials.values()) m.dispose();
   leafMaterials.clear();
 }
 
+/** The invisible pick volume's material, one for every bush, so rebuilding bushes makes and leaks none. */
+const PICK_MATERIAL = markShared(new THREE.MeshBasicMaterial({ visible: false }));
+
 /** Which of Bush 1/2/3 a node is drawn as: fixed by the game seed and the node, so a game always grows the same bushes. */
 export function bushVariant(gameSeed: number, id: number, count = 3): number {
-  return Math.min(count - 1, Math.floor(createRng((gameSeed * 0x9e3779b1) ^ (id * 0x85ebca6b))() * count));
+  return Math.min(count - 1, Math.floor(createRng(Math.imul(gameSeed, 0x9e3779b1) ^ Math.imul(id, 0x85ebca6b))() * count));
 }
 
 /** Leaf colours of a bush by season: the oaks' (fresh, deep, autumn tints), bare in winter. */
@@ -44,19 +49,14 @@ export function berryCount(amount: number): number {
   return amount > 0 ? 3 * Math.min(4, Math.ceil((amount / FULL) * 4)) : 0;
 }
 
-/** Changes whenever the bush should look different (berries come, go or thin out; with EZ-Tree, a new season's colour too). */
+/**
+ * Changes whenever the bush should look different (berries come, go or thin out; with EZ-Tree, a new season's colour too).
+ * It also depends on whether the EZ-Tree library has loaded, on purpose: the same node and day get a new key once it
+ * loads, so every bush is rebuilt with the real model.
+ */
 export function bushKey(day: number, n: GameNode): string {
   const base = bushLaden(day, n) ? `${n.id}|laden|${Math.min(4, Math.ceil((n.amount / FULL) * 4))}` : `${n.id}|bare`;
   return library ? `${base}|ez|${calendarOf(day).season}` : base;
-}
-
-/** Vertices drawn by a bush model, for budgets. */
-export function bushVertices(g: THREE.Object3D): number {
-  let v = 0;
-  g.traverse((o) => {
-    if (o instanceof THREE.Mesh && o.visible && o.name.startsWith('bush-') && o.name !== 'bush-pick') v += o.geometry.attributes.position.count;
-  });
-  return v;
 }
 
 const BUSH_HEIGHT = 0.75;
@@ -87,7 +87,7 @@ function ezBush(g: THREE.Group, day: number, n: GameNode, laden: boolean, lib: B
     holder.add(leaves);
   }
   // An invisible volume, so a click between the alpha-tested leaf cards still picks the bush.
-  const pick = new THREE.Mesh(geo('bush-pick', () => new THREE.SphereGeometry(0.5, 8, 6)), new THREE.MeshBasicMaterial({ visible: false }));
+  const pick = new THREE.Mesh(geo('bush-pick', () => new THREE.SphereGeometry(0.5, 8, 6)), PICK_MATERIAL);
   pick.name = 'bush-pick';
   pick.position.y = 0.45;
   pick.scale.set(0.9, 0.8, 0.9);
@@ -100,7 +100,8 @@ function ezBush(g: THREE.Group, day: number, n: GameNode, laden: boolean, lib: B
     const centre = box.getCenter(new THREE.Vector3());
     const berries = new THREE.Group();
     berries.name = 'berries';
-    const count = berryCount(n.amount);
+    // A thinned model can have fewer leaf corners than berries wanted: each corner holds one berry at most.
+    const count = Math.min(berryCount(n.amount), pos.count);
     const v = new THREE.Vector3();
     // The outer half of the leaf corners (by distance from the crown's centre), each used once, so berries sit on the surface.
     const outer = Array.from({ length: pos.count }, (_, i) => i)

@@ -24,6 +24,8 @@ let library: TreeLibrary | null = null;
 const leafMaterials = new Map<string, THREE.MeshPhongMaterial>();
 
 export function setPlantedTreeLibrary(lib: TreeLibrary | null): void {
+  // Setting the same library again (a remounted view) keeps the tinted materials live trees still use.
+  if (lib === library) return;
   library = lib;
   // The tinted leaf materials are ours (clones), so no scene disposal reaches them.
   for (const m of leafMaterials.values()) m.dispose();
