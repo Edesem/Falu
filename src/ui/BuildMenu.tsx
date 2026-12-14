@@ -34,25 +34,38 @@ function Thumb({ id, icon, picture }: { id: string; icon: string; picture: strin
   );
 }
 
-/** How long the store must be quiet before the room scan reruns (villagers change nodes every few frames at speed). */
-const ROOM_DEBOUNCE_MS = 300;
+/** The longest the room answer may lag a store change (villagers change nodes every few frames at speed). */
+const ROOM_DELAY_MS = 300;
 
 /**
  * Where there is room to build. The first answer comes with the first render; after a store change the scan (heavy: a
- * lattice of poses per kind) runs once the changes pause, outside the render, and the last answer shows meanwhile.
+ * lattice of poses per kind) runs at most once per delay, outside the render, and the last answer shows meanwhile.
+ * A throttle, not a debounce: constant changes must not hold the scan off for ever.
  */
 function useRoom(state: GameState, version: number) {
   const [room, setRoom] = useState(() => hasSpots(state, BUILDING_KINDS));
   const first = useRef(true);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const latest = useRef(state);
+  latest.current = state;
   useEffect(() => {
     if (first.current) {
       first.current = false;
       return;
     }
-    const timer = setTimeout(() => setRoom(hasSpots(state, BUILDING_KINDS)), ROOM_DEBOUNCE_MS);
-    return () => clearTimeout(timer);
-    // the store mutates `state` in place; `version` says it changed
+    if (timer.current !== undefined) return;
+    timer.current = setTimeout(() => {
+      timer.current = undefined;
+      setRoom(hasSpots(latest.current, BUILDING_KINDS));
+    }, ROOM_DELAY_MS);
   }, [state, version]);
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current);
+      timer.current = undefined;
+    },
+    [],
+  );
   return room;
 }
 

@@ -138,6 +138,24 @@ describe('BuildMenu', () => {
     }
   });
 
+  it('still refreshes where there is room while the store keeps changing', () => {
+    vi.useFakeTimers();
+    try {
+      const store = renderWith(<BuildMenu />);
+      const spy = vi.mocked(building.hasSpots);
+      spy.mockClear();
+      // A change every 100 ms for two seconds never lets a debounce settle.
+      for (let i = 0; i < 20; i++)
+        act(() => {
+          store.dispatch({ type: 'setFeast', amount: i % 2 });
+          vi.advanceTimersByTime(100);
+        });
+      expect(spy).toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('choosing a building picks it as the tool', () => {
     const store = new GameStore(createFullVillage());
     unlockAll(store.state);
