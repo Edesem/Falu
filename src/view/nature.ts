@@ -15,6 +15,7 @@ import { fbm, hash2, stream } from './noise';
 import { densityAt, forestDensity, wildTrees } from './forestDensity';
 import { treeStage, type TreeStage } from '../sim/nodes';
 import { treeLook, type TreeLook } from './treeLook';
+import { FOLIAGE } from './looks';
 
 const FULL_LOOK = treeLook('mature');
 const HIDDEN_LOOK: TreeLook = { trunkWidth: 0.001, trunkHeight: 0.001, crown: 0.001 };
@@ -53,13 +54,7 @@ function broadleafGeometry(): THREE.BufferGeometry {
   return g;
 }
 
-/** Tree colours by season, shared with the planted trees (`plantedTrees.ts`). */
-export const FOLIAGE: Record<Season, { conifer: string; broad: string[] | null }> = {
-  spring: { conifer: '#2f5a2c', broad: ['#6fa845', '#7fb84f', '#5e9a3e'] },
-  summer: { conifer: '#2a5228', broad: ['#4f8a35', '#5a9438', '#467d30'] },
-  autumn: { conifer: '#2d4f2a', broad: ['#d18a2e', '#c4552a', '#e0b23a', '#9a6a2a'] },
-  winter: { conifer: '#b9c9c8', broad: null },
-};
+export { FOLIAGE };
 
 /** Forest where the tree nodes stand and woods on the surrounding hills. */
 export function buildTrees(s: GameState): {

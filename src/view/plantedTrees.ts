@@ -3,7 +3,7 @@ import balance from '../sim/balance.json';
 import { calendarOf, YEAR_DAYS } from '../sim/calendar';
 import type { GameNode } from '../sim/nodes';
 import { geo, mat } from './materials';
-import { FOLIAGE } from './nature';
+import { FOLIAGE } from './looks';
 import { freeze } from './staticMatrix';
 
 const GROW_DAYS = balance.nodes.plant.cuttableYears * YEAR_DAYS;

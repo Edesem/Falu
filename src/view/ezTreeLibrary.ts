@@ -1,0 +1,69 @@
+import * as THREE from 'three';
+import { TREE_TIERS, VARIANTS, tunedOptions, variantSeeds, type Species, type TunableOptions } from './treeSpecies';
+
+/** One generated tree shape: branch and leaf geometry normalised to unit height, with the species' shared materials. */
+export interface TreeModel {
+  branches: THREE.BufferGeometry;
+  leaves: THREE.BufferGeometry;
+  bark: THREE.Material;
+  leaf: THREE.MeshPhongMaterial;
+}
+
+export type ModelTier = (typeof TREE_TIERS)[number];
+export type TreeLibrary = Record<Species, Record<ModelTier, TreeModel[]>>;
+
+type EzModule = typeof import('@dgreenheck/ez-tree');
+
+const PRESETS: Record<Species, Record<ModelTier, string>> = {
+  pine: { small: 'Pine Small', medium: 'Pine Medium', far: 'Pine Medium' },
+  oak: { small: 'Oak Small', medium: 'Oak Medium', far: 'Oak Medium' },
+};
+
+export function modelVertices(m: TreeModel): number {
+  return m.branches.attributes.position.count + m.leaves.attributes.position.count;
+}
+
+/**
+ * Generates the variants of every species and tier with EZ-Tree, thinned out by `tunedOptions` and seeded from the game
+ * seed. The trees are drawn many times as instances, so only their geometry and materials are kept.
+ */
+export function buildTreeLibrary(ez: EzModule, gameSeed: number): TreeLibrary {
+  const lib = { pine: {}, oak: {} } as TreeLibrary;
+  for (const species of ['pine', 'oak'] as const) {
+    const seeds = variantSeeds(gameSeed, species, VARIANTS);
+    let bark: THREE.Material | null = null;
+    let leaf: THREE.MeshPhongMaterial | null = null;
+    for (const tier of TREE_TIERS) {
+      const preset = ez.TreePreset[PRESETS[species][tier] as keyof typeof ez.TreePreset] as unknown as TunableOptions;
+      lib[species][tier] = seeds.map((seed) => {
+        const tree = new ez.Tree();
+        tree.options.copy({ ...(tunedOptions(preset, species, tier) as object), seed } as never);
+        tree.generate();
+        const source = tree.leavesMesh.material as THREE.MeshPhongMaterial;
+        bark ??= tree.branchesMesh.material as THREE.Material;
+        // Our own leaf material: EZ-Tree's carries a wind shader that expects one tree per mesh.
+        leaf ??= new THREE.MeshPhongMaterial({ map: source.map, side: THREE.DoubleSide, alphaTest: source.alphaTest, dithering: true });
+        const branches = tree.branchesMesh.geometry;
+        const leaves = tree.leavesMesh.geometry;
+        // Unit height, standing on y = 0, so a tree's world size is one scale number.
+        branches.computeBoundingBox();
+        leaves.computeBoundingBox();
+        const box = branches.boundingBox!.clone().union(leaves.boundingBox!);
+        const k = 1 / Math.max(0.001, box.max.y - box.min.y);
+        const fit = new THREE.Matrix4().makeScale(k, k, k).multiply(new THREE.Matrix4().makeTranslation(0, -box.min.y, 0));
+        branches.applyMatrix4(fit);
+        leaves.applyMatrix4(fit);
+        branches.computeBoundingSphere();
+        leaves.computeBoundingSphere();
+        return { branches, leaves, bark, leaf };
+      });
+    }
+  }
+  return lib;
+}
+
+/** Loads EZ-Tree on demand (it is about 4 MB with its textures, and unit tests must not load it) and builds the library. */
+export async function loadTreeLibrary(gameSeed: number): Promise<TreeLibrary> {
+  const ez = await import('@dgreenheck/ez-tree');
+  return buildTreeLibrary(ez, gameSeed);
+}

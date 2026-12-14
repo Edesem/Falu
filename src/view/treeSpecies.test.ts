@@ -1,0 +1,98 @@
+import { FOLIAGE } from './looks';
+import { VARIANTS, leafLook, pickVariant, speciesOf, tierFor, treeHeight, tunedOptions, variantSeeds } from './treeSpecies';
+
+describe('species and variant choice', () => {
+  it('draws conifers as pines and broadleaf trees as oaks', () => {
+    expect(speciesOf(true)).toBe('pine');
+    expect(speciesOf(false)).toBe('oak');
+  });
+
+  it('picks a variant in range, the same one for the same place, and uses them all', () => {
+    const seen = new Set<number>();
+    for (let i = 0; i < 300; i++) {
+      const v = pickVariant(i * 0.37, i * 1.13);
+      expect(v).toBeGreaterThanOrEqual(0);
+      expect(v).toBeLessThan(VARIANTS);
+      expect(pickVariant(i * 0.37, i * 1.13)).toBe(v);
+      seen.add(v);
+    }
+    expect(seen.size).toBe(VARIANTS);
+  });
+});
+
+describe('which model a tree uses', () => {
+  it('maps stages to a model tier: stump trunk, small for young, medium for mature, far on the hills', () => {
+    expect(tierFor('stump', false)).toBe('stump');
+    expect(tierFor('sapling', false)).toBe('small');
+    expect(tierFor('young', false)).toBe('small');
+    expect(tierFor('mature', false)).toBe('medium');
+    expect(tierFor('mature', true)).toBe('far');
+    expect(tierFor('gone', false)).toBe('none');
+  });
+
+  it('draws mature trees taller than young ones', () => {
+    for (const sp of ['pine', 'oak'] as const) expect(treeHeight(sp, 'medium')).toBeGreaterThan(treeHeight(sp, 'small'));
+  });
+});
+
+describe('variant seeds', () => {
+  it('are reproducible from the game seed and differ between seeds, species and variants', () => {
+    expect(variantSeeds(7, 'pine')).toEqual(variantSeeds(7, 'pine'));
+    expect(variantSeeds(7, 'pine')).toHaveLength(VARIANTS);
+    expect(variantSeeds(7, 'pine')).not.toEqual(variantSeeds(8, 'pine'));
+    expect(variantSeeds(7, 'pine')).not.toEqual(variantSeeds(7, 'oak'));
+    expect(new Set(variantSeeds(7, 'oak')).size).toBe(VARIANTS);
+  });
+});
+
+describe('seasonal leaf look', () => {
+  it('keeps pines leafy all year, whitened in winter', () => {
+    for (const season of ['spring', 'summer', 'autumn', 'winter'] as const) {
+      const look = leafLook('pine', season, 0.4, 0);
+      expect(look.visible).toBe(true);
+    }
+    expect(leafLook('pine', 'winter', 0.4, 0).color).toBe(FOLIAGE.winter.conifer);
+    expect(leafLook('pine', 'summer', 0.4, 0).color).toBe(FOLIAGE.summer.conifer);
+  });
+
+  it('makes oaks bare in winter and leafy otherwise', () => {
+    expect(leafLook('oak', 'winter', 0.4, 0).visible).toBe(false);
+    for (const season of ['spring', 'summer', 'autumn'] as const) expect(leafLook('oak', season, 0.4, 0).visible).toBe(true);
+  });
+
+  it('takes oak colours from FOLIAGE, with autumn varying from tree to tree', () => {
+    expect(FOLIAGE.spring.broad).toContain(leafLook('oak', 'spring', 0.1, 3).color);
+    expect(FOLIAGE.summer.broad).toContain(leafLook('oak', 'summer', 0.9, 3).color);
+    const autumn = new Set<string>();
+    for (let i = 0; i < 40; i++) autumn.add(leafLook('oak', 'autumn', i / 40, i).color);
+    expect(autumn.size).toBe(FOLIAGE.autumn.broad!.length);
+  });
+});
+
+describe('tuned EZ-Tree options', () => {
+  const preset = () => ({
+    leaves: { count: 30 },
+    branch: {
+      levels: 3,
+      children: { 0: 80, 1: 3, 2: 5 },
+      sections: { 0: 12, 1: 10, 2: 8, 3: 6 },
+      segments: { 0: 8, 1: 6, 2: 4, 3: 3 },
+    },
+  });
+
+  it('thins out leaves, branches and mesh detail, and thinner still for the far version', () => {
+    const near = tunedOptions(preset(), 'pine', 'medium');
+    const far = tunedOptions(preset(), 'pine', 'far');
+    expect(near.leaves.count).toBeLessThan(30);
+    expect(far.leaves.count).toBeLessThanOrEqual(near.leaves.count);
+    expect(far.branch.children[0]).toBeLessThan(near.branch.children[0]);
+    expect(far.branch.segments[0]).toBeLessThanOrEqual(near.branch.segments[0]);
+    expect(near.branch.segments[0]).toBeLessThan(8);
+  });
+
+  it('does not change the preset it was given', () => {
+    const p = preset();
+    tunedOptions(p, 'oak', 'far');
+    expect(p).toEqual(preset());
+  });
+});
