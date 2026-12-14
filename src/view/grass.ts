@@ -115,11 +115,7 @@ export interface BladeFlags {
   flower: number;
 }
 
-/** The flags share one float: kind (0-2) + 3 for dry + 6 per flower colour. Exact and small. */
-function packFlags(f: BladeFlags): number {
-  return KINDS.indexOf(f.kind) + (f.dry ? 3 : 0) + f.flower * 6;
-}
-
+/** The flags share one float: kind (0-2, as in KINDS) + 3 for dry + 6 per flower colour. Exact and small. */
 export function unpackFlags(z: number): BladeFlags {
   const flower = Math.floor(z / 6);
   const rest = z - flower * 6;
@@ -461,7 +457,7 @@ vFaluWave = faluWave;
   vec3 faluGreener = vec3(1.0 - faluGrassPatch.y * 0.55, 1.0 + faluGrassPatch.y * 0.2, 1.0 - faluGrassPatch.y * 0.45);
   vec3 faluYellower = vec3(1.0 + faluGrassPatch.y * 0.45, 1.0 + faluGrassPatch.y * 0.05, 1.0 - faluGrassPatch.y * 0.8);
   faluCol *= mix(faluGreener, faluYellower, faluPatch) * (1.0 + faluGrassPatch.z * (faluPatch - 0.5) * 2.0);
-  faluCol *= 1.0 + faluGrassPatch.w * (fract(faluClump * 43.7) - 0.5) * 2.0;
+  faluCol *= 1.0 + faluGrassPatch.w * (fract(faluClump * 0.61803) - 0.5) * 2.0;
   // Dry, yellowed blades.
   faluCol = mix(faluCol, faluGrassDry, faluDryF * faluGrassDryMix);
   vFaluCol = faluCol * (1.0 + faluGrassShade * (faluRand - 0.5));
@@ -710,6 +706,7 @@ function scatterChunk(s: GameState, season: Season, mult: number, cx: number, cy
   const [clumpLo, clumpHi] = G.clump.size;
   const TAU = Math.PI * 2;
   let n = 0;
+  let clumps = 0;
   for (let j = 0; j < size; j++)
     for (let i = 0; i < size; i++) {
       const k = j * size + i;
@@ -720,7 +717,7 @@ function scatterChunk(s: GameState, season: Season, mult: number, cx: number, cy
         left -= members;
         const ccx = x0 + i + random();
         const ccz = z0 + j + random();
-        const clumpId = Math.fround(random());
+        const clumpId = ++clumps;
         const clumpHeight = random();
         const tall = random() < pTall[k];
         const inPatch = noise2(ccx * G.flower.patchScale, ccz * G.flower.patchScale, 83) > G.flower.patchFrom;
@@ -746,10 +743,11 @@ function scatterChunk(s: GameState, season: Season, mult: number, cx: number, cy
           const rotI = Math.min(2047, Math.floor((rot / TAU) * 2048));
           const frac = clumpHeight * 0.5 + heightMix * 0.5;
           const heightI = Math.min(2047, Math.floor(frac * 2047));
-          let kind: BladeKind = 'grass';
-          if (tall && kindRoll < look.seed) kind = 'seed';
-          else if (!tall && inPatch && kindRoll < look.flower * G.flower.gain) kind = 'flower';
-          const dry = kind === 'grass' && dryRoll < look.dry;
+          // Kind index as in KINDS: 0 grass, 1 seed head, 2 flower.
+          let kind = 0;
+          if (tall && kindRoll < look.seed) kind = 1;
+          else if (!tall && inPatch && kindRoll < look.flower * G.flower.gain) kind = 2;
+          const dry = kind === 0 && dryRoll < look.dry;
           const thin = Math.min(Math.fround(thinRaw), 0.99999994);
           const lx = Math.min(1, Math.max(0, x - (x0 + i)));
           const lz = Math.min(1, Math.max(0, z - (z0 + j)));
@@ -762,7 +760,7 @@ function scatterChunk(s: GameState, season: Season, mult: number, cx: number, cy
           rec[o + 3] = rotI * 2048 + heightI + (tall ? TALL_BIT : 0);
           rec[o + 4] = thin;
           rec[o + 5] = rr / G.clump.radius;
-          rec[o + 6] = packFlags({ kind, dry, flower: flowerColour });
+          rec[o + 6] = kind + (dry ? 3 : 0) + flowerColour * 6;
           rec[o + 7] = clumpId;
           bucketCount[Math.floor(thin * BUCKETS)]++;
           n++;

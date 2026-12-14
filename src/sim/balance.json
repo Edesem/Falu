@@ -727,7 +727,7 @@
     "chunk": 8,
     "margin": 8,
     "seed": 61,
-    "density": { "base": 45, "lushGain": 390, "lushFrom": 0.35, "lushMax": 0.7 },
+    "density": { "base": 70, "lushGain": 600, "lushFrom": 0.35, "lushMax": 0.7 },
     "tall": { "from": 0.5, "range": 0.12, "edgeRadius": 2.2, "edgeBonus": 0.35 },
     "seasons": {
       "spring": { "density": 0.8, "tallShare": 0.8, "pasture": [0.03, 0.07], "tall": [0.08, 0.16], "dry": 0.06, "seed": 0.01, "flower": 0.03 },
@@ -735,11 +735,11 @@
       "autumn": { "density": 0.85, "tallShare": 0.7, "pasture": [0.035, 0.08], "tall": [0.09, 0.18], "dry": 0.4, "seed": 0.03, "flower": 0 },
       "winter": { "density": 0.1, "tallShare": 0, "pasture": [0.02, 0.045], "tall": [0.03, 0.05], "dry": 0, "seed": 0, "flower": 0 }
     },
-    "width": { "aspect": 30 },
+    "width": { "aspect": 20 },
     "lod": { "segmentPx": 45, "hysteresis": 0.12, "margin": 40, "fade": 30, "flatten": [15, 60] },
     "keep": { "fullPx": 40, "exponent": 1.5, "min": 0.4, "fadeBand": 0.06 },
-    "pixel": { "minWidth": 0.75, "darken": 0.35 },
-    "clump": { "size": [4, 12], "radius": 0.12 },
+    "pixel": { "minWidth": 1.1, "darken": 0.35 },
+    "clump": { "size": [4, 12], "radius": 0.15 },
     "look": { "facing": 0.35, "round": 0.6, "upBias": 0.5, "lean": 0.5, "shade": 0.24, "fold": 0.6, "dryMix": 0.8 },
     "patch": { "scale": 0.09, "hue": 0.16, "value": 0.12, "clump": 0.1 },
     "wave": { "direction": [0.8, 0.6], "length": 9, "speed": 1.6, "strength": 0.35, "light": 0.18 },

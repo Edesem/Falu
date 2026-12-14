@@ -402,8 +402,8 @@ describe('grass heights', () => {
     }
   });
 
-  it('keeps a high aspect ratio: a blade is 1:25 to 1:40 as wide as it is tall', () => {
-    expect(G.width.aspect).toBeGreaterThanOrEqual(25);
+  it('keeps a high aspect ratio: a blade is 1:15 to 1:40 as wide as it is tall', () => {
+    expect(G.width.aspect).toBeGreaterThanOrEqual(15);
     expect(G.width.aspect).toBeLessThanOrEqual(40);
   });
 
@@ -686,8 +686,9 @@ describe('building the grass', () => {
     buildGrass(s, 'summer');
     const t = performance.now();
     buildGrass(s, 'summer');
-    // About 30 ms on a normal machine; the old build took ~250 ms. The bound is loose so a loaded machine does not flake.
-    expect(performance.now() - t).toBeLessThan(150);
+    // About 170 ms on a normal machine for the dense meadow (about 2.3 times the blades of the first instanced grass, which took about
+    // 30 ms and was bound at 150 ms); the old per-tuft loop took ~250 ms for a fraction of them. Loose so a loaded machine does not flake.
+    expect(performance.now() - t).toBeLessThan(400);
   });
 
   it('is the same grass every time for a game', () => {
