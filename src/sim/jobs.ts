@@ -1,9 +1,9 @@
 import balance from './balance.json';
 import { jobCapacity, storageCap } from './building';
-import { NODE_JOBS, drawFromNodes } from './nodeWork';
+import { NODE_JOBS, drawFromNodes, nodesInReach } from './nodeWork';
 import { calendarOf, type Season } from './calendar';
 import { fonoCanHeat } from './winter';
-import { ageGroupOf, familyOf, type GameState, type Job, type Resource, type Resources, type Villager, type WorkJob } from './state';
+import { addLog, ageGroupOf, familyOf, type GameState, type Job, type Resource, type Resources, type Villager, type WorkJob } from './state';
 
 const W = balance.work;
 
@@ -50,6 +50,13 @@ export function placedSpinners(state: GameState): Set<Villager> {
   return new Set(spinners.slice(0, jobCapacity(state, 'spinner')));
 }
 
+/** The log line for a hut job whose last node in reach has just been used up. */
+const NOTHING_LEFT: Partial<Record<WorkJob, string>> = {
+  miner: 'The quarry has nothing left in reach: the miners bring in no stone. Build a quarry by other rocks, or give them other work.',
+  woodcutter: 'The woodcutters have nothing left in reach to cut. Plant saplings, build a hut by another wood, or give them other work.',
+  gatherer: 'The gatherers have nothing left in reach to pick. Build a hut by other bushes, or give them other work.',
+};
+
 /**
  * What the jobs bring in on a day. Woodcutters, miners and gatherers work the nodes around their
  * building, so they bring in no more than is left there; with `apply` those nodes are used up.
@@ -83,8 +90,11 @@ export function dailyProduction(state: GameState, apply = false): Partial<Resour
     const r = JOB_SPECS[job].resource!;
     // Nothing is taken from a node while the stores are already full.
     const full = state.resources[r] + (out[r] ?? 0) >= storageCap(state);
+    const had = apply && nodesInReach(state, job).length > 0;
     const got = full ? 0 : drawFromNodes(state, job, want, apply);
     if (got > 0) out[r] = (out[r] ?? 0) + got;
+    // Said once, on the day the work itself uses up the last node in reach (not when a season hides them).
+    if (had && nodesInReach(state, job).length === 0) addLog(state, NOTHING_LEFT[job] ?? 'A hut has nothing left in reach to work.');
   }
   // Heating comes after the day's work, so wood brought in today counts towards keeping the fonó warm.
   // Crafts go better by the warm fire of the fonó.

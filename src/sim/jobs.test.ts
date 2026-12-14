@@ -153,3 +153,37 @@ describe('node jobs and the stores (#214, #204)', () => {
     expect(season * workers).toBeGreaterThan(storageCap(createFullVillage()));
   });
 });
+
+describe('hut workers whose nodes run out', () => {
+  /** A quarry at (10, 10) with one small outcrop next to it and one miner. */
+  function quarry(amount: number): GameState {
+    const s = soloVillage('miner');
+    s.buildings.push({ id: 901, kind: 'quarry', x: 10, y: 10, w: 1, h: 1, rot: 0, done: true } as never);
+    s.nodes = [{ id: 1, kind: 'outcrop', x: 10.5, y: 10.5, amount }];
+    s.resources.stone = 0;
+    return s;
+  }
+  const notes = (s: GameState) => s.log.filter((l) => /nothing left in reach/i.test(l.text));
+
+  it('logs once when the last outcrop in reach is used up', () => {
+    const s = quarry(0.5);
+    advanceDay(s);
+    expect(s.nodes).toHaveLength(0);
+    expect(notes(s)).toHaveLength(1);
+    expect(notes(s)[0].text).toMatch(/miner/i);
+    advanceDay(s);
+    expect(notes(s)).toHaveLength(1);
+  });
+
+  it('says nothing while there is still stone in reach', () => {
+    const s = quarry(10_000);
+    advanceDay(s);
+    expect(notes(s)).toHaveLength(0);
+  });
+
+  it('does not log from a forecast that only looks at the day', () => {
+    const s = quarry(0.5);
+    dailyProduction(s);
+    expect(notes(s)).toHaveLength(0);
+  });
+});
