@@ -58,6 +58,7 @@ import { SheepDrag } from './sheepDrag';
 import { bushKey, bushLaden, bushModel, setBushLibrary } from './bushes';
 import { plantedKey, plantedModel, setPlantedTreeLibrary } from './plantedTrees';
 import { loadBushLibrary, loadTreeLibrary } from './ezTreeLibrary';
+import { startEzBushes, startEzTrees } from './ezTreeLoad';
 import { outcropKey, outcropModel, stoneKey, stoneModel } from './stones';
 import { animatePerson, disposePerson, figureScale, makePerson, needsRebuild, type Person } from './people';
 
@@ -302,27 +303,8 @@ export function VillageView() {
     const surroundings = buildSurroundings(map);
     const trees = buildTrees(store.state, { holdToyTrees: true });
     // The realistic EZ-Tree models are big, so they load after the first frame; the forest is left undrawn until then rather than showing the toy trees.
-    let viewClosed = false;
-    loadTreeLibrary(map.seed ?? 1).then(
-      (lib) => {
-        if (viewClosed) return;
-        trees.upgrade(lib);
-        setPlantedTreeLibrary(lib);
-        refresh();
-      },
-      (err) => {
-        console.warn('EZ-Tree models did not load; drawing the simple trees.', err);
-        if (!viewClosed) trees.showToyTrees();
-      },
-    );
-    loadBushLibrary(map.seed ?? 1).then(
-      (lib) => {
-        if (viewClosed) return;
-        setBushLibrary(lib, map.seed ?? 1);
-        refresh();
-      },
-      (err) => console.warn('EZ-Tree bushes did not load; keeping the simple bushes.', err),
-    );
+    const stopTreeLoad = startEzTrees(loadTreeLibrary(map.seed ?? 1), trees, () => refresh());
+    const stopBushLoad = startEzBushes(loadBushLibrary(map.seed ?? 1), map.seed ?? 1, () => refresh());
     const pond = buildPond(map);
     const fog = buildFog(map, store.state);
     const smoke = new Smoke();
@@ -1202,7 +1184,8 @@ export function VillageView() {
     animate();
 
     return () => {
-      viewClosed = true;
+      stopTreeLoad();
+      stopBushLoad();
       setPlantedTreeLibrary(null);
       setBushLibrary(null, map.seed ?? 1);
       cancelAnimationFrame(raf);
