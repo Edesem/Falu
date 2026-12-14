@@ -397,12 +397,6 @@ export function VillageView() {
       halo = source ? buildOutline(source) : null;
       if (halo) scene.add(halo);
     }
-    // A tree's stand-in is made once per selected tree.
-    let treeHalo: { id: number; obj: THREE.Object3D | null } | null = null;
-    function treeHaloFor(id: number) {
-      if (treeHalo?.id !== id) treeHalo = { id, obj: trees.outlineSource(id) };
-      return treeHalo.obj;
-    }
     // A boxed group gets a ring each, made on demand.
     const groupRings: THREE.Mesh[] = [];
     function ringFor(i: number) {
@@ -1138,7 +1132,7 @@ export function VillageView() {
       let haloSource: THREE.Object3D | null = null;
       if (sel?.type === 'node') {
         const solid = stoneMeshes.get(sel.id) ?? bushMeshes.get(sel.id);
-        haloSource = solid ? solid.obj : sheepMeshes.has(sel.id) ? null : treeHaloFor(sel.id);
+        haloSource = solid ? solid.obj : sheepMeshes.has(sel.id) ? null : trees.outlineSource(sel.id);
       }
       setHalo(haloSource);
       selectRing.visible = !!target;

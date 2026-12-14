@@ -449,14 +449,21 @@ export function buildTrees(s: GameState): {
     const spot = hit.instanceId === undefined ? undefined : spotsOf.get(hit.object)?.[hit.instanceId];
     return spot?.stage === 'gone' || spot?.look === HIDDEN_LOOK ? undefined : spot?.nodeId;
   };
+  const outlines = new Map<number, { key: string; tree: THREE.Group }>();
   const outlineSource = (nodeId: number) => {
     const t = allSpots.find((o) => o.nodeId === nodeId);
     if (!t || t.stage === 'gone') return null;
+    const crown = (t.look ?? FULL_LOOK).crown;
+    // The same stand-in while the tree is unchanged; a new one once it is moved, regrown or cut.
+    const key = [t.stage, t.x, t.y, t.z, t.scale, t.rot, crown, t.conifer].join();
+    const old = outlines.get(nodeId);
+    if (old?.key === key) return old.tree;
     const tree = new THREE.Group();
     tree.add(new THREE.Mesh(trunkGeo), new THREE.Mesh(t.conifer ? cones.geometry : blobs.geometry));
     tree.position.set(t.x, t.y - 0.02, t.z);
     tree.rotation.y = t.rot;
-    tree.scale.setScalar(t.scale * (t.look ?? FULL_LOOK).crown);
+    tree.scale.setScalar(t.scale * crown);
+    outlines.set(nodeId, { key, tree });
     return tree;
   };
   return { group: freeze(group), recolor, applyFog, reseat, update, treeNodeAt, outlineSource, upgrade, setFocus };

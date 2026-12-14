@@ -183,4 +183,15 @@ describe('tree selection halo source', () => {
     expect(src.position.z).toBeCloseTo(node.y);
     expect(outlineSource(-1)).toBeNull();
   });
+
+  it('keeps the same stand-in while the tree is unchanged, and none once it is felled', () => {
+    const s = createInitialState(1);
+    const node = s.nodes.find((n) => n.kind === 'tree' && n.plantedOn === undefined)!;
+    const { outlineSource, update } = buildTrees(s);
+    const first = outlineSource(node.id);
+    expect(outlineSource(node.id)).toBe(first);
+    s.nodes = s.nodes.filter((n) => n.id !== node.id);
+    update(s);
+    expect(outlineSource(node.id)).toBeNull();
+  });
 });
