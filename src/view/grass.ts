@@ -183,6 +183,18 @@ export function grassCoverage(px: number): number {
 }
 
 /**
+ * How much a blade shrinks on its way out: 1 while the share kept is 1 (nothing is thinned, so no blade is stunted), and as the
+ * share falls, a blade just under its threshold shrinks to half (never to a point) over `keep.fadeBand`, blended in over the
+ * same band so it is continuous. The shader mirrors it (`faluLeaving`).
+ */
+export function bladeLeavingScale(keep: number, thin: number): number {
+  const band = G.keep.fadeBand;
+  const leaving = 0.5 + 0.5 * Math.min(1, Math.max(0, (keep - thin) / band));
+  const active = Math.min(1, Math.max(0, (1 - keep) / band));
+  return 1 + (leaving - 1) * active;
+}
+
+/**
  * A blade's half width on screen is never less than half the minimum pixel width (narrower shimmers and pops as the
  * camera moves). `widened` is how much of the minimum had to be made up, 0 to 1: the shader darkens such a blade a little.
  */
@@ -390,7 +402,7 @@ float faluDist = length(faluToCam);
 float faluPx = faluGrassView * 0.5 * projectionMatrix[1][1] / max(faluDist, 0.05);
 float faluKeepF = clamp(pow(faluPx / faluGrassKeep.x, faluGrassKeep.y), faluGrassKeep.z, 1.0);
 float faluPresent = step(faluThin, faluKeepF);
-float faluLeaving = mix(0.5, 1.0, clamp((faluKeepF - faluThin) / faluGrassKeep.w, 0.0, 1.0));
+float faluLeaving = mix(1.0, mix(0.5, 1.0, clamp((faluKeepF - faluThin) / faluGrassKeep.w, 0.0, 1.0)), clamp((1.0 - faluKeepF) / faluGrassKeep.w, 0.0, 1.0));
 // Past the farthest distance the colour goes to the ground's first and the blade shrinks last.
 float faluGroundMix = smoothstep(faluGrassLod.x - faluGrassLod.y, faluGrassLod.x, faluDist);
 float faluFarShrink = 1.0 - smoothstep(faluGrassLod.x - faluGrassLod.y * 0.25, faluGrassLod.x, faluDist);
@@ -757,8 +769,9 @@ function scatterChunk(s: GameState, season: Season, mult: number, cx: number, cy
           else if (!tall && inPatch && kindRoll < look.flower * G.flower.gain) kind = 2;
           const dry = kind === 0 && dryRoll < look.dry;
           const thin = Math.min(Math.fround(thinRaw), 0.99999994);
-          const lx = Math.min(1, Math.max(0, x - (x0 + i)));
-          const lz = Math.min(1, Math.max(0, z - (z0 + j)));
+          // A clump spills a little over its cell's edge: extrapolate the cell's own corners rather than clamping to the edge height.
+          const lx = x - (x0 + i);
+          const lz = z - (z0 + j);
           const a = (j * (size + 1) + i) | 0;
           const y = (lattice[a] * (1 - lx) + lattice[a + 1] * lx) * (1 - lz) + (lattice[a + size + 1] * (1 - lx) + lattice[a + size + 2] * lx) * lz;
           const o = n * REC;

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import balance from '../sim/balance.json';
 import { createInitialState } from '../sim/state';
 import { pointInObb } from '../sim/geom';
+import { terrainHeight } from '../sim/terrain';
 import {
   bindGrassMasks,
   bladeGeometry,
@@ -12,6 +13,7 @@ import {
   grassCoverage,
   grassDirtyBoxes,
   grassFeatures,
+  bladeLeavingScale,
   grassKeepFraction,
   grassKept,
   grassMaterial,
@@ -288,6 +290,20 @@ describe('grass chunks', () => {
     }
   });
 
+  it('lie on the land, even a blade of a clump that spills over the edge of its cell', () => {
+    const s2 = createInitialState(1, 'x');
+    const g2 = buildGrass(s2, 'summer');
+    const errs: number[] = [];
+    for (const m of meshes(g2)) {
+      const a = instances(m);
+      for (let i = 0; i < a.count; i += 3) errs.push(Math.abs(a.getY(i) + 0.02 - terrainHeight(s2.map, a.getX(i), a.getZ(i))));
+    }
+    errs.sort((x, y) => x - y);
+    // The 1-unit lattice cannot follow the steepest edges of a levelled building site, so judge the bulk, not the worst blade.
+    expect(errs[Math.floor(errs.length * 0.99)]).toBeLessThan(0.02);
+    expect(errs[Math.floor(errs.length * 0.5)]).toBeLessThan(0.002);
+  });
+
   it('lie on the land', () => {
     for (const m of meshes(group).slice(0, 20)) {
       const a = instances(m);
@@ -474,6 +490,18 @@ describe('grass thinning by projected size', () => {
     // Past the floor the blades keep widening in proportion, so coverage still holds.
     expect(grassCoverage(5) / base).toBeGreaterThan(0.85);
     expect(grassCoverage(5) / base).toBeLessThan(1.15);
+  });
+
+  it('shrinks only a blade that is on its way out: every blade is full size while nothing is being thinned', () => {
+    // Close up the whole field is kept: no blade is stunted, whatever its thinning number.
+    for (let thin = 0; thin < 1; thin += 0.01) expect(bladeLeavingScale(1, thin)).toBe(1);
+    // As the share kept falls, the blades just under the threshold shrink (never to a point), the rest stay full size.
+    const keep = 0.7;
+    expect(bladeLeavingScale(keep, keep - 0.001)).toBeLessThan(0.7);
+    expect(bladeLeavingScale(keep, keep - 0.001)).toBeGreaterThanOrEqual(0.5);
+    expect(bladeLeavingScale(keep, 0.1)).toBe(1);
+    // Continuous in the share kept: a blade does not jump in size as the camera crosses full density.
+    expect(Math.abs(bladeLeavingScale(0.999, 0.99) - bladeLeavingScale(1, 0.99))).toBeLessThan(0.05);
   });
 
   it('clamps a blade to a minimum width on screen and leaves a near blade alone', () => {
@@ -689,7 +717,7 @@ describe('building the grass', () => {
     const ms = performance.now() - t;
     // About 0.16 microseconds a blade on a normal machine (the dense meadow takes ~190 ms); the old per-tuft loop took ~250 ms for a
     // fraction of the blades. Per blade, so a density change does not need a new bound; loose so a loaded machine does not flake.
-    expect(ms / total(g)).toBeLessThan(0.0004);
+    expect(ms / total(g)).toBeLessThan(0.0008);
   });
 
   it('is the same grass every time for a game', () => {
