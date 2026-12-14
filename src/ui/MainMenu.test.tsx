@@ -90,6 +90,17 @@ describe('MainMenu', () => {
     expect(store.state.rngSeed).toBe(42);
   });
 
+  it('New Game lets you pick the map size, small by default', () => {
+    const { store } = renderMenu();
+    fireEvent.click(screen.getByRole('button', { name: 'New Game' }));
+    const size = screen.getByLabelText('Map size') as HTMLSelectElement;
+    expect(size.value).toBe('small');
+    expect([...size.options].map((o) => o.value)).toEqual(['small', 'medium', 'large']);
+    fireEvent.change(size, { target: { value: 'large' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Found the village' }));
+    expect([store.state.map.width, store.state.map.height]).toEqual([180, 135]);
+  });
+
   it('leaves everything random by default', () => {
     const { store } = renderMenu();
     fireEvent.click(screen.getByRole('button', { name: 'New Game' }));

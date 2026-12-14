@@ -5,6 +5,7 @@ import type { Culture } from './state';
 
 export type TerrainChoice = 'flat' | 'rolling' | 'hilly';
 export type WoodsChoice = 'sparse' | 'normal' | 'thick';
+export type MapSize = 'small' | 'medium' | 'large';
 
 /** What a player picks when founding a village. A missing field is left to the seed (random). */
 export interface NewGameOptions {
@@ -14,6 +15,8 @@ export interface NewGameOptions {
   region?: number;
   terrain?: TerrainChoice;
   woods?: WoodsChoice;
+  /** How big the map is; small (the default) is the original 100 x 75. */
+  mapSize?: MapSize;
   /** Cozy mode: shortages slow things down but nobody leaves. */
   cozy?: boolean;
 }
@@ -30,4 +33,12 @@ export function terrainStyleFor(options: NewGameOptions = {}): TerrainStyle {
     ...(options.terrain ? TERRAIN_STYLES[options.terrain] : {}),
     ...(options.woods ? WOODS_STYLES[options.woods] : {}),
   };
+}
+
+/** The map sizes in world units; small is the original map. */
+export const MAP_SIZES = balance.map.sizes as Record<MapSize, { width: number; height: number }>;
+
+/** The dimensions for the options' map size (small when unset). */
+export function mapDimensionsFor(options: NewGameOptions = {}): { width: number; height: number } {
+  return MAP_SIZES[options.mapSize ?? 'small'];
 }
