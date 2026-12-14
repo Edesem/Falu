@@ -155,8 +155,8 @@
       "h": 11
     },
     "forest": {
-      "minCover": 0.02,
-      "maxCover": 0.45,
+      "minCover": 0.03,
+      "maxCover": 0.54,
       "minTrees": 40,
       "scale": 0.08,
       "edgeBias": 0.35,
@@ -245,7 +245,7 @@
       "woods": {
         "sparse": { "coverRange": [0, 0.3] },
         "normal": { "coverRange": [0.35, 0.65] },
-        "thick": { "coverRange": [1.1, 1.5] }
+        "thick": { "coverRange": [0.91, 1.24] }
       }
     },
     "regionVertices": 48,
