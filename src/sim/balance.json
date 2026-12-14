@@ -240,12 +240,12 @@
       "terrain": {
         "flat": { "relief": 0.3, "hillCount": 0 },
         "rolling": { "riseRange": [0.35, 0.65] },
-        "hilly": { "relief": 1.5, "hillCount": 1.8 }
+        "hilly": { "relief": 2.8, "hillCount": 2.8, "hillHeight": 2.4 }
       },
       "woods": {
         "sparse": { "coverRange": [0, 0.3] },
         "normal": { "coverRange": [0.35, 0.65] },
-        "thick": { "coverRange": [0.6, 1] }
+        "thick": { "coverRange": [1.1, 1.5] }
       }
     },
     "regionVertices": 48,

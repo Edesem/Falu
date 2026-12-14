@@ -145,7 +145,7 @@ Each node shows how much is left when you click it. Gathering by hand is slow, s
 
 ### Starting a new game
 
-The New Game screen lets the player shape the start, and every choice can stay **Random** (left to the seed): the founding family's culture (Hungarian, Romanian, Roma or Saxon), the location ("Between X and Y", from `regionPairs`), the land (flat, rolling or very hilly: scales the rolling ground, the outer hills and the number of distinct hills; flat has none), the woods (sparse, normal or thick: which slice of the forest-cover range is rolled), Cozy mode, and an optional map seed (a number, or any text hashed to one) to replay or share a map. The village clearing stays level whatever the land. Code: `src/sim/newGame.ts`, `src/ui/MainMenu.tsx`.
+The New Game screen lets the player shape the start, and every choice can stay **Random** (left to the seed): the founding family's culture (Hungarian, Romanian, Roma or Saxon), the location ("Between X and Y", from `regionPairs`), the land (flat, rolling or very hilly: scales the rolling ground, the outer hills, and the number and height of the distinct hills; flat has none; very hilly is extreme, with rolling ground about 2.8 times as high and hills 2.4 times as tall), the woods (sparse, normal or thick: which slice of the forest-cover range is rolled; thick goes past the usual ceiling, to about 50 to 66 % of the map, so the woods are huge and nearly continuous), Cozy mode, and an optional map seed (a number, or any text hashed to one) to replay or share a map. The village clearing stays level whatever the land. Code: `src/sim/newGame.ts`, `src/ui/MainMenu.tsx`.
 
 ### The opening: one house, one family
 
