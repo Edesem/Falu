@@ -36,6 +36,7 @@ import { AdaptiveResolution, pixelRatioCap } from './resolution';
 import { hasSwayingCasters, ShadowSchedule, shadowsOnDemand } from './shadowSchedule';
 import { makeMoon } from './moon';
 import { buildSurroundings, LOOKS, skyTexture } from './ground';
+import { bakeSkyEnv } from './seasonEnv';
 import { groundMaterial, loadGroundTextures } from './groundMaterial';
 import { createGroundWeights, syncGroundWeights } from './groundWeights';
 import { hash2 } from './noise';
@@ -137,11 +138,7 @@ function applySeasonLook(scene: THREE.Scene, season: Season, envs: Map<Season, T
   scene.fog = new THREE.Fog(look.fog, 55, 230);
   let env = envs.get(season);
   if (!env) {
-    const envScene = new THREE.Scene();
-    const sky = skyTexture(season);
-    envScene.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), new THREE.MeshBasicMaterial({ map: sky, side: THREE.BackSide })));
-    env = pmrem.fromScene(envScene, 0.02).texture;
-    sky.dispose();
+    env = bakeSkyEnv(pmrem, skyTexture(season));
     envs.set(season, env);
   }
   scene.environment = env;
