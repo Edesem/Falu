@@ -432,6 +432,14 @@ describe('grass heights', () => {
     expect(G.seasons.winter.tall[1]).toBeLessThan(G.seasons.autumn.tall[1]);
   });
 
+  it('leaves no short, bare-looking patches: the pasture grass is nearly as tall as the hay meadow\'s lowest blades', () => {
+    for (const season of ['spring', 'summer'] as const) {
+      const g = G.seasons[season];
+      expect(g.pasture[1], season).toBeGreaterThanOrEqual(g.tall[0] * 0.9);
+      expect(g.pasture[0], season).toBeGreaterThanOrEqual(g.tall[0] * 0.55);
+    }
+  });
+
   it('never grows a blade, seed stalk or flower past a sensible ceiling, in any season', () => {
     for (const season of ['spring', 'summer', 'autumn', 'winter'] as const) {
       const g = buildGrass(s, season);

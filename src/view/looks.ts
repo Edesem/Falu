@@ -58,7 +58,7 @@ export const LOOKS: Record<Season, SeasonLook> = {
     water: { color: '#3d7aa6', foam: '#eef3ec', foamAmount: 0.75, skyMix: 0.6, ripple: 0.14, roughness: 0.14, opacity: 0.9 },
   },
   summer: {
-    meadow: '#a0ad5c', meadowDark: '#829248', meadowDry: '#bdb469', forestFloor: '#56663a', clay: '#c19256', street: '#b89d78',
+    meadow: '#8aa04e', meadowDark: '#6f8a40', meadowDry: '#bdb469', forestFloor: '#56663a', clay: '#c19256', street: '#b89d78',
     garden: '#8a9a50', shore: '#83864f', skyTop: '#3f88d4', skyHorizon: '#e6f0ef', fog: '#dbe6e2',
     sun: '#fff0cf', sunIntensity: 3.0, hemiSky: '#d6ebff', hemiGround: '#6b6a3a', hemiIntensity: 1.1,
     hills: '#879a4e', mountains: '#8396a8', flowers: ['#f5e15a', '#ffffff', '#e0573f', '#6d8fd9'],

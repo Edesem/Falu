@@ -735,8 +735,8 @@
     "density": { "base": 110, "lushGain": 850, "lushFrom": 0.35, "lushMax": 0.7 },
     "tall": { "from": 0.5, "range": 0.12, "edgeRadius": 2.2, "edgeBonus": 0.35 },
     "seasons": {
-      "spring": { "density": 0.85, "tallShare": 0.8, "pasture": [0.1, 0.22], "tall": [0.22, 0.38], "dry": 0.03, "seed": 0.006, "flower": 0.012 },
-      "summer": { "density": 1, "tallShare": 1, "pasture": [0.14, 0.28], "tall": [0.3, 0.5], "dry": 0.07, "seed": 0.012, "flower": 0.015 },
+      "spring": { "density": 0.85, "tallShare": 0.8, "pasture": [0.14, 0.28], "tall": [0.22, 0.38], "dry": 0.03, "seed": 0.006, "flower": 0.012 },
+      "summer": { "density": 1, "tallShare": 1, "pasture": [0.2, 0.36], "tall": [0.3, 0.5], "dry": 0.07, "seed": 0.012, "flower": 0.015 },
       "autumn": { "density": 0.85, "tallShare": 0.7, "pasture": [0.035, 0.08], "tall": [0.09, 0.18], "dry": 0.4, "seed": 0.012, "flower": 0 },
       "winter": { "density": 0.1, "tallShare": 0, "pasture": [0.02, 0.045], "tall": [0.03, 0.05], "dry": 0, "seed": 0, "flower": 0 }
     },
