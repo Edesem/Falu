@@ -303,8 +303,8 @@ export function VillageView() {
     const groundMat = groundMaterial(groundWeights, map, loadGroundTextures(renderer.capabilities.getMaxAnisotropy()));
     const ground = buildGroundMesh(map, groundMat.material);
     const surroundings = buildSurroundings(map);
-    const trees = buildTrees(store.state);
-    // The realistic EZ-Tree models are big, so they load after the first frame; the toy trees stand until then.
+    const trees = buildTrees(store.state, { holdToyTrees: true });
+    // The realistic EZ-Tree models are big, so they load after the first frame; the forest is left undrawn until then rather than showing the toy trees.
     let viewClosed = false;
     loadTreeLibrary(map.seed ?? 1).then(
       (lib) => {
@@ -313,7 +313,10 @@ export function VillageView() {
         setPlantedTreeLibrary(lib);
         refresh();
       },
-      (err) => console.warn('EZ-Tree models did not load; keeping the simple trees.', err),
+      (err) => {
+        console.warn('EZ-Tree models did not load; drawing the simple trees.', err);
+        if (!viewClosed) trees.showToyTrees();
+      },
     );
     const pond = buildPond(map);
     const fog = buildFog(map, store.state);

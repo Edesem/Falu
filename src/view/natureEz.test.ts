@@ -19,6 +19,25 @@ function meshesOf(group: THREE.Object3D, name: string): THREE.InstancedMesh[] {
 const total = (ms: THREE.InstancedMesh[]) => ms.reduce((t, m) => t + m.count, 0);
 const drawn = (ms: THREE.InstancedMesh[]) => ms.filter((m) => m.visible);
 
+describe('the forest while EZ-Tree is still loading', () => {
+  it('draws nothing when the toy trees are held back, until the models arrive', () => {
+    const trees = buildTrees(createInitialState(1), { holdToyTrees: true });
+    expect(trees.group.visible).toBe(false);
+    trees.upgrade(lib);
+    expect(trees.group.visible).toBe(true);
+  });
+
+  it('shows the toy trees if the models never load', () => {
+    const trees = buildTrees(createInitialState(1), { holdToyTrees: true });
+    trees.showToyTrees();
+    expect(trees.group.visible).toBe(true);
+  });
+
+  it('draws the toy trees at once by default', () => {
+    expect(buildTrees(createInitialState(1)).group.visible).toBe(true);
+  });
+});
+
 describe('the forest once EZ-Tree has loaded', () => {
   it('draws the toy cones and blobs no more, and EZ-Tree pines and oaks instead', () => {
     const trees = buildTrees(createInitialState(1));
