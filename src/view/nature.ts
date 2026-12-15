@@ -18,16 +18,21 @@ import { treeLook, type TreeLook } from './treeLook';
 import { FOLIAGE } from './looks';
 import { leafTint, type TreeLibrary, type TreeModel } from './ezTreeLibrary';
 import { surroundScale } from './ground';
-import { TREE_TIERS, VARIANTS, leafLook, pickVariant, speciesOf, tierFor, treeHeight, treeSpeciesAt, type Species } from './treeSpecies';
+import { createFadeAttribute, fadeMaterial, fadeValue, fadeProgress, withFade, FADE_MS } from './treeFade';
+import { TREE_TIERS, VARIANTS, isNearTree, leafLook, pickVariant, speciesOf, tierFor, treeHeight, treeSpeciesAt, type Species } from './treeSpecies';
 
 const FULL_LOOK = treeLook('mature');
-/** Wild trees within this many world units of the camera focus use the full models. */
-const NEAR_RADIUS = 24;
 /** The focus must move this far before the trees are sorted into models again. */
 const LOD_STEP = 5;
 const HIDDEN_LOOK: TreeLook = { trunkWidth: 0.001, trunkHeight: 0.001, crown: 0.001 };
 
 interface TreeSpot {
+  /** Drawn with the full model at the last sort (hysteresis state). */
+  near?: boolean;
+  /** The part this tree was last packed into, and the one it is fading out of (from `fadeStart`, in ms). */
+  partKey?: string;
+  fadeFrom?: string;
+  fadeStart?: number;
   x: number;
   y: number;
   z: number;
@@ -95,7 +100,9 @@ export function buildTrees(
    */
   upgrade: (lib: TreeLibrary) => void;
   /** Where the camera looks: nearby wild trees are drawn with the full EZ-Tree models, the rest with the thin far ones. */
-  setFocus: (x: number, z: number) => boolean;
+  setFocus: (x: number, z: number, now?: number) => boolean;
+  /** Advances the cross-fades between tree models to time `now` (ms); true when they finished and the trees were repacked. */
+  animateFade: (now: number) => boolean;
   /** Draws the toy forest after all, for when the EZ-Tree models failed to load (only needed with `holdToyTrees`). */
   showToyTrees: () => void;
 } {
@@ -195,6 +202,7 @@ export function buildTrees(
 
   // ---- The EZ-Tree forest: instanced pines and oaks that replace the toy cones and blobs once loaded. ----
   interface EzPart {
+    key: string;
     species: Species;
     tier: 'small' | 'medium' | 'far';
     /** The hill woods have their own far meshes: they cast no shadow, while wild trees on the far model do. */
@@ -202,8 +210,10 @@ export function buildTrees(
     model: TreeModel;
     branches: THREE.InstancedMesh;
     leaves: THREE.InstancedMesh;
-    /** The trees drawn by this part, in instance order. */
+    /** The trees drawn by this part, in instance order (a tree fading out of this part is still listed until the fade ends). */
     spots: TreeSpot[];
+    /** Per-instance opacity, shared by the branch and leaf meshes. */
+    fade: THREE.InstancedBufferAttribute;
   }
   let ez: { parts: Map<string, EzPart>; pick: THREE.InstancedMesh } | null = null;
   const partKey = (species: Species, tier: string, variant: number, hill = false) => `${species}-${tier}-${variant}${hill ? '-hill' : ''}`;
@@ -216,7 +226,10 @@ export function buildTrees(
   /** The point the camera looks at: wild trees within `NEAR_RADIUS` of it use the full models, the rest the far one. */
   let focus: { x: number; z: number } | null = null;
   let lodFocus: { x: number; z: number } | null = null;
-  const isNear = (t: TreeSpot) => !focus || Math.hypot(t.x - focus.x, t.z - focus.z) < NEAR_RADIUS;
+  const isNear = (t: TreeSpot) => {
+    t.near = !focus || isNearTree(!!t.near, Math.hypot(t.x - focus.x, t.z - focus.z));
+    return t.near;
+  };
   const spotsOf = new Map<THREE.Object3D, TreeSpot[]>([
     [trunks, [...conifers, ...broad]],
     [cones, conifers],
@@ -238,33 +251,62 @@ export function buildTrees(
       part.leaves.instanceColor!.needsUpdate = true;
     }
   };
+  /** Trees still cross-fading, and when the last of those fades ends. */
+  let fading_: TreeSpot[] = [];
+  let fadeEnd = 0;
+  /** A tree's opacity in `part` at `now`: fading out of the part it left, in to the one it joined, 1 otherwise. */
+  const fadeOf = (part: EzPart, t: TreeSpot, now: number) =>
+    t.fadeFrom === undefined ? 1 : fadeValue(t.fadeFrom === part.key, fadeProgress(now, t.fadeStart!));
   /** Packs the live trees into their variant's instanced meshes and the stumps into the trunk mesh. */
-  const replaceEz = () => {
+  const replaceEz = (now = performance.now()) => {
     if (!ez) return;
     for (const part of ez.parts.values()) part.spots = [];
     const stumps: TreeSpot[] = [];
     const picks: [TreeSpot, EzPart][] = [];
+    // The first sort (no focus yet) is not a model change a player could see, so it does not fade.
+    const canFade = lodFocus !== null;
     lodFocus = focus && { ...focus };
+    fading_ = [];
     for (const t of live) {
       // Until the camera has a focus, the hill woods stay thin: there are thousands of them.
       const tier = tierFor(t.stage, t.hill, t.hill ? !!focus && isNear(t) : isNear(t));
-      if (tier === 'none') continue;
+      if (tier === 'none') {
+        t.partKey = t.fadeFrom = undefined;
+        continue;
+      }
       if (tier === 'stump') {
+        t.partKey = t.fadeFrom = undefined;
         stumps.push(t);
         continue;
       }
-      const part = ez.parts.get(partKey(speciesOf(t.conifer), tier, t.variant, t.hill));
+      const key = partKey(speciesOf(t.conifer), tier, t.variant, t.hill);
+      const part = ez.parts.get(key);
       if (!part) continue;
+      if (t.partKey !== undefined && t.partKey !== key && canFade && ez.parts.has(t.partKey)) {
+        // A new model: keep drawing the old one while this one fades in.
+        t.fadeFrom = t.partKey;
+        t.fadeStart = now;
+      } else if (t.fadeFrom !== undefined && (!canFade || now - t.fadeStart! >= FADE_MS || !ez.parts.has(t.fadeFrom) || t.fadeFrom === key)) {
+        t.fadeFrom = undefined;
+      }
+      t.partKey = key;
       part.spots.push(t);
+      if (t.fadeFrom !== undefined) {
+        ez.parts.get(t.fadeFrom)!.spots.push(t);
+        fading_.push(t);
+      }
       if (!t.hill) picks.push([t, part]);
     }
+    fadeEnd = fading_.reduce((e, t) => Math.max(e, t.fadeStart! + FADE_MS), 0);
     for (const part of ez.parts.values()) {
       part.spots.forEach((t, i) => {
         q.setFromAxisAngle(up, t.rot);
         m.compose(at.set(t.x, t.y - 0.02, t.z), q, size.setScalar(ezScale(part, t)));
         part.branches.setMatrixAt(i, m);
         part.leaves.setMatrixAt(i, m);
+        part.fade.setX(i, fadeOf(part, t, now));
       });
+      part.fade.needsUpdate = true;
       for (const mesh of [part.branches, part.leaves]) {
         mesh.count = part.spots.length;
         mesh.instanceMatrix.needsUpdate = true;
@@ -289,6 +331,30 @@ export function buildTrees(
     spotsOf.set(ez.pick, picks.map(([t]) => t));
     paintEz();
   };
+  // One fade-aware copy of each shared material, for this forest only.
+  const fadeMaterials = new Map<THREE.Material, THREE.Material>();
+  const fading = <T extends THREE.Material>(base: T): T => {
+    if (!fadeMaterials.has(base)) fadeMaterials.set(base, fadeMaterial(base));
+    return fadeMaterials.get(base) as T;
+  };
+  /** Moves the cross-fades on; returns true when the last one just ended and the trees were repacked (the shadows then need redrawing). */
+  const animateFade = (now: number) => {
+    if (!ez || fading_.length === 0) return false;
+    if (now >= fadeEnd) {
+      replaceEz(now);
+      return true;
+    }
+    for (const part of ez.parts.values()) {
+      let touched = false;
+      part.spots.forEach((t, i) => {
+        if (t.fadeFrom === undefined) return;
+        part.fade.setX(i, fadeOf(part, t, now));
+        touched = true;
+      });
+      if (touched) part.fade.needsUpdate = true;
+    }
+    return false;
+  };
   const upgrade = (lib: TreeLibrary) => {
     if (ez) return;
     const caps = new Map<string, number>();
@@ -311,8 +377,9 @@ export function buildTrees(
             const cap = caps.get(partKey(species, tier, v, hill)) ?? 0;
             if (cap === 0) continue;
             const model = lib[species][tier][v];
-            const branches = new THREE.InstancedMesh(model.branches, model.bark, cap);
-            const leaves = new THREE.InstancedMesh(model.leaves, model.leaf, cap);
+            const fade = createFadeAttribute(cap);
+            const branches = new THREE.InstancedMesh(withFade(model.branches, fade), fading(model.bark), cap);
+            const leaves = new THREE.InstancedMesh(withFade(model.leaves, fade), fading(model.leaf), cap);
             // Colours exist from the start (paintEz skips bare or empty parts), so leaves never draw untinted.
             leaves.setColorAt(0, WHITE);
             const suffix = hill ? '-hill' : '';
@@ -325,7 +392,8 @@ export function buildTrees(
               mesh.count = 0;
               ezGroup.add(mesh);
             }
-            parts.set(partKey(species, tier, v, hill), { species, tier, hill, model, branches, leaves, spots: [] });
+            const key = partKey(species, tier, v, hill);
+            parts.set(key, { key, species, tier, hill, model, branches, leaves, spots: [], fade });
           }
     const pickGeo = new THREE.CylinderGeometry(0.22, 0.28, 1, 6).translate(0, 0.5, 0);
     // Never drawn (the material is invisible) but still hit by rays.
@@ -346,10 +414,10 @@ export function buildTrees(
   };
 
   /** Tells the forest where the camera looks; trees are redrawn with the right model once the focus has moved a few units. Returns whether they were repacked (the shadows then need redrawing). */
-  const setFocus = (x: number, z: number) => {
+  const setFocus = (x: number, z: number, now = performance.now()) => {
     focus = { x, z };
     if (!ez || (lodFocus && Math.hypot(lodFocus.x - x, lodFocus.z - z) <= LOD_STEP)) return false;
-    replaceEz();
+    replaceEz(now);
     return true;
   };
   const recolor = (season: Season) => {
@@ -475,7 +543,7 @@ export function buildTrees(
     if (!t || t.stage === 'gone') return null;
     const crown = (t.look ?? FULL_LOOK).crown;
     // Once EZ-Tree is loaded, the part that draws this tree gives its real model (bare oaks show no leaves).
-    const part = ez ? [...ez.parts.values()].find((p) => p.spots.includes(t)) : undefined;
+    const part = ez ? [...ez.parts.values()].find((p) => p.spots.includes(t) && (t.partKey === undefined || t.partKey === p.key)) : undefined;
     const leaves = part?.leaves.visible ?? true;
     // The same stand-in while the tree is unchanged; a new one once it is moved, regrown, cut or drawn with another model.
     const key = [part?.model.branches.uuid ?? 'toy', leaves, t.stage, t.x, t.y, t.z, t.scale, t.rot, crown, t.conifer].join();
@@ -496,7 +564,7 @@ export function buildTrees(
     return tree;
   };
   group.visible = !opts.holdToyTrees;
-  return { group: freeze(group), recolor, applyFog, reseat, update, treeNodeAt, outlineSource, upgrade, setFocus, showToyTrees };
+  return { group: freeze(group), recolor, applyFog, reseat, update, treeNodeAt, outlineSource, upgrade, setFocus, animateFade, showToyTrees };
 }
 
 /** Rocks and bushes dotted around the hills and the forest edge. */

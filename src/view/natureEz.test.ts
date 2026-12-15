@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { createInitialState } from '../sim/state';
 import { buildTrees } from './nature';
+import { FADE_MS } from './treeFade';
 import { buildTreeLibrary, type TreeLibrary } from './ezTreeLibrary';
 
 let lib: TreeLibrary;
@@ -66,9 +67,11 @@ describe('the forest once EZ-Tree has loaded', () => {
     trees.upgrade(lib);
     const hillMedium = () => ['pine', 'oak'].reduce((t, sp) => t + total(meshesOf(trees.group, `${sp}-branches-medium`).filter((m) => m.name.endsWith('-hill'))), 0);
     expect(hillMedium()).toBe(0);
-    trees.setFocus(0, s.map.height / 2);
+    trees.setFocus(0, s.map.height / 2, 0);
+    trees.animateFade(FADE_MS + 1);
     expect(hillMedium()).toBeGreaterThan(0);
-    trees.setFocus(-500, -500);
+    trees.setFocus(-500, -500, 2 * FADE_MS);
+    trees.animateFade(4 * FADE_MS);
     expect(hillMedium()).toBe(0);
   });
 
@@ -79,10 +82,12 @@ describe('the forest once EZ-Tree has loaded', () => {
     const near = () => ['pine', 'oak'].reduce((t, sp) => t + total(meshesOf(trees.group, `${sp}-branches-medium`)) + total(meshesOf(trees.group, `${sp}-branches-small`)), 0);
     const far = () => total(meshesOf(trees.group, 'pine-branches-far')) + total(meshesOf(trees.group, 'oak-branches-far'));
     const all = near() + far();
-    trees.setFocus(-500, -500);
+    trees.setFocus(-500, -500, 0);
+    trees.animateFade(FADE_MS + 1);
     expect(near()).toBe(0);
     expect(far()).toBe(all);
-    trees.setFocus(s.map.width / 2, s.map.height / 2);
+    trees.setFocus(s.map.width / 2, s.map.height / 2, 2 * FADE_MS);
+    trees.animateFade(4 * FADE_MS);
     expect(near()).toBeGreaterThan(0);
     expect(near()).toBeLessThan(s.nodes.filter((n) => n.kind === 'tree').length);
     expect(near() + far()).toBe(all);
@@ -115,7 +120,8 @@ describe('the forest once EZ-Tree has loaded', () => {
     const s = createInitialState(1);
     const trees = buildTrees(s);
     trees.upgrade(lib);
-    trees.setFocus(-500, -500);
+    trees.setFocus(-500, -500, 0);
+    trees.animateFade(FADE_MS + 1);
     trees.group.updateMatrixWorld(true);
     const n = s.nodes.find((x) => x.kind === 'tree' && x.plantedOn === undefined)!;
     const ray = new THREE.Raycaster(new THREE.Vector3(n.x, 20, n.y), new THREE.Vector3(0, -1, 0));
@@ -257,5 +263,59 @@ describe('the selection halo source once EZ-Tree has loaded', () => {
         for (const m of lib[sp][tier]) modelGeos.add(m.branches).add(m.leaves);
     expect([...geos].some((g) => modelGeos.has(g))).toBe(true);
     expect(trees.outlineSource(node.id)).toBe(src);
+  });
+});
+
+describe('cross-fading between tree models', () => {
+  const setup = () => {
+    const s = createInitialState(1);
+    const trees = buildTrees(s);
+    trees.upgrade(lib);
+    // The first focus only sorts the forest; fades start from the next change.
+    trees.setFocus(s.map.width / 2, s.map.height / 2, 0);
+    trees.animateFade(FADE_MS + 1);
+    const branches = () => [...meshesOf(trees.group, 'pine-branches'), ...meshesOf(trees.group, 'oak-branches')];
+    const instances = () => branches().reduce((t, m) => t + m.count, 0);
+    return { s, trees, branches, instances };
+  };
+
+  it('keeps the old model drawn while the new one fades in, then drops it', () => {
+    const { trees, instances } = setup();
+    const settled = instances();
+    trees.setFocus(-500, -500, 10_000);
+    expect(instances()).toBeGreaterThan(settled);
+    expect(trees.animateFade(10_000 + FADE_MS + 1)).toBe(true);
+    expect(instances()).toBe(settled);
+  });
+
+  it('gives each fading tree opacities that add up to one across its two models', () => {
+    const { trees, branches } = setup();
+    trees.setFocus(-500, -500, 10_000);
+    trees.animateFade(10_000 + FADE_MS / 2);
+    const values: number[] = [];
+    for (const m of branches())
+      for (let i = 0; i < m.count; i++) values.push((m.geometry.getAttribute('aFade') as THREE.BufferAttribute).array[i]);
+    // Incoming models store their opacity, outgoing ones 2 plus theirs.
+    const partial = values.filter((v) => v !== 1).map((v) => (v > 1.5 ? v - 2 : v));
+    expect(partial.length).toBeGreaterThan(0);
+    for (const v of partial) expect(v).toBeCloseTo(0.5, 1);
+  });
+
+  it('reports when a fade ended and the trees were repacked, and nothing otherwise', () => {
+    const { trees } = setup();
+    expect(trees.animateFade(5000)).toBe(false);
+    trees.setFocus(-500, -500, 10_000);
+    expect(trees.animateFade(10_000 + 100)).toBe(false);
+    expect(trees.animateFade(10_000 + FADE_MS + 1)).toBe(true);
+    expect(trees.animateFade(10_000 + FADE_MS + 2)).toBe(false);
+  });
+
+  it('does not fade the very first sort of the forest', () => {
+    const s = createInitialState(1);
+    const trees = buildTrees(s);
+    trees.upgrade(lib);
+    const before = total(meshesOf(trees.group, 'pine-branches')) + total(meshesOf(trees.group, 'oak-branches'));
+    trees.setFocus(-500, -500, 0);
+    expect(total(meshesOf(trees.group, 'pine-branches')) + total(meshesOf(trees.group, 'oak-branches'))).toBe(before);
   });
 });
