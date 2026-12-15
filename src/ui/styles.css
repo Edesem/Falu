@@ -161,6 +161,7 @@ button.small { font-size: 11px; padding: 0 5px; }
   background: radial-gradient(ellipse at center, #f3e8d0, #cdb88f);
 }
 .main-menu-card { width: min(360px, 90vw); text-align: center; margin: auto; padding: 24px 0; }
+.main-menu-card.wide { width: min(900px, 94vw); }
 .main-menu h1 { font: 600 64px/1 var(--serif); letter-spacing: 0.06em; color: var(--red); margin: 0; }
 .main-menu .tagline { font-family: var(--serif); font-style: italic; color: var(--wood); margin: 6px 0 4px; }
 .main-menu .tagline::after { content: ''; display: block; height: 6px; margin: 16px 0 22px; background: var(--folk-band); }
@@ -173,6 +174,50 @@ button.small { font-size: 11px; padding: 0 5px; }
 .advanced > summary { cursor: pointer; font-size: 14px; color: var(--wood); margin-bottom: 10px; }
 .choice-field { display: flex; flex-direction: column; gap: 4px; text-align: left; font-size: 14px; }
 .choice-group { display: flex; flex-wrap: wrap; gap: 6px; }
+/* The pixel-art location map: canvas scaled by whole steps, red circles and labels placed in percent. */
+.location-group { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.location-map { position: relative; width: min(864px, 100%); aspect-ratio: 432 / 360; }
+.location-map canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.region-outlines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+/* Rough outlines: the regions have no real borders, so the line is thin and dashed. */
+.region-outline { fill: none; stroke: #d62a1e; stroke-width: 1.6px; stroke-dasharray: 7 4; stroke-linejoin: round; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 1px #f6ecc8) drop-shadow(0 0 1px #f6ecc8); }
+.region-outline.active { fill: rgba(214, 42, 30, 0.14); stroke-width: 2.6px; stroke-dasharray: none; }
+.menu-buttons .location-map button.location-dot {
+  position: absolute; transform: translate(-50%, -50%); width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%;
+  background: none; box-shadow: none; transition: none; display: flex; align-items: center; justify-content: center; cursor: pointer; flex: none;
+}
+.menu-buttons .location-map button.location-dot:hover { background: none; }
+.menu-buttons .location-map button.location-dot:active { transform: translate(-50%, -50%) scale(0.92); }
+/* The circle is 7 logical pixels drawn at 4x; hovering or focusing it grows it a whole step. */
+.location-dot .dot { width: 28px; height: 28px; display: block; filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.35)); }
+.location-dot:hover .dot, .location-dot:focus-visible .dot { width: 35px; height: 35px; }
+.location-dot:hover .ring, .location-dot:focus-visible .ring { fill: #ff8a6a; }
+.menu-buttons .location-map button.location-dot:focus-visible { outline: 3px solid #d9a040; outline-offset: -4px; }
+.location-dot .pennant { position: absolute; left: 50%; bottom: 50%; width: 15px; height: 24px; margin-bottom: 14px; transform: translateX(-2px); pointer-events: none; }
+/* The name of each place, written beside its circle in HTML so it stays sharp and readable. */
+.location-name {
+  position: absolute; white-space: nowrap; font: 700 14px/1 var(--serif); letter-spacing: 0.01em; color: #4a1010;
+  background: #f6ecc8; border: 2px solid #6b1a1a; padding: 4px 8px; box-shadow: 0 2px 0 rgba(0, 0, 0, 0.3);
+}
+.side-left .location-name { right: calc(50% + 20px); top: 50%; transform: translateY(-50%); }
+.side-right .location-name { left: calc(50% + 20px); top: 50%; transform: translateY(-50%); }
+.side-top .location-name { bottom: calc(50% + 20px); left: 50%; transform: translateX(-50%); }
+.side-bottom .location-name { top: calc(50% + 20px); left: 50%; transform: translateX(-50%); }
+.location-dot[aria-checked='true'].side-top .location-name { bottom: calc(50% + 40px); }
+.location-dot:hover .location-name, .location-dot:focus-visible .location-name { background: #6b1a1a; color: #f6ecc8; }
+.location-dot[aria-checked='true'] .location-name { background: #d62a1e; border-color: #6b1a1a; color: #fff; }
+.location-dot[aria-checked='true'] .ring { animation: ring-blink 1.4s steps(1) infinite; }
+@keyframes ring-blink { 50% { fill: #ff8a6a; } }
+@media (prefers-reduced-motion: reduce) { .location-dot[aria-checked='true'] .ring { animation: none; } }
+@media (max-width: 640px) {
+  .location-name { font-size: 11px; padding: 3px 5px; }
+  .location-dot .dot { width: 21px; height: 21px; }
+  .location-dot:hover .dot, .location-dot:focus-visible .dot { width: 28px; height: 28px; }
+}
+.menu-buttons .location-random { display: inline-flex; align-items: center; gap: 6px; font: 600 14px var(--serif); padding: 4px 12px; border: 2px solid #6b1a1a; border-radius: 0; background: #efe2bc; box-shadow: none; color: #6b1a1a; transition: none; }
+.menu-buttons .location-random[aria-checked='true'] { background: #6b1a1a; box-shadow: none; color: #efe2bc; }
+.location-random .die { width: 14px; height: 14px; image-rendering: pixelated; }
+.menu-buttons .map-caption { font: italic 14px var(--serif); color: var(--wood); text-align: center; min-height: 1.3em; }
 .menu-buttons .choice-group button { font-size: 14px; padding: 5px 10px; flex: 1 1 auto; }
 .choice-group button[aria-checked='true'], .choice-group button[aria-checked='true']:hover { background: var(--red); color: #fff; border-color: var(--red); }
 /* The chosen button is red, so its focus ring sits off the fill where it can still be seen. */

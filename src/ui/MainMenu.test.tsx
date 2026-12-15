@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { GameStore } from '../sim/store';
 import { createInitialState } from '../sim/state';
@@ -7,7 +7,14 @@ import { GameProvider } from './useGame';
 import { MainMenu, seedFromText } from './MainMenu';
 import { REGIONS } from '../sim/newGame';
 
-afterEach(cleanup);
+// jsdom has no canvas; the map component skips drawing when there is no 2d context.
+beforeEach(() => {
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 function renderMenu(props: { canContinue?: boolean; onStart?: () => void } = {}) {
   const store = new GameStore();
@@ -199,5 +206,90 @@ describe('MainMenu', () => {
     expect(seedFromText('123')).toBe(123);
     expect(seedFromText('Falu')).toBe(seedFromText(' Falu '));
     expect(seedFromText('Falu')).not.toBe(seedFromText('Fala'));
+  });
+});
+
+describe('MainMenu location map', () => {
+  const openNewGame = () => {
+    const ctx = renderMenu();
+    fireEvent.click(screen.getByRole('button', { name: 'New Game' }));
+    return { ...ctx, group: within(screen.getByRole('radiogroup', { name: 'Location' })) };
+  };
+
+  it('has Random checked by default and one red circle per region', () => {
+    const { group } = openNewGame();
+    expect(group.getByRole('radio', { name: 'Random' }).getAttribute('aria-checked')).toBe('true');
+    for (const r of REGIONS) expect(group.getByRole('radio', { name: r }).getAttribute('aria-checked')).toBe('false');
+    expect(group.getAllByRole('radio').length).toBe(REGIONS.length + 1);
+  });
+
+  it('clicking a circle checks it and founds the village there', () => {
+    const { group, store } = openNewGame();
+    fireEvent.click(group.getByRole('radio', { name: REGIONS[1] }));
+    expect(group.getByRole('radio', { name: REGIONS[1] }).getAttribute('aria-checked')).toBe('true');
+    expect(group.getByRole('radio', { name: 'Random' }).getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(screen.getByRole('button', { name: 'Found the village' }));
+    expect(store.state.location).toBe(REGIONS[1]);
+  });
+
+  it('follows the visual order with the arrow, Home and End keys: the circles, then Random below the map', () => {
+    const { group } = openNewGame();
+    const last = REGIONS[REGIONS.length - 1];
+    const checked = (name: string) => group.getByRole('radio', { name }).getAttribute('aria-checked');
+    fireEvent.keyDown(group.getByRole('radio', { name: 'Random' }), { key: 'ArrowRight' });
+    expect(checked(REGIONS[0])).toBe('true');
+    expect(document.activeElement).toBe(group.getByRole('radio', { name: REGIONS[0] }));
+    fireEvent.keyDown(group.getByRole('radio', { name: REGIONS[0] }), { key: 'ArrowLeft' });
+    expect(checked('Random')).toBe('true');
+    fireEvent.keyDown(group.getByRole('radio', { name: 'Random' }), { key: 'Home' });
+    expect(checked(REGIONS[0])).toBe('true');
+    fireEvent.keyDown(group.getByRole('radio', { name: REGIONS[0] }), { key: 'End' });
+    expect(checked('Random')).toBe('true');
+    fireEvent.keyDown(group.getByRole('radio', { name: 'Random' }), { key: 'ArrowLeft' });
+    expect(checked(last)).toBe('true');
+  });
+
+  it('shows the hovered or chosen location in the caption', () => {
+    const { group } = openNewGame();
+    expect(screen.getByText('Random: the seed picks a spot')).toBeTruthy();
+    fireEvent.mouseEnter(group.getByRole('radio', { name: REGIONS[0] }));
+    expect(screen.getByText(REGIONS[0], { selector: '.map-caption' })).toBeTruthy();
+    fireEvent.mouseLeave(group.getByRole('radio', { name: REGIONS[0] }));
+    fireEvent.click(group.getByRole('radio', { name: REGIONS[2] }));
+    expect(screen.getByText(REGIONS[2], { selector: '.map-caption' })).toBeTruthy();
+  });
+
+  it('names every location next to its circle, in HTML, and draws no region names over the map', () => {
+    const { group } = openNewGame();
+    const shown = Array.from(document.querySelectorAll('.location-name')).map((n) => n.textContent);
+    expect(shown).toEqual(REGIONS);
+    for (const r of REGIONS) expect(group.getByRole('radio', { name: r }).querySelector('.location-name')?.textContent).toBe(r);
+    expect(document.querySelector('.region-label')).toBeNull();
+  });
+
+  it('marks the chosen location name', () => {
+    const { group } = openNewGame();
+    fireEvent.click(group.getByRole('radio', { name: REGIONS[2] }));
+    expect(document.querySelectorAll('.location-dot[aria-checked="true"] .location-name').length).toBe(1);
+  });
+
+  it('draws a thin outline for every region and highlights the chosen one', () => {
+    const { group } = openNewGame();
+    expect(document.querySelectorAll('.region-outline').length).toBe(REGIONS.length);
+    expect(document.querySelectorAll('.region-outline.active').length).toBe(0);
+    fireEvent.click(group.getByRole('radio', { name: REGIONS[3] }));
+    const active = document.querySelectorAll('.region-outline.active');
+    expect(active.length).toBe(1);
+    expect(active[0].getAttribute('data-region')).toBe(REGIONS[3]);
+    fireEvent.mouseEnter(group.getByRole('radio', { name: REGIONS[1] }));
+    expect(document.querySelector('.region-outline.active')?.getAttribute('data-region')).toBe(REGIONS[1]);
+  });
+
+  it('widens the card only on the New Game screen', () => {
+    renderMenu();
+    const card = document.querySelector('.main-menu-card')!;
+    expect(card.classList.contains('wide')).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'New Game' }));
+    expect(card.classList.contains('wide')).toBe(true);
   });
 });

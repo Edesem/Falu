@@ -2,9 +2,11 @@ import { useId, useState, useSyncExternalStore, type KeyboardEvent } from 'react
 import { graphics } from '../view/graphics';
 import { useAudio } from './audio';
 import { GRASS_LABEL, GRASS_NEXT, RESOLUTION_LABEL, RESOLUTION_NEXT } from './graphicsLabels';
-import { REGIONS, type CreeksChoice, type LakeChoice, type MapSize, type NewGameOptions, type RiversChoice, type TerrainChoice, type WoodsChoice } from '../sim/newGame';
+import { type CreeksChoice, type LakeChoice, type MapSize, type NewGameOptions, type RiversChoice, type TerrainChoice, type WoodsChoice } from '../sim/newGame';
 import type { Culture } from '../sim/state';
 import { useGame } from './useGame';
+import { LocationMap } from './LocationMap';
+import { RADIO_KEYS } from './radioKeys';
 
 type Screen = 'main' | 'new' | 'settings';
 
@@ -15,7 +17,7 @@ export function MainMenu({ canContinue, onStart }: { canContinue: boolean; onSta
   const [screen, setScreen] = useState<Screen>('main');
   return (
     <div className="main-menu">
-      <div className="main-menu-card">
+      <div className={screen === 'new' ? 'main-menu-card wide' : 'main-menu-card'}>
         <h1>Falu</h1>
         <p className="tagline">A village in the Transylvanian hills, 1800</p>
         {screen === 'main' && <Main canContinue={canContinue} onStart={onStart} go={setScreen} />}
@@ -58,16 +60,6 @@ export function seedFromText(text: string): number | undefined {
   for (const c of t) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
   return Math.abs(h) % 1e9;
 }
-
-/** Keys that move the choice in a radio group, as a step from the current one or to an end. */
-const RADIO_KEYS: Record<string, (i: number, n: number) => number> = {
-  ArrowRight: (i, n) => (i + 1) % n,
-  ArrowDown: (i, n) => (i + 1) % n,
-  ArrowLeft: (i, n) => (i - 1 + n) % n,
-  ArrowUp: (i, n) => (i - 1 + n) % n,
-  Home: () => 0,
-  End: (_i, n) => n - 1,
-};
 
 /**
  * One setting shown as a row of buttons, one per choice, instead of a dropdown. It is a radio group:
@@ -157,12 +149,7 @@ function NewGame({ onStart, back }: { onStart: () => void; back: () => void }) {
           { value: 'saxon', label: 'Saxon' },
         ]}
       />
-      <ChoiceGroup
-        label="Location"
-        value={region}
-        onChange={setRegion}
-        options={[{ value: 'random', label: 'Random' }, ...REGIONS.map((r, i) => ({ value: String(i), label: r }))]}
-      />
+      <LocationMap value={region} onChange={setRegion} />
       <details className="advanced">
         <summary>Advanced</summary>
         <p className="muted">Land, woods and water left on Random follow the location.</p>
