@@ -170,8 +170,8 @@ const SPRUCE = {
  * branches; of the leaf cards, one in `keepEvery` stays, each `grow` times bigger, so the crown outline survives.
  */
 export const FAR_LEAVES: Record<Species, { keepEvery: number; grow: number; trunkSections: number }> = {
-  spruce: { keepEvery: 13, grow: 3.3, trunkSections: 2 },
-  oak: { keepEvery: 11, grow: 3.3, trunkSections: 3 },
+  spruce: { keepEvery: 13, grow: 3.5, trunkSections: 2 },
+  oak: { keepEvery: 9, grow: 4, trunkSections: 3 },
 };
 
 /** The oak's limbs and twigs, kept few: the branch levels stay as the preset has them (see `tunedOptions`). */
