@@ -1,0 +1,148 @@
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { REGIONS } from '../sim/newGame';
+import { MAP_H, MAP_W, PALETTE, renderMapPixels, type MapImage } from './mapPixels';
+import { RADIO_KEYS } from './radioKeys';
+import { GRID_H, GRID_W, LOCATIONS, REGION_LABELS, toGrid } from './transylvaniaMap';
+
+let cached: MapImage | null = null;
+/** The map pixels are drawn once per page load. */
+function mapPixels(): MapImage {
+  return (cached ??= renderMapPixels());
+}
+
+const pct = ([gx, gy]: [number, number]) => ({ left: `${(gx / GRID_W) * 100}%`, top: `${(gy / GRID_H) * 100}%` });
+
+/** The 7 x 7 red circle: ring (m), fill (r) and one highlight pixel (h), drawn as crisp rects. */
+const DOT = ['..mmm..', '.mhrrm.', 'mrrrrrm', 'mrrrrrm', 'mrrrrrm', '.mrrrm.', '..mmm..'];
+const DOT_COLOUR = { m: PALETTE.ink, r: PALETTE.red, h: PALETTE.redHighlight } as const;
+
+function Dot() {
+  return (
+    <svg className="dot" viewBox="0 0 7 7" shapeRendering="crispEdges" aria-hidden="true">
+      {DOT.flatMap((row, y) =>
+        [...row].map((c, x) =>
+          c === '.' ? null : <rect key={`${x},${y}`} className={c === 'm' ? 'ring' : undefined} x={x} y={y} width={1} height={1} fill={DOT_COLOUR[c as keyof typeof DOT_COLOUR]} />,
+        ),
+      )}
+    </svg>
+  );
+}
+
+/** A maroon pixel pennant on a pole, planted above the chosen circle. */
+function Pennant() {
+  const flag = ['0,0', '1,0', '2,0', '3,0', '1,1', '2,1', '3,1', '1,2', '2,2'];
+  return (
+    <svg className="pennant" viewBox="0 0 5 8" shapeRendering="crispEdges" aria-hidden="true">
+      {[0, 1, 2, 3, 4, 5, 6, 7].map((y) => <rect key={`p${y}`} x={0} y={y} width={1} height={1} fill={PALETTE.ink} />)}
+      {flag.map((k) => {
+        const [x, y] = k.split(',').map(Number);
+        return <rect key={k} x={x + 1} y={y} width={1} height={1} fill={PALETTE.ink} />;
+      })}
+    </svg>
+  );
+}
+
+/** The die on the Random pill. */
+function Die() {
+  const pips = ['2,2', '4,2', '3,3', '2,4', '4,4'];
+  return (
+    <svg className="die" viewBox="0 0 7 7" shapeRendering="crispEdges" aria-hidden="true">
+      <rect x={0} y={0} width={7} height={7} fill={PALETTE.ink} />
+      <rect x={1} y={1} width={5} height={5} fill={PALETTE.parchment} />
+      {pips.map((k) => {
+        const [x, y] = k.split(',').map(Number);
+        return <rect key={k} x={x} y={y} width={1} height={1} fill={PALETTE.ink} />;
+      })}
+    </svg>
+  );
+}
+
+const VALUES = ['random', ...REGIONS.map((_, i) => String(i))];
+const RANDOM_CAPTION = 'Random: the seed picks a spot';
+
+/**
+ * Where the village starts, picked on a pixel-art map of Transylvania. A radio group: each red circle is a
+ * radio, with a Random radio under the map. One tab stop (the chosen one); the arrow keys move the choice.
+ */
+export function LocationMap({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const id = useId();
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const radios = useRef<(HTMLButtonElement | null)[]>([]);
+  const [hover, setHover] = useState<string | null>(null);
+
+  useEffect(() => {
+    const ctx = canvas.current?.getContext('2d');
+    if (!ctx || typeof ImageData === 'undefined') return;
+    const img = mapPixels();
+    ctx.putImageData(new ImageData(img.data, img.width, img.height), 0, 0);
+  }, []);
+
+  const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>, i: number) => {
+    const step = RADIO_KEYS[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const next = step(i, VALUES.length);
+    onChange(VALUES[next]);
+    radios.current[next]?.focus();
+  };
+  const hoverProps = (v: string) => ({
+    onMouseEnter: () => setHover(v),
+    onMouseLeave: () => setHover(null),
+    onFocus: () => setHover(v),
+    onBlur: () => setHover(null),
+  });
+  const shown = hover ?? value;
+  const caption = shown === 'random' ? RANDOM_CAPTION : REGIONS[Number(shown)];
+
+  return (
+    <div className="choice-field location-field">
+      <span id={id} className="choice-label">Location</span>
+      <div role="radiogroup" aria-labelledby={id} className="location-group">
+        <div className="location-map">
+          <canvas ref={canvas} width={MAP_W} height={MAP_H} aria-hidden="true" />
+          {REGION_LABELS.map((l) => (
+            <span key={l.name} className="region-label" aria-hidden="true" style={pct(toGrid(l.lat, l.lon))}>{l.name}</span>
+          ))}
+          {REGIONS.map((name, i) => {
+            const loc = LOCATIONS[i];
+            const v = String(i);
+            const checked = value === v;
+            return (
+              <button
+                key={v}
+                ref={(el) => { radios.current[i + 1] = el; }}
+                type="button"
+                role="radio"
+                aria-checked={checked}
+                aria-label={name}
+                tabIndex={checked ? 0 : -1}
+                className="location-dot"
+                style={pct(toGrid(loc.lat, loc.lon))}
+                onClick={() => onChange(v)}
+                onKeyDown={(e) => onKeyDown(e, i + 1)}
+                {...hoverProps(v)}
+              >
+                {checked && <Pennant />}
+                <Dot />
+              </button>
+            );
+          })}
+        </div>
+        <button
+          ref={(el) => { radios.current[0] = el; }}
+          type="button"
+          role="radio"
+          aria-checked={value === 'random'}
+          tabIndex={value === 'random' ? 0 : -1}
+          className="location-random"
+          onClick={() => onChange('random')}
+          onKeyDown={(e) => onKeyDown(e, 0)}
+          {...hoverProps('random')}
+        >
+          <Die /> Random
+        </button>
+      </div>
+      <p className="map-caption" aria-live="polite">{caption}</p>
+    </div>
+  );
+}

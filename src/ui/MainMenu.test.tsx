@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { GameStore } from '../sim/store';
 import { createInitialState } from '../sim/state';
@@ -7,7 +7,14 @@ import { GameProvider } from './useGame';
 import { MainMenu, seedFromText } from './MainMenu';
 import { REGIONS } from '../sim/newGame';
 
-afterEach(cleanup);
+// jsdom has no canvas; the map component skips drawing when there is no 2d context.
+beforeEach(() => {
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 function renderMenu(props: { canContinue?: boolean; onStart?: () => void } = {}) {
   const store = new GameStore();
@@ -199,5 +206,58 @@ describe('MainMenu', () => {
     expect(seedFromText('123')).toBe(123);
     expect(seedFromText('Falu')).toBe(seedFromText(' Falu '));
     expect(seedFromText('Falu')).not.toBe(seedFromText('Fala'));
+  });
+});
+
+describe('MainMenu location map', () => {
+  const openNewGame = () => {
+    const ctx = renderMenu();
+    fireEvent.click(screen.getByRole('button', { name: 'New Game' }));
+    return { ...ctx, group: within(screen.getByRole('radiogroup', { name: 'Location' })) };
+  };
+
+  it('has Random checked by default and one red circle per region', () => {
+    const { group } = openNewGame();
+    expect(group.getByRole('radio', { name: 'Random' }).getAttribute('aria-checked')).toBe('true');
+    for (const r of REGIONS) expect(group.getByRole('radio', { name: r }).getAttribute('aria-checked')).toBe('false');
+    expect(group.getAllByRole('radio').length).toBe(REGIONS.length + 1);
+  });
+
+  it('clicking a circle checks it and founds the village there', () => {
+    const { group, store } = openNewGame();
+    fireEvent.click(group.getByRole('radio', { name: REGIONS[1] }));
+    expect(group.getByRole('radio', { name: REGIONS[1] }).getAttribute('aria-checked')).toBe('true');
+    expect(group.getByRole('radio', { name: 'Random' }).getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(screen.getByRole('button', { name: 'Found the village' }));
+    expect(store.state.location).toBe(REGIONS[1]);
+  });
+
+  it('moves between Random and the circles with the arrow, Home and End keys', () => {
+    const { group } = openNewGame();
+    fireEvent.keyDown(group.getByRole('radio', { name: 'Random' }), { key: 'ArrowRight' });
+    expect(group.getByRole('radio', { name: REGIONS[0] }).getAttribute('aria-checked')).toBe('true');
+    expect(document.activeElement).toBe(group.getByRole('radio', { name: REGIONS[0] }));
+    fireEvent.keyDown(group.getByRole('radio', { name: REGIONS[0] }), { key: 'End' });
+    expect(group.getByRole('radio', { name: REGIONS[REGIONS.length - 1] }).getAttribute('aria-checked')).toBe('true');
+    fireEvent.keyDown(group.getByRole('radio', { name: REGIONS[REGIONS.length - 1] }), { key: 'Home' });
+    expect(group.getByRole('radio', { name: 'Random' }).getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('shows the hovered or chosen location in the caption', () => {
+    const { group } = openNewGame();
+    expect(screen.getByText('Random: the seed picks a spot')).toBeTruthy();
+    fireEvent.mouseEnter(group.getByRole('radio', { name: REGIONS[0] }));
+    expect(screen.getByText(REGIONS[0], { selector: '.map-caption' })).toBeTruthy();
+    fireEvent.mouseLeave(group.getByRole('radio', { name: REGIONS[0] }));
+    fireEvent.click(group.getByRole('radio', { name: REGIONS[2] }));
+    expect(screen.getByText(REGIONS[2], { selector: '.map-caption' })).toBeTruthy();
+  });
+
+  it('widens the card only on the New Game screen', () => {
+    renderMenu();
+    const card = document.querySelector('.main-menu-card')!;
+    expect(card.classList.contains('wide')).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'New Game' }));
+    expect(card.classList.contains('wide')).toBe(true);
   });
 });

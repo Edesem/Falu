@@ -18,8 +18,8 @@ describe('renderMapPixels', () => {
   });
 
   it('is deterministic for a seed and differs between seeds', () => {
-    expect(Buffer.from(renderMapPixels(1).data).equals(Buffer.from(img.data))).toBe(true);
-    expect(Buffer.from(renderMapPixels(2).data).equals(Buffer.from(img.data))).toBe(false);
+    expect(Array.from(renderMapPixels(1).data)).toEqual(Array.from(img.data));
+    expect(Array.from(renderMapPixels(2).data)).not.toEqual(Array.from(img.data));
   });
 
   it('leaves a parchment corner pixel parchment', () => {
