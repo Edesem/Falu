@@ -34,6 +34,7 @@ import { installRimLight, rimStrength, setRimLight } from './rimLight';
 import { graphics } from './graphics';
 import { AdaptiveResolution, pixelRatioCap } from './resolution';
 import { hasSwayingCasters, ShadowSchedule, shadowsOnDemand } from './shadowSchedule';
+import { SHADOW_HALF_HEIGHT, SHADOW_HALF_WIDTH, ShadowFocus } from './shadowFocus';
 import { makeMoon } from './moon';
 import { buildSurroundings, LOOKS, skyTexture } from './ground';
 import { bakeSkyEnv } from './seasonEnv';
@@ -203,12 +204,20 @@ export function VillageView() {
     sun.target.position.copy(centre);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
-    Object.assign(sun.shadow.camera, { left: -23, right: 23, top: 19, bottom: -19, near: 1, far: 80 });
+    Object.assign(sun.shadow.camera, { left: -SHADOW_HALF_WIDTH, right: SHADOW_HALF_WIDTH, top: SHADOW_HALF_HEIGHT, bottom: -SHADOW_HALF_HEIGHT, near: 1, far: 80 });
     sun.shadow.camera.updateProjectionMatrix();
     sun.shadow.bias = -0.0003;
     sun.shadow.normalBias = 0.02;
     sun.shadow.radius = 3;
     scene.add(hemi, sun, sun.target);
+    // The shadow box follows the camera target, so shadows never end at an invisible edge in view.
+    const shadowFocus = new ShadowFocus(centre.x, centre.z);
+    /** Unit vector towards the shadow-casting light, kept so the sun can be re-placed when the focus moves. */
+    const lightDir = new THREE.Vector3(0, 1, 0);
+    function placeSun() {
+      sun.target.position.set(shadowFocus.x, 0, shadowFocus.z);
+      sun.position.copy(sun.target.position).addScaledVector(lightDir, 30);
+    }
 
     // The sky: a gradient repainted as the day turns, stars and a moon by night.
     const skyCanvas = document.createElement('canvas');
@@ -251,7 +260,8 @@ export function VillageView() {
       // By night the moon takes over the shadow-casting light; both fade out near the horizon.
       const light = celestialLight(d);
       sunDir.set(...light.dir);
-      sun.position.copy(centre).addScaledVector(sunDir, 30);
+      lightDir.copy(sunDir);
+      placeSun();
       if (light.byMoon) sun.color.copy(moonLight);
       else sun.color.set(look.sun).lerp(duskOrange, d.warmth * 0.75);
       sun.intensity = light.byMoon ? 0.5 * light.moon : look.sunIntensity * light.sun;
@@ -1179,6 +1189,10 @@ export function VillageView() {
       controls.update();
       // The far and full tree models cast different shadows, so a repack invalidates the shadow map.
       if (trees.setFocus(controls.target.x, controls.target.z)) shadowKey++;
+      if (shadowFocus.follow(controls.target.x, controls.target.z)) {
+        placeSun();
+        shadowKey++;
+      }
       if (lightNow && shadowSchedule.decide({ now: performance.now() / 1000, dir: lightNow.dir, intensity: sun.intensity, byMoon: lightNow.byMoon, staticKey: shadowKey, dynamic: villagerMeshes.size > 0 || swaying || pond.rocking() })) {
         renderer.shadowMap.needsUpdate = true;
       }
