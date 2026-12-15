@@ -137,6 +137,7 @@ export function buildSurroundings(map: GameMap, groundMaterial?: THREE.Material)
   }
   const hills = new THREE.Mesh(geo, material);
   hills.receiveShadow = true;
+  hills.castShadow = true;
 
   // Far ridges: a ring of jagged peaks.
   const ring = new THREE.CylinderGeometry(115 * scale, 115 * scale, 1, 240, 24, true);
@@ -154,6 +155,7 @@ export function buildSurroundings(map: GameMap, groundMaterial?: THREE.Material)
   ring.setAttribute('color', new THREE.BufferAttribute(mcol, 3));
   const mountains = new THREE.Mesh(ring, new THREE.MeshLambertMaterial({ side: THREE.BackSide, vertexColors: true }));
   mountains.position.set(width / 2, 0, height / 2);
+  mountains.castShadow = mountains.receiveShadow = true;
 
   const recolor = (season: Season) => {
     const look = LOOKS[season];
