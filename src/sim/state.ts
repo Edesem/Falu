@@ -242,9 +242,21 @@ export function villageLocation(seed: number, region?: number): string {
   return REGIONS[regionIndexFor(seed, region)];
 }
 
+/** How many freshly generated games are kept, by their arguments. A new game is a pure function of them. */
+const NEW_GAME_CACHE_SIZE = 8;
+const newGameCache = new Map<string, GameState>();
+
+/** Forgets the cached new games, so the next `createInitialState` generates its world afresh. */
+export function clearNewGameCache(): void {
+  newGameCache.clear();
+}
+
 /**
  * A new game: the bare start of one family of three in one house, whose culture comes from the seed.
  * `'village'` is the old four-family village with fields and a woodcutter's hut, kept for tests.
+ *
+ * Generating the world takes a few hundred milliseconds, and the same arguments always give the same game, so the last few are
+ * kept and each call returns its own deep copy: callers change the state in place, and the kept original stays pristine.
  */
 export function createInitialState(
   seed = 1,
@@ -252,6 +264,20 @@ export function createInitialState(
   kind: 'bare' | 'village' = 'bare',
   options: NewGameOptions = {},
 ): GameState {
+  const key = JSON.stringify([seed, villageName, kind, options]);
+  let original = newGameCache.get(key);
+  if (original) {
+    // Most recently used last, so the oldest is the one dropped.
+    newGameCache.delete(key);
+  } else {
+    original = generateInitialState(seed, villageName, kind, options);
+    if (newGameCache.size >= NEW_GAME_CACHE_SIZE) newGameCache.delete(newGameCache.keys().next().value!);
+  }
+  newGameCache.set(key, original);
+  return structuredClone(original);
+}
+
+function generateInitialState(seed: number, villageName: string, kind: 'bare' | 'village', options: NewGameOptions): GameState {
   const setup = kind === 'village' ? start.village : start;
   // A new game plans its village from the seed; the test village keeps its old fixed layout.
   const size = mapDimensionsFor(options);

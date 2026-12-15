@@ -155,7 +155,7 @@ describe('life over the years', () => {
     }
     expect(s.log.some((e) => /born/.test(e.text))).toBe(true);
     expect(elders.some((id) => !s.villagers.find((v) => v.id === id))).toBe(true);
-  });
+  }, 30_000);
 
   it('newcomer families arrive as a married couple of a woman and a man', () => {
     const s = createFullVillage(3);

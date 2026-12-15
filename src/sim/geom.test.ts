@@ -1,5 +1,7 @@
+import { createRng } from './rng';
 import {
   aabbOfObb,
+  cellCentresInside,
   closestOnSegment,
   distanceToPolygon,
   obbCircleOverlap,
@@ -204,5 +206,134 @@ describe('obbPointDistance', () => {
     expect(obbPointDistance(o, [7, 5])).toBeCloseTo(1);
     expect(obbPointDistance(o, [5, 9])).toBeCloseTo(2);
     expect(obbPointDistance(o, [7, 8])).toBeCloseTo(Math.hypot(1, 1));
+  });
+});
+
+describe('cellCentresInside', () => {
+  /** The reference: every cell of the range whose centre `pointInPolygon` puts inside, row by row. */
+  const brute = (poly: [number, number][], x0: number, x1: number, y0: number, y1: number) => {
+    const out: [number, number][] = [];
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (pointInPolygon([x + 0.5, y + 0.5], poly)) out.push([x, y]);
+    return out;
+  };
+
+  it('matches pointInPolygon on every cell centre, for random ragged polygons', () => {
+    const rng = createRng(12);
+    for (let k = 0; k < 300; k++) {
+      const cx = rng() * 30;
+      const cy = rng() * 30;
+      const n = 3 + Math.floor(rng() * 40);
+      const poly: [number, number][] = Array.from({ length: n }, (_, i) => {
+        const a = (i / n) * Math.PI * 2;
+        const r = 1 + rng() * 9;
+        return [Math.round((cx + Math.cos(a) * r) * 1000) / 1000, Math.round((cy + Math.sin(a) * r) * 1000) / 1000];
+      });
+      expect(cellCentresInside(poly, 0, 39, 0, 39)).toEqual(brute(poly, 0, 39, 0, 39));
+    }
+  });
+
+  it('counts centres lying exactly on an edge or a vertex as inside, as pointInPolygon does', () => {
+    // Edges along cell centre lines, vertices on cell centres, a slanted edge through centres, and a self-touching shape.
+    const polys: [number, number][][] = [
+      [[2.5, 2.5], [6.5, 2.5], [6.5, 6.5], [2.5, 6.5]],
+      [[0.5, 0.5], [8.5, 4.5], [0.5, 8.5]],
+      [[1, 1], [9, 1], [9, 9], [5.5, 5.5], [1, 9]],
+      [[3.5, 0], [7, 3.5], [3.5, 7], [0, 3.5]],
+    ];
+    for (const poly of polys) {
+      expect(cellCentresInside(poly, 0, 10, 0, 10)).toEqual(brute(poly, 0, 10, 0, 10));
+      expect(cellCentresInside([...poly].reverse(), 0, 10, 0, 10)).toEqual(brute([...poly].reverse(), 0, 10, 0, 10));
+    }
+  });
+
+  it('keeps to the range it is given', () => {
+    const square: [number, number][] = [[-5, -5], [20, -5], [20, 20], [-5, 20]];
+    expect(cellCentresInside(square, 2, 4, 1, 2)).toEqual(brute(square, 2, 4, 1, 2));
+    expect(cellCentresInside(square, 3, 2, 0, 5)).toEqual([]);
+  });
+});
+
+describe('distanceToPolygon on big polygons (edge grid)', () => {
+  /** The plain scan over every edge, kept here as the reference the indexed query must match bit for bit. */
+  const reference = (p: [number, number], poly: [number, number][]) => {
+    let d = Infinity;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const a = poly[j];
+      const b = poly[i];
+      const dx = b[0] - a[0];
+      const dy = b[1] - a[1];
+      const len2 = dx * dx + dy * dy;
+      const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / len2));
+      const ex = p[0] - (a[0] + dx * t);
+      const ey = p[1] - (a[1] + dy * t);
+      d = Math.min(d, Math.sqrt(ex * ex + ey * ey));
+    }
+    return pointInPolygon(p, poly) ? -d : d;
+  };
+  /** A ragged ring of `n` vertices, like a lake outline, rounded to thousandths as the maps are. */
+  const ragged = (rng: () => number, n: number, cx: number, cy: number, r: number): [number, number][] =>
+    Array.from({ length: n }, (_, i) => {
+      const a = (i / n) * Math.PI * 2;
+      const rr = r * (0.55 + 0.45 * rng());
+      return [Math.round((cx + Math.cos(a) * rr) * 1000) / 1000, Math.round((cy + Math.sin(a) * 1.4 * rr) * 1000) / 1000];
+    });
+
+  it('gives exactly the plain scan, inside, outside, far away and right on the outline', () => {
+    const rng = createRng(77);
+    for (let k = 0; k < 40; k++) {
+      const n = 32 + Math.floor(rng() * 400);
+      const poly = ragged(rng, n, 50 + rng() * 10, 40 + rng() * 10, 4 + rng() * 25);
+      if (k % 2) poly.reverse();
+      const probes: [number, number][] = [];
+      for (let q = 0; q < 400; q++) probes.push([rng() * 140 - 20, rng() * 120 - 20]);
+      // Vertices, edge midpoints and points a hair off them.
+      for (let i = 0; i < n; i += 7) {
+        const a = poly[i];
+        const b = poly[(i + 1) % n];
+        probes.push([a[0], a[1]], [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], [a[0] + 1e-10, a[1]], [a[0], a[1] - 1e-7]);
+      }
+      // Rows through vertices, where the even-odd count is fussiest.
+      for (let i = 0; i < n; i += 11) probes.push([poly[i][0] - 3, poly[i][1]], [poly[i][0] + 3, poly[i][1]]);
+      for (const p of probes) {
+        const want = reference(p, poly);
+        const got = distanceToPolygon(p, poly);
+        if (!Object.is(got, want)) throw new Error(`at ${p}: ${got} instead of ${want} (polygon ${k}, ${n} vertices)`);
+      }
+    }
+  });
+
+  it('answers at once, as the plain scan does, for points far away or not finite', () => {
+    const rng = createRng(9);
+    const poly = ragged(rng, 200, 30, 30, 12);
+    const far: [number, number][] = [[1e7, 3], [-1e9, -1e9], [30, 1e12], [Infinity, 30], [30, -Infinity], [NaN, 30], [Infinity, Infinity]];
+    const t = performance.now();
+    for (const p of far) expect(Object.is(distanceToPolygon(p, poly), reference(p, poly))).toBe(true);
+    expect(performance.now() - t).toBeLessThan(500);
+  });
+
+  it('keeps the grid small, and the answers exact, for a long flat polygon', () => {
+    // 40 vertices within a hair of one horizontal line, 100 units long.
+    const poly: [number, number][] = [];
+    for (let i = 0; i < 20; i++) poly.push([i * 5, 0]);
+    for (let i = 19; i >= 0; i--) poly.push([i * 5 + 0.0001, 0.0002]);
+    const rng = createRng(4);
+    const t = performance.now();
+    for (let q = 0; q < 300; q++) {
+      const p: [number, number] = [rng() * 120 - 10, rng() * 4 - 2];
+      expect(Object.is(distanceToPolygon(p, poly), reference(p, poly))).toBe(true);
+    }
+    expect(performance.now() - t).toBeLessThan(500);
+  });
+
+  it('handles a polygon with repeated vertices and a zero-length edge', () => {
+    const rng = createRng(5);
+    const poly = ragged(rng, 60, 20, 20, 10);
+    poly.splice(10, 0, [poly[10][0], poly[10][1]]);
+    poly.splice(30, 0, [poly[30][0], poly[30][1]], [poly[30][0], poly[30][1]]);
+    for (let q = 0; q < 500; q++) {
+      const p: [number, number] = [rng() * 50 - 5, rng() * 60 - 10];
+      expect(Object.is(distanceToPolygon(p, poly), reference(p, poly))).toBe(true);
+    }
+    for (const v of poly) expect(Object.is(distanceToPolygon(v, poly), reference(v, poly))).toBe(true);
   });
 });

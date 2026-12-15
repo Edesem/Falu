@@ -6,7 +6,7 @@ import type { GameMap, Pad, Region, Stream } from './map';
 import { blobPolygon } from './regions';
 import { streamDistance } from './streams';
 import type { Rect } from './villagePlan';
-import { distanceToRegion, distanceToWater } from './world';
+import { distanceToWater, nearRegion } from './world';
 import {
   carvedHeight,
   cellsInside,
@@ -278,6 +278,9 @@ export function hillHeightAt(hills: Hill[], x: number, y: number): number {
     const s = Math.sin(h.rot);
     const u = (dx * c + dy * s) / h.rx;
     const v = (-dx * s + dy * c) / h.ry;
+    const reach = Math.hypot(u, v);
+    // The wobble never exceeds MAX_WOBBLE, so a point that far out is beyond the foot whatever the noise says: skip drawing it.
+    if (reach >= MAX_WOBBLE) continue;
     // The outline wobbles with the angle, so no hill is a clean ellipse.
     let noise = hillNoise.get(h.noise);
     if (!noise) {
@@ -286,7 +289,7 @@ export function hillHeightAt(hills: Hill[], x: number, y: number): number {
     }
     const a = Math.atan2(v, u);
     const wobble = Math.min(MAX_WOBBLE, Math.max(MIN_WOBBLE, 1 + fractalNoise(noise, Math.cos(a) * 1.3, Math.sin(a) * 1.3) * M.hills.edgeWobble));
-    const r = Math.hypot(u, v) / wobble;
+    const r = reach / wobble;
     if (r >= 1) continue;
     // A rounded crown that falls away over the whole flank: (1 - r²)² keeps the summit flat and the foot feathered.
     const k = 1 - r * r;
@@ -530,7 +533,7 @@ export function forestCells(map: Pick<GameMap, 'width' | 'height' | 'regions' | 
     for (let x = 0; x < W; x++) {
       const cx = x + 0.5;
       const cy = y + 0.5;
-      if (inClearing(map, cx, cy) || distanceToRegion(map, 'pond', cx, cy) <= M.pond.shoreWidth + 0.5 || distanceToRegion(map, 'clay', cx, cy) <= M.clay.rimWidth + 0.5) continue;
+      if (inClearing(map, cx, cy) || nearRegion(map, 'pond', cx, cy, M.pond.shoreWidth + 0.5) || nearRegion(map, 'clay', cx, cy, M.clay.rimWidth + 0.5)) continue;
       if (streams.some((st) => streamDistance(st, cx, cy, 2) <= shoreOf(st) + 0.5)) continue;
       const edge = 1 - Math.min(cx, W - cx, cy, H - cy) / (Math.min(W, H) / 2);
       eligible.push({ x, y, v: fractalNoise(forestNoise, x * F.scale, y * F.scale, 3) + edge * F.edgeBias });
