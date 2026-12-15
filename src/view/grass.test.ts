@@ -1099,6 +1099,7 @@ describe('grass shape numbers come from balance.json (#304, #314)', () => {
 
 describe('wind motion fades with the pixels drawn', () => {
   const [lo, hi] = G.motion.fadePx;
+  afterEach(() => setGrassRenderHeight(1080));
 
   it('grassSwayFade is 0 at and below the low end, 1 at and above the high end, and never decreases', () => {
     expect(grassSwayFade(0)).toBe(0);
@@ -1136,7 +1137,6 @@ describe('wind motion fades with the pixels drawn', () => {
     expect(u.faluGrassRender.value).toBe(540);
     setGrassRenderHeight(-5);
     expect(u.faluGrassRender.value).toBe(1);
-    setGrassRenderHeight(1080);
   });
 });
 
