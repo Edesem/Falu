@@ -17,6 +17,7 @@ import { treeStage, type TreeStage } from '../sim/nodes';
 import { treeLook, type TreeLook } from './treeLook';
 import { FOLIAGE } from './looks';
 import { leafTint, type TreeLibrary, type TreeModel } from './ezTreeLibrary';
+import { surroundScale } from './ground';
 import { TREE_TIERS, VARIANTS, leafLook, pickVariant, speciesOf, tierFor, treeHeight, type Species } from './treeSpecies';
 
 const FULL_LOOK = treeLook('mature');
@@ -121,9 +122,11 @@ export function buildTrees(
   }
   const density = forestDensity(wildTrees(s.nodes), width, height);
   // Woods on the hills: dense behind the map's own forest edges, patchy elsewhere.
-  for (let i = 0; i < 5200; i++) {
-    const x = -45 + rnd() * (width + 90);
-    const z = -40 + rnd() * (height + 80);
+  // The woods reach as far out, and are as thick, on a large map as on a small one.
+  const reach = surroundScale(s.map);
+  for (let i = 0; i < 5200 * reach * reach; i++) {
+    const x = -45 * reach + rnd() * (width + 90 * reach);
+    const z = -40 * reach + rnd() * (height + 80 * reach);
     const out = x < -0.3 || z < -0.3 || x > width + 0.3 || z > height + 0.3;
     if (!out) continue;
     const dist = Math.hypot(Math.max(0, -x, x - width), Math.max(0, -z, z - height));
@@ -243,7 +246,8 @@ export function buildTrees(
     const picks: [TreeSpot, EzPart][] = [];
     lodFocus = focus && { ...focus };
     for (const t of live) {
-      const tier = tierFor(t.stage, t.hill, isNear(t));
+      // Until the camera has a focus, the hill woods stay thin: there are thousands of them.
+      const tier = tierFor(t.stage, t.hill, t.hill ? !!focus && isNear(t) : isNear(t));
       if (tier === 'none') continue;
       if (tier === 'stump') {
         stumps.push(t);
@@ -291,7 +295,7 @@ export function buildTrees(
     let near = 0;
     for (const t of allSpots) {
       const sp = speciesOf(t.conifer);
-      const tiers = t.hill ? ['far'] : ['small', 'medium', 'far'];
+      const tiers = t.hill ? ['medium', 'far'] : ['small', 'medium', 'far'];
       for (const tier of tiers) {
         const key = partKey(sp, tier, t.variant, t.hill);
         caps.set(key, (caps.get(key) ?? 0) + 1);
@@ -302,7 +306,7 @@ export function buildTrees(
     const parts = new Map<string, EzPart>();
     for (const species of ['pine', 'oak'] as const)
       for (const tier of TREE_TIERS)
-        for (const hill of tier === 'far' ? [false, true] : [false])
+        for (const hill of tier === 'small' ? [false] : [false, true])
           for (let v = 0; v < VARIANTS; v++) {
             const cap = caps.get(partKey(species, tier, v, hill)) ?? 0;
             if (cap === 0) continue;

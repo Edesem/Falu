@@ -60,6 +60,18 @@ describe('the forest once EZ-Tree has loaded', () => {
     expect(total(meshesOf(trees.group, 'pine-branches-far')) + total(meshesOf(trees.group, 'oak-branches-far'))).toBeGreaterThan(1000);
   });
 
+  it('draws hill woods near the camera focus with the full models too, so the land past the edge matches the map', () => {
+    const s = createInitialState(1);
+    const trees = buildTrees(s);
+    trees.upgrade(lib);
+    const hillMedium = () => ['pine', 'oak'].reduce((t, sp) => t + total(meshesOf(trees.group, `${sp}-branches-medium`).filter((m) => m.name.endsWith('-hill'))), 0);
+    expect(hillMedium()).toBe(0);
+    trees.setFocus(0, s.map.height / 2);
+    expect(hillMedium()).toBeGreaterThan(0);
+    trees.setFocus(-500, -500);
+    expect(hillMedium()).toBe(0);
+  });
+
   it('draws only the trees near the camera focus with the full models, the rest thin', () => {
     const s = createInitialState(1);
     const trees = buildTrees(s);

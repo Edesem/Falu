@@ -119,21 +119,25 @@ const MAIN = /* glsl */ `
 {
   vec2 gp = vFaluXZ;
   vec2 muv = gp / faluMapSize;
+  // Past the map's edge (the hills) the weight maps stop: the edge texels carry on, but paths, plots, shores and clay
+  // do not, or they would streak outwards. The hills are meadow and forest floor, with the distant tint, like the map's far side.
+  float faluOutside = smoothstep(0.0, 3.0, length(max(max(-gp, gp - faluMapSize), vec2(0.0))));
+  float faluKeep = 1.0 - faluOutside;
   vec4 w1 = texture2D(faluW1, muv);
   vec4 w2 = texture2D(faluW2, muv);
   vec4 w3 = texture2D(faluW3, muv);
   // Noise moves the borders between materials, so they wander instead of following the 8-texel weight map.
   float jit = (faluNoise(gp * 1.6) - 0.5) * 0.34 + (faluNoise(gp * 7.0 + 3.0) - 0.5) * 0.16;
-  float dirt = smoothstep(0.32, 0.68, w1.r + jit);
+  float dirt = smoothstep(0.32, 0.68, w1.r + jit) * faluKeep;
   float forest = smoothstep(0.32, 0.68, w1.g + jit * 1.2);
-  float garden = smoothstep(0.3, 0.7, w1.b + jit);
-  float shore = smoothstep(0.3, 0.7, w1.a + jit);
-  float clay = smoothstep(0.3, 0.7, w2.a + jit);
+  float garden = smoothstep(0.3, 0.7, w1.b + jit) * faluKeep;
+  float shore = smoothstep(0.3, 0.7, w1.a + jit) * faluKeep;
+  float clay = smoothstep(0.3, 0.7, w2.a + jit) * faluKeep;
   // Clumps of lighter and darker meadow, a few to a unit.
   vec3 meadow = w2.rgb * (0.93 + 0.14 * faluNoise(gp * 3.1));
   // From a distance the meadow takes the colour the blades average to (their root-to-tip gradient over the meadow colour,
   // and the dry ones), so where the blades thin out the ground has the same colour and value, and no ring shows.
-  float tintT = faluTint.z * smoothstep(faluTint.x, faluTint.y, length(vViewPosition));
+  float tintT = max(faluTint.z * smoothstep(faluTint.x, faluTint.y, length(vViewPosition)), faluTint.z * faluOutside);
   vec3 bladeCol = mix(meadow, faluDryColor, faluDryShare) * faluBladeMean;
   vec3 meadowT = mix(meadow, bladeCol, tintT);
   vec3 grass = faluAlbedo(faluGrass, gp, meadowT, faluLoaded.x);

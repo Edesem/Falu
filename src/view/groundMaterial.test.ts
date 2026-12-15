@@ -25,6 +25,12 @@ describe('ground material', () => {
     expect(Object.keys(import.meta.glob('/public/textures/*.jpg'))).toContain(`/public/${GROUND_TEXTURES.flowers}`);
   });
 
+  it('fades paths, plots and shores out beyond the map and keeps the meadow tint there, so the hills match the ground', () => {
+    const { fragmentShader } = compile(make().material);
+    expect(fragmentShader).toContain('faluOutside');
+    expect(fragmentShader).toContain("faluKeep");
+  });
+
   it('blends the flower meadow into the grass in drifts, by season (#286)', () => {
     const shader = compile(make().material);
     expect(shader.fragmentShader).toContain('uniform sampler2D faluFlowers');
