@@ -120,7 +120,10 @@ export function bushLeafTint(target: THREE.Color): THREE.Color {
   return leafTint('oak', target);
 }
 
-/** Generates the Bush 1/2/3 models: about 1,000 to 2,500 vertices each, normalised to unit height like the trees. */
+/** The fewest leaf cards per branch tip a bush gets: Bush 2 and 3 are sparse presets (7 and 3) and would otherwise show bare twigs. */
+const BUSH_MIN_LEAVES = 12;
+
+/** Generates the Bush 1/2/3 models: about 2,500 to 5,000 vertices each, normalised to unit height like the trees. */
 export function buildBushLibrary(ez: EzModule, gameSeed: number): BushLibrary {
   const seeds = variantSeeds(gameSeed, 'oak', BUSH_PRESETS.length).map((s) => (s + 977) % 65535 || 1);
   let leaf: THREE.MeshPhongMaterial | null = null;
@@ -129,13 +132,14 @@ export function buildBushLibrary(ez: EzModule, gameSeed: number): BushLibrary {
     const preset = ez.TreePreset[name as keyof typeof ez.TreePreset] as unknown as TunableOptions;
     const tree = new ez.Tree();
     const o = JSON.parse(JSON.stringify(preset)) as TunableOptions;
-    // Coarser branches and bigger, fewer leaf cards keep a bush to a few hundred vertices.
+    // Coarser branches keep a bush's wood light; its leaves stay at the preset's full count (and at least BUSH_MIN_LEAVES)
+    // so the crown reads as a thick, full shrub rather than a few twigs with leaves on.
     for (const k of [0, 1, 2, 3]) {
       if (o.branch.segments[k] !== undefined) o.branch.segments[k] = Math.max(3, Math.ceil(o.branch.segments[k] * 0.55));
       if (o.branch.sections[k] !== undefined) o.branch.sections[k] = Math.max(2, Math.ceil(o.branch.sections[k] * 0.6));
     }
     for (const k of [0, 1, 2]) if (o.branch.children[k] !== undefined) o.branch.children[k] = Math.max(1, Math.round(o.branch.children[k] * (k === 0 ? 0.8 : 0.45)));
-    o.leaves.count = Math.max(2, Math.round(o.leaves.count * 0.35));
+    o.leaves.count = Math.max(BUSH_MIN_LEAVES, o.leaves.count);
     o.leaves.size *= 1.7;
     tree.options.copy({ ...(o as object), seed: seeds[i] } as never);
     tree.generate();
