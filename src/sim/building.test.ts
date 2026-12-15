@@ -1,3 +1,4 @@
+import { WITH_LAKE } from './testing/lakeGame';
 import balance from './balance.json';
 import { applyCommand } from './commands';
 import {
@@ -29,7 +30,7 @@ import { advanceDay } from './tick';
 import { unlockAll } from './unlocks';
 
 function rich(): GameState {
-  const s = createFullVillage();
+  const s = createFullVillage(1, 'T', WITH_LAKE);
   unlockAll(s);
   Object.assign(s.resources, { wood: 1000, reed: 1000, clay: 1000 });
   return s;
@@ -44,7 +45,7 @@ function freePlot(s: GameState): { plot: Plot; pose: Pose } {
 
 describe('streets and plots', () => {
   it('a path covers open meadow but cannot go into the pond', () => {
-    const s = createFullVillage();
+    const s = createFullVillage(1, 'T', WITH_LAKE);
     unlockAll(s);
     expect(applyCommand(s, { type: 'drawPath', points: [[21.5, 17.5], [25.5, 17.5]] })).toBeNull();
     expect(isOpenGround(s, 23.5, 17.5)).toBe(false);
@@ -54,7 +55,7 @@ describe('streets and plots', () => {
   });
 
   it('a plot must start beside the path and reaches 3 units away from it, square to it', () => {
-    const s = createFullVillage();
+    const s = createFullVillage(1, 'T', WITH_LAKE);
     expect(markPlot(s, 20.5, 20.5)).not.toBeNull();
     const { plot } = freePlot(s);
     // The path runs east along y = 13.5, the click was south of it: the plot reaches south, its front just clear of the path.
@@ -83,7 +84,7 @@ describe('placing buildings', () => {
   });
 
   it('refuses when materials are short', () => {
-    const s = createFullVillage();
+    const s = createFullVillage(1, 'T', WITH_LAKE);
     s.resources.reed = 0;
     const { pose } = freePlot(s);
     expect(placeBuilding(s, 'house', pose.x, pose.y, pose.rot)).toMatch(/materials/);
@@ -202,14 +203,14 @@ describe('construction', () => {
 
 describe('job places', () => {
   it('each finished field takes 2 farmers', () => {
-    const s = createFullVillage();
+    const s = createFullVillage(1, 'T', WITH_LAKE);
     for (const v of s.villagers) v.job = 'idle';
     for (let i = 0; i < 6; i++) applyCommand(s, { type: 'changeJobCount', job: 'farmer', delta: 1 });
     expect(s.villagers.filter((v) => v.job === 'farmer')).toHaveLength(4);
   });
 
   it('nobody can cut reed until a reed bed is built', () => {
-    const s = createFullVillage();
+    const s = createFullVillage(1, 'T', WITH_LAKE);
     applyCommand(s, { type: 'changeJobCount', job: 'reedCutter', delta: 1 });
     expect(s.villagers.filter((v) => v.job === 'reedCutter')).toHaveLength(0);
   });
@@ -217,7 +218,7 @@ describe('job places', () => {
 
 describe('storage', () => {
   it('stores hold 500 of each resource, +300 per storehouse', () => {
-    const s = createFullVillage();
+    const s = createFullVillage(1, 'T', WITH_LAKE);
     unlockAll(s);
     s.resources.wood = 499;
     for (const v of s.villagers) v.job = v.name === 'Ion' ? 'woodcutter' : 'idle';
@@ -236,7 +237,7 @@ describe('storage', () => {
 
 describe('hasSpot memo', () => {
   it('does not scan the map again when a day passes with nothing placement-relevant changed', () => {
-    const s = createFullVillage();
+    const s = createFullVillage(1, 'T', WITH_LAKE);
     unlockAll(s);
     expect(hasSpot(s, 'field')).toBe(true);
     let scans = 0;

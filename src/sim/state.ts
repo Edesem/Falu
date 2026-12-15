@@ -4,7 +4,7 @@ import { addBuilding, addPlot, markPlot, plotHousePose } from './building';
 import { drawPath } from './paths';
 import { sexOf } from './names';
 import { generateNodes, type GameNode, type NodeKind } from './nodes';
-import { REGIONS, mapDimensionsFor, regionPlacement, terrainStyleFor, type NewGameOptions } from './newGame';
+import { REGIONS, mapDimensionsFor, regionIndexFor, terrainStyleFor, type NewGameOptions } from './newGame';
 import { generateMap, type Building, type BuildingKind, type GameMap, type Plot } from './map';
 import { unlockPresent, type Unlockable } from './unlocks';
 import { emptyExplored, revealVillage } from './fog';
@@ -171,7 +171,7 @@ export interface Villager {
 
 export interface GameState {
   villageName: string;
-  /** A generated spot blending two neighbouring regions; never a real village. */
+  /** One of the regions the village can lie in; never a real village. */
   location: string;
   day: number;
   /** How far through today (0..1) the villagers' work has been played out. Live gathering runs up to here; a new day starts it at 0. */
@@ -237,9 +237,9 @@ export function ageGroupOf(v: { age: number }): AgeGroup {
   return 'adult';
 }
 
-/** Where the village lies, from the game's seed: "Between X and Y". */
+/** Where the village lies, from the game's seed: one of the regions. */
 export function villageLocation(seed: number, region?: number): string {
-  return REGIONS[regionPlacement(seed, region).index];
+  return REGIONS[regionIndexFor(seed, region)];
 }
 
 /**

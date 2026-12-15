@@ -1,3 +1,4 @@
+import { WITH_LAKE } from './testing/lakeGame';
 import { applyCommand } from './commands';
 import { gatherable, takeFromNode } from './nodes';
 import { createFullVillage, type GameState } from './state';
@@ -9,13 +10,13 @@ import balance from './balance.json';
 const sheepOf = (s: GameState) => s.nodes.filter((n) => n.kind === 'sheep');
 
 describe('sheep placement', () => {
-  const s = createFullVillage(1);
+  const s = createFullVillage(1, 'T', WITH_LAKE);
   const flock = sheepOf(s);
 
   it('scatters a flock on open meadow, the same for the same seed', () => {
     expect(flock.length).toBeGreaterThanOrEqual(balance.nodes.sheep.count[0]);
     expect(flock.length).toBeLessThanOrEqual(balance.nodes.sheep.count[1]);
-    expect(sheepOf(createFullVillage(1))).toEqual(flock);
+    expect(sheepOf(createFullVillage(1, 'T', WITH_LAKE))).toEqual(flock);
     expect(sheepOf(createFullVillage(2))).not.toEqual(flock);
     for (const n of flock) expect(isOpenGround({ ...s, nodes: s.nodes.filter((o) => o.kind === 'tree') }, n.x, n.y)).toBe(true);
   });
@@ -32,7 +33,7 @@ describe('sheep placement', () => {
 
 describe('killing sheep', () => {
   it('is possible all year round, and a used-up sheep is gone', () => {
-    const s = createFullVillage(1);
+    const s = createFullVillage(1, 'T', WITH_LAKE);
     const sheep = sheepOf(s)[0];
     s.day = 3 * balance.daysPerSeason; // winter
     expect(gatherable(s, sheep)).toBe(true);
@@ -42,7 +43,7 @@ describe('killing sheep', () => {
   });
 
   it('can be ordered by an adult villager and yields food', () => {
-    const s = createFullVillage(1);
+    const s = createFullVillage(1, 'T', WITH_LAKE);
     const sheep = sheepOf(s)[0];
     const who = s.villagers.find((v) => v.age >= 20)!;
     expect(applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'node', id: sheep.id, dayFraction: 0 } })).toBeNull();
@@ -54,7 +55,7 @@ describe('killing sheep', () => {
 
 describe('moving sheep', () => {
   it('drags a sheep to open ground and lets a gatherer follow it', () => {
-    const s = createFullVillage(1);
+    const s = createFullVillage(1, 'T', WITH_LAKE);
     const sheep = sheepOf(s)[0];
     const who = s.villagers.find((v) => v.age >= 20)!;
     applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'node', id: sheep.id, dayFraction: 0 } });
@@ -70,7 +71,7 @@ describe('moving sheep', () => {
   });
 
   it('refuses the pond, buildings, other kinds of node and unknown ids', () => {
-    const s = createFullVillage(1);
+    const s = createFullVillage(1, 'T', WITH_LAKE);
     const sheep = sheepOf(s)[0];
     const before = [sheep.x, sheep.y];
     const pond = s.map.regions.find((r) => r.kind === 'pond')!;
@@ -88,7 +89,7 @@ describe('moving sheep', () => {
 
 describe('moving sheep under the fog', () => {
   it('refuses a spot on unexplored land', () => {
-    const s = createFullVillage(1);
+    const s = createFullVillage(1, 'T', WITH_LAKE);
     const sheep = sheepOf(s)[0];
     s.explored.fill(0);
     expect(applyCommand(s, { type: 'moveSheep', id: sheep.id, x: 10, y: 10 })).toMatch(/unexplored/);

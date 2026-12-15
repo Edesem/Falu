@@ -1,3 +1,4 @@
+import { REGIONS } from './newGame';
 import { createFullVillage, createInitialState, layOutStartingVillage, ageGroupOf } from './state';
 
 describe('initial state', () => {
@@ -48,9 +49,9 @@ describe('village name and location', () => {
     expect(createFullVillage(1, 'Fenyves').villageName).toBe('Fenyves');
   });
 
-  it('is placed at a generated spot between two neighbouring regions', () => {
+  it('is placed in one of the regions', () => {
     const s = createFullVillage(4);
-    expect(s.location).toMatch(/^Between \S+ and \S+$/);
+    expect(REGIONS).toContain(s.location);
     expect(createFullVillage(4).location).toBe(s.location);
   });
 });

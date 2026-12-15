@@ -30,8 +30,8 @@ export interface NewGameOptions {
   cozy?: boolean;
 }
 
-/** The places a village can lie between ("Between A and B"). */
-export const REGIONS: string[] = start.regionPairs.map(([a, b]) => `Between ${a} and ${b}`);
+/** The regions a village can lie in. */
+export const REGIONS: string[] = start.regions;
 
 export const TERRAIN_STYLES = balance.map.styles.terrain as Record<TerrainChoice, TerrainStyle>;
 export const WOODS_STYLES = balance.map.styles.woods as Record<WoodsChoice, TerrainStyle>;
@@ -47,53 +47,31 @@ type RegionPreset = Omit<TerrainStyle, 'water'> & { water: { lake: string; river
 export const REGION_PRESETS = balance.map.styles.regions as unknown as Record<string, RegionPreset>;
 
 const LAKE_CLASS_NAMES: string[] = balance.map.lake.classes.map((c) => c.name);
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-const lerpRange = (a: [number, number] = [0, 1], b: [number, number] = [0, 1], t: number): [number, number] => [lerp(a[0], b[0], t), lerp(a[1], b[1], t)];
 
-/**
- * The land between two regions, `t` of the way from the first to the second (0 is the first preset, 1 the second).
- * Relief, hills and forest cover blend smoothly; counts of rivers and creeks are rounded up or down at random so their
- * average follows the blend, and the lake's size class is the first region's or the second's, the second with chance `t`.
- */
-export function blendStyles(first: string, second: string, t: number, rng: () => number): TerrainStyle {
-  const a = REGION_PRESETS[first];
-  const b = REGION_PRESETS[second];
-  const count = (x: number, y: number) => Math.floor(lerp(x, y, t) + rng());
-  const lakeName = rng() < t ? b.water.lake : a.water.lake;
-  const lakeClass = LAKE_CLASS_NAMES.indexOf(lakeName);
-  if (lakeClass < 0) throw new Error(`Unknown lake class "${lakeName}" in the region presets`);
-  const rivers = count(a.water.rivers, b.water.rivers);
-  let creeks = count(a.water.creeks, b.water.creeks);
-  // A blend never leaves the land dry: the water explicitly asked for in New Game may, a region's own does not.
-  if (lakeClass === 0 && rivers === 0 && creeks === 0) creeks = 1;
+/** The index into `REGIONS` where the village lies: the chosen region, or one rolled from the seed. */
+export function regionIndexFor(seed: number, region?: number): number {
+  return region !== undefined && REGIONS[region] ? region : Math.floor(createRng(seed + 101)() * REGIONS.length);
+}
+
+/** The land of the village's region: its preset, with the lake named by size class turned into the plan's index. */
+export function regionStyleFor(seed: number, region?: number): TerrainStyle {
+  const name = REGIONS[regionIndexFor(seed, region)];
+  const preset = REGION_PRESETS[name];
+  if (!preset) throw new Error(`No terrain preset for the region "${name}"`);
+  const lakeClass = LAKE_CLASS_NAMES.indexOf(preset.water.lake);
+  if (lakeClass < 0) throw new Error(`Unknown lake class "${preset.water.lake}" in the preset for ${name}`);
   return {
-    relief: lerp(a.relief ?? 1, b.relief ?? 1, t),
-    hillCount: lerp(a.hillCount ?? 1, b.hillCount ?? 1, t),
-    hillHeight: lerp(a.hillHeight ?? 1, b.hillHeight ?? 1, t),
-    riseRange: lerpRange(a.riseRange, b.riseRange, t),
-    coverRange: lerpRange(a.coverRange, b.coverRange, t),
-    water: { lakeClass, rivers, creeks },
+    relief: preset.relief ?? 1,
+    hillCount: preset.hillCount ?? 1,
+    hillHeight: preset.hillHeight ?? 1,
+    riseRange: preset.riseRange ?? [0, 1],
+    coverRange: preset.coverRange ?? [0, 1],
+    water: { lakeClass, rivers: preset.water.rivers, creeks: preset.water.creeks },
   };
 }
 
 /**
- * Where the village lies: an index into `REGIONS` (the chosen one, or rolled from the seed) and how far from the first
- * region of the pair to the second the spot is. The label and the land both come from this, so they always agree.
- */
-export function regionPlacement(seed: number, region?: number): { index: number; t: number } {
-  const index = region !== undefined && REGIONS[region] ? region : Math.floor(createRng(seed + 101)() * start.regionPairs.length);
-  return { index, t: createRng(seed + 102)() };
-}
-
-/** The land of "Between A and B", blended from the two regions' presets at the seed's random point between them. */
-export function regionStyleFor(seed: number, region?: number): TerrainStyle {
-  const { index, t } = regionPlacement(seed, region);
-  const [a, b] = start.regionPairs[index];
-  return blendStyles(a, b, t, createRng(seed + 103));
-}
-
-/**
- * The map style for a new game: the location's blended land, with each explicit choice replacing its part
+ * The map style for a new game: the region's land, with each explicit choice replacing its part
  * (land: relief, hills and rolling ground; woods: forest cover; water: the named parts of the plan).
  * A choice left unset (random) follows the location.
  */

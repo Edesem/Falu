@@ -1,3 +1,4 @@
+import { REGIONS } from './newGame';
 import { terrainHeight } from './terrain';
 import fixtureV5 from './fixtures/save-v5.json';
 import { applyCommand } from './commands';
@@ -63,7 +64,7 @@ describe('save and load', () => {
     delete s.location;
     const loaded = deserialize(JSON.stringify({ format: 'falu-save', version: 1, state: s }));
     expect(loaded.villageName).toBe(start.defaultVillageName);
-    expect(loaded.location).toMatch(/^Between .+ and .+$/);
+    expect(REGIONS).toContain(loaded.location);
   });
 
   it('rejects data that is not a Falu save', () => {
@@ -95,6 +96,10 @@ describe('departures this season', () => {
 
 describe('v5 save fixture', () => {
   const raw = JSON.stringify(fixtureV5);
+
+  it('keeps the location label it was saved with, even an old "Between A and B" one', () => {
+    expect(deserialize(raw).location).toBe('Between Szilágyság and Kalotaszeg');
+  });
 
   it('loads with every node moved to its cell centre (+0.5) and keeps running', () => {
     const old = JSON.parse(raw);
