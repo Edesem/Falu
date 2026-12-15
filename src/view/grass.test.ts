@@ -21,6 +21,9 @@ import {
   grassPixelsPerUnit,
   grassReach,
   grassSwitchDistance,
+  grassContrastFade,
+  grassSwayFade,
+  setGrassRenderHeight,
   GRASS_FAR,
   GRASS_SWAY,
   rebuildGrassArea,
@@ -1091,5 +1094,73 @@ describe('grass shape numbers come from balance.json (#304, #314)', () => {
     const widest = Math.max(head * (top / (2 * G.width.aspect) / G.keep.min), G.pixel.minWidth / (2 * pxAtFar));
     const out = top * (G.look.lean * 1.3 + G.shape.sway * 1.1 + G.wave.strength) + G.clump.radius + widest;
     expect(grassReach('summer').out).toBeCloseTo(out, 9);
+  });
+});
+
+describe('wind motion fades with the pixels drawn', () => {
+  const [lo, hi] = G.motion.fadePx;
+
+  it('grassSwayFade is 0 at and below the low end, 1 at and above the high end, and never decreases', () => {
+    expect(grassSwayFade(0)).toBe(0);
+    expect(grassSwayFade(lo)).toBe(0);
+    expect(grassSwayFade(hi)).toBe(1);
+    expect(grassSwayFade(hi * 3)).toBe(1);
+    const mid = grassSwayFade((lo + hi) / 2);
+    expect(mid).toBeGreaterThan(0);
+    expect(mid).toBeLessThan(1);
+    let prev = 0;
+    for (let px = 0; px <= hi * 2; px += 1) {
+      const f = grassSwayFade(px);
+      expect(f).toBeGreaterThanOrEqual(prev);
+      prev = f;
+    }
+  });
+
+  it('the shader multiplies sway and bend by the fade of the rendered pixel size, and leaves the light term alone', () => {
+    expect(GRASS_VERTEX_SHAPE).toContain('faluGrassRender * 0.5 * projectionMatrix[1][1]');
+    expect(GRASS_VERTEX_SHAPE).toContain('smoothstep(faluGrassMotion.x, faluGrassMotion.y, faluPxR)');
+    expect(GRASS_VERTEX_SHAPE).toContain('faluGust * faluGrassStyle.w * faluY * faluY * faluMove');
+    expect(GRASS_VERTEX_SHAPE).toContain('faluWave * faluGrassWaveMix.x * faluY * faluY * faluMove');
+    expect(compile(grassMaterial('summer')).vertexShader).toContain('vFaluWave = faluWave;');
+  });
+
+  it('hands the shader the balance numbers and the rendered height', () => {
+    const u = compile(grassMaterial('summer')).uniforms;
+    expect((u.faluGrassMotion.value as THREE.Vector2).toArray()).toEqual(G.motion.fadePx);
+    expect(u.faluGrassRender).toBeDefined();
+  });
+
+  it('setGrassRenderHeight sets the uniform and clamps to at least 1', () => {
+    const u = compile(grassMaterial('summer')).uniforms;
+    setGrassRenderHeight(540);
+    expect(u.faluGrassRender.value).toBe(540);
+    setGrassRenderHeight(-5);
+    expect(u.faluGrassRender.value).toBe(1);
+    setGrassRenderHeight(1080);
+  });
+});
+
+describe('sub-pixel blades lose contrast', () => {
+  const [lo, hi] = G.contrast.fadePx;
+
+  it('grassContrastFade is 0 close up, the mix when tiny, and never increases with size', () => {
+    expect(grassContrastFade(hi)).toBe(0);
+    expect(grassContrastFade(hi * 4)).toBe(0);
+    expect(grassContrastFade(lo)).toBeCloseTo(G.contrast.mix, 10);
+    expect(grassContrastFade(0)).toBeCloseTo(G.contrast.mix, 10);
+    let prev = Infinity;
+    for (let px = 0; px <= hi * 2; px += 1) {
+      const f = grassContrastFade(px);
+      expect(f).toBeLessThanOrEqual(prev);
+      prev = f;
+    }
+  });
+
+  it('the shader pulls blades toward the ground colour and drops their shade jitter', () => {
+    expect(GRASS_VERTEX_SHAPE).toContain('float faluSoft = (1.0 - smoothstep(faluGrassContrast.x, faluGrassContrast.y, faluPxR)) * faluGrassContrast.z;');
+    const vs = compile(grassMaterial('summer')).vertexShader;
+    expect(vs).toContain('vFaluGround = max(max(faluGroundMix, faluNarrow * faluGrassPixel.y), faluSoft);');
+    expect(vs).toContain('faluGrassShade * (1.0 - faluSoft) * (faluRand - 0.5)');
+    expect((compile(grassMaterial('summer')).uniforms.faluGrassContrast.value as THREE.Vector3).toArray()).toEqual([lo, hi, G.contrast.mix]);
   });
 });
