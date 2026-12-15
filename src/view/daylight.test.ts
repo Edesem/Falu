@@ -195,3 +195,22 @@ describe('sun and moon light', () => {
     expect(l.dir).toEqual(l.moonDir);
   });
 });
+
+describe('a raking midday sun', () => {
+  it('keeps the noon sun well off the zenith so trees and fences throw long shadows', () => {
+    const l = celestialLight(daylight(0.5, 'summer'));
+    expect(l.byMoon).toBe(false);
+    expect(l.dir[1]).toBeLessThanOrEqual(0.75);
+    expect(Math.hypot(l.dir[0], l.dir[2])).toBeGreaterThan(0.6);
+    expect(Math.hypot(...l.dir)).toBeCloseTo(1);
+  });
+
+  it('moves the shadow light smoothly through the day, noon included', () => {
+    for (let i = 0; i < 2000; i++) {
+      const a = celestialLight(daylight(0.2 + (0.6 * i) / 2000, 'summer'));
+      const b = celestialLight(daylight(0.2 + (0.6 * (i + 1)) / 2000, 'summer'));
+      if (a.byMoon || b.byMoon) continue;
+      expect(Math.hypot(a.dir[0] - b.dir[0], a.dir[1] - b.dir[1], a.dir[2] - b.dir[2])).toBeLessThan(0.02);
+    }
+  });
+});

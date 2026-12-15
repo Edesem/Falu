@@ -150,6 +150,19 @@ function unit(x: number, y: number, z: number): [number, number, number] {
   return [x / n, y / n, z / n];
 }
 
+/** The highest the shadow-casting sun climbs (as the y of its unit vector, about 45 degrees): a raking sun throws long shadows. */
+const MAX_SHADOW_ELEVATION = 0.7;
+
+/** The sun's direction with its height held between a floor (shadows stay on the map) and `MAX_SHADOW_ELEVATION`, keeping its compass bearing. */
+function sunShadowDir([sx, sy, sz]: [number, number, number]): [number, number, number] {
+  const y = Math.min(MAX_SHADOW_ELEVATION, Math.max(0.28, sy));
+  // At the very top of the sky the bearing is lost in the height; the sun's path runs from x with a fixed z lean (see `daylight`).
+  const h = Math.hypot(sx, sz) > 1e-6 ? [sx, sz] : [0, 1];
+  const n = Math.hypot(h[0], h[1]);
+  const k = Math.sqrt(1 - y * y) / n;
+  return [h[0] * k, y, h[1] * k];
+}
+
 /**
  * The shadow-casting light: the sun by day, the moon by night. Both fade to almost nothing
  * around the horizon, so handing over from one to the other never shows as a jump.
@@ -160,6 +173,6 @@ export function celestialLight(d: Daylight): CelestialLight {
   const sun = d.sun;
   const moon = d.night;
   const byMoon = moon > sun;
-  const dir = byMoon ? moonDir : unit(sx, Math.max(0.28, sy), sz);
+  const dir = byMoon ? moonDir : sunShadowDir(d.sunDir);
   return { dir, moonDir, sun, moon, byMoon };
 }
