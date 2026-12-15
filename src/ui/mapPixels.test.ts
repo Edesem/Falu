@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DASH_SHADES, MAP_H, MAP_W, PALETTE, SCALE, renderMapPixels } from './mapPixels';
+import { MAP_H, MAP_W, PALETTE, SCALE, renderMapPixels } from './mapPixels';
 import { GRID_H, GRID_W, TERRAIN } from './transylvaniaMap';
 
 const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
@@ -78,9 +78,8 @@ describe('renderMapPixels', () => {
     for (let y = MAP_H - 49; y < MAP_H; y++) for (let x = MAP_W - 49; x < MAP_W; x++) expect(TERRAIN[Math.floor(y / SCALE) * GRID_W + Math.floor(x / SCALE)]).toBe(0);
   });
 
-  it('uses only palette colours plus the dash shades', () => {
+  it('uses only palette colours', () => {
     const allowed = new Set(Object.values(PALETTE).map((h) => hex(h).join(',')));
-    for (const h of Object.values(DASH_SHADES)) allowed.add(hex(h).join(','));
     const bad = new Set<string>();
     for (let i = 0; i < img.data.length; i += 4) {
       const k = `${img.data[i]},${img.data[i + 1]},${img.data[i + 2]}`;
