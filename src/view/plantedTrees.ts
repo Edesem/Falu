@@ -107,6 +107,9 @@ function ezPlanted(g: THREE.Group, day: number, n: GameNode, lib: TreeLibrary, m
     let leafMat = leafMaterials.get(key);
     if (!leafMat) {
       leafMat = model.leaf.clone();
+      // A clone does not keep the shader patch.
+      leafMat.onBeforeCompile = model.leaf.onBeforeCompile;
+      leafMat.customProgramCacheKey = model.leaf.customProgramCacheKey;
       leafMat.color.copy(leafTint(species, new THREE.Color(look.color)));
       leafMaterials.set(key, leafMat);
     }

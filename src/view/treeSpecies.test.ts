@@ -159,6 +159,14 @@ describe('tuned EZ-Tree options', () => {
     }
   });
 
+  it('does not write NaN when a preset has fewer branch levels than the oak table', () => {
+    const p = preset();
+    p.branch.levels = 2;
+    delete (p.branch.children as Record<number, number>)[2];
+    const o = tunedOptions(p, 'oak', 'small');
+    for (const v of Object.values(o.branch.children)) expect(Number.isNaN(v)).toBe(false);
+  });
+
   it('does not change the preset it was given', () => {
     const p = preset();
     for (const tier of TIERS) tunedOptions(p, 'oak', tier);

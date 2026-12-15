@@ -19,6 +19,19 @@ function cards(n: number): THREE.BufferGeometry {
   return g;
 }
 
+/** The indices EZ-Tree builds for one branch of `sections` rings of `segments` quads, whose vertices start at `offset`. */
+function branchIndices(offset: number, sections: number, segments: number): number[] {
+  const out: number[] = [];
+  const n = segments + 1;
+  for (let i = 0; i < sections; i++)
+    for (let j = 0; j < segments; j++) {
+      const v1 = offset + i * n + j;
+      const v2 = v1 + 1;
+      out.push(v1, v1 + n, v2, v2, v1 + n, v2 + n);
+    }
+  return out;
+}
+
 describe('crown normals', () => {
   const positions = [3, 4, 0, -3, 4, 0, 0, 4, 3, 0, 4, -3, 0, 9, 0, 0, -1, 2];
 
@@ -93,8 +106,7 @@ describe('trunk stub', () => {
     g.setAttribute('position', new THREE.Float32BufferAttribute(new Array(count * 3).fill(0), 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(new Array(count * 3).fill(0), 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(new Array(count * 2).fill(0), 2));
-    const idx = [...Array(36).keys()].map((i) => i % 12);
-    g.setIndex([...idx, 12, 13, 14, 15, 16, 17]);
+    g.setIndex([...branchIndices(0, 2, 3), ...branchIndices(12, 1, 3)]);
     const stub = trunkStub(g, 2, 3);
     expect(stub.attributes.position.count).toBe(12);
     expect(stub.index!.count).toBe(36);
@@ -106,7 +118,7 @@ describe('trunk stub height', () => {
   it('can keep only the lower sections of the trunk', () => {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(new Array(12 * 3).fill(0), 3));
-    g.setIndex([...Array(36).keys()].map((i) => i % 12));
+    g.setIndex(branchIndices(0, 2, 3));
     const stub = trunkStub(g, 2, 3, 1);
     expect(stub.attributes.position.count).toBe(8);
     expect(stub.index!.count).toBe(18);
@@ -119,12 +131,34 @@ describe('leading branches', () => {
     // A trunk of 2 sections of 3 segments (12 vertices, 36 indices), two spokes of 1 section of 3 segments (8, 18 each), then twigs.
     const count = 12 + 16 + 8;
     g.setAttribute('position', new THREE.Float32BufferAttribute(new Array(count * 3).fill(0), 3));
-    g.setIndex([...Array(36 + 36 + 18).keys()].map((i) => i % count));
+    g.setIndex([...branchIndices(0, 2, 3), ...branchIndices(12, 1, 3), ...branchIndices(20, 1, 3), ...branchIndices(28, 1, 1)]);
     const kept = leadingBranches(g, [
       [2, 3, 1],
       [1, 3, 2],
     ]);
     expect(kept.attributes.position.count).toBe(28);
     expect(kept.index!.count).toBe(72);
+  });
+});
+
+describe('slicing keeps the attribute layout', () => {
+  it('keeps the normalized flag and the index array type', () => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(new Array(12 * 3).fill(0), 3));
+    g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(12 * 3), 3, true));
+    g.setIndex(new THREE.BufferAttribute(new Uint16Array(branchIndices(0, 2, 3)), 1));
+    const stub = trunkStub(g, 2, 3);
+    expect(stub.attributes.color.normalized).toBe(true);
+    expect(stub.index!.array).toBeInstanceOf(Uint16Array);
+  });
+
+  it('returns the whole mesh if the sizes do not fit its indices, instead of cutting through a branch', () => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(new Array(12 * 3).fill(0), 3));
+    // The first six indices already reach vertex 6, past the four a one-quad branch has: the sizes do not fit this mesh.
+    g.setIndex([0, 1, 2, 2, 1, 6, 6, 7, 8, 8, 7, 9]);
+    const kept = leadingBranches(g, [[1, 1, 1]]);
+    expect(kept.attributes.position.count).toBe(12);
+    expect(kept.index!.count).toBe(12);
   });
 });

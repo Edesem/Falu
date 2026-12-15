@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import * as THREE from 'three';
-import { buildTreeLibrary, leafTint, loadTreeLibrary, modelVertices, type TreeLibrary } from './ezTreeLibrary';
+import { buildTreeLibrary, leafTint, lightFromOutside, loadTreeLibrary, modelVertices, type TreeLibrary } from './ezTreeLibrary';
 import { VARIANTS } from './treeSpecies';
 
 // The real EZ-Tree module: it is large and builds textures at load, so import it once for the whole file.
@@ -133,6 +133,34 @@ describe('the EZ-Tree variant library', () => {
     expect(m.leaf.alphaTest).toBeGreaterThan(0);
     expect(m.leaf.vertexColors).toBe(true);
     expect(m.leaf.map).toBeTruthy();
+  });
+});
+
+describe('spruce branch meshes', () => {
+  it('are cut cleanly: every kept index points at a kept vertex, and every vertex is used', () => {
+    for (const tier of ['small', 'medium', 'far'] as const)
+      for (const m of lib.spruce[tier]) {
+        const used = new Set(Array.from(m.branches.index!.array));
+        expect(Math.max(...used)).toBeLessThan(m.branches.attributes.position.count);
+        // Trunk rings that no triangle uses would be dead weight; each ring's last vertex repeats the first, so allow those.
+        expect(used.size).toBeGreaterThan(m.branches.attributes.position.count * 0.8);
+      }
+  });
+});
+
+describe('crown lighting on double-sided leaves', () => {
+  it('does not flip the normal on a back face, so a card seen from behind is lit like its front', () => {
+    const material = new THREE.MeshPhongMaterial();
+    lightFromOutside(material);
+    const shader = { fragmentShader: '#include <normal_fragment_begin>', vertexShader: '', uniforms: {} };
+    material.onBeforeCompile(shader as never, {} as never);
+    expect(shader.fragmentShader).not.toContain('normal *= faceDirection');
+    expect(shader.fragmentShader).toContain('vec3 normal');
+  });
+
+  it('is applied to every leaf material the library makes', () => {
+    expect(lib.spruce.medium[0].leaf.onBeforeCompile.toString()).toContain('faceDirection');
+    expect(lib.oak.small[0].leaf.onBeforeCompile.toString()).toContain('faceDirection');
   });
 });
 

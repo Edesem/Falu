@@ -131,12 +131,17 @@ export function leadingBranches(g: THREE.BufferGeometry, groups: ReadonlyArray<r
     verts += (sections + 1) * (segments + 1) * count;
     indices += sections * segments * 6 * count;
   }
+  const index = g.index!.array.slice(0, indices);
+  // If the sizes do not fit the mesh (a generator change, a miscounted level), a slice would cut a branch in half: keep it whole.
+  let top = 0;
+  for (let i = 0; i < index.length; i++) if (index[i] > top) top = index[i];
+  if (indices > g.index!.count || verts > g.attributes.position.count || top >= verts) return g;
   const out = new THREE.BufferGeometry();
   for (const [name, attr] of Object.entries(g.attributes)) {
     const a = attr as THREE.BufferAttribute;
-    out.setAttribute(name, new THREE.BufferAttribute(a.array.slice(0, verts * a.itemSize), a.itemSize));
+    out.setAttribute(name, new THREE.BufferAttribute(a.array.slice(0, verts * a.itemSize), a.itemSize, a.normalized));
   }
-  out.setIndex(Array.from(g.index!.array.slice(0, indices)));
+  out.setIndex(new THREE.BufferAttribute(index, 1));
   return out;
 }
 

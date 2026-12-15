@@ -223,7 +223,7 @@ export function tunedOptions<T extends TunableOptions>(preset: T, species: Speci
   Object.assign(o.branch.angle, OAK.angle);
   Object.assign(o.branch.start, OAK.start);
   o.branch.force.strength = OAK.force;
-  for (const k of [0, 1, 2]) o.branch.children[k] = Math.min(o.branch.children[k], young ? Math.max(2, Math.round(OAK.children[k] * 0.7)) : OAK.children[k]);
+  for (const k of [0, 1, 2]) o.branch.children[k] = Math.min(o.branch.children[k] ?? OAK.children[k], young ? Math.max(2, Math.round(OAK.children[k] * 0.7)) : OAK.children[k]);
   o.leaves.count = young ? Math.max(2, OAK.leaves.count - 1) : Math.min(o.leaves.count, OAK.leaves.count);
   // Fewer leaves must still cover the crown: the ones left are bigger.
   o.leaves.size *= OAK.leaves.size;

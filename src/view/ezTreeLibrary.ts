@@ -57,6 +57,21 @@ export function modelVertices(m: TreeModel): number {
 }
 
 /**
+ * Makes a double-sided leaf material light a card the same from both faces. three.js flips the normal on a back face,
+ * so a card seen from behind would be lit as if it faced into the crown; with crown-shaped normals (see `shadeCrown`)
+ * every card should be lit by where it is in the crown, not by which side the camera sees.
+ */
+export function lightFromOutside(material: THREE.MeshPhongMaterial): void {
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <normal_fragment_begin>',
+      THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', ''),
+    );
+  };
+  material.customProgramCacheKey = () => 'crown-lit-leaf';
+}
+
+/**
  * Moves a model to stand on y = 0 at unit height, and widens it by the species' crown spread (x and z only, so the
  * height stays one scale number). Branches and leaves are fitted together so they keep their relation.
  */
@@ -106,7 +121,10 @@ export function buildTreeLibrary(ez: EzModule, gameSeed: number): TreeLibrary {
         const source = tree.leavesMesh.material as THREE.MeshPhongMaterial;
         bark ??= tree.branchesMesh.material as THREE.Material;
         // Our own leaf material: EZ-Tree's carries a wind shader that expects one tree per mesh.
-        leaf ??= new THREE.MeshPhongMaterial({ map: source.map, side: THREE.DoubleSide, alphaTest: source.alphaTest, dithering: true, vertexColors: true });
+        if (!leaf) {
+          leaf = new THREE.MeshPhongMaterial({ map: source.map, side: THREE.DoubleSide, alphaTest: source.alphaTest, dithering: true, vertexColors: true });
+          lightFromOutside(leaf);
+        }
         let branches = tree.branchesMesh.geometry;
         let leaves = tree.leavesMesh.geometry;
         const kept = keptBranches(options, species);
