@@ -35,7 +35,11 @@ const berries = (g: THREE.Object3D) => g.getObjectByName('berries')?.children ??
 describe('EZ-Tree berry bushes', () => {
   it('has one modest model per Bush preset', () => {
     expect(lib).toHaveLength(3);
-    for (const m of lib) expect(m.branches.attributes.position.count + m.leaves.attributes.position.count).toBeLessThan(3000);
+    for (const m of lib) expect(m.branches.attributes.position.count + m.leaves.attributes.position.count).toBeLessThan(6000);
+  });
+
+  it('is thickly leaved: every variant has at least 400 leaf cards (4 corners each)', () => {
+    for (const m of lib) expect(m.leaves.attributes.position.count).toBeGreaterThanOrEqual(400 * 4);
   });
 
   it('draws an EZ-Tree bush instead of the toy mound once loaded, tagged with its node', () => {
