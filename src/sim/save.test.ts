@@ -97,6 +97,10 @@ describe('departures this season', () => {
 describe('v5 save fixture', () => {
   const raw = JSON.stringify(fixtureV5);
 
+  it('keeps the location label it was saved with, even an old "Between A and B" one', () => {
+    expect(deserialize(raw).location).toBe('Between Szilágyság and Kalotaszeg');
+  });
+
   it('loads with every node moved to its cell centre (+0.5) and keeps running', () => {
     const old = JSON.parse(raw);
     expect(old.version).toBe(5);
