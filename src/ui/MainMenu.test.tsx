@@ -107,13 +107,23 @@ describe('MainMenu', () => {
     fireEvent.click(screen.getByRole('button', { name: 'New Game' }));
     const advanced = screen.getByText('Advanced').closest('details') as HTMLDetailsElement;
     expect(advanced.open).toBe(false);
-    for (const group of ['Land', 'Woods', 'Lake', 'Rivers', 'Creeks', 'Map size']) {
+    for (const group of ['Land', 'Woods', 'Lake', 'Rivers', 'Creeks']) {
       expect(advanced.contains(screen.getByRole('radiogroup', { name: group }))).toBe(true);
     }
     expect(advanced.contains(screen.getByLabelText('Map seed'))).toBe(true);
-    for (const group of ['Founding family', 'Location']) {
+    for (const group of ['Founding family', 'Location', 'Map size']) {
       expect(advanced.contains(screen.getByRole('radiogroup', { name: group }))).toBe(false);
     }
+  });
+
+  it('shows the Map size choice right below the location map, outside Advanced', () => {
+    renderMenu();
+    fireEvent.click(screen.getByRole('button', { name: 'New Game' }));
+    const location = screen.getByRole('radiogroup', { name: 'Location' });
+    const size = screen.getByRole('radiogroup', { name: 'Map size' });
+    const advanced = screen.getByText('Advanced').closest('details') as HTMLDetailsElement;
+    expect(location.compareDocumentPosition(size) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(size.compareDocumentPosition(advanced) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('marks the chosen button and defaults each group to Random', () => {

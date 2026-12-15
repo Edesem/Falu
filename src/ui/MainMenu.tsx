@@ -150,6 +150,16 @@ function NewGame({ onStart, back }: { onStart: () => void; back: () => void }) {
         ]}
       />
       <LocationMap value={region} onChange={setRegion} />
+      <ChoiceGroup
+        label="Map size"
+        value={mapSize}
+        onChange={setMapSize}
+        options={[
+          { value: 'small', label: 'Small (100 × 75)' },
+          { value: 'medium', label: 'Medium (140 × 105)' },
+          { value: 'large', label: 'Large (180 × 135)' },
+        ]}
+      />
       <details className="advanced">
         <summary>Advanced</summary>
         <p className="muted">Land, woods and water left on Random follow the location.</p>
@@ -206,16 +216,6 @@ function NewGame({ onStart, back }: { onStart: () => void; back: () => void }) {
             { value: 'none', label: 'None' },
             { value: 'few', label: 'A few' },
             { value: 'many', label: 'Many' },
-          ]}
-        />
-        <ChoiceGroup
-          label="Map size"
-          value={mapSize}
-          onChange={setMapSize}
-          options={[
-            { value: 'small', label: 'Small (100 × 75)' },
-            { value: 'medium', label: 'Medium (140 × 105)' },
-            { value: 'large', label: 'Large (180 × 135)' },
           ]}
         />
         <label>
