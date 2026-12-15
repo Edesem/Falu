@@ -48,7 +48,7 @@ export const FOG_RANGE = { near: 90, far: 230 };
 export const LOOKS: Record<Season, SeasonLook> = {
   spring: {
     meadow: '#9db86d', meadowDark: '#76974f', meadowDry: '#a9b56e', forestFloor: '#465a32', clay: '#b88a57', street: '#b09878',
-    garden: '#83a058', shore: '#7d8a55', skyTop: '#5d9bd6', skyHorizon: '#d9ecf5', fog: '#bcd3e4',
+    garden: '#83a058', shore: '#7d8a55', skyTop: '#5d9bd6', skyHorizon: '#d9ecf5', fog: '#b0cde8',
     sun: '#fff3dc', sunIntensity: 2.9, hemiSky: '#cfe6ff', hemiGround: '#3a4426', hemiIntensity: 0.65,
     hills: '#7c9c55', mountains: '#7d93a6', flowers: ['#ffffff', '#f5e15a', '#c99be0', '#ffd3e6'],
     strips: ['#7d6248', '#92b060', '#7fa257', '#a7b86a'],
@@ -62,7 +62,7 @@ export const LOOKS: Record<Season, SeasonLook> = {
   },
   summer: {
     meadow: '#94a954', meadowDark: '#6f8a40', meadowDry: '#bdb469', forestFloor: '#40522d', clay: '#c19256', street: '#b89d78',
-    garden: '#8a9a50', shore: '#83864f', skyTop: '#3f88d4', skyHorizon: '#e6f0ef', fog: '#bfd4e4',
+    garden: '#8a9a50', shore: '#83864f', skyTop: '#3f88d4', skyHorizon: '#e6f0ef', fog: '#b2cfea',
     sun: '#fff0cf', sunIntensity: 3.3, hemiSky: '#d6ebff', hemiGround: '#413f24', hemiIntensity: 0.65,
     hills: '#879a4e', mountains: '#8396a8', flowers: ['#f5e15a', '#ffffff', '#e0573f', '#6d8fd9'],
     strips: ['#c9b35a', '#9aa851', '#b59a52', '#7f9a4a'],
@@ -76,7 +76,7 @@ export const LOOKS: Record<Season, SeasonLook> = {
   },
   autumn: {
     meadow: '#aeb06a', meadowDark: '#8c9050', meadowDry: '#b8a66a', forestFloor: '#634a2c', clay: '#b4834f', street: '#a89070',
-    garden: '#93904e', shore: '#7c7448', skyTop: '#7c9cc0', skyHorizon: '#f0dfc4', fog: '#cdd3d6',
+    garden: '#93904e', shore: '#7c7448', skyTop: '#7c9cc0', skyHorizon: '#f0dfc4', fog: '#c3d1de',
     sun: '#ffd9a8', sunIntensity: 2.7, hemiSky: '#e8dccb', hemiGround: '#45361f', hemiIntensity: 0.6,
     hills: '#97894a', mountains: '#8c8f9c', flowers: ['#e8b04a', '#c4602e', '#f2e2b0'],
     strips: ['#8a6a42', '#a38f4e', '#7a6a3e', '#9a8a50'],
@@ -90,7 +90,7 @@ export const LOOKS: Record<Season, SeasonLook> = {
   },
   winter: {
     meadow: '#eef3f6', meadowDark: '#d4dfe7', meadowDry: '#e4eaee', forestFloor: '#dfe6ea', clay: '#e7e2dc', street: '#b8b0a6',
-    garden: '#e6ecf0', shore: '#d9e2e8', skyTop: '#8ea9c2', skyHorizon: '#e9eef2', fog: '#e2e8ed',
+    garden: '#e6ecf0', shore: '#d9e2e8', skyTop: '#8ea9c2', skyHorizon: '#e9eef2', fog: '#dce7f0',
     sun: '#e8f0ff', sunIntensity: 2.2, hemiSky: '#e4eeff', hemiGround: '#9aa6b0', hemiIntensity: 1.1,
     hills: '#e9eef2', mountains: '#b4c2cf', flowers: [],
     strips: ['#eef2f5', '#e6ecf0'],
