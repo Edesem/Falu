@@ -14,8 +14,11 @@ permissions:
   contents: read
 
 jobs:
-  check:
+  # Lint, typecheck and build take seconds; they run beside the tests instead of after them.
+  static:
+    name: lint, typecheck, build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -35,8 +38,40 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
-      - name: Test
-        run: npm test
-
       - name: Build
-        run: npm run build
+        run: npx vite build
+
+  # The test files are split across parallel runners, each using all its cores.
+  test:
+    name: test (shard ${{ matrix.shard }}/4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Test
+        run: npx vitest run --passWithNoTests --shard=${{ matrix.shard }}/4
+
+  # One status to require for merging, whatever the jobs above are split into. Keeps the old job's name.
+  check:
+    runs-on: ubuntu-latest
+    needs: [static, test]
+    if: always()
+    steps:
+      - name: All checks passed
+        run: |
+          [ "${{ needs.static.result }}" = success ] && [ "${{ needs.test.result }}" = success ] || { echo "static: ${{ needs.static.result }}, test: ${{ needs.test.result }}"; exit 1; }
