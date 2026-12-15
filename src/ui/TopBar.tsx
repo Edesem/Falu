@@ -123,11 +123,11 @@ export function TopBar({ onNewGame }: { onNewGame?: () => void } = {}) {
                   ♫ Music
                 </button>
                 <button
-                  aria-label="Sound effects"
+                  aria-label="Sound effects and nature"
                   aria-pressed={sound.settings.sfx}
                   onClick={() => sound.change({ ...sound.settings, sfx: !sound.settings.sfx })}
                 >
-                  🔔 Sound effects
+                  🔔 Sound effects &amp; nature
                 </button>
               </>
             )}

@@ -2,11 +2,12 @@ import { AudioEngine, loadAudioSettings, saveAudioSettings } from './engine';
 
 /** Records what the engine asks Web Audio to play. Only the calls the engine uses. */
 class FakeParam {
+  static targetCalls = 0;
   value = 0;
   setValueAtTime(v: number) { this.value = v; return this; }
   linearRampToValueAtTime(v: number) { this.value = v; return this; }
   exponentialRampToValueAtTime(v: number) { this.value = v; return this; }
-  setTargetAtTime(v: number) { this.value = v; return this; }
+  setTargetAtTime(v: number) { FakeParam.targetCalls++; this.value = v; return this; }
   cancelScheduledValues() { return this; }
 }
 class FakeNode {
@@ -146,6 +147,84 @@ describe('audio engine', () => {
     engine.setSettings({ music: true, sfx: false });
     engine.pump();
     expect(ctx().started.length).toBeGreaterThan(0);
+  });
+});
+
+describe('ambient nature sounds', () => {
+  it('starts the wind and grass beds as looping noise once pumped, with effects on', () => {
+    const { engine, ctx } = setup({ music: false, sfx: true });
+    engine.unlock();
+    engine.setSeason('summer');
+    engine.setTime(0.3);
+    engine.pump();
+    expect(ctx().started.filter((s) => s.kind === 'noise').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('is silent while effects are off, and starts when they are turned on', () => {
+    const { engine, ctx } = setup({ music: false, sfx: false });
+    engine.unlock();
+    engine.setSeason('spring');
+    engine.setTime(0.1);
+    engine.pump();
+    expect(ctx().started).toHaveLength(0);
+    engine.setSettings({ music: false, sfx: true });
+    engine.pump();
+    expect(ctx().started.length).toBeGreaterThan(0);
+  });
+
+  it('chirps birds over a spring morning, but not at night', () => {
+    const { engine, ctx } = setup({ music: false, sfx: true });
+    engine.unlock();
+    engine.setSeason('spring');
+    engine.setTime(0.1);
+    engine.pump();
+    const oscillators = () => ctx().started.filter((s) => s.kind === 'osc').length;
+    for (let s = 1; s <= 30; s++) {
+      ctx().currentTime = s;
+      engine.pump();
+    }
+    expect(oscillators()).toBeGreaterThan(3);
+    const before = oscillators();
+    engine.setTime(0.95);
+    for (let s = 31; s <= 90; s++) {
+      ctx().currentTime = s;
+      engine.pump();
+    }
+    expect(oscillators()).toBe(before);
+  });
+
+  it('does not pile up gain automation while nothing changes', () => {
+    const { engine, ctx } = setup({ music: false, sfx: true });
+    engine.unlock();
+    engine.setSeason('summer');
+    engine.setTime(0.3);
+    engine.pump();
+    const before = FakeParam.targetCalls;
+    for (let i = 1; i <= 200; i++) {
+      ctx().currentTime = i * 0.2;
+      engine.setTime(0.3);
+      engine.setSeason('summer');
+      engine.pump();
+    }
+    expect(FakeParam.targetCalls).toBe(before);
+  });
+
+  it('stays quiet while the audio context is suspended', () => {
+    const { engine, ctx } = setup({ music: false, sfx: true });
+    engine.unlock();
+    ctx().state = 'suspended';
+    engine.setSeason('spring');
+    engine.setTime(0.1);
+    engine.pump();
+    expect(ctx().started).toHaveLength(0);
+  });
+
+  it('does not start beds until the player has interacted', () => {
+    const { engine, contexts } = setup();
+    engine.setSeason('spring');
+    engine.setTime(0.1);
+    engine.pump();
+    expect(contexts).toHaveLength(0);
   });
 });
 

@@ -15,11 +15,12 @@ afterEach(cleanup);
 
 /** Stands in for the Web Audio engine and records what the game asked it to do. */
 function recorder(settings: AudioSettings = { music: true, sfx: true }) {
-  const log = { played: [] as SoundEvent[], seasons: [] as string[], unlocks: 0, saved: [] as AudioSettings[] };
+  const log = { played: [] as SoundEvent[], seasons: [] as string[], times: [] as number[], unlocks: 0, saved: [] as AudioSettings[] };
   const audio: GameAudio = {
     get current() { return { ...settings }; },
     play: (e) => void log.played.push(e),
     setSeason: (s) => void log.seasons.push(s),
+    setTime: (t) => void log.times.push(t),
     unlock: () => void log.unlocks++,
     pump: () => {},
     setSettings: (s) => { settings = { ...s }; log.saved.push(s); },
@@ -90,6 +91,16 @@ describe('game sounds', () => {
     expect(log.seasons.at(-1)).toBe('summer');
   });
 
+  it('tells the engine the time of day for the birdsong', () => {
+    const { audio, log } = recorder();
+    const store = renderWith(<SoundsProbe />, audio);
+    expect(log.times.at(-1)).toBe(store.dayFraction);
+    act(() => {
+      store.setDayFraction(0.9);
+    });
+    expect(log.times.at(-1)).toBeCloseTo(0.9, 1);
+  });
+
   it('wakes the audio on the player’s first click or key press', () => {
     const { audio, log } = recorder();
     renderWith(<SoundsProbe />, audio);
@@ -107,7 +118,7 @@ describe('audio switches in the top bar menu', () => {
     renderWith(<TopBar />, audio);
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     const music = screen.getByRole('button', { name: 'Music' });
-    const sfx = screen.getByRole('button', { name: 'Sound effects' });
+    const sfx = screen.getByRole('button', { name: 'Sound effects and nature' });
     expect(music.getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(music);
     expect(music.getAttribute('aria-pressed')).toBe('false');

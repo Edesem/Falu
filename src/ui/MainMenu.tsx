@@ -256,8 +256,8 @@ function Settings({ back }: { back: () => void }) {
           <button aria-label="Music" aria-pressed={sound.settings.music} onClick={() => sound.change({ ...sound.settings, music: !sound.settings.music })}>
             ♫ Music
           </button>
-          <button aria-label="Sound effects" aria-pressed={sound.settings.sfx} onClick={() => sound.change({ ...sound.settings, sfx: !sound.settings.sfx })}>
-            🔔 Sound effects
+          <button aria-label="Sound effects and nature" aria-pressed={sound.settings.sfx} onClick={() => sound.change({ ...sound.settings, sfx: !sound.settings.sfx })}>
+            🔔 Sound effects &amp; nature
           </button>
         </>
       )}
