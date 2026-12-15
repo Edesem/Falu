@@ -1,11 +1,16 @@
 // @vitest-environment jsdom
+import { generateMap } from '../sim/map';
+import { treeSpeciesAt } from './treeSpecies';
 import balance from '../sim/balance.json';
 import * as THREE from 'three';
 import { buildTreeLibrary } from './ezTreeLibrary';
 import { leafMaterialsMade, plantedKey, plantedModel, plantedSpecies, setPlantedTreeLibrary } from './plantedTrees';
 
 const YEAR = 4 * balance.daysPerSeason;
-const planted = (id: number, amount = 1) => ({ id, kind: 'tree' as const, x: 1, y: 1, amount, plantedOn: 10 });
+const map = generateMap(5);
+// The village ground is low, so it grows oak; the outer hills are high, so they grow spruce.
+const planted = (id: number, amount = 1, x = 1, y = 1) => ({ id, kind: 'tree' as const, x, y, amount, plantedOn: 10 });
+const onHill = (id: number, amount = 1) => planted(id, amount, -30, -30);
 const heightOf = (g: THREE.Object3D) => new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3()).y;
 const meshes = (g: THREE.Object3D) => {
   const out: THREE.Mesh[] = [];
@@ -24,19 +29,28 @@ describe('planted trees once EZ-Tree has loaded', () => {
   it('are small EZ-Tree pines and oaks instead of cones', () => {
     const species = new Set<string>();
     for (let id = 1; id <= 12; id++) {
-      const g = plantedModel(10 + 3 * YEAR, planted(id));
+      const n = id % 2 ? planted(id) : onHill(id);
+      const g = plantedModel(10 + 3 * YEAR, n, map);
       expect(meshes(g).some((m) => m.geometry instanceof THREE.ConeGeometry)).toBe(false);
       expect(meshes(g).length).toBeGreaterThanOrEqual(2);
-      species.add(plantedSpecies(id));
+      species.add(plantedSpecies(map, n));
     }
     expect(species).toEqual(new Set(['pine', 'oak']));
   });
 
+  it('follow the elevation rule, not the node id', () => {
+    for (let id = 1; id <= 12; id++) {
+      expect(plantedSpecies(map, planted(id))).toBe('oak');
+      expect(plantedSpecies(map, onHill(id))).toBe('pine');
+    }
+    expect(treeSpeciesAt(map, -30, -30)).toBe('pine');
+  });
+
   it('grow with their age', () => {
     const n = planted(2);
-    const small = heightOf(plantedModel(10, n));
-    const mid = heightOf(plantedModel(10 + (balance.nodes.plant.cuttableYears * YEAR) / 2, n));
-    const grown = heightOf(plantedModel(10 + balance.nodes.plant.cuttableYears * YEAR, planted(2, balance.nodes.tree.amount)));
+    const small = heightOf(plantedModel(10, n, map));
+    const mid = heightOf(plantedModel(10 + (balance.nodes.plant.cuttableYears * YEAR) / 2, n, map));
+    const grown = heightOf(plantedModel(10 + balance.nodes.plant.cuttableYears * YEAR, planted(2, balance.nodes.tree.amount), map));
     expect(small).toBeLessThan(mid);
     expect(mid).toBeLessThan(grown);
   });
@@ -44,23 +58,23 @@ describe('planted trees once EZ-Tree has loaded', () => {
   it('follow the season: oaks are bare in winter, pines are not', () => {
     const summer = 10 + 3 * YEAR + YEAR / 4;
     const winter = 10 + 3 * YEAR + (YEAR * 3) / 4;
-    const oak = [...Array(40).keys()].map((i) => planted(i + 1)).find((n) => plantedSpecies(n.id) === 'oak')!;
-    const pine = [...Array(40).keys()].map((i) => planted(i + 1)).find((n) => plantedSpecies(n.id) === 'pine')!;
-    const leafy = (day: number, n: ReturnType<typeof planted>) => meshes(plantedModel(day, n)).filter((m) => m.visible).length;
+    const oak = planted(1);
+    const pine = onHill(2);
+    const leafy = (day: number, n: ReturnType<typeof planted>) => meshes(plantedModel(day, n, map)).filter((m) => m.visible).length;
     expect(leafy(winter, oak)).toBeLessThan(leafy(summer, oak));
     expect(leafy(winter, pine)).toBe(leafy(summer, pine));
     expect(plantedKey(summer, oak)).not.toBe(plantedKey(winter, oak));
   });
 
   it('draws a cut one as a stump with no crown', () => {
-    const g = plantedModel(10 + 3 * YEAR, planted(1, 0));
+    const g = plantedModel(10 + 3 * YEAR, planted(1, 0), map);
     expect(meshes(g).every((m) => m.geometry.type === 'CylinderGeometry')).toBe(true);
   });
 
   it('frees the leaf materials it made when the library is dropped', () => {
     const lib = buildTreeLibrary(ezModule, 3);
     setPlantedTreeLibrary(lib);
-    plantedModel(10 + 3 * YEAR, planted(1));
+    plantedModel(10 + 3 * YEAR, planted(1), map);
     const made = leafMaterialsMade();
     expect(made.length).toBeGreaterThan(0);
     const spies = made.map((m) => vi.spyOn(m, 'dispose'));
@@ -81,7 +95,7 @@ describe('planted-tree leaf materials', () => {
   it('keeps the tinted leaf materials when the same library is set again', () => {
     const lib = buildTreeLibrary(ezModule, 3);
     setPlantedTreeLibrary(lib);
-    plantedModel(10 + 3 * YEAR, planted(1));
+    plantedModel(10 + 3 * YEAR, planted(1), map);
     const made = leafMaterialsMade();
     expect(made.length).toBeGreaterThan(0);
     let disposed = 0;

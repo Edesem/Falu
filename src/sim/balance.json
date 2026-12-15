@@ -255,6 +255,7 @@
       "rimNoise": 0.3,
       "rimWidth": 1
     },
+    "treeLine": { "height": 1.5, "wobble": 0.5, "scale": 0.035 },
     "terrain": {
       "rise": [
         0.6,

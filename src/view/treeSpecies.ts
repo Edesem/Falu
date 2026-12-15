@@ -1,4 +1,8 @@
+import balance from '../sim/balance.json';
 import type { Season } from '../sim/calendar';
+import type { GameMap } from '../sim/map';
+import { createPerlin, fractalNoise } from '../sim/perlin';
+import { naturalHeight } from '../sim/terrain';
 import type { TreeStage } from '../sim/nodes';
 import { createRng } from '../sim/rng';
 import { FOLIAGE } from './looks';
@@ -18,6 +22,23 @@ export const TREE_TIERS = ['small', 'medium', 'far'] as const;
 
 /** Variants generated per species and tier, so a forest does not repeat one tree. */
 export const VARIANTS = 3;
+
+const LINE = balance.map.treeLine;
+// Only the current map's noise is kept, so starting many games does not pile up tables.
+let lineNoise: { seed: number; noise: ReturnType<typeof createPerlin> } | null = null;
+
+/**
+ * The species that grows at a world point: oaks on low ground, spruce above the tree line, never mixed.
+ * The line is a height (`balance.map.treeLine`) shifted by low-frequency noise from the map seed, so it is a ragged
+ * edge between whole stands, not a scatter. Decided by the land alone (building pads do not move it), so every
+ * wild tree, hill wood and planted tree agrees, and a save needs nothing stored.
+ */
+export function treeSpeciesAt(map: GameMap, x: number, z: number): Species {
+  const seed = map.seed ?? 0;
+  if (lineNoise?.seed !== seed) lineNoise = { seed, noise: createPerlin(seed ^ 0x7ee11e) };
+  const line = LINE.height + fractalNoise(lineNoise.noise, x * LINE.scale, z * LINE.scale, 2) * LINE.wobble;
+  return naturalHeight(map, x, z) > line ? 'pine' : 'oak';
+}
 
 export function speciesOf(conifer: boolean): Species {
   return conifer ? 'pine' : 'oak';
