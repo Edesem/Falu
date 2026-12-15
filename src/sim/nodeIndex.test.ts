@@ -1,5 +1,6 @@
 import { createRng } from './rng';
 import type { GameNode } from './nodes';
+import { anyTreeWithin } from './nodeIndex';
 import { treesNear } from './world';
 
 const KINDS = ['tree', 'tree', 'tree', 'stone', 'bush', 'outcrop'] as const;
@@ -113,5 +114,34 @@ describe('the tree index relies on arrays being replaced, not edited in place', 
       });
     }
     expect(offenders).toEqual([]);
+  });
+});
+
+describe('anyTreeWithin', () => {
+  it('says whether a linear scan finds a tree in reach, with and without a filter, on random states', () => {
+    const even = (n: GameNode) => n.id % 2 === 0;
+    for (let seed = 1; seed <= 6; seed++) {
+      const nodes = randomNodes(seed, 600, 100, 75);
+      const rng = createRng(seed * 31);
+      for (let q = 0; q < 400; q++) {
+        const x = rng() * 110 - 5;
+        const y = rng() * 85 - 5;
+        const r = [0, 0.3, 0.8, 1.5, 2.5, 6][Math.floor(rng() * 6)];
+        expect(anyTreeWithin(nodes, x, y, r)).toBe(scan(nodes, x, y, r).length > 0);
+        expect(anyTreeWithin(nodes, x, y, r, even)).toBe(scan(nodes, x, y, r).some(even));
+      }
+    }
+  });
+
+  it('counts a tree exactly at the radius as in reach', () => {
+    const nodes: GameNode[] = [{ id: 1, kind: 'tree', x: 3, y: 4, amount: 10 }];
+    expect(anyTreeWithin(nodes, 0, 0, 5)).toBe(true);
+    expect(anyTreeWithin(nodes, 0, 0, 4.999)).toBe(false);
+  });
+
+  it('works on bucket cells with negative coordinates', () => {
+    const nodes: GameNode[] = [{ id: 1, kind: 'tree', x: -7.2, y: -9.1, amount: 10 }];
+    expect(anyTreeWithin(nodes, -7, -9, 0.5)).toBe(true);
+    expect(treesNear({ nodes }, -7, -9, 0.5)).toEqual(nodes);
   });
 });

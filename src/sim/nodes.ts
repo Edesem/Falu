@@ -8,6 +8,7 @@ import { createPerlin, fractalNoise } from './perlin';
 import { createRng } from './rng';
 import { distanceToPaths } from './paths';
 import { isExplored } from './fog';
+import { anyTreeWithin } from './nodeIndex';
 import { isOpenGround, treesNear } from './world';
 import { forestCells, inClearing } from './terrain';
 import type { GameState, Resource } from './state';
@@ -106,7 +107,15 @@ export function generateNodes(
       for (let i = cx - 1; i <= cx + 1; i++) if (treeCells.get(`${i},${j}`)?.some((o) => Math.hypot(o.x - x, o.y - y) < N.tree.spacing)) return true;
     return false;
   };
-  const free = (tx: number, ty: number) => !taken.has(ty * map.width + tx) && openCell(map, nodes, tx, ty);
+  // Whether each lattice cell is open meadow, worked out once: only trees close the ground there, and every tree is laid out before
+  // the first question, so the answer cannot change while the stones and bushes are scattered (0: not yet asked, 1: open, 2: closed).
+  const open = new Uint8Array(map.width * map.height);
+  const free = (tx: number, ty: number) => {
+    const i = ty * map.width + tx;
+    if (taken.has(i)) return false;
+    if (!open[i]) open[i] = openCell(map, nodes, tx, ty) ? 1 : 2;
+    return open[i] === 1;
+  };
 
   // Trees: one jittered sample per forest cell, so the stock per forest unit square is steady.
   // A tree that would stand in a plot, a building or a path is left out (the jitter is still drawn, so the rest do not move).
@@ -133,7 +142,7 @@ export function generateNodes(
   for (const [x, y] of stoneSpots) add('stone', x, y, rng() < N.stone.boulderChance ? N.stone.boulder : N.stone.small);
 
   // Berry bushes grow in thickets, mostly where the meadow meets the forest.
-  const nearForest = (x: number, y: number) => treesNear({ nodes }, x, y, N.bush.forestReach).length > 0;
+  const nearForest = (x: number, y: number) => anyTreeWithin(nodes, x, y, N.bush.forestReach);
   // A thicket of `bush.count` bushes always grows within `homeRadius` of home, so the lean first year does not come down to luck
   // however big the map is; `bush.wildCount` more are scattered over the rest of it.
   const thicket = createPerlin(seed ^ 0xb005);

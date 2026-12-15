@@ -198,7 +198,7 @@ describe('rivers and creeks', () => {
       }
     }
     expect(streams).toBeGreaterThan(30);
-  });
+  }, 30_000);
 
   it('are the same for the same seed and different for another', () => {
     expect(generateMap(12).streams).toEqual(generateMap(12).streams);

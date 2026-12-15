@@ -1,4 +1,5 @@
-import { bankPoint, distanceToRegion, inRegion, isOpenGround, obstaclesOverlapping, treesNear } from './world';
+import { bankPoint, distanceToRegion, inRegion, nearRegion, isOpenGround, obstaclesOverlapping, treesNear } from './world';
+import { createInitialState } from './state';
 import { addBuilding, markPlot } from './building';
 import { applyCommand } from './commands';
 import { bareWorld } from './testing/testPose';
@@ -82,5 +83,22 @@ describe('ground queries', () => {
     expect(obstaclesOverlapping(s, { x: 15, y: 25, rot: 0, w: 1, h: 1 }).map((o) => o.kind)).toEqual(['building']);
     expect(obstaclesOverlapping(s, { x: s.plots[0].x, y: s.plots[0].y, rot: 0, w: 1, h: 1 }).map((o) => o.kind)).toEqual(['plot']);
     expect(obstaclesOverlapping(s, { x: 5, y: 12, rot: 0, w: 1, h: 1 })).toEqual([]);
+  });
+});
+
+describe('nearRegion', () => {
+  it('agrees with distanceToRegion <= r everywhere on generated maps, for ponds and clay', () => {
+    for (const seed of [1, 4, 9]) {
+      const { map } = createInitialState(seed);
+      for (let y = -2; y < map.height + 2; y += 0.7)
+        for (let x = -2; x < map.width + 2; x += 0.7)
+          for (const kind of ['pond', 'clay'] as const)
+            for (const r of [0, 0.5, 2.5])
+              if (nearRegion(map, kind, x, y, r) !== distanceToRegion(map, kind, x, y) <= r) throw new Error(`${kind} r=${r} at ${x},${y} (seed ${seed})`);
+    }
+  });
+
+  it('is false when the map has no region of the kind', () => {
+    expect(nearRegion({ regions: [] }, 'pond', 1, 1, 100)).toBe(false);
   });
 });

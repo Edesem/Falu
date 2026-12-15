@@ -1,5 +1,5 @@
 import balance from './balance.json';
-import type { Building, BuildingKind } from './map';
+import type { Building, BuildingKind, Region, Stream } from './map';
 import { calendarOf } from './calendar';
 import { attendsFono, fonoOpen } from './fonoAttendance';
 import { JOB_SPECS } from './jobs';
@@ -31,6 +31,25 @@ export const homeOf = (s: GameState, v: Villager): Point => homePoint(s, v);
 function pondEdge(s: GameState, i: number): Point {
   const pond = s.map.regions.find((r) => r.kind === 'pond');
   const here = villageCentre(s);
+  // The spot depends only on the water and where the village stands, which seldom change, but it is asked for every villager at
+  // every moment of the day the fog is lifted along: kept per lake and stream list, by village centre, water count and fisher.
+  // Like the other water caches (region boxes, edge grids), this relies on regions and streams being replaced, never edited in place.
+  let byStreams = bankSpots.get(pond ?? NO_POND);
+  if (!byStreams) bankSpots.set(pond ?? NO_POND, (byStreams = new WeakMap()));
+  const streamList = s.map.streams ?? NO_STREAMS;
+  let spots = byStreams.get(streamList);
+  if (!spots) byStreams.set(streamList, (spots = new Map()));
+  const key = `${here[0]},${here[1]},${s.map.regions.length},${i}`;
+  let spot = spots.get(key);
+  if (!spot) spots.set(key, (spot = findPondEdge(s, pond, here, i)));
+  return [spot[0], spot[1]];
+}
+
+const NO_POND = {};
+const NO_STREAMS: Stream[] = [];
+const bankSpots = new WeakMap<object, WeakMap<readonly Stream[], Map<string, Point>>>();
+
+function findPondEdge(s: GameState, pond: Region | undefined, here: [number, number], i: number): Point {
   type Source = { dist: number; at: (n: number) => Point };
   const sources: Source[] = [];
   if (pond) {

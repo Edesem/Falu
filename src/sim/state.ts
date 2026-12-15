@@ -4,7 +4,7 @@ import { addBuilding, addPlot, markPlot, plotHousePose } from './building';
 import { drawPath } from './paths';
 import { sexOf } from './names';
 import { generateNodes, type GameNode, type NodeKind } from './nodes';
-import { PAIR_LABELS, REGIONS, mapDimensionsFor, pairPlacement, terrainStyleFor, type NewGameOptions } from './newGame';
+import { REGIONS, mapDimensionsFor, regionIndexFor, terrainStyleFor, type NewGameOptions } from './newGame';
 import { generateMap, type Building, type BuildingKind, type GameMap, type Plot } from './map';
 import { unlockPresent, type Unlockable } from './unlocks';
 import { emptyExplored, revealVillage } from './fog';
@@ -171,7 +171,7 @@ export interface Villager {
 
 export interface GameState {
   villageName: string;
-  /** A generated spot blending two neighbouring regions; never a real village. */
+  /** One of the regions the village can lie in; never a real village. */
   location: string;
   day: number;
   /** How far through today (0..1) the villagers' work has been played out. Live gathering runs up to here; a new day starts it at 0. */
@@ -237,14 +237,26 @@ export function ageGroupOf(v: { age: number }): AgeGroup {
   return 'adult';
 }
 
-/** Where the village lies: the picked region, or from the game's seed a spot "Between X and Y". */
+/** Where the village lies, from the game's seed: one of the regions. */
 export function villageLocation(seed: number, region?: number): string {
-  return region !== undefined && REGIONS[region] ? REGIONS[region] : PAIR_LABELS[pairPlacement(seed).index];
+  return REGIONS[regionIndexFor(seed, region)];
+}
+
+/** How many freshly generated games are kept, by their arguments. A new game is a pure function of them. */
+const NEW_GAME_CACHE_SIZE = 8;
+const newGameCache = new Map<string, GameState>();
+
+/** Forgets the cached new games, so the next `createInitialState` generates its world afresh. */
+export function clearNewGameCache(): void {
+  newGameCache.clear();
 }
 
 /**
  * A new game: the bare start of one family of three in one house, whose culture comes from the seed.
  * `'village'` is the old four-family village with fields and a woodcutter's hut, kept for tests.
+ *
+ * Generating the world takes a few hundred milliseconds, and the same arguments always give the same game, so the last few are
+ * kept and each call returns its own deep copy: callers change the state in place, and the kept original stays pristine.
  */
 export function createInitialState(
   seed = 1,
@@ -252,6 +264,20 @@ export function createInitialState(
   kind: 'bare' | 'village' = 'bare',
   options: NewGameOptions = {},
 ): GameState {
+  const key = JSON.stringify([seed, villageName, kind, options]);
+  let original = newGameCache.get(key);
+  if (original) {
+    // Most recently used last, so the oldest is the one dropped.
+    newGameCache.delete(key);
+  } else {
+    original = generateInitialState(seed, villageName, kind, options);
+    if (newGameCache.size >= NEW_GAME_CACHE_SIZE) newGameCache.delete(newGameCache.keys().next().value!);
+  }
+  newGameCache.set(key, original);
+  return structuredClone(original);
+}
+
+function generateInitialState(seed: number, villageName: string, kind: 'bare' | 'village', options: NewGameOptions): GameState {
   const setup = kind === 'village' ? start.village : start;
   // A new game plans its village from the seed; the test village keeps its old fixed layout.
   const size = mapDimensionsFor(options);

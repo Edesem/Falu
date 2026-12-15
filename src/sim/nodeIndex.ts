@@ -25,7 +25,7 @@ interface Grid {
   seen: number;
   /** The last node looked at, to notice an array edited in place. */
   last?: GameNode;
-  buckets: Map<string, Entry[]>;
+  buckets: Map<number, Entry[]>;
   /** Cell range holding any tree, so a huge radius never loops over empty space. */
   minX: number;
   maxX: number;
@@ -36,8 +36,11 @@ interface Grid {
 const grids = new WeakMap<readonly GameNode[], Grid>();
 
 const cellOf = (v: number) => Math.floor(v / BUCKET_SIZE);
-/** Collision-free for any pair of whole cells, negatives included. */
-const keyOf = (cx: number, cy: number) => `${cx},${cy}`;
+/**
+ * A number for a pair of whole cells, collision-free for cells within ±2^20 of the origin (negatives included), far beyond any map:
+ * a number key spares the hot queries building a string per bucket visited.
+ */
+const keyOf = (cx: number, cy: number) => (cx + 0x100000) * 0x200000 + (cy + 0x100000);
 
 function gridFor(nodes: readonly GameNode[]): Grid {
   let grid = grids.get(nodes);
@@ -73,4 +76,18 @@ export function treesWithin(nodes: readonly GameNode[], x: number, y: number, r:
     for (let cx = Math.max(cellOf(x - r), minX); cx <= Math.min(cellOf(x + r), maxX); cx++)
       for (const e of buckets.get(keyOf(cx, cy)) ?? []) if (Math.hypot(e.node.x - x, e.node.y - y) <= r && (!keep || keep(e.node))) found.push(e);
   return found.sort((a, b) => a.at - b.at).map((e) => e.node);
+}
+
+/**
+ * Whether any tree node (stumps included) that `keep` accepts stands within `r` of a point: `treesWithin(...).length > 0`, but it
+ * stops at the first one and builds no list. Ground queries ask it of every cell of the map.
+ */
+export function anyTreeWithin(nodes: readonly GameNode[], x: number, y: number, r: number, keep?: (n: GameNode) => boolean): boolean {
+  const { buckets, minX, maxX, minY, maxY } = gridFor(nodes);
+  for (let cy = Math.max(cellOf(y - r), minY); cy <= Math.min(cellOf(y + r), maxY); cy++)
+    for (let cx = Math.max(cellOf(x - r), minX); cx <= Math.min(cellOf(x + r), maxX); cx++) {
+      const bucket = buckets.get(keyOf(cx, cy));
+      if (bucket) for (const e of bucket) if (Math.hypot(e.node.x - x, e.node.y - y) <= r && (!keep || keep(e.node))) return true;
+    }
+  return false;
 }

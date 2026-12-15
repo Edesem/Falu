@@ -3,21 +3,34 @@ import { distanceToPolygon, obbOverlap, pointInObb, pointInPolygon, type Obb } f
 import { streamDistance } from './streams';
 import type { Building, GameMap, Plot, Region, Stream } from './map';
 import type { GameNode } from './nodes';
-import { treesWithin } from './nodeIndex';
+import { anyTreeWithin, treesWithin } from './nodeIndex';
 import { distanceToPath } from './paths';
 
 /** Questions about the continuous world, answered from the map's polygons. */
 
 /** Whether a world point lies inside a region of the given kind. */
 export function inRegion(map: Pick<GameMap, 'regions'>, kind: Region['kind'], x: number, y: number): boolean {
-  return map.regions.some((r) => r.kind === kind && pointInPolygon([x, y], r.points));
+  // A point on the edge counts as inside, within `pointInPolygon`'s tiny tolerance, hence the hair of slack on the box.
+  return map.regions.some((r) => r.kind === kind && !polygonFar(r, x, y, EDGE_SLACK) && pointInPolygon([x, y], r.points));
 }
+
+/** Slack on a region's box for inside tests, well above `pointInPolygon`'s on-edge tolerance. */
+const EDGE_SLACK = 1e-6;
 
 /** Signed distance from a point to the nearest region of the kind: negative inside, positive outside, Infinity if there is none. */
 export function distanceToRegion(map: Pick<GameMap, 'regions'>, kind: Region['kind'], x: number, y: number): number {
   let best = Infinity;
   for (const r of map.regions) if (r.kind === kind) best = Math.min(best, distanceToPolygon([x, y], r.points));
   return best;
+}
+
+/**
+ * Whether a point is within `r` of a region of the kind (inside counts): `distanceToRegion(...) <= r`, but regions whose box is
+ * further than `r` away are skipped without measuring. World generation asks it of every cell of the map.
+ */
+export function nearRegion(map: Pick<GameMap, 'regions'>, kind: Region['kind'], x: number, y: number, r: number): boolean {
+  for (const reg of map.regions) if (reg.kind === kind && !polygonFar(reg, x, y, Math.max(r, EDGE_SLACK)) && distanceToPolygon([x, y], reg.points) <= r) return true;
+  return false;
 }
 
 /**
@@ -147,5 +160,5 @@ export function isOpenGround(world: World, x: number, y: number, treeCounts?: (n
   if (inWater(map, x, y) || inRegion(map, 'clay', x, y)) return false;
   if (world.plots.some((p) => pointInObb([x, y], p)) || world.buildings.some((b) => pointInObb([x, y], b))) return false;
   if (map.paths.some((p) => distanceToPath(p, x, y, p.width / 2) <= p.width / 2)) return false;
-  return treesNear(world, x, y, TREE_CLEARANCE, treeCounts).length === 0;
+  return !anyTreeWithin(world.nodes, x, y, TREE_CLEARANCE, treeCounts);
 }
