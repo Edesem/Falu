@@ -6,7 +6,7 @@ import { useUi } from './uiState';
 import { useGame } from './useGame';
 
 /** The parts of the audio engine the interface uses. */
-export type GameAudio = Pick<AudioEngine, 'current' | 'play' | 'setSeason' | 'unlock' | 'pump' | 'setSettings'>;
+export type GameAudio = Pick<AudioEngine, 'current' | 'play' | 'setSeason' | 'setTime' | 'unlock' | 'pump' | 'setSettings'>;
 
 interface AudioState {
   audio: GameAudio;
@@ -54,8 +54,10 @@ export function useGameSounds(): void {
       gameId = store.gameId;
       snapshot = next;
       audio.setSeason(calendarOf(store.state.day).season);
+      audio.setTime(store.dayFraction);
     };
     audio.setSeason(calendarOf(store.state.day).season);
+    audio.setTime(store.dayFraction);
     const unsubscribe = store.subscribe(follow);
     // Browsers only allow sound after the player has done something.
     const unlock = () => audio.unlock();

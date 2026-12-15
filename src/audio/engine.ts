@@ -1,6 +1,7 @@
 import type { Season } from '../sim/calendar';
 import type { KeyValueStorage } from '../sim/store';
 import type { SoundEvent } from './events';
+import { ambienceLevels, nextChirpDelay } from './ambience';
 import { composeTune, MODES, midiToHz, SEASON_MUSIC, type Tune } from './music';
 
 export interface AudioSettings {
@@ -29,6 +30,9 @@ export function saveAudioSettings(settings: AudioSettings, storage: KeyValueStor
 
 const MUSIC_VOLUME = 0.22;
 const SFX_VOLUME = 0.5;
+const AMBIENT_VOLUME = 0.35;
+/** Seconds of noise in the looping wind and grass beds. */
+const BED_SECONDS = 6;
 /**
  * How far ahead of the clock music is scheduled, in seconds. Longer than the
  * once-a-second timer browsers allow background tabs, so music keeps time there.
@@ -54,6 +58,13 @@ export class AudioEngine {
   private musicBus: GainNode | null = null;
   private sfxBus: GainNode | null = null;
   private noise: AudioBuffer | null = null;
+  private bedNoise: AudioBuffer | null = null;
+  private ambientBus: GainNode | null = null;
+  private windGain: GainNode | null = null;
+  private grassGain: GainNode | null = null;
+  private bedsStarted = false;
+  private nextChirp = 0;
+  private dayFraction = 0.3;
   private season: Season | null = null;
   private queue: Scheduled[] = [];
   private tuneSeed = 1;
@@ -87,6 +98,13 @@ export class AudioEngine {
       this.sfxBus = ctx.createGain();
       this.sfxBus.gain.value = SFX_VOLUME;
       this.sfxBus.connect(master);
+      this.ambientBus = ctx.createGain();
+      this.ambientBus.gain.value = AMBIENT_VOLUME;
+      this.ambientBus.connect(master);
+      const bedLength = Math.floor(ctx.sampleRate * BED_SECONDS);
+      this.bedNoise = ctx.createBuffer(1, bedLength, ctx.sampleRate);
+      const bed = this.bedNoise.getChannelData(0);
+      for (let i = 0; i < bedLength; i++) bed[i] = Math.random() * 2 - 1;
       const length = Math.floor(ctx.sampleRate * 0.5);
       this.noise = ctx.createBuffer(1, length, ctx.sampleRate);
       const data = this.noise.getChannelData(0);
@@ -103,14 +121,116 @@ export class AudioEngine {
     this.musicBus.gain.cancelScheduledValues(now);
     this.musicBus.gain.setTargetAtTime(settings.music ? MUSIC_VOLUME : 0, now, 0.15);
     if (settings.music !== musicWasOn) this.queue = [];
+    this.applyAmbience();
   }
 
   setSeason(season: Season): void {
     this.season = season;
+    this.applyAmbience();
+  }
+
+  /** The time of day (0..1), which shapes the birdsong. */
+  setTime(dayFraction: number): void {
+    this.dayFraction = dayFraction;
+    this.applyAmbience();
+  }
+
+  /** Eases the wind and grass beds to the level the season and hour call for. */
+  private applyAmbience(): void {
+    if (!this.ctx || !this.windGain || !this.grassGain || !this.season) return;
+    const levels = ambienceLevels(this.season, this.dayFraction);
+    const on = this.settings.sfx;
+    const now = this.ctx.currentTime;
+    this.windGain.gain.setTargetAtTime(on ? levels.wind * 0.5 : 0, now, 2);
+    this.grassGain.gain.setTargetAtTime(on ? levels.grass * 0.16 : 0, now, 2);
+  }
+
+  /** Starts the looping beds the first time they are wanted (effects on, season known). */
+  private startBeds(): void {
+    const ctx = this.ctx!;
+    const loop = (): AudioBufferSourceNode => {
+      const src = ctx.createBufferSource();
+      src.buffer = this.bedNoise;
+      src.loop = true;
+      return src;
+    };
+    // Wind: low rumble of noise, with a slow swell like gusts.
+    const wind = loop();
+    const windFilter = ctx.createBiquadFilter();
+    windFilter.type = 'lowpass';
+    windFilter.frequency.setValueAtTime(420, ctx.currentTime);
+    this.windGain = ctx.createGain();
+    this.windGain.gain.value = 0;
+    const gust = ctx.createOscillator();
+    gust.frequency.setValueAtTime(0.11, ctx.currentTime);
+    const gustDepth = ctx.createGain();
+    gustDepth.gain.setValueAtTime(220, ctx.currentTime);
+    gust.connect(gustDepth).connect(windFilter.frequency);
+    wind.connect(windFilter).connect(this.windGain).connect(this.ambientBus!);
+    // Grass and leaves: airy high hiss that sways in and out.
+    const grass = loop();
+    const grassFilter = ctx.createBiquadFilter();
+    grassFilter.type = 'bandpass';
+    grassFilter.frequency.setValueAtTime(3200, ctx.currentTime);
+    grassFilter.Q.setValueAtTime(0.6, ctx.currentTime);
+    this.grassGain = ctx.createGain();
+    this.grassGain.gain.value = 0;
+    const sway = ctx.createOscillator();
+    sway.frequency.setValueAtTime(0.27, ctx.currentTime);
+    const swayDepth = ctx.createGain();
+    swayDepth.gain.setValueAtTime(900, ctx.currentTime);
+    sway.connect(swayDepth).connect(grassFilter.frequency);
+    grass.connect(grassFilter).connect(this.grassGain).connect(this.ambientBus!);
+    // Start at different points in the loop so the two never line up.
+    wind.start(ctx.currentTime, 0);
+    grass.start(ctx.currentTime, BED_SECONDS / 2);
+    gust.start(ctx.currentTime);
+    sway.start(ctx.currentTime);
+    this.bedsStarted = true;
+  }
+
+  /** Beds, plus a scattering of bird chirps. Called from `pump`. */
+  private pumpAmbience(): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.settings.sfx || !this.season) return;
+    if (!this.bedsStarted) this.startBeds();
+    this.applyAmbience();
+    const { birds } = ambienceLevels(this.season, this.dayFraction);
+    if (ctx.currentTime < this.nextChirp) return;
+    if (birds <= 0) {
+      this.nextChirp = ctx.currentTime + 2;
+      return;
+    }
+    this.chirp(ctx.currentTime + 0.02, birds);
+    this.nextChirp = ctx.currentTime + nextChirpDelay(birds, Math.random());
+  }
+
+  /** A little run of two to five quick high notes, each sliding up or down. */
+  private chirp(at: number, level: number): void {
+    const ctx = this.ctx!;
+    const base = 2200 + Math.random() * 2200;
+    const notes = 2 + Math.floor(Math.random() * 4);
+    const step = Math.random() < 0.5 ? 0.9 : 1.1;
+    for (let i = 0; i < notes; i++) {
+      const t = at + i * 0.09;
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      const from = base * step ** i;
+      osc.frequency.setValueAtTime(from, t);
+      osc.frequency.exponentialRampToValueAtTime(from * (Math.random() < 0.5 ? 1.25 : 0.8), t + 0.07);
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.0001, t);
+      env.gain.linearRampToValueAtTime(0.18 * level, t + 0.01);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + 0.08);
+      osc.connect(env).connect(this.ambientBus!);
+      osc.start(t);
+      osc.stop(t + 0.1);
+    }
   }
 
   /** Schedules music a little ahead of the clock; call a few times a second. */
   pump(): void {
+    this.pumpAmbience();
     const ctx = this.ctx;
     if (!ctx || !this.settings.music || !this.season) return;
     const horizon = ctx.currentTime + LOOKAHEAD;
