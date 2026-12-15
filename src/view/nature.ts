@@ -19,7 +19,7 @@ import { FOLIAGE } from './looks';
 import { leafTint, type TreeLibrary, type TreeModel } from './ezTreeLibrary';
 import { surroundScale } from './ground';
 import { createFadeAttribute, fadeMaterial, fadeValue, fadeProgress, withFade, FADE_MS } from './treeFade';
-import { TREE_TIERS, VARIANTS, isNearTree, leafLook, pickVariant, speciesOf, tierFor, treeHeight, treeSpeciesAt, type Species } from './treeSpecies';
+import { TREE_TIERS, VARIANTS, isNearTree, leafLook, pickVariant, pickRadius, speciesOf, tierFor, treeHeight, treeSpeciesAt, type Species } from './treeSpecies';
 
 const FULL_LOOK = treeLook('mature');
 /** The focus must move this far before the trees are sorted into models again. */
@@ -120,7 +120,7 @@ export function buildTrees(
       scale: 0.95 + rnd() * 0.45,
       rot: rnd() * 6.28,
       tint: rnd(),
-      conifer: treeSpeciesAt(s.map, node.x, node.y) === 'pine',
+      conifer: treeSpeciesAt(s.map, node.x, node.y) === 'spruce',
       nodeId: node.id,
       stage: 'mature',
       hill: false,
@@ -148,7 +148,7 @@ export function buildTrees(
       scale: 0.9 + rnd() * 0.8,
       rot: rnd() * 6.28,
       tint: rnd(),
-      conifer: treeSpeciesAt(s.map, x, z) === 'pine',
+      conifer: treeSpeciesAt(s.map, x, z) === 'spruce',
       stage: 'mature',
       hill: true,
       variant: 0,
@@ -200,7 +200,7 @@ export function buildTrees(
   const c = new THREE.Color();
   let lookSeason: Season | null = null;
 
-  // ---- The EZ-Tree forest: instanced pines and oaks that replace the toy cones and blobs once loaded. ----
+  // ---- The EZ-Tree forest: instanced spruces and oaks that replace the toy cones and blobs once loaded. ----
   interface EzPart {
     key: string;
     species: Species;
@@ -322,7 +322,9 @@ export function buildTrees(
     // The pick volume: a tall cylinder round every standing forest tree, so a click on a gap between leaf cards still hits.
     picks.forEach(([t, part], i) => {
       q.setFromAxisAngle(up, t.rot);
-      m.compose(at.set(t.x, t.y - 0.02, t.z), q, size.setScalar(ezScale(part, t)));
+      // The cylinder is as wide as the species' crown: a broad oak is not picked through a spruce-sized column.
+      const h = ezScale(part, t);
+      m.compose(at.set(t.x, t.y - 0.02, t.z), q, size.set(h * pickRadius(part.species), h, h * pickRadius(part.species)));
       ez!.pick.setMatrixAt(i, m);
     });
     ez.pick.count = picks.length;
@@ -370,7 +372,7 @@ export function buildTrees(
     }
     const ezGroup = new THREE.Group();
     const parts = new Map<string, EzPart>();
-    for (const species of ['pine', 'oak'] as const)
+    for (const species of ['spruce', 'oak'] as const)
       for (const tier of TREE_TIERS)
         for (const hill of tier === 'small' ? [false] : [false, true])
           for (let v = 0; v < VARIANTS; v++) {
@@ -395,7 +397,7 @@ export function buildTrees(
             const key = partKey(species, tier, v, hill);
             parts.set(key, { key, species, tier, hill, model, branches, leaves, spots: [], fade });
           }
-    const pickGeo = new THREE.CylinderGeometry(0.22, 0.28, 1, 6).translate(0, 0.5, 0);
+    const pickGeo = new THREE.CylinderGeometry(0.8, 1, 1, 8).translate(0, 0.5, 0);
     // Never drawn (the material is invisible) but still hit by rays.
     const pick = new THREE.InstancedMesh(pickGeo, new THREE.MeshBasicMaterial({ visible: false }), Math.max(1, near));
     pick.name = 'tree-pick';

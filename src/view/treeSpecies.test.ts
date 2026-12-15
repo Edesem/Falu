@@ -1,10 +1,10 @@
 import { generateMap, type GameMap } from '../sim/map';
 import { FOLIAGE } from './looks';
-import { NEAR_MARGIN, NEAR_RADIUS, VARIANTS, isNearTree, leafLook, treeSpeciesAt, type Species, pickVariant, speciesOf, tierFor, treeHeight, tunedOptions, variantSeeds } from './treeSpecies';
+import { NEAR_MARGIN, NEAR_RADIUS, VARIANTS, crownSpread, isNearTree, leafLook, pickRadius, treeSpeciesAt, type Species, pickVariant, speciesOf, tierFor, treeHeight, tunedOptions, variantSeeds } from './treeSpecies';
 
 describe('species and variant choice', () => {
-  it('draws conifers as pines and broadleaf trees as oaks', () => {
-    expect(speciesOf(true)).toBe('pine');
+  it('draws conifers as spruces and broadleaf trees as oaks', () => {
+    expect(speciesOf(true)).toBe('spruce');
     expect(speciesOf(false)).toBe('oak');
   });
 
@@ -45,28 +45,28 @@ describe('which model a tree uses', () => {
   });
 
   it('draws mature trees taller than young ones', () => {
-    for (const sp of ['pine', 'oak'] as const) expect(treeHeight(sp, 'medium')).toBeGreaterThan(treeHeight(sp, 'small'));
+    for (const sp of ['spruce', 'oak'] as const) expect(treeHeight(sp, 'medium')).toBeGreaterThan(treeHeight(sp, 'small'));
   });
 });
 
 describe('variant seeds', () => {
   it('are reproducible from the game seed and differ between seeds, species and variants', () => {
-    expect(variantSeeds(7, 'pine')).toEqual(variantSeeds(7, 'pine'));
-    expect(variantSeeds(7, 'pine')).toHaveLength(VARIANTS);
-    expect(variantSeeds(7, 'pine')).not.toEqual(variantSeeds(8, 'pine'));
-    expect(variantSeeds(7, 'pine')).not.toEqual(variantSeeds(7, 'oak'));
+    expect(variantSeeds(7, 'spruce')).toEqual(variantSeeds(7, 'spruce'));
+    expect(variantSeeds(7, 'spruce')).toHaveLength(VARIANTS);
+    expect(variantSeeds(7, 'spruce')).not.toEqual(variantSeeds(8, 'spruce'));
+    expect(variantSeeds(7, 'spruce')).not.toEqual(variantSeeds(7, 'oak'));
     expect(new Set(variantSeeds(7, 'oak')).size).toBe(VARIANTS);
   });
 });
 
 describe('seasonal leaf look', () => {
-  it('keeps pines leafy all year, whitened in winter', () => {
+  it('keeps spruces leafy all year, whitened in winter', () => {
     for (const season of ['spring', 'summer', 'autumn', 'winter'] as const) {
-      const look = leafLook('pine', season, 0.4, 0);
+      const look = leafLook('spruce', season, 0.4, 0);
       expect(look.visible).toBe(true);
     }
-    expect(leafLook('pine', 'winter', 0.4, 0).color).toBe(FOLIAGE.winter.conifer);
-    expect(leafLook('pine', 'summer', 0.4, 0).color).toBe(FOLIAGE.summer.conifer);
+    expect(leafLook('spruce', 'winter', 0.4, 0).color).toBe(FOLIAGE.winter.conifer);
+    expect(leafLook('spruce', 'summer', 0.4, 0).color).toBe(FOLIAGE.summer.conifer);
   });
 
   it('makes oaks bare in winter and leafy otherwise', () => {
@@ -85,50 +85,96 @@ describe('seasonal leaf look', () => {
 
 describe('tuned EZ-Tree options', () => {
   const preset = () => ({
-    leaves: { count: 30, size: 1 },
+    leaves: { count: 30, size: 1, start: 0.1, angle: 40 },
     branch: {
       levels: 3,
       children: { 0: 80, 1: 3, 2: 5 },
       sections: { 0: 12, 1: 10, 2: 8, 3: 6 },
       segments: { 0: 8, 1: 6, 2: 4, 3: 3 },
+      start: { 1: 0.3, 2: 0.14, 3: 0.3 },
+      angle: { 1: 54, 2: 43, 3: 32 },
+      length: { 0: 65, 1: 30, 2: 17, 3: 7 },
+      radius: { 0: 3, 1: 0.7, 2: 0.7, 3: 0.7 },
+      force: { strength: -0.02 },
     },
   });
+  const TIERS = ['small', 'medium', 'far'] as const;
 
-  it('thins out leaves, branches and mesh detail, and thinner still for the far version', () => {
-    const near = tunedOptions(preset(), 'pine', 'medium');
-    const far = tunedOptions(preset(), 'pine', 'far');
-    expect(near.leaves.count).toBeLessThan(30);
-    // Far trees have far fewer branch tips, so they carry more leaves per tip to keep a crown (see ezTreeLibrary.test.ts).
-    expect(far.leaves.count).toBeGreaterThanOrEqual(near.leaves.count);
-    expect(far.branch.children[0]).toBeLessThan(near.branch.children[0]);
-    expect(far.branch.segments[0]).toBeLessThanOrEqual(near.branch.segments[0]);
-    expect(near.branch.segments[0]).toBeLessThan(8);
+  it('thins out leaves and mesh detail for near models', () => {
+    for (const sp of ['spruce', 'oak'] as const) {
+      const near = tunedOptions(preset(), sp, 'medium');
+      expect(near.branch.segments[0]).toBeLessThan(8);
+      expect(near.branch.sections[0]).toBeLessThan(12);
+    }
+    expect(tunedOptions(preset(), 'oak', 'medium').leaves.count).toBeLessThan(30);
   });
 
-  it('keeps some foliage on far pines, so distant woods are not bare sticks', () => {
-    const rich = { ...preset(), leaves: { count: 400, size: 1 } };
-    expect(tunedOptions(rich, 'pine', 'far').leaves.count).toBeGreaterThan(8);
+  it('never cuts the oak branch levels: fewer levels make a longer, thinner trunk, not a simpler tree', () => {
+    for (const tier of TIERS) expect(tunedOptions(preset(), 'oak', tier).branch.levels).toBe(3);
   });
 
   it('keeps far trees close to the near ones in foliage, so the swap between models is hard to see', () => {
     const rich = { ...preset(), leaves: { count: 400, size: 1 } };
-    for (const species of ['pine', 'oak'] as const) {
+    for (const species of ['spruce', 'oak'] as const) {
       const near = tunedOptions(rich, species, 'medium').leaves.count;
       expect(tunedOptions(rich, species, 'far').leaves.count).toBeGreaterThanOrEqual(near * 0.5);
     }
   });
 
-  it('makes the remaining leaves bigger to make up for the ones taken out', () => {
-    const near = tunedOptions(preset(), 'oak', 'medium');
-    const far = tunedOptions(preset(), 'oak', 'far');
-    expect(near.leaves.size).toBeGreaterThan(1);
-    expect(far.leaves.size).toBeGreaterThan(near.leaves.size);
+  it('thins the oak with fewer children and fewer, larger leaf cards', () => {
+    const o = tunedOptions(preset(), 'oak', 'medium');
+    expect(o.branch.children[1]).toBeLessThanOrEqual(3);
+    expect(o.branch.children[2]).toBeLessThanOrEqual(5);
+    expect(o.leaves.size).toBeGreaterThan(1);
+    expect(o.leaves.count).toBeLessThan(30);
+  });
+
+  it('gives the spruce side branches, starting near the ground and drooping, with a thick trunk hidden by branches', () => {
+    for (const tier of TIERS) {
+      const o = tunedOptions(preset(), 'spruce', tier);
+      expect(o.branch.levels).toBeGreaterThanOrEqual(2);
+      expect(o.branch.start[1]).toBeLessThanOrEqual(0.08);
+      expect(o.branch.angle[1]).toBeGreaterThanOrEqual(95);
+      expect(o.branch.force.strength).toBeLessThan(0);
+      expect(o.branch.children[1]).toBeGreaterThan(0);
+      expect(o.leaves.count).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it('shapes the spruce as a cone: spokes are much shorter than the trunk is tall', () => {
+    const o = tunedOptions(preset(), 'spruce', 'medium');
+    expect(o.branch.length[1]).toBeLessThan(o.branch.length[0] * 0.4);
+  });
+
+  it('draws the far tier from the medium shape, so a hill wood has the crown outline of the trees up close', () => {
+    for (const sp of ['spruce', 'oak'] as const) expect(tunedOptions(preset(), sp, 'far')).toEqual(tunedOptions(preset(), sp, 'medium'));
+  });
+
+  it('gives young trees fewer branches than mature ones', () => {
+    for (const sp of ['spruce', 'oak'] as const) {
+      const small = tunedOptions(preset(), sp, 'small');
+      const medium = tunedOptions(preset(), sp, 'medium');
+      expect(small.branch.children[0]).toBeLessThanOrEqual(medium.branch.children[0]);
+      expect(small.leaves.count).toBeLessThanOrEqual(medium.leaves.count);
+    }
   });
 
   it('does not change the preset it was given', () => {
     const p = preset();
-    tunedOptions(p, 'oak', 'far');
+    for (const tier of TIERS) tunedOptions(p, 'oak', tier);
+    tunedOptions(p, 'spruce', 'medium');
     expect(p).toEqual(preset());
+  });
+});
+
+describe('crown shape', () => {
+  it('has the oak crown wider than it is tall and the spruce a narrow cone', () => {
+    expect(crownSpread('oak')).toBeGreaterThan(1);
+    expect(crownSpread('spruce')).toBeLessThanOrEqual(1);
+  });
+
+  it('gives pick volumes wide enough for each crown', () => {
+    expect(pickRadius('oak')).toBeGreaterThan(pickRadius('spruce'));
   });
 });
 
@@ -165,28 +211,28 @@ describe('species by elevation', () => {
     expect(treeSpeciesAt(low, 40, 30)).toBe('oak');
     const high = { ...map, hills: 1 };
     let spruce = 0;
-    for (let x = -40; x < -20; x++) if (treeSpeciesAt(high, x, 30) === 'pine') spruce++;
+    for (let x = -40; x < -20; x++) if (treeSpeciesAt(high, x, 30) === 'spruce') spruce++;
     expect(spruce).toBeGreaterThan(15);
   });
 
   it('keeps the playable map mostly oak and the surrounding hills mostly spruce on a flat map', () => {
     for (const map of maps(styles.flat)) {
       expect(share(map, true, 'oak')).toBeGreaterThan(0.9);
-      expect(share(map, false, 'pine')).toBeGreaterThan(0.6);
+      expect(share(map, false, 'spruce')).toBeGreaterThan(0.6);
     }
   });
 
   it('puts valleys in oak and the higher hills in spruce on a rolling map', () => {
     for (const map of maps(styles.rolling)) {
       expect(share(map, true, 'oak')).toBeGreaterThan(0.6);
-      expect(share(map, false, 'pine')).toBeGreaterThan(0.8);
+      expect(share(map, false, 'spruce')).toBeGreaterThan(0.8);
     }
   });
 
   it('shows both species inside a very hilly map', () => {
     for (const map of maps(styles.hilly)) {
       expect(share(map, true, 'oak')).toBeGreaterThan(0.2);
-      expect(share(map, true, 'pine')).toBeGreaterThan(0.1);
+      expect(share(map, true, 'spruce')).toBeGreaterThan(0.1);
     }
   });
 

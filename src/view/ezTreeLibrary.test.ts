@@ -13,12 +13,12 @@ beforeAll(async () => {
 
 describe('the EZ-Tree variant library', () => {
   it('has a few variants for every species and tier', () => {
-    for (const sp of ['pine', 'oak'] as const)
+    for (const sp of ['spruce', 'oak'] as const)
       for (const tier of ['small', 'medium', 'far'] as const) expect(lib[sp][tier]).toHaveLength(VARIANTS);
   });
 
   it('normalises every model to unit height, standing on the ground', () => {
-    for (const sp of ['pine', 'oak'] as const)
+    for (const sp of ['spruce', 'oak'] as const)
       for (const tier of ['small', 'medium', 'far'] as const)
         for (const m of lib[sp][tier]) {
           m.branches.computeBoundingBox();
@@ -30,21 +30,87 @@ describe('the EZ-Tree variant library', () => {
         }
   });
 
-  it('keeps vertex counts modest: near models a few thousand, far models fewer', () => {
-    for (const sp of ['pine', 'oak'] as const) {
+  it('keeps vertex counts modest: near models a few thousand, far models under a thousand', () => {
+    for (const sp of ['spruce', 'oak'] as const) {
       for (const m of [...lib[sp].small, ...lib[sp].medium]) expect(modelVertices(m)).toBeLessThan(6000);
-      for (const m of lib[sp].far) expect(modelVertices(m)).toBeLessThan(1800);
-      const avg = (a: typeof lib.pine.far) => a.reduce((t, m) => t + modelVertices(m), 0) / a.length;
-      expect(avg(lib[sp].far)).toBeLessThan(avg(lib[sp].medium) / 2);
+      for (const m of lib[sp].far) expect(modelVertices(m)).toBeLessThan(400);
+      const avg = (a: typeof lib.spruce.far) => a.reduce((t, m) => t + modelVertices(m), 0) / a.length;
+      expect(avg(lib[sp].far)).toBeLessThan(avg(lib[sp].medium) / 3);
     }
   });
 
+  it('keeps the far tier leaves first, branches last: many leaf cards, a trunk stub of branch', () => {
+    for (const sp of ['spruce', 'oak'] as const)
+      for (const m of lib[sp].far) {
+        expect(m.leaves.attributes.position.count / 4).toBeGreaterThanOrEqual(50);
+        expect(m.branches.attributes.position.count).toBeLessThanOrEqual(40);
+      }
+  });
+
   it('keeps a full leaf crown on the far models, so distant woods are not bare sticks with specks of leaf', () => {
-    // Counted in generated leaf vertices, not in the option's per-tip leaf count: far trees have few tips.
-    const leafVertices = (m: TreeLibrary['pine']['far'][number]) => m.leaves.attributes.position.count;
-    for (const sp of ['pine', 'oak'] as const)
-      for (let v = 0; v < VARIANTS; v++)
-        expect(leafVertices(lib[sp].far[v])).toBeGreaterThanOrEqual(leafVertices(lib[sp].medium[v]) * 0.5);
+    // Far models have far fewer cards, each much bigger: what must survive is the leaf area and the crown's extent.
+    const area = (g: THREE.BufferGeometry) => {
+      const p = g.attributes.position;
+      let sum = 0;
+      for (let i = 0; i + 3 < p.count; i += 4) {
+        const a = new THREE.Vector3().fromBufferAttribute(p, i);
+        const b = new THREE.Vector3().fromBufferAttribute(p, i + 1);
+        const c = new THREE.Vector3().fromBufferAttribute(p, i + 2);
+        sum += b.clone().sub(a).cross(c.clone().sub(b)).length();
+      }
+      return sum;
+    };
+    const extent = (g: THREE.BufferGeometry) => {
+      g.computeBoundingBox();
+      return g.boundingBox!.getSize(new THREE.Vector3());
+    };
+    for (const sp of ['spruce', 'oak'] as const)
+      for (let v = 0; v < VARIANTS; v++) {
+        const far = lib[sp].far[v].leaves;
+        const medium = lib[sp].medium[v].leaves;
+        expect(area(far)).toBeGreaterThanOrEqual(area(medium) * 0.5);
+        expect(extent(far).y).toBeGreaterThanOrEqual(extent(medium).y * 0.8);
+        expect(Math.max(extent(far).x, extent(far).z)).toBeGreaterThanOrEqual(Math.max(extent(medium).x, extent(medium).z) * 0.8);
+      }
+  });
+
+  it('draws the spruce as a narrow cone and the oak as a dome wider than it is tall', () => {
+    const size = (m: (typeof lib.oak.medium)[number]) => {
+      m.leaves.computeBoundingBox();
+      return m.leaves.boundingBox!.getSize(new THREE.Vector3());
+    };
+    for (const m of lib.oak.medium) expect(Math.max(size(m).x, size(m).z)).toBeGreaterThan(size(m).y);
+    for (const m of lib.spruce.medium) expect(Math.max(size(m).x, size(m).z)).toBeLessThan(size(m).y * 0.7);
+  });
+
+  it('leaves every oak limb level in place and gives the spruce side branches', () => {
+    // Oak: the trunk plus every limb level cost vertices; the old two-level oak had under a thousand.
+    for (const m of lib.oak.medium) expect(m.branches.attributes.position.count).toBeGreaterThan(1500);
+    // Spruce: more leaf cards than a spoke-only pine had (about 400).
+    for (const m of lib.spruce.medium) expect(m.leaves.attributes.position.count / 4).toBeGreaterThan(500);
+  });
+
+  it('lights every crown from outside: leaf normals point away from the crown, and the inside is darker', () => {
+    for (const sp of ['spruce', 'oak'] as const)
+      for (const m of lib[sp].medium) {
+        const p = m.leaves.attributes.position;
+        const n = m.leaves.attributes.normal;
+        const c = m.leaves.attributes.color;
+        expect(c).toBeTruthy();
+        m.leaves.computeBoundingBox();
+        const box = m.leaves.boundingBox!;
+        const cy = (box.min.y + box.max.y) / 2;
+        const cx = (box.min.x + box.max.x) / 2;
+        const cz = (box.min.z + box.max.z) / 2;
+        let outward = 0;
+        for (let i = 0; i < p.count; i += 7) {
+          const dx = p.getX(i) - (sp === 'spruce' ? 0 : cx);
+          const dz = p.getZ(i) - (sp === 'spruce' ? 0 : cz);
+          const dy = sp === 'spruce' ? 0 : p.getY(i) - cy;
+          if (n.getX(i) * dx + n.getY(i) * dy + n.getZ(i) * dz >= 0) outward++;
+        }
+        expect(outward / Math.ceil(p.count / 7)).toBeGreaterThan(0.97);
+      }
   });
 
   it('grows the same trees from the same game seed, and other trees from another', () => {
@@ -56,8 +122,8 @@ describe('the EZ-Tree variant library', () => {
   });
 
   it('varies the variants of a species', () => {
-    const a = lib.pine.medium[0].branches.attributes.position.array;
-    const b = lib.pine.medium[1].branches.attributes.position.array;
+    const a = lib.spruce.medium[0].branches.attributes.position.array;
+    const b = lib.spruce.medium[1].branches.attributes.position.array;
     expect(Array.from(a.slice(0, 90))).not.toEqual(Array.from(b.slice(0, 90)));
   });
 
@@ -65,13 +131,14 @@ describe('the EZ-Tree variant library', () => {
     const m = lib.oak.medium[0];
     expect((m.bark as { map?: unknown }).map).toBeTruthy();
     expect(m.leaf.alphaTest).toBeGreaterThan(0);
+    expect(m.leaf.vertexColors).toBe(true);
     expect(m.leaf.map).toBeTruthy();
   });
 });
 
 describe('leaf tint', () => {
   it('lands the lit leaf on the season colour: texture colour times tint is the target, whatever the texture', () => {
-    for (const sp of ['pine', 'oak'] as const)
+    for (const sp of ['spruce', 'oak'] as const)
       for (const hex of ['#2a5228', '#d18a2e', '#b9c9c8']) {
         const target = new THREE.Color(hex);
         const tint = leafTint(sp, target);
@@ -84,7 +151,7 @@ describe('leaf tint', () => {
   });
 
   it('brightens a dark colour so a green texture does not swallow it', () => {
-    expect(leafTint('pine', new THREE.Color('#2a5228')).g).toBeGreaterThan(new THREE.Color('#2a5228').g);
+    expect(leafTint('spruce', new THREE.Color('#2a5228')).g).toBeGreaterThan(new THREE.Color('#2a5228').g);
   });
 });
 
@@ -93,6 +160,6 @@ describe('loading the library', () => {
     const a = loadTreeLibrary(11);
     expect(loadTreeLibrary(11)).toBe(a);
     expect(loadTreeLibrary(12)).not.toBe(a);
-    expect((await a).pine.medium).toHaveLength(VARIANTS);
+    expect((await a).spruce.medium).toHaveLength(VARIANTS);
   }, 60000);
 });
