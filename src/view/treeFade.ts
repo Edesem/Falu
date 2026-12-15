@@ -13,6 +13,21 @@ export function fadeAlpha(out: boolean, p: number): number {
   return out ? 1 - p : p;
 }
 
+/**
+ * What goes into the fade attribute: the incoming model stores its opacity (0 to 1), the outgoing one stores 2 plus
+ * its opacity. The shader then keeps the dither's other half for the outgoing model, so every pixel belongs to
+ * exactly one of the two and the tree never thins out halfway.
+ */
+export function fadeValue(out: boolean, p: number): number {
+  return out ? 2 + fadeAlpha(true, p) : fadeAlpha(false, p);
+}
+
+/** The shader's per-pixel decision, in JavaScript: whether a pixel with dither `noise` (0 up to 1) is drawn. */
+export function ditherKeeps(value: number, noise: number): boolean {
+  if (value > 1.5) return noise >= 1 - (value - 2);
+  return value >= 1 || noise < value;
+}
+
 /** The per-instance attribute holding each instance's opacity. */
 export const FADE_ATTRIBUTE = 'aFade';
 
@@ -49,7 +64,10 @@ export function patchFadeShader(shader: { vertexShader: string; fragmentShader: 
     .replace(
       '#include <clipping_planes_fragment>',
       `#include <clipping_planes_fragment>
-if (vFade < 1.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) >= vFade) discard;`,
+if (vFade < 1.0 || vFade > 1.5) {
+  float faluNoise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  if (vFade > 1.5 ? faluNoise < 1.0 - (vFade - 2.0) : faluNoise >= vFade) discard;
+}`,
     );
 }
 

@@ -18,7 +18,7 @@ import { treeLook, type TreeLook } from './treeLook';
 import { FOLIAGE } from './looks';
 import { leafTint, type TreeLibrary, type TreeModel } from './ezTreeLibrary';
 import { surroundScale } from './ground';
-import { createFadeAttribute, fadeAlpha, fadeMaterial, fadeProgress, withFade, FADE_MS } from './treeFade';
+import { createFadeAttribute, fadeMaterial, fadeValue, fadeProgress, withFade, FADE_MS } from './treeFade';
 import { TREE_TIERS, VARIANTS, isNearTree, leafLook, pickVariant, speciesOf, tierFor, treeHeight, type Species } from './treeSpecies';
 
 const FULL_LOOK = treeLook('mature');
@@ -256,7 +256,7 @@ export function buildTrees(
   let fadeEnd = 0;
   /** A tree's opacity in `part` at `now`: fading out of the part it left, in to the one it joined, 1 otherwise. */
   const fadeOf = (part: EzPart, t: TreeSpot, now: number) =>
-    t.fadeFrom === undefined ? 1 : fadeAlpha(t.fadeFrom === part.key, fadeProgress(now, t.fadeStart!));
+    t.fadeFrom === undefined ? 1 : fadeValue(t.fadeFrom === part.key, fadeProgress(now, t.fadeStart!));
   /** Packs the live trees into their variant's instanced meshes and the stumps into the trunk mesh. */
   const replaceEz = (now = performance.now()) => {
     if (!ez) return;
@@ -270,7 +270,10 @@ export function buildTrees(
     for (const t of live) {
       // Until the camera has a focus, the hill woods stay thin: there are thousands of them.
       const tier = tierFor(t.stage, t.hill, t.hill ? !!focus && isNear(t) : isNear(t));
-      if (tier === 'none') continue;
+      if (tier === 'none') {
+        t.partKey = t.fadeFrom = undefined;
+        continue;
+      }
       if (tier === 'stump') {
         t.partKey = t.fadeFrom = undefined;
         stumps.push(t);
@@ -342,10 +345,13 @@ export function buildTrees(
       return true;
     }
     for (const part of ez.parts.values()) {
+      let touched = false;
       part.spots.forEach((t, i) => {
-        if (t.fadeFrom !== undefined) part.fade.setX(i, fadeOf(part, t, now));
+        if (t.fadeFrom === undefined) return;
+        part.fade.setX(i, fadeOf(part, t, now));
+        touched = true;
       });
-      part.fade.needsUpdate = true;
+      if (touched) part.fade.needsUpdate = true;
     }
     return false;
   };
@@ -537,7 +543,7 @@ export function buildTrees(
     if (!t || t.stage === 'gone') return null;
     const crown = (t.look ?? FULL_LOOK).crown;
     // Once EZ-Tree is loaded, the part that draws this tree gives its real model (bare oaks show no leaves).
-    const part = ez ? [...ez.parts.values()].find((p) => p.spots.includes(t)) : undefined;
+    const part = ez ? [...ez.parts.values()].find((p) => p.spots.includes(t) && (t.partKey === undefined || t.partKey === p.key)) : undefined;
     const leaves = part?.leaves.visible ?? true;
     // The same stand-in while the tree is unchanged; a new one once it is moved, regrown, cut or drawn with another model.
     const key = [part?.model.branches.uuid ?? 'toy', leaves, t.stage, t.x, t.y, t.z, t.scale, t.rot, crown, t.conifer].join();

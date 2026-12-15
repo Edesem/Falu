@@ -295,7 +295,8 @@ describe('cross-fading between tree models', () => {
     const values: number[] = [];
     for (const m of branches())
       for (let i = 0; i < m.count; i++) values.push((m.geometry.getAttribute('aFade') as THREE.BufferAttribute).array[i]);
-    const partial = values.filter((v) => v < 1);
+    // Incoming models store their opacity, outgoing ones 2 plus theirs.
+    const partial = values.filter((v) => v !== 1).map((v) => (v > 1.5 ? v - 2 : v));
     expect(partial.length).toBeGreaterThan(0);
     for (const v of partial) expect(v).toBeCloseTo(0.5, 1);
   });
