@@ -58,12 +58,173 @@ export function pointInPolygon(p: Pt, poly: readonly Pt[]): boolean {
   return inside;
 }
 
+/**
+ * The whole cells (x, y), x0..x1 by y0..y1, row by row, whose centre (x + 0.5, y + 0.5) `pointInPolygon` puts inside: the same
+ * answer cell for cell, edges and vertices included, but one pass per row over the edges instead of one per cell.
+ */
+export function cellCentresInside(poly: readonly Pt[], x0: number, x1: number, y0: number, y1: number): [number, number][] {
+  const out: [number, number][] = [];
+  const cols = x1 - x0 + 1;
+  if (cols <= 0 || y1 < y0) return out;
+  const n = poly.length;
+  // Centres on (within pointInPolygon's tolerance of) an edge count as inside whatever the crossings say: only centres in an
+  // edge's box, grown by the tolerance, can be that close.
+  const onEdge = new Set<number>();
+  const TOL = 1e-9;
+  for (let i = 0, j = n - 1; i < n; j = i++) {
+    const a = poly[i];
+    const b = poly[j];
+    const yLo = Math.max(y0, Math.ceil(Math.min(a[1], b[1]) - TOL - 0.5));
+    const yHi = Math.min(y1, Math.floor(Math.max(a[1], b[1]) + TOL - 0.5));
+    const xLo = Math.max(x0, Math.ceil(Math.min(a[0], b[0]) - TOL - 0.5));
+    const xHi = Math.min(x1, Math.floor(Math.max(a[0], b[0]) + TOL - 0.5));
+    for (let y = yLo; y <= yHi; y++) for (let x = xLo; x <= xHi; x++) if (distToSegmentSq([x + 0.5, y + 0.5], a, b) < 1e-18) onEdge.add((y - y0) * cols + (x - x0));
+  }
+  const xs: number[] = [];
+  for (let y = y0; y <= y1; y++) {
+    const py = y + 0.5;
+    // Where each edge crosses this row, worked out exactly as pointInPolygon does; a centre is inside when an odd number lie right of it.
+    xs.length = 0;
+    for (let i = 0, j = n - 1; i < n; j = i++) {
+      const a = poly[i];
+      const b = poly[j];
+      if (a[1] > py !== b[1] > py) xs.push(((b[0] - a[0]) * (py - a[1])) / (b[1] - a[1]) + a[0]);
+    }
+    xs.sort((p, q) => p - q);
+    // `right` counts the crossings strictly right of the centre, walking the centres left to right.
+    let k = 0;
+    for (let x = x0; x <= x1; x++) {
+      const px = x + 0.5;
+      while (k < xs.length && xs[k] <= px) k++;
+      if ((xs.length - k) % 2 === 1 || onEdge.has((y - y0) * cols + (x - x0))) out.push([x, y]);
+    }
+  }
+  return out;
+}
+
+/**
+ * A bucket grid over a big polygon's edges, so a distance question looks at the edges near the point instead of all of them.
+ * Built once per polygon array (polygons are never edited in place). Each edge is listed in every cell its box, grown by
+ * `GRID_MARGIN`, touches. Answers are exactly the plain scan's: see `distanceToPolygon`.
+ */
+interface EdgeGrid {
+  minX: number;
+  minY: number;
+  size: number;
+  cols: number;
+  rows: number;
+  /** Edge indices (i, the edge from poly[i - 1] to poly[i]) per cell, row by row. */
+  cells: number[][];
+  /** Per edge, the query that last looked at it, so an edge listed in several cells is counted once. */
+  stamp: Int32Array;
+  query: number;
+}
+
+/** Polygons with fewer vertices than this are scanned edge by edge: the grid would not pay. */
+const GRID_MIN_VERTICES = 32;
+/** How far beyond its box an edge is listed: covers rounding in the crossing points and the on-edge tolerance. */
+const GRID_MARGIN = 1e-6;
+const edgeGrids = new WeakMap<readonly Pt[], EdgeGrid>();
+
+function edgeGrid(poly: readonly Pt[]): EdgeGrid {
+  let g = edgeGrids.get(poly);
+  if (g) return g;
+  const n = poly.length;
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const [x, y] of poly) {
+    minX = Math.min(minX, x);
+    minY = Math.min(minY, y);
+    maxX = Math.max(maxX, x);
+    maxY = Math.max(maxY, y);
+  }
+  minX -= GRID_MARGIN;
+  minY -= GRID_MARGIN;
+  // About one cell per edge.
+  const size = Math.max(Math.sqrt(((maxX - minX + GRID_MARGIN) * (maxY - minY + GRID_MARGIN)) / n), 1e-3);
+  const cols = Math.floor((maxX + GRID_MARGIN - minX) / size) + 1;
+  const rows = Math.floor((maxY + GRID_MARGIN - minY) / size) + 1;
+  const cells: number[][] = Array.from({ length: cols * rows }, () => []);
+  for (let i = 0, j = n - 1; i < n; j = i++) {
+    const a = poly[i];
+    const b = poly[j];
+    const c0 = Math.max(0, Math.floor((Math.min(a[0], b[0]) - GRID_MARGIN - minX) / size));
+    const c1 = Math.min(cols - 1, Math.floor((Math.max(a[0], b[0]) + GRID_MARGIN - minX) / size));
+    const r0 = Math.max(0, Math.floor((Math.min(a[1], b[1]) - GRID_MARGIN - minY) / size));
+    const r1 = Math.min(rows - 1, Math.floor((Math.max(a[1], b[1]) + GRID_MARGIN - minY) / size));
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) cells[r * cols + c].push(i);
+  }
+  g = { minX, minY, size, cols, rows, cells, stamp: new Int32Array(n), query: 0 };
+  edgeGrids.set(poly, g);
+  return g;
+}
+
+/** `distanceToPolygon` for a big polygon, through its edge grid: the same number, bit for bit. */
+function gridDistanceToPolygon(p: Pt, poly: readonly Pt[]): number {
+  const g = edgeGrid(poly);
+  const n = poly.length;
+  const prev = (i: number) => (i === 0 ? n - 1 : i - 1);
+  // The point's cell, which may lie outside the grid.
+  const pc = Math.floor((p[0] - g.minX) / g.size);
+  const pr = Math.floor((p[1] - g.minY) / g.size);
+  // Rings of cells around it, nearest first. After ring k every edge not yet seen lies in ring k + 1 or beyond, at least k - 1 cells
+  // away (a cell of slack for a point right on a cell border), so the search stops once the best distance is clearly less than that.
+  // Any edge within the on-edge tolerance is listed in the point's own cell, ring 0.
+  let best = Infinity;
+  let touching = false;
+  const startRing = Math.max(0, -pc - 1, pc - g.cols, -pr - 1, pr - g.rows);
+  const lastRing = Math.max(pc, g.cols - 1 - pc, pr, g.rows - 1 - pr);
+  for (let k = startRing; k <= lastRing; k++) {
+    for (let r = pr - k; r <= pr + k; r++) {
+      if (r < 0 || r >= g.rows) continue;
+      // The whole row on the ring's top and bottom, only its two ends in between.
+      const edge = r === pr - k || r === pr + k;
+      for (let c = pc - k; c <= pc + k; c += edge || k === 0 ? 1 : 2 * k) {
+        if (c < 0 || c >= g.cols) continue;
+        for (const i of g.cells[r * g.cols + c]) {
+          const e = distToSegmentSq(p, poly[prev(i)], poly[i]);
+          if (e < best) best = e;
+          // pointInPolygon's own on-edge test, with its argument order.
+          if (e < 1e-12 && distToSegmentSq(p, poly[i], poly[prev(i)]) < 1e-18) touching = true;
+        }
+      }
+    }
+    if (k >= 2 && best < ((k - 1) * g.size) ** 2 * (1 - 1e-9)) break;
+  }
+  const d = Math.sqrt(best);
+  if (touching) return -d;
+  // The even-odd count along the ray to the right of the point, from the edges listed in its row, as pointInPolygon counts them.
+  let inside = false;
+  if (pr >= 0 && pr < g.rows) {
+    if (g.query >= 0x3fffffff) {
+      g.stamp.fill(0);
+      g.query = 0;
+    }
+    const q = ++g.query;
+    for (let c = Math.max(0, pc); c < g.cols; c++)
+      for (const i of g.cells[pr * g.cols + c]) {
+        if (g.stamp[i] === q) continue;
+        g.stamp[i] = q;
+        const a = poly[i];
+        const b = poly[prev(i)];
+        if (a[1] > p[1] !== b[1] > p[1] && p[0] < ((b[0] - a[0]) * (p[1] - a[1])) / (b[1] - a[1]) + a[0]) inside = !inside;
+      }
+  }
+  return inside ? -d : d;
+}
+
 /** Signed distance from `p` to the polygon boundary: negative inside, positive outside. */
 export function distanceToPolygon(p: Pt, poly: readonly Pt[]): number {
-  let d = Infinity;
+  if (poly.length >= GRID_MIN_VERTICES) return gridDistanceToPolygon(p, poly);
+  // The nearest edge by squared distance, with one square root at the end: the same number, as the root is monotonic and exactly rounded.
+  let d2 = Infinity;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    d = Math.min(d, distToSegment(p, poly[j], poly[i]));
+    const e = distToSegmentSq(p, poly[j], poly[i]);
+    if (e < d2) d2 = e;
   }
+  const d = Math.sqrt(d2);
   return pointInPolygon(p, poly) ? -d : d;
 }
 

@@ -1,5 +1,5 @@
 import balance from './balance.json';
-import { distanceToPolygon, pointInPolygon, polygonArea } from './geom';
+import { cellCentresInside, distanceToPolygon, pointInPolygon, polygonArea } from './geom';
 import type { Stream } from './map';
 import type { Noise2 } from './perlin';
 import { chaikin, maskToPolygons, type Point } from './regions';
@@ -111,11 +111,7 @@ export interface LakeSite {
 export function cellsInside(poly: Point[], W: number, H: number): [number, number][] {
   const xs = poly.map((p) => p[0]);
   const ys = poly.map((p) => p[1]);
-  const cells: [number, number][] = [];
-  for (let y = Math.max(0, Math.floor(Math.min(...ys))); y <= Math.min(H - 1, Math.floor(Math.max(...ys))); y++)
-    for (let x = Math.max(0, Math.floor(Math.min(...xs))); x <= Math.min(W - 1, Math.floor(Math.max(...xs))); x++)
-      if (pointInPolygon([x + 0.5, y + 0.5], poly)) cells.push([x, y]);
-  return cells;
+  return cellCentresInside(poly, Math.max(0, Math.floor(Math.min(...xs))), Math.min(W - 1, Math.floor(Math.max(...xs))), Math.max(0, Math.floor(Math.min(...ys))), Math.min(H - 1, Math.floor(Math.max(...ys))));
 }
 
 /** A lake made of overlapping ragged lobes, rasterised on a fine sampling lattice and traced back into one smooth polygon. */
@@ -132,15 +128,17 @@ function lakePolygon(lobes: Lobe[], noise: Noise2): Point[] | null {
   const mask: boolean[] = new Array(cols * rows).fill(false);
   const inner = (1 - wob) * (1 - wob);
   const outer = (1 + wob) * (1 + wob);
+  // Each lobe's turn, worked out once rather than for every sample.
+  const turns = lobes.map((l) => [Math.cos(l.rot), Math.sin(l.rot)]);
   for (let j = 0; j < rows; j++)
     for (let i = 0; i < cols; i++) {
       const px = minX + (i + 0.5) / k;
       const py = minY + (j + 0.5) / k;
-      for (const l of lobes) {
+      for (let li = 0; li < lobes.length; li++) {
+        const l = lobes[li];
         const dx = px - l.cx;
         const dy = py - l.cy;
-        const c = Math.cos(l.rot);
-        const s = Math.sin(l.rot);
+        const [c, s] = turns[li];
         const nx = (dx * c + dy * s) / l.rx;
         const ny = (-dx * s + dy * c) / l.ry;
         const d2 = nx * nx + ny * ny;
