@@ -165,6 +165,7 @@ function NewGame({ onStart, back }: { onStart: () => void; back: () => void }) {
       />
       <details className="advanced">
         <summary>Advanced</summary>
+        <p className="muted">Land, woods and water left on Random follow the location.</p>
         <ChoiceGroup
           label="Land"
           value={terrain}
