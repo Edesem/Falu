@@ -291,6 +291,8 @@ export interface StreamContext {
   clearing: Rect;
   /** Height of the ground at a world point, as it will stand before the water is carved. */
   ground: (x: number, y: number) => number;
+  /** How far the distinct hills lift the ground at a world point (0 on the flat). Streams keep off the high ground, which their channels would hollow out. */
+  hill?: (x: number, y: number) => number;
   noise: Noise2;
   lake?: { points: Point[]; level: number };
   /** Whether the starting copse still has room with these streams on the map. */
@@ -416,6 +418,7 @@ function courseOk(pts: Pt[], kind: Stream['kind'], ctx: StreamContext, others: S
     const [x, y] = pts[i];
     if (x < 0 || y < 0 || x > ctx.W || y > ctx.H) return false;
     if (clearingDistance(ctx.clearing, x, y) < S.clearingGap + half) return false;
+    if (ctx.hill && ctx.hill(x, y) > S.hillLimit) return false;
     const fromEnd = total - arc[i];
     if (ctx.lake) {
       const zone = (att.end.type === 'lake' && fromEnd <= S.joinZone) || (att.startsInLake && arc[i] <= S.joinZone);
@@ -463,6 +466,7 @@ function spring(rng: () => number, ctx: StreamContext, end: Pt, away: number | u
     const ang = (away ?? rng() * Math.PI * 2) + (away === undefined ? 0 : (rng() - 0.5) * 2.2);
     const p: Pt = [round3(end[0] + Math.cos(ang) * dist), round3(end[1] + Math.sin(ang) * dist)];
     if (p[0] < 3 || p[1] < 3 || p[0] > ctx.W - 3 || p[1] > ctx.H - 3) continue;
+    if (ctx.hill && ctx.hill(p[0], p[1]) > S.hillLimit) continue;
     const h = ctx.ground(p[0], p[1]);
     if (h > bestH) {
       best = p;

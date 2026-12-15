@@ -233,6 +233,7 @@
       "bankWidth": 1.5,
       "bedMinHalf": 1,
       "hillGap": 3,
+      "hillLimit": 0.5,
       "clayGap": 3,
       "fisherSpread": 10,
       "fisherSpacing": 3,
