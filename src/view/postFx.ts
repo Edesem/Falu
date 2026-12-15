@@ -144,7 +144,7 @@ uniform float vignette;
 varying vec2 vUv;
 
 // Haze starts a little in front of the camera so close-ups stay crisp.
-const float HAZE_START = 22.0;
+const float HAZE_START = 45.0;
 const int RAY_SAMPLES = 24;
 
 // Open sky at uv; nothing outside the frame, so off-screen samples do not smear the edge into streaks.

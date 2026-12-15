@@ -45,6 +45,7 @@ import { bindGrassMasks, buildGrass, grassDensity, grassDirtyBoxes, grassFeature
 import { CAMERA_FOV, CAMERA_MAX_DISTANCE, CAMERA_MIN_DISTANCE, START_CAMERA_OFFSET } from './cameraLimits';
 import type { Feature } from './dirtyRect';
 import { buildFog } from './fogLayer';
+import { FOG_RANGE } from './looks';
 import { isExplored } from '../sim/fog';
 import { buildPond, buildRocks, buildTrees } from './nature';
 import { buildCrossings, buildStreams } from './streams';
@@ -138,7 +139,7 @@ function badge(kind: BadgeKind): THREE.Sprite {
 /** Reflections and fog for a season; the sky, sun and colours follow the time of day each frame. */
 function applySeasonLook(scene: THREE.Scene, season: Season, envs: Map<Season, THREE.Texture>, pmrem: THREE.PMREMGenerator, haze = 1) {
   const look = LOOKS[season];
-  scene.fog = new THREE.Fog(look.fog, 55, 230 * haze);
+  scene.fog = new THREE.Fog(look.fog, FOG_RANGE.near, FOG_RANGE.far * haze);
   let env = envs.get(season);
   if (!env) {
     env = bakeSkyEnv(pmrem, skyTexture(season));
