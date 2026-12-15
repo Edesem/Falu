@@ -30,13 +30,21 @@ describe('the EZ-Tree variant library', () => {
         }
   });
 
-  it('keeps vertex counts modest: near models a few thousand, far models far fewer', () => {
+  it('keeps vertex counts modest: near models a few thousand, far models fewer', () => {
     for (const sp of ['pine', 'oak'] as const) {
       for (const m of [...lib[sp].small, ...lib[sp].medium]) expect(modelVertices(m)).toBeLessThan(6000);
-      for (const m of lib[sp].far) expect(modelVertices(m)).toBeLessThan(900);
+      for (const m of lib[sp].far) expect(modelVertices(m)).toBeLessThan(1800);
       const avg = (a: typeof lib.pine.far) => a.reduce((t, m) => t + modelVertices(m), 0) / a.length;
-      expect(avg(lib[sp].far)).toBeLessThan(avg(lib[sp].medium) / 3);
+      expect(avg(lib[sp].far)).toBeLessThan(avg(lib[sp].medium) / 2);
     }
+  });
+
+  it('keeps a full leaf crown on the far models, so distant woods are not bare sticks with specks of leaf', () => {
+    // Counted in generated leaf vertices, not in the option's per-tip leaf count: far trees have few tips.
+    const leafVertices = (m: TreeLibrary['pine']['far'][number]) => m.leaves.attributes.position.count;
+    for (const sp of ['pine', 'oak'] as const)
+      for (let v = 0; v < VARIANTS; v++)
+        expect(leafVertices(lib[sp].far[v])).toBeGreaterThanOrEqual(leafVertices(lib[sp].medium[v]) * 0.5);
   });
 
   it('grows the same trees from the same game seed, and other trees from another', () => {

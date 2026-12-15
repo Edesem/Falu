@@ -98,7 +98,8 @@ describe('tuned EZ-Tree options', () => {
     const near = tunedOptions(preset(), 'pine', 'medium');
     const far = tunedOptions(preset(), 'pine', 'far');
     expect(near.leaves.count).toBeLessThan(30);
-    expect(far.leaves.count).toBeLessThanOrEqual(near.leaves.count);
+    // Far trees have far fewer branch tips, so they carry more leaves per tip to keep a crown (see ezTreeLibrary.test.ts).
+    expect(far.leaves.count).toBeGreaterThanOrEqual(near.leaves.count);
     expect(far.branch.children[0]).toBeLessThan(near.branch.children[0]);
     expect(far.branch.segments[0]).toBeLessThanOrEqual(near.branch.segments[0]);
     expect(near.branch.segments[0]).toBeLessThan(8);
