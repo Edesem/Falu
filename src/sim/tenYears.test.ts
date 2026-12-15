@@ -29,7 +29,7 @@ function plantAround(s: GameState, n: number): number {
 
 /** Plays ten years with `cutters` woodcutters, planting `plant` saplings a year, spread over the seasons. Returns the wood left in reach at each year's end and the days a family was cold. */
 function play(seed: number, cutters: number, plant: number) {
-  const s = createFullVillage(seed);
+  const s = createFullVillage(seed, 'T', { woods: 'normal' });
   unlockAll(s);
   expect(s.buildings.some((b) => b.kind === 'woodcutterHut' && b.done), 'the village starts with a woodcutter hut').toBe(true);
   const stock: number[] = [];

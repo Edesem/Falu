@@ -1,10 +1,11 @@
+import { WITH_LAKE } from '../sim/testing/lakeGame';
 import balance from '../sim/balance.json';
 import { createFullVillage, createInitialState } from '../sim/state';
 import { groundFeatures, pathKey } from './groundFeatures';
 
 describe('groundFeatures', () => {
   it('names every path, plot, region, pad, building and block of trees once, each with a box on the map', () => {
-    const s = createFullVillage(3);
+    const s = createFullVillage(3, 'T', WITH_LAKE);
     const features = groundFeatures(s);
     const ids = features.map((f) => f.id);
     expect(new Set(ids).size).toBe(ids.length);
@@ -20,8 +21,8 @@ describe('groundFeatures', () => {
   });
 
   it('keeps the same hash for the same state and changes a path hash when the path bends a little', () => {
-    const a = createInitialState(2);
-    const b = createInitialState(2);
+    const a = createInitialState(2, 'T', 'bare', WITH_LAKE);
+    const b = createInitialState(2, 'T', 'bare', WITH_LAKE);
     expect(groundFeatures(a)).toEqual(groundFeatures(b));
     const { width } = balance.paths;
     expect(pathKey([[1, 1], [4, 1]])).not.toBe(pathKey([[1, 1], [4, 1.01]]));

@@ -108,8 +108,8 @@ describe('water options', () => {
   });
   it('asks for rivers and creeks and gets them', { timeout: 30000 }, () => {
     for (const seed of [1, 2, 3, 4]) {
-      expect(water(seed, { rivers: 'one', mapSize: 'large' }).rivers).toBeGreaterThanOrEqual(1);
-      expect(water(seed, { creeks: 'many', mapSize: 'large' }).creeks).toBeGreaterThanOrEqual(2);
+      expect(water(seed, { terrain: 'rolling', rivers: 'one', mapSize: 'large' }).rivers).toBeGreaterThanOrEqual(1);
+      expect(water(seed, { terrain: 'rolling', creeks: 'many', mapSize: 'large' }).creeks).toBeGreaterThanOrEqual(2);
     }
   });
   it('two rivers need a bigger map: the small map keeps to one', () => {

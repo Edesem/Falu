@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { WITH_LAKE } from '../sim/testing/lakeGame';
 import * as THREE from 'three';
 import { createInitialState } from '../sim/state';
 import { terrainHeight } from '../sim/terrain';
@@ -14,7 +15,7 @@ beforeAll(() => {
 
 const PAD = 60;
 /** The 8 first seeds' maps; the hilliest of them is the worst case for the mesh. */
-const maps = Array.from({ length: 8 }, (_, i) => createInitialState(i + 1).map);
+const maps = Array.from({ length: 8 }, (_, i) => createInitialState(i + 1, 'T', 'bare', { ...WITH_LAKE, terrain: 'rolling' }).map);
 const hilliest = maps.reduce((best, m) => {
   const relief = (map: GameMap) => Math.max(...map.heights!) - Math.min(...map.heights!);
   return relief(m) > relief(best) ? m : best;

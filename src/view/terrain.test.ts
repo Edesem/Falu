@@ -120,7 +120,7 @@ describe('the hills around the map', () => {
       const z = pos.getZ(i);
       const inside = x > 0 && z > 0 && x < s.map.width && z < s.map.height;
       if (inside) expect(pos.getY(i)).toBeLessThan(terrainHeight(s.map, x, z));
-      else expect(pos.getY(i)).toBeCloseTo(terrainHeight(s.map, x, z), 5);
+      else expect(pos.getY(i)).toBeCloseTo(terrainHeight(s.map, x, z), 4); // float32 positions: about 1e-6 per unit of height
     }
   });
 });

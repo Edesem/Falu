@@ -1,3 +1,4 @@
+import { WITH_LAKE } from '../sim/testing/lakeGame';
 import balance from '../sim/balance.json';
 import { drawPath } from '../sim/paths';
 import { type GameState } from '../sim/state';
@@ -9,7 +10,7 @@ import { committedPoints, previewStroke, strokeReleaseAction } from './pathPrevi
 const P = balance.paths;
 
 function bareState(): GameState {
-  const s = createInitialState(3);
+  const s = createInitialState(3, 'T', 'bare', WITH_LAKE);
   s.map.paths = [];
   s.buildings = [];
   s.plots = [];

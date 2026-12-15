@@ -1,3 +1,4 @@
+import { WITH_LAKE } from './testing/lakeGame';
 import balance from './balance.json';
 import { type GameState } from './state';
 /** These tests place things anywhere on the map, so the fog is lifted. */
@@ -10,7 +11,7 @@ const P = balance.paths;
 
 /** A bare map: no streets, buildings, plots or nodes, so each test sets up exactly the obstacle it needs. */
 function emptyState(seed = 3): GameState {
-  const s = createInitialState(seed);
+  const s = createInitialState(seed, 'T', 'bare', WITH_LAKE);
   s.map.paths = [];
   s.buildings = [];
   s.plots = [];

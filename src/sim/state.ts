@@ -3,9 +3,8 @@ import start from './start.json';
 import { addBuilding, addPlot, markPlot, plotHousePose } from './building';
 import { drawPath } from './paths';
 import { sexOf } from './names';
-import { createRng } from './rng';
 import { generateNodes, type GameNode, type NodeKind } from './nodes';
-import { REGIONS, mapDimensionsFor, terrainStyleFor, type NewGameOptions } from './newGame';
+import { REGIONS, mapDimensionsFor, regionPlacement, terrainStyleFor, type NewGameOptions } from './newGame';
 import { generateMap, type Building, type BuildingKind, type GameMap, type Plot } from './map';
 import { unlockPresent, type Unlockable } from './unlocks';
 import { emptyExplored, revealVillage } from './fog';
@@ -240,10 +239,7 @@ export function ageGroupOf(v: { age: number }): AgeGroup {
 
 /** Where the village lies, from the game's seed: "Between X and Y". */
 export function villageLocation(seed: number, region?: number): string {
-  if (region !== undefined && REGIONS[region]) return REGIONS[region];
-  const pairs = start.regionPairs;
-  const [a, b] = pairs[Math.floor(createRng(seed + 101)() * pairs.length)];
-  return `Between ${a} and ${b}`;
+  return REGIONS[regionPlacement(seed, region).index];
 }
 
 /**
@@ -263,7 +259,7 @@ export function createInitialState(
   const founders = [...start.families, start.saxonFamily];
   const chosen = options.culture && founders.find((f) => f.culture === options.culture);
   const families = kind === 'village' ? setup.families : [chosen || setup.families[(Math.abs(seed) + setup.families.length - 1) % setup.families.length]];
-  const map0 = generateMap(seed, plan?.clearing, terrainStyleFor(options), size);
+  const map0 = generateMap(seed, plan?.clearing, terrainStyleFor(options, seed), size);
   const state: GameState = {
     villageName,
     location: villageLocation(seed, options.region),
@@ -395,6 +391,6 @@ export function addLog(state: GameState, text: string, chronicle = false): void 
 }
 
 /** The old four-family village with fields and a woodcutter's hut: a busy start for tests of the wider game. */
-export function createFullVillage(seed = 1, villageName = start.defaultVillageName): GameState {
-  return createInitialState(seed, villageName, 'village');
+export function createFullVillage(seed = 1, villageName = start.defaultVillageName, options: NewGameOptions = {}): GameState {
+  return createInitialState(seed, villageName, 'village', options);
 }

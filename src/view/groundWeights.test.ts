@@ -1,3 +1,4 @@
+import { WITH_LAKE } from '../sim/testing/lakeGame';
 import balance from '../sim/balance.json';
 import { pathSamples } from '../sim/paths';
 import { createFullVillage, createInitialState } from '../sim/state';
@@ -17,7 +18,7 @@ const full = (s: ReturnType<typeof createFullVillage>, season: 'spring' | 'winte
 
 describe('groundWeights', () => {
   it('is a low-resolution map of eight texels per world unit', () => {
-    const s = createInitialState(2);
+    const s = createInitialState(2, 'T', 'bare', WITH_LAKE);
     const w = createGroundWeights(s.map);
     expect(WEIGHT_PX).toBe(8);
     expect(w.width).toBe(s.map.width * WEIGHT_PX);
@@ -27,7 +28,7 @@ describe('groundWeights', () => {
   });
 
   it('is dirt on the centre line of a path and open grass a path-width away', () => {
-    const s = createFullVillage(3);
+    const s = createFullVillage(3, 'T', WITH_LAKE);
     const w = full(s);
     const line = pathSamples(s.map.paths[0]);
     const [x, y] = line[Math.floor(line.length / 2)];
@@ -49,7 +50,7 @@ describe('groundWeights', () => {
   });
 
   it('is forest floor deep in a wood and grass in the open', () => {
-    const s = createFullVillage(3);
+    const s = createFullVillage(3, 'T', WITH_LAKE);
     const w = full(s);
     const trees = s.nodes.filter((n) => n.kind === 'tree');
     // The tree with the most neighbours within two units stands deepest in a wood.
@@ -65,7 +66,7 @@ describe('groundWeights', () => {
   });
 
   it('gives the lake shore and the clay pit their material and tint', () => {
-    const s = createFullVillage(3);
+    const s = createFullVillage(3, 'T', WITH_LAKE);
     const w = full(s);
     const lake = s.map.regions.find((r) => r.kind === 'pond')!;
     const pit = s.map.regions.find((r) => r.kind === 'clay')!;
@@ -82,7 +83,7 @@ describe('groundWeights', () => {
   });
 
   it('makes a house plot garden soil: dirt tinted as garden', () => {
-    const s = createFullVillage(3);
+    const s = createFullVillage(3, 'T', WITH_LAKE);
     const w = full(s);
     const plot = s.plots[0];
     const g = weightsAt(w, plot.x, plot.y);
@@ -91,7 +92,7 @@ describe('groundWeights', () => {
   });
 
   it('keeps a path over a garden dirt without the garden tint', () => {
-    const s = createFullVillage(3);
+    const s = createFullVillage(3, 'T', WITH_LAKE);
     const w = full(s);
     const line = pathSamples(s.map.paths[0]);
     const [x, y] = line[0];
@@ -100,7 +101,7 @@ describe('groundWeights', () => {
   });
 
   it('stores the season meadow colour, which changes with the season', () => {
-    const s = createFullVillage(3);
+    const s = createFullVillage(3, 'T', WITH_LAKE);
     const spring = full(s, 'spring');
     const winter = full(s, 'winter');
     const a = weightsAt(spring, 5, 5).meadow;
@@ -109,7 +110,7 @@ describe('groundWeights', () => {
   });
 
   it('a partial update over a changed rectangle matches a full rebuild', () => {
-    const s = createFullVillage(3);
+    const s = createFullVillage(3, 'T', WITH_LAKE);
     const inc = createGroundWeights(s.map);
     syncGroundWeights(inc, s, 'spring');
     // Change the world: a new path, a tree removed.
@@ -127,7 +128,7 @@ describe('groundWeights', () => {
   });
 
   it('repaints only the changed area on a partial update', () => {
-    const s = createFullVillage(3);
+    const s = createFullVillage(3, 'T', WITH_LAKE);
     const inc = createGroundWeights(s.map);
     syncGroundWeights(inc, s, 'spring');
     const before = inc.w1.slice();
@@ -144,7 +145,7 @@ describe('groundWeights', () => {
   });
 
   it('reports the box it repainted, so what stands on the ground can follow', () => {
-    const s = createFullVillage(3);
+    const s = createFullVillage(3, 'T', WITH_LAKE);
     const w = createGroundWeights(s.map);
     syncGroundWeights(w, s, 'spring');
     expect(w.changed).toEqual({ minX: 0, minY: 0, maxX: s.map.width, maxY: s.map.height });
@@ -158,7 +159,7 @@ describe('groundWeights', () => {
   });
 
   it('repaints everything when the season changes', () => {
-    const s = createFullVillage(3);
+    const s = createFullVillage(3, 'T', WITH_LAKE);
     const w = createGroundWeights(s.map);
     syncGroundWeights(w, s, 'spring');
     expect(syncGroundWeights(w, s, 'summer')).toBe(true);
@@ -166,7 +167,7 @@ describe('groundWeights', () => {
   });
 
   it('paints no forest floor under a planted grove (#113)', () => {
-    const s = createFullVillage(3);
+    const s = createFullVillage(3, 'T', WITH_LAKE);
     const c = s.map.clearing!;
     const [cx, cy] = [c.x + c.w / 2, c.y + c.h / 2];
     let id = 50000;
@@ -177,7 +178,7 @@ describe('groundWeights', () => {
   });
 
   it('weights gardens exactly as the distance to the nearest plot, for rotated and overlapping plots (#284)', () => {
-    const s = createFullVillage(3);
+    const s = createFullVillage(3, 'T', WITH_LAKE);
     s.plots = [
       { id: 1, x: 20, y: 20, rot: 0.4, w: 3, h: 2, pathId: 0 },
       { id: 2, x: 21.5, y: 21, rot: -0.9, w: 2.5, h: 4, pathId: 0 },
@@ -208,13 +209,13 @@ describe('groundWeights', () => {
   });
 
   it('refuses to sync onto a map of another size instead of mis-indexing it (#283)', () => {
-    const s = createFullVillage(3);
+    const s = createFullVillage(3, 'T', WITH_LAKE);
     const w = createGroundWeights({ width: s.map.width + 4, height: s.map.height });
     expect(() => syncGroundWeights(w, s, 'spring')).toThrow(/size/);
   });
 
   it('records the row direction of the plot under each garden texel, for the furrows (#286)', () => {
-    const s = createFullVillage(3);
+    const s = createFullVillage(3, 'T', WITH_LAKE);
     const w = full(s);
     expect(w.w3.length).toBe(w.width * w.height * 4);
     const plot = s.plots[0];
@@ -228,7 +229,7 @@ describe('groundWeights', () => {
   });
 
   it('writes the same furrow weights in a partial update as in a full one (#286)', () => {
-    const s = createFullVillage(3);
+    const s = createFullVillage(3, 'T', WITH_LAKE);
     const a = full(s);
     const b = createGroundWeights(s.map);
     updateGroundWeights(b, s, 'spring');
@@ -242,7 +243,7 @@ describe('groundWeights', () => {
 
 describe('groundWeights along rivers and creeks', () => {
   it('lays the shore texture in a stream and on its banks, and leaves open meadow beyond them', () => {
-    const s = createInitialState(2);
+    const s = createInitialState(2, 'T', 'bare', WITH_LAKE);
     s.map.streams = [
       { kind: 'river', points: [[60, 40], [60, 50], [60, 60]], widths: [2, 2, 2], levels: [0, 0, 0] },
       { kind: 'creek', points: [[80, 40], [80, 50], [80, 60]], widths: [0.5, 0.5, 0.5], levels: [0, 0, 0] },
