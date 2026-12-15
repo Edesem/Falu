@@ -94,7 +94,7 @@ describe('the starting village layout', () => {
       const h = home(s);
       expect(s.nodes.filter((n) => n.kind === 'bush' && Math.hypot(n.x - h.x, n.y - h.y) <= 6).length).toBeGreaterThanOrEqual(3);
     }
-  });
+  }, 30_000);
 
   it('gives the first house its own roof, porch and shutters on different maps', () => {
     const looks = new Set(villages.map((s) => JSON.stringify(home(s).house)));

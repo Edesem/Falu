@@ -70,7 +70,8 @@ jobs:
   check:
     runs-on: ubuntu-latest
     needs: [static, test]
-    if: always()
+    # Not on a run cancelled by a newer push, which would only leave a red status behind.
+    if: ${{ !cancelled() }}
     steps:
       - name: All checks passed
         run: |

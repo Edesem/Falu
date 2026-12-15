@@ -33,6 +33,7 @@ function pondEdge(s: GameState, i: number): Point {
   const here = villageCentre(s);
   // The spot depends only on the water and where the village stands, which seldom change, but it is asked for every villager at
   // every moment of the day the fog is lifted along: kept per lake and stream list, by village centre, water count and fisher.
+  // Like the other water caches (region boxes, edge grids), this relies on regions and streams being replaced, never edited in place.
   let byStreams = bankSpots.get(pond ?? NO_POND);
   if (!byStreams) bankSpots.set(pond ?? NO_POND, (byStreams = new WeakMap()));
   const streamList = s.map.streams ?? NO_STREAMS;
