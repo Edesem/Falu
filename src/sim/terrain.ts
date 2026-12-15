@@ -445,8 +445,8 @@ export function generateTerrain(seed: number, W: number, H: number, clearing: Re
     },
     plan,
   );
-  // However the dice fall, a map has water: if no stream could be laid, a small lake takes the place of the one that was not rolled.
-  // (Unless the player asked for no lake: then a dry map is what they get.)
+  // Unless the player asked for none, a map has water however the dice fall: if no stream could be laid, a small lake takes the place of the one that was not rolled.
+  // (A player who asked for no lake gets a dry map.)
   if (!lake && !streams.length && style.water?.lakeClass !== 0) {
     lake = placeLake(waterRng, lakeOptions([]), 2) ?? fallbackLake(lakeOptions([]));
     ({ ground, level: waterLevel } = lakeGround(lake.polygon));
