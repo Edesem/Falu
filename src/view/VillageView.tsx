@@ -32,7 +32,7 @@ import { lookParams } from './postLook';
 import { installShadeTint } from './shadeTint';
 import { installRimLight, rimStrength, setRimLight } from './rimLight';
 import { graphics } from './graphics';
-import { AdaptiveResolution, pixelRatioCap } from './resolution';
+import { AdaptiveResolution, grassPixelRatio, pixelRatioCap } from './resolution';
 import { hasSwayingCasters, ShadowSchedule, shadowsOnDemand } from './shadowSchedule';
 import { makeMoon } from './moon';
 import { buildSurroundings, LOOKS, skyTexture } from './ground';
@@ -674,6 +674,8 @@ export function VillageView() {
       if (grassFor.density !== grassDensity(graphics.settings.grass)) refreshGrass(store.state, calendarOf(store.state.day).season);
       shadowKey++;
       refreshCap();
+      // The grass's view height depends on the settings (grassPixelRatio), even when the render scale did not change.
+      resize();
     });
 
     function resize() {
@@ -683,9 +685,9 @@ export function VillageView() {
       post?.setSize(w, h, renderer.getPixelRatio());
       camera.aspect = w / Math.max(1, h);
       camera.updateProjectionMatrix();
-      // The grass thins and sizes its blades by how big they look at full resolution (the screen's pixels), not in the adaptive
+      // The grass thins and sizes its blades by how big they look at full resolution (the screen's pixels, see grassPixelRatio), not in the adaptive
       // render scale's smaller buffer: a lower render scale must not thin the meadow, or the cheaper frame would raise the scale again.
-      setGrassViewHeight(h * deviceRatio);
+      setGrassViewHeight(h * grassPixelRatio(deviceRatio, renderer.getPixelRatio(), graphics.settings));
     }
     /** Picks up a new screen pixel density (window moved to another monitor), then resizes. */
     function checkDeviceRatio() {
