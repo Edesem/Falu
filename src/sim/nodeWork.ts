@@ -1,6 +1,7 @@
 import balance from './balance.json';
 import { BUILDING_SPECS, type BuildingKind } from './map';
 import { gatherable, loadFrom, type GameNode, type NodeKind } from './nodes';
+import { treesWithin } from './nodeIndex';
 import type { GameState, WorkJob } from './state';
 
 /** Jobs that work the nodes around their building instead of producing from nothing. */
@@ -16,9 +17,16 @@ export function nodesInReach(state: GameState, job: WorkJob): GameNode[] {
   if (!spec) return [];
   const radius = BUILDING_SPECS[spec.building].radius ?? balance.orders.searchRadius;
   const huts = state.buildings.filter((b) => b.kind === spec.building && b.done);
-  const near = (n: GameNode) =>
-    Math.min(...huts.map((b) => Math.hypot(n.x - b.x, n.y - b.y)));
-  return state.nodes
+  const near = (n: GameNode) => {
+    let d = Infinity;
+    for (const b of huts) d = Math.min(d, Math.hypot(n.x - b.x, n.y - b.y));
+    return d;
+  };
+  // Trees are many: the tree index hands over only those within reach of some hut, instead of every node on the map.
+  // The order comes from the sort alone, so which hut found a tree first does not matter.
+  const candidates =
+    spec.kind === 'tree' && huts.length && radius < Infinity ? [...new Set(huts.flatMap((b) => treesWithin(state.nodes, b.x, b.y, radius)))] : state.nodes;
+  return candidates
     .filter((n) => n.kind === spec.kind && gatherable(state, n))
     .map((n) => ({ n, d: huts.length ? near(n) : Infinity }))
     .filter(({ d }) => d <= radius)
