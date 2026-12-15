@@ -232,15 +232,21 @@ describe('MainMenu location map', () => {
     expect(store.state.location).toBe(REGIONS[1]);
   });
 
-  it('moves between Random and the circles with the arrow, Home and End keys', () => {
+  it('follows the visual order with the arrow, Home and End keys: the circles, then Random below the map', () => {
     const { group } = openNewGame();
+    const last = REGIONS[REGIONS.length - 1];
+    const checked = (name: string) => group.getByRole('radio', { name }).getAttribute('aria-checked');
     fireEvent.keyDown(group.getByRole('radio', { name: 'Random' }), { key: 'ArrowRight' });
-    expect(group.getByRole('radio', { name: REGIONS[0] }).getAttribute('aria-checked')).toBe('true');
+    expect(checked(REGIONS[0])).toBe('true');
     expect(document.activeElement).toBe(group.getByRole('radio', { name: REGIONS[0] }));
+    fireEvent.keyDown(group.getByRole('radio', { name: REGIONS[0] }), { key: 'ArrowLeft' });
+    expect(checked('Random')).toBe('true');
+    fireEvent.keyDown(group.getByRole('radio', { name: 'Random' }), { key: 'Home' });
+    expect(checked(REGIONS[0])).toBe('true');
     fireEvent.keyDown(group.getByRole('radio', { name: REGIONS[0] }), { key: 'End' });
-    expect(group.getByRole('radio', { name: REGIONS[REGIONS.length - 1] }).getAttribute('aria-checked')).toBe('true');
-    fireEvent.keyDown(group.getByRole('radio', { name: REGIONS[REGIONS.length - 1] }), { key: 'Home' });
-    expect(group.getByRole('radio', { name: 'Random' }).getAttribute('aria-checked')).toBe('true');
+    expect(checked('Random')).toBe('true');
+    fireEvent.keyDown(group.getByRole('radio', { name: 'Random' }), { key: 'ArrowLeft' });
+    expect(checked(last)).toBe('true');
   });
 
   it('shows the hovered or chosen location in the caption', () => {

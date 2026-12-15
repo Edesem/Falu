@@ -57,7 +57,9 @@ function Die() {
   );
 }
 
-const VALUES = ['random', ...REGIONS.map((_, i) => String(i))];
+/** Key order follows the layout: the circles on the map, then Random below it. */
+const VALUES = [...REGIONS.map((_, i) => String(i)), 'random'];
+const RANDOM = VALUES.length - 1;
 const RANDOM_CAPTION = 'Random: the seed picks a spot';
 
 /**
@@ -110,7 +112,7 @@ export function LocationMap({ value, onChange }: { value: string; onChange: (v: 
             return (
               <button
                 key={v}
-                ref={(el) => { radios.current[i + 1] = el; }}
+                ref={(el) => { radios.current[i] = el; }}
                 type="button"
                 role="radio"
                 aria-checked={checked}
@@ -119,7 +121,7 @@ export function LocationMap({ value, onChange }: { value: string; onChange: (v: 
                 className="location-dot"
                 style={pct(toGrid(loc.lat, loc.lon))}
                 onClick={() => onChange(v)}
-                onKeyDown={(e) => onKeyDown(e, i + 1)}
+                onKeyDown={(e) => onKeyDown(e, i)}
                 {...hoverProps(v)}
               >
                 {checked && <Pennant />}
@@ -129,14 +131,14 @@ export function LocationMap({ value, onChange }: { value: string; onChange: (v: 
           })}
         </div>
         <button
-          ref={(el) => { radios.current[0] = el; }}
+          ref={(el) => { radios.current[RANDOM] = el; }}
           type="button"
           role="radio"
           aria-checked={value === 'random'}
           tabIndex={value === 'random' ? 0 : -1}
           className="location-random"
           onClick={() => onChange('random')}
-          onKeyDown={(e) => onKeyDown(e, 0)}
+          onKeyDown={(e) => onKeyDown(e, RANDOM)}
           {...hoverProps('random')}
         >
           <Die /> Random
