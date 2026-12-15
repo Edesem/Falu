@@ -161,7 +161,7 @@ button.small { font-size: 11px; padding: 0 5px; }
   background: radial-gradient(ellipse at center, #f3e8d0, #cdb88f);
 }
 .main-menu-card { width: min(360px, 90vw); text-align: center; margin: auto; padding: 24px 0; }
-.main-menu-card.wide { width: min(620px, 94vw); }
+.main-menu-card.wide { width: min(900px, 94vw); }
 .main-menu h1 { font: 600 64px/1 var(--serif); letter-spacing: 0.06em; color: var(--red); margin: 0; }
 .main-menu .tagline { font-family: var(--serif); font-style: italic; color: var(--wood); margin: 6px 0 4px; }
 .main-menu .tagline::after { content: ''; display: block; height: 6px; margin: 16px 0 22px; background: var(--folk-band); }
@@ -176,7 +176,7 @@ button.small { font-size: 11px; padding: 0 5px; }
 .choice-group { display: flex; flex-wrap: wrap; gap: 6px; }
 /* The pixel-art location map: canvas scaled by whole steps, red circles and labels placed in percent. */
 .location-group { display: flex; flex-direction: column; align-items: center; gap: 8px; }
-.location-map { position: relative; width: min(576px, 100%); aspect-ratio: 288 / 240; }
+.location-map { position: relative; width: min(864px, 100%); aspect-ratio: 432 / 360; }
 .location-map canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
 .region-label { position: absolute; transform: translate(-50%, -50%); font: italic 600 11px/1 var(--serif); color: rgba(107, 26, 26, 0.6); pointer-events: none; white-space: nowrap; }
 .menu-buttons .location-map button.location-dot {

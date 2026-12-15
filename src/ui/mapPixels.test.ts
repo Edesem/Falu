@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DASH_SHADES, PALETTE, renderMapPixels } from './mapPixels';
-import { GRID_W, TERRAIN } from './transylvaniaMap';
+import { DASH_SHADES, MAP_H, MAP_W, PALETTE, SCALE, renderMapPixels } from './mapPixels';
+import { GRID_H, GRID_W, TERRAIN } from './transylvaniaMap';
 
 const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const px = (img: { width: number; data: Uint8ClampedArray }, x: number, y: number) => {
@@ -11,10 +11,36 @@ const px = (img: { width: number; data: Uint8ClampedArray }, x: number, y: numbe
 describe('renderMapPixels', () => {
   const img = renderMapPixels(1);
 
-  it('is 288 x 240 RGBA', () => {
-    expect(img.width).toBe(288);
-    expect(img.height).toBe(240);
-    expect(img.data.length).toBe(288 * 240 * 4);
+  it('is 432 x 360 RGBA, 3 pixels per grid cell', () => {
+    expect(SCALE).toBe(3);
+    expect(img.width).toBe(432);
+    expect(img.height).toBe(360);
+    expect(MAP_W * MAP_H * 4).toBe(img.data.length);
+  });
+
+  const count = (hex: string) => {
+    const [r, g, b] = hex.match(/\w\w/g)!.map((h) => parseInt(h, 16));
+    let n = 0;
+    for (let i = 0; i < img.data.length; i += 4) if (img.data[i] === r && img.data[i + 1] === g && img.data[i + 2] === b) n++;
+    return n;
+  };
+
+  it('keeps the traced borders: the centre pixel of a cell is land exactly where the grid says so', () => {
+    let wrong = 0;
+    for (let gy = 0; gy < GRID_H; gy++)
+      for (let gx = 0; gx < GRID_W; gx++) {
+        const [r, g, b] = px(img, gx * SCALE + 1, gy * SCALE + 1);
+        const bare = [PALETTE.parchment, PALETTE.parchmentShadow].some((h) => hex(h)[0] === r && hex(h)[1] === g && hex(h)[2] === b);
+        if (bare === (TERRAIN[gy * GRID_W + gx] > 0)) wrong++;
+      }
+    expect(wrong / (GRID_W * GRID_H)).toBeLessThan(0.01);
+  });
+
+  it('is richly shaded: many palette colours, forest masses with lit tops, lit and shadowed peaks, hill marks and a coast line', () => {
+    const used = Object.values(PALETTE).filter((h) => count(h) > 0);
+    expect(used.length).toBeGreaterThanOrEqual(14);
+    for (const k of ['forest', 'forestLight', 'forestShade', 'peakLight', 'mountainShadow', 'snowShade', 'meadow'] as const) expect(count(PALETTE[k]), k).toBeGreaterThan(30);
+    expect(count(PALETTE.ink)).toBeGreaterThan(800);
   });
 
   it('is deterministic for a seed and differs between seeds', () => {
@@ -31,7 +57,7 @@ describe('renderMapPixels', () => {
     let found = false;
     for (let i = 0; i < TERRAIN.length && !found; i++) {
       if (TERRAIN[i] !== 6) continue;
-      const cx = (i % GRID_W) * 2, cy = Math.floor(i / GRID_W) * 2;
+      const cx = (i % GRID_W) * SCALE, cy = Math.floor(i / GRID_W) * SCALE;
       for (let dy = -6; dy <= 6 && !found; dy++)
         for (let dx = -6; dx <= 6; dx++) {
           const p = px(img, cx + dx, cy + dy);
@@ -49,7 +75,7 @@ describe('renderMapPixels', () => {
   });
 
   it('keeps the compass corner free of land', () => {
-    for (let y = 213; y < 238; y++) for (let x = 259; x < 286; x++) expect(TERRAIN[Math.floor(y / 2) * GRID_W + Math.floor(x / 2)]).toBe(0);
+    for (let y = MAP_H - 49; y < MAP_H; y++) for (let x = MAP_W - 49; x < MAP_W; x++) expect(TERRAIN[Math.floor(y / SCALE) * GRID_W + Math.floor(x / SCALE)]).toBe(0);
   });
 
   it('uses only palette colours plus the dash shades', () => {
