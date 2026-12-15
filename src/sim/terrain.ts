@@ -439,6 +439,7 @@ export function generateTerrain(seed: number, W: number, H: number, clearing: Re
       H,
       clearing: C,
       ground: sampleGround,
+      hill: (x, y) => hillHeightAt(hills, x, y),
       noise: createPerlin(seed ^ 0x57e3),
       lake: lake && waterLevel !== undefined ? { points: lake.polygon, level: waterLevel } : undefined,
       roomOk: (list) => roomWith(lake?.polygon, list),

@@ -8,7 +8,7 @@ import { hasSpot } from './building';
 import { createOpenInitialState } from './testing/openMap';
 import { unlockAll } from './unlocks';
 import { distanceToWater, inWater } from './world';
-import { forestCells, terrainHeight } from './terrain';
+import { forestCells, generateHills, generateTerrain, hillHeightAt, terrainHeight } from './terrain';
 import { streamDistance } from './streams';
 
 const SEEDS = Array.from({ length: 200 }, (_, i) => i + 1);
@@ -182,6 +182,22 @@ describe('rivers and creeks', () => {
       }
       for (const [x, y] of forestCells(m, 1)) expect(distanceToWater(m, x + 0.5, y + 0.5)).toBeGreaterThan(0.5);
     }
+  });
+
+  it('never climb a hill: no stream runs where the land has been lifted past the hill limit', () => {
+    const W = balance.map.width;
+    const H = balance.map.height;
+    const style = { hillCount: 2.8, hillHeight: 2.4, relief: 2.8 };
+    let streams = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+      const hills = generateHills(seed, W, H, C, style.hillCount, style.hillHeight);
+      const t = generateTerrain(seed, W, H, C, { ...style, water: { rivers: 2, creeks: 3 } });
+      for (const s of t.streams ?? []) {
+        streams++;
+        for (const [x, y] of s.points) expect(hillHeightAt(hills, x, y)).toBeLessThanOrEqual(balance.map.streams.hillLimit + 1e-6);
+      }
+    }
+    expect(streams).toBeGreaterThan(30);
   });
 
   it('are the same for the same seed and different for another', () => {
