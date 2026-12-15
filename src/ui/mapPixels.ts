@@ -155,8 +155,7 @@ export function renderMapPixels(seed = 1): MapImage {
     return i;
   };
 
-  // 1. parchment
-  for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) set(x, y, PALETTE.parchment);
+  // 1. no background: everything not painted below stays transparent, so the page shows through around the land
 
   // 2. ground: flat bands by height. Near a border the higher band reaches down in long dashes and the lower one
   // reaches up in short ones, so bands melt into each other like hand hatching instead of meeting in a hard edge.
@@ -316,17 +315,14 @@ export function renderMapPixels(seed = 1): MapImage {
   }
   for (const p of peaks) drawPeak(setLand, rng, p.x, p.y, p.h, p.snowy);
 
-  // 7. coastline: a maroon outline on land next to parchment, and a drop shadow below and to the right
+  // 7. coastline: a maroon outline on land next to the open background
   const outline: [number, number][] = [];
-  const shadow: [number, number][] = [];
   for (let y = 0; y < MAP_H; y++)
     for (let x = 0; x < MAP_W; x++) {
-      if (isLand(x, y)) {
-        const open = (nx: number, ny: number) => inside(nx, ny) && !isLand(nx, ny);
-        if (open(x - 1, y) || open(x + 1, y) || open(x, y - 1) || open(x, y + 1)) outline.push([x, y]);
-      } else if (isLand(x - 1, y) || isLand(x, y - 1) || isLand(x - 1, y - 1) || isLand(x - 2, y - 1) || isLand(x - 1, y - 2)) shadow.push([x, y]);
+      if (!isLand(x, y)) continue;
+      const open = (nx: number, ny: number) => inside(nx, ny) && !isLand(nx, ny);
+      if (open(x - 1, y) || open(x + 1, y) || open(x, y - 1) || open(x, y + 1)) outline.push([x, y]);
     }
-  for (const [x, y] of shadow) set(x, y, PALETTE.parchmentShadow);
   for (const [x, y] of outline) set(x, y, PALETTE.ink);
 
   // 8. compass rose, bottom right

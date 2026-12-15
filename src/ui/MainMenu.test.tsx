@@ -259,6 +259,20 @@ describe('MainMenu location map', () => {
     expect(screen.getByText(REGIONS[2], { selector: '.map-caption' })).toBeTruthy();
   });
 
+  it('names every location next to its circle, in HTML, and draws no region names over the map', () => {
+    const { group } = openNewGame();
+    const shown = Array.from(document.querySelectorAll('.location-name')).map((n) => n.textContent);
+    expect(shown).toEqual(REGIONS.map((r) => r.replace('Between ', '').replace(' and ', ' · ')));
+    for (const r of REGIONS) expect(within(group.getByRole('radio', { name: r }).parentElement!).getAllByText(/ · /).length).toBeGreaterThan(0);
+    expect(document.querySelector('.region-label')).toBeNull();
+  });
+
+  it('marks the chosen location name', () => {
+    const { group } = openNewGame();
+    fireEvent.click(group.getByRole('radio', { name: REGIONS[2] }));
+    expect(document.querySelectorAll('.location-dot[aria-checked="true"] .location-name').length).toBe(1);
+  });
+
   it('widens the card only on the New Game screen', () => {
     renderMenu();
     const card = document.querySelector('.main-menu-card')!;

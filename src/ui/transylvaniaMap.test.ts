@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import start from '../sim/start.json';
 import { REGIONS } from '../sim/newGame';
-import { GRID_H, GRID_W, LAT_MAX, LAT_MIN, LOCATIONS, LON_MAX, LON_MIN, RIVERS, REGION_LABELS, TERRAIN, decodeTerrain, toGrid } from './transylvaniaMap';
+import { GRID_H, GRID_W, LAT_MAX, LAT_MIN, LOCATIONS, LON_MAX, LON_MIN, REGION_CENTRES, RIVERS, TERRAIN, decodeTerrain, toGrid } from './transylvaniaMap';
 
 describe('decodeTerrain', () => {
   it('decodes run-length rows', () => {
@@ -53,6 +54,27 @@ describe('locations', () => {
     expect(Object.keys(LOCATIONS).length).toBe(REGIONS.length);
     REGIONS.forEach((_, i) => expect(LOCATIONS[i]).toBeTruthy());
   });
+  it('knows where the heart of every ethnographic region lies, and each lies inside Transylvania', () => {
+    const names = new Set(start.regionPairs.flat());
+    for (const n of names) {
+      expect(REGION_CENTRES[n], n).toBeTruthy();
+      expect(landAt(REGION_CENTRES[n].lat, REGION_CENTRES[n].lon), n).toBeGreaterThanOrEqual(1);
+    }
+  });
+  it('places each location half way between the centres of its two regions', () => {
+    start.regionPairs.forEach(([a, b], i) => {
+      expect(LOCATIONS[i].lat).toBeCloseTo((REGION_CENTRES[a].lat + REGION_CENTRES[b].lat) / 2, 5);
+      expect(LOCATIONS[i].lon).toBeCloseTo((REGION_CENTRES[a].lon + REGION_CENTRES[b].lon) / 2, 5);
+    });
+  });
+  it('keeps the regions where they really are (west to east, north to south)', () => {
+    const c = REGION_CENTRES;
+    expect(c['Szilágyság'].lon).toBeLessThan(c['Mezőség'].lon);
+    expect(c['Kalotaszeg'].lon).toBeLessThan(c['Mezőség'].lon);
+    expect(c['Mezőség'].lon).toBeLessThan(c['Székelyföld'].lon);
+    expect(c['Szilágyság'].lat).toBeGreaterThan(c['Kalotaszeg'].lat);
+    expect(c['Barcaság'].lat).toBeLessThan(c['Székelyföld'].lat);
+  });
   it('puts every location on land', () => {
     for (const l of Object.values(LOCATIONS)) {
       const [x, y] = toGrid(l.lat, l.lon);
@@ -64,8 +86,7 @@ describe('locations', () => {
     for (let i = 0; i < pts.length; i++)
       for (let j = i + 1; j < pts.length; j++) expect(Math.hypot(pts[i][0] - pts[j][0], pts[i][1] - pts[j][1])).toBeGreaterThanOrEqual(6);
   });
-  it('has five region labels and five rivers', () => {
-    expect(REGION_LABELS.length).toBe(5);
+  it('has five rivers', () => {
     expect(RIVERS.length).toBe(5);
   });
 });

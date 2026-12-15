@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { REGIONS } from '../sim/newGame';
 import { MAP_H, MAP_W, PALETTE, renderMapPixels, type MapImage } from './mapPixels';
 import { RADIO_KEYS } from './radioKeys';
-import { GRID_H, GRID_W, LOCATIONS, REGION_LABELS, toGrid } from './transylvaniaMap';
+import { GRID_H, GRID_W, LOCATIONS, toGrid } from './transylvaniaMap';
 
 let cached: MapImage | null = null;
 /** The map pixels are drawn once per page load. */
@@ -58,6 +58,9 @@ function Die() {
 }
 
 /** Key order follows the layout: the circles on the map, then Random below it. */
+/** "Between A and B" as "A · B", the name written beside each circle. */
+const shortName = (region: string) => region.replace('Between ', '').replace(' and ', ' · ');
+
 const VALUES = [...REGIONS.map((_, i) => String(i)), 'random'];
 const RANDOM = VALUES.length - 1;
 const RANDOM_CAPTION = 'Random: the seed picks a spot';
@@ -102,9 +105,6 @@ export function LocationMap({ value, onChange }: { value: string; onChange: (v: 
       <div role="radiogroup" aria-labelledby={id} className="location-group">
         <div className="location-map">
           <canvas ref={canvas} width={MAP_W} height={MAP_H} aria-hidden="true" />
-          {REGION_LABELS.map((l) => (
-            <span key={l.name} className="region-label" aria-hidden="true" style={pct(toGrid(l.lat, l.lon))}>{l.name}</span>
-          ))}
           {REGIONS.map((name, i) => {
             const loc = LOCATIONS[i];
             if (!loc) return null; // a region without a map position (the unit test catches this) stays pickable via Random only
@@ -119,7 +119,7 @@ export function LocationMap({ value, onChange }: { value: string; onChange: (v: 
                 aria-checked={checked}
                 aria-label={name}
                 tabIndex={checked ? 0 : -1}
-                className="location-dot"
+                className={`location-dot side-${loc.side}`}
                 style={pct(toGrid(loc.lat, loc.lon))}
                 onClick={() => onChange(v)}
                 onKeyDown={(e) => onKeyDown(e, i)}
@@ -127,6 +127,7 @@ export function LocationMap({ value, onChange }: { value: string; onChange: (v: 
               >
                 {checked && <Pennant />}
                 <Dot />
+                <span className="location-name" aria-hidden="true">{shortName(name)}</span>
               </button>
             );
           })}

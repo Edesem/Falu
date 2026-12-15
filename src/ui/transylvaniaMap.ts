@@ -1,3 +1,5 @@
+import start from '../sim/start.json';
+
 /** The Transylvania relief map behind the New Game location picker: terrain grid, projection, places, rivers. Pure data. */
 
 export const GRID_W = 144;
@@ -40,24 +42,32 @@ export const TERRAIN = decodeTerrain(
 export interface MapLocation {
   lat: number;
   lon: number;
+  /** Which side of the circle its name is written on, so the names never overlap. */
+  side: 'left' | 'right' | 'top' | 'bottom';
 }
 
-/** One spawn location per `start.regionPairs` entry, keyed by pair index (same order as REGIONS in sim/newGame.ts). */
-export const LOCATIONS: Record<number, MapLocation> = {
-  0: { lat: 46.77, lon: 23.6 }, // Kalotaszeg / Mezőség (Kolozsvár)
-  1: { lat: 46.55, lon: 24.75 }, // Mezőség / Székelyföld
-  2: { lat: 47.02, lon: 22.98 }, // Szilágyság / Kalotaszeg
-  3: { lat: 47.12, lon: 23.85 }, // Mezőség / Szilágyság (Dés)
-  4: { lat: 45.92, lon: 25.75 }, // Székelyföld / Barcaság
+/** Where the heart of each ethnographic region lies (lat, lon). Every name in `start.regionPairs` needs one. */
+export const REGION_CENTRES: Record<string, { lat: number; lon: number }> = {
+  Szilágyság: { lat: 47.25, lon: 22.95 }, // around Zilah (Zalău), the Szilágy hills
+  Kalotaszeg: { lat: 46.85, lon: 23.1 }, // around Bánffyhunyad (Huedin)
+  Mezőség: { lat: 46.85, lon: 24.25 }, // the Transylvanian Plain between the Szamos and the Maros
+  Székelyföld: { lat: 46.3, lon: 25.45 }, // Hargita, Kovászna and the east of Maros county
+  Barcaság: { lat: 45.75, lon: 25.55 }, // the Burzenland around Brassó (Brașov)
 };
 
-export const REGION_LABELS: { name: string; lat: number; lon: number }[] = [
-  { name: 'Szilágyság', lat: 47.25, lon: 22.85 },
-  { name: 'Kalotaszeg', lat: 46.8, lon: 22.95 },
-  { name: 'Mezőség', lat: 46.8, lon: 24.2 },
-  { name: 'Székelyföld', lat: 46.45, lon: 25.55 },
-  { name: 'Barcaság', lat: 45.62, lon: 25.45 },
-];
+/** Which side of its circle each location's name is written on, so the names never overlap. */
+const SIDES: MapLocation['side'][] = ['bottom', 'bottom', 'left', 'top', 'left'];
+
+/**
+ * One spawn location per `start.regionPairs` entry, keyed by pair index (same order as REGIONS in sim/newGame.ts).
+ * A location lies in between: half way between the centres of its two regions.
+ */
+export const LOCATIONS: Record<number, MapLocation> = Object.fromEntries(
+  start.regionPairs.map(([a, b], i) => [
+    i,
+    { lat: (REGION_CENTRES[a].lat + REGION_CENTRES[b].lat) / 2, lon: (REGION_CENTRES[a].lon + REGION_CENTRES[b].lon) / 2, side: SIDES[i] ?? 'bottom' },
+  ]),
+);
 
 /** Rivers as [lat, lon] polylines. */
 export const RIVERS: [number, number][][] = [

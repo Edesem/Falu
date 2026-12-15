@@ -25,13 +25,14 @@ describe('renderMapPixels', () => {
     return n;
   };
 
+  /** A pixel with no ink at all: the map has no background of its own, so it shows the page behind it. */
+  const clear = (x: number, y: number) => x < 0 || y < 0 || x >= MAP_W || y >= MAP_H || img.data[(y * MAP_W + x) * 4 + 3] === 0;
+
   it('keeps the traced borders: the centre pixel of a cell is land exactly where the grid says so', () => {
     let wrong = 0;
     for (let gy = 0; gy < GRID_H; gy++)
       for (let gx = 0; gx < GRID_W; gx++) {
-        const [r, g, b] = px(img, gx * SCALE + 1, gy * SCALE + 1);
-        const bare = [PALETTE.parchment, PALETTE.parchmentShadow].some((h) => hex(h)[0] === r && hex(h)[1] === g && hex(h)[2] === b);
-        if (bare === (TERRAIN[gy * GRID_W + gx] > 0)) wrong++;
+        if (clear(gx * SCALE + 1, gy * SCALE + 1) === (TERRAIN[gy * GRID_W + gx] > 0)) wrong++;
       }
     expect(wrong / (GRID_W * GRID_H)).toBeLessThan(0.01);
   });
@@ -48,8 +49,11 @@ describe('renderMapPixels', () => {
     expect(Array.from(renderMapPixels(2).data)).not.toEqual(Array.from(img.data));
   });
 
-  it('leaves a parchment corner pixel parchment', () => {
-    expect(px(img, 0, 0)).toEqual(hex(PALETTE.parchment));
+  it('has no background: the corners and the sea around the land are fully transparent', () => {
+    for (const [x, y] of [[0, 0], [MAP_W - 1, 0], [0, MAP_H - 1], [MAP_W / 2, 3]]) expect(clear(x, y)).toBe(true);
+    let opaque = 0;
+    for (let i = 3; i < img.data.length; i += 4) if (img.data[i] === 255) opaque++;
+    expect(opaque / (MAP_W * MAP_H)).toBeLessThan(0.55); // only land, coast and the compass are painted
   });
 
   it('draws snow on high peaks', () => {
@@ -137,7 +141,7 @@ describe('renderMapPixels', () => {
       for (let x = 1; x < MAP_W - 1; x++) {
         if (!is(x, y, PALETTE.ink)) continue;
         const nearGround = [PALETTE.lowland, PALETTE.plain, PALETTE.meadow, PALETTE.upland].some((h) => is(x, y - 1, h) || is(x, y + 1, h));
-        const nearCoast = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => is(x + dx, y + dy, PALETTE.parchment) || is(x + dx, y + dy, PALETTE.parchmentShadow));
+        const nearCoast = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => clear(x + dx, y + dy));
         if (nearGround && !nearCoast) strokes++;
       }
     expect(strokes).toBeGreaterThan(1500);
@@ -154,6 +158,7 @@ describe('renderMapPixels', () => {
     const allowed = new Set(Object.values(PALETTE).map((h) => hex(h).join(',')));
     const bad = new Set<string>();
     for (let i = 0; i < img.data.length; i += 4) {
+      if (img.data[i + 3] === 0) continue; // the transparent background
       const k = `${img.data[i]},${img.data[i + 1]},${img.data[i + 2]}`;
       if (img.data[i + 3] !== 255) bad.add('alpha');
       if (!allowed.has(k)) bad.add(k);
