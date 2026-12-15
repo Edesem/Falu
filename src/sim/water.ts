@@ -65,8 +65,13 @@ export interface WaterPlan {
 
 const SMALL_CLASS = L.classes.findIndex((c) => c.name === 'small');
 
-/** Rolls the lake's size class and how many rivers and creeks to try for. A map never rolls no water at all. */
-export function rollWaterPlan(rng: () => number, W: number, H: number): WaterPlan {
+/** Rolls the lake's size class and how many rivers and creeks to try for. A map never rolls no water at all, but a player may ask for none. */
+export function rollWaterPlan(rng: () => number, W: number, H: number, wanted: Partial<WaterPlan> = {}): WaterPlan {
+  // The seed's rolls are all drawn first, so a choice only replaces what was rolled and never shifts the rest of the map.
+  return { ...rollPlan(rng, W, H), ...wanted };
+}
+
+function rollPlan(rng: () => number, W: number, H: number): WaterPlan {
   const lakeClass = pickWeighted(
     L.classes.map((c) => c.weight),
     rng(),

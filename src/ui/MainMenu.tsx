@@ -2,7 +2,7 @@ import { useId, useState, useSyncExternalStore, type KeyboardEvent } from 'react
 import { graphics } from '../view/graphics';
 import { useAudio } from './audio';
 import { GRASS_LABEL, GRASS_NEXT, RESOLUTION_LABEL, RESOLUTION_NEXT } from './graphicsLabels';
-import { REGIONS, type MapSize, type NewGameOptions, type TerrainChoice, type WoodsChoice } from '../sim/newGame';
+import { REGIONS, type CreeksChoice, type LakeChoice, type MapSize, type NewGameOptions, type RiversChoice, type TerrainChoice, type WoodsChoice } from '../sim/newGame';
 import type { Culture } from '../sim/state';
 import { useGame } from './useGame';
 
@@ -117,6 +117,9 @@ function NewGame({ onStart, back }: { onStart: () => void; back: () => void }) {
   const [region, setRegion] = useState('random');
   const [terrain, setTerrain] = useState<TerrainChoice | 'random'>('random');
   const [woods, setWoods] = useState<WoodsChoice | 'random'>('random');
+  const [lake, setLake] = useState<LakeChoice | 'random'>('random');
+  const [rivers, setRivers] = useState<RiversChoice | 'random'>('random');
+  const [creeks, setCreeks] = useState<CreeksChoice | 'random'>('random');
   const [mapSize, setMapSize] = useState<MapSize>('small');
   const [cozy, setCozy] = useState(false);
   const [seedText, setSeedText] = useState('');
@@ -131,6 +134,9 @@ function NewGame({ onStart, back }: { onStart: () => void; back: () => void }) {
         if (region !== 'random') options.region = Number(region);
         if (terrain !== 'random') options.terrain = terrain;
         if (woods !== 'random') options.woods = woods;
+        if (lake !== 'random') options.lake = lake;
+        if (rivers !== 'random') options.rivers = rivers;
+        if (creeks !== 'random') options.creeks = creeks;
         game.newGame(name.trim() || DEFAULT_NAME, seedFromText(seedText), options);
         onStart();
       }}
@@ -177,6 +183,39 @@ function NewGame({ onStart, back }: { onStart: () => void; back: () => void }) {
           { value: 'sparse', label: 'Sparse' },
           { value: 'normal', label: 'Normal' },
           { value: 'thick', label: 'Thick' },
+        ]}
+      />
+      <ChoiceGroup
+        label="Lake"
+        value={lake}
+        onChange={setLake}
+        options={[
+          { value: 'random', label: 'Random' },
+          { value: 'none', label: 'None' },
+          { value: 'small', label: 'Small' },
+          { value: 'large', label: 'Large' },
+        ]}
+      />
+      <ChoiceGroup
+        label="Rivers"
+        value={rivers}
+        onChange={setRivers}
+        options={[
+          { value: 'random', label: 'Random' },
+          { value: 'none', label: 'None' },
+          { value: 'one', label: 'One' },
+          { value: 'two', label: 'Two' },
+        ]}
+      />
+      <ChoiceGroup
+        label="Creeks"
+        value={creeks}
+        onChange={setCreeks}
+        options={[
+          { value: 'random', label: 'Random' },
+          { value: 'none', label: 'None' },
+          { value: 'few', label: 'A few' },
+          { value: 'many', label: 'Many' },
         ]}
       />
       <ChoiceGroup
