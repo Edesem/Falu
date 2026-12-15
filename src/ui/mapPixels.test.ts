@@ -78,6 +78,78 @@ describe('renderMapPixels', () => {
     for (let y = MAP_H - 49; y < MAP_H; y++) for (let x = MAP_W - 49; x < MAP_W; x++) expect(TERRAIN[Math.floor(y / SCALE) * GRID_W + Math.floor(x / SCALE)]).toBe(0);
   });
 
+  const is = (x: number, y: number, h: string) => {
+    if (x < 0 || y < 0 || x >= MAP_W || y >= MAP_H) return false;
+    const p = px(img, x, y), c = hex(h);
+    return p[0] === c[0] && p[1] === c[1] && p[2] === c[2];
+  };
+
+  it('joins the snow along the ridges into long connected caps, not isolated dots', () => {
+    const seen = new Uint8Array(MAP_W * MAP_H);
+    let biggest = 0;
+    for (let y = 0; y < MAP_H; y++)
+      for (let x = 0; x < MAP_W; x++) {
+        if (seen[y * MAP_W + x] || !is(x, y, PALETTE.snow)) continue;
+        let size = 0;
+        const stack = [[x, y]];
+        seen[y * MAP_W + x] = 1;
+        while (stack.length) {
+          const [cx, cy] = stack.pop()!;
+          size++;
+          for (let dy = -1; dy <= 1; dy++)
+            for (let dx = -1; dx <= 1; dx++) {
+              const nx = cx + dx, ny = cy + dy;
+              if (!is(nx, ny, PALETTE.snow) || seen[ny * MAP_W + nx]) continue;
+              seen[ny * MAP_W + nx] = 1;
+              stack.push([nx, ny]);
+            }
+        }
+        biggest = Math.max(biggest, size);
+      }
+    expect(biggest).toBeGreaterThan(400);
+  });
+
+  it('gives the woods dark undersides: ink teeth hang below the forest masses', () => {
+    let teeth = 0;
+    for (let y = 1; y < MAP_H; y++)
+      for (let x = 0; x < MAP_W; x++) if (is(x, y, PALETTE.ink) && (is(x, y - 1, PALETTE.forestShade) || is(x, y - 1, PALETTE.forest))) teeth++;
+    expect(teeth).toBeGreaterThan(400);
+  });
+
+  it('hatches band borders with short horizontal dashes of the neighbouring band', () => {
+    const bands = [PALETTE.lowland, PALETTE.plain, PALETTE.meadow, PALETTE.upland, PALETTE.foothill, PALETTE.snowShade];
+    let dashes = 0;
+    for (let y = 0; y < MAP_H; y++)
+      for (let x = 1; x < MAP_W - 6; x++)
+        for (const a of bands) {
+          if (!is(x, y, a) || is(x - 1, y, a)) continue;
+          let n = 0;
+          while (n < 7 && is(x + n, y, a)) n++;
+          const around = bands.find((b) => b !== a && is(x - 1, y, b));
+          if (n >= 2 && n <= 5 && around && is(x + n, y, around)) dashes++;
+        }
+    expect(dashes).toBeGreaterThan(600);
+  });
+
+  it('draws ink contour and hill strokes across the open ground, not only along the coast', () => {
+    let strokes = 0;
+    for (let y = 1; y < MAP_H - 1; y++)
+      for (let x = 1; x < MAP_W - 1; x++) {
+        if (!is(x, y, PALETTE.ink)) continue;
+        const nearGround = [PALETTE.lowland, PALETTE.plain, PALETTE.meadow, PALETTE.upland].some((h) => is(x, y - 1, h) || is(x, y + 1, h));
+        const nearCoast = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => is(x + dx, y + dy, PALETTE.parchment) || is(x + dx, y + dy, PALETTE.parchmentShadow));
+        if (nearGround && !nearCoast) strokes++;
+      }
+    expect(strokes).toBeGreaterThan(1500);
+  });
+
+  it('draws the compass as a solid ink star in a heavy ring', () => {
+    const cx = MAP_W - 25, cy = MAP_H - 25;
+    let solid = 0;
+    for (let dy = -6; dy <= 6; dy++) for (let dx = -6; dx <= 6; dx++) if (is(cx + dx, cy + dy, PALETTE.ink)) solid++;
+    expect(solid).toBeGreaterThan(80);
+  });
+
   it('uses only palette colours', () => {
     const allowed = new Set(Object.values(PALETTE).map((h) => hex(h).join(',')));
     const bad = new Set<string>();
