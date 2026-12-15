@@ -1,8 +1,10 @@
 import balance from '../sim/balance.json';
 import * as THREE from 'three';
+import { generateMap } from '../sim/map';
 import { plantedGrowth, plantedKey, plantedModel } from './plantedTrees';
 
 const node = { id: 1, kind: 'tree' as const, x: 1, y: 1, amount: 1, plantedOn: 10 };
+const map = generateMap(5);
 const YEAR = 4 * balance.daysPerSeason;
 
 describe('planted tree look', () => {
@@ -30,11 +32,22 @@ describe('planted tree look', () => {
     expect(plantedKey(summer, node)).not.toBe(plantedKey(winter, node));
     const crown = (day: number) => {
       let c = '';
-      plantedModel(day, node).traverse((o) => {
+      plantedModel(day, { ...node, x: -30, y: -30 }, map).traverse((o) => {
         if (o instanceof THREE.Mesh && o.geometry instanceof THREE.ConeGeometry) c = (o.material as THREE.MeshStandardMaterial).color.getHexString();
       });
       return c;
     };
     expect(crown(summer)).not.toBe(crown(winter));
+  });
+
+  it('draws the toy tree as a cone above the tree line and a round crown below it', () => {
+    const shapes = (n: typeof node) => {
+      const out: string[] = [];
+      plantedModel(10 + 3 * YEAR, n, map).traverse((o) => o instanceof THREE.Mesh && out.push(o.geometry.type));
+      return out;
+    };
+    expect(shapes({ ...node, x: -30, y: -30 })).toContain('ConeGeometry');
+    expect(shapes(node)).not.toContain('ConeGeometry');
+    expect(shapes(node)).toContain('IcosahedronGeometry');
   });
 });

@@ -132,7 +132,7 @@ describe('builders freeze what never moves', () => {
     expectFrozen(stoneModel(node('stone')));
     expectFrozen(outcropModel(node('outcrop')));
     expectFrozen(bushModel(node('bush'), true));
-    expectFrozen(plantedModel(5, node('tree')));
+    expectFrozen(plantedModel(5, node('tree'), s.map));
   });
 
   it('building models keep correct world matrices and plot fences are frozen', () => {

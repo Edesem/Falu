@@ -18,7 +18,7 @@ import { treeLook, type TreeLook } from './treeLook';
 import { FOLIAGE } from './looks';
 import { leafTint, type TreeLibrary, type TreeModel } from './ezTreeLibrary';
 import { surroundScale } from './ground';
-import { TREE_TIERS, VARIANTS, leafLook, pickVariant, speciesOf, tierFor, treeHeight, type Species } from './treeSpecies';
+import { TREE_TIERS, VARIANTS, leafLook, pickVariant, speciesOf, tierFor, treeHeight, treeSpeciesAt, type Species } from './treeSpecies';
 
 const FULL_LOOK = treeLook('mature');
 /** Wild trees within this many world units of the camera focus use the full models. */
@@ -113,7 +113,7 @@ export function buildTrees(
       scale: 0.95 + rnd() * 0.45,
       rot: rnd() * 6.28,
       tint: rnd(),
-      conifer: rnd() < 0.72,
+      conifer: treeSpeciesAt(s.map, node.x, node.y) === 'pine',
       nodeId: node.id,
       stage: 'mature',
       hill: false,
@@ -141,7 +141,7 @@ export function buildTrees(
       scale: 0.9 + rnd() * 0.8,
       rot: rnd() * 6.28,
       tint: rnd(),
-      conifer: rnd() < (dist > 8 ? 0.8 : 0.6),
+      conifer: treeSpeciesAt(s.map, x, z) === 'pine',
       stage: 'mature',
       hill: true,
       variant: 0,
