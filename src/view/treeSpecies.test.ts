@@ -21,13 +21,18 @@ describe('species and variant choice', () => {
 });
 
 describe('which model a tree uses', () => {
-  it('maps stages to a model tier: stump trunk, small for young, medium for mature, far on the hills', () => {
+  it('maps stages to a model tier: stump trunk, small for young, medium for mature', () => {
     expect(tierFor('stump', false)).toBe('stump');
     expect(tierFor('sapling', false)).toBe('small');
     expect(tierFor('young', false)).toBe('small');
     expect(tierFor('mature', false)).toBe('medium');
-    expect(tierFor('mature', true)).toBe('far');
     expect(tierFor('gone', false)).toBe('none');
+  });
+
+  it('draws the woods on the hills like the forest: the full model near the camera focus, the thin one far away', () => {
+    expect(tierFor('mature', true, true)).toBe('medium');
+    expect(tierFor('mature', true, false)).toBe('far');
+    expect(tierFor('gone', true)).toBe('none');
   });
 
   it('draws wild trees far from the camera focus with the thin far model, but keeps stumps and gone trees as they are', () => {
@@ -96,6 +101,11 @@ describe('tuned EZ-Tree options', () => {
     expect(far.branch.children[0]).toBeLessThan(near.branch.children[0]);
     expect(far.branch.segments[0]).toBeLessThanOrEqual(near.branch.segments[0]);
     expect(near.branch.segments[0]).toBeLessThan(8);
+  });
+
+  it('keeps some foliage on far pines, so distant woods are not bare sticks', () => {
+    const rich = { ...preset(), leaves: { count: 400, size: 1 } };
+    expect(tunedOptions(rich, 'pine', 'far').leaves.count).toBeGreaterThan(8);
   });
 
   it('makes the remaining leaves bigger to make up for the ones taken out', () => {

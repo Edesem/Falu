@@ -36,7 +36,7 @@ import { AdaptiveResolution, grassPixelRatio, pixelRatioCap } from './resolution
 import { hasSwayingCasters, ShadowSchedule, shadowsOnDemand } from './shadowSchedule';
 import { SHADOW_HALF_HEIGHT, SHADOW_HALF_WIDTH, ShadowFocus } from './shadowFocus';
 import { makeMoon } from './moon';
-import { buildSurroundings, LOOKS, skyTexture } from './ground';
+import { buildSurroundings, LOOKS, skyTexture, surroundScale } from './ground';
 import { bakeSkyEnv } from './seasonEnv';
 import { groundMaterial, loadGroundTextures } from './groundMaterial';
 import { createGroundWeights, syncGroundWeights } from './groundWeights';
@@ -136,9 +136,9 @@ function badge(kind: BadgeKind): THREE.Sprite {
 }
 
 /** Reflections and fog for a season; the sky, sun and colours follow the time of day each frame. */
-function applySeasonLook(scene: THREE.Scene, season: Season, envs: Map<Season, THREE.Texture>, pmrem: THREE.PMREMGenerator) {
+function applySeasonLook(scene: THREE.Scene, season: Season, envs: Map<Season, THREE.Texture>, pmrem: THREE.PMREMGenerator, haze = 1) {
   const look = LOOKS[season];
-  scene.fog = new THREE.Fog(look.fog, 55, 230);
+  scene.fog = new THREE.Fog(look.fog, 55, 230 * haze);
   let env = envs.get(season);
   if (!env) {
     env = bakeSkyEnv(pmrem, skyTexture(season));
@@ -312,7 +312,7 @@ export function VillageView() {
     const groundWeights = createGroundWeights(map);
     const groundMat = groundMaterial(groundWeights, map, loadGroundTextures(renderer.capabilities.getMaxAnisotropy()));
     const ground = buildGroundMesh(map, groundMat.material);
-    const surroundings = buildSurroundings(map);
+    const surroundings = buildSurroundings(map, groundMat.material);
     const trees = buildTrees(store.state, { holdToyTrees: true });
     // The realistic EZ-Tree models are big, so they load after the first frame; the forest is left undrawn until then rather than showing the toy trees.
     const stopTreeLoad = startEzTrees(loadTreeLibrary(map.seed ?? 1), trees, () => refresh());
@@ -495,7 +495,7 @@ export function VillageView() {
       const now = calendarOf(s.day).season;
       if (now !== season) {
         season = now;
-        applySeasonLook(scene, now, envs, pmrem);
+        applySeasonLook(scene, now, envs, pmrem, surroundScale(store.state.map));
         skyKey = '';
         surroundings.recolor(now);
         trees.recolor(now);

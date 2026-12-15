@@ -30,10 +30,11 @@ export function pickVariant(x: number, z: number, count = VARIANTS): number {
 
 export function tierFor(stage: TreeStage | 'gone', hill: boolean, near = true): Tier {
   if (stage === 'gone') return 'none';
-  if (hill) return 'far';
   if (stage === 'stump') return 'stump';
   // Trees far from the camera focus use the thin model: the full ones are only worth their vertices up close.
+  // The woods on the hills follow the same rule, so the land around the map looks like the map.
   if (!near) return 'far';
+  if (hill) return 'medium';
   return stage === 'mature' ? 'medium' : 'small';
 }
 
@@ -88,8 +89,8 @@ export interface TunableOptions {
 export function tunedOptions<T extends TunableOptions>(preset: T, species: Species, tier: 'small' | 'medium' | 'far'): T {
   const o = JSON.parse(JSON.stringify(preset)) as T;
   const far = tier === 'far';
-  const leaves = (species === 'pine' ? (far ? 0 : 0.18) : far ? 0.1 : 0.4) * (tier === 'small' ? 0.7 : 1);
-  o.leaves.count = far && species === 'pine' ? 2 : Math.max(2, Math.round(o.leaves.count * leaves));
+  const leaves = (species === 'pine' ? (far ? 0.06 : 0.18) : far ? 0.1 : 0.4) * (tier === 'small' ? 0.7 : 1);
+  o.leaves.count = Math.max(2, Math.round(o.leaves.count * leaves));
   const cut = (v: number, k: number, min: number) => Math.max(min, Math.ceil(v * k));
   for (const k of [0, 1, 2, 3]) {
     if (o.branch.segments[k] !== undefined) o.branch.segments[k] = far ? Math.min(o.branch.segments[k], 3) : cut(o.branch.segments[k], 0.55, 3);

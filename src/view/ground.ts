@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Season } from '../sim/calendar';
 import type { GameMap } from '../sim/map';
 import { terrainHeight } from '../sim/terrain';
+import balance from '../sim/balance.json';
 import { hillColor } from './groundColor';
 import { buildHillGeometry } from './hillMesh';
 import { fbm, hash2 } from './noise';
@@ -71,6 +72,15 @@ function grainTexture(): { texture: THREE.CanvasTexture; mean: number } {
   return { texture, mean: mean || 1 };
 }
 
+/**
+ * How much bigger than the small map's the land around a map is: the hills, their woods, the far ridges and the haze
+ * all grow with it, so the ridges stand as far (in proportion to the map) on a large map as on a small one.
+ */
+export function surroundScale(map: { width: number; height: number }): number {
+  const small = balance.map.sizes.small;
+  return Math.hypot(map.width, map.height) / Math.hypot(small.width, small.height);
+}
+
 /** Height of the hills' surface: the land, kept just under the playable ground inside the map. */
 export function hillHeight(map: GameMap, x: number, z: number): number {
   const inside = x > 0 && z > 0 && x < map.width && z < map.height;
@@ -78,7 +88,7 @@ export function hillHeight(map: GameMap, x: number, z: number): number {
 }
 
 /** The hills ringing the village, as high as the map's seed made them, and the far Carpathian ridges. */
-export function buildSurroundings(map: GameMap): {
+export function buildSurroundings(map: GameMap, groundMaterial?: THREE.Material): {
   hills: THREE.Mesh;
   mountains: THREE.Mesh;
   recolor: (season: Season) => void;
@@ -86,7 +96,8 @@ export function buildSurroundings(map: GameMap): {
   hillColors: { texture: THREE.DataTexture; origin: [number, number]; size: [number, number] };
 } {
   const { width, height } = map;
-  const pad = 60;
+  const scale = surroundScale(map);
+  const pad = 60 * scale;
   const { geometry: geo, lattice } = buildHillGeometry(
     (x, z) => hillHeight(map, x, z),
     { minX: -pad, minZ: -pad, maxX: width + pad, maxZ: height + pad },
@@ -105,9 +116,11 @@ export function buildSurroundings(map: GameMap): {
   const origin: [number, number] = [lattice.x0 - lattice.dx / 2, lattice.z0 - lattice.dz / 2];
   const size: [number, number] = [texW * lattice.dx, texH * lattice.dz];
   const detail = grainTexture();
-  const material = new THREE.MeshStandardMaterial({ roughness: 1, map: detail.texture });
+  // Given the ground's own material, the hills are the same ground as the map: same textures, tints and haze.
+  const material = groundMaterial ?? new THREE.MeshStandardMaterial({ roughness: 1, map: detail.texture });
+  if (!groundMaterial) {
   // Divide out the grain's average so the hills keep the meadow's colour on average.
-  material.color.setScalar(1 / detail.mean);
+  (material as THREE.MeshStandardMaterial).color.setScalar(1 / detail.mean);
   // The baked colours only live in a shader uniform, which a scan of the material's properties does not find.
   material.userData.ownedTextures = [colorMap];
   material.onBeforeCompile = (shader) => {
@@ -121,18 +134,19 @@ export function buildSurroundings(map: GameMap): {
       .replace('#include <common>', '#include <common>\nvarying vec2 vHillXZ;\nuniform sampler2D hillColors;\nuniform vec2 hillOrigin;\nuniform vec2 hillSize;')
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= texture2D(hillColors, (vHillXZ - hillOrigin) / hillSize).rgb;');
   };
+  }
   const hills = new THREE.Mesh(geo, material);
   hills.receiveShadow = true;
 
   // Far ridges: a ring of jagged peaks.
-  const ring = new THREE.CylinderGeometry(115, 115, 1, 240, 24, true);
+  const ring = new THREE.CylinderGeometry(115 * scale, 115 * scale, 1, 240, 24, true);
   const rp = ring.attributes.position as THREE.BufferAttribute;
   for (let i = 0; i < rp.count; i++) {
     const x = rp.getX(i);
     const z = rp.getZ(i);
     const a = Math.atan2(z, x);
     const frac = rp.getY(i) + 0.5;
-    const peak = 14 + fbm(Math.cos(a) * 3 + 5, Math.sin(a) * 3 + 5, 5, 21) * 40;
+    const peak = (14 + fbm(Math.cos(a) * 3 + 5, Math.sin(a) * 3 + 5, 5, 21) * 40) * scale;
     rp.setY(i, -2 + (peak + 2) * frac);
   }
   ring.computeVertexNormals();
@@ -143,6 +157,8 @@ export function buildSurroundings(map: GameMap): {
 
   const recolor = (season: Season) => {
     const look = LOOKS[season];
+    // The ground's own material tints itself by season; only the hills' stand-in has baked colours.
+    if (!groundMaterial)
     for (let j = 0; j < texH; j++)
       for (let i = 0; i < texW; i++) {
         const [r, g, b] = hillColor(lattice.x0 + i * lattice.dx, lattice.z0 + j * lattice.dz, lattice.height(i, j), season, width, height);
@@ -160,7 +176,8 @@ export function buildSurroundings(map: GameMap): {
     const woods = new THREE.Color(season === 'winter' ? '#c9d3dc' : season === 'autumn' ? '#7d7550' : '#5d7a5a').lerp(rock, 0.35);
     const snowLine = season === 'winter' ? 10 : season === 'summer' ? 36 : 28;
     for (let i = 0; i < rp.count; i++) {
-      const y = rp.getY(i);
+      // Snow and tree lines are set for the small map's ridges; taller ridges keep the same look.
+      const y = rp.getY(i) / scale;
       const a = Math.atan2(rp.getZ(i), rp.getX(i));
       const n = fbm(Math.cos(a) * 9 + 3, Math.sin(a) * 9 + y * 0.15, 3, 41);
       const treeLine = 12 + n * 10;
