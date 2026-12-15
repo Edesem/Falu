@@ -1194,6 +1194,7 @@ export function VillageView() {
       controls.update();
       // The far and full tree models cast different shadows, so a repack invalidates the shadow map.
       if (trees.setFocus(controls.target.x, controls.target.z)) shadowKey++;
+      if (trees.animateFade(performance.now())) shadowKey++;
       if (shadowFocus.follow(controls.target.x, controls.target.z)) {
         placeSun();
         shadowKey++;
