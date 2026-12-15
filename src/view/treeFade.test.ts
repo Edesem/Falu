@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { lightFromOutside } from './ezTreeLibrary';
 import { FADE_ATTRIBUTE, FADE_MS, createFadeAttribute, ditherKeeps, fadeAlpha, fadeValue, fadeMaterial, fadeProgress, patchFadeShader, withFade } from './treeFade';
 
 describe('fade timing', () => {
@@ -48,8 +49,30 @@ describe('fade geometry and material', () => {
     const base = new THREE.MeshPhongMaterial();
     const copy = fadeMaterial(base);
     expect(copy).not.toBe(base);
-    expect(copy.onBeforeCompile).toBe(patchFadeShader);
-    expect(base.onBeforeCompile).not.toBe(patchFadeShader);
+    expect(base.onBeforeCompile).not.toBe(copy.onBeforeCompile);
+    const shader = { vertexShader: '#include <common>\n#include <begin_vertex>', fragmentShader: '#include <common>\n#include <clipping_planes_fragment>' };
+    copy.onBeforeCompile(shader as never, {} as never);
+    expect(shader.fragmentShader).toContain('discard');
+  });
+
+  it("keeps the base material's own shader patch, so the crown lighting survives the fade wrapper", () => {
+    const base = new THREE.MeshPhongMaterial();
+    lightFromOutside(base);
+    const copy = fadeMaterial(base);
+    const shader = {
+      vertexShader: '#include <common>\n#include <begin_vertex>',
+      fragmentShader: '#include <common>\n#include <clipping_planes_fragment>\n#include <normal_fragment_begin>',
+    };
+    copy.onBeforeCompile(shader as never, {} as never);
+    expect(shader.fragmentShader).toContain('discard');
+    expect(shader.fragmentShader).not.toContain('normal *= faceDirection');
+    expect(copy.customProgramCacheKey()).toContain('faluTreeFade');
+    expect(copy.customProgramCacheKey()).toContain(base.customProgramCacheKey());
+  });
+
+  it('gives a faded copy of a plain material a different program key from the original', () => {
+    const base = new THREE.MeshPhongMaterial();
+    expect(fadeMaterial(base).customProgramCacheKey()).not.toBe(base.customProgramCacheKey());
   });
 });
 

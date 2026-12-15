@@ -70,7 +70,7 @@ export function plantedModel(day: number, n: GameNode, map: GameMap): THREE.Grou
   g.add(trunk);
   if (!stump) {
     // The toy cone follows the same rule: a spruce cone above the tree line, a round oak crown below it.
-    const spruce = plantedSpecies(map, n) === 'pine';
+    const spruce = plantedSpecies(map, n) === 'spruce';
     const crown = spruce
       ? new THREE.Mesh(geo('planted-crown', () => new THREE.ConeGeometry(0.28, 0.9, 7)), mat(FOLIAGE[calendarOf(day).season].conifer, { flat: true }))
       : new THREE.Mesh(
@@ -107,6 +107,9 @@ function ezPlanted(g: THREE.Group, day: number, n: GameNode, lib: TreeLibrary, m
     let leafMat = leafMaterials.get(key);
     if (!leafMat) {
       leafMat = model.leaf.clone();
+      // A clone does not keep the shader patch.
+      leafMat.onBeforeCompile = model.leaf.onBeforeCompile;
+      leafMat.customProgramCacheKey = model.leaf.customProgramCacheKey;
       leafMat.color.copy(leafTint(species, new THREE.Color(look.color)));
       leafMaterials.set(key, leafMat);
     }

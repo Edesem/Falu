@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { markShared } from './materials';
-import { TREE_TIERS, VARIANTS, tunedOptions, variantSeeds, type Species, type TunableOptions } from './treeSpecies';
+import { crownNormals, crownShade, leadingBranches, thinLeafCards, trunkStub } from './treeGeometry';
+import { FAR_LEAVES, TREE_TIERS, VARIANTS, crownSpread, keptBranches, tunedOptions, variantSeeds, type Species, type TunableOptions } from './treeSpecies';
 
 /** One generated tree shape: branch and leaf geometry normalised to unit height, with the species' shared materials. */
 export interface TreeModel {
@@ -15,19 +16,20 @@ export type TreeLibrary = Record<Species, Record<ModelTier, TreeModel[]>>;
 
 type EzModule = typeof import('@dgreenheck/ez-tree');
 
+/** The EZ-Tree preset each model starts from (see `tunedOptions` for what is changed): Pine Large for every spruce, Oak Large for mature oaks. */
 const PRESETS: Record<Species, Record<ModelTier, string>> = {
-  pine: { small: 'Pine Small', medium: 'Pine Medium', far: 'Pine Medium' },
-  oak: { small: 'Oak Small', medium: 'Oak Medium', far: 'Oak Medium' },
+  spruce: { small: 'Pine Large', medium: 'Pine Large', far: 'Pine Large' },
+  oak: { small: 'Oak Medium', medium: 'Oak Large', far: 'Oak Large' },
 };
 
-/** The average colour of EZ-Tree's pine and oak leaf textures, in linear RGB (their opaque pixels, measured once). */
+/** The average colour of EZ-Tree's spruce and oak leaf textures, in linear RGB (their opaque pixels, measured once). */
 const LEAF_TEXTURE_MEAN: Record<Species, [number, number, number]> = {
-  pine: [0.1, 0.159, 0.022],
+  spruce: [0.1, 0.159, 0.022],
   oak: [0.117, 0.209, 0.037],
 };
 
-/** Dense needle crowns shade themselves and the season greens are dark, so pines are drawn brighter than their colour. */
-const LEAF_BRIGHTNESS: Record<Species, number> = { pine: 2.6, oak: 1.3 };
+/** Dense needle crowns shade themselves and the season greens are dark, so spruces are drawn brighter than their colour. */
+const LEAF_BRIGHTNESS: Record<Species, number> = { spruce: 3, oak: 1.2 };
 
 /**
  * The instance colour that makes a leaf of `species` look `target` once the (green) leaf texture is multiplied in:
@@ -55,35 +57,85 @@ export function modelVertices(m: TreeModel): number {
 }
 
 /**
- * Generates the variants of every species and tier with EZ-Tree, thinned out by `tunedOptions` and seeded from the game
+ * Makes a double-sided leaf material light a card the same from both faces. three.js flips the normal on a back face,
+ * so a card seen from behind would be lit as if it faced into the crown; with crown-shaped normals (see `shadeCrown`)
+ * every card should be lit by where it is in the crown, not by which side the camera sees.
+ */
+export function lightFromOutside(material: THREE.MeshPhongMaterial): void {
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <normal_fragment_begin>',
+      THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', ''),
+    );
+  };
+  material.customProgramCacheKey = () => 'crown-lit-leaf';
+}
+
+/**
+ * Moves a model to stand on y = 0 at unit height, and widens it by the species' crown spread (x and z only, so the
+ * height stays one scale number). Branches and leaves are fitted together so they keep their relation.
+ */
+function fitToUnit(branches: THREE.BufferGeometry, leaves: THREE.BufferGeometry, spread = 1): void {
+  branches.computeBoundingBox();
+  leaves.computeBoundingBox();
+  const box = branches.boundingBox!.clone().union(leaves.boundingBox!);
+  const k = 1 / Math.max(0.001, box.max.y - box.min.y);
+  const fit = new THREE.Matrix4().makeScale(k * spread, k, k * spread).multiply(new THREE.Matrix4().makeTranslation(0, -box.min.y, 0));
+  branches.applyMatrix4(fit);
+  leaves.applyMatrix4(fit);
+}
+
+/**
+ * Lights a crown from outside: normals point away from the crown's centre (out from the trunk axis and slightly up for
+ * a spruce), and a grey vertex colour darkens the inside and underside. Without this every card catches light by its
+ * own random facing, and no crown has a sunny side or a shaded inside.
+ */
+export function shadeCrown(leaves: THREE.BufferGeometry, species: Species): void {
+  leaves.computeBoundingBox();
+  const box = leaves.boundingBox!;
+  const centre: [number, number, number] = [(box.min.x + box.max.x) / 2, (box.min.y + box.max.y) / 2, (box.min.z + box.max.z) / 2];
+  const positions = leaves.attributes.position.array;
+  if (species === 'spruce') centre[0] = centre[2] = 0;
+  leaves.setAttribute('normal', new THREE.BufferAttribute(crownNormals(positions, centre, species === 'spruce' ? { axis: true, lift: 0.35 } : {}), 3));
+  const radius = Math.max(box.max.x - centre[0], box.max.z - centre[2], centre[0] - box.min.x, centre[2] - box.min.z);
+  leaves.setAttribute('color', new THREE.BufferAttribute(crownShade(positions, centre, { radius, bottom: box.min.y, top: box.max.y }), 3));
+}
+
+/**
+ * Generates the variants of every species and tier with EZ-Tree, shaped by `tunedOptions` and seeded from the game
  * seed. The trees are drawn many times as instances, so only their geometry and materials are kept.
  */
 export function buildTreeLibrary(ez: EzModule, gameSeed: number): TreeLibrary {
-  const lib = { pine: {}, oak: {} } as TreeLibrary;
-  for (const species of ['pine', 'oak'] as const) {
+  const lib = { spruce: {}, oak: {} } as TreeLibrary;
+  for (const species of ['spruce', 'oak'] as const) {
     const seeds = variantSeeds(gameSeed, species, VARIANTS);
     let bark: THREE.Material | null = null;
     let leaf: THREE.MeshPhongMaterial | null = null;
     for (const tier of TREE_TIERS) {
       const preset = ez.TreePreset[PRESETS[species][tier] as keyof typeof ez.TreePreset] as unknown as TunableOptions;
+      const options = tunedOptions(preset, species, tier);
       lib[species][tier] = seeds.map((seed) => {
         const tree = new ez.Tree();
-        tree.options.copy({ ...(tunedOptions(preset, species, tier) as object), seed } as never);
+        tree.options.copy({ ...(options as object), seed } as never);
         tree.generate();
         const source = tree.leavesMesh.material as THREE.MeshPhongMaterial;
         bark ??= tree.branchesMesh.material as THREE.Material;
         // Our own leaf material: EZ-Tree's carries a wind shader that expects one tree per mesh.
-        leaf ??= new THREE.MeshPhongMaterial({ map: source.map, side: THREE.DoubleSide, alphaTest: source.alphaTest, dithering: true });
-        const branches = tree.branchesMesh.geometry;
-        const leaves = tree.leavesMesh.geometry;
-        // Unit height, standing on y = 0, so a tree's world size is one scale number.
-        branches.computeBoundingBox();
-        leaves.computeBoundingBox();
-        const box = branches.boundingBox!.clone().union(leaves.boundingBox!);
-        const k = 1 / Math.max(0.001, box.max.y - box.min.y);
-        const fit = new THREE.Matrix4().makeScale(k, k, k).multiply(new THREE.Matrix4().makeTranslation(0, -box.min.y, 0));
-        branches.applyMatrix4(fit);
-        leaves.applyMatrix4(fit);
+        if (!leaf) {
+          leaf = new THREE.MeshPhongMaterial({ map: source.map, side: THREE.DoubleSide, alphaTest: source.alphaTest, dithering: true, vertexColors: true });
+          lightFromOutside(leaf);
+        }
+        let branches = tree.branchesMesh.geometry;
+        let leaves = tree.leavesMesh.geometry;
+        const kept = keptBranches(options, species);
+        if (kept && tier !== 'far') branches = leadingBranches(branches, kept);
+        if (tier === 'far') {
+          // Leaves first, branches last: the medium tree's crown with fewer, bigger cards, on a bare trunk.
+          branches = trunkStub(branches, options.branch.sections[0], options.branch.segments[0], FAR_LEAVES[species].trunkSections);
+          leaves = thinLeafCards(leaves, FAR_LEAVES[species].keepEvery, FAR_LEAVES[species].grow);
+        }
+        fitToUnit(branches, leaves, crownSpread(species));
+        shadeCrown(leaves, species);
         branches.computeBoundingSphere();
         leaves.computeBoundingSphere();
         return shareModel({ branches, leaves, bark, leaf });
@@ -148,13 +200,7 @@ export function buildBushLibrary(ez: EzModule, gameSeed: number): BushLibrary {
     leaf ??= new THREE.MeshPhongMaterial({ map: source.map, side: THREE.DoubleSide, alphaTest: source.alphaTest, dithering: true });
     const branches = tree.branchesMesh.geometry;
     const leaves = tree.leavesMesh.geometry;
-    branches.computeBoundingBox();
-    leaves.computeBoundingBox();
-    const box = branches.boundingBox!.clone().union(leaves.boundingBox!);
-    const k = 1 / Math.max(0.001, box.max.y - box.min.y);
-    const fit = new THREE.Matrix4().makeScale(k, k, k).multiply(new THREE.Matrix4().makeTranslation(0, -box.min.y, 0));
-    branches.applyMatrix4(fit);
-    leaves.applyMatrix4(fit);
+    fitToUnit(branches, leaves);
     branches.computeBoundingSphere();
     leaves.computeBoundingSphere();
     return shareModel({ branches, leaves, bark, leaf });

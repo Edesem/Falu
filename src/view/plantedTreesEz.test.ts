@@ -26,7 +26,7 @@ beforeAll(async () => {
 afterAll(() => setPlantedTreeLibrary(null));
 
 describe('planted trees once EZ-Tree has loaded', () => {
-  it('are small EZ-Tree pines and oaks instead of cones', () => {
+  it('are small EZ-Tree spruces and oaks instead of cones', () => {
     const species = new Set<string>();
     for (let id = 1; id <= 12; id++) {
       const n = id % 2 ? planted(id) : onHill(id);
@@ -35,15 +35,15 @@ describe('planted trees once EZ-Tree has loaded', () => {
       expect(meshes(g).length).toBeGreaterThanOrEqual(2);
       species.add(plantedSpecies(map, n));
     }
-    expect(species).toEqual(new Set(['pine', 'oak']));
+    expect(species).toEqual(new Set(['spruce', 'oak']));
   });
 
   it('follow the elevation rule, not the node id', () => {
     for (let id = 1; id <= 12; id++) {
       expect(plantedSpecies(map, planted(id))).toBe('oak');
-      expect(plantedSpecies(map, onHill(id))).toBe('pine');
+      expect(plantedSpecies(map, onHill(id))).toBe('spruce');
     }
-    expect(treeSpeciesAt(map, -30, -30)).toBe('pine');
+    expect(treeSpeciesAt(map, -30, -30)).toBe('spruce');
   });
 
   it('grow with their age', () => {
@@ -55,14 +55,14 @@ describe('planted trees once EZ-Tree has loaded', () => {
     expect(mid).toBeLessThan(grown);
   });
 
-  it('follow the season: oaks are bare in winter, pines are not', () => {
+  it('follow the season: oaks are bare in winter, spruces are not', () => {
     const summer = 10 + 3 * YEAR + YEAR / 4;
     const winter = 10 + 3 * YEAR + (YEAR * 3) / 4;
     const oak = planted(1);
-    const pine = onHill(2);
+    const spruce = onHill(2);
     const leafy = (day: number, n: ReturnType<typeof planted>) => meshes(plantedModel(day, n, map)).filter((m) => m.visible).length;
     expect(leafy(winter, oak)).toBeLessThan(leafy(summer, oak));
-    expect(leafy(winter, pine)).toBe(leafy(summer, pine));
+    expect(leafy(winter, spruce)).toBe(leafy(summer, spruce));
     expect(plantedKey(summer, oak)).not.toBe(plantedKey(winter, oak));
   });
 

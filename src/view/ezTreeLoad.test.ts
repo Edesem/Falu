@@ -17,7 +17,7 @@ afterEach(() => {
 
 describe('startEzTrees', () => {
   it('upgrades the forest, hands the models to planted trees and redraws once they load', async () => {
-    const lib = { pine: {}, oak: {} } as TreeLibrary;
+    const lib = { spruce: {}, oak: {} } as TreeLibrary;
     const trees = fakeTrees();
     const refresh = vi.fn();
     startEzTrees(Promise.resolve(lib), trees, refresh);
@@ -30,7 +30,7 @@ describe('startEzTrees', () => {
   it('does nothing when the view closed before the models arrived', async () => {
     const trees = fakeTrees();
     const refresh = vi.fn();
-    const close = startEzTrees(Promise.resolve({ pine: {}, oak: {} } as TreeLibrary), trees, refresh);
+    const close = startEzTrees(Promise.resolve({ spruce: {}, oak: {} } as TreeLibrary), trees, refresh);
     close();
     await flush();
     expect(trees.upgrade).not.toHaveBeenCalled();
