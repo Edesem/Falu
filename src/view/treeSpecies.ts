@@ -120,7 +120,7 @@ export interface TunableOptions {
 export function tunedOptions<T extends TunableOptions>(preset: T, species: Species, tier: 'small' | 'medium' | 'far'): T {
   const o = JSON.parse(JSON.stringify(preset)) as T;
   const far = tier === 'far';
-  const leaves = (species === 'pine' ? (far ? 0.22 : 0.18) : far ? 1.1 : 0.4) * (tier === 'small' ? 0.7 : 1);
+  const leaves = (species === 'pine' ? (far ? 0.4 : 0.18) : far ? 3.2 : 0.4) * (tier === 'small' ? 0.7 : 1);
   o.leaves.count = Math.max(2, Math.round(o.leaves.count * leaves));
   const cut = (v: number, k: number, min: number) => Math.max(min, Math.ceil(v * k));
   for (const k of [0, 1, 2, 3]) {
@@ -130,8 +130,8 @@ export function tunedOptions<T extends TunableOptions>(preset: T, species: Speci
   // The far model has few branch tips (its branches are cut hard), and the leaves grow on the tips, so it takes more
   // leaves per tip than the near one to keep a full crown; the cost is still small beside its branches saved.
   // Fewer leaves must still cover the crown: the ones left are bigger.
-  o.leaves.size *= far ? (species === 'pine' ? 2.4 : 1.9) : species === 'pine' ? 2.2 : 1.7;
-  if (species === 'pine') o.branch.children[0] = Math.round(o.branch.children[0] * (far ? 0.2 : tier === 'small' ? 0.4 : 0.5));
+  o.leaves.size *= far ? (species === 'pine' ? 3.8 : 3) : species === 'pine' ? 2.2 : 1.7;
+  if (species === 'pine') o.branch.children[0] = Math.round(o.branch.children[0] * (far ? 0.3 : tier === 'small' ? 0.4 : 0.5));
   else o.branch.levels = far ? Math.min(o.branch.levels, 1) : Math.min(o.branch.levels, 2);
   return o;
 }
