@@ -283,6 +283,12 @@ const common = {
   faluGrassTipMix: { value: G.ground.tipMix },
   /** The screen's height in device pixels (full resolution). */
   faluGrassView: { value: 1080 },
+  /** The view's height in pixels actually rendered (see `setGrassRenderHeight`). */
+  faluGrassRender: { value: 1080 },
+  /** Pixels per world unit (as rendered) below which the wind stops bending blades, and above which it bends them fully. */
+  faluGrassMotion: { value: new THREE.Vector2(G.motion.fadePx[0], G.motion.fadePx[1]) },
+  /** Blades under these pixels per world unit (as rendered) take up to `mix` of the ground's colour and lose their shade jitter. */
+  faluGrassContrast: { value: new THREE.Vector3(G.contrast.fadePx[0], G.contrast.fadePx[1], G.contrast.mix) },
 };
 
 function unit2(v: readonly number[]): [number, number] {
@@ -296,6 +302,25 @@ function unit2(v: readonly number[]): [number, number] {
  */
 export function setGrassViewHeight(px: number): void {
   common.faluGrassView.value = Math.max(1, px);
+}
+
+/**
+ * Tells the grass how tall the view is in pixels actually rendered (screen height times the render pixel ratio). It is separate
+ * from `setGrassViewHeight` because aliasing depends on the samples really drawn, and the sway fade does not change draw cost,
+ * so the adaptive-scale feedback loop that `grassPixelRatio` guards against does not apply to it.
+ */
+export function setGrassRenderHeight(px: number): void {
+  common.faluGrassRender.value = Math.max(1, px);
+}
+
+/** How much of the wind's bend a blade shows, for px pixels (as rendered) per world unit at its root. */
+export function grassSwayFade(px: number): number {
+  return smoothstep(G.motion.fadePx[0], G.motion.fadePx[1], px);
+}
+
+/** How far a blade at px pixels (as rendered) per world unit moves toward the ground's colour: `mix` when tiny, 0 when big. */
+export function grassContrastFade(px: number): number {
+  return (1 - smoothstep(G.contrast.fadePx[0], G.contrast.fadePx[1], px)) * G.contrast.mix;
 }
 
 /** The screen height the grass is working with. */
@@ -346,6 +371,9 @@ uniform float faluGrassAspect;
 uniform vec4 faluGrassKeep;
 uniform vec2 faluGrassPixel;
 uniform vec2 faluGrassFlatten;
+uniform float faluGrassRender;
+uniform vec2 faluGrassMotion;
+uniform vec3 faluGrassContrast;
 uniform vec4 faluGrassWave;
 uniform vec2 faluGrassWaveMix;
 uniform vec4 faluGrassDecor;
@@ -426,6 +454,9 @@ faluMask *= smoothstep(faluGrassMask2.x, faluGrassMask2.y, texture2D(faluGrassFo
 vec3 faluToCam = cameraPosition - faluRoot;
 float faluDist = length(faluToCam);
 float faluPx = faluGrassView * 0.5 * projectionMatrix[1][1] / max(faluDist, 0.05);
+float faluPxR = faluGrassRender * 0.5 * projectionMatrix[1][1] / max(faluDist, 0.05);
+float faluMove = smoothstep(faluGrassMotion.x, faluGrassMotion.y, faluPxR);
+float faluSoft = (1.0 - smoothstep(faluGrassContrast.x, faluGrassContrast.y, faluPxR)) * faluGrassContrast.z;
 float faluKeepF = clamp(pow(faluPx / faluGrassKeep.x, faluGrassKeep.y), faluGrassKeep.z, 1.0);
 float faluPresent = step(faluThin, faluKeepF);
 float faluLeaving = mix(1.0, mix(faluGrassShape.y, 1.0, clamp((faluKeepF - faluThin) / faluGrassKeep.w, 0.0, 1.0)), clamp((1.0 - faluKeepF) / faluGrassKeep.w, 0.0, 1.0));
@@ -467,8 +498,8 @@ float faluWave = faluVNoise(vec2((faluAlong - uWind * faluGrassWave.w) * faluGra
 float faluY = position.y;
 float faluUp = faluY * (1.0 - faluGrassCurve * faluLean * faluLean * faluY);
 float faluOver = faluLean * faluY * faluY;
-float faluSway = faluGust * faluGrassStyle.w * faluY * faluY;
-float faluBend = faluWave * faluGrassWaveMix.x * faluY * faluY;
+float faluSway = faluGust * faluGrassStyle.w * faluY * faluY * faluMove;
+float faluBend = faluWave * faluGrassWaveMix.x * faluY * faluY * faluMove;
 // The centre vertices of a row lift along the normal, folding the blade into a V that catches the light on one side.
 float faluFoldUp = faluGrassFold * faluProf * faluHalfC * (1.0 - abs(faluSide)) * step(faluH, 0.99);
 vec3 faluP = faluRoot
@@ -506,13 +537,13 @@ vFaluWave = faluWave;
   faluCol *= 1.0 + faluGrassPatch.w * (fract(faluClump * 0.61803) - 0.5) * 2.0;
   // Dry, yellowed blades.
   faluCol = mix(faluCol, faluGrassDry, faluDryF * faluGrassDryMix);
-  vFaluCol = faluCol * (1.0 + faluGrassShade * (faluRand - 0.5));
+  vFaluCol = faluCol * (1.0 + faluGrassShade * (1.0 - faluSoft) * (faluRand - 0.5));
   // The head of a seed stalk is pale; a flower's is the colour of its patch.
   vFaluHead = step(0.5, faluH) * max(faluSeed, faluBloom);
   vFaluHeadCol = mix(faluGrassSeed, faluGrassFlowers[int(clamp(faluFlowerI, 0.0, 3.0))], faluBloom);
   // Far away, and where the width had to be made up, the blade takes the ground's colour, so the field does not brighten as you zoom out.
   vFaluGroundCol = faluMeadow;
-  vFaluGround = max(faluGroundMix, faluNarrow * faluGrassPixel.y);
+  vFaluGround = max(max(faluGroundMix, faluNarrow * faluGrassPixel.y), faluSoft);
 }
 `;
 

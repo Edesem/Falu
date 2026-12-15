@@ -41,7 +41,7 @@ import { bakeSkyEnv } from './seasonEnv';
 import { groundMaterial, loadGroundTextures } from './groundMaterial';
 import { createGroundWeights, syncGroundWeights } from './groundWeights';
 import { hash2 } from './noise';
-import { bindGrassMasks, buildGrass, grassDensity, grassDirtyBoxes, grassFeatures, grassPixelsPerUnit, grassViewHeight, rebuildGrassArea, setGrassViewHeight, updateGrassLod } from './grass';
+import { bindGrassMasks, buildGrass, grassDensity, grassDirtyBoxes, grassFeatures, grassPixelsPerUnit, grassViewHeight, rebuildGrassArea, setGrassRenderHeight, setGrassViewHeight, updateGrassLod } from './grass';
 import { CAMERA_FOV, CAMERA_MAX_DISTANCE, CAMERA_MIN_DISTANCE, START_CAMERA_OFFSET } from './cameraLimits';
 import type { Feature } from './dirtyRect';
 import { buildFog } from './fogLayer';
@@ -698,6 +698,8 @@ export function VillageView() {
       // The grass thins and sizes its blades by how big they look at full resolution (the screen's pixels, see grassPixelRatio), not in the adaptive
       // render scale's smaller buffer: a lower render scale must not thin the meadow, or the cheaper frame would raise the scale again.
       setGrassViewHeight(h * grassPixelRatio(deviceRatio, renderer.getPixelRatio(), graphics.settings));
+      // The wind's bend fades by the pixels really drawn, so it follows the resolution setting.
+      setGrassRenderHeight(h * renderer.getPixelRatio());
     }
     /** Picks up a new screen pixel density (window moved to another monitor), then resizes. */
     function checkDeviceRatio() {
