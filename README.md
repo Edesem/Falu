@@ -44,7 +44,9 @@ This is the MVP: one village, two years, families, winter and a harvest festival
   build tool in hand, left-click places instead. The game autosaves every season.
 - **Sound**: each season has its own folk tune, played by a little string band,
   and village moments have their own sounds. ♫ and 🔔 in the ☰ menu switch
-  music and sound effects on or off.
+  music and sound effects on or off. The countryside has its own ambience: wind, rustling
+  grass and birdsong that follow the season and the hour (no birds at night, a quiet winter
+  with more wind). It rides on the 🔔 switch.
 
 ## Develop
 
@@ -66,7 +68,7 @@ npm run typecheck
   `groundWeights.ts` and `groundMaterial.ts` make the textured ground (three tiling textures blended by a weight map), `ground.ts` builds the hills, `buildings.ts`, `people.ts` and `nature.ts` build the
   models, `effects.ts` adds smoke, snow, leaves and birds. Everything is procedural except the ground's placeholder textures in `public/textures/` and the trees, which come from EZ-Tree (see Credits).
 - `src/audio/` — music and sound, also procedural (Web Audio, no sound files). `events.ts` turns
-  game changes into sound cues, `music.ts` composes the seasonal tunes, `engine.ts` plays them.
+  game changes into sound cues, `music.ts` composes the seasonal tunes, `ambience.ts` sets the wind, grass and birdsong levels by season and hour, `engine.ts` plays them.
 
 ## Credits
 
