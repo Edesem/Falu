@@ -1,3 +1,4 @@
+import { WITH_LAKE } from '../sim/testing/lakeGame';
 import { createInitialState } from '../sim/state';
 import { MINIMAP_COLORS, MINIMAP_SCALE, renderMinimap } from './minimapRender';
 
@@ -8,21 +9,21 @@ const px = (img: { data: Uint8ClampedArray; width: number }, x: number, y: numbe
 
 describe('renderMinimap', () => {
   it('covers the whole map at MINIMAP_SCALE pixels a unit', () => {
-    const s = createInitialState(1, 'T');
+    const s = createInitialState(1, 'T', 'bare', WITH_LAKE);
     const img = renderMinimap(s);
     expect(img.width).toBe(Math.ceil(s.map.width * MINIMAP_SCALE));
     expect(img.height).toBe(Math.ceil(s.map.height * MINIMAP_SCALE));
   });
 
   it('paints fog black, whatever lies under it', () => {
-    const s = createInitialState(1, 'T');
+    const s = createInitialState(1, 'T', 'bare', WITH_LAKE);
     s.explored.fill(0);
     const img = renderMinimap(s);
     for (let i = 0; i < img.data.length; i += 4) expect([...img.data.slice(i, i + 4)]).toEqual([0, 0, 0, 255]);
   });
 
   it('shows ponds, clay, trees and buildings on explored ground', () => {
-    const s = createInitialState(1, 'T');
+    const s = createInitialState(1, 'T', 'bare', WITH_LAKE);
     s.explored.fill(1);
     s.nodes = [{ id: 1, kind: 'tree', x: 5.5, y: 5.5, amount: 3 }];
     const img = renderMinimap(s);
@@ -35,7 +36,7 @@ describe('renderMinimap', () => {
   });
 
   it('keeps unexplored ground black next to explored ground', () => {
-    const s = createInitialState(1, 'T');
+    const s = createInitialState(1, 'T', 'bare', WITH_LAKE);
     s.explored.fill(1);
     s.explored[0] = 0;
     const img = renderMinimap(s);
@@ -45,7 +46,7 @@ describe('renderMinimap', () => {
   });
 
   it('draws rivers and creeks in the water colour, and nothing of them under the fog', () => {
-    const s = createInitialState(1, 'T');
+    const s = createInitialState(1, 'T', 'bare', WITH_LAKE);
     s.explored.fill(1);
     s.nodes = [];
     s.map.paths = [];

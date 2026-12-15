@@ -90,7 +90,7 @@ describe('MainMenu', () => {
     fireEvent.change(screen.getByLabelText('Map seed'), { target: { value: '42' } });
     fireEvent.click(screen.getByRole('button', { name: 'Found the village' }));
     expect(store.state.families[0].culture).toBe('saxon');
-    expect(store.state.location).toBe('Between Szilágyság and Kalotaszeg');
+    expect(store.state.location).toBe(REGIONS[2]);
     expect(store.state.settings.cozy).toBe(true);
     expect(store.state.rngSeed).toBe(42);
   });

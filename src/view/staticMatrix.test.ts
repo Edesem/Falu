@@ -1,3 +1,4 @@
+import { WITH_LAKE } from '../sim/testing/lakeGame';
 // @vitest-environment jsdom
 import * as THREE from 'three';
 import { createInitialState } from '../sim/state';
@@ -91,7 +92,7 @@ describe('freeze', () => {
 
 describe('refreeze before the object has a parent', () => {
   it('still picks up a parent added afterwards', () => {
-    const s = createInitialState(1);
+    const s = createInitialState(1, 'T', 'bare', WITH_LAKE);
     const obj = freeze(new THREE.Group());
     obj.position.set(20, 0, 20);
     seat(s.map, obj);
@@ -109,7 +110,7 @@ describe('refreeze before the object has a parent', () => {
 
 describe('seat on a frozen object', () => {
   it('stands it on the new ground height after the land moved', () => {
-    const s = createInitialState(1);
+    const s = createInitialState(1, 'T', 'bare', WITH_LAKE);
     const obj = freeze(new THREE.Group());
     obj.position.set(20, 0, 20);
     const scene = new THREE.Scene();
@@ -125,7 +126,7 @@ describe('seat on a frozen object', () => {
 });
 
 describe('builders freeze what never moves', () => {
-  const s = createInitialState(1, 'x');
+  const s = createInitialState(1, 'x', 'bare', WITH_LAKE);
   const node = (kind: 'stone' | 'outcrop' | 'bush' | 'tree') => ({ id: 3, kind, x: 5, y: 6, amount: 5, plantedOn: 0 });
 
   it('stones, outcrops, bushes and planted trees', () => {
@@ -177,8 +178,8 @@ describe('dynamic parts stay dynamic', () => {
   });
 
   it('a badge under a frozen building still bobs', () => {
-    const b = addBuilding(createInitialState(1, 'x'), 'house', { x: 30, y: 30, rot: 0 }, { done: true });
-    const s = createInitialState(1, 'x');
+    const b = addBuilding(createInitialState(1, 'x', 'bare', WITH_LAKE), 'house', { x: 30, y: 30, rot: 0 }, { done: true });
+    const s = createInitialState(1, 'x', 'bare', WITH_LAKE);
     const g = buildingModel(s, { ...b, x: 30, y: 30 }, look);
     const holder = new THREE.Group();
     holder.position.y = 1.25;

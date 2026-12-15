@@ -1,3 +1,4 @@
+import { REGIONS } from './newGame';
 import { terrainHeight } from './terrain';
 import fixtureV5 from './fixtures/save-v5.json';
 import { applyCommand } from './commands';
@@ -63,7 +64,7 @@ describe('save and load', () => {
     delete s.location;
     const loaded = deserialize(JSON.stringify({ format: 'falu-save', version: 1, state: s }));
     expect(loaded.villageName).toBe(start.defaultVillageName);
-    expect(loaded.location).toMatch(/^Between .+ and .+$/);
+    expect(REGIONS).toContain(loaded.location);
   });
 
   it('rejects data that is not a Falu save', () => {

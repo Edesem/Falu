@@ -1,3 +1,4 @@
+import { WITH_LAKE } from '../sim/testing/lakeGame';
 import * as THREE from 'three';
 import balance from '../sim/balance.json';
 import { createInitialState } from '../sim/state';
@@ -196,7 +197,7 @@ describe('grass material', () => {
 
   it('is shared, and shared by every chunk', () => {
     expect(isShared(grassMaterial('summer'))).toBe(true);
-    const g = buildGrass(createInitialState(1, 'x'), 'summer');
+    const g = buildGrass(createInitialState(1, 'x', 'bare', { ...WITH_LAKE, terrain: 'rolling' }), 'summer');
     for (const m of g.children as THREE.Mesh[]) expect(m.material).toBe(grassMaterial('summer'));
   });
 });
@@ -218,7 +219,7 @@ describe('grass masks', () => {
 });
 
 describe('grass chunks', () => {
-  const s = createInitialState(1, 'x');
+  const s = createInitialState(1, 'x', 'bare', { ...WITH_LAKE, terrain: 'rolling' });
   const group = buildGrass(s, 'summer');
 
   it('are plain meshes with one vec4 per blade, and no instance matrices or colours', () => {
@@ -299,7 +300,7 @@ describe('grass chunks', () => {
   });
 
   it('lie on the land, even a blade of a clump that spills over the edge of its cell', () => {
-    const s2 = createInitialState(1, 'x');
+    const s2 = createInitialState(1, 'x', 'bare', { ...WITH_LAKE, terrain: 'rolling' });
     const g2 = buildGrass(s2, 'summer');
     const errs: number[] = [];
     for (const m of meshes(g2)) {
@@ -321,7 +322,7 @@ describe('grass chunks', () => {
 });
 
 describe('grass density', () => {
-  const s = createInitialState(1, 'x');
+  const s = createInitialState(1, 'x', 'bare', { ...WITH_LAKE, terrain: 'rolling' });
   const summer = buildGrass(s, 'summer');
   const per = (g: THREE.Group) => meshes(g).map(countOf).filter((c) => c > 0);
 
@@ -412,7 +413,7 @@ describe('grass density', () => {
 });
 
 describe('grass heights', () => {
-  const s = createInitialState(1, 'x');
+  const s = createInitialState(1, 'x', 'bare', { ...WITH_LAKE, terrain: 'rolling' });
   const tallest = (season: 'spring' | 'summer') => {
     let best = 0;
     for (const m of meshes(buildGrass(s, season))) {
@@ -617,7 +618,7 @@ describe('grass level of detail', () => {
   });
 
   it('shows each chunk\'s near or far mesh with hysteresis, hides those past the far limit, and allocates nothing', () => {
-    const s = createInitialState(1, 'x');
+    const s = createInitialState(1, 'x', 'bare', { ...WITH_LAKE, terrain: 'rolling' });
     const g = buildGrass(s, 'summer');
     const cam = new THREE.Vector3(s.map.width / 2, 12, s.map.height / 2);
     const px = 900;
@@ -643,7 +644,7 @@ describe('grass level of detail', () => {
   });
 
   it('draws only the blades of a chunk its distance can keep: fewer the farther it is, never one that would be seen missing', () => {
-    const s = createInitialState(1, 'x');
+    const s = createInitialState(1, 'x', 'bare', { ...WITH_LAKE, terrain: 'rolling' });
     const g = buildGrass(s, 'summer');
     const px = 900;
     const counts = (cam: THREE.Vector3) => {
@@ -673,7 +674,7 @@ describe('grass level of detail', () => {
   });
 
   it('shows no blade fully hidden at the camera\'s farthest distance: every chunk within the limit is drawn', () => {
-    const s = createInitialState(1, 'x');
+    const s = createInitialState(1, 'x', 'bare', { ...WITH_LAKE, terrain: 'rolling' });
     const g = buildGrass(s, 'summer');
     const cx = s.map.width / 2;
     const cz = s.map.height / 2;
@@ -695,7 +696,7 @@ describe('grass level of detail', () => {
 
 describe('rebuilding part of the grass', () => {
   it('redoes only the chunks under a changed area, so a new building clears its own grass', () => {
-    const s = createInitialState(1, 'x');
+    const s = createInitialState(1, 'x', 'bare', { ...WITH_LAKE, terrain: 'rolling' });
     const g = buildGrass(s, 'summer');
     const b = s.buildings[0];
     const before = new Map((g.children as THREE.Mesh[]).map((m) => [m.name, m]));
@@ -718,7 +719,7 @@ describe('rebuilding part of the grass', () => {
 
 describe('what makes the grass need redoing', () => {
   it('is buildings, levelled sites and trees: not paths, plots or the season', () => {
-    const s = createInitialState(1, 'x');
+    const s = createInitialState(1, 'x', 'bare', { ...WITH_LAKE, terrain: 'rolling' });
     const before = grassFeatures(s);
     expect(before.length).toBeGreaterThan(0);
     s.map.paths.push({ id: 999, points: [[2, 2], [9, 5]], width: balance.paths.width });
@@ -738,7 +739,7 @@ describe('what makes the grass need redoing', () => {
 
 describe('what makes the grass need redoing: plots and distant changes', () => {
   it('includes plots, whose edges grow tall grass', () => {
-    const s = createInitialState(1, 'x');
+    const s = createInitialState(1, 'x', 'bare', { ...WITH_LAKE, terrain: 'rolling' });
     const before = grassFeatures(s);
     expect(before.some((f) => f.id.startsWith('plot:'))).toBe(true);
     const p = s.plots[0];
@@ -750,7 +751,7 @@ describe('what makes the grass need redoing: plots and distant changes', () => {
   });
 
   it('gives one box per changed thing, so two far-apart changes do not redo the map between them', () => {
-    const s = createInitialState(1, 'x');
+    const s = createInitialState(1, 'x', 'bare', { ...WITH_LAKE, terrain: 'rolling' });
     const before = grassFeatures(s);
     const b = s.buildings[0];
     s.buildings.push({ ...b, id: 9001, x: 8, y: 8 });
@@ -771,7 +772,7 @@ describe('what makes the grass need redoing: plots and distant changes', () => {
 
 describe('building the grass', () => {
   it('takes far less than the old per-tuft loop on the starting map: well under a microsecond a blade', () => {
-    const s = createInitialState(1, 'x');
+    const s = createInitialState(1, 'x', 'bare', { ...WITH_LAKE, terrain: 'rolling' });
     buildGrass(s, 'summer');
     const t = performance.now();
     const g = buildGrass(s, 'summer');
@@ -782,7 +783,7 @@ describe('building the grass', () => {
   });
 
   it('is the same grass every time for a game', () => {
-    const s = createInitialState(1, 'x');
+    const s = createInitialState(1, 'x', 'bare', { ...WITH_LAKE, terrain: 'rolling' });
     const a = instances(meshes(buildGrass(s, 'summer'))[5]);
     const b = instances(meshes(buildGrass(s, 'summer'))[5]);
     expect(Array.from(a.array)).toEqual(Array.from(b.array));
@@ -791,7 +792,7 @@ describe('building the grass', () => {
 
 describe('disposing the grass', () => {
   it('gives each chunk its own copy of the blade attributes, so freeing one leaves the others\' buffers', () => {
-    const g = buildGrass(createInitialState(1, 'x'), 'summer');
+    const g = buildGrass(createInitialState(1, 'x', 'bare', { ...WITH_LAKE, terrain: 'rolling' }), 'summer');
     const chunk = g.children[0] as THREE.Mesh;
     const kind = (chunk.userData.grass as ChunkInfo).kind;
     const base = bladeGeometry(kind);
@@ -800,7 +801,7 @@ describe('disposing the grass', () => {
   });
 
   it('frees every chunk\'s geometry and keeps the shared material and blades', () => {
-    const g = buildGrass(createInitialState(1, 'x'), 'summer');
+    const g = buildGrass(createInitialState(1, 'x', 'bare', { ...WITH_LAKE, terrain: 'rolling' }), 'summer');
     const chunk = g.children[0] as THREE.Mesh;
     let freed = 0;
     chunk.geometry.addEventListener('dispose', () => freed++);
@@ -818,7 +819,7 @@ describe('disposing the grass', () => {
 /* ------------------------------------------------------------------------------------------------ the meadow look */
 
 describe('grass clumps', () => {
-  const s = createInitialState(1, 'x');
+  const s = createInitialState(1, 'x', 'bare', { ...WITH_LAKE, terrain: 'rolling' });
   const g = buildGrass(s, 'summer');
 
   it('grow blades in clumps of the balance size, each within the clump radius of the others', () => {
@@ -883,7 +884,7 @@ describe('grass clumps', () => {
 });
 
 describe('grass colour, seed heads and flowers by season', () => {
-  const s = createInitialState(1, 'x');
+  const s = createInitialState(1, 'x', 'bare', { ...WITH_LAKE, terrain: 'rolling' });
   const tally = (season: 'spring' | 'summer' | 'autumn' | 'winter') => {
     const g = buildGrass(s, season);
     const t = { all: 0, dry: 0, seed: 0, flower: 0, tallSeed: 0 };
@@ -1041,7 +1042,7 @@ describe('what a blade reaches', () => {
 
 describe('grass and the game seed (#303)', () => {
   it('scatters the blades differently in a game with another map seed', () => {
-    const s = createInitialState(1, 'x');
+    const s = createInitialState(1, 'x', 'bare', { ...WITH_LAKE, terrain: 'rolling' });
     const other = structuredClone(s);
     other.map.seed = (s.map.seed ?? 1) + 1;
     // A chunk inside the map, where the land is the same in both games: only where the blades stand may differ.
@@ -1062,7 +1063,7 @@ describe('grass and the game seed (#303)', () => {
 
 describe('grass features (#306)', () => {
   it('filters a ground feature list it is given instead of computing it again', () => {
-    const s = createInitialState(1, 'x');
+    const s = createInitialState(1, 'x', 'bare', { ...WITH_LAKE, terrain: 'rolling' });
     const given = [
       { id: 'building:1', hash: 'a', minX: 0, minY: 0, maxX: 1, maxY: 1 },
       { id: 'path:2', hash: 'b', minX: 0, minY: 0, maxX: 1, maxY: 1 },
