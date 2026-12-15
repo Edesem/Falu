@@ -107,6 +107,7 @@ export function LocationMap({ value, onChange }: { value: string; onChange: (v: 
           ))}
           {REGIONS.map((name, i) => {
             const loc = LOCATIONS[i];
+            if (!loc) return null; // a region without a map position (the unit test catches this) stays pickable via Random only
             const v = String(i);
             const checked = value === v;
             return (

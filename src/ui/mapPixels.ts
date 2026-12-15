@@ -125,6 +125,13 @@ export function renderMapPixels(seed = 1): MapImage {
       const c = classAt(x, y);
       if (c >= 5) peaks.push({ x, y, high: c === 6 });
     }
+  // High peaks are rare: any high-peak cell without a sprite nearby gets one, so the snow caps always show.
+  for (let gy = 0; gy < GRID_H; gy++)
+    for (let gx = 0; gx < GRID_W; gx++) {
+      if (TERRAIN[gy * GRID_W + gx] !== 6) continue;
+      const x = gx * SCALE + 1, y = gy * SCALE + 1;
+      if (!peaks.some((p) => p.high && Math.abs(p.x - x) < 5 && Math.abs(p.y - y) < 4)) peaks.push({ x, y, high: true });
+    }
   peaks.sort((a, b) => a.y - b.y);
   const HALF = [0, 1, 2, 3, 3];
   for (const p of peaks) {

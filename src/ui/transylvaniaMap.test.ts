@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { REGIONS } from '../sim/newGame';
-import { GRID_H, GRID_W, LOCATIONS, RIVERS, REGION_LABELS, TERRAIN, decodeTerrain, toGrid } from './transylvaniaMap';
+import { GRID_H, GRID_W, LAT_MAX, LAT_MIN, LOCATIONS, LON_MAX, LON_MIN, RIVERS, REGION_LABELS, TERRAIN, decodeTerrain, toGrid } from './transylvaniaMap';
 
 describe('decodeTerrain', () => {
   it('decodes run-length rows', () => {
@@ -15,10 +15,36 @@ describe('decodeTerrain', () => {
 
 describe('projection', () => {
   it('maps the window corners to the grid corners', () => {
-    expect(toGrid(47.95, 21.6)).toEqual([0, 0]);
-    const [x, y] = toGrid(45.2, 26.4);
-    expect(x).toBeCloseTo(144);
-    expect(y).toBeCloseTo(120);
+    expect(toGrid(LAT_MAX, LON_MIN)).toEqual([0, 0]);
+    const [x, y] = toGrid(LAT_MIN, LON_MAX);
+    expect(x).toBeCloseTo(GRID_W);
+    expect(y).toBeCloseTo(GRID_H);
+  });
+});
+
+const landAt = (lat: number, lon: number) => {
+  const [x, y] = toGrid(lat, lon);
+  if (x < 0 || y < 0 || x >= GRID_W || y >= GRID_H) return 0;
+  return TERRAIN[Math.floor(y) * GRID_W + Math.floor(x)];
+};
+
+describe('the shape of Transylvania (broad definition: Transylvania proper, Crișana, Maramureș, Banat)', () => {
+  const inside: [string, number, number][] = [
+    ['Oradea', 47.05, 21.92], ['Timișoara', 45.75, 21.23], ['Baia Mare', 47.66, 23.58], ['Cluj-Napoca', 46.77, 23.59],
+    ['Alba Iulia', 46.07, 23.57], ['Sibiu', 45.79, 24.15], ['Brașov', 45.65, 25.6], ['Târgu Mureș', 46.54, 24.56],
+    ['Sighișoara', 46.22, 24.79], ['Miercurea Ciuc', 46.36, 25.8], ['Satu Mare', 47.79, 22.88], ['Reșița', 45.3, 21.89],
+  ];
+  const outside: [string, number, number][] = [
+    ['Debrecen (Hungary)', 47.53, 21.63], ['Szeged (Hungary)', 46.25, 20.15], ['Bucharest (Wallachia)', 44.43, 26.1],
+    ['Ploiești (Wallachia)', 44.94, 26.03], ['Piatra Neamț (Moldavia)', 46.93, 26.37], ['Suceava (Bukovina)', 47.65, 26.26],
+    ['Bacău (Moldavia)', 46.57, 26.91], ['Pitești (Wallachia)', 44.86, 24.87],
+  ];
+  it.each(inside)('%s is land', (_n, lat, lon) => expect(landAt(lat, lon)).toBeGreaterThanOrEqual(1));
+  it.each(outside)('%s is not land', (_n, lat, lon) => expect(landAt(lat, lon)).toBe(0));
+  it('has the high Carpathians in the south and the lowlands in the west', () => {
+    expect(landAt(45.6, 24.6)).toBeGreaterThanOrEqual(5); // Făgăraș
+    expect(landAt(46.4, 22.9)).toBeGreaterThanOrEqual(4); // Apuseni
+    expect(landAt(46.2, 21.3)).toBeLessThanOrEqual(2); // the Pannonian plain by Arad
   });
 });
 
