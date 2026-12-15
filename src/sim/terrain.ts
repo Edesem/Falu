@@ -17,6 +17,7 @@ import {
   hillClearance,
   placeLake,
   rollWaterPlan,
+  type WaterPlan,
   STREAM_REACH,
   streamField,
   type LakeOptions,
@@ -338,6 +339,8 @@ export interface TerrainStyle {
   hillHeight?: number;
   /** The slice of the forest-cover range to roll in, as fractions of it. Above 1 goes past the usual ceiling, for extreme woods. */
   coverRange?: [number, number];
+  /** What the player asked of the water: a lake class index (0 is none) and how many rivers and creeks to try for. */
+  water?: Partial<WaterPlan>;
 }
 
 export interface GeneratedTerrain {
@@ -390,7 +393,7 @@ export function generateTerrain(seed: number, W: number, H: number, clearing: Re
 
   // The water's roll comes first and has a random stream of its own, so the forest and outer hills are drawn as before.
   const waterRng = createRng(seed ^ 0x3a7e1);
-  const plan = rollWaterPlan(waterRng, W, H);
+  const plan = rollWaterPlan(waterRng, W, H, style.water);
   const lakeNoise = createPerlin(seed ^ 0x90d);
   const roomWith = (lake: [number, number][] | undefined, streams: Stream[]) =>
     copseRoom(C, W, H, (cx, cy) => (lake ? nearPolygon(lake, cx, cy, M.pond.shoreWidth + 0.5) <= M.pond.shoreWidth + 0.5 : false) || streams.some((st) => streamDistance(st, cx, cy, 3) <= shoreOf(st) + 0.5)) >=
@@ -442,8 +445,9 @@ export function generateTerrain(seed: number, W: number, H: number, clearing: Re
     },
     plan,
   );
-  // However the dice fall, a map has water: if no stream could be laid, a small lake takes the place of the one that was not rolled.
-  if (!lake && !streams.length) {
+  // Unless the player asked for none, a map has water however the dice fall: if no stream could be laid, a small lake takes the place of the one that was not rolled.
+  // (A player who asked for no lake gets a dry map.)
+  if (!lake && !streams.length && style.water?.lakeClass !== 0) {
     lake = placeLake(waterRng, lakeOptions([]), 2) ?? fallbackLake(lakeOptions([]));
     ({ ground, level: waterLevel } = lakeGround(lake.polygon));
   }

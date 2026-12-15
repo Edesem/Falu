@@ -134,6 +134,25 @@ describe('MainMenu', () => {
     expect(newGame.mock.calls[0][2]).toMatchObject({ terrain: 'hilly', region: 3 });
   });
 
+  it('leaves the water to the seed when the choices stay random', () => {
+    const { store } = renderMenu();
+    const newGame = vi.spyOn(store, 'newGame');
+    fireEvent.click(screen.getByRole('button', { name: 'New Game' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Found the village' }));
+    for (const k of ['lake', 'rivers', 'creeks']) expect(newGame.mock.calls[0][2]).not.toHaveProperty(k);
+  });
+
+  it('passes the water choices on to the new game', () => {
+    const { store } = renderMenu();
+    const newGame = vi.spyOn(store, 'newGame');
+    fireEvent.click(screen.getByRole('button', { name: 'New Game' }));
+    pick('Lake', 'Large');
+    pick('Rivers', 'Two');
+    pick('Creeks', 'None');
+    fireEvent.click(screen.getByRole('button', { name: 'Found the village' }));
+    expect(newGame.mock.calls[0][2]).toMatchObject({ lake: 'large', rivers: 'two', creeks: 'none' });
+  });
+
   it('has a unique label for every region, so each Location choice can be named', () => {
     expect(new Set(REGIONS).size).toBe(REGIONS.length);
   });

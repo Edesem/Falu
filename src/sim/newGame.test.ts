@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { REGIONS } from './newGame';
 import { createInitialState } from './state';
+import { createRng } from './rng';
+import { rollWaterPlan } from './water';
 import { GameStore } from './store';
 
 const relief = (seed: number, terrain: 'flat' | 'rolling' | 'hilly') => {
@@ -81,5 +83,43 @@ describe('new game options', () => {
     store.newGame('Fenyves', 3, { culture: 'saxon', region: 1 });
     expect(store.state.families[0].culture).toBe('saxon');
     expect(store.state.location).toBe(REGIONS[1]);
+  });
+});
+
+describe('water options', () => {
+  const water = (seed: number, o: object) => {
+    const m = createInitialState(seed, 'T', 'bare', o).map;
+    return { lake: m.regions.some((r) => r.kind === 'pond'), rivers: (m.streams ?? []).filter((s) => s.kind === 'river').length, creeks: (m.streams ?? []).filter((s) => s.kind === 'creek').length };
+  };
+  const lakeArea = (seed: number, lake: 'small' | 'large') => {
+    const m = createInitialState(seed, 'T', 'bare', { lake, mapSize: 'large' }).map;
+    const p = m.regions.find((r) => r.kind === 'pond')!.points;
+    return Math.abs(p.reduce((t, [x, y], i) => t + x * p[(i + 1) % p.length][1] - p[(i + 1) % p.length][0] * y, 0)) / 2;
+  };
+
+  it('no lake means no lake, whatever the seed rolled', () => {
+    for (const seed of [1, 2, 3, 4, 5, 6]) expect(water(seed, { lake: 'none' }).lake).toBe(false);
+  });
+  it('no rivers and no creeks leave the map without streams', () => {
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const w = water(seed, { rivers: 'none', creeks: 'none' });
+      expect(w.rivers + w.creeks).toBe(0);
+    }
+  });
+  it('asks for rivers and creeks and gets them', { timeout: 30000 }, () => {
+    for (const seed of [1, 2, 3, 4]) {
+      expect(water(seed, { rivers: 'one', mapSize: 'large' }).rivers).toBeGreaterThanOrEqual(1);
+      expect(water(seed, { creeks: 'many', mapSize: 'large' }).creeks).toBeGreaterThanOrEqual(2);
+    }
+  });
+  it('two rivers need a bigger map: the small map keeps to one', () => {
+    expect(rollWaterPlan(createRng(5), 100, 75, { rivers: 2 }).rivers).toBe(1);
+    expect(rollWaterPlan(createRng(5), 180, 135, { rivers: 2 }).rivers).toBe(2);
+  });
+  it('a large lake is bigger than a small one', () => {
+    for (const seed of [1, 2, 3]) expect(lakeArea(seed, 'large')).toBeGreaterThan(lakeArea(seed, 'small'));
+  });
+  it('leaving water unset changes nothing', () => {
+    expect(createInitialState(9, 'T', 'bare', {}).map.streams).toEqual(createInitialState(9, 'T', 'bare', { lake: undefined }).map.streams);
   });
 });
