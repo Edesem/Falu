@@ -95,6 +95,20 @@ describe('MainMenu', () => {
     expect(store.state.rngSeed).toBe(42);
   });
 
+  it('keeps the world generation details in a collapsed Advanced section', () => {
+    renderMenu();
+    fireEvent.click(screen.getByRole('button', { name: 'New Game' }));
+    const advanced = screen.getByText('Advanced').closest('details') as HTMLDetailsElement;
+    expect(advanced.open).toBe(false);
+    for (const group of ['Land', 'Woods', 'Lake', 'Rivers', 'Creeks', 'Map size']) {
+      expect(advanced.contains(screen.getByRole('radiogroup', { name: group }))).toBe(true);
+    }
+    expect(advanced.contains(screen.getByLabelText('Map seed'))).toBe(true);
+    for (const group of ['Founding family', 'Location']) {
+      expect(advanced.contains(screen.getByRole('radiogroup', { name: group }))).toBe(false);
+    }
+  });
+
   it('marks the chosen button and defaults each group to Random', () => {
     renderMenu();
     fireEvent.click(screen.getByRole('button', { name: 'New Game' }));

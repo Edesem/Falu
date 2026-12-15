@@ -163,77 +163,80 @@ function NewGame({ onStart, back }: { onStart: () => void; back: () => void }) {
         onChange={setRegion}
         options={[{ value: 'random', label: 'Random' }, ...REGIONS.map((r, i) => ({ value: String(i), label: r }))]}
       />
-      <ChoiceGroup
-        label="Land"
-        value={terrain}
-        onChange={setTerrain}
-        options={[
-          { value: 'random', label: 'Random' },
-          { value: 'flat', label: 'Flat' },
-          { value: 'rolling', label: 'Rolling' },
-          { value: 'hilly', label: 'Very hilly' },
-        ]}
-      />
-      <ChoiceGroup
-        label="Woods"
-        value={woods}
-        onChange={setWoods}
-        options={[
-          { value: 'random', label: 'Random' },
-          { value: 'sparse', label: 'Sparse' },
-          { value: 'normal', label: 'Normal' },
-          { value: 'thick', label: 'Thick' },
-        ]}
-      />
-      <ChoiceGroup
-        label="Lake"
-        value={lake}
-        onChange={setLake}
-        options={[
-          { value: 'random', label: 'Random' },
-          { value: 'none', label: 'None' },
-          { value: 'small', label: 'Small' },
-          { value: 'large', label: 'Large' },
-        ]}
-      />
-      <ChoiceGroup
-        label="Rivers"
-        value={rivers}
-        onChange={setRivers}
-        options={[
-          { value: 'random', label: 'Random' },
-          { value: 'none', label: 'None' },
-          { value: 'one', label: 'One' },
-          { value: 'two', label: 'Two' },
-        ]}
-      />
-      <ChoiceGroup
-        label="Creeks"
-        value={creeks}
-        onChange={setCreeks}
-        options={[
-          { value: 'random', label: 'Random' },
-          { value: 'none', label: 'None' },
-          { value: 'few', label: 'A few' },
-          { value: 'many', label: 'Many' },
-        ]}
-      />
-      <ChoiceGroup
-        label="Map size"
-        value={mapSize}
-        onChange={setMapSize}
-        options={[
-          { value: 'small', label: 'Small (100 × 75)' },
-          { value: 'medium', label: 'Medium (140 × 105)' },
-          { value: 'large', label: 'Large (180 × 135)' },
-        ]}
-      />
+      <details className="advanced">
+        <summary>Advanced</summary>
+        <ChoiceGroup
+          label="Land"
+          value={terrain}
+          onChange={setTerrain}
+          options={[
+            { value: 'random', label: 'Random' },
+            { value: 'flat', label: 'Flat' },
+            { value: 'rolling', label: 'Rolling' },
+            { value: 'hilly', label: 'Very hilly' },
+          ]}
+        />
+        <ChoiceGroup
+          label="Woods"
+          value={woods}
+          onChange={setWoods}
+          options={[
+            { value: 'random', label: 'Random' },
+            { value: 'sparse', label: 'Sparse' },
+            { value: 'normal', label: 'Normal' },
+            { value: 'thick', label: 'Thick' },
+          ]}
+        />
+        <ChoiceGroup
+          label="Lake"
+          value={lake}
+          onChange={setLake}
+          options={[
+            { value: 'random', label: 'Random' },
+            { value: 'none', label: 'None' },
+            { value: 'small', label: 'Small' },
+            { value: 'large', label: 'Large' },
+          ]}
+        />
+        <ChoiceGroup
+          label="Rivers"
+          value={rivers}
+          onChange={setRivers}
+          options={[
+            { value: 'random', label: 'Random' },
+            { value: 'none', label: 'None' },
+            { value: 'one', label: 'One' },
+            { value: 'two', label: 'Two' },
+          ]}
+        />
+        <ChoiceGroup
+          label="Creeks"
+          value={creeks}
+          onChange={setCreeks}
+          options={[
+            { value: 'random', label: 'Random' },
+            { value: 'none', label: 'None' },
+            { value: 'few', label: 'A few' },
+            { value: 'many', label: 'Many' },
+          ]}
+        />
+        <ChoiceGroup
+          label="Map size"
+          value={mapSize}
+          onChange={setMapSize}
+          options={[
+            { value: 'small', label: 'Small (100 × 75)' },
+            { value: 'medium', label: 'Medium (140 × 105)' },
+            { value: 'large', label: 'Large (180 × 135)' },
+          ]}
+        />
+        <label>
+          Map seed (optional)
+          <input aria-label="Map seed" value={seedText} onChange={(e) => setSeedText(e.target.value)} maxLength={30} placeholder="Leave empty for a new map" />
+        </label>
+      </details>
       <label>
         <input type="checkbox" aria-label="Cozy mode" checked={cozy} onChange={(e) => setCozy(e.target.checked)} /> Cozy mode: shortages only slow things down; nobody leaves
-      </label>
-      <label>
-        Map seed (optional)
-        <input aria-label="Map seed" value={seedText} onChange={(e) => setSeedText(e.target.value)} maxLength={30} placeholder="Leave empty for a new map" />
       </label>
       <p className="muted">
         One family settles by a street in the hills. Guide them through two years: assign work, prepare for winter,
