@@ -63,6 +63,8 @@ export class AudioEngine {
   private windGain: GainNode | null = null;
   private grassGain: GainNode | null = null;
   private bedsStarted = false;
+  /** The last wind and grass targets set, so an unchanged level adds no automation. */
+  private lastTargets = { wind: -1, grass: -1 };
   private nextChirp = 0;
   private dayFraction = 0.3;
   private season: Season | null = null;
@@ -101,10 +103,6 @@ export class AudioEngine {
       this.ambientBus = ctx.createGain();
       this.ambientBus.gain.value = AMBIENT_VOLUME;
       this.ambientBus.connect(master);
-      const bedLength = Math.floor(ctx.sampleRate * BED_SECONDS);
-      this.bedNoise = ctx.createBuffer(1, bedLength, ctx.sampleRate);
-      const bed = this.bedNoise.getChannelData(0);
-      for (let i = 0; i < bedLength; i++) bed[i] = Math.random() * 2 - 1;
       const length = Math.floor(ctx.sampleRate * 0.5);
       this.noise = ctx.createBuffer(1, length, ctx.sampleRate);
       const data = this.noise.getChannelData(0);
@@ -141,13 +139,20 @@ export class AudioEngine {
     const levels = ambienceLevels(this.season, this.dayFraction);
     const on = this.settings.sfx;
     const now = this.ctx.currentTime;
-    this.windGain.gain.setTargetAtTime(on ? levels.wind * 0.5 : 0, now, 2);
-    this.grassGain.gain.setTargetAtTime(on ? levels.grass * 0.16 : 0, now, 2);
+    const wind = on ? levels.wind * 0.5 : 0;
+    const grass = on ? levels.grass * 0.16 : 0;
+    if (Math.abs(wind - this.lastTargets.wind) > 0.002) this.windGain.gain.setTargetAtTime(wind, now, 2);
+    if (Math.abs(grass - this.lastTargets.grass) > 0.001) this.grassGain.gain.setTargetAtTime(grass, now, 2);
+    this.lastTargets = { wind, grass };
   }
 
   /** Starts the looping beds the first time they are wanted (effects on, season known). */
   private startBeds(): void {
     const ctx = this.ctx!;
+    const bedLength = Math.floor(ctx.sampleRate * BED_SECONDS);
+    this.bedNoise = ctx.createBuffer(1, bedLength, ctx.sampleRate);
+    const bed = this.bedNoise.getChannelData(0);
+    for (let i = 0; i < bedLength; i++) bed[i] = Math.random() * 2 - 1;
     const loop = (): AudioBufferSourceNode => {
       const src = ctx.createBufferSource();
       src.buffer = this.bedNoise;
@@ -192,7 +197,7 @@ export class AudioEngine {
   /** Beds, plus a scattering of bird chirps. Called from `pump`. */
   private pumpAmbience(): void {
     const ctx = this.ctx;
-    if (!ctx || !this.settings.sfx || !this.season) return;
+    if (!ctx || ctx.state !== 'running' || !this.settings.sfx || !this.season) return;
     if (!this.bedsStarted) this.startBeds();
     this.applyAmbience();
     const { birds } = ambienceLevels(this.season, this.dayFraction);

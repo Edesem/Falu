@@ -31,11 +31,12 @@ function birdsByTime(f: number): number {
 
 export function ambienceLevels(season: Season, dayFraction: number): AmbienceLevels {
   const base = SEASON_LEVELS[season];
-  const night = dayFraction >= NIGHT;
+  // Ease into night over dusk, rather than stepping at nightfall.
+  const night = Math.min(1, Math.max(0, (dayFraction - DUSK) / (NIGHT - DUSK)));
   return {
     birds: base.birds * birdsByTime(dayFraction),
-    wind: base.wind * (night ? 0.8 : 1),
-    grass: base.grass * (night ? 0.5 : 1),
+    wind: base.wind * (1 - 0.2 * night),
+    grass: base.grass * (1 - 0.5 * night),
   };
 }
 
