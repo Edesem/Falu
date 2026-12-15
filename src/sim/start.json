@@ -280,6 +280,13 @@
       "Barcaság"
     ]
   ],
+  "regions": [
+    "Szilágyság",
+    "Kalotaszeg",
+    "Mezőség",
+    "Székelyföld",
+    "Barcaság"
+  ],
   "saxonFamily": {
     "surname": "Schmidt",
     "culture": "saxon",

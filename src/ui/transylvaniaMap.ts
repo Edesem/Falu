@@ -55,19 +55,25 @@ export const REGION_CENTRES: Record<string, { lat: number; lon: number }> = {
   Barcaság: { lat: 45.75, lon: 25.55 }, // the Burzenland around Brassó (Brașov)
 };
 
-/** Which side of its circle each location's name is written on, so the names never overlap. */
-const SIDES: MapLocation['side'][] = ['bottom', 'bottom', 'left', 'top', 'left'];
+/** Which side of its pin each region's name is written on, so the names never overlap. */
+const SIDES: Record<string, MapLocation['side']> = { Szilágyság: 'top', Kalotaszeg: 'left', Mezőség: 'bottom', Székelyföld: 'right', Barcaság: 'bottom' };
+
+/** One pin per entry of `start.regions` (same order as REGIONS in sim/newGame.ts), at the heart of its region. */
+export const LOCATIONS: Record<number, MapLocation> = Object.fromEntries(
+  start.regions.map((name, i) => [i, { ...REGION_CENTRES[name], side: SIDES[name] ?? 'bottom' }]),
+);
 
 /**
- * One spawn location per `start.regionPairs` entry, keyed by pair index (same order as REGIONS in sim/newGame.ts).
- * A location lies in between: half way between the centres of its two regions.
+ * Rough outlines of the regions, as [lat, lon] corners. Ethnographic regions have no borders, so these are
+ * approximations for the eye, drawn as a thin dashed line.
  */
-export const LOCATIONS: Record<number, MapLocation> = Object.fromEntries(
-  start.regionPairs.map(([a, b], i) => [
-    i,
-    { lat: (REGION_CENTRES[a].lat + REGION_CENTRES[b].lat) / 2, lon: (REGION_CENTRES[a].lon + REGION_CENTRES[b].lon) / 2, side: SIDES[i] ?? 'bottom' },
-  ]),
-);
+export const REGION_OUTLINES: Record<string, [number, number][]> = {
+  Szilágyság: [[47.42, 22.75], [47.45, 23.2], [47.35, 23.6], [47.15, 23.65], [47.03, 23.45], [47.03, 22.85], [47.2, 22.6]],
+  Kalotaszeg: [[47.0, 22.85], [47.0, 23.35], [46.85, 23.5], [46.68, 23.35], [46.65, 23.0], [46.82, 22.8]],
+  Mezőség: [[47.15, 23.75], [47.2, 24.3], [47.05, 24.8], [46.7, 24.85], [46.45, 24.6], [46.45, 24.0], [46.62, 23.7], [46.85, 23.6]],
+  Székelyföld: [[46.8, 25.0], [46.78, 25.7], [46.55, 26.0], [46.15, 26.15], [45.95, 26.1], [45.86, 25.8], [45.98, 25.4], [46.1, 25.05], [46.45, 24.9]],
+  Barcaság: [[45.84, 25.25], [45.88, 25.7], [45.75, 26.0], [45.6, 26.0], [45.5, 25.65], [45.58, 25.28]],
+};
 
 /** Rivers as [lat, lon] polylines. */
 export const RIVERS: [number, number][][] = [

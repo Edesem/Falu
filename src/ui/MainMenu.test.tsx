@@ -97,7 +97,7 @@ describe('MainMenu', () => {
     fireEvent.change(screen.getByLabelText('Map seed'), { target: { value: '42' } });
     fireEvent.click(screen.getByRole('button', { name: 'Found the village' }));
     expect(store.state.families[0].culture).toBe('saxon');
-    expect(store.state.location).toBe('Between Szilágyság and Kalotaszeg');
+    expect(store.state.location).toBe(REGIONS[2]);
     expect(store.state.settings.cozy).toBe(true);
     expect(store.state.rngSeed).toBe(42);
   });
@@ -262,8 +262,8 @@ describe('MainMenu location map', () => {
   it('names every location next to its circle, in HTML, and draws no region names over the map', () => {
     const { group } = openNewGame();
     const shown = Array.from(document.querySelectorAll('.location-name')).map((n) => n.textContent);
-    expect(shown).toEqual(REGIONS.map((r) => r.replace('Between ', '').replace(' and ', ' · ')));
-    for (const r of REGIONS) expect(within(group.getByRole('radio', { name: r }).parentElement!).getAllByText(/ · /).length).toBeGreaterThan(0);
+    expect(shown).toEqual(REGIONS);
+    for (const r of REGIONS) expect(group.getByRole('radio', { name: r }).querySelector('.location-name')?.textContent).toBe(r);
     expect(document.querySelector('.region-label')).toBeNull();
   });
 
@@ -271,6 +271,18 @@ describe('MainMenu location map', () => {
     const { group } = openNewGame();
     fireEvent.click(group.getByRole('radio', { name: REGIONS[2] }));
     expect(document.querySelectorAll('.location-dot[aria-checked="true"] .location-name').length).toBe(1);
+  });
+
+  it('draws a thin outline for every region and highlights the chosen one', () => {
+    const { group } = openNewGame();
+    expect(document.querySelectorAll('.region-outline').length).toBe(REGIONS.length);
+    expect(document.querySelectorAll('.region-outline.active').length).toBe(0);
+    fireEvent.click(group.getByRole('radio', { name: REGIONS[3] }));
+    const active = document.querySelectorAll('.region-outline.active');
+    expect(active.length).toBe(1);
+    expect(active[0].getAttribute('data-region')).toBe(REGIONS[3]);
+    fireEvent.mouseEnter(group.getByRole('radio', { name: REGIONS[1] }));
+    expect(document.querySelector('.region-outline.active')?.getAttribute('data-region')).toBe(REGIONS[1]);
   });
 
   it('widens the card only on the New Game screen', () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import start from '../sim/start.json';
 import { REGIONS } from '../sim/newGame';
-import { GRID_H, GRID_W, LAT_MAX, LAT_MIN, LOCATIONS, LON_MAX, LON_MIN, REGION_CENTRES, RIVERS, TERRAIN, decodeTerrain, toGrid } from './transylvaniaMap';
+import { GRID_H, GRID_W, LAT_MAX, LAT_MIN, LOCATIONS, LON_MAX, LON_MIN, REGION_CENTRES, REGION_OUTLINES, RIVERS, TERRAIN, decodeTerrain, toGrid } from './transylvaniaMap';
 
 describe('decodeTerrain', () => {
   it('decodes run-length rows', () => {
@@ -55,16 +55,16 @@ describe('locations', () => {
     REGIONS.forEach((_, i) => expect(LOCATIONS[i]).toBeTruthy());
   });
   it('knows where the heart of every ethnographic region lies, and each lies inside Transylvania', () => {
-    const names = new Set(start.regionPairs.flat());
+    const names = new Set(start.regions);
     for (const n of names) {
       expect(REGION_CENTRES[n], n).toBeTruthy();
       expect(landAt(REGION_CENTRES[n].lat, REGION_CENTRES[n].lon), n).toBeGreaterThanOrEqual(1);
     }
   });
-  it('places each location half way between the centres of its two regions', () => {
-    start.regionPairs.forEach(([a, b], i) => {
-      expect(LOCATIONS[i].lat).toBeCloseTo((REGION_CENTRES[a].lat + REGION_CENTRES[b].lat) / 2, 5);
-      expect(LOCATIONS[i].lon).toBeCloseTo((REGION_CENTRES[a].lon + REGION_CENTRES[b].lon) / 2, 5);
+  it('puts each pin at the centre of its own region', () => {
+    start.regions.forEach((name, i) => {
+      expect(LOCATIONS[i].lat).toBe(REGION_CENTRES[name].lat);
+      expect(LOCATIONS[i].lon).toBe(REGION_CENTRES[name].lon);
     });
   });
   it('keeps the regions where they really are (west to east, north to south)', () => {
@@ -88,5 +88,27 @@ describe('locations', () => {
   });
   it('has five rivers', () => {
     expect(RIVERS.length).toBe(5);
+  });
+});
+
+describe('approximate region outlines', () => {
+  const inside = (lat: number, lon: number, poly: [number, number][]) => {
+    let c = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const [yi, xi] = poly[i], [yj, xj] = poly[j];
+      if (yi > lat !== yj > lat && lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) c = !c;
+    }
+    return c;
+  };
+  it('has an outline of at least four corners for every region', () => {
+    for (const name of start.regions) expect(REGION_OUTLINES[name]?.length, name).toBeGreaterThanOrEqual(4);
+  });
+  it("holds each region's centre and none of the others'", () => {
+    for (const a of start.regions)
+      for (const b of start.regions)
+        expect(inside(REGION_CENTRES[b].lat, REGION_CENTRES[b].lon, REGION_OUTLINES[a]), `${b} in ${a}`).toBe(a === b);
+  });
+  it('keeps every corner on the map', () => {
+    for (const name of start.regions) for (const [lat, lon] of REGION_OUTLINES[name]) expect(landAt(lat, lon), `${name} ${lat},${lon}`).toBeGreaterThanOrEqual(1);
   });
 });

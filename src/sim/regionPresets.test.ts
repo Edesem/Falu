@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import balance from './balance.json';
-import { REGIONS, blendStyles, regionPlacement, regionStyleFor, terrainStyleFor } from './newGame';
+import { PAIR_LABELS, REGIONS, blendStyles, pairPlacement, pairStyleFor, regionPresetStyle, regionStyleFor, terrainStyleFor } from './newGame';
 import { createRng } from './rng';
 import start from './start.json';
 import { createInitialState } from './state';
@@ -29,7 +29,7 @@ describe('region terrain presets', () => {
     for (let seed = 1; seed <= 40; seed++) {
       const idx = seed % start.regionPairs.length;
       const [a, b] = pairOf(idx);
-      const s = regionStyleFor(seed, idx);
+      const s = pairStyleFor(seed, idx);
       const rs = [presets[a].relief ?? 1, presets[b].relief ?? 1];
       expect(s.relief!).toBeGreaterThanOrEqual(Math.min(...rs) - 1e-9);
       expect(s.relief!).toBeLessThanOrEqual(Math.max(...rs) + 1e-9);
@@ -48,8 +48,8 @@ describe('region terrain presets', () => {
   });
 
   it('different regions give different land', () => {
-    const basin = regionStyleFor(3, 4); // Székelyföld / Barcaság
-    const ridge = regionStyleFor(3, 1); // Mezőség / Székelyföld
+    const basin = pairStyleFor(3, 4); // Székelyföld / Barcaság
+    const ridge = pairStyleFor(3, 1); // Mezőség / Székelyföld
     expect(basin).not.toEqual(ridge);
   });
 
@@ -78,11 +78,34 @@ describe('region terrain presets', () => {
 
   it('the label and the preset come from the same region', { timeout: 30000 }, () => {
     for (let seed = 1; seed <= 12; seed++) {
-      const { index } = regionPlacement(seed);
-      expect(createInitialState(seed).location).toBe(REGIONS[index]);
-      expect(terrainStyleFor({}, seed)).toEqual(regionStyleFor(seed, index));
+      const { index } = pairPlacement(seed);
+      expect(createInitialState(seed).location).toBe(PAIR_LABELS[index]);
+      expect(terrainStyleFor({}, seed)).toEqual(pairStyleFor(seed, index));
     }
-    for (let i = 0; i < REGIONS.length; i++) expect(regionPlacement(7, i).index).toBe(i);
+    for (let i = 0; i < PAIR_LABELS.length; i++) expect(pairPlacement(7, i).index).toBe(i);
+  });
+
+  it('a picked region has its own preset as land, not a blend', () => {
+    REGIONS.forEach((r, i) => {
+      expect(presets[r], r).toBeDefined();
+      const s = regionStyleFor(11, i);
+      expect(s.relief).toBeCloseTo(presets[r].relief ?? 1);
+      expect(s.coverRange![0]).toBeCloseTo(presets[r].coverRange![0]);
+      expect(terrainStyleFor({ region: i }, 11)).toEqual({ ...s, water: expect.any(Object) });
+    });
+  });
+
+  it('a picked region is the village location and never touches the seed roll', () => {
+    REGIONS.forEach((r, i) => expect(createInitialState(3, 'T', 'bare', { region: i }).location).toBe(r));
+    expect(createInitialState(3).location).toBe(createInitialState(3, 'T', 'bare', {}).location);
+  });
+
+  it('a picked region is never left dry', () => {
+    for (const r of REGIONS)
+      for (let seed = 1; seed <= 30; seed++) {
+        const w = regionPresetStyle(r, createRng(seed)).water!;
+        expect(w.lakeClass! + w.rivers! + w.creeks!).toBeGreaterThan(0);
+      }
   });
 
   it('a hilly region has more relief than a plain one', () => {

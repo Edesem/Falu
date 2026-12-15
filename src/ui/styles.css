@@ -178,6 +178,10 @@ button.small { font-size: 11px; padding: 0 5px; }
 .location-group { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .location-map { position: relative; width: min(864px, 100%); aspect-ratio: 432 / 360; }
 .location-map canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.region-outlines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+/* Rough outlines: the regions have no real borders, so the line is thin and dashed. */
+.region-outline { fill: none; stroke: #d62a1e; stroke-width: 1.6px; stroke-dasharray: 7 4; stroke-linejoin: round; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 1px #f6ecc8) drop-shadow(0 0 1px #f6ecc8); }
+.region-outline.active { fill: rgba(214, 42, 30, 0.14); stroke-width: 2.6px; stroke-dasharray: none; }
 .menu-buttons .location-map button.location-dot {
   position: absolute; transform: translate(-50%, -50%); width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%;
   background: none; box-shadow: none; transition: none; display: flex; align-items: center; justify-content: center; cursor: pointer; flex: none;

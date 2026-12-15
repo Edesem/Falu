@@ -16,7 +16,7 @@ export type MapSize = 'small' | 'medium' | 'large';
 export interface NewGameOptions {
   /** The founding family's culture. */
   culture?: Culture;
-  /** Index into `REGIONS`: where the village lies. */
+  /** Index into `REGIONS`: the ethnographic region the village lies in. Unset, the seed rolls a spot between two regions. */
   region?: number;
   terrain?: TerrainChoice;
   woods?: WoodsChoice;
@@ -30,8 +30,11 @@ export interface NewGameOptions {
   cozy?: boolean;
 }
 
-/** The places a village can lie between ("Between A and B"). */
-export const REGIONS: string[] = start.regionPairs.map(([a, b]) => `Between ${a} and ${b}`);
+/** The ethnographic regions a player can pick for the village (one pin each on the New Game map). */
+export const REGIONS: string[] = start.regions;
+
+/** The spots a village the seed places lies at when no region is picked ("Between A and B"). */
+export const PAIR_LABELS: string[] = start.regionPairs.map(([a, b]) => `Between ${a} and ${b}`);
 
 export const TERRAIN_STYLES = balance.map.styles.terrain as Record<TerrainChoice, TerrainStyle>;
 export const WOODS_STYLES = balance.map.styles.woods as Record<WoodsChoice, TerrainStyle>;
@@ -77,23 +80,34 @@ export function blendStyles(first: string, second: string, t: number, rng: () =>
 }
 
 /**
- * Where the village lies: an index into `REGIONS` (the chosen one, or rolled from the seed) and how far from the first
- * region of the pair to the second the spot is. The label and the land both come from this, so they always agree.
+ * Where the seed places the village when no region is picked: an index into `PAIR_LABELS` (`start.regionPairs`) and
+ * how far from the first region of the pair to the second the spot is. The label and the land both come from this,
+ * so they always agree. (Kept as it was so a map seed shared earlier still gives the same map.)
  */
-export function regionPlacement(seed: number, region?: number): { index: number; t: number } {
-  const index = region !== undefined && REGIONS[region] ? region : Math.floor(createRng(seed + 101)() * start.regionPairs.length);
+export function pairPlacement(seed: number, pair?: number): { index: number; t: number } {
+  const index = pair !== undefined && PAIR_LABELS[pair] ? pair : Math.floor(createRng(seed + 101)() * start.regionPairs.length);
   return { index, t: createRng(seed + 102)() };
 }
 
 /** The land of "Between A and B", blended from the two regions' presets at the seed's random point between them. */
-export function regionStyleFor(seed: number, region?: number): TerrainStyle {
-  const { index, t } = regionPlacement(seed, region);
+export function pairStyleFor(seed: number, pair?: number): TerrainStyle {
+  const { index, t } = pairPlacement(seed, pair);
   const [a, b] = start.regionPairs[index];
   return blendStyles(a, b, t, createRng(seed + 103));
 }
 
+/** The land of one picked region: its own preset (whole counts of water, never dry). */
+export function regionPresetStyle(name: string, rng: () => number): TerrainStyle {
+  return blendStyles(name, name, 0, rng);
+}
+
+/** The land of a picked region (an index into `REGIONS`), or, when none is picked, of the spot the seed places. */
+export function regionStyleFor(seed: number, region?: number): TerrainStyle {
+  return region !== undefined && REGIONS[region] ? regionPresetStyle(REGIONS[region], createRng(seed + 103)) : pairStyleFor(seed);
+}
+
 /**
- * The map style for a new game: the location's blended land, with each explicit choice replacing its part
+ * The map style for a new game: the location's land, with each explicit choice replacing its part
  * (land: relief, hills and rolling ground; woods: forest cover; water: the named parts of the plan).
  * A choice left unset (random) follows the location.
  */

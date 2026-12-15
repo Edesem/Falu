@@ -4,7 +4,7 @@ import { addBuilding, addPlot, markPlot, plotHousePose } from './building';
 import { drawPath } from './paths';
 import { sexOf } from './names';
 import { generateNodes, type GameNode, type NodeKind } from './nodes';
-import { REGIONS, mapDimensionsFor, regionPlacement, terrainStyleFor, type NewGameOptions } from './newGame';
+import { PAIR_LABELS, REGIONS, mapDimensionsFor, pairPlacement, terrainStyleFor, type NewGameOptions } from './newGame';
 import { generateMap, type Building, type BuildingKind, type GameMap, type Plot } from './map';
 import { unlockPresent, type Unlockable } from './unlocks';
 import { emptyExplored, revealVillage } from './fog';
@@ -237,9 +237,9 @@ export function ageGroupOf(v: { age: number }): AgeGroup {
   return 'adult';
 }
 
-/** Where the village lies, from the game's seed: "Between X and Y". */
+/** Where the village lies: the picked region, or from the game's seed a spot "Between X and Y". */
 export function villageLocation(seed: number, region?: number): string {
-  return REGIONS[regionPlacement(seed, region).index];
+  return region !== undefined && REGIONS[region] ? REGIONS[region] : PAIR_LABELS[pairPlacement(seed).index];
 }
 
 /**
