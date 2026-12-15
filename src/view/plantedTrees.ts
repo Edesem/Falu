@@ -75,8 +75,9 @@ export function plantedModel(day: number, n: GameNode, map: GameMap): THREE.Grou
       ? new THREE.Mesh(geo('planted-crown', () => new THREE.ConeGeometry(0.28, 0.9, 7)), mat(FOLIAGE[calendarOf(day).season].conifer, { flat: true }))
       : new THREE.Mesh(
           geo('planted-crown-oak', () => new THREE.IcosahedronGeometry(0.34, 0)),
-          mat(FOLIAGE[calendarOf(day).season].broad?.[0] ?? '#6b4a2b', { flat: true }),
+          mat(FOLIAGE[calendarOf(day).season].broad?.[0] ?? FOLIAGE.summer.broad![0], { flat: true }),
         );
+    // Oaks are bare in winter, like the EZ-Tree ones.
     crown.visible = spruce || FOLIAGE[calendarOf(day).season].broad !== null;
     crown.position.y = 0.8 * scale;
     crown.scale.setScalar(scale);

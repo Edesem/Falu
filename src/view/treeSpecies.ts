@@ -24,7 +24,8 @@ export const TREE_TIERS = ['small', 'medium', 'far'] as const;
 export const VARIANTS = 3;
 
 const LINE = balance.map.treeLine;
-const lineNoise = new Map<number, ReturnType<typeof createPerlin>>();
+// Only the current map's noise is kept, so starting many games does not pile up tables.
+let lineNoise: { seed: number; noise: ReturnType<typeof createPerlin> } | null = null;
 
 /**
  * The species that grows at a world point: oaks on low ground, spruce above the tree line, never mixed.
@@ -34,9 +35,8 @@ const lineNoise = new Map<number, ReturnType<typeof createPerlin>>();
  */
 export function treeSpeciesAt(map: GameMap, x: number, z: number): Species {
   const seed = map.seed ?? 0;
-  let noise = lineNoise.get(seed);
-  if (!noise) lineNoise.set(seed, (noise = createPerlin(seed ^ 0x7ee11e)));
-  const line = LINE.height + fractalNoise(noise, x * LINE.scale, z * LINE.scale, 2) * LINE.wobble;
+  if (lineNoise?.seed !== seed) lineNoise = { seed, noise: createPerlin(seed ^ 0x7ee11e) };
+  const line = LINE.height + fractalNoise(lineNoise.noise, x * LINE.scale, z * LINE.scale, 2) * LINE.wobble;
   return naturalHeight(map, x, z) > line ? 'pine' : 'oak';
 }
 
