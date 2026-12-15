@@ -138,8 +138,9 @@ describe('fishers', () => {
     }
   }, 60_000);
 
-  it('give the same spot every time it is asked, and a new one when the water or the village moves', () => {
-    const s = createFullVillage(3);
+  it('give the same spot every time it is asked, and a new one when the water moves', () => {
+    // A lake and no streams, so the fishers stand on its bank.
+    const s = createFullVillage(3, 'T', { lake: 'large', rivers: 'none', creeks: 'none' });
     s.day = 0;
     const fisher = s.villagers[0];
     fisher.job = 'fisher';
@@ -151,7 +152,8 @@ describe('fishers', () => {
     const spot = workplaceOf(s, fisher);
 
     // A lake moved elsewhere (a new polygon), and the bank spot moves with it.
-    const pond = s.map.regions.find((r) => r.kind === 'pond')!;
+    const pond = s.map.regions.find((r) => r.kind === 'pond');
+    expect(pond, 'the game has its lake').toBeDefined();
     s.map.regions = s.map.regions.map((r) => (r === pond ? { ...r, points: r.points.map(([x, y]) => [x + 5, y + 3] as [number, number]) } : r));
     const moved = workplaceOf(s, fisher);
     expect(moved).not.toEqual(spot);
