@@ -142,8 +142,10 @@ function edgeGrid(poly: readonly Pt[]): EdgeGrid {
   }
   minX -= GRID_MARGIN;
   minY -= GRID_MARGIN;
-  // About one cell per edge.
-  const size = Math.max(Math.sqrt(((maxX - minX + GRID_MARGIN) * (maxY - minY + GRID_MARGIN)) / n), 1e-3);
+  // About one cell per edge, and never more than 4n cells along a side, however flat the polygon.
+  const w = maxX - minX + GRID_MARGIN;
+  const h = maxY - minY + GRID_MARGIN;
+  const size = Math.max(Math.sqrt((w * h) / n), Math.max(w, h) / (4 * n), 1e-3);
   const cols = Math.floor((maxX + GRID_MARGIN - minX) / size) + 1;
   const rows = Math.floor((maxY + GRID_MARGIN - minY) / size) + 1;
   const cells: number[][] = Array.from({ length: cols * rows }, () => []);
@@ -166,15 +168,17 @@ function gridDistanceToPolygon(p: Pt, poly: readonly Pt[]): number {
   const g = edgeGrid(poly);
   const n = poly.length;
   const prev = (i: number) => (i === 0 ? n - 1 : i - 1);
-  // The point's cell, which may lie outside the grid.
+  // The point's cell. A point beyond the cells next to the grid (or not a number at all) gains nothing from it: the rings out to the
+  // polygon would cost more than the edges, so it gets the plain scan.
   const pc = Math.floor((p[0] - g.minX) / g.size);
   const pr = Math.floor((p[1] - g.minY) / g.size);
+  if (!(pc >= -1 && pc <= g.cols && pr >= -1 && pr <= g.rows)) return scanDistanceToPolygon(p, poly);
   // Rings of cells around it, nearest first. After ring k every edge not yet seen lies in ring k + 1 or beyond, at least k - 1 cells
   // away (a cell of slack for a point right on a cell border), so the search stops once the best distance is clearly less than that.
   // Any edge within the on-edge tolerance is listed in the point's own cell, ring 0.
   let best = Infinity;
   let touching = false;
-  const startRing = Math.max(0, -pc - 1, pc - g.cols, -pr - 1, pr - g.rows);
+  const startRing = 0;
   const lastRing = Math.max(pc, g.cols - 1 - pc, pr, g.rows - 1 - pr);
   for (let k = startRing; k <= lastRing; k++) {
     for (let r = pr - k; r <= pr + k; r++) {
@@ -217,12 +221,16 @@ function gridDistanceToPolygon(p: Pt, poly: readonly Pt[]): number {
 
 /** Signed distance from `p` to the polygon boundary: negative inside, positive outside. */
 export function distanceToPolygon(p: Pt, poly: readonly Pt[]): number {
-  if (poly.length >= GRID_MIN_VERTICES) return gridDistanceToPolygon(p, poly);
+  return poly.length >= GRID_MIN_VERTICES ? gridDistanceToPolygon(p, poly) : scanDistanceToPolygon(p, poly);
+}
+
+/** `distanceToPolygon` by looking at every edge. */
+function scanDistanceToPolygon(p: Pt, poly: readonly Pt[]): number {
   // The nearest edge by squared distance, with one square root at the end: the same number, as the root is monotonic and exactly rounded.
   let d2 = Infinity;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const e = distToSegmentSq(p, poly[j], poly[i]);
-    if (e < d2) d2 = e;
+    // Math.min, not <, so a point that is not a number gives NaN as it always did.
+    d2 = Math.min(d2, distToSegmentSq(p, poly[j], poly[i]));
   }
   const d = Math.sqrt(d2);
   return pointInPolygon(p, poly) ? -d : d;
