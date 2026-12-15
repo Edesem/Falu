@@ -599,7 +599,7 @@ export function VillageView() {
         const old = bushMeshes.get(n.id);
         if (old?.key === key) continue;
         if (old) bushes.remove(old.obj);
-        const obj = planted ? plantedModel(s.day, n) : bushModel(n, bushLaden(s.day, n), s.day);
+        const obj = planted ? plantedModel(s.day, n, s.map) : bushModel(n, bushLaden(s.day, n), s.day);
         seat(s.map, obj);
         obj.visible = seen(obj.position.x, obj.position.z);
         bushes.add(obj);

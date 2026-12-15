@@ -1,5 +1,6 @@
+import { generateMap, type GameMap } from '../sim/map';
 import { FOLIAGE } from './looks';
-import { NEAR_MARGIN, NEAR_RADIUS, VARIANTS, isNearTree, leafLook, pickVariant, speciesOf, tierFor, treeHeight, tunedOptions, variantSeeds } from './treeSpecies';
+import { NEAR_MARGIN, NEAR_RADIUS, VARIANTS, isNearTree, leafLook, treeSpeciesAt, type Species, pickVariant, speciesOf, tierFor, treeHeight, tunedOptions, variantSeeds } from './treeSpecies';
 
 describe('species and variant choice', () => {
   it('draws conifers as pines and broadleaf trees as oaks', () => {
@@ -127,6 +128,87 @@ describe('tuned EZ-Tree options', () => {
     const p = preset();
     tunedOptions(p, 'oak', 'far');
     expect(p).toEqual(preset());
+  });
+});
+
+describe('species by elevation', () => {
+  const styles = {
+    flat: { relief: 0.3, hillCount: 0 },
+    rolling: {},
+    hilly: { relief: 2.8, hillCount: 2.8, hillHeight: 2.4 },
+  };
+  const maps = (style: object) => [1, 7, 42, 99].map((seed) => generateMap(seed, undefined, style));
+  const share = (map: GameMap, inside: boolean, pick: Species) => {
+    let n = 0;
+    let hit = 0;
+    for (let x = -40; x < map.width + 40; x += 2) {
+      for (let z = -40; z < map.height + 40; z += 2) {
+        const within = x >= 0 && z >= 0 && x <= map.width && z <= map.height;
+        if (within !== inside) continue;
+        n++;
+        if (treeSpeciesAt(map, x, z) === pick) hit++;
+      }
+    }
+    return hit / n;
+  };
+
+  it('is deterministic', () => {
+    const map = generateMap(5);
+    expect(treeSpeciesAt(map, 31.2, 40.7)).toBe(treeSpeciesAt(map, 31.2, 40.7));
+    expect(treeSpeciesAt(generateMap(5), 31.2, 40.7)).toBe(treeSpeciesAt(map, 31.2, 40.7));
+  });
+
+  it('grows oak on low ground and spruce high up', () => {
+    const map = generateMap(5);
+    const low = { ...map, heights: map.heights!.map(() => 0) };
+    expect(treeSpeciesAt(low, 40, 30)).toBe('oak');
+    const high = { ...map, hills: 1 };
+    let spruce = 0;
+    for (let x = -40; x < -20; x++) if (treeSpeciesAt(high, x, 30) === 'pine') spruce++;
+    expect(spruce).toBeGreaterThan(15);
+  });
+
+  it('keeps the playable map mostly oak and the surrounding hills mostly spruce on a flat map', () => {
+    for (const map of maps(styles.flat)) {
+      expect(share(map, true, 'oak')).toBeGreaterThan(0.9);
+      expect(share(map, false, 'pine')).toBeGreaterThan(0.6);
+    }
+  });
+
+  it('puts valleys in oak and the higher hills in spruce on a rolling map', () => {
+    for (const map of maps(styles.rolling)) {
+      expect(share(map, true, 'oak')).toBeGreaterThan(0.6);
+      expect(share(map, false, 'pine')).toBeGreaterThan(0.8);
+    }
+  });
+
+  it('shows both species inside a very hilly map', () => {
+    for (const map of maps(styles.hilly)) {
+      expect(share(map, true, 'oak')).toBeGreaterThan(0.2);
+      expect(share(map, true, 'pine')).toBeGreaterThan(0.1);
+    }
+  });
+
+  it('does not mix species: neighbours one unit apart almost always match', () => {
+    for (const style of Object.values(styles)) {
+      for (const map of maps(style)) {
+        let pairs = 0;
+        let differ = 0;
+        for (let x = -40; x < map.width + 40; x += 1.5) {
+          for (let z = -40; z < map.height + 40; z += 1.5) {
+            pairs++;
+            if (treeSpeciesAt(map, x, z) !== treeSpeciesAt(map, x + 1, z)) differ++;
+          }
+        }
+        expect(differ / pairs).toBeLessThan(0.05);
+      }
+    }
+  });
+
+  it('does not follow building pads, which only level the ground', () => {
+    const map = generateMap(5);
+    const padded = { ...map, pads: [{ x: 40, y: 30, w: 10, h: 10, rot: 0, level: 9, blend: 3 }] } as unknown as GameMap;
+    expect(treeSpeciesAt(padded, 40, 30)).toBe(treeSpeciesAt(map, 40, 30));
   });
 });
 

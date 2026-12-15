@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import balance from '../sim/balance.json';
 import { calendarOf, YEAR_DAYS } from '../sim/calendar';
+import type { GameMap } from '../sim/map';
 import type { GameNode } from '../sim/nodes';
 import { geo, mat } from './materials';
 import { FOLIAGE } from './looks';
 import { leafTint, type TreeLibrary } from './ezTreeLibrary';
-import { leafLook, treeHeight, type Species } from './treeSpecies';
+import { leafLook, treeHeight, treeSpeciesAt, type Species } from './treeSpecies';
 import { freeze } from './staticMatrix';
 
 const GROW_DAYS = balance.nodes.plant.cuttableYears * YEAR_DAYS;
@@ -37,9 +38,9 @@ export function leafMaterialsMade(): THREE.MeshPhongMaterial[] {
   return [...leafMaterials.values()];
 }
 
-/** Planted trees are mostly pines, with an oak now and then: fixed by the node's id. */
-export function plantedSpecies(id: number): Species {
-  return id % 3 === 0 ? 'oak' : 'pine';
+/** A planted tree is whatever grows at its spot: oak on low ground, spruce above the tree line. */
+export function plantedSpecies(map: GameMap, n: GameNode): Species {
+  return treeSpeciesAt(map, n.x, n.y);
 }
 
 /** What stage a planted tree shows: still growing (by growth step), a cuttable tree (by how much wood it holds), or a stump after cutting. */
@@ -56,10 +57,10 @@ export function plantedKey(day: number, n: GameNode): string {
 }
 
 /** A planted tree: a trunk and a cone of needles. It grows from a sapling to a young tree, then fills out with its stock; a cut one is a stump. */
-export function plantedModel(day: number, n: GameNode): THREE.Group {
+export function plantedModel(day: number, n: GameNode, map: GameMap): THREE.Group {
   const g = new THREE.Group();
   g.userData.nodeId = n.id;
-  if (library && !(plantedGrowth(day, n) >= 1 && n.amount < TREE.minHarvest)) return ezPlanted(g, day, n, library);
+  if (library && !(plantedGrowth(day, n) >= 1 && n.amount < TREE.minHarvest)) return ezPlanted(g, day, n, library, map);
   const growth = plantedGrowth(day, n);
   const stump = growth >= 1 && n.amount < TREE.minHarvest;
   const scale = growth < 1 ? 0.3 + 0.7 * growth : 1 + 0.6 * Math.min(1, n.amount / TREE.amount);
@@ -68,7 +69,16 @@ export function plantedModel(day: number, n: GameNode): THREE.Group {
   trunk.scale.set(scale, stump ? 0.25 : scale, scale);
   g.add(trunk);
   if (!stump) {
-    const crown = new THREE.Mesh(geo('planted-crown', () => new THREE.ConeGeometry(0.28, 0.9, 7)), mat(FOLIAGE[calendarOf(day).season].conifer, { flat: true }));
+    // The toy cone follows the same rule: a spruce cone above the tree line, a round oak crown below it.
+    const spruce = plantedSpecies(map, n) === 'pine';
+    const crown = spruce
+      ? new THREE.Mesh(geo('planted-crown', () => new THREE.ConeGeometry(0.28, 0.9, 7)), mat(FOLIAGE[calendarOf(day).season].conifer, { flat: true }))
+      : new THREE.Mesh(
+          geo('planted-crown-oak', () => new THREE.IcosahedronGeometry(0.34, 0)),
+          mat(FOLIAGE[calendarOf(day).season].broad?.[0] ?? FOLIAGE.summer.broad![0], { flat: true }),
+        );
+    // Oaks are bare in winter, like the EZ-Tree ones.
+    crown.visible = spruce || FOLIAGE[calendarOf(day).season].broad !== null;
     crown.position.y = 0.8 * scale;
     crown.scale.setScalar(scale);
     crown.castShadow = crown.receiveShadow = true;
@@ -80,8 +90,8 @@ export function plantedModel(day: number, n: GameNode): THREE.Group {
 }
 
 /** A planted tree as a small EZ-Tree: a sapling-sized small model while it grows, a medium one once cuttable, in the season's leaf colour. */
-function ezPlanted(g: THREE.Group, day: number, n: GameNode, lib: TreeLibrary): THREE.Group {
-  const species = plantedSpecies(n.id);
+function ezPlanted(g: THREE.Group, day: number, n: GameNode, lib: TreeLibrary, map: GameMap): THREE.Group {
+  const species = plantedSpecies(map, n);
   const growth = plantedGrowth(day, n);
   const tier = growth < 1 ? 'small' : 'medium';
   const k = growth < 1 ? 0.3 + 0.7 * growth : 0.65 + 0.35 * Math.min(1, n.amount / TREE.amount);

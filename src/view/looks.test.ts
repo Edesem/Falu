@@ -47,8 +47,8 @@ describe('lighting depth: screen grade and contact shadows', () => {
 
 describe('lighting depth: aerial perspective', () => {
   it('turns distant land bluer rather than paler in the green seasons', () => {
-    for (const s of ['spring', 'summer'] as const) expect(coolness(LOOKS[s].fog)).toBeGreaterThanOrEqual(0.12);
-    expect(coolness(LOOKS.autumn.fog)).toBeGreaterThanOrEqual(0);
+    for (const s of ['spring', 'summer'] as const) expect(coolness(LOOKS[s].fog)).toBeGreaterThanOrEqual(0.2);
+    expect(coolness(LOOKS.autumn.fog)).toBeGreaterThanOrEqual(0.1);
   });
 
   it('keeps the distance fog darker than the sky at the horizon, so it does not bleach the land', () => {
