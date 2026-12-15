@@ -28,7 +28,9 @@ describe('ground material', () => {
   it('fades paths, plots and shores out beyond the map and keeps the meadow tint there, so the hills match the ground', () => {
     const { fragmentShader } = compile(make().material);
     expect(fragmentShader).toContain('faluOutside');
-    expect(fragmentShader).toContain("faluKeep");
+    expect(fragmentShader).toContain('faluKeep');
+    // The weight maps are mirrored past the edge, so their edge texels do not streak outwards.
+    expect(fragmentShader).toContain('texture2D(faluW2, mir)');
   });
 
   it('blends the flower meadow into the grass in drifts, by season (#286)', () => {

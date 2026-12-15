@@ -119,13 +119,15 @@ const MAIN = /* glsl */ `
 {
   vec2 gp = vFaluXZ;
   vec2 muv = gp / faluMapSize;
-  // Past the map's edge (the hills) the weight maps stop: the edge texels carry on, but paths, plots, shores and clay
-  // do not, or they would streak outwards. The hills are meadow and forest floor, with the distant tint, like the map's far side.
+  // Past the map's edge (the hills) the weight maps are read mirrored, so the meadow colour and the forest floor vary
+  // like the map's own instead of streaking outwards from the edge texels; paths, plots, shores and clay fade out.
+  // The hills are meadow and forest floor, with the distant tint, like the map's far side.
+  vec2 mir = 1.0 - abs(mod(muv, 2.0) - 1.0);
   float faluOutside = smoothstep(0.0, 3.0, length(max(max(-gp, gp - faluMapSize), vec2(0.0))));
   float faluKeep = 1.0 - faluOutside;
-  vec4 w1 = texture2D(faluW1, muv);
-  vec4 w2 = texture2D(faluW2, muv);
-  vec4 w3 = texture2D(faluW3, muv);
+  vec4 w1 = texture2D(faluW1, mir);
+  vec4 w2 = texture2D(faluW2, mir);
+  vec4 w3 = texture2D(faluW3, mir);
   // Noise moves the borders between materials, so they wander instead of following the 8-texel weight map.
   float jit = (faluNoise(gp * 1.6) - 0.5) * 0.34 + (faluNoise(gp * 7.0 + 3.0) - 0.5) * 0.16;
   float dirt = smoothstep(0.32, 0.68, w1.r + jit) * faluKeep;
