@@ -247,9 +247,15 @@ describe('the hills colour map', () => {
     expect(info.texture.colorSpace).toBe(THREE.SRGBColorSpace);
   });
 
-  it('carries no per-vertex colours', () => {
+  it('carries no per-vertex colours and casts shadows', () => {
     expect(hills.geometry.getAttribute('color')).toBeUndefined();
     expect(hills.receiveShadow).toBe(true);
-    expect(hills.castShadow).toBe(false);
+    expect(hills.castShadow).toBe(true);
+  });
+
+  it('has mountains that cast and receive shadows too', () => {
+    const { mountains } = buildSurroundings(hilliest);
+    expect(mountains.castShadow).toBe(true);
+    expect(mountains.receiveShadow).toBe(true);
   });
 });

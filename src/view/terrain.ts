@@ -13,6 +13,7 @@ export function buildGroundMesh(map: GameMap, material: THREE.Material): THREE.M
   geo.translate(map.width / 2, 0, map.height / 2);
   const ground = new THREE.Mesh(geo, material);
   ground.receiveShadow = true;
+  ground.castShadow = true;
   ground.name = 'ground';
   updateGroundHeights(ground, map);
   return freeze(ground);

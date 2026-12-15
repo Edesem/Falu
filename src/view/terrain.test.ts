@@ -42,6 +42,11 @@ describe('the playable ground', () => {
     expect(span).toBeGreaterThan(0.3);
   });
 
+  it('casts and receives shadows, so hills shade the land beside them', () => {
+    expect(ground.castShadow).toBe(true);
+    expect(ground.receiveShadow).toBe(true);
+  });
+
   it('covers the whole map', () => {
     ground.geometry.computeBoundingBox();
     const box = ground.geometry.boundingBox!;
