@@ -19,6 +19,16 @@ export const TREE_TIERS = ['small', 'medium', 'far'] as const;
 /** Variants generated per species and tier, so a forest does not repeat one tree. */
 export const VARIANTS = 3;
 
+/** Wild trees within this many world units of the camera focus use the full models. */
+export const NEAR_RADIUS = 40;
+/** A tree on the full model keeps it this much further out, so a focus hovering at the edge does not flip trees back and forth. */
+export const NEAR_MARGIN = 6;
+
+/** Whether a tree at `distance` from the camera focus is drawn with the full model; `wasNear` adds hysteresis. */
+export function isNearTree(wasNear: boolean, distance: number): boolean {
+  return distance < NEAR_RADIUS + (wasNear ? NEAR_MARGIN : 0);
+}
+
 export function speciesOf(conifer: boolean): Species {
   return conifer ? 'pine' : 'oak';
 }
@@ -89,7 +99,7 @@ export interface TunableOptions {
 export function tunedOptions<T extends TunableOptions>(preset: T, species: Species, tier: 'small' | 'medium' | 'far'): T {
   const o = JSON.parse(JSON.stringify(preset)) as T;
   const far = tier === 'far';
-  const leaves = (species === 'pine' ? (far ? 0.06 : 0.18) : far ? 0.1 : 0.4) * (tier === 'small' ? 0.7 : 1);
+  const leaves = (species === 'pine' ? (far ? 0.12 : 0.18) : far ? 0.22 : 0.4) * (tier === 'small' ? 0.7 : 1);
   o.leaves.count = Math.max(2, Math.round(o.leaves.count * leaves));
   const cut = (v: number, k: number, min: number) => Math.max(min, Math.ceil(v * k));
   for (const k of [0, 1, 2, 3]) {
@@ -97,8 +107,8 @@ export function tunedOptions<T extends TunableOptions>(preset: T, species: Speci
     if (o.branch.sections[k] !== undefined) o.branch.sections[k] = cut(o.branch.sections[k], far ? 0.3 : 0.6, far ? 2 : 3);
   }
   // Fewer leaves must still cover the crown: the ones left are bigger.
-  o.leaves.size *= far ? 3 : species === 'pine' ? 2.2 : 1.7;
-  if (species === 'pine') o.branch.children[0] = Math.round(o.branch.children[0] * (far ? 0.07 : tier === 'small' ? 0.4 : 0.5));
+  o.leaves.size *= far ? (species === 'pine' ? 2.6 : 2.2) : species === 'pine' ? 2.2 : 1.7;
+  if (species === 'pine') o.branch.children[0] = Math.round(o.branch.children[0] * (far ? 0.2 : tier === 'small' ? 0.4 : 0.5));
   else o.branch.levels = far ? Math.min(o.branch.levels, 1) : Math.min(o.branch.levels, 2);
   return o;
 }

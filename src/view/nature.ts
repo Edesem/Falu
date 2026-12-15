@@ -18,16 +18,16 @@ import { treeLook, type TreeLook } from './treeLook';
 import { FOLIAGE } from './looks';
 import { leafTint, type TreeLibrary, type TreeModel } from './ezTreeLibrary';
 import { surroundScale } from './ground';
-import { TREE_TIERS, VARIANTS, leafLook, pickVariant, speciesOf, tierFor, treeHeight, type Species } from './treeSpecies';
+import { TREE_TIERS, VARIANTS, isNearTree, leafLook, pickVariant, speciesOf, tierFor, treeHeight, type Species } from './treeSpecies';
 
 const FULL_LOOK = treeLook('mature');
-/** Wild trees within this many world units of the camera focus use the full models. */
-const NEAR_RADIUS = 24;
 /** The focus must move this far before the trees are sorted into models again. */
 const LOD_STEP = 5;
 const HIDDEN_LOOK: TreeLook = { trunkWidth: 0.001, trunkHeight: 0.001, crown: 0.001 };
 
 interface TreeSpot {
+  /** Drawn with the full model at the last sort (hysteresis state). */
+  near?: boolean;
   x: number;
   y: number;
   z: number;
@@ -216,7 +216,10 @@ export function buildTrees(
   /** The point the camera looks at: wild trees within `NEAR_RADIUS` of it use the full models, the rest the far one. */
   let focus: { x: number; z: number } | null = null;
   let lodFocus: { x: number; z: number } | null = null;
-  const isNear = (t: TreeSpot) => !focus || Math.hypot(t.x - focus.x, t.z - focus.z) < NEAR_RADIUS;
+  const isNear = (t: TreeSpot) => {
+    t.near = !focus || isNearTree(!!t.near, Math.hypot(t.x - focus.x, t.z - focus.z));
+    return t.near;
+  };
   const spotsOf = new Map<THREE.Object3D, TreeSpot[]>([
     [trunks, [...conifers, ...broad]],
     [cones, conifers],

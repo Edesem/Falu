@@ -1,5 +1,5 @@
 import { FOLIAGE } from './looks';
-import { VARIANTS, leafLook, pickVariant, speciesOf, tierFor, treeHeight, tunedOptions, variantSeeds } from './treeSpecies';
+import { NEAR_MARGIN, NEAR_RADIUS, VARIANTS, isNearTree, leafLook, pickVariant, speciesOf, tierFor, treeHeight, tunedOptions, variantSeeds } from './treeSpecies';
 
 describe('species and variant choice', () => {
   it('draws conifers as pines and broadleaf trees as oaks', () => {
@@ -108,6 +108,14 @@ describe('tuned EZ-Tree options', () => {
     expect(tunedOptions(rich, 'pine', 'far').leaves.count).toBeGreaterThan(8);
   });
 
+  it('keeps far trees close to the near ones in foliage, so the swap between models is hard to see', () => {
+    const rich = { ...preset(), leaves: { count: 400, size: 1 } };
+    for (const species of ['pine', 'oak'] as const) {
+      const near = tunedOptions(rich, species, 'medium').leaves.count;
+      expect(tunedOptions(rich, species, 'far').leaves.count).toBeGreaterThanOrEqual(near * 0.5);
+    }
+  });
+
   it('makes the remaining leaves bigger to make up for the ones taken out', () => {
     const near = tunedOptions(preset(), 'oak', 'medium');
     const far = tunedOptions(preset(), 'oak', 'far');
@@ -119,5 +127,22 @@ describe('tuned EZ-Tree options', () => {
     const p = preset();
     tunedOptions(p, 'oak', 'far');
     expect(p).toEqual(preset());
+  });
+});
+
+describe('near/far hysteresis', () => {
+  it('switches a far tree to the near model inside the radius', () => {
+    expect(isNearTree(false, NEAR_RADIUS - 0.1)).toBe(true);
+    expect(isNearTree(false, NEAR_RADIUS + 0.1)).toBe(false);
+  });
+
+  it('keeps a near tree on the full model a little past the radius, so a camera hovering at the edge does not flip it', () => {
+    expect(isNearTree(true, NEAR_RADIUS + NEAR_MARGIN / 2)).toBe(true);
+    expect(isNearTree(true, NEAR_RADIUS + NEAR_MARGIN + 0.1)).toBe(false);
+    expect(isNearTree(false, NEAR_RADIUS + NEAR_MARGIN / 2)).toBe(false);
+  });
+
+  it('draws trees from further out than before', () => {
+    expect(NEAR_RADIUS).toBeGreaterThan(24);
   });
 });
