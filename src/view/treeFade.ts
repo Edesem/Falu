@@ -71,10 +71,19 @@ if (vFade < 1.0 || vFade > 1.5) {
     );
 }
 
-/** A copy of `base` that honours the fade attribute. The textures and other settings are shared with the original. */
+/**
+ * A copy of `base` that honours the fade attribute. The textures and other settings are shared with the original.
+ * A clone does not keep the base's shader hooks, so they are run first and the fade patch on top (the leaf material
+ * lights its cards from outside this way, see `lightFromOutside`).
+ */
 export function fadeMaterial<T extends THREE.Material>(base: T): T {
   const m = base.clone() as T;
-  m.onBeforeCompile = patchFadeShader;
-  m.customProgramCacheKey = () => 'faluTreeFade';
+  const baseCompile = base.onBeforeCompile;
+  const baseKey = base.customProgramCacheKey;
+  m.onBeforeCompile = (shader, renderer) => {
+    baseCompile.call(m, shader, renderer);
+    patchFadeShader(shader);
+  };
+  m.customProgramCacheKey = () => `faluTreeFade|${baseKey.call(base)}`;
   return m;
 }
