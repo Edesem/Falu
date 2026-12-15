@@ -1,4 +1,4 @@
-import { AdaptiveResolution, EFFECTS_PIXEL_RATIO_CAP, MAX_PIXEL_RATIO, pixelRatioCap, SLOW_FRAME_MS } from './resolution';
+import { AdaptiveResolution, grassPixelRatio, EFFECTS_PIXEL_RATIO_CAP, MAX_PIXEL_RATIO, pixelRatioCap, SLOW_FRAME_MS } from './resolution';
 
 describe('pixelRatioCap', () => {
   it('exposes the defaults in one place', () => {
@@ -238,5 +238,17 @@ describe('AdaptiveResolution', () => {
     // One slow window before setCap must not count.
     expect(run(a, 40, 1.1)).toEqual([]);
     expect(run(a, 40, 1.1)).toEqual([1.25]);
+  });
+});
+
+describe('grassPixelRatio', () => {
+  it('follows the real render scale when the scale is fixed, so a fast setting does not draw sub-pixel blades', () => {
+    expect(grassPixelRatio(2, 1, { effects: true, resolution: 'fast' })).toBe(1);
+    expect(grassPixelRatio(2, 1.5, { effects: true, resolution: 'sharp' })).toBe(1.5);
+    expect(grassPixelRatio(2, 1.5, { effects: false, resolution: 'auto' })).toBe(1.5);
+  });
+
+  it('keeps the screen density in adaptive mode, so a cheaper frame does not thin the meadow and raise the scale', () => {
+    expect(grassPixelRatio(2, 1, { effects: true, resolution: 'auto' })).toBe(2);
   });
 });

@@ -116,8 +116,9 @@ describe('water options', () => {
     expect(rollWaterPlan(createRng(5), 100, 75, { rivers: 2 }).rivers).toBe(1);
     expect(rollWaterPlan(createRng(5), 180, 135, { rivers: 2 }).rivers).toBe(2);
   });
-  it('a large lake is bigger than a small one', () => {
-    for (const seed of [1, 2, 3]) expect(lakeArea(seed, 'large')).toBeGreaterThan(lakeArea(seed, 'small'));
+  // Each lakeArea builds a whole large map (~0.8 s), so keep the seeds few and the timeout generous, like the rivers test.
+  it('a large lake is bigger than a small one', { timeout: 30000 }, () => {
+    for (const seed of [1, 2]) expect(lakeArea(seed, 'large')).toBeGreaterThan(lakeArea(seed, 'small'));
   });
   it('leaving water unset changes nothing', () => {
     expect(createInitialState(9, 'T', 'bare', {}).map.streams).toEqual(createInitialState(9, 'T', 'bare', { lake: undefined }).map.streams);

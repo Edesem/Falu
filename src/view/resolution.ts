@@ -32,6 +32,16 @@ export function pixelRatioCap(devicePixelRatio: number, settings: { effects: boo
 }
 
 /**
+ * The pixel ratio the grass sizes and thins its blades by. In adaptive mode it is the screen's density, so a lower render
+ * scale does not thin the meadow (a cheaper frame would then raise the scale again). With a fixed scale there is no such
+ * loop, and the blades must be sized by the pixels actually drawn: sized for a sharper screen than the buffer, distant
+ * blades come out thinner than a pixel and shimmer like film grain.
+ */
+export function grassPixelRatio(deviceRatio: number, renderRatio: number, settings: { effects: boolean; resolution: ResolutionMode }): number {
+  return settings.effects && settings.resolution === 'auto' ? deviceRatio : renderRatio;
+}
+
+/**
  * Lowers the render pixel ratio when frames run slow and raises it again when they run fast, in
  * steps, over windows of about a second. A band between the two thresholds and a cooldown after
  * every change keep it from flipping back and forth.
