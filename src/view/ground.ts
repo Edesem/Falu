@@ -146,7 +146,7 @@ export function buildSurroundings(map: GameMap, groundMaterial?: THREE.Material)
     const z = rp.getZ(i);
     const a = Math.atan2(z, x);
     const frac = rp.getY(i) + 0.5;
-    const peak = (14 + fbm(Math.cos(a) * 3 + 5, Math.sin(a) * 3 + 5, 5, 21) * 40) * scale;
+    const peak = (7 + fbm(Math.cos(a) * 3 + 5, Math.sin(a) * 3 + 5, 5, 21) * 24) * scale;
     rp.setY(i, -2 + (peak + 2) * frac);
   }
   ring.computeVertexNormals();
@@ -174,14 +174,14 @@ export function buildSurroundings(map: GameMap, groundMaterial?: THREE.Material)
     const snow = new THREE.Color(season === 'winter' ? '#f4f7fa' : '#e8eef4');
     // Forest clothes the lower slopes, a little bluer with distance; bare rock and snow above.
     const woods = new THREE.Color(season === 'winter' ? '#c9d3dc' : season === 'autumn' ? '#7d7550' : '#5d7a5a').lerp(rock, 0.35);
-    const snowLine = season === 'winter' ? 10 : season === 'summer' ? 36 : 28;
+    const snowLine = season === 'winter' ? 6 : season === 'summer' ? 20 : 15;
     for (let i = 0; i < rp.count; i++) {
       // Snow and tree lines are set for the small map's ridges; taller ridges keep the same look.
       const y = rp.getY(i) / scale;
       const a = Math.atan2(rp.getZ(i), rp.getX(i));
       const n = fbm(Math.cos(a) * 9 + 3, Math.sin(a) * 9 + y * 0.15, 3, 41);
-      const treeLine = 12 + n * 10;
-      c.copy(woods).lerp(rock, Math.min(1, Math.max(0, (y - treeLine) / 6)));
+      const treeLine = 6 + n * 6;
+      c.copy(woods).lerp(rock, Math.min(1, Math.max(0, (y - treeLine) / 4)));
       c.multiplyScalar(0.9 + n * 0.2);
       c.lerp(snow, Math.min(0.9, Math.max(0, (y - snowLine - (n - 0.5) * 8) / 5)));
       mcol[i * 3] = c.r;

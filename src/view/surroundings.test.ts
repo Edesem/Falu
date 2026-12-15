@@ -38,3 +38,14 @@ describe('the hills wear the ground material', () => {
     expect(hills.material).toBe(material);
   });
 });
+
+describe('the far ridges stay low enough to leave the sky showing', () => {
+  it('peaks no higher than 28 world units on the small map, scaling with larger maps', () => {
+    for (const size of ['small', 'medium', 'large'] as const) {
+      const map = sized(size);
+      const { mountains } = buildSurroundings(map);
+      mountains.geometry.computeBoundingBox();
+      expect(mountains.geometry.boundingBox!.max.y).toBeLessThanOrEqual(28 * surroundScale(map));
+    }
+  });
+});
