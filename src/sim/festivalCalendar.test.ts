@@ -172,15 +172,6 @@ describe('review fixes', () => {
     expect(before - s.resources.food).toBe(50);
   });
 
-  it('two festivals on one day: the first holds, the second waits for another day', () => {
-    setFestivalCalendar([...FESTIVALS, FIXTURE, { ...FIXTURE, id: 'twin' }]);
-    const s = createFullVillage();
-    s.festival.feast = 60;
-    runTo(s, D + 4);
-    expect(s.festival.history!.map((h) => h.id)).toEqual(['fixture']);
-    expect(s.festival.offer?.candidates).toHaveLength(2);
-  });
-
   it('a non-harvest festival does not overwrite the harvest score used by goals and market', () => {
     setFestivalCalendar([...FESTIVALS, FIXTURE]);
     const s = createFullVillage();
@@ -188,5 +179,21 @@ describe('review fixes', () => {
     s.festival.feast = 60;
     holdFestival(s, 'fixture');
     expect(s.festival.last).toEqual({ day: 5, score: 120 });
+  });
+});
+
+describe('review round 2', () => {
+  it('refuses a calendar with two festivals on the same date', () => {
+    expect(() => setFestivalCalendar([...FESTIVALS, FIXTURE, { ...FIXTURE, id: 'twin' }])).toThrow(/same day/);
+  });
+
+  it('a failed festival does not wipe a result the player has not read', () => {
+    setFestivalCalendar([...FESTIVALS, FIXTURE]);
+    const s = createFullVillage();
+    s.festival.result = { held: true, score: 120, problems: [], parts: { feast: 1, music: 1, houses: 1 } };
+    s.festival.feast = 0;
+    holdFestival(s, 'fixture');
+    expect(s.festival.result.score).toBe(120);
+    expect(s.festival.history!.at(-1)).toMatchObject({ id: 'fixture', held: false });
   });
 });

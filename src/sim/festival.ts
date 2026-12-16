@@ -42,6 +42,13 @@ let calendar: FestivalDef[] = FESTIVALS;
 
 /** Swaps the calendar; for tests that add a festival with data only. */
 export function setFestivalCalendar(defs: FestivalDef[]): void {
+  // Festivals share the feast, the result and the newcomer offer, so two cannot fall on one date.
+  const dates = new Set<string>();
+  for (const d of defs) {
+    const key = `${d.season}:${d.day}`;
+    if (dates.has(key)) throw new Error(`Two festivals on the same day (${key})`);
+    dates.add(key);
+  }
   calendar = defs;
 }
 
@@ -198,8 +205,6 @@ function isDue(state: GameState, def: FestivalDef): boolean {
 /** Holds every festival of the calendar that falls today, then looks up the next one. */
 export function holdDueFestivals(state: GameState): void {
   for (const def of calendar) {
-    // One festival a day: it shares the feast, the result and the newcomer offer, so a second one waits for another date.
-    if (state.festival.history?.at(-1)?.day === state.day) break;
     if (isDue(state, def)) holdFestival(state, def.id);
   }
 }
@@ -215,7 +220,8 @@ export function holdFestival(state: GameState, id = 'harvest'): void {
   const name = festivalName(state, def);
   const problems = festivalProblems(state, id);
   if (problems.length) {
-    state.festival.result = { held: false, score: 0, problems, parts: { feast: 0, music: 0, houses: 0 } };
+    // A missed festival does not wipe a result the player has not read yet; the history still records it.
+    state.festival.result ??= { held: false, score: 0, problems, parts: { feast: 0, music: 0, houses: 0 } };
     record(state, id, false, 0);
     addLog(state, `There was no ${name} this year.`);
     return;
