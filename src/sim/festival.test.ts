@@ -1,3 +1,4 @@
+import balance from './balance.json';
 import { addBuilding } from './building';
 import { addHouseOnNewPlot } from './testing/testPose';
 import { applyCommand } from './commands';
@@ -7,7 +8,9 @@ import { startSeason } from './seasons';
 import { advanceDay } from './tick';
 import { familyMood } from './winter';
 
-const END_OF_SUMMER = 59;
+const D = balance.daysPerSeason;
+const W = balance.newcomerWaitDays;
+const END_OF_SUMMER = 2 * D - 1;
 
 function withGreen(s: GameState): GameState {
   addBuilding(s, 'green', { x: 21, y: 16, rot: 0 }, { done: true });
@@ -56,7 +59,7 @@ describe('holding the festival at the end of summer', () => {
     s.festival.feast = 60;
     runTo(s, END_OF_SUMMER);
     const before = s.resources.food;
-    runTo(s, 60);
+    runTo(s, 2 * D);
     expect(s.festival.result).toMatchObject({ held: true, score: 115 });
     expect(s.resources.food).toBeLessThan(before - 50);
     expect(s.festival.feast).toBe(0);
@@ -64,7 +67,7 @@ describe('holding the festival at the end of summer', () => {
 
   it('is not held without its needs, and the result says why', () => {
     const s = createFullVillage();
-    runTo(s, 60);
+    runTo(s, 2 * D);
     expect(s.festival.result).toMatchObject({ held: false });
     expect(s.festival.result!.problems).toContain('Build a village green');
   });
@@ -72,14 +75,14 @@ describe('holding the festival at the end of summer', () => {
   it('100+ brings an offer of 2 families to choose 1 from; 180+ offers 3 to choose 2', () => {
     const s = withGreen(createFullVillage());
     s.festival.feast = 60;
-    runTo(s, 60);
+    runTo(s, 2 * D);
     expect(s.festival.offer).toMatchObject({ picks: 1 });
     expect(s.festival.offer!.candidates).toHaveLength(2);
 
     const t = withGreen(createFullVillage());
     t.resources.food = 500;
     t.festival.feast = 140;
-    runTo(t, 60);
+    runTo(t, 2 * D);
     expect(t.festival.offer).toMatchObject({ picks: 2 });
     expect(t.festival.offer!.candidates).toHaveLength(3);
   });
@@ -87,7 +90,7 @@ describe('holding the festival at the end of summer', () => {
   it('a poor festival brings no newcomers', () => {
     const s = withGreen(createFullVillage());
     s.festival.feast = 10;
-    runTo(s, 60);
+    runTo(s, 2 * D);
     expect(s.festival.result!.held).toBe(true);
     expect(s.festival.offer).toBeUndefined();
   });
@@ -95,7 +98,7 @@ describe('holding the festival at the end of summer', () => {
   it('a good festival makes families happy through autumn', () => {
     const s = withGreen(createFullVillage());
     s.festival.feast = 60;
-    runTo(s, 60);
+    runTo(s, 2 * D);
     const f = s.families[0];
     f.grievanceUntilDay = s.day + 10;
     expect(familyMood(s, f).mood).toBe('content');
@@ -120,7 +123,7 @@ describe('newcomer families', () => {
     const s = withGreen(createFullVillage());
     addHouseOnNewPlot(s);
     s.festival.feast = 60;
-    runTo(s, 60);
+    runTo(s, 2 * D);
     const pick = s.festival.offer!.candidates[1];
     expect(applyCommand(s, { type: 'chooseNewcomers', picks: [1] })).toBeNull();
     const fam = s.families.find((f) => f.surname === pick.surname)!;
@@ -133,7 +136,7 @@ describe('newcomer families', () => {
   it('choosing none is allowed', () => {
     const s = withGreen(createFullVillage());
     s.festival.feast = 60;
-    runTo(s, 60);
+    runTo(s, 2 * D);
     const n = s.families.length;
     applyCommand(s, { type: 'chooseNewcomers', picks: [] });
     expect(s.families).toHaveLength(n);
@@ -142,14 +145,14 @@ describe('newcomer families', () => {
   it('cannot choose more families than the festival allows', () => {
     const s = withGreen(createFullVillage());
     s.festival.feast = 60;
-    runTo(s, 60);
+    runTo(s, 2 * D);
     expect(applyCommand(s, { type: 'chooseNewcomers', picks: [0, 1] })).toMatch(/only/);
   });
 
   it('the same family cannot be welcomed twice', () => {
     const s = withGreen(createFullVillage());
     s.festival.feast = 60;
-    runTo(s, 60);
+    runTo(s, 2 * D);
     s.festival.offer!.picks = 2;
     const n = s.families.length;
     expect(applyCommand(s, { type: 'chooseNewcomers', picks: [0, 0] })).toMatch(/twice/);
@@ -160,7 +163,7 @@ describe('newcomer families', () => {
   it('each family offered has its own colour, unlike any family already here', () => {
     const s = withGreen(createFullVillage());
     s.festival.feast = 80;
-    runTo(s, 60);
+    runTo(s, 2 * D);
     const offered = s.festival.offer!.candidates.map((c) => c.color);
     expect(offered.length).toBeGreaterThan(1);
     const all = [...s.families.map((f) => f.color), ...offered];
@@ -171,45 +174,45 @@ describe('newcomer families', () => {
     const s = withGreen(createFullVillage());
     s.settings.cozy = true;
     s.festival.feast = 60;
-    runTo(s, 60);
+    runTo(s, 2 * D);
     applyCommand(s, { type: 'chooseNewcomers', picks: [0] });
     const fam = s.families[s.families.length - 1];
-    runTo(s, 120);
+    runTo(s, 4 * D);
     expect(fam.leftOnDay).toBeUndefined();
   });
 
   it('without a house they wait, move in when one is finished, or leave after a season', () => {
     const s = withGreen(createFullVillage());
     s.festival.feast = 60;
-    runTo(s, 60);
+    runTo(s, 2 * D);
     applyCommand(s, { type: 'chooseNewcomers', picks: [0] });
     const fam = s.families[s.families.length - 1];
-    expect(fam.waitingSinceDay).toBe(60);
-    runTo(s, 75);
+    expect(fam.waitingSinceDay).toBe(2 * D);
+    runTo(s, 2 * D + W - 1);
     expect(fam.leftOnDay).toBeUndefined();
     addHouseOnNewPlot(s);
-    runTo(s, 76);
+    runTo(s, 2 * D + W);
     expect(fam.waitingSinceDay).toBeUndefined();
     expect(s.buildings.find((b) => b.familyId === fam.id)).toBeDefined();
 
     const t = withGreen(createFullVillage());
     t.festival.feast = 60;
-    runTo(t, 60);
+    runTo(t, 2 * D);
     applyCommand(t, { type: 'chooseNewcomers', picks: [0] });
     const waiting = t.families[t.families.length - 1];
-    runTo(t, 91);
+    runTo(t, 2 * D + W + 1);
     expect(waiting.leftOnDay).toBeDefined();
   });
 
   it('a newcomer family that gave up waiting is not said to leave an empty house', () => {
     const s = withGreen(createFullVillage());
     s.festival.feast = 60;
-    runTo(s, 60);
+    runTo(s, 2 * D);
     applyCommand(s, { type: 'chooseNewcomers', picks: [0] });
     const waiting = s.families[s.families.length - 1];
-    runTo(s, 91);
+    runTo(s, 2 * D + W + 1);
     expect(waiting.leftOnDay).toBeDefined();
-    s.day = 120;
+    s.day = 4 * D;
     startSeason(s);
     expect(s.summary!.story).not.toMatch(/house stands empty/);
     expect(s.summary!.story).toMatch(/moved on/);

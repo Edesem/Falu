@@ -7,7 +7,7 @@ import { createFullVillage, type GameState, type Villager } from './state';
 import { startSeason } from './seasons';
 import { heatAndFeed } from './winter';
 
-const WINTER = 90;
+const WINTER = 3 * balance.daysPerSeason;
 
 function village(seed: number, withFono = true): GameState {
   const s = createFullVillage(seed);
@@ -153,7 +153,7 @@ describe('fonó in the season summary', () => {
   it.each(Array.from({ length: 30 }, (_, i) => i + 1))('every spring summary sentence starts with a capital, whichever lines are picked (seed %i)', (seed) => {
     for (const tellerId of [undefined, -1]) {
       const s = village(seed);
-      s.day = WINTER + 29;
+      s.day = WINTER + balance.daysPerSeason - 1;
       s.fono = { warm: true, evenings: 30, attendance: 90, youngAttendance: 0, metThere: [1, 2], tellerId };
       const text = fonoSummary(s)!;
       expect(text).not.toMatch(/(^|[.!?] )[a-zß-ÿ]/);

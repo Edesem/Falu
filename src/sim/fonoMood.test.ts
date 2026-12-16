@@ -4,7 +4,7 @@ import { fonoWellAttended } from './fono';
 import { createFullVillage, type GameState } from './state';
 import { dailyHeatingNeed, familyMood, heatAndFeed, updateHardship } from './winter';
 
-const WINTER = 90;
+const WINTER = 3 * balance.daysPerSeason;
 const JOY = 'warm evenings at the fonó';
 
 function winterVillage(attendance: { evenings: number; attendance: number }, warm = true): GameState {
@@ -94,7 +94,7 @@ describe('cold worry with a well attended fonó', () => {
     const f = family(spring);
     f.hardshipDays = 0;
     for (let i = 0; i < 8; i++) {
-      spring.day = 130 + i;
+      spring.day = 4 * balance.daysPerSeason + 10 + i;
       f.cold = true;
       updateHardship(spring);
     }

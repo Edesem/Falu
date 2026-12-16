@@ -6,6 +6,10 @@ import { marketPrice, NEIGHBOUR_VILLAGES, neighbourToday, tradeLeft, tradeValue 
 import { createFullVillage, type Culture, type GameState } from './state';
 import { advanceDay } from './tick';
 
+/** The day the market opens (calendar days count from 1). */
+const MARKET = balance.market.dayOfSeason - 1;
+const D = balance.daysPerSeason;
+
 function runTo(s: GameState, day: number) {
   while (s.day < day) {
     advanceDay(s);
@@ -33,22 +37,22 @@ describe('neighbours', () => {
 describe('market day', () => {
   it('opens once a season, in the middle of it', () => {
     const s = createFullVillage();
-    runTo(s, 14);
+    runTo(s, MARKET - 1);
     expect(s.market).toBeUndefined();
-    runTo(s, 15);
+    runTo(s, MARKET);
     expect(s.market?.open).toBe(true);
   });
 
   it('closes when you are done', () => {
     const s = createFullVillage();
-    runTo(s, 15);
+    runTo(s, MARKET);
     applyCommand(s, { type: 'closeMarket' });
     expect(s.market?.open).toBe(false);
   });
 
   it('closes by itself when the day is over', () => {
     const s = createFullVillage();
-    runTo(s, 16);
+    runTo(s, MARKET + 1);
     expect(s.market?.open).toBe(false);
     expect(applyCommand(s, { type: 'trade', neighbour: 0, resource: 'wood', amount: -1 })).toMatch(/market/i);
   });
@@ -104,8 +108,8 @@ describe('prices', () => {
     const s = createFullVillage();
     const n = { ...NEIGHBOUR_VILLAGES[2], ...plain };
     const before = marketPrice(s, n, 'food', 'sell');
-    s.festival.last = { day: 60, score: 150 };
-    s.day = 75;
+    s.festival.last = { day: 2 * D, score: 150 };
+    s.day = 2 * D + MARKET;
     expect(marketPrice(s, n, 'food', 'sell')).toBeGreaterThan(before);
   });
 });
@@ -113,7 +117,7 @@ describe('prices', () => {
 describe('trading', () => {
   it('selling gives coins and buying costs them', () => {
     const s = createFullVillage();
-    runTo(s, 15);
+    runTo(s, MARKET);
     const coins = s.resources.coins;
     const wood = s.resources.wood;
     expect(applyCommand(s, { type: 'trade', neighbour: 2, resource: 'wood', amount: -10 })).toBeNull();
@@ -127,7 +131,7 @@ describe('trading', () => {
   it('refuses without enough coins or goods, or when the market is closed', () => {
     const s = createFullVillage();
     expect(applyCommand(s, { type: 'trade', neighbour: 0, resource: 'food', amount: 10 })).toMatch(/market/i);
-    runTo(s, 15);
+    runTo(s, MARKET);
     s.resources.coins = 0;
     expect(applyCommand(s, { type: 'trade', neighbour: 0, resource: 'food', amount: 10 })).toMatch(/coins/);
     expect(applyCommand(s, { type: 'trade', neighbour: 0, resource: 'cloth', amount: -10 })).toMatch(/enough/);
@@ -135,7 +139,7 @@ describe('trading', () => {
 
   it('refuses unknown neighbours and amounts that are not whole numbers', () => {
     const s = createFullVillage();
-    runTo(s, 15);
+    runTo(s, MARKET);
     const before = { ...s.resources };
     for (const neighbour of [-1, 3, 0.5]) {
       expect(applyCommand(s, { type: 'trade', neighbour, resource: 'wood', amount: -1 })).toMatch(/neighbour/i);
@@ -151,7 +155,7 @@ describe('trading', () => {
 describe('trade limits', () => {
   it('each neighbour trades at most 40 of each good per market day, so prices cannot be farmed', () => {
     const s = createFullVillage();
-    runTo(s, 15);
+    runTo(s, MARKET);
     s.resources.coins = 1000;
     for (let i = 0; i < 4; i++) expect(applyCommand(s, { type: 'trade', neighbour: 1, resource: 'reed', amount: 10 })).toBeNull();
     expect(applyCommand(s, { type: 'trade', neighbour: 1, resource: 'reed', amount: 10 })).toMatch(/no more/);
@@ -162,7 +166,7 @@ describe('trade limits', () => {
 describe('selling lowers the price', () => {
   it('a neighbour pays less for a good the more of it you have already sold them today', () => {
     const s = createFullVillage();
-    runTo(s, 15);
+    runTo(s, MARKET);
     s.resources.food = 100;
     const before = marketPrice(s, neighbourToday(s, 0), 'food', 'sell');
     applyCommand(s, { type: 'trade', neighbour: 0, resource: 'food', amount: -30 });
@@ -171,7 +175,7 @@ describe('selling lowers the price', () => {
 
   it('buying from a neighbour does not lower what they pay when you sell', () => {
     const s = createFullVillage();
-    runTo(s, 15);
+    runTo(s, MARKET);
     s.resources.coins = 500;
     const before = marketPrice(s, neighbourToday(s, 0), 'wood', 'sell');
     expect(applyCommand(s, { type: 'trade', neighbour: 0, resource: 'wood', amount: 30 })).toBeNull();
@@ -180,7 +184,7 @@ describe('selling lowers the price', () => {
 
   it('other goods and other neighbours are unaffected', () => {
     const s = createFullVillage();
-    runTo(s, 15);
+    runTo(s, MARKET);
     s.resources.food = 100;
     const woodBefore = marketPrice(s, neighbourToday(s, 0), 'wood', 'sell');
     const otherBefore = marketPrice(s, neighbourToday(s, 1), 'food', 'sell');
@@ -191,7 +195,7 @@ describe('selling lowers the price', () => {
 
   it('one big sale pays no less than the same goods sold in lots, and a big sale earns less than the opening price', () => {
     const s = createFullVillage();
-    runTo(s, 15);
+    runTo(s, MARKET);
     const n = neighbourToday(s, 0);
     const lots = [0, 1, 2, 3].reduce((sum, k) => sum + tradeValue(s, { ...n, sold: { clay: 10 * k } }, 'clay', 'sell', 10), 0);
     expect(lots).toBeLessThanOrEqual(tradeValue(s, n, 'clay', 'sell', 40));
@@ -202,7 +206,7 @@ describe('selling lowers the price', () => {
 describe('trade totals', () => {
   it('settle in whole coins, matching what the market shows', () => {
     const s = createFullVillage();
-    runTo(s, 15);
+    runTo(s, MARKET);
     s.resources.coins = 500;
     for (let i = 0; i < NEIGHBOUR_VILLAGES.length; i++) {
       const n = neighbourToday(s, i);
@@ -221,7 +225,7 @@ describe('trade totals', () => {
 
   it('never pays more for splitting a trade into single units', () => {
     const s = createFullVillage();
-    runTo(s, 15);
+    runTo(s, MARKET);
     for (let i = 0; i < NEIGHBOUR_VILLAGES.length; i++) {
       const n = neighbourToday(s, i);
       for (const g of ['food', 'wood', 'reed', 'clay', 'cloth'] as const) {
@@ -235,7 +239,7 @@ describe('trade totals', () => {
 
   it('tracks how much more of a good a neighbour will trade today', () => {
     const s = createFullVillage();
-    runTo(s, 15);
+    runTo(s, MARKET);
     s.resources.coins = 500;
     expect(tradeLeft(s, 1, 'food')).toBe(40);
     applyCommand(s, { type: 'trade', neighbour: 1, resource: 'food', amount: -10 });
@@ -268,7 +272,7 @@ describe('stock-aware selling', () => {
   it('prices each unit by the stock left, so splitting a sale never pays more', () => {
     const sell = (amounts: number[], food: number) => {
       const s = createFullVillage();
-      runTo(s, 15);
+      runTo(s, MARKET);
       s.resources.food = food;
       s.resources.coins = 0;
       for (const amount of amounts) expect(applyCommand(s, { type: 'trade', neighbour: 2, resource: 'food', amount })).toBeNull();

@@ -106,7 +106,7 @@ describe('ordering a villager to gather', () => {
     expect(order(s, who, bush.id)).toBe('That bush is empty');
     expect(order(s, who, 424242)).toBe('Nothing like that to work');
     bush.amount = 8;
-    s.day = 90 + 5; // winter
+    s.day = 3 * balance.daysPerSeason + 5; // winter
     expect(order(s, who, bush.id)).toBe('There are no berries in winter');
   });
 });

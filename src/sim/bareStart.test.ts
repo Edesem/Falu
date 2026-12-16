@@ -83,7 +83,7 @@ describe('never stuck', () => {
     s.resources.wood = 0;
     runTo(s, 3 * D + 40);
     expect(activeFamilies(s)).toHaveLength(1);
-    expect(s.villagers).toHaveLength(3);
+    expect(s.villagers.length).toBeGreaterThanOrEqual(3); // nobody leaves (a baby may be born)
     expect(s.log.some((l) => /thinking of leaving/.test(l.text))).toBe(false);
   });
 

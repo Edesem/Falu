@@ -13,7 +13,7 @@ function soloVillage(job: string, opts: Partial<Villager> = {}): GameState {
 }
 
 function atSeason(state: GameState, season: 0 | 1 | 2 | 3): GameState {
-  state.day = season * 30;
+  state.day = season * balance.daysPerSeason;
   return state;
 }
 
@@ -99,27 +99,27 @@ describe('worker output multiplier', () => {
 });
 
 describe('skill', () => {
-  it('rises by 5% per season in the same job', () => {
+  it('rises by the skill rate per season in the same job', () => {
     const s = soloVillage('fisher');
     const v = s.villagers.find((x) => x.name === 'Ion')!;
-    for (let i = 0; i < 30; i++) advanceDay(s);
-    expect(v.skills.fisher).toBeCloseTo(0.05);
+    for (let i = 0; i < balance.daysPerSeason; i++) advanceDay(s);
+    expect(v.skills.fisher).toBeCloseTo(balance.work.skillPerSeason);
   });
 
   it('rises twice as fast in the family trade', () => {
     const s = soloVillage('woodcutter');
     const v = s.villagers.find((x) => x.name === 'Ion')!;
     const before = v.skills.woodcutter ?? 0;
-    for (let i = 0; i < 30; i++) advanceDay(s);
-    expect(v.skills.woodcutter! - before).toBeCloseTo(0.1);
+    for (let i = 0; i < balance.daysPerSeason; i++) advanceDay(s);
+    expect(v.skills.woodcutter! - before).toBeCloseTo(balance.work.skillPerSeason * 2);
   });
 
   it('rises faster working beside an elder in the same job', () => {
     const s = soloVillage('fisher');
     const v = s.villagers.find((x) => x.name === 'Ion')!;
     s.villagers.find((x) => x.name === 'Gheorghe')!.job = 'fisher';
-    for (let i = 0; i < 30; i++) advanceDay(s);
-    expect(v.skills.fisher).toBeCloseTo(0.075);
+    for (let i = 0; i < balance.daysPerSeason; i++) advanceDay(s);
+    expect(v.skills.fisher).toBeCloseTo(balance.work.skillPerSeason * 1.5);
   });
 });
 

@@ -12,14 +12,15 @@ describe('calendar', () => {
     expect(calendarOf(0)).toEqual({ year: 1, season: 'spring', dayOfSeason: 1 });
   });
 
-  it('moves to summer after 30 days', () => {
-    expect(calendarOf(30)).toEqual({ year: 1, season: 'summer', dayOfSeason: 1 });
+  it('moves to summer after one season length', () => {
+    expect(calendarOf(balance.daysPerSeason)).toEqual({ year: 1, season: 'summer', dayOfSeason: 1 });
   });
 
-  it('reaches winter on day 91 and year 2 after 120 days', () => {
-    expect(calendarOf(90).season).toBe('winter');
-    expect(calendarOf(119)).toEqual({ year: 1, season: 'winter', dayOfSeason: 30 });
-    expect(calendarOf(120)).toEqual({ year: 2, season: 'spring', dayOfSeason: 1 });
+  it('reaches winter after three seasons and year 2 after four', () => {
+    const D = balance.daysPerSeason;
+    expect(calendarOf(3 * D).season).toBe('winter');
+    expect(calendarOf(4 * D - 1)).toEqual({ year: 1, season: 'winter', dayOfSeason: D });
+    expect(calendarOf(4 * D)).toEqual({ year: 2, season: 'spring', dayOfSeason: 1 });
   });
 
   it('formats a date like "Year 1, Spring, day 1"', () => {

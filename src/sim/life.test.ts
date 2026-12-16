@@ -9,6 +9,8 @@ import { leave } from './winter';
 import balance from './balance.json';
 import families from './families.json';
 
+const D = balance.daysPerSeason;
+const YEAR = 4 * D;
 const person = (s: GameState, name: string) => s.villagers.find((v) => v.name === name)!;
 const fam = (s: GameState, surname: string) => s.families.find((f) => f.surname === surname)!;
 const always = () => 0;
@@ -146,7 +148,7 @@ describe('life over the years', () => {
     const s = createFullVillage(7);
     s.settings.cozy = true;
     const elders = s.villagers.filter((v) => v.age >= 60).map((v) => v.id);
-    for (let d = 0; d < 120 * 10; d++) {
+    for (let d = 0; d < YEAR * 10; d++) {
       s.resources.food = 400;
       s.resources.wood = 400;
       advanceDay(s);
@@ -372,12 +374,12 @@ describe('waiting and naming', () => {
     courtship(s, always);
     addVillager(s, 'Ács', 'Ferenc', 0, 'm'); // the house is full
     for (let spring = 1; spring < balance.life.engagementMaxSprings; spring++) {
-      s.day += 30 + (spring - 1) * 120; // courtship starts in winter; each check is the next spring
+      s.day += D + (spring - 1) * YEAR; // courtship starts in winter; each check is the next spring
       weddings(s);
       expect(ilona.betrothedId).toBeDefined();
-      s.day -= 30 + (spring - 1) * 120;
+      s.day -= D + (spring - 1) * YEAR;
     }
-    s.day += 30 + (balance.life.engagementMaxSprings - 1) * 120;
+    s.day += D + (balance.life.engagementMaxSprings - 1) * YEAR;
     weddings(s);
     expect(ilona.betrothedId).toBeUndefined();
     expect(person(s, 'Péter').betrothedId).toBeUndefined();
@@ -418,7 +420,7 @@ describe('kin and stories', () => {
     const pad = fam(s, 'Pădurariu');
     for (const b of s.buildings) if (b.familyId === pad.id) b.familyId = undefined;
     for (const v of s.villagers) if (v.familyId === pad.id) v.age = 99;
-    s.day = 120;
+    s.day = YEAR;
     startSeason(s);
     expect(s.summary!.story).not.toMatch(/house stands empty/);
   });
@@ -473,7 +475,7 @@ describe('widows, forecasts and decisions', () => {
 
 describe('the autumn forecast', () => {
   const winterFood = (s: GameState) => {
-    s.day = 60;
+    s.day = 2 * D;
     startSeason(s);
     return Number(/and (\d+) food/.exec(s.summary!.next)![1]);
   };
@@ -491,10 +493,10 @@ describe('round seven', () => {
     const s = createFullVillage();
     const pad = fam(s, 'Pădurariu');
     for (const v of s.villagers) if (v.familyId === pad.id) v.age = 99;
-    s.day = 120;
+    s.day = YEAR;
     startSeason(s);
     expect(s.summary!.story).toMatch(/Pădurariu family line has ended/);
-    s.day = 150;
+    s.day = 5 * D;
     startSeason(s);
     expect(s.summary!.story).not.toMatch(/Pădurariu/);
   });
@@ -579,9 +581,9 @@ describe('round eight', () => {
 describe('round nine', () => {
   it('a family that left on a season’s first day is told in the next summary', () => {
     const s = createFullVillage();
-    s.day = 60;
+    s.day = 2 * D;
     leave(s, fam(s, 'Lakatos')); // during the tick of day 60, after the autumn summary
-    s.day = 90;
+    s.day = 3 * D;
     startSeason(s);
     expect(s.summary!.story).toMatch(/Lakatos/);
   });
@@ -642,14 +644,14 @@ describe('round ten', () => {
 
   it('one summary tells of every family that left that season, and later ones do not', () => {
     const s = createFullVillage();
-    s.day = 100;
+    s.day = 3 * D + 10;
     leave(s, fam(s, 'Lakatos'));
     leave(s, fam(s, 'Pădurariu'));
-    s.day = 120;
+    s.day = YEAR;
     startSeason(s);
     expect(s.summary!.story).toMatch(/Lakatos/);
     expect(s.summary!.story).toMatch(/Pădurariu/);
-    s.day = 150;
+    s.day = 5 * D;
     startSeason(s);
     expect(s.summary!.story).not.toMatch(/Lakatos|Pădurariu/);
   });
