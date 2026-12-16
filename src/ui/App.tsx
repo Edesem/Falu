@@ -9,6 +9,7 @@ import { DevMenu } from './DevMenu';
 import { Settlers } from './Settlers';
 import { Dock } from './Dock';
 import { FestivalResult } from './FestivalResult';
+import { GoalsStrip } from './GoalsStrip';
 import { Hints } from './Hints';
 import { Inspector } from './Inspector';
 import { MarketDay } from './MarketDay';
@@ -78,6 +79,7 @@ function Game({ onNewGame }: { onNewGame: () => void }) {
       <main className="stage">
         <VillageView key={game.gameId} />
         <Hints />
+        <GoalsStrip />
         <div className="alerts">
           <Decisions />
           <Settlers />

@@ -4,6 +4,9 @@ import { useGame } from './useGame';
 
 const SHOW_MS = 7000;
 
+/** Adds a message to one already showing, so two things in the same moment are both told. */
+const join = (shown: string | null, next: string) => (shown ? `${shown} · ${next}` : next);
+
 /** A small celebration when the village learns to build something new. */
 export function UnlockCelebration() {
   const game = useGame();
@@ -16,8 +19,16 @@ export function UnlockCelebration() {
     const was = seen.current;
     seen.current = { gameId: game.gameId, count };
     if (was.gameId !== game.gameId) setMessage(null);
-    else if (count > was.count) setMessage(unlockSentence(unlocked.slice(was.count)));
+    else if (count > was.count) setMessage((m) => join(m, unlockSentence(unlocked.slice(was.count))));
   }, [game.gameId, count, unlocked]);
+
+  const noticeCount = game.state.goals.notices.length;
+  useEffect(() => {
+    if (noticeCount === 0) return;
+    const text = game.state.goals.notices.map((n) => `Goal reached: ${n.text} (+${n.reward} Renown)`).join(' · ');
+    setMessage((m) => join(m, text));
+    game.dispatch({ type: 'dismissGoalNotices' });
+  }, [noticeCount, game]);
 
   useEffect(() => {
     if (!message) return;

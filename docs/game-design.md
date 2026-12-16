@@ -522,3 +522,7 @@ Phase 4: a bigger map, fog and visitable villages (planned)
 5. [ ] **Visiting villages and distance-based trade.** A small real scene (a handful of houses and a church in the culture's style) per found village, and trade only with discovered villages, with the trip's cost set by distance.
 
 Open risks for Phase 4: hidden-village placement reachability; a UI for targeting scout points (a minimap may be a later phase); and tuning villager walking speed against the 13-minute day.
+
+### Goals strip (UI)
+
+The active goals sit in a compact strip at the left edge of the village view (bottom left, clear of the hints at the top, the dock at the bottom middle and the minimap at the bottom right; narrower and mid-height on a phone). Each goal shows an icon, its text, `have / need`, its Renown reward and a progress bar. Clicking a goal with a place to go (a free plot for a house, an existing building of the asked kind, the green for a festival goal) slides the camera there. The strip collapses to a small "🎯 N" button; the choice is kept in the browser. A finished goal reuses the unlock celebration toast with the Renown earned. In cozy mode the strip never shows a "days left" countdown; otherwise a goal with a deadline shows it.

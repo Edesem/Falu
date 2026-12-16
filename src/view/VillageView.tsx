@@ -1093,8 +1093,17 @@ export function VillageView() {
     let lastFrame = performance.now() / 1000;
     const walkers = createWalkers();
     const workBarSprites = new WorkBarSprites(scene);
+    let focusDone = uiRef.current.focus?.n ?? 0;
     const animate = () => {
       const s = store.state;
+      const want = uiRef.current.focus;
+      if (want && want.n !== focusDone) {
+        // Slide the view to the goal's work, keeping the camera's angle and distance.
+        focusDone = want.n;
+        const y = terrainHeight(s.map, want.x, want.y);
+        camera.position.add(new THREE.Vector3(want.x - controls.target.x, y - controls.target.y, want.y - controls.target.z));
+        controls.target.set(want.x, y, want.y);
+      }
       if (uiRef.current.tool !== shownTool) showTool(uiRef.current.tool, lastAt);
       const frac = store.dayFraction;
       const t = performance.now() / 1000;
