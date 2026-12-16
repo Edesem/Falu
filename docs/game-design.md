@@ -184,7 +184,9 @@ No stretch of the first hour is longer than `maxMinutesBetweenRewards` (30). The
 
 ### Village Know-how (the progression tree)
 
-**Status: decided (Fun 3, #432); built by the milestone's issues; the data model is in (#433).** Until then the game still uses the five `unlocks` in `balance.json` (see the table below). Buildings are learned from what villagers have actually done, as before, and now sit in a tree that gives long-term structure and real choices. The pillars hold: *earned, not grindy* (a deed is something the village does anyway) and *open choice* (nothing is ever lost or locked for good; limited Renown only makes the order a choice).
+**Status: decided (Fun 3, #432); built by the milestone's issues; the data model is in (#433); the `learnNode` command and tier promotion are in (#434).** Until then the game still uses the five `unlocks` in `balance.json` (see the table below). Buildings are learned from what villagers have actually done, as before, and now sit in a tree that gives long-term structure and real choices. The pillars hold: *earned, not grindy* (a deed is something the village does anyway) and *open choice* (nothing is ever lost or locked for good; limited Renown only makes the order a choice).
+
+**Taking a node and growing a tier (as built):** `learnNode` is refused with a readable reason (unknown or hidden node, placeholder, missing prerequisite 'Learn X first', deed not done 'Chop 50 wood first', 'Needs N Renown'). Taking one spends its Renown, records it, unlocks the buildings it grants and writes a chronicle line. Each day `advanceDay` checks the next tier's requirements; on success the village moves up, earns the tier's Renown, a chronicle entry is written and `progression.promoted` holds the tier for the UI celebration until `dismissPromotion`. Rule grants (such as the drying rack's `spoilageMultiplier`) are read where they apply (spoilage in `winter.ts` and `dailyDelta`). Dev tools on the store: `GameStore.learnAll(tier)` and `setTier` (buttons in the dev menu come with the Know-how panel).
 
 **Today's unlocks (what the tree replaces):**
 

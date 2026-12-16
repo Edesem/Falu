@@ -1,3 +1,4 @@
+import { NODES, TIERS } from './progression';
 import { revealWalkedDay } from './sight';
 import balance from './balance.json';
 import { applyCommand, type Command } from './commands';
@@ -187,6 +188,23 @@ export class GameStore {
   /** Dev tool: completes an active goal (Renown, chronicle line and notice) without meeting it. */
   completeGoal(id: string): void {
     if (completeGoal(this.state, id)) this.changed();
+  }
+
+  /** Dev tool: takes every node up to tier `tier` (index), free and deed-free. */
+  learnAll(tier: number): void {
+    for (const n of NODES) {
+      if (n.tier > tier || n.later || this.state.progression.taken.includes(n.id)) continue;
+      this.state.progression.taken.push(n.id);
+      for (const g of n.grants) if (g.kind === 'building' && !this.state.unlocked.includes(g.building)) this.state.unlocked.push(g.building);
+    }
+    this.changed();
+  }
+
+  /** Dev tool: sets the village's tier (index) without requirements, Renown or chronicle. */
+  setTier(tier: number): void {
+    this.state.progression.tier = Math.max(0, Math.min(TIERS.length - 1, Math.floor(tier)));
+    this.state.progression.promoted = undefined;
+    this.changed();
   }
 
   /** Dev tool: lifts the fog over the whole map. */

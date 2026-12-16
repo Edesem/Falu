@@ -9,6 +9,7 @@ import { canWork, hasRoomFor, isInFamilyTrade, joinFamilyTrade } from './jobs';
 import type { BuildingKind, HouseOptions } from './map';
 import { fullName } from './names';
 import { drawPath, removePath } from './paths';
+import { learnNode } from './progression';
 import { lockProblem } from './unlocks';
 import { moveSheep, plantTree } from './nodes';
 import balance from './balance.json';
@@ -38,7 +39,9 @@ export type Command =
   | { type: 'trade'; neighbour: number; resource: Good; amount: number }
   | { type: 'closeMarket' }
   | { type: 'dismissGoalNotices' }
-  | { type: 'pinAmbition'; id: string | null };
+  | { type: 'pinAmbition'; id: string | null }
+  | { type: 'learnNode'; id: string }
+  | { type: 'dismissPromotion' };
 
 const GROUP_ORDER = { adult: 0, elder: 1, child: 2 } as const;
 
@@ -138,6 +141,11 @@ function runCommand(state: GameState, cmd: Command): string | null {
       return null;
     case 'pinAmbition':
       return pinAmbition(state, cmd.id);
+    case 'learnNode':
+      return learnNode(state, cmd.id);
+    case 'dismissPromotion':
+      state.progression.promoted = undefined;
+      return null;
   }
 }
 

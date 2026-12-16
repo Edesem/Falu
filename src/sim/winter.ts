@@ -1,3 +1,4 @@
+import { ruleModifier } from './progression';
 import balance from './balance.json';
 import { jobCapacity } from './building';
 import { activePerks } from './cultures';
@@ -91,7 +92,7 @@ export function heatAndFeed(state: GameState): { eaten: number; burned: number }
 }
 
 export function spoilFood(state: GameState): number {
-  const spoiled = state.resources.food * balance.spoilagePerDay * activePerks(state).spoilageFactor;
+  const spoiled = state.resources.food * balance.spoilagePerDay * activePerks(state).spoilageFactor * ruleModifier(state, 'spoilageMultiplier');
   state.resources.food -= spoiled;
   return spoiled;
 }
