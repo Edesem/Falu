@@ -2,7 +2,7 @@ import type { Season } from '../sim/calendar';
 import type { KeyValueStorage } from '../sim/store';
 import type { SoundEvent } from './events';
 import { ambienceLevels, nextChirpDelay } from './ambience';
-import { composeTune, MODES, midiToHz, SEASON_MUSIC, type Tune } from './music';
+import { composeSting, composeTune, MODES, midiToHz, SEASON_MUSIC, type Tune } from './music';
 
 export interface AudioSettings {
   music: boolean;
@@ -282,7 +282,8 @@ export class AudioEngine {
     return out;
   }
 
-  play(event: SoundEvent): void {
+  /** Plays a sound for a moment in the village; `tier` is the village tier reached, for the tier-up sting. */
+  play(event: SoundEvent, tier = 1): void {
     const ctx = this.ctx;
     if (!ctx || !this.settings.sfx) return;
     const t = ctx.currentTime + 0.01;
@@ -323,6 +324,13 @@ export class AudioEngine {
         bell(79, t, 0.25);
         bell(83, t + 0.15, 0.25);
         break;
+      case 'tierUp': {
+        const spb = 0.3;
+        for (const n of composeSting(tier)) this.fiddle(midiToHz(n.midi), t + n.beat * spb, n.beats * spb, bus);
+        [52, 59, 64].forEach((m) => tone(m, t, 1.6, 0.2));
+        [0, 0.3].forEach((d) => bell(88, t + 0.5 + d, 0.2));
+        break;
+      }
       case 'renown':
         bell(88, t, 0.18);
         bell(93, t + 0.1, 0.18);
