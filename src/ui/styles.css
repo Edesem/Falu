@@ -298,3 +298,6 @@ button.small { font-size: 11px; padding: 0 5px; }
 .dev-menu .dev-row button[aria-pressed='true'] { outline: 2px solid #f6ecd8; }
 .dev-menu input[type='range'] { width: 100%; margin-top: 6px; }
 .dev-menu .dev-hint { margin: 10px 0 0; font-size: 11px; opacity: 0.6; }
+/* The name over a hovered villager, just above the pointer. */
+.name-badge { position: absolute; transform: translate(-50%, calc(-100% - 14px)); pointer-events: none; padding: 2px 8px; border-radius: 10px; background: rgba(40, 30, 20, 0.88); color: #f6e8c8; border: 1px solid #c9a96a; font-size: 12px; white-space: nowrap; z-index: 5; }
+.name-badge[hidden] { display: none; }
