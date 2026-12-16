@@ -336,3 +336,8 @@ export function settleTier(state: GameState): void {
   for (let p = tierProgress(state); p.next && p.met; p = tierProgress(state)) state.progression.tier++;
   state.progression.toldTier = state.progression.tier;
 }
+
+/** Names of what reaching a tier opens: the nodes that appear in it (placeholders for later systems left out). */
+export function tierOpens(tier: number): string[] {
+  return NODES.filter((n) => n.tier === tier && !n.later).map((n) => n.name);
+}

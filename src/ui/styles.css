@@ -350,3 +350,16 @@ button.small { font-size: 11px; padding: 0 5px; }
 .kh-prereq { font-style: italic; }
 .kh-link { margin-top: 2px; }
 @media (prefers-reduced-motion: no-preference) { .kh-node.available { transition: box-shadow 0.3s; } }
+
+/* The tier-up card: full width across the top of the stage. */
+.tier-up {
+  position: absolute; left: 0; right: 0; top: 12%; z-index: 30;
+  display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 24px;
+  background: linear-gradient(#fff6d6, #f3dd9a); color: #4a3508;
+  border-block: 2px solid #d4a017; box-shadow: 0 0 32px rgba(212, 160, 23, 0.6);
+  text-align: center; animation: tier-up-in 0.5s ease-out;
+}
+.tier-up-title { font-size: 1.6em; font-weight: 700; }
+.tier-up p { margin: 0; max-width: 60ch; }
+@keyframes tier-up-in { from { transform: translateY(-20px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .tier-up { animation: none; } }

@@ -15,6 +15,7 @@ import { Inspector } from './Inspector';
 import { MarketDay } from './MarketDay';
 import { Notice } from './Notice';
 import { UnlockCelebration } from './UnlockCelebration';
+import { TierUp } from './TierUp';
 import { SeasonSummary } from './SeasonSummary';
 import { leaveGame } from './leaveGame';
 import { MainMenu } from './MainMenu';
@@ -88,6 +89,7 @@ function Game({ onNewGame }: { onNewGame: () => void }) {
         <Notice />
         <DayBanner />
         <UnlockCelebration />
+        <TierUp />
         <Dock />
         <Minimap />
         <DevMenu />
