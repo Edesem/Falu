@@ -19,6 +19,14 @@ export function UnlockCelebration() {
     else if (count > was.count) setMessage(unlockSentence(unlocked.slice(was.count)));
   }, [game.gameId, count, unlocked]);
 
+  const noticeCount = game.state.goals.notices.length;
+  useEffect(() => {
+    if (noticeCount === 0) return;
+    const text = game.state.goals.notices.map((n) => `Goal reached: ${n.text} (+${n.reward} Renown)`).join(' · ');
+    setMessage(text);
+    game.dispatch({ type: 'dismissGoalNotices' });
+  }, [noticeCount, game]);
+
   useEffect(() => {
     if (!message) return;
     const timer = setTimeout(() => setMessage(null), SHOW_MS);

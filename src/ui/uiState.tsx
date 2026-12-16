@@ -41,6 +41,21 @@ interface UiState {
   setBuildCategory: (id: string) => void;
   /** Goes up with every message, even one repeated word for word. */
   notices: number;
+  /** Whether the goals strip is open; remembered between visits. */
+  goalsOpen: boolean;
+  setGoalsOpen: (open: boolean) => void;
+  /** A request to move the camera to a map position; `n` goes up with each request so repeats count. */
+  focus: { x: number; y: number; n: number } | null;
+  focusOn: (x: number, y: number) => void;
+}
+
+const GOALS_KEY = 'falu-goals-open';
+function readGoalsOpen(): boolean {
+  try {
+    return localStorage.getItem(GOALS_KEY) !== '0';
+  } catch {
+    return true;
+  }
 }
 
 const UiContext = createContext<UiState | null>(null);
@@ -51,13 +66,24 @@ export function UiProvider({ children }: { children: ReactNode }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [notices, setNotices] = useState(0);
   const [buildCategory, setBuildCategory] = useState(BUILD_CATEGORIES[0].id);
+  const [goalsOpen, setGoalsOpenState] = useState(readGoalsOpen);
+  const [focus, setFocus] = useState<UiState['focus']>(null);
+  const setGoalsOpen = useCallback((open: boolean) => {
+    setGoalsOpenState(open);
+    try {
+      localStorage.setItem(GOALS_KEY, open ? '1' : '0');
+    } catch {
+      // Storage may be unavailable; the strip just forgets.
+    }
+  }, []);
+  const focusOn = useCallback((x: number, y: number) => setFocus((f) => ({ x, y, n: (f?.n ?? 0) + 1 })), []);
   const rotateTool = useCallback((steps: number) => setTool((t) => rotatedTool(t, steps)), []);
   const notify = (msg: string | null) => {
     setNotice(msg);
     if (msg) setNotices((n) => n + 1);
   };
   return (
-    <UiContext.Provider value={{ tool, setTool, rotateTool, selection, select, notice, notify, notices, buildCategory, setBuildCategory }}>{children}</UiContext.Provider>
+    <UiContext.Provider value={{ tool, setTool, rotateTool, selection, select, notice, notify, notices, buildCategory, setBuildCategory, goalsOpen, setGoalsOpen, focus, focusOn }}>{children}</UiContext.Provider>
   );
 }
 
