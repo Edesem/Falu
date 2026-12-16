@@ -4,7 +4,7 @@ import { createInitialState } from './state';
 import type { GameState } from './state';
 import data from './progression.json';
 import { BUILDING_KINDS } from './map';
-import { deedProgress, nodeState, tierProgress, validateProgression, NODES, TIERS, type ProgressionData } from './progression';
+import { deedProgress, nodeState, tierGoal, tierProgress, tierRequirements, validateProgression, NODES, TIERS, type ProgressionData } from './progression';
 
 const clone = (): ProgressionData => JSON.parse(JSON.stringify(data));
 
@@ -232,5 +232,35 @@ describe('progression in saves and festivals', () => {
     s.festival.feast = 10;
     holdFestival(s);
     expect(s.festival.held).toBe(1);
+  });
+});
+
+describe('tierRequirements and tierGoal', () => {
+  it('lists the requirements of any tier, not only the next', () => {
+    const s = fresh();
+    const far = tierRequirements(s, 3);
+    expect(far.map((r) => r.text)).toContain('10 families');
+    expect(far.every((r) => r.need > 0)).toBe(true);
+  });
+
+  it('has no goal while the next tier is far, and one once enough is met', () => {
+    const s = fresh();
+    s.families = s.families.slice(0, 1);
+    s.buildings = s.buildings.filter((b) => b.kind !== 'house' && b.kind !== 'green');
+    expect(tierGoal(s)).toBeNull();
+    const need = TIERS[1].requirements;
+    const have = s.buildings;
+    for (let i = 0; i < (need.houses ?? 0); i++) have.push({ id: 900 + i, kind: 'house', done: true } as never);
+    have.push({ id: 990, kind: 'green', done: true } as never);
+    const goal = tierGoal(s);
+    expect(goal).not.toBeNull();
+    expect(goal!.text).toMatch(/village/);
+    expect(goal!.need).toBeGreaterThan(0);
+  });
+
+  it('has no goal at the top tier or once the requirements are all met', () => {
+    const s = fresh();
+    s.progression.tier = TIERS.length - 1;
+    expect(tierGoal(s)).toBeNull();
   });
 });

@@ -75,6 +75,8 @@ export interface ProgressionTier {
 }
 
 export interface ProgressionData {
+  /** How much of the next tier's requirements (0 to 1) makes it a goal in the strip. */
+  tierCloseFraction: number;
   branches: { id: string; name: string }[];
   tiers: ProgressionTier[];
   nodes: ProgressionNode[];
@@ -191,12 +193,9 @@ export interface TierProgress {
   met: boolean;
 }
 
-/** How the village stands against the next tier's requirements. */
-export function tierProgress(state: GameState): TierProgress {
-  const current = TIERS[state.progression.tier];
-  const next = TIERS[state.progression.tier + 1];
-  if (!next) return { current, requirements: [], met: false };
-  const req = next.requirements;
+/** How the village stands against one tier's requirements. */
+export function tierRequirements(state: GameState, index: number): Progress[] {
+  const req = TIERS[index]?.requirements ?? {};
   const requirements: Progress[] = [];
   if (req.families) requirements.push({ text: `${req.families} families`, have: Math.min(req.families, activeFamilies(state).length), need: req.families });
   if (req.houses) {
@@ -210,7 +209,26 @@ export function tierProgress(state: GameState): TierProgress {
     requirements.push({ text, have: Math.min(need, have), need });
   }
   if (req.festivals) requirements.push({ text: `${req.festivals} ${plural(req.festivals, 'festival', 'festivals')} held`, have: Math.min(req.festivals, state.festival.held ?? 0), need: req.festivals });
+  return requirements;
+}
+
+/** How the village stands against the next tier's requirements. */
+export function tierProgress(state: GameState): TierProgress {
+  const current = TIERS[state.progression.tier];
+  const next = TIERS[state.progression.tier + 1];
+  if (!next) return { current, requirements: [], met: false };
+  const requirements = tierRequirements(state, state.progression.tier + 1);
   return { current, next, requirements, met: requirements.every((r) => r.have >= r.need) };
+}
+
+/** The next tier as a goal for the strip, once the village is close (data: `tierCloseFraction`); null when far, met or at the top. */
+export function tierGoal(state: GameState): { text: string; have: number; need: number } | null {
+  const p = tierProgress(state);
+  if (!p.next || p.met) return null;
+  const have = p.requirements.reduce((a, r) => a + r.have, 0);
+  const need = p.requirements.reduce((a, r) => a + r.need, 0);
+  if (need === 0 || have / need < DATA.tierCloseFraction) return null;
+  return { text: `Grow into a ${p.next.name.en.toLowerCase()}`, have, need };
 }
 
 /** A new game starts at the homestead with nothing learned. */

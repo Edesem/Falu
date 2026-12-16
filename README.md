@@ -35,8 +35,9 @@ This is the MVP: one village, two years, families, winter and a harvest festival
   Each unit you sell fetches a little less than the last, and sell prices fall
   further as your stores near the storage cap, so sell before they fill.
 - **Toolbar**: the village fills the screen. The bottom toolbar opens one panel
-  at a time: Build (1), Jobs (2), Festival (3), Village (4), Families (5) and
-  News (6); Esc closes it. Click a villager or building for its card.
+  at a time: Build (1), Jobs (2), Festival (3), Village (4), Families (5),
+  News (6) and Know-how (7); Esc closes it. Buildings are learned in Know-how: finish the deed (chop 50 wood,
+  gather 30 stone…) and spend Renown to take the node; the Build menu links to it. Click a villager or building for its card.
   ☰ in the top bar holds sound, Cozy mode, save, load and new game.
 - Space pauses, Z / X / C set normal / fast / fastest. WASD, the arrow keys or
   middle-drag move around (a finger drag on a touch screen too); right-drag rotates and scroll zooms.

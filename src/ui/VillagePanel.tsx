@@ -1,6 +1,7 @@
 import { activePerks, canClaim, cultureMix, CULTURES } from '../sim/cultures';
 import { AMBITION_TEMPLATES, ambitionProgress, availableAmbitions } from '../sim/goals';
 import { CULTURE_COLORS, CULTURE_LABELS } from './labels';
+import { tierProgress } from '../sim/progression';
 import { useGame } from './useGame';
 import { useUi } from './uiState';
 
@@ -55,6 +56,7 @@ export function VillagePanel() {
           </ul>
         </>
       )}
+      <TierProgress />
       <Ambitions />
     </section>
   );
@@ -94,5 +96,35 @@ function Ambitions() {
         </ul>
       )}
     </>
+  );
+}
+
+/** Where the village stands in the tree: its tier and what the next one asks for. */
+function TierProgress() {
+  const { state } = useGame();
+  const { current, next, requirements } = tierProgress(state);
+  return (
+    <div data-testid="tier-progress">
+      <h3>
+        {current.name.en} <span className="muted">({current.name.hu})</span>
+      </h3>
+      {next ? (
+        <>
+          <p className="muted">
+            To become a {next.name.en.toLowerCase()} ({next.name.hu}): +{next.reward} ⭐
+          </p>
+          <ul className="perks">
+            {requirements.map((r) => (
+              <li key={r.text}>
+                {r.have >= r.need ? '✓ ' : ''}
+                {r.text}: {r.have}/{r.need}
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <p className="muted">The village has grown as far as it can.</p>
+      )}
+    </div>
   );
 }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { NODES, nodeState } from '../sim/progression';
 import { unlockSentence, unlockedList } from '../sim/unlocks';
 import { useGame } from './useGame';
 
@@ -22,6 +23,21 @@ export function UnlockCelebration() {
     if (was.gameId !== game.gameId) setMessage(null);
     else if (count > was.count) setMessage((m) => join(m, unlockSentence(unlocked.slice(was.count))));
   }, [game.gameId, count, unlocked]);
+
+  // A deed done makes a node available but spends nothing: say so, once, so the player knows a Learn button waits.
+  const available = NODES.filter((n) => nodeState(game.state, n.id) === 'available').map((n) => n.id);
+  const availableKey = available.join(',');
+  const seenAvailable = useRef({ gameId: game.gameId, ids: new Set(available) });
+  useEffect(() => {
+    const was = seenAvailable.current;
+    seenAvailable.current = { gameId: game.gameId, ids: new Set(available) };
+    if (was.gameId !== game.gameId) return;
+    const fresh = available.filter((id) => !was.ids.has(id));
+    if (fresh.length === 0) return;
+    const names = fresh.map((id) => NODES.find((n) => n.id === id)!.name).join(' and ');
+    setMessage((m) => join(m, `You can now learn ${names} in Know-how.`));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [game.gameId, availableKey]);
 
   const noticeCount = game.state.goals.notices.length;
   useEffect(() => {
