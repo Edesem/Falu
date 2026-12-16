@@ -98,9 +98,10 @@ export function festivalWarnings(state: GameState): string[] {
   return left < need ? [`After the feast ${Math.round(left)} food is left, and a winter needs about ${need}`] : [];
 }
 
-export function festivalScore(state: GameState, id = 'harvest'): { total: number; feast: number; music: number; houses: number } {
+export function festivalScore(state: GameState, id = 'harvest'): { total: number; feast: number; music: number; houses: number; spent: number } {
   const w = festivalById(id).score;
-  const feast = Math.min(state.festival.feast, state.resources.food) * (w.feast ?? 0);
+  const spent = Math.min(state.festival.feast, state.resources.food);
+  const feast = spent * (w.feast ?? 0);
   const music =
     (w.music ?? 0) *
     state.villagers
@@ -111,7 +112,7 @@ export function festivalScore(state: GameState, id = 'harvest'): { total: number
       }, 0);
   const houses =
     (w.houses ?? 0) * state.buildings.filter((b) => b.kind === 'house' && b.done && b.familyId !== undefined).length * F.pointsPerHouse;
-  return { total: Math.round(feast + music + houses), feast, music, houses };
+  return { total: Math.round(feast + music + houses), feast, music, houses, spent };
 }
 
 /** 0 for a failed festival, 1 for a poor one, 2 for one that draws a family, 3 for one that draws two. */
@@ -196,7 +197,11 @@ function isDue(state: GameState, def: FestivalDef): boolean {
 
 /** Holds every festival of the calendar that falls today, then looks up the next one. */
 export function holdDueFestivals(state: GameState): void {
-  for (const def of calendar) if (isDue(state, def)) holdFestival(state, def.id);
+  for (const def of calendar) {
+    // One festival a day: it shares the feast, the result and the newcomer offer, so a second one waits for another date.
+    if (state.festival.history?.at(-1)?.day === state.day) break;
+    if (isDue(state, def)) holdFestival(state, def.id);
+  }
 }
 
 /** Keeps `festival.next` pointing at the next festival of the calendar. */
@@ -216,10 +221,10 @@ export function holdFestival(state: GameState, id = 'harvest'): void {
     return;
   }
   const score = festivalScore(state, id);
-  state.resources.food -= score.feast;
+  state.resources.food -= score.spent; // the food eaten, whatever the feast counts for in the score
   state.festival.feast = 0;
   state.festival.result = { held: true, score: score.total, problems: [], parts: score };
-  state.festival.last = { day: state.day, score: score.total };
+  if (id === 'harvest') state.festival.last = { day: state.day, score: score.total }; // read by goals, the market and winter as the harvest festival's result
   state.festival.held = (state.festival.held ?? 0) + 1;
   record(state, id, true, score.total);
   addLog(state, `The ${name} scored ${score.total}.`, true);

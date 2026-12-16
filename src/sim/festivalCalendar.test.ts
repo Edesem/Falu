@@ -1,5 +1,5 @@
 import balance from './balance.json';
-import { festivalById, festivalNext, festivalProblems, festivalTiers, festivalTier, holdFestival, setFestivalCalendar, FESTIVALS, type FestivalDef } from './festival';
+import { festivalById, festivalNext, festivalProblems, festivalScore, festivalTiers, festivalTier, holdFestival, setFestivalCalendar, FESTIVALS, type FestivalDef } from './festival';
 import { deserialize, serialize } from './save';
 import { addBuilding } from './building';
 import { createFullVillage, type GameState } from './state';
@@ -149,5 +149,44 @@ describe('the store pauses on a festival day', () => {
     expect(store.state.day).toBe(D + 4);
     expect(store.speed).toBe('paused');
     expect(store.resumeSpeed).toBe('normal');
+  });
+});
+
+describe('review fixes', () => {
+  it('a feast weighted above 1 still spends only the food set aside', () => {
+    setFestivalCalendar([...FESTIVALS, { ...FIXTURE, score: { feast: 2 } }]);
+    const s = createFullVillage();
+    s.festival.feast = 50;
+    const before = s.resources.food;
+    holdFestival(s, 'fixture');
+    expect(before - s.resources.food).toBe(50);
+    expect(festivalScore({ ...s, festival: { ...s.festival, feast: 50 } }, 'fixture').total).toBe(100);
+  });
+
+  it('a feast the score does not count is still spent', () => {
+    setFestivalCalendar([...FESTIVALS, { ...FIXTURE, score: { houses: 1 }, requirements: [] }]);
+    const s = createFullVillage();
+    s.festival.feast = 50;
+    const before = s.resources.food;
+    holdFestival(s, 'fixture');
+    expect(before - s.resources.food).toBe(50);
+  });
+
+  it('two festivals on one day: the first holds, the second waits for another day', () => {
+    setFestivalCalendar([...FESTIVALS, FIXTURE, { ...FIXTURE, id: 'twin' }]);
+    const s = createFullVillage();
+    s.festival.feast = 60;
+    runTo(s, D + 4);
+    expect(s.festival.history!.map((h) => h.id)).toEqual(['fixture']);
+    expect(s.festival.offer?.candidates).toHaveLength(2);
+  });
+
+  it('a non-harvest festival does not overwrite the harvest score used by goals and market', () => {
+    setFestivalCalendar([...FESTIVALS, FIXTURE]);
+    const s = createFullVillage();
+    s.festival.last = { day: 5, score: 120 };
+    s.festival.feast = 60;
+    holdFestival(s, 'fixture');
+    expect(s.festival.last).toEqual({ day: 5, score: 120 });
   });
 });
