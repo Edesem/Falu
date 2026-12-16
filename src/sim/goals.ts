@@ -1,5 +1,5 @@
 import balance from './balance.json';
-import templates from './goals.json';
+import data from './goals.json';
 import { calendarOf, YEAR_DAYS, type Season } from './calendar';
 import { plotBuilt, storageCap } from './building';
 import { exploredFraction } from './fog';
@@ -7,7 +7,7 @@ import { BUILDING_SPECS, type BuildingKind } from './map';
 import { createRng } from './rng';
 import { grantRenown } from './renown';
 import { isUnlocked } from './unlocks';
-import { activeFamilies, type Goal, type GameState, type Resource } from './state';
+import { activeFamilies, addLog, type Goal, type GameState, type Resource } from './state';
 
 /** One entry of `goals.json`. Which of the optional fields apply depends on `kind`. */
 export interface GoalTemplate {
@@ -31,7 +31,27 @@ export interface GoalTemplate {
   job?: string;
 }
 
-export const GOAL_TEMPLATES = templates as GoalTemplate[];
+export const GOAL_TEMPLATES = data.goals as GoalTemplate[];
+
+/** One entry of the `ambitions` list in `goals.json`: a long, optional goal the player may pin. */
+export interface AmbitionTemplate {
+  id: string;
+  metric: 'population' | 'generations' | 'selfSufficient' | 'marketTown' | 'prettiest' | 'famousProduct';
+  /** People, generations, or years, by metric. */
+  target: number;
+  reward: number;
+  text: string;
+  /** The chronicle line when it is achieved. */
+  done: string;
+  /** The game system it waits for; it is not offered until that system exists. */
+  needs?: string;
+}
+
+export const AMBITION_TEMPLATES = data.ambitions as AmbitionTemplate[];
+
+/** Systems the game has. An ambition that needs one not listed here (a market town, festival judging, fame) stays hidden. */
+const SYSTEMS: ReadonlySet<string> = new Set([]);
+
 
 const SEASON_DAYS = balance.daysPerSeason;
 const WINTER_OFFSET = 3 * SEASON_DAYS;
@@ -42,7 +62,11 @@ const template = (id: string): GoalTemplate => {
 };
 
 export function newGoals(): GameState['goals'] {
-  return { active: [], completed: [], notices: [] };
+  return { active: [], completed: [], notices: [], ambitions: newAmbitions() };
+}
+
+export function newAmbitions(): GameState['goals']['ambitions'] {
+  return { completed: [], traded: false };
 }
 
 const freePlots = (s: GameState) => s.plots.filter((p) => !plotBuilt(s, p)).length;
@@ -193,6 +217,7 @@ function finish(s: GameState, g: Goal): void {
 export function checkGoals(s: GameState): void {
   dropUnknown(s);
   for (const g of [...s.goals.active]) if (isComplete(s, g)) finish(s, g);
+  checkAmbitions(s);
 }
 
 /** Completes an active goal whether or not it is met (dev tool). Returns false when no such goal is active. */
@@ -211,4 +236,55 @@ export function dropUnknown(s: GameState): void {
 export function expireGoals(s: GameState): void {
   dropUnknown(s);
   s.goals.active = s.goals.active.filter((g) => g.endsOn === undefined || s.day < g.endsOn);
+}
+
+const ambition = (id: string): AmbitionTemplate | undefined => AMBITION_TEMPLATES.find((a) => a.id === id);
+
+/** The ambitions the player can see: their systems exist, they are not achieved, and none is out of reach for good. */
+export function availableAmbitions(s: GameState): AmbitionTemplate[] {
+  return AMBITION_TEMPLATES.filter((a) => (!a.needs || SYSTEMS.has(a.needs)) && !s.goals.ambitions.completed.includes(a.id) && !ambitionProgress(s, a.id).broken);
+}
+
+/** How far the village has got with an ambition. `broken` means it can no longer be achieved. */
+export function ambitionProgress(s: GameState, id: string): { have: number; need: number; broken: boolean } {
+  const a = ambition(id);
+  if (!a) return { have: 0, need: 1, broken: false };
+  switch (a.metric) {
+    case 'population':
+      return { have: Math.min(s.villagers.length, a.target), need: a.target, broken: false };
+    case 'generations':
+      return { have: Math.min(Math.max(1, ...s.villagers.map((v) => v.generation ?? 1)), a.target), need: a.target, broken: false };
+    case 'selfSufficient': {
+      const need = a.target * YEAR_DAYS;
+      return { have: s.goals.ambitions.traded ? 0 : Math.min(s.day, need), need, broken: s.goals.ambitions.traded };
+    }
+    default:
+      return { have: 0, need: a.target, broken: false };
+  }
+}
+
+/** Achieves every available ambition that is met: a large Renown reward, a chronicle line and a big celebration. */
+function checkAmbitions(s: GameState): void {
+  for (const a of availableAmbitions(s)) {
+    const p = ambitionProgress(s, a.id);
+    if (p.have < p.need) continue;
+    s.goals.ambitions.completed.push(a.id);
+    if (s.goals.ambitions.pinned === a.id) delete s.goals.ambitions.pinned;
+    addLog(s, `${a.done}.`, true);
+    grantRenown(s, a.reward, `ambition achieved: ${a.text}`);
+    s.goals.notices.push({ id: a.id, text: a.text, reward: a.reward, big: true });
+    if (s.goals.notices.length > balance.goals.maxNotices) s.goals.notices.shift();
+  }
+}
+
+/** Pins an ambition to show in the goals strip, or unpins with `null`. */
+export function pinAmbition(s: GameState, id: string | null): string | null {
+  if (id === null) {
+    delete s.goals.ambitions.pinned;
+    return null;
+  }
+  if (!ambition(id)) return 'There is no such ambition';
+  if (!availableAmbitions(s).some((a) => a.id === id)) return 'That ambition is not open to the village';
+  s.goals.ambitions.pinned = id;
+  return null;
 }
