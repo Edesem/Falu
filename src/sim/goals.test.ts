@@ -160,6 +160,7 @@ describe('festival goals', () => {
 
   it('is only offered before the harvest festival, with enough families to hold one', () => {
     const s = createInitialState(3);
+    s.buildings.push({ ...s.buildings[0], id: 9003, kind: 'green' });
     s.families.push({ ...s.families[0], id: 779 });
     atSeason(s, 'spring'); // it would lapse a season before the festival
     expect(eligibleTemplates(s).map((t) => t.id)).not.toContain('festivalScore');
@@ -185,6 +186,37 @@ describe('festival goals at the turn of the season', () => {
 });
 
 describe('goals that cannot be met', () => {
+  it('does not offer the festival goal without a village green', () => {
+    const s = createInitialState(3);
+    s.families.push({ ...s.families[0], id: 780 });
+    atSeason(s, 'summer');
+    s.buildings.push({ ...s.buildings[0], id: 9001, kind: 'green' });
+    expect(eligibleTemplates(s).map((t) => t.id)).toContain('festivalScore');
+    s.buildings.pop();
+    expect(eligibleTemplates(s).map((t) => t.id)).not.toContain('festivalScore');
+  });
+
+  it('does not count trees planted before the goal began, even on the same day', () => {
+    const s = createInitialState(3);
+    s.goals.active = [];
+    for (let i = 0; i < 12; i++) s.nodes.push({ id: 5000 + i, kind: 'tree', x: 1, y: 1, amount: 5, plantedOn: s.day });
+    startGoal(s, 'plantTrees');
+    checkGoals(s);
+    expect(s.goals.completed).toEqual([]);
+  });
+
+  it('does not offer the tree goal without wood for all of them', () => {
+    const s = createInitialState(3);
+    s.resources.wood = 3;
+    expect(eligibleTemplates(s).map((t) => t.id)).not.toContain('plantTrees');
+  });
+
+  it('drops a goal of a removed template when a save loads', () => {
+    const s = createInitialState(3);
+    s.goals.active.push({ id: 'gone', kind: 'build', text: 'Old goal', target: 1, reward: 1, startDay: 0, baseline: 0 });
+    expect(deserialize(serialize(s)).goals.active.map((g) => g.id)).not.toContain('gone');
+  });
+
   it('are not offered when the target is more than the storehouses can hold', () => {
     const s = createInitialState(3);
     s.resources.wood = 0;

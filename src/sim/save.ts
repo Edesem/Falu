@@ -4,7 +4,7 @@ import { effectiveBuildingCost } from './cultures';
 import { addOutcrops, generateNodes, isSapling } from './nodes';
 import { legacyForest, migrateLegacyMap } from './legacy';
 import { emptyExplored, revealVillage } from './fog';
-import { fillGoals, newGoals } from './goals';
+import { dropUnknown as dropUnknownGoals, fillGoals, newGoals } from './goals';
 import { RULES, unlockPresent } from './unlocks';
 import { activeFamilies, addLog, emptyFono, marryFoundingCouple, villageLocation, type GameState } from './state';
 
@@ -109,5 +109,6 @@ export function deserialize(json: string): GameState {
     state.goals = newGoals();
     fillGoals(state);
   }
+  dropUnknownGoals(state);
   return state;
 }

@@ -70,7 +70,7 @@ export function goalProgress(s: GameState, g: Goal): { have: number; need: numbe
       have = s.festival.last && s.festival.last.day >= g.startDay ? s.festival.last.score : 0;
       break;
     case 'land':
-      have = t.metric === 'plant' ? s.nodes.filter((n) => n.plantedOn !== undefined && n.plantedOn >= g.startDay).length : Math.round(exploredFraction(s) * 100 - g.baseline);
+      have = t.metric === 'plant' ? s.nodes.filter((n) => n.plantedOn !== undefined).length - g.baseline : Math.round(exploredFraction(s) * 100 - g.baseline);
       break;
   }
   return { have: Math.max(0, Math.min(have, need)), need };
@@ -105,7 +105,10 @@ export function eligibleTemplates(s: GameState): GoalTemplate[] {
         // A family needs a house to settle in: an empty one or a plot to build one on.
         return freePlots(s) > 0 || s.buildings.some((b) => b.kind === 'house' && b.done && b.familyId === undefined);
       case 'land':
-        return t.metric === 'explore' ? exploredFraction(s) * 100 + t.target! <= 100 : s.resources.wood >= balance.nodes.plant.cost.wood;
+        return t.metric === 'explore' ? exploredFraction(s) * 100 + t.target! <= 100 : s.resources.wood >= balance.nodes.plant.cost.wood * t.target!;
+      case 'festival':
+        // The festival needs a village green: offer the goal once one stands (or is going up).
+        return s.buildings.some((b) => b.kind === 'green');
       default:
         return true;
     }
@@ -123,6 +126,7 @@ function baselineOf(s: GameState, t: GoalTemplate): number {
   if (t.kind === 'build') return s.built[t.building!] ?? 0;
   if (t.metric === 'families') return activeFamilies(s).length;
   if (t.metric === 'explore') return exploredFraction(s) * 100;
+  if (t.metric === 'plant') return s.nodes.filter((n) => n.plantedOn !== undefined).length;
   return 0;
 }
 
@@ -199,7 +203,7 @@ export function completeGoal(s: GameState, id: string): boolean {
 }
 
 /** A save may hold a goal whose template a later version removed: drop it rather than fail on it. */
-function dropUnknown(s: GameState): void {
+export function dropUnknown(s: GameState): void {
   s.goals.active = s.goals.active.filter((g) => GOAL_TEMPLATES.some((t) => t.id === g.id));
 }
 
