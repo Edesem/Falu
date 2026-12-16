@@ -15,7 +15,8 @@ import { ribbonGeometry } from './pathRibbon';
 import { useGame } from '../ui/useGame';
 import type { GameState } from '../sim/state';
 import { fonoGlow } from './fonoLight';
-import { villagerPosition } from '../sim/positions';
+import { festivalHeldToday, festivalIdToday } from '../sim/festival';
+import { festivalDancing, festivalGathering, villagerPosition } from '../sim/positions';
 import { createWalkers } from './walker';
 import { buildVillageSign, signPose } from './villageSign';
 import { TIERS } from '../sim/progression';
@@ -24,7 +25,7 @@ import { obbCorners, type Obb } from '../sim/geom';
 import { toolPreview } from './toolPreview';
 import { removeAt, removeTarget } from './removeTarget';
 import { wind } from './crops';
-import { Birds, Smoke, Weather } from './effects';
+import { Birds, buildFestivalDecor, festivalLookFor, Smoke, Weather } from './effects';
 import { workBars } from './workBars';
 import { WorkBarSprites } from './workBarSprites';
 import { celestialLight, daylight, skyColors, timeOfDay } from './daylight';
@@ -343,6 +344,8 @@ export function VillageView() {
     /** What the grass was built for: a new or loaded game, a season (heights, colours) or a density setting means all new grass. */
     let grassFor: { state: typeof store.state; season: Season | null; density: number; features: Feature[] } = { state: store.state, season: null, density: 0, features: [] };
     scene.add(dynamic, people, fences, grass);
+    let festivalDecor: THREE.Group | undefined;
+    let festivalDecorKey = '';
     // The village name sign at the street's entrance: its look follows the tier.
     let sign: { key: string; obj: THREE.Group } | null = null;
 
@@ -1128,33 +1131,42 @@ export function VillageView() {
       if (uiRef.current.tool !== shownTool) showTool(uiRef.current.tool, lastAt);
       const frac = store.dayFraction;
       const t = performance.now() / 1000;
-      const green = s.festival.result?.held ? s.buildings.find((b) => b.kind === 'green' && b.done) : undefined;
+      const decorFor = festivalIdToday(s);
+      const decorGreen = decorFor ? s.buildings.find((b) => b.kind === 'green' && b.done) : undefined;
+      const decorKey = decorFor && decorGreen ? `${decorFor}:${decorGreen.id}` : '';
+      if (decorKey !== festivalDecorKey) {
+        if (festivalDecor) {
+          scene.remove(festivalDecor);
+          festivalDecor = undefined;
+        }
+        festivalDecorKey = decorKey;
+        if (decorFor && decorGreen) {
+          festivalDecor = buildFestivalDecor(festivalLookFor(decorFor));
+          festivalDecor.position.set(decorGreen.x, terrainHeight(s.map, decorGreen.x, decorGreen.y), decorGreen.y);
+          scene.add(festivalDecor);
+        }
+      }
       const frameDt = Math.min(0.5, t - lastFrame);
       const speedFactor = balance.speedFactors[store.speed];
       walkers.prune(villagerMeshes);
       s.villagers.forEach((v, i) => {
         const g = villagerMeshes.get(v.id);
         if (!g) return;
-        let [x, z] = villagerPosition(s, v, frac, true);
-        if (green) {
-          // Festival: everyone gathers in a ring on the green and dances to the music.
-          const a = (i / s.villagers.length) * Math.PI * 2 + t / 4;
-          x = green.x + Math.cos(a) * 0.9;
-          z = green.y + Math.sin(a) * 0.9;
-        }
+        let [x, z] = villagerPosition(s, v, frac, true); // on a festival day the route ends at the green
         // A new job or order moves the target at once; walk there instead of jumping.
         [x, z] = walkers.step(v.id, [x, z], frameDt, speedFactor);
-        const jitter = green ? 0 : ((v.id * 97) % 7) / 20 - 0.15;
+        const dancing = festivalDancing(s, v, frac);
+        const jitter = festivalGathering(s, v) ? 0 : ((v.id * 97) % 7) / 20 - 0.15;
         g.position.x = x + jitter;
         g.position.z = z - jitter;
-        seat(s.map, g, green ? Math.abs(Math.sin(t * 5 + i)) * 0.08 : 0);
-        animatePerson(g, g.position.x, g.position.z, t, !!green);
+        seat(s.map, g, dancing ? Math.abs(Math.sin(t * 5 + i)) * 0.08 : 0);
+        animatePerson(g, g.position.x, g.position.z, t, dancing);
       });
 
       for (const v of s.villagers) {
         const g = villagerMeshes.get(v.id);
         let m = idleMarkers.get(v.id);
-        const idle = !!g && canWork(v) && v.job === 'idle' && !v.task && !green;
+        const idle = !!g && canWork(v) && v.job === 'idle' && !v.task && !festivalGathering(s, v);
         if (idle && !m) {
           m = markOverlay(new THREE.Mesh(idleGeometry, idleMaterial));
           scene.add(m);
@@ -1206,7 +1218,7 @@ export function VillageView() {
       const flag = moveMarkerAt(s, sel);
       moveMarker.visible = !!flag;
       if (flag) moveMarker.position.set(flag[0], terrainHeight(s.map, flag[0], flag[1]) + 0.03, flag[1]);
-      workBarSprites.update(green ? [] : workBars(s, walkers.isWalking), (x, y) => terrainHeight(s.map, x, y));
+      workBarSprites.update(festivalHeldToday(s) ? [] : workBars(s, walkers.isWalking), (x, y) => terrainHeight(s.map, x, y));
       for (const b of badges) b.position.y = Math.sin(t * 2.5) * 0.05;
 
       wind.value = t;
