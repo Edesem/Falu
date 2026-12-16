@@ -196,7 +196,7 @@ No stretch of the first hour is longer than `maxMinutesBetweenRewards` (30). The
 | Gather 30 stone | Stone quarry (on an outcrop; outcrops are large but finite) |
 | Pick 40 berries | Gatherer's hut |
 | Build the first new house | New streets and the storehouse |
-| Build the first new house (#435 tuning: the clay pit and green must be open before the third house, which needs clay, and before the tier asks for a green) | Reed bed, clay pit and village green; the fonó (Village tier) asks for three new houses |
+| Build the first new house (#435 tuning: the deeds were lowered from two houses so the opening is not stuck, since the third house needs clay and the Village tier asks for a green; the clay pit costs no Renown for the same reason) | Reed bed, clay pit and village green; the fonó (Village tier) asks for three new houses |
 
 #### The rule: deeds open, Renown takes
 
