@@ -3,7 +3,7 @@ import { checkGoals, pinAmbition } from './goals';
 import { claimIdentity } from './cultures';
 import { dayFractionOf, endTask, orderVillager, type OrderTarget } from './orders';
 import { villagerPosition } from './positions';
-import { answerSettlers, chooseNewcomers } from './festival';
+import { answerSettlers, chooseNewcomers, prepareFestival, unprepareFestival } from './festival';
 import { trade, type Good } from './market';
 import { canWork, hasRoomFor, isInFamilyTrade, joinFamilyTrade } from './jobs';
 import type { BuildingKind, HouseOptions } from './map';
@@ -34,6 +34,8 @@ export type Command =
   | { type: 'setFeast'; amount: number }
   | { type: 'answerSettlers'; accept: boolean }
   | { type: 'chooseNewcomers'; picks: number[] }
+  | { type: 'prepareFestival'; festival: string; choice: string }
+  | { type: 'unprepareFestival'; festival: string; choice: string }
   | { type: 'dismissFestival' }
   | { type: 'claimIdentity'; culture: Culture }
   | { type: 'trade'; neighbour: number; resource: Good; amount: number }
@@ -126,6 +128,10 @@ function runCommand(state: GameState, cmd: Command): string | null {
       return answerSettlers(state, cmd.accept);
     case 'chooseNewcomers':
       return chooseNewcomers(state, cmd.picks);
+    case 'prepareFestival':
+      return prepareFestival(state, cmd.festival, cmd.choice);
+    case 'unprepareFestival':
+      return unprepareFestival(state, cmd.festival, cmd.choice);
     case 'dismissFestival':
       state.festival.result = undefined;
       return null;

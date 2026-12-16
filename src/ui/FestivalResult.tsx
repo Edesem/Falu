@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { festivalTierName } from '../sim/festival';
 import { CULTURE_LABELS, JOB_LABELS } from './labels';
 import { useGame } from './useGame';
 
@@ -28,9 +29,11 @@ export function FestivalResult() {
           <>
             <p className="festival-score">
               Score <b>{result.score}</b>
+              {result.tier !== undefined && <> · a {festivalTierName(result.tier)} festival</>}
             </p>
             <p className="muted">
               Feast {Math.round(result.parts.feast)} · music {result.parts.music} · houses {result.parts.houses}
+              {result.parts.decor ? ` · decorations ${result.parts.decor}` : ''}
             </p>
             <p className="story">The village gathered on the green, the band played late into the night.</p>
           </>

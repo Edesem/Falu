@@ -446,6 +446,12 @@ These settle the shape of the calendar before it is built. The owner can overrul
 
 The calendar is data in `src/sim/festivals.json`: each festival has an id, season and day of season, `minFamilies`, optional `cultures`, requirements (green, musician, feast), score weights, optional score tiers and Renown, newcomers by tier, names per culture and a `checked` flag. Leaving a number out falls back to `balance.festival`, so the harvest festival keeps its old scoring and newcomer thresholds exactly. `festival.ts` takes a festival id (default `harvest`); the state keeps `festival.history` (every held or missed festival) and `festival.next`. The clock pauses on a festival day, like market day. A village with fewer than 2 families holds a small festival: no newcomers, tier capped at good (decision 2 above).
 
+#### Preparation choices and score tiers (Fun 4, issue #441)
+
+Each festival in `festivals.json` can list 2–3 `choices`: an id, a short label with the price ("A longer table and garlands: 40 wood"), the score `part` it raises (feast, music, houses or decor) and its `points`, and a `cost` in resources (coins count). The harvest festival has three: extra baking (food), travelling musicians (coins) and a longer table (wood). `prepareFestival` spends the cost at once and is refused with a reason if it is unaffordable, already made, unknown, for a festival that is not the next one, or on the festival's day; `unprepareFestival` refunds it in full until the day. A festival that is cancelled (a missing requirement) refunds everything that was prepared; a held one keeps what was spent. Worker-days as a cost are not built: the data has no such field yet (decision for later: they need a task system for decorating).
+
+Tiers keep the old thresholds and get names: **poor** (below `poorBelow`, pays nothing), **good** (Renown ×1), **great** (×2, the harvest festival's first family) and **legendary** (×3, its second family). A poor festival costs nothing beyond what was spent. Per-tier rewards are Renown, `newcomers` and `mood`: a list of days all families feel "enjoyed the festival" by tier (harvest: 10 days at great, 20 at legendary). The result card names the tier and shows decorations in the breakdown.
+
 ### Ambitions (all optional)
 
 Built in Fun 2: *Reach 100 villagers*, *Five generations* (simplified to one family line) and *Never trade* (three years). Waiting for their systems: market town, prettiest village, famous product. Not yet in the data: the dance competition and the go-between ambition. See "Ambitions in the sim (Fun 2)".
@@ -475,7 +481,7 @@ Short-term goals (3 at a time, `balance.goals.count`) give the player something 
 - **Built:** completing a goal, achieving an ambition, holding a festival (scaled by its score). Each pays once per goal, ambition or festival.
 - **Planned, not built:** reaching a village tier and first-time deeds (first market day held, first newcomer family welcomed, and so on), once tiers exist.
 - **No: market sales and trade volume.** Renown for sales would turn the market into a grinding loop (buy cheap, sell dear, repeat) and fight the chill feel. Trade can still *lead to* Renown through goals ("Hold a market day with 3 families") and first-time deeds, which pay once.
-- **Festival rule:** a held festival pays `renown.festival` × its score tier: 0 below `festival.poorBelow`, 1 poor, 2 at `oneFamily`, 3 at `twoFamilies`. A cancelled festival pays nothing.
+- **Festival rule:** a held festival pays `renown.festival` × its score tier: 0 (poor) below `festival.poorBelow`, 1 good, 2 great at `oneFamily`, 3 legendary at `twoFamilies`. A cancelled festival pays nothing.
 - Renown is never lost and never decays. All amounts live in `balance.json` (`renown.*`).
 
 ### Declining and rerolling goals

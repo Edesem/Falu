@@ -63,7 +63,7 @@ export interface FamilyCandidate {
 export interface FestivalState {
   /** Food set aside for the feast. */
   feast: number;
-  result?: { held: boolean; score: number; problems: string[]; parts: { feast: number; music: number; houses: number } };
+  result?: { held: boolean; score: number; problems: string[]; parts: { feast: number; music: number; houses: number; decor?: number }; tier?: number };
   offer?: { candidates: FamilyCandidate[]; picks: number };
   last?: { day: number; score: number };
   /** Every festival the village held, or failed to hold, in order. */
@@ -72,6 +72,10 @@ export interface FestivalState {
   next?: { id: string; day: number };
   /** How many festivals the village has held; counts towards the tiers of the Know-how tree. */
   held?: number;
+  /** Preparation choices made for a festival, by festival id; spent already, refunded if undone or the festival is cancelled. */
+  prepared?: Record<string, string[]>;
+  /** Families feel the last festival's joy until this day. */
+  joyUntilDay?: number;
 }
 
 export interface LogEntry {
