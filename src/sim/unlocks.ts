@@ -50,7 +50,7 @@ const GATHER_VERB: Partial<Record<Resource, (n: number) => string>> = {
 };
 
 /** What the rule asks for and how far the village has got, one entry per requirement. */
-export function ruleProgress(state: GameState, rule: UnlockRule): Progress[] {
+export function ruleProgress(state: GameState, rule: Omit<UnlockRule, 'building'>): Progress[] {
   const out: Progress[] = [];
   for (const [r, need] of Object.entries(rule.gathered ?? {}) as [Resource, number][]) {
     out.push({ text: (GATHER_VERB[r] ?? ((n: number) => `Gather ${n} ${r}`))(need), have: Math.floor(state.gathered[r] ?? 0), need });

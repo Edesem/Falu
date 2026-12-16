@@ -114,6 +114,7 @@ export function holdFestival(state: GameState): void {
   state.festival.feast = 0;
   state.festival.result = { held: true, score: score.total, problems: [], parts: score };
   state.festival.last = { day: state.day, score: score.total };
+  state.festival.held = (state.festival.held ?? 0) + 1;
   addLog(state, `The harvest festival scored ${score.total}.`, true);
   grantRenown(state, balance.renown.festival * festivalTier(score.total), 'the harvest festival');
   const tier = festivalTier(score.total);

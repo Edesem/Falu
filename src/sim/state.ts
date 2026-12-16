@@ -10,6 +10,7 @@ import { unlockPresent, type Unlockable } from './unlocks';
 import { emptyExplored, revealVillage } from './fog';
 import { fillGoals, newGoals } from './goals';
 import { planVillage, type VillagePlan } from './villagePlan';
+import { newProgression, type ProgressionState } from './progression';
 
 export const RESOURCES = ['food', 'wood', 'reed', 'clay', 'stone', 'coins', 'cloth'] as const;
 export type Resource = (typeof RESOURCES)[number];
@@ -65,6 +66,8 @@ export interface FestivalState {
   result?: { held: boolean; score: number; problems: string[]; parts: { feast: number; music: number; houses: number } };
   offer?: { candidates: FamilyCandidate[]; picks: number };
   last?: { day: number; score: number };
+  /** How many harvest festivals the village has held; counts towards the tiers of the Know-how tree. */
+  held?: number;
 }
 
 export interface LogEntry {
@@ -205,6 +208,8 @@ export interface GameState {
   seasonStartPeople: number;
   lastDay?: DayReport;
   festival: FestivalState;
+  /** Where the village stands in the Know-how tree: the tier reached and the nodes learned. */
+  progression: ProgressionState;
   /** Reward resource earned from goals, festivals and deeds; never lost. Spent in the Know-how tree. */
   renown: number;
   /** Short-term goals: what the village is working towards now and what it has done. */
@@ -351,6 +356,7 @@ function generateInitialState(seed: number, villageName: string, kind: 'bare' | 
     seasonStartPeople: 0,
     festival: { feast: 0 },
     renown: 0,
+    progression: newProgression(),
     goals: newGoals(),
     fono: emptyFono(),
   };
