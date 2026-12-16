@@ -360,6 +360,8 @@ Each culture brings its own festival flavour. Mixed villages can host both versi
 
 ### Ambitions (all optional)
 
+Built in Fun 2: *Reach 100 villagers*, *Five generations* (simplified to one family line) and *Never trade* (three years). Waiting for their systems: market town, prettiest village, famous product. Not yet in the data: the dance competition and the go-between ambition. See "Ambitions in the sim (Fun 2)".
+
 - Become a market town and host the regional fair
 - Make the region's most famous wine, cheese or embroidery
 - Never trade with anyone, fully self-sufficient
@@ -378,19 +380,20 @@ Each culture brings its own festival flavour. Mixed villages can host both versi
 
 ## Goals, Renown and ambitions
 
-Short-term goals (2–3 at a time, see the "Fun 2" milestone) give the player something to do next. **Renown** is the reward for them and is spent in the Know-how tree. These rules decide how it can be earned, so it cannot be farmed.
+Short-term goals (3 at a time, `balance.goals.count`) give the player something to do next. **Renown** is the reward for them and is spent in the Know-how tree. These rules decide how it can be earned, so it cannot be farmed.
 
 ### Where Renown comes from
 
-- **Yes:** completing a goal, holding a festival (scaled by its score), reaching a tier, first-time deeds (first market day held, first newcomer family welcomed, and so on). Each pays once per goal, festival or deed.
+- **Built:** completing a goal, achieving an ambition, holding a festival (scaled by its score). Each pays once per goal, ambition or festival.
+- **Planned, not built:** reaching a village tier and first-time deeds (first market day held, first newcomer family welcomed, and so on), once tiers exist.
 - **No: market sales and trade volume.** Renown for sales would turn the market into a grinding loop (buy cheap, sell dear, repeat) and fight the chill feel. Trade can still *lead to* Renown through goals ("Hold a market day with 3 families") and first-time deeds, which pay once.
 - **Festival rule:** a held festival pays `renown.festival` × its score tier: 0 below `festival.poorBelow`, 1 poor, 2 at `oneFamily`, 3 at `twoFamilies`. A cancelled festival pays nothing.
 - Renown is never lost and never decays. All amounts live in `balance.json` (`renown.*`).
 
 ### Declining and rerolling goals
 
-- Goals have no deadline that hurts: an unfinished goal expires at season end with no penalty and is replaced.
-- **The player may swap one goal per season, free.** The new goal is drawn from the same pool (season and tier rules still apply) and pays the same kind of reward, so swapping gains nothing and costs nothing. It only removes a goal the player does not want. It cannot be used to cycle through goals looking for an easy one: the swap is used up for that season, and the replacement is never a goal the player just dismissed.
+- Goals have no deadline that hurts: a goal with an `until` lapses with no penalty (at season end or when winter begins) and is replaced; one without never lapses.
+- **Planned, not built: the player may swap one goal per season, free.** The new goal is drawn from the same pool (season and tier rules still apply) and pays the same kind of reward, so swapping gains nothing and costs nothing. It only removes a goal the player does not want. It cannot be used to cycle through goals looking for an easy one: the swap is used up for that season, and the replacement is never a goal the player just dismissed.
 - Rejected alternative: a Renown cost to reroll. It punishes players for a goal that does not suit their village, which is against "chill first".
 
 ### How goals work in the sim
@@ -399,17 +402,18 @@ Short-term goals (2–3 at a time, see the "Fun 2" milestone) give the player so
 - Kinds: stockpile (target grows with population), build, people (a new family, a skilled worker), festival (score at the next harvest festival), land (plant trees, explore). A goal is only offered when it makes sense: right season, not already met, a free plot for a house, the building unlocked, a woodcutter for a woodcutter goal. No stockpile goal in winter.
 - Checked once a day at the end of `advanceDay` and after every successful command. Completing pays Renown, writes a chronicle line and queues a notice (`goals.notices`) for the UI to celebrate; the replacement is drawn the next day. An unfinished goal lapses with no penalty (`until`: end of its season, or when winter begins) and is replaced. A completed goal is not offered again.
 - **Tiers:** the game has no village tiers yet, so templates have no tier condition; a template may set `minFamilies` instead, and tier conditions join once tiers exist.
+- A completed goal pays its `reward` Renown (2–4 in `goals.json`).
 - Dev tools: `GameStore.completeGoal(id)`, and a button in the dev menu.
 
 ### Ambitions in the sim (Fun 2)
 
 - `goals.json` holds two lists: `goals` (short-term) and `ambitions`. `GameState.goals.ambitions` is `{ pinned?, completed, traded }`. An ambition is **never drawn onto the strip**; the Village panel lists every available one with progress, and the player **pins one** (`pinAmbition` command, saved) to show it as an extra row in the goals strip.
 - **Built now:** reach 100 villagers; five generations (a baby is `generation` = its latest parent's + 1, founders are 1; done when someone of generation 5 lives in the village. "On one family plot" is simplified to "in one family line", since a family can hold several houses); never trade (three years without a single trade; the first trade sets `traded` and breaks it for good, and a broken ambition is hidden). **Waiting for their systems** (in the data, hidden until the system exists, see `SYSTEMS` in `goals.ts`): market town (after Fun 3), prettiest village (after Fun 7), most famous product (after Fun 5).
-- Achieving one pays a large Renown reward (15, or 25 for the later three, in `goals.json`), writes a chronicle line and shows a bigger celebration. Each pays once. Ambitions are checked with the goals, daily and after each command.
+- Achieving one pays a large Renown reward (15, or 25 for the three still waiting, in `goals.json`), writes a chronicle line and shows a bigger celebration. Each pays once. Ambitions are checked with the goals, daily and after each command.
 
 ### How Renown is shown
 
-- **A number in the top bar next to coins** (⭐ Renown), with a tooltip saying where it comes from and what it buys. A visible number makes Renown feel like a real reward when a goal completes.
+- **A number in the top bar next to coins** (⭐ Renown), with a tooltip (currently saying it comes from festivals and is spent in the Know-how tree; it should also mention goals and ambitions). A visible number makes Renown feel like a real reward when a goal completes.
 - The Know-how tree shows progress toward the next affordable node, so the player sees what the number is for. Cozy mode hides nothing here: Renown has no threat or deadline attached.
 
 ## Art direction
