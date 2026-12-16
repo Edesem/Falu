@@ -182,18 +182,86 @@ At 1× an hour is only about 4½ game days, so the first hour is the opening ord
 
 No stretch of the first hour is longer than `maxMinutesBetweenRewards` (30). The first winter is two seasons away (about 6½ hours at 1×), the first harvest festival at the start of autumn.
 
-### Learning by doing (unlocking buildings)
+### Village Know-how (the progression tree)
 
-Buildings unlock from what your villagers have actually done. Gather enough of something by hand, and the village learns to do it properly:
+**Status: decided (Fun 3, #432); built by the milestone's later issues.** Until then the game still uses the five `unlocks` in `balance.json` (see the table below). Buildings are learned from what villagers have actually done, as before, and now sit in a tree that gives long-term structure and real choices. The pillars hold: *earned, not grindy* (a deed is something the village does anyway) and *open choice* (nothing is ever lost or locked for good; limited Renown only makes the order a choice).
 
-| Done by hand | Unlocks | Lets you |
+**Today's unlocks (what the tree replaces):**
+
+| Done by hand | Unlocks |
+| --- | --- |
+| Chop 50 wood | Woodcutter's hut |
+| Gather 30 stone | Stone quarry (on an outcrop; outcrops are large but finite) |
+| Pick 40 berries | Gatherer's hut |
+| Build the first new house | New streets and the storehouse |
+
+#### The rule: deeds open, Renown takes
+
+A node needs **both**. The *deed* (hand work or a build, like today's unlocks) makes it **available**; spending **Renown** (earned from goals, ambitions and festivals, see Goals, Renown and ambitions) **takes** it. Deeds alone would leave Renown with nothing to buy, and Renown alone would let a player skip the learning-by-doing that gives the game its feel.
+
+- **States:** hidden (tier not reached) → locked (deed not done, shows progress, "Chop 50 wood: 32/50") → available (deed done, can take) → taken. Taking is the `learnNode` command and is refused with a readable reason.
+- **A node with Renown cost 0 is taken automatically** when its deed is done. This keeps today's flow for streets, which the village cannot grow without.
+- **Only hand work counts** towards deeds, as today. Later nodes may also use build or village counts.
+- **Nothing is lost.** A taken node stays taken, and unspent Renown never decays.
+- **Renown costs by tier** (numbers to tune, in `progression.json`): Homestead 0–3, Village 3–6, Large village 6–12, Market town 12–25. For scale, a goal pays 2–4, an ambition 15–25, a held festival up to 15 (5 × score tier 3) and reaching a tier pays the reward below. Every Homestead node together costs 12, so about five goals buy the whole Homestead and the first choices only start at Village.
+
+#### Tiers
+
+The village grows through four tiers. The requirements are data (`progression.json`), all must hold together, and the numbers are tuned in playtests. Each tier lists what exists today; a requirement that names a later system (marked later) joins the data when that system exists, and until then the tier asks only for the rest.
+
+| Tier (English, Hungarian) | Requirements | Renown reward |
 | --- | --- | --- |
-| Chop enough wood (for example 50) | **Woodcutter's hut** | Assign someone as a woodcutter, who then cuts nearby trees on their own |
-| Gather enough stone (for example 30) | **Stone quarry** on a rock outcrop | Assign someone as a miner. Outcrops are large but still finite |
-| Pick enough berries (for example 40) | **Gatherer's hut** (later: hunter's lodge, fields) | Assign a gatherer who picks nearby bushes |
-| Build the first new house | **New streets**, storehouse | Grow the village and welcome newcomers |
+| **Homestead** (*tanya*) | The start: one family. | none |
+| **Village** (*falu*) | 2 families, 3 houses, a green | 5 |
+| **Large village** (*nagyfalu*) | 5 families, 6 houses, a fonó, a storehouse, 2 festivals held | 10 |
+| **Market town** (*mezőváros*) | 10 families, 12 houses, a fonó, 6 festivals held; later: a stone building, and a famous product or the regional fair | 20 |
 
-The numbers are starting points to tune in playtests and live in `balance.json` (`unlocks`). Building the first new house unlocks new streets and the storehouse. The build menu is a wide, short bar above the dock so the village stays in view. It is split into tabs (Homes, Jobs, Village, Land; `ui/buildCategories.ts` says where each building goes, so a new building is one line), and each building is a card with a picture drawn from its own 3D model (`view/buildingPreview.ts`), its name and its cost. In it, locked buildings are greyed out and show what unlocks them with progress ("Chop 50 wood: 32/50"), the job board lists only jobs whose building exists, and an unlock gets a chronicle entry and a small celebration. Huts and the quarry have a work radius (`radius` per building): their workers take from the trees, outcrop or bushes within it, nearest first, so output falls as those run out. Only hand work counts towards unlocks. (Before the bare start the starting village had a woodcutter's hut; an older save keeps what it had.) Unlocking never takes something away: you can still order anyone to gather by hand. Once a job building exists, the job board (see Villagers and jobs) appears for that job, so the routine work moves off your hands as the village grows.
+Why these: the Village tier asks for a green, not a festival held, because the first harvest festival is hours into the game and the first hour must not have a gap longer than `maxMinutesBetweenRewards`. Festivals count from Large village on. A church (per culture) joins the Large village list once it exists (until then the fonó stands in for it). Reaching a tier is a big moment: chronicle entry, music sting, the village name sign changes, the Renown reward and the next tier's nodes appear.
+
+**Names are shown in both languages:** the English name leads and the Hungarian one sits beside it, for example "Market town (*mezőváros*)", in the Know-how panel, the Village panel, the name sign and the chronicle. Node names are English only, apart from words that are already Hungarian in the game (fonó). Culture-specific tier names (Romanian *sat*, Saxon *Dorf*) are a possible later addition; the data keeps the name as a pair of strings so it can be added.
+
+#### Branches and nodes
+
+Five branches (columns) and four tiers (rows). A node has an id, branch, tier, deed, Renown cost, optional prerequisite nodes and what it grants (a building, a job, a house part, a rule change). The Homestead rows match buildings that exist today; **placeholders** (marked *later*) are in the data from the start, shown greyed with "coming later", and cannot be taken until their milestone gives them a building or rule.
+
+*Taken from the start (no deed, no cost):* house and field, because the opening (second house and a field in the first five minutes) must not change.
+
+**Homestead nodes (all buildable today):**
+
+| Node | Branch | Deed | Renown |
+| --- | --- | --- | --- |
+| Woodcutter's hut | Forest & stone | Chop 50 wood | 2 |
+| Stone quarry | Forest & stone | Gather 30 stone | 2 |
+| Gatherer's hut | Fields & herds | Pick 40 berries | 2 |
+| New streets | Pride & building | Build the first new house | 0 (automatic) |
+| Storehouse | Pride & building | Build the first new house | 2 |
+| Reed bed | Fields & herds | Build the first new house | 1 |
+| Clay pit | Forest & stone | Build 2 new houses | 1 |
+| Village green | Hearth & festivals | Build 2 new houses | 2 |
+| Kitchen garden, drying rack (less spoilage), whitewash | Fields & herds, Pride & building | *later* | 1–3 |
+
+**Village nodes:**
+
+| Node | Branch | Deed | Renown |
+| --- | --- | --- | --- |
+| Fonó (spinning house) | Crafts & trade | Build 3 new houses | 3 |
+| Fish pond, sheepfold | Fields & herds | *later* | 4–5 |
+| Sawpit, tree nursery | Forest & stone | *later* | 4–5 |
+| Market stall | Crafts & trade | *later* | 4 |
+| Well, seasonal festivals | Hearth & festivals | *later* | 4–6 |
+| Larger houses, porches | Pride & building | *later* | 5–6 |
+
+The harvest festival, the market and the existing houses stay free as they are today: the tree gates buildings, jobs, house parts and rules, never the basic loop. Large village and Market town nodes (mill, orchard, carpenter, church, guild hall and the rest of the milestone plan's table) are added with the milestones that build them, with Renown costs inside the ranges above and a deed that is a hand-work or build count, never a market sale (see the Renown rules above).
+
+#### How the tree shows in play
+
+- The build menu keeps its tabs, with locked buildings greyed out. A building whose node is locked shows the deed with progress; one whose node is available says "Learn X in Know-how".
+- The **Know-how** panel is a new dock panel (key 7): branches as columns, tiers as rows, nodes as cards with a picture, name, deed progress and Renown cost. Available nodes glow; taking one plays the unlock celebration, a chronicle line and the old small toast.
+- Tier progress shows in the Village panel, and as a goal in the goals strip when close.
+- The job board lists only jobs whose building exists, as today. A hut's work radius, and the rule that unlocking never takes something away, are unchanged.
+- **Old saves** get every node whose building they already have or had unlocked, and the tier their village already meets (`legacy.ts` does the same for unlocks today).
+
+The first-hour table above still holds, with one reading change: an "unlock" beat means the node is *taken*, so the scripted player in `pacing.test.ts` must spend Renown from its first goal. The starting numbers live in `progression.json` (moved from `balance.unlocks`); they are starting points to tune in playtests.
 
 ## Resources, villagers and seasons
 
