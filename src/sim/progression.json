@@ -1,0 +1,38 @@
+{
+  "branches": [
+    { "id": "fields", "name": "Fields & herds" },
+    { "id": "forest", "name": "Forest & stone" },
+    { "id": "crafts", "name": "Crafts & trade" },
+    { "id": "hearth", "name": "Hearth & festivals" },
+    { "id": "pride", "name": "Pride & building" }
+  ],
+  "tiers": [
+    { "id": "homestead", "name": { "en": "Homestead", "hu": "tanya" }, "requirements": {}, "reward": 0 },
+    { "id": "village", "name": { "en": "Village", "hu": "falu" }, "requirements": { "families": 2, "houses": 3, "buildings": { "green": 1 } }, "reward": 5 },
+    { "id": "largeVillage", "name": { "en": "Large village", "hu": "nagyfalu" }, "requirements": { "families": 5, "houses": 6, "buildings": { "spinningHouse": 1, "storehouse": 1 }, "festivals": 2 }, "reward": 10 },
+    { "id": "marketTown", "name": { "en": "Market town", "hu": "mezőváros" }, "requirements": { "families": 10, "houses": 12, "buildings": { "spinningHouse": 1 }, "festivals": 6 }, "reward": 20 }
+  ],
+  "nodes": [
+    { "id": "woodcutterHut", "name": "Woodcutter’s hut", "branch": "forest", "tier": 0, "deed": { "gathered": { "wood": 50 } }, "renownCost": 2, "prerequisites": [], "grants": [{ "kind": "building", "building": "woodcutterHut" }] },
+    { "id": "quarry", "name": "Stone quarry", "branch": "forest", "tier": 0, "deed": { "gathered": { "stone": 30 } }, "renownCost": 2, "prerequisites": [], "grants": [{ "kind": "building", "building": "quarry" }] },
+    { "id": "gatherersHut", "name": "Gatherer’s hut", "branch": "fields", "tier": 0, "deed": { "gathered": { "food": 40 } }, "renownCost": 2, "prerequisites": [], "grants": [{ "kind": "building", "building": "gatherersHut" }] },
+    { "id": "streets", "name": "New streets", "branch": "pride", "tier": 0, "deed": { "built": { "house": 1 } }, "renownCost": 0, "prerequisites": [], "grants": [{ "kind": "building", "building": "street" }] },
+    { "id": "storehouse", "name": "Storehouse", "branch": "pride", "tier": 0, "deed": { "built": { "house": 1 } }, "renownCost": 2, "prerequisites": [], "grants": [{ "kind": "building", "building": "storehouse" }] },
+    { "id": "reedBed", "name": "Reed bed", "branch": "fields", "tier": 0, "deed": { "built": { "house": 1 } }, "renownCost": 1, "prerequisites": [], "grants": [{ "kind": "building", "building": "reedBed" }] },
+    { "id": "clayPit", "name": "Clay pit", "branch": "forest", "tier": 0, "deed": { "built": { "house": 2 } }, "renownCost": 1, "prerequisites": [], "grants": [{ "kind": "building", "building": "clayPit" }] },
+    { "id": "green", "name": "Village green", "branch": "hearth", "tier": 0, "deed": { "built": { "house": 2 } }, "renownCost": 2, "prerequisites": [], "grants": [{ "kind": "building", "building": "green" }] },
+    { "id": "kitchenGarden", "name": "Kitchen garden", "branch": "fields", "tier": 0, "later": true, "deed": {}, "renownCost": 1, "prerequisites": [], "grants": [] },
+    { "id": "dryingRack", "name": "Drying rack", "branch": "fields", "tier": 0, "later": true, "deed": {}, "renownCost": 3, "prerequisites": [], "grants": [{ "kind": "rule", "modifier": "spoilageMultiplier", "value": 0.8 }] },
+    { "id": "whitewash", "name": "Whitewash", "branch": "pride", "tier": 0, "later": true, "deed": {}, "renownCost": 2, "prerequisites": [], "grants": [{ "kind": "housePart", "part": "whitewash" }] },
+    { "id": "spinningHouse", "name": "Fonó (spinning house)", "branch": "crafts", "tier": 1, "deed": { "built": { "house": 3 } }, "renownCost": 3, "prerequisites": [], "grants": [{ "kind": "building", "building": "spinningHouse" }, { "kind": "job", "job": "spinner" }] },
+    { "id": "fishPond", "name": "Fish pond", "branch": "fields", "tier": 1, "later": true, "deed": {}, "renownCost": 4, "prerequisites": [], "grants": [] },
+    { "id": "sheepfold", "name": "Sheepfold", "branch": "fields", "tier": 1, "later": true, "deed": {}, "renownCost": 5, "prerequisites": [], "grants": [] },
+    { "id": "sawpit", "name": "Sawpit", "branch": "forest", "tier": 1, "later": true, "deed": {}, "renownCost": 4, "prerequisites": ["woodcutterHut"], "grants": [] },
+    { "id": "treeNursery", "name": "Tree nursery", "branch": "forest", "tier": 1, "later": true, "deed": {}, "renownCost": 5, "prerequisites": ["woodcutterHut"], "grants": [] },
+    { "id": "marketStall", "name": "Market stall", "branch": "crafts", "tier": 1, "later": true, "deed": {}, "renownCost": 4, "prerequisites": [], "grants": [] },
+    { "id": "well", "name": "Well", "branch": "hearth", "tier": 1, "later": true, "deed": {}, "renownCost": 4, "prerequisites": ["green"], "grants": [] },
+    { "id": "seasonalFestivals", "name": "Seasonal festivals", "branch": "hearth", "tier": 1, "later": true, "deed": {}, "renownCost": 6, "prerequisites": ["green"], "grants": [] },
+    { "id": "largerHouses", "name": "Larger houses", "branch": "pride", "tier": 1, "later": true, "deed": {}, "renownCost": 5, "prerequisites": [], "grants": [{ "kind": "housePart", "part": "largerHouse" }] },
+    { "id": "porches", "name": "Porches", "branch": "pride", "tier": 1, "later": true, "deed": {}, "renownCost": 6, "prerequisites": ["largerHouses"], "grants": [{ "kind": "housePart", "part": "porch" }] }
+  ]
+}

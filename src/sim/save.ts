@@ -6,6 +6,7 @@ import { legacyForest, migrateLegacyMap } from './legacy';
 import { emptyExplored, revealVillage } from './fog';
 import { dropUnknown as dropUnknownGoals, fillGoals, newAmbitions, newGoals } from './goals';
 import { RULES, unlockPresent } from './unlocks';
+import { newProgression } from './progression';
 import { activeFamilies, addLog, emptyFono, marryFoundingCouple, villageLocation, type GameState } from './state';
 
 const FORMAT = 'falu-save';
@@ -89,6 +90,10 @@ export function deserialize(json: string): GameState {
   if (data.version < 8) for (const n of state.nodes) if (n.kind === 'tree' && n.amount <= OLD_TREE_AMOUNT && !isSapling(state, n)) n.amount = Math.round((n.amount * balance.nodes.tree.amount) / OLD_TREE_AMOUNT);
   // Renown arrived without a save-version bump: an older save starts with the legacy grant.
   state.renown ??= balance.renown.legacyGrant;
+  // The Know-how tree arrived without a save-version bump; the migration of old unlocks into nodes comes with the learnNode work.
+  state.progression ??= newProgression();
+  // Festivals held were not counted before: a village that has held one has at least one.
+  state.festival.held ??= state.festival.last ? 1 : 0;
   // Version 7 added the winter spinning house record.
   state.fono ??= emptyFono();
   // Spinners now work in a spinning house. A village without one sends them back to idle, and says so.

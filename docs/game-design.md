@@ -184,7 +184,7 @@ No stretch of the first hour is longer than `maxMinutesBetweenRewards` (30). The
 
 ### Village Know-how (the progression tree)
 
-**Status: decided (Fun 3, #432); built by the milestone's later issues.** Until then the game still uses the five `unlocks` in `balance.json` (see the table below). Buildings are learned from what villagers have actually done, as before, and now sit in a tree that gives long-term structure and real choices. The pillars hold: *earned, not grindy* (a deed is something the village does anyway) and *open choice* (nothing is ever lost or locked for good; limited Renown only makes the order a choice).
+**Status: decided (Fun 3, #432); built by the milestone's issues; the data model is in (#433).** Until then the game still uses the five `unlocks` in `balance.json` (see the table below). Buildings are learned from what villagers have actually done, as before, and now sit in a tree that gives long-term structure and real choices. The pillars hold: *earned, not grindy* (a deed is something the village does anyway) and *open choice* (nothing is ever lost or locked for good; limited Renown only makes the order a choice).
 
 **Today's unlocks (what the tree replaces):**
 
@@ -261,7 +261,7 @@ The harvest festival, the market and the existing houses stay free as they are t
 - The job board lists only jobs whose building exists, as today. A hut's work radius, and the rule that unlocking never takes something away, are unchanged.
 - **Old saves** get every node whose building they already have or had unlocked, and the tier their village already meets (`legacy.ts` does the same for unlocks today).
 
-The first-hour table above still holds, with one reading change: an "unlock" beat means the node is *taken*, so the scripted player in `pacing.test.ts` must spend Renown from its first goal. The starting numbers live in `progression.json` (moved from `balance.unlocks`); they are starting points to tune in playtests.
+The first-hour table above still holds, with one reading change: an "unlock" beat means the node is *taken*, so the scripted player in `pacing.test.ts` must spend Renown from its first goal. The starting numbers live in `src/sim/progression.json` (the deeds match `balance.unlocks`, which is read until the later issues move it; `progression.ts` has `nodeState`, `deedProgress` and `tierProgress`, and `state.progression` is `{ tier, taken }`; harvest festivals held are counted in `state.festival.held`); they are starting points to tune in playtests.
 
 ## Resources, villagers and seasons
 
