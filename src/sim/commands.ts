@@ -1,4 +1,5 @@
 import { cancelSite, markPlot, placeBuilding, removePlot } from './building';
+import { checkGoals } from './goals';
 import { claimIdentity } from './cultures';
 import { dayFractionOf, endTask, orderVillager, type OrderTarget } from './orders';
 import { villagerPosition } from './positions';
@@ -35,7 +36,8 @@ export type Command =
   | { type: 'dismissFestival' }
   | { type: 'claimIdentity'; culture: Culture }
   | { type: 'trade'; neighbour: number; resource: Good; amount: number }
-  | { type: 'closeMarket' };
+  | { type: 'closeMarket' }
+  | { type: 'dismissGoalNotices' };
 
 const GROUP_ORDER = { adult: 0, elder: 1, child: 2 } as const;
 
@@ -52,8 +54,14 @@ function pickToRelease(state: GameState, job: WorkJob): Villager | undefined {
   return workers.sort((a, b) => score(a) - score(b))[0];
 }
 
-/** Applies a player command. Returns null on success, or why it was refused. */
+/** Applies a player command. Returns null on success, or why it was refused. A success may finish a goal. */
 export function applyCommand(state: GameState, cmd: Command): string | null {
+  const refusal = runCommand(state, cmd);
+  if (refusal === null) checkGoals(state);
+  return refusal;
+}
+
+function runCommand(state: GameState, cmd: Command): string | null {
   switch (cmd.type) {
     case 'changeJobCount': {
       if (cmd.delta > 0 && !hasRoomFor(state, cmd.job)) return 'No free places for this job — build more';
@@ -123,6 +131,9 @@ export function applyCommand(state: GameState, cmd: Command): string | null {
       return trade(state, cmd.neighbour, cmd.resource, cmd.amount);
     case 'closeMarket':
       if (state.market) state.market.open = false;
+      return null;
+    case 'dismissGoalNotices':
+      state.goals.notices = [];
       return null;
   }
 }

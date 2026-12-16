@@ -1,0 +1,15 @@
+[
+  { "id": "storeWood", "kind": "stockpile", "resource": "wood", "base": 80, "perPerson": 15, "seasons": ["spring", "summer", "autumn"], "until": "winter", "reward": 2, "text": "Store {target} wood before winter" },
+  { "id": "storeFood", "kind": "stockpile", "resource": "food", "base": 100, "perPerson": 25, "seasons": ["summer", "autumn"], "until": "winter", "reward": 2, "text": "Have {target} food in store before winter" },
+  { "id": "raiseHouse", "kind": "build", "building": "house", "target": 1, "seasons": ["spring", "summer", "autumn"], "reward": 3, "text": "Raise {target} more house" },
+  { "id": "buildField", "kind": "build", "building": "field", "target": 1, "seasons": ["spring", "summer"], "reward": 2, "text": "Sow {target} more field" },
+  { "id": "buildWoodcutterHut", "kind": "build", "building": "woodcutterHut", "target": 1, "seasons": ["spring", "summer", "autumn"], "reward": 2, "text": "Build {target} more woodcutter’s hut" },
+  { "id": "buildStorehouse", "kind": "build", "building": "storehouse", "target": 1, "seasons": ["spring", "summer", "autumn"], "reward": 3, "text": "Build {target} storehouse" },
+  { "id": "buildFono", "kind": "build", "building": "spinningHouse", "target": 1, "seasons": ["spring", "summer", "autumn"], "until": "winter", "reward": 4, "text": "Build a fonó before winter" },
+  { "id": "welcomeFamily", "kind": "people", "metric": "families", "target": 1, "seasons": ["spring", "summer", "autumn"], "reward": 3, "text": "Welcome {target} new family" },
+  { "id": "skilledWoodcutter", "kind": "people", "metric": "skill", "job": "woodcutter", "target": 30, "reward": 3, "text": "A woodcutter with {target}% skill" },
+  { "id": "skilledFarmer", "kind": "people", "metric": "skill", "job": "farmer", "target": 30, "reward": 3, "text": "A farmer with {target}% skill" },
+  { "id": "festivalScore", "kind": "festival", "target": 100, "minFamilies": 2, "seasons": ["summer"], "until": "seasonEnd", "reward": 4, "text": "Score {target}+ at the harvest festival" },
+  { "id": "plantTrees", "kind": "land", "metric": "plant", "target": 10, "seasons": ["spring", "summer", "autumn"], "until": "seasonEnd", "reward": 2, "text": "Plant {target} trees this season" },
+  { "id": "exploreMap", "kind": "land", "metric": "explore", "target": 10, "reward": 2, "text": "Explore {target}% more of the land" }
+]

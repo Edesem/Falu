@@ -4,6 +4,7 @@ import { effectiveBuildingCost } from './cultures';
 import { addOutcrops, generateNodes, isSapling } from './nodes';
 import { legacyForest, migrateLegacyMap } from './legacy';
 import { emptyExplored, revealVillage } from './fog';
+import { dropUnknown as dropUnknownGoals, fillGoals, newGoals } from './goals';
 import { RULES, unlockPresent } from './unlocks';
 import { activeFamilies, addLog, emptyFono, marryFoundingCouple, villageLocation, type GameState } from './state';
 
@@ -103,5 +104,11 @@ export function deserialize(json: string): GameState {
   }
   // An unfinished site records what it cost, so a refund does not follow later changes to culture or house options.
   for (const b of state.buildings) if (!b.done && !b.paid) b.paid = effectiveBuildingCost(state, b.kind, b.house);
+  // Goals arrived without a save-version bump: an older village gets its first goals now (last, as they read the fog and the buildings).
+  if (!state.goals) {
+    state.goals = newGoals();
+    fillGoals(state);
+  }
+  dropUnknownGoals(state);
   return state;
 }

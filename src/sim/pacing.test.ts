@@ -47,6 +47,10 @@ describe.each(SEEDS)('the opening on seed %i', (seed) => {
     for (const k of ['unlock', 'built', 'family', 'festival', 'season', 'market']) expect(kinds.has(k as never), `${k}\n${shown}`).toBe(true);
   });
 
+  it('counts finished goals as rewards', () => {
+    expect(run.timeline.filter((e) => e.kind === 'goal').length, shown).toBeGreaterThan(0);
+  });
+
   it('keeps the village alive and warm through the first winters', () => {
     expect(run.survived).toBe(true);
     expect(run.coldDays, 'days a family was cold').toBe(0);

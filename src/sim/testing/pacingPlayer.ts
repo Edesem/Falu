@@ -15,7 +15,7 @@ import { UNLOCK_NAMES } from '../unlocks';
 import { winterWoodNeed } from '../winter';
 import { findPose } from './testPose';
 
-export type RewardKind = 'unlock' | 'built' | 'family' | 'festival' | 'market' | 'season' | 'life';
+export type RewardKind = 'unlock' | 'built' | 'family' | 'festival' | 'market' | 'season' | 'life' | 'goal';
 
 export interface TimelineEvent {
   day: number;
@@ -270,7 +270,11 @@ export function playOpening(seed: number, years: number): Opening {
       log('market', 'Market day');
       seen.marketDay = s.day;
     }
-    for (const l of s.log.slice(seen.logged)) if (l.chronicle && /was born|married|took in young/.test(l.text)) log('life', l.text);
+    for (const l of s.log.slice(seen.logged)) {
+      if (l.chronicle && /was born|married|took in young/.test(l.text)) log('life', l.text);
+      // A finished goal pays Renown with its text in the chronicle line (see `goals.ts`).
+      if (l.chronicle && /Renown: goal reached/.test(l.text)) log('goal', l.text.replace(/^.*Renown: goal reached: /, 'Goal reached: '));
+    }
     seen.logged = s.log.length;
     const season = calendarOf(s.day).season;
     if (season !== seen.season) log('season', `${season} begins`);
