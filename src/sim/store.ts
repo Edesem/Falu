@@ -139,6 +139,11 @@ export class GameStore {
     return result;
   }
 
+  /** Whether a festival was held (or missed) on today's date: like market day, the clock waits for the player. */
+  private festivalToday(): boolean {
+    return this.state.festival.history?.at(-1)?.day === this.state.day;
+  }
+
   /** Dev tool: puts the clock at a point of the current day (0..1), without advancing the day. */
   setDayFraction(fraction: number): void {
     this.carryMs = msAtDayFraction(Math.min(0.999, Math.max(0, fraction)), this.nightStart);
@@ -156,7 +161,7 @@ export class GameStore {
     }
     this.nightStart = nightStartFor(this.state);
     this.carryMs = 0;
-    if (this.speed !== 'paused' && this.state.market?.day === this.state.day) {
+    if (this.speed !== 'paused' && (this.state.market?.day === this.state.day || this.festivalToday())) {
       this.resumeSpeed = this.speed;
       this.speed = 'paused';
     }
@@ -223,7 +228,7 @@ export class GameStore {
       this.sightTo = 0;
       this.nightStart = nightStartFor(this.state);
       advanced = true;
-      if (this.state.summary || this.state.market?.day === this.state.day) {
+      if (this.state.summary || this.state.market?.day === this.state.day || this.festivalToday()) {
         this.resumeSpeed = this.speed;
         this.speed = 'paused';
         this.carryMs = 0;

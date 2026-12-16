@@ -6,7 +6,7 @@ import { activeFamilies, addLog, emptyFono, familyOf, type Family, type GameStat
 import { refillBushes } from './nodes';
 import { forestNote } from './forestOutlook';
 import { fonoSummary } from './fonoStories';
-import { askToSettle, holdFestival } from './festival';
+import { askToSettle, holdDueFestivals } from './festival';
 import { births, deaths, expectedBirths, weddings } from './life';
 import { joinFamilyTrade } from './jobs';
 import { tierSummary } from './progression';
@@ -97,7 +97,7 @@ export function startSeason(state: GameState): void {
   if (season === SEASONS[1]) refillBushes(state);
   if (season === SEASONS[3]) state.fono = { ...emptyFono(), warm: state.fono.warm };
   births(state);
-  if (season === SEASONS[2] && activeFamilies(state).length >= balance.festival.minFamilies) holdFestival(state);
+  holdDueFestivals(state);
   if (season !== SEASONS[3]) askToSettle(state);
   const forest = forestNote(state);
   // Told in spring, once the winter's evenings are over (the record is cleared when the next winter starts).

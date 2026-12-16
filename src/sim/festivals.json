@@ -1,0 +1,15 @@
+{
+  "festivals": [
+    {
+      "id": "harvest",
+      "season": "autumn",
+      "day": 1,
+      "minFamilies": 2,
+      "requirements": ["green", "musician", "feast"],
+      "score": { "feast": 1, "music": 1, "houses": 1 },
+      "newcomers": [0, 0, 2, 3],
+      "names": { "default": "harvest festival" },
+      "checked": false
+    }
+  ]
+}

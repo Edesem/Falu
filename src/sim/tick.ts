@@ -5,7 +5,7 @@ import { activePerks } from './cultures';
 import { checkGoals, expireGoals, fillGoals } from './goals';
 import { openMarket } from './market';
 import { storageCap } from './building';
-import { askToSettle, assignHouses } from './festival';
+import { askToSettle, assignHouses, holdDueFestivals, updateNextFestival } from './festival';
 import { dailyProduction, gainSkill } from './jobs';
 import { winterEvening } from './fono';
 import { regrowForests } from './nodes';
@@ -78,10 +78,12 @@ export function advanceDay(state: GameState, sightFrom = 0): void {
     }
   }
   if (state.day % balance.daysPerSeason === 0) startSeason(state);
+  else holdDueFestivals(state); // a season's first day is handled by startSeason, in its own order
   if (state.market?.open) state.market.open = false; // market day is over
   if (calendarOf(state.day).dayOfSeason === balance.market.dayOfSeason && activeFamilies(state).length >= balance.market.minFamilies) {
     openMarket(state);
   }
+  updateNextFestival(state);
   checkTier(state); // the tier's requirements are met by the day's work
   // Goals are checked once a day, after the season has turned: a lapsed one is dropped and the strip is topped up.
   checkGoals(state);

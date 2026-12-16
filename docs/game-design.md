@@ -442,6 +442,10 @@ These settle the shape of the calendar before it is built. The owner can overrul
 3. **Newcomers.** The harvest festival keeps its role unchanged (one family at 100+, two at 180+). Midsummer and St Martin's Day can bring one family at tier *legendary* only (visitors who stay). Christmas carolling and Easter bring none: they pay Renown, mood and sometimes a product or fame boost. A small festival (decision 2) never brings newcomers.
 4. **Folklore check.** Until a reviewer is found, the project owner is the reviewer. Every festival in `festivals.json` carries a `checked` flag, false at first, and cites its source in a comment field. Names, dates and customs ship as "unchecked" and are tracked in one GitHub issue per culture (Hungarian, Romanian) asking for community, museum or folklore-source review. Nothing culture-specific is final until its flag is true. This answers the "Checking" open question for Fun 4 only; the wider question for all regions stays open.
 
+#### Festival framework (Fun 4, issue #440)
+
+The calendar is data in `src/sim/festivals.json`: each festival has an id, season and day of season, `minFamilies`, optional `cultures`, requirements (green, musician, feast), score weights, optional score tiers and Renown, newcomers by tier, names per culture and a `checked` flag. Leaving a number out falls back to `balance.festival`, so the harvest festival keeps its old scoring and newcomer thresholds exactly. `festival.ts` takes a festival id (default `harvest`); the state keeps `festival.history` (every held or missed festival) and `festival.next`. The clock pauses on a festival day, like market day. A village with fewer than 2 families holds a small festival: no newcomers, tier capped at good (decision 2 above).
+
 ### Ambitions (all optional)
 
 Built in Fun 2: *Reach 100 villagers*, *Five generations* (simplified to one family line) and *Never trade* (three years). Waiting for their systems: market town, prettiest village, famous product. Not yet in the data: the dance competition and the go-between ambition. See "Ambitions in the sim (Fun 2)".
