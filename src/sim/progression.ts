@@ -134,7 +134,7 @@ export function validateProgression(d: ProgressionData, buildingKinds: readonly 
     }
     for (const kind of Object.keys(n.deed.built ?? {})) if (!buildingKinds.includes(kind)) out.push(`node ${n.id}: deed names unknown building ${kind}`);
     if (!n.later && !n.deed.gathered && !n.deed.built) out.push(`node ${n.id}: needs a deed (or later: true)`);
-    if (n.renownCost < 0) out.push(`node ${n.id}: negative Renown cost`);
+    if (!Number.isInteger(n.renownCost) || n.renownCost < 0) out.push(`node ${n.id}: Renown cost must be a whole number, not negative`);
   }
   if (!(d.tierCloseFraction >= 0 && d.tierCloseFraction <= 1)) out.push('tierCloseFraction must be between 0 and 1');
   for (const t of d.tiers) {

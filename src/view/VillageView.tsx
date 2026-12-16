@@ -17,6 +17,8 @@ import type { GameState } from '../sim/state';
 import { fonoGlow } from './fonoLight';
 import { villagerPosition } from '../sim/positions';
 import { createWalkers } from './walker';
+import { buildVillageSign, signPose } from './villageSign';
+import { TIERS } from '../sim/progression';
 import { buildingKey, buildingModel, fonoGlass, litGlass, plotFences, type BuildingLook } from './buildings';
 import { obbCorners, type Obb } from '../sim/geom';
 import { toolPreview } from './toolPreview';
@@ -341,6 +343,8 @@ export function VillageView() {
     /** What the grass was built for: a new or loaded game, a season (heights, colours) or a density setting means all new grass. */
     let grassFor: { state: typeof store.state; season: Season | null; density: number; features: Feature[] } = { state: store.state, season: null, density: 0, features: [] };
     scene.add(dynamic, people, fences, grass);
+    // The village name sign at the street's entrance: its look follows the tier.
+    let sign: { key: string; obj: THREE.Group } | null = null;
 
     // Placement preview: a tinted footprint with a bright outline.
     const hover = new THREE.Group();
@@ -508,6 +512,23 @@ export function VillageView() {
       }
       trees.update(s);
       crossings.update(s.map);
+      const street = s.map.paths[0];
+      const signKey = street ? `${s.villageName}|${s.progression.tier}|${street.points[0]}|${street.points[1]}|${street.width}` : '';
+      if (sign?.key !== signKey) {
+        if (sign) {
+          scene.remove(sign.obj);
+          disposeInstances(sign.obj);
+          sign = null;
+        }
+        if (street) {
+          const obj = buildVillageSign(s.villageName, TIERS[s.progression.tier].sign);
+          const pose = signPose(street);
+          obj.position.set(pose.x, terrainHeight(s.map, pose.x, pose.y), pose.y);
+          obj.rotation.y = pose.rot;
+          scene.add(obj);
+          sign = { key: signKey, obj };
+        }
+      }
       groundMat.setSeason(now);
       const groundChanged = syncGroundWeights(groundWeights, s, now);
       if (groundChanged) {

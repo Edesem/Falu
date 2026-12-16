@@ -36,6 +36,14 @@ describe('progression data', () => {
     expect(bad((d) => (d.tiers[1].requirements.buildings = { gren: 1 } as never)).join()).toMatch(/village.*building/);
   });
 
+  it('catches a Renown cost that is fractional or negative', () => {
+    for (const cost of [1.5, -1]) {
+      const d = clone();
+      d.nodes[0].renownCost = cost;
+      expect(validateProgression(d, BUILDING_KINDS).join()).toMatch(/woodcutterHut.*whole number/);
+    }
+  });
+
   it('catches a node with no deed that is not a placeholder', () => {
     const d = clone();
     d.nodes[0].deed = {};
