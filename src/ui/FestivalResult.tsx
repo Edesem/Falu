@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { festivalTierName } from '../sim/festival';
+import { festivalById, festivalName, festivalTierName } from '../sim/festival';
 import { CULTURE_LABELS, JOB_LABELS } from './labels';
 import { useGame } from './useGame';
 
@@ -8,6 +8,10 @@ export function FestivalResult() {
   const { result, offer } = game.state.festival;
   const [picked, setPicked] = useState<number[]>([]);
   if (!result) return null;
+  const def = festivalById(result.id ?? 'harvest');
+  const name = festivalName(game.state, def);
+  const title = name.charAt(0).toUpperCase() + name.slice(1);
+  const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
 
   const close = () => {
     if (offer) game.dispatch({ type: 'chooseNewcomers', picks: picked });
@@ -23,17 +27,28 @@ export function FestivalResult() {
 
   return (
     <div className="modal-backdrop">
-      <div className="modal festival-result" role="dialog" aria-label="Harvest festival">
-        <h2>Harvest festival</h2>
+      <div className="modal festival-result" role="dialog" aria-label={title}>
+        <h2>{title}</h2>
         {result.held ? (
           <>
             <p className="festival-score">
               Score <b>{result.score}</b>
               {result.tier !== undefined && <> · a {festivalTierName(result.tier)} festival</>}
             </p>
-            <p className="muted">
+            <p className="muted" data-testid="festival-breakdown">
               Feast {Math.round(result.parts.feast)} · music {result.parts.music} · houses {result.parts.houses}
               {result.parts.decor ? ` · decorations ${result.parts.decor}` : ''}
+            </p>
+            <p data-testid="festival-rewards">
+              {result.renown || result.joyDays || offer ? (
+                <>
+                  {result.renown ? `Renown +${result.renown}` : ''}
+                  {result.joyDays ? `${result.renown ? ' · ' : ''}everyone is happy for ${days(result.joyDays)}` : ''}
+                  {offer ? `${result.renown || result.joyDays ? ' · ' : ''}${offer.candidates.length} ${offer.candidates.length === 1 ? 'family asks' : 'families ask'} to join` : ''}
+                </>
+              ) : (
+                'Nothing earned this time, and nothing lost.'
+              )}
             </p>
             <p className="story">The village gathered on the green, the band played late into the night.</p>
           </>
