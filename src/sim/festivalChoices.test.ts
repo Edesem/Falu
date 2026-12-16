@@ -1,7 +1,7 @@
 import balance from './balance.json';
 import { addBuilding } from './building';
 import { applyCommand } from './commands';
-import { festivalChoices, festivalScore, festivalTierName, holdFestival, setFestivalCalendar, FESTIVALS, type FestivalDef } from './festival';
+import { holdDueFestivals, festivalChoices, festivalScore, festivalTierName, holdFestival, setFestivalCalendar, FESTIVALS, type FestivalDef } from './festival';
 import { createFullVillage, type GameState } from './state';
 import { familyMood } from './winter';
 
@@ -93,6 +93,33 @@ describe('festival preparation choices', () => {
     holdFestival(missed, 'harvest');
     for (const [r, n] of Object.entries(choice.cost)) expect(missed.resources[r as 'wood']).toBe(spent[r as 'wood'] + n!);
     expect(missed.festival.prepared?.harvest ?? []).toEqual([]);
+  });
+});
+
+describe('festival choices when the festival cannot happen', () => {
+  it('refuses to prepare a festival the village is too small to hold', () => {
+    const s = ready();
+    s.families = s.families.slice(0, 1);
+    s.villagers = s.villagers.filter((v) => v.familyId === s.families[0].id);
+    const choice = festivalChoices('harvest')[0];
+    expect(applyCommand(s, { type: 'prepareFestival', festival: 'harvest', choice: choice.id })).toMatch(/too small/i);
+  });
+
+  it('refunds choices when the village shrank and the day passes without a festival', () => {
+    const s = ready();
+    const choice = festivalChoices('harvest')[0];
+    applyCommand(s, { type: 'prepareFestival', festival: 'harvest', choice: choice.id });
+    const spent = { ...s.resources };
+    s.families = s.families.slice(0, 1);
+    s.villagers = s.villagers.filter((v) => v.familyId === s.families[0].id);
+    s.day = 2 * D; // the first day of autumn
+    holdDueFestivals(s);
+    for (const [r, n] of Object.entries(choice.cost)) expect(s.resources[r as 'wood']).toBe(spent[r as 'wood'] + n!);
+    expect(s.festival.prepared?.harvest ?? []).toEqual([]);
+  });
+
+  it('unprepareFestival of an unknown festival is a refusal, not a throw', () => {
+    expect(applyCommand(ready(), { type: 'unprepareFestival', festival: 'nope', choice: 'x' })).toMatch(/not prepared/i);
   });
 });
 

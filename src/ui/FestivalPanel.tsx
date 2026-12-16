@@ -9,8 +9,9 @@ export function FestivalPanel() {
   const problems = festivalProblems(state);
   const score = festivalScore(state);
   const warnings = festivalWarnings(state);
-  const choices = festivalChoices('harvest');
-  const made = state.festival.prepared?.harvest ?? [];
+  const nextId = state.festival.next?.id;
+  const choices = nextId ? festivalChoices(nextId) : [];
+  const made = (nextId && state.festival.prepared?.[nextId]) || [];
   const daysLeft = season === 'summer' ? 31 - dayOfSeason : null;
   return (
     <section className="panel festival">
@@ -43,11 +44,15 @@ export function FestivalPanel() {
           <h3>Get ready</h3>
           {choices.map((c) =>
             made.includes(c.id) ? (
-              <button key={c.id} onClick={() => game.dispatch({ type: 'unprepareFestival', festival: 'harvest', choice: c.id })}>
+              <button key={c.id} onClick={() => game.dispatch({ type: 'unprepareFestival', festival: nextId!, choice: c.id })}>
                 Undo: {c.label}
               </button>
             ) : (
-              <button key={c.id} onClick={() => game.dispatch({ type: 'prepareFestival', festival: 'harvest', choice: c.id })}>
+              <button
+                key={c.id}
+                disabled={Object.entries(c.cost).some(([r, n]) => state.resources[r as keyof typeof state.resources] < (n ?? 0))}
+                onClick={() => game.dispatch({ type: 'prepareFestival', festival: nextId!, choice: c.id })}
+              >
                 {c.label} (+{c.points} {c.part})
               </button>
             ),

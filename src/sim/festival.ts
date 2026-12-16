@@ -32,7 +32,7 @@ export interface FestivalDef {
   tiers?: { poorBelow: number; oneFamily: number; twoFamilies: number };
   /** Renown per score tier. */
   renown?: number;
-  /** Families offered by score tier (0 failed, 1 poor, 2 good, 3 great); the player welcomes one fewer than are offered. */
+  /** Families offered by score tier (0 poor, 1 good, 2 great, 3 legendary); the player welcomes one fewer than are offered. */
   newcomers: number[];
   /** What the festival is called; the name of the village's biggest culture wins over `default`. */
   names: { default: string } & Partial<Record<Culture, string>>;
@@ -119,9 +119,9 @@ export function festivalWarnings(state: GameState): string[] {
   return left < need ? [`After the feast ${Math.round(left)} food is left, and a winter needs about ${need}`] : [];
 }
 
-/** The choices a festival offers; none for a festival that leaves them out. */
+/** The choices a festival offers; none for an unknown festival or one that leaves them out. */
 export function festivalChoices(id: string): FestivalChoice[] {
-  return festivalById(id).choices ?? [];
+  return calendar.find((d) => d.id === id)?.choices ?? [];
 }
 
 /** 0 poor, 1 good, 2 great, 3 legendary. */
@@ -145,16 +145,11 @@ function preparable(state: GameState, id: string): string | null {
 
 /** Spends a choice's cost at once; it can be undone (and is refunded) until the festival's day. */
 export function prepareFestival(state: GameState, id: string, choiceId: string): string | null {
-  const choice = (() => {
-    try {
-      return festivalChoices(id).find((c) => c.id === choiceId);
-    } catch {
-      return undefined;
-    }
-  })();
+  const choice = festivalChoices(id).find((c) => c.id === choiceId);
   if (!choice) return 'There is no such preparation';
   const late = preparable(state, id);
   if (late) return late;
+  if (!canHold(state, festivalById(id))) return 'The village is too small to hold this festival';
   if (state.festival.prepared?.[id]?.includes(choiceId)) return 'Already prepared';
   for (const [r, n] of Object.entries(choice.cost) as [Resource, number][]) {
     if (state.resources[r] < n) return `Not enough ${r} for ${choice.label}`;
@@ -197,7 +192,7 @@ export function festivalScore(state: GameState, id = 'harvest'): { total: number
   return { total: Math.round(feast + music + houses + decor), feast, music, houses, decor, spent };
 }
 
-/** 0 for a failed festival, 1 for a poor one, 2 for one that draws a family, 3 for one that draws two. */
+/** 0 for a poor festival (it pays nothing), 1 good, 2 great (draws a family on the harvest festival), 3 legendary (draws two). */
 export function festivalTier(score: number): number {
   return tierIn('harvest', score);
 }
@@ -277,19 +272,24 @@ function record(state: GameState, id: string, held: boolean, score: number): voi
   (state.festival.history ??= []).push({ id, day: state.day, held, score });
 }
 
-/** Whether `def` falls today and the village is able to hold it. */
-function isDue(state: GameState, def: FestivalDef): boolean {
-  const { season, dayOfSeason } = calendarOf(state.day);
-  if (def.season !== season || def.day !== dayOfSeason) return false;
+/** Whether the village has enough families, of the right culture, to hold `def`. */
+export function canHold(state: GameState, def: FestivalDef): boolean {
   const families = activeFamilies(state);
   if (families.length < def.minFamilies) return false;
   return !def.cultures || families.some((f) => def.cultures!.includes(f.culture));
 }
 
+function fallsToday(state: GameState, def: FestivalDef): boolean {
+  const { season, dayOfSeason } = calendarOf(state.day);
+  return def.season === season && def.day === dayOfSeason;
+}
+
 /** Holds every festival of the calendar that falls today, then looks up the next one. */
 export function holdDueFestivals(state: GameState): void {
   for (const def of calendar) {
-    if (isDue(state, def)) holdFestival(state, def.id);
+    if (!fallsToday(state, def)) continue;
+    if (canHold(state, def)) holdFestival(state, def.id);
+    else refundChoices(state, def.id); // the village shrank after it prepared: nothing is lost
   }
 }
 
@@ -317,7 +317,6 @@ export function holdFestival(state: GameState, id = 'harvest'): void {
   state.festival.feast = 0;
   const tier = Math.min(tierIn(id, score.total), activeFamilies(state).length < F.minFamilies ? 2 : 3);
   state.festival.result = { held: true, score: score.total, problems: [], parts: score, tier };
-  
   if (id === 'harvest') state.festival.last = { day: state.day, score: score.total }; // read by goals, the market and winter as the harvest festival's result
   state.festival.held = (state.festival.held ?? 0) + 1;
   record(state, id, true, score.total);

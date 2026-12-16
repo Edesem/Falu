@@ -39,6 +39,20 @@ describe('FestivalPanel preparation choices', () => {
   });
 });
 
+describe('FestivalPanel choices follow the next festival', () => {
+  it('shows no choices before a next festival is known, and greys out what cannot be afforded', () => {
+    const store = new GameStore(createFullVillage());
+    store.state.festival.next = undefined;
+    renderWith(<FestivalPanel />, store);
+    expect(screen.queryByRole('button', { name: /wood/ })).toBeNull();
+    cleanup();
+    store.state.festival.next = { id: 'harvest', day: store.state.day + 5 };
+    store.state.resources.wood = 10;
+    renderWith(<FestivalPanel />, store);
+    expect((screen.getByRole('button', { name: /A longer table and garlands: 40 wood/ }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
 describe('FestivalPanel winter warning', () => {
   it('cautions when the feast would leave too little food for winter', () => {
     const store = new GameStore(createFullVillage());
