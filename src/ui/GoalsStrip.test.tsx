@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen, fireEvent, cleanup, act } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { checkUnlocks } from '../sim/unlocks';
 import { GameStore } from '../sim/store';
 import { createInitialState } from '../sim/state';
 import { startGoal, completeGoal } from '../sim/goals';
@@ -90,5 +91,19 @@ describe('GoalsStrip', () => {
     expect(screen.getByTestId('celebration').textContent).toMatch(/Renown/);
     expect(store.state.goals.notices).toEqual([]);
     expect(screen.queryByTestId('goal-storeWood')).toBeNull();
+  });
+
+  it('tells of an unlock and a goal reached in the same moment', () => {
+    const store = setup(['storeWood']);
+    act(() => {
+      store.state.unlocked = [];
+      store.state.gathered.food = 40;
+      checkUnlocks(store.state);
+      completeGoal(store.state, 'storeWood');
+      store.dispatch({ type: 'setFeast', amount: 0 });
+    });
+    const text = screen.getByTestId('celebration').textContent!;
+    expect(text).toMatch(/learned to build/i);
+    expect(text).toMatch(/Goal reached/);
   });
 });

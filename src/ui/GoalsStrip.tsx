@@ -27,7 +27,8 @@ export function GoalsStrip() {
       {goalsOpen && (
         <ul>
           {goals.map((g) => {
-            const { have, need } = goalProgress(s, g);
+            const { have: raw, need } = goalProgress(s, g);
+            const have = Math.floor(Math.min(raw, need));
             const at = goalFocus(s, g);
             const left = !s.settings.cozy && g.endsOn !== undefined ? g.endsOn - s.day : undefined;
             const body = (
@@ -39,7 +40,7 @@ export function GoalsStrip() {
                   {left !== undefined && left > 0 ? ` · ${left} ${left === 1 ? 'day' : 'days'} left` : ''}
                 </span>
                 <span className="goal-bar" role="progressbar" aria-label={g.text} aria-valuemin={0} aria-valuemax={need} aria-valuenow={have}>
-                  <span style={{ width: `${Math.round((have / need) * 100)}%` }} />
+                  <span style={{ width: `${need > 0 ? Math.round((have / need) * 100) : 0}%` }} />
                 </span>
               </>
             );
