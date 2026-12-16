@@ -13,6 +13,7 @@ import { dailyGathering, nightStartOf, runOrders, startDay, stepWork } from './o
 import { startSeason } from './seasons';
 import { checkUnlocks } from './unlocks';
 import { activeFamilies, ageGroupOf, RESOURCES, type GameState, type Resources } from './state';
+import { checkTier, ruleModifier } from './progression';
 import { dailyHeatingNeed, heatAndFeed, spoilFood, updateHardship } from './winter';
 
 const FOOD_PER_GROUP = {
@@ -36,7 +37,7 @@ export function dailyDelta(state: GameState): Resources {
   delta.food -= dailyFoodNeed(state);
   // Spoilage hits what is left after the day's harvest and meals, as in advanceDay.
   const leftover = Math.max(0, state.resources.food + delta.food);
-  delta.food -= leftover * balance.spoilagePerDay * activePerks(state).spoilageFactor;
+  delta.food -= leftover * balance.spoilagePerDay * activePerks(state).spoilageFactor * ruleModifier(state, 'spoilageMultiplier');
   delta.wood -= dailyHeatingNeed(state);
   // advanceDay caps the stores after the day's harvest, meals and heating, so no stock can rise by more than its room.
   const cap = storageCap(state);
@@ -84,6 +85,7 @@ export function advanceDay(state: GameState, sightFrom = 0): void {
     openMarket(state);
   }
   // Goals are checked once a day, after the season has turned: a lapsed one is dropped and the strip is topped up.
+  checkTier(state);
   checkGoals(state);
   expireGoals(state);
   fillGoals(state);

@@ -1,5 +1,6 @@
 import data from './progression.json';
-import { activeFamilies, type GameState } from './state';
+import { activeFamilies, addLog, type GameState } from './state';
+import { grantRenown } from './renown';
 import { ruleProgress, type Progress, type UnlockRule } from './unlocks';
 import type { BuildingKind } from './map';
 
@@ -58,6 +59,8 @@ export interface ProgressionState {
   tier: number;
   /** Ids of the nodes learned. */
   taken: string[];
+  /** Index of a tier just reached that the screen has not yet celebrated. */
+  promoted?: number;
 }
 
 const DATA = data as ProgressionData;
@@ -165,3 +168,44 @@ export function tierProgress(state: GameState): TierProgress {
 /** A new game starts at the homestead with nothing learned. */
 export const newProgression = (): ProgressionState => ({ tier: 0, taken: [] });
 
+
+/** The product of every taken node's rule of this kind (1 when none applies). */
+export function ruleModifier(state: Pick<GameState, 'progression'>, modifier: string): number {
+  let value = 1;
+  for (const id of state.progression.taken) {
+    for (const g of nodeById(id).grants) if (g.kind === 'rule' && g.modifier === modifier) value *= g.value;
+  }
+  return value;
+}
+
+/** Takes a node: spends Renown, records it, applies its grants. Returns why not, or null. */
+export function learnNode(state: GameState, id: string): string | null {
+  const node = NODES.find((n) => n.id === id);
+  if (!node) return 'Nothing like that to learn';
+  const st = nodeState(state, id);
+  if (st === 'taken') return `${node.name} is already learned`;
+  if (st === 'hidden') return `The village is not ready for ${node.name} yet`;
+  if (node.later) return `${node.name} is not possible yet`;
+  const missing = node.prerequisites.find((p) => !state.progression.taken.includes(p));
+  if (missing) return `Learn ${nodeById(missing).name} first`;
+  const open = deedProgress(state, id).find((p) => p.have < p.need);
+  if (open) return `${open.text} first`;
+  if (state.renown < node.renownCost) return `Needs ${node.renownCost} Renown`;
+  state.renown -= node.renownCost;
+  state.progression.taken.push(id);
+  for (const g of node.grants) {
+    if (g.kind === 'building' && !state.unlocked.includes(g.building)) state.unlocked.push(g.building);
+  }
+  addLog(state, `The village learned: ${node.name}.`, true);
+  return null;
+}
+
+/** Moves the village up every tier whose requirements it meets: Renown, chronicle entry and a notice for the screen. */
+export function checkTier(state: GameState): void {
+  for (let p = tierProgress(state); p.next && p.met; p = tierProgress(state)) {
+    state.progression.tier++;
+    state.progression.promoted = state.progression.tier;
+    addLog(state, `Falu grew from ${p.current.name.en} (${p.current.name.hu}) to ${p.next.name.en} (${p.next.name.hu}).`, true);
+    grantRenown(state, p.next.reward, `reaching ${p.next.name.en} status`);
+  }
+}
