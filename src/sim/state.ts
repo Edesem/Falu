@@ -8,6 +8,7 @@ import { REGIONS, mapDimensionsFor, regionIndexFor, terrainStyleFor, type NewGam
 import { generateMap, type Building, type BuildingKind, type GameMap, type Plot } from './map';
 import { unlockPresent, type Unlockable } from './unlocks';
 import { emptyExplored, revealVillage } from './fog';
+import { fillGoals, newGoals } from './goals';
 import { planVillage, type VillagePlan } from './villagePlan';
 
 export const RESOURCES = ['food', 'wood', 'reed', 'clay', 'stone', 'coins', 'cloth'] as const;
@@ -204,12 +205,44 @@ export interface GameState {
   festival: FestivalState;
   /** Reward resource earned from goals, festivals and deeds; never lost. Spent in the Know-how tree. */
   renown: number;
+  /** Short-term goals: what the village is working towards now and what it has done. */
+  goals: GoalsState;
   /** The winter spinning house: whether it is warm, and how the winter evenings have gone. */
   fono: FonoState;
   identity?: Culture;
   market?: import('./market').MarketState;
   /** A family asking to settle in a free house, waiting for the player's answer. */
   settlers?: FamilyCandidate;
+}
+
+export interface Goal {
+  /** The id of the template in goals.json it was made from. */
+  id: string;
+  kind: 'stockpile' | 'build' | 'people' | 'festival' | 'land';
+  /** The goal as the player reads it, target filled in. */
+  text: string;
+  target: number;
+  /** Renown for completing it. */
+  reward: number;
+  startDay: number;
+  /** What the counted thing stood at when the goal began, for goals about "more". */
+  baseline: number;
+  /** The day it lapses with no penalty, if it does. */
+  endsOn?: number;
+}
+
+export interface GoalNotice {
+  id: string;
+  text: string;
+  reward: number;
+}
+
+export interface GoalsState {
+  active: Goal[];
+  /** Ids of the goals done so far; none is offered again. */
+  completed: string[];
+  /** Completed goals the screen has not yet celebrated. */
+  notices: GoalNotice[];
 }
 
 export interface FonoState {
@@ -312,6 +345,7 @@ function generateInitialState(seed: number, villageName: string, kind: 'bare' | 
     seasonStartPeople: 0,
     festival: { feast: 0 },
     renown: 0,
+    goals: newGoals(),
     fono: emptyFono(),
   };
   for (const f of families) {
@@ -350,6 +384,7 @@ function generateInitialState(seed: number, villageName: string, kind: 'bare' | 
   revealVillage(state);
   unlockPresent(state);
   state.seasonStartPeople = state.villagers.length;
+  fillGoals(state);
   return state;
 }
 

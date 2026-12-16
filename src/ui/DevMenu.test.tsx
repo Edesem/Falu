@@ -29,6 +29,14 @@ describe('DevMenu', () => {
     expect(screen.queryByRole('dialog', { name: 'Dev menu' })).toBeNull();
   });
 
+  it('completes a goal from the cheats', () => {
+    const store = setup();
+    open();
+    const first = store.state.goals.active[0].id;
+    act(() => void fireEvent.click(screen.getByText('Complete a goal')));
+    expect(store.state.goals.completed).toContain(first);
+  });
+
   it('does nothing when dev tools are not available', () => {
     render(
       <GameProvider store={new GameStore(createFullVillage())}>

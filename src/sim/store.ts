@@ -3,6 +3,7 @@ import balance from './balance.json';
 import { applyCommand, type Command } from './commands';
 import { nightStartOf, stepWork, WORK_DAY } from './orders';
 import { deserialize, serialize } from './save';
+import { completeGoal } from './goals';
 import { calendarOf, SEASONS, type Season } from './calendar';
 import type { NewGameOptions } from './newGame';
 import { createInitialState, RESOURCES, type GameState } from './state';
@@ -181,6 +182,11 @@ export class GameStore {
   grantRenown(amount: number): void {
     this.state.renown += amount; // no chronicle line: a dev gift is not village history
     this.changed();
+  }
+
+  /** Dev tool: completes an active goal (Renown, chronicle line and notice) without meeting it. */
+  completeGoal(id: string): void {
+    if (completeGoal(this.state, id)) this.changed();
   }
 
   /** Dev tool: lifts the fog over the whole map. */

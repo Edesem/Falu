@@ -1,0 +1,202 @@
+import balance from './balance.json';
+import templates from './goals.json';
+import { calendarOf, YEAR_DAYS, type Season } from './calendar';
+import { plotBuilt } from './building';
+import { exploredFraction } from './fog';
+import { BUILDING_SPECS, type BuildingKind } from './map';
+import { createRng } from './rng';
+import { grantRenown } from './renown';
+import { isUnlocked } from './unlocks';
+import { activeFamilies, type Goal, type GameState, type Resource } from './state';
+
+/** One entry of `goals.json`. Which of the optional fields apply depends on `kind`. */
+export interface GoalTemplate {
+  id: string;
+  kind: Goal['kind'];
+  text: string;
+  reward: number;
+  /** Seasons in which the goal may be offered; all of them when absent. */
+  seasons?: Season[];
+  /** When an unfinished goal lapses: at the end of the season it was offered in, or when winter begins. Never when absent. */
+  until?: 'seasonEnd' | 'winter';
+  /** Fewest active families before the goal is offered. */
+  minFamilies?: number;
+  /** A fixed target; stockpile goals use `base` and `perPerson` instead. */
+  target?: number;
+  resource?: Resource;
+  base?: number;
+  perPerson?: number;
+  building?: BuildingKind;
+  metric?: 'families' | 'skill' | 'plant' | 'explore';
+  job?: string;
+}
+
+export const GOAL_TEMPLATES = templates as GoalTemplate[];
+
+const SEASON_DAYS = balance.daysPerSeason;
+const WINTER_OFFSET = 3 * SEASON_DAYS;
+const template = (id: string): GoalTemplate => {
+  const t = GOAL_TEMPLATES.find((x) => x.id === id);
+  if (!t) throw new Error(`No goal template ${id}`);
+  return t;
+};
+
+export function newGoals(): GameState['goals'] {
+  return { active: [], completed: [], notices: [] };
+}
+
+const freePlots = (s: GameState) => s.plots.filter((p) => !plotBuilt(s, p)).length;
+const roundTo5 = (n: number) => Math.round(n / 5) * 5;
+
+/** The best skill (as a percentage) among villagers working the job. */
+const bestSkill = (s: GameState, job: string) => Math.round(Math.max(0, ...s.villagers.filter((v) => v.job === job).map((v) => (v.skills as Record<string, number>)[job] ?? 0)) * 100);
+
+/** What the goal asks for and how far the village has got. */
+export function goalProgress(s: GameState, g: Goal): { have: number; need: number } {
+  const t = template(g.id);
+  const need = g.target;
+  let have = 0;
+  switch (g.kind) {
+    case 'stockpile':
+      have = Math.floor(s.resources[t.resource!]);
+      break;
+    case 'build':
+      have = (s.built[t.building!] ?? 0) - g.baseline;
+      break;
+    case 'people':
+      have = t.metric === 'skill' ? bestSkill(s, t.job!) : activeFamilies(s).length - g.baseline;
+      break;
+    case 'festival':
+      have = s.festival.last && s.festival.last.day >= g.startDay ? s.festival.last.score : 0;
+      break;
+    case 'land':
+      have = t.metric === 'plant' ? s.nodes.filter((n) => n.plantedOn !== undefined && n.plantedOn >= g.startDay).length : Math.round(exploredFraction(s) * 100 - g.baseline);
+      break;
+  }
+  return { have: Math.max(0, Math.min(have, need)), need };
+}
+
+const isComplete = (s: GameState, g: Goal) => {
+  const p = goalProgress(s, g);
+  return p.have >= p.need;
+};
+
+function targetOf(s: GameState, t: GoalTemplate): number {
+  return t.kind === 'stockpile' ? roundTo5(t.base! + t.perPerson! * s.villagers.length) : t.target!;
+}
+
+/** The templates whose conditions hold now: right season, not already active or done, and something sensible to ask for. */
+export function eligibleTemplates(s: GameState): GoalTemplate[] {
+  const season = calendarOf(s.day).season;
+  return GOAL_TEMPLATES.filter((t) => {
+    if (s.goals.active.some((g) => g.id === t.id) || s.goals.completed.includes(t.id)) return false;
+    if (t.seasons && !t.seasons.includes(season)) return false;
+    if (t.minFamilies && activeFamilies(s).length < t.minFamilies) return false;
+    if (t.kind === 'festival' && activeFamilies(s).length < balance.festival.minFamilies) return false;
+    switch (t.kind) {
+      case 'stockpile':
+        return s.resources[t.resource!] < targetOf(s, t);
+      case 'build':
+        if (!isUnlocked(s, t.building!)) return false;
+        return BUILDING_SPECS[t.building!].rule !== 'plot' || freePlots(s) > 0;
+      case 'people':
+        if (t.metric === 'skill') return s.villagers.some((v) => v.job === t.job) && bestSkill(s, t.job!) < t.target!;
+        // A family needs a house to settle in: an empty one or a plot to build one on.
+        return freePlots(s) > 0 || s.buildings.some((b) => b.kind === 'house' && b.done && b.familyId === undefined);
+      case 'land':
+        return t.metric === 'explore' ? exploredFraction(s) * 100 + t.target! <= 100 : s.resources.wood >= balance.nodes.plant.cost.wood;
+      default:
+        return true;
+    }
+  });
+}
+
+/** The day an unfinished goal lapses, if it does. */
+function endsOn(s: GameState, until: GoalTemplate['until']): number | undefined {
+  if (until === 'seasonEnd') return (Math.floor(s.day / SEASON_DAYS) + 1) * SEASON_DAYS;
+  if (until === 'winter') return Math.floor(s.day / YEAR_DAYS) * YEAR_DAYS + WINTER_OFFSET;
+  return undefined;
+}
+
+function baselineOf(s: GameState, t: GoalTemplate): number {
+  if (t.kind === 'build') return s.built[t.building!] ?? 0;
+  if (t.metric === 'families') return activeFamilies(s).length;
+  if (t.metric === 'explore') return exploredFraction(s) * 100;
+  return 0;
+}
+
+function makeGoal(s: GameState, t: GoalTemplate): Goal {
+  const target = targetOf(s, t);
+  const until = endsOn(s, t.until);
+  return {
+    id: t.id,
+    kind: t.kind,
+    text: t.text.replace('{target}', String(target)),
+    target,
+    reward: t.reward,
+    startDay: s.day,
+    baseline: baselineOf(s, t),
+    ...(until !== undefined && until > s.day ? { endsOn: until } : {}),
+  };
+}
+
+/** Makes a goal from a template and makes it active (used by the picker, and by tests). */
+export function startGoal(s: GameState, id: string): Goal {
+  const g = makeGoal(s, template(id));
+  s.goals.active.push(g);
+  return g;
+}
+
+/** Chooses up to `count` goals from those eligible, at random from `rng`, preferring kinds that are not yet active. */
+export function pickGoals(s: GameState, rng: () => number, count: number): Goal[] {
+  const pool = eligibleTemplates(s);
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  const kinds = new Set(s.goals.active.map((g) => g.kind));
+  const chosen: GoalTemplate[] = [];
+  // First one of each kind not yet on the strip, then whatever is left.
+  for (const t of pool) {
+    if (chosen.length >= count) break;
+    if (!kinds.has(t.kind)) {
+      chosen.push(t);
+      kinds.add(t.kind);
+    }
+  }
+  for (const t of pool) if (chosen.length < count && !chosen.includes(t)) chosen.push(t);
+  return chosen.map((t) => makeGoal(s, t));
+}
+
+/** Tops the active goals up to `balance.goals.count`. The draw depends only on the seed, the day and what is done, so it is reproducible. */
+export function fillGoals(s: GameState): void {
+  const missing = balance.goals.count - s.goals.active.length;
+  if (missing <= 0) return;
+  const rng = createRng((s.rngSeed ^ Math.imul(s.day + 1, 0x9e3779b1) ^ Math.imul(s.goals.completed.length + 1, 0x85ebca6b)) >>> 0);
+  s.goals.active.push(...pickGoals(s, rng, missing));
+}
+
+function finish(s: GameState, g: Goal): void {
+  s.goals.active = s.goals.active.filter((x) => x !== g);
+  s.goals.completed.push(g.id);
+  grantRenown(s, g.reward, `goal reached: ${g.text}`);
+  s.goals.notices.push({ id: g.id, text: g.text, reward: g.reward });
+  if (s.goals.notices.length > balance.goals.maxNotices) s.goals.notices.shift();
+}
+
+/** Completes every active goal that has been met. Runs each day and after each successful command. */
+export function checkGoals(s: GameState): void {
+  for (const g of [...s.goals.active]) if (isComplete(s, g)) finish(s, g);
+}
+
+/** Completes an active goal whether or not it is met (dev tool). Returns false when no such goal is active. */
+export function completeGoal(s: GameState, id: string): boolean {
+  const g = s.goals.active.find((x) => x.id === id);
+  if (g) finish(s, g);
+  return !!g;
+}
+
+/** Drops goals whose time is up. There is no penalty: a lapsed goal is simply replaced. */
+export function expireGoals(s: GameState): void {
+  s.goals.active = s.goals.active.filter((g) => g.endsOn === undefined || s.day < g.endsOn);
+}

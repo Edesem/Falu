@@ -2,6 +2,7 @@ import { revealWalkedDay } from './sight';
 import balance from './balance.json';
 import { calendarOf, YEAR_DAYS } from './calendar';
 import { activePerks } from './cultures';
+import { checkGoals, expireGoals, fillGoals } from './goals';
 import { openMarket } from './market';
 import { storageCap } from './building';
 import { askToSettle, assignHouses } from './festival';
@@ -82,4 +83,8 @@ export function advanceDay(state: GameState, sightFrom = 0): void {
   if (calendarOf(state.day).dayOfSeason === balance.market.dayOfSeason && activeFamilies(state).length >= balance.market.minFamilies) {
     openMarket(state);
   }
+  // Goals are checked once a day, after the season has turned: a lapsed one is dropped and the strip is topped up.
+  checkGoals(state);
+  expireGoals(state);
+  fillGoals(state);
 }

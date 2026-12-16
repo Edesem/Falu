@@ -514,6 +514,10 @@
     "festival": 5,
     "legacyGrant": 0
   },
+  "goals": {
+    "count": 3,
+    "maxNotices": 10
+  },
   "newcomerWaitDays": 15,
   "pacing": {
     "maxMinutesBetweenRewards": 30,

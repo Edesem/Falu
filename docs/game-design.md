@@ -393,6 +393,14 @@ Short-term goals (2–3 at a time, see the "Fun 2" milestone) give the player so
 - **The player may swap one goal per season, free.** The new goal is drawn from the same pool (season and tier rules still apply) and pays the same kind of reward, so swapping gains nothing and costs nothing. It only removes a goal the player does not want. It cannot be used to cycle through goals looking for an easy one: the swap is used up for that season, and the replacement is never a goal the player just dismissed.
 - Rejected alternative: a Renown cost to reroll. It punishes players for a goal that does not suit their village, which is against "chill first".
 
+### How goals work in the sim
+
+- `src/sim/goals.json` holds the templates (id, kind, text, Renown reward, seasons offered, optional `until`); `goals.ts` picks, checks and expires them. `GameState.goals` is `{ active, completed, notices }`. `balance.goals.count` (3) is how many are active; the draw is seeded from the game seed, the day and the goals done, so it is reproducible.
+- Kinds: stockpile (target grows with population), build, people (a new family, a skilled worker), festival (score at the next harvest festival), land (plant trees, explore). A goal is only offered when it makes sense: right season, not already met, a free plot for a house, the building unlocked, a woodcutter for a woodcutter goal. No stockpile goal in winter.
+- Checked once a day at the end of `advanceDay` and after every successful command. Completing pays Renown, writes a chronicle line and queues a notice (`goals.notices`) for the UI to celebrate; the replacement is drawn the next day. An unfinished goal lapses with no penalty (`until`: end of its season, or when winter begins) and is replaced. A completed goal is not offered again.
+- **Tiers:** the game has no village tiers yet, so templates have no tier condition; a template may set `minFamilies` instead, and tier conditions join once tiers exist.
+- Dev tools: `GameStore.completeGoal(id)`, and a button in the dev menu.
+
 ### How Renown is shown
 
 - **A number in the top bar next to coins** (⭐ Renown), with a tooltip saying where it comes from and what it buys. A visible number makes Renown feel like a real reward when a goal completes.
