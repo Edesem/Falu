@@ -91,6 +91,8 @@ export function deserialize(json: string): GameState {
   if (data.version < 8) for (const n of state.nodes) if (n.kind === 'tree' && n.amount <= OLD_TREE_AMOUNT && !isSapling(state, n)) n.amount = Math.round((n.amount * balance.nodes.tree.amount) / OLD_TREE_AMOUNT);
   // Renown arrived without a save-version bump: an older save starts with the legacy grant.
   state.renown ??= balance.renown.legacyGrant;
+  // Festivals held were not counted before: a village that has held one has at least one. Read by the tier check of the migration below.
+  state.festival.held ??= state.festival.last ? 1 : 0;
   // The Know-how tree arrived without a save-version bump. A save from before it has an `unlocked` list of buildings: it becomes nodes, and the list is dropped.
   const hadTree = !!state.progression;
   state.progression ??= newProgression();
@@ -98,8 +100,6 @@ export function deserialize(json: string): GameState {
     migrateUnlocksToNodes(state, legacy.unlocked ?? (data.version < 5 ? V4_UNLOCKED : []));
     delete legacy.unlocked;
   }
-  // Festivals held were not counted before: a village that has held one has at least one.
-  state.festival.held ??= state.festival.last ? 1 : 0;
   // Version 7 added the winter spinning house record.
   state.fono ??= emptyFono();
   // Spinners now work in a spinning house. A village without one sends them back to idle, and says so.
