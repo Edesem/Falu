@@ -1,37 +1,40 @@
-import { calendarOf } from '../sim/calendar';
-import { festivalChoices, festivalProblems, festivalScore, festivalWarnings } from '../sim/festival';
+import { festivalById, festivalChoices, festivalProblems, festivalScore, festivalWarnings } from '../sim/festival';
 import { useGame } from './useGame';
 
 export function FestivalPanel() {
   const game = useGame();
   const { state } = game;
-  const { season, dayOfSeason } = calendarOf(state.day);
-  const problems = festivalProblems(state);
-  const score = festivalScore(state);
-  const warnings = festivalWarnings(state);
   const nextId = state.festival.next?.id;
+  const id = nextId ?? 'harvest';
+  const def = festivalById(id);
+  const problems = festivalProblems(state, id);
+  const score = festivalScore(state, id);
+  const warnings = festivalWarnings(state);
   const choices = nextId ? festivalChoices(nextId) : [];
   const made = (nextId && state.festival.prepared?.[nextId]) || [];
-  const daysLeft = season === 'summer' ? 31 - dayOfSeason : null;
+  const daysLeft = state.festival.next ? state.festival.next.day - state.day : null;
+  const title = def.names.default.charAt(0).toUpperCase() + def.names.default.slice(1);
   return (
     <section className="panel festival">
-      <h2>Harvest festival</h2>
+      <h2>{title}</h2>
       <p className="muted">
-        {daysLeft !== null ? `In ${daysLeft} days, at the end of summer.` : 'Held at the end of summer.'} 100+ brings a
-        new family, 180+ two.
+        {daysLeft !== null ? `In ${daysLeft} days.` : `Held in ${def.season}.`}
+        {id === 'harvest' && ' 100+ brings a new family, 180+ two.'}
       </p>
-      <label>
-        Feast food{' '}
-        <input
-          type="number"
-          aria-label="Feast food"
-          min={0}
-          step={10}
-          value={state.festival.feast}
-          onChange={(e) => game.dispatch({ type: 'setFeast', amount: Number(e.target.value) })}
-          style={{ width: 70 }}
-        />
-      </label>
+      {def.requirements.includes('feast') && (
+        <label>
+          Feast food{' '}
+          <input
+            type="number"
+            aria-label="Feast food"
+            min={0}
+            step={10}
+            value={state.festival.feast}
+            onChange={(e) => game.dispatch({ type: 'setFeast', amount: Number(e.target.value) })}
+            style={{ width: 70 }}
+          />
+        </label>
+      )}
       <p>
         Expected score <b data-testid="festival-score">{score.total}</b>{' '}
         <small className="muted">

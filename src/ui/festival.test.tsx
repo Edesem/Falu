@@ -5,10 +5,14 @@ import { createFullVillage } from '../sim/state';
 import { GameStore } from '../sim/store';
 import { advanceDay } from '../sim/tick';
 import { GameProvider } from './useGame';
+import { FESTIVALS, setFestivalCalendar } from '../sim/festival';
 import { FestivalPanel } from './FestivalPanel';
 import { FestivalResult } from './FestivalResult';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  setFestivalCalendar(FESTIVALS);
+});
 
 function renderWith(ui: React.ReactNode, store = new GameStore(createFullVillage())) {
   render(<GameProvider store={store}>{ui}</GameProvider>);
@@ -50,6 +54,21 @@ describe('FestivalPanel choices follow the next festival', () => {
     store.state.resources.wood = 10;
     renderWith(<FestivalPanel />, store);
     expect((screen.getByRole('button', { name: /A longer table and garlands: 40 wood/ }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+describe('FestivalPanel for another festival', () => {
+  it('shows the next festival\'s own needs, heading and days left', () => {
+    setFestivalCalendar([
+      ...FESTIVALS,
+      { id: 'carol', season: 'winter', day: 3, minFamilies: 1, requirements: [], score: {}, newcomers: [0, 0, 0, 0], names: { default: 'carolling' }, checked: false },
+    ]);
+    const store = new GameStore(createFullVillage());
+    store.state.festival.next = { id: 'carol', day: store.state.day + 12 };
+    renderWith(<FestivalPanel />, store);
+    expect(screen.getByRole('heading', { name: /carolling/i })).toBeTruthy();
+    expect(screen.getByText(/In 12 days/)).toBeTruthy();
+    expect(screen.queryByText('Set food aside for the feast')).toBeNull();
   });
 });
 
