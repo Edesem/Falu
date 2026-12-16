@@ -129,6 +129,7 @@ export function validateProgression(d: ProgressionData, buildingKinds: readonly 
     if (!n.later && !n.deed.gathered && !n.deed.built) out.push(`node ${n.id}: needs a deed (or later: true)`);
     if (n.renownCost < 0) out.push(`node ${n.id}: negative Renown cost`);
   }
+  if (!(d.tierCloseFraction >= 0 && d.tierCloseFraction <= 1)) out.push('tierCloseFraction must be between 0 and 1');
   for (const t of d.tiers) {
     for (const kind of Object.keys(t.requirements.buildings ?? {})) if (!buildingKinds.includes(kind)) out.push(`tier ${t.id}: unknown building ${kind}`);
   }
@@ -225,10 +226,12 @@ export function tierProgress(state: GameState): TierProgress {
 export function tierGoal(state: GameState): { text: string; have: number; need: number } | null {
   const p = tierProgress(state);
   if (!p.next || p.met) return null;
-  const have = p.requirements.reduce((a, r) => a + r.have, 0);
-  const need = p.requirements.reduce((a, r) => a + r.need, 0);
-  if (need === 0 || have / need < DATA.tierCloseFraction) return null;
-  return { text: `Grow into a ${p.next.name.en.toLowerCase()}`, have, need };
+  if (p.requirements.length === 0) return null;
+  // Each requirement counts the same, whatever its size (10 houses must not drown out one festival).
+  const share = p.requirements.reduce((a, r) => a + r.have / r.need, 0) / p.requirements.length;
+  if (share < DATA.tierCloseFraction) return null;
+  const need = 100;
+  return { text: `Grow into a ${p.next.name.en.toLowerCase()}`, have: Math.floor(share * need), need };
 }
 
 /** A new game starts at the homestead with nothing learned. */

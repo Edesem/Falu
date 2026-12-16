@@ -121,11 +121,16 @@ export function BuildMenu() {
     ) : null;
   };
   /** Sends the player to the node that opens this: "Learn X in Know-how". */
-  const knowHowLink = (what: Unlockable) => (
+  const knowHowLink = (what: Unlockable) => {
+    // A node in a tier not yet reached is hidden in the panel: do not send the player to look for it.
+    const node = nodeGranting(what);
+    if (!node || node.tier > state.progression.tier) return null;
+    return (
     <button className="small kh-link" onClick={() => openPanel('knowhow')}>
       Learn {UNLOCK_NAMES[what]} in Know-how
     </button>
-  );
+    );
+  };
   const pathLocked = !isUnlocked(state, 'street');
   const active = (k: string) =>
     tool?.type === 'building' ? tool.kind === k : tool?.type === k;

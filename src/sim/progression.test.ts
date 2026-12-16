@@ -258,6 +258,24 @@ describe('tierRequirements and tierGoal', () => {
     expect(goal!.need).toBeGreaterThan(0);
   });
 
+  it('weighs each requirement equally, whatever its size', () => {
+    const s = fresh();
+    s.families = s.families.slice(0, 1);
+    s.buildings = s.buildings.filter((b) => b.kind !== 'house' && b.kind !== 'green');
+    // Village needs 2 families, 3 houses and a green: 1/2 families, 3/3 houses, 0 green is 1.5 of 3 = 0.5 < 0.6 ...
+    for (let i = 0; i < 3; i++) s.buildings.push({ id: 900 + i, kind: 'house', done: true } as never);
+    expect(tierGoal(s)).toBeNull();
+    // ... and a green makes 2.5 of 3.
+    s.buildings.push({ id: 990, kind: 'green', done: true } as never);
+    expect(tierGoal(s)).not.toBeNull();
+  });
+
+  it('rejects a bad tierCloseFraction', () => {
+    const d = clone();
+    d.tierCloseFraction = 1.5;
+    expect(validateProgression(d, BUILDING_KINDS).join()).toMatch(/tierCloseFraction/);
+  });
+
   it('has no goal at the top tier or once the requirements are all met', () => {
     const s = fresh();
     s.progression.tier = TIERS.length - 1;

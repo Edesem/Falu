@@ -34,8 +34,8 @@ export function UnlockCelebration() {
     if (was.gameId !== game.gameId) return;
     const fresh = available.filter((id) => !was.ids.has(id));
     if (fresh.length === 0) return;
-    const names = fresh.map((id) => NODES.find((n) => n.id === id)!.name).join(' and ');
-    setMessage((m) => join(m, `You can now learn ${names} in Know-how.`));
+    const names = fresh.map((id) => NODES.find((n) => n.id === id)!.name);
+    setMessage((m) => join(m, names.length > 2 ? `${names.length} new nodes in Know-how are ready to learn.` : `You can now learn ${names.join(' and ')} in Know-how.`));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [game.gameId, availableKey]);
 
