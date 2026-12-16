@@ -1,4 +1,4 @@
-import { goalProgress } from '../sim/goals';
+import { AMBITION_TEMPLATES, ambitionProgress, goalProgress } from '../sim/goals';
 import type { Goal } from '../sim/state';
 import { goalFocus } from './goalFocus';
 import { useUi } from './uiState';
@@ -12,10 +12,12 @@ export function GoalsStrip() {
   const { goalsOpen, setGoalsOpen, focusOn } = useUi();
   const s = game.state;
   const goals = s.goals.active;
-  if (goals.length === 0) return null;
+  const pinned = AMBITION_TEMPLATES.find((a) => a.id === s.goals.ambitions.pinned);
+  const count = goals.length + (pinned ? 1 : 0);
+  if (count === 0) return null;
   const toggle = (
     <button className="small goals-toggle" aria-expanded={goalsOpen} aria-label={goalsOpen ? 'Collapse goals' : 'Expand goals'} onClick={() => setGoalsOpen(!goalsOpen)}>
-      {goalsOpen ? '–' : `🎯 ${goals.length}`}
+      {goalsOpen ? '–' : `🎯 ${count}`}
     </button>
   );
   return (
@@ -56,6 +58,25 @@ export function GoalsStrip() {
               </li>
             );
           })}
+          {pinned &&
+            (() => {
+              const { have, need } = ambitionProgress(s, pinned.id);
+              const pct = need > 0 ? Math.round((Math.floor(have) / need) * 100) : 0;
+              return (
+                <li key={pinned.id} data-testid={`goal-ambition-${pinned.id}`}>
+                  <div className="goal ambition">
+                    <span aria-hidden>📌</span>
+                    <span className="goal-text">{pinned.text}</span>
+                    <span className="goal-count">
+                      {pct}% · +{pinned.reward} ⭐
+                    </span>
+                    <span className="goal-bar" role="progressbar" aria-label={pinned.text} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+                      <span style={{ width: `${pct}%` }} />
+                    </span>
+                  </div>
+                </li>
+              );
+            })()}
         </ul>
       )}
     </aside>

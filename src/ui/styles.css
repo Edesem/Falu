@@ -321,3 +321,8 @@ button.small { font-size: 11px; padding: 0 5px; }
 @media (max-width: 640px) {
   .goals-strip { width: 170px; left: 8px; bottom: auto; top: 50%; transform: translateY(-50%); max-height: 32%; font-size: 12px; }
 }
+.ambitions { list-style: none; padding: 0; margin: 4px 0; display: flex; flex-direction: column; gap: 6px; }
+.ambitions li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ambitions.done li { opacity: 0.75; }
+.goals-strip .goal.ambition { border-color: #d8c6a4; }
+.celebration.big { font-size: 1.15em; padding: 14px 22px; border: 2px solid #d4a017; box-shadow: 0 0 24px rgba(212, 160, 23, 0.6); }

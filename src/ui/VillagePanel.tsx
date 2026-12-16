@@ -1,4 +1,5 @@
 import { activePerks, canClaim, cultureMix, CULTURES } from '../sim/cultures';
+import { AMBITION_TEMPLATES, ambitionProgress, availableAmbitions } from '../sim/goals';
 import { CULTURE_COLORS, CULTURE_LABELS } from './labels';
 import { useGame } from './useGame';
 import { useUi } from './uiState';
@@ -54,6 +55,44 @@ export function VillagePanel() {
           </ul>
         </>
       )}
+      <Ambitions />
     </section>
+  );
+}
+
+/** Long optional goals: progress for each, a pin to show one in the goals strip, and the ones already achieved. */
+function Ambitions() {
+  const game = useGame();
+  const { notify } = useUi();
+  const s = game.state;
+  const { pinned, completed } = s.goals.ambitions;
+  const open = availableAmbitions(s);
+  const done = AMBITION_TEMPLATES.filter((a) => completed.includes(a.id));
+  return (
+    <>
+      <h3>Ambitions</h3>
+      <p className="muted">Long goals, all optional. Pin one to keep it on the goals strip.</p>
+      <ul className="ambitions" data-testid="ambitions">
+        {open.map((a) => {
+          const { have, need } = ambitionProgress(s, a.id);
+          const label = a.metric === 'selfSufficient' ? `${Math.floor(have / (need / a.target))} / ${a.target} years` : `${have} / ${need}`;
+          return (
+            <li key={a.id} data-testid={`ambition-${a.id}`}>
+              <span>{a.text}</span> <span className="muted">{label} · +{a.reward} ⭐</span>
+              <button className="small" aria-pressed={pinned === a.id} aria-label={`${pinned === a.id ? 'Unpin' : 'Pin'} ${a.text}`} onClick={() => notify(game.dispatch({ type: 'pinAmbition', id: pinned === a.id ? null : a.id }))}>
+                {pinned === a.id ? '📌 Pinned' : 'Pin'}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {done.length > 0 && (
+        <ul className="ambitions done" data-testid="ambitions-done" aria-label="Achieved ambitions">
+          {done.map((a) => (
+            <li key={a.id}>✓ {a.text}</li>
+          ))}
+        </ul>
+      )}
+    </>
   );
 }
