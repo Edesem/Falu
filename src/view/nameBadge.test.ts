@@ -15,4 +15,10 @@ describe('badgeText', () => {
     expect(badgeText(s, null)).toBeNull();
     expect(badgeText(s, { villagerId: 99999 })).toBeNull();
   });
+  it('shows nothing for a villager who is not drawn (fog, indoors)', () => {
+    const s = createInitialState(1);
+    const v = s.villagers[0];
+    expect(badgeText(s, { villagerId: v.id }, () => false)).toBeNull();
+    expect(badgeText(s, { villagerId: v.id }, () => true)).toBe(fullName(s, v));
+  });
 });

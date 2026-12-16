@@ -846,7 +846,7 @@ export function VillageView() {
     nameTag.hidden = true;
     mount.appendChild(nameTag);
     function showBadge(e: PointerEvent) {
-      const text = e.buttons === 0 && e.pointerType !== 'touch' ? badgeText(store.state, pickAt(e)) : null;
+      const text = e.buttons === 0 && e.pointerType !== 'touch' ? badgeText(store.state, pickAt(e), (id) => villagerMeshes.get(id)?.visible === true) : null;
       nameTag.hidden = text === null;
       if (text === null) return;
       const r = mount.getBoundingClientRect();
