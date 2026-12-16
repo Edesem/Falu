@@ -234,6 +234,7 @@ export function births(state: GameState, rand: Rand = () => nextRandom(state)): 
       sex,
       lineage: grandparentLines(state, fam.id, mother),
       motherId: mother.id,
+      generation: Math.max(mother.generation ?? 1, find(state, mother.spouseId)?.generation ?? 1) + 1,
     };
     state.villagers.push(baby);
     addLog(state, `${fullName(state, baby)} was born to ${fullName(state, mother)}.`, true);

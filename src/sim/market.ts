@@ -141,5 +141,6 @@ export function trade(state: GameState, i: number, good: Good, amount: number): 
     const sold = (state.market.neighbours[i].sold ??= {});
     sold[good] = (sold[good] ?? 0) + qty;
   }
+  state.goals.ambitions.traded = true;
   return null;
 }

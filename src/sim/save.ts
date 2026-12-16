@@ -4,7 +4,7 @@ import { effectiveBuildingCost } from './cultures';
 import { addOutcrops, generateNodes, isSapling } from './nodes';
 import { legacyForest, migrateLegacyMap } from './legacy';
 import { emptyExplored, revealVillage } from './fog';
-import { dropUnknown as dropUnknownGoals, fillGoals, newGoals } from './goals';
+import { dropUnknown as dropUnknownGoals, fillGoals, newAmbitions, newGoals } from './goals';
 import { RULES, unlockPresent } from './unlocks';
 import { activeFamilies, addLog, emptyFono, marryFoundingCouple, villageLocation, type GameState } from './state';
 
@@ -108,6 +108,11 @@ export function deserialize(json: string): GameState {
   if (!state.goals) {
     state.goals = newGoals();
     fillGoals(state);
+  }
+  if (!state.goals.ambitions) {
+    state.goals.ambitions = newAmbitions();
+    // Old saves did not remember past trades, and a reopened market forgets them. A village that has held a market is assumed to have traded.
+    state.goals.ambitions.traded = !!state.market;
   }
   dropUnknownGoals(state);
   return state;

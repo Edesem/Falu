@@ -1,5 +1,5 @@
 import { cancelSite, markPlot, placeBuilding, removePlot } from './building';
-import { checkGoals } from './goals';
+import { checkGoals, pinAmbition } from './goals';
 import { claimIdentity } from './cultures';
 import { dayFractionOf, endTask, orderVillager, type OrderTarget } from './orders';
 import { villagerPosition } from './positions';
@@ -37,7 +37,8 @@ export type Command =
   | { type: 'claimIdentity'; culture: Culture }
   | { type: 'trade'; neighbour: number; resource: Good; amount: number }
   | { type: 'closeMarket' }
-  | { type: 'dismissGoalNotices' };
+  | { type: 'dismissGoalNotices' }
+  | { type: 'pinAmbition'; id: string | null };
 
 const GROUP_ORDER = { adult: 0, elder: 1, child: 2 } as const;
 
@@ -135,6 +136,8 @@ function runCommand(state: GameState, cmd: Command): string | null {
     case 'dismissGoalNotices':
       state.goals.notices = [];
       return null;
+    case 'pinAmbition':
+      return pinAmbition(state, cmd.id);
   }
 }
 

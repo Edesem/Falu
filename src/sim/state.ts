@@ -166,6 +166,8 @@ export interface Villager {
   bornInto?: number;
   /** Birth families of this villager and their mother, so close kin never court. */
   lineage?: number[];
+  /** 1 for the founders; a child is one more than its parents' latest. Missing means 1. */
+  generation?: number;
   /** A mother stays with her young children. */
   motherId?: number;
 }
@@ -235,6 +237,8 @@ export interface GoalNotice {
   id: string;
   text: string;
   reward: number;
+  /** An ambition: celebrated bigger. */
+  big?: boolean;
 }
 
 export interface GoalsState {
@@ -243,6 +247,8 @@ export interface GoalsState {
   completed: string[];
   /** Completed goals the screen has not yet celebrated. */
   notices: GoalNotice[];
+  /** Long optional goals: the one pinned to the strip, the ones achieved, and whether the village has ever traded. */
+  ambitions: { pinned?: string; completed: string[]; traded: boolean };
 }
 
 export interface FonoState {
