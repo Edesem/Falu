@@ -6,7 +6,7 @@ import { sexOf } from './names';
 import { generateNodes, type GameNode, type NodeKind } from './nodes';
 import { REGIONS, mapDimensionsFor, regionIndexFor, terrainStyleFor, type NewGameOptions } from './newGame';
 import { generateMap, type Building, type BuildingKind, type GameMap, type Plot } from './map';
-import { unlockPresent, type Unlockable } from './unlocks';
+import { settleTier, takePresent } from './progression';
 import { emptyExplored, revealVillage } from './fog';
 import { fillGoals, newGoals } from './goals';
 import { planVillage, type VillagePlan } from './villagePlan';
@@ -196,8 +196,6 @@ export interface GameState {
   gathered: Partial<Record<Resource, number>>;
   /** How many of each building the villagers have finished building (the starting village does not count). */
   built: Partial<Record<BuildingKind, number>>;
-  /** Buildings the village has learned to make; see `unlocks` in balance.json. */
-  unlocked: Unlockable[];
   nextId: number;
   rngSeed: number;
   log: LogEntry[];
@@ -347,7 +345,6 @@ function generateInitialState(seed: number, villageName: string, kind: 'bare' | 
     nodes: [],
     gathered: {},
     built: {},
-    unlocked: [],
     nextId: 1,
     rngSeed: seed,
     log: [],
@@ -394,7 +391,8 @@ function generateInitialState(seed: number, villageName: string, kind: 'bare' | 
   state.nodes = generateNodes(state.map, seed, home && [home.x, home.y], [...state.plots, ...state.buildings]);
   state.explored.fill(0);
   revealVillage(state);
-  unlockPresent(state);
+  takePresent(state);
+  settleTier(state);
   state.seasonStartPeople = state.villagers.length;
   fillGoals(state);
   return state;

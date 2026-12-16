@@ -1,8 +1,32 @@
 import data from './progression.json';
 import { activeFamilies, addLog, type GameState } from './state';
 import { grantRenown } from './renown';
-import { ruleProgress, type Progress, type UnlockRule } from './unlocks';
 import type { BuildingKind } from './map';
+import type { Resource } from './state';
+
+/** What can be locked: a building, or drawing paths. */
+export type Unlockable = BuildingKind | 'street';
+
+/** What each unlockable is called in the village's own words. */
+export const UNLOCK_NAMES: Record<Unlockable, string> = {
+  house: 'house',
+  field: 'field',
+  woodcutterHut: 'woodcutter’s hut',
+  reedBed: 'reed bed',
+  clayPit: 'clay pit',
+  storehouse: 'storehouse',
+  green: 'village green',
+  quarry: 'stone quarry',
+  gatherersHut: 'gatherer’s hut',
+  spinningHouse: 'spinning house',
+  street: 'paths',
+};
+
+export interface Progress {
+  text: string;
+  have: number;
+  need: number;
+}
 
 /** What a node can give the village. */
 export type Grant =
@@ -12,7 +36,12 @@ export type Grant =
   | { kind: 'rule'; modifier: string; value: number };
 
 /** The hand work that makes a node available: the same counters behind the old unlocks. */
-export type Deed = Pick<UnlockRule, 'gathered' | 'built'>;
+export interface Deed {
+  /** Lifetime amounts gathered by hand. */
+  gathered?: Partial<Record<Resource, number>>;
+  /** Buildings finished since the game began. */
+  built?: Partial<Record<BuildingKind, number>>;
+}
 
 export interface ProgressionNode {
   id: string;
@@ -100,6 +129,25 @@ export function validateProgression(d: ProgressionData, buildingKinds: readonly 
   }
   for (const t of d.tiers) {
     for (const kind of Object.keys(t.requirements.buildings ?? {})) if (!buildingKinds.includes(kind)) out.push(`tier ${t.id}: unknown building ${kind}`);
+  }
+  return out;
+}
+
+const GATHER_VERB: Partial<Record<Resource, (n: number) => string>> = {
+  wood: (n) => `Chop ${n} wood`,
+  stone: (n) => `Gather ${n} stone`,
+  food: (n) => `Pick ${n} berries`,
+};
+
+/** What a deed asks for and how far the village has got, one entry per requirement. */
+export function ruleProgress(state: GameState, rule: Deed): Progress[] {
+  const out: Progress[] = [];
+  for (const [r, need] of Object.entries(rule.gathered ?? {}) as [Resource, number][]) {
+    out.push({ text: (GATHER_VERB[r] ?? ((n: number) => `Gather ${n} ${r}`))(need), have: Math.floor(state.gathered[r] ?? 0), need });
+  }
+  for (const [kind, need] of Object.entries(rule.built ?? {}) as [BuildingKind, number][]) {
+    const what = kind === 'house' ? (need === 1 ? 'a new house' : `${need} new houses`) : `${need} ${UNLOCK_NAMES[kind]}`;
+    out.push({ text: `Build ${what}`, have: Math.min(need, state.built[kind] ?? 0), need });
   }
   return out;
 }
@@ -194,10 +242,7 @@ export function learnNode(state: GameState, id: string): string | null {
   if (state.renown < node.renownCost) return `Needs ${node.renownCost} Renown`;
   state.renown -= node.renownCost;
   state.progression.taken.push(id);
-  // Building grants unlock now; job and housePart grants have no consumers yet, and rule grants are read through `ruleModifier`.
-  for (const g of node.grants) {
-    if (g.kind === 'building' && !state.unlocked.includes(g.building)) state.unlocked.push(g.building);
-  }
+  // Building grants are read from the taken nodes (`isUnlocked`); job and housePart grants have no consumers yet, and rule grants are read through `ruleModifier`.
   addLog(state, `The village learned: ${node.name}.`, true);
   return null;
 }
@@ -210,4 +255,37 @@ export function checkTier(state: GameState): void {
     addLog(state, `Falu grew from ${p.current.name.en} (${p.current.name.hu}) to ${p.next.name.en} (${p.next.name.hu}).`, true);
     grantRenown(state, p.next.reward, `reaching ${p.next.name.en} status`);
   }
+}
+
+/** The node that opens this building (or paths), if any: a building no node grants is open from the start. */
+export function nodeGranting(what: Unlockable): ProgressionNode | undefined {
+  return NODES.find((n) => !n.later && n.grants.some((g) => g.kind === 'building' && g.building === what));
+}
+
+/** Whether the village may build this: anything without a node is open from the start. */
+export function isUnlocked(state: Pick<GameState, 'progression'>, what: Unlockable): boolean {
+  const node = nodeGranting(what);
+  return !node || state.progression.taken.includes(node.id);
+}
+
+/** What the taken nodes let the village build, in the order learned. */
+export function unlockedList(state: Pick<GameState, 'progression'>): Unlockable[] {
+  const out: Unlockable[] = [];
+  for (const id of state.progression.taken) {
+    for (const g of NODES.find((n) => n.id === id)?.grants ?? []) if (g.kind === 'building' && !out.includes(g.building)) out.push(g.building);
+  }
+  return out;
+}
+
+/** Takes the node of every kind of building that already stands, free: a village keeps what it has. */
+export function takePresent(state: GameState): void {
+  for (const b of state.buildings) {
+    const node = nodeGranting(b.kind);
+    if (node && !state.progression.taken.includes(node.id)) state.progression.taken.push(node.id);
+  }
+}
+
+/** Raises the tier to whatever the village's numbers meet: no chronicle entry, no Renown (used for new and old villages that already are what they are). */
+export function settleTier(state: GameState): void {
+  for (let p = tierProgress(state); p.next && p.met; p = tierProgress(state)) state.progression.tier++;
 }

@@ -11,7 +11,8 @@ import { applyCommand } from '../commands';
 import { BUILDING_SPECS, type BuildingKind } from '../map';
 import { activeFamilies, createInitialState, type GameState, type WorkJob } from '../state';
 import { advanceDay } from '../tick';
-import { UNLOCK_NAMES } from '../unlocks';
+import { UNLOCK_NAMES, isUnlocked, unlockedList } from '../unlocks';
+import { NODES, nodeState } from '../progression';
 import { winterWoodNeed } from '../winter';
 import { findPose } from './testPose';
 
@@ -114,7 +115,7 @@ function place(s: GameState, kind: BuildingKind): void {
 
 /** Draws a new stretch of street from the end of the last one, trying a few headings until one is accepted. */
 function extendStreet(s: GameState): void {
-  if (!s.unlocked.includes('street')) return;
+  if (!isUnlocked(s, 'street')) return;
   const path = s.map.paths[s.map.paths.length - 1];
   const pts = pathSamples(path);
   for (const ends of [pts.slice().reverse(), pts]) {
@@ -235,13 +236,23 @@ const berryTime = (s: GameState) => ['summer', 'autumn'].includes(calendarOf(s.d
 
 const storageRoom = (s: GameState) => storageCap(s) - 20;
 
+/** What the player learns first when Renown is short: paths, then the clay for houses, the green for festivals, and the rest. */
+const LEARN_ORDER = ['streets', 'clayPit', 'green', 'woodcutterHut', 'storehouse', 'reedBed', 'quarry', 'gatherersHut', 'spinningHouse'];
+
+/** Takes the nodes whose deed is done, in that order, while the Renown lasts (the Know-how panel's Learn button). */
+function learnWhatIsReady(s: GameState): void {
+  const rank = (id: string) => (LEARN_ORDER.includes(id) ? LEARN_ORDER.indexOf(id) : LEARN_ORDER.length);
+  const ready = NODES.filter((n) => nodeState(s, n.id) === 'available').sort((a, b) => rank(a.id) - rank(b.id));
+  for (const n of ready) if (s.renown >= n.renownCost) applyCommand(s, { type: 'learnNode', id: n.id });
+}
+
 /** Plays `years` years from the bare start of `seed` and returns the rewards in the order they came. */
 export function playOpening(seed: number, years: number): Opening {
   const s = createInitialState(seed);
   const timeline: TimelineEvent[] = [];
   const log = (kind: RewardKind, event: string) => timeline.push({ day: s.day, kind, event });
   const seen = {
-    unlocked: s.unlocked.length,
+    unlocked: unlockedList(s).length,
     done: s.buildings.filter((b) => b.done).length,
     families: activeFamilies(s).length,
     festival: s.festival.last?.day,
@@ -255,9 +266,10 @@ export function playOpening(seed: number, years: number): Opening {
   while (s.day < end) {
     playDay(s);
     advanceDay(s);
+    learnWhatIsReady(s);
     if (s.families.some((f) => f.cold)) coldDays++;
-    for (const name of s.unlocked.slice(seen.unlocked)) log('unlock', `Learned to build: ${UNLOCK_NAMES[name as keyof typeof UNLOCK_NAMES] ?? name}`);
-    seen.unlocked = s.unlocked.length;
+    for (const name of unlockedList(s).slice(seen.unlocked)) log('unlock', `Learned to build: ${UNLOCK_NAMES[name as keyof typeof UNLOCK_NAMES] ?? name}`);
+    seen.unlocked = unlockedList(s).length;
     const done = s.buildings.filter((b) => b.done);
     if (done.length > seen.done) log('built', `Finished ${done[done.length - 1].kind}`);
     seen.done = done.length;

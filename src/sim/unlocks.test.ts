@@ -10,7 +10,8 @@ import { type GameState, type Villager } from './state';
 /** These tests place things anywhere on the map, so the fog is lifted. */
 import { createOpenFullVillage as createFullVillage, createOpenInitialState as createInitialState } from './testing/openMap';
 import { advanceDay, dailyDelta } from './tick';
-import { checkUnlocks, isUnlocked, ruleProgress, RULES } from './unlocks';
+import { isUnlocked, lockAll, unlockBuilding } from './unlocks';
+import { deedProgress, learnNode, nodeById, nodeGranting } from './progression';
 import balance from './balance.json';
 import type { GameNode } from './nodes';
 
@@ -19,7 +20,7 @@ const D = balance.daysPerSeason;
 /** A fresh village where nothing has been unlocked yet. */
 function fresh(): GameState {
   const s = createInitialState(1);
-  s.unlocked = [];
+  lockAll(s);
   s.gathered = {};
   s.built = {};
   return s;
@@ -29,14 +30,20 @@ function adult(s: GameState): Villager {
   return s.villagers.find((v) => v.age >= 20)!;
 }
 
-describe('unlock rules', () => {
+/** Takes the node for a building as the Learn button would, with the Renown to pay for it. */
+function learn(s: GameState, what: Parameters<typeof nodeGranting>[0]) {
+  s.renown += 10;
+  return learnNode(s, nodeGranting(what)!.id);
+}
+
+describe('unlock deeds', () => {
   it('are data: wood to chop, stone to gather, berries to pick, a house to build', () => {
-    const by = Object.fromEntries(RULES.map((r) => [r.building, r]));
-    expect(by.woodcutterHut.gathered).toEqual({ wood: 50 });
-    expect(by.quarry.gathered).toEqual({ stone: 30 });
-    expect(by.gatherersHut.gathered).toEqual({ food: 40 });
-    expect(by.street.built).toEqual({ house: 1 });
-    expect(by.storehouse.built).toEqual({ house: 1 });
+    const deed = (id: string) => nodeById(id).deed;
+    expect(deed('woodcutterHut').gathered).toEqual({ wood: 50 });
+    expect(deed('quarry').gathered).toEqual({ stone: 30 });
+    expect(deed('gatherersHut').gathered).toEqual({ food: 40 });
+    expect(deed('streets').built).toEqual({ house: 1 });
+    expect(deed('storehouse').built).toEqual({ house: 1 });
   });
 
   it('start with every building but the house locked in a bare start, and the hut unlocked in the old village', () => {
@@ -46,13 +53,13 @@ describe('unlock rules', () => {
     expect(isUnlocked(createFullVillage(1), 'woodcutterHut')).toBe(true);
   });
 
-  it('unlock the woodcutter hut after 50 wood is chopped by hand', () => {
+  it('unlock the woodcutter hut after 50 wood is chopped by hand and the node is learned', () => {
     const s = fresh();
     s.gathered.wood = 49;
-    checkUnlocks(s);
+    expect(learn(s, 'woodcutterHut')).toMatch(/50 wood first/i);
     expect(isUnlocked(s, 'woodcutterHut')).toBe(false);
     s.gathered.wood = 50;
-    expect(checkUnlocks(s)).toEqual(['woodcutterHut']);
+    expect(learn(s, 'woodcutterHut')).toBeNull();
     expect(isUnlocked(s, 'woodcutterHut')).toBe(true);
   });
 
@@ -60,15 +67,16 @@ describe('unlock rules', () => {
     const s = fresh();
     s.gathered.stone = 30;
     s.gathered.food = 39;
-    checkUnlocks(s);
+    expect(learn(s, 'quarry')).toBeNull();
     expect(isUnlocked(s, 'quarry')).toBe(true);
+    expect(learn(s, 'gatherersHut')).not.toBeNull();
     expect(isUnlocked(s, 'gatherersHut')).toBe(false);
     s.gathered.food = 40;
-    checkUnlocks(s);
+    expect(learn(s, 'gatherersHut')).toBeNull();
     expect(isUnlocked(s, 'gatherersHut')).toBe(true);
   });
 
-  it('unlock paths and the storehouse when the first new house is finished', () => {
+  it('make paths and the storehouse learnable when the first new house is finished', () => {
     const s = fresh();
     const site = s.buildings.find((b) => b.kind === 'house')!;
     site.done = false;
@@ -78,6 +86,9 @@ describe('unlock rules', () => {
     advanceDay(s);
     expect(site.done).toBe(true);
     expect(s.built.house).toBe(1);
+    expect(isUnlocked(s, 'street')).toBe(false);
+    expect(learn(s, 'street')).toBeNull();
+    expect(learn(s, 'storehouse')).toBeNull();
     expect(isUnlocked(s, 'street')).toBe(true);
     expect(isUnlocked(s, 'storehouse')).toBe(true);
   });
@@ -100,8 +111,8 @@ describe('unlock rules', () => {
   it('log a chronicle entry when something unlocks, once', () => {
     const s = fresh();
     s.gathered.stone = 30;
-    checkUnlocks(s);
-    checkUnlocks(s);
+    learn(s, 'quarry');
+    learn(s, 'quarry');
     const entries = s.log.filter((l) => l.chronicle && /quarry/i.test(l.text));
     expect(entries).toHaveLength(1);
   });
@@ -109,11 +120,9 @@ describe('unlock rules', () => {
   it('report progress towards a rule as text with counts', () => {
     const s = fresh();
     s.gathered.wood = 32.4;
-    const rule = RULES.find((r) => r.building === 'woodcutterHut')!;
-    expect(ruleProgress(s, rule)).toEqual([{ text: 'Chop 50 wood', have: 32, need: 50 }]);
-    const berries = RULES.find((r) => r.building === 'gatherersHut')!;
-    expect(ruleProgress(s, berries)[0].text).toBe('Pick 40 berries');
-    expect(ruleProgress(s, RULES.find((r) => r.building === 'street')!)[0].text).toBe('Build a new house');
+    expect(deedProgress(s, 'woodcutterHut')).toEqual([{ text: 'Chop 50 wood', have: 32, need: 50 }]);
+    expect(deedProgress(s, 'gatherersHut')[0].text).toBe('Pick 40 berries');
+    expect(deedProgress(s, 'streets')[0].text).toBe('Build a new house');
   });
 });
 
@@ -132,7 +141,7 @@ describe('locked buildings', () => {
     const s = fresh();
     s.resources.wood = 500;
     s.gathered.food = 40;
-    checkUnlocks(s);
+    learn(s, 'gatherersHut');
     const spot = poseFor(s, 'gatherersHut');
     expect(placeBuilding(s, 'gatherersHut', spot.x, spot.y, spot.rot)).toBeNull();
   });
@@ -153,7 +162,7 @@ describe('huts work the nodes around them', () => {
     return { s, node, worker, b };
   }
   function addHut(s: GameState, hut: 'woodcutterHut' | 'quarry' | 'gatherersHut') {
-    s.unlocked.push(hut);
+    unlockBuilding(s, hut);
     s.buildings.push({ id: 800, kind: hut, x: 10.5, y: 14.5, rot: 0, w: 1, h: 1, progress: 10, required: 10, done: true });
     return s.buildings[s.buildings.length - 1];
   }
@@ -237,7 +246,7 @@ describe('outcrops', () => {
 
   it('block building, and a quarry must stand next to one', () => {
     const s = fresh();
-    s.unlocked.push('quarry');
+    unlockBuilding(s, 'quarry');
     s.resources.wood = 500;
     const o = s.nodes.find((n) => n.kind === 'outcrop')!;
     expect(placeBuilding(s, 'quarry', o.x, o.y, 0)).toMatch(/in the way|map/);
@@ -255,10 +264,10 @@ describe('saves', () => {
     const s = fresh();
     s.gathered.wood = 12;
     s.gathered.stone = 31;
-    checkUnlocks(s);
+    learn(s, 'quarry');
     const back = deserialize(serialize(s));
     expect(back.gathered).toEqual(s.gathered);
-    expect(back.unlocked).toEqual(s.unlocked);
+    expect(back.progression).toEqual(s.progression);
     expect(back.built).toEqual(s.built);
   });
 
@@ -269,10 +278,13 @@ describe('saves', () => {
     delete old.state.gathered;
     delete old.state.built;
     delete old.state.unlocked;
+    delete old.state.progression;
     old.state.nodes = old.state.nodes.filter((n: GameNode) => n.kind !== 'outcrop');
     const back = deserialize(JSON.stringify(old));
     for (const k of ['woodcutterHut', 'storehouse', 'street'] as const) expect(isUnlocked(back, k)).toBe(true);
     expect(isUnlocked(back, 'quarry')).toBe(false);
+    // What was never locked (the green, the fonó, the clay pit, the reed bed) stays open.
+    for (const k of ['green', 'spinningHouse', 'clayPit', 'reedBed'] as const) expect(isUnlocked(back, k)).toBe(true);
     expect(back.nodes.filter((n) => n.kind === 'outcrop')).toHaveLength(balance.nodes.outcrop.count);
     expect(back.gathered).toEqual({});
   });

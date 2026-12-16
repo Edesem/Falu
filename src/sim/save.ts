@@ -2,15 +2,16 @@ import balance from './balance.json';
 import start from './start.json';
 import { effectiveBuildingCost } from './cultures';
 import { addOutcrops, generateNodes, isSapling } from './nodes';
-import { legacyForest, migrateLegacyMap } from './legacy';
+import { legacyForest, migrateLegacyMap, migrateUnlocksToNodes } from './legacy';
 import { emptyExplored, revealVillage } from './fog';
 import { dropUnknown as dropUnknownGoals, fillGoals, newAmbitions, newGoals } from './goals';
-import { RULES, unlockPresent } from './unlocks';
 import { newProgression } from './progression';
 import { activeFamilies, addLog, emptyFono, marryFoundingCouple, villageLocation, type GameState } from './state';
 
 const FORMAT = 'falu-save';
 const VERSION = 8;
+/** What a version 4 save is given: everything that was ever locked except the quarry and the gatherer's hut, which are earned. */
+const V4_UNLOCKED = ['woodcutterHut', 'street', 'storehouse'];
 /** What a full tree held before version 8. */
 const OLD_TREE_AMOUNT = 30;
 
@@ -23,6 +24,8 @@ export function deserialize(json: string): GameState {
   if (data?.format !== FORMAT || !data.state) throw new Error('This is not a Falu save');
   if (data.version !== 1 && data.version !== 2 && data.version !== 3 && data.version !== 4 && data.version !== 5 && data.version !== 6 && data.version !== 7 && data.version !== VERSION) throw new Error(`Unsupported save version ${data.version}`);
   const state = data.state as GameState;
+  /** The pre-tree fields of the save, read only here. */
+  const legacy = state as GameState & { unlocked?: string[] };
   // Saves from before villages had names.
   state.villageName ??= start.defaultVillageName;
   state.location ??= villageLocation(1);
@@ -64,8 +67,6 @@ export function deserialize(json: string): GameState {
     if (!state.nodes.some((n) => n.kind === 'outcrop')) addOutcrops(state.map, state.rngSeed, state.nodes, [...state.plots, ...state.buildings]);
     state.gathered ??= {};
     state.built ??= {};
-    state.unlocked ??= RULES.map((r) => r.building).filter((b) => b !== 'quarry' && b !== 'gatherersHut');
-    unlockPresent(state);
   }
   // Sheep arrived without a save-version bump: a village saved before them simply has no flock.
   // The working day is played live and a loaded game starts again at dawn: gatherers set out from their door, carrying what they hold.
@@ -90,10 +91,15 @@ export function deserialize(json: string): GameState {
   if (data.version < 8) for (const n of state.nodes) if (n.kind === 'tree' && n.amount <= OLD_TREE_AMOUNT && !isSapling(state, n)) n.amount = Math.round((n.amount * balance.nodes.tree.amount) / OLD_TREE_AMOUNT);
   // Renown arrived without a save-version bump: an older save starts with the legacy grant.
   state.renown ??= balance.renown.legacyGrant;
-  // The Know-how tree arrived without a save-version bump; the migration of old unlocks into nodes comes with the learnNode work.
-  state.progression ??= newProgression();
-  // Festivals held were not counted before: a village that has held one has at least one.
+  // Festivals held were not counted before: a village that has held one has at least one. Read by the tier check of the migration below.
   state.festival.held ??= state.festival.last ? 1 : 0;
+  // The Know-how tree arrived without a save-version bump. A save from before it has an `unlocked` list of buildings: it becomes nodes, and the list is dropped.
+  const hadTree = !!state.progression;
+  state.progression ??= newProgression();
+  if (legacy.unlocked || !hadTree) {
+    migrateUnlocksToNodes(state, legacy.unlocked ?? (data.version < 5 ? V4_UNLOCKED : []));
+    delete legacy.unlocked;
+  }
   // Version 7 added the winter spinning house record.
   state.fono ??= emptyFono();
   // Spinners now work in a spinning house. A village without one sends them back to idle, and says so.

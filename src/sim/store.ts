@@ -195,7 +195,6 @@ export class GameStore {
     for (const n of NODES) {
       if (n.tier > tier || n.later || this.state.progression.taken.includes(n.id)) continue;
       this.state.progression.taken.push(n.id);
-      for (const g of n.grants) if (g.kind === 'building' && !this.state.unlocked.includes(g.building)) this.state.unlocked.push(g.building);
     }
     this.changed();
   }

@@ -6,7 +6,7 @@ import type { GameState } from '../sim/state';
 import { BUILDING_KINDS, DEFAULT_HOUSE, SHUTTER_COLOURS, type BuildingKind, type HouseOptions } from '../sim/map';
 import { cachedBuildingPreview, requestBuildingPreview } from '../view/buildingPreview';
 import { BUILD_CATEGORIES, type BuildEntry } from './buildCategories';
-import { RULES, isUnlocked, ruleProgress, type Unlockable } from '../sim/unlocks';
+import { deedProgress, isUnlocked, nodeGranting, nodeState, type Unlockable } from '../sim/progression';
 import { BUILDING_LABELS, fmtCost } from './labels';
 import { useUi } from './uiState';
 import { useGame } from './useGame';
@@ -85,9 +85,10 @@ function useRoom(state: GameState, version: number) {
 }
 
 export function BuildMenu() {
-  const { state, version } = useGame();
+  const game = useGame();
+  const { state, version } = game;
   const room = useRoom(state, version);
-  const { tool, setTool, buildCategory: category, setBuildCategory: setCategory } = useUi();
+  const { tool, setTool, buildCategory: category, setBuildCategory: setCategory, notify } = useUi();
   const [house, setHouseState] = useState<HouseOptions>(DEFAULT_HOUSE);
   // Keep a house tool that is already picked in step with the choices.
   const setHouse = (next: HouseOptions) => {
@@ -95,8 +96,29 @@ export function BuildMenu() {
     if (tool?.type === 'building' && tool.kind === 'house') setTool({ ...tool, house: next });
   };
   const progressText = (what: Unlockable) => {
-    const rule = RULES.find((r) => r.building === what);
-    return rule ? ruleProgress(state, rule).map((p) => `${p.text}: ${p.have}/${p.need}`).join(', ') : '';
+    const node = nodeGranting(what);
+    if (!node) return '';
+    const st = nodeState(state, node.id);
+    if (st === 'available') return `Ready to learn · ${node.renownCost} Renown`;
+    if (st === 'hidden') return 'Not before the village grows';
+    return deedProgress(state, node.id).map((p) => `${p.text}: ${p.have}/${p.need}`).join(', ');
+  };
+  /** A deed done: the node waits only for the player to take it. */
+  const learnable = (what: Unlockable) => {
+    const node = nodeGranting(what);
+    return node && nodeState(state, node.id) === 'available' ? node : undefined;
+  };
+  const learn = (what: Unlockable) => {
+    const node = learnable(what);
+    if (node) notify(game.dispatch({ type: 'learnNode', id: node.id }));
+  };
+  const learnButton = (what: Unlockable) => {
+    const node = learnable(what);
+    return node ? (
+      <button className="learn" onClick={() => learn(what)}>
+        Learn{node.renownCost ? ` (${node.renownCost} Renown)` : ''}
+      </button>
+    ) : null;
   };
   const pathLocked = !isUnlocked(state, 'street');
   const active = (k: string) =>
@@ -134,6 +156,7 @@ export function BuildMenu() {
             <span className="name">{info.label}</span>
           </button>
           {locked && <small className="unlock-hint">Paths: {progressText('street')}</small>}
+          {locked && learnButton('street')}
         </li>
       );
     }
@@ -151,7 +174,10 @@ export function BuildMenu() {
           <span className="name">{BUILDING_LABELS[kind]}</span>
         </button>
         {locked ? (
-          <small className="unlock-hint">{progressText(kind)}</small>
+          <>
+            <small className="unlock-hint">{progressText(kind)}</small>
+            {learnButton(kind)}
+          </>
         ) : (
           <small>
             {fmtCost(cost)} · {room[kind] ? 'room to build' : 'no room yet'}

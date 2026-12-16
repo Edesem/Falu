@@ -10,7 +10,7 @@ import { createOpenInitialState as createInitialState } from './testing/openMap'
 import { deserialize, serialize } from './save';
 import { terrainHeight } from './terrain';
 import { bareWorld, findPose, poseFor } from './testing/testPose';
-import { unlockAll } from './unlocks';
+import { lockAll, unlockAll } from './unlocks';
 
 const deg = (d: number) => (d * Math.PI) / 180;
 const tree = (id: number, x: number, y: number, amount = 30) => ({ id, kind: 'tree' as const, x, y, amount });
@@ -33,7 +33,7 @@ describe('free placement', () => {
 
   it('refuses a locked kind first', () => {
     const s = bareWorld();
-    s.unlocked = [];
+    lockAll(s);
     expect(placementProblem(s, 'quarry', { x: 15, y: 10, rot: 0 })).toMatch(/locked/);
   });
 
@@ -260,7 +260,7 @@ describe('sites and spots', () => {
     const s = createInitialState(1);
     unlockAll(s);
     expect(hasSpot(s, 'field')).toBe(true);
-    s.unlocked = [];
+    lockAll(s);
     expect(hasSpot(s, 'quarry')).toBe(false);
   });
 

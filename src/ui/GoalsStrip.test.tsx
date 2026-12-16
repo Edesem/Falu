@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen, fireEvent, cleanup, act } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { checkUnlocks } from '../sim/unlocks';
+import { lockAll } from '../sim/unlocks';
 import { GameStore } from '../sim/store';
 import { createInitialState } from '../sim/state';
 import { startGoal, completeGoal } from '../sim/goals';
@@ -96,9 +96,10 @@ describe('GoalsStrip', () => {
   it('tells of an unlock and a goal reached in the same moment', () => {
     const store = setup(['storeWood']);
     act(() => {
-      store.state.unlocked = [];
+      lockAll(store.state);
       store.state.gathered.food = 40;
-      checkUnlocks(store.state);
+      store.state.renown += 5;
+      store.dispatch({ type: 'learnNode', id: 'gatherersHut' });
       completeGoal(store.state, 'storeWood');
       store.dispatch({ type: 'setFeast', amount: 0 });
     });

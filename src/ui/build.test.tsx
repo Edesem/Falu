@@ -9,7 +9,7 @@ import { UiProvider, useUi, type Selection, type Tool } from './uiState';
 import { BuildMenu } from './BuildMenu';
 import { UnlockCelebration } from './UnlockCelebration';
 import { Inspector } from './Inspector';
-import { checkUnlocks, unlockAll } from '../sim/unlocks';
+import { lockAll, unlockAll } from '../sim/unlocks';
 import { addBuilding, markPlot } from '../sim/building';
 import { useKeyboardControls } from './useKeyboardControls';
 import { removeAt } from '../view/removeTarget';
@@ -102,7 +102,9 @@ describe('BuildMenu', () => {
   });
 
   it('shows whether a building has room to go up', () => {
-    renderWith(<BuildMenu />);
+    const store = new GameStore(createFullVillage());
+    unlockAll(store.state);
+    renderWith(<BuildMenu />, store);
     openTab('Jobs');
     expect(screen.getByTestId('build-clayPit').textContent).toMatch(/room to build/);
   });
@@ -176,7 +178,7 @@ describe('BuildMenu', () => {
 
   it('greys out locked buildings with what unlocks them and how far along the village is', () => {
     const store = new GameStore(createFullVillage());
-    store.state.unlocked = [];
+    lockAll(store.state);
     store.state.gathered = { stone: 12 };
     renderWith(<BuildMenu />, store);
     openTab('Jobs');
@@ -196,13 +198,14 @@ describe('BuildMenu', () => {
 
   it('opens a building up once it is unlocked', () => {
     const store = new GameStore(createFullVillage());
-    store.state.unlocked = [];
+    lockAll(store.state);
     renderWith(<BuildMenu />, store);
     openTab('Jobs');
     expect(screen.getByTestId('build-quarry').className).toMatch(/locked/);
     act(() => {
       store.state.gathered.stone = 30;
-      checkUnlocks(store.state);
+      store.state.renown += 5;
+      store.dispatch({ type: 'learnNode', id: 'quarry' });
       store.dispatch({ type: 'setFeast', amount: 0 }); // any command makes the store announce a change
     });
     expect(screen.getByTestId('build-quarry').className).not.toMatch(/locked/);
@@ -258,7 +261,7 @@ describe('BuildMenu', () => {
 
   it('keeps the path tool locked until the village has learned paths', () => {
     const store = new GameStore(createFullVillage());
-    store.state.unlocked = store.state.unlocked.filter((u) => u !== 'street');
+    store.state.progression.taken = store.state.progression.taken.filter((id) => id !== 'streets');
     renderWith(<BuildMenu />, store);
     openTab('Land');
     const button = screen.getByRole('button', { name: /^Path/ });
@@ -515,13 +518,13 @@ describe('Inspector', () => {
 describe('the unlock celebration', () => {
   it('congratulates the village when a building is unlocked', () => {
     const store = new GameStore(createFullVillage());
-    store.state.unlocked = [];
+    lockAll(store.state);
     renderWith(<UnlockCelebration />, store);
     expect(screen.queryByTestId('celebration')).toBeNull();
     act(() => {
       store.state.gathered.food = 40;
-      checkUnlocks(store.state);
-      store.dispatch({ type: 'setFeast', amount: 0 });
+      store.state.renown += 5;
+      store.dispatch({ type: 'learnNode', id: 'gatherersHut' });
     });
     expect(screen.getByTestId('celebration').textContent).toMatch(/learned to build a gatherer’s hut/i);
   });

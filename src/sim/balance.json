@@ -734,38 +734,6 @@
       "sheep": "farmer"
     }
   },
-  "unlocks": [
-    {
-      "building": "woodcutterHut",
-      "gathered": {
-        "wood": 50
-      }
-    },
-    {
-      "building": "quarry",
-      "gathered": {
-        "stone": 30
-      }
-    },
-    {
-      "building": "gatherersHut",
-      "gathered": {
-        "food": 40
-      }
-    },
-    {
-      "building": "street",
-      "built": {
-        "house": 1
-      }
-    },
-    {
-      "building": "storehouse",
-      "built": {
-        "house": 1
-      }
-    }
-  ],
   "placement": {
     "rotationStep": 15,
     "alignToPath": true,

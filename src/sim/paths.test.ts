@@ -1,5 +1,6 @@
 import { WITH_LAKE } from './testing/lakeGame';
 import balance from './balance.json';
+import { lockAll } from './unlocks';
 import { type GameState } from './state';
 /** These tests place things anywhere on the map, so the fog is lifted. */
 import { createOpenInitialState as createInitialState } from './testing/openMap';
@@ -425,7 +426,7 @@ describe('drawPath leaves room for a house on a plot', () => {
     const cx = frontX - dir[0] * (P.width / 2 + 0.1);
     const cy = frontY - dir[1] * (P.width / 2 + 0.1);
     drawPath(s, [[cx - along[0] * 3, cy - along[1] * 3], [cx + along[0] * 3, cy + along[1] * 3]]);
-    s.unlocked = ['house'] as never;
+    lockAll(s);
     const pose = { ...plotHousePose(plot, 'house') };
     expect(placementProblem(s, 'house', pose)).toBeNull();
   });

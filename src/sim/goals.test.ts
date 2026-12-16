@@ -110,7 +110,7 @@ describe('build goals', () => {
 
   it('is not offered for a building that is still locked', () => {
     const s = createInitialState(3);
-    s.unlocked = s.unlocked.filter((u) => u !== 'storehouse');
+    s.progression.taken = s.progression.taken.filter((id) => id !== 'storehouse');
     expect(eligibleTemplates(s).map((t) => t.id)).not.toContain('buildStorehouse');
   });
 });

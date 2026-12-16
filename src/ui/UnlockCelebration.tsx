@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { unlockSentence } from '../sim/unlocks';
+import { unlockSentence, unlockedList } from '../sim/unlocks';
 import { useGame } from './useGame';
 
 const SHOW_MS = 7000;
@@ -10,7 +10,7 @@ const join = (shown: string | null, next: string) => (shown ? `${shown} · ${nex
 /** A small celebration when the village learns to build something new. */
 export function UnlockCelebration() {
   const game = useGame();
-  const unlocked = game.state.unlocked;
+  const unlocked = unlockedList(game.state);
   const count = unlocked.length;
   const seen = useRef({ gameId: game.gameId, count });
   const [message, setMessage] = useState<string | null>(null);

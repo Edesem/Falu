@@ -12,6 +12,7 @@ import { pathSamples } from './paths';
 import { vertexHeight } from './terrain';
 import { BUILDING_SPECS, type Building, type GameMap, type Path, type Plot } from './map';
 import type { GameState } from './state';
+import { NODES, settleTier, takePresent } from './progression';
 
 /** One cell of an old save's grid. */
 interface Cell {
@@ -248,4 +249,25 @@ export function migrateLegacyMap(state: GameState): void {
     if (!map.pads) migrateToBoxes(state, cells);
   }
   delete (map as { tiles?: unknown }).tiles;
+}
+
+/** The buildings (and paths) that a save from before the Know-how tree could have locked: the old `balance.unlocks`. Everything else was open. */
+export const LEGACY_GATED = ['woodcutterHut', 'quarry', 'gatherersHut', 'street', 'storehouse'] as const;
+
+/**
+ * Saves from before the Know-how tree kept a list of unlocked buildings. Every node whose building the save could build
+ * (it was unlocked, it was never locked, or it stands) is taken without cost, and the village's tier is the one it already meets.
+ * `unlocked` is the old list; the caller drops it afterwards.
+ */
+export function migrateUnlocksToNodes(state: GameState, unlocked: readonly string[]): void {
+  const taken = new Set(state.progression.taken);
+  for (const n of NODES) {
+    if (n.later) continue;
+    for (const g of n.grants) {
+      if (g.kind === 'building' && (unlocked.includes(g.building) || !(LEGACY_GATED as readonly string[]).includes(g.building))) taken.add(n.id);
+    }
+  }
+  state.progression.taken = NODES.filter((n) => taken.has(n.id)).map((n) => n.id);
+  takePresent(state);
+  settleTier(state);
 }
