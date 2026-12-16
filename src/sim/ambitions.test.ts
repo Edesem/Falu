@@ -136,4 +136,13 @@ describe('pinning', () => {
     checkGoals(loaded);
     expect(loaded.goals.ambitions.completed).not.toContain('neverTrade');
   });
+
+  it('an old save with a market that has not been traded at yet is still treated as having traded', () => {
+    const s = createInitialState(3);
+    s.day = 5 * YEAR_DAYS;
+    s.market = { open: false, day: s.day, neighbours: [{ surplus: 'wood', wants: 'food', traded: {} }] } as never;
+    const old = JSON.parse(serialize(s));
+    delete old.state.goals.ambitions;
+    expect(deserialize(JSON.stringify(old)).goals.ambitions.traded).toBe(true);
+  });
 });

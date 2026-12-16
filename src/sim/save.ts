@@ -111,8 +111,8 @@ export function deserialize(json: string): GameState {
   }
   if (!state.goals.ambitions) {
     state.goals.ambitions = newAmbitions();
-    // A village that has already traded has not gone without.
-    state.goals.ambitions.traded = !!state.market?.neighbours.some((n) => Object.keys(n.traded).length > 0);
+    // Old saves did not remember past trades, and a reopened market forgets them. A village that has held a market is assumed to have traded.
+    state.goals.ambitions.traded = !!state.market;
   }
   dropUnknownGoals(state);
   return state;
