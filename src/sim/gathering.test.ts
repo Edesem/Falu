@@ -1,3 +1,4 @@
+import balance from './balance.json';
 import { applyCommand } from './commands';
 import { dailyGathering, DAYLIGHT_SECONDS_PER_DAY, homePoint, stepWork, WORK_DAY } from './orders';
 import type { GameNode, NodeKind } from './nodes';
@@ -7,7 +8,7 @@ import { advanceDay } from './tick';
 /** A summer village with nobody working, and only the nodes a test lays out. */
 function setup() {
   const s = createFullVillage(1);
-  s.day = 30;
+  s.day = balance.daysPerSeason;
   for (const v of s.villagers) v.job = 'idle';
   s.nodes = [];
   s.resources.wood = 0;
@@ -210,7 +211,7 @@ describe('loads in odd situations', () => {
     work(s, 2);
     expect(before - bush.amount).toBeCloseTo(2 * (1 + (who.skills.farmer ?? 0)), 1); // berries are picked faster with farming skill
     expect(who.carrying?.resource).toBe('food');
-    s.day = 3 * 30 + 5; // winter
+    s.day = 3 * balance.daysPerSeason + 5; // winter
     work(s, 120);
     expect(who.task).toBeUndefined();
     expect(who.carrying).toBeUndefined();

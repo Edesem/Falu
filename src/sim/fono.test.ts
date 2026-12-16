@@ -8,7 +8,7 @@ import { hints } from './hints';
 import { dailyHeatingNeed, fonoWarm, winterWoodNeed } from './winter';
 import balance from './balance.json';
 
-const WINTER = 90;
+const WINTER = 3 * balance.daysPerSeason;
 
 function villageWithStreet(): GameState {
   const s = createFullVillage();
@@ -139,7 +139,7 @@ describe('the spinning house (fonó)', () => {
     const plain = winterSpinner(false);
     const s = winterSpinner(true);
     expect(winterWoodNeed(s) - winterWoodNeed(plain)).toBeCloseTo(balance.fono.heatPerDay * balance.daysPerSeason);
-    s.day = 70;
+    s.day = 2 * balance.daysPerSeason + 5;
     expect(hints(s).join(' ')).toContain(`about ${winterWoodNeed(s)} wood`);
   });
 

@@ -89,8 +89,8 @@ describe('GameStore clock', () => {
   it('runs 10× faster on fastest, for waiting', () => {
     const g = new GameStore(createFullVillage());
     g.setSpeed('fastest');
-    g.elapse(DAY_MS);
-    expect(g.state.day).toBe(10);
+    g.elapse(DAY_MS / 2); // half a day of real time, short of market day
+    expect(g.state.day).toBe(5);
   });
 
   it('does not advance while paused', () => {
@@ -136,10 +136,10 @@ describe('GameStore season pause', () => {
   it('auto-pauses when a new season starts and does not run past it', () => {
     const g = new GameStore(createFullVillage());
     g.setSpeed('fast');
-    g.elapse(DAY_MS * 20); // stops at market day (15) first
+    g.elapse(DAY_MS * 20); // stops at market day first
     g.setSpeed('fast');
-    g.elapse(DAY_MS * 20); // would be 30+ days
-    expect(g.state.day).toBe(30);
+    g.elapse(DAY_MS * 20); // would be a season and more
+    expect(g.state.day).toBe(balance.daysPerSeason);
     expect(g.speed).toBe('paused');
     expect(g.state.summary).toBeDefined();
   });
@@ -149,8 +149,8 @@ describe('GameStore market pause', () => {
   it('auto-pauses when market day opens', () => {
     const g = new GameStore(createFullVillage());
     g.setSpeed('fast');
-    g.elapse(DAY_MS * 6); // 18 days at fast
-    expect(g.state.day).toBe(15);
+    g.elapse(DAY_MS * 6); // 18 days at fast, past market day
+    expect(g.state.day).toBe(balance.market.dayOfSeason - 1);
     expect(g.speed).toBe('paused');
     expect(g.state.market?.open).toBe(true);
   });

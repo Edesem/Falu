@@ -87,8 +87,8 @@ describe('old departures', () => {
 describe('departures this season', () => {
   it('a version 1 save still tells a departure from earlier this season', () => {
     const s = createFullVillage(3);
-    s.day = 110;
-    s.families[0].leftOnDay = 100;
+    s.day = 3 * balance.daysPerSeason + 5;
+    s.families[0].leftOnDay = 3 * balance.daysPerSeason + 2;
     const loaded = deserialize(JSON.stringify({ format: 'falu-save', version: 1, state: s }));
     expect(loaded.families[0].departureTold).toBeUndefined();
   });

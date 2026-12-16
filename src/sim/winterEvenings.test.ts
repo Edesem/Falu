@@ -8,7 +8,7 @@ import { advanceDay } from './tick';
 import { startSeason } from './seasons';
 import { heatAndFeed } from './winter';
 
-const WINTER = 90;
+const WINTER = 3 * balance.daysPerSeason;
 const person = (s: GameState, name: string) => s.villagers.find((v) => v.name === name)!;
 
 function village(seed: number, withFono: boolean): GameState {

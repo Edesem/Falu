@@ -1,5 +1,5 @@
 {
-  "daysPerSeason": 30,
+  "daysPerSeason": 15,
   "secondsPerDay": 780,
   "nightSeconds": 20,
   "nightStartsAt": 0.85,
@@ -16,7 +16,7 @@
     "perChild": 0.5
   },
   "comingOfAgeYears": 15,
-  "childYearsPerYear": 3,
+  "childYearsPerYear": 2,
   "elderFromYears": 60,
   "jobs": {
     "farmer": {
@@ -126,7 +126,7 @@
     "familyTradeBonus": 0.25,
     "familyTradeLearning": 2,
     "elderTeachingLearning": 1.5,
-    "skillPerSeason": 0.05,
+    "skillPerSeason": 0.025,
     "maxSkill": 0.5,
     "smithSpeedEach": 0.1,
     "smithSpeedMax": 0.2,
@@ -510,7 +510,16 @@
     "poorBelow": 50,
     "minFamilies": 2
   },
-  "newcomerWaitDays": 30,
+  "newcomerWaitDays": 15,
+  "pacing": {
+    "maxMinutesBetweenRewards": 30,
+    "firstHourMinutes": 60,
+    "firstUnlockMinutes": 30,
+    "secondHouseMinutes": 45,
+    "firstFamilyMinutes": 60,
+    "laterMaxMinutes": 110,
+    "checkYears": 2
+  },
   "cultures": {
     "identityShare": 0.6,
     "saxonFamiliesForPerks": 2,
@@ -519,7 +528,7 @@
     "romaBrickBuildBonus": 0.25
   },
   "market": {
-    "dayOfSeason": 16,
+    "dayOfSeason": 8,
     "prices": {
       "food": {
         "buy": 1,
@@ -574,10 +583,10 @@
       18,
       42
     ],
-    "birthChancePerSeason": 0.08,
+    "birthChancePerSeason": 0.04,
     "deathFromAge": 60,
-    "deathChanceAtStart": 0.03,
-    "deathChanceGrowth": 0.012,
+    "deathChanceAtStart": 0.015,
+    "deathChanceGrowth": 0.006,
     "maxAge": 95,
     "girlChance": 0.5,
     "engagementMaxSprings": 2
@@ -599,7 +608,7 @@
       "minHarvest": 1,
       "spacing": 0.7,
       "matureStock": 10,
-      "regrowYears": 5,
+      "regrowYears": 10,
       "loneStumpFactor": 0.25,
       "spreadRadius": 1.5
     },
@@ -607,7 +616,7 @@
       "cost": {
         "wood": 2
       },
-      "cuttableYears": 3,
+      "cuttableYears": 6,
       "spacing": 0.8,
       "footprint": 0.6
     },
@@ -627,7 +636,7 @@
       "forestReach": 2.5,
       "homeBonus": 3.4,
       "homeReach": 6,
-      "amount": 11
+      "amount": 5.5
     },
     "outcrop": {
       "count": 8,

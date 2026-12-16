@@ -4,7 +4,7 @@ import { calendarOf, YEAR_DAYS } from './calendar';
 import { activePerks } from './cultures';
 import { openMarket } from './market';
 import { storageCap } from './building';
-import { assignHouses } from './festival';
+import { askToSettle, assignHouses } from './festival';
 import { dailyProduction, gainSkill } from './jobs';
 import { winterEvening } from './fono';
 import { regrowForests } from './nodes';
@@ -63,6 +63,8 @@ export function advanceDay(state: GameState, sightFrom = 0): void {
   for (const r of RESOURCES) if (r !== 'coins') state.resources[r] = Math.min(cap, state.resources[r]);
   updateHardship(state);
   assignHouses(state);
+  // A finished house does not wait for the next season to be offered: a family asks the next day (not in winter).
+  if (calendarOf(state.day).season !== 'winter') askToSettle(state);
 
   state.day += 1;
   startDay(state);

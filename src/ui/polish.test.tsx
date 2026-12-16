@@ -1,3 +1,4 @@
+import balance from '../sim/balance.json';
 // @vitest-environment jsdom
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { GameStore } from '../sim/store';
@@ -20,7 +21,7 @@ function renderWith(ui: React.ReactNode, store = new GameStore()) {
 describe('Hints', () => {
   it('shows first-year tips and can be hidden', () => {
     renderWith(<Hints />);
-    expect(screen.getByText(/Winter is coming in 90 days/)).toBeTruthy();
+    expect(screen.getByText(new RegExp(`Winter is coming in ${3 * balance.daysPerSeason} days`))).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Hide hints' }));
     expect(screen.queryByText(/Winter is coming/)).toBeNull();
   });

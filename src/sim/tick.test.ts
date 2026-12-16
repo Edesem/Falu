@@ -1,3 +1,5 @@
+import balance from './balance.json';
+import { YEAR_DAYS } from './calendar';
 import { createFullVillage } from './state';
 import { advanceDay, dailyFoodNeed } from './tick';
 
@@ -27,21 +29,21 @@ describe('eating', () => {
     expect(state.resources.food).toBe(0);
   });
 
-  it('a year passes: idle villagers eat 1,500 food, as the design table says', () => {
+  it('a year passes: idle villagers eat 12.5 food a day, as the design table says', () => {
     const state = createFullVillage();
     for (const v of state.villagers) {
       v.job = 'idle';
       v.spouseId = undefined; // no babies this year, so the table's numbers hold
     }
     let eaten = 0;
-    for (let i = 0; i < 120; i++) {
+    for (let i = 0; i < YEAR_DAYS; i++) {
       state.resources.food = 400; // keep stores topped up, below the storage cap
       state.resources.wood = 400;
       advanceDay(state);
       eaten += state.lastDay!.eaten;
     }
-    expect(state.day).toBe(120);
-    expect(eaten).toBeCloseTo(1500);
+    expect(state.day).toBe(YEAR_DAYS);
+    expect(eaten).toBeCloseTo(12.5 * YEAR_DAYS);
   });
 });
 
@@ -49,7 +51,7 @@ describe('ageing', () => {
   it('everyone is one year older when a new year starts', () => {
     const state = createFullVillage();
     const marton = state.villagers.find((v) => v.name === 'Márton')!;
-    for (let i = 0; i < 119; i++) advanceDay(state);
+    for (let i = 0; i < YEAR_DAYS - 1; i++) advanceDay(state);
     expect(marton.age).toBe(14);
     advanceDay(state);
     expect(marton.age).toBe(15);
@@ -61,11 +63,11 @@ describe('ageing', () => {
     const before = child.age;
     const adult = state.villagers.find((v) => v.age >= 20 && v.age < 59)!;
     const adultBefore = adult.age;
-    for (let i = 0; i < 120; i++) advanceDay(state);
-    expect(child.age).toBe(before + 3);
+    for (let i = 0; i < YEAR_DAYS; i++) advanceDay(state);
+    expect(child.age).toBe(before + balance.childYearsPerYear);
     expect(adult.age).toBe(adultBefore + 1);
     child.age = 14;
-    for (let i = 0; i < 120; i++) advanceDay(state);
+    for (let i = 0; i < YEAR_DAYS; i++) advanceDay(state);
     expect(child.age).toBe(15);
   });
 });

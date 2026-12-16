@@ -1,3 +1,4 @@
+import balance from './balance.json';
 import { applyCommand } from './commands';
 import { dailyHeatingNeed, familyMood, leave } from './winter';
 import { workerOutputMultiplier } from './jobs';
@@ -5,7 +6,9 @@ import { createFullVillage, type GameState } from './state';
 import { advanceDay, dailyDelta } from './tick';
 import { startSeason } from './seasons';
 
-const WINTER = 90;
+const D = balance.daysPerSeason;
+const WINTER = 3 * D;
+const YEAR = 4 * D;
 
 function inWinter(): GameState {
   const s = createFullVillage();
@@ -216,7 +219,7 @@ describe('spoilage', () => {
 describe('season summary', () => {
   it('is prepared at the start of each season with food, wood and people', () => {
     const s = createFullVillage();
-    for (let i = 0; i < 30; i++) advanceDay(s);
+    for (let i = 0; i < D; i++) advanceDay(s);
     expect(s.summary).toBeDefined();
     expect(s.summary!.season).toBe('summer');
     expect(s.summary!.food).toBeCloseTo(s.resources.food);
@@ -230,9 +233,9 @@ describe('season story about departures', () => {
     const s = createFullVillage();
     const f = fam(s, 'Szántó');
     if (!withHouse) for (const b of s.buildings) if (b.familyId === f.id) b.familyId = undefined;
-    s.day = 85;
+    s.day = WINTER - 5;
     leave(s, f);
-    s.day = 90;
+    s.day = WINTER;
     startSeason(s);
     return s.summary!.story;
   }
@@ -250,7 +253,7 @@ describe('season story about departures', () => {
 
 describe('a first winter', () => {
   function runYear(s: GameState) {
-    for (let d = 0; d < 120; d++) {
+    for (let d = 0; d < YEAR; d++) {
       advanceDay(s);
       s.summary = undefined;
     }
@@ -260,7 +263,7 @@ describe('a first winter', () => {
     const s = createFullVillage();
     applyCommand(s, { type: 'changeJobCount', job: 'woodcutter', delta: -1 });
     let worstHardship = 0;
-    for (let d = 0; d < 120; d++) {
+    for (let d = 0; d < YEAR; d++) {
       advanceDay(s);
       s.summary = undefined;
       for (const f of s.families) worstHardship = Math.max(worstHardship, f.hardshipDays);
@@ -272,7 +275,7 @@ describe('a first winter', () => {
     const s = createFullVillage();
     applyCommand(s, { type: 'changeJobCount', job: 'woodcutter', delta: 1 });
     let anyHardship = false;
-    for (let d = 0; d < 120; d++) {
+    for (let d = 0; d < YEAR; d++) {
       advanceDay(s);
       s.summary = undefined;
       if (s.families.some((f) => f.cold || f.hungry)) anyHardship = true;
@@ -285,7 +288,7 @@ describe('a first winter', () => {
 describe('coming of age', () => {
   it('a child turning 15 usually takes up the family trade, or asks to do something else', () => {
     const s = createFullVillage(3);
-    for (let d = 0; d < 120; d++) {
+    for (let d = 0; d < YEAR; d++) {
       advanceDay(s);
       s.summary = undefined;
     }
