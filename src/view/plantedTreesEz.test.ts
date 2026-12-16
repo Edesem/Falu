@@ -30,7 +30,7 @@ describe('planted trees once EZ-Tree has loaded', () => {
     const species = new Set<string>();
     for (let id = 1; id <= 12; id++) {
       const n = id % 2 ? planted(id) : onHill(id);
-      const g = plantedModel(10 + 3 * YEAR, n, map);
+      const g = plantedModel(10 + balance.nodes.plant.cuttableYears * YEAR, n, map);
       expect(meshes(g).some((m) => m.geometry instanceof THREE.ConeGeometry)).toBe(false);
       expect(meshes(g).length).toBeGreaterThanOrEqual(2);
       species.add(plantedSpecies(map, n));
@@ -56,8 +56,8 @@ describe('planted trees once EZ-Tree has loaded', () => {
   });
 
   it('follow the season: oaks are bare in winter, spruces are not', () => {
-    const summer = 10 + 3 * YEAR + YEAR / 4;
-    const winter = 10 + 3 * YEAR + (YEAR * 3) / 4;
+    const summer = 10 + balance.nodes.plant.cuttableYears * YEAR + YEAR / 4;
+    const winter = 10 + balance.nodes.plant.cuttableYears * YEAR + (YEAR * 3) / 4;
     const oak = planted(1);
     const spruce = onHill(2);
     const leafy = (day: number, n: ReturnType<typeof planted>) => meshes(plantedModel(day, n, map)).filter((m) => m.visible).length;
@@ -67,14 +67,14 @@ describe('planted trees once EZ-Tree has loaded', () => {
   });
 
   it('draws a cut one as a stump with no crown', () => {
-    const g = plantedModel(10 + 3 * YEAR, planted(1, 0), map);
+    const g = plantedModel(10 + balance.nodes.plant.cuttableYears * YEAR, planted(1, 0), map);
     expect(meshes(g).every((m) => m.geometry.type === 'CylinderGeometry')).toBe(true);
   });
 
   it('frees the leaf materials it made when the library is dropped', () => {
     const lib = buildTreeLibrary(ezModule, 3);
     setPlantedTreeLibrary(lib);
-    plantedModel(10 + 3 * YEAR, planted(1), map);
+    plantedModel(10 + balance.nodes.plant.cuttableYears * YEAR, planted(1), map);
     const made = leafMaterialsMade();
     expect(made.length).toBeGreaterThan(0);
     const spies = made.map((m) => vi.spyOn(m, 'dispose'));
@@ -95,7 +95,7 @@ describe('planted-tree leaf materials', () => {
   it('keeps the tinted leaf materials when the same library is set again', () => {
     const lib = buildTreeLibrary(ezModule, 3);
     setPlantedTreeLibrary(lib);
-    plantedModel(10 + 3 * YEAR, planted(1), map);
+    plantedModel(10 + balance.nodes.plant.cuttableYears * YEAR, planted(1), map);
     const made = leafMaterialsMade();
     expect(made.length).toBeGreaterThan(0);
     let disposed = 0;

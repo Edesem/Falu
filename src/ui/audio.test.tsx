@@ -1,3 +1,4 @@
+import balance from '../sim/balance.json';
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { AudioSettings } from '../audio/engine';
@@ -85,7 +86,7 @@ describe('game sounds', () => {
     const store = renderWith(<SoundsProbe />, audio);
     expect(log.seasons.at(-1)).toBe('spring');
     act(() => {
-      store.state.day = 30;
+      store.state.day = balance.daysPerSeason;
       store.setSpeed('paused');
     });
     expect(log.seasons.at(-1)).toBe('summer');

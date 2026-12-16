@@ -1,3 +1,4 @@
+import balance from '../sim/balance.json';
 // @vitest-environment jsdom
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { createFullVillage } from '../sim/state';
@@ -21,7 +22,7 @@ function renderWith(ui: React.ReactNode, store = new GameStore(createFullVillage
 describe('SeasonSummary', () => {
   it('shows at a season change and continues the game when closed', () => {
     const store = new GameStore(createFullVillage());
-    for (let i = 0; i < 30; i++) advanceDay(store.state);
+    for (let i = 0; i < balance.daysPerSeason; i++) advanceDay(store.state);
     renderWith(<SeasonSummary />, store);
     expect(screen.getByRole('dialog').textContent).toMatch(/Summer, Year 1/);
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
@@ -80,7 +81,7 @@ describe('FamilyRoster moods', () => {
   it('shows each family’s mood and greys out families who left', () => {
     const store = new GameStore(createFullVillage());
     const f = store.state.families[0];
-    f.leftOnDay = 200;
+    f.leftOnDay = 6 * balance.daysPerSeason + 3; // year 2, autumn
     store.state.villagers = store.state.villagers.filter((v) => v.familyId !== f.id);
     renderWith(<FamilyRoster />, store);
     expect(screen.getByText(/Left in Year 2, autumn, for a neighbouring village/)).toBeTruthy();
