@@ -118,6 +118,7 @@ export function familyMood(state: GameState, f: Family): { mood: Mood; reasons: 
     if (last.score >= balance.festival.oneFamily) joys.push('enjoyed the festival');
     else if (last.score < balance.festival.poorBelow) reasons.push('a poor festival');
   }
+  if (state.festival.joyUntilDay !== undefined && state.day < state.festival.joyUntilDay && !joys.includes('enjoyed the festival')) joys.push('enjoyed the festival');
   if (f.waitingSinceDay !== undefined) reasons.push('no house');
   if (fonoComforts(state, f)) joys.push(FONO_JOY);
   if (f.cold) reasons.push('cold');

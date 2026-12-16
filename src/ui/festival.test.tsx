@@ -25,6 +25,20 @@ describe('FestivalPanel', () => {
   });
 });
 
+describe('FestivalPanel preparation choices', () => {
+  it('lists the choices, takes one and undoes it', () => {
+    const store = new GameStore(createFullVillage());
+    store.state.festival.next = { id: 'harvest', day: store.state.day + 5 };
+    renderWith(<FestivalPanel />, store);
+    const wood = store.state.resources.wood;
+    fireEvent.click(screen.getByRole('button', { name: /A longer table and garlands: 40 wood/ }));
+    expect(store.state.resources.wood).toBe(wood - 40);
+    expect(screen.getByRole('button', { name: /Undo: A longer table/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Undo: A longer table/ }));
+    expect(store.state.resources.wood).toBe(wood);
+  });
+});
+
 describe('FestivalPanel winter warning', () => {
   it('cautions when the feast would leave too little food for winter', () => {
     const store = new GameStore(createFullVillage());
@@ -36,6 +50,13 @@ describe('FestivalPanel winter warning', () => {
 });
 
 describe('FestivalResult', () => {
+  it('names the score tier', () => {
+    const store = new GameStore(createFullVillage());
+    store.state.festival.result = { held: true, score: 120, problems: [], parts: { feast: 60, music: 40, houses: 20 }, tier: 2 };
+    renderWith(<FestivalResult />, store);
+    expect(screen.getByText(/great festival/i)).toBeTruthy();
+  });
+
   it('shows the score and lets you welcome a family', () => {
     const store = new GameStore(createFullVillage());
     addBuilding(store.state, 'green', { x: 21, y: 16, rot: 0 }, { done: true });

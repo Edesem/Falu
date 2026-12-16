@@ -4,7 +4,7 @@ import families from './families.json';
 import { grantRenown } from './renown';
 import { familyName, nameOfSex } from './names';
 import { nextRandom } from './rng';
-import { activeFamilies, addLog, marryFoundingCouple, type Culture, type Family, type FamilyCandidate, type GameState, type WorkJob } from './state';
+import { activeFamilies, addLog, marryFoundingCouple, type Culture, type Family, type Resource, type FamilyCandidate, type GameState, type WorkJob } from './state';
 import { calendarOf, capitalise, SEASONS, YEAR_DAYS, type Season } from './calendar';
 import { familyFoodNeed, leave } from './winter';
 
@@ -25,6 +25,10 @@ export interface FestivalDef {
   requirements: FestivalRequirement[];
   /** Which parts count towards the score, and their weight. */
   score: { feast?: number; music?: number; houses?: number };
+  /** Things the player can spend on to raise the score; 2 or 3 per festival. */
+  choices?: FestivalChoice[];
+  /** Days every family feels the festival's joy, by score tier (0 poor .. 3 legendary). */
+  mood?: number[];
   tiers?: { poorBelow: number; oneFamily: number; twoFamilies: number };
   /** Renown per score tier. */
   renown?: number;
@@ -34,6 +38,16 @@ export interface FestivalDef {
   names: { default: string } & Partial<Record<Culture, string>>;
   /** Names, dates and customs are unchecked by a folklore reviewer until this is true. */
   checked: boolean;
+}
+
+/** One way to get ready: spend `cost` now (until the day, it can be undone) to add `points` to a part of the score. */
+export interface FestivalChoice {
+  id: string;
+  /** Short and with the price, like 'Bigger bonfire: 40 wood'. */
+  label: string;
+  part: 'feast' | 'music' | 'houses' | 'decor';
+  points: number;
+  cost: Partial<Record<Resource, number>>;
 }
 
 export const FESTIVALS = festivalData.festivals as FestivalDef[];
@@ -105,21 +119,82 @@ export function festivalWarnings(state: GameState): string[] {
   return left < need ? [`After the feast ${Math.round(left)} food is left, and a winter needs about ${need}`] : [];
 }
 
-export function festivalScore(state: GameState, id = 'harvest'): { total: number; feast: number; music: number; houses: number; spent: number } {
+/** The choices a festival offers; none for a festival that leaves them out. */
+export function festivalChoices(id: string): FestivalChoice[] {
+  return festivalById(id).choices ?? [];
+}
+
+/** 0 poor, 1 good, 2 great, 3 legendary. */
+export function festivalTierName(tier: number): string {
+  return ['poor', 'good', 'great', 'legendary'][tier] ?? 'poor';
+}
+
+/** The points the choices made for a festival add to each part of its score. */
+function choicePoints(state: GameState, id: string): Record<FestivalChoice['part'], number> {
+  const points = { feast: 0, music: 0, houses: 0, decor: 0 };
+  const made = state.festival.prepared?.[id] ?? [];
+  for (const c of festivalChoices(id)) if (made.includes(c.id)) points[c.part] += c.points;
+  return points;
+}
+
+function preparable(state: GameState, id: string): string | null {
+  if (state.festival.next?.id !== id) return 'Only the next festival can be prepared';
+  if (state.day >= state.festival.next.day) return 'The day has come: it is too late to change the preparations';
+  return null;
+}
+
+/** Spends a choice's cost at once; it can be undone (and is refunded) until the festival's day. */
+export function prepareFestival(state: GameState, id: string, choiceId: string): string | null {
+  const choice = (() => {
+    try {
+      return festivalChoices(id).find((c) => c.id === choiceId);
+    } catch {
+      return undefined;
+    }
+  })();
+  if (!choice) return 'There is no such preparation';
+  const late = preparable(state, id);
+  if (late) return late;
+  if (state.festival.prepared?.[id]?.includes(choiceId)) return 'Already prepared';
+  for (const [r, n] of Object.entries(choice.cost) as [Resource, number][]) {
+    if (state.resources[r] < n) return `Not enough ${r} for ${choice.label}`;
+  }
+  for (const [r, n] of Object.entries(choice.cost) as [Resource, number][]) state.resources[r] -= n;
+  ((state.festival.prepared ??= {})[id] ??= []).push(choiceId);
+  return null;
+}
+
+/** Takes a choice back and refunds it in full. */
+export function unprepareFestival(state: GameState, id: string, choiceId: string): string | null {
+  const choice = festivalChoices(id).find((c) => c.id === choiceId);
+  const made = state.festival.prepared?.[id];
+  if (!choice || !made?.includes(choiceId)) return 'That is not prepared';
+  const late = preparable(state, id);
+  if (late) return late;
+  for (const [r, n] of Object.entries(choice.cost) as [Resource, number][]) state.resources[r] += n;
+  state.festival.prepared![id] = made.filter((c) => c !== choiceId);
+  return null;
+}
+
+export function festivalScore(state: GameState, id = 'harvest'): { total: number; feast: number; music: number; houses: number; decor: number; spent: number } {
   const w = festivalById(id).score;
+  const extra = choicePoints(state, id);
   const spent = Math.min(state.festival.feast, state.resources.food);
-  const feast = spent * (w.feast ?? 0);
+  const feast = spent * (w.feast ?? 0) + extra.feast;
   const music =
     (w.music ?? 0) *
-    state.villagers
-      .filter((v) => v.job === 'musician')
-      .reduce((sum, v) => {
-        const culture = state.families.find((f) => f.id === v.familyId)?.culture;
-        return sum + (culture === 'roma' ? F.romaMusicianPoints : F.musicianPoints);
-      }, 0);
+      state.villagers
+        .filter((v) => v.job === 'musician')
+        .reduce((sum, v) => {
+          const culture = state.families.find((f) => f.id === v.familyId)?.culture;
+          return sum + (culture === 'roma' ? F.romaMusicianPoints : F.musicianPoints);
+        }, 0) +
+    extra.music;
   const houses =
-    (w.houses ?? 0) * state.buildings.filter((b) => b.kind === 'house' && b.done && b.familyId !== undefined).length * F.pointsPerHouse;
-  return { total: Math.round(feast + music + houses), feast, music, houses, spent };
+    (w.houses ?? 0) * state.buildings.filter((b) => b.kind === 'house' && b.done && b.familyId !== undefined).length * F.pointsPerHouse +
+    extra.houses;
+  const decor = extra.decor;
+  return { total: Math.round(feast + music + houses + decor), feast, music, houses, decor, spent };
 }
 
 /** 0 for a failed festival, 1 for a poor one, 2 for one that draws a family, 3 for one that draws two. */
@@ -189,6 +264,15 @@ export function generateCandidate(state: GameState, others: FamilyCandidate[] = 
   throw new Error('No free surnames left');
 }
 
+function refundChoices(state: GameState, id: string): void {
+  const made = state.festival.prepared?.[id] ?? [];
+  for (const c of festivalChoices(id)) {
+    if (!made.includes(c.id)) continue;
+    for (const [r, n] of Object.entries(c.cost) as [Resource, number][]) state.resources[r] += n;
+  }
+  if (state.festival.prepared) state.festival.prepared[id] = [];
+}
+
 function record(state: GameState, id: string, held: boolean, score: number): void {
   (state.festival.history ??= []).push({ id, day: state.day, held, score });
 }
@@ -222,20 +306,25 @@ export function holdFestival(state: GameState, id = 'harvest'): void {
   if (problems.length) {
     // A missed festival does not wipe a result the player has not read yet; the history still records it.
     state.festival.result ??= { held: false, score: 0, problems, parts: { feast: 0, music: 0, houses: 0 } };
+    refundChoices(state, id); // nothing is lost on a festival that never happened
     record(state, id, false, 0);
     addLog(state, `There was no ${name} this year.`);
     return;
   }
   const score = festivalScore(state, id);
+  if (state.festival.prepared) state.festival.prepared[id] = []; // spent for good
   state.resources.food -= score.spent; // the food eaten, whatever the feast counts for in the score
   state.festival.feast = 0;
-  state.festival.result = { held: true, score: score.total, problems: [], parts: score };
+  const tier = Math.min(tierIn(id, score.total), activeFamilies(state).length < F.minFamilies ? 2 : 3);
+  state.festival.result = { held: true, score: score.total, problems: [], parts: score, tier };
+  
   if (id === 'harvest') state.festival.last = { day: state.day, score: score.total }; // read by goals, the market and winter as the harvest festival's result
   state.festival.held = (state.festival.held ?? 0) + 1;
   record(state, id, true, score.total);
   addLog(state, `The ${name} scored ${score.total}.`, true);
   const small = activeFamilies(state).length < F.minFamilies;
-  const tier = Math.min(tierIn(id, score.total), small ? 2 : 3);
+  const joyDays = def.mood?.[tier] ?? 0;
+  if (joyDays > 0) state.festival.joyUntilDay = state.day + joyDays;
   grantRenown(state, (def.renown ?? balance.renown.festival) * tier, `the ${name}`);
   const offered = small ? 0 : def.newcomers[tier] ?? 0;
   if (offered === 0) return;

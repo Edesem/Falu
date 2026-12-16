@@ -1,5 +1,5 @@
 import { calendarOf } from '../sim/calendar';
-import { festivalProblems, festivalScore, festivalWarnings } from '../sim/festival';
+import { festivalChoices, festivalProblems, festivalScore, festivalWarnings } from '../sim/festival';
 import { useGame } from './useGame';
 
 export function FestivalPanel() {
@@ -9,6 +9,8 @@ export function FestivalPanel() {
   const problems = festivalProblems(state);
   const score = festivalScore(state);
   const warnings = festivalWarnings(state);
+  const choices = festivalChoices('harvest');
+  const made = state.festival.prepared?.harvest ?? [];
   const daysLeft = season === 'summer' ? 31 - dayOfSeason : null;
   return (
     <section className="panel festival">
@@ -32,9 +34,26 @@ export function FestivalPanel() {
       <p>
         Expected score <b data-testid="festival-score">{score.total}</b>{' '}
         <small className="muted">
-          (feast {Math.round(score.feast)} + music {score.music} + houses {score.houses})
+          (feast {Math.round(score.feast)} + music {score.music} + houses {score.houses}
+          {score.decor > 0 ? ` + decorations ${score.decor}` : ''})
         </small>
       </p>
+      {choices.length > 0 && (
+        <div className="festival-choices">
+          <h3>Get ready</h3>
+          {choices.map((c) =>
+            made.includes(c.id) ? (
+              <button key={c.id} onClick={() => game.dispatch({ type: 'unprepareFestival', festival: 'harvest', choice: c.id })}>
+                Undo: {c.label}
+              </button>
+            ) : (
+              <button key={c.id} onClick={() => game.dispatch({ type: 'prepareFestival', festival: 'harvest', choice: c.id })}>
+                {c.label} (+{c.points} {c.part})
+              </button>
+            ),
+          )}
+        </div>
+      )}
       {problems.length > 0 && (
         <ul className="needs">
           {problems.map((p) => (
