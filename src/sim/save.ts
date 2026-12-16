@@ -93,6 +93,8 @@ export function deserialize(json: string): GameState {
   state.renown ??= balance.renown.legacyGrant;
   // Festivals held were not counted before: a village that has held one has at least one. Read by the tier check of the migration below.
   state.festival.held ??= state.festival.last ? 1 : 0;
+  // The calendar arrived without a save-version bump: the one festival an old village has held becomes its history. The next festival is filled in by the next day's tick.
+  state.festival.history ??= state.festival.last ? [{ id: 'harvest', day: state.festival.last.day, held: true, score: state.festival.last.score }] : [];
   // The Know-how tree arrived without a save-version bump. A save from before it has an `unlocked` list of buildings: it becomes nodes, and the list is dropped.
   const hadTree = !!state.progression;
   state.progression ??= newProgression();

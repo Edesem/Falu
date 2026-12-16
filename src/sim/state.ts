@@ -66,7 +66,11 @@ export interface FestivalState {
   result?: { held: boolean; score: number; problems: string[]; parts: { feast: number; music: number; houses: number } };
   offer?: { candidates: FamilyCandidate[]; picks: number };
   last?: { day: number; score: number };
-  /** How many harvest festivals the village has held; counts towards the tiers of the Know-how tree. */
+  /** Every festival the village held, or failed to hold, in order. */
+  history?: { id: string; day: number; held: boolean; score: number }[];
+  /** The next festival of the calendar and the day it falls on. */
+  next?: { id: string; day: number };
+  /** How many festivals the village has held; counts towards the tiers of the Know-how tree. */
   held?: number;
 }
 
@@ -353,7 +357,7 @@ function generateInitialState(seed: number, villageName: string, kind: 'bare' | 
     decisions: [],
     settings: { cozy: options.cozy ?? false },
     seasonStartPeople: 0,
-    festival: { feast: 0, held: 0 },
+    festival: { feast: 0, held: 0, history: [] },
     renown: 0,
     progression: newProgression(),
     goals: newGoals(),
