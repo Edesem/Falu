@@ -36,8 +36,12 @@ This is the MVP: one village, two years, families, winter and a harvest festival
   further as your stores near the storage cap, so sell before they fill.
 - **Toolbar**: the village fills the screen. The bottom toolbar opens one panel
   at a time: Build (1), Jobs (2), Festival (3), Village (4), Families (5),
-  News (6) and Know-how (7); Esc closes it. Buildings are learned in Know-how: finish the deed (chop 50 wood,
-  gather 30 stone…) and spend Renown to take the node; the Build menu links to it. Click a villager or building for its card.
+  News (6) and Know-how (7); Esc closes it. Know-how is the village's progression tree: branches are columns,
+  tiers (Homestead, Village, Large village, Market town) are rows. Each building is learned in two steps: finish its
+  deed by hand (chop 50 wood, gather 30 stone, pick 40 berries, build a house…), then spend Renown to take the node
+  (some cost nothing and are taken for you). The Build menu says "Learn X in Know-how" and opens the panel. Meeting a tier's
+  requirements (families, houses, a green, festivals held) moves the village up with a Renown reward and opens the next
+  tier's nodes; nothing is ever lost. Click a villager or building for its card.
   ☰ in the top bar holds sound, Cozy mode, save, load and new game.
 - Space pauses, Z / X / C set normal / fast / fastest. WASD, the arrow keys or
   middle-drag move around (a finger drag on a touch screen too); right-drag rotates and scroll zooms.
