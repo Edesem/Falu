@@ -173,7 +173,8 @@ export const newProgression = (): ProgressionState => ({ tier: 0, taken: [] });
 export function ruleModifier(state: Pick<GameState, 'progression'>, modifier: string): number {
   let value = 1;
   for (const id of state.progression.taken) {
-    for (const g of nodeById(id).grants) if (g.kind === 'rule' && g.modifier === modifier) value *= g.value;
+    const node = NODES.find((n) => n.id === id); // an id removed from the data is ignored, not a crash
+    for (const g of node?.grants ?? []) if (g.kind === 'rule' && g.modifier === modifier) value *= g.value;
   }
   return value;
 }
@@ -193,6 +194,7 @@ export function learnNode(state: GameState, id: string): string | null {
   if (state.renown < node.renownCost) return `Needs ${node.renownCost} Renown`;
   state.renown -= node.renownCost;
   state.progression.taken.push(id);
+  // Building grants unlock now; job and housePart grants have no consumers yet, and rule grants are read through `ruleModifier`.
   for (const g of node.grants) {
     if (g.kind === 'building' && !state.unlocked.includes(g.building)) state.unlocked.push(g.building);
   }

@@ -113,6 +113,14 @@ describe('rule modifiers', () => {
   });
 });
 
+describe('ruleModifier', () => {
+  it('ignores a taken id that is no longer in the data', () => {
+    const s = fresh();
+    s.progression.taken = ['removedNode'];
+    expect(() => spoilFood(s)).not.toThrow();
+  });
+});
+
 describe('dev tools', () => {
   it('learnAll takes every takeable node up to a tier and setTier sets it', () => {
     const store = new GameStore(createInitialState(1));

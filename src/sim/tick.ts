@@ -84,8 +84,8 @@ export function advanceDay(state: GameState, sightFrom = 0): void {
   if (calendarOf(state.day).dayOfSeason === balance.market.dayOfSeason && activeFamilies(state).length >= balance.market.minFamilies) {
     openMarket(state);
   }
+  checkTier(state); // the tier's requirements are met by the day's work
   // Goals are checked once a day, after the season has turned: a lapsed one is dropped and the strip is topped up.
-  checkTier(state);
   checkGoals(state);
   expireGoals(state);
   fillGoals(state);
