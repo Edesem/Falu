@@ -155,6 +155,11 @@ export function festivalGathering(s: GameState, v: Villager): boolean {
   return s.buildings.some((b) => b.kind === 'green' && b.done);
 }
 
+/** Whether it is the festival evening for this villager: they have left work and are at the green or on the way there or back. */
+export function festivalEvening(s: GameState, v: Villager, dayFraction: number): boolean {
+  return dayFraction >= LEAVE_WORK && dayFraction < HOME_FROM_FONO && festivalGathering(s, v);
+}
+
 /** Where one of the festival's company stands round the green, spread out like the fonó's. */
 function greenSpot(s: GameState, v: Villager): Point | null {
   if (!festivalGathering(s, v)) return null;

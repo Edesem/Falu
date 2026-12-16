@@ -3,8 +3,7 @@ import { addBuilding } from './building';
 import { createFullVillage, type GameState } from './state';
 import { holdFestival } from './festival';
 import { applyCommand } from './commands';
-import { villagerPosition, festivalGathering, festivalDancing } from './positions';
-import { fractionAt } from '../view/daylight';
+import { villagerPosition, festivalGathering, festivalDancing, festivalEvening } from './positions';
 
 const D = balance.daysPerSeason;
 const AUTUMN_FIRST = 2 * D;
@@ -20,7 +19,7 @@ function festivalDay(): { s: GameState; green: { x: number; y: number } } {
 
 const dist = (a: [number, number], b: [number, number]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const grownUp = (s: GameState) => s.villagers.find((v) => v.age >= 17)!;
-const EVENING = fractionAt(20.5, 'autumn');
+const EVENING = 0.85;
 
 describe('villagers gather at the green on a festival day', () => {
   it('a grown-up stands by the green in the evening and is home by the small hours', () => {
@@ -52,12 +51,33 @@ describe('villagers gather at the green on a festival day', () => {
     expect(festivalGathering(s, v)).toBe(false);
   });
 
-  it('young singles and musicians dance while they are at the green', () => {
+  it('the evening starts when work ends, not at midnight', () => {
     const { s } = festivalDay();
-    const young = s.villagers.find((v) => v.spouseId === undefined && v.betrothedId === undefined && v.age >= 15 && v.age <= 25);
-    if (young) expect(festivalDancing(s, young, EVENING)).toBe(true);
-    const old = s.villagers.find((v) => v.spouseId !== undefined && v.job !== 'musician')!;
-    expect(festivalDancing(s, old, EVENING)).toBe(false);
-    expect(festivalDancing(s, young ?? old, 0.2)).toBe(false);
+    const v = grownUp(s);
+    expect(festivalEvening(s, v, 0.4)).toBe(false);
+    expect(festivalEvening(s, v, EVENING)).toBe(true);
+    expect(festivalEvening(s, v, 0.99)).toBe(false);
+  });
+
+  it('young singles dance while they are at the green', () => {
+    const { s } = festivalDay();
+    const v = grownUp(s);
+    v.age = 20;
+    v.spouseId = undefined;
+    v.betrothedId = undefined;
+    v.job = 'farmer';
+    expect(festivalDancing(s, v, EVENING)).toBe(true);
+    expect(festivalDancing(s, v, 0.2)).toBe(false);
+  });
+
+  it('musicians dance too, and married farmers only watch', () => {
+    const { s } = festivalDay();
+    const v = grownUp(s);
+    v.age = 40;
+    v.spouseId = 99999;
+    v.job = 'farmer';
+    expect(festivalDancing(s, v, EVENING)).toBe(false);
+    v.job = 'musician';
+    expect(festivalDancing(s, v, EVENING)).toBe(true);
   });
 });

@@ -16,7 +16,8 @@ import { useGame } from '../ui/useGame';
 import type { GameState } from '../sim/state';
 import { fonoGlow } from './fonoLight';
 import { festivalHeldToday, festivalIdToday } from '../sim/festival';
-import { festivalDancing, festivalGathering, villagerPosition } from '../sim/positions';
+import { WORK_DAY } from '../sim/orders';
+import { festivalDancing, festivalEvening, villagerPosition } from '../sim/positions';
 import { createWalkers } from './walker';
 import { buildVillageSign, signPose } from './villageSign';
 import { TIERS } from '../sim/progression';
@@ -1155,8 +1156,8 @@ export function VillageView() {
         let [x, z] = villagerPosition(s, v, frac, true); // on a festival day the route ends at the green
         // A new job or order moves the target at once; walk there instead of jumping.
         [x, z] = walkers.step(v.id, [x, z], frameDt, speedFactor);
-        const dancing = festivalDancing(s, v, frac);
-        const jitter = festivalGathering(s, v) ? 0 : ((v.id * 97) % 7) / 20 - 0.15;
+        const dancing = festivalDancing(s, v, frac) && !walkers.isWalking(v.id);
+        const jitter = festivalEvening(s, v, frac) ? 0 : ((v.id * 97) % 7) / 20 - 0.15;
         g.position.x = x + jitter;
         g.position.z = z - jitter;
         seat(s.map, g, dancing ? Math.abs(Math.sin(t * 5 + i)) * 0.08 : 0);
@@ -1166,7 +1167,7 @@ export function VillageView() {
       for (const v of s.villagers) {
         const g = villagerMeshes.get(v.id);
         let m = idleMarkers.get(v.id);
-        const idle = !!g && canWork(v) && v.job === 'idle' && !v.task && !festivalGathering(s, v);
+        const idle = !!g && canWork(v) && v.job === 'idle' && !v.task && !festivalEvening(s, v, frac);
         if (idle && !m) {
           m = markOverlay(new THREE.Mesh(idleGeometry, idleMaterial));
           scene.add(m);
@@ -1218,7 +1219,7 @@ export function VillageView() {
       const flag = moveMarkerAt(s, sel);
       moveMarker.visible = !!flag;
       if (flag) moveMarker.position.set(flag[0], terrainHeight(s.map, flag[0], flag[1]) + 0.03, flag[1]);
-      workBarSprites.update(festivalHeldToday(s) ? [] : workBars(s, walkers.isWalking), (x, y) => terrainHeight(s.map, x, y));
+      workBarSprites.update(festivalHeldToday(s) && frac >= WORK_DAY.leaveWork ? [] : workBars(s, walkers.isWalking), (x, y) => terrainHeight(s.map, x, y));
       for (const b of badges) b.position.y = Math.sin(t * 2.5) * 0.05;
 
       wind.value = t;
