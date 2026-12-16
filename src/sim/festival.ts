@@ -66,6 +66,10 @@ export function setFestivalCalendar(defs: FestivalDef[]): void {
   calendar = defs;
 }
 
+export function festivalCalendar(): readonly FestivalDef[] {
+  return calendar;
+}
+
 export function festivalById(id: string): FestivalDef {
   const def = calendar.find((d) => d.id === id);
   if (!def) throw new Error(`Unknown festival ${id}`);
@@ -94,7 +98,7 @@ export function festivalNext(state: GameState): { id: string; day: number } {
   return best!;
 }
 
-function festivalName(state: GameState, def: FestivalDef): string {
+export function festivalName(state: GameState, def: FestivalDef): string {
   const counts = new Map<Culture, number>();
   for (const f of activeFamilies(state)) counts.set(f.culture, (counts.get(f.culture) ?? 0) + 1);
   const top = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
@@ -108,6 +112,49 @@ export function festivalProblems(state: GameState, id = 'harvest'): string[] {
   if (def.requirements.includes('musician') && !state.villagers.some((v) => v.job === 'musician')) problems.push('Assign at least one musician');
   if (def.requirements.includes('feast') && state.festival.feast <= 0) problems.push('Set food aside for the feast');
   return problems;
+}
+
+/** The festivals ahead, soonest first (at most `limit`), with the name the village would use and the days left. */
+export function upcomingFestivals(state: GameState, limit = 3): { id: string; name: string; day: number; daysLeft: number }[] {
+  const year = Math.floor(state.day / YEAR_DAYS);
+  const all: { id: string; name: string; day: number; daysLeft: number }[] = [];
+  for (let y = year; y <= year + 1; y++) {
+    for (const def of calendar) {
+      const day = dayInYear(def, y * YEAR_DAYS);
+      if (day > state.day) all.push({ id: def.id, name: festivalName(state, def), day, daysLeft: day - state.day });
+    }
+  }
+  return all.sort((a, b) => a.day - b.day).slice(0, limit);
+}
+
+const REQUIREMENT_LABELS: Record<FestivalRequirement, string> = {
+  green: 'A village green',
+  musician: 'A musician',
+  feast: 'Food set aside for the feast',
+};
+
+/** What a festival asks for, each marked met or missing. */
+export function festivalReadiness(state: GameState, id: string): { label: string; met: boolean }[] {
+  const def = festivalById(id);
+  const missing = new Set(festivalProblems(state, id));
+  const problemOf: Record<FestivalRequirement, string> = { green: 'Build a village green', musician: 'Assign at least one musician', feast: 'Set food aside for the feast' };
+  return def.requirements.map((r) => ({ label: REQUIREMENT_LABELS[r], met: !missing.has(problemOf[r]) }));
+}
+
+/** The score expected now, its tier, and what the next tier asks for. A small village's tier is capped at great. */
+export function festivalExpectation(state: GameState, id: string) {
+  const score = festivalScore(state, id);
+  const small = activeFamilies(state).length < F.minFamilies;
+  const tier = Math.min(tierIn(id, score.total), small ? 2 : 3);
+  const t = festivalTiers(festivalById(id));
+  const thresholds = [t.poorBelow, t.oneFamily, t.twoFamilies];
+  const nextAt = tier < (small ? 2 : 3) ? thresholds[tier] : undefined;
+  return {
+    score,
+    tier,
+    tierName: festivalTierName(tier),
+    next: nextAt === undefined ? undefined : { name: festivalTierName(tier + 1), at: nextAt, missing: Math.max(0, nextAt - score.total) },
+  };
 }
 
 /** Cautions that do not stop the festival: the feast should not eat the food needed to get through winter. */
@@ -315,7 +362,7 @@ export function holdFestival(state: GameState, id = 'harvest'): void {
   const problems = festivalProblems(state, id);
   if (problems.length) {
     // A missed festival does not wipe a result the player has not read yet; the history still records it.
-    state.festival.result ??= { held: false, score: 0, problems, parts: { feast: 0, music: 0, houses: 0 } };
+    state.festival.result ??= { held: false, score: 0, problems, parts: { feast: 0, music: 0, houses: 0 }, id };
     refundChoices(state, id); // nothing is lost on a festival that never happened
     record(state, id, false, 0);
     addLog(state, `There was no ${name} this year.`);
@@ -326,15 +373,16 @@ export function holdFestival(state: GameState, id = 'harvest'): void {
   state.resources.food -= score.spent; // the food eaten, whatever the feast counts for in the score
   state.festival.feast = 0;
   const tier = Math.min(tierIn(id, score.total), activeFamilies(state).length < F.minFamilies ? 2 : 3);
-  state.festival.result = { held: true, score: score.total, problems: [], parts: score, tier };
+  const renown = (def.renown ?? balance.renown.festival) * tier;
+  const joyDays = def.mood?.[tier] ?? 0;
+  state.festival.result = { held: true, score: score.total, problems: [], parts: score, tier, id, renown, joyDays };
   if (id === 'harvest') state.festival.last = { day: state.day, score: score.total }; // read by goals, the market and winter as the harvest festival's result
   state.festival.held = (state.festival.held ?? 0) + 1;
   record(state, id, true, score.total);
   addLog(state, `The ${name} scored ${score.total}.`, true);
   const small = activeFamilies(state).length < F.minFamilies;
-  const joyDays = def.mood?.[tier] ?? 0;
   if (joyDays > 0) state.festival.joyUntilDay = state.day + joyDays;
-  grantRenown(state, (def.renown ?? balance.renown.festival) * tier, `the ${name}`);
+  grantRenown(state, renown, `the ${name}`);
   const offered = small ? 0 : def.newcomers[tier] ?? 0;
   if (offered === 0) return;
   const candidates: FamilyCandidate[] = [];
