@@ -1,5 +1,5 @@
 import data from './progression.json';
-import { type GameState } from './state';
+import { activeFamilies, type GameState } from './state';
 import { ruleProgress, type Progress, type UnlockRule } from './unlocks';
 import type { BuildingKind } from './map';
 
@@ -92,6 +92,7 @@ export function validateProgression(d: ProgressionData, buildingKinds: readonly 
       if (g.kind === 'building' && g.building !== 'street' && !buildingKinds.includes(g.building)) out.push(`node ${n.id}: unknown building ${g.building}`);
     }
     for (const kind of Object.keys(n.deed.built ?? {})) if (!buildingKinds.includes(kind)) out.push(`node ${n.id}: deed names unknown building ${kind}`);
+    if (!n.later && !n.deed.gathered && !n.deed.built) out.push(`node ${n.id}: needs a deed (or later: true)`);
     if (n.renownCost < 0) out.push(`node ${n.id}: negative Renown cost`);
   }
   for (const t of d.tiers) {
@@ -146,7 +147,7 @@ export function tierProgress(state: GameState): TierProgress {
   if (!next) return { current, requirements: [], met: false };
   const req = next.requirements;
   const requirements: Progress[] = [];
-  if (req.families) requirements.push({ text: `${req.families} families`, have: Math.min(req.families, state.families.length), need: req.families });
+  if (req.families) requirements.push({ text: `${req.families} families`, have: Math.min(req.families, activeFamilies(state).length), need: req.families });
   if (req.houses) {
     const houses = state.buildings.filter((b) => b.kind === 'house' && b.done).length;
     requirements.push({ text: `${req.houses} houses`, have: Math.min(req.houses, houses), need: req.houses });

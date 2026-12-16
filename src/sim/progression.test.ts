@@ -37,6 +37,12 @@ describe('progression data', () => {
     expect(bad((d) => (d.tiers[1].requirements.buildings = { gren: 1 } as never)).join()).toMatch(/village.*building/);
   });
 
+  it('catches a node with no deed that is not a placeholder', () => {
+    const d = clone();
+    d.nodes[0].deed = {};
+    expect(validateProgression(d, BUILDING_KINDS).join()).toMatch(/woodcutterHut.*deed/);
+  });
+
   it('keeps every old unlock reachable with the same deed', () => {
     for (const rule of balance.unlocks as { building: string; gathered?: object; built?: object }[]) {
       const grant = NODES.find((n) => n.grants.some((g) => g.kind === 'building' && g.building === rule.building));
@@ -189,6 +195,16 @@ describe('progression in saves and festivals', () => {
     const old = JSON.parse(serialize(s));
     delete old.state.progression;
     expect(deserialize(JSON.stringify(old)).progression).toEqual({ tier: 0, taken: [] });
+  });
+
+  it('counts the festivals an older save already held, and only active families', () => {
+    const s = createInitialState(1);
+    s.festival.last = { day: 5, score: 3 };
+    delete s.festival.held;
+    expect(deserialize(serialize(s)).festival.held).toBe(1);
+    s.progression = { tier: 0, taken: [] };
+    s.families.push({ ...s.families[0], id: 9999, leftOnDay: 3 });
+    expect(tierProgress(s).requirements[0]).toMatchObject({ have: 1, need: 2 });
   });
 
   it('counts a held harvest festival, and not a missed one', () => {

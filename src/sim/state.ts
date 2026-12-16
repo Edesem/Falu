@@ -354,7 +354,7 @@ function generateInitialState(seed: number, villageName: string, kind: 'bare' | 
     decisions: [],
     settings: { cozy: options.cozy ?? false },
     seasonStartPeople: 0,
-    festival: { feast: 0 },
+    festival: { feast: 0, held: 0 },
     renown: 0,
     progression: newProgression(),
     goals: newGoals(),
