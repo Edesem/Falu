@@ -1,19 +1,19 @@
-import { festivalById, festivalChoices, festivalExpectation, festivalName, festivalReadiness, festivalWarnings, upcomingFestivals } from '../sim/festival';
+import { festivalOrHarvest, festivalChoices, festivalExpectation, festivalName, festivalReadiness, festivalWarnings, upcomingFestivals } from '../sim/festival';
 import { useGame } from './useGame';
 
 export function FestivalPanel() {
   const game = useGame();
   const { state } = game;
-  const nextId = state.festival.next?.id;
-  const id = nextId ?? 'harvest';
-  const def = festivalById(id);
+  const def = festivalOrHarvest(state.festival.next?.id);
+  const id = def.id;
+  const nextId = state.festival.next && state.festival.next.id === id ? id : undefined;
   const readiness = festivalReadiness(state, id);
   const { score, tierName, next } = festivalExpectation(state, id);
   const coming = upcomingFestivals(state, 3);
   const warnings = festivalWarnings(state);
   const choices = nextId ? festivalChoices(nextId) : [];
   const made = (nextId && state.festival.prepared?.[nextId]) || [];
-  const daysLeft = state.festival.next ? state.festival.next.day - state.day : null;
+  const daysLeft = nextId && state.festival.next ? state.festival.next.day - state.day : null;
   const name = festivalName(state, def);
   const title = name.charAt(0).toUpperCase() + name.slice(1);
   const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;

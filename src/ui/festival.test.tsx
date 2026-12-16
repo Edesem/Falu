@@ -183,3 +183,19 @@ describe('FestivalResult breakdown and rewards', () => {
     expect(screen.getByTestId('festival-rewards').textContent).toMatch(/nothing/i);
   });
 });
+
+describe('festival ids that are no longer in the data', () => {
+  it('fall back to the harvest festival instead of crashing', () => {
+    const store = new GameStore(createFullVillage());
+    store.state.festival.next = { id: 'gone', day: store.state.day + 5 };
+    store.state.festival.result = { held: true, score: 80, problems: [], parts: { feast: 0, music: 0, houses: 80 }, tier: 1, id: 'gone' };
+    renderWith(
+      <>
+        <FestivalPanel />
+        <FestivalResult />
+      </>,
+      store,
+    );
+    expect(screen.getAllByText(/harvest festival/i).length).toBeGreaterThan(0);
+  });
+});

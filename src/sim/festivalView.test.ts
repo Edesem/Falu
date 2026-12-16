@@ -1,6 +1,6 @@
 import balance from './balance.json';
 import { addBuilding } from './building';
-import { festivalExpectation, festivalReadiness, holdFestival, setFestivalCalendar, upcomingFestivals, FESTIVALS, type FestivalDef } from './festival';
+import { festivalExpectation, festivalNext, festivalReadiness, holdFestival, setFestivalCalendar, upcomingFestivals, FESTIVALS, type FestivalDef } from './festival';
 import { checkGoals, eligibleTemplates, fillGoals, goalProgress, startGoal } from './goals';
 import { createFullVillage, type GameState } from './state';
 
@@ -127,5 +127,18 @@ describe('festival goal a few days before', () => {
     expect(eligibleTemplates(s).map((t) => t.id)).not.toContain('festivalSoon');
     expect(goalProgress(s, { ...startGoal(s, 'festivalSoon') }).need).toBeGreaterThan(0);
     fillGoals(s);
+  });
+});
+
+describe('festivals the village cannot hold', () => {
+  const gated: FestivalDef = { ...carol, id: 'gated', season: 'winter', day: 1, cultures: ['saxon'] };
+
+  it('are skipped by the next festival and the upcoming list', () => {
+    setFestivalCalendar([...FESTIVALS, gated, carol]);
+    const s = village();
+    s.families.forEach((f) => (f.culture = 'hungarian'));
+    s.day = 3 * D - 1;
+    expect(upcomingFestivals(s, 1)[0].id).toBe('carol');
+    expect(festivalNext(s).id).toBe('carol');
   });
 });

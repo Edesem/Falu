@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { festivalById, festivalName, festivalTierName } from '../sim/festival';
+import { festivalOrHarvest, festivalName, festivalTierName } from '../sim/festival';
 import { CULTURE_LABELS, JOB_LABELS } from './labels';
 import { useGame } from './useGame';
 
@@ -8,7 +8,7 @@ export function FestivalResult() {
   const { result, offer } = game.state.festival;
   const [picked, setPicked] = useState<number[]>([]);
   if (!result) return null;
-  const def = festivalById(result.id ?? 'harvest');
+  const def = festivalOrHarvest(result.id);
   const name = festivalName(game.state, def);
   const title = name.charAt(0).toUpperCase() + name.slice(1);
   const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;

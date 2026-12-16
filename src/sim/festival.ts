@@ -66,6 +66,11 @@ export function setFestivalCalendar(defs: FestivalDef[]): void {
   calendar = defs;
 }
 
+/** The festival with this id, or the harvest festival when the id is not in the data (an old save); for what the UI shows. */
+export function festivalOrHarvest(id: string | undefined): FestivalDef {
+  return calendar.find((d) => d.id === id) ?? festivalById('harvest');
+}
+
 export function festivalCalendar(): readonly FestivalDef[] {
   return calendar;
 }
@@ -92,7 +97,7 @@ export function festivalNext(state: GameState): { id: string; day: number } {
   for (let year = Math.floor(state.day / YEAR_DAYS); year <= Math.floor(state.day / YEAR_DAYS) + 1; year++) {
     for (const def of calendar) {
       const day = dayInYear(def, year * YEAR_DAYS);
-      if (day > state.day && (!best || day < best.day)) best = { id: def.id, day };
+      if (day > state.day && canHold(state, def) && (!best || day < best.day)) best = { id: def.id, day };
     }
   }
   return best!;
@@ -105,13 +110,16 @@ export function festivalName(state: GameState, def: FestivalDef): string {
   return (top && def.names[top]) || def.names.default;
 }
 
+const REQUIREMENTS: Record<FestivalRequirement, { label: string; problem: string; met: (state: GameState) => boolean }> = {
+  green: { label: 'A village green', problem: 'Build a village green', met: (s) => s.buildings.some((b) => b.kind === 'green' && b.done) },
+  musician: { label: 'A musician', problem: 'Assign at least one musician', met: (s) => s.villagers.some((v) => v.job === 'musician') },
+  feast: { label: 'Food set aside for the feast', problem: 'Set food aside for the feast', met: (s) => s.festival.feast > 0 },
+};
+
 export function festivalProblems(state: GameState, id = 'harvest'): string[] {
-  const def = festivalById(id);
-  const problems: string[] = [];
-  if (def.requirements.includes('green') && !state.buildings.some((b) => b.kind === 'green' && b.done)) problems.push('Build a village green');
-  if (def.requirements.includes('musician') && !state.villagers.some((v) => v.job === 'musician')) problems.push('Assign at least one musician');
-  if (def.requirements.includes('feast') && state.festival.feast <= 0) problems.push('Set food aside for the feast');
-  return problems;
+  return festivalById(id)
+    .requirements.filter((r) => !REQUIREMENTS[r].met(state))
+    .map((r) => REQUIREMENTS[r].problem);
 }
 
 /** The festivals ahead, soonest first (at most `limit`), with the name the village would use and the days left. */
@@ -121,24 +129,15 @@ export function upcomingFestivals(state: GameState, limit = 3): { id: string; na
   for (let y = year; y <= year + 1; y++) {
     for (const def of calendar) {
       const day = dayInYear(def, y * YEAR_DAYS);
-      if (day > state.day) all.push({ id: def.id, name: festivalName(state, def), day, daysLeft: day - state.day });
+      if (day > state.day && canHold(state, def)) all.push({ id: def.id, name: festivalName(state, def), day, daysLeft: day - state.day });
     }
   }
   return all.sort((a, b) => a.day - b.day).slice(0, limit);
 }
 
-const REQUIREMENT_LABELS: Record<FestivalRequirement, string> = {
-  green: 'A village green',
-  musician: 'A musician',
-  feast: 'Food set aside for the feast',
-};
-
 /** What a festival asks for, each marked met or missing. */
 export function festivalReadiness(state: GameState, id: string): { label: string; met: boolean }[] {
-  const def = festivalById(id);
-  const missing = new Set(festivalProblems(state, id));
-  const problemOf: Record<FestivalRequirement, string> = { green: 'Build a village green', musician: 'Assign at least one musician', feast: 'Set food aside for the feast' };
-  return def.requirements.map((r) => ({ label: REQUIREMENT_LABELS[r], met: !missing.has(problemOf[r]) }));
+  return festivalById(id).requirements.map((r) => ({ label: REQUIREMENTS[r].label, met: REQUIREMENTS[r].met(state) }));
 }
 
 /** The score expected now, its tier, and what the next tier asks for. A small village's tier is capped at great. */
