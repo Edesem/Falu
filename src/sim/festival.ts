@@ -293,6 +293,16 @@ export function holdDueFestivals(state: GameState): void {
   }
 }
 
+/** Whether a festival was held today, so the village gathers at the green. */
+export function festivalHeldToday(state: GameState): boolean {
+  return festivalIdToday(state) !== undefined;
+}
+
+/** The festival held today, if any. */
+export function festivalIdToday(state: GameState): string | undefined {
+  return (state.festival.history ?? []).find((h) => h.day === state.day && h.held)?.id;
+}
+
 /** Keeps `festival.next` pointing at the next festival of the calendar. */
 export function updateNextFestival(state: GameState): void {
   state.festival.next = festivalNext(state);

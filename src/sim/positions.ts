@@ -1,7 +1,8 @@
 import balance from './balance.json';
 import type { Building, BuildingKind, Region, Stream } from './map';
 import { calendarOf } from './calendar';
-import { attendsFono, fonoOpen } from './fonoAttendance';
+import { attendsFono, fonoOpen, isYoung } from './fonoAttendance';
+import { festivalHeldToday } from './festival';
 import { JOB_SPECS } from './jobs';
 import { bankPoint, distanceToWater, riverBankPoint } from './world';
 import { gatherSpot, homePoint, standingSpot, yardOf, yardPoint, villageCentre, walkerSpot, walkUnitsPerDay, WORK_DAY } from './orders';
@@ -148,6 +149,33 @@ function fonoSpot(s: GameState, v: Villager): Point | null {
   return [fono.x + Math.cos(angle) * r, fono.y + Math.sin(angle) * r];
 }
 
+/** Whether this villager goes to the green today: a festival was held and the village has its green. Children come too; someone sent to a spot does not. */
+export function festivalGathering(s: GameState, v: Villager): boolean {
+  if (v.task?.type === 'go' || !festivalHeldToday(s)) return false;
+  return s.buildings.some((b) => b.kind === 'green' && b.done);
+}
+
+/** Whether it is the festival evening for this villager: they have left work and are at the green or on the way there or back. */
+export function festivalEvening(s: GameState, v: Villager, dayFraction: number): boolean {
+  return dayFraction >= LEAVE_WORK && dayFraction < HOME_FROM_FONO && festivalGathering(s, v);
+}
+
+/** Where one of the festival's company stands round the green, spread out like the fonó's. */
+function greenSpot(s: GameState, v: Villager): Point | null {
+  if (!festivalGathering(s, v)) return null;
+  const green = s.buildings.find((b) => b.kind === 'green' && b.done);
+  if (!green) return null;
+  const angle = v.id * 2.4;
+  const r = 1.1 + 0.15 * (v.id % 3);
+  return [green.x + Math.cos(angle) * r, green.y + Math.sin(angle) * r];
+}
+
+/** Whether this villager is dancing at the green at this fraction of the day: the young singles and the musicians, while the gathering lasts. */
+export function festivalDancing(s: GameState, v: Villager, dayFraction: number): boolean {
+  if (!festivalGathering(s, v) || dayFraction < AT_FONO || dayFraction >= LEAVE_FONO) return false;
+  return v.job === 'musician' || (v.age >= balance.fono.minAge && isYoung(v));
+}
+
 export { standingSpot };
 
 /**
@@ -211,7 +239,7 @@ function routinePosition(s: GameState, v: Villager, dayFraction: number, house: 
   if (dayFraction <= AT_WORK && !(task?.type === 'gather' && task.early)) return leg(home, workAt(0), 0, AT_WORK);
   if (dayFraction < LEAVE_WORK) return workAt((dayFraction - AT_WORK) / (LEAVE_WORK - AT_WORK));
   const work = workAt(1);
-  const spot = fonoSpot(s, v);
+  const spot = greenSpot(s, v) ?? fonoSpot(s, v);
   if (spot) {
     if (dayFraction < AT_FONO) return leg(work, spot, LEAVE_WORK, AT_FONO - LEAVE_WORK);
     if (dayFraction < LEAVE_FONO) return spot;

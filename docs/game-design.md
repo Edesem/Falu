@@ -452,6 +452,10 @@ Each festival in `festivals.json` can list 2–3 `choices`: an id, a short label
 
 Tiers keep the old thresholds and get names: **poor** (below `poorBelow`, pays nothing), **good** (Renown ×1), **great** (×2, the harvest festival's first family) and **legendary** (×3, its second family). A poor festival costs nothing beyond what was spent. Per-tier rewards are Renown, `newcomers` and `mood`: a list of days all families feel "enjoyed the festival" by tier (harvest: 10 days at great, 20 at legendary). The result card names the tier and shows decorations in the breakdown.
 
+#### Gathering in the view (Fun 4, issue #447)
+
+On the day a festival is held (it is in `festival.history` with `held`), everyone whose job is not a player move order walks to the village green after work, the same pattern as the fonó (arrive by 19:15, stay until about 22:00, walk home), and stands in a ring round it. The festival wins over the fonó on the same evening. The young singles and the musicians dance (arms up, a bounce) while the gathering lasts; the rest stand and watch. The green is dressed per festival (`festivalLookFor` in `view/effects.ts`): sheaves for the harvest, a bonfire for Midsummer, lanterns for carolling, a long table for St Martin's, eggs for Easter, bunting for any festival added with data only. Nobody gathers when the festival failed for lack of a green, musician or feast.
+
 ### Ambitions (all optional)
 
 Built in Fun 2: *Reach 100 villagers*, *Five generations* (simplified to one family line) and *Never trade* (three years). Waiting for their systems: market town, prettiest village, famous product. Not yet in the data: the dance competition and the go-between ambition. See "Ambitions in the sim (Fun 2)".

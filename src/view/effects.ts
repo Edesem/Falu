@@ -137,3 +137,51 @@ export class Birds {
     }
   }
 }
+
+export type FestivalLook = 'sheaves' | 'bonfire' | 'lanterns' | 'table' | 'eggs' | 'bunting';
+
+const LOOKS: Record<string, FestivalLook> = { harvest: 'sheaves', midsummer: 'bonfire', carolling: 'lanterns', stMartin: 'table', easter: 'eggs' };
+
+/** How the green is dressed for a festival; a festival added with data only gets bunting. */
+export function festivalLookFor(id: string): FestivalLook {
+  return LOOKS[id] ?? 'bunting';
+}
+
+/** The decorations for a festival, centred on the origin (put the group on the green). Procedural, from a few shared parts. */
+export function buildFestivalDecor(look: FestivalLook): THREE.Group {
+  const g = new THREE.Group();
+  const add = (geo: THREE.BufferGeometry, color: string, x: number, y: number, z: number, emissive = false): THREE.Mesh => {
+    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color, roughness: 0.8, ...(emissive ? { emissive: color, emissiveIntensity: 1.2 } : {}) }));
+    m.position.set(x, y, z);
+    g.add(m);
+    return m;
+  };
+  const ring = (n: number, r: number, f: (x: number, z: number, i: number) => void) => {
+    for (let i = 0; i < n; i++) f(Math.cos((i / n) * Math.PI * 2) * r, Math.sin((i / n) * Math.PI * 2) * r, i);
+  };
+  switch (look) {
+    case 'sheaves':
+      ring(6, 1.7, (x, z) => add(new THREE.ConeGeometry(0.14, 0.45, 6), '#d8b45a', x, 0.22, z));
+      break;
+    case 'bonfire':
+      add(new THREE.ConeGeometry(0.4, 0.8, 7), '#5a3a20', 0, 0.4, 0);
+      add(new THREE.ConeGeometry(0.28, 0.7, 7), '#ff8a2a', 0, 0.85, 0, true);
+      break;
+    case 'lanterns':
+      ring(8, 1.6, (x, z) => {
+        add(new THREE.CylinderGeometry(0.015, 0.015, 0.6, 4), '#4a3a2a', x, 0.3, z);
+        add(new THREE.SphereGeometry(0.06, 6, 5), '#ffd27a', x, 0.62, z, true);
+      });
+      break;
+    case 'table':
+      add(new THREE.BoxGeometry(2.2, 0.06, 0.45), '#8a6a45', 0, 0.42, 0);
+      for (const x of [-0.9, 0.9]) for (const z of [-0.15, 0.15]) add(new THREE.BoxGeometry(0.05, 0.4, 0.05), '#6b4428', x, 0.2, z);
+      break;
+    case 'eggs':
+      ring(7, 1.6, (x, z, i) => add(new THREE.SphereGeometry(0.07, 6, 5), ['#c0392b', '#2e86c1', '#f1c40f'][i % 3], x, 0.07, z));
+      break;
+    default:
+      ring(8, 1.7, (x, z, i) => add(new THREE.BoxGeometry(0.2, 0.2, 0.01), ['#c0392b', '#f1c40f', '#2e86c1'][i % 3], x, 0.5, z));
+  }
+  return g;
+}
