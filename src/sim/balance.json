@@ -510,6 +510,10 @@
     "poorBelow": 50,
     "minFamilies": 2
   },
+  "renown": {
+    "festival": 5,
+    "legacyGrant": 0
+  },
   "newcomerWaitDays": 15,
   "pacing": {
     "maxMinutesBetweenRewards": 30,

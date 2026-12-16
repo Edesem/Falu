@@ -2,7 +2,7 @@ import balance from './balance.json';
 import { addBuilding } from './building';
 import { addHouseOnNewPlot } from './testing/testPose';
 import { applyCommand } from './commands';
-import { festivalProblems, festivalScore, generateCandidate } from './festival';
+import { festivalProblems, festivalScore, festivalTier, generateCandidate, holdFestival } from './festival';
 import { createFullVillage, type GameState } from './state';
 import { startSeason } from './seasons';
 import { advanceDay } from './tick';
@@ -50,6 +50,28 @@ describe('festival score', () => {
     expect(festivalScore(s).total).toBe(40 + 35 + 20);
     s.villagers.find((v) => v.name === 'Maria')!.job = 'musician';
     expect(festivalScore(s).total).toBe(40 + 35 + 20 + 20);
+  });
+});
+
+describe('festival Renown', () => {
+  it('tiers the score', () => {
+    const F = balance.festival;
+    expect([0, F.poorBelow - 1, F.poorBelow, F.oneFamily, F.twoFamilies].map(festivalTier)).toEqual([0, 0, 1, 2, 3]);
+  });
+
+  it('pays Renown by score tier when held', () => {
+    const s = withGreen(createFullVillage());
+    s.festival.feast = 60;
+    holdFestival(s);
+    expect(s.festival.result).toMatchObject({ held: true });
+    expect(s.renown).toBe(balance.renown.festival * festivalTier(s.festival.result!.score));
+    expect(s.renown).toBeGreaterThan(0);
+  });
+
+  it('a cancelled festival pays nothing', () => {
+    const s = createFullVillage();
+    holdFestival(s);
+    expect(s.renown).toBe(0);
   });
 });
 

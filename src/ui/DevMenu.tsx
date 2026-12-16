@@ -97,6 +97,7 @@ export function DevMenu({ available = devMenuAvailable(import.meta.env.DEV, wind
       <h4>Cheats</h4>
       <div className="dev-row">
         <button onClick={() => game.grantResources(100)}>+100 of everything</button>
+        <button onClick={() => game.grantRenown(25)}>+25 Renown</button>
         <button onClick={() => game.revealMap()}>Reveal map ({Math.round(exploredFraction(game.state) * 100)}%)</button>
       </div>
       <p className="dev-hint">Press ` to show or hide. Skipping runs the real daily simulation; going back is not possible.</p>

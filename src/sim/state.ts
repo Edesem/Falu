@@ -202,6 +202,8 @@ export interface GameState {
   seasonStartPeople: number;
   lastDay?: DayReport;
   festival: FestivalState;
+  /** Reward resource earned from goals, festivals and deeds; never lost. Spent in the Know-how tree. */
+  renown: number;
   /** The winter spinning house: whether it is warm, and how the winter evenings have gone. */
   fono: FonoState;
   identity?: Culture;
@@ -309,6 +311,7 @@ function generateInitialState(seed: number, villageName: string, kind: 'bare' | 
     settings: { cozy: options.cozy ?? false },
     seasonStartPeople: 0,
     festival: { feast: 0 },
+    renown: 0,
     fono: emptyFono(),
   };
   for (const f of families) {

@@ -87,6 +87,14 @@ describe('dev tools on the store', () => {
     for (const r of RESOURCES) expect(g.state.resources[r]).toBe(before[r] + 100);
   });
 
+  it('grantRenown adds Renown, logs it and notifies', () => {
+    const g = new GameStore(createFullVillage());
+    const v = g.version;
+    g.grantRenown(25);
+    expect(g.state.renown).toBe(25);
+    expect(g.version).toBeGreaterThan(v);
+  });
+
   it('revealMap lifts all the fog', () => {
     const g = new GameStore(createFullVillage());
     g.revealMap();

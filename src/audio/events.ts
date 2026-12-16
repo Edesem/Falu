@@ -10,6 +10,7 @@ export type SoundEvent =
   | 'festival'
   | 'festivalCancelled'
   | 'decision'
+  | 'renown'
   | 'refused';
 
 /** The few facts about the game that sounds react to. */
@@ -24,6 +25,7 @@ export interface Snapshot {
   market: boolean;
   festival: 'none' | 'held' | 'cancelled';
   decisions: number;
+  renown: number;
 }
 
 export function takeSnapshot(state: GameState): Snapshot {
@@ -37,6 +39,7 @@ export function takeSnapshot(state: GameState): Snapshot {
     market: state.market?.open === true,
     festival: result ? (result.held ? 'held' : 'cancelled') : 'none',
     decisions: state.decisions.length,
+    renown: state.renown,
   };
 }
 
@@ -66,5 +69,6 @@ export function soundEventsBetween(a: Snapshot, b: Snapshot): SoundEvent[] {
     out.push(b.festival === 'held' ? 'festival' : 'festivalCancelled');
   }
   if (b.decisions > a.decisions) out.push('decision');
+  if (b.renown > a.renown) out.push('renown');
   return out;
 }

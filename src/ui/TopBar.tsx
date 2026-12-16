@@ -96,6 +96,13 @@ export function TopBar({ onNewGame }: { onNewGame?: () => void } = {}) {
             <small className={delta[r] < 0 ? 'neg' : 'pos'}>{fmtDelta(delta[r])}</small>
           </span>
         ))}
+        <span
+          className="resource"
+          data-testid="renown"
+          title="Renown: earned from festivals (and soon goals, tiers and first-time deeds). Spent in the Know-how tree."
+        >
+          ⭐ Renown <b>{fmt(state.renown)}</b>
+        </span>
       </span>
       {idle.length > 0 && (
         <button

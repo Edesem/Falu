@@ -1,3 +1,4 @@
+import { grantRenown } from './renown';
 import { revealWalkedDay } from './sight';
 import balance from './balance.json';
 import { applyCommand, type Command } from './commands';
@@ -174,6 +175,12 @@ export class GameStore {
   /** Dev tool: adds `amount` of every resource. */
   grantResources(amount: number): void {
     for (const r of RESOURCES) this.state.resources[r] += amount;
+    this.changed();
+  }
+
+  /** Dev tool: adds Renown. */
+  grantRenown(amount: number): void {
+    grantRenown(this.state, amount, 'a gift from the dev menu');
     this.changed();
   }
 

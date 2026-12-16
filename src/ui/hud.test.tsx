@@ -169,3 +169,15 @@ describe('TopBar: settings tucked into a menu', () => {
     expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
   });
 });
+
+describe('Renown in the top bar', () => {
+  it('shows the count with a tooltip on where it comes from and what it buys', () => {
+    const store = new GameStore();
+    store.state.renown = 7;
+    renderWith(<TopBar />, store);
+    const el = screen.getByTestId('renown');
+    expect(el.textContent).toContain('7');
+    expect(el.getAttribute('title')).toMatch(/festival/i);
+    expect(el.getAttribute('title')).toMatch(/Know-how/);
+  });
+});
