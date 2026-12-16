@@ -84,6 +84,19 @@ describe('Dock: the bottom toolbar', () => {
     expect(document.querySelector('.dock-panel')).toBeNull();
   });
 
+  it('opens the Know-how panel with key 7 and from a panel request', () => {
+    renderWith(<Dock />);
+    expect(screen.getByRole('button', { name: /Know-how/ }).textContent).toContain('7');
+    fireEvent.keyDown(window, { key: '7' });
+    expect(heading('Know-how')).toBeTruthy();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(heading('Know-how')).toBeNull();
+    act(() => ui.openPanel('knowhow'));
+    expect(heading('Know-how')).toBeTruthy();
+    act(() => ui.openPanel('village'));
+    expect(heading('Know-how')).toBeNull();
+  });
+
   it('ignores a held key, so the panel does not flicker', () => {
     renderWith(<Dock />);
     fireEvent.keyDown(window, { key: '2' });

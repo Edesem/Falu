@@ -86,3 +86,17 @@ describe('Ambitions in the Village panel', () => {
     expect(screen.getByTestId('celebration').className).not.toContain('big');
   });
 });
+
+describe('Tier progress in the Village panel', () => {
+  it('shows the tier and what the next one needs', () => {
+    const store = setup();
+    act(() => {
+      store.state.progression.tier = 0;
+      store.dispatch({ type: 'setFeast', amount: 0 });
+    });
+    const el = screen.getByTestId('tier-progress');
+    expect(el.textContent).toMatch(/Homestead/);
+    expect(el.textContent).toMatch(/village/);
+    expect(el.textContent).toMatch(/2 families/);
+  });
+});

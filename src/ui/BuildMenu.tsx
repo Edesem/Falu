@@ -6,7 +6,7 @@ import type { GameState } from '../sim/state';
 import { BUILDING_KINDS, DEFAULT_HOUSE, SHUTTER_COLOURS, type BuildingKind, type HouseOptions } from '../sim/map';
 import { cachedBuildingPreview, requestBuildingPreview } from '../view/buildingPreview';
 import { BUILD_CATEGORIES, type BuildEntry } from './buildCategories';
-import { deedProgress, isUnlocked, nodeGranting, nodeState, type Unlockable } from '../sim/progression';
+import { deedProgress, isUnlocked, nodeGranting, nodeState, UNLOCK_NAMES, type Unlockable } from '../sim/progression';
 import { BUILDING_LABELS, fmtCost } from './labels';
 import { useUi } from './uiState';
 import { useGame } from './useGame';
@@ -18,13 +18,13 @@ const TOOL_INFO = {
   remove: { label: 'Remove', icon: '🧹', title: 'Remove a path, an empty plot or an unfinished site' },
 } as const;
 
-const KIND_ICONS: Record<string, string> = {
+export const KIND_ICONS: Record<string, string> = {
   house: '🏠', field: '🌾', woodcutterHut: '🪓', reedBed: '🌿', clayPit: '🧱',
   storehouse: '📦', green: '🌳', quarry: '⛏', gatherersHut: '🧺', spinningHouse: '🧵',
 };
 
 /** The building's picture, drawn after the render; the icon shows until it is ready. */
-function BuildingThumb({ kind, house }: { kind: BuildingKind; house?: HouseOptions }) {
+export function BuildingThumb({ kind, house }: { kind: BuildingKind; house?: HouseOptions }) {
   const [picture, setPicture] = useState<string | null>(() => cachedBuildingPreview(kind, house) ?? null);
   useEffect(() => {
     let live = true;
@@ -39,7 +39,7 @@ function BuildingThumb({ kind, house }: { kind: BuildingKind; house?: HouseOptio
 }
 
 /** A picture of the building as it will stand, or an icon where the browser cannot draw one. */
-function Thumb({ id, icon, picture }: { id: string; icon: string; picture: string | null }) {
+export function Thumb({ id, icon, picture }: { id: string; icon: string; picture: string | null }) {
   return picture ? (
     <img className="thumb" data-testid={`thumb-${id}`} src={picture} alt="" draggable={false} />
   ) : (
@@ -88,7 +88,7 @@ export function BuildMenu() {
   const game = useGame();
   const { state, version } = game;
   const room = useRoom(state, version);
-  const { tool, setTool, buildCategory: category, setBuildCategory: setCategory, notify } = useUi();
+  const { tool, setTool, buildCategory: category, setBuildCategory: setCategory, notify, openPanel } = useUi();
   const [house, setHouseState] = useState<HouseOptions>(DEFAULT_HOUSE);
   // Keep a house tool that is already picked in step with the choices.
   const setHouse = (next: HouseOptions) => {
@@ -119,6 +119,17 @@ export function BuildMenu() {
         Learn{node.renownCost ? ` (${node.renownCost} Renown)` : ''}
       </button>
     ) : null;
+  };
+  /** Sends the player to the node that opens this: "Learn X in Know-how". */
+  const knowHowLink = (what: Unlockable) => {
+    // A node in a tier not yet reached is hidden in the panel: do not send the player to look for it.
+    const node = nodeGranting(what);
+    if (!node || node.tier > state.progression.tier) return null;
+    return (
+    <button className="small kh-link" onClick={() => openPanel('knowhow')}>
+      Learn {UNLOCK_NAMES[what]} in Know-how
+    </button>
+    );
   };
   const pathLocked = !isUnlocked(state, 'street');
   const active = (k: string) =>
@@ -157,6 +168,7 @@ export function BuildMenu() {
           </button>
           {locked && <small className="unlock-hint">Paths: {progressText('street')}</small>}
           {locked && learnButton('street')}
+          {locked && knowHowLink('street')}
         </li>
       );
     }
@@ -177,6 +189,7 @@ export function BuildMenu() {
           <>
             <small className="unlock-hint">{progressText(kind)}</small>
             {learnButton(kind)}
+            {knowHowLink(kind)}
           </>
         ) : (
           <small>

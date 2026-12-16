@@ -42,6 +42,20 @@ function setup(ids: string[], cozy = false) {
   return store;
 }
 
+describe('GoalsStrip tier goal', () => {
+  it('shows the next tier as a goal once the village is close, and not before', () => {
+    const store = setup([]);
+    expect(screen.queryByTestId('goal-tier')).toBeNull();
+    act(() => {
+      store.state.families = store.state.families.slice(0, 1);
+      for (let i = 0; i < 3; i++) store.state.buildings.push({ id: 800 + i, kind: i < 2 ? 'house' : 'green', done: true } as never);
+      store.state.buildings.push({ id: 810, kind: 'house', done: true } as never);
+      store.dispatch({ type: 'setFeast', amount: 0 });
+    });
+    expect(screen.getByTestId('goal-tier').textContent).toMatch(/village/i);
+  });
+});
+
 describe('GoalsStrip', () => {
   it('lists each active goal with its progress', () => {
     const store = setup(['storeWood', 'buildStorehouse']);

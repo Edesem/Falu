@@ -75,6 +75,8 @@ export interface ProgressionTier {
 }
 
 export interface ProgressionData {
+  /** How much of the next tier's requirements (0 to 1) makes it a goal in the strip. */
+  tierCloseFraction: number;
   branches: { id: string; name: string }[];
   tiers: ProgressionTier[];
   nodes: ProgressionNode[];
@@ -127,6 +129,7 @@ export function validateProgression(d: ProgressionData, buildingKinds: readonly 
     if (!n.later && !n.deed.gathered && !n.deed.built) out.push(`node ${n.id}: needs a deed (or later: true)`);
     if (n.renownCost < 0) out.push(`node ${n.id}: negative Renown cost`);
   }
+  if (!(d.tierCloseFraction >= 0 && d.tierCloseFraction <= 1)) out.push('tierCloseFraction must be between 0 and 1');
   for (const t of d.tiers) {
     for (const kind of Object.keys(t.requirements.buildings ?? {})) if (!buildingKinds.includes(kind)) out.push(`tier ${t.id}: unknown building ${kind}`);
   }
@@ -191,12 +194,9 @@ export interface TierProgress {
   met: boolean;
 }
 
-/** How the village stands against the next tier's requirements. */
-export function tierProgress(state: GameState): TierProgress {
-  const current = TIERS[state.progression.tier];
-  const next = TIERS[state.progression.tier + 1];
-  if (!next) return { current, requirements: [], met: false };
-  const req = next.requirements;
+/** How the village stands against one tier's requirements. */
+export function tierRequirements(state: GameState, index: number): Progress[] {
+  const req = TIERS[index]?.requirements ?? {};
   const requirements: Progress[] = [];
   if (req.families) requirements.push({ text: `${req.families} families`, have: Math.min(req.families, activeFamilies(state).length), need: req.families });
   if (req.houses) {
@@ -210,7 +210,28 @@ export function tierProgress(state: GameState): TierProgress {
     requirements.push({ text, have: Math.min(need, have), need });
   }
   if (req.festivals) requirements.push({ text: `${req.festivals} ${plural(req.festivals, 'festival', 'festivals')} held`, have: Math.min(req.festivals, state.festival.held ?? 0), need: req.festivals });
+  return requirements;
+}
+
+/** How the village stands against the next tier's requirements. */
+export function tierProgress(state: GameState): TierProgress {
+  const current = TIERS[state.progression.tier];
+  const next = TIERS[state.progression.tier + 1];
+  if (!next) return { current, requirements: [], met: false };
+  const requirements = tierRequirements(state, state.progression.tier + 1);
   return { current, next, requirements, met: requirements.every((r) => r.have >= r.need) };
+}
+
+/** The next tier as a goal for the strip, once the village is close (data: `tierCloseFraction`); null when far, met or at the top. */
+export function tierGoal(state: GameState): { text: string; have: number; need: number } | null {
+  const p = tierProgress(state);
+  if (!p.next || p.met) return null;
+  if (p.requirements.length === 0) return null;
+  // Each requirement counts the same, whatever its size (10 houses must not drown out one festival).
+  const share = p.requirements.reduce((a, r) => a + r.have / r.need, 0) / p.requirements.length;
+  if (share < DATA.tierCloseFraction) return null;
+  const need = 100;
+  return { text: `Grow into a ${p.next.name.en.toLowerCase()}`, have: Math.floor(share * need), need };
 }
 
 /** A new game starts at the homestead with nothing learned. */

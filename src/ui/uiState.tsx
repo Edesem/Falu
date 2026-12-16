@@ -47,6 +47,9 @@ interface UiState {
   /** A request to move the camera to a map position; `n` goes up with each request so repeats count. */
   focus: { x: number; y: number; n: number } | null;
   focusOn: (x: number, y: number) => void;
+  /** A request to open a dock panel by id (the Build menu's link to Know-how); `n` goes up with each request. */
+  panelRequest: { id: string; n: number } | null;
+  openPanel: (id: string) => void;
 }
 
 const GOALS_KEY = 'falu-goals-open';
@@ -77,13 +80,15 @@ export function UiProvider({ children }: { children: ReactNode }) {
     }
   }, []);
   const focusOn = useCallback((x: number, y: number) => setFocus((f) => ({ x, y, n: (f?.n ?? 0) + 1 })), []);
+  const [panelRequest, setPanelRequest] = useState<UiState['panelRequest']>(null);
+  const openPanel = useCallback((id: string) => setPanelRequest((r) => ({ id, n: (r?.n ?? 0) + 1 })), []);
   const rotateTool = useCallback((steps: number) => setTool((t) => rotatedTool(t, steps)), []);
   const notify = (msg: string | null) => {
     setNotice(msg);
     if (msg) setNotices((n) => n + 1);
   };
   return (
-    <UiContext.Provider value={{ tool, setTool, rotateTool, selection, select, notice, notify, notices, buildCategory, setBuildCategory, goalsOpen, setGoalsOpen, focus, focusOn }}>{children}</UiContext.Provider>
+    <UiContext.Provider value={{ tool, setTool, rotateTool, selection, select, notice, notify, notices, buildCategory, setBuildCategory, goalsOpen, setGoalsOpen, focus, focusOn, panelRequest, openPanel }}>{children}</UiContext.Provider>
   );
 }
 

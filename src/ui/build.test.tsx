@@ -184,7 +184,7 @@ describe('BuildMenu', () => {
     openTab('Jobs');
     const quarry = screen.getByTestId('build-quarry');
     expect(quarry.textContent).toMatch(/Gather 30 stone: 12\/30/);
-    expect(within(quarry).getByRole('button').hasAttribute('disabled')).toBe(true);
+    expect(within(quarry).getAllByRole('button')[0].hasAttribute('disabled')).toBe(true);
     expect(quarry.className).toMatch(/locked/);
     expect(screen.getByTestId('build-gatherersHut').textContent).toMatch(/Pick 40 berries: 0\/40/);
     openTab('Village');
@@ -515,7 +515,68 @@ describe('Inspector', () => {
   });
 });
 
+describe('the build menu link to Know-how', () => {
+  it('tells a locked building which node to learn and opens the panel', () => {
+    const store = new GameStore(createFullVillage());
+    lockAll(store.state);
+    let opened = '';
+    function Spy() {
+      const { panelRequest } = useUi();
+      opened = panelRequest?.id ?? '';
+      return null;
+    }
+    renderWith(
+      <>
+        <BuildMenu />
+        <Spy />
+      </>,
+      store,
+    );
+    openTab('Jobs');
+    const quarry = screen.getByTestId('build-quarry');
+    fireEvent.click(within(quarry).getByRole('button', { name: /Learn .* in Know-how/ }));
+    expect(opened).toBe('knowhow');
+  });
+});
+
+describe('the build menu link to Know-how (hidden tiers)', () => {
+  it('does not link to a node the panel hides behind a locked tier', () => {
+    const store = new GameStore(createFullVillage());
+    lockAll(store.state);
+    store.state.progression.tier = 0;
+    renderWith(<BuildMenu />, store);
+    openTab('Jobs');
+    expect(within(screen.getByTestId('build-spinningHouse')).queryByRole('button', { name: /in Know-how/ })).toBeNull();
+    expect(within(screen.getByTestId('build-quarry')).getByRole('button', { name: /in Know-how/ })).toBeTruthy();
+  });
+});
+
 describe('the unlock celebration', () => {
+  it('sums up a long list of nodes that became available at once', () => {
+    const store = new GameStore(createFullVillage());
+    lockAll(store.state);
+    store.state.progression.tier = 0;
+    renderWith(<UnlockCelebration />, store);
+    act(() => {
+      store.state.gathered = { wood: 50, stone: 30, food: 40 };
+      store.dispatch({ type: 'setFeast', amount: 0 });
+    });
+    expect(screen.getByTestId('celebration').textContent).toMatch(/\d+ new nodes? in Know-how/);
+  });
+
+  it('tells the player when a node becomes available, once', () => {
+    const store = new GameStore(createFullVillage());
+    lockAll(store.state);
+    renderWith(<UnlockCelebration />, store);
+    expect(screen.queryByTestId('celebration')).toBeNull();
+    act(() => {
+      store.state.gathered.food = 40;
+      store.dispatch({ type: 'setFeast', amount: 0 });
+    });
+    expect(screen.getByTestId('celebration').textContent).toMatch(/gatherer’s hut.*Know-how/i);
+  });
+
+
   it('congratulates the village when a building is unlocked', () => {
     const store = new GameStore(createFullVillage());
     lockAll(store.state);

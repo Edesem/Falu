@@ -326,3 +326,27 @@ button.small { font-size: 11px; padding: 0 5px; }
 .ambitions.done li { opacity: 0.75; }
 .goals-strip .goal.ambition { border-color: #d8c6a4; }
 .celebration.big { font-size: 1.15em; padding: 14px 22px; border: 2px solid #d4a017; box-shadow: 0 0 24px rgba(212, 160, 23, 0.6); }
+
+/* Know-how panel */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.dock-panel.knowhow-panel { width: min(1180px, calc(100vw - 24px)); max-height: calc(100vh - 150px); }
+.knowhow .kh-sub { margin: 0 0 6px; }
+.kh-scroll { overflow-x: auto; }
+.kh-tree { border-collapse: separate; border-spacing: 4px; width: 100%; table-layout: fixed; font-size: 12px; }
+.kh-tree th { text-align: left; font-weight: 600; padding: 2px 4px; vertical-align: top; }
+.kh-tree thead th { text-align: center; }
+.kh-tree tbody th { width: 84px; }
+.kh-tree td { vertical-align: top; padding: 0; }
+.kh-band td { padding: 6px 8px; background: #e9e0c8; border-radius: 6px; font-style: italic; opacity: 0.85; }
+.kh-cards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.kh-node { display: flex; gap: 6px; padding: 4px; border: 1px solid #d8c6a4; border-radius: 6px; background: #fbf6e6; }
+.kh-node .thumb { width: 40px; height: 40px; flex: none; display: flex; align-items: center; justify-content: center; font-size: 24px; object-fit: contain; }
+.kh-body { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.kh-body small { display: block; }
+.kh-node.locked { opacity: 0.8; }
+.kh-node.taken { background: #e4efd2; border-color: #8fae5f; }
+.kh-node.available { border-color: #d9a21b; background: #fff3c4; box-shadow: 0 0 8px 2px rgba(230,170,30,0.55); }
+.kh-deed.done { color: #4d7a22; }
+.kh-prereq { font-style: italic; }
+.kh-link { margin-top: 2px; }
+@media (prefers-reduced-motion: no-preference) { .kh-node.available { transition: box-shadow 0.3s; } }

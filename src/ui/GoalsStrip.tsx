@@ -1,4 +1,5 @@
 import { ambitionProgress, availableAmbitions, goalProgress } from '../sim/goals';
+import { tierGoal } from '../sim/progression';
 import type { Goal } from '../sim/state';
 import { goalFocus } from './goalFocus';
 import { useUi } from './uiState';
@@ -9,11 +10,12 @@ const ICONS: Record<Goal['kind'], string> = { stockpile: '📦', build: '🔨', 
 /** The village's current goals at the left edge: icon, text, progress. Clicking one takes the camera to its work. */
 export function GoalsStrip() {
   const game = useGame();
-  const { goalsOpen, setGoalsOpen, focusOn } = useUi();
+  const { goalsOpen, setGoalsOpen, focusOn, openPanel } = useUi();
   const s = game.state;
   const goals = s.goals.active;
   const pinned = availableAmbitions(s).find((a) => a.id === s.goals.ambitions.pinned);
-  const count = goals.length + (pinned ? 1 : 0);
+  const tier = tierGoal(s);
+  const count = goals.length + (pinned ? 1 : 0) + (tier ? 1 : 0);
   if (count === 0) return null;
   const toggle = (
     <button className="small goals-toggle" aria-expanded={goalsOpen} aria-label={goalsOpen ? 'Collapse goals' : 'Expand goals'} onClick={() => setGoalsOpen(!goalsOpen)}>
@@ -58,6 +60,20 @@ export function GoalsStrip() {
               </li>
             );
           })}
+          {tier && (
+            <li data-testid="goal-tier">
+              <button className="goal" aria-label={`${tier.text}: ${tier.have} of ${tier.need}. Open Know-how`} onClick={() => openPanel('knowhow')}>
+                <span aria-hidden>🏘</span>
+                <span className="goal-text">{tier.text}</span>
+                <span className="goal-count">
+                  {tier.have} / {tier.need}
+                </span>
+                <span className="goal-bar" role="progressbar" aria-label={tier.text} aria-valuemin={0} aria-valuemax={tier.need} aria-valuenow={tier.have}>
+                  <span style={{ width: `${Math.round((tier.have / tier.need) * 100)}%` }} />
+                </span>
+              </button>
+            </li>
+          )}
           {pinned &&
             (() => {
               const { have, need } = ambitionProgress(s, pinned.id);
