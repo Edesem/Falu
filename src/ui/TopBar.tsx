@@ -99,7 +99,7 @@ export function TopBar({ onNewGame }: { onNewGame?: () => void } = {}) {
         <span
           className="resource"
           data-testid="renown"
-          title="Renown: earned from festivals (and soon goals, tiers and first-time deeds). Spent in the Know-how tree."
+          title="Renown: earned from holding festivals. Spent in the Know-how tree."
         >
           ⭐ Renown <b>{fmt(state.renown)}</b>
         </span>

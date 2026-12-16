@@ -19,11 +19,14 @@ describe('renown', () => {
     expect(line.text).toContain('the harvest festival');
   });
 
-  it('ignores zero, negative and fractional-nonsense amounts', () => {
+  it('ignores zero, negative and non-finite amounts, and rounds down fractions', () => {
     const s = createFullVillage();
     const logs = s.log.length;
     grantRenown(s, 0, 'nothing');
     grantRenown(s, -3, 'nothing');
+    grantRenown(s, Infinity, 'nothing');
+    grantRenown(s, NaN, 'nothing');
+    grantRenown(s, 0.5, 'nothing');
     expect(s.renown).toBe(0);
     expect(s.log.length).toBe(logs);
   });
@@ -37,5 +40,13 @@ describe('renown', () => {
   it('an old save loads with the legacy grant (0 by default)', () => {
     expect(deserialize(JSON.stringify(fixtureV5)).renown).toBe(balance.renown.legacyGrant);
     expect(balance.renown.legacyGrant).toBe(0);
+  });
+});
+
+describe('whole numbers', () => {
+  it('floors a fraction of at least one', () => {
+    const s = createFullVillage();
+    grantRenown(s, 2.7, 'a test');
+    expect(s.renown).toBe(2);
   });
 });

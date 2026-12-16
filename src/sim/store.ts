@@ -1,4 +1,3 @@
-import { grantRenown } from './renown';
 import { revealWalkedDay } from './sight';
 import balance from './balance.json';
 import { applyCommand, type Command } from './commands';
@@ -180,7 +179,7 @@ export class GameStore {
 
   /** Dev tool: adds Renown. */
   grantRenown(amount: number): void {
-    grantRenown(this.state, amount, 'a gift from the dev menu');
+    this.state.renown += amount; // no chronicle line: a dev gift is not village history
     this.changed();
   }
 

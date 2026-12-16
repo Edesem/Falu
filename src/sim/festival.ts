@@ -116,7 +116,8 @@ export function holdFestival(state: GameState): void {
   state.festival.last = { day: state.day, score: score.total };
   addLog(state, `The harvest festival scored ${score.total}.`, true);
   grantRenown(state, balance.renown.festival * festivalTier(score.total), 'the harvest festival');
-  const offered = score.total >= F.twoFamilies ? 3 : score.total >= F.oneFamily ? 2 : 0;
+  const tier = festivalTier(score.total);
+  const offered = tier >= 2 ? tier : 0;
   if (offered === 0) return;
   const candidates: FamilyCandidate[] = [];
   for (let i = 0; i < offered; i++) candidates.push(generateCandidate(state, candidates));
