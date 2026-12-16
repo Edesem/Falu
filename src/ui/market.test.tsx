@@ -3,6 +3,7 @@ import { render, screen, fireEvent, cleanup, within, act } from '@testing-librar
 import { welcomeFamily } from '../sim/festival';
 import { createFullVillage } from '../sim/state';
 import { GameStore } from '../sim/store';
+import balance from '../sim/balance.json';
 import { advanceDay } from '../sim/tick';
 import { GameProvider } from './useGame';
 import { UiProvider, useUi } from './uiState';
@@ -20,10 +21,13 @@ function renderWith(ui: React.ReactNode, store = new GameStore(createFullVillage
   return store;
 }
 
+/** The day the market opens (calendar days count from 1). */
+const MARKET = balance.market.dayOfSeason - 1;
+
 describe('MarketDay', () => {
   it('opens on market day with the three neighbours and lets you sell', () => {
     const store = new GameStore(createFullVillage());
-    while (store.state.day < 15) advanceDay(store.state);
+    while (store.state.day < MARKET) advanceDay(store.state);
     store.state.summary = undefined;
     renderWith(<MarketDay />, store);
     const dialog = screen.getByRole('dialog');
@@ -40,7 +44,7 @@ describe('MarketDay', () => {
 describe('MarketDay readability', () => {
   function openMarket() {
     const store = new GameStore(createFullVillage());
-    while (store.state.day < 15) advanceDay(store.state);
+    while (store.state.day < MARKET) advanceDay(store.state);
     store.state.summary = undefined;
     store.state.resources.coins = 500;
     renderWith(<MarketDay />, store);
@@ -97,7 +101,7 @@ describe('MarketDay notices', () => {
 
   it('does not show a stale notice from elsewhere when market day opens', () => {
     const store = new GameStore(createFullVillage());
-    while (store.state.day < 14) advanceDay(store.state);
+    while (store.state.day < MARKET - 1) advanceDay(store.state);
     store.state.summary = undefined;
     renderWith(
       <>
@@ -119,7 +123,7 @@ describe('MarketDay notices', () => {
 
   it('does not show a notice raised while a season summary hid the open market', () => {
     const store = new GameStore(createFullVillage());
-    while (store.state.day < 15) advanceDay(store.state);
+    while (store.state.day < MARKET) advanceDay(store.state);
     expect(store.state.market?.open).toBe(true);
     store.state.summary = { ...(store.state.summary ?? ({} as never)) };
     renderWith(
@@ -139,7 +143,7 @@ describe('MarketDay notices', () => {
 
   it('disables Sell when you hold fewer than a full lot, instead of previewing a sale it would refuse', () => {
     const store = new GameStore(createFullVillage());
-    while (store.state.day < 15) advanceDay(store.state);
+    while (store.state.day < MARKET) advanceDay(store.state);
     store.state.summary = undefined;
     store.state.resources.wood = 3;
     renderWith(<MarketDay />, store);
@@ -151,7 +155,7 @@ describe('MarketDay notices', () => {
 
   it('explains that sell prices fall as the stores fill', () => {
     const store = new GameStore(createFullVillage());
-    while (store.state.day < 15) advanceDay(store.state);
+    while (store.state.day < MARKET) advanceDay(store.state);
     store.state.summary = undefined;
     renderWith(<MarketDay />, store);
     expect(screen.getByRole('dialog').textContent).toMatch(/stores fill|full stores/i);
