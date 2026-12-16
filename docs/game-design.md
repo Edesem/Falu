@@ -418,7 +418,7 @@ This is a real place with a painful history between these communities, so the sy
 
 Festivals are the main gentle goal: each one asks for things, and a well-prepared village throws a bigger, happier celebration that draws new families. There are no forced win conditions; players pick ambitions if they want them.
 
-### Festival calendar (first pass)
+### Festival calendar (first pass, with decisions)
 
 | Season | Festival | What it asks for |
 | --- | --- | --- |
@@ -432,6 +432,15 @@ Festivals are the main gentle goal: each one asks for things, and a well-prepare
 | Autumn | St Martin's Day (11 November) | Geese and a long table |
 
 Each culture brings its own festival flavour. Mixed villages can host both versions, so they get the busiest calendar. The exact list needs checking against folklore sources for each region (see Open questions).
+
+#### Decisions (Fun 4, issue #439)
+
+These settle the shape of the calendar before it is built. The owner can overrule any of them; change this section if so.
+
+1. **At least one festival per season; the Fun 4 set is five.** Winter: Christmas carolling. Spring: Easter. Summer: Midsummer bonfires (early summer) and the harvest festival (end of summer, as today). Autumn: St Martin's Day. Luca's chair, *farsang* and the grape harvest (*szüret*) stay in the table above as later additions: they are not part of Fun 4, so no season gets a third festival yet and each gap stays about 15 days. A second festival in a season is allowed only where it is a different kind of festival (summer's two are).
+2. **Homesteads get small festivals.** `festival.minFamilies` (2) keeps applying to the harvest festival only, as today. Every other festival opens at 1 family (a `minFamilies` field per festival in `festivals.json`). With fewer than 2 families the festival is "small": its score tier is capped at *good*, so it pays Renown and mood but no newcomers. This gives a one-family homestead a payoff every season ("chill first") without making the harvest festival's newcomer role trivial.
+3. **Newcomers.** The harvest festival keeps its role unchanged (one family at 100+, two at 180+). Midsummer and St Martin's Day can bring one family at tier *legendary* only (visitors who stay). Christmas carolling and Easter bring none: they pay Renown, mood and sometimes a product or fame boost. A small festival (decision 2) never brings newcomers.
+4. **Folklore check.** Until a reviewer is found, the project owner is the reviewer. Every festival in `festivals.json` carries a `checked` flag, false at first, and cites its source in a comment field. Names, dates and customs ship as "unchecked" and are tracked in one GitHub issue per culture (Hungarian, Romanian) asking for community, museum or folklore-source review. Nothing culture-specific is final until its flag is true. This answers the "Checking" open question for Fun 4 only; the wider question for all regions stays open.
 
 ### Ambitions (all optional)
 
