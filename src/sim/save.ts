@@ -86,6 +86,8 @@ export function deserialize(json: string): GameState {
   }
   // Version 8 raised a tree's wood from 30 to 50 (an amount above 30 is already new): an old tree holds the same share of its capacity as before, so none regrows for free.
   if (data.version < 8) for (const n of state.nodes) if (n.kind === 'tree' && n.amount <= OLD_TREE_AMOUNT && !isSapling(state, n)) n.amount = Math.round((n.amount * balance.nodes.tree.amount) / OLD_TREE_AMOUNT);
+  // Renown arrived without a save-version bump: an older save starts with the legacy grant.
+  state.renown ??= balance.renown.legacyGrant;
   // Version 7 added the winter spinning house record.
   state.fono ??= emptyFono();
   // Spinners now work in a spinning house. A village without one sends them back to idle, and says so.

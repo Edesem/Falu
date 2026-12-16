@@ -177,6 +177,12 @@ export class GameStore {
     this.changed();
   }
 
+  /** Dev tool: adds Renown. */
+  grantRenown(amount: number): void {
+    this.state.renown += amount; // no chronicle line: a dev gift is not village history
+    this.changed();
+  }
+
   /** Dev tool: lifts the fog over the whole map. */
   revealMap(): void {
     this.state.explored.fill(1);

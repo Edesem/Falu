@@ -1,5 +1,6 @@
 import balance from './balance.json';
 import families from './families.json';
+import { grantRenown } from './renown';
 import { familyName, nameOfSex } from './names';
 import { nextRandom } from './rng';
 import { activeFamilies, addLog, marryFoundingCouple, type Culture, type Family, type FamilyCandidate, type GameState, type WorkJob } from './state';
@@ -36,6 +37,11 @@ export function festivalScore(state: GameState): { total: number; feast: number;
   const houses =
     state.buildings.filter((b) => b.kind === 'house' && b.done && b.familyId !== undefined).length * F.pointsPerHouse;
   return { total: Math.round(feast + music + houses), feast, music, houses };
+}
+
+/** 0 for a failed festival, 1 for a poor one, 2 for one that draws a family, 3 for one that draws two. */
+export function festivalTier(score: number): number {
+  return score >= F.twoFamilies ? 3 : score >= F.oneFamily ? 2 : score >= F.poorBelow ? 1 : 0;
 }
 
 function pick<T>(state: GameState, list: T[]): T {
@@ -109,7 +115,9 @@ export function holdFestival(state: GameState): void {
   state.festival.result = { held: true, score: score.total, problems: [], parts: score };
   state.festival.last = { day: state.day, score: score.total };
   addLog(state, `The harvest festival scored ${score.total}.`, true);
-  const offered = score.total >= F.twoFamilies ? 3 : score.total >= F.oneFamily ? 2 : 0;
+  grantRenown(state, balance.renown.festival * festivalTier(score.total), 'the harvest festival');
+  const tier = festivalTier(score.total);
+  const offered = tier >= 2 ? tier : 0;
   if (offered === 0) return;
   const candidates: FamilyCandidate[] = [];
   for (let i = 0; i < offered; i++) candidates.push(generateCandidate(state, candidates));

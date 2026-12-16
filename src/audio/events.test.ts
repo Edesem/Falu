@@ -18,6 +18,11 @@ describe('sound events from game changes', () => {
     expect(changed(() => {})).toEqual([]);
   });
 
+  it('earning Renown is a small cue, and spending or no change is silent', () => {
+    expect(changed((s) => void (s.renown += 5))).toEqual(['renown']);
+    expect(changed(() => {})).toEqual([]);
+  });
+
   it('a new building site or path is a placement', () => {
     expect(changed((s) => addBuilding(s, 'field', { x: 20.5, y: 20.5, rot: 0 }))).toEqual(['placed']);
     expect(changed((s) => {

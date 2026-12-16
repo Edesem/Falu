@@ -323,6 +323,10 @@ export class AudioEngine {
         bell(79, t, 0.25);
         bell(83, t + 0.15, 0.25);
         break;
+      case 'renown':
+        bell(88, t, 0.18);
+        bell(93, t + 0.1, 0.18);
+        break;
       case 'refused':
         this.knock(t, 300, 0.5);
         tone(45, t, 0.15, 0.4);

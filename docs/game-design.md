@@ -384,6 +384,7 @@ Short-term goals (2–3 at a time, see the "Fun 2" milestone) give the player so
 
 - **Yes:** completing a goal, holding a festival (scaled by its score), reaching a tier, first-time deeds (first market day held, first newcomer family welcomed, and so on). Each pays once per goal, festival or deed.
 - **No: market sales and trade volume.** Renown for sales would turn the market into a grinding loop (buy cheap, sell dear, repeat) and fight the chill feel. Trade can still *lead to* Renown through goals ("Hold a market day with 3 families") and first-time deeds, which pay once.
+- **Festival rule:** a held festival pays `renown.festival` × its score tier: 0 below `festival.poorBelow`, 1 poor, 2 at `oneFamily`, 3 at `twoFamilies`. A cancelled festival pays nothing.
 - Renown is never lost and never decays. All amounts live in `balance.json` (`renown.*`).
 
 ### Declining and rerolling goals
@@ -394,7 +395,7 @@ Short-term goals (2–3 at a time, see the "Fun 2" milestone) give the player so
 
 ### How Renown is shown
 
-- **A number in the top bar next to coins**, with a tooltip saying where it comes from and what it buys. A visible number makes Renown feel like a real reward when a goal completes.
+- **A number in the top bar next to coins** (⭐ Renown), with a tooltip saying where it comes from and what it buys. A visible number makes Renown feel like a real reward when a goal completes.
 - The Know-how tree shows progress toward the next affordable node, so the player sees what the number is for. Cozy mode hides nothing here: Renown has no threat or deadline attached.
 
 ## Art direction
