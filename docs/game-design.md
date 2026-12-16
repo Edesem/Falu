@@ -376,6 +376,27 @@ Each culture brings its own festival flavour. Mixed villages can host both versi
 - **Csilla** plays on Ambitious in Mezőség. Her neighbours are mostly Romanian, so she welcomes Romanian families, builds an Orthodox church and becomes a market town on good trade.
 - **Dávid** stays mixed on purpose and becomes the go-between every other village depends on.
 
+## Goals, Renown and ambitions
+
+Short-term goals (2–3 at a time, see the "Fun 2" milestone) give the player something to do next. **Renown** is the reward for them and is spent in the Know-how tree. These rules decide how it can be earned, so it cannot be farmed.
+
+### Where Renown comes from
+
+- **Yes:** completing a goal, holding a festival (scaled by its score), reaching a tier, first-time deeds (first market day held, first newcomer family welcomed, and so on). Each pays once per goal, festival or deed.
+- **No: market sales and trade volume.** Renown for sales would turn the market into a grinding loop (buy cheap, sell dear, repeat) and fight the chill feel. Trade can still *lead to* Renown through goals ("Hold a market day with 3 families") and first-time deeds, which pay once.
+- Renown is never lost and never decays. All amounts live in `balance.json` (`renown.*`).
+
+### Declining and rerolling goals
+
+- Goals have no deadline that hurts: an unfinished goal expires at season end with no penalty and is replaced.
+- **The player may swap one goal per season, free.** The new goal is drawn from the same pool (season and tier rules still apply) and pays the same kind of reward, so swapping gains nothing and costs nothing. It only removes a goal the player does not want. It cannot be used to cycle through goals looking for an easy one: the swap is used up for that season, and the replacement is never a goal the player just dismissed.
+- Rejected alternative: a Renown cost to reroll. It punishes players for a goal that does not suit their village, which is against "chill first".
+
+### How Renown is shown
+
+- **A number in the top bar next to coins**, with a tooltip saying where it comes from and what it buys. A visible number makes Renown feel like a real reward when a goal completes.
+- The Know-how tree shows progress toward the next affordable node, so the player sees what the number is for. Cozy mode hides nothing here: Renown has no threat or deadline attached.
+
 ## Art direction
 
 **Recommendation: a "painted wooden toy" diorama.** The village looks like a hand-carved, hand-painted wooden toy set: low-poly 3D with flat colours, no realistic textures (trees are the exception, see below). Villagers are like painted wooden peg dolls, with their folk dress painted on in bands of colour and stitched-looking patterns. It fits the culture (carving and painted furniture are core Transylvanian crafts), it doesn't look AI-generated, and almost all of it can be built by code from rules.
