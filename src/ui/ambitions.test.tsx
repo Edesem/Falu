@@ -69,4 +69,20 @@ describe('Ambitions in the Village panel', () => {
     expect(screen.queryByTestId('goal-ambition-fiveGenerations')).toBeNull();
     expect(within(screen.getByTestId('ambitions-done')).getByText(/Five generations/)).toBeTruthy();
   });
+
+  it('does not keep the big look after the toast is dismissed', () => {
+    const store = setup();
+    act(() => {
+      store.dispatch({ type: 'pinAmbition', id: 'fiveGenerations' });
+      store.state.villagers[0].generation = 5;
+      store.dispatch({ type: 'dismissGoalNotices' });
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss celebration' }));
+    act(() => {
+      store.state.goals.notices.push({ id: 'x', text: 'Something small', reward: 1 });
+      store.dispatch({ type: 'closeMarket' });
+    });
+    expect(screen.getByTestId('celebration').textContent).toMatch(/Something small/);
+    expect(screen.getByTestId('celebration').className).not.toContain('big');
+  });
 });

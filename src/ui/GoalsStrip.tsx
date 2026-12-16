@@ -1,4 +1,4 @@
-import { AMBITION_TEMPLATES, ambitionProgress, goalProgress } from '../sim/goals';
+import { ambitionProgress, availableAmbitions, goalProgress } from '../sim/goals';
 import type { Goal } from '../sim/state';
 import { goalFocus } from './goalFocus';
 import { useUi } from './uiState';
@@ -12,7 +12,7 @@ export function GoalsStrip() {
   const { goalsOpen, setGoalsOpen, focusOn } = useUi();
   const s = game.state;
   const goals = s.goals.active;
-  const pinned = AMBITION_TEMPLATES.find((a) => a.id === s.goals.ambitions.pinned);
+  const pinned = availableAmbitions(s).find((a) => a.id === s.goals.ambitions.pinned);
   const count = goals.length + (pinned ? 1 : 0);
   if (count === 0) return null;
   const toggle = (

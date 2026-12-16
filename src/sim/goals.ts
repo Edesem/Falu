@@ -253,7 +253,7 @@ export function ambitionProgress(s: GameState, id: string): { have: number; need
     case 'population':
       return { have: Math.min(s.villagers.length, a.target), need: a.target, broken: false };
     case 'generations':
-      return { have: Math.min(Math.max(1, ...s.villagers.map((v) => v.generation ?? 1)), a.target), need: a.target, broken: false };
+      return { have: Math.min(s.villagers.reduce((m, v) => Math.max(m, v.generation ?? 1), 1), a.target), need: a.target, broken: false };
     case 'selfSufficient': {
       const need = a.target * YEAR_DAYS;
       return { have: s.goals.ambitions.traded ? 0 : Math.min(s.day, need), need, broken: s.goals.ambitions.traded };
@@ -265,6 +265,8 @@ export function ambitionProgress(s: GameState, id: string): { have: number; need
 
 /** Achieves every available ambition that is met: a large Renown reward, a chronicle line and a big celebration. */
 function checkAmbitions(s: GameState): void {
+  const pinned = s.goals.ambitions.pinned;
+  if (pinned && !availableAmbitions(s).some((a) => a.id === pinned)) delete s.goals.ambitions.pinned;
   for (const a of availableAmbitions(s)) {
     const p = ambitionProgress(s, a.id);
     if (p.have < p.need) continue;

@@ -116,4 +116,24 @@ describe('pinning', () => {
     checkGoals(s);
     expect(s.goals.ambitions.pinned).toBeUndefined();
   });
+
+  it('is cleared when the pinned ambition can no longer be achieved', () => {
+    const s = createInitialState(3);
+    applyCommand(s, { type: 'pinAmbition', id: 'neverTrade' });
+    s.goals.ambitions.traded = true;
+    checkGoals(s);
+    expect(s.goals.ambitions.pinned).toBeUndefined();
+  });
+
+  it('an old save that already traded does not count as never trading', () => {
+    const s = createInitialState(3);
+    s.day = 5 * YEAR_DAYS;
+    s.market = { open: false, day: 1, neighbours: [{ surplus: 'wood', wants: 'food', traded: { wood: 2 } }] } as never;
+    const old = JSON.parse(serialize(s));
+    delete old.state.goals.ambitions;
+    const loaded = deserialize(JSON.stringify(old));
+    expect(loaded.goals.ambitions.traded).toBe(true);
+    checkGoals(loaded);
+    expect(loaded.goals.ambitions.completed).not.toContain('neverTrade');
+  });
 });

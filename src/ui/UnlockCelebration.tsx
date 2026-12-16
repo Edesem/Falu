@@ -44,7 +44,7 @@ export function UnlockCelebration() {
     <div className={`toast celebration${big ? ' big' : ''}`} role="status" data-testid="celebration" key={message}>
       <span aria-hidden>✨</span>
       <span>{message}</span>
-      <button className="small" aria-label="Dismiss celebration" onClick={() => setMessage(null)}>
+      <button className="small" aria-label="Dismiss celebration" onClick={() => { setMessage(null); setBig(false); }}>
         ✕
       </button>
     </div>

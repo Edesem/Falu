@@ -109,7 +109,11 @@ export function deserialize(json: string): GameState {
     state.goals = newGoals();
     fillGoals(state);
   }
-  state.goals.ambitions ??= newAmbitions();
+  if (!state.goals.ambitions) {
+    state.goals.ambitions = newAmbitions();
+    // A village that has already traded has not gone without.
+    state.goals.ambitions.traded = !!state.market?.neighbours.some((n) => Object.keys(n.traded).length > 0);
+  }
   dropUnknownGoals(state);
   return state;
 }
