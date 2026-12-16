@@ -203,6 +203,7 @@ export class GameStore {
   setTier(tier: number): void {
     this.state.progression.tier = Math.max(0, Math.min(TIERS.length - 1, Math.floor(tier)));
     this.state.progression.promoted = undefined;
+    this.state.progression.toldTier = undefined;
     this.changed();
   }
 

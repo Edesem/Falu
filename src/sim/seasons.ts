@@ -9,6 +9,7 @@ import { fonoSummary } from './fonoStories';
 import { askToSettle, holdFestival } from './festival';
 import { births, deaths, expectedBirths, weddings } from './life';
 import { joinFamilyTrade } from './jobs';
+import { tierSummary } from './progression';
 import { dailyHeatingNeed, familyFoodNeed, winterWoodNeed } from './winter';
 
 const TRADE_STORIES: Record<string, string> = {
@@ -101,6 +102,7 @@ export function startSeason(state: GameState): void {
   const forest = forestNote(state);
   // Told in spring, once the winter's evenings are over (the record is cleared when the next winter starts).
   const fono = season === SEASONS[0] ? fonoSummary(state) : undefined;
+  const tier = tierSummary(state);
   state.summary = {
     year,
     season,
@@ -113,6 +115,7 @@ export function startSeason(state: GameState): void {
     story: familyStory(state),
     ...(forest ? { forest } : {}),
     ...(fono ? { fono } : {}),
+    ...(tier ? { tier } : {}),
   };
   state.seasonStartPeople = state.villagers.length;
 }

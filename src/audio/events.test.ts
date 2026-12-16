@@ -23,6 +23,11 @@ describe('sound events from game changes', () => {
     expect(changed(() => {})).toEqual([]);
   });
 
+  it('reaching a tier is the sting, not the small Renown cue it comes with', () => {
+    expect(changed((s) => { s.progression.tier = 1; s.renown += 5; })).toEqual(['tierUp']);
+    expect(changed((s) => { s.progression.tier = 0; })).toEqual([]);
+  });
+
   it('a new building site or path is a placement', () => {
     expect(changed((s) => addBuilding(s, 'field', { x: 20.5, y: 20.5, rot: 0 }))).toEqual(['placed']);
     expect(changed((s) => {

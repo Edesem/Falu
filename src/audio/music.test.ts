@@ -1,5 +1,5 @@
 import { SEASONS } from '../sim/calendar';
-import { composeTune, MODES, SEASON_MUSIC, midiToHz } from './music';
+import { composeSting, composeTune, MODES, SEASON_MUSIC, midiToHz } from './music';
 
 const pitchClass = (midi: number, root: number) => (((midi - root) % 12) + 12) % 12;
 
@@ -49,5 +49,19 @@ describe('folk tunes for each season', () => {
 
   it('winter is slower than summer', () => {
     expect(composeTune('winter', 1).tempo).toBeLessThan(composeTune('summer', 1).tempo);
+  });
+});
+
+describe('tier-up sting', () => {
+  it('stays in the Hungarian minor, ends on the tonic and grows with the tier', () => {
+    const root = 64;
+    const lens = [1, 2, 3].map((t) => composeSting(t).length);
+    expect(lens[0]).toBeLessThan(lens[2]);
+    for (const tier of [1, 2, 3]) {
+      const notes = composeSting(tier);
+      for (const n of notes) expect(MODES.hungarian).toContain(pitchClass(n.midi, root));
+      expect(pitchClass(notes[notes.length - 1].midi, root)).toBe(0);
+      expect(notes.every((n, i) => i === 0 || n.beat >= notes[i - 1].beat)).toBe(true);
+    }
   });
 });

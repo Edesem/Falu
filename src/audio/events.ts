@@ -11,6 +11,7 @@ export type SoundEvent =
   | 'festivalCancelled'
   | 'decision'
   | 'renown'
+  | 'tierUp'
   | 'refused';
 
 /** The few facts about the game that sounds react to. */
@@ -26,6 +27,8 @@ export interface Snapshot {
   festival: 'none' | 'held' | 'cancelled';
   decisions: number;
   renown: number;
+  /** Index of the village tier reached. */
+  tier: number;
 }
 
 export function takeSnapshot(state: GameState): Snapshot {
@@ -40,6 +43,7 @@ export function takeSnapshot(state: GameState): Snapshot {
     festival: result ? (result.held ? 'held' : 'cancelled') : 'none',
     decisions: state.decisions.length,
     renown: state.renown,
+    tier: state.progression.tier,
   };
 }
 
@@ -69,6 +73,8 @@ export function soundEventsBetween(a: Snapshot, b: Snapshot): SoundEvent[] {
     out.push(b.festival === 'held' ? 'festival' : 'festivalCancelled');
   }
   if (b.decisions > a.decisions) out.push('decision');
-  if (b.renown > a.renown) out.push('renown');
+  // Reaching a tier pays Renown too: the sting stands in for the small cue.
+  if (b.tier > a.tier) out.push('tierUp');
+  else if (b.renown > a.renown) out.push('renown');
   return out;
 }

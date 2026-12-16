@@ -36,6 +36,20 @@ describe('progression data', () => {
     expect(bad((d) => (d.tiers[1].requirements.buildings = { gren: 1 } as never)).join()).toMatch(/village.*building/);
   });
 
+  it('catches a Renown cost that is fractional or negative', () => {
+    for (const cost of [1.5, -1]) {
+      const d = clone();
+      d.nodes[0].renownCost = cost;
+      expect(validateProgression(d, BUILDING_KINDS).join()).toMatch(/woodcutterHut.*whole number/);
+    }
+  });
+
+  it('catches an unknown sign look on a tier', () => {
+    const d = clone();
+    d.tiers[1].sign = 'carvd' as never;
+    expect(validateProgression(d, BUILDING_KINDS).join()).toMatch(/village.*sign/);
+  });
+
   it('catches a node with no deed that is not a placeholder', () => {
     const d = clone();
     d.nodes[0].deed = {};
@@ -65,7 +79,7 @@ describe('progression data', () => {
 
 describe('nodeState', () => {
   it('starts a new game at the homestead with nothing taken', () => {
-    expect(createInitialState(1).progression).toEqual({ tier: 0, taken: [] });
+    expect(createInitialState(1).progression).toEqual({ tier: 0, taken: [], toldTier: 0 });
   });
 
   it('is hidden until the village reaches the tier', () => {
@@ -200,7 +214,7 @@ describe('progression in saves and festivals', () => {
   it('round-trips through a save, and an older save gets the homestead', () => {
     const s = createInitialState(1);
     s.progression = { tier: 1, taken: ['green'] };
-    expect(deserialize(serialize(s)).progression).toEqual({ tier: 1, taken: ['green'] });
+    expect(deserialize(serialize(s)).progression).toEqual({ tier: 1, taken: ['green'], toldTier: 1 });
     const old = JSON.parse(serialize(s));
     delete old.state.progression;
     old.state.unlocked = []; // a save from before the tree

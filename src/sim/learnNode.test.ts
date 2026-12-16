@@ -88,7 +88,7 @@ describe('tier promotion', () => {
     expect(s.progression.tier).toBe(1);
     {
       expect(s.renown).toBeGreaterThanOrEqual(before + TIERS[1].reward);
-      expect(s.progression.promoted).toBe(1);
+      expect(s.progression.promoted).toEqual([1]);
       expect(s.log.some((l) => l.chronicle && /Village/.test(l.text))).toBe(true);
       applyCommand(s, { type: 'dismissPromotion' });
       expect(s.progression.promoted).toBeUndefined();

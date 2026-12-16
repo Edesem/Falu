@@ -82,3 +82,17 @@ export function composeTune(season: Season, seed: number): Tune {
   }
   return { season, tempo: m.tempo, beatsPerBar: m.beatsPerBar, bars: BARS, melody, bass };
 }
+
+/** Tonic of the tier-up sting (E, the autumn tune's root, so it sits well over any season). */
+const STING_ROOT = 64;
+
+/** A short rising fanfare in the Hungarian minor that lands on the tonic: one more step of climb for each tier. */
+export function composeSting(tier: number): Note[] {
+  const climb = Math.max(1, Math.min(6, Math.floor(tier)));
+  const degrees = [...Array.from({ length: climb }, (_, i) => i), 7];
+  return degrees.map((d, i) => ({
+    midi: degreeToMidi(STING_ROOT, 'hungarian', d),
+    beat: i * 0.5,
+    beats: i === degrees.length - 1 ? 2 : 0.5,
+  }));
+}
