@@ -93,6 +93,8 @@ export interface SeasonSummary {
   forest?: string;
   /** How the winter evenings at the fonó went, told in spring. */
   fono?: string;
+  /** Set when the village grew into a new tier since the last summary. */
+  tier?: string;
 }
 
 export interface DayReport {

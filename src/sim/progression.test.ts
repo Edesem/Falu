@@ -65,7 +65,7 @@ describe('progression data', () => {
 
 describe('nodeState', () => {
   it('starts a new game at the homestead with nothing taken', () => {
-    expect(createInitialState(1).progression).toEqual({ tier: 0, taken: [] });
+    expect(createInitialState(1).progression).toEqual({ tier: 0, taken: [], toldTier: 0 });
   });
 
   it('is hidden until the village reaches the tier', () => {

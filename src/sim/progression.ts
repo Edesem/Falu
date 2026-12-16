@@ -72,7 +72,12 @@ export interface ProgressionTier {
   requirements: TierRequirements;
   /** Renown for reaching the tier. */
   reward: number;
+  /** How the village name sign looks at this tier. */
+  sign: SignStyle;
 }
+
+/** The village name sign grows with the tier: a wooden board, a carved sign, a painted sign with a roof, then a market town's. */
+export type SignStyle = 'board' | 'carved' | 'painted' | 'market';
 
 export interface ProgressionData {
   /** How much of the next tier's requirements (0 to 1) makes it a goal in the strip. */
@@ -90,8 +95,10 @@ export interface ProgressionState {
   tier: number;
   /** Ids of the nodes learned. */
   taken: string[];
-  /** Index of a tier just reached that the screen has not yet celebrated. */
-  promoted?: number;
+  /** Indexes of the tiers just reached that the screen has not yet celebrated, oldest first (one day can reach several). */
+  promoted?: number[];
+  /** The tier the last season summary spoke of, so a new tier is told there once. */
+  toldTier?: number;
 }
 
 const DATA = data as ProgressionData;
@@ -234,8 +241,26 @@ export function tierGoal(state: GameState): { text: string; have: number; need: 
   return { text: `Grow into a ${p.next.name.en.toLowerCase()}`, have: Math.floor(share * need), need };
 }
 
+/** Drops the tier the screen has just celebrated, leaving any queued behind it. */
+export function dismissPromotion(state: GameState): void {
+  const queue = state.progression.promoted;
+  if (!queue) return;
+  queue.shift();
+  if (queue.length === 0) state.progression.promoted = undefined;
+}
+
+/** A line for the season summary when the village has grown a tier since the last one; null when it has not. */
+export function tierSummary(state: GameState): string | null {
+  const p = state.progression;
+  const told = p.toldTier ?? p.tier;
+  p.toldTier = p.tier;
+  if (p.tier <= told) return null;
+  const t = TIERS[p.tier];
+  return `Falu is now a ${t.name.en.toLowerCase()} (${t.name.hu}).`;
+}
+
 /** A new game starts at the homestead with nothing learned. */
-export const newProgression = (): ProgressionState => ({ tier: 0, taken: [] });
+export const newProgression = (): ProgressionState => ({ tier: 0, taken: [], toldTier: 0 });
 
 
 /** The product of every taken node's rule of this kind (1 when none applies). */
@@ -272,7 +297,7 @@ export function learnNode(state: GameState, id: string): string | null {
 export function checkTier(state: GameState): void {
   for (let p = tierProgress(state); p.next && p.met; p = tierProgress(state)) {
     state.progression.tier++;
-    state.progression.promoted = state.progression.tier;
+    (state.progression.promoted ??= []).push(state.progression.tier);
     addLog(state, `Falu grew from ${p.current.name.en} (${p.current.name.hu}) to ${p.next.name.en} (${p.next.name.hu}).`, true);
     grantRenown(state, p.next.reward, `reaching ${p.next.name.en} status`);
   }
@@ -309,4 +334,5 @@ export function takePresent(state: GameState): void {
 /** Raises the tier to whatever the village's numbers meet: no chronicle entry, no Renown (used for new and old villages that already are what they are). */
 export function settleTier(state: GameState): void {
   for (let p = tierProgress(state); p.next && p.met; p = tierProgress(state)) state.progression.tier++;
+  state.progression.toldTier = state.progression.tier;
 }

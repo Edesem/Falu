@@ -9,7 +9,7 @@ import { canWork, hasRoomFor, isInFamilyTrade, joinFamilyTrade } from './jobs';
 import type { BuildingKind, HouseOptions } from './map';
 import { fullName } from './names';
 import { drawPath, removePath } from './paths';
-import { learnNode } from './progression';
+import { dismissPromotion, learnNode } from './progression';
 import { lockProblem } from './unlocks';
 import { moveSheep, plantTree } from './nodes';
 import balance from './balance.json';
@@ -144,7 +144,7 @@ function runCommand(state: GameState, cmd: Command): string | null {
     case 'learnNode':
       return learnNode(state, cmd.id);
     case 'dismissPromotion':
-      state.progression.promoted = undefined;
+      dismissPromotion(state);
       return null;
   }
 }

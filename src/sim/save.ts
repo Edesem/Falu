@@ -96,6 +96,8 @@ export function deserialize(json: string): GameState {
   // The Know-how tree arrived without a save-version bump. A save from before it has an `unlocked` list of buildings: it becomes nodes, and the list is dropped.
   const hadTree = !!state.progression;
   state.progression ??= newProgression();
+  // One tier waiting for its celebration used to be a single number; now a queue.
+  if (typeof state.progression.promoted === 'number') state.progression.promoted = [state.progression.promoted];
   if (legacy.unlocked || !hadTree) {
     migrateUnlocksToNodes(state, legacy.unlocked ?? (data.version < 5 ? V4_UNLOCKED : []));
     delete legacy.unlocked;
