@@ -174,7 +174,7 @@ At 1× an hour is only about 4½ game days, so the first hour is the opening ord
 | --- | --- | --- |
 | 0–5 | Click a villager, order them to a tree or stone; start a second house (the starting store pays for it) and a field | hints in `hints.ts` |
 | about 13 | The field is finished | |
-| by 30 (`firstUnlockMinutes`) | First unlock: the second house unlocks paths and the storehouse; chopping 50 wood unlocks the woodcutter's hut | `unlocks` in `balance.json` |
+| by 30 (`firstUnlockMinutes`) | First unlock: the second house unlocks paths and the storehouse; chopping 50 wood unlocks the woodcutter's hut | nodes in `progression.json` |
 | by 45 (`secondHouseMinutes`) | The second house is finished | |
 | by 60 (`firstFamilyMinutes`) | A family asks to settle the day after the house stands empty, and you welcome them (before this change they waited for the next season) | `askToSettle` in the daily tick |
 | through the first season | Reed bed, clay pit, green and storehouse go up; the market opens on day 8 once there are two families; berries (summer) unlock the gatherer's hut and stone unlocks the quarry | |
@@ -184,11 +184,11 @@ No stretch of the first hour is longer than `maxMinutesBetweenRewards` (30). The
 
 ### Village Know-how (the progression tree)
 
-**Status: decided (Fun 3, #432); built by the milestone's issues; the data model is in (#433); the `learnNode` command and tier promotion are in (#434).** Until then the game still uses the five `unlocks` in `balance.json` (see the table below). Buildings are learned from what villagers have actually done, as before, and now sit in a tree that gives long-term structure and real choices. The pillars hold: *earned, not grindy* (a deed is something the village does anyway) and *open choice* (nothing is ever lost or locked for good; limited Renown only makes the order a choice).
+**Status: decided (Fun 3, #432); built by the milestone's issues; the data model is in (#433); the `learnNode` command and tier promotion are in (#434).** **Every building is now reached through the tree (#435):** `balance.unlocks` and `state.unlocked` are gone; `isUnlocked` reads the taken nodes, and the build menu shows the deed, or a Learn button once the deed is done. Buildings are learned from what villagers have actually done, as before, and now sit in a tree that gives long-term structure and real choices. The pillars hold: *earned, not grindy* (a deed is something the village does anyway) and *open choice* (nothing is ever lost or locked for good; limited Renown only makes the order a choice).
 
 **Taking a node and growing a tier (as built):** `learnNode` is refused with a readable reason (unknown or hidden node, placeholder, missing prerequisite 'Learn X first', deed not done 'Chop 50 wood first', 'Needs N Renown'). Taking one spends its Renown, records it, unlocks the buildings it grants and writes a chronicle line. Each day `advanceDay` checks the next tier's requirements; on success the village moves up, earns the tier's Renown, a chronicle entry is written and `progression.promoted` holds the tier for the UI celebration until `dismissPromotion`. Rule grants (such as the drying rack's `spoilageMultiplier`) are read where they apply (spoilage in `winter.ts` and `dailyDelta`). Dev tools on the store: `GameStore.learnAll(tier)` and `setTier` (buttons in the dev menu come with the Know-how panel).
 
-**Today's unlocks (what the tree replaces):**
+**The old unlocks, now the first nodes of the Homestead tier (the deeds are unchanged):**
 
 | Done by hand | Unlocks |
 | --- | --- |
@@ -196,6 +196,7 @@ No stretch of the first hour is longer than `maxMinutesBetweenRewards` (30). The
 | Gather 30 stone | Stone quarry (on an outcrop; outcrops are large but finite) |
 | Pick 40 berries | Gatherer's hut |
 | Build the first new house | New streets and the storehouse |
+| Build the first new house (#435 tuning: the clay pit and green must be open before the third house, which needs clay, and before the tier asks for a green) | Reed bed, clay pit and village green; the fonó (Village tier) asks for three new houses |
 
 #### The rule: deeds open, Renown takes
 
@@ -261,9 +262,9 @@ The harvest festival, the market and the existing houses stay free as they are t
 - The **Know-how** panel is a new dock panel (key 7): branches as columns, tiers as rows, nodes as cards with a picture, name, deed progress and Renown cost. Available nodes glow; taking one plays the unlock celebration, a chronicle line and the old small toast.
 - Tier progress shows in the Village panel, and as a goal in the goals strip when close.
 - The job board lists only jobs whose building exists, as today. A hut's work radius, and the rule that unlocking never takes something away, are unchanged.
-- **Old saves** get every node whose building they already have or had unlocked, and the tier their village already meets (`legacy.ts` does the same for unlocks today).
+- **Old saves** get every node whose building they already have or had unlocked, plus every node of a building that was never locked (reed bed, clay pit, green, fonó), so the buildable set is unchanged, and the tier their village already meets, with no Renown reward (`migrateUnlocksToNodes` in `legacy.ts`; the old `unlocked` list is dropped on load). The fixture `src/sim/fixtures/save-v8-unlocks.json` is a save from before the change.
 
-The first-hour table above still holds, with one reading change: an "unlock" beat means the node is *taken*, so the scripted player in `pacing.test.ts` must spend Renown from its first goal. The starting numbers live in `src/sim/progression.json` (the deeds match `balance.unlocks`, which is read until the later issues move it; `progression.ts` has `nodeState`, `deedProgress` and `tierProgress`, and `state.progression` is `{ tier, taken }`; harvest festivals held are counted in `state.festival.held`); they are starting points to tune in playtests.
+The first-hour table above still holds, with one reading change: an "unlock" beat means the node is *taken*, so the scripted player in `pacing.test.ts` must spend Renown from its first goal. The starting numbers live in `src/sim/progression.json` (the deeds match the old `balance.unlocks`, which is gone; `progression.ts` has `nodeState`, `deedProgress` and `tierProgress`, and `state.progression` is `{ tier, taken }`; harvest festivals held are counted in `state.festival.held`); they are starting points to tune in playtests.
 
 ## Resources, villagers and seasons
 

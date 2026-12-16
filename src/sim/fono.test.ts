@@ -7,11 +7,13 @@ import { advanceDay } from './tick';
 import { hints } from './hints';
 import { dailyHeatingNeed, fonoWarm, winterWoodNeed } from './winter';
 import balance from './balance.json';
+import { unlockAll } from './unlocks';
 
 const WINTER = 3 * balance.daysPerSeason;
 
 function villageWithStreet(): GameState {
   const s = createFullVillage();
+  unlockAll(s);
   applyCommand(s, { type: 'drawPath', points: [[8, 16], [22, 16]] });
   return s;
 }

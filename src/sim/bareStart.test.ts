@@ -12,6 +12,7 @@ import { poseFor } from './testing/testPose';
 import { pathSamples } from './paths';
 import { polylineLength } from './spline';
 import { BUILDING_KINDS, DEFAULT_HOUSE } from './map';
+import { unlockBuilding } from './unlocks';
 
 const D = balance.daysPerSeason;
 
@@ -69,11 +70,12 @@ describe('never stuck', () => {
     for (const [r, n] of Object.entries(cost)) expect(s.resources[r as keyof typeof s.resources]).toBeGreaterThanOrEqual(n!);
     const shingle = buildingCost('house', { ...DEFAULT_HOUSE, roof: 'shingle' });
     expect(Object.keys(shingle).sort()).toEqual(['clay', 'stone', 'wood']);
-    // Clay comes from a clay pit, which costs only wood and is open from the start.
+    // Clay comes from a clay pit, which costs only wood and is learned in the Know-how tree.
     const pit = BUILDING_KINDS.find((k) => k === 'clayPit')!;
     expect(Object.keys(buildingCost(pit))).toEqual(['wood']);
     // The clay may lie far off in the fog: it is there to be found once someone has walked out to look.
     openMap(s);
+    unlockBuilding(s, 'clayPit');
     expect(hasSpot(s, pit)).toBe(true);
   });
 

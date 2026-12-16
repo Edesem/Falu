@@ -3,7 +3,6 @@ import { holdFestival } from './festival';
 import { createInitialState } from './state';
 import type { GameState } from './state';
 import data from './progression.json';
-import balance from './balance.json';
 import { BUILDING_KINDS } from './map';
 import { deedProgress, nodeState, tierProgress, validateProgression, NODES, TIERS, type ProgressionData } from './progression';
 
@@ -44,7 +43,14 @@ describe('progression data', () => {
   });
 
   it('keeps every old unlock reachable with the same deed', () => {
-    for (const rule of balance.unlocks as { building: string; gathered?: object; built?: object }[]) {
+    const old = [
+      { building: 'woodcutterHut', gathered: { wood: 50 } },
+      { building: 'quarry', gathered: { stone: 30 } },
+      { building: 'gatherersHut', gathered: { food: 40 } },
+      { building: 'street', built: { house: 1 } },
+      { building: 'storehouse', built: { house: 1 } },
+    ] as { building: string; gathered?: object; built?: object }[];
+    for (const rule of old) {
       const grant = NODES.find((n) => n.grants.some((g) => g.kind === 'building' && g.building === rule.building));
       expect(grant, rule.building).toBeDefined();
       expect(grant!.deed.gathered, rule.building).toEqual(rule.gathered);
@@ -82,11 +88,14 @@ describe('nodeState', () => {
 
   it('counts built houses for a build deed', () => {
     const s = fresh();
+    expect(nodeState(s, 'streets')).toBe('locked');
     s.built.house = 1;
     expect(nodeState(s, 'streets')).toBe('available');
-    expect(nodeState(s, 'clayPit')).toBe('locked');
+    s.progression.tier = 1; // the fonó asks for three new houses, and sits in the Village tier
     s.built.house = 2;
-    expect(nodeState(s, 'clayPit')).toBe('available');
+    expect(nodeState(s, 'spinningHouse')).toBe('locked');
+    s.built.house = 3;
+    expect(nodeState(s, 'spinningHouse')).toBe('available');
   });
 
   it('stays locked while a prerequisite is not taken, even when the deed is done', () => {
@@ -133,7 +142,7 @@ describe('deedProgress', () => {
   it('caps build progress at the need and is empty for a placeholder', () => {
     const s = fresh();
     s.built.house = 5;
-    expect(deedProgress(s, 'clayPit')).toEqual([{ text: 'Build 2 new houses', have: 2, need: 2 }]);
+    expect(deedProgress(s, 'spinningHouse')).toEqual([{ text: 'Build 3 new houses', have: 3, need: 3 }]);
     expect(deedProgress(s, 'well')).toEqual([]);
   });
 });
@@ -194,7 +203,11 @@ describe('progression in saves and festivals', () => {
     expect(deserialize(serialize(s)).progression).toEqual({ tier: 1, taken: ['green'] });
     const old = JSON.parse(serialize(s));
     delete old.state.progression;
-    expect(deserialize(JSON.stringify(old)).progression).toEqual({ tier: 0, taken: [] });
+    old.state.unlocked = []; // a save from before the tree
+    const loaded = deserialize(JSON.stringify(old)).progression;
+    expect(loaded.tier).toBe(0);
+    expect(loaded.taken).toContain('green'); // never locked before, so open now
+    expect(loaded.taken).not.toContain('quarry'); // was locked and not yet learned
   });
 
   it('counts the festivals an older save already held, and only active families', () => {

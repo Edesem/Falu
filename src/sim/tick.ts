@@ -11,7 +11,6 @@ import { winterEvening } from './fono';
 import { regrowForests } from './nodes';
 import { dailyGathering, nightStartOf, runOrders, startDay, stepWork } from './orders';
 import { startSeason } from './seasons';
-import { checkUnlocks } from './unlocks';
 import { activeFamilies, ageGroupOf, RESOURCES, type GameState, type Resources } from './state';
 import { checkTier, ruleModifier } from './progression';
 import { dailyHeatingNeed, heatAndFeed, spoilFood, updateHardship } from './winter';
@@ -55,7 +54,6 @@ export function advanceDay(state: GameState, sightFrom = 0): void {
   for (const r of RESOURCES) state.resources[r] += produced[r] ?? 0;
   stepWork(state, 1, nightStartOf(state)); // plays out whatever is left of today's gathering
   runOrders(state);
-  checkUnlocks(state);
   gainSkill(state);
   const { eaten, burned } = heatAndFeed(state);
   winterEvening(state);

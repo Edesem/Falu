@@ -4,12 +4,12 @@ import { createInitialState, type GameState } from './state';
 import { GameStore } from './store';
 import { spoilFood } from './winter';
 import { NODES, TIERS } from './progression';
+import { isUnlocked } from './unlocks';
 
 function fresh(): GameState {
   const s = createInitialState(1);
   s.gathered = {};
   s.built = {};
-  s.unlocked = [];
   s.renown = 0;
   s.progression = { tier: 0, taken: [] };
   return s;
@@ -55,7 +55,7 @@ describe('learnNode', () => {
     expect(learn(s, 'woodcutterHut')).toBeNull();
     expect(s.renown).toBe(3);
     expect(s.progression.taken).toContain('woodcutterHut');
-    expect(s.unlocked).toContain('woodcutterHut');
+    expect(isUnlocked(s, 'woodcutterHut')).toBe(true);
     expect(s.log.some((l) => l.chronicle && /Woodcutter/.test(l.text))).toBe(true);
     expect(learn(s, 'woodcutterHut')).toMatch(/already/);
   });
@@ -64,7 +64,7 @@ describe('learnNode', () => {
     const s = fresh();
     s.built = { house: 1 };
     expect(learn(s, 'streets')).toBeNull();
-    expect(s.unlocked).toContain('street');
+    expect(isUnlocked(s, 'street')).toBe(true);
   });
 });
 

@@ -348,7 +348,7 @@ function spotKeyParts(state: GameState): { base: string; forest: string } {
     }
   }
   const paths = state.map.paths.map((p) => `${p.id}:${p.points.length}:${p.width}`).join(',');
-  const base = [state.nextId, state.buildings.length, state.plots.length, state.map.pads.length, state.unlocked.length, state.nodes.length, hash >>> 0, paths].join('|');
+  const base = [state.nextId, state.buildings.length, state.plots.length, state.map.pads.length, state.progression.taken.length, state.nodes.length, hash >>> 0, paths].join('|');
   return { base, forest: String(wood >>> 0) };
 }
 
