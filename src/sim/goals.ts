@@ -1,7 +1,7 @@
 import balance from './balance.json';
 import templates from './goals.json';
 import { calendarOf, YEAR_DAYS, type Season } from './calendar';
-import { plotBuilt } from './building';
+import { plotBuilt, storageCap } from './building';
 import { exploredFraction } from './fog';
 import { BUILDING_SPECS, type BuildingKind } from './map';
 import { createRng } from './rng';
@@ -95,7 +95,8 @@ export function eligibleTemplates(s: GameState): GoalTemplate[] {
     if (t.kind === 'festival' && activeFamilies(s).length < balance.festival.minFamilies) return false;
     switch (t.kind) {
       case 'stockpile':
-        return s.resources[t.resource!] < targetOf(s, t);
+        // Not already met, and within what the stores can hold.
+        return s.resources[t.resource!] < targetOf(s, t) && targetOf(s, t) <= storageCap(s);
       case 'build':
         if (!isUnlocked(s, t.building!)) return false;
         return BUILDING_SPECS[t.building!].rule !== 'plot' || freePlots(s) > 0;
@@ -186,6 +187,7 @@ function finish(s: GameState, g: Goal): void {
 
 /** Completes every active goal that has been met. Runs each day and after each successful command. */
 export function checkGoals(s: GameState): void {
+  dropUnknown(s);
   for (const g of [...s.goals.active]) if (isComplete(s, g)) finish(s, g);
 }
 
@@ -196,7 +198,13 @@ export function completeGoal(s: GameState, id: string): boolean {
   return !!g;
 }
 
+/** A save may hold a goal whose template a later version removed: drop it rather than fail on it. */
+function dropUnknown(s: GameState): void {
+  s.goals.active = s.goals.active.filter((g) => GOAL_TEMPLATES.some((t) => t.id === g.id));
+}
+
 /** Drops goals whose time is up. There is no penalty: a lapsed goal is simply replaced. */
 export function expireGoals(s: GameState): void {
+  dropUnknown(s);
   s.goals.active = s.goals.active.filter((g) => g.endsOn === undefined || s.day < g.endsOn);
 }

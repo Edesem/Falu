@@ -160,12 +160,48 @@ describe('festival goals', () => {
 
   it('is only offered before the harvest festival, with enough families to hold one', () => {
     const s = createInitialState(3);
+    s.families.push({ ...s.families[0], id: 779 });
+    atSeason(s, 'spring'); // it would lapse a season before the festival
+    expect(eligibleTemplates(s).map((t) => t.id)).not.toContain('festivalScore');
+    s.families.pop();
     atSeason(s, 'summer');
     expect(eligibleTemplates(s).map((t) => t.id)).not.toContain('festivalScore'); // one family only
     s.families.push({ ...s.families[0], id: 778 });
     expect(eligibleTemplates(s).map((t) => t.id)).toContain('festivalScore');
     atSeason(s, 'autumn', 3);
     expect(eligibleTemplates(s).map((t) => t.id)).not.toContain('festivalScore');
+  });
+});
+
+describe('festival goals at the turn of the season', () => {
+  it('counts the festival held on the day summer ends, before the goal lapses', () => {
+    const s = withGoal('festivalScore', 3, 0);
+    s.goals.active[0].endsOn = SEASON; // as if offered in the season before the festival
+    s.day = SEASON - 1;
+    s.festival.last = { day: SEASON, score: 150 };
+    advanceDay(s);
+    expect(s.goals.completed).toContain('festivalScore');
+  });
+});
+
+describe('goals that cannot be met', () => {
+  it('are not offered when the target is more than the storehouses can hold', () => {
+    const s = createInitialState(3);
+    s.resources.wood = 0;
+    s.resources.food = 0;
+    for (let i = 0; i < 80; i++) s.villagers.push({ ...s.villagers[0], id: 900 + i });
+    atSeason(s, 'autumn');
+    expect(eligibleTemplates(s).filter((t) => t.kind === 'stockpile')).toEqual([]);
+  });
+
+  it('are dropped, not thrown on, when a save names a goal that no longer exists', () => {
+    const s = createInitialState(3);
+    s.goals.active.push({ id: 'gone', kind: 'build', text: 'Old goal', target: 1, reward: 1, startDay: 0, baseline: 0 });
+    expect(() => checkGoals(s)).not.toThrow();
+    expect(s.goals.active.map((g) => g.id)).not.toContain('gone');
+    s.goals.active.push({ id: 'gone', kind: 'build', text: 'Old goal', target: 1, reward: 1, startDay: 0, baseline: 0 });
+    expect(() => advanceDay(s)).not.toThrow();
+    expect(s.goals.active.map((g) => g.id)).not.toContain('gone');
   });
 });
 
