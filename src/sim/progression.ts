@@ -78,6 +78,7 @@ export interface ProgressionTier {
 
 /** The village name sign grows with the tier: a wooden board, a carved sign, a painted sign with a roof, then a market town's. */
 export type SignStyle = 'board' | 'carved' | 'painted' | 'market';
+const SIGN_STYLES: readonly string[] = ['board', 'carved', 'painted', 'market'];
 
 export interface ProgressionData {
   /** How much of the next tier's requirements (0 to 1) makes it a goal in the strip. */
@@ -138,6 +139,7 @@ export function validateProgression(d: ProgressionData, buildingKinds: readonly 
   }
   if (!(d.tierCloseFraction >= 0 && d.tierCloseFraction <= 1)) out.push('tierCloseFraction must be between 0 and 1');
   for (const t of d.tiers) {
+    if (!SIGN_STYLES.includes(t.sign)) out.push(`tier ${t.id}: unknown sign ${t.sign}`);
     for (const kind of Object.keys(t.requirements.buildings ?? {})) if (!buildingKinds.includes(kind)) out.push(`tier ${t.id}: unknown building ${kind}`);
   }
   return out;

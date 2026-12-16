@@ -44,6 +44,12 @@ describe('progression data', () => {
     }
   });
 
+  it('catches an unknown sign look on a tier', () => {
+    const d = clone();
+    d.tiers[1].sign = 'carvd' as never;
+    expect(validateProgression(d, BUILDING_KINDS).join()).toMatch(/village.*sign/);
+  });
+
   it('catches a node with no deed that is not a placeholder', () => {
     const d = clone();
     d.nodes[0].deed = {};
@@ -208,7 +214,7 @@ describe('progression in saves and festivals', () => {
   it('round-trips through a save, and an older save gets the homestead', () => {
     const s = createInitialState(1);
     s.progression = { tier: 1, taken: ['green'] };
-    expect(deserialize(serialize(s)).progression).toEqual({ tier: 1, taken: ['green'] });
+    expect(deserialize(serialize(s)).progression).toEqual({ tier: 1, taken: ['green'], toldTier: 1 });
     const old = JSON.parse(serialize(s));
     delete old.state.progression;
     old.state.unlocked = []; // a save from before the tree

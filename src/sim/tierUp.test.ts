@@ -54,6 +54,13 @@ describe('tier-up moment', () => {
     expect(deserialize(serialize(s)).progression.promoted).toEqual([1]);
   });
 
+  it('a save from before the summary line tells a tier still waiting for its card', () => {
+    const s = grown(1);
+    advanceDay(s);
+    s.progression.toldTier = undefined;
+    expect(deserialize(serialize(s)).progression.toldTier).toBe(0);
+  });
+
   it('tells the season summary about a new tier once', () => {
     const s = grown(1);
     advanceDay(s);

@@ -517,7 +517,7 @@ export function VillageView() {
       if (sign?.key !== signKey) {
         if (sign) {
           scene.remove(sign.obj);
-          disposeInstances(sign.obj);
+          disposeScene(sign.obj);
           sign = null;
         }
         if (street) {
