@@ -56,6 +56,7 @@ import { markShared } from './materials';
 import { buildGroundMesh, groundPointAt, seat, updateGroundHeights } from './terrain';
 import { terrainHeight } from '../sim/terrain';
 import { pick, type Picked } from './picking';
+import { badgeText } from './nameBadge';
 import { sheepKey, sheepModel } from './sheep';
 import { SheepDrag } from './sheepDrag';
 import { bushKey, bushLaden, bushModel, setBushLibrary } from './bushes';
@@ -839,7 +840,25 @@ export function VillageView() {
       (hoverEdge.material as THREE.LineBasicMaterial).color.set(blocked ? '#ff6a5a' : '#8dff8d');
     }
 
+    // A name tag follows the pointer over a villager.
+    const nameTag = document.createElement('div');
+    nameTag.className = 'name-badge';
+    nameTag.hidden = true;
+    mount.appendChild(nameTag);
+    function showBadge(e: PointerEvent) {
+      const text = e.buttons === 0 && e.pointerType !== 'touch' ? badgeText(store.state, pickAt(e), (id) => villagerMeshes.get(id)?.visible === true) : null;
+      nameTag.hidden = text === null;
+      if (text === null) return;
+      const r = mount.getBoundingClientRect();
+      nameTag.textContent = text;
+      nameTag.style.left = `${e.clientX - r.left}px`;
+      nameTag.style.top = `${e.clientY - r.top}px`;
+    }
+    const hideBadge = () => {
+      nameTag.hidden = true;
+    };
     function onMove(e: PointerEvent) {
+      showBadge(e);
       dragSheep(e);
       const tool = uiRef.current.tool;
       if (stroke && tool?.type === 'path') {
@@ -1048,6 +1067,7 @@ export function VillageView() {
     const onContext = (e: MouseEvent) => e.preventDefault();
 
     renderer.domElement.addEventListener('pointermove', onMove);
+    renderer.domElement.addEventListener('pointerleave', hideBadge);
     renderer.domElement.addEventListener('pointerdown', onSheepDown, { capture: true });
     renderer.domElement.addEventListener('pointerdown', onDown);
     renderer.domElement.addEventListener('contextmenu', onContext);
@@ -1233,6 +1253,7 @@ export function VillageView() {
       window.removeEventListener('blur', endSheepPress);
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('keyup', onKey);
+      nameTag.remove();
       window.removeEventListener('keydown', onPanKey);
       window.removeEventListener('keyup', onPanKey);
       window.removeEventListener('blur', onBlur);
