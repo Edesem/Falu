@@ -2,7 +2,7 @@ import type { Season } from '../sim/calendar';
 import type { KeyValueStorage } from '../sim/store';
 import type { SoundEvent } from './events';
 import { ambienceLevels, nextChirpDelay } from './ambience';
-import { composeSting, composeTune, MODES, midiToHz, SEASON_MUSIC, type Tune } from './music';
+import { composeSting, composeTune, MODES, midiToHz, type Tune } from './music';
 
 export interface AudioSettings {
   music: boolean;
@@ -68,6 +68,7 @@ export class AudioEngine {
   private nextChirp = 0;
   private dayFraction = 0.3;
   private season: Season | null = null;
+  private festival: string | undefined;
   private queue: Scheduled[] = [];
   private tuneSeed = 1;
   /** When the queued tune (and the rest after it) ends. */
@@ -120,6 +121,13 @@ export class AudioEngine {
     this.musicBus.gain.setTargetAtTime(settings.music ? MUSIC_VOLUME : 0, now, 0.15);
     if (settings.music !== musicWasOn) this.queue = [];
     this.applyAmbience();
+  }
+
+  /** The festival held today, whose own music replaces the season's; undefined on an ordinary day. */
+  setFestival(id: string | undefined): void {
+    if (id === this.festival) return;
+    this.festival = id;
+    if (id !== undefined || this.queue.length > 0) this.queue = [];
   }
 
   setSeason(season: Season): void {
@@ -250,7 +258,7 @@ export class AudioEngine {
   }
 
   private queueTune(start: number): void {
-    const tune = composeTune(this.season!, this.tuneSeed++);
+    const tune = composeTune(this.season!, this.tuneSeed++, this.festival);
     const spb = 60 / tune.tempo;
     const at = (beat: number) => start + beat * spb;
     const events: Scheduled[] = [];
@@ -270,7 +278,7 @@ export class AudioEngine {
 
   /** The off-beat chords of a Transylvanian string band's "kontra". */
   private kontra(tune: Tune): { beat: number; midis: number[] }[] {
-    const { mode } = SEASON_MUSIC[tune.season];
+    const { mode } = tune;
     const third = MODES[mode][2];
     const out: { beat: number; midis: number[] }[] = [];
     for (const b of tune.bass) {

@@ -1,5 +1,5 @@
 import { SEASONS } from '../sim/calendar';
-import { composeSting, composeTune, MODES, SEASON_MUSIC, midiToHz } from './music';
+import { composeSting, composeTune, FESTIVAL_MUSIC, MODES, SEASON_MUSIC, midiToHz } from './music';
 
 const pitchClass = (midi: number, root: number) => (((midi - root) % 12) + 12) % 12;
 
@@ -63,5 +63,32 @@ describe('tier-up sting', () => {
       expect(pitchClass(notes[notes.length - 1].midi, root)).toBe(0);
       expect(notes.every((n, i) => i === 0 || n.beat >= notes[i - 1].beat)).toBe(true);
     }
+  });
+});
+
+describe('festival music', () => {
+  it("St Martin's Day has its own livelier dance in a major mode", () => {
+    const m = FESTIVAL_MUSIC.stMartin;
+    expect(m).toBeDefined();
+    expect(m.tempo).toBeGreaterThan(SEASON_MUSIC.autumn.tempo);
+    expect(m.mode).not.toBe(SEASON_MUSIC.autumn.mode);
+  });
+
+  it('keeps the festival tune in its own mode, fills its bars and comes home', () => {
+    const { root, mode } = FESTIVAL_MUSIC.stMartin;
+    const tune = composeTune('autumn', 4, 'stMartin');
+    expect(tune.tempo).toBe(FESTIVAL_MUSIC.stMartin.tempo);
+    let beat = 0;
+    for (const n of tune.melody) {
+      expect(MODES[mode]).toContain(pitchClass(n.midi, root));
+      expect(n.beat).toBeCloseTo(beat);
+      beat += n.beats;
+    }
+    expect(beat).toBe(tune.bars * tune.beatsPerBar);
+    expect(pitchClass(tune.melody[tune.melody.length - 1].midi, root)).toBe(0);
+  });
+
+  it('falls back to the season tune for a festival without music of its own', () => {
+    expect(composeTune('autumn', 4, 'nope')).toEqual(composeTune('autumn', 4));
   });
 });

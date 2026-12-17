@@ -29,6 +29,12 @@ export const SEASON_MUSIC: Record<Season, SeasonMusic> = {
   winter: { root: 62, mode: 'aeolian', tempo: 66, beatsPerBar: 3, rhythms: [[2, 1], [1, 1, 1], [3]] },
 };
 
+/** A festival's own dance, played on its day in place of the season's tune. A festival without an entry keeps the season's music. */
+export const FESTIVAL_MUSIC: Record<string, SeasonMusic> = {
+  /** A lively major-mode round dance for the long table. */
+  stMartin: { root: 67, mode: 'ionian', tempo: 116, beatsPerBar: 4, rhythms: [[1, 1, 1, 1], [1.5, 0.5, 1, 1], [0.5, 0.5, 1, 2], [1, 0.5, 0.5, 2]] },
+};
+
 export interface Note {
   midi: number;
   /** Start, in beats from the beginning of the tune. */
@@ -38,6 +44,7 @@ export interface Note {
 
 export interface Tune {
   season: Season;
+  mode: Mode;
   tempo: number;
   beatsPerBar: number;
   bars: number;
@@ -60,9 +67,9 @@ function degreeToMidi(root: number, mode: Mode, degree: number): number {
 const STEPS = [-2, -1, -1, 0, 1, 1, 2, 3, -3];
 const BARS = 8;
 
-/** Composes a short tune in the season's folk mode: a wandering melody that comes home, over a drone-like bass. */
-export function composeTune(season: Season, seed: number): Tune {
-  const m = SEASON_MUSIC[season];
+/** Composes a short tune in the season's folk mode (or the festival's, on its day): a wandering melody that comes home, over a drone-like bass. */
+export function composeTune(season: Season, seed: number, festival?: string): Tune {
+  const m = (festival && FESTIVAL_MUSIC[festival]) || SEASON_MUSIC[season];
   const rng = createRng(seed);
   const melody: Note[] = [];
   const bass: Note[] = [];
@@ -80,7 +87,7 @@ export function composeTune(season: Season, seed: number): Tune {
     const fifth = bar % 4 === 3 && !last;
     bass.push({ midi: m.root - 24 + (fifth ? 7 : 0), beat: bar * m.beatsPerBar, beats: m.beatsPerBar });
   }
-  return { season, tempo: m.tempo, beatsPerBar: m.beatsPerBar, bars: BARS, melody, bass };
+  return { season, mode: m.mode, tempo: m.tempo, beatsPerBar: m.beatsPerBar, bars: BARS, melody, bass };
 }
 
 /** Tonic of the tier-up sting (E, the autumn tune's root, so it sits well over any season). */
