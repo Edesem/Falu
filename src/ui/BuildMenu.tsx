@@ -20,7 +20,7 @@ const TOOL_INFO = {
 
 export const KIND_ICONS: Record<string, string> = {
   house: '🏠', field: '🌾', woodcutterHut: '🪓', reedBed: '🌿', clayPit: '🧱',
-  storehouse: '📦', green: '🌳', quarry: '⛏', gatherersHut: '🧺', spinningHouse: '🧵', well: '🪣',
+  storehouse: '📦', green: '🌳', quarry: '⛏', gatherersHut: '🧺', spinningHouse: '🧵', well: '🪣', mill: '🌬', bakery: '🥖',
 };
 
 /** The building's picture, drawn after the render; the icon shows until it is ready. */
