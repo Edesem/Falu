@@ -95,12 +95,48 @@ describe('grain → flour → bread', () => {
     for (const id of ['grain', 'flour', 'bread']) expect(copy.products[id] ?? 0).toBeCloseTo(stockOf(s, id) + (delta[id] ?? 0), 4);
   });
 
-  it('bread on the table raises the harvest feast, and is eaten at it', () => {
+  it('bread on the table raises the harvest feast, up to the feast food the player set aside', () => {
+    const s = village([]);
+    s.resources.food = 100;
+    s.festival.feast = 10;
+    const without = festivalScore(s, 'harvest');
+    s.products.bread = 4;
+    expect(festivalScore(s, 'harvest').total).toBe(without.total + 4 * balance.festival.breadPoints);
+    s.products.bread = 50;
+    expect(festivalScore(s, 'harvest').bread).toBe(10); // no more than was set aside
+  });
+
+  it('bread the player has not set a feast for stays in the store', () => {
     const s = village([]);
     s.festival.feast = 0;
-    const without = festivalScore(s, 'harvest').total;
     s.products.bread = 10;
-    expect(festivalScore(s, 'harvest').total).toBeGreaterThan(without);
+    expect(festivalScore(s, 'harvest').bread).toBe(0);
+  });
+
+  it('the forecast is a number, not NaN, with bread in stock and no baker', () => {
+    const s = village([]);
+    s.resources.food = 0;
+    s.products.bread = 20;
+    const delta = dailyDelta(s);
+    for (const v of Object.values(delta)) expect(Number.isFinite(v)).toBe(true);
+    expect(delta.bread).toBeLessThan(0);
+  });
+
+  it('forecast matches the day with several families sharing a short food store', () => {
+    const s = village(['miller', 'baker']);
+    s.resources.food = 3;
+    s.products.bread = 40;
+    const delta = dailyDelta(s);
+    const copy = structuredClone(s);
+    advanceDay(copy);
+    expect(copy.products.bread).toBeCloseTo(stockOf(s, 'bread') + delta.bread, 4);
+  });
+
+  it('a farmer too young to work brings in no grain', () => {
+    const s = village(['farmer']);
+    s.day = balance.daysPerSeason;
+    s.villagers.find((v) => v.job === 'farmer')!.age = balance.work.minWorkingAge - 1;
+    expect(dailyDelta(s).grain ?? 0).toBeCloseTo(0, 3);
   });
 
   it('bread sells at market once the bakery is learned', () => {
@@ -116,13 +152,11 @@ describe('grain → flour → bread', () => {
   });
 
   it('the mill and the bakery are Know-how nodes of the large village that grant their building and job', () => {
-    const s = village([]);
     const nodes = progression.nodes as { id: string; tier: number; grants: unknown[] }[];
     for (const id of ['mill', 'bakery']) {
       const n = nodes.find((x) => x.id === id)!;
       expect(n.tier).toBe(2);
       expect(n.grants).toContainEqual({ kind: 'building', building: id });
     }
-    expect(s).toBeTruthy();
   });
 });

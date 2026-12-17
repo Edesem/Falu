@@ -47,7 +47,7 @@ export function dailyDelta(state: GameState): Delta {
   const need = dailyFoodNeed(state);
   const short = Math.max(0, need - Math.max(0, state.resources.food + delta.food));
   const bread = isProduct('bread') ? Math.min(Math.max(0, stockOf(state, 'bread') + (delta.bread ?? 0)), short / balance.food.breadValue) : 0;
-  if (bread > 0) delta.bread -= bread;
+  if (bread > 0) delta.bread = (delta.bread ?? 0) - bread;
   for (const id of Object.keys(productDefs())) {
     // Spoilage takes a share of what is left at the end of the day.
     const left = Math.max(0, stockOf(state, id) + (delta[id] ?? 0));

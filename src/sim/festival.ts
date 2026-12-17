@@ -250,10 +250,10 @@ export function unprepareFestival(state: GameState, id: string, choiceId: string
   return null;
 }
 
-/** Bread on the table at a festival with a feast: each loaf counts for more than plain food, and is eaten with the rest. */
+/** Bread on the table at a festival with a feast: as many loaves as the player set aside feast food for (so none is eaten unasked), each worth more than plain food. */
 function breadOnTable(state: GameState, id: string): number {
   if (festivalById(id).feast === false || !festivalById(id).score.feast) return 0;
-  return Math.min(state.products.bread ?? 0, balance.festival.breadMax);
+  return Math.min(state.products.bread ?? 0, state.festival.feast, balance.festival.breadMax);
 }
 
 export function festivalScore(state: GameState, id = 'harvest'): { total: number; feast: number; music: number; houses: number; decor: number; warmth: number; spent: number; bread: number } {
