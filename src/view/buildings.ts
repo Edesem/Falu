@@ -295,6 +295,51 @@ function bakery(g: THREE.Group, look: BuildingLook): void {
   part(g, box(0.07, 0.3, 0.07), mat('#9a6a4a', { map: 'stone' }), -0.12, 0.38, 0.15);
   part(g, geo('ovenDome', () => new THREE.SphereGeometry(0.13, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2)), mat('#c9a77c', { rough: 0.9 }), -hw - 0.1, 0.02, 0.05);
   part(g, box(0.07, 0.05, 0.012), mat('#2a1f18'), -hw - 0.1, 0.07, -0.07);
+
+/** The sheepfold: a low timber shed with a wattle pen beside it, and a few woolly sheep in the pen. */
+function sheepfold(g: THREE.Group, look: BuildingLook): void {
+  const hw = 0.2;
+  const len = 0.45;
+  const wallH = 0.22;
+  const shedX = -0.28;
+  part(g, box(hw * 2, wallH, len), mat('#8a6440', { map: 'logs' }), shedX, wallH / 2, 0);
+  gableRoof(g, hw, len, wallH, 0.2, roofMaterial('thatch', look.season), mat('#6b4a2e', { map: 'planks', side: THREE.DoubleSide }), 0.07);
+  part(g, box(0.09, 0.15, 0.012), mat(DARK_WOOD, { map: 'planks' }), shedX + hw + 0.006, 0.075, 0, [0, Math.PI / 2, 0]);
+  // The pen: wattle rails round a square of trampled ground.
+  const fence = mat('#9a7048');
+  const px = 0.2;
+  const half = 0.3;
+  for (const s of [-1, 1]) {
+    part(g, box(half * 2, 0.012, 0.012), fence, px, 0.07, s * half);
+    part(g, box(half * 2, 0.012, 0.012), fence, px, 0.13, s * half);
+    part(g, box(0.012, 0.012, half * 2), fence, px + s * half, 0.07, 0);
+    part(g, box(0.012, 0.012, half * 2), fence, px + s * half, 0.13, 0);
+  }
+  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, -1], [0, 1]] as const) part(g, box(0.02, 0.16, 0.02), fence, px + x * half, 0.08, z * half);
+  for (const [x, z] of [[-0.08, -0.1], [0.08, 0.12], [0.02, 0.0]] as const) {
+    const fleece = part(g, new THREE.SphereGeometry(0.055, 8, 6), mat('#efe9dc'), px + x, 0.07, z);
+    fleece.scale.set(1.25, 0.9, 0.9);
+    part(g, box(0.035, 0.035, 0.035), mat('#3a332c'), px + x + 0.07, 0.085, z);
+  }
+}
+
+/** The embroidery workshop: a whitewashed house whose windows have red-and-blue embroidered cloths hanging beneath them. */
+function embroideryWorkshop(g: THREE.Group, look: BuildingLook): void {
+  const hw = 0.25;
+  const len = 0.6;
+  const wallH = 0.3;
+  part(g, box(hw * 2, wallH, len), mat('#ece3d0'), 0, wallH / 2, 0);
+  gableRoof(g, hw, len, wallH, 0.26, roofMaterial('thatch', look.season), mat('#ece3d0', { side: THREE.DoubleSide }), 0.08);
+  part(g, box(0.1, 0.2, 0.012), mat(DARK_WOOD, { map: 'planks' }), 0, 0.1, -len / 2 - 0.006);
+  const colours = ['#b3213b', '#2f4f9a', '#b3213b'];
+  [-0.18, 0.04, 0.2].forEach((z, i) => {
+    for (const side of [-1, 1]) {
+      window(g, '#a83a32', side * (hw + 0.006), 0.19, z, (side * Math.PI) / 2);
+      const cloth = part(g, box(0.012, 0.11, 0.07), mat(colours[i], { rough: 0.9 }), side * (hw + 0.012), 0.095, z);
+      cloth.name = 'embroidery';
+      part(g, box(0.014, 0.012, 0.05), mat('#f3ead2'), side * (hw + 0.013), 0.1, z);
+    }
+  });
 }
 
 function woodcutterHut(g: THREE.Group, look: BuildingLook): void {
@@ -528,6 +573,8 @@ export function buildingModelUnmerged(s: GameState, b: Building, look: BuildingL
   else if (b.kind === 'spinningHouse') spinningHouse(g, look);
   else if (b.kind === 'mill') mill(g, look);
   else if (b.kind === 'bakery') bakery(g, look);
+  else if (b.kind === 'sheepfold') sheepfold(g, look);
+  else if (b.kind === 'embroideryWorkshop') embroideryWorkshop(g, look);
   else if (b.kind === 'well') sweepWell(g, 0, 0, look.season === 'winter');
   else storehouse(g, look);
   if (!look.inhabited) delete g.userData.smoke;
