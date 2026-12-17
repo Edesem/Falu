@@ -115,19 +115,16 @@ export function festivalName(state: GameState, def: FestivalDef): string {
   return (top && def.names[top]) || def.names.default;
 }
 
-/** The wood already spent on preparation choices, which the festival would give back if it were cancelled. */
-function woodPrepared(state: GameState): number {
-  let wood = 0;
-  for (const [id, made] of Object.entries(state.festival.prepared ?? {})) {
-    for (const c of festivalChoices(id)) if (made.includes(c.id)) wood += c.cost.wood ?? 0;
-  }
-  return wood;
+/** The wood already spent on a festival's preparation choices; it is the bonfire, and is given back if the festival is cancelled. */
+function woodPrepared(state: GameState, id: string): number {
+  const made = state.festival.prepared?.[id] ?? [];
+  return festivalChoices(id).reduce((sum, c) => sum + (made.includes(c.id) ? (c.cost.wood ?? 0) : 0), 0);
 }
 
-const REQUIREMENTS: Record<FestivalRequirement, { label: string; problem: string; met: (state: GameState) => boolean }> = {
+const REQUIREMENTS: Record<FestivalRequirement, { label: string; problem: string; met: (state: GameState, id: string) => boolean }> = {
   green: { label: 'A village green', problem: 'Build a village green', met: (s) => s.buildings.some((b) => b.kind === 'green' && b.done) },
   musician: { label: 'A musician', problem: 'Assign at least one musician', met: (s) => s.villagers.some((v) => v.job === 'musician') },
-  firewood: { label: 'Firewood for the bonfire', problem: 'Stack firewood for the bonfire', met: (s) => s.resources.wood + woodPrepared(s) >= F.firewood }, // wood a choice has already taken still counts
+  firewood: { label: 'Firewood for the bonfire', problem: 'Stack firewood for the bonfire', met: (s, id) => s.resources.wood + woodPrepared(s, id) >= F.firewood }, // wood a choice has already taken still counts
   flowers: {
     label: 'Flowers for the wreaths',
     problem: 'Have a child or a field to pick flowers for the wreaths',
@@ -139,7 +136,7 @@ const REQUIREMENTS: Record<FestivalRequirement, { label: string; problem: string
 
 export function festivalProblems(state: GameState, id = 'harvest'): string[] {
   return festivalById(id)
-    .requirements.filter((r) => !REQUIREMENTS[r].met(state))
+    .requirements.filter((r) => !REQUIREMENTS[r].met(state, id))
     .map((r) => REQUIREMENTS[r].problem);
 }
 
@@ -158,7 +155,7 @@ export function upcomingFestivals(state: GameState, limit = 3): { id: string; na
 
 /** What a festival asks for, each marked met or missing. */
 export function festivalReadiness(state: GameState, id: string): { label: string; met: boolean }[] {
-  return festivalById(id).requirements.map((r) => ({ label: REQUIREMENTS[r].label, met: REQUIREMENTS[r].met(state) }));
+  return festivalById(id).requirements.map((r) => ({ label: REQUIREMENTS[r].label, met: REQUIREMENTS[r].met(state, id) }));
 }
 
 /** The score expected now, its tier, and what the next tier asks for. A small village's tier is capped at great. */
@@ -390,10 +387,11 @@ export function holdFestival(state: GameState, id = 'harvest'): void {
     return;
   }
   const score = festivalScore(state, id);
+  const burn = def.requirements.includes('firewood') ? Math.max(0, F.firewood - woodPrepared(state, id)) : 0; // the wood of its choices is already spent
   if (state.festival.prepared) state.festival.prepared[id] = []; // spent for good
   state.resources.food -= score.spent; // the food eaten, whatever the feast counts for in the score
   if (def.feast !== false) state.festival.feast = 0; // a festival without a feast leaves the food set aside for the next one
-  if (def.requirements.includes('firewood')) state.resources.wood -= Math.min(F.firewood, state.resources.wood); // the bonfire burns
+  state.resources.wood -= Math.min(burn, state.resources.wood); // the bonfire burns
   const tier = Math.min(tierIn(id, score.total), activeFamilies(state).length < F.minFamilies ? 2 : 3);
   const renown = (def.renown ?? balance.renown.festival) * tier;
   const joyDays = def.mood?.[tier] ?? 0;

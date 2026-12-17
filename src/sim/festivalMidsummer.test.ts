@@ -105,7 +105,7 @@ describe('Midsummer bonfires (Szent Iván / Sânziene)', () => {
     expect(festivalScore(s, 'midsummer').music).toBeGreaterThan(base.music);
   });
 
-  it('is held without a feast, burns the firewood and pays Renown at tier good', () => {
+  it('is held without a feast and pays Renown at tier good', () => {
     const s = ready();
     s.villagers[0].job = 'musician';
     applyCommand(s, { type: 'prepareFestival', festival: 'midsummer', choice: 'bonfire' });
@@ -114,7 +114,7 @@ describe('Midsummer bonfires (Szent Iván / Sânziene)', () => {
     holdFestival(s, 'midsummer');
     expect(s.festival.result).toMatchObject({ held: true, id: 'midsummer' });
     expect(s.festival.result!.tier).toBeGreaterThanOrEqual(1);
-    expect(s.resources.wood).toBeLessThan(wood); // the bonfire's wood is burnt
+    expect(s.resources.wood).toBe(wood); // the bonfire's wood was spent when it was chosen, and is not charged twice
     expect(s.renown).toBeGreaterThan(renown);
   });
 
@@ -151,7 +151,7 @@ describe('Midsummer bonfires (Szent Iván / Sânziene)', () => {
     expect(festivalProblems(s, 'midsummer')).not.toContain('Stack firewood for the bonfire');
     holdFestival(s, 'midsummer');
     expect(s.festival.result).toMatchObject({ held: true });
-    expect(s.resources.wood).toBe(0);
+    expect(s.resources.wood).toBe(20); // the 40 wood of the bonfire already was the firewood
   });
 
   it('gives no feast warning while the next festival has no feast', () => {
@@ -159,5 +159,29 @@ describe('Midsummer bonfires (Szent Iván / Sânziene)', () => {
     s.festival.feast = 200;
     s.resources.food = 200;
     expect(festivalWarnings(s, 'midsummer')).toEqual([]);
+  });
+
+  it('only wood prepared for this festival counts as its firewood', () => {
+    const s = ready();
+    s.resources.wood = 0;
+    s.festival.prepared = { harvest: ['table'] }; // 40 wood spent on the harvest festival's table
+    expect(festivalProblems(s, 'midsummer')).toContain('Stack firewood for the bonfire');
+  });
+
+  it('the firewood is burnt once: the bonfire choice is the wood, the stock pays only what is short', () => {
+    const rich = ready();
+    rich.resources.wood = 100;
+    applyCommand(rich, { type: 'prepareFestival', festival: 'midsummer', choice: 'bonfire' });
+    holdFestival(rich, 'midsummer');
+    expect(rich.resources.wood).toBe(60); // 40 for the bonfire, nothing more
+    const poor = ready();
+    poor.resources.wood = 45;
+    applyCommand(poor, { type: 'prepareFestival', festival: 'midsummer', choice: 'bonfire' });
+    holdFestival(poor, 'midsummer');
+    expect(poor.resources.wood).toBe(5);
+    const plain = ready();
+    plain.resources.wood = 100;
+    holdFestival(plain, 'midsummer');
+    expect(plain.resources.wood).toBe(70); // 30 of firewood
   });
 });
