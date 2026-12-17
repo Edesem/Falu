@@ -90,6 +90,7 @@ export const BUILDING_LABELS: Record<string, string> = {
   quarry: 'Stone quarry',
   gatherersHut: 'Gatherer’s hut',
   spinningHouse: 'Spinning house (fonó)',
+  well: 'Well',
 };
 
 export function fmtCost(cost: Partial<Record<Resource, number>>): string {

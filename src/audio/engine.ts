@@ -2,7 +2,7 @@ import type { Season } from '../sim/calendar';
 import type { KeyValueStorage } from '../sim/store';
 import type { SoundEvent } from './events';
 import { ambienceLevels, nextChirpDelay } from './ambience';
-import { composeCarol, composeSting, composeTune, MODES, midiToHz, type Tune } from './music';
+import { composeCarol, composeFestivalJingle, composeSting, composeTune, MODES, midiToHz, type Tune } from './music';
 
 export interface AudioSettings {
   music: boolean;
@@ -291,7 +291,7 @@ export class AudioEngine {
   }
 
   /** Plays a sound for a moment in the village; `tier` is the village tier reached, for the tier-up sting. */
-  play(event: SoundEvent, tier = 1): void {
+  play(event: SoundEvent, tier = 1, festivalId?: string): void {
     const ctx = this.ctx;
     if (!ctx || !this.settings.sfx) return;
     const t = ctx.currentTime + 0.01;
@@ -320,10 +320,17 @@ export class AudioEngine {
       case 'market':
         [0, 0.22, 0.44].forEach((d) => bell(84, t + d, 0.25));
         break;
-      case 'festival':
+      case 'festival': {
+        const jingle = festivalId ? composeFestivalJingle(festivalId) : undefined;
+        if (jingle) {
+          for (const n of jingle) this.fiddle(midiToHz(n.midi), t + n.beat * 0.24, n.beats * 0.24, bus);
+          [57, 64, 69].forEach((m) => tone(m, t, 1.4, 0.2));
+          break;
+        }
         [64, 69, 73, 76, 73, 76, 81].forEach((m, i) => this.fiddle(midiToHz(m), t + i * 0.12, i === 6 ? 0.6 : 0.12, bus));
         [57, 64, 69].forEach((m) => tone(m, t, 0.9, 0.2));
         break;
+      }
       case 'carol':
         for (const n of composeCarol()) this.fiddle(midiToHz(n.midi), t + n.beat * 0.28, n.beats * 0.28, bus);
         [55, 62, 67].forEach((m) => tone(m, t, 1.2, 0.2));

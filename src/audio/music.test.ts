@@ -103,3 +103,22 @@ describe('festival music', () => {
     expect(composeTune('autumn', 4, 'nope')).toEqual(composeTune('autumn', 4));
   });
 });
+
+describe('festival jingles', () => {
+  it('has a bright rising Easter jingle for each date, ending on its tonic', async () => {
+    const { composeFestivalJingle } = await import('./music');
+    for (const id of ['easter', 'orthodoxEaster']) {
+      const j = composeFestivalJingle(id)!;
+      expect(j.length).toBeGreaterThanOrEqual(6);
+      expect(j[j.length - 1].midi % 12).toBe(j[0].midi % 12);
+      expect(Math.max(...j.map((n) => n.midi))).toBeGreaterThan(j[0].midi);
+      j.slice(1).forEach((n, i) => expect(n.beat).toBeGreaterThan(j[i].beat));
+    }
+  });
+
+  it('the two dates sound different, and an unknown festival has none', async () => {
+    const { composeFestivalJingle } = await import('./music');
+    expect(composeFestivalJingle('easter')).not.toEqual(composeFestivalJingle('orthodoxEaster'));
+    expect(composeFestivalJingle('harvest')).toBeUndefined();
+  });
+});
