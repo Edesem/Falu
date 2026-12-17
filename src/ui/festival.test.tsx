@@ -9,6 +9,9 @@ import { FESTIVALS, setFestivalCalendar } from '../sim/festival';
 import { FestivalPanel } from './FestivalPanel';
 import { FestivalResult } from './FestivalResult';
 
+/** The harvest festival alone: these tests were written before the calendar grew. */
+beforeEach(() => setFestivalCalendar(FESTIVALS.filter((d) => d.id === 'harvest')));
+
 afterEach(() => {
   cleanup();
   setFestivalCalendar(FESTIVALS);
@@ -60,7 +63,7 @@ describe('FestivalPanel choices follow the next festival', () => {
 describe('FestivalPanel for another festival', () => {
   it('shows the next festival\'s own needs, heading and days left', () => {
     setFestivalCalendar([
-      ...FESTIVALS,
+      ...FESTIVALS.filter((d) => d.id === 'harvest'),
       { id: 'carol', season: 'winter', day: 3, minFamilies: 1, requirements: [], score: {}, newcomers: [0, 0, 0, 0], names: { default: 'carolling' }, checked: false },
     ]);
     const store = new GameStore(createFullVillage());
@@ -119,7 +122,7 @@ describe('modal order', () => {
 describe('FestivalPanel calendar strip and readiness', () => {
   it('shows the coming festivals with days left, the next one marked', () => {
     setFestivalCalendar([
-      ...FESTIVALS,
+      ...FESTIVALS.filter((d) => d.id === 'harvest'),
       { id: 'carol', season: 'winter', day: 3, minFamilies: 1, requirements: [], score: { houses: 1 }, newcomers: [0, 0, 0, 0], names: { default: 'carolling' }, checked: false },
     ]);
     const store = new GameStore(createFullVillage());
@@ -163,7 +166,7 @@ describe('FestivalPanel calendar strip and readiness', () => {
 describe('FestivalResult breakdown and rewards', () => {
   it('is titled by the festival and lists the breakdown, Renown and joy', () => {
     setFestivalCalendar([
-      ...FESTIVALS,
+      ...FESTIVALS.filter((d) => d.id === 'harvest'),
       { id: 'carol', season: 'winter', day: 3, minFamilies: 1, requirements: [], score: { houses: 1 }, newcomers: [0, 0, 0, 0], names: { default: 'carolling' }, checked: false },
     ]);
     const store = new GameStore(createFullVillage());

@@ -7,6 +7,8 @@ import { createFullVillage, type GameState } from './state';
 const D = balance.daysPerSeason;
 const carol: FestivalDef = { id: 'carol', season: 'winter', day: 3, minFamilies: 1, requirements: [], score: { houses: 1 }, newcomers: [0, 0, 0, 0], names: { default: 'carolling' }, checked: false };
 
+const HARVEST_ONLY = FESTIVALS.filter((d) => d.id === 'harvest');
+beforeEach(() => setFestivalCalendar(HARVEST_ONLY));
 afterEach(() => setFestivalCalendar(FESTIVALS));
 
 function village(): GameState {
@@ -17,7 +19,7 @@ function village(): GameState {
 
 describe('upcomingFestivals', () => {
   it('lists the festivals ahead, soonest first, with days left and names', () => {
-    setFestivalCalendar([...FESTIVALS, carol]);
+    setFestivalCalendar([...HARVEST_ONLY, carol]);
     const s = village();
     s.day = 2 * D; // start of autumn: harvest is day 1 of autumn
     const list = upcomingFestivals(s, 2);
@@ -44,7 +46,7 @@ describe('festivalReadiness', () => {
   });
 
   it('is empty for a festival with no requirements', () => {
-    setFestivalCalendar([...FESTIVALS, carol]);
+    setFestivalCalendar([...HARVEST_ONLY, carol]);
     expect(festivalReadiness(village(), 'carol')).toEqual([]);
   });
 });
@@ -85,7 +87,7 @@ describe('result carries what was earned', () => {
 
 describe('festival goal a few days before', () => {
   function soon(): GameState {
-    setFestivalCalendar([...FESTIVALS, carol]);
+    setFestivalCalendar([...HARVEST_ONLY, carol]);
     const s = village();
     s.day = 3 * D + 2 - 4; // four days before carolling
     s.festival.next = { id: 'carol', day: 3 * D + 2 };
@@ -123,7 +125,7 @@ describe('festival goal a few days before', () => {
 
   it('is not offered when the village cannot hold that festival', () => {
     const s = soon();
-    setFestivalCalendar([...FESTIVALS, { ...carol, minFamilies: 99 }]);
+    setFestivalCalendar([...HARVEST_ONLY, { ...carol, minFamilies: 99 }]);
     expect(eligibleTemplates(s).map((t) => t.id)).not.toContain('festivalSoon');
     expect(goalProgress(s, { ...startGoal(s, 'festivalSoon') }).need).toBeGreaterThan(0);
     fillGoals(s);
@@ -134,7 +136,7 @@ describe('festivals the village cannot hold', () => {
   const gated: FestivalDef = { ...carol, id: 'gated', season: 'winter', day: 1, cultures: ['saxon'] };
 
   it('are skipped by the next festival and the upcoming list', () => {
-    setFestivalCalendar([...FESTIVALS, gated, carol]);
+    setFestivalCalendar([...HARVEST_ONLY, gated, carol]);
     const s = village();
     s.families.forEach((f) => (f.culture = 'hungarian'));
     s.day = 3 * D - 1;

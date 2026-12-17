@@ -4,13 +4,13 @@ import families from './families.json';
 import { grantRenown } from './renown';
 import { familyName, nameOfSex } from './names';
 import { nextRandom } from './rng';
-import { activeFamilies, addLog, marryFoundingCouple, type Culture, type Family, type Resource, type FamilyCandidate, type GameState, type WorkJob } from './state';
+import { activeFamilies, addLog, ageGroupOf, marryFoundingCouple, type Culture, type Family, type Resource, type FamilyCandidate, type GameState, type WorkJob } from './state';
 import { calendarOf, capitalise, SEASONS, YEAR_DAYS, type Season } from './calendar';
 import { familyFoodNeed, leave } from './winter';
 
 const F = balance.festival;
 
-export type FestivalRequirement = 'green' | 'musician' | 'feast';
+export type FestivalRequirement = 'green' | 'musician' | 'feast' | 'firewood' | 'flowers';
 
 /** One festival of the calendar, as written in `festivals.json`. Numbers left out fall back to `balance.festival`. */
 export interface FestivalDef {
@@ -36,8 +36,12 @@ export interface FestivalDef {
   newcomers: number[];
   /** What the festival is called; the name of the village's biggest culture wins over `default`. */
   names: { default: string } & Partial<Record<Culture, string>>;
+  /** False for a festival that has no feast: it leaves the food set aside for the next one that has. */
+  feast?: boolean;
   /** Names, dates and customs are unchecked by a folklore reviewer until this is true. */
   checked: boolean;
+  /** Where the names, dates and customs come from, and what still needs a reviewer. */
+  source?: string;
 }
 
 /** One way to get ready: spend `cost` now (until the day, it can be undone) to add `points` to a part of the score. */
@@ -114,6 +118,13 @@ export function festivalName(state: GameState, def: FestivalDef): string {
 const REQUIREMENTS: Record<FestivalRequirement, { label: string; problem: string; met: (state: GameState) => boolean }> = {
   green: { label: 'A village green', problem: 'Build a village green', met: (s) => s.buildings.some((b) => b.kind === 'green' && b.done) },
   musician: { label: 'A musician', problem: 'Assign at least one musician', met: (s) => s.villagers.some((v) => v.job === 'musician') },
+  firewood: { label: 'Firewood for the bonfire', problem: 'Stack firewood for the bonfire', met: (s) => s.resources.wood >= F.firewood },
+  flowers: {
+    label: 'Flowers for the wreaths',
+    problem: 'Gather flowers for the wreaths',
+    // Children pick them in the meadow, or they come from the gardens.
+    met: (s) => s.villagers.some((v) => ageGroupOf(v) === 'child') || s.buildings.some((b) => b.kind === 'field' && b.done),
+  },
   feast: { label: 'Food set aside for the feast', problem: 'Set food aside for the feast', met: (s) => s.festival.feast > 0 },
 };
 
@@ -221,7 +232,7 @@ export function unprepareFestival(state: GameState, id: string, choiceId: string
 export function festivalScore(state: GameState, id = 'harvest'): { total: number; feast: number; music: number; houses: number; decor: number; spent: number } {
   const w = festivalById(id).score;
   const extra = choicePoints(state, id);
-  const spent = Math.min(state.festival.feast, state.resources.food);
+  const spent = festivalById(id).feast === false ? 0 : Math.min(state.festival.feast, state.resources.food);
   const feast = spent * (w.feast ?? 0) + extra.feast;
   const music =
     (w.music ?? 0) *
@@ -371,7 +382,8 @@ export function holdFestival(state: GameState, id = 'harvest'): void {
   const score = festivalScore(state, id);
   if (state.festival.prepared) state.festival.prepared[id] = []; // spent for good
   state.resources.food -= score.spent; // the food eaten, whatever the feast counts for in the score
-  state.festival.feast = 0;
+  if (def.feast !== false) state.festival.feast = 0; // a festival without a feast leaves the food set aside for the next one
+  if (def.requirements.includes('firewood')) state.resources.wood -= Math.min(F.firewood, state.resources.wood); // the bonfire burns
   const tier = Math.min(tierIn(id, score.total), activeFamilies(state).length < F.minFamilies ? 2 : 3);
   const renown = (def.renown ?? balance.renown.festival) * tier;
   const joyDays = def.mood?.[tier] ?? 0;
