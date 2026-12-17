@@ -97,6 +97,12 @@ describe('sound events from game changes', () => {
     ).toEqual(['decision']);
   });
 
+  it('the Christmas carolling plays its own carol', () => {
+    expect(
+      changed((s) => (s.festival.result = { held: true, score: 90, problems: [], parts: { feast: 1, music: 1, houses: 1 }, id: 'carolling' })),
+    ).toEqual(['carol']);
+  });
+
   it('a festival that could not be held sounds different from one that was', () => {
     expect(
       changed((s) => (s.festival.result = { held: false, score: 0, problems: ['x'], parts: { feast: 0, music: 0, houses: 0 } })),

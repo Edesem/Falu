@@ -30,6 +30,9 @@ function runTo(s: GameState, day: number) {
   }
 }
 
+/** The harvest festival alone: these tests count on a calendar of one. */
+const BASE = FESTIVALS.filter((d) => d.id === 'harvest');
+beforeEach(() => setFestivalCalendar(BASE));
 afterEach(() => setFestivalCalendar(FESTIVALS));
 
 describe('the festival calendar is data', () => {
@@ -41,7 +44,7 @@ describe('the festival calendar is data', () => {
   });
 
   it('runs a festival defined only in data, on its own day', () => {
-    setFestivalCalendar([...FESTIVALS, FIXTURE]);
+    setFestivalCalendar([...BASE, FIXTURE]);
     const s = createFullVillage();
     s.festival.feast = 60;
     s.renown = 0;
@@ -54,7 +57,7 @@ describe('the festival calendar is data', () => {
   });
 
   it('names a festival after the village culture, falling back to the default', () => {
-    setFestivalCalendar([...FESTIVALS, FIXTURE]);
+    setFestivalCalendar([...BASE, FIXTURE]);
     const s = createFullVillage();
     s.festival.feast = 60;
     runTo(s, D + 4);
@@ -62,7 +65,7 @@ describe('the festival calendar is data', () => {
   });
 
   it('checks only the requirements the festival lists', () => {
-    setFestivalCalendar([...FESTIVALS, FIXTURE]);
+    setFestivalCalendar([...BASE, FIXTURE]);
     const s = createFullVillage();
     for (const v of s.villagers) if (v.job === 'musician') v.job = 'idle';
     s.festival.feast = 0;
@@ -71,7 +74,7 @@ describe('the festival calendar is data', () => {
   });
 
   it('a village of one family holds a small festival: no newcomers, tier capped at good', () => {
-    setFestivalCalendar([...FESTIVALS, FIXTURE]);
+    setFestivalCalendar([...BASE, FIXTURE]);
     const s = createFullVillage();
     s.families = s.families.slice(0, 1);
     s.villagers = s.villagers.filter((v) => v.familyId === s.families[0].id);
@@ -83,7 +86,7 @@ describe('the festival calendar is data', () => {
   });
 
   it('skips a festival while the village has too few families, without a trace', () => {
-    setFestivalCalendar([...FESTIVALS, { ...FIXTURE, minFamilies: 99 }]);
+    setFestivalCalendar([...BASE, { ...FIXTURE, minFamilies: 99 }]);
     const s = createFullVillage();
     s.festival.feast = 60;
     runTo(s, D + 6);
@@ -94,7 +97,7 @@ describe('the festival calendar is data', () => {
 
 describe('next festival and history', () => {
   it('knows the next festival day, and moves on after holding it', () => {
-    setFestivalCalendar([...FESTIVALS, FIXTURE]);
+    setFestivalCalendar([...BASE, FIXTURE]);
     const s = createFullVillage();
     s.day = 0;
     expect(festivalNext(s)).toEqual({ id: 'fixture', day: D + 4 });
@@ -140,7 +143,7 @@ describe('next festival and history', () => {
 
 describe('the store pauses on a festival day', () => {
   it('stops the clock like a market day', () => {
-    setFestivalCalendar([...FESTIVALS, FIXTURE]);
+    setFestivalCalendar([...BASE, FIXTURE]);
     const store = new GameStore(createFullVillage());
     store.state.festival.feast = 60;
     store.state.day = D + 3;
@@ -154,7 +157,7 @@ describe('the store pauses on a festival day', () => {
 
 describe('review fixes', () => {
   it('a feast weighted above 1 still spends only the food set aside', () => {
-    setFestivalCalendar([...FESTIVALS, { ...FIXTURE, score: { feast: 2 } }]);
+    setFestivalCalendar([...BASE, { ...FIXTURE, score: { feast: 2 } }]);
     const s = createFullVillage();
     s.festival.feast = 50;
     const before = s.resources.food;
@@ -164,7 +167,7 @@ describe('review fixes', () => {
   });
 
   it('a feast the score does not count is still spent', () => {
-    setFestivalCalendar([...FESTIVALS, { ...FIXTURE, score: { houses: 1 }, requirements: [] }]);
+    setFestivalCalendar([...BASE, { ...FIXTURE, score: { houses: 1 }, requirements: [] }]);
     const s = createFullVillage();
     s.festival.feast = 50;
     const before = s.resources.food;
@@ -173,7 +176,7 @@ describe('review fixes', () => {
   });
 
   it('a non-harvest festival does not overwrite the harvest score used by goals and market', () => {
-    setFestivalCalendar([...FESTIVALS, FIXTURE]);
+    setFestivalCalendar([...BASE, FIXTURE]);
     const s = createFullVillage();
     s.festival.last = { day: 5, score: 120 };
     s.festival.feast = 60;
@@ -184,11 +187,11 @@ describe('review fixes', () => {
 
 describe('review round 2', () => {
   it('refuses a calendar with two festivals on the same date', () => {
-    expect(() => setFestivalCalendar([...FESTIVALS, FIXTURE, { ...FIXTURE, id: 'twin' }])).toThrow(/same day/);
+    expect(() => setFestivalCalendar([...BASE, FIXTURE, { ...FIXTURE, id: 'twin' }])).toThrow(/same day/);
   });
 
   it('a failed festival does not wipe a result the player has not read', () => {
-    setFestivalCalendar([...FESTIVALS, FIXTURE]);
+    setFestivalCalendar([...BASE, FIXTURE]);
     const s = createFullVillage();
     s.festival.result = { held: true, score: 120, problems: [], parts: { feast: 1, music: 1, houses: 1 } };
     s.festival.feast = 0;

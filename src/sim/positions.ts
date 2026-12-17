@@ -2,7 +2,7 @@ import balance from './balance.json';
 import type { Building, BuildingKind, Region, Stream } from './map';
 import { calendarOf } from './calendar';
 import { attendsFono, fonoOpen, isYoung } from './fonoAttendance';
-import { festivalHeldToday } from './festival';
+import { carolSingers, festivalById, festivalIdToday } from './festival';
 import { JOB_SPECS } from './jobs';
 import { bankPoint, distanceToWater, riverBankPoint } from './world';
 import { gatherSpot, homePoint, standingSpot, yardOf, yardPoint, villageCentre, walkerSpot, walkUnitsPerDay, WORK_DAY } from './orders';
@@ -151,13 +151,58 @@ function fonoSpot(s: GameState, v: Villager): Point | null {
 
 /** Whether this villager goes to the green today: a festival was held and the village has its green. Children come too; someone sent to a spot does not. */
 export function festivalGathering(s: GameState, v: Villager): boolean {
-  if (v.task?.type === 'go' || !festivalHeldToday(s)) return false;
+  const id = festivalIdToday(s);
+  if (v.task?.type === 'go' || !id || festivalById(id).walk === 'houses') return false;
   return s.buildings.some((b) => b.kind === 'green' && b.done);
 }
 
 /** Whether it is the festival evening for this villager: they have left work and are at the green or on the way there or back. */
 export function festivalEvening(s: GameState, v: Villager, dayFraction: number): boolean {
   return dayFraction >= LEAVE_WORK && dayFraction < HOME_FROM_FONO && festivalGathering(s, v);
+}
+
+/** The stops of the carol singers' round: the fonó they meet at, then the door of every occupied house. */
+export function carolRoute(s: GameState): Point[] {
+  const stops: Point[] = [];
+  const fono = s.buildings.find((b) => b.kind === 'spinningHouse' && b.done);
+  if (fono) stops.push([fono.x, fono.y]);
+  for (const b of s.buildings) if (b.kind === 'house' && b.done && b.familyId !== undefined) stops.push([b.x, b.y]);
+  return stops;
+}
+
+/** Whether this villager is out carolling at this fraction of the day: a singer, on a day a festival that walks house to house was held, between the fonó hour and the walk home. */
+export function carolling(s: GameState, v: Villager, dayFraction: number): boolean {
+  const id = festivalIdToday(s);
+  if (!id || festivalById(id).walk !== 'houses' || v.task?.type === 'go') return false;
+  if (dayFraction < AT_FONO || dayFraction >= LEAVE_FONO) return false;
+  return carolSingers(s).some((x) => x.id === v.id) && carolRoute(s).length > 0;
+}
+
+/** A small step aside, by villager id, so the singers walk as a group and not as one figure. */
+function spread(p: Point, v: Villager): Point {
+  const angle = v.id * 2.4;
+  return [p[0] + Math.cos(angle) * 0.4, p[1] + Math.sin(angle) * 0.4];
+}
+
+/** Where a singer is on the round: walking the stops at an even pace between the fonó hour and the end of the evening. */
+function carolSpot(s: GameState, v: Villager, dayFraction: number): Point | null {
+  const id = festivalIdToday(s);
+  if (!id || festivalById(id).walk !== 'houses' || v.task?.type === 'go') return null;
+  if (!carolSingers(s).some((x) => x.id === v.id)) return null;
+  const route = carolRoute(s);
+  if (route.length === 0) return null;
+  const lengths = route.slice(1).map((p, i) => Math.hypot(p[0] - route[i][0], p[1] - route[i][1]));
+  const total = lengths.reduce((a, b) => a + b, 0);
+  const w = Math.min(1, Math.max(0, (dayFraction - AT_FONO) / (LEAVE_FONO - AT_FONO)));
+  let walked = w * total;
+  for (let i = 0; i < lengths.length; i++) {
+    if (walked <= lengths[i] || i === lengths.length - 1) {
+      const p = lerp(route[i], route[i + 1], lengths[i] === 0 ? 1 : Math.min(1, walked / lengths[i]));
+      return spread(p, v);
+    }
+    walked -= lengths[i];
+  }
+  return spread(route[0], v);
 }
 
 /** Where one of the festival's company stands round the green, spread out like the fonó's. */
@@ -239,6 +284,13 @@ function routinePosition(s: GameState, v: Villager, dayFraction: number, house: 
   if (dayFraction <= AT_WORK && !(task?.type === 'gather' && task.early)) return leg(home, workAt(0), 0, AT_WORK);
   if (dayFraction < LEAVE_WORK) return workAt((dayFraction - AT_WORK) / (LEAVE_WORK - AT_WORK));
   const work = workAt(1);
+  const carol = carolSpot(s, v, dayFraction);
+  if (carol) {
+    const route = carolRoute(s);
+    if (dayFraction < AT_FONO) return leg(work, route[0], LEAVE_WORK, AT_FONO - LEAVE_WORK);
+    if (dayFraction < LEAVE_FONO) return carol;
+    return dayFraction < HOME_FROM_FONO ? leg(route[route.length - 1], home, LEAVE_FONO, HOME_FROM_FONO - LEAVE_FONO) : home;
+  }
   const spot = greenSpot(s, v) ?? fonoSpot(s, v);
   if (spot) {
     if (dayFraction < AT_FONO) return leg(work, spot, LEAVE_WORK, AT_FONO - LEAVE_WORK);

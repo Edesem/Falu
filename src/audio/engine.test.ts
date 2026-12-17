@@ -82,7 +82,7 @@ describe('audio engine', () => {
   });
 
   it('every cue makes a sound', () => {
-    const cues = ['placed', 'built', 'familyJoined', 'familyLeft', 'season', 'market', 'festival', 'festivalCancelled', 'decision', 'refused'] as const;
+    const cues = ['placed', 'built', 'familyJoined', 'familyLeft', 'season', 'market', 'festival', 'carol', 'festivalCancelled', 'decision', 'refused'] as const;
     for (const cue of cues) {
       const { engine, ctx } = setup();
       engine.unlock();

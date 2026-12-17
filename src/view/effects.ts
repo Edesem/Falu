@@ -185,3 +185,16 @@ export function buildFestivalDecor(look: FestivalLook): THREE.Group {
   }
   return g;
 }
+
+/** The lantern a caroller carries on a pole, held out beside them. */
+export function buildCarolLantern(): THREE.Group {
+  const g = new THREE.Group();
+  g.userData.carolLantern = true;
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.55, 4), new THREE.MeshStandardMaterial({ color: '#4a3a2a', roughness: 0.9 }));
+  pole.position.y = 0.28;
+  const glow = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 5), new THREE.MeshStandardMaterial({ color: '#ffd27a', emissive: '#ffd27a', emissiveIntensity: 1.4 }));
+  glow.position.y = 0.58;
+  g.add(pole, glow);
+  g.position.set(0.18, 0, 0.05);
+  return g;
+}

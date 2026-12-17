@@ -60,6 +60,77 @@
         10,
         20
       ]
+    },
+    {
+      "id": "carolling",
+      "season": "winter",
+      "day": 10,
+      "minFamilies": 1,
+      "requirements": [
+        "feast",
+        "singers",
+        "warmFono"
+      ],
+      "score": {
+        "feast": 1,
+        "singers": 1,
+        "warmth": 1,
+        "houses": 1
+      },
+      "tiers": {
+        "poorBelow": 40,
+        "oneFamily": 90,
+        "twoFamilies": 140
+      },
+      "newcomers": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "walk": "houses",
+      "names": {
+        "default": "Christmas carolling",
+        "hungarian": "kántálás",
+        "romanian": "colindat"
+      },
+      "checked": false,
+      "source": "Hungarian kántálás and Romanian colindat: carollers go from house to house on Christmas Eve, singing, and are given food and drink. Unchecked: dates and customs await a folklore reviewer.",
+      "choices": [
+        {
+          "id": "baking",
+          "label": "Cakes for the carollers: 25 food",
+          "part": "feast",
+          "points": 35,
+          "cost": {
+            "food": 25
+          }
+        },
+        {
+          "id": "rehearsal",
+          "label": "A fiddler to lead the singing: 12 coins",
+          "part": "music",
+          "points": 35,
+          "cost": {
+            "coins": 12
+          }
+        },
+        {
+          "id": "lanterns",
+          "label": "Lanterns and candles: 15 wood",
+          "part": "decor",
+          "points": 25,
+          "cost": {
+            "wood": 15
+          }
+        }
+      ],
+      "mood": [
+        0,
+        5,
+        10,
+        15
+      ]
     }
   ]
 }
