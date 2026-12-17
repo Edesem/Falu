@@ -1,8 +1,10 @@
 import balance from './balance.json';
+import { addBuilding } from './building';
 import { BUILDING_SPECS } from './map';
-import { festivalScore } from './festival';
+import { festivalChoices, festivalScore } from './festival';
 import { marketGoods } from './market';
 import { isUnlocked } from './progression';
+import { attendsFono } from './fonoAttendance';
 import { createFullVillage, type GameState } from './state';
 import { dailyDelta, advanceDay } from './tick';
 import { stockOf, visibleProducts, workshopStatus } from './workshops';
@@ -111,5 +113,32 @@ describe('wool → cloth → embroidery chain', () => {
     expect(two).toBeGreaterThan(base);
     s.products.embroidery = 1000;
     expect(festivalScore(s, 'harvest').decor).toBe(base + balance.festival.embroideryMax * balance.festival.embroideryPoints);
+  });
+
+  it('shepherds and others with no winter work still gather at the fonó', () => {
+    const s = village(['shepherd', 'embroiderer']);
+    const [shepherd] = s.villagers.filter((v) => v.job === 'shepherd');
+    expect(attendsFono(shepherd)).toBe(true);
+  });
+
+  it('wool is only spun in winter while the fonó can be kept warm', () => {
+    const s = village(['woolSpinner'], winter);
+    s.products.wool = 10;
+    s.resources.wood = 0;
+    expect(workshopStatus(s, 'woolSpinner').batches).toBe(0);
+    expect(workshopStatus(s, 'woolSpinner').reason).toMatch(/cold/i);
+    s.resources.wood = 100;
+    expect(workshopStatus(s, 'woolSpinner').batches).toBe(0); // no fonó yet
+    addBuilding(s, 'spinningHouse', { x: 30, y: 30, rot: 0 }, { done: true });
+    expect(workshopStatus(s, 'woolSpinner').batches).toBeGreaterThan(0);
+  });
+
+  it('embroidery only decorates festivals that have a decorations choice', () => {
+    const s = village([]);
+    s.products.embroidery = 3;
+    expect(festivalScore(s, 'harvest').decor).toBe(6); // the harvest table is decorated
+    expect(festivalScore(s, 'carolling').decor).toBe(6);
+    expect(festivalChoices('stMartin').some((c) => c.part === 'decor')).toBe(true);
+    expect(festivalScore(s, 'stMartin').decor).toBe(6);
   });
 });

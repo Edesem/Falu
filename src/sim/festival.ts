@@ -276,7 +276,8 @@ export function festivalScore(state: GameState, id = 'harvest'): { total: number
     (w.houses ?? 0) * state.buildings.filter((b) => b.kind === 'house' && b.done && b.familyId !== undefined).length * F.pointsPerHouse +
     extra.houses;
   // Embroidery hung up for the day, a few pieces for each point of decoration (it is shown, not used up).
-  const decor = extra.decor + Math.min(F.embroideryMax, Math.floor(state.products.embroidery ?? 0)) * F.embroideryPoints;
+  const decorates = festivalChoices(id).some((c) => c.part === 'decor');
+  const decor = extra.decor + (decorates ? Math.min(F.embroideryMax, Math.floor(state.products.embroidery ?? 0)) * F.embroideryPoints : 0);
   const warmth = (w.warmth ?? 0) * (fonoWarm(state) ? F.warmthPoints + (fonoWellAttended(state) ? F.wellAttendedFonoPoints : 0) : 0) + extra.warmth;
   return { total: Math.round(feast + music + houses + decor + warmth), feast, music, houses, decor, warmth, spent, bread };
 }

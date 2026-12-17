@@ -9,7 +9,8 @@ const JOB_SPECS = balance.jobs as Record<WorkJob, { resource: string | null; per
 function freeInWinter(job: Job): boolean {
   if (job === 'idle' || job === 'spinner') return true;
   const spec = JOB_SPECS[job];
-  return spec.resource !== null && spec.perDay.winter === 0;
+  // A job with no work in winter: gathering jobs, and workshops (which have no resource of their own).
+  return spec.perDay.winter === 0 && (spec.resource !== null || Object.hasOwn(balance.workshops, job));
 }
 
 /** An unmarried young person of courting age. */

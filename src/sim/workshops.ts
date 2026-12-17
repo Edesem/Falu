@@ -11,6 +11,7 @@ import balance from './balance.json';
 import { storageCap } from './building';
 import { BUILDING_SPECS, type BuildingKind } from './map';
 import { calendarOf } from './calendar';
+import { fonoCanHeat } from './winter';
 import { canWork, JOB_SPECS, workerOutputMultiplier } from './jobs';
 import type { GameState, Resource, WorkJob } from './state';
 
@@ -89,10 +90,12 @@ export function planWorkshops(state: GameState, avail: Record<string, number>): 
   const out: WorkshopDay = { used: {}, made: {}, status: {} };
   for (const [job, recipe] of Object.entries(recipes())) {
     const workers = state.villagers.filter((v) => v.job === job && canWork(v));
-    const perDay = JOB_SPECS[job as WorkJob]?.perDay[season] ?? 0;
+    // Wool is spun at the fonó's fire: in winter only while it can be kept warm.
+    const cold = job === 'woolSpinner' && season === 'winter' && workers.length > 0 && !fonoCanHeat(state);
+    const perDay = cold ? 0 : (JOB_SPECS[job as WorkJob]?.perDay[season] ?? 0);
     const wanted = workers.reduce((sum, v) => sum + perDay * workerOutputMultiplier(state, v), 0) * regionBonus(state, job);
     let batches = wanted;
-    let reason: string | undefined = workers.length > 0 && perDay === 0 ? 'nothing to do in this season' : undefined;
+    let reason: string | undefined = workers.length > 0 && perDay === 0 ? (cold ? 'the fonó is cold' : 'nothing to do in this season') : undefined;
     for (const [id, per] of Object.entries(recipe.inputs)) {
       const can = (avail[id] ?? 0) / per;
       if (can + 1e-9 < batches) {
