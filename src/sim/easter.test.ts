@@ -1,6 +1,8 @@
 import { addBuilding } from './building';
-import { canHold, festivalById, festivalChoices, festivalName, festivalProblems, festivalReadiness, festivalNext, holdFestival, upcomingFestivals } from './festival';
+import { setFestivalCalendar, FESTIVALS, prepareFestival, canHold, festivalById, festivalChoices, festivalName, festivalProblems, festivalReadiness, festivalNext, holdFestival, upcomingFestivals } from './festival';
 import { BUILDING_SPECS } from './map';
+import { isUnlocked, lockProblem } from './unlocks';
+import balance from './balance.json';
 import { advanceDay } from './tick';
 import { createFullVillage, createInitialState, type Culture, type GameState } from './state';
 
@@ -118,5 +120,36 @@ describe('a homestead without a green', () => {
     s.day = festivalById('easter').day - 2; // the day before
     advanceDay(s);
     expect(s.festival.result).toMatchObject({ held: false, id: 'easter' });
+  });
+});
+
+describe('review fixes', () => {
+  it('the well is free to build from the first day, with no Know-how node', () => {
+    const s = createInitialState(1);
+    expect(isUnlocked(s, 'well')).toBe(true);
+    expect(lockProblem(s, 'well')).toBeNull();
+  });
+
+  it('a festival that needs no green is not passed over for want of one', () => {
+    const s = createInitialState(1);
+    setFestivalCalendar([...FESTIVALS, { ...festivalById('easter'), id: 'noGreen', season: 'summer', day: 4, requirements: ['feast'], cultures: undefined }]);
+    s.festival.feast = 40;
+    s.day = balance.daysPerSeason + 2;
+    advanceDay(s);
+    setFestivalCalendar(FESTIVALS);
+    expect(s.festival.result).toMatchObject({ held: true, id: 'noGreen' });
+  });
+
+  it('a homestead that prepared but has no green gets its spending back when the day passes', () => {
+    const s = createInitialState(1);
+    s.festival.next = { id: 'easter', day: festivalById('easter').day - 1 };
+    s.resources.food = 100;
+    expect(prepareFestival(s, 'easter', 'eggs')).toBeNull();
+    expect(s.resources.food).toBe(80);
+    s.day = festivalById('easter').day - 2;
+    const before = s.resources.food;
+    advanceDay(s);
+    expect(s.festival.prepared?.easter).toEqual([]);
+    expect(s.resources.food).toBeGreaterThan(before - 5); // the 20 food came back (a day's meals aside)
   });
 });

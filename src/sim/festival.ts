@@ -349,9 +349,14 @@ function fallsToday(state: GameState, def: FestivalDef): boolean {
   return def.season === season && def.day === dayOfSeason;
 }
 
-/** A homestead (fewer families than the harvest festival asks for) with no green has not started to prepare: the festival passes without a notice, a result card or a pause. */
+/** A homestead (fewer families than the harvest festival asks for) with no green, for a festival held on the green, has not started to prepare: the festival passes without a notice, a result card or a pause. */
 function isUnstarted(state: GameState, def: FestivalDef): boolean {
-  return def.minFamilies < F.minFamilies && activeFamilies(state).length < F.minFamilies && !state.buildings.some((b) => b.kind === 'green');
+  return (
+    def.requirements.includes('green') &&
+    def.minFamilies < F.minFamilies &&
+    activeFamilies(state).length < F.minFamilies &&
+    !state.buildings.some((b) => b.kind === 'green')
+  );
 }
 
 /** Holds every festival of the calendar that falls today, then looks up the next one. */
@@ -359,7 +364,8 @@ export function holdDueFestivals(state: GameState): void {
   for (const def of calendar) {
     if (!fallsToday(state, def)) continue;
     if (!canHold(state, def)) refundChoices(state, def.id); // the village shrank after it prepared: nothing is lost
-    else if (!isUnstarted(state, def)) holdFestival(state, def.id);
+    else if (isUnstarted(state, def)) refundChoices(state, def.id); // anything it prepared comes back
+    else holdFestival(state, def.id);
   }
 }
 

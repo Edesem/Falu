@@ -463,7 +463,8 @@
       "rule": "nearStreet",
       "jobs": {
         "spinner": 4
-      }    },
+      }
+    },
     "well": {
       "cost": {
         "wood": 20,
