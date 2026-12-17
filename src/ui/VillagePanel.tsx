@@ -1,4 +1,6 @@
 import { activePerks, canClaim, cultureMix, CULTURES } from '../sim/cultures';
+import { fameName, fameProgress, fameProducts, MAX_FAME_LEVEL } from '../sim/fame';
+import { goodName, visibleProducts } from '../sim/workshops';
 import { AMBITION_TEMPLATES, ambitionProgress, availableAmbitions } from '../sim/goals';
 import { CULTURE_COLORS, CULTURE_LABELS } from './labels';
 import { tierProgress } from '../sim/progression';
@@ -57,6 +59,7 @@ export function VillagePanel() {
         </>
       )}
       <TierProgress />
+      <Fame />
       <Ambitions />
     </section>
   );
@@ -125,6 +128,30 @@ function TierProgress() {
       ) : (
         <p className="muted">The village has grown as far as it can.</p>
       )}
+    </div>
+  );
+}
+
+/** Fame of each product the village has learned: its level and the way to the next. */
+function Fame() {
+  const { state } = useGame();
+  const products = visibleProducts(state).filter((id) => fameProducts().includes(id));
+  if (products.length === 0) return null;
+  return (
+    <div data-testid="fame">
+      <h3>Fame</h3>
+      <p className="muted">A product the village is known for sells better, draws craftspeople and lifts festivals. It fades slowly if it is no longer made.</p>
+      <ul className="perks">
+        {products.map((id) => {
+          const p = fameProgress(state, id);
+          return (
+            <li key={id} data-testid={`fame-${id}`}>
+              {goodName(id)}: level {p.level}/{MAX_FAME_LEVEL}, {fameName(p.level)}{' '}
+              <span className="muted">{p.next !== undefined ? `${p.points} / ${p.next}` : 'the highest'}</span>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }
