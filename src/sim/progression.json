@@ -34,6 +34,8 @@
     { "id": "well", "name": "Well", "branch": "hearth", "tier": 1, "later": true, "deed": {}, "renownCost": 4, "prerequisites": ["green"], "grants": [] },
     { "id": "seasonalFestivals", "name": "Seasonal festivals", "branch": "hearth", "tier": 1, "later": true, "deed": {}, "renownCost": 6, "prerequisites": ["green"], "grants": [] },
     { "id": "largerHouses", "name": "Larger houses", "branch": "pride", "tier": 1, "later": true, "deed": {}, "renownCost": 5, "prerequisites": [], "grants": [{ "kind": "housePart", "part": "largerHouse" }] },
-    { "id": "porches", "name": "Porches", "branch": "pride", "tier": 1, "later": true, "deed": {}, "renownCost": 6, "prerequisites": ["largerHouses"], "grants": [{ "kind": "housePart", "part": "porch" }] }
+    { "id": "porches", "name": "Porches", "branch": "pride", "tier": 1, "later": true, "deed": {}, "renownCost": 6, "prerequisites": ["largerHouses"], "grants": [{ "kind": "housePart", "part": "porch" }] },
+    { "id": "mill", "name": "Mill", "branch": "fields", "tier": 2, "deed": { "built": { "field": 3 } }, "renownCost": 4, "prerequisites": [], "grants": [{ "kind": "building", "building": "mill" }, { "kind": "job", "job": "miller" }] },
+    { "id": "bakery", "name": "Bakery", "branch": "fields", "tier": 2, "deed": { "built": { "mill": 1 } }, "renownCost": 4, "prerequisites": ["mill"], "grants": [{ "kind": "building", "building": "bakery" }, { "kind": "job", "job": "baker" }] }
   ]
 }

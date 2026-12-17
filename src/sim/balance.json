@@ -13,7 +13,9 @@
   "food": {
     "perAdult": 1,
     "perElder": 1,
-    "perChild": 0.5
+    "perChild": 0.5,
+    "grainPerFood": 0.25,
+    "breadValue": 1.5
   },
   "comingOfAgeYears": 15,
   "childYearsPerYear": 2,
@@ -108,6 +110,14 @@
         "autumn": 5,
         "winter": 3
       }
+    },
+    "miller": {
+      "resource": null,
+      "perDay": { "spring": 4, "summer": 4, "autumn": 4, "winter": 4 }
+    },
+    "baker": {
+      "resource": null,
+      "perDay": { "spring": 4, "summer": 4, "autumn": 4, "winter": 4 }
     },
     "gatherer": {
       "resource": "food",
@@ -465,6 +475,20 @@
         "spinner": 4
       }
     },
+    "mill": {
+      "cost": { "wood": 40, "stone": 20, "clay": 10 },
+      "buildPoints": 30,
+      "size": [1.4, 1.4],
+      "rule": "open",
+      "jobs": { "miller": 2 }
+    },
+    "bakery": {
+      "cost": { "wood": 30, "clay": 30, "stone": 10 },
+      "buildPoints": 25,
+      "size": [1.2, 1.2],
+      "rule": "nearStreet",
+      "jobs": { "baker": 2 }
+    },
     "well": {
       "cost": {
         "wood": 20,
@@ -496,8 +520,15 @@
   },
   "spoilagePerDay": 0.003,
   "productLimits": { "total": 8, "shown": 4 },
-  "products": {},
-  "workshops": {},
+  "products": {
+    "grain": { "name": "Grain", "spoilagePerDay": 0.0005, "shown": false },
+    "flour": { "name": "Flour", "spoilagePerDay": 0.001, "shown": false },
+    "bread": { "name": "Bread", "spoilagePerDay": 0.001, "shown": true, "learnedWith": "bakery" }
+  },
+  "workshops": {
+    "miller": { "inputs": { "grain": 1 }, "outputs": { "flour": 1 } },
+    "baker": { "inputs": { "flour": 1 }, "outputs": { "bread": 2 } }
+  },
   "hardship": {
     "warnAfterDays": 5,
     "leaveAfterDays": 10,
@@ -527,7 +558,9 @@
     "twoFamilies": 180,
     "poorBelow": 50,
     "minFamilies": 2,
-    "firewood": 30
+    "firewood": 30,
+    "breadPoints": 2,
+    "breadMax": 30
   },
   "renown": {
     "festival": 5,
@@ -580,6 +613,10 @@
       "stone": {
         "buy": 1.5,
         "sell": 0.9
+      },
+      "bread": {
+        "buy": 2.5,
+        "sell": 1.6
       }
     },
     "cultureMatch": 0.15,

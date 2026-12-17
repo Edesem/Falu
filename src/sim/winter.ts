@@ -73,8 +73,14 @@ export function heatAndFeed(state: GameState): { eaten: number; burned: number }
       f.cold = false;
     }
     const need = familyFoodNeed(state, f);
-    const got = Math.min(need, state.resources.food);
+    let got = Math.min(need, state.resources.food);
     state.resources.food -= got;
+    // What the food does not cover is made up with bread, which feeds more per unit than raw food.
+    const bread = Math.min(state.products.bread ?? 0, (need - got) / balance.food.breadValue);
+    if (bread > 0) {
+      state.products.bread -= bread;
+      got += bread * balance.food.breadValue;
+    }
     eaten += got;
     f.hungry = got + 1e-9 < need;
   }
