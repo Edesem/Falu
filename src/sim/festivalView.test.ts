@@ -1,6 +1,6 @@
 import balance from './balance.json';
 import { addBuilding } from './building';
-import { festivalExpectation, festivalNext, festivalReadiness, holdFestival, setFestivalCalendar, upcomingFestivals, FESTIVALS, type FestivalDef } from './festival';
+import { festivalExpectation, festivalNext, festivalReadiness, updateNextFestival, holdFestival, setFestivalCalendar, upcomingFestivals, FESTIVALS, type FestivalDef } from './festival';
 import { checkGoals, eligibleTemplates, fillGoals, goalProgress, startGoal } from './goals';
 import { createFullVillage, type GameState } from './state';
 
@@ -139,6 +139,15 @@ describe('festivals the village cannot hold', () => {
     s.families.forEach((f) => (f.culture = 'hungarian'));
     s.day = 3 * D - 1;
     expect(upcomingFestivals(s, 1)[0].id).toBe('carol');
-    expect(festivalNext(s).id).toBe('carol');
+    expect(festivalNext(s)!.id).toBe('carol');
+  });
+
+  it('leave no next festival, rather than a crash, when the village can hold none', () => {
+    const s = village();
+    s.families.splice(1);
+    s.day = 5;
+    expect(festivalNext(s)).toBeUndefined();
+    updateNextFestival(s);
+    expect(s.festival.next).toBeUndefined();
   });
 });

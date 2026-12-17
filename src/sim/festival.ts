@@ -92,7 +92,8 @@ function dayInYear(def: FestivalDef, yearStart: number): number {
 }
 
 /** The first festival after today, from the calendar. */
-export function festivalNext(state: GameState): { id: string; day: number } {
+/** The first festival after today that the village can hold; none when it can hold none. */
+export function festivalNext(state: GameState): { id: string; day: number } | undefined {
   let best: { id: string; day: number } | undefined;
   for (let year = Math.floor(state.day / YEAR_DAYS); year <= Math.floor(state.day / YEAR_DAYS) + 1; year++) {
     for (const def of calendar) {
@@ -100,7 +101,7 @@ export function festivalNext(state: GameState): { id: string; day: number } {
       if (day > state.day && canHold(state, def) && (!best || day < best.day)) best = { id: def.id, day };
     }
   }
-  return best!;
+  return best;
 }
 
 export function festivalName(state: GameState, def: FestivalDef): string {
