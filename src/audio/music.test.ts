@@ -1,5 +1,5 @@
 import { SEASONS } from '../sim/calendar';
-import { composeSting, composeTune, MODES, SEASON_MUSIC, midiToHz } from './music';
+import { composeSting, composeTune, festivalMusicFor, FESTIVAL_MUSIC, MODES, SEASON_MUSIC, midiToHz } from './music';
 
 const pitchClass = (midi: number, root: number) => (((midi - root) % 12) + 12) % 12;
 
@@ -63,5 +63,32 @@ describe('tier-up sting', () => {
       expect(pitchClass(notes[notes.length - 1].midi, root)).toBe(0);
       expect(notes.every((n, i) => i === 0 || n.beat >= notes[i - 1].beat)).toBe(true);
     }
+  });
+});
+
+describe('festival music', () => {
+  it('Midsummer has its own lively dance in a major mode, faster than the summer tune', () => {
+    const m = FESTIVAL_MUSIC.midsummer;
+    expect(m.mode).toBe('ionian');
+    expect(m.tempo).toBeGreaterThan(SEASON_MUSIC.summer.tempo);
+    expect(festivalMusicFor('midsummer')).toBe(m);
+    expect(festivalMusicFor('nothing')).toBeUndefined();
+  });
+
+  it('a festival tune stays in the festival mode and fills its bars exactly', () => {
+    const { root, mode, tempo } = FESTIVAL_MUSIC.midsummer;
+    const tune = composeTune('summer', 5, 'midsummer');
+    expect(tune.tempo).toBe(tempo);
+    for (const n of tune.melody) expect(MODES[mode]).toContain(pitchClass(n.midi, root));
+    let beat = 0;
+    for (const n of tune.melody) {
+      expect(n.beat).toBeCloseTo(beat);
+      beat += n.beats;
+    }
+    expect(beat).toBeCloseTo(tune.bars * tune.beatsPerBar);
+  });
+
+  it('an unknown festival falls back to the season tune', () => {
+    expect(composeTune('summer', 5, 'nothing')).toEqual(composeTune('summer', 5));
   });
 });

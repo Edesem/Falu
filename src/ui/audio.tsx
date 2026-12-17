@@ -2,11 +2,12 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { saveAudioSettings, type AudioEngine, type AudioSettings } from '../audio/engine';
 import { soundEventsBetween, takeSnapshot } from '../audio/events';
 import { calendarOf } from '../sim/calendar';
+import { festivalIdToday } from '../sim/festival';
 import { useUi } from './uiState';
 import { useGame } from './useGame';
 
 /** The parts of the audio engine the interface uses. */
-export type GameAudio = Pick<AudioEngine, 'current' | 'play' | 'setSeason' | 'setTime' | 'unlock' | 'pump' | 'setSettings'>;
+export type GameAudio = Pick<AudioEngine, 'current' | 'play' | 'setSeason' | 'setFestival' | 'setTime' | 'unlock' | 'pump' | 'setSettings'>;
 
 interface AudioState {
   audio: GameAudio;
@@ -54,9 +55,11 @@ export function useGameSounds(): void {
       gameId = store.gameId;
       snapshot = next;
       audio.setSeason(calendarOf(store.state.day).season);
+      audio.setFestival(festivalIdToday(store.state));
       audio.setTime(store.dayFraction);
     };
     audio.setSeason(calendarOf(store.state.day).season);
+    audio.setFestival(festivalIdToday(store.state));
     audio.setTime(store.dayFraction);
     const unsubscribe = store.subscribe(follow);
     // Browsers only allow sound after the player has done something.
