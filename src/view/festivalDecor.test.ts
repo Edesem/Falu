@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { Box3 } from 'three';
 import { buildFestivalDecor, festivalLookFor } from './effects';
 
 describe('festival decorations on the green', () => {
@@ -16,5 +17,27 @@ describe('festival decorations on the green', () => {
       const g = buildFestivalDecor(look);
       expect(g.children.length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe("St Martin's long table", () => {
+  const length = (g: ReturnType<typeof buildFestivalDecor>) => {
+    const box = new Box3().setFromObject(g);
+    return box.max.x - box.min.x;
+  };
+
+  it('grows with the households that sit at it, up to a limit', () => {
+    const small = length(buildFestivalDecor('table', { households: 2 }));
+    const big = length(buildFestivalDecor('table', { households: 6 }));
+    const huge = length(buildFestivalDecor('table', { households: 60 }));
+    expect(big).toBeGreaterThan(small);
+    expect(huge).toBeLessThan(10);
+  });
+
+  it('has benches on both sides and a goose on the table', () => {
+    const g = buildFestivalDecor('table', { households: 4 });
+    expect(g.children.length).toBeGreaterThan(12);
+    expect(g.children.some((c) => c.name === 'goose')).toBe(true);
+    expect(g.children.filter((c) => c.name === 'bench')).toHaveLength(2);
   });
 });
