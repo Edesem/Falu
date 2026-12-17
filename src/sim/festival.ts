@@ -44,8 +44,6 @@ export interface FestivalDef {
   names: { default: string } & Partial<Record<Culture, string>>;
   /** Names, dates and customs are unchecked by a folklore reviewer until this is true. */
   checked: boolean;
-  /** Where the names and customs come from, and what still needs a reviewer. */
-  source?: string;
 }
 
 /** One way to get ready: spend `cost` now (until the day, it can be undone) to add `points` to a part of the score. */
