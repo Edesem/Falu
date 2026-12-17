@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { Box3 } from 'three';
-import { buildFestivalDecor, festivalLookFor } from './effects';
+import { buildCarolLantern, buildFestivalDecor, festivalLookFor } from './effects';
 
 describe('festival decorations on the green', () => {
   it('each festival has its own look', () => {
@@ -39,5 +39,13 @@ describe("St Martin's long table", () => {
     expect(g.children.length).toBeGreaterThan(12);
     expect(g.children.some((c) => c.name === 'goose')).toBe(true);
     expect(g.children.filter((c) => c.name === 'bench')).toHaveLength(2);
+  });
+});
+
+describe('carol lantern', () => {
+  it('is a small glowing lantern on a pole', () => {
+    const lantern = buildCarolLantern();
+    expect(lantern.children.length).toBeGreaterThanOrEqual(2);
+    expect(lantern.userData.carolLantern).toBe(true);
   });
 });

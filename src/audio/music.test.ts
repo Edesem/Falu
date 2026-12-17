@@ -1,5 +1,5 @@
 import { SEASONS } from '../sim/calendar';
-import { composeSting, composeTune, FESTIVAL_MUSIC, MODES, SEASON_MUSIC, midiToHz } from './music';
+import { composeCarol, composeSting, composeTune, FESTIVAL_MUSIC, MODES, SEASON_MUSIC, midiToHz } from './music';
 
 const pitchClass = (midi: number, root: number) => (((midi - root) % 12) + 12) % 12;
 
@@ -49,6 +49,17 @@ describe('folk tunes for each season', () => {
 
   it('winter is slower than summer', () => {
     expect(composeTune('winter', 1).tempo).toBeLessThan(composeTune('summer', 1).tempo);
+  });
+});
+
+describe('carol', () => {
+  it('is a short tune in the major that ends on the tonic', () => {
+    const carol = composeCarol();
+    expect(carol.length).toBeGreaterThan(8);
+    const tonic = 67;
+    expect(carol[carol.length - 1].midi % 12).toBe(tonic % 12);
+    for (const n of carol) expect(MODES.ionian).toContain(((n.midi - tonic) % 12 + 12) % 12);
+    carol.forEach((n, i) => i && expect(n.beat).toBeCloseTo(carol[i - 1].beat + carol[i - 1].beats));
   });
 });
 

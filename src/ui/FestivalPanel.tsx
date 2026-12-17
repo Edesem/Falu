@@ -49,6 +49,7 @@ export function FestivalPanel() {
         Expected score <b data-testid="festival-score">{score.total}</b>{' '}
         <small className="muted" data-testid="festival-parts">
           (feast {Math.round(score.feast)} + music {score.music} + houses {score.houses}
+          {score.warmth > 0 ? ` + warmth ${score.warmth}` : ''}
           {score.decor > 0 ? ` + decorations ${score.decor}` : ''})
         </small>
       </p>

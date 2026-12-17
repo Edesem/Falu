@@ -17,7 +17,7 @@ import { activeFamilies, type GameState } from '../sim/state';
 import { fonoGlow } from './fonoLight';
 import { festivalHeldToday, festivalIdToday } from '../sim/festival';
 import { WORK_DAY } from '../sim/orders';
-import { festivalDancing, festivalEvening, villagerPosition } from '../sim/positions';
+import { carolling, festivalDancing, festivalEvening, villagerPosition } from '../sim/positions';
 import { createWalkers } from './walker';
 import { buildVillageSign, signPose } from './villageSign';
 import { TIERS } from '../sim/progression';
@@ -26,7 +26,7 @@ import { obbCorners, type Obb } from '../sim/geom';
 import { toolPreview } from './toolPreview';
 import { removeAt, removeTarget } from './removeTarget';
 import { wind } from './crops';
-import { Birds, buildFestivalDecor, festivalLookFor, Smoke, Weather } from './effects';
+import { Birds, buildCarolLantern, buildFestivalDecor, festivalLookFor, Smoke, Weather } from './effects';
 import { workBars } from './workBars';
 import { WorkBarSprites } from './workBarSprites';
 import { celestialLight, daylight, skyColors, timeOfDay } from './daylight';
@@ -1163,6 +1163,18 @@ export function VillageView() {
         g.position.z = z - jitter;
         seat(s.map, g, dancing ? Math.abs(Math.sin(t * 5 + i)) * 0.08 : 0);
         animatePerson(g, g.position.x, g.position.z, t, dancing);
+        const lantern = g.children.find((c) => c.userData.carolLantern);
+        if (carolling(s, v, frac)) {
+          if (!lantern) g.add(buildCarolLantern());
+        } else if (lantern) {
+          g.remove(lantern);
+          lantern.traverse((o) => {
+            if (o instanceof THREE.Mesh) {
+              o.geometry.dispose();
+              (o.material as THREE.Material).dispose();
+            }
+          });
+        }
       });
 
       for (const v of s.villagers) {

@@ -466,6 +466,12 @@ Autumn, day 11 (the harvest festival is day 1). It opens at one family (a small 
 
 On the day the green gets a **long table** (`festivalLookFor('stMartin')` is `table`) whose length grows with the number of families (about 0.7 per family, from a small table to 8 units), with a bench on each side, plates and two roast geese; the village gathers round it as for any festival. The festival has its own **music**: a livelier major-mode round dance (`FESTIVAL_MUSIC.stMartin` in `audio/music.ts`, 116 beats per minute) replaces the autumn tune on the day (`AudioEngine.setFestival`). The scripted pacing player feasts only for the harvest festival, because a feast at every festival eats the winter food.
 
+#### Christmas carolling (Fun 4, issue #443)
+
+The winter festival (`carolling`, day 10 of winter; *kántálás* for a Hungarian village, *colindat* for a Romanian one, any mixed village holds both). It asks for **food set aside**, **at least two young singers** (unmarried young people old enough for the fonó, and any musicians) and a **warm spinning house** (a finished one that was heated). Its score has four parts: singers (15 each), food, warmth (30 for a warm fonó, 10 more if the winter's fonó evenings were well attended) and houses visited (every occupied house, 5 each). Choices: cakes for the carollers (food), a fiddler to lead the singing (coins), lanterns and candles (wood). Tiers are lower than the harvest festival's (poor below 40, good 40, great 90, legendary 140) and it brings no newcomers: Renown (5 per tier) and 5/10/15 days of joy. Any village of one family can hold it (small festival: tier capped at good).
+
+In the view nobody gathers at the green: the singers meet at the fonó, then walk from house to house in the evening (`carolRoute` in `positions.ts`) with a lantern each, and walk home. The chronicle tells one line per culture among the singers (`carolStories.json`), so a mixed village records both the *kántálás* and the *colindat*. `audio/music.ts` has the carol (`composeCarol`), played when the festival is held. Names and customs are marked `checked: false` with a `source` note until a folklore reviewer confirms them.
+
 ### Ambitions (all optional)
 
 Built in Fun 2: *Reach 100 villagers*, *Five generations* (simplified to one family line) and *Never trade* (three years). Waiting for their systems: market town, prettiest village, famous product. Not yet in the data: the dance competition and the go-between ambition. See "Ambitions in the sim (Fun 2)".
