@@ -6,6 +6,7 @@ import type { Speed } from '../sim/store';
 import { idleVillagers } from '../sim/orders';
 import { dailyDelta } from '../sim/tick';
 import { graphics } from '../view/graphics';
+import { goodName, visibleProducts } from '../sim/workshops';
 import { useAudio } from './audio';
 import { GRASS_LABEL, GRASS_NEXT, RESOLUTION_LABEL, RESOLUTION_NEXT } from './graphicsLabels';
 import { fmt, fmtDelta, RESOURCE_LABELS } from './labels';
@@ -94,6 +95,12 @@ export function TopBar({ onNewGame }: { onNewGame?: () => void } = {}) {
           <span key={r} className="resource" data-testid={`res-${r}`}>
             {RESOURCE_LABELS[r]} <b>{fmt(state.resources[r])}</b>{' '}
             <small className={delta[r] < 0 ? 'neg' : 'pos'}>{fmtDelta(delta[r])}</small>
+          </span>
+        ))}
+        {visibleProducts(state).map((id) => (
+          <span key={id} className="resource" data-testid={`res-${id}`}>
+            {goodName(id)} <b>{fmt(state.products[id] ?? 0)}</b>{' '}
+            <small className={(delta[id] ?? 0) < 0 ? 'neg' : 'pos'}>{fmtDelta(delta[id] ?? 0)}</small>
           </span>
         ))}
         <span

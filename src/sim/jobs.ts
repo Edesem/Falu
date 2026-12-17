@@ -3,6 +3,7 @@ import { jobCapacity, storageCap } from './building';
 import { NODE_JOBS, drawFromNodes, nodesInReach } from './nodeWork';
 import { calendarOf, type Season } from './calendar';
 import { fonoCanHeat } from './winter';
+import { isWorkshopJob } from './workshops';
 import { addLog, ageGroupOf, familyOf, type GameState, type Job, type Resource, type Resources, type Villager, type WorkJob } from './state';
 
 const W = balance.work;
@@ -71,6 +72,7 @@ export function dailyProduction(state: GameState, apply = false): Partial<Resour
   for (const v of state.villagers) {
     if (!isWorking(v)) continue;
     if (v.job === 'spinner' && !placed.has(v)) continue;
+    if (isWorkshopJob(v.job)) continue; // workshops run in `workshops.ts`
     const spec = JOB_SPECS[v.job];
     const base = spec.perDay[season];
     if (!spec.resource || base === 0) continue;

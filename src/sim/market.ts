@@ -2,11 +2,19 @@ import balance from './balance.json';
 import { storageCap } from './building';
 import { cultureMix } from './cultures';
 import { nextRandom } from './rng';
-import type { Culture, GameState, Resource } from './state';
+import type { Culture, GameState } from './state';
+import { addStock, stockOf, visibleProducts } from './workshops';
 
 const M = balance.market;
-export type Good = 'food' | 'wood' | 'reed' | 'clay' | 'stone' | 'cloth';
+/** A basic resource, or a product with a price in `balance.market.prices`. */
+export type Good = string;
 export const GOODS: Good[] = ['food', 'wood', 'reed', 'clay', 'stone', 'cloth'];
+const PRICES = M.prices as Record<string, { buy: number; sell: number }>;
+
+/** What the market trades for this village: the basic goods, and the priced products it has learned. */
+export function marketGoods(state: GameState): Good[] {
+  return [...GOODS, ...visibleProducts(state).filter((p) => Object.hasOwn(PRICES, p))];
+}
 
 export interface Neighbour {
   name: string;
@@ -60,7 +68,7 @@ function glutFactor(state: GameState, stock: number): number {
 }
 
 function unitPrice(state: GameState, n: NeighbourToday, good: Good, side: 'buy' | 'sell', alreadyTraded: number, stock: number): number {
-  let price = M.prices[good][side];
+  let price = PRICES[good][side];
   if (n.culture === 'saxon' && good === 'cloth' && side === 'sell') price *= 1 + M.saxonClothBonus;
   if (n.surplus === good) price *= M.surplusFactor;
   if (n.wants === good) price *= M.wantsFactor;
@@ -75,7 +83,7 @@ function unitPrice(state: GameState, n: NeighbourToday, good: Good, side: 'buy' 
 
 /** Coins per unit when you buy from or sell to this neighbour now (selling gets cheaper as you sell more today and as the stores near full). */
 export function marketPrice(state: GameState, n: NeighbourToday, good: Good, side: 'buy' | 'sell'): number {
-  return unitPrice(state, n, good, side, n.sold?.[good] ?? 0, state.resources[good as Resource]);
+  return unitPrice(state, n, good, side, n.sold?.[good] ?? 0, stockOf(state, good));
 }
 
 /**
@@ -86,7 +94,7 @@ export function marketPrice(state: GameState, n: NeighbourToday, good: Good, sid
 export function tradeValue(state: GameState, n: NeighbourToday, good: Good, side: 'buy' | 'sell', qty: number): number {
   // Work in whole hundredths (prices carry two decimals) to avoid float error before rounding.
   const sold = n.sold?.[good] ?? 0;
-  const stock = state.resources[good as Resource];
+  const stock = stockOf(state, good);
   let hundredths = 0;
   for (let k = 0; k < qty; k++) hundredths += Math.round(unitPrice(state, n, good, side, sold + k, stock - k) * 100);
   return side === 'buy' ? Math.ceil(hundredths / 100) : Math.floor(hundredths / 100);
@@ -120,22 +128,21 @@ export function trade(state: GameState, i: number, good: Good, amount: number): 
   if (!state.market?.open || state.market.day !== state.day) return 'The market is not open today';
   if (!Number.isInteger(i) || i < 0 || i >= NEIGHBOUR_VILLAGES.length) return 'There is no such neighbour';
   if (!Number.isInteger(amount) || amount === 0) return 'Trade a whole amount';
-  if (!GOODS.includes(good)) return `${good} cannot be traded`;
+  if (!marketGoods(state).includes(good)) return `${good} cannot be traded`;
   const n = neighbourToday(state, i);
-  const r = good as Resource;
   const traded = state.market.neighbours[i].traded;
   if (Math.abs(amount) > tradeLeft(state, i, good)) return `They will trade no more ${good} today`;
   if (amount > 0) {
     const cost = tradeValue(state, n, good, 'buy', amount);
     if (state.resources.coins + 1e-9 < cost) return 'Not enough coins';
-    if (state.resources[r] + amount > storageCap(state)) return 'Not enough room in the stores';
+    if (stockOf(state, good) + amount > storageCap(state)) return 'Not enough room in the stores';
     state.resources.coins -= cost;
-    state.resources[r] += amount;
+    addStock(state, good, amount);
     traded[good] = (traded[good] ?? 0) + amount;
   } else {
     const qty = -amount;
-    if (state.resources[r] + 1e-9 < qty) return `Not enough ${good} to sell`;
-    state.resources[r] -= qty;
+    if (stockOf(state, good) + 1e-9 < qty) return `Not enough ${good} to sell`;
+    addStock(state, good, -qty);
     state.resources.coins += tradeValue(state, n, good, 'sell', qty);
     traded[good] = (traded[good] ?? 0) + qty;
     const sold = (state.market.neighbours[i].sold ??= {});

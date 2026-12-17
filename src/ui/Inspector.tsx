@@ -5,6 +5,7 @@ import { fullName } from '../sim/names';
 import { ageGroupOf, familyOf, JOBS, type GameState, type Job, type Task } from '../sim/state';
 import { BUILDING_LABELS, CULTURE_LABELS, JOB_LABELS } from './labels';
 import { NODE_LABELS, NODE_YIELD_LABELS, RESOURCE_LABELS } from './labels';
+import { goodName, recipes, workshopJobsOf, workshopStatus } from '../sim/workshops';
 import { useUi } from './uiState';
 import { useGame } from './useGame';
 
@@ -168,10 +169,26 @@ export function Inspector() {
       {fam && <p>Home of the {fam.surname} family</p>}
       {b.kind === 'house' && !fam && <p>Empty</p>}
       {b.kind === 'woodcutterHut' && b.done && <ForestCard state={state} hutId={b.id} />}
+      {b.done && workshopJobsOf(b.kind).map((job) => <WorkshopCard key={job} state={state} job={job} />)}
       <p>
         {stage === 'done' ? 'Finished' : `Under construction: ${stage} (${Math.floor(b.progress)}/${b.required})`}
       </p>
     </section>
+  );
+}
+
+/** A workshop: what a batch eats and makes, and why the workers are idle when they are. */
+function WorkshopCard({ state, job }: { state: GameState; job: string }) {
+  const recipe = recipes()[job];
+  const st = workshopStatus(state, job);
+  const list = (r: Record<string, number>) => Object.entries(r).map(([id, n]) => `${n} ${goodName(id).toLowerCase()}`).join(' + ');
+  return (
+    <>
+      <p>
+        {JOB_LABELS[job as Job]}: {list(recipe.inputs)} → {list(recipe.outputs)}
+      </p>
+      {st.workers === 0 ? <p>No one works here yet.</p> : st.reason && <p className="warn">Idle: {st.reason}.</p>}
+    </>
   );
 }
 
