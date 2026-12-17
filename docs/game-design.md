@@ -326,7 +326,7 @@ Any village can make anything. The land just makes some things cheaper, and you 
 | Fish | Mezőség, river villages | Ponds or river, fishers | Steady food, Lent |
 | Timber and carving | Székelyföld | Forest, carpenters, carvers | Selling to wood-poor villages, carved gates |
 | Cheese and wool | Székelyföld, Kalotaszeg | Sheep, shepherds, a sheepfold | Food that keeps through winter, textiles |
-| Embroidery and textiles | Kalotaszeg | Flax or hemp, wool, winter spinning house | Fame, wedding chests, festival prizes |
+| Embroidery and textiles | Kalotaszeg | Flax or hemp, wool, winter spinning house (**built**, #450) | Fame, wedding chests, festival prizes |
 | Fruit and pálinka | Maros-Küküllő | Orchard, still | Trade, celebrations |
 
 **Two broad styles (and everything between)**
@@ -346,6 +346,13 @@ Any village can make anything. The land just makes some things cheaper, and you 
 **How a product framework is built (#449, `src/sim/workshops.ts`).** Products are stocks on `GameState.products`, defined in `balance.products` (`name`, `spoilagePerDay`, `shown`, `learnedWith`); at most `productLimits.total` (8) exist and `productLimits.shown` (4) show in the stock bar, and only once their Know-how node is learned. A workshop is a job in `balance.workshops.<job>` with per-batch `inputs` and `outputs` (resources or products); batches per worker-day come from `balance.jobs.<job>.perDay`, and the places from the workshop building's `jobs`. Workshops run after the day's gathering, in the order of the `workshops` object (so a mill feeds a bakery the same day), are limited by the scarcest input and by room in the stores, and say why on the building card when workers idle. `dailyDelta` forecasts them. Products with a `market.prices` entry can be traded on market day.
 
 **Grain → flour → bread, as built (#451).** Fields still give food as before and add a side stock of `grain` (`food.grainPerFood`, 1 for every 4 food). The mill (a Know-how node of the Large village, after 3 fields; job `miller`, 2 places) turns 1 grain into 1 flour; the bakery (node after the mill; job `baker`, 2 places; beside the street) turns 1 flour into 2 bread. Grain, flour and bread are products; only bread shows in the stock bar (`learnedWith: bakery`). Bread spoils at a third of food's rate (0.001 a day) and feeds `food.breadValue` (1.5) food per loaf: families eat food first, and bread covers what is missing, so it is a buffer for winter, not a requirement. Uses: at a festival with a feast (harvest, St Martin's) up to `festival.breadMax` loaves on the table count `festival.breadPoints` (2) feast points each and are eaten; bread sells at market (`market.prices.bread`). Not yet built: the region discount for Mezőség, grain sold at market, and bread fame (waits for the fame issue).
+**Built: wool → cloth → embroidery (#450).** The first chain is in, all numbers in `balance.json`.
+
+- The **sheepfold** (Know-how node `sheepfold`, 3 houses built) has 2 places for the *shepherd*, who shears wool from no input (2 a day in spring and summer, 1 in autumn, none in winter). Wool is an intermediate (`shown: false`), kept in the stores and shown on the workshop card only. The sheep standing in the meadow stay gatherable food as before; the fold is a separate building.
+- The **fonó** gets 2 extra places for the *wool spinner*, who spins 1 wool into 1 cloth (1 a day, 2 in winter). The old *spinner* is unchanged (cloth from flax and hemp, winter only, warm fonó boost), so no village without sheep loses cloth.
+- The **embroidery workshop** (node `embroidery`, Large village tier, needs the fonó and the sheepfold) has 3 places for the *embroiderer*: 2 cloth make 1 embroidery, 1 batch a day and 2 in winter. A region known for it (Kalotaszeg, `workshopRegionBonus`) works 25% faster.
+- Uses: embroidery sells for 20 at market (the 2 cloth in it sell for 12), and each piece on show adds 2 festival decoration points, up to 5 pieces (`festival.embroideryPoints`, `embroideryMax`); it is not used up. Fame, curtains on houses (Fun 7) and the Village panel are still to come.
+- View: the sheepfold is a shed with a wattle pen and sheep; the embroidery workshop has red and blue cloths hanging under its windows.
 
 **Changing direction is allowed, it just takes time.** A new vineyard gives poor wine for a few years. Retraining a woodcutter as a potter takes a season. The world sets the cost, not a rule.
 
