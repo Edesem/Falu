@@ -381,10 +381,10 @@ export function holdFestival(state: GameState, id = 'harvest'): void {
   record(state, id, true, score.total);
   addLog(state, `The ${name} scored ${score.total}.`, true);
   const small = activeFamilies(state).length < F.minFamilies;
-  if (joyDays > 0) state.festival.joyUntilDay = state.day + joyDays;
+  if (joyDays > 0) state.festival.joyUntilDay = Math.max(state.festival.joyUntilDay ?? 0, state.day + joyDays); // a shorter joy never cuts a longer one short
   grantRenown(state, renown, `the ${name}`);
   const offered = small ? 0 : def.newcomers[tier] ?? 0;
-  if (offered === 0) return;
+  if (offered === 0 || state.festival.offer) return; // families already waiting for an answer are not replaced
   const candidates: FamilyCandidate[] = [];
   for (let i = 0; i < offered; i++) candidates.push(generateCandidate(state, candidates));
   state.festival.offer = { candidates, picks: offered - 1 };

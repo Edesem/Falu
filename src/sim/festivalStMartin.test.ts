@@ -101,10 +101,41 @@ describe("St Martin's Day", () => {
     expect(s.festival.last).toBeUndefined();
   });
 
-  it('brings a family only at the legendary tier, and never from a small village', () => {
+  it('brings a family only at the legendary tier, and the player can welcome it', () => {
     const def = festivalById('stMartin');
     expect(def.newcomers.slice(0, 3).every((n) => n === 0)).toBe(true);
-    expect(def.newcomers[3]).toBe(1);
+    const s = village();
+    s.day = AUTUMN + 10;
+    s.festival.feast = 400;
+    s.resources.food = 400;
+    s.buildings.filter((b) => b.kind === 'house').forEach((b) => (b.familyId = undefined)); // free houses for the guests
+    holdFestival(s, 'stMartin');
+    expect(s.festival.result?.tier).toBe(3);
+    expect(s.festival.offer?.candidates).toHaveLength(2);
+    expect(s.festival.offer?.picks).toBe(1); // the village welcomes one of the two
+  });
+
+  it('a later festival does not replace an offer the player has not answered', () => {
+    const s = village();
+    s.day = AUTUMN + 10;
+    s.festival.feast = 400;
+    s.resources.food = 400;
+    holdFestival(s, 'stMartin');
+    const offer = s.festival.offer!;
+    expect(offer).toBeDefined();
+    s.festival.feast = 400;
+    s.resources.food = 400;
+    holdFestival(s, 'stMartin');
+    expect(s.festival.offer).toBe(offer);
+  });
+
+  it('a shorter joy from a later festival does not cut a longer one short', () => {
+    const s = village();
+    s.day = AUTUMN + 10;
+    s.festival.joyUntilDay = s.day + 50;
+    s.festival.feast = 60;
+    holdFestival(s, 'stMartin');
+    expect(s.festival.joyUntilDay).toBe(AUTUMN + 10 + 50);
   });
 
   it('is cancelled without a feast, and nothing is lost', () => {
