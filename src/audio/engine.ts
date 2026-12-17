@@ -2,7 +2,7 @@ import type { Season } from '../sim/calendar';
 import type { KeyValueStorage } from '../sim/store';
 import type { SoundEvent } from './events';
 import { ambienceLevels, nextChirpDelay } from './ambience';
-import { composeCarol, composeFestivalJingle, composeSting, composeTune, MODES, midiToHz, type Tune } from './music';
+import { composeCarol, composeFestivalJingle, composeSting, composeTune, festivalMusicFor, MODES, midiToHz, SEASON_MUSIC, type Tune } from './music';
 
 export interface AudioSettings {
   music: boolean;
@@ -68,6 +68,7 @@ export class AudioEngine {
   private nextChirp = 0;
   private dayFraction = 0.3;
   private season: Season | null = null;
+  /** The festival being held today, whose dance replaces the season's tune. */
   private festival: string | undefined;
   private queue: Scheduled[] = [];
   private tuneSeed = 1;
@@ -123,16 +124,14 @@ export class AudioEngine {
     this.applyAmbience();
   }
 
-  /** The festival held today, whose own music replaces the season's; undefined on an ordinary day. */
-  setFestival(id: string | undefined): void {
-    if (id === this.festival) return;
-    this.festival = id;
-    if (id !== undefined || this.queue.length > 0) this.queue = [];
-  }
-
   setSeason(season: Season): void {
     this.season = season;
     this.applyAmbience();
+  }
+
+  /** Plays a festival's own dance from the next tune on (`undefined` on an ordinary day). */
+  setFestival(festival: string | undefined): void {
+    this.festival = festivalMusicFor(festival) ? festival : undefined;
   }
 
   /** The time of day (0..1), which shapes the birdsong. */
@@ -278,7 +277,7 @@ export class AudioEngine {
 
   /** The off-beat chords of a Transylvanian string band's "kontra". */
   private kontra(tune: Tune): { beat: number; midis: number[] }[] {
-    const { mode } = tune;
+    const { mode } = festivalMusicFor(tune.festival) ?? SEASON_MUSIC[tune.season];
     const third = MODES[mode][2];
     const out: { beat: number; midis: number[] }[] = [];
     for (const b of tune.bass) {

@@ -10,7 +10,7 @@ export function FestivalPanel() {
   const readiness = festivalReadiness(state, id);
   const { score, tierName, next } = festivalExpectation(state, id);
   const coming = upcomingFestivals(state, 3);
-  const warnings = festivalWarnings(state);
+  const warnings = festivalWarnings(state, id);
   const choices = nextId ? festivalChoices(nextId) : [];
   const made = (nextId && state.festival.prepared?.[nextId]) || [];
   const daysLeft = nextId && state.festival.next ? state.festival.next.day - state.day : null;

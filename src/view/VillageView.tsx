@@ -26,7 +26,7 @@ import { obbCorners, type Obb } from '../sim/geom';
 import { toolPreview } from './toolPreview';
 import { removeAt, removeTarget } from './removeTarget';
 import { wind } from './crops';
-import { Birds, buildCarolLantern, buildFestivalDecor, festivalLookFor, Smoke, Weather } from './effects';
+import { animateFestivalDecor, Birds, buildCarolLantern, buildFestivalDecor, festivalLookFor, Smoke, Weather } from './effects';
 import { workBars } from './workBars';
 import { WorkBarSprites } from './workBarSprites';
 import { celestialLight, daylight, skyColors, timeOfDay } from './daylight';
@@ -1148,6 +1148,7 @@ export function VillageView() {
           scene.add(festivalDecor);
         }
       }
+      if (festivalDecor) animateFestivalDecor(festivalDecor, t, frac);
       const frameDt = Math.min(0.5, t - lastFrame);
       const speedFactor = balance.speedFactors[store.speed];
       walkers.prune(villagerMeshes);

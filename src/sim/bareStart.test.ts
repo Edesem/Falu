@@ -7,6 +7,7 @@ import { openMarket } from './market';
 import { deserialize, serialize } from './save';
 import { activeFamilies, createInitialState, type GameState } from './state';
 import { advanceDay } from './tick';
+import { FESTIVALS, setFestivalCalendar } from './festival';
 import { startSeason } from './seasons';
 import { poseFor } from './testing/testPose';
 import { pathSamples } from './paths';
@@ -24,6 +25,11 @@ function runTo(s: GameState, day: number) {
 function emptyHouse(s: GameState) {
   s.buildings.push({ id: s.nextId++, kind: 'house', x: 14.5, y: 12.5, rot: 0, w: 1, h: 1, progress: 40, required: 40, done: true });
 }
+
+/** The harvest festival alone: these tests were written before the calendar grew. */
+const HARVEST_ONLY = FESTIVALS.filter((d) => d.id === 'harvest');
+beforeEach(() => setFestivalCalendar(HARVEST_ONLY));
+afterEach(() => setFestivalCalendar(FESTIVALS));
 
 describe('the bare start', () => {
   const s = createInitialState(1);

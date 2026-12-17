@@ -2,13 +2,18 @@ import balance from './balance.json';
 import { addBuilding } from './building';
 import { addHouseOnNewPlot } from './testing/testPose';
 import { applyCommand } from './commands';
-import { festivalProblems, festivalScore, festivalTier, generateCandidate, holdFestival } from './festival';
+import { FESTIVALS, festivalProblems, festivalScore, festivalTier, generateCandidate, holdFestival, setFestivalCalendar } from './festival';
 import { createFullVillage, type GameState } from './state';
 import { startSeason } from './seasons';
 import { advanceDay } from './tick';
 import { familyMood } from './winter';
 
 const D = balance.daysPerSeason;
+/** The harvest festival alone: these tests were written before the calendar grew. */
+const HARVEST_ONLY = FESTIVALS.filter((d) => d.id === 'harvest');
+beforeEach(() => setFestivalCalendar(HARVEST_ONLY));
+afterEach(() => setFestivalCalendar(FESTIVALS));
+
 const W = balance.newcomerWaitDays;
 const END_OF_SUMMER = 2 * D - 1;
 

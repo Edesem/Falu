@@ -1,5 +1,5 @@
 import { SEASONS } from '../sim/calendar';
-import { composeCarol, composeSting, composeTune, FESTIVAL_MUSIC, MODES, SEASON_MUSIC, midiToHz } from './music';
+import { composeCarol, composeSting, composeTune, festivalMusicFor, FESTIVAL_MUSIC, MODES, SEASON_MUSIC, midiToHz } from './music';
 
 const pitchClass = (midi: number, root: number) => (((midi - root) % 12) + 12) % 12;
 
@@ -78,29 +78,29 @@ describe('tier-up sting', () => {
 });
 
 describe('festival music', () => {
-  it("St Martin's Day has its own livelier dance in a major mode", () => {
-    const m = FESTIVAL_MUSIC.stMartin;
-    expect(m).toBeDefined();
-    expect(m.tempo).toBeGreaterThan(SEASON_MUSIC.autumn.tempo);
-    expect(m.mode).not.toBe(SEASON_MUSIC.autumn.mode);
+  it('Midsummer has its own lively dance in a major mode, faster than the summer tune', () => {
+    const m = FESTIVAL_MUSIC.midsummer;
+    expect(m.mode).toBe('ionian');
+    expect(m.tempo).toBeGreaterThan(SEASON_MUSIC.summer.tempo);
+    expect(festivalMusicFor('midsummer')).toBe(m);
+    expect(festivalMusicFor('nothing')).toBeUndefined();
   });
 
-  it('keeps the festival tune in its own mode, fills its bars and comes home', () => {
-    const { root, mode } = FESTIVAL_MUSIC.stMartin;
-    const tune = composeTune('autumn', 4, 'stMartin');
-    expect(tune.tempo).toBe(FESTIVAL_MUSIC.stMartin.tempo);
+  it('a festival tune stays in the festival mode and fills its bars exactly', () => {
+    const { root, mode, tempo } = FESTIVAL_MUSIC.midsummer;
+    const tune = composeTune('summer', 5, 'midsummer');
+    expect(tune.tempo).toBe(tempo);
+    for (const n of tune.melody) expect(MODES[mode]).toContain(pitchClass(n.midi, root));
     let beat = 0;
     for (const n of tune.melody) {
-      expect(MODES[mode]).toContain(pitchClass(n.midi, root));
       expect(n.beat).toBeCloseTo(beat);
       beat += n.beats;
     }
-    expect(beat).toBe(tune.bars * tune.beatsPerBar);
-    expect(pitchClass(tune.melody[tune.melody.length - 1].midi, root)).toBe(0);
+    expect(beat).toBeCloseTo(tune.bars * tune.beatsPerBar);
   });
 
-  it('falls back to the season tune for a festival without music of its own', () => {
-    expect(composeTune('autumn', 4, 'nope')).toEqual(composeTune('autumn', 4));
+  it('an unknown festival falls back to the season tune', () => {
+    expect(composeTune('summer', 5, 'nothing')).toEqual(composeTune('summer', 5));
   });
 });
 
@@ -120,5 +120,28 @@ describe('festival jingles', () => {
     const { composeFestivalJingle } = await import('./music');
     expect(composeFestivalJingle('easter')).not.toEqual(composeFestivalJingle('orthodoxEaster'));
     expect(composeFestivalJingle('harvest')).toBeUndefined();
+  });
+});
+
+describe("St Martin's Day music", () => {
+  it('has its own livelier dance in a major mode', () => {
+    const m = FESTIVAL_MUSIC.stMartin;
+    expect(m.tempo).toBeGreaterThan(SEASON_MUSIC.autumn.tempo);
+    expect(m.mode).not.toBe(SEASON_MUSIC.autumn.mode);
+  });
+
+  it('keeps its tune in its own mode, fills its bars and comes home', () => {
+    const { root, mode } = FESTIVAL_MUSIC.stMartin;
+    const tune = composeTune('autumn', 4, 'stMartin');
+    expect(tune.festival).toBe('stMartin');
+    expect(tune.tempo).toBe(FESTIVAL_MUSIC.stMartin.tempo);
+    let beat = 0;
+    for (const n of tune.melody) {
+      expect(MODES[mode]).toContain(pitchClass(n.midi, root));
+      expect(n.beat).toBeCloseTo(beat);
+      beat += n.beats;
+    }
+    expect(beat).toBe(tune.bars * tune.beatsPerBar);
+    expect(pitchClass(tune.melody[tune.melody.length - 1].midi, root)).toBe(0);
   });
 });

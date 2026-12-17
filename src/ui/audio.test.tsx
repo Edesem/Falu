@@ -16,12 +16,12 @@ afterEach(cleanup);
 
 /** Stands in for the Web Audio engine and records what the game asked it to do. */
 function recorder(settings: AudioSettings = { music: true, sfx: true }) {
-  const log = { played: [] as SoundEvent[], seasons: [] as string[], festivals: [] as (string | undefined)[], times: [] as number[], unlocks: 0, saved: [] as AudioSettings[] };
+  const log = { played: [] as SoundEvent[], seasons: [] as string[], times: [] as number[], festivals: [] as (string | undefined)[], unlocks: 0, saved: [] as AudioSettings[] };
   const audio: GameAudio = {
     get current() { return { ...settings }; },
     play: (e) => void log.played.push(e),
     setSeason: (s) => void log.seasons.push(s),
-    setFestival: (id) => void log.festivals.push(id),
+    setFestival: (f) => void log.festivals.push(f),
     setTime: (t) => void log.times.push(t),
     unlock: () => void log.unlocks++,
     pump: () => {},
@@ -94,15 +94,16 @@ describe('game sounds', () => {
     expect(log.seasons.at(-1)).toBe('summer');
   });
 
-  it("plays the festival's own music on its day and the season's music otherwise", () => {
+  it('plays the festival\'s own dance on the day it is held', () => {
     const { audio, log } = recorder();
     const store = renderWith(<SoundsProbe />, audio);
     expect(log.festivals.at(-1)).toBeUndefined();
     act(() => {
-      store.state.festival.history = [{ id: 'stMartin', day: store.state.day, held: true, score: 100 }];
+      store.state.festival.history = [{ id: 'midsummer', day: 3, held: true, score: 60 }];
+      store.state.day = 3;
       store.setSpeed('paused');
     });
-    expect(log.festivals.at(-1)).toBe('stMartin');
+    expect(log.festivals.at(-1)).toBe('midsummer');
   });
 
   it('tells the engine the time of day for the birdsong', () => {
