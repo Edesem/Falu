@@ -6,7 +6,8 @@ import { marketGoods, openMarket } from './market';
 import { learnNode } from './progression';
 import { createFullVillage, type GameState, type WorkJob } from './state';
 import { advanceDay, dailyDelta } from './tick';
-import { addStock, stockOf, visibleProducts, workshopStatus } from './workshops';
+import { REGIONS } from './newGame';
+import { addStock, productDefs, recipes, stockOf, visibleProducts, workshopStatus } from './workshops';
 
 const D = balance.daysPerSeason;
 
@@ -159,5 +160,39 @@ describe('learning the chain', () => {
     s.built.cowshed = 1;
     expect(learnNode(s, 'dairy')).toBeNull();
     expect(visibleProducts(s)).toEqual(['cheese']);
+  });
+});
+
+describe('cheese as food (review fixes)', () => {
+  it('the forecast shows the cheese a short day would eat', () => {
+    const s = dairyVillage(0, 0);
+    s.resources.food = 0;
+    s.products.cheese = 100;
+    const delta = dailyDelta(s);
+    expect(delta.cheese).toBeLessThan(0);
+    const before = s.products.cheese;
+    const copy = structuredClone(s);
+    advanceDay(copy);
+    expect(copy.products.cheese - before).toBeCloseTo(delta.cheese, 0);
+  });
+
+  it('is not eaten before the dairy is learned', () => {
+    const s = dairyVillage(0, 0);
+    s.progression.taken = s.progression.taken.filter((n) => n !== 'dairy');
+    s.resources.food = 0;
+    s.products.cheese = 100;
+    advanceDay(s);
+    expect(s.products.cheese).toBeGreaterThan(99);
+  });
+
+  it('turning food into cheese never makes food: a wheel is worth less than the fodder it took', () => {
+    const milker = recipes().milker;
+    const dairy = recipes().cheesemaker;
+    const cheesePerFood = (milker.outputs.milk / milker.inputs.food / dairy.inputs.milk) * dairy.outputs.cheese;
+    expect(cheesePerFood * (productDefs().cheese.foodValue ?? 0)).toBeLessThanOrEqual(1);
+  });
+
+  it('the regions with a bonus are real regions', () => {
+    for (const r of Object.values(recipes())) for (const region of Object.keys(r.regionBonus ?? {})) expect(REGIONS).toContain(region);
   });
 });

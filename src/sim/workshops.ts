@@ -156,20 +156,31 @@ export function productSpoilage(stock: number, id: string): number {
   return stock * (productDefs()[id]?.spoilagePerDay ?? 0);
 }
 /**
- * Feeds the hungry from the products that count as food (`foodValue`, e.g. cheese) once the plain food has run out.
- * Returns the food-worth eaten. Called from `heatAndFeed` for each family's shortfall.
+ * What a shortfall of food would eat from the products that count as food (`foodValue`, e.g. cheese), once the plain
+ * food has run out: units per product, taken from `avail` in the order of `balance.products`, and only from products
+ * the village has learned (the ones it can see in the stock bar).
  */
-export function eatProducts(state: GameState, shortfall: number): number {
+export function productsEaten(state: GameState, shortfall: number, avail: Record<string, number>): Record<string, number> {
+  const eaten: Record<string, number> = {};
   let left = shortfall;
   for (const [id, def] of Object.entries(productDefs())) {
     if (left <= 1e-9) break;
-    if (!def.foodValue) continue;
-    const take = Math.min(stockOf(state, id), left / def.foodValue);
+    if (!def.foodValue || !(def.learnedWith && state.progression.taken.includes(def.learnedWith))) continue;
+    const take = Math.min(Math.max(0, avail[id] ?? 0), left / def.foodValue);
     if (take <= 0) continue;
-    addStock(state, id, -take);
+    eaten[id] = take;
     left -= take * def.foodValue;
   }
-  return shortfall - left;
+  return eaten;
+}
+/** Feeds the hungry from those products; returns the food-worth eaten. `heatAndFeed` calls it for each family's shortfall, longest hardship first. */
+export function eatProducts(state: GameState, shortfall: number): number {
+  let worth = 0;
+  for (const [id, n] of Object.entries(productsEaten(state, shortfall, state.products))) {
+    addStock(state, id, -n);
+    worth += n * (productDefs()[id].foodValue ?? 0);
+  }
+  return worth;
 }
 export function spoilProducts(state: GameState): void {
   for (const id of Object.keys(state.products)) state.products[id] -= productSpoilage(state.products[id], id);

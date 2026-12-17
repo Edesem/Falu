@@ -547,12 +547,12 @@
     "flour": { "name": "Flour", "spoilagePerDay": 0.001, "shown": false },
     "bread": { "name": "Bread", "spoilagePerDay": 0.001, "shown": true, "learnedWith": "bakery" },
     "milk": { "name": "Milk", "spoilagePerDay": 0.15, "shown": false, "learnedWith": "cowshed" },
-    "cheese": { "name": "Cheese", "spoilagePerDay": 0.002, "shown": true, "learnedWith": "dairy", "foodValue": 4 }
+    "cheese": { "name": "Cheese", "spoilagePerDay": 0.002, "shown": true, "learnedWith": "dairy", "foodValue": 2 }
   },
   "workshops": {
     "miller": { "inputs": { "grain": 1 }, "outputs": { "flour": 1 } },
     "baker": { "inputs": { "flour": 1 }, "outputs": { "bread": 2 } },
-    "milker": { "inputs": { "food": 1 }, "outputs": { "milk": 3 } },
+    "milker": { "inputs": { "food": 2 }, "outputs": { "milk": 3 } },
     "cheesemaker": { "inputs": { "milk": 4 }, "outputs": { "cheese": 1 }, "regionBonus": { "Székelyföld": 1.25 } }
   },
   "hardship": {
