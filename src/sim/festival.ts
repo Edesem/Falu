@@ -3,8 +3,9 @@ import festivalData from './festivals.json';
 import families from './families.json';
 import { grantRenown } from './renown';
 import { familyName, nameOfSex } from './names';
+import { fameLevel, fameProducts, famousTrades, recordPrize } from './fame';
 import { nextRandom } from './rng';
-import { addStock, goodName, stockOf } from './workshops';
+import { addStock, goodName, productDefs, stockOf } from './workshops';
 import { activeFamilies, addLog, ageGroupOf, marryFoundingCouple, type Culture, type Family, type FamilyCandidate, type GameState, type WorkJob } from './state';
 import { calendarOf, capitalise, SEASONS, YEAR_DAYS, type Season } from './calendar';
 import { familyFoodNeed, fonoWarm, leave } from './winter';
@@ -258,7 +259,17 @@ function breadOnTable(state: GameState, id: string): number {
   return Math.min(state.products.bread ?? 0, state.festival.feast, balance.festival.breadMax);
 }
 
-export function festivalScore(state: GameState, id = 'harvest'): { total: number; feast: number; music: number; houses: number; decor: number; warmth: number; spent: number; bread: number } {
+/** The finished products on the table at a festival: bread at a feast, embroidery on show, anything a prepared choice spent. */
+export function tableProducts(state: GameState, id: string): string[] {
+  const on = new Set<string>();
+  if (breadOnTable(state, id) > 0) on.add('bread');
+  if (festivalChoices(id).some((c) => c.part === 'decor') && Math.floor(state.products.embroidery ?? 0) > 0) on.add('embroidery');
+  const made = state.festival.prepared?.[id] ?? [];
+  for (const c of festivalChoices(id)) if (made.includes(c.id)) for (const r of Object.keys(c.cost)) on.add(r);
+  return fameProducts().filter((p) => on.has(p));
+}
+
+export function festivalScore(state: GameState, id = 'harvest'): { total: number; feast: number; music: number; houses: number; decor: number; warmth: number; spent: number; bread: number; fame: number } {
   const w = festivalById(id).score;
   const extra = choicePoints(state, id);
   const spent = festivalById(id).feast === false ? 0 : Math.min(state.festival.feast, state.resources.food);
@@ -281,7 +292,9 @@ export function festivalScore(state: GameState, id = 'harvest'): { total: number
   const decorates = festivalChoices(id).some((c) => c.part === 'decor');
   const decor = extra.decor + (decorates ? Math.min(F.embroideryMax, Math.floor(state.products.embroidery ?? 0)) * F.embroideryPoints : 0);
   const warmth = (w.warmth ?? 0) * (fonoWarm(state) ? F.warmthPoints + (fonoWellAttended(state) ? F.wellAttendedFonoPoints : 0) : 0) + extra.warmth;
-  return { total: Math.round(feast + music + houses + decor + warmth), feast, music, houses, decor, warmth, spent, bread };
+  // A famous product on the table adds points for each level of its fame.
+  const fame = tableProducts(state, id).reduce((sum, p) => sum + fameLevel(state, p) * balance.fame.festivalPointsPerLevel, 0);
+  return { total: Math.round(feast + music + houses + decor + warmth + fame), feast, music, houses, decor, warmth, spent, bread, fame };
 }
 
 /** 0 for a poor festival (it pays nothing), 1 good, 2 great (draws a family on the harvest festival), 3 legendary (draws two). */
@@ -309,7 +322,7 @@ function freeColor(state: GameState, others: FamilyCandidate[]): string {
 }
 
 /** A family that might ask to join; `others` are the families already offered alongside it. */
-export function generateCandidate(state: GameState, others: FamilyCandidate[] = []): FamilyCandidate {
+export function generateCandidate(state: GameState, others: FamilyCandidate[] = [], wantedTrade?: WorkJob): FamilyCandidate {
   const taken = new Set([...state.families.map((f) => f.surname), ...others.map((c) => c.surname)]);
   const cultures = Object.entries(families.cultureWeights) as [Culture, number][];
   for (let attempt = 0; attempt < 50; attempt++) {
@@ -322,7 +335,7 @@ export function generateCandidate(state: GameState, others: FamilyCandidate[] = 
       }
       r -= w;
     }
-    const options = families.surnames[culture].filter((x) => !taken.has(x.surname));
+    const options = families.surnames[culture].filter((x) => !taken.has(x.surname) && (!wantedTrade || x.trade.includes(wantedTrade)));
     if (options.length === 0) continue;
     const { surname, trade } = pick(state, options);
     const [lo, hi] = culture === 'saxon' ? families.size.saxon : families.size.default;
@@ -425,6 +438,7 @@ export function holdFestival(state: GameState, id = 'harvest'): void {
     return;
   }
   const score = festivalScore(state, id);
+  const onTable = tableProducts(state, id); // before the bread is eaten
   const burn = def.requirements.includes('firewood') ? Math.max(0, F.firewood - woodPrepared(state, id)) : 0; // the wood of its choices is already spent
   if (state.festival.prepared) state.festival.prepared[id] = []; // spent for good
   state.resources.food -= score.spent; // the food eaten, whatever the feast counts for in the score
@@ -438,6 +452,7 @@ export function holdFestival(state: GameState, id = 'harvest'): void {
   if (id === 'harvest') state.festival.last = { day: state.day, score: score.total }; // read by goals, the market and winter as the harvest festival's result
   state.festival.held = (state.festival.held ?? 0) + 1;
   record(state, id, true, score.total);
+  if (tier >= 2) for (const p of onTable) recordPrize(state, p); // a great festival's prize goes to what was on the table
   addLog(state, `The ${name} scored ${score.total}.`, true);
   if (def.walk === 'houses') tellCarolling(state);
   const small = activeFamilies(state).length < F.minFamilies;
@@ -447,7 +462,18 @@ export function holdFestival(state: GameState, id = 'harvest'): void {
   if (offered === 0 || state.festival.offer) return; // families already waiting for an answer are not replaced
   const candidates: FamilyCandidate[] = [];
   for (let i = 0; i < offered; i++) candidates.push(generateCandidate(state, candidates));
-  state.festival.offer = { candidates, picks: offered - 1 };
+  // A famous product draws one more family who wants that trade, and the village may welcome one more.
+  const trades = famousTrades(state, balance.fame.newcomerFromLevel).map((p) => productDefs()[p].trade as WorkJob).filter(Boolean);
+  let picks = offered - 1;
+  if (trades.length) {
+    try {
+      candidates.push(generateCandidate(state, candidates, trades[Math.floor(nextRandom(state) * trades.length)]));
+      picks += 1;
+    } catch {
+      // every family of that trade is already in the village: nobody more to draw
+    }
+  }
+  state.festival.offer = { candidates, picks };
 }
 
 /** The chronicle line for a carolling: one for each culture among the singers, so a mixed village tells of both versions. */

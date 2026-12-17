@@ -11,20 +11,27 @@
       { "surname": "Halász", "trade": ["fisher"] },
       { "surname": "Ács", "trade": ["builder"] },
       { "surname": "Molnár", "trade": ["farmer"] },
-      { "surname": "Szántó", "trade": ["farmer"] }
+      { "surname": "Szántó", "trade": ["farmer"] },
+      { "surname": "Sütő", "trade": ["baker"] },
+      { "surname": "Juhász", "trade": ["cheesemaker"] },
+      { "surname": "Hímes", "trade": ["embroiderer"] }
     ],
     "romanian": [
       { "surname": "Pădurariu", "trade": ["woodcutter"] },
       { "surname": "Pescaru", "trade": ["fisher"] },
       { "surname": "Morariu", "trade": ["farmer"] },
       { "surname": "Olaru", "trade": ["clayDigger"] },
-      { "surname": "Păcuraru", "trade": ["farmer"] }
+      { "surname": "Păcuraru", "trade": ["farmer"] },
+      { "surname": "Brânzaru", "trade": ["cheesemaker"] },
+      { "surname": "Cusătoru", "trade": ["embroiderer"] }
     ],
     "saxon": [
       { "surname": "Schmidt", "trade": ["smith"] },
       { "surname": "Weber", "trade": ["spinner"] },
       { "surname": "Zimmermann", "trade": ["builder"] },
-      { "surname": "Fischer", "trade": ["fisher"] }
+      { "surname": "Fischer", "trade": ["fisher"] },
+      { "surname": "Becker", "trade": ["baker"] },
+      { "surname": "Sticker", "trade": ["embroiderer"] }
     ],
     "roma": [
       { "surname": "Lakatos", "trade": ["smith", "musician"] },
