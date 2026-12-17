@@ -21,10 +21,14 @@ export interface ProductDef {
   shown?: boolean;
   /** The Know-how node that makes the product appear. */
   learnedWith?: string;
+  /** Food one unit is worth when the village has none left to eat (see `eatProducts`); absent for goods nobody eats. */
+  foodValue?: number;
 }
 export interface Recipe {
   inputs: Record<string, number>;
   outputs: Record<string, number>;
+  /** Region name -> multiplier on the outputs: the land makes this chain cheaper there (design doc "Specialise or do a bit of everything"). */
+  regionBonus?: Record<string, number>;
 }
 export interface WorkshopStatus {
   /** Working-age workers in the job. */
@@ -73,6 +77,12 @@ export function visibleProducts(state: GameState): string[] {
     .slice(0, balance.productLimits.shown);
 }
 
+/** What one batch makes in this village: the recipe's outputs, more where the region favours the chain. */
+export function outputsOf(state: GameState, recipe: Recipe): Record<string, number> {
+  const k = recipe.regionBonus?.[state.location] ?? 1;
+  return k === 1 ? recipe.outputs : Object.fromEntries(Object.entries(recipe.outputs).map(([id, n]) => [id, n * k]));
+}
+
 /**
  * Plays out the day's workshops against `avail` (stocks including the day's other work; changed in place, so a
  * later workshop takes what an earlier one made). Workshops run in the order of `balance.workshops`.
@@ -94,7 +104,8 @@ export function planWorkshops(state: GameState, avail: Record<string, number>): 
         reason = `no ${goodName(id).toLowerCase()}`;
       }
     }
-    for (const [id, per] of Object.entries(recipe.outputs)) {
+    const outputs = outputsOf(state, recipe);
+    for (const [id, per] of Object.entries(outputs)) {
       const room = (cap - (avail[id] ?? 0)) / per;
       if (room + 1e-9 < batches) {
         batches = Math.max(0, room);
@@ -105,7 +116,7 @@ export function planWorkshops(state: GameState, avail: Record<string, number>): 
       avail[id] = (avail[id] ?? 0) - per * batches;
       out.used[id] = (out.used[id] ?? 0) + per * batches;
     }
-    for (const [id, per] of Object.entries(recipe.outputs)) {
+    for (const [id, per] of Object.entries(outputs)) {
       avail[id] = (avail[id] ?? 0) + per * batches;
       out.made[id] = (out.made[id] ?? 0) + per * batches;
     }
@@ -143,6 +154,22 @@ export function runWorkshops(state: GameState): void {
 /** What a day's spoilage takes from each product (the leftover stock times its own rate). */
 export function productSpoilage(stock: number, id: string): number {
   return stock * (productDefs()[id]?.spoilagePerDay ?? 0);
+}
+/**
+ * Feeds the hungry from the products that count as food (`foodValue`, e.g. cheese) once the plain food has run out.
+ * Returns the food-worth eaten. Called from `heatAndFeed` for each family's shortfall.
+ */
+export function eatProducts(state: GameState, shortfall: number): number {
+  let left = shortfall;
+  for (const [id, def] of Object.entries(productDefs())) {
+    if (left <= 1e-9) break;
+    if (!def.foodValue) continue;
+    const take = Math.min(stockOf(state, id), left / def.foodValue);
+    if (take <= 0) continue;
+    addStock(state, id, -take);
+    left -= take * def.foodValue;
+  }
+  return shortfall - left;
 }
 export function spoilProducts(state: GameState): void {
   for (const id of Object.keys(state.products)) state.products[id] -= productSpoilage(state.products[id], id);

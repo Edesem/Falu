@@ -391,6 +391,15 @@
           "cost": {
             "wood": 30
           }
+        },
+        {
+          "id": "cheese",
+          "label": "A board of cheese for every table: 4 cheese",
+          "part": "feast",
+          "points": 35,
+          "cost": {
+            "cheese": 4
+          }
         }
       ],
       "mood": [

@@ -20,7 +20,7 @@ export type Culture = 'hungarian' | 'romanian' | 'roma' | 'saxon';
 export type AgeGroup = 'child' | 'adult' | 'elder';
 
 export const JOBS = [
-  'farmer', 'fisher', 'woodcutter', 'miner', 'gatherer', 'reedCutter', 'clayDigger', 'builder', 'spinner', 'musician', 'smith', 'miller', 'baker', 'idle',
+  'farmer', 'fisher', 'woodcutter', 'miner', 'gatherer', 'reedCutter', 'clayDigger', 'builder', 'spinner', 'musician', 'smith', 'miller', 'baker', 'milker', 'cheesemaker', 'idle',
 ] as const;
 export type Job = (typeof JOBS)[number];
 export type WorkJob = Exclude<Job, 'idle'>;

@@ -6,6 +6,7 @@ import { calendarOf, capitalise } from './calendar';
 import { familyAtFono, fonoWellAttended } from './fonoAttendance';
 import { forgetPartners, houseRoom } from './life';
 import { familyName } from './names';
+import { eatProducts } from './workshops';
 import { activeFamilies, addLog, ageGroupOf, type Family, type GameState } from './state';
 
 const H = balance.hardship;
@@ -81,6 +82,7 @@ export function heatAndFeed(state: GameState): { eaten: number; burned: number }
       state.products.bread -= bread;
       got += bread * balance.food.breadValue;
     }
+    if (got + 1e-9 < need) got += eatProducts(state, need - got); // cheese and the like feed a village whose food has run out
     eaten += got;
     f.hungry = got + 1e-9 < need;
   }
