@@ -19,6 +19,8 @@ const TRADE_STORIES: Record<string, string> = {
   builder: 'kept the village’s roofs and walls in good repair',
   reedCutter: 'cut reed for new roofs',
   clayDigger: 'dug clay for new walls',
+  milker: 'milked the cows morning and evening',
+  cheesemaker: 'pressed and turned the cheeses',
   spinner: 'spun cloth and sang songs by the fire',
   musician: 'played music that carried down the street',
   miller: 'ground the village’s grain into flour',

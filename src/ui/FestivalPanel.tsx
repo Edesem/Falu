@@ -1,4 +1,5 @@
 import { festivalOrHarvest, festivalChoices, festivalExpectation, festivalName, festivalReadiness, festivalWarnings, upcomingFestivals } from '../sim/festival';
+import { stockOf } from '../sim/workshops';
 import { useGame } from './useGame';
 
 export function FestivalPanel() {
@@ -67,7 +68,7 @@ export function FestivalPanel() {
             ) : (
               <button
                 key={c.id}
-                disabled={Object.entries(c.cost).some(([r, n]) => state.resources[r as keyof typeof state.resources] < (n ?? 0))}
+                disabled={Object.entries(c.cost).some(([r, n]) => stockOf(state, r) < (n ?? 0))}
                 onClick={() => game.dispatch({ type: 'prepareFestival', festival: nextId!, choice: c.id })}
               >
                 {c.label} (+{c.points} {c.part})

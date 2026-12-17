@@ -187,6 +187,11 @@ function WorkshopCard({ state, job }: { state: GameState; job: string }) {
       <p>
         {JOB_LABELS[job as Job]}: {list(recipe.inputs)} → {list(recipe.outputs)}
       </p>
+      {Object.entries(recipe.regionBonus ?? {}).map(([region, k]) => (
+        <p key={region} className="muted">
+          {region}: {Math.round((k - 1) * 100)}% more per batch{state.location === region ? ' (this village)' : ''}
+        </p>
+      ))}
       {st.workers === 0 ? <p>No one works here yet.</p> : st.reason && <p className="warn">Idle: {st.reason}.</p>}
     </>
   );

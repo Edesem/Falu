@@ -202,3 +202,19 @@ describe('festival ids that are no longer in the data', () => {
     expect(screen.getAllByText(/harvest festival/i).length).toBeGreaterThan(0);
   });
 });
+
+describe('FestivalPanel product choices', () => {
+  it('greys out the cheese board when the village has no cheese, and takes cheese when it has some', () => {
+    setFestivalCalendar(FESTIVALS);
+    const store = new GameStore(createFullVillage());
+    addBuilding(store.state, 'green', { x: 21, y: 16, rot: 0 }, { done: true });
+    store.state.festival.next = { id: 'stMartin', day: store.state.day + 5 };
+    renderWith(<FestivalPanel />, store);
+    const button = () => screen.getByRole('button', { name: /board of cheese/ }) as HTMLButtonElement;
+    expect(button().disabled).toBe(true);
+    cleanup();
+    store.state.products.cheese = 10;
+    renderWith(<FestivalPanel />, store);
+    expect(button().disabled).toBe(false);
+  });
+});

@@ -66,6 +66,14 @@
         "winter": 0
       }
     },
+    "milker": {
+      "resource": null,
+      "perDay": { "spring": 2, "summer": 2, "autumn": 2, "winter": 1 }
+    },
+    "cheesemaker": {
+      "resource": null,
+      "perDay": { "spring": 1.5, "summer": 1.5, "autumn": 1.5, "winter": 1.5 }
+    },
     "spinner": {
       "resource": "cloth",
       "perDay": {
@@ -489,6 +497,20 @@
       "rule": "nearStreet",
       "jobs": { "baker": 2 }
     },
+    "cowshed": {
+      "cost": { "wood": 30, "reed": 10, "clay": 10 },
+      "buildPoints": 24,
+      "size": [1.4, 1],
+      "rule": "nearStreet",
+      "jobs": { "milker": 2 }
+    },
+    "dairy": {
+      "cost": { "wood": 30, "clay": 20, "reed": 10, "stone": 10 },
+      "buildPoints": 28,
+      "size": [1.2, 1],
+      "rule": "nearStreet",
+      "jobs": { "cheesemaker": 2 }
+    },
     "well": {
       "cost": {
         "wood": 20,
@@ -523,11 +545,15 @@
   "products": {
     "grain": { "name": "Grain", "spoilagePerDay": 0.0005, "shown": false },
     "flour": { "name": "Flour", "spoilagePerDay": 0.001, "shown": false },
-    "bread": { "name": "Bread", "spoilagePerDay": 0.001, "shown": true, "learnedWith": "bakery" }
+    "bread": { "name": "Bread", "spoilagePerDay": 0.001, "shown": true, "learnedWith": "bakery" },
+    "milk": { "name": "Milk", "spoilagePerDay": 0.15, "shown": false, "learnedWith": "cowshed" },
+    "cheese": { "name": "Cheese", "spoilagePerDay": 0.002, "shown": true, "learnedWith": "dairy", "foodValue": 2 }
   },
   "workshops": {
     "miller": { "inputs": { "grain": 1 }, "outputs": { "flour": 1 } },
-    "baker": { "inputs": { "flour": 1 }, "outputs": { "bread": 2 } }
+    "baker": { "inputs": { "flour": 1 }, "outputs": { "bread": 2 } },
+    "milker": { "inputs": { "food": 2 }, "outputs": { "milk": 3 } },
+    "cheesemaker": { "inputs": { "milk": 4 }, "outputs": { "cheese": 1 }, "regionBonus": { "Székelyföld": 1.25 } }
   },
   "hardship": {
     "warnAfterDays": 5,
@@ -609,6 +635,10 @@
       "cloth": {
         "buy": 9,
         "sell": 6
+      },
+      "cheese": {
+        "buy": 8,
+        "sell": 5
       },
       "stone": {
         "buy": 1.5,
