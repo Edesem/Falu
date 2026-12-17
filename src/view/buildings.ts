@@ -295,6 +295,7 @@ function bakery(g: THREE.Group, look: BuildingLook): void {
   part(g, box(0.07, 0.3, 0.07), mat('#9a6a4a', { map: 'stone' }), -0.12, 0.38, 0.15);
   part(g, geo('ovenDome', () => new THREE.SphereGeometry(0.13, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2)), mat('#c9a77c', { rough: 0.9 }), -hw - 0.1, 0.02, 0.05);
   part(g, box(0.07, 0.05, 0.012), mat('#2a1f18'), -hw - 0.1, 0.07, -0.07);
+}
 
 /** The sheepfold: a low timber shed with a wattle pen beside it, and a few woolly sheep in the pen. */
 function sheepfold(g: THREE.Group, look: BuildingLook): void {
