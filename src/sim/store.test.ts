@@ -4,6 +4,13 @@ import { SUNSET_AT } from '../view/daylight';
 import { WORK_DAY } from './orders';
 import { createFullVillage } from './state';
 import { dayFractionAt, GameStore, shouldAutosave } from './store';
+import { FESTIVALS, setFestivalCalendar } from './festival';
+
+/** These tests are about something other than the spring festivals, which would stop the clock and cover the screen: leave Easter out. */
+const HARVEST_ONLY = FESTIVALS.filter((f) => f.id === 'harvest');
+beforeEach(() => setFestivalCalendar(HARVEST_ONLY));
+afterEach(() => setFestivalCalendar(FESTIVALS));
+
 
 const DAY_MS = balance.secondsPerDay * 1000;
 
