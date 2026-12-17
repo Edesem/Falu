@@ -23,6 +23,9 @@ const WORK_BUILDING: Partial<Record<string, BuildingKind>> = {
   spinner: 'spinningHouse',
   miller: 'mill',
   baker: 'bakery',
+  woolSpinner: 'spinningHouse',
+  shepherd: 'sheepfold',
+  embroiderer: 'embroideryWorkshop',
   milker: 'cowshed',
   cheesemaker: 'dairy',
 };

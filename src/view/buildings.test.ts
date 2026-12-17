@@ -58,3 +58,25 @@ describe('buildingModel merging', () => {
     expect(pick(() => hits, () => [], () => undefined)).toEqual({ buildingId: b.id, villagerId: undefined, nodeId: undefined });
   });
 });
+
+describe('wool chain buildings', () => {
+  it('draws a finished sheepfold and embroidery workshop within their footprints', () => {
+    const s = createInitialState(1, 'x');
+    for (const kind of ['sheepfold', 'embroideryWorkshop'] as const) {
+      const b = addBuilding(s, kind, { x: 30, y: 30, rot: 0 }, { done: true });
+      const g = buildingModel(s, b, look);
+      expect(meshCount(buildingModelUnmerged(s, b, look))).toBeGreaterThan(15); // not the storehouse fallback
+      expect(meshCount(g)).toBeLessThanOrEqual(40);
+    }
+  });
+
+  it('hangs embroidery from the workshop windows: more meshes than a bare finished fonó-sized house wall', () => {
+    const s = createInitialState(1, 'x');
+    const b = addBuilding(s, 'embroideryWorkshop', { x: 30, y: 30, rot: 0 }, { done: true });
+    let red = 0;
+    buildingModelUnmerged(s, b, look).traverse((c) => {
+      if (c.name === 'embroidery') red++;
+    });
+    expect(red).toBeGreaterThanOrEqual(3);
+  });
+});

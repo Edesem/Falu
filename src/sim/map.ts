@@ -81,6 +81,8 @@ export type BuildingKind =
   | 'well'
   | 'mill'
   | 'bakery'
+  | 'sheepfold'
+  | 'embroideryWorkshop'
   | 'cowshed'
   | 'dairy';
 export const BUILDING_KINDS = Object.keys(balance.buildings) as BuildingKind[];
