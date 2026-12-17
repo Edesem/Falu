@@ -26,10 +26,10 @@ export function dailyFoodNeed(state: GameState): number {
   return state.villagers.reduce((sum, v) => sum + FOOD_PER_GROUP[ageGroupOf(v)], 0);
 }
 
-/** Expected change per day for each resource (shown in the top bar). */
 /** A resource's change per day, or a product's (workshop outputs minus inputs, minus spoilage). */
 export type Delta = Resources & Record<string, number>;
 
+/** Expected change per day for each resource and product (shown in the top bar). */
 export function dailyDelta(state: GameState): Delta {
   // Like advanceDay, the day's work sees the forest after overnight regrowth; only the trees are copied, so the real ones stay.
   const day = { ...state, nodes: state.nodes.map((n) => (n.kind === 'tree' ? { ...n } : n)) };

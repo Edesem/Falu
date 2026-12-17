@@ -47,10 +47,10 @@ export const productDefs = (): Record<string, ProductDef> => balance.products as
 export const recipes = (): Record<string, Recipe> => balance.workshops as Record<string, Recipe>;
 
 export function isProduct(id: string): boolean {
-  return id in productDefs();
+  return Object.hasOwn(productDefs(), id);
 }
 export function isWorkshopJob(job: string): boolean {
-  return job in recipes();
+  return Object.hasOwn(recipes(), job);
 }
 export function goodName(id: string): string {
   return productDefs()[id]?.name ?? id;
@@ -109,7 +109,7 @@ export function planWorkshops(state: GameState, avail: Record<string, number>): 
       avail[id] = (avail[id] ?? 0) + per * batches;
       out.made[id] = (out.made[id] ?? 0) + per * batches;
     }
-    out.status[job] = { workers: workers.length, wanted, batches, ...(batches + 1e-9 < wanted ? { reason } : {}) };
+    out.status[job] = { workers: workers.length, wanted, batches, ...(batches + 1e-9 < wanted || (workers.length > 0 && wanted === 0) ? { reason } : {}) };
   }
   return out;
 }

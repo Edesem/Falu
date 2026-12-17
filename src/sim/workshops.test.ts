@@ -63,6 +63,13 @@ describe('workshops', () => {
     expect(before.wood).toBe(100);
   });
 
+  it('workers in a season with nothing to do say so', () => {
+    const s = village(['smith']);
+    s.day = 3 * balance.daysPerSeason;
+    B.jobs.smith.perDay.winter = 0;
+    expect(workshopStatus(s, 'smith').reason).toMatch(/season/);
+  });
+
   it('with no input the workers idle and say why', () => {
     const s = village(['smith']);
     s.resources.wood = 0;
@@ -124,12 +131,17 @@ describe('market', () => {
     try {
       const s = village([]);
       s.products.bread = 10;
+      s.progression.taken.push('kitchenGarden');
       openMarket(s);
       const coins = s.resources.coins;
       expect(trade(s, 0, 'bread', -5)).toBeNull();
       expect(s.products.bread).toBe(5);
       expect(s.resources.coins).toBeGreaterThan(coins);
       expect(trade(s, 0, 'flour', -1)).toMatch(/cannot be traded/);
+      expect(trade(s, 0, 'toString', -1)).toMatch(/cannot be traded/);
+      // A priced product the village has not learned yet is not on the market either.
+      s.progression.taken = s.progression.taken.filter((n) => n !== 'kitchenGarden');
+      expect(trade(s, 0, 'bread', -1)).toMatch(/cannot be traded/);
     } finally {
       delete (balance.market.prices as Record<string, unknown>).bread;
     }

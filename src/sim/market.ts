@@ -13,7 +13,7 @@ const PRICES = M.prices as Record<string, { buy: number; sell: number }>;
 
 /** What the market trades for this village: the basic goods, and the priced products it has learned. */
 export function marketGoods(state: GameState): Good[] {
-  return [...GOODS, ...visibleProducts(state).filter((p) => p in PRICES)];
+  return [...GOODS, ...visibleProducts(state).filter((p) => Object.hasOwn(PRICES, p))];
 }
 
 export interface Neighbour {
@@ -128,7 +128,7 @@ export function trade(state: GameState, i: number, good: Good, amount: number): 
   if (!state.market?.open || state.market.day !== state.day) return 'The market is not open today';
   if (!Number.isInteger(i) || i < 0 || i >= NEIGHBOUR_VILLAGES.length) return 'There is no such neighbour';
   if (!Number.isInteger(amount) || amount === 0) return 'Trade a whole amount';
-  if (!(GOODS.includes(good) || (good in PRICES && good in balance.products))) return `${good} cannot be traded`;
+  if (!marketGoods(state).includes(good)) return `${good} cannot be traded`;
   const n = neighbourToday(state, i);
   const traded = state.market.neighbours[i].traded;
   if (Math.abs(amount) > tradeLeft(state, i, good)) return `They will trade no more ${good} today`;
