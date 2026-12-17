@@ -104,6 +104,15 @@ export function dailyProduction(state: GameState, apply = false): Partial<Resour
   return out;
 }
 
+/** The grain the day's farmers leave beside their food: a small side stock for the mill (see `food.grainPerFood`). */
+export function dailyGrain(state: GameState): number {
+  const { season } = calendarOf(state.day);
+  const food = state.villagers
+    .filter((v) => v.job === 'farmer')
+    .reduce((sum, v) => sum + JOB_SPECS.farmer.perDay[season] * workerOutputMultiplier(state, v), 0);
+  return food * balance.food.grainPerFood;
+}
+
 /** Practice: skill grows each day a villager works. */
 export function gainSkill(state: GameState): void {
   const perDay = W.skillPerSeason / balance.daysPerSeason;

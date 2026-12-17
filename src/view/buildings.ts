@@ -268,6 +268,35 @@ function spinningHouse(g: THREE.Group, look: BuildingLook): void {
   for (const z of [-0.2, 0.1, 0.3]) for (const side of [-1, 1]) window(g, '#a83a32', side * (hw + 0.006), 0.17, z, (side * Math.PI) / 2, fonoGlass);
 }
 
+/** The mill: a whitewashed round tower on a stone foot, a thatched cap, and four sails turned a little off true. */
+function mill(g: THREE.Group, look: BuildingLook): void {
+  part(g, cyl(0.26, 0.3, 0.1, 10), mat(PLINTH, { map: 'stone' }), 0, 0.05, 0);
+  part(g, cyl(0.2, 0.26, 0.42, 10), mat('#ece3d0'), 0, 0.31, 0);
+  part(g, geo('millCap', () => new THREE.ConeGeometry(0.25, 0.22, 10)), roofMaterial('thatch', look.season), 0, 0.63, 0);
+  part(g, box(0.1, 0.18, 0.012), mat(DARK_WOOD, { map: 'planks' }), 0, 0.19, -0.265);
+  const sail = mat('#d8ceb4', { side: THREE.DoubleSide });
+  for (let i = 0; i < 4; i++) {
+    const a = 0.35 + (i * Math.PI) / 2;
+    part(g, box(0.03, 0.42, 0.01), mat('#6b4a2e', { map: 'planks' }), Math.sin(a) * 0.21, 0.5 + Math.cos(a) * 0.21, -0.24, [0, 0, -a]);
+    part(g, box(0.1, 0.2, 0.006), sail, Math.sin(a) * 0.3 + Math.cos(a) * 0.06, 0.5 + Math.cos(a) * 0.3 - Math.sin(a) * 0.06, -0.25, [0, 0, -a]);
+  }
+  part(g, cyl(0.03, 0.03, 0.06, 8), mat('#6b4a2e'), 0, 0.5, -0.22, [Math.PI / 2, 0, 0]);
+}
+
+/** The bakery: a small whitewashed house with a chimney and the round bread oven built on to its side. */
+function bakery(g: THREE.Group, look: BuildingLook): void {
+  const hw = 0.24;
+  const len = 0.5;
+  const wallH = 0.28;
+  part(g, box(hw * 2, wallH, len), mat('#ece3d0'), 0, wallH / 2, 0);
+  gableRoof(g, hw, len, wallH, 0.24, roofMaterial('thatch', look.season), mat('#ece3d0', { side: THREE.DoubleSide }), 0.08);
+  part(g, box(0.1, 0.18, 0.012), mat(DARK_WOOD, { map: 'planks' }), 0, 0.09, -len / 2 - 0.006);
+  window(g, '#8a6440', hw + 0.006, 0.17, 0, Math.PI / 2);
+  part(g, box(0.07, 0.3, 0.07), mat('#9a6a4a', { map: 'stone' }), -0.12, 0.38, 0.15);
+  part(g, geo('ovenDome', () => new THREE.SphereGeometry(0.13, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2)), mat('#c9a77c', { rough: 0.9 }), -hw - 0.1, 0.02, 0.05);
+  part(g, box(0.07, 0.05, 0.012), mat('#2a1f18'), -hw - 0.1, 0.07, -0.07);
+}
+
 function woodcutterHut(g: THREE.Group, look: BuildingLook): void {
   const hw = 0.22;
   const len = 0.5;
@@ -497,6 +526,8 @@ export function buildingModelUnmerged(s: GameState, b: Building, look: BuildingL
   else if (b.kind === 'quarry') quarry(g, look);
   else if (b.kind === 'gatherersHut') gatherersHut(g, look);
   else if (b.kind === 'spinningHouse') spinningHouse(g, look);
+  else if (b.kind === 'mill') mill(g, look);
+  else if (b.kind === 'bakery') bakery(g, look);
   else if (b.kind === 'well') sweepWell(g, 0, 0, look.season === 'winter');
   else storehouse(g, look);
   if (!look.inhabited) delete g.userData.smoke;

@@ -13,6 +13,8 @@ export const JOB_LABELS: Record<Job, string> = {
   spinner: 'Spinner',
   musician: 'Musician',
   smith: 'Smith',
+  miller: 'Miller',
+  baker: 'Baker',
   idle: 'Idle',
 };
 
@@ -28,6 +30,8 @@ export const JOB_ICONS: Record<Job, string> = {
   spinner: '🧵',
   musician: '🎻',
   smith: '⚒',
+  miller: '🌬',
+  baker: '🥖',
   idle: '💤',
 };
 
@@ -43,6 +47,8 @@ export const JOB_COLORS: Record<Job, string> = {
   spinner: '#d27bb0',
   musician: '#9c4dcc',
   smith: '#333333',
+  miller: '#c8b88a',
+  baker: '#d98a3d',
   idle: '#dddddd',
 };
 
@@ -91,6 +97,8 @@ export const BUILDING_LABELS: Record<string, string> = {
   gatherersHut: 'Gatherer’s hut',
   spinningHouse: 'Spinning house (fonó)',
   well: 'Well',
+  mill: 'Mill',
+  bakery: 'Bakery',
 };
 
 export function fmtCost(cost: Partial<Record<Resource, number>>): string {

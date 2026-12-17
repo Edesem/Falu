@@ -250,11 +250,18 @@ export function unprepareFestival(state: GameState, id: string, choiceId: string
   return null;
 }
 
-export function festivalScore(state: GameState, id = 'harvest'): { total: number; feast: number; music: number; houses: number; decor: number; warmth: number; spent: number } {
+/** Bread on the table at a festival with a feast: as many loaves as the player set aside feast food for (so none is eaten unasked), each worth more than plain food. */
+function breadOnTable(state: GameState, id: string): number {
+  if (festivalById(id).feast === false || !festivalById(id).score.feast) return 0;
+  return Math.min(state.products.bread ?? 0, state.festival.feast, balance.festival.breadMax);
+}
+
+export function festivalScore(state: GameState, id = 'harvest'): { total: number; feast: number; music: number; houses: number; decor: number; warmth: number; spent: number; bread: number } {
   const w = festivalById(id).score;
   const extra = choicePoints(state, id);
   const spent = festivalById(id).feast === false ? 0 : Math.min(state.festival.feast, state.resources.food);
-  const feast = spent * (w.feast ?? 0) + extra.feast;
+  const bread = breadOnTable(state, id);
+  const feast = spent * (w.feast ?? 0) + bread * balance.festival.breadPoints * (w.feast ?? 0) + extra.feast;
   const music =
     (w.music ?? 0) *
       state.villagers
@@ -270,7 +277,7 @@ export function festivalScore(state: GameState, id = 'harvest'): { total: number
     extra.houses;
   const decor = extra.decor;
   const warmth = (w.warmth ?? 0) * (fonoWarm(state) ? F.warmthPoints + (fonoWellAttended(state) ? F.wellAttendedFonoPoints : 0) : 0) + extra.warmth;
-  return { total: Math.round(feast + music + houses + decor + warmth), feast, music, houses, decor, warmth, spent };
+  return { total: Math.round(feast + music + houses + decor + warmth), feast, music, houses, decor, warmth, spent, bread };
 }
 
 /** 0 for a poor festival (it pays nothing), 1 good, 2 great (draws a family on the harvest festival), 3 legendary (draws two). */
@@ -417,6 +424,7 @@ export function holdFestival(state: GameState, id = 'harvest'): void {
   const burn = def.requirements.includes('firewood') ? Math.max(0, F.firewood - woodPrepared(state, id)) : 0; // the wood of its choices is already spent
   if (state.festival.prepared) state.festival.prepared[id] = []; // spent for good
   state.resources.food -= score.spent; // the food eaten, whatever the feast counts for in the score
+  if (score.bread > 0) state.products.bread -= score.bread; // the bread on the table is eaten too
   if (def.feast !== false) state.festival.feast = 0; // a festival without a feast leaves the food set aside for the next one
   state.resources.wood -= Math.min(burn, state.resources.wood); // the bonfire burns
   const tier = Math.min(tierIn(id, score.total), activeFamilies(state).length < F.minFamilies ? 2 : 3);
