@@ -14,7 +14,7 @@ import { startSeason } from './seasons';
 import { activeFamilies, ageGroupOf, RESOURCES, type GameState, type Resources } from './state';
 import { checkTier, ruleModifier } from './progression';
 import { dailyHeatingNeed, heatAndFeed, spoilFood, updateHardship } from './winter';
-import { addStock, isProduct, planWorkshops, productDefs, productSpoilage, runWorkshops, spoilProducts, stockOf, workshopStocks } from './workshops';
+import { addStock, isProduct, planWorkshops, productDefs, productsEaten, productSpoilage, runWorkshops, spoilProducts, stockOf, workshopStocks } from './workshops';
 
 const FOOD_PER_GROUP = {
   adult: balance.food.perAdult,
@@ -48,12 +48,22 @@ export function dailyDelta(state: GameState): Delta {
   const short = Math.max(0, need - Math.max(0, state.resources.food + delta.food));
   const bread = isProduct('bread') ? Math.min(Math.max(0, stockOf(state, 'bread') + (delta.bread ?? 0)), short / balance.food.breadValue) : 0;
   if (bread > 0) delta.bread = (delta.bread ?? 0) - bread;
+  // Then the products that count as food (cheese) cover what is still short, as in `heatAndFeed`; fed before the day's spoilage.
+  let cheeseWorth = 0;
+  const stillShort = short - bread * balance.food.breadValue;
+  if (stillShort > 1e-9) {
+    const avail = Object.fromEntries(Object.keys(productDefs()).map((id) => [id, Math.max(0, stockOf(state, id) + (delta[id] ?? 0))]));
+    for (const [id, n] of Object.entries(productsEaten(state, stillShort, avail))) {
+      delta[id] = (delta[id] ?? 0) - n;
+      cheeseWorth += n * (productDefs()[id].foodValue ?? 0);
+    }
+  }
   for (const id of Object.keys(productDefs())) {
     // Spoilage takes a share of what is left at the end of the day.
     const left = Math.max(0, stockOf(state, id) + (delta[id] ?? 0));
     if (left > 0 || id in delta) delta[id] = (delta[id] ?? 0) - productSpoilage(left, id);
   }
-  delta.food -= need - bread * balance.food.breadValue;
+  delta.food -= need - bread * balance.food.breadValue - cheeseWorth;
   // Spoilage hits what is left after the day's harvest and meals, as in advanceDay.
   const leftover = Math.max(0, state.resources.food + delta.food);
   delta.food -= leftover * balance.spoilagePerDay * activePerks(state).spoilageFactor * ruleModifier(state, 'spoilageMultiplier');

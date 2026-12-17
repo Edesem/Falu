@@ -22,10 +22,14 @@ export interface ProductDef {
   shown?: boolean;
   /** The Know-how node that makes the product appear. */
   learnedWith?: string;
+  /** Food one unit is worth when the village has none left to eat (see `eatProducts`); absent for goods nobody eats. */
+  foodValue?: number;
 }
 export interface Recipe {
   inputs: Record<string, number>;
   outputs: Record<string, number>;
+  /** Region name -> multiplier on the outputs: the land makes this chain cheaper there (design doc "Specialise or do a bit of everything"). */
+  regionBonus?: Record<string, number>;
 }
 export interface WorkshopStatus {
   /** Working-age workers in the job. */
@@ -74,10 +78,10 @@ export function visibleProducts(state: GameState): string[] {
     .slice(0, balance.productLimits.shown);
 }
 
-/** How much faster a region's workshops are: `balance.workshopRegionBonus.<job>.output` where the village's region name contains `region`. */
-export function regionBonus(state: GameState, job: string): number {
-  const bonus = (balance.workshopRegionBonus as Record<string, { region: string; output: number }>)[job];
-  return bonus && state.location.includes(bonus.region) ? bonus.output : 1;
+/** What one batch makes in this village: the recipe's outputs, more where the region favours the chain. */
+export function outputsOf(state: GameState, recipe: Recipe): Record<string, number> {
+  const k = recipe.regionBonus?.[state.location] ?? 1;
+  return k === 1 ? recipe.outputs : Object.fromEntries(Object.entries(recipe.outputs).map(([id, n]) => [id, n * k]));
 }
 
 /**
@@ -93,7 +97,7 @@ export function planWorkshops(state: GameState, avail: Record<string, number>): 
     // Wool is spun at the fonó's fire: in winter only while it can be kept warm.
     const cold = job === 'woolSpinner' && season === 'winter' && workers.length > 0 && !fonoCanHeat(state);
     const perDay = cold ? 0 : (JOB_SPECS[job as WorkJob]?.perDay[season] ?? 0);
-    const wanted = workers.reduce((sum, v) => sum + perDay * workerOutputMultiplier(state, v), 0) * regionBonus(state, job);
+    const wanted = workers.reduce((sum, v) => sum + perDay * workerOutputMultiplier(state, v), 0);
     let batches = wanted;
     let reason: string | undefined = workers.length > 0 && perDay === 0 ? (cold ? 'the fonó is cold' : 'nothing to do in this season') : undefined;
     for (const [id, per] of Object.entries(recipe.inputs)) {
@@ -103,7 +107,8 @@ export function planWorkshops(state: GameState, avail: Record<string, number>): 
         reason = `no ${goodName(id).toLowerCase()}`;
       }
     }
-    for (const [id, per] of Object.entries(recipe.outputs)) {
+    const outputs = outputsOf(state, recipe);
+    for (const [id, per] of Object.entries(outputs)) {
       const room = (cap - (avail[id] ?? 0)) / per;
       if (room + 1e-9 < batches) {
         batches = Math.max(0, room);
@@ -114,7 +119,7 @@ export function planWorkshops(state: GameState, avail: Record<string, number>): 
       avail[id] = (avail[id] ?? 0) - per * batches;
       out.used[id] = (out.used[id] ?? 0) + per * batches;
     }
-    for (const [id, per] of Object.entries(recipe.outputs)) {
+    for (const [id, per] of Object.entries(outputs)) {
       avail[id] = (avail[id] ?? 0) + per * batches;
       out.made[id] = (out.made[id] ?? 0) + per * batches;
     }
@@ -152,6 +157,33 @@ export function runWorkshops(state: GameState): void {
 /** What a day's spoilage takes from each product (the leftover stock times its own rate). */
 export function productSpoilage(stock: number, id: string): number {
   return stock * (productDefs()[id]?.spoilagePerDay ?? 0);
+}
+/**
+ * What a shortfall of food would eat from the products that count as food (`foodValue`, e.g. cheese), once the plain
+ * food has run out: units per product, taken from `avail` in the order of `balance.products`, and only from products
+ * the village has learned (the ones it can see in the stock bar).
+ */
+export function productsEaten(state: GameState, shortfall: number, avail: Record<string, number>): Record<string, number> {
+  const eaten: Record<string, number> = {};
+  let left = shortfall;
+  for (const [id, def] of Object.entries(productDefs())) {
+    if (left <= 1e-9) break;
+    if (!def.foodValue || !(def.learnedWith && state.progression.taken.includes(def.learnedWith))) continue;
+    const take = Math.min(Math.max(0, avail[id] ?? 0), left / def.foodValue);
+    if (take <= 0) continue;
+    eaten[id] = take;
+    left -= take * def.foodValue;
+  }
+  return eaten;
+}
+/** Feeds the hungry from those products; returns the food-worth eaten. `heatAndFeed` calls it for each family's shortfall, longest hardship first. */
+export function eatProducts(state: GameState, shortfall: number): number {
+  let worth = 0;
+  for (const [id, n] of Object.entries(productsEaten(state, shortfall, state.products))) {
+    addStock(state, id, -n);
+    worth += n * (productDefs()[id].foodValue ?? 0);
+  }
+  return worth;
 }
 export function spoilProducts(state: GameState): void {
   for (const id of Object.keys(state.products)) state.products[id] -= productSpoilage(state.products[id], id);

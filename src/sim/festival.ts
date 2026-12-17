@@ -4,7 +4,8 @@ import families from './families.json';
 import { grantRenown } from './renown';
 import { familyName, nameOfSex } from './names';
 import { nextRandom } from './rng';
-import { activeFamilies, addLog, ageGroupOf, marryFoundingCouple, type Culture, type Family, type Resource, type FamilyCandidate, type GameState, type WorkJob } from './state';
+import { addStock, goodName, stockOf } from './workshops';
+import { activeFamilies, addLog, ageGroupOf, marryFoundingCouple, type Culture, type Family, type FamilyCandidate, type GameState, type WorkJob } from './state';
 import { calendarOf, capitalise, SEASONS, YEAR_DAYS, type Season } from './calendar';
 import { familyFoodNeed, fonoWarm, leave } from './winter';
 import { fonoWellAttended, isYoung } from './fonoAttendance';
@@ -55,7 +56,8 @@ export interface FestivalChoice {
   label: string;
   part: 'feast' | 'music' | 'houses' | 'decor' | 'warmth';
   points: number;
-  cost: Partial<Record<Resource, number>>;
+  /** Resources or products (ids in `balance.products`) the choice uses up. */
+  cost: Partial<Record<string, number>>;
 }
 
 export const FESTIVALS = festivalData.festivals as FestivalDef[];
@@ -230,10 +232,10 @@ export function prepareFestival(state: GameState, id: string, choiceId: string):
   if (late) return late;
   if (!canHold(state, festivalById(id))) return 'The village is too small to hold this festival';
   if (state.festival.prepared?.[id]?.includes(choiceId)) return 'Already prepared';
-  for (const [r, n] of Object.entries(choice.cost) as [Resource, number][]) {
-    if (state.resources[r] < n) return `Not enough ${r} for ${choice.label}`;
+  for (const [r, n] of Object.entries(choice.cost) as [string, number][]) {
+    if (stockOf(state, r) < n) return `Not enough ${goodName(r).toLowerCase()} for ${choice.label}`;
   }
-  for (const [r, n] of Object.entries(choice.cost) as [Resource, number][]) state.resources[r] -= n;
+  for (const [r, n] of Object.entries(choice.cost) as [string, number][]) addStock(state, r, -n);
   ((state.festival.prepared ??= {})[id] ??= []).push(choiceId);
   return null;
 }
@@ -245,7 +247,7 @@ export function unprepareFestival(state: GameState, id: string, choiceId: string
   if (!choice || !made?.includes(choiceId)) return 'That is not prepared';
   const late = preparable(state, id);
   if (late) return late;
-  for (const [r, n] of Object.entries(choice.cost) as [Resource, number][]) state.resources[r] += n;
+  for (const [r, n] of Object.entries(choice.cost) as [string, number][]) addStock(state, r, n);
   state.festival.prepared![id] = made.filter((c) => c !== choiceId);
   return null;
 }
@@ -353,7 +355,7 @@ function refundChoices(state: GameState, id: string): void {
   const made = state.festival.prepared?.[id] ?? [];
   for (const c of festivalChoices(id)) {
     if (!made.includes(c.id)) continue;
-    for (const [r, n] of Object.entries(c.cost) as [Resource, number][]) state.resources[r] += n;
+    for (const [r, n] of Object.entries(c.cost) as [string, number][]) addStock(state, r, n);
   }
   if (state.festival.prepared) state.festival.prepared[id] = [];
 }

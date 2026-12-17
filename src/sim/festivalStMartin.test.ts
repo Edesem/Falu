@@ -67,10 +67,10 @@ describe("St Martin's Day", () => {
     expect(festivalScore(s, 'stMartin').music).toBe(0);
   });
 
-  it('offers geese, a longer table and fresh bread as choices that raise the score', () => {
+  it('offers geese, a longer table, fresh bread and a cheese board as choices that raise the score', () => {
     const choices = festivalChoices('stMartin');
     expect(choices.length).toBeGreaterThanOrEqual(2);
-    expect(choices.length).toBeLessThanOrEqual(3);
+    expect(choices.length).toBeLessThanOrEqual(4); // the cheese board is the product sink (#452)
     expect(choices.some((c) => c.part === 'feast')).toBe(true);
     expect(choices.some((c) => c.part === 'decor')).toBe(true);
   });

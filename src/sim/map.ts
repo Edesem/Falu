@@ -82,7 +82,9 @@ export type BuildingKind =
   | 'mill'
   | 'bakery'
   | 'sheepfold'
-  | 'embroideryWorkshop';
+  | 'embroideryWorkshop'
+  | 'cowshed'
+  | 'dairy';
 export const BUILDING_KINDS = Object.keys(balance.buildings) as BuildingKind[];
 
 export type PlacementRule = 'plot' | 'open' | 'nearForest' | 'nearPond' | 'onClay' | 'nearStreet' | 'nearOutcrop';

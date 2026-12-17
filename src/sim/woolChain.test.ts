@@ -7,7 +7,7 @@ import { isUnlocked } from './progression';
 import { attendsFono } from './fonoAttendance';
 import { createFullVillage, type GameState } from './state';
 import { dailyDelta, advanceDay } from './tick';
-import { stockOf, visibleProducts, workshopStatus } from './workshops';
+import { planWorkshops, stockOf, visibleProducts, workshopStatus, workshopStocks } from './workshops';
 
 /** A village whose adults hold exactly these jobs (one each, in order), with the chain's buildings listed in `balance`. */
 function village(jobs: string[], day = 0): GameState {
@@ -65,13 +65,14 @@ describe('wool → cloth → embroidery chain', () => {
     expect(made(winter)).toBeGreaterThan(made(0));
   });
 
-  it('a region that is known for embroidery makes it faster', () => {
-    const plain = village(['embroiderer'], winter);
-    plain.location = 'Mezőség';
-    const kalo = village(['embroiderer'], winter);
-    kalo.location = 'Kalotaszeg';
-    plain.resources.cloth = kalo.resources.cloth = 100;
-    expect(workshopStatus(kalo, 'embroiderer').batches).toBeGreaterThan(workshopStatus(plain, 'embroiderer').batches);
+  it('a region that is known for embroidery makes more of it from the same cloth', () => {
+    const made = (location: string) => {
+      const s = village(['embroiderer'], winter);
+      s.location = location;
+      s.resources.cloth = 100;
+      return planWorkshops(s, workshopStocks(s)).made.embroidery;
+    };
+    expect(made('Kalotaszeg')).toBeCloseTo(made('Mezőség') * 1.25, 5);
   });
 
   it('works end to end over a year, and the forecast sees it', () => {

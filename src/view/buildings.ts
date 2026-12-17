@@ -297,6 +297,41 @@ function bakery(g: THREE.Group, look: BuildingLook): void {
   part(g, box(0.07, 0.05, 0.012), mat('#2a1f18'), -hw - 0.1, 0.07, -0.07);
 }
 
+/** A stack of cheese wheels at (x, z): `n` wheels, one on the other (props for the dairy). */
+function cheeseWheels(g: THREE.Object3D, x: number, z: number, n: number, r = 0.045): void {
+  for (let i = 0; i < n; i++) {
+    part(g, cyl(r, r, 0.03, 12), mat(i % 2 ? '#e3b64a' : '#d9a93a', { rough: 0.7 }), x, 0.015 + i * 0.032, z);
+    part(g, cyl(r * 1.005, r * 1.005, 0.008, 12), mat('#b9852c', { rough: 0.8 }), x, 0.006 + i * 0.032, z); // darker rind at the foot of each wheel
+  }
+}
+
+/** The cowshed: a low timber barn open at the front, with a hay loft and a trough. */
+function cowshed(g: THREE.Group, look: BuildingLook): void {
+  const hw = 0.3;
+  const len = 0.7;
+  const wallH = 0.26;
+  part(g, box(hw * 2, wallH, len), mat('#9a7048', { map: 'planks' }), 0, wallH / 2, 0.04);
+  gableRoof(g, hw, len, wallH, 0.24, roofMaterial('thatch', look.season, 0.9), mat('#6b4a2e', { map: 'planks', side: THREE.DoubleSide }), 0.09);
+  part(g, box(0.2, 0.18, 0.012), mat(DARK_WOOD, { map: 'planks' }), 0, 0.09, -len / 2 + 0.046); // wide door
+  // A trough and a haystack outside.
+  part(g, box(0.22, 0.05, 0.07), mat('#7a5a38', { map: 'planks' }), 0.05, 0.025, -0.5);
+  part(g, cyl(0.001, 0.09, 0.12, 9), mat(look.season === 'winter' ? '#e8e2cf' : '#d8bd5e'), -0.3, 0.06, -0.48);
+}
+
+/** The dairy: a whitewashed stone house with a small cheese stack by the door. */
+function dairy(g: THREE.Group, look: BuildingLook): void {
+  const hw = 0.25;
+  const len = 0.6;
+  const wallH = 0.3;
+  part(g, box(hw * 2, wallH, len), mat('#ece3d0'), 0, wallH / 2, 0);
+  gableRoof(g, hw, len, wallH, 0.28, roofMaterial('shingle', look.season), mat('#ece3d0', { side: THREE.DoubleSide }), 0.08);
+  part(g, box(0.1, 0.2, 0.012), mat(DARK_WOOD, { map: 'planks' }), 0, 0.1, -len / 2 - 0.006);
+  // A shelf of wheels against the front, and a stack on the ground beside the door.
+  part(g, box(0.3, 0.015, 0.07), mat('#7a5a38', { map: 'planks' }), 0.55 * hw, 0.2, -len / 2 - 0.04);
+  for (const dx of [0.14, 0.2, 0.26]) part(g, cyl(0.035, 0.035, 0.025, 12), mat('#e3b64a', { rough: 0.7 }), dx, 0.22, -len / 2 - 0.04);
+  cheeseWheels(g, -0.3, -len / 2 - 0.06, 3);
+}
+
 /** The sheepfold: a low timber shed with a wattle pen beside it, and a few woolly sheep in the pen. */
 function sheepfold(g: THREE.Group, look: BuildingLook): void {
   const hw = 0.2;
@@ -574,6 +609,8 @@ export function buildingModelUnmerged(s: GameState, b: Building, look: BuildingL
   else if (b.kind === 'spinningHouse') spinningHouse(g, look);
   else if (b.kind === 'mill') mill(g, look);
   else if (b.kind === 'bakery') bakery(g, look);
+  else if (b.kind === 'cowshed') cowshed(g, look);
+  else if (b.kind === 'dairy') dairy(g, look);
   else if (b.kind === 'sheepfold') sheepfold(g, look);
   else if (b.kind === 'embroideryWorkshop') embroideryWorkshop(g, look);
   else if (b.kind === 'well') sweepWell(g, 0, 0, look.season === 'winter');
