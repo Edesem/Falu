@@ -108,3 +108,24 @@ export function composeCarol(): Note[] {
     return { midi: degreeToMidi(CAROL_ROOT, 'ionian', d), beat: i, beats: last ? 3 : 1 };
   });
 }
+
+interface FestivalJingle {
+  root: number;
+  mode: Mode;
+  /** Scale degrees, one eighth-note apart (the last is held); they begin and end on the tonic. */
+  degrees: number[];
+}
+
+/** A short phrase for the day a festival is held; festivals without one use the harvest fanfare. */
+const FESTIVAL_JINGLES: Record<string, FestivalJingle> = {
+  // Easter: a bright climb in a major mode, like bells over the green; the Orthodox date leans on the mixolydian flat seventh.
+  easter: { root: 72, mode: 'ionian', degrees: [0, 2, 4, 7, 4, 7, 9, 7] },
+  orthodoxEaster: { root: 69, mode: 'mixolydian', degrees: [0, 1, 2, 4, 2, 4, 6, 7] },
+};
+
+/** The notes of a festival's own jingle (beats are eighth-notes), or none when it has not got one. */
+export function composeFestivalJingle(id: string): Note[] | undefined {
+  const j = FESTIVAL_JINGLES[id];
+  if (!j) return undefined;
+  return j.degrees.map((d, i) => ({ midi: degreeToMidi(j.root, j.mode, d), beat: i * 0.5, beats: i === j.degrees.length - 1 ? 2 : 0.5 }));
+}
