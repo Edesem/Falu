@@ -6,11 +6,13 @@ import { familyName, nameOfSex } from './names';
 import { nextRandom } from './rng';
 import { activeFamilies, addLog, ageGroupOf, marryFoundingCouple, type Culture, type Family, type Resource, type FamilyCandidate, type GameState, type WorkJob } from './state';
 import { calendarOf, capitalise, SEASONS, YEAR_DAYS, type Season } from './calendar';
-import { familyFoodNeed, leave } from './winter';
+import { familyFoodNeed, fonoWarm, leave } from './winter';
+import { fonoWellAttended, isYoung } from './fonoAttendance';
+import carolStories from './carolStories.json';
 
 const F = balance.festival;
 
-export type FestivalRequirement = 'green' | 'musician' | 'feast' | 'firewood' | 'flowers';
+export type FestivalRequirement = 'green' | 'musician' | 'feast' | 'singers' | 'warmFono' | 'firewood' | 'flowers';
 
 /** One festival of the calendar, as written in `festivals.json`. Numbers left out fall back to `balance.festival`. */
 export interface FestivalDef {
@@ -24,7 +26,11 @@ export interface FestivalDef {
   cultures?: Culture[];
   requirements: FestivalRequirement[];
   /** Which parts count towards the score, and their weight. */
-  score: { feast?: number; music?: number; houses?: number };
+  score: { feast?: number; music?: number; houses?: number; singers?: number; warmth?: number };
+  /** `houses`: the villagers do not gather at the green; the singers walk from house to house in the evening. */
+  walk?: 'houses';
+  /** Where the names and customs come from, until a reviewer has checked them. */
+  source?: string;
   /** Things the player can spend on to raise the score; 2 or 3 per festival. */
   choices?: FestivalChoice[];
   /** Days every family feels the festival's joy, by score tier (0 poor .. 3 legendary). */
@@ -40,8 +46,6 @@ export interface FestivalDef {
   feast?: boolean;
   /** Names, dates and customs are unchecked by a folklore reviewer until this is true. */
   checked: boolean;
-  /** Where the names, dates and customs come from, and what still needs a reviewer. */
-  source?: string;
 }
 
 /** One way to get ready: spend `cost` now (until the day, it can be undone) to add `points` to a part of the score. */
@@ -49,7 +53,7 @@ export interface FestivalChoice {
   id: string;
   /** Short and with the price, like 'Bigger bonfire: 40 wood'. */
   label: string;
-  part: 'feast' | 'music' | 'houses' | 'decor';
+  part: 'feast' | 'music' | 'houses' | 'decor' | 'warmth';
   points: number;
   cost: Partial<Record<Resource, number>>;
 }
@@ -121,9 +125,16 @@ function woodPrepared(state: GameState, id: string): number {
   return festivalChoices(id).reduce((sum, c) => sum + (made.includes(c.id) ? (c.cost.wood ?? 0) : 0), 0);
 }
 
+/** Who sings at the carolling: the young singles and the musicians, old enough for the fonó. */
+export function carolSingers(state: GameState): GameState['villagers'] {
+  return state.villagers.filter((v) => v.age >= balance.fono.minAge && (v.job === 'musician' || isYoung(v)));
+}
+
 const REQUIREMENTS: Record<FestivalRequirement, { label: string; problem: string; met: (state: GameState, id: string) => boolean }> = {
   green: { label: 'A village green', problem: 'Build a village green', met: (s) => s.buildings.some((b) => b.kind === 'green' && b.done) },
   musician: { label: 'A musician', problem: 'Assign at least one musician', met: (s) => s.villagers.some((v) => v.job === 'musician') },
+  singers: { label: 'Two young singers', problem: 'Find at least two young singers', met: (s) => carolSingers(s).length >= 2 },
+  warmFono: { label: 'A warm spinning house', problem: 'Warm the spinning house', met: (s) => s.buildings.some((b) => b.kind === 'spinningHouse' && b.done) && fonoWarm(s) },
   firewood: { label: 'Firewood for the bonfire', problem: 'Stack firewood for the bonfire', met: (s, id) => s.resources.wood + woodPrepared(s, id) >= F.firewood }, // wood a choice has already taken still counts
   flowers: {
     label: 'Flowers for the wreaths',
@@ -196,7 +207,7 @@ export function festivalTierName(tier: number): string {
 
 /** The points the choices made for a festival add to each part of its score. */
 function choicePoints(state: GameState, id: string): Record<FestivalChoice['part'], number> {
-  const points = { feast: 0, music: 0, houses: 0, decor: 0 };
+  const points = { feast: 0, music: 0, houses: 0, decor: 0, warmth: 0 };
   const made = state.festival.prepared?.[id] ?? [];
   for (const c of festivalChoices(id)) if (made.includes(c.id)) points[c.part] += c.points;
   return points;
@@ -236,7 +247,7 @@ export function unprepareFestival(state: GameState, id: string, choiceId: string
   return null;
 }
 
-export function festivalScore(state: GameState, id = 'harvest'): { total: number; feast: number; music: number; houses: number; decor: number; spent: number } {
+export function festivalScore(state: GameState, id = 'harvest'): { total: number; feast: number; music: number; houses: number; decor: number; warmth: number; spent: number } {
   const w = festivalById(id).score;
   const extra = choicePoints(state, id);
   const spent = festivalById(id).feast === false ? 0 : Math.min(state.festival.feast, state.resources.food);
@@ -249,12 +260,14 @@ export function festivalScore(state: GameState, id = 'harvest'): { total: number
           const culture = state.families.find((f) => f.id === v.familyId)?.culture;
           return sum + (culture === 'roma' ? F.romaMusicianPoints : F.musicianPoints);
         }, 0) +
+    (w.singers ?? 0) * carolSingers(state).length * F.singerPoints +
     extra.music;
   const houses =
     (w.houses ?? 0) * state.buildings.filter((b) => b.kind === 'house' && b.done && b.familyId !== undefined).length * F.pointsPerHouse +
     extra.houses;
   const decor = extra.decor;
-  return { total: Math.round(feast + music + houses + decor), feast, music, houses, decor, spent };
+  const warmth = (w.warmth ?? 0) * (fonoWarm(state) ? F.warmthPoints + (fonoWellAttended(state) ? F.wellAttendedFonoPoints : 0) : 0) + extra.warmth;
+  return { total: Math.round(feast + music + houses + decor + warmth), feast, music, houses, decor, warmth, spent };
 }
 
 /** 0 for a poor festival (it pays nothing), 1 good, 2 great (draws a family on the harvest festival), 3 legendary (draws two). */
@@ -400,6 +413,7 @@ export function holdFestival(state: GameState, id = 'harvest'): void {
   state.festival.held = (state.festival.held ?? 0) + 1;
   record(state, id, true, score.total);
   addLog(state, `The ${name} scored ${score.total}.`, true);
+  if (def.walk === 'houses') tellCarolling(state);
   const small = activeFamilies(state).length < F.minFamilies;
   if (joyDays > 0) state.festival.joyUntilDay = state.day + joyDays;
   grantRenown(state, renown, `the ${name}`);
@@ -408,6 +422,20 @@ export function holdFestival(state: GameState, id = 'harvest'): void {
   const candidates: FamilyCandidate[] = [];
   for (let i = 0; i < offered; i++) candidates.push(generateCandidate(state, candidates));
   state.festival.offer = { candidates, picks: offered - 1 };
+}
+
+/** The chronicle line for a carolling: one for each culture among the singers, so a mixed village tells of both versions. */
+function tellCarolling(state: GameState): void {
+  const cultures = new Set<Culture>();
+  for (const v of carolSingers(state)) {
+    const c = state.families.find((f) => f.id === v.familyId)?.culture;
+    if (c) cultures.add(c);
+  }
+  const stories = carolStories as Record<string, string[]>;
+  for (const c of cultures.size ? cultures : new Set<Culture>(['hungarian'])) {
+    const list = stories[c] ?? stories.default;
+    addLog(state, list[state.day % list.length], true);
+  }
 }
 
 export function welcomeFamily(state: GameState, c: FamilyCandidate): Family {

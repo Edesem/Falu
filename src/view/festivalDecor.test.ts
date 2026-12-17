@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import * as THREE from 'three';
-import { animateFestivalDecor, bonfireLevel, buildFestivalDecor, festivalLookFor } from './effects';
+import { animateFestivalDecor, bonfireLevel, buildCarolLantern, buildFestivalDecor, festivalLookFor } from './effects';
 
 describe('festival decorations on the green', () => {
   it('each festival has its own look', () => {
@@ -48,5 +48,13 @@ describe('festival decorations on the green', () => {
   it('other looks animate as a harmless no-op', () => {
     const g = buildFestivalDecor('lanterns');
     expect(() => animateFestivalDecor(g, 3, 0.9)).not.toThrow();
+  });
+});
+
+describe('carol lantern', () => {
+  it('is a small glowing lantern on a pole', () => {
+    const lantern = buildCarolLantern();
+    expect(lantern.children.length).toBeGreaterThanOrEqual(2);
+    expect(lantern.userData.carolLantern).toBe(true);
   });
 });

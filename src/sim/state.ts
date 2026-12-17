@@ -67,7 +67,7 @@ export interface FestivalState {
     held: boolean;
     score: number;
     problems: string[];
-    parts: { feast: number; music: number; houses: number; decor?: number };
+    parts: { feast: number; music: number; houses: number; decor?: number; warmth?: number };
     tier?: number;
     /** Which festival it was; a result saved before the calendar has none (the harvest festival). */
     id?: string;

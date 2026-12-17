@@ -108,3 +108,15 @@ export function composeSting(tier: number): Note[] {
     beats: i === degrees.length - 1 ? 2 : 0.5,
   }));
 }
+
+/** Tonic of the carol (G, the spring tune's root). */
+const CAROL_ROOT = 67;
+const CAROL_DEGREES = [0, 2, 4, 2, 0, 2, 4, 5, 4, 2, 4, 5, 7, 5, 4, 2, 0];
+
+/** A short carol in the major, in steady beats, for the Christmas carollers: it climbs, comes down and rests on the tonic. */
+export function composeCarol(): Note[] {
+  return CAROL_DEGREES.map((d, i) => {
+    const last = i === CAROL_DEGREES.length - 1;
+    return { midi: degreeToMidi(CAROL_ROOT, 'ionian', d), beat: i, beats: last ? 3 : 1 };
+  });
+}
