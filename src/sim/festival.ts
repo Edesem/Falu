@@ -115,13 +115,22 @@ export function festivalName(state: GameState, def: FestivalDef): string {
   return (top && def.names[top]) || def.names.default;
 }
 
+/** The wood already spent on preparation choices, which the festival would give back if it were cancelled. */
+function woodPrepared(state: GameState): number {
+  let wood = 0;
+  for (const [id, made] of Object.entries(state.festival.prepared ?? {})) {
+    for (const c of festivalChoices(id)) if (made.includes(c.id)) wood += c.cost.wood ?? 0;
+  }
+  return wood;
+}
+
 const REQUIREMENTS: Record<FestivalRequirement, { label: string; problem: string; met: (state: GameState) => boolean }> = {
   green: { label: 'A village green', problem: 'Build a village green', met: (s) => s.buildings.some((b) => b.kind === 'green' && b.done) },
   musician: { label: 'A musician', problem: 'Assign at least one musician', met: (s) => s.villagers.some((v) => v.job === 'musician') },
-  firewood: { label: 'Firewood for the bonfire', problem: 'Stack firewood for the bonfire', met: (s) => s.resources.wood >= F.firewood },
+  firewood: { label: 'Firewood for the bonfire', problem: 'Stack firewood for the bonfire', met: (s) => s.resources.wood + woodPrepared(s) >= F.firewood }, // wood a choice has already taken still counts
   flowers: {
     label: 'Flowers for the wreaths',
-    problem: 'Gather flowers for the wreaths',
+    problem: 'Have a child or a field to pick flowers for the wreaths',
     // Children pick them in the meadow, or they come from the gardens.
     met: (s) => s.villagers.some((v) => ageGroupOf(v) === 'child') || s.buildings.some((b) => b.kind === 'field' && b.done),
   },
@@ -169,7 +178,8 @@ export function festivalExpectation(state: GameState, id: string) {
 }
 
 /** Cautions that do not stop the festival: the feast should not eat the food needed to get through winter. */
-export function festivalWarnings(state: GameState): string[] {
+export function festivalWarnings(state: GameState, id?: string): string[] {
+  if (id && calendar.find((d) => d.id === id)?.feast === false) return []; // this festival eats no food
   const feast = Math.min(state.festival.feast, state.resources.food);
   if (feast <= 0) return [];
   const left = state.resources.food - feast;

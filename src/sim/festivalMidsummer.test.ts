@@ -11,6 +11,7 @@ import {
   festivalProblems,
   festivalReadiness,
   festivalScore,
+  festivalWarnings,
   holdFestival,
   setFestivalCalendar,
 } from './festival';
@@ -66,12 +67,12 @@ describe('Midsummer bonfires (Szent Iván / Sânziene)', () => {
   it('asks for flowers: children pick them, or a field has them, and a village with neither lacks them', () => {
     const s = ready();
     expect(s.villagers.some((v) => v.age < balance.comingOfAgeYears)).toBe(true);
-    expect(festivalProblems(s, 'midsummer')).not.toContain('Gather flowers for the wreaths');
+    expect(festivalProblems(s, 'midsummer')).not.toContain('Have a child or a field to pick flowers for the wreaths');
     s.villagers = s.villagers.filter((v) => v.age >= balance.comingOfAgeYears);
     s.buildings = s.buildings.filter((b) => b.kind !== 'field');
-    expect(festivalProblems(s, 'midsummer')).toContain('Gather flowers for the wreaths');
+    expect(festivalProblems(s, 'midsummer')).toContain('Have a child or a field to pick flowers for the wreaths');
     addBuilding(s, 'field', { x: 30, y: 30, rot: 0 }, { done: true });
-    expect(festivalProblems(s, 'midsummer')).not.toContain('Gather flowers for the wreaths');
+    expect(festivalProblems(s, 'midsummer')).not.toContain('Have a child or a field to pick flowers for the wreaths');
   });
 
   it('asks for an open green', () => {
@@ -140,5 +141,23 @@ describe('Midsummer bonfires (Szent Iván / Sânziene)', () => {
     holdFestival(s, 'midsummer');
     expect(s.festival.feast).toBe(80);
     expect(s.resources.food).toBe(food);
+  });
+
+  it('wood spent on the bigger bonfire still counts as firewood, so preparing cannot cancel the festival', () => {
+    const s = ready();
+    s.resources.wood = 60;
+    expect(applyCommand(s, { type: 'prepareFestival', festival: 'midsummer', choice: 'bonfire' })).toBeNull();
+    expect(s.resources.wood).toBe(20);
+    expect(festivalProblems(s, 'midsummer')).not.toContain('Stack firewood for the bonfire');
+    holdFestival(s, 'midsummer');
+    expect(s.festival.result).toMatchObject({ held: true });
+    expect(s.resources.wood).toBe(0);
+  });
+
+  it('gives no feast warning while the next festival has no feast', () => {
+    const s = ready();
+    s.festival.feast = 200;
+    s.resources.food = 200;
+    expect(festivalWarnings(s, 'midsummer')).toEqual([]);
   });
 });

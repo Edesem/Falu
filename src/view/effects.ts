@@ -159,20 +159,20 @@ export function animateFestivalDecor(group: THREE.Group, time: number, dayFracti
   const sparks = group.getObjectByName('sparks') as THREE.Points | undefined;
   if (!sparks) return;
   const level = bonfireLevel(dayFraction);
-  group.children
-    .filter((c) => c.name === 'flame')
-    .forEach((flame, i) => {
-      const flicker = 1 + 0.18 * Math.sin(time * 9 + i * 2.3) + 0.1 * Math.sin(time * 17 + i);
-      flame.scale.set(1, level * flicker, 1);
-      flame.position.y = 0.5 + ((flame.userData.height as number) * level * flicker) / 2;
-    });
+  const flames = (group.userData.flames ??= group.children.filter((c) => c.name === 'flame')) as THREE.Object3D[];
+  for (let i = 0; i < flames.length; i++) {
+    const flame = flames[i];
+    const flicker = 1 + 0.18 * Math.sin(time * 9 + i * 2.3) + 0.1 * Math.sin(time * 17 + i);
+    flame.scale.set(1, level * flicker, 1);
+    flame.position.y = 0.5 + ((flame.userData.height as number) * level * flicker) / 2;
+  }
   const pos = sparks.geometry.getAttribute('position') as THREE.BufferAttribute;
   for (let i = 0; i < pos.count; i++) {
     const age = (time * (0.35 + (i % 5) * 0.08) + i / pos.count) % 1; // each spark rises, then starts over at the fire
     pos.setXYZ(i, Math.sin(i * 12.9 + time * 0.7) * 0.25 * age, 0.7 + age * 1.8, Math.cos(i * 7.3 + time * 0.6) * 0.25 * age);
   }
   pos.needsUpdate = true;
-  (sparks.material as THREE.PointsMaterial).opacity = level > 0.9 ? 1 : 0.15;
+  (sparks.material as THREE.PointsMaterial).opacity = 0.15 + 0.85 * ((level - 0.35) / 0.65); // fades in with the dusk
 }
 
 /** The decorations for a festival, centred on the origin (put the group on the green). Procedural, from a few shared parts. */
