@@ -107,7 +107,8 @@ describe('placing buildings', () => {
     expect(placementProblem(s, 'woodcutterHut', far)).toMatch(/forest/);
     const pit = poseFor(s, 'clayPit');
     for (const c of obbCorners({ ...pit, w: 2, h: 2 })) expect(inRegion(s.map, 'clay', c[0], c[1])).toBe(true);
-  });
+    // Three full-map spot scans: about 5 s on a quiet machine, so the 5 s default flakes under CI load.
+  }, 30_000);
 
   it('the village green must be next to the street', () => {
     const s = rich();
