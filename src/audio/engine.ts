@@ -2,7 +2,7 @@ import type { Season } from '../sim/calendar';
 import type { KeyValueStorage } from '../sim/store';
 import type { SoundEvent } from './events';
 import { ambienceLevels, nextChirpDelay } from './ambience';
-import { composeCarol, composeFestivalJingle, composeSting, composeTune, MODES, midiToHz, SEASON_MUSIC, type Tune } from './music';
+import { composeCarol, composeFestivalJingle, composeSting, composeTune, festivalMusicFor, MODES, midiToHz, SEASON_MUSIC, type Tune } from './music';
 
 export interface AudioSettings {
   music: boolean;
@@ -68,6 +68,8 @@ export class AudioEngine {
   private nextChirp = 0;
   private dayFraction = 0.3;
   private season: Season | null = null;
+  /** The festival being held today, whose dance replaces the season's tune. */
+  private festival: string | undefined;
   private queue: Scheduled[] = [];
   private tuneSeed = 1;
   /** When the queued tune (and the rest after it) ends. */
@@ -125,6 +127,11 @@ export class AudioEngine {
   setSeason(season: Season): void {
     this.season = season;
     this.applyAmbience();
+  }
+
+  /** Plays a festival's own dance from the next tune on (`undefined` on an ordinary day). */
+  setFestival(festival: string | undefined): void {
+    this.festival = festivalMusicFor(festival) ? festival : undefined;
   }
 
   /** The time of day (0..1), which shapes the birdsong. */
@@ -250,7 +257,7 @@ export class AudioEngine {
   }
 
   private queueTune(start: number): void {
-    const tune = composeTune(this.season!, this.tuneSeed++);
+    const tune = composeTune(this.season!, this.tuneSeed++, this.festival);
     const spb = 60 / tune.tempo;
     const at = (beat: number) => start + beat * spb;
     const events: Scheduled[] = [];
@@ -270,7 +277,7 @@ export class AudioEngine {
 
   /** The off-beat chords of a Transylvanian string band's "kontra". */
   private kontra(tune: Tune): { beat: number; midis: number[] }[] {
-    const { mode } = SEASON_MUSIC[tune.season];
+    const { mode } = festivalMusicFor(tune.festival) ?? SEASON_MUSIC[tune.season];
     const third = MODES[mode][2];
     const out: { beat: number; midis: number[] }[] = [];
     for (const b of tune.bass) {

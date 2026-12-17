@@ -267,6 +267,75 @@
         8,
         15
       ]
+    },
+    {
+      "id": "midsummer",
+      "season": "summer",
+      "day": 3,
+      "minFamilies": 1,
+      "requirements": [
+        "green",
+        "firewood",
+        "flowers"
+      ],
+      "score": {
+        "music": 1,
+        "houses": 1
+      },
+      "tiers": {
+        "poorBelow": 30,
+        "oneFamily": 70,
+        "twoFamilies": 110
+      },
+      "newcomers": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "names": {
+        "default": "Midsummer bonfires",
+        "hungarian": "Szent Iván night",
+        "romanian": "Sânziene"
+      },
+      "checked": false,
+      "source": "Unchecked: Szent Iván (24 June) and Sânziene (24 June) bonfires, with young people jumping over the fire and flower wreaths. Needs review by a Hungarian and a Romanian folklore source (see #439 decision 4).",
+      "choices": [
+        {
+          "id": "bonfire",
+          "label": "A bigger bonfire: 40 wood",
+          "part": "decor",
+          "points": 40,
+          "cost": {
+            "wood": 40
+          }
+        },
+        {
+          "id": "wreaths",
+          "label": "Flower wreaths for everyone: 10 food",
+          "part": "decor",
+          "points": 20,
+          "cost": {
+            "food": 10
+          }
+        },
+        {
+          "id": "band",
+          "label": "Hire a dance band: 15 coins",
+          "part": "music",
+          "points": 40,
+          "cost": {
+            "coins": 15
+          }
+        }
+      ],
+      "mood": [
+        0,
+        5,
+        10,
+        15
+      ],
+      "feast": false
     }
   ]
 }

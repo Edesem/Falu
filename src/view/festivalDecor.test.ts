@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { buildCarolLantern, buildFestivalDecor, festivalLookFor } from './effects';
+import * as THREE from 'three';
+import { animateFestivalDecor, bonfireLevel, buildCarolLantern, buildFestivalDecor, festivalLookFor } from './effects';
 
 describe('festival decorations on the green', () => {
   it('each festival has its own look', () => {
@@ -16,6 +17,37 @@ describe('festival decorations on the green', () => {
       const g = buildFestivalDecor(look);
       expect(g.children.length).toBeGreaterThan(0);
     }
+  });
+
+  it('the bonfire has flames and sparks that burn brighter after dark', () => {
+    expect(bonfireLevel(0.4)).toBeLessThan(bonfireLevel(0.85));
+    expect(bonfireLevel(0.85)).toBeGreaterThan(0.9);
+    const g = buildFestivalDecor('bonfire');
+    const flames = g.children.filter((c) => c.name === 'flame');
+    expect(flames.length).toBeGreaterThanOrEqual(3);
+    expect(g.getObjectByName('sparks')).toBeDefined();
+    animateFestivalDecor(g, 1, 0.4);
+    const dayHeight = flames[0].scale.y;
+    animateFestivalDecor(g, 1, 0.85);
+    expect(flames[0].scale.y).toBeGreaterThan(dayHeight);
+  });
+
+  it('sparks rise and start over, so they stay near the fire', () => {
+    const g = buildFestivalDecor('bonfire');
+    const sparks = g.getObjectByName('sparks') as THREE.Points;
+    for (const t of [0, 1.3, 7.9, 40]) {
+      animateFestivalDecor(g, t, 0.85);
+      const pos = sparks.geometry.getAttribute('position');
+      for (let i = 0; i < pos.count; i++) {
+        expect(pos.getY(i)).toBeGreaterThanOrEqual(0);
+        expect(pos.getY(i)).toBeLessThan(3);
+      }
+    }
+  });
+
+  it('other looks animate as a harmless no-op', () => {
+    const g = buildFestivalDecor('lanterns');
+    expect(() => animateFestivalDecor(g, 3, 0.9)).not.toThrow();
   });
 });
 
