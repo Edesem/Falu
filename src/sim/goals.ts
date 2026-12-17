@@ -1,4 +1,5 @@
 import balance from './balance.json';
+import { bestFameLevel } from './fame';
 import data from './goals.json';
 import { calendarOf, YEAR_DAYS, type Season } from './calendar';
 import { plotBuilt, storageCap } from './building';
@@ -55,7 +56,7 @@ export interface AmbitionTemplate {
 export const AMBITION_TEMPLATES = data.ambitions as AmbitionTemplate[];
 
 /** Systems the game has. An ambition that needs one not listed here (a market town, festival judging, fame) stays hidden. */
-const SYSTEMS: ReadonlySet<string> = new Set([]);
+const SYSTEMS: ReadonlySet<string> = new Set(['fame']);
 
 
 const SEASON_DAYS = balance.daysPerSeason;
@@ -276,6 +277,8 @@ export function ambitionProgress(s: GameState, id: string): { have: number; need
       const need = a.target * YEAR_DAYS;
       return { have: s.goals.ambitions.traded ? 0 : Math.min(s.day, need), need, broken: s.goals.ambitions.traded };
     }
+    case 'famousProduct':
+      return { have: Math.min(bestFameLevel(s), a.target), need: a.target, broken: false };
     default:
       return { have: 0, need: a.target, broken: false };
   }

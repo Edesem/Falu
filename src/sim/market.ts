@@ -3,6 +3,7 @@ import { storageCap } from './building';
 import { cultureMix } from './cultures';
 import { nextRandom } from './rng';
 import type { Culture, GameState } from './state';
+import { fameSellFactor, recordSale } from './fame';
 import { addStock, stockOf, visibleProducts } from './workshops';
 
 const M = balance.market;
@@ -75,6 +76,7 @@ function unitPrice(state: GameState, n: NeighbourToday, good: Good, side: 'buy' 
   const better = cultureBonus(state, n) + festivalBonus(state);
   price *= side === 'sell' ? 1 + better : 1 - better;
   if (side === 'sell') {
+    price *= fameSellFactor(state, good);
     price *= Math.max(0, 1 - M.sellDropPerUnit * alreadyTraded);
     price *= glutFactor(state, stock);
   }
@@ -147,6 +149,7 @@ export function trade(state: GameState, i: number, good: Good, amount: number): 
     traded[good] = (traded[good] ?? 0) + qty;
     const sold = (state.market.neighbours[i].sold ??= {});
     sold[good] = (sold[good] ?? 0) + qty;
+    recordSale(state, good, qty);
   }
   state.goals.ambitions.traded = true;
   return null;

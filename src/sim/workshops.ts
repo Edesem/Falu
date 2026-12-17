@@ -13,6 +13,7 @@ import { BUILDING_SPECS, type BuildingKind } from './map';
 import { calendarOf } from './calendar';
 import { fonoCanHeat } from './winter';
 import { canWork, JOB_SPECS, workerOutputMultiplier } from './jobs';
+import { recordBatch } from './fame';
 import type { GameState, Resource, WorkJob } from './state';
 
 export interface ProductDef {
@@ -24,6 +25,10 @@ export interface ProductDef {
   learnedWith?: string;
   /** Food one unit is worth when the village has none left to eat (see `eatProducts`); absent for goods nobody eats. */
   foodValue?: number;
+  /** A finished good that can earn fame (see `fame.ts`). */
+  famous?: boolean;
+  /** The job of the people who make it; families of this trade are drawn to a village famous for it. */
+  trade?: string;
 }
 export interface Recipe {
   inputs: Record<string, number>;
@@ -149,9 +154,14 @@ export function workshopStatus(state: GameState, job: string): WorkshopStatus {
 
 /** Runs the day's workshops, taking inputs from the stores and putting outputs into them. */
 export function runWorkshops(state: GameState): void {
-  const { used, made } = planWorkshops(state, workshopStocks(state));
+  const { used, made, status } = planWorkshops(state, workshopStocks(state));
   for (const [id, n] of Object.entries(used)) addStock(state, id, -n);
   for (const [id, n] of Object.entries(made)) addStock(state, id, n);
+  // Fame: a workshop that worked today made its product (so it is not forgotten); a full batch, with nothing short, earns a point.
+  for (const [job, st] of Object.entries(status)) {
+    if (st.batches <= 0) continue;
+    for (const id of Object.keys(recipes()[job].outputs)) recordBatch(state, id, st.reason === undefined);
+  }
 }
 
 /** What a day's spoilage takes from each product (the leftover stock times its own rate). */

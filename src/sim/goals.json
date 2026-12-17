@@ -21,6 +21,6 @@
     {"id": "neverTrade", "metric": "selfSufficient", "target": 3, "reward": 15, "text": "Three years without trading with anyone", "done": "The village has stood three years without trading with anyone"},
     {"id": "marketTown", "metric": "marketTown", "target": 1, "reward": 25, "text": "Become a market town", "needs": "marketTown", "done": "The village has become a market town"},
     {"id": "prettiestVillage", "metric": "prettiest", "target": 1, "reward": 25, "text": "Be judged the prettiest village", "needs": "prettiestVillage", "done": "The village was judged the prettiest in the region"},
-    {"id": "famousProduct", "metric": "famousProduct", "target": 1, "reward": 25, "text": "Make the region's most famous product", "needs": "fame", "done": "The village makes the region's most famous product"}
+    {"id": "famousProduct", "metric": "famousProduct", "target": 5, "reward": 25, "text": "Make a product famous across Transylvania (fame level 5)", "needs": "fame", "done": "A product of the village is famous across Transylvania"}
   ]
 }
