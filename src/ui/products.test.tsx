@@ -1,0 +1,65 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen } from '@testing-library/react';
+import { useEffect } from 'react';
+import balance from '../sim/balance.json';
+import { GameStore } from '../sim/store';
+import { Inspector } from './Inspector';
+import { TopBar } from './TopBar';
+import { UiProvider, useUi } from './uiState';
+import { GameProvider } from './useGame';
+
+afterEach(cleanup);
+
+const B = balance as unknown as { products: Record<string, unknown>; workshops: Record<string, unknown> };
+
+function Select({ id }: { id: number }) {
+  const { select } = useUi();
+  useEffect(() => select({ type: 'building', id }), [id, select]);
+  return null;
+}
+
+beforeEach(() => {
+  B.products.bread = { name: 'Bread', spoilagePerDay: 0.01, shown: true, learnedWith: 'kitchenGarden' };
+  B.products.flour = { name: 'Flour', spoilagePerDay: 0.001, shown: false };
+  B.workshops.spinner = { inputs: { flour: 1 }, outputs: { bread: 1 } };
+});
+afterEach(() => {
+  delete B.products.bread;
+  delete B.products.flour;
+  delete B.workshops.spinner;
+});
+
+describe('products in the UI', () => {
+  it('the top bar shows a learned product, not an intermediate or an unlearned one', () => {
+    const store = new GameStore();
+    store.state.progression.taken.push('kitchenGarden');
+    store.state.products.bread = 7;
+    render(
+      <GameProvider store={store}>
+        <UiProvider>
+          <TopBar />
+        </UiProvider>
+      </GameProvider>,
+    );
+    expect(screen.getByTestId('res-bread').textContent).toMatch(/Bread\s*7/);
+    expect(screen.queryByTestId('res-flour')).toBeNull();
+  });
+
+  it('a workshop card says why the workers idle', () => {
+    const store = new GameStore();
+    const b = store.state.buildings[0];
+    b.kind = 'spinningHouse';
+    b.done = true;
+    store.state.day = 3 * balance.daysPerSeason; // winter: the spinners' season
+    store.state.villagers[0].job = 'spinner';
+    render(
+      <GameProvider store={store}>
+        <UiProvider>
+          <Select id={b.id} />
+          <Inspector />
+        </UiProvider>
+      </GameProvider>,
+    );
+    expect(screen.getByText(/no flour/i)).toBeTruthy();
+  });
+});

@@ -1,10 +1,14 @@
 import { useEffect } from 'react';
-import { GOODS, NEIGHBOUR_VILLAGES, neighbourToday, tradeLeft, tradeValue } from '../sim/market';
+import { marketGoods, NEIGHBOUR_VILLAGES, neighbourToday, tradeLeft, tradeValue } from '../sim/market';
+import { goodName, stockOf } from '../sim/workshops';
 import { CULTURE_LABELS, fmt, RESOURCE_LABELS } from './labels';
+import type { Resource } from '../sim/state';
 import { useUi } from './uiState';
 import { useGame } from './useGame';
 
 const STEP = 10;
+/** A basic resource's label, or a product's name. */
+const labelOf = (g: string) => RESOURCE_LABELS[g as Resource] ?? goodName(g);
 
 export function MarketDay() {
   const game = useGame();
@@ -17,8 +21,9 @@ export function MarketDay() {
     if (showing) notify(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showing]);
+  const goods = marketGoods(state);
   if (!state.market?.open || state.summary || state.festival.result) return null;
-  const tradeAt = (i: number, good: (typeof GOODS)[number], amount: number) => {
+  const tradeAt = (i: number, good: string, amount: number) => {
     const err = game.dispatch({ type: 'trade', neighbour: i, resource: good, amount });
     ui.notify(err);
   };
@@ -28,7 +33,7 @@ export function MarketDay() {
         <h2>Market day</h2>
         <p>
           Coins <b>{fmt(state.resources.coins)}</b> ·{' '}
-          {GOODS.map((g) => `${RESOURCE_LABELS[g]} ${fmt(state.resources[g])}`).join(' · ')}
+          {goods.map((g) => `${labelOf(g)} ${fmt(stockOf(state, g))}`).join(' · ')}
         </p>
         {/* Always in the layout so a refusal does not push the neighbours down. */}
         <p className="notice market-notice" aria-live="polite">
@@ -56,14 +61,14 @@ export function MarketDay() {
                     </tr>
                   </thead>
                   <tbody>
-                    {GOODS.map((g) => {
+                    {goods.map((g) => {
                       const left = tradeLeft(state, i, g);
                       const done = left < STEP;
                       const cost = tradeValue(state, n, g, 'buy', STEP);
                       const gain = tradeValue(state, n, g, 'sell', STEP);
                       return (
                         <tr key={g} className={done ? 'done' : undefined}>
-                          <td>{RESOURCE_LABELS[g]}</td>
+                          <td>{labelOf(g)}</td>
                           <td>
                             <button
                               className="buy"
@@ -78,7 +83,7 @@ export function MarketDay() {
                             <button
                               className="sell"
                               aria-label={`Sell ${STEP} ${g} for ${gain} coins`}
-                              disabled={done || state.resources[g] < STEP}
+                              disabled={done || stockOf(state, g) < STEP}
                               onClick={() => tradeAt(i, g, -STEP)}
                             >
                               +{gain}
@@ -113,3 +118,4 @@ export function MarketDay() {
     </div>
   );
 }
+
