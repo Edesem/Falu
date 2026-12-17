@@ -175,7 +175,13 @@ export function carolling(s: GameState, v: Villager, dayFraction: number): boole
   const id = festivalIdToday(s);
   if (!id || festivalById(id).walk !== 'houses' || v.task?.type === 'go') return false;
   if (dayFraction < AT_FONO || dayFraction >= LEAVE_FONO) return false;
-  return carolSingers(s).some((x) => x.id === v.id);
+  return carolSingers(s).some((x) => x.id === v.id) && carolRoute(s).length > 0;
+}
+
+/** A small step aside, by villager id, so the singers walk as a group and not as one figure. */
+function spread(p: Point, v: Villager): Point {
+  const angle = v.id * 2.4;
+  return [p[0] + Math.cos(angle) * 0.4, p[1] + Math.sin(angle) * 0.4];
 }
 
 /** Where a singer is on the round: walking the stops at an even pace between the fonó hour and the end of the evening. */
@@ -190,10 +196,13 @@ function carolSpot(s: GameState, v: Villager, dayFraction: number): Point | null
   const w = Math.min(1, Math.max(0, (dayFraction - AT_FONO) / (LEAVE_FONO - AT_FONO)));
   let walked = w * total;
   for (let i = 0; i < lengths.length; i++) {
-    if (walked <= lengths[i] || i === lengths.length - 1) return lerp(route[i], route[i + 1], lengths[i] === 0 ? 1 : Math.min(1, walked / lengths[i]));
+    if (walked <= lengths[i] || i === lengths.length - 1) {
+      const p = lerp(route[i], route[i + 1], lengths[i] === 0 ? 1 : Math.min(1, walked / lengths[i]));
+      return spread(p, v);
+    }
     walked -= lengths[i];
   }
-  return route[0];
+  return spread(route[0], v);
 }
 
 /** Where one of the festival's company stands round the green, spread out like the fonó's. */

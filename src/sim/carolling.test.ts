@@ -93,6 +93,16 @@ describe('Christmas carolling', () => {
     expect(festivalName(s, festivalById('carolling'))).toMatch(/kántálás|colindat/);
   });
 
+  it('singers do not bunch up, and nobody carries a lantern when there is no round', () => {
+    const s = carolDay();
+    holdFestival(s, 'carolling');
+    const a = villagerPosition(s, s.villagers.find((x) => x.id === 9001)!, 0.85);
+    const b = villagerPosition(s, s.villagers.find((x) => x.id === 9002)!, 0.85);
+    expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeGreaterThan(0.2);
+    s.buildings = s.buildings.filter((x) => x.kind !== 'spinningHouse' && x.kind !== 'house');
+    expect(carolling(s, s.villagers.find((x) => x.id === 9001)!, 0.85)).toBe(false);
+  });
+
   it('the carollers walk from the fonó to every occupied house in the evening, the rest do not gather at the green', () => {
     const s = carolDay();
     addBuilding(s, 'green', { x: 21, y: 16, rot: 0 }, { done: true });

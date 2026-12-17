@@ -1165,7 +1165,15 @@ export function VillageView() {
         const lantern = g.children.find((c) => c.userData.carolLantern);
         if (carolling(s, v, frac)) {
           if (!lantern) g.add(buildCarolLantern());
-        } else if (lantern) g.remove(lantern);
+        } else if (lantern) {
+          g.remove(lantern);
+          lantern.traverse((o) => {
+            if (o instanceof THREE.Mesh) {
+              o.geometry.dispose();
+              (o.material as THREE.Material).dispose();
+            }
+          });
+        }
       });
 
       for (const v of s.villagers) {
