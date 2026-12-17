@@ -497,6 +497,7 @@ export function buildingModelUnmerged(s: GameState, b: Building, look: BuildingL
   else if (b.kind === 'quarry') quarry(g, look);
   else if (b.kind === 'gatherersHut') gatherersHut(g, look);
   else if (b.kind === 'spinningHouse') spinningHouse(g, look);
+  else if (b.kind === 'well') sweepWell(g, 0, 0, look.season === 'winter');
   else storehouse(g, look);
   if (!look.inhabited) delete g.userData.smoke;
   return g;

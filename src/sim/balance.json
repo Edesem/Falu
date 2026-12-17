@@ -463,7 +463,18 @@
       "rule": "nearStreet",
       "jobs": {
         "spinner": 4
-      }
+      }    },
+    "well": {
+      "cost": {
+        "wood": 20,
+        "stone": 15
+      },
+      "buildPoints": 20,
+      "size": [
+        1,
+        1
+      ],
+      "rule": "nearStreet"
     }
   },
   "house": {
