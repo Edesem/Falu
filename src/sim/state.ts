@@ -63,7 +63,19 @@ export interface FamilyCandidate {
 export interface FestivalState {
   /** Food set aside for the feast. */
   feast: number;
-  result?: { held: boolean; score: number; problems: string[]; parts: { feast: number; music: number; houses: number; decor?: number }; tier?: number };
+  result?: {
+    held: boolean;
+    score: number;
+    problems: string[];
+    parts: { feast: number; music: number; houses: number; decor?: number };
+    tier?: number;
+    /** Which festival it was; a result saved before the calendar has none (the harvest festival). */
+    id?: string;
+    /** Renown the festival paid. */
+    renown?: number;
+    /** Days every family feels the joy of it. */
+    joyDays?: number;
+  };
   offer?: { candidates: FamilyCandidate[]; picks: number };
   last?: { day: number; score: number };
   /** Every festival the village held, or failed to hold, in order. */
@@ -244,6 +256,8 @@ export interface Goal {
   baseline: number;
   /** The day it lapses with no penalty, if it does. */
   endsOn?: number;
+  /** For a festival goal: the festival it is about. */
+  festival?: string;
 }
 
 export interface GoalNotice {

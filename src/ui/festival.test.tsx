@@ -22,7 +22,7 @@ function renderWith(ui: React.ReactNode, store = new GameStore(createFullVillage
 describe('FestivalPanel', () => {
   it('lists what is still needed and lets you set the feast', () => {
     const store = renderWith(<FestivalPanel />);
-    expect(screen.getByText('Build a village green')).toBeTruthy();
+    expect(screen.getByText('A village green').closest('li')!.getAttribute('data-met')).toBe('false');
     fireEvent.change(screen.getByLabelText('Feast food'), { target: { value: '80' } });
     expect(store.state.festival.feast).toBe(80);
     expect(screen.getByTestId('festival-score').textContent).toMatch(/\d+/);
@@ -113,5 +113,89 @@ describe('modal order', () => {
     while (store.state.day < 60) advanceDay(store.state);
     renderWith(<SeasonSummary />, store);
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+describe('FestivalPanel calendar strip and readiness', () => {
+  it('shows the coming festivals with days left, the next one marked', () => {
+    setFestivalCalendar([
+      ...FESTIVALS,
+      { id: 'carol', season: 'winter', day: 3, minFamilies: 1, requirements: [], score: { houses: 1 }, newcomers: [0, 0, 0, 0], names: { default: 'carolling' }, checked: false },
+    ]);
+    const store = new GameStore(createFullVillage());
+    store.state.festival.next = { id: 'harvest', day: store.state.day + 5 };
+    renderWith(<FestivalPanel />, store);
+    const strip = screen.getByRole('list', { name: 'Festival calendar' });
+    const items = strip.querySelectorAll('li');
+    expect(items.length).toBeGreaterThanOrEqual(2);
+    expect(items[0].textContent).toMatch(/harvest festival/i);
+    expect(items[0].getAttribute('aria-current')).toBe('true');
+    expect(items[0].textContent).toMatch(/\d+ days?/);
+  });
+
+  it('marks what is met and what is missing', () => {
+    const store = new GameStore(createFullVillage());
+    addBuilding(store.state, 'green', { x: 21, y: 16, rot: 0 }, { done: true });
+    store.state.festival.feast = 0;
+    renderWith(<FestivalPanel />, store);
+    expect(screen.getByText('A village green').closest('li')!.getAttribute('data-met')).toBe('true');
+    expect(screen.getByText('Food set aside for the feast').closest('li')!.getAttribute('data-met')).toBe('false');
+  });
+
+  it('names the expected tier and what the next one asks', () => {
+    const store = new GameStore(createFullVillage());
+    store.state.buildings.forEach((b) => (b.familyId = undefined));
+    store.state.festival.feast = 0;
+    renderWith(<FestivalPanel />, store);
+    expect(screen.getByTestId('festival-tier').textContent).toMatch(/poor/i);
+    expect(screen.getByTestId('festival-tier').textContent).toMatch(/\d+ more for good/);
+  });
+
+  it('shows the score by part for the choices made', () => {
+    const store = new GameStore(createFullVillage());
+    store.state.festival.next = { id: 'harvest', day: store.state.day + 5 };
+    renderWith(<FestivalPanel />, store);
+    fireEvent.click(screen.getByRole('button', { name: /A longer table and garlands/ }));
+    expect(screen.getByTestId('festival-parts').textContent).toMatch(/decorations 30/);
+  });
+});
+
+describe('FestivalResult breakdown and rewards', () => {
+  it('is titled by the festival and lists the breakdown, Renown and joy', () => {
+    setFestivalCalendar([
+      ...FESTIVALS,
+      { id: 'carol', season: 'winter', day: 3, minFamilies: 1, requirements: [], score: { houses: 1 }, newcomers: [0, 0, 0, 0], names: { default: 'carolling' }, checked: false },
+    ]);
+    const store = new GameStore(createFullVillage());
+    store.state.festival.result = { held: true, score: 80, problems: [], parts: { feast: 0, music: 0, houses: 70, decor: 10 }, tier: 1, id: 'carol', renown: 5, joyDays: 10 };
+    renderWith(<FestivalResult />, store);
+    expect(screen.getByRole('dialog', { name: /carolling/i })).toBeTruthy();
+    expect(screen.getByTestId('festival-breakdown').textContent).toMatch(/houses 70/);
+    expect(screen.getByTestId('festival-breakdown').textContent).toMatch(/decorations 10/);
+    expect(screen.getByTestId('festival-rewards').textContent).toMatch(/Renown \+5/);
+    expect(screen.getByTestId('festival-rewards').textContent).toMatch(/10 days/);
+  });
+
+  it('says nothing was earned for a poor festival', () => {
+    const store = new GameStore(createFullVillage());
+    store.state.festival.result = { held: true, score: 10, problems: [], parts: { feast: 10, music: 0, houses: 0 }, tier: 0, id: 'harvest', renown: 0, joyDays: 0 };
+    renderWith(<FestivalResult />, store);
+    expect(screen.getByTestId('festival-rewards').textContent).toMatch(/nothing/i);
+  });
+});
+
+describe('festival ids that are no longer in the data', () => {
+  it('fall back to the harvest festival instead of crashing', () => {
+    const store = new GameStore(createFullVillage());
+    store.state.festival.next = { id: 'gone', day: store.state.day + 5 };
+    store.state.festival.result = { held: true, score: 80, problems: [], parts: { feast: 0, music: 0, houses: 80 }, tier: 1, id: 'gone' };
+    renderWith(
+      <>
+        <FestivalPanel />
+        <FestivalResult />
+      </>,
+      store,
+    );
+    expect(screen.getAllByText(/harvest festival/i).length).toBeGreaterThan(0);
   });
 });

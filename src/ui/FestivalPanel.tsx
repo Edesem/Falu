@@ -1,24 +1,34 @@
-import { festivalById, festivalChoices, festivalProblems, festivalScore, festivalWarnings } from '../sim/festival';
+import { festivalOrHarvest, festivalChoices, festivalExpectation, festivalName, festivalReadiness, festivalWarnings, upcomingFestivals } from '../sim/festival';
 import { useGame } from './useGame';
 
 export function FestivalPanel() {
   const game = useGame();
   const { state } = game;
-  const nextId = state.festival.next?.id;
-  const id = nextId ?? 'harvest';
-  const def = festivalById(id);
-  const problems = festivalProblems(state, id);
-  const score = festivalScore(state, id);
+  const def = festivalOrHarvest(state.festival.next?.id);
+  const id = def.id;
+  const nextId = state.festival.next && state.festival.next.id === id ? id : undefined;
+  const readiness = festivalReadiness(state, id);
+  const { score, tierName, next } = festivalExpectation(state, id);
+  const coming = upcomingFestivals(state, 3);
   const warnings = festivalWarnings(state);
   const choices = nextId ? festivalChoices(nextId) : [];
   const made = (nextId && state.festival.prepared?.[nextId]) || [];
-  const daysLeft = state.festival.next ? state.festival.next.day - state.day : null;
-  const title = def.names.default.charAt(0).toUpperCase() + def.names.default.slice(1);
+  const daysLeft = nextId && state.festival.next ? state.festival.next.day - state.day : null;
+  const name = festivalName(state, def);
+  const title = name.charAt(0).toUpperCase() + name.slice(1);
+  const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
   return (
     <section className="panel festival">
+      <ol className="festival-calendar" aria-label="Festival calendar">
+        {coming.map((f, i) => (
+          <li key={`${f.id}-${f.day}`} aria-current={i === coming.findIndex((c) => c.id === id) ? 'true' : undefined} className={f.id === id ? 'next' : ''}>
+            {f.name} <small className="muted">in {days(f.daysLeft)}</small>
+          </li>
+        ))}
+      </ol>
       <h2>{title}</h2>
       <p className="muted">
-        {daysLeft !== null ? `In ${daysLeft} days.` : `Held in ${def.season}.`}
+        {daysLeft !== null ? `In ${days(daysLeft)}.` : `Held in ${def.season}.`}
         {id === 'harvest' && ' 100+ brings a new family, 180+ two.'}
       </p>
       {def.requirements.includes('feast') && (
@@ -37,10 +47,13 @@ export function FestivalPanel() {
       )}
       <p>
         Expected score <b data-testid="festival-score">{score.total}</b>{' '}
-        <small className="muted">
+        <small className="muted" data-testid="festival-parts">
           (feast {Math.round(score.feast)} + music {score.music} + houses {score.houses}
           {score.decor > 0 ? ` + decorations ${score.decor}` : ''})
         </small>
+      </p>
+      <p data-testid="festival-tier">
+        A {tierName} festival{next ? ` — ${next.missing} more for ${next.name} (${next.at}+)` : ''}.
       </p>
       {choices.length > 0 && (
         <div className="festival-choices">
@@ -62,10 +75,12 @@ export function FestivalPanel() {
           )}
         </div>
       )}
-      {problems.length > 0 && (
-        <ul className="needs">
-          {problems.map((p) => (
-            <li key={p}>{p}</li>
+      {readiness.length > 0 && (
+        <ul className="needs readiness" aria-label="What it asks for">
+          {readiness.map((r) => (
+            <li key={r.label} data-met={r.met}>
+              <span aria-hidden="true">{r.met ? '✓' : '✗'}</span> {r.label}
+            </li>
           ))}
         </ul>
       )}

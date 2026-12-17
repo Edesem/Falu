@@ -2,6 +2,7 @@ import balance from './balance.json';
 import data from './goals.json';
 import { calendarOf, YEAR_DAYS, type Season } from './calendar';
 import { plotBuilt, storageCap } from './building';
+import { canHold, festivalById, festivalTiers, upcomingFestivals } from './festival';
 import { exploredFraction } from './fog';
 import { BUILDING_SPECS, type BuildingKind } from './map';
 import { createRng } from './rng';
@@ -29,6 +30,10 @@ export interface GoalTemplate {
   building?: BuildingKind;
   metric?: 'families' | 'skill' | 'plant' | 'explore';
   job?: string;
+  /** A festival goal that is offered only in the last days before the next festival, for that festival. */
+  daysBefore?: number;
+  /** May be offered again after it was completed. */
+  repeatable?: boolean;
 }
 
 export const GOAL_TEMPLATES = data.goals as GoalTemplate[];
@@ -91,6 +96,11 @@ export function goalProgress(s: GameState, g: Goal): { have: number; need: numbe
       have = t.metric === 'skill' ? bestSkill(s, t.job!) : activeFamilies(s).length - g.baseline;
       break;
     case 'festival':
+      if (g.festival) {
+        const done = s.festival.history?.find((h) => h.id === g.festival && h.held && h.day >= g.startDay);
+        have = done ? done.score : 0;
+        break;
+      }
       have = s.festival.last && s.festival.last.day >= g.startDay ? s.festival.last.score : 0;
       break;
     case 'land':
@@ -113,10 +123,10 @@ function targetOf(s: GameState, t: GoalTemplate): number {
 export function eligibleTemplates(s: GameState): GoalTemplate[] {
   const season = calendarOf(s.day).season;
   return GOAL_TEMPLATES.filter((t) => {
-    if (s.goals.active.some((g) => g.id === t.id) || s.goals.completed.includes(t.id)) return false;
+    if (s.goals.active.some((g) => g.id === t.id) || (!t.repeatable && s.goals.completed.includes(t.id))) return false;
     if (t.seasons && !t.seasons.includes(season)) return false;
     if (t.minFamilies && activeFamilies(s).length < t.minFamilies) return false;
-    if (t.kind === 'festival' && activeFamilies(s).length < balance.festival.minFamilies) return false;
+    if (t.kind === 'festival' && !t.daysBefore && activeFamilies(s).length < balance.festival.minFamilies) return false;
     switch (t.kind) {
       case 'stockpile':
         // Not already met, and within what the stores can hold.
@@ -130,9 +140,15 @@ export function eligibleTemplates(s: GameState): GoalTemplate[] {
         return freePlots(s) > 0 || s.buildings.some((b) => b.kind === 'house' && b.done && b.familyId === undefined);
       case 'land':
         return t.metric === 'explore' ? exploredFraction(s) * 100 + t.target! <= 100 : s.resources.wood >= balance.nodes.plant.cost.wood * t.target!;
-      case 'festival':
+      case 'festival': {
+        if (t.daysBefore) {
+          const next = upcomingFestivals(s, 1)[0];
+          if (!next || next.daysLeft > t.daysBefore || !canHold(s, festivalById(next.id))) return false;
+          return !s.goals.active.some((g) => g.kind === 'festival');
+        }
         // The festival needs a village green: offer the goal once one stands (or is going up).
         return s.buildings.some((b) => b.kind === 'green');
+      }
       default:
         return true;
     }
@@ -155,12 +171,14 @@ function baselineOf(s: GameState, t: GoalTemplate): number {
 }
 
 function makeGoal(s: GameState, t: GoalTemplate): Goal {
-  const target = targetOf(s, t);
-  const until = endsOn(s, t.until);
+  const soon = t.daysBefore ? upcomingFestivals(s, 1)[0] : undefined;
+  const target = soon ? festivalTiers(festivalById(soon.id)).poorBelow : targetOf(s, t);
+  const until = soon ? soon.day + 1 : endsOn(s, t.until);
   return {
     id: t.id,
     kind: t.kind,
-    text: t.text.replace('{target}', String(target)),
+    text: t.text.replace('{target}', String(target)).replace('{festival}', soon?.name ?? 'festival'),
+    ...(soon ? { festival: soon.id } : {}),
     target,
     reward: t.reward,
     startDay: s.day,
