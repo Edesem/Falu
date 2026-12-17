@@ -40,9 +40,9 @@ describe('Midsummer bonfires (Szent Iván / Sânziene)', () => {
     expect(festivalById('midsummer').requirements).toEqual(expect.arrayContaining(['green', 'firewood', 'flowers']));
   });
 
-  it('is the next festival in the spring, and the harvest festival still follows it', () => {
+  it('is the next festival after the Easters, and the harvest festival still follows it', () => {
     const s = createFullVillage();
-    s.day = 0;
+    s.day = 13; // after both Easters
     expect(festivalNext(s)).toEqual({ id: 'midsummer', day: D + festivalById('midsummer').day - 1 });
     s.day = D + 10;
     expect(festivalNext(s)?.id).toBe('harvest');

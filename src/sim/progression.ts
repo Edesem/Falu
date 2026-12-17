@@ -19,6 +19,7 @@ export const UNLOCK_NAMES: Record<Unlockable, string> = {
   quarry: 'stone quarry',
   gatherersHut: 'gatherer’s hut',
   spinningHouse: 'spinning house',
+  well: 'well',
   street: 'paths',
 };
 
@@ -192,6 +193,7 @@ const KIND_NAMES: Partial<Record<BuildingKind, string>> = {
   reedBed: 'reed bed',
   clayPit: 'clay pit',
   field: 'field',
+  well: 'well',
 };
 
 export interface TierProgress {

@@ -303,7 +303,8 @@ describe('the goal cycle', () => {
       for (const g of [...s.goals.active]) completeGoal(s, g.id);
       fillGoals(s);
       expect(new Set(ids(s)).size).toBe(s.goals.active.length);
-      for (const id of ids(s)) expect(s.goals.completed).not.toContain(id);
+      // The festival goal may be offered again for the next festival, by design.
+      for (const id of ids(s).filter((i) => i !== 'festivalSoon')) expect(s.goals.completed).not.toContain(id);
       s.day += 1;
     }
   });

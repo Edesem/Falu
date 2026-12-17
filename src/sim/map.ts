@@ -77,7 +77,8 @@ export type BuildingKind =
   | 'green'
   | 'quarry'
   | 'gatherersHut'
-  | 'spinningHouse';
+  | 'spinningHouse'
+  | 'well';
 export const BUILDING_KINDS = Object.keys(balance.buildings) as BuildingKind[];
 
 export type PlacementRule = 'plot' | 'open' | 'nearForest' | 'nearPond' | 'onClay' | 'nearStreet' | 'nearOutcrop';

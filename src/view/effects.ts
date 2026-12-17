@@ -140,7 +140,7 @@ export class Birds {
 
 export type FestivalLook = 'sheaves' | 'bonfire' | 'lanterns' | 'table' | 'eggs' | 'bunting';
 
-const LOOKS: Record<string, FestivalLook> = { harvest: 'sheaves', midsummer: 'bonfire', carolling: 'lanterns', stMartin: 'table', easter: 'eggs' };
+const LOOKS: Record<string, FestivalLook> = { harvest: 'sheaves', midsummer: 'bonfire', carolling: 'lanterns', stMartin: 'table', easter: 'eggs', orthodoxEaster: 'eggs' };
 
 /** How the green is dressed for a festival; a festival added with data only gets bunting. */
 export function festivalLookFor(id: string): FestivalLook {

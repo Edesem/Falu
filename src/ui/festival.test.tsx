@@ -122,7 +122,7 @@ describe('modal order', () => {
 describe('FestivalPanel calendar strip and readiness', () => {
   it('shows the coming festivals with days left, the next one marked', () => {
     setFestivalCalendar([
-      ...FESTIVALS.filter((d) => d.id === 'harvest'),
+      ...FESTIVALS.filter((f) => f.id === 'harvest'),
       { id: 'carol', season: 'winter', day: 3, minFamilies: 1, requirements: [], score: { houses: 1 }, newcomers: [0, 0, 0, 0], names: { default: 'carolling' }, checked: false },
     ]);
     const store = new GameStore(createFullVillage());
