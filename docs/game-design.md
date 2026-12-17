@@ -425,7 +425,7 @@ Festivals are the main gentle goal: each one asks for things, and a well-prepare
 | Winter | Christmas carolling (Hungarian *kántálás*, Romanian *colindat*) | Food for visitors, a choir, a warm spinning house |
 | Winter | Luca's chair (built bit by bit from 13 December) | A carpenter and a different wood each day |
 | Late winter | Carnival before Lent (*farsang*) | Masks, music, a big feast |
-| Spring | Easter (two dates in a mixed village: Western and Orthodox) | Decorated eggs, a well, a clean main street |
+| Spring | Easter (two dates in a mixed village: Western and Orthodox) | Decorated eggs, a well, a clean main street (built, see below) |
 | Early summer | Midsummer bonfires (Hungarian *Szent Iván*, Romanian *Sânziene*) | Firewood, flowers, an open green |
 | Summer | End of harvest | Grain fields, a harvest wreath, a dance |
 | Autumn | Grape harvest (*szüret*) | Vineyards, a press house, a parade |
@@ -465,6 +465,14 @@ The panel shows a **calendar strip** of the next three festivals with days left 
 The winter festival (`carolling`, day 10 of winter; *kántálás* for a Hungarian village, *colindat* for a Romanian one, any mixed village holds both). It asks for **food set aside**, **at least two young singers** (unmarried young people old enough for the fonó, and any musicians) and a **warm spinning house** (a finished one that was heated). Its score has four parts: singers (15 each), food, warmth (30 for a warm fonó, 10 more if the winter's fonó evenings were well attended) and houses visited (every occupied house, 5 each). Choices: cakes for the carollers (food), a fiddler to lead the singing (coins), lanterns and candles (wood). Tiers are lower than the harvest festival's (poor below 40, good 40, great 90, legendary 140) and it brings no newcomers: Renown (5 per tier) and 5/10/15 days of joy. Any village of one family can hold it (small festival: tier capped at good).
 
 In the view nobody gathers at the green: the singers meet at the fonó, then walk from house to house in the evening (`carolRoute` in `positions.ts`) with a lantern each, and walk home. The chronicle tells one line per culture among the singers (`carolStories.json`), so a mixed village records both the *kántálás* and the *colindat*. `audio/music.ts` has the carol (`composeCarol`), played when the festival is held. Names and customs are marked `checked: false` with a `source` note until a folklore reviewer confirms them.
+
+#### Easter (Fun 4, issue #444)
+
+Two festivals in spring, both **held at one family** (a small festival below two: tier capped at good, no newcomers; Easter brings none at any size, it pays Renown, days of joy and no families). **Easter** (`easter`, spring day 6) is held by a village with a Hungarian or Saxon family (the Western date). **Orthodox Easter** (`orthodoxEaster`, spring day 12, *Paștele*) is held by a village with a Romanian family. A mixed village holds both, a week apart: the busiest calendar and twice the Renown. A Roma-only village holds neither yet (their festivals wait for the culture work).
+
+Each asks for a **village green, a well, a street and food set aside** (the decorated eggs are the feast). Choices: decorated eggs (20 food), musicians (15 coins), garlands and an egg tree (25 wood). The green is dressed with eggs and the day has its own bell-like jingle (`composeFestivalJingle`, a bright climb; the Orthodox date in a mixolydian mode).
+
+**Decisions.** (1) The **well** is a new building (`well`, 20 wood and 15 stone, beside a street, free to build: no Know-how node yet, the placeholder *Well* node stays a later item). It reuses the sweep-well mesh of the house options. (2) A **clean main street** is stood in for by "a street through the village" until Fun 7 brings a beauty score; there is no litter in the game, so no debris check. (3) A homestead (fewer families than the harvest festival asks for) **with no green** lets a small festival pass without a notice, result card or pause, so a new player's first week is not interrupted by "no Easter this year"; with two families it is missed loudly as the harvest festival is. (4) Names, dates and customs are unchecked (`checked: false`, `source` in the data) until a folklore reviewer is found.
 
 ### Ambitions (all optional)
 

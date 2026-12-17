@@ -22,7 +22,7 @@ export const BUILD_CATEGORIES: BuildCategory[] = [
     label: 'Jobs',
     entries: [b('field'), b('woodcutterHut'), b('reedBed'), b('clayPit'), b('quarry'), b('gatherersHut'), b('spinningHouse')],
   },
-  { id: 'village', label: 'Village', entries: [b('storehouse'), b('green')] },
+  { id: 'village', label: 'Village', entries: [b('storehouse'), b('green'), b('well')] },
   { id: 'land', label: 'Land', entries: [{ type: 'path' }, { type: 'plant' }, { type: 'remove' }] },
 ];
 
