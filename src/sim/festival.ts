@@ -12,7 +12,7 @@ import carolStories from './carolStories.json';
 
 const F = balance.festival;
 
-export type FestivalRequirement = 'green' | 'musician' | 'feast' | 'singers' | 'warmFono';
+export type FestivalRequirement = 'green' | 'musician' | 'feast' | 'singers' | 'warmFono' | 'well' | 'street';
 
 /** One festival of the calendar, as written in `festivals.json`. Numbers left out fall back to `balance.festival`. */
 export interface FestivalDef {
@@ -44,6 +44,8 @@ export interface FestivalDef {
   names: { default: string } & Partial<Record<Culture, string>>;
   /** Names, dates and customs are unchecked by a folklore reviewer until this is true. */
   checked: boolean;
+  /** Where the names and customs come from, and what still needs a reviewer. */
+  source?: string;
 }
 
 /** One way to get ready: spend `cost` now (until the day, it can be undone) to add `points` to a part of the score. */
@@ -127,6 +129,9 @@ const REQUIREMENTS: Record<FestivalRequirement, { label: string; problem: string
   musician: { label: 'A musician', problem: 'Assign at least one musician', met: (s) => s.villagers.some((v) => v.job === 'musician') },
   singers: { label: 'Two young singers', problem: 'Find at least two young singers', met: (s) => carolSingers(s).length >= 2 },
   warmFono: { label: 'A warm spinning house', problem: 'Warm the spinning house', met: (s) => s.buildings.some((b) => b.kind === 'spinningHouse' && b.done) && fonoWarm(s) },
+  well: { label: 'A well', problem: 'Build a well', met: (s) => s.buildings.some((b) => b.kind === 'well' && b.done) },
+  // There is no litter to sweep yet: a tidy main street is a street through the village (a beauty score will replace it).
+  street: { label: 'A street through the village', problem: 'Draw a street through the village', met: (s) => s.map.paths.length > 0 },
   feast: { label: 'Food set aside for the feast', problem: 'Set food aside for the feast', met: (s) => s.festival.feast > 0 },
 };
 
@@ -346,12 +351,17 @@ function fallsToday(state: GameState, def: FestivalDef): boolean {
   return def.season === season && def.day === dayOfSeason;
 }
 
+/** A homestead (fewer families than the harvest festival asks for) with no green has not started to prepare: the festival passes without a notice, a result card or a pause. */
+function isUnstarted(state: GameState, def: FestivalDef): boolean {
+  return def.minFamilies < F.minFamilies && activeFamilies(state).length < F.minFamilies && !state.buildings.some((b) => b.kind === 'green');
+}
+
 /** Holds every festival of the calendar that falls today, then looks up the next one. */
 export function holdDueFestivals(state: GameState): void {
   for (const def of calendar) {
     if (!fallsToday(state, def)) continue;
-    if (canHold(state, def)) holdFestival(state, def.id);
-    else refundChoices(state, def.id); // the village shrank after it prepared: nothing is lost
+    if (!canHold(state, def)) refundChoices(state, def.id); // the village shrank after it prepared: nothing is lost
+    else if (!isUnstarted(state, def)) holdFestival(state, def.id);
   }
 }
 
