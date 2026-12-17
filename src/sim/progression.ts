@@ -19,6 +19,8 @@ export const UNLOCK_NAMES: Record<Unlockable, string> = {
   quarry: 'stone quarry',
   gatherersHut: 'gatherer’s hut',
   spinningHouse: 'spinning house',
+  sheepfold: 'sheepfold',
+  embroideryWorkshop: 'embroidery workshop',
   well: 'well',
   mill: 'mill',
   bakery: 'bakery',
@@ -188,6 +190,8 @@ const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 const KIND_NAMES: Partial<Record<BuildingKind, string>> = {
   green: 'village green',
   spinningHouse: 'fonó (spinning house)',
+  sheepfold: 'sheepfold',
+  embroideryWorkshop: 'embroidery workshop',
   storehouse: 'storehouse',
   woodcutterHut: 'woodcutter’s hut',
   quarry: 'stone quarry',

@@ -75,6 +75,18 @@
         "winter": 1
       }
     },
+    "shepherd": {
+      "resource": null,
+      "perDay": { "spring": 2, "summer": 2, "autumn": 1, "winter": 0 }
+    },
+    "woolSpinner": {
+      "resource": null,
+      "perDay": { "spring": 1, "summer": 1, "autumn": 1, "winter": 2 }
+    },
+    "embroiderer": {
+      "resource": null,
+      "perDay": { "spring": 1, "summer": 1, "autumn": 1, "winter": 2 }
+    },
     "musician": {
       "resource": "coins",
       "perDay": {
@@ -472,7 +484,8 @@
       ],
       "rule": "nearStreet",
       "jobs": {
-        "spinner": 4
+        "spinner": 4,
+        "woolSpinner": 2
       }
     },
     "mill": {
@@ -488,6 +501,20 @@
       "size": [1.2, 1.2],
       "rule": "nearStreet",
       "jobs": { "baker": 2 }
+    },
+    "sheepfold": {
+      "cost": { "wood": 40, "reed": 15 },
+      "buildPoints": 25,
+      "size": [1.4, 1],
+      "rule": "open",
+      "jobs": { "shepherd": 2 }
+    },
+    "embroideryWorkshop": {
+      "cost": { "wood": 30, "clay": 15, "reed": 10 },
+      "buildPoints": 25,
+      "size": [1.2, 1],
+      "rule": "nearStreet",
+      "jobs": { "embroiderer": 3 }
     },
     "well": {
       "cost": {
@@ -523,11 +550,19 @@
   "products": {
     "grain": { "name": "Grain", "spoilagePerDay": 0.0005, "shown": false },
     "flour": { "name": "Flour", "spoilagePerDay": 0.001, "shown": false },
-    "bread": { "name": "Bread", "spoilagePerDay": 0.001, "shown": true, "learnedWith": "bakery" }
+    "bread": { "name": "Bread", "spoilagePerDay": 0.001, "shown": true, "learnedWith": "bakery" },
+    "wool": { "name": "Wool", "spoilagePerDay": 0.0005, "shown": false, "learnedWith": "sheepfold" },
+    "embroidery": { "name": "Embroidery", "spoilagePerDay": 0.0005, "shown": true, "learnedWith": "embroidery" }
   },
   "workshops": {
     "miller": { "inputs": { "grain": 1 }, "outputs": { "flour": 1 } },
-    "baker": { "inputs": { "flour": 1 }, "outputs": { "bread": 2 } }
+    "baker": { "inputs": { "flour": 1 }, "outputs": { "bread": 2 } },
+    "shepherd": { "inputs": {}, "outputs": { "wool": 1 } },
+    "woolSpinner": { "inputs": { "wool": 1 }, "outputs": { "cloth": 1 } },
+    "embroiderer": { "inputs": { "cloth": 2 }, "outputs": { "embroidery": 1 } }
+  },
+  "workshopRegionBonus": {
+    "embroiderer": { "region": "Kalotaszeg", "output": 1.25 }
   },
   "hardship": {
     "warnAfterDays": 5,
@@ -560,7 +595,9 @@
     "minFamilies": 2,
     "firewood": 30,
     "breadPoints": 2,
-    "breadMax": 30
+    "breadMax": 30,
+    "embroideryPoints": 2,
+    "embroideryMax": 5
   },
   "renown": {
     "festival": 5,
@@ -606,6 +643,7 @@
         "buy": 1,
         "sell": 0.6
       },
+      "embroidery": { "buy": 30, "sell": 20 },
       "cloth": {
         "buy": 9,
         "sell": 6

@@ -73,6 +73,12 @@ export function visibleProducts(state: GameState): string[] {
     .slice(0, balance.productLimits.shown);
 }
 
+/** How much faster a region's workshops are: `balance.workshopRegionBonus.<job>.output` where the village's region name contains `region`. */
+export function regionBonus(state: GameState, job: string): number {
+  const bonus = (balance.workshopRegionBonus as Record<string, { region: string; output: number }>)[job];
+  return bonus && state.location.includes(bonus.region) ? bonus.output : 1;
+}
+
 /**
  * Plays out the day's workshops against `avail` (stocks including the day's other work; changed in place, so a
  * later workshop takes what an earlier one made). Workshops run in the order of `balance.workshops`.
@@ -84,7 +90,7 @@ export function planWorkshops(state: GameState, avail: Record<string, number>): 
   for (const [job, recipe] of Object.entries(recipes())) {
     const workers = state.villagers.filter((v) => v.job === job && canWork(v));
     const perDay = JOB_SPECS[job as WorkJob]?.perDay[season] ?? 0;
-    const wanted = workers.reduce((sum, v) => sum + perDay * workerOutputMultiplier(state, v), 0);
+    const wanted = workers.reduce((sum, v) => sum + perDay * workerOutputMultiplier(state, v), 0) * regionBonus(state, job);
     let batches = wanted;
     let reason: string | undefined = workers.length > 0 && perDay === 0 ? 'nothing to do in this season' : undefined;
     for (const [id, per] of Object.entries(recipe.inputs)) {
