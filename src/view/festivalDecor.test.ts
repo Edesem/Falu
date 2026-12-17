@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { buildFestivalDecor, festivalLookFor } from './effects';
+import { buildCarolLantern, buildFestivalDecor, festivalLookFor } from './effects';
 
 describe('festival decorations on the green', () => {
   it('each festival has its own look', () => {
@@ -16,5 +16,13 @@ describe('festival decorations on the green', () => {
       const g = buildFestivalDecor(look);
       expect(g.children.length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('carol lantern', () => {
+  it('is a small glowing lantern on a pole', () => {
+    const lantern = buildCarolLantern();
+    expect(lantern.children.length).toBeGreaterThanOrEqual(2);
+    expect(lantern.userData.carolLantern).toBe(true);
   });
 });

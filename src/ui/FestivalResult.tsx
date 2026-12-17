@@ -37,6 +37,7 @@ export function FestivalResult() {
             </p>
             <p className="muted" data-testid="festival-breakdown">
               Feast {Math.round(result.parts.feast)} · music {result.parts.music} · houses {result.parts.houses}
+              {result.parts.warmth ? ` · warmth ${result.parts.warmth}` : ''}
               {result.parts.decor ? ` · decorations ${result.parts.decor}` : ''}
             </p>
             <p data-testid="festival-rewards">
