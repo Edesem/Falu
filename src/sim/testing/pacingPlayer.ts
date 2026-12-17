@@ -146,7 +146,8 @@ function playDay(s: GameState): void {
   if (s.settlers) applyCommand(s, { type: 'answerSettlers', accept: true });
   if (s.festival.offer) applyCommand(s, { type: 'chooseNewcomers', picks: s.buildings.some((b) => b.kind === 'house' && b.done && b.familyId === undefined) ? [0] : [] });
   s.festival.result = undefined;
-  applyCommand(s, { type: 'setFeast', amount: Math.floor(s.resources.food / 3) });
+  // The scripted player feasts for the harvest festival only; a small festival's feast would leave too little for the winter.
+  applyCommand(s, { type: 'setFeast', amount: s.festival.next?.id === 'harvest' ? Math.floor(s.resources.food / 3) : 0 });
   for (const { kind } of BUILD_PLAN) tryBuild(s, kind);
   // A building site needs hands: staff the jobs only while there is none, and release a worker when nobody is free to build it.
   const site = s.buildings.some((b) => !b.done);

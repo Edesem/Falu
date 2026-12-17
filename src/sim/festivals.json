@@ -60,6 +60,69 @@
         10,
         20
       ]
+    },
+    {
+      "id": "stMartin",
+      "season": "autumn",
+      "day": 11,
+      "minFamilies": 1,
+      "requirements": [
+        "green",
+        "feast"
+      ],
+      "score": {
+        "feast": 1,
+        "houses": 2
+      },
+      "newcomers": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "names": {
+        "default": "St Martin's Day",
+        "hungarian": "Márton-nap",
+        "romanian": "Sfântul Martin",
+        "saxon": "Martinstag"
+      },
+      "checked": false,
+      "source": "Unchecked. 11 November: the new wine is tasted and a goose is roasted (Hungarian Márton-napi lúd, Saxon Martinsgans); a long shared table is a game simplification. Geese stand in as food until a goose node exists.",
+      "choices": [
+        {
+          "id": "geese",
+          "label": "Roast geese from the market: 15 coins",
+          "part": "feast",
+          "points": 40,
+          "cost": {
+            "coins": 15
+          }
+        },
+        {
+          "id": "bread",
+          "label": "Fresh bread for every household: 25 food",
+          "part": "houses",
+          "points": 25,
+          "cost": {
+            "food": 25
+          }
+        },
+        {
+          "id": "table",
+          "label": "A longer table and benches: 30 wood",
+          "part": "decor",
+          "points": 30,
+          "cost": {
+            "wood": 30
+          }
+        }
+      ],
+      "mood": [
+        0,
+        3,
+        8,
+        15
+      ]
     }
   ]
 }
