@@ -27,6 +27,7 @@ export function deserialize(json: string): GameState {
   /** The pre-tree fields of the save, read only here. */
   const legacy = state as GameState & { unlocked?: string[] };
   // Saves from before villages had names.
+  state.products ??= {};
   state.villageName ??= start.defaultVillageName;
   state.location ??= villageLocation(1);
   // Version 1 saves come from before marriages: each family's first two members are its couple.

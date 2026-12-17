@@ -1,0 +1,147 @@
+import balance from './balance.json';
+import { storageCap } from './building';
+import { createFullVillage, type GameState } from './state';
+import { dailyDelta, advanceDay } from './tick';
+import { stockOf, visibleProducts, workshopStatus } from './workshops';
+
+// Fixture chain on existing jobs: smith = "mill" (2 wood -> 1 flour), musician = "bakery" (1 flour -> 1 bread).
+const B = balance as unknown as {
+  products: Record<string, unknown>;
+  workshops: Record<string, unknown>;
+  jobs: Record<string, { resource: string | null; perDay: Record<string, number> }>;
+};
+const saved = { jobs: structuredClone(B.jobs) };
+
+beforeEach(() => {
+  B.products.flour = { name: 'Flour', spoilagePerDay: 0.001, shown: false };
+  B.products.bread = { name: 'Bread', spoilagePerDay: 0.01, shown: true, learnedWith: 'kitchenGarden' };
+  B.workshops.smith = { inputs: { wood: 2 }, outputs: { flour: 1 } };
+  B.workshops.musician = { inputs: { flour: 1 }, outputs: { bread: 1 } };
+  for (const j of ['smith', 'musician']) B.jobs[j] = { resource: null, perDay: { spring: 3, summer: 3, autumn: 3, winter: 3 } };
+});
+afterEach(() => {
+  delete B.products.flour;
+  delete B.products.bread;
+  delete B.workshops.smith;
+  delete B.workshops.musician;
+  Object.assign(B.jobs, saved.jobs);
+});
+
+function village(jobs: string[]): GameState {
+  const s = createFullVillage();
+  for (const v of s.villagers) v.job = 'idle';
+  const adults = s.villagers.filter((v) => v.age >= balance.work.minWorkingAge);
+  jobs.forEach((j, i) => {
+    adults[i].job = j as never;
+    adults[i].skills = {};
+  });
+  s.products ??= {};
+  return s;
+}
+
+describe('workshops', () => {
+  it('a workshop turns inputs into outputs, and a second one takes the first one\'s output the same day', () => {
+    const s = village(['smith', 'musician']);
+    s.resources.wood = 100;
+    advanceDay(s);
+    expect(s.resources.wood).toBeLessThan(100); // 6 wood milled (more may burn as heat)
+    expect(stockOf(s, 'flour')).toBeCloseTo(0, 2); // 3 flour made, all baked
+    expect(stockOf(s, 'bread')).toBeCloseTo(3 * (1 - 0.01), 2);
+  });
+
+  it('forecast matches the day for a chain', () => {
+    const s = village(['smith', 'musician']);
+    s.resources.wood = 100;
+    s.resources.food = 100;
+    const before = { ...s.resources };
+    const delta = dailyDelta(s);
+    const copy = structuredClone(s);
+    advanceDay(copy);
+    expect(delta.wood).toBeLessThan(0);
+    expect(delta.bread).toBeGreaterThan(0);
+    expect(copy.products.bread).toBeCloseTo((s.products.bread ?? 0) + delta.bread, 5);
+    expect(before.wood).toBe(100);
+  });
+
+  it('with no input the workers idle and say why', () => {
+    const s = village(['smith']);
+    s.resources.wood = 0;
+    const st = workshopStatus(s, 'smith');
+    expect(st.workers).toBe(1);
+    expect(st.batches).toBe(0);
+    expect(st.reason).toMatch(/wood/i);
+    advanceDay(s);
+    expect(stockOf(s, 'flour')).toBe(0);
+  });
+
+  it('is limited by the scarcest input', () => {
+    const s = village(['smith']);
+    s.resources.wood = 2; // one batch
+    const st = workshopStatus(s, 'smith');
+    expect(st.batches).toBeCloseTo(1);
+  });
+
+  it('products spoil at their own rate and respect the storage cap', () => {
+    const s = village([]);
+    s.products.bread = 100;
+    advanceDay(s);
+    expect(s.products.bread).toBeCloseTo(99);
+    s.products.bread = storageCap(s) + 500;
+    advanceDay(s);
+    expect(s.products.bread).toBeLessThanOrEqual(storageCap(s));
+  });
+
+  it('a product shows in the stock bar only once its node is learned, and at most `shown` at once', () => {
+    const s = village([]);
+    expect(visibleProducts(s)).toEqual([]);
+    s.progression.taken.push('kitchenGarden');
+    expect(visibleProducts(s)).toEqual(['bread']);
+    for (const id of ['a', 'b', 'c', 'd']) B.products[id] = { name: id, spoilagePerDay: 0, learnedWith: 'kitchenGarden' };
+    expect(visibleProducts(s)).toHaveLength(balance.productLimits.shown);
+    for (const id of ['a', 'b', 'c', 'd']) delete B.products[id];
+  });
+
+  it('a workshop that cannot store its output does not burn its inputs', () => {
+    const s = village(['smith']);
+    s.resources.wood = 50;
+    s.products.flour = storageCap(s);
+    const st = workshopStatus(s, 'smith');
+    expect(st.batches).toBe(0);
+    expect(st.reason).toMatch(/full/i);
+  });
+});
+
+describe('product data', () => {
+  it('the real balance stays within the product limits', () => {
+    expect(Object.keys(balance.products).length).toBeLessThanOrEqual(balance.productLimits.total);
+  });
+});
+
+describe('market', () => {
+  it('a product with a price can be sold at market day, and an unpriced one cannot', async () => {
+    const { openMarket, trade } = await import('./market');
+    (balance.market.prices as Record<string, unknown>).bread = { buy: 4, sell: 3 };
+    try {
+      const s = village([]);
+      s.products.bread = 10;
+      openMarket(s);
+      const coins = s.resources.coins;
+      expect(trade(s, 0, 'bread', -5)).toBeNull();
+      expect(s.products.bread).toBe(5);
+      expect(s.resources.coins).toBeGreaterThan(coins);
+      expect(trade(s, 0, 'flour', -1)).toMatch(/cannot be traded/);
+    } finally {
+      delete (balance.market.prices as Record<string, unknown>).bread;
+    }
+  });
+});
+
+describe('saves', () => {
+  it('a save from before products loads with no product stocks', async () => {
+    const { serialize, deserialize } = await import('./save');
+    const s = createFullVillage();
+    const data = JSON.parse(serialize(s));
+    delete data.state.products;
+    expect(deserialize(JSON.stringify(data)).products).toEqual({});
+  });
+});

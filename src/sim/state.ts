@@ -205,6 +205,8 @@ export interface GameState {
   /** How far through today (0..1) the villagers' work has been played out. Live gathering runs up to here; a new day starts it at 0. */
   dayClock: number;
   resources: Resources;
+  /** Stocks of the products made by workshops (see `workshops.ts`); only ids in `balance.products`. */
+  products: Record<string, number>;
   families: Family[];
   villagers: Villager[];
   map: GameMap;
@@ -360,6 +362,7 @@ function generateInitialState(seed: number, villageName: string, kind: 'bare' | 
     day: 0,
     dayClock: 0,
     resources: { ...setup.resources },
+    products: {},
     families: [],
     villagers: [],
     map: map0,
