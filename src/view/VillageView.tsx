@@ -13,7 +13,7 @@ import { PathStroke } from './pathInput';
 import { committedPoints, previewStroke, strokeReleaseAction, type StrokePreview } from './pathPreview';
 import { ribbonGeometry } from './pathRibbon';
 import { useGame } from '../ui/useGame';
-import type { GameState } from '../sim/state';
+import { activeFamilies, type GameState } from '../sim/state';
 import { fonoGlow } from './fonoLight';
 import { festivalHeldToday, festivalIdToday } from '../sim/festival';
 import { WORK_DAY } from '../sim/orders';
@@ -1134,7 +1134,8 @@ export function VillageView() {
       const t = performance.now() / 1000;
       const decorFor = festivalIdToday(s);
       const decorGreen = decorFor ? s.buildings.find((b) => b.kind === 'green' && b.done) : undefined;
-      const decorKey = decorFor && decorGreen ? `${decorFor}:${decorGreen.id}` : '';
+      const households = activeFamilies(s).length;
+      const decorKey = decorFor && decorGreen ? `${decorFor}:${decorGreen.id}:${households}` : '';
       if (decorKey !== festivalDecorKey) {
         if (festivalDecor) {
           scene.remove(festivalDecor);
@@ -1142,7 +1143,7 @@ export function VillageView() {
         }
         festivalDecorKey = decorKey;
         if (decorFor && decorGreen) {
-          festivalDecor = buildFestivalDecor(festivalLookFor(decorFor));
+          festivalDecor = buildFestivalDecor(festivalLookFor(decorFor), { households });
           festivalDecor.position.set(decorGreen.x, terrainHeight(s.map, decorGreen.x, decorGreen.y), decorGreen.y);
           scene.add(festivalDecor);
         }

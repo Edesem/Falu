@@ -176,7 +176,7 @@ export function animateFestivalDecor(group: THREE.Group, time: number, dayFracti
 }
 
 /** The decorations for a festival, centred on the origin (put the group on the green). Procedural, from a few shared parts. */
-export function buildFestivalDecor(look: FestivalLook): THREE.Group {
+export function buildFestivalDecor(look: FestivalLook, opts: { households?: number } = {}): THREE.Group {
   const g = new THREE.Group();
   const add = (geo: THREE.BufferGeometry, color: string, x: number, y: number, z: number, emissive = false): THREE.Mesh => {
     const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color, roughness: 0.8, ...(emissive ? { emissive: color, emissiveIntensity: 1.2 } : {}) }));
@@ -215,10 +215,21 @@ export function buildFestivalDecor(look: FestivalLook): THREE.Group {
         add(new THREE.SphereGeometry(0.06, 6, 5), '#ffd27a', x, 0.62, z, true);
       });
       break;
-    case 'table':
-      add(new THREE.BoxGeometry(2.2, 0.06, 0.45), '#8a6a45', 0, 0.42, 0);
-      for (const x of [-0.9, 0.9]) for (const z of [-0.15, 0.15]) add(new THREE.BoxGeometry(0.05, 0.4, 0.05), '#6b4428', x, 0.2, z);
+    case 'table': {
+      // One metre-ish of table per household, from a small table to a long one the whole village sits at.
+      const len = Math.min(8, 1.4 + 0.7 * Math.max(1, opts.households ?? 3));
+      add(new THREE.BoxGeometry(len, 0.06, 0.5), '#8a6a45', 0, 0.42, 0).name = 'top';
+      for (const x of [-len / 2 + 0.1, 0, len / 2 - 0.1]) for (const z of [-0.18, 0.18]) add(new THREE.BoxGeometry(0.05, 0.4, 0.05), '#6b4428', x, 0.2, z);
+      for (const z of [-0.5, 0.5]) add(new THREE.BoxGeometry(len, 0.05, 0.18), '#7a5a38', 0, 0.26, z).name = 'bench';
+      const plates = Math.max(2, Math.floor(len / 0.5));
+      for (let i = 0; i < plates; i++) add(new THREE.CylinderGeometry(0.07, 0.07, 0.015, 8), '#e8e2d0', -len / 2 + (i + 0.5) * (len / plates), 0.46, i % 2 ? 0.14 : -0.14);
+      for (const x of [-len / 6, len / 6]) {
+        // A roast goose: a brown body and a small head.
+        add(new THREE.SphereGeometry(0.11, 8, 6), '#a8662c', x, 0.52, 0).name = 'goose';
+        add(new THREE.SphereGeometry(0.045, 6, 5), '#a8662c', x + 0.12, 0.58, 0);
+      }
       break;
+    }
     case 'eggs':
       ring(7, 1.6, (x, z, i) => add(new THREE.SphereGeometry(0.07, 6, 5), ['#c0392b', '#2e86c1', '#f1c40f'][i % 3], x, 0.07, z));
       break;

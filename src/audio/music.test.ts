@@ -122,3 +122,26 @@ describe('festival jingles', () => {
     expect(composeFestivalJingle('harvest')).toBeUndefined();
   });
 });
+
+describe("St Martin's Day music", () => {
+  it('has its own livelier dance in a major mode', () => {
+    const m = FESTIVAL_MUSIC.stMartin;
+    expect(m.tempo).toBeGreaterThan(SEASON_MUSIC.autumn.tempo);
+    expect(m.mode).not.toBe(SEASON_MUSIC.autumn.mode);
+  });
+
+  it('keeps its tune in its own mode, fills its bars and comes home', () => {
+    const { root, mode } = FESTIVAL_MUSIC.stMartin;
+    const tune = composeTune('autumn', 4, 'stMartin');
+    expect(tune.festival).toBe('stMartin');
+    expect(tune.tempo).toBe(FESTIVAL_MUSIC.stMartin.tempo);
+    let beat = 0;
+    for (const n of tune.melody) {
+      expect(MODES[mode]).toContain(pitchClass(n.midi, root));
+      expect(n.beat).toBeCloseTo(beat);
+      beat += n.beats;
+    }
+    expect(beat).toBe(tune.bars * tune.beatsPerBar);
+    expect(pitchClass(tune.melody[tune.melody.length - 1].midi, root)).toBe(0);
+  });
+});

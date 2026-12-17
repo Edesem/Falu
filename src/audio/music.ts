@@ -31,6 +31,8 @@ export const SEASON_MUSIC: Record<Season, SeasonMusic> = {
 
 /** Dance tunes for the day of a festival, played in place of the season's tune; a festival without one keeps the season's. */
 export const FESTIVAL_MUSIC: Record<string, SeasonMusic> = {
+  /** A lively major-mode round dance for the long table. */
+  stMartin: { root: 67, mode: 'ionian', tempo: 116, beatsPerBar: 4, rhythms: [[1, 1, 1, 1], [1.5, 0.5, 1, 1], [0.5, 0.5, 1, 2], [1, 0.5, 0.5, 2]] },
   /** A fast, bright csárdás-like dance round the bonfire. */
   midsummer: { root: 67, mode: 'ionian', tempo: 152, beatsPerBar: 2, rhythms: [[0.5, 0.5, 0.5, 0.5], [0.75, 0.25, 0.5, 0.5], [1, 0.5, 0.5], [0.5, 0.5, 1]] },
 };
