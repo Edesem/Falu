@@ -78,20 +78,11 @@ describe('day and night', () => {
     }
   });
 
-  it('turns the sky with the game clock, faster at fast speed', () => {
+  it('turns the sky with the game clock', () => {
     const normal = new GameStore();
-    const fast = new GameStore();
     normal.setSpeed('normal');
-    fast.setSpeed('fast');
-    const ms = (balance.secondsPerDay * 1000) / 8;
-    normal.elapse(ms);
-    fast.elapse(ms);
-    const hour = (g: GameStore) => timeOfDay(g.state.day, g.dayFraction) * 24;
-    const nf = normal.dayFraction;
-    expect(hour(normal)).toBeCloseTo(clockHour(nf, 'spring'));
-    expect(fast.dayFraction).toBeCloseTo(nf * 3);
-    expect(hour(fast)).toBeCloseTo(clockHour(nf * 3, 'spring'));
-    expect(hour(fast)).toBeGreaterThan(hour(normal));
+    normal.elapse((balance.secondsPerDay * 1000) / 8);
+    expect(timeOfDay(normal.state.day, normal.dayFraction) * 24).toBeCloseTo(clockHour(normal.dayFraction, 'spring'));
   });
 
   it('keeps the same day length in every season: sunrise and sunset do not move', () => {

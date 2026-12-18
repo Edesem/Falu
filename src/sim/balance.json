@@ -4,12 +4,6 @@
   "nightSeconds": 20,
   "nightStartsAt": 0.85,
   "nightStartsAtFono": 0.96,
-  "speedFactors": {
-    "paused": 0,
-    "normal": 1,
-    "fast": 3,
-    "fastest": 10
-  },
   "food": {
     "perAdult": 1,
     "perElder": 1,

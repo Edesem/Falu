@@ -93,18 +93,11 @@ describe('GameStore clock', () => {
     expect(g.dispatch({ type: 'cancelOrder', villagerId: who.id, dayFraction: g.dayFraction })).toBeNull();
   });
 
-  it('runs 3× faster on fast', () => {
+  it('has one pace: a day takes one day of real time', () => {
     const g = new GameStore(createFullVillage());
-    g.setSpeed('fast');
+    g.setSpeed('normal');
     g.elapse(DAY_MS);
-    expect(g.state.day).toBe(3);
-  });
-
-  it('runs 10× faster on fastest, for waiting', () => {
-    const g = new GameStore(createFullVillage());
-    g.setSpeed('fastest');
-    g.elapse(DAY_MS / 2); // half a day of real time, short of market day
-    expect(g.state.day).toBe(5);
+    expect(g.state.day).toBe(1);
   });
 
   it('does not advance while paused', () => {
@@ -149,9 +142,9 @@ describe('GameStore dispatch', () => {
 describe('GameStore season pause', () => {
   it('auto-pauses when a new season starts and does not run past it', () => {
     const g = new GameStore(createFullVillage());
-    g.setSpeed('fast');
+    g.setSpeed('normal');
     g.elapse(DAY_MS * 20); // stops at market day first
-    g.setSpeed('fast');
+    g.setSpeed('normal');
     g.elapse(DAY_MS * 20); // would be a season and more
     expect(g.state.day).toBe(balance.daysPerSeason);
     expect(g.speed).toBe('paused');
@@ -162,8 +155,8 @@ describe('GameStore season pause', () => {
 describe('GameStore market pause', () => {
   it('auto-pauses when market day opens', () => {
     const g = new GameStore(createFullVillage());
-    g.setSpeed('fast');
-    g.elapse(DAY_MS * 6); // 18 days at fast, past market day
+    g.setSpeed('normal');
+    g.elapse(DAY_MS * 18); // past market day
     expect(g.state.day).toBe(balance.market.dayOfSeason - 1);
     expect(g.speed).toBe('paused');
     expect(g.state.market?.open).toBe(true);
@@ -173,7 +166,7 @@ describe('GameStore market pause', () => {
 describe('GameStore new game and load', () => {
   it('starts a new named game, paused', () => {
     const g = new GameStore(createFullVillage());
-    g.setSpeed('fast');
+    g.setSpeed('normal');
     g.elapse(120_000);
     g.newGame('Kisfalu', 7);
     expect(g.state.day).toBe(0);

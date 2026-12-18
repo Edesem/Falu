@@ -16,8 +16,6 @@ import { useGame } from './useGame';
 const SPEEDS: { speed: Speed; label: string; icon: string }[] = [
   { speed: 'paused', label: 'Pause', icon: '⏸' },
   { speed: 'normal', label: 'Normal', icon: '▶' },
-  { speed: 'fast', label: 'Fast', icon: '⏩' },
-  { speed: 'fastest', label: 'Fastest', icon: '⏭' },
 ];
 
 const PERIOD_ICON = { Morning: '🌅', Afternoon: '☀️', Evening: '🌇', Night: '🌙' } as const;

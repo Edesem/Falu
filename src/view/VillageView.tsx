@@ -1150,7 +1150,7 @@ export function VillageView() {
       }
       if (festivalDecor) animateFestivalDecor(festivalDecor, t, frac);
       const frameDt = Math.min(0.5, t - lastFrame);
-      const speedFactor = balance.speedFactors[store.speed];
+      const speedFactor = store.speed === 'paused' ? 0 : 1;
       walkers.prune(villagerMeshes);
       s.villagers.forEach((v, i) => {
         const g = villagerMeshes.get(v.id);

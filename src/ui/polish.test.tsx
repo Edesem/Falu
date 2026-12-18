@@ -33,20 +33,16 @@ function KeyProbe() {
 }
 
 describe('keyboard speed controls', () => {
-  it('space toggles pause, Z/X/C set normal, fast and fastest', () => {
+  it('space toggles pause, and Z/X/C do nothing', () => {
     const store = renderWith(<KeyProbe />);
     fireEvent.keyDown(window, { key: ' ' });
     expect(store.speed).toBe('normal');
     fireEvent.keyDown(window, { key: ' ' });
     expect(store.speed).toBe('paused');
-    fireEvent.keyDown(window, { key: 'x' });
-    expect(store.speed).toBe('fast');
-    fireEvent.keyDown(window, { key: 'z' });
-    expect(store.speed).toBe('normal');
-    fireEvent.keyDown(window, { key: 'C' });
-    expect(store.speed).toBe('fastest');
-    fireEvent.keyDown(window, { key: '3' });
-    expect(store.speed).toBe('fastest');
+    for (const key of ['x', 'z', 'C', '3']) {
+      fireEvent.keyDown(window, { key });
+      expect(store.speed).toBe('paused');
+    }
   });
 
   it('holding space toggles once, and shortcuts with Ctrl, Alt or Cmd are left alone', () => {
