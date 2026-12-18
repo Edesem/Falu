@@ -47,7 +47,7 @@ describe('SeasonSummary', () => {
 
   it('continues at the speed the game had before the season ended', () => {
     const store = new GameStore(createFullVillage());
-    store.setSpeed('fast');
+    store.setSpeed('normal');
     for (let i = 0; i < 1000 && !store.state.summary; i++) {
       store.elapse(60_000);
       if (store.speed === 'paused' && store.state.market?.open) {
@@ -58,7 +58,7 @@ describe('SeasonSummary', () => {
     expect(store.speed).toBe('paused');
     renderWith(<SeasonSummary />, store);
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    expect(store.speed).toBe('fast');
+    expect(store.speed).toBe('normal');
   });
 });
 

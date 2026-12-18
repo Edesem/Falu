@@ -151,7 +151,6 @@ describe('the store pauses on a festival day', () => {
     store.elapse(1e9);
     expect(store.state.day).toBe(D + 4);
     expect(store.speed).toBe('paused');
-    expect(store.resumeSpeed).toBe('normal');
   });
 });
 

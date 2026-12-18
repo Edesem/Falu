@@ -40,12 +40,14 @@ describe('TopBar', () => {
     expect(screen.getByTestId('res-food').textContent).toMatch(/\/day/);
   });
 
-  it('speed buttons change the store speed', () => {
+  it('has only pause and normal speed buttons', () => {
     const store = renderWith(<TopBar />);
-    fireEvent.click(screen.getByRole('button', { name: 'Fast' }));
-    expect(store.speed).toBe('fast');
-    fireEvent.click(screen.getByRole('button', { name: 'Fastest' }));
-    expect(store.speed).toBe('fastest');
+    expect(screen.queryByRole('button', { name: 'Fast' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Fastest' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Normal' }));
+    expect(store.speed).toBe('normal');
+    fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
+    expect(store.speed).toBe('paused');
   });
 });
 

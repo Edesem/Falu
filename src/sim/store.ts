@@ -17,8 +17,8 @@ export interface KeyValueStorage {
 
 const SAVE_KEY = 'falu-save';
 
-export type Speed = 'paused' | 'normal' | 'fast' | 'fastest';
-const SPEED_FACTOR: Record<Speed, number> = balance.speedFactors;
+/** The game has one pace: it plays at normal speed or it is paused. */
+export type Speed = 'paused' | 'normal';
 const MS_PER_DAY = balance.secondsPerDay * 1000;
 const NIGHT_MS = balance.nightSeconds * 1000;
 const DAYTIME_MS = MS_PER_DAY - NIGHT_MS;
@@ -54,8 +54,6 @@ export function shouldAutosave(state: GameState, lastSavedDay: number): boolean 
 export class GameStore {
   state: GameState;
   speed: Speed = 'paused';
-  /** The speed to go back to after the game pauses itself for a summary. */
-  resumeSpeed: Speed = 'normal';
   version = 0;
   /** Changes whenever a different game is started or loaded. */
   gameId = 0;
@@ -92,7 +90,6 @@ export class GameStore {
     this.state = createInitialState(seed, villageName, 'bare', options);
     this.gameId++;
     this.speed = 'paused';
-    this.resumeSpeed = 'normal';
     this.carryMs = 0;
     this.nightStart = nightStartFor(this.state);
     this.sightTo = 0;
@@ -110,7 +107,6 @@ export class GameStore {
     this.state = deserialize(json);
     this.gameId++;
     this.speed = 'paused';
-    this.resumeSpeed = 'normal';
     this.carryMs = 0;
     this.nightStart = nightStartFor(this.state);
     this.sightTo = 0;
@@ -118,9 +114,9 @@ export class GameStore {
     return true;
   }
 
-  /** Carries on at the speed the game had before it paused itself. */
+  /** Carries on playing after the game paused itself for a summary, market or festival. */
   resume(): void {
-    this.setSpeed(this.resumeSpeed);
+    this.setSpeed('normal');
   }
 
   setSpeed(speed: Speed): void {
@@ -162,7 +158,6 @@ export class GameStore {
     this.nightStart = nightStartFor(this.state);
     this.carryMs = 0;
     if (this.speed !== 'paused' && (this.state.market?.day === this.state.day || this.festivalToday())) {
-      this.resumeSpeed = this.speed;
       this.speed = 'paused';
     }
     this.changed();
@@ -220,7 +215,7 @@ export class GameStore {
 
   /** Feed real elapsed milliseconds; advances whole days as they accumulate. */
   elapse(ms: number): void {
-    this.carryMs += ms * SPEED_FACTOR[this.speed];
+    this.carryMs += this.speed === 'paused' ? 0 : ms;
     let advanced = false;
     while (this.carryMs >= MS_PER_DAY && this.speed !== 'paused') {
       this.carryMs -= MS_PER_DAY;
@@ -229,7 +224,6 @@ export class GameStore {
       this.nightStart = nightStartFor(this.state);
       advanced = true;
       if (this.state.summary || this.state.market?.day === this.state.day || this.festivalToday()) {
-        this.resumeSpeed = this.speed;
         this.speed = 'paused';
         this.carryMs = 0;
       }

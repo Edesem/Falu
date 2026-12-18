@@ -10,11 +10,10 @@ const DAYS = balance.daysPerSeason;
 describe('dev tools on the store', () => {
   it('skipDays pauses on a market day, like the clock does', () => {
     const g = new GameStore(createFullVillage());
-    g.setSpeed('fast');
+    g.setSpeed('normal');
     for (let i = 0; i < 80 && g.state.market?.day !== g.state.day; i++) g.skipDays(1);
     expect(g.state.market?.day).toBe(g.state.day);
     expect(g.speed).toBe('paused');
-    expect(g.resumeSpeed).toBe('fast');
   });
 
   it('setDayFraction does not make the next frame reveal fog along the skipped stretch', () => {

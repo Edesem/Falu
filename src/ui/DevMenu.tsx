@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { calendarOf, capitalise, SEASONS } from '../sim/calendar';
 import balance from '../sim/balance.json';
 import { exploredFraction } from '../sim/fog';
-import type { Speed } from '../sim/store';
 import { clockHour, fractionAt } from '../view/daylight';
 import { isGameKey } from './useKeyboardControls';
 import { useGame } from './useGame';
@@ -21,7 +20,6 @@ const TIMES: { label: string; hour: number }[] = [
   { label: 'Evening', hour: 21 },
   { label: 'Night', hour: 23 },
 ];
-const SPEEDS: Speed[] = ['paused', 'normal', 'fast', 'fastest'];
 
 function formatHour(h: number): string {
   const hh = Math.floor(h) % 24;
@@ -85,13 +83,6 @@ export function DevMenu({ available = devMenuAvailable(import.meta.env.DEV, wind
         <button onClick={() => game.skipDays(7)}>+7 days</button>
         <button onClick={() => game.skipDays(balance.daysPerSeason)}>+1 season</button>
         <button onClick={() => game.skipDays(balance.daysPerSeason * SEASONS.length)}>+1 year</button>
-      </div>
-
-      <h4>Speed</h4>
-      <div className="dev-row">
-        {SPEEDS.map((s) => (
-          <button key={s} aria-pressed={game.speed === s} onClick={() => game.setSpeed(s)}>{capitalise(s)}</button>
-        ))}
       </div>
 
       <h4>Cheats</h4>

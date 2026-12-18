@@ -5,7 +5,7 @@ import { leaveGame } from './leaveGame';
 describe('leaveGame', () => {
   it('pauses and saves the current village, even on day 0', () => {
     const store = new GameStore();
-    store.setSpeed('fast');
+    store.setSpeed('normal');
     const items = new Map<string, string>();
     leaveGame(store, { getItem: (k) => items.get(k) ?? null, setItem: (k, v) => void items.set(k, v) });
     expect(store.speed).toBe('paused');
@@ -14,7 +14,7 @@ describe('leaveGame', () => {
 
   it('still pauses when storage is unavailable', () => {
     const store = new GameStore();
-    store.setSpeed('fast');
+    store.setSpeed('normal');
     const broken = { getItem: () => null, setItem: () => { throw new Error('full'); } };
     expect(() => leaveGame(store, broken)).not.toThrow();
     expect(store.speed).toBe('paused');
