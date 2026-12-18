@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyCommand } from './commands';
 import { advanceDay } from './tick';
-import { EVENTS, eventById, eligibleEvents, type EventDef } from './events';
+import { EVENTS, eligibleEvents, type EventDef } from './events';
 import { createInitialState, type GameState } from './state';
 import { GameStore } from './store';
 import { upgradeLevel } from './purchases';
@@ -95,7 +95,8 @@ describe('the first twelve events (#458)', () => {
       lost = sheepBefore - t.nodes.filter((n) => n.kind === 'sheep').length;
     }
     expect(lost).toBeGreaterThan(0); // some risks come true
-    expect(lost).toBeLessThan(40); // and some do not
+    expect(lost).toBeLessThan(sheepBefore + 1);
+    expect(lost).toBeLessThan(40); // fewer than one sheep per roll: some rolls pass
   });
 
   it('spring-flood: carrying stores lends workers; leaving them loses reed, never below zero', () => {
@@ -124,6 +125,43 @@ describe('the first twelve events (#458)', () => {
     expect(answer(s, 0)).toBeNull();
     expect(festivalScore(s, next.id).music).toBeGreaterThan(before);
     expect(s.resources.coins).toBeLessThan(100);
+  });
+
+  it('roma-band: the bonus lapses once that festival day has passed', () => {
+    const s = fresh();
+    s.resources.coins = 100;
+    advanceDay(s);
+    const next = s.festival.next!;
+    open(s, 'roma-band');
+    answer(s, 0);
+    s.day = next.day + 1;
+    expect(festivalScore(s, next.id).music).toBe(festivalScore(fresh(), next.id).music);
+  });
+
+  it('roma-band and pedlar-seed only come when they can pay off', () => {
+    const s = fresh();
+    s.day = D * 4; // spring of year two
+    s.progression.tier = 1;
+    s.resources.coins = 100;
+    s.festival.next = undefined;
+    expect(eligibleEvents(s).some((e) => e.id === 'roma-band')).toBe(false);
+    s.festival.next = { id: 'harvest', day: s.day + 10 };
+    expect(eligibleEvents(s).some((e) => e.id === 'roma-band')).toBe(true);
+    expect(eligibleEvents(s).some((e) => e.id === 'pedlar-seed')).toBe(true);
+    s.purchases = { seed: balance.purchases.seed.max, tools: 0 };
+    expect(eligibleEvents(s).some((e) => e.id === 'pedlar-seed')).toBe(false);
+  });
+
+  it('child and elder events need a child (and an elder)', () => {
+    const s = fresh();
+    s.day = D * 3;
+    s.progression.tier = 1;
+    s.villagers = s.villagers.filter((v) => v.age >= balance.comingOfAgeYears && v.age < balance.elderFromYears);
+    expect(eligibleEvents(s).some((e) => e.id === 'sick-child' || e.id === 'lost-goose')).toBe(false);
+    const v = s.villagers[0];
+    s.villagers.push({ ...v, id: 9001, age: 5 }, { ...v, id: 9002, age: balance.elderFromYears + 1 });
+    expect(eligibleEvents(s).some((e) => e.id === 'sick-child')).toBe(true);
+    expect(eligibleEvents(s).some((e) => e.id === 'lost-goose')).toBe(true);
   });
 
   it('roma-band: refused without the coins', () => {
@@ -195,10 +233,9 @@ describe('the first twelve events (#458)', () => {
       s.resources.coins = Math.min(s.resources.coins + 2, 300);
       s.resources.food = Math.max(s.resources.food, 50);
     }
-    expect(answered).toBeGreaterThanOrEqual(20); // about one per season, minus quiet ones
+    expect(answered).toBeGreaterThanOrEqual(10); // up to one per season: a bare village has few events whose conditions hold
     expect(answered).toBeLessThanOrEqual(40);
     expect(seen.size).toBeGreaterThanOrEqual(4);
     expect(upgradeLevel(s, 'seed')).toBeLessThanOrEqual(3);
   });
 });
-void eventById;

@@ -23,7 +23,7 @@ export type EventEffect =
   | { kind: 'newcomer' }
   /** A level of better seed (or tools), as the market sells; ignored once at the top level. */
   | { kind: 'upgrade'; id: 'seed' | 'tools' }
-  /** Each sheep in the village is lost with this chance, one at most (a gentle risk, never a death). */
+  /** With this chance one sheep is lost (a gentle risk; never a person). */
   | { kind: 'riskSheep'; chance: number }
   /** Music points for the next festival's score. */
   | { kind: 'festivalMusic'; points: number }
@@ -49,6 +49,12 @@ export interface EventDef {
     /** Finished buildings the village must have. */
     buildings?: BuildingKind[];
     minResources?: Partial<Record<Resource, number>>;
+    /** The next festival of the calendar has not come yet. */
+    festivalAhead?: boolean;
+    /** This purchased upgrade is not yet at its top level. */
+    upgradeOpen?: 'seed' | 'tools';
+    /** The village has people of these age groups. */
+    people?: ('child' | 'elder')[];
     /** At least one of these cultures lives in the village. */
     cultures?: Culture[];
   };
@@ -82,6 +88,9 @@ function conditionsMet(state: GameState, def: EventDef): boolean {
   if (c.minTier !== undefined && state.progression.tier < c.minTier) return false;
   if (c.buildings?.some((k) => !state.buildings.some((b) => b.kind === k && b.done))) return false;
   if (c.minResources && Object.entries(c.minResources).some(([r, n]) => state.resources[r as Resource] < (n ?? 0))) return false;
+  if (c.festivalAhead && !(state.festival.next && state.festival.next.day >= state.day)) return false;
+  if (c.upgradeOpen && upgradeLevel(state, c.upgradeOpen) >= balance.purchases[c.upgradeOpen].max) return false;
+  if (c.people?.some((g) => !state.villagers.some((v) => ageGroupOf(v) === g))) return false;
   if (c.cultures && !state.families.some((f) => f.leftOnDay === undefined && c.cultures!.includes(f.culture))) return false;
   return true;
 }
@@ -212,8 +221,9 @@ function applyEffect(state: GameState, e: EventEffect): void {
     case 'festivalMusic': {
       const next = state.festival.next;
       if (next) {
-        const bonus = (state.festival.musicBonus ??= {});
-        bonus[next.id] = (bonus[next.id] ?? 0) + e.points;
+        const old = state.festival.musicBonus;
+        const same = old && old.id === next.id && old.day === next.day;
+        state.festival.musicBonus = { id: next.id, day: next.day, points: (same ? old.points : 0) + e.points };
       }
       return;
     }

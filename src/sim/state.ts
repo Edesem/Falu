@@ -89,8 +89,8 @@ export interface FestivalState {
   prepared?: Record<string, string[]>;
   /** Families feel the last festival's joy until this day. */
   joyUntilDay?: number;
-  /** Extra music points for a coming festival (a hired band), by festival id. */
-  musicBonus?: Record<string, number>;
+  /** Extra music points for one coming festival (a hired band); lapses after its day. */
+  musicBonus?: { id: string; day: number; points: number };
 }
 
 export interface LogEntry {
