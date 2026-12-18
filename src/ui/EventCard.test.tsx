@@ -3,19 +3,19 @@ import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { createInitialState } from '../sim/state';
 import balance from '../sim/balance.json';
 import { GameStore } from '../sim/store';
-import { EVENTS } from '../sim/events';
+import { eventById } from '../sim/events';
 import { GameProvider } from './useGame';
 import { EventCard } from './EventCard';
 
 afterEach(cleanup);
 
-const def = EVENTS[0];
+const def = eventById('wedding-feast')!;
 const MS_PER_DAY = balance.secondsPerDay * 1000;
 
-function setup(coins = 50) {
+function setup(food = 50) {
   const store = new GameStore(createInitialState(1));
-  store.state.resources.coins = coins;
-  store.state.pendingEvent = { id: def.id };
+  store.state.resources.food = food;
+  store.state.events.pending = { id: def.id, day: 0 };
   render(<GameProvider store={store}><EventCard /></GameProvider>);
   return store;
 }
@@ -32,33 +32,33 @@ describe('EventCard', () => {
     const card = screen.getByTestId('event-card');
     expect(card.textContent).toContain(def.title);
     expect(card.textContent).toContain(def.text);
-    expect(screen.getByRole('button', { name: /Buy the loaves/ }).textContent).toContain('5 coins');
-    expect(screen.getByRole('button', { name: /Wish them well/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Spend 15 food/ }).textContent).toContain('(15 food)');
+    expect(screen.getByRole('button', { name: /Keep it simple/ })).toBeTruthy();
   });
 
   it('disables an option the village cannot pay for', () => {
     setup(2);
-    expect((screen.getByRole('button', { name: /Buy the loaves/ }) as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByRole('button', { name: /Wish them well/ }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole('button', { name: /Spend 15 food/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: /Keep it simple/ }) as HTMLButtonElement).disabled).toBe(false);
   });
 
   it('answers: pays, writes the chronicle and closes the card', () => {
     const store = setup();
-    fireEvent.click(screen.getByRole('button', { name: /Buy the loaves/ }));
-    expect(store.state.resources.coins).toBe(45);
-    expect(store.state.pendingEvent).toBeUndefined();
+    fireEvent.click(screen.getByRole('button', { name: /Spend 15 food/ }));
+    expect(store.state.resources.food).toBe(35);
+    expect(store.state.events.pending).toBeUndefined();
     expect(store.state.log.some((l) => l.chronicle && l.text.includes(def.title))).toBe(true);
     expect(screen.queryByTestId('event-card')).toBeNull();
   });
 
   it('pauses the game while open and resumes after the answer', () => {
     const store = setup();
-    store.state.pendingEvent = undefined;
+    store.state.events.pending = undefined;
     store.setSpeed('normal');
-    store.state.pendingEvent = { id: def.id };
+    store.state.events.pending = { id: def.id, day: 0 };
     store.elapse(MS_PER_DAY + 1);
     expect(store.speed).toBe('paused');
-    fireEvent.click(screen.getByRole('button', { name: /Wish them well/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Keep it simple/ }));
     expect(store.speed).toBe('normal');
   });
 
@@ -66,7 +66,7 @@ describe('EventCard', () => {
     const store = setup();
     store.state.summary = { year: 1, season: 'summer', food: 0, wood: 0, stone: 0, people: 0, peopleChange: 0, next: '', story: '' };
     store.setSpeed('paused');
-    fireEvent.click(screen.getByRole('button', { name: /Wish them well/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Keep it simple/ }));
     expect(store.speed).toBe('paused');
   });
 });

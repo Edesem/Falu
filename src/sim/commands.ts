@@ -1,6 +1,6 @@
 import { cancelSite, markPlot, placeBuilding, removePlot } from './building';
+import { answerEvent, isLent } from './events';
 import { checkGoals, pinAmbition } from './goals';
-import { answerEvent } from './events';
 import { claimIdentity } from './cultures';
 import { dayFractionOf, endTask, orderVillager, type OrderTarget } from './orders';
 import { villagerPosition } from './positions';
@@ -32,7 +32,6 @@ export type Command =
   | { type: 'cancelSite'; buildingId: number }
   | { type: 'resolveDecision'; decisionId: number; accept: boolean; dayFraction?: number }
   | { type: 'dismissSummary' }
-  | { type: 'answerEvent'; option: 0 | 1 }
   | { type: 'setCozy'; cozy: boolean }
   | { type: 'setFeast'; amount: number }
   | { type: 'answerSettlers'; accept: boolean }
@@ -48,12 +47,13 @@ export type Command =
   | { type: 'dismissGoalNotices' }
   | { type: 'pinAmbition'; id: string | null }
   | { type: 'learnNode'; id: string }
-  | { type: 'dismissPromotion' };
+  | { type: 'dismissPromotion' }
+  | { type: 'answerEvent'; option: number };
 
 const GROUP_ORDER = { adult: 0, elder: 1, child: 2 } as const;
 
 function pickForJob(state: GameState, job: WorkJob): Villager | undefined {
-  const candidates = state.villagers.filter((v) => v.job === 'idle' && !v.task && canWork(v));
+  const candidates = state.villagers.filter((v) => v.job === 'idle' && !v.task && canWork(v) && !isLent(state, v.id));
   const score = (v: Villager) =>
     (familyOf(state, v).trade.includes(job) ? 0 : 10) + GROUP_ORDER[ageGroupOf(v)] - (v.skills[job] ?? 0);
   return candidates.sort((a, b) => score(a) - score(b))[0];
@@ -120,8 +120,6 @@ function runCommand(state: GameState, cmd: Command): string | null {
       return cancelSite(state, cmd.buildingId);
     case 'resolveDecision':
       return resolveDecision(state, cmd.decisionId, cmd.accept, cmd.dayFraction);
-    case 'answerEvent':
-      return answerEvent(state, cmd.option);
     case 'dismissSummary':
       state.summary = undefined;
       return null;
@@ -163,6 +161,8 @@ function runCommand(state: GameState, cmd: Command): string | null {
     case 'dismissPromotion':
       dismissPromotion(state);
       return null;
+    case 'answerEvent':
+      return answerEvent(state, cmd.option);
   }
 }
 

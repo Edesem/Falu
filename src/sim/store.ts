@@ -4,8 +4,8 @@ import balance from './balance.json';
 import { applyCommand, type Command } from './commands';
 import { nightStartOf, stepWork, WORK_DAY } from './orders';
 import { deserialize, serialize } from './save';
+import { eventById, triggerEvent } from './events';
 import { completeGoal } from './goals';
-import { eventDef } from './events';
 import { calendarOf, SEASONS, type Season } from './calendar';
 import type { NewGameOptions } from './newGame';
 import { createInitialState, RESOURCES, type GameState } from './state';
@@ -106,7 +106,7 @@ export class GameStore {
     const json = storage.getItem(SAVE_KEY);
     if (!json) return false;
     this.state = deserialize(json);
-    if (this.state.pendingEvent && !eventDef(this.state.pendingEvent.id)) this.state.pendingEvent = undefined;
+    if (this.state.events.pending && !eventById(this.state.events.pending.id)) this.state.events.pending = undefined;
     this.gameId++;
     this.speed = 'paused';
     this.carryMs = 0;
@@ -128,7 +128,7 @@ export class GameStore {
 
   setSpeed(speed: Speed): void {
     // An open event card keeps the clock stopped until it is answered.
-    if (speed !== 'paused' && this.state.pendingEvent) return;
+    if (speed !== 'paused' && this.state.events.pending) return;
     this.speed = speed;
     this.changed();
   }
@@ -149,6 +149,14 @@ export class GameStore {
     return this.state.festival.history?.at(-1)?.day === this.state.day;
   }
 
+  /** Dev tool: opens the event card with this id. Returns why it could not. */
+  triggerEvent(id: string): string | null {
+    const refusal = triggerEvent(this.state, id);
+    if (refusal === null) this.speed = 'paused';
+    this.changed();
+    return refusal;
+  }
+
   /** Dev tool: puts the clock at a point of the current day (0..1), without advancing the day. */
   setDayFraction(fraction: number): void {
     this.carryMs = msAtDayFraction(Math.min(0.999, Math.max(0, fraction)), this.nightStart);
@@ -163,7 +171,7 @@ export class GameStore {
       advanceDay(this.state, this.sightTo);
       this.sightTo = 0;
       this.state.summary = undefined;
-      this.state.pendingEvent = undefined;
+      this.state.events.pending = undefined;
     }
     this.nightStart = nightStartFor(this.state);
     this.carryMs = 0;
@@ -225,6 +233,10 @@ export class GameStore {
 
   /** Feed real elapsed milliseconds; advances whole days as they accumulate. */
   elapse(ms: number): void {
+    if (this.state.events.pending) {
+      this.speed = 'paused'; // an event card waits for an answer, like a season summary
+      this.carryMs = 0;
+    }
     this.carryMs += this.speed === 'paused' ? 0 : ms;
     let advanced = false;
     while (this.carryMs >= MS_PER_DAY && this.speed !== 'paused') {
@@ -233,7 +245,7 @@ export class GameStore {
       this.sightTo = 0;
       this.nightStart = nightStartFor(this.state);
       advanced = true;
-      if (this.state.pendingEvent || this.awaitingPlayer()) {
+      if (this.state.events.pending || this.awaitingPlayer()) {
         this.speed = 'paused';
         this.carryMs = 0;
       }

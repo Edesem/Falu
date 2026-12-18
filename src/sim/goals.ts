@@ -249,6 +249,14 @@ export function checkGoals(s: GameState): void {
   checkAmbitions(s);
 }
 
+/** Puts the goal with this id on the strip (an event's gift), unless it is already active or done. Returns whether it was added. */
+export function addGoal(s: GameState, id: string): boolean {
+  const t = GOAL_TEMPLATES.find((x) => x.id === id);
+  if (!t || s.goals.active.some((g) => g.id === id) || s.goals.completed.includes(id)) return false;
+  s.goals.active.push(makeGoal(s, t));
+  return true;
+}
+
 /** Completes an active goal whether or not it is met (dev tool). Returns false when no such goal is active. */
 export function completeGoal(s: GameState, id: string): boolean {
   const g = s.goals.active.find((x) => x.id === id);

@@ -49,7 +49,7 @@ export function takeSnapshot(state: GameState): Snapshot {
     festival: result ? (result.held ? 'held' : 'cancelled') : 'none',
     carol: result?.held === true && result.id === 'carolling',
     decisions: state.decisions.length,
-    event: state.pendingEvent !== undefined,
+    event: state.events.pending !== undefined,
     renown: state.renown,
     tier: state.progression.tier,
   };

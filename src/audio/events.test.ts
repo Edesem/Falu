@@ -114,7 +114,7 @@ describe('event card cue', () => {
   it('a new pending event has a cue', () => {
     const a = takeSnapshot(createInitialState());
     const s = createInitialState();
-    s.pendingEvent = { id: 'pedlar' };
+    s.events.pending = { id: 'pedlar', day: 0 };
     expect(soundEventsBetween(a, takeSnapshot(s))).toContain('event');
   });
 });

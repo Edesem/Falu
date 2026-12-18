@@ -16,7 +16,7 @@ Falu is a cozy village builder set in 1800s Transylvania. You grow a small villa
 - **Hands-on first, then delegate.** You start with one family and direct each person yourself: who chops, who gathers, who builds. As the village grows, buildings and jobs take over the routine work, so it never turns into a spreadsheet. A small set of resources keeps it light.
 - **Open choice.** Specialise or do a bit of everything. Compete with neighbours or ignore them. Lean into one culture or stay mixed. Nothing is locked; changing direction just takes time.
 - **Real culture as gameplay.** Festivals, house plots, building together (*kaláka*), winter spinning evenings (*fonó*) and regional folk dress are mechanics, not decoration.
-- **Life you can watch.** Villagers grow up, marry, get old and pass things down. Stories happen without any written dialogue.
+- **Life you can watch.** Villagers grow up, marry, get old and pass things down. Stories happen without any written dialogue: villagers act things out, and the only words are a few short event cards and the chronicle (see Events).
 
 ### How the game builds ownership
 
@@ -539,7 +539,46 @@ Built in Fun 2: *Reach 100 villagers*, *Five generations* (simplified to one fam
 
 ## Events (card UI, Fun 6)
 
-A seasonal event shows as a card (`EventCard.tsx`): an icon, a title, a short text and two buttons, each with its cost; an option the village cannot pay for is disabled with the reason. Decision: short text cards are acceptable, kept to a line or two, with the icon carrying the mood. The clock pauses when an event arrives (like a season summary) and resumes when the player answers. Every answer is written to the chronicle, and a soft three-bell cue plays when the card opens. The engine (rolling, conditions, effects) is #456; `src/sim/events.ts` holds the interface the card reads (`state.pendingEvent`, `answerEvent`).
+A seasonal event shows as a card (`EventCard.tsx`): an icon, a title, a short text and two buttons, each with its cost; an option the village cannot pay for is disabled with the reason. Decision: short text cards are acceptable, kept to a line or two, with the icon carrying the mood. The clock pauses when an event arrives (like a season summary) and resumes when the player answers. Every answer is written to the chronicle, and a soft three-bell cue plays when the card opens. The engine (rolling, conditions, effects) is #456; the card reads `state.events.pending` and answers with the `answerEvent` command.
+
+## Events (Fun 6, issue #455)
+
+Small, gentle events give each season a surprise and a choice. These are the decisions the event system (#456), the first set of events (#457) and the event card UI (#458) build on.
+
+**Text cards are allowed.** The "no written dialogue" pillar means villagers do not talk in speech bubbles and there are no dialogue trees or quest text. It does not ban a short card, which the game already uses for settlers, coming of age and festival preparation. Rules for a card:
+
+- A title, one or two short sentences of plain English (about 40 words at most), and exactly two options. Each option is a button with its cost or gain shown in icons and numbers next to a short label (for example "Buy the seed, 20 coins").
+- No dialogue, no named speakers, no long lore. A village person may be named only by a name the game already gave them.
+- Every event and every choice also writes one line to the chronicle, which is the lasting record. The card is a moment; the chronicle is the story.
+- Each card has an icon or a picture from the 3D view (a pedlar, a wolf, a flooded stream), never a text-only box.
+- Option effects are data in `events.json` (resources, mood, Renown, a villager order, a goal, a newcomer, a node discount, a chronicle line). Words on the card come from the same file, so they can be reviewed without reading code.
+
+**Frequency: at most one event per season.**
+
+- Each season has a tunable chance (`events.chancePerSeason` in `balance.json`, first value 0.75) that it holds one event. If it does, the event happens on a seeded day (through `rng.ts`, so a seed gives the same year every time) between day 3 and the second last day of the season. Never two events in one season.
+- Not on a festival day or a market day, and not during the first year's first season (the opening hour is for learning the basics). If the rolled day is blocked, it moves to the next free day, or the event is skipped for that season.
+- An event is chosen by weighted roll among those whose conditions hold (season, tier, buildings, resources, cultures present). An event cannot repeat until a tunable number of seasons has passed (`events.repeatCooldownSeasons`, first value 8).
+- Why not weekly: a weekly chance means many cards per year with 15-day seasons, which turns surprises into interruptions and fights the chill pillar. One per season is a rhythm the player can feel, like the festival.
+
+**Pause: yes.**
+
+- The store pauses while an event card is open, like the season summary: `elapse` stops, and `resumeSpeed` returns the game to the previous speed when the player answers. Nothing is lost by taking time to read.
+- Answering is a `Command` (`answerEvent`). An option the village cannot pay is refused with a readable reason and the card stays open. Both options of a card must always be answerable in some way (one is always free or cheap), so the player is never stuck.
+- A pending event is saved with the game and restored on load.
+- Good-news events with no choice (such as good weather) show a one-button card ("Lovely") and are rare.
+
+**Safety and tone.**
+
+- Cozy mode: no event can make a family leave, take a building, or cost a life. Losses are small (some reed, a sheep, a few days of work) and never a game over.
+- No event can leave the village worse off than one that is skipped, in the long run: the worse choice costs a little, the better choice costs time or coins.
+
+**Who checks culturally specific events.**
+
+- Every event follows the Design guardrails above: no conflict, no culture presented as better, every culture treated with the same care.
+- Each event in `events.json` has a `culture` field (`null` for a general event) and a `reviewed` field. An event that names a culture (for example a *kaláka* barn raising, a Roma band at a festival, an Orthodox or Reformed custom) ships with `reviewed: false`, and a unit test lists the unreviewed ones so they are visible.
+- The project owner (Levente) is the reviewer of record for now, using museum and folklore sources, and records the source in a `source` field. Until a person from the community has looked at an event, it is marked in the file and is the first thing to revisit before a public release.
+- Events that touch more than one culture (the Roma band, a neighbouring village) must be written so the group is a guest and a partner, never a stereotype, and are first in line for an outside reader.
+- Culture-specific events only roll when that culture is present in the village (or its neighbours).
 
 ## Goals, Renown and ambitions
 
@@ -578,6 +617,16 @@ Short-term goals (3 at a time, `balance.goals.count`) give the player something 
 
 - **A number in the top bar next to coins** (⭐ Renown), with a tooltip (currently saying it comes from festivals and is spent in the Know-how tree; it should also mention goals and ambitions). A visible number makes Renown feel like a real reward when a goal completes.
 - The Know-how tree shows progress toward the next affordable node, so the player sees what the number is for. Cozy mode hides nothing here: Renown has no threat or deadline attached.
+
+## Events
+
+Small, gentle events give each season a surprise and a choice. They are data (`src/sim/events.json`) run by `src/sim/events.ts`. This is the engine as built in #456; the wording, frequency and text-versus-icons questions of #455 may change the content, not the engine.
+
+- **Roll.** Each season has one chance (`balance.events.chancePerSeason`) of one event, on a day drawn from the seed. The first season is quiet (`firstDay`). The event waits for a day with no festival and no market, and never comes while another card is open.
+- **Event.** Id, title, short text, seasons, weight, optional conditions (village tier, finished buildings, stock, cultures present), a cooldown, and exactly two options. An option may cost resources (refused if they are not in store) and has a list of effects.
+- **Effects.** Resource change (never below zero), mood (joy days), Renown, lend workers for N days, put a goal on the strip, a family asks to settle, a chronicle line. No effect makes a family leave, in cozy mode or not; there is no conflict content.
+- **Play.** The open card pauses the clock like a season summary. Every event and answer is written to the chronicle. `GameStore.triggerEvent(id)` opens any event for testing.
+- **Save.** `state.events` holds the pending card, the history, the season's drawn day and the workers away; older saves get an empty one on load.
 
 ## Art direction
 
@@ -648,7 +697,7 @@ These are 19th–20th century descriptions and vary by village. Treat this as a 
 - **Saxons and Roma:** Saxon towns were major markets near Maros-Küküllő, and Roma bands played the dance music for many villages. Should they appear as market towns, musician families or full cultures?
 - **Churches:** how much detail (Reformed, Catholic, Unitarian, Orthodox, Greek Catholic)? Is it flavour only, or does it affect festivals?
 - **Languages:** should villager names and festival words appear in Hungarian and Romanian, with an English interface?
-- **Checking:** who reviews the cultural content? Ideally someone from each community, plus museum and folklore sources.
+- **Checking:** who reviews the cultural content? Ideally someone from each community, plus museum and folklore sources. For events, the owner reviews for now and each event carries a `reviewed` flag (see Events); a community reader is still wanted before release.
 - **Campaign shape:** one long legacy village, short scenarios, or both?
 - **Hidden-village placement:** how do we guarantee every neighbour is reachable (not behind the lake or dense forest) without making the map feel arranged? Retry placement from the seed and test reachability on many seeds.
 - **Targeting scout points:** how does the player pick a point in the fog to send a scout to? Clicking the ground is the first answer; a minimap may be a later phase.
