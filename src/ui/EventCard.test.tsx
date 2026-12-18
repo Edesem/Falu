@@ -53,10 +53,20 @@ describe('EventCard', () => {
 
   it('pauses the game while open and resumes after the answer', () => {
     const store = setup();
+    store.state.pendingEvent = undefined;
     store.setSpeed('normal');
+    store.state.pendingEvent = { id: def.id };
     store.elapse(MS_PER_DAY + 1);
     expect(store.speed).toBe('paused');
     fireEvent.click(screen.getByRole('button', { name: /Wish them well/ }));
     expect(store.speed).toBe('normal');
+  });
+
+  it('stays paused after the answer while a season summary is still open', () => {
+    const store = setup();
+    store.state.summary = { year: 1, season: 'summer', food: 0, wood: 0, stone: 0, people: 0, peopleChange: 0, next: '', story: '' };
+    store.setSpeed('paused');
+    fireEvent.click(screen.getByRole('button', { name: /Wish them well/ }));
+    expect(store.speed).toBe('paused');
   });
 });

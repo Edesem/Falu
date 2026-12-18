@@ -38,7 +38,9 @@ export function eventDef(id: string): EventDef | undefined {
 export function optionProblem(state: GameState, option: number): string | null {
   const def = state.pendingEvent && eventDef(state.pendingEvent.id);
   if (!def) return 'Nothing is asking for an answer.';
-  const cost = def.options[option]?.cost ?? {};
+  const opt = def.options[option];
+  if (!opt) return 'There is no such answer.';
+  const cost = opt.cost ?? {};
   for (const r of RESOURCES) {
     if ((cost[r] ?? 0) > state.resources[r]) return `Not enough ${r}.`;
   }

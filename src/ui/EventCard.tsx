@@ -28,7 +28,7 @@ export function EventCard() {
                 disabled={problem !== null}
                 title={problem ?? undefined}
                 onClick={() => {
-                  if (game.dispatch({ type: 'answerEvent', option: i as 0 | 1 }) === null) game.resume();
+                  if (game.dispatch({ type: 'answerEvent', option: i as 0 | 1 }) === null && !game.awaitingPlayer()) game.resume();
                 }}
               >
                 {opt.label}
