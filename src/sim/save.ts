@@ -5,6 +5,7 @@ import { addOutcrops, generateNodes, isSapling } from './nodes';
 import { legacyForest, migrateLegacyMap, migrateUnlocksToNodes } from './legacy';
 import { emptyExplored, revealVillage } from './fog';
 import { dropUnknown as dropUnknownGoals, fillGoals, newAmbitions, newGoals } from './goals';
+import { newEvents } from './events';
 import { newProgression } from './progression';
 import { activeFamilies, addLog, emptyFono, marryFoundingCouple, villageLocation, type GameState } from './state';
 
@@ -134,6 +135,8 @@ export function deserialize(json: string): GameState {
     // Old saves did not remember past trades, and a reopened market forgets them. A village that has held a market is assumed to have traded.
     state.goals.ambitions.traded = !!state.market;
   }
+  // Events arrived without a save-version bump: an older village has none yet.
+  state.events ??= newEvents();
   dropUnknownGoals(state);
   return state;
 }

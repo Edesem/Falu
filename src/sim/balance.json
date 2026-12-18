@@ -658,6 +658,10 @@
     "tools": { "cost": 80, "bonus": 0.05, "max": 3 },
     "hire": { "cost": 150 }
   },
+  "events": {
+    "chancePerSeason": 0.8,
+    "firstDay": 15
+  },
   "market": {
     "dayOfSeason": 8,
     "prices": {

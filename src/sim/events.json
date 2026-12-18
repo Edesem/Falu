@@ -1,0 +1,97 @@
+{
+  "events": [
+    {
+      "id": "kalaka",
+      "title": "A barn to raise",
+      "text": "A neighbouring village is raising a barn and asks for strong hands for a few days.",
+      "seasons": ["spring", "summer", "autumn"],
+      "weight": 1,
+      "cooldownDays": 120,
+      "options": [
+        {
+          "label": "Send builders for 3 days",
+          "effects": [
+            { "kind": "lend", "count": 2, "days": 3 },
+            { "kind": "renown", "amount": 2 },
+            { "kind": "chronicle", "text": "Our builders helped raise a neighbour's barn." }
+          ]
+        },
+        {
+          "label": "Decline politely",
+          "effects": [{ "kind": "chronicle", "text": "We could not spare anyone for the neighbours' barn." }]
+        }
+      ]
+    },
+    {
+      "id": "mushrooms",
+      "title": "Mushroom season",
+      "text": "After the rain the woods are full of mushrooms.",
+      "seasons": ["autumn"],
+      "weight": 1,
+      "cooldownDays": 120,
+      "options": [
+        {
+          "label": "Send gatherers for 2 days",
+          "effects": [
+            { "kind": "lend", "count": 2, "days": 2 },
+            { "kind": "resource", "resource": "food", "amount": 12 },
+            { "kind": "chronicle", "text": "Baskets of mushrooms came home from the woods." }
+          ]
+        },
+        { "label": "Leave them to the squirrels", "effects": [] }
+      ]
+    },
+    {
+      "id": "wedding-feast",
+      "title": "A bigger wedding feast",
+      "text": "A couple hope for a feast that the whole village will remember.",
+      "seasons": ["spring", "summer", "autumn", "winter"],
+      "weight": 1,
+      "cooldownDays": 120,
+      "conditions": { "minResources": { "food": 20 } },
+      "options": [
+        {
+          "label": "Spend 15 food on the feast",
+          "cost": { "food": 15 },
+          "effects": [
+            { "kind": "mood", "days": 5 },
+            { "kind": "renown", "amount": 1 },
+            { "kind": "chronicle", "text": "A wedding feast the village talked about for days." }
+          ]
+        },
+        { "label": "Keep it simple", "effects": [] }
+      ]
+    },
+    {
+      "id": "wandering-craftsman",
+      "title": "A wandering craftsman",
+      "text": "A craftsman with a pack on his back asks whether there is a plot for him.",
+      "seasons": ["spring", "summer", "autumn"],
+      "weight": 1,
+      "cooldownDays": 180,
+      "conditions": { "minTier": 1 },
+      "options": [
+        { "label": "Offer him a house", "effects": [{ "kind": "newcomer" }] },
+        { "label": "Wish him well on the road", "effects": [] }
+      ]
+    },
+    {
+      "id": "lost-goose",
+      "title": "The lost goose",
+      "text": "A goose has wandered off, and the children ask to look for it.",
+      "seasons": ["spring", "summer", "autumn"],
+      "weight": 1,
+      "cooldownDays": 90,
+      "options": [
+        {
+          "label": "Let the children look",
+          "effects": [{ "kind": "chronicle", "text": "The children found the goose in the reeds, very proud and very muddy." }]
+        },
+        {
+          "label": "It will come home",
+          "effects": [{ "kind": "chronicle", "text": "The goose came home by itself at dusk." }]
+        }
+      ]
+    }
+  ]
+}

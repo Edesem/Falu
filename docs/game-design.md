@@ -575,6 +575,16 @@ Short-term goals (3 at a time, `balance.goals.count`) give the player something 
 - **A number in the top bar next to coins** (⭐ Renown), with a tooltip (currently saying it comes from festivals and is spent in the Know-how tree; it should also mention goals and ambitions). A visible number makes Renown feel like a real reward when a goal completes.
 - The Know-how tree shows progress toward the next affordable node, so the player sees what the number is for. Cozy mode hides nothing here: Renown has no threat or deadline attached.
 
+## Events
+
+Small, gentle events give each season a surprise and a choice. They are data (`src/sim/events.json`) run by `src/sim/events.ts`. This is the engine as built in #456; the wording, frequency and text-versus-icons questions of #455 may change the content, not the engine.
+
+- **Roll.** Each season has one chance (`balance.events.chancePerSeason`) of one event, on a day drawn from the seed. The first season is quiet (`firstDay`). The event waits for a day with no festival and no market, and never comes while another card is open.
+- **Event.** Id, title, short text, seasons, weight, optional conditions (village tier, finished buildings, stock, cultures present), a cooldown, and exactly two options. An option may cost resources (refused if they are not in store) and has a list of effects.
+- **Effects.** Resource change (never below zero), mood (joy days), Renown, lend workers for N days, put a goal on the strip, a family asks to settle, a chronicle line. No effect makes a family leave, in cozy mode or not; there is no conflict content.
+- **Play.** The open card pauses the clock like a season summary. Every event and answer is written to the chronicle. `GameStore.triggerEvent(id)` opens any event for testing.
+- **Save.** `state.events` holds the pending card, the history, the season's drawn day and the workers away; older saves get an empty one on load.
+
 ## Art direction
 
 **Recommendation: a "painted wooden toy" diorama.** The village looks like a hand-carved, hand-painted wooden toy set: low-poly 3D with flat colours, no realistic textures (trees are the exception, see below). Villagers are like painted wooden peg dolls, with their folk dress painted on in bands of colour and stitched-looking patterns. It fits the culture (carving and painted furniture are core Transylvanian crafts), it doesn't look AI-generated, and almost all of it can be built by code from rules.
