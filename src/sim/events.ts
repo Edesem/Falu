@@ -5,6 +5,8 @@ export interface EventOption {
   label: string;
   /** What the option costs now. */
   cost?: Partial<Record<Resource, number>>;
+  /** What the option brings now. */
+  gain?: Partial<Record<Resource, number>>;
   /** Short line about what follows. */
   result: string;
 }
@@ -22,9 +24,9 @@ export const EVENTS: EventDef[] = [
     id: 'pedlar',
     title: 'A pedlar at the gate',
     icon: '🎒',
-    text: 'A pedlar with a heavy pack offers a handful of rare seed, if you can spare the coins.',
+    text: 'A pedlar with a heavy pack offers fresh loaves, if you can spare the coins.',
     options: [
-      { label: 'Buy the seed', cost: { coins: 5 }, result: 'The fields promise more next year.' },
+      { label: 'Buy the loaves', cost: { coins: 5 }, gain: { food: 8 }, result: 'The pantry is the fuller for it.' },
       { label: 'Wish them well', result: 'The pedlar tips their hat and walks on.' },
     ],
   },
@@ -53,7 +55,7 @@ export function answerEvent(state: GameState, option: number): string | null {
   if (problem) return problem;
   const def = eventDef(state.pendingEvent!.id)!;
   const opt = def.options[option];
-  for (const r of RESOURCES) state.resources[r] -= opt.cost?.[r] ?? 0;
+  for (const r of RESOURCES) state.resources[r] += (opt.gain?.[r] ?? 0) - (opt.cost?.[r] ?? 0);
   addLog(state, `${def.title}: ${opt.label}. ${opt.result}`, true);
   state.pendingEvent = undefined;
   return null;

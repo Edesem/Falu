@@ -32,19 +32,19 @@ describe('EventCard', () => {
     const card = screen.getByTestId('event-card');
     expect(card.textContent).toContain(def.title);
     expect(card.textContent).toContain(def.text);
-    expect(screen.getByRole('button', { name: /Buy the seed/ }).textContent).toContain('5 coins');
+    expect(screen.getByRole('button', { name: /Buy the loaves/ }).textContent).toContain('5 coins');
     expect(screen.getByRole('button', { name: /Wish them well/ })).toBeTruthy();
   });
 
   it('disables an option the village cannot pay for', () => {
     setup(2);
-    expect((screen.getByRole('button', { name: /Buy the seed/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: /Buy the loaves/ }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole('button', { name: /Wish them well/ }) as HTMLButtonElement).disabled).toBe(false);
   });
 
   it('answers: pays, writes the chronicle and closes the card', () => {
     const store = setup();
-    fireEvent.click(screen.getByRole('button', { name: /Buy the seed/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Buy the loaves/ }));
     expect(store.state.resources.coins).toBe(45);
     expect(store.state.pendingEvent).toBeUndefined();
     expect(store.state.log.some((l) => l.chronicle && l.text.includes(def.title))).toBe(true);

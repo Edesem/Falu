@@ -30,8 +30,10 @@ describe('event answers', () => {
 
   it('pays, tells the chronicle and clears the event', () => {
     const s = pending();
+    const food = s.resources.food;
     expect(applyCommand(s, { type: 'answerEvent', option: 0 })).toBeNull();
     expect(s.resources.coins).toBe(45);
+    expect(s.resources.food).toBe(food + 8);
     expect(s.pendingEvent).toBeUndefined();
     expect(s.log.at(-1)?.chronicle).toBe(true);
   });
