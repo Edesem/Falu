@@ -15,3 +15,8 @@ export function slotPoint(b: Building, slot: number): Point {
   const ly = (Math.floor(slot / b.w) % b.h) - (b.h - 1) / 2;
   return localToWorld(b, lx, ly);
 }
+
+/** Where this villager stands on a construction site: the same spot for the walk, the view and the building work. */
+export function buildSpot(site: Building, villagerId: number): Point {
+  return slotPoint(site, (villagerId % site.h) * site.w + (villagerId % site.w));
+}

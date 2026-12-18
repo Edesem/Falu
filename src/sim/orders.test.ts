@@ -302,6 +302,34 @@ describe('ordering a villager to build', () => {
     expect(arrived).toBeLessThan(progressAt(0.5, 0.6) * 0.5); // only the time on the site counts, not the walk
   });
 
+  it('an order given the evening before still waits for the walk from home next morning', () => {
+    const { s, who } = setup();
+    const [yx, yy] = yardOf(s, who);
+    const b = { id: 9004, kind: 'storehouse' as const, x: yx + 60, y: yy, rot: 0, w: 1, h: 1, progress: 0, required: 100000, done: false };
+    s.buildings.push(b);
+    s.dayClock = 0.9;
+    applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'building', id: b.id, dayFraction: 0.9 } });
+    s.day += 1;
+    s.dayClock = 0;
+    stepWork(s, 0.03); // the lead walk is long over, but they are still on the road from home
+    expect(b.progress).toBe(0);
+    stepWork(s, 0.2);
+    expect(b.progress).toBeGreaterThan(0);
+  });
+
+  it('does no building for someone whose lead was dropped by a load until they have walked from home', () => {
+    const { s, who } = setup();
+    const [yx, yy] = yardOf(s, who);
+    const b = { id: 9005, kind: 'storehouse' as const, x: yx + 300, y: yy, rot: 0, w: 1, h: 1, progress: 0, required: 100000, done: false };
+    s.buildings.push(b);
+    s.dayClock = 0;
+    applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'building', id: b.id } });
+    const loaded = deserialize(serialize(s));
+    loaded.dayClock = 0;
+    stepWork(loaded, 0.03);
+    expect(loaded.buildings.find((x) => x.id === b.id)!.progress).toBe(0);
+  });
+
   it('refuses a finished building, and children', () => {
     const { s, who } = setup();
     const done = s.buildings.find((b) => b.done)!;

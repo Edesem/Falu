@@ -6,7 +6,7 @@ import { carolSingers, festivalById, festivalIdToday } from './festival';
 import { JOB_SPECS } from './jobs';
 import { bankPoint, distanceToWater, riverBankPoint } from './world';
 import { gatherSpot, homePoint, standingSpot, yardOf, yardPoint, villageCentre, walkerSpot, walkUnitsPerDay, WORK_DAY } from './orders';
-import { slotPoint } from './slots';
+import { buildSpot, slotPoint } from './slots';
 import type { GameState, Villager } from './state';
 
 const O = balance.orders;
@@ -229,7 +229,7 @@ function workPosition(s: GameState, v: Villager): ((w: number) => Point) | null 
   if (!t || t.type !== 'build') return null;
   const site = s.buildings.find((b) => b.id === t.buildingId && !b.done);
   if (!site) return null;
-  const at = slotPoint(site, (v.id % site.h) * site.w + (v.id % site.w));
+  const at = buildSpot(site, v.id);
   return () => at;
 }
 
