@@ -93,6 +93,23 @@ describe('coins buy things', () => {
     expect(s.resources.coins).toBe(coins - balance.purchases.hire.cost);
   });
 
+  it('refuses, without throwing or drawing random numbers, when no craftsperson of the trade is left', () => {
+    const s = marketDay();
+    s.progression.taken.push('embroidery');
+    addBuilding(s, 'house', { x: 20, y: 20, rot: 0 }, { done: true });
+    for (let k = 0; k < 10; k++) {
+      const err = applyCommand(s, { type: 'hireCraftsperson', trade: 'embroiderer' });
+      if (err) {
+        const rng = s.rngSeed;
+        expect(applyCommand(s, { type: 'hireCraftsperson', trade: 'embroiderer' })).toMatch(/no .*left|empty house/i);
+        expect(s.rngSeed).toBe(rng);
+        return;
+      }
+      addBuilding(s, 'house', { x: 20 + k * 6, y: 30, rot: 0 }, { done: true });
+    }
+    throw new Error('never ran out of embroiderers');
+  });
+
   it('will not hire a trade whose product the village has not learned', () => {
     const s = marketDay();
     expect(applyCommand(s, { type: 'hireCraftsperson', trade: 'embroiderer' })).toMatch(/learn|know/i);

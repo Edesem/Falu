@@ -3,6 +3,7 @@
  * tools (every worker's speed), and a craftsperson family of a product trade. Numbers in `balance.purchases`.
  */
 import balance from './balance.json';
+import families from './families.json';
 import { generateCandidate, welcomeFamily } from './festival';
 import { fameProducts } from './fame';
 import type { GameState, WorkJob } from './state';
@@ -38,7 +39,13 @@ export function hireableTrades(state: GameState): string[] {
       return !learned || state.progression.taken.includes(learned);
     })
     .map((p) => productDefs()[p].trade)
-    .filter((t): t is string => !!t);
+    .filter((t, i, all): t is string => !!t && all.indexOf(t) === i);
+}
+
+/** Whether a family of this trade is still to be had: one whose surname no family in the village bears. */
+export function craftspeopleLeft(state: GameState, trade: string): boolean {
+  const taken = new Set(state.families.map((f) => f.surname));
+  return Object.values(families.surnames).some((list) => list.some((x) => x.trade.includes(trade) && !taken.has(x.surname)));
 }
 
 export function hireCraftsperson(state: GameState, trade: string): string | null {
@@ -46,8 +53,8 @@ export function hireCraftsperson(state: GameState, trade: string): string | null
   if (!hireableTrades(state).includes(trade)) return 'The village does not yet know the craft: learn it first';
   if (!state.buildings.some((b) => b.kind === 'house' && b.done && b.familyId === undefined)) return 'No empty house for them to live in';
   if (state.resources.coins + 1e-9 < P.hire.cost) return 'Not enough coins';
+  if (!craftspeopleLeft(state, trade)) return 'No craftsperson of that trade is left to come';
   const candidate = generateCandidate(state, [], trade as WorkJob);
-  if (!candidate.trade.includes(trade as WorkJob)) return 'No craftsperson of that trade is willing to come';
   state.resources.coins -= P.hire.cost;
   welcomeFamily(state, candidate);
   return null;

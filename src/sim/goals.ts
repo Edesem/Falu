@@ -140,7 +140,7 @@ export function eligibleTemplates(s: GameState): GoalTemplate[] {
         return s.resources[t.resource!] < targetOf(s, t) && targetOf(s, t) <= storageCap(s);
       case 'product': {
         const learned = productDefs()[t.product!]?.learnedWith;
-        return !!learned && s.progression.taken.includes(learned) && stockOf(s, t.product!) < t.target!;
+        return !!learned && s.progression.taken.includes(learned) && stockOf(s, t.product!) < t.target! && t.target! <= storageCap(s);
       }
       case 'build':
         if (!isUnlocked(s, t.building!)) return false;

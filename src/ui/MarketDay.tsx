@@ -108,14 +108,14 @@ export function MarketDay() {
             const max = balance.purchases[id].max;
             const label = id === 'seed' ? 'Better seed (farmers bring in more)' : 'Better tools (everyone works faster)';
             return (
-              <button key={id} disabled={level >= max} onClick={() => ui.notify(game.dispatch({ type: 'buyUpgrade', id }))}>
+              <button key={id} disabled={level >= max || state.resources.coins < upgradeCost(state, id)} onClick={() => ui.notify(game.dispatch({ type: 'buyUpgrade', id }))}>
                 {label} · level {level}/{max}
                 {level < max ? ` · −${upgradeCost(state, id)}` : ''}
               </button>
             );
           })}
           {hireableTrades(state).map((trade) => (
-            <button key={trade} onClick={() => ui.notify(game.dispatch({ type: 'hireCraftsperson', trade }))}>
+            <button key={trade} disabled={state.resources.coins < balance.purchases.hire.cost} onClick={() => ui.notify(game.dispatch({ type: 'hireCraftsperson', trade }))}>
               Hire a {trade} family · −{balance.purchases.hire.cost}
             </button>
           ))}

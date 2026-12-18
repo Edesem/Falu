@@ -1,3 +1,4 @@
+import { purchaseBonus } from './purchases';
 import balance from './balance.json';
 import { jobCapacity, storageCap } from './building';
 import { NODE_JOBS, drawFromNodes, nodesInReach } from './nodeWork';
@@ -30,8 +31,6 @@ export function canWork(v: Villager): boolean {
 export function isInFamilyTrade(state: GameState, v: Villager): boolean {
   return isWorking(v) && familyOf(state, v).trade.includes(v.job);
 }
-
-import { purchaseBonus } from './purchases';
 
 /** How much one villager produces compared with a plain adult worker. */
 export function workerOutputMultiplier(state: GameState, v: Villager): number {
