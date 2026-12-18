@@ -3,7 +3,7 @@ import { addBuilding } from './building';
 import { applyCommand } from './commands';
 import { pointInObb } from './geom';
 import { pathLength } from './pathfinding';
-import { endOrdersInside, stepWork, walkUnitsPerDay } from './orders';
+import { endOrdersInside, stepWork, walkUnitsPerDay, walkerSpot, yardOf } from './orders';
 import { villagerPosition } from './positions';
 import { deserialize, serialize } from './save';
 import type { GameState, Task, Villager } from './state';
@@ -149,6 +149,35 @@ describe('a move order goes round things', () => {
     const before = { ...(who.task as Go) };
     endOrdersInside(s, block(s, [at[0] + 6, at[1] + 20], 3, 3));
     expect(who.task).toEqual(before);
+  });
+});
+
+describe('a walk that a new building seals off', () => {
+  it('ends, and the chronicle says why', () => {
+    const { s, who, at } = stage();
+    const [tx, ty] = [at[0] + 12, at[1]];
+    goTo(s, who, tx, ty);
+    s.dayClock = 0.001;
+    // The spot is walled in by the new building and three that were already up.
+    for (const [x, y, w, h] of [[tx, ty - 3, 8, 1], [tx - 4, ty, 1, 7], [tx, ty + 3, 8, 1]]) endOrdersInside(s, block(s, [x, y], w, h)); // walks round to the open side
+    expect(who.task).toBeDefined();
+    endOrdersInside(s, block(s, [tx + 4, ty], 1, 7)); // and the last side is closed
+    expect(who.task).toBeUndefined();
+    expect(s.log.at(-1)!.text).toMatch(/no way/);
+  });
+});
+
+describe('sent too far to come home from', () => {
+  it('is judged by the walk, not the straight line, so a spot behind a wall is too far', () => {
+    const { s, who, at } = stage();
+    const reach = (balance.orders.dailyTripMax * balance.orders.walkUnitsPerDay);
+    const spot: Pt = [at[0] + reach * 0.9, at[1]]; // near enough as the crow flies
+    block(s, [at[0] + reach * 0.45, at[1]], 1, reach * 1.2); // but a long way round
+    expect(goTo(s, who, spot[0], spot[1])).toBeNull();
+    const t = who.task as Go;
+    t.walked = 1;
+    const yard = yardOf(s, who);
+    expect(walkerSpot(s, t, yard, 0.95, yard)).toEqual(spot); // still there at night: they camp
   });
 });
 

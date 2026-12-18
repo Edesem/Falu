@@ -1,7 +1,7 @@
 import balance from './balance.json';
 import { obbCorners, pointInObb, type Pt } from './geom';
 import type { Building, BuildingKind, GameMap, Plot } from './map';
-import { isStump, type GameNode } from './nodes';
+import type { GameNode } from './nodes';
 import { pathCrossings, type Crossing } from './crossings';
 import { distanceToWater, inWater } from './world';
 
@@ -38,11 +38,12 @@ const WALK_OVER: readonly BuildingKind[] = ['green', 'clayPit'];
 /** How wide each kind of node is to someone walking: a tree is its trunk, not its crown, so people can wind between the trees of a forest. */
 const RADIUS = balance.orders.collision.radius as Record<string, number>;
 
-/** Whether a node is standing in the way: a living tree or bush, a stone or an outcrop with something left. Sheep wander, so they never block. */
+/**
+ * Whether a node is standing in the way: everything but sheep, which wander. Stumps and picked-clean bushes count too (they are small,
+ * and it keeps the set of obstacles changing only when a node is added or removed, which is what the route cache watches).
+ */
 function solidNode(n: GameNode): boolean {
-  if (n.kind === 'sheep') return false;
-  if (n.kind === 'tree' || n.kind === 'bush') return !isStump(n);
-  return n.amount > 0;
+  return n.kind !== 'sheep';
 }
 
 /** A convex obstacle, counter-clockwise, with what the tests need to be quick. */
@@ -210,18 +211,23 @@ function obstaclesFor(world: PathWorld, from: Pt, to: Pt, bound: number, grow: n
   return out;
 }
 
+/** The streets in a few numbers (how many, and a sum over their control points), to notice one being redrawn. */
+function streetsSignature(map: GameMap): string {
+  return `${map.paths.length}:${map.paths.reduce((t, p) => t + p.id + p.points.reduce((u, q) => u + q[0] * 7 + q[1], 0), 0).toFixed(3)}`;
+}
+
 /** Streets that run through a stream, found once per map and kept until the map's streets or streams change. */
 const crossingCache = new WeakMap<GameMap, { sig: string; list: Crossing[] }>();
 function crossingsOf(map: GameMap): Crossing[] {
   if (!(map.streams ?? []).length || !map.paths.length) return [];
-  const sig = `${map.paths.length}:${map.paths.reduce((t, p) => t + p.points.length, 0)}:${map.streams!.length}`;
+  const sig = `${streetsSignature(map)}:${map.streams!.length}`;
   let c = crossingCache.get(map);
   if (!c || c.sig !== sig) crossingCache.set(map, (c = { sig, list: pathCrossings(map) }));
   return c.list;
 }
 
 /** Half the width of the street over a bridge or ford, which is as far off its line as anyone walks in the water. */
-const DECK_HALF = 0.45;
+const DECK_HALF = balance.orders.collision.deckHalf;
 
 function onCrossing(list: readonly Crossing[], x: number, y: number): boolean {
   for (const c of list) {
@@ -250,8 +256,8 @@ export function blockedAt(world: PathWorld, x: number, y: number): boolean {
   return world.nodes.some((n) => solidNode(n) && Math.hypot(n.x - x, n.y - y) < (RADIUS[n.kind] ?? 0.3) + WALK_CLEARANCE);
 }
 
-const WATER_GAP = 0.15;
-const SAMPLE_STEP = 0.25;
+const WATER_GAP = balance.orders.collision.waterGap;
+const SAMPLE_STEP = balance.orders.collision.sampleStep;
 
 /** A dry spot to bend round beside the water, with the spots either side of it along the shore (when it has any). */
 interface Shore {
@@ -369,10 +375,10 @@ class MinHeap {
 }
 
 /** How many straight-line checks one `findPath` may make before giving up, so a goal nobody can reach (across a lake) cannot stall the game. */
-const MAX_CHECKS = 400000;
+const MAX_CHECKS = balance.orders.collision.maxChecks;
 
 /** Most corners one search will look at; a bigger tangle is given up on (callers fall back to a straight walk). */
-const MAX_VERTICES = 30000;
+const MAX_VERTICES = balance.orders.collision.maxCorners;
 
 /** One search over everything that can matter for walks no longer than `bound`. Returns the path, or null when there is none that short. */
 function search(world: PathWorld, from: Pt, to: Pt, bound: number, meter: { left: number }): Pt[] | null {
@@ -423,7 +429,10 @@ function search(world: PathWorld, from: Pt, to: Pt, bound: number, meter: { left
         sides.push(sv.beside);
       }
   }
-  if (verts.length > MAX_VERTICES) return null;
+  if (verts.length > MAX_VERTICES) {
+    meter.left = 0;
+    return null;
+  }
 
   // A*: the cost so far plus the straight distance still to go, which never overestimates. Neighbours are worked out when a corner is reached.
   const n = verts.length;
@@ -467,20 +476,24 @@ function search(world: PathWorld, from: Pt, to: Pt, bound: number, meter: { left
 
 /**
  * The shortest way on foot from one point to another, as a list of points to walk between (first the start, last the goal), or
- * null when there is no way (the goal is walled in, off the map, or across water with no crossing).
+ * null when there is no way (the goal is walled in, off the map, or across water with no crossing). When it stops looking because
+ * the search got too big (`checks` straight-line tests, or too many corners), `info.gaveUp` is set: that is not the same as no way.
  */
-export function findPath(world: PathWorld, from: Pt, to: Pt): Pt[] | null {
+export function findPath(world: PathWorld, from: Pt, to: Pt, info?: { gaveUp: boolean }, checks = MAX_CHECKS): Pt[] | null {
   const { map } = world;
   const onMap = (p: Pt) => p[0] >= 0 && p[1] >= 0 && p[0] <= map.width && p[1] <= map.height;
   if (!onMap(from) || !onMap(to)) return null;
   const direct = Math.hypot(to[0] - from[0], to[1] - from[1]);
   // First look only for a walk close to the straight line, and only at things near it: a walk that short cannot be beaten by
   // anything outside that area, so it is the shortest. If there is none, allow longer walks and look wider, up to the whole map.
-  const meter = { left: MAX_CHECKS };
+  const meter = { left: checks };
   for (const bound of [direct * 1.08 + 1, direct * 1.4 + 4, direct * 2.5 + 10, Infinity]) {
     const path = search(world, from, to, bound, meter);
     if (path) return path;
-    if (meter.left <= 0) return null;
+    if (meter.left <= 0) {
+      if (info) info.gaveUp = true;
+      return null;
+    }
   }
   return null;
 }
@@ -519,8 +532,8 @@ const MAX_ROUTES = 4000;
  * tangle too big to search) the walk is the straight line, as it always was. The same answer is used for walks to and from,
  * and it is forgotten when the day, the buildings, the plots, the nodes or the streets change, so it is safe to ask for every frame.
  */
-export function routeBetween(world: PathWorld & { day?: number }, a: Pt, b: Pt): readonly Pt[] {
-  const sig = `${world.buildings.length}:${world.buildings.at(-1)?.id}|${world.plots.length}:${world.plots.at(-1)?.id}|${world.nodes.length}:${world.nodes.at(-1)?.id}|${world.map.paths.length}`;
+export function routeBetween(world: PathWorld, a: Pt, b: Pt): readonly Pt[] {
+  const sig = `${world.buildings.length}:${world.buildings.at(-1)?.id}|${world.plots.length}:${world.plots.at(-1)?.id}|${world.nodes.length}:${world.nodes.at(-1)?.id}|${streetsSignature(world.map)}`;
   let cache = routeCaches.get(world);
   if (!cache || cache.sig !== sig || cache.routes.size > MAX_ROUTES) routeCaches.set(world, (cache = { sig, routes: new Map() }));
   const key = (p: Pt, q: Pt) => `${p[0].toFixed(3)},${p[1].toFixed(3)}>${q[0].toFixed(3)},${q[1].toFixed(3)}`;

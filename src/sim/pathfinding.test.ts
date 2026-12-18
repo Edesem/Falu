@@ -1,5 +1,5 @@
 import balance from './balance.json';
-import { findPath, pathLength, pointAlong, blockedAt, WALK_CLEARANCE, type PathWorld, type Pt } from './pathfinding';
+import { findPath, pathLength, pointAlong, blockedAt, routeBetween, WALK_CLEARANCE, type PathWorld, type Pt } from './pathfinding';
 import { pointInObb } from './geom';
 import { inWater } from './world';
 import type { Building, GameMap, Plot } from './map';
@@ -275,5 +275,60 @@ describe('blockedAt', () => {
     );
     for (const [x, y] of [[10, 10], [20, 10], [30, 10], [10, 20], [20, 20], [30, 20], [10, 33], [-1, 5], [5, 41]]) expect(blockedAt(w, x, y)).toBe(true);
     for (const [x, y] of [[15, 15], [25, 25], [2, 2]]) expect(blockedAt(w, x, y)).toBe(false);
+  });
+});
+
+describe('routeBetween keeps its answers only while they are right', () => {
+  it('goes round a tree planted on a route it has already worked out', () => {
+    const w = meadow();
+    expect(routeBetween(w, [10, 20], [30, 20])).toHaveLength(2);
+    (w.nodes as GameNode[]).push(node('tree', 20, 20));
+    expect(routeBetween(w, [10, 20], [30, 20]).length).toBeGreaterThan(2);
+  });
+
+  it('takes the short way again when the tree is gone', () => {
+    const tree = node('tree', 20, 20);
+    const w = meadow({ nodes: [tree] });
+    expect(routeBetween(w, [10, 20], [30, 20]).length).toBeGreaterThan(2);
+    (w as unknown as { nodes: GameNode[] }).nodes = [];
+    expect(routeBetween(w, [10, 20], [30, 20])).toHaveLength(2);
+  });
+
+  it('goes round a stump too, which is still there to trip over', () => {
+    const stump = { ...node('tree', 20, 20), amount: 0 };
+    expect(routeBetween(meadow({ nodes: [stump] }), [10, 20], [30, 20]).length).toBeGreaterThan(2);
+  });
+
+  it('moves a bridge when the street over the river is redrawn', () => {
+    const river = { kind: 'river' as const, points: Array.from({ length: 81 }, (_, i): [number, number] => [20, i * 0.5]), widths: Array(81).fill(2), levels: Array(81).fill(0) };
+    const map = { streams: [river], paths: [{ id: 1, points: [[10, 30], [30, 30]] as [number, number][], width: 1.1 }] };
+    const w = meadow({}, map);
+    const low = routeBetween(w, [8, 20], [32, 20]);
+    expect(low.some(([x, y]) => x > 18 && x < 22 && Math.abs(y - 30) < 1.2)).toBe(true);
+    w.map.paths[0] = { ...w.map.paths[0], points: [[10, 10], [30, 10]] }; // redrawn higher up, with the same number of points
+    const high = routeBetween(w, [8, 20], [32, 20]);
+    expect(high.some(([x, y]) => x > 18 && x < 22 && Math.abs(y - 10) < 1.2)).toBe(true);
+  });
+
+  it('is the same walk both ways', () => {
+    const w = meadow({ buildings: [house(20, 20)] });
+    const there = routeBetween(w, [10, 20.4], [30, 20.4]);
+    expect([...routeBetween(w, [30, 20.4], [10, 20.4])].reverse()).toEqual(there);
+  });
+});
+
+describe('findPath says when it gave up rather than found no way', () => {
+  it('reports giving up when the search runs out of checks', () => {
+    const w = meadow({ buildings: [house(20, 20)] });
+    const info = { gaveUp: false };
+    expect(findPath(w, [10, 20.4], [30, 20.4], info, 1)).toBeNull();
+    expect(info.gaveUp).toBe(true);
+  });
+
+  it('does not say so when there really is no way', () => {
+    const w = meadow({ buildings: [house(20, 17, 8, 1), house(20, 23, 8, 1), house(16.5, 20, 1, 7), house(23.5, 20, 1, 7)] });
+    const info = { gaveUp: false };
+    expect(findPath(w, [5, 5], [20, 20], info)).toBeNull();
+    expect(info.gaveUp).toBe(false);
   });
 });
