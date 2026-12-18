@@ -166,6 +166,8 @@ export type Task =
       y: number;
       fromX: number;
       fromY: number;
+      /** The way round whatever is in the way, from where they set out to where they were sent, when it is not a straight line. */
+      path?: [number, number][];
       /** How far along the walk they are at the start of the day (0..1); they stay once they arrive. */
       walked: number;
       previousJob: Job;

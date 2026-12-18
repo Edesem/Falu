@@ -414,10 +414,16 @@ describe('saving', () => {
 describe('tripSeconds with float node centres', () => {
   it('measures the walk from the house door to the node centre without a half-unit offset', () => {
     const s = createFullVillage(1);
+    s.nodes = []; // walk time follows the way round things, so the test walks over bare ground, straight out from the door
+    s.plots = [];
     const v = s.villagers.find((o) => o.age >= 20)!;
     const [hx, hy] = dropOffPoint(s, v);
-    const near = tripSeconds(s, v, 'tree', hx + 3, hy, 1);
-    const far = tripSeconds(s, v, 'tree', hx + 6, hy, 1);
+    const house = s.buildings.find((b) => b.kind === 'house' && b.done && b.familyId === v.familyId)!;
+    s.buildings = [house];
+    const len = Math.hypot(hx - house.x, hy - house.y);
+    const [dx, dy] = [(hx - house.x) / len, (hy - house.y) / len];
+    const near = tripSeconds(s, v, 'tree', hx + dx * 3, hy + dy * 3, 1);
+    const far = tripSeconds(s, v, 'tree', hx + dx * 6, hy + dy * 6, 1);
     // Walk time is proportional to distance: 3 units out is exactly half of 6 units out.
     expect(far.walk).toBeCloseTo(near.walk * 2, 9);
   });

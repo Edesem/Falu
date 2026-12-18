@@ -164,6 +164,24 @@ describe('findPath: water', () => {
     for (const [x, y] of samples(p)) expect(inWater(w2.map, x, y)).toBe(false);
   });
 
+  it('walks round the head of a creek that begins in the meadow', () => {
+    const creek = { kind: 'creek' as const, points: Array.from({ length: 41 }, (_, i): [number, number] => [20, 20 + i * 0.5]), widths: Array(41).fill(1), levels: Array(41).fill(0) };
+    const w = meadow({}, { streams: [creek] }); // from (20,20) south to the map's edge at (20,40): open only to the north
+    const p = route(w, [10, 30], [30, 30]);
+    expect(p.some(([, y]) => y < 19.5)).toBe(true); // up past its head and back down
+    expect(pathLength(p)).toBeLessThan(31);
+    for (const [x, y] of samples(p)) expect(inWater(w.map, x, y)).toBe(false);
+  });
+
+  it('gives up quickly on a goal nobody can reach, instead of searching for ever', () => {
+    const lake = { kind: 'pond' as const, points: [[0, 15], [40, 15], [40, 25], [0, 25]] as [number, number][] };
+    const trees = Array.from({ length: 600 }, (_, i) => node('tree', 1 + (i % 30) * 1.3, 1 + Math.floor(i / 30) * 0.7));
+    const w = meadow({ nodes: trees }, { regions: [lake] });
+    const t0 = performance.now();
+    expect(findPath(w, [5, 38], [5, 3])).toBeNull();
+    expect(performance.now() - t0).toBeLessThan(3000);
+  });
+
   it('crosses a river by a bridge where a street runs over it', () => {
     const river = { kind: 'river' as const, points: Array.from({ length: 81 }, (_, i): [number, number] => [20, i * 0.5]), widths: Array(81).fill(2), levels: Array(81).fill(0) };
     const street = { id: 1, points: [[10, 30], [30, 30]] as [number, number][], width: 1.1 };

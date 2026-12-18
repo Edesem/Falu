@@ -302,6 +302,20 @@ function shoreVertices(map: GameMap, near: (x: number, y: number) => boolean, cr
       }
     }
   }
+  // A stream that begins in the open (a spring) can be walked round its head: a corner just past each free end.
+  for (const st of map.streams ?? []) {
+    const pts = st.points;
+    for (const [i, j] of [[0, 1], [pts.length - 1, pts.length - 2]]) {
+      if (pts.length < 2 || !near(pts[i][0], pts[i][1])) continue;
+      const len = Math.hypot(pts[i][0] - pts[j][0], pts[i][1] - pts[j][1]) || 1;
+      const off = (st.widths[i] ?? 0) / 2 + WATER_GAP + 0.1;
+      const at: Pt = [pts[i][0] + ((pts[i][0] - pts[j][0]) / len) * off, pts[i][1] + ((pts[i][1] - pts[j][1]) / len) * off];
+      if (!dry(at)) continue;
+      const nx = -(pts[i][1] - pts[j][1]) / len;
+      const ny = (pts[i][0] - pts[j][0]) / len;
+      out.push({ at, beside: [[pts[i][0] + nx * off, pts[i][1] + ny * off], [pts[i][0] - nx * off, pts[i][1] - ny * off]] });
+    }
+  }
   for (const c of crossings) {
     for (const side of [1, -1]) {
       const p: Pt = [c.x + Math.cos(c.angle) * (c.length / 2 + WATER_GAP + 0.1) * side, c.y + Math.sin(c.angle) * (c.length / 2 + WATER_GAP + 0.1) * side];
@@ -354,11 +368,14 @@ class MinHeap {
   }
 }
 
+/** How many straight-line checks one `findPath` may make before giving up, so a goal nobody can reach (across a lake) cannot stall the game. */
+const MAX_CHECKS = 400000;
+
 /** Most corners one search will look at; a bigger tangle is given up on (callers fall back to a straight walk). */
 const MAX_VERTICES = 30000;
 
 /** One search over everything that can matter for walks no longer than `bound`. Returns the path, or null when there is none that short. */
-function search(world: PathWorld, from: Pt, to: Pt, bound: number): Pt[] | null {
+function search(world: PathWorld, from: Pt, to: Pt, bound: number, meter: { left: number }): Pt[] | null {
   const { map } = world;
   const crossings = crossingsOf(map);
   const water = hasWater(map);
@@ -367,6 +384,7 @@ function search(world: PathWorld, from: Pt, to: Pt, bound: number): Pt[] | null 
   const shapes = obstaclesFor(world, from, to, bound, WALK_CLEARANCE).filter((sh) => !inside(sh, from[0], from[1]) && !inside(sh, to[0], to[1]));
   const grid = new ShapeGrid(shapes, map.width, map.height);
   const clear = (a: Pt, b: Pt): boolean => {
+    meter.left--;
     if (grid.cuts(a[0], a[1], b[0], b[1])) return false;
     if (water) {
       const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -417,7 +435,7 @@ function search(world: PathWorld, from: Pt, to: Pt, bound: number): Pt[] | null 
   g[0] = 0;
   const open = new MinHeap();
   open.push(0, h[0]);
-  for (let cur = open.pop(); cur >= 0 && cur !== 1; cur = open.pop()) {
+  for (let cur = open.pop(); cur >= 0 && cur !== 1 && meter.left > 0; cur = open.pop()) {
     if (closed[cur]) continue;
     closed[cur] = 1;
     const [cx, cy] = verts[cur];
@@ -441,7 +459,7 @@ function search(world: PathWorld, from: Pt, to: Pt, bound: number): Pt[] | null 
       open.push(j, cost + h[j]);
     }
   }
-  if (prev[1] < 0) return null;
+  if (prev[1] < 0 || meter.left <= 0) return null;
   const path: Pt[] = [];
   for (let i = 1; i >= 0; i = prev[i]) path.push(verts[i]);
   return path.reverse();
@@ -458,9 +476,11 @@ export function findPath(world: PathWorld, from: Pt, to: Pt): Pt[] | null {
   const direct = Math.hypot(to[0] - from[0], to[1] - from[1]);
   // First look only for a walk close to the straight line, and only at things near it: a walk that short cannot be beaten by
   // anything outside that area, so it is the shortest. If there is none, allow longer walks and look wider, up to the whole map.
+  const meter = { left: MAX_CHECKS };
   for (const bound of [direct * 1.08 + 1, direct * 1.4 + 4, direct * 2.5 + 10, Infinity]) {
-    const path = search(world, from, to, bound);
+    const path = search(world, from, to, bound, meter);
     if (path) return path;
+    if (meter.left <= 0) return null;
   }
   return null;
 }
@@ -489,4 +509,25 @@ export function pointAlong(path: readonly Pt[], fraction: number): Pt {
     left -= seg;
   }
   return [last[0], last[1]];
+}
+
+const routeCaches = new WeakMap<object, { sig: string; routes: Map<string, readonly Pt[]> }>();
+const MAX_ROUTES = 4000;
+
+/**
+ * The way to walk between two points as a list of points, kept for next time. Never fails: where there is no way (or a
+ * tangle too big to search) the walk is the straight line, as it always was. The same answer is used for walks to and from,
+ * and it is forgotten when the day, the buildings, the plots, the nodes or the streets change, so it is safe to ask for every frame.
+ */
+export function routeBetween(world: PathWorld & { day?: number }, a: Pt, b: Pt): readonly Pt[] {
+  const sig = `${world.buildings.length}:${world.buildings.at(-1)?.id}|${world.plots.length}:${world.plots.at(-1)?.id}|${world.nodes.length}:${world.nodes.at(-1)?.id}|${world.map.paths.length}`;
+  let cache = routeCaches.get(world);
+  if (!cache || cache.sig !== sig || cache.routes.size > MAX_ROUTES) routeCaches.set(world, (cache = { sig, routes: new Map() }));
+  const key = (p: Pt, q: Pt) => `${p[0].toFixed(3)},${p[1].toFixed(3)}>${q[0].toFixed(3)},${q[1].toFixed(3)}`;
+  const hit = cache.routes.get(key(a, b));
+  if (hit) return hit;
+  const route = findPath(world, a, b) ?? [a, b];
+  cache.routes.set(key(a, b), route);
+  cache.routes.set(key(b, a), [...route].reverse());
+  return route;
 }
