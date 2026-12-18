@@ -225,9 +225,8 @@ describe('construction', () => {
     const { pose } = freePlot(s);
     placeBuilding(s, 'house', pose.x, pose.y, pose.rot);
     const site = s.buildings[s.buildings.length - 1];
-    const perDay = (balance.secondsPerDay - balance.nightSeconds) / balance.nightStartsAt;
     stepWork(s, 0.3);
-    expect(perDay).toBeGreaterThan(0);
+    expect(0.3).toBeGreaterThan(WORK_DAY.atWork); // the step covers the whole of the old dead time and well past it
     expect(site.progress).toBe(0);
   });
 
