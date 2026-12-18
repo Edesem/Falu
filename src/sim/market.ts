@@ -75,6 +75,7 @@ function unitPrice(state: GameState, n: NeighbourToday, good: Good, side: 'buy' 
   if (n.culture === 'saxon' && good === 'cloth' && side === 'sell') price *= 1 + M.saxonClothBonus;
   if (n.surplus === good) price *= M.surplusFactor;
   if (n.wants === good) price *= M.wantsFactor;
+  if (side === 'sell' && (M.buyerLikes as Record<string, string>)[n.culture] === good) price *= 1 + M.buyerLikeBonus;
   const better = cultureBonus(state, n) + festivalBonus(state);
   price *= side === 'sell' ? 1 + better : 1 - better;
   if (side === 'sell') {

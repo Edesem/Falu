@@ -1,3 +1,4 @@
+import { purchaseBonus } from './purchases';
 import balance from './balance.json';
 import { jobCapacity, storageCap } from './building';
 import { NODE_JOBS, drawFromNodes, nodesInReach } from './nodeWork';
@@ -39,6 +40,7 @@ export function workerOutputMultiplier(state: GameState, v: Villager): number {
   m *= 1 + Math.min(W.maxSkill, v.skills[v.job] ?? 0);
   if (isInFamilyTrade(state, v)) m *= 1 + W.familyTradeBonus;
   m *= 1 + smithSpeedBonus(state, v);
+  m *= 1 + purchaseBonus(state, 'tools') + (v.job === 'farmer' ? purchaseBonus(state, 'seed') : 0);
   const fam = familyOf(state, v);
   if (fam.cold || fam.hungry) m *= balance.hardship.speed;
   return m;

@@ -314,7 +314,7 @@ Forests regrow slowly: every thinned tree gains stock each night and is full aga
 - You can always recover. There is no game over.
 - **Cozy setting:** nobody ever leaves, and shortages only slow things down.
 
-## Specialise or do a bit of everything
+## Specialise or do a bit of everything (built for bread, cheese and embroidery: #450 to #454)
 
 Any village can make anything. The land just makes some things cheaper, and you can always trade for the rest.
 
@@ -333,6 +333,8 @@ Any village can make anything. The land just makes some things cheaper, and you 
 
 - **Specialist:** make one or two things really well. Quality and price rise the more you make, because your village gets a name for it. You earn more but depend on trade for basics.
 - **Jack of all trades:** make a bit of everything and look after yourself. Safer and calmer, with more varied festivals.
+
+**Uses of products and coins (built, #454).** Every finished product has a festival use and a market use. Festivals: bread on the harvest table, cheese at St Martin's, embroidery as decoration, and a famous product on the table adds fame points. Market: each buyer pays 30% more for the product its culture wants (Saxon town: embroidery; Romanian village: cheese; Hungarian village: bread), on top of fame. Coins buy, on market day: better seed (farmers +10% a level, 3 levels), tools (everyone +5% a level, 3 levels), each level costing one more base price, and a craftsperson family of a learned product trade (150 coins, needs an empty house). The goals strip offers product goals (bread, cheese, embroidery in store) once the chain is learned. Numbers in `balance.purchases` and `balance.market`.
 
 **Fame.** Each product has a fame level for your village. Fame grows as you make and sell good batches and win festival prizes. It drops slowly if you stop. High fame brings better prices and draws craftspeople who want to work in a famous village. The levels, growth and decay are set in decision 4 below.
 

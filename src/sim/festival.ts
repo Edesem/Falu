@@ -324,9 +324,15 @@ function freeColor(state: GameState, others: FamilyCandidate[]): string {
 /** A family that might ask to join; `others` are the families already offered alongside it. */
 export function generateCandidate(state: GameState, others: FamilyCandidate[] = [], wantedTrade?: WorkJob): FamilyCandidate {
   const taken = new Set([...state.families.map((f) => f.surname), ...others.map((c) => c.surname)]);
-  const cultures = Object.entries(families.cultureWeights) as [Culture, number][];
+  const allCultures = Object.entries(families.cultureWeights) as [Culture, number][];
+  // A wanted trade is drawn only from cultures that still have a family of it, so the draw never misses.
+  const cultures = wantedTrade
+    ? allCultures.filter(([c]) => families.surnames[c].some((x) => x.trade.includes(wantedTrade) && !taken.has(x.surname)))
+    : allCultures;
+  if (cultures.length === 0) throw new Error('No free surnames left');
+  const total = wantedTrade ? cultures.reduce((sum, [, w]) => sum + w, 0) : 1;
   for (let attempt = 0; attempt < 50; attempt++) {
-    let r = nextRandom(state);
+    let r = nextRandom(state) * total;
     let culture: Culture = cultures[0][0];
     for (const [c, w] of cultures) {
       if (r < w) {

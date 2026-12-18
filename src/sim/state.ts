@@ -243,6 +243,8 @@ export interface GameState {
   fono: FonoState;
   identity?: Culture;
   market?: import('./market').MarketState;
+  /** Levels bought with coins at market day: better seed (farmers' yield) and tools (every worker's speed). */
+  purchases?: { seed: number; tools: number };
   /** A family asking to settle in a free house, waiting for the player's answer. */
   settlers?: FamilyCandidate;
 }
@@ -250,7 +252,7 @@ export interface GameState {
 export interface Goal {
   /** The id of the template in goals.json it was made from. */
   id: string;
-  kind: 'stockpile' | 'build' | 'people' | 'festival' | 'land';
+  kind: 'stockpile' | 'build' | 'people' | 'festival' | 'land' | 'product';
   /** The goal as the player reads it, target filled in. */
   text: string;
   target: number;

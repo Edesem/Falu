@@ -9,6 +9,7 @@ import { BUILDING_SPECS, type BuildingKind } from './map';
 import { createRng } from './rng';
 import { grantRenown } from './renown';
 import { isUnlocked } from './unlocks';
+import { productDefs, stockOf } from './workshops';
 import { activeFamilies, addLog, type Goal, type GameState, type Resource } from './state';
 
 /** One entry of `goals.json`. Which of the optional fields apply depends on `kind`. */
@@ -26,6 +27,8 @@ export interface GoalTemplate {
   /** A fixed target; stockpile goals use `base` and `perPerson` instead. */
   target?: number;
   resource?: Resource;
+  /** For a `product` goal: the product to hold in store; offered once the village has learned it. */
+  product?: string;
   base?: number;
   perPerson?: number;
   building?: BuildingKind;
@@ -90,6 +93,9 @@ export function goalProgress(s: GameState, g: Goal): { have: number; need: numbe
     case 'stockpile':
       have = Math.floor(s.resources[t.resource!]);
       break;
+    case 'product':
+      have = Math.floor(stockOf(s, t.product!));
+      break;
     case 'build':
       have = (s.built[t.building!] ?? 0) - g.baseline;
       break;
@@ -132,6 +138,10 @@ export function eligibleTemplates(s: GameState): GoalTemplate[] {
       case 'stockpile':
         // Not already met, and within what the stores can hold.
         return s.resources[t.resource!] < targetOf(s, t) && targetOf(s, t) <= storageCap(s);
+      case 'product': {
+        const learned = productDefs()[t.product!]?.learnedWith;
+        return !!learned && s.progression.taken.includes(learned) && stockOf(s, t.product!) < t.target! && t.target! <= storageCap(s);
+      }
       case 'build':
         if (!isUnlocked(s, t.building!)) return false;
         return BUILDING_SPECS[t.building!].rule !== 'plot' || freePlots(s) > 0;
