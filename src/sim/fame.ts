@@ -65,7 +65,7 @@ export function addFame(state: GameState, id: string, points: number): void {
   const r = record(state, id);
   const before = levelOf(r.points);
   r.points += points;
-  r.lastMade ??= state.day; // fame won another way starts its year of grace now
+  r.lastMade = Math.max(r.lastMade ?? 0, state.day); // fame won today (a sale, a prize) starts a new year of grace
   const level = levelOf(r.points);
   if (level > before) {
     r.peak = Math.max(r.peak, level);

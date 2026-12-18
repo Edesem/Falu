@@ -179,6 +179,17 @@ describe('fame decays', () => {
     expect(famePoints(s, 'bread')).toBe(25);
   });
 
+  it('fame won today restarts the year even if the product was last made long ago', () => {
+    const s = bakery();
+    s.day = 10;
+    addFame(s, 'bread', 30);
+    s.day = 10 + YEAR * 3;
+    addFame(s, 'bread', 10); // a prize or a sale
+    s.day += D;
+    decayFame(s);
+    expect(famePoints(s, 'bread')).toBe(40);
+  });
+
   it('a product that is made again stops decaying', () => {
     const s = bakery();
     addFame(s, 'bread', 30);
