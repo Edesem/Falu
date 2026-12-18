@@ -1,6 +1,6 @@
 import balance from './balance.json';
 import { applyCommand } from './commands';
-import { homePoint, WORK_DAY } from './orders';
+import { homePoint, walkable, WORK_DAY } from './orders';
 import { createFullVillage, createInitialState } from './state';
 import { isExplored } from './fog';
 import { advanceDay } from './tick';
@@ -44,7 +44,7 @@ describe('sight from the day\'s walking', () => {
     const node = { id: 5000, kind: 'tree' as const, x: Math.min(s.map.width - 4, hx + 32), y: hy, amount: 30 };
     s.nodes.push(node);
     s.explored.fill(1);
-    const target = kind === 'node' ? ({ type: 'node', id: node.id } as const) : ({ type: 'point', x: node.x, y: node.y } as const);
+    const target = kind === 'node' ? ({ type: 'node', id: node.id } as const) : ({ type: 'point', x: node.x + 0.6, y: node.y } as const); // beside the tree: nobody can stand on it
     expect(applyCommand(s, { type: 'orderVillager', villagerId: who.id, target })).toBeNull();
     s.explored.fill(0);
     return { s, node };
@@ -99,7 +99,9 @@ describe('an order given mid-day (#261)', () => {
     const s = createFullVillage(1);
     const v = s.villagers.find((x) => x.age >= 20)!;
     const [hx, hy] = homePoint(s, v);
-    expect(applyCommand(s, { type: 'orderVillager', villagerId: v.id, target: { type: 'point', x: Math.min(s.map.width - 1, hx + 40), y: hy, dayFraction: 0.6 } })).toBeNull();
+    const x = Math.min(s.map.width - 1, hx + 40);
+    const y = [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5].map((d) => hy + d).find((yy) => walkable(s, x, yy))!; // somewhere open: not in a tree
+    expect(applyCommand(s, { type: 'orderVillager', villagerId: v.id, target: { type: 'point', x, y, dayFraction: 0.6 } })).toBeNull();
     const t = v.task!;
     expect(t.type).toBe('go');
     const start = t.type === 'go' ? [t.fromX, t.fromY] : [];

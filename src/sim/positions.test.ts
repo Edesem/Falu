@@ -1,5 +1,6 @@
 import { stepWork, walkable, WORK_DAY } from './orders';
 import { pointInObb } from './geom';
+import { findPath } from './pathfinding';
 import { addBuilding, buildingObb } from './building';
 import balance from './balance.json';
 import { calendarOf } from './calendar';
@@ -377,7 +378,10 @@ describe('a moved villager sent to work', () => {
     const house = s.buildings.find((x) => x.kind === 'house')!;
     // A long walk across the map, ordered just before midnight, so it is still under way when winter starts.
     const x = house.x + 40;
-    expect(applyCommand(s, { type: 'orderVillager', villagerId: v.id, target: { type: 'point', x, y: house.y, dayFraction: 0.99 } })).toBeNull();
+    s.nodes = []; // the walk goes round things; here it is a straight one across bare ground
+    s.plots = [];
+    const y = [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5].map((d) => house.y + d).find((yy) => walkable(s, x, yy) && findPath(s, yardOf(s, v), [x, yy])?.length === 2)!;
+    expect(applyCommand(s, { type: 'orderVillager', villagerId: v.id, target: { type: 'point', x, y, dayFraction: 0.99 } })).toBeNull();
     const task = v.task as Extract<NonNullable<typeof v.task>, { type: 'go' }>;
     expect(task.walked).toBeLessThan(0);
     const d = Math.hypot(task.x - task.fromX, task.y - task.fromY);

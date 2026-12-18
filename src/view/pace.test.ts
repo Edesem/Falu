@@ -21,14 +21,17 @@ describe('walk pace to an object vs open ground', () => {
         const v = s.villagers.find((x) => x.age >= 20)!;
         const h = homeOf(s, v);
         const tree = s.nodes.find((n) => n.kind === 'tree')!;
-        const spot = Array.from({ length: 360 }, (_, i) => [h[0] + Math.cos(i) * 18, h[1] + Math.sin(i) * 18]).find(([x, y]) => walkable(s, x, y))!;
+        const toward = (x: number, y: number) => [x + ((h[0] - x) / 18) * 0.6, y + ((h[1] - y) / 18) * 0.6];
+        const spot = Array.from({ length: 360 }, (_, i) => [h[0] + Math.cos(i) * 18, h[1] + Math.sin(i) * 18]).find(([x, y]) => walkable(s, x, y) && walkable(s, ...(toward(x, y) as [number, number])))!;
         tree.x = spot[0];
         tree.y = spot[1];
         tree.amount = 100;
         // Gatherers start walking when the working day does.
         const f0 = Math.max(startF, WORK_DAY.atWork);
         at(s, v, f0);
-        const target = kind === 'tree' ? ({ type: 'node', id: tree.id, dayFraction: f0 } as const) : ({ type: 'point', x: spot[0], y: spot[1], dayFraction: f0 } as const);
+        // A walk to a point stops just short of the tree, as a gatherer does: nobody can stand on it.
+        const beside = toward(spot[0], spot[1]);
+        const target = kind === 'tree' ? ({ type: 'node', id: tree.id, dayFraction: f0 } as const) : ({ type: 'point', x: beside[0], y: beside[1], dayFraction: f0 } as const);
         expect(applyCommand(s, { type: 'orderVillager', villagerId: v.id, target })).toBeNull();
         const p0 = at(s, v, f0);
         // Short enough that the gatherer is still on the way out: a load is 10 seconds of work, so they turn round within about 20 seconds.

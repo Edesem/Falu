@@ -7,6 +7,7 @@ import { JOB_SPECS } from './jobs';
 import { bankPoint, distanceToWater, riverBankPoint } from './world';
 import { gatherSpot, homePoint, standingSpot, yardOf, yardPoint, villageCentre, walkerSpot, walkUnitsPerDay, WORK_DAY } from './orders';
 import { buildSpot, slotPoint } from './slots';
+import { pathLength, pointAlong, routeBetween } from './pathfinding';
 import type { GameState, Villager } from './state';
 
 const O = balance.orders;
@@ -117,9 +118,13 @@ export function workplaceOf(s: GameState, v: Villager): Point {
   return slotPoint(b, slot);
 }
 
-function lerp(a: Point, b: Point, t: number): Point {
-  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+/** The point a fraction of the way along the way between two points, which goes round buildings, plots, trees and water. */
+function lerp(s: GameState, a: Point, b: Point, t: number): Point {
+  return pointAlong(routeBetween(s, a, b), t);
 }
+
+/** How far it is to walk between two points, by the same way. */
+const walkLength = (s: GameState, a: Point, b: Point): number => pathLength(routeBetween(s, a, b));
 
 /**
  * The working day as fractions of a game day (see `daylight.ts` for the clock): set out at 08:00 (the walk lasts as long as the distance needs, capped by its window),
@@ -188,13 +193,13 @@ function carolSpot(s: GameState, v: Villager, dayFraction: number): Point | null
   if (!carolSingers(s).some((x) => x.id === v.id)) return null;
   const route = carolRoute(s);
   if (route.length === 0) return null;
-  const lengths = route.slice(1).map((p, i) => Math.hypot(p[0] - route[i][0], p[1] - route[i][1]));
+  const lengths = route.slice(1).map((p, i) => walkLength(s, route[i], p));
   const total = lengths.reduce((a, b) => a + b, 0);
   const w = Math.min(1, Math.max(0, (dayFraction - AT_FONO) / (LEAVE_FONO - AT_FONO)));
   let walked = w * total;
   for (let i = 0; i < lengths.length; i++) {
     if (walked <= lengths[i] || i === lengths.length - 1) {
-      const p = lerp(route[i], route[i + 1], lengths[i] === 0 ? 1 : Math.min(1, walked / lengths[i]));
+      const p = lerp(s, route[i], route[i + 1], lengths[i] === 0 ? 1 : Math.min(1, walked / lengths[i]));
       return spread(p, v);
     }
     walked -= lengths[i];
@@ -242,9 +247,9 @@ function fromLead(s: GameState, v: Villager, dayFraction: number, route: Point):
   if (!lead) return route;
   const elapsed = s.day - lead.day + dayFraction - lead.at;
   if (elapsed < 0) return [lead.x, lead.y];
-  const days = Math.hypot(route[0] - lead.x, route[1] - lead.y) / walkUnitsPerDay(s, lead.day); // the pace when they set out, so a season change mid-walk doesn't rewind them
+  const days = walkLength(s, [lead.x, lead.y], route) / walkUnitsPerDay(s, lead.day); // the pace when they set out, so a season change mid-walk doesn't rewind them
   if (elapsed >= days) return route;
-  return lerp([lead.x, lead.y], route, elapsed / days);
+  return lerp(s, [lead.x, lead.y], route, elapsed / days);
 }
 
 /** Where a villager stands at a fraction (0..1) of the day: walk out, work, walk home (by way of the fonó on winter evenings), sleep. */
@@ -275,8 +280,8 @@ function routinePosition(s: GameState, v: Villager, dayFraction: number, house: 
   const pace = walkUnitsPerDay(s);
   // Each leg takes as long as the distance needs at the walking pace, within its window of the day, then they stand and wait.
   const leg = (from: Point, to: Point, start: number, window: number): Point => {
-    const days = Math.min(window, Math.hypot(to[0] - from[0], to[1] - from[1]) / pace);
-    return days <= 0 || dayFraction >= start + days ? to : lerp(from, to, Math.max(0, dayFraction - start) / days);
+    const days = Math.min(window, walkLength(s, from, to) / pace);
+    return days <= 0 || dayFraction >= start + days ? to : lerp(s, from, to, Math.max(0, dayFraction - start) / days);
   };
   if (dayFraction <= AT_WORK && !(task?.type === 'gather' && task.early)) return leg(home, workAt(0), 0, AT_WORK);
   if (dayFraction < LEAVE_WORK) return workAt((dayFraction - AT_WORK) / (LEAVE_WORK - AT_WORK));
