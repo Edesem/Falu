@@ -1,3 +1,4 @@
+import balance from './balance.json';
 import { findPath, pathLength, pointAlong, blockedAt, WALK_CLEARANCE, type PathWorld, type Pt } from './pathfinding';
 import { pointInObb } from './geom';
 import { inWater } from './world';
@@ -71,12 +72,8 @@ describe('findPath: going round things', () => {
     expect(route(w, [10, 20.4], [30, 20.4])[1][1]).toBeGreaterThan(20);
   });
 
-  it.each([
-    ['tree', 0.3],
-    ['stone', 0.35],
-    ['bush', 0.3],
-    ['outcrop', 0.9],
-  ] as const)('goes round a %s', (kind, radius) => {
+  it.each(['tree', 'stone', 'bush', 'outcrop'] as const)('goes round a %s', (kind) => {
+    const radius = balance.orders.collision.radius[kind];
     const n = node(kind, 20, 20);
     const p = route(meadow({ nodes: [n] }), [10, 20], [30, 20]);
     expect(p.length).toBeGreaterThan(2);

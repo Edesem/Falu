@@ -828,6 +828,10 @@
     "scatterRadius": 2.6,
     "scatterTries": 12,
     "bankGap": 0.3,
+    "collision": {
+      "clearance": 0.12,
+      "radius": { "tree": 0.12, "stone": 0.35, "bush": 0.3, "outcrop": 0.9 }
+    },
     "searchRadius": 12,
     "winterSpeed": 0.5,
     "buildPointsPerSecond": 1,

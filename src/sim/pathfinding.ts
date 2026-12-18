@@ -22,7 +22,7 @@ export type { Pt };
  */
 
 /** How far a walker keeps from the edge of anything solid. */
-export const WALK_CLEARANCE = 0.12;
+export const WALK_CLEARANCE = balance.orders.collision.clearance;
 
 /** The slice of the game these queries read (a `GameState` is one, so is a hand-made test world). */
 export interface PathWorld {
@@ -35,7 +35,8 @@ export interface PathWorld {
 /** Flat ground that people may cross: the green and the clay pit are not in the way. */
 const WALK_OVER: readonly BuildingKind[] = ['green', 'clayPit'];
 
-const RADIUS = balance.placement.nodeRadius as Record<string, number>;
+/** How wide each kind of node is to someone walking: a tree is its trunk, not its crown, so people can wind between the trees of a forest. */
+const RADIUS = balance.orders.collision.radius as Record<string, number>;
 
 /** Whether a node is standing in the way: a living tree or bush, a stone or an outcrop with something left. Sheep wander, so they never block. */
 function solidNode(n: GameNode): boolean {
@@ -114,16 +115,82 @@ function cuts(sh: Shape, ax: number, ay: number, bx: number, by: number): boolea
   return true;
 }
 
-const SIDES = 8;
-
 function circleShape(x: number, y: number, r: number): Shape {
   // A regular polygon whose edges are `r` away at their nearest, so it holds the whole circle; its corners are what the path bends round.
-  const R = r / Math.cos(Math.PI / SIDES);
-  return shapeOf(Array.from({ length: SIDES }, (_, i): Pt => [x + Math.cos((i / SIDES) * Math.PI * 2) * R, y + Math.sin((i / SIDES) * Math.PI * 2) * R]));
+  // Small things (a trunk, a bush) get six sides, since a forest holds thousands of them; a big rock gets ten.
+  const sides = r < 0.6 ? 6 : 10;
+  const R = r / Math.cos(Math.PI / sides);
+  return shapeOf(Array.from({ length: sides }, (_, i): Pt => [x + Math.cos((i / sides) * Math.PI * 2) * R, y + Math.sin((i / sides) * Math.PI * 2) * R]));
 }
 
 function boxShape(b: { x: number; y: number; rot: number; w: number; h: number }, grow: number): Shape {
   return shapeOf(obbCorners({ x: b.x, y: b.y, rot: b.rot, w: b.w + 2 * grow, h: b.h + 2 * grow }));
+}
+
+/** Obstacles filed by the map cells they touch, so a test looks only at what is near the line. The cells are for sampling only. */
+class ShapeGrid {
+  private static readonly CELL = 2;
+  private cols: number;
+  private rows: number;
+  private cells: (number[] | undefined)[];
+  private seen: Uint32Array;
+  private stamp = 0;
+  constructor(
+    readonly shapes: Shape[],
+    width: number,
+    height: number,
+  ) {
+    this.cols = Math.floor(width / ShapeGrid.CELL) + 1;
+    this.rows = Math.floor(height / ShapeGrid.CELL) + 1;
+    this.cells = new Array(this.cols * this.rows);
+    this.seen = new Uint32Array(shapes.length);
+    shapes.forEach((sh, i) => {
+      // Shapes that hang over the map's edge are filed in the edge cells.
+      for (let cy = this.row(sh.minY); cy <= this.row(sh.maxY); cy++)
+        for (let cx = this.col(sh.minX); cx <= this.col(sh.maxX); cx++) {
+          const list = this.cells[cy * this.cols + cx];
+          if (list) list.push(i);
+          else this.cells[cy * this.cols + cx] = [i];
+        }
+    });
+  }
+  private col = (x: number) => Math.max(0, Math.min(this.cols - 1, Math.floor(x / ShapeGrid.CELL)));
+  private row = (y: number) => Math.max(0, Math.min(this.rows - 1, Math.floor(y / ShapeGrid.CELL)));
+
+  /** Whether the segment passes through the inside of any shape. */
+  cuts(ax: number, ay: number, bx: number, by: number): boolean {
+    const C = ShapeGrid.CELL;
+    this.stamp++;
+    const dx = bx - ax;
+    const dy = by - ay;
+    const len2 = dx * dx + dy * dy;
+    const long = len2 > 4 * C * C;
+    for (let cy = this.row(Math.min(ay, by)); cy <= this.row(Math.max(ay, by)); cy++)
+      for (let cx = this.col(Math.min(ax, bx)); cx <= this.col(Math.max(ax, bx)); cx++) {
+        const list = this.cells[cy * this.cols + cx];
+        if (!list) continue;
+        if (long) {
+          // A long slanting line crosses only some of the cells in its box: skip the ones it passes far from.
+          const px = (cx + 0.5) * C - ax;
+          const py = (cy + 0.5) * C - ay;
+          const t = Math.max(0, Math.min(1, (px * dx + py * dy) / len2));
+          if (Math.hypot(px - dx * t, py - dy * t) > C * 0.75) continue;
+        }
+        for (const i of list) {
+          if (this.seen[i] === this.stamp) continue;
+          this.seen[i] = this.stamp;
+          if (cuts(this.shapes[i], ax, ay, bx, by)) return true;
+        }
+      }
+    return false;
+  }
+
+  /** Whether a point is strictly inside a shape other than `except`. */
+  inside(x: number, y: number, except?: Shape): boolean {
+    const list = this.cells[this.row(y) * this.cols + this.col(x)];
+    if (list) for (const i of list) if (this.shapes[i] !== except && inside(this.shapes[i], x, y)) return true;
+    return false;
+  }
 }
 
 /** Everything solid that the walk may meet, as grown shapes; `grow` is the clearance. Only those whose reach touches the ellipse of walks no longer than `bound`. */
@@ -173,66 +240,124 @@ const hasWater = (map: GameMap) => (map.streams ?? []).length > 0 || map.regions
 
 /**
  * Whether someone cannot stand at a world point: off the map, in the water, in a building or a plot, or on a tree, bush, stone or
- * rock outcrop (inside its own radius; its edge is open, which is where gatherers stand).
+ * rock outcrop (inside its radius and the clearance; just outside is open, which is where gatherers stand).
  */
 export function blockedAt(world: PathWorld, x: number, y: number): boolean {
   const { map } = world;
   if (x < 0 || y < 0 || x > map.width || y > map.height) return true;
   if (inWater(map, x, y)) return true;
   if (world.buildings.some((b) => pointInObb([x, y], b)) || world.plots.some((p) => pointInObb([x, y], p))) return true;
-  return world.nodes.some((n) => solidNode(n) && Math.hypot(n.x - x, n.y - y) < (RADIUS[n.kind] ?? 0.3));
+  return world.nodes.some((n) => solidNode(n) && Math.hypot(n.x - x, n.y - y) < (RADIUS[n.kind] ?? 0.3) + WALK_CLEARANCE);
 }
 
 const WATER_GAP = 0.15;
 const SAMPLE_STEP = 0.25;
 
+/** A dry spot to bend round beside the water, with the spots either side of it along the shore (when it has any). */
+interface Shore {
+  at: Pt;
+  beside?: readonly [Pt, Pt];
+}
+
 /** Dry corners to bend round on the shores in the ellipse: the lake's vertices pushed out, points beside each stream's banks, and the dry ends of every bridge and ford. */
-function shoreVertices(map: GameMap, near: (x: number, y: number) => boolean, crossings: readonly Crossing[]): Pt[] {
-  const out: Pt[] = [];
-  const dry = (p: Pt) => p[0] >= 0 && p[1] >= 0 && p[0] <= map.width && p[1] <= map.height && distanceToWater(map, p[0], p[1], WATER_GAP * 2) >= WATER_GAP;
+function shoreVertices(map: GameMap, near: (x: number, y: number) => boolean, crossings: readonly Crossing[]): Shore[] {
+  const out: Shore[] = [];
+  const onMap = (p: Pt) => p[0] >= 0 && p[1] >= 0 && p[0] <= map.width && p[1] <= map.height;
+  const dry = (p: Pt) => onMap(p) && distanceToWater(map, p[0], p[1], WATER_GAP * 2) >= WATER_GAP;
   for (const r of map.regions) {
     if (r.kind !== 'pond') continue;
-    const cx = r.points.reduce((t, p) => t + p[0], 0) / r.points.length;
-    const cy = r.points.reduce((t, p) => t + p[1], 0) / r.points.length;
-    for (const v of r.points) {
-      if (!near(v[0], v[1])) continue;
+    const k = r.points.length;
+    const cx = r.points.reduce((t, p) => t + p[0], 0) / k;
+    const cy = r.points.reduce((t, p) => t + p[1], 0) / k;
+    // Each vertex pushed out from the middle until it is clear of the water (kept even if off the map, to be a neighbour).
+    const pushed = r.points.map((v): Pt | null => {
       const len = Math.hypot(v[0] - cx, v[1] - cy) || 1;
       for (let push = WATER_GAP; push <= 3; push += 0.05) {
         const p: Pt = [v[0] + ((v[0] - cx) / len) * push, v[1] + ((v[1] - cy) / len) * push];
-        if (dry(p)) {
-          out.push(p);
-          break;
-        }
+        if (distanceToWater(map, p[0], p[1], WATER_GAP * 2) >= WATER_GAP) return p;
       }
-    }
+      return null;
+    });
+    r.points.forEach((v, i) => {
+      const p = pushed[i];
+      const before = pushed[(i + k - 1) % k];
+      const after = pushed[(i + 1) % k];
+      if (p && onMap(p) && near(v[0], v[1])) out.push({ at: p, beside: before && after ? [before, after] : undefined });
+    });
   }
   for (const st of map.streams ?? []) {
     const pts = st.points;
-    for (let i = 0; i < pts.length; i += 2) {
-      if (!near(pts[i][0], pts[i][1])) continue;
+    const bank = (i: number, side: number): Pt => {
       const a = pts[Math.max(0, i - 1)];
       const b = pts[Math.min(pts.length - 1, i + 1)];
       const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-      const off = (st.widths[i] ?? 0) / 2 + WATER_GAP + 0.1;
+      const off = (st.widths[Math.max(0, Math.min(pts.length - 1, i))] ?? 0) / 2 + WATER_GAP + 0.1;
+      return [pts[i][0] - ((b[1] - a[1]) / len) * off * side, pts[i][1] + ((b[0] - a[0]) / len) * off * side];
+    };
+    for (let i = 0; i < pts.length; i += 2) {
+      if (!near(pts[i][0], pts[i][1])) continue;
       for (const side of [1, -1]) {
-        const p: Pt = [pts[i][0] - ((b[1] - a[1]) / len) * off * side, pts[i][1] + ((b[0] - a[0]) / len) * off * side];
-        if (dry(p)) out.push(p);
+        const p = bank(i, side);
+        if (dry(p)) out.push({ at: p, beside: [bank(Math.max(0, i - 2), side), bank(Math.min(pts.length - 1, i + 2), side)] });
       }
     }
   }
   for (const c of crossings) {
     for (const side of [1, -1]) {
       const p: Pt = [c.x + Math.cos(c.angle) * (c.length / 2 + WATER_GAP + 0.1) * side, c.y + Math.sin(c.angle) * (c.length / 2 + WATER_GAP + 0.1) * side];
-      if (near(p[0], p[1]) && dry(p)) out.push(p);
+      if (near(p[0], p[1]) && dry(p)) out.push({ at: p });
     }
   }
   return out;
 }
 
-/** Most corners one search will look at; a bigger tangle is given up on (callers fall back to a straight walk). */
-const MAX_VERTICES = 1500;
+/** A binary heap of corner numbers, cheapest first. A corner can be queued again at a lower price; the stale entry is skipped when it comes up. */
+class MinHeap {
+  private ids: number[] = [];
+  private keys: number[] = [];
+  push(id: number, key: number): void {
+    let i = this.ids.length;
+    this.ids.push(id);
+    this.keys.push(key);
+    while (i > 0) {
+      const up = (i - 1) >> 1;
+      if (this.keys[up] <= key) break;
+      this.ids[i] = this.ids[up];
+      this.keys[i] = this.keys[up];
+      i = up;
+    }
+    this.ids[i] = id;
+    this.keys[i] = key;
+  }
+  /** The cheapest corner, removed; -1 when the heap is empty. */
+  pop(): number {
+    const n = this.ids.length;
+    if (n === 0) return -1;
+    const top = this.ids[0];
+    const id = this.ids.pop()!;
+    const key = this.keys.pop()!;
+    if (n > 1) {
+      let i = 0;
+      for (;;) {
+        let c = 2 * i + 1;
+        if (c >= n - 1) break;
+        if (c + 1 < n - 1 && this.keys[c + 1] < this.keys[c]) c++;
+        if (this.keys[c] >= key) break;
+        this.ids[i] = this.ids[c];
+        this.keys[i] = this.keys[c];
+        i = c;
+      }
+      this.ids[i] = id;
+      this.keys[i] = key;
+    }
+    return top;
+  }
+}
 
-/** One search over everything that can matter for walks no longer than `bound`. Returns the path, or null when there is none among those obstacles. */
+/** Most corners one search will look at; a bigger tangle is given up on (callers fall back to a straight walk). */
+const MAX_VERTICES = 30000;
+
+/** One search over everything that can matter for walks no longer than `bound`. Returns the path, or null when there is none that short. */
 function search(world: PathWorld, from: Pt, to: Pt, bound: number): Pt[] | null {
   const { map } = world;
   const crossings = crossingsOf(map);
@@ -240,8 +365,9 @@ function search(world: PathWorld, from: Pt, to: Pt, bound: number): Pt[] | null 
   const near = (x: number, y: number) => bound === Infinity || Math.hypot(x - from[0], y - from[1]) + Math.hypot(x - to[0], y - to[1]) <= bound;
   // Anything the walker starts in or is going into does not stop them (their own house, the field they work in).
   const shapes = obstaclesFor(world, from, to, bound, WALK_CLEARANCE).filter((sh) => !inside(sh, from[0], from[1]) && !inside(sh, to[0], to[1]));
+  const grid = new ShapeGrid(shapes, map.width, map.height);
   const clear = (a: Pt, b: Pt): boolean => {
-    for (const sh of shapes) if (cuts(sh, a[0], a[1], b[0], b[1])) return false;
+    if (grid.cuts(a[0], a[1], b[0], b[1])) return false;
     if (water) {
       const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
       const n = Math.ceil(len / SAMPLE_STEP);
@@ -262,14 +388,22 @@ function search(world: PathWorld, from: Pt, to: Pt, bound: number): Pt[] | null 
 
   const verts: Pt[] = [from, to];
   const onMap = (p: Pt) => p[0] >= 0 && p[1] >= 0 && p[0] <= map.width && p[1] <= map.height;
+  // For each corner of an obstacle, the two corners beside it: a walk only bends round a corner when both lie on the same side of the way in.
+  const sides: (readonly [Pt, Pt] | undefined)[] = [undefined, undefined];
   for (const sh of shapes) {
-    for (const p of sh.pts) {
-      if (!onMap(p) || shapes.some((o) => o !== sh && inside(o, p[0], p[1]))) continue;
+    const k = sh.pts.length;
+    sh.pts.forEach((p, i) => {
+      if (!onMap(p) || grid.inside(p[0], p[1], sh)) return;
       verts.push(p);
-    }
+      sides.push([sh.pts[(i + k - 1) % k], sh.pts[(i + 1) % k]]);
+    });
   }
   if (water) {
-    for (const p of shoreVertices(map, near, crossings)) if (!shapes.some((o) => inside(o, p[0], p[1]))) verts.push(p);
+    for (const sv of shoreVertices(map, near, crossings))
+      if (!grid.inside(sv.at[0], sv.at[1])) {
+        verts.push(sv.at);
+        sides.push(sv.beside);
+      }
   }
   if (verts.length > MAX_VERTICES) return null;
 
@@ -278,27 +412,33 @@ function search(world: PathWorld, from: Pt, to: Pt, bound: number): Pt[] | null 
   const g = new Float64Array(n).fill(Infinity);
   const prev = new Int32Array(n).fill(-1);
   const closed = new Uint8Array(n);
-  const h = (i: number) => Math.hypot(verts[i][0] - to[0], verts[i][1] - to[1]);
+  const h = new Float64Array(n);
+  for (let i = 0; i < n; i++) h[i] = Math.hypot(verts[i][0] - to[0], verts[i][1] - to[1]);
   g[0] = 0;
-  const open = new Set<number>([0]);
-  while (open.size) {
-    let cur = -1;
-    let best = Infinity;
-    for (const i of open) {
-      const f = g[i] + h(i);
-      if (f < best) [best, cur] = [f, i];
-    }
-    if (cur === 1) break;
-    open.delete(cur);
+  const open = new MinHeap();
+  open.push(0, h[0]);
+  for (let cur = open.pop(); cur >= 0 && cur !== 1; cur = open.pop()) {
+    if (closed[cur]) continue;
     closed[cur] = 1;
+    const [cx, cy] = verts[cur];
     for (let j = 0; j < n; j++) {
-      if (closed[j] || j === cur) continue;
-      const step = Math.hypot(verts[j][0] - verts[cur][0], verts[j][1] - verts[cur][1]);
-      if (g[cur] + step >= g[j] - 1e-12) continue;
+      if (closed[j]) continue;
+      const bend = sides[j];
+      if (bend) {
+        // Only corners the line from here just grazes can be a bend in the shortest walk; ones it would have to cut across are never worth the trouble.
+        const ex = verts[j][0] - cx;
+        const ey = verts[j][1] - cy;
+        const s1 = ex * (bend[0][1] - verts[j][1]) - ey * (bend[0][0] - verts[j][0]);
+        const s2 = ex * (bend[1][1] - verts[j][1]) - ey * (bend[1][0] - verts[j][0]);
+        if (s1 * s2 < -1e-12) continue;
+      }
+      const step = Math.hypot(verts[j][0] - cx, verts[j][1] - cy);
+      const cost = g[cur] + step;
+      if (cost >= g[j] - 1e-12 || cost + h[j] > bound + 1e-9) continue;
       if (!clear(verts[cur], verts[j])) continue;
-      g[j] = g[cur] + step;
+      g[j] = cost;
       prev[j] = cur;
-      open.add(j);
+      open.push(j, cost + h[j]);
     }
   }
   if (prev[1] < 0) return null;
@@ -316,18 +456,13 @@ export function findPath(world: PathWorld, from: Pt, to: Pt): Pt[] | null {
   const onMap = (p: Pt) => p[0] >= 0 && p[1] >= 0 && p[0] <= map.width && p[1] <= map.height;
   if (!onMap(from) || !onMap(to)) return null;
   const direct = Math.hypot(to[0] - from[0], to[1] - from[1]);
-  // First look only at things near the straight line: if the best walk found is no longer than the area looked at allows, nothing
-  // outside it could have made a shorter one. Otherwise look wider, up to the whole map.
-  let bound = direct * 1.3 + 4;
-  for (;;) {
+  // First look only for a walk close to the straight line, and only at things near it: a walk that short cannot be beaten by
+  // anything outside that area, so it is the shortest. If there is none, allow longer walks and look wider, up to the whole map.
+  for (const bound of [direct * 1.08 + 1, direct * 1.4 + 4, direct * 2.5 + 10, Infinity]) {
     const path = search(world, from, to, bound);
-    if (path) {
-      const len = pathLength(path);
-      if (bound === Infinity || len <= bound) return path;
-      bound = len;
-    } else if (bound === Infinity) return null;
-    else bound = bound * 2 > 4 * Math.hypot(map.width, map.height) ? Infinity : bound * 2;
+    if (path) return path;
   }
+  return null;
 }
 
 /** How long a path is. */
