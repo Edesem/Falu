@@ -6,6 +6,7 @@ import { checkGoals, expireGoals, fillGoals } from './goals';
 import { decayFame } from './fame';
 import { openMarket } from './market';
 import { storageCap } from './building';
+import { returnLent, rollEvent } from './events';
 import { askToSettle, assignHouses, holdDueFestivals, updateNextFestival } from './festival';
 import { dailyGrain, dailyProduction, gainSkill } from './jobs';
 import { winterEvening } from './fono';
@@ -123,6 +124,8 @@ export function advanceDay(state: GameState, sightFrom = 0): void {
     openMarket(state);
   }
   updateNextFestival(state);
+  returnLent(state);
+  rollEvent(state); // after the festival and market are known, so it never lands on them
   checkTier(state); // the tier's requirements are met by the day's work
   // Goals are checked once a day, after the season has turned: a lapsed one is dropped and the strip is topped up.
   checkGoals(state);

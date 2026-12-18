@@ -247,6 +247,19 @@ export interface GameState {
   purchases?: { seed: number; tools: number };
   /** A family asking to settle in a free house, waiting for the player's answer. */
   settlers?: FamilyCandidate;
+  /** Seasonal events: the open card, what has been answered, and workers lent out. */
+  events: EventsState;
+}
+
+export interface EventsState {
+  /** The event card waiting for the player's answer. */
+  pending?: { id: string; day: number };
+  history: { id: string; day: number; option: number }[];
+  /** The season (days / daysPerSeason) whose event day has been drawn, and that day. */
+  scheduledSeason?: number;
+  nextDay?: number;
+  /** Workers away on an errand, who return to `job` on day `until`. */
+  away: { villagerId: number; job: Job; until: number }[];
 }
 
 export interface Goal {
@@ -388,6 +401,7 @@ function generateInitialState(seed: number, villageName: string, kind: 'bare' | 
     renown: 0,
     progression: newProgression(),
     goals: newGoals(),
+    events: { history: [], away: [] },
     fono: emptyFono(),
   };
   for (const f of families) {
