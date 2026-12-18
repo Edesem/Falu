@@ -7,6 +7,7 @@ import type { BuildingKind } from './map';
 import { createRng } from './rng';
 import { grantRenown } from './renown';
 import { canWork } from './jobs';
+import { upgradeLevel } from './purchases';
 import { addLog, ageGroupOf, type Culture, type EventsState, type GameState, type Resource } from './state';
 
 /** What an option does when chosen. Every kind is gentle: none can make a family leave (cozy mode or not). */
@@ -20,6 +21,12 @@ export type EventEffect =
   | { kind: 'goal'; id: string }
   /** A family asks to settle in a free house. */
   | { kind: 'newcomer' }
+  /** A level of better seed (or tools), as the market sells; ignored once at the top level. */
+  | { kind: 'upgrade'; id: 'seed' | 'tools' }
+  /** Each sheep in the village is lost with this chance, one at most (a gentle risk, never a death). */
+  | { kind: 'riskSheep'; chance: number }
+  /** Music points for the next festival's score. */
+  | { kind: 'festivalMusic'; points: number }
   | { kind: 'chronicle'; text: string };
 
 export interface EventOption {
@@ -189,6 +196,27 @@ function applyEffect(state: GameState, e: EventEffect): void {
         addLog(state, `The ${state.settlers.surname} family asks to settle in the empty house.`, true);
       }
       return;
+    case 'upgrade':
+      if (upgradeLevel(state, e.id) < balance.purchases[e.id].max) (state.purchases ??= { seed: 0, tools: 0 })[e.id] += 1;
+      return;
+    case 'riskSheep': {
+      const sheep = state.nodes.filter((n) => n.kind === 'sheep');
+      const rng = rngFor(state, 0x51ee9);
+      if (sheep.length > 0 && rng() < e.chance) {
+        const lost = sheep[Math.floor(rng() * sheep.length)];
+        state.nodes = state.nodes.filter((n) => n !== lost);
+        addLog(state, 'A sheep was lost to the wolves.', true);
+      }
+      return;
+    }
+    case 'festivalMusic': {
+      const next = state.festival.next;
+      if (next) {
+        const bonus = (state.festival.musicBonus ??= {});
+        bonus[next.id] = (bonus[next.id] ?? 0) + e.points;
+      }
+      return;
+    }
     case 'chronicle':
       addLog(state, e.text, true);
       return;

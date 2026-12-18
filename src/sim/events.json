@@ -4,21 +4,40 @@
       "id": "kalaka",
       "title": "A barn to raise",
       "text": "A neighbouring village is raising a barn and asks for strong hands for a few days.",
-      "seasons": ["spring", "summer", "autumn"],
+      "seasons": [
+        "spring",
+        "summer",
+        "autumn"
+      ],
       "weight": 1,
       "cooldownDays": 120,
       "options": [
         {
           "label": "Send builders for 3 days",
           "effects": [
-            { "kind": "lend", "count": 2, "days": 3 },
-            { "kind": "renown", "amount": 2 },
-            { "kind": "chronicle", "text": "Our builders helped raise a neighbour's barn." }
+            {
+              "kind": "lend",
+              "count": 2,
+              "days": 3
+            },
+            {
+              "kind": "renown",
+              "amount": 2
+            },
+            {
+              "kind": "chronicle",
+              "text": "Our builders helped raise a neighbour's barn."
+            }
           ]
         },
         {
           "label": "Decline politely",
-          "effects": [{ "kind": "chronicle", "text": "We could not spare anyone for the neighbours' barn." }]
+          "effects": [
+            {
+              "kind": "chronicle",
+              "text": "We could not spare anyone for the neighbours' barn."
+            }
+          ]
         }
       ]
     },
@@ -26,70 +45,437 @@
       "id": "mushrooms",
       "title": "Mushroom season",
       "text": "After the rain the woods are full of mushrooms.",
-      "seasons": ["autumn"],
+      "seasons": [
+        "autumn"
+      ],
       "weight": 1,
       "cooldownDays": 120,
       "options": [
         {
           "label": "Send gatherers for 2 days",
           "effects": [
-            { "kind": "lend", "count": 2, "days": 2 },
-            { "kind": "resource", "resource": "food", "amount": 12 },
-            { "kind": "chronicle", "text": "Baskets of mushrooms came home from the woods." }
+            {
+              "kind": "lend",
+              "count": 2,
+              "days": 2
+            },
+            {
+              "kind": "resource",
+              "resource": "food",
+              "amount": 12
+            },
+            {
+              "kind": "chronicle",
+              "text": "Baskets of mushrooms came home from the woods."
+            }
           ]
         },
-        { "label": "Leave them to the squirrels", "effects": [] }
+        {
+          "label": "Leave them to the squirrels",
+          "effects": []
+        }
       ]
     },
     {
       "id": "wedding-feast",
       "title": "A bigger wedding feast",
       "text": "A couple hope for a feast that the whole village will remember.",
-      "seasons": ["spring", "summer", "autumn", "winter"],
+      "seasons": [
+        "spring",
+        "summer",
+        "autumn",
+        "winter"
+      ],
       "weight": 1,
       "cooldownDays": 120,
-      "conditions": { "minResources": { "food": 20 } },
+      "conditions": {
+        "minResources": {
+          "food": 20
+        }
+      },
       "options": [
         {
           "label": "Spend 15 food on the feast",
-          "cost": { "food": 15 },
+          "cost": {
+            "food": 15
+          },
           "effects": [
-            { "kind": "mood", "days": 5 },
-            { "kind": "renown", "amount": 1 },
-            { "kind": "chronicle", "text": "A wedding feast the village talked about for days." }
+            {
+              "kind": "mood",
+              "days": 5
+            },
+            {
+              "kind": "renown",
+              "amount": 1
+            },
+            {
+              "kind": "chronicle",
+              "text": "A wedding feast the village talked about for days."
+            }
           ]
         },
-        { "label": "Keep it simple", "effects": [] }
+        {
+          "label": "Keep it simple",
+          "effects": []
+        }
       ]
     },
     {
       "id": "wandering-craftsman",
       "title": "A wandering craftsman",
       "text": "A craftsman with a pack on his back asks whether there is a plot for him.",
-      "seasons": ["spring", "summer", "autumn"],
+      "seasons": [
+        "spring",
+        "summer",
+        "autumn"
+      ],
       "weight": 1,
       "cooldownDays": 180,
-      "conditions": { "minTier": 1 },
+      "conditions": {
+        "minTier": 1
+      },
       "options": [
-        { "label": "Offer him a house", "effects": [{ "kind": "newcomer" }] },
-        { "label": "Wish him well on the road", "effects": [] }
+        {
+          "label": "Offer him a house",
+          "effects": [
+            {
+              "kind": "newcomer"
+            }
+          ]
+        },
+        {
+          "label": "Wish him well on the road",
+          "effects": []
+        }
       ]
     },
     {
       "id": "lost-goose",
       "title": "The lost goose",
       "text": "A goose has wandered off, and the children ask to look for it.",
-      "seasons": ["spring", "summer", "autumn"],
+      "seasons": [
+        "spring",
+        "summer",
+        "autumn",
+        "winter"
+      ],
       "weight": 1,
       "cooldownDays": 90,
       "options": [
         {
           "label": "Let the children look",
-          "effects": [{ "kind": "chronicle", "text": "The children found the goose in the reeds, very proud and very muddy." }]
+          "effects": [
+            {
+              "kind": "chronicle",
+              "text": "The children found the goose in the reeds, very proud and very muddy."
+            }
+          ]
         },
         {
           "label": "It will come home",
-          "effects": [{ "kind": "chronicle", "text": "The goose came home by itself at dusk." }]
+          "effects": [
+            {
+              "kind": "chronicle",
+              "text": "The goose came home by itself at dusk."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pedlar-seed",
+      "title": "A pedlar with seed",
+      "text": "A pedlar comes up the road with a pouch of seed from beyond the mountains. He swears it ripens fuller than ours.",
+      "seasons": [
+        "spring"
+      ],
+      "weight": 1,
+      "cooldownDays": 240,
+      "conditions": {
+        "minTier": 1
+      },
+      "options": [
+        {
+          "label": "Buy the seed for 30 coins",
+          "cost": {
+            "coins": 30
+          },
+          "effects": [
+            {
+              "kind": "upgrade",
+              "id": "seed"
+            },
+            {
+              "kind": "chronicle",
+              "text": "The village sowed the pedlar's seed."
+            }
+          ]
+        },
+        {
+          "label": "Wish him a good road",
+          "effects": [
+            {
+              "kind": "chronicle",
+              "text": "The pedlar was wished a good road."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "wolves",
+      "title": "Wolves near the sheepfold",
+      "text": "Tracks in the snow circle the sheepfold. The flock is restless.",
+      "seasons": [
+        "winter"
+      ],
+      "weight": 2,
+      "cooldownDays": 120,
+      "conditions": {
+        "buildings": [
+          "sheepfold"
+        ]
+      },
+      "options": [
+        {
+          "label": "Send two to watch for 2 days",
+          "effects": [
+            {
+              "kind": "lend",
+              "count": 2,
+              "days": 2
+            },
+            {
+              "kind": "chronicle",
+              "text": "Two watchers kept the flock safe by a fire."
+            }
+          ]
+        },
+        {
+          "label": "Trust the fence",
+          "effects": [
+            {
+              "kind": "riskSheep",
+              "chance": 0.4
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "spring-flood",
+      "title": "The stream is rising",
+      "text": "Snowmelt has swollen the stream, and the reed stacked by the bank may wash away.",
+      "seasons": [
+        "spring"
+      ],
+      "weight": 1,
+      "cooldownDays": 240,
+      "conditions": {
+        "minResources": {
+          "reed": 10
+        }
+      },
+      "options": [
+        {
+          "label": "Carry the stores uphill for a day",
+          "effects": [
+            {
+              "kind": "lend",
+              "count": 3,
+              "days": 1
+            },
+            {
+              "kind": "chronicle",
+              "text": "Everyone carried reed uphill before the water came."
+            }
+          ]
+        },
+        {
+          "label": "Let the water take some",
+          "effects": [
+            {
+              "kind": "resource",
+              "resource": "reed",
+              "amount": -8
+            },
+            {
+              "kind": "chronicle",
+              "text": "The flood took some of the reed."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "roma-band",
+      "title": "A travelling band",
+      "text": "A band of Roma musicians, fiddle and cimbalom on their backs, is passing through. They would play at the next festival for a fair price.",
+      "seasons": [
+        "spring",
+        "summer",
+        "autumn"
+      ],
+      "weight": 1,
+      "cooldownDays": 180,
+      "conditions": {
+        "minTier": 1,
+        "minResources": {
+          "coins": 20
+        }
+      },
+      "options": [
+        {
+          "label": "Hire them for 20 coins",
+          "cost": {
+            "coins": 20
+          },
+          "effects": [
+            {
+              "kind": "festivalMusic",
+              "points": 2
+            },
+            {
+              "kind": "chronicle",
+              "text": "A band will play at the next festival."
+            }
+          ]
+        },
+        {
+          "label": "Share a meal and part",
+          "effects": [
+            {
+              "kind": "chronicle",
+              "text": "The musicians shared a meal and went on their way."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sick-child",
+      "title": "A sick child",
+      "text": "A child has a fever. An elder remembers a remedy of herbs and honey, if someone can sit with the child.",
+      "seasons": [
+        "winter",
+        "spring"
+      ],
+      "weight": 1,
+      "cooldownDays": 180,
+      "conditions": {
+        "minTier": 1
+      },
+      "options": [
+        {
+          "label": "Spare someone for 2 days",
+          "effects": [
+            {
+              "kind": "lend",
+              "count": 1,
+              "days": 2
+            },
+            {
+              "kind": "chronicle",
+              "text": "The elder's remedy worked, and the child was soon up again."
+            }
+          ]
+        },
+        {
+          "label": "Let the family manage",
+          "effects": [
+            {
+              "kind": "chronicle",
+              "text": "The family sat up with the child until the fever broke."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "storm-trees",
+      "title": "A storm in the night",
+      "text": "A storm has felled trees near the village. Good timber lies in the grass.",
+      "seasons": [
+        "summer",
+        "autumn"
+      ],
+      "weight": 1,
+      "cooldownDays": 180,
+      "conditions": {
+        "minTier": 1
+      },
+      "options": [
+        {
+          "label": "Send two to haul it for a day",
+          "effects": [
+            {
+              "kind": "lend",
+              "count": 2,
+              "days": 1
+            },
+            {
+              "kind": "resource",
+              "resource": "wood",
+              "amount": 25
+            },
+            {
+              "kind": "chronicle",
+              "text": "The storm's timber was hauled in."
+            }
+          ]
+        },
+        {
+          "label": "Take what is close by",
+          "effects": [
+            {
+              "kind": "resource",
+              "resource": "wood",
+              "amount": 8
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "golden-week",
+      "title": "A golden week",
+      "text": "The sun holds and the nights stay dry: an extra week of good weather.",
+      "seasons": [
+        "summer",
+        "autumn"
+      ],
+      "weight": 0.3,
+      "cooldownDays": 360,
+      "conditions": {
+        "minTier": 1
+      },
+      "options": [
+        {
+          "label": "Bring in the harvest early",
+          "effects": [
+            {
+              "kind": "resource",
+              "resource": "food",
+              "amount": 30
+            },
+            {
+              "kind": "chronicle",
+              "text": "A golden week blessed the harvest."
+            }
+          ]
+        },
+        {
+          "label": "Enjoy the fine days",
+          "effects": [
+            {
+              "kind": "mood",
+              "days": 4
+            },
+            {
+              "kind": "chronicle",
+              "text": "The village enjoyed a golden week."
+            }
+          ]
         }
       ]
     }
