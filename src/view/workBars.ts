@@ -18,12 +18,25 @@ export interface WorkBar {
   nodeId: number;
   x: number;
   y: number;
-  /** How much of the node is left, 0..1. */
+  /** How much of the node is left, 0..1. For a construction site: how much is built (the bar fills as the house goes up). */
   left: number;
+  /** A construction site rather than a node: its bar is always green and fills from empty. */
+  site?: true;
+}
+
+/** A bar for each unfinished building, from the moment it is placed, so the player sees at once that it is going up. */
+function siteBars(s: GameState): WorkBar[] {
+  const bars: WorkBar[] = [];
+  for (const b of s.buildings) {
+    if (b.done) continue;
+    bars.push({ nodeId: b.id, x: b.x, y: b.y, left: Math.max(0, Math.min(1, b.progress / b.required)), site: true });
+  }
+  return bars;
 }
 
 /**
- * A bar for each node somebody is working right now: gatherers who have walked out and are at the node, taking from it.
+ * A bar for each node somebody is working right now: gatherers who have walked out and are at the node, taking from it,
+ * and one for each construction site, building up from empty.
  * `walking` says whether the view is still walking a villager over to their spot, who is not there yet.
  */
 export function workBars(s: GameState, walking: (villagerId: number) => boolean = () => false): WorkBar[] {
@@ -33,7 +46,8 @@ export function workBars(s: GameState, walking: (villagerId: number) => boolean 
     const t = v.task;
     if (t?.type === 'gather' && t.leg === 'work' && !walking(v.id)) worked.add(t.nodeId);
   }
-  if (worked.size === 0) return [];
+  const sites = siteBars(s);
+  if (worked.size === 0) return sites;
   // One pass over the nodes, however many villagers are at work.
   const found = new Map<number, GameNode>();
   for (const n of s.nodes) {
@@ -47,5 +61,5 @@ export function workBars(s: GameState, walking: (villagerId: number) => boolean 
     if (!node || !gatherable(s, node)) continue;
     bars.push({ nodeId: node.id, x: node.x, y: node.y, left: Math.max(0, Math.min(1, node.amount / nodeFullAmount(node))) });
   }
-  return bars;
+  return [...bars, ...sites];
 }
