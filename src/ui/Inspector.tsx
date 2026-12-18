@@ -1,4 +1,4 @@
-import { constructionStage } from '../sim/building';
+import { siteStatus, type SiteStatus } from '../sim/siteStatus';
 import { bearsBerries, isSapling, isStump, saplingSeasonsLeft } from '../sim/nodes';
 import { forestOutlook } from '../sim/forestOutlook';
 import { fullName } from '../sim/names';
@@ -161,7 +161,6 @@ export function Inspector() {
   const b = state.buildings.find((x) => x.id === selection.id);
   if (!b) return null;
   const fam = state.families.find((f) => f.id === b.familyId);
-  const stage = constructionStage(b);
   return (
     <section className="panel inspector">
       {close}
@@ -170,10 +169,40 @@ export function Inspector() {
       {b.kind === 'house' && !fam && <p>Empty</p>}
       {b.kind === 'woodcutterHut' && b.done && <ForestCard state={state} hutId={b.id} />}
       {b.done && workshopJobsOf(b.kind).map((job) => <WorkshopCard key={job} state={state} job={job} />)}
-      <p>
-        {stage === 'done' ? 'Finished' : `Under construction: ${stage} (${Math.floor(b.progress)}/${b.required})`}
-      </p>
+      {b.done ? <p>Finished</p> : <SiteProgress status={siteStatus(state, b, game.dayFraction)} />}
     </section>
+  );
+}
+
+const STAGE_LABELS: Record<SiteStatus['stage'], string> = { foundation: 'Foundation', walls: 'Walls', roof: 'Roof', whitewash: 'Whitewash', done: 'Finished' };
+
+function siteMessage(st: SiteStatus): string {
+  switch (st.state) {
+    case 'working':
+      return `${st.crew} ${st.crew === 1 ? 'builder is' : 'builders are'} on it`;
+    case 'needsBuilder':
+      return 'Nobody is building this yet: give a villager the Builder job, or send one here.';
+    case 'queued':
+      return 'Waiting its turn: the builders finish the older site first.';
+    case 'homeForNight':
+      return 'The builders have gone home for the night. Work picks up again at dawn.';
+    case 'done':
+      return '';
+  }
+}
+
+/** A green bar that fills from empty as the building goes up, with what is going on beneath it. */
+function SiteProgress({ status }: { status: SiteStatus }) {
+  return (
+    <>
+      <p>
+        Under construction: {STAGE_LABELS[status.stage]} · {status.percent}%
+      </p>
+      <div className="site-progress" role="progressbar" aria-label="Construction progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={status.percent}>
+        <div className="site-progress-fill" style={{ width: `${status.percent}%` }} />
+      </div>
+      <p className="site-status">{siteMessage(status)}</p>
+    </>
   );
 }
 
