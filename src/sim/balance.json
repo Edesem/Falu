@@ -12,7 +12,7 @@
     "breadValue": 1.5
   },
   "comingOfAgeYears": 15,
-  "childYearsPerYear": 2,
+  "childYearsPerYear": 5,
   "elderFromYears": 60,
   "jobs": {
     "farmer": {
@@ -750,7 +750,7 @@
       "minHarvest": 1,
       "spacing": 0.7,
       "matureStock": 10,
-      "regrowYears": 10,
+      "regrowYears": 4,
       "loneStumpFactor": 0.25,
       "spreadRadius": 1.5
     },
@@ -758,7 +758,7 @@
       "cost": {
         "wood": 2
       },
-      "cuttableYears": 6,
+      "cuttableYears": 2,
       "spacing": 0.8,
       "footprint": 0.6
     },
