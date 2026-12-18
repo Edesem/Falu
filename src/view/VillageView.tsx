@@ -1233,7 +1233,9 @@ export function VillageView() {
       const flag = moveMarkerAt(s, sel);
       moveMarker.visible = !!flag;
       if (flag) moveMarker.position.set(flag[0], terrainHeight(s.map, flag[0], flag[1]) + 0.03, flag[1]);
-      workBarSprites.update(festivalHeldToday(s) && frac >= WORK_DAY.leaveWork ? [] : workBars(s, walkers.isWalking), (x, y) => terrainHeight(s.map, x, y));
+      // Gatherers' bars go on a festival evening; a site's bar stays, as the house is still going up.
+      const bars = workBars(s, walkers.isWalking);
+      workBarSprites.update(festivalHeldToday(s) && frac >= WORK_DAY.leaveWork ? bars.filter((b) => b.site) : bars, (x, y) => terrainHeight(s.map, x, y));
       for (const b of badges) b.position.y = Math.sin(t * 2.5) * 0.05;
 
       wind.value = t;

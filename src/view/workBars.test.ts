@@ -66,6 +66,34 @@ describe('work bars', () => {
   });
 });
 
+describe('construction site bars', () => {
+  function withSite(progress: number, done = false) {
+    const { g } = gatherer(10);
+    g.buildings.push({ id: 900, kind: 'house', x: 20, y: 21, rot: 0, w: 2, h: 2, required: 40, progress, done });
+    return g;
+  }
+
+  it('shows a bar over an unfinished site at once, empty before anyone has laid a stone', () => {
+    const bars = workBars(withSite(0)).filter((b) => b.site);
+    expect(bars).toEqual([{ nodeId: 900, x: 20, y: 21, left: 0, site: true }]);
+  });
+
+  it('fills with the share built, from 0 towards 1', () => {
+    expect(workBars(withSite(10)).find((b) => b.site)!.left).toBeCloseTo(0.25);
+    expect(workBars(withSite(39)).find((b) => b.site)!.left).toBeCloseTo(0.975);
+  });
+
+  it('is gone once the building is finished', () => {
+    expect(workBars(withSite(40, true)).filter((b) => b.site)).toEqual([]);
+  });
+
+  it('does not need the villager to be walking or working anywhere: shown with no gatherer at all', () => {
+    const g = withSite(5);
+    g.villagers.forEach((v) => (v.task = undefined));
+    expect(workBars(g)).toHaveLength(1);
+  });
+});
+
 describe('a worn boulder (#208)', () => {
   it('is measured against the boulder it was, not a small stone', () => {
     const { g } = gatherer(12, 'stone');

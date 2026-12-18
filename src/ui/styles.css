@@ -92,6 +92,10 @@ h2 { font: 600 16px/1.2 var(--serif); margin: 0 0 8px; color: var(--wood); lette
 .hint { color: #5b6b3a; margin: 4px 0 0; }
 .notice { color: #a33; margin: 4px 0 0; }
 .inspector p { margin: 4px 0; }
+/* Construction progress: empty at first, then a green fill that grows to the end. */
+.site-progress { height: 12px; border-radius: 6px; background: #d8c6a4; overflow: hidden; margin: 6px 0; }
+.site-progress-fill { height: 100%; background: #79b34a; border-radius: 6px; transition: width 0.4s linear; }
+.site-status { color: #5b4b36; font-size: 13px; }
 .skills { margin: 4px 0 0; padding-left: 18px; }
 
 .cozy { font-size: 13px; }

@@ -69,4 +69,22 @@ describe('WorkBarSprites (#211)', () => {
     expect(scene.children).toHaveLength(0);
     for (const t of textures) expect(t).toHaveBeenCalled();
   });
+
+  it('paints a construction site bar green however little is built, and an empty one still shows', () => {
+    const fills: string[] = [];
+    const ctx = {
+      clearRect: vi.fn(),
+      fillRect: vi.fn(),
+      set fillStyle(v: string) {
+        fills.push(v);
+      },
+    };
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx as unknown as CanvasRenderingContext2D);
+    const scene = new THREE.Scene();
+    const bars = new WorkBarSprites(scene);
+    bars.update([{ nodeId: 7, x: 1, y: 2, left: 0.05, site: true }], ground);
+    expect(fills).toContain('#79b34a');
+    expect(fills).not.toContain('#d2562f'); // the red a nearly-empty node bar gets
+    expect(scene.children.filter((c) => c instanceof THREE.Sprite)).toHaveLength(1);
+  });
 });

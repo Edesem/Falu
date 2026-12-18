@@ -17,7 +17,7 @@ interface Entry {
   px: number;
 }
 
-function paint(e: Entry, left: number) {
+function paint(e: Entry, left: number, site = false) {
   const px = Math.round(left * steps);
   if (px === e.px) return;
   e.px = px;
@@ -26,12 +26,13 @@ function paint(e: Entry, left: number) {
   ctx.clearRect(0, 0, W, H);
   ctx.fillStyle = '#2b2118';
   ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = left > 0.5 ? '#79b34a' : left > 0.2 ? '#e0b43a' : '#d2562f';
+  // A node's bar shows what is left (green, then amber, then red as it runs out); a site's shows what is built, always green.
+  ctx.fillStyle = site || left > 0.5 ? '#79b34a' : left > 0.2 ? '#e0b43a' : '#d2562f';
   ctx.fillRect(2, 2, px, H - 4);
   e.texture.needsUpdate = true;
 }
 
-/** Floating bars above the nodes villagers are working, showing how much of each is left. */
+/** Floating bars above the nodes villagers are working (how much is left) and above construction sites (how much is built). */
 export class WorkBarSprites {
   private readonly bars = new Map<number, Entry>();
   constructor(private readonly scene: THREE.Scene) {}
@@ -60,7 +61,7 @@ export class WorkBarSprites {
         this.bars.set(b.nodeId, e);
       }
       e.sprite.position.set(b.x, heightAt(b.x, b.y) + HEIGHT, b.y);
-      paint(e, b.left);
+      paint(e, b.left, b.site);
     }
   }
 

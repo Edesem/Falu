@@ -555,7 +555,11 @@ export function stepWork(s: GameState, to: number, nightStart = balance.nightSta
   if (end <= start) return false;
   const perDay = (balance.secondsPerDay - balance.nightSeconds) / nightStart;
   // Gatherers ordered at dawn set out at once, so the day's play starts at the clock rather than at the usual hour.
-  const early = start < WORK_DAY.atWork && s.villagers.some((v) => v.task?.type === 'gather' && v.task.early);
+  // So do builders on an open site: a house placed at dawn rises from the first second, as one placed at noon does.
+  const siteOpen = s.buildings.some((x) => !x.done);
+  const early =
+    start < WORK_DAY.atWork &&
+    s.villagers.some((v) => (v.task?.type === 'gather' && v.task.early) || (siteOpen && (v.task?.type === 'build' || v.job === 'builder')));
   const a = early ? start : Math.max(start, WORK_DAY.atWork);
   const b = Math.min(end, WORK_DAY.leaveWork);
   let active = false;
@@ -584,10 +588,8 @@ export function stepWork(s: GameState, to: number, nightStart = balance.nightSta
         } else if (v.carrying && !v.task && !leadActive(s, v, s.dayClock)) deposit(s, v);
       }
       // Builders add to their sites second by second, so a house that needs 40 points stands after 40 seconds of work.
-      if (s.dayClock >= WORK_DAY.atWork - 1e-9) {
-        applyBuilderWork(s, buildPointsPerSecond(s) * dt);
-        for (const v of s.villagers) if (v.task?.type === 'build') build(s, v, v.task, dt);
-      }
+      applyBuilderWork(s, buildPointsPerSecond(s) * dt);
+      for (const v of s.villagers) if (v.task?.type === 'build') build(s, v, v.task, dt);
       s.dayClock += dt / perDay;
     }
   }
