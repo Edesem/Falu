@@ -2,6 +2,7 @@ import balance from './balance.json';
 import start from './start.json';
 import { addBuilding, addPlot, markPlot, plotHousePose } from './building';
 import { drawPath } from './paths';
+import type { FameRecord } from './fame';
 import { sexOf } from './names';
 import { generateNodes, type GameNode, type NodeKind } from './nodes';
 import { REGIONS, mapDimensionsFor, regionIndexFor, terrainStyleFor, type NewGameOptions } from './newGame';
@@ -67,7 +68,7 @@ export interface FestivalState {
     held: boolean;
     score: number;
     problems: string[];
-    parts: { feast: number; music: number; houses: number; decor?: number; warmth?: number };
+    parts: { feast: number; music: number; houses: number; decor?: number; warmth?: number; fame?: number };
     tier?: number;
     /** Which festival it was; a result saved before the calendar has none (the harvest festival). */
     id?: string;
@@ -207,6 +208,8 @@ export interface GameState {
   resources: Resources;
   /** Stocks of the products made by workshops (see `workshops.ts`); only ids in `balance.products`. */
   products: Record<string, number>;
+  /** Fame of each finished product (see `fame.ts`). */
+  fame: Record<string, FameRecord>;
   families: Family[];
   villagers: Villager[];
   map: GameMap;
@@ -363,6 +366,7 @@ function generateInitialState(seed: number, villageName: string, kind: 'bare' | 
     dayClock: 0,
     resources: { ...setup.resources },
     products: {},
+    fame: {},
     families: [],
     villagers: [],
     map: map0,

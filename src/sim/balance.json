@@ -572,11 +572,11 @@
   "products": {
     "grain": { "name": "Grain", "spoilagePerDay": 0.0005, "shown": false },
     "flour": { "name": "Flour", "spoilagePerDay": 0.001, "shown": false },
-    "bread": { "name": "Bread", "spoilagePerDay": 0.001, "shown": true, "learnedWith": "bakery" },
+    "bread": { "name": "Bread", "spoilagePerDay": 0.001, "shown": true, "learnedWith": "bakery", "famous": true, "trade": "baker" },
     "wool": { "name": "Wool", "spoilagePerDay": 0.0005, "shown": false, "learnedWith": "sheepfold" },
-    "embroidery": { "name": "Embroidery", "spoilagePerDay": 0.0005, "shown": true, "learnedWith": "embroidery" },
+    "embroidery": { "name": "Embroidery", "spoilagePerDay": 0.0005, "shown": true, "learnedWith": "embroidery", "famous": true, "trade": "embroiderer" },
     "milk": { "name": "Milk", "spoilagePerDay": 0.15, "shown": false, "learnedWith": "cowshed" },
-    "cheese": { "name": "Cheese", "spoilagePerDay": 0.002, "shown": true, "learnedWith": "dairy", "foodValue": 2 }
+    "cheese": { "name": "Cheese", "spoilagePerDay": 0.002, "shown": true, "learnedWith": "dairy", "foodValue": 2, "famous": true, "trade": "cheesemaker" }
   },
   "workshops": {
     "miller": { "inputs": { "grain": 1 }, "outputs": { "flour": 1 } },
@@ -586,6 +586,18 @@
     "embroiderer": { "inputs": { "cloth": 2 }, "outputs": { "embroidery": 1 }, "regionBonus": { "Kalotaszeg": 1.25 } },
     "milker": { "inputs": { "food": 2 }, "outputs": { "milk": 3 } },
     "cheesemaker": { "inputs": { "milk": 4 }, "outputs": { "cheese": 1 }, "regionBonus": { "Székelyföld": 1.25 } }
+  },
+  "fame": {
+    "levels": [10, 25, 50, 90, 150],
+    "batchPoints": 0.25,
+    "salesPerPoint": 5,
+    "prizePoints": 10,
+    "decayAfterYears": 1,
+    "decayPerSeason": 5,
+    "priceBonusPerLevel": 0.04,
+    "newcomerFromLevel": 2,
+    "festivalPointsPerLevel": 1,
+    "levelNames": ["unknown", "known nearby", "well known", "famous in the district", "famous across the region", "famous across Transylvania"]
   },
   "hardship": {
     "warnAfterDays": 5,

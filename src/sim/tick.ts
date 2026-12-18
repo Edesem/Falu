@@ -3,6 +3,7 @@ import balance from './balance.json';
 import { calendarOf, YEAR_DAYS } from './calendar';
 import { activePerks } from './cultures';
 import { checkGoals, expireGoals, fillGoals } from './goals';
+import { decayFame } from './fame';
 import { openMarket } from './market';
 import { storageCap } from './building';
 import { askToSettle, assignHouses, holdDueFestivals, updateNextFestival } from './festival';
@@ -112,7 +113,10 @@ export function advanceDay(state: GameState, sightFrom = 0): void {
           : v.age + 1;
     }
   }
-  if (state.day % balance.daysPerSeason === 0) startSeason(state);
+  if (state.day % balance.daysPerSeason === 0) {
+    decayFame(state);
+    startSeason(state);
+  }
   else holdDueFestivals(state); // a season's first day is handled by startSeason, in its own order
   if (state.market?.open) state.market.open = false; // market day is over
   if (calendarOf(state.day).dayOfSeason === balance.market.dayOfSeason && activeFamilies(state).length >= balance.market.minFamilies) {

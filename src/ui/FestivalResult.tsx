@@ -39,6 +39,7 @@ export function FestivalResult() {
               Feast {Math.round(result.parts.feast)} · music {result.parts.music} · houses {result.parts.houses}
               {result.parts.warmth ? ` · warmth ${result.parts.warmth}` : ''}
               {result.parts.decor ? ` · decorations ${result.parts.decor}` : ''}
+              {result.parts.fame ? ` · fame ${result.parts.fame}` : ''}
             </p>
             <p data-testid="festival-rewards">
               {result.renown || result.joyDays || offer ? (

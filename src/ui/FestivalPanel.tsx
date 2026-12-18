@@ -51,7 +51,8 @@ export function FestivalPanel() {
         <small className="muted" data-testid="festival-parts">
           (feast {Math.round(score.feast)} + music {score.music} + houses {score.houses}
           {score.warmth > 0 ? ` + warmth ${score.warmth}` : ''}
-          {score.decor > 0 ? ` + decorations ${score.decor}` : ''})
+          {score.decor > 0 ? ` + decorations ${score.decor}` : ''}
+          {score.fame > 0 ? ` + fame ${score.fame}` : ''})
         </small>
       </p>
       <p data-testid="festival-tier">
