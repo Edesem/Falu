@@ -835,7 +835,7 @@
     "buildPointsPerSecond": 1,
     "workDay": {
       "atWork": 0.05,
-      "leaveWork": 0.72,
+      "leaveWork": 0.79,
       "home": 0.85
     },
     "stepSeconds": 1,

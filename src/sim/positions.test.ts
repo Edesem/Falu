@@ -7,7 +7,7 @@ import { distanceToWater, inRegion, inWater } from './world';
 import { createFullVillage } from './state';
 import { fractionAt, SUNSET_AT, WORK_ENDS } from '../view/daylight';
 import { dropOffPoint } from './orders';
-import { homeOf, workplaceOf, villagerPosition, yardOf, yardPoint } from './positions';
+import { AT_FONO, homeOf, workplaceOf, villagerPosition, yardOf, yardPoint } from './positions';
 
 describe('villager positions', () => {
   const s = createFullVillage();
@@ -517,5 +517,12 @@ describe('the daily commute pace', () => {
     const walkDays = dist(work, home) / balance.orders.walkUnitsPerDay;
     const there = villagerPosition(s, farmer, WORK_DAY.leaveWork + walkDays + 0.002, true);
     expect(dist(there, home)).toBeLessThan(1e-6);
+  });
+});
+
+describe('the evening walk to the fonó and the green', () => {
+  it('stays a walk, however late work ends', () => {
+    expect(AT_FONO - WORK_DAY.leaveWork).toBeGreaterThanOrEqual(0.06 - 1e-9);
+    expect(AT_FONO).toBeLessThan(0.9); // and the company still has time at the fonó before going home
   });
 });

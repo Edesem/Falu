@@ -141,8 +141,9 @@ const { atWork: AT_WORK, leaveWork: LEAVE_WORK, home: HOME } = WORK_DAY;
  * On a winter evening with the fonó open: walk there after work, stay until about 21:20, then walk home,
  * at a walking pace, so they are home soon after the evening ends.
  */
-const AT_FONO = 0.8;
-const LEAVE_FONO = 0.925;
+/** When the evening company is at the fonó or the green: at least a 0.06 day walk after work ends (a test checks). */
+export const AT_FONO = 0.85;
+const LEAVE_FONO = 0.93;
 const HOME_FROM_FONO = 0.96;
 
 /** Where one of the evening's company stands round the fonó, spread out so nobody shares a spot. */

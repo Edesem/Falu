@@ -54,10 +54,17 @@ describe('GameStore clock', () => {
     expect(balance.nightStartsAt).toBe(SUNSET_AT);
   });
 
+  it('keeps the walk home short: dusk locks the villagers no more than a minute before the night skip', () => {
+    const daylightMsPerFraction = (balance.secondsPerDay - balance.nightSeconds) * 1000 / balance.nightStartsAt;
+    const gapSeconds = ((WORK_DAY.home - WORK_DAY.leaveWork) * daylightMsPerFraction) / 1000;
+    expect(gapSeconds).toBeLessThanOrEqual(60);
+    expect(gapSeconds).toBeGreaterThan(30); // far spots still need time to walk home
+  });
+
   it('refuses a coming-of-age decision after dark too, since it re-sends the villager', () => {
     const g = new GameStore(createFullVillage());
     g.setSpeed('normal');
-    g.elapse(DAY_MS * 0.9);
+    g.elapse(DAY_MS * 0.95);
     expect(g.dispatch({ type: 'resolveDecision', decisionId: 1, accept: true, dayFraction: g.dayFraction })).toMatch(/dark|home/i);
   });
 
@@ -75,13 +82,13 @@ describe('GameStore clock', () => {
     const order = (f: number) => g.dispatch({ type: 'orderVillager', villagerId: who.id, target: { type: 'point', x: 0, y: 0, dayFraction: f } });
     const before = JSON.stringify(g.state.villagers);
     g.setSpeed('normal');
-    g.elapse(DAY_MS * 0.9); // well into the evening
+    g.elapse(DAY_MS * 0.95); // well into the evening
     expect(g.dayFraction).toBeGreaterThanOrEqual(WORK_DAY.leaveWork);
     expect(order(g.dayFraction)).toMatch(/dark|home/i);
     expect(g.dispatch({ type: 'cancelOrder', villagerId: who.id, dayFraction: g.dayFraction })).toMatch(/dark|home/i);
     expect(g.dispatch({ type: 'setJob', villagerId: who.id, job: 'idle', dayFraction: g.dayFraction })).toMatch(/dark|home/i);
     expect(JSON.stringify(g.state.villagers)).toBe(before);
-    g.elapse(DAY_MS * 0.1 + 1000); // next morning
+    g.elapse(DAY_MS * 0.05 + 1000); // next morning
     expect(g.dayFraction).toBeLessThan(WORK_DAY.leaveWork);
     expect(g.dispatch({ type: 'cancelOrder', villagerId: who.id, dayFraction: g.dayFraction })).toBeNull();
   });

@@ -31,7 +31,7 @@ export interface Daylight {
  * The evening (dusk, and the fonó in winter) runs from sunset to 23:00 and ends at `EVENING_ENDS`;
  * the night and the dawn pass in the rest, a short handover to the next morning rather than time you play through.
  */
-export const WORK_ENDS = 0.72;
+export const WORK_ENDS = 0.79;
 export const SUNSET_AT = 0.85;
 export const EVENING_ENDS = 0.95;
 const EVENING_END_HOUR = 23;
