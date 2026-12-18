@@ -216,6 +216,8 @@ function choicePoints(state: GameState, id: string): Record<FestivalChoice['part
   const points = { feast: 0, music: 0, houses: 0, decor: 0, warmth: 0 };
   const made = state.festival.prepared?.[id] ?? [];
   for (const c of festivalChoices(id)) if (made.includes(c.id)) points[c.part] += c.points;
+  const band = state.festival.musicBonus;
+  if (band && band.id === id && state.day <= band.day) points.music += band.points;
   return points;
 }
 

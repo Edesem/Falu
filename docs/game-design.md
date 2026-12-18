@@ -541,6 +541,12 @@ Built in Fun 2: *Reach 100 villagers*, *Five generations* (simplified to one fam
 
 A seasonal event shows as a card (`EventCard.tsx`): an icon, a title, a short text and two buttons, each with its cost; an option the village cannot pay for is disabled with the reason. Decision: short text cards are acceptable, kept to a line or two, with the icon carrying the mood. The clock pauses when an event arrives (like a season summary) and resumes when the player answers. Every answer is written to the chronicle, and a soft three-bell cue plays when the card opens. The engine (rolling, conditions, effects) is #456; the card reads `state.events.pending` and answers with the `answerEvent` command.
 
+### The first twelve events (#458)
+
+`events.json` holds twelve: the *kaláka* barn-raising, mushroom season, a bigger wedding feast, a wandering craftsman, a lost goose, a pedlar with seed, wolves near the sheepfold (winter), the spring flood, a travelling Roma band, a sick child, a storm that fells trees and a rare golden week. Every one has a free option, none can make a family leave, and none is tied to one culture (the band and the *kaláka* are shared customs offered to any village). The golden week keeps two good options so the engine's two-option rule holds. Extra effect kinds: `upgrade` (one level of better seed, the same level the market sells, capped), `riskSheep` (a seeded chance to lose one sheep) and `festivalMusic` (music points for the next festival only; they lapse after its day). Extra conditions: `festivalAhead`, `upgradeOpen` and `people` (child or elder), so a card never takes coins for nothing or talks of a child who is not there.
+
+Simplifications to revisit: the pedlar's seed is a permanent seed level at a discount, not a one-season bonus; the storm does not block a path (the cost is the lent workers' time); a sick child's worry is a chronicle line, not a mood penalty.
+
 ## Events (Fun 6, issue #455)
 
 Small, gentle events give each season a surprise and a choice. These are the decisions the event system (#456), the first set of events (#457) and the event card UI (#458) build on.

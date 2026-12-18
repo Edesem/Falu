@@ -7,6 +7,7 @@ import type { BuildingKind } from './map';
 import { createRng } from './rng';
 import { grantRenown } from './renown';
 import { canWork } from './jobs';
+import { upgradeLevel } from './purchases';
 import { addLog, ageGroupOf, type Culture, type EventsState, type GameState, type Resource } from './state';
 
 /** What an option does when chosen. Every kind is gentle: none can make a family leave (cozy mode or not). */
@@ -20,6 +21,12 @@ export type EventEffect =
   | { kind: 'goal'; id: string }
   /** A family asks to settle in a free house. */
   | { kind: 'newcomer' }
+  /** A level of better seed (or tools), as the market sells; ignored once at the top level. */
+  | { kind: 'upgrade'; id: 'seed' | 'tools' }
+  /** With this chance one sheep is lost (a gentle risk; never a person). */
+  | { kind: 'riskSheep'; chance: number }
+  /** Music points for the next festival's score. */
+  | { kind: 'festivalMusic'; points: number }
   | { kind: 'chronicle'; text: string };
 
 export interface EventOption {
@@ -42,6 +49,12 @@ export interface EventDef {
     /** Finished buildings the village must have. */
     buildings?: BuildingKind[];
     minResources?: Partial<Record<Resource, number>>;
+    /** The next festival of the calendar has not come yet. */
+    festivalAhead?: boolean;
+    /** This purchased upgrade is not yet at its top level. */
+    upgradeOpen?: 'seed' | 'tools';
+    /** The village has people of these age groups. */
+    people?: ('child' | 'elder')[];
     /** At least one of these cultures lives in the village. */
     cultures?: Culture[];
   };
@@ -75,6 +88,9 @@ function conditionsMet(state: GameState, def: EventDef): boolean {
   if (c.minTier !== undefined && state.progression.tier < c.minTier) return false;
   if (c.buildings?.some((k) => !state.buildings.some((b) => b.kind === k && b.done))) return false;
   if (c.minResources && Object.entries(c.minResources).some(([r, n]) => state.resources[r as Resource] < (n ?? 0))) return false;
+  if (c.festivalAhead && !(state.festival.next && state.festival.next.day >= state.day)) return false;
+  if (c.upgradeOpen && upgradeLevel(state, c.upgradeOpen) >= balance.purchases[c.upgradeOpen].max) return false;
+  if (c.people?.some((g) => !state.villagers.some((v) => ageGroupOf(v) === g))) return false;
   if (c.cultures && !state.families.some((f) => f.leftOnDay === undefined && c.cultures!.includes(f.culture))) return false;
   return true;
 }
@@ -189,6 +205,28 @@ function applyEffect(state: GameState, e: EventEffect): void {
         addLog(state, `The ${state.settlers.surname} family asks to settle in the empty house.`, true);
       }
       return;
+    case 'upgrade':
+      if (upgradeLevel(state, e.id) < balance.purchases[e.id].max) (state.purchases ??= { seed: 0, tools: 0 })[e.id] += 1;
+      return;
+    case 'riskSheep': {
+      const sheep = state.nodes.filter((n) => n.kind === 'sheep');
+      const rng = rngFor(state, 0x51ee9);
+      if (sheep.length > 0 && rng() < e.chance) {
+        const lost = sheep[Math.floor(rng() * sheep.length)];
+        state.nodes = state.nodes.filter((n) => n !== lost);
+        addLog(state, 'A sheep was lost to the wolves.', true);
+      }
+      return;
+    }
+    case 'festivalMusic': {
+      const next = state.festival.next;
+      if (next) {
+        const old = state.festival.musicBonus;
+        const same = old && old.id === next.id && old.day === next.day;
+        state.festival.musicBonus = { id: next.id, day: next.day, points: (same ? old.points : 0) + e.points };
+      }
+      return;
+    }
     case 'chronicle':
       addLog(state, e.text, true);
       return;
