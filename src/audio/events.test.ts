@@ -109,3 +109,12 @@ describe('sound events from game changes', () => {
     ).toEqual(['festivalCancelled']);
   });
 });
+
+describe('event card cue', () => {
+  it('a new pending event has a cue', () => {
+    const a = takeSnapshot(createInitialState());
+    const s = createInitialState();
+    s.pendingEvent = { id: 'pedlar' };
+    expect(soundEventsBetween(a, takeSnapshot(s))).toContain('event');
+  });
+});

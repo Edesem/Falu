@@ -223,7 +223,7 @@ export class GameStore {
       this.sightTo = 0;
       this.nightStart = nightStartFor(this.state);
       advanced = true;
-      if (this.state.summary || this.state.market?.day === this.state.day || this.festivalToday()) {
+      if (this.state.summary || this.state.pendingEvent || this.state.market?.day === this.state.day || this.festivalToday()) {
         this.speed = 'paused';
         this.carryMs = 0;
       }

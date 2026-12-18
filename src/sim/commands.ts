@@ -1,5 +1,6 @@
 import { cancelSite, markPlot, placeBuilding, removePlot } from './building';
 import { checkGoals, pinAmbition } from './goals';
+import { answerEvent } from './events';
 import { claimIdentity } from './cultures';
 import { dayFractionOf, endTask, orderVillager, type OrderTarget } from './orders';
 import { villagerPosition } from './positions';
@@ -31,6 +32,7 @@ export type Command =
   | { type: 'cancelSite'; buildingId: number }
   | { type: 'resolveDecision'; decisionId: number; accept: boolean; dayFraction?: number }
   | { type: 'dismissSummary' }
+  | { type: 'answerEvent'; option: 0 | 1 }
   | { type: 'setCozy'; cozy: boolean }
   | { type: 'setFeast'; amount: number }
   | { type: 'answerSettlers'; accept: boolean }
@@ -118,6 +120,8 @@ function runCommand(state: GameState, cmd: Command): string | null {
       return cancelSite(state, cmd.buildingId);
     case 'resolveDecision':
       return resolveDecision(state, cmd.decisionId, cmd.accept, cmd.dayFraction);
+    case 'answerEvent':
+      return answerEvent(state, cmd.option);
     case 'dismissSummary':
       state.summary = undefined;
       return null;

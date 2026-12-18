@@ -339,6 +339,11 @@ export class AudioEngine {
         tone(52, t, 0.5, 0.4);
         tone(48, t + 0.35, 0.8, 0.4);
         break;
+      case 'event':
+        bell(74, t, 0.3);
+        bell(81, t + 0.2, 0.3);
+        bell(86, t + 0.4, 0.3);
+        break;
       case 'decision':
         bell(79, t, 0.25);
         bell(83, t + 0.15, 0.25);

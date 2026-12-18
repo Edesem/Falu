@@ -5,6 +5,7 @@ import { VillageView } from '../view/VillageView';
 import { AudioProvider, useGameSounds } from './audio';
 import { DayBanner } from './DayBanner';
 import { Decisions } from './Decisions';
+import { EventCard } from './EventCard';
 import { DevMenu } from './DevMenu';
 import { Settlers } from './Settlers';
 import { Dock } from './Dock';
@@ -97,6 +98,7 @@ function Game({ onNewGame }: { onNewGame: () => void }) {
       <FestivalResult />
       <SeasonSummary />
       <MarketDay />
+      <EventCard />
     </div>
   );
 }

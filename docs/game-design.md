@@ -537,6 +537,10 @@ Built in Fun 2: *Reach 100 villagers*, *Five generations* (simplified to one fam
 - **Csilla** plays on Ambitious in Mezőség. Her neighbours are mostly Romanian, so she welcomes Romanian families, builds an Orthodox church and becomes a market town on good trade.
 - **Dávid** stays mixed on purpose and becomes the go-between every other village depends on.
 
+## Events (card UI, Fun 6)
+
+A seasonal event shows as a card (`EventCard.tsx`): an icon, a title, a short text and two buttons, each with its cost; an option the village cannot pay for is disabled with the reason. Decision: short text cards are acceptable, kept to a line or two, with the icon carrying the mood. The clock pauses when an event arrives (like a season summary) and resumes when the player answers. Every answer is written to the chronicle, and a soft three-bell cue plays when the card opens. The engine (rolling, conditions, effects) is #456; `src/sim/events.ts` holds the interface the card reads (`state.pendingEvent`, `answerEvent`).
+
 ## Goals, Renown and ambitions
 
 Short-term goals (3 at a time, `balance.goals.count`) give the player something to do next. **Renown** is the reward for them and is spent in the Know-how tree. These rules decide how it can be earned, so it cannot be farmed.

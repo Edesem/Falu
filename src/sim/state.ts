@@ -227,6 +227,8 @@ export interface GameState {
   rngSeed: number;
   log: LogEntry[];
   decisions: Decision[];
+  /** A seasonal event waiting for the player's answer (see `events.ts`). */
+  pendingEvent?: { id: string };
   settings: { cozy: boolean };
   summary?: SeasonSummary;
   /** People at the start of the current season, for the summary. */
