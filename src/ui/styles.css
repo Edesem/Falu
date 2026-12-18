@@ -369,3 +369,4 @@ button.small { font-size: 11px; padding: 0 5px; }
 .tier-up p { margin: 0; max-width: 60ch; }
 @keyframes tier-up-in { from { transform: translateY(-20px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .tier-up { animation: none; } }
+.purchases { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; } .purchases h3 { width: 100%; margin: 0; }

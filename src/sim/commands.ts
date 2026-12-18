@@ -5,6 +5,7 @@ import { dayFractionOf, endTask, orderVillager, type OrderTarget } from './order
 import { villagerPosition } from './positions';
 import { answerSettlers, chooseNewcomers, prepareFestival, unprepareFestival } from './festival';
 import { trade, type Good } from './market';
+import { buyUpgrade, hireCraftsperson } from './purchases';
 import { canWork, hasRoomFor, isInFamilyTrade, joinFamilyTrade } from './jobs';
 import type { BuildingKind, HouseOptions } from './map';
 import { fullName } from './names';
@@ -39,6 +40,8 @@ export type Command =
   | { type: 'dismissFestival' }
   | { type: 'claimIdentity'; culture: Culture }
   | { type: 'trade'; neighbour: number; resource: Good; amount: number }
+  | { type: 'buyUpgrade'; id: 'seed' | 'tools' }
+  | { type: 'hireCraftsperson'; trade: string }
   | { type: 'closeMarket' }
   | { type: 'dismissGoalNotices' }
   | { type: 'pinAmbition'; id: string | null }
@@ -139,6 +142,10 @@ function runCommand(state: GameState, cmd: Command): string | null {
       return claimIdentity(state, cmd.culture);
     case 'trade':
       return trade(state, cmd.neighbour, cmd.resource, cmd.amount);
+    case 'buyUpgrade':
+      return buyUpgrade(state, cmd.id);
+    case 'hireCraftsperson':
+      return hireCraftsperson(state, cmd.trade);
     case 'closeMarket':
       if (state.market) state.market.open = false;
       return null;

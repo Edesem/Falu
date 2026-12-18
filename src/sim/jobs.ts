@@ -31,6 +31,8 @@ export function isInFamilyTrade(state: GameState, v: Villager): boolean {
   return isWorking(v) && familyOf(state, v).trade.includes(v.job);
 }
 
+import { purchaseBonus } from './purchases';
+
 /** How much one villager produces compared with a plain adult worker. */
 export function workerOutputMultiplier(state: GameState, v: Villager): number {
   if (!canWork(v) || !isWorking(v)) return 0;
@@ -39,6 +41,7 @@ export function workerOutputMultiplier(state: GameState, v: Villager): number {
   m *= 1 + Math.min(W.maxSkill, v.skills[v.job] ?? 0);
   if (isInFamilyTrade(state, v)) m *= 1 + W.familyTradeBonus;
   m *= 1 + smithSpeedBonus(state, v);
+  m *= 1 + purchaseBonus(state, 'tools') + (v.job === 'farmer' ? purchaseBonus(state, 'seed') : 0);
   const fam = familyOf(state, v);
   if (fam.cold || fam.hungry) m *= balance.hardship.speed;
   return m;

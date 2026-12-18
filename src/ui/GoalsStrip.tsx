@@ -5,7 +5,7 @@ import { goalFocus } from './goalFocus';
 import { useUi } from './uiState';
 import { useGame } from './useGame';
 
-const ICONS: Record<Goal['kind'], string> = { stockpile: '📦', build: '🔨', people: '👪', festival: '🎉', land: '🌲' };
+const ICONS: Record<Goal['kind'], string> = { stockpile: '📦', build: '🔨', people: '👪', festival: '🎉', land: '🌲', product: '🧺' };
 
 /** The village's current goals at the left edge: icon, text, progress. Clicking one takes the camera to its work. */
 export function GoalsStrip() {
