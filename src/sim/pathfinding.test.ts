@@ -1,0 +1,264 @@
+import { findPath, pathLength, pointAlong, blockedAt, WALK_CLEARANCE, type PathWorld, type Pt } from './pathfinding';
+import { pointInObb } from './geom';
+import { inWater } from './world';
+import type { Building, GameMap, Plot } from './map';
+import type { GameNode } from './nodes';
+
+/** An empty 40 x 40 meadow, to put a few obstacles on. */
+function meadow(extra: Partial<PathWorld> = {}, map: Partial<GameMap> = {}): PathWorld {
+  return {
+    map: { width: 40, height: 40, regions: [], paths: [], streams: [], ...map } as unknown as GameMap,
+    plots: [],
+    buildings: [],
+    nodes: [],
+    ...extra,
+  };
+}
+
+let nextId = 1;
+const house = (x: number, y: number, w = 4, h = 2, rot = 0): Building => ({ id: nextId++, kind: 'house', x, y, rot, w, h, progress: 1, required: 1, done: true });
+const plot = (x: number, y: number, w = 2, h = 2, rot = 0): Plot => ({ id: nextId++, x, y, rot, w, h, pathId: 0 });
+const node = (kind: GameNode['kind'], x: number, y: number): GameNode => ({ id: nextId++, kind, x, y, amount: 10 });
+
+/** The path's points, after checking it starts and ends where asked. */
+function route(world: PathWorld, from: Pt, to: Pt): Pt[] {
+  const p = findPath(world, from, to);
+  expect(p).not.toBeNull();
+  expect(p![0]).toEqual(from);
+  expect(p![p!.length - 1]).toEqual(to);
+  return p!;
+}
+
+/** Samples along a path every 0.05 units. */
+function samples(path: Pt[]): Pt[] {
+  const out: Pt[] = [];
+  const len = pathLength(path);
+  for (let d = 0; d <= len; d += 0.05) out.push(pointAlong(path, d / len));
+  return out;
+}
+
+describe('findPath: open ground', () => {
+  it('is a straight line when nothing is in the way', () => {
+    expect(route(meadow(), [2, 2], [30, 25])).toEqual([[2, 2], [30, 25]]);
+  });
+
+  it('is just the point when the start is the goal', () => {
+    expect(findPath(meadow(), [5, 5], [5, 5])).toEqual([[5, 5], [5, 5]]);
+  });
+
+  it('ignores obstacles that are off to the side', () => {
+    const w = meadow({ buildings: [house(20, 30)], nodes: [node('tree', 10, 5)] });
+    expect(route(w, [2, 10], [38, 10])).toEqual([[2, 10], [38, 10]]);
+  });
+});
+
+describe('findPath: going round things', () => {
+  it('goes round a building instead of through it, and no further than the corner needs', () => {
+    const w = meadow({ buildings: [house(20, 20)] }); // 4 wide, 2 deep: corners at (18..22, 19..21)
+    const p = route(w, [10, 20.4], [30, 20.4]);
+    expect(p.length).toBe(4); // start, two corners, goal
+    for (const [x, y] of samples(p)) expect(pointInObb([x, y], w.buildings[0])).toBe(false);
+    // Round the nearer (south-side, larger y) corners, which sit WALK_CLEARANCE off the walls.
+    const m = WALK_CLEARANCE;
+    const expected = 2 * Math.hypot(8 - m, 21 + m - 20.4) + (4 + 2 * m);
+    expect(pathLength(p)).toBeCloseTo(expected, 1);
+    expect(p[1][1]).toBeGreaterThan(20);
+  });
+
+  it('takes the shorter side', () => {
+    const w = meadow({ buildings: [house(20, 20)] });
+    expect(route(w, [10, 19.6], [30, 19.6])[1][1]).toBeLessThan(20); // nearer the north face
+    expect(route(w, [10, 20.4], [30, 20.4])[1][1]).toBeGreaterThan(20);
+  });
+
+  it.each([
+    ['tree', 0.3],
+    ['stone', 0.35],
+    ['bush', 0.3],
+    ['outcrop', 0.9],
+  ] as const)('goes round a %s', (kind, radius) => {
+    const n = node(kind, 20, 20);
+    const p = route(meadow({ nodes: [n] }), [10, 20], [30, 20]);
+    expect(p.length).toBeGreaterThan(2);
+    for (const [x, y] of samples(p)) expect(Math.hypot(x - n.x, y - n.y)).toBeGreaterThanOrEqual(radius - 1e-6);
+  });
+
+  it('goes round a plot', () => {
+    const w = meadow({ plots: [plot(20, 20, 4, 4)] });
+    const p = route(w, [10, 20], [30, 20]);
+    expect(p.length).toBeGreaterThan(2);
+    for (const [x, y] of samples(p)) expect(pointInObb([x, y], w.plots[0])).toBe(false);
+  });
+
+  it('goes round a turned building', () => {
+    const w = meadow({ buildings: [house(20, 20, 6, 2, Math.PI / 4)] });
+    const p = route(w, [12, 12], [28, 28]);
+    for (const [x, y] of samples(p)) expect(pointInObb([x, y], w.buildings[0])).toBe(false);
+  });
+
+  it('threads a gap between two buildings that is wide enough', () => {
+    const w = meadow({ buildings: [house(20, 10, 2, 16), house(20, 30, 2, 16)] }); // wall with a gap at y 18..22
+    const p = route(w, [10, 20], [30, 20]);
+    expect(p).toEqual([[10, 20], [30, 20]]);
+    const through = route(w, [10, 5], [30, 35]);
+    for (const [x, y] of samples(through)) for (const b of w.buildings) expect(pointInObb([x, y], b)).toBe(false);
+    expect(samples(through).some(([x, y]) => Math.abs(x - 20) < 0.1 && y > 18 && y < 22)).toBe(true); // through the gap
+  });
+
+  it('never cuts across the map edge', () => {
+    const w = meadow({ buildings: [house(20, 1, 4, 6)] }); // reaches the top edge
+    const p = route(w, [10, 1], [30, 1]);
+    for (const [x, y] of p) {
+      expect(x).toBeGreaterThanOrEqual(0);
+      expect(y).toBeGreaterThanOrEqual(0);
+    }
+  });
+});
+
+describe('findPath: when there is no way', () => {
+  it('is null when the goal is walled in', () => {
+    const w = meadow({ buildings: [house(20, 17, 8, 1), house(20, 23, 8, 1), house(16.5, 20, 1, 7), house(23.5, 20, 1, 7)] });
+    expect(findPath(w, [5, 5], [20, 20])).toBeNull();
+  });
+
+  it('is null for a goal off the map', () => {
+    expect(findPath(meadow(), [5, 5], [50, 5])).toBeNull();
+  });
+});
+
+describe('findPath: starting or ending inside something', () => {
+  it('can leave a building the walker stands in (their own house)', () => {
+    const w = meadow({ buildings: [house(20, 20)] });
+    const p = route(w, [20, 20], [5, 20]);
+    expect(pathLength(p)).toBeLessThan(16);
+  });
+
+  it('can walk to a spot inside a building (a worker at their workplace)', () => {
+    const w = meadow({ buildings: [house(20, 20)] });
+    const p = route(w, [5, 20], [21, 20.5]);
+    expect(pathLength(p)).toBeCloseTo(Math.hypot(16, 0.5), 3);
+  });
+
+  it('still goes round other things on the way out', () => {
+    const w = meadow({ buildings: [house(20, 20), house(14, 20)] });
+    const p = route(w, [20, 20], [5, 20]);
+    for (const [x, y] of samples(p).slice(40)) expect(pointInObb([x, y], w.buildings[1])).toBe(false);
+  });
+});
+
+describe('findPath: water', () => {
+  const lake = { kind: 'pond' as const, points: [[16, 14], [24, 14], [24, 26], [16, 26]] as [number, number][] };
+
+  it('goes round a lake and never wades', () => {
+    const w = meadow({}, { regions: [lake] });
+    const p = route(w, [8, 20], [32, 20]);
+    expect(pathLength(p)).toBeGreaterThan(24);
+    for (const [x, y] of samples(p)) expect(inWater(w.map, x, y)).toBe(false);
+  });
+
+  it('goes round a river and never wades', () => {
+    const river = { kind: 'river' as const, points: Array.from({ length: 81 }, (_, i): [number, number] => [20, i * 0.5]), widths: Array(81).fill(2), levels: Array(81).fill(0) };
+    const w = meadow({}, { streams: [river] });
+    // The river runs the whole height of the map: nothing to cross by.
+    expect(findPath(w, [8, 20], [32, 20])).toBeNull();
+    // On one bank, a building in the way is still gone round.
+    const w2 = meadow({ buildings: [house(10, 20)] }, { streams: [river] });
+    const p = route(w2, [4, 20], [16, 20]);
+    for (const [x, y] of samples(p)) expect(inWater(w2.map, x, y)).toBe(false);
+  });
+
+  it('crosses a river by a bridge where a street runs over it', () => {
+    const river = { kind: 'river' as const, points: Array.from({ length: 81 }, (_, i): [number, number] => [20, i * 0.5]), widths: Array(81).fill(2), levels: Array(81).fill(0) };
+    const street = { id: 1, points: [[10, 30], [30, 30]] as [number, number][], width: 1.1 };
+    const w = meadow({}, { streams: [river], paths: [street] });
+    const p = route(w, [8, 20], [32, 20]);
+    // Down to the street, over the bridge, and back up: longer than straight across, but there is a way.
+    expect(pathLength(p)).toBeGreaterThan(30);
+    expect(p.some(([x, y]) => Math.abs(y - 30) < 1.2 && x > 18 && x < 22)).toBe(true);
+  });
+});
+
+describe('findPath: it is a shortest path (checked against Dijkstra on a fine grid)', () => {
+  /** Plain Dijkstra over an 8-neighbour lattice of the world, for comparison: the lattice answer can only be longer than the true shortest path. */
+  function dijkstraLength(w: PathWorld, from: Pt, to: Pt, step = 0.25): number {
+    const cols = Math.round(40 / step) + 1;
+    const idx = (c: number, r: number) => r * cols + c;
+    const at = (i: number): Pt => [(i % cols) * step, Math.floor(i / cols) * step];
+    const dist = new Float64Array(cols * cols).fill(Infinity);
+    const start = idx(Math.round(from[0] / step), Math.round(from[1] / step));
+    const goal = idx(Math.round(to[0] / step), Math.round(to[1] / step));
+    dist[start] = 0;
+    const queue: [number, number][] = [[0, start]];
+    while (queue.length) {
+      queue.sort((a, b) => b[0] - a[0]);
+      const [d, i] = queue.pop()!;
+      if (d > dist[i]) continue;
+      if (i === goal) return d;
+      const c = i % cols;
+      const r = Math.floor(i / cols);
+      for (let dc = -1; dc <= 1; dc++)
+        for (let dr = -1; dr <= 1; dr++) {
+          const nc = c + dc;
+          const nr = r + dr;
+          if ((!dc && !dr) || nc < 0 || nr < 0 || nc >= cols || nr >= cols) continue;
+          const j = idx(nc, nr);
+          const [x, y] = at(j);
+          if (blockedAt(w, x, y) && j !== goal) continue;
+          const nd = d + Math.hypot(dc, dr) * step;
+          if (nd < dist[j]) {
+            dist[j] = nd;
+            queue.push([nd, j]);
+          }
+        }
+    }
+    return Infinity;
+  }
+
+  it('is never longer than the best lattice walk, and never much shorter than the lattice allows', () => {
+    const w = meadow({
+      buildings: [house(12, 12, 6, 3, 0.4), house(26, 14, 3, 7, -0.3), house(18, 27, 8, 2, 1.1)],
+      plots: [plot(30, 30, 3, 3, 0.2)],
+      nodes: [node('tree', 8, 22), node('tree', 9, 23), node('stone', 22, 22), node('bush', 33, 8), node('outcrop', 6, 8)],
+    });
+    const pairs: [Pt, Pt][] = [
+      [[3, 3], [36, 36]],
+      [[3, 36], [36, 3]],
+      [[5, 20], [35, 20]],
+      [[20, 3], [20, 37]],
+      [[10, 30], [30, 10]],
+    ];
+    for (const [a, b] of pairs) {
+      const ours = pathLength(route(w, a, b));
+      const grid = dijkstraLength(w, a, b);
+      expect(ours).toBeLessThanOrEqual(grid + 0.05);
+      expect(ours).toBeGreaterThan(grid * 0.9);
+    }
+  });
+});
+
+describe('pointAlong', () => {
+  const p: Pt[] = [[0, 0], [10, 0], [10, 10]];
+  it('walks the polyline by length, not by points', () => {
+    expect(pointAlong(p, 0)).toEqual([0, 0]);
+    expect(pointAlong(p, 0.25)).toEqual([5, 0]);
+    expect(pointAlong(p, 0.5)).toEqual([10, 0]);
+    expect(pointAlong(p, 0.75)).toEqual([10, 5]);
+    expect(pointAlong(p, 1)).toEqual([10, 10]);
+  });
+  it('clamps outside 0..1 and copes with a zero-length path', () => {
+    expect(pointAlong(p, -1)).toEqual([0, 0]);
+    expect(pointAlong(p, 2)).toEqual([10, 10]);
+    expect(pointAlong([[3, 3], [3, 3]], 0.5)).toEqual([3, 3]);
+  });
+});
+
+describe('blockedAt', () => {
+  it('is true on buildings, plots, trees, bushes, stones and outcrops, in the lake and off the map, and false on meadow', () => {
+    const w = meadow(
+      { buildings: [house(10, 10)], plots: [plot(20, 10)], nodes: [node('tree', 30, 10), node('bush', 10, 20), node('stone', 20, 20), node('outcrop', 30, 20)] },
+      { regions: [{ kind: 'pond', points: [[5, 30], [15, 30], [15, 36], [5, 36]] }] },
+    );
+    for (const [x, y] of [[10, 10], [20, 10], [30, 10], [10, 20], [20, 20], [30, 20], [10, 33], [-1, 5], [5, 41]]) expect(blockedAt(w, x, y)).toBe(true);
+    for (const [x, y] of [[15, 15], [25, 25], [2, 2]]) expect(blockedAt(w, x, y)).toBe(false);
+  });
+});
