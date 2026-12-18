@@ -203,7 +203,7 @@ describe('construction', () => {
     expect(site.progress).toBeGreaterThan(2.5);
   });
 
-  it('a villager sent to build at dawn works from the first second too', () => {
+  it('a villager sent to build at dawn starts work when they reach the site, not from the first second', () => {
     const s = rich();
     for (const v of s.villagers) v.job = 'idle';
     const worker = s.villagers.find((v) => v.name === 'Ion')!;
@@ -215,7 +215,9 @@ describe('construction', () => {
     expect(applyCommand(s, { type: 'orderVillager', villagerId: worker.id, target: { type: 'building', id: site.id } })).toBeNull();
     const perDay = (balance.secondsPerDay - balance.nightSeconds) / balance.nightStartsAt;
     stepWork(s, 3 / perDay);
-    expect(site.progress).toBeGreaterThan(2.5);
+    expect(site.progress).toBe(0); // still walking from the yard
+    stepWork(s, 0.3);
+    expect(site.progress).toBeGreaterThan(0); // on the site, and working
   });
 
   it('with no builder and nobody sent, a site stays at 0', () => {

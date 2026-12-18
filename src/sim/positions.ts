@@ -1,11 +1,12 @@
 import balance from './balance.json';
-import type { Building, BuildingKind, Region, Stream } from './map';
+import type { BuildingKind, Region, Stream } from './map';
 import { calendarOf } from './calendar';
 import { attendsFono, fonoOpen, isYoung } from './fonoAttendance';
 import { carolSingers, festivalById, festivalIdToday } from './festival';
 import { JOB_SPECS } from './jobs';
 import { bankPoint, distanceToWater, riverBankPoint } from './world';
 import { gatherSpot, homePoint, standingSpot, yardOf, yardPoint, villageCentre, walkerSpot, walkUnitsPerDay, WORK_DAY } from './orders';
+import { buildSpot, slotPoint } from './slots';
 import type { GameState, Villager } from './state';
 
 const O = balance.orders;
@@ -93,19 +94,7 @@ function findPondEdge(s: GameState, pond: Region | undefined, here: [number, num
   return near[i % near.length].at(Math.floor(i / near.length));
 }
 
-/** A point given in a building's own turned frame (x along its width, y along its depth, from its centre) as a world point. */
-function localToWorld(b: Pick<Building, 'x' | 'y' | 'rot'>, lx: number, ly: number): Point {
-  const c = Math.cos(b.rot);
-  const s = Math.sin(b.rot);
-  return [b.x + lx * c - ly * s, b.y + lx * s + ly * c];
-}
-
-/** The `slot`th standing place inside a building's footprint, in its own turned frame, as a world point. */
-export function slotPoint(b: Building, slot: number): Point {
-  const lx = (slot % b.w) - (b.w - 1) / 2;
-  const ly = (Math.floor(slot / b.w) % b.h) - (b.h - 1) / 2;
-  return localToWorld(b, lx, ly);
-}
+export { slotPoint };
 
 export { yardPoint, yardOf };
 
@@ -240,7 +229,7 @@ function workPosition(s: GameState, v: Villager): ((w: number) => Point) | null 
   if (!t || t.type !== 'build') return null;
   const site = s.buildings.find((b) => b.id === t.buildingId && !b.done);
   if (!site) return null;
-  const at = slotPoint(site, (v.id % site.h) * site.w + (v.id % site.w));
+  const at = buildSpot(site, v.id);
   return () => at;
 }
 
