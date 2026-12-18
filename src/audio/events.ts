@@ -11,6 +11,7 @@ export type SoundEvent =
   | 'carol'
   | 'festivalCancelled'
   | 'decision'
+  | 'event'
   | 'renown'
   | 'tierUp'
   | 'refused';
@@ -29,6 +30,8 @@ export interface Snapshot {
   /** The festival held was the Christmas carolling, which has its own tune. */
   carol: boolean;
   decisions: number;
+  /** A seasonal event card is open. */
+  event: boolean;
   renown: number;
   /** Index of the village tier reached. */
   tier: number;
@@ -46,6 +49,7 @@ export function takeSnapshot(state: GameState): Snapshot {
     festival: result ? (result.held ? 'held' : 'cancelled') : 'none',
     carol: result?.held === true && result.id === 'carolling',
     decisions: state.decisions.length,
+    event: state.events.pending !== undefined,
     renown: state.renown,
     tier: state.progression.tier,
   };
@@ -77,6 +81,7 @@ export function soundEventsBetween(a: Snapshot, b: Snapshot): SoundEvent[] {
     out.push(b.festival === 'held' ? (b.carol ? 'carol' : 'festival') : 'festivalCancelled');
   }
   if (b.decisions > a.decisions) out.push('decision');
+  if (b.event && !a.event) out.push('event');
   // Reaching a tier pays Renown too: the sting stands in for the small cue.
   if (b.tier > a.tier) out.push('tierUp');
   else if (b.renown > a.renown) out.push('renown');

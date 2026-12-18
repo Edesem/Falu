@@ -537,6 +537,10 @@ Built in Fun 2: *Reach 100 villagers*, *Five generations* (simplified to one fam
 - **Csilla** plays on Ambitious in Mezőség. Her neighbours are mostly Romanian, so she welcomes Romanian families, builds an Orthodox church and becomes a market town on good trade.
 - **Dávid** stays mixed on purpose and becomes the go-between every other village depends on.
 
+## Events (card UI, Fun 6)
+
+A seasonal event shows as a card (`EventCard.tsx`): an icon, a title, a short text and two buttons, each with its cost; an option the village cannot pay for is disabled with the reason. Decision: short text cards are acceptable, kept to a line or two, with the icon carrying the mood. The clock pauses when an event arrives (like a season summary) and resumes when the player answers. Every answer is written to the chronicle, and a soft three-bell cue plays when the card opens. The engine (rolling, conditions, effects) is #456; the card reads `state.events.pending` and answers with the `answerEvent` command.
+
 ## Events (Fun 6, issue #455)
 
 Small, gentle events give each season a surprise and a choice. These are the decisions the event system (#456), the first set of events (#457) and the event card UI (#458) build on.

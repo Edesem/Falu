@@ -4,7 +4,7 @@ import balance from './balance.json';
 import { applyCommand, type Command } from './commands';
 import { nightStartOf, stepWork, WORK_DAY } from './orders';
 import { deserialize, serialize } from './save';
-import { triggerEvent } from './events';
+import { eventById, triggerEvent } from './events';
 import { completeGoal } from './goals';
 import { calendarOf, SEASONS, type Season } from './calendar';
 import type { NewGameOptions } from './newGame';
@@ -106,6 +106,7 @@ export class GameStore {
     const json = storage.getItem(SAVE_KEY);
     if (!json) return false;
     this.state = deserialize(json);
+    if (this.state.events.pending && !eventById(this.state.events.pending.id)) this.state.events.pending = undefined;
     this.gameId++;
     this.speed = 'paused';
     this.carryMs = 0;
@@ -120,7 +121,14 @@ export class GameStore {
     this.setSpeed('normal');
   }
 
+  /** Whether a summary, market day or festival result waits for the player, so the clock must not run. */
+  awaitingPlayer(): boolean {
+    return Boolean(this.state.summary) || this.state.market?.day === this.state.day || this.festivalToday();
+  }
+
   setSpeed(speed: Speed): void {
+    // An open event card keeps the clock stopped until it is answered.
+    if (speed !== 'paused' && this.state.events.pending) return;
     this.speed = speed;
     this.changed();
   }
@@ -157,12 +165,13 @@ export class GameStore {
     this.changed();
   }
 
-  /** Dev tool: runs `n` whole days at once, with no season summary left open, and starts the next day at dawn. */
+  /** Dev tool: runs `n` whole days at once, with no season summary or event card left open, and starts the next day at dawn. */
   skipDays(n: number): void {
     for (let i = 0; i < n; i++) {
       advanceDay(this.state, this.sightTo);
       this.sightTo = 0;
       this.state.summary = undefined;
+      this.state.events.pending = undefined;
     }
     this.nightStart = nightStartFor(this.state);
     this.carryMs = 0;
@@ -236,7 +245,7 @@ export class GameStore {
       this.sightTo = 0;
       this.nightStart = nightStartFor(this.state);
       advanced = true;
-      if (this.state.summary || this.state.events.pending || this.state.market?.day === this.state.day || this.festivalToday()) {
+      if (this.state.events.pending || this.awaitingPlayer()) {
         this.speed = 'paused';
         this.carryMs = 0;
       }
