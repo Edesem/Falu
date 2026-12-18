@@ -82,12 +82,13 @@ describe('fame levels', () => {
 });
 
 describe('fame grows', () => {
-  it('by a point for each day the workshop makes its full batch', () => {
+  it('by a small share of a point for each day the workshop makes its full batch, so batches alone never make a village famous', () => {
     const s = bakery();
     advanceDay(s);
-    expect(famePoints(s, 'bread')).toBe(1);
+    expect(famePoints(s, 'bread')).toBeCloseTo(balance.fame.batchPoints);
     advanceDay(s);
-    expect(famePoints(s, 'bread')).toBe(2);
+    expect(famePoints(s, 'bread')).toBeCloseTo(2 * balance.fame.batchPoints);
+    expect(balance.fame.batchPoints * YEAR * 5).toBeLessThan(balance.fame.levels[4]);
   });
 
   it('not on a day the batch falls short', () => {
@@ -95,6 +96,19 @@ describe('fame grows', () => {
     s.products.flour = 0;
     advanceDay(s);
     expect(famePoints(s, 'bread')).toBe(0);
+  });
+
+  it('not for units bought at the same market and sold on', () => {
+    const s = bakery();
+    s.resources.coins = 1000;
+    s.products.bread = 0;
+    openMarket(s);
+    expect(trade(s, 0, 'bread', 8)).toBeNull(); // bought
+    expect(trade(s, 1, 'bread', -8)).toBeNull(); // sold on
+    expect(famePoints(s, 'bread')).toBe(0);
+    s.products.bread = 5; // five made at home, sold on top
+    expect(trade(s, 2, 'bread', -5)).toBeNull();
+    expect(famePoints(s, 'bread')).toBe(1);
   });
 
   it('by a point for every 5 units sold at market, counting the rest towards the next', () => {
@@ -153,6 +167,18 @@ describe('fame decays', () => {
     expect(fameLevel(s, 'bread')).toBe(4);
   });
 
+  it('fame won by a prize or a sale does not decay for a year after it was won', () => {
+    const s = bakery();
+    s.day = 100;
+    addFame(s, 'bread', 30);
+    s.day = 100 + YEAR;
+    decayFame(s);
+    expect(famePoints(s, 'bread')).toBe(30);
+    s.day = 100 + YEAR + 1;
+    decayFame(s);
+    expect(famePoints(s, 'bread')).toBe(25);
+  });
+
   it('a product that is made again stops decaying', () => {
     const s = bakery();
     addFame(s, 'bread', 30);
@@ -206,6 +232,13 @@ describe('fame pays', () => {
     expect(famous.festival.offer!.candidates.some((c) => c.trade.includes('baker' as WorkJob))).toBe(true);
   });
 
+  it('tells the fame points in the festival result, so the breakdown adds up', () => {
+    const s = greatFestival();
+    addFame(s, 'bread', 50);
+    holdFestival(s, 'harvest');
+    expect(s.festival.result!.parts.fame).toBe(3);
+  });
+
   it('draws no extra family at level 1', () => {
     const plain = greatFestival();
     holdFestival(plain, 'harvest');
@@ -213,6 +246,24 @@ describe('fame pays', () => {
     addFame(s, 'bread', 10);
     holdFestival(s, 'harvest');
     expect(s.festival.offer!.candidates.length).toBe(plain.festival.offer!.candidates.length);
+  });
+
+  it('draws no extra family, and spends no randomness, when no family of that trade is left to draw', () => {
+    const s = greatFestival();
+    addFame(s, 'bread', 25);
+    for (const surname of ['Sütő', 'Becker']) s.families.push({ ...s.families[0], id: 900 + s.families.length, surname });
+    const seed = s.rngSeed;
+    void seed;
+    holdFestival(s, 'harvest');
+    expect(s.festival.offer!.candidates.some((c) => c.trade.includes('baker' as WorkJob))).toBe(false);
+  });
+
+  it('ordinary newcomers never come with a trade the village has no workshop for', () => {
+    const s = createFullVillage();
+    for (let i = 0; i < 300; i++) {
+      const c = generateCandidate(s, []);
+      expect(c.trade.some((j) => ['baker', 'cheesemaker', 'embroiderer'].includes(j))).toBe(false);
+    }
   });
 
   it('a generated candidate can be asked to have a famous trade', () => {

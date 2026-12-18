@@ -335,7 +335,7 @@ export function generateCandidate(state: GameState, others: FamilyCandidate[] = 
       }
       r -= w;
     }
-    const options = families.surnames[culture].filter((x) => !taken.has(x.surname) && (!wantedTrade || x.trade.includes(wantedTrade)));
+    const options = families.surnames[culture].filter((x) => !taken.has(x.surname) && (wantedTrade ? x.trade.includes(wantedTrade) : !(x as { fame?: boolean }).fame));
     if (options.length === 0) continue;
     const { surname, trade } = pick(state, options);
     const [lo, hi] = culture === 'saxon' ? families.size.saxon : families.size.default;
@@ -463,15 +463,14 @@ export function holdFestival(state: GameState, id = 'harvest'): void {
   const candidates: FamilyCandidate[] = [];
   for (let i = 0; i < offered; i++) candidates.push(generateCandidate(state, candidates));
   // A famous product draws one more family who wants that trade, and the village may welcome one more.
-  const trades = famousTrades(state, balance.fame.newcomerFromLevel).map((p) => productDefs()[p].trade as WorkJob).filter(Boolean);
+  const taken = new Set([...state.families.map((f) => f.surname), ...candidates.map((c) => c.surname)]);
+  const trades = famousTrades(state, balance.fame.newcomerFromLevel)
+    .map((p) => productDefs()[p].trade as WorkJob)
+    .filter((t) => t && Object.values(families.surnames).some((list) => list.some((x) => x.trade.includes(t) && !taken.has(x.surname)))); // only trades with a family left to draw
   let picks = offered - 1;
   if (trades.length) {
-    try {
-      candidates.push(generateCandidate(state, candidates, trades[Math.floor(nextRandom(state) * trades.length)]));
-      picks += 1;
-    } catch {
-      // every family of that trade is already in the village: nobody more to draw
-    }
+    candidates.push(generateCandidate(state, candidates, trades[Math.floor(nextRandom(state) * trades.length)]));
+    picks += 1;
   }
   state.festival.offer = { candidates, picks };
 }

@@ -40,6 +40,8 @@ export interface NeighbourToday extends Neighbour {
 export interface MarketState {
   open: boolean;
   day: number;
+  /** Units bought today per good: selling those on earns no fame. */
+  bought?: Partial<Record<Good, number>>;
   neighbours: { surplus: string; wants: string; traded: Partial<Record<Good, number>>; sold?: Partial<Record<Good, number>> }[];
 }
 
@@ -140,6 +142,8 @@ export function trade(state: GameState, i: number, good: Good, amount: number): 
     if (stockOf(state, good) + amount > storageCap(state)) return 'Not enough room in the stores';
     state.resources.coins -= cost;
     addStock(state, good, amount);
+    const bought = (state.market.bought ??= {});
+    bought[good] = (bought[good] ?? 0) + amount;
     traded[good] = (traded[good] ?? 0) + amount;
   } else {
     const qty = -amount;
@@ -149,7 +153,10 @@ export function trade(state: GameState, i: number, good: Good, amount: number): 
     traded[good] = (traded[good] ?? 0) + qty;
     const sold = (state.market.neighbours[i].sold ??= {});
     sold[good] = (sold[good] ?? 0) + qty;
-    recordSale(state, good, qty);
+    // Only what the village made counts towards fame, not what it bought at this market.
+    const resold = Math.min(qty, state.market.bought?.[good] ?? 0);
+    if (resold > 0) state.market.bought![good]! -= resold;
+    recordSale(state, good, qty - resold);
   }
   state.goals.ambitions.traded = true;
   return null;

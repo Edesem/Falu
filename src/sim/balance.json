@@ -589,10 +589,10 @@
   },
   "fame": {
     "levels": [10, 25, 50, 90, 150],
-    "batchPoints": 1,
+    "batchPoints": 0.25,
     "salesPerPoint": 5,
     "prizePoints": 10,
-    "decayAfterDays": 60,
+    "decayAfterYears": 1,
     "decayPerSeason": 5,
     "priceBonusPerLevel": 0.04,
     "newcomerFromLevel": 2,

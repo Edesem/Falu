@@ -147,7 +147,7 @@ function Fame() {
           return (
             <li key={id} data-testid={`fame-${id}`}>
               {goodName(id)}: level {p.level}/{MAX_FAME_LEVEL}, {fameName(p.level)}{' '}
-              <span className="muted">{p.next !== undefined ? `${p.points} / ${p.next}` : 'the highest'}</span>
+              <span className="muted">{p.next !== undefined ? `${Math.floor(p.points)} / ${p.next}` : 'the highest'}</span>
             </li>
           );
         })}

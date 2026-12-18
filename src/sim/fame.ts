@@ -7,6 +7,7 @@
  * From other code: read `fameLevel(state, id)` (0..5) or `fameProgress`; raise it with `addFame(state, id, points)`.
  */
 import balance from './balance.json';
+import { YEAR_DAYS } from './calendar';
 import { addLog, type GameState } from './state';
 import { goodName, productDefs } from './workshops';
 
@@ -19,7 +20,7 @@ export interface FameRecord {
   points: number;
   /** The highest level the village has reached: fame never falls more than one level below it. */
   peak: number;
-  /** The last day the product was made. */
+  /** The last day the product was made (or, if it never was, fame was first won). */
   lastMade?: number;
   /** Units sold that have not yet made a point. */
   sold: number;
@@ -64,6 +65,7 @@ export function addFame(state: GameState, id: string, points: number): void {
   const r = record(state, id);
   const before = levelOf(r.points);
   r.points += points;
+  r.lastMade ??= state.day; // fame won another way starts its year of grace now
   const level = levelOf(r.points);
   if (level > before) {
     r.peak = Math.max(r.peak, level);
@@ -95,7 +97,7 @@ export function recordPrize(state: GameState, id: string): void {
 /** The slow loss: 5 points a season (call at each season's start) for a product not made for over a year, never below a level under the peak. */
 export function decayFame(state: GameState): void {
   for (const r of Object.values(state.fame ?? {})) {
-    if (r.points <= 0 || state.day - (r.lastMade ?? 0) <= F.decayAfterDays) continue;
+    if (r.points <= 0 || state.day - (r.lastMade ?? 0) <= F.decayAfterYears * YEAR_DAYS) continue;
     r.points = Math.max(threshold(Math.max(0, r.peak - 1)), r.points - F.decayPerSeason);
   }
 }
