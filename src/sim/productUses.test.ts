@@ -1,3 +1,4 @@
+import families from './families.json';
 import balance from './balance.json';
 import { addBuilding } from './building';
 import { applyCommand } from './commands';
@@ -110,6 +111,18 @@ describe('coins buy things', () => {
     throw new Error('never ran out of embroiderers');
   });
 
+  it('hires no more families than there are empty houses', () => {
+    const s = marketDay();
+    s.progression.taken.push('embroidery', 'dairy', 'bakery');
+    s.buildings.filter((b) => b.kind === 'house' && b.familyId === undefined).forEach((b) => (b.familyId = -1));
+    addBuilding(s, 'house', { x: 20, y: 20, rot: 0 }, { done: true });
+    const empty = () => s.buildings.filter((b) => b.kind === 'house' && b.done && b.familyId === undefined).length;
+    expect(empty()).toBe(1);
+    expect(applyCommand(s, { type: 'hireCraftsperson', trade: 'embroiderer' })).toBeNull();
+    expect(empty()).toBe(0); // the new family took the house at once
+    expect(applyCommand(s, { type: 'hireCraftsperson', trade: 'cheesemaker' })).toMatch(/house/i);
+  });
+
   it('will not hire a trade whose product the village has not learned', () => {
     const s = marketDay();
     expect(applyCommand(s, { type: 'hireCraftsperson', trade: 'embroiderer' })).toMatch(/learn|know/i);
@@ -128,5 +141,22 @@ describe('product goals', () => {
     expect(goalProgress(s, g).have).toBe(g.target);
     applyCommand(s, { type: 'dismissGoalNotices' });
     expect(s.goals.completed).toContain('stockBread');
+  });
+});
+
+describe('hiring when only a rare culture has a craftsperson left', () => {
+  it('still finds the family instead of throwing', () => {
+    const s = marketDay();
+    s.progression.taken.push('embroidery');
+    addBuilding(s, 'house', { x: 20, y: 20, rot: 0 }, { done: true });
+    // Every embroiderer family but one Saxon one is already here.
+    const left = families.surnames.saxon.find((x) => x.trade.includes('embroiderer'))!;
+    for (const list of Object.values(families.surnames)) for (const x of list) if (x.trade.includes('embroiderer') && x !== left) s.families.push({ ...s.families[0], id: 9000 + s.families.length, surname: x.surname });
+    for (let seed = 0; seed < 300; seed++) {
+      const c = structuredClone(s);
+      c.rngSeed = seed;
+      expect(applyCommand(c, { type: 'hireCraftsperson', trade: 'embroiderer' })).toBeNull();
+      expect(c.families.at(-1)!.surname).toBe(left.surname);
+    }
   });
 });
