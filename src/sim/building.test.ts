@@ -164,7 +164,7 @@ describe('construction', () => {
     placeBuilding(s, 'house', pose.x, pose.y, pose.rot);
     const site = s.buildings[s.buildings.length - 1];
     const perDay = (balance.secondsPerDay - balance.nightSeconds) / balance.nightStartsAt;
-    const at = WORK_DAY.atWork + 10 / perDay;
+    const at = 10 / perDay; // the day starts at dawn: the work counts from the first second
     stepWork(s, at);
     expect(site.progress).toBeCloseTo(10, 0);
     stepWork(s, at + 5 / perDay);
@@ -181,10 +181,54 @@ describe('construction', () => {
     placeBuilding(s, 'house', pose.x, pose.y, pose.rot);
     const site = s.buildings[s.buildings.length - 1];
     const perDay = (balance.secondsPerDay - balance.nightSeconds) / balance.nightStartsAt;
-    stepWork(s, WORK_DAY.atWork + 39 / perDay);
+    stepWork(s, 39 / perDay);
     expect(site.done).toBe(false);
-    stepWork(s, WORK_DAY.atWork + 41 / perDay);
+    stepWork(s, 41 / perDay);
     expect(site.done).toBe(true);
+  });
+
+  it('a house placed at dawn starts rising at once, not after the first ~45 seconds of the day', () => {
+    const s = rich();
+    for (const v of s.villagers) v.job = 'idle';
+    const worker = s.villagers.find((v) => v.name === 'Ion')!;
+    worker.skills = {};
+    worker.job = 'builder';
+    s.dayClock = 0;
+    const { pose } = freePlot(s);
+    placeBuilding(s, 'house', pose.x, pose.y, pose.rot);
+    const site = s.buildings[s.buildings.length - 1];
+    const perDay = (balance.secondsPerDay - balance.nightSeconds) / balance.nightStartsAt;
+    expect(WORK_DAY.atWork * perDay).toBeGreaterThan(30); // the old dead time
+    stepWork(s, 3 / perDay);
+    expect(site.progress).toBeGreaterThan(2.5);
+  });
+
+  it('a villager sent to build at dawn works from the first second too', () => {
+    const s = rich();
+    for (const v of s.villagers) v.job = 'idle';
+    const worker = s.villagers.find((v) => v.name === 'Ion')!;
+    worker.skills = {};
+    s.dayClock = 0;
+    const { pose } = freePlot(s);
+    placeBuilding(s, 'house', pose.x, pose.y, pose.rot);
+    const site = s.buildings[s.buildings.length - 1];
+    expect(applyCommand(s, { type: 'orderVillager', villagerId: worker.id, target: { type: 'building', id: site.id } })).toBeNull();
+    const perDay = (balance.secondsPerDay - balance.nightSeconds) / balance.nightStartsAt;
+    stepWork(s, 3 / perDay);
+    expect(site.progress).toBeGreaterThan(2.5);
+  });
+
+  it('with no builder and nobody sent, a site stays at 0', () => {
+    const s = rich();
+    for (const v of s.villagers) v.job = 'idle';
+    s.dayClock = 0;
+    const { pose } = freePlot(s);
+    placeBuilding(s, 'house', pose.x, pose.y, pose.rot);
+    const site = s.buildings[s.buildings.length - 1];
+    const perDay = (balance.secondsPerDay - balance.nightSeconds) / balance.nightStartsAt;
+    stepWork(s, 0.3);
+    expect(perDay).toBeGreaterThan(0);
+    expect(site.progress).toBe(0);
   });
 
   it('build a house from start to finish', () => {
