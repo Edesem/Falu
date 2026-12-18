@@ -141,11 +141,11 @@ describe('gathering as it happens', () => {
 
   it('goes back to the tree the next morning', () => {
     const { s, who } = setup();
-    const tree = addNode(s, who, 'tree', 5, 400);
+    const tree = addNode(s, who, 'tree', 5, 4000);
     order(s, who, tree.id);
     advanceDay(s);
     const after = tree.amount;
-    expect(after).toBeLessThan(400);
+    expect(after).toBeLessThan(4000);
     advanceDay(s);
     expect(tree.amount).toBeLessThan(after);
     expect(s.dayClock ?? 0).toBe(0);
