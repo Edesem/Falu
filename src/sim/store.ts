@@ -224,7 +224,7 @@ export class GameStore {
       this.nightStart = nightStartFor(this.state);
       advanced = true;
       if (this.state.summary || this.state.market?.day === this.state.day || this.festivalToday()) {
-          this.speed = 'paused';
+        this.speed = 'paused';
         this.carryMs = 0;
       }
     }
