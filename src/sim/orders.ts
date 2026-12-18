@@ -9,6 +9,7 @@ import { fonoOpen } from './fonoAttendance';
 import { fullName } from './names';
 import { noteBuilt } from './unlocks';
 import { pointInObb } from './geom';
+import { slotPoint } from './slots';
 import type { Building } from './map';
 import { inRegion, inWater } from './world';
 import { addLog, ageGroupOf, familyOf, type GameState, type Lead, type Resources, type Task, type Villager } from './state';
@@ -618,10 +619,27 @@ export function startDay(s: GameState): void {
   }
 }
 
-/** `dt` seconds of building work on the site this villager was sent to: one point a second at ordinary skill. */
+/**
+ * Whether someone sent to build is standing on the site yet, at day fraction `at`. The walk is worked out the way the
+ * view draws it (`villagerPosition`): from where the order found them, or from their yard, to their place on the site.
+ */
+export function onBuildSite(s: GameState, v: Villager, t: Extract<Task, { type: 'build' }>, site: Building, at: number): boolean {
+  const spot = slotPoint(site, (v.id % site.h) * site.w + (v.id % site.w));
+  const lead = t.lead;
+  if (lead) {
+    const days = Math.hypot(spot[0] - lead.x, spot[1] - lead.y) / walkUnitsPerDay(s, lead.day);
+    return s.day - lead.day + at - lead.at >= days;
+  }
+  const from = yardOf(s, v);
+  const days = Math.min(WORK_DAY.atWork, Math.hypot(spot[0] - from[0], spot[1] - from[1]) / walkUnitsPerDay(s));
+  return at >= days;
+}
+
+/** `dt` seconds of building work on the site this villager was sent to: one point a second at ordinary skill. Nothing is built while they are still walking there. */
 function build(s: GameState, v: Villager, t: Extract<Task, { type: 'build' }>, dt: number): void {
   const b = s.buildings.find((x) => x.id === t.buildingId);
   if (!b || b.done) return finish(s, v, 'has nothing left to build');
+  if (!onBuildSite(s, v, t, b, s.dayClock)) return;
   const points = dt * O.buildPointsPerSecond * speed(s, v, 'builder') * buildSpeedFor(s, b.kind);
   b.progress = Math.min(b.required, b.progress + points);
   if (b.progress >= b.required - 1e-9) {
