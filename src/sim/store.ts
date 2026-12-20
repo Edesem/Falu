@@ -260,7 +260,7 @@ export class GameStore {
       const frac = this.dayFraction;
       if (frac - this.sightTo >= balance.fog.sightStep) {
         if (revealWalkedDay(this.state, this.sightTo, frac)) advanced = true;
-        wearWalkedDay(this.state, this.sightTo, frac);
+        if (wearWalkedDay(this.state, this.sightTo, frac)) advanced = true;
         this.sightTo = frac;
       }
     }

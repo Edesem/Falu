@@ -2,7 +2,7 @@ import balance from './balance.json';
 import { createFullVillage, createInitialState } from './state';
 import { advanceDay } from './tick';
 import { deserialize, serialize } from './save';
-import { recoverWear, wearAt, wearCells, wearGrid, wearWalkedDay } from './wear';
+import { recoverWear, wearAt, wearCells, wearGrid, wearStep, wearWalkedDay } from './wear';
 
 const total = (s: ReturnType<typeof createFullVillage>) => wearCells(s).reduce((t, c) => t + c.level, 0);
 
@@ -53,6 +53,22 @@ describe('foot-path wear', () => {
     expect(total(s)).toBeGreaterThan(worn * 0.5);
     for (let i = 0; i < Math.ceil(1 / balance.wear.recoverPerDay) + 1; i++) recoverWear(s);
     expect(wearCells(s)).toHaveLength(0);
+  });
+
+  it('never keeps an empty mark, however small the step', () => {
+    const s = createInitialState(1);
+    wearStep(s, [10, 10], [10.0001, 10]);
+    for (const c of wearCells(s)) expect(c.level).toBeGreaterThan(0);
+    wearStep(s, [10, 10], [10.5, 10]);
+    expect(wearAt(s, 10.2, 10)).toBeGreaterThan(0);
+  });
+
+  it('says when the wear shows a change worth repainting, and not for a drift', () => {
+    const s = createFullVillage();
+    let days = 0;
+    while (!wearWalkedDay(s, 0, 1)) if (++days > 60) throw new Error('wear never showed');
+    expect(days).toBeGreaterThan(0);
+    expect(wearStep(createInitialState(1), [10, 10], [10.01, 10])).toBe(false);
   });
 
   it('a standing villager wears nothing', () => {

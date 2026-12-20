@@ -2,7 +2,7 @@ import type { Season } from '../sim/calendar';
 import { aabbOfObb, type Aabb, type Obb, type Pt } from '../sim/geom';
 import { pathSamples } from '../sim/paths';
 import type { GameState } from '../sim/state';
-import { wearCells, wearGrid } from '../sim/wear';
+import { wearCells, wearGrid, wearShade } from '../sim/wear';
 import { TREE_SIGMA } from './forestDensity';
 import type { Feature } from './dirtyRect';
 
@@ -63,7 +63,7 @@ export function groundFeatures(s: GameState): Feature[] {
   const worn = new Map<string, number[]>();
   for (const c of wearCells(s)) {
     const key = `${Math.floor(c.cx / WEAR_BLOCK)},${Math.floor(c.cy / WEAR_BLOCK)}`;
-    worn.set(key, [...(worn.get(key) ?? []), c.index, Math.round(c.level * 8) / 1000]);
+    worn.set(key, [...(worn.get(key) ?? []), c.index, wearShade(c.level)]);
   }
   for (const [key, values] of worn) {
     const [bx, by] = key.split(',').map(Number);

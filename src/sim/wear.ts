@@ -17,7 +17,9 @@ export function wearGrid(map: Pick<GameMap, 'width' | 'height'>): { cols: number
   return { cols: Math.ceil(map.width / W.cell), rows: Math.ceil(map.height / W.cell), cell: W.cell };
 }
 
-const round = (v: number) => Math.round(v * 1000) / 1000;
+const round = (v: number) => Math.round(v * 10000) / 10000;
+/** Wear shows in eighths, which is how finely a change is worth repainting. */
+export const wearShade = (level: number) => Math.round(level * 8);
 
 /** The worn cells with their centres in world units, for painting and tests. */
 export function wearCells(state: Pick<GameState, 'map' | 'wear'>): { index: number; cx: number; cy: number; x: number; y: number; level: number }[] {
@@ -39,9 +41,11 @@ export function wearAt(state: Pick<GameState, 'map' | 'wear'>, x: number, y: num
   return state.wear[cy * cols + cx] ?? 0;
 }
 
-function wearSegment(state: GameState, a: Point, b: Point) {
+/** Wears the cells along one step of a walk. Returns whether any cell's shade changed. */
+export function wearStep(state: Pick<GameState, 'map' | 'wear'>, a: Point, b: Point): boolean {
+  let shown = false;
   const d = Math.hypot(b[0] - a[0], b[1] - a[1]);
-  if (d < 1e-6) return;
+  if (d < 1e-6) return false;
   const { cols, rows, cell } = wearGrid(state.map);
   // Spread the distance walked over the cells the step crosses, at most half a cell apart.
   const n = Math.max(1, Math.ceil(d / (cell / 2)));
@@ -52,17 +56,23 @@ function wearSegment(state: GameState, a: Point, b: Point) {
     const cy = Math.floor((a[1] + (b[1] - a[1]) * t) / cell);
     if (cx < 0 || cy < 0 || cx >= cols || cy >= rows) continue;
     const k = cy * cols + cx;
-    state.wear[k] = round(Math.min(1, (state.wear[k] ?? 0) + share));
+    const was = state.wear[k] ?? 0;
+    const now = round(Math.min(1, was + share));
+    if (now <= was) continue;
+    state.wear[k] = now;
+    if (wearShade(now) !== wearShade(was)) shown = true;
   }
+  return shown;
 }
 
 /**
  * Wears the ground along every villager's walk between two moments of the current day (fractions 0..1), following their
  * day as `villagerPosition` has it. Called beside `revealWalkedDay`, each time from where it last stopped; standing still wears nothing.
- * Gatherers are played live by `stepWork` through the working day, so only their walk home is followed here.
+ * Returns whether any mark changed enough to show, so the store can tell the view. Gatherers are played live by `stepWork` through the working day, so only their walk home is followed here.
  */
-export function wearWalkedDay(state: GameState, from = 0, to = 1): void {
-  if (to <= from) return;
+export function wearWalkedDay(state: GameState, from = 0, to = 1): boolean {
+  let shown = false;
+  if (to <= from) return false;
   for (const v of state.villagers) {
     const start = v.task?.type === 'gather' ? Math.max(from, WORK_DAY.leaveWork) : from;
     if (to <= start) continue;
@@ -70,17 +80,22 @@ export function wearWalkedDay(state: GameState, from = 0, to = 1): void {
     const n = Math.max(1, Math.ceil((to - start) * W.samplesPerDay));
     for (let i = 1; i <= n; i++) {
       const p = villagerPosition(state, v, start + ((to - start) * i) / n, true);
-      wearSegment(state, prev, p);
+      if (wearStep(state, prev, p)) shown = true;
       prev = p;
     }
   }
+  return shown;
 }
 
 /** One night of grass growing back: every mark fades a little, and the faintest are gone. */
-export function recoverWear(state: Pick<GameState, 'wear'>): void {
+export function recoverWear(state: Pick<GameState, 'wear'>): boolean {
+  let shown = false;
   for (const k of Object.keys(state.wear)) {
-    const left = round(state.wear[Number(k)] - W.recoverPerDay);
+    const was = state.wear[Number(k)];
+    const left = round(was - W.recoverPerDay);
     if (left <= 0) delete state.wear[Number(k)];
     else state.wear[Number(k)] = left;
+    if (wearShade(Math.max(0, left)) !== wearShade(was)) shown = true;
   }
+  return shown;
 }

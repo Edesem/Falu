@@ -260,7 +260,6 @@ describe('groundWeights along rivers and creeks', () => {
   });
 });
 
-
 describe('groundWeights: foot-path wear', () => {
   // A spot on open ground, away from paths, plots, water and trees.
   const openSpot = (s: ReturnType<typeof createFullVillage>) => {
