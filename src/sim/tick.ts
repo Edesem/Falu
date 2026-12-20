@@ -1,4 +1,5 @@
 import { revealWalkedDay } from './sight';
+import { recoverWear, wearWalkedDay } from './wear';
 import balance from './balance.json';
 import { calendarOf, YEAR_DAYS } from './calendar';
 import { activePerks } from './cultures';
@@ -81,6 +82,8 @@ export function dailyDelta(state: GameState): Delta {
 export function advanceDay(state: GameState, sightFrom = 0): void {
   // The ground villagers walk past for the rest of today, before the night's changes (new day, finished orders) move them.
   revealWalkedDay(state, sightFrom);
+  wearWalkedDay(state, sightFrom);
+  recoverWear(state);
   // Forests regrow overnight, before the day's cutting.
   regrowForests(state);
   const produced = dailyProduction(state, true);

@@ -22,7 +22,7 @@ Falu is a cozy village builder set in 1800s Transylvania. You grow a small villa
 
 - **You shape it.** You lay out the street, decide where each plot, the church and the village green go, and build each house from parts: size, roof, porch, gate, colours and carvings. No two players' villages look alike.
 - **Effort you can see.** Construction happens in visible stages (foundation, walls, roof, whitewash) using materials your own villagers gathered. Big projects like a church tower take several seasons and the whole village working together.
-- **Time leaves marks.** Trees you plant grow over years, paths wear in where people walk, and houses get extended, repaired and decorated. A building you placed in Year 1 still stands in Year 20.
+- **Time leaves marks.** Trees you plant grow over years, paths wear in where people walk (well-used routes slowly turn to bare earth, and the grass grows back over routes nobody uses any more), and houses get extended, repaired and decorated. A building you placed in Year 1 still stands in Year 20.
 - **The village remembers.** The chronicle records who built what and when ("Built by the Ács family, Year 3"), every family's history, and every festival.
 - **A thriving village shows it.** Content families add flowers, paint their shutters and carve their gates on their own, so good management turns into visible beauty.
 - **Your name on it.** You name the village, choose its festival decorations, and can carve a gate inscription.

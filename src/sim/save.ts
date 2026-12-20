@@ -135,6 +135,8 @@ export function deserialize(json: string): GameState {
     // Old saves did not remember past trades, and a reopened market forgets them. A village that has held a market is assumed to have traded.
     state.goals.ambitions.traded = !!state.market;
   }
+  // Foot-path wear arrived without a save-version bump: an older village has no marks yet.
+  state.wear ??= {};
   // Events arrived without a save-version bump: an older village has none yet.
   state.events ??= newEvents();
   dropUnknownGoals(state);
