@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { constructionStage } from '../sim/building';
 import type { Season } from '../sim/calendar';
 import { fenceEdges } from './fences';
-import type { Building } from '../sim/map';
+import { BUILDING_SPECS, type Building } from '../sim/map';
+import { buildingObb } from '../sim/building';
+import { obbCorners } from '../sim/geom';
 import type { GameState } from '../sim/state';
 import { field } from './crops';
 import { box, cyl, geo, markShared, mat, part } from './materials';
@@ -583,6 +585,12 @@ export function buildingModel(s: GameState, b: Building, look: BuildingLook): TH
   return freeze(g);
 }
 
+/** A decoration being built: four pegs at the corners of its footprint and a pile of boards that grows with the work. */
+function decorationSite(g: THREE.Group, b: Building, fill: number): void {
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) part(g, box(0.03, 0.12, 0.03), mat(WOOD), (sx * b.w) / 2, 0.06, (sz * b.h) / 2);
+  part(g, box(b.w * 0.8, 0.02 + 0.1 * fill, b.h * 0.6), mat('#a88a5e', { map: 'planks' }), 0, 0.01 + 0.05 * fill, 0);
+}
+
 /** The village decorations: small models, each sized from its footprint (`b.w` by `b.h`). */
 const DECORATIONS = {
   waysideCross(g: THREE.Group, _b: Building, look: BuildingLook) {
@@ -646,6 +654,14 @@ export function buildingModelUnmerged(s: GameState, b: Building, look: BuildingL
     else green(g, b, look, fill);
     return g;
   }
+  if (BUILDING_SPECS[b.kind].decoration) {
+    // No pad levels the ground under a decoration: it stands at the lowest corner so no end hangs in the air.
+    const low = Math.min(...obbCorners(buildingObb(b)).map(([x, y]) => terrainHeight(s.map, x, y)));
+    g.position.y = Math.min(g.position.y, low);
+    if (b.done) DECORATIONS[b.kind as keyof typeof DECORATIONS](g, b, look);
+    else decorationSite(g, b, fill);
+    return g;
+  }
   if (!b.done) site(g, b, look);
   else if (b.kind === 'house') house(g, b, look, s.map.seed ?? 0);
   else if (b.kind === 'woodcutterHut') woodcutterHut(g, look);
@@ -659,7 +675,6 @@ export function buildingModelUnmerged(s: GameState, b: Building, look: BuildingL
   else if (b.kind === 'sheepfold') sheepfold(g, look);
   else if (b.kind === 'embroideryWorkshop') embroideryWorkshop(g, look);
   else if (b.kind === 'well') sweepWell(g, 0, 0, look.season === 'winter');
-  else if (b.kind in DECORATIONS) DECORATIONS[b.kind as keyof typeof DECORATIONS](g, b, look);
   else storehouse(g, look);
   if (!look.inhabited) delete g.userData.smoke;
   return g;
