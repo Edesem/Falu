@@ -13,9 +13,9 @@ const ambitionIds = (s: GameState) => availableAmbitions(s).map((a) => a.id);
 describe('which ambitions are offered', () => {
   it('lists the ones whose systems exist and hides the rest', () => {
     const s = createInitialState(3);
-    expect(ambitionIds(s).sort()).toEqual(['famousProduct', 'fiveGenerations', 'hundredVillagers', 'neverTrade']);
+    expect(ambitionIds(s).sort()).toEqual(['famousProduct', 'fiveGenerations', 'hundredVillagers', 'neverTrade', 'prettiestVillage']);
     // The later ones are in the data but wait for their systems.
-    for (const id of ['marketTown', 'prettiestVillage']) expect(AMBITION_TEMPLATES.some((a) => a.id === id)).toBe(true);
+    for (const id of ['marketTown']) expect(AMBITION_TEMPLATES.some((a) => a.id === id)).toBe(true);
   });
 
   it('does not offer one already achieved', () => {

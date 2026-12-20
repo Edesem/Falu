@@ -1,0 +1,33 @@
+// @vitest-environment jsdom
+import { render, screen, cleanup, within } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { beautyScore } from '../sim/beauty';
+import { GameStore } from '../sim/store';
+import { createFullVillage } from '../sim/state';
+import { GameProvider } from './useGame';
+import { UiProvider } from './uiState';
+import { VillagePanel } from './VillagePanel';
+
+afterEach(cleanup);
+
+describe('Beauty in the Village panel', () => {
+  it('shows the score and what raises it, part by part', () => {
+    const store = new GameStore(createFullVillage());
+    render(
+      <GameProvider store={store}>
+        <UiProvider>
+          <VillagePanel />
+        </UiProvider>
+      </GameProvider>,
+    );
+    const box = screen.getByTestId('beauty');
+    const b = beautyScore(store.state);
+    expect(within(box).getByTestId('beauty-total').textContent).toBe(String(b.total));
+    for (const p of b.parts) {
+      const row = within(box).getByTestId(`beauty-${p.id}`);
+      expect(row.textContent).toContain(p.label);
+      expect(row.textContent).toContain(`+${p.points}`);
+    }
+    expect(within(box).getByText(/Plant trees near houses/)).toBeTruthy();
+  });
+});
