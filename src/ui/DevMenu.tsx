@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { calendarOf, capitalise, SEASONS } from '../sim/calendar';
 import balance from '../sim/balance.json';
 import { exploredFraction } from '../sim/fog';
+import { TIERS } from '../sim/progression';
 import { clockHour, fractionAt } from '../view/daylight';
 import { isGameKey } from './useKeyboardControls';
 import { useGame } from './useGame';
@@ -27,7 +28,7 @@ function formatHour(h: number): string {
   return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
 }
 
-/** Developer panel, toggled with the backtick key: season, time of day, time skips, stock and fog. */
+/** Developer panel, toggled with the backtick key: season, time of day, time skips, village rank, stock and fog. */
 export function DevMenu({ available = devMenuAvailable(import.meta.env.DEV, window.location.search) }: { available?: boolean }) {
   const game = useGame();
   const [open, setOpen] = useState(false);
@@ -83,6 +84,30 @@ export function DevMenu({ available = devMenuAvailable(import.meta.env.DEV, wind
         <button onClick={() => game.skipDays(7)}>+7 days</button>
         <button onClick={() => game.skipDays(balance.daysPerSeason)}>+1 season</button>
         <button onClick={() => game.skipDays(balance.daysPerSeason * SEASONS.length)}>+1 year</button>
+      </div>
+
+      <h4>Village rank (learns everything up to it)</h4>
+      <div className="dev-row">
+        {TIERS.map((t, i) => (
+          <button
+            key={t.id}
+            aria-pressed={i === game.state.progression.tier}
+            onClick={() => {
+              game.setTier(i);
+              game.learnAll(i);
+            }}
+          >
+            {t.name.en}
+          </button>
+        ))}
+        <button
+          onClick={() => {
+            game.setTier(TIERS.length - 1);
+            game.learnAll(TIERS.length - 1);
+          }}
+        >
+          Unlock all buildings
+        </button>
       </div>
 
       <h4>Cheats</h4>

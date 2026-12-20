@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { calendarOf } from '../sim/calendar';
+import { NODES, TIERS } from '../sim/progression';
 import { GameStore } from '../sim/store';
 import { createFullVillage } from '../sim/state';
 import { DevMenu, devMenuAvailable } from './DevMenu';
@@ -35,6 +36,28 @@ describe('DevMenu', () => {
     const first = store.state.goals.active[0].id;
     act(() => void fireEvent.click(screen.getByText('Complete a goal')));
     expect(store.state.goals.completed).toContain(first);
+  });
+
+  it('a rank button sets the village rank and learns everything up to it', () => {
+    const store = setup();
+    store.setTier(0);
+    store.state.progression.taken = [];
+    open();
+    fireEvent.click(screen.getByRole('button', { name: TIERS[1].name.en }));
+    expect(store.state.progression.tier).toBe(1);
+    const open2 = NODES.filter((n) => n.tier <= 1 && !n.later);
+    for (const n of open2) expect(store.state.progression.taken).toContain(n.id);
+    expect(store.state.progression.taken).not.toContain(NODES.find((n) => n.tier === 2 && !n.later)!.id);
+  });
+
+  it('the unlock button learns every building at every rank', () => {
+    const store = setup();
+    store.setTier(0);
+    store.state.progression.taken = [];
+    open();
+    fireEvent.click(screen.getByRole('button', { name: 'Unlock all buildings' }));
+    expect(store.state.progression.tier).toBe(TIERS.length - 1);
+    for (const n of NODES.filter((n) => !n.later)) expect(store.state.progression.taken).toContain(n.id);
   });
 
   it('does nothing when dev tools are not available', () => {
