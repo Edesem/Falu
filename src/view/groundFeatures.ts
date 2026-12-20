@@ -63,7 +63,7 @@ export function groundFeatures(s: GameState): Feature[] {
   const worn = new Map<string, number[]>();
   for (const c of wearCells(s)) {
     const key = `${Math.floor(c.cx / WEAR_BLOCK)},${Math.floor(c.cy / WEAR_BLOCK)}`;
-    worn.set(key, [...(worn.get(key) ?? []), c.index, wearShade(c.level)]);
+    worn.set(key, [...(worn.get(key) ?? []), c.cx, c.cy, wearShade(c.level)]);
   }
   for (const [key, values] of worn) {
     const [bx, by] = key.split(',').map(Number);

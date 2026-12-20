@@ -71,6 +71,19 @@ describe('foot-path wear', () => {
     expect(wearStep(createInitialState(1), [10, 10], [10.01, 10])).toBe(false);
   });
 
+  it('a jump between two samples is not a walk and wears nothing', () => {
+    const s = createInitialState(1);
+    expect(wearStep(s, [5, 5], [45, 5], 12)).toBe(false);
+    expect(wearCells(s)).toHaveLength(0);
+  });
+
+  it('keeps a mark at its place on the map whatever the width', () => {
+    const s = createInitialState(1);
+    wearStep(s, [10, 10], [10.5, 10]);
+    const before = wearCells(s).map((c) => [c.cx, c.cy]);
+    expect(Object.keys(s.wear)).toEqual(before.map(([x, y]) => `${x},${y}`));
+  });
+
   it('a standing villager wears nothing', () => {
     const s = createFullVillage();
     s.villagers = [];

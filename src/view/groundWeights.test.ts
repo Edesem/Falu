@@ -276,8 +276,8 @@ describe('groundWeights: foot-path wear', () => {
   it('worn ground shows as dirt, less than a made path, and fades with the wear', () => {
     const s = createFullVillage(3, 'T', WITH_LAKE);
     const [x, y] = openSpot(s);
-    const { cols, cell } = wearGrid(s.map);
-    const k = Math.floor(y / cell) * cols + Math.floor(x / cell);
+    const { cell } = wearGrid(s.map);
+    const k = `${Math.floor(x / cell)},${Math.floor(y / cell)}`;
     s.wear[k] = 1;
     const w = full(s);
     const heavy = weightsAt(w, (Math.floor(x / cell) + 0.5) * cell, (Math.floor(y / cell) + 0.5) * cell).dirt;
@@ -291,8 +291,8 @@ describe('groundWeights: foot-path wear', () => {
   it('light wear is not yet visible', () => {
     const s = createFullVillage(3, 'T', WITH_LAKE);
     const [x, y] = openSpot(s);
-    const { cols, cell } = wearGrid(s.map);
-    s.wear[Math.floor(y / cell) * cols + Math.floor(x / cell)] = balance.wear.visibleFrom / 2;
+    const { cell } = wearGrid(s.map);
+    s.wear[`${Math.floor(x / cell)},${Math.floor(y / cell)}`] = balance.wear.visibleFrom / 2;
     expect(weightsAt(full(s), x, y).dirt).toBe(0);
   });
 
@@ -302,8 +302,8 @@ describe('groundWeights: foot-path wear', () => {
     const w = createGroundWeights(s.map);
     syncGroundWeights(w, s, 'spring');
     expect(syncGroundWeights(w, s, 'spring')).toBe(false);
-    const { cols, cell } = wearGrid(s.map);
-    s.wear[Math.floor(y / cell) * cols + Math.floor(x / cell)] = 1;
+    const { cell } = wearGrid(s.map);
+    s.wear[`${Math.floor(x / cell)},${Math.floor(y / cell)}`] = 1;
     expect(syncGroundWeights(w, s, 'spring')).toBe(true);
     const r = w.changed!;
     expect(r.maxX - r.minX).toBeLessThan(15);
@@ -314,8 +314,8 @@ describe('groundWeights: foot-path wear', () => {
   it('a small drift in wear does not dirty the ground', () => {
     const s = createFullVillage(3, 'T', WITH_LAKE);
     const [x, y] = openSpot(s);
-    const { cols, cell } = wearGrid(s.map);
-    const k = Math.floor(y / cell) * cols + Math.floor(x / cell);
+    const { cell } = wearGrid(s.map);
+    const k = `${Math.floor(x / cell)},${Math.floor(y / cell)}`;
     s.wear[k] = 0.5;
     const w = createGroundWeights(s.map);
     syncGroundWeights(w, s, 'spring');
