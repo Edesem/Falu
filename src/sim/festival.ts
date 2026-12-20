@@ -148,7 +148,7 @@ const REQUIREMENTS: Record<FestivalRequirement, { label: string; problem: string
   },
   well: { label: 'A well', problem: 'Build a well', met: (s) => s.buildings.some((b) => b.kind === 'well' && b.done) },
   // A tidy main street is one that passes enough houses (the beauty score's tidy streets).
-  street: { label: 'A street through the village', problem: 'Draw a street through the village', met: (s) => streetIsClean(s) },
+  street: { label: 'A street past the houses', problem: `Lay a street past at least ${balance.beauty.cleanStreet} houses`, met: (s) => streetIsClean(s) },
   feast: { label: 'Food set aside for the feast', problem: 'Set food aside for the feast', met: (s) => s.festival.feast > 0 },
 };
 
@@ -486,6 +486,7 @@ export function holdFestival(state: GameState, id = 'harvest'): void {
     candidates.push(generateCandidate(state, candidates));
     picks += 1;
   }
+  picks = Math.min(picks, candidates.length);
   state.festival.offer = { candidates, picks };
 }
 

@@ -623,7 +623,7 @@ Short-term goals (3 at a time, `balance.goals.count`) give the player something 
 
 - `goals.json` holds two lists: `goals` (short-term) and `ambitions`. `GameState.goals.ambitions` is `{ pinned?, completed, traded }`. An ambition is **never drawn onto the strip**; the Village panel lists every available one with progress, and the player **pins one** (`pinAmbition` command, saved) to show it as an extra row in the goals strip.
 - **Built now:** reach 100 villagers; five generations (a baby is `generation` = its latest parent's + 1, founders are 1; done when someone of generation 5 lives in the village. "On one family plot" is simplified to "in one family line", since a family can hold several houses); never trade (three years without a single trade; the first trade sets `traded` and breaks it for good, and a broken ambition is hidden). **Waiting for their systems** (in the data, hidden until the system exists, see `SYSTEMS` in `goals.ts`): market town (after Fun 3). Built later: most famous product (Fun 5), prettiest village (Fun 7, see "Village beauty score").
-- Achieving one pays a large Renown reward (15, or 25 for the three still waiting, in `goals.json`), writes a chronicle line and shows a bigger celebration. Each pays once. Ambitions are checked with the goals, daily and after each command.
+- Achieving one pays a large Renown reward (15, or 25 for the later three, in `goals.json`), writes a chronicle line and shows a bigger celebration. Each pays once. Ambitions are checked with the goals, daily and after each command.
 
 ### How Renown is shown
 

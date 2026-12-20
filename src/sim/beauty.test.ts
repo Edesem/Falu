@@ -76,9 +76,9 @@ describe('what beauty feeds', () => {
     const h = withHouse(s);
     for (let i = 1; i < B.cleanStreet; i++) withHouse(s, h.x + i * 6, h.y);
     s.map.paths.push({ id: 1, width: 1.2, points: [[h.x + 30, h.y + 60], [h.x + 40, h.y + 60]] });
-    expect(festivalProblems(s, 'easter')).toContain('Draw a street through the village');
+    expect(festivalProblems(s, 'easter')).toContain(`Lay a street past at least ${B.cleanStreet} houses`);
     s.map.paths = [{ id: 2, width: 1.2, points: [[h.x - 10, h.y + 2], [h.x + 10 + B.cleanStreet * 6, h.y + 2]] }];
-    expect(festivalProblems(s, 'easter')).not.toContain('Draw a street through the village');
+    expect(festivalProblems(s, 'easter')).not.toContain(`Lay a street past at least ${B.cleanStreet} houses`);
   });
 
   it('the prettiest village ambition is offered, tracks the score and is met at its target', () => {
