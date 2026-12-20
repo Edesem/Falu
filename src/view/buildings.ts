@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { constructionStage } from '../sim/building';
+import { buildingObb, constructionStage } from '../sim/building';
 import type { Season } from '../sim/calendar';
 import { fenceEdges } from './fences';
-import type { Building } from '../sim/map';
+import { BUILDING_SPECS, type Building } from '../sim/map';
+import { obbCorners } from '../sim/geom';
 import type { GameState } from '../sim/state';
 import { field } from './crops';
 import { box, cyl, geo, markShared, mat, part } from './materials';
@@ -600,6 +601,57 @@ export function buildingModel(s: GameState, b: Building, look: BuildingLook): TH
   return freeze(g);
 }
 
+/** A decoration being built: four pegs at the corners of its footprint and a pile of boards that grows with the work. */
+function decorationSite(g: THREE.Group, b: Building, fill: number): void {
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) part(g, box(0.03, 0.12, 0.03), mat(WOOD), (sx * b.w) / 2, 0.06, (sz * b.h) / 2);
+  part(g, box(b.w * 0.8, 0.02 + 0.1 * fill, b.h * 0.6), mat('#a88a5e', { map: 'planks' }), 0, 0.01 + 0.05 * fill, 0);
+}
+
+/** The village decorations: small models, each sized from its footprint (`b.w` by `b.h`). */
+const DECORATIONS = {
+  waysideCross(g: THREE.Group, _b: Building, look: BuildingLook) {
+    part(g, box(0.4, 0.05, 0.4), mat(PLINTH, { map: 'stone' }), 0, 0.025, 0);
+    part(g, box(0.05, 0.42, 0.05), mat(WOOD), 0, 0.26, 0);
+    part(g, box(0.22, 0.05, 0.05), mat(WOOD), 0, 0.38, 0);
+    part(g, box(0.16, 0.025, 0.12), look.season === 'winter' ? mat(SNOW) : mat('#7a5236', { map: 'shingle' }), 0, 0.5, 0);
+  },
+  bench(g: THREE.Group, b: Building, look: BuildingLook) {
+    const seat = look.season === 'winter' ? mat(SNOW) : mat('#8a6a45', { map: 'planks' });
+    part(g, box(b.w, 0.03, b.h * 0.8), seat, 0, 0.14, 0);
+    for (const s of [-1, 1]) part(g, box(0.04, 0.14, b.h * 0.7), mat(DARK_WOOD), s * (b.w / 2 - 0.08), 0.07, 0);
+    part(g, box(b.w, 0.08, 0.02), mat('#8a6a45'), 0, 0.24, -b.h * 0.38);
+  },
+  flowerBed(g: THREE.Group, b: Building, look: BuildingLook) {
+    part(g, box(b.w, 0.05, b.h), mat('#5a4030'), 0, 0.025, 0);
+    const colours = look.season === 'winter' ? ['#e8eef2'] : ['#d9433b', '#f2c744', '#e07bb0', '#f4f0e6'];
+    for (let i = 0; i < 9; i++) {
+      const x = (hash2(i, 1) - 0.5) * (b.w - 0.15);
+      const z = (hash2(i, 2) - 0.5) * (b.h - 0.15);
+      part(g, geo('bloom', () => new THREE.SphereGeometry(0.035, 6, 5)), mat(colours[i % colours.length]), x, 0.08, z);
+    }
+  },
+  fence(g: THREE.Group, b: Building) {
+    const n = Math.max(2, Math.round(b.w / 0.3));
+    for (let i = 0; i <= n; i++) part(g, box(0.03, 0.2, 0.03), mat('#6b4a2e'), (i / n - 0.5) * b.w, 0.1, 0);
+    for (const y of [0.09, 0.16]) part(g, box(b.w, 0.03, 0.02), mat('#8a6a42', { map: 'logs' }), 0, y, 0);
+  },
+  noticeBoard(g: THREE.Group, b: Building) {
+    for (const s of [-1, 1]) part(g, box(0.04, 0.4, 0.04), mat(WOOD), s * (b.w / 2 - 0.05), 0.2, 0);
+    part(g, box(b.w, 0.22, 0.03), mat('#8a6a45', { map: 'planks' }), 0, 0.3, 0);
+    part(g, box(0.18, 0.12, 0.005), mat(PLASTER), -0.1, 0.3, 0.02);
+    part(g, box(0.14, 0.1, 0.005), mat('#e8d9b0'), 0.14, 0.3, 0.02);
+  },
+  maypole(g: THREE.Group, _b: Building, look: BuildingLook) {
+    part(g, cyl(0.025, 0.035, 1.2, 8), mat('#8a6a45', { map: 'logs' }), 0, 0.6, 0);
+    part(g, geo('mayCrown', () => new THREE.SphereGeometry(0.07, 8, 6)), mat(look.season === 'winter' ? '#cfd8d0' : '#4f8a3a'), 0, 1.22, 0);
+    const ribbons = ['#d9433b', '#f4f0e6', '#3a6ea5', '#f2c744'];
+    ribbons.forEach((c, i) => {
+      const a = (i / ribbons.length) * Math.PI * 2;
+      part(g, box(0.012, 0.5, 0.004), mat(c), Math.cos(a) * 0.06, 0.95, Math.sin(a) * 0.06, [Math.sin(a) * 0.3, 0, -Math.cos(a) * 0.3]);
+    });
+  },
+};
+
 /** The building assembled part by part, before merging. */
 export function buildingModelUnmerged(s: GameState, b: Building, look: BuildingLook): THREE.Group {
   const g = new THREE.Group();
@@ -616,6 +668,14 @@ export function buildingModelUnmerged(s: GameState, b: Building, look: BuildingL
     else if (b.kind === 'reedBed') reedBed(g, b, look, fill);
     else if (b.kind === 'clayPit') clayPit(g, look, fill);
     else green(g, b, look, fill);
+    return g;
+  }
+  if (BUILDING_SPECS[b.kind].decoration) {
+    // No pad levels the ground under a decoration: it stands at the lowest corner so no end hangs in the air.
+    const low = Math.min(...obbCorners(buildingObb(b)).map(([x, y]) => terrainHeight(s.map, x, y)));
+    g.position.y = Math.min(g.position.y, low);
+    if (b.done) DECORATIONS[b.kind as keyof typeof DECORATIONS](g, b, look);
+    else decorationSite(g, b, fill);
     return g;
   }
   if (!b.done) site(g, b, look);

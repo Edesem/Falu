@@ -41,6 +41,12 @@
     { "id": "carvedGate", "name": "Carved gates", "branch": "pride", "tier": 1, "deed": { "built": { "house": 4 } }, "renownCost": 4, "prerequisites": [], "grants": [{ "kind": "housePart", "part": "carvedGate" }] },
     { "id": "roofTypes", "name": "Roof types", "branch": "pride", "tier": 1, "deed": { "built": { "house": 3 } }, "renownCost": 3, "prerequisites": [], "grants": [{ "kind": "housePart", "part": "roof" }] },
     { "id": "mill", "name": "Mill", "branch": "fields", "tier": 2, "deed": { "built": { "field": 3 } }, "renownCost": 4, "prerequisites": [], "grants": [{ "kind": "building", "building": "mill" }, { "kind": "job", "job": "miller" }] },
-    { "id": "bakery", "name": "Bakery", "branch": "fields", "tier": 2, "deed": { "built": { "mill": 1 } }, "renownCost": 4, "prerequisites": ["mill"], "grants": [{ "kind": "building", "building": "bakery" }, { "kind": "job", "job": "baker" }] }
+    { "id": "bakery", "name": "Bakery", "branch": "fields", "tier": 2, "deed": { "built": { "mill": 1 } }, "renownCost": 4, "prerequisites": ["mill"], "grants": [{ "kind": "building", "building": "bakery" }, { "kind": "job", "job": "baker" }] },
+    { "id": "waysideCross", "name": "Wayside cross", "branch": "pride", "tier": 1, "deed": { "built": { "green": 1 } }, "renownCost": 2, "prerequisites": [], "grants": [{ "kind": "building", "building": "waysideCross" }] },
+    { "id": "bench", "name": "Bench", "branch": "pride", "tier": 0, "deed": { "built": { "green": 1 } }, "renownCost": 1, "prerequisites": [], "grants": [{ "kind": "building", "building": "bench" }] },
+    { "id": "flowerBed", "name": "Flower bed", "branch": "pride", "tier": 0, "deed": { "built": { "green": 1 } }, "renownCost": 1, "prerequisites": [], "grants": [{ "kind": "building", "building": "flowerBed" }] },
+    { "id": "fence", "name": "Fence", "branch": "pride", "tier": 0, "deed": { "built": { "green": 1 } }, "renownCost": 1, "prerequisites": [], "grants": [{ "kind": "building", "building": "fence" }] },
+    { "id": "noticeBoard", "name": "Notice board", "branch": "pride", "tier": 1, "deed": { "built": { "green": 1 } }, "renownCost": 2, "prerequisites": [], "grants": [{ "kind": "building", "building": "noticeBoard" }] },
+    { "id": "maypole", "name": "Maypole", "branch": "pride", "tier": 2, "deed": { "built": { "green": 1 } }, "renownCost": 3, "prerequisites": [], "grants": [{ "kind": "building", "building": "maypole" }] }
   ]
 }

@@ -221,6 +221,8 @@ export interface GameState {
   buildings: Building[];
   /** The fog of war: one 0/1 flag per cell of the map's fog lattice (see `fog.ts`), 1 once a villager has seen it. */
   explored: number[];
+  /** Foot-path wear (see `wear.ts`): the worn cells of a coarse sampling lattice, by `cx,cy` cell, as 0..1. Sparse, so a save holds only the marks. */
+  wear: Record<string, number>;
   /** Finite trees, stones and bushes to gather from. */
   nodes: GameNode[];
   /** Lifetime amounts villagers have gathered by hand, which unlock buildings. */
@@ -392,6 +394,7 @@ function generateInitialState(seed: number, villageName: string, kind: 'bare' | 
     plots: [],
     buildings: [],
     explored: emptyExplored(map0),
+    wear: {},
     nodes: [],
     gathered: {},
     built: {},

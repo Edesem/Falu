@@ -118,6 +118,12 @@ export const BUILDING_LABELS: Record<string, string> = {
   well: 'Well',
   mill: 'Mill',
   bakery: 'Bakery',
+  waysideCross: 'Wayside cross',
+  bench: 'Bench',
+  flowerBed: 'Flower bed',
+  fence: 'Fence',
+  noticeBoard: 'Notice board',
+  maypole: 'Maypole',
 };
 
 export function fmtCost(cost: Partial<Record<Resource, number>>): string {
