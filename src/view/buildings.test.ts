@@ -80,3 +80,13 @@ describe('wool chain buildings', () => {
     expect(red).toBeGreaterThanOrEqual(3);
   });
 });
+
+describe('village decorations', () => {
+  it.each(['waysideCross', 'bench', 'flowerBed', 'fence', 'noticeBoard', 'maypole'] as const)('%s builds a finished model, in every season', (kind) => {
+    const s = createInitialState(1, 'x');
+    const b = addBuilding(s, kind, { x: 30, y: 30, rot: 0.4 }, { done: true });
+    for (const season of ['spring', 'summer', 'autumn', 'winter'] as const) {
+      expect(meshCount(buildingModel(s, b, { ...look, season }))).toBeGreaterThan(0);
+    }
+  });
+});
