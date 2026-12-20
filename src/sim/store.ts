@@ -1,5 +1,6 @@
 import { NODES, TIERS } from './progression';
 import { revealWalkedDay } from './sight';
+import { wearWalkedDay } from './wear';
 import balance from './balance.json';
 import { applyCommand, type Command } from './commands';
 import { nightStartOf, stepWork, WORK_DAY } from './orders';
@@ -259,6 +260,7 @@ export class GameStore {
       const frac = this.dayFraction;
       if (frac - this.sightTo >= balance.fog.sightStep) {
         if (revealWalkedDay(this.state, this.sightTo, frac)) advanced = true;
+        wearWalkedDay(this.state, this.sightTo, frac);
         this.sightTo = frac;
       }
     }
