@@ -649,6 +649,16 @@
     "maxNotices": 10
   },
   "newcomerWaitDays": 15,
+  "beauty": {
+    "treeRadius": 4,
+    "treePoints": 1,
+    "treesPerHouseMax": 3,
+    "pathReach": 6,
+    "pathPoints": 2,
+    "contentPoints": 3,
+    "cleanStreet": 2,
+    "newcomerFrom": 30
+  },
   "pacing": {
     "maxMinutesBetweenRewards": 30,
     "firstHourMinutes": 60,

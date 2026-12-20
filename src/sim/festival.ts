@@ -1,6 +1,7 @@
 import balance from './balance.json';
 import festivalData from './festivals.json';
 import families from './families.json';
+import { beautyOf, streetIsClean } from './beauty';
 import { grantRenown } from './renown';
 import { familyName, nameOfSex } from './names';
 import { fameLevel, fameProducts, famousTrades, recordPrize } from './fame';
@@ -146,8 +147,8 @@ const REQUIREMENTS: Record<FestivalRequirement, { label: string; problem: string
     met: (s) => s.villagers.some((v) => ageGroupOf(v) === 'child') || s.buildings.some((b) => b.kind === 'field' && b.done),
   },
   well: { label: 'A well', problem: 'Build a well', met: (s) => s.buildings.some((b) => b.kind === 'well' && b.done) },
-  // There is no litter to sweep yet: a tidy main street is a street through the village (a beauty score will replace it).
-  street: { label: 'A street through the village', problem: 'Draw a street through the village', met: (s) => s.map.paths.length > 0 },
+  // A tidy main street is one that passes enough houses (the beauty score's tidy streets).
+  street: { label: 'A street past the houses', problem: `Lay a street past at least ${balance.beauty.cleanStreet} houses`, met: (s) => streetIsClean(s) },
   feast: { label: 'Food set aside for the feast', problem: 'Set food aside for the feast', met: (s) => s.festival.feast > 0 },
 };
 
@@ -480,6 +481,12 @@ export function holdFestival(state: GameState, id = 'harvest'): void {
     candidates.push(generateCandidate(state, candidates, trades[Math.floor(nextRandom(state) * trades.length)]));
     picks += 1;
   }
+  // A very pretty village draws one more family, and the village may welcome one more.
+  if (beautyOf(state) >= balance.beauty.newcomerFrom) {
+    candidates.push(generateCandidate(state, candidates));
+    picks += 1;
+  }
+  picks = Math.min(picks, candidates.length);
   state.festival.offer = { candidates, picks };
 }
 
