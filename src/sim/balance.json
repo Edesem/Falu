@@ -543,7 +543,13 @@
         1
       ],
       "rule": "nearStreet"
-    }
+    },
+    "waysideCross": { "cost": { "wood": 10, "stone": 10 }, "buildPoints": 6, "size": [0.6, 0.6], "rule": "open", "decoration": true },
+    "bench": { "cost": { "wood": 8 }, "buildPoints": 3, "size": [0.9, 0.45], "rule": "open", "decoration": true },
+    "flowerBed": { "cost": { "wood": 4, "clay": 4 }, "buildPoints": 3, "size": [1.1, 0.7], "rule": "open", "decoration": true },
+    "fence": { "cost": { "wood": 6 }, "buildPoints": 3, "size": [1.8, 0.2], "rule": "open", "decoration": true },
+    "noticeBoard": { "cost": { "wood": 10 }, "buildPoints": 4, "size": [0.9, 0.3], "rule": "open", "decoration": true },
+    "maypole": { "cost": { "wood": 20 }, "buildPoints": 8, "size": [0.7, 0.7], "rule": "open", "decoration": true }
   },
   "house": {
     "largeCostFactor": 1.5,
@@ -637,6 +643,16 @@
     "maxNotices": 10
   },
   "newcomerWaitDays": 15,
+  "beauty": {
+    "treeRadius": 4,
+    "treePoints": 1,
+    "treesPerHouseMax": 3,
+    "pathReach": 6,
+    "pathPoints": 2,
+    "contentPoints": 3,
+    "cleanStreet": 2,
+    "newcomerFrom": 30
+  },
   "pacing": {
     "maxMinutesBetweenRewards": 30,
     "firstHourMinutes": 60,
@@ -805,6 +821,15 @@
     "obstacleMargin": 0.5,
     "pathYard": 1.8,
     "treeClearance": 0.8
+  },
+  "wear": {
+    "cell": 0.5,
+    "samplesPerDay": 32,
+    "gainPerUnit": 0.02,
+    "recoverPerDay": 0.002,
+    "dirtMax": 0.75,
+    "visibleFrom": 0.1,
+    "fullAt": 0.8
   },
   "paths": {
     "width": 1.1,

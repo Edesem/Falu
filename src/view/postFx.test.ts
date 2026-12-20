@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { daylight } from './daylight';
-import { AoApplyPass, AoPass, AoShader, BloomPass, FinalPass, FinalShader, patchDepthReads, applyLook, PostFx, sceneSamples, markOverlay, OVERLAY_LAYER, OverlayPass, ScenePass, seeAllLayers } from './postFx';
+import { DofPass, DofShader, AoApplyPass, AoPass, AoShader, BloomPass, FinalPass, FinalShader, patchDepthReads, applyLook, PostFx, sceneSamples, markOverlay, OVERLAY_LAYER, OverlayPass, ScenePass, seeAllLayers } from './postFx';
 import { lookParams } from './postLook';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 
@@ -591,9 +591,9 @@ describe('the whole post-processing chain', () => {
     return { fx, scene, camera, ...trace };
   };
 
-  it('draws the scene, occlusion, overlays, bloom and one final pass: six passes, no separate output or grade', () => {
+  it('draws the scene, occlusion, overlays, an optional soft focus, bloom and one final pass: seven passes, no separate output or grade', () => {
     const { fx } = build();
-    expect(fx.composer.passes.map((p) => p.constructor)).toEqual([ScenePass, AoPass, AoApplyPass, OverlayPass, BloomPass, FinalPass]);
+    expect(fx.composer.passes.map((p) => p.constructor)).toEqual([ScenePass, AoPass, AoApplyPass, OverlayPass, DofPass, BloomPass, FinalPass]);
     fx.dispose();
   });
 
@@ -628,6 +628,48 @@ describe('the whole post-processing chain', () => {
     expect(first).toBeGreaterThan(0);
     expect(draws[first - 1].target?.samples).toBeGreaterThan(0); // the overlays, still in the scene target
     for (const d of draws.slice(first)) expect(d.target?.samples ?? 0).toBe(0);
+    fx.dispose();
+  });
+});
+
+describe('depth of field', () => {
+  it('declares exactly the uniforms it is given', () => {
+    expect(declared(DofShader.fragmentShader)).toEqual(Object.keys(DofShader.uniforms).sort());
+  });
+
+  it('leaves the frame in the scene target like the occlusion, so the haze still reads the scene depth', () => {
+    const pass = new DofPass({ value: null });
+    expect(pass.needsSwap).toBe(false);
+    pass.dispose();
+  });
+
+  it('is told the camera, the focus distance and the frame size, and starts off', () => {
+    const pass = new DofPass({ value: null });
+    expect(pass.enabled).toBe(false);
+    pass.setSize(800, 400);
+    expect(pass.uniforms.texel.value.toArray()).toEqual([1 / 800, 1 / 400]);
+    const camera = new THREE.PerspectiveCamera(42, 2, 0.1, 400);
+    pass.focus(camera, 12);
+    expect(pass.uniforms.focusDistance.value).toBe(12);
+    expect(pass.uniforms.cameraFar.value).toBe(400);
+    pass.dispose();
+  });
+
+  it('blurs as far across the picture at any render scale, so a 2x save matches the preview', () => {
+    const pass = new DofPass({ value: null });
+    pass.setPixelRatio(1);
+    const one = pass.uniforms.blurRadius.value;
+    pass.setPixelRatio(2);
+    expect(pass.uniforms.blurRadius.value).toBe(one * 2);
+    pass.dispose();
+  });
+
+  it('is switched on and off by the post stack', () => {
+    const fx = new PostFx({ getPixelRatio: () => 1, getSize: (v: THREE.Vector2) => v.set(1, 1), setPixelRatio() {}, setSize() {}, getRenderTarget: () => null, getClearColor: (c: THREE.Color) => c, getClearAlpha: () => 0 } as unknown as THREE.WebGLRenderer, new THREE.Scene(), new THREE.PerspectiveCamera());
+    fx.setDof(true);
+    expect(fx.composer.passes.some((p) => p instanceof DofPass && p.enabled)).toBe(true);
+    fx.setDof(false);
+    expect(fx.composer.passes.some((p) => p instanceof DofPass && p.enabled)).toBe(false);
     fx.dispose();
   });
 });

@@ -108,3 +108,24 @@ describe('decorated houses', () => {
     expect(meshCount(full)).toBeLessThanOrEqual(22);
   });
 });
+
+describe('village decorations', () => {
+  it.each(['waysideCross', 'bench', 'flowerBed', 'fence', 'noticeBoard', 'maypole'] as const)('%s builds a finished model, in every season', (kind) => {
+    const s = createInitialState(1, 'x');
+    const b = addBuilding(s, kind, { x: 30, y: 30, rot: 0.4 }, { done: true });
+    for (const season of ['spring', 'summer', 'autumn', 'winter'] as const) {
+      expect(meshCount(buildingModel(s, b, { ...look, season }))).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe('unfinished village decorations', () => {
+  it('stay within their own footprint instead of showing a house-sized site', () => {
+    const s = createInitialState(1, 'x');
+    const b = addBuilding(s, 'fence', { x: 30, y: 30, rot: 0 }, {});
+    const box = bounds(buildingModelUnmerged(s, b, look));
+    const size = box.getSize(new THREE.Vector3());
+    expect(size.x).toBeLessThanOrEqual(b.w + 0.1);
+    expect(size.z).toBeLessThanOrEqual(b.h + 0.1);
+  });
+});

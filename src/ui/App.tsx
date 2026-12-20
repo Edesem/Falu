@@ -22,7 +22,8 @@ import { leaveGame } from './leaveGame';
 import { MainMenu } from './MainMenu';
 import { Minimap } from './Minimap';
 import { TopBar } from './TopBar';
-import { UiProvider } from './uiState';
+import { PhotoMode } from './PhotoMode';
+import { UiProvider, useUi } from './uiState';
 import { useGame, GameProvider } from './useGame';
 import { useKeyboardControls } from './useKeyboardControls';
 
@@ -75,25 +76,32 @@ function Game({ onNewGame }: { onNewGame: () => void }) {
   const game = useGame();
   useKeyboardControls();
   useGameSounds();
+  const { photo } = useUi();
   return (
-    <div className="app">
-      <TopBar onNewGame={onNewGame} />
+    <div className={photo ? 'app photo' : 'app'}>
+      {!photo && <TopBar onNewGame={onNewGame} />}
       <main className="stage">
         <VillageView key={game.gameId} />
-        <Hints />
-        <GoalsStrip />
-        <div className="alerts">
-          <Decisions />
-          <Settlers />
-          <Inspector />
-        </div>
-        <Notice />
-        <DayBanner />
-        <UnlockCelebration />
-        <TierUp />
-        <Dock />
-        <Minimap />
-        <DevMenu />
+        {photo ? (
+          <PhotoMode />
+        ) : (
+          <>
+            <Hints />
+            <GoalsStrip />
+            <div className="alerts">
+              <Decisions />
+              <Settlers />
+              <Inspector />
+            </div>
+            <Notice />
+            <DayBanner />
+            <UnlockCelebration />
+            <TierUp />
+            <Dock />
+            <Minimap />
+            <DevMenu />
+          </>
+        )}
       </main>
       <FestivalResult />
       <SeasonSummary />

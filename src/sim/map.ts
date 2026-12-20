@@ -84,7 +84,13 @@ export type BuildingKind =
   | 'sheepfold'
   | 'embroideryWorkshop'
   | 'cowshed'
-  | 'dairy';
+  | 'dairy'
+  | 'waysideCross'
+  | 'bench'
+  | 'flowerBed'
+  | 'fence'
+  | 'noticeBoard'
+  | 'maypole';
 export const BUILDING_KINDS = Object.keys(balance.buildings) as BuildingKind[];
 
 export type PlacementRule = 'plot' | 'open' | 'nearForest' | 'nearPond' | 'onClay' | 'nearStreet' | 'nearOutcrop';
@@ -98,6 +104,8 @@ export interface BuildingSpec {
   storage?: number;
   /** How far from the building its workers reach for nodes to work, in world units. */
   radius?: number;
+  /** A village decoration: placed freely, never levels the ground, and the Remove tool takes it back once built. */
+  decoration?: boolean;
 }
 export const BUILDING_SPECS = balance.buildings as unknown as Record<BuildingKind, BuildingSpec>;
 

@@ -2,6 +2,7 @@ import { BUILD_CATEGORIES } from './buildCategories';
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
 import balance from '../sim/balance.json';
 import type { BuildingKind, HouseOptions } from '../sim/map';
+import { defaultPhoto, type PhotoSettings } from './photoSettings';
 
 export type Tool =
   | { type: 'path' }
@@ -50,6 +51,11 @@ interface UiState {
   /** A request to open a dock panel by id (the Build menu's link to Know-how); `n` goes up with each request. */
   panelRequest: { id: string; n: number } | null;
   openPanel: (id: string) => void;
+  /** Photo mode's view-only previews, or null in play. */
+  photo: PhotoSettings | null;
+  setPhoto: (p: PhotoSettings | null) => void;
+  /** Opens photo mode, or closes it when open. */
+  togglePhoto: () => void;
 }
 
 const GOALS_KEY = 'falu-goals-open';
@@ -82,13 +88,20 @@ export function UiProvider({ children }: { children: ReactNode }) {
   const focusOn = useCallback((x: number, y: number) => setFocus((f) => ({ x, y, n: (f?.n ?? 0) + 1 })), []);
   const [panelRequest, setPanelRequest] = useState<UiState['panelRequest']>(null);
   const openPanel = useCallback((id: string) => setPanelRequest((r) => ({ id, n: (r?.n ?? 0) + 1 })), []);
+  const [photo, setPhoto] = useState<PhotoSettings | null>(null);
+  // Entering puts the build tool and the selection away: the view's clicks must not act on a village the player cannot see.
+  const togglePhoto = useCallback(() => {
+    setPhoto((p) => (p ? null : defaultPhoto()));
+    setTool(null);
+    select(null);
+  }, []);
   const rotateTool = useCallback((steps: number) => setTool((t) => rotatedTool(t, steps)), []);
   const notify = (msg: string | null) => {
     setNotice(msg);
     if (msg) setNotices((n) => n + 1);
   };
   return (
-    <UiContext.Provider value={{ tool, setTool, rotateTool, selection, select, notice, notify, notices, buildCategory, setBuildCategory, goalsOpen, setGoalsOpen, focus, focusOn, panelRequest, openPanel }}>{children}</UiContext.Provider>
+    <UiContext.Provider value={{ tool, setTool, rotateTool, selection, select, notice, notify, notices, buildCategory, setBuildCategory, goalsOpen, setGoalsOpen, focus, focusOn, panelRequest, openPanel, photo, setPhoto, togglePhoto }}>{children}</UiContext.Provider>
   );
 }
 

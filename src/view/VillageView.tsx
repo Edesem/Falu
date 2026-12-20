@@ -32,6 +32,8 @@ import { workBars } from './workBars';
 import { WorkBarSprites } from './workBarSprites';
 import { celestialLight, daylight, skyColors, timeOfDay } from './daylight';
 import { PostFx } from './postFx';
+import { PHOTO_MIN_DISTANCE, photoRatio, photoSeason, photoTimeOfDay } from '../ui/photoSettings';
+import { setPhotoCapture } from '../ui/photoCapture';
 import { markOverlay, seeAllLayers } from './aoLayer';
 import { lookParams } from './postLook';
 import { installShadeTint } from './shadeTint';
@@ -503,7 +505,7 @@ export function VillageView() {
 
     function refresh() {
       const s = store.state;
-      const now = calendarOf(s.day).season;
+      const now = photoSeason(uiRef.current.photo, calendarOf(s.day).season);
       if (now !== season) {
         season = now;
         applySeasonLook(scene, now, envs, pmrem, surroundScale(store.state.map));
@@ -710,7 +712,7 @@ export function VillageView() {
     }
     const unsubGraphics = graphics.subscribe(() => {
       // Grass density changed: refresh() would only see it on the next store change.
-      if (grassFor.density !== grassDensity(graphics.settings.grass)) refreshGrass(store.state, calendarOf(store.state.day).season);
+      if (grassFor.density !== grassDensity(graphics.settings.grass)) refreshGrass(store.state, photoSeason(uiRef.current.photo, calendarOf(store.state.day).season));
       shadowKey++;
       refreshCap();
       // The grass's view height depends on the settings (grassPixelRatio), even when the render scale did not change.
@@ -919,7 +921,7 @@ export function VillageView() {
       return dragged;
     }
     function onSheepDown(e: PointerEvent) {
-      if (e.button !== 0 || uiRef.current.tool) return;
+      if (e.button !== 0 || uiRef.current.tool || uiRef.current.photo) return;
       const id = pickAt(e)?.nodeId;
       if (id === undefined || store.state.nodes.find((n) => n.id === id)?.kind !== 'sheep') return;
       controls.enabled = false; // the press is the sheep's, not the camera's
@@ -938,6 +940,7 @@ export function VillageView() {
       renderer.domElement.style.cursor = 'grabbing';
     }
     function onDown(e: PointerEvent) {
+      if (uiRef.current.photo) return; // photo mode only looks: clicks never act on the village
       if (e.button === 2) rightPressedAt = { x: e.clientX, y: e.clientY };
       if (e.button !== 0) return;
       const { tool } = uiRef.current;
@@ -1054,6 +1057,7 @@ export function VillageView() {
       select(null);
     }
     const onUp = (e: PointerEvent) => {
+      if (uiRef.current.photo) return;
       // Another button's release (a right tap during a left drag) leaves the drag alone.
       if (sheepDrag.active && e.button !== 0) return;
       if (sheepDrag.takeUnsent()) placeSheep(e);
@@ -1241,7 +1245,12 @@ export function VillageView() {
       for (const b of badges) b.position.y = Math.sin(t * 2.5) * 0.05;
 
       wind.value = t;
-      if (season) applyDaylight(season, timeOfDay(s.day, frac), s);
+      // Photo mode previews another season or hour; the first frame of a new look redraws the season's colours.
+      if (photoSeason(uiRef.current.photo, calendarOf(s.day).season) !== season) {
+        refresh();
+        shadowKey++;
+      }
+      if (season) applyDaylight(season, photoTimeOfDay(uiRef.current.photo, timeOfDay(s.day, frac)), s);
       smoke.animate(t);
       weather.animate(t);
       birds.animate(t);
@@ -1283,12 +1292,45 @@ export function VillageView() {
       if (lightNow && shadowSchedule.decide({ now: performance.now() / 1000, dir: lightNow.dir, intensity: sun.intensity, byMoon: lightNow.byMoon, staticKey: shadowKey, dynamic: villagerMeshes.size > 0 || swaying || pond.rocking() })) {
         renderer.shadowMap.needsUpdate = true;
       }
+      // Photo mode frees the camera (closer in, lower to the ground) and may blur what is away from the focus.
+      const photo = uiRef.current.photo;
+      controls.minDistance = photo ? PHOTO_MIN_DISTANCE : CAMERA_MIN_DISTANCE;
+      controls.maxPolarAngle = photo ? 1.5 : 1.35;
+      post?.setDof(!!photo?.dof);
+      if (photo?.dof) post?.focus(camera, camera.position.distanceTo(controls.target));
+      renderFrame();
+      raf = requestAnimationFrame(animate);
+    };
+    function renderFrame() {
       if (post && lookNow && graphics.settings.effects) {
         post.update(lookNow.params, { camera, sunDir: lookNow.sunDir, sunColor: sun.color, hazeColor: lookNow.hazeColor });
         post.render();
       } else renderer.render(scene, camera);
-      raf = requestAnimationFrame(animate);
-    };
+    }
+    /** Draws one frame at PHOTO_SCALE times the view's size and saves it as a PNG; the view returns to its own resolution after. */
+    setPhotoCapture((fileName) => {
+      const before = renderer.getPixelRatio();
+      const limit = renderer.capabilities.maxTextureSize;
+      try {
+        renderer.setPixelRatio(photoRatio(mount.clientWidth, mount.clientHeight, limit));
+        resize();
+        renderFrame();
+        renderer.domElement.toBlob((blob) => {
+          if (!blob) return uiRef.current.notify('The picture could not be saved.');
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = fileName;
+          a.click();
+          URL.revokeObjectURL(url);
+        }, 'image/png');
+      } catch {
+        uiRef.current.notify('The picture could not be saved.');
+      } finally {
+        renderer.setPixelRatio(before);
+        resize();
+      }
+    });
     animate();
 
     return () => {
@@ -1297,6 +1339,7 @@ export function VillageView() {
       setPlantedTreeLibrary(null);
       setBushLibrary(null, map.seed ?? 1);
       cancelAnimationFrame(raf);
+      setPhotoCapture(null);
       unsub();
       unsubGraphics();
       villagerMeshes.clear();

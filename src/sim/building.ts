@@ -464,7 +464,7 @@ export function addBuilding(
   const cleared = clearStumps(state, buildingObb(b));
   // A site that is called off puts them back; a finished building keeps the ground it cleared.
   if (!b.done && cleared.length) b.cleared = cleared;
-  addPad(state, b);
+  if (!spec.decoration) addPad(state, b);
   return b;
 }
 
@@ -500,6 +500,19 @@ export function cancelSite(state: GameState, buildingId: number): string | null 
   for (const v of state.villagers) if (v.task?.type === 'build' && v.task.buildingId === b.id) endTask(state, v);
   state.buildings = state.buildings.filter((x) => x !== b);
   if (b.cleared) state.nodes.push(...b.cleared.filter((n) => !occupied(state, n)));
+  state.map.pads = state.map.pads.filter((p) => p.ownerId !== b.id);
+  return null;
+}
+
+/** Takes a finished decoration back: the cost comes back by the same share as for a called-off site (`placement.cancelRefund`) and the spot is free again. */
+export function removeDecoration(state: GameState, buildingId: number): string | null {
+  const b = state.buildings.find((x) => x.id === buildingId);
+  if (!b) return 'No such building';
+  if (!BUILDING_SPECS[b.kind].decoration) return 'That is not a decoration';
+  if (!b.done) return cancelSite(state, buildingId);
+  const cost = b.paid ?? effectiveBuildingCost(state, b.kind, b.house);
+  for (const r of RESOURCES) state.resources[r] += Math.floor((cost[r] ?? 0) * PL.cancelRefund);
+  state.buildings = state.buildings.filter((x) => x !== b);
   state.map.pads = state.map.pads.filter((p) => p.ownerId !== b.id);
   return null;
 }

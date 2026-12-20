@@ -1,4 +1,5 @@
 import balance from './balance.json';
+import { beautyOf } from './beauty';
 import { bestFameLevel } from './fame';
 import data from './goals.json';
 import { calendarOf, YEAR_DAYS, type Season } from './calendar';
@@ -59,7 +60,7 @@ export interface AmbitionTemplate {
 export const AMBITION_TEMPLATES = data.ambitions as AmbitionTemplate[];
 
 /** Systems the game has. An ambition that needs one not listed here (a market town, festival judging, fame) stays hidden. */
-const SYSTEMS: ReadonlySet<string> = new Set(['fame']);
+const SYSTEMS: ReadonlySet<string> = new Set(['fame', 'prettiestVillage']);
 
 
 const SEASON_DAYS = balance.daysPerSeason;
@@ -297,6 +298,8 @@ export function ambitionProgress(s: GameState, id: string): { have: number; need
     }
     case 'famousProduct':
       return { have: Math.min(bestFameLevel(s), a.target), need: a.target, broken: false };
+    case 'prettiest':
+      return { have: Math.min(beautyOf(s), a.target), need: a.target, broken: false };
     default:
       return { have: 0, need: a.target, broken: false };
   }
