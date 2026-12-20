@@ -573,23 +573,20 @@ const TONE_MAPPING_DEFINES: Partial<Record<THREE.ToneMapping, string>> = {
  * shader instead would darken those overlays and let the bloom pick from the un-occluded frame. The copy
  * overwrites every pixel, so it is safe on a multisampled target that was already resolved (unlike blending onto it).
  */
-export class AoApplyPass extends DepthShaderPass {
+/** A shader pass that draws back into the scene target (no swap), so the scene depth stays with the frame. */
+export class InPlacePass extends DepthShaderPass {
   private readonly copy = new FullScreenQuad(new THREE.ShaderMaterial({ ...CopyShader, uniforms: THREE.UniformsUtils.clone(CopyShader.uniforms), depthTest: false, depthWrite: false }));
 
-  constructor(depth: { value: THREE.Texture | null }) {
-    super(AoShader, depth);
+  constructor(shader: { uniforms: Uniforms; vertexShader: string; fragmentShader: string }, depth: { value: THREE.Texture | null }) {
+    super(shader, depth);
     this.needsSwap = false;
   }
 
-  /** The AO map is half the frame's size (see AoPass.setSize); the shader steps between its texels. */
-  override setSize(width: number, height: number): void {
-    this.uniforms.aoTexel.value.set(1 / Math.max(1, Math.ceil(width / 2)), 1 / Math.max(1, Math.ceil(height / 2)));
-  }
+  /** A hook for subclasses to set uniforms that depend on the frame, just before the shader runs. */
+  protected beforeShade(): void {}
 
   override render(renderer: THREE.WebGLRenderer, writeBuffer: THREE.WebGLRenderTarget, readBuffer: THREE.WebGLRenderTarget, deltaTime: number, maskActive: boolean) {
-    // The occlusion was computed from this same full-size depth; sampled at the half-size texel centres it is the
-    // depth of a full-size pixel inside each texel, which is what the shader compares each pixel's own depth to.
-    this.uniforms.tAoDepth.value = this.depth.value;
+    this.beforeShade();
     super.render(renderer, writeBuffer, readBuffer, deltaTime, maskActive);
     (this.copy.material as THREE.ShaderMaterial).uniforms.tDiffuse.value = writeBuffer.texture;
     // No clear: it would wipe the scene depth the final pass reads from this target.
@@ -610,6 +607,102 @@ export class AoApplyPass extends DepthShaderPass {
   }
 }
 
+export class AoApplyPass extends InPlacePass {
+  constructor(depth: { value: THREE.Texture | null }) {
+    super(AoShader, depth);
+  }
+
+  /** The AO map is half the frame's size (see AoPass.setSize); the shader steps between its texels. */
+  override setSize(width: number, height: number): void {
+    this.uniforms.aoTexel.value.set(1 / Math.max(1, Math.ceil(width / 2)), 1 / Math.max(1, Math.ceil(height / 2)));
+  }
+
+  // The occlusion was computed from this same full-size depth; sampled at the half-size texel centres it is the
+  // depth of a full-size pixel inside each texel, which is what the shader compares each pixel's own depth to.
+  protected override beforeShade(): void {
+    this.uniforms.tAoDepth.value = this.depth.value;
+  }
+}
+
+const DOF_BLUR_PIXELS = 6;
+
+export const DofShader = {
+  name: 'FaluDof',
+  uniforms: {
+    tDiffuse: { value: null as THREE.Texture | null },
+    tDepth: { value: null as THREE.Texture | null },
+    texel: { value: new THREE.Vector2(1, 1) },
+    cameraNear: { value: 0.1 },
+    cameraFar: { value: 400 },
+    focusDistance: { value: 15 },
+    blurRadius: { value: DOF_BLUR_PIXELS },
+  },
+  vertexShader: FULLSCREEN_VERT,
+  fragmentShader: /* glsl */ `
+#include <packing>
+uniform sampler2D tDiffuse;
+uniform sampler2D tDepth;
+uniform vec2 texel;
+uniform float cameraNear;
+uniform float cameraFar;
+uniform float focusDistance;
+uniform float blurRadius;
+varying vec2 vUv;
+
+float viewDistance(vec2 uv) {
+  float d = texture2D(tDepth, uv).r;
+  // The sky is at the far plane: as blurred as the farthest ground.
+  return d > 0.9999 ? cameraFar : -perspectiveDepthToViewZ(d, cameraNear, cameraFar);
+}
+
+// How far out of focus a point at this distance is, 0 to 1: a band round the focus stays sharp, the near and far sides blur.
+float blurAmount(float z) {
+  float band = focusDistance * 0.25;
+  return clamp((abs(z - focusDistance) - band) / (focusDistance * 0.9), 0.0, 1.0);
+}
+
+void main() {
+  float c = blurAmount(viewDistance(vUv));
+  vec4 sum = texture2D(tDiffuse, vUv);
+  float total = 1.0;
+  // Two rings of a golden-angle spiral; a neighbour only counts if it is not much sharper than this pixel, so a sharp
+  // foreground never bleeds into a blurred background.
+  for (int i = 1; i <= 24; i++) {
+    float r = sqrt(float(i) / 24.0);
+    float a = float(i) * 2.399963;
+    vec2 uv = vUv + vec2(cos(a), sin(a)) * r * c * blurRadius * texel;
+    float w = step(blurAmount(viewDistance(uv)) * 1.25 + 0.02, c) < 0.5 ? 1.0 : 0.0;
+    sum += texture2D(tDiffuse, uv) * w;
+    total += w;
+  }
+  gl_FragColor = sum / total;
+}`,
+};
+
+/** A soft focus: blurs by distance from `focusDistance` (view units), drawn back into the scene target like the occlusion. Off until asked. */
+export class DofPass extends InPlacePass {
+  constructor(depth: { value: THREE.Texture | null }) {
+    super(DofShader, depth);
+    this.enabled = false;
+  }
+
+  override setSize(width: number, height: number): void {
+    this.uniforms.texel.value.set(1 / Math.max(1, width), 1 / Math.max(1, height));
+  }
+
+  /** The blur is measured in screen pixels at a render scale of 1; a sharper render scale spreads it over more pixels. */
+  setPixelRatio(ratio: number): void {
+    this.uniforms.blurRadius.value = DOF_BLUR_PIXELS * ratio;
+  }
+
+  /** Focuses on what is `distance` away from this camera. */
+  focus(camera: THREE.PerspectiveCamera, distance: number): void {
+    this.uniforms.focusDistance.value = distance;
+    this.uniforms.cameraNear.value = camera.near;
+    this.uniforms.cameraFar.value = camera.far;
+  }
+}
+
 /**
  * Multisamples for the scene target. three discards a multisampled target's colour after each resolve in Oculus
  * Browser, which makes any later blend onto it (overlays, bloom) undefined; there the scene is not multisampled.
@@ -625,6 +718,7 @@ export class PostFx {
   private readonly aoApply: AoApplyPass;
   private readonly bloom: BloomPass;
   private readonly final: FinalPass;
+  private readonly dof: DofPass;
 
   constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera) {
     // Multisampled HDR target with a depth texture: antialiasing survives, and the haze can read depth.
@@ -638,22 +732,35 @@ export class PostFx {
     // The occlusion map keeps its texture object across resizes, so it is handed over once.
     this.aoApply.uniforms.tAo.value = this.ao.gtaoMap;
     this.bloom = new BloomPass(new THREE.Vector2(1, 1), 0.3, 0.6, 0.9);
+    this.dof = new DofPass(scenePass.depth);
     this.final = new FinalPass(scenePass.depth, this.bloom);
     this.composer.addPass(scenePass);
     this.composer.addPass(this.ao);
     this.composer.addPass(this.aoApply);
     this.composer.addPass(new OverlayPass(scene, camera));
+    this.composer.addPass(this.dof);
     this.composer.addPass(this.bloom);
     this.composer.addPass(this.final);
   }
 
   setSize(w: number, h: number, pixelRatio: number): void {
     this.composer.setPixelRatio(pixelRatio);
+    this.dof.setPixelRatio(pixelRatio);
     this.composer.setSize(w, h);
   }
 
   update(p: LookParams, s: LookScene): void {
     applyLook({ final: this.final, bloom: this.bloom, ao: this.ao, aoApply: this.aoApply }, p, s);
+  }
+
+  /** Turns the soft focus on or off. */
+  setDof(on: boolean): void {
+    this.dof.enabled = on;
+  }
+
+  /** Focuses the soft focus on what is `distance` from the camera. */
+  focus(camera: THREE.PerspectiveCamera, distance: number): void {
+    this.dof.focus(camera, distance);
   }
 
   render(): void {
