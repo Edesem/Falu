@@ -103,14 +103,10 @@ function Game({ onNewGame }: { onNewGame: () => void }) {
           </>
         )}
       </main>
-      {!photo && (
-          <>
-          <FestivalResult />
-          <SeasonSummary />
-          <MarketDay />
-          <EventCard />
-          </>
-      )}
+      <FestivalResult />
+      <SeasonSummary />
+      <MarketDay />
+      <EventCard />
     </div>
   );
 }

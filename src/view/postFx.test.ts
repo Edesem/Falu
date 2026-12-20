@@ -655,6 +655,15 @@ describe('depth of field', () => {
     pass.dispose();
   });
 
+  it('blurs as far across the picture at any render scale, so a 2x save matches the preview', () => {
+    const pass = new DofPass({ value: null });
+    pass.setPixelRatio(1);
+    const one = pass.uniforms.blurRadius.value;
+    pass.setPixelRatio(2);
+    expect(pass.uniforms.blurRadius.value).toBe(one * 2);
+    pass.dispose();
+  });
+
   it('is switched on and off by the post stack', () => {
     const fx = new PostFx({ getPixelRatio: () => 1, getSize: (v: THREE.Vector2) => v.set(1, 1), setPixelRatio() {}, setSize() {}, getRenderTarget: () => null, getClearColor: (c: THREE.Color) => c, getClearAlpha: () => 0 } as unknown as THREE.WebGLRenderer, new THREE.Scene(), new THREE.PerspectiveCamera());
     fx.setDof(true);

@@ -381,3 +381,4 @@ button.small { font-size: 11px; padding: 0 5px; }
 .photo-row { display: flex; align-items: center; gap: 6px; margin: 6px 0; flex-wrap: wrap; }
 .photo-row input[type='range'] { flex: 1; min-width: 80px; }
 .photo-row button.on { font-weight: 700; }
+.app.photo .modal-backdrop { display: none; }

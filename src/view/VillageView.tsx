@@ -919,7 +919,7 @@ export function VillageView() {
       return dragged;
     }
     function onSheepDown(e: PointerEvent) {
-      if (e.button !== 0 || uiRef.current.tool) return;
+      if (e.button !== 0 || uiRef.current.tool || uiRef.current.photo) return;
       const id = pickAt(e)?.nodeId;
       if (id === undefined || store.state.nodes.find((n) => n.id === id)?.kind !== 'sheep') return;
       controls.enabled = false; // the press is the sheep's, not the camera's
@@ -938,6 +938,7 @@ export function VillageView() {
       renderer.domElement.style.cursor = 'grabbing';
     }
     function onDown(e: PointerEvent) {
+      if (uiRef.current.photo) return; // photo mode only looks: clicks never act on the village
       if (e.button === 2) rightPressedAt = { x: e.clientX, y: e.clientY };
       if (e.button !== 0) return;
       const { tool } = uiRef.current;
@@ -1054,6 +1055,7 @@ export function VillageView() {
       select(null);
     }
     const onUp = (e: PointerEvent) => {
+      if (uiRef.current.photo) return;
       // Another button's release (a right tap during a left drag) leaves the drag alone.
       if (sheepDrag.active && e.button !== 0) return;
       if (sheepDrag.takeUnsent()) placeSheep(e);

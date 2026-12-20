@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { SEASONS, calendarOf, capitalise } from '../sim/calendar';
 import { timeOfDay } from '../view/daylight';
 import { takePhoto } from './photoCapture';
@@ -15,6 +16,10 @@ function formatHour(h: number): string {
 export function PhotoMode() {
   const game = useGame();
   const { photo, setPhoto } = useUi();
+  // A season summary, festival, market or event card pauses the game; leave so the card shows instead of an unexplained pause.
+  useEffect(() => {
+    if (photo && document.querySelector('.modal-backdrop')) setPhoto(null);
+  });
   if (!photo) return null;
   const liveHour = timeOfDay(game.state.day, game.dayFraction) * 24;
   const season = photo.season ?? calendarOf(game.state.day).season;

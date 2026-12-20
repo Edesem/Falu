@@ -89,7 +89,12 @@ export function UiProvider({ children }: { children: ReactNode }) {
   const [panelRequest, setPanelRequest] = useState<UiState['panelRequest']>(null);
   const openPanel = useCallback((id: string) => setPanelRequest((r) => ({ id, n: (r?.n ?? 0) + 1 })), []);
   const [photo, setPhoto] = useState<PhotoSettings | null>(null);
-  const togglePhoto = useCallback(() => setPhoto((p) => (p ? null : defaultPhoto())), []);
+  // Entering puts the build tool and the selection away: the view's clicks must not act on a village the player cannot see.
+  const togglePhoto = useCallback(() => {
+    setPhoto((p) => (p ? null : defaultPhoto()));
+    setTool(null);
+    select(null);
+  }, []);
   const rotateTool = useCallback((steps: number) => setTool((t) => rotatedTool(t, steps)), []);
   const notify = (msg: string | null) => {
     setNotice(msg);

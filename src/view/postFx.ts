@@ -624,6 +624,8 @@ export class AoApplyPass extends InPlacePass {
   }
 }
 
+const DOF_BLUR_PIXELS = 6;
+
 export const DofShader = {
   name: 'FaluDof',
   uniforms: {
@@ -633,7 +635,7 @@ export const DofShader = {
     cameraNear: { value: 0.1 },
     cameraFar: { value: 400 },
     focusDistance: { value: 15 },
-    blurRadius: { value: 6 },
+    blurRadius: { value: DOF_BLUR_PIXELS },
   },
   vertexShader: FULLSCREEN_VERT,
   fragmentShader: /* glsl */ `
@@ -688,6 +690,11 @@ export class DofPass extends InPlacePass {
     this.uniforms.texel.value.set(1 / Math.max(1, width), 1 / Math.max(1, height));
   }
 
+  /** The blur is measured in screen pixels at a render scale of 1; a sharper render scale spreads it over more pixels. */
+  setPixelRatio(ratio: number): void {
+    this.uniforms.blurRadius.value = DOF_BLUR_PIXELS * ratio;
+  }
+
   /** Focuses on what is `distance` away from this camera. */
   focus(camera: THREE.PerspectiveCamera, distance: number): void {
     this.uniforms.focusDistance.value = distance;
@@ -738,6 +745,7 @@ export class PostFx {
 
   setSize(w: number, h: number, pixelRatio: number): void {
     this.composer.setPixelRatio(pixelRatio);
+    this.dof.setPixelRatio(pixelRatio);
     this.composer.setSize(w, h);
   }
 

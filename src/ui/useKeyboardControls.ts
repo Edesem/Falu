@@ -14,6 +14,11 @@ export function useKeyboardControls(): void {
   const { rotateTool, togglePhoto, photo, setPhoto } = useUi();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // The photo panel's slider and checkbox keep focus, and must not trap the way out.
+      if (photo && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'Escape' || e.key === 'p' || e.key === 'P')) {
+        if (!e.repeat) setPhoto(null);
+        return;
+      }
       if (!isGameKey(e)) return;
       if (e.key === ' ') {
         e.preventDefault();
@@ -21,8 +26,6 @@ export function useKeyboardControls(): void {
       } else if (e.key === 'p' || e.key === 'P') {
         if (e.repeat || document.querySelector('.modal-backdrop')) return;
         togglePhoto();
-      } else if (e.key === 'Escape' && photo) {
-        setPhoto(null);
       } else if (e.key === 'r' || e.key === 'R' || e.key === 'e' || e.key === 'E' || e.key === 'q' || e.key === 'Q') {
         // One turn per press, and none while a dialog covers the game.
         if (e.repeat || document.querySelector('.modal-backdrop')) return;
