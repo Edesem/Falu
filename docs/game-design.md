@@ -24,7 +24,7 @@ Falu is a cozy village builder set in 1800s Transylvania. You grow a small villa
 - **Effort you can see.** Construction happens in visible stages (foundation, walls, roof, whitewash) using materials your own villagers gathered. Big projects like a church tower take several seasons and the whole village working together.
 - **Time leaves marks.** Trees you plant grow over years, paths wear in where people walk (well-used routes slowly turn to bare earth, and the grass grows back over routes nobody uses any more), and houses get extended, repaired and decorated. A building you placed in Year 1 still stands in Year 20.
 - **The village remembers.** The chronicle records who built what and when ("Built by the Ács family, Year 3"), every family's history, and every festival.
-- **A thriving village shows it.** Content families add flowers, paint their shutters and carve their gates on their own, so good management turns into visible beauty.
+- **A thriving village shows it.** Content families add flowers, paint their shutters and carve their gates on their own, so good management turns into visible beauty. **Built (#460):** each house stores up *pride* (`building.pride`, in days). A content family (mood content, no hardship) adds one day of pride each day; every `decor.daysPerItem` days (12) it adds one of five decorations: window flowers, painted shutters, a carved gate, a yard fruit tree, a washing line. The order is the family's culture (`decor.order`: Hungarians flowers, shutters, gate; Romanians flowers, washing, fruit tree; Saxons shutters first; Roma washing first), and the colours come from `DECOR_LOOKS` in `looks.ts`. A worried family loses pride at half a day a day (`decor.fadePerDay`), so a decoration takes about twice as long to fade as to earn and the house is never stripped at once. An empty house keeps what it has and its look; a new family starts the house bare (`pride`, `prideFamily`, `prideCulture`). Old saves load bare (no migration needed).
 - **Your name on it.** You name the village, choose its festival decorations, and can carve a gate inscription.
 - **Showing it off.** A photo mode, festival visitors who comment on the village, and a prettiest-village prize at regional festivals.
 - **Losses are real.** Families who leave don't come back on their own, which makes everything you keep worth more.
@@ -641,6 +641,10 @@ Small, gentle events give each season a surprise and a choice. They are data (`s
 - **Effects.** Resource change (never below zero), mood (joy days), Renown, lend workers for N days, put a goal on the strip, a family asks to settle, a chronicle line. No effect makes a family leave, in cozy mode or not; there is no conflict content.
 - **Play.** The open card pauses the clock like a season summary. Every event and answer is written to the chronicle. `GameStore.triggerEvent(id)` opens any event for testing.
 - **Save.** `state.events` holds the pending card, the history, the season's drawn day and the workers away; older saves get an empty one on load.
+
+### Photo mode (Fun 7, #464)
+
+Press **P** to hide the whole UI and free the camera (closer in, lower to the ground); **Esc** or **P** leaves. A small panel offers a season preview, a time-of-day slider, optional depth of field and **Save PNG**, which draws one frame at 2x the view's size. The previews are view-only: they change how the village is drawn, never the simulation, and are forgotten on leaving. The game keeps running behind the camera.
 
 ## Art direction
 

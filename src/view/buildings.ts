@@ -4,7 +4,9 @@ import type { Season } from '../sim/calendar';
 import { fenceEdges } from './fences';
 import { BUILDING_SPECS, type Building } from '../sim/map';
 import { obbCorners } from '../sim/geom';
-import type { GameState } from '../sim/state';
+import type { DecorKind } from '../sim/decor';
+import type { Culture, GameState } from '../sim/state';
+import { DECOR_LOOKS } from './looks';
 import { field } from './crops';
 import { box, cyl, geo, markShared, mat, part } from './materials';
 import { houseVariety } from './houseVariety';
@@ -26,6 +28,8 @@ export interface BuildingLook {
   familyColor?: string;
   inhabited: boolean;
   festive: boolean;
+  /** What the family has added to a house, in its culture's colours (see `sim/decor.ts`). */
+  decor?: { culture: Culture; kinds: DecorKind[] };
 }
 
 /** A '#rrggbb' colour made lighter (k > 1) or darker (k < 1). */
@@ -106,6 +110,9 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
   const opts = b.house ?? { size: 'small', roof: 'thatch', porch: false, shutters: '#3b6ea5' };
   const v = houseVariety(b.id, mapSeed);
   const winter = look.season === 'winter';
+  const dl = look.decor && DECOR_LOOKS[look.decor.culture];
+  const has = (k: DecorKind) => !!dl && !!look.decor?.kinds.includes(k);
+  const shutterColour = has('shutters') ? dl!.shutters : opts.shutters;
   const large = opts.size === 'large';
   const hw = large ? 0.31 : 0.26;
   const len = +((large ? 0.86 : 0.74) * v.length).toFixed(3);
@@ -126,14 +133,18 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
     // Icicle-ish eave line of snow.
     for (const side of [-1, 1]) part(body, box(0.03, 0.03, len + 0.1), mat(SNOW), side * (hw + 0.07), wallH - 0.02, 0);
   }
-  if (v.beam) sunGable(body, hw, rise, wallH, len, opts.shutters);
+  if (v.beam) sunGable(body, hw, rise, wallH, len, shutterColour);
   // Two windows look onto the street, one more on the yard side.
   for (const x of [-0.11, 0.11]) {
-    window(body, opts.shutters, x, wallH * 0.6, -len / 2 - 0.007, Math.PI, lit);
-    if (v.flowerBox) flowerBox(body, x, wallH * 0.6 - 0.08, -len / 2 - 0.03, winter, b.id);
+    window(body, shutterColour, x, wallH * 0.6, -len / 2 - 0.007, Math.PI, lit);
+    if (v.flowerBox || has('windowFlowers')) flowerBox(body, x, wallH * 0.6 - 0.08, -len / 2 - 0.03, winter, b.id, has('windowFlowers') ? dl!.flowers : undefined);
   }
-  window(body, opts.shutters, hw + 0.007, wallH * 0.6, -len * 0.25, Math.PI / 2, lit);
-  window(body, opts.shutters, -hw - 0.007, wallH * 0.6, 0.05, -Math.PI / 2, lit);
+  window(body, shutterColour, hw + 0.007, wallH * 0.6, -len * 0.25, Math.PI / 2, lit);
+  window(body, shutterColour, -hw - 0.007, wallH * 0.6, 0.05, -Math.PI / 2, lit);
+  if (has('windowFlowers')) {
+    flowerBox(body, hw + 0.03, wallH * 0.6 - 0.08, -len * 0.25, winter, b.id, dl!.flowers, Math.PI / 2);
+    flowerBox(body, -hw - 0.03, wallH * 0.6 - 0.08, 0.05, winter, b.id, dl!.flowers, Math.PI / 2);
+  }
   // Door on the yard side.
   part(body, box(0.012, 0.22, 0.11), mat(DARK_WOOD, { map: 'planks' }), hw + 0.006, plinth + 0.11, len * 0.12);
   // Chimney, somewhere along the ridge.
@@ -156,10 +167,13 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
   if (v.well) sweepWell(g, 0.38, 0.38, winter);
   // A carved, roofed gate in the family colour (after Székely gates).
   const gateColour = look.familyColor ?? (opts.gate ? opts.shutters : undefined);
-  if (gateColour) {
+  if (has('gate')) carvedGate(g, dl!.gate, look.season, 0.3, -0.47);
+  else if (gateColour) {
     gate(g, gateColour, look.season, 0.3, -0.47, !!opts.gate);
     if (opts.gate && opts.inscription) part(g, box(0.2, 0.025, 0.012), mat('#3b2a1a'), 0.3, 0.255, -0.485); // the carved name board
   }
+  if (has('fruitTree')) fruitTree(g, -0.42, 0.42, look.season, dl!.fruit);
+  if (has('washingLine')) washingLine(g, -0.2, 0.2, 0.47, dl!.washing);
   // Bench by the street.
   part(g, box(0.16, 0.025, 0.05), mat(WOOD), -0.12, 0.06, -0.42);
   part(g, box(0.02, 0.05, 0.04), mat(DARK_WOOD), -0.18, 0.025, -0.42);
@@ -188,17 +202,59 @@ function sunGable(g: THREE.Object3D, hw: number, rise: number, wallH: number, le
 }
 
 /** A window box of geraniums (or snow). */
-function flowerBox(g: THREE.Object3D, x: number, y: number, z: number, winter: boolean, id: number): void {
-  part(g, box(0.1, 0.025, 0.03), mat(DARK_WOOD), x, y, z);
+function flowerBox(g: THREE.Object3D, x: number, y: number, z: number, winter: boolean, id: number, colour?: string, turn = 0): void {
+  // A box on a side wall runs along z instead of x.
+  const along = (i: number): [number, number] => (turn ? [x, z + (-0.036 + i * 0.024)] : [x - 0.036 + i * 0.024, z]);
+  part(g, turn ? box(0.03, 0.025, 0.1) : box(0.1, 0.025, 0.03), mat(DARK_WOOD), x, y, z);
   if (winter) {
-    part(g, box(0.1, 0.012, 0.03), mat(SNOW), x, y + 0.018, z);
+    part(g, turn ? box(0.03, 0.012, 0.1) : box(0.1, 0.012, 0.03), mat(SNOW), x, y + 0.018, z);
     return;
   }
-  const red = hash2(id, 3) < 0.5 ? '#d8342a' : '#e0508a';
+  const red = colour ?? (hash2(id, 3) < 0.5 ? '#d8342a' : '#e0508a');
   for (let i = 0; i < 4; i++) {
-    part(g, geo('leafBall', () => new THREE.IcosahedronGeometry(0.016, 0)), mat('#3f7a2e', { flat: true }), x - 0.036 + i * 0.024, y + 0.02, z);
-    part(g, geo('bloom', () => new THREE.IcosahedronGeometry(0.009, 0)), mat(red, { flat: true }), x - 0.036 + i * 0.024 + 0.005, y + 0.034, z - 0.004);
+    const [px, pz] = along(i);
+    part(g, geo('leafBall', () => new THREE.IcosahedronGeometry(0.016, 0)), mat('#3f7a2e', { flat: true }), px, y + 0.02, pz);
+    part(g, geo('bloom', () => new THREE.IcosahedronGeometry(0.009, 0)), mat(red, { flat: true }), px + (turn ? Math.sign(x) * 0.004 : 0.005), y + 0.034, pz + (turn ? 0 : -0.004));
   }
+}
+
+/** The family's carved gate: tall posts with pointed finials, a carved crossbeam and a roof, in the culture's wood colour (after Székely gates). */
+function carvedGate(g: THREE.Object3D, color: string, season: Season, x: number, z: number): void {
+  const gg = new THREE.Group();
+  gg.position.set(x, 0, z);
+  g.add(gg);
+  for (const side of [-1, 1]) {
+    part(gg, box(0.045, 0.4, 0.045), mat(color, { map: 'planks' }), side * 0.13, 0.2, 0);
+    part(gg, geo('decorFinial', () => new THREE.ConeGeometry(0.03, 0.07, 4)), mat(color), side * 0.13, 0.435, 0);
+  }
+  part(gg, box(0.3, 0.05, 0.035), mat(color, { map: 'planks' }), 0, 0.36, 0);
+  for (let i = -2; i <= 2; i++) part(gg, box(0.016, 0.03, 0.04), mat('#efe2c4'), i * 0.05, 0.36, 0);
+  part(gg, box(0.2, 0.14, 0.012), mat(color, { map: 'planks' }), 0, 0.13, 0);
+  part(gg, box(0.38, 0.025, 0.12), season === 'winter' ? mat(SNOW) : mat('#7a5236', { map: 'shingle' }), 0, 0.4, 0);
+}
+
+/** A small orchard tree in the yard: bare in winter, blossom in spring, fruit from summer. */
+function fruitTree(g: THREE.Object3D, x: number, z: number, season: Season, fruit: string): void {
+  part(g, cyl(0.014, 0.022, 0.2, 6), mat('#5a4030'), x, 0.1, z);
+  const leaf = season === 'winter' ? null : season === 'autumn' ? '#b08a3a' : '#4b7a33';
+  if (leaf) part(g, geo('decorCrown', () => new THREE.IcosahedronGeometry(0.12, 1)), mat(leaf, { flat: true }), x, 0.27, z);
+  else part(g, geo('decorCrownBare', () => new THREE.IcosahedronGeometry(0.1, 0)), mat(SNOW, { flat: true }), x, 0.27, z);
+  const dot = season === 'spring' ? '#f6e4ea' : season === 'winter' ? null : fruit;
+  if (!dot) return;
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2;
+    part(g, geo('decorFruit', () => new THREE.IcosahedronGeometry(0.014, 0)), mat(dot, { flat: true }), x + Math.cos(a) * 0.1, 0.25 + (i % 2) * 0.05, z + Math.sin(a) * 0.1);
+  }
+}
+
+/** Washing on a line between two posts: cloths in the culture's colours (white linen, red for Hungarians and Romanians). */
+function washingLine(g: THREE.Object3D, x0: number, x1: number, z: number, cloths: string[]): void {
+  for (const x of [x0, x1]) part(g, cyl(0.01, 0.012, 0.22, 5), mat('#6b4a2e'), x, 0.11, z);
+  part(g, box(x1 - x0, 0.004, 0.004), mat('#efe4c8'), (x0 + x1) / 2, 0.2, z);
+  cloths.forEach((c, i) => {
+    const w = 0.06;
+    part(g, box(w, 0.09, 0.006), mat(c, { side: THREE.DoubleSide }), x0 + ((i + 0.7) * (x1 - x0)) / (cloths.length + 0.4), 0.15, z);
+  });
 }
 
 /** Split logs stacked against the side wall. */
@@ -591,7 +647,7 @@ function patchSite(g: THREE.Group, b: Building): void {
 
 export function buildingKey(b: Building, look: BuildingLook): string {
   const f = b.done ? 1 : Math.floor((b.progress / b.required) * 20) / 20;
-  return [b.kind, f, look.season, look.familyColor, look.inhabited, look.festive, JSON.stringify(b.house), b.upgrade ? 'up' : ''].join('|');
+  return [b.kind, f, look.season, look.familyColor, look.inhabited, look.festive, JSON.stringify(b.house), b.upgrade ? 'up' : '', look.decor?.kinds.length ? `${look.decor.culture}:${look.decor.kinds.join(',')}` : ''].join('|');
 }
 
 /** A building's model with its plain static parts merged into a few meshes: one per material, not one per plank. */

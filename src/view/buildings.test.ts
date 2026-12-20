@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { addBuilding } from '../sim/building';
 import { createInitialState } from '../sim/state';
 import { BUILDING_KINDS } from '../sim/map';
-import { buildingModel, buildingModelUnmerged, type BuildingLook } from './buildings';
+import { buildingKey, buildingModel, buildingModelUnmerged, type BuildingLook } from './buildings';
 import { pick } from './picking';
 
 HTMLCanvasElement.prototype.getContext = (() => null) as never;
@@ -92,6 +92,34 @@ describe('house upgrades in the view', () => {
     b.house = { ...b.house!, gate: true, inscription: 'Isten hozott', wash: 'ochre' };
     expect(meshCount(buildingModelUnmerged(s, b, look))).toBeGreaterThan(plain);
     expect(meshCount(buildingModel(s, b, look))).toBeLessThanOrEqual(15);
+  });
+});
+
+describe('decorated houses', () => {
+  const house = () => {
+    const s = createInitialState(1, 'x');
+    const b = addBuilding(s, 'house', { x: 30, y: 30, rot: 0.4 }, { done: true });
+    return { s, b };
+  };
+  const all = ['windowFlowers', 'shutters', 'gate', 'fruitTree', 'washingLine'] as const;
+
+  it('changes the model key when a decoration is added, and not otherwise', () => {
+    const { b } = house();
+    const bare = buildingKey(b, look);
+    expect(buildingKey(b, { ...look, decor: { culture: 'hungarian', kinds: [] } })).toBe(bare);
+    expect(buildingKey(b, { ...look, decor: { culture: 'hungarian', kinds: ['gate'] } })).not.toBe(bare);
+  });
+
+  it('each decoration adds something to the model, and stays merged', () => {
+    const { s, b } = house();
+    const bare = meshCount(buildingModelUnmerged(s, b, look));
+    for (const k of all) {
+      const n = meshCount(buildingModelUnmerged(s, b, { ...look, decor: { culture: 'romanian', kinds: [k] } }));
+      // The carved gate replaces the plain one and the shutters are repainted: they add no parts, the others do.
+      if (k !== 'gate' && k !== 'shutters') expect(n, k).toBeGreaterThan(bare);
+    }
+    const full = buildingModel(s, b, { ...look, decor: { culture: 'saxon', kinds: [...all] } });
+    expect(meshCount(full)).toBeLessThanOrEqual(22);
   });
 });
 

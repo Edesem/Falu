@@ -16,6 +16,7 @@ import { dailyGathering, nightStartOf, runOrders, startDay, stepWork } from './o
 import { startSeason } from './seasons';
 import { activeFamilies, ageGroupOf, RESOURCES, type GameState, type Resources } from './state';
 import { checkTier, ruleModifier } from './progression';
+import { updateDecor } from './decor';
 import { dailyHeatingNeed, heatAndFeed, spoilFood, updateHardship } from './winter';
 import { addStock, isProduct, planWorkshops, productDefs, productsEaten, productSpoilage, runWorkshops, spoilProducts, stockOf, workshopStocks } from './workshops';
 
@@ -103,6 +104,7 @@ export function advanceDay(state: GameState, sightFrom = 0): void {
   for (const r of RESOURCES) if (r !== 'coins') state.resources[r] = Math.min(cap, state.resources[r]);
   updateHardship(state);
   assignHouses(state);
+  updateDecor(state); // after the houses are given out, so a new family's house is bare at once
   // A finished house does not wait for the next season to be offered: a family asks the next day (not in winter).
   if (calendarOf(state.day).season !== 'winter') askToSettle(state);
 

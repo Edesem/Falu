@@ -2,7 +2,7 @@ import balance from './balance.json';
 import { generateTerrain, type TerrainStyle } from './terrain';
 import type { GameNode } from './nodes';
 import type { Rect } from './villagePlan';
-import type { Resources, WorkJob } from './state';
+import type { Culture, Resources, WorkJob } from './state';
 import type { PendingUpgrade } from './houseUpgrades';
 
 /** A closed counter-clockwise polygon in world units: the lake or the clay pit. */
@@ -148,6 +148,11 @@ export interface Building {
   house?: HouseOptions;
   /** An upgrade the builders are raising on this finished house. */
   upgrade?: PendingUpgrade;
+  /** Days of content family life this house has stored up in decorations (see `decor.ts`). Absent: none. */
+  pride?: number;
+  /** Who the pride was earned by: a new family starts the house bare, and an empty house keeps the look of the last. */
+  prideFamily?: number;
+  prideCulture?: Culture;
 }
 
 /**

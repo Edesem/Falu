@@ -1,4 +1,5 @@
 import type { Season } from '../sim/calendar';
+import type { Culture } from '../sim/state';
 
 export interface SeasonLook {
   meadow: string;
@@ -110,4 +111,19 @@ export const FOLIAGE: Record<Season, { conifer: string; broad: string[] | null }
   summer: { conifer: '#2b5a33', broad: ['#437230', '#4b7a33', '#3c6a2c'] },
   autumn: { conifer: '#2b5230', broad: ['#d18a2e', '#c4552a', '#e0b23a', '#9a6a2a'] },
   winter: { conifer: '#b9c9c8', broad: null },
+};
+
+/** How each culture paints what its families add to their houses (see `decor.ts`): shutters, window flowers, the carved gate, the washing and the fruit tree's blossom. */
+export interface DecorLook {
+  shutters: string;
+  flowers: string;
+  gate: string;
+  washing: string[];
+  fruit: string;
+}
+export const DECOR_LOOKS: Record<Culture, DecorLook> = {
+  hungarian: { shutters: '#2f6f8f', flowers: '#d8342a', gate: '#7a2f22', washing: ['#f4efe4', '#c23a30', '#f4efe4'], fruit: '#d6453a' },
+  romanian: { shutters: '#a83a32', flowers: '#e0508a', gate: '#5a3a22', washing: ['#f4efe4', '#f4efe4', '#b3213b'], fruit: '#e0b23a' },
+  saxon: { shutters: '#2f7d4f', flowers: '#e8e2d0', gate: '#35563c', washing: ['#f4efe4', '#dfe6ee', '#f4efe4'], fruit: '#c4552a' },
+  roma: { shutters: '#e0a21a', flowers: '#e07a1a', gate: '#8a3a6a', washing: ['#d8342a', '#e0a21a', '#3b6ea5'], fruit: '#d6453a' },
 };

@@ -374,3 +374,11 @@ button.small { font-size: 11px; padding: 0 5px; }
 @keyframes tier-up-in { from { transform: translateY(-20px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .tier-up { animation: none; } }
 .purchases { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; } .purchases h3 { width: 100%; margin: 0; }
+
+/* Photo mode: the UI is gone but for this small panel. */
+.photo-panel { position: absolute; right: 12px; bottom: 12px; width: 260px; padding: 10px 12px; border-radius: 8px; box-shadow: 0 8px 28px rgba(40,30,10,0.3); opacity: 0.92; }
+.photo-panel h2 { margin: 0 0 6px; font-size: 15px; }
+.photo-row { display: flex; align-items: center; gap: 6px; margin: 6px 0; flex-wrap: wrap; }
+.photo-row input[type='range'] { flex: 1; min-width: 80px; }
+.photo-row button.on { font-weight: 700; }
+.app.photo .modal-backdrop { display: none; }
