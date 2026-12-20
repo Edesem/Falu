@@ -261,6 +261,9 @@ function HouseUpgrades({ state, buildingId }: { state: GameState; buildingId: nu
     const spec = HOUSE_UPGRADES.find((u) => u.id === b.upgrade!.id)!;
     return (
       <p className="site-status">
+        <button className="small" onClick={() => notify(game.dispatch({ type: 'cancelHouseUpgrade', buildingId }))}>
+          Call off
+        </button>{' '}
         Builders are raising: {spec.label.toLowerCase()} · {upgradePercent(b.upgrade)}%
         {state.villagers.some((v) => v.job === 'builder') ? '' : ' (give a villager the Builder job)'}
       </p>

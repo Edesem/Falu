@@ -41,6 +41,16 @@ describe('house upgrades', () => {
     expect(up(s, h, 'carvedGate')).toMatch(/already raising/i);
   });
 
+  it('can be called off: the materials come back in full and nothing changes', () => {
+    const { s, h } = setup();
+    const before = { ...s.resources };
+    up(s, h, 'largerHouse');
+    expect(applyCommand(s, { type: 'cancelHouseUpgrade', buildingId: h.id })).toBeNull();
+    expect(h.upgrade).toBeUndefined();
+    expect(s.resources).toEqual(before);
+    expect(applyCommand(s, { type: 'cancelHouseUpgrade', buildingId: h.id })).toMatch(/nothing/i);
+  });
+
   it('refuses without materials and spends nothing', () => {
     const { s, h } = setup();
     s.resources.wood = 0;

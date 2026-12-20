@@ -74,6 +74,17 @@ export function upgradeHouse(state: GameState, buildingId: number, id: UpgradeId
   return null;
 }
 
+/** Calls off a pending upgrade: the materials come back in full (nothing was built that could be kept). */
+export function cancelHouseUpgrade(state: GameState, buildingId: number): string | null {
+  const b = state.buildings.find((x) => x.id === buildingId);
+  const u = b?.upgrade;
+  if (!b || !u) return 'Nothing to call off here';
+  const cost = specOf(u.id)!.cost;
+  for (const r of RESOURCES) state.resources[r] += cost[r] ?? 0;
+  delete b.upgrade;
+  return null;
+}
+
 /** Gives builder points to the oldest pending upgrade first; returns the points left over. Finished ones change the house. */
 export function applyUpgradeWork(state: GameState, points: number): number {
   for (const b of state.buildings) {
