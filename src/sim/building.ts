@@ -504,7 +504,7 @@ export function cancelSite(state: GameState, buildingId: number): string | null 
   return null;
 }
 
-/** Takes a finished decoration back: part of the cost returns (as with a called-off site) and the spot is free again. */
+/** Takes a finished decoration back: the cost comes back by the same share as for a called-off site (`placement.cancelRefund`) and the spot is free again. */
 export function removeDecoration(state: GameState, buildingId: number): string | null {
   const b = state.buildings.find((x) => x.id === buildingId);
   if (!b) return 'No such building';

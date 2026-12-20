@@ -69,4 +69,11 @@ describe('village decorations', () => {
     expect(applyCommand(s, { type: 'removeDecoration', buildingId: done.id })).toMatch(/not a decoration/i);
     expect(removeTarget(s, done.x, done.y)?.type).not.toBe('removeDecoration');
   });
+
+  it('Remove still finds a thin fence when the click is a little off its line', () => {
+    const s = village();
+    const f = addBuilding(s, 'fence', { x: 10, y: 24, rot: 0 }, { done: true });
+    expect(removeTarget(s, 10.3, 24.25)).toEqual({ type: 'removeDecoration', buildingId: f.id });
+    expect(removeTarget(s, 10, 25.5)).toBeNull();
+  });
 });

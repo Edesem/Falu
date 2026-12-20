@@ -1,9 +1,8 @@
 import * as THREE from 'three';
-import { constructionStage } from '../sim/building';
+import { buildingObb, constructionStage } from '../sim/building';
 import type { Season } from '../sim/calendar';
 import { fenceEdges } from './fences';
 import { BUILDING_SPECS, type Building } from '../sim/map';
-import { buildingObb } from '../sim/building';
 import { obbCorners } from '../sim/geom';
 import type { GameState } from '../sim/state';
 import { field } from './crops';
