@@ -922,6 +922,16 @@
     "lattice": 0.5,
     "fineLattice": 0.25
   },
+  "decor": {
+    "daysPerItem": 12,
+    "fadePerDay": 0.5,
+    "order": {
+      "hungarian": ["windowFlowers", "shutters", "gate", "fruitTree", "washingLine"],
+      "romanian": ["windowFlowers", "washingLine", "fruitTree", "shutters", "gate"],
+      "saxon": ["shutters", "windowFlowers", "fruitTree", "gate", "washingLine"],
+      "roma": ["washingLine", "windowFlowers", "shutters", "fruitTree", "gate"]
+    }
+  },
   "fono": {
     "heatPerDay": 1,
     "minAge": 15,

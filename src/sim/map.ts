@@ -131,6 +131,8 @@ export interface Building {
   done: boolean;
   familyId?: number;
   house?: HouseOptions;
+  /** Days of content family life this house has stored up in decorations (see `decor.ts`). Absent: none. */
+  pride?: number;
 }
 
 /**
