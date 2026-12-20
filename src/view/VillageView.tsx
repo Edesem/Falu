@@ -31,7 +31,7 @@ import { workBars } from './workBars';
 import { WorkBarSprites } from './workBarSprites';
 import { celestialLight, daylight, skyColors, timeOfDay } from './daylight';
 import { PostFx } from './postFx';
-import { PHOTO_MIN_DISTANCE, PHOTO_SCALE, photoSeason, photoTimeOfDay } from '../ui/photoSettings';
+import { PHOTO_MIN_DISTANCE, photoRatio, photoSeason, photoTimeOfDay } from '../ui/photoSettings';
 import { setPhotoCapture } from '../ui/photoCapture';
 import { markOverlay, seeAllLayers } from './aoLayer';
 import { lookParams } from './postLook';
@@ -1308,20 +1308,26 @@ export function VillageView() {
     /** Draws one frame at PHOTO_SCALE times the view's size and saves it as a PNG; the view returns to its own resolution after. */
     setPhotoCapture((fileName) => {
       const before = renderer.getPixelRatio();
-      renderer.setPixelRatio(PHOTO_SCALE);
-      resize();
-      renderFrame();
-      renderer.domElement.toBlob((blob) => {
-        if (!blob) return;
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = fileName;
-        a.click();
-        URL.revokeObjectURL(url);
-      }, 'image/png');
-      renderer.setPixelRatio(before);
-      resize();
+      const limit = renderer.capabilities.maxTextureSize;
+      try {
+        renderer.setPixelRatio(photoRatio(mount.clientWidth, mount.clientHeight, limit));
+        resize();
+        renderFrame();
+        renderer.domElement.toBlob((blob) => {
+          if (!blob) return uiRef.current.notify('The picture could not be saved.');
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = fileName;
+          a.click();
+          URL.revokeObjectURL(url);
+        }, 'image/png');
+      } catch {
+        uiRef.current.notify('The picture could not be saved.');
+      } finally {
+        renderer.setPixelRatio(before);
+        resize();
+      }
     });
     animate();
 

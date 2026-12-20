@@ -1,4 +1,4 @@
-import { photoSeason, photoTimeOfDay, photoFileName, PHOTO_SCALE, PHOTO_MIN_DISTANCE, type PhotoSettings } from './photoSettings';
+import { photoSeason, photoTimeOfDay, photoFileName, photoRatio, PHOTO_SCALE, PHOTO_MIN_DISTANCE, type PhotoSettings } from './photoSettings';
 
 const live: PhotoSettings = { hour: null, season: null, dof: false };
 
@@ -27,5 +27,11 @@ describe('photo mode settings', () => {
   it('names the picture after the village and day', () => {
     expect(photoFileName('Új Falu', 12)).toBe('uj-falu-day-12.png');
     expect(photoFileName('', 3)).toBe('falu-day-3.png');
+  });
+
+  it('saves at 2x, or less when the picture would be larger than the graphics card can draw', () => {
+    expect(photoRatio(900, 600, 16384)).toBe(2);
+    expect(photoRatio(3840, 2160, 4096)).toBeCloseTo(4096 / 3840);
+    expect(photoRatio(0, 0, 4096)).toBe(2);
   });
 });

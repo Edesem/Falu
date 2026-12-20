@@ -39,3 +39,9 @@ export function photoFileName(village: string, day: number): string {
     .replace(/^-|-$/g, '');
   return `${slug || 'falu'}-day-${day}.png`;
 }
+
+/** The render scale for a saved picture of a view this many CSS pixels across: PHOTO_SCALE, kept within what the GPU can draw. */
+export function photoRatio(width: number, height: number, maxSize: number): number {
+  const longest = Math.max(width, height);
+  return longest > 0 ? Math.min(PHOTO_SCALE, maxSize / longest) : PHOTO_SCALE;
+}
