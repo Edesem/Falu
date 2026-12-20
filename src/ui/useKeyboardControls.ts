@@ -11,13 +11,18 @@ export function isGameKey(e: KeyboardEvent, target: EventTarget | null = e.targe
 
 export function useKeyboardControls(): void {
   const game = useGame();
-  const { rotateTool } = useUi();
+  const { rotateTool, togglePhoto, photo, setPhoto } = useUi();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!isGameKey(e)) return;
       if (e.key === ' ') {
         e.preventDefault();
         if (!e.repeat) game.setSpeed(game.speed === 'paused' ? 'normal' : 'paused');
+      } else if (e.key === 'p' || e.key === 'P') {
+        if (e.repeat || document.querySelector('.modal-backdrop')) return;
+        togglePhoto();
+      } else if (e.key === 'Escape' && photo) {
+        setPhoto(null);
       } else if (e.key === 'r' || e.key === 'R' || e.key === 'e' || e.key === 'E' || e.key === 'q' || e.key === 'Q') {
         // One turn per press, and none while a dialog covers the game.
         if (e.repeat || document.querySelector('.modal-backdrop')) return;
@@ -26,5 +31,5 @@ export function useKeyboardControls(): void {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [game, rotateTool]);
+  }, [game, rotateTool, togglePhoto, photo, setPhoto]);
 }

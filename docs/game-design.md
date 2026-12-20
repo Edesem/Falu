@@ -640,6 +640,10 @@ Small, gentle events give each season a surprise and a choice. They are data (`s
 - **Play.** The open card pauses the clock like a season summary. Every event and answer is written to the chronicle. `GameStore.triggerEvent(id)` opens any event for testing.
 - **Save.** `state.events` holds the pending card, the history, the season's drawn day and the workers away; older saves get an empty one on load.
 
+### Photo mode (Fun 7, #464)
+
+Press **P** to hide the whole UI and free the camera (closer in, lower to the ground); **Esc** or **P** leaves. A small panel offers a season preview, a time-of-day slider, optional depth of field and **Save PNG**, which draws one frame at 2x the view's size. The previews are view-only: they change how the village is drawn, never the simulation, and are forgotten on leaving. The game keeps running behind the camera.
+
 ## Art direction
 
 **Recommendation: a "painted wooden toy" diorama.** The village looks like a hand-carved, hand-painted wooden toy set: low-poly 3D with flat colours, no realistic textures (trees are the exception, see below). Villagers are like painted wooden peg dolls, with their folk dress painted on in bands of colour and stitched-looking patterns. It fits the culture (carving and painted furniture are core Transylvanian crafts), it doesn't look AI-generated, and almost all of it can be built by code from rules.
