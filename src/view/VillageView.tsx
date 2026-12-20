@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { decorationsOf } from '../sim/decor';
 import { canWork } from '../sim/jobs';
 import type { OrderTarget } from '../sim/orders';
 import { calendarOf, type Season } from '../sim/calendar';
@@ -559,7 +560,8 @@ export function VillageView() {
       for (const b of s.buildings) {
         present.add(b.id);
         const fam = s.families.find((f) => f.id === b.familyId);
-        const look: BuildingLook = { season: now, familyColor: fam?.color, inhabited: !!fam && fam.leftOnDay === undefined, festive };
+        const kinds = fam && b.kind === 'house' ? decorationsOf(s, b) : [];
+        const look: BuildingLook = { season: now, familyColor: fam?.color, inhabited: !!fam && fam.leftOnDay === undefined, festive, decor: fam && kinds.length ? { culture: fam.culture, kinds } : undefined };
         const key = `${buildingKey(b, look)}|${fam?.cold}|${fam?.hungry}`;
         let entry = buildingMeshes.get(b.id);
         if (!entry || entry.key !== key) {
