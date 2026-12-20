@@ -26,6 +26,8 @@ Falu is a cozy village builder set in 1800s Transylvania. You grow a small villa
 - **The village remembers.** The chronicle records who built what and when ("Built by the Ács family, Year 3"), every family's history, and every festival.
 - **A thriving village shows it.** Content families add flowers, paint their shutters and carve their gates on their own, so good management turns into visible beauty.
 - **Your name on it.** You name the village, choose its festival decorations, and can carve a gate inscription.
+
+**House upgrades (built, #461).** Decision: a few preset upgrades first, not a full parts builder (the beauty score and culture-specific looks come with the other Fun 7 issues). A finished house's card offers six upgrades from `balance.houseUpgrades`: larger house (capacity 5 to 8), porch, carved gate (with an optional inscription of up to 40 letters, kept in `house.inscription`), whitewash colour (five colours), shingle roof and thatched roof. Each needs its Know-how node in Pride & building (Whitewash, Larger houses, Porches, Carved gates, Roof types) and is refused with a reason otherwise. The `upgradeHouse` command pays at once; a house has one pending upgrade (`building.upgrade`), raised by builders after any open construction site, with scaffolding shown on the house until it is done.
 - **Showing it off.** A photo mode, festival visitors who comment on the village, and a prettiest-village prize at regional festivals.
 - **Losses are real.** Families who leave don't come back on their own, which makes everything you keep worth more.
 

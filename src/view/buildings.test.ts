@@ -80,3 +80,17 @@ describe('wool chain buildings', () => {
     expect(red).toBeGreaterThanOrEqual(3);
   });
 });
+
+describe('house upgrades in the view', () => {
+  it('shows a carved gate, a coloured wall and a scaffold while builders work', () => {
+    const s = createInitialState(1, 'x');
+    const b = addBuilding(s, 'house', { x: 30, y: 30, rot: 0 }, { done: true });
+    const plain = meshCount(buildingModelUnmerged(s, b, look));
+    b.upgrade = { id: 'porch', progress: 1, required: 8, paid: {} };
+    expect(meshCount(buildingModelUnmerged(s, b, look))).toBeGreaterThan(plain);
+    delete b.upgrade;
+    b.house = { ...b.house!, gate: true, inscription: 'Isten hozott', wash: 'ochre' };
+    expect(meshCount(buildingModelUnmerged(s, b, look))).toBeGreaterThan(plain);
+    expect(meshCount(buildingModel(s, b, look))).toBeLessThanOrEqual(15);
+  });
+});

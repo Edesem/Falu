@@ -594,7 +594,7 @@ export function stepWork(s: GameState, to: number, nightStart = balance.nightSta
   const perDay = (balance.secondsPerDay - balance.nightSeconds) / nightStart;
   // Gatherers ordered at dawn set out at once, so the day's play starts at the clock rather than at the usual hour.
   // So do builders on an open site: a house placed at dawn rises from the first second, as one placed at noon does.
-  const siteOpen = s.buildings.some((x) => !x.done);
+  const siteOpen = s.buildings.some((x) => !x.done || x.upgrade);
   const early =
     start < WORK_DAY.atWork &&
     s.villagers.some((v) => (v.task?.type === 'gather' && v.task.early) || (siteOpen && (v.task?.type === 'build' || v.job === 'builder')));

@@ -1,0 +1,115 @@
+import balance from './balance.json';
+import { canAfford } from './building';
+import type { Building, HouseOptions } from './map';
+import { DEFAULT_HOUSE } from './map';
+import { nodeById } from './progression';
+import { RESOURCES, addLog, type GameState, type Resources } from './state';
+
+export type UpgradeId = 'largerHouse' | 'porch' | 'carvedGate' | 'whitewash' | 'shingleRoof' | 'thatchRoof';
+
+export interface UpgradeSpec {
+  id: UpgradeId;
+  label: string;
+  /** The Know-how node that opens it. */
+  node: string;
+  /** Builder points to raise it (a house is 40). */
+  points: number;
+  cost: Partial<Resources>;
+}
+
+/** An upgrade the builders are raising on a finished house; the house shows the old look until it is done. */
+export interface PendingUpgrade {
+  id: UpgradeId;
+  progress: number;
+  required: number;
+  /** What was paid. */
+  paid: Partial<Resources>;
+  /** The chosen colour (whitewash). */
+  value?: string;
+  /** The text carved on a gate. */
+  inscription?: string;
+}
+
+export const HOUSE_UPGRADES = balance.houseUpgrades.list as UpgradeSpec[];
+export const WASH_COLOURS = balance.houseUpgrades.washColours as Record<string, string>;
+
+const specOf = (id: string): UpgradeSpec | undefined => HOUSE_UPGRADES.find((u) => u.id === id);
+
+export function upgradeCost(id: UpgradeId): Partial<Resources> {
+  return { ...specOf(id)!.cost };
+}
+
+/** Why this house cannot take the upgrade as it stands (already has it), or null. */
+function haveProblem(house: HouseOptions, id: UpgradeId, value?: string): string | null {
+  const has =
+    (id === 'largerHouse' && house.size === 'large') ||
+    (id === 'porch' && house.porch) ||
+    (id === 'carvedGate' && house.gate) ||
+    (id === 'shingleRoof' && house.roof === 'shingle') ||
+    (id === 'thatchRoof' && house.roof === 'thatch') ||
+    (id === 'whitewash' && house.wash === value);
+  return has ? 'This house already has that' : null;
+}
+
+/** The player orders an upgrade on a finished house: checked and paid now, raised by builders over the next days. */
+export function upgradeHouse(state: GameState, buildingId: number, id: UpgradeId, value?: string, inscription?: string): string | null {
+  const b = state.buildings.find((x) => x.id === buildingId);
+  if (!b) return 'No such house';
+  if (b.kind !== 'house') return 'Only houses can be upgraded';
+  if (!b.done) return 'Wait until the house is finished';
+  const spec = specOf(id);
+  if (!spec) return 'No such upgrade';
+  if (b.upgrade) return `The builders are already raising a ${specOf(b.upgrade.id)!.label.toLowerCase()} here`;
+  if (!state.progression.taken.includes(spec.node)) return `Learn ${nodeById(spec.node).name} first`;
+  const house = b.house ?? DEFAULT_HOUSE;
+  if (id === 'whitewash' && (!value || !(value in WASH_COLOURS))) return 'Choose one of the whitewash colours';
+  const text = id === 'carvedGate' ? (inscription ?? '').trim() : '';
+  if (text.length > balance.houseUpgrades.maxInscription) return `The inscription is too long (at most ${balance.houseUpgrades.maxInscription} letters)`;
+  const have = haveProblem(house, id, value);
+  if (have) return have;
+  if (!canAfford(state, spec.cost)) return 'Not enough materials';
+  for (const r of RESOURCES) state.resources[r] -= spec.cost[r] ?? 0;
+  const pending: PendingUpgrade = { id, progress: 0, required: spec.points, paid: { ...spec.cost } };
+  if (id === 'whitewash') pending.value = value;
+  if (text) pending.inscription = text;
+  b.upgrade = pending;
+  return null;
+}
+
+/** Gives builder points to the oldest pending upgrade first; returns the points left over. Finished ones change the house. */
+export function applyUpgradeWork(state: GameState, points: number): number {
+  for (const b of state.buildings) {
+    const u = b.upgrade;
+    if (!u || !b.done) continue;
+    if (points <= 0) break;
+    const spent = Math.min(points, u.required - u.progress);
+    u.progress += spent;
+    points -= spent;
+    if (u.progress >= u.required - 1e-9) finishUpgrade(state, b, u);
+  }
+  return points;
+}
+
+function finishUpgrade(state: GameState, b: Building, u: PendingUpgrade): void {
+  const h = (b.house = { ...(b.house ?? DEFAULT_HOUSE) });
+  if (u.id === 'largerHouse') h.size = 'large';
+  else if (u.id === 'porch') h.porch = true;
+  else if (u.id === 'carvedGate') {
+    h.gate = true;
+    if (u.inscription) h.inscription = u.inscription;
+  } else if (u.id === 'whitewash') h.wash = u.value;
+  else h.roof = u.id === 'shingleRoof' ? 'shingle' : 'thatch';
+  delete b.upgrade;
+  const fam = state.families.find((f) => f.id === b.familyId);
+  addLog(state, `${fam ? `The ${fam.surname} house` : 'A house'} has a new ${specOf(u.id)!.label.toLowerCase()}.`);
+}
+
+/** Whether any upgrade is waiting for builders. */
+export function hasPendingUpgrade(state: Pick<GameState, 'buildings'>): boolean {
+  return state.buildings.some((b) => b.done && b.upgrade);
+}
+
+/** Percent done of the upgrade on a house (whole, never 100 before it is finished). */
+export function upgradePercent(u: PendingUpgrade): number {
+  return Math.min(99, Math.floor((u.progress / u.required) * 100 + 1e-9));
+}

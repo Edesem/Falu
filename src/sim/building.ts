@@ -33,6 +33,7 @@ import { streamBox } from './streams';
 import { nearestOnPolyline, type NearestOnPolyline, type Pt } from './spline';
 import { terrainHeight } from './terrain';
 import { lockProblem, noteBuilt } from './unlocks';
+import { applyUpgradeWork } from './houseUpgrades';
 import { RESOURCES, type GameState, type Resources } from './state';
 
 /** Material cost of a building, including house choices. */
@@ -594,7 +595,7 @@ export function constructionStage(b: Building): Stage {
 /** Builders' daily work goes to the oldest unfinished site first, spilling over to the next. */
 export function applyBuilderWork(state: GameState, points: number): void {
   for (const b of state.buildings) {
-    if (points <= 0) return;
+    if (points <= 0) break;
     if (b.done) continue;
     const speed = buildSpeedFor(state, b.kind);
     const spent = Math.min(points, (b.required - b.progress) / speed);
@@ -607,6 +608,8 @@ export function applyBuilderWork(state: GameState, points: number): void {
       noteBuilt(state, b.kind);
     }
   }
+  // House upgrades come after the sites, so a new house is never kept waiting for a gate.
+  if (points > 0) applyUpgradeWork(state, points);
 }
 
 /** How many workers a job can take, from finished buildings (Infinity if unlimited). */
