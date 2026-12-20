@@ -1,4 +1,5 @@
 import { activePerks, canClaim, cultureMix, CULTURES } from '../sim/cultures';
+import { beautyScore } from '../sim/beauty';
 import { fameName, fameProgress, fameProducts, MAX_FAME_LEVEL } from '../sim/fame';
 import { goodName, visibleProducts } from '../sim/workshops';
 import { AMBITION_TEMPLATES, ambitionProgress, availableAmbitions } from '../sim/goals';
@@ -58,6 +59,7 @@ export function VillagePanel() {
           </ul>
         </>
       )}
+      <Beauty />
       <TierProgress />
       <Fame />
       <Ambitions />
@@ -151,6 +153,27 @@ function Fame() {
             </li>
           );
         })}
+      </ul>
+    </div>
+  );
+}
+
+/** How lovely the village is, and what each part adds. */
+function Beauty() {
+  const { state } = useGame();
+  const { total, parts } = beautyScore(state);
+  return (
+    <div data-testid="beauty">
+      <h3>
+        Beauty <span data-testid="beauty-total">{total}</span>
+      </h3>
+      <p className="muted">Festivals, newcomers and the prettiest-village ambition look at it.</p>
+      <ul className="perks">
+        {parts.map((p) => (
+          <li key={p.id} data-testid={`beauty-${p.id}`}>
+            {p.label}: +{p.points} <span className="muted">({p.hint})</span>
+          </li>
+        ))}
       </ul>
     </div>
   );
