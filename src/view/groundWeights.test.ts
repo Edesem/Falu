@@ -2,6 +2,7 @@ import { WITH_LAKE } from '../sim/testing/lakeGame';
 import balance from '../sim/balance.json';
 import { pathSamples } from '../sim/paths';
 import { createFullVillage, createInitialState } from '../sim/state';
+import { wearGrid } from '../sim/wear';
 import { weightAtDistance } from './groundColor';
 import { createGroundWeights, syncGroundWeights, updateGroundWeights, weightsAt, WEIGHT_PX } from './groundWeights';
 
@@ -259,3 +260,67 @@ describe('groundWeights along rivers and creeks', () => {
   });
 });
 
+
+describe('groundWeights: foot-path wear', () => {
+  // A spot on open ground, away from paths, plots, water and trees.
+  const openSpot = (s: ReturnType<typeof createFullVillage>) => {
+    const w = full(s);
+    for (let i = 0; i < 2000; i++) {
+      const x = 4 + ((i * 37) % (s.map.width - 8));
+      const y = 4 + ((i * 53) % (s.map.height - 8));
+      const at = weightsAt(w, x, y);
+      if (at.dirt + at.forest + at.garden + at.shore + at.clay === 0) return [x, y] as const;
+    }
+    throw new Error('no open ground');
+  };
+
+  it('worn ground shows as dirt, less than a made path, and fades with the wear', () => {
+    const s = createFullVillage(3, 'T', WITH_LAKE);
+    const [x, y] = openSpot(s);
+    const { cols, cell } = wearGrid(s.map);
+    const k = Math.floor(y / cell) * cols + Math.floor(x / cell);
+    s.wear[k] = 1;
+    const w = full(s);
+    const heavy = weightsAt(w, (Math.floor(x / cell) + 0.5) * cell, (Math.floor(y / cell) + 0.5) * cell).dirt;
+    expect(heavy).toBeGreaterThan(0.1);
+    expect(heavy).toBeLessThanOrEqual(balance.wear.dirtMax + 0.01);
+    s.wear[k] = 0.3;
+    const lighter = weightsAt(full(s), (Math.floor(x / cell) + 0.5) * cell, (Math.floor(y / cell) + 0.5) * cell).dirt;
+    expect(lighter).toBeLessThan(heavy);
+  });
+
+  it('light wear is not yet visible', () => {
+    const s = createFullVillage(3, 'T', WITH_LAKE);
+    const [x, y] = openSpot(s);
+    const { cols, cell } = wearGrid(s.map);
+    s.wear[Math.floor(y / cell) * cols + Math.floor(x / cell)] = balance.wear.visibleFrom / 2;
+    expect(weightsAt(full(s), x, y).dirt).toBe(0);
+  });
+
+  it('a sync repaints only the area around a change in wear', () => {
+    const s = createFullVillage(3, 'T', WITH_LAKE);
+    const [x, y] = openSpot(s);
+    const w = createGroundWeights(s.map);
+    syncGroundWeights(w, s, 'spring');
+    expect(syncGroundWeights(w, s, 'spring')).toBe(false);
+    const { cols, cell } = wearGrid(s.map);
+    s.wear[Math.floor(y / cell) * cols + Math.floor(x / cell)] = 1;
+    expect(syncGroundWeights(w, s, 'spring')).toBe(true);
+    const r = w.changed!;
+    expect(r.maxX - r.minX).toBeLessThan(15);
+    expect(r.maxY - r.minY).toBeLessThan(15);
+    expect(weightsAt(w, x, y).dirt).toBeGreaterThan(0);
+  });
+
+  it('a small drift in wear does not dirty the ground', () => {
+    const s = createFullVillage(3, 'T', WITH_LAKE);
+    const [x, y] = openSpot(s);
+    const { cols, cell } = wearGrid(s.map);
+    const k = Math.floor(y / cell) * cols + Math.floor(x / cell);
+    s.wear[k] = 0.5;
+    const w = createGroundWeights(s.map);
+    syncGroundWeights(w, s, 'spring');
+    s.wear[k] = 0.505;
+    expect(syncGroundWeights(w, s, 'spring')).toBe(false);
+  });
+});

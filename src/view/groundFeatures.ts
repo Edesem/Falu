@@ -2,6 +2,7 @@ import type { Season } from '../sim/calendar';
 import { aabbOfObb, type Aabb, type Obb, type Pt } from '../sim/geom';
 import { pathSamples } from '../sim/paths';
 import type { GameState } from '../sim/state';
+import { wearCells, wearGrid } from '../sim/wear';
 import { TREE_SIGMA } from './forestDensity';
 import type { Feature } from './dirtyRect';
 
@@ -27,6 +28,8 @@ const poseKey = (o: Obb) => hashOf([o.x, o.y, o.rot, o.w, o.h]);
 
 /** Side of the blocks the trees are grouped in, so a changed tree dirties a block rather than the whole forest. */
 const BLOCK = 4;
+/** Side, in wear cells, of the blocks worn ground is grouped in. */
+const WEAR_BLOCK = 8;
 
 /**
  * Everything the painted ground depends on, each with the world box it can colour: the paths (by id and control points),
@@ -54,6 +57,18 @@ export function groundFeatures(s: GameState): Feature[] {
       hash: hashOf(values),
       box: { minX: bx * BLOCK - reach, minY: by * BLOCK - reach, maxX: (bx + 1) * BLOCK + reach, maxY: (by + 1) * BLOCK + reach },
     });
+  }
+  // Worn ground, in blocks; a mark hashes by its eighths, so a slow drift repaints only when it shows.
+  const { cell } = wearGrid(s.map);
+  const worn = new Map<string, number[]>();
+  for (const c of wearCells(s)) {
+    const key = `${Math.floor(c.cx / WEAR_BLOCK)},${Math.floor(c.cy / WEAR_BLOCK)}`;
+    worn.set(key, [...(worn.get(key) ?? []), c.index, Math.round(c.level * 8) / 1000]);
+  }
+  for (const [key, values] of worn) {
+    const [bx, by] = key.split(',').map(Number);
+    const side = WEAR_BLOCK * cell;
+    out.push({ id: `wear:${key}`, hash: hashOf(values), box: { minX: bx * side - cell, minY: by * side - cell, maxX: (bx + 1) * side + cell, maxY: (by + 1) * side + cell } });
   }
   return out;
 }
