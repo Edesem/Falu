@@ -8,7 +8,8 @@ export const DECOR_KINDS = ['windowFlowers', 'shutters', 'gate', 'fruitTree', 'w
 export type DecorKind = (typeof DECOR_KINDS)[number];
 
 const D = balance.decor;
-const MAX_PRIDE = D.daysPerItem * DECOR_KINDS.length;
+/** Pride can run one item past the last decoration, so a single bad day never takes a finished one. */
+const MAX_PRIDE = D.daysPerItem * (DECOR_KINDS.length + 1);
 
 /** The finished house a family lives in. */
 export function familyHouse(state: GameState, familyId: number): Building | undefined {

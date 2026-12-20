@@ -31,6 +31,15 @@ describe('houses decorated by content families', () => {
     expect(decorationsOf(s, h)).toHaveLength(2);
   });
 
+  it('a full house loses nothing on one bad day', () => {
+    const s = village();
+    const h = house(s);
+    days(s, D.daysPerItem * (DECOR_KINDS.length + 4));
+    s.families.find((f) => f.id === h.familyId)!.cold = true;
+    updateDecor(s);
+    expect(decorationsOf(s, h)).toHaveLength(DECOR_KINDS.length);
+  });
+
   it('stop at the last decoration', () => {
     const s = village();
     days(s, D.daysPerItem * (DECOR_KINDS.length + 5));

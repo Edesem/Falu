@@ -131,7 +131,7 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
     // Icicle-ish eave line of snow.
     for (const side of [-1, 1]) part(body, box(0.03, 0.03, len + 0.1), mat(SNOW), side * (hw + 0.07), wallH - 0.02, 0);
   }
-  if (v.beam) sunGable(body, hw, rise, wallH, len, opts.shutters);
+  if (v.beam) sunGable(body, hw, rise, wallH, len, shutterColour);
   // Two windows look onto the street, one more on the yard side.
   for (const x of [-0.11, 0.11]) {
     window(body, shutterColour, x, wallH * 0.6, -len / 2 - 0.007, Math.PI, lit);
