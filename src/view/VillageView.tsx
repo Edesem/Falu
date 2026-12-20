@@ -560,8 +560,8 @@ export function VillageView() {
       for (const b of s.buildings) {
         present.add(b.id);
         const fam = s.families.find((f) => f.id === b.familyId);
-        const kinds = fam && b.kind === 'house' ? decorationsOf(s, b) : [];
-        const look: BuildingLook = { season: now, familyColor: fam?.color, inhabited: !!fam && fam.leftOnDay === undefined, festive, decor: fam && kinds.length ? { culture: fam.culture, kinds } : undefined };
+        const kinds = b.kind === 'house' && b.done ? decorationsOf(s, b) : [];
+        const look: BuildingLook = { season: now, familyColor: fam?.color, inhabited: !!fam && fam.leftOnDay === undefined, festive, decor: b.prideCulture && kinds.length ? { culture: b.prideCulture, kinds } : undefined };
         const key = `${buildingKey(b, look)}|${fam?.cold}|${fam?.hungry}`;
         let entry = buildingMeshes.get(b.id);
         if (!entry || entry.key !== key) {

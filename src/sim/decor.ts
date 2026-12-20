@@ -16,11 +16,10 @@ export function familyHouse(state: GameState, familyId: number): Building | unde
 }
 
 /** The decorations a house wears now, in the order they were added. */
-export function decorationsOf(state: GameState, b: Building): DecorKind[] {
+export function decorationsOf(_state: GameState, b: Building): DecorKind[] {
   const n = Math.min(DECOR_KINDS.length, Math.floor((b.pride ?? 0) / D.daysPerItem));
   if (!n) return [];
-  const culture = state.families.find((f) => f.id === b.familyId)?.culture;
-  const order = (culture && D.order[culture as keyof typeof D.order]) || DECOR_KINDS;
+  const order = (b.prideCulture && D.order[b.prideCulture]) || DECOR_KINDS;
   return order.slice(0, n) as DecorKind[];
 }
 
@@ -33,6 +32,12 @@ export function updateDecor(state: GameState): void {
   for (const f of activeFamilies(state)) {
     const h = familyHouse(state, f.id);
     if (!h) continue;
+    // A new family does not inherit the last family's pride: the house starts bare in its own culture.
+    if (h.prideFamily !== f.id) {
+      h.pride = 0;
+      h.prideFamily = f.id;
+      h.prideCulture = f.culture;
+    }
     const content = familyMood(state, f).mood === 'content' && f.hardshipDays === 0;
     const pride = (h.pride ?? 0) + (content ? 1 : -D.fadePerDay);
     h.pride = Math.max(0, Math.min(MAX_PRIDE, pride));

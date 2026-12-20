@@ -201,7 +201,7 @@ function flowerBox(g: THREE.Object3D, x: number, y: number, z: number, winter: b
   for (let i = 0; i < 4; i++) {
     const [px, pz] = along(i);
     part(g, geo('leafBall', () => new THREE.IcosahedronGeometry(0.016, 0)), mat('#3f7a2e', { flat: true }), px, y + 0.02, pz);
-    part(g, geo('bloom', () => new THREE.IcosahedronGeometry(0.009, 0)), mat(red, { flat: true }), px + (turn ? 0.004 : 0.005), y + 0.034, pz - (turn ? -0.005 : 0.004));
+    part(g, geo('bloom', () => new THREE.IcosahedronGeometry(0.009, 0)), mat(red, { flat: true }), px + (turn ? Math.sign(x) * 0.004 : 0.005), y + 0.034, pz + (turn ? 0 : -0.004));
   }
 }
 
@@ -212,7 +212,7 @@ function carvedGate(g: THREE.Object3D, color: string, season: Season, x: number,
   g.add(gg);
   for (const side of [-1, 1]) {
     part(gg, box(0.045, 0.4, 0.045), mat(color, { map: 'planks' }), side * 0.13, 0.2, 0);
-    part(gg, geo('finial', () => new THREE.ConeGeometry(0.03, 0.07, 4)), mat(color), side * 0.13, 0.435, 0);
+    part(gg, geo('decorFinial', () => new THREE.ConeGeometry(0.03, 0.07, 4)), mat(color), side * 0.13, 0.435, 0);
   }
   part(gg, box(0.3, 0.05, 0.035), mat(color, { map: 'planks' }), 0, 0.36, 0);
   for (let i = -2; i <= 2; i++) part(gg, box(0.016, 0.03, 0.04), mat('#efe2c4'), i * 0.05, 0.36, 0);
@@ -224,13 +224,13 @@ function carvedGate(g: THREE.Object3D, color: string, season: Season, x: number,
 function fruitTree(g: THREE.Object3D, x: number, z: number, season: Season, fruit: string): void {
   part(g, cyl(0.014, 0.022, 0.2, 6), mat('#5a4030'), x, 0.1, z);
   const leaf = season === 'winter' ? null : season === 'autumn' ? '#b08a3a' : '#4b7a33';
-  if (leaf) part(g, geo('crown', () => new THREE.IcosahedronGeometry(0.12, 1)), mat(leaf, { flat: true }), x, 0.27, z);
-  else part(g, geo('crownBare', () => new THREE.IcosahedronGeometry(0.1, 0)), mat(SNOW, { flat: true }), x, 0.27, z);
+  if (leaf) part(g, geo('decorCrown', () => new THREE.IcosahedronGeometry(0.12, 1)), mat(leaf, { flat: true }), x, 0.27, z);
+  else part(g, geo('decorCrownBare', () => new THREE.IcosahedronGeometry(0.1, 0)), mat(SNOW, { flat: true }), x, 0.27, z);
   const dot = season === 'spring' ? '#f6e4ea' : season === 'winter' ? null : fruit;
   if (!dot) return;
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * Math.PI * 2;
-    part(g, geo('fruit', () => new THREE.IcosahedronGeometry(0.014, 0)), mat(dot, { flat: true }), x + Math.cos(a) * 0.1, 0.25 + (i % 2) * 0.05, z + Math.sin(a) * 0.1);
+    part(g, geo('decorFruit', () => new THREE.IcosahedronGeometry(0.014, 0)), mat(dot, { flat: true }), x + Math.cos(a) * 0.1, 0.25 + (i % 2) * 0.05, z + Math.sin(a) * 0.1);
   }
 }
 

@@ -72,6 +72,20 @@ describe('houses decorated by content families', () => {
     h.familyId = undefined;
     days(s, D.daysPerItem * 4);
     expect(decorationsOf(s, h)).toHaveLength(2);
+    expect(h.prideCulture).toBeDefined(); // the house keeps its look, so the view can draw it
+  });
+
+  it('are not inherited: a new family starts the house bare, in its own culture', () => {
+    const s = village();
+    const h = house(s);
+    days(s, D.daysPerItem * 3);
+    const other = s.families.find((f) => f.id !== h.familyId && f.leftOnDay === undefined);
+    if (!other) throw new Error('needs a second family');
+    for (const b of s.buildings) if (b.familyId === other.id) b.familyId = undefined;
+    h.familyId = other.id;
+    updateDecor(s);
+    expect(decorationsOf(s, h)).toEqual([]);
+    expect(h.prideCulture).toBe(other.culture);
   });
 
   it('are found by family through the family house', () => {
