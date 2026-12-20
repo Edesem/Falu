@@ -10,6 +10,7 @@ import { DECOR_LOOKS } from './looks';
 import { field } from './crops';
 import { box, cyl, geo, markShared, mat, part } from './materials';
 import { houseVariety } from './houseVariety';
+import { WASH_COLOURS } from '../sim/houseUpgrades';
 import { hash2 } from './noise';
 import { mergeStatic } from './mergeStatic';
 import { freeze } from './staticMatrix';
@@ -124,7 +125,7 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
   body.position.z = z0;
   g.add(body);
   part(body, box(hw * 2 + 0.02, plinth, len + 0.02), mat(PLINTH, { map: 'stone' }), 0, plinth / 2, 0);
-  part(body, box(hw * 2, wallH - plinth, len), mat(v.wall, { map: 'plaster' }), 0, plinth + (wallH - plinth) / 2, 0);
+  part(body, box(hw * 2, wallH - plinth, len), mat(opts.wash ? (Object.hasOwn(WASH_COLOURS, opts.wash) ? WASH_COLOURS[opts.wash] : v.wall) : v.wall, { map: 'plaster' }), 0, plinth + (wallH - plinth) / 2, 0);
   // A painted band under the eaves, typical of the region.
   part(body, box(hw * 2 + 0.004, 0.025, len + 0.004), mat(opts.shutters), 0, wallH - 0.04, 0);
   gableRoof(body, hw, len, wallH, rise, roofMaterial(opts.roof, look.season, v.roofTint), mat('#8a6040', { map: 'planks', side: THREE.DoubleSide }), opts.porch ? 0.14 : 0.07);
@@ -152,6 +153,7 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
   part(body, box(0.07, 0.22, 0.07), mat(winter ? '#e8e4de' : '#d9d2c4', { map: 'plaster' }), 0.08, chimY, chimZ);
   part(body, box(0.09, 0.025, 0.09), mat('#8a7f72'), 0.08, chimY + 0.12, chimZ);
   g.userData.smoke = new THREE.Vector3(0.08, chimY + 0.16, chimZ + z0);
+  if (b.upgrade) scaffold(body, hw, len, wallH);
   if (opts.porch) {
     // Tornác: a columned porch along the yard side.
     part(body, box(0.12, 0.04, len * 0.8), mat('#9c8a72', { map: 'stone' }), hw + 0.07, 0.02, len * 0.05);
@@ -164,8 +166,12 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
   if (v.woodpile) woodpile(g, -hw - 0.1, 0.1 + z0, winter);
   if (v.well) sweepWell(g, 0.38, 0.38, winter);
   // A carved, roofed gate in the family colour (after Székely gates).
+  const gateColour = look.familyColor ?? (opts.gate ? opts.shutters : undefined);
   if (has('gate')) carvedGate(g, dl!.gate, look.season, 0.3, -0.47);
-  else if (look.familyColor) gate(g, look.familyColor, look.season, 0.3, -0.47);
+  else if (gateColour) {
+    gate(g, gateColour, look.season, 0.3, -0.47, !!opts.gate);
+    if (opts.gate && opts.inscription) part(g, box(0.2, 0.025, 0.012), mat('#3b2a1a'), 0.3, 0.255, -0.485); // the carved name board
+  }
   if (has('fruitTree')) fruitTree(g, -0.42, 0.42, look.season, dl!.fruit);
   if (has('washingLine')) washingLine(g, -0.2, 0.2, 0.47, dl!.washing);
   // Bench by the street.
@@ -174,6 +180,12 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
   part(g, box(0.02, 0.05, 0.04), mat(DARK_WOOD), -0.06, 0.025, -0.42);
   // Picket fence along the street front.
   fenceLine(g, -0.5, -0.27, -0.49, 0.18, 0.49);
+}
+
+/** Poles and a cross-plank beside the house while builders work on an upgrade. */
+function scaffold(g: THREE.Object3D, hw: number, len: number, wallH: number): void {
+  for (const z of [-len * 0.4, len * 0.4]) part(g, box(0.02, wallH + 0.1, 0.02), mat('#8a6a42'), -hw - 0.05, (wallH + 0.1) / 2, z);
+  part(g, box(0.02, 0.02, len * 0.85), mat('#8a6a42'), -hw - 0.05, wallH * 0.6, 0);
 }
 
 /** A carved sunburst board in the street gable, rays painted in the shutter colour. */
@@ -277,13 +289,18 @@ function fenceLine(g: THREE.Object3D, x0: number, x1: number, z: number, x2?: nu
   }
 }
 
-function gate(g: THREE.Object3D, color: string, season: Season, x: number, z: number): void {
+function gate(g: THREE.Object3D, color: string, season: Season, x: number, z: number, carved = false): void {
   const gg = new THREE.Group();
   gg.position.set(x, 0, z);
   g.add(gg);
   for (const side of [-1, 1]) part(gg, box(0.035, 0.32, 0.035), mat('#6b4428'), side * 0.11, 0.16, 0);
   part(gg, box(0.26, 0.04, 0.03), mat(color), 0, 0.3, 0);
   part(gg, box(0.18, 0.13, 0.012), mat(color, { map: 'planks' }), 0, 0.12, 0);
+  if (carved) {
+    // Carved gate: taller posts with caps, and a carved sun disc.
+    for (const side of [-1, 1]) part(gg, box(0.05, 0.05, 0.05), mat('#4a2e1a'), side * 0.11, 0.35, 0);
+    part(gg, cyl(0.04, 0.04, 0.012, 10), mat('#c9a14a'), 0, 0.2, 0.012, [Math.PI / 2, 0, 0]);
+  }
   part(gg, box(0.32, 0.025, 0.1), season === 'winter' ? mat(SNOW) : mat('#7a5236', { map: 'shingle' }), 0, 0.34, 0, [0.0, 0, 0]);
 }
 
@@ -630,7 +647,7 @@ function patchSite(g: THREE.Group, b: Building): void {
 
 export function buildingKey(b: Building, look: BuildingLook): string {
   const f = b.done ? 1 : Math.floor((b.progress / b.required) * 20) / 20;
-  return [b.kind, f, look.season, look.familyColor, look.inhabited, look.festive, JSON.stringify(b.house), look.decor?.kinds.length ? `${look.decor.culture}:${look.decor.kinds.join(',')}` : ''].join('|');
+  return [b.kind, f, look.season, look.familyColor, look.inhabited, look.festive, JSON.stringify(b.house), b.upgrade ? 'up' : '', look.decor?.kinds.length ? `${look.decor.culture}:${look.decor.kinds.join(',')}` : ''].join('|');
 }
 
 /** A building's model with its plain static parts merged into a few meshes: one per material, not one per plank. */

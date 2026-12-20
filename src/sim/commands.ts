@@ -12,6 +12,7 @@ import type { BuildingKind, HouseOptions } from './map';
 import { fullName } from './names';
 import { drawPath, removePath } from './paths';
 import { dismissPromotion, learnNode } from './progression';
+import { cancelHouseUpgrade, upgradeHouse, type UpgradeId } from './houseUpgrades';
 import { lockProblem } from './unlocks';
 import { moveSheep, plantTree } from './nodes';
 import balance from './balance.json';
@@ -49,6 +50,8 @@ export type Command =
   | { type: 'pinAmbition'; id: string | null }
   | { type: 'learnNode'; id: string }
   | { type: 'dismissPromotion' }
+  | { type: 'upgradeHouse'; buildingId: number; upgrade: UpgradeId; value?: string; inscription?: string }
+  | { type: 'cancelHouseUpgrade'; buildingId: number }
   | { type: 'answerEvent'; option: number };
 
 const GROUP_ORDER = { adult: 0, elder: 1, child: 2 } as const;
@@ -164,6 +167,10 @@ function runCommand(state: GameState, cmd: Command): string | null {
     case 'dismissPromotion':
       dismissPromotion(state);
       return null;
+    case 'upgradeHouse':
+      return upgradeHouse(state, cmd.buildingId, cmd.upgrade, cmd.value, cmd.inscription);
+    case 'cancelHouseUpgrade':
+      return cancelHouseUpgrade(state, cmd.buildingId);
     case 'answerEvent':
       return answerEvent(state, cmd.option);
   }

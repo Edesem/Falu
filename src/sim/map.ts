@@ -3,6 +3,7 @@ import { generateTerrain, type TerrainStyle } from './terrain';
 import type { GameNode } from './nodes';
 import type { Rect } from './villagePlan';
 import type { Culture, Resources, WorkJob } from './state';
+import type { PendingUpgrade } from './houseUpgrades';
 
 /** A closed counter-clockwise polygon in world units: the lake or the clay pit. */
 export interface Region {
@@ -114,6 +115,12 @@ export interface HouseOptions {
   roof: 'thatch' | 'shingle';
   porch: boolean;
   shutters: string;
+  /** A carved gate at the street (an upgrade; every house shows a plain one otherwise). */
+  gate?: boolean;
+  /** Whitewash colour name (a key of `balance.houseUpgrades.washColours`); absent means the house's own shade. */
+  wash?: string;
+  /** Text carved on the gate. */
+  inscription?: string;
 }
 /** The shutter colours a house can be painted. */
 export const SHUTTER_COLOURS = ['#3b6ea5', '#2f7d4f', '#a83a32', '#6b4f2a'];
@@ -139,6 +146,8 @@ export interface Building {
   done: boolean;
   familyId?: number;
   house?: HouseOptions;
+  /** An upgrade the builders are raising on this finished house. */
+  upgrade?: PendingUpgrade;
   /** Days of content family life this house has stored up in decorations (see `decor.ts`). Absent: none. */
   pride?: number;
   /** Who the pride was earned by: a new family starts the house bare, and an empty house keeps the look of the last. */

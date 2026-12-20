@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { siteStatus, type SiteStatus } from '../sim/siteStatus';
 import { bearsBerries, isSapling, isStump, saplingSeasonsLeft } from '../sim/nodes';
 import { forestOutlook } from '../sim/forestOutlook';
@@ -6,6 +7,7 @@ import { ageGroupOf, familyOf, JOBS, type GameState, type Job, type Task } from 
 import { BUILDING_LABELS, CULTURE_LABELS, JOB_LABELS } from './labels';
 import { NODE_LABELS, NODE_YIELD_LABELS, RESOURCE_LABELS } from './labels';
 import { goodName, recipes, workshopJobsOf, workshopStatus } from '../sim/workshops';
+import { HOUSE_UPGRADES, WASH_COLOURS, upgradePercent, type UpgradeId } from '../sim/houseUpgrades';
 import { useUi } from './uiState';
 import { useGame } from './useGame';
 
@@ -169,6 +171,7 @@ export function Inspector() {
       {b.kind === 'house' && !fam && <p>Empty</p>}
       {b.kind === 'woodcutterHut' && b.done && <ForestCard state={state} hutId={b.id} />}
       {b.done && workshopJobsOf(b.kind).map((job) => <WorkshopCard key={job} state={state} job={job} />)}
+      {b.kind === 'house' && b.done && <HouseUpgrades key={b.id} state={state} buildingId={b.id} />}
       {b.done ? <p>Finished</p> : <SiteProgress status={siteStatus(state, b, game.dayFraction)} />}
     </section>
   );
@@ -240,5 +243,57 @@ function ForestCard({ state, hutId }: { state: GameState; hutId: number }) {
       </p>
       {o.shrinking && o.cutPerYear > 0 && <p>Planting saplings nearby keeps the wood coming.</p>}
     </>
+  );
+}
+
+const COST_LABELS: Record<string, string> = { wood: 'wood', reed: 'reed', clay: 'clay', stone: 'stone', coins: 'coins', food: 'food', cloth: 'cloth' };
+
+/** The house card's upgrades: what it can still get, what it costs, and the one being raised now. */
+function HouseUpgrades({ state, buildingId }: { state: GameState; buildingId: number }) {
+  const game = useGame();
+  const { notify } = useUi();
+  const [wash, setWash] = useState(Object.keys(WASH_COLOURS)[0]);
+  const [text, setText] = useState('');
+  const b = state.buildings.find((x) => x.id === buildingId);
+  if (!b) return null;
+  const carved = b.house?.inscription;
+  if (b.upgrade) {
+    const spec = HOUSE_UPGRADES.find((u) => u.id === b.upgrade!.id)!;
+    return (
+      <p className="site-status">
+        <button className="small" onClick={() => notify(game.dispatch({ type: 'cancelHouseUpgrade', buildingId }))}>
+          Call off
+        </button>{' '}
+        Builders are raising: {spec.label.toLowerCase()} · {upgradePercent(b.upgrade)}%
+        {state.villagers.some((v) => v.job === 'builder') ? '' : ' (give a villager the Builder job)'}
+      </p>
+    );
+  }
+  const order = (upgrade: UpgradeId) =>
+    notify(game.dispatch({ type: 'upgradeHouse', buildingId, upgrade, value: upgrade === 'whitewash' ? wash : undefined, inscription: upgrade === 'carvedGate' ? text : undefined }));
+  return (
+    <div className="house-upgrades">
+      {carved && <p>Gate inscription: “{carved}”</p>}
+      <h3>Upgrades</h3>
+      <label>
+        Whitewash{' '}
+        <select aria-label="Whitewash colour" value={wash} onChange={(e) => setWash(e.target.value)}>
+          {Object.keys(WASH_COLOURS).map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Gate inscription{' '}
+        <input aria-label="Gate inscription" maxLength={40} value={text} onChange={(e) => setText(e.target.value)} />
+      </label>
+      {HOUSE_UPGRADES.map((u) => (
+        <button key={u.id} className="small" onClick={() => order(u.id)}>
+          {u.label} ({Object.entries(u.cost).map(([r, n]) => `${n} ${COST_LABELS[r] ?? r}`).join(', ')})
+        </button>
+      ))}
+    </div>
   );
 }

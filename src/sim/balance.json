@@ -559,6 +559,18 @@
     },
     "porchWood": 5
   },
+  "houseUpgrades": {
+    "maxInscription": 40,
+    "washColours": { "white": "#f7f3ea", "cream": "#f1e4bd", "ochre": "#e3c58a", "rose": "#ecc9c0", "sky": "#cfe0ea" },
+    "list": [
+      { "id": "largerHouse", "label": "Larger house", "node": "largerHouses", "points": 30, "cost": { "wood": 25, "reed": 15, "clay": 20, "stone": 8 } },
+      { "id": "porch", "label": "Porch", "node": "porches", "points": 8, "cost": { "wood": 12 } },
+      { "id": "carvedGate", "label": "Carved gate", "node": "carvedGate", "points": 10, "cost": { "wood": 15 } },
+      { "id": "whitewash", "label": "Whitewash colour", "node": "whitewash", "points": 6, "cost": { "clay": 8, "stone": 3 } },
+      { "id": "shingleRoof", "label": "Shingle roof", "node": "roofTypes", "points": 15, "cost": { "wood": 30 } },
+      { "id": "thatchRoof", "label": "Thatched roof", "node": "roofTypes", "points": 12, "cost": { "reed": 25 } }
+    ]
+  },
   "storage": {
     "base": 500
   },
