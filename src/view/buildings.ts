@@ -117,7 +117,7 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
   body.position.z = z0;
   g.add(body);
   part(body, box(hw * 2 + 0.02, plinth, len + 0.02), mat(PLINTH, { map: 'stone' }), 0, plinth / 2, 0);
-  part(body, box(hw * 2, wallH - plinth, len), mat(opts.wash ? (WASH_COLOURS[opts.wash] ?? v.wall) : v.wall, { map: 'plaster' }), 0, plinth + (wallH - plinth) / 2, 0);
+  part(body, box(hw * 2, wallH - plinth, len), mat(opts.wash ? (Object.hasOwn(WASH_COLOURS, opts.wash) ? WASH_COLOURS[opts.wash] : v.wall) : v.wall, { map: 'plaster' }), 0, plinth + (wallH - plinth) / 2, 0);
   // A painted band under the eaves, typical of the region.
   part(body, box(hw * 2 + 0.004, 0.025, len + 0.004), mat(opts.shutters), 0, wallH - 0.04, 0);
   gableRoof(body, hw, len, wallH, rise, roofMaterial(opts.roof, look.season, v.roofTint), mat('#8a6040', { map: 'planks', side: THREE.DoubleSide }), opts.porch ? 0.14 : 0.07);
@@ -154,8 +154,11 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
   if (v.woodpile) woodpile(g, -hw - 0.1, 0.1 + z0, winter);
   if (v.well) sweepWell(g, 0.38, 0.38, winter);
   // A carved, roofed gate in the family colour (after Székely gates).
-  if (look.familyColor) gate(g, look.familyColor, look.season, 0.3, -0.47, !!opts.gate);
-  if (opts.gate && opts.inscription) part(g, box(0.2, 0.025, 0.012), mat('#3b2a1a'), 0.3, 0.255, -0.485); // the carved name board
+  const gateColour = look.familyColor ?? (opts.gate ? opts.shutters : undefined);
+  if (gateColour) {
+    gate(g, gateColour, look.season, 0.3, -0.47, !!opts.gate);
+    if (opts.gate && opts.inscription) part(g, box(0.2, 0.025, 0.012), mat('#3b2a1a'), 0.3, 0.255, -0.485); // the carved name board
+  }
   // Bench by the street.
   part(g, box(0.16, 0.025, 0.05), mat(WOOD), -0.12, 0.06, -0.42);
   part(g, box(0.02, 0.05, 0.04), mat(DARK_WOOD), -0.18, 0.025, -0.42);

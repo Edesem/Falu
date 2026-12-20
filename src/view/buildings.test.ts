@@ -86,7 +86,7 @@ describe('house upgrades in the view', () => {
     const s = createInitialState(1, 'x');
     const b = addBuilding(s, 'house', { x: 30, y: 30, rot: 0 }, { done: true });
     const plain = meshCount(buildingModelUnmerged(s, b, look));
-    b.upgrade = { id: 'porch', progress: 1, required: 8, paid: {} };
+    b.upgrade = { id: 'porch', progress: 1, required: 8, };
     expect(meshCount(buildingModelUnmerged(s, b, look))).toBeGreaterThan(plain);
     delete b.upgrade;
     b.house = { ...b.house!, gate: true, inscription: 'Isten hozott', wash: 'ochre' };

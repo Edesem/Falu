@@ -22,8 +22,6 @@ export interface PendingUpgrade {
   id: UpgradeId;
   progress: number;
   required: number;
-  /** What was paid. */
-  paid: Partial<Resources>;
   /** The chosen colour (whitewash). */
   value?: string;
   /** The text carved on a gate. */
@@ -62,14 +60,14 @@ export function upgradeHouse(state: GameState, buildingId: number, id: UpgradeId
   if (b.upgrade) return `The builders are already raising a ${specOf(b.upgrade.id)!.label.toLowerCase()} here`;
   if (!state.progression.taken.includes(spec.node)) return `Learn ${nodeById(spec.node).name} first`;
   const house = b.house ?? DEFAULT_HOUSE;
-  if (id === 'whitewash' && (!value || !(value in WASH_COLOURS))) return 'Choose one of the whitewash colours';
+  if (id === 'whitewash' && (!value || !Object.hasOwn(WASH_COLOURS, value))) return 'Choose one of the whitewash colours';
   const text = id === 'carvedGate' ? (inscription ?? '').trim() : '';
-  if (text.length > balance.houseUpgrades.maxInscription) return `The inscription is too long (at most ${balance.houseUpgrades.maxInscription} letters)`;
+  if ([...text].length > balance.houseUpgrades.maxInscription) return `The inscription is too long (at most ${balance.houseUpgrades.maxInscription} letters)`;
   const have = haveProblem(house, id, value);
   if (have) return have;
   if (!canAfford(state, spec.cost)) return 'Not enough materials';
   for (const r of RESOURCES) state.resources[r] -= spec.cost[r] ?? 0;
-  const pending: PendingUpgrade = { id, progress: 0, required: spec.points, paid: { ...spec.cost } };
+  const pending: PendingUpgrade = { id, progress: 0, required: spec.points };
   if (id === 'whitewash') pending.value = value;
   if (text) pending.inscription = text;
   b.upgrade = pending;

@@ -5,7 +5,6 @@ import { lockAll, unlockAll } from './unlocks';
 import { createOpenFullVillage as createFullVillage } from './testing/openMap';
 import { advanceDay } from './tick';
 import { stepWork } from './orders';
-import balance from './balance.json';
 import type { Building } from './map';
 import type { GameState } from './state';
 
@@ -79,6 +78,7 @@ describe('house upgrades', () => {
   it('whitewash takes a listed colour, the roof flips, the gate keeps the inscription', () => {
     const { s, h } = setup();
     expect(up(s, h, 'whitewash', 'purple')).toMatch(/colour/i);
+    expect(up(s, h, 'whitewash', 'constructor')).toMatch(/colour/i);
     expect(up(s, h, 'whitewash', 'ochre')).toBeNull();
     applyBuilderWork(s, 1000);
     expect(h.house?.wash).toBe('ochre');
@@ -101,11 +101,10 @@ describe('house upgrades', () => {
     w.skills = {};
     w.job = 'builder';
     up(s, h, 'porch');
-    const perDay = (balance.secondsPerDay - balance.nightSeconds) / balance.nightStartsAt;
     stepWork(s, 0.6);
     stepWork(s, 1);
-    expect(h.upgrade === undefined || h.upgrade.progress > 0).toBe(true);
-    expect(perDay).toBeGreaterThan(0);
+    expect(h.upgrade).toBeUndefined();
+    expect(h.house?.porch).toBe(true);
   });
 
   it('is worked by builders in the daily tick and survives a save round trip', () => {
@@ -113,7 +112,9 @@ describe('house upgrades', () => {
     up(s, h, 'porch');
     const copy = JSON.parse(JSON.stringify(s)) as GameState;
     expect(copy.buildings.find((b) => b.id === h.id)!.upgrade?.id).toBe('porch');
+    for (const v of s.villagers) v.job = 'idle';
     advanceDay(s);
-    expect(h.upgrade === undefined || h.upgrade.progress >= 0).toBe(true);
+    expect(h.upgrade!.progress).toBe(0); // nobody builds: nothing moves
+    expect(up(s, h, 'whitewash', 'constructor')).toMatch(/already raising/);
   });
 });

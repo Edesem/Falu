@@ -171,7 +171,7 @@ export function Inspector() {
       {b.kind === 'house' && !fam && <p>Empty</p>}
       {b.kind === 'woodcutterHut' && b.done && <ForestCard state={state} hutId={b.id} />}
       {b.done && workshopJobsOf(b.kind).map((job) => <WorkshopCard key={job} state={state} job={job} />)}
-      {b.kind === 'house' && b.done && <HouseUpgrades state={state} buildingId={b.id} />}
+      {b.kind === 'house' && b.done && <HouseUpgrades key={b.id} state={state} buildingId={b.id} />}
       {b.done ? <p>Finished</p> : <SiteProgress status={siteStatus(state, b, game.dayFraction)} />}
     </section>
   );
@@ -256,6 +256,7 @@ function HouseUpgrades({ state, buildingId }: { state: GameState; buildingId: nu
   const [text, setText] = useState('');
   const b = state.buildings.find((x) => x.id === buildingId);
   if (!b) return null;
+  const carved = b.house?.inscription;
   if (b.upgrade) {
     const spec = HOUSE_UPGRADES.find((u) => u.id === b.upgrade!.id)!;
     return (
@@ -269,6 +270,7 @@ function HouseUpgrades({ state, buildingId }: { state: GameState; buildingId: nu
     notify(game.dispatch({ type: 'upgradeHouse', buildingId, upgrade, value: upgrade === 'whitewash' ? wash : undefined, inscription: upgrade === 'carvedGate' ? text : undefined }));
   return (
     <div className="house-upgrades">
+      {carved && <p>Gate inscription: “{carved}”</p>}
       <h3>Upgrades</h3>
       <label>
         Whitewash{' '}
