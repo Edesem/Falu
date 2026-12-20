@@ -1,7 +1,8 @@
 import { buildingObb } from '../sim/building';
 import type { Command } from '../sim/commands';
-import { pointInObb } from '../sim/geom';
+import { pointInObb, type Obb } from '../sim/geom';
 import { pathSamples } from '../sim/paths';
+import { BUILDING_SPECS } from '../sim/map';
 import balance from '../sim/balance.json';
 import { nearestOnPolyline } from '../sim/spline';
 import type { GameState } from '../sim/state';
@@ -9,16 +10,23 @@ import type { GameState } from '../sim/state';
 /** How far beside a path's edge a click still counts as on it, in world units. */
 const PATH_SLACK = balance.paths.clickSlack;
 
-export type RemoveCommand = Extract<Command, { type: 'removePath' | 'removePlot' | 'cancelSite' }>;
+/** A box grown by `by` on every side, so thin things (a fence is 0.2 deep) can still be clicked. */
+function inflated(o: Obb, by: number): Obb {
+  return { ...o, w: o.w + 2 * by, h: o.h + 2 * by };
+}
+
+export type RemoveCommand = Extract<Command, { type: 'removePath' | 'removePlot' | 'cancelSite' | 'removeDecoration' }>;
 
 /**
- * What the Remove tool would take away at a ground point: an unfinished site first, then a plot, then a path.
+ * What the Remove tool would take away at a ground point: an unfinished site first, then a finished decoration, then a plot, then a path.
  * It reads the sim's geometry (boxes and the path's centre line), so it works at any rotation and curve.
  */
 export function removeTarget(state: GameState, x: number, y: number): RemoveCommand | null {
   const p: [number, number] = [x, y];
   const site = state.buildings.find((b) => !b.done && pointInObb(p, buildingObb(b)));
   if (site) return { type: 'cancelSite', buildingId: site.id };
+  const decoration = state.buildings.find((b) => b.done && BUILDING_SPECS[b.kind].decoration && pointInObb(p, inflated(buildingObb(b), PATH_SLACK)));
+  if (decoration) return { type: 'removeDecoration', buildingId: decoration.id };
   const plot = state.plots.find((q) => pointInObb(p, q));
   if (plot) return { type: 'removePlot', plotId: plot.id };
   let best: { id: number; dist: number } | undefined;
