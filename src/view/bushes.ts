@@ -3,7 +3,8 @@ import balance from '../sim/balance.json';
 import { calendarOf, type Season } from '../sim/calendar';
 import { createRng } from '../sim/rng';
 import { bushLeafTint, type BushLibrary } from './ezTreeLibrary';
-import { leafLook, type LeafLook } from './treeSpecies';
+import type { LeafLook } from './treeSpecies';
+import { BUSH_FOLIAGE } from './looks';
 import { bearsBerries, type GameNode } from '../sim/nodes';
 import { geo, markShared, mat } from './materials';
 import { hash2 } from './noise';
@@ -39,9 +40,11 @@ export function bushVariant(gameSeed: number, id: number, count = 3): number {
   return Math.min(count - 1, Math.floor(createRng(Math.imul(gameSeed, 0x9e3779b1) ^ Math.imul(id, 0x85ebca6b))() * count));
 }
 
-/** Leaf colours of a bush by season: the oaks' (fresh, deep, autumn tints), bare in winter. */
+/** Leaf colours of a bush by season: deep green against the pale meadow, red in autumn, bare in winter. */
 export function bushLeafLook(season: Season, id: number): LeafLook {
-  return leafLook('oak', season, (id * 0.381966) % 1, id);
+  const colours = BUSH_FOLIAGE[season];
+  if (!colours) return { visible: false, color: BUSH_FOLIAGE.summer![0] };
+  return { visible: true, color: colours[Math.floor(hash2(id, 5) * colours.length) % colours.length] };
 }
 
 /** How many berries a bush shows: a few per quarter of its stock, so it only changes when `bushKey` does. */
@@ -59,8 +62,11 @@ export function bushKey(day: number, n: GameNode): string {
   return library ? `${base}|ez|${calendarOf(day).season}` : base;
 }
 
-/** A berry bush is about 1.3 m high, so a little under a grown-up's head (a grown-up is 0.26 units). */
-export const BUSH_HEIGHT = 0.21;
+/** A berry bush is about 1.6 m high, so about a grown-up's head (a grown-up is 0.26 units): big enough to spot and click. */
+export const BUSH_HEIGHT = 0.26;
+
+/** How much wider than tall a bush grows on top of its model's shape: a broad, full shrub reads from the camera's height. */
+export const BUSH_SPREAD = 1.3;
 
 /** A berry bush from EZ-Tree: bare twigs in winter, leaves in the season's colour, red berries on the crown's outside. */
 function ezBush(g: THREE.Group, day: number, n: GameNode, laden: boolean, lib: BushLibrary): THREE.Group {
@@ -69,7 +75,7 @@ function ezBush(g: THREE.Group, day: number, n: GameNode, laden: boolean, lib: B
   const holder = new THREE.Group();
   holder.name = 'bush-ez';
   const k = BUSH_HEIGHT * (0.9 + 0.3 * hash2(n.x, n.y, 7));
-  holder.scale.setScalar(k);
+  holder.scale.set(k * BUSH_SPREAD, k, k * BUSH_SPREAD);
   holder.rotation.y = hash2(n.x, n.y, 4) * Math.PI * 2;
   const branches = new THREE.Mesh(model.branches, model.bark);
   branches.name = 'bush-branches';
@@ -117,7 +123,7 @@ function ezBush(g: THREE.Group, day: number, n: GameNode, laden: boolean, lib: B
       v.sub(centre).multiplyScalar(1.02).add(centre);
       v.y = Math.max(v.y, 0.1);
       const b = new THREE.Mesh(geo('bush-berry', () => new THREE.SphereGeometry(0.045, 6, 5)), mat('#b3213b', { rough: 0.4 }));
-      b.position.copy(v).multiplyScalar(k).applyAxisAngle(new THREE.Vector3(0, 1, 0), holder.rotation.y);
+      b.position.copy(v).multiply(new THREE.Vector3(BUSH_SPREAD, 1, BUSH_SPREAD)).multiplyScalar(k).applyAxisAngle(new THREE.Vector3(0, 1, 0), holder.rotation.y);
       b.receiveShadow = true;
       berries.add(b);
     }
