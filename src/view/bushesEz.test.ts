@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import balance from '../sim/balance.json';
 import { buildBushLibrary, type BushLibrary } from './ezTreeLibrary';
-import { bushKey, bushModel, setBushLibrary } from './bushes';
+import { BERRY_RADIUS, bushKey, bushModel, setBushLibrary } from './bushes';
 import { disposeScene } from './disposeScene';
 
 /** Vertices drawn by a bush model's own meshes (not the pick volume), for budgets. */
@@ -88,6 +88,35 @@ describe('berry placement', () => {
       const spots = berries(bushModel(bush(id), true, D)).map((b) => b.position.toArray().map((x) => x.toFixed(4)).join());
       expect(new Set(spots).size).toBe(spots.length);
     }
+  });
+});
+
+describe('berry patches on an EZ-Tree bush', () => {
+  it('uses the small berry size and keeps neighbours in the same colour more than chance', () => {
+    setBushLibrary(lib, 1);
+    let same = 0;
+    let pairs = 0;
+    let total = 0;
+    const colours = new Set<string>();
+    for (const id of [1, 2, 3, 4, 5, 6, 7, 8]) {
+      const bs = berries(bushModel({ ...bush(id), x: id * 5, y: id * 3 }, true, D)) as THREE.Mesh[];
+      for (const b of bs) {
+        expect((b.geometry as THREE.SphereGeometry).parameters.radius).toBe(BERRY_RADIUS);
+        colours.add((b.material as THREE.MeshStandardMaterial).color.getHexString());
+      }
+      for (const a of bs) {
+        let nearest: THREE.Mesh | null = null;
+        for (const b of bs) if (a !== b && (!nearest || a.position.distanceTo(b.position) < a.position.distanceTo(nearest.position))) nearest = b;
+        if (nearest) {
+          pairs++;
+          if ((a.material as THREE.MeshStandardMaterial).color.equals((nearest.material as THREE.MeshStandardMaterial).color)) same++;
+        }
+        total++;
+      }
+    }
+    expect(total).toBeGreaterThan(0);
+    expect(colours.size).toBeGreaterThan(1);
+    expect(same / pairs).toBeGreaterThan(0.7);
   });
 });
 
