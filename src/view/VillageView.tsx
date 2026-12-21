@@ -48,6 +48,7 @@ import { groundMaterial, loadGroundTextures } from './groundMaterial';
 import { createGroundWeights, syncGroundWeights } from './groundWeights';
 import { hash2 } from './noise';
 import { bindGrassMasks, buildGrass, grassDensity, grassDirtyBoxes, grassFeatures, grassPixelsPerUnit, grassViewHeight, rebuildGrassArea, setGrassRenderHeight, setGrassViewHeight, updateGrassLod } from './grass';
+import { ADULT_HEIGHT } from './scale';
 import { CAMERA_FOV, CAMERA_MAX_DISTANCE, CAMERA_MIN_DISTANCE, START_CAMERA_OFFSET } from './cameraLimits';
 import type { Feature } from './dirtyRect';
 import { buildFog } from './fogLayer';
@@ -157,6 +158,10 @@ function applySeasonLook(scene: THREE.Scene, season: Season, envs: Map<Season, T
   }
   scene.environment = env;
 }
+
+/** How far above a villager's feet a name sits (just over a hat), and the idle marker above that. */
+const HEAD_CLEAR = ADULT_HEIGHT * 1.4;
+const MARKER_CLEAR = ADULT_HEIGHT * 1.65;
 
 /** A dome of stars that fades in at night. They write no depth, so the ambient occlusion (which reads the scene depth) ignores them. */
 function makeStars(cx: number, cz: number): THREE.Points {
@@ -921,7 +926,7 @@ export function VillageView() {
       const seen = new Set<number>();
       for (const { id, text } of live) {
         const g = villagerMeshes.get(id)!;
-        labelSpot.set(g.position.x, g.position.y + 0.4, g.position.z).project(camera);
+        labelSpot.set(g.position.x, g.position.y + HEAD_CLEAR, g.position.z).project(camera);
         if (labelSpot.z > 1) continue; // behind the camera
         let el = nameLabels.get(id);
         if (!el) {
@@ -1051,7 +1056,7 @@ export function VillageView() {
       // Only villagers: buildings, trees and stones are never swept up.
       for (const [id, mesh] of villagerMeshes) {
         if (!mesh.visible) continue;
-        spot.copy(mesh.position).setY(mesh.position.y + 0.46).project(camera);
+        spot.copy(mesh.position).setY(mesh.position.y + MARKER_CLEAR).project(camera);
         people.push({ id, x: r.left + ((spot.x + 1) / 2) * r.width, y: r.top + ((1 - spot.y) / 2) * r.height });
       }
       uiRef.current.select(selectionOf(idsInRect(people, box)));
@@ -1269,7 +1274,7 @@ export function VillageView() {
         }
         if (m) {
           m.visible = idle;
-          if (g) m.position.set(g.position.x, g.position.y + 0.46 + Math.sin(t * 3 + v.id) * 0.03, g.position.z);
+          if (g) m.position.set(g.position.x, g.position.y + MARKER_CLEAR + Math.sin(t * 3 + v.id) * 0.03, g.position.z);
           m.rotation.y = t * 2;
         }
       }

@@ -65,6 +65,8 @@ export function deserialize(json: string): GameState {
     const home = state.buildings.find((b) => b.kind === 'house');
     state.nodes = generateNodes(state.map, state.rngSeed, home && [home.x, home.y], [...state.plots, ...state.buildings], forest);
   }
+  // Roads were drawn wider before the world got one scale; the ground beside them stays free, so narrowing needs nothing else.
+  for (const p of state.map.paths) p.width = Math.min(p.width, balance.paths.width);
   // Version 4 added direct orders (`Villager.task`), which is optional: older saves need no change.
   // Version 5 added rock outcrops, hand-gathered totals and unlocked buildings. An older village keeps
   // everything it already had; only the new quarry and gatherer's hut are earned.

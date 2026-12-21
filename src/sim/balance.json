@@ -837,8 +837,8 @@
     "fullAt": 0.8
   },
   "paths": {
-    "width": 1.1,
-    "softEdge": 0.22,
+    "width": 0.7,
+    "softEdge": 0.18,
     "sampleStep": 0.25,
     "minSpacing": 0.25,
     "leash": 0.6,

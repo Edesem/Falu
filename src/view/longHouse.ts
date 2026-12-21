@@ -20,7 +20,7 @@ export interface LongHouseModel {
 }
 
 /** The model's walls, in the units of the file (the same as the game's). The street gable faces -z, like the plain house. */
-export const LONG_HOUSE = { hw: 0.23, length: 0.8, wallH: 0.39, shiftZ: 0.03, doorH: 0.2 };
+export const LONG_HOUSE = { hw: 0.23, length: 0.8, wallH: 0.39, shiftZ: 0.03, doorH: 0.265 };
 
 /** A house with a porch and a thatched roof is a long house: the porch and the thatch are part of the model. */
 export function usesLongHouse(opts: HouseOptions | undefined): boolean {

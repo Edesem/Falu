@@ -304,7 +304,7 @@ def window(parts, face, a, h, w=0.07, ht=0.085, shutters=True):
             fbox(parts, 'shutters', face, a + s * (w / 2 + 0.019), h, 0.005, 0.028, ht, 0.01)
 
 
-def door(parts, face, a, w=0.085, ht=0.2, step=False):
+def door(parts, face, a, w=0.085, ht=0.265, step=False):
     y0 = PLINTH_H
     parts.openings.append((face, a, w / 2 + 0.016))
     fbox(parts, 'wood', face, a, y0 + ht / 2, 0.006, w, ht, 0.012)
