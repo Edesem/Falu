@@ -1,15 +1,14 @@
 * { box-sizing: border-box; }
 :root {
-  --ink: #2b2420;
-  --paper: #fdf8ee;
-  --paper-edge: #e3d4b8;
-  --wood: #4a3524;
-  --wood-dark: #2f2117;
-  --red: #b23a2e;
-  --muted: #8a7d68;
-  --serif: 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
-  /* A stitched folk-pattern band in red, white and green. */
-  --folk-band: repeating-linear-gradient(90deg, #b23a2e 0 8px, #f6ecd8 8px 10px, #2f6b45 10px 14px, #f6ecd8 14px 16px);
+  /* Pixel art in the location map's palette, for the menus and the HUD alike. One art pixel is --px. */
+  --px: 3px; --parch: #f0e3b8; --parch-shade: #e0cf9c; --ink: #4a1210; --ink-soft: rgba(74, 18, 16, 0.78);
+  --red: #d62a1e; --red-lit: #ff8a6a; --shadow: #6e1d16; --snow: #f6f4f0; --lilac: #b8bfe6; --river: #4f78c8;
+  --forest: #3f7d44; --forest-light: #64a35c; --foothill: #efc073; --drop: rgba(74, 18, 16, 0.38);
+  --pixel: 'Falu Pixel Digits', 'Pixelify Sans', system-ui, sans-serif;
+  --frame: 0 calc(-1 * var(--px)) 0 0 var(--ink), 0 var(--px) 0 0 var(--ink), calc(-1 * var(--px)) 0 0 0 var(--ink), var(--px) 0 0 0 var(--ink);
+  /* Older names, kept so every panel speaks the same palette. */
+  --paper: var(--parch); --paper-edge: var(--parch-shade); --wood: var(--ink); --wood-dark: var(--shadow);
+  --muted: rgba(74, 18, 16, 0.66); --serif: var(--pixel);
 }
 html, body, #root { margin: 0; height: 100%; }
 body { font: 14px/1.4 system-ui, sans-serif; color: var(--ink); background: #e9dfcc; }
@@ -178,11 +177,6 @@ button.small { font-size: 11px; padding: 0 5px; }
  * along its bottom, with a hard pixel drop shadow. Pressed and chosen controls sink by one pixel.
  */
 .main-menu {
-  --px: 3px; --parch: #f0e3b8; --parch-shade: #e0cf9c; --ink: #4a1210; --ink-soft: rgba(74, 18, 16, 0.78);
-  --red: #d62a1e; --red-lit: #ff8a6a; --shadow: #6e1d16; --snow: #f6f4f0; --lilac: #b8bfe6; --river: #4f78c8;
-  --forest: #3f7d44; --forest-light: #64a35c; --foothill: #efc073; --drop: rgba(74, 18, 16, 0.38);
-  --pixel: 'Falu Pixel Digits', 'Pixelify Sans', system-ui, sans-serif;
-  --frame: 0 calc(-1 * var(--px)) 0 0 var(--ink), 0 var(--px) 0 0 var(--ink), calc(-1 * var(--px)) 0 0 0 var(--ink), var(--px) 0 0 0 var(--ink);
   position: fixed; inset: 0; display: flex; overflow-y: auto; z-index: 10; background: var(--lilac);
   font: 400 16px/1.35 var(--pixel); color: var(--ink); -webkit-font-smoothing: none; font-smooth: never;
 }
@@ -583,3 +577,170 @@ nav.menu-buttons button { font-size: 24px; padding: 12px 16px; }
 .buildlist .no-room { color: var(--red); font-weight: 600; }
 .hints li { position: relative; padding-left: 14px; }
 .hints li::before { content: ''; position: absolute; left: 2px; top: 0.6em; width: 6px; height: 6px; border-radius: 50%; background: #b8923a; }
+
+/*
+ * ---- The in-game HUD in pixel art: the same blocks as the title screen. ----
+ * Parchment blocks in a notched ink frame, lit on top, shaded below, with a hard drop shadow; no rounded corners,
+ * blur or soft glow. The text is Pixelify Sans at 16px (24 and 32 for headings), digits in Silkscreen.
+ */
+body { font: 400 16px/1.35 var(--pixel); color: var(--ink); background: var(--lilac); -webkit-font-smoothing: none; }
+.app ::selection { background: var(--foothill); color: var(--ink); }
+.app input, .app select, .app textarea { font: inherit; accent-color: var(--red); }
+.app h2 { font: 700 24px/1.1 var(--pixel); color: var(--ink); letter-spacing: 0; }
+.app h3 { font-family: var(--pixel); font-size: 16px; font-weight: 700; }
+.app .muted, .app small { color: var(--muted); }
+.app .hint { color: var(--forest); }
+.app .notice, .app .needs { color: var(--red); }
+
+/* Buttons: a small parchment block; hover lights it, pressing sinks it a pixel; chosen fills with ink. */
+.app button {
+  font: 600 16px/1.2 var(--pixel); color: var(--ink); background: var(--parch); border: 0; border-radius: 0;
+  padding: 4px 10px; margin: var(--px); transition: none;
+  box-shadow: inset 0 var(--px) 0 0 var(--snow), inset 0 calc(-1 * var(--px)) 0 0 var(--parch-shade), var(--frame), 0 calc(2 * var(--px)) 0 0 var(--drop);
+}
+.app button:hover { background: var(--snow); }
+.app button:active { transform: translateY(var(--px)); box-shadow: inset 0 var(--px) 0 0 var(--parch-shade), var(--frame), 0 var(--px) 0 0 var(--drop); }
+.app button[aria-pressed='true'], .app button[aria-selected='true'], .app button[aria-pressed='true']:hover, .app button[aria-selected='true']:hover {
+  background: var(--ink); color: var(--parch); border: 0; transform: translateY(var(--px));
+  box-shadow: inset 0 var(--px) 0 0 var(--shadow), var(--frame), 0 var(--px) 0 0 var(--drop);
+}
+.app button:disabled, .app button:disabled:hover {
+  opacity: 1; cursor: default; transform: none; color: rgba(74, 18, 16, 0.5); background: var(--parch-shade);
+  box-shadow: 0 calc(-1 * var(--px)) 0 0 var(--drop), 0 var(--px) 0 0 var(--drop), calc(-1 * var(--px)) 0 0 0 var(--drop), var(--px) 0 0 0 var(--drop);
+}
+.app button:focus-visible, .app input:focus-visible, .app summary:focus-visible { outline: var(--px) solid var(--river); outline-offset: calc(2 * var(--px)); }
+.app button.small { font-size: 16px; padding: 0 6px; }
+
+/* Panels, the dock panel, pop-ups and modals: one parchment block each. */
+.app .panel, .app .modal, .app .menu-popup, .app .dock-panel, .app .goals-strip, .app .hints, .app .photo-panel {
+  border: 0; border-radius: 0; background: var(--parch); color: var(--ink); backdrop-filter: none; opacity: 1;
+  box-shadow: inset 0 0 0 var(--px) var(--snow), inset 0 calc(-2 * var(--px)) 0 0 var(--parch-shade), var(--frame), 0 calc(3 * var(--px)) 0 0 var(--drop);
+}
+.app .dock-panel { margin: var(--px); }
+.app .dock-panel > .panel, .app .dock-panel .festival, .app .dock-panel .build { box-shadow: none; border-radius: 0; background: transparent; }
+.app .panel > h2 { border-bottom: var(--px) dashed rgba(74, 18, 16, 0.35); }
+.app .modal-backdrop { background: rgba(74, 18, 16, 0.45); }
+/* The modal and the top bar carry the cross-stitch band in place of the old printed folk band. */
+.app .modal { padding-top: 34px; }
+.app .modal::before, .app .topbar::after, .app .dock::after {
+  height: 21px; opacity: 1; border-radius: 0; image-rendering: pixelated;
+  background: var(--parch) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 7' shape-rendering='crispEdges'%3E%3Cpath fill='%23d62a1e' d='M2 1h1v1H2zM1 2h3v1H1zM0 3h2v1H0zM3 3h2v1H3zM1 4h3v1H1zM2 5h1v1H2z'/%3E%3Cpath fill='%234a1210' d='M2 3h1v1H2z'/%3E%3Cpath fill='%233f7d44' d='M8 2h1v1H8zM7 3h3v1H7zM8 4h1v1H8z'/%3E%3C/svg%3E") 0 0 / 36px 21px;
+  background-repeat: space no-repeat;
+}
+.app .modal::before { border-bottom: var(--px) solid var(--ink); }
+.app .modal h2 { font-size: 32px; }
+.app .modal .story { font-style: normal; color: var(--ink-soft); }
+.app hr, .app .menu-popup hr { border: 0; border-top: var(--px) dashed rgba(74, 18, 16, 0.35); }
+
+/* The top bar: an ink beam with the stitch band under it; stocks are small parchment chips. */
+.app .topbar { background: var(--ink); color: var(--parch); box-shadow: 0 calc(2 * var(--px)) 0 0 var(--drop); padding: 6px 14px 30px; }
+.app .topbar::after { border-top: var(--px) solid var(--shadow); }
+.app .topbar .village-name b { font: 700 24px/1 var(--pixel); letter-spacing: 0; }
+.app .topbar .village-name small { color: var(--foothill); opacity: 1; font-size: 16px; }
+.app .topbar .date, .app .topbar .clock { font: 600 16px var(--pixel); color: var(--foothill); }
+.app .topbar .clock small { font-size: 16px; opacity: 1; color: var(--parch); }
+.app .topbar .resources { gap: 8px; font-size: 16px; }
+.app .topbar .resource { border-radius: 0; padding: 0 8px; background: var(--shadow); color: var(--parch); box-shadow: inset 0 var(--px) 0 0 rgba(246, 244, 240, 0.18); }
+.app .topbar .resource small { opacity: 1; color: var(--foothill); }
+.app .topbar .resource small.neg { color: var(--red-lit); }
+.app .topbar .resource small.pos { color: var(--forest-light); }
+.app .topbar .resource small.zero { color: rgba(240, 227, 184, 0.6); }
+.app .topbar .resource.losing { background: var(--red); box-shadow: inset 0 var(--px) 0 0 var(--red-lit); }
+.app .topbar .idle-count { border-radius: 0; padding: 0 8px; background: var(--foothill); color: var(--ink); box-shadow: inset 0 var(--px) 0 0 var(--snow); }
+.app .topbar button { padding: 2px 8px; }
+
+/* The dock: an ink tray of parchment keys, the stitch band along its foot. */
+.app .dock { border-radius: 0; background: var(--ink); padding: 8px 10px 30px; box-shadow: var(--frame), 0 calc(3 * var(--px)) 0 0 var(--drop); }
+.app .dock::after { border-top: var(--px) solid var(--shadow); }
+.app .dock-group.main button { font-size: 16px; }
+.app .dock-group:not(.main) button { font-size: 16px; opacity: 1; }
+.app .dock-group:not(.main)::before { width: var(--px); background: var(--shadow); }
+.app .dock kbd { font: 400 16px/1 var(--pixel); opacity: 0.6; right: 4px; top: 2px; }
+.app .dock .badge {
+  border: 0; border-radius: 0; padding: 0 5px; font: 400 16px/18px var(--pixel); background: var(--red); color: var(--snow);
+  box-shadow: inset 0 var(--px) 0 0 var(--red-lit), var(--frame);
+}
+.app .dock .badge.renown { background: var(--foothill); color: var(--ink); box-shadow: inset 0 var(--px) 0 0 var(--snow), var(--frame); }
+
+/* Notes over the village: the toast, the hints, the goals, the name badge and the minimap frame. */
+.app .toast { border: 0; border-radius: 0; background: var(--parch); color: var(--ink); box-shadow: inset 0 var(--px) 0 0 var(--snow), var(--frame), 0 calc(2 * var(--px)) 0 0 var(--drop); }
+.app .toast:not(.celebration) { color: var(--red); }
+.app .toast.celebration { background: var(--foothill); color: var(--ink); }
+.app .celebration.big { border: 0; font-size: 24px; box-shadow: inset 0 var(--px) 0 0 var(--snow), var(--frame), 0 calc(3 * var(--px)) 0 0 var(--drop); }
+.app .hints { font-size: 16px; }
+.app .hints li::before { border-radius: 0; background: var(--red); }
+.app .goals-strip { font-size: 16px; }
+.app .goals-strip h2 { font-size: 24px; }
+.app .goals-strip .goal { border: 0; border-radius: 0; margin: 0; box-shadow: none; background: transparent; transform: none; }
+.app .goals-strip button.goal:hover, .app .goals-strip button.goal:focus-visible { background: var(--snow); box-shadow: var(--frame); }
+.app .goals-strip .goal.ambition { box-shadow: inset 0 0 0 var(--px) var(--parch-shade); }
+.app .goals-strip .goal-count { font-size: 16px; opacity: 1; color: var(--ink-soft); }
+.app .goals-strip .goal-toggle, .app .goals-strip .goals-toggle { font-size: 16px; padding: 0 8px; }
+.app .goals-strip .goal-bar, .app .site-progress, .app .mixbar { height: 9px; border-radius: 0; background: var(--parch-shade); box-shadow: inset 0 0 0 var(--px) var(--ink); }
+.app .goals-strip .goal-bar > span, .app .site-progress-fill { border-radius: 0; background: var(--forest); box-shadow: inset 0 var(--px) 0 0 var(--forest-light); }
+.app .site-progress-fill { transition: none; }
+.app .name-badge { border: 0; border-radius: 0; background: var(--ink); color: var(--parch); font-size: 16px; box-shadow: var(--frame), 0 calc(2 * var(--px)) 0 0 var(--drop); }
+.app .minimap { border: var(--px) solid var(--ink); border-radius: 0; box-shadow: 0 0 0 var(--px) var(--parch), 0 0 0 calc(2 * var(--px)) var(--ink), 0 calc(4 * var(--px)) 0 0 var(--drop); }
+.app .day-banner { font-family: var(--pixel); color: var(--snow); letter-spacing: 0; text-shadow: 0 6px 0 var(--ink), 6px 0 0 var(--ink), -6px 0 0 var(--ink), 0 -6px 0 var(--ink), 0 12px 0 var(--drop); }
+.app .tier-up { background: var(--foothill); color: var(--ink); border-block: var(--px) solid var(--ink); box-shadow: inset 0 var(--px) 0 0 var(--snow), 0 calc(3 * var(--px)) 0 0 var(--drop); }
+.app .tier-up-title { font-size: 32px; }
+
+/* Lists and cards inside the panels. */
+.app .festival-verdict { font: 600 16px/1.35 var(--pixel); color: var(--ink); }
+.app .festival-calendar { border-top: var(--px) dashed rgba(74, 18, 16, 0.35); font-size: 16px; }
+.app .festival-calendar li { border: 0; border-radius: 0; }
+.app .festival-calendar li.next { background: var(--parch-shade); }
+.app .festival-score b, .app .log li.chronicle { font-family: var(--pixel); }
+.app .log ul, .app .mix, .app .perks, .app .needs, .app .cozy, .app .site-status, .app .kh-tree, .app .neighbour table, .app .location, .app .mood { font-size: 16px; }
+.app .log li.chronicle { border-left: var(--px) solid var(--red); }
+.app .perks li::before { content: '+ '; color: var(--red); }
+.app .candidate, .app .neighbour, .app .house-options { border: 0; border-radius: 0; margin: var(--px); box-shadow: var(--frame); background: var(--parch); }
+.app .candidate.picked { background: var(--snow); box-shadow: inset 0 0 0 var(--px) var(--red), var(--frame); }
+.app .neighbour h3 { font-size: 16px; }
+.app .neighbour button.buy, .app .coin-out { color: var(--red); }
+.app .neighbour button.sell, .app .coin-in { color: var(--forest); }
+.app .mood-content, .app .readiness li[data-met='true'], .app .kh-deed.done { color: var(--forest); }
+.app .mood-worried { color: #9a5a10; }
+.app .mood-leaving, .app .readiness li[data-met='false'] { color: var(--red); }
+
+/* The build menu: flat thumbnails on the map's lilac, tabs that fill with ink when chosen. */
+.app .build-head .hint { font-size: 16px; }
+.app .buildlist .thumb { border-radius: 0; background: var(--lilac); box-shadow: inset 0 calc(-1 * var(--px)) 0 0 rgba(74, 18, 16, 0.2); image-rendering: pixelated; }
+.app .buildlist .thumb.pixel { color: var(--ink); }
+.app .buildlist .name { font-size: 16px; font-weight: 600; }
+.app .buildlist small { font-size: 16px; color: var(--ink-soft); }
+.app .buildlist .no-room { color: var(--red); }
+
+/* Know-how: cards in frames; what can be learned now gets a hard red-and-gold frame in place of the glow. */
+.app .kh-band td { border-radius: 0; background: var(--parch-shade); font-style: normal; opacity: 1; }
+.app .kh-node { border: 0; border-radius: 0; margin: var(--px); background: var(--parch); box-shadow: var(--frame); }
+.app .kh-node.taken { background: #cfe3c0; }
+.app .kh-node.available { background: var(--foothill); box-shadow: inset 0 0 0 var(--px) var(--snow), var(--frame), 0 0 0 calc(2 * var(--px)) var(--red); transition: none; }
+.app .kh-node .thumb { image-rendering: pixelated; }
+
+/* The dev menu stays dark, but square. */
+.app .dev-menu { border-radius: 0; border: 0; box-shadow: var(--frame); font-size: 16px; }
+.app .dev-menu h4, .app .dev-menu .dev-hint { font-size: 16px; text-transform: none; letter-spacing: 0; }
+.app .dev-menu button { font-size: 16px; }
+/* On the dark bars a chosen key fills red, since ink would vanish into the bar. */
+.app .topbar button[aria-pressed='true'], .app .dock button[aria-pressed='true'], .app .topbar button[aria-pressed='true']:hover, .app .dock button[aria-pressed='true']:hover {
+  background: var(--red); color: var(--snow); box-shadow: inset 0 var(--px) 0 0 var(--shadow), var(--frame), 0 var(--px) 0 0 var(--drop);
+}
+.app select, .app input[type='text'], .app input[type='number'] {
+  font: 400 16px/1.2 var(--pixel); color: var(--ink); background: var(--snow); border: 0; border-radius: 0; padding: 2px 4px; margin: var(--px);
+  box-shadow: inset 0 var(--px) 0 0 var(--parch-shade), var(--frame);
+}
+.app .house-options { padding: 6px 10px; }
+.app .house-options legend { float: left; width: 100%; padding: 0; font-weight: 700; }
+.app .dot, .app .swatch { border-radius: 0; }
+/* The settings pop-up hangs from the top bar but is parchment, so its chosen switches fill with ink again. */
+.app .menu-popup button[aria-pressed='true'], .app .menu-popup button[aria-pressed='true']:hover {
+  background: var(--ink); color: var(--parch); box-shadow: inset 0 var(--px) 0 0 var(--shadow), var(--frame), 0 var(--px) 0 0 var(--drop);
+}
+.app .menu-popup { gap: 4px; padding: 12px; }
+.app .menu-popup h3 { font: 700 16px/1 var(--pixel); letter-spacing: 0; text-transform: none; color: var(--ink-soft); }
+.app .dev-menu button[aria-pressed='true'], .app .dev-menu button[aria-pressed='true']:hover {
+  background: var(--red); color: var(--snow); outline: 0; box-shadow: inset 0 var(--px) 0 0 var(--shadow), var(--frame), 0 var(--px) 0 0 var(--drop);
+}
+/* Buttons that fill their box leave room for the pixel frame's margin. */
+.app .neighbour td button, .app .buildlist li.card > button { width: calc(100% - 2 * var(--px)); }
