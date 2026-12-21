@@ -6,6 +6,7 @@ import { box, cyl, geo, mat, part } from './materials';
 import { hash2 } from './noise';
 import { outfitFor, type Outfit } from './outfits';
 import { mergeStatic } from './mergeStatic';
+import { ADULT_HEIGHT } from './scale';
 import { sexOf } from '../sim/names';
 
 const SKIN = ['#f1c9a5', '#e0b08a', '#c99470', '#a8795a'];
@@ -109,8 +110,10 @@ export interface Person extends THREE.Group {
   userData: { villagerId: number; familyId: number; legs: THREE.Object3D[]; arms: THREE.Object3D[]; job: Job; last: THREE.Vector2; heading: number; size: number };
 }
 
-/** A grown-up's figure scale: the model is 0.345 tall, so about 0.26 units, a 1.7 m person where a house wall (0.38) is 2.4 m. */
-const ADULT_SCALE = 0.75;
+/** How tall the figure is modelled, feet to crown (without the hat). */
+const MODEL_HEIGHT = 0.345;
+/** A grown-up's figure scale: 1.7 m tall in the world's scale (see scale.ts). */
+const ADULT_SCALE = ADULT_HEIGHT / MODEL_HEIGHT;
 
 /** How big a figure is drawn: babies small, growing to grown-up size when they come of age. */
 export function figureScale(age: number): number {

@@ -4,14 +4,13 @@ import { addBuilding } from '../sim/building';
 import { createInitialState } from '../sim/state';
 import { buildingModelUnmerged, HOUSE_SCALE, type BuildingLook } from './buildings';
 import { LONG_HOUSE } from './longHouse';
-import { figureScale } from './people';
+import { ADULT_HEIGHT } from './scale';
 import { turnSails } from './mill';
 
 HTMLCanvasElement.prototype.getContext = (() => null) as never;
 
 const look: BuildingLook = { season: 'summer', inhabited: true, festive: false, familyColor: '#3b6ea5' };
-/** A grown man is 0.345 tall at figure scale 1 (see people.ts). */
-const adult = 0.345 * figureScale(30);
+const adult = ADULT_HEIGHT;
 const KINDS = ['house', 'woodcutterHut', 'quarry', 'gatherersHut', 'spinningHouse', 'mill', 'bakery', 'cowshed', 'dairy', 'sheepfold', 'embroideryWorkshop', 'storehouse'] as const;
 
 function model(kind: (typeof KINDS)[number]): THREE.Group {

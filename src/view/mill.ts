@@ -3,8 +3,8 @@ import { cyl, geo, mat, part } from './materials';
 import { mergeStatic } from './mergeStatic';
 
 /**
- * The mill, drawn at the size of a real tower mill: a tower about 7 m high (1.1 units, where a grown-up is 0.26),
- * with a door a grown-up walks through, and four sails about 6 m long that turn.
+ * The mill, drawn at the size of a real tower mill: a tower about 6 m high (1.1 units, where a grown-up is 0.345),
+ * with a door a grown-up walks through, and four sails about 5 m long that turn.
  */
 
 const PLINTH = '#8d8478';
@@ -35,11 +35,11 @@ export function buildMill(g: THREE.Group, roof: THREE.Material): void {
   part(g, geo('millCap', () => new THREE.ConeGeometry(0.44, 0.5, 16)), roof, 0, topY + 0.27, 0);
   // The door, framed in stone, with a step. The front faces -z.
   const doorZ = -(towerRadius(0.3) * Math.cos(Math.PI / 16)) - 0.005;
-  part(g, new THREE.BoxGeometry(0.2, 0.34, 0.03), mat(PLINTH, { map: 'stone' }), 0, TOWER_Y + 0.17, doorZ + 0.01);
-  part(g, new THREE.BoxGeometry(0.15, 0.3, 0.03), mat(DARK_WOOD, { map: 'planks' }), 0, TOWER_Y + 0.15, doorZ - 0.005).name = 'door';
+  part(g, new THREE.BoxGeometry(0.22, 0.425, 0.03), mat(PLINTH, { map: 'stone' }), 0, TOWER_Y + 0.2125, doorZ + 0.01);
+  part(g, new THREE.BoxGeometry(0.17, 0.385, 0.03), mat(DARK_WOOD, { map: 'planks' }), 0, TOWER_Y + 0.1925, doorZ - 0.005).name = 'door';
   part(g, new THREE.BoxGeometry(0.26, 0.04, 0.1), mat(PLINTH, { map: 'stone' }), 0, 0.02, doorZ - 0.05);
   // Two small windows up the tower.
-  for (const y of [0.62, 0.95]) {
+  for (const y of [0.7, 0.98]) {
     const r = towerRadius(y) * Math.cos(Math.PI / 16);
     part(g, new THREE.BoxGeometry(0.07, 0.1, 0.02), mat('#2c3a4a', { rough: 0.25 }), 0, y, -r - 0.003);
   }
