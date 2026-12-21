@@ -363,8 +363,8 @@ describe('a moved villager sent to work', () => {
     // Past the summer arrival time, but short of the winter one, they are still on the way.
     const p = villagerPosition(s, v, 0.2 + summerDays * 1.5);
     expect(Math.hypot(p[0] - route[0], p[1] - route[1])).toBeGreaterThan(1e-6);
-    // ...and they arrive at the winter time.
-    const q = villagerPosition(s, v, 0.2 + (summerDays / balance.orders.winterSpeed) * 1.01);
+    // ...and they arrive at the winter time (a little later, as the walk goes round the hut).
+    const q = villagerPosition(s, v, 0.2 + (summerDays / balance.orders.winterSpeed) * 1.1);
     expect(q).toEqual(route);
   });
 
