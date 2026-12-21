@@ -277,6 +277,19 @@ describe('renaming the village', () => {
     expect(store.state.villageName).toBe(old);
   });
 
+  it('Escape then the blur that follows still keeps the old name', () => {
+    const store = renderWith(<TopBar />);
+    const old = store.state.villageName;
+    fireEvent.click(screen.getByRole('button', { name: /rename village/i }));
+    const input = screen.getByRole('textbox', { name: /village name/i });
+    fireEvent.change(input, { target: { value: 'Nope' } });
+    act(() => {
+      fireEvent.keyDown(input, { key: 'Escape' });
+      fireEvent.blur(input); // a real browser blurs the input as it is removed
+    });
+    expect(store.state.villageName).toBe(old);
+  });
+
   it('an empty name is not saved', () => {
     const store = renderWith(<TopBar />);
     const old = store.state.villageName;

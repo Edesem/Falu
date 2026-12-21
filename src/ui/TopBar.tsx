@@ -23,9 +23,10 @@ function VillageName() {
   const { state } = game;
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState('');
+  const cancelled = useRef(false);
   const save = () => {
     // An empty name is dropped quietly: the old name stays.
-    if (text.trim() && text.trim() !== state.villageName) game.dispatch({ type: 'renameVillage', name: text });
+    if (!cancelled.current && text.trim() && text.trim() !== state.villageName) game.dispatch({ type: 'renameVillage', name: text });
     setEditing(false);
   };
   if (editing) {
@@ -42,7 +43,10 @@ function VillageName() {
           onKeyDown={(e) => {
             e.stopPropagation();
             if (e.key === 'Enter') save();
-            if (e.key === 'Escape') setEditing(false);
+            if (e.key === 'Escape') {
+              cancelled.current = true;
+              setEditing(false);
+            }
           }}
         />
       </span>
@@ -55,6 +59,7 @@ function VillageName() {
       title={`${state.location}. Click to rename the village.`}
       onClick={() => {
         setText(state.villageName);
+        cancelled.current = false;
         setEditing(true);
       }}
     >
