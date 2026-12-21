@@ -1,5 +1,4 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
-import './pixelFonts.css';
 import { graphics } from '../view/graphics';
 import { useAudio } from './audio';
 import { GRASS_LABEL, RESOLUTION_LABEL } from './graphicsLabels';

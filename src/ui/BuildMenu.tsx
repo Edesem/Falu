@@ -8,15 +8,16 @@ import { cachedBuildingPreview, requestBuildingPreview } from '../view/buildingP
 import { BUILD_CATEGORIES, type BuildEntry } from './buildCategories';
 import { deedProgress, isUnlocked, nodeGranting, nodeState, UNLOCK_NAMES, type Unlockable } from '../sim/progression';
 import { BUILDING_LABELS, fmtCost } from './labels';
+import { Icon, type IconName } from './icons';
 import { useUi } from './uiState';
 import { useGame } from './useGame';
 
 const TOOL_INFO = {
-  plot: { label: 'House plot', icon: '🏡', title: 'Mark a plot for a house' },
-  path: { label: 'Path', icon: '🛤', title: 'Drag to draw a path' },
-  plant: { label: 'Plant trees', icon: '🌱', title: '' },
-  remove: { label: 'Remove', icon: '🧹', title: 'Remove a path, an empty plot or an unfinished site' },
-} as const;
+  plot: { label: 'House plot', icon: 'plot', title: 'Mark a plot for a house' },
+  path: { label: 'Path', icon: 'path', title: 'Drag to draw a path' },
+  plant: { label: 'Plant trees', icon: 'plant', title: '' },
+  remove: { label: 'Remove', icon: 'remove', title: 'Remove a path, an empty plot or an unfinished site' },
+} as const satisfies Record<string, { label: string; icon: IconName; title: string }>;
 
 export const KIND_ICONS: Record<string, string> = {
   house: '🏠', field: '🌾', woodcutterHut: '🪓', reedBed: '🌿', clayPit: '🧱',
@@ -45,6 +46,15 @@ export function Thumb({ id, icon, picture }: { id: string; icon: string; picture
   ) : (
     <span className="thumb icon" data-testid={`thumb-${id}`} aria-hidden="true">
       {icon}
+    </span>
+  );
+}
+
+/** A tool's tile: its pixel icon, big, in the tile's own colour. */
+function ToolThumb({ id, icon }: { id: string; icon: IconName }) {
+  return (
+    <span className="thumb icon pixel" data-testid={`thumb-${id}`} aria-hidden="true">
+      <Icon name={icon} size={36} />
     </span>
   );
 }
@@ -163,7 +173,7 @@ export function BuildMenu() {
       return (
         <li key={entry.type} data-testid={`build-${entry.type}`} className={locked ? 'card locked' : 'card'}>
           <button aria-pressed={active(entry.type)} disabled={locked} title={title} onClick={() => setTool(active(entry.type) ? null : { type: entry.type })}>
-            <Thumb id={entry.type} icon={info.icon} picture={null} />
+            <ToolThumb id={entry.type} icon={info.icon} />
             <span className="name">{info.label}</span>
           </button>
           {locked && <small className="unlock-hint">Paths: {progressText('street')}</small>}

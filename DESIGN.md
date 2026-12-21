@@ -1,6 +1,6 @@
 ---
 name: Falu
-description: A village in the Transylvanian hills, 1800. Menus drawn as pixel art in the location map's own palette.
+description: A village in the Transylvanian hills, 1800. Menus and HUD drawn as pixel art in the location map's own palette.
 colors:
   parchment: "#f0e3b8"
   parchment-shadow: "#e0cf9c"
@@ -110,7 +110,7 @@ The title screen and its menus are drawn with the same tools as the location map
 
 Everything sits on a grid of art pixels. One art pixel is 3 screen pixels. Frames, light edges, shadows and the "press" movement are all whole art pixels. Nothing is blurred, rounded or faded with a gradient. Where the sky needs to fade, it fades with a dither pattern, the way old pixel games did it.
 
-This style was chosen to replace soft cream-gradient menus with serif type. It covers the title screen, New village and Settings only. The in-game panels (the top bar, the dock, the build list, toasts and the inspector) still use the older painted-paper style with rounded corners and soft shadows. They will move to this system later. Until then, do not copy the in-game panels when you build a menu, and do not treat them as part of this system.
+This style was chosen to replace soft cream-gradient menus with serif type. It covers the title screen, New village and Settings, and the in-game HUD: the top bar and the dock (ink bars with the stitch band), the panels, pop-ups, modals, toasts, goals and the build list. The tokens live on `:root` in `src/ui/styles.css`. On the dark bars (top bar, dock, dev menu) a chosen key fills red instead of ink, so it stays visible. HUD icons are 9×9 pixel bitmaps in `src/ui/icons.tsx`, drawn only at whole multiples of 9. The building thumbnails and the know-how pictures are still emoji or rendered images.
 
 **Key Characteristics:**
 - Only colours from the map palette (`PALETTE` in `src/ui/mapPixels.ts`).
@@ -268,5 +268,6 @@ The title backdrop and the FALU title are drawn in code from `PALETTE`: a dither
 - **Don't** use type sizes other than 16, 24 and 32px.
 - **Don't** add colours that are not in `PALETTE`.
 - **Don't** add smooth easing animations; change state at once, or in hard steps.
-- **Don't** copy the in-game HUD panels (painted paper, rounded corners, soft shadows) into a menu. They are the old style, waiting to be moved to this system.
+- **Don't** bring back rounded corners, blur, gradients or soft glows in the HUD. Use the pixel frame, a hard drop shadow and flat fills.
+- **Don't** set HUD text below 16 px. The pixel font blurs at smaller sizes.
 - **Don't** add small uppercase "eyebrow" labels above headings.
