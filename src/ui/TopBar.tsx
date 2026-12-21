@@ -182,6 +182,9 @@ export function TopBar({ onNewGame }: { onNewGame?: () => void } = {}) {
             <button aria-label="Lighting effects" aria-pressed={fx.effects} title="Bloom, sun haze and colour grading. Turn off on slower machines." onClick={() => graphics.set({ ...fx, effects: !fx.effects })}>
               Lighting effects
             </button>
+            <button aria-label="Pixel look" aria-pressed={fx.pixelLook} title="Draws the village like the menus: big square pixels, the map's colours and dark outlines. Colours and outlines need lighting effects on." onClick={() => graphics.set({ ...fx, pixelLook: !fx.pixelLook })}>
+              Pixel look
+            </button>
             <button aria-label="Resolution" title="Auto lowers sharpness when the frame rate drops; Sharp renders at full screen resolution; Fast renders at standard resolution for slower machines." onClick={() => graphics.set({ ...fx, resolution: RESOLUTION_NEXT[fx.resolution] })}>
               Resolution: {RESOLUTION_LABEL[fx.resolution]}
             </button>
