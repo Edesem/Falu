@@ -7,6 +7,7 @@ import { idleVillagers } from '../sim/orders';
 import { dailyDelta } from '../sim/tick';
 import { graphics } from '../view/graphics';
 import { goodName, visibleProducts } from '../sim/workshops';
+import balance from '../sim/balance.json';
 import { Icon, type IconName } from './icons';
 import { useAudio } from './audio';
 import { GRASS_LABEL, GRASS_NEXT, RESOLUTION_LABEL, RESOLUTION_NEXT } from './graphicsLabels';
@@ -25,8 +26,8 @@ const PERIOD_ICON: Record<string, IconName> = { Morning: 'morning', Afternoon: '
 /** Food and wood are always on show: the village lives and heats on them. Others appear once the village has some or makes some. */
 const ALWAYS_SHOWN: readonly string[] = ['food', 'wood'];
 
-/** A stock that would last longer than this many days is not worth a warning. */
-const WARN_WITHIN_DAYS = 30;
+/** A stock that would last longer than a season is not worth a warning. */
+const WARN_WITHIN_DAYS = balance.daysPerSeason;
 
 /** One stock in the top bar. Its rate shows only when it would run out within a season, with how long it will last; the full rate is in the tooltip. */
 function Stock({ id, name, stock, delta }: { id: string; name: string; stock: number; delta: number }) {
@@ -73,6 +74,8 @@ export function TopBar({ onNewGame }: { onNewGame?: () => void } = {}) {
   const { selection, select, tool, photo } = useUi();
   const fx = useSyncExternalStore(graphics.subscribe, () => graphics.settings);
   const idle = idleVillagers(state);
+  // A resource that has appeared stays on the bar, even at 0, so the player sees what has run out.
+  const seen = useRef(new Set<string>());
   // Each press goes to the next idle villager after the one already selected.
   const selectNextIdle = () => {
     const at = selection?.type === 'villager' ? idle.findIndex((v) => v.id === selection.id) : -1;
@@ -127,7 +130,11 @@ export function TopBar({ onNewGame }: { onNewGame?: () => void } = {}) {
         ))}
       </span>
       <span className="resources">
-        {RESOURCES.filter((r) => ALWAYS_SHOWN.includes(r) || state.resources[r] > 0 || Math.round(delta[r] * 10) !== 0).map((r) => (
+        {RESOURCES.filter((r) => {
+          const show = ALWAYS_SHOWN.includes(r) || seen.current.has(r) || state.resources[r] > 0 || Math.round(delta[r] * 10) !== 0;
+          if (show) seen.current.add(r);
+          return show;
+        }).map((r) => (
           <Stock key={r} id={r} name={RESOURCE_LABELS[r]} stock={state.resources[r]} delta={delta[r]} />
         ))}
         {visibleProducts(state)

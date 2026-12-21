@@ -56,6 +56,18 @@ describe('TopBar', () => {
     expect(screen.getByTestId('res-wood').textContent).not.toMatch(/\/day/);
   });
 
+  it('keeps showing a resource that has run out, so the player sees it is gone', () => {
+    const store = new GameStore();
+    store.state.resources.clay = 30;
+    renderWith(<TopBar />, store);
+    expect(screen.getByTestId('res-clay')).toBeTruthy();
+    act(() => {
+      store.state.resources.clay = 0;
+      store.dispatch({ type: 'setFeast', amount: 0 });
+    });
+    expect(screen.getByTestId('res-clay').textContent).toMatch(/0/);
+  });
+
   it('leaves out a resource the village has none of and makes none of', () => {
     renderWith(<TopBar />);
     expect(screen.queryByTestId('res-cloth')).toBeNull();

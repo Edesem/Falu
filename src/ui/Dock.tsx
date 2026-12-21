@@ -90,9 +90,9 @@ export function Dock() {
                 <Icon name={p.icon} size={main ? 22 : 18} />
                 <span className="dock-label">{p.label}</span>
                 <kbd aria-hidden="true">{p.key}</kbd>
-                {p.id === 'festival' && nextFestival !== undefined && nextFestival <= 20 && (
+                {p.id === 'festival' && nextFestival !== undefined && nextFestival >= 0 && nextFestival <= 20 && (
                   <span className="badge" data-testid="badge-festival">
-                    {nextFestival}d
+                    {nextFestival === 0 ? 'today' : `${nextFestival}d`}
                   </span>
                 )}
                 {p.id === 'knowhow' && (

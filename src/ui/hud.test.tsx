@@ -233,6 +233,21 @@ describe('Renown on the Know-how button', () => {
 });
 
 describe('Dock badges', () => {
+  it('shows the countdown only within 20 days, and says today on the day', () => {
+    const store = new GameStore();
+    store.state.festival.next = { id: 'harvest', day: store.state.day + 21 };
+    renderWith(<Dock />, store);
+    expect(screen.queryByTestId('badge-festival')).toBeNull();
+    cleanup();
+    store.state.festival.next = { id: 'harvest', day: store.state.day + 20 };
+    renderWith(<Dock />, store);
+    expect(screen.getByTestId('badge-festival').textContent).toBe('20d');
+    cleanup();
+    store.state.festival.next = { id: 'harvest', day: store.state.day };
+    renderWith(<Dock />, store);
+    expect(screen.getByTestId('badge-festival').textContent).toBe('today');
+  });
+
   it('counts down to the next festival on the Festival button', () => {
     const store = new GameStore();
     store.state.festival.next = { id: 'harvest', day: store.state.day + 5 };
