@@ -2,12 +2,13 @@
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import balance from '../sim/balance.json';
 import { addBuilding } from '../sim/building';
 import { WASH_COLOURS } from '../sim/houseUpgrades';
 import type { HouseOptions } from '../sim/map';
 import { createInitialState } from '../sim/state';
 import { buildingKey, buildingModel, buildingModelUnmerged, type BuildingLook } from './buildings';
-import { LONG_HOUSE, loadLongHouse, longHouseModel, parseLongHouse, setLongHouseModel, startLongHouse, thatchShade, usesLongHouse, type LongHouseModel } from './longHouse';
+import { LARGE_HOUSE_EXTRA, LONG_HOUSE, loadLongHouse, longHouseSpot, longHouseModel, parseLongHouse, setLongHouseModel, startLongHouse, thatchShade, usesLongHouse, type LongHouseModel } from './longHouse';
 
 HTMLCanvasElement.prototype.getContext = (() => null) as never;
 
@@ -165,6 +166,51 @@ describe('a house built from the model', () => {
       return holder.scale.x;
     };
     expect(width('large')).toBeGreaterThan(width('small'));
+  });
+
+  it('runs a large house back through its plot, the model and the plain house alike', async () => {
+    // Plot-local z: the plot's front is at -0.5 and it is `plotDepth` deep.
+    const back = balance.map.plotDepth - 0.5;
+    const extent = (options: Partial<HouseOptions>) => {
+      const { s, b } = houseWith(options);
+      b.rot = 0;
+      const g = buildingModel(s, b, look);
+      g.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(g, true);
+      return { min: box.min.z - g.position.z, max: box.max.z - g.position.z };
+    };
+    setLongHouseModel(await modelFromDisk());
+    const modelled = [extent({ ...THATCHED_PORCH, size: 'small' }), extent({ ...THATCHED_PORCH, size: 'large' })];
+    setLongHouseModel(undefined);
+    const plain = [extent({ ...THATCHED_PORCH, roof: 'shingle', size: 'small' }), extent({ ...THATCHED_PORCH, roof: 'shingle', size: 'large' })];
+    for (const [small, large] of [modelled, plain]) {
+      expect(large.max).toBeGreaterThan(back - 0.45);
+      expect(large.max).toBeLessThan(back); // still inside the plot (the well and washing line stand in the strip behind)
+      expect(large.min).toBeGreaterThan(small.min - 0.1); // it still stands at the street, and grows backwards
+    }
+  });
+
+  it('moves the markers behind the cut back with a large house and leaves the front ones', () => {
+    const front = new THREE.Vector3(0, 0.2, -0.43);
+    const back = new THREE.Vector3(0, 0.25, 0.43);
+    expect(longHouseSpot(back, true).z - longHouseSpot(back, false).z).toBeCloseTo(LARGE_HOUSE_EXTRA);
+    expect(longHouseSpot(front, true).z).toBeCloseTo(longHouseSpot(front, false).z);
+  });
+
+  it('keeps the yard well clear of a large house', () => {
+    const wellZ = (size: 'small' | 'large') => {
+      const { s, b } = houseWith({ ...THATCHED_PORCH, roof: 'shingle', size });
+      b.id = 0;
+      for (let id = 0; id < 40; id++) {
+        b.id = id;
+        const g = buildingModelUnmerged(s, b, look);
+        const well = g.getObjectByName('yardWell');
+        if (well) return well.position.z;
+      }
+      return undefined;
+    };
+    const z = wellZ('large');
+    if (z !== undefined) expect(z).toBeGreaterThan(1.9);
   });
 
   it('leaves the key of a house that does not use the model alone, so it is not redrawn when the model arrives', async () => {
