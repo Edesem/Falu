@@ -5,8 +5,9 @@ import { attendsFono, fonoOpen, isYoung } from './fonoAttendance';
 import { carolSingers, festivalById, festivalIdToday } from './festival';
 import { JOB_SPECS } from './jobs';
 import { bankPoint, distanceToWater, riverBankPoint } from './world';
-import { gatherSpot, homePoint, standingSpot, yardOf, yardPoint, villageCentre, walkerSpot, walkUnitsPerDay, WORK_DAY } from './orders';
+import { gatherSpot, homePoint, standingSpot, spotBeside, yardOf, yardPoint, villageCentre, walkerSpot, walkUnitsPerDay, WORK_DAY } from './orders';
 import { buildSpot, slotPoint } from './slots';
+import { builderSite } from './houseUpgrades';
 import { pathLength, pointAlong, routeBetween } from './pathfinding';
 import type { GameState, Villager } from './state';
 
@@ -99,9 +100,9 @@ export { slotPoint };
 
 export { yardPoint, yardOf };
 
-/** Whether this villager stands where a building they finished went up, all day and all night, instead of going home: idle, or a builder with no site open. */
+/** Whether this villager stands where a building they finished went up, all day and all night, instead of going home: idle, or a builder with no site or upgrade open. */
 export function staysPut(s: GameState, v: Villager): boolean {
-  return !!v.stay && !v.task && (v.job === 'idle' || (v.job === 'builder' && !s.buildings.some((b) => !b.done)));
+  return !!v.stay && !v.task && (v.job === 'idle' || (v.job === 'builder' && !builderSite(s)));
 }
 
 export function workplaceOf(s: GameState, v: Villager): Point {
@@ -112,8 +113,9 @@ export function workplaceOf(s: GameState, v: Villager): Point {
   const i = coworkers.indexOf(v);
   if (v.job === 'fisher') return pondEdge(s, i);
   if (v.job === 'builder') {
-    const site = s.buildings.find((b) => !b.done);
-    if (site) return slotPoint(site, i);
+    const site = builderSite(s);
+    // A house being upgraded is finished, its footprint is walls: the crew works in the yard around it.
+    if (site) return site.done ? spotBeside(s, site, v) : slotPoint(site, i);
     return homeOf(s, v);
   }
   const kind = WORK_BUILDING[v.job];
