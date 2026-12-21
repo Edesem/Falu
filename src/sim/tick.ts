@@ -1,4 +1,5 @@
 import { revealWalkedDay } from './sight';
+import { wanderFlock } from './flock';
 import { recoverWear, wearWalkedDay } from './wear';
 import balance from './balance.json';
 import { calendarOf, YEAR_DAYS } from './calendar';
@@ -103,6 +104,7 @@ export function advanceDay(state: GameState, sightFrom = 0): void {
   for (const id of Object.keys(state.products)) state.products[id] = Math.min(cap, state.products[id]);
   for (const r of RESOURCES) if (r !== 'coins') state.resources[r] = Math.min(cap, state.resources[r]);
   updateHardship(state);
+  wanderFlock(state); // the flock grazes on to a new spot overnight
   assignHouses(state);
   updateDecor(state); // after the houses are given out, so a new family's house is bare at once
   // A finished house does not wait for the next season to be offered: a family asks the next day (not in winter).

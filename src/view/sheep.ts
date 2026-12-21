@@ -4,9 +4,36 @@ import { geo, mat } from './materials';
 import { hash2 } from './noise';
 import { freeze } from './staticMatrix';
 
-/** Changes whenever the sheep should be redrawn: it only ever changes by being dragged. */
+/**
+ * How big a sheep is drawn. The model below was made about 0.5 tall and 0.9 long; a villager is 0.26 (1.7 m), so a sheep
+ * about 0.7 m at the shoulder and 1 m long is about 0.13 high.
+ */
+export const SHEEP_SCALE = 0.28;
+
+/** The share of the day a sheep takes to walk to where the night's wander left it. */
+const GLIDE_UNTIL = 0.5;
+
+/** Changes whenever the sheep should be rebuilt. Walking does not: the view moves the same model with `sheepPose`. */
 export function sheepKey(n: GameNode): string {
-  return `${n.id}|${n.x.toFixed(3)}|${n.y.toFixed(3)}`;
+  return `${n.id}`;
+}
+
+export interface SheepPose {
+  x: number;
+  y: number;
+  /** Rotation about the vertical axis. */
+  turn: number;
+  /** Whether it is on the move at this time of day. */
+  walking: boolean;
+}
+
+/** Where a sheep stands and which way it faces at a fraction of the day: it eases from yesterday's spot to today's. */
+export function sheepPose(n: GameNode, frac: number): SheepPose {
+  const turn = n.heading !== undefined ? -n.heading : hash2(n.x, n.y, 7) * Math.PI * 2;
+  if (n.fromX === undefined || n.fromY === undefined || (n.fromX === n.x && n.fromY === n.y)) return { x: n.x, y: n.y, turn, walking: false };
+  const t = Math.min(1, Math.max(0, frac / GLIDE_UNTIL));
+  const e = t * t * (3 - 2 * t);
+  return { x: n.fromX + (n.x - n.fromX) * e, y: n.fromY + (n.y - n.fromY) * e, turn, walking: t < 1 };
 }
 
 /** A placeholder sheep: a woolly body, a dark head and four stubby legs, turned a fixed way by its position. */
@@ -25,7 +52,13 @@ export function sheepModel(n: GameNode): THREE.Group {
     g.add(leg);
   }
   for (const m of g.children) (m as THREE.Mesh).castShadow = (m as THREE.Mesh).receiveShadow = true;
-  g.rotation.y = hash2(n.x, n.y, 7) * Math.PI * 2;
-  g.position.set(n.x, 0, n.y);
+  // A small sheep is hard to hit: an unseen box around it gives clicks and drags more to land on.
+  const hit = new THREE.Mesh(geo('sheep-hit', () => new THREE.BoxGeometry(0.8, 0.5, 0.5)), new THREE.MeshBasicMaterial({ visible: false }));
+  hit.position.y = 0.25;
+  g.add(hit);
+  g.scale.setScalar(SHEEP_SCALE);
+  const pose = sheepPose(n, 0);
+  g.rotation.y = pose.turn;
+  g.position.set(pose.x, 0, pose.y);
   return freeze(g);
 }

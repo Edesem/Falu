@@ -65,7 +65,8 @@ import { buildGroundMesh, footingHeight, groundPointAt, seat, updateGroundHeight
 import { terrainHeight } from '../sim/terrain';
 import { pick, type Picked } from './picking';
 import { badgeText } from './nameBadge';
-import { sheepKey, sheepModel } from './sheep';
+import { sheepKey, sheepModel, sheepPose } from './sheep';
+import type { GameNode } from '../sim/nodes';
 import { SheepDrag } from './sheepDrag';
 import { bushKey, bushLaden, bushModel, setBushLibrary } from './bushes';
 import { plantedKey, plantedModel, setPlantedTreeLibrary } from './plantedTrees';
@@ -466,11 +467,13 @@ export function VillageView() {
     bushes.name = 'bushes';
     scene.add(bushes);
     const bushMeshes = new Map<number, { key: string; obj: THREE.Object3D }>();
-    // Sheep stand still unless the player drags one; the group is also hit-tested for picking.
+    // Sheep wander as a flock (the sim moves them overnight, the frame loop glides them); the group is also hit-tested for picking.
     const flock = freeze(new THREE.Group());
     flock.name = 'sheep';
     scene.add(flock);
     const sheepMeshes = new Map<number, { key: string; obj: THREE.Object3D }>();
+    /** The sim's sheep as of the last rebuild, so the frame loop need not search every node for them. */
+    const sheepNodes = new Map<number, GameNode>();
 
     function disposeInstances(o: THREE.Object3D) {
       o.traverse((c) => {
@@ -657,9 +660,11 @@ export function VillageView() {
         }
 
       const sheepLeft = new Set<number>();
+      sheepNodes.clear();
       for (const n of s.nodes) {
         if (n.kind !== 'sheep') continue;
         sheepLeft.add(n.id);
+        sheepNodes.set(n.id, n);
         const key = sheepKey(n);
         const old = sheepMeshes.get(n.id);
         if (old?.key === key) continue;
@@ -1214,6 +1219,22 @@ export function VillageView() {
           });
         }
       });
+
+      // The flock glides to where the night's wander left it, with a small hop to each step.
+      for (const [id, entry] of sheepMeshes) {
+        const n = sheepNodes.get(id);
+        if (!n) continue;
+        const pose = sheepPose(n, frac);
+        const hop = pose.walking && speedFactor ? Math.abs(Math.sin(t * 7 + n.id)) * 0.012 : 0;
+        const { obj } = entry;
+        if (obj.position.x === pose.x && obj.position.z === pose.y && obj.rotation.y === pose.turn && !hop && !obj.userData.hopped) continue;
+        obj.position.x = pose.x;
+        obj.position.z = pose.y;
+        obj.rotation.y = pose.turn;
+        obj.userData.hopped = hop > 0;
+        seat(s.map, obj, hop);
+        obj.visible = seen(pose.x, pose.y);
+      }
 
       for (const v of s.villagers) {
         const g = villagerMeshes.get(v.id);
