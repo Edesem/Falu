@@ -1,0 +1,272 @@
+---
+name: Falu
+description: A village in the Transylvanian hills, 1800. Menus drawn as pixel art in the location map's own palette.
+colors:
+  parchment: "#f0e3b8"
+  parchment-shadow: "#e0cf9c"
+  ink: "#4a1210"
+  red: "#d62a1e"
+  red-highlight: "#ff8a6a"
+  mountain-shadow: "#6e1d16"
+  snow: "#f6f4f0"
+  snow-shade: "#b8bfe6"
+  river: "#4f78c8"
+  forest: "#3f7d44"
+  forest-light: "#64a35c"
+  forest-shade: "#2c5a34"
+  foothill: "#efc073"
+  upland: "#ebcf7e"
+  meadow: "#c2c680"
+  plain: "#afc68f"
+  plain-tick: "#93b483"
+  lowland: "#8db38b"
+  lowland-tick: "#7ba57c"
+  mountain: "#f3a66c"
+  peak-light: "#e2784a"
+typography:
+  display:
+    fontFamily: "'Falu Pixel Digits', 'Pixelify Sans', system-ui, sans-serif"
+    fontSize: "32px"
+    fontWeight: 700
+    lineHeight: 1
+    letterSpacing: "0"
+  headline:
+    fontFamily: "'Falu Pixel Digits', 'Pixelify Sans', system-ui, sans-serif"
+    fontSize: "24px"
+    fontWeight: 700
+    lineHeight: 1.1
+  title:
+    fontFamily: "'Falu Pixel Digits', 'Pixelify Sans', system-ui, sans-serif"
+    fontSize: "24px"
+    fontWeight: 600
+    lineHeight: 1.2
+  body:
+    fontFamily: "'Falu Pixel Digits', 'Pixelify Sans', system-ui, sans-serif"
+    fontSize: "16px"
+    fontWeight: 400
+    lineHeight: 1.35
+  label:
+    fontFamily: "'Falu Pixel Digits', 'Pixelify Sans', system-ui, sans-serif"
+    fontSize: "16px"
+    fontWeight: 600
+    lineHeight: 1.2
+rounded:
+  none: "0"
+spacing:
+  px: "3px"
+  xs: "6px"
+  sm: "8px"
+  md: "12px"
+  lg: "16px"
+  panel: "22px"
+components:
+  button:
+    backgroundColor: "{colors.parchment}"
+    textColor: "{colors.ink}"
+    typography: "{typography.label}"
+    rounded: "{rounded.none}"
+    padding: "10px 16px"
+  button-hover:
+    backgroundColor: "{colors.snow}"
+  button-chosen:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.parchment}"
+  button-disabled:
+    backgroundColor: "{colors.parchment-shadow}"
+  button-primary:
+    backgroundColor: "{colors.red}"
+    textColor: "{colors.snow}"
+    typography: "{typography.headline}"
+    rounded: "{rounded.none}"
+    padding: "14px 16px"
+  panel:
+    backgroundColor: "{colors.parchment}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.none}"
+    padding: "0 22px 22px"
+  map-label:
+    backgroundColor: "{colors.parchment}"
+    textColor: "{colors.ink}"
+    typography: "{typography.label}"
+    padding: "4px 7px"
+  text-field:
+    backgroundColor: "{colors.snow}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.none}"
+    padding: "8px 10px"
+  switch-on:
+    backgroundColor: "{colors.forest}"
+    width: "48px"
+    height: "24px"
+---
+
+# Design System: Falu
+
+## Overview
+
+**Creative North Star: "The Hand-Drawn Map, Made of Pixels"**
+
+The title screen and its menus are drawn with the same tools as the location map on the New village screen. The map is pixel art in a small, warm palette: parchment, dark red-brown ink, red circles, sage and yellow hills, lilac mountains, a blue river. The menus use only that palette and only that technique. A button is a little block of parchment drawn in pixels, not a soft web button. Text is pixel lettering, not a serif book face.
+
+Everything sits on a grid of art pixels. One art pixel is 3 screen pixels. Frames, light edges, shadows and the "press" movement are all whole art pixels. Nothing is blurred, rounded or faded with a gradient. Where the sky needs to fade, it fades with a dither pattern, the way old pixel games did it.
+
+This style was chosen to replace soft cream-gradient menus with serif type. It covers the title screen, New village and Settings only. The in-game panels (the top bar, the dock, the build list, toasts and the inspector) still use the older painted-paper style with rounded corners and soft shadows. They will move to this system later. Until then, do not copy the in-game panels when you build a menu, and do not treat them as part of this system.
+
+**Key Characteristics:**
+- Only colours from the map palette (`PALETTE` in `src/ui/mapPixels.ts`).
+- One art pixel is 3px; every edge, shadow and movement is a whole art pixel.
+- Every frame is a 1-pixel ink outline with notched (cut) corners.
+- Lit top edge, shaded bottom edge, hard pixel drop shadow below.
+- Pressed and chosen controls sink by one art pixel; chosen ones fill with ink.
+- Pixel lettering at three sizes only: 16, 24 and 32px.
+- All art is drawn in code. There are no image files in the menus.
+
+## Colors
+
+A small, warm map palette: parchment and dark red-brown ink for nearly everything, red for the one main action, and the landscape colours kept for the drawn scenery.
+
+`PALETTE` in `src/ui/mapPixels.ts` is the source of truth. The menu stylesheet copies the colours it needs into custom properties on `.main-menu` (`--parch`, `--parch-shade`, `--ink`, `--red`, `--red-lit`, `--shadow`, `--snow`, `--lilac`, `--river`, `--forest`, `--forest-light`, `--foothill`).
+
+### Primary
+- **Map Red** (#d62a1e): the main action (Found the village), the chosen place on the map, the red circles, the stitch band, the text caret. Also the fill of the FALU title letters.
+- **Red Highlight** (#ff8a6a): the lit top edge of red things, and the blink of the chosen map circle.
+- **Mountain Shadow** (#6e1d16): the shaded bottom edge of red things, and the pixel shadow under red-button text.
+
+### Secondary
+- **River Blue** (#4f78c8): the keyboard focus ring, and the river in the drawings. Used for nothing else in the menus.
+- **Forest Green** (#3f7d44) and **Forest Light** (#64a35c): an "on" state (the checked Cozy mode box, a switch that is on), with Forest Light as its lit top edge. Also woods in the drawings.
+
+### Neutral
+- **Parchment** (#f0e3b8): panels, buttons, labels. The ground colour of the whole menu.
+- **Parchment Shadow** (#e0cf9c): the shaded bottom edge of parchment, flat trays (Advanced, Cozy mode), disabled buttons.
+- **Ink** (#4a1210): all text, every frame outline, and the fill of a chosen option. The drop shadow is this ink at 38% opacity (`--drop`), and soft hint text is this ink at 78% (`--ink-soft`).
+- **Snow** (#f6f4f0): the lit top edge of parchment, the hover fill of a button, text-field and checkbox slots, text on red.
+- **Lilac** (#b8bfe6, `snowShade` in the palette): the high mountains and the sky. The menu's backdrop colour behind the landscape.
+- **Landscape colours** (lowland #8db38b, plain #afc68f, meadow #c2c680, upland #ebcf7e, foothill #efc073, mountain #f3a66c, peak light #e2784a, and their tick shades): used only inside the drawn map and title landscape. Foothill is also the text-selection colour.
+
+### Named Rules
+**The One Palette Rule.** Every colour in the menus comes from `PALETTE`, or is Ink at a set opacity. If a colour is not in `PALETTE`, it does not belong in a menu.
+
+**The One Red Rule.** Only one red button per screen: the main action. Everything else is parchment.
+
+## Typography
+
+**Letters:** Pixelify Sans (400, 600, 700), bundled with `@fontsource`, so it works offline.
+**Digits and brackets:** Silkscreen, loaded as the face "Falu Pixel Digits" for `0-9` and `( )` only (`unicode-range: U+0028-0029, U+0030-0039`, `size-adjust: 94%`). Pixelify Sans draws a 5 that reads as an S, and brackets that look like braces; Silkscreen draws them plainly.
+
+Both are set in one stack, `'Falu Pixel Digits', 'Pixelify Sans', system-ui, sans-serif`, held in `--pixel`. Font smoothing is turned off so the letters stay crisp.
+
+The big FALU title is not a font. It is drawn cell by cell in `src/ui/PixelTitle.tsx` from 6 x 8 glyphs, in red with a lit top, shaded bottom and ink outline, like the circles on the map. A screen-reader-only "Falu" sits inside the `h1` next to it.
+
+### Hierarchy
+- **Display** (700, 32px, line-height 1): screen names (New village, Settings).
+- **Headline** (700, 24px, 1.1): the red main button, Settings section heads.
+- **Title** (600, 24px, 1.2): main-menu buttons, row titles (Cozy mode, switch rows), text in text fields (400).
+- **Body** (400, 16px, 1.35): hints, captions, choice options, the tagline.
+- **Label** (600, 16px): field labels, button text, map place names.
+
+**The Three Sizes Rule.** Type comes in 16, 24 or 32px and nothing else. These are whole steps of the pixel fonts, so they stay sharp.
+
+## Layout
+
+The menu fills the screen (`position: fixed; inset: 0`). Behind it, the title landscape (`src/ui/titleScene.ts`, 480 x 270 logical pixels, 16:9) is stretched to cover with `image-rendering: pixelated`, anchored at 50% 70% (78% 70% on narrow screens).
+
+Content is one centred card:
+- Main menu: up to 372px wide.
+- Settings: up to 500px wide.
+- New village: up to 1080px wide, in two columns. The map takes the left column; name, options and the action stack on the right (right column at least 420px, column gap 30px, row gap 20px).
+
+Below 860px, New village becomes one column (basics, map, options, actions), and the action area sticks to the bottom of the panel. Below 640px, the main card moves up (12vh from the top) and the title and map labels get smaller.
+
+Spacing steps observed in the build: 3px (one art pixel), 6, 8, 12, 14, 16 and 22px. The panel has 22px side and bottom padding (16px on narrow screens). Stacked controls are 14 to 16px apart. Choice buttons are 6px apart vertically and 8px horizontally. Every framed element has a 3px margin so its outline is never clipped.
+
+## Elevation & Depth
+
+Depth is drawn, not lit. There are no blurred shadows in the menu world. Every shadow is a hard, offset block, a whole number of art pixels, in Ink at 38%.
+
+### Shadow Vocabulary
+- **Frame** (`--frame`): `0 -3px 0 0 ink, 0 3px 0 0 ink, -3px 0 0 0 ink, 3px 0 0 0 ink`. Four offset shadows draw a 1-pixel outline with the corners cut out (a notched corner). Used on every panel, button, label, field, tray and the map.
+- **Lit edge**: `inset 0 3px 0 0 snow` on parchment (`red-highlight` on red, `forest-light` on green).
+- **Shaded edge**: `inset 0 -3px 0 0 parchment-shadow` on parchment (`mountain-shadow` on red). The panel uses a 6px shaded edge.
+- **Drop**: `0 6px 0 0 drop` under buttons and labels, `0 9px 0 0 drop` under the panel. A pressed or chosen control drops to `0 3px`.
+- **Title drop**: `drop-shadow(0 6px 0 drop)` under the FALU title (4px on the small title).
+
+### Named Rules
+**The Sink-a-Pixel Rule.** A pressed or chosen control moves down 3px (`translateY(var(--px))`), loses its lit top edge (it becomes the shaded edge) and its drop shadow shrinks to one pixel. A switch row is the exception: it is a toggle, so it stays up, and its switch shows the state.
+
+**The Hard Edge Rule.** No blur, no gradient, no soft shadow. If a shadow has a blur radius, it is not from this world.
+
+## Shapes
+
+All corners are square (`border-radius: 0`) and then notched by the frame: the four offset shadows leave the corner pixel empty, which gives a cut, drawn corner instead of a round one. Icons (back arrow, open/closed arrow, the tick, the die, the pennant) are tiny SVG pixel drawings with `shape-rendering: crispEdges`, scaled by whole steps.
+
+The **cross-stitch band** across the top of the panel repeats a small pattern of a red cross with an ink centre and a green sprig, 12 x 7 art pixels per repeat, with an ink line under it. Transylvanian needlework is a grid of stitches, so it is pixel art already.
+
+Dividers inside a panel are 3px dashed lines in Ink at 35%.
+
+## Components
+
+### Buttons
+*A parchment block that lights up on hover and sinks a pixel when pressed.*
+- Parchment fill, Ink text (600, 16px), padding 10px 16px. Main-menu buttons are 24px, padding 12px 16px.
+- Lit top edge (snow), shaded bottom edge, frame, 6px drop.
+- Hover: fill turns Snow. No transition; state changes are instant, like a sprite.
+- Pressed: sinks one pixel (The Sink-a-Pixel Rule).
+- Focus: 3px River Blue outline, 6px away from the frame.
+- Disabled: Parchment Shadow fill, Ink at 50% text, a frame in the drop colour, no drop shadow, does not move.
+
+### Primary Button
+*The one big action, in Map Red.*
+- Red fill, Snow text (700, 24px) with a 2px Mountain Shadow text shadow, padding 14px 16px.
+- Red Highlight lit top edge, Mountain Shadow bottom edge, frame, 6px drop. Sinks when pressed.
+
+### Choice Group (radio)
+*A row of small buttons; the chosen one is pushed in and filled with ink.*
+- 16px, weight 400, padding 6px 5px, buttons grow to fill the row.
+- Chosen (`aria-checked="true"`): Ink fill, Parchment text (600), sunk one pixel. The map's Random button uses the same chosen look.
+
+### Text Field
+*A sunken white slot in an ink frame, with a red caret.*
+- Snow fill, Ink text (400, 24px), padding 8px 10px, a shaded top edge (it is sunk, so the shade is on top), frame, no drop. Placeholder is Ink at 55%.
+
+### Checkbox and Switch
+*Pixel controls that show "on" in Forest Green, never by colour alone.*
+- Checkbox: a 21px Snow slot; checked turns Forest Green with a Snow pixel tick.
+- Switch: a 48 x 24px track with an 18px Snow knob. On: Forest Green track, knob moves 24px in three steps (`steps(3)`, 0.12s). Reduced motion: no movement animation.
+
+### Panel
+*A parchment sheet with a stitched band on top.*
+- Parchment, 22px padding at the sides and bottom, a Snow inner line, a 6px shaded bottom edge, frame, 9px drop. The cross-stitch band runs edge to edge across the top.
+
+### Trays (Advanced, Cozy mode)
+*A flat Parchment Shadow box in a frame, with no lit edge and no drop.* Advanced opens with a pixel arrow that turns 90 degrees.
+
+### Map Label
+*A place name written on the map: parchment in an ink frame.*
+- Parchment, Ink text (600, 16px), padding 4px 7px, frame, 6px drop. The tagline under the title uses the same look (padding 4px 12px).
+- Hover or focus on a place: Ink fill, Parchment text. Chosen place: Red fill, Snow text, and its circle blinks between Red and Red Highlight in hard steps (no blink with reduced motion).
+
+### Signature: the pixel landscape and FALU title
+The title backdrop and the FALU title are drawn in code from `PALETTE`: a dithered lilac sky, snowy peaks with orange crags, hatched hills, woods, a river and a small village. The scene is the same for the same seed.
+
+## Do's and Don'ts
+
+### Do:
+- **Do** take every colour from `PALETTE` in `src/ui/mapPixels.ts` (or Ink at a set opacity).
+- **Do** size every edge, shadow, gap that touches a frame, and movement in whole art pixels (`var(--px)`, 3px).
+- **Do** draw every frame with `--frame` (four offset shadows, notched corners), a lit top edge and a hard drop shadow.
+- **Do** sink a pressed or chosen control by one art pixel, and fill a chosen option with Ink.
+- **Do** use the River Blue outline (3px, offset 6px) for keyboard focus.
+- **Do** set type at 16, 24 or 32px in the `--pixel` stack, with font smoothing off.
+- **Do** draw new icons and art as crisp pixel SVG or canvas in code, scaled by whole steps.
+- **Do** keep one red button per screen.
+- **Do** honour reduced motion: blinking and sliding stop.
+
+### Don't:
+- **Don't** use rounded corners, gradients, blurred shadows or `backdrop-filter` in a menu.
+- **Don't** use a serif face, system font or any font outside the `--pixel` stack in a menu.
+- **Don't** use type sizes other than 16, 24 and 32px.
+- **Don't** add colours that are not in `PALETTE`.
+- **Don't** add smooth easing animations; change state at once, or in hard steps.
+- **Don't** copy the in-game HUD panels (painted paper, rounded corners, soft shadows) into a menu. They are the old style, waiting to be moved to this system.
+- **Don't** add small uppercase "eyebrow" labels above headings.
