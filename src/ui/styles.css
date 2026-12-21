@@ -744,6 +744,3 @@ body { font: 400 16px/1.35 var(--pixel); color: var(--ink); background: var(--li
 }
 /* Buttons that fill their box leave room for the pixel frame's margin. */
 .app .neighbour td button, .app .buildlist li.card > button { width: calc(100% - 2 * var(--px)); }
-/* Always-on villager names (H): smaller than the hover tag, and sit just over the head. */
-.name-badge.villager-label { font-size: 11px; padding: 1px 6px; transform: translate(-50%, -100%); opacity: 0.92; z-index: 4; }
-.app .name-badge.villager-label { font-size: 13px; }
