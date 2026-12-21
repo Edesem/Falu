@@ -179,9 +179,13 @@ const MAIN = /* glsl */ `
   if (variant.y > 0.01) grass = mix(grass, faluAlbedo(faluGrassLush, gp + 91.0, meadowT, faluLoadedB.y), variant.y);
   // Flowers come in drifts: a slow noise says where the meadow is in bloom, and how strongly the season allows.
   float bloom = smoothstep(0.42, 0.62, faluNoise(gp * 0.11 + 17.0) * 0.7 + faluNoise(gp * 0.37) * 0.3) * faluFlowerAmount * faluLoaded.w;
-  vec3 blooms = faluAlbedo(faluFlowers, gp * 0.8, meadowT, faluLoaded.w);
-  if (faluNoise(gp * 0.05 + 3.0) > 0.5) blooms = faluAlbedo(faluFlowers2, gp * 0.7 + 17.0, meadowT, faluLoadedB.z);
-  grass = mix(grass, blooms, bloom);
+  if (bloom > 0.01) {
+    // Two wildflower meadows in broad patches, blended at their borders.
+    float second = smoothstep(0.4, 0.6, faluNoise(gp * 0.05 + 3.0));
+    vec3 blooms = faluAlbedo(faluFlowers, gp * 0.8, meadowT, faluLoaded.w);
+    if (second > 0.01) blooms = mix(blooms, faluAlbedo(faluFlowers2, gp * 0.7 + 17.0, meadowT, faluLoadedB.z), second);
+    grass = mix(grass, blooms, bloom);
+  }
   // Under dense, tall grass the earth is in shadow: a little darkening, in broad lush patches (the blades' own lushness is a different noise, so this is a stand-in), so gaps between blades read as depth.
   grass *= 1.0 - faluMeadowAo * (0.55 + 0.45 * faluNoise(gp * 0.3)) * (1.0 - 0.6 * tintT);
   vec3 wood = faluAlbedo(faluForest, gp, faluForestColor, faluLoaded.z);

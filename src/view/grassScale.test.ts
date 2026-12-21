@@ -12,10 +12,10 @@ describe('grass and ground scale', () => {
     }
   });
 
-  it('seed heads and flowers on their stalks still stay below a grown-up\'s waist', () => {
+  it('seed heads and flowers on their stalks stay below a grown-up\'s head', () => {
     const g = balance.grass;
     const top = Math.max(...Object.values(g.seasons).map((s) => s.tall[1])) * Math.max(g.seedHead.height[1], g.flower.height[1]);
-    expect(top).toBeLessThan(ADULT * 1.2);
+    expect(top).toBeLessThan(ADULT * 0.95);
   });
 
   it('one repeat of the ground texture covers a few metres, not a whole field', () => {
@@ -24,7 +24,7 @@ describe('grass and ground scale', () => {
 });
 
 describe('grass is easy to see', () => {
-  it('summer grass is tall enough to read from the usual camera, but still under a grown-up\'s knee', () => {
+  it('summer grass is tall enough to read from the usual camera, but still under a grown-up\'s thigh', () => {
     const s = balance.grass.seasons.summer;
     expect(s.pasture[1]).toBeGreaterThanOrEqual(0.09);
     expect(s.tall[1]).toBeGreaterThanOrEqual(0.14);

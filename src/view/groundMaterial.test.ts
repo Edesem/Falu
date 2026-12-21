@@ -185,6 +185,14 @@ describe('ground material', () => {
   });
 });
 
+describe('flower textures', () => {
+  it('blend smoothly between the two wildflower meadows and are not sampled where nothing blooms', () => {
+    const { fragmentShader } = compile(make().material);
+    expect(fragmentShader).toContain('if (bloom > 0.01)');
+    expect(fragmentShader).not.toMatch(/faluNoise\(gp \* 0\.05 \+ 3\.0\) > 0\.5/);
+  });
+});
+
 describe('ground texture repeat', () => {
   it('breaks up the tiling with a slow brightness and hue drift that does not repeat', async () => {
     const { GROUND_GLSL } = await import('./groundMaterial');
