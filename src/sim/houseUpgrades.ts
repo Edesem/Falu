@@ -113,6 +113,11 @@ function finishUpgrade(state: GameState, b: Building, u: PendingUpgrade): void {
   addLog(state, `${fam ? `The ${fam.surname} house` : 'A house'} has a new ${specOf(u.id)!.label.toLowerCase()}.`);
 }
 
+/** Where the builders with the job work now: the oldest open site, else a house being upgraded (the order `applyBuilderWork` gives points in). */
+export function builderSite(state: Pick<GameState, 'buildings'>): Building | undefined {
+  return state.buildings.find((b) => !b.done) ?? state.buildings.find((b) => b.done && b.upgrade);
+}
+
 /** Whether any upgrade is waiting for builders. */
 export function hasPendingUpgrade(state: Pick<GameState, 'buildings'>): boolean {
   return state.buildings.some((b) => b.done && b.upgrade);

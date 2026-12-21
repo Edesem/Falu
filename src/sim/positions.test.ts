@@ -181,6 +181,34 @@ describe('standing places in a turned building', () => {
     }
   });
 
+  it('builders with the job go to a house being upgraded, each in their own spot', () => {
+    const s = createFullVillage();
+    const house = s.buildings.find((b) => b.kind === 'house' && b.done)!;
+    house.upgrade = { id: 'porch', progress: 0, required: 10 };
+    const crew = s.villagers.filter((v) => v.age >= 16).slice(0, 4);
+    crew.forEach((v) => {
+      v.job = 'builder';
+      v.stay = { x: 1, y: 1 };
+    });
+    const spots = crew.map((v) => workplaceOf(s, v));
+    for (const [x, y] of spots) {
+      expect(Math.hypot(x - house.x, y - house.y)).toBeLessThan(5); // at the house, not at their old spot
+      expect(pointInObb([x, y], buildingObb(house))).toBe(false); // in the yard, not inside the walls
+      expect(walkable(s, x, y)).toBe(true);
+    }
+    expect(new Set(spots.map((p) => p.join(','))).size).toBe(crew.length);
+  });
+
+  it('an open site comes before a house upgrade, as the builders work it first', () => {
+    const s = createFullVillage();
+    const house = s.buildings.find((b) => b.kind === 'house' && b.done)!;
+    house.upgrade = { id: 'porch', progress: 0, required: 10 };
+    const site = addBuilding(s, 'field', { x: 20.3, y: 21.1, rot: 0 });
+    const v = s.villagers.find((x) => x.age >= 16)!;
+    v.job = 'builder';
+    expect(pointInObb(workplaceOf(s, v), buildingObb(site))).toBe(true);
+  });
+
   it('a villager ordered to build stands inside the rotated site', () => {
     const s = createFullVillage();
     const site = addBuilding(s, 'field', { x: 20.3, y: 21.1, rot: 0.6 });

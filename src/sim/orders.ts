@@ -697,7 +697,7 @@ function build(s: GameState, v: Villager, t: Extract<Task, { type: 'build' }>, d
 }
 
 /** A free spot just outside a finished building (its own footprint is walls now), the same one for the same villager. */
-function spotBeside(s: GameState, b: Building, v: Villager): [number, number] {
+export function spotBeside(s: GameState, b: Building, v: Villager): [number, number] {
   const base = Math.hypot(b.w, b.h) / 2 + 0.8;
   for (let ring = 0; ring < 6; ring++) {
     for (let k = 0; k < 8; k++) {
