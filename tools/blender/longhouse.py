@@ -40,7 +40,7 @@ Z_FRONT = -(L / 2 + OF)
 Z_BACK = L / 2 + OB
 PORCH_D = 0.11  # how far the porch sticks out of the wall
 BEAM_H = 0.247
-POST_X = [-0.2 + i * (HW + 0.08 + 0.2) / 3 for i in range(4)]  # posts along the front porch
+POST_X = [-0.22 + i * (HW + 0.08 + 0.22) / 3 for i in range(4)]  # posts along the front porch
 POST_Z = [-(L / 2 + PORCH_D) + i * (L / 2 + PORCH_D + 0.07) / 3 for i in range(4)]  # posts along the right side porch
 BOARD_BOTTOM = BEAM_H + 0.012
 
@@ -282,8 +282,12 @@ def barge_boards(parts, z0, z1):
 
 # ---- Walls, doors, windows, porch -----------------------------------------------------------
 
+OPENINGS = []  # (face, position along the wall, half width) of every door and window, for check_openings
+
+
 def window(parts, face, a, h, w=0.07, ht=0.085, shutters=True):
     b = 0.008
+    OPENINGS.append((face, a, w / 2 + (0.033 if shutters else 0.0)))
     for dh in (ht / 2 - b / 2, -(ht / 2 - b / 2)):
         fbox(parts, 'darkwood', face, a, h + dh, 0.006, w, b, 0.012)
     for da in (w / 2 - b / 2, -(w / 2 - b / 2)):
@@ -294,11 +298,12 @@ def window(parts, face, a, h, w=0.07, ht=0.085, shutters=True):
     fbox(parts, 'plaster', face, a, h - ht / 2 - 0.004, 0.012, w + 0.016, 0.008, 0.024)
     if shutters:
         for s in (1, -1):
-            fbox(parts, 'shutters', face, a + s * (w / 2 + 0.019), h, 0.005, 0.032, ht, 0.01)
+            fbox(parts, 'shutters', face, a + s * (w / 2 + 0.019), h, 0.005, 0.028, ht, 0.01)
 
 
 def door(parts, face, a, w=0.085, ht=0.2, step=False):
     y0 = PLINTH_H
+    OPENINGS.append((face, a, w / 2 + 0.016))
     fbox(parts, 'wood', face, a, y0 + ht / 2, 0.006, w, ht, 0.012)
     for k in range(-2, 3):
         fbox(parts, 'darkwood', face, a + k * w / 5.2, y0 + ht / 2, 0.0135, 0.004, ht - 0.01, 0.004)
@@ -319,6 +324,19 @@ def post(parts, x, z):
     parts.box('darkwood', x, 0.222, z, 0.034, 0.024, 0.034)
 
 
+def check_openings():
+    """Fail the build if a porch post stands in front of a door or window."""
+    post_half = 0.017
+    blocked = []
+    for face, a, half in OPENINGS:
+        if face == 'front':
+            blocked += [(face, a, x) for x in POST_X if abs(x - a) < half + post_half]
+        elif face == 'right':
+            blocked += [(face, a, z) for z in POST_Z if abs(z - a) < half + post_half]
+    if blocked:
+        raise SystemExit(f'porch posts block openings (face, opening, post): {blocked}')
+
+
 def build_house(parts):
     # Foundation, walls.
     parts.box('plinth', 0, PLINTH_H / 2, 0, 2 * HW + 0.016, PLINTH_H, L + 0.016)
@@ -335,21 +353,25 @@ def build_house(parts):
     parts.box('darkwood', (bx0 + bx1) / 2, BEAM_H, POST_Z[0], bx1 - bx0, 0.024, 0.026)
     z_a, z_b = POST_Z[0], POST_Z[-1] + 0.015
     parts.box('darkwood', POST_X[-1], BEAM_H, (z_a + z_b) / 2, 0.026, 0.024, z_b - z_a)
-    for x in [-0.2 + i * (HW + 0.08 + 0.2) / 6 for i in range(7)]:
+    for x in [POST_X[0] + i * (POST_X[-1] - POST_X[0]) / 6 for i in range(7)]:
         parts.box('darkwood', x, BEAM_H - 0.012, -(L / 2 + PORCH_D / 2), 0.014, 0.02, PORCH_D)
     for z in [POST_Z[0] + i * (POST_Z[-1] - POST_Z[0]) / 6 for i in range(1, 6)]:
         parts.box('darkwood', HW + PORCH_D / 2, BEAM_H - 0.012, z, PORCH_D, 0.02, 0.014)
 
     # Openings. The porch side has the doors, as in the reference.
-    for a in (-0.11, 0.11):
-        window(parts, 'front', a, 0.2)
-    window(parts, 'right', -0.3, 0.2)
-    door(parts, 'right', -0.1, step=True)
-    window(parts, 'right', 0.17, 0.2)
-    door(parts, 'right', 0.31)
+    # Under the porch every opening sits midway between two posts, so no post hides one.
+    mid = lambda ps, i: (ps[i] + ps[i + 1]) / 2
+    for i in (0, 1):
+        window(parts, 'front', mid(POST_X, i), 0.2)
+    door(parts, 'right', mid(POST_Z, 1), step=True)
+    window(parts, 'right', mid(POST_Z, 2), 0.2)
+    window(parts, 'right', 0.2, 0.2)
+    door(parts, 'right', 0.32)
     for z in (-0.22, 0.0, 0.22):
         window(parts, 'left', z, 0.2)
     window(parts, 'back', 0.0, 0.25, shutters=False)
+
+    check_openings()
 
     # Timber gables with carved boards; a small pole at the street gable's top.
     gable_panel(parts, Z_FRONT + 0.001, 0.012, BOARD_BOTTOM, +1)
@@ -412,4 +434,5 @@ def main():
     print(f'longhouse: {triangles} triangles, {len(parts.bms)} materials -> {out}')
 
 
-main()
+if __name__ == '__main__':
+    main()

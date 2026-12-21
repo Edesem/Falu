@@ -8,7 +8,7 @@ A traditional whitewashed long house with a steep thatched roof, a boarded gable
 
 ```bash
 python3.13 -m venv /tmp/bpy-venv
-/tmp/bpy-venv/bin/pip install bpy numpy      # Blender as a Python package, about 430 MB
+/tmp/bpy-venv/bin/pip install bpy==5.3.1 numpy      # Blender as a Python package (the version the model was built with), about 430 MB
 /tmp/bpy-venv/bin/python -I tools/blender/longhouse.py -- public/models/longhouse.glb
 ```
 
@@ -18,4 +18,8 @@ python3.13 -m venv /tmp/bpy-venv
 - An empty called `smoke` marks where chimney smoke rises.
 - `src/view/longhouseModel.test.ts` checks the file fits a house plot, stays cheap and keeps these names.
 
+The script checks that no porch post stands in front of a door or window, and stops with a message if one does.
+
 The model is not yet used by the game's houses (`src/view/buildings.ts` still builds them in code). Using it needs a decision on how house size, porch, wash colour and upgrades map onto a fixed model.
+
+When it is wired in, mind the plot: the model runs from z=-0.53 to +0.44, while `house()` shifts the body by -0.06 and puts the street fence at z=-0.49. Centre the model or shorten its front overhang then, and tighten the footprint check in the test to the real clearance.

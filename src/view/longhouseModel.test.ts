@@ -26,7 +26,7 @@ function meshes(root: Object3D): Mesh[] {
 }
 
 describe('long house model', () => {
-  it('stands on the ground with its door side and gable in the house footprint', async () => {
+  it('stands on the ground, is longer than it is wide and stays inside a house plot', async () => {
     const root = await load();
     const box = new Box3().setFromObject(root);
     const size = box.getSize(new Vector3());
@@ -54,6 +54,13 @@ describe('long house model', () => {
     const root = await load();
     const names = new Set(meshes(root).flatMap((m) => [m.material].flat().map((mat) => mat.name)));
     for (const n of ['plaster', 'plinth', 'thatch', 'darkwood', 'glass']) expect(names).toContain(n);
+  });
+
+  it('carries the thatch colours in its vertices, so the roof is not plain white', async () => {
+    const root = await load();
+    const thatch = meshes(root).find((m) => [m.material].flat().some((mat) => mat.name === 'thatch'));
+    expect(thatch).toBeDefined();
+    expect(thatch!.geometry.getAttribute('color')).toBeDefined();
   });
 
   it('marks where the chimney smoke rises', async () => {
