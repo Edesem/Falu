@@ -171,7 +171,7 @@ export function generateNodes(
   const wildSpots = scatter(map, (x, y) => free(x, y) && !nearHome(x + 0.5, y + 0.5, -CELL_SLACK), randCount(N.bush.wildCount), rng, bushScore, (x, y) => !nearHome(x, y) && bushCandidate(x, y));
   for (const [x, y] of wildSpots) add('bush', x, y, N.bush.amount);
   addOutcrops(map, seed, nodes, obstacles);
-  addSheep(map, seed, nodes, obstacles);
+  addSheep(map, seed, nodes, obstacles, home);
   return nodes;
 }
 
@@ -194,10 +194,10 @@ export function addOutcrops(map: GameMap, seed: number, nodes: GameNode[], obsta
 }
 
 /**
- * Scatters the flock over open meadow, from the seed alone; ids continue after the existing ones. Sheep stand still
+ * Places one flock on open meadow, from the seed alone, a walk from the village; ids continue after the existing ones. Sheep wander together (`flock.ts`)
  * (placeholder livestock) and each holds `nodes.sheep.amount` food, a whole number from its range.
  */
-export function addSheep(map: GameMap, seed: number, nodes: GameNode[], obstacles: readonly Obb[] = []): void {
+export function addSheep(map: GameMap, seed: number, nodes: GameNode[], obstacles: readonly Obb[] = [], village?: [number, number]): void {
   const rng = createRng(seed ^ 0x5ee9);
   const [lo, hi] = N.sheep.amount;
   const count = N.sheep.count[0] + Math.floor(rng() * (N.sheep.count[1] - N.sheep.count[0] + 1));
@@ -205,13 +205,19 @@ export function addSheep(map: GameMap, seed: number, nodes: GameNode[], obstacle
   const room = balance.placement.nodeRadius.sheep;
   // One flock: the first sheep picks the meadow, the rest settle within `flockRadius` of it. A cramped meadow tries another.
   let best: GameNode[] = [];
-  for (let attempt = 0; attempt < 8 && best.length < count; attempt++) {
+  for (let attempt = 0; attempt < 16 && best.length < count; attempt++) {
     const flock: GameNode[] = [];
     let home: [number, number] | undefined;
-    for (let tries = 0; flock.length < count && tries < 300; tries++) {
+    for (let tries = 0; flock.length < count && tries < 200; tries++) {
       let x = rng() * map.width;
       let y = rng() * map.height;
-      if (home) {
+      if (!home && village) {
+        // The flock first settles a walk from the village, so some sheep are in reach early on.
+        const a = rng() * Math.PI * 2;
+        const d = N.sheep.homeReach[0] + rng() * (N.sheep.homeReach[1] - N.sheep.homeReach[0]);
+        x = village[0] + Math.cos(a) * d;
+        y = village[1] + Math.sin(a) * d;
+      } else if (home) {
         const a = rng() * Math.PI * 2;
         const d = Math.sqrt(rng()) * N.sheep.flockRadius;
         x = home[0] + Math.cos(a) * d;

@@ -4,7 +4,7 @@ import { gatherable, takeFromNode } from './nodes';
 import { createFullVillage, type GameState } from './state';
 import { isOpenGround } from './world';
 import { isExplored } from './fog';
-import { homePoint } from './orders';
+import { homePoint, villageCentre } from './orders';
 import balance from './balance.json';
 
 const sheepOf = (s: GameState) => s.nodes.filter((n) => n.kind === 'sheep');
@@ -29,6 +29,19 @@ describe('sheep placement', () => {
     }
     expect(new Set(flock.map((n) => n.amount)).size).toBeGreaterThan(1);
   });
+});
+
+describe('where the flock starts', () => {
+  it('grazes within sight of the village, not at the far end of the map', () => {
+    for (let seed = 1; seed <= 4; seed++) {
+      const s = createFullVillage(seed, 'T', WITH_LAKE);
+      const f = sheepOf(s);
+      const [vx, vy] = villageCentre(s);
+      const cx = f.reduce((a, n) => a + n.x, 0) / f.length;
+      const cy = f.reduce((a, n) => a + n.y, 0) / f.length;
+      expect(Math.hypot(cx - vx, cy - vy)).toBeLessThan(balance.nodes.sheep.homeReach[1] + balance.nodes.sheep.flockRadius + 4);
+    }
+  }, 60000);
 });
 
 describe('flock size over many seeds', () => {

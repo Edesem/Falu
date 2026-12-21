@@ -813,6 +813,10 @@
       "clearance": 0.1,
       "spacing": 0.2,
       "flockRadius": 1.8,
+      "homeReach": [
+        5,
+        14
+      ],
       "wanderPerDay": 0.9,
       "turnDays": 6
     },
