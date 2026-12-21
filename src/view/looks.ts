@@ -113,6 +113,17 @@ export const FOLIAGE: Record<Season, { conifer: string; broad: string[] | null }
   winter: { conifer: '#b9c9c8', broad: null },
 };
 
+/**
+ * Berry bush leaves by season. Deeper and more saturated than the oaks' on purpose: the meadow is light yellow-green,
+ * and a bush in the oaks' mid-green melted into it. Autumn bushes turn a strong red and orange against the pale grass.
+ */
+export const BUSH_FOLIAGE: Record<Season, string[] | null> = {
+  spring: ['#2f6a36', '#2a6030', '#35703a'],
+  summer: ['#1f4f2e', '#245a32', '#1b4629'],
+  autumn: ['#b8321f', '#c4551a', '#9a2a1c'],
+  winter: null,
+};
+
 /** How each culture paints what its families add to their houses (see `decor.ts`): shutters, window flowers, the carved gate, the washing and the fruit tree's blossom. */
 export interface DecorLook {
   shutters: string;

@@ -1,5 +1,7 @@
 import balance from '../sim/balance.json';
-import { berryCount, bushKey, bushLaden, bushLeafLook, bushModel, bushVariant, setBushLibrary } from './bushes';
+import * as THREE from 'three';
+import { BUSH_HEIGHT, BUSH_SPREAD, berryCount, bushKey, bushLaden, bushLeafLook, bushModel, bushVariant, setBushLibrary } from './bushes';
+import { LOOKS } from './looks';
 
 const FULL = balance.nodes.bush.amount;
 
@@ -70,5 +72,26 @@ describe('bush variants and seasons', () => {
 describe('bushVariant with large game seeds', () => {
   it('hashes in exact 32-bit arithmetic, so a seed past 2^32 keeps its low bits', () => {
     for (let id = 0; id < 50; id++) expect(bushVariant(4_000_000_000 + 2 ** 32, id)).toBe(bushVariant(4_000_000_000, id));
+  });
+});
+
+describe('bush visibility', () => {
+  const lum = (hex: string) => {
+    const c = new THREE.Color(hex);
+    return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+  };
+
+  it('has leaves a lot darker than the meadow, so a bush stands out against the grass', () => {
+    for (const season of ['spring', 'summer'] as const) {
+      for (let id = 0; id < 20; id++) {
+        const leaf = bushLeafLook(season, id).color;
+        expect(lum(LOOKS[season].meadow) - lum(leaf)).toBeGreaterThan(0.22);
+      }
+    }
+  });
+
+  it('is taller and wider than before', () => {
+    expect(BUSH_HEIGHT).toBeGreaterThanOrEqual(0.25);
+    expect(BUSH_SPREAD).toBeGreaterThan(1.2);
   });
 });

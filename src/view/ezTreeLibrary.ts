@@ -192,7 +192,7 @@ export function buildBushLibrary(ez: EzModule, gameSeed: number): BushLibrary {
     }
     for (const k of [0, 1, 2]) if (o.branch.children[k] !== undefined) o.branch.children[k] = Math.max(1, Math.round(o.branch.children[k] * (k === 0 ? 0.8 : 0.45)));
     o.leaves.count = Math.max(BUSH_MIN_LEAVES, o.leaves.count);
-    o.leaves.size *= 1.7;
+    o.leaves.size *= 2.1;
     tree.options.copy({ ...(o as object), seed: seeds[i] } as never);
     tree.generate();
     const source = tree.leavesMesh.material as THREE.MeshPhongMaterial;
