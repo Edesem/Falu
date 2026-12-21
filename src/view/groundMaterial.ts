@@ -40,7 +40,8 @@ function isLoaded(t: THREE.Texture): number {
 }
 
 /** World units one repeat of a texture covers. */
-const TILE = 4;
+export const GROUND_TILE = 1.2;
+const TILE = GROUND_TILE;
 
 /** How much of a texture's own detail shows over its tint, by season: snow smooths the ground. */
 const DETAIL: Record<Season, number> = { spring: 0.9, summer: 0.9, autumn: 0.95, winter: 0.35 };

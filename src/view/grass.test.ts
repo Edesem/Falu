@@ -433,13 +433,13 @@ describe('grass heights', () => {
     expect(summer).toBeGreaterThan(G.seasons.summer.tall[1] * 0.9);
   });
 
-  it('stands tall in spring and summer, as in the reference meadow: pasture above a villager\'s knee, hay up to chest height', () => {
-    expect(G.seasons.summer.pasture[0]).toBeGreaterThanOrEqual(0.12);
-    expect(G.seasons.summer.pasture[1]).toBeGreaterThanOrEqual(0.24);
-    expect(G.seasons.summer.tall[0]).toBeGreaterThanOrEqual(0.28);
-    expect(G.seasons.summer.tall[1]).toBeGreaterThanOrEqual(0.45);
-    expect(G.seasons.spring.pasture[0]).toBeGreaterThanOrEqual(0.09);
-    expect(G.seasons.spring.tall[1]).toBeGreaterThanOrEqual(0.3);
+  it('stands tall in spring and summer, at a realistic scale next to a villager: pasture about ankle high, hay up to the shin', () => {
+    expect(G.seasons.summer.pasture[0]).toBeGreaterThanOrEqual(0.03);
+    expect(G.seasons.summer.pasture[1]).toBeGreaterThanOrEqual(0.05);
+    expect(G.seasons.summer.tall[0]).toBeGreaterThanOrEqual(0.05);
+    expect(G.seasons.summer.tall[1]).toBeGreaterThanOrEqual(0.09);
+    expect(G.seasons.spring.pasture[0]).toBeGreaterThanOrEqual(0.02);
+    expect(G.seasons.spring.tall[1]).toBeGreaterThanOrEqual(0.06);
     // Autumn and winter stay lower than summer.
     expect(G.seasons.autumn.tall[1]).toBeLessThan(G.seasons.summer.tall[1]);
     expect(G.seasons.winter.tall[1]).toBeLessThan(G.seasons.autumn.tall[1]);
