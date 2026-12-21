@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import balance from '../sim/balance.json';
 import { addBuilding } from '../sim/building';
 import { WASH_COLOURS } from '../sim/houseUpgrades';
 import type { HouseOptions } from '../sim/map';
@@ -165,6 +166,28 @@ describe('a house built from the model', () => {
       return holder.scale.x;
     };
     expect(width('large')).toBeGreaterThan(width('small'));
+  });
+
+  it('runs a large house back through its plot, the model and the plain house alike', async () => {
+    // Plot-local z: the plot's front is at -0.5 and it is `plotDepth` deep.
+    const back = balance.map.plotDepth - 0.5;
+    const extent = (options: Partial<HouseOptions>) => {
+      const { s, b } = houseWith(options);
+      b.rot = 0;
+      const g = buildingModel(s, b, look);
+      g.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(g, true);
+      return { min: box.min.z - g.position.z, max: box.max.z - g.position.z };
+    };
+    setLongHouseModel(await modelFromDisk());
+    const modelled = [extent({ ...THATCHED_PORCH, size: 'small' }), extent({ ...THATCHED_PORCH, size: 'large' })];
+    setLongHouseModel(undefined);
+    const plain = [extent({ ...THATCHED_PORCH, roof: 'shingle', size: 'small' }), extent({ ...THATCHED_PORCH, roof: 'shingle', size: 'large' })];
+    for (const [small, large] of [modelled, plain]) {
+      expect(large.max).toBeGreaterThan(back - 0.55);
+      expect(large.max).toBeLessThan(back);
+      expect(large.min).toBeGreaterThan(small.min - 0.1); // it still stands at the street, and grows backwards
+    }
   });
 
   it('leaves the key of a house that does not use the model alone, so it is not redrawn when the model arrives', async () => {

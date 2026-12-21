@@ -32,14 +32,40 @@ export function thatchShade(roofTint: number): number {
   return Math.min(1, roofTint / 1.1);
 }
 
-/** A large house is the same model, stretched a little. */
+/**
+ * A large house is the same model, a little wider and run back along its plot: everything behind `STRETCH_FROM` moves
+ * back by `LARGE_HOUSE_EXTRA`, so the walls and the roof grow longer while the porch, the door and the street gable
+ * keep their shape. (Worked out with `HOUSE_SCALE`: it leaves the house about 0.3 short of the plot's back fence.)
+ */
+export const LARGE_HOUSE_EXTRA = 0.91;
+const STRETCH_FROM = 0.31;
+
 export function longHouseScale(large: boolean): THREE.Vector3 {
-  return large ? new THREE.Vector3(1.1, 1, 1.08) : new THREE.Vector3(1, 1, 1);
+  return large ? new THREE.Vector3(1.1, 1, 1) : new THREE.Vector3(1, 1, 1);
 }
 
 /** A point of the model (a window, the smoke spot) where it ends up inside the house group. */
 export function longHouseSpot(p: THREE.Vector3, large: boolean): THREE.Vector3 {
-  return p.clone().multiply(longHouseScale(large)).add(new THREE.Vector3(0, 0, LONG_HOUSE.shiftZ));
+  const q = p.clone().multiply(longHouseScale(large));
+  if (large && q.z > STRETCH_FROM) q.z += LARGE_HOUSE_EXTRA;
+  return q.add(new THREE.Vector3(0, 0, LONG_HOUSE.shiftZ));
+}
+
+const stretchedGeometry = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
+
+/** The part's geometry with its back end pulled out (one copy per part, shared by every large house). */
+function stretched(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  let out = stretchedGeometry.get(g);
+  if (!out) {
+    out = markShared(g.clone());
+    const at = out.getAttribute('position') as THREE.BufferAttribute;
+    for (let i = 0; i < at.count; i++) if (at.getZ(i) > STRETCH_FROM) at.setZ(i, at.getZ(i) + LARGE_HOUSE_EXTRA);
+    at.needsUpdate = true;
+    out.computeBoundingBox();
+    out.computeBoundingSphere();
+    stretchedGeometry.set(g, out);
+  }
+  return out;
 }
 
 /** Reads the loaded file: its meshes by material name, the smoke spot and the window markers. */
@@ -113,6 +139,6 @@ export function addLongHouse(parent: THREE.Object3D, m: LongHouseModel, style: R
   holder.scale.copy(longHouseScale(large));
   holder.position.z = LONG_HOUSE.shiftZ;
   parent.add(holder);
-  for (const p of m.parts) part(holder, p.geometry, style[p.name] ?? style.darkwood);
+  for (const p of m.parts) part(holder, large ? stretched(p.geometry) : p.geometry, style[p.name] ?? style.darkwood);
   return holder;
 }

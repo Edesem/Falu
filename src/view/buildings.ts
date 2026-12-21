@@ -10,7 +10,7 @@ import { DECOR_LOOKS } from './looks';
 import { field } from './crops';
 import { box, cyl, geo, markShared, mat, part } from './materials';
 import { houseVariety } from './houseVariety';
-import { LONG_HOUSE, addLongHouse, longHouseModel, longHouseScale, longHouseSpot, thatchShade, usesLongHouse } from './longHouse';
+import { LARGE_HOUSE_EXTRA, LONG_HOUSE, addLongHouse, longHouseModel, longHouseScale, longHouseSpot, thatchShade, usesLongHouse } from './longHouse';
 import { WASH_COLOURS } from '../sim/houseUpgrades';
 import { hash2 } from './noise';
 import { mergeStatic } from './mergeStatic';
@@ -48,6 +48,9 @@ export const BUILDING_SCALE: Partial<Record<Building['kind'], number>> = {
 function houseZ0(len: number): number {
   return -0.4 + (len * HOUSE_SCALE) / 2;
 }
+
+/** The wall length of a large house built in code (no model): runs back to just short of the plot's back fence. */
+const LARGE_PLAIN_LENGTH = 1.72;
 
 /** Houses are drawn this much bigger than their wall sizes, so the door (0.22 in code, 0.2 in the Blender model) is a grown-up's height. */
 export const HOUSE_SCALE = 1.45;
@@ -147,7 +150,8 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
   const model = usesLongHouse(opts) ? longHouseModel() : undefined;
   const fit = longHouseScale(large);
   const hw = model ? LONG_HOUSE.hw * fit.x : large ? 0.31 : 0.26;
-  const len = model ? LONG_HOUSE.length * fit.z : +((large ? 0.86 : 0.74) * v.length).toFixed(3);
+  // A large house runs back through its plot (see `LARGE_HOUSE_EXTRA`); the model's centre stays where the small one's is.
+  const len = model ? LONG_HOUSE.length * fit.z : large ? LARGE_PLAIN_LENGTH : +(0.74 * v.length).toFixed(3);
   const wallH = model ? LONG_HOUSE.wallH : large ? 0.42 : 0.38;
   const rise = +((large ? 0.44 : 0.4) * v.pitch).toFixed(3);
   const plinth = 0.07;
@@ -155,7 +159,7 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
   // The house is drawn bigger than its walls say, so its door is a grown-up's height (see `HOUSE_SCALE`).
   // Its front wall stays behind the street fence and it grows backwards into the plot.
   const S = HOUSE_SCALE;
-  const z0 = houseZ0(len);
+  const z0 = houseZ0(model ? LONG_HOUSE.length : len);
   const body = new THREE.Group();
   body.name = 'body';
   body.position.z = z0;
@@ -178,7 +182,7 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
     g.userData.model = 'longhouse';
     const smoke = longHouseSpot(model.smoke, large);
     g.userData.smoke = new THREE.Vector3(smoke.x * S, smoke.y * S, smoke.z * S + z0);
-    if (b.upgrade) scaffold(body, hw, len, wallH);
+    if (b.upgrade) scaffold(body, hw, len + (large ? LARGE_HOUSE_EXTRA : 0), wallH, large ? LARGE_HOUSE_EXTRA / 2 : 0);
     // Flower boxes under the windows: the street side's by choice of the house, the others once the family has added them.
     for (const w of model.windows) {
       const flowers = has('windowFlowers');
@@ -237,7 +241,7 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
     if (opts.gate && opts.inscription) part(g, box(0.2, 0.025, 0.012), mat('#3b2a1a'), 0.3, 0.255, -0.485); // the carved name board
   }
   if (has('fruitTree')) fruitTree(g, -0.66, 0.75, look.season, dl!.fruit);
-  if (has('washingLine')) washingLine(g, -0.2, 0.3, 0.95, dl!.washing);
+  if (has('washingLine')) washingLine(g, -0.2, 0.3, large ? 2.35 : 0.95, dl!.washing);
   // Bench by the street.
   part(g, box(0.16, 0.025, 0.05), mat(WOOD), -0.12, 0.06, -0.42);
   part(g, box(0.02, 0.05, 0.04), mat(DARK_WOOD), -0.18, 0.025, -0.42);
@@ -247,9 +251,9 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
 }
 
 /** Poles and a cross-plank beside the house while builders work on an upgrade. */
-function scaffold(g: THREE.Object3D, hw: number, len: number, wallH: number): void {
-  for (const z of [-len * 0.4, len * 0.4]) part(g, box(0.02, wallH + 0.1, 0.02), mat('#8a6a42'), -hw - 0.05, (wallH + 0.1) / 2, z);
-  part(g, box(0.02, 0.02, len * 0.85), mat('#8a6a42'), -hw - 0.05, wallH * 0.6, 0);
+function scaffold(g: THREE.Object3D, hw: number, len: number, wallH: number, shiftZ = 0): void {
+  for (const z of [-len * 0.4, len * 0.4]) part(g, box(0.02, wallH + 0.1, 0.02), mat('#8a6a42'), -hw - 0.05, (wallH + 0.1) / 2, z + shiftZ);
+  part(g, box(0.02, 0.02, len * 0.85), mat('#8a6a42'), -hw - 0.05, wallH * 0.6, shiftZ);
 }
 
 /** A carved sunburst board in the street gable, rays painted in the shutter colour. */
