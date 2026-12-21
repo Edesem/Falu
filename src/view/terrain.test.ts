@@ -4,7 +4,8 @@ import { createInitialState } from '../sim/state';
 import { terrainHeight } from '../sim/terrain';
 import { addBuilding } from '../sim/building';
 import { poseFor } from '../sim/testing/testPose';
-import { buildGroundMesh, groundPointAt, seat, updateGroundHeights } from './terrain';
+import { buildGroundMesh, footingHeight, groundPointAt, seat, updateGroundHeights } from './terrain';
+import { plantedModel } from './plantedTrees';
 import { buildSurroundings } from './ground';
 import { inRegion } from '../sim/world';
 import { buildPond } from './nature';
@@ -212,5 +213,34 @@ describe('the lake surface', () => {
   it('is in the occlusion\'s depth, so its pixels find their own flat surface there and not the lakebed', () => {
     const water = buildPond(createInitialState(lakeSeeds(1)[0]).map).group.getObjectByName('water')!;
     expect(water.layers.isEnabled(0)).toBe(true);
+  });
+});
+
+describe('footingHeight (trees must touch the ground on a slope)', () => {
+  it('is never above the land anywhere under the trunk', () => {
+    const s = hillyState();
+    const r = 0.2;
+    for (let x = 2; x < s.map.width - 2; x += 3.7)
+      for (let z = 2; z < s.map.height - 2; z += 3.7) {
+        const foot = footingHeight(s.map, x, z, r);
+        expect(foot).toBeLessThanOrEqual(terrainHeight(s.map, x, z));
+        for (let k = 0; k < 8; k++) {
+          const a = (k / 8) * Math.PI * 2;
+          expect(foot).toBeLessThanOrEqual(terrainHeight(s.map, x + Math.cos(a) * r, z + Math.sin(a) * r) + 1e-9);
+        }
+      }
+  });
+  it('sinks a planted tree on a slope below the ground at its centre', () => {
+    const s = hillyState();
+    let steepest = { x: 0, y: 0, drop: 0 };
+    for (let x = 2; x < s.map.width - 2; x += 1)
+      for (let y = 2; y < s.map.height - 2; y += 1) {
+        const drop = terrainHeight(s.map, x, y) - footingHeight(s.map, x, y, 0.2);
+        if (drop > steepest.drop) steepest = { x, y, drop };
+      }
+    expect(steepest.drop).toBeGreaterThan(0.005);
+    const node = { id: 1, kind: 'tree' as const, x: steepest.x, y: steepest.y, amount: 1, plantedOn: 0 };
+    const tree = plantedModel(0, node, s.map);
+    expect(tree.position.y).toBeCloseTo(footingHeight(s.map, steepest.x, steepest.y, 0.2) - 0.02, 6);
   });
 });

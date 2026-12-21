@@ -61,7 +61,7 @@ import { buildOutline } from './selectionOutline';
 import { freeze } from './staticMatrix';
 import { disposeScene } from './disposeScene';
 import { markShared } from './materials';
-import { buildGroundMesh, groundPointAt, seat, updateGroundHeights } from './terrain';
+import { buildGroundMesh, footingHeight, groundPointAt, seat, updateGroundHeights } from './terrain';
 import { terrainHeight } from '../sim/terrain';
 import { pick, type Picked } from './picking';
 import { badgeText } from './nameBadge';
@@ -559,7 +559,8 @@ export function VillageView() {
         updateGroundHeights(ground, s.map);
         trees.reseat(s.map);
         for (const { obj } of stoneMeshes.values()) seat(s.map, obj);
-        for (const { obj } of bushMeshes.values()) seat(s.map, obj);
+        for (const { obj } of bushMeshes.values())
+          seat(s.map, obj, obj.userData.planted ? footingHeight(s.map, obj.position.x, obj.position.z) - terrainHeight(s.map, obj.position.x, obj.position.z) - 0.02 : 0);
         for (const { obj } of sheepMeshes.values()) seat(s.map, obj);
         scene.remove(fences);
         disposeInstances(fences);
@@ -643,7 +644,8 @@ export function VillageView() {
         if (old?.key === key) continue;
         if (old) bushes.remove(old.obj);
         const obj = planted ? plantedModel(s.day, n, s.map) : bushModel(n, bushLaden(s.day, n), s.day);
-        seat(s.map, obj);
+        // A planted tree stands itself on the low side of its foot; a bush sits on the land under its middle.
+        if (!planted) seat(s.map, obj);
         obj.visible = seen(obj.position.x, obj.position.z);
         bushes.add(obj);
         bushMeshes.set(n.id, { key, obj });

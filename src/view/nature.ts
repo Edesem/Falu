@@ -6,6 +6,7 @@ import { distanceToPolygon, polygonArea } from '../sim/geom';
 import type { GameMap } from '../sim/map';
 import type { GameState } from '../sim/state';
 import { terrainHeight } from '../sim/terrain';
+import { footingHeight } from './terrain';
 import { bankPoint } from '../sim/world';
 import { mat } from './materials';
 import { freeze } from './staticMatrix';
@@ -115,7 +116,7 @@ export function buildTrees(
     // One node is one tree: cutting it leaves one stump.
     spots.push({
       x: node.x,
-      y: terrainHeight(s.map, node.x, node.y),
+      y: footingHeight(s.map, node.x, node.y),
       z: node.y,
       scale: 0.95 + rnd() * 0.45,
       rot: rnd() * 6.28,
@@ -143,7 +144,7 @@ export function buildTrees(
     if (dens + behindForest < 0.52 + Math.max(0, 0.15 - dist * 0.05)) continue;
     spots.push({
       x,
-      y: terrainHeight(s.map, x, z),
+      y: footingHeight(s.map, x, z),
       z,
       scale: 0.9 + rnd() * 0.8,
       rot: rnd() * 6.28,
@@ -469,7 +470,7 @@ export function buildTrees(
     }
   };
   const reseat = (map: GameMap) => {
-    for (const t of spots) t.y = terrainHeight(map, t.x, t.z);
+    for (const t of spots) t.y = footingHeight(map, t.x, t.z);
     replace();
   };
   const stages = new Map<number, TreeStage | 'gone'>();
