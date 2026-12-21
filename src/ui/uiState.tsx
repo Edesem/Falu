@@ -61,9 +61,9 @@ interface UiState {
 const GOALS_KEY = 'falu-goals-open';
 function readGoalsOpen(): boolean {
   try {
-    return localStorage.getItem(GOALS_KEY) !== '0';
+    return localStorage.getItem(GOALS_KEY) === '1';
   } catch {
-    return true;
+    return false;
   }
 }
 

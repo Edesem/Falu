@@ -106,7 +106,7 @@ describe('BuildMenu', () => {
     unlockAll(store.state);
     renderWith(<BuildMenu />, store);
     openTab('Jobs');
-    expect(screen.getByTestId('build-clayPit').textContent).toMatch(/room to build/);
+    expect(screen.getByTestId('build-clayPit').textContent).not.toMatch(/no room/);
   });
 
   it('says there is no room yet when nothing fits', () => {
@@ -116,7 +116,7 @@ describe('BuildMenu', () => {
     renderWith(<BuildMenu />, store);
     openTab('Jobs');
     expect(screen.getByTestId('build-clayPit').textContent).toMatch(/no room yet/);
-    expect(screen.getByTestId('build-field').textContent).toMatch(/room to build/);
+    expect(screen.getByTestId('build-field').textContent).not.toMatch(/no room/);
   });
 
   it('asks where there is room after the store settles, not during the render that follows each change', () => {

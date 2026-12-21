@@ -161,6 +161,13 @@ describe('FestivalPanel calendar strip and readiness', () => {
     fireEvent.click(screen.getByRole('button', { name: /A longer table and garlands/ }));
     expect(screen.getByTestId('festival-parts').textContent).toMatch(/decorations 30/);
   });
+
+  it('keeps the score breakdown folded away until asked for', () => {
+    const store = new GameStore(createFullVillage());
+    store.state.festival.next = { id: 'harvest', day: store.state.day + 5 };
+    renderWith(<FestivalPanel />, store);
+    expect(screen.getByTestId('festival-parts').closest('details')?.hasAttribute('open')).toBe(false);
+  });
 });
 
 describe('FestivalResult breakdown and rewards', () => {

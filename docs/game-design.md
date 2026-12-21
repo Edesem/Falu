@@ -632,7 +632,7 @@ Short-term goals (3 at a time, `balance.goals.count`) give the player something 
 
 ### How Renown is shown
 
-- **A number in the top bar next to coins** (⭐ Renown), with a tooltip (currently saying it comes from festivals and is spent in the Know-how tree; it should also mention goals and ambitions). A visible number makes Renown feel like a real reward when a goal completes.
+- **A number on the Know-how dock button** (star Renown; moved there from the top bar in the HUD declutter pass, since Renown only matters where it is spent), with a tooltip saying it comes from festivals and finished goals and is spent in the Know-how tree. A visible number makes Renown feel like a real reward when a goal completes.
 - The Know-how tree shows progress toward the next affordable node, so the player sees what the number is for. Cozy mode hides nothing here: Renown has no threat or deadline attached.
 
 ## Events
@@ -768,9 +768,13 @@ Phase 4: a bigger map, fog and visitable villages (planned)
 
 Open risks for Phase 4: hidden-village placement reachability; a UI for targeting scout points (a minimap may be a later phase); and tuning villager walking speed against the 13-minute day.
 
+### HUD rule: show only what the player must act on
+
+The top bar, dock and panels follow one rule (the HUD declutter pass): show what the player needs next, fold the rest away. **Top bar:** village name, date, time of day, pause and play, then food and wood always, and any other resource only once the village has some or makes some. A stock shows a rate only when it would run out within a season (15 days), as "−4/day · 6 days left"; steady or growing stocks show just the amount (the full rate is in the tooltip). Idle villagers show as one button; the menu groups Sound, Picture and Game. **Dock:** Build, Jobs and Festival are the big buttons; Village, Families, News and Know-how sit apart and smaller. The Festival button shows days to the next festival when it is 20 or fewer; Know-how shows Renown. **Festival panel:** the verdict ("A good festival, 12 more for great") and the checklist lead; the score sum is folded away. **Build cards:** cost only, plus "no room yet" when that is so. Icons are drawn line icons (`src/ui/icons.tsx`), not emoji.
+
 ### Goals strip (UI)
 
-The active goals sit in a compact strip at the left edge of the village view (bottom left, clear of the hints at the top, the dock at the bottom middle and the minimap at the bottom right; narrower and mid-height on a phone). Each goal shows an icon, its text, `have / need`, its Renown reward and a progress bar. Clicking a goal with a place to go (a free plot for a house, an existing building of the asked kind, the green for a festival goal) slides the camera there. The strip collapses to a small "🎯 N" button; the choice is kept in the browser. A finished goal reuses the unlock celebration toast with the Renown earned. In cozy mode the strip never shows a "days left" countdown; otherwise a goal with a deadline shows it.
+The active goals sit in a compact strip at the left edge of the village view (bottom left, clear of the hints at the top, the dock at the bottom middle and the minimap at the bottom right; narrower and mid-height on a phone). Shut (the default), the strip shows one line: the goal closest to done, with its text, `have / need` and a thin bar, and a "+N more" button. Opened, it lists every goal with its Renown reward and days left. Clicking a goal with a place to go (a free plot for a house, an existing building of the asked kind, the green for a festival goal) slides the camera there; the open or shut choice is kept in the browser. A finished goal reuses the unlock celebration toast with the Renown earned. In cozy mode the strip never shows a "days left" countdown; otherwise a goal with a deadline shows it.
 
 
 ## Village beauty score (Fun 7, #463)

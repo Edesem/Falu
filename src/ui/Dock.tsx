@@ -1,24 +1,33 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { upcomingFestivals } from '../sim/festival';
 import { BuildMenu } from './BuildMenu';
 import { FamilyRoster } from './FamilyRoster';
 import { FestivalPanel } from './FestivalPanel';
 import { JobBoard } from './JobBoard';
+import { Icon, type IconName } from './icons';
 import { KnowHow } from './KnowHow';
 import { useUi } from './uiState';
 import { isGameKey } from './useKeyboardControls';
 import { VillageLog } from './VillageLog';
 import { VillagePanel } from './VillagePanel';
+import { useGame } from './useGame';
+import { fmt } from './labels';
 
 type PanelId = 'build' | 'jobs' | 'festival' | 'village' | 'families' | 'log' | 'knowhow';
 
-const PANELS: { id: PanelId; label: string; icon: string; key: string; render: () => ReactNode }[] = [
-  { id: 'build', label: 'Build', icon: '🔨', key: '1', render: () => <BuildMenu /> },
-  { id: 'jobs', label: 'Jobs', icon: '⚒', key: '2', render: () => <JobBoard /> },
-  { id: 'festival', label: 'Festival', icon: '🎻', key: '3', render: () => <FestivalPanel /> },
-  { id: 'village', label: 'Village', icon: '⛪', key: '4', render: () => <VillagePanel /> },
-  { id: 'families', label: 'Families', icon: '👪', key: '5', render: () => <FamilyRoster /> },
-  { id: 'log', label: 'News', icon: '📜', key: '6', render: () => <VillageLog /> },
-  { id: 'knowhow', label: 'Know-how', icon: '📚', key: '7', render: () => <KnowHow /> },
+/** `main` buttons are what the player reaches for all day; the rest sit apart and quieter. */
+const PANELS: { id: PanelId; label: string; icon: IconName; key: string; main: boolean; hint?: string; render: () => ReactNode }[] = [
+  { id: 'build', label: 'Build', icon: 'build', key: '1', main: true, render: () => <BuildMenu /> },
+  { id: 'jobs', label: 'Jobs', icon: 'jobs', key: '2', main: true, render: () => <JobBoard /> },
+  { id: 'festival', label: 'Festival', icon: 'festival', key: '3', main: true, render: () => <FestivalPanel /> },
+  { id: 'village', label: 'Village', icon: 'village', key: '4', main: false, render: () => <VillagePanel /> },
+  { id: 'families', label: 'Families', icon: 'families', key: '5', main: false, render: () => <FamilyRoster /> },
+  { id: 'log', label: 'News', icon: 'news', key: '6', main: false, render: () => <VillageLog /> },
+  {
+    id: 'knowhow', label: 'Know-how', icon: 'knowhow', key: '7', main: false,
+    hint: 'Renown comes from festivals and finished goals. Spend it here on new skills and buildings.',
+    render: () => <KnowHow />,
+  },
 ];
 
 /**
@@ -27,6 +36,8 @@ const PANELS: { id: PanelId; label: string; icon: string; key: string; render: (
  */
 export function Dock() {
   const { setTool, panelRequest } = useUi();
+  const { state } = useGame();
+  const nextFestival = state.festival.next ? state.festival.next.day - state.day : upcomingFestivals(state, 1)[0]?.daysLeft;
   const [open, setOpenState] = useState<PanelId | null>(null);
   const setOpen = (next: PanelId | null) => {
     // Leaving the build panel puts the building tool away, so nothing is placed by surprise.
@@ -67,19 +78,31 @@ export function Dock() {
         </div>
       )}
       <nav className="dock" role="toolbar" aria-label="Village tools">
-        {PANELS.map((p) => (
-          <button
-            key={p.id}
-            aria-pressed={open === p.id}
-            title={`${p.label} (${p.key})`}
-            onClick={() => toggle(p.id)}
-          >
-            <span className="dock-icon" aria-hidden="true">
-              {p.icon}
-            </span>
-            {p.label}
-            <kbd aria-hidden="true">{p.key}</kbd>
-          </button>
+        {[true, false].map((main) => (
+          <div key={String(main)} className={main ? 'dock-group main' : 'dock-group'}>
+            {PANELS.filter((p) => p.main === main).map((p) => (
+              <button
+                key={p.id}
+                aria-pressed={open === p.id}
+                title={`${p.hint ? `${p.label} (${p.key}). ${p.hint}` : `${p.label} (${p.key})`}`}
+                onClick={() => toggle(p.id)}
+              >
+                <Icon name={p.icon} size={main ? 22 : 18} />
+                <span className="dock-label">{p.label}</span>
+                <kbd aria-hidden="true">{p.key}</kbd>
+                {p.id === 'festival' && nextFestival !== undefined && nextFestival >= 0 && nextFestival <= 20 && (
+                  <span className="badge" data-testid="badge-festival">
+                    {nextFestival === 0 ? 'today' : `${nextFestival}d`}
+                  </span>
+                )}
+                {p.id === 'knowhow' && (
+                  <span className="badge renown" data-testid="renown">
+                    <Icon name="star" size={11} /> {fmt(state.renown)}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
         ))}
       </nav>
     </div>

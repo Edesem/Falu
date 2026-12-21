@@ -7,19 +7,45 @@ import { idleVillagers } from '../sim/orders';
 import { dailyDelta } from '../sim/tick';
 import { graphics } from '../view/graphics';
 import { goodName, visibleProducts } from '../sim/workshops';
+import balance from '../sim/balance.json';
+import { Icon, type IconName } from './icons';
 import { useAudio } from './audio';
 import { GRASS_LABEL, GRASS_NEXT, RESOLUTION_LABEL, RESOLUTION_NEXT } from './graphicsLabels';
-import { deltaClass, fmt, fmtDelta, RESOURCE_LABELS } from './labels';
+import { fmt, fmtDelta, RESOURCE_LABELS, runwayText } from './labels';
 import { useUi } from './uiState';
 import { isGameKey } from './useKeyboardControls';
 import { useGame } from './useGame';
 
-const SPEEDS: { speed: Speed; label: string; icon: string }[] = [
-  { speed: 'paused', label: 'Pause', icon: '⏸' },
-  { speed: 'normal', label: 'Normal', icon: '▶' },
+const SPEEDS: { speed: Speed; label: string; icon: IconName }[] = [
+  { speed: 'paused', label: 'Pause', icon: 'pause' },
+  { speed: 'normal', label: 'Normal', icon: 'play' },
 ];
 
-const PERIOD_ICON = { Morning: '🌅', Afternoon: '☀️', Evening: '🌇', Night: '🌙' } as const;
+const PERIOD_ICON: Record<string, IconName> = { Morning: 'morning', Afternoon: 'day', Evening: 'morning', Night: 'night' };
+
+/** Food and wood are always on show: the village lives and heats on them. Others appear once the village has some or makes some. */
+const ALWAYS_SHOWN: readonly string[] = ['food', 'wood'];
+
+/** A stock that would last longer than a season is not worth a warning. */
+const WARN_WITHIN_DAYS = balance.daysPerSeason;
+
+/** One stock in the top bar. Its rate shows only when it would run out within a season, with how long it will last; the full rate is in the tooltip. */
+function Stock({ id, name, stock, delta }: { id: string; name: string; stock: number; delta: number }) {
+  const losing = Math.round(delta * 10) < 0 && stock / -delta <= WARN_WITHIN_DAYS;
+  const runway = losing ? runwayText(stock, delta) : null;
+  return (
+    <span className={`resource${losing ? ' losing' : ''}`} data-testid={`res-${id}`} title={`${name}: ${fmtDelta(delta)}`}>
+      {name} <b>{fmt(stock)}</b>
+      {losing && (
+        <small className="neg">
+          {' '}
+          {fmtDelta(delta)}
+          {runway && ` · ${runway}`}
+        </small>
+      )}
+    </span>
+  );
+}
 
 /** The time of day. The store's clock runs between store changes, so this looks at it a few times a second. */
 function Clock() {
@@ -35,7 +61,7 @@ function Clock() {
   const period = dayPeriod(hour);
   return (
     <span className="clock" data-testid="clock" title="Time of day">
-      {PERIOD_ICON[period]} {clockText(Math.floor(hour * 12) / 12)} <small>{period}</small>
+      <Icon name={PERIOD_ICON[period]} size={16} /> {clockText(Math.floor(hour * 12) / 12)} <small>{period}</small>
     </span>
   );
 }
@@ -48,6 +74,8 @@ export function TopBar({ onNewGame }: { onNewGame?: () => void } = {}) {
   const { selection, select, tool, photo } = useUi();
   const fx = useSyncExternalStore(graphics.subscribe, () => graphics.settings);
   const idle = idleVillagers(state);
+  // A resource that has appeared stays on the bar, even at 0, so the player sees what has run out.
+  const seen = useRef(new Set<string>());
   // Each press goes to the next idle villager after the one already selected.
   const selectNextIdle = () => {
     const at = selection?.type === 'villager' ? idle.findIndex((v) => v.id === selection.id) : -1;
@@ -97,30 +125,23 @@ export function TopBar({ onNewGame }: { onNewGame?: () => void } = {}) {
             aria-pressed={game.speed === s.speed}
             onClick={() => game.setSpeed(s.speed)}
           >
-            {s.icon}
+            <Icon name={s.icon} size={16} />
           </button>
         ))}
       </span>
       <span className="resources">
-        {RESOURCES.map((r) => (
-          <span key={r} className="resource" data-testid={`res-${r}`}>
-            {RESOURCE_LABELS[r]} <b>{fmt(state.resources[r])}</b>{' '}
-            <small className={deltaClass(delta[r])}>{fmtDelta(delta[r])}</small>
-          </span>
+        {RESOURCES.filter((r) => {
+          const show = ALWAYS_SHOWN.includes(r) || seen.current.has(r) || state.resources[r] > 0 || Math.round(delta[r] * 10) !== 0;
+          if (show) seen.current.add(r);
+          return show;
+        }).map((r) => (
+          <Stock key={r} id={r} name={RESOURCE_LABELS[r]} stock={state.resources[r]} delta={delta[r]} />
         ))}
-        {visibleProducts(state).map((id) => (
-          <span key={id} className="resource" data-testid={`res-${id}`}>
-            {goodName(id)} <b>{fmt(state.products[id] ?? 0)}</b>{' '}
-            <small className={deltaClass(delta[id] ?? 0)}>{fmtDelta(delta[id] ?? 0)}</small>
-          </span>
-        ))}
-        <span
-          className="resource"
-          data-testid="renown"
-          title="Renown: earned from holding festivals. Spent in the Know-how tree."
-        >
-          ⭐ Renown <b>{fmt(state.renown)}</b>
-        </span>
+        {visibleProducts(state)
+          .filter((id) => (state.products[id] ?? 0) > 0 || Math.round((delta[id] ?? 0) * 10) !== 0)
+          .map((id) => (
+            <Stock key={id} id={id} name={goodName(id)} stock={state.products[id] ?? 0} delta={delta[id] ?? 0} />
+          ))}
       </span>
       {idle.length > 0 && (
         <button
@@ -129,42 +150,45 @@ export function TopBar({ onNewGame }: { onNewGame?: () => void } = {}) {
           title="Select the next idle villager"
           onClick={selectNextIdle}
         >
-          💤 {idle.length} idle
+          <Icon name="idle" size={16} /> {idle.length} idle
         </button>
       )}
       <span className="menu" ref={menu}>
         <button aria-label="Menu" title="Menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
-          ☰
+          <Icon name="menu" size={18} />
         </button>
         {menuOpen && (
           <div className="menu-popup">
             {sound && (
               <>
+                <h3>Sound</h3>
                 <button
                   aria-label="Music"
                   aria-pressed={sound.settings.music}
                   onClick={() => sound.change({ ...sound.settings, music: !sound.settings.music })}
                 >
-                  ♫ Music
+                  Music
                 </button>
                 <button
                   aria-label="Sound effects and nature"
                   aria-pressed={sound.settings.sfx}
                   onClick={() => sound.change({ ...sound.settings, sfx: !sound.settings.sfx })}
                 >
-                  🔔 Sound effects &amp; nature
+                  Sound effects &amp; nature
                 </button>
               </>
             )}
+            <h3>Picture</h3>
             <button aria-label="Lighting effects" aria-pressed={fx.effects} title="Bloom, sun haze and colour grading. Turn off on slower machines." onClick={() => graphics.set({ ...fx, effects: !fx.effects })}>
-              ☀ Lighting effects
+              Lighting effects
             </button>
             <button aria-label="Resolution" title="Auto lowers sharpness when the frame rate drops; Sharp renders at full screen resolution; Fast renders at standard resolution for slower machines." onClick={() => graphics.set({ ...fx, resolution: RESOLUTION_NEXT[fx.resolution] })}>
-              ▦ Resolution: {RESOLUTION_LABEL[fx.resolution]}
+              Resolution: {RESOLUTION_LABEL[fx.resolution]}
             </button>
             <button aria-label="Grass" title="Full grows the meadow thick and tall; Reduced halves the blades, for slower machines." onClick={() => graphics.set({ ...fx, grass: GRASS_NEXT[fx.grass] })}>
-              🌾 Grass: {GRASS_LABEL[fx.grass]}
+              Grass: {GRASS_LABEL[fx.grass]}
             </button>
+            <h3>Game</h3>
             <label className="cozy" title="Shortages only slow things down; nobody leaves">
               <input
                 type="checkbox"

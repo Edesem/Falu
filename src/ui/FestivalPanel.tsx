@@ -20,20 +20,16 @@ export function FestivalPanel() {
   const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
   return (
     <section className="panel festival">
-      <ol className="festival-calendar" aria-label="Festival calendar">
-        {coming.map((f, i) => (
-          <li key={`${f.id}-${f.day}`} aria-current={i === coming.findIndex((c) => c.id === id) ? 'true' : undefined} className={f.id === id ? 'next' : ''}>
-            {f.name} <small className="muted">in {days(f.daysLeft)}</small>
-          </li>
-        ))}
-      </ol>
       <h2>{title}</h2>
-      <p className="muted">
+      <p className="festival-when">
         {daysLeft !== null ? `In ${days(daysLeft)}.` : `Held in ${def.season}.`}
         {id === 'harvest' && ' 100+ brings a new family, 180+ two.'}
       </p>
+      <p className="festival-verdict" data-testid="festival-tier">
+        A {tierName} festival{next ? ` — ${next.missing} more for ${next.name} (${next.at}+)` : ''}.
+      </p>
       {def.requirements.includes('feast') && (
-        <label>
+        <label className="feast-row">
           Feast food{' '}
           <input
             type="number"
@@ -46,18 +42,6 @@ export function FestivalPanel() {
           />
         </label>
       )}
-      <p>
-        Expected score <b data-testid="festival-score">{score.total}</b>{' '}
-        <small className="muted" data-testid="festival-parts">
-          (feast {Math.round(score.feast)} + music {score.music} + houses {score.houses}
-          {score.warmth > 0 ? ` + warmth ${score.warmth}` : ''}
-          {score.decor > 0 ? ` + decorations ${score.decor}` : ''}
-          {score.fame > 0 ? ` + fame ${score.fame}` : ''})
-        </small>
-      </p>
-      <p data-testid="festival-tier">
-        A {tierName} festival{next ? ` — ${next.missing} more for ${next.name} (${next.at}+)` : ''}.
-      </p>
       {choices.length > 0 && (
         <div className="festival-choices">
           <h3>Get ready</h3>
@@ -94,6 +78,24 @@ export function FestivalPanel() {
           ))}
         </ul>
       )}
+      <details className="festival-score">
+        <summary>
+          Expected score <b data-testid="festival-score">{score.total}</b>
+        </summary>
+        <p className="muted" data-testid="festival-parts">
+          Feast {Math.round(score.feast)} + music {score.music} + houses {score.houses}
+          {score.warmth > 0 ? ` + warmth ${score.warmth}` : ''}
+          {score.decor > 0 ? ` + decorations ${score.decor}` : ''}
+          {score.fame > 0 ? ` + fame ${score.fame}` : ''}
+        </p>
+      </details>
+      <ol className="festival-calendar" aria-label="Festival calendar">
+        {coming.map((f, i) => (
+          <li key={`${f.id}-${f.day}`} aria-current={i === coming.findIndex((c) => c.id === id) ? 'true' : undefined} className={f.id === id ? 'next' : ''}>
+            {f.name} <small className="muted">in {days(f.daysLeft)}</small>
+          </li>
+        ))}
+      </ol>
     </section>
   );
 }

@@ -100,6 +100,13 @@ function roundDelta(n: number): number {
 }
 
 /** A per-day change as text: `+2.5/day`, `−3/day`, or a plain `0/day` when nothing changes. */
+/** How long a stock lasts at its current loss, in plain words; nothing when it is not shrinking or is already empty. */
+export function runwayText(stock: number, delta: number): string | null {
+  if (delta >= 0 || stock <= 0) return null;
+  const days = Math.max(1, Math.floor(stock / -delta));
+  return `${days} ${days === 1 ? 'day' : 'days'} left`;
+}
+
 export function fmtDelta(n: number): string {
   const r = roundDelta(n);
   if (r === 0) return '0/day';

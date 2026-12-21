@@ -24,6 +24,8 @@ function Probe() {
   return <output data-testid="focus">{focus ? `${focus.x},${focus.y}` : 'none'}</output>;
 }
 
+beforeEach(() => localStorage.setItem('falu-goals-open', '1'));
+
 function setup(ids: string[], cozy = false) {
   const state = createInitialState(3);
   state.settings.cozy = cozy;
@@ -53,6 +55,18 @@ describe('GoalsStrip tier goal', () => {
       store.dispatch({ type: 'setFeast', amount: 0 });
     });
     expect(screen.getByTestId('goal-tier').textContent).toMatch(/village/i);
+  });
+});
+
+describe('GoalsStrip headline', () => {
+  it('starts by showing only the goal closest to done, with a count of the others', () => {
+    localStorage.removeItem('falu-goals-open');
+    const store = setup(['storeWood', 'buildStorehouse']);
+    store.state.resources.wood = 42;
+    act(() => void store.dispatch({ type: 'setFeast', amount: 0 }));
+    expect(screen.getByTestId('goal-current').textContent).toMatch(/\d+ \/ \d+/);
+    expect(screen.queryByTestId('goal-storeWood')).toBeNull();
+    expect(screen.getByRole('button', { name: /expand goals/i }).textContent).toMatch(/1 more/);
   });
 });
 
