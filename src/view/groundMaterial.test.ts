@@ -6,23 +6,35 @@ import balance from '../sim/balance.json';
 import { bladeMeanColor } from './grass';
 import { compile, declaredUniforms } from './shaderTestUtil';
 
+const fakeTextures = () => ({ grass: new THREE.Texture(), dirt: new THREE.Texture(), forest: new THREE.Texture(), flowers: new THREE.Texture(), grassDry: new THREE.Texture(), grassLush: new THREE.Texture(), flowers2: new THREE.Texture() });
+
 const make = () => {
-  const textures = { grass: new THREE.Texture(), dirt: new THREE.Texture(), forest: new THREE.Texture(), flowers: new THREE.Texture() };
+  const textures = fakeTextures();
   return groundMaterial(createGroundWeights({ width: 10, height: 6 }), { width: 10, height: 6 }, textures);
 };
 
 describe('ground material', () => {
-  it('names its four repeating textures', () => {
+  it('names its repeating textures, with extra meadow variants', () => {
     expect(GROUND_TEXTURES).toEqual({
       grass: 'textures/grass.jpg',
       dirt: 'textures/dirt.jpg',
       forest: 'textures/forest-floor.jpg',
       flowers: 'textures/flower-meadow.jpg',
+      grassDry: 'textures/grass-dry.jpg',
+      grassLush: 'textures/grass-lush.jpg',
+      flowers2: 'textures/flower-meadow-2.jpg',
     });
   });
 
-  it('ships the flower meadow texture', () => {
-    expect(Object.keys(import.meta.glob('/public/textures/*.jpg'))).toContain(`/public/${GROUND_TEXTURES.flowers}`);
+  it('ships every texture it names', () => {
+    const shipped = Object.keys(import.meta.glob('/public/textures/*.jpg'));
+    for (const path of Object.values(GROUND_TEXTURES)) expect(shipped).toContain(`/public/${path}`);
+  });
+
+  it('drifts between several meadow textures in broad patches, so one pattern never covers the whole field', () => {
+    const { fragmentShader } = compile(make().material);
+    for (const u of ['faluGrassDry', 'faluGrassLush', 'faluFlowers2']) expect(fragmentShader).toContain(`uniform sampler2D ${u}`);
+    expect(fragmentShader).toContain('faluMeadowVariant');
   });
 
   it('fades paths, plots and shores out beyond the map and keeps the meadow tint there, so the hills match the ground', () => {
@@ -94,7 +106,7 @@ describe('ground material', () => {
   });
 
   it('shows no texture detail until a texture has loaded, judged by the image arriving, not its colour (#282)', () => {
-    const textures = { grass: new THREE.Texture(), dirt: new THREE.Texture(), forest: new THREE.Texture(), flowers: new THREE.Texture() };
+    const textures = fakeTextures();
     const g = groundMaterial(createGroundWeights({ width: 10, height: 6 }), { width: 10, height: 6 }, textures);
     const shader = compile(g.material);
     expect(shader.fragmentShader).toContain('uniform vec4 faluLoaded');
@@ -170,5 +182,20 @@ describe('ground material', () => {
     g.setSeason('winter');
     expect(s.uniforms.faluFurrowAmount.value).toBe(0);
     expect(g.weightTextures.w3.magFilter).toBe(THREE.NearestFilter);
+  });
+});
+
+describe('flower textures', () => {
+  it('blend smoothly between the two wildflower meadows and are not sampled where nothing blooms', () => {
+    const { fragmentShader } = compile(make().material);
+    expect(fragmentShader).toContain('if (bloom > 0.01)');
+    expect(fragmentShader).not.toMatch(/faluNoise\(gp \* 0\.05 \+ 3\.0\) > 0\.5/);
+  });
+});
+
+describe('ground texture repeat', () => {
+  it('breaks up the tiling with a slow brightness and hue drift that does not repeat', async () => {
+    const { GROUND_GLSL } = await import('./groundMaterial');
+    expect(GROUND_GLSL).toContain('faluMacro');
   });
 });

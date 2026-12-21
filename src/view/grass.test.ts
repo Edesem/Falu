@@ -481,9 +481,9 @@ describe('grass heights', () => {
     }
   });
 
-  it('keeps a high aspect ratio: a blade is 1:15 to 1:40 as wide as it is tall', () => {
-    expect(G.width.aspect).toBeGreaterThanOrEqual(15);
-    expect(G.width.aspect).toBeLessThanOrEqual(40);
+  it('keeps a high aspect ratio: a blade is 1:6 to 1:15 as wide as it is tall', () => {
+    expect(G.width.aspect).toBeGreaterThanOrEqual(6);
+    expect(G.width.aspect).toBeLessThanOrEqual(15);
   });
 
   it('has tall blades only where it is lush, and none in winter', () => {

@@ -11,6 +11,10 @@ export const GROUND_TEXTURES = {
   forest: 'textures/forest-floor.jpg',
   /** Meadow dotted with wildflowers, drifted into the grass in spring and summer. */
   flowers: 'textures/flower-meadow.jpg',
+  /** Other meadows that drift into the grass in broad patches, so no single pattern covers the field: a dry, grazed one, a dark lush one, a second wildflower one. */
+  grassDry: 'textures/grass-dry.jpg',
+  grassLush: 'textures/grass-lush.jpg',
+  flowers2: 'textures/flower-meadow-2.jpg',
 };
 
 export interface GroundTextures {
@@ -18,6 +22,9 @@ export interface GroundTextures {
   dirt: THREE.Texture;
   forest: THREE.Texture;
   flowers: THREE.Texture;
+  grassDry: THREE.Texture;
+  grassLush: THREE.Texture;
+  flowers2: THREE.Texture;
 }
 
 /** Loads the repeating textures (they appear on the ground as soon as each arrives). */
@@ -30,7 +37,12 @@ export function loadGroundTextures(anisotropy: number, base = import.meta.env.BA
     t.anisotropy = anisotropy;
     return t;
   };
-  return { grass: load(GROUND_TEXTURES.grass), dirt: load(GROUND_TEXTURES.dirt), forest: load(GROUND_TEXTURES.forest), flowers: load(GROUND_TEXTURES.flowers) };
+  return {
+    grass: load(GROUND_TEXTURES.grass), dirt: load(GROUND_TEXTURES.dirt), forest: load(GROUND_TEXTURES.forest), flowers: load(GROUND_TEXTURES.flowers),
+    grassDry: load(GROUND_TEXTURES.grassDry),
+    grassLush: load(GROUND_TEXTURES.grassLush),
+    flowers2: load(GROUND_TEXTURES.flowers2),
+  };
 }
 
 /** 1 once a texture's image has arrived (a loader texture has no image, or an empty one, until then), else 0. */
@@ -40,7 +52,7 @@ function isLoaded(t: THREE.Texture): number {
 }
 
 /** World units one repeat of a texture covers. */
-export const GROUND_TILE = 1.2;
+export const GROUND_TILE = 1.6;
 const TILE = GROUND_TILE;
 
 /** How much of a texture's own detail shows over its tint, by season: snow smooths the ground. */
@@ -59,7 +71,7 @@ const FURROW_SPACING = 0.32;
 const SOIL = '#6e5236';
 const SOIL_WINTER = '#e8eef2';
 
-const GLSL = /* glsl */ `
+export const GROUND_GLSL = /* glsl */ `
 uniform sampler2D faluW1;
 uniform sampler2D faluW2;
 uniform sampler2D faluW3;
@@ -67,6 +79,9 @@ uniform sampler2D faluGrass;
 uniform sampler2D faluDirt;
 uniform sampler2D faluForest;
 uniform sampler2D faluFlowers;
+uniform sampler2D faluGrassDry;
+uniform sampler2D faluGrassLush;
+uniform sampler2D faluFlowers2;
 uniform vec2 faluMapSize;
 uniform vec3 faluStreet;
 uniform vec3 faluForestColor;
@@ -79,6 +94,7 @@ uniform float faluFlowerAmount;
 uniform float faluFurrowAmount;
 uniform float faluFurrowSpacing;
 uniform vec4 faluLoaded;
+uniform vec3 faluLoadedB;
 uniform vec3 faluBladeMean;
 uniform vec3 faluDryColor;
 uniform float faluDryShare;
@@ -101,18 +117,32 @@ float faluNoise(vec2 p) {
 vec3 faluSample(sampler2D t, vec2 p) {
   vec2 uv = p / faluTile;
   vec3 a = texture2D(t, uv).rgb;
-  vec3 b = texture2D(t, mat2(0.8, 0.6, -0.6, 0.8) * uv * 0.61 + 0.37).rgb;
-  return mix(a, b, smoothstep(0.3, 0.7, faluNoise(p * 0.23)));
+  vec3 b = texture2D(t, mat2(0.8, 0.6, -0.6, 0.8) * uv * 0.37 + 0.37).rgb;
+  vec3 c = texture2D(t, mat2(-0.28, 0.96, -0.96, -0.28) * uv * 0.23 + 0.71).rgb;
+  vec3 ab = mix(a, b, smoothstep(0.25, 0.75, faluNoise(p * 0.19)));
+  return mix(ab, c, smoothstep(0.35, 0.65, faluNoise(p * 0.11 + 9.0)) * 0.6);
+}
+// Slow drift of brightness and hue over many repeats of a texture (never the same twice), so no tile reads as a tile.
+vec3 faluMacro(vec2 p) {
+  float n = faluNoise(p * 0.07) * 0.6 + faluNoise(p * 0.19 + 5.0) * 0.4;
+  float m = faluNoise(p * 0.045 + 31.0);
+  return vec3(1.0 + (n - 0.5) * 0.5 + (m - 0.5) * 0.12, 1.0 + (n - 0.5) * 0.5, 1.0 + (n - 0.5) * 0.5 - (m - 0.5) * 0.12);
 }
 // The texture's average colour (its top, 1x1 mip, whatever the texture's size), so a tint colour is the ground's average colour.
 vec3 faluMean(sampler2D t) {
   ivec2 size = textureSize(t, 0);
   return textureLod(t, vec2(0.5), floor(log2(float(max(size.x, size.y))))).rgb;
 }
+// Which meadow a place is: plain, dry and grazed, or dark and lush, in broad patches (tens of units across) with wandering borders.
+// Returns the weights of the dry and the lush meadow; the rest is the plain one. A variant only costs taps where it shows.
+vec2 faluMeadowVariant(vec2 p) {
+  float n = faluNoise(p * 0.045 + 61.0) * 0.7 + faluNoise(p * 0.13 + 13.0) * 0.3;
+  return vec2(smoothstep(0.58, 0.72, n), 1.0 - smoothstep(0.32, 0.46, n));
+}
 // Until a texture has loaded (its loaded flag is 0) it samples as black: show the plain tint then, never a dark ground.
 vec3 faluAlbedo(sampler2D t, vec2 p, vec3 colour, float loaded) {
   vec3 mean = faluMean(t);
-  return colour * mix(vec3(1.0), faluSample(t, p) / max(mean, vec3(0.004)), faluDetail * loaded);
+  return colour * faluMacro(p) * mix(vec3(1.0), faluSample(t, p) / max(mean, vec3(0.004)), faluDetail * loaded);
 }
 `;
 
@@ -144,9 +174,18 @@ const MAIN = /* glsl */ `
   vec3 bladeCol = mix(meadow, faluDryColor, faluDryShare) * faluBladeMean;
   vec3 meadowT = mix(meadow, bladeCol, tintT);
   vec3 grass = faluAlbedo(faluGrass, gp, meadowT, faluLoaded.x);
+  vec2 variant = faluMeadowVariant(gp);
+  if (variant.x > 0.01) grass = mix(grass, faluAlbedo(faluGrassDry, gp + 37.0, meadowT, faluLoadedB.x), variant.x);
+  if (variant.y > 0.01) grass = mix(grass, faluAlbedo(faluGrassLush, gp + 91.0, meadowT, faluLoadedB.y), variant.y);
   // Flowers come in drifts: a slow noise says where the meadow is in bloom, and how strongly the season allows.
   float bloom = smoothstep(0.42, 0.62, faluNoise(gp * 0.11 + 17.0) * 0.7 + faluNoise(gp * 0.37) * 0.3) * faluFlowerAmount * faluLoaded.w;
-  grass = mix(grass, faluAlbedo(faluFlowers, gp * 0.8, meadowT, faluLoaded.w), bloom);
+  if (bloom > 0.01) {
+    // Two wildflower meadows in broad patches, blended at their borders.
+    float second = smoothstep(0.4, 0.6, faluNoise(gp * 0.05 + 3.0));
+    vec3 blooms = faluAlbedo(faluFlowers, gp * 0.8, meadowT, faluLoaded.w);
+    if (second > 0.01) blooms = mix(blooms, faluAlbedo(faluFlowers2, gp * 0.7 + 17.0, meadowT, faluLoadedB.z), second);
+    grass = mix(grass, blooms, bloom);
+  }
   // Under dense, tall grass the earth is in shadow: a little darkening, in broad lush patches (the blades' own lushness is a different noise, so this is a stand-in), so gaps between blades read as depth.
   grass *= 1.0 - faluMeadowAo * (0.55 + 0.45 * faluNoise(gp * 0.3)) * (1.0 - 0.6 * tintT);
   vec3 wood = faluAlbedo(faluForest, gp, faluForestColor, faluLoaded.z);
@@ -185,6 +224,7 @@ export function groundMaterial(weights: GroundWeights, map: { width: number; hei
     return t;
   };
   const loaded = new THREE.Vector4();
+  const loadedB = new THREE.Vector3();
   // The meadow colour is stored as sRGB, so it is decoded on sampling; the weights are plain numbers.
   const weightTextures = { w1: dataTexture(weights.w1, THREE.NoColorSpace), w2: dataTexture(weights.w2, THREE.SRGBColorSpace), w3: dataTexture(weights.w3, THREE.NoColorSpace) };
   // Row angles must not blend between neighbouring plots.
@@ -197,6 +237,9 @@ export function groundMaterial(weights: GroundWeights, map: { width: number; hei
     faluDirt: { value: textures.dirt },
     faluForest: { value: textures.forest },
     faluFlowers: { value: textures.flowers },
+    faluGrassDry: { value: textures.grassDry },
+    faluGrassLush: { value: textures.grassLush },
+    faluFlowers2: { value: textures.flowers2 },
     faluFlowerAmount: { value: 0 },
     faluFurrowAmount: { value: 0 },
     faluFurrowSpacing: { value: FURROW_SPACING },
@@ -220,9 +263,15 @@ export function groundMaterial(weights: GroundWeights, map: { width: number; hei
         return loaded.set(isLoaded(textures.grass), isLoaded(textures.dirt), isLoaded(textures.forest), isLoaded(textures.flowers));
       },
     },
+    // The same for the extra meadows: dry, lush, second wildflower.
+    faluLoadedB: {
+      get value() {
+        return loadedB.set(isLoaded(textures.grassDry), isLoaded(textures.grassLush), isLoaded(textures.flowers2));
+      },
+    },
   };
   const material = new THREE.MeshStandardMaterial({ roughness: 1 });
-  material.userData.ownedTextures = [weightTextures.w1, weightTextures.w2, weightTextures.w3, textures.grass, textures.dirt, textures.forest, textures.flowers];
+  material.userData.ownedTextures = [weightTextures.w1, weightTextures.w2, weightTextures.w3, textures.grass, textures.dirt, textures.forest, textures.flowers, textures.grassDry, textures.grassLush, textures.flowers2];
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
@@ -230,7 +279,7 @@ export function groundMaterial(weights: GroundWeights, map: { width: number; hei
       // World position, so the weight map stays aligned with the land however the mesh is placed.
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFaluXZ = (modelMatrix * vec4(transformed, 1.0)).xz;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${GLSL}`)
+      .replace('#include <common>', `#include <common>\n${GROUND_GLSL}`)
       .replace('#include <map_fragment>', MAIN);
   };
   let current: Season | null = null;
