@@ -59,7 +59,8 @@ export function bushKey(day: number, n: GameNode): string {
   return library ? `${base}|ez|${calendarOf(day).season}` : base;
 }
 
-const BUSH_HEIGHT = 0.75;
+/** A berry bush is about 1.3 m high, so a little under a grown-up's head (a grown-up is 0.26 units). */
+export const BUSH_HEIGHT = 0.21;
 
 /** A berry bush from EZ-Tree: bare twigs in winter, leaves in the season's colour, red berries on the crown's outside. */
 function ezBush(g: THREE.Group, day: number, n: GameNode, laden: boolean, lib: BushLibrary): THREE.Group {
