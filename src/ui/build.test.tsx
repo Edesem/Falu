@@ -89,6 +89,18 @@ describe('BuildMenu', () => {
     expect(within(screen.getByTestId('build-field')).getByTestId('thumb-field').tagName).not.toBe('IMG');
   });
 
+  it('draws the tools (plot, path, plant, remove) as pixel icons, not emoji', () => {
+    renderWith(<BuildMenu />);
+    const pixel = (id: string) => {
+      const thumb = screen.getByTestId(`thumb-${id}`);
+      expect(thumb.textContent).toBe('');
+      expect(thumb.querySelector('svg')?.getAttribute('shape-rendering')).toBe('crispEdges');
+    };
+    pixel('plot');
+    openTab('Land');
+    for (const id of ['path', 'plant', 'remove']) pixel(id);
+  });
+
   it('shows the house choices only under Homes', () => {
     renderWith(<BuildMenu />);
     expect(screen.getByLabelText('Roof')).toBeTruthy();
