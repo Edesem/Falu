@@ -232,7 +232,8 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
     }
   }
   if (v.woodpile) woodpile(g, -hw * S - 0.1, 0.1 + z0, winter);
-  if (v.well) sweepWell(g, 0.62, 0.7, winter);
+  // A large house fills the plot's middle, so its well stands in the yard behind it.
+  if (v.well) sweepWell(g, large ? 0.45 : 0.62, large ? 2.3 : 0.7, winter);
   // A carved, roofed gate in the family colour (after Székely gates).
   const gateColour = look.familyColor ?? (opts.gate ? opts.shutters : undefined);
   if (has('gate')) carvedGate(g, dl!.gate, look.season, 0.3, -0.47);
@@ -337,6 +338,7 @@ function woodpile(g: THREE.Object3D, x: number, z: number, winter: boolean): voi
 /** A sweep well: a forked post with a long counterweighted pole over a stone curb. */
 function sweepWell(g: THREE.Object3D, x: number, z: number, winter: boolean): void {
   const w = new THREE.Group();
+  w.name = 'yardWell';
   w.position.set(x, 0, z);
   g.add(w);
   part(w, geo('curb', () => new THREE.CylinderGeometry(0.07, 0.075, 0.09, 12, 1, true)), mat('#9a9286', { map: 'stone', side: THREE.DoubleSide }), 0, 0.045, 0);
