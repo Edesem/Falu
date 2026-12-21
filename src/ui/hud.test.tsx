@@ -169,6 +169,39 @@ describe('TopBar: settings tucked into a menu', () => {
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
   });
 
+  it('opens the menu with Esc when nothing else is open to close', () => {
+    renderWith(<TopBar onNewGame={() => {}} />);
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+  });
+
+  it('leaves Esc to a dock panel, a build tool, a dialog or a text field', () => {
+    renderWith(<><TopBar onNewGame={() => {}} /><Dock /></>);
+    const menuShown = () => !!screen.queryByRole('button', { name: 'Save' });
+    fireEvent.keyDown(window, { key: '2' });
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(heading('Jobs')).toBeNull();
+    expect(menuShown()).toBe(false);
+    act(() => ui.setTool({ type: 'path' } as never));
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(menuShown()).toBe(false);
+    act(() => ui.setTool(null));
+    const modal = document.body.appendChild(document.createElement('div'));
+    modal.className = 'modal-backdrop';
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(menuShown()).toBe(false);
+    modal.remove();
+    const input = document.body.appendChild(document.createElement('input'));
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(menuShown()).toBe(false);
+    input.remove();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(menuShown()).toBe(true);
+  });
+
   it('closes the menu with Esc or a click elsewhere', () => {
     renderWith(<TopBar onNewGame={() => {}} />);
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
