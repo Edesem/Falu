@@ -201,27 +201,33 @@ export function addSheep(map: GameMap, seed: number, nodes: GameNode[], obstacle
   const rng = createRng(seed ^ 0x5ee9);
   const [lo, hi] = N.sheep.amount;
   const count = N.sheep.count[0] + Math.floor(rng() * (N.sheep.count[1] - N.sheep.count[0] + 1));
-  let nextId = nodes.reduce((m, n) => Math.max(m, n.id), 0) + 1;
+  const nextId = nodes.reduce((m, n) => Math.max(m, n.id), 0) + 1;
   const room = balance.placement.nodeRadius.sheep;
-  // One flock: the first sheep picks the meadow, the rest settle within `flockRadius` of it.
-  let home: [number, number] | undefined;
-  for (let placed = 0, tries = 0; placed < count && tries < 3000; tries++) {
-    let x = rng() * map.width;
-    let y = rng() * map.height;
-    if (home) {
-      const a = rng() * Math.PI * 2;
-      const d = Math.sqrt(rng()) * N.sheep.flockRadius;
-      x = home[0] + Math.cos(a) * d;
-      y = home[1] + Math.sin(a) * d;
+  // One flock: the first sheep picks the meadow, the rest settle within `flockRadius` of it. A cramped meadow tries another.
+  let best: GameNode[] = [];
+  for (let attempt = 0; attempt < 8 && best.length < count; attempt++) {
+    const flock: GameNode[] = [];
+    let home: [number, number] | undefined;
+    for (let tries = 0; flock.length < count && tries < 300; tries++) {
+      let x = rng() * map.width;
+      let y = rng() * map.height;
+      if (home) {
+        const a = rng() * Math.PI * 2;
+        const d = Math.sqrt(rng()) * N.sheep.flockRadius;
+        x = home[0] + Math.cos(a) * d;
+        y = home[1] + Math.sin(a) * d;
+      }
+      if (x < 0 || y < 0 || x > map.width || y > map.height) continue;
+      if (inClearing(map, x, y) || !clearOf(obstacles, x, y, room + N.sheep.clearance) || !openPoint(map, nodes, x, y)) continue;
+      const tooClose = (n: GameNode) => Math.hypot(n.x - x, n.y - y) < room + balance.placement.nodeRadius[n.kind] + N.sheep.spacing;
+      if (nodes.some(tooClose) || flock.some(tooClose)) continue;
+      const amount = lo + Math.floor(rng() * (hi - lo + 1));
+      flock.push({ id: nextId + flock.length, kind: 'sheep', x, y, amount, full: amount });
+      home ??= [x, y];
     }
-    if (x < 0 || y < 0 || x > map.width || y > map.height) continue;
-    if (inClearing(map, x, y) || !clearOf(obstacles, x, y, room + N.sheep.clearance) || !openPoint(map, nodes, x, y)) continue;
-    if (nodes.some((n) => Math.hypot(n.x - x, n.y - y) < room + balance.placement.nodeRadius[n.kind] + N.sheep.spacing)) continue;
-    const amount = lo + Math.floor(rng() * (hi - lo + 1));
-    nodes.push({ id: nextId++, kind: 'sheep', x, y, amount, full: amount });
-    home ??= [x, y];
-    placed++;
+    if (flock.length > best.length) best = flock;
   }
+  nodes.push(...best);
 }
 
 /** Why a sheep cannot be set down at a point (off the map, in the pond, on a building, among trees or other things), or null if it can. */

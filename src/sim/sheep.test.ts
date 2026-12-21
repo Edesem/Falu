@@ -31,6 +31,12 @@ describe('sheep placement', () => {
   });
 });
 
+describe('flock size over many seeds', () => {
+  it('always has at least the minimum number of sheep', () => {
+    for (let seed = 1; seed <= 8; seed++) expect(sheepOf(createFullVillage(seed, 'T', WITH_LAKE)).length).toBeGreaterThanOrEqual(balance.nodes.sheep.count[0]);
+  }, 60000);
+});
+
 describe('killing sheep', () => {
   it('is possible all year round, and a used-up sheep is gone', () => {
     const s = createFullVillage(1, 'T', WITH_LAKE);

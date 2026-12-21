@@ -23,6 +23,25 @@ const fresh = () => {
 };
 
 describe('the flock', () => {
+  it('stays together for a whole season: no sheep is left far behind', () => {
+    const s = fresh();
+    const start = spread(s);
+    for (let d = 0; d < 90; d++) {
+      s.day = d;
+      wanderFlock(s);
+    }
+    expect(spread(s)).toBeLessThan(start + 3);
+  });
+
+  it('heads differently in villages with different seeds', () => {
+    const a = fresh();
+    const b = fresh();
+    b.rngSeed = a.rngSeed + 1;
+    wanderFlock(a);
+    wanderFlock(b);
+    expect(centre(a)).not.toEqual(centre(b));
+  });
+
   it('starts as one group, not scattered over the whole map', () => {
     const s = fresh();
     expect(spread(s)).toBeLessThan(8);
@@ -47,14 +66,19 @@ describe('the flock', () => {
     const s = fresh();
     const start = centre(s);
     let far = 0;
+    let walked = 0;
+    let last = start;
     for (let d = 0; d < 90; d++) {
       s.day = d;
       wanderFlock(s);
       const c = centre(s);
       far = Math.max(far, Math.hypot(c[0] - start[0], c[1] - start[1]));
+      walked += Math.hypot(c[0] - last[0], c[1] - last[1]);
+      last = c;
     }
-    expect(far).toBeGreaterThan(3);
-    expect(spread(s)).toBeLessThan(10);
+    expect(far).toBeGreaterThan(1.5);
+    expect(walked).toBeGreaterThan(20);
+    expect(spread(s)).toBeLessThan(6);
     const trees = { ...s, nodes: s.nodes.filter((n) => n.kind === 'tree') };
     for (const n of sheepOf(s)) {
       expect(n.x).toBeGreaterThanOrEqual(0);
