@@ -32,6 +32,15 @@ describe('buildings are sized for the people who use them', () => {
     });
   }
 
+  it('the dairy shelf hangs beside the door, not across it', () => {
+    const g = model('dairy');
+    g.rotation.set(0, 0, 0);
+    g.updateMatrix();
+    g.updateMatrixWorld(true);
+    const range = (name: string) => new THREE.Box3().setFromObject(g.getObjectByName(name)!);
+    expect(range('shelf').min.x).toBeGreaterThan(range('door').max.x);
+  });
+
   it('the mill is a tall tower, many grown-ups high', () => {
     const size = new THREE.Box3().setFromObject(model('mill')).getSize(new THREE.Vector3());
     expect(size.y).toBeGreaterThan(adult * 6);

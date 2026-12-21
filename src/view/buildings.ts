@@ -461,7 +461,7 @@ function dairy(g: THREE.Group, look: BuildingLook): void {
   gableRoof(g, hw, len, wallH, 0.28, roofMaterial('shingle', look.season), mat('#ece3d0', { side: THREE.DoubleSide }), 0.08);
   part(g, box(0.1, 0.255, 0.012), mat(DARK_WOOD, { map: 'planks' }), 0, 0.1275, -len / 2 - 0.006).name = 'door';
   // A shelf of wheels against the front, and a stack on the ground beside the door.
-  part(g, box(0.3, 0.015, 0.07), mat('#7a5a38', { map: 'planks' }), 0.55 * hw, 0.2, -len / 2 - 0.04);
+  part(g, box(0.24, 0.015, 0.07), mat('#7a5a38', { map: 'planks' }), 0.18, 0.2, -len / 2 - 0.04).name = 'shelf';
   for (const dx of [0.14, 0.2, 0.26]) part(g, cyl(0.035, 0.035, 0.025, 12), mat('#e3b64a', { rough: 0.7 }), dx, 0.22, -len / 2 - 0.04);
   cheeseWheels(g, -0.3, -len / 2 - 0.06, 3);
 }
