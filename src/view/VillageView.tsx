@@ -40,7 +40,7 @@ import { lookParams } from './postLook';
 import { installShadeTint } from './shadeTint';
 import { installRimLight, rimStrength, setRimLight } from './rimLight';
 import { graphics } from './graphics';
-import { AdaptiveResolution, grassPixelRatio, pixelRatioCap } from './resolution';
+import { AdaptiveResolution, canvasRendering, grassPixelRatio, isAdaptiveMode, pixelRatioCap } from './resolution';
 import { hasSwayingCasters, ShadowSchedule, shadowsOnDemand } from './shadowSchedule';
 import { SHADOW_HALF_HEIGHT, SHADOW_HALF_WIDTH, ShadowFocus } from './shadowFocus';
 import { makeMoon } from './moon';
@@ -201,6 +201,8 @@ export function VillageView() {
     let shadowKey = 0;
     let swaying = false;
     mount.appendChild(renderer.domElement);
+    // The pixel look draws a small buffer; the browser blows it up with hard square pixels.
+    renderer.domElement.style.imageRendering = canvasRendering(graphics.settings);
     const scene = new THREE.Scene();
     let post: PostFx | null = null;
     const pmrem = new THREE.PMREMGenerator(renderer);
@@ -319,6 +321,7 @@ export function VillageView() {
     controls.screenSpacePanning = false;
     controls.update();
     post = new PostFx(renderer, scene, camera);
+    post.setPixelLook(graphics.settings.pixelLook);
 
     // The painted ground of the map, and the hills and mountains around it.
     const map = store.state.map;
@@ -721,7 +724,7 @@ export function VillageView() {
         resize();
       }
     }
-    const isAdaptive = () => graphics.settings.effects && graphics.settings.resolution === 'auto';
+    const isAdaptive = () => isAdaptiveMode(graphics.settings);
     let wasAdaptive = isAdaptive();
     function refreshCap() {
       adaptive.setCap(pixelRatioCap(deviceRatio, graphics.settings));
@@ -734,6 +737,8 @@ export function VillageView() {
       // Grass density changed: refresh() would only see it on the next store change.
       if (grassFor.density !== grassDensity(graphics.settings.grass)) refreshGrass(store.state, photoSeason(uiRef.current.photo, calendarOf(store.state.day).season));
       shadowKey++;
+      renderer.domElement.style.imageRendering = canvasRendering(graphics.settings);
+      post?.setPixelLook(graphics.settings.pixelLook);
       refreshCap();
       // The grass's view height depends on the settings (grassPixelRatio), even when the render scale did not change.
       resize();
