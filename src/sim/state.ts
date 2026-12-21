@@ -185,7 +185,7 @@ export interface Villager {
   carrying?: { resource: Resource; amount: number };
   /** Where they stood when a walk order ended, so they walk back to their routine from there instead of jumping. */
   lead?: Lead;
-  /** Where a builder with no site to work waits: beside the last building they finished. Cleared by any new order or job. */
+  /** Where an idle villager, or a builder with no site to work, waits: beside the building they last finished. Cleared by any new order or chosen job, or when a new building covers it. */
   stay?: { x: number; y: number };
   skills: Partial<Record<WorkJob, number>>;
   /** Stored for people born in the game; older saves fall back to the given name. */

@@ -372,6 +372,8 @@ export function endTask(s: GameState, v: Villager, dayFraction = s.dayClock, { r
  */
 export function endOrdersInside(s: GameState, b: Building): void {
   for (const v of s.villagers) {
+    // Someone waiting by a finished building does not stand inside the walls of a new one.
+    if (v.stay && pointInObb([v.stay.x, v.stay.y], b)) v.stay = undefined;
     const t = v.task;
     if (t?.type !== 'go') continue;
     if (pointInObb([t.x, t.y], b)) {
@@ -711,7 +713,8 @@ function spotBeside(s: GameState, b: Building, v: Villager): [number, number] {
 
 /**
  * Where someone ends up once the building they were sent to is done. They do not walk home: someone with a job to do
- * walks from the site to their workplace; anyone else (idle, or a builder with no other site) stays by the new building: they are still idle, so the player can give them work.
+ * walks from the site to their workplace; anyone else (idle, or a builder with no other site) stays by the new building.
+ * They are still idle, so the player can give them work.
  */
 function settleAtBuilding(s: GameState, v: Villager, b: Building): void {
   const [sx, sy] = buildSpot(b, v.id);

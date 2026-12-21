@@ -1,6 +1,6 @@
 import balance from './balance.json';
 import { applyCommand } from './commands';
-import { dailyGathering, dropOffPoint, homePoint, yardOf, yardPoint, idleVillagers, orderVillager, tripSeconds, villageCentre, walkable, walkPerDay, walkerSpot, currentSpot, stepWork, WORK_DAY } from './orders';
+import { endOrdersInside, dailyGathering, dropOffPoint, homePoint, yardOf, yardPoint, idleVillagers, orderVillager, tripSeconds, villageCentre, walkable, walkPerDay, walkerSpot, currentSpot, stepWork, WORK_DAY } from './orders';
 import { attendsFono } from './fonoAttendance';
 import { deserialize, serialize } from './save';
 import { createFullVillage, type GameState, type Villager } from './state';
@@ -304,6 +304,32 @@ describe('ordering a villager to build', () => {
       near(villagerPosition(s, who, 0.3), stands);
       days(s, 1);
       near(villagerPosition(s, who, 0.5), stands);
+    });
+
+    it('is cleared by a new order or a chosen job', () => {
+      const a = finishSite('idle');
+      expect(a.who.stay).toBeDefined();
+      applyCommand(a.s, { type: 'setJob', villagerId: a.who.id, job: 'idle' });
+      expect(a.who.stay).toBeUndefined();
+      const c = finishSite('idle');
+      const tree = addNode(c.s, c.who, 'tree', 3, 30);
+      order(c.s, c.who, tree.id);
+      expect(c.who.stay).toBeUndefined();
+    });
+
+    it('keeps the spot through a save and load', () => {
+      const { s, who } = finishSite('idle');
+      const loaded = deserialize(serialize(s));
+      expect(loaded.villagers.find((v) => v.id === who.id)!.stay).toEqual(who.stay);
+    });
+
+    it('moves on when a new building is put up over the spot', () => {
+      const { s, who } = finishSite('idle');
+      const { x, y } = who.stay!;
+      const house = { id: 9011, kind: 'storehouse' as const, x, y, rot: 0, w: 1, h: 1, progress: 0, required: 6, done: false };
+      s.buildings.push(house);
+      endOrdersInside(s, house);
+      expect(who.stay).toBeUndefined();
     });
 
     it('someone with a job to do walks from the site to their workplace', () => {
