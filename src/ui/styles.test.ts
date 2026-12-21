@@ -1,7 +1,8 @@
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-
-const css = readFileSync(fileURLToPath(new URL('./styles.css', import.meta.url)), 'utf8');
+// Vitest blanks CSS imports (even ?raw), so the stylesheet is read from disk. The app's tsconfig has no Node types,
+// hence the untyped specifier and the narrow cast.
+const fsModule = 'node:fs';
+const { readFileSync } = (await import(/* @vite-ignore */ fsModule)) as { readFileSync(path: URL, encoding: 'utf8'): string };
+const css = readFileSync(new URL('./styles.css', import.meta.url), 'utf8');
 
 /** The declarations of every rule whose selector list contains this exact selector. */
 function declarationsFor(selector: string): string {
