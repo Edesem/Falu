@@ -20,8 +20,6 @@ import { festivalHeldToday, festivalIdToday } from '../sim/festival';
 import { WORK_DAY } from '../sim/orders';
 import { carolling, festivalDancing, festivalEvening, villagerPosition } from '../sim/positions';
 import { createWalkers } from './walker';
-import { buildVillageSign, signPose } from './villageSign';
-import { TIERS } from '../sim/progression';
 import { buildGhost, disposeGhost, ghostKey, ghostPose } from './buildingGhost';
 import { buildingKey, buildingModel, fonoGlass, litGlass, plotFences, type BuildingLook } from './buildings';
 import { obbCorners, type Obb } from '../sim/geom';
@@ -359,8 +357,6 @@ export function VillageView() {
     scene.add(dynamic, people, fences, grass);
     let festivalDecor: THREE.Group | undefined;
     let festivalDecorKey = '';
-    // The village name sign at the street's entrance: its look follows the tier.
-    let sign: { key: string; obj: THREE.Group } | null = null;
 
     // Placement preview: a tinted footprint with a bright outline.
     const hover = new THREE.Group();
@@ -538,23 +534,6 @@ export function VillageView() {
       }
       trees.update(s);
       crossings.update(s.map);
-      const street = s.map.paths[0];
-      const signKey = street ? `${s.villageName}|${s.progression.tier}|${street.points[0]}|${street.points[1]}|${street.width}` : '';
-      if (sign?.key !== signKey) {
-        if (sign) {
-          scene.remove(sign.obj);
-          disposeScene(sign.obj);
-          sign = null;
-        }
-        if (street) {
-          const obj = buildVillageSign(s.villageName, TIERS[s.progression.tier].sign);
-          const pose = signPose(street);
-          obj.position.set(pose.x, terrainHeight(s.map, pose.x, pose.y), pose.y);
-          obj.rotation.y = pose.rot;
-          scene.add(obj);
-          sign = { key: signKey, obj };
-        }
-      }
       groundMat.setSeason(now);
       const groundChanged = syncGroundWeights(groundWeights, s, now);
       if (groundChanged) {
@@ -584,7 +563,9 @@ export function VillageView() {
         const fam = s.families.find((f) => f.id === b.familyId);
         const kinds = b.kind === 'house' && b.done ? decorationsOf(s, b) : [];
         const look: BuildingLook = { season: now, familyColor: fam?.color, inhabited: !!fam && fam.leftOnDay === undefined, festive, decor: b.prideCulture && kinds.length ? { culture: b.prideCulture, kinds } : undefined };
-        const key = `${buildingKey(b, look)}|${fam?.cold}|${fam?.hungry}`;
+        // A sign also follows the village's name and tier.
+        const written = b.kind === 'villageSign' ? `|${s.villageName}|${s.progression.tier}` : '';
+        const key = `${buildingKey(b, look)}|${fam?.cold}|${fam?.hungry}${written}`;
         let entry = buildingMeshes.get(b.id);
         if (!entry || entry.key !== key) {
           if (entry) {
@@ -858,7 +839,9 @@ export function VillageView() {
             ? store.dispatch({ type: 'markPlot', x, y })
             : tool.type === 'plant'
               ? store.dispatch({ type: 'plantTree', x, y })
-              : store.dispatch({ type: 'placeBuilding', kind: tool.kind, x, y, rot: tool.rot, house: tool.house });
+              : tool.moving !== undefined
+                ? store.dispatch({ type: 'moveBuilding', buildingId: tool.moving, x, y, rot: tool.rot })
+                : store.dispatch({ type: 'placeBuilding', kind: tool.kind, x, y, rot: tool.rot, house: tool.house });
       notify(err);
       if (!err && tool.type === 'building') uiRef.current.setTool(null);
     }

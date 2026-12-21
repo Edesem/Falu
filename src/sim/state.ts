@@ -6,6 +6,7 @@ import type { FameRecord } from './fame';
 import { sexOf } from './names';
 import { generateNodes, type GameNode, type NodeKind } from './nodes';
 import { REGIONS, mapDimensionsFor, regionIndexFor, terrainStyleFor, type NewGameOptions } from './newGame';
+import { placeEntranceSign } from './sign';
 import { generateMap, type Building, type BuildingKind, type GameMap, type Plot } from './map';
 import { settleTier, takePresent } from './progression';
 import { emptyExplored, revealVillage } from './fog';
@@ -451,6 +452,8 @@ function generateInitialState(seed: number, villageName: string, kind: 'bare' | 
   settleTier(state);
   state.seasonStartPeople = state.villagers.length;
   fillGoals(state);
+  // Last, so it shifts no other ids.
+  placeEntranceSign(state);
   return state;
 }
 
