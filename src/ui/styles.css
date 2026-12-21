@@ -167,119 +167,213 @@ button.small { font-size: 11px; padding: 0 5px; }
 .hints ul { list-style: none; margin: 0; padding: 0; }
 .hints li { margin: 2px 0; }
 .hints button { position: absolute; right: 6px; top: 6px; }
+/*
+ * Title screen and its menus: pixel art in the location map's palette. One art pixel is --px (3 CSS pixels);
+ * every frame is a 1-pixel ink outline with notched corners (four offset shadows), lit along its top and shaded
+ * along its bottom, with a hard pixel drop shadow. Pressed and chosen controls sink by one pixel.
+ */
 .main-menu {
-  position: fixed; inset: 0; display: flex; overflow-y: auto; z-index: 10;
-  background: radial-gradient(ellipse at center, #f3e8d0, #cdb88f);
+  --px: 3px; --parch: #f0e3b8; --parch-shade: #e0cf9c; --ink: #4a1210; --ink-soft: rgba(74, 18, 16, 0.78);
+  --red: #d62a1e; --red-lit: #ff8a6a; --shadow: #6e1d16; --snow: #f6f4f0; --lilac: #b8bfe6; --river: #4f78c8;
+  --forest: #3f7d44; --forest-light: #64a35c; --foothill: #efc073; --drop: rgba(74, 18, 16, 0.38);
+  --pixel: 'Falu Pixel Digits', 'Pixelify Sans', system-ui, sans-serif;
+  --frame: 0 calc(-1 * var(--px)) 0 0 var(--ink), 0 var(--px) 0 0 var(--ink), calc(-1 * var(--px)) 0 0 0 var(--ink), var(--px) 0 0 0 var(--ink);
+  position: fixed; inset: 0; display: flex; overflow-y: auto; z-index: 10; background: var(--lilac);
+  font: 400 16px/1.35 var(--pixel); color: var(--ink); -webkit-font-smoothing: none; font-smooth: never;
 }
-.main-menu-card { width: min(360px, 90vw); text-align: center; margin: auto; padding: 24px 0; }
-.main-menu-card.wide { width: min(1040px, 94vw); padding: 14px 0 0; }
-.main-menu-card.roomy { width: min(480px, 92vw); }
-.main-menu-card.wide h1 { font-size: 44px; }
-.main-menu-card.wide .tagline::after { margin: 10px 0 14px; }
-.main-menu h1 { font: 600 64px/1 var(--serif); letter-spacing: 0.06em; color: var(--red); margin: 0; }
-.main-menu .tagline { font-family: var(--serif); font-style: italic; color: var(--wood); margin: 6px 0 4px; }
-.main-menu .tagline::after { content: ''; display: block; height: 6px; margin: 16px 0 22px; background: var(--folk-band); }
-.menu-buttons { display: flex; flex-direction: column; gap: 10px; }
-.menu-buttons button { font-size: 17px; padding: 8px 14px; }
-.menu-buttons label { display: flex; flex-direction: column; gap: 4px; text-align: left; font-size: 14px; }
+.main-menu ::selection { background: var(--foothill); color: var(--ink); }
+.title-scene { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 70%; image-rendering: pixelated; }
+.main-menu-card { position: relative; width: min(372px, 92vw); text-align: center; margin: auto; padding: 28px 0; }
+.main-menu-card.wide { width: min(1080px, 95vw); padding: 16px 0; }
+.main-menu-card.roomy { width: min(500px, 92vw); }
+.title-block { display: flex; flex-direction: column; align-items: center; gap: 12px; margin-bottom: 22px; }
+.main-menu h1 { margin: 0; line-height: 0; }
+/* 29 x 10 art pixels at 10x (5x over the busy New village screen). */
+.pixel-title { width: 290px; height: 100px; filter: drop-shadow(0 6px 0 var(--drop)); }
+.main-menu-card.wide .pixel-title { width: 145px; height: 50px; filter: drop-shadow(0 4px 0 var(--drop)); }
+.main-menu-card.wide .title-block { flex-direction: row; justify-content: center; gap: 18px; margin-bottom: 18px; }
+/* The tagline is a map label: parchment in an ink frame, like the place names on the location map. */
+.main-menu .tagline { margin: 0; padding: 4px 12px; background: var(--parch); box-shadow: var(--frame), 0 calc(2 * var(--px)) 0 0 var(--drop); font-size: 16px; }
+
+.px-panel {
+  position: relative; background: var(--parch); padding: 0 22px 22px; margin: var(--px);
+  box-shadow: inset 0 0 0 var(--px) var(--snow), inset 0 calc(-2 * var(--px)) 0 0 var(--parch-shade), var(--frame), 0 calc(3 * var(--px)) 0 0 var(--drop);
+}
+/* A cross-stitched band along the top of the panel: Transylvanian needlework is pixel art already. */
+.stitch {
+  height: 21px; margin: 0 -22px 20px; border-bottom: var(--px) solid var(--ink); image-rendering: pixelated;
+  background: var(--parch) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 7' shape-rendering='crispEdges'%3E%3Cpath fill='%23d62a1e' d='M2 1h1v1H2zM1 2h3v1H1zM0 3h2v1H0zM3 3h2v1H3zM1 4h3v1H1zM2 5h1v1H2z'/%3E%3Cpath fill='%234a1210' d='M2 3h1v1H2z'/%3E%3Cpath fill='%233f7d44' d='M8 2h1v1H8zM7 3h3v1H7zM8 4h1v1H8z'/%3E%3C/svg%3E") 0 0 / 36px 21px;
+  background-repeat: space no-repeat;
+}
+
+.menu-buttons { display: flex; flex-direction: column; gap: 14px; }
+.menu-buttons p { margin: 0; font-size: 16px; }
+nav.menu-buttons button { font-size: 24px; padding: 12px 16px; }
+.main-menu .notice { color: var(--red); font-weight: 600; }
+
+/* Buttons: a parchment block that lights up on hover and sinks a pixel when pressed. */
+.main-menu button {
+  font: 600 16px/1.2 var(--pixel); color: var(--ink); background: var(--parch); border: 0; border-radius: 0;
+  padding: 10px 16px; margin: var(--px); cursor: pointer; transition: none;
+  box-shadow: inset 0 var(--px) 0 0 var(--snow), inset 0 calc(-1 * var(--px)) 0 0 var(--parch-shade), var(--frame), 0 calc(2 * var(--px)) 0 0 var(--drop);
+}
+.main-menu button:hover { background: var(--snow); }
+.main-menu button:active, .main-menu button[aria-checked='true'] {
+  transform: translateY(var(--px));
+  box-shadow: inset 0 var(--px) 0 0 var(--parch-shade), var(--frame), 0 var(--px) 0 0 var(--drop);
+}
+.main-menu button:focus-visible, .main-menu input:focus-visible, .main-menu summary:focus-visible {
+  outline: var(--px) solid var(--river); outline-offset: calc(2 * var(--px));
+}
+.main-menu button:disabled, .main-menu button:disabled:hover {
+  opacity: 1; cursor: default; transform: none; color: rgba(74, 18, 16, 0.5); background: var(--parch-shade);
+  box-shadow: 0 calc(-1 * var(--px)) 0 0 var(--drop), 0 var(--px) 0 0 var(--drop), calc(-1 * var(--px)) 0 0 0 var(--drop), var(--px) 0 0 0 var(--drop);
+}
+/* The one big action: red, lit on top, its text with a pixel shadow. */
+.menu-buttons .primary {
+  font: 700 24px/1.1 var(--pixel); padding: 14px 16px; color: var(--snow); background: var(--red); text-shadow: 0 2px 0 var(--shadow);
+  box-shadow: inset 0 var(--px) 0 0 var(--red-lit), inset 0 calc(-1 * var(--px)) 0 0 var(--shadow), var(--frame), 0 calc(2 * var(--px)) 0 0 var(--drop);
+}
+.menu-buttons .primary:hover { background: #e4382b; }
+.menu-buttons .primary:active { box-shadow: inset 0 var(--px) 0 0 var(--shadow), var(--frame), 0 var(--px) 0 0 var(--drop); }
+.px-icon { width: 10px; height: 14px; image-rendering: pixelated; flex: none; }
+
 /* Sub-screens: Back and the screen's name on one line, the same on New village and Settings. */
-.screen-head { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; text-align: left; }
-.screen-head h2 { font-size: 24px; margin: 0; }
-.menu-buttons .back-button, .back-button { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; padding: 6px 12px 6px 10px; }
-.choice-label { font: 600 14px var(--serif); color: var(--wood); }
-.choice-hint { font-size: 13px; color: #6f634f; line-height: 1.35; }
-.menu-buttons .primary { font: 600 19px var(--serif); padding: 12px 16px; background: linear-gradient(#c4463a, #9c2f25); color: #fff; border-color: #7d241c; box-shadow: 0 1px 0 rgba(255,255,255,0.25) inset, 0 2px 4px rgba(60,20,10,0.3); }
-.menu-buttons .primary:hover { background: linear-gradient(#cf5043, #a8342a); }
-.menu-buttons .primary:focus-visible { outline-offset: 3px; }
+.screen-head { display: flex; align-items: center; gap: 16px; margin-bottom: 18px; text-align: left; }
+.main-menu h2 { font: 700 32px/1 var(--pixel); margin: 0; color: var(--ink); letter-spacing: 0; }
+.main-menu .back-button { display: inline-flex; align-items: center; gap: 8px; font-size: 16px; padding: 8px 14px 8px 12px; }
+
+/* Labels, hints and the choice rows. A chosen option is pushed in and filled with ink, like the map's Random. */
+.choice-field { display: flex; flex-direction: column; gap: 6px; text-align: left; }
+.choice-label { font: 600 16px var(--pixel); color: var(--ink); }
+.choice-hint { font-size: 16px; color: var(--ink-soft); line-height: 1.4; }
+.choice-group { display: flex; flex-wrap: wrap; gap: 6px 8px; }
+.menu-buttons .choice-group button { font-size: 16px; font-weight: 400; padding: 6px 5px; flex: 1 1 auto; }
+.main-menu .choice-group button[aria-checked='true'], .main-menu .choice-group button[aria-checked='true']:hover { background: var(--ink); color: var(--parch); font-weight: 600; box-shadow: inset 0 var(--px) 0 0 var(--shadow), var(--frame), 0 var(--px) 0 0 var(--drop); }
+
+/* Text fields: a sunken white slot in an ink frame, with a red caret. */
+.menu-buttons label { display: flex; flex-direction: column; gap: 6px; text-align: left; }
+.menu-buttons label input:not([type='checkbox']) {
+  font: 400 24px var(--pixel); color: var(--ink); caret-color: var(--red); padding: 8px 10px; margin: var(--px);
+  border: 0; border-radius: 0; background: var(--snow); box-shadow: inset 0 var(--px) 0 0 var(--parch-shade), var(--frame);
+}
+.menu-buttons label input::placeholder { color: rgba(74, 18, 16, 0.55); }
+
 /* New village: the map is the big choice on the left, everything else stacks beside it. */
-.new-game { display: grid; grid-template-columns: minmax(0, 1fr) minmax(390px, 0.9fr); grid-template-areas: 'map basics' 'map options' 'map actions'; grid-template-rows: auto auto 1fr; column-gap: 28px; row-gap: 16px; text-align: left; align-items: start; }
+.new-game { display: grid; grid-template-columns: minmax(0, 1fr) minmax(420px, 1fr); grid-template-areas: 'map basics' 'map options' 'map actions'; grid-template-rows: auto auto 1fr; column-gap: 30px; row-gap: 20px; text-align: left; align-items: start; }
 .new-game .location-field { grid-area: map; }
 .ng-basics { grid-area: basics; }
 .ng-options { grid-area: options; }
 .ng-actions { grid-area: actions; align-self: end; }
-.ng-basics, .ng-options, .ng-actions { display: flex; flex-direction: column; gap: 14px; }
-.new-game .location-map { width: 100%; border: 2px solid #6b1a1a; box-shadow: 0 3px 8px rgba(60, 30, 10, 0.25); }
-.menu-buttons .cozy-row { flex-direction: row; align-items: flex-start; gap: 12px; padding: 10px 12px; border: 1px solid #c9b28a; border-radius: 6px; background: rgba(255, 250, 238, 0.7); cursor: pointer; }
-.menu-buttons .cozy-row input { width: 20px; height: 20px; margin: 1px 0 0; padding: 0; accent-color: var(--red); flex: none; }
-.row-text { display: flex; flex-direction: column; gap: 2px; text-align: left; }
-.row-text b { font: 600 16px var(--serif); color: var(--ink); }
-.row-text small { font-size: 13px; color: #6f634f; line-height: 1.35; }
-.menu-buttons .ng-actions p { color: #6f634f; }
-.advanced { display: block; text-align: left; border: 1px solid #c9b28a; border-radius: 6px; padding: 0 12px; background: rgba(255, 250, 238, 0.7); }
-.advanced > summary { cursor: pointer; margin: 0; padding: 10px 0; font: 600 15px var(--serif); }
-.advanced[open] > summary { border-bottom: 1px dashed #d8c6a4; margin-bottom: 12px; }
-.advanced[open] { padding-bottom: 12px; }
-.advanced > :not(summary) + :not(summary) { margin-top: 12px; }
-.settings .choice-field { gap: 6px; margin-top: 8px; }
+.ng-basics, .ng-options, .ng-actions { display: flex; flex-direction: column; gap: 16px; }
+.menu-buttons .ng-actions p { color: var(--ink-soft); }
+
+/* Boxed rows (Advanced, Cozy mode): a flat parchment tray in a thin ink frame. */
+.advanced, .menu-buttons .cozy-row { background: var(--parch-shade); box-shadow: var(--frame); margin: var(--px); }
+.advanced { display: block; text-align: left; padding: 0 14px; }
+.advanced > summary { cursor: pointer; margin: 0; padding: 12px 0; font: 600 16px var(--pixel); list-style: none; display: flex; align-items: center; gap: 10px; }
+.advanced > summary::-webkit-details-marker { display: none; }
+.advanced > summary::before {
+  content: ''; width: 12px; height: 15px; flex: none; image-rendering: pixelated;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 5' shape-rendering='crispEdges'%3E%3Cpath fill='%234a1210' d='M0 0h1v5H0zM1 1h1v3H1zM2 2h1v1H2z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.advanced[open] > summary::before { transform: rotate(90deg); }
+.advanced[open] > summary { border-bottom: var(--px) dashed rgba(74, 18, 16, 0.35); margin-bottom: 14px; }
+.advanced[open] { padding-bottom: 14px; }
+.advanced > :not(summary) + :not(summary) { margin-top: 14px; }
+.advanced .muted { color: var(--ink-soft); }
+.menu-buttons .cozy-row { flex-direction: row; align-items: flex-start; gap: 12px; padding: 12px 14px; cursor: pointer; }
+/* A pixel checkbox: white slot, a green block with a white tick when on. */
+.menu-buttons .cozy-row input {
+  appearance: none; width: 21px; height: 21px; margin: 3px; padding: 0; flex: none; cursor: pointer;
+  background: var(--snow); box-shadow: inset 0 var(--px) 0 0 var(--parch-shade), var(--frame);
+}
+.menu-buttons .cozy-row input:checked {
+  background: var(--forest) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 7' shape-rendering='crispEdges'%3E%3Cpath fill='%23f6f4f0' d='M5 1h1v1H5zM4 2h1v1H4zM1 3h1v1H1zM3 3h1v1H3zM2 4h1v1H2z'/%3E%3C/svg%3E") center / 21px 21px no-repeat;
+  box-shadow: inset 0 var(--px) 0 0 var(--forest-light), var(--frame);
+}
+.row-text { display: flex; flex-direction: column; gap: 3px; text-align: left; }
+.row-text b { font: 600 24px var(--pixel); color: var(--ink); }
+.row-text small { font-size: 16px; color: var(--ink-soft); line-height: 1.4; }
+
 /* Settings: sections of full-width rows. A switch row shows its state with a switch, not with a colour alone. */
-.settings { gap: 22px; text-align: left; }
+.settings .choice-field { gap: 8px; margin-top: 8px; }
+.settings { gap: 24px; text-align: left; }
 .settings section { display: flex; flex-direction: column; gap: 12px; }
-.settings h3 { font: 600 17px var(--serif); color: var(--wood); margin: 0; padding-bottom: 6px; border-bottom: 1px dashed #c9b28a; }
-.menu-buttons .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; text-align: left; padding: 10px 14px; font-size: 15px; }
-.menu-buttons .switch-row[aria-pressed='true'] { background: linear-gradient(#fffaf0, #f1e4c9); color: var(--ink); border-color: #b9a582; box-shadow: 0 1px 0 rgba(255,255,255,0.8) inset, 0 1px 2px rgba(60,40,20,0.15); }
-.menu-buttons .switch-row[aria-pressed='true']:hover { background: linear-gradient(#fff6e2, #ead8b2); }
-.switch { position: relative; flex: none; width: 46px; height: 26px; border-radius: 13px; background: #b9a98d; box-shadow: 0 1px 3px rgba(0,0,0,0.3) inset; transition: background 0.15s; }
-.switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,0.35); transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1); }
-[aria-pressed='true'] > .switch { background: #2f6b45; }
-[aria-pressed='true'] > .switch::after { transform: translateX(20px); }
-@media (prefers-reduced-motion: reduce) { .switch, .switch::after { transition: none; } }
+.main-menu .settings h3 { font: 700 24px var(--pixel); color: var(--ink); margin: 0; padding-bottom: 8px; border-bottom: var(--px) dashed rgba(74, 18, 16, 0.35); }
+.menu-buttons .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; text-align: left; padding: 12px 14px; font-weight: 400; }
+/* A switch row is a toggle, not a choice: it stays up when on, and its switch shows the state. */
+.main-menu .switch-row[aria-pressed='true'] { transform: none; color: var(--ink); background: var(--parch); box-shadow: inset 0 var(--px) 0 0 var(--snow), inset 0 calc(-1 * var(--px)) 0 0 var(--parch-shade), var(--frame), 0 calc(2 * var(--px)) 0 0 var(--drop); }
+.main-menu .switch-row[aria-pressed='true']:hover { background: var(--snow); }
+.main-menu .switch {
+  position: relative; flex: none; width: 48px; height: 24px; margin: var(--px); background: var(--parch-shade);
+  box-shadow: inset 0 var(--px) 0 0 rgba(74, 18, 16, 0.25), var(--frame); border-radius: 0;
+}
+.main-menu .switch::after {
+  content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 0; background: var(--snow);
+  box-shadow: inset 0 calc(-1 * var(--px)) 0 0 var(--parch-shade), var(--frame); transition: transform 0.12s steps(3);
+}
+.main-menu [aria-pressed='true'] > .switch { background: var(--forest); box-shadow: inset 0 var(--px) 0 0 var(--forest-light), var(--frame); }
+.main-menu [aria-pressed='true'] > .switch::after { transform: translateX(24px); }
+@media (prefers-reduced-motion: reduce) { .main-menu .switch::after { transition: none; } }
 @media (max-width: 860px) {
   .new-game { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'basics' 'map' 'options' 'actions'; grid-template-rows: none; }
-  .ng-actions { position: sticky; bottom: 0; align-self: stretch; padding: 10px 0 12px; background: linear-gradient(transparent, #dccaa2 14px); z-index: 1; }
+  .ng-actions { position: sticky; bottom: 0; align-self: stretch; padding: 12px 0 14px; background: var(--parch); box-shadow: 0 calc(-1 * var(--px)) 0 0 var(--ink); margin: 0 -22px -22px; padding-inline: 22px; z-index: 1; }
   .main-menu-card.wide .ng-actions p { display: none; }
+  .main-menu-card.wide .title-block { flex-direction: column; gap: 10px; }
+  .px-panel { padding: 0 16px 16px; }
+  .stitch { margin: 0 -16px 18px; }
+  .ng-actions { margin: 0 -16px -16px; padding-inline: 16px; }
 }
-.menu-buttons label input { font: inherit; font-size: 16px; padding: 6px 10px; border: 1px solid #c9b28a; border-radius: 5px; background: #fff; }
-.menu-buttons p { margin: 0; font-size: 13px; }
-.choice-field { display: flex; flex-direction: column; gap: 4px; text-align: left; font-size: 14px; }
-.choice-group { display: flex; flex-wrap: wrap; gap: 6px; }
+
 /* The pixel-art location map: canvas scaled by whole steps, red circles and labels placed in percent. */
-.location-group { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.location-group { display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .location-map { position: relative; width: min(864px, 100%); aspect-ratio: 432 / 360; }
 .location-map canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.new-game .location-map { width: calc(100% - 2 * var(--px)); margin: var(--px); box-shadow: var(--frame), 0 calc(2 * var(--px)) 0 0 var(--drop); background: var(--parch); }
 .region-outlines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 /* Rough outlines: the regions have no real borders, so the line is thin and dashed. */
 .region-outline { fill: none; stroke: #d62a1e; stroke-width: 1.6px; stroke-dasharray: 7 4; stroke-linejoin: round; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 1px #f6ecc8) drop-shadow(0 0 1px #f6ecc8); }
 .region-outline.active { fill: rgba(214, 42, 30, 0.14); stroke-width: 2.6px; stroke-dasharray: none; }
-.menu-buttons .location-map button.location-dot {
-  position: absolute; transform: translate(-50%, -50%); width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%;
+.main-menu .location-map button.location-dot {
+  position: absolute; transform: translate(-50%, -50%); width: 48px; height: 48px; padding: 0; margin: 0; border: 0; border-radius: 50%;
   background: none; box-shadow: none; transition: none; display: flex; align-items: center; justify-content: center; cursor: pointer; flex: none;
 }
-.menu-buttons .location-map button.location-dot:hover { background: none; }
-.menu-buttons .location-map button.location-dot:active { transform: translate(-50%, -50%) scale(0.92); }
+.main-menu .location-map button.location-dot:hover { background: none; }
+.main-menu .location-map button.location-dot:active { transform: translate(-50%, -50%) scale(0.92); box-shadow: none; }
 /* The circle is 7 logical pixels drawn at 4x; hovering or focusing it grows it a whole step. */
 .location-dot .dot { width: 28px; height: 28px; display: block; filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.35)); }
 .location-dot:hover .dot, .location-dot:focus-visible .dot { width: 35px; height: 35px; }
 .location-dot:hover .ring, .location-dot:focus-visible .ring { fill: #ff8a6a; }
-.menu-buttons .location-map button.location-dot:focus-visible { outline: 3px solid #d9a040; outline-offset: -4px; }
+.main-menu .location-map button.location-dot:focus-visible { outline: var(--px) solid var(--river); outline-offset: -4px; }
 .location-dot .pennant { position: absolute; left: 50%; bottom: 50%; width: 15px; height: 24px; margin-bottom: 14px; transform: translateX(-2px); pointer-events: none; }
 /* The name of each place, written beside its circle in HTML so it stays sharp and readable. */
 .location-name {
-  position: absolute; white-space: nowrap; font: 700 14px/1 var(--serif); letter-spacing: 0.01em; color: #4a1010;
-  background: #f6ecc8; border: 2px solid #6b1a1a; padding: 4px 8px; box-shadow: 0 2px 0 rgba(0, 0, 0, 0.3);
+  position: absolute; white-space: nowrap; font: 600 16px/1 var(--pixel); color: var(--ink);
+  background: var(--parch); padding: 4px 7px; box-shadow: var(--frame), 0 calc(2 * var(--px)) 0 0 var(--drop);
 }
-.side-left .location-name { right: calc(50% + 20px); top: 50%; transform: translateY(-50%); }
-.side-right .location-name { left: calc(50% + 20px); top: 50%; transform: translateY(-50%); }
-.side-top .location-name { bottom: calc(50% + 20px); left: 50%; transform: translateX(-50%); }
-.side-bottom .location-name { top: calc(50% + 20px); left: 50%; transform: translateX(-50%); }
-.location-dot[aria-checked='true'].side-top .location-name { bottom: calc(50% + 40px); }
-.location-dot:hover .location-name, .location-dot:focus-visible .location-name { background: #6b1a1a; color: #f6ecc8; }
-.location-dot[aria-checked='true'] .location-name { background: #d62a1e; border-color: #6b1a1a; color: #fff; }
+.side-left .location-name { right: calc(50% + 22px); top: 50%; transform: translateY(-50%); }
+.side-right .location-name { left: calc(50% + 22px); top: 50%; transform: translateY(-50%); }
+.side-top .location-name { bottom: calc(50% + 22px); left: 50%; transform: translateX(-50%); }
+.side-bottom .location-name { top: calc(50% + 22px); left: 50%; transform: translateX(-50%); }
+.location-dot[aria-checked='true'].side-top .location-name { bottom: calc(50% + 42px); }
+.location-dot:hover .location-name, .location-dot:focus-visible .location-name { background: var(--ink); color: var(--parch); }
+.location-dot[aria-checked='true'] .location-name { background: var(--red); color: var(--snow); }
 .location-dot[aria-checked='true'] .ring { animation: ring-blink 1.4s steps(1) infinite; }
 @keyframes ring-blink { 50% { fill: #ff8a6a; } }
 @media (prefers-reduced-motion: reduce) { .location-dot[aria-checked='true'] .ring { animation: none; } }
 @media (max-width: 640px) {
-  .location-name { font-size: 11px; padding: 3px 5px; }
+  .title-scene { object-position: 78% 70%; }
+  .main-menu-card:not(.wide) { margin-top: 12vh; }
+  .location-name { font-size: 12px; padding: 3px 5px; }
   .location-dot .dot { width: 21px; height: 21px; }
   .location-dot:hover .dot, .location-dot:focus-visible .dot { width: 28px; height: 28px; }
+  .pixel-title { width: 232px; height: 80px; }
 }
-.menu-buttons .location-random { display: inline-flex; align-items: center; gap: 6px; font: 600 14px var(--serif); padding: 4px 12px; border: 2px solid #6b1a1a; border-radius: 0; background: #efe2bc; box-shadow: none; color: #6b1a1a; transition: none; }
-.menu-buttons .location-random[aria-checked='true'] { background: #6b1a1a; box-shadow: none; color: #efe2bc; }
+.menu-buttons .location-random { display: inline-flex; align-items: center; gap: 8px; font-size: 16px; padding: 6px 14px; }
+.main-menu .location-random[aria-checked='true'], .main-menu .location-random[aria-checked='true']:hover { background: var(--ink); color: var(--parch); box-shadow: inset 0 var(--px) 0 0 var(--shadow), var(--frame), 0 var(--px) 0 0 var(--drop); }
 .location-random .die { width: 14px; height: 14px; image-rendering: pixelated; }
-.menu-buttons .map-caption { font: italic 14px var(--serif); color: var(--wood); text-align: center; min-height: 1.3em; }
-.menu-buttons .choice-group button { font-size: 14px; padding: 5px 10px; flex: 1 1 auto; }
-.choice-group button[aria-checked='true'], .choice-group button[aria-checked='true']:hover { background: var(--red); color: #fff; border-color: var(--red); }
-/* The chosen button is red, so its focus ring sits off the fill where it can still be seen. */
-.choice-group button[aria-checked='true']:focus-visible { outline: 2px solid #d9a040; outline-offset: 2px; }
+.menu-buttons .map-caption { font: 400 16px var(--pixel); color: var(--ink); text-align: center; min-height: 1.3em; }
 .festival-score b, .modal h2 { font-family: var(--serif); }
 .log li.chronicle { font-family: var(--serif); }
 .location { margin: -6px 0 6px; font-size: 12px; }
