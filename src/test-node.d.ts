@@ -1,5 +1,6 @@
 // The project has no @types/node. Tests that read an asset file straight from disk
-// (see view/longhouseModel.test.ts) only need this one call.
+// (view/longhouseModel.test.ts, view/longHouse.test.ts) only need these two things.
 declare module 'node:fs' {
-  export function readFileSync(path: URL): { buffer: ArrayBuffer; byteOffset: number; byteLength: number };
+  export function readFileSync(path: URL | string): { buffer: ArrayBuffer; byteOffset: number; byteLength: number };
 }
+declare const process: { cwd(): string };

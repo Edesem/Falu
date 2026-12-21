@@ -10,6 +10,7 @@ import { DECOR_LOOKS } from './looks';
 import { field } from './crops';
 import { box, cyl, geo, markShared, mat, part } from './materials';
 import { houseVariety } from './houseVariety';
+import { LONG_HOUSE, addLongHouse, longHouseModel, longHouseScale, longHouseSpot, usesLongHouse } from './longHouse';
 import { WASH_COLOURS } from '../sim/houseUpgrades';
 import { hash2 } from './noise';
 import { mergeStatic } from './mergeStatic';
@@ -114,9 +115,12 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
   const has = (k: DecorKind) => !!dl && !!look.decor?.kinds.includes(k);
   const shutterColour = has('shutters') ? dl!.shutters : opts.shutters;
   const large = opts.size === 'large';
-  const hw = large ? 0.31 : 0.26;
-  const len = +((large ? 0.86 : 0.74) * v.length).toFixed(3);
-  const wallH = large ? 0.42 : 0.38;
+  // Houses with a porch and a thatched roof are drawn from the Blender model, once it has loaded.
+  const model = usesLongHouse(opts) ? longHouseModel() : undefined;
+  const fit = longHouseScale(large);
+  const hw = model ? LONG_HOUSE.hw * fit.x : large ? 0.31 : 0.26;
+  const len = model ? LONG_HOUSE.length * fit.z : +((large ? 0.86 : 0.74) * v.length).toFixed(3);
+  const wallH = model ? LONG_HOUSE.wallH : large ? 0.42 : 0.38;
   const rise = +((large ? 0.44 : 0.4) * v.pitch).toFixed(3);
   const plinth = 0.07;
   const z0 = -0.06;
@@ -124,44 +128,71 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
   const body = new THREE.Group();
   body.position.z = z0;
   g.add(body);
-  part(body, box(hw * 2 + 0.02, plinth, len + 0.02), mat(PLINTH, { map: 'stone' }), 0, plinth / 2, 0);
-  part(body, box(hw * 2, wallH - plinth, len), mat(opts.wash ? (Object.hasOwn(WASH_COLOURS, opts.wash) ? WASH_COLOURS[opts.wash] : v.wall) : v.wall, { map: 'plaster' }), 0, plinth + (wallH - plinth) / 2, 0);
-  // A painted band under the eaves, typical of the region.
-  part(body, box(hw * 2 + 0.004, 0.025, len + 0.004), mat(opts.shutters), 0, wallH - 0.04, 0);
-  gableRoof(body, hw, len, wallH, rise, roofMaterial(opts.roof, look.season, v.roofTint), mat('#8a6040', { map: 'planks', side: THREE.DoubleSide }), opts.porch ? 0.14 : 0.07);
-  if (winter) {
-    // Icicle-ish eave line of snow.
-    for (const side of [-1, 1]) part(body, box(0.03, 0.03, len + 0.1), mat(SNOW), side * (hw + 0.07), wallH - 0.02, 0);
-  }
-  if (v.beam) sunGable(body, hw, rise, wallH, len, shutterColour);
-  // Two windows look onto the street, one more on the yard side.
-  for (const x of [-0.11, 0.11]) {
-    window(body, shutterColour, x, wallH * 0.6, -len / 2 - 0.007, Math.PI, lit);
-    if (v.flowerBox || has('windowFlowers')) flowerBox(body, x, wallH * 0.6 - 0.08, -len / 2 - 0.03, winter, b.id, has('windowFlowers') ? dl!.flowers : undefined);
-  }
-  window(body, shutterColour, hw + 0.007, wallH * 0.6, -len * 0.25, Math.PI / 2, lit);
-  window(body, shutterColour, -hw - 0.007, wallH * 0.6, 0.05, -Math.PI / 2, lit);
-  if (has('windowFlowers')) {
-    flowerBox(body, hw + 0.03, wallH * 0.6 - 0.08, -len * 0.25, winter, b.id, dl!.flowers, Math.PI / 2);
-    flowerBox(body, -hw - 0.03, wallH * 0.6 - 0.08, 0.05, winter, b.id, dl!.flowers, Math.PI / 2);
-  }
-  // Door on the yard side.
-  part(body, box(0.012, 0.22, 0.11), mat(DARK_WOOD, { map: 'planks' }), hw + 0.006, plinth + 0.11, len * 0.12);
-  // Chimney, somewhere along the ridge.
-  const chimY = wallH + rise * 0.8;
-  const chimZ = len * 0.3 * v.chimney;
-  part(body, box(0.07, 0.22, 0.07), mat(winter ? '#e8e4de' : '#d9d2c4', { map: 'plaster' }), 0.08, chimY, chimZ);
-  part(body, box(0.09, 0.025, 0.09), mat('#8a7f72'), 0.08, chimY + 0.12, chimZ);
-  g.userData.smoke = new THREE.Vector3(0.08, chimY + 0.16, chimZ + z0);
-  if (b.upgrade) scaffold(body, hw, len, wallH);
-  if (opts.porch) {
-    // Tornác: a columned porch along the yard side.
-    part(body, box(0.12, 0.04, len * 0.8), mat('#9c8a72', { map: 'stone' }), hw + 0.07, 0.02, len * 0.05);
-    for (let i = 0; i < 4; i++) {
-      const z = -len * 0.32 + i * (len * 0.74) / 3;
-      part(body, cyl(0.016, 0.02, wallH - 0.04, 6), mat('#7a5232'), hw + 0.11, 0.04 + (wallH - 0.04) / 2, z);
+  if (model) {
+    const wash = opts.wash && Object.hasOwn(WASH_COLOURS, opts.wash) ? WASH_COLOURS[opts.wash] : v.wall;
+    const style = {
+      plaster: mat(wash),
+      plinth: mat(PLINTH),
+      // The thatch's colours are in the model; the shade multiplies them. Snow covers it in winter.
+      thatch: winter ? mat(SNOW, { rough: 0.8 }) : mat(tint('#ffffff', Math.min(1, v.roofTint)), { vertex: true }),
+      darkwood: mat(DARK_WOOD),
+      wood: mat(WOOD),
+      glass: lit ? litGlass : mat('#2c3a4a', { rough: 0.25 }),
+      shutters: mat(shutterColour),
+      stone: mat('#9c8a72'),
+    };
+    addLongHouse(body, model, style, large);
+    g.userData.model = 'longhouse';
+    const smoke = longHouseSpot(model.smoke, large);
+    g.userData.smoke = new THREE.Vector3(smoke.x, smoke.y, smoke.z + z0);
+    if (b.upgrade) scaffold(body, hw, len, wallH);
+    // Flower boxes under the windows: the street side's by choice of the house, the others once the family has added them.
+    for (const w of model.windows) {
+      const flowers = has('windowFlowers');
+      if (w.face === 'back' || !(flowers || (w.face === 'front' && v.flowerBox))) continue;
+      const at = longHouseSpot(w.position, large);
+      flowerBox(body, at.x, at.y - 0.08, at.z, winter, b.id, flowers ? dl!.flowers : undefined, w.face === 'front' ? 0 : Math.PI / 2);
     }
-    part(body, box(0.02, 0.06, len * 0.8), mat('#7a5232'), hw + 0.11, 0.14, len * 0.05);
+  } else {
+    part(body, box(hw * 2 + 0.02, plinth, len + 0.02), mat(PLINTH, { map: 'stone' }), 0, plinth / 2, 0);
+    part(body, box(hw * 2, wallH - plinth, len), mat(opts.wash ? (Object.hasOwn(WASH_COLOURS, opts.wash) ? WASH_COLOURS[opts.wash] : v.wall) : v.wall, { map: 'plaster' }), 0, plinth + (wallH - plinth) / 2, 0);
+    // A painted band under the eaves, typical of the region.
+    part(body, box(hw * 2 + 0.004, 0.025, len + 0.004), mat(opts.shutters), 0, wallH - 0.04, 0);
+    gableRoof(body, hw, len, wallH, rise, roofMaterial(opts.roof, look.season, v.roofTint), mat('#8a6040', { map: 'planks', side: THREE.DoubleSide }), opts.porch ? 0.14 : 0.07);
+    if (winter) {
+      // Icicle-ish eave line of snow.
+      for (const side of [-1, 1]) part(body, box(0.03, 0.03, len + 0.1), mat(SNOW), side * (hw + 0.07), wallH - 0.02, 0);
+    }
+    if (v.beam) sunGable(body, hw, rise, wallH, len, shutterColour);
+    // Two windows look onto the street, one more on the yard side.
+    for (const x of [-0.11, 0.11]) {
+      window(body, shutterColour, x, wallH * 0.6, -len / 2 - 0.007, Math.PI, lit);
+      if (v.flowerBox || has('windowFlowers')) flowerBox(body, x, wallH * 0.6 - 0.08, -len / 2 - 0.03, winter, b.id, has('windowFlowers') ? dl!.flowers : undefined);
+    }
+    window(body, shutterColour, hw + 0.007, wallH * 0.6, -len * 0.25, Math.PI / 2, lit);
+    window(body, shutterColour, -hw - 0.007, wallH * 0.6, 0.05, -Math.PI / 2, lit);
+    if (has('windowFlowers')) {
+      flowerBox(body, hw + 0.03, wallH * 0.6 - 0.08, -len * 0.25, winter, b.id, dl!.flowers, Math.PI / 2);
+      flowerBox(body, -hw - 0.03, wallH * 0.6 - 0.08, 0.05, winter, b.id, dl!.flowers, Math.PI / 2);
+    }
+    // Door on the yard side.
+    part(body, box(0.012, 0.22, 0.11), mat(DARK_WOOD, { map: 'planks' }), hw + 0.006, plinth + 0.11, len * 0.12);
+    // Chimney, somewhere along the ridge.
+    const chimY = wallH + rise * 0.8;
+    const chimZ = len * 0.3 * v.chimney;
+    part(body, box(0.07, 0.22, 0.07), mat(winter ? '#e8e4de' : '#d9d2c4', { map: 'plaster' }), 0.08, chimY, chimZ);
+    part(body, box(0.09, 0.025, 0.09), mat('#8a7f72'), 0.08, chimY + 0.12, chimZ);
+    g.userData.smoke = new THREE.Vector3(0.08, chimY + 0.16, chimZ + z0);
+    if (b.upgrade) scaffold(body, hw, len, wallH);
+    if (opts.porch) {
+      // Tornác: a columned porch along the yard side.
+      part(body, box(0.12, 0.04, len * 0.8), mat('#9c8a72', { map: 'stone' }), hw + 0.07, 0.02, len * 0.05);
+      for (let i = 0; i < 4; i++) {
+        const z = -len * 0.32 + i * (len * 0.74) / 3;
+        part(body, cyl(0.016, 0.02, wallH - 0.04, 6), mat('#7a5232'), hw + 0.11, 0.04 + (wallH - 0.04) / 2, z);
+      }
+      part(body, box(0.02, 0.06, len * 0.8), mat('#7a5232'), hw + 0.11, 0.14, len * 0.05);
+    }
   }
   if (v.woodpile) woodpile(g, -hw - 0.1, 0.1 + z0, winter);
   if (v.well) sweepWell(g, 0.38, 0.38, winter);
@@ -647,7 +678,7 @@ function patchSite(g: THREE.Group, b: Building): void {
 
 export function buildingKey(b: Building, look: BuildingLook): string {
   const f = b.done ? 1 : Math.floor((b.progress / b.required) * 20) / 20;
-  return [b.kind, f, look.season, look.familyColor, look.inhabited, look.festive, JSON.stringify(b.house), b.upgrade ? 'up' : '', look.decor?.kinds.length ? `${look.decor.culture}:${look.decor.kinds.join(',')}` : ''].join('|');
+  return [b.kind, f, look.season, look.familyColor, look.inhabited, look.festive, JSON.stringify(b.house), usesLongHouse(b.house) && longHouseModel() ? 'longhouse' : '', b.upgrade ? 'up' : '', look.decor?.kinds.length ? `${look.decor.culture}:${look.decor.kinds.join(',')}` : ''].join('|');
 }
 
 /** A building's model with its plain static parts merged into a few meshes: one per material, not one per plank. */
