@@ -1,8 +1,8 @@
 /*
  * The title screen's pixel type. Pixelify Sans sets the letters; its 5 reads as an S and its brackets as braces,
  * so digits and brackets come from Silkscreen, which draws them plainly. It also draws the Hungarian long accents
- * (Ő ő Ű ű) mirrored and ß like a B, so those five come from our corrected copies (tools/fonts/pixel_accents.py, licence in
- * fonts/OFL.txt). All of them are bundled, so they work offline.
+ * (Ő ő Ű ű) mirrored and ß like a B, so those five come from our corrected copies
+ * (tools/fonts/pixel_accents.py, licence in fonts/OFL.txt). All of them are bundled, so they work offline.
  */
 @import '@fontsource/pixelify-sans/400.css';
 @import '@fontsource/pixelify-sans/600.css';

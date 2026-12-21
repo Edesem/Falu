@@ -96,7 +96,7 @@ describe('pixel fonts', () => {
   it.each([400, 600, 700])('draws both long accents leaning right at weight %i', (weight) => {
     const tables = woffTables(readFileSync(new URL(`./fonts/falu-pixel-accents-${weight}.woff`, import.meta.url)));
     for (const char of HUNGARIAN_DOUBLE_ACUTE) {
-      // The two marks are the contours that sit entirely above the middle of the letter's topmost point.
+      // The two marks are the only contours lying wholly within 200 font units of the glyph's top.
       const all = contours(tables, char);
       const top = Math.max(...all.flat().map((p) => p.y));
       const marks = all.filter((c) => Math.min(...c.map((p) => p.y)) > top - 200);
