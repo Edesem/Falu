@@ -11,6 +11,7 @@ import { useAudio } from './audio';
 import { GRASS_LABEL, GRASS_NEXT, RESOLUTION_LABEL, RESOLUTION_NEXT } from './graphicsLabels';
 import { deltaClass, fmt, fmtDelta, RESOURCE_LABELS } from './labels';
 import { useUi } from './uiState';
+import { isGameKey } from './useKeyboardControls';
 import { useGame } from './useGame';
 
 const SPEEDS: { speed: Speed; label: string; icon: string }[] = [
@@ -44,7 +45,7 @@ export function TopBar({ onNewGame }: { onNewGame?: () => void } = {}) {
   const { state } = game;
   const delta = dailyDelta(state);
   const sound = useAudio();
-  const { selection, select } = useUi();
+  const { selection, select, tool, photo } = useUi();
   const fx = useSyncExternalStore(graphics.subscribe, () => graphics.settings);
   const idle = idleVillagers(state);
   // Each press goes to the next idle villager after the one already selected.
@@ -55,6 +56,18 @@ export function TopBar({ onNewGame }: { onNewGame?: () => void } = {}) {
   };
   const [menuOpen, setMenuOpen] = useState(false);
   const menu = useRef<HTMLSpanElement>(null);
+  // Esc opens the menu when it has nothing else to do: no dialog, build tool, photo mode or dock panel to put away.
+  // (The dock panel is still in the page while this runs, as its own Esc handler has not re-rendered yet.)
+  useEffect(() => {
+    if (menuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.repeat || !isGameKey(e)) return;
+      if (tool || photo || document.querySelector('.modal-backdrop, .dock-panel')) return;
+      setMenuOpen(true);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [menuOpen, tool, photo]);
   // Like any pop-up menu: Esc or a click anywhere else closes it.
   useEffect(() => {
     if (!menuOpen) return;
