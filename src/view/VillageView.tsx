@@ -874,7 +874,7 @@ export function VillageView() {
       ghost.visible = !!preview.ghost;
       if (preview.ghost) seatBox(ghost, preview.ghost);
       if (tool.type === 'building') {
-        const key = ghostKey(tool.kind, tool.house);
+        const key = ghostKey(tool.kind, tool.house, calendarOf(store.state.day).season);
         if (buildingGhost?.key !== key) {
           clearBuildingGhost();
           buildingGhost = { key, obj: buildGhost(store.state, tool.kind, tool.house) };

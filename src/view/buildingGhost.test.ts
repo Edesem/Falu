@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import * as THREE from 'three';
 import { createInitialState } from '../sim/state';
+import { isShared } from './materials';
 import { OVERLAY_LAYER } from './aoLayer';
 import { buildingModelUnmerged } from './buildings';
-import { buildGhost, ghostKey, ghostPose, GHOST_OPACITY } from './buildingGhost';
+import { buildGhost, disposeGhost, ghostKey, ghostPose, GHOST_OPACITY } from './buildingGhost';
 
 function meshes(root: THREE.Object3D): THREE.Mesh[] {
   const out: THREE.Mesh[] = [];
@@ -49,10 +50,27 @@ describe('buildGhost', () => {
   });
 });
 
+describe('disposeGhost', () => {
+  it('leaves the shared cached geometry alone and frees its own material copies', () => {
+    const s = createInitialState(1, 'Test');
+    const g = buildGhost(s, 'house');
+    const all = meshes(g);
+    const geoSpies = all.map((m) => vi.spyOn(m.geometry, 'dispose'));
+    const matSpies = all.flatMap((m) => (Array.isArray(m.material) ? m.material : [m.material]).map((x) => vi.spyOn(x, 'dispose')));
+    disposeGhost(g);
+    all.forEach((m, i) => expect(geoSpies[i]).toHaveBeenCalledTimes(isShared(m.geometry) ? 0 : 1));
+    matSpies.forEach((sp) => expect(sp).toHaveBeenCalled());
+  });
+});
+
 describe('ghostKey', () => {
+  it('changes with the season, so the ghost follows the look of the village', () => {
+    expect(ghostKey('house', undefined, 'summer')).not.toBe(ghostKey('house', undefined, 'winter'));
+  });
+
   it('differs for another kind, or for a house with other options', () => {
-    expect(ghostKey('storehouse')).not.toBe(ghostKey('field'));
-    expect(ghostKey('house', { size: 'small', roof: 'thatch', porch: false, shutters: '#fff' })).not.toBe(ghostKey('house', { size: 'large', roof: 'thatch', porch: false, shutters: '#fff' }));
+    expect(ghostKey('storehouse', undefined, 'summer')).not.toBe(ghostKey('field', undefined, 'summer'));
+    expect(ghostKey('house', { size: 'small', roof: 'thatch', porch: false, shutters: '#fff' }, 'summer')).not.toBe(ghostKey('house', { size: 'large', roof: 'thatch', porch: false, shutters: '#fff' }, 'summer'));
   });
 });
 
