@@ -931,6 +931,7 @@ export function VillageView() {
     const nameLabels = new Map<number, HTMLDivElement>();
     const labelSpot = new THREE.Vector3();
     function placeNameLabels(on: boolean) {
+      if (on) nameTag.hidden = true; // the hover tag is redundant now
       const live = on ? allBadges(store.state, (id) => villagerMeshes.get(id)?.visible === true) : [];
       const w = mount.clientWidth;
       const h = mount.clientHeight;
