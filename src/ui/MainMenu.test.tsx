@@ -6,6 +6,7 @@ import { createInitialState } from '../sim/state';
 import { GameProvider } from './useGame';
 import { MainMenu, seedFromText } from './MainMenu';
 import { REGIONS } from '../sim/newGame';
+import { graphics } from '../view/graphics';
 
 // jsdom has no canvas; the map component skips drawing when there is no 2d context.
 beforeEach(() => {
@@ -77,9 +78,40 @@ describe('MainMenu', () => {
     renderMenu();
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     expect(screen.getByRole('button', { name: 'Lighting effects' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Resolution/ })).toBeTruthy();
+    expect(screen.getByRole('radiogroup', { name: 'Resolution' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(screen.getByRole('button', { name: 'New Game' })).toBeTruthy();
+  });
+
+  it('Settings shows every choice with its effect spelled out, and changes resolution and grass by picking', () => {
+    renderMenu();
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    expect(screen.getByRole('heading', { name: 'Settings' })).toBeTruthy();
+    expect(screen.getByText(/halves the blades/i)).toBeTruthy();
+    pick('Resolution', 'Fast');
+    expect(graphics.settings.resolution).toBe('fast');
+    pick('Grass', 'Reduced');
+    expect(graphics.settings.grass).toBe('reduced');
+    expect(within(screen.getByRole('radiogroup', { name: 'Grass' })).getByRole('radio', { name: 'Reduced' }).getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('gives New Game and Settings the same header: a Back button and the screen title', () => {
+    renderMenu();
+    fireEvent.click(screen.getByRole('button', { name: 'New Game' }));
+    expect(screen.getByRole('heading', { name: 'New village' })).toBeTruthy();
+    expect(document.querySelector('.screen-head button')?.textContent).toContain('Back');
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    expect(document.querySelector('.screen-head button')?.textContent).toContain('Back');
+  });
+
+  it('explains Cozy mode in a visible line and ends the New Game form with the Found button', () => {
+    renderMenu();
+    fireEvent.click(screen.getByRole('button', { name: 'New Game' }));
+    expect(screen.getByText(/shortages only slow things down/i)).toBeTruthy();
+    const form = screen.getByRole('form', { name: 'New village' });
+    const buttons = within(form).getAllByRole('button');
+    expect(buttons[buttons.length - 1].textContent).toBe('Found the village');
   });
 
   const pick = (group: string, option: string | RegExp) =>

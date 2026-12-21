@@ -56,7 +56,7 @@ export const REGION_CENTRES: Record<string, { lat: number; lon: number }> = {
 };
 
 /** Which side of its pin each region's name is written on, so the names never overlap. */
-const SIDES: Record<string, MapLocation['side']> = { Szilágyság: 'top', Kalotaszeg: 'left', Mezőség: 'bottom', Székelyföld: 'right', Barcaság: 'bottom' };
+const SIDES: Record<string, MapLocation['side']> = { Szilágyság: 'top', Kalotaszeg: 'left', Mezőség: 'bottom', Székelyföld: 'top', Barcaság: 'bottom' };
 
 /** One pin per entry of `start.regions` (same order as REGIONS in sim/newGame.ts), at the heart of its region. */
 export const LOCATIONS: Record<number, MapLocation> = Object.fromEntries(
