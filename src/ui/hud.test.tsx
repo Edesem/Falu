@@ -255,3 +255,48 @@ describe('Dock badges', () => {
     expect(screen.getByTestId('badge-festival').textContent).toMatch(/5/);
   });
 });
+
+describe('renaming the village', () => {
+  it('clicking the name opens a text box; Enter saves the new name', () => {
+    const store = renderWith(<TopBar />);
+    fireEvent.click(screen.getByRole('button', { name: /rename village/i }));
+    const input = screen.getByRole('textbox', { name: /village name/i });
+    fireEvent.change(input, { target: { value: 'Kisfalu' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(store.state.villageName).toBe('Kisfalu');
+    expect(screen.getByRole('button', { name: /rename village/i }).textContent).toContain('Kisfalu');
+  });
+
+  it('Escape cancels and keeps the old name', () => {
+    const store = renderWith(<TopBar />);
+    const old = store.state.villageName;
+    fireEvent.click(screen.getByRole('button', { name: /rename village/i }));
+    const input = screen.getByRole('textbox', { name: /village name/i });
+    fireEvent.change(input, { target: { value: 'Nope' } });
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(store.state.villageName).toBe(old);
+  });
+
+  it('Escape then the blur that follows still keeps the old name', () => {
+    const store = renderWith(<TopBar />);
+    const old = store.state.villageName;
+    fireEvent.click(screen.getByRole('button', { name: /rename village/i }));
+    const input = screen.getByRole('textbox', { name: /village name/i });
+    fireEvent.change(input, { target: { value: 'Nope' } });
+    act(() => {
+      fireEvent.keyDown(input, { key: 'Escape' });
+      fireEvent.blur(input); // a real browser blurs the input as it is removed
+    });
+    expect(store.state.villageName).toBe(old);
+  });
+
+  it('an empty name is not saved', () => {
+    const store = renderWith(<TopBar />);
+    const old = store.state.villageName;
+    fireEvent.click(screen.getByRole('button', { name: /rename village/i }));
+    const input = screen.getByRole('textbox', { name: /village name/i });
+    fireEvent.change(input, { target: { value: '  ' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(store.state.villageName).toBe(old);
+  });
+});

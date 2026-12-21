@@ -15,6 +15,59 @@ import { fmt, fmtDelta, RESOURCE_LABELS, runwayText } from './labels';
 import { useUi } from './uiState';
 import { isGameKey } from './useKeyboardControls';
 import { useGame } from './useGame';
+import { MAX_VILLAGE_NAME } from '../sim/commands';
+
+/** The village name. Click it to rename the village: it shows a small pencil so it looks editable. */
+function VillageName() {
+  const game = useGame();
+  const { state } = game;
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState('');
+  const cancelled = useRef(false);
+  const save = () => {
+    // An empty name is dropped quietly: the old name stays.
+    if (!cancelled.current && text.trim() && text.trim() !== state.villageName) game.dispatch({ type: 'renameVillage', name: text });
+    setEditing(false);
+  };
+  if (editing) {
+    return (
+      <span className="village-name editing">
+        <input
+          aria-label="Village name"
+          value={text}
+          maxLength={MAX_VILLAGE_NAME}
+          autoFocus
+          onFocus={(e) => e.currentTarget.select()}
+          onChange={(e) => setText(e.target.value)}
+          onBlur={save}
+          onKeyDown={(e) => {
+            e.stopPropagation();
+            if (e.key === 'Enter') save();
+            if (e.key === 'Escape') {
+              cancelled.current = true;
+              setEditing(false);
+            }
+          }}
+        />
+      </span>
+    );
+  }
+  return (
+    <button
+      className="village-name"
+      aria-label={`Rename village (${state.villageName})`}
+      title={`${state.location}. Click to rename the village.`}
+      onClick={() => {
+        setText(state.villageName);
+        cancelled.current = false;
+        setEditing(true);
+      }}
+    >
+      <b>{state.villageName}</b>
+      <Icon name="edit" size={13} />
+    </button>
+  );
+}
 
 const SPEEDS: { speed: Speed; label: string; icon: IconName }[] = [
   { speed: 'paused', label: 'Pause', icon: 'pause' },
@@ -112,9 +165,7 @@ export function TopBar({ onNewGame }: { onNewGame?: () => void } = {}) {
   }, [menuOpen]);
   return (
     <header className="topbar">
-      <span className="village-name" title={state.location}>
-        <b>{state.villageName}</b>
-      </span>
+      <VillageName />
       <strong className="date">{formatDate(state.day)}</strong>
       <Clock />
       <span className="speeds">

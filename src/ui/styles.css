@@ -33,6 +33,11 @@ h2 { font: 600 16px/1.2 var(--serif); margin: 0 0 8px; color: var(--wood); lette
 }
 .topbar::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--folk-band); opacity: 0.9; }
 .topbar button { padding: 2px 7px; }
+.topbar button.village-name { display: inline-flex; align-items: center; gap: 6px; background: transparent; border: 1px dashed transparent; border-radius: 6px; color: inherit; cursor: text; padding: 2px 6px; }
+.topbar button.village-name .icon { opacity: 0.55; }
+.topbar button.village-name:hover, .topbar button.village-name:focus-visible { border-color: rgba(243, 223, 180, 0.6); background: rgba(255,255,255,0.08); }
+.topbar button.village-name:hover .icon, .topbar button.village-name:focus-visible .icon { opacity: 1; }
+.topbar .village-name input { font: 700 19px/1 var(--serif); width: 11em; max-width: 40vw; padding: 2px 6px; }
 .topbar .village-name b { font: 700 19px/1 var(--serif); letter-spacing: 0.02em; }
 .topbar .date { font: 600 14px var(--serif); color: #f3dfb4; }
 .topbar .clock { font: 600 14px var(--serif); color: #f3dfb4; white-space: nowrap; }

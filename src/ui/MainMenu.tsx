@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
+import { MAX_VILLAGE_NAME } from '../sim/commands';
 import { graphics } from '../view/graphics';
 import { useAudio } from './audio';
 import { GRASS_LABEL, RESOLUTION_LABEL } from './graphicsLabels';
@@ -191,7 +192,7 @@ function NewGame({ onStart, back }: { onStart: () => void; back: () => void }) {
       <div className="ng-basics">
       <label>
         <span className="choice-label">Village name</span>
-        <input aria-label="Village name" value={name} onChange={(e) => setName(e.target.value)} maxLength={30} autoFocus />
+        <input aria-label="Village name" value={name} onChange={(e) => setName(e.target.value)} maxLength={MAX_VILLAGE_NAME} autoFocus />
       </label>
       <ChoiceGroup
         label="Founding family"
