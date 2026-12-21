@@ -70,6 +70,28 @@ export function leafCardCount(g: THREE.BufferGeometry): number {
 }
 
 /**
+ * Moves every leaf card whose lowest corner is below `floor` straight up, whole, until that corner sits on the floor.
+ * A tree's leaf cards are big (about a fifth of its height on an oak), so one hanging off a low twig would reach the
+ * ground and hide the trunk; lifted, it still hangs from about the same twig. A card that would then reach above
+ * `ceiling` (the far tier's grown cards can) is squashed to fit between the two, so the tree keeps its height.
+ */
+export function liftLeafCards(g: THREE.BufferGeometry, floor: number, ceiling = Infinity): void {
+  const pos = g.attributes.position;
+  for (let c = 0; c < leafCardCount(g); c++) {
+    let low = Infinity;
+    let high = -Infinity;
+    for (let v = 0; v < CARD_VERTS; v++) {
+      low = Math.min(low, pos.getY(c * CARD_VERTS + v));
+      high = Math.max(high, pos.getY(c * CARD_VERTS + v));
+    }
+    if (low >= floor) continue;
+    const squash = Math.min(1, (ceiling - floor) / Math.max(1e-9, high - low));
+    for (let v = 0; v < CARD_VERTS; v++) pos.setY(c * CARD_VERTS + v, floor + (pos.getY(c * CARD_VERTS + v) - low) * squash);
+  }
+  pos.needsUpdate = true;
+}
+
+/**
  * A copy of a leaf mesh with only every `keepEvery`-th card, each grown by `grow` about its own centre: the same crown
  * outline with fewer cards, for the far tier (leaves first, branches last: at a distance only the outline shows).
  */

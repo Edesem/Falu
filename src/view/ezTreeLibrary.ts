@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { markShared } from './materials';
-import { crownNormals, crownShade, leadingBranches, thinLeafCards, trunkStub } from './treeGeometry';
-import { FAR_LEAVES, TREE_TIERS, VARIANTS, crownSpread, keptBranches, tunedOptions, variantSeeds, type Species, type TunableOptions } from './treeSpecies';
+import { crownNormals, crownShade, leadingBranches, liftLeafCards, thinLeafCards, trunkStub } from './treeGeometry';
+import { FAR_LEAVES, TREE_TIERS, VARIANTS, bareTrunk, crownSpread, keptBranches, tunedOptions, variantSeeds, type Species, type TunableOptions } from './treeSpecies';
 
 /** One generated tree shape: branch and leaf geometry normalised to unit height, with the species' shared materials. */
 export interface TreeModel {
@@ -74,13 +74,17 @@ export function lightFromOutside(material: THREE.MeshPhongMaterial): void {
 /**
  * Moves a model to stand on y = 0 at unit height, and widens it by the species' crown spread (x and z only, so the
  * height stays one scale number). Branches and leaves are fitted together so they keep their relation.
+ * A tree stands on the foot of its trunk (`onTrunk`: the first branch vertex, on the trunk's bottom ring), never on its
+ * lowest point: a branch or leaf that hangs lower would otherwise lift the trunk off the ground. A bush has no trunk to
+ * show and stands on its lowest point.
  */
-function fitToUnit(branches: THREE.BufferGeometry, leaves: THREE.BufferGeometry, spread = 1): void {
+function fitToUnit(branches: THREE.BufferGeometry, leaves: THREE.BufferGeometry, spread = 1, onTrunk = false): void {
   branches.computeBoundingBox();
   leaves.computeBoundingBox();
   const box = branches.boundingBox!.clone().union(leaves.boundingBox!);
-  const k = 1 / Math.max(0.001, box.max.y - box.min.y);
-  const fit = new THREE.Matrix4().makeScale(k * spread, k, k * spread).multiply(new THREE.Matrix4().makeTranslation(0, -box.min.y, 0));
+  const base = onTrunk ? branches.attributes.position.getY(0) : box.min.y;
+  const k = 1 / Math.max(0.001, box.max.y - base);
+  const fit = new THREE.Matrix4().makeScale(k * spread, k, k * spread).multiply(new THREE.Matrix4().makeTranslation(0, -base, 0));
   branches.applyMatrix4(fit);
   leaves.applyMatrix4(fit);
 }
@@ -134,7 +138,8 @@ export function buildTreeLibrary(ez: EzModule, gameSeed: number): TreeLibrary {
           branches = trunkStub(branches, options.branch.sections[0], options.branch.segments[0], FAR_LEAVES[species].trunkSections);
           leaves = thinLeafCards(leaves, FAR_LEAVES[species].keepEvery, FAR_LEAVES[species].grow);
         }
-        fitToUnit(branches, leaves, crownSpread(species));
+        fitToUnit(branches, leaves, crownSpread(species), true);
+        liftLeafCards(leaves, bareTrunk(species), 1);
         shadeCrown(leaves, species);
         branches.computeBoundingSphere();
         leaves.computeBoundingSphere();

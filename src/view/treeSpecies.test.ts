@@ -129,11 +129,12 @@ describe('tuned EZ-Tree options', () => {
     expect(o.leaves.count).toBeLessThan(30);
   });
 
-  it('gives the spruce side branches, starting near the ground and drooping, with a thick trunk hidden by branches', () => {
+  it('gives the spruce drooping side branches that start a little way up the trunk, not at the ground', () => {
     for (const tier of TIERS) {
       const o = tunedOptions(preset(), 'spruce', tier);
       expect(o.branch.levels).toBeGreaterThanOrEqual(2);
-      expect(o.branch.start[1]).toBeLessThanOrEqual(0.08);
+      expect(o.branch.start[1]).toBeGreaterThanOrEqual(0.15);
+      expect(o.branch.start[1]).toBeLessThanOrEqual(0.25);
       expect(o.branch.angle[1]).toBeGreaterThanOrEqual(95);
       expect(o.branch.force.strength).toBeLessThan(0);
       expect(o.branch.children[1]).toBeGreaterThan(0);

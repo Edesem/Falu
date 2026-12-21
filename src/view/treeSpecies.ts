@@ -138,6 +138,16 @@ export function crownSpread(species: Species): number {
   return CROWN_SPREAD[species];
 }
 
+/**
+ * How far up the trunk, as a fraction of the tree's height, no leaf reaches: the bare trunk under the crown. The
+ * branches are shaped to start above it, and the few leaf cards that still hang lower are lifted to it (`liftLeafCards`).
+ */
+const BARE_TRUNK: Record<Species, number> = { spruce: 0.1, oak: 0.18 };
+
+export function bareTrunk(species: Species): number {
+  return BARE_TRUNK[species];
+}
+
 /** Radius of the invisible pick cylinder round a tree, as a fraction of its height: it must cover the crown, gaps between leaf cards included. */
 const PICK_RADIUS: Record<Species, number> = { spruce: 0.2, oak: 0.42 };
 
@@ -146,17 +156,18 @@ export function pickRadius(species: Species): number {
 }
 
 /**
- * The Norway spruce, built on EZ-Tree's evergreen generator: a cone widest at the base, with drooping spokes that start
- * close to the ground and carry side twigs (`levels: 2`; the stock pine has one level of bare spokes), so the needle
- * cards, many and small, hide the trunk. Spokes grow shorter towards the top because EZ-Tree scales evergreen branch
+ * The Norway spruce, built on EZ-Tree's evergreen generator: a cone widest at the base, with drooping spokes that carry
+ * side twigs (`levels: 2`; the stock pine has one level of bare spokes), so the needle cards, many and small, hide the
+ * trunk above its foot. The spokes start a fifth of the way up and droop gently, so the lowest ones end above the
+ * ground and a stretch of bare trunk shows under the cone (spokes from near the ground hung below the trunk's foot). Spokes grow shorter towards the top because EZ-Tree scales evergreen branch
  * length by what is left of the trunk above them.
  */
 const SPRUCE = {
   levels: 2,
   length: { 1: 24, 2: 9 } as Record<number, number>,
   radius: { 1: 0.3, 2: 0.7 } as Record<number, number>,
-  angle: { 1: 112, 2: 58 } as Record<number, number>,
-  start: { 1: 0.04, 2: 0.2 } as Record<number, number>,
+  angle: { 1: 106, 2: 58 } as Record<number, number>,
+  start: { 1: 0.2, 2: 0.2 } as Record<number, number>,
   sections: { 0: 6, 1: 4, 2: 1 } as Record<number, number>,
   segments: { 0: 5, 1: 3, 2: 3 } as Record<number, number>,
   children: { 1: 3, 2: 0 } as Record<number, number>,
@@ -179,10 +190,12 @@ const OAK = {
   children: { 0: 6, 1: 3, 2: 3 } as Record<number, number>,
   leaves: { count: 2, size: 3.1 },
   // A short trunk, and limbs that leave it at a wide angle: a dome wider than it is tall, not a tall leader with a few branches.
+  // The limbs start halfway up and their side branches and twigs do not sag, so the crown sits on a bare trunk instead
+  // of hanging to the ground like a big bush.
   length: { 0: 30, 1: 26 } as Record<number, number>,
-  angle: { 1: 60, 2: 52 } as Record<number, number>,
-  start: { 1: 0.4 } as Record<number, number>,
-  force: -0.006,
+  angle: { 1: 60, 2: 40 } as Record<number, number>,
+  start: { 1: 0.5 } as Record<number, number>,
+  force: 0,
 };
 
 /**
