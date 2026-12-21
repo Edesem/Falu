@@ -95,9 +95,21 @@ export function fmt(n: number): string {
   return Math.round(n).toLocaleString('en');
 }
 
+function roundDelta(n: number): number {
+  return Math.round(n * 10) / 10;
+}
+
+/** A per-day change as text: `+2.5/day`, `−3/day`, or a plain `0/day` when nothing changes. */
 export function fmtDelta(n: number): string {
-  const r = Math.round(n * 10) / 10;
-  return `${r >= 0 ? '+' : '−'}${Math.abs(r)}/day`;
+  const r = roundDelta(n);
+  if (r === 0) return '0/day';
+  return `${r > 0 ? '+' : '−'}${Math.abs(r)}/day`;
+}
+
+/** The CSS class for a per-day change: grey when nothing changes, green for a gain, red for a loss. */
+export function deltaClass(n: number): 'zero' | 'pos' | 'neg' {
+  const r = roundDelta(n);
+  return r === 0 ? 'zero' : r > 0 ? 'pos' : 'neg';
 }
 
 export const BUILDING_LABELS: Record<string, string> = {

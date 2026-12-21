@@ -44,6 +44,7 @@ h2 { font: 600 16px/1.2 var(--serif); margin: 0 0 8px; color: var(--wood); lette
 .resource small { opacity: 0.8; }
 .resource small.neg { color: #ff9c8a; }
 .resource small.pos { color: #b6e3a5; }
+.resource small.zero { color: #b8b8b8; }
 
 .stage { flex: 1; position: relative; min-height: 0; background: #cfe0b5; overflow: hidden; }
 .panel {
