@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { crownNormals, crownShade, leadingBranches, leafCardCount, thinLeafCards, trunkStub } from './treeGeometry';
+import { crownNormals, crownShade, leadingBranches, leafCardCount, liftLeafCards, thinLeafCards, trunkStub } from './treeGeometry';
 
 /** `n` unit leaf cards (4 vertices, 6 indices each) laid out along x, like EZ-Tree's. */
 function cards(n: number): THREE.BufferGeometry {
@@ -160,5 +160,41 @@ describe('slicing keeps the attribute layout', () => {
     const kept = leadingBranches(g, [[1, 1, 1]]);
     expect(kept.attributes.position.count).toBe(12);
     expect(kept.index!.count).toBe(12);
+  });
+});
+
+describe('lifting low leaf cards', () => {
+  const bottoms = (g: THREE.BufferGeometry) => {
+    const p = g.attributes.position;
+    return Array.from({ length: leafCardCount(g) }, (_, c) => Math.min(...[0, 1, 2, 3].map((v) => p.getY(c * 4 + v))));
+  };
+
+  it('moves a card that reaches below the floor up until its bottom sits on the floor, keeping its shape', () => {
+    const g = cards(2);
+    g.translate(0, -0.6, 0); // both cards span y -0.6 to 0.4
+    const p = g.attributes.position;
+    p.setY(4, 2); // the second card is taller: one corner reaches up to 2
+    liftLeafCards(g, 0.2);
+    expect(bottoms(g)).toEqual([0.2, 0.2].map((v) => expect.closeTo(v, 5)));
+    // The first card moved up by 0.8 as a whole: its top went from 0.4 to 1.2.
+    expect(p.getY(0)).toBeCloseTo(1.2, 5);
+    expect(p.getY(4)).toBeCloseTo(2.8, 5);
+  });
+
+  it('squashes a card too tall to fit between the floor and the ceiling, so a crown keeps its height', () => {
+    const g = cards(1);
+    g.scale(1, 3, 1); // y 0 to 3
+    g.translate(0, -1, 0); // y -1 to 2
+    liftLeafCards(g, 0.5, 2);
+    const ys = [0, 1, 2, 3].map((v) => g.attributes.position.getY(v));
+    expect(Math.min(...ys)).toBeCloseTo(0.5, 5);
+    expect(Math.max(...ys)).toBeCloseTo(2, 5);
+  });
+
+  it('leaves cards that are already above the floor where they are', () => {
+    const g = cards(3);
+    const before = Array.from(g.attributes.position.array);
+    liftLeafCards(g, 0);
+    expect(Array.from(g.attributes.position.array)).toEqual(before);
   });
 });
