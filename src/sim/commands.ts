@@ -92,6 +92,7 @@ function runCommand(state: GameState, cmd: Command): string | null {
       if (v.job !== cmd.job && !hasRoomFor(state, cmd.job)) return 'No free places for this job — build more';
       endTask(state, v, dayFractionOf(cmd.dayFraction), { restoreJob: false }); // choosing a job by hand replaces any order
       v.job = cmd.job;
+      v.stay = undefined;
       return null;
     }
     case 'orderVillager': {

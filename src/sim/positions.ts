@@ -99,7 +99,13 @@ export { slotPoint };
 
 export { yardPoint, yardOf };
 
+/** Whether this villager stands where a building they finished went up, all day and all night, instead of going home: idle, or a builder with no site open. */
+export function staysPut(s: GameState, v: Villager): boolean {
+  return !!v.stay && !v.task && (v.job === 'idle' || (v.job === 'builder' && !s.buildings.some((b) => !b.done)));
+}
+
 export function workplaceOf(s: GameState, v: Villager): Point {
+  if (staysPut(s, v)) return [v.stay!.x, v.stay!.y];
   // Work that yields nothing this season (fields in winter) is done indoors.
   if (v.job !== 'idle' && v.job !== 'builder' && JOB_SPECS[v.job]?.perDay[calendarOf(s.day).season] === 0) return homeOf(s, v);
   const coworkers = s.villagers.filter((o) => o.job === v.job);
@@ -264,6 +270,8 @@ export function villagerPosition(s: GameState, v: Villager, dayFraction: number,
 }
 
 function routinePosition(s: GameState, v: Villager, dayFraction: number, house: Point, home: Point): Point {
+  // Someone left standing by a finished building stays there rather than walking home for the night.
+  if (staysPut(s, v)) house = home = [v.stay!.x, v.stay!.y];
   let workAt = workPosition(s, v);
   const task = v.task;
   if (task?.type === 'gather') {
