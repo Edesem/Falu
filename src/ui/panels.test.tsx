@@ -33,11 +33,32 @@ function renderWith(ui: React.ReactNode, store = new GameStore(createFullVillage
 }
 
 describe('TopBar', () => {
-  it('shows the date and each resource with its change per day', () => {
+  it('shows the date and the stock of each resource', () => {
     renderWith(<TopBar />);
     expect(screen.getByText('Year 1, Spring, day 1')).toBeTruthy();
     expect(screen.getByTestId('res-food').textContent).toMatch(/300/);
-    expect(screen.getByTestId('res-food').textContent).toMatch(/\/day/);
+  });
+
+  it('shows a rate only when a stock is shrinking, with how long it lasts', () => {
+    const store = new GameStore();
+    store.state.resources.food = 40;
+    store.state.villagers.forEach((v) => (v.job = 'idle')); // nobody works, everybody eats
+    renderWith(<TopBar />, store);
+    const food = screen.getByTestId('res-food');
+    expect(food.textContent).toMatch(/−[\d.]+\/day/);
+    expect(food.textContent).toMatch(/days? left/);
+  });
+
+  it('keeps quiet about a stock that will last a long while', () => {
+    const store = new GameStore();
+    store.state.resources.wood = 80;
+    renderWith(<TopBar />, store);
+    expect(screen.getByTestId('res-wood').textContent).not.toMatch(/\/day/);
+  });
+
+  it('leaves out a resource the village has none of and makes none of', () => {
+    renderWith(<TopBar />);
+    expect(screen.queryByTestId('res-cloth')).toBeNull();
   });
 
   it('has only pause and normal speed buttons', () => {

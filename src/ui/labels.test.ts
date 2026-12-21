@@ -1,4 +1,4 @@
-import { deltaClass, fmtDelta } from './labels';
+import { deltaClass, fmtDelta, runwayText } from './labels';
 
 describe('fmtDelta', () => {
   it('shows zero without a plus sign', () => {
@@ -22,5 +22,17 @@ describe('deltaClass', () => {
     expect(deltaClass(0.04)).toBe('zero');
     expect(deltaClass(1)).toBe('pos');
     expect(deltaClass(-1)).toBe('neg');
+  });
+});
+
+describe('runwayText', () => {
+  it('says how many days a shrinking stock lasts', () => {
+    expect(runwayText(30, -10)).toBe('3 days left');
+    expect(runwayText(5, -10)).toBe('1 day left');
+  });
+  it('says nothing when the stock is steady, growing or already empty', () => {
+    expect(runwayText(30, 0)).toBeNull();
+    expect(runwayText(30, 4)).toBeNull();
+    expect(runwayText(0, -3)).toBeNull();
   });
 });

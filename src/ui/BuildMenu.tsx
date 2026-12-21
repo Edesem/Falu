@@ -193,7 +193,8 @@ export function BuildMenu() {
           </>
         ) : (
           <small>
-            {fmtCost(cost)} · {room[kind] ? 'room to build' : 'no room yet'}
+            {fmtCost(cost)}
+            {!room[kind] && <span className="no-room"> · no room yet</span>}
           </small>
         )}
       </li>

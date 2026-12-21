@@ -430,3 +430,57 @@ button.small { font-size: 11px; padding: 0 5px; }
 .photo-row input[type='range'] { flex: 1; min-width: 80px; }
 .photo-row button.on { font-weight: 700; }
 .app.photo .modal-backdrop { display: none; }
+
+/* ---- HUD declutter pass: the top bar, dock and goals show only what the player needs next. ---- */
+.icon { flex: none; vertical-align: -3px; }
+.topbar { gap: 16px; }
+.topbar .resources { gap: 6px; font-size: 14px; }
+.topbar .resource { padding: 2px 10px; background: rgba(255,255,255,0.08); font-variant-numeric: tabular-nums; }
+.topbar .resource b { font-weight: 700; }
+/* A shrinking stock stands out; everything calm stays plain. */
+.topbar .resource.losing { background: rgba(178, 58, 46, 0.35); box-shadow: 0 0 0 1px rgba(255, 156, 138, 0.55) inset; }
+.topbar .speeds button { padding: 3px 8px; }
+.topbar .clock { display: inline-flex; align-items: center; gap: 5px; }
+.topbar .idle-count { display: inline-flex; align-items: center; gap: 5px; }
+.menu-popup h3 { margin: 6px 0 0; font: 600 11px/1 system-ui, sans-serif; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.menu-popup h3:first-child { margin-top: 0; }
+
+/* The dock: the three tools used all day are big; the reference panels sit apart, smaller. */
+.dock { gap: 14px; align-items: flex-end; }
+.dock-group { display: flex; gap: 4px; }
+.dock-group.main button { min-width: 78px; padding: 6px 10px 4px; font-size: 13px; }
+.dock-group:not(.main) button { min-width: 52px; padding: 4px 6px 3px; font-size: 11px; opacity: 0.92; }
+.dock-group:not(.main)::before { content: ''; align-self: stretch; width: 1px; margin: 4px 6px 4px 0; background: rgba(246, 238, 221, 0.25); }
+.dock button { gap: 2px; }
+.dock .badge {
+  position: absolute; right: -4px; bottom: 100%; margin-bottom: -10px; z-index: 1; display: inline-flex; align-items: center; gap: 2px;
+  padding: 0 6px; border-radius: 9px; font: 700 11px/16px system-ui, sans-serif; font-variant-numeric: tabular-nums;
+  background: var(--red); color: #fff; border: 1px solid #7d241c; pointer-events: none;
+}
+.dock .badge.renown { background: #f3dfb4; color: #4a3508; border-color: #b8923a; }
+.dock { overflow: visible; }
+.dock::after { border-radius: 0 0 10px 10px; }
+
+/* Goals: one line when shut, the whole list when opened. */
+.goals-strip { width: 260px; padding: 8px 10px; }
+.goals-strip.collapsed { width: 260px; padding: 6px 8px; display: flex; flex-direction: column; }
+.goals-strip.collapsed header { order: 2; justify-content: flex-end; margin-top: 2px; }
+.goals-strip h2 { text-transform: none; letter-spacing: 0; font-size: 15px; margin: 0; }
+.goals-strip .goal { grid-template-columns: auto 1fr; align-items: center; }
+.goals-strip .goal-text { font-weight: 600; line-height: 1.25; }
+.goals-strip .goal-bar { height: 4px; }
+.goals-strip .goal-toggle, .goals-strip .goals-toggle { font-size: 12px; padding: 1px 8px; }
+
+/* Festival: the verdict first, the arithmetic folded away. */
+.festival-when { margin: 0 0 6px; color: var(--muted); }
+.festival-verdict { margin: 0 0 8px; font: 600 15px/1.3 var(--serif); color: var(--wood); }
+.festival-score { margin: 10px 0 0; }
+.festival-score summary { cursor: pointer; }
+.festival-score p { margin: 4px 0 0; font-size: 12px; }
+.festival-calendar { margin: 10px 0 0; padding: 8px 0 0; border-top: 1px dashed #d8c6a4; list-style: none; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; }
+.festival-calendar li.next { font-weight: 600; }
+
+/* Build cards: cost only; "no room yet" is the one thing worth a warning. */
+.buildlist .no-room { color: var(--red); font-weight: 600; }
+.hints li { position: relative; padding-left: 14px; }
+.hints li::before { content: ''; position: absolute; left: 2px; top: 0.6em; width: 6px; height: 6px; border-radius: 50%; background: #b8923a; }

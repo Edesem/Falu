@@ -216,14 +216,27 @@ describe('TopBar: settings tucked into a menu', () => {
   });
 });
 
-describe('Renown in the top bar', () => {
-  it('shows the count with a tooltip on where it comes from and what it buys', () => {
+describe('Renown on the Know-how button', () => {
+  it('is not in the top bar, which keeps to what the village runs on', () => {
+    renderWith(<TopBar />);
+    expect(screen.queryByTestId('renown')).toBeNull();
+  });
+
+  it('shows the count on the Know-how button, with a tooltip on where it comes from', () => {
     const store = new GameStore();
     store.state.renown = 7;
-    renderWith(<TopBar />, store);
+    renderWith(<Dock />, store);
     const el = screen.getByTestId('renown');
     expect(el.textContent).toContain('7');
-    expect(el.getAttribute('title')).toMatch(/festival/i);
-    expect(el.getAttribute('title')).toMatch(/Know-how/);
+    expect(screen.getByRole('button', { name: /Know-how/ }).getAttribute('title')).toMatch(/festival/i);
+  });
+});
+
+describe('Dock badges', () => {
+  it('counts down to the next festival on the Festival button', () => {
+    const store = new GameStore();
+    store.state.festival.next = { id: 'harvest', day: store.state.day + 5 };
+    renderWith(<Dock />, store);
+    expect(screen.getByTestId('badge-festival').textContent).toMatch(/5/);
   });
 });

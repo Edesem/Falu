@@ -11,7 +11,7 @@ export function Hints() {
     <aside className="hints" aria-label="Hints">
       <ul>
         {list.map((h) => (
-          <li key={h}>💡 {h}</li>
+          <li key={h}>{h}</li>
         ))}
       </ul>
       <button className="small" aria-label="Hide hints" onClick={() => setHidden(true)}>

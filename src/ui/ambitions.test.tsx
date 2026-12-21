@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { render, screen, fireEvent, cleanup, within, act } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { GameStore } from '../sim/store';
 import { serialize } from '../sim/save';
 import { createFullVillage } from '../sim/state';
@@ -9,6 +9,8 @@ import { UiProvider } from './uiState';
 import { GoalsStrip } from './GoalsStrip';
 import { UnlockCelebration } from './UnlockCelebration';
 import { VillagePanel } from './VillagePanel';
+
+beforeEach(() => localStorage.setItem('falu-goals-open', '1'));
 
 afterEach(() => {
   cleanup();
