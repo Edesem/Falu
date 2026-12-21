@@ -1,0 +1,239 @@
+// @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { addBuilding } from '../sim/building';
+import { WASH_COLOURS } from '../sim/houseUpgrades';
+import type { HouseOptions } from '../sim/map';
+import { createInitialState } from '../sim/state';
+import { buildingKey, buildingModel, buildingModelUnmerged, type BuildingLook } from './buildings';
+import { LONG_HOUSE, loadLongHouse, longHouseModel, parseLongHouse, setLongHouseModel, startLongHouse, thatchShade, usesLongHouse, type LongHouseModel } from './longHouse';
+
+HTMLCanvasElement.prototype.getContext = (() => null) as never;
+
+async function modelFromDisk(): Promise<LongHouseModel> {
+  // Tests run from the repository root. (Under jsdom import.meta.url is not a file location.)
+  const bytes = readFileSync(`${process.cwd()}/public/models/longhouse.glb`);
+  // Copied into an ArrayBuffer of this realm: under jsdom GLTFLoader does not recognise Node's.
+  const buffer = new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength).slice().buffer;
+  const gltf = await new GLTFLoader().parseAsync(buffer, '');
+  return parseLongHouse(gltf.scene);
+}
+
+const look: BuildingLook = { season: 'summer', inhabited: true, festive: false };
+const THATCHED_PORCH: Partial<HouseOptions> = { roof: 'thatch', porch: true };
+
+function houseWith(options: Partial<HouseOptions>) {
+  const s = createInitialState(1, 'x');
+  const b = addBuilding(s, 'house', { x: 30, y: 30, rot: 0.4 }, { done: true });
+  b.house = { ...b.house!, ...options };
+  return { s, b };
+}
+
+const meshes = (o: THREE.Object3D) => {
+  const out: THREE.Mesh[] = [];
+  o.traverse((c) => {
+    if ((c as THREE.Mesh).isMesh) out.push(c as THREE.Mesh);
+  });
+  return out;
+};
+const hasColour = (o: THREE.Object3D, hex: string) =>
+  meshes(o).some((m) => (m.material as THREE.MeshStandardMaterial).color?.getHexString() === new THREE.Color(hex).getHexString());
+
+afterEach(() => setLongHouseModel(undefined));
+
+describe('which houses are long houses', () => {
+  it('are the ones with a porch and a thatched roof', () => {
+    expect(usesLongHouse({ size: 'small', roof: 'thatch', porch: true, shutters: '#3b6ea5' })).toBe(true);
+    expect(usesLongHouse({ size: 'large', roof: 'thatch', porch: true, shutters: '#3b6ea5' })).toBe(true);
+  });
+
+  it('are not houses without a porch, with a shingle roof, or with no options', () => {
+    expect(usesLongHouse({ size: 'small', roof: 'thatch', porch: false, shutters: '#3b6ea5' })).toBe(false);
+    expect(usesLongHouse({ size: 'small', roof: 'shingle', porch: true, shutters: '#3b6ea5' })).toBe(false);
+    expect(usesLongHouse(undefined)).toBe(false);
+  });
+});
+
+describe('reading the model file', () => {
+  it('gives one geometry per material, the chimney smoke spot and the windows with the wall they are in', async () => {
+    const model = await modelFromDisk();
+    const names = model.parts.map((p) => p.name);
+    for (const n of ['plaster', 'plinth', 'thatch', 'darkwood', 'wood', 'glass', 'shutters', 'stone']) expect(names).toContain(n);
+    expect(model.smoke.y).toBeGreaterThan(0.4);
+    expect(model.windows.filter((w) => w.face === 'front')).toHaveLength(2);
+    expect(model.windows.filter((w) => w.face === 'right')).toHaveLength(2);
+    expect(model.windows.filter((w) => w.face === 'left')).toHaveLength(3);
+  });
+});
+
+describe('the numbers the game keeps about the model', () => {
+  it('match the walls in the file, so the scaffold, the yard and the plot offset sit right', async () => {
+    const model = await modelFromDisk();
+    const plinth = model.parts.find((p) => p.name === 'plinth')!.geometry;
+    plinth.computeBoundingBox();
+    const size = plinth.boundingBox!.getSize(new THREE.Vector3());
+    // The plinth (the foundation, plus the chimney's small cap) is the walls plus 8 mm all round.
+    expect(size.x).toBeCloseTo(LONG_HOUSE.hw * 2 + 0.016, 2);
+    expect(size.z).toBeCloseTo(LONG_HOUSE.length + 0.016, 2);
+  });
+});
+
+describe('the roof shade', () => {
+  it('uses the whole range of house roof tints, none of them clamped to the same shade', () => {
+    expect(thatchShade(0.85)).toBeLessThan(thatchShade(1)); // 0.85 and 1.1 are the ends of houseVariety's roofTint
+    expect(thatchShade(1)).toBeLessThan(thatchShade(1.1));
+    expect(thatchShade(1.1)).toBe(1);
+    expect(thatchShade(1.02)).not.toBe(thatchShade(1.09));
+  });
+});
+
+describe('a house built from the model', () => {
+  it('stays the plain house until the model has loaded', () => {
+    const { s, b } = houseWith(THATCHED_PORCH);
+    expect(longHouseModel()).toBeUndefined();
+    expect(buildingModelUnmerged(s, b, look).userData.model).toBeUndefined();
+  });
+
+  it('uses the model for a thatched house with a porch, and only for that', async () => {
+    setLongHouseModel(await modelFromDisk());
+    const yes = houseWith(THATCHED_PORCH);
+    expect(buildingModelUnmerged(yes.s, yes.b, look).userData.model).toBe('longhouse');
+    for (const other of [{ porch: false }, { roof: 'shingle' as const }]) {
+      const no = houseWith({ ...THATCHED_PORCH, ...other });
+      expect(buildingModelUnmerged(no.s, no.b, look).userData.model).toBeUndefined();
+    }
+  });
+
+  it('is redrawn once the model arrives: the building key changes', async () => {
+    const { b } = houseWith(THATCHED_PORCH);
+    const before = buildingKey(b, look);
+    setLongHouseModel(await modelFromDisk());
+    expect(buildingKey(b, look)).not.toBe(before);
+  });
+
+  it('takes the wash colour for its walls and the shutter colour for its shutters', async () => {
+    setLongHouseModel(await modelFromDisk());
+    const { s, b } = houseWith({ ...THATCHED_PORCH, wash: 'ochre', shutters: '#a83a32' });
+    const g = buildingModelUnmerged(s, b, look);
+    expect(hasColour(g, WASH_COLOURS.ochre)).toBe(true);
+    expect(hasColour(g, '#a83a32')).toBe(true);
+  });
+
+  it('lets chimney smoke rise above its roof only while a family lives there', async () => {
+    setLongHouseModel(await modelFromDisk());
+    const { s, b } = houseWith(THATCHED_PORCH);
+    const lived = buildingModelUnmerged(s, b, look);
+    expect((lived.userData.smoke as THREE.Vector3).y).toBeGreaterThan(0.6);
+    expect(buildingModelUnmerged(s, b, { ...look, inhabited: false }).userData.smoke).toBeUndefined();
+  });
+
+  it('shows the thatch in summer and snow on the roof in winter', async () => {
+    setLongHouseModel(await modelFromDisk());
+    const { s, b } = houseWith(THATCHED_PORCH);
+    const vertexColoured = (o: THREE.Object3D) => meshes(o).some((m) => (m.material as THREE.MeshStandardMaterial).vertexColors === true);
+    expect(vertexColoured(buildingModelUnmerged(s, b, look))).toBe(true);
+    const winter = buildingModelUnmerged(s, b, { ...look, season: 'winter' });
+    expect(vertexColoured(winter)).toBe(false);
+    expect(hasColour(winter, '#f4f8fb')).toBe(true);
+  });
+
+  it('hangs flower boxes under its windows when the family has added window flowers', async () => {
+    setLongHouseModel(await modelFromDisk());
+    const { s, b } = houseWith(THATCHED_PORCH);
+    const bare = meshes(buildingModelUnmerged(s, b, look)).length;
+    const flowers = meshes(buildingModelUnmerged(s, b, { ...look, decor: { culture: 'hungarian', kinds: ['windowFlowers'] } })).length;
+    expect(flowers).toBeGreaterThan(bare + 4);
+  });
+
+  it('shows the builders\' scaffold while an upgrade is pending', async () => {
+    setLongHouseModel(await modelFromDisk());
+    const { s, b } = houseWith(THATCHED_PORCH);
+    const before = meshes(buildingModelUnmerged(s, b, look)).length;
+    b.upgrade = { id: 'whitewash', progress: 1, required: 6 };
+    expect(meshes(buildingModelUnmerged(s, b, look)).length).toBeGreaterThan(before);
+  });
+
+  it('stretches the model for a large house', async () => {
+    setLongHouseModel(await modelFromDisk());
+    const width = (size: 'small' | 'large') => {
+      const { s, b } = houseWith({ ...THATCHED_PORCH, size });
+      b.rot = 0;
+      const g = buildingModelUnmerged(s, b, look);
+      g.updateMatrixWorld(true);
+      const holder = g.children[0].children[0] as THREE.Group; // body > the model's holder
+      return holder.scale.x;
+    };
+    expect(width('large')).toBeGreaterThan(width('small'));
+  });
+
+  it('leaves the key of a house that does not use the model alone, so it is not redrawn when the model arrives', async () => {
+    const { b } = houseWith({ ...THATCHED_PORCH, porch: false });
+    const before = buildingKey(b, look);
+    setLongHouseModel(await modelFromDisk());
+    expect(buildingKey(b, look)).toBe(before);
+  });
+
+  it('is built from few meshes and reaches no further out than the plain house with a porch', async () => {
+    const reach = (options: Partial<HouseOptions>) => {
+      const { s, b } = houseWith(options);
+      b.rot = 0;
+      const g = buildingModel(s, b, look);
+      g.updateMatrixWorld(true);
+      return { meshes: meshes(g).length, box: new THREE.Box3().setFromObject(g, true) };
+    };
+    for (const size of ['small', 'large'] as const) {
+      const plain = reach({ ...THATCHED_PORCH, roof: 'shingle', size }); // a porch house still built in code
+      setLongHouseModel(await modelFromDisk());
+      const long = reach({ ...THATCHED_PORCH, size });
+      setLongHouseModel(undefined);
+      expect(long.meshes).toBeLessThanOrEqual(30);
+      expect(long.box.min.z).toBeGreaterThan(plain.box.min.z - 0.06);
+      expect(long.box.max.z).toBeLessThan(plain.box.max.z + 0.06);
+      expect(long.box.min.x).toBeGreaterThan(plain.box.min.x - 0.06);
+      expect(long.box.max.x).toBeLessThan(plain.box.max.x + 0.06);
+    }
+  });
+});
+
+describe('loading the model', () => {
+  const settle = () => new Promise((resolve) => setTimeout(resolve));
+
+  it('tries again after a failed load instead of keeping the failure', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const first = loadLongHouse();
+    await first.catch(() => {}); // there is no server here, so the file cannot be fetched
+    expect(loadLongHouse()).not.toBe(first);
+    warn.mockRestore();
+  });
+
+  it('keeps the model and asks for a redraw when it arrives', async () => {
+    const model = await modelFromDisk();
+    const refresh = vi.fn();
+    startLongHouse(Promise.resolve(model), refresh);
+    await settle();
+    expect(longHouseModel()).toBe(model);
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('does nothing when the view closed before it arrived', async () => {
+    const model = await modelFromDisk();
+    const refresh = vi.fn();
+    const stop = startLongHouse(Promise.resolve(model), refresh);
+    stop();
+    await settle();
+    expect(longHouseModel()).toBeUndefined();
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it('keeps the plain houses, and says so, when the file does not load', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const refresh = vi.fn();
+    startLongHouse(Promise.reject(new Error('404')), refresh);
+    await settle();
+    expect(longHouseModel()).toBeUndefined();
+    expect(refresh).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+  });
+});

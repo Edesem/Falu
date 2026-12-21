@@ -63,6 +63,24 @@ describe('long house model', () => {
     expect(thatch!.geometry.getAttribute('color')).toBeDefined();
   });
 
+  it('marks every window on the front and the two long sides, so the game can hang flower boxes there', async () => {
+    const root = await load();
+    const marks = (face: string) => {
+      const found: Object3D[] = [];
+      root.traverse((o) => {
+        if (o.name.startsWith(`window_${face}_`)) found.push(o);
+      });
+      return found;
+    };
+    expect(marks('front')).toHaveLength(2);
+    expect(marks('right')).toHaveLength(2);
+    expect(marks('left')).toHaveLength(3);
+    // A mark stands just outside its wall: the right wall is at x = +0.23, the left at x = -0.23, the front at z = -0.4.
+    for (const o of marks('right')) expect(o.getWorldPosition(new Vector3()).x).toBeGreaterThan(0.23);
+    for (const o of marks('left')) expect(o.getWorldPosition(new Vector3()).x).toBeLessThan(-0.23);
+    for (const o of marks('front')) expect(o.getWorldPosition(new Vector3()).z).toBeLessThan(-0.4);
+  });
+
   it('marks where the chimney smoke rises', async () => {
     const root = await load();
     const smoke = root.getObjectByName('smoke');

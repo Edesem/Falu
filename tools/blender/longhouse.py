@@ -68,6 +68,8 @@ class Parts:
 
     def __init__(self):
         self.bms = {}
+        self.marks = []  # (name, game point) of empties the game reads, such as the window markers
+        self.openings = []  # (face, position along the wall, half width) of every door and window, for check_openings
 
     def bm(self, mat):
         if mat not in self.bms:
@@ -282,12 +284,13 @@ def barge_boards(parts, z0, z1):
 
 # ---- Walls, doors, windows, porch -----------------------------------------------------------
 
-OPENINGS = []  # (face, position along the wall, half width) of every door and window, for check_openings
-
-
 def window(parts, face, a, h, w=0.07, ht=0.085, shutters=True):
     b = 0.008
-    OPENINGS.append((face, a, w / 2 + (0.033 if shutters else 0.0)))
+    parts.openings.append((face, a, w / 2 + (0.033 if shutters else 0.0)))
+    # A marker just outside the window's centre: the game hangs flower boxes under it.
+    ox, oz = FACES[face]
+    index = sum(1 for name, _ in parts.marks if name.startswith(f'window_{face}_'))  # object names must be unique
+    parts.marks.append((f'window_{face}_{index}', (ox * HW + (-oz) * a + ox * 0.03, h, oz * (L / 2) + ox * a + oz * 0.03)))
     for dh in (ht / 2 - b / 2, -(ht / 2 - b / 2)):
         fbox(parts, 'darkwood', face, a, h + dh, 0.006, w, b, 0.012)
     for da in (w / 2 - b / 2, -(w / 2 - b / 2)):
@@ -303,7 +306,7 @@ def window(parts, face, a, h, w=0.07, ht=0.085, shutters=True):
 
 def door(parts, face, a, w=0.085, ht=0.2, step=False):
     y0 = PLINTH_H
-    OPENINGS.append((face, a, w / 2 + 0.016))
+    parts.openings.append((face, a, w / 2 + 0.016))
     fbox(parts, 'wood', face, a, y0 + ht / 2, 0.006, w, ht, 0.012)
     for k in range(-2, 3):
         fbox(parts, 'darkwood', face, a + k * w / 5.2, y0 + ht / 2, 0.0135, 0.004, ht - 0.01, 0.004)
@@ -324,11 +327,11 @@ def post(parts, x, z):
     parts.box('darkwood', x, 0.222, z, 0.034, 0.024, 0.034)
 
 
-def check_openings():
+def check_openings(parts):
     """Fail the build if a porch post stands in front of a door or window."""
     post_half = 0.017
     blocked = []
-    for face, a, half in OPENINGS:
+    for face, a, half in parts.openings:
         if face == 'front':
             blocked += [(face, a, x) for x in POST_X if abs(x - a) < half + post_half]
         elif face == 'right':
@@ -371,7 +374,7 @@ def build_house(parts):
         window(parts, 'left', z, 0.2)
     window(parts, 'back', 0.0, 0.25, shutters=False)
 
-    check_openings()
+    check_openings(parts)
 
     # Timber gables with carved boards; a small pole at the street gable's top.
     gable_panel(parts, Z_FRONT + 0.001, 0.012, BOARD_BOTTOM, +1)
@@ -427,9 +430,10 @@ def main():
         mesh.materials.append(make_material(name))
         obj = bpy.data.objects.new(name, mesh)
         bpy.context.scene.collection.objects.link(obj)
-    smoke = bpy.data.objects.new('smoke', None)
-    smoke.location = G(0.0, 0.93, 0.12)
-    bpy.context.scene.collection.objects.link(smoke)
+    for name, point in [('smoke', (0.0, 0.93, 0.12))] + parts.marks:
+        empty = bpy.data.objects.new(name, None)
+        empty.location = G(*point)
+        bpy.context.scene.collection.objects.link(empty)
     bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', export_yup=True, export_apply=True, export_cameras=False, export_lights=False)
     print(f'longhouse: {triangles} triangles, {len(parts.bms)} materials -> {out}')
 

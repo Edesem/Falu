@@ -71,6 +71,7 @@ import { bushKey, bushLaden, bushModel, setBushLibrary } from './bushes';
 import { plantedKey, plantedModel, setPlantedTreeLibrary } from './plantedTrees';
 import { loadBushLibrary, loadTreeLibrary } from './ezTreeLibrary';
 import { startEzBushes, startEzTrees } from './ezTreeLoad';
+import { loadLongHouse, startLongHouse } from './longHouse';
 import { outcropKey, outcropModel, stoneKey, stoneModel } from './stones';
 import { animatePerson, disposePerson, figureScale, makePerson, needsRebuild, type Person } from './people';
 
@@ -327,6 +328,8 @@ export function VillageView() {
     // The realistic EZ-Tree models are big, so they load after the first frame; the forest is left undrawn until then rather than showing the toy trees.
     const stopTreeLoad = startEzTrees(loadTreeLibrary(map.seed ?? 1), trees, () => refresh());
     const stopBushLoad = startEzBushes(loadBushLibrary(map.seed ?? 1), map.seed ?? 1, () => refresh());
+    // Houses with a porch and a thatched roof are drawn from a Blender model that loads after the first frame.
+    const stopLongHouseLoad = startLongHouse(loadLongHouse(), () => refresh());
     const pond = buildPond(map);
     const streamsView = buildStreams(map);
     const crossings = buildCrossings();
@@ -1362,6 +1365,7 @@ export function VillageView() {
       clearBuildingGhost();
       stopTreeLoad();
       stopBushLoad();
+      stopLongHouseLoad();
       setPlantedTreeLibrary(null);
       setBushLibrary(null, map.seed ?? 1);
       cancelAnimationFrame(raf);
