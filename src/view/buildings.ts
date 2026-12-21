@@ -10,7 +10,7 @@ import { DECOR_LOOKS } from './looks';
 import { field } from './crops';
 import { box, cyl, geo, markShared, mat, part } from './materials';
 import { houseVariety } from './houseVariety';
-import { LONG_HOUSE, addLongHouse, longHouseModel, longHouseScale, longHouseSpot, usesLongHouse } from './longHouse';
+import { LONG_HOUSE, addLongHouse, longHouseModel, longHouseScale, longHouseSpot, thatchShade, usesLongHouse } from './longHouse';
 import { WASH_COLOURS } from '../sim/houseUpgrades';
 import { hash2 } from './noise';
 import { mergeStatic } from './mergeStatic';
@@ -134,7 +134,7 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
       plaster: mat(wash),
       plinth: mat(PLINTH),
       // The thatch's colours are in the model; the shade multiplies them. Snow covers it in winter.
-      thatch: winter ? mat(SNOW, { rough: 0.8 }) : mat(tint('#ffffff', Math.min(1, v.roofTint)), { vertex: true }),
+      thatch: winter ? mat(SNOW, { rough: 0.8 }) : mat(tint('#ffffff', thatchShade(v.roofTint)), { vertex: true }),
       darkwood: mat(DARK_WOOD),
       wood: mat(WOOD),
       glass: lit ? litGlass : mat('#2c3a4a', { rough: 0.25 }),

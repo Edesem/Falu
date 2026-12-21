@@ -7,7 +7,7 @@ import { WASH_COLOURS } from '../sim/houseUpgrades';
 import type { HouseOptions } from '../sim/map';
 import { createInitialState } from '../sim/state';
 import { buildingKey, buildingModel, buildingModelUnmerged, type BuildingLook } from './buildings';
-import { LONG_HOUSE, longHouseModel, parseLongHouse, setLongHouseModel, startLongHouse, usesLongHouse, type LongHouseModel } from './longHouse';
+import { LONG_HOUSE, loadLongHouse, longHouseModel, parseLongHouse, setLongHouseModel, startLongHouse, thatchShade, usesLongHouse, type LongHouseModel } from './longHouse';
 
 HTMLCanvasElement.prototype.getContext = (() => null) as never;
 
@@ -79,6 +79,15 @@ describe('the numbers the game keeps about the model', () => {
   });
 });
 
+describe('the roof shade', () => {
+  it('uses the whole range of house roof tints, none of them clamped to the same shade', () => {
+    expect(thatchShade(0.85)).toBeLessThan(thatchShade(1)); // 0.85 and 1.1 are the ends of houseVariety's roofTint
+    expect(thatchShade(1)).toBeLessThan(thatchShade(1.1));
+    expect(thatchShade(1.1)).toBe(1);
+    expect(thatchShade(1.02)).not.toBe(thatchShade(1.09));
+  });
+});
+
 describe('a house built from the model', () => {
   it('stays the plain house until the model has loaded', () => {
     const { s, b } = houseWith(THATCHED_PORCH);
@@ -137,6 +146,34 @@ describe('a house built from the model', () => {
     expect(flowers).toBeGreaterThan(bare + 4);
   });
 
+  it('shows the builders\' scaffold while an upgrade is pending', async () => {
+    setLongHouseModel(await modelFromDisk());
+    const { s, b } = houseWith(THATCHED_PORCH);
+    const before = meshes(buildingModelUnmerged(s, b, look)).length;
+    b.upgrade = { id: 'whitewash', progress: 1, required: 6 };
+    expect(meshes(buildingModelUnmerged(s, b, look)).length).toBeGreaterThan(before);
+  });
+
+  it('stretches the model for a large house', async () => {
+    setLongHouseModel(await modelFromDisk());
+    const width = (size: 'small' | 'large') => {
+      const { s, b } = houseWith({ ...THATCHED_PORCH, size });
+      b.rot = 0;
+      const g = buildingModelUnmerged(s, b, look);
+      g.updateMatrixWorld(true);
+      const holder = g.children[0].children[0] as THREE.Group; // body > the model's holder
+      return holder.scale.x;
+    };
+    expect(width('large')).toBeGreaterThan(width('small'));
+  });
+
+  it('leaves the key of a house that does not use the model alone, so it is not redrawn when the model arrives', async () => {
+    const { b } = houseWith({ ...THATCHED_PORCH, porch: false });
+    const before = buildingKey(b, look);
+    setLongHouseModel(await modelFromDisk());
+    expect(buildingKey(b, look)).toBe(before);
+  });
+
   it('is built from few meshes and reaches no further out than the plain house with a porch', async () => {
     const reach = (options: Partial<HouseOptions>) => {
       const { s, b } = houseWith(options);
@@ -161,6 +198,14 @@ describe('a house built from the model', () => {
 
 describe('loading the model', () => {
   const settle = () => new Promise((resolve) => setTimeout(resolve));
+
+  it('tries again after a failed load instead of keeping the failure', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const first = loadLongHouse();
+    await first.catch(() => {}); // there is no server here, so the file cannot be fetched
+    expect(loadLongHouse()).not.toBe(first);
+    warn.mockRestore();
+  });
 
   it('keeps the model and asks for a redraw when it arrives', async () => {
     const model = await modelFromDisk();

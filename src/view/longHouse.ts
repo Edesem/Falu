@@ -27,6 +27,11 @@ export function usesLongHouse(opts: HouseOptions | undefined): boolean {
   return !!opts && opts.porch && opts.roof === 'thatch';
 }
 
+/** How bright the thatch is, 0 to 1, from the house's roof tint (0.85 to 1.1 in houseVariety): the whole range, so no two shades of roof merge. */
+export function thatchShade(roofTint: number): number {
+  return Math.min(1, roofTint / 1.1);
+}
+
 /** A large house is the same model, stretched a little. */
 export function longHouseScale(large: boolean): THREE.Vector3 {
   return large ? new THREE.Vector3(1.1, 1, 1.08) : new THREE.Vector3(1, 1, 1);
@@ -72,7 +77,14 @@ let loading: Promise<LongHouseModel> | undefined;
 
 /** Fetches and reads the file (once per page). The loader is a separate chunk, so it is not paid for until a house wants the model. */
 export function loadLongHouse(): Promise<LongHouseModel> {
-  loading ??= import('three/examples/jsm/loaders/GLTFLoader.js').then(async ({ GLTFLoader }) => parseLongHouse((await new GLTFLoader().loadAsync('models/longhouse.glb')).scene));
+  if (!loading) {
+    const attempt = import('three/examples/jsm/loaders/GLTFLoader.js').then(async ({ GLTFLoader }) => parseLongHouse((await new GLTFLoader().loadAsync('models/longhouse.glb')).scene));
+    loading = attempt;
+    // A failed load is not kept: the next call (a new game in the same page) tries again.
+    attempt.catch(() => {
+      if (loading === attempt) loading = undefined;
+    });
+  }
   return loading;
 }
 
