@@ -6,6 +6,8 @@ import { deserialize, serialize } from './save';
 import { createFullVillage, type GameState, type Villager } from './state';
 import { isStump, regrowthPerDay, type GameNode, type NodeKind } from './nodes';
 import { advanceDay, dailyDelta } from './tick';
+import { villagerPosition } from './positions';
+import { buildSpot } from './slots';
 
 /** A village in summer (when bushes bear) with no other work going on, and only the nodes the test lays out. */
 function setup() {
@@ -267,7 +269,48 @@ describe('ordering a villager to build', () => {
     expect(b.progress).toBeGreaterThan(0);
     days(s, 10);
     expect(b.done).toBe(true);
-    expect(who.task).toBeUndefined();
+    expect(who.task?.type).not.toBe('build'); // free of the order; an idle villager just stands by the new building
+  });
+
+  describe('after the building is finished', () => {
+    const finishSite = (job: Villager['job']) => {
+      const { s, who } = setup();
+      who.job = job;
+      const b = { id: 9010, kind: 'storehouse' as const, x: 1.5, y: 1.5, rot: 0, w: 1, h: 1, progress: 0, required: 6, done: false };
+      s.buildings.push(b);
+      applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'building', id: b.id } });
+      for (let i = 0; i < 10 && !b.done; i++) days(s, 1);
+      expect(b.done).toBe(true);
+      return { s, who, b, spot: buildSpot(b, who.id) };
+    };
+    const near = (p: [number, number], q: [number, number]) => expect(Math.hypot(p[0] - q[0], p[1] - q[1])).toBeLessThan(1e-6);
+
+    it('an idle villager stays where the building was built, all day and the next day', () => {
+      const { s, who, b } = finishSite('idle');
+      expect(who.task).toBeUndefined(); // still idle, so the player can give them work
+      expect(idleVillagers(s)).toContain(who);
+      const stands = villagerPosition(s, who, 0.99);
+      expect(Math.hypot(stands[0] - b.x, stands[1] - b.y)).toBeLessThan(5); // by the new building, not at home
+      expect(walkable(s, stands[0], stands[1])).toBe(true); // and not inside its walls
+      days(s, 1);
+      for (const f of [0, 0.5, 0.99]) near(villagerPosition(s, who, f), stands);
+    });
+
+    it('a builder with no site to work stays where the last one was built', () => {
+      const { s, who, b } = finishSite('builder');
+      expect(who.job).toBe('builder');
+      const stands = villagerPosition(s, who, 0.5);
+      expect(Math.hypot(stands[0] - b.x, stands[1] - b.y)).toBeLessThan(5);
+      near(villagerPosition(s, who, 0.3), stands);
+      days(s, 1);
+      near(villagerPosition(s, who, 0.5), stands);
+    });
+
+    it('someone with a job to do walks from the site to their workplace', () => {
+      const { who, spot } = finishSite('farmer');
+      expect(who.job).toBe('farmer');
+      expect(who.lead).toMatchObject({ x: spot[0], y: spot[1] });
+    });
   });
 
   it('goes faster on a house when a Roma clay digger makes bricks', () => {

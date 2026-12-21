@@ -200,6 +200,7 @@ export function orderVillager(s: GameState, villagerId: number, target: OrderTar
     else v.task.lead = lead;
   }
   v.lead = undefined;
+  v.stay = undefined;
   v.job = 'idle';
   return null;
 }
@@ -676,7 +677,11 @@ export function onBuildSite(s: GameState, v: Villager, t: Extract<Task, { type: 
 /** `dt` seconds of building work on the site this villager was sent to: one point a second at ordinary skill. Nothing is built while they are still walking there. */
 function build(s: GameState, v: Villager, t: Extract<Task, { type: 'build' }>, dt: number): void {
   const b = s.buildings.find((x) => x.id === t.buildingId);
-  if (!b || b.done) return finish(s, v, 'has nothing left to build');
+  if (!b) return finish(s, v, 'has nothing left to build');
+  if (b.done) {
+    finish(s, v, 'has nothing left to build');
+    return settleAtBuilding(s, v, b);
+  }
   if (!onBuildSite(s, v, t, b, s.dayClock)) return;
   const points = dt * O.buildPointsPerSecond * speed(s, v, 'builder') * buildSpeedFor(s, b.kind);
   b.progress = Math.min(b.required, b.progress + points);
@@ -685,7 +690,38 @@ function build(s: GameState, v: Villager, t: Extract<Task, { type: 'build' }>, d
     b.done = true;
     noteBuilt(s, b.kind);
     finish(s, v, 'has finished the building');
+    settleAtBuilding(s, v, b);
   }
+}
+
+/** A free spot just outside a finished building (its own footprint is walls now), the same one for the same villager. */
+function spotBeside(s: GameState, b: Building, v: Villager): [number, number] {
+  const base = Math.hypot(b.w, b.h) / 2 + 0.8;
+  for (let ring = 0; ring < 6; ring++) {
+    for (let k = 0; k < 8; k++) {
+      const a = v.id * 2.4 + (k * Math.PI) / 4;
+      const r = base + ring * 0.7;
+      const x = b.x + Math.cos(a) * r;
+      const y = b.y + Math.sin(a) * r;
+      if (walkable(s, x, y)) return [x, y];
+    }
+  }
+  return yardPoint(b);
+}
+
+/**
+ * Where someone ends up once the building they were sent to is done. They do not walk home: someone with a job to do
+ * walks from the site to their workplace; anyone else (idle, or a builder with no other site) stays by the new building: they are still idle, so the player can give them work.
+ */
+function settleAtBuilding(s: GameState, v: Villager, b: Building): void {
+  const [sx, sy] = buildSpot(b, v.id);
+  if (v.job !== 'idle' && v.job !== 'builder') {
+    v.lead = { x: sx, y: sy, day: s.day, at: s.dayClock };
+    return;
+  }
+  const [x, y] = spotBeside(s, b, v);
+  v.stay = { x, y };
+  v.lead = { x: sx, y: sy, day: s.day, at: s.dayClock };
 }
 
 /** One day of everyone's direct orders: walking, gathering, carrying loads home, building. */
