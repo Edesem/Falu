@@ -1,6 +1,6 @@
 import balance from '../sim/balance.json';
 import * as THREE from 'three';
-import { BUSH_HEIGHT, BUSH_SPREAD, berryCount, bushKey, bushLaden, bushLeafLook, bushModel, bushVariant, setBushLibrary } from './bushes';
+import { BERRY_COLORS, BERRY_RADIUS, BUSH_HEIGHT, BUSH_SPREAD, berryColorAt, berryCount, bushKey, bushLaden, bushLeafLook, bushModel, bushVariant, setBushLibrary } from './bushes';
 import { LOOKS } from './looks';
 
 const FULL = balance.nodes.bush.amount;
@@ -93,5 +93,50 @@ describe('bush visibility', () => {
   it('is taller and wider than before', () => {
     expect(BUSH_HEIGHT).toBeGreaterThanOrEqual(0.25);
     expect(BUSH_SPREAD).toBeGreaterThan(1.2);
+  });
+});
+
+describe('berry size and colour', () => {
+  const meshes = (g: ReturnType<typeof bushModel>) => g.getObjectByName('berries')!.children as THREE.Mesh[];
+
+  it('draws berries small against the bush: under a tenth of its height across', () => {
+    expect(BERRY_RADIUS * 2).toBeLessThan(BUSH_HEIGHT / 10);
+    for (const b of meshes(bushModel(bush(5), true))) expect((b.geometry as THREE.SphereGeometry).parameters.radius).toBe(BERRY_RADIUS);
+  });
+
+  it('keeps berries big enough to notice from the camera', () => {
+    expect(BERRY_RADIUS).toBeGreaterThanOrEqual(0.01);
+  });
+
+  it('colours berries from a palette with red, blue and more than one red', () => {
+    expect(BERRY_COLORS.length).toBeGreaterThanOrEqual(4);
+    expect(new Set(BERRY_COLORS).size).toBe(BERRY_COLORS.length);
+    const seen = new Set<string>();
+    for (let x = 0; x < 40; x += 0.37) for (let y = 0; y < 40; y += 0.41) seen.add(berryColorAt(x, y));
+    for (const c of BERRY_COLORS) expect(seen.has(c)).toBe(true);
+    for (const c of seen) expect(BERRY_COLORS).toContain(c);
+  });
+
+  it('groups colours into patches: near points agree far more often than far ones', () => {
+    let near = 0;
+    let far = 0;
+    let n = 0;
+    for (let x = 0; x < 30; x += 0.5) {
+      for (let y = 0; y < 30; y += 0.5) {
+        n++;
+        if (berryColorAt(x, y) === berryColorAt(x + 0.03, y + 0.03)) near++;
+        if (berryColorAt(x, y) === berryColorAt(x + 7.3, y + 5.1)) far++;
+      }
+    }
+    expect(near / n).toBeGreaterThan(0.75);
+    expect(near).toBeGreaterThan(far * 2);
+  });
+
+  it('is deterministic, and a berry mesh wears the colour of its spot', () => {
+    expect(berryColorAt(3.2, 4.1)).toBe(berryColorAt(3.2, 4.1));
+    for (const b of meshes(bushModel(bush(5), true))) {
+      const c = (b.material as THREE.MeshStandardMaterial).color.getHexString();
+      expect(BERRY_COLORS.map((x) => x.slice(1).toLowerCase())).toContain(c);
+    }
   });
 });
