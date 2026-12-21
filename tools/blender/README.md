@@ -15,11 +15,11 @@ python3.13 -m venv /tmp/bpy-venv
 - The script uses the game's axes (x across, up, z along the house, street gable towards -z) and the game's units. The exporter turns this into the usual glTF Y-up.
 - One mesh per material, named `plaster`, `plinth`, `thatch`, `darkwood`, `wood`, `glass`, `shutters`, `stone`. The game can swap these for its own materials (seasons, house wash colour, shutter colour, lit windows).
 - The thatch colour is baked into vertex colours, so the file looks right on its own.
-- An empty called `smoke` marks where chimney smoke rises.
+- Empties mark spots for the game: `smoke` (where chimney smoke rises) and `window_front_0`, `window_right_1`, ... (just outside each window, where flower boxes hang).
 - `src/view/longhouseModel.test.ts` checks the file fits a house plot, stays cheap and keeps these names.
 
 The script checks that no porch post stands in front of a door or window, and stops with a message if one does.
 
-The model is not yet used by the game's houses (`src/view/buildings.ts` still builds them in code). Using it needs a decision on how house size, porch, wash colour and upgrades map onto a fixed model.
+## In the game
 
-When it is wired in, mind the plot: the model runs from z=-0.53 to +0.44, while `house()` shifts the body by -0.06 and puts the street fence at z=-0.49. Centre the model or shorten its front overhang then, and tighten the footprint check in the test to the real clearance.
+Houses with a porch and a thatched roof use this model (`src/view/longHouse.ts`, `house()` in `src/view/buildings.ts`); the design is in `docs/game-design.md` ("The long house"). The game restyles the parts by their material names and reads the `smoke` and `window_*` markers, so keep those names when changing the script. The game puts the model 0.03 further back in the plot (`LONG_HOUSE.shiftZ` in `longHouse.ts`), so its front roof edge reaches no further than the plain house's porch roof. If you change the walls (`HW`, `L`, the wall height), update `LONG_HOUSE` in `longHouse.ts` to match.
