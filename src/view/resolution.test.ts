@@ -1,4 +1,4 @@
-import { AdaptiveResolution, grassPixelRatio, EFFECTS_PIXEL_RATIO_CAP, MAX_PIXEL_RATIO, pixelRatioCap, SLOW_FRAME_MS } from './resolution';
+import { AdaptiveResolution, canvasRendering, grassPixelRatio, EFFECTS_PIXEL_RATIO_CAP, isAdaptiveMode, MAX_PIXEL_RATIO, PIXEL_LOOK_SIZE, pixelRatioCap, SLOW_FRAME_MS } from './resolution';
 
 describe('pixelRatioCap', () => {
   it('exposes the defaults in one place', () => {
@@ -250,5 +250,33 @@ describe('grassPixelRatio', () => {
 
   it('keeps the screen density in adaptive mode, so a cheaper frame does not thin the meadow and raise the scale', () => {
     expect(grassPixelRatio(2, 1, { effects: true, resolution: 'auto' })).toBe(2);
+  });
+});
+
+describe('pixel look', () => {
+  const base = { effects: true, resolution: 'auto' as const, pixelLook: true };
+
+  it('draws one buffer pixel for every 3 CSS pixels, the menus\' art pixel, whatever the screen or resolution setting', () => {
+    expect(PIXEL_LOOK_SIZE).toBe(3);
+    for (const resolution of ['auto', 'sharp', 'fast'] as const) {
+      expect([1, 2, 3].map((d) => pixelRatioCap(d, { ...base, resolution }))).toEqual([1 / 3, 1 / 3, 1 / 3]);
+    }
+  });
+
+  it('is never adaptive, so the art pixel never changes size', () => {
+    expect(isAdaptiveMode({ ...base, pixelLook: false })).toBe(true);
+    expect(isAdaptiveMode(base)).toBe(false);
+    expect(isAdaptiveMode({ ...base, pixelLook: false, effects: false })).toBe(false);
+    expect(isAdaptiveMode({ ...base, pixelLook: false, resolution: 'sharp' })).toBe(false);
+  });
+
+  it('sizes the grass by the pixels it really draws, so blades are not thinner than an art pixel', () => {
+    expect(grassPixelRatio(2, 1 / 3, base)).toBe(1 / 3);
+    expect(grassPixelRatio(2, 1.5, { ...base, pixelLook: false })).toBe(2);
+  });
+
+  it('scales the canvas up with hard pixel edges only in the pixel look', () => {
+    expect(canvasRendering(base)).toBe('pixelated');
+    expect(canvasRendering({ ...base, pixelLook: false })).toBe('auto');
   });
 });

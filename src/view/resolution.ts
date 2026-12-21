@@ -6,6 +6,14 @@ export const MAX_PIXEL_RATIO = 2;
 export const EFFECTS_PIXEL_RATIO_CAP = 1.5;
 /** Standard resolution: the lowest the adaptive scale goes. */
 export const MIN_PIXEL_RATIO = 1;
+/** In the pixel look one art pixel is this many CSS pixels, the same size as in the menus. */
+export const PIXEL_LOOK_SIZE = 3;
+
+interface RenderChoice {
+  effects: boolean;
+  resolution: ResolutionMode;
+  pixelLook?: boolean;
+}
 
 const STEP = 0.25;
 const WINDOW_MS = 1000;
@@ -24,7 +32,9 @@ const CALM_WINDOWS = 30;
 const COOLDOWN_WINDOWS = 2;
 
 /** The highest render pixel ratio the settings allow on a screen with this device pixel ratio. */
-export function pixelRatioCap(devicePixelRatio: number, settings: { effects: boolean; resolution: ResolutionMode }): number {
+export function pixelRatioCap(devicePixelRatio: number, settings: RenderChoice): number {
+  // The pixel look draws a small buffer that the browser blows up with hard edges (canvasRendering).
+  if (settings.pixelLook) return 1 / PIXEL_LOOK_SIZE;
   const device = Number.isFinite(devicePixelRatio) && devicePixelRatio > 0 ? devicePixelRatio : 1;
   if (settings.resolution === 'fast') return Math.min(device, MIN_PIXEL_RATIO);
   if (settings.resolution === 'sharp') return Math.min(device, MAX_PIXEL_RATIO);
@@ -37,8 +47,18 @@ export function pixelRatioCap(devicePixelRatio: number, settings: { effects: boo
  * loop, and the blades must be sized by the pixels actually drawn: sized for a sharper screen than the buffer, distant
  * blades come out thinner than a pixel and shimmer like film grain.
  */
-export function grassPixelRatio(deviceRatio: number, renderRatio: number, settings: { effects: boolean; resolution: ResolutionMode }): number {
-  return settings.effects && settings.resolution === 'auto' ? deviceRatio : renderRatio;
+export function grassPixelRatio(deviceRatio: number, renderRatio: number, settings: RenderChoice): number {
+  return isAdaptiveMode(settings) ? deviceRatio : renderRatio;
+}
+
+/** Whether the render scale follows the frame rate: only Auto with the effects on, and never in the pixel look, whose pixel size is fixed. */
+export function isAdaptiveMode(settings: RenderChoice): boolean {
+  return settings.effects && settings.resolution === 'auto' && !settings.pixelLook;
+}
+
+/** The canvas's CSS image-rendering: hard square pixels in the pixel look, the browser's smooth scaling otherwise. */
+export function canvasRendering(settings: RenderChoice): 'pixelated' | 'auto' {
+  return settings.pixelLook ? 'pixelated' : 'auto';
 }
 
 /**

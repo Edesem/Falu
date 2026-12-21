@@ -83,6 +83,16 @@ describe('MainMenu', () => {
     expect(screen.getByRole('button', { name: 'New Game' })).toBeTruthy();
   });
 
+  it('Settings switches the pixel look', () => {
+    renderMenu();
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    const pixel = screen.getByRole('button', { name: 'Pixel look' });
+    fireEvent.click(pixel);
+    expect(graphics.settings.pixelLook).toBe(true);
+    fireEvent.click(pixel);
+    expect(graphics.settings.pixelLook).toBe(false);
+  });
+
   it('Settings shows every choice with its effect spelled out, and changes resolution and grass by picking', () => {
     renderMenu();
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));

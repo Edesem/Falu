@@ -15,6 +15,8 @@ export interface GraphicsSettings {
   resolution: ResolutionMode;
   /** Meadow grass density. */
   grass: GrassQuality;
+  /** The village drawn like the menus: big hard pixels, the map's palette and ink outlines (see `resolution.ts`, `postFx.ts`). */
+  pixelLook: boolean;
 }
 
 const SETTINGS_KEY = 'falu-graphics';
@@ -29,12 +31,12 @@ export function loadGraphicsSettings(storage: KeyValueStorage | null = browserSt
     const saved = JSON.parse(storage?.getItem(SETTINGS_KEY) ?? 'null');
     if (saved && typeof saved === 'object') {
       const resolution = RESOLUTION_MODES.includes(saved.resolution) ? saved.resolution : 'auto';
-      return { effects: saved.effects !== false, resolution, grass: saved.grass === 'reduced' ? 'reduced' : 'full' };
+      return { effects: saved.effects !== false, resolution, grass: saved.grass === 'reduced' ? 'reduced' : 'full', pixelLook: saved.pixelLook === true };
     }
   } catch {
     // Unreadable settings: use the defaults.
   }
-  return { effects: true, resolution: 'auto', grass: 'full' };
+  return { effects: true, resolution: 'auto', grass: 'full', pixelLook: false };
 }
 
 /** The current graphics settings, saved on change; React reads them with useSyncExternalStore. */
