@@ -381,10 +381,7 @@
         "wood": 20
       },
       "buildPoints": 15,
-      "size": [
-        1,
-        1
-      ],
+      "size": [1.5, 1.5],
       "rule": "nearForest",
       "jobs": {
         "woodcutter": 3
@@ -448,10 +445,7 @@
         "wood": 20
       },
       "buildPoints": 15,
-      "size": [
-        1,
-        1
-      ],
+      "size": [1.7, 1.7],
       "rule": "nearOutcrop",
       "radius": 4,
       "jobs": {
@@ -463,10 +457,7 @@
         "wood": 15
       },
       "buildPoints": 12,
-      "size": [
-        1,
-        1
-      ],
+      "size": [1.8, 1.8],
       "rule": "open",
       "radius": 8,
       "jobs": {
@@ -480,10 +471,7 @@
         "reed": 15
       },
       "buildPoints": 30,
-      "size": [
-        1.4,
-        1
-      ],
+      "size": [2.1, 1.5],
       "rule": "nearStreet",
       "jobs": {
         "spinner": 4,
@@ -493,42 +481,42 @@
     "mill": {
       "cost": { "wood": 40, "stone": 20, "clay": 10 },
       "buildPoints": 30,
-      "size": [1.4, 1.4],
+      "size": [1.8, 1.8],
       "rule": "open",
       "jobs": { "miller": 2 }
     },
     "bakery": {
       "cost": { "wood": 30, "clay": 30, "stone": 10 },
       "buildPoints": 25,
-      "size": [1.2, 1.2],
+      "size": [2.0, 2.0],
       "rule": "nearStreet",
       "jobs": { "baker": 2 }
     },
     "sheepfold": {
       "cost": { "wood": 40, "reed": 15 },
       "buildPoints": 25,
-      "size": [1.4, 1],
+      "size": [2.8, 2.0],
       "rule": "open",
       "jobs": { "shepherd": 2 }
     },
     "embroideryWorkshop": {
       "cost": { "wood": 30, "clay": 15, "reed": 10 },
       "buildPoints": 25,
-      "size": [1.2, 1],
+      "size": [1.8, 1.5],
       "rule": "nearStreet",
       "jobs": { "embroiderer": 3 }
     },
     "cowshed": {
       "cost": { "wood": 30, "reed": 10, "clay": 10 },
       "buildPoints": 24,
-      "size": [1.4, 1],
+      "size": [2.4, 1.7],
       "rule": "nearStreet",
       "jobs": { "milker": 2 }
     },
     "dairy": {
       "cost": { "wood": 30, "clay": 20, "reed": 10, "stone": 10 },
       "buildPoints": 28,
-      "size": [1.2, 1],
+      "size": [1.8, 1.5],
       "rule": "nearStreet",
       "jobs": { "cheesemaker": 2 }
     },
@@ -538,10 +526,7 @@
         "stone": 15
       },
       "buildPoints": 20,
-      "size": [
-        1,
-        1
-      ],
+      "size": [1.4, 1.4],
       "rule": "nearStreet"
     },
     "waysideCross": { "cost": { "wood": 10, "stone": 10 }, "buildPoints": 6, "size": [0.6, 0.6], "rule": "open", "decoration": true },

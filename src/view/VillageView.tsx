@@ -73,6 +73,7 @@ import { loadBushLibrary, loadTreeLibrary } from './ezTreeLibrary';
 import { startEzBushes, startEzTrees } from './ezTreeLoad';
 import { loadLongHouse, startLongHouse } from './longHouse';
 import { outcropKey, outcropModel, stoneKey, stoneModel } from './stones';
+import { turnSails } from './mill';
 import { animatePerson, disposePerson, figureScale, makePerson, needsRebuild, type Person } from './people';
 
 // Coloured shade for every lit material; must run before the first material compiles.
@@ -1280,6 +1281,13 @@ export function VillageView() {
       }
       if (season) applyDaylight(season, photoTimeOfDay(uiRef.current.photo, timeOfDay(s.day, frac)), s);
       smoke.animate(t);
+      // The mills' sails turn, and a turning sail moves its shadow too.
+      let millTurning = false;
+      for (const e of buildingMeshes.values())
+        if (e.obj.userData.sails) {
+          turnSails(e.obj, t);
+          millTurning = true;
+        }
       weather.animate(t);
       birds.animate(t);
       pond.animate(t);
@@ -1317,7 +1325,7 @@ export function VillageView() {
         placeSun();
         shadowKey++;
       }
-      if (lightNow && shadowSchedule.decide({ now: performance.now() / 1000, dir: lightNow.dir, intensity: sun.intensity, byMoon: lightNow.byMoon, staticKey: shadowKey, dynamic: villagerMeshes.size > 0 || swaying || pond.rocking() })) {
+      if (lightNow && shadowSchedule.decide({ now: performance.now() / 1000, dir: lightNow.dir, intensity: sun.intensity, byMoon: lightNow.byMoon, staticKey: shadowKey, dynamic: villagerMeshes.size > 0 || swaying || millTurning || pond.rocking() })) {
         renderer.shadowMap.needsUpdate = true;
       }
       // Photo mode frees the camera (closer in, lower to the ground) and may blur what is away from the focus.
