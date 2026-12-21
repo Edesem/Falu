@@ -8,13 +8,14 @@ export const SCENE_H = 270;
 /** A 4 x 4 ordered-dither threshold, so the sky fades in pixel steps rather than a gradient. */
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
 
-/** Smooth 1D value noise: a random value every `spacing` pixels, eased between. */
-function ridge(rng: () => number, spacing: number) {
+/** Smooth 1D value noise: a random value every `spacing` pixels, eased between; it repeats past the scene width. */
+export function ridge(rng: () => number, spacing: number) {
   const pts = Array.from({ length: Math.ceil(SCENE_W / spacing) + 2 }, () => rng());
+  const at = (i: number) => pts[((i % pts.length) + pts.length) % pts.length];
   return (x: number) => {
     const f = x / spacing, i = Math.floor(f), t = f - i;
     const s = t * t * (3 - 2 * t);
-    return pts[i] * (1 - s) + pts[i + 1] * s;
+    return at(i) * (1 - s) + at(i + 1) * s;
   };
 }
 

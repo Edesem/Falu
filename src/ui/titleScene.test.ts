@@ -1,5 +1,6 @@
 import { PALETTE } from './mapPixels';
-import { SCENE_H, SCENE_W, renderTitleScene } from './titleScene';
+import { SCENE_H, SCENE_W, renderTitleScene, ridge } from './titleScene';
+import { createRng } from '../sim/rng';
 
 const hex = (data: Uint8ClampedArray, o: number) =>
   '#' + [data[o], data[o + 1], data[o + 2]].map((v) => v.toString(16).padStart(2, '0')).join('');
@@ -28,6 +29,11 @@ describe('renderTitleScene', () => {
     };
     expect(hex(img.data, 0)).toBe(PALETTE.snowShade);
     for (const c of [PALETTE.snow, PALETTE.forest, PALETTE.river, PALETTE.red]) expect(count(c)).toBeGreaterThan(20);
+  });
+
+  it('gives ridge noise a value anywhere, even past the scene width', () => {
+    const n = ridge(createRng(1), 34);
+    for (let x = 0; x < SCENE_W * 2; x += 7) expect(Number.isFinite(n(x))).toBe(true);
   });
 
   it('is the same picture every time', () => {
