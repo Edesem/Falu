@@ -93,7 +93,7 @@ export function bushKey(day: number, n: GameNode): string {
   return library ? `${base}|ez|${calendarOf(day).season}` : base;
 }
 
-/** A berry bush is about 1.6 m high, so about a grown-up's head (a grown-up is 0.26 units): big enough to spot and click. */
+/** A berry bush is about 1.3 m high, so about a grown-up's chest (a grown-up is 0.345 units): big enough to spot and click. */
 export const BUSH_HEIGHT = 0.26;
 
 /** How much wider than tall a bush grows on top of its model's shape: a broad, full shrub reads from the camera's height. */

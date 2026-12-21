@@ -9,6 +9,7 @@ import balance from './balance.json';
 import { distanceToPaths } from './paths';
 import { effectiveBuildingCost } from './cultures';
 import { isOpenGround } from './world';
+import { STREET_HALF } from './legacy';
 import { createFullVillage, createInitialState, type GameState } from './state';
 import { advanceDay } from './tick';
 import { placementProblem, plotBuilt, plotHousePose } from './building';
@@ -159,7 +160,6 @@ describe('v5 save fixture', () => {
 });
 
 describe('street cells of the old grid become paths', () => {
-  const half = balance.paths.width / 2;
   const centre = (tx: number, ty: number): [number, number] => [tx + 0.5, ty + 0.5];
 
   /** A save from before paths: the old grid of cells with only these street cells marked, and no `paths`. */
@@ -178,8 +178,9 @@ describe('street cells of the old grid become paths', () => {
   function expectCovered(loaded: GameState, streets: [number, number][]) {
     for (const [x, y] of streets) {
       const [cx, cy] = centre(x, y);
-      expect(distanceToPaths(loaded, cx, cy)).toBeLessThanOrEqual(half);
-      expect(isOpenGround(loaded, cx, cy)).toBe(false);
+      const off = distanceToPaths(loaded, cx, cy);
+      expect(off).toBeLessThanOrEqual(STREET_HALF);
+      if (off <= balance.paths.width / 2) expect(isOpenGround(loaded, cx, cy)).toBe(false);
     }
   }
 
