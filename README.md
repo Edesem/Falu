@@ -43,7 +43,7 @@ This is the MVP: one village, two years, families, winter and a harvest festival
   requirements (families, houses, a green, festivals held) moves the village up with a Renown reward and opens the next
   tier's nodes; nothing is ever lost. Click a villager or building for its card.
   ☰ in the top bar holds sound, Cozy mode, save, load and new game.
-- Space pauses and resumes. The game has one speed. WASD, the arrow keys or
+- Space pauses and resumes. H shows or hides the name over every villager (on by default). The game has one speed. WASD, the arrow keys or
   middle-drag move around (a finger drag on a touch screen too); right-drag rotates and scroll zooms.
   Left-drag draws a selection box (Alt+left-drag pans, for a trackpad) that picks up every villager inside it (never buildings, trees or
   stones); then click a tree, stone or site, or right-click the ground, to send them all. With a

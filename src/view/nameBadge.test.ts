@@ -1,6 +1,6 @@
 import { createInitialState } from '../sim/state';
 import { fullName } from '../sim/names';
-import { badgeText } from './nameBadge';
+import { allBadges, badgeText } from './nameBadge';
 
 describe('badgeText', () => {
   it('names the villager under the pointer', () => {
@@ -20,5 +20,21 @@ describe('badgeText', () => {
     const v = s.villagers[0];
     expect(badgeText(s, { villagerId: v.id }, () => false)).toBeNull();
     expect(badgeText(s, { villagerId: v.id }, () => true)).toBe(fullName(s, v));
+  });
+});
+
+describe('allBadges', () => {
+  it('names every drawn villager', () => {
+    const s = createInitialState(1);
+    const all = allBadges(s);
+    expect(all.length).toBe(s.villagers.length);
+    expect(all[0]).toEqual({ id: s.villagers[0].id, text: fullName(s, s.villagers[0]) });
+  });
+  it('leaves out villagers who are not drawn', () => {
+    const s = createInitialState(1);
+    const hidden = s.villagers[0].id;
+    const all = allBadges(s, (id) => id !== hidden);
+    expect(all.some((b) => b.id === hidden)).toBe(false);
+    expect(all.length).toBe(s.villagers.length - 1);
   });
 });
