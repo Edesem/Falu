@@ -414,7 +414,7 @@ describe('the remove tool', () => {
   const villageWithExtras = () => {
     const store = new GameStore(createFullVillage());
     const s = store.state;
-    expect(markPlot(s, 22.5, 12.9)).toBeNull();
+    expect(markPlot(s, 21.5, 12.9)).toBeNull();
     const plot = s.plots[s.plots.length - 1];
     const site = addBuilding(s, 'storehouse', { x: 20, y: 20, rot: 0.5 });
     return { store, plot, site, path: s.map.paths[0] };
