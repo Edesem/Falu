@@ -92,3 +92,23 @@ describe('path commands', () => {
     expect(play()).toBe(play());
   });
 });
+
+describe('renameVillage', () => {
+  it('changes the village name, trimmed', () => {
+    const s = createFullVillage(1, 'Fenyves');
+    expect(applyCommand(s, { type: 'renameVillage', name: '  Kisfalu ' })).toBeNull();
+    expect(s.villageName).toBe('Kisfalu');
+  });
+
+  it('refuses an empty name and keeps the old one', () => {
+    const s = createFullVillage(1, 'Fenyves');
+    expect(applyCommand(s, { type: 'renameVillage', name: '   ' })).toMatch(/name/i);
+    expect(s.villageName).toBe('Fenyves');
+  });
+
+  it('cuts a very long name to 30 letters', () => {
+    const s = createFullVillage(1, 'Fenyves');
+    applyCommand(s, { type: 'renameVillage', name: 'x'.repeat(50) });
+    expect(s.villageName).toHaveLength(30);
+  });
+});

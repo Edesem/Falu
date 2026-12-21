@@ -35,6 +35,7 @@ export type Command =
   | { type: 'resolveDecision'; decisionId: number; accept: boolean; dayFraction?: number }
   | { type: 'dismissSummary' }
   | { type: 'setCozy'; cozy: boolean }
+  | { type: 'renameVillage'; name: string }
   | { type: 'setFeast'; amount: number }
   | { type: 'answerSettlers'; accept: boolean }
   | { type: 'chooseNewcomers'; picks: number[] }
@@ -53,6 +54,9 @@ export type Command =
   | { type: 'upgradeHouse'; buildingId: number; upgrade: UpgradeId; value?: string; inscription?: string }
   | { type: 'cancelHouseUpgrade'; buildingId: number }
   | { type: 'answerEvent'; option: number };
+
+/** The longest village name; the new-game box uses the same limit. */
+export const MAX_VILLAGE_NAME = 30;
 
 const GROUP_ORDER = { adult: 0, elder: 1, child: 2 } as const;
 
@@ -130,6 +134,12 @@ function runCommand(state: GameState, cmd: Command): string | null {
     case 'dismissSummary':
       state.summary = undefined;
       return null;
+    case 'renameVillage': {
+      const name = cmd.name.trim().slice(0, MAX_VILLAGE_NAME);
+      if (!name) return 'The village needs a name.';
+      state.villageName = name;
+      return null;
+    }
     case 'setCozy':
       state.settings.cozy = cmd.cozy;
       return null;
