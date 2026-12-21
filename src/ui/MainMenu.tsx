@@ -1,4 +1,5 @@
-import { useId, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
+import './pixelFonts.css';
 import { graphics } from '../view/graphics';
 import { useAudio } from './audio';
 import { GRASS_LABEL, RESOLUTION_LABEL } from './graphicsLabels';
@@ -7,22 +8,50 @@ import type { Culture } from '../sim/state';
 import { useGame } from './useGame';
 import { LocationMap } from './LocationMap';
 import { RADIO_KEYS } from './radioKeys';
+import { PixelTitle } from './PixelTitle';
+import { renderTitleScene } from './titleScene';
+import type { MapImage } from './mapPixels';
 
 type Screen = 'main' | 'new' | 'settings';
 
 const DEFAULT_NAME = 'Újfalu';
 
-/** The title screen: shown before any village exists, with nothing of the world behind it. */
+let scene: MapImage | null = null;
+
+/** The pixel-art landscape behind the title screen, painted once per page load in the location map's palette. */
+function TitleScene() {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const ctx = canvas.current?.getContext('2d');
+    if (!ctx || typeof ImageData === 'undefined') return;
+    const img = (scene ??= renderTitleScene());
+    canvas.current!.width = img.width;
+    canvas.current!.height = img.height;
+    ctx.putImageData(new ImageData(img.data, img.width, img.height), 0, 0);
+  }, []);
+  return <canvas ref={canvas} className="title-scene" aria-hidden="true" />;
+}
+
+/**
+ * The title screen: shown before any village exists. Everything on it is pixel art in the location map's palette:
+ * a painted landscape behind, the name in big pixel letters, and the menus on a parchment panel.
+ */
 export function MainMenu({ canContinue, onStart }: { canContinue: boolean; onStart: () => void }) {
   const [screen, setScreen] = useState<Screen>('main');
   return (
     <div className="main-menu">
+      <TitleScene />
       <div className={screen === 'new' ? 'main-menu-card wide' : screen === 'settings' ? 'main-menu-card roomy' : 'main-menu-card'}>
-        <h1>Falu</h1>
-        <p className="tagline">A village in the Transylvanian hills, 1800</p>
-        {screen === 'main' && <Main canContinue={canContinue} onStart={onStart} go={setScreen} />}
-        {screen === 'new' && <NewGame onStart={onStart} back={() => setScreen('main')} />}
-        {screen === 'settings' && <Settings back={() => setScreen('main')} />}
+        <header className="title-block">
+          <h1><span className="sr-only">Falu</span><PixelTitle text="FALU" className="pixel-title" /></h1>
+          <p className="tagline">A village in the Transylvanian hills, 1800</p>
+        </header>
+        <div className="px-panel">
+          <div className="stitch" aria-hidden="true" />
+          {screen === 'main' && <Main canContinue={canContinue} onStart={onStart} go={setScreen} />}
+          {screen === 'new' && <NewGame onStart={onStart} back={() => setScreen('main')} />}
+          {screen === 'settings' && <Settings back={() => setScreen('main')} />}
+        </div>
       </div>
     </div>
   );
@@ -56,7 +85,7 @@ function ScreenHead({ title, back }: { title: string; back: () => void }) {
   return (
     <header className="screen-head">
       <button type="button" className="back-button" onClick={back}>
-        <svg viewBox="0 0 10 16" width="9" height="14" aria-hidden="true"><path d="M8 2 2 8l6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        <svg className="px-icon" viewBox="0 0 5 7" shapeRendering="crispEdges" aria-hidden="true"><path d="M3 0h2v1H3zM2 1h2v1H2zM1 2h2v1H1zM0 3h2v1H0zM1 4h2v1H1zM2 5h2v1H2zM3 6h2v1H3z" fill="currentColor" /></svg>
         Back
       </button>
       <h2>{title}</h2>
