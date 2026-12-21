@@ -11,7 +11,7 @@ export function isGameKey(e: KeyboardEvent, target: EventTarget | null = e.targe
 
 export function useKeyboardControls(): void {
   const game = useGame();
-  const { rotateTool, togglePhoto, photo, setPhoto } = useUi();
+  const { rotateTool, togglePhoto, photo, setPhoto, toggleNames } = useUi();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // The photo panel's slider and checkbox keep focus, and must not trap the way out.
@@ -26,6 +26,9 @@ export function useKeyboardControls(): void {
       } else if (e.key === 'p' || e.key === 'P') {
         if (e.repeat || document.querySelector('.modal-backdrop')) return;
         togglePhoto();
+      } else if (e.key === 'h' || e.key === 'H') {
+        if (e.repeat || document.querySelector('.modal-backdrop')) return;
+        toggleNames();
       } else if (e.key === 'r' || e.key === 'R' || e.key === 'e' || e.key === 'E' || e.key === 'q' || e.key === 'Q') {
         // One turn per press, and none while a dialog covers the game.
         if (e.repeat || document.querySelector('.modal-backdrop')) return;
@@ -34,5 +37,5 @@ export function useKeyboardControls(): void {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [game, rotateTool, togglePhoto, photo, setPhoto]);
+  }, [game, rotateTool, togglePhoto, photo, setPhoto, toggleNames]);
 }

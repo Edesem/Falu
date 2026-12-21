@@ -64,7 +64,7 @@ import { markShared } from './materials';
 import { buildGroundMesh, footingHeight, groundPointAt, seat, updateGroundHeights } from './terrain';
 import { terrainHeight } from '../sim/terrain';
 import { pick, type Picked } from './picking';
-import { badgeText } from './nameBadge';
+import { allBadges, badgeText } from './nameBadge';
 import { sheepKey, sheepModel, sheepPose } from './sheep';
 import type { GameNode } from '../sim/nodes';
 import { SheepDrag } from './sheepDrag';
@@ -916,7 +916,7 @@ export function VillageView() {
     nameTag.hidden = true;
     mount.appendChild(nameTag);
     function showBadge(e: PointerEvent) {
-      const text = e.buttons === 0 && e.pointerType !== 'touch' ? badgeText(store.state, pickAt(e), (id) => villagerMeshes.get(id)?.visible === true) : null;
+      const text = !uiRef.current.showNames && e.buttons === 0 && e.pointerType !== 'touch' ? badgeText(store.state, pickAt(e), (id) => villagerMeshes.get(id)?.visible === true) : null;
       nameTag.hidden = text === null;
       if (text === null) return;
       const r = mount.getBoundingClientRect();
@@ -927,6 +927,39 @@ export function VillageView() {
     const hideBadge = () => {
       nameTag.hidden = true;
     };
+    // With names on (H), every villager carries a label over their head; the labels are pooled divs placed each frame.
+    const nameLabels = new Map<number, HTMLDivElement>();
+    const labelSpot = new THREE.Vector3();
+    function placeNameLabels(on: boolean) {
+      const live = on ? allBadges(store.state, (id) => villagerMeshes.get(id)?.visible === true) : [];
+      const w = mount.clientWidth;
+      const h = mount.clientHeight;
+      const seen = new Set<number>();
+      for (const { id, text } of live) {
+        const g = villagerMeshes.get(id)!;
+        labelSpot.set(g.position.x, g.position.y + 0.4, g.position.z).project(camera);
+        if (labelSpot.z > 1) continue; // behind the camera
+        let el = nameLabels.get(id);
+        if (!el) {
+          el = document.createElement('div');
+          el.className = 'name-badge villager-label';
+          mount.appendChild(el);
+          nameLabels.set(id, el);
+        }
+        if (el.textContent !== text) el.textContent = text;
+        el.hidden = false;
+        el.style.left = `${((labelSpot.x + 1) / 2) * w}px`;
+        el.style.top = `${((1 - labelSpot.y) / 2) * h}px`;
+        seen.add(id);
+      }
+      for (const [id, el] of nameLabels)
+        if (!seen.has(id)) {
+          if (live.length === 0 || !villagerMeshes.has(id)) {
+            el.remove();
+            nameLabels.delete(id);
+          } else el.hidden = true;
+        }
+    }
     function onMove(e: PointerEvent) {
       showBadge(e);
       dragSheep(e);
@@ -1300,6 +1333,7 @@ export function VillageView() {
       const bars = workBars(s, walkers.isWalking);
       workBarSprites.update(festivalHeldToday(s) && frac >= WORK_DAY.leaveWork ? bars.filter((b) => b.site) : bars, (x, y) => terrainHeight(s.map, x, y));
       for (const b of badges) b.position.y = Math.sin(t * 2.5) * 0.05;
+      placeNameLabels(uiRef.current.showNames && !uiRef.current.photo);
 
       wind.value = t;
       // Photo mode previews another season or hour; the first frame of a new look redraws the season's colours.
@@ -1424,6 +1458,7 @@ export function VillageView() {
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('keyup', onKey);
       nameTag.remove();
+      for (const el of nameLabels.values()) el.remove();
       window.removeEventListener('keydown', onPanKey);
       window.removeEventListener('keyup', onPanKey);
       window.removeEventListener('blur', onBlur);

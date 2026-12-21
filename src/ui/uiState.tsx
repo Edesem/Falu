@@ -56,6 +56,18 @@ interface UiState {
   setPhoto: (p: PhotoSettings | null) => void;
   /** Opens photo mode, or closes it when open. */
   togglePhoto: () => void;
+  /** Whether every villager carries a name label above their head; remembered between visits. */
+  showNames: boolean;
+  toggleNames: () => void;
+}
+
+const NAMES_KEY = 'falu-show-names';
+function readShowNames(): boolean {
+  try {
+    return localStorage.getItem(NAMES_KEY) !== '0';
+  } catch {
+    return true;
+  }
 }
 
 const GOALS_KEY = 'falu-goals-open';
@@ -89,6 +101,17 @@ export function UiProvider({ children }: { children: ReactNode }) {
   const [panelRequest, setPanelRequest] = useState<UiState['panelRequest']>(null);
   const openPanel = useCallback((id: string) => setPanelRequest((r) => ({ id, n: (r?.n ?? 0) + 1 })), []);
   const [photo, setPhoto] = useState<PhotoSettings | null>(null);
+  const [showNames, setShowNames] = useState(readShowNames);
+  const toggleNames = useCallback(() => {
+    setShowNames((on) => {
+      try {
+        localStorage.setItem(NAMES_KEY, on ? '0' : '1');
+      } catch {
+        // Private browsing: the choice just lasts for this visit.
+      }
+      return !on;
+    });
+  }, []);
   // Entering puts the build tool and the selection away: the view's clicks must not act on a village the player cannot see.
   const togglePhoto = useCallback(() => {
     setPhoto((p) => (p ? null : defaultPhoto()));
@@ -101,7 +124,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
     if (msg) setNotices((n) => n + 1);
   };
   return (
-    <UiContext.Provider value={{ tool, setTool, rotateTool, selection, select, notice, notify, notices, buildCategory, setBuildCategory, goalsOpen, setGoalsOpen, focus, focusOn, panelRequest, openPanel, photo, setPhoto, togglePhoto }}>{children}</UiContext.Provider>
+    <UiContext.Provider value={{ tool, setTool, rotateTool, selection, select, notice, notify, notices, buildCategory, setBuildCategory, goalsOpen, setGoalsOpen, focus, focusOn, panelRequest, openPanel, photo, setPhoto, togglePhoto, showNames, toggleNames }}>{children}</UiContext.Provider>
   );
 }
 
