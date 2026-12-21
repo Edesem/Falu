@@ -1,7 +1,7 @@
 import { useId, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
 import { graphics } from '../view/graphics';
 import { useAudio } from './audio';
-import { GRASS_LABEL, GRASS_NEXT, RESOLUTION_LABEL, RESOLUTION_NEXT } from './graphicsLabels';
+import { GRASS_LABEL, RESOLUTION_LABEL } from './graphicsLabels';
 import { type CreeksChoice, type LakeChoice, type MapSize, type NewGameOptions, type RiversChoice, type TerrainChoice, type WoodsChoice } from '../sim/newGame';
 import type { Culture } from '../sim/state';
 import { useGame } from './useGame';
@@ -17,7 +17,7 @@ export function MainMenu({ canContinue, onStart }: { canContinue: boolean; onSta
   const [screen, setScreen] = useState<Screen>('main');
   return (
     <div className="main-menu">
-      <div className={screen === 'new' ? 'main-menu-card wide' : 'main-menu-card'}>
+      <div className={screen === 'new' ? 'main-menu-card wide' : screen === 'settings' ? 'main-menu-card roomy' : 'main-menu-card'}>
         <h1>Falu</h1>
         <p className="tagline">A village in the Transylvanian hills, 1800</p>
         {screen === 'main' && <Main canContinue={canContinue} onStart={onStart} go={setScreen} />}
@@ -51,6 +51,29 @@ function Main({ canContinue, onStart, go }: { canContinue: boolean; onStart: () 
   );
 }
 
+/** The top of every sub-screen: Back on the left, the screen's name beside it. */
+function ScreenHead({ title, back }: { title: string; back: () => void }) {
+  return (
+    <header className="screen-head">
+      <button type="button" className="back-button" onClick={back}>
+        <svg viewBox="0 0 10 16" width="9" height="14" aria-hidden="true"><path d="M8 2 2 8l6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        Back
+      </button>
+      <h2>{title}</h2>
+    </header>
+  );
+}
+
+/** One on/off setting: a full-width row with its explanation and a switch. */
+function SwitchRow({ label, name, hint, on, onToggle }: { label: string; name: string; hint: string; on: boolean; onToggle: () => void }) {
+  return (
+    <button type="button" className="switch-row" aria-label={name} aria-pressed={on} onClick={onToggle}>
+      <span className="row-text"><b>{label}</b><small>{hint}</small></span>
+      <span className="switch" aria-hidden="true" />
+    </button>
+  );
+}
+
 /** A typed seed: a number as it is, any other text hashed to one; empty means a fresh random map. */
 export function seedFromText(text: string): number | undefined {
   const t = text.trim();
@@ -65,8 +88,9 @@ export function seedFromText(text: string): number | undefined {
  * One setting shown as a row of buttons, one per choice, instead of a dropdown. It is a radio group:
  * one tab stop (the chosen button) and the arrow keys move the choice.
  */
-function ChoiceGroup<T extends string>({ label, value, options, onChange }: {
+function ChoiceGroup<T extends string>({ label, hint, value, options, onChange }: {
   label: string;
+  hint?: string;
   value: T;
   options: { value: T; label: string }[];
   onChange: (v: T) => void;
@@ -83,6 +107,7 @@ function ChoiceGroup<T extends string>({ label, value, options, onChange }: {
   return (
     <div className="choice-field">
       <span id={id} className="choice-label">{label}</span>
+      {hint && <span className="choice-hint">{hint}</span>}
       <div className="choice-group" role="radiogroup" aria-labelledby={id}>
         {options.map((o, i) => (
           <button
@@ -116,8 +141,10 @@ function NewGame({ onStart, back }: { onStart: () => void; back: () => void }) {
   const [cozy, setCozy] = useState(false);
   const [seedText, setSeedText] = useState('');
   return (
+    <>
+    <ScreenHead title="New village" back={back} />
     <form
-      className="menu-buttons"
+      className="menu-buttons new-game"
       aria-label="New village"
       onSubmit={(e) => {
         e.preventDefault();
@@ -133,8 +160,9 @@ function NewGame({ onStart, back }: { onStart: () => void; back: () => void }) {
         onStart();
       }}
     >
+      <div className="ng-basics">
       <label>
-        Village name
+        <span className="choice-label">Village name</span>
         <input aria-label="Village name" value={name} onChange={(e) => setName(e.target.value)} maxLength={30} autoFocus />
       </label>
       <ChoiceGroup
@@ -149,7 +177,9 @@ function NewGame({ onStart, back }: { onStart: () => void; back: () => void }) {
           { value: 'saxon', label: 'Saxon' },
         ]}
       />
+      </div>
       <LocationMap value={region} onChange={setRegion} />
+      <div className="ng-options">
       <ChoiceGroup
         label="Map size"
         value={mapSize}
@@ -219,21 +249,25 @@ function NewGame({ onStart, back }: { onStart: () => void; back: () => void }) {
           ]}
         />
         <label>
-          Map seed (optional)
+          <span className="choice-label">Map seed (optional)</span>
           <input aria-label="Map seed" value={seedText} onChange={(e) => setSeedText(e.target.value)} maxLength={30} placeholder="Leave empty for a new map" />
         </label>
       </details>
-      <label>
-        <input type="checkbox" aria-label="Cozy mode" checked={cozy} onChange={(e) => setCozy(e.target.checked)} /> Cozy mode: shortages only slow things down; nobody leaves
+      <label className="cozy-row">
+        <input type="checkbox" aria-label="Cozy mode" checked={cozy} onChange={(e) => setCozy(e.target.checked)} />
+        <span className="row-text"><b>Cozy mode</b><small>Shortages only slow things down; nobody leaves.</small></span>
       </label>
+      </div>
+      <div className="ng-actions">
       <p className="muted">
         One family settles by a street in the hills. Guide them through two years: assign work, prepare for winter,
         and put on a harvest festival worth remembering.
       </p>
       <p className="muted">Space pauses. WASD, arrow keys or left-drag to move, right-drag to rotate, scroll to zoom.</p>
-      <button type="submit">Found the village</button>
-      <button type="button" onClick={back}>Back</button>
+      <button type="submit" className="primary">Found the village</button>
+      </div>
     </form>
+    </>
   );
 }
 
@@ -241,27 +275,35 @@ function Settings({ back }: { back: () => void }) {
   const sound = useAudio();
   const fx = useSyncExternalStore(graphics.subscribe, () => graphics.settings);
   return (
-    <div className="menu-buttons">
-      {sound && (
-        <>
-          <button aria-label="Music" aria-pressed={sound.settings.music} onClick={() => sound.change({ ...sound.settings, music: !sound.settings.music })}>
-            ♫ Music
-          </button>
-          <button aria-label="Sound effects and nature" aria-pressed={sound.settings.sfx} onClick={() => sound.change({ ...sound.settings, sfx: !sound.settings.sfx })}>
-            🔔 Sound effects &amp; nature
-          </button>
-        </>
-      )}
-      <button aria-label="Lighting effects" aria-pressed={fx.effects} title="Bloom, sun haze and colour grading. Turn off on slower machines." onClick={() => graphics.set({ ...fx, effects: !fx.effects })}>
-        ☀ Lighting effects
-      </button>
-      <button aria-label="Resolution" title="Auto lowers sharpness when the frame rate drops; Sharp renders at full screen resolution; Fast renders at standard resolution for slower machines." onClick={() => graphics.set({ ...fx, resolution: RESOLUTION_NEXT[fx.resolution] })}>
-        ▦ Resolution: {RESOLUTION_LABEL[fx.resolution]}
-      </button>
-      <button aria-label="Grass" title="Full grows the meadow thick and tall; Reduced halves the blades, for slower machines." onClick={() => graphics.set({ ...fx, grass: GRASS_NEXT[fx.grass] })}>
-        🌾 Grass: {GRASS_LABEL[fx.grass]}
-      </button>
-      <button onClick={back}>Back</button>
-    </div>
+    <>
+      <ScreenHead title="Settings" back={back} />
+      <div className="menu-buttons settings">
+        {sound && (
+          <section aria-label="Sound">
+            <h3>Sound</h3>
+            <SwitchRow label="Music" name="Music" hint="Gentle tunes while you play." on={sound.settings.music} onToggle={() => sound.change({ ...sound.settings, music: !sound.settings.music })} />
+            <SwitchRow label="Sound effects & nature" name="Sound effects and nature" hint="Birds, wind, water and the noise of work." on={sound.settings.sfx} onToggle={() => sound.change({ ...sound.settings, sfx: !sound.settings.sfx })} />
+          </section>
+        )}
+        <section aria-label="Graphics">
+          <h3>Graphics</h3>
+          <SwitchRow label="Lighting effects" name="Lighting effects" hint="Bloom, sun haze and colour grading. Turn off on slower machines." on={fx.effects} onToggle={() => graphics.set({ ...fx, effects: !fx.effects })} />
+          <ChoiceGroup
+            label="Resolution"
+            hint="Auto lowers sharpness when the frame rate drops. Sharp always uses full screen resolution; Fast uses standard resolution."
+            value={fx.resolution}
+            onChange={(resolution) => graphics.set({ ...fx, resolution })}
+            options={(Object.keys(RESOLUTION_LABEL) as (keyof typeof RESOLUTION_LABEL)[]).map((value) => ({ value, label: RESOLUTION_LABEL[value] }))}
+          />
+          <ChoiceGroup
+            label="Grass"
+            hint="Full grows the meadow thick and tall; Reduced halves the blades, for slower machines."
+            value={fx.grass}
+            onChange={(grass) => graphics.set({ ...fx, grass })}
+            options={(Object.keys(GRASS_LABEL) as (keyof typeof GRASS_LABEL)[]).map((value) => ({ value, label: GRASS_LABEL[value] }))}
+          />
+        </section>
+      </div>
+    </>
   );
 }
