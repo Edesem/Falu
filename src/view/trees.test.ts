@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createInitialState } from '../sim/state';
 import { buildTrees } from './nature';
-import { terrainHeight } from '../sim/terrain';
+import { footingHeight } from './terrain';
 import { addBuilding } from '../sim/building';
 import { findPose } from '../sim/testing/testPose';
 import { unlockAll } from '../sim/unlocks';
@@ -107,7 +107,7 @@ describe('trees on rolling land', () => {
     for (let i = 0; i < trunks.count; i += 7) {
       trunks.getMatrixAt(i, m);
       at.setFromMatrixPosition(m);
-      expect(at.y).toBeCloseTo(terrainHeight(s.map, at.x, at.z) - 0.02, 4);
+      expect(at.y).toBeCloseTo(footingHeight(s.map, at.x, at.z) - 0.02, 4);
     }
   });
 });
@@ -128,7 +128,7 @@ describe('trees beside a levelled site', () => {
     for (let i = 0; i < trunks.count; i++) {
       trunks.getMatrixAt(i, m);
       at.setFromMatrixPosition(m);
-      expect(at.y).toBeCloseTo(terrainHeight(s.map, at.x, at.z) - 0.02, 4);
+      expect(at.y).toBeCloseTo(footingHeight(s.map, at.x, at.z) - 0.02, 4);
     }
   });
 });
