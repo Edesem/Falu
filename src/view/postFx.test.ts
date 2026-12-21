@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { daylight } from './daylight';
-import { DofPass, DofShader, AoApplyPass, AoPass, AoShader, BloomPass, FinalPass, FinalShader, patchDepthReads, applyLook, PostFx, sceneSamples, markOverlay, OVERLAY_LAYER, OverlayPass, ScenePass, seeAllLayers } from './postFx';
+import { PIXEL_LOOK_EXTRAS, DofPass, DofShader, AoApplyPass, AoPass, AoShader, BloomPass, FinalPass, FinalShader, patchDepthReads, applyLook, PostFx, sceneSamples, markOverlay, OVERLAY_LAYER, OverlayPass, ScenePass, seeAllLayers } from './postFx';
 import { lookParams } from './postLook';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
+import { PALETTE } from '../ui/mapPixels';
 
 /** Uniform names a GLSL source declares. */
 const declared = (src: string) => [...src.matchAll(/uniform\s+\w+\s+(\w+)\s*;/g)].map((m) => m[1]).sort();
@@ -671,5 +672,74 @@ describe('depth of field', () => {
     fx.setDof(false);
     expect(fx.composer.passes.some((p) => p instanceof DofPass && p.enabled)).toBe(false);
     fx.dispose();
+  });
+});
+
+describe('the pixel look in the final shader', () => {
+  const src = FinalShader.fragmentShader;
+  const fakeRenderer = () =>
+    ({ getPixelRatio: () => 1, getSize: (v: THREE.Vector2) => v.set(1, 1), setPixelRatio() {}, setSize() {}, getRenderTarget: () => null, getClearColor: (c: THREE.Color) => c, getClearAlpha: () => 0 }) as unknown as THREE.WebGLRenderer;
+  const finalOf = (fx: PostFx) => fx.composer.passes.find((p): p is FinalPass => p instanceof FinalPass)!;
+
+  it('is off unless asked for, and switched by the post stack', () => {
+    const fx = new PostFx(fakeRenderer(), new THREE.Scene(), new THREE.PerspectiveCamera());
+    expect(finalOf(fx).uniforms.pixelLook.value).toBe(0);
+    fx.setPixelLook(true);
+    expect(finalOf(fx).uniforms.pixelLook.value).toBe(1);
+    fx.setPixelLook(false);
+    expect(finalOf(fx).uniforms.pixelLook.value).toBe(0);
+    fx.dispose();
+  });
+
+  it('knows the size of one buffer pixel, to find the outlines next to it', () => {
+    const fx = new PostFx(fakeRenderer(), new THREE.Scene(), new THREE.PerspectiveCamera());
+    fx.setSize(300, 150, 1 / 3);
+    const texel = finalOf(fx).uniforms.texel.value as THREE.Vector2;
+    expect(texel.x).toBeCloseTo(1 / 100);
+    expect(texel.y).toBeCloseTo(1 / 50);
+    fx.dispose();
+  });
+
+  const glslOf = (hex: string) => {
+    // Display (sRGB) values, as the grade's colours are: THREE.Color would convert them to linear.
+    const [r, g, b] = [1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) / 255).toFixed(4));
+    return `vec3(${r}, ${g}, ${b})`;
+  };
+  const paletteBlock = () => src.slice(src.indexOf('const vec3 PALETTE['), src.indexOf(');', src.indexOf('const vec3 PALETTE[')));
+
+  it('matches against the menu map\'s landscape colours, and keeps its ink and signal reds out, so dark leaves do not turn maroon', () => {
+    const kept = Object.entries(PALETTE).filter(([name]) => !['ink', 'mountainShadow', 'red', 'redHighlight'].includes(name));
+    for (const [, hex] of kept) expect(paletteBlock()).toContain(glslOf(hex));
+    for (const name of ['ink', 'mountainShadow', 'red', 'redHighlight'] as const) expect(paletteBlock()).not.toContain(glslOf(PALETTE[name]));
+    expect(src).toContain(`const vec3 INK = ${glslOf(PALETTE.ink)};`);
+  });
+
+  it('adds the village colours the map lacks, so a dirt path stays brown and not pink', () => {
+    expect(Object.keys(PIXEL_LOOK_EXTRAS).sort()).toEqual(['bark', 'dust', 'earth', 'stone']);
+    for (const hex of Object.values(PIXEL_LOOK_EXTRAS)) expect(paletteBlock()).toContain(glslOf(hex));
+  });
+
+  it('dithers gently: the threshold is scaled down around the middle, not the full step', () => {
+    expect(src).toMatch(/\(bayer4\(gl_FragCoord\.xy\) - 0\.5\) \* DITHER/);
+    expect(src).toMatch(/const float DITHER = 0\.\d+;/);
+  });
+
+  it('works on the graded display colour: dithers, pulls towards the palette, then inks the outlines, before the final clamp', () => {
+    const at = (s: string) => {
+      const i = src.indexOf(s);
+      expect(i, `${s} is in the shader`).toBeGreaterThanOrEqual(0);
+      return i;
+    };
+    const grade = at('Split toning');
+    const gate = at('if (pixelLook > 0.5)');
+    const dither = at('bayer4(gl_FragCoord');
+    const palette = at('nearestPaletteColour(c), PALETTE_PULL');
+    const ink = at('mix(c, INK,');
+    const clamp = at('clamp(c, 0.0, 1.0)');
+    expect(grade).toBeLessThan(gate);
+    expect(gate).toBeLessThan(dither);
+    expect(dither).toBeLessThan(palette);
+    expect(palette).toBeLessThan(ink);
+    expect(ink).toBeLessThan(clamp);
   });
 });

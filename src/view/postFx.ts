@@ -9,6 +9,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OVERLAY_LAYER } from './aoLayer';
 import type { LookParams } from './postLook';
 import { sunOnScreen } from './postLook';
+import { PALETTE } from '../ui/mapPixels';
 
 export { markOverlay, OVERLAY_LAYER, seeAllLayers } from './aoLayer';
 
@@ -93,6 +94,31 @@ void main() {
 }`,
 };
 
+/** Colours the village needs that the menu map has no use for: without them a dirt path is pulled to the map's orange foothills. */
+export const PIXEL_LOOK_EXTRAS = {
+  earth: '#9a7a55',
+  dust: '#c4a57a',
+  bark: '#5a3d28',
+  stone: '#8f8a82',
+} as const;
+
+/** The map's ink and signal reds: kept for outlines, never matched, or the darkest leaves turn maroon. */
+const NOT_MATCHED: readonly (keyof typeof PALETTE)[] = ['ink', 'mountainShadow', 'red', 'redHighlight'];
+
+/** A hex colour as GLSL, in display (sRGB) values like the graded colour it is matched against. */
+function glslColour(hex: string): string {
+  const [r, g, b] = [1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) / 255).toFixed(4));
+  return `vec3(${r}, ${g}, ${b})`;
+}
+
+/** The pixel look's palette: the menu map's landscape colours and the village extras. */
+const PIXEL_PALETTE = [
+  ...Object.entries(PALETTE)
+    .filter(([name]) => !NOT_MATCHED.includes(name as keyof typeof PALETTE))
+    .map(([, hex]) => hex),
+  ...Object.values(PIXEL_LOOK_EXTRAS),
+].map(glslColour);
+
 export const FinalShader = {
   name: 'FaluFinal',
   uniforms: {
@@ -116,6 +142,10 @@ export const FinalShader = {
     saturation: { value: 1 },
     contrast: { value: 1 },
     vignette: { value: 0 },
+    /** 1 draws the pixel look: dither, the map's palette and ink outlines. */
+    pixelLook: { value: 0 },
+    /** One buffer pixel in uv, for the outline's neighbours. */
+    texel: { value: new THREE.Vector2(1, 1) },
   },
   vertexShader: FULLSCREEN_VERT,
   fragmentShader: /* glsl */ `
@@ -141,7 +171,54 @@ uniform vec3 shadow;
 uniform float saturation;
 uniform float contrast;
 uniform float vignette;
+uniform float pixelLook;
+uniform vec2 texel;
 varying vec2 vUv;
+
+// The pixel look: the menu map's palette, its ink, and how strongly the frame is drawn towards them.
+const int PALETTE_SIZE = ${PIXEL_PALETTE.length};
+const vec3 PALETTE[PALETTE_SIZE] = vec3[](
+  ${PIXEL_PALETTE.join(',\n  ')}
+);
+const vec3 INK = ${glslColour(PALETTE.ink)};
+// Colour steps per channel; the dither spreads the step between neighbouring pixels.
+const float LEVELS = 6.0;
+// How much of a step the dither may move a pixel: the full step turns a flat meadow into grain.
+const float DITHER = 0.45;
+// How far each pixel moves towards its nearest palette colour: all the way would lose the browns and greys the map lacks.
+const float PALETTE_PULL = 0.4;
+// An outline where a neighbour lies this much farther away, relative to this pixel's distance: objects against what
+// is behind them, not grass blades against the ground just behind.
+const float EDGE = 0.12;
+
+// Ordered 4x4 Bayer threshold for this screen pixel, from 0 to 15/16.
+float bayer4(vec2 p) {
+  vec2 q = mod(floor(p), 4.0);
+  int i = int(q.x) + int(q.y) * 4;
+  int m[16] = int[](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
+  return float(m[i]) / 16.0;
+}
+
+vec3 nearestPaletteColour(vec3 c) {
+  vec3 best = PALETTE[0];
+  float bestD = 1e9;
+  for (int i = 0; i < PALETTE_SIZE; i++) {
+    vec3 d = c - PALETTE[i];
+    // Weighted like the eye: green counts most.
+    float dd = dot(d * d, vec3(0.3, 0.59, 0.11));
+    if (dd < bestD) {
+      bestD = dd;
+      best = PALETTE[i];
+    }
+  }
+  return best;
+}
+
+// Distance from the camera at uv, far for open sky.
+float distanceAt(vec2 uv) {
+  float d = texture2D(tDepth, uv).r;
+  return d >= 0.9999 ? cameraFar : -perspectiveDepthToViewZ(d, cameraNear, cameraFar);
+}
 
 // Haze starts a little in front of the camera so close-ups stay crisp.
 const float HAZE_START = 45.0;
@@ -221,6 +298,20 @@ void main() {
   // Soft vignette, a touch stronger at the top and bottom like a painted vista.
   vec2 d = (vUv - 0.5) * vec2(1.0, 1.15);
   c *= 1.0 - vignette * smoothstep(0.25, 0.85, dot(d, d) * 2.0);
+
+  if (pixelLook > 0.5) {
+    // Fewer colour steps, dithered like the menus' hatching, then drawn towards the map's palette.
+    c = floor(clamp(c, vec3(0.0), vec3(1.0)) * LEVELS + 0.5 + (bayer4(gl_FragCoord.xy) - 0.5) * DITHER) / LEVELS;
+    c = mix(c, nearestPaletteColour(c), PALETTE_PULL);
+    // A one-pixel ink outline on the near side of every edge where something stands in front of what is behind it.
+    if (sky < 0.5) {
+      float here = distanceAt(vUv);
+      float far = max(max(distanceAt(vUv + vec2(texel.x, 0.0)), distanceAt(vUv - vec2(texel.x, 0.0))),
+                      max(distanceAt(vUv + vec2(0.0, texel.y)), distanceAt(vUv - vec2(0.0, texel.y))));
+      float edge = step(EDGE, (far - here) / max(here, 1e-3));
+      c = mix(c, INK, edge * 0.85);
+    }
+  }
   gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
 }`,
 };
@@ -744,6 +835,7 @@ export class PostFx {
   }
 
   setSize(w: number, h: number, pixelRatio: number): void {
+    (this.final.uniforms.texel.value as THREE.Vector2).set(1 / Math.max(1, Math.round(w * pixelRatio)), 1 / Math.max(1, Math.round(h * pixelRatio)));
     this.composer.setPixelRatio(pixelRatio);
     this.dof.setPixelRatio(pixelRatio);
     this.composer.setSize(w, h);
@@ -751,6 +843,11 @@ export class PostFx {
 
   update(p: LookParams, s: LookScene): void {
     applyLook({ final: this.final, bloom: this.bloom, ao: this.ao, aoApply: this.aoApply }, p, s);
+  }
+
+  /** Turns the pixel look's dither, palette and ink outlines on or off. */
+  setPixelLook(on: boolean): void {
+    this.final.uniforms.pixelLook.value = on ? 1 : 0;
   }
 
   /** Turns the soft focus on or off. */
