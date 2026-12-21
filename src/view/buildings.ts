@@ -44,6 +44,11 @@ export const BUILDING_SCALE: Partial<Record<Building['kind'], number>> = {
   well: 1.4,
 };
 
+/** Where a house's centre stands along its plot (z), so the street wall of a house `len` long (before scaling) is just behind the fence. */
+function houseZ0(len: number): number {
+  return -0.4 + (len * HOUSE_SCALE) / 2;
+}
+
 /** Houses are drawn this much bigger than their wall sizes, so the door (0.22 in code, 0.2 in the Blender model) is a grown-up's height. */
 export const HOUSE_SCALE = 1.45;
 
@@ -146,11 +151,13 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
   const wallH = model ? LONG_HOUSE.wallH : large ? 0.42 : 0.38;
   const rise = +((large ? 0.44 : 0.4) * v.pitch).toFixed(3);
   const plinth = 0.07;
-  const z0 = -0.06;
   const lit = look.inhabited;
   // The house is drawn bigger than its walls say, so its door is a grown-up's height (see `HOUSE_SCALE`).
+  // Its front wall stays behind the street fence and it grows backwards into the plot.
   const S = HOUSE_SCALE;
+  const z0 = houseZ0(len);
   const body = new THREE.Group();
+  body.name = 'body';
   body.position.z = z0;
   body.scale.setScalar(S);
   g.add(body);
@@ -221,7 +228,7 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
     }
   }
   if (v.woodpile) woodpile(g, -hw * S - 0.1, 0.1 + z0, winter);
-  if (v.well) sweepWell(g, 0.38, 0.38, winter);
+  if (v.well) sweepWell(g, 0.62, 0.7, winter);
   // A carved, roofed gate in the family colour (after Székely gates).
   const gateColour = look.familyColor ?? (opts.gate ? opts.shutters : undefined);
   if (has('gate')) carvedGate(g, dl!.gate, look.season, 0.3, -0.47);
@@ -229,8 +236,8 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
     gate(g, gateColour, look.season, 0.3, -0.47, !!opts.gate);
     if (opts.gate && opts.inscription) part(g, box(0.2, 0.025, 0.012), mat('#3b2a1a'), 0.3, 0.255, -0.485); // the carved name board
   }
-  if (has('fruitTree')) fruitTree(g, -0.42, 0.42, look.season, dl!.fruit);
-  if (has('washingLine')) washingLine(g, -0.2, 0.2, 0.47, dl!.washing);
+  if (has('fruitTree')) fruitTree(g, -0.66, 0.75, look.season, dl!.fruit);
+  if (has('washingLine')) washingLine(g, -0.2, 0.3, 0.95, dl!.washing);
   // Bench by the street.
   part(g, box(0.16, 0.025, 0.05), mat(WOOD), -0.12, 0.06, -0.42);
   part(g, box(0.02, 0.05, 0.04), mat(DARK_WOOD), -0.18, 0.025, -0.42);
@@ -629,8 +636,10 @@ function site(g: THREE.Group, b: Building, look: BuildingLook): void {
   const hw = b.kind === 'woodcutterHut' ? 0.22 : 0.27;
   const len = b.kind === 'woodcutterHut' ? 0.5 : 0.76;
   const wallH = 0.38;
-  const z0 = b.kind === 'house' ? -0.06 : 0;
+  const z0 = b.kind === 'house' ? houseZ0(len) : 0;
   const s = new THREE.Group();
+  s.name = 'site';
+  if (b.kind === 'house') s.scale.setScalar(HOUSE_SCALE);
   s.position.z = z0;
   g.add(s);
   // Foundation stones.

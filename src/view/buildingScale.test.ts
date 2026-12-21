@@ -54,3 +54,31 @@ describe('the long house model', () => {
     expect(LONG_HOUSE.doorH * HOUSE_SCALE).toBeGreaterThan(adult * 1.1);
   });
 });
+
+describe('a house stays behind its street fence', () => {
+  for (const size of ['small', 'large'] as const) {
+    it(`a ${size} house's front wall and eaves stay within the yard's street fence`, () => {
+      const s = createInitialState(1, 'x');
+      for (let id = 0; id < 12; id++) {
+        const b = addBuilding(s, 'house', { x: 30 + id * 3, y: 30, rot: 0 }, { done: true });
+        b.house = { size, roof: 'shingle', porch: false, shutters: '#3b6ea5' };
+        const g = buildingModelUnmerged(s, b, look);
+        g.updateMatrixWorld(true);
+        const body = g.getObjectByName('body')!;
+        const box = new THREE.Box3().setFromObject(body, true);
+        // The fence runs along z = -0.49 (house coordinates).
+        expect(box.min.z - g.position.z).toBeGreaterThan(-0.6);
+      }
+    });
+  }
+
+  it('the house site is drawn at the same scale as the finished house', () => {
+    const s = createInitialState(1, 'x');
+    const b = addBuilding(s, 'house', { x: 30, y: 30, rot: 0 }, { done: false });
+    b.progress = b.required * 0.9;
+    const g = buildingModelUnmerged(s, b, look);
+    g.updateMatrixWorld(true);
+    const site = g.getObjectByName('site')!;
+    expect(site.scale.x).toBe(HOUSE_SCALE);
+  });
+});
