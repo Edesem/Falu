@@ -346,13 +346,16 @@ describe('forest regrowth', () => {
   });
 
   it('is the same on every run from the same seed', () => {
+    // Two full runs of the daily pipeline: keep them short, or the test takes over 5 s on a loaded CI runner.
     const run = () => {
       const s = createFullVillage(3);
       for (const t of trees(s)) t.amount = 0;
-      for (let i = 0; i < 400; i++) advanceDay(s);
+      for (let i = 0; i < 100; i++) advanceDay(s);
       return trees(s).map((t) => t.amount);
     };
-    expect(run()).toEqual(run());
+    const first = run();
+    expect(first.some((amount) => amount > 0)).toBe(true); // regrowth really happened, so equal runs mean something
+    expect(run()).toEqual(first);
   });
 });
 

@@ -22,6 +22,7 @@ import { carolling, festivalDancing, festivalEvening, villagerPosition } from '.
 import { createWalkers } from './walker';
 import { buildVillageSign, signPose } from './villageSign';
 import { TIERS } from '../sim/progression';
+import { buildGhost, disposeGhost, ghostKey, ghostPose } from './buildingGhost';
 import { buildingKey, buildingModel, fonoGlass, litGlass, plotFences, type BuildingLook } from './buildings';
 import { obbCorners, type Obb } from '../sim/geom';
 import { toolPreview } from './toolPreview';
@@ -376,6 +377,14 @@ export function VillageView() {
     markOverlay(ghost);
     ghost.visible = false;
     scene.add(ghost);
+    // A see-through copy of the building being placed, so the player sees what it will look like, not only its footprint.
+    let buildingGhost: { key: string; obj: THREE.Group } | null = null;
+    const clearBuildingGhost = () => {
+      if (!buildingGhost) return;
+      scene.remove(buildingGhost.obj);
+      disposeGhost(buildingGhost.obj);
+      buildingGhost = null;
+    };
     /** Stands a unit box on the highest corner of an oriented footprint so no slope hides it. */
     const seatBox = (obj: THREE.Object3D, o: Obb) => {
       obj.scale.set(o.w, 1, o.h);
@@ -846,12 +855,14 @@ export function VillageView() {
       if (!at || !tool || tool.type === 'path') {
         hover.visible = false;
         ghost.visible = false;
+        if (buildingGhost) buildingGhost.obj.visible = false;
         renderer.domElement.title = '';
         return;
       }
       if (tool.type === 'remove') {
         hover.visible = false;
         ghost.visible = false;
+        if (buildingGhost) buildingGhost.obj.visible = false;
         renderer.domElement.style.cursor = removeTarget(store.state, at[0], at[1]) ? 'pointer' : '';
         renderer.domElement.title = '';
         return;
@@ -862,6 +873,20 @@ export function VillageView() {
       seatBox(hover, preview.box);
       ghost.visible = !!preview.ghost;
       if (preview.ghost) seatBox(ghost, preview.ghost);
+      if (tool.type === 'building') {
+        const key = ghostKey(tool.kind, tool.house, calendarOf(store.state.day).season);
+        if (buildingGhost?.key !== key) {
+          clearBuildingGhost();
+          buildingGhost = { key, obj: buildGhost(store.state, tool.kind, tool.house) };
+          scene.add(buildingGhost.obj);
+        }
+        const pose = ghostPose(store.state, tool.kind, preview.box);
+        buildingGhost.obj.position.set(pose.x, pose.y, pose.z);
+        buildingGhost.obj.rotation.y = pose.rotY;
+        buildingGhost.obj.visible = true;
+      } else if (buildingGhost) {
+        buildingGhost.obj.visible = false;
+      }
       const blocked = preview.problem !== null;
       // The refusal shows as a tooltip at the pointer, so a red box says why.
       renderer.domElement.title = preview.problem ?? '';
@@ -1334,6 +1359,7 @@ export function VillageView() {
     animate();
 
     return () => {
+      clearBuildingGhost();
       stopTreeLoad();
       stopBushLoad();
       setPlantedTreeLibrary(null);
