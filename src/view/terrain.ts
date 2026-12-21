@@ -38,6 +38,23 @@ export function groundPointAt(raycaster: THREE.Raycaster, ground: THREE.Mesh, ma
   return [x, y];
 }
 
+/** How far round a tree's foot the land is checked, in world units: roughly the flare of its trunk. */
+export const TRUNK_FOOT = 0.2;
+
+/**
+ * The lowest land under a trunk's foot: the centre and a ring of `radius` round it. On a slope the uphill side is
+ * higher than the centre and the downhill side lower, so a trunk set at the centre height hangs in the air on the
+ * downhill side; set at this height, it touches the ground all round.
+ */
+export function footingHeight(map: GameMap, x: number, z: number, radius = TRUNK_FOOT): number {
+  let low = terrainHeight(map, x, z);
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2;
+    low = Math.min(low, terrainHeight(map, x + Math.cos(a) * radius, z + Math.sin(a) * radius));
+  }
+  return low;
+}
+
 /** Stands an object on the land under its x and z, `lift` above it. A frozen object's matrices follow. */
 export function seat(map: GameMap, obj: THREE.Object3D, lift = 0): void {
   obj.position.y = terrainHeight(map, obj.position.x, obj.position.z) + lift;

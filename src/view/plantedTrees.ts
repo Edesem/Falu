@@ -8,6 +8,7 @@ import { FOLIAGE } from './looks';
 import { leafTint, type TreeLibrary } from './ezTreeLibrary';
 import { leafLook, treeHeight, treeSpeciesAt, type Species } from './treeSpecies';
 import { freeze } from './staticMatrix';
+import { footingHeight } from './terrain';
 
 const GROW_DAYS = balance.nodes.plant.cuttableYears * YEAR_DAYS;
 const STEPS = 6;
@@ -60,6 +61,7 @@ export function plantedKey(day: number, n: GameNode): string {
 export function plantedModel(day: number, n: GameNode, map: GameMap): THREE.Group {
   const g = new THREE.Group();
   g.userData.nodeId = n.id;
+  g.userData.planted = true;
   if (library && !(plantedGrowth(day, n) >= 1 && n.amount < TREE.minHarvest)) return ezPlanted(g, day, n, library, map);
   const growth = plantedGrowth(day, n);
   const stump = growth >= 1 && n.amount < TREE.minHarvest;
@@ -85,7 +87,7 @@ export function plantedModel(day: number, n: GameNode, map: GameMap): THREE.Grou
     g.add(crown);
   }
   trunk.castShadow = trunk.receiveShadow = true;
-  g.position.set(n.x, 0, n.y);
+  g.position.set(n.x, footingHeight(map, n.x, n.y) - 0.02, n.y);
   return freeze(g);
 }
 
@@ -120,6 +122,6 @@ function ezPlanted(g: THREE.Group, day: number, n: GameNode, lib: TreeLibrary, m
   holder.scale.setScalar(treeHeight(species, tier) * k);
   holder.rotation.y = n.id * 2.399963;
   g.add(holder);
-  g.position.set(n.x, 0, n.y);
+  g.position.set(n.x, footingHeight(map, n.x, n.y) - 0.02, n.y);
   return freeze(g);
 }
