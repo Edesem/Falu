@@ -30,6 +30,34 @@ describe('the EZ-Tree variant library', () => {
         }
   });
 
+  it('stands every model on the foot of its trunk, not on its lowest leaf', () => {
+    // The first branch vertex is on the trunk's bottom ring: a low leaf must not lift the trunk off the ground.
+    for (const sp of ['spruce', 'oak'] as const)
+      for (const tier of ['small', 'medium', 'far'] as const)
+        for (const m of lib[sp][tier]) expect(Math.abs(m.branches.attributes.position.getY(0))).toBeLessThan(0.005);
+  });
+
+  it('hangs no branch or leaf below the foot of the trunk', () => {
+    for (const sp of ['spruce', 'oak'] as const)
+      for (const tier of ['small', 'medium', 'far'] as const)
+        for (const m of lib[sp][tier]) {
+          m.branches.computeBoundingBox();
+          m.leaves.computeBoundingBox();
+          expect(m.branches.boundingBox!.min.y).toBeGreaterThan(-0.005);
+          expect(m.leaves.boundingBox!.min.y).toBeGreaterThan(-0.005);
+        }
+  });
+
+  it('shows a bare stretch of trunk under the crown, so a tree does not read as a big bush', () => {
+    const bare = { spruce: 0.08, oak: 0.15 };
+    for (const sp of ['spruce', 'oak'] as const)
+      for (const tier of ['small', 'medium', 'far'] as const)
+        for (const m of lib[sp][tier]) {
+          m.leaves.computeBoundingBox();
+          expect(m.leaves.boundingBox!.min.y).toBeGreaterThan(bare[sp]);
+        }
+  });
+
   it('keeps vertex counts modest: near models a few thousand, far models under a thousand', () => {
     for (const sp of ['spruce', 'oak'] as const) {
       for (const m of [...lib[sp].small, ...lib[sp].medium]) expect(modelVertices(m)).toBeLessThan(6000);
