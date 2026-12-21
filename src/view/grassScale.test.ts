@@ -1,8 +1,7 @@
 import balance from '../sim/balance.json';
 import { GROUND_TILE } from './groundMaterial';
 
-/** A grown-up is 0.26 units tall (1.7 m), so 1 unit is about 6.5 m. */
-const ADULT = 0.26;
+import { ADULT_HEIGHT as ADULT } from './scale';
 
 describe('grass and ground scale', () => {
   it('ordinary grass stays below a grown-up\'s knee, and the tallest meadow below the thigh', () => {

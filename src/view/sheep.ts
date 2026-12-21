@@ -5,8 +5,8 @@ import { hash2 } from './noise';
 import { freeze } from './staticMatrix';
 
 /**
- * How big a sheep is drawn. The model below was made about 0.5 tall and 0.9 long; a villager is 0.26 (1.7 m), so a sheep
- * about 0.7 m at the shoulder and 1 m long is about 0.13 high.
+ * How big a sheep is drawn. The model below was made about 0.5 tall and 0.9 long; a unit is 5 m, so a sheep
+ * about 0.7 m at the shoulder and 1.3 m long is about 0.14 high.
  */
 export const SHEEP_SCALE = 0.28;
 

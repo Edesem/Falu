@@ -1,15 +1,16 @@
-import { figureScale } from './people';
+// @vitest-environment jsdom
+import { HOUSE_SCALE } from './buildings';
+import { ADULT_HEIGHT } from './scale';
 import { BUSH_HEIGHT } from './bushes';
 import { treeHeight } from './treeSpecies';
 
-/** A grown man is about 0.345 tall at figure scale 1 (feet to crown, see people.ts). A house wall is 0.38 tall and is about 2.4 m. */
-const MAN = 0.345;
-const WALL = 0.38;
-const adult = MAN * figureScale(30);
+/** A plain house's wall as drawn: about 2.75 m. */
+const WALL = 0.38 * HOUSE_SCALE;
+const adult = ADULT_HEIGHT;
 
 describe('realistic proportions', () => {
   it('a grown-up stands about as high as a wall, not level with the roof beam of a giant', () => {
-    // A 1.7 m person against a 2.4 m wall: roughly 0.7 of the wall.
+    // A 1.7 m person against a 2.75 m wall: a little over 0.6 of the wall.
     expect(adult / WALL).toBeGreaterThan(0.6);
     expect(adult / WALL).toBeLessThan(0.8);
   });
@@ -19,7 +20,7 @@ describe('realistic proportions', () => {
     expect(BUSH_HEIGHT).toBeLessThan(adult * 1.1);
   });
 
-  it('even the smallest mature tree is at least six grown-ups high', () => {
-    for (const sp of ['spruce', 'oak'] as const) expect(0.9 * treeHeight(sp, 'medium')).toBeGreaterThan(adult * 6);
+  it('even the smallest mature tree is well over four grown-ups high (about 8 m)', () => {
+    for (const sp of ['spruce', 'oak'] as const) expect(0.9 * treeHeight(sp, 'medium')).toBeGreaterThan(adult * 4.5);
   });
 });

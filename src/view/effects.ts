@@ -175,6 +175,9 @@ export function animateFestivalDecor(group: THREE.Group, time: number, dayFracti
   (sparks.material as THREE.PointsMaterial).opacity = 0.15 + 0.85 * ((level - 0.35) / 0.65); // fades in with the dusk
 }
 
+/** The feast table is drawn this much of its modelled size, so people sit at it instead of under it. */
+const TABLE_SCALE = 0.42;
+
 /** The decorations for a festival, centred on the origin (put the group on the green). Procedural, from a few shared parts. */
 export function buildFestivalDecor(look: FestivalLook, opts: { households?: number } = {}): THREE.Group {
   const g = new THREE.Group();
@@ -216,7 +219,9 @@ export function buildFestivalDecor(look: FestivalLook, opts: { households?: numb
       });
       break;
     case 'table': {
-      // One metre-ish of table per household, from a small table to a long one the whole village sits at.
+      // A metre and a half of table per household, from a small table to a long one the whole village sits at.
+      // The parts are modelled bigger; the scale brings the top to waist height.
+      g.scale.setScalar(TABLE_SCALE);
       const len = Math.min(8, 1.4 + 0.7 * Math.max(1, opts.households ?? 3));
       add(new THREE.BoxGeometry(len, 0.06, 0.5), '#8a6a45', 0, 0.42, 0).name = 'top';
       for (const x of [-len / 2 + 0.1, 0, len / 2 - 0.1]) for (const z of [-0.18, 0.18]) add(new THREE.BoxGeometry(0.05, 0.4, 0.05), '#6b4428', x, 0.2, z);

@@ -53,6 +53,8 @@ export function legacyForest(map: GameMap): [number, number][] | undefined {
 
 /** Half the length of the stub a lone street cell becomes (a migration detail of old saves, not a balance number). */
 const STUB = 0.3;
+/** How far a traced path may pass from an old street cell's centre: half the width streets had on the grid. */
+export const STREET_HALF = 0.55;
 /** How far the simplified chain of an old street may stray from the cell centres it replaces. */
 const MIGRATE_EPSILON = 0.1;
 
@@ -95,10 +97,9 @@ export function pathsFromStreetCells(cells: readonly { street?: boolean }[], wid
   for (const start of order) for (const nb of neighbours(start)) if (!used.has(edge(start, nb))) chains.push(walk(start, nb));
 
   const centre = (i: number): Pt => [(i % width) + 0.5, Math.floor(i / width) + 0.5];
-  const half = P.width / 2;
   const covers = (points: Pt[], chain: number[]) => {
     const line = samplePath(points, P.sampleStep);
-    return chain.every((i) => nearestOnPolyline(line, centre(i)).dist <= half);
+    return chain.every((i) => nearestOnPolyline(line, centre(i)).dist <= STREET_HALF);
   };
   const out: Path[] = [];
   for (const chain of chains) {

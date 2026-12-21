@@ -26,8 +26,8 @@ const PLINTH = '#8d8478';
 const SNOW = '#f4f8fb';
 
 /**
- * How much bigger than its drawing each small building stands, so its door is a grown-up's height (0.3, against a
- * figure 0.26 tall) and the walls match. A person is 1.7 m at 0.26 units, so a door wants about 1.9 m = 0.29.
+ * How much bigger than its drawing each small building stands, so its door (0.38) is a little over a grown-up's
+ * height (`ADULT_HEIGHT`, 0.345) and the walls match: 1 unit is 5 m, so a door is about 1.9 m.
  * The footprints in balance.json are the same size bigger. The mill is drawn at full size in `mill.ts` instead.
  */
 export const BUILDING_SCALE: Partial<Record<Building['kind'], number>> = {
@@ -52,7 +52,10 @@ function houseZ0(len: number): number {
 /** The wall length of a large house built in code (no model): runs back to just short of the plot's back fence. */
 const LARGE_PLAIN_LENGTH = 1.72;
 
-/** Houses are drawn this much bigger than their wall sizes, so the door (0.22 in code, 0.2 in the Blender model) is a grown-up's height. */
+/** Street gates are drawn this much bigger than their parts say, so a grown-up walks under the beam. */
+const GATE_SCALE = 1.3;
+
+/** Houses are drawn this much bigger than their wall sizes, so the door (0.265 in code and in the Blender model) is a grown-up's height. */
 export const HOUSE_SCALE = 1.45;
 
 export interface BuildingLook {
@@ -213,7 +216,7 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
       flowerBox(body, -hw - 0.03, wallH * 0.6 - 0.08, 0.05, winter, b.id, dl!.flowers, Math.PI / 2);
     }
     // Door on the yard side.
-    part(body, box(0.012, 0.22, 0.11), mat(DARK_WOOD, { map: 'planks' }), hw + 0.006, plinth + 0.11, len * 0.12).name = 'door';
+    part(body, box(0.012, 0.265, 0.11), mat(DARK_WOOD, { map: 'planks' }), hw + 0.006, plinth + 0.1325, len * 0.12).name = 'door';
     // Chimney, somewhere along the ridge.
     const chimY = wallH + rise * 0.8;
     const chimZ = len * 0.3 * v.chimney;
@@ -239,7 +242,7 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
   if (has('gate')) carvedGate(g, dl!.gate, look.season, 0.3, -0.47);
   else if (gateColour) {
     gate(g, gateColour, look.season, 0.3, -0.47, !!opts.gate);
-    if (opts.gate && opts.inscription) part(g, box(0.2, 0.025, 0.012), mat('#3b2a1a'), 0.3, 0.255, -0.485); // the carved name board
+    if (opts.gate && opts.inscription) part(g, box(0.2, 0.025, 0.012), mat('#3b2a1a'), 0.3, 0.255 * GATE_SCALE, -0.47 - 0.015 * GATE_SCALE); // the carved name board
   }
   if (has('fruitTree')) fruitTree(g, -0.66, 0.75, look.season, dl!.fruit);
   if (has('washingLine')) washingLine(g, -0.2, 0.3, large ? 2.35 : 0.95, dl!.washing);
@@ -291,12 +294,13 @@ function flowerBox(g: THREE.Object3D, x: number, y: number, z: number, winter: b
 function carvedGate(g: THREE.Object3D, color: string, season: Season, x: number, z: number): void {
   const gg = new THREE.Group();
   gg.position.set(x, 0, z);
+  gg.scale.setScalar(GATE_SCALE);
   g.add(gg);
   for (const side of [-1, 1]) {
     part(gg, box(0.045, 0.4, 0.045), mat(color, { map: 'planks' }), side * 0.13, 0.2, 0);
     part(gg, geo('decorFinial', () => new THREE.ConeGeometry(0.03, 0.07, 4)), mat(color), side * 0.13, 0.435, 0);
   }
-  part(gg, box(0.3, 0.05, 0.035), mat(color, { map: 'planks' }), 0, 0.36, 0);
+  part(gg, box(0.3, 0.05, 0.035), mat(color, { map: 'planks' }), 0, 0.36, 0).name = 'gateBeam';
   for (let i = -2; i <= 2; i++) part(gg, box(0.016, 0.03, 0.04), mat('#efe2c4'), i * 0.05, 0.36, 0);
   part(gg, box(0.2, 0.14, 0.012), mat(color, { map: 'planks' }), 0, 0.13, 0);
   part(gg, box(0.38, 0.025, 0.12), season === 'winter' ? mat(SNOW) : mat('#7a5236', { map: 'shingle' }), 0, 0.4, 0);
@@ -362,9 +366,10 @@ function fenceLine(g: THREE.Object3D, x0: number, x1: number, z: number, x2?: nu
 function gate(g: THREE.Object3D, color: string, season: Season, x: number, z: number, carved = false): void {
   const gg = new THREE.Group();
   gg.position.set(x, 0, z);
+  gg.scale.setScalar(GATE_SCALE);
   g.add(gg);
   for (const side of [-1, 1]) part(gg, box(0.035, 0.32, 0.035), mat('#6b4428'), side * 0.11, 0.16, 0);
-  part(gg, box(0.26, 0.04, 0.03), mat(color), 0, 0.3, 0);
+  part(gg, box(0.26, 0.04, 0.03), mat(color), 0, 0.3, 0).name = 'gateBeam';
   part(gg, box(0.18, 0.13, 0.012), mat(color, { map: 'planks' }), 0, 0.12, 0);
   if (carved) {
     // Carved gate: taller posts with caps, and a carved sun disc.
@@ -381,7 +386,7 @@ function quarry(g: THREE.Group, look: BuildingLook): void {
   const wallH = 0.28;
   part(g, box(hw * 2, wallH, len), mat('#8f8a80', { flat: true }), 0, wallH / 2, 0);
   gableRoof(g, hw, len, wallH, 0.2, roofMaterial('shingle', look.season), mat('#6b4a2e', { map: 'planks', side: THREE.DoubleSide }), 0.07);
-  part(g, box(0.1, 0.18, 0.012), mat(DARK_WOOD, { map: 'planks' }), 0.04, 0.09, -len / 2 - 0.006).name = 'door';
+  part(g, box(0.1, 0.225, 0.012), mat(DARK_WOOD, { map: 'planks' }), 0.04, 0.1125, -len / 2 - 0.006).name = 'door';
   for (let i = 0; i < 4; i++) part(g, box(0.12, 0.07, 0.1), mat(i % 2 ? '#a39d92' : '#9b958a', { flat: true }), -0.36, 0.035 + Math.floor(i / 2) * 0.07, -0.1 + (i % 2) * 0.12);
   part(g, box(0.012, 0.012, 0.2), mat('#5a3a20'), 0.3, 0.14, -0.3, [0.5, 0, 0]);
   part(g, box(0.07, 0.025, 0.012), mat('#9aa3aa', { rough: 0.4 }), 0.3, 0.23, -0.37, [0.5, 0, 0]);
@@ -394,7 +399,7 @@ function gatherersHut(g: THREE.Group, look: BuildingLook): void {
   const wallH = 0.26;
   part(g, box(hw * 2, wallH, len), mat('#b89a6a', { map: 'planks' }), 0, wallH / 2, 0);
   gableRoof(g, hw, len, wallH, 0.24, roofMaterial('thatch', look.season), mat('#b89a6a', { map: 'planks', side: THREE.DoubleSide }), 0.08);
-  part(g, box(0.09, 0.17, 0.012), mat(DARK_WOOD, { map: 'planks' }), 0.04, 0.085, -len / 2 - 0.006).name = 'door';
+  part(g, box(0.09, 0.215, 0.012), mat(DARK_WOOD, { map: 'planks' }), 0.04, 0.1075, -len / 2 - 0.006).name = 'door';
   for (const x of [-0.34, -0.24]) {
     part(g, cyl(0.055, 0.045, 0.07, 8), mat('#a77b46'), x, 0.035, -0.3);
     part(g, cyl(0.048, 0.048, 0.01, 8), mat('#b3213b', { rough: 0.4 }), x, 0.075, -0.3);
@@ -408,7 +413,7 @@ function spinningHouse(g: THREE.Group, look: BuildingLook): void {
   const wallH = 0.3;
   part(g, box(hw * 2, wallH, len), mat('#ece3d0'), 0, wallH / 2, 0);
   gableRoof(g, hw, len, wallH, 0.3, roofMaterial('thatch', look.season), mat('#ece3d0', { side: THREE.DoubleSide }), 0.09);
-  part(g, box(0.1, 0.2, 0.012), mat(DARK_WOOD, { map: 'planks' }), 0, 0.1, -len / 2 - 0.006).name = 'door';
+  part(g, box(0.1, 0.255, 0.012), mat(DARK_WOOD, { map: 'planks' }), 0, 0.1275, -len / 2 - 0.006).name = 'door';
   for (const z of [-0.2, 0.1, 0.3]) for (const side of [-1, 1]) window(g, '#a83a32', side * (hw + 0.006), 0.17, z, (side * Math.PI) / 2, fonoGlass);
 }
 
@@ -419,7 +424,7 @@ function bakery(g: THREE.Group, look: BuildingLook): void {
   const wallH = 0.28;
   part(g, box(hw * 2, wallH, len), mat('#ece3d0'), 0, wallH / 2, 0);
   gableRoof(g, hw, len, wallH, 0.24, roofMaterial('thatch', look.season), mat('#ece3d0', { side: THREE.DoubleSide }), 0.08);
-  part(g, box(0.1, 0.18, 0.012), mat(DARK_WOOD, { map: 'planks' }), 0, 0.09, -len / 2 - 0.006).name = 'door';
+  part(g, box(0.1, 0.225, 0.012), mat(DARK_WOOD, { map: 'planks' }), 0, 0.1125, -len / 2 - 0.006).name = 'door';
   window(g, '#8a6440', hw + 0.006, 0.17, 0, Math.PI / 2);
   part(g, box(0.07, 0.3, 0.07), mat('#9a6a4a', { map: 'stone' }), -0.12, 0.38, 0.15);
   part(g, geo('ovenDome', () => new THREE.SphereGeometry(0.13, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2)), mat('#c9a77c', { rough: 0.9 }), -hw - 0.1, 0.02, 0.05);
@@ -441,7 +446,7 @@ function cowshed(g: THREE.Group, look: BuildingLook): void {
   const wallH = 0.26;
   part(g, box(hw * 2, wallH, len), mat('#9a7048', { map: 'planks' }), 0, wallH / 2, 0.04);
   gableRoof(g, hw, len, wallH, 0.24, roofMaterial('thatch', look.season, 0.9), mat('#6b4a2e', { map: 'planks', side: THREE.DoubleSide }), 0.09);
-  part(g, box(0.2, 0.18, 0.012), mat(DARK_WOOD, { map: 'planks' }), 0, 0.09, -len / 2 + 0.046).name = 'door'; // wide door
+  part(g, box(0.2, 0.225, 0.012), mat(DARK_WOOD, { map: 'planks' }), 0, 0.1125, -len / 2 + 0.046).name = 'door'; // wide door
   // A trough and a haystack outside.
   part(g, box(0.22, 0.05, 0.07), mat('#7a5a38', { map: 'planks' }), 0.05, 0.025, -0.5);
   part(g, cyl(0.001, 0.09, 0.12, 9), mat(look.season === 'winter' ? '#e8e2cf' : '#d8bd5e'), -0.3, 0.06, -0.48);
@@ -454,9 +459,9 @@ function dairy(g: THREE.Group, look: BuildingLook): void {
   const wallH = 0.3;
   part(g, box(hw * 2, wallH, len), mat('#ece3d0'), 0, wallH / 2, 0);
   gableRoof(g, hw, len, wallH, 0.28, roofMaterial('shingle', look.season), mat('#ece3d0', { side: THREE.DoubleSide }), 0.08);
-  part(g, box(0.1, 0.2, 0.012), mat(DARK_WOOD, { map: 'planks' }), 0, 0.1, -len / 2 - 0.006).name = 'door';
+  part(g, box(0.1, 0.255, 0.012), mat(DARK_WOOD, { map: 'planks' }), 0, 0.1275, -len / 2 - 0.006).name = 'door';
   // A shelf of wheels against the front, and a stack on the ground beside the door.
-  part(g, box(0.3, 0.015, 0.07), mat('#7a5a38', { map: 'planks' }), 0.55 * hw, 0.2, -len / 2 - 0.04);
+  part(g, box(0.24, 0.015, 0.07), mat('#7a5a38', { map: 'planks' }), 0.18, 0.2, -len / 2 - 0.04).name = 'shelf';
   for (const dx of [0.14, 0.2, 0.26]) part(g, cyl(0.035, 0.035, 0.025, 12), mat('#e3b64a', { rough: 0.7 }), dx, 0.22, -len / 2 - 0.04);
   cheeseWheels(g, -0.3, -len / 2 - 0.06, 3);
 }
@@ -469,7 +474,7 @@ function sheepfold(g: THREE.Group, look: BuildingLook): void {
   const shedX = -0.28;
   part(g, box(hw * 2, wallH, len), mat('#8a6440', { map: 'logs' }), shedX, wallH / 2, 0);
   gableRoof(g, hw, len, wallH, 0.2, roofMaterial('thatch', look.season), mat('#6b4a2e', { map: 'planks', side: THREE.DoubleSide }), 0.07);
-  part(g, box(0.09, 0.15, 0.012), mat(DARK_WOOD, { map: 'planks' }), shedX + hw + 0.006, 0.075, 0, [0, Math.PI / 2, 0]).name = 'door';
+  part(g, box(0.09, 0.192, 0.012), mat(DARK_WOOD, { map: 'planks' }), shedX + hw + 0.006, 0.096, 0, [0, Math.PI / 2, 0]).name = 'door';
   // The pen: wattle rails round a square of trampled ground.
   const fence = mat('#9a7048');
   const px = 0.2;
@@ -495,7 +500,7 @@ function embroideryWorkshop(g: THREE.Group, look: BuildingLook): void {
   const wallH = 0.3;
   part(g, box(hw * 2, wallH, len), mat('#ece3d0'), 0, wallH / 2, 0);
   gableRoof(g, hw, len, wallH, 0.26, roofMaterial('thatch', look.season), mat('#ece3d0', { side: THREE.DoubleSide }), 0.08);
-  part(g, box(0.1, 0.2, 0.012), mat(DARK_WOOD, { map: 'planks' }), 0, 0.1, -len / 2 - 0.006).name = 'door';
+  part(g, box(0.1, 0.255, 0.012), mat(DARK_WOOD, { map: 'planks' }), 0, 0.1275, -len / 2 - 0.006).name = 'door';
   const colours = ['#b3213b', '#2f4f9a', '#b3213b'];
   [-0.18, 0.04, 0.2].forEach((z, i) => {
     for (const side of [-1, 1]) {
@@ -515,7 +520,7 @@ function woodcutterHut(g: THREE.Group, look: BuildingLook): void {
   for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const)
     part(g, box(0.05, wallH + 0.02, 0.05), mat('#6b4a2e', { map: 'logs' }), x * hw, wallH / 2, z * (len / 2));
   gableRoof(g, hw, len, wallH, 0.26, roofMaterial('shingle', look.season), mat('#6b4a2e', { map: 'planks', side: THREE.DoubleSide }), 0.08);
-  part(g, box(0.1, 0.2, 0.012), mat(DARK_WOOD, { map: 'planks' }), 0.04, 0.1, -len / 2 - 0.006).name = 'door';
+  part(g, box(0.1, 0.255, 0.012), mat(DARK_WOOD, { map: 'planks' }), 0.04, 0.1275, -len / 2 - 0.006).name = 'door';
   // Woodpile and chopping block.
   const logMat = mat('#9a7048');
   const endMat = mat('#d8b884');
@@ -540,7 +545,7 @@ function storehouse(g: THREE.Group, look: BuildingLook): void {
     part(g, box(hw * 2 + 0.01, 0.025, 0.02), mat(DARK_WOOD), 0, wallH * 0.55, z * (len / 2 + 0.005));
     part(g, box(0.025, wallH - 0.06, 0.02), mat(DARK_WOOD), 0, 0.06 + (wallH - 0.06) / 2, z * (len / 2 + 0.005));
   }
-  part(g, box(0.24, 0.26, 0.015), mat('#7a5232', { map: 'planks' }), 0, 0.19, -len / 2 - 0.012).name = 'door';
+  part(g, box(0.24, 0.335, 0.015), mat('#7a5232', { map: 'planks' }), 0, 0.2275, -len / 2 - 0.012).name = 'door';
   part(g, box(0.24, 0.02, 0.018), mat(DARK_WOOD), 0, 0.19, -len / 2 - 0.02, [0, 0, 0.8]);
   gableRoof(g, hw, len, wallH, 0.38, roofMaterial('shingle', look.season), mat('#7a5232', { map: 'planks', side: THREE.DoubleSide }), 0.09);
   // Sacks and a barrel by the door.
