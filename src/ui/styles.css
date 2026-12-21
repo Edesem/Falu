@@ -4,7 +4,7 @@
   --px: 3px; --parch: #f0e3b8; --parch-shade: #e0cf9c; --ink: #4a1210; --ink-soft: rgba(74, 18, 16, 0.78);
   --red: #d62a1e; --red-lit: #ff8a6a; --shadow: #6e1d16; --snow: #f6f4f0; --lilac: #b8bfe6; --river: #4f78c8;
   --forest: #3f7d44; --forest-light: #64a35c; --foothill: #efc073; --drop: rgba(74, 18, 16, 0.38);
-  --pixel: 'Falu Pixel Digits', 'Pixelify Sans', system-ui, sans-serif;
+  --pixel: 'Falu Pixel Digits', 'Falu Pixel Accents', 'Pixelify Sans', system-ui, sans-serif;
   --frame: 0 calc(-1 * var(--px)) 0 0 var(--ink), 0 var(--px) 0 0 var(--ink), calc(-1 * var(--px)) 0 0 0 var(--ink), var(--px) 0 0 0 var(--ink);
   /* Older names, kept so every panel speaks the same palette. */
   --paper: var(--parch); --paper-edge: var(--parch-shade); --wood: var(--ink); --wood-dark: var(--shadow);
@@ -581,7 +581,8 @@ nav.menu-buttons button { font-size: 24px; padding: 12px 16px; }
 /*
  * ---- The in-game HUD in pixel art: the same blocks as the title screen. ----
  * Parchment blocks in a notched ink frame, lit on top, shaded below, with a hard drop shadow; no rounded corners,
- * blur or soft glow. The text is Pixelify Sans at 16px (24 and 32 for headings), digits in Silkscreen.
+ * blur or soft glow. The text is Pixelify Sans at 16px (24 and 32 for headings), digits in Silkscreen,
+ * ß Ő ő Ű ű in the corrected faces (pixelFonts.css).
  */
 body { font: 400 16px/1.35 var(--pixel); color: var(--ink); background: var(--lilac); -webkit-font-smoothing: none; }
 .app ::selection { background: var(--foothill); color: var(--ink); }
