@@ -64,6 +64,12 @@ describe('disposeGhost', () => {
 });
 
 describe('ghostKey', () => {
+  it('tells a sign apart by what is written on it and its tier look', () => {
+    const key = (name: string, tier: number) => ghostKey('villageSign', undefined, 'summer', { name, tier });
+    expect(key('Falu', 0)).not.toBe(key('Újfalu', 0));
+    expect(key('Falu', 0)).not.toBe(key('Falu', 1));
+  });
+
   it('changes with the season, so the ghost follows the look of the village', () => {
     expect(ghostKey('house', undefined, 'summer')).not.toBe(ghostKey('house', undefined, 'winter'));
   });

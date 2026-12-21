@@ -1,4 +1,4 @@
-import { removeDecoration, placementProblem } from './building';
+import { addBuilding, moveProblem, placementProblem, removeDecoration } from './building';
 import { applyCommand } from './commands';
 import { distanceToPaths } from './paths';
 import { deserialize, serialize } from './save';
@@ -32,6 +32,23 @@ describe('the village sign', () => {
     const [sign] = signs(s);
     expect(sign.done).toBe(true);
     expect(distanceToPaths(s, sign.x, sign.y)).toBeLessThan(1.5);
+  });
+
+  it('starts on clear ground, also for an old save with something already on the usual spot', () => {
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const s = createInitialState(seed);
+      const [sign] = signs(s);
+      expect(moveProblem(s, sign.id, sign)).toBeNull();
+    }
+    const s = createInitialState(1);
+    const usual = entranceSignPose(s.map.paths[0]);
+    s.buildings = s.buildings.filter((b) => b.kind !== 'villageSign');
+    addBuilding(s, 'storehouse', { ...usual, rot: 0 }, { done: true });
+    const old = JSON.parse(serialize(s));
+    old.version = 8;
+    const loaded = deserialize(JSON.stringify(old));
+    const [sign] = signs(loaded);
+    expect(moveProblem(loaded, sign.id, sign)).toBeNull();
   });
 
   it('can be placed more than once', () => {

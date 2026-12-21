@@ -8,6 +8,12 @@ const DARK_WOOD = '#5a3a20';
 /** The menus' pixel type (digits come from their own face, see `pixelFonts.css`). */
 const FONT = "600 18px 'Falu Pixel Digits', 'Pixelify Sans', monospace";
 
+/** What makes one village's sign look different from another's: the name on it and the tier's style. */
+export interface SignLook {
+  name: string;
+  tier: number;
+}
+
 /** One art pixel of the board in world units, and the board's height in art pixels. */
 const ART = 0.2 / 24;
 const ROWS = 24;

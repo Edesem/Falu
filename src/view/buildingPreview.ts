@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { BUILDING_SPECS, DEFAULT_HOUSE, type Building, type BuildingKind, type HouseOptions } from '../sim/map';
 import { createInitialState, type GameState } from '../sim/state';
 import { buildingModelUnmerged } from './buildings';
+import type { SignLook } from './villageSign';
 
 /** Thumbnail size in CSS pixels; drawn at twice that so it stays sharp. */
 export const PREVIEW_W = 160;
@@ -27,7 +28,8 @@ function getRenderer(): THREE.WebGLRenderer | null {
   return renderer;
 }
 
-function previewKey(kind: BuildingKind, house?: HouseOptions): string {
+function previewKey(kind: BuildingKind, house?: HouseOptions, sign?: SignLook): string {
+  if (kind === 'villageSign' && sign) return `${kind}|${sign.tier}|${sign.name}`;
   return kind === 'house' ? `house|${JSON.stringify({ ...DEFAULT_HOUSE, ...house })}` : kind;
 }
 
@@ -35,8 +37,8 @@ function previewKey(kind: BuildingKind, house?: HouseOptions): string {
  * The picture already drawn for this look: a data URL, null when the browser cannot draw one,
  * or undefined when it has not been drawn yet. Never draws, so it is safe to call in a render.
  */
-export function cachedBuildingPreview(kind: BuildingKind, house?: HouseOptions): string | null | undefined {
-  return cache.get(previewKey(kind, house));
+export function cachedBuildingPreview(kind: BuildingKind, house?: HouseOptions, sign?: SignLook): string | null | undefined {
+  return cache.get(previewKey(kind, house, sign));
 }
 
 const pending = new Map<string, Promise<string | null>>();
@@ -64,15 +66,15 @@ function drain(): void {
  * drawn later, one at a time, outside the caller's frame; each look is drawn once and kept.
  * Resolves to a small picture as a data URL, or null when the browser cannot draw one.
  */
-export function requestBuildingPreview(kind: BuildingKind, house?: HouseOptions): Promise<string | null> {
-  const key = previewKey(kind, house);
+export function requestBuildingPreview(kind: BuildingKind, house?: HouseOptions, sign?: SignLook): Promise<string | null> {
+  const key = previewKey(kind, house, sign);
   const known = cache.get(key);
   if (known !== undefined) return Promise.resolve(known);
   let p = pending.get(key);
   if (!p) {
     p = new Promise<string | null>((resolve) => {
       queue.push(() => {
-        const url = draw(kind, house);
+        const url = draw(kind, house, sign);
         cache.set(key, url);
         pending.delete(key);
         resolve(url);
@@ -84,12 +86,13 @@ export function requestBuildingPreview(kind: BuildingKind, house?: HouseOptions)
   return p;
 }
 
-function draw(kind: BuildingKind, house?: HouseOptions): string | null {
+function draw(kind: BuildingKind, house?: HouseOptions, sign?: SignLook): string | null {
   const gl = getRenderer();
   if (!gl) return null;
   try {
     world ??= createInitialState(1);
-    const s = world;
+    // The sign carries the player's own village name and tier; everything else looks the same in any village.
+    const s = sign ? { ...world, villageName: sign.name, progression: { ...world.progression, tier: sign.tier } } : world;
     // A finished building made on the spot, never added to the world, so nothing is left behind.
     const [w, h] = BUILDING_SPECS[kind].size;
     const b: Building = { id: -1, kind, x: 0, y: 0, rot: 0, w, h, required: 1, progress: 1, done: true, house: kind === 'house' ? { ...DEFAULT_HOUSE, ...house } : undefined };

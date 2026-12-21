@@ -6,6 +6,7 @@ import { obbCorners } from '../sim/geom';
 import type { GameState } from '../sim/state';
 import { terrainHeight } from '../sim/terrain';
 import { markOverlay } from './aoLayer';
+import type { SignLook } from './villageSign';
 import { buildingModelUnmerged } from './buildings';
 import { isShared } from './materials';
 
@@ -13,8 +14,9 @@ import { isShared } from './materials';
 export const GHOST_OPACITY = 0.5;
 
 /** Same key = same look, so the view builds a ghost once and moves it with the pointer. */
-export function ghostKey(kind: BuildingKind, house: HouseOptions | undefined, season: Season): string {
-  return `${season}|${kind === 'house' ? `house|${JSON.stringify({ ...DEFAULT_HOUSE, ...house })}` : kind}`;
+export function ghostKey(kind: BuildingKind, house: HouseOptions | undefined, season: Season, sign?: SignLook): string {
+  const written = kind === 'villageSign' && sign ? `|${sign.tier}|${sign.name}` : '';
+  return `${season}|${kind === 'house' ? `house|${JSON.stringify({ ...DEFAULT_HOUSE, ...house })}` : kind}${written}`;
 }
 
 /** A finished, empty building of this kind as a see-through model, made at the origin. Free it with `disposeGhost`. */
