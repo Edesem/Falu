@@ -5,7 +5,7 @@ import { removeTarget } from './removeTarget';
 describe('removeTarget', () => {
   const village = () => {
     const s = createFullVillage();
-    expect(markPlot(s, 22.5, 12.9)).toBeNull();
+    expect(markPlot(s, 21.5, 12.9)).toBeNull();
     return s;
   };
 

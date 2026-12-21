@@ -59,7 +59,7 @@ describe('streets and plots', () => {
     expect(markPlot(s, 20.5, 20.5)).not.toBeNull();
     const { plot } = freePlot(s);
     // The path runs east along y = 13.5, the click was south of it: the plot reaches south, its front just clear of the path.
-    expect(plot).toMatchObject({ x: 24.5, w: 1.2, h: 3 });
+    expect(plot).toMatchObject({ x: 24.5, w: balance.placement.plot.width, h: 3 });
     expect(plot.y).toBeCloseTo(13.5 + 0.55 + 0.05 + 1.5, 1);
     expect(Math.cos(plot.rot)).toBeCloseTo(1);
     expect(plot.pathId).toBe(s.map.paths[0].id);

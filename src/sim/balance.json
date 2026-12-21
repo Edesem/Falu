@@ -924,10 +924,10 @@
     },
     "nearForestTrees": 3,
     "plot": {
-      "width": 1.2,
+      "width": 1.5,
       "frontReach": 1.0,
       "snapReach": 3,
-      "spacing": 2,
+      "spacing": 2.3,
       "boxSlack": 0.02,
       "poseTolerance": 0.01,
       "candidateStart": 0.003,

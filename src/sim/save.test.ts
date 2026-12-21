@@ -281,7 +281,7 @@ describe('v5 buildings and plots become free-standing boxes', () => {
       const [a, b] = [was.tiles[0], was.tiles[1]];
       const dir = [b[0] - a[0], b[1] - a[1]];
       expect(p.id).toBe(was.id);
-      expect(p.w).toBe(1.2);
+      expect(p.w).toBe(balance.placement.plot.width);
       // An empty plot is eased back from the path (see below), so it may sit a little deeper than its old cells.
       const dx = p.x - (a[0] + 0.5 + dir[0]);
       const dy = p.y - (a[1] + 0.5 + dir[1]);
