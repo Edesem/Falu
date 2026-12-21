@@ -69,10 +69,10 @@ export function tierFor(stage: TreeStage | 'gone', hill: boolean, near = true): 
   return stage === 'mature' ? 'medium' : 'small';
 }
 
-/** World height of a tree at scale 1 (spots scale it by 0.9 to 1.7), tuned so the forest keeps the proportions it had. */
+/** World height of a tree at scale 1 (spots scale it by 0.9 to 1.7), a grown-up is 0.26 units and a house wall 0.38, so a mature oak is 10 to 20 m and a spruce 12 to 23 m. */
 const HEIGHT: Record<Species, Record<'small' | 'medium' | 'far', number>> = {
-  spruce: { small: 0.95, medium: 1.5, far: 1.5 },
-  oak: { small: 0.85, medium: 1.3, far: 1.3 },
+  spruce: { small: 1.35, medium: 2.1, far: 2.1 },
+  oak: { small: 1.2, medium: 1.82, far: 1.82 },
 };
 
 export function treeHeight(species: Species, tier: 'small' | 'medium' | 'far'): number {

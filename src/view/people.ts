@@ -109,11 +109,14 @@ export interface Person extends THREE.Group {
   userData: { villagerId: number; familyId: number; legs: THREE.Object3D[]; arms: THREE.Object3D[]; job: Job; last: THREE.Vector2; heading: number; size: number };
 }
 
+/** A grown-up's figure scale: the model is 0.345 tall, so about 0.26 units, a 1.7 m person where a house wall (0.38) is 2.4 m. */
+const ADULT_SCALE = 0.75;
+
 /** How big a figure is drawn: babies small, growing to grown-up size when they come of age. */
 export function figureScale(age: number): number {
   const grown = balance.comingOfAgeYears;
-  if (age >= grown) return 1.15;
-  return 0.4 + (0.8 - 0.4) * (age / (grown - 1));
+  if (age >= grown) return ADULT_SCALE;
+  return (0.4 + (0.8 - 0.4) * (age / (grown - 1))) * (ADULT_SCALE / 1.15);
 }
 
 /** Skin runs in the family someone was born into, so it stays the same through marriage. */

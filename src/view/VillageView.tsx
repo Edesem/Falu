@@ -1021,7 +1021,7 @@ export function VillageView() {
       // Only villagers: buildings, trees and stones are never swept up.
       for (const [id, mesh] of villagerMeshes) {
         if (!mesh.visible) continue;
-        spot.copy(mesh.position).setY(mesh.position.y + 0.6).project(camera);
+        spot.copy(mesh.position).setY(mesh.position.y + 0.46).project(camera);
         people.push({ id, x: r.left + ((spot.x + 1) / 2) * r.width, y: r.top + ((1 - spot.y) / 2) * r.height });
       }
       uiRef.current.select(selectionOf(idsInRect(people, box)));
@@ -1223,7 +1223,7 @@ export function VillageView() {
         }
         if (m) {
           m.visible = idle;
-          if (g) m.position.set(g.position.x, g.position.y + 0.62 + Math.sin(t * 3 + v.id) * 0.03, g.position.z);
+          if (g) m.position.set(g.position.x, g.position.y + 0.46 + Math.sin(t * 3 + v.id) * 0.03, g.position.z);
           m.rotation.y = t * 2;
         }
       }
