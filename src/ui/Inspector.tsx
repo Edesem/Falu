@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { BUILDING_SPECS } from '../sim/map';
+import { jobsOpenTo } from '../sim/jobs';
 import { siteStatus, type SiteStatus } from '../sim/siteStatus';
 import balance from '../sim/balance.json';
 import { bearsBerries, isSapling, isStump, saplingSeasonsLeft } from '../sim/nodes';
@@ -38,32 +39,37 @@ export function Inspector() {
   if (selection.type === 'villagers') {
     const group = selection.ids.map((id) => state.villagers.find((x) => x.id === id)).filter((v): v is NonNullable<typeof v> => !!v);
     if (group.length === 0) return null;
+    // Children get no job menu, so a job chosen for the group goes to the grown-ups only.
+    const grownUps = group.filter((v) => ageGroupOf(v) !== 'child');
+    const open = new Set(grownUps.flatMap((v) => jobsOpenTo(state, v)));
     return (
       <section className="panel inspector">
         {close}
         <h2>{group.length} villagers</h2>
         <p className="order">Click a tree, stone, bush or building site to send them all there, or right-click the ground to walk them to a spot.</p>
-        <label>
-          Job{' '}
-          <select
-            aria-label="Job"
-            value=""
-            onChange={(e) => {
-              const job = e.target.value as Job;
-              const refusals = group.map((v) => game.dispatch({ type: 'setJob', villagerId: v.id, job, dayFraction: game.dayFraction })).filter(Boolean);
-              notify(refusals.length === 0 ? null : refusals.length === group.length ? refusals[0] : `${refusals.length} of ${group.length} could not take that job: ${refusals[0]}`);
-            }}
-          >
-            <option value="" disabled>
-              Set job for all…
-            </option>
-            {JOBS.map((j) => (
-              <option key={j} value={j}>
-                {JOB_LABELS[j]}
+        {grownUps.length > 0 && (
+          <label>
+            Job{' '}
+            <select
+              aria-label="Job"
+              value=""
+              onChange={(e) => {
+                const job = e.target.value as Job;
+                const refusals = grownUps.map((v) => game.dispatch({ type: 'setJob', villagerId: v.id, job, dayFraction: game.dayFraction })).filter(Boolean);
+                notify(refusals.length === 0 ? null : refusals.length === grownUps.length ? refusals[0] : `${refusals.length} of ${grownUps.length} could not take that job: ${refusals[0]}`);
+              }}
+            >
+              <option value="" disabled>
+                Set job for all…
               </option>
-            ))}
-          </select>
-        </label>
+              {JOBS.filter((j) => open.has(j)).map((j) => (
+                <option key={j} value={j}>
+                  {JOB_LABELS[j]}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <button
           className="small"
           onClick={() => notify(group.map((v) => game.dispatch({ type: 'cancelOrder', villagerId: v.id, dayFraction: game.dayFraction })).find(Boolean) ?? null)}
@@ -92,20 +98,22 @@ export function Inspector() {
             {partner === spouse ? 'Married to' : 'Courting'} {fullName(state, partner)}
           </p>
         )}
-        <label>
-          Job{' '}
-          <select
-            aria-label="Job"
-            value={v.job}
-            onChange={(e) => notify(game.dispatch({ type: 'setJob', villagerId: v.id, job: e.target.value as Job, dayFraction: game.dayFraction }))}
-          >
-            {JOBS.map((j) => (
-              <option key={j} value={j}>
-                {JOB_LABELS[j]}
-              </option>
-            ))}
-          </select>
-        </label>
+        {ageGroupOf(v) !== 'child' && (
+          <label>
+            Job{' '}
+            <select
+              aria-label="Job"
+              value={v.job}
+              onChange={(e) => notify(game.dispatch({ type: 'setJob', villagerId: v.id, job: e.target.value as Job, dayFraction: game.dayFraction }))}
+            >
+              {jobsOpenTo(state, v).map((j) => (
+                <option key={j} value={j}>
+                  {JOB_LABELS[j]}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <p className="order">
           {v.task ? orderText(state, v.task) : 'Click a tree, stone, bush, sheep or building site to send them there, or right-click (on a touch screen, press and hold) the ground to walk them to a spot.'}
         </p>
