@@ -20,8 +20,8 @@ class FakeContext {
   destination = new FakeNode();
   sampleRate = 8000;
   started: { kind: string; at: number; freq?: number; now?: number }[] = [];
-  /** How many buffers were cut off on the spot. */
-  stoppedNow = 0;
+  /** When buffers were told to stop. */
+  stops: (number | undefined)[] = [];
   buffersMade = 0;
   resume() { this.state = 'running'; return Promise.resolve(); }
   gains: { gain: FakeParam }[] = [];
@@ -55,7 +55,7 @@ class FakeContext {
       buffer: null as unknown,
       playbackRate: new FakeParam(),
       start: (at = 0) => this.started.push({ kind: 'noise', at, now: this.currentTime }),
-      stop: (at?: number) => { if (at === undefined) this.stoppedNow++; },
+      stop: (at?: number) => void this.stops.push(at),
       onended: null as unknown,
     });
   }
@@ -194,7 +194,9 @@ describe('the band', () => {
     engine.pump();
     const playing = ctx().started.length;
     engine.setSettings(settingsOf({ music: 0, sfx: 0, ambience: 0 }));
-    expect(ctx().stoppedNow).toBe(playing);
+    expect(ctx().stops).toHaveLength(playing);
+    // After the fade, not on the spot, or the cut would click.
+    for (const at of ctx().stops) expect(at).toBeGreaterThan(ctx().currentTime + 0.2);
   });
 });
 

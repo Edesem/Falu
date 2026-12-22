@@ -60,6 +60,8 @@ const BED_SECONDS = 6;
 const LOOKAHEAD = 1.5;
 /** Notes this late mean the tab was asleep: skip them and start afresh. */
 const STALL = 3;
+/** How long a change of volume takes to settle, in seconds. */
+const FADE_SECONDS = 0.35;
 /** Silence between one tune and the next, in bars. */
 const REST_BARS = 1;
 
@@ -360,10 +362,10 @@ export class AudioEngine {
     }
   }
 
-  /** Forgets the tune in hand and silences what is already playing of it. */
+  /** Forgets the tune in hand and stops what is already playing of it, once the music has faded (cut dead, it would click). */
   private dropTune(): void {
     this.queue = [];
-    for (const src of this.sounding) src.stop();
+    for (const src of this.sounding) src.stop(this.ctx!.currentTime + FADE_SECONDS);
     this.sounding.clear();
   }
 
