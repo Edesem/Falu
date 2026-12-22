@@ -27,13 +27,13 @@ import {
   type Plot,
 } from './map';
 import { isSapling, isStump, type GameNode } from './nodes';
-import { endOrdersInside, endTask } from './orders';
+import { endOrdersInside, endTask, markBuilt } from './orders';
 import { pathSamples } from './paths';
 import { streamBox } from './streams';
 import { nearestOnPolyline, type NearestOnPolyline, type Pt } from './spline';
 import { terrainHeight } from './terrain';
 import { hallStage } from './progression';
-import { lockProblem, noteBuilt } from './unlocks';
+import { lockProblem } from './unlocks';
 import { applyUpgradeWork } from './houseUpgrades';
 import { RESOURCES, type GameState, type Resources } from './state';
 
@@ -667,12 +667,7 @@ export function applyBuilderWork(state: GameState, points: number): void {
     const spent = Math.min(points, (b.required - b.progress) / speed);
     b.progress += spent * speed;
     points -= spent;
-    if (b.progress >= b.required - 1e-9) {
-      b.progress = b.required;
-      b.done = true;
-      delete b.cleared;
-      noteBuilt(state, b.kind);
-    }
+    if (b.progress >= b.required - 1e-9) markBuilt(state, b);
   }
   // House upgrades come after the sites, so a new house is never kept waiting for a gate.
   if (points > 0) applyUpgradeWork(state, points);

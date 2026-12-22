@@ -5,6 +5,7 @@ import { exploredFraction } from '../sim/fog';
 import { TIERS } from '../sim/progression';
 import { clockHour, fractionAt } from '../view/daylight';
 import { isGameKey } from './useKeyboardControls';
+import { BUILDING_LABELS } from './labels';
 import { useGame } from './useGame';
 
 /** Dev tools show in `npm run dev`, or in any build opened with `?dev` in the address. */
@@ -28,7 +29,7 @@ function formatHour(h: number): string {
   return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
 }
 
-/** Developer panel, toggled with the backtick key: season, time of day, time skips, village rank, stock and fog. */
+/** Developer panel, toggled with the backtick key: season, time of day, time skips, village rank, building sites, stock and fog. */
 export function DevMenu({ available = devMenuAvailable(import.meta.env.DEV, window.location.search) }: { available?: boolean }) {
   const game = useGame();
   const [open, setOpen] = useState(false);
@@ -45,6 +46,7 @@ export function DevMenu({ available = devMenuAvailable(import.meta.env.DEV, wind
   const date = calendarOf(game.state.day);
   const season = date.season;
   const hour = clockHour(game.dayFraction, season);
+  const sites = game.state.buildings.filter((b) => !b.done);
   return (
     <aside className="dev-menu" role="dialog" aria-label="Dev menu">
       <header>
@@ -109,6 +111,16 @@ export function DevMenu({ available = devMenuAvailable(import.meta.env.DEV, wind
           Unlock all buildings
         </button>
       </div>
+
+      <h4>Building sites</h4>
+      <div className="dev-row">
+        {sites.map((b) => (
+          <button key={b.id} onClick={() => game.finishBuilding(b.id)}>
+            Finish {BUILDING_LABELS[b.kind]} ({Math.floor((b.progress / b.required) * 100)}%)
+          </button>
+        ))}
+      </div>
+      {!sites.length && <p className="dev-hint">No building sites.</p>}
 
       <h4>Cheats</h4>
       <div className="dev-row">

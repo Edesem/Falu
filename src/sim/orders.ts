@@ -736,12 +736,41 @@ function build(s: GameState, v: Villager, t: Extract<Task, { type: 'build' }>, d
   const points = dt * O.buildPointsPerSecond * speed(s, v, 'builder') * buildSpeedFor(s, b.kind);
   b.progress = Math.min(b.required, b.progress + points);
   if (b.progress >= b.required - 1e-9) {
-    b.progress = b.required;
-    b.done = true;
-    noteBuilt(s, b.kind);
+    markBuilt(s, b);
     finish(s, v, 'has finished the building');
     settleAtBuilding(s, v, b);
   }
+}
+
+/** Turns a construction site into a finished building and counts it. */
+export function markBuilt(s: GameState, b: Building): void {
+  b.progress = b.required;
+  b.done = true;
+  delete b.cleared;
+  noteBuilt(s, b.kind);
+}
+
+/**
+ * Finishes a site with no work done on it (dev tool), and lets go whoever was sent to build it. `spotOf` says where someone
+ * is now (`positions.ts`, which imports this file, so it is handed in). False if there is no such site.
+ */
+export function finishSite(s: GameState, buildingId: number, spotOf: (v: Villager) => [number, number]): boolean {
+  const b = s.buildings.find((x) => x.id === buildingId);
+  if (!b || b.done) return false;
+  // Where those still on the road are, worked out while the site is still open.
+  const sent = s.villagers.flatMap((v) => {
+    const t = v.task;
+    if (t?.type !== 'build' || t.buildingId !== b.id) return [];
+    return [{ v, onTheWay: onBuildSite(s, v, t, b, s.dayClock) ? undefined : spotOf(v) }];
+  });
+  markBuilt(s, b);
+  for (const { v, onTheWay } of sent) {
+    finish(s, v, 'has finished the building');
+    settleAtBuilding(s, v, b);
+    // They turn round where they are rather than jumping to the site.
+    if (onTheWay) v.lead = { x: onTheWay[0], y: onTheWay[1], day: s.day, at: s.dayClock };
+  }
+  return true;
 }
 
 /** A free spot just outside a finished building (its own footprint is walls now), the same one for the same villager. */
