@@ -49,7 +49,7 @@ This is the MVP: one village, two years, families, winter and a harvest festival
   Left-drag draws a selection box (Alt+left-drag pans, for a trackpad) that picks up every villager inside it (never buildings, trees or
   stones); then click a tree, stone or site, or right-click the ground, to send them all. With a
   build tool in hand, left-click places instead. The game autosaves every season.
-- **Sound**: each season has its own folk tune, played by a little string band,
+- **Sound**: each season has its own folk tunes in the Hungarian style of Transylvania, played by a village string band (fiddle, kontra viola, bass, cimbalom),
   and village moments have their own sounds. **Audio settings** (in the ☰ menu and in
   Settings on the title screen) has a switch for all sound and a volume each for music,
   sound effects, and nature and ambience. The countryside has its own ambience: wind, rustling
@@ -76,7 +76,7 @@ npm run typecheck
   `groundWeights.ts` and `groundMaterial.ts` make the textured ground (three tiling textures blended by a weight map), `ground.ts` builds the hills, `buildings.ts`, `people.ts` and `nature.ts` build the
   models, `effects.ts` adds smoke, snow, leaves and birds. Everything is procedural except the ground's placeholder textures in `public/textures/` and the trees, which come from EZ-Tree (see Credits).
 - `src/audio/` — music and sound, also procedural (Web Audio, no sound files). `events.ts` turns
-  game changes into sound cues, `music.ts` composes the seasonal tunes, `ambience.ts` sets the wind, grass and birdsong levels by season and hour, `engine.ts` plays them.
+  game changes into sound cues, `folkTunes.ts` is the tune book (written melodies and chords per season and festival), `music.ts` arranges a tune for the band, `instruments.ts` works out the sound of the bowed and struck strings, `ambience.ts` sets the wind, grass and birdsong levels by season and hour, `engine.ts` plays them.
 
 ## Credits
 
