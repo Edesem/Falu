@@ -376,6 +376,24 @@ describe('searchSpots', () => {
     expect(hasSpots(s, kinds)).toEqual(step.value);
   });
 
+  it('pauses while it passes over ground with no path near, too', () => {
+    const s = bareWorld();
+    unlockAll(s);
+    s.buildings.push({ id: 900, kind: 'green', x: 20, y: 20, rot: 0, w: 1000, h: 1000, progress: 1, required: 1, done: true });
+    const pauses = () => {
+      s.nextId++; // a fresh memo
+      const search = searchSpots(s, ['field']);
+      let n = 0;
+      while (!search.next().done) n++;
+      return n;
+    };
+    s.map.paths = [];
+    const without = pauses();
+    // One short path: the whole lattice is walked once more, looking for spots beside it.
+    s.map.paths.push({ id: 500, points: [[10, 10], [12, 10]], width: 1.1 });
+    expect(pauses()).toBeGreaterThan(without * 1.2);
+  });
+
   it('tries only the ground that has been seen: most of a new map is fog, where nothing may stand', () => {
     const s = bareWorld();
     unlockAll(s);

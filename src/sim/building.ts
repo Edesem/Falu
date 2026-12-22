@@ -277,7 +277,7 @@ export function resolvePose(state: GameState, kind: BuildingKind, x: number, y: 
   return { x: round3(snapped.x), y: round3(snapped.y), rot: round3(snapped.rot) };
 }
 
-/** Candidate poses over the map, on a lattice and four turns; the same every time. */
+/** The turns tried at each lattice point. */
 const ROTATIONS = [0, Math.PI / 4, Math.PI / 2, (3 * Math.PI) / 4];
 
 /** The part of the map where a building of the kind can possibly go, so the search skips the rest. */
@@ -304,7 +304,11 @@ function searchBounds(state: GameState, kind: BuildingKind): Aabb {
   return points.length ? around(points, margin) : { minX: 1, minY: 1, maxX: 0, maxY: 0 };
 }
 
-function* candidatePoses(state: GameState, kind: BuildingKind, step: number = PL.lattice): Generator<Pose> {
+/**
+ * Candidate poses over the map, on a lattice and four turns; the same every time. A point looked at and passed over
+ * gives null, so whoever counts the work (`searchSpots`) counts that too.
+ */
+function* candidatePoses(state: GameState, kind: BuildingKind, step: number = PL.lattice): Generator<Pose | null> {
   if (BUILDING_SPECS[kind].rule === 'plot') {
     for (const plot of state.plots) yield plotHousePose(plot, kind);
     return;
@@ -323,7 +327,7 @@ function* candidatePoses(state: GameState, kind: BuildingKind, step: number = PL
     for (let y = y0; y <= box.maxY && y < state.map.height; y += step)
       for (let x = x0; x <= box.maxX && x < state.map.width; x += step) {
         const along = pathAngleNear(state, kind, x, y, 0);
-        if (along !== undefined) yield { x, y, rot: round3(along) };
+        yield along === undefined ? null : { x, y, rot: round3(along) };
       }
 }
 
@@ -398,7 +402,7 @@ export function* searchSpots(state: GameState, kinds: readonly BuildingKind[], p
   let tried = 0;
   const fits = function* (kind: BuildingKind, step: number): Generator<void, boolean> {
     for (const pose of candidatePoses(state, kind, step)) {
-      if (placementProblem(state, kind, pose) === null) return true;
+      if (pose && placementProblem(state, kind, pose) === null) return true;
       if (++tried % POSES_PER_PAUSE === 0) yield;
     }
     return false;
