@@ -32,7 +32,7 @@ describe('save and load', () => {
       advanceDay(b);
     }
     expect(b).toEqual(a);
-  });
+  }, 20_000); // 120 days of the whole daily pipeline: about 3.5 s alone, more on a loaded CI runner
 
   it('a save made before marriages existed loads with its couples married', () => {
     const s = createFullVillage(3);
