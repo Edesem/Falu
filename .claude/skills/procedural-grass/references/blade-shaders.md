@@ -11,21 +11,14 @@ Full vertex shader with multi-layer wind, interactive displacement, and instance
 // grass.vert
 precision highp float;
 
-// Per-vertex
-attribute vec3 position;
-attribute vec3 normal;
-attribute vec2 uv;
+// position, normal, uv, the matrices and cameraPosition are declared by
+// THREE.ShaderMaterial. Declare them yourself only for RawShaderMaterial.
 
 // Per-instance
 attribute vec4 aPositionRotation; // xyz = world pos, w = Y rotation
 attribute vec4 aScaleVariation;   // x = scaleX, y = scaleY, z = tilt, w = colorVar
 
 // Uniforms
-uniform mat4 projectionMatrix;
-uniform mat4 modelViewMatrix;
-uniform mat4 modelMatrix;
-uniform vec3 cameraPosition;
-
 // Wind
 uniform float windTime;
 uniform vec2  windDir;
@@ -176,7 +169,6 @@ uniform float aoStrength;
 uniform vec3  sunDir;
 uniform vec3  sunColor;
 uniform vec3  ambientColor;
-uniform vec3  cameraPosition;
 
 varying vec2  vUv;
 varying vec3  vWorldPos;

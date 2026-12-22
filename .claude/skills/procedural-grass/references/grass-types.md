@@ -294,6 +294,8 @@ const TROPICAL = {
 Many grass types grow in clumps rather than uniformly. Apply clump-based density:
 
 ```javascript
+const fract = (v) => v - Math.floor(v);
+
 function applyClumping(x, z, clumpiness, clumpRadius = 1.0, noiseFn) {
   if (clumpiness <= 0) return 1.0;
 

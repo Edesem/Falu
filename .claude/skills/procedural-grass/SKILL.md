@@ -52,7 +52,7 @@ function createBladeGeometry(segments = 4, width = 0.06, height = 1.0, curvature
   const indices = [];
 
   for (let i = 0; i <= segments; i++) {
-    const t = i / segments;
+    const t = i / (segments + 1);                      // the tip vertex is t = 1
     // Quadratic bezier: p0=(0,0), p1=(curvature, 0.5), p2=(0, 1)
     const x = 2 * (1 - t) * t * curvature;           // lateral curve
     const y = t * height;                              // vertical
@@ -75,8 +75,7 @@ function createBladeGeometry(segments = 4, width = 0.06, height = 1.0, curvature
 
   // Tip vertex
   const tipIdx = (segments + 1) * 2;
-  const tipX = 2 * 0.5 * 0.5 * curvature; // t≈midpoint approximation
-  positions[tipIdx * 3]     = curvature * 0.5;
+  positions[tipIdx * 3]     = 0;                       // the curve ends at x = 0
   positions[tipIdx * 3 + 1] = height;
   positions[tipIdx * 3 + 2] = 0;
   uvs[tipIdx * 2]     = 0.5;
@@ -130,14 +129,14 @@ function placeGrassOnTerrain({
   density = 40,        // blades per unit² at max density
   minHeight = 0.05,    // normalized terrain height
   maxSlopeAngle = 0.6, // radians, reject steep slopes
-  seed = 0,
+  seed = 1,            // must not be 0: the generator would only return 0
 } = {}) {
   const gridStep = 1 / Math.sqrt(density);
   const halfSize = terrainSize / 2;
   const instances = [];
 
   // Seeded random for reproducibility
-  let rng = seed;
+  let rng = seed || 1;
   const random = () => { rng = (rng * 16807 + 0) % 2147483647; return rng / 2147483647; };
 
   for (let gx = -halfSize; gx < halfSize; gx += gridStep) {
@@ -318,7 +317,8 @@ Full GLSL vertex and fragment shaders are in `references/blade-shaders.md`.
 ```javascript
 import { attribute, cameraPosition, color, dot, float as tslFloat, max as tslMax,
          mix, normalize as tslNormalize, positionWorld, smoothstep, uniform,
-         vec2, vec3, vec4, MeshStandardNodeMaterial } from 'three/tsl';
+         vec2, vec3, vec4 } from 'three/tsl';
+import { MeshStandardNodeMaterial } from 'three/webgpu';
 
 function createGrassNodeMaterial(params = {}) {
   const material = new MeshStandardNodeMaterial();
