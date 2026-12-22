@@ -144,7 +144,7 @@ describe('NameOverlay (names in the pixel look)', () => {
   });
 
   it('copies a name pixel for pixel on a scaled screen, so the letters are not resampled', () => {
-    vi.stubGlobal('devicePixelRatio', 1.25);
+    vi.stubGlobal('devicePixelRatio', 1.75);
     const names = new NameSprites(new THREE.Scene());
     const cam = ahead();
     names.update([at(-5)], cam, 600);
