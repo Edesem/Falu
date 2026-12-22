@@ -202,6 +202,15 @@ describe('the audio settings window', () => {
     expect(heard).toEqual([]);
   });
 
+  it('takes focus back when something behind it grabs the keyboard', () => {
+    open(FULL);
+    const card = document.createElement('button');
+    document.body.appendChild(card);
+    act(() => card.focus());
+    expect(document.activeElement).toBe(screen.getByRole('switch', { name: 'Sound' }));
+    card.remove();
+  });
+
   it('keeps Tab inside the window', () => {
     open(FULL);
     const master = screen.getByRole('switch', { name: 'Sound' });

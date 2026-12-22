@@ -25,7 +25,14 @@ export function AudioDialog({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
     master.current?.focus();
+    // A card arriving behind the window (an event, a season's end) may focus itself: take the keyboard back,
+    // so that Enter never answers something the player cannot see.
+    const keep = (e: FocusEvent) => {
+      if (!box.current?.contains(e.target as Node)) master.current?.focus();
+    };
+    document.addEventListener('focusin', keep);
     return () => {
+      document.removeEventListener('focusin', keep);
       if (opener?.isConnected) opener.focus();
     };
   }, []);
