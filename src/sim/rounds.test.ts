@@ -182,4 +182,11 @@ describe('a farmer at work', () => {
     });
     expect(hoeing).toBeGreaterThan(0);
   });
+
+  it('has no round in winter, so they stay in their yard rather than inside the house', () => {
+    const { s, who } = setup('farmer');
+    s.day = balance.daysPerSeason * 3;
+    watch(s, 0.5);
+    expect(who.round).toBeUndefined();
+  });
 });

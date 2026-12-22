@@ -118,7 +118,8 @@ function step(s: GameState, v: Villager, r: Round, dt: number, window: number): 
 
 /** Starts a round at the workplace, once they have got there. */
 function begin(s: GameState, v: Villager, job: RoundJob): void {
-  if (!workplaceBuilding(s, v, job)) return;
+  // Out of season there is no work to go to (`workplaceOf` keeps them at home).
+  if (!workplaceBuilding(s, v, job) || JOB_SPECS[job].perDay[calendarOf(s.day).season] === 0) return;
   const start = workplaceOf(s, v);
   const l = v.lead;
   if (l && s.day - l.day + s.dayClock - l.at < walk(s, [l.x, l.y], start) / walkUnitsPerDay(s, l.day)) return;
