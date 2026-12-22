@@ -452,6 +452,7 @@ nav.menu-buttons button { font-size: 24px; padding: 12px 16px; }
 .dev-menu .dev-2 { grid-template-columns: repeat(2, 1fr); }
 .dev-menu .dev-wide { grid-column: 1 / -1; }
 .app .dev-menu .dev-row button { padding: 2px; }
+.app .dev-menu .dev-body :focus-visible { outline-offset: 0; }
 .dev-menu .dev-row button[aria-pressed='true'] { outline: 2px solid #f6ecd8; }
 .dev-menu input[type='range'] { width: 100%; margin-top: 6px; }
 .dev-menu .dev-hint { margin: 10px 0 0; font-size: 11px; opacity: 0.6; }

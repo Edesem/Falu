@@ -42,6 +42,10 @@ describe('dev menu', () => {
     expect(css.indexOf('.dev-menu .dev-4,')).toBeGreaterThan(css.indexOf('.dev-menu .dev-row {'));
   });
 
+  it('draws the focus ring tight to the control, so the scroll box does not clip it', () => {
+    expect(declarationsFor('.app .dev-menu .dev-body :focus-visible')).toMatch(/outline-offset:\s*0/);
+  });
+
   it('fits a narrow screen', () => {
     expect(declarationsFor('.dev-menu')).toMatch(/width:\s*min\(\d+px, calc\(100% - 24px\)\)/);
   });
