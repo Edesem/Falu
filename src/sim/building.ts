@@ -491,6 +491,29 @@ export function placeBuilding(
   return null;
 }
 
+/** Why a standing sign (or other movable thing) cannot be set down at the pose, or null. Its own spot never blocks it. */
+export function moveProblem(state: GameState, buildingId: number, pose: Pose): string | null {
+  const b = state.buildings.find((x) => x.id === buildingId);
+  if (!b) return 'No such building';
+  if (!b.done || !BUILDING_SPECS[b.kind].movable) return 'That cannot be moved';
+  return placementProblem({ ...state, buildings: state.buildings.filter((x) => x !== b) }, b.kind, pose);
+}
+
+/** Picks a movable building up and sets it down elsewhere, for free. */
+export function moveBuilding(state: GameState, buildingId: number, x: number, y: number, rot: number): string | null {
+  const b = state.buildings.find((o) => o.id === buildingId);
+  if (!b) return 'No such building';
+  const pose = resolvePose(state, b.kind, x, y, rot);
+  const problem = moveProblem(state, buildingId, pose);
+  if (problem) return problem;
+  // A new id, at the end of the list: the caches of walking routes and free room, and the view, all see a change.
+  const moved = { ...b, ...pose, id: state.nextId++ };
+  state.buildings = [...state.buildings.filter((o) => o !== b), moved];
+  clearStumps(state, buildingObb(moved));
+  endOrdersInside(state, moved);
+  return null;
+}
+
 /** Calls off a construction site that has not been finished: the materials come back and the ground is left as it was. */
 export function cancelSite(state: GameState, buildingId: number): string | null {
   const b = state.buildings.find((x) => x.id === buildingId);

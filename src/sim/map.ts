@@ -91,7 +91,8 @@ export type BuildingKind =
   | 'flowerBed'
   | 'fence'
   | 'noticeBoard'
-  | 'maypole';
+  | 'maypole'
+  | 'villageSign';
 export const BUILDING_KINDS = Object.keys(balance.buildings) as BuildingKind[];
 
 export type PlacementRule = 'plot' | 'open' | 'nearForest' | 'nearPond' | 'onClay' | 'nearStreet' | 'nearOutcrop';
@@ -107,6 +108,8 @@ export interface BuildingSpec {
   radius?: number;
   /** A village decoration: placed freely, never levels the ground, and the Remove tool takes it back once built. */
   decoration?: boolean;
+  /** The player may pick it up and set it down elsewhere, for free. */
+  movable?: boolean;
 }
 export const BUILDING_SPECS = balance.buildings as unknown as Record<BuildingKind, BuildingSpec>;
 

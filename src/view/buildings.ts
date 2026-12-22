@@ -3,6 +3,8 @@ import { buildingObb, constructionStage } from '../sim/building';
 import type { Season } from '../sim/calendar';
 import { fenceEdges } from './fences';
 import { BUILDING_SPECS, type Building } from '../sim/map';
+import { TIERS } from '../sim/progression';
+import { buildVillageSign } from './villageSign';
 import { obbCorners } from '../sim/geom';
 import type { DecorKind } from '../sim/decor';
 import type { Culture, GameState } from '../sim/state';
@@ -793,7 +795,8 @@ export function buildingModelUnmerged(s: GameState, b: Building, look: BuildingL
     // No pad levels the ground under a decoration: it stands at the lowest corner so no end hangs in the air.
     const low = Math.min(...obbCorners(buildingObb(b)).map(([x, y]) => terrainHeight(s.map, x, y)));
     g.position.y = Math.min(g.position.y, low);
-    if (b.done) DECORATIONS[b.kind as keyof typeof DECORATIONS](g, b, look);
+    if (b.done && b.kind === 'villageSign') g.add(...buildVillageSign(s.villageName, TIERS[s.progression.tier].sign).children);
+    else if (b.done) DECORATIONS[b.kind as keyof typeof DECORATIONS](g, b, look);
     else decorationSite(g, b, fill);
     return g;
   }

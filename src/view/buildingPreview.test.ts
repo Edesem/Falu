@@ -2,6 +2,12 @@
 import { cachedBuildingPreview, requestBuildingPreview } from './buildingPreview';
 
 describe('buildingPreview', () => {
+  it('keeps one picture of the sign for each village name', async () => {
+    await requestBuildingPreview('villageSign', undefined, { name: 'Falu', tier: 0 });
+    expect(cachedBuildingPreview('villageSign', undefined, { name: 'Falu', tier: 0 })).toBeNull();
+    expect(cachedBuildingPreview('villageSign', undefined, { name: 'Újfalu', tier: 0 })).toBeUndefined();
+  });
+
   it('does not draw when asked for a cached picture: nothing is known until it is requested', () => {
     expect(cachedBuildingPreview('storehouse')).toBeUndefined();
     expect(cachedBuildingPreview('storehouse')).toBeUndefined();
