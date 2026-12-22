@@ -7,6 +7,7 @@ import { hints } from './hints';
 import { BUILDABLE_KINDS, BUILDING_SPECS, type Building } from './map';
 import { advanceDay } from './tick';
 import { dropOffPoint, homeDoor, orderVillager, startDay, stepWork, walkable, WORK_DAY } from './orders';
+import { blockedAt } from './pathfinding';
 import { pathSamples } from './paths';
 import { checkTier, hallStage, TIERS } from './progression';
 import { deserialize, serialize } from './save';
@@ -24,6 +25,17 @@ function addStore(s: GameState, x: number, y: number): Building {
   const b: Building = { id: s.nextId++, kind: 'storehouse', x, y, rot: 0, w: 1, h: 1, progress: 1, required: 1, done: true };
   s.buildings.push(b);
   return b;
+}
+
+/** Ground with nothing on it for a few units round. */
+function openSpot(s: GameState): [number, number] {
+  s.nodes = [];
+  for (let y = 5; y < s.map.height - 5; y++)
+    for (let x = 5; x < s.map.width - 5; x++) {
+      const free = [-3, -2, -1, 0, 1, 2, 3].every((dx) => [-3, -2, -1, 0, 1, 2, 3].every((dy) => !blockedAt(s, x + dx, y + dy)));
+      if (free && s.buildings.every((b) => Math.hypot(b.x - x, b.y - y) > 6)) return [x, y];
+    }
+  throw new Error('no open ground');
 }
 
 describe('the starting barn', () => {
@@ -149,6 +161,22 @@ describe('where loads are brought', () => {
     expect(delivered).toBe(true);
     if (v.task?.type !== 'gather') throw new Error('still at it');
     expect(v.task.door).toEqual(hallDoor(hallOf(s)));
+  });
+
+  it('moves to a free side when something stands hard against the front, and passes over a store shut in on every side', () => {
+    const s = structuredClone(villages[0]);
+    const v = s.villagers[0];
+    const [x, y] = openSpot(s);
+    const store = addStore(s, x, y);
+    const [fx, fy] = hallDoor(store);
+    expect(dropOffPoint(s, v, [x, y - 2])).toEqual([fx, fy]);
+    addStore(s, x, y - 1.06).kind = 'well';
+    const side = dropOffPoint(s, v, [x, y - 2]);
+    expect(side).not.toEqual([fx, fy]);
+    expect(blockedAt(s, ...side)).toBe(false);
+    expect(Math.hypot(side[0] - x, side[1] - y)).toBeLessThan(1);
+    for (const [dx, dy] of [[1.06, 0], [-1.06, 0], [0, 1.06]]) addStore(s, x + dx, y + dy).kind = 'well';
+    expect(dropOffPoint(s, v, [x, y - 2])).toEqual(hallDoor(hallOf(s)));
   });
 
   it('does not make anyone jump when a nearer storehouse is finished while they work', async () => {

@@ -72,6 +72,14 @@ export function doorPoint(b: Pick<Building, 'x' | 'y' | 'rot' | 'h'>): [number, 
   return [b.x + Math.sin(b.rot) * out, b.y - Math.cos(b.rot) * out];
 }
 
+/** Where loads are set down at a building: before its door, or on another side when something stands there. Nothing when it is shut in all round. */
+function loadPoint(s: GameState, b: Building): [number, number] | undefined {
+  const [sin, cos] = [Math.sin(b.rot), Math.cos(b.rot)];
+  const [side, back] = [b.w / 2 + DOOR_GAP, b.h / 2 + DOOR_GAP];
+  const spots: [number, number][] = [doorPoint(b), [b.x + cos * side, b.y + sin * side], [b.x - cos * side, b.y - sin * side], [b.x - sin * back, b.y + cos * back]];
+  return spots.find(([x, y]) => !blockedAt(s, x, y));
+}
+
 /** The finished buildings that take in what villagers gather. */
 const takesLoads = (b: Building) => b.done && (b.kind === 'villageHall' || b.kind === 'storehouse');
 
@@ -80,9 +88,10 @@ const takesLoads = (b: Building) => b.done && (b.kind === 'villageHall' || b.kin
  * Without `from`, the barn. An old village with no barn or storehouse uses the family's own door.
  */
 export function dropOffPoint(s: GameState, v: Villager, from?: [number, number]): [number, number] {
-  const doors = s.buildings.filter(takesLoads).sort((a, b) => Number(b.kind === 'villageHall') - Number(a.kind === 'villageHall')).map(doorPoint);
+  const stores = s.buildings.filter(takesLoads).sort((a, b) => Number(b.kind === 'villageHall') - Number(a.kind === 'villageHall'));
+  const doors = stores.map((b) => loadPoint(s, b)).filter((d) => d !== undefined);
   // Without a barn a lone storehouse is one more choice beside the family's own door.
-  if (!s.buildings.some((b) => b.kind === 'villageHall' && b.done)) doors.unshift(homeDoor(s, v));
+  if (stores[0]?.kind !== 'villageHall' || doors.length === 0) doors.unshift(homeDoor(s, v));
   if (!from || doors.length === 1) return doors[0];
   let best = doors[0];
   let bestD = Infinity;
