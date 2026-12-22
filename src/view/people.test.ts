@@ -172,6 +172,35 @@ describe('movement', () => {
       expect(left.distanceTo(right)).toBeLessThan(0.06);
     }
   });
+
+  /** Which way the working side of the tool in the right hand faces: an axe's edge, a hammer's flat, a hoe's blade. */
+  const workingSide = (p: ReturnType<typeof makePerson>) => new THREE.Vector3(0, 0, 1).transformDirection(p.userData.hands[0].matrixWorld);
+
+  it.each([['woodcutter', 'chop'], ['builder', 'hammer'], ['farmer', 'hoe']] as const)('a %s strikes with the working side of the tool leading', (job, activity) => {
+    const p = makePerson({ ...v, job }, 'hungarian');
+    let before: THREE.Vector3 | undefined;
+    let fastest = 0;
+    let leading = 0;
+    for (let i = 0; i < 240; i++) {
+      animatePerson(p, 0, 0, i / 60, activity);
+      p.updateMatrixWorld(true);
+      const head = p.userData.hands[0].localToWorld(new THREE.Vector3(0, -0.1, 0));
+      const move = before ? head.clone().sub(before) : new THREE.Vector3();
+      before = head;
+      // The blow is the quickest part of the movement.
+      if (move.length() <= fastest) continue;
+      fastest = move.length();
+      leading = move.normalize().dot(workingSide(p));
+    }
+    expect(leading).toBeGreaterThan(0.7);
+  });
+
+  it('carries the axe over the shoulder with its edge facing away behind', () => {
+    const p = makePerson(v, 'hungarian');
+    for (let i = 0; i < 90; i++) animatePerson(p, 0, i * 0.02, i / 60, 'rest');
+    p.updateMatrixWorld(true);
+    expect(workingSide(p).dot(new THREE.Vector3(0, 0, 1).transformDirection(p.matrixWorld))).toBeLessThan(-0.3);
+  });
 });
 
 describe('figure size', () => {
