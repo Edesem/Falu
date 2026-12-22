@@ -5,7 +5,7 @@ import { pointInObb } from './geom';
 import { WORK_DAY } from './orders';
 import { villagerPosition } from './positions';
 import { createFullVillage } from './state';
-import { GameStore } from './store';
+import { dayFractionAt, GameStore, msAtDayFraction } from './store';
 import { FESTIVALS, setFestivalCalendar } from './festival';
 
 beforeEach(() => setFestivalCalendar(FESTIVALS.filter((f) => f.id === 'harvest')));
@@ -72,5 +72,24 @@ describe('going to bed', () => {
     const v = w.villagers[0];
     expect(isIndoors(w, v, 0.99)).toBe(true);
     expect(pointInObb(villagerPosition(w, v, 0.99, true), hall)).toBe(true);
+  });
+});
+
+describe('the clock at dusk', () => {
+  it('keeps time when the last villager only gets home at the very end of the day', () => {
+    const length = msAtDayFraction(1, balance.nightStartsAt, 1);
+    expect(length).toBeCloseTo(msAtDayFraction(0.5) * 2);
+    expect(dayFractionAt(length / 2, balance.nightStartsAt, 1)).toBeCloseTo(0.5);
+  });
+
+  it('tells the screen about the loads that arrive as the working day ends', () => {
+    const g = new GameStore(createFullVillage());
+    g.setSpeed('normal');
+    g.elapse(msAtDayFraction(WORK_DAY.leaveWork) - 1);
+    g.state.villagers[0].carrying = { resource: 'wood', amount: 3 };
+    const seen = g.version;
+    g.elapse(2);
+    expect(g.state.villagers[0].carrying).toBeUndefined();
+    expect(g.version).toBeGreaterThan(seen);
   });
 });

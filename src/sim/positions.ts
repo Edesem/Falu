@@ -102,7 +102,7 @@ export { slotPoint };
 
 export { yardPoint, yardOf };
 
-/** Whether this villager stands where a building they finished went up, all day and all night, instead of going home: idle, or a builder with no site or upgrade open. */
+/** Whether this villager waits through the day where a building they finished went up, instead of going home: idle, or a builder with no site or upgrade open. */
 export function staysPut(s: GameState, v: Villager): boolean {
   return !!v.stay && !v.task && (v.job === 'idle' || (v.job === 'builder' && !builderSite(s)));
 }

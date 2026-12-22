@@ -40,7 +40,8 @@ export function dayFractionAt(ms: number, start = balance.nightStartsAt, bedtime
 
 /** The real milliseconds into a day at which the clock shows `fraction`: the inverse of `dayFractionAt`. */
 export function msAtDayFraction(fraction: number, start = balance.nightStartsAt, bedtime = start): number {
-  if (fraction < bedtime) return (fraction / start) * DAYTIME_MS;
+  // In only as the day ends (bedtime 1): there is no night left to fast-forward, and nothing to divide by.
+  if (fraction < bedtime || bedtime >= 1) return (fraction / start) * DAYTIME_MS;
   return (bedtime / start) * DAYTIME_MS + ((fraction - bedtime) / (1 - bedtime)) * NIGHT_MS;
 }
 
@@ -248,9 +249,10 @@ export class GameStore {
   }
 
   /** Once the working day is over, plays it to its end and sees when the last villager will be in. */
-  private findBedtime(): void {
-    stepWork(this.state, WORK_DAY.leaveWork, this.nightStart);
+  private findBedtime(): boolean {
+    const worked = stepWork(this.state, WORK_DAY.leaveWork, this.nightStart);
     this.bedtime ??= bedtimeOf(this.state);
+    return worked;
   }
 
   /** Feed real elapsed milliseconds; advances whole days as they accumulate. */
@@ -262,7 +264,7 @@ export class GameStore {
     this.carryMs += this.speed === 'paused' ? 0 : ms;
     let advanced = false;
     while (this.speed !== 'paused' && this.carryMs >= msAtDayFraction(WORK_DAY.leaveWork, this.nightStart)) {
-      if (this.bedtime === undefined) this.findBedtime();
+      if (this.bedtime === undefined && this.findBedtime()) advanced = true;
       const dayMs = msAtDayFraction(1, this.nightStart, this.bedtime);
       if (this.carryMs < dayMs) break;
       this.carryMs -= dayMs;
