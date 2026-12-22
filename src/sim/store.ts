@@ -1,6 +1,7 @@
 import { NODES, TIERS } from './progression';
 import { revealWalkedDay } from './sight';
 import { wearWalkedDay } from './wear';
+import { villagerPosition } from './positions';
 import balance from './balance.json';
 import { applyCommand, type Command } from './commands';
 import { WORK_DAY, finishSite, nightStartOf, stepWork } from './orders';
@@ -200,7 +201,7 @@ export class GameStore {
 
   /** Dev tool: finishes a construction site at once, at no cost in work. */
   finishBuilding(buildingId: number): void {
-    if (finishSite(this.state, buildingId)) this.changed();
+    if (finishSite(this.state, buildingId, (v) => villagerPosition(this.state, v, this.state.dayClock))) this.changed();
   }
 
   /** Dev tool: adds Renown. */

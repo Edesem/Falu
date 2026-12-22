@@ -2,6 +2,7 @@ import balance from './balance.json';
 import { calendarOf } from './calendar';
 import { addBuilding } from './building';
 import { exploredFraction } from './fog';
+import { villagerPosition } from './positions';
 import { RESOURCES, createFullVillage } from './state';
 import { dayFractionAt, GameStore, msAtDayFraction } from './store';
 import { clockHour, fractionAt } from '../view/daylight';
@@ -46,6 +47,18 @@ describe('dev tools on the store', () => {
     who.task = { type: 'build', buildingId: site.id, previousJob: who.job };
     g.finishBuilding(site.id);
     expect(who.task).toBeUndefined();
+  });
+
+  it('finishBuilding does not jump a builder who is still walking onto the site', () => {
+    const g = new GameStore(createFullVillage());
+    g.setDayFraction(0.3);
+    const site = addBuilding(g.state, 'storehouse', { x: 40, y: 40, rot: 0 });
+    const who = g.state.villagers.find((x) => x.job !== 'idle')!;
+    who.task = { type: 'build', buildingId: site.id, previousJob: who.job, lead: { x: 10, y: 10, day: g.state.day, at: g.state.dayClock } };
+    const [x, y] = villagerPosition(g.state, who, g.state.dayClock);
+    g.finishBuilding(site.id);
+    expect(who.lead!.x).toBeCloseTo(x);
+    expect(who.lead!.y).toBeCloseTo(y);
   });
 
   it('finishBuilding leaves a finished building and an unknown id alone', () => {
