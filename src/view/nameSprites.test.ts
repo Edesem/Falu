@@ -71,3 +71,31 @@ describe('NameSprites', () => {
     expect(sprites(scene)).toHaveLength(0);
   });
 });
+
+describe('NameSprites sharpness', () => {
+  afterEach(() => {
+    Reflect.deleteProperty(document, 'fonts');
+    vi.unstubAllGlobals();
+  });
+
+  it('paints a name again once the letters it needs have loaded', async () => {
+    let loaded = false;
+    const load = vi.fn(async () => {
+      loaded = true;
+      return [];
+    });
+    Object.defineProperty(document, 'fonts', { configurable: true, value: { check: () => loaded, load } });
+    new NameSprites(new THREE.Scene()).update([label(1, 'Erdős family')], camera(), 800);
+    expect(load).toHaveBeenCalledWith(expect.any(String), 'Erdős family');
+    await vi.waitFor(() => expect(fillText).toHaveBeenCalledTimes(2));
+  });
+
+  it('paints again when the screen density changes', () => {
+    const names = new NameSprites(new THREE.Scene());
+    vi.stubGlobal('devicePixelRatio', 1);
+    names.update([label(1)], camera(), 800);
+    vi.stubGlobal('devicePixelRatio', 2);
+    names.update([label(1)], camera(), 800);
+    expect(fillText).toHaveBeenCalledTimes(2);
+  });
+});
