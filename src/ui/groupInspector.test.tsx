@@ -43,12 +43,12 @@ describe('a boxed group of villagers', () => {
 describe('a group job change that only partly works', () => {
   it('says how many could not take the job', () => {
     const store = new GameStore();
-    const [a, b, child] = store.state.villagers;
-    a.age = 30;
-    b.age = 30;
-    child.age = 5;
-    a.job = 'farmer';
-    b.job = 'farmer';
+    const [a, b, c] = store.state.villagers;
+    for (const v of [a, b, c]) {
+      v.age = 30;
+      v.job = 'idle';
+    }
+    store.state.buildings.push({ ...store.state.buildings[0], id: 9999, kind: 'sheepfold', done: true });
     let notice: string | null = null;
     function Watch() {
       notice = useUi().notice;
@@ -58,12 +58,34 @@ describe('a group job change that only partly works', () => {
       <GameProvider store={store}>
         <UiProvider>
           <Watch />
-          <Select ids={[a.id, b.id, child.id]} />
+          <Select ids={[a.id, b.id, c.id]} />
           <Inspector />
         </UiProvider>
       </GameProvider>,
     );
-    fireEvent.change(screen.getByLabelText('Job'), { target: { value: 'farmer' } });
-    expect(notice).toMatch(/could not take that job/);
+    fireEvent.change(screen.getByLabelText('Job'), { target: { value: 'shepherd' } });
+    expect(notice).toMatch(/1 of 3 could not take that job/);
+  });
+});
+
+describe('a group job change with a child among them', () => {
+  it('changes the grown-ups and leaves the child alone', () => {
+    const store = new GameStore();
+    const [a, child] = store.state.villagers;
+    a.age = 30;
+    a.job = 'farmer';
+    child.age = 12;
+    child.job = 'farmer';
+    render(
+      <GameProvider store={store}>
+        <UiProvider>
+          <Select ids={[a.id, child.id]} />
+          <Inspector />
+        </UiProvider>
+      </GameProvider>,
+    );
+    fireEvent.change(screen.getByLabelText('Job'), { target: { value: 'idle' } });
+    expect(a.job).toBe('idle');
+    expect(child.job).toBe('farmer');
   });
 });

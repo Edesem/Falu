@@ -5,7 +5,7 @@ import { NODE_JOBS, drawFromNodes, nodesInReach } from './nodeWork';
 import { calendarOf, type Season } from './calendar';
 import { fonoCanHeat } from './winter';
 import { isWorkshopJob } from './workshops';
-import { addLog, ageGroupOf, familyOf, type GameState, type Job, type Resource, type Resources, type Villager, type WorkJob } from './state';
+import { addLog, ageGroupOf, familyOf, JOBS, type GameState, type Job, type Resource, type Resources, type Villager, type WorkJob } from './state';
 
 const W = balance.work;
 
@@ -150,6 +150,11 @@ export function buildPointsPerSecond(state: GameState): number {
 /** Whether one more villager can take this job; idle always has room. */
 export function hasRoomFor(state: GameState, job: Job): boolean {
   return job === 'idle' || state.villagers.filter((v) => v.job === job).length < jobCapacity(state, job);
+}
+
+/** The jobs this villager could be given now: the one they hold, and any with a free place. */
+export function jobsOpenTo(state: GameState, v: Villager): Job[] {
+  return JOBS.filter((job) => v.job === job || hasRoomFor(state, job));
 }
 
 /** Puts a villager into their family trade (if there is room), inheriting the family know-how. */
