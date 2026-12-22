@@ -181,9 +181,9 @@ function drawHouse(set: Plot, x0: number, ground: number, { gable, side, wall }:
   }
 }
 
-/** A window lit from inside, one pixel wide per letter of `n`. */
-const lamp = (set: Plot, x: number, y: number, w = 2) => {
-  for (let i = 0; i < w; i++) for (let j = 0; j < 2; j++) set(x + i, y - j, j === 1 || w > 2 ? PALETTE.foothill : PALETTE.mountain);
+/** A window lit from inside, two pixels square. */
+const lamp = (set: Plot, x: number, y: number) => {
+  for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) set(x + i, y - j, j === 1 ? PALETTE.foothill : PALETTE.mountain);
 };
 
 const door = (set: Plot, x: number, ground: number, h: number) => {

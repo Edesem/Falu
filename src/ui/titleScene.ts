@@ -283,15 +283,15 @@ function drawField(set: Plot, { x, y, w, d, crop }: (typeof FIELDS)[number]) {
 /** The roads: pale trodden earth, wider the nearer it is, with a broken sandy verge. */
 function drawRoads(set: Plot) {
   const half = (y: number) => Math.max(1, (y - 196) / 18);
-  const discs = (grow: number, colour: (x: number, y: number) => Colour | null) => {
+  const discs = (grow: number, colour: (x: number, y: number) => Colour) => {
     for (const line of ROADS)
       for (const [px, py] of line) {
         const r = half(py) + grow;
         for (let dy = -Math.ceil(r); dy <= r; dy++)
           for (let dx = -Math.ceil(r * 1.6); dx <= r * 1.6; dx++) {
             if ((dx / (r * 1.6)) ** 2 + (dy / r) ** 2 > 1) continue;
-            const x = Math.round(px) + dx, y = Math.round(py) + dy, c = colour(x, y);
-            if (c) set(x, y, c);
+            const x = Math.round(px) + dx, y = Math.round(py) + dy;
+            set(x, y, colour(x, y));
           }
       }
   };
