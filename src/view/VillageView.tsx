@@ -18,8 +18,10 @@ import { activeFamilies, type GameState } from '../sim/state';
 import { fonoGlow } from './fonoLight';
 import { festivalHeldToday, festivalIdToday } from '../sim/festival';
 import { WORK_DAY } from '../sim/orders';
+import { routeBetween } from '../sim/pathfinding';
 import { carolling, festivalDancing, festivalEvening, villagerPosition } from '../sim/positions';
 import { atBed, bedOf } from '../sim/bedtime';
+import { aside } from '../sim/solid';
 import { createWalkers } from './walker';
 import { buildGhost, disposeGhost, ghostKey, ghostPose } from './buildingGhost';
 import { buildingKey, buildingModel, fonoGlass, litGlass, plotFences, type BuildingLook } from './buildings';
@@ -1208,7 +1210,8 @@ export function VillageView() {
 
     let raf = 0;
     let lastFrame = performance.now() / 1000;
-    const walkers = createWalkers();
+    // A new job or order can move someone across the village: they walk there round the buildings, not through them.
+    const walkers = createWalkers((from, to) => routeBetween(store.state, from, to));
     const workBarSprites = new WorkBarSprites(scene);
     let focusDone = uiRef.current.focus?.n ?? 0;
     const animate = () => {
@@ -1254,9 +1257,8 @@ export function VillageView() {
         const dancing = festivalDancing(s, v, frac) && !walkers.isWalking(v.id);
         // In through the door and out of sight, name and all. On the way there they make straight for it.
         g.visible = !inside || walkers.isWalking(v.id);
-        const jitter = festivalEvening(s, v, frac) || frac >= WORK_DAY.leaveWork ? 0 : ((v.id * 97) % 7) / 20 - 0.15;
-        g.position.x = x + jitter;
-        g.position.z = z - jitter;
+        const jitter = festivalEvening(s, v, frac) ? 0 : ((v.id * 97) % 7) / 20 - 0.15;
+        [g.position.x, g.position.z] = aside(s.buildings, [x, z], [jitter, -jitter]);
         seat(s.map, g, dancing && festivalActivity(v) === 'dance' ? Math.abs(Math.sin(t * 5 + v.id * 0.4)) * 0.02 : 0);
         animatePerson(g, g.position.x, g.position.z, t, dancing ? festivalActivity(v) : activityOf(s, v, frac));
         const lantern = g.children.find((c) => c.userData.carolLantern);

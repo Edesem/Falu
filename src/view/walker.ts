@@ -13,32 +13,52 @@ interface Walk {
   drawn: Point;
   target: Point;
   walking: boolean;
+  /** The corners still to pass before heading for the live target. */
+  via: readonly Point[];
 }
+
+/** The way between two points, first and last included. */
+export type Route = (from: Point, to: Point) => readonly Point[];
 
 /**
  * Smooths villager positions: the schedule gives a target each frame, and when it jumps
- * (a new job, a direct order) the drawn villager walks over instead of teleporting.
+ * (a new job, a direct order) the drawn villager walks over instead of teleporting, by the way `route` gives.
  */
-export function createWalkers() {
+export function createWalkers(route: Route = (from, to) => [from, to]) {
   const walks = new Map<number, Walk>();
   return {
     step(id: number, target: Point, dtSeconds: number, speedFactor: number): Point {
       const w = walks.get(id);
       if (!w) {
-        walks.set(id, { drawn: [target[0], target[1]], target: [target[0], target[1]], walking: false });
+        walks.set(id, { drawn: [target[0], target[1]], target: [target[0], target[1]], walking: false, via: [] });
         return [target[0], target[1]];
       }
       const jump = Math.max(JUMP_DISTANCE, SCHEDULE_PACE * Math.max(1, speedFactor) * dtSeconds);
-      if (Math.hypot(target[0] - w.target[0], target[1] - w.target[1]) > jump) w.walking = true;
+      if (Math.hypot(target[0] - w.target[0], target[1] - w.target[1]) > jump) {
+        w.walking = true;
+        w.via = route(w.drawn, target).slice(1, -1);
+      }
       w.target = [target[0], target[1]];
       // Walking runs on real time (at normal pace when paused), so an order given while paused is visibly carried out.
       if (w.walking) {
-        const dx = target[0] - w.drawn[0];
-        const dy = target[1] - w.drawn[1];
-        const dist = Math.hypot(dx, dy);
-        const reach = WALK_SPEED * Math.max(1, speedFactor) * dtSeconds;
-        if (dist <= Math.max(reach, ARRIVE)) w.walking = false;
-        else w.drawn = [w.drawn[0] + (dx / dist) * reach, w.drawn[1] + (dy / dist) * reach];
+        let reach = WALK_SPEED * Math.max(1, speedFactor) * dtSeconds;
+        for (;;) {
+          const next = w.via[0] ?? target;
+          const dx = next[0] - w.drawn[0];
+          const dy = next[1] - w.drawn[1];
+          const dist = Math.hypot(dx, dy);
+          if (dist > Math.max(reach, ARRIVE)) {
+            w.drawn = [w.drawn[0] + (dx / dist) * reach, w.drawn[1] + (dy / dist) * reach];
+            break;
+          }
+          if (!w.via.length) {
+            w.walking = false;
+            break;
+          }
+          w.drawn = [next[0], next[1]];
+          w.via = w.via.slice(1);
+          reach = Math.max(0, reach - dist);
+        }
       }
       if (!w.walking) w.drawn = [target[0], target[1]];
       return [w.drawn[0], w.drawn[1]];

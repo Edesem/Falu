@@ -637,7 +637,8 @@ function site(g: THREE.Group, b: Building, look: BuildingLook): void {
   const f = b.progress / b.required;
   const stage = constructionStage(b);
   const hw = b.kind === 'woodcutterHut' ? 0.22 : 0.27;
-  const len = b.kind === 'woodcutterHut' ? 0.5 : 0.76;
+  // A large house's site is laid out at the large house's length, where the builders stand round it.
+  const len = b.kind === 'woodcutterHut' ? 0.5 : b.house?.size === 'large' ? LARGE_PLAIN_LENGTH : 0.76;
   const wallH = 0.38;
   const z0 = b.kind === 'house' ? houseZ0(len) : 0;
   const s = new THREE.Group();

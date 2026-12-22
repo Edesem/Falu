@@ -1,6 +1,7 @@
 import { stepWork, walkable, WORK_DAY } from './orders';
 import { bedOf } from './orders';
 import { pointInObb } from './geom';
+import type { Building } from './map';
 import { findPath } from './pathfinding';
 import { addBuilding, buildingObb } from './building';
 import balance from './balance.json';
@@ -109,7 +110,7 @@ describe('villagers on an order keep the working day', () => {
     const who = g.villagers.find((v) => v.age >= 20)!;
     const site = addBuilding(g, 'house', { x: 30, y: 30, rot: 0 }, { done: false });
     who.task = { type: 'build', buildingId: site.id, previousJob: who.job };
-    expect(pointInObb(villagerPosition(g, who, 0.4), buildingObb(site))).toBe(true);
+    expectAtEdge(villagerPosition(g, who, 0.4), { ...site, h: 1.3, y: site.y + 0.15 }); // a house is solid to 0.8 behind its middle
     for (const f of night(g)) expect(villagerPosition(g, who, f)).toEqual(homeOf(g, who));
   });
 
@@ -167,17 +168,24 @@ describe('fishers', () => {
   });
 });
 
+/** Outside the walls but right against them. */
+function expectAtEdge([x, y]: [number, number], b: Building) {
+  const box = buildingObb(b);
+  expect(pointInObb([x, y], box)).toBe(false);
+  expect(pointInObb([x, y], { ...box, w: box.w + 0.6, h: box.h + 0.6 })).toBe(true);
+}
+
 describe('standing places in a turned building', () => {
   const turns = [0.6, Math.PI / 2 + 0.3, -2.2];
 
-  it('builders stand inside the rotated box of the site, each in their own spot', () => {
+  it('builders stand round the edge of the rotated site, each in their own spot', () => {
     for (const rot of turns) {
       const s = createFullVillage();
       const site = addBuilding(s, 'field', { x: 20.3, y: 21.1, rot });
       const crew = s.villagers.filter((v) => v.age >= 16).slice(0, 5);
       crew.forEach((v) => (v.job = 'builder'));
       const spots = crew.map((v) => workplaceOf(s, v));
-      for (const [x, y] of spots) expect(pointInObb([x, y], buildingObb(site))).toBe(true);
+      for (const p of spots) expectAtEdge(p, site);
       expect(new Set(spots.map((p) => p.join(','))).size).toBe(crew.length);
     }
   });
@@ -207,16 +215,15 @@ describe('standing places in a turned building', () => {
     const site = addBuilding(s, 'field', { x: 20.3, y: 21.1, rot: 0 });
     const v = s.villagers.find((x) => x.age >= 16)!;
     v.job = 'builder';
-    expect(pointInObb(workplaceOf(s, v), buildingObb(site))).toBe(true);
+    expectAtEdge(workplaceOf(s, v), site);
   });
 
-  it('a villager ordered to build stands inside the rotated site', () => {
+  it('a villager ordered to build stands at the edge of the rotated site', () => {
     const s = createFullVillage();
     const site = addBuilding(s, 'field', { x: 20.3, y: 21.1, rot: 0.6 });
     for (const v of s.villagers.slice(0, 8)) {
       v.task = { type: 'build', buildingId: site.id } as never;
-      const [x, y] = villagerPosition(s, v, 0.3);
-      expect(pointInObb([x, y], buildingObb(site))).toBe(true);
+      expectAtEdge(villagerPosition(s, v, 0.3), site);
     }
   });
 
@@ -228,12 +235,12 @@ describe('standing places in a turned building', () => {
     expect(pointInObb([x, y], buildingObb(field))).toBe(true);
   });
 
-  it('the yard beside a turned house lies in its box and turns with it', () => {
+  it('the yard beside a turned house lies just outside its walls and turns with it', () => {
     const s = createFullVillage();
     const house = s.buildings.find((b) => b.kind === 'house')!;
     house.rot = 0.9;
     const [x, y] = yardPoint(house);
-    expect(pointInObb([x, y], buildingObb(house))).toBe(true);
+    expectAtEdge([x, y], house);
     house.rot = 0.9 + Math.PI;
     const [ox, oy] = yardPoint(house);
     expect(ox - house.x).toBeCloseTo(-(x - house.x));
@@ -281,7 +288,7 @@ describe('standing places in a turned building', () => {
     const s = createFullVillage();
     const who = s.villagers[0];
     const before = yardOf(s, who);
-    s.buildings.push({ ...s.buildings.find((b) => b.kind === 'house')!, id: 99999, familyId: -1, x: before[0], y: before[1] });
+    s.buildings.push({ ...s.buildings.find((b) => b.kind === 'house')!, id: 99999, familyId: -1, x: before[0] + 1.5, y: before[1] });
     s.nodes = s.nodes.filter((n) => Math.hypot(n.x - before[0], n.y - before[1]) > 3);
     expect(yardOf(s, who)).toEqual(before);
   });

@@ -2,7 +2,7 @@ import balance from './balance.json';
 import { addBuilding } from './building';
 import { allIndoors, bedOf, bedtimeOf, isIndoors } from './bedtime';
 import { pointInObb } from './geom';
-import { WORK_DAY } from './orders';
+import { wayTo, WORK_DAY } from './orders';
 import { villagerPosition } from './positions';
 import { createFullVillage } from './state';
 import { dayFractionAt, GameStore, msAtDayFraction } from './store';
@@ -91,5 +91,18 @@ describe('the clock at dusk', () => {
     g.elapse(2);
     expect(g.state.villagers[0].carrying).toBeUndefined();
     expect(g.version).toBeGreaterThan(seen);
+  });
+});
+
+describe('a door the trees have closed round', () => {
+  it('is walked to straight, without searching the map for a way each time', () => {
+    const w = createFullVillage();
+    const v = w.villagers[0];
+    const step = bedOf(w, v)!.step!;
+    // A ring of boulders round the doorstep, at a distance, so the step itself is free but nothing leads to it.
+    const ring = Array.from({ length: 12 }, (_, i) => ({ id: 9000 + i, kind: 'outcrop' as const, x: step[0] + Math.cos((i / 12) * Math.PI * 2) * 2.2, y: step[1] + Math.sin((i / 12) * Math.PI * 2) * 2.2, amount: 1 }));
+    w.nodes = ring;
+    const from: [number, number] = [step[0] + 8, step[1] + 8];
+    expect(wayTo(w, from, bedOf(w, v)!)).toEqual([from, bedOf(w, v)!]);
   });
 });

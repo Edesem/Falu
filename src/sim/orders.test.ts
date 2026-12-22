@@ -288,7 +288,7 @@ describe('ordering a villager to build', () => {
       applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'building', id: b.id } });
       for (let i = 0; i < 10 && !b.done; i++) days(s, 1);
       expect(b.done).toBe(true);
-      return { s, who, b, spot: buildSpot(b, who.id) };
+      return { s, who, b, spot: buildSpot(s, b, who.id) };
     };
     const near = (p: [number, number], q: [number, number]) => expect(Math.hypot(p[0] - q[0], p[1] - q[1])).toBeLessThan(1e-6);
 
