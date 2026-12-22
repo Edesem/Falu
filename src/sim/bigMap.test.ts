@@ -99,7 +99,7 @@ describe('big map generation speed', () => {
     for (const seed of [11, 12, 13, 14, 15]) createInitialState(seed);
     // Roughly 0.1 s a game on a laptop; the bound is loose so a loaded CI machine does not flake.
     expect(performance.now() - t0).toBeLessThan(8000);
-  }, 20000);
+  });
 
   it('generates the same map twice from one seed', () => {
     expect(generateMap(7, { x: 40, y: 30, w: 20, h: 12 })).toEqual(generateMap(7, { x: 40, y: 30, w: 20, h: 12 }));

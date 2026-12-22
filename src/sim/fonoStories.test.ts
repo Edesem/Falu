@@ -149,7 +149,7 @@ describe('fonó in the season summary', () => {
     expect(s.summary!.fono).not.toContain(elder.name);
   });
 
-  // One case per seed, so no single test comes near the 5 s timeout under load.
+  // One case per seed, so no single test comes near the time limit under load.
   it.each(Array.from({ length: 30 }, (_, i) => i + 1))('every spring summary sentence starts with a capital, whichever lines are picked (seed %i)', (seed) => {
     for (const tellerId of [undefined, -1]) {
       const s = village(seed);
