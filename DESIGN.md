@@ -234,6 +234,14 @@ Dividers inside a panel are 3px dashed lines in Ink at 35%.
 - Checkbox: a 21px Snow slot; checked turns Forest Green with a Snow pixel tick.
 - Switch: a 48 x 24px track with an 18px Snow knob. On: Forest Green track, knob moves 24px in three steps (`steps(3)`, 0.12s). Reduced motion: no movement animation.
 
+### Slider
+*A groove in the parchment that fills up to a square knob.*
+- A 12px Parchment Shadow track in a frame, filled Forest Green up to an 18 x 24px Snow knob. The value is written beside the label as a percent. When all sound is off the fill turns to the drop colour, and the slider still moves.
+
+### Audio Window
+*One Panel in the middle of the screen (`src/ui/AudioDialog.tsx`), over the title screen or the village.*
+- Stitched band, the name "Audio" (32px), the master switch row, one labelled slider per kind of sound between dashed dividers, and a red Done button. Changes are heard and saved at once, so there is no Cancel. Esc, Done or a click outside closes it.
+
 ### Panel
 *A parchment sheet with a stitched band on top.*
 - Parchment, 22px padding at the sides and bottom, a Snow inner line, a 6px shaded bottom edge, frame, 9px drop. The cross-stitch band runs edge to edge across the top.

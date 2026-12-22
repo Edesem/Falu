@@ -10,6 +10,7 @@ import { goodName, visibleProducts } from '../sim/workshops';
 import balance from '../sim/balance.json';
 import { Icon, type IconName } from './icons';
 import { useAudio } from './audio';
+import { AudioDialog } from './AudioDialog';
 import { GRASS_LABEL, GRASS_NEXT, RESOLUTION_LABEL, RESOLUTION_NEXT } from './graphicsLabels';
 import { fmt, fmtDelta, RESOURCE_LABELS, runwayText } from './labels';
 import { useUi } from './uiState';
@@ -137,6 +138,8 @@ export function TopBar({ onNewGame }: { onNewGame?: () => void } = {}) {
   };
   const [menuOpen, setMenuOpen] = useState(false);
   const menu = useRef<HTMLSpanElement>(null);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const [audioOpen, setAudioOpen] = useState(false);
   // Esc opens the menu when it has nothing else to do: no dialog, build tool, photo mode or dock panel to put away.
   // (The dock panel is still in the page while this runs, as its own Esc handler has not re-rendered yet.)
   useEffect(() => {
@@ -205,7 +208,7 @@ export function TopBar({ onNewGame }: { onNewGame?: () => void } = {}) {
         </button>
       )}
       <span className="menu" ref={menu}>
-        <button aria-label="Menu" title="Menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
+        <button ref={menuButton} aria-label="Menu" title="Menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
           <Icon name="menu" size={18} />
         </button>
         {menuOpen && (
@@ -214,18 +217,15 @@ export function TopBar({ onNewGame }: { onNewGame?: () => void } = {}) {
               <>
                 <h3>Sound</h3>
                 <button
-                  aria-label="Music"
-                  aria-pressed={sound.settings.music}
-                  onClick={() => sound.change({ ...sound.settings, music: !sound.settings.music })}
+                  aria-haspopup="dialog"
+                  onClick={() => {
+                    // Focus returns here when the window closes; the button being clicked is about to go.
+                    menuButton.current?.focus();
+                    setMenuOpen(false);
+                    setAudioOpen(true);
+                  }}
                 >
-                  Music
-                </button>
-                <button
-                  aria-label="Sound effects and nature"
-                  aria-pressed={sound.settings.sfx}
-                  onClick={() => sound.change({ ...sound.settings, sfx: !sound.settings.sfx })}
-                >
-                  Sound effects &amp; nature
+                  Audio settings…
                 </button>
               </>
             )}
@@ -263,6 +263,7 @@ export function TopBar({ onNewGame }: { onNewGame?: () => void } = {}) {
           </div>
         )}
       </span>
+      {audioOpen && <AudioDialog onClose={() => setAudioOpen(false)} />}
     </header>
   );
 }

@@ -5,6 +5,7 @@ import { GameStore } from '../sim/store';
 import { createInitialState } from '../sim/state';
 import { GameProvider } from './useGame';
 import { MainMenu, seedFromText } from './MainMenu';
+import { AudioProvider, type GameAudio } from './audio';
 import { REGIONS } from '../sim/newGame';
 import { graphics } from '../view/graphics';
 
@@ -81,6 +82,22 @@ describe('MainMenu', () => {
     expect(screen.getByRole('radiogroup', { name: 'Resolution' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(screen.getByRole('button', { name: 'New Game' })).toBeTruthy();
+  });
+
+  it('Settings opens the audio window', () => {
+    const audio = { current: { on: true, music: 1, sfx: 1, ambience: 1 } } as GameAudio;
+    render(
+      <GameProvider store={new GameStore()}>
+        <AudioProvider audio={audio}>
+          <MainMenu canContinue={false} onStart={() => {}} />
+        </AudioProvider>
+      </GameProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    fireEvent.click(screen.getByRole('button', { name: /Audio settings/ }));
+    expect(screen.getByRole('dialog', { name: 'Audio' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('Settings switches the pixel look', () => {

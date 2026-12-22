@@ -4,19 +4,37 @@ import type { SoundEvent } from './events';
 import { ambienceLevels, nextChirpDelay } from './ambience';
 import { composeCarol, composeFestivalJingle, composeSting, composeTune, festivalMusicFor, MODES, midiToHz, SEASON_MUSIC, type Tune } from './music';
 
+/** What the player has chosen: a master switch, and a volume from 0 (silent) to 1 (full) for each kind of sound. */
 export interface AudioSettings {
-  music: boolean;
-  sfx: boolean;
+  on: boolean;
+  music: number;
+  sfx: number;
+  /** Wind, grass and birdsong. */
+  ambience: number;
 }
 
+export type AudioChannel = 'music' | 'sfx' | 'ambience';
+
 const SETTINGS_KEY = 'falu-audio';
-const DEFAULTS: AudioSettings = { music: true, sfx: true };
+const DEFAULTS: AudioSettings = { on: true, music: 1, sfx: 1, ambience: 1 };
+
+/** A saved volume, kept within 0..1. Earlier versions saved on/off switches, read as full or silent. */
+function volumeFrom(saved: unknown, fallback: number): number {
+  if (typeof saved === 'boolean') return saved ? 1 : 0;
+  return typeof saved === 'number' && Number.isFinite(saved) ? Math.min(1, Math.max(0, saved)) : fallback;
+}
 
 export function loadAudioSettings(storage?: KeyValueStorage): AudioSettings {
   try {
     const saved = JSON.parse((storage ?? localStorage).getItem(SETTINGS_KEY) ?? 'null');
     if (saved && typeof saved === 'object') {
-      return { music: saved.music !== false, sfx: saved.sfx !== false };
+      return {
+        on: saved.on !== false,
+        music: volumeFrom(saved.music, DEFAULTS.music),
+        sfx: volumeFrom(saved.sfx, DEFAULTS.sfx),
+        // Nature used to share the effects switch.
+        ambience: volumeFrom(saved.ambience ?? saved.sfx, DEFAULTS.ambience),
+      };
     }
   } catch {
     // Unreadable settings: use the defaults.
@@ -31,6 +49,7 @@ export function saveAudioSettings(settings: AudioSettings, storage: KeyValueStor
 const MUSIC_VOLUME = 0.22;
 const SFX_VOLUME = 0.5;
 const AMBIENT_VOLUME = 0.35;
+const BUS_VOLUME: Record<AudioChannel, number> = { music: MUSIC_VOLUME, sfx: SFX_VOLUME, ambience: AMBIENT_VOLUME };
 /** Seconds of noise in the looping wind and grass beds. */
 const BED_SECONDS = 6;
 /**
@@ -55,6 +74,7 @@ interface Scheduled {
  */
 export class AudioEngine {
   private ctx: AudioContext | null = null;
+  private masterBus: GainNode | null = null;
   private musicBus: GainNode | null = null;
   private sfxBus: GainNode | null = null;
   private noise: AudioBuffer | null = null;
@@ -94,17 +114,18 @@ export class AudioEngine {
       }
       const ctx = this.ctx;
       const master = ctx.createGain();
-      master.gain.value = 1;
+      this.masterBus = master;
+      master.gain.value = this.settings.on ? 1 : 0;
       master.connect(ctx.destination);
-      this.musicBus = ctx.createGain();
-      this.musicBus.gain.value = this.settings.music ? MUSIC_VOLUME : 0;
-      this.musicBus.connect(master);
-      this.sfxBus = ctx.createGain();
-      this.sfxBus.gain.value = SFX_VOLUME;
-      this.sfxBus.connect(master);
-      this.ambientBus = ctx.createGain();
-      this.ambientBus.gain.value = AMBIENT_VOLUME;
-      this.ambientBus.connect(master);
+      const bus = (channel: AudioChannel) => {
+        const gain = ctx.createGain();
+        gain.gain.value = this.busLevel(channel);
+        gain.connect(master);
+        return gain;
+      };
+      this.musicBus = bus('music');
+      this.sfxBus = bus('sfx');
+      this.ambientBus = bus('ambience');
       const length = Math.floor(ctx.sampleRate * 0.5);
       this.noise = ctx.createBuffer(1, length, ctx.sampleRate);
       const data = this.noise.getChannelData(0);
@@ -113,15 +134,31 @@ export class AudioEngine {
     if (this.ctx.state === 'suspended') void this.ctx.resume();
   }
 
+  /** Whether this kind of sound can be heard at all; nothing is made for one that cannot. */
+  private audible(channel: AudioChannel): boolean {
+    return this.settings.on && this.settings[channel] > 0;
+  }
+
+  /** The gain of a bus. Squared, because loudness is heard on a curve: half a slider then sounds about half. */
+  private busLevel(channel: AudioChannel): number {
+    return BUS_VOLUME[channel] * this.settings[channel] ** 2;
+  }
+
   setSettings(settings: AudioSettings): void {
-    const musicWasOn = this.settings.music;
+    const musicWasHeard = this.audible('music');
     this.settings = { ...settings };
-    if (!this.ctx || !this.musicBus) return;
+    if (!this.ctx) return;
     const now = this.ctx.currentTime;
-    this.musicBus.gain.cancelScheduledValues(now);
-    this.musicBus.gain.setTargetAtTime(settings.music ? MUSIC_VOLUME : 0, now, 0.15);
-    if (settings.music !== musicWasOn) this.queue = [];
-    this.applyAmbience();
+    const ease = (bus: GainNode | null, level: number) => {
+      bus!.gain.cancelScheduledValues(now);
+      bus!.gain.setTargetAtTime(level, now, 0.08);
+    };
+    ease(this.masterBus, settings.on ? 1 : 0);
+    ease(this.musicBus, this.busLevel('music'));
+    ease(this.sfxBus, this.busLevel('sfx'));
+    ease(this.ambientBus, this.busLevel('ambience'));
+    // Music coming back starts a fresh tune rather than the middle of an old one.
+    if (this.audible('music') !== musicWasHeard) this.queue = [];
   }
 
   setSeason(season: Season): void {
@@ -144,16 +181,15 @@ export class AudioEngine {
   private applyAmbience(): void {
     if (!this.ctx || !this.windGain || !this.grassGain || !this.season) return;
     const levels = ambienceLevels(this.season, this.dayFraction);
-    const on = this.settings.sfx;
     const now = this.ctx.currentTime;
-    const wind = on ? levels.wind * 0.5 : 0;
-    const grass = on ? levels.grass * 0.16 : 0;
+    const wind = levels.wind * 0.5;
+    const grass = levels.grass * 0.16;
     if (Math.abs(wind - this.lastTargets.wind) > 0.002) this.windGain.gain.setTargetAtTime(wind, now, 2);
     if (Math.abs(grass - this.lastTargets.grass) > 0.001) this.grassGain.gain.setTargetAtTime(grass, now, 2);
     this.lastTargets = { wind, grass };
   }
 
-  /** Starts the looping beds the first time they are wanted (effects on, season known). */
+  /** Starts the looping beds the first time they are wanted (nature audible, season known). */
   private startBeds(): void {
     const ctx = this.ctx!;
     const bedLength = Math.floor(ctx.sampleRate * BED_SECONDS);
@@ -204,7 +240,7 @@ export class AudioEngine {
   /** Beds, plus a scattering of bird chirps. Called from `pump`. */
   private pumpAmbience(): void {
     const ctx = this.ctx;
-    if (!ctx || ctx.state !== 'running' || !this.settings.sfx || !this.season) return;
+    if (!ctx || ctx.state !== 'running' || !this.audible('ambience') || !this.season) return;
     if (!this.bedsStarted) this.startBeds();
     this.applyAmbience();
     const { birds } = ambienceLevels(this.season, this.dayFraction);
@@ -244,7 +280,7 @@ export class AudioEngine {
   pump(): void {
     this.pumpAmbience();
     const ctx = this.ctx;
-    if (!ctx || !this.settings.music || !this.season) return;
+    if (!ctx || !this.audible('music') || !this.season) return;
     const horizon = ctx.currentTime + LOOKAHEAD;
     // After a stall (a hidden tab), drop what was missed and start a fresh tune.
     if (this.queue.length > 0 && this.queue[0].at < ctx.currentTime - STALL) this.queue = [];
@@ -292,7 +328,7 @@ export class AudioEngine {
   /** Plays a sound for a moment in the village; `tier` is the village tier reached, for the tier-up sting. */
   play(event: SoundEvent, tier = 1, festivalId?: string): void {
     const ctx = this.ctx;
-    if (!ctx || !this.settings.sfx) return;
+    if (!ctx || !this.audible('sfx')) return;
     const t = ctx.currentTime + 0.01;
     const bus = this.sfxBus!;
     const tone = (midi: number, at: number, dur: number, gain = 0.5) => this.pluck(midiToHz(midi), at, dur, gain, bus);
