@@ -4,6 +4,8 @@ import { effectiveBuildingCost } from './cultures';
 import { addOutcrops, generateNodes, isSapling } from './nodes';
 import { legacyForest, migrateLegacyMap, migrateUnlocksToNodes } from './legacy';
 import { emptyExplored, revealVillage } from './fog';
+import { placeHall } from './hall';
+import { homeDoor } from './orders';
 import { dropUnknown as dropUnknownGoals, fillGoals, newAmbitions, newGoals } from './goals';
 import { newEvents } from './events';
 import { newProgression } from './progression';
@@ -11,7 +13,7 @@ import { placeEntranceSign } from './sign';
 import { activeFamilies, addLog, emptyFono, marryFoundingCouple, villageLocation, type GameState } from './state';
 
 const FORMAT = 'falu-save';
-const VERSION = 9;
+const VERSION = 10;
 /** What a version 4 save is given: everything that was ever locked except the quarry and the gatherer's hut, which are earned. */
 const V4_UNLOCKED = ['woodcutterHut', 'street', 'storehouse'];
 /** What a full tree held before version 8. */
@@ -144,6 +146,14 @@ export function deserialize(json: string): GameState {
   state.events ??= newEvents();
   // Before version 9 the name sign was scenery drawn by the view: now it is a building the player owns.
   if (data.version < 9) placeEntranceSign(state);
+  // Before version 10 loads were carried to each family's own door: the village gets its barn, where there is room for one.
+  if (data.version < 10) placeHall(state);
+  // Everyone starts the day at home, wherever their loads go.
+  for (const v of state.villagers) if (v.task?.type === 'gather') {
+    const [x, y] = homeDoor(state, v);
+    v.task.from = { x, y };
+    v.task.door = undefined;
+  }
   dropUnknownGoals(state);
   return state;
 }

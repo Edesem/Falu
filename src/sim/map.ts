@@ -74,6 +74,7 @@ export type BuildingKind =
   | 'woodcutterHut'
   | 'reedBed'
   | 'clayPit'
+  | 'villageHall'
   | 'storehouse'
   | 'green'
   | 'quarry'
@@ -108,10 +109,14 @@ export interface BuildingSpec {
   radius?: number;
   /** A village decoration: placed freely, never levels the ground, and the Remove tool takes it back once built. */
   decoration?: boolean;
+  /** The village starts with its one: never built, moved or taken down by the player. */
+  founding?: boolean;
   /** The player may pick it up and set it down elsewhere, for free. */
   movable?: boolean;
 }
 export const BUILDING_SPECS = balance.buildings as unknown as Record<BuildingKind, BuildingSpec>;
+/** The kinds the player can build. */
+export const BUILDABLE_KINDS = BUILDING_KINDS.filter((k) => !BUILDING_SPECS[k].founding);
 
 export interface HouseOptions {
   size: 'small' | 'large';

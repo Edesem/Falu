@@ -57,13 +57,53 @@ export function yardPoint(b: Pick<Building, 'x' | 'y' | 'rot'>): [number, number
   return [b.x + lx * c - ly * s, b.y + lx * s + ly * c];
 }
 
-/**
- * Where a gatherer's loads go and their trips set out from: the door of the house their family lives in (the
- * scattered yard spot if the family has no house). The view walks this route and `tripTimes` measures it.
- */
-export function dropOffPoint(s: GameState, v: Villager): [number, number] {
+/** The door of the house their family lives in (the scattered yard spot if the family has no house): where their day starts and ends. */
+export function homeDoor(s: GameState, v: Villager): [number, number] {
   const house = familyHouse(s, v);
   return house ? yardPoint(house) : yardOf(s, v);
+}
+
+/** How far in front of a barn or storehouse loads are set down. */
+const DOOR_GAP = 0.25;
+
+/** Just outside the street side (the front, local -y) of a building: where loads are brought. */
+export function doorPoint(b: Pick<Building, 'x' | 'y' | 'rot' | 'h'>): [number, number] {
+  const out = b.h / 2 + DOOR_GAP;
+  return [b.x + Math.sin(b.rot) * out, b.y - Math.cos(b.rot) * out];
+}
+
+/** The finished buildings that take in what villagers gather. */
+const takesLoads = (b: Building) => b.done && (b.kind === 'villageHall' || b.kind === 'storehouse');
+
+/**
+ * Where a villager's loads go: the village barn or a storehouse, whichever is the shorter walk from the work at `from`.
+ * Without `from`, the barn. An old village with no barn or storehouse uses the family's own door.
+ */
+export function dropOffPoint(s: GameState, v: Villager, from?: [number, number]): [number, number] {
+  const doors = s.buildings.filter(takesLoads).sort((a, b) => Number(b.kind === 'villageHall') - Number(a.kind === 'villageHall')).map(doorPoint);
+  // Without a barn a lone storehouse is one more choice beside the family's own door.
+  if (!s.buildings.some((b) => b.kind === 'villageHall' && b.done)) doors.unshift(homeDoor(s, v));
+  if (!from || doors.length === 1) return doors[0];
+  let best = doors[0];
+  let bestD = Infinity;
+  for (const door of doors) {
+    if (Math.hypot(door[0] - from[0], door[1] - from[1]) >= bestD) continue; // the walk is never shorter than the straight line
+    const d = pathLength(routeBetween(s, door, from));
+    if (d < bestD) [best, bestD] = [door, d];
+  }
+  return best;
+}
+
+/** The door a gatherer's present trip is measured from. */
+const tripDoor = (s: GameState, v: Villager, t: Gather): [number, number] => t.door ?? dropOffPoint(s, v, [t.x, t.y]);
+
+/** Turns a gatherer back with their load, from where they stand, to whichever door is nearest now. */
+function turnBack(s: GameState, v: Villager, t: Gather): void {
+  const [x, y] = gatherSpot(s, v, t);
+  t.leg = 'back';
+  t.legT = 0;
+  t.from = { x, y };
+  t.door = dropOffPoint(s, v, [t.x, t.y]);
 }
 
 /** A stable pseudo-random number in [0, 1) from a villager id and a salt, so the scatter needs no saved state. */
@@ -150,7 +190,7 @@ export function gatherRate(s: GameState, v: Villager, kind: NodeKind): number {
 
 /** Real seconds a round trip to a node takes at normal speed: walking there and back, and gathering `load`. */
 export function tripSeconds(s: GameState, v: Villager, kind: NodeKind, x: number, y: number, load: number) {
-  const [hx, hy] = dropOffPoint(s, v);
+  const [hx, hy] = dropOffPoint(s, v, [x, y]);
   const walk = (2 * pathLength(routeBetween(s, [hx, hy], [x, y]))) / walkUnitsPerSecond(s);
   const work = load / gatherRate(s, v, kind);
   return { walk, work, total: walk + work };
@@ -198,6 +238,9 @@ export function orderVillager(s: GameState, villagerId: number, target: OrderTar
   if (lead) {
     if (v.task.type === 'gather') v.task.from = { x: lead.x, y: lead.y };
     else v.task.lead = lead;
+  } else if (v.task.type === 'gather') {
+    const [x, y] = homeDoor(s, v);
+    v.task.from = { x, y };
   }
   v.lead = undefined;
   v.stay = undefined;
@@ -441,7 +484,7 @@ export function standingSpot(node: { kind: keyof typeof balance.placement.nodeRa
 
 /** Where a gatherer is now, from how far along the round trip they are: the door, the spot beside the node, or between. */
 export function gatherSpot(s: GameState, v: Villager, t: Gather): [number, number] {
-  const door = dropOffPoint(s, v);
+  const door = tripDoor(s, v, t);
   const at = standingSpot({ kind: t.kind, x: t.x, y: t.y }, door, v.id);
   if (t.leg === 'work') return at;
   const from: [number, number] | undefined = t.from && [t.from.x, t.from.y];
@@ -487,22 +530,20 @@ function retarget(s: GameState, v: Villager, t: Gather): boolean {
   const why = t.kind === 'bush' && !bearsBerries(s.day) ? 'finds the berry season is over' : `has no more ${what} nearby`;
   if (v.carrying) {
     t.ending = why;
-    t.leg = 'back';
-    t.legT = 0;
-    t.from = { x: here[0], y: here[1] };
+    turnBack(s, v, t);
   } else finish(s, v, why);
   return false;
 }
 
 /**
  * Plays `time` real seconds (normal speed) of a gather order: walk out to the node, take a unit off it every `secondsPerUnit` into
- * the villager's hands until they hold a full load, walk it home and put it in the stores, and go back out.
+ * the villager's hands until they hold a full load, walk it to the barn (or a nearer storehouse) and put it in the stores, and go back out.
  */
 function stepGather(s: GameState, v: Villager, t: Gather, time: number): void {
   const res = NODE_YIELD[t.kind];
   const cap = O.gather[t.kind].carry;
   for (let guard = 0; time > 1e-9 && guard < 200 && v.task === t; guard++) {
-    const door = dropOffPoint(s, v);
+    const door = (t.door ??= dropOffPoint(s, v, [t.x, t.y]));
     const at = standingSpot({ kind: t.kind, x: t.x, y: t.y }, door, v.id);
     const from: [number, number] | undefined = t.from && [t.from.x, t.from.y];
     if (t.leg !== 'back') {
@@ -530,8 +571,7 @@ function stepGather(s: GameState, v: Villager, t: Gather, time: number): void {
       const have = v.carrying?.amount ?? 0;
       const want = Math.min(cap - have, rate * time);
       if (want <= 1e-9) {
-        t.leg = 'back';
-        t.legT = 0;
+        turnBack(s, v, t);
         continue;
       }
       const got = takeFromNode(s, t.nodeId, want);
@@ -543,10 +583,7 @@ function stepGather(s: GameState, v: Villager, t: Gather, time: number): void {
         if (node && gatherable(s, node)) node.amount = 0;
         continue;
       }
-      if ((v.carrying?.amount ?? 0) >= cap - 1e-9) {
-        t.leg = 'back';
-        t.legT = 0;
-      }
+      if ((v.carrying?.amount ?? 0) >= cap - 1e-9) turnBack(s, v, t);
     } else {
       const dur = walkSeconds(s, from ?? at, door);
       const left = (1 - t.legT) * dur;
@@ -578,7 +615,9 @@ function endWorkDay(s: GameState): void {
       t.dusk = { x: at[0], y: at[1] };
       t.leg = 'out';
       t.legT = 0;
-      t.from = undefined;
+      // They sleep at home and set out from there in the morning.
+      const [hx, hy] = homeDoor(s, v);
+      t.from = { x: hx, y: hy };
       deposit(s, v);
       if (t.ending && !v.carrying) finish(s, v, t.ending);
     } else if (v.carrying) deposit(s, v); // sent off to build or walk with a load in their hands: it still goes home tonight

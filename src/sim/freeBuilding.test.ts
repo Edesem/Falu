@@ -348,10 +348,10 @@ describe('house plot placement is pinned to the plot front', () => {
     expect(placementProblem(s, 'house', back)).toMatch(/front of a house plot/);
   });
 
-  it('refuses a plot-kind building when its plot is already built, with a matching reason', () => {
+  it('refuses a second house when its plot is already built, with a matching reason', () => {
     const { s, plot } = plotWorld();
     addBuilding(s, 'house', plotHousePose(plot, 'house'), { done: true });
-    expect(placementProblem(s, 'storehouse', plotHousePose(plot, 'storehouse'))).toMatch(/already built/);
+    expect(placementProblem(s, 'house', plotHousePose(plot, 'house'))).toMatch(/already built/);
   });
 });
 

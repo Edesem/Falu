@@ -1,10 +1,10 @@
-import { BUILDING_KINDS } from '../sim/map';
+import { BUILDABLE_KINDS } from '../sim/map';
 import { BUILD_CATEGORIES, allBuildEntries } from './buildCategories';
 
 describe('build categories', () => {
-  it('lists every building kind in exactly one category', () => {
+  it('lists every kind the player can build in exactly one category', () => {
     const kinds = allBuildEntries().flatMap((e) => (e.type === 'building' ? [e.kind] : []));
-    expect([...kinds].sort()).toEqual([...BUILDING_KINDS].sort());
+    expect([...kinds].sort()).toEqual([...BUILDABLE_KINDS].sort());
   });
 
   it('lists every tool once and gives each category a name and at least one entry', () => {
