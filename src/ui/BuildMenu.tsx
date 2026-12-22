@@ -22,7 +22,7 @@ const TOOL_INFO = {
 
 export const KIND_ICONS: Record<string, string> = {
   house: '🏠', field: '🌾', woodcutterHut: '🪓', reedBed: '🌿', clayPit: '🧱',
-  storehouse: '📦', green: '🌳', quarry: '⛏', gatherersHut: '🧺', spinningHouse: '🧵', sheepfold: '🐑', embroideryWorkshop: '🪡', cowshed: '🐄', dairy: '🧀', well: '🪣', waysideCross: '✝', bench: '🪑', flowerBed: '🌷', fence: '🚧', noticeBoard: '📋', maypole: '🎀', villageSign: '🪧', mill: '🌬', bakery: '🥖',
+  villageHall: '🏛', storehouse: '📦', green: '🌳', quarry: '⛏', gatherersHut: '🧺', spinningHouse: '🧵', sheepfold: '🐑', embroideryWorkshop: '🪡', cowshed: '🐄', dairy: '🧀', well: '🪣', waysideCross: '✝', bench: '🪑', flowerBed: '🌷', fence: '🚧', noticeBoard: '📋', maypole: '🎀', villageSign: '🪧', mill: '🌬', bakery: '🥖',
 };
 
 /** The building's picture, drawn after the render; the icon shows until it is ready. */
