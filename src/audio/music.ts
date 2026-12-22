@@ -58,6 +58,8 @@ export interface Tune {
   tempo: number;
   beatsPerBar: number;
   bars: number;
+  /** Bars in one time through the song; it is sung several times over. */
+  verseBars: number;
   melody: MelodyNote[];
   /** The chord sounding at each moment. */
   harmony: { midis: number[]; beat: number; beats: number }[];
@@ -121,8 +123,10 @@ const BASS_FLOOR = 33;
 /** Which chord notes the cimbalom strikes, half a beat apart, counting up from its lowest. */
 const CIMBALOM_AIR = [0, 2, 3, 4, 5, 4, 3, 2];
 const CIMBALOM_DANCE = [3, 5, 4, 5];
-/** Each tune is played this many times over: plainly, then ornamented. */
-const ROUNDS = 2;
+/** The order a verse sings its four lines in: all four, then the last two again. */
+const VERSE = [0, 1, 2, 3, 2, 3];
+/** How many times over a song may be sung, plainly at first and then ornamented; most often three. */
+const TIMES_SUNG = [2, 3, 3, 4];
 /** Beats the band holds the closing chord. */
 const CLOSE_BEATS = 2;
 
@@ -173,7 +177,9 @@ export function composeTune(season: Season, seed: number, festival?: string): Tu
   const own = festivalMusicFor(festival);
   const { tempo, backing, tunes } = own ?? SEASON_MUSIC[season];
   const rng = createRng(seed);
-  const { lines } = tunes[seed % tunes.length];
+  const song = tunes[seed % tunes.length].lines;
+  const lines = VERSE.map((i) => song[i]);
+  const rounds = TIMES_SUNG[Math.floor(rng() * TIMES_SUNG.length)];
   const lineBeats = 2 * BEATS_PER_BAR;
   const roundBeats = lines.length * lineBeats;
   const later = <T extends { beat: number }>(items: T[], beats: number): T[] => items.map((x) => ({ ...x, beat: x.beat + beats }));
@@ -182,13 +188,13 @@ export function composeTune(season: Season, seed: number, festival?: string): Tu
   const named = lines.flatMap((l, i) => later(readChords(l.chords, BEATS_PER_BAR), i * lineBeats));
   const melody: MelodyNote[] = [];
   const chords: NamedChord[] = [];
-  for (let round = 0; round < ROUNDS; round++) {
+  for (let round = 0; round < rounds; round++) {
     melody.push(...later(round === 0 ? plain : ornament(plain, rng), round * roundBeats));
     chords.push(...later(named, round * roundBeats));
   }
 
   // The band stops its rhythm for the last note and holds the chord together.
-  const end = ROUNDS * roundBeats;
+  const end = rounds * roundBeats;
   const close = end - CLOSE_BEATS;
   const parts = chords.map((c) => backingFor(c, backing));
   const strokes = parts.flatMap((p) => p.strokes).filter((s) => s.beat < close);
@@ -210,6 +216,7 @@ export function composeTune(season: Season, seed: number, festival?: string): Tu
     tempo,
     beatsPerBar: BEATS_PER_BAR,
     bars: end / BEATS_PER_BAR,
+    verseBars: roundBeats / BEATS_PER_BAR,
     melody: withBowing(melody),
     harmony: chords.map((c) => ({ midis: pitchesOf(c), beat: c.beat, beats: c.beats })),
     chords: [...strokes, ...last.strokes],

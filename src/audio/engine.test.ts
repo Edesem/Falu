@@ -187,6 +187,29 @@ describe('the band', () => {
     expect(ctx().buffersMade).toBeGreaterThan(made);
   });
 
+  it('moves on at the end of the verse when the season or festival changes, and otherwise plays the song out', () => {
+    /** The first silence of more than two seconds between notes, within a verse and a half of a winter song. */
+    const firstRest = (change: (e: AudioEngine) => void) => {
+      const { engine, ctx } = setup(settingsOf({ sfx: 0, ambience: 0 }));
+      engine.unlock();
+      engine.setSeason('winter');
+      engine.pump();
+      change(engine);
+      for (let t = 1; t <= 70; t++) {
+        ctx().currentTime = t;
+        engine.pump();
+      }
+      const times = ctx().started.map((n) => n.at).sort((x, y) => x - y);
+      return times.find((t, i) => i > 0 && t - times[i - 1] > 2);
+    };
+    const verse = (12 * 4 * 60) / 63;
+    expect(firstRest(() => {})).toBeUndefined();
+    for (const change of [(e: AudioEngine) => e.setSeason('spring'), (e: AudioEngine) => e.setFestival('stMartin')]) {
+      expect(firstRest(change)).toBeGreaterThan(verse);
+      expect(firstRest(change)).toBeLessThan(verse + 5);
+    }
+  });
+
   it('stops the old phrase when music is switched off, so it cannot overlap the next tune', () => {
     const { engine, ctx } = setup(settingsOf({ sfx: 0, ambience: 0 }));
     engine.unlock();

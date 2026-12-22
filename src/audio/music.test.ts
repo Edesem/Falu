@@ -27,7 +27,7 @@ describe('folk tunes', () => {
   });
 
   it.each(EVERY_TUNE)('$label: four sung lines that fill their bars exactly', ({ tune }) => {
-    expect(tune.bars % 8).toBe(0);
+    expect(tune.bars % tune.verseBars).toBe(0);
     let beat = 0;
     for (const n of tune.melody) {
       expect(n.beat).toBeCloseTo(beat);
@@ -73,11 +73,27 @@ describe('folk tunes', () => {
     for (const c of ['D', 'A', 'Am', 'C']) expect(names).toContain(c);
   });
 
+  it.each(EVERY_TUNE)('$label: sings four lines, then the last two again', ({ tune }) => {
+    expect(tune.verseBars).toBe(12);
+    const line = (i: number) => tune.melody.filter((n) => n.beat >= i * 8 && n.beat < (i + 1) * 8).map((n) => [n.midi, n.beat - i * 8, n.beats]);
+    expect(line(4)).toEqual(line(2));
+    expect(line(5)).toEqual(line(3));
+    expect(new Set([0, 1, 2, 3].map((i) => JSON.stringify(line(i)))).size).toBe(4);
+  });
+
+  it('plays a song two to four times over, most often three, before the next', () => {
+    const times = Array.from({ length: 200 }, (_, seed) => composeTune('spring', seed)).map((t) => t.bars / t.verseBars);
+    expect(new Set(times)).toEqual(new Set([2, 3, 4]));
+    const share = (n: number) => times.filter((t) => t === n).length;
+    expect(share(3)).toBeGreaterThan(share(2));
+    expect(share(3)).toBeGreaterThan(share(4));
+  });
+
   it('plays the tune plainly first, then with ornaments', () => {
     const tune = composeTune('spring', 0);
-    const round = tune.bars * tune.beatsPerBar / 2;
+    const round = tune.verseBars * tune.beatsPerBar;
     const first = tune.melody.filter((n) => n.beat < round);
-    const second = tune.melody.filter((n) => n.beat >= round);
+    const second = tune.melody.filter((n) => n.beat >= round && n.beat < 2 * round);
     expect(first.some((n) => n.grace !== undefined)).toBe(false);
     expect(second.some((n) => n.grace !== undefined) || second.length > first.length).toBe(true);
   });

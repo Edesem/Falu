@@ -741,7 +741,8 @@ These are 19th–20th century descriptions and vary by village. Treat this as a 
 The music is **loosely based on the Hungarian village music of Transylvania**: a small string band, not a fantasy-game synth. The tunes are our own, not transcriptions of real folk songs, and are written out in `src/audio/folkTunes.ts` (three per season, two each for St Martin's and Midsummer). They use four lines of two bars, falling phrases, answers a fifth lower, long-short-short-long rhythms and plain chords (mostly D, A, A minor and C).
 
 - **Spring:** a fresh walking csárdás. **Summer:** a quick csárdás. **Autumn:** a slow, dotted, wistful csárdás. **Winter:** slow songs over held chords.
-- **Band:** a lead fiddle, a *kontra* viola on the chords, a bowed bass and a cimbalom. Each tune is played plainly, then again with ornaments.
+- **Band:** a lead fiddle, a *kontra* viola on the chords, a bowed bass and a cimbalom.
+- **Form:** a verse sings its four lines and then the last two again (1-2-3-4-3-4). The song is sung two to four times over, most often three, plainly first and then with ornaments, before the band moves to the season's next tune. When the season or festival changes, the band finishes the verse and moves on.
 - **Sound:** still made in code, with no recordings (`src/audio/instruments.ts`): bowed strings heard through a wooden body, with bow hiss, slides and small imperfections, in a small room.
 
 ## Open questions and next steps

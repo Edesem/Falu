@@ -46,7 +46,7 @@ export const SEASON_MUSIC: Record<Season, TuneSet> = {
         ['D5:1 D5 E5 F#5:1 E5 D5 | A4 B4 C5 B4 A4:2', 'D D | Am D'],
         ['D5:1 D5 E5 F#5:1 E5 D5 | E5 F#5 E5 C5 D5:2', 'D D | C D'],
         ['A5:1 A5 G5 F#5:1 E5:1 | G5 F#5 E5 D5 E5:2', 'D D | C A'],
-        ['D5:1 D5 E5 F#5:1 E5 D5 | E5 F#5 E5 C5 D5:2', 'D D | C D'],
+        ['F#5:1 F#5 G5 F#5:1 D5:1 | E5 F#5 E5 C5 D5:2', 'D D | C D'],
       ),
       tune(
         ['E5 E5 F#5 E5 C#5:1 A4:1 | B4 C#5 D5 B4 E5:2', 'A A | G A'],

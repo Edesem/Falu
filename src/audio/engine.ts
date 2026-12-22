@@ -137,6 +137,8 @@ export class AudioEngine {
   private tuneSeed = 1;
   /** When the queued tune (and the rest after it) ends. */
   private tuneEnd = 0;
+  /** When each verse of the queued tune ends. */
+  private verseEnds: number[] = [];
 
   constructor(
     private createContext: () => AudioContext = () => new AudioContext(),
@@ -227,13 +229,19 @@ export class AudioEngine {
   }
 
   setSeason(season: Season): void {
-    this.season = season;
+    if (season !== this.season) {
+      this.season = season;
+      this.finishVerse();
+    }
     this.applyAmbience();
   }
 
-  /** Plays a festival's own dance from the next tune on (`undefined` on an ordinary day). */
+  /** Plays a festival's own dance once the verse in hand is done (`undefined` on an ordinary day). */
   setFestival(festival: string | undefined): void {
-    this.festival = festivalMusicFor(festival) ? festival : undefined;
+    const next = festivalMusicFor(festival) ? festival : undefined;
+    if (next === this.festival) return;
+    this.festival = next;
+    this.finishVerse();
   }
 
   /** The time of day (0..1), which shapes the birdsong. */
@@ -369,6 +377,19 @@ export class AudioEngine {
     this.sounding.clear();
   }
 
+  /** Leaves out the verses still to come, so the next tune (of a new season, say) follows this one. */
+  private finishVerse(): void {
+    if (!this.ctx || this.queue.length === 0) return;
+    // Anything within the look-ahead may already be playing.
+    const end = this.verseEnds.find((t) => t >= this.ctx!.currentTime + LOOKAHEAD);
+    if (end === undefined) return;
+    const rest = this.tuneEnd - this.verseEnds[this.verseEnds.length - 1];
+    this.verseEnds = [end];
+    this.tuneEnd = end + rest;
+    this.queue = this.queue.filter((n) => n.at < end);
+    if (this.queue.length === 0) this.queueTune(this.tuneEnd);
+  }
+
   private queueTune(start: number): void {
     const seed = this.tuneSeed++;
     const tune = composeTune(this.season!, seed, this.festival);
@@ -409,6 +430,7 @@ export class AudioEngine {
 
     events.sort((a, b) => a.at - b.at);
     this.queue.push(...events);
+    this.verseEnds = Array.from({ length: tune.bars / tune.verseBars }, (_, i) => at((i + 1) * tune.verseBars * tune.beatsPerBar));
     this.tuneEnd = at((tune.bars + REST_BARS) * tune.beatsPerBar);
   }
 
