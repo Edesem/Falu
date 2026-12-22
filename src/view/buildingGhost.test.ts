@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { createInitialState } from '../sim/state';
 import { isShared } from './materials';
 import { OVERLAY_LAYER } from './aoLayer';
-import { buildingModelUnmerged } from './buildings';
+import { buildingModelUnmerged, fonoGlass } from './buildings';
 import { buildGhost, disposeGhost, ghostKey, ghostPose, GHOST_OPACITY } from './buildingGhost';
 
 function meshes(root: THREE.Object3D): THREE.Mesh[] {
@@ -50,8 +50,40 @@ describe('buildGhost', () => {
   });
 });
 
+describe('ghost materials', () => {
+  const s = createInitialState(1, 'Test');
+  const materialsOf = (g: THREE.Object3D) => meshes(g).flatMap((m) => m.material);
+
+  it('are made once and reused by the next ghost, so its shaders are not built again', () => {
+    const first = buildGhost(s, 'house');
+    const before = materialsOf(first);
+    disposeGhost(first);
+    expect(materialsOf(buildGhost(s, 'house'))).toEqual(before);
+    materialsOf(buildGhost(s, 'house')).forEach((m, i) => expect(m).toBe(before[i]));
+  });
+
+  it('are drawn in one pass: three flips and re-checks a two-pass material on every frame', () => {
+    for (const m of materialsOf(buildGhost(s, 'house'))) expect(m.forceSinglePass).toBe(true);
+  });
+
+  it('follow the window glow of the moment, though they are kept', () => {
+    const glow = fonoGlass.emissiveIntensity;
+    try {
+      const glowing = () => materialsOf(buildGhost(s, 'spinningHouse')).filter((m) => (m as THREE.MeshStandardMaterial).emissive?.equals(fonoGlass.emissive)) as THREE.MeshStandardMaterial[];
+      fonoGlass.emissiveIntensity = 0;
+      glowing();
+      fonoGlass.emissiveIntensity = 2;
+      const lit = glowing();
+      expect(lit.length).toBeGreaterThan(0);
+      for (const m of lit) expect(m.emissiveIntensity).toBe(2);
+    } finally {
+      fonoGlass.emissiveIntensity = glow;
+    }
+  });
+});
+
 describe('disposeGhost', () => {
-  it('leaves the shared cached geometry alone and frees its own material copies', () => {
+  it('leaves the shared cached geometry and the kept materials alone', () => {
     const s = createInitialState(1, 'Test');
     const g = buildGhost(s, 'house');
     const all = meshes(g);
@@ -59,7 +91,7 @@ describe('disposeGhost', () => {
     const matSpies = all.flatMap((m) => (Array.isArray(m.material) ? m.material : [m.material]).map((x) => vi.spyOn(x, 'dispose')));
     disposeGhost(g);
     all.forEach((m, i) => expect(geoSpies[i]).toHaveBeenCalledTimes(isShared(m.geometry) ? 0 : 1));
-    matSpies.forEach((sp) => expect(sp).toHaveBeenCalled());
+    matSpies.forEach((sp) => expect(sp).not.toHaveBeenCalled());
   });
 });
 

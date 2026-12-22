@@ -8,7 +8,7 @@ import { terrainHeight } from '../sim/terrain';
 import { markOverlay } from './aoLayer';
 import type { SignLook } from './villageSign';
 import { buildingModelUnmerged } from './buildings';
-import { isShared } from './materials';
+import { isShared, markShared } from './materials';
 
 /** How solid the see-through building looks while placing: enough to read its shape, not enough to hide the ground. */
 export const GHOST_OPACITY = 0.5;
@@ -17,6 +17,32 @@ export const GHOST_OPACITY = 0.5;
 export function ghostKey(kind: BuildingKind, house: HouseOptions | undefined, season: Season, sign?: SignLook): string {
   const written = kind === 'villageSign' && sign ? `|${sign.tier}|${sign.name}` : '';
   return `${season}|${kind === 'house' ? `house|${JSON.stringify({ ...DEFAULT_HOUSE, ...house })}` : kind}${written}`;
+}
+
+const ghostly = new WeakMap<THREE.Material, THREE.Material>();
+
+/**
+ * The see-through twin of a material, so the ones the real buildings share stay solid. Kept as long as its original:
+ * a disposed material takes its shader with it, and building that again freezes the page.
+ */
+function ghostMaterial(m: THREE.Material): THREE.Material {
+  let c = ghostly.get(m);
+  if (!c) {
+    c = m.clone();
+    c.transparent = true;
+    c.opacity = Math.min(c.opacity, GHOST_OPACITY);
+    c.depthWrite = false;
+    // Without depth the order of front and back faces shows little, and two passes make three re-check the shader every frame.
+    c.forceSinglePass = true;
+    // clone() leaves the shader tweak (rim light) behind.
+    c.onBeforeCompile = m.onBeforeCompile;
+    c.customProgramCacheKey = m.customProgramCacheKey;
+    if (isShared(m)) markShared(c);
+    ghostly.set(m, c);
+  }
+  // Lit windows brighten and dim through the day.
+  if (m instanceof THREE.MeshStandardMaterial) (c as THREE.MeshStandardMaterial).emissiveIntensity = m.emissiveIntensity;
+  return c;
 }
 
 /** A finished, empty building of this kind as a see-through model, made at the origin. Free it with `disposeGhost`. */
@@ -31,29 +57,18 @@ export function buildGhost(s: GameState, kind: BuildingKind, house?: HouseOption
     if (!mesh.isMesh) return;
     mesh.castShadow = false;
     mesh.receiveShadow = false;
-    // Own copies, so the materials the real buildings share stay solid.
-    const ghostly = (m: THREE.Material) => {
-      const c = m.clone();
-      c.transparent = true;
-      c.opacity = Math.min(c.opacity, GHOST_OPACITY);
-      c.depthWrite = false;
-      // clone() leaves the shader tweak (rim light) behind.
-      c.onBeforeCompile = m.onBeforeCompile;
-      c.customProgramCacheKey = m.customProgramCacheKey;
-      return c;
-    };
-    mesh.material = Array.isArray(mesh.material) ? mesh.material.map(ghostly) : ghostly(mesh.material);
+    mesh.material = Array.isArray(mesh.material) ? mesh.material.map(ghostMaterial) : ghostMaterial(mesh.material);
   });
   return model;
 }
 
-/** Frees the material copies a ghost made, and any geometry that is its own; cached shared geometry and textures stay. */
+/** Frees any geometry or material that is the ghost's own; the cached, shared ones stay. */
 export function disposeGhost(ghost: THREE.Object3D): void {
   ghost.traverse((o) => {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
     if (!isShared(mesh.geometry)) mesh.geometry.dispose();
-    for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) m.dispose();
+    for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) if (!isShared(m)) m.dispose();
   });
 }
 

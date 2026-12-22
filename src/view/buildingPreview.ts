@@ -1,8 +1,10 @@
 import * as THREE from 'three';
-import { BUILDING_SPECS, DEFAULT_HOUSE, type Building, type BuildingKind, type HouseOptions } from '../sim/map';
+import { BUILDING_KINDS, BUILDING_SPECS, DEFAULT_HOUSE, type Building, type BuildingKind, type HouseOptions } from '../sim/map';
 import { createInitialState, type GameState } from '../sim/state';
 import { buildingModelUnmerged } from './buildings';
+import { whenIdle } from './idle';
 import type { SignLook } from './villageSign';
+import { compileInBackground } from './warmUp';
 
 /** Thumbnail size in CSS pixels; drawn at twice that so it stays sharp. */
 export const PREVIEW_W = 160;
@@ -42,23 +44,23 @@ export function cachedBuildingPreview(kind: BuildingKind, house?: HouseOptions, 
 }
 
 const pending = new Map<string, Promise<string | null>>();
-const queue: Array<() => void> = [];
+const queue: Array<() => Promise<void>> = [];
 let draining = false;
-
-function later(fn: () => void): void {
-  if (typeof requestIdleCallback === 'function') requestIdleCallback(() => fn(), { timeout: 200 });
-  else setTimeout(fn, 0);
-}
 
 /** Draw one queued look per idle slot, so opening a tab never stalls a frame with many draws. */
 function drain(): void {
   if (draining) return;
   draining = true;
-  later(function step() {
-    queue.shift()?.();
-    if (queue.length) later(step);
+  whenIdle(async function step() {
+    await queue.shift()?.();
+    if (queue.length) whenIdle(step);
     else draining = false;
   });
+}
+
+/** Draws the pictures ahead, so the build menu opens with them ready. A sign's picture carries the village's name and tier, so it waits for the menu. */
+export function warmUpPreviews(kinds: readonly BuildingKind[] = BUILDING_KINDS): void {
+  for (const kind of kinds) if (kind !== 'villageSign') void requestBuildingPreview(kind, kind === 'house' ? DEFAULT_HOUSE : undefined);
 }
 
 /**
@@ -73,8 +75,8 @@ export function requestBuildingPreview(kind: BuildingKind, house?: HouseOptions,
   let p = pending.get(key);
   if (!p) {
     p = new Promise<string | null>((resolve) => {
-      queue.push(() => {
-        const url = draw(kind, house, sign);
+      queue.push(async () => {
+        const url = await draw(kind, house, sign);
         cache.set(key, url);
         pending.delete(key);
         resolve(url);
@@ -86,7 +88,7 @@ export function requestBuildingPreview(kind: BuildingKind, house?: HouseOptions,
   return p;
 }
 
-function draw(kind: BuildingKind, house?: HouseOptions, sign?: SignLook): string | null {
+async function draw(kind: BuildingKind, house?: HouseOptions, sign?: SignLook): Promise<string | null> {
   const gl = getRenderer();
   if (!gl) return null;
   try {
@@ -120,6 +122,8 @@ function draw(kind: BuildingKind, house?: HouseOptions, sign?: SignLook): string
     camera.position.set(centre.x + span * 0.9, centre.y + span * 1.05, centre.z + span * 1.55);
     camera.lookAt(centre.x, centre.y - size.y * 0.1, centre.z);
 
+    // The first draws need new shaders: wait for them in the background, not inside render().
+    await compileInBackground(gl, scene, camera, scene, null);
     gl.render(scene, camera);
     const url = gl.domElement.toDataURL('image/png');
     scene.remove(model);
