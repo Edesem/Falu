@@ -1,4 +1,5 @@
 import { stepWork, walkable, WORK_DAY } from './orders';
+import { bedOf } from './orders';
 import { pointInObb } from './geom';
 import type { Building } from './map';
 import { findPath } from './pathfinding';
@@ -329,10 +330,10 @@ describe('standing places in a turned building', () => {
     expect(villagerPosition(g, v, 1)).toEqual(homeOf(g, v));
   });
 
-  it('at night a villager stands in the yard when the view asks for it', () => {
+  it('at night a villager is at their side door when the view asks for it', () => {
     const s = createFullVillage();
     const farmer = s.villagers.find((v) => v.job === 'farmer')!;
-    expect(villagerPosition(s, farmer, 1, true)).toEqual(yardOf(s, farmer));
+    expect([...villagerPosition(s, farmer, 1, true)]).toEqual([...bedOf(s, farmer)!]);
     expect(villagerPosition(s, farmer, 1)).toEqual(homeOf(s, farmer));
   });
 });
@@ -343,7 +344,7 @@ describe('a villager sent to a point', () => {
     const { applyCommand } = await import('./commands');
     const s = createFullVillage(1);
     const v = s.villagers.find((x) => x.age >= 20)!;
-    const [hx, hy] = yardOf(s, v);
+    const [hx, hy] = bedOf(s, v)!.step!;
     const d = 6; // near enough to go home from each night
     const dir = [1, -1].map((k) => [hx + k * d, hy] as const).find(([x, y]) => walkable(s, x, y));
     expect(dir).toBeDefined();
@@ -353,7 +354,7 @@ describe('a villager sent to a point', () => {
     const mid = villagerPosition(s, v, d / balance.orders.walkUnitsPerDay / 2, true);
     expect(mid[0]).toBeCloseTo((hx + sx) / 2, 6);
     expect(villagerPosition(s, v, 0.2, true)).toEqual([sx, sy]);
-    expect(villagerPosition(s, v, 0.9, true)).toEqual([hx, hy]);
+    expect([...villagerPosition(s, v, 0.9, true)]).toEqual([...bedOf(s, v)!]);
   });
 });
 

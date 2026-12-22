@@ -1,9 +1,10 @@
 import balance from './balance.json';
 import { addBuilding } from './building';
 import { SUNSET_AT } from '../view/daylight';
-import { WORK_DAY } from './orders';
+import { nightStartOf, WORK_DAY } from './orders';
+import { bedtimeOf } from './bedtime';
 import { createFullVillage } from './state';
-import { dayFractionAt, GameStore, shouldAutosave } from './store';
+import { dayFractionAt, GameStore, msAtDayFraction, shouldAutosave } from './store';
 import { FESTIVALS, setFestivalCalendar } from './festival';
 
 /** These tests are about something other than the spring festivals, which would stop the clock and cover the screen: leave Easter out. */
@@ -15,37 +16,43 @@ afterEach(() => setFestivalCalendar(FESTIVALS));
 const DAY_MS = balance.secondsPerDay * 1000;
 
 describe('GameStore clock', () => {
-  it('advances one day every 13 minutes at normal speed, night included', () => {
+  /** How long today lasts, in real milliseconds, once the working day is over and it is known when everyone gets in. */
+  const todayMs = (g: GameStore) => msAtDayFraction(1, nightStartOf(g.state), bedtimeOf(g.state));
+
+  it('advances one day in under 13 minutes at normal speed, night included', () => {
     const g = new GameStore(createFullVillage());
     g.setSpeed('normal');
-    g.elapse(DAY_MS - 1);
+    g.elapse(msAtDayFraction(WORK_DAY.leaveWork));
+    const length = todayMs(g);
+    expect(length).toBeLessThan(13 * 60 * 1000);
+    g.elapse(length - msAtDayFraction(WORK_DAY.leaveWork) - 1);
     expect(g.state.day).toBe(0);
     g.elapse(1);
     expect(g.state.day).toBe(1);
   });
 
-  it('fast-forwards the night: the dark part of the day takes seconds, not minutes', () => {
+  it('fast-forwards the night: once everyone is in, the rest of the day takes a few seconds', () => {
     const g = new GameStore(createFullVillage());
     g.setSpeed('normal');
-    g.elapse(DAY_MS - balance.nightSeconds * 1000);
-    expect(g.dayFraction).toBeCloseTo(balance.nightStartsAt);
-    g.elapse(balance.nightSeconds * 500);
-    expect(g.dayFraction).toBeCloseTo(balance.nightStartsAt + (1 - balance.nightStartsAt) / 2);
+    g.elapse(msAtDayFraction(WORK_DAY.leaveWork));
+    const bedtime = bedtimeOf(g.state);
+    g.elapse(todayMs(g) - msAtDayFraction(WORK_DAY.leaveWork) - balance.nightSeconds * 500);
+    expect(g.dayFraction).toBeCloseTo(bedtime + (1 - bedtime) / 2);
     expect(g.state.day).toBe(0);
     g.elapse(balance.nightSeconds * 500);
     expect(g.state.day).toBe(1);
   });
 
-  it('keeps the winter fonó evening at normal speed: the fast-forward waits until it is over', () => {
+  it('keeps the winter fonó evening at normal speed: the fast-forward waits until the company is in', () => {
     const s = createFullVillage();
     s.day = 3 * balance.daysPerSeason + 5;
     addBuilding(s, 'spinningHouse', { x: 30, y: 30, rot: 0 }, { done: true });
     s.fono.warm = true;
     const g = new GameStore(s);
     g.setSpeed('normal');
-    g.elapse(DAY_MS - balance.nightSeconds * 1000);
-    expect(g.dayFraction).toBeCloseTo(0.96);
-    g.elapse(balance.nightSeconds * 1000);
+    g.elapse(msAtDayFraction(WORK_DAY.leaveWork, 0.96));
+    expect(bedtimeOf(g.state)).toBeGreaterThan(0.93);
+    g.elapse(todayMs(g) - msAtDayFraction(WORK_DAY.leaveWork, 0.96));
     expect(g.state.day).toBe(3 * balance.daysPerSeason + 6);
   });
 

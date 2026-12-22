@@ -20,6 +20,7 @@ import { festivalHeldToday, festivalIdToday } from '../sim/festival';
 import { WORK_DAY } from '../sim/orders';
 import { routeBetween } from '../sim/pathfinding';
 import { carolling, festivalDancing, festivalEvening, villagerPosition } from '../sim/positions';
+import { atBed, bedOf } from '../sim/bedtime';
 import { aside } from '../sim/solid';
 import { createWalkers } from './walker';
 import { buildGhost, disposeGhost, ghostKey, ghostPose } from './buildingGhost';
@@ -1090,7 +1091,7 @@ export function VillageView() {
       pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
       raycaster.setFromCamera(pointer, camera);
       return pick(
-        () => raycaster.intersectObjects([...people.children, ...dynamic.children, ...stones.children.filter((c) => c.visible), ...bushes.children.filter((c) => c.visible), ...flock.children.filter((c) => c.visible)], true),
+        () => raycaster.intersectObjects([...people.children.filter((c) => c.visible), ...dynamic.children, ...stones.children.filter((c) => c.visible), ...bushes.children.filter((c) => c.visible), ...flock.children.filter((c) => c.visible)], true),
         () => raycaster.intersectObject(trees.group, true),
         (hit) => trees.treeNodeAt(hit),
       );
@@ -1249,9 +1250,12 @@ export function VillageView() {
         const g = villagerMeshes.get(v.id);
         if (!g) return;
         let [x, z] = villagerPosition(s, v, frac, true); // on a festival day the route ends at the green
+        const inside = atBed([x, z], frac, bedOf(s, v));
         // A new job or order moves the target at once; walk there instead of jumping.
         [x, z] = walkers.step(v.id, [x, z], frameDt, speedFactor);
         const dancing = festivalDancing(s, v, frac) && !walkers.isWalking(v.id);
+        // In through the door and out of sight, name and all. On the way there they make straight for it.
+        g.visible = !inside || walkers.isWalking(v.id);
         const jitter = festivalEvening(s, v, frac) ? 0 : ((v.id * 97) % 7) / 20 - 0.15;
         [g.position.x, g.position.z] = aside(s.buildings, [x, z], [jitter, -jitter]);
         seat(s.map, g, dancing && festivalActivity(v) === 'dance' ? Math.abs(Math.sin(t * 5 + v.id * 0.4)) * 0.02 : 0);
@@ -1289,7 +1293,7 @@ export function VillageView() {
       for (const v of s.villagers) {
         const g = villagerMeshes.get(v.id);
         let m = idleMarkers.get(v.id);
-        const idle = !!g && canWork(v) && v.job === 'idle' && !v.task && !festivalEvening(s, v, frac);
+        const idle = !!g?.visible && canWork(v) && v.job === 'idle' && !v.task && !festivalEvening(s, v, frac);
         if (idle && !m) {
           m = markOverlay(new THREE.Mesh(idleGeometry, idleMaterial));
           scene.add(m);
@@ -1317,7 +1321,7 @@ export function VillageView() {
         ringSize = b ? Math.max(b.w, b.h) * 1.15 : 1;
       }
       else if (sel?.type === 'node') target = (stoneMeshes.get(sel.id) ?? bushMeshes.get(sel.id) ?? sheepMeshes.get(sel.id))?.obj;
-      const members = sel?.type === 'villagers' ? sel.ids.map((id) => villagerMeshes.get(id)).filter((m): m is Person => !!m) : [];
+      const members = sel?.type === 'villagers' ? sel.ids.map((id) => villagerMeshes.get(id)).filter((m): m is Person => !!m?.visible) : [];
       groupRings.forEach((r, i) => (r.visible = i < members.length));
       members.forEach((m, i) => {
         const ring = ringFor(i);
@@ -1332,7 +1336,7 @@ export function VillageView() {
         haloSource = solid ? solid.obj : sheepMeshes.has(sel.id) ? null : trees.outlineSource(sel.id);
       }
       setHalo(haloSource);
-      selectRing.visible = !!target;
+      selectRing.visible = !!target?.visible;
       if (target) {
         const pulse = 1 + Math.sin(t * 4) * 0.06;
         selectRing.position.set(target.position.x, target.position.y + 0.03, target.position.z);
