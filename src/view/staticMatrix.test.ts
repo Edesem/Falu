@@ -12,7 +12,7 @@ import { buildingModel, plotFences, type BuildingLook } from './buildings';
 import { stoneModel, outcropModel } from './stones';
 import { bushModel } from './bushes';
 import { plantedModel } from './plantedTrees';
-import { buildGrass } from './grass';
+import { Meadow } from './grass';
 import { makePerson } from './people';
 
 HTMLCanvasElement.prototype.getContext = (() => null) as never;
@@ -149,7 +149,7 @@ describe('builders freeze what never moves', () => {
   });
 
   it('grass, trees, rocks, ground and surroundings', () => {
-    expectFrozen(buildGrass(s, 'summer'));
+    expectFrozen(new Meadow(s).group);
     expectFrozen(buildTrees(s).group);
     expectFrozen(buildRocks(s));
     expectFrozen(buildGroundMesh(s.map, new THREE.MeshStandardMaterial()));
