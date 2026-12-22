@@ -13,7 +13,21 @@ import { forestCells, generateHills, generateTerrain, hillHeightAt, terrainHeigh
 const SEEDS = Array.from({ length: 40 }, (_, i) => i + 1);
 const maps = SEEDS.map((s) => generateMap(s));
 
-const treesOf = (s: number) => generateNodes(generateMap(s), s).filter((n) => n.kind === 'tree');
+/** Remembers one result per seed: building a world is the slow part of these tests, and several of them only read the same ones. */
+function perSeed<T>(make: (seed: number) => T): (seed: number) => T {
+  const made = new Map<number, T>();
+  return (seed) => {
+    if (!made.has(seed)) made.set(seed, make(seed));
+    return made.get(seed)!;
+  };
+}
+const treesOf = perSeed((s) => generateNodes(generateMap(s), s).filter((n) => n.kind === 'tree'));
+/** The new game of a seed, explored and with every building unlocked. Shared between tests: read it, never change it. */
+const openWorld = perSeed((s) => {
+  const state = createInitialState(s);
+  unlockAll(state);
+  return state;
+});
 const polygonOf = (m: GameMap, kind: 'pond' | 'clay') => m.regions.find((r) => r.kind === kind)!.points;
 const centroid = (poly: [number, number][]) => poly.reduce(([a, b], [x, y]) => [a + x / poly.length, b + y / poly.length], [0, 0]);
 
@@ -29,8 +43,7 @@ describe('random worlds', () => {
 
   it('always leave some forest to cut and a spot for a woodcutter', () => {
     for (const s of SEEDS) {
-      const state = createInitialState(s);
-      unlockAll(state);
+      const state = openWorld(s);
       expect(state.nodes.filter((n) => n.kind === 'tree').length).toBeGreaterThanOrEqual(balance.map.forest.minTrees);
       expect(hasSpot(state, 'woodcutterHut')).toBe(true);
     }
@@ -56,8 +69,7 @@ describe('random worlds', () => {
   it('put the clay pit in different places, with room for a pit', () => {
     const places = new Set<string>();
     for (const s of SEEDS) {
-      const state = createInitialState(s);
-      unlockAll(state);
+      const state = openWorld(s);
       expect(hasSpot(state, 'clayPit')).toBe(true);
       places.add(centroid(polygonOf(state.map, 'clay')).map((v) => Math.round(v / 4)).join());
     }
@@ -66,8 +78,7 @@ describe('random worlds', () => {
 
   it('always leave room for a reed bed by the lake', () => {
     for (const s of SEEDS) {
-      const state = createInitialState(s);
-      unlockAll(state);
+      const state = openWorld(s);
       expect(hasSpot(state, 'reedBed')).toBe(true);
     }
   }, 60_000);
