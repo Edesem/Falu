@@ -64,7 +64,7 @@ export class NameSprites {
       if (!image || at.z < -1 || at.z > 1) continue;
       const x = ((at.x + 1) / 2) * width - e.w / 2;
       const y = ((1 - at.y) / 2) * height - e.h;
-      ctx.drawImage(image, Math.round(x * ratio), Math.round(y * ratio), Math.round(e.w * ratio), Math.round(e.h * ratio));
+      ctx.drawImage(image, Math.round(x * ratio), Math.round(y * ratio), image.width, image.height);
     }
   }
 

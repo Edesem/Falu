@@ -143,6 +143,16 @@ describe('NameOverlay (names in the pixel look)', () => {
     expect(overlay.canvas.style.display).toBe('block');
   });
 
+  it('copies a name pixel for pixel on a scaled screen, so the letters are not resampled', () => {
+    vi.stubGlobal('devicePixelRatio', 1.25);
+    const names = new NameSprites(new THREE.Scene());
+    const cam = ahead();
+    names.update([at(-5)], cam, 600);
+    new NameOverlay().draw([names], cam, 900, 600, true);
+    const [image, , , w, h] = drawImage.mock.calls[0] as [HTMLCanvasElement, number, number, number, number];
+    expect([w, h]).toEqual([image.width, image.height]);
+  });
+
   it('hands the names back to the scene when the pixel look is off', () => {
     const { scene, names, overlay, cam } = setup();
     overlay.draw([names], cam, 900, 600, true);
