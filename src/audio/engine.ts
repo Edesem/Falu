@@ -2,7 +2,8 @@ import type { Season } from '../sim/calendar';
 import type { KeyValueStorage } from '../sim/store';
 import type { SoundEvent } from './events';
 import { ambienceLevels, nextChirpDelay } from './ambience';
-import { composeCarol, composeFestivalJingle, composeSting, composeTune, festivalMusicFor, MODES, midiToHz, SEASON_MUSIC, type Tune } from './music';
+import { BASS, bowedLine, FIDDLE, KONTRA, roomEcho, struckString, type BowedVoice } from './instruments';
+import { composeCarol, composeFestivalJingle, composeSting, composeTune, festivalMusicFor, midiToHz, secondsAt, type MelodyNote } from './music';
 
 /** What the player has chosen: a master switch, and a volume from 0 (silent) to 1 (full) for each kind of sound. */
 export interface AudioSettings {
@@ -59,17 +60,54 @@ const BED_SECONDS = 6;
 const LOOKAHEAD = 1.5;
 /** Notes this late mean the tab was asleep: skip them and start afresh. */
 const STALL = 3;
+/** How long a change of volume takes to settle, in seconds. */
+const FADE_SECONDS = 0.35;
 /** Silence between one tune and the next, in bars. */
 const REST_BARS = 1;
 
+/** Samples a second for the fiddle and cimbalom. */
+const BRIGHT_RATE = 32000;
+/** The viola and bass have no high notes to lose, so half as many do. */
+const DARK_RATE = 16000;
+/** Seconds the viola's bow takes to reach each next string of a chord. */
+const STRING_LAG = 0.007;
+/** How loud each player is, and where they sit from left (-1) to right (1). */
+const BAND = {
+  fiddle: { gain: 0.75, pan: -0.2 },
+  kontra: { gain: 0.2, pan: 0.35 },
+  bass: { gain: 0.5, pan: 0.1 },
+  cimbalom: { gain: 0.4, pan: -0.45 },
+} as const;
+type Player = keyof typeof BAND;
+/** How much of the room is heard behind the band. */
+const ROOM_LEVEL = 0.45;
+/** Bars the fiddle plays as one unbroken line. */
+const PHRASE_BARS = 1;
+/** Notes due within this many seconds are worked out early, a few at a time. */
+const PREPARE_AHEAD = 8;
+/** Milliseconds each top-up may spend on that, so the game never stutters for the music. */
+const PREPARE_MS = 4;
+/** Different takes of each backing note, so repeats never sound stamped out. */
+const TAKES = 3;
+/** Backing notes kept ready; the oldest go first. */
+const MAX_NOTES_KEPT = 160;
+/** The fiddle's level among the sound effects. */
+const PHRASE_GAIN = 0.35;
+/** Seconds a cimbalom note rings. */
+const CIMBALOM_RING = 1.4;
+/** How far a player may be off the beat, in seconds. */
+const LOOSENESS = 0.012;
+
 interface Scheduled {
   at: number;
+  /** Works the sound out ahead of time; does nothing once it is ready. */
+  prepare: () => void;
   play: (at: number) => void;
 }
 
 /**
- * Makes every sound in the game with plain Web Audio oscillators and noise:
- * no recordings. Browsers only allow sound after the player has interacted
+ * Makes every sound in the game in code, with no recordings: the band's strings
+ * are worked out in `instruments.ts`, the rest is Web Audio oscillators and noise. Browsers only allow sound after the player has interacted
  * with the page, so nothing is created until `unlock()`.
  */
 export class AudioEngine {
@@ -77,6 +115,11 @@ export class AudioEngine {
   private masterBus: GainNode | null = null;
   private musicBus: GainNode | null = null;
   private sfxBus: GainNode | null = null;
+  /** Where each player in the band is plugged in. */
+  private band: Record<Player, AudioNode> | null = null;
+  private notesKept = new Map<string, AudioBuffer>();
+  /** Band notes playing or about to, so they can be cut short. */
+  private sounding = new Set<AudioBufferSourceNode>();
   private noise: AudioBuffer | null = null;
   private bedNoise: AudioBuffer | null = null;
   private ambientBus: GainNode | null = null;
@@ -94,6 +137,8 @@ export class AudioEngine {
   private tuneSeed = 1;
   /** When the queued tune (and the rest after it) ends. */
   private tuneEnd = 0;
+  /** When each verse of the queued tune ends. */
+  private verseEnds: number[] = [];
 
   constructor(
     private createContext: () => AudioContext = () => new AudioContext(),
@@ -126,12 +171,34 @@ export class AudioEngine {
       this.musicBus = bus('music');
       this.sfxBus = bus('sfx');
       this.ambientBus = bus('ambience');
+      this.seatBand(this.musicBus, master);
       const length = Math.floor(ctx.sampleRate * 0.5);
       this.noise = ctx.createBuffer(1, length, ctx.sampleRate);
       const data = this.noise.getChannelData(0);
       for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume();
+  }
+
+  /** Seats the players from left to right, in a small wooden room. */
+  private seatBand(musicBus: GainNode, master: GainNode): void {
+    const ctx = this.ctx!;
+    const seat = (player: Player) => {
+      const gain = ctx.createGain();
+      gain.gain.value = BAND[player].gain;
+      const pan = ctx.createStereoPanner();
+      pan.pan.value = BAND[player].pan;
+      gain.connect(pan).connect(musicBus);
+      return gain;
+    };
+    this.band = { fiddle: seat('fiddle'), kontra: seat('kontra'), bass: seat('bass'), cimbalom: seat('cimbalom') };
+    const echo = ctx.createBuffer(2, Math.ceil(ctx.sampleRate * 0.9), ctx.sampleRate);
+    roomEcho(ctx.sampleRate).forEach((ear, i) => echo.getChannelData(i).set(ear));
+    const room = ctx.createConvolver();
+    room.buffer = echo;
+    const wet = ctx.createGain();
+    wet.gain.value = ROOM_LEVEL;
+    musicBus.connect(room).connect(wet).connect(master);
   }
 
   /** Whether this kind of sound can be heard at all; nothing is made for one that cannot. */
@@ -158,17 +225,23 @@ export class AudioEngine {
     ease(this.sfxBus, this.busLevel('sfx'));
     ease(this.ambientBus, this.busLevel('ambience'));
     // Music coming back starts a fresh tune rather than the middle of an old one.
-    if (this.audible('music') !== musicWasHeard) this.queue = [];
+    if (this.audible('music') !== musicWasHeard) this.dropTune();
   }
 
   setSeason(season: Season): void {
-    this.season = season;
+    if (season !== this.season) {
+      this.season = season;
+      this.finishVerse();
+    }
     this.applyAmbience();
   }
 
-  /** Plays a festival's own dance from the next tune on (`undefined` on an ordinary day). */
+  /** Plays a festival's own dance once the verse in hand is done (`undefined` on an ordinary day). */
   setFestival(festival: string | undefined): void {
-    this.festival = festivalMusicFor(festival) ? festival : undefined;
+    const next = festivalMusicFor(festival) ? festival : undefined;
+    if (next === this.festival) return;
+    this.festival = next;
+    this.finishVerse();
   }
 
   /** The time of day (0..1), which shapes the birdsong. */
@@ -283,46 +356,125 @@ export class AudioEngine {
     if (!ctx || !this.audible('music') || !this.season) return;
     const horizon = ctx.currentTime + LOOKAHEAD;
     // After a stall (a hidden tab), drop what was missed and start a fresh tune.
-    if (this.queue.length > 0 && this.queue[0].at < ctx.currentTime - STALL) this.queue = [];
+    if (this.queue.length > 0 && this.queue[0].at < ctx.currentTime - STALL) this.dropTune();
     if (this.queue.length === 0) this.queueTune(ctx.currentTime + 0.1);
     while (this.queue.length > 0 && this.queue[0].at < horizon) {
       const next = this.queue.shift()!;
       next.play(Math.max(next.at, ctx.currentTime));
       if (this.queue.length === 0) this.queueTune(this.tuneEnd);
     }
+    const began = performance.now();
+    for (const next of this.queue) {
+      if (next.at > ctx.currentTime + PREPARE_AHEAD || performance.now() - began > PREPARE_MS) break;
+      next.prepare();
+    }
+  }
+
+  /** Forgets the tune in hand and stops what is already playing of it, once the music has faded (cut dead, it would click). */
+  private dropTune(): void {
+    this.queue = [];
+    for (const src of this.sounding) src.stop(this.ctx!.currentTime + FADE_SECONDS);
+    this.sounding.clear();
+  }
+
+  /** Leaves out the verses still to come, so the next tune (of a new season, say) follows this one. */
+  private finishVerse(): void {
+    if (!this.ctx || this.queue.length === 0) return;
+    // Anything within the look-ahead may already be playing.
+    const end = this.verseEnds.find((t) => t >= this.ctx!.currentTime + LOOKAHEAD);
+    if (end === undefined) return;
+    const rest = this.tuneEnd - this.verseEnds[this.verseEnds.length - 1];
+    this.verseEnds = [end];
+    this.tuneEnd = end + rest;
+    this.queue = this.queue.filter((n) => n.at < end);
+    if (this.queue.length === 0) this.queueTune(this.tuneEnd);
   }
 
   private queueTune(start: number): void {
-    const tune = composeTune(this.season!, this.tuneSeed++, this.festival);
-    const spb = 60 / tune.tempo;
-    const at = (beat: number) => start + beat * spb;
+    const seed = this.tuneSeed++;
+    const tune = composeTune(this.season!, seed, this.festival);
+    const at = (beat: number) => start + secondsAt(tune, beat);
+    const seconds = (n: { beat: number; beats: number }) => secondsAt(tune, n.beat + n.beats) - secondsAt(tune, n.beat);
     const events: Scheduled[] = [];
-    for (const n of tune.melody) {
-      events.push({ at: at(n.beat), play: (t) => this.fiddle(midiToHz(n.midi), t, n.beats * spb) });
+    const add = (when: number, player: Player, make: () => AudioBuffer, level = 1) => {
+      let ready: AudioBuffer | undefined;
+      const prepare = () => (ready ??= make());
+      events.push({ at: when, prepare, play: (t) => this.playSamples(prepare(), t, this.band![player], level) });
+    };
+
+    const phraseBeats = PHRASE_BARS * tune.beatsPerBar;
+    for (let from = 0; from < tune.bars * tune.beatsPerBar; from += phraseBeats) {
+      const notes = tune.melody.filter((n) => n.beat >= from && n.beat < from + phraseBeats);
+      const origin = secondsAt(tune, from);
+      add(at(from), 'fiddle', () => this.fiddleLine(notes, (beat) => secondsAt(tune, beat) - origin, seed * 100 + from));
     }
-    for (const n of tune.bass) {
-      events.push({ at: at(n.beat), play: (t) => this.pluck(midiToHz(n.midi), t, n.beats * spb, 0.5, this.musicBus!) });
+
+    let count = 0;
+    /** One backing note, a hair off the beat, from one of its few takes. */
+    const backing = (player: Player, when: number, midi: number, dur: number, level: number, rate: number, make: (seed: number) => Float32Array) => {
+      const take = count++ % TAKES;
+      const key = `${player}/${midi}/${dur.toFixed(2)}/${take}`;
+      add(when, player, () => this.keep(key, () => this.bufferOf(make(take + 1), rate)), level);
+    };
+    const loosely = (beat: number) => at(beat) + Math.random() * LOOSENESS;
+    const bowed = (midi: number, dur: number, voice: BowedVoice) => (take: number) => bowedLine([{ freq: midiToHz(midi), at: 0, dur }], voice, DARK_RATE, take);
+    for (const c of tune.chords) {
+      const when = loosely(c.beat);
+      const dur = seconds(c);
+      c.midis.forEach((midi, string) => backing('kontra', when + string * STRING_LAG, midi, dur, c.accent ? 1 : 0.65, DARK_RATE, bowed(midi, dur, KONTRA)));
     }
-    for (const chord of this.kontra(tune)) {
-      events.push({ at: at(chord.beat), play: (t) => chord.midis.forEach((m) => this.pluck(midiToHz(m), t, spb * 0.4, 0.12, this.musicBus!)) });
+    for (const n of tune.bass) backing('bass', loosely(n.beat), n.midi, seconds(n), 1, DARK_RATE, bowed(n.midi, seconds(n), BASS));
+    for (const n of tune.cimbalom) {
+      backing('cimbalom', loosely(n.beat), n.midi, CIMBALOM_RING, n.beat % 1 === 0 ? 1 : 0.7, BRIGHT_RATE, (take) => struckString(midiToHz(n.midi), CIMBALOM_RING, BRIGHT_RATE, take));
     }
+
     events.sort((a, b) => a.at - b.at);
     this.queue.push(...events);
+    this.verseEnds = Array.from({ length: tune.bars / tune.verseBars }, (_, i) => at((i + 1) * tune.verseBars * tune.beatsPerBar));
     this.tuneEnd = at((tune.bars + REST_BARS) * tune.beatsPerBar);
   }
 
-  /** The off-beat chords of a Transylvanian string band's "kontra". */
-  private kontra(tune: Tune): { beat: number; midis: number[] }[] {
-    const { mode } = festivalMusicFor(tune.festival) ?? SEASON_MUSIC[tune.season];
-    const third = MODES[mode][2];
-    const out: { beat: number; midis: number[] }[] = [];
-    for (const b of tune.bass) {
-      const root = b.midi + 12;
-      for (let beat = 0; beat < tune.beatsPerBar; beat++) {
-        out.push({ beat: b.beat + beat + 0.5, midis: [root, root + third, root + 7] });
-      }
-    }
-    return out;
+  /** A run of notes on the fiddle; `secondsOf` gives the time of a beat from the start of the run. */
+  private fiddleLine(notes: MelodyNote[], secondsOf: (beat: number) => number, seed: number): AudioBuffer {
+    return this.bufferOf(bowedLine(notes.map((n) => ({
+      freq: midiToHz(n.midi),
+      at: secondsOf(n.beat),
+      dur: secondsOf(n.beat + n.beats) - secondsOf(n.beat),
+      grace: n.grace === undefined ? undefined : midiToHz(n.grace),
+      slur: n.slur,
+    })), FIDDLE, BRIGHT_RATE, seed), BRIGHT_RATE);
+  }
+
+  private bufferOf(samples: Float32Array, rate: number): AudioBuffer {
+    const buffer = this.ctx!.createBuffer(1, samples.length, rate);
+    buffer.getChannelData(0).set(samples);
+    return buffer;
+  }
+
+  /** A backing note, worked out once and then kept for the next time it is played. */
+  private keep(key: string, make: () => AudioBuffer): AudioBuffer {
+    const kept = this.notesKept.get(key) ?? make();
+    // Put it back as the newest, so the oldest is always first.
+    this.notesKept.delete(key);
+    this.notesKept.set(key, kept);
+    if (this.notesKept.size > MAX_NOTES_KEPT) this.notesKept.delete(this.notesKept.keys().next().value!);
+    return kept;
+  }
+
+  /** Plays a band buffer into a player's seat and remembers it while it sounds. */
+  private playSamples(buffer: AudioBuffer, at: number, out: AudioNode, level = 1): void {
+    const ctx = this.ctx!;
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    const gain = ctx.createGain();
+    gain.gain.value = level;
+    src.connect(gain).connect(out);
+    this.sounding.add(src);
+    src.onended = () => {
+      this.sounding.delete(src);
+      gain.disconnect();
+    };
+    src.start(at);
   }
 
   /** Plays a sound for a moment in the village; `tier` is the village tier reached, for the tier-up sting. */
@@ -332,6 +484,8 @@ export class AudioEngine {
     const t = ctx.currentTime + 0.01;
     const bus = this.sfxBus!;
     const tone = (midi: number, at: number, dur: number, gain = 0.5) => this.pluck(midiToHz(midi), at, dur, gain, bus);
+    /** A phrase on the fiddle, `spb` seconds to the beat. */
+    const air = (notes: MelodyNote[], spb: number) => this.phrase(notes, spb, t);
     const bell = (midi: number, at: number, gain = 0.4) => this.bell(midiToHz(midi), at, gain);
     switch (event) {
       case 'placed':
@@ -343,10 +497,10 @@ export class AudioEngine {
         [72, 76, 79].forEach((m, i) => tone(m, t + 0.5 + i * 0.09, 0.5, 0.35));
         break;
       case 'familyJoined':
-        [67, 71, 74, 79].forEach((m, i) => this.fiddle(midiToHz(m), t + i * 0.13, i === 3 ? 0.5 : 0.14, bus));
+        air([67, 71, 74, 79].map((midi, i) => ({ midi, beat: i, beats: i === 3 ? 4 : 1 })), 0.13);
         break;
       case 'familyLeft':
-        [69, 65, 62].forEach((m, i) => this.fiddle(midiToHz(m), t + i * 0.3, 0.4, bus));
+        air([69, 65, 62].map((midi, i) => ({ midi, beat: i, beats: i === 2 ? 1.4 : 1 })), 0.3);
         break;
       case 'season':
         bell(76, t);
@@ -358,16 +512,16 @@ export class AudioEngine {
       case 'festival': {
         const jingle = festivalId ? composeFestivalJingle(festivalId) : undefined;
         if (jingle) {
-          for (const n of jingle) this.fiddle(midiToHz(n.midi), t + n.beat * 0.24, n.beats * 0.24, bus);
+          air(jingle, 0.24);
           [57, 64, 69].forEach((m) => tone(m, t, 1.4, 0.2));
           break;
         }
-        [64, 69, 73, 76, 73, 76, 81].forEach((m, i) => this.fiddle(midiToHz(m), t + i * 0.12, i === 6 ? 0.6 : 0.12, bus));
+        air([64, 69, 73, 76, 73, 76, 81].map((midi, i) => ({ midi, beat: i, beats: i === 6 ? 5 : 1 })), 0.12);
         [57, 64, 69].forEach((m) => tone(m, t, 0.9, 0.2));
         break;
       }
       case 'carol':
-        for (const n of composeCarol()) this.fiddle(midiToHz(n.midi), t + n.beat * 0.28, n.beats * 0.28, bus);
+        air(composeCarol(), 0.28);
         [55, 62, 67].forEach((m) => tone(m, t, 1.2, 0.2));
         [0, 0.6].forEach((d) => bell(91, t + 0.3 + d, 0.15));
         break;
@@ -385,8 +539,7 @@ export class AudioEngine {
         bell(83, t + 0.15, 0.25);
         break;
       case 'tierUp': {
-        const spb = 0.3;
-        for (const n of composeSting(tier)) this.fiddle(midiToHz(n.midi), t + n.beat * spb, n.beats * spb, bus);
+        air(composeSting(tier), 0.3);
         [52, 59, 64].forEach((m) => tone(m, t, 1.6, 0.2));
         [0, 0.3].forEach((d) => bell(88, t + 0.5 + d, 0.2));
         break;
@@ -403,7 +556,7 @@ export class AudioEngine {
     }
   }
 
-  /** A plucked string, like a cimbalom or a gardon: sharp attack, fading tail. */
+  /** A soft plucked tone for the sound effects: sharp attack, fading tail. */
   private pluck(freq: number, at: number, dur: number, gain: number, out: AudioNode): void {
     const ctx = this.ctx!;
     const osc = ctx.createOscillator();
@@ -422,32 +575,15 @@ export class AudioEngine {
     osc.stop(at + dur + 0.3);
   }
 
-  /** A bowed fiddle line: soft attack, a little vibrato, bright but filtered. */
-  private fiddle(freq: number, at: number, dur: number, out: AudioNode = this.musicBus!): void {
+  /** A short fiddle phrase for a moment in the village, heard with the sound effects. */
+  private phrase(notes: MelodyNote[], spb: number, at: number): void {
     const ctx = this.ctx!;
-    const osc = ctx.createOscillator();
-    osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(freq, at);
-    const vibrato = ctx.createOscillator();
-    vibrato.frequency.setValueAtTime(5.5, at);
-    const depth = ctx.createGain();
-    depth.gain.setValueAtTime(dur > 0.3 ? 12 : 4, at);
-    vibrato.connect(depth).connect(osc.detune);
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(Math.min(freq * 4, 5000), at);
-    filter.Q.setValueAtTime(1.5, at);
-    const env = ctx.createGain();
-    const end = at + Math.max(dur, 0.06);
-    env.gain.setValueAtTime(0.0001, at);
-    env.gain.linearRampToValueAtTime(0.3, at + 0.04);
-    env.gain.setValueAtTime(0.25, end - 0.03);
-    env.gain.linearRampToValueAtTime(0.0001, end + 0.06);
-    osc.connect(filter).connect(env).connect(out);
-    osc.start(at);
-    vibrato.start(at);
-    osc.stop(end + 0.1);
-    vibrato.stop(end + 0.1);
+    const src = ctx.createBufferSource();
+    src.buffer = this.fiddleLine(notes, (beat) => beat * spb, 1 + Math.floor(Math.random() * 1000));
+    const gain = ctx.createGain();
+    gain.gain.value = PHRASE_GAIN;
+    src.connect(gain).connect(this.sfxBus!);
+    src.start(at);
   }
 
   /** A church or hand bell: a few inharmonic partials ringing out. */

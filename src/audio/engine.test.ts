@@ -20,6 +20,9 @@ class FakeContext {
   destination = new FakeNode();
   sampleRate = 8000;
   started: { kind: string; at: number; freq?: number; now?: number }[] = [];
+  /** When buffers were told to stop. */
+  stops: (number | undefined)[] = [];
+  buffersMade = 0;
   resume() { this.state = 'running'; return Promise.resolve(); }
   gains: { gain: FakeParam }[] = [];
   createGain() {
@@ -40,7 +43,10 @@ class FakeContext {
     });
     return osc;
   }
+  createConvolver() { return Object.assign(new FakeNode(), { buffer: null as unknown }); }
+  createStereoPanner() { return Object.assign(new FakeNode(), { pan: new FakeParam() }); }
   createBuffer(_c: number, length: number) {
+    this.buffersMade++;
     const data = new Float32Array(length);
     return { getChannelData: () => data };
   }
@@ -48,8 +54,9 @@ class FakeContext {
     return Object.assign(new FakeNode(), {
       buffer: null as unknown,
       playbackRate: new FakeParam(),
-      start: (at = 0) => this.started.push({ kind: 'noise', at }),
-      stop: () => {},
+      start: (at = 0) => this.started.push({ kind: 'noise', at, now: this.currentTime }),
+      stop: (at?: number) => void this.stops.push(at),
+      onended: null as unknown,
     });
   }
 }
@@ -154,6 +161,65 @@ describe('audio engine', () => {
     engine.setSettings(settingsOf({ music: 1, sfx: 0, ambience: 0 }));
     engine.pump();
     expect(ctx().started.length).toBeGreaterThan(0);
+  });
+});
+
+describe('the band', () => {
+  it('plays every season with bowed and struck strings, never bare oscillators', () => {
+    for (const season of ['spring', 'summer', 'autumn', 'winter'] as const) {
+      const { engine, ctx } = setup(settingsOf({ sfx: 0, ambience: 0 }));
+      engine.unlock();
+      engine.setSeason(season);
+      engine.pump();
+      expect(ctx().started.length, season).toBeGreaterThan(0);
+      expect(ctx().started.filter((s) => s.kind === 'osc'), season).toEqual([]);
+    }
+  });
+
+  it('works notes out before they are due, so the game never waits for them', () => {
+    const { engine, ctx } = setup(settingsOf({ sfx: 0, ambience: 0 }));
+    engine.unlock();
+    engine.setSeason('winter');
+    engine.pump();
+    const [made, started] = [ctx().buffersMade, ctx().started.length];
+    for (let i = 0; i < 60; i++) engine.pump();
+    expect(ctx().started.length).toBe(started);
+    expect(ctx().buffersMade).toBeGreaterThan(made);
+  });
+
+  it('moves on at the end of the verse when the season or festival changes, and otherwise plays the song out', () => {
+    /** The first silence of more than two seconds between notes, within a verse and a half of a winter song. */
+    const firstRest = (change: (e: AudioEngine) => void) => {
+      const { engine, ctx } = setup(settingsOf({ sfx: 0, ambience: 0 }));
+      engine.unlock();
+      engine.setSeason('winter');
+      engine.pump();
+      change(engine);
+      for (let t = 1; t <= 70; t++) {
+        ctx().currentTime = t;
+        engine.pump();
+      }
+      const times = ctx().started.map((n) => n.at).sort((x, y) => x - y);
+      return times.find((t, i) => i > 0 && t - times[i - 1] > 2);
+    };
+    const verse = (12 * 4 * 60) / 63;
+    expect(firstRest(() => {})).toBeUndefined();
+    for (const change of [(e: AudioEngine) => e.setSeason('spring'), (e: AudioEngine) => e.setFestival('stMartin')]) {
+      expect(firstRest(change)).toBeGreaterThan(verse);
+      expect(firstRest(change)).toBeLessThan(verse + 5);
+    }
+  });
+
+  it('stops the old phrase when music is switched off, so it cannot overlap the next tune', () => {
+    const { engine, ctx } = setup(settingsOf({ sfx: 0, ambience: 0 }));
+    engine.unlock();
+    engine.setSeason('winter');
+    engine.pump();
+    const playing = ctx().started.length;
+    engine.setSettings(settingsOf({ music: 0, sfx: 0, ambience: 0 }));
+    expect(ctx().stops).toHaveLength(playing);
+    // After the fade, not on the spot, or the cut would click.
+    for (const at of ctx().stops) expect(at).toBeGreaterThan(ctx().currentTime + 0.2);
   });
 });
 
