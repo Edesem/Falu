@@ -2,7 +2,7 @@ import balance from '../sim/balance.json';
 import { addBuilding } from '../sim/building';
 import { WORK_DAY } from '../sim/orders';
 import { createFullVillage, createInitialState, type Task, type Villager } from '../sim/state';
-import { activityOf, workOf } from './activity';
+import { activityOf, festivalActivity, workOf } from './activity';
 
 const NOON = (WORK_DAY.atWork + WORK_DAY.leaveWork) / 2;
 const NIGHT = 0.99;
@@ -46,6 +46,11 @@ describe('what a villager is seen doing', () => {
     const seen = [0, 1, 2, 3].map((k) => activityOf({ ...t, day: t.day + k * balance.daysPerSeason }, vil({ job: 'farmer' }), NOON));
     expect(seen).toContain('rest');
     expect(seen).toContain('hoe');
+  });
+
+  it('musicians play for the dancers at a festival', () => {
+    expect(festivalActivity(vil({ job: 'musician' }))).toBe('fiddle');
+    expect(festivalActivity(vil({ job: 'farmer' }))).toBe('dance');
   });
 
   it('gives someone sent to a tree or a building site the tool for it, whatever their job', () => {

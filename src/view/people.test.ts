@@ -2,7 +2,7 @@ import balance from '../sim/balance.json';
 import * as THREE from 'three';
 import { JOB_COLORS } from '../ui/labels';
 import { JOBS, type Culture, type Job, type Villager } from '../sim/state';
-import { animatePerson, disposePerson, figureScale, makePerson, makePersonUnmerged, needsRebuild, skinTone } from './people';
+import { animatePerson, disposePerson, figureScale, inheritMotion, makePerson, makePersonUnmerged, needsRebuild, skinTone } from './people';
 import { pick } from './picking';
 
 describe('villager figures', () => {
@@ -149,6 +149,16 @@ describe('movement', () => {
     expect(Math.abs(p.userData.torso.rotation.x - before)).toBeLessThan(0.1);
     for (let i = 2; i < 60; i++) animatePerson(p, 0, 0, 1 + i / 60, 'pick');
     expect(p.userData.torso.rotation.x - before).toBeGreaterThan(0.2);
+  });
+
+  it('keeps facing the same way, mid-step, when a new job or order means a new figure', () => {
+    const old = makePerson(v, 'hungarian');
+    for (let i = 0; i < 60; i++) animatePerson(old, 0, -i * 0.02, i / 60, 'rest');
+    const fresh = makePerson({ ...v, job: 'farmer' }, 'hungarian');
+    inheritMotion(fresh, old);
+    animatePerson(fresh, 0, -1.2, 1, 'rest');
+    expect(Math.abs(fresh.rotation.y - old.rotation.y)).toBeLessThan(0.05);
+    expect(Math.abs(fresh.userData.legs[0].rotation.x - old.userData.legs[0].rotation.x)).toBeLessThan(0.25);
   });
 
   it('puts both hands on the axe while chopping', () => {

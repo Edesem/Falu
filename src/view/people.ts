@@ -499,6 +499,13 @@ export function makePerson(v: Villager, culture: Culture, bornCulture = culture)
   return g;
 }
 
+/** Lets a rebuilt figure carry on from the one it replaces: the same place, heading, step and pose. */
+export function inheritMotion(p: Person, old: Person): void {
+  const { last, lastT, heading, speed, phase, doing, from: leaving, pose, ease } = old.userData;
+  Object.assign(p.userData, { last: last.clone(), lastT, heading, speed, phase, doing, from: leaving, pose, ease });
+  p.rotation.y = old.rotation.y;
+}
+
 /** Frees the merged geometry a figure owns. Shared, cached geometry and materials are left alone. */
 export function disposePerson(p: THREE.Object3D): void {
   p.traverse((o) => {

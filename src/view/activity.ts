@@ -54,3 +54,8 @@ export function activityOf(s: GameState, v: Villager, dayFraction: number): Acti
   if (JOB_SPECS[v.job]?.perDay[calendarOf(s.day).season] === 0) return 'rest';
   return BY_JOB[v.job];
 }
+
+/** What the company on the green does while a festival lasts: the musicians play, the others dance. */
+export function festivalActivity(v: Pick<Villager, 'job'>): Activity {
+  return v.job === 'musician' ? 'fiddle' : 'dance';
+}
