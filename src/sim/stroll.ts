@@ -60,10 +60,12 @@ function lay(s: GameState, v: Villager, anchor: Pt): Leg[] {
   const around = { map: s.map, buildings: s.buildings, plots: s.plots, nodes: s.nodes.filter((n) => Math.hypot(n.x - anchor[0], n.y - anchor[1]) <= S.range + 3) };
   /** Whether the straight walk to `spot` is open ground all the way. */
   const clear = (spot: Pt) => {
-    const n = Math.ceil(gap(here, spot) / 0.2);
+    const reach = gap(here, spot) + 1.5;
+    const close = { ...around, nodes: around.nodes.filter((n) => Math.abs(n.x - here[0]) < reach && Math.abs(n.y - here[1]) < reach) };
+    const n = Math.ceil(gap(here, spot) / 0.25);
     for (let i = 1; i <= n; i++) {
       const p = pointAlong([here, spot], i / n);
-      if (blockedAt(around, p[0], p[1])) return false;
+      if (blockedAt(close, p[0], p[1])) return false;
     }
     return true;
   };
@@ -136,7 +138,7 @@ function lay(s: GameState, v: Villager, anchor: Pt): Leg[] {
       const i = pts.findIndex((p) => gap(p, street[at]) <= S.junctionReach);
       if (i < 0) continue;
       [street, at] = [pts, i];
-      walk(routeBetween(s, here, lane(street, at)));
+      walk([here, lane(street, at)]); // a few steps across the corner
       break;
     }
   }

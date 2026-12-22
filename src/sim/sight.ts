@@ -2,7 +2,6 @@ import balance from './balance.json';
 import { reveal } from './fog';
 import { WORK_DAY } from './orders';
 import { villagerPosition, type Point } from './positions';
-import { strolls } from './stroll';
 import type { GameState, Villager } from './state';
 
 /** The day is looked at this many times, and a stretch where a villager moved further than the sight radius is looked at more finely. */
@@ -37,8 +36,7 @@ export function revealWalkedDay(state: GameState, from = 0, to = 1): boolean {
     // Gatherers are played live by `stepWork` through the working day, which opens the ground where they stand as it
     // moves them; their walk home after it is followed here like anyone's.
     const start = v.task?.type === 'gather' ? Math.max(from, WORK_DAY.leaveWork) : from;
-    // Strollers potter about near home on ground already seen; letting them lift fog would creep it outwards day by day.
-    if (to <= start || (strolls(v) && !v.lead)) continue;
+    if (to <= start) continue;
     walk(v, start);
   }
   return lifted;

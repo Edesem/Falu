@@ -3,6 +3,7 @@ import { WORK_DAY } from './orders';
 import { villagerPosition, type Point } from './positions';
 import type { GameMap } from './map';
 import type { GameState } from './state';
+import { strolls } from './stroll';
 
 /**
  * Foot-path wear: "time leaves marks". Ground that villagers walk over wears towards bare earth and slowly grows back.
@@ -77,7 +78,8 @@ export function wearWalkedDay(state: GameState, from = 0, to = 1): boolean {
   if (to <= from) return false;
   for (const v of state.villagers) {
     const start = v.task?.type === 'gather' ? Math.max(from, WORK_DAY.leaveWork) : from;
-    if (to <= start) continue;
+    // Strollers leave no tracks: they are mostly on the paths already, and their many turns would not sample evenly.
+    if (to <= start || (strolls(v) && !v.lead)) continue;
     let prev = villagerPosition(state, v, start, true);
     const n = Math.max(1, Math.ceil((to - start) * W.samplesPerDay));
     // The farthest anyone can walk between two samples, with some room; more than that is a switch of place.

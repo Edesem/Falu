@@ -2,9 +2,8 @@ import balance from './balance.json';
 import { blockedAt } from './pathfinding';
 import { distanceToPaths } from './paths';
 import { villagerPosition, yardOf, type Point } from './positions';
-import { revealWalkedDay } from './sight';
+import { wearWalkedDay } from './wear';
 import { createFullVillage, type GameState, type Villager } from './state';
-import { WORK_DAY } from './orders';
 
 const { atWork, leaveWork } = balance.orders.workDay;
 const DT = 0.0005;
@@ -88,12 +87,10 @@ describe('an idle villager strolls the village', () => {
     expect(share(day(s, v), stoodStill)).toBeGreaterThan(0.99);
   });
 
-  it('does not scout the fog', () => {
+  it('wears no tracks of its own', () => {
     const { s, v } = village();
     s.villagers = [v];
-    revealWalkedDay(s, 0, WORK_DAY.atWork);
-    const before = s.explored.join('');
-    revealWalkedDay(s, WORK_DAY.atWork, WORK_DAY.leaveWork);
-    expect(s.explored.join('')).toBe(before);
+    wearWalkedDay(s, 0, 1);
+    expect(s.wear).toEqual({});
   });
 });

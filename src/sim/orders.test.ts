@@ -287,7 +287,7 @@ describe('ordering a villager to build', () => {
     };
     const near = (p: [number, number], q: [number, number]) => expect(Math.hypot(p[0] - q[0], p[1] - q[1])).toBeLessThan(1e-6);
 
-    it('an idle villager stays where the building was built, all day and the next day', () => {
+    it('an idle villager waits where the building was built, and comes back there after a stroll', () => {
       const { s, who, b } = finishSite('idle');
       expect(who.task).toBeUndefined(); // still idle, so the player can give them work
       expect(idleVillagers(s)).toContain(who);
@@ -295,7 +295,7 @@ describe('ordering a villager to build', () => {
       expect(Math.hypot(stands[0] - b.x, stands[1] - b.y)).toBeLessThan(5); // by the new building, not at home
       expect(walkable(s, stands[0], stands[1])).toBe(true); // and not inside its walls
       days(s, 1);
-      for (const f of [0, 0.5, 0.99]) near(villagerPosition(s, who, f), stands);
+      for (const f of [0, 0.99]) near(villagerPosition(s, who, f), stands);
     });
 
     it('a builder with no site to work stays where the last one was built', () => {
