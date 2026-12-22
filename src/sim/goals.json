@@ -1,6 +1,6 @@
 {
   "goals": [
-    {"id": "storeWood", "kind": "stockpile", "resource": "wood", "base": 200, "perPerson": 25, "seasons": ["spring", "summer", "autumn"], "until": "winter", "reward": 2, "text": "Store {target} wood before winter"},
+    {"id": "storeWood", "kind": "stockpile", "resource": "wood", "base": 180, "perPerson": 15, "seasons": ["spring", "summer", "autumn"], "until": "winter", "reward": 2, "text": "Store {target} wood before winter"},
     {"id": "storeFood", "kind": "stockpile", "resource": "food", "base": 100, "perPerson": 25, "seasons": ["summer", "autumn"], "until": "winter", "reward": 2, "text": "Have {target} food in store before winter"},
     {"id": "raiseHouse", "kind": "build", "building": "house", "target": 1, "seasons": ["spring", "summer", "autumn"], "reward": 3, "text": "Raise {target} more house"},
     {"id": "buildField", "kind": "build", "building": "field", "target": 1, "seasons": ["spring", "summer"], "reward": 2, "text": "Sow {target} more field"},

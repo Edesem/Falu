@@ -373,13 +373,12 @@ describe('waiting and naming', () => {
     const ilona = addVillager(s, 'Pădurariu', 'Ilona', 19, 'f');
     courtship(s, always);
     addVillager(s, 'Ács', 'Ferenc', 0, 'm'); // the house is full
-    for (let spring = 1; spring < balance.life.engagementMaxSprings; spring++) {
-      s.day += D + (spring - 1) * YEAR; // courtship starts in winter; each check is the next spring
+    for (let season = 1; season < balance.life.engagementMaxSeasons; season++) {
+      s.day += D;
       weddings(s);
       expect(ilona.betrothedId).toBeDefined();
-      s.day -= D + (spring - 1) * YEAR;
     }
-    s.day += D + (balance.life.engagementMaxSprings - 1) * YEAR;
+    s.day += D;
     weddings(s);
     expect(ilona.betrothedId).toBeUndefined();
     expect(person(s, 'Péter').betrothedId).toBeUndefined();

@@ -751,7 +751,7 @@
     "deathChanceGrowth": 0.03,
     "maxAge": 90,
     "girlChance": 0.5,
-    "engagementMaxSprings": 2
+    "engagementMaxSeasons": 3
   },
   "nodes": {
     "stone": {
