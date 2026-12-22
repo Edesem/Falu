@@ -18,7 +18,7 @@ import { activeFamilies, type GameState } from '../sim/state';
 import { fonoGlow } from './fonoLight';
 import { festivalHeldToday, festivalIdToday } from '../sim/festival';
 import { WORK_DAY } from '../sim/orders';
-import { findPath } from '../sim/pathfinding';
+import { routeBetween } from '../sim/pathfinding';
 import { carolling, festivalDancing, festivalEvening, villagerPosition } from '../sim/positions';
 import { aside } from '../sim/solid';
 import { createWalkers } from './walker';
@@ -1210,7 +1210,7 @@ export function VillageView() {
     let raf = 0;
     let lastFrame = performance.now() / 1000;
     // A new job or order can move someone across the village: they walk there round the buildings, not through them.
-    const walkers = createWalkers((from, to) => findPath(store.state, from, to) ?? [from, to]);
+    const walkers = createWalkers((from, to) => routeBetween(store.state, from, to));
     const workBarSprites = new WorkBarSprites(scene);
     let focusDone = uiRef.current.focus?.n ?? 0;
     const animate = () => {

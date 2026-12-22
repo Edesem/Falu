@@ -1,4 +1,4 @@
-import { addBuilding, buildingObb } from './building';
+import { addBuilding, applyBuilderWork, buildingObb } from './building';
 import { pointInObb } from './geom';
 import { BUILDING_SPECS, type BuildingKind } from './map';
 import { orderVillager, stepWork, walkable, yardOf, yardPoint } from './orders';
@@ -111,10 +111,32 @@ describe('solid buildings', () => {
     }
   });
 
-  it('a sideways nudge in the drawing is dropped where it would put someone in a wall', () => {
+  it('a sideways nudge in the drawing never puts someone in a wall', () => {
     const s = empty();
     addBuilding(s, 'storehouse', { x: 30, y: 30, rot: 0 }, { done: true }); // walls from 29.5 to 30.5
-    expect(aside(s.buildings, [30.72, 30], [-0.15, 0])).toEqual([30.72, 30]);
-    expect(aside(s.buildings, [30.72, 30], [0.15, 0])[0]).toBeCloseTo(30.87);
+    expect(inSolid(s.buildings, ...aside(s.buildings, [30.72, 30], [-0.15, 0]), 0.14)).toBe(false);
+    expect(aside(s.buildings, [32, 30], [-0.15, 0])[0]).toBeCloseTo(31.85); // in the open it is the whole nudge
+  });
+
+  it('the nudge shrinks smoothly near a wall, so a walker passing it does not pop sideways', () => {
+    const s = empty();
+    addBuilding(s, 'storehouse', { x: 30, y: 30, rot: 0 }, { done: true });
+    let last: number | undefined;
+    for (let x = 31.2; x > 30.6; x -= 0.01) {
+      const nudge = aside(s.buildings, [x, 30], [-0.15, 0])[0] - x;
+      if (last !== undefined) expect(Math.abs(nudge - last)).toBeLessThan(0.02);
+      last = nudge;
+    }
+  });
+
+  it('nobody is left standing inside a house that is made larger', () => {
+    const s = empty();
+    const b = addBuilding(s, 'house', { x: 30, y: 30, rot: 0 }, { done: true });
+    b.upgrade = { id: 'largerHouse', progress: 0, required: 1 };
+    s.villagers = createFullVillage().villagers.slice(0, 1);
+    s.villagers[0].stay = { x: 30, y: 31.5 };
+    applyBuilderWork(s, 10);
+    expect(b.house?.size).toBe('large');
+    expect(s.villagers[0].stay).toBeUndefined();
   });
 });

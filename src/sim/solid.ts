@@ -64,7 +64,26 @@ export function edgeSpot(world: { map: GameMap; buildings: readonly Building[] }
   return spots[start];
 }
 
-/** A villager's drawn spot nudged by `by` so they do not stand on top of each other, unless that would put them in a wall. */
+/** How far a point is from the nearest wall (0 inside one). */
+function toWalls(buildings: readonly Building[], x: number, y: number): number {
+  let best = Infinity;
+  for (const b of buildings) {
+    if (WALK_OVER.includes(b.kind)) continue;
+    const box = solidBox(b);
+    const [c, s] = [Math.cos(box.rot), Math.sin(box.rot)];
+    const [dx, dy] = [x - box.x, y - box.y];
+    best = Math.min(best, Math.hypot(Math.max(0, Math.abs(dx * c + dy * s) - box.w / 2), Math.max(0, Math.abs(dy * c - dx * s) - box.h / 2)));
+  }
+  return best;
+}
+
+/**
+ * A villager's drawn spot nudged by `by` so they do not stand on top of each other. Near a wall the nudge shrinks, down to
+ * nothing within a body's room of it, so it never puts anyone in a wall and never jumps as they walk past.
+ */
 export function aside(buildings: readonly Building[], [x, y]: Point, [dx, dy]: Point): Point {
-  return inSolid(buildings, x + dx, y + dy, O.bodyRadius) ? [x, y] : [x + dx, y + dy];
+  const length = Math.hypot(dx, dy);
+  if (length === 0) return [x, y];
+  const k = Math.max(0, Math.min(1, (toWalls(buildings, x, y) - O.bodyRadius) / length));
+  return [x + dx * k, y + dy * k];
 }

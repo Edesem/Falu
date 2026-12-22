@@ -161,3 +161,12 @@ describe('a house and its walls', () => {
     }
   });
 });
+
+describe('a large house site', () => {
+  it('is laid out as far back as the builders stand round it', () => {
+    const s = createInitialState(1, 'x');
+    const b = addBuilding(s, 'house', { x: 30, y: 30, rot: 0 }, { house: { size: 'large', roof: 'thatch', porch: false, shutters: '#3b6ea5' } });
+    const back = new THREE.Box3().setFromObject(buildingModelUnmerged(s, b, look).getObjectByName('site')!).max.z;
+    expect(back).toBeGreaterThan(1.8);
+  });
+});
