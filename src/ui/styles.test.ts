@@ -24,3 +24,9 @@ describe('in-game pixel styles', () => {
     }
   });
 });
+
+describe('build menu tabs', () => {
+  it('wrap on a narrow screen, since the panel hides whatever runs past its side', () => {
+    expect(css).toMatch(/\.build-tabs \{[^}]*flex-wrap: wrap/);
+  });
+});

@@ -80,7 +80,7 @@ h2 { font: 600 16px/1.2 var(--serif); margin: 0 0 8px; color: var(--wood); lette
 .build-head { display: flex; align-items: center; gap: 14px; padding-right: 30px; flex-wrap: wrap; }
 .build-head h2 { margin: 0; }
 .build-head .hint { margin: 0; flex: 1; min-width: 160px; font-size: 12px; }
-.build-tabs { display: flex; gap: 4px; }
+.build-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
 .build-tabs button { padding: 3px 12px; }
 .build-tabs button[aria-selected='true'] { background: var(--red); color: #fff; }
 .build-body { display: flex; gap: 12px; align-items: flex-start; margin-top: 4px; }
