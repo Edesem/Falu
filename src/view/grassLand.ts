@@ -56,7 +56,9 @@ export class GrassLand {
   /** Repaints the parts of both textures inside the boxes, after a building, tree, plot or levelled site changed there. */
   update(s: GameState, boxes: readonly Aabb[]): void {
     for (const box of boxes) {
-      this.paintLand(s, box);
+      // A plot or tree grows tall grass this far round it.
+      const reach = G.tall.edgeRadius;
+      this.paintLand(s, { minX: box.minX - reach, minY: box.minY - reach, maxX: box.maxX + reach, maxY: box.maxY + reach });
       this.paintClear(s, box);
     }
     if (!boxes.length) return;

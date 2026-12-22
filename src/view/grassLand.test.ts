@@ -2,6 +2,7 @@ import { WITH_LAKE } from '../sim/testing/lakeGame';
 import balance from '../sim/balance.json';
 import { createInitialState } from '../sim/state';
 import { terrainHeight } from '../sim/terrain';
+import { grassDirtyBoxes, grassFeatures } from './grass';
 import { CLEAR_PER_UNIT, GrassLand, LAND_PER_UNIT } from './grassLand';
 
 const M = balance.grass.margin;
@@ -63,6 +64,16 @@ describe('the land the grass grows on', () => {
     g.buildings.pop();
     l.update(g, [box]);
     expect(clearAt(l, -4, -4)).toBe(1);
+  });
+
+  it('grows the whole tall fringe round a new plot, as a freshly loaded game would', () => {
+    const g = createInitialState(1, 'x', 'bare');
+    const l = new GrassLand(g);
+    const before = grassFeatures(g);
+    g.plots.push({ ...g.plots[0], id: 999, x: 50.3, y: 40.2 });
+    l.update(g, grassDirtyBoxes(before, grassFeatures(g)));
+    const whole = new GrassLand(g).land.image.data as Float32Array;
+    expect((l.land.image.data as Float32Array).reduce((n, v, i) => n + (v === whole[i] ? 0 : 1), 0)).toBe(0);
   });
 
   it('keeps hay-meadow and flower shares between 0 and 1, with some of each', () => {
