@@ -55,69 +55,72 @@ export function DevMenu({ available = devMenuAvailable(import.meta.env.DEV, wind
         Day {game.state.day} · Year {date.year}, {capitalise(season)} {date.dayOfSeason}/{balance.daysPerSeason} · {formatHour(hour)}
       </p>
 
-      <h4>Season (runs ahead to its first day)</h4>
-      <div className="dev-row">
-        {SEASONS.map((s) => (
-          <button key={s} aria-pressed={s === season} onClick={() => game.skipToSeason(s)}>{capitalise(s)}</button>
-        ))}
-      </div>
+      <div className="dev-body">
+        <h4>Season (skips ahead to it)</h4>
+        <div className="dev-row dev-4">
+          {SEASONS.map((s) => (
+            <button key={s} aria-pressed={s === season} onClick={() => game.skipToSeason(s)}>{capitalise(s)}</button>
+          ))}
+        </div>
 
-      <h4>Time of day</h4>
-      <div className="dev-row">
-        {TIMES.map((t) => (
-          <button key={t.label} onClick={() => game.setDayFraction(fractionAt(t.hour, season))}>{t.label}</button>
-        ))}
-      </div>
-      <input
-        type="range"
-        aria-label="Time of day"
-        min={0}
-        max={1}
-        step={0.005}
-        value={game.dayFraction}
-        onChange={(e) => game.setDayFraction(Number(e.target.value))}
-      />
+        <h4>Time of day</h4>
+        <div className="dev-row dev-4">
+          {TIMES.map((t) => (
+            <button key={t.label} onClick={() => game.setDayFraction(fractionAt(t.hour, season))}>{t.label}</button>
+          ))}
+        </div>
+        <input
+          type="range"
+          aria-label="Time of day"
+          min={0}
+          max={1}
+          step={0.005}
+          value={game.dayFraction}
+          onChange={(e) => game.setDayFraction(Number(e.target.value))}
+        />
 
-      <h4>Time skip</h4>
-      <div className="dev-row">
-        <button onClick={() => game.skipDays(1)}>+1 day</button>
-        <button onClick={() => game.skipDays(7)}>+7 days</button>
-        <button onClick={() => game.skipDays(balance.daysPerSeason)}>+1 season</button>
-        <button onClick={() => game.skipDays(balance.daysPerSeason * SEASONS.length)}>+1 year</button>
-      </div>
+        <h4>Time skip</h4>
+        <div className="dev-row dev-4">
+          <button onClick={() => game.skipDays(1)}>+1 day</button>
+          <button onClick={() => game.skipDays(7)}>+7 days</button>
+          <button onClick={() => game.skipDays(balance.daysPerSeason)}>+1 season</button>
+          <button onClick={() => game.skipDays(balance.daysPerSeason * SEASONS.length)}>+1 year</button>
+        </div>
 
-      <h4>Village rank (learns everything up to it)</h4>
-      <div className="dev-row">
-        {TIERS.map((t, i) => (
+        <h4>Village rank (and its know-how)</h4>
+        <div className="dev-row dev-2">
+          {TIERS.map((t, i) => (
+            <button
+              key={t.id}
+              aria-pressed={i === game.state.progression.tier}
+              onClick={() => {
+                game.setTier(i);
+                game.learnAll(i);
+              }}
+            >
+              {t.name.en}
+            </button>
+          ))}
           <button
-            key={t.id}
-            aria-pressed={i === game.state.progression.tier}
+            className="dev-wide"
             onClick={() => {
-              game.setTier(i);
-              game.learnAll(i);
+              game.setTier(TIERS.length - 1);
+              game.learnAll(TIERS.length - 1);
             }}
           >
-            {t.name.en}
+            Unlock all buildings
           </button>
-        ))}
-        <button
-          onClick={() => {
-            game.setTier(TIERS.length - 1);
-            game.learnAll(TIERS.length - 1);
-          }}
-        >
-          Unlock all buildings
-        </button>
-      </div>
+        </div>
 
-      <h4>Cheats</h4>
-      <div className="dev-row">
-        <button onClick={() => game.grantResources(100)}>+100 of everything</button>
-        <button onClick={() => game.grantRenown(25)}>+25 Renown</button>
-        <button disabled={!game.state.goals.active.length} onClick={() => game.completeGoal(game.state.goals.active[0].id)}>Complete a goal</button>
-        <button onClick={() => game.revealMap()}>Reveal map ({Math.round(exploredFraction(game.state) * 100)}%)</button>
+        <h4>Cheats</h4>
+        <div className="dev-row dev-2">
+          <button onClick={() => game.grantResources(100)}>+100 of everything</button>
+          <button onClick={() => game.grantRenown(25)}>+25 Renown</button>
+          <button disabled={!game.state.goals.active.length} onClick={() => game.completeGoal(game.state.goals.active[0].id)}>Complete a goal</button>
+          <button onClick={() => game.revealMap()}>Reveal map ({Math.round(exploredFraction(game.state) * 100)}%)</button>
+        </div>
+        <p className="dev-hint">Press ` to show or hide. Skipping runs the real daily simulation; going back is not possible.</p>
       </div>
-      <p className="dev-hint">Press ` to show or hide. Skipping runs the real daily simulation; going back is not possible.</p>
     </aside>
   );
 }

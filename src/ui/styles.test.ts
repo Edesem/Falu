@@ -30,3 +30,19 @@ describe('build menu tabs', () => {
     expect(css).toMatch(/\.build-tabs \{[^}]*flex-wrap: wrap/);
   });
 });
+
+describe('dev menu', () => {
+  it('never grows past the game view, and scrolls what does not fit', () => {
+    expect(declarationsFor('.dev-menu')).toMatch(/max-height:\s*calc\(100% - 24px\)/);
+    expect(declarationsFor('.dev-menu .dev-body')).toMatch(/overflow-y:\s*auto/);
+    expect(declarationsFor('.dev-menu .dev-body')).toMatch(/min-height:\s*0/);
+  });
+
+  it('lines buttons up in columns (the grid rule comes after the wrapping row rule, so it wins)', () => {
+    expect(css.indexOf('.dev-menu .dev-4,')).toBeGreaterThan(css.indexOf('.dev-menu .dev-row {'));
+  });
+
+  it('fits a narrow screen', () => {
+    expect(declarationsFor('.dev-menu')).toMatch(/width:\s*min\(\d+px, calc\(100% - 24px\)\)/);
+  });
+});

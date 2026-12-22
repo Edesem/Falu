@@ -30,6 +30,14 @@ describe('DevMenu', () => {
     expect(screen.queryByRole('dialog', { name: 'Dev menu' })).toBeNull();
   });
 
+  it('scrolls its controls under a header that stays put, so the close button is always there', () => {
+    setup();
+    open();
+    const body = document.querySelector('.dev-body')!;
+    expect(body.contains(screen.getByRole('button', { name: '+100 of everything' }))).toBe(true);
+    expect(body.contains(screen.getByRole('button', { name: 'Close dev menu' }))).toBe(false);
+  });
+
   it('completes a goal from the cheats', () => {
     const store = setup();
     open();
