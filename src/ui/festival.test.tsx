@@ -38,8 +38,8 @@ describe('FestivalPanel preparation choices', () => {
     store.state.festival.next = { id: 'harvest', day: store.state.day + 5 };
     renderWith(<FestivalPanel />, store);
     const wood = store.state.resources.wood;
-    fireEvent.click(screen.getByRole('button', { name: /A longer table and garlands: 40 wood/ }));
-    expect(store.state.resources.wood).toBe(wood - 40);
+    fireEvent.click(screen.getByRole('button', { name: /A longer table and garlands: 80 wood/ }));
+    expect(store.state.resources.wood).toBe(wood - 80);
     expect(screen.getByRole('button', { name: /Undo: A longer table/ })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Undo: A longer table/ }));
     expect(store.state.resources.wood).toBe(wood);
@@ -56,7 +56,7 @@ describe('FestivalPanel choices follow the next festival', () => {
     store.state.festival.next = { id: 'harvest', day: store.state.day + 5 };
     store.state.resources.wood = 10;
     renderWith(<FestivalPanel />, store);
-    expect((screen.getByRole('button', { name: /A longer table and garlands: 40 wood/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: /A longer table and garlands: 80 wood/ }) as HTMLButtonElement).disabled).toBe(true);
   });
 });
 

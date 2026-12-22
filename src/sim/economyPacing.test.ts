@@ -98,7 +98,7 @@ describe('lives and trees pass while you play', () => {
     expect(told(/was born to/)).toBeGreaterThanOrEqual(1);
     expect(told(/come of age/)).toBeGreaterThanOrEqual(1);
     expect(told(/passed away/)).toBeGreaterThanOrEqual(1);
-  });
+  }, 30_000); // a year of the whole daily pipeline
   it('keeps families going: a village left to itself for four years still has young and old', () => {
     const s = createFullVillage(6);
     for (let d = 0; d < 16 * S; d++) {
