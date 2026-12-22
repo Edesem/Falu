@@ -90,6 +90,13 @@ describe('NameSprites sharpness', () => {
     await vi.waitFor(() => expect(fillText).toHaveBeenCalledTimes(2));
   });
 
+  it('uses the corrected Hungarian letters ahead of the pixel font, like the rest of the game (#669)', () => {
+    const check = vi.fn(() => true);
+    Object.defineProperty(document, 'fonts', { configurable: true, value: { check, load: vi.fn() } });
+    new NameSprites(new THREE.Scene()).update([label(1, 'Sütő family')], camera(), 800);
+    expect(check).toHaveBeenCalledWith(expect.stringMatching(/'Falu Pixel Accents', 'Pixelify Sans'/), 'Sütő family');
+  });
+
   it('paints again when the screen density changes', () => {
     const names = new NameSprites(new THREE.Scene());
     vi.stubGlobal('devicePixelRatio', 1);

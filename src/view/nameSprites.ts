@@ -26,7 +26,7 @@ export const HOUSE_STYLE: NameStyle = { font: 16, padX: 8, padY: 3, ink: '#4a121
 
 /** The stepped corner of the game's pixel frames. */
 const NOTCH = 3;
-const FAMILY = "'Falu Pixel Digits', 'Pixelify Sans', system-ui, sans-serif";
+const FAMILY = "'Falu Pixel Digits', 'Falu Pixel Accents', 'Pixelify Sans', system-ui, sans-serif";
 
 const screenRatio = () => Math.max(1, window.devicePixelRatio);
 
