@@ -38,6 +38,8 @@ describe('what a villager is seen doing', () => {
     expect(activityOf(t, vil({ job: 'builder' }), NOON)).toBe('rest');
     addBuilding(t, 'house', { x: 30, y: 30, rot: 0 }, { done: false });
     expect(activityOf(t, vil({ job: 'builder' }), NOON)).toBe('hammer');
+    // An open site is worked from first light, before the usual hour.
+    expect(activityOf(t, vil({ job: 'builder' }), WORK_DAY.atWork / 2)).toBe('hammer');
   });
 
   it('field hands rest in winter, when the field gives no work', () => {
