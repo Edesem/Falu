@@ -52,6 +52,27 @@ export class NameSprites {
     private readonly style: NameStyle = VILLAGER_STYLE,
   ) {}
 
+  /**
+   * Draws the labels flat onto `ctx`, a canvas of `width` x `height` CSS pixels at `ratio` device pixels each, over the
+   * spots their sprites stand on, snapped to whole device pixels so the letters stay crisp.
+   */
+  drawFlat(ctx: CanvasRenderingContext2D, camera: THREE.Camera, width: number, height: number, ratio: number) {
+    const at = new THREE.Vector3();
+    for (const e of this.labels.values()) {
+      at.copy(e.sprite.position).project(camera);
+      const image = e.sprite.material.map?.image as HTMLCanvasElement | undefined;
+      if (!image || at.z < -1 || at.z > 1) continue;
+      const x = ((at.x + 1) / 2) * width - e.w / 2;
+      const y = ((1 - at.y) / 2) * height - e.h;
+      ctx.drawImage(image, Math.round(x * ratio), Math.round(y * ratio), image.width, image.height);
+    }
+  }
+
+  /** Whether the sprites are drawn in the scene; off while a NameOverlay draws the labels instead. */
+  show(visible: boolean) {
+    for (const e of this.labels.values()) e.sprite.visible = visible;
+  }
+
   private font() {
     return `${this.style.font}px ${FAMILY}`;
   }
@@ -132,5 +153,39 @@ export class NameSprites {
   dispose() {
     for (const e of this.labels.values()) this.drop(e);
     this.labels.clear();
+  }
+}
+
+/**
+ * A canvas over the view for the names in the pixel look. There the scene is drawn small and blown up into blocks, which
+ * makes names unreadable, so they are drawn here at the screen's resolution instead. Drawn in the same frame and by the
+ * same camera as the scene, so they stay on what they name.
+ */
+export class NameOverlay {
+  readonly canvas = document.createElement('canvas');
+
+  constructor() {
+    Object.assign(this.canvas.style, { position: 'absolute', left: '0', top: '0', width: '100%', height: '100%', pointerEvents: 'none', display: 'none' });
+  }
+
+  /**
+   * Call every frame before the scene is rendered. With `sharp` the labels of `layers` (bottom first) are drawn here and
+   * left out of the scene; without it they are left to the scene. `width` and `height` are the view's CSS size.
+   */
+  draw(layers: readonly NameSprites[], camera: THREE.Camera, width: number, height: number, sharp: boolean) {
+    for (const layer of layers) layer.show(!sharp);
+    // Not the hidden attribute: the view's own canvas styles would override it and leave the last names showing.
+    this.canvas.style.display = sharp ? 'block' : 'none';
+    if (!sharp) return;
+    const ratio = screenRatio();
+    const w = Math.round(width * ratio);
+    const h = Math.round(height * ratio);
+    if (this.canvas.width !== w) this.canvas.width = w;
+    if (this.canvas.height !== h) this.canvas.height = h;
+    const ctx = this.canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.clearRect(0, 0, w, h);
+    camera.updateMatrixWorld();
+    for (const layer of layers) layer.drawFlat(ctx, camera, width, height, ratio);
   }
 }

@@ -64,7 +64,7 @@ import { buildGroundMesh, footingHeight, groundPointAt, seat, updateGroundHeight
 import { terrainHeight } from '../sim/terrain';
 import { pick, type Picked } from './picking';
 import { allBadges, badgeText, houseBadges } from './nameBadge';
-import { HOUSE_STYLE, NameSprites } from './nameSprites';
+import { HOUSE_STYLE, NameOverlay, NameSprites } from './nameSprites';
 import { sheepKey, sheepModel, sheepPose } from './sheep';
 import type { GameNode } from '../sim/nodes';
 import { SheepDrag } from './sheepDrag';
@@ -924,6 +924,8 @@ export function VillageView() {
     // sprites in the scene, so they move with the picture instead of trailing a frame behind it.
     const villagerNames = new NameSprites(scene);
     const houseNames = new NameSprites(scene, HOUSE_STYLE);
+    const sharpNames = new NameOverlay();
+    mount.appendChild(sharpNames.canvas);
     function placeNameLabels(on: boolean) {
       if (on) nameTag.hidden = true; // the hover tag is redundant now
       const viewHeight = mount.clientHeight;
@@ -1386,6 +1388,8 @@ export function VillageView() {
       raf = requestAnimationFrame(animate);
     };
     function renderFrame() {
+      // In the pixel look the names are drawn over the picture, not in it, or they come out as blocks.
+      sharpNames.draw([houseNames, villagerNames], camera, mount.clientWidth, mount.clientHeight, graphics.settings.pixelLook);
       if (post && lookNow && graphics.settings.effects) {
         post.update(lookNow.params, { camera, sunDir: lookNow.sunDir, sunColor: sun.color, hazeColor: lookNow.hazeColor });
         post.render();
@@ -1462,6 +1466,7 @@ export function VillageView() {
       renderer.dispose();
       mount.removeChild(renderer.domElement);
       mount.removeChild(boxEl);
+      mount.removeChild(sharpNames.canvas);
     };
   }, [game]);
 

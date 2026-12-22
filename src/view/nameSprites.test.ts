@@ -1,19 +1,23 @@
 // @vitest-environment jsdom
 import * as THREE from 'three';
 import { OVERLAY_LAYER } from './aoLayer';
-import { NameSprites } from './nameSprites';
+import { NameOverlay, NameSprites } from './nameSprites';
 
 const fillText = vi.fn();
+const drawImage = vi.fn();
+const clearRect = vi.fn();
 
 beforeEach(() => {
   // jsdom has no canvas: a stub 2D context is enough to paint into.
-  const ctx = { fillRect: vi.fn(), fillText, scale: vi.fn(), measureText: (t: string) => ({ width: t.length * 7 }) };
+  const ctx = { fillRect: vi.fn(), fillText, drawImage, clearRect, scale: vi.fn(), setTransform: vi.fn(), measureText: (t: string) => ({ width: t.length * 7 }) };
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx as unknown as CanvasRenderingContext2D);
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
   fillText.mockClear();
+  drawImage.mockClear();
+  clearRect.mockClear();
 });
 
 const label = (id: number, text = 'Santo family') => ({ id, text, x: id, y: 2, z: 3 });
@@ -104,5 +108,75 @@ describe('NameSprites sharpness', () => {
     vi.stubGlobal('devicePixelRatio', 2);
     names.update([label(1)], camera(), 800);
     expect(fillText).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('NameOverlay (names in the pixel look)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** A camera at the origin looking down -z, so a label at (0, 0, -5) is in the middle of the view. */
+  const ahead = () => {
+    const cam = camera();
+    cam.updateMatrixWorld();
+    return cam;
+  };
+  const at = (z: number, id = 1) => ({ id, text: 'Pop', x: 0, y: 0, z });
+
+  function setup(spots = [at(-5)]) {
+    vi.stubGlobal('devicePixelRatio', 2);
+    const scene = new THREE.Scene();
+    const names = new NameSprites(scene);
+    const overlay = new NameOverlay();
+    const cam = ahead();
+    names.update(spots, cam, 600);
+    return { scene, names, overlay, cam };
+  }
+
+  it('draws each name itself, at the screen resolution, standing on its spot', () => {
+    const { scene, names, overlay, cam } = setup();
+    overlay.draw([names], cam, 900, 600, true);
+    expect([overlay.canvas.width, overlay.canvas.height]).toEqual([1800, 1200]);
+    // "Pop" is 21 wide in the stub, plus padding and corners: 39 x 23 CSS pixels, its bottom centre mid-view.
+    expect(drawImage).toHaveBeenCalledWith(expect.any(HTMLCanvasElement), 861, 554, 78, 46);
+    // The scene's own copy, which the pixel look would blur into blocks, is not drawn.
+    expect(sprites(scene)[0].visible).toBe(false);
+    expect(overlay.canvas.style.display).toBe('block');
+  });
+
+  it('copies a name pixel for pixel on a scaled screen, so the letters are not resampled', () => {
+    vi.stubGlobal('devicePixelRatio', 1.75);
+    const names = new NameSprites(new THREE.Scene());
+    const cam = ahead();
+    names.update([at(-5)], cam, 600);
+    new NameOverlay().draw([names], cam, 900, 600, true);
+    const [image, , , w, h] = drawImage.mock.calls[0] as [HTMLCanvasElement, number, number, number, number];
+    expect([w, h]).toEqual([image.width, image.height]);
+  });
+
+  it('hands the names back to the scene when the pixel look is off', () => {
+    const { scene, names, overlay, cam } = setup();
+    overlay.draw([names], cam, 900, 600, true);
+    drawImage.mockClear();
+    overlay.draw([names], cam, 900, 600, false);
+    expect(drawImage).not.toHaveBeenCalled();
+    expect(sprites(scene)[0].visible).toBe(true);
+    expect(overlay.canvas.style.display).toBe('none');
+  });
+
+  it('leaves out names behind the camera', () => {
+    const { names, overlay, cam } = setup([at(5)]);
+    overlay.draw([names], cam, 900, 600, true);
+    expect(drawImage).not.toHaveBeenCalled();
+  });
+
+  it('wipes the last frame before drawing the next', () => {
+    const { names, overlay, cam } = setup();
+    overlay.draw([names], cam, 900, 600, true);
+    overlay.draw([names], cam, 900, 600, true);
+    expect(clearRect).toHaveBeenCalledTimes(2);
+  });
+
+  it('never takes the pointer from the view under it', () => {
+    expect(new NameOverlay().canvas.style.pointerEvents).toBe('none');
   });
 });
