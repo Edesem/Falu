@@ -9,6 +9,7 @@ import { gatherSpot, homePoint, standingSpot, spotBeside, yardOf, yardPoint, vil
 import { buildSpot, slotPoint } from './slots';
 import { builderSite } from './houseUpgrades';
 import { pathLength, pointAlong, routeBetween } from './pathfinding';
+import { strollPosition, strolls } from './stroll';
 import type { GameState, Villager } from './state';
 
 const O = balance.orders;
@@ -281,6 +282,10 @@ function routinePosition(s: GameState, v: Villager, dayFraction: number, house: 
     const here = gatherSpot(s, v, task);
     const dusk: Point = task.dusk ? [task.dusk.x, task.dusk.y] : here;
     workAt = (w) => (w >= 1 ? dusk : here);
+  }
+  if (!workAt && strolls(v)) {
+    const anchor = staysPut(s, v) ? home : yardOf(s, v);
+    workAt = (w) => strollPosition(s, v, anchor, w);
   }
   if (!workAt) {
     const job = workplaceOf(s, v);

@@ -855,6 +855,21 @@
     "clickSlack": 0.15,
     "cutTolerance": 0.05
   },
+  "stroll": {
+    "minAge": 4,
+    "pace": 0.6,
+    "range": 14,
+    "homeRadius": 4,
+    "walk": [1.5, 6],
+    "pauseSeconds": [3, 14],
+    "firstPauseSeconds": 30,
+    "turnChance": 0.3,
+    "junctionChance": 0.5,
+    "junctionReach": 0.8,
+    "grassChance": 0.3,
+    "grassDistance": [0.7, 1.8],
+    "sideways": 0.18
+  },
   "orders": {
     "walkUnitsPerDay": 1200,
     "dailyTripMax": 0.007,
