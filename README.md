@@ -17,6 +17,8 @@ This is the MVP: one village, two years, families, winter and a harvest festival
   needs 20 stone, and each house costs a little
   more as the village grows. Loose stones and boulders lie on the meadow; click one to see
   how much is left. Stone you use up never comes back.
+- **Churches**: a large village can learn to build six churches: Roman Catholic, Reformed, Unitarian and
+  Lutheran in stone, Orthodox and Greek Catholic in wood. They go on any open ground, and each different one makes the village lovelier.
 - **Winter**: no farming, reed or clay; every house burns 5 wood a day. Cold or
   hungry families work at half speed, warn you after 5 days and leave after 10
   (never in Cozy mode).
