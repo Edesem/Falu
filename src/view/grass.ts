@@ -148,9 +148,12 @@ const common = {
   faluGrassHeads: { value: pair([G.seedHead.height, G.flower.height]) },
 };
 
-/** Tells the grass how tall the screen is in device pixels, whatever the adaptive render scale: it thins the field by it. */
+/**
+ * Tells the grass how tall the screen is in device pixels, whatever the adaptive render scale: it thins the field by it. Past
+ * `lod.maxViewHeight` a sharper screen shows the same blades more finely instead of ever more of them.
+ */
 export function setGrassViewHeight(px: number): void {
-  common.faluGrassPixels.value.x = Math.max(1, px);
+  common.faluGrassPixels.value.x = Math.min(G.lod.maxViewHeight, Math.max(1, px));
 }
 
 /** Tells the grass how many pixels tall the view is really rendered: the wind fades out where blades get too small to show it. */

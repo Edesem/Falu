@@ -4,7 +4,7 @@ import balance from '../sim/balance.json';
 import type { Season } from '../sim/calendar';
 import { createInitialState } from '../sim/state';
 import { terrainHeight } from '../sim/terrain';
-import { GRASS_FAR, GRASS_TILE, Meadow, bindGrassMasks, bladeGeometry, bladeMeanColor, grassBlades, grassDensity, grassDirtyBoxes, grassFeatures, grassKeep, grassMaterial, grassPixelsPerUnit, setGrassRenderHeight, setGrassViewHeight } from './grass';
+import { GRASS_FAR, GRASS_TILE, Meadow, bindGrassMasks, bladeGeometry, bladeMeanColor, grassBlades, grassDensity, grassDirtyBoxes, grassFeatures, grassKeep, grassMaterial, grassPixelsPerUnit, grassViewHeight, setGrassRenderHeight, setGrassViewHeight } from './grass';
 import { CAMERA_FOV, CAMERA_MAX_DISTANCE, START_CAMERA_DISTANCE } from './cameraLimits';
 import { compile, declaredUniforms } from './shaderTestUtil';
 import { disposeScene } from './disposeScene';
@@ -85,6 +85,14 @@ describe('thinning with distance', () => {
       expect(k).toBeGreaterThanOrEqual(G.lod.minKeep);
       last = k;
     }
+  });
+
+  it('asks for no more blades on a very sharp screen than on a sharp one', () => {
+    setGrassViewHeight(2160);
+    expect(grassViewHeight()).toBe(G.lod.maxViewHeight);
+    setGrassViewHeight(900);
+    expect(grassViewHeight()).toBe(900);
+    setGrassViewHeight(1080);
   });
 
   it('draws thick grass at the usual view: hundreds of blades a square unit', () => {
