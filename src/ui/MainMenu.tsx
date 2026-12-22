@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore, type Keyboard
 import { MAX_VILLAGE_NAME } from '../sim/commands';
 import { graphics } from '../view/graphics';
 import { useAudio } from './audio';
+import { AudioDialog } from './AudioDialog';
 import { GRASS_LABEL, RESOLUTION_LABEL } from './graphicsLabels';
 import { type CreeksChoice, type LakeChoice, type MapSize, type NewGameOptions, type RiversChoice, type TerrainChoice, type WoodsChoice } from '../sim/newGame';
 import type { Culture } from '../sim/state';
@@ -302,6 +303,7 @@ function NewGame({ onStart, back }: { onStart: () => void; back: () => void }) {
 
 function Settings({ back }: { back: () => void }) {
   const sound = useAudio();
+  const [audioOpen, setAudioOpen] = useState(false);
   const fx = useSyncExternalStore(graphics.subscribe, () => graphics.settings);
   return (
     <>
@@ -310,8 +312,13 @@ function Settings({ back }: { back: () => void }) {
         {sound && (
           <section aria-label="Sound">
             <h3>Sound</h3>
-            <SwitchRow label="Music" name="Music" hint="Gentle tunes while you play." on={sound.settings.music} onToggle={() => sound.change({ ...sound.settings, music: !sound.settings.music })} />
-            <SwitchRow label="Sound effects & nature" name="Sound effects and nature" hint="Birds, wind, water and the noise of work." on={sound.settings.sfx} onToggle={() => sound.change({ ...sound.settings, sfx: !sound.settings.sfx })} />
+            <button className="switch-row" aria-haspopup="dialog" onClick={() => setAudioOpen(true)}>
+              <span className="row-text">
+                <b>Audio settings</b>
+                <small>Sound on or off, and volumes for music, effects and nature.</small>
+              </span>
+            </button>
+            {audioOpen && <AudioDialog onClose={() => setAudioOpen(false)} />}
           </section>
         )}
         <section aria-label="Graphics">

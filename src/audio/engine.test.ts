@@ -1,4 +1,4 @@
-import { AudioEngine, loadAudioSettings, saveAudioSettings } from './engine';
+import { AudioEngine, loadAudioSettings, saveAudioSettings, type AudioSettings } from './engine';
 
 /** Records what the engine asks Web Audio to play. Only the calls the engine uses. */
 class FakeParam {
@@ -21,7 +21,12 @@ class FakeContext {
   sampleRate = 8000;
   started: { kind: string; at: number; freq?: number; now?: number }[] = [];
   resume() { this.state = 'running'; return Promise.resolve(); }
-  createGain() { return Object.assign(new FakeNode(), { gain: new FakeParam() }); }
+  gains: { gain: FakeParam }[] = [];
+  createGain() {
+    const node = Object.assign(new FakeNode(), { gain: new FakeParam() });
+    this.gains.push(node);
+    return node;
+  }
   createBiquadFilter() {
     return Object.assign(new FakeNode(), { type: 'lowpass', frequency: new FakeParam(), Q: new FakeParam() });
   }
@@ -54,7 +59,9 @@ function memoryStorage() {
   return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
 }
 
-function setup(settings = { music: true, sfx: true }) {
+const settingsOf = (over: Partial<AudioSettings> = {}): AudioSettings => ({ on: true, music: 1, sfx: 1, ambience: 1, ...over });
+
+function setup(settings = settingsOf()) {
   const contexts: FakeContext[] = [];
   const engine = new AudioEngine(() => {
     const c = new FakeContext();
@@ -92,14 +99,14 @@ describe('audio engine', () => {
   });
 
   it('plays no effects while they are switched off', () => {
-    const { engine, ctx } = setup({ music: false, sfx: false });
+    const { engine, ctx } = setup(settingsOf({ music: 0, sfx: 0, ambience: 0 }));
     engine.unlock();
     engine.play('built');
     expect(ctx().started).toHaveLength(0);
   });
 
   it('schedules the season’s tune ahead of time while music is on', () => {
-    const { engine, ctx } = setup({ music: true, sfx: false });
+    const { engine, ctx } = setup(settingsOf({ music: 1, sfx: 0, ambience: 0 }));
     engine.unlock();
     engine.setSeason('summer');
     engine.pump();
@@ -112,7 +119,7 @@ describe('audio engine', () => {
   });
 
   it('after a long stall (hidden tab) starts afresh instead of a burst of missed notes', () => {
-    const { engine, ctx } = setup({ music: true, sfx: false });
+    const { engine, ctx } = setup(settingsOf({ music: 1, sfx: 0, ambience: 0 }));
     engine.unlock();
     engine.setSeason('winter');
     engine.pump();
@@ -127,7 +134,7 @@ describe('audio engine', () => {
   });
 
   it('keeps time when a background tab only lets it run once a second', () => {
-    const { engine, ctx } = setup({ music: true, sfx: false });
+    const { engine, ctx } = setup(settingsOf({ music: 1, sfx: 0, ambience: 0 }));
     engine.unlock();
     engine.setSeason('summer');
     for (let s = 0; s <= 10; s++) {
@@ -139,12 +146,12 @@ describe('audio engine', () => {
   });
 
   it('schedules nothing while music is off, and resumes when turned back on', () => {
-    const { engine, ctx } = setup({ music: false, sfx: false });
+    const { engine, ctx } = setup(settingsOf({ music: 0, sfx: 0, ambience: 0 }));
     engine.unlock();
     engine.setSeason('spring');
     engine.pump();
     expect(ctx().started).toHaveLength(0);
-    engine.setSettings({ music: true, sfx: false });
+    engine.setSettings(settingsOf({ music: 1, sfx: 0, ambience: 0 }));
     engine.pump();
     expect(ctx().started.length).toBeGreaterThan(0);
   });
@@ -152,7 +159,7 @@ describe('audio engine', () => {
 
 describe('ambient nature sounds', () => {
   it('starts the wind and grass beds as looping noise once pumped, with effects on', () => {
-    const { engine, ctx } = setup({ music: false, sfx: true });
+    const { engine, ctx } = setup(settingsOf({ music: 0, sfx: 1, ambience: 1 }));
     engine.unlock();
     engine.setSeason('summer');
     engine.setTime(0.3);
@@ -161,19 +168,19 @@ describe('ambient nature sounds', () => {
   });
 
   it('is silent while effects are off, and starts when they are turned on', () => {
-    const { engine, ctx } = setup({ music: false, sfx: false });
+    const { engine, ctx } = setup(settingsOf({ music: 0, sfx: 0, ambience: 0 }));
     engine.unlock();
     engine.setSeason('spring');
     engine.setTime(0.1);
     engine.pump();
     expect(ctx().started).toHaveLength(0);
-    engine.setSettings({ music: false, sfx: true });
+    engine.setSettings(settingsOf({ music: 0, sfx: 1, ambience: 1 }));
     engine.pump();
     expect(ctx().started.length).toBeGreaterThan(0);
   });
 
   it('chirps birds over a spring morning, but not at night', () => {
-    const { engine, ctx } = setup({ music: false, sfx: true });
+    const { engine, ctx } = setup(settingsOf({ music: 0, sfx: 1, ambience: 1 }));
     engine.unlock();
     engine.setSeason('spring');
     engine.setTime(0.1);
@@ -194,7 +201,7 @@ describe('ambient nature sounds', () => {
   });
 
   it('does not pile up gain automation while nothing changes', () => {
-    const { engine, ctx } = setup({ music: false, sfx: true });
+    const { engine, ctx } = setup(settingsOf({ music: 0, sfx: 1, ambience: 1 }));
     engine.unlock();
     engine.setSeason('summer');
     engine.setTime(0.3);
@@ -210,7 +217,7 @@ describe('ambient nature sounds', () => {
   });
 
   it('stays quiet while the audio context is suspended', () => {
-    const { engine, ctx } = setup({ music: false, sfx: true });
+    const { engine, ctx } = setup(settingsOf({ music: 0, sfx: 1, ambience: 1 }));
     engine.unlock();
     ctx().state = 'suspended';
     engine.setSeason('spring');
@@ -231,20 +238,79 @@ describe('ambient nature sounds', () => {
 describe('audio settings', () => {
   it('default to both on and survive a reload', () => {
     const storage = memoryStorage();
-    expect(loadAudioSettings(storage)).toEqual({ music: true, sfx: true });
-    saveAudioSettings({ music: false, sfx: true }, storage);
-    expect(loadAudioSettings(storage)).toEqual({ music: false, sfx: true });
+    expect(loadAudioSettings(storage)).toEqual(settingsOf({ music: 1, sfx: 1, ambience: 1 }));
+    saveAudioSettings(settingsOf({ music: 0, sfx: 1, ambience: 1 }), storage);
+    expect(loadAudioSettings(storage)).toEqual(settingsOf({ music: 0, sfx: 1, ambience: 1 }));
   });
 
   it('fall back to the defaults when storage cannot be read at all', () => {
     const blocked = { getItem: () => { throw new Error('denied'); }, setItem: () => {} };
-    expect(loadAudioSettings(blocked)).toEqual({ music: true, sfx: true });
-    expect(new AudioEngine(() => { throw new Error('no audio'); }).current).toEqual({ music: true, sfx: true });
+    expect(loadAudioSettings(blocked)).toEqual(settingsOf({ music: 1, sfx: 1, ambience: 1 }));
+    expect(new AudioEngine(() => { throw new Error('no audio'); }).current).toEqual(settingsOf({ music: 1, sfx: 1, ambience: 1 }));
   });
 
   it('fall back to the defaults when storage holds rubbish', () => {
     const storage = memoryStorage();
     storage.setItem('falu-audio', '{not json');
-    expect(loadAudioSettings(storage)).toEqual({ music: true, sfx: true });
+    expect(loadAudioSettings(storage)).toEqual(settingsOf({ music: 1, sfx: 1, ambience: 1 }));
+  });
+});
+
+describe('volume settings', () => {
+  const store = (value: unknown) => ({ getItem: () => JSON.stringify(value), setItem: () => {} });
+
+  it('carries over the old music and sound switches', () => {
+    expect(loadAudioSettings(store({ music: false, sfx: true }))).toEqual(settingsOf({ music: 0 }));
+    expect(loadAudioSettings(store({ music: true, sfx: false }))).toEqual(settingsOf({ sfx: 0, ambience: 0 }));
+  });
+
+  it('keeps saved volumes in range and ignores nonsense', () => {
+    expect(loadAudioSettings(store({ on: false, music: 4, sfx: -1, ambience: 'loud' }))).toEqual({ on: false, music: 1, sfx: 0, ambience: 1 });
+  });
+
+  /** The four buses in the order the engine makes them: master, music, effects, ambience. */
+  const levels = (ctx: FakeContext) => ctx.gains.slice(0, 4).map((g) => g.gain.value);
+
+  it('scales each bus by its own slider, on a curve that suits the ear', () => {
+    const full = setup();
+    full.engine.unlock();
+    const half = setup(settingsOf({ music: 0.5 }));
+    half.engine.unlock();
+    const [, music, sfx, ambience] = levels(full.ctx());
+    expect(levels(half.ctx())).toEqual([1, music * 0.25, sfx, ambience]);
+    half.engine.setSettings(settingsOf({ sfx: 0.5, ambience: 0 }));
+    expect(levels(half.ctx())).toEqual([1, music, sfx * 0.25, 0]);
+  });
+
+  it('the master switch silences everything and keeps the volumes', () => {
+    const { engine, ctx } = setup();
+    engine.unlock();
+    engine.setSeason('spring');
+    engine.setSettings(settingsOf({ on: false }));
+    expect(levels(ctx())[0]).toBe(0);
+    engine.play('built');
+    engine.pump();
+    expect(ctx().started).toHaveLength(0);
+    expect(engine.current.music).toBe(1);
+    engine.setSettings(settingsOf());
+    expect(levels(ctx())[0]).toBe(1);
+  });
+
+  it('plays nature without effects, and effects without nature', () => {
+    const nature = setup(settingsOf({ music: 0, sfx: 0 }));
+    nature.engine.unlock();
+    nature.engine.setSeason('spring');
+    nature.engine.play('built');
+    expect(nature.ctx().started).toHaveLength(0);
+    nature.engine.pump();
+    expect(nature.ctx().started.length).toBeGreaterThan(0);
+
+    const effects = setup(settingsOf({ music: 0, ambience: 0 }));
+    effects.engine.unlock();
+    effects.engine.setSeason('spring');
+    effects.engine.pump();
+    expect(effects.ctx().started).toHaveLength(0);
+    effects.engine.play('built');
+    expect(effects.ctx().started.length).toBeGreaterThan(0);
   });
 });
