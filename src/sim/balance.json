@@ -553,6 +553,7 @@
   },
   "house": {
     "largeCostFactor": 1.5,
+    "drawnBack": { "small": 0.8, "large": 2.1 },
     "capacity": {
       "small": 5,
       "large": 8
@@ -892,6 +893,9 @@
     "bankGap": 0.3,
     "collision": {
       "clearance": 0.12,
+      "standGap": 0.22,
+      "standSpacing": 0.4,
+      "bodyRadius": 0.15,
       "waterGap": 0.15,
       "sampleStep": 0.25,
       "deckHalf": 0.45,

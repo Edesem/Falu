@@ -5,9 +5,10 @@ import { attendsFono, fonoOpen, isYoung } from './fonoAttendance';
 import { carolSingers, festivalById, festivalIdToday } from './festival';
 import { JOB_SPECS } from './jobs';
 import { bankPoint, distanceToWater, riverBankPoint } from './world';
-import { gatherSpot, homePoint, standingSpot, spotBeside, yardOf, yardPoint, villageCentre, walkerSpot, walkUnitsPerDay, WORK_DAY } from './orders';
+import { doorPoint, gatherSpot, homePoint, standingSpot, spotBeside, yardOf, yardPoint, villageCentre, walkerSpot, walkUnitsPerDay, WORK_DAY } from './orders';
 import { buildSpot, slotPoint } from './slots';
 import { builderSite } from './houseUpgrades';
+import { edgeSpot, inSolid, WORKED_INSIDE } from './solid';
 import { pathLength, pointAlong, routeBetween } from './pathfinding';
 import { strollPosition, strolls } from './stroll';
 import type { GameState, Villager } from './state';
@@ -116,7 +117,7 @@ export function workplaceOf(s: GameState, v: Villager): Point {
   if (v.job === 'builder') {
     const site = builderSite(s);
     // A house being upgraded is finished, its footprint is walls: the crew works in the yard around it.
-    if (site) return site.done ? spotBeside(s, site, v) : slotPoint(site, i);
+    if (site) return site.done ? spotBeside(s, site, v) : edgeSpot(s, site, i);
     return homeOf(s, v);
   }
   const kind = WORK_BUILDING[v.job];
@@ -124,7 +125,8 @@ export function workplaceOf(s: GameState, v: Villager): Point {
   if (places.length === 0) return homeOf(s, v);
   const b = places[i % places.length];
   const slot = Math.floor(i / places.length);
-  return slotPoint(b, slot);
+  // Walls are worked from outside; only open ground is stood in.
+  return WORKED_INSIDE.includes(b.kind) ? slotPoint(b, slot) : edgeSpot(s, b, slot);
 }
 
 /** The point a fraction of the way along the way between two points, which goes round buildings, plots, trees and water. */
@@ -157,7 +159,8 @@ function fonoSpot(s: GameState, v: Villager): Point | null {
   // From the villager's id, not their place in a list, so nobody jumps when someone else joins or leaves the evening.
   const angle = v.id * 2.4; // the golden angle, so they fan out
   const r = 0.95 + 0.15 * (v.id % 3);
-  return [fono.x + Math.cos(angle) * r, fono.y + Math.sin(angle) * r];
+  const [x, y]: Point = [fono.x + Math.cos(angle) * r, fono.y + Math.sin(angle) * r];
+  return inSolid(s.buildings, x, y, balance.orders.collision.bodyRadius) ? edgeSpot(s, fono, v.id) : [x, y];
 }
 
 /** Whether this villager goes to the green today: a festival was held and the village has its green. Children come too; someone sent to a spot does not. */
@@ -176,8 +179,8 @@ export function festivalEvening(s: GameState, v: Villager, dayFraction: number):
 export function carolRoute(s: GameState): Point[] {
   const stops: Point[] = [];
   const fono = s.buildings.find((b) => b.kind === 'spinningHouse' && b.done);
-  if (fono) stops.push([fono.x, fono.y]);
-  for (const b of s.buildings) if (b.kind === 'house' && b.done && b.familyId !== undefined) stops.push([b.x, b.y]);
+  if (fono) stops.push(doorPoint(fono));
+  for (const b of s.buildings) if (b.kind === 'house' && b.done && b.familyId !== undefined) stops.push(yardPoint(b));
   return stops;
 }
 
@@ -190,9 +193,10 @@ export function carolling(s: GameState, v: Villager, dayFraction: number): boole
 }
 
 /** A small step aside, by villager id, so the singers walk as a group and not as one figure. */
-function spread(p: Point, v: Villager): Point {
+function spread(s: GameState, p: Point, v: Villager): Point {
   const angle = v.id * 2.4;
-  return [p[0] + Math.cos(angle) * 0.4, p[1] + Math.sin(angle) * 0.4];
+  const [x, y]: Point = [p[0] + Math.cos(angle) * 0.4, p[1] + Math.sin(angle) * 0.4];
+  return inSolid(s.buildings, x, y) ? p : [x, y];
 }
 
 /** Where a singer is on the round: walking the stops at an even pace between the fonó hour and the end of the evening. */
@@ -209,11 +213,11 @@ function carolSpot(s: GameState, v: Villager, dayFraction: number): Point | null
   for (let i = 0; i < lengths.length; i++) {
     if (walked <= lengths[i] || i === lengths.length - 1) {
       const p = lerp(s, route[i], route[i + 1], lengths[i] === 0 ? 1 : Math.min(1, walked / lengths[i]));
-      return spread(p, v);
+      return spread(s, p, v);
     }
     walked -= lengths[i];
   }
-  return spread(route[0], v);
+  return spread(s, route[0], v);
 }
 
 /** Where one of the festival's company stands round the green, spread out like the fonó's. */
@@ -246,7 +250,7 @@ function workPosition(s: GameState, v: Villager): ((w: number) => Point) | null 
   if (!t || t.type !== 'build') return null;
   const site = s.buildings.find((b) => b.id === t.buildingId && !b.done);
   if (!site) return null;
-  const at = buildSpot(site, v.id);
+  const at = buildSpot(s, site, v.id);
   return () => at;
 }
 

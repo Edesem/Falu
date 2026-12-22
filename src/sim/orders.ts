@@ -10,6 +10,7 @@ import { fullName } from './names';
 import { noteBuilt } from './unlocks';
 import { obbPolylineDistance, pointInObb } from './geom';
 import { buildSpot } from './slots';
+import { inSolid, solidBox } from './solid';
 import type { Building } from './map';
 import { inRegion, inWater } from './world';
 import { blockedAt, findPath, pathLength, pointAlong, routeBetween, WALK_CLEARANCE } from './pathfinding';
@@ -51,7 +52,7 @@ export function homePoint(s: GameState, v: Villager): [number, number] {
 
 /** Beside the door on the yard side, not inside the walls: where a villager "at home" stands. */
 export function yardPoint(b: Pick<Building, 'x' | 'y' | 'rot'>): [number, number] {
-  const [lx, ly] = [0.46, 0.12];
+  const [lx, ly] = [0.72, 0.12];
   const c = Math.cos(b.rot);
   const s = Math.sin(b.rot);
   return [b.x + lx * c - ly * s, b.y + lx * s + ly * c];
@@ -134,10 +135,10 @@ export function yardOf(s: GameState, v: Villager): [number, number] {
   // Houseless families use the middle of the clearing (or map), not villageCentre, which moves as houses are built.
   const still: [number, number] = map.clearing ? [map.clearing.x + map.clearing.w / 2, map.clearing.y + map.clearing.h / 2] : [map.width / 2, map.height / 2];
   const [cx, cy] = house ? yardPoint(house) : still;
-  // Only things that never move are checked (map edge, lake, clay, the family's own house), so the spot does not
-  // jump when something is built, a path drawn or a tree felled: walks are measured from it.
+  // Only the map edge, lake, clay and walls are checked, so the spot does not jump when a path is drawn or a tree felled
+  // (walks are measured from it). It moves only when a building goes up on top of it.
   const free = (x: number, y: number) =>
-    x >= 0 && y >= 0 && x <= map.width && y <= map.height && !inWater(map, x, y) && !inRegion(map, 'clay', x, y) && !(house && pointInObb([x, y], house));
+    x >= 0 && y >= 0 && x <= map.width && y <= map.height && !inWater(map, x, y) && !inRegion(map, 'clay', x, y) && !inSolid(s.buildings, x, y, O.collision.bodyRadius);
   for (let i = 0; i < O.scatterTries; i++) {
     const a = hash01(v.id, 2 * i) * Math.PI * 2;
     const r = (0.5 + 0.5 * hash01(v.id, 2 * i + 1)) * O.scatterRadius;
@@ -425,10 +426,10 @@ export function endTask(s: GameState, v: Villager, dayFraction = s.dayClock, { r
 export function endOrdersInside(s: GameState, b: Building): void {
   for (const v of s.villagers) {
     // Someone waiting by a finished building does not stand inside the walls of a new one.
-    if (v.stay && pointInObb([v.stay.x, v.stay.y], b)) v.stay = undefined;
+    if (v.stay && pointInObb([v.stay.x, v.stay.y], solidBox(b))) v.stay = undefined;
     const t = v.task;
     if (t?.type !== 'go') continue;
-    if (pointInObb([t.x, t.y], b)) {
+    if (pointInObb([t.x, t.y], solidBox(b))) {
       endTask(s, v);
       addLog(s, `${fullName(s, v)} makes way for the new ${b.kind === 'house' ? 'house' : 'building'} and ${v.job === 'idle' ? 'stands idle' : 'goes back to work'}.`);
     } else replanWalk(s, v, t, b);
@@ -439,7 +440,7 @@ export function endOrdersInside(s: GameState, b: Building): void {
 function replanWalk(s: GameState, v: Villager, t: Walk, b: Building): void {
   if (walkProgress(s, t, s.dayClock) >= 1) return; // already there (their daily trips are routed afresh each day)
   const line: [number, number][] = t.path ?? [[t.fromX, t.fromY], [t.x, t.y]];
-  if (obbPolylineDistance(b, line) > WALK_CLEARANCE) return;
+  if (obbPolylineDistance(solidBox(b), line) > WALK_CLEARANCE) return;
   const [fromX, fromY] = walkPoint(t, walkProgress(s, t, s.dayClock));
   const path = findPath(s, [fromX, fromY], [t.x, t.y]);
   if (!path) {
@@ -491,10 +492,21 @@ export function standingSpot(node: { kind: keyof typeof balance.placement.nodeRa
   return [node.x + Math.cos(away) * r, node.y + Math.sin(away) * r];
 }
 
+/** `standingSpot`, moved round the node when a wall is in the way. */
+function clearStandingSpot(s: GameState, t: Gather, from: [number, number], id: number): [number, number] {
+  const node = { kind: t.kind, x: t.x, y: t.y };
+  for (let k = 0; k < 8; k++) {
+    // Each step of `id` swings the spot 0.4 round the node.
+    const at = standingSpot(node, from, id + k);
+    if (!inSolid(s.buildings, at[0], at[1], O.collision.bodyRadius)) return at;
+  }
+  return standingSpot(node, from, id);
+}
+
 /** Where a gatherer is now, from how far along the round trip they are: the door, the spot beside the node, or between. */
 export function gatherSpot(s: GameState, v: Villager, t: Gather): [number, number] {
   const door = tripDoor(s, v, t);
-  const at = standingSpot({ kind: t.kind, x: t.x, y: t.y }, door, v.id);
+  const at = clearStandingSpot(s, t, door, v.id);
   if (t.leg === 'work') return at;
   const from: [number, number] | undefined = t.from && [t.from.x, t.from.y];
   return t.leg === 'out' ? along(s, from ?? door, at, t.legT) : along(s, from ?? at, door, t.legT);
@@ -553,7 +565,7 @@ function stepGather(s: GameState, v: Villager, t: Gather, time: number): void {
   const cap = O.gather[t.kind].carry;
   for (let guard = 0; time > 1e-9 && guard < 200 && v.task === t; guard++) {
     const door = (t.door ??= dropOffPoint(s, v, [t.x, t.y]));
-    const at = standingSpot({ kind: t.kind, x: t.x, y: t.y }, door, v.id);
+    const at = clearStandingSpot(s, t, door, v.id);
     const from: [number, number] | undefined = t.from && [t.from.x, t.from.y];
     if (t.leg !== 'back') {
       const node = nodeOf(s, t.nodeId);
@@ -714,7 +726,7 @@ export function startDay(s: GameState): void {
  * start the work while they are still on the road from home.
  */
 export function onBuildSite(s: GameState, v: Villager, t: Extract<Task, { type: 'build' }>, site: Building, at: number): boolean {
-  const spot = buildSpot(site, v.id);
+  const spot = buildSpot(s, site, v.id);
   const from = yardOf(s, v);
   const routeDays = Math.min(WORK_DAY.atWork, pathLength(routeBetween(s, from, spot)) / walkUnitsPerDay(s));
   if (at < routeDays) return false;
@@ -794,7 +806,7 @@ export function spotBeside(s: GameState, b: Building, v: Villager): [number, num
  * They are still idle, so the player can give them work.
  */
 function settleAtBuilding(s: GameState, v: Villager, b: Building): void {
-  const [sx, sy] = buildSpot(b, v.id);
+  const [sx, sy] = buildSpot(s, b, v.id);
   if (v.job !== 'idle' && v.job !== 'builder') {
     v.lead = { x: sx, y: sy, day: s.day, at: s.dayClock };
     return;
