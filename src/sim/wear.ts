@@ -1,8 +1,9 @@
 import balance from './balance.json';
 import { WORK_DAY } from './orders';
-import { villagerPosition, type Point } from './positions';
+import { goesOut, villagerPosition, type Point } from './positions';
 import type { GameMap } from './map';
 import type { GameState } from './state';
+import { strolls } from './stroll';
 
 /**
  * Foot-path wear: "time leaves marks". Ground that villagers walk over wears towards bare earth and slowly grows back.
@@ -76,7 +77,9 @@ export function wearWalkedDay(state: GameState, from = 0, to = 1): boolean {
   let shown = false;
   if (to <= from) return false;
   for (const v of state.villagers) {
-    const start = v.task?.type === 'gather' ? Math.max(from, WORK_DAY.leaveWork) : from;
+    // A stroll leaves no tracks: it is mostly on the paths already, and its many turns would not sample evenly. An evening out does.
+    if (strolls(v) && !goesOut(state, v)) continue;
+    const start = v.task?.type === 'gather' || strolls(v) ? Math.max(from, WORK_DAY.leaveWork) : from;
     if (to <= start) continue;
     let prev = villagerPosition(state, v, start, true);
     const n = Math.max(1, Math.ceil((to - start) * W.samplesPerDay));
