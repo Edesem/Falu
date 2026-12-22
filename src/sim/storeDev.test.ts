@@ -1,5 +1,6 @@
 import balance from './balance.json';
 import { calendarOf } from './calendar';
+import { addBuilding } from './building';
 import { exploredFraction } from './fog';
 import { RESOURCES, createFullVillage } from './state';
 import { dayFractionAt, GameStore, msAtDayFraction } from './store';
@@ -23,6 +24,39 @@ describe('dev tools on the store', () => {
     g.setDayFraction(0.5);
     g.elapse(1);
     expect(exploredFraction(g.state)).toBe(before);
+  });
+
+  it('finishBuilding completes a construction site at once and counts it as built', () => {
+    const g = new GameStore(createFullVillage());
+    const site = addBuilding(g.state, 'storehouse', { x: 40, y: 40, rot: 0 });
+    const built = g.state.built.storehouse ?? 0;
+    const v = g.version;
+    g.finishBuilding(site.id);
+    expect(site.done).toBe(true);
+    expect(site.progress).toBe(site.required);
+    expect(site.cleared).toBeUndefined();
+    expect(g.state.built.storehouse).toBe(built + 1);
+    expect(g.version).toBeGreaterThan(v);
+  });
+
+  it('finishBuilding releases the villagers sent to build there', () => {
+    const g = new GameStore(createFullVillage());
+    const site = addBuilding(g.state, 'storehouse', { x: 40, y: 40, rot: 0 });
+    const who = g.state.villagers.find((x) => x.job !== 'idle')!;
+    who.task = { type: 'build', buildingId: site.id, previousJob: who.job };
+    g.finishBuilding(site.id);
+    expect(who.task).toBeUndefined();
+  });
+
+  it('finishBuilding leaves a finished building and an unknown id alone', () => {
+    const g = new GameStore(createFullVillage());
+    const done = addBuilding(g.state, 'storehouse', { x: 40, y: 40, rot: 0 }, { done: true });
+    const built = g.state.built.storehouse ?? 0;
+    const v = g.version;
+    g.finishBuilding(done.id);
+    g.finishBuilding(-1);
+    expect(g.state.built.storehouse ?? 0).toBe(built);
+    expect(g.version).toBe(v);
   });
 
   it('msAtDayFraction undoes dayFractionAt', () => {
