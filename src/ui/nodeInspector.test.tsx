@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen, cleanup, act } from '@testing-library/react';
 import { useEffect } from 'react';
+import balance from '../sim/balance.json';
 import { GameStore } from '../sim/store';
 import { GameProvider } from './useGame';
 import { Inspector } from './Inspector';
@@ -42,6 +43,16 @@ describe('inspecting a node', () => {
     show(store, { type: 'node', id: tree.id });
     expect(screen.getByRole('heading', { name: 'Tree stump' })).toBeTruthy();
     expect(screen.getByText(/Growing back/)).toBeTruthy();
+  });
+
+  it('says a felled tree is still growing back, and how far along it is', () => {
+    const store = new GameStore();
+    const tree = store.state.nodes.find((n) => n.kind === 'tree')!;
+    tree.amount = balance.nodes.tree.amount / 2;
+    tree.felled = true;
+    show(store, { type: 'node', id: tree.id });
+    expect(screen.getByRole('heading', { name: 'Young tree' })).toBeTruthy();
+    expect(screen.getByText(/Growing back \(50% grown\)/)).toBeTruthy();
   });
 
   it('shows nothing for a node that is gone', () => {

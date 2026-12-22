@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import balance from '../sim/balance.json';
 import { canAfford, hasSpots } from '../sim/building';
-import { effectiveBuildingCost } from '../sim/cultures';
+import { effectiveBuildingCost, houseGrowthFactor } from '../sim/cultures';
+import { SEASONS } from '../sim/calendar';
 import type { GameState } from '../sim/state';
 import { BUILDING_KINDS, DEFAULT_HOUSE, SHUTTER_COLOURS, type BuildingKind, type HouseOptions } from '../sim/map';
 import { cachedBuildingPreview, requestBuildingPreview } from '../view/buildingPreview';
@@ -149,7 +150,7 @@ export function BuildMenu() {
   const hint =
     tool?.type === 'path' ? 'Drag to draw a path. Hold Shift for a straight line. Esc to stop.'
     : tool?.type === 'plot' ? 'Click beside a path to mark a plot. Esc to stop.'
-    : tool?.type === 'plant' ? `Click open meadow to plant a sapling (${balance.nodes.plant.cost.wood} wood each). It can be cut after ${balance.nodes.plant.cuttableYears} years. Esc to stop.`
+    : tool?.type === 'plant' ? `Click open meadow to plant a sapling (${balance.nodes.plant.cost.wood} wood each). It can be cut after ${balance.nodes.plant.cuttableYears * SEASONS.length} seasons. Esc to stop.`
     : tool?.type === 'building' ? 'Click the map to place. R or E turns it right, Q left (Alt+wheel too). Esc to stop.'
     : tool?.type === 'remove' ? 'Click a path, an empty plot or an unfinished site to remove it. Esc to stop.'
     : '';
@@ -169,7 +170,7 @@ export function BuildMenu() {
       const info = TOOL_INFO[entry.type];
       const locked = entry.type === 'path' && pathLocked;
       const title =
-        entry.type === 'plant' ? `Plant a sapling for ${balance.nodes.plant.cost.wood} wood; it can be cut after ${balance.nodes.plant.cuttableYears} years` : locked ? progressText('street') : info.title;
+        entry.type === 'plant' ? `Plant a sapling for ${balance.nodes.plant.cost.wood} wood; it can be cut after ${balance.nodes.plant.cuttableYears * SEASONS.length} seasons` : locked ? progressText('street') : info.title;
       return (
         <li key={entry.type} data-testid={`build-${entry.type}`} className={locked ? 'card locked' : 'card'}>
           <button aria-pressed={active(entry.type)} disabled={locked} title={title} onClick={() => setTool(active(entry.type) ? null : { type: entry.type })}>
@@ -185,6 +186,7 @@ export function BuildMenu() {
     const kind = entry.kind;
     const cost = effectiveBuildingCost(state, kind, kind === 'house' ? house : undefined);
     const locked = !isUnlocked(state, kind);
+    const dearer = Math.round((houseGrowthFactor(state) - 1) * 100);
     return (
       <li key={kind} data-testid={`build-${kind}`} className={locked ? 'card locked' : 'card'}>
         <button
@@ -207,6 +209,7 @@ export function BuildMenu() {
             {!room[kind] && <span className="no-room"> · no room yet</span>}
           </small>
         )}
+        {kind === 'house' && dearer > 0 && <small className="unlock-hint">{`A bigger village: houses cost ${dearer}% more`}</small>}
       </li>
     );
   };

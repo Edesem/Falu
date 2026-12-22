@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { siteStatus, type SiteStatus } from '../sim/siteStatus';
+import balance from '../sim/balance.json';
 import { bearsBerries, isSapling, isStump, saplingSeasonsLeft } from '../sim/nodes';
 import { forestOutlook } from '../sim/forestOutlook';
 import { fullName } from '../sim/names';
@@ -136,19 +137,20 @@ export function Inspector() {
     const name = NODE_LABELS[n.kind];
     const stump = isStump(n);
     const sapling = isSapling(state, n);
+    const regrowing = n.kind === 'tree' && (stump || !!n.felled);
     const left = saplingSeasonsLeft(state, n);
     const resting = n.kind === 'bush' && !stump && !bearsBerries(state.day);
     return (
       <section className="panel inspector">
         {close}
-        <h2>{sapling ? 'Sapling' : stump ? (n.kind === 'tree' ? 'Tree stump' : 'Bare bush') : name}</h2>
+        <h2>{sapling ? 'Sapling' : stump ? (n.kind === 'tree' ? 'Tree stump' : 'Bare bush') : regrowing ? 'Young tree' : name}</h2>
         <p>
           {sapling
             ? `You planted this; it can be cut in ${left} ${left === 1 ? 'season' : 'seasons'}`
+            : regrowing
+            ? `Growing back (${Math.floor((n.amount / balance.nodes.tree.amount) * 100)}% grown); it can be cut again when it is full`
             : stump
-            ? n.kind === 'bush'
-              ? 'Picked clean; it fruits again next summer'
-              : 'Growing back; it can be cut again in time'
+            ? 'Picked clean; it fruits again next summer'
             : resting
               ? 'No berries now; they ripen in summer'
               : `${Math.ceil(n.amount)} ${NODE_YIELD_LABELS[n.kind]} left`}

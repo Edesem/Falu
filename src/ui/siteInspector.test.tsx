@@ -53,7 +53,7 @@ describe('the inspector on a construction site', () => {
 
   it('fills the bar with the share built and names the stage', () => {
     const { site, view } = setup();
-    site.progress = 30;
+    site.progress = site.required * 0.75;
     view();
     const bar = screen.getByRole('progressbar');
     expect(bar.getAttribute('aria-valuenow')).toBe('75');

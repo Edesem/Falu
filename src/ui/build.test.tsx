@@ -44,7 +44,14 @@ function Select({ sel }: { sel: Selection }) {
 
 const openTab = (name: RegExp | string) => fireEvent.click(screen.getByRole('tab', { name }));
 
-function renderWith(ui: React.ReactNode, store = new GameStore(createFullVillage())) {
+/** A village that can pay for anything in the menu. */
+function richStore() {
+  const store = new GameStore(createFullVillage());
+  Object.assign(store.state.resources, { wood: 400, reed: 400, clay: 400, stone: 400 });
+  return store;
+}
+
+function renderWith(ui: React.ReactNode, store = richStore()) {
   render(
     <GameProvider store={store}>
       <UiProvider>
@@ -110,7 +117,7 @@ describe('BuildMenu', () => {
 
   it('shows what each building costs', () => {
     renderWith(<BuildMenu />);
-    expect(screen.getByTestId('build-house').textContent).toMatch(/40 wood, 30 reed, 30 clay/);
+    expect(screen.getByTestId('build-house').textContent).toMatch(/120 wood, 40 reed, 40 clay/);
   });
 
   it('shows whether a building has room to go up', () => {
@@ -180,7 +187,7 @@ describe('BuildMenu', () => {
   });
 
   it('choosing a building picks it as the tool', () => {
-    const store = new GameStore(createFullVillage());
+    const store = richStore();
     unlockAll(store.state);
     renderWith(<BuildMenu />, store);
     openTab('Village');
@@ -189,7 +196,7 @@ describe('BuildMenu', () => {
   });
 
   it('greys out locked buildings with what unlocks them and how far along the village is', () => {
-    const store = new GameStore(createFullVillage());
+    const store = richStore();
     lockAll(store.state);
     store.state.gathered = { stone: 12 };
     renderWith(<BuildMenu />, store);
@@ -223,10 +230,22 @@ describe('BuildMenu', () => {
     expect(screen.getByTestId('build-quarry').className).not.toMatch(/locked/);
   });
 
+  it('says that houses cost more as the village grows, once they do', () => {
+    const store = richStore();
+    renderWith(<BuildMenu />, store);
+    expect(screen.queryByText(/bigger village/)).toBeNull(); // four houses: still the plain price
+    act(() => {
+      for (let i = 0; i < 4; i++) addBuilding(store.state, 'house', { x: 0, y: 0, rot: 0 }, { done: true });
+      store.dispatch({ type: 'setFeast', amount: 0 });
+    });
+    expect(screen.getByText('A bigger village: houses cost 20% more')).toBeTruthy();
+    expect(screen.getByTestId('build-house').textContent).toMatch(/144 wood/);
+  });
+
   it('house choices change the cost shown', () => {
     renderWith(<BuildMenu />);
     fireEvent.change(screen.getByLabelText('Roof'), { target: { value: 'shingle' } });
-    expect(screen.getByTestId('build-house').textContent).toMatch(/70 wood, 30 clay/);
+    expect(screen.getByTestId('build-house').textContent).toMatch(/160 wood, 40 clay/);
   });
 
   it('changing house choices updates a house tool that is already picked', () => {
