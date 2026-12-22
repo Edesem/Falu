@@ -32,9 +32,9 @@ describe('production per job', () => {
     expect(dailyProduction(atSeason(s, 3)).food).toBeCloseTo(1);
   });
 
-  it('reed cutters and clay diggers make 4 a day but nothing in winter', () => {
-    expect(dailyProduction(soloVillage('reedCutter')).reed).toBeCloseTo(4);
-    expect(dailyProduction(soloVillage('clayDigger')).clay).toBeCloseTo(4);
+  it('reed cutters and clay diggers make 8 a day but nothing in winter', () => {
+    expect(dailyProduction(soloVillage('reedCutter')).reed).toBeCloseTo(8);
+    expect(dailyProduction(soloVillage('clayDigger')).clay).toBeCloseTo(8);
     expect(dailyProduction(atSeason(soloVillage('clayDigger'), 3)).clay ?? 0).toBe(0);
   });
 
@@ -127,16 +127,16 @@ describe('daily resources', () => {
   it('production is added to stores each day', () => {
     const s = soloVillage('woodcutter');
     advanceDay(s);
-    expect(s.resources.wood).toBeCloseTo(120 + balance.jobs.woodcutter.perDay.summer * 1.25 - 2); // the cut, −2 heating
+    expect(s.resources.wood).toBeCloseTo(120 + balance.jobs.woodcutter.perDay.summer * 1.25 - 4 * balance.heating.other); // the cut, less the heating of four houses
   });
 });
 
 describe('node jobs and the stores (#214, #204)', () => {
   const NODE_JOBS = ['woodcutter', 'miner', 'gatherer'] as const;
 
-  it.each(NODE_JOBS)('a season of one %s does not fill the stores on its own', (job) => {
+  it.each(NODE_JOBS)('a season of one plain %s does not fill the stores on its own', (job) => {
     const perDay = Object.values(balance.jobs[job].perDay);
-    const season = Math.max(...perDay) * 1.25 * (1 + balance.work.maxSkill) * balance.daysPerSeason; // family trade bonus and full skill
+    const season = Math.max(...perDay) * balance.daysPerSeason;
     expect(season).toBeLessThan(storageCap(createFullVillage()));
   });
 
@@ -151,6 +151,17 @@ describe('node jobs and the stores (#214, #204)', () => {
     const season = perDay * 1.25 * (1 + balance.work.maxSkill) * balance.daysPerSeason;
     expect(workers).toBeGreaterThan(1);
     expect(season * workers).toBeGreaterThan(storageCap(createFullVillage()));
+  });
+});
+
+describe('hut workers with little room in the stores', () => {
+  it('cut only what the stores can take, so no felled wood is thrown away', () => {
+    const s = soloVillage('woodcutter');
+    const standing = () => s.nodes.reduce((sum, n) => sum + (n.kind === 'tree' ? n.amount : 0), 0);
+    s.resources.wood = storageCap(s) - 4;
+    const before = standing();
+    expect(dailyProduction(s, true).wood).toBeCloseTo(4);
+    expect(before - standing()).toBeCloseTo(4);
   });
 });
 
@@ -172,6 +183,18 @@ describe('hut workers whose nodes run out', () => {
     expect(notes(s)).toHaveLength(1);
     expect(notes(s)[0].text).toMatch(/miner/i);
     advanceDay(s);
+    expect(notes(s)).toHaveLength(1);
+  });
+
+  it('says it once a season at most, however often the odd tree grows back and is cut', () => {
+    const s = soloVillage('woodcutter');
+    s.buildings = s.buildings.filter((b) => b.kind !== 'woodcutterHut');
+    s.buildings.push({ id: 901, kind: 'woodcutterHut', x: 10, y: 10, w: 1, h: 1, rot: 0, done: true } as never);
+    for (let i = 0; i < 5; i++) {
+      s.resources.wood = 100;
+      s.nodes = [{ id: 1, kind: 'tree', x: 10.5, y: 10.5, amount: 2 }];
+      advanceDay(s);
+    }
     expect(notes(s)).toHaveLength(1);
   });
 

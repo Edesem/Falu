@@ -177,6 +177,7 @@ describe('selling lowers the price', () => {
     const s = createFullVillage();
     runTo(s, MARKET);
     s.resources.coins = 500;
+    s.resources.wood = 100; // well short of the full stores that lower a price by themselves
     const before = marketPrice(s, neighbourToday(s, 0), 'wood', 'sell');
     expect(applyCommand(s, { type: 'trade', neighbour: 0, resource: 'wood', amount: 30 })).toBeNull();
     expect(marketPrice(s, neighbourToday(s, 0), 'wood', 'sell')).toBe(before);

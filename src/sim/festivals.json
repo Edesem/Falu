@@ -46,11 +46,11 @@
         },
         {
           "id": "table",
-          "label": "A longer table and garlands: 40 wood",
+          "label": "A longer table and garlands: 80 wood",
           "part": "decor",
           "points": 30,
           "cost": {
-            "wood": 40
+            "wood": 80
           }
         }
       ],
@@ -117,11 +117,11 @@
         },
         {
           "id": "lanterns",
-          "label": "Lanterns and candles: 15 wood",
+          "label": "Lanterns and candles: 30 wood",
           "part": "decor",
           "points": 25,
           "cost": {
-            "wood": 15
+            "wood": 30
           }
         }
       ],
@@ -186,11 +186,11 @@
         },
         {
           "id": "garlands",
-          "label": "Garlands and an egg tree on the green: 25 wood",
+          "label": "Garlands and an egg tree on the green: 50 wood",
           "part": "decor",
           "points": 30,
           "cost": {
-            "wood": 25
+            "wood": 50
           }
         }
       ],
@@ -253,11 +253,11 @@
         },
         {
           "id": "garlands",
-          "label": "Garlands and an egg tree on the green: 25 wood",
+          "label": "Garlands and an egg tree on the green: 50 wood",
           "part": "decor",
           "points": 30,
           "cost": {
-            "wood": 25
+            "wood": 50
           }
         }
       ],
@@ -303,11 +303,11 @@
       "choices": [
         {
           "id": "bonfire",
-          "label": "A bigger bonfire: 40 wood",
+          "label": "A bigger bonfire: 80 wood",
           "part": "decor",
           "points": 40,
           "cost": {
-            "wood": 40
+            "wood": 80
           }
         },
         {
@@ -385,11 +385,11 @@
         },
         {
           "id": "table",
-          "label": "A longer table and benches: 30 wood",
+          "label": "A longer table and benches: 60 wood",
           "part": "decor",
           "points": 30,
           "cost": {
-            "wood": 30
+            "wood": 60
           }
         },
         {

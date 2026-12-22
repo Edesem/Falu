@@ -64,10 +64,10 @@ export interface Opening {
   coldDays: number;
 }
 
-/** Jobs to staff once their building stands, in order. */
+/** Jobs to staff once their building stands, in order: firewood first, as the fields would take every hand. */
 const STAFF: { building: BuildingKind; job: WorkJob }[] = [
-  { building: 'field', job: 'farmer' },
   { building: 'woodcutterHut', job: 'woodcutter' },
+  { building: 'field', job: 'farmer' },
   { building: 'quarry', job: 'miner' },
   { building: 'gatherersHut', job: 'gatherer' },
   { building: 'reedBed', job: 'reedCutter' },
@@ -88,8 +88,10 @@ const BUILD_PLAN: { kind: BuildingKind; max: number }[] = [
   { kind: 'green', max: 1 },
 ];
 
-/** Wood the village keeps back for the winter, so building never leaves it cold. Huts that bring wood in are exempt. */
-const reserve = (s: GameState, kind: BuildingKind) => (kind === 'woodcutterHut' ? 0 : winterWoodNeed(s) + 20);
+/** Wood the village keeps back for the winter, so building never leaves it cold. Huts that bring wood in are exempt, and so is
+ * the opening pair the starting store is meant for (the first field and the second house), with winter still half a year off. */
+const reserve = (s: GameState, kind: BuildingKind) =>
+  kind === 'woodcutterHut' || ((kind === 'field' || kind === 'house') && s.buildings.filter((b) => b.kind === kind).length < (kind === 'house' ? 2 : 1)) ? 0 : winterWoodNeed(s) + 20;
 
 const affordable = (s: GameState, kind: BuildingKind) => canAfford(s, buildingCost(kind)) && s.resources.wood - (buildingCost(kind).wood ?? 0) >= reserve(s, kind);
 
@@ -143,6 +145,11 @@ function scout(s: GameState): void {
 /** One day of play: orders, builds, jobs and answers. */
 function playDay(s: GameState): void {
   s.summary = undefined;
+  // A scout comes home once the ground is seen, and people who took up another trade as they came of age lend a hand where the player needs one.
+  for (const v of s.villagers) {
+    if (v.task?.type === 'go' && s.day % 3 === 0) applyCommand(s, { type: 'cancelOrder', villagerId: v.id });
+    if (v.job !== 'idle' && !STAFF.some((x) => x.job === v.job)) applyCommand(s, { type: 'setJob', villagerId: v.id, job: 'idle' });
+  }
   if (s.settlers) applyCommand(s, { type: 'answerSettlers', accept: true });
   if (s.festival.offer) applyCommand(s, { type: 'chooseNewcomers', picks: s.buildings.some((b) => b.kind === 'house' && b.done && b.familyId === undefined) ? [0] : [] });
   s.festival.result = undefined;

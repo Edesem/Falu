@@ -241,14 +241,14 @@
           "label": "Send two to haul it for a day",
           "effects": [
             { "kind": "lend", "count": 2, "days": 1 },
-            { "kind": "resource", "resource": "wood", "amount": 25 },
+            { "kind": "resource", "resource": "wood", "amount": 80 },
             { "kind": "chronicle", "text": "The storm's timber was hauled in." }
           ]
         },
         {
           "label": "Take what is close by",
           "effects": [
-            { "kind": "resource", "resource": "wood", "amount": 8 }
+            { "kind": "resource", "resource": "wood", "amount": 25 }
           ]
         }
       ]

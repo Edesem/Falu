@@ -1,12 +1,12 @@
 {
   "resources": {
     "food": 120,
-    "wood": 100,
-    "reed": 30,
-    "clay": 30,
+    "wood": 170,
+    "reed": 40,
+    "clay": 40,
     "coins": 0,
     "cloth": 0,
-    "stone": 10
+    "stone": 20
   },
   "families": [
     {

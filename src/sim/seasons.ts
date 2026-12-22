@@ -7,7 +7,7 @@ import { refillBushes } from './nodes';
 import { forestNote } from './forestOutlook';
 import { fonoSummary } from './fonoStories';
 import { askToSettle, holdDueFestivals } from './festival';
-import { births, deaths, expectedBirths, weddings } from './life';
+import { births, courtship, deaths, expectedBirths, weddings } from './life';
 import { joinFamilyTrade } from './jobs';
 import { tierSummary } from './progression';
 import { dailyHeatingNeed, familyFoodNeed, winterWoodNeed } from './winter';
@@ -96,11 +96,12 @@ function whatsNext(state: GameState): string {
 /** Runs once when a new season begins. */
 export function startSeason(state: GameState): void {
   const { year, season } = calendarOf(state.day);
-  if (season === SEASONS[0]) {
-    deaths(state);
-    comeOfAge(state);
-    weddings(state);
-  }
+  // A villager's whole youth passes in a few seasons, so lives move every season, not once a year.
+  deaths(state);
+  comeOfAge(state);
+  weddings(state);
+  // Winter courting is the fonó's (`winterEvening`); the rest of the year couples meet at work and in the street, less often than by its warm fire.
+  if (season !== SEASONS[3]) courtship(state, () => nextRandom(state), balance.life.courtshipOutdoors, undefined, (w, m) => `${fullName(state, w)} and ${fullName(state, m)} are courting.`);
   if (season === SEASONS[1]) refillBushes(state);
   if (season === SEASONS[3]) state.fono = { ...emptyFono(), warm: state.fono.warm };
   births(state);

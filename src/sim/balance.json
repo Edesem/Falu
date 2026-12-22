@@ -12,7 +12,8 @@
     "breadValue": 1.5
   },
   "comingOfAgeYears": 15,
-  "childYearsPerYear": 5,
+  "childYearsPerSeason": 5,
+  "adultYearsPerSeason": 2,
   "elderFromYears": 60,
   "jobs": {
     "farmer": {
@@ -36,27 +37,27 @@
     "woodcutter": {
       "resource": "wood",
       "perDay": {
-        "spring": 6,
-        "summer": 6,
-        "autumn": 6,
-        "winter": 6
+        "spring": 30,
+        "summer": 30,
+        "autumn": 30,
+        "winter": 30
       }
     },
     "reedCutter": {
       "resource": "reed",
       "perDay": {
-        "spring": 4,
-        "summer": 4,
-        "autumn": 4,
+        "spring": 8,
+        "summer": 8,
+        "autumn": 8,
         "winter": 0
       }
     },
     "clayDigger": {
       "resource": "clay",
       "perDay": {
-        "spring": 4,
-        "summer": 4,
-        "autumn": 4,
+        "spring": 8,
+        "summer": 8,
+        "autumn": 8,
         "winter": 0
       }
     },
@@ -119,10 +120,10 @@
     "miner": {
       "resource": "stone",
       "perDay": {
-        "spring": 5,
-        "summer": 5,
-        "autumn": 5,
-        "winter": 3
+        "spring": 15,
+        "summer": 15,
+        "autumn": 15,
+        "winter": 9
       }
     },
     "miller": {
@@ -150,7 +151,7 @@
     "familyTradeBonus": 0.25,
     "familyTradeLearning": 2,
     "elderTeachingLearning": 1.5,
-    "skillPerSeason": 0.025,
+    "skillPerSeason": 0.06,
     "maxSkill": 0.5,
     "smithSpeedEach": 0.1,
     "smithSpeedMax": 0.2,
@@ -350,12 +351,12 @@
   "buildings": {
     "house": {
       "cost": {
-        "wood": 40,
-        "reed": 30,
-        "clay": 30,
-        "stone": 10
+        "wood": 120,
+        "reed": 40,
+        "clay": 40,
+        "stone": 20
       },
-      "buildPoints": 40,
+      "buildPoints": 300,
       "size": [
         1,
         1
@@ -364,9 +365,9 @@
     },
     "field": {
       "cost": {
-        "wood": 10
+        "wood": 30
       },
-      "buildPoints": 10,
+      "buildPoints": 60,
       "size": [
         3,
         3
@@ -378,9 +379,9 @@
     },
     "woodcutterHut": {
       "cost": {
-        "wood": 20
+        "wood": 60
       },
-      "buildPoints": 15,
+      "buildPoints": 90,
       "size": [1.5, 1.5],
       "rule": "nearForest",
       "jobs": {
@@ -390,9 +391,9 @@
     },
     "reedBed": {
       "cost": {
-        "wood": 10
+        "wood": 30
       },
-      "buildPoints": 10,
+      "buildPoints": 60,
       "size": [
         2,
         2
@@ -404,9 +405,9 @@
     },
     "clayPit": {
       "cost": {
-        "wood": 15
+        "wood": 40
       },
-      "buildPoints": 12,
+      "buildPoints": 75,
       "size": [
         2,
         2
@@ -418,10 +419,10 @@
     },
     "storehouse": {
       "cost": {
-        "wood": 50,
-        "clay": 20
+        "wood": 150,
+        "clay": 40
       },
-      "buildPoints": 30,
+      "buildPoints": 200,
       "size": [
         1,
         1
@@ -431,9 +432,9 @@
     },
     "green": {
       "cost": {
-        "wood": 10
+        "wood": 30
       },
-      "buildPoints": 10,
+      "buildPoints": 60,
       "size": [
         2,
         2
@@ -442,9 +443,9 @@
     },
     "quarry": {
       "cost": {
-        "wood": 20
+        "wood": 60
       },
-      "buildPoints": 15,
+      "buildPoints": 90,
       "size": [1.7, 1.7],
       "rule": "nearOutcrop",
       "radius": 4,
@@ -454,9 +455,9 @@
     },
     "gatherersHut": {
       "cost": {
-        "wood": 15
+        "wood": 45
       },
-      "buildPoints": 12,
+      "buildPoints": 75,
       "size": [1.8, 1.8],
       "rule": "open",
       "radius": 8,
@@ -466,11 +467,11 @@
     },
     "spinningHouse": {
       "cost": {
-        "wood": 40,
-        "clay": 20,
-        "reed": 15
+        "wood": 120,
+        "clay": 40,
+        "reed": 30
       },
-      "buildPoints": 30,
+      "buildPoints": 200,
       "size": [2.1, 1.5],
       "rule": "nearStreet",
       "jobs": {
@@ -479,62 +480,62 @@
       }
     },
     "mill": {
-      "cost": { "wood": 40, "stone": 20, "clay": 10 },
-      "buildPoints": 30,
+      "cost": { "wood": 140, "stone": 50, "clay": 25 },
+      "buildPoints": 220,
       "size": [1.8, 1.8],
       "rule": "open",
       "jobs": { "miller": 2 }
     },
     "bakery": {
-      "cost": { "wood": 30, "clay": 30, "stone": 10 },
-      "buildPoints": 25,
+      "cost": { "wood": 100, "clay": 60, "stone": 30 },
+      "buildPoints": 180,
       "size": [2.0, 2.0],
       "rule": "nearStreet",
       "jobs": { "baker": 2 }
     },
     "sheepfold": {
-      "cost": { "wood": 40, "reed": 15 },
-      "buildPoints": 25,
+      "cost": { "wood": 120, "reed": 35 },
+      "buildPoints": 160,
       "size": [2.8, 2.0],
       "rule": "open",
       "jobs": { "shepherd": 2 }
     },
     "embroideryWorkshop": {
-      "cost": { "wood": 30, "clay": 15, "reed": 10 },
-      "buildPoints": 25,
+      "cost": { "wood": 100, "clay": 35, "reed": 25 },
+      "buildPoints": 170,
       "size": [1.8, 1.5],
       "rule": "nearStreet",
       "jobs": { "embroiderer": 3 }
     },
     "cowshed": {
-      "cost": { "wood": 30, "reed": 10, "clay": 10 },
-      "buildPoints": 24,
+      "cost": { "wood": 100, "reed": 25, "clay": 25 },
+      "buildPoints": 160,
       "size": [2.4, 1.7],
       "rule": "nearStreet",
       "jobs": { "milker": 2 }
     },
     "dairy": {
-      "cost": { "wood": 30, "clay": 20, "reed": 10, "stone": 10 },
-      "buildPoints": 28,
+      "cost": { "wood": 100, "clay": 45, "reed": 25, "stone": 25 },
+      "buildPoints": 180,
       "size": [1.8, 1.5],
       "rule": "nearStreet",
       "jobs": { "cheesemaker": 2 }
     },
     "well": {
       "cost": {
-        "wood": 20,
-        "stone": 15
+        "wood": 50,
+        "stone": 40
       },
-      "buildPoints": 20,
+      "buildPoints": 120,
       "size": [1.4, 1.4],
       "rule": "nearStreet"
     },
-    "waysideCross": { "cost": { "wood": 10, "stone": 10 }, "buildPoints": 6, "size": [0.6, 0.6], "rule": "open", "decoration": true },
-    "bench": { "cost": { "wood": 8 }, "buildPoints": 3, "size": [0.9, 0.45], "rule": "open", "decoration": true },
-    "flowerBed": { "cost": { "wood": 4, "clay": 4 }, "buildPoints": 3, "size": [1.1, 0.7], "rule": "open", "decoration": true },
-    "fence": { "cost": { "wood": 6 }, "buildPoints": 3, "size": [1.8, 0.2], "rule": "open", "decoration": true },
-    "noticeBoard": { "cost": { "wood": 10 }, "buildPoints": 4, "size": [0.9, 0.3], "rule": "open", "decoration": true },
-    "maypole": { "cost": { "wood": 20 }, "buildPoints": 8, "size": [0.7, 0.7], "rule": "open", "decoration": true }
+    "waysideCross": { "cost": { "wood": 30, "stone": 20 }, "buildPoints": 40, "size": [0.6, 0.6], "rule": "open", "decoration": true },
+    "bench": { "cost": { "wood": 20 }, "buildPoints": 20, "size": [0.9, 0.45], "rule": "open", "decoration": true },
+    "flowerBed": { "cost": { "wood": 12, "clay": 10 }, "buildPoints": 20, "size": [1.1, 0.7], "rule": "open", "decoration": true },
+    "fence": { "cost": { "wood": 15 }, "buildPoints": 20, "size": [1.8, 0.2], "rule": "open", "decoration": true },
+    "noticeBoard": { "cost": { "wood": 30 }, "buildPoints": 25, "size": [0.9, 0.3], "rule": "open", "decoration": true },
+    "maypole": { "cost": { "wood": 60 }, "buildPoints": 50, "size": [0.7, 0.7], "rule": "open", "decoration": true }
   },
   "house": {
     "largeCostFactor": 1.5,
@@ -542,18 +543,19 @@
       "small": 5,
       "large": 8
     },
-    "porchWood": 5
+    "porchWood": 50,
+    "growth": { "freeHouses": 4, "perHouse": 0.05, "max": 2.5 }
   },
   "houseUpgrades": {
     "maxInscription": 40,
     "washColours": { "white": "#f7f3ea", "cream": "#f1e4bd", "ochre": "#e3c58a", "rose": "#ecc9c0", "sky": "#cfe0ea" },
     "list": [
-      { "id": "largerHouse", "label": "Larger house", "node": "largerHouses", "points": 30, "cost": { "wood": 25, "reed": 15, "clay": 20, "stone": 8 } },
-      { "id": "porch", "label": "Porch", "node": "porches", "points": 8, "cost": { "wood": 12 } },
-      { "id": "carvedGate", "label": "Carved gate", "node": "carvedGate", "points": 10, "cost": { "wood": 15 } },
-      { "id": "whitewash", "label": "Whitewash colour", "node": "whitewash", "points": 6, "cost": { "clay": 8, "stone": 3 } },
-      { "id": "shingleRoof", "label": "Shingle roof", "node": "roofTypes", "points": 15, "cost": { "wood": 30 } },
-      { "id": "thatchRoof", "label": "Thatched roof", "node": "roofTypes", "points": 12, "cost": { "reed": 25 } }
+      { "id": "largerHouse", "label": "Larger house", "node": "largerHouses", "points": 200, "cost": { "wood": 80, "reed": 25, "clay": 30, "stone": 15 } },
+      { "id": "porch", "label": "Porch", "node": "porches", "points": 75, "cost": { "wood": 60 } },
+      { "id": "carvedGate", "label": "Carved gate", "node": "carvedGate", "points": 75, "cost": { "wood": 70 } },
+      { "id": "whitewash", "label": "Whitewash colour", "node": "whitewash", "points": 45, "cost": { "clay": 20, "stone": 8 } },
+      { "id": "shingleRoof", "label": "Shingle roof", "node": "roofTypes", "points": 120, "cost": { "wood": 120 } },
+      { "id": "thatchRoof", "label": "Thatched roof", "node": "roofTypes", "points": 100, "cost": { "reed": 50 } }
     ]
   },
   "storage": {
@@ -561,8 +563,8 @@
   },
   "fishersPerPond": 3,
   "heating": {
-    "winter": 2,
-    "other": 0.5
+    "winter": 5,
+    "other": 1
   },
   "spoilagePerDay": 0.003,
   "productLimits": { "total": 8, "shown": 4 },
@@ -625,7 +627,7 @@
     "twoFamilies": 180,
     "poorBelow": 50,
     "minFamilies": 2,
-    "firewood": 30,
+    "firewood": 60,
     "breadPoints": 2,
     "breadMax": 30,
     "embroideryPoints": 2,
@@ -735,18 +737,19 @@
   "life": {
     "marriageAge": [
       17,
-      40
+      45
     ],
     "courtshipChance": 0.5,
+    "courtshipOutdoors": 0.6,
     "birthAge": [
       18,
-      42
+      45
     ],
-    "birthChancePerSeason": 0.04,
+    "birthChancePerSeason": 0.4,
     "deathFromAge": 60,
-    "deathChanceAtStart": 0.015,
-    "deathChanceGrowth": 0.006,
-    "maxAge": 95,
+    "deathChanceAtStart": 0.15,
+    "deathChanceGrowth": 0.03,
+    "maxAge": 90,
     "girlChance": 0.5,
     "engagementMaxSprings": 2
   },
@@ -767,15 +770,15 @@
       "minHarvest": 1,
       "spacing": 0.7,
       "matureStock": 10,
-      "regrowYears": 4,
-      "loneStumpFactor": 0.25,
+      "regrowYears": 0.5,
+      "loneStumpFactor": 0.5,
       "spreadRadius": 1.5
     },
     "plant": {
       "cost": {
-        "wood": 2
+        "wood": 5
       },
-      "cuttableYears": 2,
+      "cuttableYears": 0.5,
       "spacing": 0.8,
       "footprint": 0.6
     },
@@ -799,7 +802,7 @@
     },
     "outcrop": {
       "count": 8,
-      "amount": 400
+      "amount": 800
     },
     "sheep": {
       "count": [
@@ -882,23 +885,23 @@
     ],
     "gather": {
       "tree": {
-        "secondsPerUnit": 1,
+        "secondsPerUnit": 5,
         "carry": 10
       },
       "stone": {
-        "secondsPerUnit": 1,
+        "secondsPerUnit": 5,
         "carry": 10
       },
       "bush": {
-        "secondsPerUnit": 1,
+        "secondsPerUnit": 3,
         "carry": 10
       },
       "outcrop": {
-        "secondsPerUnit": 1,
+        "secondsPerUnit": 5,
         "carry": 10
       },
       "sheep": {
-        "secondsPerUnit": 1.5,
+        "secondsPerUnit": 4,
         "carry": 10
       }
     },

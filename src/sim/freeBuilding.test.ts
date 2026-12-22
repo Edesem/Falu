@@ -278,7 +278,7 @@ describe('sites and spots', () => {
     const s = bareWorld();
     s.resources.wood = 100;
     expect(applyCommand(s, { type: 'placeBuilding', kind: 'field', x: 15, y: 10, rot: 0 })).toBeNull();
-    expect(s.resources.wood).toBe(90);
+    expect(s.resources.wood).toBe(70);
     const site = s.buildings[0];
     expect(applyCommand(s, { type: 'cancelSite', buildingId: site.id })).toBeNull();
     expect(s.resources.wood).toBe(100);

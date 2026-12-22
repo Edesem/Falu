@@ -19,6 +19,9 @@ function setup() {
   return { s, who };
 }
 
+/** Seconds of work for one wood by someone with no skill. */
+const WOOD = balance.orders.gather.tree.secondsPerUnit;
+
 let nextId = 5000;
 function addNode(s: GameState, who: Villager, kind: NodeKind, dx: number, amount: number): GameNode {
   const [hx, hy] = homePoint(s, who);
@@ -48,14 +51,14 @@ function until(s: GameState, done: () => boolean, max = 200, step = 0.05): numbe
 const atNode = (who: Villager) => () => who.task?.type === 'gather' && who.task.leg === 'work';
 
 describe('gathering as it happens', () => {
-  it('takes one wood from the tree and puts it on the villager each second', () => {
+  it('takes the wood from the tree and puts it on the villager as the seconds pass', () => {
     const { s, who } = setup();
     const tree = addNode(s, who, 'tree', 5, 30);
     expect(order(s, who, tree.id)).toBeNull();
     until(s, atNode(who));
     expect(tree.amount).toBeGreaterThan(29.5); // they have only just arrived
     const before = tree.amount;
-    work(s, 2);
+    work(s, 2 * WOOD);
     expect(before - tree.amount).toBeCloseTo(2, 1);
     expect(who.carrying?.resource).toBe('wood');
     expect(who.carrying?.amount).toBeCloseTo(30 - tree.amount, 6);
@@ -93,7 +96,7 @@ describe('gathering as it happens', () => {
     const tree = addNode(s, who, 'tree', 5, 30);
     order(s, who, tree.id);
     until(s, atNode(who));
-    work(s, 5);
+    work(s, 5 * WOOD);
     expect(applyCommand(s, { type: 'cancelOrder', villagerId: who.id, dayFraction: s.dayClock })).toBeNull();
     expect(who.task).toBeUndefined();
     expect(who.carrying!.amount).toBeCloseTo(5, 1);
@@ -108,7 +111,7 @@ describe('gathering as it happens', () => {
     const { s, who } = setup();
     const tree = addNode(s, who, 'tree', 5, 15);
     order(s, who, tree.id);
-    work(s, 120);
+    work(s, 60 + 15 * WOOD);
     expect(s.resources.wood).toBeCloseTo(15, 6);
     expect(who.carrying).toBeUndefined();
     expect(who.task).toBeUndefined();
@@ -122,7 +125,7 @@ describe('gathering as it happens', () => {
     order(s, who, tree.id);
     until(s, atNode(who));
     const before = tree.amount;
-    work(s, 2);
+    work(s, 2 * WOOD);
     expect(before - tree.amount).toBeCloseTo(3, 1);
   });
 
@@ -131,7 +134,7 @@ describe('gathering as it happens', () => {
     const tree = addNode(s, who, 'tree', 5, 400);
     order(s, who, tree.id);
     until(s, atNode(who));
-    work(s, 3);
+    work(s, 3 * WOOD);
     expect(who.carrying!.amount).toBeGreaterThan(2.5);
     stepWork(s, WORK_DAY.leaveWork + 0.01);
     expect(who.carrying).toBeUndefined();
@@ -202,13 +205,13 @@ describe('loads in odd situations', () => {
     expect(who.carrying).toBeUndefined();
   });
 
-  it('picks berries a second at a time and ends the order when the season is over', () => {
+  it('picks berries as the seconds pass and ends the order when the season is over', () => {
     const { s, who } = setup();
     const bush = addNode(s, who, 'bush', 5, 400);
     order(s, who, bush.id);
     until(s, atNode(who));
     const before = bush.amount;
-    work(s, 2);
+    work(s, 2 * balance.orders.gather.bush.secondsPerUnit);
     expect(before - bush.amount).toBeCloseTo(2 * (1 + (who.skills.farmer ?? 0)), 1); // berries are picked faster with farming skill
     expect(who.carrying?.resource).toBe('food');
     s.day = 3 * balance.daysPerSeason + 5; // winter

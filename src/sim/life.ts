@@ -143,7 +143,7 @@ export function courtship(state: GameState, rand: Rand = () => nextRandom(state)
   return pairs;
 }
 
-/** Spring: courting couples marry, and the bride moves into the groom’s family. */
+/** As a season begins, courting couples marry, and the bride moves into the groom’s family. */
 export function weddings(state: GameState): void {
   let waiting = state.villagers.filter((v) => sexOf(v) === 'm' && v.betrothedId !== undefined);
   for (const man of waiting) if (!find(state, man.betrothedId)) man.betrothedId = man.betrothedOnDay = undefined;
@@ -165,7 +165,7 @@ export function weddings(state: GameState): void {
   // The rest wait for room in his house or for her to be free to leave, but not for ever.
   for (const man of waiting) {
     const woman = find(state, man.betrothedId)!;
-    // Courtship starts in winter, one season before the first spring.
+    // The season they got engaged in counts, then one more for every full year they have waited.
     const springsWaited = Math.floor((state.day - (man.betrothedOnDay ?? state.day)) / YEAR_DAYS) + 1;
     if (springsWaited < L.engagementMaxSprings) continue;
     for (const p of [man, woman]) p.betrothedId = p.betrothedOnDay = undefined;
@@ -241,14 +241,14 @@ export function births(state: GameState, rand: Rand = () => nextRandom(state)): 
   }
 }
 
-/** Chance that someone of this age passes away this year. */
+/** Chance that someone of this age passes away this season. */
 export function deathChance(age: number): number {
   if (age < L.deathFromAge) return 0;
   if (age >= L.maxAge) return 1;
   return L.deathChanceAtStart + (age - L.deathFromAge) * L.deathChanceGrowth;
 }
 
-/** Once a year, in spring, some of the old pass away. */
+/** As each season begins, some of the old pass away. */
 export function deaths(state: GameState, rand: Rand = () => nextRandom(state)): void {
   for (const v of [...state.villagers]) {
     const chance = deathChance(v.age);

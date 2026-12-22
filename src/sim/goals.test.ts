@@ -134,7 +134,7 @@ describe('people goals', () => {
     s.goals.active = s.goals.active.filter((g) => g.id === 'skilledWoodcutter');
     checkGoals(s);
     expect(s.goals.completed).not.toContain('skilledWoodcutter');
-    s.villagers[0].skills.woodcutter = 0.3;
+    s.villagers[0].skills.woodcutter = 0.4;
     checkGoals(s);
     expect(s.goals.completed).toContain('skilledWoodcutter');
   });
