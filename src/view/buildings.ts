@@ -19,13 +19,14 @@ import { mergeStatic } from './mergeStatic';
 import { freeze } from './staticMatrix';
 import { terrainHeight } from '../sim/terrain';
 import { buildMill } from './mill';
+import { buildChurch } from './churches';
+import { DARK_WOOD, SNOW, gableRoof, roofMaterial, tint } from './roofs';
+import { isChurch } from '../sim/churches';
 
 const WOOD = '#6b4a2e';
-const DARK_WOOD = '#4a3220';
 const PLASTER = '#f7f3ea';
 const RAW_CLAY = '#b99a76';
 const PLINTH = '#8d8478';
-const SNOW = '#f4f8fb';
 
 /**
  * How much bigger than its drawing each small building stands, so its door (0.38) is a little over a grown-up's
@@ -67,63 +68,6 @@ export interface BuildingLook {
   festive: boolean;
   /** What the family has added to a house, in its culture's colours (see `sim/decor.ts`). */
   decor?: { culture: Culture; kinds: DecorKind[] };
-}
-
-/** A '#rrggbb' colour made lighter (k > 1) or darker (k < 1). */
-function tint(hex: string, k: number): string {
-  const c = new THREE.Color(hex);
-  c.r = Math.min(1, c.r * k);
-  c.g = Math.min(1, c.g * k);
-  c.b = Math.min(1, c.b * k);
-  return '#' + c.getHexString();
-}
-
-function roofMaterial(kind: 'thatch' | 'shingle', season: Season, shade = 1): THREE.Material {
-  if (season === 'winter') return mat(SNOW, { map: kind, rough: 0.8 });
-  // Round the shade so similar roofs share one material.
-  const k = Math.round(shade * 20) / 20;
-  return kind === 'thatch' ? mat(tint('#c9a463', k), { map: 'thatch' }) : mat(tint('#7a5236', k), { map: 'shingle' });
-}
-
-/** A steep gable roof over a wall box of half-width hw and length len, ridge along z. */
-function gableRoof(
-  g: THREE.Object3D,
-  hw: number,
-  len: number,
-  wallTop: number,
-  rise: number,
-  roof: THREE.Material,
-  gableMat: THREE.Material,
-  overhang = 0.07,
-  cover = 1,
-): void {
-  const slope = Math.hypot(hw + overhang, rise + overhang * (rise / hw));
-  const angle = Math.atan2(rise, hw);
-  const L = len + overhang * 2;
-  for (const side of [-1, 1]) {
-    const w = slope * cover;
-    const m = part(g, box(+w.toFixed(3), 0.035, +L.toFixed(3)), roof);
-    // Hinge the slope at the ridge and let it fall outwards.
-    const cx = side * (Math.cos(angle) * (slope - w / 2));
-    const cy = wallTop + rise - Math.sin(angle) * (slope - w / 2) + 0.015;
-    m.position.set(cx, cy, 0);
-    m.rotation.z = -side * angle;
-  }
-  // Gable triangles (boarded, like Hungarian village gables).
-  const tri = geo(`gable${hw},${rise}`, () => {
-    const s = new THREE.Shape();
-    s.moveTo(-hw, 0);
-    s.lineTo(hw, 0);
-    s.lineTo(0, rise);
-    s.closePath();
-    return new THREE.ShapeGeometry(s);
-  });
-  for (const end of [-1, 1]) {
-    const m = part(g, tri, gableMat, 0, wallTop, end * (len / 2 + 0.002));
-    m.rotation.y = end > 0 ? 0 : Math.PI;
-  }
-  // Ridge beam.
-  part(g, box(0.04, 0.04, +(L + 0.02).toFixed(3)), mat(DARK_WOOD), 0, wallTop + rise + 0.03, 0);
 }
 
 /** The fonó's own glass, so its windows can glow on winter evenings while the houses' glow follows the night. */
@@ -800,7 +744,8 @@ export function buildingModelUnmerged(s: GameState, b: Building, look: BuildingL
     else decorationSite(g, b, fill);
     return g;
   }
-  if (!b.done) site(g, b, look);
+  if (isChurch(b.kind)) buildChurch(g, b, look.season);
+  else if (!b.done) site(g, b, look);
   else if (b.kind === 'house') house(g, b, look, s.map.seed ?? 0);
   else if (b.kind === 'woodcutterHut') woodcutterHut(g, look);
   else if (b.kind === 'quarry') quarry(g, look);

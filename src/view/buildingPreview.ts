@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { BUILDING_KINDS, BUILDING_SPECS, DEFAULT_HOUSE, type Building, type BuildingKind, type HouseOptions } from '../sim/map';
+import { isChurch } from '../sim/churches';
 import { createInitialState, type GameState } from '../sim/state';
 import { buildingModelUnmerged } from './buildings';
 import { whenIdle } from './idle';
@@ -100,11 +101,13 @@ async function draw(kind: BuildingKind, house?: HouseOptions, sign?: SignLook): 
     const b: Building = { id: -1, kind, x: 0, y: 0, rot: 0, w, h, required: 1, progress: 1, done: true, house: kind === 'house' ? { ...DEFAULT_HOUSE, ...house } : undefined };
     const model = buildingModelUnmerged(s, b, { season: 'summer', inhabited: false, festive: false, familyColor: '#b3213b' });
     model.position.set(0, 0, 0);
-    model.rotation.y = Math.PI * 0.12;
+    // A church is known by its tower and front, which stand on the far side of the other models' view.
+    const church = isChurch(kind);
+    model.rotation.y = Math.PI * (church ? 1.36 : 0.12);
 
     const scene = new THREE.Scene();
     scene.add(model);
-    const ground = new THREE.Mesh(new THREE.CircleGeometry(2.6, 40), new THREE.MeshStandardMaterial({ color: '#8fa666', roughness: 1 }));
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(isChurch(kind) ? 5 : 2.6, 40), new THREE.MeshStandardMaterial({ color: '#8fa666', roughness: 1 }));
     ground.rotation.x = -Math.PI / 2;
     ground.position.y = -0.01;
     scene.add(ground);
@@ -117,10 +120,10 @@ async function draw(kind: BuildingKind, house?: HouseOptions, sign?: SignLook): 
     const box = new THREE.Box3().setFromObject(model);
     const size = box.getSize(new THREE.Vector3());
     const centre = box.getCenter(new THREE.Vector3());
-    const span = Math.max(size.x, size.z, size.y * 1.3, 1);
+    const span = church ? Math.max(size.x, size.y) * 1.25 : Math.max(size.x, size.z, size.y * 1.3, 1);
     const camera = new THREE.PerspectiveCamera(30, PREVIEW_W / PREVIEW_H, 0.1, 100);
-    camera.position.set(centre.x + span * 0.9, centre.y + span * 1.05, centre.z + span * 1.55);
-    camera.lookAt(centre.x, centre.y - size.y * 0.1, centre.z);
+    camera.position.set(centre.x + span * 0.9, centre.y + span * (church ? 0.6 : 1.05), centre.z + span * 1.55);
+    camera.lookAt(centre.x, centre.y - size.y * (church ? 0.08 : 0.1), centre.z);
 
     // The first draws need new shaders: wait for them in the background, not inside render().
     await compileInBackground(gl, scene, camera, scene, null);
