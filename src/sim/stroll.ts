@@ -1,6 +1,7 @@
 import balance from './balance.json';
 import { DAYLIGHT_SECONDS_PER_DAY, walkUnitsPerDay } from './orders';
 import { distanceToPaths, pathSamples } from './paths';
+import { inWater } from './world';
 import { blockedAt, findPath, pathLength, pointAlong, type Pt } from './pathfinding';
 import { createRng } from './rng';
 import type { Path } from './map';
@@ -39,6 +40,29 @@ const cache = new WeakMap<GameState, Map<number, Plan>>();
 
 const gap = (a: Pt, b: Pt) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 
+/**
+ * How hard a stroll looks for a way (straight-line tests). A search for somewhere there is no way to, say across a stream,
+ * covers the whole map before it gives up, and a stroll is never worth that.
+ */
+const SEARCH_CHECKS = 20000;
+
+/** Ways already looked for, found or not, until the village changes: a household asks the same ones. */
+const found = new WeakMap<GameState, { world: string; ways: Map<string, Pt[] | null> }>();
+
+function wayTo(s: GameState, world: string, a: Pt, b: Pt): Pt[] | null {
+  let memo = found.get(s);
+  if (!memo || memo.world !== world) found.set(s, (memo = { world, ways: new Map() }));
+  const key = `${a.join()}>${b.join()}`;
+  let way = memo.ways.get(key);
+  if (way === undefined) memo.ways.set(key, (way = findPath(s, a, b, undefined, SEARCH_CHECKS)));
+  return way;
+}
+
+function crossesWater(s: GameState, a: Pt, b: Pt): boolean {
+  const n = Math.ceil(gap(a, b) / 0.25);
+  return Array.from({ length: n }, (_, i) => pointAlong([a, b], (i + 1) / n)).some((p) => inWater(s.map, p[0], p[1]));
+}
+
 const resampled = new WeakMap<Path, { line: readonly Pt[]; points: Pt[] }>();
 
 /** A street as points about half a unit apart, so a stroll can stop or turn anywhere along it. */
@@ -70,7 +94,7 @@ function nearStreets(s: GameState, anchor: Pt): Pt[][] {
 }
 
 /** Lays the walk out from `from` at the moment `start`, round `anchor`. `fresh` is the day's first setting out. */
-function lay(s: GameState, v: Villager, anchor: Pt, from: Pt, start: number, fresh: boolean): Leg[] {
+function lay(s: GameState, v: Villager, anchor: Pt, from: Pt, start: number, fresh: boolean, village: string): Leg[] {
   const rng = createRng(Math.imul(s.map.seed ?? 0, 31) ^ Math.imul(v.id, 0x9e3779b1) ^ Math.imul(s.day + 1, 0x85ebca6b));
   const between = ([lo, hi]: number[]) => lo + rng() * (hi - lo);
   const pace = walkUnitsPerDay(s) * S.pace;
@@ -97,7 +121,9 @@ function lay(s: GameState, v: Villager, anchor: Pt, from: Pt, start: number, fre
   /** Whether the straight walk to `spot` is open ground all the way. */
   const clear = (spot: Pt) => {
     const reach = gap(here, spot) + 1.5;
-    const close = { ...around, nodes: around.nodes.filter((n) => Math.abs(n.x - here[0]) < reach && Math.abs(n.y - here[1]) < reach) };
+    // Far from home (after an order, say) the trees near home are not the ones in the way.
+    const pool = gap(here, anchor) <= S.range + 2 && gap(spot, anchor) <= S.range + 2 ? around.nodes : s.nodes;
+    const close = { ...around, nodes: pool.filter((n) => Math.abs(n.x - here[0]) < reach && Math.abs(n.y - here[1]) < reach) };
     const n = Math.ceil(gap(here, spot) / 0.25);
     for (let i = 1; i <= n; i++) {
       const p = pointAlong([here, spot], i / n);
@@ -116,14 +142,16 @@ function lay(s: GameState, v: Villager, anchor: Pt, from: Pt, start: number, fre
 
   /** Potters about the anchor: what there is to do with no path to walk. */
   const potter = () => {
+    // Left far from home, they head back first.
+    if (gap(here, anchor) > S.homeRadius + 1) walk(findPath(s, here, anchor) ?? [here]);
     while (now < END) {
       const angle = rng() * 2 * Math.PI;
       const r = 1 + rng() * (S.homeRadius - 1);
       const spot: Pt = [anchor[0] + Math.cos(angle) * r, anchor[1] + Math.sin(angle) * r];
       if (clear(spot)) walk([here, spot]);
-      else if (!blockedAt(around, spot[0], spot[1])) {
+      else if (!blockedAt(around, spot[0], spot[1]) && !crossesWater(s, here, spot)) {
         // Round whatever is in the way (the anchor may be inside a plot), but not on a long way round.
-        const way = findPath(s, here, spot);
+        const way = wayTo(s, village, here, spot);
         if (way && pathLength(way) <= 3 * gap(here, spot)) walk(way);
       }
       pause();
@@ -135,12 +163,6 @@ function lay(s: GameState, v: Villager, anchor: Pt, from: Pt, start: number, fre
   if (fresh) stand(rng() * S.firstPauseSeconds);
   if (!streets.length) return potter();
 
-  // Set out for the nearest point of a path.
-  let street = streets[0];
-  let at = 0;
-  for (const pts of streets) pts.forEach((p, i) => {
-    if (gap(p, here) < gap(street[at], here)) [street, at] = [pts, i];
-  });
   /** A point of the street, a little to one side of its middle: each person keeps their own line. */
   const side = (rng() * 2 - 1) * S.sideways;
   const lane = (pts: Pt[], i: number): Pt => {
@@ -149,8 +171,21 @@ function lay(s: GameState, v: Villager, anchor: Pt, from: Pt, start: number, fre
     const len = gap(a, b) || 1;
     return [pts[i][0] - ((b[1] - a[1]) / len) * side, pts[i][1] + ((b[0] - a[0]) / len) * side];
   };
-  const way = findPath(s, here, lane(street, at));
-  if (!way) return potter(); // across water with no crossing
+  // Set out for the nearest point of a path that can be walked to: the nearest of all may be over the water.
+  const nearest = streets
+    .map((pts) => ({ pts, at: pts.reduce((best, p, i) => (gap(p, here) < gap(pts[best], here) ? i : best), 0) }))
+    .sort((a, b) => gap(a.pts[a.at], here) - gap(b.pts[b.at], here));
+  let street = nearest[0].pts;
+  let at = 0;
+  let way: Pt[] | null = null;
+  for (const c of nearest.slice(0, 3)) {
+    way = wayTo(s, village, here, lane(c.pts, c.at));
+    if (way) {
+      [street, at] = [c.pts, c.at];
+      break;
+    }
+  }
+  if (!way) return potter(); // all across water with no crossing
   walk(way);
 
   let dir = rng() < 0.5 ? -1 : 1;
@@ -238,10 +273,10 @@ export function strollPosition(s: GameState, v: Villager, anchor: Pt, dayFractio
   const key = `${s.day}|${start}|${setOut ? from.join() : ''}`;
   const world = worldMarks(s, anchor);
   let plan = byId.get(v.id);
-  if (!plan || plan.key !== key) byId.set(v.id, (plan = { key, world, legs: lay(s, v, anchor, from, start, true), seen: start }));
+  if (!plan || plan.key !== key) byId.set(v.id, (plan = { key, world, legs: lay(s, v, anchor, from, start, true, world), seen: start }));
   else if (plan.world !== world) {
     const here = spotAt(plan.legs, plan.seen) ?? from;
-    plan.legs = [...upTo(plan.legs, plan.seen), ...lay(s, v, anchor, here, plan.seen, false)];
+    plan.legs = [...upTo(plan.legs, plan.seen), ...lay(s, v, anchor, here, plan.seen, false, world)];
     plan.world = world;
   }
   plan.seen = Math.max(plan.seen, t);

@@ -297,7 +297,12 @@ function routinePosition(s: GameState, v: Villager, dayFraction: number, house: 
   }
   if (!workAt && strolls(v)) {
     const anchor = staysPut(s, v) ? home : yardOf(s, v);
-    const setOut = v.lead?.day === s.day && v.lead.at < LEAVE_WORK ? v.lead : undefined;
+    let setOut = v.lead?.day === s.day && v.lead.at < LEAVE_WORK ? v.lead : undefined;
+    // Yesterday's walk home that runs on into this morning: the stroll begins when they get in.
+    if (v.lead && v.lead.day < s.day) {
+      const arrives = v.lead.at + walkLength(s, [v.lead.x, v.lead.y], home) / walkUnitsPerDay(s, v.lead.day) - (s.day - v.lead.day);
+      if (arrives > AT_WORK) setOut = { x: anchor[0], y: anchor[1], day: s.day, at: arrives };
+    }
     if (setOut && dayFraction < LEAVE_WORK) return strollPosition(s, v, anchor, dayFraction, setOut);
     workAt = (w) => strollPosition(s, v, anchor, AT_WORK + w * (LEAVE_WORK - AT_WORK), setOut);
   }

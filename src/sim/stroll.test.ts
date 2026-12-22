@@ -165,6 +165,59 @@ describe('strolling when the village is awkward or changing', () => {
   });
 });
 
+describe('strolling where the way is hard', () => {
+  const water = (s: GameState, y: number) => s.map.regions.push({ kind: 'pond', points: [[0, y], [s.map.width, y], [s.map.width, y + 0.6], [0, y + 0.6]] });
+
+  it('does not freeze the game when water cuts off half of where they might go', () => {
+    const s = createFullVillage(1);
+    s.map.paths = [];
+    water(s, 8.6);
+    for (const v of s.villagers) v.job = 'idle';
+    const from = performance.now();
+    for (const v of s.villagers) villagerPosition(s, v, 0.4, true);
+    expect(performance.now() - from).toBeLessThan(2000);
+  });
+
+  it('walks the next path along when the nearest is over the water', () => {
+    const { s, v } = village();
+    s.nodes = [];
+    water(s, 8.6);
+    s.map.paths = [
+      { id: 900, width: 0.7, points: [[9, 7.8], [24, 7.8]] }, // 3 from the door, across the water
+      { id: 901, width: 0.7, points: [[9, 17], [24, 17]] },
+    ];
+    const seen = day(s, v);
+    expect(share(seen, (p) => Math.abs(p[1] - 17) < 0.5)).toBeGreaterThan(0.4);
+    expect(seen.every((p) => p[1] > 9)).toBe(true);
+  });
+
+  it('goes round the trees on the way back from far off', () => {
+    const { s, v } = village();
+    s.map.paths = [];
+    const from: Point = [50, 40];
+    s.nodes = [];
+    for (let i = -40; i <= 40; i++) s.nodes.push({ id: 2000 + i, kind: 'tree', x: 40 + i * 0.3, y: 30 - i * 0.3, amount: 10 });
+    v.stay = { x: 20, y: 17 }; // waiting on open grass, not inside a plot
+    v.lead = { x: from[0], y: from[1], day: s.day, at: 0.2 };
+    const hits = day(s, v).filter((p) => blockedAt({ map: s.map, buildings: [], plots: [], nodes: s.nodes }, p[0], p[1]));
+    expect(hits).toEqual([]);
+  });
+
+  it('does not leap when a walk home runs into the next morning', () => {
+    const { s, v } = village();
+    s.day = 3 * balance.daysPerSeason; // winter, when the way takes twice as long
+    const home = yardOf(s, v);
+    v.lead = { x: home[0] + 70, y: home[1] + 20, day: s.day, at: 0.97 };
+    s.day++;
+    let prev = villagerPosition(s, v, 0, true);
+    for (let f = DT; f < leaveWork; f += DT) {
+      const p = villagerPosition(s, v, f, true);
+      expect(dist(p, prev), `at ${f}`).toBeLessThanOrEqual(DT * balance.orders.walkUnitsPerDay * 1.05);
+      prev = p;
+    }
+  });
+});
+
 describe('an idle villager still goes out of an evening', () => {
   it('wears a track and lifts the fog on the way to the fonó', () => {
     const s = createFullVillage(1);
