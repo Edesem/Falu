@@ -1,3 +1,4 @@
+import { endRound } from './orders';
 import balance from './balance.json';
 import data from './events.json';
 import { calendarOf, type Season } from './calendar';
@@ -161,6 +162,7 @@ function lend(state: GameState, count: number, days: number): number {
   const chosen = free.slice(0, count);
   for (const v of chosen) {
     state.events.away.push({ villagerId: v.id, job: v.job, until: state.day + days });
+    endRound(state, v);
     v.job = 'idle';
   }
   return chosen.length;

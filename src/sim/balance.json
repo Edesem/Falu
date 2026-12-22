@@ -912,6 +912,12 @@
       "home": 0.85
     },
     "stepSeconds": 1,
+    "rounds": {
+      "woodcutter": { "load": 10 },
+      "farmer": { "load": 1 },
+      "minWorkSeconds": 8,
+      "dayShare": 0.85
+    },
     "notifyMs": 150,
     "longPressMs": 450,
     "childKinds": [

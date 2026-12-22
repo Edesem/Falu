@@ -5,7 +5,7 @@ import { attendsFono, fonoOpen, isYoung } from './fonoAttendance';
 import { carolSingers, festivalById, festivalIdToday } from './festival';
 import { JOB_SPECS } from './jobs';
 import { bankPoint, distanceToWater, riverBankPoint } from './world';
-import { doorPoint, gatherSpot, homePoint, standingSpot, spotBeside, yardOf, yardPoint, villageCentre, familyHouse, walkerSpot, walkUnitsPerDay, WORK_DAY, bedOf, wayTo } from './orders';
+import { doorPoint, gatherSpot, homePoint, standingSpot, spotBeside, yardOf, yardPoint, villageCentre, familyHouse, walkerSpot, walkUnitsPerDay, roundSpot, WORK_DAY, bedOf, wayTo } from './orders';
 import type { Spot } from './doors';
 import { buildSpot, slotPoint } from './slots';
 import { builderSite } from './houseUpgrades';
@@ -301,6 +301,12 @@ function routinePosition(s: GameState, v: Villager, dayFraction: number, house: 
     // Played live by the sim: where they are now inside the working day, and where they were when it ended after.
     const here = gatherSpot(s, v, task);
     const dusk: Point = task.dusk ? [task.dusk.x, task.dusk.y] : here;
+    workAt = (w) => (w >= 1 ? dusk : here);
+  }
+  const round = v.round;
+  if (!workAt && round && round.job === v.job) {
+    const here = roundSpot(s, round);
+    const dusk: Point = round.dusk ? [round.dusk.x, round.dusk.y] : here;
     workAt = (w) => (w >= 1 ? dusk : here);
   }
   if (!workAt && strolls(v)) {

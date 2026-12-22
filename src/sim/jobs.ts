@@ -60,9 +60,22 @@ const NOTHING_LEFT: Partial<Record<WorkJob, string>> = {
   gatherer: 'The gatherers have nothing left in reach to pick. Build a hut by other bushes, or give them other work.',
 };
 
+/** What a villager's rounds have already brought in of today's share for the job they hold. */
+export function takenToday(state: GameState, v: Villager): number {
+  const h = v.harvest;
+  return h && h.day === state.day && h.job === v.job ? h.amount : 0;
+}
+
+/** Logs that a job's nodes are all used up, at most once a season: in a worn-out wood the odd tree grows back every few days and is cut again. */
+export function noteNothingLeft(state: GameState, job: WorkJob): void {
+  const text = NOTHING_LEFT[job] ?? 'A hut has nothing left in reach to work.';
+  if (!state.log.some((l) => l.text === text && state.day - l.day < balance.daysPerSeason)) addLog(state, text);
+}
+
 /**
  * What the jobs bring in on a day. Woodcutters, miners and gatherers work the nodes around their
- * building, so they bring in no more than is left there; with `apply` those nodes are used up.
+ * building, so they bring in no more than is left there; with `apply` those nodes are used up, and what
+ * the day's rounds already carried in (`rounds.ts`) is left out.
  */
 export function dailyProduction(state: GameState, apply = false): Partial<Resources> {
   const { season } = calendarOf(state.day);
@@ -78,7 +91,7 @@ export function dailyProduction(state: GameState, apply = false): Partial<Resour
     const spec = JOB_SPECS[v.job];
     const base = spec.perDay[season];
     if (!spec.resource || base === 0) continue;
-    const amount = base * workerOutputMultiplier(state, v);
+    const amount = Math.max(0, base * workerOutputMultiplier(state, v) - (apply ? takenToday(state, v) : 0));
     if (amount === 0) continue;
     if (NODE_JOBS[v.job]) {
       wanted[v.job] = (wanted[v.job] ?? 0) + amount;
@@ -97,12 +110,8 @@ export function dailyProduction(state: GameState, apply = false): Partial<Resour
     const had = apply && nodesInReach(state, job).length > 0;
     const got = room > 0 ? drawFromNodes(state, job, Math.min(want, room), apply) : 0;
     if (got > 0) out[r] = (out[r] ?? 0) + got;
-    // Said on the day the work itself uses up the last node in reach (not when a season hides them), and at most once a
-    // season: in a worn-out wood the odd tree grows back every few days and is cut again.
-    if (had && nodesInReach(state, job).length === 0) {
-      const text = NOTHING_LEFT[job] ?? 'A hut has nothing left in reach to work.';
-      if (!state.log.some((l) => l.text === text && state.day - l.day < balance.daysPerSeason)) addLog(state, text);
-    }
+    // Said on the day the work itself uses up the last node in reach (not when a season hides them).
+    if (had && nodesInReach(state, job).length === 0) noteNothingLeft(state, job);
   }
   // Heating comes after the day's work, so wood brought in today counts towards keeping the fonó warm.
   // Crafts go better by the warm fire of the fonó.

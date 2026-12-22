@@ -2,6 +2,7 @@ import { NODES, TIERS } from './progression';
 import { revealWalkedDay } from './sight';
 import { wearWalkedDay } from './wear';
 import { villagerPosition } from './positions';
+import { stepRounds } from './rounds';
 import balance from './balance.json';
 import { applyCommand, type Command } from './commands';
 import { bedtimeOf } from './bedtime';
@@ -146,7 +147,7 @@ export class GameStore {
     // Once the villagers start home at dark the player cannot move them until morning.
     if ((cmd.type === 'orderVillager' || cmd.type === 'cancelOrder' || cmd.type === 'setJob' || cmd.type === 'resolveDecision') && this.dayFraction >= WORK_DAY.leaveWork) return DUSK_REFUSAL;
     // Orders start from where the villagers are now, so play the work up to this moment first.
-    stepWork(this.state, this.dayFraction, this.nightStart);
+    this.playWork(this.dayFraction);
     const result = applyCommand(this.state, cmd);
     this.changed();
     return result;
@@ -171,7 +172,7 @@ export class GameStore {
     this.bedtime = undefined;
     if (to >= WORK_DAY.leaveWork) this.findBedtime();
     this.carryMs = msAtDayFraction(to, this.nightStart, this.bedtime);
-    stepWork(this.state, this.dayFraction, this.nightStart);
+    this.playWork(this.dayFraction);
     this.sightTo = this.dayFraction; // the jump is not a walk: nobody sees the ground along it
     this.changed();
   }
@@ -248,9 +249,16 @@ export class GameStore {
     this.changed();
   }
 
+  /** Plays the gatherers', builders', woodcutters' and farmers' day forward to `to`. */
+  private playWork(to: number): boolean {
+    const from = this.state.dayClock;
+    const worked = stepWork(this.state, to, this.nightStart);
+    return stepRounds(this.state, from, to, this.nightStart) || worked;
+  }
+
   /** Once the working day is over, plays it to its end and sees when the last villager will be in. */
   private findBedtime(): boolean {
-    const worked = stepWork(this.state, WORK_DAY.leaveWork, this.nightStart);
+    const worked = this.playWork(WORK_DAY.leaveWork);
     this.bedtime ??= bedtimeOf(this.state);
     return worked;
   }
@@ -281,7 +289,7 @@ export class GameStore {
     // Gatherers walk, work and carry as the day runs; the stores grow as each load reaches the house.
     let worked = false;
     if (this.speed !== 'paused') {
-      worked = stepWork(this.state, this.dayFraction, this.nightStart);
+      worked = this.playWork(this.dayFraction);
       // Villagers see the ground as they walk it today, not only when the day ends: looked at every `sightStep` of the
       // day, not every frame, each time from where the last look stopped.
       const frac = this.dayFraction;

@@ -176,6 +176,28 @@ export type Task =
       previousJob: Job;
     };
 
+/** The jobs whose day is played live, load by load (see `rounds.ts`). */
+export type RoundJob = 'woodcutter' | 'farmer';
+
+/** Where a hut or field worker is in their present trip. */
+export interface Round {
+  job: RoundJob;
+  /** Walking out to the work, working, carrying a load in, or finished for the day. */
+  leg: 'out' | 'work' | 'back' | 'done';
+  /** How far along the walk they are (0..1) while on the way out or back. */
+  t: number;
+  /** The spot they work (or, once finished, stand) at. */
+  at: [number, number];
+  /** Where the walk out started. */
+  from?: [number, number];
+  /** Where this load is being carried to. */
+  door?: [number, number];
+  /** The tree a woodcutter is on. */
+  nodeId?: number;
+  /** Where they were when the working day ended, from where the view walks them home. */
+  dusk?: { x: number; y: number };
+}
+
 export interface Villager {
   id: number;
   familyId: number;
@@ -185,7 +207,12 @@ export interface Villager {
   /** A direct order from the player, if any. */
   task?: Task;
   /** What they are holding from gathering: it goes into the village's stores when they reach the house. */
-  carrying?: { resource: Resource; amount: number };
+  /** `hut` is how much of it came from a job's round, which does not count as gathered by hand. */
+  carrying?: { resource: Resource; amount: number; hut?: number };
+  /** The trip a woodcutter or farmer is on today. */
+  round?: Round;
+  /** What their rounds have already taken of a day's share, so it is not paid twice. */
+  harvest?: { day: number; job: RoundJob; amount: number };
   /** Where they stood when a walk order ended, so they walk back to their routine from there instead of jumping. */
   lead?: Lead;
   /** Where an idle villager, or a builder with no site to work, waits: beside the building they last finished. Cleared by any new order or chosen job, or when a new building covers it. */
