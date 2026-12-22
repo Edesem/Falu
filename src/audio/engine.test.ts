@@ -20,6 +20,9 @@ class FakeContext {
   destination = new FakeNode();
   sampleRate = 8000;
   started: { kind: string; at: number; freq?: number; now?: number }[] = [];
+  /** How many buffers were cut off on the spot. */
+  stoppedNow = 0;
+  buffersMade = 0;
   resume() { this.state = 'running'; return Promise.resolve(); }
   gains: { gain: FakeParam }[] = [];
   createGain() {
@@ -40,7 +43,10 @@ class FakeContext {
     });
     return osc;
   }
+  createConvolver() { return Object.assign(new FakeNode(), { buffer: null as unknown }); }
+  createStereoPanner() { return Object.assign(new FakeNode(), { pan: new FakeParam() }); }
   createBuffer(_c: number, length: number) {
+    this.buffersMade++;
     const data = new Float32Array(length);
     return { getChannelData: () => data };
   }
@@ -48,8 +54,9 @@ class FakeContext {
     return Object.assign(new FakeNode(), {
       buffer: null as unknown,
       playbackRate: new FakeParam(),
-      start: (at = 0) => this.started.push({ kind: 'noise', at }),
-      stop: () => {},
+      start: (at = 0) => this.started.push({ kind: 'noise', at, now: this.currentTime }),
+      stop: (at?: number) => { if (at === undefined) this.stoppedNow++; },
+      onended: null as unknown,
     });
   }
 }
@@ -154,6 +161,40 @@ describe('audio engine', () => {
     engine.setSettings(settingsOf({ music: 1, sfx: 0, ambience: 0 }));
     engine.pump();
     expect(ctx().started.length).toBeGreaterThan(0);
+  });
+});
+
+describe('the band', () => {
+  it('plays every season with bowed and struck strings, never bare oscillators', () => {
+    for (const season of ['spring', 'summer', 'autumn', 'winter'] as const) {
+      const { engine, ctx } = setup(settingsOf({ sfx: 0, ambience: 0 }));
+      engine.unlock();
+      engine.setSeason(season);
+      engine.pump();
+      expect(ctx().started.length, season).toBeGreaterThan(0);
+      expect(ctx().started.filter((s) => s.kind === 'osc'), season).toEqual([]);
+    }
+  });
+
+  it('works notes out before they are due, so the game never waits for them', () => {
+    const { engine, ctx } = setup(settingsOf({ sfx: 0, ambience: 0 }));
+    engine.unlock();
+    engine.setSeason('winter');
+    engine.pump();
+    const [made, started] = [ctx().buffersMade, ctx().started.length];
+    for (let i = 0; i < 60; i++) engine.pump();
+    expect(ctx().started.length).toBe(started);
+    expect(ctx().buffersMade).toBeGreaterThan(made);
+  });
+
+  it('stops the old phrase when music is switched off, so it cannot overlap the next tune', () => {
+    const { engine, ctx } = setup(settingsOf({ sfx: 0, ambience: 0 }));
+    engine.unlock();
+    engine.setSeason('winter');
+    engine.pump();
+    const playing = ctx().started.length;
+    engine.setSettings(settingsOf({ music: 0, sfx: 0, ambience: 0 }));
+    expect(ctx().stoppedNow).toBe(playing);
   });
 });
 
