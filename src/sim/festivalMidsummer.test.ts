@@ -145,13 +145,13 @@ describe('Midsummer bonfires (Szent Iván / Sânziene)', () => {
 
   it('wood spent on the bigger bonfire still counts as firewood, so preparing cannot cancel the festival', () => {
     const s = ready();
-    s.resources.wood = 60;
+    s.resources.wood = 100;
     expect(applyCommand(s, { type: 'prepareFestival', festival: 'midsummer', choice: 'bonfire' })).toBeNull();
     expect(s.resources.wood).toBe(20);
     expect(festivalProblems(s, 'midsummer')).not.toContain('Stack firewood for the bonfire');
     holdFestival(s, 'midsummer');
     expect(s.festival.result).toMatchObject({ held: true });
-    expect(s.resources.wood).toBe(20); // the 40 wood of the bonfire already was the firewood
+    expect(s.resources.wood).toBe(20); // the 80 wood of the bonfire already was the firewood
   });
 
   it('gives no feast warning while the next festival has no feast', () => {
@@ -164,7 +164,7 @@ describe('Midsummer bonfires (Szent Iván / Sânziene)', () => {
   it('only wood prepared for this festival counts as its firewood', () => {
     const s = ready();
     s.resources.wood = 0;
-    s.festival.prepared = { harvest: ['table'] }; // 40 wood spent on the harvest festival's table
+    s.festival.prepared = { harvest: ['table'] }; // 80 wood spent on the harvest festival's table
     expect(festivalProblems(s, 'midsummer')).toContain('Stack firewood for the bonfire');
   });
 
@@ -173,15 +173,15 @@ describe('Midsummer bonfires (Szent Iván / Sânziene)', () => {
     rich.resources.wood = 100;
     applyCommand(rich, { type: 'prepareFestival', festival: 'midsummer', choice: 'bonfire' });
     holdFestival(rich, 'midsummer');
-    expect(rich.resources.wood).toBe(60); // 40 for the bonfire, nothing more
+    expect(rich.resources.wood).toBe(20); // 80 for the bonfire, nothing more
     const poor = ready();
-    poor.resources.wood = 45;
+    poor.resources.wood = 85;
     applyCommand(poor, { type: 'prepareFestival', festival: 'midsummer', choice: 'bonfire' });
     holdFestival(poor, 'midsummer');
     expect(poor.resources.wood).toBe(5);
     const plain = ready();
     plain.resources.wood = 100;
     holdFestival(plain, 'midsummer');
-    expect(plain.resources.wood).toBe(70); // 30 of firewood
+    expect(plain.resources.wood).toBe(40); // 60 of firewood
   });
 });

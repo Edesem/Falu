@@ -56,8 +56,8 @@ describe('planted trees once EZ-Tree has loaded', () => {
   });
 
   it('follow the season: oaks are bare in winter, spruces are not', () => {
-    const summer = 10 + balance.nodes.plant.cuttableYears * YEAR + YEAR / 4;
-    const winter = 10 + balance.nodes.plant.cuttableYears * YEAR + (YEAR * 3) / 4;
+    const summer = 10 + YEAR + YEAR / 4; // a year on, long grown
+    const winter = 10 + YEAR + (YEAR * 3) / 4;
     const oak = planted(1);
     const spruce = onHill(2);
     const leafy = (day: number, n: ReturnType<typeof planted>) => meshes(plantedModel(day, n, map)).filter((m) => m.visible).length;

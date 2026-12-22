@@ -147,7 +147,7 @@ describe('the spinning house (fonó)', () => {
 
   it('goes cold when the wood runs short, while the houses are heated first', () => {
     const s = winterSpinner(true);
-    s.resources.wood = 8; // exactly the four houses
+    s.resources.wood = 4 * balance.heating.winter; // exactly the four houses
     advanceDay(s);
     expect(s.fono.warm).toBe(false);
     expect(s.families.some((f) => f.cold)).toBe(false);

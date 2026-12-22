@@ -27,6 +27,8 @@ export interface GameNode {
   amount: number;
   /** The day a player planted this tree; absent on wild trees. A planted tree cannot be cut for `nodes.plant.cuttableYears`. */
   plantedOn?: number;
+  /** A tree that was cut down and is growing back: nobody cuts it until it is full again. Absent on trees never felled or grown back. */
+  felled?: true;
   /** What a sheep or stone held when it was made, so a work bar knows how much of it is left; absent on other kinds and older stones. */
   full?: number;
   /** A sheep's spot before it last wandered, so the view can glide it across the day; absent on other kinds and sheep that have not moved. */
@@ -270,7 +272,7 @@ export function bearsBerries(day: number): boolean {
 
 /** Whether there is anything to gather from a node right now. */
 export function gatherable(state: Pick<GameState, 'day'>, n: GameNode): boolean {
-  return n.amount > 0 && !(n.kind === 'tree' && (isStump(n) || isSapling(state, n))) && (n.kind !== 'bush' || bearsBerries(state.day));
+  return n.amount > 0 && !(n.kind === 'tree' && (n.felled || isStump(n) || isSapling(state, n))) && (n.kind !== 'bush' || bearsBerries(state.day));
 }
 
 /** Whether a tree was planted by the player and is still too young to cut. */
@@ -354,24 +356,27 @@ export function regrowthPerDay(state: Pick<GameState, 'nodes' | 'day'>): (n: Gam
 }
 
 /**
- * Forests grow back slowly: every tree below full stock gains stock each night (see `regrowthPerDay`).
+ * Forests grow back: every tree below full stock gains stock each night (see `regrowthPerDay`). A stump is marked `felled`
+ * and left alone until it is full, or the cutters would nibble it back to a stump every day and no forest would ever return.
  * Run once a day. Distances are between node centres.
  */
 export function regrowForests(state: Pick<GameState, 'nodes' | 'day'>): void {
   const rate = regrowthPerDay(state);
   for (const n of state.nodes) {
     if (n.kind !== 'tree' || n.amount >= N.tree.amount) continue;
+    if (isStump(n)) n.felled = true;
     n.amount = Math.min(N.tree.amount, n.amount + rate(n));
+    if (n.amount >= N.tree.amount) delete n.felled;
   }
 }
 
-/** What a tree is: a stump (under one load), a planted sapling, a young tree (not yet `matureStock`) or a mature tree. */
+/** What a tree is: a stump (under one load), a planted sapling, a young tree (not yet `matureStock`, or still growing back after it was felled) or a mature tree. */
 export type TreeStage = 'stump' | 'sapling' | 'young' | 'mature';
 
 export function treeStage(state: Pick<GameState, 'day'>, n: GameNode): TreeStage {
   if (isSapling(state, n)) return 'sapling';
   if (n.amount < N.tree.minHarvest) return 'stump';
-  return n.amount < N.tree.matureStock ? 'young' : 'mature';
+  return n.felled || n.amount < N.tree.matureStock ? 'young' : 'mature';
 }
 
 /** Why a sapling cannot be planted at a point (ground, room, cost), or null if it can. Stumps do not count: planting clears them. */

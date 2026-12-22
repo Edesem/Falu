@@ -1,6 +1,7 @@
 import { applyCommand } from './commands';
 import { plantProblem as plantTreeProblem } from './nodes';
-import { gatherable, generateNodes, plantTree, harvestNode, isStump, loadFrom, regrowForests } from './nodes';
+import { gatherable, generateNodes, plantTree, harvestNode, isStump, loadFrom, regrowForests, treeStage } from './nodes';
+import { orderVillager } from './orders';
 import { plotHousePose, storageCap } from './building';
 import { distanceToPaths, drawPath } from './paths';
 import { hints } from './hints';
@@ -316,17 +317,30 @@ describe('forest regrowth', () => {
     expect(stump.amount).toBeLessThan(N.amount);
   });
 
-  it('does not offer a barely regrown tree to woodcutters or orders', () => {
+  it('leaves a felled tree to grow: nobody cuts it again until it is full, and it looks young until then', () => {
     const s = createFullVillage(1);
     const t = trees(s)[0];
     t.amount = 0;
     regrowForests(s);
-    expect(t.amount).toBeGreaterThan(0);
     expect(gatherable(s, t)).toBe(false);
-    expect(isStump(t)).toBe(true);
-    t.amount = N.minHarvest;
+    expect(isStump(t)).toBe(t.amount < N.minHarvest);
+    t.amount = N.amount - 2 * perDay;
+    expect(gatherable(s, t)).toBe(false);
+    expect(treeStage(s, t)).toBe('young');
+    const who = s.villagers.find((v) => v.age >= 20)!;
+    expect(orderVillager(s, who.id, { type: 'node', id: t.id })).toBe('That tree is still growing back');
+    for (let i = 0; i < 2 / N.loneStumpFactor + 1; i++) regrowForests(s);
+    expect(t.amount).toBe(N.amount);
     expect(gatherable(s, t)).toBe(true);
-    expect(isStump(t)).toBe(false);
+    expect(treeStage(s, t)).toBe('mature');
+  });
+
+  it('still lets a tree that was only thinned be cut', () => {
+    const s = createFullVillage(1);
+    const t = trees(s)[0];
+    t.amount = 5;
+    regrowForests(s);
+    expect(gatherable(s, t)).toBe(true);
   });
 
   it('leaves stones, bushes and outcrops alone', () => {

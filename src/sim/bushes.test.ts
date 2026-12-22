@@ -105,6 +105,7 @@ describe('the lean year', () => {
     const crew = child ? [...adults, child] : adults;
     s.families = s.families.slice(0, 1);
     s.villagers = s.villagers.filter((v) => crew.includes(v));
+    if (child) child.familyId = s.families[0].id; // the child's own family is gone from this little village
     for (const v of s.villagers) {
       v.job = 'idle';
       v.spouseId = undefined; // no babies to change the sums

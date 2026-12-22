@@ -173,7 +173,7 @@ describe('huts work the nodes around them', () => {
     expect(expected).toBeGreaterThan(0);
     // The night's regrowth comes before the day's cutting. A lone mature tree grows back at the stump rate, straight from balance.
     const T = balance.nodes.tree;
-    const start = T.amount * 0.8; // below a full tree, so regrowth is not capped
+    const start = T.amount * 0.95; // below a full tree, so regrowth is not capped
     node.amount = start;
     const regrowth = (T.amount / (T.regrowYears * YEAR_DAYS)) * T.loneStumpFactor;
     expect(regrowthPerDay(s)(node)).toBeCloseTo(regrowth, 12);

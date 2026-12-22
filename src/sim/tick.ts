@@ -2,7 +2,7 @@ import { revealWalkedDay } from './sight';
 import { wanderFlock } from './flock';
 import { recoverWear, wearWalkedDay } from './wear';
 import balance from './balance.json';
-import { calendarOf, YEAR_DAYS } from './calendar';
+import { calendarOf } from './calendar';
 import { activePerks } from './cultures';
 import { checkGoals, expireGoals, fillGoals } from './goals';
 import { decayFame } from './fame';
@@ -112,16 +112,14 @@ export function advanceDay(state: GameState, sightFrom = 0): void {
 
   state.day += 1;
   startDay(state);
-  if (state.day % (YEAR_DAYS) === 0) {
-    // With long years, childhood would take hours of play: children grow up faster, up to coming of age.
+  if (state.day % balance.daysPerSeason === 0) {
+    // A year is about 13 hours of play, so lives run faster than the calendar: everyone ages by the season, and nobody skips coming of age.
     for (const v of state.villagers) {
       v.age =
         v.age < balance.comingOfAgeYears
-          ? Math.min(balance.comingOfAgeYears, v.age + balance.childYearsPerYear)
-          : v.age + 1;
+          ? Math.min(balance.comingOfAgeYears, v.age + balance.childYearsPerSeason)
+          : v.age + balance.adultYearsPerSeason;
     }
-  }
-  if (state.day % balance.daysPerSeason === 0) {
     decayFame(state);
     startSeason(state);
   }

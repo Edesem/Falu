@@ -6,7 +6,7 @@ import { checkGoals, completeGoal, eligibleTemplates, fillGoals, goalProgress, G
 import { createRng } from './rng';
 import { deserialize, serialize } from './save';
 import { GameStore } from './store';
-import { createInitialState, type GameState } from './state';
+import { createFullVillage, createInitialState, type GameState } from './state';
 import { advanceDay } from './tick';
 
 const SEEDS = [1, 3, 6, 22, 40, 99, 12345];
@@ -134,7 +134,7 @@ describe('people goals', () => {
     s.goals.active = s.goals.active.filter((g) => g.id === 'skilledWoodcutter');
     checkGoals(s);
     expect(s.goals.completed).not.toContain('skilledWoodcutter');
-    s.villagers[0].skills.woodcutter = 0.3;
+    s.villagers[0].skills.woodcutter = 0.4;
     checkGoals(s);
     expect(s.goals.completed).toContain('skilledWoodcutter');
   });
@@ -319,6 +319,13 @@ describe('the goal cycle', () => {
     expect(s.goals.completed).not.toContain('plantTrees');
     expect(s.renown).toBe(renown);
     expect(s.goals.active.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('offers the wood goal to a village of four houses that has no storehouse yet', () => {
+    const s = createFullVillage(3);
+    s.goals.active = [];
+    expect(s.villagers.length).toBeGreaterThanOrEqual(14);
+    expect(eligibleTemplates(s).map((t) => t.id)).toContain('storeWood');
   });
 
   it('keeps a stockpile goal until winter begins, then lets it lapse', () => {

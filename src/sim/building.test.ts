@@ -78,9 +78,9 @@ describe('placing buildings', () => {
     const s = rich();
     const { pose } = freePlot(s);
     expect(placeBuilding(s, 'house', pose.x, pose.y, pose.rot)).toBeNull();
-    expect(s.resources).toMatchObject({ wood: 960, reed: 970, clay: 970 });
+    expect(s.resources).toMatchObject({ wood: 880, reed: 960, clay: 960 });
     const site = s.buildings[s.buildings.length - 1];
-    expect(site).toMatchObject({ kind: 'house', done: false, progress: 0, required: 40 });
+    expect(site).toMatchObject({ kind: 'house', done: false, progress: 0, required: balance.buildings.house.buildPoints });
   });
 
   it('refuses when materials are short', () => {
@@ -128,18 +128,18 @@ describe('placing buildings', () => {
 describe('house choices', () => {
   it('a shingle roof uses wood instead of reed', () => {
     expect(buildingCost('house', { size: 'small', roof: 'shingle', porch: false, shutters: '#000' })).toEqual({
-      wood: 70,
-      clay: 30,
-      stone: 10,
+      wood: 160,
+      clay: 40,
+      stone: 20,
     });
   });
 
-  it('a large house costs half as much again, and a porch adds 5 wood', () => {
+  it('a large house costs half as much again, and a porch adds 50 wood', () => {
     expect(buildingCost('house', { size: 'large', roof: 'thatch', porch: true, shutters: '#000' })).toEqual({
-      wood: 65,
-      reed: 45,
-      clay: 45,
-      stone: 15,
+      wood: 230,
+      reed: 60,
+      clay: 60,
+      stone: 30,
     });
   });
 });
@@ -171,7 +171,7 @@ describe('construction', () => {
     expect(site.progress).toBeCloseTo(15, 0);
   });
 
-  it('a house that needs 40 points is finished after 40 seconds of one builder\'s work', () => {
+  it('a house is finished after as many seconds of one builder\'s work as it needs points', () => {
     const s = rich();
     for (const v of s.villagers) v.job = 'idle';
     const worker = s.villagers.find((v) => v.name === 'Ion')!;
@@ -181,9 +181,9 @@ describe('construction', () => {
     placeBuilding(s, 'house', pose.x, pose.y, pose.rot);
     const site = s.buildings[s.buildings.length - 1];
     const perDay = (balance.secondsPerDay - balance.nightSeconds) / balance.nightStartsAt;
-    stepWork(s, 39 / perDay);
+    stepWork(s, (site.required - 1) / perDay);
     expect(site.done).toBe(false);
-    stepWork(s, 41 / perDay);
+    stepWork(s, (site.required + 1) / perDay);
     expect(site.done).toBe(true);
   });
 
@@ -269,7 +269,9 @@ describe('storage', () => {
     s.resources.wood = 499;
     for (const v of s.villagers) v.job = v.name === 'Ion' ? 'woodcutter' : 'idle';
     advanceDay(s);
-    expect(s.resources.wood).toBe(500);
+    // Cutters stop at the full mark and the houses burn a little after that, so the stores end just under it.
+    expect(s.resources.wood).toBeLessThanOrEqual(500);
+    expect(s.resources.wood).toBeGreaterThan(490);
     const { plot } = freePlot(s);
     const pose = plotHousePose(plot, 'storehouse');
     s.resources.clay = 100;
@@ -277,7 +279,8 @@ describe('storage', () => {
     s.buildings[s.buildings.length - 1].done = true;
     s.resources.wood = 799;
     advanceDay(s);
-    expect(s.resources.wood).toBe(800);
+    expect(s.resources.wood).toBeLessThanOrEqual(800);
+    expect(s.resources.wood).toBeGreaterThan(790);
   });
 });
 

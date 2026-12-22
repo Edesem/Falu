@@ -107,7 +107,7 @@ describe('cold worry with a well attended fonó', () => {
 
   it('really happens in a day: one house goes cold on short wood while the fonó stays warm', () => {
     const s = winterVillage(GOOD, false);
-    s.resources.wood = 8 - 1; // three houses heated, the fourth short, one wood left for the fonó
+    s.resources.wood = 3.5 * balance.heating.winter; // three houses heated, the fourth short, some wood left for the fonó
     heatAndFeed(s);
     expect(s.fono.warm).toBe(true);
     expect(s.families.filter((f) => f.cold)).toHaveLength(1);

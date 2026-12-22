@@ -44,7 +44,7 @@ describe('Saxon perks', () => {
     expect(activePerks(s).saxonBuild).toBe(0);
     addFamily(s, 'saxon', 'Fischer', 2);
     expect(activePerks(s).saxonBuild).toBeCloseTo(0.15);
-    expect(effectiveBuildingCost(s, 'storehouse')).toEqual({ wood: 43, clay: 17 });
+    expect(effectiveBuildingCost(s, 'storehouse')).toEqual({ wood: 128, clay: 34 });
     for (const v of s.villagers) v.job = 'idle';
     s.resources.food = 400;
     advanceDay(s);
@@ -55,9 +55,9 @@ describe('Saxon perks', () => {
 describe('Roma perks', () => {
   it('a Roma clay digger makes bricks: houses need 30% less clay', () => {
     const s = createFullVillage();
-    expect(effectiveBuildingCost(s, 'house').clay).toBe(30);
+    expect(effectiveBuildingCost(s, 'house').clay).toBe(40);
     s.villagers.find((v) => v.name === 'Gyula')!.job = 'clayDigger';
-    expect(effectiveBuildingCost(s, 'house').clay).toBe(21);
+    expect(effectiveBuildingCost(s, 'house').clay).toBe(28);
   });
 
   it('a Roma clay digger makes houses go up faster, but not other buildings', () => {
@@ -75,9 +75,10 @@ describe('Roma perks', () => {
   it('placing a house uses the cheaper cost', () => {
     const s = createFullVillage();
     s.villagers.find((v) => v.name === 'Gyula')!.job = 'clayDigger';
+    Object.assign(s.resources, { wood: 200, reed: 40, clay: 30, stone: 30 });
     expect(applyCommand(s, { type: 'markPlot', x: 26.5, y: 12.5 })).toBeNull();
     const pose = plotHousePose(s.plots[s.plots.length - 1], 'house');
     expect(applyCommand(s, { type: 'placeBuilding', kind: 'house', x: pose.x, y: pose.y, rot: pose.rot })).toBeNull();
-    expect(s.resources.clay).toBe(30 - 21);
+    expect(s.resources.clay).toBe(30 - 28);
   });
 });

@@ -4,8 +4,9 @@ import { endOrdersInside, dailyGathering, dropOffPoint, homePoint, yardOf, yardP
 import { attendsFono } from './fonoAttendance';
 import { deserialize, serialize } from './save';
 import { createFullVillage, type GameState, type Villager } from './state';
-import { isStump, regrowthPerDay, type GameNode, type NodeKind } from './nodes';
+import { gatherable, isStump, regrowthPerDay, type GameNode, type NodeKind } from './nodes';
 import { advanceDay, dailyDelta } from './tick';
+import { dailyHeatingNeed } from './winter';
 import { villagerPosition } from './positions';
 import { buildSpot } from './slots';
 
@@ -175,13 +176,14 @@ describe('a tree that is growing back', () => {
 });
 
 describe('the top bar forecast', () => {
-  it('counts a tree that regrows past one load overnight, as the real day will', () => {
+  it('counts a growing tree that fills up overnight, as the real day will', () => {
     const { s, who } = setup();
     const tree = addNode(s, who, 'tree', 3, 400);
     order(s, who, tree.id);
-    tree.amount = balance.nodes.tree.minHarvest - 1e-4;
+    tree.amount = balance.nodes.tree.amount - 1e-4;
+    tree.felled = true;
     const before = tree.amount;
-    expect(dailyDelta(s).wood).toBeGreaterThan(0);
+    expect(dailyDelta(s).wood).toBeGreaterThan(-dailyHeatingNeed(s));
     expect(tree.amount).toBe(before); // forecasting leaves the real forest alone
     advanceDay(s);
     expect(s.gathered.wood ?? 0).toBeGreaterThan(0);
@@ -195,15 +197,15 @@ describe('when a node runs out', () => {
     const second = addNode(s, who, 'tree', 5, 4);
     const nearer = addNode(s, who, 'tree', 4, 4, 1);
     const stone = addNode(s, who, 'stone', 3, 15, 1);
-    const distant = addNode(s, who, 'tree', 40, 30);
+    const distant = addNode(s, who, 'tree', 40, 20);
     order(s, who, first.id);
     const rate = regrowthPerDay(s)(distant); // far from any other tree: the lone rate, every night
     expect(rate).toBeGreaterThan(0);
     days(s, 12);
-    // Emptied trees start to regrow, but stay stumps (under one load) in the days since.
-    for (const t of [first, nearer, second]) expect(isStump(t)).toBe(true);
+    // Emptied trees start to regrow, but nobody cuts them again before they are full.
+    for (const t of [first, nearer, second]) expect(gatherable(s, t)).toBe(false);
     expect(stone.amount).toBe(15);
-    expect(distant.amount).toBeCloseTo(30 + 12 * rate, 10); // untouched: it only regrows
+    expect(distant.amount).toBeCloseTo(20 + 12 * rate, 10); // untouched: it only regrows
     expect(who.task).toBeUndefined();
     expect(idleVillagers(s)).toContain(who);
   });
@@ -232,7 +234,7 @@ describe('when a node runs out', () => {
     order(s, who, stone.id);
     days(s, 10);
     expect(s.nodes.find((n) => n.id === stone.id)).toBeUndefined();
-    expect(s.resources.stone).toBe(4);
+    expect(s.resources.stone).toBeCloseTo(4, 9);
     expect(who.task).toBeUndefined();
   });
 });
@@ -852,10 +854,10 @@ describe('carrying capacity and gather pace', () => {
     for (const kind of ['tree', 'stone', 'bush', 'outcrop'] as const) expect(balance.orders.gather[kind].carry).toBe(10);
   });
 
-  it('gathers one unit per real second at normal speed, so a full load takes 10 seconds of work', () => {
+  it('takes the seconds per unit that the balance says, less for skill', () => {
     const { s, who } = setup();
     const { work } = tripSeconds(s, who, 'tree', 0, 0, 10);
-    expect(work).toBeCloseTo(10 * (1 / (1 + (who.skills.woodcutter ?? 0))), 6);
+    expect(work).toBeCloseTo(10 * (balance.orders.gather.tree.secondsPerUnit / (1 + (who.skills.woodcutter ?? 0))), 6);
   });
 });
 

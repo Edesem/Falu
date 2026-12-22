@@ -44,8 +44,23 @@ export function activePerks(state: GameState): Perks {
   };
 }
 
+/**
+ * How much dearer the next house is in a village this size. A new house brings new hands, so at one price a big village
+ * would double itself every few days; each house past the first few asks a little more, up to a limit.
+ */
+export function houseGrowthFactor(state: Pick<GameState, 'buildings'>): number {
+  const G = balance.house.growth;
+  const houses = state.buildings.filter((b) => b.kind === 'house').length;
+  return Math.min(G.max, 1 + Math.max(0, houses - G.freeHouses) * G.perHouse);
+}
+
+/** What a building costs this village: its plain price, a house's growth with the village, and the cultures' perks. */
 export function effectiveBuildingCost(state: GameState, kind: BuildingKind, house?: HouseOptions): Partial<Resources> {
   const cost = buildingCost(kind, house);
+  if (kind === 'house') {
+    const factor = houseGrowthFactor(state);
+    for (const r of Object.keys(cost) as (keyof Resources)[]) cost[r] = Math.round(cost[r]! * factor);
+  }
   const perks = activePerks(state);
   if (kind === 'house' && perks.romaBricks && cost.clay) cost.clay = Math.round(cost.clay * (1 - C.romaBrickClayDiscount));
   if (perks.saxonBuild) {

@@ -88,11 +88,11 @@ describe('planting trees', () => {
     applyCommand(s, { type: 'plantTree', x, y });
     const n = treesNear(s, x, y, 0.01)[0];
     const start = n.amount;
-    for (let i = 0; i < YEAR; i++) {
+    for (let i = 0; i < 10; i++) {
       s.day++;
       regrowForests(s);
     }
-    expect(n.amount - start).toBeCloseTo(balance.nodes.tree.amount / balance.nodes.tree.regrowYears, 5);
+    expect(n.amount - start).toBeCloseTo((10 * balance.nodes.tree.amount) / (balance.nodes.tree.regrowYears * YEAR), 5);
   });
 
   it('blocks a path over a young sapling', () => {

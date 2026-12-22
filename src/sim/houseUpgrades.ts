@@ -12,7 +12,7 @@ export interface UpgradeSpec {
   label: string;
   /** The Know-how node that opens it. */
   node: string;
-  /** Builder points to raise it (a house is 40). */
+  /** Builder points to raise it (a house is 300). */
   points: number;
   cost: Partial<Resources>;
 }

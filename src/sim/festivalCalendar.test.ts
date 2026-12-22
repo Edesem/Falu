@@ -47,8 +47,9 @@ describe('the festival calendar is data', () => {
     setFestivalCalendar([...BASE, FIXTURE]);
     const s = createFullVillage();
     s.festival.feast = 60;
-    s.renown = 0;
     runTo(s, D + 3);
+    s.goals.active = []; // no goal pays out on the same day
+    s.renown = 0; // what goals earned on the way does not count
     expect(s.festival.history ?? []).toHaveLength(0);
     runTo(s, D + 4); // day 5 of summer, counting from 1
     expect(s.festival.history).toEqual([{ id: 'fixture', day: D + 4, held: true, score: 60 }]);

@@ -92,13 +92,17 @@ export function dailyProduction(state: GameState, apply = false): Partial<Resour
   }
   for (const [job, want] of Object.entries(wanted) as [WorkJob, number][]) {
     const r = JOB_SPECS[job].resource!;
-    // Nothing is taken from a node while the stores are already full.
-    const full = state.resources[r] + (out[r] ?? 0) >= storageCap(state);
+    // No more is taken than the stores have room for, so nothing is felled only to be thrown away.
+    const room = Math.max(0, storageCap(state) - state.resources[r] - (out[r] ?? 0));
     const had = apply && nodesInReach(state, job).length > 0;
-    const got = full ? 0 : drawFromNodes(state, job, want, apply);
+    const got = room > 0 ? drawFromNodes(state, job, Math.min(want, room), apply) : 0;
     if (got > 0) out[r] = (out[r] ?? 0) + got;
-    // Said once, on the day the work itself uses up the last node in reach (not when a season hides them).
-    if (had && nodesInReach(state, job).length === 0) addLog(state, NOTHING_LEFT[job] ?? 'A hut has nothing left in reach to work.');
+    // Said on the day the work itself uses up the last node in reach (not when a season hides them), and at most once a
+    // season: in a worn-out wood the odd tree grows back every few days and is cut again.
+    if (had && nodesInReach(state, job).length === 0) {
+      const text = NOTHING_LEFT[job] ?? 'A hut has nothing left in reach to work.';
+      if (!state.log.some((l) => l.text === text && state.day - l.day < balance.daysPerSeason)) addLog(state, text);
+    }
   }
   // Heating comes after the day's work, so wood brought in today counts towards keeping the fonó warm.
   // Crafts go better by the warm fire of the fonó.

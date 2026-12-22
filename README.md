@@ -14,14 +14,15 @@ This is the MVP: one village, two years, families, winter and a harvest festival
   unfinished site. Fields go on open land, reed beds by the pond (or a river or creek), clay
   pits on clay, the hut by the forest, the green beside the street. Builders
   raise each site through foundation, walls, roof and whitewash. Some maps have a river, a creek or a big lake and some have none; paths may cross a stream (a bridge or a ford) but buildings cannot stand in one. A house also
-  needs 10 stone. Loose stones and boulders lie on the meadow; click one to see
+  needs 20 stone, and each house costs a little
+  more as the village grows. Loose stones and boulders lie on the meadow; click one to see
   how much is left. Stone you use up never comes back.
-- **Winter**: no farming, reed or clay; every house burns 2 wood a day. Cold or
+- **Winter**: no farming, reed or clay; every house burns 5 wood a day. Cold or
   hungry families work at half speed, warn you after 5 days and leave after 10
   (never in Cozy mode).
-- **Life**: young people court at the winter spinning evenings and marry in
-  spring; the bride joins the groom's family. Married women may have babies,
-  and the old pass away. The chronicle remembers every birth, wedding and death,
+- **Life**: young people court, most of all at the winter spinning evenings, and
+  marry when the next season begins; the bride joins the groom's family. Married women may have babies,
+  and the old pass away. A newborn is grown up in three seasons. The chronicle remembers every birth, wedding and death,
   and a family whose last member dies leaves an empty house. Orphaned children
   are taken in together by their mother's birth family (for brides who married
   in) or by the family with the most room. If theirs is the last family, they

@@ -179,7 +179,7 @@ export function orderVillager(s: GameState, villagerId: number, target: OrderTar
     const n = nodeOf(s, target.id);
     if (!n) return 'Nothing like that to work';
     if (ageGroupOf(v) === 'child' && !(O.childKinds as string[]).includes(n.kind)) return `Children can't ${VERB[n.kind]}`;
-    if (n.kind === 'tree' && isStump(n)) return 'That tree is still growing back';
+    if (n.kind === 'tree' && (n.felled || isStump(n))) return 'That tree is still growing back';
     if (n.amount <= 0) return `That ${NAME[n.kind]} is empty`;
     if (isSapling(s, n)) return 'That sapling is too young to cut';
     if (!gatherable(s, n)) return `There are no berries in ${calendarOf(s.day).season}`;
@@ -495,7 +495,7 @@ function retarget(s: GameState, v: Villager, t: Gather): boolean {
 }
 
 /**
- * Plays `time` real seconds (normal speed) of a gather order: walk out to the node, take one unit a second off it into
+ * Plays `time` real seconds (normal speed) of a gather order: walk out to the node, take a unit off it every `secondsPerUnit` into
  * the villager's hands until they hold a full load, walk it home and put it in the stores, and go back out.
  */
 function stepGather(s: GameState, v: Villager, t: Gather, time: number): void {
@@ -628,7 +628,7 @@ export function stepWork(s: GameState, to: number, nightStart = balance.nightSta
           v.skills[key] = Math.min(W.maxSkill, (v.skills[key] ?? 0) + (W.skillPerSeason / balance.daysPerSeason) * (dt / window));
         } else if (v.carrying && !v.task && !leadActive(s, v, s.dayClock)) deposit(s, v);
       }
-      // Builders add to their sites second by second, so a house that needs 40 points stands after 40 seconds of work.
+      // Builders add to their sites second by second, one point a second for a plain pair of hands.
       applyBuilderWork(s, buildPointsPerSecond(s) * dt);
       for (const v of s.villagers) if (v.task?.type === 'build') build(s, v, v.task, dt);
       s.dayClock += dt / perDay;
