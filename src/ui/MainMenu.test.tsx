@@ -362,3 +362,37 @@ describe('MainMenu location map', () => {
     expect(card.classList.contains('wide')).toBe(true);
   });
 });
+
+describe('the title landscape', () => {
+  const setUp = (reduced: boolean) => {
+    vi.useFakeTimers();
+    const put = vi.fn();
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ putImageData: put } as never);
+    vi.stubGlobal('ImageData', class { constructor(public data: Uint8ClampedArray) {} });
+    vi.stubGlobal('matchMedia', () => ({ matches: reduced, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    renderMenu();
+    const scenes = () => put.mock.calls.map(([img]) => img.data as Uint8ClampedArray).filter((d) => d.length === 480 * 270 * 4);
+    return { scenes };
+  };
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('moves while the menu is open and stops when it closes', () => {
+    const { scenes } = setUp(false);
+    vi.advanceTimersByTime(1000);
+    expect(scenes().length).toBeGreaterThan(4);
+    expect(scenes()[1]).not.toEqual(scenes()[0]);
+    cleanup();
+    const n = scenes().length;
+    vi.advanceTimersByTime(1000);
+    expect(scenes()).toHaveLength(n);
+  });
+
+  it('is a still picture for a player who asks for reduced motion', () => {
+    const { scenes } = setUp(true);
+    vi.advanceTimersByTime(1000);
+    expect(scenes()).toHaveLength(1);
+  });
+});
