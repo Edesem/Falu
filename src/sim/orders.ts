@@ -251,8 +251,6 @@ export function orderVillager(s: GameState, villagerId: number, target: OrderTar
     const [x, y] = homeDoor(s, v);
     v.task.from = { x, y };
   }
-  // A load from their round goes in first, so it is never counted as gathered by hand.
-  if (v.carrying?.hut) deposit(s, v);
   v.round = undefined;
   v.lead = undefined;
   v.stay = undefined;
@@ -531,7 +529,9 @@ export function deposit(s: GameState, v: Villager): boolean {
   const put = Math.min(c.amount, Math.max(0, storageCap(s) - s.resources[c.resource]));
   if (put > 0) {
     s.resources[c.resource] += put;
-    if (!c.hut) s.gathered[c.resource] = (s.gathered[c.resource] ?? 0) + put;
+    const fromRound = Math.min(put, c.hut ?? 0);
+    if (put > fromRound) s.gathered[c.resource] = (s.gathered[c.resource] ?? 0) + put - fromRound;
+    if (c.hut) c.hut -= fromRound;
     c.amount -= put;
   }
   if (c.amount <= 1e-9) v.carrying = undefined;
@@ -603,7 +603,7 @@ function stepGather(s: GameState, v: Villager, t: Gather, time: number): void {
         continue;
       }
       const got = takeFromNode(s, t.nodeId, want);
-      if (got > 0) v.carrying = { resource: res, amount: have + got };
+      if (got > 0) v.carrying = { ...v.carrying, resource: res, amount: have + got };
       time -= got / rate;
       if (got <= 1e-9) {
         // Nothing came off: the node is empty, and the next pass moves them on.

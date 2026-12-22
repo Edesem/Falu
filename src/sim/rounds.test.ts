@@ -1,7 +1,8 @@
 import balance from './balance.json';
 import { applyCommand } from './commands';
 import { dailyProduction } from './jobs';
-import { WORK_DAY, doorPoint } from './orders';
+import { storageCap } from './building';
+import { WORK_DAY, doorPoint, stepWork } from './orders';
 import { villagerPosition } from './positions';
 import { deserialize, serialize } from './save';
 import { createFullVillage, type GameState, type Villager } from './state';
@@ -114,6 +115,35 @@ describe('a woodcutter at work', () => {
     applyCommand(store.state, { type: 'setJob', villagerId: who.id, job: 'woodcutter', dayFraction: 0.99 });
     expect(got + quota(s, 'wood')).toBeGreaterThanOrEqual(full);
     expect(dailyProduction(s, true).wood ?? 0).toBeLessThanOrEqual(full - got + 1);
+  });
+
+  it('rests, rather than swinging at nothing, when the stores are full', () => {
+    const { s, who, tree } = setup('woodcutter');
+    s.resources.wood = storageCap(s);
+    watch(s, 0.5);
+    expect(activityOf(s, who, s.dayClock)).toBe('rest');
+    expect(tree.amount).toBe(33);
+  });
+
+  it('keeps a load of something else that the full stores could not take', () => {
+    const { s, who } = setup('woodcutter');
+    s.resources.stone = storageCap(s);
+    who.carrying = { resource: 'stone', amount: 7 };
+    watch(s, 0.5);
+    expect(who.carrying).toEqual({ resource: 'stone', amount: 7 });
+  });
+
+  it('keeps the hut wood in hand when sent to chop by hand, without counting it as gathered', () => {
+    const { s, who, tree } = setup('woodcutter');
+    watch(s, 0.99, () => {});
+    s.dayClock = 0.5;
+    who.carrying = { resource: 'wood', amount: 6, hut: 6 };
+    const wood = s.resources.wood;
+    expect(applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'node', id: tree.id, dayFraction: 0.5 } })).toBeNull();
+    expect(s.resources.wood).toBe(wood);
+    const before = s.gathered.wood ?? 0;
+    stepWork(s, WORK_DAY.leaveWork);
+    expect(s.gathered.wood! - before).toBeCloseTo(s.resources.wood - wood - 6);
   });
 
   it('loads into a sensible state from a save made mid-day', () => {

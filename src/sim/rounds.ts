@@ -70,7 +70,7 @@ function setOut(s: GameState, v: Villager, r: Round, from: Point): void {
 function head(s: GameState, v: Villager, r: Round, from: Point): void {
   r.at = from;
   r.t = 0;
-  if (v.carrying?.hut) {
+  if (v.carrying?.resource === JOB_SPECS[r.job].resource) {
     r.door = roundDoor(s, v, r.job, from);
     r.leg = 'back';
   } else r.leg = 'done';
@@ -97,7 +97,7 @@ function step(s: GameState, v: Villager, r: Round, dt: number, window: number): 
   }
   if (r.leg !== 'work') return;
   const share = left(s, v, r.job);
-  const held = v.carrying?.hut ? v.carrying.amount : 0;
+  const held = v.carrying?.amount ?? 0;
   if (share <= 1e-9) return head(s, v, r, r.at);
   // The day's loads are spread over the working day: what the walking leaves over is spent working.
   const trips = Math.max(1, Math.ceil((share + takenToday(s, v)) / load));
@@ -110,7 +110,7 @@ function step(s: GameState, v: Villager, r: Round, dt: number, window: number): 
     got = takeFromNode(s, tree.id, got);
   }
   if (got > 0) {
-    v.carrying = { resource, amount: held + got, hut: true };
+    v.carrying = { resource, amount: held + got, hut: (v.carrying?.hut ?? 0) + got };
     v.harvest = { day: s.day, job: r.job, amount: takenToday(s, v) + got };
   }
   if ((v.carrying?.amount ?? 0) >= load - 1e-9 || left(s, v, r.job) <= 1e-9) head(s, v, r, r.at);
@@ -118,16 +118,18 @@ function step(s: GameState, v: Villager, r: Round, dt: number, window: number): 
 
 /** Starts a round at the workplace, once they have got there. */
 function begin(s: GameState, v: Villager, job: RoundJob): void {
-  if (!workplaceBuilding(s, v, job) || left(s, v, job) <= 1e-9) return;
+  if (!workplaceBuilding(s, v, job)) return;
   const start = workplaceOf(s, v);
   const l = v.lead;
   if (l && s.day - l.day + s.dayClock - l.at < walk(s, [l.x, l.y], start) / walkUnitsPerDay(s, l.day)) return;
   // Anything else in their hands goes in the stores before they take up the work.
   if (v.carrying) deposit(s, v);
   v.lead = undefined;
-  const r: Round = { job, leg: 'work', at: start, t: 0 };
+  // With nothing to bring in, or their hands still full of something else the stores can't take, they rest.
+  const idle = left(s, v, job) <= 1e-9 || (!!v.carrying && v.carrying.resource !== JOB_SPECS[job].resource);
+  const r: Round = { job, leg: idle ? 'done' : 'work', at: start, t: 0 };
   v.round = r;
-  if (job === 'woodcutter') setOut(s, v, r, start);
+  if (!idle && job === 'woodcutter') setOut(s, v, r, start);
 }
 
 /**

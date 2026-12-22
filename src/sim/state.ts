@@ -207,8 +207,8 @@ export interface Villager {
   /** A direct order from the player, if any. */
   task?: Task;
   /** What they are holding from gathering: it goes into the village's stores when they reach the house. */
-  /** `hut` marks a load from a job's round, which does not count as gathered by hand. */
-  carrying?: { resource: Resource; amount: number; hut?: boolean };
+  /** `hut` is how much of it came from a job's round, which does not count as gathered by hand. */
+  carrying?: { resource: Resource; amount: number; hut?: number };
   /** The trip a woodcutter or farmer is on today. */
   round?: Round;
   /** What their rounds have already taken of a day's share, so it is not paid twice. */
