@@ -65,6 +65,9 @@ jobs:
 
       - name: Test
         run: npx vitest run --passWithNoTests --shard=${{ matrix.shard }}/4
+        env:
+          # The slow repeats on extra seeds (`src/sim/testing/tenYears.ts`) run once a change is on main, not on every PR push.
+          VITE_EVERY_SEED: ${{ github.event_name == 'push' && '1' || '' }}
 
   # One status to require for merging, whatever the jobs above are split into. Keeps the old job's name.
   check:

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import * as THREE from 'three';
-import { createInitialState } from '../sim/state';
+import { createInitialState, type GameState } from '../sim/state';
 import { terrainHeight } from '../sim/terrain';
 import { addBuilding } from '../sim/building';
 import { poseFor } from '../sim/testing/testPose';
@@ -18,7 +18,12 @@ beforeAll(() => {
 });
 
 /** A map with real hills: the hilliest of the first few seeds. */
-function hillyState() {
+let hilliest: GameState | undefined;
+function hillyState(): GameState {
+  // Searched for once; each caller gets its own copy to change.
+  return structuredClone((hilliest ??= findHilliest()));
+}
+function findHilliest(): GameState {
   let best = createInitialState(1);
   let most = 0;
   for (let seed = 1; seed <= 8; seed++) {
@@ -126,24 +131,30 @@ describe('the hills around the map', () => {
   });
 });
 
-/** The first `n` seeds whose map has a lake (some maps have only rivers and creeks). */
-function lakeSeeds(n: number): number[] {
-  const seeds: number[] = [];
-  for (let seed = 1; seeds.length < n; seed++) if (createInitialState(seed).map.regions.some((r) => r.kind === 'pond')) seeds.push(seed);
-  return seeds;
+/**
+ * The first `n` worlds whose map has a lake (some maps have only rivers and creeks). Building a world is the slow part of these tests,
+ * so they are kept and shared: read them, never change them.
+ */
+const lakes: GameState[] = [];
+let nextLakeSeed = 1;
+function lakeWorlds(n: number): GameState[] {
+  while (lakes.length < n) {
+    const s = createInitialState(nextLakeSeed++);
+    if (s.map.regions.some((r) => r.kind === 'pond')) lakes.push(s);
+  }
+  return lakes.slice(0, n);
 }
 
 describe('the lake', () => {
   it('has a water mesh with vertices for every seed', () => {
-    for (const seed of lakeSeeds(20)) {
-      const water = buildPond(createInitialState(seed).map).group.getObjectByName('water') as THREE.Mesh;
+    for (const s of lakeWorlds(20)) {
+      const water = buildPond(s.map).group.getObjectByName('water') as THREE.Mesh;
       expect(water.geometry.getAttribute('position').count).toBeGreaterThan(0);
     }
   }, 60_000);
 
   it('lies at the water level over the map’s lake polygon', () => {
-    for (const seed of lakeSeeds(3)) {
-      const s = createInitialState(seed);
+    for (const s of lakeWorlds(3)) {
       const pond = buildPond(s.map);
       pond.group.updateMatrixWorld(true);
       const water = pond.group.getObjectByName('water')!;
@@ -162,8 +173,7 @@ describe('the lake', () => {
   });
 
   it('puts the jetty on dry land beside the lake vertex nearest the village', () => {
-    for (const seed of lakeSeeds(20)) {
-      const s = createInitialState(seed);
+    for (const s of lakeWorlds(20)) {
       const pond = buildPond(s.map);
       pond.group.updateMatrixWorld(true);
       const jetty = pond.group.getObjectByName('jetty')!.getWorldPosition(new THREE.Vector3());
@@ -190,7 +200,7 @@ describe('buildings on rolling land', () => {
 
 describe('the lake', () => {
   it('is drawn with the water material and follows the sky', () => {
-    const pond = buildPond(createInitialState(lakeSeeds(1)[0]).map);
+    const pond = buildPond(lakeWorlds(1)[0].map);
     const water = pond.group.getObjectByName('water') as THREE.Mesh;
     const shader = compile(water.material as THREE.Material);
     expect(shader.fragmentShader).toContain('faluWaves(');
@@ -201,7 +211,7 @@ describe('the lake', () => {
 
 describe('the lake\'s jetty, boat and lily pads', () => {
   it('receive shadows on every part with a sunlit rim, so the rim stays out of shade', () => {
-    const pond = buildPond(createInitialState(lakeSeeds(1)[0]).map);
+    const pond = buildPond(lakeWorlds(1)[0].map);
     pond.group.traverse((o) => {
       const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
       if (m?.defines && 'FALU_RIM' in m.defines) expect(o.receiveShadow, o.type).toBe(true);
@@ -211,7 +221,7 @@ describe('the lake\'s jetty, boat and lily pads', () => {
 
 describe('the lake surface', () => {
   it('is in the occlusion\'s depth, so its pixels find their own flat surface there and not the lakebed', () => {
-    const water = buildPond(createInitialState(lakeSeeds(1)[0]).map).group.getObjectByName('water')!;
+    const water = buildPond(lakeWorlds(1)[0].map).group.getObjectByName('water')!;
     expect(water.layers.isEnabled(0)).toBe(true);
   });
 });
