@@ -3,7 +3,8 @@ import type { Activity } from './activity';
 /**
  * How a figure holds itself, in radians, in terms of the body rather than of axes: positive `arm`, `hip` and `lean`
  * go forward, `out` lifts an arm away from the side, `elbow` and `knee` bend the way they do in life, `in` turns the
- * forearm across the body, `wrist` tips the tool forward from the line of the forearm. R and L are the figure's own.
+ * forearm across the body, `wrist` tips the tool forward from the line of the forearm,
+ * `roll` turns the tool about its own handle. R and L are the figure's own.
  */
 export interface Pose {
   lean: number;
@@ -20,6 +21,8 @@ export interface Pose {
   elbowL: number;
   inL: number;
   wrist: number;
+  /** 0: the tool's working side faces away from the body with the arm hanging. `STRIKE`: it faces down with the tool held out in front. */
+  roll: number;
   /** 0..1: how firmly the left hand holds the tool as well. */
   grip: number;
   hipR: number;
@@ -34,11 +37,13 @@ const REST: Pose = {
   lean: 0, twist: 0, tilt: 0, nod: 0, turn: 0,
   armR: 0.04, outR: 0.12, elbowR: 0.22, inR: 0.1,
   armL: 0.04, outL: 0.12, elbowL: 0.22, inL: 0.1,
-  wrist: 0.5, grip: 0,
+  wrist: 0.5, roll: 0, grip: 0,
   hipR: 0, kneeR: 0, hipL: 0, kneeL: 0, sway: 0,
 };
 const KEYS = Object.keys(REST) as (keyof Pose)[];
 const TAU = Math.PI * 2;
+/** The half turn of the handle that puts an axe's edge, a hammer's flat or a hoe's blade in front of the blow. Negative turns it round the outside, clear of the body. */
+const STRIKE = -Math.PI;
 
 /** Lengths of the figure's leg, hip to knee and knee to sole. */
 export const THIGH = 0.08;
@@ -142,7 +147,7 @@ export function workPose(a: Exclude<Activity, 'rest'>, t: number, seed: number, 
     case 'chop': {
       const up = stroke(cycle(t, 1.9, seed));
       return {
-        ...REST, grip: 1,
+        ...REST, grip: 1, roll: STRIKE,
         lean: mix(0.42, -0.08, up), twist: mix(0.1, -0.22, up), nod: mix(0.12, 0.1, up),
         armR: mix(0.75, 1.75, up), outR: mix(-0.12, 0.1, up), elbowR: mix(0.35, 1.2, up), inR: mix(0.5, 0.3, up),
         wrist: mix(0.75, 1.1, up),
@@ -152,7 +157,7 @@ export function workPose(a: Exclude<Activity, 'rest'>, t: number, seed: number, 
     case 'hoe': {
       const up = stroke(cycle(t, 2.2, seed));
       return {
-        ...REST, grip: 1,
+        ...REST, grip: 1, roll: STRIKE,
         lean: mix(0.6, 0.3, up), twist: mix(0.08, -0.1, up), nod: 0.1,
         armR: mix(0.55, 1.05, up), outR: -0.08, elbowR: mix(0.45, 0.95, up), inR: 0.5,
         wrist: mix(0.35, 0.7, up),
@@ -186,7 +191,7 @@ export function workPose(a: Exclude<Activity, 'rest'>, t: number, seed: number, 
       return {
         ...REST,
         lean: mix(0.3, 0.2, up), twist: mix(0.12, -0.08, up), nod: 0.15,
-        armR: mix(0.75, 1.35, up), outR: mix(0.1, 0.25, up), elbowR: mix(0.75, 1.65, up), inR: 0.2, wrist: 1.35,
+        armR: mix(0.75, 1.35, up), outR: mix(0.1, 0.25, up), elbowR: mix(0.75, 1.65, up), inR: 0.2, wrist: 1.35, roll: STRIKE,
         armL: 0.8, outL: 0.02, elbowL: 0.75, inL: 0.45,
         ...knee(0.3, 0.35, 'L'), ...knee(-0.1, 0.2, 'R'),
       };

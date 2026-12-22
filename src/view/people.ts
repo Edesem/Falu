@@ -207,7 +207,7 @@ function buildTorso(o: Outfit, woman: boolean, skin: THREE.Material, kerchief: T
   return g;
 }
 
-/** A tool in the hand. The hand is at the origin and the handle runs down (-y), on from the line of the forearm; its working side faces forward (+z). */
+/** A tool in the hand. The hand is at the origin and the handle runs down (-y), on from the line of the forearm; its working side faces forward (+z); a pose's `roll` turns it for the blow. */
 interface Tool {
   /** How it is held on the road and at rest (see `carry` and `poseFor`). */
   kind: ToolKind;
@@ -568,7 +568,7 @@ function applyPose(p: Person, pose: Pose): void {
   d.arms[1].rotation.set(-pose.armL, 0, pose.outL);
   d.elbows[0].rotation.set(-pose.elbowR, 0, pose.inR);
   d.elbows[1].rotation.set(-pose.elbowL, 0, -pose.inL);
-  d.hands[0].rotation.set(-pose.wrist, 0, 0);
+  d.hands[0].rotation.set(-pose.wrist, pose.roll, 0);
   if (pose.grip > 0 && d.grip) gripWithLeft(d, pose.grip);
   if (d.skirt) {
     d.skirt.position.y = HIP + rise;
