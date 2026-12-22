@@ -1,3 +1,4 @@
+import { bedOf } from './orders';
 import { addBuilding, buildingObb } from './building';
 import balance from './balance.json';
 import { pointInObb } from './geom';
@@ -57,17 +58,17 @@ describe('an idle villager strolls the village', () => {
     expect(Math.max(...seen.map((p) => dist(p, home)))).toBeLessThan(balance.stroll.homeRadius + 2);
   });
 
-  it('never jumps, and is home at both ends of the day', () => {
+  it('never jumps, leaves from the doorstep and ends indoors', () => {
     const { s, v } = village();
-    const home = yardOf(s, v);
+    const bed = bedOf(s, v)!;
     let prev = villagerPosition(s, v, 0, true);
-    expect(prev).toEqual(home);
+    expect(prev).toEqual(bed.step);
     for (let f = DT; f <= 1; f += DT) {
       const p = villagerPosition(s, v, f, true);
       expect(dist(p, prev), `at ${f}`).toBeLessThanOrEqual(DT * balance.orders.walkUnitsPerDay * 1.05);
       prev = p;
     }
-    expect(villagerPosition(s, v, 1, true)).toEqual(home);
+    expect([...villagerPosition(s, v, 1, true)]).toEqual([...bed]);
   });
 
   it('does not walk through houses, fields or water', () => {

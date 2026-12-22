@@ -1,7 +1,7 @@
 {
   "daysPerSeason": 15,
-  "secondsPerDay": 780,
-  "nightSeconds": 20,
+  "secondsPerDay": 765,
+  "nightSeconds": 5,
   "nightStartsAt": 0.85,
   "nightStartsAtFono": 0.96,
   "food": {

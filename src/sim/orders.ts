@@ -1,3 +1,4 @@
+import { barnDoor, houseDoor, type Spot } from './doors';
 import { reveal } from './fog';
 import balance from './balance.json';
 import { calendarOf } from './calendar';
@@ -65,6 +66,21 @@ export function homeDoor(s: GameState, v: Villager): [number, number] {
 
 /** How far in front of a barn or storehouse loads are set down. */
 const DOOR_GAP = 0.25;
+
+/** Where someone sleeps: the side door of their family's house, or the barn's doors for a family with none. */
+export function bedOf(s: GameState, v: Villager): Spot | undefined {
+  const house = familyHouse(s, v);
+  if (house) return houseDoor(house);
+  const hall = s.buildings.find((b) => b.kind === 'villageHall' && b.done);
+  return hall && barnDoor(hall, DOOR_GAP);
+}
+
+/** The walk between two spots, going in and out of doors by their doorsteps. */
+export function wayTo(s: GameState, from: Spot, to: Spot): readonly [number, number][] {
+  const route = routeBetween(s, from.step ?? from, to.step ?? to);
+  if (!from.step && !to.step) return route;
+  return [...(from.step ? [from] : []), ...route, ...(to.step ? [to] : [])];
+}
 
 /** Just outside the street side (the front, local -y) of a building: where loads are brought. */
 export function doorPoint(b: Pick<Building, 'x' | 'y' | 'rot' | 'h'>): [number, number] {
@@ -289,7 +305,7 @@ const lerp2 = (a: [number, number], b: [number, number], f: number): [number, nu
 
 /** The fraction of a day it takes to walk between home and a spot, one way (slower in winter), by the way round whatever is in the way. */
 function tripDays(s: GameState, home: [number, number], spot: [number, number]): number {
-  return pathLength(routeBetween(s, home, spot)) / walkUnitsPerDay(s);
+  return pathLength(wayTo(s, home, spot)) / walkUnitsPerDay(s);
 }
 
 /** Where someone is on a walk order, `progress` (0..1) of the way along the route from where they set out. */
@@ -298,8 +314,8 @@ function walkPoint(t: Walk, progress: number): [number, number] {
 }
 
 /** The point a fraction of the way along the way between two points. */
-function along(s: GameState, from: [number, number], to: [number, number], f: number): [number, number] {
-  return pointAlong(routeBetween(s, from, to), f);
+function along(s: GameState, from: Spot, to: Spot, f: number): [number, number] {
+  return pointAlong(wayTo(s, from, to), f);
 }
 
 /** Whether a spot is too far to go home from each day, from where the daily walk starts. Judged in summer walking days, so winter doesn't flip it. */
@@ -337,7 +353,7 @@ export function walkerSpot(s: GameState, t: Walk, home: [number, number], dayFra
     // Not there yet when the villagers start home at dark: they turn round where they are and walk back.
     if (dayFraction < leaveWork) return walkPoint(t, walkProgress(s, t, dayFraction));
     const turned = walkPoint(t, walkProgress(s, t, leaveWork));
-    const back = pathLength(routeBetween(s, turned, home)) / walkUnitsPerDay(s);
+    const back = pathLength(wayTo(s, turned, home)) / walkUnitsPerDay(s);
     const end = Math.min(leaveWork + back, 1);
     return dayFraction < end ? along(s, turned, home, (dayFraction - leaveWork) / (end - leaveWork)) : home;
   }
@@ -624,8 +640,8 @@ function endWorkDay(s: GameState): void {
       t.dusk = { x: at[0], y: at[1] };
       t.leg = 'out';
       t.legT = 0;
-      // They sleep at home and set out from there in the morning.
-      const [hx, hy] = homeDoor(s, v);
+      // They sleep at home and set out from their doorstep in the morning.
+      const [hx, hy] = bedOf(s, v)?.step ?? homeDoor(s, v);
       t.from = { x: hx, y: hy };
       deposit(s, v);
       if (t.ending && !v.carrying) finish(s, v, t.ending);
