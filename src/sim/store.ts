@@ -1,9 +1,10 @@
 import { NODES, TIERS } from './progression';
 import { revealWalkedDay } from './sight';
 import { wearWalkedDay } from './wear';
+import { villagerPosition } from './positions';
 import balance from './balance.json';
 import { applyCommand, type Command } from './commands';
-import { nightStartOf, stepWork, WORK_DAY } from './orders';
+import { WORK_DAY, finishSite, nightStartOf, stepWork } from './orders';
 import { deserialize, serialize } from './save';
 import { eventById, triggerEvent } from './events';
 import { completeGoal } from './goals';
@@ -196,6 +197,11 @@ export class GameStore {
   grantResources(amount: number): void {
     for (const r of RESOURCES) this.state.resources[r] += amount;
     this.changed();
+  }
+
+  /** Dev tool: finishes a construction site at once, at no cost in work. */
+  finishBuilding(buildingId: number): void {
+    if (finishSite(this.state, buildingId, (v) => villagerPosition(this.state, v, this.state.dayClock))) this.changed();
   }
 
   /** Dev tool: adds Renown. */

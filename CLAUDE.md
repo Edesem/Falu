@@ -25,7 +25,7 @@ Tests sit next to the code (`src/**/*.test.ts(x)`). The default Vitest environme
 
 ## Dev menu
 
-Press the backtick key (`` ` ``) in `npm run dev`, or in any build opened with `?dev`, for the dev menu (`src/ui/DevMenu.tsx`): jump to a season, set the time of day, skip days, change speed, add stock, reveal the map. The logic lives on `GameStore` (`skipDays`, `skipToSeason`, `setDayFraction`, `grantResources`, `revealMap`), so it is unit tested; add new dev tools there.
+Press the backtick key (`` ` ``) in `npm run dev`, or in any build opened with `?dev`, for the dev menu (`src/ui/DevMenu.tsx`): jump to a season, set the time of day, skip days, change speed, add stock, finish a building site, reveal the map. The logic lives on `GameStore` (`skipDays`, `skipToSeason`, `setDayFraction`, `grantResources`, `finishBuilding`, `revealMap`), so it is unit tested; add new dev tools there.
 
 ## Architecture
 

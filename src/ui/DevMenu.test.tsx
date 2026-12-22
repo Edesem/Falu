@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { addBuilding } from '../sim/building';
 import { calendarOf } from '../sim/calendar';
 import { NODES, TIERS } from '../sim/progression';
 import { GameStore } from '../sim/store';
@@ -66,6 +67,16 @@ describe('DevMenu', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Unlock all buildings' }));
     expect(store.state.progression.tier).toBe(TIERS.length - 1);
     for (const n of NODES.filter((n) => !n.later)) expect(store.state.progression.taken).toContain(n.id);
+  });
+
+  it('finishes a building site from its button, and lists only unfinished ones', () => {
+    const store = setup();
+    const site = addBuilding(store.state, 'storehouse', { x: 40, y: 40, rot: 0 });
+    open();
+    fireEvent.click(screen.getByRole('button', { name: 'Finish Storehouse (0%)' }));
+    expect(site.done).toBe(true);
+    expect(screen.queryByRole('button', { name: /^Finish / })).toBeNull();
+    expect(screen.getByText('No building sites.')).toBeTruthy();
   });
 
   it('does nothing when dev tools are not available', () => {
