@@ -2,6 +2,7 @@ import { NODES, TIERS } from './progression';
 import { revealWalkedDay } from './sight';
 import { wearWalkedDay } from './wear';
 import { villagerPosition } from './positions';
+import { stepRounds } from './rounds';
 import balance from './balance.json';
 import { applyCommand, type Command } from './commands';
 import { WORK_DAY, finishSite, nightStartOf, stepWork } from './orders';
@@ -260,7 +261,9 @@ export class GameStore {
     // Gatherers walk, work and carry as the day runs; the stores grow as each load reaches the house.
     let worked = false;
     if (this.speed !== 'paused') {
+      const clock = this.state.dayClock;
       worked = stepWork(this.state, this.dayFraction, this.nightStart);
+      worked = stepRounds(this.state, clock, this.dayFraction, this.nightStart) || worked;
       // Villagers see the ground as they walk it today, not only when the day ends: looked at every `sightStep` of the
       // day, not every frame, each time from where the last look stopped.
       const frac = this.dayFraction;

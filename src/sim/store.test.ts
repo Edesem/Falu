@@ -80,10 +80,10 @@ describe('GameStore clock', () => {
     const g = new GameStore(createFullVillage());
     const who = g.state.villagers.find((v) => v.age >= 16)!;
     const order = (f: number) => g.dispatch({ type: 'orderVillager', villagerId: who.id, target: { type: 'point', x: 0, y: 0, dayFraction: f } });
-    const before = JSON.stringify(g.state.villagers);
     g.setSpeed('normal');
     g.elapse(DAY_MS * 0.95); // well into the evening
     expect(g.dayFraction).toBeGreaterThanOrEqual(WORK_DAY.leaveWork);
+    const before = JSON.stringify(g.state.villagers); // the day's work has changed them; refusals must not
     expect(order(g.dayFraction)).toMatch(/dark|home/i);
     expect(g.dispatch({ type: 'cancelOrder', villagerId: who.id, dayFraction: g.dayFraction })).toMatch(/dark|home/i);
     expect(g.dispatch({ type: 'setJob', villagerId: who.id, job: 'idle', dayFraction: g.dayFraction })).toMatch(/dark|home/i);

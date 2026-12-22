@@ -13,7 +13,7 @@ import { buildSpot } from './slots';
 import type { Building } from './map';
 import { inRegion, inWater } from './world';
 import { blockedAt, findPath, pathLength, pointAlong, routeBetween, WALK_CLEARANCE } from './pathfinding';
-import { addLog, ageGroupOf, familyOf, type GameState, type Lead, type Resources, type Task, type Villager } from './state';
+import { addLog, ageGroupOf, familyOf, type GameState, type Lead, type Resources, type Round, type Task, type Villager } from './state';
 
 const O = balance.orders;
 const W = balance.work;
@@ -251,6 +251,9 @@ export function orderVillager(s: GameState, villagerId: number, target: OrderTar
     const [x, y] = homeDoor(s, v);
     v.task.from = { x, y };
   }
+  // A load from their round goes in first, so it is never counted as gathered by hand.
+  if (v.carrying?.hut) deposit(s, v);
+  v.round = undefined;
   v.lead = undefined;
   v.stay = undefined;
   v.job = 'idle';
@@ -399,6 +402,7 @@ function sendTo(s: GameState, v: Villager, target: Extract<OrderTarget, { type: 
   if (Math.hypot(x - fromX, y - fromY) <= 1e-9) task.walked = 1;
   else if (f > 0) task.walked = -f * walkPerDay(s, task);
   v.task = task;
+  v.round = undefined;
   v.lead = undefined;
   v.job = 'idle';
   return null;
@@ -500,19 +504,34 @@ export function gatherSpot(s: GameState, v: Villager, t: Gather): [number, numbe
   return t.leg === 'out' ? along(s, from ?? door, at, t.legT) : along(s, from ?? at, door, t.legT);
 }
 
+/** Where a woodcutter or farmer is on their round. */
+export function roundSpot(s: GameState, r: Round): [number, number] {
+  if (r.leg === 'out') return along(s, r.from ?? r.at, r.at, r.t);
+  if (r.leg === 'back') return along(s, r.at, r.door ?? r.at, r.t);
+  return r.at;
+}
+
+/** Stops a round at day fraction `at`, leaving them to walk on from where they are. */
+export function endRound(s: GameState, v: Villager, at = s.dayClock): void {
+  if (!v.round) return;
+  const [x, y] = v.round.dusk ? [v.round.dusk.x, v.round.dusk.y] : roundSpot(s, v.round);
+  v.round = undefined;
+  v.lead = { x, y, day: s.day, at: clamp01(at) };
+}
+
 /** Real seconds it takes to walk between two points at normal speed. */
 function walkSeconds(s: GameState, a: [number, number], b: [number, number]): number {
   return pathLength(routeBetween(s, a, b)) / walkUnitsPerSecond(s);
 }
 
 /** Puts what a villager carries into the stores, as far as there is room. Returns whether all of it went in. */
-function deposit(s: GameState, v: Villager): boolean {
+export function deposit(s: GameState, v: Villager): boolean {
   const c = v.carrying;
   if (!c) return true;
   const put = Math.min(c.amount, Math.max(0, storageCap(s) - s.resources[c.resource]));
   if (put > 0) {
     s.resources[c.resource] += put;
-    s.gathered[c.resource] = (s.gathered[c.resource] ?? 0) + put;
+    if (!c.hut) s.gathered[c.resource] = (s.gathered[c.resource] ?? 0) + put;
     c.amount -= put;
   }
   if (c.amount <= 1e-9) v.carrying = undefined;
@@ -674,7 +693,7 @@ export function stepWork(s: GameState, to: number, nightStart = balance.nightSta
           // A day's practice comes from a day's work.
           const key = O.skill[t.kind] as keyof typeof JOB_SPECS;
           v.skills[key] = Math.min(W.maxSkill, (v.skills[key] ?? 0) + (W.skillPerSeason / balance.daysPerSeason) * (dt / window));
-        } else if (v.carrying && !v.task && !leadActive(s, v, s.dayClock)) deposit(s, v);
+        } else if (v.carrying && !v.task && !v.round && !leadActive(s, v, s.dayClock)) deposit(s, v);
       }
       // Builders add to their sites second by second, one point a second for a plain pair of hands.
       applyBuilderWork(s, buildPointsPerSecond(s) * dt);
@@ -701,6 +720,7 @@ export function startDay(s: GameState): void {
     if (v.task?.type === 'build' && spent(v.task.lead)) v.task.lead = undefined;
   }
   for (const v of s.villagers) {
+    v.round = undefined;
     if (v.task?.type !== 'gather') continue;
     v.task.dusk = undefined;
     v.task.early = undefined;

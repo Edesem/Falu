@@ -2,7 +2,7 @@ import { cancelSite, markPlot, moveBuilding, placeBuilding, removeDecoration, re
 import { answerEvent, isLent } from './events';
 import { checkGoals, pinAmbition } from './goals';
 import { claimIdentity } from './cultures';
-import { dayFractionOf, endTask, orderVillager, type OrderTarget } from './orders';
+import { dayFractionOf, endTask, endRound, orderVillager, type OrderTarget } from './orders';
 import { villagerPosition } from './positions';
 import { answerSettlers, chooseNewcomers, prepareFestival, unprepareFestival } from './festival';
 import { trade, type Good } from './market';
@@ -87,6 +87,7 @@ function runCommand(state: GameState, cmd: Command): string | null {
       if (cmd.delta > 0 && !hasRoomFor(state, cmd.job)) return 'No free places for this job — build more';
       const v = cmd.delta > 0 ? pickForJob(state, cmd.job) : pickToRelease(state, cmd.job);
       if (!v) return cmd.delta > 0 ? 'Nobody free to take this job' : null;
+      if (cmd.delta < 0) endRound(state, v);
       v.job = cmd.delta > 0 ? cmd.job : 'idle';
       return null;
     }
@@ -96,6 +97,7 @@ function runCommand(state: GameState, cmd: Command): string | null {
       if (cmd.job !== 'idle' && !canWork(v)) return 'Too young to work';
       if (v.job !== cmd.job && !hasRoomFor(state, cmd.job)) return 'No free places for this job — build more';
       endTask(state, v, dayFractionOf(cmd.dayFraction), { restoreJob: false }); // choosing a job by hand replaces any order
+      if (v.job !== cmd.job) endRound(state, v, dayFractionOf(cmd.dayFraction));
       v.job = cmd.job;
       v.stay = undefined;
       return null;
