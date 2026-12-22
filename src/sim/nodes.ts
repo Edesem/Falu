@@ -205,6 +205,9 @@ export function addSheep(map: GameMap, seed: number, nodes: GameNode[], obstacle
   const count = N.sheep.count[0] + Math.floor(rng() * (N.sheep.count[1] - N.sheep.count[0] + 1));
   const nextId = nodes.reduce((m, n) => Math.max(m, n.id), 0) + 1;
   const room = balance.placement.nodeRadius.sheep;
+  // Trees are looked up near the spot (`nodeIndex.ts`): there are thousands of them, and this runs for every spot tried.
+  const treeGap = room + balance.placement.nodeRadius.tree + N.sheep.spacing;
+  const others = nodes.filter((n) => n.kind !== 'tree');
   // One flock: the first sheep picks the meadow, the rest settle within `flockRadius` of it. A cramped meadow tries another.
   let best: GameNode[] = [];
   for (let attempt = 0; attempt < 16 && best.length < count; attempt++) {
@@ -228,7 +231,7 @@ export function addSheep(map: GameMap, seed: number, nodes: GameNode[], obstacle
       if (x < 0 || y < 0 || x > map.width || y > map.height) continue;
       if (inClearing(map, x, y) || !clearOf(obstacles, x, y, room + N.sheep.clearance) || !openPoint(map, nodes, x, y)) continue;
       const tooClose = (n: GameNode) => Math.hypot(n.x - x, n.y - y) < room + balance.placement.nodeRadius[n.kind] + N.sheep.spacing;
-      if (nodes.some(tooClose) || flock.some(tooClose)) continue;
+      if (others.some(tooClose) || flock.some(tooClose) || anyTreeWithin(nodes, x, y, treeGap, tooClose)) continue;
       const amount = lo + Math.floor(rng() * (hi - lo + 1));
       flock.push({ id: nextId + flock.length, kind: 'sheep', x, y, amount, full: amount });
       home ??= [x, y];

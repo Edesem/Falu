@@ -359,10 +359,10 @@ describe('forest regrowth', () => {
     const days = Math.ceil((N.regrowYears / N.loneStumpFactor) * 4 * balance.daysPerSeason) + 10;
     for (let i = 0; i < days; i++) advanceDay(s);
     expect(trees(s).every((t) => t.amount === N.amount)).toBe(true);
-  }, 20_000); // years of the whole daily pipeline: about 4 s alone, more on a loaded CI runner
+  }); // years of the whole daily pipeline: about 4 s alone, more on a loaded CI runner
 
   it('is the same on every run from the same seed', () => {
-    // Two full runs of the daily pipeline: keep them short, or the test takes over 5 s on a loaded CI runner.
+    // Two full runs of the daily pipeline: keep them short, or the test gets slow on a loaded CI runner.
     const run = () => {
       const s = createFullVillage(3);
       for (const t of trees(s)) t.amount = 0;

@@ -24,6 +24,8 @@ import { buildGhost, disposeGhost, ghostKey, ghostPose } from './buildingGhost';
 import { buildingKey, buildingModel, fonoGlass, litGlass, plotFences, type BuildingLook } from './buildings';
 import { obbCorners, type Obb } from '../sim/geom';
 import { toolPreview } from './toolPreview';
+import { compileInBackground, warmUpBuildings } from './warmUp';
+import { warmUpPreviews } from './buildingPreview';
 import { removeAt, removeTarget } from './removeTarget';
 import { wind } from './crops';
 import { animateFestivalDecor, Birds, buildCarolLantern, buildFestivalDecor, festivalLookFor, Smoke, Weather } from './effects';
@@ -339,7 +341,18 @@ export function VillageView() {
     const stopTreeLoad = startEzTrees(loadTreeLibrary(map.seed ?? 1), trees, () => refresh());
     const stopBushLoad = startEzBushes(loadBushLibrary(map.seed ?? 1), map.seed ?? 1, () => refresh());
     // Houses with a porch and a thatched roof are drawn from a Blender model that loads after the first frame.
-    const stopLongHouseLoad = startLongHouse(loadLongHouse(), () => refresh());
+    const longHouseLoad = loadLongHouse();
+    const stopLongHouseLoad = startLongHouse(longHouseLoad, () => refresh());
+    let closed = false;
+    // Then, in idle moments, everything the player can build is made ready, so choosing and placing it never stalls. The
+    // house model comes first (or fails to), as it decides what a house looks like.
+    void longHouseLoad
+      .catch(() => undefined)
+      .then(async () => {
+        for (const tool of [hover, ghost, ribbon]) await prepare(tool);
+        await warmUpBuildings(store.state, prepare, () => closed);
+        if (!closed) warmUpPreviews();
+      });
     const pond = buildPond(map);
     const streamsView = buildStreams(map);
     const crossings = buildCrossings();
@@ -404,6 +417,9 @@ export function VillageView() {
       for (const [cx, cz] of obbCorners(o)) top = Math.max(top, terrainHeight(store.state.map, cx, cz));
       obj.position.set(o.x, top + 0.04, o.y);
     };
+
+    /** Builds the shaders for something about to be drawn, for the target the frame is drawn into (see renderFrame). */
+    const prepare = (o: THREE.Object3D) => compileInBackground(renderer, o, camera, scene, graphics.settings.effects && post ? post.composer.readBuffer : null);
 
     // The path being dragged: a soft ribbon, green while the way is clear and red from the first sample that is not.
     const ribbon = new THREE.Mesh(
@@ -887,8 +903,12 @@ export function VillageView() {
         const key = ghostKey(tool.kind, tool.house, calendarOf(store.state.day).season, { name: store.state.villageName, tier: store.state.progression.tier });
         if (buildingGhost?.key !== key) {
           clearBuildingGhost();
-          buildingGhost = { key, obj: buildGhost(store.state, tool.kind, tool.house) };
-          scene.add(buildingGhost.obj);
+          const made = { key, obj: buildGhost(store.state, tool.kind, tool.house) };
+          buildingGhost = made;
+          // Drawing it before its shaders are ready would freeze the page: until then the footprint box stands alone.
+          void prepare(made.obj).then(() => {
+            if (buildingGhost === made) scene.add(made.obj);
+          });
         }
         const pose = ghostPose(store.state, tool.kind, preview.box);
         buildingGhost.obj.position.set(pose.x, pose.y, pose.z);
@@ -1426,6 +1446,7 @@ export function VillageView() {
       clearBuildingGhost();
       stopTreeLoad();
       stopBushLoad();
+      closed = true;
       stopLongHouseLoad();
       setPlantedTreeLibrary(null);
       setBushLibrary(null, map.seed ?? 1);

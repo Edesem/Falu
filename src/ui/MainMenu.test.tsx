@@ -5,6 +5,7 @@ import { GameStore } from '../sim/store';
 import { createInitialState } from '../sim/state';
 import { GameProvider } from './useGame';
 import { MainMenu, seedFromText } from './MainMenu';
+import { AudioProvider, type GameAudio } from './audio';
 import { REGIONS } from '../sim/newGame';
 import { graphics } from '../view/graphics';
 
@@ -81,6 +82,22 @@ describe('MainMenu', () => {
     expect(screen.getByRole('radiogroup', { name: 'Resolution' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(screen.getByRole('button', { name: 'New Game' })).toBeTruthy();
+  });
+
+  it('Settings opens the audio window', () => {
+    const audio = { current: { on: true, music: 1, sfx: 1, ambience: 1 } } as GameAudio;
+    render(
+      <GameProvider store={new GameStore()}>
+        <AudioProvider audio={audio}>
+          <MainMenu canContinue={false} onStart={() => {}} />
+        </AudioProvider>
+      </GameProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    fireEvent.click(screen.getByRole('button', { name: /Audio settings/ }));
+    expect(screen.getByRole('dialog', { name: 'Audio' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('Settings switches the pixel look', () => {
@@ -343,5 +360,39 @@ describe('MainMenu location map', () => {
     expect(card.classList.contains('wide')).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: 'New Game' }));
     expect(card.classList.contains('wide')).toBe(true);
+  });
+});
+
+describe('the title landscape', () => {
+  const setUp = (reduced: boolean) => {
+    vi.useFakeTimers();
+    const put = vi.fn();
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ putImageData: put } as never);
+    vi.stubGlobal('ImageData', class { constructor(public data: Uint8ClampedArray) {} });
+    vi.stubGlobal('matchMedia', () => ({ matches: reduced, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    renderMenu();
+    const scenes = () => put.mock.calls.map(([img]) => img.data as Uint8ClampedArray).filter((d) => d.length === 480 * 270 * 4);
+    return { scenes };
+  };
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('moves while the menu is open and stops when it closes', () => {
+    const { scenes } = setUp(false);
+    vi.advanceTimersByTime(1000);
+    expect(scenes().length).toBeGreaterThan(4);
+    expect(scenes()[1]).not.toEqual(scenes()[0]);
+    cleanup();
+    const n = scenes().length;
+    vi.advanceTimersByTime(1000);
+    expect(scenes()).toHaveLength(n);
+  });
+
+  it('is a still picture for a player who asks for reduced motion', () => {
+    const { scenes } = setUp(true);
+    vi.advanceTimersByTime(1000);
+    expect(scenes()).toHaveLength(1);
   });
 });

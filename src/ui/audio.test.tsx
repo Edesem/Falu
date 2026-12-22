@@ -15,7 +15,9 @@ import { GameProvider } from './useGame';
 afterEach(cleanup);
 
 /** Stands in for the Web Audio engine and records what the game asked it to do. */
-function recorder(settings: AudioSettings = { music: true, sfx: true }) {
+const FULL: AudioSettings = { on: true, music: 1, sfx: 1, ambience: 1 };
+
+function recorder(settings: AudioSettings = FULL) {
   const log = { played: [] as SoundEvent[], seasons: [] as string[], times: [] as number[], festivals: [] as (string | undefined)[], unlocks: 0, saved: [] as AudioSettings[] };
   const audio: GameAudio = {
     get current() { return { ...settings }; },
@@ -127,19 +129,96 @@ describe('game sounds', () => {
   });
 });
 
-describe('audio switches in the top bar menu', () => {
-  it('turn music and sound effects on and off', () => {
-    const { audio, log } = recorder();
+describe('the audio settings window', () => {
+  function open(settings?: AudioSettings) {
+    const { audio, log } = recorder(settings);
     renderWith(<TopBar />, audio);
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
-    const music = screen.getByRole('button', { name: 'Music' });
-    const sfx = screen.getByRole('button', { name: 'Sound effects and nature' });
-    expect(music.getAttribute('aria-pressed')).toBe('true');
-    fireEvent.click(music);
-    expect(music.getAttribute('aria-pressed')).toBe('false');
-    expect(log.saved.at(-1)).toEqual({ music: false, sfx: true });
-    fireEvent.click(sfx);
-    expect(sfx.getAttribute('aria-pressed')).toBe('false');
-    expect(log.saved.at(-1)).toEqual({ music: false, sfx: false });
+    fireEvent.click(screen.getByRole('button', { name: 'Audio settings…' }));
+    return { log, dialog: screen.getByRole('dialog', { name: 'Audio' }) };
+  }
+  const slider = (name: string) => screen.getByRole('slider', { name }) as HTMLInputElement;
+
+  it('opens from the menu with a master switch and three volumes, and the menu closes', () => {
+    const { dialog } = open(FULL);
+    expect(screen.queryByRole('button', { name: 'Audio settings…' })).toBeNull();
+    expect(dialog.getAttribute('aria-modal')).toBe('true');
+    const master = screen.getByRole('switch', { name: 'Sound' });
+    expect(master.getAttribute('aria-checked')).toBe('true');
+    expect(document.activeElement).toBe(master);
+    for (const name of ['Music', 'Sound effects', 'Nature and ambience']) expect(slider(name).value).toBe('100');
+  });
+
+  it('sets and saves each volume on its own', () => {
+    const { log } = open(FULL);
+    fireEvent.change(slider('Music'), { target: { value: '40' } });
+    expect(log.saved.at(-1)).toEqual({ ...FULL, music: 0.4 });
+    fireEvent.change(slider('Sound effects'), { target: { value: '0' } });
+    fireEvent.change(slider('Nature and ambience'), { target: { value: '65' } });
+    expect(log.saved.at(-1)).toEqual({ on: true, music: 0.4, sfx: 0, ambience: 0.65 });
+    expect(slider('Nature and ambience').getAttribute('aria-valuetext')).toBe('65%');
+  });
+
+  it('turns all sound off and back on without losing the volumes', () => {
+    const { log, dialog } = open({ ...FULL, music: 0.3 });
+    const master = screen.getByRole('switch', { name: 'Sound' });
+    fireEvent.click(master);
+    expect(log.saved.at(-1)).toEqual({ ...FULL, on: false, music: 0.3 });
+    expect(dialog.textContent).toContain('Sound is off');
+    expect(slider('Music').value).toBe('30');
+    fireEvent.click(master);
+    expect(log.saved.at(-1)).toEqual({ ...FULL, music: 0.3 });
+  });
+
+  it('plays a sample when the effects slider is let go, so the level can be heard', () => {
+    const { log } = open(FULL);
+    fireEvent.pointerUp(slider('Sound effects'));
+    fireEvent.keyUp(slider('Sound effects'), { key: 'ArrowLeft' });
+    expect(log.played).toEqual(['placed', 'placed']);
+    fireEvent.keyUp(slider('Sound effects'), { key: 'Tab' });
+    fireEvent.pointerUp(slider('Music'));
+    expect(log.played).toHaveLength(2);
+  });
+
+  it.each(['Done', 'backdrop', 'Escape'])('closes with %s and gives focus back to the menu button', (how) => {
+    const { dialog } = open(FULL);
+    if (how === 'Done') fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    else if (how === 'backdrop') fireEvent.pointerDown(dialog.parentElement!);
+    else fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Menu' }));
+    // The Esc that closed the window must not also open the menu.
+    expect(screen.queryByRole('button', { name: 'Audio settings…' })).toBeNull();
+  });
+
+  it('keeps key presses from reaching the game while open', () => {
+    const { dialog } = open(FULL);
+    const heard: string[] = [];
+    const listen = (e: KeyboardEvent) => heard.push(e.key);
+    window.addEventListener('keydown', listen);
+    fireEvent.keyDown(dialog, { key: ' ' });
+    fireEvent.keyDown(slider('Music'), { key: 'ArrowLeft' });
+    window.removeEventListener('keydown', listen);
+    expect(heard).toEqual([]);
+  });
+
+  it('takes focus back when something behind it grabs the keyboard', () => {
+    open(FULL);
+    const card = document.createElement('button');
+    document.body.appendChild(card);
+    act(() => card.focus());
+    expect(document.activeElement).toBe(screen.getByRole('switch', { name: 'Sound' }));
+    card.remove();
+  });
+
+  it('keeps Tab inside the window', () => {
+    open(FULL);
+    const master = screen.getByRole('switch', { name: 'Sound' });
+    const done = screen.getByRole('button', { name: 'Done' });
+    done.focus();
+    fireEvent.keyDown(done, { key: 'Tab' });
+    expect(document.activeElement).toBe(master);
+    fireEvent.keyDown(master, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(done);
   });
 });

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import balance from '../sim/balance.json';
-import { canAfford, hasSpots } from '../sim/building';
+import { canAfford, searchSpots } from '../sim/building';
 import { effectiveBuildingCost, houseGrowthFactor } from '../sim/cultures';
 import { SEASONS } from '../sim/calendar';
 import type { GameState } from '../sim/state';
@@ -67,28 +67,46 @@ function ToolThumb({ id, icon }: { id: string; icon: IconName }) {
 
 /** The longest the room answer may lag a store change (villagers change nodes every few frames at speed). */
 const ROOM_DELAY_MS = 300;
+/** The longest one turn of the search may take, so frames keep coming while it runs. */
+const ROOM_TURN_MS = 4;
 
 /**
- * Where there is room to build. The first answer comes with the first render; after a store change the scan (heavy: a
- * lattice of poses per kind) runs at most once per delay, outside the render, and the last answer shows meanwhile.
+ * Where there is room to build; empty until the first answer. The search is heavy (a lattice of poses per kind), so
+ * it never runs inside a render: it starts once the panel is up and takes short turns between frames.
+ * After a store change it runs again, at most once per delay, and the last answer shows meanwhile.
  * A throttle, not a debounce: constant changes must not hold the scan off for ever.
  */
-function useRoom(state: GameState, version: number) {
-  const [room, setRoom] = useState(() => hasSpots(state, BUILDING_KINDS));
+function useRoom(state: GameState, version: number): Partial<Record<BuildingKind, boolean>> {
+  const [room, setRoom] = useState<Partial<Record<BuildingKind, boolean>>>({});
   const first = useRef(true);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  /** The store changed during a scan, so another follows it. */
+  const stale = useRef(false);
   const latest = useRef(state);
   latest.current = state;
   useEffect(() => {
-    if (first.current) {
-      first.current = false;
+    if (timer.current !== undefined) {
+      stale.current = true;
       return;
     }
-    if (timer.current !== undefined) return;
-    timer.current = setTimeout(() => {
-      timer.current = undefined;
-      setRoom(hasSpots(latest.current, BUILDING_KINDS));
-    }, ROOM_DELAY_MS);
+    const scan = () => {
+      stale.current = false;
+      const search = searchSpots(latest.current, BUILDING_KINDS);
+      const turn = () => {
+        const end = performance.now() + ROOM_TURN_MS;
+        let step = search.next();
+        while (!step.done && performance.now() < end) step = search.next();
+        if (!step.done) {
+          timer.current = setTimeout(turn, 0);
+          return;
+        }
+        setRoom(step.value);
+        timer.current = stale.current ? setTimeout(scan, ROOM_DELAY_MS) : undefined;
+      };
+      turn();
+    };
+    timer.current = setTimeout(scan, first.current ? 0 : ROOM_DELAY_MS);
+    first.current = false;
   }, [state, version]);
   useEffect(
     () => () => {
@@ -211,7 +229,7 @@ export function BuildMenu() {
         ) : (
           <small>
             {fmtCost(cost)}
-            {!room[kind] && <span className="no-room"> · no room yet</span>}
+            {room[kind] === false && <span className="no-room"> · no room yet</span>}
           </small>
         )}
         {kind === 'house' && dearer > 0 && <small className="unlock-hint">{`A bigger village: houses cost ${dearer}% more`}</small>}

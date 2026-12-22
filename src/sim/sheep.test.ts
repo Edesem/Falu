@@ -1,6 +1,7 @@
 import { WITH_LAKE } from './testing/lakeGame';
 import { applyCommand } from './commands';
-import { gatherable, takeFromNode } from './nodes';
+import { generateMap } from './map';
+import { addSheep, gatherable, takeFromNode, type GameNode } from './nodes';
 import { createFullVillage, type GameState } from './state';
 import { isOpenGround } from './world';
 import { isExplored } from './fog';
@@ -28,6 +29,29 @@ describe('sheep placement', () => {
       expect(Number.isInteger(n.amount)).toBe(true);
     }
     expect(new Set(flock.map((n) => n.amount)).size).toBeGreaterThan(1);
+  });
+});
+
+describe('looking for a meadow', () => {
+  it('keeps clear of trees without looking at every tree on the map for each spot it tries', () => {
+    const map = generateMap(1);
+    let looks = 0;
+    // A wood over the whole map, open enough for a sheep only here and there, that counts how often its trees are looked at.
+    const wood: GameNode[] = [];
+    for (let gx = 1; gx < map.width; gx += 2)
+      for (let gy = 1; gy < map.height; gy += 2) {
+        const x = gx + ((gx * 7 + gy * 3) % 5) * 0.2;
+        wood.push({ id: wood.length + 1, kind: 'tree', y: gy, amount: 10, get x() { looks++; return x; } });
+      }
+    const nodes = [...wood];
+    addSheep(map, 1, nodes);
+    const flock = nodes.filter((n) => n.kind === 'sheep');
+    // Room is scarce, so thousands of spots are tried: scanning the wood for each looks at every tree about 1,500 times, looking nearby about 14.
+    expect(looks / wood.length).toBeLessThan(50);
+    expect(flock.length).toBeGreaterThan(0);
+    const { nodeRadius } = balance.placement;
+    const gap = nodeRadius.sheep + nodeRadius.tree + balance.nodes.sheep.spacing;
+    for (const a of flock) for (const t of wood) expect(Math.hypot(t.x - a.x, t.y - a.y)).toBeGreaterThanOrEqual(gap);
   });
 });
 

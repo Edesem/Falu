@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore, type Keyboard
 import { MAX_VILLAGE_NAME } from '../sim/commands';
 import { graphics } from '../view/graphics';
 import { useAudio } from './audio';
+import { AudioDialog } from './AudioDialog';
 import { GRASS_LABEL, RESOLUTION_LABEL } from './graphicsLabels';
 import { type CreeksChoice, type LakeChoice, type MapSize, type NewGameOptions, type RiversChoice, type TerrainChoice, type WoodsChoice } from '../sim/newGame';
 import type { Culture } from '../sim/state';
@@ -9,25 +10,48 @@ import { useGame } from './useGame';
 import { LocationMap } from './LocationMap';
 import { RADIO_KEYS } from './radioKeys';
 import { PixelTitle } from './PixelTitle';
-import { renderTitleScene } from './titleScene';
+import { paintBackdrop, titleFrame } from './titleScene';
+import { LOOP } from './titleSprites';
 import type { MapImage } from './mapPixels';
 
 type Screen = 'main' | 'new' | 'settings';
 
 const DEFAULT_NAME = 'Újfalu';
 
-let scene: MapImage | null = null;
+let backdrop: MapImage | null = null;
 
-/** The pixel-art landscape behind the title screen, painted once per page load in the location map's palette. */
+/** Milliseconds between the steps of the mill's sails and the chimney smoke. */
+const STEP_MS = 125;
+
+/**
+ * The pixel-art landscape behind the title screen. The backdrop is painted once per page load, in the location map's
+ * palette; the mill's sails and the smoke are drawn over it a few times a second, or stay still under reduced motion.
+ */
 function TitleScene() {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    const ctx = canvas.current?.getContext('2d');
-    if (!ctx || typeof ImageData === 'undefined') return;
-    const img = (scene ??= renderTitleScene());
-    canvas.current!.width = img.width;
-    canvas.current!.height = img.height;
-    ctx.putImageData(new ImageData(img.data, img.width, img.height), 0, 0);
+    const el = canvas.current, ctx = el?.getContext('2d');
+    if (!el || !ctx || typeof ImageData === 'undefined') return;
+    const still = (backdrop ??= paintBackdrop());
+    el.width = still.width;
+    el.height = still.height;
+    let step = 0, timer: ReturnType<typeof setInterval> | undefined;
+    const draw = () => {
+      const img = titleFrame(still, step);
+      ctx.putImageData(new ImageData(img.data, img.width, img.height), 0, 0);
+    };
+    const calm = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+    const run = () => {
+      clearInterval(timer);
+      if (!calm?.matches) timer = setInterval(() => { step = (step + 1) % LOOP; draw(); }, STEP_MS);
+    };
+    draw();
+    run();
+    calm?.addEventListener('change', run);
+    return () => {
+      clearInterval(timer);
+      calm?.removeEventListener('change', run);
+    };
   }, []);
   return <canvas ref={canvas} className="title-scene" aria-hidden="true" />;
 }
@@ -302,6 +326,7 @@ function NewGame({ onStart, back }: { onStart: () => void; back: () => void }) {
 
 function Settings({ back }: { back: () => void }) {
   const sound = useAudio();
+  const [audioOpen, setAudioOpen] = useState(false);
   const fx = useSyncExternalStore(graphics.subscribe, () => graphics.settings);
   return (
     <>
@@ -310,8 +335,13 @@ function Settings({ back }: { back: () => void }) {
         {sound && (
           <section aria-label="Sound">
             <h3>Sound</h3>
-            <SwitchRow label="Music" name="Music" hint="Gentle tunes while you play." on={sound.settings.music} onToggle={() => sound.change({ ...sound.settings, music: !sound.settings.music })} />
-            <SwitchRow label="Sound effects & nature" name="Sound effects and nature" hint="Birds, wind, water and the noise of work." on={sound.settings.sfx} onToggle={() => sound.change({ ...sound.settings, sfx: !sound.settings.sfx })} />
+            <button className="switch-row" aria-haspopup="dialog" onClick={() => setAudioOpen(true)}>
+              <span className="row-text">
+                <b>Audio settings</b>
+                <small>Sound on or off, and volumes for music, effects and nature.</small>
+              </span>
+            </button>
+            {audioOpen && <AudioDialog onClose={() => setAudioOpen(false)} />}
           </section>
         )}
         <section aria-label="Graphics">

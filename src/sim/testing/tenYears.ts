@@ -19,6 +19,8 @@ const RESERVE = 150;
  * The seeds (3, 6 and 22) are those whose first hut has a moderate stock of wood in reach (2,000-3,500): the bounds below are measured on them. Seed 1 and others
  * land beside thin woods on the 100 x 75 map, which is a property of the layout, not a regression. Each seed has its own test file
  * (`tenYears.seed<N>.test.ts`), so the decades, the slowest runs of the suite, are played side by side.
+ * Seed 3 is played on every run. The other two repeat the same checks on other land, and are played only when `VITE_EVERY_SEED` is set:
+ * CI sets it on pushes to `main`. Set it too when changing woodcutter output, the hut radius or `nodes.tree`.
  */
 
 /** Plants up to `n` saplings on the open ground nearest the first woodcutter's hut, within its reach, trying a fine lattice nearest first. */
@@ -70,8 +72,8 @@ function play(seed: number, cutters: number, { plant = 0, spend = false, years =
 }
 
 /** The wood scenarios for one seed. They depend on woodcutter output, the hut radius and `nodes.tree`: look at them together when those change. */
-export function describeTenYears(seed: number): void {
-  describe(`ten years of wood (seed ${seed})`, () => {
+export function describeTenYears(seed: number, { always = false } = {}): void {
+  describe.skipIf(!always && !import.meta.env.VITE_EVERY_SEED)(`ten years of wood (seed ${seed})`, () => {
     it(`one cutter keeps an idle village warm for ten years and leaves the forest standing (seed ${seed})`, () => {
       const { stock, coldDays } = play(seed, 1);
       expect(coldDays).toBe(0);

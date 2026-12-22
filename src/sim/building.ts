@@ -1,4 +1,4 @@
-import { isExplored } from './fog';
+import { exploredBounds, isExplored } from './fog';
 import balance from './balance.json';
 import { buildSpeedFor, effectiveBuildingCost } from './cultures';
 import {
@@ -277,7 +277,7 @@ export function resolvePose(state: GameState, kind: BuildingKind, x: number, y: 
   return { x: round3(snapped.x), y: round3(snapped.y), rot: round3(snapped.rot) };
 }
 
-/** Candidate poses over the map, on a lattice and four turns; the same every time. */
+/** The turns tried at each lattice point. */
 const ROTATIONS = [0, Math.PI / 4, Math.PI / 2, (3 * Math.PI) / 4];
 
 /** The part of the map where a building of the kind can possibly go, so the search skips the rest. */
@@ -304,12 +304,19 @@ function searchBounds(state: GameState, kind: BuildingKind): Aabb {
   return points.length ? around(points, margin) : { minX: 1, minY: 1, maxX: 0, maxY: 0 };
 }
 
-function* candidatePoses(state: GameState, kind: BuildingKind, step: number = PL.lattice): Generator<Pose> {
+/**
+ * Candidate poses over the map, on a lattice and four turns; the same every time. A point looked at and passed over
+ * gives null, so whoever counts the work (`searchSpots`) counts that too.
+ */
+function* candidatePoses(state: GameState, kind: BuildingKind, step: number = PL.lattice): Generator<Pose | null> {
   if (BUILDING_SPECS[kind].rule === 'plot') {
     for (const plot of state.plots) yield plotHousePose(plot, kind);
     return;
   }
-  const box = searchBounds(state, kind);
+  const near = searchBounds(state, kind);
+  // Every corner must stand on ground that has been seen, so the middle lies among it too. Early on the rest of the map is fog.
+  const seen = exploredBounds(state);
+  const box: Aabb = { minX: Math.max(near.minX, seen.minX), minY: Math.max(near.minY, seen.minY), maxX: Math.min(near.maxX, seen.maxX), maxY: Math.min(near.maxY, seen.maxY) };
   const x0 = Math.max(step, Math.ceil(box.minX / step) * step);
   const y0 = Math.max(step, Math.ceil(box.minY / step) * step);
   for (const rot of ROTATIONS)
@@ -320,7 +327,7 @@ function* candidatePoses(state: GameState, kind: BuildingKind, step: number = PL
     for (let y = y0; y <= box.maxY && y < state.map.height; y += step)
       for (let x = x0; x <= box.maxX && x < state.map.width; x += step) {
         const along = pathAngleNear(state, kind, x, y, 0);
-        if (along !== undefined) yield { x, y, rot: round3(along) };
+        yield along === undefined ? null : { x, y, rot: round3(along) };
       }
 }
 
@@ -372,11 +379,34 @@ export function hasSpot(state: GameState, kind: BuildingKind, probe?: SpotProbe)
 
 /** `hasSpot` for several kinds at once: the memo key, a pass over every node, is worked out once and shared. */
 export function hasSpots(state: GameState, kinds: readonly BuildingKind[], probe?: SpotProbe): Partial<Record<BuildingKind, boolean>> {
+  const search = searchSpots(state, kinds, probe);
+  let step = search.next();
+  while (!step.done) step = search.next();
+  return step.value;
+}
+
+/** How many poses `searchSpots` tries between pauses: about a millisecond's work at most. */
+const POSES_PER_PAUSE = 32;
+
+/**
+ * `hasSpots` in small steps. A kind that fits nowhere has the whole map tried for it, which can take the best part of a second,
+ * so the build menu runs a few steps at a time between frames. A search that the state changes under still ends, with an
+ * answer that may be out of date; it is remembered only for the state it began with.
+ */
+export function* searchSpots(state: GameState, kinds: readonly BuildingKind[], probe?: SpotProbe): Generator<void, Partial<Record<BuildingKind, boolean>>> {
   const { base: key, forest } = spotKeyParts(state);
   probe?.onKey?.();
   let memo = spotMemo.get(state);
   if (!memo || memo.key !== key) spotMemo.set(state, (memo = { key, found: new Map() }));
   const result: Partial<Record<BuildingKind, boolean>> = {};
+  let tried = 0;
+  const fits = function* (kind: BuildingKind, step: number): Generator<void, boolean> {
+    for (const pose of candidatePoses(state, kind, step)) {
+      if (pose && placementProblem(state, kind, pose) === null) return true;
+      if (++tried % POSES_PER_PAUSE === 0) yield;
+    }
+    return false;
+  };
   for (const kind of kinds) {
     if (lockProblem(state, kind)) {
       result[kind] = false;
@@ -387,14 +417,10 @@ export function hasSpots(state: GameState, kinds: readonly BuildingKind[], probe
     let found = cached && (cached.forest === forest || BUILDING_SPECS[kind].rule !== 'nearForest') ? cached.value : undefined;
     if (found === undefined) {
       probe?.onScan?.(kind);
-      const fits = (step: number) => {
-        for (const pose of candidatePoses(state, kind, step)) if (placementProblem(state, kind, pose) === null) return true;
-        return false;
-      };
-      found = fits(PL.lattice);
+      found = yield* fits(kind, PL.lattice);
       // A narrow site (a clay patch, the gap beside an outcrop) can fall between the coarse lattice's points: look finer.
       const rule = BUILDING_SPECS[kind].rule;
-      if (!found && (rule === 'onClay' || rule === 'nearOutcrop')) found = fits(PL.fineLattice);
+      if (!found && (rule === 'onClay' || rule === 'nearOutcrop')) found = yield* fits(kind, PL.fineLattice);
       memo.found.set(kind, { forest, value: found });
     }
     result[kind] = found;

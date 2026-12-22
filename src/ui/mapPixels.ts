@@ -366,12 +366,12 @@ function data_is(data: Uint8ClampedArray, x: number, y: number, hex: string) {
 /**
  * One peak, standing on (cx, baseY), h pixels tall. Both slopes are jagged random walks outlined in ink; the face
  * left of a wandering ridge is lit, the face right of it is maroon shadow. Snowy peaks have a white cap fading into
- * lavender (or `snowFlank`, where lavender would vanish into the sky), crags an orange face with a pale tip. Ink cracks run down the lit face from the ridge.
+ * lavender, crags an orange face with a pale tip. Ink cracks run down the lit face from the ridge.
  */
-export function drawPeak(set: Plot, rng: () => number, cx: number, baseY: number, h: number, snowy: boolean, snowFlank: Colour = PALETTE.snowShade) {
+export function drawPeak(set: Plot, rng: () => number, cx: number, baseY: number, h: number, snowy: boolean) {
   const top = baseY - h + 1;
   const spread = snowy ? 1.1 : 0.85;
-  const lit: Colour = snowy ? snowFlank : PALETTE.peakLight;
+  const lit: Colour = snowy ? PALETTE.snowShade : PALETTE.peakLight;
   const tip: Colour = snowy ? PALETTE.snow : PALETTE.mountain;
   let left = 0, right = 0, ridge = cx + 1, snowLine = snowy ? Math.ceil(h * 0.5) : 2;
   const cracks = new Set<number>(); // r * 1000 + x of each crack pixel
@@ -386,7 +386,6 @@ export function drawPeak(set: Plot, rng: () => number, cx: number, baseY: number
   }
   for (let r = 0; r < h; r++) {
     const want = (r + 0.5) * spread;
-    const prevLeft = left;
     left = Math.max(left, Math.round(want + (rng() - 0.5) * 1.8));
     right = Math.max(right, Math.round(want * 0.85 + (rng() - 0.5) * 1.8));
     if (r > 1) ridge = Math.max(cx, Math.min(cx + 3, ridge + (rng() < 0.6 ? 0 : rng() < 0.5 ? 1 : -1)));
@@ -397,8 +396,6 @@ export function drawPeak(set: Plot, rng: () => number, cx: number, baseY: number
       if (x <= ridge && cracks.has(r * 1000 + x)) colour = PALETTE.ink;
       set(x, y, colour);
     }
-    // against a sky (a custom flank), the lit edge is one unbroken ink line: close the steps where the slope widens
-    if (snowFlank !== PALETTE.snowShade && r > 0) for (let x = cx - left + 1; x < cx - prevLeft; x++) set(x, y, PALETTE.ink);
     // the snow line steps down the lit face in a ragged edge rather than a ruler-straight one
     if (r === snowLine - 1 && snowy && rng() < 0.4) snowLine++;
   }

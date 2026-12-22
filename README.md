@@ -50,10 +50,11 @@ This is the MVP: one village, two years, families, winter and a harvest festival
   stones); then click a tree, stone or site, or right-click the ground, to send them all. With a
   build tool in hand, left-click places instead. The game autosaves every season.
 - **Sound**: each season has its own folk tune, played by a little string band,
-  and village moments have their own sounds. ♫ and 🔔 in the ☰ menu switch
-  music and sound effects on or off. The countryside has its own ambience: wind, rustling
+  and village moments have their own sounds. **Audio settings** (in the ☰ menu and in
+  Settings on the title screen) has a switch for all sound and a volume each for music,
+  sound effects, and nature and ambience. The countryside has its own ambience: wind, rustling
   grass and birdsong that follow the season and the hour (no birds at night, a quiet winter
-  with more wind). It rides on the 🔔 switch.
+  with more wind).
 
 ## Develop
 
