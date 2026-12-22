@@ -536,7 +536,13 @@
     "fence": { "cost": { "wood": 15 }, "buildPoints": 20, "size": [1.8, 0.2], "rule": "open", "decoration": true },
     "noticeBoard": { "cost": { "wood": 30 }, "buildPoints": 25, "size": [0.9, 0.3], "rule": "open", "decoration": true },
     "maypole": { "cost": { "wood": 60 }, "buildPoints": 50, "size": [0.7, 0.7], "rule": "open", "decoration": true },
-    "villageSign": { "cost": { "wood": 12 }, "buildPoints": 20, "size": [0.8, 0.25], "rule": "open", "decoration": true, "movable": true }
+    "villageSign": { "cost": { "wood": 12 }, "buildPoints": 20, "size": [0.8, 0.25], "rule": "open", "decoration": true, "movable": true },
+    "catholicChurch": { "cost": { "wood": 220, "stone": 320, "clay": 120 }, "buildPoints": 900, "size": [2.2, 3.8], "rule": "open", "church": "stone" },
+    "reformedChurch": { "cost": { "wood": 220, "stone": 320, "clay": 120 }, "buildPoints": 900, "size": [2.2, 3.8], "rule": "open", "church": "stone" },
+    "unitarianChurch": { "cost": { "wood": 220, "stone": 320, "clay": 120 }, "buildPoints": 900, "size": [2.2, 3.8], "rule": "open", "church": "stone" },
+    "lutheranChurch": { "cost": { "wood": 220, "stone": 320, "clay": 120 }, "buildPoints": 900, "size": [2.2, 3.8], "rule": "open", "church": "stone" },
+    "orthodoxChurch": { "cost": { "wood": 420, "stone": 60 }, "buildPoints": 700, "size": [1.8, 3.2], "rule": "open", "church": "wood" },
+    "greekCatholicChurch": { "cost": { "wood": 420, "stone": 60 }, "buildPoints": 700, "size": [1.8, 3.2], "rule": "open", "church": "wood" }
   },
   "house": {
     "largeCostFactor": 1.5,
@@ -650,6 +656,7 @@
     "pathReach": 6,
     "pathPoints": 2,
     "contentPoints": 3,
+    "churchPoints": 10,
     "cleanStreet": 2,
     "newcomerFrom": 30
   },

@@ -1,4 +1,5 @@
 import balance from './balance.json';
+import { isChurch } from './churches';
 import { treesWithin } from './nodeIndex';
 import { treeStage } from './nodes';
 import { distanceToPaths } from './paths';
@@ -8,7 +9,7 @@ import { familyMood } from './winter';
 const B = balance.beauty;
 
 export interface BeautyPart {
-  id: 'trees' | 'paths' | 'families';
+  id: 'trees' | 'paths' | 'families' | 'churches';
   /** What the Village panel shows next to the points. */
   label: string;
   points: number;
@@ -30,10 +31,13 @@ export function beautyScore(state: GameState): { total: number; parts: BeautyPar
     if (distanceToPaths(state, h.x, h.y) <= B.pathReach) tidyHouses += 1;
   }
   const content = activeFamilies(state).filter((f) => houses.some((h) => h.familyId === f.id) && familyMood(state, f).mood === 'content').length;
+  // One of each denomination counts, so a row of the same church adds nothing more.
+  const churches = new Set(state.buildings.filter((b) => b.done && isChurch(b.kind)).map((b) => b.kind)).size;
   const parts: BeautyPart[] = [
     { id: 'trees', label: 'Trees by the houses', points: trees * B.treePoints, hint: 'Plant trees near houses' },
     { id: 'paths', label: 'Tidy streets', points: tidyHouses * B.pathPoints, hint: 'Lay a street past every house' },
     { id: 'families', label: 'Content families', points: content * B.contentPoints, hint: 'Keep families warm, fed and housed' },
+    { id: 'churches', label: 'Churches', points: churches * B.churchPoints, hint: 'Build a church; each denomination counts once' },
   ];
   return { total: Math.round(parts.reduce((t, p) => t + p.points, 0)), parts, tidyHouses };
 }

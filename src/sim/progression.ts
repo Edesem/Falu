@@ -33,6 +33,12 @@ export const UNLOCK_NAMES: Record<Unlockable, string> = {
   noticeBoard: 'notice board',
   maypole: 'maypole',
   villageSign: 'village sign',
+  catholicChurch: 'Roman Catholic church',
+  reformedChurch: 'Reformed church',
+  unitarianChurch: 'Unitarian church',
+  lutheranChurch: 'Lutheran church',
+  orthodoxChurch: 'Orthodox church',
+  greekCatholicChurch: 'Greek Catholic church',
   street: 'paths',
 };
 

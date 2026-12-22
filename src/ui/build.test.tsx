@@ -67,7 +67,7 @@ function renderWith(ui: React.ReactNode, store = richStore()) {
 describe('BuildMenu', () => {
   it('groups what can be built under tabs and shows one group at a time', () => {
     renderWith(<BuildMenu />);
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Homes', 'Jobs', 'Village', 'Land']);
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Homes', 'Jobs', 'Village', 'Churches', 'Land']);
     expect(screen.getByRole('tab', { name: 'Homes' }).getAttribute('aria-selected')).toBe('true');
     expect(screen.queryByTestId('build-field')).toBeNull();
     openTab('Jobs');
@@ -421,7 +421,7 @@ describe('BuildMenu tabs', () => {
     const panel = screen.getByRole('tabpanel');
     expect(tabs[0].getAttribute('aria-controls')).toBe(panel.id);
     expect(panel.getAttribute('aria-labelledby')).toBe(tabs[0].id);
-    expect(tabs.map((t) => t.tabIndex)).toEqual([0, -1, -1, -1]);
+    expect(tabs.map((t) => t.tabIndex)).toEqual([0, -1, -1, -1, -1]);
   });
 
   it('moves between tabs with the arrow keys, wrapping round, and Home and End', () => {

@@ -1,4 +1,5 @@
 import { NODES, UNLOCK_NAMES, deedProgress, isUnlocked, nodeById, nodeGranting, nodeState, unlockedList, type Unlockable } from './progression';
+import { isChurch } from './churches';
 import type { GameState } from './state';
 import type { BuildingKind } from './map';
 
@@ -29,7 +30,9 @@ export function lockProblem(state: GameState, what: Unlockable): string | null {
 /** "The village has learned to draw new paths and build a storehouse." */
 export function unlockSentence(list: Unlockable[]): string {
   const streets = list.includes('street');
-  const things = list.filter((b) => b !== 'street').map((b) => `a ${UNLOCK_NAMES[b]}`);
+  const churches = list.some((b) => b !== 'street' && isChurch(b));
+  const things = list.filter((b) => b !== 'street' && !isChurch(b)).map((b) => `a ${UNLOCK_NAMES[b]}`);
+  if (churches) things.push('churches');
   const parts = [streets ? 'draw new paths' : '', things.length ? `build ${things.join(' and ')}` : ''].filter(Boolean);
   return `The village has learned to ${parts.join(' and ')}.`;
 }

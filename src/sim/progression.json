@@ -47,6 +47,7 @@
     { "id": "flowerBed", "name": "Flower bed", "branch": "pride", "tier": 0, "deed": { "built": { "green": 1 } }, "renownCost": 1, "prerequisites": [], "grants": [{ "kind": "building", "building": "flowerBed" }] },
     { "id": "fence", "name": "Fence", "branch": "pride", "tier": 0, "deed": { "built": { "green": 1 } }, "renownCost": 1, "prerequisites": [], "grants": [{ "kind": "building", "building": "fence" }] },
     { "id": "noticeBoard", "name": "Notice board", "branch": "pride", "tier": 1, "deed": { "built": { "green": 1 } }, "renownCost": 2, "prerequisites": [], "grants": [{ "kind": "building", "building": "noticeBoard" }] },
-    { "id": "maypole", "name": "Maypole", "branch": "pride", "tier": 2, "deed": { "built": { "green": 1 } }, "renownCost": 3, "prerequisites": [], "grants": [{ "kind": "building", "building": "maypole" }] }
+    { "id": "maypole", "name": "Maypole", "branch": "pride", "tier": 2, "deed": { "built": { "green": 1 } }, "renownCost": 3, "prerequisites": [], "grants": [{ "kind": "building", "building": "maypole" }] },
+    { "id": "churches", "name": "Churches", "branch": "hearth", "tier": 2, "deed": { "built": { "house": 5 } }, "renownCost": 8, "prerequisites": [], "grants": [{ "kind": "building", "building": "catholicChurch" }, { "kind": "building", "building": "reformedChurch" }, { "kind": "building", "building": "unitarianChurch" }, { "kind": "building", "building": "lutheranChurch" }, { "kind": "building", "building": "orthodoxChurch" }, { "kind": "building", "building": "greekCatholicChurch" }] }
   ]
 }
