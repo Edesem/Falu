@@ -75,6 +75,7 @@ import { startEzBushes, startEzTrees } from './ezTreeLoad';
 import { loadLongHouse, startLongHouse } from './longHouse';
 import { outcropKey, outcropModel, stoneKey, stoneModel } from './stones';
 import { turnSails } from './mill';
+import { activityOf } from './activity';
 import { animatePerson, disposePerson, figureScale, makePerson, needsRebuild, type Person } from './people';
 
 // Coloured shade for every lit material; must run before the first material compiles.
@@ -692,7 +693,7 @@ export function VillageView() {
         if (!g) {
           const fam = s.families.find((f) => f.id === v.familyId)!;
           const old = villagerMeshes.get(v.id);
-          g = makePerson(v, fam.culture);
+          g = makePerson(v, fam.culture, s.families.find((f) => f.id === v.bornInto)?.culture);
           if (old) g.rotation.y = old.rotation.y;
           people.add(g);
           villagerMeshes.set(v.id, g);
@@ -1218,7 +1219,7 @@ export function VillageView() {
       const frameDt = Math.min(0.5, t - lastFrame);
       const speedFactor = store.speed === 'paused' ? 0 : 1;
       walkers.prune(villagerMeshes);
-      s.villagers.forEach((v, i) => {
+      s.villagers.forEach((v) => {
         const g = villagerMeshes.get(v.id);
         if (!g) return;
         let [x, z] = villagerPosition(s, v, frac, true); // on a festival day the route ends at the green
@@ -1228,8 +1229,8 @@ export function VillageView() {
         const jitter = festivalEvening(s, v, frac) ? 0 : ((v.id * 97) % 7) / 20 - 0.15;
         g.position.x = x + jitter;
         g.position.z = z - jitter;
-        seat(s.map, g, dancing ? Math.abs(Math.sin(t * 5 + i)) * 0.08 : 0);
-        animatePerson(g, g.position.x, g.position.z, t, dancing);
+        seat(s.map, g, dancing ? Math.abs(Math.sin(t * 5 + v.id * 0.4)) * 0.02 : 0);
+        animatePerson(g, g.position.x, g.position.z, t, dancing ? 'dance' : activityOf(s, v, frac));
         const lantern = g.children.find((c) => c.userData.carolLantern);
         if (carolling(s, v, frac)) {
           if (!lantern) g.add(buildCarolLantern());
