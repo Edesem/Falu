@@ -1,8 +1,9 @@
 import balance from './balance.json';
 import { obbCorners, pointInObb, type Pt } from './geom';
-import type { Building, BuildingKind, GameMap, Plot } from './map';
+import type { Building, GameMap, Plot } from './map';
 import type { GameNode } from './nodes';
 import { pathCrossings, type Crossing } from './crossings';
+import { inSolid, solidBox, WALK_OVER } from './solid';
 import { distanceToWater, inWater } from './world';
 
 export type { Pt };
@@ -31,9 +32,6 @@ export interface PathWorld {
   buildings: readonly Building[];
   nodes: readonly GameNode[];
 }
-
-/** Flat ground that people may cross: the green and the clay pit are not in the way. */
-const WALK_OVER: readonly BuildingKind[] = ['green', 'clayPit'];
 
 /** How wide each kind of node is to someone walking: a tree is its trunk, not its crown, so people can wind between the trees of a forest. */
 const RADIUS = balance.orders.collision.radius as Record<string, number>;
@@ -200,7 +198,12 @@ function obstaclesFor(world: PathWorld, from: Pt, to: Pt, bound: number, grow: n
   const near = (x: number, y: number, r: number) => bound === Infinity || Math.hypot(x - from[0], y - from[1]) + Math.hypot(x - to[0], y - to[1]) - 2 * r <= bound;
   for (const b of world.buildings) {
     if (WALK_OVER.includes(b.kind)) continue;
-    if (near(b.x, b.y, Math.hypot(b.w, b.h) / 2 + grow)) out.push(boxShape(b, grow));
+    const box = solidBox(b);
+    if (!near(box.x, box.y, Math.hypot(box.w, box.h) / 2 + grow)) continue;
+    // Someone right against a wall is inside its clearance but not inside it: the walls themselves still stand in the way.
+    const grown = boxShape(box, grow);
+    const hugging = (p: Pt) => inside(grown, p[0], p[1]) && !pointInObb(p, box);
+    out.push((hugging(from) || hugging(to)) && !pointInObb(from, box) && !pointInObb(to, box) ? boxShape(box, 0) : grown);
   }
   for (const p of world.plots) if (near(p.x, p.y, Math.hypot(p.w, p.h) / 2 + grow)) out.push(boxShape(p, grow));
   for (const n of world.nodes) {
@@ -252,7 +255,7 @@ export function blockedAt(world: PathWorld, x: number, y: number): boolean {
   const { map } = world;
   if (x < 0 || y < 0 || x > map.width || y > map.height) return true;
   if (inWater(map, x, y)) return true;
-  if (world.buildings.some((b) => pointInObb([x, y], b)) || world.plots.some((p) => pointInObb([x, y], p))) return true;
+  if (inSolid(world.buildings, x, y) || world.buildings.some((b) => WALK_OVER.includes(b.kind) && pointInObb([x, y], b)) || world.plots.some((p) => pointInObb([x, y], p))) return true;
   return world.nodes.some((n) => solidNode(n) && Math.hypot(n.x - x, n.y - y) < (RADIUS[n.kind] ?? 0.3) + WALK_CLEARANCE);
 }
 
@@ -533,7 +536,9 @@ const MAX_ROUTES = 4000;
  * and it is forgotten when the day, the buildings, the plots, the nodes or the streets change, so it is safe to ask for every frame.
  */
 export function routeBetween(world: PathWorld, a: Pt, b: Pt): readonly Pt[] {
-  const sig = `${world.buildings.length}:${world.buildings.at(-1)?.id}|${world.plots.length}:${world.plots.at(-1)?.id}|${world.nodes.length}:${world.nodes.at(-1)?.id}|${streetsSignature(world.map)}`;
+  // A house made large reaches further back, with no building added.
+  const large = world.buildings.reduce((n, b) => n + (b.house?.size === 'large' ? 1 : 0), 0);
+  const sig = `${world.buildings.length}:${world.buildings.at(-1)?.id}:${large}|${world.plots.length}:${world.plots.at(-1)?.id}|${world.nodes.length}:${world.nodes.at(-1)?.id}|${streetsSignature(world.map)}`;
   let cache = routeCaches.get(world);
   if (!cache || cache.sig !== sig || cache.routes.size > MAX_ROUTES) routeCaches.set(world, (cache = { sig, routes: new Map() }));
   const key = (p: Pt, q: Pt) => `${p[0].toFixed(3)},${p[1].toFixed(3)}>${q[0].toFixed(3)},${q[1].toFixed(3)}`;

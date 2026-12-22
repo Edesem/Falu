@@ -670,7 +670,11 @@ export function applyBuilderWork(state: GameState, points: number): void {
     if (b.progress >= b.required - 1e-9) markBuilt(state, b);
   }
   // House upgrades come after the sites, so a new house is never kept waiting for a gate.
-  if (points > 0) applyUpgradeWork(state, points);
+  if (points <= 0) return;
+  const growing = state.buildings.filter((b) => b.upgrade?.id === 'largerHouse');
+  applyUpgradeWork(state, points);
+  // A house made large reaches further back: whoever was sent to, or left waiting on, that ground moves off it.
+  for (const b of growing) if (!b.upgrade) endOrdersInside(state, b);
 }
 
 /** How many workers a job can take, from finished buildings (Infinity if unlimited). */

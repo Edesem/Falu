@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import balance from '../sim/balance.json';
+import { solidBox } from '../sim/solid';
 import * as THREE from 'three';
 import { addBuilding } from '../sim/building';
 import { createInitialState } from '../sim/state';
@@ -141,5 +143,30 @@ describe('unfinished village decorations', () => {
     const size = box.getSize(new THREE.Vector3());
     expect(size.x).toBeLessThanOrEqual(b.w + 0.1);
     expect(size.z).toBeLessThanOrEqual(b.h + 0.1);
+  });
+});
+
+describe('a house and its walls', () => {
+  it('is drawn no further back than the sim counts as solid, so nobody standing clear of it clips through', () => {
+    const s = createInitialState(1, 'x');
+    for (const size of ['small', 'large'] as const) {
+      for (let i = 0; i < 12; i++) {
+        const b = addBuilding(s, 'house', { x: 30, y: 30, rot: 0 }, { done: true, house: { size, roof: 'thatch', porch: false, shutters: '#3b6ea5' } });
+        const body = buildingModelUnmerged(s, b, look).getObjectByName('body')!;
+        const walls = new THREE.Box3().setFromObject(body);
+        const solid = solidBox(b);
+        // Eaves and a step may overhang by a little: less than the room a standing villager keeps.
+        expect(walls.max.z).toBeLessThanOrEqual(solid.y - b.y + solid.h / 2 + balance.orders.collision.bodyRadius);
+      }
+    }
+  });
+});
+
+describe('a large house site', () => {
+  it('is laid out as far back as the builders stand round it', () => {
+    const s = createInitialState(1, 'x');
+    const b = addBuilding(s, 'house', { x: 30, y: 30, rot: 0 }, { house: { size: 'large', roof: 'thatch', porch: false, shutters: '#3b6ea5' } });
+    const back = new THREE.Box3().setFromObject(buildingModelUnmerged(s, b, look).getObjectByName('site')!).max.z;
+    expect(back).toBeGreaterThan(1.8);
   });
 });
