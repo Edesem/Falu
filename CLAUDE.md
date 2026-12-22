@@ -12,6 +12,7 @@ npm run dev                         # play in the browser (Vite)
 npm test                            # all unit tests once (Vitest)
 npx vitest run src/sim/winter.test.ts      # one test file
 npx vitest run -t "burns wood"             # tests whose name matches
+VITE_EVERY_SEED=1 npx vitest run src/sim/tenYears   # the ten-year forest runs on all three seeds (CI does this on main only)
 npm run lint                        # ESLint
 npm run typecheck                   # tsc --noEmit
 npm run build                       # typecheck + vite build
@@ -77,7 +78,7 @@ Invoke the `anthropic-skills:test-driven-development` skill and follow it for th
 
 While you work, run only the test files you touched. Before you open the PR, `npm run lint && npm test && npm run build` must pass.
 
-Some tests time out at 5 s under full-suite load on `main` too (#110, #134). If one of those fails and passes when run alone, note it in the report and carry on; do not investigate it in this task.
+Tests have 20 s each (`testTimeout` in `vite.config.ts`), so a loaded machine does not fail them at random. Building a world is the slow part of most slow tests: share one between tests that only read it instead of generating it again.
 
 ### 3. Open the pull request
 
