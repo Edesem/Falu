@@ -234,6 +234,9 @@ export function festivalDancing(s: GameState, v: Villager, dayFraction: number):
 
 export { standingSpot };
 
+/** Whether this villager has somewhere to be after the working day: the green, the fonó or the carol round. */
+export const goesOut = (s: GameState, v: Villager): boolean => !!(greenSpot(s, v) ?? fonoSpot(s, v) ?? carolSpot(s, v, AT_FONO));
+
 /**
  * Where someone on a build order is during the working day, `w` from 0 (starting work) to 1 (stopping): at the site.
  * (A gatherer is not on a schedule: the sim plays their walking and working live and `gatherSpot` says where they are.)
@@ -269,6 +272,15 @@ export function villagerPosition(s: GameState, v: Villager, dayFraction: number,
   // A move order keeps its own day, stretched for far spots.
   if (v.task && v.task.type === 'go') return walkerSpot(s, v.task, home, dayFraction, yardOf(s, v));
   const route = routinePosition(s, v, dayFraction, house, home);
+  if (strolls(v) && v.lead) {
+    // A stroll sets out from today's lead itself, so there is nothing to walk back from.
+    if (v.lead.day === s.day && v.lead.at < LEAVE_WORK) return route;
+    // Yesterday's walk home may still be under way. It ends at the door, not at a stroll that moves every moment (and would need a new route each time).
+    if (v.lead.day < s.day) {
+      const walk = fromLead(s, v, dayFraction, home);
+      return walk === home ? route : walk;
+    }
+  }
   return v.task?.type === 'gather' ? route : fromLead(s, v, dayFraction, route);
 }
 
@@ -285,7 +297,9 @@ function routinePosition(s: GameState, v: Villager, dayFraction: number, house: 
   }
   if (!workAt && strolls(v)) {
     const anchor = staysPut(s, v) ? home : yardOf(s, v);
-    workAt = (w) => strollPosition(s, v, anchor, w);
+    const setOut = v.lead?.day === s.day && v.lead.at < LEAVE_WORK ? v.lead : undefined;
+    if (setOut && dayFraction < LEAVE_WORK) return strollPosition(s, v, anchor, dayFraction, setOut);
+    workAt = (w) => strollPosition(s, v, anchor, AT_WORK + w * (LEAVE_WORK - AT_WORK), setOut);
   }
   if (!workAt) {
     const job = workplaceOf(s, v);

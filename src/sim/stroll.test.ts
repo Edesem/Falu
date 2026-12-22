@@ -1,6 +1,11 @@
+import { addBuilding, buildingObb } from './building';
 import balance from './balance.json';
+import { pointInObb } from './geom';
+import { inWater } from './world';
 import { blockedAt } from './pathfinding';
+import { isExplored } from './fog';
 import { distanceToPaths } from './paths';
+import { revealWalkedDay } from './sight';
 import { villagerPosition, yardOf, type Point } from './positions';
 import { wearWalkedDay } from './wear';
 import { createFullVillage, type GameState, type Villager } from './state';
@@ -92,5 +97,87 @@ describe('an idle villager strolls the village', () => {
     s.villagers = [v];
     wearWalkedDay(s, 0, 1);
     expect(s.wear).toEqual({});
+  });
+});
+
+describe('strolling when the village is awkward or changing', () => {
+  const later = (s: GameState, v: Villager, from: number, to = leaveWork) => {
+    const out: Point[] = [];
+    for (let f = from; f < to; f += DT) out.push(villagerPosition(s, v, f, true));
+    return out;
+  };
+  const noJumps = (seen: Point[]) => {
+    for (let i = 1; i < seen.length; i++) expect(dist(seen[i], seen[i - 1])).toBeLessThanOrEqual(DT * balance.orders.walkUnitsPerDay * 1.05);
+  };
+
+  it('never cuts across between two stretches of a path that wanders out of range and back', () => {
+    const { s, v } = village();
+    s.nodes = [];
+    s.map.paths = [{ id: 900, width: 0.7, points: [[12, 13.5], [20, 13.5], [30, 13.5], [36, 14], [38, 17], [36, 20], [30, 20.5], [20, 20.5], [14, 20.5]] }];
+    let worst = 0;
+    for (s.day = 0; s.day < 30; s.day++) for (const p of day(s, v)) worst = Math.max(worst, distanceToPaths(s, p[0], p[1]));
+    // Their door is 2.5 from the path; cutting the corner would take them 3.5 from it.
+    expect(worst).toBeLessThan(2.7);
+  });
+
+  it('never wades to get somewhere', () => {
+    const { s, v } = village();
+    s.nodes = [];
+    s.map.paths = [];
+    s.map.regions.push({ kind: 'pond', points: [[0, 8.6], [s.map.width, 8.6], [s.map.width, 9.6], [0, 9.6]] });
+    for (s.day = 0; s.day < 10; s.day++) {
+      for (const p of day(s, v)) {
+        expect(inWater(s.map, p[0], p[1])).toBe(false);
+        expect(p[1]).toBeGreaterThan(9);
+      }
+    }
+  });
+
+  it('sets out from where an order or a finished build left them', () => {
+    const { s, v } = village();
+    v.lead = { x: 22, y: 13.5, day: s.day, at: 0.4 };
+    expect(villagerPosition(s, v, 0.3, true)).toEqual([22, 13.5]);
+    expect(villagerPosition(s, v, 0.4, true)).toEqual([22, 13.5]);
+    noJumps(later(s, v, 0.4));
+  });
+
+  it('stays put when something is built, and does not walk into it afterwards', () => {
+    const { s, v } = village();
+    const before = villagerPosition(s, v, 0.4, true);
+    // Built on a patch of grass they would have stepped onto later.
+    const other = createFullVillage(1);
+    const ahead = later(other, v, 0.45).find((p) => dist(p, before) > 2 && distanceToPaths(other, p[0], p[1]) > 0.9)!;
+    expect(ahead).toBeDefined();
+    const hut = addBuilding(s, 'storehouse', { x: ahead[0], y: ahead[1], rot: 0 }, { done: true });
+    hut.w = hut.h = 0.6; // clear of the path
+    expect(dist(villagerPosition(s, v, 0.4, true), before)).toBeLessThan(1e-6);
+    const after = later(s, v, 0.4);
+    noJumps(after);
+    expect(after.filter((p) => pointInObb(p, buildingObb(hut)))).toEqual([]);
+  });
+
+  it('takes to a newly drawn path without leaping', () => {
+    const { s, v } = village();
+    const before = villagerPosition(s, v, 0.4, true);
+    s.map.paths.push({ id: 901, width: 0.7, points: [[14.5, 13.5], [14.5, 22]] });
+    expect(dist(villagerPosition(s, v, 0.4, true), before)).toBeLessThan(1e-6);
+    noJumps(later(s, v, 0.4));
+  });
+});
+
+describe('an idle villager still goes out of an evening', () => {
+  it('wears a track and lifts the fog on the way to the fonó', () => {
+    const s = createFullVillage(1);
+    s.day = 3 * balance.daysPerSeason + 5;
+    addBuilding(s, 'spinningHouse', { x: 40, y: 30, rot: 0 }, { done: true });
+    s.fono.warm = true;
+    const v = s.villagers.find((x) => x.age >= 17 && x.spouseId !== undefined)!;
+    v.job = 'idle';
+    s.villagers = [v];
+    s.explored.fill(0);
+    wearWalkedDay(s, 0, 1);
+    revealWalkedDay(s, 0, 1);
+    expect(Object.keys(s.wear).length).toBeGreaterThan(0);
+    expect(isExplored(s, 40, 30)).toBe(true);
   });
 });
