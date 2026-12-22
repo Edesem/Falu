@@ -417,6 +417,13 @@
         "clayDigger": 2
       }
     },
+    "villageHall": {
+      "cost": {},
+      "buildPoints": 1,
+      "size": [2.6, 2.0],
+      "rule": "nearStreet",
+      "founding": true
+    },
     "storehouse": {
       "cost": {
         "wood": 150,
@@ -427,7 +434,7 @@
         1,
         1
       ],
-      "rule": "plot",
+      "rule": "open",
       "storage": 300
     },
     "green": {

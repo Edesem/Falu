@@ -1,6 +1,6 @@
 import { openMap } from './testing/openMap';
 import balance from './balance.json';
-import { buildingCost, hasSpot, plotBuilt, plotHousePose } from './building';
+import { buildingCost, hasSpot, placementProblem, plotBuilt, plotHousePose, resolvePose } from './building';
 import { applyCommand } from './commands';
 import { hints } from './hints';
 import { openMarket } from './market';
@@ -42,8 +42,8 @@ describe('the bare start', () => {
     expect(s.villagers.filter((v) => v.spouseId !== undefined)).toHaveLength(2);
   });
 
-  it('has one house on a short street with empty plots, and nothing else built but the name sign', () => {
-    expect(s.buildings.map((b) => b.kind)).toEqual(['house', 'villageSign']);
+  it('has one house and the village barn on a short street with empty plots, and nothing else built but the name sign', () => {
+    expect(s.buildings.map((b) => b.kind)).toEqual(['house', 'villageHall', 'villageSign']);
     expect(s.buildings[0].done).toBe(true);
     expect(s.buildings[0].familyId).toBe(s.families[0].id);
     expect(s.plots.length).toBeGreaterThanOrEqual(3);
@@ -223,7 +223,8 @@ describe('a first year from the bare start', () => {
         const pose = plotHousePose(plot, 'house');
         expect(applyCommand(s, { type: 'placeBuilding', kind: 'house', x: pose.x, y: pose.y, rot: pose.rot })).toBeNull();
         // Fields are open from the start: food for more mouths than berries can feed.
-        const field = poseFor(s, 'field', { near: [hx, hy] });
+        // A free spot beside the street can be blocked once it is turned to line up with it, so ask about the turned one.
+        const field = poseFor(s, 'field', { near: [hx, hy], not: (p) => placementProblem(s, 'field', resolvePose(s, 'field', p.x, p.y, p.rot)) !== null });
         expect(applyCommand(s, { type: 'placeBuilding', kind: 'field', x: field.x, y: field.y, rot: field.rot })).toBeNull();
       }
       for (const b of s.buildings)

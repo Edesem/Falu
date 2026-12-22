@@ -32,6 +32,7 @@ import { pathSamples } from './paths';
 import { streamBox } from './streams';
 import { nearestOnPolyline, type NearestOnPolyline, type Pt } from './spline';
 import { terrainHeight } from './terrain';
+import { hallStage } from './progression';
 import { lockProblem, noteBuilt } from './unlocks';
 import { applyUpgradeWork } from './houseUpgrades';
 import { RESOURCES, type GameState, type Resources } from './state';
@@ -192,6 +193,9 @@ function siteProblem(state: GameState, o: Obb, rule: PlacementRule | 'plot-site'
   }
   return null;
 }
+
+/** Why nothing may stand on this ground, whatever it is, or null when it is free. */
+export const groundProblem = (state: GameState, o: Obb): string | null => siteProblem(state, o, 'open');
 
 /** Returns null if the building can stand at the pose, otherwise the reason it can't. */
 export function placementProblem(state: GameState, kind: BuildingKind, pose: Pose): string | null {
@@ -568,22 +572,22 @@ export function removeDecoration(state: GameState, buildingId: number): string |
 }
 
 /**
- * The plots that could stand square to a path at `point` (path tangent `tangent`) on one side (+1 or -1), with their
+ * The plots (or other boxes, `size` wide and deep, `setback` further from the path) that could stand square to a path at `point` (path tangent `tangent`) on one side (+1 or -1), with their
  * fronts just clear of the path, the first at the closest and each next a hair further out. Where the path curves toward
  * the plot its corners come closer than its middle, so the caller takes the first candidate that is clear.
  */
-export function* plotCandidates(point: Pt, tangent: Pt, side: 1 | -1, pathWidth: number): Generator<Obb> {
+export function* plotCandidates(point: Pt, tangent: Pt, side: 1 | -1, pathWidth: number, size: [number, number] = [PL.plot.width, balance.map.plotDepth], setback = 0): Generator<Obb> {
   const [tx, ty] = tangent;
   const depth: Pt = [-ty * side, tx * side];
   const rot = round3(Math.atan2(-depth[0], depth[1]));
-  const h = balance.map.plotDepth;
+  const [w, h] = size;
   for (let k = 0; k < PL.plot.candidateCount; k++) {
-    const front = pathWidth / 2 + PL.pathClearance + PL.plot.candidateStart + k * PL.plot.candidateStep;
+    const front = pathWidth / 2 + PL.pathClearance + PL.plot.candidateStart + setback + k * PL.plot.candidateStep;
     yield {
       x: round3(point[0] + depth[0] * (front + h / 2)),
       y: round3(point[1] + depth[1] * (front + h / 2)),
       rot,
-      w: PL.plot.width,
+      w,
       h,
     };
   }
@@ -692,5 +696,6 @@ export function storageCap(state: GameState): number {
   const extra = state.buildings
     .filter((b) => b.done)
     .reduce((sum, b) => sum + (BUILDING_SPECS[b.kind].storage ?? 0), 0);
-  return balance.storage.base + extra;
+  const hall = state.buildings.some((b) => b.kind === 'villageHall' && b.done) ? hallStage(state).storage : 0;
+  return balance.storage.base + extra + hall;
 }

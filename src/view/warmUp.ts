@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { calendarOf } from '../sim/calendar';
-import { BUILDING_KINDS, BUILDING_SPECS, DEFAULT_HOUSE, type Building, type BuildingKind } from '../sim/map';
+import { BUILDABLE_KINDS, BUILDING_SPECS, DEFAULT_HOUSE, type Building, type BuildingKind } from '../sim/map';
 import type { GameState } from '../sim/state';
 import { buildGhost } from './buildingGhost';
 import { buildingModel } from './buildings';
@@ -48,7 +48,7 @@ export async function warmUpBuildings(
   stopped: () => boolean,
   idle: () => Promise<void> = () => new Promise(whenIdle),
 ): Promise<void> {
-  for (const kind of BUILDING_KINDS) {
+  for (const kind of BUILDABLE_KINDS) {
     await idle();
     if (stopped()) return;
     const looks = looksOf(s, kind);

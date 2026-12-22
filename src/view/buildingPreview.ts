@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BUILDING_KINDS, BUILDING_SPECS, DEFAULT_HOUSE, type Building, type BuildingKind, type HouseOptions } from '../sim/map';
+import { BUILDABLE_KINDS, BUILDING_SPECS, DEFAULT_HOUSE, type Building, type BuildingKind, type HouseOptions } from '../sim/map';
 import { isChurch } from '../sim/churches';
 import { createInitialState, type GameState } from '../sim/state';
 import { buildingModelUnmerged } from './buildings';
@@ -60,7 +60,7 @@ function drain(): void {
 }
 
 /** Draws the pictures ahead, so the build menu opens with them ready. A sign's picture carries the village's name and tier, so it waits for the menu. */
-export function warmUpPreviews(kinds: readonly BuildingKind[] = BUILDING_KINDS): void {
+export function warmUpPreviews(kinds: readonly BuildingKind[] = BUILDABLE_KINDS): void {
   for (const kind of kinds) if (kind !== 'villageSign') void requestBuildingPreview(kind, kind === 'house' ? DEFAULT_HOUSE : undefined);
 }
 

@@ -13,6 +13,7 @@ import { field } from './crops';
 import { box, cyl, geo, markShared, mat, part } from './materials';
 import { houseVariety } from './houseVariety';
 import { LARGE_HOUSE_EXTRA, LONG_HOUSE, addLongHouse, longHouseModel, longHouseScale, longHouseSpot, thatchShade, usesLongHouse } from './longHouse';
+import { addHall, hallModel } from './hallModel';
 import { WASH_COLOURS } from '../sim/houseUpgrades';
 import { hash2 } from './noise';
 import { mergeStatic } from './mergeStatic';
@@ -499,6 +500,50 @@ function storehouse(g: THREE.Group, look: BuildingLook): void {
   part(g, new THREE.SphereGeometry(0.06, 8, 6), mat('#d8c8a0'), -0.22, 0.05, -0.42);
 }
 
+/** The village's barn, which grows into a town hall with the village's tier: the Blender model, or a plain stand-in until it has loaded. */
+function villageHall(g: THREE.Group, look: BuildingLook, tier: number): void {
+  const winter = look.season === 'winter';
+  const snow = mat(SNOW, { rough: 0.8 });
+  const model = hallModel();
+  if (model) {
+    // The wood's and the roofs' colours are in the model.
+    const baked = mat('#ffffff', { vertex: true });
+    const roof = winter ? snow : baked;
+    addHall(g, model, tier, {
+      thatch: roof,
+      shingle: roof,
+      tile: roof,
+      boards: baked,
+      stonework: baked,
+      plaster: mat('#ece4d0'),
+      trim: mat('#faf6ec'),
+      ochre: mat('#dfb873'),
+      darkwood: mat(DARK_WOOD),
+      wood: mat(WOOD),
+      green: mat('#4f6b52'),
+      glass: litGlass,
+      copper: mat('#6f9a86', { rough: 0.6 }),
+      metal: mat('#c9a24a', { rough: 0.4 }),
+      dial: mat('#f3ecd8'),
+      hay: mat('#cdb068'),
+      sack: mat('#a8946d'),
+    });
+    g.userData.model = `villagehall-${tier}`;
+    return;
+  }
+  const grand = tier >= 2;
+  const hw = 0.8;
+  const len = 2.2;
+  const wallH = 0.55 + tier * 0.15;
+  const body = new THREE.Group();
+  body.rotation.y = Math.PI / 2; // the ridge runs along the street
+  g.add(body);
+  part(body, box(hw * 2 + 0.04, 0.1, len + 0.04), mat(PLINTH, { map: 'stone' }), 0, 0.05, 0);
+  part(body, box(hw * 2, wallH, len), grand ? mat(PLASTER, { map: 'plaster' }) : mat('#a77b50', { map: 'planks' }), 0, wallH / 2, 0);
+  part(g, box(0.6, 0.5, 0.03), mat('#7a5232', { map: 'planks' }), 0, 0.25, -hw - 0.012).name = 'door';
+  gableRoof(body, hw, len, wallH, 0.75, roofMaterial(tier === 0 ? 'thatch' : 'shingle', look.season), mat('#7a5232', { map: 'planks', side: THREE.DoubleSide }), 0.09);
+}
+
 function reedBed(g: THREE.Group, b: Building, look: BuildingLook, fill: number): void {
   const winter = look.season === 'winter';
   part(g, box(b.w - 0.2, 0.03, b.h - 0.2), mat(winter ? '#cfe0ea' : '#4f6b4a', { rough: 0.4 }), 0, 0.015, 0).castShadow = false;
@@ -758,6 +803,7 @@ export function buildingModelUnmerged(s: GameState, b: Building, look: BuildingL
   else if (b.kind === 'sheepfold') sheepfold(g, look);
   else if (b.kind === 'embroideryWorkshop') embroideryWorkshop(g, look);
   else if (b.kind === 'well') sweepWell(g, 0, 0, look.season === 'winter');
+  else if (b.kind === 'villageHall') villageHall(g, look, s.progression.tier);
   else storehouse(g, look);
   if (!look.inhabited) delete g.userData.smoke;
   return g;

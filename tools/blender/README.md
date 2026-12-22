@@ -20,6 +20,19 @@ python3.13 -m venv /tmp/bpy-venv
 
 The script checks that no porch post stands in front of a door or window, and stops with a message if one does.
 
+## Village hall (`villagehall.py`)
+
+The village's barn and the three buildings it grows into, one per tier: a log barn with a thatched roof, a boarded village barn, a whitewashed village hall and a town hall with a clock tower. Output: `public/models/villagehall.glb` (about 9,600 to 14,700 triangles a building).
+
+```bash
+/tmp/bpy-venv/bin/python -I tools/blender/villagehall.py -- public/models/villagehall.glb
+```
+
+- Same axes and units as the long house. All four stand in the same footprint, 2.6 by 2.0 (`villageHall.size` in `balance.json`).
+- Meshes are named `tier<N>_<material>`; `villageHall()` in `src/view/buildings.ts` gives each material name its look. Thatch, shingle, tile, boards and stonework carry their colours in the vertices.
+- If you change a door's height (`DOOR_H`), update `HALL_DOORS` in `src/view/hallModel.ts`.
+- `src/view/hallModel.test.ts` checks the size, the doors, the cost and that each tier is taller than the last.
+
 ## In the game
 
 Houses with a porch and a thatched roof use this model (`src/view/longHouse.ts`, `house()` in `src/view/buildings.ts`); the design is in `docs/game-design.md` ("The long house"). The game restyles the parts by their material names and reads the `smoke` and `window_*` markers, so keep those names when changing the script. The game puts the model 0.03 further back in the plot (`LONG_HOUSE.shiftZ` in `longHouse.ts`), so its front roof edge reaches no further than the plain house's porch roof. If you change the walls (`HW`, `L`, the wall height), update `LONG_HOUSE` in `longHouse.ts` to match.

@@ -4,7 +4,7 @@ import { canAfford, searchSpots } from '../sim/building';
 import { effectiveBuildingCost, houseGrowthFactor } from '../sim/cultures';
 import { SEASONS } from '../sim/calendar';
 import type { GameState } from '../sim/state';
-import { BUILDING_KINDS, DEFAULT_HOUSE, SHUTTER_COLOURS, type BuildingKind, type HouseOptions } from '../sim/map';
+import { BUILDABLE_KINDS, DEFAULT_HOUSE, SHUTTER_COLOURS, type BuildingKind, type HouseOptions } from '../sim/map';
 import { cachedBuildingPreview, requestBuildingPreview } from '../view/buildingPreview';
 import { BUILD_CATEGORIES, type BuildEntry } from './buildCategories';
 import { deedProgress, isUnlocked, nodeGranting, nodeState, UNLOCK_NAMES, type Unlockable } from '../sim/progression';
@@ -22,7 +22,7 @@ const TOOL_INFO = {
 
 export const KIND_ICONS: Record<string, string> = {
   house: '🏠', field: '🌾', woodcutterHut: '🪓', reedBed: '🌿', clayPit: '🧱',
-  storehouse: '📦', green: '🌳', quarry: '⛏', gatherersHut: '🧺', spinningHouse: '🧵', sheepfold: '🐑', embroideryWorkshop: '🪡', cowshed: '🐄', dairy: '🧀', well: '🪣', waysideCross: '✝', bench: '🪑', flowerBed: '🌷', fence: '🚧', noticeBoard: '📋', maypole: '🎀', villageSign: '🪧', catholicChurch: '⛪', reformedChurch: '⛪', unitarianChurch: '⛪', lutheranChurch: '⛪', orthodoxChurch: '⛪', greekCatholicChurch: '⛪', mill: '🌬', bakery: '🥖',
+  villageHall: '🏛', storehouse: '📦', green: '🌳', quarry: '⛏', gatherersHut: '🧺', spinningHouse: '🧵', sheepfold: '🐑', embroideryWorkshop: '🪡', cowshed: '🐄', dairy: '🧀', well: '🪣', waysideCross: '✝', bench: '🪑', flowerBed: '🌷', fence: '🚧', noticeBoard: '📋', maypole: '🎀', villageSign: '🪧', catholicChurch: '⛪', reformedChurch: '⛪', unitarianChurch: '⛪', lutheranChurch: '⛪', orthodoxChurch: '⛪', greekCatholicChurch: '⛪', mill: '🌬', bakery: '🥖',
 };
 
 /** The building's picture, drawn after the render; the icon shows until it is ready. */
@@ -91,7 +91,7 @@ function useRoom(state: GameState, version: number): Partial<Record<BuildingKind
     }
     const scan = () => {
       stale.current = false;
-      const search = searchSpots(latest.current, BUILDING_KINDS);
+      const search = searchSpots(latest.current, BUILDABLE_KINDS);
       const turn = () => {
         const end = performance.now() + ROOM_TURN_MS;
         let step = search.next();

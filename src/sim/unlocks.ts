@@ -1,12 +1,13 @@
 import { NODES, UNLOCK_NAMES, deedProgress, isUnlocked, nodeById, nodeGranting, nodeState, unlockedList, type Unlockable } from './progression';
 import { isChurch } from './churches';
 import type { GameState } from './state';
-import type { BuildingKind } from './map';
+import { BUILDING_SPECS, type BuildingKind } from './map';
 
 export { isUnlocked, unlockedList, UNLOCK_NAMES, type Unlockable };
 
 /** The notice for a locked building, or null when it may be built. */
 export function lockProblem(state: GameState, what: Unlockable): string | null {
+  if (what !== 'street' && BUILDING_SPECS[what].founding) return `A village has only one ${UNLOCK_NAMES[what]}`;
   if (isUnlocked(state, what)) return null;
   const node = nodeGranting(what)!;
   const name = UNLOCK_NAMES[what];

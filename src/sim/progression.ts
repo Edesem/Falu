@@ -39,6 +39,7 @@ export const UNLOCK_NAMES: Record<Unlockable, string> = {
   lutheranChurch: 'Lutheran church',
   orthodoxChurch: 'Orthodox church',
   greekCatholicChurch: 'Greek Catholic church',
+  villageHall: 'village barn',
   street: 'paths',
 };
 
@@ -94,6 +95,16 @@ export interface ProgressionTier {
   reward: number;
   /** How the village name sign looks at this tier. */
   sign: SignStyle;
+  /** What the village's barn has grown into at this tier. */
+  hall: HallStage;
+}
+
+/** The barn grows with the village, in the same place: a barn, a village barn, a village hall and a town hall. */
+export interface HallStage {
+  en: string;
+  hu: string;
+  /** What it holds beyond the plain stores (`balance.storage.base`). */
+  storage: number;
 }
 
 /** The village name sign grows with the tier: a wooden board, a carved sign, a painted sign with a roof, then a market town's. */
@@ -132,6 +143,9 @@ export function nodeById(id: string): ProgressionNode {
   if (!node) throw new Error(`Unknown progression node: ${id}`);
   return node;
 }
+
+/** What the village's barn is at its present tier. */
+export const hallStage = (state: Pick<GameState, 'progression'>): HallStage => TIERS[state.progression.tier].hall;
 
 /** Problems with the data (typos in a branch, tier, prerequisite or granted building); empty when it is sound. */
 export function validateProgression(d: ProgressionData, buildingKinds: readonly string[]): string[] {
@@ -328,6 +342,7 @@ export function checkTier(state: GameState): void {
     state.progression.tier++;
     (state.progression.promoted ??= []).push(state.progression.tier);
     addLog(state, `Falu grew from ${p.current.name.en} (${p.current.name.hu}) to ${p.next.name.en} (${p.next.name.hu}).`, true);
+    if (state.buildings.some((b) => b.kind === 'villageHall')) addLog(state, `The ${p.current.hall.en.toLowerCase()} has grown into a ${p.next.hall.en.toLowerCase()} (${p.next.hall.hu}).`, true);
     grantRenown(state, p.next.reward, `reaching ${p.next.name.en} status`);
   }
 }

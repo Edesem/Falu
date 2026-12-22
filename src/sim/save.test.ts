@@ -1,4 +1,5 @@
 import { REGIONS } from './newGame';
+import { BUILDING_SPECS } from './map';
 import { terrainHeight } from './terrain';
 import fixtureV5 from './fixtures/save-v5.json';
 import { applyCommand } from './commands';
@@ -38,7 +39,7 @@ describe('save and load', () => {
     const s = createFullVillage(3);
     for (const v of s.villagers) delete v.spouseId;
     const loaded = deserialize(JSON.stringify({ format: 'falu-save', version: 1, state: s }));
-    expect(loaded).toEqual(createFullVillage(3));
+    expect(loaded.villagers).toEqual(createFullVillage(3).villagers);
   });
 
   it('a current save where every marriage has ended stays that way on load', () => {
@@ -118,7 +119,7 @@ describe('v5 save fixture', () => {
   it('writes the newest version and does not shift nodes again on a v6 round trip', () => {
     const loaded = deserialize(raw);
     const json = serialize(loaded);
-    expect(JSON.parse(json).version).toBe(9);
+    expect(JSON.parse(json).version).toBe(10);
     expect(deserialize(json).nodes).toEqual(loaded.nodes);
   });
 
@@ -266,7 +267,8 @@ describe('v5 buildings and plots become free-standing boxes', () => {
 
   it('gives each building one pad at the mean height of its corners', () => {
     const loaded = deserialize(raw);
-    expect(loaded.map.pads).toHaveLength(1);
+    // The old house's, and the barn's that every older village is given.
+    expect(loaded.map.pads.map((p) => p.ownerId)).toEqual(loaded.buildings.filter((b) => !BUILDING_SPECS[b.kind].decoration).map((b) => b.id));
     const [was] = old.state.buildings;
     const mean = (oldHeight(was.x, was.y) + oldHeight(was.x + 1, was.y) + oldHeight(was.x, was.y + 1) + oldHeight(was.x + 1, was.y + 1)) / 4;
     expect(loaded.map.pads[0]).toMatchObject({ x: was.x + 0.5, y: was.y + 0.5, w: 1, h: 1, ownerId: was.id });

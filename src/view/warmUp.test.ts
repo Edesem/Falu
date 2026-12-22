@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import * as THREE from 'three';
-import { BUILDING_KINDS } from '../sim/map';
+import { BUILDABLE_KINDS } from '../sim/map';
 import { createInitialState } from '../sim/state';
 import { compileInBackground, warmUpBuildings } from './warmUp';
 
@@ -52,7 +52,7 @@ describe('warmUpBuildings', () => {
   it('prepares the ghost, the building site and the finished building of every kind', async () => {
     const seen: THREE.Object3D[] = [];
     await warmUpBuildings(s, async (o) => void seen.push(o), () => false, now);
-    expect(seen).toHaveLength(BUILDING_KINDS.length);
+    expect(seen).toHaveLength(BUILDABLE_KINDS.length);
     for (const o of seen) {
       expect(o.children).toHaveLength(3);
       let ghostly = 0;

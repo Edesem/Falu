@@ -1,6 +1,6 @@
 import balance from './balance.json';
 import { applyCommand } from './commands';
-import { endOrdersInside, dailyGathering, dropOffPoint, homePoint, yardOf, yardPoint, idleVillagers, orderVillager, tripSeconds, villageCentre, walkable, walkPerDay, walkerSpot, currentSpot, stepWork, WORK_DAY } from './orders';
+import { endOrdersInside, dailyGathering, homeDoor, dropOffPoint, homePoint, yardOf, yardPoint, idleVillagers, orderVillager, tripSeconds, villageCentre, walkable, walkPerDay, walkerSpot, currentSpot, stepWork, WORK_DAY } from './orders';
 import { attendsFono } from './fonoAttendance';
 import { deserialize, serialize } from './save';
 import { createFullVillage, type GameState, type Villager } from './state';
@@ -470,8 +470,9 @@ describe('saving', () => {
     const tree = addNode(s, who, 'tree', 3, 30);
     order(s, who, tree.id);
     const back = deserialize(serialize(s));
-    // A loaded game starts again at dawn, so where the walk out set off from is dropped (they leave from the door).
-    expect(back.villagers.find((v) => v.id === who.id)?.task).toEqual({ ...who.task, from: undefined });
+    // A loaded game starts again at dawn, so they set out from their own door, wherever they were.
+    const [x, y] = homeDoor(back, who);
+    expect(back.villagers.find((v) => v.id === who.id)?.task).toEqual({ ...who.task, from: { x, y }, door: undefined });
   });
 
   it('still loads version 3 saves', () => {

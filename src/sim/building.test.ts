@@ -274,8 +274,7 @@ describe('storage', () => {
     // Cutters stop at the full mark and the houses burn a little after that, so the stores end just under it.
     expect(s.resources.wood).toBeLessThanOrEqual(500);
     expect(s.resources.wood).toBeGreaterThan(490);
-    const { plot } = freePlot(s);
-    const pose = plotHousePose(plot, 'storehouse');
+    const pose = poseFor(s, 'storehouse');
     s.resources.clay = 100;
     expect(placeBuilding(s, 'storehouse', pose.x, pose.y, pose.rot)).toBeNull();
     s.buildings[s.buildings.length - 1].done = true;
