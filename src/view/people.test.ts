@@ -200,7 +200,7 @@ const meshCount = (o: THREE.Object3D) => {
 };
 
 describe('merged figures', () => {
-  // One case per culture and sex, so no single test comes near the 5 s timeout under load.
+  // One case per culture and sex, so no single test comes near the time limit under load.
   it.each(CULTURES.flatMap((c) => NAMES.map((n) => [c, n] as const)))('have at most 11 meshes for every job and outfit (%s, %s)', (culture, name) => {
     let max = 0;
     let unmergedMax = 0;

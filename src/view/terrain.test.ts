@@ -17,8 +17,8 @@ beforeAll(() => {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
 });
 
-/** A map with real hills: the hilliest of the first few seeds. */
 let hilliest: GameState | undefined;
+/** A map with real hills: the hilliest of the first few seeds. */
 function hillyState(): GameState {
   // Searched for once; each caller gets its own copy to change.
   return structuredClone((hilliest ??= findHilliest()));
@@ -131,12 +131,12 @@ describe('the hills around the map', () => {
   });
 });
 
+const lakes: GameState[] = [];
+let nextLakeSeed = 1;
 /**
  * The first `n` worlds whose map has a lake (some maps have only rivers and creeks). Building a world is the slow part of these tests,
  * so they are kept and shared: read them, never change them.
  */
-const lakes: GameState[] = [];
-let nextLakeSeed = 1;
 function lakeWorlds(n: number): GameState[] {
   while (lakes.length < n) {
     const s = createInitialState(nextLakeSeed++);
