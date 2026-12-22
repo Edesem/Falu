@@ -7,10 +7,11 @@ import { emptyExplored, revealVillage } from './fog';
 import { dropUnknown as dropUnknownGoals, fillGoals, newAmbitions, newGoals } from './goals';
 import { newEvents } from './events';
 import { newProgression } from './progression';
+import { placeEntranceSign } from './sign';
 import { activeFamilies, addLog, emptyFono, marryFoundingCouple, villageLocation, type GameState } from './state';
 
 const FORMAT = 'falu-save';
-const VERSION = 8;
+const VERSION = 9;
 /** What a version 4 save is given: everything that was ever locked except the quarry and the gatherer's hut, which are earned. */
 const V4_UNLOCKED = ['woodcutterHut', 'street', 'storehouse'];
 /** What a full tree held before version 8. */
@@ -23,7 +24,7 @@ export function serialize(state: GameState): string {
 export function deserialize(json: string): GameState {
   const data = JSON.parse(json);
   if (data?.format !== FORMAT || !data.state) throw new Error('This is not a Falu save');
-  if (data.version !== 1 && data.version !== 2 && data.version !== 3 && data.version !== 4 && data.version !== 5 && data.version !== 6 && data.version !== 7 && data.version !== VERSION) throw new Error(`Unsupported save version ${data.version}`);
+  if (!(Number.isInteger(data.version) && data.version >= 1 && data.version <= VERSION)) throw new Error(`Unsupported save version ${data.version}`);
   const state = data.state as GameState;
   /** The pre-tree fields of the save, read only here. */
   const legacy = state as GameState & { unlocked?: string[] };
@@ -141,6 +142,8 @@ export function deserialize(json: string): GameState {
   state.wear ??= {};
   // Events arrived without a save-version bump: an older village has none yet.
   state.events ??= newEvents();
+  // Before version 9 the name sign was scenery drawn by the view: now it is a building the player owns.
+  if (data.version < 9) placeEntranceSign(state);
   dropUnknownGoals(state);
   return state;
 }

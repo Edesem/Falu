@@ -1,6 +1,6 @@
 import balance from '../sim/balance.json';
 import { plantProblem } from '../sim/nodes';
-import { placementProblem, planPlot, resolvePose } from '../sim/building';
+import { moveProblem, placementProblem, planPlot, resolvePose } from '../sim/building';
 import type { Obb } from '../sim/geom';
 import { BUILDING_SPECS } from '../sim/map';
 import type { GameState } from '../sim/state';
@@ -24,7 +24,8 @@ export function toolPreview(state: GameState, tool: Tool, x: number, y: number):
     const pose = resolvePose(state, tool.kind, x, y, tool.rot);
     const box = { ...pose, w, h };
     const moved = Math.hypot(pose.x - x, pose.y - y) > MOVED || Math.abs(Math.sin(pose.rot - tool.rot)) > MOVED;
-    return { box, problem: placementProblem(state, tool.kind, pose), ghost: moved ? { x, y, rot: tool.rot, w, h } : null };
+    const problem = tool.moving === undefined ? placementProblem(state, tool.kind, pose) : moveProblem(state, tool.moving, pose);
+    return { box, problem, ghost: moved ? { x, y, rot: tool.rot, w, h } : null };
   }
   if (tool.type === 'plot') {
     const plan = planPlot(state, x, y);

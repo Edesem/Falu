@@ -32,6 +32,7 @@ export const UNLOCK_NAMES: Record<Unlockable, string> = {
   fence: 'fence',
   noticeBoard: 'notice board',
   maypole: 'maypole',
+  villageSign: 'village sign',
   street: 'paths',
 };
 

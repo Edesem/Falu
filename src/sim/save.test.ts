@@ -115,10 +115,10 @@ describe('v5 save fixture', () => {
     expect(loaded.day).toBe(old.state.day + 10);
   });
 
-  it('writes version 8 and does not shift nodes again on a v6 round trip', () => {
+  it('writes the newest version and does not shift nodes again on a v6 round trip', () => {
     const loaded = deserialize(raw);
     const json = serialize(loaded);
-    expect(JSON.parse(json).version).toBe(8);
+    expect(JSON.parse(json).version).toBe(9);
     expect(deserialize(json).nodes).toEqual(loaded.nodes);
   });
 

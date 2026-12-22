@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import * as THREE from 'three';
 import { TIERS } from '../sim/progression';
-import { buildVillageSign, signPose } from './villageSign';
+import { buildVillageSign } from './villageSign';
 
 const count = (g: THREE.Object3D) => {
   let n = 0;
@@ -23,11 +23,4 @@ describe('village name sign', () => {
     for (const t of TIERS) expect(buildVillageSign('Falu', t.sign).children.length).toBeGreaterThan(0);
   });
 
-  it('stands beside the first end of the street, facing whoever walks in along it', () => {
-    const pose = signPose({ id: 1, width: 1.1, points: [[10, 10], [14, 10]] });
-    expect(pose.x).toBeLessThan(10);
-    expect(Math.abs(pose.y - 10)).toBeGreaterThan(0.55); // clear of the road
-    // Facing -x (towards the arrivals): local +z points to world -x.
-    expect(Math.sin(pose.rot)).toBeCloseTo(-1);
-  });
 });

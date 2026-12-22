@@ -139,6 +139,7 @@ export const BUILDING_LABELS: Record<string, string> = {
   bakery: 'Bakery',
   waysideCross: 'Wayside cross',
   bench: 'Bench',
+  villageSign: 'Village sign',
   flowerBed: 'Flower bed',
   fence: 'Fence',
   noticeBoard: 'Notice board',

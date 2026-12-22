@@ -535,7 +535,8 @@
     "flowerBed": { "cost": { "wood": 12, "clay": 10 }, "buildPoints": 20, "size": [1.1, 0.7], "rule": "open", "decoration": true },
     "fence": { "cost": { "wood": 15 }, "buildPoints": 20, "size": [1.8, 0.2], "rule": "open", "decoration": true },
     "noticeBoard": { "cost": { "wood": 30 }, "buildPoints": 25, "size": [0.9, 0.3], "rule": "open", "decoration": true },
-    "maypole": { "cost": { "wood": 60 }, "buildPoints": 50, "size": [0.7, 0.7], "rule": "open", "decoration": true }
+    "maypole": { "cost": { "wood": 60 }, "buildPoints": 50, "size": [0.7, 0.7], "rule": "open", "decoration": true },
+    "villageSign": { "cost": { "wood": 12 }, "buildPoints": 20, "size": [0.8, 0.25], "rule": "open", "decoration": true, "movable": true }
   },
   "house": {
     "largeCostFactor": 1.5,

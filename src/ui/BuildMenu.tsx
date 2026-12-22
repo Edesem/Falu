@@ -22,21 +22,26 @@ const TOOL_INFO = {
 
 export const KIND_ICONS: Record<string, string> = {
   house: '🏠', field: '🌾', woodcutterHut: '🪓', reedBed: '🌿', clayPit: '🧱',
-  storehouse: '📦', green: '🌳', quarry: '⛏', gatherersHut: '🧺', spinningHouse: '🧵', sheepfold: '🐑', embroideryWorkshop: '🪡', cowshed: '🐄', dairy: '🧀', well: '🪣', waysideCross: '✝', bench: '🪑', flowerBed: '🌷', fence: '🚧', noticeBoard: '📋', maypole: '🎀', mill: '🌬', bakery: '🥖',
+  storehouse: '📦', green: '🌳', quarry: '⛏', gatherersHut: '🧺', spinningHouse: '🧵', sheepfold: '🐑', embroideryWorkshop: '🪡', cowshed: '🐄', dairy: '🧀', well: '🪣', waysideCross: '✝', bench: '🪑', flowerBed: '🌷', fence: '🚧', noticeBoard: '📋', maypole: '🎀', villageSign: '🪧', mill: '🌬', bakery: '🥖',
 };
 
 /** The building's picture, drawn after the render; the icon shows until it is ready. */
 export function BuildingThumb({ kind, house }: { kind: BuildingKind; house?: HouseOptions }) {
-  const [picture, setPicture] = useState<string | null>(() => cachedBuildingPreview(kind, house) ?? null);
+  const { state } = useGame();
+  const name = kind === 'villageSign' ? state.villageName : '';
+  const tier = kind === 'villageSign' ? state.progression.tier : 0;
+  const sign = kind === 'villageSign' ? { name, tier } : undefined;
+  const [picture, setPicture] = useState<string | null>(() => cachedBuildingPreview(kind, house, sign) ?? null);
   useEffect(() => {
     let live = true;
-    const known = cachedBuildingPreview(kind, house);
+    const written = kind === 'villageSign' ? { name, tier } : undefined;
+    const known = cachedBuildingPreview(kind, house, written);
     if (known !== undefined) setPicture(known);
-    void requestBuildingPreview(kind, house).then((url) => live && setPicture(url));
+    void requestBuildingPreview(kind, house, written).then((url) => live && setPicture(url));
     return () => {
       live = false;
     };
-  }, [kind, house]);
+  }, [kind, house, name, tier]);
   return <Thumb id={kind} icon={KIND_ICONS[kind] ?? '🏠'} picture={picture} />;
 }
 

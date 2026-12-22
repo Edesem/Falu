@@ -42,8 +42,8 @@ describe('the bare start', () => {
     expect(s.villagers.filter((v) => v.spouseId !== undefined)).toHaveLength(2);
   });
 
-  it('has one house on a short street with empty plots, and nothing else built', () => {
-    expect(s.buildings.map((b) => b.kind)).toEqual(['house']);
+  it('has one house on a short street with empty plots, and nothing else built but the name sign', () => {
+    expect(s.buildings.map((b) => b.kind)).toEqual(['house', 'villageSign']);
     expect(s.buildings[0].done).toBe(true);
     expect(s.buildings[0].familyId).toBe(s.families[0].id);
     expect(s.plots.length).toBeGreaterThanOrEqual(3);

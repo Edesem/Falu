@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { BUILDING_SPECS } from '../sim/map';
 import { siteStatus, type SiteStatus } from '../sim/siteStatus';
 import balance from '../sim/balance.json';
 import { bearsBerries, isSapling, isStump, saplingSeasonsLeft } from '../sim/nodes';
@@ -25,7 +26,7 @@ function orderText(state: GameState, task: Task): string {
 
 export function Inspector() {
   const game = useGame();
-  const { selection, select, notify } = useUi();
+  const { selection, select, notify, setTool } = useUi();
   const { state } = game;
   if (!selection) return null;
   const close = (
@@ -174,6 +175,28 @@ export function Inspector() {
       {b.kind === 'woodcutterHut' && b.done && <ForestCard state={state} hutId={b.id} />}
       {b.done && workshopJobsOf(b.kind).map((job) => <WorkshopCard key={job} state={state} job={job} />)}
       {b.kind === 'house' && b.done && <HouseUpgrades key={b.id} state={state} buildingId={b.id} />}
+      {b.done && BUILDING_SPECS[b.kind].movable && (
+        <p>
+          <button
+            className="small"
+            onClick={() => {
+              setTool({ type: 'building', kind: b.kind, rot: b.rot, moving: b.id });
+              select(null);
+            }}
+          >
+            Move
+          </button>{' '}
+          <button
+            className="small"
+            onClick={() => {
+              notify(game.dispatch({ type: 'removeDecoration', buildingId: b.id }));
+              select(null);
+            }}
+          >
+            Remove
+          </button>
+        </p>
+      )}
       {b.done ? <p>Finished</p> : <SiteProgress status={siteStatus(state, b, game.dayFraction)} />}
     </section>
   );

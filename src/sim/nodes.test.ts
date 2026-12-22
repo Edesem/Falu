@@ -147,6 +147,8 @@ describe('saves', () => {
     const old = JSON.parse(JSON.stringify(fresh));
     delete old.nodes;
     delete old.resources.stone;
+    // Saves that old never held a sign: loading adds it, after the nodes are laid out.
+    old.buildings = old.buildings.filter((b: { kind: string }) => b.kind !== 'villageSign');
     const loaded = deserialize(JSON.stringify({ format: 'falu-save', version: 2, state: old }));
     expect(loaded.nodes).toEqual(fresh.nodes);
     expect(loaded.resources.stone).toBe(0);
