@@ -1,3 +1,4 @@
+import type { Aabb } from './geom';
 import balance from './balance.json';
 import type { GameMap } from './map';
 import type { GameState } from './state';
@@ -34,6 +35,21 @@ export function isExplored(state: Pick<GameState, 'map' | 'explored'>, x: number
   const cx = Math.min(cols - 1, Math.max(0, Math.floor(x / cell)));
   const cy = Math.min(rows - 1, Math.max(0, Math.floor(y / cell)));
   return state.explored[cy * cols + cx] === 1;
+}
+
+/** The box around all the ground that has been seen; with none seen, its minimum is past its maximum. */
+export function exploredBounds(state: Pick<GameState, 'map' | 'explored'>): Aabb {
+  const { cols, rows, cell } = fogGrid(state.map);
+  let [x0, y0, x1, y1] = [cols, rows, -1, -1];
+  for (let cy = 0; cy < rows; cy++)
+    for (let cx = 0; cx < cols; cx++) {
+      if (state.explored[cy * cols + cx] !== 1) continue;
+      x0 = Math.min(x0, cx);
+      x1 = Math.max(x1, cx);
+      y0 = Math.min(y0, cy);
+      y1 = Math.max(y1, cy);
+    }
+  return { minX: x0 * cell, minY: y0 * cell, maxX: (x1 + 1) * cell, maxY: (y1 + 1) * cell };
 }
 
 /** Opens every cell whose centre lies within `radius` of the point. Returns whether any cell was newly opened. */

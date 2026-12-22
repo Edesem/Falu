@@ -7,6 +7,7 @@ import {
   constructionStage,
   hasSpot,
   hasSpots,
+  searchSpots,
   markPlot,
   planPlot,
   placeBuilding,
@@ -28,6 +29,7 @@ import { refillBushes } from './nodes';
 import { inRegion } from './world';
 import { advanceDay } from './tick';
 import { unlockAll } from './unlocks';
+import { reveal } from './fog';
 
 function rich(): GameState {
   const s = createFullVillage(1, 'T', WITH_LAKE);
@@ -352,6 +354,59 @@ describe('hasSpots', () => {
     const all = hasSpots(s, kinds, { onKey: () => keys++ });
     expect(keys).toBe(1);
     for (const kind of kinds) expect(all[kind]).toBe(hasSpot(s, kind));
+  });
+});
+
+describe('searchSpots', () => {
+  it('pauses often, so a caller can spread the search over many frames, and ends with the same answer', () => {
+    const s = bareWorld();
+    unlockAll(s);
+    // Something covers the whole map: every pose is tried and refused.
+    s.buildings.push({ id: 900, kind: 'green', x: 20, y: 20, rot: 0, w: 1000, h: 1000, progress: 1, required: 1, done: true });
+    const kinds: BuildingKind[] = ['field', 'cowshed'];
+    const search = searchSpots(s, kinds);
+    let pauses = 0;
+    let step = search.next();
+    while (!step.done) {
+      pauses++;
+      step = search.next();
+    }
+    expect(pauses).toBeGreaterThan(20);
+    expect(step.value).toEqual({ field: false, cowshed: false });
+    expect(hasSpots(s, kinds)).toEqual(step.value);
+  });
+
+  it('tries only the ground that has been seen: most of a new map is fog, where nothing may stand', () => {
+    const s = bareWorld();
+    unlockAll(s);
+    const pausesFor = () => {
+      s.nextId++; // a fresh memo
+      const search = searchSpots(s, ['field']);
+      let pauses = 0;
+      while (!search.next().done) pauses++;
+      return pauses;
+    };
+    const blocked = { id: 900, kind: 'green', x: 20, y: 20, rot: 0, w: 1000, h: 1000, progress: 1, required: 1, done: true } as const;
+    s.buildings.push({ ...blocked });
+    const everywhere = pausesFor();
+    s.explored.fill(0);
+    reveal(s, 20, 20, 5);
+    expect(pausesFor()).toBeLessThan(everywhere / 5);
+    s.buildings.pop();
+    expect(hasSpot(s, 'field')).toBe(true);
+  });
+
+  it('does not pass off an answer from before a change as the answer after it', () => {
+    const s = bareWorld();
+    unlockAll(s);
+    const explored = s.explored;
+    s.explored = explored.map(() => 0);
+    const search = searchSpots(s, ['field']);
+    search.next();
+    s.nextId++; // something was built meanwhile
+    while (!search.next().done);
+    s.explored = explored;
+    expect(hasSpot(s, 'field')).toBe(true);
   });
 });
 

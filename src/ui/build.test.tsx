@@ -14,6 +14,7 @@ import { addBuilding, markPlot } from '../sim/building';
 import { useKeyboardControls } from './useKeyboardControls';
 import { removeAt } from '../view/removeTarget';
 import * as building from '../sim/building';
+import { BUILDING_KINDS } from '../sim/map';
 import { cachedBuildingPreview, requestBuildingPreview } from '../view/buildingPreview';
 
 vi.mock('../view/buildingPreview', () => ({
@@ -22,7 +23,7 @@ vi.mock('../view/buildingPreview', () => ({
 }));
 vi.mock('../sim/building', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../sim/building')>();
-  return { ...actual, hasSpots: vi.fn(actual.hasSpots) };
+  return { ...actual, searchSpots: vi.fn(actual.searchSpots) };
 });
 
 afterEach(() => {
@@ -123,26 +124,54 @@ describe('BuildMenu', () => {
   it('shows whether a building has room to go up', () => {
     const store = new GameStore(createFullVillage());
     unlockAll(store.state);
-    renderWith(<BuildMenu />, store);
-    openTab('Jobs');
-    expect(screen.getByTestId('build-clayPit').textContent).not.toMatch(/no room/);
+    vi.useFakeTimers();
+    try {
+      renderWith(<BuildMenu />, store);
+      openTab('Jobs');
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(screen.getByTestId('build-clayPit').textContent).not.toMatch(/no room/);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
-  it('says there is no room yet when nothing fits', () => {
+  it('says there is no room yet when nothing fits', async () => {
     const store = new GameStore(createFullVillage());
     unlockAll(store.state);
     store.state.map.regions = store.state.map.regions.filter((r) => r.kind !== 'clay');
     renderWith(<BuildMenu />, store);
     openTab('Jobs');
-    expect(screen.getByTestId('build-clayPit').textContent).toMatch(/no room yet/);
+    await waitFor(() => expect(screen.getByTestId('build-clayPit').textContent).toMatch(/no room yet/));
     expect(screen.getByTestId('build-field').textContent).not.toMatch(/no room/);
+  });
+
+  it('opens before it looks for room, and then looks for every kind', () => {
+    vi.useFakeTimers();
+    try {
+      const spy = vi.mocked(building.searchSpots);
+      spy.mockClear();
+      renderWith(<BuildMenu />);
+      // The search is slow in a big village: it must not hold up the panel.
+      expect(spy).not.toHaveBeenCalled();
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(spy.mock.calls.map(([, kinds]) => kinds)).toEqual([BUILDING_KINDS]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('asks where there is room after the store settles, not during the render that follows each change', () => {
     vi.useFakeTimers();
     try {
       const store = renderWith(<BuildMenu />);
-      const spy = vi.mocked(building.hasSpots);
+      const spy = vi.mocked(building.searchSpots);
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
       spy.mockClear();
       // A burst of changes (villagers picking berries at fast speed) costs one scan, and not inside the render.
       act(() => {
@@ -171,16 +200,66 @@ describe('BuildMenu', () => {
   it('still refreshes where there is room while the store keeps changing', () => {
     vi.useFakeTimers();
     try {
-      const store = renderWith(<BuildMenu />);
-      const spy = vi.mocked(building.hasSpots);
-      spy.mockClear();
+      const store = richStore();
+      unlockAll(store.state);
+      renderWith(<BuildMenu />, store);
+      openTab('Jobs');
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(screen.getByTestId('build-clayPit').textContent).not.toMatch(/no room/);
+      store.state.map.regions = store.state.map.regions.filter((r) => r.kind !== 'clay');
+      store.state.nextId++; // the memo's key
       // A change every 100 ms for two seconds never lets a debounce settle.
       for (let i = 0; i < 20; i++)
         act(() => {
           store.dispatch({ type: 'setFeast', amount: i % 2 });
           vi.advanceTimersByTime(100);
         });
-      expect(spy).toHaveBeenCalled();
+      expect(screen.getByTestId('build-clayPit').textContent).toMatch(/no room yet/);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('looks for room in short turns, so the search never holds up a frame', () => {
+    vi.useFakeTimers();
+    // Every glance at the clock finds 100 ms gone: each turn may take only one step.
+    let clock = 0;
+    const now = vi.spyOn(performance, 'now').mockImplementation(() => (clock += 100));
+    let steps = 0;
+    vi.mocked(building.searchSpots).mockImplementationOnce(function* () {
+      for (; steps < 5; steps++) yield;
+      return { house: false };
+    });
+    try {
+      renderWith(<BuildMenu />);
+      for (let turn = 0; turn < 5; turn++) {
+        act(() => {
+          vi.advanceTimersToNextTimer();
+        });
+        expect(steps).toBe(turn);
+        expect(screen.getByTestId('build-house').textContent).not.toMatch(/no room/);
+      }
+      act(() => {
+        vi.advanceTimersByTime(100);
+      });
+      expect(screen.getByTestId('build-house').textContent).toMatch(/no room yet/);
+    } finally {
+      now.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it('stops looking for room when the panel closes', () => {
+    vi.useFakeTimers();
+    try {
+      const spy = vi.mocked(building.searchSpots);
+      renderWith(<BuildMenu />);
+      cleanup();
+      spy.mockClear();
+      vi.advanceTimersByTime(1000);
+      expect(spy).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
     }

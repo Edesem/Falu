@@ -3,7 +3,7 @@ import { createInitialState } from './state';
 import { placementProblem } from './building';
 import { drawPath } from './paths';
 import { deserialize, serialize } from './save';
-import { exploredFraction, fogGrid, isExplored, reveal } from './fog';
+import { exploredBounds, exploredFraction, fogGrid, isExplored, reveal } from './fog';
 
 const F = balance.fog;
 
@@ -73,5 +73,21 @@ describe('fog of war', () => {
     const loaded = deserialize(JSON.stringify(old));
     expect(isExplored(loaded, 90, 60)).toBe(true);
     expect(isExplored(loaded, 20, 70)).toBe(true);
+  });
+
+  it('knows the box around everything seen', () => {
+    const s = createInitialState(2);
+    s.explored.fill(0);
+    const none = exploredBounds(s);
+    expect(none.minX).toBeGreaterThan(none.maxX);
+    reveal(s, 30, 40, 3);
+    reveal(s, 60, 50, 3);
+    const box = exploredBounds(s);
+    const { cols, rows, cell } = fogGrid(s.map);
+    for (let y = cell / 2; y < rows * cell; y += cell)
+      for (let x = cell / 2; x < cols * cell; x += cell)
+        if (isExplored(s, x, y)) expect(x > box.minX && x < box.maxX && y > box.minY && y < box.maxY).toBe(true);
+    expect(box.minX).toBeGreaterThan(30 - 3 - cell);
+    expect(box.maxX).toBeLessThan(60 + 3 + cell);
   });
 });
