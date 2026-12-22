@@ -8,10 +8,10 @@
     { "id": "pride", "name": "Pride & building" }
   ],
   "tiers": [
-    { "id": "homestead", "name": { "en": "Homestead", "hu": "tanya" }, "requirements": {}, "reward": 0, "sign": "board" },
-    { "id": "village", "name": { "en": "Village", "hu": "falu" }, "requirements": { "families": 2, "houses": 3, "buildings": { "green": 1 } }, "reward": 5, "sign": "carved" },
-    { "id": "largeVillage", "name": { "en": "Large village", "hu": "nagyfalu" }, "requirements": { "families": 5, "houses": 6, "buildings": { "spinningHouse": 1, "storehouse": 1 }, "festivals": 2 }, "reward": 10, "sign": "painted" },
-    { "id": "marketTown", "name": { "en": "Market town", "hu": "mezőváros" }, "requirements": { "families": 10, "houses": 12, "buildings": { "spinningHouse": 1 }, "festivals": 6 }, "reward": 20, "sign": "market" }
+    { "id": "homestead", "name": { "en": "Homestead", "hu": "tanya" }, "requirements": {}, "reward": 0, "sign": "board", "hall": { "en": "Barn", "hu": "csűr", "storage": 0 } },
+    { "id": "village", "name": { "en": "Village", "hu": "falu" }, "requirements": { "families": 2, "houses": 3, "buildings": { "green": 1 } }, "reward": 5, "sign": "carved", "hall": { "en": "Village barn", "hu": "falusi csűr", "storage": 100 } },
+    { "id": "largeVillage", "name": { "en": "Large village", "hu": "nagyfalu" }, "requirements": { "families": 5, "houses": 6, "buildings": { "spinningHouse": 1, "storehouse": 1 }, "festivals": 2 }, "reward": 10, "sign": "painted", "hall": { "en": "Village hall", "hu": "községháza", "storage": 200 } },
+    { "id": "marketTown", "name": { "en": "Market town", "hu": "mezőváros" }, "requirements": { "families": 10, "houses": 12, "buildings": { "spinningHouse": 1 }, "festivals": 6 }, "reward": 20, "sign": "market", "hall": { "en": "Town hall", "hu": "városháza", "storage": 300 } }
   ],
   "nodes": [
     { "id": "woodcutterHut", "name": "Woodcutter’s hut", "branch": "forest", "tier": 0, "deed": { "gathered": { "wood": 50 } }, "renownCost": 2, "prerequisites": [], "grants": [{ "kind": "building", "building": "woodcutterHut" }] },

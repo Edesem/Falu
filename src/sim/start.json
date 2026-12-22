@@ -88,9 +88,10 @@
   ],
   "plan": {
     "streetLength": [
-      6,
-      12
+      8,
+      13
     ],
+    "hallSetback": 0.5,
     "bendChance": 0.45,
     "pathPoints": [
       3,

@@ -5,6 +5,8 @@ import { siteStatus, type SiteStatus } from '../sim/siteStatus';
 import balance from '../sim/balance.json';
 import { bearsBerries, isSapling, isStump, saplingSeasonsLeft } from '../sim/nodes';
 import { forestOutlook } from '../sim/forestOutlook';
+import { storageCap } from '../sim/building';
+import { hallStage, TIERS } from '../sim/progression';
 import { fullName } from '../sim/names';
 import { ageGroupOf, familyOf, JOBS, type GameState, type Job, type Task } from '../sim/state';
 import { BUILDING_LABELS, CULTURE_LABELS, JOB_LABELS } from './labels';
@@ -177,7 +179,9 @@ export function Inspector() {
   return (
     <section className="panel inspector">
       {close}
-      <h2>{BUILDING_LABELS[b.kind]}</h2>
+      <h2>{b.kind === 'villageHall' ? hallStage(state).en : BUILDING_LABELS[b.kind]}</h2>
+      {b.kind === 'villageHall' && <HallCard state={state} />}
+      {b.kind === 'storehouse' && b.done && <p>Villagers working nearby bring what they gather here</p>}
       {fam && <p>Home of the {fam.surname} family</p>}
       {b.kind === 'house' && !fam && <p>Empty</p>}
       {b.kind === 'woodcutterHut' && b.done && <ForestCard state={state} hutId={b.id} />}
@@ -211,6 +215,24 @@ export function Inspector() {
 }
 
 const STAGE_LABELS: Record<SiteStatus['stage'], string> = { foundation: 'Foundation', walls: 'Walls', roof: 'Roof', whitewash: 'Whitewash', done: 'Finished' };
+
+/** The village's barn: what it is for, what fits, and what it grows into. */
+function HallCard({ state }: { state: GameState }) {
+  const next = TIERS[state.progression.tier + 1];
+  return (
+    <>
+      <p>
+        <i>{hallStage(state).hu}</i>
+      </p>
+      <p>Villagers bring what they gather here. The village can store up to {storageCap(state)} of each good.</p>
+      {next && (
+        <p>
+          Grows into a {next.hall.en.toLowerCase()} when {state.villageName} becomes a {next.name.en.toLowerCase()}
+        </p>
+      )}
+    </>
+  );
+}
 
 function siteMessage(st: SiteStatus): string {
   switch (st.state) {

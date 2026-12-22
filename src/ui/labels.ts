@@ -125,6 +125,7 @@ export const BUILDING_LABELS: Record<string, string> = {
   woodcutterHut: 'Woodcutter’s hut',
   reedBed: 'Reed bed',
   clayPit: 'Clay pit',
+  villageHall: 'Village barn',
   storehouse: 'Storehouse',
   green: 'Village green',
   quarry: 'Stone quarry',

@@ -31,6 +31,18 @@ describe('TierUp card', () => {
     expect(card.textContent).toContain(open.name);
   });
 
+  it('says what the barn has grown into and how much more it holds', () => {
+    setup([1]);
+    expect(screen.getByTestId('tier-up').textContent).toContain('The barn has grown into a village barn. The stores hold 100 more of each good.');
+  });
+
+  it('does not speak of a barn in a village that has none', () => {
+    const store = setup();
+    store.state.buildings = store.state.buildings.filter((b) => b.kind !== 'villageHall');
+    act(() => { store.state.progression.promoted = [1]; store.dispatch({ type: 'dismissGoalNotices' }); });
+    expect(screen.getByTestId('tier-up').textContent).not.toContain('barn');
+  });
+
   it('is told once: dismissing it shows the next queued tier, then nothing', () => {
     const store = setup([1, 2]);
     expect(screen.getByTestId('tier-up').textContent).toContain(TIERS[1].name.en);

@@ -14,7 +14,7 @@ import { addBuilding, markPlot } from '../sim/building';
 import { useKeyboardControls } from './useKeyboardControls';
 import { removeAt } from '../view/removeTarget';
 import * as building from '../sim/building';
-import { BUILDING_KINDS } from '../sim/map';
+import { BUILDABLE_KINDS } from '../sim/map';
 import { cachedBuildingPreview, requestBuildingPreview } from '../view/buildingPreview';
 
 vi.mock('../view/buildingPreview', () => ({
@@ -158,7 +158,7 @@ describe('BuildMenu', () => {
       act(() => {
         vi.advanceTimersByTime(1000);
       });
-      expect(spy.mock.calls.map(([, kinds]) => kinds)).toEqual([BUILDING_KINDS]);
+      expect(spy.mock.calls.map(([, kinds]) => kinds)).toEqual([BUILDABLE_KINDS]);
     } finally {
       vi.useRealTimers();
     }

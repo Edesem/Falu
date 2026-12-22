@@ -151,6 +151,8 @@ export type Task =
       legT: number;
       /** Where the walk out starts when that is not their door: where they were when ordered, or the node they have just left. */
       from?: { x: number; y: number };
+      /** The door this trip's load goes to: chosen when they turn back, so a new storehouse never makes anyone jump. */
+      door?: [number, number];
       /** Ordered before the working day began: they set out at once rather than at the usual hour. Cleared at dawn. */
       early?: boolean;
       /** Where they were when the working day ended, from where the view walks them home for the night. Cleared at dawn. */
@@ -478,7 +480,7 @@ export interface StartLayout {
 }
 
 /**
- * Lays out a new game's planned village: its path, the family's plot and house, and the empty plots.
+ * Lays out a new game's planned village: its path, the family's plot and house, the barn, and the empty plots.
  * A plan the map refuses is a bug in the planner, so it throws rather than leave something out.
  */
 export function layOutPlannedVillage(state: GameState, plan: VillagePlan): void {
@@ -491,6 +493,7 @@ export function layOutPlannedVillage(state: GameState, plan: VillagePlan): void 
   must(addPlot(state, plan.home, pathId), `home plot at ${at(plan.home)}`);
   const home = state.plots[state.plots.length - 1];
   addBuilding(state, 'house', plotHousePose(home, 'house'), { done: true, familyId: state.families[0].id, house: plan.house });
+  addBuilding(state, 'villageHall', plan.hall, { done: true, paid: {} });
   for (const plot of plan.emptyPlots) must(addPlot(state, plot, pathId), `empty plot at ${at(plot)}`);
 }
 

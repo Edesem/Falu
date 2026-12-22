@@ -14,7 +14,7 @@ export function hints(state: GameState): string[] {
   const out: string[] = [];
   const has = (kind: string) => state.buildings.some((b) => b.kind === kind);
   const houses = state.buildings.filter((b) => b.kind === 'house').length;
-  const jobBoard = activeFamilies(state).length > 1 || state.buildings.some((b) => b.done && b.kind !== 'house' && !BUILDING_SPECS[b.kind].decoration);
+  const jobBoard = activeFamilies(state).length > 1 || state.buildings.some((b) => b.done && b.kind !== 'house' && !BUILDING_SPECS[b.kind].decoration && !BUILDING_SPECS[b.kind].founding);
   if (state.day < 15) {
     out.push(
       jobBoard
