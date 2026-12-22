@@ -74,6 +74,7 @@ import { bushKey, bushLaden, bushModel, setBushLibrary } from './bushes';
 import { plantedKey, plantedModel, setPlantedTreeLibrary } from './plantedTrees';
 import { loadBushLibrary, loadTreeLibrary } from './ezTreeLibrary';
 import { startEzBushes, startEzTrees } from './ezTreeLoad';
+import { hallKey, loadHall, startHall } from './hallModel';
 import { loadLongHouse, startLongHouse } from './longHouse';
 import { outcropKey, outcropModel, stoneKey, stoneModel } from './stones';
 import { turnSails } from './mill';
@@ -343,6 +344,7 @@ export function VillageView() {
     // Houses with a porch and a thatched roof are drawn from a Blender model that loads after the first frame.
     const longHouseLoad = loadLongHouse();
     const stopLongHouseLoad = startLongHouse(longHouseLoad, () => refresh());
+    const stopHallLoad = startHall(loadHall(), () => refresh());
     let closed = false;
     // Then, in idle moments, everything the player can build is made ready, so choosing and placing it never stalls. The
     // house model comes first (or fails to), as it decides what a house looks like.
@@ -586,8 +588,8 @@ export function VillageView() {
         const fam = s.families.find((f) => f.id === b.familyId);
         const kinds = b.kind === 'house' && b.done ? decorationsOf(s, b) : [];
         const look: BuildingLook = { season: now, familyColor: fam?.color, inhabited: !!fam && fam.leftOnDay === undefined, festive, decor: b.prideCulture && kinds.length ? { culture: b.prideCulture, kinds } : undefined };
-        // A sign also follows the village's name and tier.
-        const written = b.kind === 'villageSign' ? `|${s.villageName}|${s.progression.tier}` : '';
+        // A sign also follows the village's name and tier, and the barn grows with the tier.
+        const written = b.kind === 'villageSign' ? `|${s.villageName}|${s.progression.tier}` : b.kind === 'villageHall' ? `|${hallKey(s.progression.tier)}` : '';
         const key = `${buildingKey(b, look)}|${fam?.cold}|${fam?.hungry}${written}`;
         let entry = buildingMeshes.get(b.id);
         if (!entry || entry.key !== key) {
@@ -1448,6 +1450,7 @@ export function VillageView() {
       stopBushLoad();
       closed = true;
       stopLongHouseLoad();
+      stopHallLoad();
       setPlantedTreeLibrary(null);
       setBushLibrary(null, map.seed ?? 1);
       cancelAnimationFrame(raf);
