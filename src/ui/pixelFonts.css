@@ -1,6 +1,8 @@
 /*
  * The title screen's pixel type. Pixelify Sans sets the letters; its 5 reads as an S and its brackets as braces,
- * so digits and brackets come from Silkscreen, which draws them plainly. Both are bundled, so they work offline.
+ * so digits and brackets come from Silkscreen, which draws them plainly. It also draws the Hungarian long accents
+ * (Ő ő Ű ű) mirrored and ß like a B, so those five come from our corrected copies
+ * (tools/fonts/pixel_accents.py, licence in fonts/OFL.txt). All of them are bundled, so they work offline.
  */
 @import '@fontsource/pixelify-sans/400.css';
 @import '@fontsource/pixelify-sans/600.css';
@@ -13,4 +15,28 @@
   src: url('@fontsource/silkscreen/files/silkscreen-latin-400-normal.woff2') format('woff2');
   unicode-range: U+0028-0029, U+0030-0039;
   size-adjust: 94%;
+}
+@font-face {
+  font-family: 'Falu Pixel Accents';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./fonts/falu-pixel-accents-400.woff') format('woff');
+  unicode-range: U+00DF, U+0150-0151, U+0170-0171;
+}
+@font-face {
+  font-family: 'Falu Pixel Accents';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('./fonts/falu-pixel-accents-600.woff') format('woff');
+  unicode-range: U+00DF, U+0150-0151, U+0170-0171;
+}
+@font-face {
+  font-family: 'Falu Pixel Accents';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('./fonts/falu-pixel-accents-700.woff') format('woff');
+  unicode-range: U+00DF, U+0150-0151, U+0170-0171;
 }
