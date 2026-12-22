@@ -13,7 +13,7 @@ describe('grass and ground scale', () => {
 
   it('seed heads and flowers on their stalks stay below a grown-up\'s head', () => {
     const g = balance.grass;
-    const top = Math.max(...Object.values(g.seasons).map((s) => s.tall[1])) * Math.max(g.seedHead.height[1], g.flower.height[1]);
+    const top = Math.max(...Object.values(g.seasons).map((s) => s.tall[1])) * Math.max(g.seedHead.height, g.flower.height);
     expect(top).toBeLessThan(ADULT * 0.95);
   });
 
@@ -31,6 +31,6 @@ describe('grass is easy to see', () => {
   });
 
   it('blades are wide enough that each one shows, so fewer are needed for the same cover', () => {
-    expect(balance.grass.width.aspect).toBeLessThanOrEqual(10);
+    expect(balance.grass.blade.aspect).toBeLessThanOrEqual(10);
   });
 });

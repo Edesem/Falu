@@ -1011,34 +1011,28 @@
     "coldReliefEvery": 2
   },
   "grass": {
-    "chunk": 8,
     "margin": 8,
     "seed": 61,
-    "density": { "base": 90, "lushGain": 700, "lushFrom": 0.35, "lushMax": 0.7 },
-    "tall": { "from": 0.5, "range": 0.12, "edgeRadius": 2.2, "edgeBonus": 0.35 },
+    "density": 1900,
+    "reducedDensity": 0.5,
+    "tall": { "from": 0.45, "range": 0.15, "edgeRadius": 2.2, "edgeBonus": 0.5 },
     "seasons": {
-      "spring": { "density": 0.85, "tallShare": 0.8, "pasture": [0.06, 0.1], "tall": [0.1, 0.16], "dry": 0.03, "seed": 0.006, "flower": 0.012 },
-      "summer": { "density": 1, "tallShare": 1, "pasture": [0.075, 0.12], "tall": [0.12, 0.18], "dry": 0.07, "seed": 0.012, "flower": 0.015 },
-      "autumn": { "density": 0.85, "tallShare": 0.7, "pasture": [0.04, 0.075], "tall": [0.09, 0.14], "dry": 0.4, "seed": 0.012, "flower": 0 },
-      "winter": { "density": 0.1, "tallShare": 0, "pasture": [0.003, 0.006], "tall": [0.006, 0.01], "dry": 0, "seed": 0, "flower": 0 }
+      "spring": { "density": 1, "tallShare": 0.8, "pasture": [0.065, 0.11], "tall": [0.11, 0.17], "dry": 0.03, "seed": 0.003, "flower": 0.02 },
+      "summer": { "density": 1, "tallShare": 1, "pasture": [0.08, 0.135], "tall": [0.13, 0.2], "dry": 0.07, "seed": 0.006, "flower": 0.02 },
+      "autumn": { "density": 0.9, "tallShare": 0.7, "pasture": [0.055, 0.09], "tall": [0.1, 0.155], "dry": 0.4, "seed": 0.006, "flower": 0 },
+      "winter": { "density": 0.2, "tallShare": 0, "pasture": [0.04, 0.075], "tall": [0.04, 0.075], "dry": 0, "seed": 0, "flower": 0 }
     },
-    "width": { "aspect": 9 },
-    "lod": { "segmentPx": 38, "hysteresis": 0.12, "margin": 40, "fade": 30, "flatten": [15, 60] },
-    "keep": { "fullPx": 22, "exponent": 1.5, "min": 0.55, "fadeBand": 0.06 },
-    "pixel": { "minWidth": 1.1, "darken": 0.35, "minViewHeight": 300 },
-    "shape": { "sway": 0.35, "taper": 0.9, "seedProfile": [0.3, 1.2], "flowerProfile": [0.3, 3.6], "leaveMin": 0.5, "farShrink": 0.25, "leanBase": 0.3, "curve": 0.25 },
-    "clump": { "size": [4, 12], "radius": 0.15 },
-    "look": { "facing": 0.35, "round": 0.6, "upBias": 0.5, "lean": 0.8, "shade": 0.24, "fold": 0.6, "dryMix": 0.8 },
-    "patch": { "scale": 0.09, "hue": 0.1, "value": 0.12, "clump": 0.1 },
-    "wave": { "direction": [0.8, 0.6], "length": 9, "speed": 1.6, "strength": 0.35, "light": 0.18 },
-    "seedHead": { "height": [1.1, 1.3], "pale": [0.34, 0.3, 0.18], "autumn": [0.6, 0.48, 0.22] },
-    "flower": { "height": [1, 1.3], "patchScale": 0.07, "patchFrom": 0.68, "gain": 2 },
-    "ground": { "tintFrom": 14, "tintTo": 45, "tint": 0.85, "tipMix": 0.5, "ao": 0.3 },
+    "blade": { "aspect": 9, "taper": 0.8, "tilt": 0.55, "comb": 1.6, "round": 0.5, "upBias": 1.3, "facing": 0.35, "minPx": 1.1 },
+    "lod": { "fullPx": 260, "exponent": 1.35, "minKeep": 0.04, "widen": 0.85, "segments": [[170, 3], [125, 1], [0, 0]], "maxViewHeight": 1300, "margin": 40, "fade": 30, "flatten": [50, 260] },
+    "wind": { "direction": [0.8, 0.6], "sway": 0.07, "gust": 0.32, "flutter": 0.05, "gustLength": 6, "gustSpeed": 1.6, "light": 0.2, "fadePx": [30, 80] },
+    "part": { "radius": 0.32, "recover": 2.2 },
+    "look": { "ao": 0.35, "sss": 1, "shade": 0.3, "dryMix": 0.8, "patchScale": 0.09, "hue": 0.1, "value": 0.12 },
+    "far": { "fadePx": [30, 70], "mix": 0.45 },
+    "seedHead": { "height": 1.2, "pale": [0.34, 0.3, 0.18], "autumn": [0.6, 0.48, 0.22] },
+    "flower": { "height": 1.2, "patchScale": 0.07, "patchFrom": 0.5 },
+    "ground": { "tintFrom": 14, "tintTo": 45, "tint": 0.85, "tipMix": 0.5, "ao": 0.65 },
     "mask": { "bare": [0.2, 0.55], "wood": [0.4, 0.85], "fog": [0.35, 0.7] },
     "hill": { "reach": 6, "mix": 0.5 },
-    "straw": [0.62, 0.55, 0.4],
-    "motion": { "fadePx": [40, 90] },
-    "contrast": { "fadePx": [30, 70], "mix": 0.5 },
-    "reducedDensity": 0.5
+    "straw": [0.62, 0.55, 0.4]
   }
 }

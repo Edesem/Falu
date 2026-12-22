@@ -51,7 +51,8 @@ import { bakeSkyEnv } from './seasonEnv';
 import { groundMaterial, loadGroundTextures } from './groundMaterial';
 import { createGroundWeights, syncGroundWeights } from './groundWeights';
 import { hash2 } from './noise';
-import { bindGrassMasks, buildGrass, grassDensity, grassDirtyBoxes, grassFeatures, grassPixelsPerUnit, grassViewHeight, rebuildGrassArea, setGrassRenderHeight, setGrassViewHeight, updateGrassLod } from './grass';
+import type { Walker } from './grassBend';
+import { Meadow, bindGrassMasks, grassDensity, grassDirtyBoxes, grassFeatures, grassPixelsPerUnit, grassViewHeight, setGrassRenderHeight, setGrassViewHeight } from './grass';
 import { ADULT_HEIGHT } from './scale';
 import { CAMERA_FOV, CAMERA_MAX_DISTANCE, CAMERA_MIN_DISTANCE, START_CAMERA_OFFSET } from './cameraLimits';
 import type { Feature } from './dirtyRect';
@@ -375,10 +376,10 @@ export function VillageView() {
     let fences = new THREE.Group();
     // The meadow grass reads the ground's weight maps and the fog mask on the GPU, so a path or a lifted fog needs no new grass.
     bindGrassMasks({ w1: groundMat.weightTextures.w1, w2: groundMat.weightTextures.w2, fog: fog.mask }, map);
-    let grass = new THREE.Group();
-    /** What the grass was built for: a new or loaded game, a season (heights, colours) or a density setting means all new grass. */
-    let grassFor: { state: typeof store.state; season: Season | null; density: number; features: Feature[] } = { state: store.state, season: null, density: 0, features: [] };
-    scene.add(dynamic, people, fences, grass);
+    let meadow = new Meadow(store.state);
+    /** What the grass was last set up for. */
+    let grassFor: { state: typeof store.state; season: Season | null; density: number; features: Feature[] } = { state: store.state, season: null, density: 0, features: grassFeatures(store.state) };
+    scene.add(dynamic, people, fences, meadow.group);
     let festivalDecor: THREE.Group | undefined;
     let festivalDecorKey = '';
 
@@ -528,20 +529,18 @@ export function VillageView() {
       for (const group of [stoneMeshes, bushMeshes, sheepMeshes]) for (const { obj } of group.values()) obj.visible = seen(obj.position.x, obj.position.z);
     }
 
-    /** Builds the grass anew when it must (game, season, density), else redoes just the chunks a building, site or tree changed. */
+    /** New grass for a new or loaded game; otherwise only its look, and the land a building, site or tree changed. */
     function refreshGrass(s: typeof store.state, now: Season) {
       const density = grassDensity(graphics.settings.grass);
       // The ground weights were just synced from this state, so their feature list is reused rather than computed again.
       const features = grassFeatures(s, groundWeights.painted?.features);
-      if (grassFor.state !== s || grassFor.season !== now || grassFor.density !== density) {
-        scene.remove(grass);
-        disposeInstances(grass);
-        grass = buildGrass(s, now, density);
-        scene.add(grass);
-      } else {
-        const boxes = grassDirtyBoxes(grassFor.features, features);
-        if (boxes.length) rebuildGrassArea(grass, s, now, density, boxes);
-      }
+      if (grassFor.state !== s) {
+        scene.remove(meadow.group);
+        meadow.dispose();
+        meadow = new Meadow(s);
+        scene.add(meadow.group);
+      } else meadow.update(s, grassDirtyBoxes(grassFor.features, features));
+      if (grassFor.state !== s || grassFor.season !== now || grassFor.density !== density) meadow.setLook(now, density);
       grassFor = { state: s, season: now, density, features };
     }
 
@@ -1366,7 +1365,12 @@ export function VillageView() {
       birds.animate(t);
       pond.animate(t);
       fog.animate(t);
-      updateGrassLod(grass, camera.position, grassPixelsPerUnit(grassViewHeight(), camera));
+      meadow.updateLod(camera.position, grassPixelsPerUnit(grassViewHeight(), camera));
+      // People and sheep part the grass they walk through.
+      const treading: Walker[] = [];
+      for (const [id, g] of villagerMeshes) treading.push({ id, x: g.position.x, z: g.position.z });
+      for (const [id, { obj }] of sheepMeshes) treading.push({ id: -1 - id, x: obj.position.x, z: obj.position.z });
+      meadow.bend.step(t - lastFrame, controls.target.x, controls.target.z, treading);
       // Held pan keys: speed grows with zoom so the view moves at the same pace on screen.
       const dt = Math.min(0.1, t - lastFrame);
       if (isAdaptive()) {
@@ -1486,6 +1490,7 @@ export function VillageView() {
       skyTex.dispose();
       // Everything in the scene: villagers, buildings, ground, sky objects and overlays. Cached, shared resources stay.
       disposeScene(scene);
+      meadow.dispose();
       // The idle markers are not in the scene while nobody is idle.
       idleGeometry.dispose();
       idleMaterial.dispose();
