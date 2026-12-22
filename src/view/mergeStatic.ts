@@ -63,7 +63,8 @@ export function mergeStatic(root: THREE.Object3D): void {
   for (const list of groups.values()) {
     if (list.length < 2) continue;
     const clones = list.map(({ mesh, rel }) => {
-      const clone = mesh.geometry.clone().applyMatrix4(rel);
+      // Copied into a plain geometry: clone() would first build the default shape of its class, only to overwrite it.
+      const clone = new THREE.BufferGeometry().copy(mesh.geometry).applyMatrix4(rel);
       const material = mesh.material as THREE.Material;
       if (isBakeable(material)) {
         // Colours are already in linear working space, which is what vertex colours hold.
