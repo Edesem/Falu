@@ -6,7 +6,7 @@ import { box, geo, markShared, mat, part } from './materials';
 const WOOD = '#8a5a34';
 const DARK_WOOD = '#5a3a20';
 /** The menus' pixel type (digits come from their own face, see `pixelFonts.css`). */
-const FONT = "600 18px 'Falu Pixel Digits', 'Pixelify Sans', monospace";
+const FONT = "600 18px 'Falu Pixel Digits', 'Falu Pixel Accents', 'Pixelify Sans', monospace";
 
 /** What makes one village's sign look different from another's: the name on it and the tier's style. */
 export interface SignLook {

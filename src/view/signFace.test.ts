@@ -37,6 +37,13 @@ describe('the lettering on the village sign', () => {
     expect(fonts.some((f) => f.includes('Pixelify Sans') && f.includes('18px'))).toBe(true);
   });
 
+  it('takes the menus’ corrected long accents ahead of Pixelify’s mirrored ones', () => {
+    face('Kőrös');
+    const font = fonts.find((f) => f.includes('Pixelify Sans'))!;
+    expect(font.indexOf('Falu Pixel Accents')).toBeGreaterThan(-1);
+    expect(font.indexOf('Falu Pixel Accents')).toBeLessThan(font.indexOf('Pixelify Sans'));
+  });
+
   it('widens the board for a long name rather than squeezing the letters', () => {
     const short = face('Falu').map!.image as HTMLCanvasElement;
     const long = face('Alsószentmihályfalva').map!.image as HTMLCanvasElement;
