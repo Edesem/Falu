@@ -13,3 +13,12 @@ export function badgeText(state: GameState, picked: Picked | null, isDrawn: (vil
 export function allBadges(state: GameState, isDrawn: (villagerId: number) => boolean = () => true): { id: number; text: string }[] {
   return state.villagers.filter((v) => isDrawn(v.id)).map((v) => ({ id: v.id, text: fullName(state, v) }));
 }
+
+/** A "Santo family" label for every finished, seen house whose family still lives in the village. */
+export function houseBadges(state: GameState, isSeen: (x: number, y: number) => boolean): { id: number; text: string }[] {
+  return state.buildings.flatMap((b) => {
+    if (b.kind !== 'house' || !b.done || !isSeen(b.x, b.y)) return [];
+    const family = state.families.find((f) => f.id === b.familyId);
+    return family && family.leftOnDay === undefined ? [{ id: b.id, text: `${family.surname} family` }] : [];
+  });
+}
