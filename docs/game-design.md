@@ -771,7 +771,7 @@ The music is **loosely based on the Hungarian village music of Transylvania**: a
 - **Era:** Decided: around 1800, no year shown. No serfdom or landlord demands: they would fight the cozy feel and the focus on building. If the middle game needs more goals later, add optional orders from a manor house or market town (for example, deliver 200 wood by autumn for coins and a favour).
 - **Maros-Küküllő dress:** needs proper research, along with local Romanian dress variants in Mezőség and along the Küküllő.
 - **Saxons and Roma:** Saxon towns were major markets near Maros-Küküllő, and Roma bands played the dance music for many villages. Should they appear as market towns, musician families or full cultures?
-- **Churches:** how much detail (Reformed, Catholic, Unitarian, Orthodox, Greek Catholic)? Is it flavour only, or does it affect festivals?
+- **Churches:** built as six exteriors that add beauty (see Churches). Still open: should a church affect festivals, claiming an identity or the Large village tier?
 - **Languages:** should villager names and festival words appear in Hungarian and Romanian, with an English interface?
 - **Checking:** who reviews the cultural content? Ideally someone from each community, plus museum and folklore sources. For events, the owner reviews for now and each event carries a `reviewed` flag (see Events); a community reader is still wanted before release.
 - **Campaign shape:** one long legacy village, short scenarios, or both?
@@ -830,9 +830,24 @@ The top bar, dock and panels follow one rule (the HUD declutter pass): show what
 The active goals sit in a compact strip at the left edge of the village view (bottom left, clear of the hints at the top, the dock at the bottom middle and the minimap at the bottom right; narrower and mid-height on a phone). Shut (the default), the strip shows one line: the goal closest to done, with its text, `have / need` and a thin bar, and a "+N more" button. Opened, it lists every goal with its Renown reward and days left. Clicking a goal with a place to go (a free plot for a house, an existing building of the asked kind, the green for a festival goal) slides the camera there; the open or shut choice is kept in the browser. A finished goal reuses the unlock celebration toast with the Renown earned. In cozy mode the strip never shows a "days left" countdown; otherwise a goal with a deadline shows it.
 
 
+## Churches (as built)
+
+Six churches, one per denomination, in the build menu's own **Churches** tab: Roman Catholic, Reformed, Unitarian, Lutheran, Orthodox and Greek Catholic. Any village may build any of them, and as many as it likes; none is tied to a culture. They go on any open ground. One Know-how node (*Churches*, Hearth & festivals, Large village, 5 new houses, 8 Renown) opens all six. Each different finished church adds `churchPoints` to the beauty score; a second one of the same denomination adds nothing. Only the outside is drawn: nobody goes in. They do not yet count for tiers, identity or festivals (see Open questions).
+
+| Church | Built of | What it looks like | Drawn after |
+| --- | --- | --- | --- |
+| Reformed | Stone | White tower with cut-stone corners, a hanging dark timber gallery, four corner turrets, a shingled needle spire and a rooster | Photos of Magyargyerőmonostor (Mănăstireni), Kalotaszeg |
+| Lutheran | Stone, the dearest | Saxon fortified church: plank defence storeys, red tiles, a tiled ring wall with a gate | Photos of Deutschweisskirch (Viscri) |
+| Greek Catholic | Wood | Silver-grey log church, porch, broad boarded tower with an open belfry, flared two-step spire | Photos of Iara and Târlișua |
+| Orthodox | Wood | Brown log church, porch, slender needle spire with four small turrets | The Târlișua photo; the turrets are unchecked |
+| Roman Catholic | Stone | Cream baroque church, white pilasters, red tiles, copper onion dome, clock and cross | Unchecked: general knowledge |
+| Unitarian | Stone | Plain white church, shingled bell-shaped helmet, a gilt ball and no cross | Unchecked: general knowledge |
+
+The specs are in `balance.json` (`church: "stone"` or `"wood"`), the models in `src/view/churches.ts`. A church goes up in stages: footing, walls, rafters, the tower in scaffolding, then plaster and spire.
+
 ## Village beauty score (Fun 7, #463)
 
-One number for how lovely the village is (`src/sim/beauty.ts`, weights in `balance.json` `beauty`). **Parts built now:** trees by the houses (young or mature trees within `treeRadius` of a finished house, at most `treesPerHouseMax` per house, `treePoints` each), tidy streets (`pathPoints` for each finished house within `pathReach` of a street) and content families (`contentPoints` for each housed family whose mood is content). **Parts waiting for their systems:** decorations (#461), house upgrades (#462) and the families' own decorations (#460) add parts to `beautyScore` when they land. The Village panel lists each part with what raises it.
+One number for how lovely the village is (`src/sim/beauty.ts`, weights in `balance.json` `beauty`). **Parts built now:** trees by the houses (young or mature trees within `treeRadius` of a finished house, at most `treesPerHouseMax` per house, `treePoints` each), tidy streets (`pathPoints` for each finished house within `pathReach` of a street) and content families (`contentPoints` for each housed family whose mood is content). Each different finished church adds `churchPoints`. **Parts waiting for their systems:** decorations (#461), house upgrades (#462) and the families' own decorations (#460) add parts to `beautyScore` when they land. The Village panel lists each part with what raises it.
 
 **Uses.** Easter's "clean street" needs `cleanStreet` tidy houses. A festival offer gains one more family, and one more pick, at beauty `newcomerFrom` or more (like a famous product). The *prettiest village* ambition (offered now) is met at beauty 150 (`goals.json`); it is judged by the score, not yet against other villages at a regional festival.
 

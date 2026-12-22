@@ -145,6 +145,12 @@ export const BUILDING_LABELS: Record<string, string> = {
   fence: 'Fence',
   noticeBoard: 'Notice board',
   maypole: 'Maypole',
+  catholicChurch: 'Roman Catholic church',
+  reformedChurch: 'Reformed church',
+  unitarianChurch: 'Unitarian church',
+  lutheranChurch: 'Lutheran church',
+  orthodoxChurch: 'Orthodox church',
+  greekCatholicChurch: 'Greek Catholic church',
 };
 
 export function fmtCost(cost: Partial<Record<Resource, number>>): string {

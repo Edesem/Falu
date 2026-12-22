@@ -93,7 +93,13 @@ export type BuildingKind =
   | 'fence'
   | 'noticeBoard'
   | 'maypole'
-  | 'villageSign';
+  | 'villageSign'
+  | 'catholicChurch'
+  | 'reformedChurch'
+  | 'unitarianChurch'
+  | 'lutheranChurch'
+  | 'orthodoxChurch'
+  | 'greekCatholicChurch';
 export const BUILDING_KINDS = Object.keys(balance.buildings) as BuildingKind[];
 
 export type PlacementRule = 'plot' | 'open' | 'nearForest' | 'nearPond' | 'onClay' | 'nearStreet' | 'nearOutcrop';
@@ -109,6 +115,8 @@ export interface BuildingSpec {
   radius?: number;
   /** A village decoration: placed freely, never levels the ground, and the Remove tool takes it back once built. */
   decoration?: boolean;
+  /** A church, and what its walls are built of. */
+  church?: 'stone' | 'wood';
   /** The village starts with its one: never built, moved or taken down by the player. */
   founding?: boolean;
   /** The player may pick it up and set it down elsewhere, for free. */
