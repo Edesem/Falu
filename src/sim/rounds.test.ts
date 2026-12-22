@@ -109,10 +109,10 @@ describe('a woodcutter at work', () => {
   it('does not get a second day of wood by being taken off the job and put back', () => {
     const { s, who } = setup('woodcutter');
     const full = quota(s, 'wood');
-    const store = watch(s, 0.99);
+    const store = watch(s, WORK_DAY.leaveWork - 0.001);
     const got = s.resources.wood - 100 + (who.carrying?.amount ?? 0);
-    applyCommand(store.state, { type: 'setJob', villagerId: who.id, job: 'idle', dayFraction: 0.99 });
-    applyCommand(store.state, { type: 'setJob', villagerId: who.id, job: 'woodcutter', dayFraction: 0.99 });
+    applyCommand(store.state, { type: 'setJob', villagerId: who.id, job: 'idle', dayFraction: 0.8 });
+    applyCommand(store.state, { type: 'setJob', villagerId: who.id, job: 'woodcutter', dayFraction: 0.8 });
     expect(got + quota(s, 'wood')).toBeGreaterThanOrEqual(full);
     expect(dailyProduction(s, true).wood ?? 0).toBeLessThanOrEqual(full - got + 1);
   });
@@ -156,6 +156,13 @@ describe('a woodcutter at work', () => {
 });
 
 describe('a farmer at work', () => {
+  it('has finished the round at dusk, even when the day is played to its end in one go', () => {
+    const { s, who } = setup('farmer');
+    const store = watch(s, 0.3);
+    store.setDayFraction(0.9);
+    expect(who.round?.dusk).toBeDefined();
+  });
+
   it('brings food in during the day, not only when it ends', () => {
     const { s } = setup('farmer');
     const before = s.resources.food;
@@ -167,7 +174,7 @@ describe('a farmer at work', () => {
     const { s, who } = setup('farmer');
     const expected = quota(s, 'food');
     const before = s.resources.food;
-    watch(s, 0.99);
+    watch(s, WORK_DAY.leaveWork - 0.001);
     const soFar = s.resources.food - before + (who.carrying?.amount ?? 0);
     expect(soFar + (dailyProduction(s, true).food ?? 0)).toBeCloseTo(expected);
   });

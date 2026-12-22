@@ -18,7 +18,10 @@ import { activeFamilies, type GameState } from '../sim/state';
 import { fonoGlow } from './fonoLight';
 import { festivalHeldToday, festivalIdToday } from '../sim/festival';
 import { WORK_DAY } from '../sim/orders';
+import { routeBetween } from '../sim/pathfinding';
 import { carolling, festivalDancing, festivalEvening, villagerPosition } from '../sim/positions';
+import { atBed, bedOf } from '../sim/bedtime';
+import { aside } from '../sim/solid';
 import { createWalkers } from './walker';
 import { buildGhost, disposeGhost, ghostKey, ghostPose } from './buildingGhost';
 import { buildingKey, buildingModel, fonoGlass, litGlass, plotFences, type BuildingLook } from './buildings';
@@ -49,7 +52,8 @@ import { bakeSkyEnv } from './seasonEnv';
 import { groundMaterial, loadGroundTextures } from './groundMaterial';
 import { createGroundWeights, syncGroundWeights } from './groundWeights';
 import { hash2 } from './noise';
-import { bindGrassMasks, buildGrass, grassDensity, grassDirtyBoxes, grassFeatures, grassPixelsPerUnit, grassViewHeight, rebuildGrassArea, setGrassRenderHeight, setGrassViewHeight, updateGrassLod } from './grass';
+import type { Walker } from './grassBend';
+import { Meadow, bindGrassMasks, grassDensity, grassDirtyBoxes, grassFeatures, grassPixelsPerUnit, grassViewHeight, setGrassRenderHeight, setGrassViewHeight } from './grass';
 import { ADULT_HEIGHT } from './scale';
 import { CAMERA_FOV, CAMERA_MAX_DISTANCE, CAMERA_MIN_DISTANCE, START_CAMERA_OFFSET } from './cameraLimits';
 import type { Feature } from './dirtyRect';
@@ -373,10 +377,10 @@ export function VillageView() {
     let fences = new THREE.Group();
     // The meadow grass reads the ground's weight maps and the fog mask on the GPU, so a path or a lifted fog needs no new grass.
     bindGrassMasks({ w1: groundMat.weightTextures.w1, w2: groundMat.weightTextures.w2, fog: fog.mask }, map);
-    let grass = new THREE.Group();
-    /** What the grass was built for: a new or loaded game, a season (heights, colours) or a density setting means all new grass. */
-    let grassFor: { state: typeof store.state; season: Season | null; density: number; features: Feature[] } = { state: store.state, season: null, density: 0, features: [] };
-    scene.add(dynamic, people, fences, grass);
+    let meadow = new Meadow(store.state);
+    /** What the grass was last set up for. */
+    let grassFor: { state: typeof store.state; season: Season | null; density: number; features: Feature[] } = { state: store.state, season: null, density: 0, features: grassFeatures(store.state) };
+    scene.add(dynamic, people, fences, meadow.group);
     let festivalDecor: THREE.Group | undefined;
     let festivalDecorKey = '';
 
@@ -526,20 +530,18 @@ export function VillageView() {
       for (const group of [stoneMeshes, bushMeshes, sheepMeshes]) for (const { obj } of group.values()) obj.visible = seen(obj.position.x, obj.position.z);
     }
 
-    /** Builds the grass anew when it must (game, season, density), else redoes just the chunks a building, site or tree changed. */
+    /** New grass for a new or loaded game; otherwise only its look, and the land a building, site or tree changed. */
     function refreshGrass(s: typeof store.state, now: Season) {
       const density = grassDensity(graphics.settings.grass);
       // The ground weights were just synced from this state, so their feature list is reused rather than computed again.
       const features = grassFeatures(s, groundWeights.painted?.features);
-      if (grassFor.state !== s || grassFor.season !== now || grassFor.density !== density) {
-        scene.remove(grass);
-        disposeInstances(grass);
-        grass = buildGrass(s, now, density);
-        scene.add(grass);
-      } else {
-        const boxes = grassDirtyBoxes(grassFor.features, features);
-        if (boxes.length) rebuildGrassArea(grass, s, now, density, boxes);
-      }
+      if (grassFor.state !== s) {
+        scene.remove(meadow.group);
+        meadow.dispose();
+        meadow = new Meadow(s);
+        scene.add(meadow.group);
+      } else meadow.update(s, grassDirtyBoxes(grassFor.features, features));
+      if (grassFor.state !== s || grassFor.season !== now || grassFor.density !== density) meadow.setLook(now, density);
       grassFor = { state: s, season: now, density, features };
     }
 
@@ -1089,7 +1091,7 @@ export function VillageView() {
       pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
       raycaster.setFromCamera(pointer, camera);
       return pick(
-        () => raycaster.intersectObjects([...people.children, ...dynamic.children, ...stones.children.filter((c) => c.visible), ...bushes.children.filter((c) => c.visible), ...flock.children.filter((c) => c.visible)], true),
+        () => raycaster.intersectObjects([...people.children.filter((c) => c.visible), ...dynamic.children, ...stones.children.filter((c) => c.visible), ...bushes.children.filter((c) => c.visible), ...flock.children.filter((c) => c.visible)], true),
         () => raycaster.intersectObject(trees.group, true),
         (hit) => trees.treeNodeAt(hit),
       );
@@ -1207,7 +1209,8 @@ export function VillageView() {
 
     let raf = 0;
     let lastFrame = performance.now() / 1000;
-    const walkers = createWalkers();
+    // A new job or order can move someone across the village: they walk there round the buildings, not through them.
+    const walkers = createWalkers((from, to) => routeBetween(store.state, from, to));
     const workBarSprites = new WorkBarSprites(scene);
     let focusDone = uiRef.current.focus?.n ?? 0;
     const animate = () => {
@@ -1247,12 +1250,14 @@ export function VillageView() {
         const g = villagerMeshes.get(v.id);
         if (!g) return;
         let [x, z] = villagerPosition(s, v, frac, true); // on a festival day the route ends at the green
+        const inside = atBed([x, z], frac, bedOf(s, v));
         // A new job or order moves the target at once; walk there instead of jumping.
         [x, z] = walkers.step(v.id, [x, z], frameDt, speedFactor);
         const dancing = festivalDancing(s, v, frac) && !walkers.isWalking(v.id);
+        // In through the door and out of sight, name and all. On the way there they make straight for it.
+        g.visible = !inside || walkers.isWalking(v.id);
         const jitter = festivalEvening(s, v, frac) ? 0 : ((v.id * 97) % 7) / 20 - 0.15;
-        g.position.x = x + jitter;
-        g.position.z = z - jitter;
+        [g.position.x, g.position.z] = aside(s.buildings, [x, z], [jitter, -jitter]);
         seat(s.map, g, dancing && festivalActivity(v) === 'dance' ? Math.abs(Math.sin(t * 5 + v.id * 0.4)) * 0.02 : 0);
         animatePerson(g, g.position.x, g.position.z, t, dancing ? festivalActivity(v) : activityOf(s, v, frac));
         const lantern = g.children.find((c) => c.userData.carolLantern);
@@ -1288,7 +1293,7 @@ export function VillageView() {
       for (const v of s.villagers) {
         const g = villagerMeshes.get(v.id);
         let m = idleMarkers.get(v.id);
-        const idle = !!g && canWork(v) && v.job === 'idle' && !v.task && !festivalEvening(s, v, frac);
+        const idle = !!g?.visible && canWork(v) && v.job === 'idle' && !v.task && !festivalEvening(s, v, frac);
         if (idle && !m) {
           m = markOverlay(new THREE.Mesh(idleGeometry, idleMaterial));
           scene.add(m);
@@ -1316,7 +1321,7 @@ export function VillageView() {
         ringSize = b ? Math.max(b.w, b.h) * 1.15 : 1;
       }
       else if (sel?.type === 'node') target = (stoneMeshes.get(sel.id) ?? bushMeshes.get(sel.id) ?? sheepMeshes.get(sel.id))?.obj;
-      const members = sel?.type === 'villagers' ? sel.ids.map((id) => villagerMeshes.get(id)).filter((m): m is Person => !!m) : [];
+      const members = sel?.type === 'villagers' ? sel.ids.map((id) => villagerMeshes.get(id)).filter((m): m is Person => !!m?.visible) : [];
       groupRings.forEach((r, i) => (r.visible = i < members.length));
       members.forEach((m, i) => {
         const ring = ringFor(i);
@@ -1331,7 +1336,7 @@ export function VillageView() {
         haloSource = solid ? solid.obj : sheepMeshes.has(sel.id) ? null : trees.outlineSource(sel.id);
       }
       setHalo(haloSource);
-      selectRing.visible = !!target;
+      selectRing.visible = !!target?.visible;
       if (target) {
         const pulse = 1 + Math.sin(t * 4) * 0.06;
         selectRing.position.set(target.position.x, target.position.y + 0.03, target.position.z);
@@ -1364,7 +1369,12 @@ export function VillageView() {
       birds.animate(t);
       pond.animate(t);
       fog.animate(t);
-      updateGrassLod(grass, camera.position, grassPixelsPerUnit(grassViewHeight(), camera));
+      meadow.updateLod(camera.position, grassPixelsPerUnit(grassViewHeight(), camera));
+      // People and sheep part the grass they walk through.
+      const treading: Walker[] = [];
+      for (const [id, g] of villagerMeshes) treading.push({ id, x: g.position.x, z: g.position.z });
+      for (const [id, { obj }] of sheepMeshes) treading.push({ id: -1 - id, x: obj.position.x, z: obj.position.z });
+      meadow.bend.step(t - lastFrame, controls.target.x, controls.target.z, treading);
       // Held pan keys: speed grows with zoom so the view moves at the same pace on screen.
       const dt = Math.min(0.1, t - lastFrame);
       if (isAdaptive()) {
@@ -1484,6 +1494,7 @@ export function VillageView() {
       skyTex.dispose();
       // Everything in the scene: villagers, buildings, ground, sky objects and overlays. Cached, shared resources stay.
       disposeScene(scene);
+      meadow.dispose();
       // The idle markers are not in the scene while nobody is idle.
       idleGeometry.dispose();
       idleMaterial.dispose();

@@ -5,10 +5,12 @@ import { attendsFono, fonoOpen, isYoung } from './fonoAttendance';
 import { carolSingers, festivalById, festivalIdToday } from './festival';
 import { JOB_SPECS } from './jobs';
 import { bankPoint, distanceToWater, riverBankPoint } from './world';
-import { gatherSpot, homePoint, standingSpot, spotBeside, yardOf, yardPoint, villageCentre, walkerSpot, walkUnitsPerDay, roundSpot, WORK_DAY } from './orders';
+import { doorPoint, gatherSpot, homePoint, standingSpot, spotBeside, yardOf, yardPoint, villageCentre, familyHouse, walkerSpot, walkUnitsPerDay, roundSpot, WORK_DAY, bedOf, wayTo } from './orders';
+import type { Spot } from './doors';
 import { buildSpot, slotPoint } from './slots';
 import { builderSite } from './houseUpgrades';
-import { pathLength, pointAlong, routeBetween } from './pathfinding';
+import { edgeSpot, inSolid, WORKED_INSIDE } from './solid';
+import { pathLength, pointAlong } from './pathfinding';
 import { strollPosition, strolls } from './stroll';
 import type { GameState, Villager } from './state';
 
@@ -101,7 +103,7 @@ export { slotPoint };
 
 export { yardPoint, yardOf };
 
-/** Whether this villager stands where a building they finished went up, all day and all night, instead of going home: idle, or a builder with no site or upgrade open. */
+/** Whether this villager waits through the day where a building they finished went up, instead of going home: idle, or a builder with no site or upgrade open. */
 export function staysPut(s: GameState, v: Villager): boolean {
   return !!v.stay && !v.task && (v.job === 'idle' || (v.job === 'builder' && !builderSite(s)));
 }
@@ -116,7 +118,7 @@ export function workplaceOf(s: GameState, v: Villager): Point {
   if (v.job === 'builder') {
     const site = builderSite(s);
     // A house being upgraded is finished, its footprint is walls: the crew works in the yard around it.
-    if (site) return site.done ? spotBeside(s, site, v) : slotPoint(site, i);
+    if (site) return site.done ? spotBeside(s, site, v) : edgeSpot(s, site, i);
     return homeOf(s, v);
   }
   const kind = WORK_BUILDING[v.job];
@@ -124,16 +126,17 @@ export function workplaceOf(s: GameState, v: Villager): Point {
   if (places.length === 0) return homeOf(s, v);
   const b = places[i % places.length];
   const slot = Math.floor(i / places.length);
-  return slotPoint(b, slot);
+  // Walls are worked from outside; only open ground is stood in.
+  return WORKED_INSIDE.includes(b.kind) ? slotPoint(b, slot) : edgeSpot(s, b, slot);
 }
 
 /** The point a fraction of the way along the way between two points, which goes round buildings, plots, trees and water. */
-function lerp(s: GameState, a: Point, b: Point, t: number): Point {
-  return pointAlong(routeBetween(s, a, b), t);
+function lerp(s: GameState, a: Spot, b: Spot, t: number): Point {
+  return pointAlong(wayTo(s, a, b), t);
 }
 
 /** How far it is to walk between two points, by the same way. */
-const walkLength = (s: GameState, a: Point, b: Point): number => pathLength(routeBetween(s, a, b));
+const walkLength = (s: GameState, a: Spot, b: Spot): number => pathLength(wayTo(s, a, b));
 
 /**
  * The working day as fractions of a game day (see `daylight.ts` for the clock): set out at 08:00 (the walk lasts as long as the distance needs, capped by its window),
@@ -157,7 +160,8 @@ function fonoSpot(s: GameState, v: Villager): Point | null {
   // From the villager's id, not their place in a list, so nobody jumps when someone else joins or leaves the evening.
   const angle = v.id * 2.4; // the golden angle, so they fan out
   const r = 0.95 + 0.15 * (v.id % 3);
-  return [fono.x + Math.cos(angle) * r, fono.y + Math.sin(angle) * r];
+  const [x, y]: Point = [fono.x + Math.cos(angle) * r, fono.y + Math.sin(angle) * r];
+  return inSolid(s.buildings, x, y, balance.orders.collision.bodyRadius) ? edgeSpot(s, fono, v.id) : [x, y];
 }
 
 /** Whether this villager goes to the green today: a festival was held and the village has its green. Children come too; someone sent to a spot does not. */
@@ -176,8 +180,8 @@ export function festivalEvening(s: GameState, v: Villager, dayFraction: number):
 export function carolRoute(s: GameState): Point[] {
   const stops: Point[] = [];
   const fono = s.buildings.find((b) => b.kind === 'spinningHouse' && b.done);
-  if (fono) stops.push([fono.x, fono.y]);
-  for (const b of s.buildings) if (b.kind === 'house' && b.done && b.familyId !== undefined) stops.push([b.x, b.y]);
+  if (fono) stops.push(doorPoint(fono));
+  for (const b of s.buildings) if (b.kind === 'house' && b.done && b.familyId !== undefined) stops.push(yardPoint(b));
   return stops;
 }
 
@@ -190,9 +194,10 @@ export function carolling(s: GameState, v: Villager, dayFraction: number): boole
 }
 
 /** A small step aside, by villager id, so the singers walk as a group and not as one figure. */
-function spread(p: Point, v: Villager): Point {
+function spread(s: GameState, p: Point, v: Villager): Point {
   const angle = v.id * 2.4;
-  return [p[0] + Math.cos(angle) * 0.4, p[1] + Math.sin(angle) * 0.4];
+  const [x, y]: Point = [p[0] + Math.cos(angle) * 0.4, p[1] + Math.sin(angle) * 0.4];
+  return inSolid(s.buildings, x, y) ? p : [x, y];
 }
 
 /** Where a singer is on the round: walking the stops at an even pace between the fonó hour and the end of the evening. */
@@ -209,11 +214,11 @@ function carolSpot(s: GameState, v: Villager, dayFraction: number): Point | null
   for (let i = 0; i < lengths.length; i++) {
     if (walked <= lengths[i] || i === lengths.length - 1) {
       const p = lerp(s, route[i], route[i + 1], lengths[i] === 0 ? 1 : Math.min(1, walked / lengths[i]));
-      return spread(p, v);
+      return spread(s, p, v);
     }
     walked -= lengths[i];
   }
-  return spread(route[0], v);
+  return spread(s, route[0], v);
 }
 
 /** Where one of the festival's company stands round the green, spread out like the fonó's. */
@@ -246,7 +251,7 @@ function workPosition(s: GameState, v: Villager): ((w: number) => Point) | null 
   if (!t || t.type !== 'build') return null;
   const site = s.buildings.find((b) => b.id === t.buildingId && !b.done);
   if (!site) return null;
-  const at = buildSpot(site, v.id);
+  const at = buildSpot(s, site, v.id);
   return () => at;
 }
 
@@ -269,9 +274,12 @@ export function villagerPosition(s: GameState, v: Villager, dayFraction: number,
   const house = homeOf(s, v);
   // The view can move "home" from the middle of the house to its yard.
   const home = atYard ? yardOf(s, v) : house;
+  // In the view a day starts on the doorstep and ends indoors. Whoever has no house sleeps in the barn, but a new game finds them out in the open.
+  const door = atYard && (s.day > 0 || dayFraction >= LEAVE_WORK || familyHouse(s, v)) ? bedOf(s, v) : undefined;
+  const bed: Spot | undefined = dayFraction >= LEAVE_WORK ? door : door?.step;
   // A move order keeps its own day, stretched for far spots.
-  if (v.task && v.task.type === 'go') return walkerSpot(s, v.task, home, dayFraction, yardOf(s, v));
-  const route = routinePosition(s, v, dayFraction, house, home);
+  if (v.task && v.task.type === 'go') return walkerSpot(s, v.task, bed ?? home, dayFraction, yardOf(s, v));
+  const route = routinePosition(s, v, dayFraction, house, home, bed);
   if (strolls(v) && v.lead) {
     // A stroll sets out from today's lead itself, so there is nothing to walk back from.
     if (v.lead.day === s.day && v.lead.at < LEAVE_WORK) return route;
@@ -284,8 +292,8 @@ export function villagerPosition(s: GameState, v: Villager, dayFraction: number,
   return v.task?.type === 'gather' ? route : fromLead(s, v, dayFraction, route);
 }
 
-function routinePosition(s: GameState, v: Villager, dayFraction: number, house: Point, home: Point): Point {
-  // Someone left standing by a finished building stays there rather than walking home for the night.
+function routinePosition(s: GameState, v: Villager, dayFraction: number, house: Point, home: Point, bed?: Spot): Point {
+  // Someone left standing by a finished building waits there through the day, and only goes home to sleep.
   if (staysPut(s, v)) house = home = [v.stay!.x, v.stay!.y];
   let workAt = workPosition(s, v);
   const task = v.task;
@@ -318,12 +326,13 @@ function routinePosition(s: GameState, v: Villager, dayFraction: number, house: 
     workAt = () => work;
   }
   const pace = walkUnitsPerDay(s);
+  const night: Spot = bed ?? home;
   // Each leg takes as long as the distance needs at the walking pace, within its window of the day, then they stand and wait.
-  const leg = (from: Point, to: Point, start: number, window: number): Point => {
+  const leg = (from: Spot, to: Spot, start: number, window: number): Point => {
     const days = Math.min(window, walkLength(s, from, to) / pace);
     return days <= 0 || dayFraction >= start + days ? to : lerp(s, from, to, Math.max(0, dayFraction - start) / days);
   };
-  if (dayFraction <= AT_WORK && !(task?.type === 'gather' && task.early)) return leg(home, workAt(0), 0, AT_WORK);
+  if (dayFraction <= AT_WORK && !(task?.type === 'gather' && task.early)) return leg(night, workAt(0), 0, AT_WORK);
   if (dayFraction < LEAVE_WORK) return workAt((dayFraction - AT_WORK) / (LEAVE_WORK - AT_WORK));
   const work = workAt(1);
   const carol = carolSpot(s, v, dayFraction);
@@ -331,14 +340,14 @@ function routinePosition(s: GameState, v: Villager, dayFraction: number, house: 
     const route = carolRoute(s);
     if (dayFraction < AT_FONO) return leg(work, route[0], LEAVE_WORK, AT_FONO - LEAVE_WORK);
     if (dayFraction < LEAVE_FONO) return carol;
-    return dayFraction < HOME_FROM_FONO ? leg(route[route.length - 1], home, LEAVE_FONO, HOME_FROM_FONO - LEAVE_FONO) : home;
+    return dayFraction < HOME_FROM_FONO ? leg(route[route.length - 1], night, LEAVE_FONO, HOME_FROM_FONO - LEAVE_FONO) : night;
   }
   const spot = greenSpot(s, v) ?? fonoSpot(s, v);
   if (spot) {
     if (dayFraction < AT_FONO) return leg(work, spot, LEAVE_WORK, AT_FONO - LEAVE_WORK);
     if (dayFraction < LEAVE_FONO) return spot;
-    return dayFraction < HOME_FROM_FONO ? leg(spot, home, LEAVE_FONO, HOME_FROM_FONO - LEAVE_FONO) : home;
+    return dayFraction < HOME_FROM_FONO ? leg(spot, night, LEAVE_FONO, HOME_FROM_FONO - LEAVE_FONO) : night;
   }
-  if (dayFraction < HOME) return leg(work, home, LEAVE_WORK, HOME - LEAVE_WORK);
-  return home;
+  if (dayFraction < HOME) return leg(work, night, LEAVE_WORK, HOME - LEAVE_WORK);
+  return night;
 }

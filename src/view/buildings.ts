@@ -15,6 +15,7 @@ import { houseVariety } from './houseVariety';
 import { LARGE_HOUSE_EXTRA, LONG_HOUSE, addLongHouse, longHouseModel, longHouseScale, longHouseSpot, thatchShade, usesLongHouse } from './longHouse';
 import { addHall, hallModel } from './hallModel';
 import { WASH_COLOURS } from '../sim/houseUpgrades';
+import { HOUSE_SCALE } from '../sim/doors';
 import { hash2 } from './noise';
 import { mergeStatic } from './mergeStatic';
 import { freeze } from './staticMatrix';
@@ -60,7 +61,7 @@ const LARGE_PLAIN_LENGTH = 1.72;
 const GATE_SCALE = 1.3;
 
 /** Houses are drawn this much bigger than their wall sizes, so the door (0.265 in code and in the Blender model) is a grown-up's height. */
-export const HOUSE_SCALE = 1.45;
+export { HOUSE_SCALE };
 
 export interface BuildingLook {
   season: Season;
@@ -636,7 +637,8 @@ function site(g: THREE.Group, b: Building, look: BuildingLook): void {
   const f = b.progress / b.required;
   const stage = constructionStage(b);
   const hw = b.kind === 'woodcutterHut' ? 0.22 : 0.27;
-  const len = b.kind === 'woodcutterHut' ? 0.5 : 0.76;
+  // A large house's site is laid out at the large house's length, where the builders stand round it.
+  const len = b.kind === 'woodcutterHut' ? 0.5 : b.house?.size === 'large' ? LARGE_PLAIN_LENGTH : 0.76;
   const wallH = 0.38;
   const z0 = b.kind === 'house' ? houseZ0(len) : 0;
   const s = new THREE.Group();

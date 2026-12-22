@@ -113,4 +113,14 @@ describe('isWalking', () => {
     for (let i = 0; i < 1000; i++) w.step(1, [10, 0], 0.016, 1);
     expect(w.isWalking(1)).toBe(false);
   });
+
+  it('walks the way it is given to a jumped target, not straight through what is between', () => {
+    const w = createWalkers((from, to) => [from, [from[0], 5], [to[0], 5], to]);
+    w.step(1, [0, 0], 0.016, 1);
+    const seen: [number, number][] = [];
+    for (let i = 0; i < 200 && (i === 0 || w.isWalking(1)); i++) seen.push(w.step(1, [10, 0], 0.1, 1));
+    expect(seen.at(-1)).toEqual([10, 0]);
+    // Up and over: never near the straight line between the two, away from its ends.
+    for (const [x, y] of seen) if (x > 1 && x < 9) expect(y).toBeGreaterThan(4);
+  });
 });

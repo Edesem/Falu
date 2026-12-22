@@ -1,6 +1,8 @@
+import { findPath, pathLength, pointAlong } from './pathfinding';
 import balance from './balance.json';
 import { applyCommand } from './commands';
 import { endOrdersInside, dailyGathering, homeDoor, dropOffPoint, homePoint, yardOf, yardPoint, idleVillagers, orderVillager, tripSeconds, villageCentre, walkable, walkPerDay, walkerSpot, currentSpot, stepWork, WORK_DAY } from './orders';
+import { bedOf } from './orders';
 import { attendsFono } from './fonoAttendance';
 import { deserialize, serialize } from './save';
 import { createFullVillage, type GameState, type Villager } from './state';
@@ -22,6 +24,9 @@ function setup() {
   const who = s.villagers.find((v) => v.age >= 20)!;
   return { s, who };
 }
+
+/** Where someone with a house starts the day: on the step outside its side door. */
+const doorstep = (s: GameState, v: Villager) => bedOf(s, v)!.step!;
 
 describe('the village centre', () => {
   it('is the mean of the house positions', () => {
@@ -283,7 +288,7 @@ describe('ordering a villager to build', () => {
       applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'building', id: b.id } });
       for (let i = 0; i < 10 && !b.done; i++) days(s, 1);
       expect(b.done).toBe(true);
-      return { s, who, b, spot: buildSpot(b, who.id) };
+      return { s, who, b, spot: buildSpot(s, b, who.id) };
     };
     const near = (p: [number, number], q: [number, number]) => expect(Math.hypot(p[0] - q[0], p[1] - q[1])).toBeLessThan(1e-6);
 
@@ -523,7 +528,7 @@ describe('ordering a villager to walk to a point', () => {
     const [tx, ty] = openSpot(s, hx, hy, 4);
     expect(goTo(s, who, tx, ty)).toBeNull();
     expect(who.job).toBe('idle');
-    const [yx, yy] = yardOf(s, who);
+    const [yx, yy] = doorstep(s, who);
     expect(who.task).toMatchObject({ type: 'go', x: tx, y: ty, fromX: yx, fromY: yy, walked: 0, previousJob: 'farmer' });
   });
 
@@ -617,15 +622,16 @@ describe('walk order fixes', () => {
 
   it('re-ordered mid-day, sets out from where they are shown, not where they were at dawn', () => {
     const { s, who } = setup();
-    const [hx, hy] = yardOf(s, who);
+    const [hx, hy] = doorstep(s, who);
     const d = 10;
     const [ax, ay] = openSpot(s, hx, hy, d);
     goTo(s, who, ax, ay);
     expect(goTo(s, who, ...openSpot(s, hx, hy, 5), 0.002)).toBeNull();
     const t = who.task as Extract<Villager['task'], { type: 'go' }>;
-    const f = (0.002 * balance.orders.walkUnitsPerDay) / Math.hypot(ax - hx, ay - hy);
-    expect(t.fromX).toBeCloseTo(hx + (ax - hx) * f, 6);
-    expect(t.fromY).toBeCloseTo(hy + (ay - hy) * f, 6);
+    const way = findPath(s, [hx, hy], [ax, ay])!; // the way may bend round a neighbour's house
+    const [x, y] = pointAlong(way, (0.002 * balance.orders.walkUnitsPerDay) / pathLength(way));
+    expect(t.fromX).toBeCloseTo(x, 6);
+    expect(t.fromY).toBeCloseTo(y, 6);
   });
 
   it('walks at half speed in winter', () => {
@@ -767,26 +773,27 @@ describe('someone sent to a spot, day by day', () => {
   });
 });
 
-describe('orders start from the yard, not the middle of the house', () => {
-  it('a walk ordered at dawn sets out from the yard', () => {
+describe('orders start from the doorstep, not the middle of the house', () => {
+  it('a walk ordered at dawn sets out from the doorstep', () => {
     const { s, who } = setup();
     const home = homePoint(s, who);
-    const yard = yardOf(s, who);
+    const yard = doorstep(s, who);
     expect(yard).not.toEqual(home);
     const spot = openSpot(s, home[0], home[1], 6);
     applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'point', x: spot[0], y: spot[1] } });
     expect(who.task).toMatchObject({ type: 'go', fromX: yard[0], fromY: yard[1] });
   });
 
-  it('work ordered while on a walk from home leads from the yard', () => {
+  it('work ordered while on a walk from home leads from the doorstep', () => {
     const { s, who } = setup();
     const home = homePoint(s, who);
-    const yard = yardOf(s, who);
+    const yard = doorstep(s, who);
     const spot = openSpot(s, home[0], home[1], 6);
     applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'point', x: spot[0], y: spot[1] } });
     const tree = addNode(s, who, 'tree', 3, 30);
     applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'node', id: tree.id } });
-    expect(currentSpot(s, who, 0)).toEqual(yard);
+    const t = who.task as Extract<Villager['task'], { type: 'gather' }>;
+    expect(t.from).toEqual({ x: yard[0], y: yard[1] });
   });
 });
 
@@ -836,7 +843,7 @@ describe('orders start from the drawn spot', () => {
 describe('walking pace', () => {
   it('gets a 10 unit move order done within a few real seconds at normal speed', () => {
     const { s, who } = setup();
-    const home = yardOf(s, who);
+    const home = doorstep(s, who);
     const spot = openSpot(s, home[0], home[1], 6);
     applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'point', x: spot[0], y: spot[1] } });
     const fiveSeconds = 5 / balance.secondsPerDay;

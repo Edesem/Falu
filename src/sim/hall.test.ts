@@ -7,6 +7,7 @@ import { hints } from './hints';
 import { BUILDABLE_KINDS, BUILDING_SPECS, type Building } from './map';
 import { advanceDay } from './tick';
 import { dropOffPoint, homeDoor, orderVillager, startDay, stepWork, walkable, WORK_DAY } from './orders';
+import { bedOf } from './orders';
 import { blockedAt } from './pathfinding';
 import { pathSamples } from './paths';
 import { checkTier, hallStage, TIERS } from './progression';
@@ -209,7 +210,7 @@ describe('where loads are brought', () => {
     s.day++;
     startDay(s);
     if (v.task?.type !== 'gather') throw new Error('the order stands');
-    const [x, y] = homeDoor(s, v);
+    const [x, y] = bedOf(s, v)!.step!;
     expect(v.task.from).toEqual({ x, y });
   });
 });

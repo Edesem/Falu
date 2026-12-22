@@ -10,8 +10,8 @@ import { reveal } from './fog';
 import { JOB_SPECS, noteNothingLeft, takenToday, workerOutputMultiplier } from './jobs';
 import { nodesInReach } from './nodeWork';
 import { takeFromNode, gatherable, type GameNode } from './nodes';
-import { deposit, doorPoint, dropOffPoint, endRound, roundSpot, standingSpot, walkUnitsPerSecond, walkUnitsPerDay, WORK_DAY } from './orders';
-import { pathLength, routeBetween } from './pathfinding';
+import { deposit, doorPoint, dropOffPoint, endRound, roundSpot, standingSpot, walkUnitsPerSecond, walkUnitsPerDay, wayTo, WORK_DAY } from './orders';
+import { pathLength } from './pathfinding';
 import { workplaceOf, type Point } from './positions';
 import type { Building } from './map';
 import type { GameState, Round, RoundJob, Villager } from './state';
@@ -21,7 +21,7 @@ const BUILDING: Record<RoundJob, Building['kind']> = { woodcutter: 'woodcutterHu
 
 const isRoundJob = (job: Villager['job']): job is RoundJob => job === 'woodcutter' || job === 'farmer';
 
-const walk = (s: GameState, a: Point, b: Point): number => pathLength(routeBetween(s, a, b));
+const walk = (s: GameState, a: Point, b: Point): number => pathLength(wayTo(s, a, b));
 
 /** The workplace of this villager's job, shared out in the same order as `workplaceOf`. */
 function workplaceBuilding(s: GameState, v: Villager, job: RoundJob): Building | undefined {

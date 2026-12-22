@@ -5,6 +5,7 @@ import { villagerPosition } from './positions';
 import { stepRounds } from './rounds';
 import balance from './balance.json';
 import { applyCommand, type Command } from './commands';
+import { bedtimeOf } from './bedtime';
 import { WORK_DAY, finishSite, nightStartOf, stepWork } from './orders';
 import { deserialize, serialize } from './save';
 import { eventById, triggerEvent } from './events';
@@ -23,25 +24,26 @@ const SAVE_KEY = 'falu-save';
 
 /** The game has one pace: it plays at normal speed or it is paused. */
 export type Speed = 'paused' | 'normal';
-const MS_PER_DAY = balance.secondsPerDay * 1000;
 const NIGHT_MS = balance.nightSeconds * 1000;
-const DAYTIME_MS = MS_PER_DAY - NIGHT_MS;
+const DAYTIME_MS = balance.secondsPerDay * 1000 - NIGHT_MS;
 /** The refusal for orders given once the villagers have started home for the night. */
 export const DUSK_REFUSAL = 'It is getting dark: everyone is heading home for the night';
 
 /**
- * The day fraction (0..1) at `ms` into a day. Daylight runs steadily up to `nightStartsAt`, then the night
- * (the rest of the day) is fast-forwarded, taking only `nightSeconds` of real time.
+ * The day fraction (0..1) at `ms` into a day. Daylight runs steadily until `bedtime`, when the last villager has gone in;
+ * the rest of the day is fast-forwarded, taking only `nightSeconds` of real time. `start` sets the pace of daylight.
  */
-export function dayFractionAt(ms: number, start = balance.nightStartsAt): number {
-  if (ms < DAYTIME_MS) return (ms / DAYTIME_MS) * start;
-  return start + ((ms - DAYTIME_MS) / NIGHT_MS) * (1 - start);
+export function dayFractionAt(ms: number, start = balance.nightStartsAt, bedtime = start): number {
+  const atBed = (bedtime / start) * DAYTIME_MS;
+  if (ms < atBed) return (ms / DAYTIME_MS) * start;
+  return bedtime + ((ms - atBed) / NIGHT_MS) * (1 - bedtime);
 }
 
 /** The real milliseconds into a day at which the clock shows `fraction`: the inverse of `dayFractionAt`. */
-export function msAtDayFraction(fraction: number, start = balance.nightStartsAt): number {
-  if (fraction < start) return (fraction / start) * DAYTIME_MS;
-  return DAYTIME_MS + ((fraction - start) / (1 - start)) * NIGHT_MS;
+export function msAtDayFraction(fraction: number, start = balance.nightStartsAt, bedtime = start): number {
+  // In only as the day ends (bedtime 1): there is no night left to fast-forward, and nothing to divide by.
+  if (fraction < bedtime || bedtime >= 1) return (fraction / start) * DAYTIME_MS;
+  return (bedtime / start) * DAYTIME_MS + ((fraction - bedtime) / (1 - bedtime)) * NIGHT_MS;
 }
 
 const nightStartFor = nightStartOf;
@@ -66,6 +68,8 @@ export class GameStore {
   private workMs = 0;
   /** Where the night's fast-forward begins today: later while the winter fonó evening is on. Fixed at dawn so the clock never jumps. */
   private nightStart: number;
+  /** When the last villager goes in tonight; unknown until the working day is over. */
+  private bedtime?: number;
   /** How far through today the villagers' sight has been followed (0..1). */
   private sightTo = 0;
   private listeners = new Set<() => void>();
@@ -77,7 +81,7 @@ export class GameStore {
 
   /** How far through the current day the clock is (0..1), for animation. */
   get dayFraction(): number {
-    return dayFractionAt(this.carryMs, this.nightStart);
+    return dayFractionAt(this.carryMs, this.nightStart, this.bedtime);
   }
 
   subscribe(fn: () => void): () => void {
@@ -96,6 +100,7 @@ export class GameStore {
     this.speed = 'paused';
     this.carryMs = 0;
     this.nightStart = nightStartFor(this.state);
+    this.bedtime = undefined;
     this.sightTo = 0;
     this.changed();
   }
@@ -114,6 +119,7 @@ export class GameStore {
     this.speed = 'paused';
     this.carryMs = 0;
     this.nightStart = nightStartFor(this.state);
+    this.bedtime = undefined;
     this.sightTo = 0;
     this.changed();
     return true;
@@ -141,7 +147,7 @@ export class GameStore {
     // Once the villagers start home at dark the player cannot move them until morning.
     if ((cmd.type === 'orderVillager' || cmd.type === 'cancelOrder' || cmd.type === 'setJob' || cmd.type === 'resolveDecision') && this.dayFraction >= WORK_DAY.leaveWork) return DUSK_REFUSAL;
     // Orders start from where the villagers are now, so play the work up to this moment first.
-    stepWork(this.state, this.dayFraction, this.nightStart);
+    this.playWork(this.dayFraction);
     const result = applyCommand(this.state, cmd);
     this.changed();
     return result;
@@ -162,8 +168,11 @@ export class GameStore {
 
   /** Dev tool: puts the clock at a point of the current day (0..1), without advancing the day. */
   setDayFraction(fraction: number): void {
-    this.carryMs = msAtDayFraction(Math.min(0.999, Math.max(0, fraction)), this.nightStart);
-    stepWork(this.state, this.dayFraction, this.nightStart);
+    const to = Math.min(0.999, Math.max(0, fraction));
+    this.bedtime = undefined;
+    if (to >= WORK_DAY.leaveWork) this.findBedtime();
+    this.carryMs = msAtDayFraction(to, this.nightStart, this.bedtime);
+    this.playWork(this.dayFraction);
     this.sightTo = this.dayFraction; // the jump is not a walk: nobody sees the ground along it
     this.changed();
   }
@@ -177,6 +186,7 @@ export class GameStore {
       this.state.events.pending = undefined;
     }
     this.nightStart = nightStartFor(this.state);
+    this.bedtime = undefined;
     this.carryMs = 0;
     if (this.speed !== 'paused' && (this.state.market?.day === this.state.day || this.festivalToday())) {
       this.speed = 'paused';
@@ -239,6 +249,20 @@ export class GameStore {
     this.changed();
   }
 
+  /** Plays the gatherers', builders', woodcutters' and farmers' day forward to `to`. */
+  private playWork(to: number): boolean {
+    const from = this.state.dayClock;
+    const worked = stepWork(this.state, to, this.nightStart);
+    return stepRounds(this.state, from, to, this.nightStart) || worked;
+  }
+
+  /** Once the working day is over, plays it to its end and sees when the last villager will be in. */
+  private findBedtime(): boolean {
+    const worked = this.playWork(WORK_DAY.leaveWork);
+    this.bedtime ??= bedtimeOf(this.state);
+    return worked;
+  }
+
   /** Feed real elapsed milliseconds; advances whole days as they accumulate. */
   elapse(ms: number): void {
     if (this.state.events.pending) {
@@ -247,8 +271,12 @@ export class GameStore {
     }
     this.carryMs += this.speed === 'paused' ? 0 : ms;
     let advanced = false;
-    while (this.carryMs >= MS_PER_DAY && this.speed !== 'paused') {
-      this.carryMs -= MS_PER_DAY;
+    while (this.speed !== 'paused' && this.carryMs >= msAtDayFraction(WORK_DAY.leaveWork, this.nightStart)) {
+      if (this.bedtime === undefined && this.findBedtime()) advanced = true;
+      const dayMs = msAtDayFraction(1, this.nightStart, this.bedtime);
+      if (this.carryMs < dayMs) break;
+      this.carryMs -= dayMs;
+      this.bedtime = undefined;
       advanceDay(this.state, this.sightTo);
       this.sightTo = 0;
       this.nightStart = nightStartFor(this.state);
@@ -261,9 +289,7 @@ export class GameStore {
     // Gatherers walk, work and carry as the day runs; the stores grow as each load reaches the house.
     let worked = false;
     if (this.speed !== 'paused') {
-      const clock = this.state.dayClock;
-      worked = stepWork(this.state, this.dayFraction, this.nightStart);
-      worked = stepRounds(this.state, clock, this.dayFraction, this.nightStart) || worked;
+      worked = this.playWork(this.dayFraction);
       // Villagers see the ground as they walk it today, not only when the day ends: looked at every `sightStep` of the
       // day, not every frame, each time from where the last look stopped.
       const frac = this.dayFraction;
