@@ -175,16 +175,22 @@ export function TopBar({ onNewGame }: { onNewGame?: () => void } = {}) {
       <strong className="date">{formatDate(state.day)}</strong>
       <Clock />
       <span className="speeds">
-        {SPEEDS.map((s) => (
-          <button
-            key={s.speed}
-            aria-label={s.label}
-            aria-pressed={game.speed === s.speed}
-            onClick={() => game.setSpeed(s.speed)}
-          >
-            <Icon name={s.icon} size={16} />
-          </button>
-        ))}
+        {SPEEDS.map((s) => {
+          // An open event card keeps the clock stopped (see `setSpeed`), so play says so instead of doing nothing.
+          const shut = s.speed !== 'paused' && state.events.pending !== undefined;
+          return (
+            <button
+              key={s.speed}
+              aria-label={s.label}
+              aria-pressed={game.speed === s.speed}
+              disabled={shut}
+              title={shut ? 'Answer the card first' : undefined}
+              onClick={() => game.setSpeed(s.speed)}
+            >
+              <Icon name={s.icon} size={16} />
+            </button>
+          );
+        })}
       </span>
       <span className="resources">
         {RESOURCES.filter((r) => {

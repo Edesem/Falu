@@ -1,6 +1,7 @@
 import balance from './balance.json';
 import { calendarOf } from './calendar';
 import { addBuilding } from './building';
+import { eventById } from './events';
 import { exploredFraction } from './fog';
 import { villagerPosition } from './positions';
 import { RESOURCES, createFullVillage } from './state';
@@ -16,6 +17,51 @@ describe('dev tools on the store', () => {
     for (let i = 0; i < 80 && g.state.market?.day !== g.state.day; i++) g.skipDays(1);
     expect(g.state.market?.day).toBe(g.state.day);
     expect(g.speed).toBe('paused');
+  });
+
+  it('skipDays writes in the chronicle that a card was left unanswered', () => {
+    const g = new GameStore(createFullVillage());
+    g.state.events.pending = { id: 'pedlar-seed', day: g.state.day };
+    g.skipDays(1);
+    expect(g.state.events.pending).toBeUndefined();
+    const lines = g.state.log.filter((l) => l.chronicle && l.text.includes('left unanswered'));
+    expect(lines.map((l) => l.text)).toEqual([`${eventById('pedlar-seed')!.title}: left unanswered.`]);
+  });
+
+  /** A paused or running game skipped onto a market day. */
+  function atMarket(speed: 'paused' | 'normal') {
+    const g = new GameStore(createFullVillage());
+    g.setSpeed(speed);
+    for (let i = 0; i < 80 && g.state.market?.day !== g.state.day; i++) g.skipDays(1);
+    expect(g.state.market?.day).toBe(g.state.day);
+    return g;
+  }
+
+  it('closing a market reached by skipping does not start a game that was paused', () => {
+    const g = atMarket('paused');
+    g.resume();
+    expect(g.speed).toBe('paused');
+  });
+
+  it('closing a market reached by skipping carries on a game that was running', () => {
+    const g = atMarket('normal');
+    g.resume();
+    expect(g.speed).toBe('normal');
+  });
+
+  it('once the player presses play, a skipped pause is forgotten', () => {
+    const g = atMarket('paused');
+    g.setSpeed('normal');
+    g.setSpeed('paused');
+    g.resume();
+    expect(g.speed).toBe('normal');
+  });
+
+  it('a skip from an open window does not count as the player pausing', () => {
+    const g = atMarket('normal');
+    g.skipDays(1);
+    g.resume();
+    expect(g.speed).toBe('normal');
   });
 
   it('setDayFraction does not make the next frame reveal fog along the skipped stretch', () => {

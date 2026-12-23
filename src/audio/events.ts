@@ -30,8 +30,8 @@ export interface Snapshot {
   /** The festival held was the Christmas carolling, which has its own tune. */
   carol: boolean;
   decisions: number;
-  /** A seasonal event card is open. */
-  event: boolean;
+  /** Which event card is open, if one is: a card that follows another is a new one. */
+  event: string | undefined;
   renown: number;
   /** Index of the village tier reached. */
   tier: number;
@@ -39,6 +39,7 @@ export interface Snapshot {
 
 export function takeSnapshot(state: GameState): Snapshot {
   const result = state.festival.result;
+  const card = state.events.pending;
   return {
     siteIds: [...state.buildings.map((b) => `b${b.id}`), ...state.plots.map((p) => `p${p.id}`)],
     streets: state.map.paths.map((p) => `${p.id}:${p.points.length}`).join(','),
@@ -49,7 +50,7 @@ export function takeSnapshot(state: GameState): Snapshot {
     festival: result ? (result.held ? 'held' : 'cancelled') : 'none',
     carol: result?.held === true && result.id === 'carolling',
     decisions: state.decisions.length,
-    event: state.events.pending !== undefined,
+    event: card && `${card.id}:${card.day}:${card.placeId ?? ''}`,
     renown: state.renown,
     tier: state.progression.tier,
   };
@@ -81,7 +82,7 @@ export function soundEventsBetween(a: Snapshot, b: Snapshot): SoundEvent[] {
     out.push(b.festival === 'held' ? (b.carol ? 'carol' : 'festival') : 'festivalCancelled');
   }
   if (b.decisions > a.decisions) out.push('decision');
-  if (b.event && !a.event) out.push('event');
+  if (b.event !== undefined && b.event !== a.event) out.push('event');
   // Reaching a tier pays Renown too: the sting stands in for the small cue.
   if (b.tier > a.tier) out.push('tierUp');
   else if (b.renown > a.renown) out.push('renown');

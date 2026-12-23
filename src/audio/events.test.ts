@@ -111,10 +111,19 @@ describe('sound events from game changes', () => {
 });
 
 describe('event card cue', () => {
+  it('one card answered and another opened in the same change has a cue', () => {
+    const s = createInitialState();
+    s.events.pending = { id: 'pedlar-seed', day: 0 };
+    const a = takeSnapshot(s);
+    s.events.pending = { id: 'wedding-feast', day: 0 };
+    expect(soundEventsBetween(a, takeSnapshot(s))).toContain('event');
+    expect(soundEventsBetween(takeSnapshot(s), takeSnapshot(s))).not.toContain('event');
+  });
+
   it('a new pending event has a cue', () => {
     const a = takeSnapshot(createInitialState());
     const s = createInitialState();
-    s.events.pending = { id: 'pedlar', day: 0 };
+    s.events.pending = { id: 'pedlar-seed', day: 0 };
     expect(soundEventsBetween(a, takeSnapshot(s))).toContain('event');
   });
 });
