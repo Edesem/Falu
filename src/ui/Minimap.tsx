@@ -1,11 +1,14 @@
 import { useEffect, useRef } from 'react';
 import { exploredFraction } from '../sim/fog';
 import { MINIMAP_SCALE, renderMinimap } from './minimapRender';
+import { isKnown, placeDef, placeMark } from '../sim/places';
+import { useUi } from './uiState';
 import { useGame } from './useGame';
 
 /** The whole map in the bottom right corner: black where the fog still lies, a rough sketch of the land elsewhere. */
 export function Minimap() {
   const game = useGame();
+  const { focusOn, select } = useUi();
   const canvas = useRef<HTMLCanvasElement>(null);
   const s = game.state;
   // Redraw when the day turns or something changes on the map, not on every frame of villagers walking.
@@ -17,14 +20,41 @@ export function Minimap() {
     ctx.putImageData(new ImageData(new Uint8ClampedArray(img.data), img.width, img.height), 0, 0);
   }, [key, game]);
   const img = { w: Math.ceil(s.map.width * MINIMAP_SCALE), h: Math.ceil(s.map.height * MINIMAP_SCALE) };
+  const goTo = (x: number, y: number) => focusOn(Math.min(s.map.width, Math.max(0, x)), Math.min(s.map.height, Math.max(0, y)));
   return (
-    <canvas
-      ref={canvas}
-      className="minimap"
-      width={img.w}
-      height={img.h}
-      role="img"
-      aria-label="Map of the explored land"
-    />
+    <div className="minimap-frame">
+      <canvas
+        ref={canvas}
+        className="minimap"
+        width={img.w}
+        height={img.h}
+        role="img"
+        aria-label="Map of the explored land"
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          goTo(((e.clientX - r.left) / r.width) * s.map.width, ((e.clientY - r.top) / r.height) * s.map.height);
+        }}
+      />
+      {s.places.filter(isKnown).map((p) => {
+        const mark = placeMark(p);
+        const name = p.seenOn === undefined ? 'A rumour' : (placeDef(p.kind)?.name ?? '');
+        return (
+          <button
+            key={p.id}
+            className={`map-place${mark === '!' ? ' found' : mark ? '' : ' visited'}`}
+            data-testid={`map-place-${p.id}`}
+            style={{ left: `${(p.x / s.map.width) * 100}%`, top: `${(p.y / s.map.height) * 100}%` }}
+            title={name}
+            aria-label={`${name}: show`}
+            onClick={() => {
+              goTo(p.x, p.y);
+              select({ type: 'place', id: p.id });
+            }}
+          >
+            {mark}
+          </button>
+        );
+      })}
+    </div>
   );
 }

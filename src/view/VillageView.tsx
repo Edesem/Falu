@@ -60,6 +60,8 @@ import type { Feature } from './dirtyRect';
 import { buildFog } from './fogLayer';
 import { FOG_RANGE } from './looks';
 import { isExplored } from '../sim/fog';
+import { MARK_HEIGHT, markSprite, placeKey, placeModel } from './places';
+import { placeMark, type Mark } from '../sim/places';
 import { buildPond, buildRocks, buildTrees } from './nature';
 import { buildCrossings, buildStreams } from './streams';
 import { buildOutline } from './selectionOutline';
@@ -491,6 +493,12 @@ export function VillageView() {
     stones.name = 'stones';
     scene.add(stones);
     const stoneMeshes = new Map<number, { key: string; obj: THREE.Object3D }>();
+    const places = freeze(new THREE.Group());
+    places.name = 'places';
+    scene.add(places);
+    /** The hidden places that have been seen, and the marks over those still to be visited. */
+    const placeMeshes = new Map<number, { key: string; obj: THREE.Object3D }>();
+    const placeMarks = new Map<number, { key: string; mark: Mark; sprite: THREE.Sprite }>();
     const bushes = freeze(new THREE.Group());
     bushes.name = 'bushes';
     scene.add(bushes);
@@ -545,6 +553,50 @@ export function VillageView() {
       grassFor = { state: s, season: now, density, features };
     }
 
+    /** Hidden places appear once seen; a mark floats over each one the village knows of and has not been to. */
+    function refreshPlaces(s: GameState) {
+      const standing = new Set<number>();
+      const marked = new Set<number>();
+      for (const p of s.places) {
+        const key = placeKey(p);
+        if (p.seenOn !== undefined) {
+          standing.add(p.id);
+          const old = placeMeshes.get(p.id);
+          if (old?.key !== key) {
+            if (old) places.remove(old.obj);
+            const obj = placeModel(p);
+            seat(s.map, obj);
+            placeMeshes.set(p.id, { key, obj });
+            // Its shaders are made ready first, so finding a place never freezes the game.
+            void prepare(obj).then(() => {
+              if (placeMeshes.get(p.id)?.obj !== obj) return;
+              places.add(obj);
+              shadowKey++;
+            });
+          }
+        }
+        const mark = placeMark(p);
+        if (!mark) continue;
+        marked.add(p.id);
+        const old = placeMarks.get(p.id);
+        if (old?.key === key && old.mark === mark) continue;
+        if (old) scene.remove(old.sprite);
+        const sprite = markSprite(p, mark);
+        scene.add(sprite);
+        placeMarks.set(p.id, { key, mark, sprite });
+      }
+      for (const [id, { obj }] of placeMeshes)
+        if (!standing.has(id)) {
+          places.remove(obj);
+          placeMeshes.delete(id);
+        }
+      for (const [id, { sprite }] of placeMarks)
+        if (!marked.has(id)) {
+          scene.remove(sprite);
+          placeMarks.delete(id);
+        }
+    }
+
     function refresh() {
       const s = store.state;
       const now = photoSeason(uiRef.current.photo, calendarOf(s.day).season);
@@ -574,6 +626,7 @@ export function VillageView() {
         for (const { obj } of bushMeshes.values())
           seat(s.map, obj, obj.userData.planted ? footingHeight(s.map, obj.position.x, obj.position.z) - terrainHeight(s.map, obj.position.x, obj.position.z) - 0.02 : 0);
         for (const { obj } of sheepMeshes.values()) seat(s.map, obj);
+        for (const { obj } of placeMeshes.values()) seat(s.map, obj);
         scene.remove(fences);
         disposeInstances(fences);
         fences = plotFences(s);
@@ -673,6 +726,8 @@ export function VillageView() {
           bushes.remove(entry.obj);
           bushMeshes.delete(id);
         }
+
+      refreshPlaces(s);
 
       const sheepLeft = new Set<number>();
       sheepNodes.clear();
@@ -1091,13 +1146,14 @@ export function VillageView() {
       pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
       raycaster.setFromCamera(pointer, camera);
       return pick(
-        () => raycaster.intersectObjects([...people.children.filter((c) => c.visible), ...dynamic.children, ...stones.children.filter((c) => c.visible), ...bushes.children.filter((c) => c.visible), ...flock.children.filter((c) => c.visible)], true),
+        () => raycaster.intersectObjects([...people.children.filter((c) => c.visible), ...dynamic.children, ...places.children, ...[...placeMarks.values()].map((m) => m.sprite), ...stones.children.filter((c) => c.visible), ...bushes.children.filter((c) => c.visible), ...flock.children.filter((c) => c.visible)], true),
         () => raycaster.intersectObject(trees.group, true),
         (hit) => trees.treeNodeAt(hit),
       );
     }
     /** With a villager selected, trees, stones, bushes and unfinished sites are valid orders. */
     function orderTarget(picked: ReturnType<typeof pickAt>): OrderTarget | null {
+      if (picked?.placeId !== undefined) return placeMarks.has(picked.placeId) ? { type: 'place', id: picked.placeId, dayFraction: store.dayFraction } : null;
       if (picked?.nodeId !== undefined) return { type: 'node', id: picked.nodeId, dayFraction: store.dayFraction };
       const site = picked?.buildingId !== undefined && store.state.buildings.find((b) => b.id === picked.buildingId);
       return site && !site.done ? { type: 'building', id: site.id, dayFraction: store.dayFraction } : null;
@@ -1141,6 +1197,7 @@ export function VillageView() {
       if (picked?.villagerId !== undefined) return select({ type: 'villager', id: picked.villagerId });
       if (picked?.buildingId !== undefined) return select({ type: 'building', id: picked.buildingId });
       if (picked?.nodeId !== undefined) return select({ type: 'node', id: picked.nodeId });
+      if (picked?.placeId !== undefined) return select({ type: 'place', id: picked.placeId });
       select(null);
     }
     const onUp = (e: PointerEvent) => {
@@ -1320,7 +1377,10 @@ export function VillageView() {
         const b = s.buildings.find((o) => o.id === sel.id);
         ringSize = b ? Math.max(b.w, b.h) * 1.15 : 1;
       }
-      else if (sel?.type === 'node') target = (stoneMeshes.get(sel.id) ?? bushMeshes.get(sel.id) ?? sheepMeshes.get(sel.id))?.obj;
+      else if (sel?.type === 'place') {
+        target = placeMeshes.get(sel.id)?.obj;
+        ringSize = 1.4;
+      } else if (sel?.type === 'node') target = (stoneMeshes.get(sel.id) ?? bushMeshes.get(sel.id) ?? sheepMeshes.get(sel.id))?.obj;
       const members = sel?.type === 'villagers' ? sel.ids.map((id) => villagerMeshes.get(id)).filter((m): m is Person => !!m?.visible) : [];
       groupRings.forEach((r, i) => (r.visible = i < members.length));
       members.forEach((m, i) => {
@@ -1348,6 +1408,7 @@ export function VillageView() {
       // Gatherers' bars go on a festival evening; a site's bar stays, as the house is still going up.
       const bars = workBars(s, walkers.isWalking);
       workBarSprites.update(festivalHeldToday(s) && frac >= WORK_DAY.leaveWork ? bars.filter((b) => b.site) : bars, (x, y) => terrainHeight(s.map, x, y));
+      for (const [id, { sprite }] of placeMarks) sprite.position.y = terrainHeight(s.map, sprite.position.x, sprite.position.z) + MARK_HEIGHT + Math.sin(t * 2 + id) * 0.12;
       for (const b of badges) b.position.y = Math.sin(t * 2.5) * 0.05;
 
       wind.value = t;

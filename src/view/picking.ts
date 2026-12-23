@@ -4,15 +4,18 @@ export interface Picked {
   villagerId?: number;
   buildingId?: number;
   nodeId?: number;
+  /** A hidden place, or the mark over it. */
+  placeId?: number;
 }
 
 /** The nearest hit on an object tagged (on itself or a parent) as a villager, building or node. */
 function firstTagged(hits: THREE.Intersection[]): Picked | null {
   for (const h of hits) {
     let o: THREE.Object3D | null = h.object;
-    while (o && o.userData.villagerId === undefined && o.userData.buildingId === undefined && o.userData.nodeId === undefined)
+    while (o && o.userData.villagerId === undefined && o.userData.buildingId === undefined && o.userData.nodeId === undefined && o.userData.placeId === undefined)
       o = o.parent;
     if (!o) continue;
+    if (o.userData.placeId !== undefined) return { placeId: o.userData.placeId as number };
     const { villagerId, buildingId, nodeId } = o.userData as Picked;
     return { villagerId, buildingId, nodeId };
   }

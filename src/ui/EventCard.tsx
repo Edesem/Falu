@@ -1,13 +1,7 @@
-import { eventById, type EventOption } from '../sim/events';
-import { RESOURCES, type GameState } from '../sim/state';
+import { eventById, optionProblem } from '../sim/events';
+import { RESOURCES } from '../sim/state';
 import { fmt } from './labels';
 import { useGame } from './useGame';
-
-/** Why the village cannot pay for this option, or null. */
-function shortfall(state: GameState, opt: EventOption): string | null {
-  const r = RESOURCES.find((x) => (opt.cost?.[x] ?? 0) > state.resources[x]);
-  return r ? `Not enough ${r}` : null;
-}
 
 /** The seasonal event waiting for an answer: two options, each with its cost. Answering carries the game on. */
 export function EventCard() {
@@ -26,7 +20,7 @@ export function EventCard() {
           const cost = RESOURCES.filter((r) => (opt.cost?.[r] ?? 0) > 0)
             .map((r) => `${fmt(opt.cost![r]!)} ${r}`)
             .join(', ');
-          const problem = shortfall(state, opt);
+          const problem = optionProblem(state, opt);
           return (
             <p key={i}>
               <button
@@ -39,6 +33,7 @@ export function EventCard() {
               >
                 {opt.label}
                 {cost && ` (${cost})`}
+                {opt.needs && problem && <small> · {problem}</small>}
               </button>
             </p>
           );

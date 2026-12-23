@@ -6,7 +6,7 @@ import { endTask, homeDoor, villageCentre, walkProgress } from './orders';
 import { blockedAt, findPath } from './pathfinding';
 import { PLACES, passingFor, placeDef } from './placeCards';
 import { createRng } from './rng';
-import { addLog, type GameState, type Place, type Villager } from './state';
+import { addLog, ageGroupOf, type GameState, type Place, type Villager } from './state';
 
 export { PASSING_PLACES, PLACES, passingFor, placeDef } from './placeCards';
 
@@ -20,6 +20,14 @@ const P = balance.places;
 
 /** Whether the village knows of a place: someone has seen it, or has heard of it. */
 export const isKnown = (p: Place): boolean => p.seenOn !== undefined || p.rumouredOn !== undefined;
+
+export type Mark = '?' | '!';
+
+/** What floats over a place: "?" while it is only a rumour, "!" once seen, nothing when it has been visited or nobody knows of it. */
+export function placeMark(p: Place): Mark | null {
+  if (!isKnown(p) || p.visitedOn !== undefined) return null;
+  return p.seenOn === undefined ? '?' : '!';
+}
 
 /** The places the village knows of and has not been to yet. */
 export const openPlaces = (s: GameState): Place[] => s.places.filter((p) => isKnown(p) && p.visitedOn === undefined);
@@ -115,6 +123,15 @@ export function noticePlaces(s: GameState): boolean {
     addLog(s, text, true);
   }
   return found;
+}
+
+/** Who to offer for a trip: up to `offered` grown-ups, those with nothing to do first, and nobody away on an errand. */
+export function explorers(s: GameState): Villager[] {
+  const busy = (v: Villager) => (v.task ? 2 : v.job === 'idle' ? 0 : 1);
+  return s.villagers
+    .filter((v) => ageGroupOf(v) !== 'child' && !s.events.away.some((a) => a.villagerId === v.id))
+    .sort((a, b) => busy(a) - busy(b) || a.age - b.age)
+    .slice(0, P.offered);
 }
 
 /** Why nobody can be sent to this place, or null. */
