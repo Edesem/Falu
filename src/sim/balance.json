@@ -670,7 +670,8 @@
     "contentPoints": 3,
     "churchPoints": 10,
     "cleanStreet": 2,
-    "newcomerFrom": 30
+    "newcomerPerHouse": 6,
+    "newcomerFloor": 40
   },
   "pacing": {
     "maxMinutesBetweenRewards": 15,
