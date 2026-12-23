@@ -220,6 +220,14 @@ export function texture(name: string): THREE.Texture {
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, w, h);
       });
+    case 'firelight':
+      // Light thrown by a small fire: bright at its middle and gone long before the edge.
+      return canvasTexture(name, 128, 128, (ctx, w, h) => {
+        const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+        for (let i = 0; i <= 10; i++) g.addColorStop(i / 10, `rgba(255,255,255,${((1 - i / 10) ** 2.4).toFixed(3)})`);
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, w, h);
+      });
     default:
       throw new Error(`Unknown texture ${name}`);
   }

@@ -21,6 +21,7 @@ import { WORK_DAY } from '../sim/orders';
 import { routeBetween } from '../sim/pathfinding';
 import { carolling, festivalDancing, festivalEvening, villagerPosition } from '../sim/positions';
 import { atBed, bedOf } from '../sim/bedtime';
+import { buildCamp, Camps } from './camps';
 import { aside } from '../sim/solid';
 import { createWalkers } from './walker';
 import { buildGhost, disposeGhost, ghostKey, ghostPose } from './buildingGhost';
@@ -314,10 +315,10 @@ export function VillageView() {
       moon.visible = d.night > 0.01;
       setRimLight(light.dir, sun.color, light.byMoon ? 0 : rimStrength(season, d));
       lookNow = { params: lookParams(season, d), sunDir: light.dir, hazeColor: sky.fog };
-      lightNow = { dir: light.dir, byMoon: light.byMoon };
+      lightNow = { dir: light.dir, byMoon: light.byMoon, dark: Math.min(1, d.night + d.warmth * 0.4) };
     }
     /** The screen look for this moment, handed to the post passes once the camera has moved for the frame. */
-    let lightNow: { dir: [number, number, number]; byMoon: boolean } | null = null;
+    let lightNow: { dir: [number, number, number]; byMoon: boolean; dark: number } | null = null;
     let lookNow: { params: ReturnType<typeof lookParams>; sunDir: [number, number, number]; hazeColor: string } | null = null;
 
     const camera = new THREE.PerspectiveCamera(CAMERA_FOV, 1, 0.1, 400);
@@ -364,7 +365,7 @@ export function VillageView() {
     void longHouseLoad
       .catch(() => undefined)
       .then(async () => {
-        for (const tool of [hover, ghost, ribbon]) await prepare(tool);
+        for (const tool of [hover, ghost, ribbon, buildCamp()]) await prepare(tool);
         await warmUpBuildings(store.state, prepare, () => closed);
         if (!closed) warmUpPreviews();
       });
@@ -376,7 +377,8 @@ export function VillageView() {
     const weather = new Weather(width, height);
     // Birds wheel over the village, wherever it lies.
     const birds = new Birds(look0.x, look0.z);
-    scene.add(ground, surroundings.hills, surroundings.mountains, trees.group, buildRocks(store.state), pond.group, streamsView.group, crossings.group, smoke.group, weather.points, birds.group, fog.group);
+    const camps = new Camps();
+    scene.add(ground, surroundings.hills, surroundings.mountains, trees.group, buildRocks(store.state), pond.group, streamsView.group, crossings.group, smoke.group, weather.points, birds.group, camps.group, fog.group);
 
     // The containers sit at the origin and never move; what they hold keeps its own flags.
     const dynamic = freeze(new THREE.Group());
@@ -1311,21 +1313,25 @@ export function VillageView() {
       const speedFactor = store.speed === 'paused' ? 0 : 1;
       walkers.prune(villagerMeshes);
       const listener = listenerAt(camera, controls.target);
+      camps.update(s, frac, lightNow?.dark ?? 0, t);
       s.villagers.forEach((v) => {
         const g = villagerMeshes.get(v.id);
         if (!g) return;
         let [x, z] = villagerPosition(s, v, frac, true); // on a festival day the route ends at the green
-        const inside = atBed([x, z], frac, bedOf(s, v));
+        const camp = camps.place(v.id, [x, z], frac); // campers go into their tent for the night
+        const inside = camp.inside || atBed([x, z], frac, bedOf(s, v));
+        [x, z] = camp.at;
         // A new job or order moves the target at once; walk there instead of jumping.
         [x, z] = walkers.step(v.id, [x, z], frameDt, speedFactor);
         const dancing = festivalDancing(s, v, frac) && !walkers.isWalking(v.id);
-        // In through the door and out of sight, name and all. On the way there they make straight for it.
+        // In through the door (or the tent's opening) and out of sight, name and all. On the way there they make straight for it.
         g.visible = !inside || walkers.isWalking(v.id);
         const jitter = festivalEvening(s, v, frac) ? 0 : ((v.id * 97) % 7) / 20 - 0.15;
         [g.position.x, g.position.z] = aside(s.buildings, [x, z], [jitter, -jitter]);
         seat(s.map, g, dancing && festivalActivity(v) === 'dance' ? Math.abs(Math.sin(t * 5 + v.id * 0.4)) * 0.02 : 0);
         const activity = dancing ? festivalActivity(v) : activityOf(s, v, frac);
-        const focus = dancing || activity === 'rest' ? null : workFocus(s, v, frac, [g.position.x, g.position.z]);
+        // Campers turn to their fire.
+        const focus = dancing ? null : activity === 'rest' ? camps.fireOf(v.id) : workFocus(s, v, frac, [g.position.x, g.position.z]);
         animatePerson(g, g.position.x, g.position.z, t, activity, focus);
         const sound = workSoundOf(v, activity);
         // Heard as the tool comes down, if they are at it (not still walking there), in sight and near the camera.
@@ -1454,6 +1460,7 @@ export function VillageView() {
       const treading: Walker[] = [];
       for (const [id, g] of villagerMeshes) treading.push({ id, x: g.position.x, z: g.position.z });
       for (const [id, { obj }] of sheepMeshes) treading.push({ id: -1 - id, x: obj.position.x, z: obj.position.z });
+      treading.push(...camps.treads());
       meadow.bend.step(t - lastFrame, controls.target.x, controls.target.z, treading);
       // Held pan keys: speed grows with zoom so the view moves at the same pace on screen.
       const dt = Math.min(0.1, t - lastFrame);
