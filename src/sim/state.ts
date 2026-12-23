@@ -93,7 +93,7 @@ export interface FestivalState {
   offer?: { candidates: FamilyCandidate[]; picks: number };
   last?: { day: number; score: number };
   /** Every festival the village held, or failed to hold, in order. */
-  history?: { id: string; day: number; held: boolean; score: number }[];
+  history?: { id: string; day: number; held: boolean; score: number; choices?: string[]; singers?: number[] }[];
   /** The next festival of the calendar and the day it falls on. */
   next?: { id: string; day: number };
   /** How many festivals the village has held; counts towards the tiers of the Know-how tree. */

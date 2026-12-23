@@ -89,6 +89,7 @@
         0
       ],
       "walk": "houses",
+      "sound": "carol",
       "names": {
         "default": "Christmas carolling",
         "hungarian": "kántálás",
