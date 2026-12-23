@@ -3,8 +3,9 @@ import { DAYLIGHT_SECONDS_PER_DAY, walkUnitsPerDay } from './orders';
 import { distanceToPaths, laidSamples } from './paths';
 import { inWater } from './world';
 import { blockedAt, findPath, pathLength, pointAlong, type Pt } from './pathfinding';
+import { travelAlong, travelLength } from './roads';
 import { createRng } from './rng';
-import type { Path } from './map';
+import type { GameMap, Path } from './map';
 import type { GameState, Lead, Villager } from './state';
 
 /**
@@ -112,7 +113,7 @@ function lay(s: GameState, v: Villager, anchor: Pt, from: Pt, start: number, fre
     now = to;
   };
   const walk = (path: readonly Pt[]) => {
-    const length = pathLength(path);
+    const length = travelLength(s.map, path);
     if (length < 1e-6) return;
     const to = now + length / pace;
     legs.push({ from: now, to, path });
@@ -229,7 +230,7 @@ function lay(s: GameState, v: Villager, anchor: Pt, from: Pt, start: number, fre
 }
 
 /** Where the plan has them at the moment `t`. */
-function spotAt(legs: Leg[], t: number): Pt | null {
+function spotAt(map: GameMap, legs: Leg[], t: number): Pt | null {
   let lo = 0;
   let hi = legs.length - 1;
   while (lo < hi) {
@@ -238,18 +239,18 @@ function spotAt(legs: Leg[], t: number): Pt | null {
     else hi = mid;
   }
   const leg = legs[lo];
-  return leg ? pointAlong(leg.path, (t - leg.from) / (leg.to - leg.from || 1)) : null;
+  return leg ? travelAlong(map, leg.path, (t - leg.from) / (leg.to - leg.from || 1)) : null;
 }
 
 /** The plan up to the moment `t`, the leg under way cut short where they have got to. */
-function upTo(legs: Leg[], t: number): Leg[] {
+function upTo(map: GameMap, legs: Leg[], t: number): Leg[] {
   return legs.filter((l) => l.from < t).map((l) => {
     if (l.to <= t) return l;
     const share = (t - l.from) / (l.to - l.from);
-    const walked = share * pathLength(l.path);
+    const walked = share * travelLength(map, l.path);
     const path: Pt[] = [l.path[0]];
-    for (let i = 1, gone = 0; i < l.path.length && (gone += gap(l.path[i - 1], l.path[i])) < walked; i++) path.push(l.path[i]);
-    path.push(pointAlong(l.path, share));
+    for (let i = 1, gone = 0; i < l.path.length && (gone += travelLength(map, [l.path[i - 1], l.path[i]])) < walked; i++) path.push(l.path[i]);
+    path.push(travelAlong(map, l.path, share));
     return { from: l.from, to: t, path };
   });
 }
@@ -280,12 +281,12 @@ export function strollPosition(s: GameState, v: Villager, anchor: Pt, dayFractio
   let plan = byId.get(v.id);
   if (!plan || plan.key !== key) byId.set(v.id, (plan = { key, world, legs: lay(s, v, anchor, from, start, true, world), seen: start }));
   else if (plan.world !== world) {
-    const here = spotAt(plan.legs, plan.seen) ?? from;
-    plan.legs = [...upTo(plan.legs, plan.seen), ...lay(s, v, anchor, here, plan.seen, false, world)];
+    const here = spotAt(s.map, plan.legs, plan.seen) ?? from;
+    plan.legs = [...upTo(s.map, plan.legs, plan.seen), ...lay(s, v, anchor, here, plan.seen, false, world)];
     plan.world = world;
   }
   plan.seen = Math.max(plan.seen, t);
-  return spotAt(plan.legs, t) ?? from;
+  return spotAt(s.map, plan.legs, t) ?? from;
 }
 
 /**

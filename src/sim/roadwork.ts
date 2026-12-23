@@ -6,7 +6,8 @@ import balance from './balance.json';
 import { builderSite } from './houseUpgrades';
 import { currentSpot, deposit, doorPoint, leadActive, villageCentre, wakesAt, walkUnitsPerSecond, wayTo, yardOf } from './orders';
 import { pathSamples, pointAtLength } from './paths';
-import { findPath, pathLength, pointAlong } from './pathfinding';
+import { findPath } from './pathfinding';
+import { travelAlong, travelLength } from './roads';
 import { buildSpot } from './slots';
 import { polylineLength } from './spline';
 import type { Path } from './map';
@@ -20,7 +21,7 @@ const FOLLOW = 0.5;
 /** Where a builder who is out paving stands. */
 export function pavingSpot(s: GameState, v: Villager): [number, number] {
   const p = v.paving!;
-  return p.t >= 1 ? p.to : pointAlong(wayTo(s, p.from, p.to), p.t);
+  return p.t >= 1 ? p.to : travelAlong(s.map, wayTo(s, p.from, p.to), p.t);
 }
 
 /** Stops paving at day fraction `at`, leaving them to walk on from where they are. */
@@ -95,7 +96,7 @@ export function stepRoadwork(s: GameState, dt: number): void {
     const p = v.paving;
     let time = dt;
     if (p.t < 1) {
-      const seconds = pathLength(wayTo(s, p.from, p.to)) / walkUnitsPerSecond(s);
+      const seconds = travelLength(s.map, wayTo(s, p.from, p.to)) / walkUnitsPerSecond(s);
       const left = (1 - p.t) * seconds;
       p.t = left <= time ? 1 : p.t + time / seconds;
       time = Math.max(0, time - left);

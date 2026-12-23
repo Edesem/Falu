@@ -14,7 +14,8 @@ import { buildSpot } from './slots';
 import { inSolid, solidBox } from './solid';
 import type { Building } from './map';
 import { inRegion, inWater } from './world';
-import { blockedAt, findPath, pathLength, pointAlong, routeBetween, WALK_CLEARANCE } from './pathfinding';
+import { blockedAt, extendRoute, findPath, preferredWay, routeBetween, shortestLength, WALK_CLEARANCE } from './pathfinding';
+import { travelAlong, travelLength } from './roads';
 import { visitProblem } from './places';
 import { stepRoadwork, stopPaving } from './roadwork';
 import { addLog, ageGroupOf, familyOf, type GameState, type Lead, type Resources, type Round, type Task, type Villager } from './state';
@@ -104,8 +105,19 @@ export function wayTo(s: GameState, from: Spot, to: Spot): readonly [number, num
   // Nothing leads to a shut-in door: straight there.
   if ((from.step && shutIn(s, from.step)) || (to.step && shutIn(s, to.step))) return [from, to];
   const route = routeBetween(s, from.step ?? from, to.step ?? to);
-  return [...(from.step ? [from] : []), ...route, ...(to.step ? [to] : [])];
+  // The same array each time, so what is worked out about a walk (its stretches on paths) is worked out once.
+  let known = doorWays.get(route);
+  if (!known) doorWays.set(route, (known = new Map()));
+  const key = `${from[0]},${from[1]},${!!from.step}|${to[0]},${to[1]},${!!to.step}`;
+  let way = known.get(key);
+  if (!way) {
+    known.set(key, (way = [...(from.step ? [from] : []), ...route, ...(to.step ? [to] : [])]));
+    extendRoute(route, way);
+  }
+  return way;
 }
+
+const doorWays = new WeakMap<readonly [number, number][], Map<string, readonly [number, number][]>>();
 
 /** Just outside the street side (the front, local -y) of a building: where loads are brought. */
 export function doorPoint(b: Pick<Building, 'x' | 'y' | 'rot' | 'h'>): [number, number] {
@@ -137,8 +149,8 @@ export function dropOffPoint(s: GameState, v: Villager, from?: [number, number])
   let best = doors[0];
   let bestD = Infinity;
   for (const door of doors) {
-    if (Math.hypot(door[0] - from[0], door[1] - from[1]) >= bestD) continue; // the walk is never shorter than the straight line
-    const d = pathLength(routeBetween(s, door, from));
+    if (Math.hypot(door[0] - from[0], door[1] - from[1]) / balance.paths.speedBoost >= bestD) continue; // no walk beats the straight line on a path
+    const d = travelLength(s.map, routeBetween(s, door, from));
     if (d < bestD) [best, bestD] = [door, d];
   }
   return best;
@@ -241,7 +253,7 @@ export function gatherRate(s: GameState, v: Villager, kind: NodeKind): number {
 /** Real seconds a round trip to a node takes at normal speed: walking there and back, and gathering `load`. */
 export function tripSeconds(s: GameState, v: Villager, kind: NodeKind, x: number, y: number, load: number) {
   const [hx, hy] = dropOffPoint(s, v, [x, y]);
-  const walk = (2 * pathLength(routeBetween(s, [hx, hy], [x, y]))) / walkUnitsPerSecond(s);
+  const walk = (2 * travelLength(s.map, routeBetween(s, [hx, hy], [x, y]))) / walkUnitsPerSecond(s);
   const work = load / gatherRate(s, v, kind);
   return { walk, work, total: walk + work };
 }
@@ -327,21 +339,19 @@ const clamp01 = dayFractionOf;
 
 const xy = ([x, y]: [number, number]) => ({ x, y });
 
-const lerp2 = (a: [number, number], b: [number, number], f: number): [number, number] => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
-
 /** The fraction of a day it takes to walk between home and a spot, one way (slower in winter), by the way round whatever is in the way. */
 function tripDays(s: GameState, home: Spot, spot: Spot): number {
-  return pathLength(wayTo(s, home, spot)) / walkUnitsPerDay(s);
+  return travelLength(s.map, wayTo(s, home, spot)) / walkUnitsPerDay(s);
 }
 
 /** Where someone is on a walk order, `progress` (0..1) of the way along the route from where they set out. */
-function walkPoint(t: Walk, progress: number): [number, number] {
-  return t.path ? pointAlong(t.path, progress) : lerp2([t.fromX, t.fromY], [t.x, t.y], progress);
+function walkPoint(s: GameState, t: Walk, progress: number): [number, number] {
+  return travelAlong(s.map, t.path ?? [[t.fromX, t.fromY], [t.x, t.y]], progress);
 }
 
 /** The point a fraction of the way along the way between two points. */
 function along(s: GameState, from: Spot, to: Spot, f: number): [number, number] {
-  return pointAlong(wayTo(s, from, to), f);
+  return travelAlong(s.map, wayTo(s, from, to), f);
 }
 
 /**
@@ -351,7 +361,8 @@ function along(s: GameState, from: Spot, to: Spot, f: number): [number, number] 
 export function tooFarForHome(s: GameState, home: Spot, spot: [number, number]): boolean {
   // The walk is never shorter than the straight line, so most far spots need no route.
   if (Math.hypot(home[0] - spot[0], home[1] - spot[1]) > O.campDistance) return true;
-  return pathLength(wayTo(s, spot, home)) > O.campDistance;
+  // By the shortest way: a path that goes round does not turn a walk home into a night out.
+  return shortestLength(wayTo(s, spot, home)) > O.campDistance;
 }
 
 /** Where someone's morning starts: last night's camp, or their own doorstep (nothing for a village with nowhere to sleep). */
@@ -369,7 +380,7 @@ export function walkerSpot(s: GameState, t: Walk, home: Spot, dayFraction: numbe
   const spot: [number, number] = [t.x, t.y];
   const { leaveWork } = WORK_DAY;
   const byDay = (f: number): [number, number] => {
-    if (t.walked < 1) return walkProgress(s, t, f) >= 1 ? spot : walkPoint(t, walkProgress(s, t, f));
+    if (t.walked < 1) return walkProgress(s, t, f) >= 1 ? spot : walkPoint(s, t, walkProgress(s, t, f));
     const out = tripDays(s, home, spot); // they walk at the walking pace: a short trip is a short walk
     return f < out ? along(s, home, spot, f / out) : spot;
   };
@@ -391,7 +402,7 @@ export function leadActive(s: GameState, v: Villager, dayFraction: number): bool
   if (!l) return false;
   const [hx, hy] = yardOf(s, v);
   const elapsed = s.day - l.day + dayFraction - l.at;
-  return elapsed < pathLength(routeBetween(s, [l.x, l.y], [hx, hy])) / walkUnitsPerDay(s, l.day);
+  return elapsed < travelLength(s.map, routeBetween(s, [l.x, l.y], [hx, hy])) / walkUnitsPerDay(s, l.day);
 }
 
 /** Where someone on a walk order is at a fraction of the day, or where they would set out from. */
@@ -407,7 +418,7 @@ export function currentSpot(s: GameState, v: Villager, dayFraction = 0): [number
   if (!t && l) {
     // Walking back from a cancelled order: towards home (the sim does not know their workplace route).
     const elapsed = s.day - l.day + dayFraction - l.at;
-    const days = pathLength(routeBetween(s, [l.x, l.y], home)) / walkUnitsPerDay(s, l.day); // the pace when they set out, like the view
+    const days = travelLength(s.map, routeBetween(s, [l.x, l.y], home)) / walkUnitsPerDay(s, l.day); // the pace when they set out, like the view
     if (elapsed < 0 || days <= 0) return [l.x, l.y];
     if (elapsed < days) return along(s, [l.x, l.y], home, elapsed / days);
   }
@@ -416,7 +427,7 @@ export function currentSpot(s: GameState, v: Villager, dayFraction = 0): [number
 
 /** The fraction of the walk a villager covers in one day: slower in winter, like trips to gather. */
 export function walkPerDay(s: GameState, t: Walk): number {
-  const d = t.path ? pathLength(t.path) : Math.hypot(t.x - t.fromX, t.y - t.fromY);
+  const d = travelLength(s.map, t.path ?? [[t.fromX, t.fromY], [t.x, t.y]]);
   if (d <= 1e-9) return 1;
   return walkUnitsPerDay(s) / d;
 }
@@ -449,7 +460,7 @@ function sendTo(s: GameState, v: Villager, target: Extract<OrderTarget, { type: 
   const [fromX, fromY] = start ?? currentSpot(s, v, f);
   // Round whatever is in the way: nobody walks through a building, a plot, a tree or the water.
   const info = { gaveUp: false };
-  const path = findPath(s, [fromX, fromY], [x, y], info);
+  const path = preferredWay(s, [fromX, fromY], [x, y], info);
   if (!path) return info.gaveUp ? "That is too far through the trees to plan a way" : "They can't find a way there";
   const task: Walk = { type: 'go', x, y, fromX, fromY, walked: 0, previousJob };
   if (path.length > 2) task.path = path;
@@ -500,8 +511,8 @@ function replanWalk(s: GameState, v: Villager, t: Walk, b: Building): void {
   if (walkProgress(s, t, s.dayClock) >= 1) return; // already there (their daily trips are routed afresh each day)
   const line: [number, number][] = t.path ?? [[t.fromX, t.fromY], [t.x, t.y]];
   if (obbPolylineDistance(solidBox(b), line) > WALK_CLEARANCE) return;
-  const [fromX, fromY] = walkPoint(t, walkProgress(s, t, s.dayClock));
-  const path = findPath(s, [fromX, fromY], [t.x, t.y]);
+  const [fromX, fromY] = walkPoint(s, t, walkProgress(s, t, s.dayClock));
+  const path = preferredWay(s, [fromX, fromY], [t.x, t.y]);
   if (!path) {
     endTask(s, v);
     addLog(s, `${fullName(s, v)} finds no way round the new ${b.kind === 'house' ? 'house' : 'building'} and ${v.job === 'idle' ? 'stands idle' : 'goes back to work'}.`);
@@ -589,7 +600,7 @@ export function endRound(s: GameState, v: Villager, at = s.dayClock): void {
 
 /** Real seconds it takes to walk between two points at normal speed. */
 function walkSeconds(s: GameState, a: [number, number], b: [number, number]): number {
-  return pathLength(routeBetween(s, a, b)) / walkUnitsPerSecond(s);
+  return travelLength(s.map, routeBetween(s, a, b)) / walkUnitsPerSecond(s);
 }
 
 /** Puts what a villager carries into the stores, as far as there is room. Returns whether all of it went in. */
@@ -801,11 +812,11 @@ export function startDay(s: GameState): void {
 export function onBuildSite(s: GameState, v: Villager, t: Extract<Task, { type: 'build' }>, site: Building, at: number): boolean {
   const spot = buildSpot(s, site, v.id);
   const from = v.camp ? wakesAt(s, v)! : yardOf(s, v);
-  const routeDays = pathLength(routeBetween(s, from, spot)) / walkUnitsPerDay(s);
+  const routeDays = travelLength(s.map, routeBetween(s, from, spot)) / walkUnitsPerDay(s);
   if (at < routeDays) return false;
   const lead = t.lead;
   if (!lead) return true;
-  const days = pathLength(routeBetween(s, [lead.x, lead.y], spot)) / walkUnitsPerDay(s, lead.day);
+  const days = travelLength(s.map, routeBetween(s, [lead.x, lead.y], spot)) / walkUnitsPerDay(s, lead.day);
   return s.day - lead.day + at - lead.at >= days;
 }
 
@@ -906,7 +917,7 @@ export function runOrders(s: GameState): void {
 /** Dark turned them back and they slept at home: tomorrow they set out for the spot again from their door. */
 function restartWalk(s: GameState, v: Villager, t: Walk): void {
   const [fromX, fromY] = bedOf(s, v)?.step ?? yardOf(s, v);
-  const path = findPath(s, [fromX, fromY], [t.x, t.y]);
+  const path = preferredWay(s, [fromX, fromY], [t.x, t.y]);
   Object.assign(t, { fromX, fromY, path: path && path.length > 2 ? path : undefined, walked: 0 });
 }
 
