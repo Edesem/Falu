@@ -5,6 +5,7 @@ import { addOutcrops, generateNodes, isSapling } from './nodes';
 import { legacyForest, migrateLegacyMap, migrateUnlocksToNodes } from './legacy';
 import { emptyExplored, revealVillage } from './fog';
 import { placeHall } from './hall';
+import { oldLogKind } from './oldNews';
 import { homeDoor } from './orders';
 import { dropUnknown as dropUnknownGoals, fillGoals, newAmbitions, newGoals } from './goals';
 import { newEvents } from './events';
@@ -166,7 +167,7 @@ export function deserialize(json: string): GameState {
   if (data.version < 7 && !state.buildings.some((b) => b.kind === 'spinningHouse')) {
     const spinners = state.villagers.filter((v) => v.job === 'spinner');
     for (const v of spinners) v.job = 'idle';
-    if (spinners.length) addLog(state, 'Spinners now work in a spinning house (fonó). Build one beside the street to put them back to work.', true);
+    if (spinners.length) addLog(state, 'work', 'Spinners now work in a spinning house (fonó). Build one beside the street to put them back to work.', { chronicle: true });
   }
   // Saves from before the fog of war: the ground around the village is known, the rest of the map is not.
   if (!state.explored) {
@@ -213,6 +214,8 @@ export function deserialize(json: string): GameState {
   if (oldLand) placeHiddenPlaces(state);
   state.places = state.places.filter((p) => placeDef(p.kind));
   dropUnknownGoals(state);
+  // Lines of news arrived without a kind, and without a save-version bump.
+  for (const e of state.log) e.kind ??= oldLogKind(e);
   importStrolls(state, data.strolls ?? []);
   return state;
 }

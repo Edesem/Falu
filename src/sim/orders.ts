@@ -506,7 +506,7 @@ export function endOrdersInside(s: GameState, b: Building, what = `the new ${b.k
     if (t?.type !== 'go') continue;
     if (pointInObb([t.x, t.y], solidBox(b))) {
       endTask(s, v);
-      addLog(s, `${fullName(s, v)} makes way for ${what} and ${v.job === 'idle' ? 'stands idle' : 'goes back to work'}.`);
+      addLog(s, 'work', `${fullName(s, v)} made way for ${what}. ${nowDoing(v)}`, { who: fullName(s, v) });
     } else replanWalk(s, v, t, b, what);
   }
 }
@@ -531,7 +531,7 @@ function replanWalk(s: GameState, v: Villager, t: Walk, b: Building, what: strin
   const path = preferredWay(s, [fromX, fromY], [t.x, t.y]);
   if (!path) {
     endTask(s, v);
-    addLog(s, `${fullName(s, v)} finds no way round ${what} and ${v.job === 'idle' ? 'stands idle' : 'goes back to work'}.`);
+    addLog(s, 'work', `${fullName(s, v)} found no way round ${what}. ${nowDoing(v)}`, { who: fullName(s, v) });
     return;
   }
   const f = s.dayClock;
@@ -539,9 +539,12 @@ function replanWalk(s: GameState, v: Villager, t: Walk, b: Building, what: strin
   t.walked = -f * walkPerDay(s, t);
 }
 
+/** How a work note ends. These notes are in the past tense, so the same words do for one person and for several. */
+const nowDoing = (v: Villager) => (v.job === 'idle' ? 'Now idle.' : 'Now back to work.');
+
 function finish(s: GameState, v: Villager, why: string): void {
   endTask(s, v, s.dayClock);
-  addLog(s, `${fullName(s, v)} ${why} and ${v.job === 'idle' ? 'stands idle' : 'goes back to work'}.`);
+  addLog(s, 'work', `${fullName(s, v)} ${why}. ${nowDoing(v)}`, { who: fullName(s, v) });
 }
 
 /** Whether the stores have room for what a node yields. */
@@ -652,7 +655,7 @@ function retarget(s: GameState, v: Villager, t: Gather): boolean {
     return true;
   }
   const what = t.kind === 'tree' ? 'trees to cut' : t.kind === 'bush' ? 'bushes to pick' : t.kind === 'stone' ? 'stones to break' : t.kind === 'sheep' ? 'sheep to slaughter' : 'rock to break';
-  const why = t.kind === 'bush' && !bearsBerries(s.day) ? 'finds the berry season is over' : `has no more ${what} nearby`;
+  const why = t.kind === 'bush' && !bearsBerries(s.day) ? 'found the berry season over' : `found no more ${what} nearby`;
   if (v.carrying) {
     t.ending = why;
     turnBack(s, v, t);
@@ -679,7 +682,7 @@ function stepGather(s: GameState, v: Villager, t: Gather, time: number): void {
       }
     }
     if (t.leg === 'out') {
-      if (!v.carrying && !hasRoomFor(s, t.kind)) return finish(s, v, 'finds the stores full');
+      if (!v.carrying && !hasRoomFor(s, t.kind)) return finish(s, v, 'found the stores full');
       const dur = walkSeconds(s, from ?? door, at);
       const left = (1 - t.legT) * dur;
       if (left <= time + 1e-9) {
@@ -720,7 +723,7 @@ function stepGather(s: GameState, v: Villager, t: Gather, time: number): void {
       time -= Math.max(0, left);
       t.legT = 1;
       t.from = undefined;
-      if (!deposit(s, v)) return finish(s, v, 'finds the stores full');
+      if (!deposit(s, v)) return finish(s, v, 'found the stores full');
       if (t.ending) return finish(s, v, t.ending);
       t.leg = 'out';
       t.legT = 0;
@@ -839,9 +842,9 @@ export function onBuildSite(s: GameState, v: Villager, t: Extract<Task, { type: 
 /** `dt` seconds of building work on the site this villager was sent to: `buildPointsPerSecond` at ordinary skill. Nothing is built while they are still walking there. */
 function build(s: GameState, v: Villager, t: Extract<Task, { type: 'build' }>, dt: number): void {
   const b = findSite(s, t.buildingId);
-  if (!b) return finish(s, v, 'has nothing left to build');
+  if (!b) return finish(s, v, 'had nothing left to build');
   if (siteDone(b)) {
-    finish(s, v, 'has nothing left to build');
+    finish(s, v, 'had nothing left to build');
     return settleAtBuilding(s, v, b);
   }
   if (!onBuildSite(s, v, t, b, s.dayClock)) return;
@@ -855,7 +858,7 @@ function build(s: GameState, v: Villager, t: Extract<Task, { type: 'build' }>, d
   }
 }
 
-const finishedText = (site: Building | Plot) => `has finished the ${isBuilding(site) ? 'building' : 'plot'}`;
+const finishedText = (site: Building | Plot) => `finished the ${isBuilding(site) ? 'building' : 'plot'}`;
 
 /** Turns a construction site into a finished building and counts it. */
 export function markBuilt(s: GameState, b: Building | Plot): void {

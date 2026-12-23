@@ -40,10 +40,10 @@ function comeOfAge(state: GameState): void {
       const options = (C.wishJobs as WorkJob[]).filter((j) => !f.trade.includes(j));
       const wish = options[Math.floor(nextRandom(state) * options.length)];
       state.decisions.push({ id: state.nextId++, type: 'comingOfAge', villagerId: v.id, wish });
-      addLog(state, `${fullName(state, v)} has come of age and wants to become a ${wish.replace(/([A-Z])/g, ' $1').toLowerCase()}.`);
+      addLog(state, 'people', `${fullName(state, v)} has come of age and wants to become a ${wish.replace(/([A-Z])/g, ' $1').toLowerCase()}.`);
     } else {
       joinFamilyTrade(state, v);
-      addLog(state, `${fullName(state, v)} has come of age and takes up the ${f.surname} family trade.`);
+      addLog(state, 'people', `${fullName(state, v)} has come of age and takes up the ${f.surname} family trade.`);
     }
   }
 }

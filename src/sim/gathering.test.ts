@@ -218,7 +218,7 @@ describe('loads in odd situations', () => {
     work(s, 120);
     expect(who.task).toBeUndefined();
     expect(who.carrying).toBeUndefined();
-    expect(s.log.map((l) => l.text).join('\n')).toMatch(/berry season is over/);
+    expect(s.log.map((l) => l.text).join('\n')).toMatch(/berry season over/);
   });
 });
 

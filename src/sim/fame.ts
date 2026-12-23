@@ -69,7 +69,7 @@ export function addFame(state: GameState, id: string, points: number): void {
   const level = levelOf(r.points);
   if (level > before) {
     r.peak = Math.max(r.peak, level);
-    addLog(state, `The village's ${goodName(id).toLowerCase()} is now ${fameName(level)} (fame ${level}).`, true);
+    addLog(state, 'fame', `The village's ${goodName(id).toLowerCase()} is now ${fameName(level)} (fame ${level}).`, { chronicle: true });
   }
 }
 

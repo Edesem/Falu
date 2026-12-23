@@ -298,8 +298,8 @@ export function playOpening(seed: number, years: number): Opening {
     }
     for (const l of s.log.slice(seen.logged)) {
       if (l.chronicle && /was born|married|took in young/.test(l.text)) log('life', l.text);
-      // A finished goal pays Renown with its text in the chronicle line (see `goals.ts`).
-      if (l.chronicle && /Renown: goal reached/.test(l.text)) log('goal', l.text.replace(/^.*Renown: goal reached: /, 'Goal reached: '));
+      // A finished goal pays Renown with its text in its chronicle line (see `goals.ts`).
+      if (l.chronicle && /^Goal reached: /.test(l.text)) log('goal', l.text.replace(/ \(\+\d+ Renown\)\.$/, ''));
     }
     seen.logged = s.log.length;
     const season = calendarOf(s.day).season;

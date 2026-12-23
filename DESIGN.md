@@ -282,6 +282,16 @@ Dividers inside a panel are 3px dashed lines in Ink at 35%.
 *One Panel in the middle of the screen (`src/ui/AudioDialog.tsx`), over the title screen or the village.*
 - Stitched band, the name "Audio" (32px), the master switch row, one labelled slider per kind of sound between dashed dividers, and a red Done button. Changes are heard and saved at once, so there is no Cancel. Esc, Done or a click outside closes it.
 
+### News Menu
+*The village's log as a ledger (`src/ui/VillageLog.tsx`, `src/ui/villageLog.css`; what makes a row is in `src/ui/newsRows.ts`).*
+- Up to 492px wide. The name, a Choice Group of two equal keys (All news, Chronicle) and one line saying what the chosen view holds stay put; the list below scrolls.
+- The list is in sections, latest first: a season in All news, a year in the Chronicle. Each has a Parchment Shadow bar (600, 16px) that sticks to the top while its rows pass.
+- Rows have three fixed columns: the date (72px, soft ink, written once per day or season), a 30px picture, then the words. Dashed lines at 18% part the dates.
+- Three strengths, never by colour alone. Important: bold words, the icon in Parchment on an Ink square (Snow on Map Red for a warning, with its own triangle icon). Routine: plain words, bare icon. The day's work: soft ink, bare icon. A second line is always soft ink.
+- Each kind of news has one icon, listed in `NEWS_KINDS`.
+- "Older news: Summer, year 1" is a full-width Button under the last section and opens one more section.
+- Below 640px the goals, hidden places and minimap step aside while the menu is open.
+
 ### Panel
 *A parchment sheet with a stitched band on top.*
 - Parchment, 22px padding at the sides and bottom, a Snow inner line, a 6px shaded bottom edge, frame, 9px drop. The cross-stitch band runs edge to edge across the top.

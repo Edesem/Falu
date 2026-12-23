@@ -443,7 +443,7 @@ export function holdFestival(state: GameState, id = 'harvest'): void {
     state.festival.result ??= { held: false, score: 0, problems, parts: { feast: 0, music: 0, houses: 0 }, id };
     refundChoices(state, id); // nothing is lost on a festival that never happened
     record(state, id, false, 0);
-    addLog(state, `There was no ${name} this year.`);
+    addLog(state, 'festival', `There was no ${name} this year.`);
     return;
   }
   const score = festivalScore(state, id);
@@ -462,11 +462,11 @@ export function holdFestival(state: GameState, id = 'harvest'): void {
   state.festival.held = (state.festival.held ?? 0) + 1;
   record(state, id, true, score.total);
   if (tier >= 2) for (const p of onTable) recordPrize(state, p); // a great festival's prize goes to what was on the table
-  addLog(state, `The ${name} scored ${score.total}.`, true);
-  if (def.walk === 'houses') tellCarolling(state);
+  addLog(state, 'festival', `The ${name} scored ${score.total}.`, { chronicle: true, topic: name });
+  if (def.walk === 'houses') tellCarolling(state, name);
   const small = activeFamilies(state).length < F.minFamilies;
   if (joyDays > 0) state.festival.joyUntilDay = Math.max(state.festival.joyUntilDay ?? 0, state.day + joyDays); // a shorter joy never cuts a longer one short
-  grantRenown(state, renown, `the ${name}`);
+  grantRenown(state, renown, `the ${name}`, name);
   const offered = small ? 0 : def.newcomers[tier] ?? 0;
   if (offered === 0 || state.festival.offer) return; // families already waiting for an answer are not replaced
   const candidates: FamilyCandidate[] = [];
@@ -491,7 +491,7 @@ export function holdFestival(state: GameState, id = 'harvest'): void {
 }
 
 /** The chronicle line for a carolling: one for each culture among the singers, so a mixed village tells of both versions. */
-function tellCarolling(state: GameState): void {
+function tellCarolling(state: GameState, topic: string): void {
   const cultures = new Set<Culture>();
   for (const v of carolSingers(state)) {
     const c = state.families.find((f) => f.id === v.familyId)?.culture;
@@ -500,7 +500,7 @@ function tellCarolling(state: GameState): void {
   const stories = carolStories as Record<string, string[]>;
   for (const c of cultures.size ? cultures : new Set<Culture>(['hungarian'])) {
     const list = stories[c] ?? stories.default;
-    addLog(state, list[state.day % list.length], true);
+    addLog(state, 'festival', list[state.day % list.length], { chronicle: true, topic });
   }
 }
 
@@ -531,7 +531,7 @@ export function welcomeFamily(state: GameState, c: FamilyCandidate): Family {
     });
   }
   marryFoundingCouple(state, fam.id);
-  addLog(state, `${capitalise(familyName(fam))} joined the village.`, true);
+  addLog(state, 'people', `${capitalise(familyName(fam))} joined the village.`, { chronicle: true });
   assignHouses(state);
   return fam;
 }
@@ -544,7 +544,7 @@ export function assignHouses(state: GameState): void {
     if (house) {
       house.familyId = f.id;
       f.waitingSinceDay = undefined;
-      addLog(state, `${capitalise(familyName(f))} moved into their new house.`);
+      addLog(state, 'people', `${capitalise(familyName(f))} moved into their new house.`);
     } else if (!state.settings.cozy && state.day - f.waitingSinceDay >= balance.newcomerWaitDays) {
       leave(state, f, `${capitalise(familyName(f))} gave up waiting for a house and moved on.`);
     }
@@ -557,7 +557,7 @@ export function askToSettle(state: GameState): void {
   const free = state.buildings.some((b) => b.kind === 'house' && b.done && b.familyId === undefined);
   if (!free || activeFamilies(state).some((f) => f.waitingSinceDay !== undefined)) return;
   state.settlers = generateCandidate(state);
-  addLog(state, `The ${state.settlers.surname} family asks to settle in the empty house.`, true);
+  addLog(state, 'people', `The ${state.settlers.surname} family asks to settle in the empty house.`);
 }
 
 export function answerSettlers(state: GameState, accept: boolean): string | null {
@@ -567,7 +567,7 @@ export function answerSettlers(state: GameState, accept: boolean): string | null
   const free = state.buildings.some((b) => b.kind === 'house' && b.done && b.familyId === undefined);
   if (accept && !free) return 'The empty house has been taken';
   if (accept) welcomeFamily(state, c);
-  else addLog(state, `The ${c.surname} family moved on.`);
+  else addLog(state, 'people', `The ${c.surname} family moved on.`);
   return null;
 }
 

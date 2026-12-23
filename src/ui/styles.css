@@ -109,10 +109,6 @@ h2 { font: 600 16px/1.2 var(--serif); margin: 0 0 8px; color: var(--wood); lette
 .modal h2 { font-size: 24px; }
 .modal .story { font-style: italic; }
 .decision p { margin: 0 0 4px; }
-.log ul { list-style: none; margin: 0; padding: 0; font-size: 13px; }
-.log li { margin: 4px 0; }
-.log li small { color: #8a7d68; display: block; }
-.log li.chronicle { border-left: 3px solid #8b5a2b; padding-left: 6px; }
 button.small { font-size: 11px; padding: 0 5px; }
 .muted { color: #8a7d68; }
 
@@ -382,7 +378,6 @@ nav.menu-buttons button { font-size: 24px; padding: 12px 16px; }
 .location-random .die { width: 14px; height: 14px; image-rendering: pixelated; }
 .menu-buttons .map-caption { font: 400 16px var(--pixel); color: var(--ink); text-align: center; min-height: 1.3em; }
 .festival-score b, .modal h2 { font-family: var(--serif); }
-.log li.chronicle { font-family: var(--serif); }
 
 /* City-builder HUD: the village fills the screen; panels float over it only when asked for. */
 .alerts {
@@ -755,9 +750,8 @@ body { font: 400 16px/1.35 var(--pixel); color: var(--ink); background: var(--li
 .app .festival-calendar { border-top: var(--px) dashed rgba(74, 18, 16, 0.35); font-size: 16px; }
 .app .festival-calendar li { border: 0; border-radius: 0; }
 .app .festival-calendar li.next { background: var(--parch-shade); }
-.app .festival-score b, .app .log li.chronicle { font-family: var(--pixel); }
-.app .log ul, .app .needs, .app .cozy, .app .site-status, .app .neighbour table { font-size: 16px; }
-.app .log li.chronicle { border-left: var(--px) solid var(--red); }
+.app .festival-score b { font-family: var(--pixel); }
+.app .needs, .app .cozy, .app .site-status, .app .neighbour table { font-size: 16px; }
 .app .candidate, .app .neighbour, .app .house-options { border: 0; border-radius: 0; margin: var(--px); box-shadow: var(--frame); background: var(--parch); }
 .app .candidate.picked { background: var(--snow); box-shadow: inset 0 0 0 var(--px) var(--red), var(--frame); }
 .app .neighbour h3 { font-size: 16px; }

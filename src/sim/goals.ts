@@ -314,8 +314,8 @@ function checkAmbitions(s: GameState): void {
     if (p.have < p.need) continue;
     s.goals.ambitions.completed.push(a.id);
     if (s.goals.ambitions.pinned === a.id) delete s.goals.ambitions.pinned;
-    addLog(s, `${a.done}.`, true);
-    grantRenown(s, a.reward, `ambition achieved: ${a.text}`);
+    addLog(s, 'growth', `${a.done}.`, { chronicle: true, topic: a.text });
+    grantRenown(s, a.reward, `ambition achieved: ${a.text}`, a.text);
     s.goals.notices.push({ id: a.id, text: a.text, reward: a.reward, big: true });
     if (s.goals.notices.length > balance.goals.maxNotices) s.goals.notices.shift();
   }

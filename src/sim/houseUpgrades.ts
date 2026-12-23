@@ -111,7 +111,7 @@ function finishUpgrade(state: GameState, b: Building, u: PendingUpgrade): void {
   else h.roof = u.id === 'shingleRoof' ? 'shingle' : 'thatch';
   delete b.upgrade;
   const fam = state.families.find((f) => f.id === b.familyId);
-  addLog(state, `${fam ? `The ${fam.surname} house` : 'A house'} has a new ${specOf(u.id)!.label.toLowerCase()}.`);
+  addLog(state, 'house', `${fam ? `The ${fam.surname} house` : 'A house'} has a new ${specOf(u.id)!.label.toLowerCase()}.`);
 }
 
 /** Where the builders with the job work now: the oldest open site, else a house being upgraded (the order `applyBuilderWork` gives points in). */
