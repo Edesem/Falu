@@ -1,3 +1,5 @@
+import { terrainHeight } from '../sim/terrain';
+import { obbCorners } from '../sim/geom';
 // @vitest-environment jsdom
 import * as THREE from 'three';
 import { createInitialState } from '../sim/state';
@@ -120,5 +122,14 @@ describe('ghostPose', () => {
     expect(p.z).toBe(22);
     expect(p.rotY).toBeCloseTo(-0.5);
     expect(Number.isFinite(p.y)).toBe(true);
+  });
+
+  it('holds a decoration at the highest ground under it, as the built one stands', () => {
+    const s = createInitialState(1, 'Test');
+    const level = terrainHeight(s.map, 20, 22);
+    s.map.pads.push({ x: 20.9, y: 22, rot: 0, w: 0.6, h: 1, level: level + 0.3, blend: 0.3, ownerId: -2 });
+    const box = { x: 20, y: 22, rot: 0, w: 1.8, h: 0.2 };
+    const high = Math.max(...obbCorners(box).map(([x, y]) => terrainHeight(s.map, x, y)));
+    expect(ghostPose(s, 'fence', box).y).toBeCloseTo(high);
   });
 });

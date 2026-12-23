@@ -167,6 +167,32 @@ describe('groundWeights', () => {
     expect(syncGroundWeights(w, s, 'summer')).toBe(false);
   });
 
+  it('a new season repaints only the meadow colour: no land has moved, so nothing has to follow', () => {
+    const s = createFullVillage(3, 'T', WITH_LAKE);
+    const w = createGroundWeights(s.map);
+    syncGroundWeights(w, s, 'spring');
+    // A mark in a map the season has no say in shows whether it was computed again.
+    w.w1[0] = 77;
+    expect(syncGroundWeights(w, s, 'winter')).toBe(true);
+    expect(w.changed).toBeNull();
+    expect(w.w1[0]).toBe(77);
+    const fresh = full(s, 'winter');
+    expect(w.w2).toEqual(fresh.w2);
+  });
+
+  it('a new season that also changed the land repaints both and reports the land alone', () => {
+    const s = createFullVillage(3, 'T', WITH_LAKE);
+    const w = createGroundWeights(s.map);
+    syncGroundWeights(w, s, 'spring');
+    s.map.paths.push({ id: 996, points: [[2, 2], [6, 3]], width: balance.paths.width });
+    syncGroundWeights(w, s, 'winter');
+    expect(w.changed!.maxX).toBeLessThan(s.map.width / 2);
+    const fresh = full(s, 'winter');
+    expect(w.w1).toEqual(fresh.w1);
+    expect(w.w2).toEqual(fresh.w2);
+    expect(w.w3).toEqual(fresh.w3);
+  });
+
   it('paints no forest floor under a planted grove (#113)', () => {
     const s = createFullVillage(3, 'T', WITH_LAKE);
     const c = s.map.clearing!;

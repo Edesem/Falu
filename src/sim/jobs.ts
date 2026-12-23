@@ -1,9 +1,10 @@
-import { purchaseBonus } from './purchases';
+import { purchaseBonus } from './upgrades';
+import { staysPut } from './orders';
 import balance from './balance.json';
 import { jobCapacity, storageCap } from './building';
 import { NODE_JOBS, drawFromNodes, nodesInReach } from './nodeWork';
 import { calendarOf, type Season } from './calendar';
-import { fonoCanHeat } from './winter';
+import { fonoCanHeat } from './needs';
 import { isWorkshopJob } from './workshops';
 import { addLog, ageGroupOf, familyOf, JOBS, type GameState, type Job, type Resource, type Resources, type RoundJob, type Villager, type WorkJob } from './state';
 
@@ -77,11 +78,16 @@ export function fonoWarmToday(state: GameState): boolean {
   return fonoCanHeat(state, dailyProduction(state).wood ?? 0);
 }
 
+/** The working-age people in a job, and those of them with a place in a finished building: the most productive ones, as many as there are places. */
+export function placedWorkers(state: GameState, job: WorkJob): { workers: Villager[]; placed: Villager[] } {
+  const workers = state.villagers.filter((v) => v.job === job && canWork(v));
+  workers.sort((a, b) => workerOutputMultiplier(state, b) - workerOutputMultiplier(state, a) || a.id - b.id);
+  return { workers, placed: workers.slice(0, jobCapacity(state, job)) };
+}
+
 /** The spinners (or wool spinners) who have a place at the spinning house: the most productive working-age ones, as many as it has places. */
 export function placedSpinners(state: GameState, job: 'spinner' | 'woolSpinner' = 'spinner'): Set<Villager> {
-  const spinners = state.villagers.filter((v) => v.job === job && canWork(v));
-  spinners.sort((a, b) => workerOutputMultiplier(state, b) - workerOutputMultiplier(state, a) || a.id - b.id);
-  return new Set(spinners.slice(0, jobCapacity(state, job)));
+  return new Set(placedWorkers(state, job).placed);
 }
 
 /** The log line for a hut job whose last node in reach has just been used up. */
@@ -230,10 +236,19 @@ export function jobsOpenTo(state: GameState, v: Villager): Job[] {
   return JOBS.filter((job) => v.job === job || hasRoomFor(state, job));
 }
 
+/**
+ * Gives a villager a job (or none). A change of job forgets the spot by a finished building where they waited, unless they
+ * are waiting there now and the new job waits there too.
+ */
+export function giveJob(state: GameState, v: Villager, job: Job): void {
+  if (v.job !== job && !(staysPut(state, v) && (job === 'idle' || job === 'builder'))) v.stay = undefined;
+  v.job = job;
+}
+
 /** Puts a villager into their family trade (if there is room), inheriting the family know-how. */
 export function joinFamilyTrade(state: GameState, v: Villager): void {
   const f = familyOf(state, v);
   for (const t of f.trade) v.skills[t] = Math.max(v.skills[t] ?? 0, f.tradeSkill);
   const job = f.trade.find((t) => hasRoomFor(state, t));
-  v.job = job ?? 'idle';
+  giveJob(state, v, job ?? 'idle');
 }

@@ -2,12 +2,13 @@ import { cancelSite, moveBuilding, placeBuilding, removeDecoration, removePlot, 
 import { answerEvent, isLent } from './events';
 import { checkGoals, pinAmbition } from './goals';
 import { claimIdentity } from './cultures';
-import { dayFractionOf, endTask, endRound, orderVillager, type OrderTarget } from './orders';
+import { dayFractionOf, endTask, endRound, orderVillager, clearWalks, walkingOn, type OrderTarget } from './orders';
 import { villagerPosition } from './positions';
 import { answerSettlers, chooseNewcomers, prepareFestival, unprepareFestival } from './festival';
 import { trade, type Good } from './market';
 import { buyUpgrade, hireCraftsperson } from './purchases';
-import { canWork, hasRoomFor, isInFamilyTrade, joinFamilyTrade } from './jobs';
+import { keepingSpots } from './keepSpots';
+import { canWork, giveJob, hasRoomFor, isInFamilyTrade, joinFamilyTrade } from './jobs';
 import type { BuildingKind, HouseOptions } from './map';
 import { fullName } from './names';
 import { drawPath, removePath } from './paths';
@@ -79,9 +80,17 @@ function pickToRelease(state: GameState, job: WorkJob): Villager | undefined {
 
 /** Applies a player command. Returns null on success, or why it was refused. A success may finish a goal. */
 export function applyCommand(state: GameState, cmd: Command): string | null {
-  const refusal = runCommand(state, cmd);
+  const spotOf = (v: Villager) => villagerPosition(state, v, state.dayClock, true);
+  const refusal = walkingOn(state, mayBuild(state, cmd), spotOf, () => runCommand(state, cmd));
   if (refusal === null) checkGoals(state);
   return refusal;
+}
+
+/** Whoever has the builder's job, or may be given it by this command. */
+function mayBuild(state: GameState, cmd: Command): Villager[] {
+  const named = cmd.type === 'resolveDecision' ? state.decisions.find((d) => d.id === cmd.decisionId)?.villagerId : 'villagerId' in cmd ? cmd.villagerId : undefined;
+  const hiring = cmd.type === 'changeJobCount' && cmd.job === 'builder' && cmd.delta > 0;
+  return state.villagers.filter((v) => v.job === 'builder' || v.id === named || (hiring && v.job === 'idle'));
 }
 
 function runCommand(state: GameState, cmd: Command): string | null {
@@ -91,7 +100,7 @@ function runCommand(state: GameState, cmd: Command): string | null {
       const v = cmd.delta > 0 ? pickForJob(state, cmd.job) : pickToRelease(state, cmd.job);
       if (!v) return cmd.delta > 0 ? 'Nobody free to take this job' : null;
       if (cmd.delta < 0) endRound(state, v);
-      v.job = cmd.delta > 0 ? cmd.job : 'idle';
+      giveJob(state, v, cmd.delta > 0 ? cmd.job : 'idle');
       return null;
     }
     case 'setJob': {
@@ -129,8 +138,12 @@ function runCommand(state: GameState, cmd: Command): string | null {
       return startPlot(state, cmd.x, cmd.y);
     case 'removePlot':
       return removePlot(state, cmd.plotId);
-    case 'plantTree':
-      return plantTree(state, cmd.x, cmd.y);
+    case 'plantTree': {
+      const refusal = plantTree(state, cmd.x, cmd.y);
+      const trunk = 2 * balance.orders.collision.radius.tree;
+      if (refusal === null) clearWalks(state, { x: cmd.x, y: cmd.y, rot: 0, w: trunk, h: trunk }, 'the new sapling');
+      return refusal;
+    }
     case 'moveSheep':
       return moveSheep(state, cmd.id, cmd.x, cmd.y);
     case 'placeBuilding':
@@ -138,7 +151,7 @@ function runCommand(state: GameState, cmd: Command): string | null {
     case 'moveBuilding':
       return moveBuilding(state, cmd.buildingId, cmd.x, cmd.y, cmd.rot);
     case 'rotateBuilding':
-      return rotateBuilding(state, cmd.buildingId, cmd.steps);
+      return keepingSpots(state, (v) => villagerPosition(state, v, state.dayClock, true), () => rotateBuilding(state, cmd.buildingId, cmd.steps));
     case 'removeDecoration':
       return removeDecoration(state, cmd.buildingId);
     case 'cancelSite':
@@ -212,7 +225,7 @@ function resolveDecision(state: GameState, id: number, accept: boolean, dayFract
   if (!v) return null;
   endTask(state, v, dayFractionOf(dayFraction), { restoreJob: false }); // a job chosen for them replaces any order
   if (accept) {
-    v.job = hasRoomFor(state, d.wish) ? d.wish : 'idle';
+    giveJob(state, v, hasRoomFor(state, d.wish) ? d.wish : 'idle');
     addLog(state, 'people', `${fullName(state, v)} sets out to become a ${d.wish.replace(/([A-Z])/g, ' $1').toLowerCase()}.`);
   } else {
     joinFamilyTrade(state, v);

@@ -1,5 +1,7 @@
 import balance from './balance.json';
 import { storageCap } from './building';
+import { dailyHeatingNeed } from './winter';
+import { buildWorkplaces } from './testing/workplaces';
 import { createFullVillage, type GameState } from './state';
 import { dailyDelta, advanceDay } from './tick';
 import { marketGoods } from './market';
@@ -37,6 +39,7 @@ function village(jobs: string[]): GameState {
     adults[i].skills = {};
   });
   s.products ??= {};
+  buildWorkplaces(s, jobs);
   return s;
 }
 
@@ -84,7 +87,7 @@ describe('workshops', () => {
 
   it('is limited by the scarcest input', () => {
     const s = village(['smith']);
-    s.resources.wood = 2; // one batch
+    s.resources.wood = dailyHeatingNeed(s) + 2; // one batch, the fires set aside
     const st = workshopStatus(s, 'smith');
     expect(st.batches).toBeCloseTo(1);
   });

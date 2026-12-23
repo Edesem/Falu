@@ -7,17 +7,10 @@ import families from './families.json';
 import { generateCandidate, takenSurnames, welcomeFamily } from './festival';
 import { fameProducts } from './fame';
 import type { GameState, WorkJob } from './state';
+import { UPGRADE_IDS, upgradeCost, upgradeLevel, type UpgradeId } from './upgrades';
 import { productDefs } from './workshops';
 
-export const UPGRADE_IDS = ['seed', 'tools'] as const;
-export type UpgradeId = (typeof UPGRADE_IDS)[number];
 const P = balance.purchases;
-
-export const upgradeLevel = (state: GameState, id: UpgradeId): number => state.purchases?.[id] ?? 0;
-/** The extra output a bought upgrade gives (a fraction, 0.1 = +10%). */
-export const purchaseBonus = (state: GameState, id: UpgradeId): number => upgradeLevel(state, id) * P[id].bonus;
-/** Coins the next level costs; each level costs one more base price. */
-export const upgradeCost = (state: GameState, id: UpgradeId): number => P[id].cost * (upgradeLevel(state, id) + 1);
 
 const marketOpen = (state: GameState) => !!state.market?.open && state.market.day === state.day;
 

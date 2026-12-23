@@ -29,7 +29,7 @@ import {
   type Plot,
 } from './map';
 import { isSapling, isStump, type GameNode } from './nodes';
-import { endOrdersInside, endTask, markBuilt, moveDoorsOut } from './orders';
+import { clearWalks, endOrdersInside, endTask, markBuilt, moveDoorsOut } from './orders';
 import { pathSamples } from './paths';
 import { placeDef } from './placeCards';
 import { streamBox } from './streams';
@@ -631,6 +631,8 @@ export function removeDecoration(state: GameState, buildingId: number): string |
   for (const r of RESOURCES) state.resources[r] += Math.floor((cost[r] ?? 0) * PL.cancelRefund);
   state.buildings = state.buildings.filter((x) => x !== b);
   state.map.pads = state.map.pads.filter((p) => p.ownerId !== b.id);
+  // Deeds count what stands, so building and removing cannot do one. A node already taken stays taken.
+  if (state.built[b.kind]) state.built[b.kind]! -= 1;
   return null;
 }
 
@@ -669,6 +671,7 @@ export function addPlot(state: GameState, box: Obb, pathId: number): string | nu
   if (problem) return problem;
   state.plots.push({ id: state.nextId++, ...box, pathId });
   clearStumps(state, box);
+  clearWalks(state, box, 'the new plot');
   return null;
 }
 

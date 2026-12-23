@@ -1,16 +1,24 @@
 import { findPath, pathLength, pointAlong } from './pathfinding';
+import { closestOnSegment, pointInObb } from './geom';
+import { planPlot } from './building';
+import { pathSamples } from './paths';
 import balance from './balance.json';
 import { applyCommand } from './commands';
-import { DAYLIGHT_SECONDS_PER_DAY, walkUnitsPerSecond, endOrdersInside, dailyGathering, homeDoor, dropOffPoint, homePoint, yardOf, yardPoint, idleVillagers, orderVillager, tripSeconds, villageCentre, walkable, walkPerDay, walkerSpot, currentSpot, stepWork, WORK_DAY } from './orders';
+import { DAYLIGHT_SECONDS_PER_DAY, walkUnitsPerSecond, endOrdersInside, dailyGathering, homeDoor, dropOffPoint, homePoint, yardOf, yardPoint, idleVillagers, orderVillager, tripSeconds, villageCentre, walkable, walkPerDay, walkerSpot, currentSpot, stepWork, finishSite, leadActive, onBuildSite, builderPosition, walkUnitsPerDay, WORK_DAY } from './orders';
+import { routeBetween } from './pathfinding';
+import { travelLength } from './roads';
 import { bedOf } from './orders';
 import { attendsFono } from './fonoAttendance';
 import { deserialize, serialize } from './save';
 import { createFullVillage, type GameState, type Villager } from './state';
-import { gatherable, isStump, regrowthPerDay, type GameNode, type NodeKind } from './nodes';
+import { gatherable, isStump, plantProblem, regrowthPerDay, type GameNode, type NodeKind } from './nodes';
 import { advanceDay, dailyDelta } from './tick';
 import { dailyHeatingNeed } from './winter';
-import { villagerPosition } from './positions';
+import { carolRoute, villagerPosition } from './positions';
+import { inSolid } from './solid';
+import type { Building } from './map';
 import { buildSpot } from './slots';
+import { unlockAll } from './unlocks';
 
 /** A village in summer (when bushes bear) with no other work going on, and only the nodes the test lays out. */
 function setup() {
@@ -482,6 +490,132 @@ describe('a villager with the builder job', () => {
   });
 });
 
+describe('a builder whose place of work moves during the day', () => {
+  const far = balance.orders.walkUnitsPerDay / 4;
+  const apart = (a: [number, number], b: [number, number]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+  /** A summer village, one housed builder, and sites by their door (`near`) or a quarter day's walk off. */
+  function village() {
+    const { s, who } = setup();
+    who.job = 'builder';
+    s.day += 1;
+    const [yx, yy] = yardOf(s, who);
+    const addSite = (id: number, dx: number, required = 100000) => {
+      const site = { id, kind: 'storehouse' as const, x: yx + dx, y: yy, rot: 0, w: 1, h: 1, progress: 0, required, done: false };
+      s.buildings.push(site);
+      return site;
+    };
+    return { s, who, addSite };
+  }
+
+  /** Moving on at 0.3, they are drawn where they were, and build only after the walk. */
+  function walksThere(s: GameState, who: Villager, site: { progress: number }, was: [number, number]) {
+    expect(apart(villagerPosition(s, who, s.dayClock, true), was)).toBeLessThan(0.5);
+    const at = s.dayClock;
+    stepWork(s, at + 0.05);
+    expect(site.progress).toBe(0);
+    stepWork(s, WORK_DAY.leaveWork - 0.01);
+    expect(site.progress).toBeGreaterThan(0);
+  }
+
+  it('walks when the site they were on is cancelled and the next one is far off', () => {
+    const { s, who, addSite } = village();
+    const near = addSite(9010, 2);
+    const next = addSite(9011, far);
+    stepWork(s, 0.3);
+    const was = villagerPosition(s, who, s.dayClock, true);
+    expect(applyCommand(s, { type: 'cancelSite', buildingId: near.id })).toBeNull();
+    walksThere(s, who, next, was);
+  });
+
+  it('walks when given the job during the day', () => {
+    const { s, who, addSite } = village();
+    const site = addSite(9010, far);
+    who.job = 'idle';
+    stepWork(s, 0.3);
+    s.dayClock = 0.3;
+    const was = villagerPosition(s, who, s.dayClock, true);
+    expect(applyCommand(s, { type: 'setJob', villagerId: who.id, job: 'builder', dayFraction: 0.3 })).toBeNull();
+    walksThere(s, who, site, was);
+  });
+
+  it('walks on to the next site when they finish one', () => {
+    const { s, who, addSite } = village();
+    const near = addSite(9010, 2, 1);
+    const next = addSite(9011, far);
+    let to = 0;
+    while (!near.done) stepWork(s, (to += 0.002));
+    const was: [number, number] = buildSpot(s, near, 0);
+    expect(apart(villagerPosition(s, who, who.lead!.at, true), was)).toBeLessThan(0.5);
+    const spill = next.progress; // the rest of the last step's work
+    stepWork(s, to + 0.1);
+    expect(next.progress).toBe(spill);
+    stepWork(s, WORK_DAY.leaveWork - 0.01);
+    expect(next.progress).toBeGreaterThan(spill);
+  });
+
+  it('walks on when the dev menu finishes their site', () => {
+    const { s, who, addSite } = village();
+    const near = addSite(9010, 2);
+    const next = addSite(9011, far);
+    stepWork(s, 0.3);
+    const was = villagerPosition(s, who, s.dayClock, true);
+    finishSite(s, near.id, (v) => villagerPosition(s, v, s.dayClock, true));
+    walksThere(s, who, next, was);
+  });
+
+  it('goes straight to a site beside the last one, however far both are from home', () => {
+    const { s, who, addSite } = village();
+    const first = addSite(9010, far * 2);
+    const next = addSite(9011, far * 2 + 2);
+    const [x, y] = buildSpot(s, first, 0);
+    who.lead = { x, y, day: s.day, at: 0.001 }; // left standing on the first site early today
+    s.dayClock = 0.2; // the walk from home would not be over for half a day
+    expect(applyCommand(s, { type: 'cancelSite', buildingId: first.id })).toBeNull();
+    stepWork(s, 0.3);
+    expect(next.progress).toBeGreaterThan(0);
+  });
+
+  it('is followed by the sim exactly as they are drawn', () => {
+    const { s, who, addSite } = village();
+    const site = addSite(9010, far);
+    const same = () => {
+      for (let at = s.dayClock; at < WORK_DAY.leaveWork; at += 0.02) {
+        expect(apart(builderPosition(s, who, site, at), villagerPosition(s, who, at, true))).toBeLessThan(0.01);
+      }
+    };
+    same(); // from the door in the morning
+    s.dayClock = 0.2;
+    who.lead = { x: site.x - 5, y: site.y, day: s.day, at: 0.2 };
+    same();
+  });
+
+  it('starts paving from where they are when a road is marked during their walk', () => {
+    const { s, who, addSite } = village();
+    addSite(9010, far);
+    stepWork(s, 0.05);
+    const was = villagerPosition(s, who, s.dayClock, true);
+    unlockAll(s);
+    s.explored.fill(1);
+    expect(applyCommand(s, { type: 'drawPath', points: [[was[0], was[1] + 3], [was[0] + 4, was[1] + 3]] })).toBeNull();
+    stepWork(s, 0.051);
+    expect(apart(who.paving!.from, was)).toBeLessThan(0.5);
+  });
+
+  it('times a sent villager from the doorstep they are drawn leaving', () => {
+    const { s, who, addSite } = village();
+    who.job = 'idle';
+    const site = addSite(9010, far);
+    who.task = { type: 'build', buildingId: site.id, previousJob: 'idle' };
+    const walk = (from: [number, number]) => travelLength(s.map, routeBetween(s, from, buildSpot(s, site, who.id))) / walkUnitsPerDay(s);
+    const door = walk(doorstep(s, who));
+    const yard = walk(yardOf(s, who));
+    expect(Math.abs(door - yard)).toBeGreaterThan(1e-4);
+    expect(onBuildSite(s, who, who.task, site, door - 1e-6)).toBe(false);
+    expect(onBuildSite(s, who, who.task, site, door + 1e-6)).toBe(true);
+  });
+});
+
 describe('cancelling and changing jobs', () => {
   it('drops the order when the player sets a job or cancels', () => {
     const { s, who } = setup();
@@ -581,6 +715,35 @@ describe('dropOffPoint', () => {
     expect(dropOffPoint(s, v)).toEqual(yardPoint(house));
     s.buildings = s.buildings.filter((b) => b !== house);
     expect(dropOffPoint(s, v)).toEqual(yardOf(s, v));
+  });
+});
+
+describe('a house door spot beside a neighbour (#697)', () => {
+  const setup = (rot = 0) => {
+    const s = createFullVillage(1);
+    const v = s.villagers.find((o) => o.age >= 20)!;
+    const house = s.buildings.find((b) => b.kind === 'house' && b.familyId === v.familyId)!;
+    house.rot = rot;
+    // A storehouse close against the side the door spot is on.
+    const [x, y] = yardPoint(house);
+    const store: Building = { id: 9999, kind: 'storehouse', x: x + Math.cos(rot) * 0.6, y: y + Math.sin(rot) * 0.6, rot, w: 1.6, h: 1.2, done: true, required: 1, progress: 1 };
+    s.buildings.push(store);
+    expect(inSolid(s.buildings, x, y)).toBe(true);
+    return { s, v, house };
+  };
+
+  it('is on another side of the house, never inside the neighbour', () => {
+    for (const rot of [0, 2.1]) {
+      const { s, v, house } = setup(rot);
+      const [x, y] = homeDoor(s, v);
+      expect(inSolid(s.buildings, x, y)).toBe(false);
+      expect(Math.hypot(x - house.x, y - house.y)).toBeLessThan(1.5);
+    }
+  });
+
+  it('is where the carol singers stop too', () => {
+    const { s, v } = setup();
+    expect(carolRoute(s)).toContainEqual(homeDoor(s, v));
   });
 });
 
@@ -946,6 +1109,31 @@ describe('carrying capacity and gather pace', () => {
   });
 });
 
+describe('bought tools speed hand-given orders too (#583)', () => {
+  const level = 2;
+  const faster = 1 + level * balance.purchases.tools.bonus;
+
+  it('a gathering order goes faster', () => {
+    const { s, who } = setup();
+    const plain = tripSeconds(s, who, 'tree', 0, 0, 10).work;
+    s.purchases = { seed: 0, tools: level };
+    expect(tripSeconds(s, who, 'tree', 0, 0, 10).work).toBeCloseTo(plain / faster);
+  });
+
+  it('a building order goes faster', () => {
+    const built = (tools: number) => {
+      const { s, who } = setup();
+      s.purchases = { seed: 0, tools };
+      const b = { id: 9001, kind: 'storehouse' as const, x: 1.5, y: 1.5, rot: 0, w: 1, h: 1, progress: 0, required: 10000, done: false };
+      s.buildings.push(b);
+      applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'building', id: b.id } });
+      days(s, 2);
+      return b.progress;
+    };
+    expect(built(level)).toBeGreaterThan(built(0) * 1.01);
+  });
+});
+
 describe('review fixes for carrying', () => {
   it('forecasts no more than the stores have room for', () => {
     const { s, who } = setup();
@@ -997,5 +1185,110 @@ describe('saves from before gathering was played live', () => {
     const back = deserialize(serialize(s));
     expect(back.villagers.find((v) => v.id === who.id)!.carrying).toEqual({ resource: 'wood', amount: 6 });
     expect(back.villagers.find((v) => v.id === who.id)!.task).toMatchObject({ type: 'gather', nodeId: tree.id });
+  });
+});
+
+describe('a walk under way when something is put across it', () => {
+  type Go = Extract<NonNullable<Villager['task']>, { type: 'go' }>;
+  const line = (t: Go): [number, number][] => t.path ?? [[t.fromX, t.fromY], [t.x, t.y]];
+  const off = (line_: [number, number][], p: [number, number]) =>
+    Math.min(...line_.slice(1).map((b, i) => {
+      const on = closestOnSegment(p, line_[i], b);
+      return Math.hypot(on[0] - p[0], on[1] - p[1]);
+    }));
+
+  /** A plot that can be marked beside the first path, with a walk from one side of it to the other. */
+  function walkAcrossAPlot() {
+    const { s, who } = setup();
+    s.resources.wood = 100;
+    unlockAll(s);
+    const samples = pathSamples(s.map.paths[0]);
+    for (const [px, py] of samples) {
+      for (const dy of [-0.8, 0.8, -1.2, 1.2]) {
+        const plan = planPlot(s, px, py + dy);
+        if ('problem' in plan) continue;
+        const { box } = plan;
+        const [c, sn] = [Math.cos(box.rot), Math.sin(box.rot)];
+        const end = (k: number): [number, number] => [box.x + c * k * (box.w / 2 + 1.5), box.y + sn * k * (box.w / 2 + 1.5)];
+        const [from, to] = [end(-1), end(1)];
+        if (!walkable(s, ...from) || !walkable(s, ...to)) continue;
+        expect(orderVillager(s, who.id, { type: 'point', x: to[0], y: to[1] }, from)).toBeNull();
+        if (off(line(who.task as Go), [box.x, box.y]) > 0.3) continue;
+        return { s, who, click: [px, py + dy] as const, box };
+      }
+    }
+    throw new Error('no plot to walk across');
+  }
+
+  it('goes round a plot marked on the way', () => {
+    const { s, who, click, box } = walkAcrossAPlot();
+    expect(applyCommand(s, { type: 'markPlot', x: click[0], y: click[1] })).toBeNull();
+    const t = who.task as Go;
+    for (let f = 0; f <= 1; f += 0.02) expect(pointInObb(walkerSpot(s, { ...t, walked: f }, [t.x, t.y], 0), box)).toBe(false);
+  });
+
+  it('stops at a plot marked over the spot they were sent to', () => {
+    const { s, who, click, box } = walkAcrossAPlot();
+    expect(orderVillager(s, who.id, { type: 'point', x: box.x, y: box.y }, [(who.task as Go).fromX, (who.task as Go).fromY])).toBeNull();
+    expect(applyCommand(s, { type: 'markPlot', x: click[0], y: click[1] })).toBeNull();
+    expect(who.task).toBeUndefined();
+    expect(s.log.at(-1)!.text).toContain('made way for the new plot');
+  });
+
+  it('goes round a sapling planted on the way', () => {
+    const { s, who } = setup();
+    s.resources.wood = 100;
+    unlockAll(s);
+    // A spot where a sapling can go, with a straight walk over it from one side to the other.
+    let planted: [number, number] | undefined;
+    for (let y = 4; y < s.map.height - 4 && !planted; y++)
+      for (let x = 4; x < s.map.width - 4 && !planted; x++)
+        if (!plantProblem(s, x, y) && !findPath(s, [x - 3, y], [x + 3, y])?.slice(2).length && walkable(s, x - 3, y) && walkable(s, x + 3, y)) planted = [x, y];
+    const [px, py] = planted!;
+    expect(orderVillager(s, who.id, { type: 'point', x: px + 3, y: py }, [px - 3, py])).toBeNull();
+    expect(off(line(who.task as Go), planted!)).toBeLessThan(0.01);
+    expect(applyCommand(s, { type: 'plantTree', x: px, y: py })).toBeNull();
+    expect(off(line(who.task as Go), planted!)).toBeGreaterThan(balance.orders.collision.radius.tree);
+  });
+});
+
+describe('someone waiting by a finished building, asked where they are', () => {
+  const waiting = () => {
+    const { s, who } = setup();
+    const [hx, hy] = homePoint(s, who);
+    const [x, y] = openSpot(s, hx, hy, 8);
+    who.stay = { x, y };
+    s.dayClock = 0.5;
+    return { s, who, stay: [x, y] as [number, number] };
+  };
+
+  it('is where they wait', () => {
+    const { s, who, stay } = waiting();
+    expect(currentSpot(s, who, 0.5)).toEqual(stay);
+  });
+
+  it('is where an order with no starting point sets out from', () => {
+    const { s, who, stay } = waiting();
+    const tree = addNode(s, who, 'tree', 3, 30);
+    expect(orderVillager(s, who.id, { type: 'node', id: tree.id, dayFraction: 0.5 })).toBeNull();
+    const t = who.task as Extract<NonNullable<Villager['task']>, { type: 'gather' }>;
+    expect([t.from!.x, t.from!.y]).toEqual(stay);
+  });
+
+  it('is on the way back to the waiting spot after a cancelled order', () => {
+    const { s, who, stay } = waiting();
+    who.lead = { x: stay[0] + 2, y: stay[1], day: s.day, at: 0 };
+    expect(currentSpot(s, who, 0.6)).toEqual(stay);
+  });
+});
+
+describe('the walk back from a lead in the evening, with a waiting spot', () => {
+  it('is timed by the way to where it is headed', () => {
+    const { s, who } = setup();
+    const [hx, hy] = yardOf(s, who);
+    who.stay = { x: hx + 8, y: hy };
+    who.lead = { x: hx + 8, y: hy, day: s.day, at: WORK_DAY.leaveWork };
+    // Standing on the waiting spot, but bound for home now that work is over.
+    expect(leadActive(s, who, WORK_DAY.leaveWork + 0.001)).toBe(true);
   });
 });

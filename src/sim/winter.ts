@@ -6,24 +6,13 @@ import { calendarOf, capitalise } from './calendar';
 import { familyAtFono, fonoWellAttended } from './fonoAttendance';
 import { forgetPartners, houseRoom } from './life';
 import { familyName } from './names';
+import { dailyFoodNeed, dailyHeatingNeed, familyFoodNeed, fonoCanHeat, fonoHeatNeed, heatPerHouse, houseOf } from './needs';
 import { eatProducts } from './workshops';
-import { activeFamilies, addLog, ageGroupOf, type Family, type GameState } from './state';
+import { activeFamilies, addLog, type Family, type GameState } from './state';
 
 const H = balance.hardship;
 
-function houseOf(state: GameState, f: Family) {
-  return state.buildings.find((b) => b.kind === 'house' && b.done && b.familyId === f.id);
-}
-
-function heatPerHouse(state: GameState): number {
-  return calendarOf(state.day).season === 'winter' ? balance.heating.winter : balance.heating.other;
-}
-
-/** Wood the finished spinning houses burn on a day: only in winter, one fire each. */
-export function fonoHeatNeed(state: GameState): number {
-  if (calendarOf(state.day).season !== 'winter') return 0;
-  return state.buildings.filter((b) => b.kind === 'spinningHouse' && b.done).length * balance.fono.heatPerDay;
-}
+export { dailyFoodNeed, dailyHeatingNeed, familyFoodNeed, fonoCanHeat, fonoHeatNeed };
 
 /** The wood a whole winter takes: every family's house, plus the spinning houses already standing. */
 export function winterWoodNeed(state: GameState): number {
@@ -35,26 +24,6 @@ export function winterWoodNeed(state: GameState): number {
 /** Whether the village's spinning house was heated on the last winter day (the record set when the wood is burned). */
 export function fonoWarm(state: GameState): boolean {
   return calendarOf(state.day).season === 'winter' && state.fono.warm;
-}
-
-/**
- * Whether the stores can heat the spinning house today, after the houses: used by the day's work, which comes
- * before the heating, so cloth is spun on the first winter day too and the forecast sees it.
- */
-export function fonoCanHeat(state: GameState, extraWood = 0): boolean {
-  const need = fonoHeatNeed(state);
-  const houses = activeFamilies(state).filter((f) => houseOf(state, f)).length * heatPerHouse(state);
-  return need > 0 && state.resources.wood + extraWood + 1e-9 >= houses + need;
-}
-
-export function dailyHeatingNeed(state: GameState): number {
-  return activeFamilies(state).filter((f) => houseOf(state, f)).length * heatPerHouse(state) + fonoHeatNeed(state);
-}
-
-const FOOD = { adult: balance.food.perAdult, elder: balance.food.perElder, child: balance.food.perChild };
-
-export function familyFoodNeed(state: GameState, f: Family): number {
-  return state.villagers.filter((v) => v.familyId === f.id).reduce((s, v) => s + FOOD[ageGroupOf(v)], 0);
 }
 
 /** Heats houses and feeds families from the shared stores; whoever has suffered longest goes first. */

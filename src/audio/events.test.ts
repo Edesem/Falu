@@ -103,6 +103,17 @@ describe('sound events from game changes', () => {
     ).toEqual(['carol']);
   });
 
+  it('a second festival held while the first result card is unread is still heard, as itself', () => {
+    const state = createInitialState();
+    const held = (id: string) => ({ held: true, score: 90, problems: [], parts: { feast: 1, music: 1, houses: 1 }, id });
+    state.festival.result = held('easter');
+    const before = takeSnapshot(state);
+    state.festival.result = held('orthodoxEaster');
+    const after = takeSnapshot(state);
+    expect(soundEventsBetween(before, after)).toEqual(['festival']);
+    expect(after.festivalId).toBe('orthodoxEaster');
+  });
+
   it('a festival that could not be held sounds different from one that was', () => {
     expect(
       changed((s) => (s.festival.result = { held: false, score: 0, problems: ['x'], parts: { feast: 0, music: 0, houses: 0 } })),

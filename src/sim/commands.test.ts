@@ -112,3 +112,39 @@ describe('renameVillage', () => {
     expect(s.villageName).toHaveLength(30);
   });
 });
+
+describe('a waiting spot and a change of job', () => {
+  const waiting = (job: 'idle' | 'builder' = 'idle') => {
+    const s = createFullVillage(1);
+    for (const v of s.villagers) v.job = 'idle';
+    const v = s.villagers.find((x) => x.age >= 20)!;
+    v.job = job;
+    v.stay = { x: 1, y: 1 };
+    return { s, v };
+  };
+
+  it('is forgotten when the job board gives them work', () => {
+    const { s, v } = waiting();
+    for (const o of s.villagers) if (o !== v) o.job = 'farmer';
+    expect(applyCommand(s, { type: 'changeJobCount', job: 'fisher', delta: 1 })).toBeNull();
+    expect(v.job).toBe('fisher');
+    expect(v.stay).toBeUndefined();
+  });
+
+  it('is forgotten when they come of age into a job', () => {
+    for (const accept of [true, false]) {
+      const { s, v } = waiting();
+      s.decisions.push({ id: 99, villagerId: v.id, wish: 'fisher' } as (typeof s.decisions)[number]);
+      expect(applyCommand(s, { type: 'resolveDecision', decisionId: 99, accept })).toBeNull();
+      expect(v.job).not.toBe('idle');
+      expect(v.stay).toBeUndefined();
+    }
+  });
+
+  it('is kept by a builder released while waiting there', () => {
+    const { s, v } = waiting('builder');
+    expect(applyCommand(s, { type: 'changeJobCount', job: 'builder', delta: -1 })).toBeNull();
+    expect(v.job).toBe('idle');
+    expect(v.stay).toEqual({ x: 1, y: 1 });
+  });
+});

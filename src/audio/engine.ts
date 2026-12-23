@@ -292,12 +292,24 @@ export class AudioEngine {
     this.applyAmbience();
   }
 
-  /** Plays a festival's own dance once the verse in hand is done (`undefined` on an ordinary day). */
+  /** Fades over to a festival's own dance, or back to the season's tune (`undefined` on an ordinary day). A festival lasts a day, too short to wait for a verse to end. */
   setFestival(festival: string | undefined): void {
     const next = festivalMusicFor(festival) ? festival : undefined;
     if (next === this.festival) return;
     this.festival = next;
-    this.finishVerse();
+    this.changeTune();
+  }
+
+  /** Fades out the tune in hand and starts a fresh one once the music is down. */
+  private changeTune(): void {
+    if (!this.ctx || this.queue.length === 0) return;
+    const now = this.ctx.currentTime;
+    const gain = this.musicBus!.gain;
+    gain.cancelScheduledValues(now);
+    gain.setTargetAtTime(0, now, FADE_SECONDS / 5);
+    gain.setTargetAtTime(this.busLevel('music'), now + FADE_SECONDS, 0.08);
+    this.dropTune();
+    this.queueTune(now + FADE_SECONDS);
   }
 
   /** The time of day (0..1), which shapes the birdsong. */
