@@ -18,7 +18,7 @@ import { buildSpot } from './slots';
 import { inSolid, solidBox } from './solid';
 import { turnKey, type Building, type Plot } from './map';
 import { inRegion, inWater } from './world';
-import { blockedAt, extendRoute, findPath, preferredWay, routeBetween, shortestLength, WALK_CLEARANCE, hasWayOut } from './pathfinding';
+import { blockedAt, extendRoute, findPath, preferredWay, routeBetween, shortestLength, WALK_CLEARANCE, wayOutCheck } from './pathfinding';
 import { travelAlong, travelLength } from './roads';
 import { visitProblem } from './places';
 import { sharedBuilding } from './workShare';
@@ -1014,16 +1014,17 @@ export function finishSite(s: GameState, buildingId: number, spotOf: (v: Village
 /** A free spot just outside a finished building (its own footprint is walls now), the same one for the same villager. */
 export function spotBeside(s: GameState, b: Building | Plot, v: Villager): [number, number] {
   const base = Math.hypot(b.w, b.h) / 2 + 0.8;
+  const wayOut = wayOutCheck(s);
   for (let ring = 0; ring < 6; ring++) {
     for (let k = 0; k < 8; k++) {
       const a = v.id * 2.4 + (k * Math.PI) / 4;
       const r = base + ring * 0.7;
       const x = b.x + Math.cos(a) * r;
       const y = b.y + Math.sin(a) * r;
-      if (walkable(s, x, y) && hasWayOut(s, [x, y])) return [x, y];
+      if (walkable(s, x, y) && wayOut([x, y])) return [x, y];
     }
   }
-  return yardPoint(b);
+  return buildSpot(s, b, v.id); // right at its walls
 }
 
 /**

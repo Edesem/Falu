@@ -1,7 +1,7 @@
 import balance from './balance.json';
 import { obbCorners, type Obb } from './geom';
 import type { Building, Plot } from './map';
-import { hasWayOut, type PathWorld } from './pathfinding';
+import { wayOutCheck, type PathWorld } from './pathfinding';
 import { inSolid, solidBox } from './solid';
 import { inWater } from './world';
 
@@ -29,12 +29,13 @@ export function edgeSpot(world: PathWorld, b: Parameters<typeof solidBox>[0], sl
   // Golden-ratio steps, so any few slots in a row are far apart.
   const start = Math.floor(((slot * 0.618034) % 1) * spots.length);
   const { width, height } = world.map;
+  const wayOut = wayOutCheck(world);
   let shutIn: Point | undefined;
   for (let i = 0; i < spots.length; i++) {
     const [x, y] = spots[(start + i) % spots.length];
     if (x < 0 || y < 0 || x > width || y > height || inWater(world.map, x, y)) continue;
     if (inSolid(world.buildings, x, y, O.bodyRadius) || inSolid(inTheWay, x, y, O.bodyRadius)) continue;
-    if (hasWayOut(world, [x, y])) return [x, y];
+    if (wayOut([x, y])) return [x, y];
     shutIn ??= [x, y];
   }
   return shutIn ?? spots[start];

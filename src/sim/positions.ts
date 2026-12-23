@@ -9,6 +9,7 @@ import { bankPoint, distanceToWater, riverBankPoint } from './world';
 import { doorPoint, gatherSpot, homePoint, standingSpot, builderSpot, yardOf, yardPoint, houseSpot, villageCentre, familyHouse, tooFarForHome, wakesAt, walkerSpot, walkUnitsPerDay, roundSpot, setOutToday, WORK_DAY, bedOf, wayTo, staysPut } from './orders';
 import type { Spot } from './doors';
 import { buildSpot, edgeSpot, slotPoint } from './slots';
+import { hasWayOut } from './pathfinding';
 import { builderSite } from './houseUpgrades';
 import { pavingSpot } from './roadwork';
 import { inSolid, WORKED_INSIDE } from './solid';
@@ -166,7 +167,8 @@ function fonoSpot(s: GameState, v: Villager): Point | null {
   const angle = v.id * 2.4; // the golden angle, so they fan out
   const r = 0.95 + 0.15 * (v.id % 3);
   const [x, y]: Point = [fono.x + Math.cos(angle) * r, fono.y + Math.sin(angle) * r];
-  return inSolid(s.buildings, x, y, balance.orders.collision.bodyRadius) ? edgeSpot(s, fono, v.id) : [x, y];
+  const open = !inSolid(s.buildings, x, y, balance.orders.collision.bodyRadius) && hasWayOut(s, [x, y]);
+  return open ? [x, y] : edgeSpot(s, fono, v.id);
 }
 
 /** Whether this villager goes to the green today: a festival was held and the village has its green. Children come too; someone sent to a spot does not. */
@@ -237,7 +239,8 @@ function greenSpot(s: GameState, v: Villager): Point | null {
   if (!green) return null;
   const angle = v.id * 2.4;
   const r = 1.1 + 0.15 * (v.id % 3);
-  return [green.x + Math.cos(angle) * r, green.y + Math.sin(angle) * r];
+  const [x, y]: Point = [green.x + Math.cos(angle) * r, green.y + Math.sin(angle) * r];
+  return hasWayOut(s, [x, y]) ? [x, y] : edgeSpot(s, green, v.id);
 }
 
 /** Whether this villager is dancing at the green at this fraction of the day: the young singles and the musicians, while the gathering lasts. */
