@@ -21,8 +21,8 @@ describe('dev tools on the store', () => {
   it('setDayFraction does not make the next frame reveal fog along the skipped stretch', () => {
     const g = new GameStore(createFullVillage());
     g.setSpeed('normal');
-    const before = exploredFraction(g.state);
     g.setDayFraction(0.5);
+    const before = exploredFraction(g.state); // whoever is at work where the jump lands is seen there
     g.elapse(1);
     expect(exploredFraction(g.state)).toBe(before);
   });
