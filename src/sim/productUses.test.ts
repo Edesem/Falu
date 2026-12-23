@@ -59,6 +59,20 @@ describe('coins buy things', () => {
     expect(applyCommand(s, { type: 'buyUpgrade', id: 'seed' })).toMatch(/market/i);
   });
 
+  it('only seed and tools can be bought as upgrades, whatever else is listed under purchases', () => {
+    const s = marketDay();
+    const purchases = balance.purchases as Record<string, unknown>;
+    purchases.someNewKey = { cost: 10 };
+    try {
+      for (const id of ['someNewKey', 'hire']) {
+        expect(applyCommand(s, { type: 'buyUpgrade', id: id as 'seed' })).toMatch(/nothing like that/i);
+      }
+      expect(s.resources.coins).toBe(1000);
+    } finally {
+      delete purchases.someNewKey;
+    }
+  });
+
   it('tools speed up every worker, each level dearer, up to a limit', () => {
     const s = marketDay();
     const worker = s.villagers.find((v) => v.job === 'woodcutter')!;

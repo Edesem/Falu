@@ -488,6 +488,7 @@ export function holdFestival(state: GameState, id = 'harvest'): void {
   if (id === 'harvest') state.festival.last = { day: state.day, score: score.total }; // read by goals, the market and winter as the harvest festival's result
   state.festival.held = (state.festival.held ?? 0) + 1;
   record(state, id, true, score.total);
+  const famous = famousTrades(state, balance.fame.newcomerFromLevel); // before the prizes: a level won today draws from the next festival
   if (tier >= 2) for (const p of onTable) recordPrize(state, p); // a great festival's prize goes to what was on the table
   addLog(state, 'festival', `The ${name} scored ${score.total}.`, { chronicle: true, topic: name });
   if (def.walk === 'houses') tellCarolling(state, name);
@@ -500,7 +501,7 @@ export function holdFestival(state: GameState, id = 'harvest'): void {
   for (let i = 0; i < offered; i++) candidates.push(generateCandidate(state, candidates));
   // A famous product draws one more family who wants that trade, and the village may welcome one more.
   const taken = takenSurnames(state, candidates);
-  const trades = famousTrades(state, balance.fame.newcomerFromLevel)
+  const trades = famous
     .map((p) => productDefs()[p].trade as WorkJob)
     .filter((t) => t && Object.values(families.surnames).some((list) => list.some((x) => x.trade.includes(t) && !taken.has(x.surname)))); // only trades with a family left to draw
   let picks = offered - 1;
