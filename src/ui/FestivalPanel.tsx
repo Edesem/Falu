@@ -1,4 +1,4 @@
-import { festivalOrHarvest, festivalChoices, festivalExpectation, festivalName, festivalReadiness, festivalWarnings, upcomingFestivals } from '../sim/festival';
+import { festivalOrHarvest, offeredChoices, festivalExpectation, festivalName, festivalReadiness, festivalWarnings, upcomingFestivals } from '../sim/festival';
 import { stockOf } from '../sim/workshops';
 import { useGame } from './useGame';
 import { Icon } from './icons';
@@ -13,7 +13,7 @@ export function FestivalPanel() {
   const { score, tierName, next } = festivalExpectation(state, id);
   const coming = upcomingFestivals(state, 3);
   const warnings = festivalWarnings(state, id);
-  const choices = nextId ? festivalChoices(nextId) : [];
+  const choices = nextId ? offeredChoices(state, nextId) : [];
   const made = (nextId && state.festival.prepared?.[nextId]) || [];
   const daysLeft = nextId && state.festival.next ? state.festival.next.day - state.day : null;
   const name = festivalName(state, def);

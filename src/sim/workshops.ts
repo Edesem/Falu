@@ -75,10 +75,16 @@ export function addStock(state: GameState, id: string, amount: number): void {
   else state.resources[id as Resource] += amount;
 }
 
+/** Whether the village has learned what it takes to make a product. */
+export function hasLearned(state: GameState, id: string): boolean {
+  const node = productDefs()[id]?.learnedWith;
+  return node !== undefined && state.progression.taken.includes(node);
+}
+
 /** The products in the stock bar: learned, not intermediates, and no more than `productLimits.shown`. */
 export function visibleProducts(state: GameState): string[] {
   return Object.entries(productDefs())
-    .filter(([, d]) => d.shown !== false && d.learnedWith !== undefined && state.progression.taken.includes(d.learnedWith))
+    .filter(([id, d]) => d.shown !== false && hasLearned(state, id))
     .map(([id]) => id)
     .slice(0, balance.productLimits.shown);
 }
