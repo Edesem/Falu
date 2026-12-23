@@ -39,7 +39,7 @@ function orderText(state: GameState, task: Task): string {
 
 export function Inspector() {
   const game = useGame();
-  const { selection, select, notify, setTool } = useUi();
+  const { selection, select, notify, setTool, follow, followVillager } = useUi();
   const { state } = game;
   if (!selection) return null;
   const close = (
@@ -90,6 +90,7 @@ export function Inspector() {
     if (!v) return null;
     const fam = familyOf(state, v);
     const spouse = state.villagers.find((x) => x.id === v.spouseId);
+    const following = follow?.id === v.id;
     const partner = spouse ?? state.villagers.find((x) => x.id === v.betrothedId);
     return (
       <section className="panel inspector villager-card">
@@ -103,6 +104,9 @@ export function Inspector() {
             {partner === spouse ? 'Married to' : 'Courting'} {fullName(state, partner)}
           </p>
         )}
+        <button className="small follow" aria-pressed={following} title={following ? 'Stop following' : 'Keep the camera on them'} onClick={() => followVillager(following ? null : v.id)}>
+          <Icon name="follow" /> Follow
+        </button>
         {ageGroupOf(v) !== 'child' && (
           <div className="select-row">
             <span aria-hidden="true">Job</span>
@@ -212,6 +216,16 @@ export function Inspector() {
       {b.kind === 'woodcutterHut' && b.done && <ForestCard state={state} hutId={b.id} />}
       {b.done && workshopJobsOf(b.kind).map((job) => <WorkshopCard key={job} state={state} job={job} />)}
       {b.kind === 'house' && b.done && <HouseUpgrades key={b.id} state={state} buildingId={b.id} />}
+      {b.done && b.kind !== 'house' && (
+        <p>
+          <button className="small" onClick={() => notify(game.dispatch({ type: 'rotateBuilding', buildingId: b.id, steps: -1 }))}>
+            Turn left
+          </button>{' '}
+          <button className="small" onClick={() => notify(game.dispatch({ type: 'rotateBuilding', buildingId: b.id, steps: 1 }))}>
+            Turn right
+          </button>
+        </p>
+      )}
       {b.done && BUILDING_SPECS[b.kind].movable && (
         <p>
           <button

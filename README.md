@@ -15,7 +15,8 @@ This is the MVP: one village, two years, families, winter and a harvest festival
 - **Build**: drag to draw curved paths (hold Shift for a straight one, Esc to cancel), mark long house plots beside them (5 wood each; a villager has to build a plot first, about 10 seconds for one, faster with more), then place houses
   on plots and storehouses on open land. Nothing snaps to a grid: R/E turn a building clockwise and Q
   anticlockwise (Alt+wheel too), and the Remove tool takes back a path, an empty plot or an
-  unfinished site. Fields go on open land, reed beds by the pond (or a river or creek), clay
+  unfinished site. A finished building can be turned where it stands, for free, with Turn left and Turn
+  right on its card (15 degrees a press); houses keep facing their street. Fields go on open land, reed beds by the pond (or a river or creek), clay
   pits on clay, the hut by the forest, the green beside the street. Villagers walk faster on a paved path and keep to the paths when it is not much further. A new path is
   only marked out until a builder paves it, a metre a second, at no cost. Builders
   raise each site through foundation, walls, roof and whitewash. Some maps have a river, a creek or a big lake and some have none; paths may cross a stream (a bridge or a ford) but buildings cannot stand in one. A house also
@@ -58,6 +59,7 @@ This is the MVP: one village, two years, families, winter and a harvest festival
   (some cost nothing and are taken for you). The Build menu says "Learn X in Know-how" and opens the panel. Meeting a tier's
   requirements (families, houses, a green, festivals held) moves the village up with a Renown reward and opens the next
   tier's nodes; nothing is ever lost. Click a villager or building for its card.
+  In Families each family is one line; click it to see its people, and click a name to lock the camera onto them (or use Follow on their card). Turning and zooming keep them in view; moving the view, or clicking the name again, lets go.
   ☰ in the top bar holds sound, Cozy mode, save, load and new game.
 - Space pauses and resumes. H shows or hides the name over every villager and the family name over every house (on by default). The game has one speed. WASD, the arrow keys or
   middle-drag move around (a finger drag on a touch screen too); right-drag rotates and scroll zooms.

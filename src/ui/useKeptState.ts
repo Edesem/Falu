@@ -22,8 +22,11 @@ export function useKeptState(name: string, value: unknown, apply: (saved: unknow
 
 /** The selection, the tool in hand and the open tabs of the Build and Village menus. */
 export function useKeptUi(): void {
-  const { selection, select, tool, setTool, buildCategory, setBuildCategory, villageTab, setVillageTab } = useUi();
-  useKeptState('selection', selection, (v) => select((v as Selection | undefined) ?? null));
+  const { selection, select, followVillager, tool, setTool, buildCategory, setBuildCategory, villageTab, setVillageTab } = useUi();
+  useKeptState('selection', selection, (v) => {
+    followVillager(null); // the save's own view comes back, not the person followed until now
+    select((v as Selection | undefined) ?? null);
+  });
   useKeptState('tool', tool, (v) => setTool((v as Tool | null | undefined) ?? null));
   useKeptState('buildCategory', buildCategory, (v) => setBuildCategory((v as string | undefined) ?? BUILD_CATEGORIES[0].id));
   useKeptState('villageTab', villageTab, (v) => setVillageTab((v as string | undefined) ?? 'growth'));

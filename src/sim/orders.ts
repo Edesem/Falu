@@ -13,7 +13,7 @@ import { noteBuilt } from './unlocks';
 import { obbPolylineDistance, pointInObb } from './geom';
 import { buildSpot } from './slots';
 import { inSolid, solidBox } from './solid';
-import type { Building, Plot } from './map';
+import { turnKey, type Building, type Plot } from './map';
 import { inRegion, inWater } from './world';
 import { blockedAt, extendRoute, findPath, preferredWay, routeBetween, shortestLength, WALK_CLEARANCE } from './pathfinding';
 import { travelAlong, travelLength } from './roads';
@@ -91,7 +91,7 @@ const shutInDoors = new WeakMap<GameState, Map<string, boolean>>();
 function shutIn(s: GameState, step: [number, number]): boolean {
   let known = shutInDoors.get(s);
   if (!known) shutInDoors.set(s, (known = new Map()));
-  const key = `${step[0]},${step[1]}|${s.buildings.length}|${s.plots.length}`;
+  const key = `${step[0]},${step[1]}|${s.buildings.length}|${s.plots.length}|${turnKey(s.buildings)}`;
   let shut = known.get(key);
   if (shut === undefined) {
     const hall = s.buildings.find((b) => b.kind === 'villageHall');
@@ -498,7 +498,7 @@ export function endTask(s: GameState, v: Villager, dayFraction = s.dayClock, { r
  * Ends move orders whose spot a new building now covers (nobody is sent to stand inside walls), and sends anyone whose walk
  * it now blocks round it, from where they are.
  */
-export function endOrdersInside(s: GameState, b: Building): void {
+export function endOrdersInside(s: GameState, b: Building, what = `the new ${b.kind === 'house' ? 'house' : 'building'}`): void {
   for (const v of s.villagers) {
     // Someone waiting by a finished building does not stand inside the walls of a new one.
     if (v.stay && pointInObb([v.stay.x, v.stay.y], solidBox(b))) v.stay = undefined;
@@ -506,13 +506,24 @@ export function endOrdersInside(s: GameState, b: Building): void {
     if (t?.type !== 'go') continue;
     if (pointInObb([t.x, t.y], solidBox(b))) {
       endTask(s, v);
-      addLog(s, `${fullName(s, v)} makes way for the new ${b.kind === 'house' ? 'house' : 'building'} and ${v.job === 'idle' ? 'stands idle' : 'goes back to work'}.`);
-    } else replanWalk(s, v, t, b);
+      addLog(s, `${fullName(s, v)} makes way for ${what} and ${v.job === 'idle' ? 'stands idle' : 'goes back to work'}.`);
+    } else replanWalk(s, v, t, b, what);
+  }
+}
+
+/** A load on its way to a door that a turned building's walls now cover goes to a door that is clear. */
+export function moveDoorsOut(s: GameState, b: Building): void {
+  const covered = (door?: [number, number]) => !!door && pointInObb(door, solidBox(b));
+  for (const v of s.villagers) {
+    const t = v.task;
+    if (t?.type === 'gather' && covered(t.door)) t.door = dropOffPoint(s, v, [t.x, t.y], NODE_YIELD[t.kind]);
+    const r = v.round;
+    if (r && covered(r.door)) r.door = r.job === 'woodcutter' && b.kind === 'woodcutterHut' ? doorPoint(b) : dropOffPoint(s, v, r.at, JOB_SPECS[r.job].resource ?? undefined);
   }
 }
 
 /** A walk that the building now stands across sets out again from where the walker is now, by a way that goes round it. */
-function replanWalk(s: GameState, v: Villager, t: Walk, b: Building): void {
+function replanWalk(s: GameState, v: Villager, t: Walk, b: Building, what: string): void {
   if (walkProgress(s, t, s.dayClock) >= 1) return; // already there (their daily trips are routed afresh each day)
   const line: [number, number][] = t.path ?? [[t.fromX, t.fromY], [t.x, t.y]];
   if (obbPolylineDistance(solidBox(b), line) > WALK_CLEARANCE) return;
@@ -520,7 +531,7 @@ function replanWalk(s: GameState, v: Villager, t: Walk, b: Building): void {
   const path = preferredWay(s, [fromX, fromY], [t.x, t.y]);
   if (!path) {
     endTask(s, v);
-    addLog(s, `${fullName(s, v)} finds no way round the new ${b.kind === 'house' ? 'house' : 'building'} and ${v.job === 'idle' ? 'stands idle' : 'goes back to work'}.`);
+    addLog(s, `${fullName(s, v)} finds no way round ${what} and ${v.job === 'idle' ? 'stands idle' : 'goes back to work'}.`);
     return;
   }
   const f = s.dayClock;

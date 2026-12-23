@@ -1,0 +1,155 @@
+import balance from './balance.json';
+import { addBuilding, groundProblem, poseObb, spotKey } from './building';
+import { applyCommand } from './commands';
+import type { BuildingKind } from './map';
+import { routeBetween } from './pathfinding';
+import { pointInObb } from './geom';
+import { deserialize, serialize } from './save';
+import { solidBox } from './solid';
+import { createFullVillage, createInitialState, type GameState, type Task } from './state';
+
+const STEP = (balance.placement.rotationStep * Math.PI) / 180;
+
+/** A finished building of the kind on open ground with room around it. */
+function built(s: GameState, kind: BuildingKind, done = true) {
+  for (let y = 4; y < s.map.height - 4; y++)
+    for (let x = 4; x < s.map.width - 4; x++) {
+      const pose = { x, y, rot: 0 };
+      const roomy = [-1, 0, 1].every((dx) => [-1, 0, 1].every((dy) => groundProblem(s, poseObb(kind, { x: x + dx, y: y + dy, rot: 0 })) === null));
+      if (roomy) return addBuilding(s, kind, pose, { done });
+    }
+  throw new Error('no free spot');
+}
+
+const rotate = (s: GameState, buildingId: number, steps: number) => applyCommand(s, { type: 'rotateBuilding', buildingId, steps });
+
+describe('turning a finished building', () => {
+  it('turns it where it stands, for free, keeping who it is', () => {
+    const s = createFullVillage(1);
+    const b = built(s, 'storehouse');
+    const before = { ...b };
+    const stock = { ...s.resources };
+    expect(rotate(s, b.id, 1)).toBeNull();
+    const after = s.buildings.find((o) => o.id === before.id)!;
+    expect(after).toMatchObject({ id: before.id, x: before.x, y: before.y, done: true });
+    expect(after.rot).toBeCloseTo(STEP, 2);
+    expect(s.map.pads.find((p) => p.ownerId === before.id)!.rot).toBe(after.rot);
+    expect(s.resources).toEqual(stock);
+  });
+
+  it('turns back the other way to exactly where it was', () => {
+    const s = createFullVillage(1);
+    const b = built(s, 'storehouse');
+    rotate(s, b.id, 1);
+    expect(rotate(s, b.id, -1)).toBeNull();
+    expect(b.rot).toBeCloseTo(0, 6);
+  });
+
+  it('is remembered by a save', () => {
+    const s = createFullVillage(1);
+    const b = built(s, 'storehouse');
+    rotate(s, b.id, 2);
+    expect(deserialize(serialize(s))!.buildings.find((o) => o.id === b.id)!.rot).toBe(b.rot);
+  });
+
+  it('is refused when the turned building would not fit, and nothing changes', () => {
+    const s = createFullVillage(1);
+    const field = built(s, 'field');
+    // Another building just off one side: clear of the square field, but not of its turned corner.
+    addBuilding(s, 'storehouse', { x: field.x + 2.1, y: field.y, rot: 0 }, { done: true });
+    expect(rotate(s, field.id, 3)).toMatch(/open land/);
+    expect(field.rot).toBe(0);
+  });
+
+  it('is refused for a house, which faces its street', () => {
+    const s = createFullVillage(1);
+    const house = s.buildings.find((b) => b.kind === 'house')!;
+    const rot = house.rot;
+    expect(rotate(s, house.id, 1)).toBe('A house faces the street, so it cannot be turned');
+    expect(house.rot).toBe(rot);
+  });
+
+  it('is refused for a building site', () => {
+    const s = createFullVillage(1);
+    const b = built(s, 'storehouse', false);
+    expect(rotate(s, b.id, 1)).toBe('Only a finished building can be turned');
+  });
+
+  it("works for the village's barn, which is the only one there can be", () => {
+    const s = createInitialState(1);
+    const hall = s.buildings.find((b) => b.kind === 'villageHall')!;
+    const results = [1, -1].map((steps) => rotate(s, hall.id, steps));
+    expect(results).toContain(null);
+    expect(results.join()).not.toMatch(/only one/);
+  });
+
+  it('forgets the remembered walking routes and free room', () => {
+    const s = createFullVillage(1);
+    const b = built(s, 'field');
+    const [from, to]: [[number, number], [number, number]] = [[b.x - 4, b.y], [b.x + 4, b.y]];
+    const route = routeBetween(s, from, to);
+    const key = spotKey(s);
+    expect(rotate(s, b.id, 3)).toBeNull();
+    expect(routeBetween(s, from, to)).not.toEqual(route);
+    expect(spotKey(s)).not.toBe(key);
+  });
+
+  it('comes back to the same angle after a whole circle', () => {
+    const s = createFullVillage(1);
+    const b = built(s, 'storehouse');
+    for (let i = 0; i < 360 / balance.placement.rotationStep; i++) expect(rotate(s, b.id, 1)).toBeNull();
+    expect(Math.cos(b.rot)).toBeCloseTo(1, 6);
+    expect(Math.sin(b.rot)).toBeCloseTo(0, 4);
+  });
+
+  it('moves the door a load is being carried to out of the turned walls', () => {
+    const s = createInitialState(1);
+    // A barn out on open ground, with room to swing round.
+    const hall = built(s, 'villageHall');
+    // Just past the short side: clear now, inside once the long side swings round.
+    const door = (): [number, number] => [hall.x - Math.sin(hall.rot) * 1.25, hall.y + Math.cos(hall.rot) * 1.25];
+    const old = door();
+    const v = s.villagers[0];
+    const task: Extract<Task, { type: 'gather' }> = { type: 'gather', nodeId: s.nodes[0].id, kind: s.nodes[0].kind, x: s.nodes[0].x, y: s.nodes[0].y, leg: 'back', legT: 0.5, door: old, previousJob: 'idle' };
+    v.task = task;
+    for (let i = 0; i < 6; i++) expect(rotate(s, hall.id, 1)).toBeNull();
+    expect(pointInObb(old, solidBox(hall))).toBe(true);
+    expect(pointInObb(task.door!, solidBox(hall))).toBe(false);
+  });
+
+  it('does not call a turned building new in the village log', () => {
+    const s = createFullVillage(1);
+    const field = built(s, 'field');
+    const v = s.villagers[0];
+    v.task = { type: 'go', x: field.x + 1.8, y: field.y, fromX: field.x + 5, fromY: field.y, walked: 0, previousJob: 'idle' } as never;
+    expect(rotate(s, field.id, 3)).toBeNull();
+    expect(s.log.map((l) => l.text).join()).toContain('makes way for the turned building');
+  });
+
+  it('is allowed despite something that was already too close where it stands', () => {
+    const s = createFullVillage(1);
+    const b = built(s, 'storehouse');
+    s.nodes.push({ id: s.nextId++, kind: 'sheep', x: b.x, y: b.y, amount: 1 });
+    expect(rotate(s, b.id, 1)).toBeNull();
+  });
+
+  it('levels its ground with a neighbouring pad its turned corner now touches', () => {
+    const s = createFullVillage(1);
+    const field = built(s, 'field');
+    const own = s.map.pads.find((p) => p.ownerId === field.id)!;
+    const level = own.level + 0.4;
+    s.map.pads.push({ x: field.x + 2.5, y: field.y, rot: 0, w: 0.6, h: 0.6, level, blend: own.blend, ownerId: -1 });
+    expect(rotate(s, field.id, 3)).toBeNull();
+    expect(own.level).toBe(level);
+  });
+
+  it('is still refused by a second thing in the way, when another was already too close', () => {
+    const s = createFullVillage(1);
+    const field = built(s, 'field');
+    // One neighbour already touches it; the turned corner would reach a second one.
+    addBuilding(s, 'storehouse', { x: field.x - 1.8, y: field.y, rot: 0 }, { done: true });
+    addBuilding(s, 'storehouse', { x: field.x + 2.1, y: field.y, rot: 0 }, { done: true });
+    expect(rotate(s, field.id, 3)).toMatch(/open land/);
+  });
+});
+
