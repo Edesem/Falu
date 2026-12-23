@@ -6,8 +6,11 @@ import { useGame } from './useGame';
 export function Decisions() {
   const game = useGame();
   const { state } = game;
-  // The newest choice marks the list, so a new one opens it again.
-  const [minimized, setMinimized] = useMinimized('decisions', String(Math.max(0, ...state.decisions.map((d) => d.id))));
+  // Stays shrunk while every choice was already there; a new one opens the list again.
+  const [minimized, setMinimized] = useMinimized('decisions', state.decisions.map((d) => d.id).join(' '), (was, now) => {
+    const seen = was.split(' ');
+    return now.split(' ').every((id) => seen.includes(id));
+  });
   if (state.decisions.length === 0) return null;
   if (minimized) {
     return (

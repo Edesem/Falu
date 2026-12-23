@@ -839,6 +839,6 @@ body { font: 400 16px/1.35 var(--pixel); color: var(--ink); background: var(--li
 .panel.decisions { position: relative; }
 .panel.decisions > h2 { padding-right: 32px; }
 .panel > .minimize { position: absolute; right: 8px; top: 8px; }
-.minimap-frame > .minimize { position: absolute; right: 2px; top: 2px; line-height: 1.2; }
+.minimap-frame > .minimize { position: absolute; right: 2px; top: 2px; z-index: 1; line-height: 1.2; }
 /* On a phone the goals sit halfway down, clear of the dock, shut or open. */
 @media (max-width: 640px) { .goals-min { left: 8px; bottom: auto; top: 50%; } }

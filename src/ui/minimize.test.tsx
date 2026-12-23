@@ -103,4 +103,17 @@ describe('minimising the panels over the village', () => {
     });
     expect(screen.getAllByRole('button', { name: 'Let them' })).toHaveLength(2);
   });
+
+  it('keeps the choices shrunk when one of them goes away', () => {
+    const state = createInitialState(3);
+    const villagerId = state.villagers[0].id;
+    state.decisions = [1, 2].map((id) => ({ id, villagerId, wish: 'farmer' }) as never);
+    const store = renderWith(<Decisions />, new GameStore(state));
+    click('Minimize choices');
+    act(() => {
+      store.state.decisions.pop();
+      store.dispatch({ type: 'setFeast', amount: 0 });
+    });
+    expect(screen.queryByRole('button', { name: 'Let them' })).toBeNull();
+  });
 });
