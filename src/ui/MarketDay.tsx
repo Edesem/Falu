@@ -1,7 +1,8 @@
 import { useEffect } from 'react';
 import { marketGoods, NEIGHBOUR_VILLAGES, neighbourToday, tradeLeft, tradeValue } from '../sim/market';
 import balance from '../sim/balance.json';
-import { hireableTrades, hireProblem, upgradeCost, upgradeLevel, UPGRADE_IDS } from '../sim/purchases';
+import { hireableTrades, hireProblem } from '../sim/purchases';
+import { upgradeCost, upgradeLevel, UPGRADE_IDS } from '../sim/upgrades';
 import { goodName, stockOf } from '../sim/workshops';
 import { CULTURE_LABELS, fmt, RESOURCE_LABELS } from './labels';
 import type { Resource } from '../sim/state';

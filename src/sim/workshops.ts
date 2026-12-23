@@ -13,7 +13,7 @@ import { BUILDING_SPECS, type BuildingKind } from './map';
 import { calendarOf } from './calendar';
 import { fonoWarmToday, JOB_SPECS, placedWorkers, workerOutputMultiplier } from './jobs';
 import { recordBatch } from './fame';
-import { dailyFoodNeed, dailyHeatingNeed } from './winter';
+import { dailyFoodNeed, dailyHeatingNeed } from './needs';
 import type { GameState, Resource, WorkJob } from './state';
 
 export interface ProductDef {

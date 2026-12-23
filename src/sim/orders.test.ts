@@ -1109,6 +1109,31 @@ describe('carrying capacity and gather pace', () => {
   });
 });
 
+describe('bought tools speed hand-given orders too (#583)', () => {
+  const level = 2;
+  const faster = 1 + level * balance.purchases.tools.bonus;
+
+  it('a gathering order goes faster', () => {
+    const { s, who } = setup();
+    const plain = tripSeconds(s, who, 'tree', 0, 0, 10).work;
+    s.purchases = { seed: 0, tools: level };
+    expect(tripSeconds(s, who, 'tree', 0, 0, 10).work).toBeCloseTo(plain / faster);
+  });
+
+  it('a building order goes faster', () => {
+    const built = (tools: number) => {
+      const { s, who } = setup();
+      s.purchases = { seed: 0, tools };
+      const b = { id: 9001, kind: 'storehouse' as const, x: 1.5, y: 1.5, rot: 0, w: 1, h: 1, progress: 0, required: 10000, done: false };
+      s.buildings.push(b);
+      applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'building', id: b.id } });
+      days(s, 2);
+      return b.progress;
+    };
+    expect(built(level)).toBeGreaterThan(built(0) * 1.01);
+  });
+});
+
 describe('review fixes for carrying', () => {
   it('forecasts no more than the stores have room for', () => {
     const { s, who } = setup();
