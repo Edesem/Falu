@@ -213,7 +213,14 @@ describe('meadow flowers', () => {
     // The last share of the kept blades is still growing in, so the flowers stop short of it.
     expect(cut).toBeGreaterThan(0);
     expect(cut).toBeLessThanOrEqual(grassKeep(0.001) * 0.85);
-    for (const look of Object.values(G.seasons)) expect(look.flower).toBeLessThanOrEqual(cut);
+    // The shader picks each blade's bloom chance as its share of those, so a thin season can ask for more than all of them.
+    for (const look of Object.values(G.seasons)) expect(look.flower).toBeLessThanOrEqual(cut * look.density);
+  });
+
+  it('are picked by the shader only from the blades under that cut', () => {
+    const shader = compile(grassMaterial('summer')).vertexShader;
+    expect(shader).toMatch(/float faluCut = faluGrassBloomCut \*[^;]*;/);
+    expect(shader).toMatch(/float faluBloom = step\(faluPlace\.z, faluCut\) \*[^;]*;/);
   });
 });
 
