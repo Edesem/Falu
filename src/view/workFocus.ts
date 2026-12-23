@@ -3,6 +3,7 @@ import { pavingAhead } from '../sim/roadwork';
 import { closestOnObb, closestOnSegment, type Pt } from '../sim/geom';
 import { builderSite } from '../sim/houseUpgrades';
 import type { Building, Plot } from '../sim/map';
+import { NODE_JOBS } from '../sim/nodeWork';
 import { workBuildingOf } from '../sim/positions';
 import { solidBox, WORKED_INSIDE } from '../sim/solid';
 import type { GameState, Villager } from '../sim/state';
@@ -41,9 +42,9 @@ export function workFocus(s: GameState, v: Villager, dayFraction: number, from: 
   }
   if (t?.type === 'build') return wall(findSite(s, t.buildingId));
   if (t) return null;
-  if (v.round?.job === 'woodcutter') {
-    const tree = s.nodes.find((n) => n.id === v.round!.nodeId);
-    return tree ? [tree.x, tree.y] : null;
+  if (v.round && NODE_JOBS[v.round.job]) {
+    const node = s.nodes.find((n) => n.id === v.round!.nodeId);
+    return node ? [node.x, node.y] : null;
   }
   if (v.job === 'builder' && v.paving) return pavingAhead(s);
   if (v.job === 'builder') return wall(builderSite(s));

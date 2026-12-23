@@ -5,7 +5,7 @@ import { NODE_JOBS, drawFromNodes, nodesInReach } from './nodeWork';
 import { calendarOf, type Season } from './calendar';
 import { fonoCanHeat } from './winter';
 import { isWorkshopJob } from './workshops';
-import { addLog, ageGroupOf, familyOf, JOBS, type GameState, type Job, type Resource, type Resources, type Villager, type WorkJob } from './state';
+import { addLog, ageGroupOf, familyOf, JOBS, type GameState, type Job, type Resource, type Resources, type RoundJob, type Villager, type WorkJob } from './state';
 
 const W = balance.work;
 
@@ -86,7 +86,38 @@ const NOTHING_LEFT: Partial<Record<WorkJob, string>> = {
 /** What a villager's rounds have already brought in of today's share for the job they hold. */
 export function takenToday(state: GameState, v: Villager): number {
   const h = v.harvest;
-  return h && h.day === state.day && h.job === v.job ? h.amount : 0;
+  if (!h || h.day !== state.day) return 0;
+  return h.job === v.job ? h.amount : (h.earlier?.[v.job as RoundJob] ?? 0);
+}
+
+/** The part of today (0..1) that loads brought in under jobs held earlier have used up. */
+function dayUsedElsewhere(state: GameState, v: Villager): number {
+  const h = v.harvest;
+  if (!h || h.day !== state.day) return 0;
+  const { season } = calendarOf(state.day);
+  let used = 0;
+  for (const [job, amount] of Object.entries({ ...h.earlier, [h.job]: h.amount }) as [RoundJob, number][]) {
+    if (job === v.job) continue;
+    const full = JOB_SPECS[job].perDay[season] * workerOutputMultiplier(state, { ...v, job });
+    if (full > 0) used += amount / full;
+  }
+  return Math.min(1, used);
+}
+
+/** What a villager still has to bring in today in the job they hold: one day's work, however many jobs it is split over. */
+export function shareLeft(state: GameState, v: Villager): number {
+  if (!isWorking(v)) return 0;
+  const full = JOB_SPECS[v.job].perDay[calendarOf(state.day).season] * workerOutputMultiplier(state, v);
+  return Math.max(0, full * (1 - dayUsedElsewhere(state, v)) - takenToday(state, v));
+}
+
+/** Notes what a round has just taken towards today's share, keeping count of jobs held earlier in the day. */
+export function noteTaken(state: GameState, v: Villager, job: RoundJob, got: number): void {
+  const amount = takenToday(state, v) + got;
+  const h = v.harvest?.day === state.day ? v.harvest : undefined;
+  const earlier = { ...h?.earlier, ...(h && { [h.job]: h.amount }) };
+  delete earlier[job];
+  v.harvest = { day: state.day, job, amount, ...(Object.keys(earlier).length > 0 && { earlier }) };
 }
 
 /** Logs that a job's nodes are all used up, at most once a season: in a worn-out wood the odd tree grows back every few days and is cut again. */
@@ -114,7 +145,8 @@ export function dailyProduction(state: GameState, apply = false): Partial<Resour
     const spec = JOB_SPECS[v.job];
     const base = spec.perDay[season];
     if (!spec.resource || base === 0) continue;
-    const amount = Math.max(0, base * workerOutputMultiplier(state, v) - (apply ? takenToday(state, v) : 0));
+    // With `apply` the day is being paid out: only what the rounds have not already brought in.
+    const amount = apply ? shareLeft(state, v) : base * workerOutputMultiplier(state, v) * (1 - dayUsedElsewhere(state, v));
     if (amount === 0) continue;
     if (NODE_JOBS[v.job]) {
       wanted[v.job] = (wanted[v.job] ?? 0) + amount;
