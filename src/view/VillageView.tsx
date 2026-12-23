@@ -51,7 +51,7 @@ import { installRimLight, rimStrength, setRimLight } from './rimLight';
 import { graphics } from './graphics';
 import { AdaptiveResolution, canvasRendering, grassPixelRatio, isAdaptiveMode, pixelRatioCap } from './resolution';
 import { hasSwayingCasters, ShadowSchedule, shadowsOnDemand } from './shadowSchedule';
-import { SHADOW_HALF_HEIGHT, SHADOW_HALF_WIDTH, ShadowFocus } from './shadowFocus';
+import { placeShadowLight, ShadowFocus } from './shadowFocus';
 import { makeMoon } from './moon';
 import { buildSurroundings, LOOKS, skyTexture, surroundScale } from './ground';
 import { bakeSkyEnv } from './seasonEnv';
@@ -246,10 +246,7 @@ export function VillageView() {
     sun.target.position.copy(centre);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
-    Object.assign(sun.shadow.camera, { left: -SHADOW_HALF_WIDTH, right: SHADOW_HALF_WIDTH, top: SHADOW_HALF_HEIGHT, bottom: -SHADOW_HALF_HEIGHT, near: 1, far: 80 });
-    sun.shadow.camera.updateProjectionMatrix();
     sun.shadow.bias = -0.0003;
-    sun.shadow.normalBias = 0.02;
     sun.shadow.radius = 3;
     scene.add(hemi, sun, sun.target);
     // The shadow box follows the camera target, so shadows never end at an invisible edge in view.
@@ -257,9 +254,10 @@ export function VillageView() {
     /** Unit vector towards the shadow-casting light, kept so the sun can be re-placed when the focus moves. */
     const lightDir = new THREE.Vector3(0, 1, 0);
     function placeSun() {
-      sun.target.position.set(shadowFocus.x, 0, shadowFocus.z);
-      sun.position.copy(sun.target.position).addScaledVector(lightDir, 30);
+      placeShadowLight(sun, shadowFocus, lightDir);
     }
+    // Sets the box before the first daylight is applied.
+    placeSun();
 
     // The sky: a gradient repainted as the day turns, stars and a moon by night.
     const skyCanvas = document.createElement('canvas');
@@ -1516,11 +1514,12 @@ export function VillageView() {
       // The far and full tree models cast different shadows, so a repack invalidates the shadow map.
       if (trees.setFocus(controls.target.x, controls.target.z)) shadowKey++;
       if (trees.animateFade(performance.now())) shadowKey++;
-      if (shadowFocus.follow(controls.target.x, controls.target.z)) {
+      const zoomed = shadowFocus.zoom(camera.position.distanceTo(controls.target), controls.getPolarAngle());
+      if (shadowFocus.follow(controls.target.x, controls.target.z) || zoomed) {
         placeSun();
         shadowKey++;
       }
-      if (lightNow && shadowSchedule.decide({ now: performance.now() / 1000, dir: lightNow.dir, intensity: sun.intensity, byMoon: lightNow.byMoon, staticKey: shadowKey, dynamic: villagerMeshes.size > 0 || swaying || millTurning || pond.rocking() })) {
+      if (lightNow && shadowSchedule.decide({ now: performance.now() / 1000, dir: lightNow.dir, intensity: sun.intensity, byMoon: lightNow.byMoon, staticKey: shadowKey, dynamic: villagerMeshes.size > 0 || swaying || trees.fading() || millTurning || pond.rocking() })) {
         renderer.shadowMap.needsUpdate = true;
       }
       // Photo mode frees the camera (closer in, lower to the ground) and may blur what is away from the focus.

@@ -70,7 +70,7 @@ export function shadowsOnDemand(renderer: THREE.WebGLRenderer): void {
 export function hasSwayingCasters(root: THREE.Object3D): boolean {
   if (!root.visible) return false;
   const mesh = root as THREE.Mesh;
-  if (mesh.castShadow && mesh.customDepthMaterial) return true;
+  if (mesh.castShadow && mesh.customDepthMaterial && !mesh.customDepthMaterial.userData.still) return true;
   for (const child of root.children) if (hasSwayingCasters(child)) return true;
   return false;
 }

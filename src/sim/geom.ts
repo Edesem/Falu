@@ -126,7 +126,7 @@ const GRID_MIN_VERTICES = 32;
 const GRID_MARGIN = 1e-6;
 const edgeGrids = new WeakMap<readonly Pt[], EdgeGrid>();
 
-function edgeGrid(poly: readonly Pt[]): EdgeGrid {
+export function edgeGrid(poly: readonly Pt[]): EdgeGrid {
   let g = edgeGrids.get(poly);
   if (g) return g;
   const n = poly.length;
@@ -178,9 +178,8 @@ function gridDistanceToPolygon(p: Pt, poly: readonly Pt[]): number {
   // Any edge within the on-edge tolerance is listed in the point's own cell, ring 0.
   let best = Infinity;
   let touching = false;
-  const startRing = 0;
   const lastRing = Math.max(pc, g.cols - 1 - pc, pr, g.rows - 1 - pr);
-  for (let k = startRing; k <= lastRing; k++) {
+  for (let k = 0; k <= lastRing; k++) {
     for (let r = pr - k; r <= pr + k; r++) {
       if (r < 0 || r >= g.rows) continue;
       // The whole row on the ring's top and bottom, only its two ends in between.
