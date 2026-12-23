@@ -74,7 +74,7 @@ import { disposeScene } from './disposeScene';
 import { markShared } from './materials';
 import { buildGroundMesh, footingHeight, groundPointAt, seat, updateGroundHeights } from './terrain';
 import { terrainHeight } from '../sim/terrain';
-import { pick, type Picked } from './picking';
+import { pick, type Picked, selectionFor } from './picking';
 import { allBadges, badgeText, houseBadges } from './nameBadge';
 import { HOUSE_STYLE, NameOverlay, NameSprites } from './nameSprites';
 import { sheepKey, sheepModel, sheepPose } from './sheep';
@@ -1207,20 +1207,9 @@ export function VillageView() {
       notify(orderSelected(() => orderTarget(picked, e) ?? { type: 'point', x: at![0], y: at![1], dayFraction: store.dayFraction }));
       return true;
     }
+    /** A left click only selects (so it always lets go of selected villagers); orders are the right click's. */
     function selectAt(e: PointerEvent) {
-      const { select, selection, notify } = uiRef.current;
-      const picked = pickAt(e);
-      if (selectedVillagerIds(selection).length > 0 && picked?.villagerId === undefined && orderTarget(picked, e)) {
-        const refusal = orderSelected(() => orderTarget(picked, e));
-        if (!refusal) return notify(null);
-        // A refused order (an empty stump, say) still lets the player look at what they clicked.
-        notify(refusal);
-      }
-      if (picked?.villagerId !== undefined) return select({ type: 'villager', id: picked.villagerId });
-      if (picked?.buildingId !== undefined) return select({ type: 'building', id: picked.buildingId });
-      if (picked?.nodeId !== undefined) return select({ type: 'node', id: picked.nodeId });
-      if (picked?.placeId !== undefined) return select({ type: 'place', id: picked.placeId });
-      select(null);
+      uiRef.current.select(selectionFor(pickAt(e)));
     }
     const onUp = (e: PointerEvent) => {
       if (uiRef.current.photo) return;
