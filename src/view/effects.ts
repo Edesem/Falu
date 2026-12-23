@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { festivalOrHarvest } from '../sim/festival';
 import type { Season } from '../sim/calendar';
 import { texture } from './materials';
 import { markOverlay } from './aoLayer';
@@ -138,13 +139,17 @@ export class Birds {
   }
 }
 
-export type FestivalLook = 'sheaves' | 'bonfire' | 'lanterns' | 'table' | 'eggs' | 'bunting';
+export type FestivalLook = 'sheaves' | 'bonfire' | 'table' | 'eggs' | 'bunting';
 
-const LOOKS: Record<string, FestivalLook> = { harvest: 'sheaves', midsummer: 'bonfire', carolling: 'lanterns', stMartin: 'table', easter: 'eggs', orthodoxEaster: 'eggs' };
+const LOOKS: Record<string, FestivalLook> = { harvest: 'sheaves', midsummer: 'bonfire', stMartin: 'table', easter: 'eggs', orthodoxEaster: 'eggs' };
 
-/** How the green is dressed for a festival; a festival added with data only gets bunting. */
-export function festivalLookFor(id: string): FestivalLook {
-  return LOOKS[id] ?? 'bunting';
+/**
+ * How the green is dressed for a festival; a festival added with data only gets bunting. One that walks from house to
+ * house leaves the green bare: nobody gathers there.
+ */
+export function festivalLookFor(id: string): FestivalLook | undefined {
+  if (festivalOrHarvest(id).walk === 'houses') return undefined;
+  return Object.hasOwn(LOOKS, id) ? LOOKS[id] : 'bunting';
 }
 
 const SPARKS = 24;
@@ -212,12 +217,6 @@ export function buildFestivalDecor(look: FestivalLook, opts: { households?: numb
       g.add(sparks);
       break;
     }
-    case 'lanterns':
-      ring(8, 1.6, (x, z) => {
-        add(new THREE.CylinderGeometry(0.015, 0.015, 0.6, 4), '#4a3a2a', x, 0.3, z);
-        add(new THREE.SphereGeometry(0.06, 6, 5), '#ffd27a', x, 0.62, z, true);
-      });
-      break;
     case 'table': {
       // A metre and a half of table per household, from a small table to a long one the whole village sits at.
       // The parts are modelled bigger; the scale brings the top to waist height.
@@ -244,15 +243,36 @@ export function buildFestivalDecor(look: FestivalLook, opts: { households?: numb
   return g;
 }
 
+/** The lanterns' parts, shared by every caroller's, so none is ever disposed of (a material's shader would go with it). */
+const LANTERN = {
+  pole: new THREE.CylinderGeometry(0.012, 0.012, 0.55, 4),
+  glow: new THREE.SphereGeometry(0.06, 6, 5),
+  wood: new THREE.MeshStandardMaterial({ color: '#4a3a2a', roughness: 0.9 }),
+  light: new THREE.MeshStandardMaterial({ color: '#ffd27a', emissive: '#ffd27a', emissiveIntensity: 1.4 }),
+};
+
+/** How much bigger the lanterns burn when the village bought lanterns and candles for the evening. */
+const BOUGHT_GLOW = 1.8;
+
 /** The lantern a caroller carries on a pole, held out beside them. */
-export function buildCarolLantern(): THREE.Group {
+export function buildCarolLantern(bright = false): THREE.Group {
   const g = new THREE.Group();
   g.userData.carolLantern = true;
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.55, 4), new THREE.MeshStandardMaterial({ color: '#4a3a2a', roughness: 0.9 }));
+  g.userData.bright = bright;
+  const pole = new THREE.Mesh(LANTERN.pole, LANTERN.wood);
   pole.position.y = 0.28;
-  const glow = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 5), new THREE.MeshStandardMaterial({ color: '#ffd27a', emissive: '#ffd27a', emissiveIntensity: 1.4 }));
+  const glow = new THREE.Mesh(LANTERN.glow, LANTERN.light);
   glow.position.y = 0.58;
+  if (bright) glow.scale.setScalar(BOUGHT_GLOW);
   g.add(pole, glow);
   g.position.set(0.18, 0, 0.05);
   return g;
+}
+
+/** Puts a lantern in a villager's hand while they are out carolling, and takes it away after. */
+export function carryCarolLantern(villager: THREE.Object3D, out: boolean, bright: boolean): void {
+  const held = villager.children.find((c) => c.userData.carolLantern);
+  if (held && (!out || held.userData.bright !== bright)) villager.remove(held);
+  else if (held) return;
+  if (out) villager.add(buildCarolLantern(bright));
 }

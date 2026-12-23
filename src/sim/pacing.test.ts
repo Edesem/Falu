@@ -51,6 +51,11 @@ describe.each(SEEDS)('the opening on seed %i', (seed) => {
     expect(run.timeline.filter((e) => e.kind === 'goal').length, shown).toBeGreaterThan(0);
   });
 
+  it("holds St Martin's Day, not only the harvest festival", () => {
+    const history = (run.state.festival.history ?? []).filter((h) => h.id === 'stMartin');
+    expect(history.some((h) => h.held), JSON.stringify(history)).toBe(true);
+  });
+
   it('keeps the village alive and warm through the first winters', () => {
     expect(run.survived).toBe(true);
     expect(run.coldDays, 'days a family was cold').toBe(0);

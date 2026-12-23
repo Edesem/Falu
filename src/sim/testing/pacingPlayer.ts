@@ -12,6 +12,7 @@ import { applyCommand } from '../commands';
 import { BUILDING_SPECS, type BuildingKind } from '../map';
 import { activeFamilies, createInitialState, type GameState, type WorkJob } from '../state';
 import { eventById } from '../events';
+import { festivalWarnings } from '../festival';
 import { advanceDay } from '../tick';
 import { UNLOCK_NAMES, isUnlocked, unlockedList } from '../unlocks';
 import { NODES, nodeState } from '../progression';
@@ -144,6 +145,13 @@ function scout(s: GameState): void {
   applyCommand(s, { type: 'orderVillager', villagerId: walker.id, target: { type: 'point', x, y } });
 }
 
+/** A big feast for the harvest; a modest one for the other festivals, and only while it leaves enough for the winter. */
+function setFeast(s: GameState): void {
+  const next = s.festival.next?.id;
+  applyCommand(s, { type: 'setFeast', amount: Math.floor(s.resources.food / (next === 'harvest' ? 3 : 10)) });
+  if (next !== 'harvest' && festivalWarnings(s, next).length) applyCommand(s, { type: 'setFeast', amount: 0 });
+}
+
 /** One day of play: orders, builds, jobs and answers. */
 function playDay(s: GameState): void {
   s.summary = undefined;
@@ -155,8 +163,7 @@ function playDay(s: GameState): void {
   if (s.settlers) applyCommand(s, { type: 'answerSettlers', accept: true });
   if (s.festival.offer) applyCommand(s, { type: 'chooseNewcomers', picks: s.buildings.some((b) => b.kind === 'house' && b.done && b.familyId === undefined) ? [0] : [] });
   s.festival.result = undefined;
-  // The scripted player feasts for the harvest festival only; a small festival's feast would leave too little for the winter.
-  applyCommand(s, { type: 'setFeast', amount: s.festival.next?.id === 'harvest' ? Math.floor(s.resources.food / 3) : 0 });
+  setFeast(s);
   for (const { kind } of BUILD_PLAN) tryBuild(s, kind);
   // A building site needs hands: staff the jobs only while there is none, and release a worker when nobody is free to build it.
   const site = openSites(s).length > 0;

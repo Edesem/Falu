@@ -594,7 +594,7 @@ function lookForWayOut(world: PathWorld, from: Pt): boolean {
 }
 
 /** The buildings, plots, nodes and streets in a few numbers, to notice when a remembered way may be out of date. */
-function obstacleSignature(world: PathWorld): string {
+export function obstacleSignature(world: PathWorld): string {
   // A house made large reaches further back, with no building added.
   const large = world.buildings.reduce((n, b) => n + (b.house?.size === 'large' ? 1 : 0), 0);
   return `${world.buildings.length}:${world.buildings.at(-1)?.id}:${large}:${turnKey(world.buildings)}|${world.plots.length}:${world.plots.at(-1)?.id}|${world.nodes.length}:${world.nodes.at(-1)?.id}|${streetsSignature(world.map)}:${world.map.paths.map((p) => Math.floor((p.built ?? -1) / balance.paths.rerouteSections)).join()}|${crossingsOf(world.map).length}`;
