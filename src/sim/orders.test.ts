@@ -861,10 +861,10 @@ describe('walking pace', () => {
     expect(currentSpot(s, who, fiveSeconds)).toEqual(spot);
   });
 
-  it('covers 1.5 to 2 units a real second: brisk, but a walk', () => {
+  it('covers 2.25 to 3 units a real second: brisk, but a walk', () => {
     const { s } = setup();
-    expect(walkUnitsPerSecond(s, 0)).toBeGreaterThan(1.5);
-    expect(walkUnitsPerSecond(s, 0)).toBeLessThan(2);
+    expect(walkUnitsPerSecond(s, 0)).toBeGreaterThan(2.25);
+    expect(walkUnitsPerSecond(s, 0)).toBeLessThan(3);
   });
 
   it('leaves even a winter walk home from the edge of the camping distance time before midnight', () => {
