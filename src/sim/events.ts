@@ -1,4 +1,4 @@
-import { endRound } from './orders';
+import { endRound, endTask, orderVillager } from './orders';
 import balance from './balance.json';
 import data from './events.json';
 import { calendarOf, type Season } from './calendar';
@@ -77,6 +77,8 @@ export interface EventDef {
     festivalAhead?: boolean;
     /** This purchased upgrade is not yet at its top level. */
     upgradeOpen?: 'seed' | 'tools';
+    /** There is a hidden place the village has not heard of. */
+    unheardPlace?: boolean;
     /** The village has people of these age groups. */
     people?: ('child' | 'elder')[];
     /** At least one of these cultures lives in the village. */
@@ -118,6 +120,7 @@ function conditionsMet(state: GameState, def: EventDef): boolean {
   if (c.minResources && Object.entries(c.minResources).some(([r, n]) => state.resources[r as Resource] < (n ?? 0))) return false;
   if (c.festivalAhead && !(state.festival.next && state.festival.next.day >= state.day)) return false;
   if (c.upgradeOpen && upgradeLevel(state, c.upgradeOpen) >= balance.purchases[c.upgradeOpen].max) return false;
+  if (c.unheardPlace && !unheardPlace(state)) return false;
   if (c.people?.some((g) => !state.villagers.some((v) => ageGroupOf(v) === g))) return false;
   if (c.cultures && !state.families.some((f) => f.leftOnDay === undefined && c.cultures!.includes(f.culture))) return false;
   return true;
@@ -135,23 +138,27 @@ export function eligibleEvents(state: GameState): EventDef[] {
 }
 
 export function newEvents(): EventsState {
-  return { history: [], away: [] };
+  return { history: [], days: [], away: [] };
 }
 
 const rngFor = (state: GameState, salt: number) => createRng((state.rngSeed ^ Math.imul(state.day + 1, 0x9e3779b1) ^ salt) >>> 0);
 
-/** Picks this season's event day (or none) once, from the seed. The first season is quiet. */
-export function scheduleSeasonEvent(state: GameState): void {
+/**
+ * Draws this season's event days once, from the seed: a day in each of `events.windows` (days of the season, set between the market
+ * days so that the waits are short), the last window only now and then. None in the game's first days, or on a day already over
+ * (a save from before the draw).
+ */
+export function scheduleSeasonEvents(state: GameState): void {
   const season = seasonIndexOf(state.day);
   if (state.events.scheduledSeason === season) return;
   state.events.scheduledSeason = season;
-  state.events.nextDay = undefined;
   const rng = createRng((state.rngSeed ^ Math.imul(season + 1, 0x85ebca6b)) >>> 0);
-  const chance = rng();
-  const offset = Math.floor(rng() * SEASON_DAYS);
-  const day = season * SEASON_DAYS + offset;
-  if (chance >= balance.events.chancePerSeason || day < balance.events.firstDay) return;
-  state.events.nextDay = day;
+  state.events.days = balance.events.windows.flatMap(({ from, to, chance }) => {
+    const [comes, at] = [rng() < chance, rng()];
+    const first = Math.max(season * SEASON_DAYS + from - 1, balance.events.firstDay);
+    const day = first + Math.floor(at * (season * SEASON_DAYS + to - first));
+    return comes && day >= state.day ? [day] : [];
+  });
 }
 
 export function busyToday(state: GameState): boolean {
@@ -168,13 +175,14 @@ export function triggerEvent(state: GameState, id: string): string | null {
   return null;
 }
 
-/** Runs once a day: rolls the season's event when its day comes, never on a festival or market day. */
+/** Runs once a day: rolls an event when one of the season's days comes, never on a festival or market day nor soon after the last card. */
 export function rollEvent(state: GameState): void {
-  scheduleSeasonEvent(state);
-  const { nextDay, pending } = state.events;
-  if (nextDay === undefined || pending || state.day < nextDay) return;
-  if (busyToday(state)) return; // waits for the next quiet day
-  state.events.nextDay = undefined;
+  scheduleSeasonEvents(state);
+  const { days, pending, history } = state.events;
+  if (days.length === 0 || pending || state.day < days[0]) return;
+  const last = history.at(-1)?.day;
+  if (busyToday(state) || (last !== undefined && state.day - last < balance.events.minGapDays)) return; // waits for the next quiet day
+  days.shift();
   const pool = eligibleEvents(state);
   if (pool.length === 0) return;
   let roll = rngFor(state, 0x2545f491)() * pool.reduce((sum, e) => sum + e.weight, 0);
@@ -182,32 +190,36 @@ export function rollEvent(state: GameState): void {
   triggerEvent(state, pick.id);
 }
 
-/** Who would go if `count` workers were lent out now: grown-ups who are free, those with a job first. */
+/** Who would go if `count` workers were lent out now: those with a job first, then the idle, and last those working to an order given by hand. */
 export function lendable(state: GameState, count: number): Villager[] {
-  const lentIds = new Set(state.events.away.map((a) => a.villagerId));
-  const free = state.villagers.filter((v) => !v.task && canWork(v) && ageGroupOf(v) === 'adult' && !lentIds.has(v.id));
-  free.sort((a, b) => Number(a.job === 'idle') - Number(b.job === 'idle') || a.id - b.id);
-  return free.slice(0, count);
+  const rank = (v: Villager) => (v.task ? 2 : Number(v.job === 'idle'));
+  return state.villagers
+    .filter((v) => v.task?.type !== 'go' && canWork(v) && ageGroupOf(v) === 'adult' && !isLent(state, v.id))
+    .sort((a, b) => rank(a) - rank(b) || a.id - b.id)
+    .slice(0, count);
 }
 
-function lend(state: GameState, count: number, days: number): number {
-  const chosen = lendable(state, count);
-  for (const v of chosen) {
-    state.events.away.push({ villagerId: v.id, job: v.job, until: state.day + days });
+function lend(state: GameState, count: number, days: number): void {
+  for (const v of lendable(state, count)) {
+    const t = v.task;
+    const order = t?.type === 'gather' ? ({ type: 'node', id: t.nodeId } as const) : t?.type === 'build' ? ({ type: 'building', id: t.buildingId } as const) : undefined;
+    endTask(state, v);
+    state.events.away.push({ villagerId: v.id, job: v.job, until: state.day + days, order });
     endRound(state, v);
     v.job = 'idle';
   }
-  return chosen.length;
 }
 
-/** Brings lent workers back to their jobs when their days are over. */
+/** Brings lent workers back to their jobs and orders when their days are over. */
 export function returnLent(state: GameState): void {
   const back = state.events.away.filter((a) => state.day >= a.until);
   if (back.length === 0) return;
   state.events.away = state.events.away.filter((a) => !back.includes(a));
   for (const a of back) {
     const v = state.villagers.find((x) => x.id === a.villagerId);
-    if (v && v.job === 'idle' && !v.task) v.job = a.job;
+    if (!v || v.job !== 'idle' || v.task) continue;
+    v.job = a.job;
+    if (a.order) orderVillager(state, v.id, a.order); // refused when the tree is felled or the building done: they keep to their job
   }
 }
 
@@ -307,6 +319,7 @@ function tell(state: GameState, text: string): void {
 export function optionProblem(state: GameState, opt: EventOption): string | null {
   const short = (Object.entries(opt.cost ?? {}) as [Resource, number][]).find(([r, n]) => state.resources[r] < n);
   if (short) return `Not enough ${short[0]}`;
+  if (opt.effects.some((e) => e.kind === 'lend') && lendable(state, 1).length === 0) return 'Nobody is free to go';
   if (opt.needs === 'emptyHouse' && !hasEmptyHouse(state)) return 'You need an empty house first';
   if (opt.needs === 'emptyHouse' && state.settlers) return 'Another family is already asking for the house';
   if (opt.needs === 'unheardPlace' && !unheardPlace(state)) return 'There is nothing new to hear of';

@@ -125,11 +125,11 @@ describe('festival and market in a village of one family', () => {
 
   it('open no market day with one family, and open it with two', () => {
     const s = createInitialState(1);
-    runTo(s, balance.market.dayOfSeason - 1); // calendar days count from 1
+    runTo(s, balance.market.daysOfSeason[0] - 1); // calendar days count from 1
     expect(s.market?.open).not.toBe(true);
     const t = createInitialState(1);
     t.families.push({ ...t.families[0], id: 99, surname: 'Other' });
-    runTo(t, balance.market.dayOfSeason - 1);
+    runTo(t, balance.market.daysOfSeason[0] - 1);
     expect(t.market?.open).toBe(true);
     expect(() => openMarket(t)).not.toThrow();
   });

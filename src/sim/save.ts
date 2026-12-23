@@ -153,6 +153,12 @@ export function deserialize(json: string): GameState {
   state.places ??= [];
   // Events arrived without a save-version bump: an older village has none yet.
   state.events ??= newEvents();
+  // A season used to have one card at most, on `nextDay`: draw what is left of this one anew.
+  if (!state.events.days) {
+    delete (state.events as { nextDay?: number }).nextDay;
+    state.events.scheduledSeason = undefined;
+    state.events.days = [];
+  }
   // Before version 9 the name sign was scenery drawn by the view: now it is a building the player owns.
   if (data.version < 9) placeEntranceSign(state);
   // Before version 10 loads were carried to each family's own door: the village gets its barn, where there is room for one.

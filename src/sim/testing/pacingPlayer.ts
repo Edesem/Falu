@@ -10,13 +10,14 @@ import { calendarOf } from '../calendar';
 import { applyCommand } from '../commands';
 import { BUILDING_SPECS, type BuildingKind } from '../map';
 import { activeFamilies, createInitialState, type GameState, type WorkJob } from '../state';
+import { eventById } from '../events';
 import { advanceDay } from '../tick';
 import { UNLOCK_NAMES, isUnlocked, unlockedList } from '../unlocks';
 import { NODES, nodeState } from '../progression';
 import { winterWoodNeed } from '../winter';
 import { findPose } from './testPose';
 
-export type RewardKind = 'unlock' | 'built' | 'family' | 'festival' | 'market' | 'season' | 'life' | 'goal';
+export type RewardKind = 'unlock' | 'built' | 'family' | 'festival' | 'market' | 'season' | 'life' | 'goal' | 'event';
 
 export interface TimelineEvent {
   day: number;
@@ -286,6 +287,10 @@ export function playOpening(seed: number, years: number): Opening {
     seen.families = fam;
     if (s.festival.last && s.festival.last.day !== seen.festival) log('festival', 'The festival was held');
     seen.festival = s.festival.last?.day;
+    if (s.events.pending) {
+      log('event', `Event: ${eventById(s.events.pending.id)?.title}`);
+      if (applyCommand(s, { type: 'answerEvent', option: 0 })) applyCommand(s, { type: 'answerEvent', option: 1 });
+    }
     if (s.market?.open && seen.marketDay !== s.day) {
       log('market', 'Market day');
       seen.marketDay = s.day;

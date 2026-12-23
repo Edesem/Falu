@@ -151,9 +151,12 @@ describe('GameStore season pause', () => {
   it('auto-pauses when a new season starts and does not run past it', () => {
     const g = new GameStore(createFullVillage());
     g.setSpeed('normal');
-    g.elapse(DAY_MS * 20); // stops at market day first
-    g.setSpeed('normal');
-    g.elapse(DAY_MS * 20); // would be a season and more
+    for (let i = 0; i < 10 && !g.state.summary; i++) {
+      g.elapse(DAY_MS * 20); // would be a season and more, but stops at market days and event cards first
+      if (g.state.summary) break;
+      if (g.state.events.pending) g.dispatch({ type: 'answerEvent', option: 1 });
+      g.setSpeed('normal');
+    }
     expect(g.state.day).toBe(balance.daysPerSeason);
     expect(g.speed).toBe('paused');
     expect(g.state.summary).toBeDefined();
@@ -164,8 +167,12 @@ describe('GameStore market pause', () => {
   it('auto-pauses when market day opens', () => {
     const g = new GameStore(createFullVillage());
     g.setSpeed('normal');
-    g.elapse(DAY_MS * 18); // past market day
-    expect(g.state.day).toBe(balance.market.dayOfSeason - 1);
+    g.elapse(DAY_MS * 18); // past market day, but an event card stops the clock first
+    expect(g.state.events.pending).toBeDefined();
+    g.dispatch({ type: 'answerEvent', option: 1 });
+    g.setSpeed('normal');
+    g.elapse(DAY_MS * 18);
+    expect(g.state.day).toBe(balance.market.daysOfSeason[0] - 1);
     expect(g.speed).toBe('paused');
     expect(g.state.market?.open).toBe(true);
   });
