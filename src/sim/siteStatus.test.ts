@@ -1,6 +1,7 @@
 import { placeBuilding, plotHousePose, markPlot } from './building';
 import { siteStatus } from './siteStatus';
 import { WORK_DAY } from './orders';
+import { buildSpot } from './slots';
 import { createFullVillage, type GameState } from './state';
 import { unlockAll } from './unlocks';
 import { WITH_LAKE } from './testing/lakeGame';
@@ -59,8 +60,25 @@ describe('siteStatus', () => {
   it('works from the first moment of the day (no wait for the usual hour)', () => {
     const { s, id } = siteGame();
     const b = s.buildings.find((x) => x.id === id)!;
-    s.villagers.find((v) => v.age >= 20)!.job = 'builder';
+    const builder = s.villagers.find((v) => v.age >= 20)!;
+    builder.job = 'builder';
+    const [x, y] = buildSpot(s, b, 0); // camped beside it: no walk
+    builder.camp = { x, y };
     expect(siteStatus(s, b, 0)).toMatchObject({ state: 'working' });
+  });
+
+  it('says builders are on the way, not on it, until they have walked there', () => {
+    const { s, id } = siteGame();
+    const b = s.buildings.find((x) => x.id === id)!;
+    const [first, second] = s.villagers.filter((v) => v.age >= 20);
+    first.job = 'builder';
+    first.camp = { x: b.x + 60, y: b.y };
+    expect(siteStatus(s, b, 0.02)).toMatchObject({ state: 'onTheWay', crew: 1 });
+    second.task = { type: 'build', buildingId: id, previousJob: 'idle' };
+    second.camp = { x: b.x + 60, y: b.y };
+    expect(siteStatus(s, b, 0.02)).toMatchObject({ state: 'onTheWay', crew: 2 });
+    second.camp = { x: b.x + 1, y: b.y + 1 };
+    expect(siteStatus(s, b, 0.05)).toMatchObject({ state: 'working', crew: 1 }); // only the one who is there
   });
 
   it('a younger site waits its turn while the builders finish an older one', () => {
