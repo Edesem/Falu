@@ -18,7 +18,7 @@ import { buildSpot } from './slots';
 import { inSolid, solidBox, WORKED_INSIDE } from './solid';
 import { turnKey, type Building, type Plot } from './map';
 import { inRegion, inWater } from './world';
-import { blockedAt, extendRoute, findPath, preferredWay, routeBetween, shortestLength, WALK_CLEARANCE, wayOutCheck } from './pathfinding';
+import { blockedAt, extendRoute, findPath, preferredWay, routeBetween, shortestLength, WALK_CLEARANCE, hasWayOut, wayOutCheck } from './pathfinding';
 import { travelAlong, travelLength } from './roads';
 import { visitProblem } from './places';
 import { sharedBuilding } from './workShare';
