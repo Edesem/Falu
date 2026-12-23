@@ -190,13 +190,21 @@ describe('MarketDay hiring', () => {
     store.state.buildings.filter((b) => b.kind === 'house' && b.familyId === undefined).forEach((b) => (b.familyId = -1));
     prepare(store);
     renderWith(<MarketDay />, store);
-    return screen.getByRole('button', { name: /^Hire a embroiderer family/ }) as HTMLButtonElement;
+    return screen.getByRole('button', { name: /^Hire an embroiderer family/ }) as HTMLButtonElement;
   }
   const emptyHouse = (store: GameStore) => addBuilding(store.state, 'house', { x: 20, y: 20, rot: 0 }, { done: true });
 
   it('can be clicked with an empty house, the coins and a craftsperson to come', () => {
     const hire = openMarket(emptyHouse);
     expect(hire.disabled).toBe(false);
+  });
+
+  it('says "a" before a trade that starts with a consonant', () => {
+    openMarket((store) => {
+      emptyHouse(store);
+      store.state.progression.taken.push('bakery');
+    });
+    expect(screen.getByRole('button', { name: /^Hire a baker family/ })).toBeTruthy();
   });
 
   it('is disabled with no empty house, and says why', () => {

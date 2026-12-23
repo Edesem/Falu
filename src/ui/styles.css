@@ -9,6 +9,8 @@
   /* Older names, kept so every panel speaks the same palette. */
   --paper: var(--parch); --paper-edge: var(--parch-shade); --wood: var(--ink); --wood-dark: var(--shadow);
   --muted: rgba(74, 18, 16, 0.66); --serif: var(--pixel);
+  /* How far above the foot of the view the dock ends, for whatever has to stand clear of it. */
+  --dock-clear: 134px;
 }
 html, body, #root { margin: 0; height: 100%; }
 body { font: 14px/1.4 system-ui, sans-serif; color: var(--ink); background: #e9dfcc; }
@@ -383,8 +385,11 @@ nav.menu-buttons button { font-size: 24px; padding: 12px 16px; }
 /* City-builder HUD: the village fills the screen; panels float over it only when asked for. */
 /* One column down the right side, so the cards and the corner map take their room from each other and never overlap. */
 .right-column { position: absolute; right: 12px; top: 12px; bottom: 12px; width: 300px; display: flex; flex-direction: column; align-items: flex-end; gap: 14px; pointer-events: none; }
-.alerts { width: 100%; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+/* It takes the pointer itself, not only its cards, so its scrollbar can be pressed and dragged. */
+.alerts { width: 100%; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; pointer-events: auto; }
 .alerts > * { pointer-events: auto; }
+/* With nothing but minimized bars it is no wider than they are, so the space beside them stays the village's. */
+.alerts:not(:has(> .panel)) { width: auto; }
 .panel .close { position: absolute; right: 8px; top: 8px; }
 .inspector h2, .dock-panel .panel > h2 { padding-right: 24px; }
 
@@ -445,13 +450,21 @@ nav.menu-buttons button { font-size: 24px; padding: 12px 16px; }
 /* The bottom right corner: what there is to find, over the map of what has been seen. */
 /* It shrinks before the cards do: the list of places scrolls, down to its heading above the map. */
 .map-corner { margin-top: auto; flex: 0 1000 auto; position: relative; z-index: 3; width: 230px; max-width: 34vw; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-end; gap: 14px; pointer-events: none; }
-/* Never less than the dock's height, so no card ends up behind the dock; with the map, its height (26vw on a phone) and the heading. */
+/* Never less than the dock's height, so no card ends up behind the dock. With the map, room for what the corner shows:
+   the map (26vw on a phone), and above it the minimized places bar, their heading, or their heading and rows. */
 .map-corner { min-height: 100px; }
-.map-corner:has(.minimap-frame) { min-height: min(220px, calc(26vw + 70px)); }
+.map-corner:has(.minimap-frame) { min-height: max(100px, min(150px, 26vw)); }
+@media (min-height: 561px) {
+  .map-corner:has(.minimap-frame):has(.places-min) { min-height: min(194px, calc(26vw + 44px)); }
+  .map-corner:has(.minimap-frame):has(.discoveries) { min-height: min(196px, calc(26vw + 70px)); }
+}
+@media (min-height: 701px) {
+  .map-corner:has(.minimap-frame):has(.discoveries .place) { min-height: min(220px, calc(26vw + 70px)); }
+}
 .map-corner > * { flex: none; pointer-events: auto; }
 /* A villager's menu is tall: the list of hidden places steps aside. */
 .stage:has(.villager-card) .discoveries { display: none; }
-.stage:has(.villager-card) .map-corner:has(.minimap-frame) { min-height: auto; }
+.stage:has(.villager-card) .map-corner:has(.minimap-frame) { min-height: max(100px, min(150px, 26vw)); }
 .minimap-frame { position: relative; width: 200px; max-width: 100%; line-height: 0; }
 .minimap { width: 100%; height: auto; background: #000; image-rendering: pixelated; cursor: pointer; }
 .minimap-frame .map-place { position: absolute; width: 20px; height: 20px; margin: -10px 0 0 -10px; padding: 0; font: 700 16px/20px var(--pixel); text-align: center; color: var(--red); background: var(--parch); border: 0; border-radius: 0; box-shadow: 0 0 0 2px var(--ink); }
@@ -479,7 +492,7 @@ nav.menu-buttons button { font-size: 24px; padding: 12px 16px; }
 }
 /* No height to spare above the dock on a landscape phone: there the column keeps its full height. */
 @media (max-width: 1080px) and (min-height: 561px) {
-  .right-column { bottom: 134px; }
+  .right-column { bottom: var(--dock-clear); }
   .map-corner { min-height: 0; }
 }
 @media (max-width: 700px) { .discoveries { font-size: 13px; } .discoveries .place + .place { display: none; } }
@@ -505,9 +518,10 @@ nav.menu-buttons button { font-size: 24px; padding: 12px 16px; }
 .name-badge { position: absolute; transform: translate(-50%, calc(-100% - 14px)); pointer-events: none; padding: 2px 8px; border-radius: 10px; background: rgba(40, 30, 20, 0.88); color: #f6e8c8; border: 1px solid #c9a96a; font-size: 12px; white-space: nowrap; z-index: 7; }
 .name-badge[hidden] { display: none; }
 
-/* Goals strip: a compact column at the left edge, clear of the hints (top left), the dock (bottom middle) and the minimap (bottom right). */
+/* Goals strip: a compact column at the left edge, clear of the hints (top left) and the minimap (bottom right).
+   Where it meets the cards, the dock or an open panel, those are drawn later and lie over it. */
 .goals-strip {
-  position: absolute; left: 12px; bottom: 12px; z-index: 3; width: 240px; max-width: calc(50vw - 18px); max-height: 45%; overflow-y: auto;
+  position: absolute; left: 12px; bottom: 12px; z-index: 0; width: 240px; max-width: calc(50vw - 18px); max-height: 45%; overflow-y: auto;
   padding: 6px 8px; border-radius: 8px; background: rgba(251, 244, 228, 0.94); color: var(--ink, #3b2a10); border: 1px solid #d8c6a4; box-shadow: 0 4px 14px rgba(40,30,10,0.25);
   font-size: 13px;
 }
@@ -522,7 +536,7 @@ nav.menu-buttons button { font-size: 24px; padding: 12px 16px; }
 .goals-strip .goal-bar { grid-column: 1 / -1; height: 6px; margin-top: 3px; border-radius: 3px; background: #e5d8b8; overflow: hidden; }
 .goals-strip .goal-bar > span { display: block; height: 100%; background: #6b8e3a; }
 @media (max-width: 640px) {
-  .goals-strip { width: 170px; left: 8px; bottom: auto; top: 50%; transform: translateY(-50%); max-height: 32%; font-size: 12px; }
+  .goals-strip { width: 170px; left: 8px; font-size: 12px; }
 }
 .goals-strip .goal.ambition { border-color: #d8c6a4; }
 .celebration.big { font-size: 1.15em; padding: 14px 22px; border: 2px solid #d4a017; box-shadow: 0 0 24px rgba(212, 160, 23, 0.6); }
@@ -911,7 +925,7 @@ body { font: 400 16px/1.35 var(--pixel); color: var(--ink); background: var(--li
 /* ---- Minimizing: each panel over the village shrinks to a one-line bar. ---- */
 .app button.minimized { white-space: nowrap; display: flex; align-items: center; gap: 8px; width: auto; padding: 2px 10px; font: 16px/1.4 var(--pixel); text-align: left; background: var(--parch); color: var(--ink); border: 0; border-radius: 0; box-shadow: inset 0 var(--px) 0 0 var(--snow), var(--frame), 0 calc(2 * var(--px)) 0 0 var(--drop); }
 .hints-min { position: absolute; left: 12px; top: 12px; }
-.goals-min { position: absolute; left: 12px; bottom: 12px; z-index: 3; }
+.goals-min { position: absolute; left: 12px; bottom: 12px; z-index: 0; }
 .alert-min { align-self: flex-end; }
 .hints-buttons { position: absolute; right: 6px; top: 6px; display: flex; gap: 6px; }
 .hints .hints-buttons button { position: static; }
@@ -920,5 +934,24 @@ body { font: 400 16px/1.35 var(--pixel); color: var(--ink); background: var(--li
 .panel.decisions > h2 { padding-right: 32px; }
 .panel > .minimize { position: absolute; right: 8px; top: 8px; }
 .minimap-frame > .minimize { position: absolute; right: 2px; top: 2px; z-index: 1; line-height: 1.2; }
-/* On a phone the goals sit halfway down, clear of the dock, shut or open. */
-@media (max-width: 640px) { .goals-min { left: 8px; bottom: auto; top: 50%; } }
+@media (max-width: 640px) { .goals-min { left: 8px; } }
+/* The dock, about 626px wide and centred, reaches under the goals up to this width: they end above it, shut or open. */
+@media (max-width: 1190px) {
+  .goals-strip, .goals-min { bottom: var(--dock-clear); }
+  .goals-strip { max-height: min(45%, calc(100% - var(--dock-clear) - 12px)); }
+}
+/* On a phone the dock is wider than the screen: its two groups stand one over the other. Centred from the middle of
+   the view, the area would be no wider than half of it, hence the width of its own. */
+@media (max-width: 660px) {
+  :root { --dock-clear: 196px; }
+  .dock-area { width: max-content; max-width: calc(100% - 12px); }
+  .app .dock { flex-wrap: wrap; justify-content: center; row-gap: 14px; }
+  .app .dock-group:not(.main)::before { display: none; }
+}
+/* A small phone has little height to spare: the dock is only its labels, and while a card is up the corner steps aside. */
+@media (max-width: 660px) and (max-height: 700px) {
+  :root { --dock-clear: 136px; }
+  .app .dock { padding: 8px; row-gap: 12px; }
+  .app .dock button > :is(.icon, kbd), .app .dock::after { display: none; }
+  .stage:has(.alerts > .panel) .map-corner { display: none; }
+}

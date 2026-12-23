@@ -2,7 +2,7 @@ import { cancelSite, moveBuilding, placeBuilding, removeDecoration, removePlot, 
 import { answerEvent, isLent } from './events';
 import { checkGoals, pinAmbition } from './goals';
 import { claimIdentity } from './cultures';
-import { dayFractionOf, endTask, endRound, orderVillager, type OrderTarget } from './orders';
+import { dayFractionOf, endTask, endRound, orderVillager, walkingOn, type OrderTarget } from './orders';
 import { villagerPosition } from './positions';
 import { answerSettlers, chooseNewcomers, prepareFestival, unprepareFestival } from './festival';
 import { trade, type Good } from './market';
@@ -79,9 +79,17 @@ function pickToRelease(state: GameState, job: WorkJob): Villager | undefined {
 
 /** Applies a player command. Returns null on success, or why it was refused. A success may finish a goal. */
 export function applyCommand(state: GameState, cmd: Command): string | null {
-  const refusal = runCommand(state, cmd);
+  const spotOf = (v: Villager) => villagerPosition(state, v, state.dayClock, true);
+  const refusal = walkingOn(state, mayBuild(state, cmd), spotOf, () => runCommand(state, cmd));
   if (refusal === null) checkGoals(state);
   return refusal;
+}
+
+/** Whoever has the builder's job, or may be given it by this command. */
+function mayBuild(state: GameState, cmd: Command): Villager[] {
+  const named = cmd.type === 'resolveDecision' ? state.decisions.find((d) => d.id === cmd.decisionId)?.villagerId : 'villagerId' in cmd ? cmd.villagerId : undefined;
+  const hiring = cmd.type === 'changeJobCount' && cmd.job === 'builder' && cmd.delta > 0;
+  return state.villagers.filter((v) => v.job === 'builder' || v.id === named || (hiring && v.job === 'idle'));
 }
 
 function runCommand(state: GameState, cmd: Command): string | null {
