@@ -34,7 +34,11 @@ describe('build menu tabs', () => {
 
 describe('the Village menu', () => {
   it('lies over the goals strip and the map corner once the window is too narrow for all three, but under the toasts (z-index 3)', () => {
-    expect(villageCss).toMatch(/@media \(max-width: 1110px\) \{\s*\.dock-area:has\(\.village-panel\) \{ z-index: 1; \}\s*\.stage:has\(\.village-panel\) :is\(\.goals-strip, \.goals-min, \.map-corner\) \{ z-index: 0; \}/);
+    expect(villageCss).toMatch(/@media \(max-width: 1160px\) \{\s*\.dock-area:has\(\.village-panel\) \{ z-index: 1; \}\s*\.stage:has\(\.village-panel\) :is\(\.goals-strip, \.goals-min, \.map-corner\) \{ z-index: 0; \}/);
+  });
+
+  it('steps to the left of a card on the right (a villager, settlers) when the window has room for both', () => {
+    expect(villageCss).toMatch(/@media \(min-width: 640px\) \{\s*\.stage:has\(\.alerts > \*\) \.village-panel \{ left: clamp\(/);
   });
 
   it('keeps its tabs in place and scrolls only what is under them', () => {

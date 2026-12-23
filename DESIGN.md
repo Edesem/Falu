@@ -264,7 +264,7 @@ Dividers inside a panel are 3px dashed lines in Ink at 35%.
 - Tiers are four flat trays in a row: reached ones carry a pixel tick, the present one is filled with Ink.
 - Every list is a table of rows in fixed columns: icon, name, soft ink source or hint, value or Progress Meter at the right.
 - Section names are 24px (600). An explanation hides behind a small "?" Button beside the name and opens in a tray under it; it is never shown unasked.
-- Below 620px the tabs and tiers stand two by two and hints go under their names. Below 1110px the open menu lies over the goals strip and the map corner.
+- Below 620px the tabs and tiers stand two by two and hints go under their names. Below 1160px the open menu lies over the goals strip and the map corner. When a card stands on the right (a villager, settlers), the menu moves left to clear it.
 
 ### Audio Window
 *One Panel in the middle of the screen (`src/ui/AudioDialog.tsx`), over the title screen or the village.*
