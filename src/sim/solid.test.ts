@@ -182,6 +182,48 @@ describe('solid buildings', () => {
     expect(hasWayOut(s, [30, 30])).toBe(true);
   });
 
+  describe('reaching the village (#777)', () => {
+    /** A village hall, and well away from it a strip 24 long walled in all round, longer than the way out looked for. */
+    const sealed = () => {
+      const s = empty();
+      const wall = (x: number, y: number, w: number, h: number) => Object.assign(addBuilding(s, 'storehouse', { x, y, rot: 0 }, { done: true }), { w, h });
+      addBuilding(s, 'villageHall', { x: 15, y: 15, rot: 0 }, { done: true });
+      const north = wall(40, 39.25, 24, 0.5);
+      wall(40, 40.75, 24, 0.5);
+      wall(28.25, 40, 0.5, 2);
+      const east = wall(51.75, 40, 0.5, 2);
+      return { s, north, east, inside: [40, 40] as [number, number], outside: [40, 35] as [number, number] };
+    };
+
+    it('a long sealed strip is shut in, the ground outside it is not', () => {
+      const { s, inside, outside } = sealed();
+      expect(hasWayOut(s, outside)).toBe(true);
+      expect(hasWayOut(s, inside)).toBe(false);
+      expect(hasWayOut(s, [45, 40])).toBe(false);
+    });
+
+    it('standing right against a wall does not let anyone through it', () => {
+      const { s } = sealed();
+      expect(hasWayOut(s, [40, 39.55])).toBe(false);
+      expect(hasWayOut(s, [40, 38.95])).toBe(true);
+    });
+
+    it('opens when a wall comes down, and shuts again when it goes back up', () => {
+      const { s, east, inside } = sealed();
+      expect(hasWayOut(s, inside)).toBe(false);
+      s.buildings = s.buildings.filter((b) => b !== east);
+      expect(hasWayOut(s, inside)).toBe(true);
+      s.buildings = [...s.buildings, { ...east, id: 5000 }];
+      expect(hasWayOut(s, inside)).toBe(false);
+    });
+
+    it('asks only for a way out where there is no village to reach', () => {
+      const { s, inside } = sealed();
+      s.buildings = s.buildings.filter((b) => b.kind !== 'villageHall');
+      expect(hasWayOut(s, inside)).toBe(true);
+    });
+  });
+
   it('a house is solid as far back as it is drawn, a large one further', () => {
     const s = empty();
     const small = addBuilding(s, 'house', { x: 30, y: 30, rot: 0 }, { done: true });
