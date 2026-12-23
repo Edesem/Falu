@@ -43,6 +43,7 @@ describe('log lines from saves made before lines had a kind', () => {
     ['Júlia Lakatos and Sándor Bogdán are courting.', true, 'love'],
     ['The Szántó family is thinking of leaving: they are cold. You have 5 days to help them.', false, 'warning'],
     ['The gatherers have nothing left in reach to pick. Build a hut by other bushes, or give them other work.', false, 'warning'],
+    ['The quarry has nothing left in reach: the miners bring in no stone. Build a quarry by other rocks, or give them other work.', false, 'warning'],
     ['The Bogdán family joined the village.', true, 'people'],
     ['The Bogdán family moved into their new house.', false, 'people'],
     ['Sándor Bogdán has come of age and wants to become a fisher.', false, 'people'],

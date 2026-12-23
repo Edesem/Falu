@@ -13,7 +13,7 @@ const WORDINGS: [RegExp, LogKind][] = [
   [/ was born to /, 'birth'],
   [/ passed away, aged | line has ended\./, 'death'],
   [/ married .+ and joined | (is|are) courting| engagement /, 'love'],
-  [/ is thinking of leaving: | nothing left in reach | lost to the wolves\.$/, 'warning'],
+  [/ is thinking of leaving: | nothing left in reach\b| lost to the wolves\.$/, 'warning'],
   [/^Falu grew from | has grown into an? /, 'growth'],
   [/ \(fame \d+\)\.$/, 'fame'],
   [/ house has a new /, 'house'],

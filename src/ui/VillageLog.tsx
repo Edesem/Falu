@@ -33,6 +33,7 @@ const VIEWS: { id: NewsView; label: string; about: string; empty: string }[] = [
 const LIST_KEYS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End', ' '];
 
 export function VillageLog() {
+  const { gameId } = useGame();
   const [view, setView] = useState<NewsView>('all');
   const { label, about } = VIEWS.find((v) => v.id === view)!;
   const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>, i: number) => {
@@ -55,7 +56,8 @@ export function VillageLog() {
         ))}
       </div>
       <p className="news-about">{about}</p>
-      <NewsList key={view} view={view} label={label} />
+      {/* A loaded game starts again from its own latest news. */}
+      <NewsList key={`${gameId} ${view}`} view={view} label={label} />
     </section>
   );
 }

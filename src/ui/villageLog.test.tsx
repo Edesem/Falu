@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import balance from '../sim/balance.json';
 import { createFullVillage, type LogEntry } from '../sim/state';
 import { GameStore } from '../sim/store';
@@ -66,6 +66,18 @@ describe('the News menu', () => {
     expect(screen.queryByRole('button', { name: /older/i })).toBeNull();
     // The button that had the focus is gone: it goes to the list, not back to the top of the page.
     expect(document.activeElement).toBe(screen.getByRole('region', { name: 'All news' }));
+  });
+
+  it('starts from the latest news again when another game is loaded while it is open', () => {
+    const store = new GameStore(createFullVillage());
+    store.state.log = season(0);
+    store.save();
+    store.state.log = [...season(0), ...season(5)];
+    store.state.day = 5 * DAYS + 9;
+    render(<GameProvider store={store}><VillageLog /></GameProvider>);
+    expect(screen.queryByText('news 0/0')).toBeNull();
+    act(() => void store.load());
+    expect(screen.getByText('news 0/0')).toBeTruthy();
   });
 
   it('shows everyone behind "and 3 others" on request', () => {
