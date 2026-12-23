@@ -128,7 +128,7 @@ export function advanceDay(state: GameState, sightFrom = 0): void {
   }
   else holdDueFestivals(state); // a season's first day is handled by startSeason, in its own order
   if (state.market?.open) state.market.open = false; // market day is over
-  if (calendarOf(state.day).dayOfSeason === balance.market.dayOfSeason && activeFamilies(state).length >= balance.market.minFamilies) {
+  if (balance.market.daysOfSeason.includes(calendarOf(state.day).dayOfSeason) && activeFamilies(state).length >= balance.market.minFamilies) {
     openMarket(state);
   }
   updateNextFestival(state);

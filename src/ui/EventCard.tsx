@@ -38,8 +38,8 @@ export function EventCard() {
             >
               <span className="choice-name">{opt.label}</span>
               {cost && <span className="choice-price">Costs {cost}</span>}
-              {opt.needs && problem ? (
-                // A shut choice that needs something says why, in place of what it would have done.
+              {(opt.needs || !cost) && problem ? (
+                // A shut choice that needs something, or someone to send, says why, in place of what it would have done.
                 <span className="choice-outcome">{problem}</span>
               ) : (
                 optionOutcomes(state, opt, visitor).map((line) => (

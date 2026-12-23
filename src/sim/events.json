@@ -40,7 +40,10 @@
             { "kind": "chronicle", "text": "Baskets of mushrooms came home from the woods." }
           ]
         },
-        { "label": "Leave them to the squirrels", "effects": [] }
+        {
+          "label": "Leave them to the squirrels",
+          "effects": []
+        }
       ]
     },
     {
@@ -61,7 +64,10 @@
             { "kind": "chronicle", "text": "A wedding feast the village talked about for days." }
           ]
         },
-        { "label": "Keep it simple", "effects": [] }
+        {
+          "label": "Keep it simple",
+          "effects": []
+        }
       ]
     },
     {
@@ -79,7 +85,10 @@
             { "kind": "newcomer" }
           ]
         },
-        { "label": "Wish him well on the road", "effects": [] }
+        {
+          "label": "Wish him well on the road",
+          "effects": []
+        }
       ]
     },
     {
@@ -274,6 +283,575 @@
           "effects": [
             { "kind": "mood", "days": 4 },
             { "kind": "chronicle", "text": "The village enjoyed a golden week." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "storks",
+      "title": "Storks on the chimney",
+      "text": "A pair of storks is carrying sticks to a chimney. The children say they bring luck.",
+      "seasons": ["spring"],
+      "weight": 1,
+      "cooldownDays": 120,
+      "options": [
+        {
+          "label": "Set up an old cartwheel for them",
+          "cost": { "wood": 10 },
+          "effects": [
+            { "kind": "mood", "days": 4 },
+            { "kind": "chronicle", "text": "Storks nested on the cartwheel we put up for them." }
+          ]
+        },
+        {
+          "label": "Leave them to it",
+          "effects": [
+            { "kind": "chronicle", "text": "The storks built their nest without us." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "late-frost",
+      "title": "A late frost",
+      "text": "The night is clear and very cold, and the blossom is out. Smoky fires could keep the frost off.",
+      "seasons": ["spring"],
+      "weight": 1,
+      "cooldownDays": 120,
+      "conditions": { "minResources": { "wood": 40 } },
+      "options": [
+        {
+          "label": "Keep fires burning all night",
+          "cost": { "wood": 20 },
+          "effects": [
+            { "kind": "resource", "resource": "food", "amount": 25 },
+            { "kind": "chronicle", "text": "Our fires saved the blossom from the frost." }
+          ]
+        },
+        {
+          "label": "Hope for the best",
+          "effects": [
+            { "kind": "resource", "resource": "food", "amount": -5 },
+            { "kind": "chronicle", "text": "The frost took some of the blossom." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "berry-canes",
+      "title": "Young berry bushes",
+      "text": "Someone found young berry bushes in the shade of the woods. They would grow better near the houses.",
+      "seasons": ["spring", "autumn"],
+      "weight": 1,
+      "cooldownDays": 120,
+      "options": [
+        {
+          "label": "Send someone to dig them up",
+          "effects": [
+            { "kind": "lend", "count": 1, "days": 1 },
+            { "kind": "bushes", "count": 2 },
+            { "kind": "chronicle", "text": "Two berry bushes from the woods now grow near the village." }
+          ]
+        },
+        {
+          "label": "Leave them where they are",
+          "effects": [
+            { "kind": "chronicle", "text": "The berry bushes stayed in the woods." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "drovers-lamb",
+      "title": "A lamb on the road",
+      "text": "A drover's ewe has lambed on the road, and the lamb cannot keep up with the flock.",
+      "seasons": ["spring"],
+      "weight": 1,
+      "cooldownDays": 120,
+      "conditions": { "minResources": { "food": 30 } },
+      "options": [
+        {
+          "label": "Trade him supplies for the lamb",
+          "cost": { "food": 15 },
+          "effects": [
+            { "kind": "sheep", "count": 1 },
+            { "kind": "chronicle", "text": "A drover left a lamb with us." }
+          ]
+        },
+        {
+          "label": "Wish him a safe road",
+          "effects": [
+            { "kind": "chronicle", "text": "The drover carried the lamb away on his shoulders." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dry-spell",
+      "title": "A dry spell",
+      "text": "It has not rained for days, and the gardens are thirsty.",
+      "seasons": ["summer"],
+      "weight": 1,
+      "cooldownDays": 120,
+      "options": [
+        {
+          "label": "Send two to carry water for a day",
+          "effects": [
+            { "kind": "lend", "count": 2, "days": 1 },
+            { "kind": "resource", "resource": "food", "amount": 30 },
+            { "kind": "chronicle", "text": "Bucket by bucket, the gardens were saved." }
+          ]
+        },
+        {
+          "label": "Wait for rain",
+          "effects": [
+            { "kind": "resource", "resource": "food", "amount": -5 },
+            { "kind": "chronicle", "text": "The rain came late, and the gardens gave a little less." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bee-swarm",
+      "title": "A swarm of bees",
+      "text": "A swarm of bees has settled on a branch at the edge of the village.",
+      "seasons": ["spring", "summer"],
+      "weight": 1,
+      "cooldownDays": 120,
+      "options": [
+        {
+          "label": "Build them a hive",
+          "cost": { "wood": 10 },
+          "effects": [
+            { "kind": "resource", "resource": "food", "amount": 15 },
+            { "kind": "mood", "days": 2 },
+            { "kind": "chronicle", "text": "The bees moved in, and there was honey for everyone." }
+          ]
+        },
+        {
+          "label": "Let them fly on",
+          "effects": [
+            { "kind": "chronicle", "text": "The bees flew on over the hill." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hay-before-rain",
+      "title": "Hay before the rain",
+      "text": "Clouds are building, and our neighbours' hay still lies cut in the meadow.",
+      "seasons": ["summer"],
+      "weight": 1,
+      "cooldownDays": 120,
+      "options": [
+        {
+          "label": "Send two to help for a day",
+          "effects": [
+            { "kind": "lend", "count": 2, "days": 1 },
+            { "kind": "renown", "amount": 2 },
+            { "kind": "chronicle", "text": "We helped bring in our neighbours' hay before the rain." }
+          ]
+        },
+        {
+          "label": "Look after our own work",
+          "effects": [
+            { "kind": "chronicle", "text": "The neighbours brought in what hay they could." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "travellers-tale",
+      "title": "A traveller's tale",
+      "text": "An old traveller asks for supper. He has walked these hills all his life and seen odd corners of them.",
+      "seasons": ["spring", "summer", "autumn"],
+      "weight": 1,
+      "cooldownDays": 120,
+      "conditions": { "minResources": { "food": 20 }, "unheardPlace": true },
+      "options": [
+        {
+          "label": "Give him supper and listen",
+          "cost": { "food": 10 },
+          "needs": "unheardPlace",
+          "effects": [
+            { "kind": "rumours", "count": 1 },
+            { "kind": "chronicle", "text": "A traveller told us of a place in the hills." }
+          ]
+        },
+        {
+          "label": "Point him to the next village",
+          "effects": [
+            { "kind": "chronicle", "text": "The traveller went on before dark." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "timber-merchant",
+      "title": "A timber merchant",
+      "text": "A merchant is passing with an empty cart and would like to fill it with wood.",
+      "seasons": ["spring", "summer", "autumn"],
+      "weight": 1,
+      "cooldownDays": 120,
+      "conditions": { "minResources": { "wood": 80 } },
+      "options": [
+        {
+          "label": "Sell him a cartload",
+          "cost": { "wood": 40 },
+          "effects": [
+            { "kind": "resource", "resource": "coins", "amount": 35 },
+            { "kind": "chronicle", "text": "A merchant drove off with a cartload of our wood." }
+          ]
+        },
+        {
+          "label": "Keep our wood",
+          "effects": [
+            { "kind": "chronicle", "text": "The merchant drove on with an empty cart." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tinkers-cart",
+      "title": "The tinker's cart",
+      "text": "A tinker offers to mend and sharpen every tool in the village before he moves on.",
+      "seasons": ["spring", "summer", "autumn", "winter"],
+      "weight": 1,
+      "cooldownDays": 120,
+      "conditions": { "minTier": 1, "upgradeOpen": "tools" },
+      "options": [
+        {
+          "label": "Hire him for a day",
+          "cost": { "coins": 45 },
+          "effects": [
+            { "kind": "upgrade", "id": "tools" },
+            { "kind": "chronicle", "text": "The tinker left every tool sharp and sound." }
+          ]
+        },
+        {
+          "label": "Our tools will do",
+          "effects": [
+            { "kind": "chronicle", "text": "The tinker took his cart to the next village." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "plums",
+      "title": "Plums by the basket",
+      "text": "The plum trees along the road are so heavy that the branches touch the ground.",
+      "seasons": ["autumn"],
+      "weight": 1,
+      "cooldownDays": 120,
+      "options": [
+        {
+          "label": "Send two to pick for a day",
+          "effects": [
+            { "kind": "lend", "count": 2, "days": 1 },
+            { "kind": "resource", "resource": "food", "amount": 45 },
+            { "kind": "chronicle", "text": "We picked plums until the baskets ran out." }
+          ]
+        },
+        {
+          "label": "Take what we can reach",
+          "effects": [
+            { "kind": "resource", "resource": "food", "amount": 10 },
+            { "kind": "chronicle", "text": "Everyone ate plums on the way home." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "wild-geese",
+      "title": "The wild geese leave early",
+      "text": "The wild geese are flying south already. Some say it means a long winter.",
+      "seasons": ["autumn"],
+      "weight": 1,
+      "cooldownDays": 120,
+      "options": [
+        {
+          "label": "Send two to cut more wood for a day",
+          "effects": [
+            { "kind": "lend", "count": 2, "days": 1 },
+            { "kind": "resource", "resource": "wood", "amount": 70 },
+            { "kind": "chronicle", "text": "When the geese left early, we cut more wood." }
+          ]
+        },
+        {
+          "label": "Trust what is in store",
+          "effects": [
+            { "kind": "chronicle", "text": "The geese left early, and we wished them well." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "poor-harvest",
+      "title": "A neighbour's poor harvest",
+      "text": "The next village had a poor harvest and asks whether we have food to spare.",
+      "seasons": ["autumn", "winter"],
+      "weight": 1,
+      "cooldownDays": 120,
+      "conditions": { "minResources": { "food": 60 } },
+      "options": [
+        {
+          "label": "Send them a cart of food",
+          "cost": { "food": 30 },
+          "effects": [
+            { "kind": "renown", "amount": 3 },
+            { "kind": "mood", "days": 2 },
+            { "kind": "chronicle", "text": "We shared our food with a village in need." }
+          ]
+        },
+        {
+          "label": "We need it ourselves",
+          "effects": [
+            { "kind": "chronicle", "text": "We had no food to spare for the next village." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fireside-tales",
+      "title": "Tales by the fire",
+      "text": "The evening is long and dark, and people would like to sit together and tell stories.",
+      "seasons": ["winter"],
+      "weight": 1,
+      "cooldownDays": 120,
+      "conditions": { "minResources": { "wood": 30 } },
+      "options": [
+        {
+          "label": "Light a big fire for everyone",
+          "cost": { "wood": 10 },
+          "effects": [
+            { "kind": "mood", "days": 5 },
+            { "kind": "chronicle", "text": "We told stories by the fire until late." }
+          ]
+        },
+        {
+          "label": "Early to bed",
+          "effects": [
+            { "kind": "chronicle", "text": "It was a quiet evening, and everyone slept well." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "snowed-in",
+      "title": "A cart in the snow",
+      "text": "A carter is stuck in a snowdrift on the road to the village.",
+      "seasons": ["winter"],
+      "weight": 1,
+      "cooldownDays": 120,
+      "options": [
+        {
+          "label": "Send two to dig him out",
+          "effects": [
+            { "kind": "lend", "count": 2, "days": 1 },
+            { "kind": "resource", "resource": "coins", "amount": 10 },
+            { "kind": "renown", "amount": 1 },
+            { "kind": "chronicle", "text": "We dug a carter out of the snow, and he paid us for it." }
+          ]
+        },
+        {
+          "label": "Give him a bed until it thaws",
+          "effects": [
+            { "kind": "mood", "days": 1 },
+            { "kind": "chronicle", "text": "A carter stayed with us until the road was clear." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ice-on-the-pond",
+      "title": "Ice for sliding",
+      "text": "The low ground has frozen hard, and the children want to slide on it.",
+      "seasons": ["winter"],
+      "weight": 1,
+      "cooldownDays": 120,
+      "conditions": { "people": ["child"] },
+      "options": [
+        {
+          "label": "Send someone to clear the snow",
+          "effects": [
+            { "kind": "lend", "count": 1, "days": 1 },
+            { "kind": "mood", "days": 4 },
+            { "kind": "chronicle", "text": "The children slid on the ice all day." }
+          ]
+        },
+        {
+          "label": "Build a snowman instead",
+          "effects": [
+            { "kind": "chronicle", "text": "A very large snowman stood in the village." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "good-sledging",
+      "title": "Good sledging snow",
+      "text": "The snow is firm, and logs slide over it with hardly a push.",
+      "seasons": ["winter"],
+      "weight": 1,
+      "cooldownDays": 120,
+      "options": [
+        {
+          "label": "Send two to haul logs for a day",
+          "effects": [
+            { "kind": "lend", "count": 2, "days": 1 },
+            { "kind": "resource", "resource": "wood", "amount": 80 },
+            { "kind": "chronicle", "text": "We brought the logs home by sledge." }
+          ]
+        },
+        {
+          "label": "Stay in the warm",
+          "effects": [
+            { "kind": "mood", "days": 2 },
+            { "kind": "chronicle", "text": "We let the good snow go by and stayed by the stove." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fish-in-the-stream",
+      "title": "Fish in the stream",
+      "text": "The stream is full of fish this week.",
+      "seasons": ["spring", "summer"],
+      "weight": 1,
+      "cooldownDays": 120,
+      "options": [
+        {
+          "label": "Send someone to fish for a day",
+          "effects": [
+            { "kind": "lend", "count": 1, "days": 1 },
+            { "kind": "resource", "resource": "food", "amount": 35 },
+            { "kind": "chronicle", "text": "There was fish on every table." }
+          ]
+        },
+        {
+          "label": "Leave them be",
+          "effects": [
+            { "kind": "chronicle", "text": "The fish swam on upstream." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lost-purse",
+      "title": "A purse on the road",
+      "text": "Someone has found a purse of coins lying on the road.",
+      "seasons": ["spring", "summer", "autumn", "winter"],
+      "weight": 1,
+      "cooldownDays": 120,
+      "options": [
+        {
+          "label": "Look for its owner",
+          "effects": [
+            { "kind": "renown", "amount": 2 },
+            { "kind": "chronicle", "text": "We found the owner of a lost purse, who told everyone about us." }
+          ]
+        },
+        {
+          "label": "Keep it for the village",
+          "effects": [
+            { "kind": "resource", "resource": "coins", "amount": 20 },
+            { "kind": "chronicle", "text": "Nobody asked for the purse, so the village kept it." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "old-oak",
+      "title": "The old oak",
+      "text": "A great old oak has begun to lean. It would give a lot of timber, but people like to rest in its shade.",
+      "seasons": ["spring", "summer", "autumn", "winter"],
+      "weight": 1,
+      "cooldownDays": 120,
+      "options": [
+        {
+          "label": "Fell it for the timber",
+          "effects": [
+            { "kind": "resource", "resource": "wood", "amount": 50 },
+            { "kind": "chronicle", "text": "The old oak was felled, and its wood was put to good use." }
+          ]
+        },
+        {
+          "label": "Prop it up and let it stand",
+          "effects": [
+            { "kind": "mood", "days": 4 },
+            { "kind": "chronicle", "text": "The old oak still stands, with a prop to lean on." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "travellers-at-dusk",
+      "title": "Travellers at dusk",
+      "text": "A small group of travellers asks for a roof and something to eat for one night.",
+      "seasons": ["spring", "summer", "autumn"],
+      "weight": 1,
+      "cooldownDays": 120,
+      "conditions": { "minResources": { "food": 25 } },
+      "options": [
+        {
+          "label": "Feed them and give them beds",
+          "cost": { "food": 12 },
+          "effects": [
+            { "kind": "renown", "amount": 2 },
+            { "kind": "chronicle", "text": "Travellers stayed the night and spoke well of us afterwards." }
+          ]
+        },
+        {
+          "label": "Show them the way to the next village",
+          "effects": [
+            { "kind": "chronicle", "text": "The travellers went on by lantern light." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "footrace",
+      "title": "A race against the next village",
+      "text": "The next village has challenged us to a friendly race over the hill.",
+      "seasons": ["spring", "summer"],
+      "weight": 1,
+      "cooldownDays": 120,
+      "options": [
+        {
+          "label": "Send our fastest runner",
+          "effects": [
+            { "kind": "chance", "chance": 0.5, "win": { "text": "Our runner came home first!", "effects": [{ "kind": "renown", "amount": 2 }, { "kind": "mood", "days": 3 }] }, "lose": { "text": "Our runner came second, and everyone cheered anyway.", "effects": [{ "kind": "mood", "days": 2 }] } }
+          ]
+        },
+        {
+          "label": "We are too busy to race",
+          "effects": [
+            { "kind": "chronicle", "text": "The race was run without us." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "stray-dog",
+      "title": "A stray dog",
+      "text": "A friendly dog has followed someone home and will not leave.",
+      "seasons": ["spring", "summer", "autumn", "winter"],
+      "weight": 1,
+      "cooldownDays": 120,
+      "options": [
+        {
+          "label": "Feed it and let it stay",
+          "cost": { "food": 5 },
+          "effects": [
+            { "kind": "mood", "days": 3 },
+            { "kind": "chronicle", "text": "A stray dog made the village its home." }
+          ]
+        },
+        {
+          "label": "Look for its owner",
+          "effects": [
+            { "kind": "renown", "amount": 1 },
+            { "kind": "chronicle", "text": "We took a lost dog home to its owner." }
           ]
         }
       ]

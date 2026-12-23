@@ -129,7 +129,8 @@ describe('families thinking of leaving', () => {
     s.settings.cozy = true;
     freezeFor(s, 15);
     expect(s.families.every((f) => f.leftOnDay === undefined)).toBe(true);
-    expect(s.villagers).toHaveLength(14);
+    expect(s.log.some((l) => /moved on|left the village/.test(l.text))).toBe(false);
+    expect(s.families.every((f) => s.villagers.some((v) => v.familyId === f.id))).toBe(true);
   });
 
   it('in the cozy setting a family in hardship is worried, never leaving', () => {
@@ -223,7 +224,7 @@ describe('season summary', () => {
     expect(s.summary).toBeDefined();
     expect(s.summary!.season).toBe('summer');
     expect(s.summary!.food).toBeCloseTo(s.resources.food);
-    expect(s.summary!.people).toBe(14);
+    expect(s.summary!.people).toBe(s.villagers.length);
     expect(s.summary!.story).toMatch(/family/);
   });
 });
@@ -288,17 +289,15 @@ describe('a first winter', () => {
 describe('coming of age', () => {
   it('a child turning 15 usually takes up the family trade, or asks to do something else', () => {
     const s = createFullVillage(3);
-    for (let d = 0; d < YEAR; d++) {
-      advanceDay(s);
-      s.summary = undefined;
-    }
+    const know = new Map(s.families.map((f) => [f.id, f.tradeSkill])); // what they inherit: a family goes on learning after that
+    for (let d = 0; d < D; d++) advanceDay(s); // both turn 15 with the first season
     for (const name of ['Márton', 'Sándor']) {
       const v = person(s, name);
       expect(v.age).toBeGreaterThanOrEqual(15);
       const wish = s.decisions.find((d) => d.type === 'comingOfAge' && d.villagerId === v.id);
       const f = s.families.find((x) => x.id === v.familyId)!;
       // Either they ask for something else, or they take up the trade and inherit the family know-how.
-      if (!wish) expect(v.skills[f.trade[0]]).toBeGreaterThanOrEqual(f.tradeSkill - 1e-9);
+      if (!wish) expect(v.skills[f.trade[0]]).toBeGreaterThanOrEqual(know.get(f.id)! - 1e-9);
     }
   });
 

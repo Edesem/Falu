@@ -30,6 +30,7 @@ describe('SeasonSummary', () => {
   it('shows at a season change and continues the game when closed', () => {
     const store = new GameStore(createFullVillage());
     for (let i = 0; i < balance.daysPerSeason; i++) advanceDay(store.state);
+    store.state.events.pending = undefined; // a card opened on the way
     renderWith(<SeasonSummary />, store);
     expect(screen.getByRole('dialog').textContent).toMatch(/Summer, Year 1/);
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
@@ -50,6 +51,10 @@ describe('SeasonSummary', () => {
     store.setSpeed('normal');
     for (let i = 0; i < 1000 && !store.state.summary; i++) {
       store.elapse(60_000);
+      if (store.state.events.pending) {
+        store.dispatch({ type: 'answerEvent', option: 1 }); // so does an event card
+        store.resume();
+      }
       if (store.speed === 'paused' && store.state.market?.open) {
         store.dispatch({ type: 'closeMarket' }); // market day pauses too; carry on as the player would
         store.resume();
