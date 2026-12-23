@@ -8,7 +8,7 @@ import { WASH_COLOURS } from '../sim/houseUpgrades';
 import type { HouseOptions } from '../sim/map';
 import { createInitialState } from '../sim/state';
 import { buildingKey, buildingModel, buildingModelUnmerged, HOUSE_SCALE, type BuildingLook } from './buildings';
-import { LARGE_HOUSE_EXTRA, LONG_HOUSE, loadLongHouse, longHouseSpot, longHouseModel, parseLongHouse, setLongHouseModel, startLongHouse, thatchShade, usesLongHouse, type LongHouseModel } from './longHouse';
+import { addLongHouse, LARGE_HOUSE_EXTRA, LONG_HOUSE, loadLongHouse, longHouseSpot, longHouseModel, parseLongHouse, setLongHouseModel, startLongHouse, thatchShade, usesLongHouse, type LongHouseModel } from './longHouse';
 import { texture } from './materials';
 import { ADULT_HEIGHT } from './scale';
 
@@ -217,6 +217,37 @@ describe('a house built from the model', () => {
     expect(width('large')).toBeGreaterThan(width('small'));
   });
 
+  it('leaves the yard door its own size on a large house', async () => {
+    const model = await modelFromDisk();
+    const doorLength = (large: boolean) => {
+      const style = Object.fromEntries(model.parts.map((p) => [p.name, new THREE.MeshStandardMaterial({ name: p.name })]));
+      const holder = addLongHouse(new THREE.Group(), model, style, large);
+      const zs: number[] = [];
+      for (const m of meshes(holder)) {
+        if ((m.material as THREE.Material).name !== 'wood') continue;
+        const at = m.geometry.getAttribute('position');
+        for (let i = 0; i < at.count; i++) if (at.getX(i) > LONG_HOUSE.hw - 0.01 && at.getY(i) < 0.36 && at.getZ(i) > 0.2) zs.push(at.getZ(i));
+      }
+      return Math.max(...zs) - Math.min(...zs);
+    };
+    expect(doorLength(true)).toBeCloseTo(doorLength(false));
+  });
+
+  it('gives the long side walls of a large house windows towards the back', async () => {
+    const model = await modelFromDisk();
+    for (const modelled of [true, false]) {
+      setLongHouseModel(modelled ? model : undefined);
+      const { s, b } = houseWith({ ...THATCHED_PORCH, size: 'large', roof: modelled ? 'thatch' : 'shingle' });
+      b.rot = 0;
+      const body = buildingModelUnmerged(s, b, look).getObjectByName('body')!;
+      const windows = body.children.filter((c) => c.name === 'window');
+      for (const side of [-1, 1]) {
+        const back = windows.filter((w) => Math.sign(w.position.x) === side && w.position.z > 0.35);
+        expect(back.length, `${modelled ? 'model' : 'plain'} side ${side}`).toBeGreaterThan(0);
+      }
+    }
+  });
+
   it('runs a large house back through its plot, the model and the plain house alike', async () => {
     // Plot-local z: the plot's front is at -0.5 and it is `plotDepth` deep.
     const back = balance.map.plotDepth - 0.5;
@@ -259,7 +290,8 @@ describe('a house built from the model', () => {
       return undefined;
     };
     const z = wellZ('large');
-    if (z !== undefined) expect(z).toBeGreaterThan(1.9);
+    expect(z, 'no house id gave a well').toBeDefined();
+    expect(z!).toBeGreaterThan(1.9);
   });
 
   it('leaves the key of a house that does not use the model alone, so it is not redrawn when the model arrives', async () => {

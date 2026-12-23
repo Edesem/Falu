@@ -40,7 +40,8 @@ export function thatchShade(roofTint: number): number {
  * keep their shape. (Worked out with `HOUSE_SCALE`: it leaves the house about 0.3 short of the plot's back fence.)
  */
 export const LARGE_HOUSE_EXTRA = 0.91;
-const STRETCH_FROM = 0.31;
+/** Behind the yard door (it ends at 0.38) and before the end of the walls (0.4), so no door or window is pulled long. */
+const STRETCH_FROM = 0.385;
 
 export function longHouseScale(large: boolean): THREE.Vector3 {
   return large ? new THREE.Vector3(1.1, 1, 1) : new THREE.Vector3(1, 1, 1);

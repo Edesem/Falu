@@ -78,8 +78,9 @@ export const fonoGlass = markShared(new THREE.MeshStandardMaterial({ color: '#2c
 /** Window glass of lived-in houses: it glows with lamplight after dark (the view sets the glow). */
 export const litGlass = markShared(new THREE.MeshStandardMaterial({ color: '#2c3a4a', roughness: 0.25, emissive: '#ffb04a', emissiveIntensity: 0 }));
 
-function window(g: THREE.Object3D, shutters: string, x: number, y: number, z: number, rotY: number, lit: boolean | THREE.Material = false): void {
+function window(g: THREE.Object3D, shutters: string, x: number, y: number, z: number, rotY: number, lit: boolean | THREE.Material = false): THREE.Group {
   const w = new THREE.Group();
+  w.name = 'window';
   w.position.set(x, y, z);
   w.rotation.y = rotY;
   part(w, box(0.1, 0.12, 0.012), mat('#efe6d6'), 0, 0, 0);
@@ -87,6 +88,7 @@ function window(g: THREE.Object3D, shutters: string, x: number, y: number, z: nu
   part(w, box(0.075, 0.008, 0.016), mat('#efe6d6'), 0, 0, 0.004);
   for (const side of [-1, 1]) part(w, box(0.045, 0.12, 0.012), mat(shutters), side * 0.075, 0, 0.004);
   g.add(w);
+  return w;
 }
 
 /** The house of a family: whitewashed, steep roof with its gable to the street, and its own small differences. */
@@ -181,6 +183,18 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
         part(body, cyl(0.016, 0.02, wallH - 0.04, 6), mat('#7a5232'), hw + 0.11, 0.04 + (wallH - 0.04) / 2, z);
       }
       part(body, box(0.02, 0.06, len * 0.8), mat('#7a5232'), hw + 0.11, 0.14, len * 0.05);
+    }
+  }
+  if (large) {
+    // The stretch of side wall a larger house adds gets its own windows.
+    const y = model ? 0.2 : wallH * 0.6;
+    for (const z of model ? [0.65, 1.0] : [0.5]) {
+      for (const side of [-1, 1]) {
+        const w = window(body, shutterColour, side * (hw + 0.006), y, z, (side * Math.PI) / 2, lit);
+        // The model's windows are smaller than the ones built in code.
+        if (model) w.scale.setScalar(0.72);
+        if (has('windowFlowers')) flowerBox(body, side * (hw + 0.03), y - 0.08, z, winter, b.id, dl!.flowers, Math.PI / 2);
+      }
     }
   }
   if (v.woodpile) woodpile(g, -hw * S - 0.1, 0.1 + z0, winter);
