@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { BUILDING_SPECS } from '../sim/map';
-import { jobsOpenTo } from '../sim/jobs';
+import { jobsOpenTo, skillBonuses } from '../sim/jobs';
+import { Icon } from './icons';
 import { siteStatus, type SiteStatus } from '../sim/siteStatus';
 import balance from '../sim/balance.json';
 import { bearsBerries, isSapling, isStump, saplingSeasonsLeft } from '../sim/nodes';
@@ -9,7 +10,7 @@ import { storageCap } from '../sim/building';
 import { hallStage, TIERS } from '../sim/progression';
 import { fullName } from '../sim/names';
 import { explorers, isKnown, placeDef, rumourText } from '../sim/places';
-import { ageGroupOf, familyOf, JOBS, type GameState, type Job, type Task } from '../sim/state';
+import { ageGroupOf, familyOf, JOBS, type GameState, type Job, type Task, type Villager } from '../sim/state';
 import { BUILDING_LABELS, CULTURE_LABELS, JOB_LABELS } from './labels';
 import { NODE_LABELS, NODE_YIELD_LABELS, RESOURCE_LABELS } from './labels';
 import { goodName, recipes, workshopJobsOf, workshopStatus } from '../sim/workshops';
@@ -87,14 +88,14 @@ export function Inspector() {
     const spouse = state.villagers.find((x) => x.id === v.spouseId);
     const partner = spouse ?? state.villagers.find((x) => x.id === v.betrothedId);
     return (
-      <section className="panel inspector">
+      <section className="panel inspector villager-card">
         {close}
         <h2>{fullName(state, v)}</h2>
-        <p>
-          {CULTURE_LABELS[fam.culture]} · {v.age} years ({ageGroupOf(v)}) · the {fam.surname} family
+        <p className="facts">
+          {v.age} years ({ageGroupOf(v)}) · {CULTURE_LABELS[fam.culture]}
         </p>
         {partner && (
-          <p>
+          <p className="facts">
             {partner === spouse ? 'Married to' : 'Courting'} {fullName(state, partner)}
           </p>
         )}
@@ -110,9 +111,7 @@ export function Inspector() {
             />
           </div>
         )}
-        <p className="order">
-          {v.task ? orderText(state, v.task) : 'Click a tree, stone, bush, sheep or building site to send them there, or right-click (on a touch screen, press and hold) the ground to walk them to a spot.'}
-        </p>
+        <p className="order">{v.task ? orderText(state, v.task) : 'Click a tree, stone, bush, sheep or building site to send them there. Right-click (or press and hold) the ground to walk them.'}</p>
         {v.carrying && v.carrying.amount >= 1 && (
           <p className="carrying">
             Carrying {Math.floor(v.carrying.amount + 1e-6)} {RESOURCE_LABELS[v.carrying.resource].toLowerCase()}
@@ -123,15 +122,7 @@ export function Inspector() {
             Cancel order
           </button>
         )}
-        <ul className="skills">
-          {Object.entries(v.skills)
-            .filter(([, n]) => (n ?? 0) > 0)
-            .map(([j, n]) => (
-              <li key={j}>
-                {JOB_LABELS[j as Job]} skill +{Math.round((n ?? 0) * 100)}%
-              </li>
-            ))}
-        </ul>
+        <SkillList state={state} villager={v} />
       </section>
     );
   }
@@ -240,6 +231,41 @@ export function Inspector() {
       )}
       {b.done ? <p>Finished</p> : <SiteProgress status={siteStatus(state, b, game.dayFraction)} />}
     </section>
+  );
+}
+
+/** The longest bar: the most practised skill with the family trade on top. */
+const BEST_BONUS = (1 + balance.work.maxSkill) * (1 + balance.work.familyTradeBonus) - 1;
+const percent = (n: number) => Math.round(n * 100);
+
+/** A villager's job bonuses, best first, each with a bar so they compare at a glance. */
+function SkillList({ state, villager }: { state: GameState; villager: Villager }) {
+  const bonuses = skillBonuses(state, villager);
+  if (bonuses.length === 0) return null;
+  const width = (n: number) => ({ width: `${(n / BEST_BONUS) * 100}%` });
+  return (
+    <>
+      <h3 id="skill-bonuses">Skill bonuses</h3>
+      <ul className="skills" aria-labelledby="skill-bonuses">
+        {bonuses.map((b) => (
+          <li key={b.job} aria-current={b.job === villager.job || undefined}>
+            <span className="skill-name">
+              <Icon name={b.job} /> {JOB_LABELS[b.job]}
+            </span>
+            <span className="skill-value">+{percent(b.total)}%</span>
+            <span className="skill-bar" aria-hidden="true">
+              <span className="practised" style={width(b.skill)} />
+              {b.family && <span className="family-part" style={width(b.total - b.skill)} />}
+            </span>
+            {b.family && (
+              <span className="skill-note">
+                <Icon name="families" size={9} /> Family trade, skill +{percent(b.skill)}%
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 

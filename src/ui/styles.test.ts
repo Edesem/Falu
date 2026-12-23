@@ -71,3 +71,15 @@ describe('cross-stitch band', () => {
     expect(declarationsFor('.app .dock::after')).toMatch(/(^|;|\s)height:\s*21px/);
   });
 });
+
+describe('the villager menu', () => {
+  it('has the right-hand column to itself: hidden places step aside and it stops above the minimap', () => {
+    expect(declarationsFor('.stage:has(.villager-card) .discoveries')).toMatch(/display:\s*none/);
+    expect(declarationsFor('.stage:has(.villager-card) .alerts')).toMatch(/max-height:/);
+  });
+
+  it('ties the family trade note to its part of the bar by colour', () => {
+    expect(declarationsFor('.skill-note .icon')).toMatch(/color:\s*var\(--river\)/);
+    expect(declarationsFor('.skill-bar .family-part')).toMatch(/background:\s*var\(--river\)/);
+  });
+});

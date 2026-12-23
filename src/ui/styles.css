@@ -101,7 +101,6 @@ h2 { font: 600 16px/1.2 var(--serif); margin: 0 0 8px; color: var(--wood); lette
 .site-progress { height: 12px; border-radius: 6px; background: #d8c6a4; overflow: hidden; margin: 6px 0; }
 .site-progress-fill { height: 100%; background: #79b34a; border-radius: 6px; transition: width 0.4s linear; }
 .site-status { color: #5b4b36; font-size: 13px; }
-.skills { margin: 4px 0 0; padding-left: 18px; }
 
 .cozy { font-size: 13px; }
 .modal-backdrop { position: fixed; inset: 0; background: rgba(30, 22, 12, 0.45); display: grid; place-items: center; z-index: 10; }
@@ -438,6 +437,9 @@ nav.menu-buttons button { font-size: 24px; padding: 12px 16px; }
 /* The bottom right corner: what there is to find, over the map of what has been seen. */
 .map-corner { position: absolute; right: 12px; bottom: 12px; z-index: 3; width: 230px; max-width: 34vw; display: flex; flex-direction: column; align-items: flex-end; gap: 14px; pointer-events: none; }
 .map-corner > * { pointer-events: auto; }
+/* A villager's menu is tall: the list of hidden places steps aside, and the menu scrolls before it meets the minimap. */
+.stage:has(.villager-card) .discoveries { display: none; }
+.stage:has(.villager-card) .alerts { max-height: calc(100% - 200px); }
 .minimap-frame { position: relative; width: 200px; max-width: 100%; line-height: 0; }
 .minimap { width: 100%; height: auto; background: #000; image-rendering: pixelated; cursor: pointer; }
 .minimap-frame .map-place { position: absolute; width: 20px; height: 20px; margin: -10px 0 0 -10px; padding: 0; font: 700 16px/20px var(--pixel); text-align: center; color: var(--red); background: var(--parch); border: 0; border-radius: 0; box-shadow: 0 0 0 2px var(--ink); }
@@ -659,6 +661,22 @@ body { font: 400 16px/1.35 var(--pixel); color: var(--ink); background: var(--li
 .choice-price { font-weight: 700; }
 .choice-name + span { border-top: var(--px) dashed rgba(74, 18, 16, 0.35); margin-top: 6px; padding-top: 6px; }
 .app hr, .app .menu-popup hr { border: 0; border-top: var(--px) dashed rgba(74, 18, 16, 0.35); }
+
+/* The villager menu: who they are, their job, then what they are best at. */
+.app .inspector .facts { margin: 0; color: var(--ink-soft); }
+.app .inspector h3 { margin: 16px 0 6px; padding-top: 12px; border-top: var(--px) dashed rgba(74, 18, 16, 0.35); }
+.skills { list-style: none; margin: 0; padding: 0; }
+.skills li { display: grid; grid-template-columns: 1fr auto; row-gap: var(--px); padding: 6px; }
+.skills li[aria-current] { background: var(--snow); box-shadow: 0 0 0 var(--px) var(--ink); }
+.skills li + li { margin-top: 6px; }
+.skill-name, .skill-value { font-weight: 700; }
+.skill-name { display: flex; align-items: center; gap: 6px; }
+.skill-value { font-variant-numeric: tabular-nums; text-align: right; }
+.skill-bar { grid-column: 1 / -1; display: flex; height: calc(2 * var(--px)); background: var(--parch-shade); }
+.skill-bar .practised { background: var(--forest); }
+.skill-bar .family-part { background: var(--river); }
+.skill-note { grid-column: 1 / -1; color: var(--ink-soft); }
+.skill-note .icon { color: var(--river); }
 
 /* The top bar: an ink beam with the stitch band under it; stocks are small parchment chips. */
 .app .topbar { background: var(--ink); color: var(--parch); box-shadow: 0 calc(2 * var(--px)) 0 0 var(--drop); padding: 6px 14px 30px; }
