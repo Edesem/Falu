@@ -6,7 +6,7 @@ import { grantRenown } from './renown';
 import { familyName, nameOfSex } from './names';
 import { fameLevel, fameProducts, famousTrades, recordPrize } from './fame';
 import { nextRandom } from './rng';
-import { addStock, goodName, productDefs, stockOf } from './workshops';
+import { addStock, goodName, hasLearned, isProduct, productDefs, stockOf } from './workshops';
 import { activeFamilies, addLog, ageGroupOf, marryFoundingCouple, type Culture, type Family, type FamilyCandidate, type GameState, type WorkJob } from './state';
 import { calendarOf, capitalise, SEASONS, YEAR_DAYS, type Season } from './calendar';
 import { familyFoodNeed, fonoWarm, leave } from './winter';
@@ -205,6 +205,12 @@ export function festivalWarnings(state: GameState, id?: string): string[] {
 /** The choices a festival offers; none for an unknown festival or one that leaves them out. */
 export function festivalChoices(id: string): FestivalChoice[] {
   return calendar.find((d) => d.id === id)?.choices ?? [];
+}
+
+/** The choices to list for this village: one that costs a product waits until the village has learned to make it (a prepared one stays, so it can be taken back). */
+export function offeredChoices(state: GameState, id: string): FestivalChoice[] {
+  const made = state.festival.prepared?.[id] ?? [];
+  return festivalChoices(id).filter((c) => made.includes(c.id) || Object.keys(c.cost).every((r) => !isProduct(r) || hasLearned(state, r)));
 }
 
 /** 0 poor, 1 good, 2 great, 3 legendary. */
