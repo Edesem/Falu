@@ -31,6 +31,10 @@ describe('what a villager is seen doing', () => {
     expect(activityOf(s, vil({ job: 'idle', task: gather('tree', 'work') }), 0.02)).toBe('chop');
   });
 
+  it('is at rest at the very start of the day, before anyone has taken a step', () => {
+    expect(activityOf(s, vil({ job: 'farmer' }), 0)).toBe('rest');
+  });
+
   it('builders hammer only when there is something to build', () => {
     const t = createInitialState(1, 'x');
     for (const b of t.buildings) b.done = true;

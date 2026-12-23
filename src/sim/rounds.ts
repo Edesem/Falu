@@ -96,7 +96,12 @@ function step(s: GameState, v: Villager, r: Round, dt: number, window: number): 
     return;
   }
   // Resting because there was nothing to bring in: back to it once there is, say when the full stores get room.
-  if (r.leg === 'done' && !v.carrying && left(s, v, r.job) >= 1) return setOut(s, v, r, r.at);
+  if (r.leg === 'done') {
+    // A load the full stores could not take goes in first.
+    if (v.carrying?.resource === resource) deposit(s, v);
+    if (!v.carrying && left(s, v, r.job) >= 1) setOut(s, v, r, r.at);
+    return;
+  }
   if (r.leg !== 'work') return;
   const share = left(s, v, r.job);
   const held = v.carrying?.amount ?? 0;

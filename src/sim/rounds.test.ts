@@ -201,6 +201,20 @@ describe('the working day of a woodcutter', () => {
   });
 });
 
+describe('a woodcutter left holding a load', () => {
+  it('puts it away and carries on once the stores have room', () => {
+    const { s, who, tree } = setup('woodcutter');
+    const store = watch(s, 0.2);
+    s.resources.wood = storageCap(s);
+    store.elapse(msAtDayFraction(0.45) - msAtDayFraction(0.2));
+    expect(who.carrying?.resource).toBe('wood');
+    s.resources.wood = 0;
+    const before = tree.amount;
+    store.elapse(msAtDayFraction(0.7) - msAtDayFraction(0.45));
+    expect(tree.amount).toBeLessThan(before);
+  });
+});
+
 describe('a farmer at work', () => {
   it('has finished the round at dusk, even when the day is played to its end in one go', () => {
     const { s, who } = setup('farmer');
