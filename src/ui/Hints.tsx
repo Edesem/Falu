@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { hints } from '../sim/hints';
 import { MinimizeButton, MinimizedBar, useMinimized } from './Minimized';
+import { Icon } from './icons';
 import { useGame } from './useGame';
 
 export function Hints() {
@@ -26,7 +27,7 @@ export function Hints() {
       <span className="hints-buttons">
         <MinimizeButton label="instructions" onClick={() => setMinimized(true)} />
         <button className="small" aria-label="Hide hints" title="Close hints" onClick={() => setHidden(true)}>
-          ✕
+          <Icon name="close" />
         </button>
       </span>
     </aside>

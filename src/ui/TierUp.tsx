@@ -1,5 +1,6 @@
 import { tierOpens, TIERS } from '../sim/progression';
 import { useGame } from './useGame';
+import { Icon } from './icons';
 
 /** A full-width card when the village grows into a new tier: shown once, for the oldest tier not yet told. */
 export function TierUp() {
@@ -13,7 +14,7 @@ export function TierUp() {
   return (
     <div className="tier-up" role="dialog" aria-label="Village grew" data-testid="tier-up">
       <div className="tier-up-title">
-        <span aria-hidden>🏘️</span> Falu is now a {t.name.en} <i>({t.name.hu})</i>
+        <Icon name="village" size={27} /> Falu is now a {t.name.en} <i>({t.name.hu})</i>
       </div>
       <p>
         {t.reward > 0 && <b>+{t.reward} Renown. </b>}

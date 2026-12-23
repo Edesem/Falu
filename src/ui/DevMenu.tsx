@@ -6,6 +6,7 @@ import { exploredFraction } from '../sim/fog';
 import { TIERS } from '../sim/progression';
 import { clockHour, fractionAt } from '../view/daylight';
 import { isGameKey } from './useKeyboardControls';
+import { Icon } from './icons';
 import { BUILDING_LABELS } from './labels';
 import { useGame } from './useGame';
 
@@ -52,7 +53,7 @@ export function DevMenu({ available = devMenuAvailable(import.meta.env.DEV, wind
     <aside className="dev-menu" role="dialog" aria-label="Dev menu">
       <header>
         <strong>Dev menu</strong>
-        <button className="small" aria-label="Close dev menu" onClick={() => setOpen(false)}>✕</button>
+        <button className="small" aria-label="Close dev menu" onClick={() => setOpen(false)}><Icon name="close" /></button>
       </header>
       <p className="dev-readout">
         Day {game.state.day} · Year {date.year}, {capitalise(season)} {date.dayOfSeason}/{balance.daysPerSeason} · {formatHour(hour)}

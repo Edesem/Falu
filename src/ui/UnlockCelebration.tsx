@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { NODES, nodeState } from '../sim/progression';
 import { unlockSentence, unlockedList } from '../sim/unlocks';
 import { useGame } from './useGame';
+import { Icon } from './icons';
 
 const SHOW_MS = 7000;
 
@@ -67,10 +68,10 @@ export function UnlockCelebration() {
   if (!message) return null;
   return (
     <div className={`toast celebration${big ? ' big' : ''}`} role="status" data-testid="celebration" key={message}>
-      <span aria-hidden>✨</span>
+      <Icon name="sparkle" size={27} />
       <span>{message}</span>
       <button className="small" aria-label="Dismiss celebration" onClick={() => { setMessage(null); setBig(false); }}>
-        ✕
+        <Icon name="close" />
       </button>
     </div>
   );

@@ -163,7 +163,7 @@ describe('Notice: refusals float over the village', () => {
 });
 
 describe('Inspector: a card only while something is picked', () => {
-  it('closes with its ✕ button', () => {
+  it('closes with its close button', () => {
     const store = new GameStore();
     renderWith(
       <>

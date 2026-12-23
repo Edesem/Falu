@@ -1,6 +1,7 @@
 import { festivalOrHarvest, festivalChoices, festivalExpectation, festivalName, festivalReadiness, festivalWarnings, upcomingFestivals } from '../sim/festival';
 import { stockOf } from '../sim/workshops';
 import { useGame } from './useGame';
+import { Icon } from './icons';
 
 export function FestivalPanel() {
   const game = useGame();
@@ -66,7 +67,7 @@ export function FestivalPanel() {
         <ul className="needs readiness" aria-label="What it asks for">
           {readiness.map((r) => (
             <li key={r.label} data-met={r.met}>
-              <span aria-hidden="true">{r.met ? '✓' : '✗'}</span> {r.label}
+              <Icon name={r.met ? 'check' : 'close'} /> {r.label}
             </li>
           ))}
         </ul>
