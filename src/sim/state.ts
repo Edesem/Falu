@@ -308,7 +308,7 @@ export interface Place {
   rumouredOn?: number;
   /** The day its card was answered: nothing more to find there. */
   visitedOn?: number;
-  /** No way there was found when the village had this many paths; a new path (a bridge, perhaps) is worth another look. */
+  /** No way there was found when this path (its id) was the newest; a new one (with a bridge, perhaps) is worth another look. */
   cutOff?: number;
   /** A passing place is gone from this day on. */
   leavesOn?: number;

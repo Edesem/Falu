@@ -1408,7 +1408,10 @@ export function VillageView() {
       // Gatherers' bars go on a festival evening; a site's bar stays, as the house is still going up.
       const bars = workBars(s, walkers.isWalking);
       workBarSprites.update(festivalHeldToday(s) && frac >= WORK_DAY.leaveWork ? bars.filter((b) => b.site) : bars, (x, y) => terrainHeight(s.map, x, y));
-      for (const [id, { sprite }] of placeMarks) sprite.position.y = terrainHeight(s.map, sprite.position.x, sprite.position.z) + MARK_HEIGHT + Math.sin(t * 2 + id) * 0.12;
+      for (const [id, { sprite }] of placeMarks) {
+        sprite.visible = !uiRef.current.photo; // a photo shows the land, not the game's marks
+        sprite.position.y = terrainHeight(s.map, sprite.position.x, sprite.position.z) + MARK_HEIGHT + Math.sin(t * 2 + id) * 0.12;
+      }
       for (const b of badges) b.position.y = Math.sin(t * 2.5) * 0.05;
 
       wind.value = t;

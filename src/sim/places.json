@@ -49,7 +49,7 @@
       "text": "The climb is steep, but the whole country lies open from the top.",
       "options": [
         { "label": "Study the land all round", "result": "The land for a long way round is on the map now.", "effects": [{ "kind": "reveal", "radius": 20 }] },
-        { "label": "Look for smoke, roofs and ruins", "result": "Two more places were spotted from the top.", "effects": [{ "kind": "rumours", "count": 2 }] }
+        { "label": "Look for smoke, roofs and ruins", "needs": "unheardPlace", "result": "From the top, more places worth a visit were spotted.", "effects": [{ "kind": "rumours", "count": 2 }] }
       ]
     },
     {
@@ -101,7 +101,7 @@
       "text": "Worn letters are cut into a tall stone, and beside it an old road runs under the grass.",
       "options": [
         { "label": "Lift the paving stones", "result": "They cut them well in those days: +45 stone.", "effects": [{ "kind": "resource", "resource": "stone", "amount": 45 }] },
-        { "label": "Follow where the road points", "result": "The road points to another place worth seeing: +2 Renown.", "effects": [{ "kind": "renown", "amount": 2 }, { "kind": "rumours", "count": 1 }] }
+        { "label": "Follow where the road points", "needs": "unheardPlace", "result": "The road points to another place worth seeing: +2 Renown.", "effects": [{ "kind": "renown", "amount": 2 }, { "kind": "rumours", "count": 1 }] }
       ]
     },
     {
@@ -111,7 +111,7 @@
       "text": "An old shepherd lives here alone with a few good ewes and a great many opinions.",
       "options": [
         { "label": "Offer a home for the ewes", "result": "Three ewes now graze near the village.", "effects": [{ "kind": "sheep", "count": 3 }] },
-        { "label": "Stay for supper and listen", "result": "Cheese, stories and directions: a happy village, and a new rumour.", "effects": [{ "kind": "mood", "days": 6 }, { "kind": "rumours", "count": 1 }] }
+        { "label": "Stay for supper and listen", "needs": "unheardPlace", "result": "Cheese, stories and directions: a happy village, and a new rumour.", "effects": [{ "kind": "mood", "days": 6 }, { "kind": "rumours", "count": 1 }] }
       ]
     },
     {
@@ -165,7 +165,7 @@
       "text": "The pedlar is fine. The cart is not. Pots and ribbons lie everywhere.",
       "options": [
         { "label": "Push the cart out", "result": "The pedlar paid, and will tell everyone who helped: +12 coins and +2 Renown.", "effects": [{ "kind": "resource", "resource": "coins", "amount": 12 }, { "kind": "renown", "amount": 2 }] },
-        { "label": "Swap news over the wreckage", "result": "Pedlars go everywhere, and see everything: a new rumour.", "effects": [{ "kind": "rumours", "count": 1 }, { "kind": "mood", "days": 2 }] }
+        { "label": "Swap news over the wreckage", "needs": "unheardPlace", "result": "Pedlars go everywhere, and see everything: a new rumour.", "effects": [{ "kind": "rumours", "count": 1 }, { "kind": "mood", "days": 2 }] }
       ]
     },
     {

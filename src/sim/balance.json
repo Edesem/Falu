@@ -701,6 +701,7 @@
     "rumoursAtOnce": 2,
     "nearWalk": 25,
     "farWalk": 50,
+    "passingSpots": 4,
     "passingReach": [12, 45],
     "homeReach": [4, 15]
   },

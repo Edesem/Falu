@@ -11,7 +11,7 @@ import { canWork } from './jobs';
 import { upgradeLevel } from './purchases';
 import { reveal } from './fog';
 import { placeDef } from './placeCards';
-import { bringHome, giveRumours, settlePlace, teach } from './places';
+import { bringHome, giveRumours, settlePlace, teach, unheardPlace } from './places';
 import { addLog, ageGroupOf, type Culture, type EventsState, type GameState, type Place, type Resource, type Villager, type WorkJob } from './state';
 
 /** What an option does when chosen. Every kind is gentle: none can make a family leave (cozy mode or not). */
@@ -54,7 +54,7 @@ export interface EventOption {
   /** Resources used up when this option is chosen; it is refused when they are not in store. */
   cost?: Partial<Record<Resource, number>>;
   /** Something the village must have for this option. */
-  needs?: 'emptyHouse';
+  needs?: 'emptyHouse' | 'unheardPlace';
   /** Told to the player once this option is chosen. */
   result?: string;
   effects: EventEffect[];
@@ -154,7 +154,7 @@ export function scheduleSeasonEvent(state: GameState): void {
   state.events.nextDay = day;
 }
 
-function busyToday(state: GameState): boolean {
+export function busyToday(state: GameState): boolean {
   return state.market?.day === state.day || state.festival.history?.at(-1)?.day === state.day;
 }
 
@@ -303,6 +303,8 @@ export function optionProblem(state: GameState, opt: EventOption): string | null
   const short = (Object.entries(opt.cost ?? {}) as [Resource, number][]).find(([r, n]) => state.resources[r] < n);
   if (short) return `Not enough ${short[0]}`;
   if (opt.needs === 'emptyHouse' && !hasEmptyHouse(state)) return 'You need an empty house first';
+  if (opt.needs === 'emptyHouse' && state.settlers) return 'Another family is already asking for the house';
+  if (opt.needs === 'unheardPlace' && !unheardPlace(state)) return 'There is nothing new to hear of';
   return null;
 }
 

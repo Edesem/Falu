@@ -158,7 +158,7 @@ export function Inspector() {
         ) : (
           <>
             <p>{p.seenOn === undefined ? rumourText(state, p) : `${def.rumour} Nobody has taken a closer look yet.`}</p>
-            {p.leavesOn !== undefined && <p>Only here for {p.leavesOn - state.day} more {p.leavesOn - state.day === 1 ? 'day' : 'days'}.</p>}
+            {p.leavesOn !== undefined && p.leavesOn > state.day && <p>Only here for {p.leavesOn - state.day} more {p.leavesOn - state.day === 1 ? 'day' : 'days'}.</p>}
             {going.length > 0 ? (
               <p className="order">{going.map((v) => fullName(state, v)).join(', ')} {going.length === 1 ? 'is' : 'are'} on the way.</p>
             ) : (

@@ -8,7 +8,7 @@ import { checkGoals, expireGoals, fillGoals } from './goals';
 import { decayFame } from './fame';
 import { openMarket } from './market';
 import { storageCap } from './building';
-import { returnLent, rollEvent } from './events';
+import { busyToday, returnLent, rollEvent } from './events';
 import { askToSettle, assignHouses, holdDueFestivals, updateNextFestival } from './festival';
 import { dailyGrain, dailyProduction, gainSkill } from './jobs';
 import { winterEvening } from './fono';
@@ -94,7 +94,6 @@ export function advanceDay(state: GameState, sightFrom = 0): void {
   if (isProduct('grain')) addStock(state, 'grain', dailyGrain(state)); // the fields' side stock, before the mill runs
   stepWork(state, 1, nightStartOf(state)); // plays out whatever is left of today's gathering
   runWorkshops(state); // on what the stores hold after the day's work
-  arriveAtPlaces(state, 1); // before the walks are counted on into tomorrow
   runOrders(state);
   gainSkill(state);
   const { eaten, burned } = heatAndFeed(state);
@@ -134,6 +133,8 @@ export function advanceDay(state: GameState, sightFrom = 0): void {
   returnLent(state);
   noticePlaces(state);
   dailyPlaces(state);
+  // Someone who reached a hidden place overnight tells of it at dawn; on a day that opens with something else, once that is dealt with (`GameStore.elapse`).
+  if (!state.summary && !busyToday(state)) arriveAtPlaces(state, 0);
   rollEvent(state); // after the festival and market are known, so it never lands on them
   checkTier(state); // the tier's requirements are met by the day's work
   // Goals are checked once a day, after the season has turned: a lapsed one is dropped and the strip is topped up.

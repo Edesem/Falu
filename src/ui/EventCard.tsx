@@ -9,6 +9,8 @@ export function EventCard() {
   const { state } = game;
   const def = state.events.pending && eventById(state.events.pending.id);
   if (!def) return null;
+  // A place's card opens in the middle of the day, after any market or festival window of that day has been closed.
+  const visit = state.events.pending?.placeId !== undefined;
   return (
     <div className="modal-backdrop">
       <div className="modal event-card" role="dialog" aria-label={def.title} data-testid="event-card">
@@ -28,7 +30,7 @@ export function EventCard() {
                 disabled={problem !== null}
                 title={problem ?? undefined}
                 onClick={() => {
-                  if (game.dispatch({ type: 'answerEvent', option: i as 0 | 1 }) === null && !game.awaitingPlayer()) game.resume();
+                  if (game.dispatch({ type: 'answerEvent', option: i as 0 | 1 }) === null && (visit || !game.awaitingPlayer())) game.resume();
                 }}
               >
                 {opt.label}

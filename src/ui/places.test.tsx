@@ -103,4 +103,15 @@ describe('hidden places on the screen', () => {
     });
     expect(settle().disabled).toBe(false);
   });
+
+  it('the day goes on after a place card, on a market day too', () => {
+    const { store, s, place } = setup(<EventCard />);
+    act(() => {
+      s.market = { day: s.day, open: false } as typeof s.market;
+      s.events.pending = { id: place.kind, day: s.day, placeId: place.id };
+      store.setSpeed('paused');
+    });
+    fireEvent.click(screen.getAllByRole('button')[0]);
+    expect(store.speed).toBe('normal');
+  });
 });

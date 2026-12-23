@@ -10,6 +10,8 @@ import { addBuilding } from './building';
 import { createInitialState, type GameState, type Place } from './state';
 import { GameStore } from './store';
 import { advanceDay } from './tick';
+import { calendarOf } from './calendar';
+import { generateCandidate } from './festival';
 
 const SEEDS = [1, 3, 6, 22];
 const fresh = (seed = 3): GameState => createInitialState(seed);
@@ -183,6 +185,28 @@ describe('visiting a place', () => {
   });
 });
 
+describe('a walk that ends overnight', () => {
+  it('waits until market day or a season summary is dealt with before its card opens', () => {
+    for (const day of [balance.market.dayOfSeason, balance.daysPerSeason]) {
+      const store = new GameStore(fresh());
+      const s = store.state;
+      s.day = day;
+      while (calendarOf(s.day + 1).dayOfSeason !== (day === balance.daysPerSeason ? 1 : balance.market.dayOfSeason)) s.day++;
+      if (day !== balance.daysPerSeason) s.families.push({ ...s.families[0], id: 99 }, { ...s.families[0], id: 98 });
+      const p = openPlaces(s)[0];
+      const v = s.villagers[0];
+      applyCommand(s, { type: 'orderVillager', villagerId: v.id, target: { type: 'place', id: p.id } });
+      advanceDay(s);
+      expect(Boolean(s.summary) || s.market?.day === s.day).toBe(true);
+      expect(s.events.pending).toBeUndefined();
+      s.summary = undefined;
+      store.setSpeed('normal');
+      store.elapse(100);
+      expect(s.events.pending).toMatchObject({ placeId: p.id, villagerId: v.id });
+    }
+  });
+});
+
 describe('what a place gives', () => {
   it('tells the result', () => {
     const s = fresh();
@@ -252,8 +276,21 @@ describe('what a place gives', () => {
     expect(answerEvent(s, 0)).toMatch(/empty house/);
     expect(s.events.pending).toBeDefined();
     addBuilding(s, 'house', { x: home(s).x + 3, y: home(s).y, rot: 0 }, { done: true });
+    s.settlers = generateCandidate(s);
+    expect(answerEvent(s, 0)).toMatch(/already asking/);
+    s.settlers = undefined;
     expect(answerEvent(s, 0)).toBeNull();
     expect(s.settlers).toBeDefined();
+  });
+
+  it('only promises a rumour while there is a place nobody has heard of', () => {
+    const s = fresh();
+    openCard(s, 'lookout-rock');
+    for (const p of s.places) p.rumouredOn ??= 0;
+    expect(answerEvent(s, 1)).toMatch(/nothing new/i);
+    expect(s.events.pending).toBeDefined();
+    const all = [...PLACES, ...PASSING_PLACES].flatMap((d) => d.options);
+    for (const o of all) if (o.effects.some((e) => e.kind === 'rumours')) expect(o.needs).toBe('unheardPlace');
   });
 });
 
@@ -297,11 +334,12 @@ describe('rumours', () => {
     expect(cut.length).toBeGreaterThan(0);
     const t0 = performance.now();
     for (let i = 0; i < 50; i++) expect(giveRumours(s, 1)).toBe(0);
-    expect(cut.every((p) => p.cutOff === s.map.paths.length)).toBe(true);
+    const looked = cut.map((p) => p.cutOff);
+    expect(looked.every((c) => c !== undefined)).toBe(true);
     expect(performance.now() - t0).toBeLessThan(500); // one search for a way that is not there takes longer than this
-    s.map.paths.push({ ...s.map.paths[0], id: 999 });
+    s.map.paths[s.map.paths.length - 1] = { ...s.map.paths[0], id: 999 }; // one taken away, one drawn: as many as before
     giveRumours(s, 1);
-    expect(cut.every((p) => isKnown(p) || p.cutOff === s.map.paths.length)).toBe(true);
+    expect(cut.every((p, i) => isKnown(p) || p.cutOff !== looked[i])).toBe(true);
   });
 
   it('say which way to go', () => {
@@ -324,9 +362,32 @@ describe('passing places', () => {
     applyCommand(s, { type: 'orderVillager', villagerId: s.villagers[0].id, target: { type: 'place', id: passing[0].id } });
     s.day = 2 * D;
     dailyPlaces(s);
+    expect(s.places).toContain(passing[0]); // somebody is on the way
+    s.villagers[0].task = undefined;
+    s.events.pending = { id: passing[0].kind, day: s.day, placeId: passing[0].id };
+    s.day++;
+    dailyPlaces(s);
+    expect(s.places).toContain(passing[0]); // its card is open
+    s.events.pending = undefined;
+    s.day++;
+    dailyPlaces(s);
     expect(s.places).not.toContain(passing[0]);
-    expect(s.villagers[0].task).toBeUndefined();
     expect(s.places.filter((p) => p.leavesOn !== undefined)).toHaveLength(1);
+  });
+
+  it('turn up only where somebody can walk to', () => {
+    for (const seed of [19, 29]) { // dense woods: without a look for a way, these two had one out of reach
+      const s = fresh(seed);
+      for (let q = 1; q <= 3; q++) {
+        s.day = q * balance.daysPerSeason;
+        dailyPlaces(s);
+        const p = s.places.find((x) => x.leavesOn !== undefined && x.rumouredOn === s.day);
+        if (!p) continue;
+        const v = s.villagers[0];
+        expect([seed, q, applyCommand(s, { type: 'orderVillager', villagerId: v.id, target: { type: 'place', id: p.id } })]).toEqual([seed, q, null]);
+        v.task = undefined;
+      }
+    }
   });
 
   it('each season has some to draw from', () => {

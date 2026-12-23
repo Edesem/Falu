@@ -89,18 +89,28 @@ export function rumourText(s: GameState, p: Place): string {
   return `${placeDef(p.kind)?.rumour ?? ''} Look ${bearing(centre, [p.x, p.y])}, ${far} from home.`;
 }
 
+/** The newest path drawn: when it changes, somewhere that was cut off is worth another look. */
+const lastPath = (s: GameState) => s.map.paths.at(-1)?.id ?? 0;
+
+/** Whether there is a way there from the village. Slow when there is not, so ask as seldom as possible. */
+function canWalkTo(s: GameState, at: [number, number]): boolean {
+  const v = s.villagers[0];
+  return findPath(s, v ? homeDoor(s, v) : villageCentre(s), at, undefined, P.maxChecks) !== null;
+}
+
+/** Whether there may be a place left that nobody has heard of and that can be walked to. */
+export const unheardPlace = (s: GameState): boolean => s.places.some((p) => !isKnown(p) && p.cutOff !== lastPath(s));
+
 /** Lets the village hear of up to `count` more places, the nearest that can be walked to first. Returns how many. */
 export function giveRumours(s: GameState, count: number, tell = true): number {
   const centre = villageCentre(s);
-  const v = s.villagers[0];
-  const from = v ? homeDoor(s, v) : centre;
   let given = 0;
   for (const p of s.places.filter((q) => !isKnown(q)).sort((a, b) => distance(centre, a) - distance(centre, b))) {
     if (given >= count) break;
     // Across water with no bridge yet: no use hearing of it. Looking for a way that is not there is slow, so once per path drawn.
-    if (p.cutOff === s.map.paths.length) continue;
-    if (!findPath(s, from, [p.x, p.y], undefined, P.maxChecks)) {
-      p.cutOff = s.map.paths.length;
+    if (p.cutOff === lastPath(s)) continue;
+    if (!canWalkTo(s, [p.x, p.y])) {
+      p.cutOff = lastPath(s);
       continue;
     }
     p.cutOff = undefined;
@@ -174,8 +184,9 @@ export function settlePlace(s: GameState, placeId: number): Place | undefined {
 
 /** Runs each new morning: passing places come and go with the season, and the rumours going round are made up to `rumoursAtOnce`. */
 export function dailyPlaces(s: GameState): void {
-  for (const p of s.places) if (p.leavesOn !== undefined && s.day >= p.leavesOn) callBack(s, p.id);
-  s.places = s.places.filter((p) => p.leavesOn === undefined || s.day < p.leavesOn);
+  // A passing place waits for whoever is on the way there, and for its card to be answered.
+  const awaited = (p: Place) => p.visitedOn === undefined && (s.events.pending?.placeId === p.id || s.villagers.some((v) => v.task?.type === 'go' && v.task.placeId === p.id));
+  s.places = s.places.filter((p) => p.leavesOn === undefined || s.day < p.leavesOn || awaited(p));
   if (s.day > 0 && s.day % balance.daysPerSeason === 0) addPassingPlace(s);
   const going = openPlaces(s).filter((p) => p.rumouredOn !== undefined && p.leavesOn === undefined).length;
   if (going < P.rumoursAtOnce) giveRumours(s, P.rumoursAtOnce - going);
@@ -185,7 +196,12 @@ function addPassingPlace(s: GameState): void {
   const rng = createRng((s.rngSeed ^ Math.imul(s.day + 1, 0x9e3779b1) ^ 0x7a11) >>> 0);
   const pool = passingFor(s.day);
   const def = pool[Math.floor(rng() * pool.length)];
-  const at = def && freeSpot(s, rng, P.passingReach as [number, number], false);
+  if (!def) return;
+  let at: [number, number] | undefined;
+  for (let i = 0; i < P.passingSpots && !at; i++) {
+    const spot = freeSpot(s, rng, P.passingReach as [number, number], false);
+    if (spot && canWalkTo(s, spot)) at = spot;
+  }
   if (!at) return;
   const p: Place = { id: nextPlaceId(s), kind: def.id, x: at[0], y: at[1], rumouredOn: s.day, leavesOn: s.day + balance.daysPerSeason };
   s.places.push(p);
