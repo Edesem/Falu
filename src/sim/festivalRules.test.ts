@@ -1,7 +1,7 @@
 import balance from './balance.json';
 import { addBuilding } from './building';
 import { applyCommand } from './commands';
-import { holdDueFestivals, holdFestival, setFestivalCalendar, updateNextFestival, FESTIVALS, type FestivalDef } from './festival';
+import { holdDueFestivals, holdFestival, unreadFestivalHeld, setFestivalCalendar, updateNextFestival, FESTIVALS, type FestivalDef } from './festival';
 import { activeFamilies, createFullVillage, type GameState } from './state';
 import { GameStore, msAtDayFraction } from './store';
 
@@ -49,6 +49,16 @@ describe('unread festival results (#512)', () => {
     applyCommand(s, { type: 'dismissFestival' });
     expect(s.festival.result).toMatchObject({ id: 'stMartin', held: false });
     expect(s.festival.result!.problems.length).toBeGreaterThan(0);
+  });
+
+  it('counts a held festival waiting behind a missed one, for the festive look', () => {
+    const s = ready();
+    s.festival.feast = 0;
+    holdFestival(s, 'harvest');
+    expect(unreadFestivalHeld(s)).toBe(false);
+    s.festival.feast = 40;
+    holdFestival(s, 'stMartin');
+    expect(unreadFestivalHeld(s)).toBe(true);
   });
 
   it('marks the result that made the newcomer offer', () => {

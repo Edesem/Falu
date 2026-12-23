@@ -555,6 +555,12 @@ function showResult(state: GameState, result: FestivalResultCard): void {
   else state.festival.result = result;
 }
 
+/** Whether the card of a festival that was held still waits to be read, on top or queued; the village stays festive until then. */
+export function unreadFestivalHeld(state: GameState): boolean {
+  const { result, later = [] } = state.festival;
+  return Boolean(result?.held || later.some((r) => r.held));
+}
+
 /** The result card was read: the next one waiting, if any, takes its place. */
 export function dismissFestival(state: GameState): null {
   state.festival.result = state.festival.later?.shift();
