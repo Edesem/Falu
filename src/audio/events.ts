@@ -36,7 +36,8 @@ export interface Snapshot {
   event: string | undefined;
   renown: number;
   /** Index of the village tier reached. */
-  tier: number;
+  /** The tier whose card is up, if any. */
+  tierCard?: number;
 }
 
 export function takeSnapshot(state: GameState): Snapshot {
@@ -55,7 +56,7 @@ export function takeSnapshot(state: GameState): Snapshot {
     decisions: state.decisions.length,
     event: card && `${card.id}:${card.day}:${card.placeId ?? ''}`,
     renown: state.renown,
-    tier: state.progression.tier,
+    tierCard: state.progression.promoted?.[0],
   };
 }
 
@@ -86,8 +87,8 @@ export function soundEventsBetween(a: Snapshot, b: Snapshot): SoundEvent[] {
   }
   if (b.decisions > a.decisions) out.push('decision');
   if (b.event !== undefined && b.event !== a.event) out.push('event');
-  // Reaching a tier pays Renown too: the sting stands in for the small cue.
-  if (b.tier > a.tier) out.push('tierUp');
+  // Each tier's card has its own sting. Reaching a tier pays Renown too: the sting stands in for the small cue.
+  if (b.tierCard !== undefined && b.tierCard !== a.tierCard) out.push('tierUp');
   else if (b.renown > a.renown) out.push('renown');
   return out;
 }
