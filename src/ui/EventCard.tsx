@@ -26,22 +26,29 @@ export function EventCard() {
             .join(', ');
           const problem = optionProblem(state, opt);
           return (
-            <p key={i}>
-              <button
-                autoFocus={i === 0 && !problem}
-                disabled={problem !== null}
-                title={problem ?? undefined}
-                onClick={() => {
-                  if (game.dispatch({ type: 'answerEvent', option: i as 0 | 1 }) === null && (visit || !game.awaitingPlayer())) game.resume();
-                }}
-              >
-                {opt.label}
-                {cost && ` (${cost})`}
-                {opt.needs && problem && <small> · {problem}</small>}
-                {/* A shut choice that needs something already says why. */}
-                {!(opt.needs && problem) && <small className="outcome">{optionOutcomes(state, opt, visitor).join(' · ')}</small>}
-              </button>
-            </p>
+            <button
+              key={i}
+              className="choice"
+              autoFocus={i === 0 && !problem}
+              disabled={problem !== null}
+              title={problem ?? undefined}
+              onClick={() => {
+                if (game.dispatch({ type: 'answerEvent', option: i as 0 | 1 }) === null && (visit || !game.awaitingPlayer())) game.resume();
+              }}
+            >
+              <span className="choice-name">{opt.label}</span>
+              {cost && <span className="choice-price">Costs {cost}</span>}
+              {opt.needs && problem ? (
+                // A shut choice that needs something says why, in place of what it would have done.
+                <span className="choice-outcome">{problem}</span>
+              ) : (
+                optionOutcomes(state, opt, visitor).map((line) => (
+                  <span key={line} className="choice-outcome">
+                    {line}
+                  </span>
+                ))
+              )}
+            </button>
           );
         })}
       </div>
