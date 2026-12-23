@@ -220,6 +220,8 @@ export interface Villager {
   lead?: Lead;
   /** Where an idle villager, or a builder with no site to work, waits: beside the building they last finished. Cleared by any new order or chosen job, or when a new building covers it. */
   stay?: { x: number; y: number };
+  /** Where they camped last night, too far off to go home: today starts there. Missing when they slept at home. */
+  camp?: { x: number; y: number };
   skills: Partial<Record<WorkJob, number>>;
   /** Stored for people born in the game; older saves fall back to the given name. */
   sex?: 'f' | 'm';

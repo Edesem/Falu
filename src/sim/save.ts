@@ -157,9 +157,9 @@ export function deserialize(json: string): GameState {
   if (data.version < 9) placeEntranceSign(state);
   // Before version 10 loads were carried to each family's own door: the village gets its barn, where there is room for one.
   if (data.version < 10) placeHall(state);
-  // Everyone starts the day at home, wherever their loads go.
+  // Everyone starts the day where they slept, wherever their loads go.
   for (const v of state.villagers) if (v.task?.type === 'gather') {
-    const [x, y] = homeDoor(state, v);
+    const [x, y] = v.camp ? [v.camp.x, v.camp.y] : homeDoor(state, v);
     v.task.from = { x, y };
     v.task.door = undefined;
   }

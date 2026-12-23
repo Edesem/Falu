@@ -708,16 +708,15 @@ describe('someone sent to a spot, day by day', () => {
     expect(currentSpot(s, who, balance.nightStartsAt + 0.01)).toEqual(home);
   });
 
-  it('stays at the spot overnight when it is too far to walk there and back in a day', () => {
+  it('stays at the spot overnight when it is too far to go home from, and wakes there', () => {
     const { s, who } = setup();
     const home = homePoint(s, who);
-    const far = (balance.orders.dailyTripMax + 0.005) * balance.orders.walkUnitsPerDay;
+    const far = balance.orders.campDistance + 2;
     const spot = openSpot(s, home[0], home[1], far);
-    expect(far).toBeGreaterThan(balance.orders.dailyTripMax * balance.orders.walkUnitsPerDay);
     const t = { type: 'go' as const, x: spot[0], y: spot[1], fromX: home[0], fromY: home[1], walked: 1, previousJob: 'idle' as const };
     who.task = t;
-    expect(walkerSpot(s, t, home, 0)).toEqual(spot);
     expect(walkerSpot(s, t, home, 0.99)).toEqual(spot);
+    expect(walkerSpot(s, t, spot, 0)).toEqual(spot); // the morning after, from the camp
     // Also from the yard: the choice to camp doesn't depend on which home point is used.
     const yard: [number, number] = [home[0] + 0.8, home[1]];
     expect(walkerSpot(s, t, yard, 0.99, home)).toEqual(spot);
@@ -726,15 +725,15 @@ describe('someone sent to a spot, day by day', () => {
   it('camps on arrival the first day, with no jump the next morning', () => {
     const { s, who } = setup();
     const home = homePoint(s, who);
-    const far = (balance.orders.dailyTripMax + 0.005) * balance.orders.walkUnitsPerDay;
+    const far = balance.orders.campDistance + 2;
     const spot = openSpot(s, home[0], home[1], far);
     const t = { type: 'go' as const, x: spot[0], y: spot[1], fromX: home[0], fromY: home[1], walked: 0.5, previousJob: 'idle' as const };
     who.task = t;
     expect(walkerSpot(s, t, home, 0.99)).toEqual(spot);
     // Arrived: the next day starts at the spot, not at home.
-    t.walked = 1;
-    expect(walkerSpot(s, t, home, 0)).toEqual(spot);
-    expect(walkerSpot(s, t, home, 0.99)).toEqual(spot);
+    days(s, 1);
+    expect(currentSpot(s, who, 0)).toEqual(spot);
+    expect(currentSpot(s, who, 0.99)).toEqual(spot);
   });
 
   it('is home by the end of the day after a late first-day arrival', () => {
@@ -760,9 +759,10 @@ describe('someone sent to a spot, day by day', () => {
     const end = currentSpot(s, who, 0.9999);
     expect(Math.hypot(end[0] - home[0], end[1] - home[1])).toBeLessThan(0.05);
     // Nothing teleports between the last instant of the day and the start of the next.
+    const night = villagerPosition(s, who, 0.9999, true);
     days(s, 1);
-    const dawn = currentSpot(s, who, 0);
-    expect(Math.hypot(end[0] - dawn[0], end[1] - dawn[1])).toBeLessThan(0.05);
+    const dawn = villagerPosition(s, who, 0, true);
+    expect(Math.hypot(night[0] - dawn[0], night[1] - dawn[1])).toBeLessThan(0.5); // out through the door they went in by
   });
 
   it('skips the winter spinning evenings', () => {
@@ -858,10 +858,9 @@ describe('walking pace', () => {
     expect(walkUnitsPerSecond(s, 0)).toBeLessThan(2);
   });
 
-  it('keeps the camping distance about where it was (around 8 world units) despite the faster pace', () => {
-    const campUnits = balance.orders.dailyTripMax * balance.orders.walkUnitsPerDay;
-    expect(campUnits).toBeGreaterThan(6);
-    expect(campUnits).toBeLessThan(10);
+  it('leaves even a winter walk home from the edge of the camping distance time before midnight', () => {
+    const days = balance.orders.campDistance / (balance.orders.walkUnitsPerDay * balance.orders.winterSpeed);
+    expect(WORK_DAY.leaveWork + days).toBeLessThan(0.95);
   });
 });
 

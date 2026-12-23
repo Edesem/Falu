@@ -904,7 +904,7 @@
   },
   "orders": {
     "walkUnitsPerDay": 460,
-    "dailyTripMax": 0.018,
+    "campDistance": 20,
     "scatterRadius": 2.6,
     "scatterTries": 12,
     "bankGap": 0.3,

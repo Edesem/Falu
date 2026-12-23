@@ -28,7 +28,7 @@ export type Speed = 'paused' | 'normal';
 const NIGHT_MS = balance.nightSeconds * 1000;
 const DAYTIME_MS = balance.secondsPerDay * 1000 - NIGHT_MS;
 /** The refusal for orders given once the villagers have started home for the night. */
-export const DUSK_REFUSAL = 'It is getting dark: everyone is heading home for the night';
+export const DUSK_REFUSAL = 'It is getting dark: everyone is settling in for the night';
 
 /**
  * The day fraction (0..1) at `ms` into a day. Daylight runs steadily until `bedtime`, when the last villager has gone in;
