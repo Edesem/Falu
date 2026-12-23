@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { exploredFraction } from '../sim/fog';
 import { MINIMAP_SCALE, renderMinimap } from './minimapRender';
 import { isKnown, placeDef, placeMark } from '../sim/places';
+import { MinimizeButton, MinimizedBar, useMinimized } from './Minimized';
 import { useUi } from './uiState';
 import { useGame } from './useGame';
 
@@ -11,6 +12,7 @@ export function Minimap() {
   const { focusOn, select } = useUi();
   const canvas = useRef<HTMLCanvasElement>(null);
   const s = game.state;
+  const [minimized, setMinimized] = useMinimized('map');
   // Redraw when the day turns or something changes on the map, not on every frame of villagers walking.
   const key = [game.gameId, s.day, s.buildings.reduce((t, b) => t + b.id, 0), s.nodes.reduce((t, n) => t + n.id, 0), s.map.paths.length, Math.round(exploredFraction(s) * 1e4)].join(':');
   useEffect(() => {
@@ -18,9 +20,16 @@ export function Minimap() {
     if (!ctx) return; // no canvas support (tests)
     const img = renderMinimap(game.state);
     ctx.putImageData(new ImageData(new Uint8ClampedArray(img.data), img.width, img.height), 0, 0);
-  }, [key, game]);
+  }, [key, game, minimized]);
   const img = { w: Math.ceil(s.map.width * MINIMAP_SCALE), h: Math.ceil(s.map.height * MINIMAP_SCALE) };
   const goTo = (x: number, y: number) => focusOn(Math.min(s.map.width, Math.max(0, x)), Math.min(s.map.height, Math.max(0, y)));
+  if (minimized) {
+    return (
+      <MinimizedBar label="map" className="map-min" onClick={() => setMinimized(false)}>
+        Map
+      </MinimizedBar>
+    );
+  }
   return (
     <div className="minimap-frame">
       <canvas
@@ -35,6 +44,7 @@ export function Minimap() {
           goTo(((e.clientX - r.left) / r.width) * s.map.width, ((e.clientY - r.top) / r.height) * s.map.height);
         }}
       />
+      <MinimizeButton label="map" onClick={() => setMinimized(true)} />
       {s.places.filter(isKnown).map((p) => {
         const mark = placeMark(p);
         const name = p.seenOn === undefined ? 'A rumour' : (placeDef(p.kind)?.name ?? '');

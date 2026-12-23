@@ -1,14 +1,24 @@
 import { CULTURE_LABELS, JOB_LABELS } from './labels';
+import { MinimizeButton, MinimizedBar, useMinimized } from './Minimized';
 import { useGame } from './useGame';
 
 /** A family asking to settle in the village's free house. */
 export function Settlers() {
   const game = useGame();
   const c = game.state.settlers;
+  const [minimized, setMinimized] = useMinimized('settlers', c ? [c.surname, ...c.members.map((m) => m.name)].join(' ') : '');
   if (!c) return null;
+  if (minimized) {
+    return (
+      <MinimizedBar label="the family" className="alert-min" onClick={() => setMinimized(false)}>
+        The {c.surname} family asks to settle
+      </MinimizedBar>
+    );
+  }
   return (
     <section className="panel decisions settlers" aria-label="A family asks to settle">
       <h2>A family asks to settle</h2>
+      <MinimizeButton label="the family" onClick={() => setMinimized(true)} />
       <div className="decision">
         <p>
           <span className="swatch" style={{ background: c.color }} /> <b>The {c.surname} family</b>

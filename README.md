@@ -38,6 +38,10 @@ This is the MVP: one village, two years, families, winter and a harvest festival
   carry on as the village: there is no game over. Cozy mode keeps families from leaving,
   but people still grow old and pass away.
 - **Goals and Renown**: the goals strip (bottom left) shows the goal closest to done; "+N more" opens the full list with progress and Renown rewards, and clicking one goes to its place. Unfinished goals lapse without penalty. Long optional ambitions are listed in the Village panel, where you can pin one to the strip. Renown (shown on the Know-how button) also comes from festivals.
+- **Clearing the view**: the instructions, goals, hidden places, map, a family
+  asking to settle and the villagers' choices each have a "–" button that
+  shrinks them to one line; click the line to bring it back. A new family or a
+  new choice opens again by itself.
 - **Harvest festival** (end of summer): needs a green, a musician and feast
   food. 100+ points lets one new family join, 180+ two.
 - **Market day** (mid-season): trade with a Hungarian village, a Romanian

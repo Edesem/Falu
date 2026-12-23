@@ -1,14 +1,25 @@
 import { fullName } from '../sim/names';
 import { JOB_LABELS } from './labels';
+import { MinimizeButton, MinimizedBar, useMinimized } from './Minimized';
 import { useGame } from './useGame';
 
 export function Decisions() {
   const game = useGame();
   const { state } = game;
+  // The newest choice marks the list, so a new one opens it again.
+  const [minimized, setMinimized] = useMinimized('decisions', String(Math.max(0, ...state.decisions.map((d) => d.id))));
   if (state.decisions.length === 0) return null;
+  if (minimized) {
+    return (
+      <MinimizedBar label="choices" className="alert-min" onClick={() => setMinimized(false)}>
+        To decide ({state.decisions.length})
+      </MinimizedBar>
+    );
+  }
   return (
     <section className="panel decisions">
       <h2>To decide</h2>
+      <MinimizeButton label="choices" onClick={() => setMinimized(true)} />
       {state.decisions.map((d) => {
         const v = state.villagers.find((x) => x.id === d.villagerId);
         if (!v) return null;
