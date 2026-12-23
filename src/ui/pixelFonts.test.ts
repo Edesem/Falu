@@ -25,6 +25,16 @@ function woffTables(file: Uint8Array): Map<string, DataView> {
   return tables;
 }
 
+/** The tags of the layout features a `GSUB` or `GPOS` table offers, none if the face has no such table. */
+function features(tables: Map<string, DataView>, tag: 'GSUB' | 'GPOS'): string[] {
+  const table = tables.get(tag);
+  if (!table) return [];
+  const list = table.getUint16(6);
+  return Array.from({ length: table.getUint16(list) }, (_, i) =>
+    String.fromCharCode(...[0, 1, 2, 3].map((n) => table.getUint8(list + 2 + i * 6 + n))),
+  );
+}
+
 /** The contours of one character's glyph, as points. The patched glyphs are stored flat (no components). */
 function contours(tables: Map<string, DataView>, char: string): { x: number; y: number }[][] {
   const cmap = tables.get('cmap')!;
@@ -129,12 +139,8 @@ describe('pixel fonts', () => {
     expect(face!.index).toBeGreaterThan(css.lastIndexOf('@import'));
 
     const tables = woffTables(readFileSync(new URL(`./fonts/falu-pixel-latin-${weight}.woff`, import.meta.url)));
-    const gsub = tables.get('GSUB')!;
-    const list = gsub.getUint16(6);
-    const features = Array.from({ length: gsub.getUint16(list) }, (_, i) =>
-      String.fromCharCode(...[0, 1, 2, 3].map((n) => gsub.getUint8(list + 2 + i * 6 + n))),
-    );
-    expect(features).not.toContain('liga');
+    expect(features(tables, 'GSUB')).not.toContain('liga');
+    expect(features(tables, 'GPOS')).toEqual(expect.arrayContaining(['kern', 'mark', 'mkmk']));
     for (const char of 'fil') expect(contours(tables, char).length, char).toBeGreaterThan(0);
   });
 });

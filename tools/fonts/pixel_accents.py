@@ -66,9 +66,9 @@ def save(font, family, target):
 
 
 def build_latin(weight):
-    """The basic Latin face with every glyph but the ligatures."""
+    """The basic Latin face with all its layout features (kerning, accent placing) but the ligatures."""
     font = TTFont(SOURCE.format("latin", weight), recalcTimestamp=False)
-    options = subset.Options(layout_features=["ccmp", "frac", "locl"], name_IDs=[0, 1, 2, 4, 6, 13, 14])
+    options = subset.Options(layout_features=["ccmp", "frac", "locl", "kern", "mark", "mkmk"], name_IDs=[0, 1, 2, 4, 6, 13, 14])
     subsetter = subset.Subsetter(options)
     subsetter.populate(unicodes=font.getBestCmap())
     subsetter.subset(font)
