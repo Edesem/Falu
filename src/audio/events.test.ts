@@ -23,8 +23,26 @@ describe('sound events from game changes', () => {
     expect(changed(() => {})).toEqual([]);
   });
 
+  it('plays a sting for each tier card as it comes up, not one for the whole day', () => {
+    const s = createInitialState(1);
+    const before = takeSnapshot(s);
+    s.progression.tier = 2;
+    s.progression.promoted = [1, 2];
+    const first = takeSnapshot(s);
+    expect(soundEventsBetween(before, first)).toEqual(['tierUp']);
+    s.progression.promoted = [2];
+    const second = takeSnapshot(s);
+    expect(soundEventsBetween(first, second)).toEqual(['tierUp']);
+    s.progression.promoted = undefined;
+    expect(soundEventsBetween(second, takeSnapshot(s))).toEqual([]);
+  });
+
+  it('a tier raised with no card (the dev menu) is silent', () => {
+    expect(changed((s) => { s.progression.tier = 3; })).toEqual([]);
+  });
+
   it('reaching a tier is the sting, not the small Renown cue it comes with', () => {
-    expect(changed((s) => { s.progression.tier = 1; s.renown += 5; })).toEqual(['tierUp']);
+    expect(changed((s) => { s.progression.tier = 1; s.progression.promoted = [1]; s.renown += 5; })).toEqual(['tierUp']);
     expect(changed((s) => { s.progression.tier = 0; })).toEqual([]);
   });
 
