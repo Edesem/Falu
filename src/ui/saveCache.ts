@@ -103,7 +103,8 @@ export async function openSaveStorage(idb: IDBFactory | undefined = globalThis.i
     setItem: (k, v) => {
       database.setItem(k, v);
       // Once the database has it, a last-moment copy of it only takes up the browser storage's little room.
-      void database.flush().then((ok) => ok && forget(k));
+      // A newer value still on its way keeps the copy; its own write sees to it.
+      void database.flush().then((ok) => ok && database.getItem(k) === v && forget(k));
     },
     // A deleted village must not come back from the last-moment copy.
     removeItem: (k) => {

@@ -74,6 +74,17 @@ describe('saves in the browser database', () => {
     await vi.waitFor(() => expect(local.items.size).toBe(0));
   });
 
+  it('keep the last-moment copy while a newer write is still under way', async () => {
+    const local = memoryStorage();
+    const forget = vi.spyOn(local, 'removeItem');
+    const storage = await openSaveStorage(new IDBFactory(), local);
+    storage.setItem('k', 'older');
+    storage.setItem('k', 'newer');
+    await storage.flush();
+    await vi.waitFor(() => expect(forget).toHaveBeenCalled());
+    expect(forget).toHaveBeenCalledTimes(1); // by the newer write alone
+  });
+
   it('are still shown when the old saves cannot be moved over', async () => {
     const idb = new IDBFactory();
     await found('Fenyves', idb);
