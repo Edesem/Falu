@@ -38,6 +38,8 @@ export interface Family {
   tradeSkill: number;
   joinedOnDay: number;
   leftOnDay?: number;
+  /** Where their cart was loaded when they moved away (see `departures.ts`). */
+  leftFrom?: [number, number];
   cold: boolean;
   hungry: boolean;
   /** Days in a row this family has been cold or hungry. */

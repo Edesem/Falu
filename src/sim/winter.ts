@@ -2,6 +2,7 @@ import { ruleModifier } from './progression';
 import balance from './balance.json';
 import { jobCapacity } from './building';
 import { activePerks } from './cultures';
+import { departureStart } from './departures';
 import { calendarOf, capitalise } from './calendar';
 import { familyAtFono, fonoWellAttended } from './fonoAttendance';
 import { forgetPartners, houseRoom } from './life';
@@ -122,6 +123,7 @@ export function familyMood(state: GameState, f: Family): { mood: Mood; reasons: 
 
 export function leave(state: GameState, f: Family, text?: string): void {
   f.leftOnDay = state.day;
+  f.leftFrom = departureStart(state, f.id);
   f.leftHouse = state.buildings.some((b) => b.familyId === f.id);
   f.waitingSinceDay = undefined;
   state.villagers = state.villagers.filter((v) => v.familyId !== f.id);

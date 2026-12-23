@@ -614,6 +614,11 @@
     "festivalPointsPerLevel": 1,
     "levelNames": ["unknown", "known nearby", "well known", "famous in the district", "famous across the region", "famous across Transylvania"]
   },
+  "departure": {
+    "pace": 0.35,
+    "maxDistance": 30,
+    "beyondStreet": 8
+  },
   "hardship": {
     "warnAfterDays": 5,
     "leaveAfterDays": 10,
