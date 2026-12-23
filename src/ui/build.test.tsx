@@ -12,6 +12,7 @@ import { Inspector } from './Inspector';
 import { pickJob } from './testing/jobMenu';
 import { pickOption } from './testing/pickOption';
 import { lockAll, unlockAll } from '../sim/unlocks';
+import { nodeById } from '../sim/progression';
 import { addBuilding, markPlot } from '../sim/building';
 import { useKeyboardControls } from './useKeyboardControls';
 import { removeAt } from '../view/removeTarget';
@@ -714,6 +715,20 @@ describe('the unlock celebration', () => {
     const text = screen.getByTestId('celebration').textContent;
     expect(text).not.toMatch(/You can now learn/);
     expect(text).toMatch(/woodcutter.* needs 2 Renown/i);
+  });
+
+  it('does not promise both of two nodes when the Renown covers only one', () => {
+    const store = new GameStore(createFullVillage());
+    lockAll(store.state);
+    store.state.renown = Math.max(nodeById('woodcutterHut').renownCost, nodeById('quarry').renownCost);
+    renderWith(<UnlockCelebration />, store);
+    act(() => {
+      Object.assign(store.state.gathered, { wood: 50, stone: 30 });
+      store.dispatch({ type: 'setFeast', amount: 0 });
+    });
+    const text = screen.getByTestId('celebration').textContent;
+    expect(text).not.toMatch(/You can now learn .* and /);
+    expect(text).toMatch(/not enough Renown for both/i);
   });
 
   it('does not announce a node again when its deed is undone and redone', () => {

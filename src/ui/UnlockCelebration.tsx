@@ -59,8 +59,11 @@ export function UnlockCelebration() {
       if (fresh.length > 2) small.push(`${fresh.length} new nodes in Know-how have their deed done.`);
       else if (fresh.length > 0) {
         const nodes = fresh.map(nodeById);
-        const names = nodes.filter((n) => n.renownCost <= game.state.renown).map((n) => n.name);
-        if (names.length > 0) small.push(`You can now learn ${names.join(' and ')} in Know-how.`);
+        const within = nodes.filter((n) => n.renownCost <= game.state.renown);
+        const names = within.map((n) => n.name).join(' and ');
+        // Each may be affordable alone and not together.
+        if (within.reduce((sum, n) => sum + n.renownCost, 0) > game.state.renown) small.push(`${names} are ready to learn in Know-how, but there is not enough Renown for both.`);
+        else if (within.length > 0) small.push(`You can now learn ${names} in Know-how.`);
         for (const n of nodes.filter((n) => n.renownCost > game.state.renown)) small.push(`The deed for ${n.name} is done: learning it in Know-how needs ${n.renownCost} Renown.`);
       }
     }
