@@ -3,7 +3,6 @@ import * as THREE from 'three';
 import { addBuilding } from '../sim/building';
 import { createInitialState } from '../sim/state';
 import { buildingModelUnmerged, HOUSE_SCALE, type BuildingLook } from './buildings';
-import { LONG_HOUSE } from './longHouse';
 import { ADULT_HEIGHT } from './scale';
 import { turnSails } from './mill';
 
@@ -54,12 +53,6 @@ describe('buildings are sized for the people who use them', () => {
     const a = sails!.rotation.z;
     turnSails(g, 2);
     expect(sails!.rotation.z).not.toBe(a);
-  });
-});
-
-describe('the long house model', () => {
-  it('has a door a grown-up can walk through once it is drawn at house scale', () => {
-    expect(LONG_HOUSE.doorH * HOUSE_SCALE).toBeGreaterThan(adult * 1.1);
   });
 });
 

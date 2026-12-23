@@ -15,12 +15,14 @@ export interface LongHouseModel {
   parts: { name: string; geometry: THREE.BufferGeometry }[];
   /** Where chimney smoke rises. */
   smoke: THREE.Vector3;
+  /** How high the walls go, for the builders' scaffold. */
+  wallH: number;
   /** A spot just outside each window's centre, and the wall it is in. */
   windows: { face: WindowFace; position: THREE.Vector3 }[];
 }
 
 /** The model's walls, in the units of the file (the same as the game's). The street gable faces -z, like the plain house. */
-export const LONG_HOUSE = { hw: 0.23, length: 0.8, wallH: 0.39, shiftZ: 0.03, doorH: 0.265 };
+export const LONG_HOUSE = { hw: 0.23, length: 0.8, shiftZ: 0.03 };
 
 /** A house with a porch and a thatched roof is a long house: the porch and the thatch are part of the model. */
 export function usesLongHouse(opts: HouseOptions | undefined): boolean {
@@ -74,6 +76,7 @@ export function parseLongHouse(root: THREE.Object3D): LongHouseModel {
   const parts: LongHouseModel['parts'] = [];
   const windows: LongHouseModel['windows'] = [];
   let smoke: THREE.Vector3 | undefined;
+  let wallH: number | undefined;
   root.traverse((o) => {
     const mesh = o as THREE.Mesh;
     if (mesh.isMesh) {
@@ -82,12 +85,15 @@ export function parseLongHouse(root: THREE.Object3D): LongHouseModel {
       parts.push({ name, geometry: markShared(mesh.geometry.clone().applyMatrix4(mesh.matrixWorld)) });
     } else if (o.name === 'smoke') {
       smoke = o.getWorldPosition(new THREE.Vector3());
+    } else if (o.name === 'wall_top') {
+      wallH = o.getWorldPosition(new THREE.Vector3()).y;
     } else if (o.name.startsWith('window_')) {
       windows.push({ face: o.name.split('_')[1] as WindowFace, position: o.getWorldPosition(new THREE.Vector3()) });
     }
   });
   if (!smoke) throw new Error('The long house file has no smoke marker.');
-  return { parts, smoke, windows };
+  if (wallH === undefined) throw new Error('The long house file has no wall_top marker.');
+  return { parts, smoke, wallH, windows };
 }
 
 let model: LongHouseModel | undefined;
