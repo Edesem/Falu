@@ -64,6 +64,23 @@ describe('the tree gates the buildings', () => {
   });
 });
 
+describe('a save with a tree but no unlock list (#493)', () => {
+  it('takes the nodes of the buildings that stand, so none of them is locked', () => {
+    const s = fresh();
+    s.buildings.push({ id: 900, kind: 'clayPit', x: 1, y: 1, rot: 0, w: 1, h: 1, progress: 1, required: 1, done: true });
+    const loaded = deserialize(serialize(s));
+    expect(isUnlocked(loaded, 'clayPit')).toBe(true);
+    expect(isUnlocked(loaded, 'green')).toBe(false); // nothing else is given away
+    expect(loaded.renown).toBe(s.renown);
+  });
+});
+
+describe('the buildings an old save could have locked (#494)', () => {
+  it('each still has a node that grants it', () => {
+    for (const b of LEGACY_GATED) expect(nodeGranting(b), b).toBeDefined();
+  });
+});
+
 describe('migrating an old save into the tree', () => {
   const load = () => deserialize(JSON.stringify(fixture));
 

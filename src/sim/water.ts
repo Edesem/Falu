@@ -75,7 +75,14 @@ export const roomForTwoRivers = (W: number, H: number) => W * H >= S.rivers.minA
  */
 export function rollWaterPlan(rng: () => number, W: number, H: number, wanted: Partial<WaterPlan> = {}, asked: Partial<WaterPlan> = wanted): WaterPlan {
   // The seed's rolls are all drawn first, so a choice only replaces what was rolled and never shifts the rest of the map.
-  const plan = { ...rollPlan(rng, W, H), ...wanted };
+  const plan = rollPlan(rng, W, H);
+  const most: WaterPlan = { lakeClass: L.classes.length - 1, rivers: S.rivers.weights.length - 1, creeks: S.creeks.weights.length - 1 };
+  for (const key of ['lakeClass', 'rivers', 'creeks'] as const) {
+    const value = wanted[key];
+    if (value === undefined) continue;
+    if (!Number.isInteger(value) || value < 0 || value > most[key]) throw new Error(`Water ${key} must be a whole number from 0 to ${most[key]}, not ${value}`);
+    plan[key] = value;
+  }
   if (plan.rivers > 1 && !roomForTwoRivers(W, H)) plan.rivers = 1;
   // Choices and location can add up to nothing: then a part the player left open brings the water.
   if (plan.lakeClass === 0 && plan.rivers === 0 && plan.creeks === 0) {

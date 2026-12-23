@@ -3,7 +3,7 @@ import { applyCommand } from './commands';
 import { YEAR_DAYS } from './calendar';
 import { AMBITION_TEMPLATES, ambitionProgress, availableAmbitions, checkGoals } from './goals';
 import { births } from './life';
-import { trade } from './market';
+import { openMarket, trade } from './market';
 import { deserialize, serialize } from './save';
 import { createFullVillage, createInitialState, type GameState } from './state';
 
@@ -48,6 +48,7 @@ describe('reach 100 villagers', () => {
 describe('five generations', () => {
   it('a baby is one generation after its parents', () => {
     const s = createFullVillage();
+    for (const v of s.villagers) delete v.motherId; // nobody is anybody's child yet
     expect(ambitionProgress(s, 'fiveGenerations')).toMatchObject({ have: 1, need: 5 });
     births(s, always);
     const baby = s.villagers.find((v) => v.age === 0)!;
@@ -63,14 +64,101 @@ describe('five generations', () => {
   });
 });
 
+describe('five generations in an older village (#484)', () => {
+  /** A grandmother, her child and her grandchild, none with a recorded generation (born before it was kept). */
+  function threeGenerations() {
+    const s = createFullVillage();
+    for (const v of s.villagers) { delete v.motherId; delete v.generation; }
+    const [a, b, c] = s.villagers;
+    // Unmarried, so the made-up line cannot loop through a founding marriage; the other families still have babies.
+    for (const v of s.villagers) if ([a, b, c].some((x) => x.id === v.id || x.id === v.spouseId)) delete v.spouseId;
+    b.motherId = a.id;
+    c.motherId = b.id;
+    return { s, a, b, c };
+  }
+
+  it('counts the generations from who is whose child', () => {
+    expect(ambitionProgress(threeGenerations().s, 'fiveGenerations').have).toBe(3);
+  });
+
+  it('counts a child whose mother has died as at least the second generation', () => {
+    const { s, a, b, c } = threeGenerations();
+    s.villagers = s.villagers.filter((v) => v !== a && v !== c);
+    expect(b.motherId).toBe(a.id);
+    expect(ambitionProgress(s, 'fiveGenerations').have).toBe(2);
+  });
+
+  it('does not take a later husband from another family for the father', () => {
+    const { s, a, b } = threeGenerations();
+    // The grandmother, widowed, has since married into another family, into its third generation.
+    const other = s.villagers.find((v) => v.familyId !== b.familyId)!;
+    other.generation = 3;
+    s.villagers = s.villagers.filter((v) => v.motherId !== b.id);
+    a.familyId = other.familyId;
+    a.spouseId = other.id;
+    expect(ambitionProgress(s, 'fiveGenerations').have).toBe(3); // the stepfather's own, not one more for b
+    other.generation = 4;
+    b.familyId = a.familyId; // had b been born into his family, he would be the father
+    expect(ambitionProgress(s, 'fiveGenerations').have).toBe(5);
+  });
+
+  it('a baby of an unrecorded line carries the line on', () => {
+    const { s } = threeGenerations();
+    births(s, always);
+    for (const baby of s.villagers.filter((v) => v.age === 0)) {
+      const mother = s.villagers.find((v) => v.id === baby.motherId)!;
+      expect(baby.generation).toBeGreaterThan(mother.motherId === undefined ? 1 : 2);
+    }
+    expect(s.villagers.some((v) => v.age === 0)).toBe(true);
+  });
+
+  it('never goes backwards when the youngest of a line is lost, across a save too', () => {
+    const { s, c } = threeGenerations();
+    checkGoals(s);
+    s.villagers = s.villagers.filter((v) => v !== c);
+    expect(ambitionProgress(s, 'fiveGenerations').have).toBe(3);
+    expect(ambitionProgress(deserialize(serialize(s)), 'fiveGenerations').have).toBe(3);
+  });
+});
+
 describe('never trade', () => {
   it('counts the days without trading and completes after three years', () => {
     const s = createInitialState(3);
+    openMarket(s);
     s.day = YEAR_DAYS;
     expect(ambitionProgress(s, 'neverTrade')).toMatchObject({ have: YEAR_DAYS, need: 3 * YEAR_DAYS, broken: false });
     s.day = 3 * YEAR_DAYS;
     checkGoals(s);
     expect(s.goals.ambitions.completed).toContain('neverTrade');
+  });
+
+  it('does not count before a market has ever opened: nobody has been asked to trade (#482)', () => {
+    const s = createInitialState(3);
+    s.day = 5 * YEAR_DAYS;
+    expect(ambitionProgress(s, 'neverTrade')).toMatchObject({ have: 0, broken: false });
+    checkGoals(s);
+    expect(s.goals.ambitions.completed).not.toContain('neverTrade');
+  });
+
+  it('counts from the day the market first opened, not from later market days (#482)', () => {
+    const s = createInitialState(3);
+    s.day = YEAR_DAYS;
+    openMarket(s);
+    s.day = 2 * YEAR_DAYS;
+    openMarket(s);
+    expect(ambitionProgress(s, 'neverTrade').have).toBe(YEAR_DAYS);
+    s.day = 4 * YEAR_DAYS;
+    checkGoals(deserialize(serialize(s)));
+    expect(ambitionProgress(s, 'neverTrade').have).toBe(3 * YEAR_DAYS);
+  });
+
+  it('keeps what an older save had counted, if its village had already seen a market (#482)', () => {
+    const s = createInitialState(3);
+    s.day = 2 * YEAR_DAYS;
+    openMarket(s);
+    const old = JSON.parse(serialize(s));
+    delete old.state.goals.ambitions.marketSince;
+    expect(ambitionProgress(deserialize(JSON.stringify(old)), 'neverTrade').have).toBe(2 * YEAR_DAYS);
   });
 
   it('is broken by the first trade and never completes', () => {

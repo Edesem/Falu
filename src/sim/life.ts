@@ -4,7 +4,7 @@ import { capitalise } from './calendar';
 import { familyName, fullName, nameOfSex, sexOf } from './names';
 import { nextRandom } from './rng';
 import { joinFamilyTrade } from './jobs';
-import { activeFamilies, addLog, ageGroupOf, familyOf, type GameState, type Villager } from './state';
+import { activeFamilies, addLog, ageGroupOf, familyOf, type GameState, type Villager, generationOf } from './state';
 
 const L = balance.life;
 type Rand = () => number;
@@ -224,6 +224,7 @@ export function births(state: GameState, rand: Rand = () => nextRandom(state)): 
     room.set(mother.familyId, room.get(mother.familyId)! - 1);
     const fam = familyOf(state, mother);
     const sex = rand() < L.girlChance ? 'f' : 'm';
+    const father = find(state, mother.spouseId);
     const baby: Villager = {
       id: state.nextId++,
       familyId: fam.id,
@@ -234,7 +235,7 @@ export function births(state: GameState, rand: Rand = () => nextRandom(state)): 
       sex,
       lineage: grandparentLines(state, fam.id, mother),
       motherId: mother.id,
-      generation: Math.max(mother.generation ?? 1, find(state, mother.spouseId)?.generation ?? 1) + 1,
+      generation: Math.max(generationOf(state, mother), father ? generationOf(state, father) : 1) + 1,
     };
     state.villagers.push(baby);
     addLog(state, 'birth', `${fullName(state, baby)} was born to ${fullName(state, mother)}.`, { chronicle: true });

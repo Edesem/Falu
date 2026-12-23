@@ -1,4 +1,5 @@
 import { addBuilding, placementProblem } from './building';
+import { unlockAll, unlockBuilding } from './unlocks';
 import { applyCommand } from './commands';
 import { dailyProduction, gainSkill, placedSpinners } from './jobs';
 import { deserialize, serialize } from './save';
@@ -7,7 +8,6 @@ import { advanceDay } from './tick';
 import { hints } from './hints';
 import { dailyHeatingNeed, fonoWarm, winterWoodNeed } from './winter';
 import balance from './balance.json';
-import { unlockAll } from './unlocks';
 
 const WINTER = 3 * balance.daysPerSeason;
 
@@ -22,7 +22,10 @@ function winterSpinner(withFono: boolean): GameState {
   const s = createFullVillage();
   for (const v of s.villagers) v.job = 'idle';
   s.day = WINTER;
-  if (withFono) addBuilding(s, 'spinningHouse', { x: 30, y: 30, rot: 0 }, { done: true });
+  if (withFono) {
+    unlockBuilding(s, 'spinningHouse'); // a village cannot have what it never learned
+    addBuilding(s, 'spinningHouse', { x: 30, y: 30, rot: 0 }, { done: true });
+  }
   const worker = s.villagers.find((v) => v.name === 'Ion')!;
   Object.assign(worker, { job: 'spinner', skills: {} });
   return s;

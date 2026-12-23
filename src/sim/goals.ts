@@ -11,7 +11,7 @@ import { createRng } from './rng';
 import { grantRenown } from './renown';
 import { isUnlocked } from './unlocks';
 import { productDefs, stockOf } from './workshops';
-import { activeFamilies, addLog, type Goal, type GameState, type Resource } from './state';
+import { activeFamilies, addLog, generationOf, type Goal, type GameState, type Resource } from './state';
 
 /** One entry of `goals.json`. Which of the optional fields apply depends on `kind`. */
 export interface GoalTemplate {
@@ -284,6 +284,12 @@ export function availableAmbitions(s: GameState): AmbitionTemplate[] {
   return AMBITION_TEMPLATES.filter((a) => (!a.needs || SYSTEMS.has(a.needs)) && !s.goals.ambitions.completed.includes(a.id) && !isBroken(s, a));
 }
 
+/** The most generations of one family line: those living now, or more if the village has had more. */
+const generations = (s: GameState) => s.villagers.reduce((m, v) => Math.max(m, generationOf(s, v)), Math.max(1, s.goals.ambitions.generations ?? 1));
+
+/** Days the village could have traded and did not: none before the market first opened. */
+const daysUntraded = (s: GameState) => (s.goals.ambitions.marketSince === undefined ? 0 : s.day - s.goals.ambitions.marketSince);
+
 /** How far the village has got with an ambition. `broken` means it can no longer be achieved. */
 export function ambitionProgress(s: GameState, id: string): { have: number; need: number; broken: boolean } {
   const a = ambition(id);
@@ -292,10 +298,10 @@ export function ambitionProgress(s: GameState, id: string): { have: number; need
     case 'population':
       return { have: Math.min(s.villagers.length, a.target), need: a.target, broken: false };
     case 'generations':
-      return { have: Math.min(s.villagers.reduce((m, v) => Math.max(m, v.generation ?? 1), 1), a.target), need: a.target, broken: false };
+      return { have: Math.min(generations(s), a.target), need: a.target, broken: false };
     case 'selfSufficient': {
       const need = a.target * YEAR_DAYS;
-      return { have: s.goals.ambitions.traded ? 0 : Math.min(s.day, need), need, broken: isBroken(s, a) };
+      return { have: s.goals.ambitions.traded ? 0 : Math.min(daysUntraded(s), need), need, broken: isBroken(s, a) };
     }
     case 'famousProduct':
       return { have: Math.min(bestFameLevel(s), a.target), need: a.target, broken: false };
@@ -308,6 +314,7 @@ export function ambitionProgress(s: GameState, id: string): { have: number; need
 
 /** Achieves every available ambition that is met: a large Renown reward, a chronicle line and a big celebration. */
 function checkAmbitions(s: GameState): void {
+  s.goals.ambitions.generations = generations(s); // remembered, so losing the youngest does not take it back
   const pinned = s.goals.ambitions.pinned;
   if (pinned && !availableAmbitions(s).some((a) => a.id === pinned)) delete s.goals.ambitions.pinned;
   for (const a of availableAmbitions(s)) {
