@@ -339,7 +339,7 @@
         "creeks": { "none": 0, "few": 1, "many": 3 }
       },
       "regions": {
-        "Barcaság": { "relief": 0.3, "hillCount": 0, "coverRange": [0.35, 0.65], "water": { "lake": "none", "rivers": 1, "creeks": 0 } },
+        "Barcaság": { "relief": 0.3, "outerRelief": 1, "hillCount": 0, "coverRange": [0.35, 0.65], "water": { "lake": "none", "rivers": 1, "creeks": 0 } },
         "Mezőség": { "riseRange": [0.35, 0.65], "hillCount": 1.4, "hillHeight": 0.8, "coverRange": [0, 0.3], "water": { "lake": "small", "rivers": 0, "creeks": 1 } },
         "Szilágyság": { "riseRange": [0.35, 0.65], "coverRange": [0.35, 0.65], "water": { "lake": "none", "rivers": 0, "creeks": 2 } },
         "Kalotaszeg": { "relief": 2, "hillCount": 2, "hillHeight": 1.6, "coverRange": [0.35, 0.65], "water": { "lake": "none", "rivers": 0, "creeks": 2 } },

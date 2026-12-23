@@ -4,7 +4,7 @@ import type { GameMap } from '../sim/map';
 import { terrainHeight } from '../sim/terrain';
 import balance from '../sim/balance.json';
 import { hillColor } from './groundColor';
-import { buildHillGeometry } from './hillMesh';
+import { buildHillGeometry, type HillLattice } from './hillMesh';
 import { fbm, hash2 } from './noise';
 import { freeze } from './staticMatrix';
 
@@ -81,28 +81,30 @@ export function surroundScale(map: { width: number; height: number }): number {
   return Math.hypot(map.width, map.height) / Math.hypot(small.width, small.height);
 }
 
+/** The most triangles the hills of a small map may have: two fifths of the old uniform grid. Larger maps get more, by area. */
+const HILL_TRIANGLES = (168000 * 2) / 5;
+/** How far under the playable ground the hills run inside the map: enough that steep land does not poke through. */
+const HILL_SINK = 0.1;
+
 /** Height of the hills' surface: the land, kept just under the playable ground inside the map. */
 export function hillHeight(map: GameMap, x: number, z: number): number {
   const inside = x > 0 && z > 0 && x < map.width && z < map.height;
-  return terrainHeight(map, x, z) - (inside ? 0.05 : 0);
+  return terrainHeight(map, x, z) - (inside ? HILL_SINK : 0);
 }
 
-/** The hills ringing the village, as high as the map's seed made them, and the far Carpathian ridges. */
-export function buildSurroundings(map: GameMap, groundMaterial?: THREE.Material): {
-  hills: THREE.Mesh;
-  mountains: THREE.Mesh;
-  recolor: (season: Season) => void;
-  /** The baked hill colours and the world rectangle they cover. */
-  hillColors: { texture: THREE.DataTexture; origin: [number, number]; size: [number, number] };
+/** Baked hill colours and the world rectangle they cover. */
+export interface HillColors {
+  texture: THREE.DataTexture;
+  origin: [number, number];
+  size: [number, number];
+}
+
+/** The hills' own material, for when there is no ground material to share. */
+function bakedHillMaterial(lattice: HillLattice): {
+  material: THREE.MeshStandardMaterial;
+  colors: HillColors;
+  recolor: (season: Season, width: number, height: number) => void;
 } {
-  const { width, height } = map;
-  const scale = surroundScale(map);
-  const pad = 60 * scale;
-  const { geometry: geo, lattice } = buildHillGeometry(
-    (x, z) => hillHeight(map, x, z),
-    { minX: -pad, minZ: -pad, maxX: width + pad, maxZ: height + pad },
-    { minX: 0, minZ: 0, maxX: width, maxZ: height },
-  );
   // The colour lives in a texture with a texel on every lattice point, so a coarse mesh keeps the old detail.
   const texW = lattice.nx + 1;
   const texH = lattice.nz + 1;
@@ -116,11 +118,9 @@ export function buildSurroundings(map: GameMap, groundMaterial?: THREE.Material)
   const origin: [number, number] = [lattice.x0 - lattice.dx / 2, lattice.z0 - lattice.dz / 2];
   const size: [number, number] = [texW * lattice.dx, texH * lattice.dz];
   const detail = grainTexture();
-  // Given the ground's own material, the hills are the same ground as the map: same textures, tints and haze.
-  const material = groundMaterial ?? new THREE.MeshStandardMaterial({ roughness: 1, map: detail.texture });
-  if (!groundMaterial) {
+  const material = new THREE.MeshStandardMaterial({ roughness: 1, map: detail.texture });
   // Divide out the grain's average so the hills keep the meadow's colour on average.
-  (material as THREE.MeshStandardMaterial).color.setScalar(1 / detail.mean);
+  material.color.setScalar(1 / detail.mean);
   // The baked colours only live in a shader uniform, which a scan of the material's properties does not find.
   material.userData.ownedTextures = [colorMap];
   material.onBeforeCompile = (shader) => {
@@ -134,7 +134,42 @@ export function buildSurroundings(map: GameMap, groundMaterial?: THREE.Material)
       .replace('#include <common>', '#include <common>\nvarying vec2 vHillXZ;\nuniform sampler2D hillColors;\nuniform vec2 hillOrigin;\nuniform vec2 hillSize;')
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= texture2D(hillColors, (vHillXZ - hillOrigin) / hillSize).rgb;');
   };
-  }
+  const recolor = (season: Season, width: number, height: number) => {
+    for (let j = 0; j < texH; j++)
+      for (let i = 0; i < texW; i++) {
+        const [r, g, b] = hillColor(lattice.x0 + i * lattice.dx, lattice.z0 + j * lattice.dz, lattice.height(i, j), season, width, height);
+        const o = (j * texW + i) * 4;
+        colorData[o] = Math.round(r * 255);
+        colorData[o + 1] = Math.round(g * 255);
+        colorData[o + 2] = Math.round(b * 255);
+        colorData[o + 3] = 255;
+      }
+    colorMap.needsUpdate = true;
+  };
+  return { material, colors: { texture: colorMap, origin, size }, recolor };
+}
+
+/** The hills ringing the village, as high as the map's seed made them, and the far Carpathian ridges. */
+export function buildSurroundings(map: GameMap, groundMaterial?: THREE.Material): {
+  hills: THREE.Mesh;
+  mountains: THREE.Mesh;
+  recolor: (season: Season) => void;
+  /** The baked hill colours, when the hills were not given the ground's own material. */
+  hillColors?: HillColors;
+} {
+  const { width, height } = map;
+  const scale = surroundScale(map);
+  const pad = 60 * scale;
+  const { geometry: geo, lattice } = buildHillGeometry(
+    (x, z) => hillHeight(map, x, z),
+    { minX: -pad, minZ: -pad, maxX: width + pad, maxZ: height + pad },
+    { minX: 0, minZ: 0, maxX: width, maxZ: height },
+    { maxTriangles: HILL_TRIANGLES * scale * scale },
+  );
+  // Given the ground's own material, the hills are the same ground as the map: same textures, tints and haze.
+  // Without it they get a stand-in of their own, with colours baked for each season.
+  const baked = groundMaterial ? undefined : bakedHillMaterial(lattice);
+  const material = groundMaterial ?? baked!.material;
   const hills = new THREE.Mesh(geo, material);
   hills.receiveShadow = true;
   hills.castShadow = true;
@@ -159,18 +194,7 @@ export function buildSurroundings(map: GameMap, groundMaterial?: THREE.Material)
 
   const recolor = (season: Season) => {
     const look = LOOKS[season];
-    // The ground's own material tints itself by season; only the hills' stand-in has baked colours.
-    if (!groundMaterial)
-    for (let j = 0; j < texH; j++)
-      for (let i = 0; i < texW; i++) {
-        const [r, g, b] = hillColor(lattice.x0 + i * lattice.dx, lattice.z0 + j * lattice.dz, lattice.height(i, j), season, width, height);
-        const o = (j * texW + i) * 4;
-        colorData[o] = Math.round(r * 255);
-        colorData[o + 1] = Math.round(g * 255);
-        colorData[o + 2] = Math.round(b * 255);
-        colorData[o + 3] = 255;
-      }
-    colorMap.needsUpdate = true;
+    baked?.recolor(season, width, height);
     const c = new THREE.Color();
     const rock = new THREE.Color(look.mountains);
     const snow = new THREE.Color(season === 'winter' ? '#f4f7fa' : '#e8eef4');
@@ -194,7 +218,7 @@ export function buildSurroundings(map: GameMap, groundMaterial?: THREE.Material)
   };
   freeze(hills);
   freeze(mountains);
-  return { hills, mountains, recolor, hillColors: { texture: colorMap, origin, size } };
+  return { hills, mountains, recolor, hillColors: baked?.colors };
 }
 
 /** A vertical sky gradient for the scene background. */

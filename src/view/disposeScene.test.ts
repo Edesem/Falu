@@ -135,9 +135,23 @@ describe('disposeScene', () => {
     const material = hills.material as THREE.MeshStandardMaterial;
     const root = new THREE.Group();
     root.add(hills, mountains);
-    const count = watch(hills.geometry, material, material.map!, hillColors.texture, mountains.geometry, mountains.material as THREE.Material);
+    const count = watch(hills.geometry, material, material.map!, hillColors!.texture, mountains.geometry, mountains.material as THREE.Material);
     disposeScene(root);
-    for (const r of [hills.geometry, material, material.map!, hillColors.texture, mountains.geometry, mountains.material]) expect(count(r)).toBe(1);
+    for (const r of [hills.geometry, material, material.map!, hillColors!.texture, mountains.geometry, mountains.material]) expect(count(r)).toBe(1);
+  });
+
+  it('frees the ground material the hills share with the ground just once', () => {
+    const s = createInitialState(1, 'x');
+    const shared = new THREE.MeshStandardMaterial();
+    const { hills, mountains, hillColors } = buildSurroundings(s.map, shared);
+    // The ground's own material tints itself, so the hills bake no colours of their own.
+    expect(hillColors).toBeUndefined();
+    const ground = new THREE.Mesh(box(1, 1, 1), shared);
+    const root = new THREE.Group();
+    root.add(ground, hills, mountains);
+    const count = watch(shared);
+    disposeScene(root);
+    expect(count(shared)).toBe(1);
   });
 
   it('leaves materials that models share live, so a model built afterwards still works', () => {
