@@ -579,8 +579,11 @@ function applyPose(p: Person, pose: Pose): void {
 /** How long a figure takes to go from one movement to another, in seconds. */
 const EASE_SECONDS = 0.35;
 
-/** Moves the figure's limbs: a walk paced by how fast it is going, or, standing still, whatever `activity` it is at. */
-export function animatePerson(p: Person, x: number, z: number, t: number, activity: Activity): void {
+/**
+ * Moves the figure's limbs: a walk paced by how fast it is going, or, standing still, whatever `activity` it is at,
+ * turned towards `focus` (a point on the ground, see `workFocus`) when there is one.
+ */
+export function animatePerson(p: Person, x: number, z: number, t: number, activity: Activity, focus?: readonly [number, number] | null): void {
   const d = p.userData;
   const dx = x - d.last.x;
   const dz = z - d.last.y;
@@ -589,8 +592,10 @@ export function animatePerson(p: Person, x: number, z: number, t: number, activi
   const dt = first ? 0 : Math.min(0.1, Math.max(0, t - d.lastT));
   const step = first ? 0 : Math.hypot(dx, dz);
   const moving = step > 0.0005;
+  const facing = !moving && focus ? focus : null;
   if (moving) d.heading = Math.atan2(dx, dz);
-  if (first) p.rotation.y = d.heading = d.heading || hash2(d.villagerId, 2) * 6.28;
+  else if (facing) d.heading = Math.atan2(facing[0] - x, facing[1] - z);
+  if (first) p.rotation.y = d.heading = facing ? d.heading : d.heading || hash2(d.villagerId, 2) * 6.28;
   d.last.set(x, z);
   d.lastT = t;
   // Turn smoothly towards the heading.

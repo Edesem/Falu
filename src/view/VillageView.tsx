@@ -85,6 +85,7 @@ import { loadLongHouse, startLongHouse } from './longHouse';
 import { outcropKey, outcropModel, stoneKey, stoneModel } from './stones';
 import { turnSails } from './mill';
 import { activityOf, festivalActivity } from './activity';
+import { workFocus } from './workFocus';
 import { animatePerson, disposePerson, figureScale, inheritMotion, makePerson, needsRebuild, type Person } from './people';
 
 // Coloured shade for every lit material; must run before the first material compiles.
@@ -1316,7 +1317,9 @@ export function VillageView() {
         const jitter = festivalEvening(s, v, frac) ? 0 : ((v.id * 97) % 7) / 20 - 0.15;
         [g.position.x, g.position.z] = aside(s.buildings, [x, z], [jitter, -jitter]);
         seat(s.map, g, dancing && festivalActivity(v) === 'dance' ? Math.abs(Math.sin(t * 5 + v.id * 0.4)) * 0.02 : 0);
-        animatePerson(g, g.position.x, g.position.z, t, dancing ? festivalActivity(v) : activityOf(s, v, frac));
+        const activity = dancing ? festivalActivity(v) : activityOf(s, v, frac);
+        const focus = dancing || activity === 'rest' ? null : workFocus(s, v, frac);
+        animatePerson(g, g.position.x, g.position.z, t, activity, focus);
         const lantern = g.children.find((c) => c.userData.carolLantern);
         if (carolling(s, v, frac)) {
           if (!lantern) g.add(buildCarolLantern());

@@ -113,6 +113,20 @@ describe('age', () => {
 });
 
 describe('movement', () => {
+  it('turns a standing worker to face what they are working on', () => {
+    const p = makePerson(vil(1, 'János', 'woodcutter'), 'hungarian');
+    animatePerson(p, 0, 0, 0, 'chop', [0, -1]); // from the first frame
+    expect(Math.abs(p.rotation.y)).toBeCloseTo(Math.PI);
+    for (let t = 1; t <= 30; t++) animatePerson(p, 0, 0, t * 0.1, 'chop', [1, 0]);
+    expect(Math.sin(p.rotation.y)).toBeCloseTo(1); // turned to +x
+  });
+
+  it('faces the way they are walking, not their work, while on the move', () => {
+    const p = makePerson(vil(1, 'János', 'woodcutter'), 'hungarian');
+    for (let t = 0; t <= 30; t++) animatePerson(p, t * 0.05, 0, t * 0.1, 'chop', [-10, 0]);
+    expect(Math.sin(p.rotation.y)).toBeCloseTo(1);
+  });
+
   const v = { id: 1, familyId: 2, name: 'János', age: 30, job: 'woodcutter' as const, skills: {} };
   /** The lowest point of either leg. */
   const lowest = (p: THREE.Object3D & { userData: { legs: THREE.Object3D[] } }) => {

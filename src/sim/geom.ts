@@ -336,6 +336,17 @@ export function obbPolylineDistance(o: Obb, line: readonly Pt[]): number {
   return best;
 }
 
+/** The closest point of the OBB to `p` (`p` itself when inside). */
+export function closestOnObb(o: Obb, p: Pt): Pt {
+  const c = Math.cos(o.rot);
+  const s = Math.sin(o.rot);
+  const dx = p[0] - o.x;
+  const dy = p[1] - o.y;
+  const lx = Math.max(-o.w / 2, Math.min(o.w / 2, dx * c + dy * s));
+  const ly = Math.max(-o.h / 2, Math.min(o.h / 2, -dx * s + dy * c));
+  return [o.x + lx * c - ly * s, o.y + lx * s + ly * c];
+}
+
 /** Distance from `p` to the OBB (0 inside or on it). */
 export function obbPointDistance(o: Obb, p: Pt): number {
   const c = Math.cos(o.rot);
