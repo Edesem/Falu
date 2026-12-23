@@ -88,6 +88,20 @@ describe('five generations in an older village (#484)', () => {
     expect(ambitionProgress(s, 'fiveGenerations').have).toBe(2);
   });
 
+  it('does not take a later husband from another family for the father', () => {
+    const { s, a, b } = threeGenerations();
+    // The grandmother, widowed, has since married into another family, into its third generation.
+    const other = s.villagers.find((v) => v.familyId !== b.familyId)!;
+    other.generation = 3;
+    s.villagers = s.villagers.filter((v) => v.motherId !== b.id);
+    a.familyId = other.familyId;
+    a.spouseId = other.id;
+    expect(ambitionProgress(s, 'fiveGenerations').have).toBe(3); // the stepfather's own, not one more for b
+    other.generation = 4;
+    b.familyId = a.familyId; // had b been born into his family, he would be the father
+    expect(ambitionProgress(s, 'fiveGenerations').have).toBe(5);
+  });
+
   it('a baby of an unrecorded line carries the line on', () => {
     const { s } = threeGenerations();
     births(s, always);

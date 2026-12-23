@@ -634,7 +634,8 @@ export function generationOf(state: Pick<GameState, 'villagers'>, v: Villager, s
   // A recorded generation already counted the father; without one, he is read the same way.
   if (v.generation === undefined && mother) {
     const father = state.villagers.find((x) => x.id === mother.spouseId);
-    if (father) parent = Math.max(parent, generationOf(state, father, line));
+    // Men stay in their family, so the father is of the child's birth family; a husband she married later is not.
+    if (father && father.familyId === (v.bornInto ?? v.familyId)) parent = Math.max(parent, generationOf(state, father, line));
   }
   return Math.max(v.generation ?? 1, parent + 1);
 }
