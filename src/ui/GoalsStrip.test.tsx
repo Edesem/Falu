@@ -20,8 +20,13 @@ afterEach(() => {
 });
 
 function Probe() {
-  const { focus } = useUi();
-  return <output data-testid="focus">{focus ? `${focus.x},${focus.y}` : 'none'}</output>;
+  const { focus, panelRequest, buildCategory } = useUi();
+  return (
+    <>
+      <output data-testid="focus">{focus ? `${focus.x},${focus.y}${focus.slide ? ' slide' : ''}` : 'none'}</output>
+      <output data-testid="panel">{panelRequest ? `${panelRequest.id}:${buildCategory}` : 'none'}</output>
+    </>
+  );
 }
 
 beforeEach(() => localStorage.setItem('falu-goals-open', '1'));
@@ -134,5 +139,20 @@ describe('GoalsStrip', () => {
     const text = screen.getByTestId('celebration').textContent!;
     expect(text).toMatch(/learned to build/i);
     expect(text).toMatch(/Goal reached/);
+  });
+});
+
+describe('GoalsStrip click', () => {
+  it('asks the camera to slide to the goal', () => {
+    const store = setup(['raiseHouse']);
+    fireEvent.click(screen.getByRole('button', { name: /Show on map/ }));
+    expect(screen.getByTestId('focus').textContent).toMatch(/ slide$/);
+    expect(store.state.goals.active).toHaveLength(1);
+  });
+
+  it('opens the Build tab for a building that does not stand yet', () => {
+    setup(['buildStorehouse']);
+    fireEvent.click(screen.getByRole('button', { name: /Open the Build menu/ }));
+    expect(screen.getByTestId('panel').textContent).toBe('build:village');
   });
 });

@@ -35,7 +35,7 @@ interface Entry {
  */
 export function GoalsStrip() {
   const game = useGame();
-  const { goalsOpen, setGoalsOpen, focusOn, openPanel } = useUi();
+  const { goalsOpen, setGoalsOpen, focusOn, openPanel, setBuildCategory } = useUi();
   const [minimized, setMinimized] = useMinimized('goals');
   const s = game.state;
   const pinned = availableAmbitions(s).find((a) => a.id === s.goals.ambitions.pinned);
@@ -45,6 +45,13 @@ export function GoalsStrip() {
     const { have: raw, need } = goalProgress(s, g);
     const have = Math.floor(Math.min(raw, need));
     const at = goalFocus(s, g);
+    const go = () => {
+      if (at?.type === 'map') focusOn(at.x, at.y, true);
+      else if (at) {
+        setBuildCategory(at.category);
+        openPanel('build');
+      }
+    };
     const left = !s.settings.cozy && g.endsOn !== undefined ? g.endsOn - s.day : undefined;
     return {
       key: g.id,
@@ -56,8 +63,8 @@ export function GoalsStrip() {
       ratio: need > 0 ? have / need : 0,
       need,
       have,
-      label: `${g.text}: ${have} of ${need}.${at ? ' Show on map' : ''}`,
-      onClick: at ? () => focusOn(at.x, at.y) : undefined,
+      label: `${g.text}: ${have} of ${need}.${!at ? '' : at.type === 'map' ? ' Show on map' : ' Open the Build menu'}`,
+      onClick: at ? go : undefined,
     };
   });
   if (tier) {
