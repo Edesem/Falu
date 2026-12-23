@@ -7,7 +7,7 @@ import { addGoal } from './goals';
 import type { BuildingKind } from './map';
 import { createRng } from './rng';
 import { grantRenown } from './renown';
-import { canWork } from './jobs';
+import { canWork, giveJob } from './jobs';
 import { upgradeLevel } from './upgrades';
 import { reveal } from './fog';
 import { placeDef } from './placeCards';
@@ -213,7 +213,7 @@ function lend(state: GameState, count: number, days: number): void {
     endTask(state, v);
     state.events.away.push({ villagerId: v.id, job: v.job, until: state.day + days, order });
     endRound(state, v);
-    v.job = 'idle';
+    giveJob(state, v, 'idle');
   }
 }
 
@@ -225,7 +225,7 @@ export function returnLent(state: GameState): void {
   for (const a of back) {
     const v = state.villagers.find((x) => x.id === a.villagerId);
     if (!v || v.job !== 'idle' || v.task) continue;
-    v.job = a.job;
+    giveJob(state, v, a.job);
     if (a.order) orderVillager(state, v.id, a.order); // refused when the tree is felled or the building done: they keep to their job
   }
 }
