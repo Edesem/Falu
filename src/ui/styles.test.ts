@@ -77,4 +77,9 @@ describe('the villager menu', () => {
     expect(declarationsFor('.stage:has(.villager-card) .discoveries')).toMatch(/display:\s*none/);
     expect(declarationsFor('.stage:has(.villager-card) .alerts')).toMatch(/max-height:/);
   });
+
+  it('ties the family trade note to its part of the bar by colour', () => {
+    expect(declarationsFor('.skill-note .icon')).toMatch(/color:\s*var\(--river\)/);
+    expect(declarationsFor('.skill-bar .family-part')).toMatch(/background:\s*var\(--river\)/);
+  });
 });

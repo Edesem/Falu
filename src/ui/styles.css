@@ -677,6 +677,7 @@ body { font: 400 16px/1.35 var(--pixel); color: var(--ink); background: var(--li
 .skill-bar .practised { background: var(--forest); }
 .skill-bar .family-part { background: var(--river); }
 .skill-note { grid-column: 1 / -1; color: var(--ink-soft); }
+.skill-note .icon { color: var(--river); }
 
 /* The top bar: an ink beam with the stitch band under it; stocks are small parchment chips. */
 .app .topbar { background: var(--ink); color: var(--parch); box-shadow: 0 calc(2 * var(--px)) 0 0 var(--drop); padding: 6px 14px 30px; }
