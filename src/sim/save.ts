@@ -15,7 +15,7 @@ import { exportStrolls, importStrolls } from './stroll';
 import { activeFamilies, addLog, emptyFono, marryFoundingCouple, villageLocation, type GameState } from './state';
 
 const FORMAT = 'falu-save';
-const VERSION = 11;
+const VERSION = 12;
 /** What a version 4 save is given: everything that was ever locked except the quarry and the gatherer's hut, which are earned. */
 const V4_UNLOCKED = ['woodcutterHut', 'street', 'storehouse'];
 /** What a full tree held before version 8. */
@@ -42,9 +42,21 @@ export function serialize(state: GameState, moment: Moment = {}): string {
   return JSON.stringify({ format: FORMAT, version: VERSION, state, ...moment, strolls: exportStrolls(state) });
 }
 
+/** Real milliseconds of daylight up to `nightStart` in a day before version 12, which was 240 s long. */
+const OLD_DAYTIME_MS = 235_000;
+
+/** The same time of day on today's shorter day. The fast-forwarded night is as long as it was. */
+function quickenClock(clock: SavedClock): SavedClock {
+  const daytime = (balance.secondsPerDay - balance.nightSeconds) * 1000;
+  const inAt = (clock.bedtime ?? clock.nightStart) / clock.nightStart;
+  const atBed = inAt * OLD_DAYTIME_MS;
+  const ms = clock.ms < atBed ? (clock.ms / OLD_DAYTIME_MS) * daytime : inAt * daytime + (clock.ms - atBed);
+  return { ...clock, ms };
+}
+
 export function readMoment(json: string): Moment {
-  const { clock, view } = JSON.parse(json);
-  return { clock, view };
+  const { version, clock, view } = JSON.parse(json);
+  return { clock: clock && version < 12 ? quickenClock(clock) : clock, view };
 }
 
 /** Puts a village saved in the middle of a day back to that day's dawn. */

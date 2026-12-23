@@ -1,4 +1,5 @@
 import { jobCapacity } from '../sim/building';
+import { canWork } from '../sim/jobs';
 import { NODE_JOBS, nodesInReach } from '../sim/nodeWork';
 import { JOBS, type WorkJob } from '../sim/state';
 import { JOB_COLORS, JOB_LABELS } from './labels';
@@ -9,7 +10,7 @@ export function JobBoard() {
   const game = useGame();
   const { notify } = useUi();
   const { villagers } = game.state;
-  const count = (j: string) => villagers.filter((v) => v.job === j).length;
+  const count = (j: string) => villagers.filter((v) => v.job === j && canWork(v)).length;
   /** A hut job with workers but no node left to work around its huts. */
   const empty = (j: string) => j in NODE_JOBS && count(j) > 0 && nodesInReach(game.state, j as WorkJob).length === 0;
   return (
