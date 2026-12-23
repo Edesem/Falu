@@ -1,8 +1,8 @@
 import { addBuilding, applyBuilderWork, buildingObb } from './building';
 import { pointInObb } from './geom';
 import { BUILDING_SPECS, type BuildingKind } from './map';
-import { orderVillager, stepWork, walkable, yardOf, yardPoint } from './orders';
-import { blockedAt, findPath, pointAlong } from './pathfinding';
+import { orderVillager, spotBeside, stepWork, walkable, yardOf, yardPoint } from './orders';
+import { blockedAt, findPath, hasWayOut, pointAlong } from './pathfinding';
 import { carolRoute, villagerPosition, workplaceOf } from './positions';
 import { aside, inSolid, solidBox, WALK_OVER } from './solid';
 import { buildSpot } from './slots';
@@ -86,6 +86,27 @@ describe('solid buildings', () => {
     expect(spots().some(inPocket)).toBe(false);
     s.buildings = s.buildings.filter((b) => b !== wall);
     expect(spots().some(inPocket)).toBe(true);
+  });
+
+  it('nobody is put beside a finished building in a walled-off pocket', () => {
+    const s = empty();
+    const b = addBuilding(s, 'storehouse', { x: 30, y: 30, rot: 0 }, { done: true });
+    Object.assign(b, { w: 2, h: 2 });
+    const v = { ...createFullVillage().villagers[0], id: 0 };
+    const [px, py] = spotBeside(s, b, v); // where this villager would stand with nothing round it
+    for (const [dx, dy, w, h] of [[-0.4, 0, 0.2, 1], [0.4, 0, 0.2, 1], [0, -0.4, 1, 0.2], [0, 0.4, 1, 0.2]])
+      Object.assign(addBuilding(s, 'storehouse', { x: px + dx, y: py + dy, rot: 0 }, { done: true }), { w, h });
+    expect(findPath(s, [25, 30], spotBeside(s, b, v))).not.toBeNull();
+  });
+
+  it('a long narrow passage is a way out', () => {
+    const s = empty();
+    const rot = Math.PI / 32; // between two of the directions looked in
+    const at = (along: number, across: number) => ({ x: 30 + along * Math.cos(rot) - across * Math.sin(rot), y: 30 + along * Math.sin(rot) + across * Math.cos(rot), rot });
+    for (const side of [-0.75, 0.75]) Object.assign(addBuilding(s, 'storehouse', at(9, side), { done: true }), { w: 20, h: 0.5 });
+    Object.assign(addBuilding(s, 'storehouse', at(-1, 0), { done: true }), { w: 0.5, h: 2 });
+    expect(findPath(s, [30, 30], [50, 40])).not.toBeNull();
+    expect(hasWayOut(s, [30, 30])).toBe(true);
   });
 
   it('a house is solid as far back as it is drawn, a large one further', () => {

@@ -551,6 +551,7 @@ const wayOutCaches = new WeakMap<GameMap, { sig: string; spots: Map<string, bool
 
 /**
  * Whether someone standing at `from` can walk away from there: false in a pocket shut in by buildings, plots, nodes or water.
+ * It does not ask whether the village can be reached from there: a shut-in area wider than `wayOut` counts as open.
  * The answer is kept until something about the obstacles changes, so it is safe to ask for every frame.
  */
 export function hasWayOut(world: PathWorld, from: Pt): boolean {
@@ -563,7 +564,10 @@ export function hasWayOut(world: PathWorld, from: Pt): boolean {
   return found;
 }
 
-/** A flood over the corners in sight of `from`, until one of them sees a point far off. A pocket has few corners, so it is soon done with. */
+/**
+ * A flood over the corners in sight of `from`, until it gets `wayOut` off or sees a point that far. A pocket has few
+ * corners, so it is soon done with; a search as big as `findPath` would give up on counts as open.
+ */
 function lookForWayOut(world: PathWorld, from: Pt): boolean {
   const { map } = world;
   const crossings = crossingsOf(map);
@@ -572,13 +576,16 @@ function lookForWayOut(world: PathWorld, from: Pt): boolean {
   const grid = new ShapeGrid(shapes, map.width, map.height);
   const clear = sightline(map, grid, crossings, from, from);
   const goals = OUTWARD.map(([x, y]): Pt => [from[0] + x, from[1] + y]).filter(([x, y]) => x >= 0 && y >= 0 && x <= map.width && y <= map.height && !grid.inside(x, y) && !inWater(map, x, y));
-  const unseen = new Set(cornersOf(map, shapes, grid, near, crossings).filter((c) => near(...c.at)));
+  const unseen = new Set(cornersOf(map, shapes, grid, near, crossings));
   const reached: Pt[] = [from];
+  let checks = MAX_CHECKS;
   for (let i = 0; i < reached.length; i++) {
     const at = reached[i];
-    if (goals.some((g) => clear(at, g))) return true;
+    if (!near(...at) || goals.some((g) => clear(at, g))) return true;
     for (const c of unseen) {
-      if (!grazes(at, c.at, c.beside) || !clear(at, c.at)) continue;
+      if (!grazes(at, c.at, c.beside)) continue;
+      if (--checks < 0) return true;
+      if (!clear(at, c.at)) continue;
       unseen.delete(c);
       reached.push(c.at);
     }
