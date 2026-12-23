@@ -787,7 +787,6 @@ export function buildingModelUnmerged(s: GameState, b: Building, look: BuildingL
   // The sim's rotation runs from x towards y (clockwise on the map); three.js turns about y the other way round.
   g.rotation.y = -b.rot;
   g.userData = { buildingId: b.id };
-  g.scale.setScalar(BUILDING_SCALE[b.kind] ?? 1);
   const fill = b.done ? 1 : Math.min(1, b.progress / b.required);
   const patch = b.kind === 'field' || b.kind === 'reedBed' || b.kind === 'clayPit' || b.kind === 'green';
   if (patch) {
@@ -798,6 +797,9 @@ export function buildingModelUnmerged(s: GameState, b: Building, look: BuildingL
     else green(g, b, look, fill);
     return g;
   }
+  // A building from an older save keeps the footprint it was built with: draw it no bigger than that box.
+  const [w, h] = BUILDING_SPECS[b.kind].size;
+  g.scale.setScalar((BUILDING_SCALE[b.kind] ?? 1) * Math.min(1, b.w / w, b.h / h));
   if (BUILDING_SPECS[b.kind].decoration) {
     // No pad levels the ground under a decoration: it stands at the highest ground under it, on a footing to the lowest.
     const { low, high } = decorationGround(s.map, buildingObb(b));

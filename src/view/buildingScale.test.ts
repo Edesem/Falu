@@ -83,3 +83,26 @@ describe('a house stays behind its street fence', () => {
     expect(site.scale.x).toBe(HOUSE_SCALE);
   });
 });
+
+describe('a building saved with a smaller footprint than its kind has now', () => {
+  // Footprints from before buildings were scaled up (#640).
+  const OLD = { woodcutterHut: [1, 1], mill: [1.4, 1.4], sheepfold: [1.4, 1] } as const;
+  for (const [kind, [w, h]] of Object.entries(OLD) as [keyof typeof OLD, readonly [number, number]][]) {
+    it(`${kind} is drawn no bigger than the box it was saved with`, () => {
+      const s = createInitialState(1, 'x');
+      const b = addBuilding(s, kind, { x: 30, y: 30, rot: 0 }, { done: true });
+      const reach = () => {
+        const g = buildingModelUnmerged(s, b, look);
+        g.updateMatrixWorld(true);
+        return new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3());
+      };
+      const now = reach();
+      const fit = Math.min(w / b.w, h / b.h);
+      b.w = w;
+      b.h = h;
+      const old = reach();
+      expect(old.x).toBeCloseTo(now.x * fit);
+      expect(old.z).toBeCloseTo(now.z * fit);
+    });
+  }
+});
