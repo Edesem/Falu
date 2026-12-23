@@ -48,6 +48,9 @@ interface UiState {
   /** Whether the goals strip is open; remembered between visits. */
   goalsOpen: boolean;
   setGoalsOpen: (open: boolean) => void;
+  /** The `gameId` of the village whose instructions were closed; kept here so photo mode does not bring them back. */
+  hintsClosedFor: number | null;
+  closeHints: (gameId: number) => void;
   /** A request to move the camera to a map position; `n` goes up with each request so repeats count. */
   focus: { x: number; y: number; n: number } | null;
   focusOn: (x: number, y: number) => void;
@@ -106,6 +109,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
   const [buildCategory, setBuildCategory] = useState(BUILD_CATEGORIES[0].id);
   const [villageTab, setVillageTab] = useState('growth');
   const [goalsOpen, setGoalsOpenState] = useState(readGoalsOpen);
+  const [hintsClosedFor, closeHints] = useState<number | null>(null);
   const [focus, setFocus] = useState<UiState['focus']>(null);
   const setGoalsOpen = useCallback((open: boolean) => {
     setGoalsOpenState(open);
@@ -145,7 +149,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
     if (msg) setNotices((n) => n + 1);
   };
   return (
-    <UiContext.Provider value={{ tool, setTool, rotateTool, selection, select, notice, notify, notices, buildCategory, setBuildCategory, villageTab, setVillageTab, goalsOpen, setGoalsOpen, focus, focusOn, follow, followVillager, panelRequest, openPanel, photo, setPhoto, togglePhoto, showNames, toggleNames }}>{children}</UiContext.Provider>
+    <UiContext.Provider value={{ tool, setTool, rotateTool, selection, select, notice, notify, notices, buildCategory, setBuildCategory, villageTab, setVillageTab, goalsOpen, setGoalsOpen, hintsClosedFor, closeHints, focus, focusOn, follow, followVillager, panelRequest, openPanel, photo, setPhoto, togglePhoto, showNames, toggleNames }}>{children}</UiContext.Provider>
   );
 }
 
