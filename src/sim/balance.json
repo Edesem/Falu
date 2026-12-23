@@ -259,6 +259,7 @@
       "bedMinHalf": 1,
       "hillGap": 3,
       "hillLimit": 0.5,
+      "hillLimitRetries": [1.5, 1000],
       "clayGap": 3,
       "fisherSpread": 10,
       "fisherSpacing": 3,

@@ -14,6 +14,8 @@ Y-up, so the file loads in three.js with the same axes. 1 unit = 1 game unit.
 
 Material names are a contract with the game, which can restyle them by name:
 plaster, plinth, thatch, darkwood, wood, glass, shutters, stone.
+The plaster, plinth and stone carry texture coordinates for the game's textures.
+Empties: smoke, wall_top (how high the walls go) and window_<face>_<n>.
 """
 import math
 import sys
@@ -70,6 +72,7 @@ class Parts:
         self.bms = {}
         self.marks = []  # (name, game point) of empties the game reads, such as the window markers
         self.openings = []  # (face, position along the wall, half width) of every door and window, for check_openings
+        self.posts = []  # (x, z) of every porch post, for check_openings
 
     def bm(self, mat):
         if mat not in self.bms:
@@ -250,8 +253,8 @@ def under_roof(x):
 def gable_panel(parts, z_face, depth, bottom, behind):
     """Boarded gable: vertical planks filling the triangle under the roof."""
     # A backing board, so no light shows between the planks.
-    top = lambda x: under_roof(x) + 0.01
-    outline = [(-XE, bottom), (XE, bottom), (XE, top(XE)), (0.0, top(0.0)), (-XE, top(XE))]
+    backing_top = lambda x: under_roof(x) + 0.01
+    outline = [(-XE, bottom), (XE, bottom), (XE, backing_top(XE)), (0.0, backing_top(0.0)), (-XE, backing_top(XE))]
     b0 = z_face + depth if behind > 0 else z_face - depth - 0.006
     parts.prism('darkwood', outline, b0, b0 + 0.006)
     count = 22
@@ -259,8 +262,8 @@ def gable_panel(parts, z_face, depth, bottom, behind):
     for i in range(count):
         x0 = -XE + i * w + 0.0015
         x1 = x0 + w - 0.003
-        top = lambda x: under_roof(x) + 0.012
-        parts.prism('darkwood', [(x0, bottom), (x1, bottom), (x1, top(x1)), (x0, top(x0))], z_face, z_face + depth)
+        plank_top = lambda x: under_roof(x) + 0.012
+        parts.prism('darkwood', [(x0, bottom), (x1, bottom), (x1, plank_top(x1)), (x0, plank_top(x0))], z_face, z_face + depth)
 
 
 def barge_boards(parts, z0, z1):
@@ -320,6 +323,7 @@ def door(parts, face, a, w=0.085, ht=0.265, step=False):
 
 def post(parts, x, z):
     """A carved porch post: stacked blocks and a wide capital, in dark wood."""
+    parts.posts.append((x, z))
     parts.box('darkwood', x, 0.03, z, 0.026, 0.02, 0.026)
     parts.box('darkwood', x, 0.125, z, 0.016, 0.17, 0.016)
     parts.box('darkwood', x, 0.085, z, 0.024, 0.014, 0.024)
@@ -332,10 +336,12 @@ def check_openings(parts):
     post_half = 0.017
     blocked = []
     for face, a, half in parts.openings:
-        if face == 'front':
-            blocked += [(face, a, x) for x in POST_X if abs(x - a) < half + post_half]
-        elif face == 'right':
-            blocked += [(face, a, z) for z in POST_Z if abs(z - a) < half + post_half]
+        ox, oz = FACES[face]
+        wall = HW if ox else L / 2  # how far the wall is from the middle of the house
+        for x, z in parts.posts:
+            along = x * -oz + z * ox  # the same direction as `a` in fbox
+            if x * ox + z * oz > wall and abs(along - a) < half + post_half:
+                blocked.append((face, a, (x, z)))
     if blocked:
         raise SystemExit(f'porch posts block openings (face, opening, post): {blocked}')
 
@@ -399,6 +405,31 @@ MATERIALS = {
 }
 
 
+# One repeat of the game's texture, (along the wall, up), about what a wall of the plain house spans.
+TEXTURE_SIZE = {
+    'plaster': (0.6, 0.33),
+    'plinth': (0.6, 0.07),
+    'stone': (0.6, 0.07),
+}
+
+
+def box_uvs(bm, size):
+    """Texture coordinates from where each face lies: projected along the axis it faces most."""
+    layer = bm.loops.layers.uv.new('UVMap')
+    bm.normal_update()
+    for f in bm.faces:
+        n = f.normal
+        for lp in f.loops:
+            x, y, z = lp.vert.co  # Blender's axes: z is up
+            if abs(n.z) >= max(abs(n.x), abs(n.y)):
+                u, v = y, x  # a top or bottom face: along the house
+            elif abs(n.x) >= abs(n.y):
+                u, v = y, z
+            else:
+                u, v = x, z
+            lp[layer].uv = (u / size[0], v / size[1])
+
+
 def make_material(name):
     colour, rough = MATERIALS[name]
     mat = bpy.data.materials.new(name)
@@ -423,6 +454,8 @@ def main():
     build_house(parts)
     triangles = 0
     for name, bm in parts.bms.items():
+        if name in TEXTURE_SIZE:
+            box_uvs(bm, TEXTURE_SIZE[name])
         mesh = bpy.data.meshes.new(name)
         bm.to_mesh(mesh)
         triangles += sum(len(p.vertices) - 2 for p in mesh.polygons)
@@ -430,7 +463,7 @@ def main():
         mesh.materials.append(make_material(name))
         obj = bpy.data.objects.new(name, mesh)
         bpy.context.scene.collection.objects.link(obj)
-    for name, point in [('smoke', (0.0, 0.93, 0.12))] + parts.marks:
+    for name, point in [('smoke', (0.0, 0.93, 0.12)), ('wall_top', (0.0, WALL_H, 0.0))] + parts.marks:
         empty = bpy.data.objects.new(name, None)
         empty.location = G(*point)
         bpy.context.scene.collection.objects.link(empty)

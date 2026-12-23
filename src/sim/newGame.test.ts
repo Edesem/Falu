@@ -120,6 +120,28 @@ describe('water options', () => {
   it('a large lake is bigger than a small one', { timeout: 30000 }, () => {
     for (const seed of [1, 2]) expect(lakeArea(seed, 'large')).toBeGreaterThan(lakeArea(seed, 'small'));
   });
+  it('a player who did not ask for a dry map gets water, whatever the location has (#374)', () => {
+    const dryOf = (o: object) => {
+      const w = water(3, o);
+      return !w.lake && w.rivers + w.creeks === 0;
+    };
+    // Barcaság has no lake and no creek of its own, Székelyföld no lake and no river.
+    expect(dryOf({ region: REGIONS.indexOf('Barcaság'), rivers: 'none' })).toBe(false);
+    expect(dryOf({ region: REGIONS.indexOf('Székelyföld'), creeks: 'none' })).toBe(false);
+    expect(dryOf({ region: REGIONS.indexOf('Barcaság'), lake: 'none', rivers: 'none' })).toBe(false);
+    // Asked for all three, a dry map is what was asked.
+    expect(dryOf({ lake: 'none', rivers: 'none', creeks: 'none' })).toBe(true);
+  });
+  it('rivers asked for on a very hilly map are laid even where every course climbs a hill (#394)', () => {
+    const w = water(34, { terrain: 'hilly', rivers: 'two', lake: 'none' });
+    expect(w.lake).toBe(false);
+    expect(w.rivers + w.creeks).toBeGreaterThan(0);
+  });
+  it('a river asked for is laid even where creeks fit under the hill limit and it does not (#394)', () => {
+    const w = water(3, { terrain: 'hilly', rivers: 'one', creeks: 'many' });
+    expect(w.rivers).toBeGreaterThan(0);
+    expect(w.creeks).toBeGreaterThan(0);
+  });
   it('leaving water unset changes nothing', () => {
     expect(createInitialState(9, 'T', 'bare', {}).map.streams).toEqual(createInitialState(9, 'T', 'bare', { lake: undefined }).map.streams);
   });

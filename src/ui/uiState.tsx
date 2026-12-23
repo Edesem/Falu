@@ -52,8 +52,9 @@ interface UiState {
   hintsClosedFor: number | null;
   closeHints: (gameId: number) => void;
   /** A request to move the camera to a map position; `n` goes up with each request so repeats count. */
-  focus: { x: number; y: number; n: number } | null;
-  focusOn: (x: number, y: number) => void;
+  focus: { x: number; y: number; n: number; slide?: boolean } | null;
+  /** Jumps the camera there, or slides it over a few frames with `slide`. */
+  focusOn: (x: number, y: number, slide?: boolean) => void;
   /** The villager the camera is locked onto, or null. Each request is a new object, so letting go and asking again counts. */
   follow: { id: number } | null;
   /** Selects a villager and keeps the camera on them; null lets the camera go and leaves the selection. */
@@ -119,9 +120,9 @@ export function UiProvider({ children }: { children: ReactNode }) {
       // Storage may be unavailable; the strip just forgets.
     }
   }, []);
-  const focusOn = useCallback((x: number, y: number) => {
+  const focusOn = useCallback((x: number, y: number, slide?: boolean) => {
     setFollow(null);
-    setFocus((f) => ({ x, y, n: (f?.n ?? 0) + 1 }));
+    setFocus((f) => ({ x, y, n: (f?.n ?? 0) + 1, slide }));
   }, []);
   const [panelRequest, setPanelRequest] = useState<UiState['panelRequest']>(null);
   const openPanel = useCallback((id: string, about?: string) => setPanelRequest((r) => ({ id, about, n: (r?.n ?? 0) + 1 })), []);

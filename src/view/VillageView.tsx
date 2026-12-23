@@ -9,6 +9,7 @@ import { calendarOf, type Season } from '../sim/calendar';
 import { selectedVillagerIds, useUi } from '../ui/uiState';
 import { boxRect, idsInRect, selectionOf, startsBoxDrag } from './boxSelect';
 import { isLongPress, moveMarkerAt } from './moveMarker';
+import { CameraSlide } from './cameraSlide';
 import { CameraFollow } from './cameraFollow';
 import { HeldKeys, mouseButtonsFor, ordersOnRelease, panStep, putsToolAway, selectsOnRelease, startTarget } from './cameraPan';
 import balance from '../sim/balance.json';
@@ -1292,15 +1293,24 @@ export function VillageView() {
     applyFigureViews(store.restoredView('figures'), villagerMeshes, walkers);
     const stopKeepingFigures = store.keep('figures', () => figureViews(villagerMeshes, walkers));
     let focusDone = uiRef.current.focus?.n ?? 0;
+    const slide = new CameraSlide();
+    // Taking hold of the view ends a slide.
+    controls.addEventListener('start', () => slide.cancel());
+    const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    const lookAt = (x: number, z: number) => {
+      // Keeping the camera's angle and distance.
+      const y = terrainHeight(store.state.map, x, z);
+      camera.position.add(new THREE.Vector3(x - controls.target.x, y - controls.target.y, z - controls.target.z));
+      controls.target.set(x, y, z);
+    };
     const animate = () => {
       const s = store.state;
       const want = uiRef.current.focus;
       if (want && want.n !== focusDone) {
-        // Move the view to the place asked for, keeping the camera's angle and distance.
         focusDone = want.n;
-        const y = terrainHeight(s.map, want.x, want.y);
-        camera.position.add(new THREE.Vector3(want.x - controls.target.x, y - controls.target.y, want.y - controls.target.z));
-        controls.target.set(want.x, y, want.y);
+        slide.cancel();
+        if (want.slide && !calm?.matches) slide.start(controls.target, { x: want.x, z: want.y });
+        else lookAt(want.x, want.y);
       }
       if (uiRef.current.tool !== shownTool) showTool(uiRef.current.tool, lastAt);
       const frac = store.dayFraction;
@@ -1494,6 +1504,10 @@ export function VillageView() {
         camera.position.add(new THREE.Vector3(person.x - controls.target.x, 0, person.z - controls.target.z));
         controls.target.set(person.x, controls.target.y, person.z);
       }
+      // A pan key or a follow takes the view over from a slide.
+      if (pressed.size || follow) slide.cancel();
+      const slid = slide.step(dt);
+      if (slid) lookAt(slid.x, slid.z);
       if (pressed.size) {
         const look = controls.target.clone().sub(camera.position).setY(0);
         if (look.lengthSq() > 0) {
