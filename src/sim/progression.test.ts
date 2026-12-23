@@ -3,6 +3,7 @@ import { holdFestival } from './festival';
 import { createInitialState } from './state';
 import type { GameState } from './state';
 import data from './progression.json';
+import { addBuilding } from './building';
 import { BUILDING_KINDS } from './map';
 import { deedProgress, nodeState, tierGoal, tierProgress, tierRequirements, tierSummary, validateProgression, NODES, TIERS, type ProgressionData } from './progression';
 
@@ -158,6 +159,59 @@ describe('deedProgress', () => {
     s.built.house = 5;
     expect(deedProgress(s, 'spinningHouse')).toEqual([{ text: 'Build 3 new houses', have: 3, need: 3 }]);
     expect(deedProgress(s, 'well')).toEqual([]);
+  });
+});
+
+describe('fancier decorations', () => {
+  const village = () => {
+    const s = fresh();
+    s.progression.tier = TIERS.length - 1;
+    s.buildings = s.buildings.filter((b) => b.kind !== 'house');
+    s.built = { green: 1 };
+    return s;
+  };
+  const house = (s: GameState, n: number) => {
+    for (let i = 0; i < n; i++) addBuilding(s, 'house', { x: 10 + i * 6, y: 40, rot: 0 }, { done: true });
+  };
+
+  it('bench, flower bed and fence still ask only for a green', () => {
+    for (const id of ['bench', 'flowerBed', 'fence']) expect(nodeState(village(), id)).toBe('available');
+  });
+
+  it('the wayside cross asks for five houses or a church', () => {
+    const s = village();
+    house(s, 4);
+    expect(nodeState(s, 'waysideCross')).toBe('locked');
+    expect(deedProgress(s, 'waysideCross')).toEqual([{ text: 'Have 5 houses or a church', have: 4, need: 5 }]);
+    house(s, 1);
+    expect(nodeState(s, 'waysideCross')).toBe('available');
+    const t = village();
+    addBuilding(t, 'reformedChurch', { x: 40, y: 40, rot: 0 }, { done: true });
+    expect(nodeState(t, 'waysideCross')).toBe('available');
+    expect(deedProgress(t, 'waysideCross')).toEqual([{ text: 'Have 5 houses or a church', have: 1, need: 1 }]);
+  });
+
+  it('a church or house still going up does not count', () => {
+    const s = village();
+    house(s, 4);
+    addBuilding(s, 'house', { x: 50, y: 40, rot: 0 }, { done: false });
+    addBuilding(s, 'reformedChurch', { x: 40, y: 60, rot: 0 }, { done: false });
+    expect(nodeState(s, 'waysideCross')).toBe('locked');
+  });
+
+  it('the notice board asks for a storehouse', () => {
+    const s = village();
+    expect(nodeState(s, 'noticeBoard')).toBe('locked');
+    s.built.storehouse = 1;
+    expect(nodeState(s, 'noticeBoard')).toBe('available');
+  });
+
+  it('the maypole asks for a festival held', () => {
+    const s = village();
+    expect(deedProgress(s, 'maypole')).toEqual([{ text: 'Hold a festival', have: 0, need: 1 }]);
+    s.festival.held = 3;
+    expect(deedProgress(s, 'maypole')).toEqual([{ text: 'Hold a festival', have: 1, need: 1 }]);
+    expect(nodeState(s, 'maypole')).toBe('available');
   });
 });
 
