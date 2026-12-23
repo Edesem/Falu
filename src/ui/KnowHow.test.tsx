@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GameStore } from '../sim/store';
 import { lockAll } from '../sim/unlocks';
@@ -36,78 +36,198 @@ function setup(edit: (s: GameStore) => void = () => {}) {
   return store;
 }
 
-const card = (id: string) => screen.getByTestId(`node-${id}`);
+const tile = (id: string) => screen.getByTestId(`node-${id}`);
+const details = () => screen.getByRole('region', { name: 'Details' });
+const pick = (id: string) => {
+  fireEvent.click(tile(id));
+  return details();
+};
+const shelf = () => screen.getByRole('group', { name: 'You can learn now' });
+/** Emoji and the symbols that look like them (arrows, ticks, stars, crosses). */
+const EMOJI = /[\u2190-\u21ff\u2300-\u27bf\u2b00-\u2bff\u{1f000}-\u{1faff}]/u;
 
-describe('KnowHow panel', () => {
-  it('lays the tree out with branches as columns and tiers as rows', () => {
-    setup();
-    const table = screen.getByRole('table', { name: /Village Know-how/ });
-    const heads = within(table).getAllByRole('columnheader').map((h) => h.textContent);
-    expect(heads).toEqual(expect.arrayContaining(['Fields & herds', 'Forest & stone', 'Hearth & festivals']));
-    expect(within(table).getByRole('rowheader', { name: /Homestead/ })).toBeTruthy();
-    expect(within(card('woodcutterHut').closest('td')!.parentElement!).getByRole('rowheader').textContent).toMatch(/Homestead/);
+describe('KnowHow: what can be learned now', () => {
+  it('shows the Renown the village holds', () => {
+    setup((s) => (s.state.renown = 7));
+    expect(screen.getByTestId('knowhow-renown').textContent).toMatch(/7.*Renown to spend/);
   });
 
-  it('shows a locked node with its deed progress, cost and no Learn button', () => {
-    setup((s) => (s.state.gathered.wood = 32));
-    const c = card('woodcutterHut');
-    expect(c.textContent).toContain('Chop 50 wood: 32/50');
-    expect(c.textContent).toContain('2 Renown');
-    expect(within(c).queryByRole('button', { name: /Learn/ })).toBeNull();
-  });
-
-  it('shows prerequisites a node still needs', () => {
+  it('lists what can be learned now with its price, and a click shows it', () => {
     setup((s) => {
-      s.state.progression.tier = 1;
+      s.state.built.house = 1;
+      s.state.renown = 1;
     });
-    expect(card('sawpit').textContent).toMatch(/Needs.*Woodcutter/);
+    const names = within(shelf()).getAllByRole('button').map((b) => b.textContent);
+    expect(names).toEqual(expect.arrayContaining([expect.stringMatching(/Reed bed.*1/), expect.stringMatching(/Clay pit.*free/)]));
+    fireEvent.click(within(shelf()).getByRole('button', { name: /Reed bed/ }));
+    expect(within(details()).getByRole('heading', { name: 'Reed bed' })).toBeTruthy();
+    expect(tile('reedBed').getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('makes a node whose deed is done stand out and learnable', () => {
+  it('counts what waits only for Renown', () => {
     setup((s) => {
+      s.state.gathered = { wood: 50, stone: 30 };
+    });
+    expect(screen.getByText(/2 more wait for Renown/)).toBeTruthy();
+  });
+
+  it('explains how to learn when there is nothing yet', () => {
+    setup();
+    expect(screen.getByText(/Nothing to learn yet/).textContent).toMatch(/work.*Renown/);
+  });
+
+  it('opens on something to learn, so Learn is one click away', () => {
+    const store = setup((s) => {
       s.state.gathered.wood = 50;
       s.state.renown = 5;
     });
-    const c = card('woodcutterHut');
-    expect(c.className).toContain('available');
-    fireEvent.click(within(c).getByRole('button', { name: /Learn Woodcutter/ }));
-    expect(card('woodcutterHut').className).toContain('taken');
-    expect(card('woodcutterHut').textContent).toContain('Learned');
+    fireEvent.click(within(details()).getByRole('button', { name: /Learn Woodcutter/ }));
+    expect(store.state.progression.taken).toEqual(['woodcutterHut']);
+    expect(store.state.renown).toBe(3);
+    // It stays on the skill just learned, and says so.
+    expect(within(details()).getByRole('heading', { name: /Woodcutter/ })).toBeTruthy();
+    expect(details().textContent).toContain('Learned');
+    expect(within(details()).queryByRole('button', { name: /Learn / })).toBeNull();
+    expect(tile('woodcutterHut').textContent).toContain('Learned');
   });
+});
 
-  it('says why a node cannot be taken yet, as a notice', () => {
-    const store = setup((s) => {
-      s.state.gathered.wood = 50;
-      s.state.renown = 0;
-    });
-    fireEvent.click(within(card('woodcutterHut')).getByRole('button', { name: /Learn Woodcutter/ }));
-    expect(screen.getByTestId('notice').textContent).toBe('Needs 2 Renown');
-    expect(store.state.progression.taken).toEqual([]);
-  });
-
-  it('shows hidden tiers as a locked band with their requirements, and no cards', () => {
-    setup();
-    const band = screen.getByTestId('tier-band-1');
-    expect(band.textContent).toContain(TIERS[1].name.en);
-    expect(band.textContent).toMatch(/2 families/);
-    expect(within(band).queryByTestId('node-spinningHouse')).toBeNull();
-    expect(screen.queryByTestId('node-spinningHouse')).toBeNull();
-  });
-
-  it('shows a tier’s cards once the village has reached it', () => {
+describe('KnowHow: the tree', () => {
+  it('groups the skills by branch', () => {
     setup((s) => (s.state.progression.tier = 1));
-    expect(screen.queryByTestId('tier-band-1')).toBeNull();
-    expect(card('spinningHouse')).toBeTruthy();
+    const fields = screen.getByRole('group', { name: 'Fields & herds' });
+    expect(within(fields).getByTestId('node-gatherersHut')).toBeTruthy();
+    expect(within(fields).queryByTestId('node-quarry')).toBeNull();
   });
 
-  it('shows placeholders for systems that do not exist yet as not possible', () => {
+  it('leaves out a branch with nothing in it yet', () => {
     setup();
-    expect(card('dryingRack').textContent).toMatch(/Not possible yet/);
-    expect(within(card('dryingRack')).queryByRole('button', { name: /Learn/ })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Crafts & trade' })).toBeNull();
   });
 
-  it('shows the Renown the village holds', () => {
-    setup((s) => (s.state.renown = 7));
-    expect(screen.getByTestId('knowhow-renown').textContent).toContain('7');
+  it('says on each tile where it stands, in words', () => {
+    setup((s) => (s.state.gathered.wood = 32));
+    expect(tile('woodcutterHut').textContent).toMatch(/Woodcutter’s hut.*To do: 32\/50/);
+    expect(tile('dryingRack').textContent).toMatch(/Not possible yet/);
   });
+
+  it('hides the skills of a stage not reached, and shows them once it is', () => {
+    const store = setup();
+    expect(screen.queryByTestId('node-spinningHouse')).toBeNull();
+    act(() => store.setTier(1));
+    expect(tile('spinningHouse')).toBeTruthy();
+  });
+
+  it('is one tab stop, and the arrow keys move inside it without moving the map', () => {
+    setup();
+    const tiles = screen.getAllByTestId(/^node-/);
+    expect(tiles.filter((t) => t.tabIndex === 0)).toHaveLength(1);
+    const heard = vi.fn();
+    window.addEventListener('keydown', heard);
+    tiles[0].focus();
+    fireEvent.keyDown(tiles[0], { key: 'End', code: 'End' });
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowLeft', code: 'ArrowLeft' });
+    window.removeEventListener('keydown', heard);
+    expect(document.activeElement).toBe(tiles[tiles.length - 2]);
+    expect(tiles.filter((t) => t.tabIndex === 0)).toEqual([tiles[tiles.length - 2]]);
+    expect(heard).not.toHaveBeenCalled();
+  });
+
+  it('keeps Space on a button from pausing the game', () => {
+    setup();
+    const heard = vi.fn();
+    window.addEventListener('keydown', heard);
+    fireEvent.keyDown(tile('quarry'), { key: ' ' });
+    fireEvent.keyDown(tile('quarry'), { key: '1' });
+    window.removeEventListener('keydown', heard);
+    expect(heard).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('KnowHow: the details of one skill', () => {
+  it('shows what it gives, the deed with its progress, and the cost', () => {
+    setup((s) => (s.state.gathered.wood = 32));
+    const d = pick('woodcutterHut');
+    expect(d.textContent).toContain('Build: Woodcutter’s hut');
+    expect(d.textContent).toContain('Chop 50 wood');
+    expect(d.textContent).toContain('32/50');
+    expect(d.textContent).toMatch(/Costs.*2 Renown/);
+    expect(d.textContent).toContain('Forest & stone');
+    expect(d.textContent).toContain('Homestead (tanya)');
+    expect(within(d).queryByRole('button', { name: /Learn/ })).toBeNull();
+  });
+
+  it('goes to the skill it needs first, and back to what that leads to', () => {
+    setup((s) => (s.state.progression.tier = 2));
+    const d = pick('dairy');
+    fireEvent.click(within(d).getByRole('button', { name: /Cowshed/ }));
+    expect(within(details()).getByRole('heading', { name: 'Cowshed' })).toBeTruthy();
+    fireEvent.click(within(details()).getByRole('button', { name: /Dairy/ }));
+    expect(within(details()).getByRole('heading', { name: 'Dairy' })).toBeTruthy();
+  });
+
+  it('says how much Renown is missing, and where it comes from', () => {
+    setup((s) => {
+      s.state.gathered.wood = 50;
+      s.state.renown = 1;
+    });
+    const d = pick('woodcutterHut');
+    expect((within(d).getByRole('button', { name: /Learn Woodcutter/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect(d.textContent).toMatch(/1 more Renown/);
+    expect(d.textContent).toMatch(/festivals/i);
+  });
+
+  it('says that a placeholder is not possible yet', () => {
+    setup();
+    const d = pick('dryingRack');
+    expect(d.textContent).toMatch(/Not possible yet/);
+    expect(d.textContent).toMatch(/Food spoils 20% slower/);
+    expect(d.textContent).toMatch(/3 Renown/);
+    expect(within(d).queryByRole('button', { name: /Learn/ })).toBeNull();
+  });
+});
+
+describe('KnowHow: the stages of the village', () => {
+  it('shows every stage, which one the village is at, and how far the locked ones are', () => {
+    setup((s) => (s.state.progression.tier = 1));
+    const stages = within(screen.getByRole('group', { name: 'Stages of the village' })).getAllByRole('button').map((b) => b.textContent);
+    expect(stages).toHaveLength(TIERS.length);
+    expect(stages[0]).toMatch(/Homestead.*Reached/);
+    expect(stages[1]).toMatch(/Village.*You are here/);
+    expect(stages[2]).toMatch(/Large village.*\d of 5 done/);
+  });
+
+  it('shows what a locked stage needs, with progress and reward', () => {
+    setup();
+    fireEvent.click(screen.getByTestId('stage-1'));
+    const d = details();
+    expect(within(d).getByRole('heading', { name: 'Village (falu)' })).toBeTruthy();
+    expect(d.textContent).toContain('2 families');
+    expect(d.textContent).toContain('A village green');
+    expect(d.textContent).toMatch(/1\/3/);
+    expect(d.textContent).toContain('5 Renown');
+  });
+});
+
+it('KnowHow on a narrow screen moves the focus to the details, and back to the tile', () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: true }));
+  setup();
+  fireEvent.click(tile('quarry'));
+  expect(document.activeElement).toBe(within(details()).getByRole('heading', { name: 'Stone quarry' }));
+  fireEvent.click(within(details()).getByRole('button', { name: 'All skills' }));
+  expect(document.activeElement).toBe(tile('quarry'));
+  vi.unstubAllGlobals();
+});
+
+it('KnowHow has no emoji, whatever is picked', () => {
+  setup((s) => {
+    s.state.progression.tier = 2;
+    s.state.built = { house: 3 };
+    s.state.renown = 3;
+    s.state.progression.taken = ['quarry'];
+  });
+  for (const el of [...screen.getAllByTestId(/^node-/), ...screen.getAllByTestId(/^stage-/)]) {
+    fireEvent.click(el);
+    expect(document.querySelector('.knowhow')!.textContent).not.toMatch(EMOJI);
+  }
 });

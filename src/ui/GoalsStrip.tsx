@@ -2,6 +2,7 @@ import { ambitionProgress, availableAmbitions, goalProgress } from '../sim/goals
 import { tierGoal } from '../sim/progression';
 import type { Goal } from '../sim/state';
 import { goalFocus } from './goalFocus';
+import { stageId } from './knowHowNodes';
 import { Icon, type IconName } from './icons';
 import { MinimizeButton, MinimizedBar, useMinimized } from './Minimized';
 import { useUi } from './uiState';
@@ -63,7 +64,7 @@ export function GoalsStrip() {
     entries.push({
       key: 'tier', testid: 'goal-tier', icon: 'village', text: tier.text, count: `${tier.have} / ${tier.need}`, extra: '',
       ratio: tier.need > 0 ? tier.have / tier.need : 0, need: tier.need, have: tier.have,
-      label: `${tier.text}: ${tier.have} of ${tier.need}. Open Know-how`, onClick: () => openPanel('knowhow'),
+      label: `${tier.text}: ${tier.have} of ${tier.need}. Open Know-how`, onClick: () => openPanel('knowhow', stageId(s.progression.tier + 1)),
     });
   }
   if (pinned) {
