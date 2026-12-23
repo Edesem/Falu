@@ -96,9 +96,8 @@ describe('the starting village layout', () => {
     }
   }, 30_000);
 
-  it('gives the first house its own roof, porch and shutters on different maps', () => {
-    const looks = new Set(villages.map((s) => JSON.stringify(home(s).house)));
-    expect(looks.size).toBeGreaterThan(3);
+  it('starts the family in the barest house: small, reed-roofed, no porch', () => {
+    for (const s of villages) expect(home(s).house).toMatchObject({ size: 'small', roof: 'thatch', porch: false, bare: true });
   });
 
   it('leaves the test village of four families where it always was', () => {

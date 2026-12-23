@@ -169,8 +169,9 @@ export function planVillage(seed: number, W: number, H: number): VillagePlan {
     clearing: { x: cx, y: cy, w, h },
     house: {
       size: 'small',
-      roof: rng() < P.shingleChance ? 'shingle' : 'thatch',
-      porch: rng() < P.porchChance,
+      roof: 'thatch',
+      porch: false,
+      bare: true,
       shutters: SHUTTER_COLOURS[Math.floor(rng() * SHUTTER_COLOURS.length)],
     },
   };
