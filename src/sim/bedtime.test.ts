@@ -58,7 +58,7 @@ describe('going to bed', () => {
     while (!allIndoors(g.state, g.dayFraction) || g.dayFraction < WORK_DAY.leaveWork) {
       g.elapse(100);
       ms += 100;
-      expect(ms).toBeLessThan(balance.secondsPerDay * 1000);
+      expect(ms).toBeLessThan(balance.secondsPerDay * 1200); // a long walk home may run on past the usual night
     }
     expect(g.state.day).toBe(0);
     g.elapse(balance.nightSeconds * 1000);

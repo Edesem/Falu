@@ -1,6 +1,6 @@
 {
   "daysPerSeason": 15,
-  "secondsPerDay": 765,
+  "secondsPerDay": 240,
   "nightSeconds": 5,
   "nightStartsAt": 0.85,
   "nightStartsAtFono": 0.96,
@@ -669,12 +669,12 @@
     "newcomerFrom": 30
   },
   "pacing": {
-    "maxMinutesBetweenRewards": 30,
-    "firstHourMinutes": 60,
-    "firstUnlockMinutes": 30,
-    "secondHouseMinutes": 45,
-    "firstFamilyMinutes": 60,
-    "laterMaxMinutes": 110,
+    "maxMinutesBetweenRewards": 15,
+    "openingMinutes": 30,
+    "firstUnlockMinutes": 10,
+    "secondHouseMinutes": 15,
+    "firstFamilyMinutes": 20,
+    "laterMaxMinutes": 35,
     "checkYears": 2
   },
   "cultures": {
@@ -903,8 +903,8 @@
     "sideways": 0.18
   },
   "orders": {
-    "walkUnitsPerDay": 1200,
-    "dailyTripMax": 0.007,
+    "walkUnitsPerDay": 460,
+    "dailyTripMax": 0.018,
     "scatterRadius": 2.6,
     "scatterTries": 12,
     "bankGap": 0.3,
@@ -922,17 +922,16 @@
     },
     "searchRadius": 12,
     "winterSpeed": 0.5,
-    "buildPointsPerSecond": 1,
+    "buildPointsPerSecond": 2,
     "workDay": {
-      "atWork": 0.05,
-      "leaveWork": 0.79,
-      "home": 0.85
+      "atWork": 0.08,
+      "leaveWork": 0.79
     },
     "stepSeconds": 1,
     "rounds": {
       "woodcutter": { "load": 10 },
       "farmer": { "load": 1 },
-      "minWorkSeconds": 8,
+      "minWorkSeconds": 4,
       "dayShare": 0.85
     },
     "notifyMs": 150,
@@ -942,23 +941,23 @@
     ],
     "gather": {
       "tree": {
-        "secondsPerUnit": 5,
+        "secondsPerUnit": 2.5,
         "carry": 10
       },
       "stone": {
-        "secondsPerUnit": 5,
+        "secondsPerUnit": 2.5,
         "carry": 10
       },
       "bush": {
-        "secondsPerUnit": 3,
+        "secondsPerUnit": 1.5,
         "carry": 10
       },
       "outcrop": {
-        "secondsPerUnit": 5,
+        "secondsPerUnit": 2.5,
         "carry": 10
       },
       "sheep": {
-        "secondsPerUnit": 4,
+        "secondsPerUnit": 2,
         "carry": 10
       }
     },

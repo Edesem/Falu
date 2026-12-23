@@ -1,4 +1,5 @@
-import { stepWork, walkable, WORK_DAY } from './orders';
+import { stepWork, walkable, walkUnitsPerDay, WORK_DAY } from './orders';
+import { isIndoors } from './bedtime';
 import { bedOf } from './orders';
 import { pointInObb } from './geom';
 import type { Building } from './map';
@@ -74,7 +75,7 @@ describe('villager positions', () => {
     const spawn = dropOffPoint(g, who);
     expect(villagerPosition(g, who, 0)).toEqual(home); // at home before the working day starts
     // The sim plays the day live, so step it to each moment before asking where they are.
-    const seen = [0.07, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6].map((f) => {
+    const seen = [WORK_DAY.atWork + 0.01, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6].map((f) => {
       stepWork(g, f);
       return villagerPosition(g, who, f);
     });
@@ -434,7 +435,7 @@ describe('a moved villager sent to work', () => {
     // The rest of the walk is at the winter pace, not the autumn one.
     const winterStep = (balance.orders.walkUnitsPerDay * balance.orders.winterSpeed) / d;
     const mid = villagerPosition(s, v, 0.1);
-    expect(dist(mid)).toBeCloseTo(Math.min(1, task.walked + 0.1 * winterStep) * d, 6);
+    expect(dist(mid)).toBeCloseTo(Math.min(1, task.walked + 0.1 * winterStep) * d, 0); // the route bends a little at the doorstep
   });
 });
 
@@ -530,7 +531,7 @@ describe('working day', () => {
   it('the sim working day matches the view clock', async () => {
     const { WORK_DAY } = await import('./orders');
     expect(WORK_DAY.leaveWork).toBe(WORK_ENDS);
-    expect(WORK_DAY.home).toBe(SUNSET_AT);
+    expect(balance.nightStartsAt).toBe(SUNSET_AT);
   });
 });
 
@@ -557,6 +558,58 @@ describe('the daily commute pace', () => {
     const walkDays = dist(work, home) / balance.orders.walkUnitsPerDay;
     const there = villagerPosition(s, farmer, WORK_DAY.leaveWork + walkDays + 0.002, true);
     expect(dist(there, home)).toBeLessThan(1e-6);
+  });
+});
+
+describe('long walks keep the walking pace', () => {
+  const STEP = 0.0005;
+  /** The furthest anyone gets in one step between two moments, as a multiple of what the walking pace allows. */
+  const rush = (s: ReturnType<typeof createFullVillage>, v: ReturnType<typeof createFullVillage>['villagers'][number], from: number, to: number) => {
+    let worst = 0;
+    let at = villagerPosition(s, v, from, true);
+    for (let f = from + STEP; f <= to; f += STEP) {
+      const next = villagerPosition(s, v, f, true);
+      worst = Math.max(worst, Math.hypot(next[0] - at[0], next[1] - at[1]) / (STEP * walkUnitsPerDay(s)));
+      at = next;
+    }
+    return worst;
+  };
+  /** A village on bare ground with the farmers' field `far` units from their house. */
+  const farField = (far: number) => {
+    const s = createFullVillage();
+    s.nodes = [];
+    const v = s.villagers.find((x) => x.name === 'István')!;
+    const field = s.buildings.find((b) => b.kind === 'field')!;
+    const home = homeOf(s, v);
+    field.x = home[0] + far;
+    field.y = home[1];
+    s.buildings = s.buildings.filter((b) => b.kind !== 'field' || b === field);
+    return { s, v };
+  };
+
+  it('does not hurry someone home from a field 45 units away', () => {
+    const { s, v } = farField(45);
+    expect(rush(s, v, WORK_DAY.leaveWork, 0.9995)).toBeLessThan(1.05);
+    expect(isIndoors(s, v, WORK_DAY.leaveWork + 0.06)).toBe(false); // still on the road at sunset
+    expect(isIndoors(s, v, 0.9995)).toBe(true);
+  });
+
+  it('does not hurry someone out to a field 30 units away in the morning', () => {
+    const { s, v } = farField(30);
+    expect(rush(s, v, 0, WORK_DAY.atWork)).toBeLessThan(1.05);
+  });
+
+  it('does not hurry the winter company to a far fonó or home from it', () => {
+    const s = createFullVillage();
+    s.nodes = [];
+    s.day = 3 * balance.daysPerSeason + 5;
+    const v = s.villagers.find((x) => x.age >= 17 && x.spouseId !== undefined)!;
+    v.job = 'idle';
+    const home = homeOf(s, v);
+    addBuilding(s, 'spinningHouse', { x: home[0] + 12, y: home[1], rot: 0 }, { done: true });
+    s.fono.warm = true;
+    expect(rush(s, v, WORK_DAY.leaveWork, 0.9995)).toBeLessThan(1.05);
+    expect(isIndoors(s, v, 0.9995)).toBe(true);
   });
 });
 

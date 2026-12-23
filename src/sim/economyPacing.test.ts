@@ -35,13 +35,13 @@ describe('wood is worth something', () => {
   it('makes a place at the woodcutter’s hut worth taking: at least a quarter of what the same hands chop by order', () => {
     expect(jobPerDay('woodcutter') / handWoodPerDay()).toBeGreaterThan(0.25);
   });
-  it('asks 10 to 20 minutes of one gatherer for the wood of a house', () => {
+  it('asks 5 to 10 minutes of one gatherer for the wood of a house', () => {
     const minutes = minutesOfWood(balance.buildings.house.cost.wood);
-    expect(minutes).toBeGreaterThanOrEqual(10);
-    expect(minutes).toBeLessThanOrEqual(20);
+    expect(minutes).toBeGreaterThanOrEqual(5);
+    expect(minutes).toBeLessThanOrEqual(10);
   });
-  it.each(balance.houseUpgrades.list.filter((u) => u.cost.wood))('asks at least 5 minutes of one gatherer for the wood of a $label', (u) => {
-    expect(minutesOfWood(u.cost.wood!)).toBeGreaterThanOrEqual(5);
+  it.each(balance.houseUpgrades.list.filter((u) => u.cost.wood))('asks at least 2½ minutes of one gatherer for the wood of a $label', (u) => {
+    expect(minutesOfWood(u.cost.wood!)).toBeGreaterThanOrEqual(2.5);
   });
 });
 
@@ -49,14 +49,16 @@ describe('a house is a project', () => {
   /** Days of one plain worker for every material and the building of the `n`th house. */
   const workerDays = (n: number) => {
     const c = effectiveBuildingCost(withHouses(n - 1), 'house');
-    return c.wood! / jobPerDay('woodcutter') + c.reed! / jobPerDay('reedCutter') + c.clay! / jobPerDay('clayDigger') + c.stone! / jobPerDay('miner') + balance.buildings.house.buildPoints / WORK_SECONDS;
+    return c.wood! / jobPerDay('woodcutter') + c.reed! / jobPerDay('reedCutter') + c.clay! / jobPerDay('clayDigger') + c.stone! / jobPerDay('miner') + balance.buildings.house.buildPoints / balance.orders.buildPointsPerSecond / WORK_SECONDS;
   };
   it('takes one worker 10 to 20 days in the early village', () => {
     expect(workerDays(5)).toBeGreaterThan(10);
     expect(workerDays(5)).toBeLessThan(20);
   });
   it('takes a pair of hands minutes, not seconds, to raise', () => {
-    expect(balance.buildings.house.buildPoints).toBeGreaterThanOrEqual(240);
+    const seconds = balance.buildings.house.buildPoints / balance.orders.buildPointsPerSecond;
+    expect(seconds).toBeGreaterThanOrEqual(120);
+    expect(seconds).toBeLessThanOrEqual(180);
   });
   it('costs the same up to the free houses, then more with every one, up to a limit', () => {
     const G = balance.house.growth;
@@ -83,10 +85,10 @@ describe('lives and trees pass while you play', () => {
     expect(balance.nodes.plant.cuttableYears * 4).toBe(2);
     expect(balance.nodes.tree.regrowYears * 4).toBe(2);
   });
-  it('brings a newborn of age in three seasons (about ten hours)', () => {
+  it('brings a newborn of age in three seasons (about three hours)', () => {
     const seasons = Math.ceil(balance.comingOfAgeYears / balance.childYearsPerSeason);
     expect(seasons).toBe(3);
-    expect((seasons * S) / HOUR).toBeLessThanOrEqual(10);
+    expect((seasons * S) / HOUR).toBeLessThanOrEqual(3);
   });
   it.each([3, 6, 22])('shows births, a coming of age and a death in the first year of a full village (seed %i)', (seed) => {
     const s = createFullVillage(seed);

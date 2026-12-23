@@ -140,9 +140,9 @@ const walkLength = (s: GameState, a: Spot, b: Spot): number => pathLength(wayTo(
 
 /**
  * The working day as fractions of a game day (see `daylight.ts` for the clock): set out at 08:00 (the walk lasts as long as the distance needs, capped by its window),
- * work until `WORK_ENDS`, walk home by sunset and be there for the night.
+ * work until `WORK_ENDS`, then walk home and be there for the night.
  */
-const { atWork: AT_WORK, leaveWork: LEAVE_WORK, home: HOME } = WORK_DAY;
+const { atWork: AT_WORK, leaveWork: LEAVE_WORK } = WORK_DAY;
 /**
  * On a winter evening with the fonó open: walk there after work, stay until about 21:20, then walk home,
  * at a walking pace, so they are home soon after the evening ends.
@@ -340,14 +340,14 @@ function routinePosition(s: GameState, v: Villager, dayFraction: number, house: 
     const route = carolRoute(s);
     if (dayFraction < AT_FONO) return leg(work, route[0], LEAVE_WORK, AT_FONO - LEAVE_WORK);
     if (dayFraction < LEAVE_FONO) return carol;
-    return dayFraction < HOME_FROM_FONO ? leg(route[route.length - 1], night, LEAVE_FONO, HOME_FROM_FONO - LEAVE_FONO) : night;
+    return leg(route[route.length - 1], night, LEAVE_FONO, 1 - LEAVE_FONO);
   }
   const spot = greenSpot(s, v) ?? fonoSpot(s, v);
   if (spot) {
-    if (dayFraction < AT_FONO) return leg(work, spot, LEAVE_WORK, AT_FONO - LEAVE_WORK);
-    if (dayFraction < LEAVE_FONO) return spot;
-    return dayFraction < HOME_FROM_FONO ? leg(spot, night, LEAVE_FONO, HOME_FROM_FONO - LEAVE_FONO) : night;
+    // Whoever has far to come joins the company late rather than running there.
+    if (dayFraction < LEAVE_FONO) return leg(work, spot, LEAVE_WORK, LEAVE_FONO - LEAVE_WORK);
+    return leg(spot, night, LEAVE_FONO, 1 - LEAVE_FONO);
   }
-  if (dayFraction < HOME) return leg(work, night, LEAVE_WORK, HOME - LEAVE_WORK);
-  return night;
+  // The walk home may run on past sunset: the night waits for the last one in (`bedtimeOf`).
+  return leg(work, night, LEAVE_WORK, 1 - LEAVE_WORK);
 }

@@ -159,7 +159,7 @@ describe('gathering as it happens', () => {
     const tree = addNode(s, who, 'tree', 5, 4000);
     order(s, who, tree.id);
     const perDay = dailyGathering(s).wood ?? 0;
-    expect(perDay).toBeGreaterThan(100);
+    expect(perDay).toBeGreaterThan(50);
     s.resources.wood = 480;
     expect(dailyGathering(s).wood ?? 0).toBeLessThanOrEqual(20 + 1e-9);
   });
