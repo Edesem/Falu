@@ -14,6 +14,7 @@ import { hasWayOut } from './pathfinding';
 import { builderSite } from './houseUpgrades';
 import { pavingSpot } from './roadwork';
 import { aside, inSolid, WORKED_INSIDE } from './solid';
+import { sharedBuilding, sharedPlace } from './workShare';
 import { travelAlong, travelLength } from './roads';
 import { strollPosition, strolls, wayBackEnd } from './stroll';
 import type { GameState, Lead, Villager } from './state';
@@ -107,15 +108,9 @@ export { slotPoint };
 
 export { yardPoint, yardOf, staysPut };
 
-const workplaces = (s: GameState, job: Villager['job']) => {
-  const kind = WORK_BUILDING[job];
-  return kind ? s.buildings.filter((b) => b.kind === kind && b.done) : [];
-};
-
 /** The building this villager's job is done at (`workplaceOf` says where they stand), if the village has one. */
 export function workBuildingOf(s: GameState, v: Villager): Building | undefined {
-  const places = workplaces(s, v.job);
-  return places[s.villagers.filter((o) => o.job === v.job).indexOf(v) % places.length];
+  return sharedBuilding(s, v, v.job, WORK_BUILDING[v.job] ?? null);
 }
 
 export function workplaceOf(s: GameState, v: Villager): Point {
@@ -130,10 +125,9 @@ export function workplaceOf(s: GameState, v: Villager): Point {
     if (site) return builderSpot(s, site, v);
     return homeOf(s, v);
   }
-  const places = workplaces(s, v.job);
-  if (places.length === 0) return homeOf(s, v);
-  const b = places[i % places.length];
-  const slot = Math.floor(i / places.length);
+  const place = sharedPlace(s, v, v.job, WORK_BUILDING[v.job] ?? null);
+  if (!place) return homeOf(s, v);
+  const { building: b, slot } = place;
   // Walls are worked from outside; only open ground is stood in.
   return WORKED_INSIDE.includes(b.kind) ? slotPoint(b, slot) : edgeSpot(s, b, slot);
 }
