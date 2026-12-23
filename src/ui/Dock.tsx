@@ -6,6 +6,7 @@ import { FestivalPanel } from './FestivalPanel';
 import { JobBoard } from './JobBoard';
 import { Icon, type IconName } from './icons';
 import { KnowHow } from './KnowHow';
+import { useAudio } from './audio';
 import { useUi } from './uiState';
 import { isGameKey } from './useKeyboardControls';
 import { VillageLog } from './VillageLog';
@@ -37,6 +38,7 @@ const PANELS: { id: PanelId; label: string; icon: IconName; key: string; main: b
 export function Dock() {
   const { setTool, panelRequest } = useUi();
   const { state } = useGame();
+  const audio = useAudio()?.audio;
   const nextFestival = state.festival.next ? state.festival.next.day - state.day : upcomingFestivals(state, 1)[0]?.daysLeft;
   const [open, setOpenState] = useState<PanelId | null>(null);
   const setOpen = (next: PanelId | null) => {
@@ -58,9 +60,15 @@ export function Dock() {
     const onKey = (e: KeyboardEvent) => {
       // A held key repeats; and while a dialog is up, the panels behind it stay as they are.
       if (!isGameKey(e) || e.repeat || document.querySelector('.modal-backdrop')) return;
-      if (e.key === 'Escape') return setOpen(null);
+      if (e.key === 'Escape') {
+        if (open) audio?.tap('close');
+        return setOpen(null);
+      }
       const panel = PANELS.find((p) => p.key === e.key.toLowerCase());
-      if (panel) toggle(panel.id);
+      if (!panel) return;
+      // The keys sound like the buttons they stand for (see `clickSounds.ts`).
+      audio?.tap(open === panel.id ? 'close' : 'hotbar');
+      toggle(panel.id);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);

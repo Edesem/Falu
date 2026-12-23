@@ -5,7 +5,7 @@ import { useAudio } from './audio';
 
 const CHANNELS: { id: AudioChannel; label: string; hint: string }[] = [
   { id: 'music', label: 'Music', hint: 'Gentle folk tunes while you play.' },
-  { id: 'sfx', label: 'Sound effects', hint: 'Building, village moments and alerts.' },
+  { id: 'sfx', label: 'Sound effects', hint: 'Clicks, work in the village, special moments and alerts.' },
   { id: 'ambience', label: 'Nature and ambience', hint: 'Wind, rustling grass and birdsong.' },
 ];
 
