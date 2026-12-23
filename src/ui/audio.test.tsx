@@ -24,6 +24,7 @@ function recorder(settings: AudioSettings = FULL) {
     play: (e) => void log.played.push(e),
     tap: () => {},
     work: () => {},
+    musician: () => {},
     setSeason: (s) => void log.seasons.push(s),
     setFestival: (f) => void log.festivals.push(f),
     setTime: (t) => void log.times.push(t),

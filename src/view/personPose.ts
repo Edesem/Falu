@@ -125,7 +125,6 @@ const SWAY = {
   fish: (t: number, seed: number) => t * 0.7 + seed * 2.1,
   tend: (t: number, seed: number) => t * 0.45 + seed * 1.7,
   craft: (t: number, seed: number) => t * 3.1 + seed,
-  fiddle: (t: number, seed: number) => t * 5.2 + seed,
 };
 /** Where in a sway its sound comes, as shares of a whole turn (a quarter turn is as far as it goes one way). */
 const HEARD_AT: Record<keyof typeof SWAY, { at: number; perTurn: 1 | 2 }> = {
@@ -139,8 +138,6 @@ const HEARD_AT: Record<keyof typeof SWAY, { at: number; perTurn: 1 | 2 }> = {
   tend: { at: 0.25, perTurn: 1 },
   /** The right hand has pushed out. */
   craft: { at: 0.25, perTurn: 1 },
-  /** The bow turns. */
-  fiddle: { at: 0.25, perTurn: 2 },
 };
 
 /** How many sounds a movement has made by a moment of the pose's clock; null for one that makes none. */
@@ -266,7 +263,7 @@ export function workPose(a: Exclude<Activity, 'rest'>, t: number, seed: number, 
       return { ...p, lean: 0.07 + p.lean, turn: p.turn * 1.3, armL: 0.5, outL: 0.05, elbowL: 1.1, inL: 0.8 };
     }
     case 'fiddle': {
-      const bow = Math.sin(SWAY.fiddle(t, seed));
+      const bow = Math.sin(t * 5.2 + seed);
       return {
         ...REST,
         lean: 0.05 + Math.sin(t * 2.6 + seed) * 0.03, tilt: Math.sin(t * 1.3 + seed) * 0.05, turn: 0.35, nod: 0.12,

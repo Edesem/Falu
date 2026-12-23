@@ -22,8 +22,6 @@ const BLOW_SOUNDS = ['chop', 'mine', 'build', 'smith'] as const;
 export const QUIET_SOUNDS = ['hoe', 'dig', 'reap', 'gather', 'fish', 'herd', 'spin', 'card', 'embroider', 'grind', 'knead', 'milk', 'curd'] as const;
 export const WORK_SOUNDS = [...BLOW_SOUNDS, ...QUIET_SOUNDS] as const;
 export type WorkSound = (typeof WORK_SOUNDS)[number];
-/** Every job's sound. The musician's is no single sound but a tune, which the engine plays. */
-export type JobSound = WorkSound | 'fiddle';
 
 export type Effect = TapSound | WorkSound;
 export const EFFECTS: readonly Effect[] = [...TAP_SOUNDS, ...WORK_SOUNDS];

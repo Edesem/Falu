@@ -23,8 +23,8 @@ describe('the sound of a villager’s work', () => {
   });
 
   it('gives every trade a sound of its own', () => {
-    const trades = Object.keys(JOB_SPECS).filter((j) => j !== 'idle') as Job[];
-    const sounds = trades.map((j) => workSoundOf(vil(j), j === 'musician' ? 'fiddle' : 'craft'));
+    const trades = Object.keys(JOB_SPECS).filter((j) => j !== 'idle' && j !== 'musician') as Job[];
+    const sounds = trades.map((j) => workSoundOf(vil(j), 'craft'));
     expect(sounds).not.toContain(null);
     expect(new Set(sounds).size).toBe(trades.length);
   });
@@ -33,6 +33,10 @@ describe('the sound of a villager’s work', () => {
     const task = (kind: string) => ({ ...vil('miner'), task: { type: 'gather', kind } }) as Villager;
     expect(workSoundOf(task('bush'), 'pick')).toBe('gather');
     expect(workSoundOf(task('sheep'), 'tend')).toBe('herd');
+  });
+
+  it('leaves the musician to play a tune, not a sound', () => {
+    expect(workSoundOf(vil('musician'), 'fiddle')).toBeNull();
   });
 
   it('is silent at rest and in the dance, whatever the trade', () => {
@@ -102,12 +106,6 @@ describe('the moment a blow lands', () => {
     expect(all.length).toBeGreaterThan(8);
     expect(all.length).toBeLessThan(12);
     for (const t of all) expect(workPose('craft', t, 5).armR).toBeGreaterThan(0.64);
-  });
-
-  it('a fiddler is heard as the bow turns', () => {
-    const bow = moments('fiddle', 10);
-    expect(bow.length).toBeGreaterThan(14);
-    for (const t of bow) expect(Math.abs(workPose('fiddle', t, 5).elbowR - 1.35)).toBeGreaterThan(0.33);
   });
 
   it('lets some strokes pass in silence, unevenly, when only a share is heard', () => {

@@ -1,6 +1,6 @@
 import type { Season } from '../sim/calendar';
 import type { KeyValueStorage } from '../sim/store';
-import { effectSamples, QUIET_SOUNDS, type Effect, type JobSound, type TapSound, type WorkSound } from './effects';
+import { effectSamples, QUIET_SOUNDS, type Effect, type TapSound, type WorkSound } from './effects';
 import type { SoundEvent } from './events';
 import type { Heard } from './hearing';
 import { ambienceLevels, nextChirpDelay } from './ambience';
@@ -115,12 +115,14 @@ const MAX_BLOWS = 8;
 /** Blows heard softer than this may fill only half of those places, so they never crowd out one close by. */
 const FAINT_BLOW = 0.3;
 /** Gentle work has a few places of its own, so however many are at it they never crowd out an axe or a hammer. */
-const MAX_QUIET = 4;
+const MAX_QUIET = 6;
 const isQuiet = (sound: WorkSound) => (QUIET_SOUNDS as readonly WorkSound[]).includes(sound);
 /** The village musician's level, heard close by. */
 const MUSICIAN_GAIN = 0.25;
-/** Seconds ahead a musician looks for the next note to come in on: longer than from one turn of the bow to the next, shorter than `LOOKAHEAD`. */
-const COME_IN = 0.7;
+/** Seconds the village musician's fiddle takes to follow the camera. */
+const SEAT_EASE = 0.06;
+/** Seconds ahead a musician looks for the next note to come in on; shorter than `LOOKAHEAD`, so the band's tune is settled by then. */
+const COME_IN = 0.4;
 /** How often a musician sits out a bar after playing one: with the band, and alone. */
 const SIT_OUT = { withBand: 0.25, alone: 0.5 };
 /** How far a player may be off the beat, in seconds. */
@@ -164,8 +166,9 @@ export class AudioEngine {
   private playing: Playing[] = [];
   /** The tune a village musician keeps to when there is no music, and what it was chosen for. */
   private ownTune: (Playing & { key: string }) | null = null;
-  /** The village musician's line sounding now, and when they may play another. */
-  private solo: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
+  /** Where the village musician is heard from, their lines sounding or about to, and when they may play another. */
+  private musicianSeat: { gain: GainNode; pan: StereoPannerNode; level: number; side: number } | null = null;
+  private solos = new Set<{ src: AudioBufferSourceNode; gain: GainNode }>();
   private soloUntil = 0;
   private noise: AudioBuffer | null = null;
   private bedNoise: AudioBuffer | null = null;
@@ -614,10 +617,9 @@ export class AudioEngine {
   }
 
   /** One moment of someone's work, as loud and as far to the side as it is `heard` from the camera. */
-  work(sound: JobSound, heard: Heard): void {
+  work(sound: WorkSound, heard: Heard): void {
     // While the browser holds the audio (a phone call), blows would pile up and all sound at once after.
     if (this.ctx?.state !== 'running' || !this.audible('sfx')) return;
-    if (sound === 'fiddle') return this.fiddle(heard);
     const kind = isQuiet(sound) ? 'quiet' : 'loud';
     const places = kind === 'quiet' ? MAX_QUIET : MAX_BLOWS;
     if (this.blows[kind] >= (heard.gain < FAINT_BLOW ? places / 2 : places)) return;
@@ -632,13 +634,20 @@ export class AudioEngine {
   }
 
   /**
-   * A village musician's bow. They play the tune the band is playing, on the same beats, so the two never clash; with the
-   * music off they play the season's tune (or the festival's) by themselves. One bar at a time, resting now and then, and
-   * one line at a time however many musicians there are.
+   * How the village musician is `heard` from the camera (the loudest, when there are several), or null while none is.
+   * Call every frame: the fiddle follows the camera, and falls silent with a pause. They play the tune the band is
+   * playing, on the same beats, so the two never clash; with the music off they play the season's tune (or the
+   * festival's) by themselves. One bar at a time, resting now and then.
    */
-  private fiddle(heard: Heard): void {
+  musician(heard: Heard | null): void {
+    if (!this.ctx || (!heard && !this.musicianSeat)) return;
+    this.seatMusician(heard);
+    if (heard && this.ctx.state === 'running' && this.audible('sfx') && this.season) this.playNextBar();
+  }
+
+  private playNextBar(): void {
     const now = this.ctx!.currentTime;
-    if (this.soloUntil > now + COME_IN || !this.season) return;
+    if (this.soloUntil > now + COME_IN) return;
     const withBand = this.audible('music');
     const from = Math.max(now, this.soloUntil - LOOSENESS);
     for (const { tune, start, end } of withBand ? this.playing : [this.musiciansTune(now)]) {
@@ -650,11 +659,30 @@ export class AudioEngine {
       const barEnd = (Math.floor(first.beat / tune.beatsPerBar) + 1) * tune.beatsPerBar;
       // The first note cannot be slurred to one that was not played.
       const notes = tune.melody.filter((n) => n.beat >= first.beat && n.beat < barEnd).map((n, i) => (i === 0 ? { ...n, slur: false } : n));
-      this.playSolo(this.fiddleLine(notes, (beat) => at(beat) - comeIn, 1 + Math.floor(Math.random() * 1000), DARK_RATE), comeIn + Math.random() * LOOSENESS, heard);
+      this.playSolo(this.fiddleLine(notes, (beat) => at(beat) - comeIn, 1 + Math.floor(Math.random() * 1000), DARK_RATE), comeIn + Math.random() * LOOSENESS);
       const sitsOut = Math.random() < (withBand ? SIT_OUT.withBand : SIT_OUT.alone);
       this.soloUntil = at(barEnd + (sitsOut ? tune.beatsPerBar : 0));
       return;
     }
+  }
+
+  /** Moves the village musician to where they are heard from now. */
+  private seatMusician(heard: Heard | null): void {
+    const ctx = this.ctx!;
+    const level = MUSICIAN_GAIN * (heard?.gain ?? 0);
+    if (!this.musicianSeat) {
+      const gain = ctx.createGain();
+      const pan = ctx.createStereoPanner();
+      gain.gain.value = level;
+      pan.pan.value = heard!.pan;
+      gain.connect(pan).connect(this.sfxBus!);
+      this.musicianSeat = { gain, pan, level, side: heard!.pan };
+      return;
+    }
+    const seat = this.musicianSeat;
+    // An unchanged place adds no automation.
+    if (level !== seat.level) seat.gain.gain.setTargetAtTime((seat.level = level), ctx.currentTime, SEAT_EASE);
+    if (heard && heard.pan !== seat.side) seat.pan.pan.setTargetAtTime((seat.side = heard.pan), ctx.currentTime, SEAT_EASE);
   }
 
   /** The tune musicians keep to without the band: a new one when the last is done, or the season or festival changes. */
@@ -668,20 +696,17 @@ export class AudioEngine {
     return this.ownTune;
   }
 
-  private playSolo(line: AudioBuffer, at: number, heard: Heard): void {
+  private playSolo(line: AudioBuffer, at: number): void {
     const ctx = this.ctx!;
     const src = ctx.createBufferSource();
     src.buffer = line;
     const gain = ctx.createGain();
-    gain.gain.value = MUSICIAN_GAIN * heard.gain;
-    const pan = ctx.createStereoPanner();
-    pan.pan.value = heard.pan;
-    src.connect(gain).connect(pan).connect(this.sfxBus!);
+    src.connect(gain).connect(this.musicianSeat!.gain);
     const solo = { src, gain };
-    this.solo = solo;
+    this.solos.add(solo);
     src.onended = () => {
-      if (this.solo === solo) this.solo = null;
-      pan.disconnect();
+      this.solos.delete(solo);
+      gain.disconnect();
     };
     src.start(at);
   }
@@ -689,11 +714,11 @@ export class AudioEngine {
   /** The musician breaks off, as when the band strikes up a tune of its own. */
   private stopSolo(): void {
     const now = this.ctx!.currentTime;
-    if (this.solo) {
-      this.solo.gain.gain.setTargetAtTime(0, now, FADE_SECONDS / 5);
-      this.solo.src.stop(now + FADE_SECONDS);
+    for (const { src, gain } of this.solos) {
+      gain.gain.setTargetAtTime(0, now, FADE_SECONDS / 5);
+      src.stop(now + FADE_SECONDS);
     }
-    this.solo = null;
+    this.solos.clear();
     this.ownTune = null;
     this.soloUntil = now;
   }
