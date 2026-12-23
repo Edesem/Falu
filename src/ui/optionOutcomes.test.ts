@@ -1,4 +1,5 @@
 import { eventById, type EventOption } from '../sim/events';
+import { storageCap } from '../sim/building';
 import { PASSING_PLACES, PLACES } from '../sim/placeCards';
 import { EVENTS } from '../sim/events';
 import { createInitialState } from '../sim/state';
@@ -29,6 +30,16 @@ describe('optionOutcomes', () => {
     expect(optionOutcomes(s, option('spring-flood', 1))).toEqual(['-3 reed']);
   });
 
+  it('warns when the stores cannot hold it all, except for coins', () => {
+    const s = fresh();
+    s.resources.wood = storageCap(s) - 10;
+    expect(optionOutcomes(s, option('charcoal-camp', 0))).toEqual(['+80 wood (room for only 10)']);
+    s.resources.wood = storageCap(s);
+    expect(optionOutcomes(s, option('charcoal-camp', 0))).toEqual(['+80 wood (no room in the stores)']);
+    s.resources.coins = 100000;
+    expect(optionOutcomes(s, option('sweet-spring', 0))).toEqual(['+25 coins']);
+  });
+
   it('counts only the grown-ups who can really be spared', () => {
     const s = fresh();
     expect(optionOutcomes(s, option('kalaka', 0))).toEqual(['2 villagers away for 3 days', '+2 Renown']);
@@ -53,6 +64,8 @@ describe('optionOutcomes', () => {
     const s = fresh();
     const v = s.villagers[0];
     expect(optionOutcomes(s, option('charcoal-camp', 1), v)).toEqual([`${v.name}: +20% woodcutter skill`]);
+    v.skills.woodcutter = 0.498;
+    expect(optionOutcomes(s, option('charcoal-camp', 1), v)).toEqual([`${v.name} is already a master woodcutter`]);
     v.skills.woodcutter = 0.5;
     expect(optionOutcomes(s, option('charcoal-camp', 1), v)).toEqual([`${v.name} is already a master woodcutter`]);
   });

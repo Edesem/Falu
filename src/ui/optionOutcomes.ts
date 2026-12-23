@@ -1,4 +1,5 @@
 import balance from '../sim/balance.json';
+import { storageCap } from '../sim/building';
 import { hasEmptyHouse, lendable, type EventEffect, type EventOption } from '../sim/events';
 import { upgradeLevel } from '../sim/purchases';
 import type { GameState, Villager } from '../sim/state';
@@ -13,7 +14,12 @@ function describe(state: GameState, e: EventEffect, visitor?: Villager): string 
     case 'resource': {
       // Nothing can be lost that is not in store.
       const amount = Math.max(e.amount, -state.resources[e.resource]);
-      return amount === 0 ? null : `${amount > 0 ? '+' : '-'}${fmt(Math.abs(amount))} ${e.resource}`;
+      if (amount === 0) return null;
+      const line = `${amount > 0 ? '+' : '-'}${fmt(Math.abs(amount))} ${e.resource}`;
+      // The day's end trims the stores to what they hold; coins have no limit.
+      const room = e.resource === 'coins' ? Infinity : Math.max(0, storageCap(state) - state.resources[e.resource]);
+      if (amount <= room) return line;
+      return room < 1 ? `${line} (no room in the stores)` : `${line} (room for only ${fmt(Math.floor(room))})`;
     }
     case 'mood':
       return `Happy village for ${plural(e.days, 'day')}`;
@@ -43,7 +49,7 @@ function describe(state: GameState, e: EventEffect, visitor?: Villager): string 
       const skill = `${JOB_LABELS[e.job].toLowerCase()} skill`;
       if (!visitor) return `+${percent(e.amount)} ${skill}`;
       const gain = Math.min(e.amount, balance.work.maxSkill - (visitor.skills[e.job] ?? 0));
-      if (gain <= 0) return `${visitor.name} is already a master ${JOB_LABELS[e.job].toLowerCase()}`;
+      if (Math.round(gain * 100) <= 0) return `${visitor.name} is already a master ${JOB_LABELS[e.job].toLowerCase()}`;
       return `${visitor.name}: +${percent(gain)} ${skill}`;
     }
     case 'sheep':

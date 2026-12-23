@@ -38,7 +38,8 @@ export function EventCard() {
                 {opt.label}
                 {cost && ` (${cost})`}
                 {opt.needs && problem && <small> · {problem}</small>}
-                <small className="outcome">{optionOutcomes(state, opt, visitor).join(' · ')}</small>
+                {/* A shut choice that needs something already says why. */}
+                {!(opt.needs && problem) && <small className="outcome">{optionOutcomes(state, opt, visitor).join(' · ')}</small>}
               </button>
             </p>
           );
