@@ -11,6 +11,7 @@ import { canWork, hasRoomFor, isInFamilyTrade, joinFamilyTrade } from './jobs';
 import type { BuildingKind, HouseOptions } from './map';
 import { fullName } from './names';
 import { drawPath, removePath } from './paths';
+import { startFromNearSide } from './roadwork';
 import { dismissPromotion, learnNode } from './progression';
 import { cancelHouseUpgrade, upgradeHouse, type UpgradeId } from './houseUpgrades';
 import { lockProblem } from './unlocks';
@@ -116,7 +117,11 @@ function runCommand(state: GameState, cmd: Command): string | null {
       return null;
     }
     case 'drawPath':
-      return lockProblem(state, 'street') ?? drawPath(state, cmd.points, { planned: true });
+    {
+      const refusal = lockProblem(state, 'street') ?? drawPath(state, cmd.points, { planned: true });
+      if (refusal === null) startFromNearSide(state);
+      return refusal;
+    }
     case 'removePath':
       return removePath(state, cmd.pathId);
     case 'markPlot':

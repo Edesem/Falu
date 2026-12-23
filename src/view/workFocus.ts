@@ -1,3 +1,4 @@
+import { pavingAhead } from '../sim/roadwork';
 import { closestOnObb, closestOnSegment, type Pt } from '../sim/geom';
 import { builderSite } from '../sim/houseUpgrades';
 import type { Building } from '../sim/map';
@@ -43,6 +44,7 @@ export function workFocus(s: GameState, v: Villager, dayFraction: number, from: 
     const tree = s.nodes.find((n) => n.id === v.round!.nodeId);
     return tree ? [tree.x, tree.y] : null;
   }
+  if (v.job === 'builder' && v.paving) return pavingAhead(s);
   if (v.job === 'builder') return wall(builderSite(s));
   if (v.job === 'fisher') return nearestWater(s, from);
   return wall(workBuildingOf(s, v));

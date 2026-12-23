@@ -53,6 +53,7 @@ export function activityOf(s: GameState, v: Villager, dayFraction: number): Acti
   if (v.job === 'idle') return 'rest';
   // On a round they work only when they are at the tree or in the field, not while carrying or once done.
   if (v.round?.job === v.job) return v.round.leg === 'work' ? BY_JOB[v.job] : 'rest';
+  if (v.job === 'builder' && v.paving) return v.paving.t >= 1 ? 'hammer' : 'rest';
   if (v.job === 'builder') return builderSite(s) ? 'hammer' : 'rest';
   // Work that yields nothing this season (fields in winter) is not done.
   if (JOB_SPECS[v.job]?.perDay[calendarOf(s.day).season] === 0) return 'rest';

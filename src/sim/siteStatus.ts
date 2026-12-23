@@ -8,10 +8,11 @@ import type { GameState } from './state';
  * - `working`: someone is on it (and it is the working day);
  * - `needsBuilder`: nobody has the builder job and nobody was sent here;
  * - `queued`: builders exist but are finishing an older site first;
+ * - `paving`: every builder is out laying a path first;
  * - `homeForNight`: the working day is over, work resumes at dawn;
  * - `done`: nothing left to build.
  */
-export type SiteState = 'working' | 'needsBuilder' | 'queued' | 'homeForNight' | 'done';
+export type SiteState = 'working' | 'needsBuilder' | 'queued' | 'paving' | 'homeForNight' | 'done';
 
 export interface SiteStatus {
   /** How much is built, 0..1. */
@@ -40,6 +41,7 @@ export function siteStatus(s: GameState, b: Building, dayFraction: number): Site
   const crew = sent + (isFirst ? s.villagers.filter((v) => v.job === 'builder' && !v.paving).length : 0);
   let state: SiteState;
   if (crew > 0) state = dayFraction >= WORK_DAY.leaveWork ? 'homeForNight' : 'working';
-  else state = jobBuilders > 0 ? 'queued' : 'needsBuilder';
+  else if (jobBuilders === 0) state = 'needsBuilder';
+  else state = s.villagers.every((v) => v.job !== 'builder' || v.paving) ? 'paving' : 'queued';
   return { fraction, percent, stage, crew, state };
 }

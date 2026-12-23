@@ -1,6 +1,10 @@
 import balance from './balance.json';
 import { applyCommand } from './commands';
 import { pathCrossings } from './crossings';
+import { addBuilding } from './building';
+import { siteStatus } from './siteStatus';
+import { activityOf } from '../view/activity';
+import { workFocus } from '../view/workFocus';
 import { laidSamples, pathSamples } from './paths';
 import { villagerPosition } from './positions';
 import { WORK_DAY, stepWork } from './orders';
@@ -97,5 +101,30 @@ describe('paving a path', () => {
     expect(pathCrossings(s.map)).toEqual([]);
     delete s.map.paths.at(-1)!.built;
     expect(pathCrossings(s.map)).toHaveLength(1);
+  });
+
+  it('shows the paving builder at work, facing along the path and not some far site', () => {
+    const { s, path, builders } = world(1);
+    addBuilding(s, 'field', { x: 20, y: 8, rot: 0 });
+    playFromFirstSection(s, path, 5);
+    const from = villagerPosition(s, builders[0], s.dayClock, true);
+    expect(activityOf(s, builders[0], s.dayClock)).toBe('hammer');
+    const [x, y] = workFocus(s, builders[0], s.dayClock, from)!;
+    expect(y).toBeCloseTo(16, 0);
+    expect(x).toBeGreaterThan(from[0]);
+  });
+
+  it('tells a waiting site that the builders are paving', () => {
+    const { s, path } = world(1);
+    const site = addBuilding(s, 'field', { x: 20, y: 8, rot: 0 });
+    playFromFirstSection(s, path, 2);
+    expect(siteStatus(s, site, s.dayClock).state).toBe('paving');
+  });
+
+  it('starts from the other end when the line was drawn from across water', () => {
+    const s = bareWorld();
+    s.map.streams = [{ kind: 'creek', points: [[10, 0], [10, s.map.height]], widths: [0.6, 0.6], levels: [0, 0] }];
+    applyCommand(s, { type: 'drawPath', points: [[8, 16], [13, 16]] });
+    expect(pathSamples(s.map.paths.at(-1)!)[0][0]).toBeCloseTo(13);
   });
 });

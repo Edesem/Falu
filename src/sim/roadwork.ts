@@ -4,9 +4,9 @@
  */
 import balance from './balance.json';
 import { builderSite } from './houseUpgrades';
-import { bedOf, currentSpot, deposit, leadActive, walkUnitsPerSecond, wayTo, WORK_DAY, yardOf } from './orders';
+import { bedOf, currentSpot, deposit, doorPoint, leadActive, villageCentre, walkUnitsPerSecond, wayTo, WORK_DAY, yardOf } from './orders';
 import { pathSamples, pointAtLength } from './paths';
-import { pathLength, pointAlong } from './pathfinding';
+import { findPath, pathLength, pointAlong } from './pathfinding';
 import { buildSpot } from './slots';
 import { polylineLength } from './spline';
 import type { Path } from './map';
@@ -43,6 +43,29 @@ function frontier(path: Path, v: Villager): [number, number] {
   return [x - ((by - ay) / d) * side, y + ((bx - ax) / d) * side];
 }
 
+/** The end of the section being laid: what a paving builder faces. */
+export function pavingAhead(s: GameState): [number, number] | null {
+  const path = pavedNext(s);
+  return path ? pointAtLength(pathSamples(path), (Math.floor(path.built!) + 1) * P.sectionLength) : null;
+}
+
+/** The path the builders are on: the oldest one not yet finished. */
+const pavedNext = (s: GameState): Path | undefined => s.map.paths.find((p) => p.built !== undefined);
+
+/**
+ * Turns a newly marked path round when the village cannot walk to the end it was drawn from but can to the other (a line
+ * drawn from across water towards home), so the builders start where they can get to and lay the crossing as they go.
+ */
+export function startFromNearSide(s: GameState): void {
+  const i = s.map.paths.length - 1;
+  const path = s.map.paths[i];
+  const hall = s.buildings.find((b) => b.kind === 'villageHall');
+  const home = hall ? doorPoint(hall) : villageCentre(s);
+  const [first, last] = [path.points[0], path.points[path.points.length - 1]];
+  if (findPath(s, home, first) || !findPath(s, home, last)) return;
+  s.map.paths[i] = { ...path, points: [...path.points].reverse() };
+}
+
 /** Where a builder sets out from: where they are on the way somewhere, at their site, waiting, or at home. */
 function setOffPoint(s: GameState, v: Villager): [number, number] {
   if (leadActive(s, v, s.dayClock)) return currentSpot(s, v, s.dayClock);
@@ -56,7 +79,7 @@ function setOffPoint(s: GameState, v: Villager): [number, number] {
 /** `dt` real seconds (normal speed) of every builder's paving. */
 export function stepRoadwork(s: GameState, dt: number): void {
   for (const v of s.villagers) {
-    const path = v.job === 'builder' && !v.task ? s.map.paths.find((p) => p.built !== undefined) : undefined;
+    const path = v.job === 'builder' && !v.task ? pavedNext(s) : undefined;
     if (!path) {
       stopPaving(s, v);
       continue;
