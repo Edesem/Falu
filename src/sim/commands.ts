@@ -4,7 +4,7 @@ import { checkGoals, pinAmbition } from './goals';
 import { claimIdentity } from './cultures';
 import { dayFractionOf, endTask, endRound, orderVillager, clearWalks, walkingOn, type OrderTarget } from './orders';
 import { villagerPosition } from './positions';
-import { answerSettlers, chooseNewcomers, prepareFestival, unprepareFestival } from './festival';
+import { answerSettlers, chooseNewcomers, dismissFestival, prepareFestival, unprepareFestival } from './festival';
 import { trade, type Good } from './market';
 import { buyUpgrade, hireCraftsperson } from './purchases';
 import { keepingSpots } from './keepSpots';
@@ -182,8 +182,7 @@ function runCommand(state: GameState, cmd: Command): string | null {
     case 'unprepareFestival':
       return unprepareFestival(state, cmd.festival, cmd.choice);
     case 'dismissFestival':
-      state.festival.result = undefined;
-      return null;
+      return dismissFestival(state);
     case 'claimIdentity':
       return claimIdentity(state, cmd.culture);
     case 'trade':

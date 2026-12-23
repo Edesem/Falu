@@ -63,23 +63,31 @@ export interface FamilyCandidate {
   members: { name: string; age: number; sex?: 'f' | 'm' }[];
 }
 
+/** The card that tells how a festival went. */
+export interface FestivalResultCard {
+  held: boolean;
+  score: number;
+  problems: string[];
+  /** `bread` loaves eaten, worth `breadPoints` of the `feast` points; absent in results saved before they were kept. */
+  parts: { feast: number; music: number; houses: number; decor?: number; warmth?: number; fame?: number; bread?: number; breadPoints?: number };
+  tier?: number;
+  /** Which festival it was; a result saved before the calendar has none (the harvest festival). */
+  id?: string;
+  /** Renown the festival paid. */
+  renown?: number;
+  /** Days every family feels the joy of it. */
+  joyDays?: number;
+  /** This festival brought the newcomer offer. */
+  offered?: boolean;
+}
+
 export interface FestivalState {
   /** Food set aside for the feast. */
   feast: number;
-  result?: {
-    held: boolean;
-    score: number;
-    problems: string[];
-    /** `bread` loaves eaten, worth `breadPoints` of the `feast` points; absent in results saved before they were kept. */
-    parts: { feast: number; music: number; houses: number; decor?: number; warmth?: number; fame?: number; bread?: number; breadPoints?: number };
-    tier?: number;
-    /** Which festival it was; a result saved before the calendar has none (the harvest festival). */
-    id?: string;
-    /** Renown the festival paid. */
-    renown?: number;
-    /** Days every family feels the joy of it. */
-    joyDays?: number;
-  };
+  /** The festival result waiting to be read. */
+  result?: FestivalResultCard;
+  /** Results of festivals held while `result` was unread, oldest first. */
+  later?: FestivalResultCard[];
   offer?: { candidates: FamilyCandidate[]; picks: number };
   last?: { day: number; score: number };
   /** Every festival the village held, or failed to hold, in order. */
@@ -90,6 +98,8 @@ export interface FestivalState {
   held?: number;
   /** Preparation choices made for a festival, by festival id; spent already, refunded if undone or the festival is cancelled. */
   prepared?: Record<string, string[]>;
+  /** What each prepared choice cost, by festival and choice id, so it is refunded as paid even if the data changes; absent in older saves. */
+  paid?: Record<string, Record<string, Partial<Record<string, number>>>>;
   /** Families feel the last festival's joy until this day. */
   joyUntilDay?: number;
   /** Extra music points for one coming festival (a hired band); lapses after its day. */
