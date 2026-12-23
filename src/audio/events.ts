@@ -27,7 +27,7 @@ export interface Snapshot {
   summary: boolean;
   market: boolean;
   festival: 'none' | 'held' | 'cancelled';
-  /** Which festival the result card is about: one held while the last card is unread replaces it. */
+  /** Which festival the result card is about: one held while the last card is unread waits its turn. */
   festivalId: string | undefined;
   /** The festival held was the Christmas carolling, which has its own tune. */
   carol: boolean;

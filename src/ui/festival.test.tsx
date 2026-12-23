@@ -255,3 +255,20 @@ describe('FestivalPanel choices that cost a product', () => {
     expect(screen.getByRole('button', { name: /board of cheese/ })).toBeTruthy();
   });
 });
+
+describe('FestivalResult with a later festival waiting', () => {
+  const held = (id: string, offered?: boolean) => ({ held: true, score: 50, problems: [], parts: { feast: 0, music: 0, houses: 0 }, tier: 1, id, offered });
+  const offer = { picks: 1, candidates: [{ surname: 'Nagy', culture: 'hungarian' as const, trade: ['farmer' as const], tradeSkill: 0.1, color: '#fff', members: [] }] };
+
+  it('shows the newcomer offer on the result of the festival that brought it', () => {
+    const store = new GameStore(createFullVillage());
+    store.state.festival.result = held('harvest');
+    store.state.festival.later = [held('stMartin', true)];
+    store.state.festival.offer = offer;
+    renderWith(<FestivalResult />, store);
+    expect(screen.queryByLabelText('The Nagy family')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(store.state.festival.offer).toBeDefined();
+    expect(screen.getByLabelText('The Nagy family')).toBeTruthy();
+  });
+});
