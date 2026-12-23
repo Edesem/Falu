@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { GameStore } from '../sim/store';
 import { createFullVillage } from '../sim/state';
+import { graphics } from '../view/graphics';
 import { PhotoMode } from './PhotoMode';
 import { setPhotoCapture } from './photoCapture';
 import { UiProvider, useUi } from './uiState';
@@ -92,6 +93,24 @@ describe('photo mode', () => {
     act(() => void fireEvent.click(screen.getByRole('button', { name: 'Save PNG' })));
     expect(capture).toHaveBeenCalledTimes(1);
     setPhotoCapture(null);
+  });
+
+  it('turns Depth of field off with a reason while Lighting effects are off, and back on with them', () => {
+    const before = graphics.settings;
+    onTestFinished(() => graphics.set(before));
+    setup();
+    key('p');
+    const box = () => screen.getByLabelText<HTMLInputElement>('Depth of field');
+    act(() => void fireEvent.click(box()));
+    expect(box().checked).toBe(true);
+    act(() => graphics.set({ ...before, effects: false }));
+    expect(box().disabled).toBe(true);
+    expect(box().checked).toBe(false);
+    expect(screen.getByText('Depth of field needs Lighting effects, which are off in Settings.')).toBeTruthy();
+    act(() => graphics.set({ ...before, effects: true }));
+    expect(box().disabled).toBe(false);
+    expect(box().checked).toBe(true);
+    expect(screen.queryByText(/needs Lighting effects/)).toBeNull();
   });
 
   it('still closes with Esc or P while the slider or the checkbox has focus', () => {
