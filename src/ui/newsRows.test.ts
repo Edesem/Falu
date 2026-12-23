@@ -20,12 +20,12 @@ describe('news rows', () => {
     expect(sections[0].groups[1].rows.map((r) => r.text)).toEqual(['c', 'b']);
   });
 
-  it('puts important news first in its day, and work notes last', () => {
+  it('puts warnings first in their day, then important news, and work notes last', () => {
     const rows = rowsOf([
+      { day: 1, kind: 'warning', text: 'cold' },
       { day: 1, kind: 'birth', text: 'born', chronicle: true },
       { day: 1, kind: 'event', text: 'event', chronicle: true },
       work(1, 'Anna Ács'),
-      { day: 1, kind: 'warning', text: 'cold' },
     ]);
     expect(rows.map((r) => [r.text, r.level])).toEqual([
       ['cold', 'major'], ['born', 'major'], ['event', 'normal'], ['Anna Ács found the stores full. Now idle.', 'minor'],

@@ -73,14 +73,17 @@ function rowOf(key: string, lines: LogEntry[]): NewsRow {
   return { ...row, text: `${names[0]} and ${names.length - 1} others${tail}`, names };
 }
 
-/** One day's rows: the latest first, but important news before the rest and the day's work last. */
+/** Warnings lead their day, as they may still need the player. */
+const rank = (r: NewsRow) => (r.kind === 'warning' ? -1 : RANK[r.level]);
+
+/** One day's rows: the latest first, but warnings and important news before the rest, and the day's work last. */
 function dayRows(day: number, entries: LogEntry[]): NewsRow[] {
   const same = new Map<string, LogEntry[]>();
   entries.forEach((e, i) => {
     const key = `${day} ${sameNews(e, i)}`;
     same.set(key, [...(same.get(key) ?? []), e]);
   });
-  return [...same].map(([key, lines]) => rowOf(key, lines)).reverse().sort((a, b) => RANK[a.level] - RANK[b.level]);
+  return [...same].map(([key, lines]) => rowOf(key, lines)).reverse().sort((a, b) => rank(a) - rank(b));
 }
 
 export function newsSections(log: readonly LogEntry[], view: NewsView, today: number): NewsSection[] {
