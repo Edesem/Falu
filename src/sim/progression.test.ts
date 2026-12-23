@@ -284,6 +284,15 @@ describe('tierRequirements and tierGoal', () => {
     expect(tierGoal(s)).not.toBeNull();
   });
 
+  it('has no goal when every requirement of the next tier is met', () => {
+    const s = fresh();
+    for (let i = 0; i < 3; i++) s.buildings.push({ id: 900 + i, kind: 'house', done: true } as never);
+    s.buildings.push({ id: 990, kind: 'green', done: true } as never);
+    while (s.families.length < TIERS[1].requirements.families!) s.families.push({ ...s.families[0], id: 700 + s.families.length });
+    expect(tierProgress(s).met).toBe(true);
+    expect(tierGoal(s)).toBeNull();
+  });
+
   it('rejects a bad tierCloseFraction', () => {
     const d = clone();
     d.tierCloseFraction = 1.5;

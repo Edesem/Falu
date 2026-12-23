@@ -1,5 +1,9 @@
+import type { FestivalChoice } from '../sim/festival';
 import type { NodeKind } from '../sim/nodes';
 import type { Culture, Job, Resource } from '../sim/state';
+
+/** The parts of a festival score, as the player reads them. */
+export const SCORE_PART_LABELS: Record<FestivalChoice['part'], string> = { feast: 'feast', music: 'music', houses: 'houses', decor: 'decorations', warmth: 'warmth' };
 
 export const JOB_LABELS: Record<Job, string> = {
   farmer: 'Farmer',

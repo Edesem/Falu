@@ -1,6 +1,7 @@
 import balance from './balance.json';
 import { addBuilding } from './building';
 import { festivalExpectation, festivalNext, festivalReadiness, updateNextFestival, holdFestival, setFestivalCalendar, upcomingFestivals, FESTIVALS, type FestivalDef } from './festival';
+import { advanceDay } from './tick';
 import { checkGoals, eligibleTemplates, fillGoals, goalProgress, startGoal } from './goals';
 import { createFullVillage, type GameState } from './state';
 
@@ -122,6 +123,20 @@ describe('festival goal a few days before', () => {
     const s = soon();
     s.goals.completed.push('festivalSoon');
     expect(eligibleTemplates(s).map((t) => t.id)).toContain('festivalSoon');
+  });
+
+  it('after the festival is really held, is not offered again for that same festival', () => {
+    const s = soon();
+    setFestivalCalendar([...BASE, { ...carol, score: { houses: 100 } }]); // sure to be a good one
+    startGoal(s, 'festivalSoon');
+    const day = s.festival.next!.day;
+    while (s.day <= day + 1) {
+      advanceDay(s);
+      if (!s.goals.completed.includes('festivalSoon')) continue;
+      // Eligibility, not the strip: the random draw could pass the goal over and hide a repeat.
+      if (eligibleTemplates(s).some((t) => t.id === 'festivalSoon')) expect(upcomingFestivals(s, 1)[0].day).not.toBe(day);
+    }
+    expect(s.goals.completed).toContain('festivalSoon');
   });
 
   it('is not offered when the village cannot hold that festival', () => {

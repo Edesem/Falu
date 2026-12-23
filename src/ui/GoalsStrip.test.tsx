@@ -60,6 +60,8 @@ describe('GoalsStrip tier goal', () => {
       store.dispatch({ type: 'setFeast', amount: 0 });
     });
     expect(screen.getByTestId('goal-tier').textContent).toMatch(/village/i);
+    expect(screen.getByTestId('goal-tier').textContent).toMatch(/\d+%/);
+    expect(screen.getByTestId('goal-tier').textContent).not.toMatch(/\/ 100/);
   });
 });
 
