@@ -2,7 +2,8 @@ import balance from './balance.json';
 import { storageCap } from './building';
 import { createFullVillage, type GameState } from './state';
 import { dailyDelta, advanceDay } from './tick';
-import { stockOf, visibleProducts, workshopStatus } from './workshops';
+import { marketGoods } from './market';
+import { productDefs, stockOf, visibleProducts, workshopStatus } from './workshops';
 
 // Fixture chain on existing jobs: smith = "mill" (2 wood -> 1 flour), musician = "bakery" (1 flour -> 1 bread).
 const B = balance as unknown as {
@@ -98,14 +99,31 @@ describe('workshops', () => {
     expect(s.products.bread).toBeLessThanOrEqual(storageCap(s));
   });
 
-  it('a product shows in the stock bar only once its node is learned, and at most `shown` at once', () => {
+  it('a product shows in the stock bar only once its node is learned', () => {
     const s = village([]);
     expect(visibleProducts(s)).toEqual([]);
     s.progression.taken.push('kitchenGarden');
     expect(visibleProducts(s)).toEqual(['bread']);
-    for (const id of ['a', 'b', 'c', 'd']) B.products[id] = { name: id, spoilagePerDay: 0, learnedWith: 'kitchenGarden' };
-    expect(visibleProducts(s)).toHaveLength(balance.productLimits.shown);
-    for (const id of ['a', 'b', 'c', 'd']) delete B.products[id];
+  });
+
+  it('no learned product is dropped from the stock bar or the market, however many there are', () => {
+    const s = village([]);
+    s.progression.taken.push('kitchenGarden');
+    const extra = ['a', 'b', 'c', 'd'];
+    const prices = balance.market.prices as Record<string, unknown>;
+    try {
+      for (const id of extra) {
+        B.products[id] = { name: id, spoilagePerDay: 0, learnedWith: 'kitchenGarden' };
+        prices[id] = { buy: 4, sell: 3 };
+      }
+      expect(visibleProducts(s)).toEqual(['bread', ...extra]);
+      expect(marketGoods(s)).toEqual(expect.arrayContaining(extra));
+    } finally {
+      for (const id of extra) {
+        delete B.products[id];
+        delete prices[id];
+      }
+    }
   });
 
   it('a workshop that cannot store its output does not burn its inputs', () => {
@@ -121,6 +139,9 @@ describe('workshops', () => {
 describe('product data', () => {
   it('the real balance stays within the product limits', () => {
     expect(Object.keys(balance.products).length).toBeLessThanOrEqual(balance.productLimits.total);
+    // The stock bar and the market list every learned one, so the data is what keeps that list short.
+    const shown = Object.values(productDefs()).filter((d) => d.shown !== false && d.learnedWith !== undefined);
+    expect(shown.length).toBeLessThanOrEqual(balance.productLimits.shown);
   });
 });
 
