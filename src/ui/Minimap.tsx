@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { exploredFraction } from '../sim/fog';
+import { turnKey } from '../sim/map';
 import { MINIMAP_SCALE, renderMinimap } from './minimapRender';
 import { isKnown, placeDef, placeMark } from '../sim/places';
 import { MinimizeButton, MinimizedBar, useMinimized } from './Minimized';
@@ -14,7 +15,7 @@ export function Minimap() {
   const s = game.state;
   const [minimized, setMinimized] = useMinimized('map');
   // Redraw when the day turns or something changes on the map, not on every frame of villagers walking.
-  const key = [game.gameId, s.day, s.buildings.reduce((t, b) => t + b.id, 0), s.nodes.reduce((t, n) => t + n.id, 0), s.map.paths.length, s.map.paths.reduce((t, p) => t + Math.floor(p.built ?? 0), 0), Math.round(exploredFraction(s) * 1e4)].join(':');
+  const key = [game.gameId, s.day, s.buildings.reduce((t, b) => t + b.id, 0), turnKey(s.buildings), s.nodes.reduce((t, n) => t + n.id, 0), s.map.paths.length, s.map.paths.reduce((t, p) => t + Math.floor(p.built ?? 0), 0), Math.round(exploredFraction(s) * 1e4)].join(':');
   useEffect(() => {
     const ctx = canvas.current?.getContext('2d');
     if (!ctx) return; // no canvas support (tests)
