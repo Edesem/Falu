@@ -27,7 +27,10 @@ export { dailyFoodNeed };
 /** A resource's change per day, or a product's (workshop outputs minus inputs, minus spoilage). */
 export type Delta = Resources & Record<string, number>;
 
-/** Expected change per day for each resource and product (shown in the top bar). */
+/**
+ * The normal daily change of each resource and product (shown in the top bar). It is a rate, not a prediction of
+ * tomorrow's stock: what a festival eats or burns on its day is left out on purpose.
+ */
 export function dailyDelta(state: GameState): Delta {
   // The day is played out, in `advanceDay`'s order, on a copy of whatever it changes. Like advanceDay, the work sees
   // the forest after overnight regrowth.
@@ -134,6 +137,5 @@ export function advanceDay(state: GameState, sightFrom = 0): void {
   checkTier(state); // the tier's requirements are met by the day's work
   // Goals are checked once a day, after the season has turned: a lapsed one is dropped and the strip is topped up.
   checkGoals(state);
-  expireGoals(state);
-  fillGoals(state);
+  fillGoals(state, expireGoals(state));
 }

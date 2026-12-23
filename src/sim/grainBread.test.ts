@@ -1,12 +1,12 @@
 import balance from './balance.json';
 import { addBuilding } from './building';
-import { festivalScore } from './festival';
+import { festivalReadiness, festivalScore, holdFestival } from './festival';
 import { openMarket, trade, marketGoods } from './market';
 import progression from './progression.json';
 import { workerOutputMultiplier } from './jobs';
 import { createFullVillage, type GameState, type WorkJob } from './state';
 import { dailyDelta, advanceDay } from './tick';
-import { heatAndFeed } from './winter';
+import { dailyHeatingNeed, heatAndFeed } from './winter';
 import { stockOf, visibleProducts, workshopStatus } from './workshops';
 
 /** A village with `jobs` given to its first adults, every other villager idle, and a done mill and bakery. */
@@ -57,6 +57,31 @@ describe('grain → flour → bread', () => {
     expect(stockOf(s, 'bread')).toBeGreaterThan(stockOf(s, 'flour'));
   });
 
+  it('the ovens burn 1 wood for each batch of 1 flour', () => {
+    const s = village(['baker']);
+    s.resources.wood = 100;
+    s.products.flour = 100;
+    const { batches } = workshopStatus(s, 'baker');
+    expect(batches).toBeGreaterThan(0);
+    const idle = village([]);
+    idle.resources.wood = 100;
+    idle.products.flour = 100;
+    expect(dailyDelta(idle).wood - dailyDelta(s).wood).toBeCloseTo(batches, 5);
+    advanceDay(s);
+    advanceDay(idle);
+    expect(idle.resources.wood - s.resources.wood).toBeCloseTo(batches, 5);
+  });
+
+  it('the baker leaves the wood the fires need today, and says why they idle', () => {
+    const s = village(['baker']);
+    s.products.flour = 100;
+    s.resources.wood = dailyHeatingNeed(s);
+    expect(workshopStatus(s, 'baker')).toMatchObject({ batches: 0, reason: expect.stringMatching(/fires/) });
+    advanceDay(s);
+    expect(stockOf(s, 'bread')).toBe(0);
+    expect(s.families.some((f) => f.cold)).toBe(false);
+  });
+
   it('a mill with no grain says why its miller idles', () => {
     const s = village(['miller']);
     s.products.grain = 0;
@@ -104,6 +129,18 @@ describe('grain → flour → bread', () => {
     expect(festivalScore(s, 'harvest').total).toBe(without.total + 4 * balance.festival.breadPoints);
     s.products.bread = 50;
     expect(festivalScore(s, 'harvest').bread).toBe(10); // no more than was set aside
+  });
+
+  it('bread alone makes a feast, with no food on the table', () => {
+    const s = village(['musician']);
+    addBuilding(s, 'green', { x: 21, y: 16, rot: 0 }, { done: true });
+    s.resources.food = 0;
+    s.festival.feast = 10;
+    s.products.bread = 10;
+    expect(festivalReadiness(s, 'harvest').find((r) => r.label.match(/feast/i))!.met).toBe(true);
+    expect(festivalScore(s, 'harvest')).toMatchObject({ spent: 0, bread: 10, breadPoints: 10 * balance.festival.breadPoints });
+    holdFestival(s, 'harvest');
+    expect(s.products.bread).toBe(0);
   });
 
   it('bread the player has not set a feast for stays in the store', () => {

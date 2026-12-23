@@ -595,7 +595,7 @@
   },
   "workshops": {
     "miller": { "inputs": { "grain": 1 }, "outputs": { "flour": 1 } },
-    "baker": { "inputs": { "flour": 1 }, "outputs": { "bread": 2 } },
+    "baker": { "inputs": { "flour": 1, "wood": 1 }, "outputs": { "bread": 2 } },
     "shepherd": { "inputs": {}, "outputs": { "wool": 1 } },
     "woolSpinner": { "inputs": { "wool": 1 }, "outputs": { "cloth": 1 } },
     "embroiderer": { "inputs": { "cloth": 2 }, "outputs": { "embroidery": 1 }, "regionBonus": { "Kalotaszeg": 1.25 } },
@@ -656,7 +656,9 @@
   "goals": {
     "count": 3,
     "roundTo": 5,
-    "maxNotices": 10
+    "maxNotices": 10,
+    "repeatRaise": 0.25,
+    "repeatMaxRaises": 4
   },
   "newcomerWaitDays": 15,
   "beauty": {
@@ -668,7 +670,8 @@
     "contentPoints": 3,
     "churchPoints": 10,
     "cleanStreet": 2,
-    "newcomerFrom": 30
+    "newcomerPerHouse": 6,
+    "newcomerFloor": 40
   },
   "pacing": {
     "maxMinutesBetweenRewards": 15,

@@ -1,7 +1,7 @@
 import balance from './balance.json';
 import festivalData from './festivals.json';
 import families from './families.json';
-import { beautyOf, cleanStreetNeed, streetIsClean } from './beauty';
+import { beautyOf, newcomerBeauty, cleanStreetNeed, streetIsClean } from './beauty';
 import { grantRenown } from './renown';
 import { familyName, nameOfSex } from './names';
 import { fameLevel, fameProducts, famousTrades, recordPrize } from './fame';
@@ -23,7 +23,7 @@ export interface FestivalDef {
   season: Season;
   /** Day of the season it falls on, counting from 1. */
   day: number;
-  /** A village with fewer families does not hold it at all. Below `balance.festival.minFamilies` it is a small festival: no newcomers, tier capped at good. */
+  /** A village with fewer families does not hold it at all. Below `balance.festival.minFamilies` it is a small festival: no newcomers, tier capped at great. */
   minFamilies: number;
   /** When set, only a village with a family of one of these cultures holds it. */
   cultures?: Culture[];
@@ -581,7 +581,7 @@ export function holdFestival(state: GameState, id = 'harvest'): void {
     if (draw(trades[Math.floor(nextRandom(state) * trades.length)])) picks += 1;
   }
   // A very pretty village draws one more family, and the village may welcome one more.
-  if (beautyOf(state) >= balance.beauty.newcomerFrom) {
+  if (beautyOf(state) >= newcomerBeauty(state)) {
     if (draw()) picks += 1;
   }
   if (candidates.length === 0) return;
