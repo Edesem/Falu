@@ -444,4 +444,19 @@ describe('clicks and work', () => {
     engine.work('build', { gain: 1, pan: 0 });
     expect(ctx.started).toHaveLength(busy + 2);
   });
+
+  it('drops blows struck while the browser holds the audio, rather than playing them all at once after', () => {
+    const { engine, ctx } = ready();
+    ctx.state = 'suspended';
+    engine.work('chop', { gain: 1, pan: 0 });
+    expect(ctx.started).toHaveLength(0);
+  });
+
+  it('keeps room for a blow close by among many faint ones', () => {
+    const { engine, ctx } = ready();
+    for (let i = 0; i < 50; i++) engine.work('chop', { gain: 0.05, pan: 0 });
+    const faint = ctx.started.length;
+    engine.work('chop', { gain: 1, pan: 0 });
+    expect(ctx.started).toHaveLength(faint + 1);
+  });
 });

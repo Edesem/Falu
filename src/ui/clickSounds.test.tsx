@@ -67,6 +67,21 @@ describe('clicks in the village', () => {
     expect(taps).toEqual(['hotbar', 'tab', 'tab', 'pick', 'close']);
   });
 
+  it('any panel’s ✕ sounds like it shutting', () => {
+    const { taps } = show(<button className="small close">✕</button>);
+    click('✕');
+    expect(taps).toEqual(['close']);
+  });
+
+  it('moving between tabs with the arrow keys turns the page too', () => {
+    const { taps } = show(<Dock />);
+    click(/^Build/);
+    fireEvent.keyDown(screen.getAllByRole('tab')[0], { key: 'ArrowRight' });
+    fireEvent.keyDown(screen.getAllByRole('tab')[1], { key: 'ArrowDown' }); // moves nothing
+    fireEvent.keyDown(screen.getAllByRole('tab')[1], { key: 'x' });
+    expect(taps).toEqual(['hotbar', 'tab']);
+  });
+
   it('is quiet for clicks on nothing in particular and on buttons that cannot be pressed', () => {
     const { taps } = show(<><p>Words</p><button disabled><span>Shut</span></button><canvas data-testid="view" /></>);
     fireEvent.click(screen.getByText('Words'));
@@ -92,6 +107,13 @@ describe('clicks in the main menu', () => {
     // The audio window opens outside the menu's own part of the page.
     click(/^Audio settings/);
     expect(heard(() => click('Done'))).toEqual(['menu']);
+  });
+
+  it('moving a choice with the arrow keys sounds like clicking it', () => {
+    const { taps } = show(<MainMenu canContinue={false} onStart={() => {}} />);
+    click('New Game');
+    fireEvent.keyDown(screen.getByRole('radio', { name: 'Hungarian' }), { key: 'ArrowDown' });
+    expect(taps).toEqual(['menu', 'menu']);
   });
 
   it('leaves the volume sliders to their own sample', () => {

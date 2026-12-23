@@ -108,6 +108,8 @@ const TAP_STRAY = 0.03;
 const WORK_STRAY = 0.1;
 /** Blows heard at once at most: past this a busy village is a din, and more would only cost work. */
 const MAX_BLOWS = 8;
+/** Blows heard softer than this may fill only half of those places, so they never crowd out one close by. */
+const FAINT_BLOW = 0.3;
 /** How far a player may be off the beat, in seconds. */
 const LOOSENESS = 0.012;
 
@@ -581,7 +583,9 @@ export class AudioEngine {
 
   /** One blow of someone's work, as loud and as far to the side as it is `heard` from the camera. */
   work(sound: WorkSound, heard: Heard): void {
-    if (!this.ctx || !this.audible('sfx') || this.blows >= MAX_BLOWS) return;
+    // While the browser holds the audio (a phone call), blows would pile up and all sound at once after.
+    if (this.ctx?.state !== 'running' || !this.audible('sfx')) return;
+    if (this.blows >= (heard.gain < FAINT_BLOW ? MAX_BLOWS / 2 : MAX_BLOWS)) return;
     const pan = this.ctx.createStereoPanner();
     pan.pan.value = heard.pan;
     pan.connect(this.sfxBus!);
