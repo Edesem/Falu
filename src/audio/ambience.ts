@@ -1,3 +1,4 @@
+import balance from '../sim/balance.json';
 import type { Season } from '../sim/calendar';
 
 /** How loud each layer of the countryside is, 0..1. */
@@ -17,9 +18,9 @@ const SEASON_LEVELS: Record<Season, AmbienceLevels> = {
   winter: { birds: 0.12, wind: 0.85, grass: 0 },
 };
 
-/** The day fraction at which dusk starts to quiet the birds, and the birds are gone. */
-const DUSK = 0.75;
-const NIGHT = 0.85;
+/** The day fraction at which the birds are gone, and the earlier one at which dusk starts to quiet them. */
+const NIGHT = balance.nightStartsAt;
+const DUSK = NIGHT - 0.1;
 
 /** Dawn chorus: loudest early, easing off through the day, silent at night. */
 function birdsByTime(f: number): number {
