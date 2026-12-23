@@ -224,6 +224,46 @@ describe('meadow flowers', () => {
   });
 });
 
+describe('meadow flowers are not set in a pattern', () => {
+  it('each tile moves its flowers its own way, at least as far as they stand apart, without leaving the tile', () => {
+    const u = compile(grassMaterial('summer')).uniforms;
+    const [nudge, tile] = u.faluGrassFlower.value.toArray();
+    const spacing = GRASS_TILE / Math.sqrt(grassBlades().count * (u.faluGrassBloomCut.value as number));
+    expect(2 * nudge).toBeGreaterThan(spacing);
+    expect(tile).toBe(GRASS_TILE);
+    const shader = compile(grassMaterial('summer')).vertexShader;
+    expect(shader).toMatch(/vec2 faluNudge = [^;]*faluTile[^;]*;/);
+    expect(shader).toMatch(/faluSpot = mod\(faluSpot \+ faluNudge [^;]*faluGrassFlower\.y\)[^;]*;/);
+    expect(shader).toMatch(/faluRoot = \(modelMatrix \* vec4\(faluSpot\.x, 0\.0, faluSpot\.y, 1\.0\)\)\.xyz;/);
+  });
+});
+
+describe('a meadow flower far off has the shape it has close up', () => {
+  const u = compile(grassMaterial('summer')).uniforms;
+  const [, , farWidth, headFrom] = u.faluGrassFlower.value.toArray();
+
+  it('has a head as wide as the widest part of the near one', () => {
+    for (const segments of [1, 3]) {
+      const p = bladeGeometry(segments).attributes.position;
+      // The rows that make up the head: the shader crowds them up by the square root, and widens those from 0.6.
+      let widest = 0;
+      for (let i = 0; i < p.count - 1; i += 2) if (Math.sqrt(p.getY(i)) >= 0.6) widest = Math.max(widest, p.getX(i + 1) - p.getX(i));
+      const flat = bladeGeometry(0).attributes.position;
+      expect((flat.getX(1) - flat.getX(0)) * farWidth).toBeCloseTo(widest * G.flower.headWidth, 5);
+    }
+  });
+
+  it('points up like the near one, from where the head colour starts', () => {
+    const shader = compile(grassMaterial('summer')).vertexShader;
+    expect(headFrom).toBeGreaterThan(0.3);
+    expect(headFrom).toBeLessThan(0.6);
+    // No turning the triangle round: its base stays at the bottom and its tip at the top.
+    expect(shader).toMatch(/float faluX = position\.x;/);
+    expect(shader).toMatch(/faluY = mix\([^;]*mix\(faluGrassFlower\.w[^;]*, 1\.0, position\.y\), faluFlat\);/);
+    expect(shader).toMatch(/vFaluHeadFrom = mix\(0\.62, faluGrassFlower\.w, faluBloom\);/);
+  });
+});
+
 describe('grass material', () => {
   it('hands the shader every uniform it declares, in every season', () => {
     for (const season of SEASONS) {

@@ -32,6 +32,8 @@ uniform vec4 faluGrassPatch;
 uniform vec4 faluGrassMask;
 uniform vec4 faluGrassMask2;
 uniform vec2 faluGrassHeads;
+uniform vec4 faluGrassFlower;
+uniform float faluGrassHeadWidth;
 uniform float faluGrassBloomCut;
 uniform vec3 faluGrassSeed;
 uniform vec3 faluGrassFlowers[4];
@@ -80,8 +82,15 @@ vFaluH = position.y;
 vFaluCol = vFaluHeadCol = vFaluGroundCol = vec3(0.0);
 vFaluHead = vFaluHeadFrom = vFaluGround = vFaluGust = 0.0;
 // Tiles share their blades; each is turned a quarter or more, and shifts every blade's looks by a number of its own.
-vec3 faluRoot = (modelMatrix * vec4(faluPlace.x, 0.0, faluPlace.y, 1.0)).xyz;
 float faluTile = faluHash2(modelMatrix[3].xz * 0.137);
+// The blades that can flower are few and evenly spaced: each tile moves them its own way, so no pattern repeats. One
+// that would leave the tile comes back in from the other side, so the tile's bounds still hold it.
+vec2 faluSpot = faluPlace.xy;
+if (faluPlace.z < faluGrassBloomCut && faluGrassKinds.z > 0.0) {
+  vec2 faluNudge = vec2(faluHash2(faluLook.xy + faluTile * 17.0), faluHash2(faluLook.zw + faluTile * 29.0)) * 2.0 - 1.0;
+  faluSpot = mod(faluSpot + faluNudge * faluGrassFlower.x + 0.5 * faluGrassFlower.y, faluGrassFlower.y) - 0.5 * faluGrassFlower.y;
+}
+vec3 faluRoot = (modelMatrix * vec4(faluSpot.x, 0.0, faluSpot.y, 1.0)).xyz;
 vec3 faluToCam = cameraPosition - faluRoot;
 float faluDist = length(faluToCam);
 float faluView = 0.5 * projectionMatrix[1][1] / max(faluDist, 0.05);
@@ -121,10 +130,10 @@ if (faluGrow > 0.02) {
   float faluBloom = step(faluPlace.z, faluCut) * step(1.0 - faluGrassKinds.z * faluLand.z / (faluGrassBloomCut * faluGrassShare.y), faluRand.w) * (1.0 - faluSeedy);
   float faluStalk = max(faluSeedy, faluBloom);
   // A flower's rows crowd up towards the tip, where its head is. The one-triangle blade has no rows to spare: its
-  // flower is the head alone, the triangle turned half round (both ways, so it keeps its front) to sit flat side up.
+  // flower is the head alone, pointed like the near one and as wide as its widest part.
   float faluFlat = faluBloom * position.z;
-  float faluX = position.x * (1.0 - 2.0 * faluFlat);
-  float faluY = mix(mix(position.y, sqrt(position.y), faluBloom), 1.0 - 0.35 * position.y, faluFlat);
+  float faluX = position.x;
+  float faluY = mix(mix(position.y, sqrt(position.y), faluBloom), mix(faluGrassFlower.w + 0.01, 1.0, position.y), faluFlat);
   vFaluH = faluY;
 
   // Tufts: neighbours grow to a like height and lie the same way.
@@ -142,7 +151,7 @@ if (faluGrow > 0.02) {
   faluHalf = max(faluHalf, faluNeed);
   // A stalk is a thin stem with its head near the top.
   float faluHeadRow = step(0.6, faluY);
-  faluHalf *= mix(1.0, mix(0.35, mix(1.3, 4.5, faluBloom), faluHeadRow), faluStalk);
+  faluHalf *= mix(mix(1.0, mix(0.35, mix(1.3, faluGrassHeadWidth, faluBloom), faluHeadRow), faluStalk), faluGrassFlower.z, faluFlat);
 
   // Which way it lies: roughly with the wind, drifting from place to place (never all the way round: that drew bright
   // rings on the field from afar). Which way it faces: nearly edge-on blades turn a little to the camera, so none vanishes.
@@ -197,7 +206,7 @@ if (faluGrow > 0.02) {
   vFaluCol *= 1.0 + faluGrassStyle.w * (faluRand.y - 0.5) * (1.0 - faluSoft);
   vFaluHead = faluStalk;
   // A flower's colour starts lower than a seed head's, so it reads as a round head and not a sharp point.
-  vFaluHeadFrom = mix(0.62, 0.45, faluBloom);
+  vFaluHeadFrom = mix(0.62, faluGrassFlower.w, faluBloom);
   vFaluHeadCol = mix(faluGrassSeed, faluGrassFlowers[int(faluVNoise(faluRoot.xz * 0.5) * 3.99)], faluBloom);
   vFaluGroundCol = faluMeadow;
   // Flowers keep their own colour far off; only at the field's edge do they join the ground.

@@ -147,6 +147,10 @@ const common = {
   faluGrassMask: { value: new THREE.Vector4(...(G.mask.bare as Pair), ...(G.mask.wood as Pair)) },
   faluGrassMask2: { value: new THREE.Vector4(...(G.mask.fog as Pair), G.hill.reach, G.hill.mix) },
   faluGrassHeads: { value: pair([G.seedHead.height, G.flower.height]) },
+  // How far a tile moves its flowers, the tile's side, the one-triangle flower's width (that of the widest row of a
+  // near flower's head: halfway up the blade) and where a flower's head colour starts.
+  faluGrassFlower: { value: new THREE.Vector4(G.flower.nudge, GRASS_TILE, G.flower.headWidth * (1 - G.blade.taper / 2), G.flower.headFrom) },
+  faluGrassHeadWidth: { value: G.flower.headWidth },
   // The blades drawn however far off, less those still growing in: only they flower.
   faluGrassBloomCut: { value: G.lod.minKeep * 0.85 },
 };
