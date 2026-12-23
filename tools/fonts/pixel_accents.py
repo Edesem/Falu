@@ -7,7 +7,7 @@ list.
 
 It also joins "fi" into one glyph that reads as an A, so the basic Latin faces are saved again without ligatures.
 A font list cannot fix that (canvas text has no ligature switch), so pixelFonts.css declares these copies as
-Pixelify Sans itself, in place of the package's. Run from the repository root after `npm install` (needs `pip install fonttools`):
+Pixelify Sans itself, in place of the package's. Run from the repository root after `npm install` (needs `pip install fonttools brotli`):
 
     python3 tools/fonts/pixel_accents.py
 """
