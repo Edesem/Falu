@@ -1,3 +1,4 @@
+import { festivalOrHarvest } from '../sim/festival';
 import { activeFamilies, type GameState } from '../sim/state';
 
 export type SoundEvent =
@@ -29,7 +30,7 @@ export interface Snapshot {
   festival: 'none' | 'held' | 'cancelled';
   /** Which festival the result card is about: one held while the last card is unread waits its turn. */
   festivalId: string | undefined;
-  /** The festival held was the Christmas carolling, which has its own tune. */
+  /** The festival held is one that is heard as a carol (`sound` in the festival data). */
   carol: boolean;
   decisions: number;
   /** Which event card is open, if one is: a card that follows another is a new one. */
@@ -52,7 +53,7 @@ export function takeSnapshot(state: GameState): Snapshot {
     market: state.market?.open === true,
     festival: result ? (result.held ? 'held' : 'cancelled') : 'none',
     festivalId: result?.id,
-    carol: result?.held === true && result.id === 'carolling',
+    carol: result?.held === true && festivalOrHarvest(result.id).sound === 'carol',
     decisions: state.decisions.length,
     event: card && `${card.id}:${card.day}:${card.placeId ?? ''}`,
     renown: state.renown,
