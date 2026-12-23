@@ -74,6 +74,14 @@ describe('SavedMessage', () => {
     expect(message()).toBeNull();
   });
 
+  it('keeps its status region on the page, so screen readers hear the words arrive', () => {
+    const store = setup();
+    const region = screen.getByRole('status');
+    expect(region.textContent).toBe('');
+    newDay(store);
+    expect(region.textContent).toBe('Game saved');
+  });
+
   it('does not claim a save that failed', () => {
     const store = setup(broken);
     newDay(store);

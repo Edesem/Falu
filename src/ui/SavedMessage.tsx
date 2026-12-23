@@ -19,10 +19,6 @@ export function SavedMessage() {
     return () => clearTimeout(timer);
   }, [shown]);
 
-  if (!shown) return null;
-  return (
-    <div className="saved-message" role="status">
-      Game saved
-    </div>
-  );
+  // The region stays on the page: screen readers miss one that arrives together with its words.
+  return <div role="status">{shown > 0 && <span className="saved-message">Game saved</span>}</div>;
 }
