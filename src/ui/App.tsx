@@ -4,6 +4,7 @@ import { GameStore } from '../sim/store';
 import { VillageView } from '../view/VillageView';
 import { AudioProvider, useGameSounds } from './audio';
 import { saveWhenPageHides, startAutosave } from './autosave';
+import { SavedMessage } from './SavedMessage';
 import { useClickSounds } from './clickSounds';
 import { DayBanner } from './DayBanner';
 import { Decisions } from './Decisions';
@@ -84,6 +85,7 @@ function Game({ onNewGame }: { onNewGame: () => void }) {
             </div>
             <Notice />
             <DayBanner />
+            <SavedMessage />
             <UnlockCelebration />
             <TierUp />
             <Dock />

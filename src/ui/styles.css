@@ -420,6 +420,12 @@ nav.menu-buttons button { font-size: 24px; padding: 12px 16px; }
   opacity: 0; animation: day-banner-fade ease-in-out both;
 }
 @keyframes day-banner-fade { 0% { opacity: 0; } 20% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; } }
+/* "Game saved": a small note under the toast's place, never in the way of clicks. */
+.saved-message {
+  position: absolute; left: 50%; top: 60px; transform: translateX(-50%); z-index: 2; pointer-events: none; white-space: nowrap;
+  padding: 3px 10px; border-radius: 6px; background: var(--paper); color: var(--ink); font-size: 13px;
+}
+.app .saved-message { border-radius: 0; font-size: 16px; box-shadow: var(--frame); }
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, -6px); } }
 
 .menu { margin-left: auto; position: relative; }
