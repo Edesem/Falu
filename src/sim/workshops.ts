@@ -11,8 +11,7 @@ import balance from './balance.json';
 import { storageCap } from './building';
 import { BUILDING_SPECS, type BuildingKind } from './map';
 import { calendarOf } from './calendar';
-import { fonoCanHeat } from './winter';
-import { canWork, JOB_SPECS, workerOutputMultiplier } from './jobs';
+import { canWork, fonoWarmToday, JOB_SPECS, workerOutputMultiplier } from './jobs';
 import { recordBatch } from './fame';
 import type { GameState, Resource, WorkJob } from './state';
 
@@ -94,15 +93,16 @@ export function outputsOf(state: GameState, recipe: Recipe): Record<string, numb
 /**
  * Plays out the day's workshops against `avail` (stocks including the day's other work; changed in place, so a
  * later workshop takes what an earlier one made). Workshops run in the order of `balance.workshops`.
+ * `fonoWarm` is the day's answer from `fonoWarmToday`, passed once the day's wood is already in the stores.
  */
-export function planWorkshops(state: GameState, avail: Record<string, number>): WorkshopDay {
+export function planWorkshops(state: GameState, avail: Record<string, number>, fonoWarm?: boolean): WorkshopDay {
   const { season } = calendarOf(state.day);
   const cap = storageCap(state);
   const out: WorkshopDay = { used: {}, made: {}, status: {} };
   for (const [job, recipe] of Object.entries(recipes())) {
     const workers = state.villagers.filter((v) => v.job === job && canWork(v));
     // Wool is spun at the fonó's fire: in winter only while it can be kept warm.
-    const cold = job === 'woolSpinner' && season === 'winter' && workers.length > 0 && !fonoCanHeat(state);
+    const cold = job === 'woolSpinner' && season === 'winter' && workers.length > 0 && !(fonoWarm ?? fonoWarmToday(state));
     const perDay = cold ? 0 : (JOB_SPECS[job as WorkJob]?.perDay[season] ?? 0);
     const wanted = workers.reduce((sum, v) => sum + perDay * workerOutputMultiplier(state, v), 0);
     let batches = wanted;
@@ -155,8 +155,8 @@ export function workshopStatus(state: GameState, job: string): WorkshopStatus {
 }
 
 /** Runs the day's workshops, taking inputs from the stores and putting outputs into them. */
-export function runWorkshops(state: GameState): void {
-  const { used, made, status } = planWorkshops(state, workshopStocks(state));
+export function runWorkshops(state: GameState, fonoWarm?: boolean): void {
+  const { used, made, status } = planWorkshops(state, workshopStocks(state), fonoWarm);
   for (const [id, n] of Object.entries(used)) addStock(state, id, -n);
   for (const [id, n] of Object.entries(made)) addStock(state, id, n);
   // Fame: a workshop that worked today made its product (so it is not forgotten); a full batch, with nothing short, earns a point.

@@ -69,11 +69,19 @@ export function workerOutputMultiplier(state: GameState, v: Villager): number {
   return m;
 }
 
-/** The spinners who have a place at the spinning house: the most productive working-age ones, as many as it has places. */
-export function placedSpinners(state: GameState): Set<Villager> {
-  const spinners = state.villagers.filter((v) => v.job === 'spinner' && canWork(v));
+/**
+ * Whether the fonó can be kept warm for today's work, the wood the day brings in counted: the one answer the
+ * spinners and the wool spinners both go by.
+ */
+export function fonoWarmToday(state: GameState): boolean {
+  return fonoCanHeat(state, dailyProduction(state).wood ?? 0);
+}
+
+/** The spinners (or wool spinners) who have a place at the spinning house: the most productive working-age ones, as many as it has places. */
+export function placedSpinners(state: GameState, job: 'spinner' | 'woolSpinner' = 'spinner'): Set<Villager> {
+  const spinners = state.villagers.filter((v) => v.job === job && canWork(v));
   spinners.sort((a, b) => workerOutputMultiplier(state, b) - workerOutputMultiplier(state, a) || a.id - b.id);
-  return new Set(spinners.slice(0, jobCapacity(state, 'spinner')));
+  return new Set(spinners.slice(0, jobCapacity(state, job)));
 }
 
 /** The log line for a hut job whose last node in reach has just been used up. */
@@ -184,14 +192,15 @@ export function dailyGrain(state: GameState): number {
 }
 
 /** Practice: skill grows each day a villager works. */
-export function gainSkill(state: GameState): void {
+export function gainSkill(state: GameState, fonoWarm?: boolean): void {
   const perDay = W.skillPerSeason / balance.daysPerSeason;
-  // In winter a spinner only practises while the fonó can be heated; in other seasons a place is enough.
+  // Spinners and wool spinners practise only with a place at the fonó, and in winter only while it can be heated.
   const winter = calendarOf(state.day).season === 'winter';
-  const placed = !winter || fonoCanHeat(state) ? placedSpinners(state) : new Set<Villager>();
+  const heated = !winter || (fonoWarm ?? fonoWarmToday(state));
+  const placed = heated ? new Set([...placedSpinners(state), ...placedSpinners(state, 'woolSpinner')]) : new Set<Villager>();
   for (const v of state.villagers) {
     if (!isWorking(v) || !canWork(v)) continue;
-    if (v.job === 'spinner' && !placed.has(v)) continue;
+    if ((v.job === 'spinner' || v.job === 'woolSpinner') && !placed.has(v)) continue;
     let gain = perDay;
     if (isInFamilyTrade(state, v)) gain *= W.familyTradeLearning;
     const elderBeside = state.villagers.some((o) => o !== v && o.job === v.job && ageGroupOf(o) === 'elder');
