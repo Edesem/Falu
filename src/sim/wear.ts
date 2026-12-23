@@ -1,7 +1,7 @@
 import balance from './balance.json';
 import { WORK_DAY } from './orders';
-import { goesOut, villagerPosition } from './positions';
-import type { GameState } from './state';
+import { goesOut, villagerPosition, walkingBackUntil } from './positions';
+import type { GameState, Villager } from './state';
 import { strolls } from './stroll';
 import { round, wearGrid, wearShade, wearStep } from './wearStep';
 
@@ -44,20 +44,32 @@ export function wearAt(state: Pick<GameState, 'map' | 'wear'>, x: number, y: num
 export function wearWalkedDay(state: GameState, from = 0, to = 1): boolean {
   let shown = false;
   if (to <= from) return false;
-  for (const v of state.villagers) {
-    // A stroll leaves no tracks: it is mostly on the paths already, and its many turns would not sample evenly. An evening out does.
-    if (strolls(v) && !goesOut(state, v)) continue;
-    const start = v.task?.type === 'gather' || strolls(v) ? Math.max(from, WORK_DAY.leaveWork) : from;
-    if (to <= start) continue;
+  const follow = (v: Villager, start: number, end: number) => {
+    if (end <= start) return;
     let prev = villagerPosition(state, v, start, true);
-    const n = Math.max(1, Math.ceil((to - start) * W.samplesPerDay));
+    const n = Math.max(1, Math.ceil((end - start) * W.samplesPerDay));
     // The farthest anyone can walk between two samples, with some room; more than that is a switch of place.
-    const reach = (((to - start) / n) * WALK_UNITS_PER_DAY) * 1.5;
+    const reach = (((end - start) / n) * WALK_UNITS_PER_DAY) * 1.5;
     for (let i = 1; i <= n; i++) {
-      const p = villagerPosition(state, v, start + ((to - start) * i) / n, true);
+      const p = villagerPosition(state, v, start + ((end - start) * i) / n, true);
       if (wearStep(state, prev, p, reach)) shown = true;
       prev = p;
     }
+  };
+  for (const v of state.villagers) {
+    if (!strolls(v)) {
+      follow(v, v.task?.type === 'gather' ? Math.max(from, WORK_DAY.leaveWork) : from, to);
+      continue;
+    }
+    // A stroll leaves no tracks: it is mostly on the paths already, and its many turns would not sample evenly. The way
+    // back from where an order left them does, and so does an evening out.
+    const back = walkingBackUntil(state, v);
+    let walked = from;
+    if (back !== undefined) {
+      walked = Math.min(to, back);
+      follow(v, v.lead!.day === state.day ? Math.max(from, v.lead!.at) : from, walked);
+    }
+    if (goesOut(state, v)) follow(v, Math.max(walked, from, WORK_DAY.leaveWork), to);
   }
   return shown;
 }

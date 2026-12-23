@@ -13,8 +13,8 @@ import { builderSite } from './houseUpgrades';
 import { pavingSpot } from './roadwork';
 import { inSolid, WORKED_INSIDE } from './solid';
 import { travelAlong, travelLength } from './roads';
-import { strollPosition, strolls } from './stroll';
-import type { GameState, Villager } from './state';
+import { firstWalkEnd, strollPosition, strolls } from './stroll';
+import type { GameState, Lead, Villager } from './state';
 
 const O = balance.orders;
 
@@ -319,6 +319,29 @@ export function wakeInCamps(s: GameState): void {
   s.campsOn = undefined;
 }
 
+/** The fraction of today at which a walk home from an earlier day's `lead` gets in (negative when it is long over). */
+function arrivalToday(s: GameState, lead: Lead, home: Spot): number {
+  return lead.at + walkLength(s, [lead.x, lead.y], home) / walkUnitsPerDay(s, lead.day) - (s.day - lead.day);
+}
+
+/**
+ * The fraction of today until which a stroller is still on the way back from where an order or a finished build left them
+ * (`lead`), or undefined when they are not. That walk wears the ground and opens the fog; the strolling after it does not.
+ * One that is still under way when the working day ends runs on into the evening, to the end of the day.
+ */
+export function walkingBackUntil(s: GameState, v: Villager): number | undefined {
+  const lead = v.lead;
+  if (!lead || !strolls(v)) return undefined;
+  if (lead.day < s.day) {
+    const arrives = arrivalToday(s, lead, staysPut(s, v) ? [v.stay!.x, v.stay!.y] : yardOf(s, v));
+    return arrives > 0 ? Math.min(1, arrives) : undefined;
+  }
+  if (lead.at >= LEAVE_WORK) return 1;
+  villagerPosition(s, v, lead.at, true); // lays the walk out
+  const end = firstWalkEnd(s, v.id);
+  return end !== undefined && end < LEAVE_WORK ? end : 1;
+}
+
 /** Where a villager stands at a fraction (0..1) of the day: walk out, work, walk home (by way of the fonó on winter evenings) and sleep, or camp when home is too far. */
 export function villagerPosition(s: GameState, v: Villager, dayFraction: number, atYard = false): Point {
   const camp = dayFraction >= LEAVE_WORK ? campTonight(s, v) : undefined;
@@ -377,7 +400,7 @@ function routinePosition(s: GameState, v: Villager, dayFraction: number, house: 
     let setOut = v.lead?.day === s.day && v.lead.at < LEAVE_WORK ? v.lead : undefined;
     // Yesterday's walk home that runs on into this morning: the stroll begins when they get in.
     if (v.lead && v.lead.day < s.day) {
-      const arrives = v.lead.at + walkLength(s, [v.lead.x, v.lead.y], home) / walkUnitsPerDay(s, v.lead.day) - (s.day - v.lead.day);
+      const arrives = arrivalToday(s, v.lead, home);
       if (arrives > AT_WORK) setOut = { x: anchor[0], y: anchor[1], day: s.day, at: arrives };
     }
     // From a camp the day starts with the walk back, however long it is.

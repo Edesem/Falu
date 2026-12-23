@@ -290,6 +290,18 @@ export function strollPosition(s: GameState, v: Villager, anchor: Pt, dayFractio
 }
 
 /**
+ * When the first unbroken stretch of walking in a villager's plan ends: after an order, the way back from where it left them.
+ * `strollPosition` must have laid today's plan out; undefined when there is none or they never walk.
+ */
+export function firstWalkEnd(s: GameState, villagerId: number): number | undefined {
+  const legs = cache.get(s)?.get(villagerId)?.legs ?? [];
+  let i = legs.findIndex((l) => l.path.length > 1);
+  if (i < 0) return undefined;
+  while (i + 1 < legs.length && legs[i + 1].path.length > 1) i++;
+  return legs[i].to;
+}
+
+/**
  * Today's walks as they stand, for a save. A walk laid out again from scratch would not match one that was changed
  * part way through the day, so a loaded game is given the very same ones.
  */

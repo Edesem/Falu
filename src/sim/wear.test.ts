@@ -2,7 +2,9 @@ import balance from './balance.json';
 import { createFullVillage, createInitialState } from './state';
 import { advanceDay } from './tick';
 import { applyCommand } from './commands';
-import { stepWork, yardOf } from './orders';
+import { stepWork, tooFarForHome, walkable, yardOf } from './orders';
+import { isExplored } from './fog';
+import { revealWalkedDay } from './sight';
 import { villagerPosition } from './positions';
 import { deserialize, serialize } from './save';
 import { recoverWear, wearAt, wearCells, wearGrid, wearStep, wearWalkedDay } from './wear';
@@ -90,6 +92,53 @@ describe('foot-path wear', () => {
     expect(wearAt(s, to[0], to[1]) + wearAt(s, from[0], from[1])).toBeGreaterThan(0);
     // A tile's worth of walking leaves a tile's worth of wear, no more.
     expect(total(s)).toBeLessThan(30 * balance.wear.gainPerUnit / balance.wear.cell);
+  });
+
+  describe('an idle villager on the way back from where an order left them', () => {
+    const { leaveWork } = balance.orders.workDay;
+    /** Zsófia, nine and with no job, left out on open ground some way from home. */
+    const leftOut = (day: number, at: number) => {
+      const s = createFullVillage(1);
+      const v = s.villagers.find((x) => x.name === 'Zsófia')!;
+      s.villagers = [v];
+      s.day = 1;
+      const home = yardOf(s, v);
+      const spot = [0, 1, 2, 3, 4, 5, 6, 7]
+        .map((k): [number, number] => [home[0] + Math.cos((k * Math.PI) / 4) * 15, home[1] + Math.sin((k * Math.PI) / 4) * 15])
+        .find((p) => walkable(s, p[0], p[1]) && !tooFarForHome(s, home, p))!;
+      v.lead = { x: spot[0], y: spot[1], day, at };
+      return { s, v, spot, home };
+    };
+    const near = (s: ReturnType<typeof createFullVillage>, p: [number, number]) => wearCells(s).filter((c) => Math.hypot(c.x - p[0], c.y - p[1]) < 3).length;
+
+    it('wears the ground on a walk that starts at midday', () => {
+      const { s, spot } = leftOut(1, 0.3);
+      wearWalkedDay(s, 0.3, 1);
+      expect(near(s, spot)).toBeGreaterThan(0);
+    });
+
+    it('wears nothing before the order was dropped, or once they are back and strolling', () => {
+      const { s } = leftOut(1, 0.3);
+      wearWalkedDay(s, 0, 0.3);
+      expect(wearCells(s)).toHaveLength(0);
+      wearWalkedDay(s, 0.6, leaveWork);
+      expect(wearCells(s)).toHaveLength(0);
+    });
+
+    it('wears the ground and lifts the fog when the walk runs on into the evening', () => {
+      const { s, spot, home } = leftOut(1, leaveWork - 0.001);
+      s.explored.fill(0);
+      revealWalkedDay(s, leaveWork, 1);
+      expect(isExplored(s, (spot[0] + home[0]) / 2, (spot[1] + home[1]) / 2)).toBe(true);
+      wearWalkedDay(s, leaveWork, 1);
+      expect(near(s, spot)).toBeGreaterThan(0);
+    });
+
+    it('wears the ground on yesterday\u2019s walk that runs into this morning', () => {
+      const { s, spot } = leftOut(0, 0.999);
+      wearWalkedDay(s, 0, 0.3);
+      expect(near(s, spot)).toBeGreaterThan(0);
+    });
   });
 
   it('a jump between two samples is not a walk and wears nothing', () => {
