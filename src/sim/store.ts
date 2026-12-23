@@ -279,7 +279,8 @@ export class GameStore {
     this.nightStart = nightStartFor(this.state);
     this.bedtime = undefined;
     this.carryMs = 0;
-    if (this.speed !== 'paused' && (this.state.market?.day === this.state.day || this.festivalToday())) {
+    // A result card may be from any day of the batch, not only the last.
+    if (this.speed !== 'paused' && (this.state.market?.day === this.state.day || this.festivalToday() || this.state.festival.result)) {
       this.speed = 'paused';
     }
     this.changed();

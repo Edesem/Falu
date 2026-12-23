@@ -19,7 +19,7 @@ import { buildPlannedPaths } from './plannedPaths';
 import { useGame } from '../ui/useGame';
 import { activeFamilies, type GameState } from '../sim/state';
 import { fonoGlow } from './fonoLight';
-import { festivalHeldToday, festivalIdToday } from '../sim/festival';
+import { festivalHeldToday, festivalIdToday, unreadFestivalHeld } from '../sim/festival';
 import { WORK_DAY } from '../sim/orders';
 import { routeBetween } from '../sim/pathfinding';
 import { carolling, festivalDancing, festivalEvening, villagerPosition } from '../sim/positions';
@@ -658,7 +658,7 @@ export function VillageView() {
       }
       if (landChanged || grassFor.state !== s || grassFor.season !== now) refreshGrass(s, now);
 
-      const festive = !!s.festival.result?.held;
+      const festive = unreadFestivalHeld(s);
       badges = badges.filter((b) => b.parent?.parent && dynamic.children.includes(b.parent.parent));
       const present = new Set<number>();
       const chimneys: THREE.Vector3[] = [];
