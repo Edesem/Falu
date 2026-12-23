@@ -9,7 +9,7 @@ import { oldLogKind } from './oldNews';
 import { homeDoor } from './orders';
 import { dropUnknown as dropUnknownGoals, fillGoals, newAmbitions, newGoals } from './goals';
 import { newEvents } from './events';
-import { newProgression, takePresent } from './progression';
+import { newProgression, takePresent, TIERS } from './progression';
 import { placeDef, placeHiddenPlaces } from './places';
 import { placeEntranceSign } from './sign';
 import { exportStrolls, importStrolls } from './stroll';
@@ -154,9 +154,12 @@ export function deserialize(json: string): GameState {
   const hadTree = !!state.progression;
   state.progression ??= newProgression();
   // A save from before the tier-up moment: tiers still waiting for their card are also still untold in the summary.
-  state.progression.toldTier ??= state.progression.tier - (Array.isArray(state.progression.promoted) ? state.progression.promoted.length : state.progression.promoted !== undefined ? 1 : 0);
   // One tier waiting for its celebration used to be a single number; now a queue.
   if (typeof state.progression.promoted === 'number') state.progression.promoted = [state.progression.promoted];
+  // A damaged save may queue tiers that do not exist: the card cannot be drawn for them.
+  const promoted = Array.isArray(state.progression.promoted) ? state.progression.promoted.filter((t) => Number.isInteger(t) && t > 0 && t < TIERS.length) : [];
+  state.progression.promoted = promoted.length ? promoted : undefined;
+  state.progression.toldTier ??= state.progression.tier - promoted.length;
   if (legacy.unlocked || !hadTree) {
     migrateUnlocksToNodes(state, legacy.unlocked ?? (data.version < 5 ? V4_UNLOCKED : []));
     delete legacy.unlocked;

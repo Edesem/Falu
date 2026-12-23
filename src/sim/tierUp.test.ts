@@ -2,7 +2,7 @@ import { applyCommand } from './commands';
 import { advanceDay } from './tick';
 import { createInitialState, type GameState } from './state';
 import { serialize, deserialize } from './save';
-import { TIERS } from './progression';
+import { TIERS, tierSummary } from './progression';
 import { startSeason } from './seasons';
 import { GameStore } from './store';
 
@@ -74,6 +74,54 @@ describe('tier-up moment', () => {
     const s = grown(0);
     startSeason(s);
     expect(s.summary?.tier).toBeUndefined();
+  });
+
+  it('names every tier gained since the last summary, in order', () => {
+    const s = grown(3);
+    s.villageName = 'Újfalu';
+    s.progression.tier = 3;
+    startSeason(s);
+    expect(s.summary?.tier).toBe('Újfalu has grown into a village (falu), then a large village (nagyfalu), then a market town (mezőváros).');
+  });
+
+  it('building the summary line does not mark the tier as told', () => {
+    const s = grown(0);
+    s.progression.tier = 1;
+    tierSummary(s);
+    expect(tierSummary(s)).not.toBeNull();
+  });
+
+  it('the chronicle calls the village by its own name', () => {
+    const s = grown(1);
+    s.villageName = 'Újfalu';
+    advanceDay(s);
+    expect(s.log.some((l) => l.text.startsWith('Újfalu grew from Homestead'))).toBe(true);
+  });
+
+  it('drops promoted tiers that do not exist from a loaded save', () => {
+    const s = grown(1);
+    advanceDay(s);
+    s.progression.promoted = [9, 1, -1, 0, 1.5];
+    expect(deserialize(serialize(s)).progression.promoted).toEqual([1]);
+    s.progression.promoted = [9];
+    expect(deserialize(serialize(s)).progression.promoted).toBeUndefined();
+  });
+
+  it('a tier set by the dev menu is still told in the next summary', () => {
+    const store = new GameStore(grown(0));
+    store.setTier(2);
+    startSeason(store.state);
+    expect(store.state.summary?.tier).toMatch(/large village/);
+  });
+
+  it('a tier lowered by the dev menu is told again when the village regains it', () => {
+    const store = new GameStore(grown(0));
+    store.setTier(2);
+    startSeason(store.state);
+    store.setTier(0);
+    store.setTier(1);
+    startSeason(store.state);
+    expect(store.state.summary?.tier).toMatch(/village \(falu\)/);
   });
 
   it('every tier names the look of its village sign', () => {

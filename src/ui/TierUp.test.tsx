@@ -59,6 +59,46 @@ describe('TierUp card', () => {
     expect(store.state.progression.promoted).toBeUndefined();
   });
 
+  it('Escape dismisses the card, one tier at a time', () => {
+    const store = setup([1, 2]);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(store.state.progression.promoted).toEqual([2]);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByTestId('tier-up')).toBeNull();
+  });
+
+  it('keeps that Escape from the panels and menu behind it', () => {
+    setup([1]);
+    const behind = vi.fn();
+    window.addEventListener('keydown', behind);
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    window.removeEventListener('keydown', behind);
+    expect(behind).not.toHaveBeenCalled();
+  });
+
+  it('leaves Escape to an open dropdown that has the keys', () => {
+    const store = setup([1]);
+    const dropdown = document.body.appendChild(document.createElement('button'));
+    dropdown.setAttribute('aria-expanded', 'true');
+    fireEvent.keyDown(dropdown, { key: 'Escape' });
+    dropdown.remove();
+    expect(store.state.progression.promoted).toEqual([1]);
+  });
+
+  it('leaves Escape to a dialog that is up over it', () => {
+    const store = setup([1]);
+    const backdrop = document.body.appendChild(document.createElement('div'));
+    backdrop.className = 'modal-backdrop';
+    fireEvent.keyDown(window, { key: 'Escape' });
+    backdrop.remove();
+    expect(store.state.progression.promoted).toEqual([1]);
+  });
+
+  it('shows nothing, and does not crash, for a tier that does not exist', () => {
+    setup([9]);
+    expect(screen.queryByTestId('tier-up')).toBeNull();
+  });
+
   it('shows up when the day brings a tier', () => {
     const store = setup();
     act(() => { store.state.progression.promoted = [1]; store.dispatch({ type: 'dismissGoalNotices' }); });
