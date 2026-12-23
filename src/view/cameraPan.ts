@@ -112,6 +112,11 @@ export function ordersOnRelease(
   return button === 2 && !!down && !toolInHand && isClick(down, up);
 }
 
+/** Whether a key event puts the build tool away: an Esc press, except in photo mode, where Esc only closes the photo. */
+export function putsToolAway(e: { type: string; key: string }, photo: boolean): boolean {
+  return e.type === 'keydown' && e.key === 'Escape' && !photo;
+}
+
 /** Where the camera first looks: the family's house, wherever the village lies, or the middle of the map. */
 export function startTarget(s: Pick<GameState, 'buildings' | 'map'>): Ground {
   const home = s.buildings.find((b) => b.kind === 'house');

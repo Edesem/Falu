@@ -10,7 +10,7 @@ import { selectedVillagerIds, useUi } from '../ui/uiState';
 import { boxRect, idsInRect, selectionOf, startsBoxDrag } from './boxSelect';
 import { isLongPress, moveMarkerAt } from './moveMarker';
 import { CameraFollow } from './cameraFollow';
-import { HeldKeys, mouseButtonsFor, ordersOnRelease, panStep, selectsOnRelease, startTarget } from './cameraPan';
+import { HeldKeys, mouseButtonsFor, ordersOnRelease, panStep, putsToolAway, selectsOnRelease, startTarget } from './cameraPan';
 import balance from '../sim/balance.json';
 import { PathStroke } from './pathInput';
 import { committedPoints, previewStroke, strokeReleaseAction, type StrokePreview } from './pathPreview';
@@ -1243,9 +1243,9 @@ export function VillageView() {
     };
     const onKey = (e: KeyboardEvent) => {
       controls.mouseButtons.LEFT = mouseButtonsFor(e.altKey).LEFT as THREE.MOUSE;
-      if (e.key === 'Escape' && e.type === 'keydown') {
-        // Esc first drops a path being dragged; only then does it put the tool away.
-        if (stroke) return dropStroke();
+      // Esc first drops a path being dragged; only then does it put the tool away.
+      if (e.key === 'Escape' && e.type === 'keydown' && stroke) return dropStroke();
+      if (putsToolAway(e, !!uiRef.current.photo)) {
         uiRef.current.setTool(null);
         hover.visible = false;
         ghost.visible = false;
