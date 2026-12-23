@@ -9,6 +9,7 @@ import { unlockAll } from '../sim/unlocks';
 import { Inspector } from './Inspector';
 import { UiProvider, useUi } from './uiState';
 import { GameProvider } from './useGame';
+import { buildSpot } from '../sim/slots';
 
 afterEach(cleanup);
 
@@ -69,10 +70,22 @@ describe('the inspector on a construction site', () => {
   });
 
   it('says how many are on it once someone is', () => {
-    const { s, view } = setup();
-    s.villagers.find((v) => v.age >= 20)!.job = 'builder';
+    const { s, site, view } = setup();
+    const builder = s.villagers.find((v) => v.age >= 20)!;
+    builder.job = 'builder';
+    const [x, y] = buildSpot(s, site, 0); // camped beside it: no walk
+    builder.camp = { x, y };
     view();
     expect(screen.getByText(/1 builder is on it/)).toBeTruthy();
+  });
+
+  it('says they are on the way until they have walked there', () => {
+    const { s, site, view } = setup();
+    const builder = s.villagers.find((v) => v.age >= 20)!;
+    builder.job = 'builder';
+    builder.camp = { x: site.x + 60, y: site.y };
+    view();
+    expect(screen.getByText(/1 builder is on the way/)).toBeTruthy();
   });
 
   it('shows no progress bar for a finished building', () => {

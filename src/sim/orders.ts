@@ -851,10 +851,10 @@ export function builderSpot(s: GameState, site: Site, v: Villager): [number, num
 }
 
 /** Whether a villager with the builder's job has reached the site the builders work on: they set out from the door (or last night's camp). */
-function builderOnSite(s: GameState, v: Villager, site: Site): boolean {
+export function builderOnSite(s: GameState, v: Villager, site: Site, at = s.dayClock): boolean {
   // A new game finds whoever has no house out in the open, not in the barn.
   const from = (v.camp || s.day > 0 || familyHouse(s, v) ? wakesAt(s, v) : undefined) ?? yardOf(s, v);
-  return hasArrived(s, from, v.lead, builderSpot(s, site, v), s.dayClock);
+  return hasArrived(s, from, v.lead, builderSpot(s, site, v), at);
 }
 
 /** `dt` seconds of building work on the site this villager was sent to: `buildPointsPerSecond` at ordinary skill. Nothing is built while they are still walking there. */
