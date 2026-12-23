@@ -6,7 +6,7 @@ import { attendsFono, fonoOpen, isYoung } from './fonoAttendance';
 import { carolSingers, festivalById, festivalIdToday } from './festival';
 import { JOB_SPECS } from './jobs';
 import { bankPoint, distanceToWater, riverBankPoint } from './world';
-import { doorPoint, gatherSpot, homePoint, standingSpot, builderSpot, yardOf, yardPoint, villageCentre, familyHouse, tooFarForHome, wakesAt, walkerSpot, walkUnitsPerDay, roundSpot, setOutToday, WORK_DAY, bedOf, wayTo } from './orders';
+import { doorPoint, gatherSpot, homePoint, standingSpot, builderSpot, yardOf, yardPoint, villageCentre, familyHouse, tooFarForHome, wakesAt, walkerSpot, walkUnitsPerDay, roundSpot, setOutToday, WORK_DAY, bedOf, wayTo, staysPut } from './orders';
 import type { Spot } from './doors';
 import { buildSpot, edgeSpot, slotPoint } from './slots';
 import { builderSite } from './houseUpgrades';
@@ -103,7 +103,7 @@ function findPondEdge(s: GameState, pond: Region | undefined, here: [number, num
 
 export { slotPoint };
 
-export { yardPoint, yardOf };
+export { yardPoint, yardOf, staysPut };
 
 const workplaces = (s: GameState, job: Villager['job']) => {
   const kind = WORK_BUILDING[job];
@@ -114,11 +114,6 @@ const workplaces = (s: GameState, job: Villager['job']) => {
 export function workBuildingOf(s: GameState, v: Villager): Building | undefined {
   const places = workplaces(s, v.job);
   return places[s.villagers.filter((o) => o.job === v.job).indexOf(v) % places.length];
-}
-
-/** Whether this villager waits through the day where a building they finished went up, instead of going home: idle, or a builder with no site or upgrade open. */
-export function staysPut(s: GameState, v: Villager): boolean {
-  return !!v.stay && !v.task && (v.job === 'idle' || (v.job === 'builder' && !builderSite(s)));
 }
 
 export function workplaceOf(s: GameState, v: Villager): Point {

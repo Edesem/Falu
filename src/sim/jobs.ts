@@ -1,4 +1,5 @@
 import { purchaseBonus } from './purchases';
+import { staysPut } from './orders';
 import balance from './balance.json';
 import { jobCapacity, storageCap } from './building';
 import { NODE_JOBS, drawFromNodes, nodesInReach } from './nodeWork';
@@ -230,10 +231,19 @@ export function jobsOpenTo(state: GameState, v: Villager): Job[] {
   return JOBS.filter((job) => v.job === job || hasRoomFor(state, job));
 }
 
+/**
+ * Gives a villager a job (or none). A change of job forgets the spot by a finished building where they waited, unless they
+ * are waiting there now and the new job waits there too.
+ */
+export function giveJob(state: GameState, v: Villager, job: Job): void {
+  if (v.job !== job && !(staysPut(state, v) && (job === 'idle' || job === 'builder'))) v.stay = undefined;
+  v.job = job;
+}
+
 /** Puts a villager into their family trade (if there is room), inheriting the family know-how. */
 export function joinFamilyTrade(state: GameState, v: Villager): void {
   const f = familyOf(state, v);
   for (const t of f.trade) v.skills[t] = Math.max(v.skills[t] ?? 0, f.tradeSkill);
   const job = f.trade.find((t) => hasRoomFor(state, t));
-  v.job = job ?? 'idle';
+  giveJob(state, v, job ?? 'idle');
 }

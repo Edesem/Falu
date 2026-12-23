@@ -1,4 +1,7 @@
 import { findPath, pathLength, pointAlong } from './pathfinding';
+import { closestOnSegment, pointInObb } from './geom';
+import { planPlot } from './building';
+import { pathSamples } from './paths';
 import balance from './balance.json';
 import { applyCommand } from './commands';
 import { DAYLIGHT_SECONDS_PER_DAY, walkUnitsPerSecond, endOrdersInside, dailyGathering, homeDoor, dropOffPoint, homePoint, yardOf, yardPoint, idleVillagers, orderVillager, tripSeconds, villageCentre, walkable, walkPerDay, walkerSpot, currentSpot, stepWork, finishSite, onBuildSite, builderPosition, walkUnitsPerDay, WORK_DAY } from './orders';
@@ -8,7 +11,7 @@ import { bedOf } from './orders';
 import { attendsFono } from './fonoAttendance';
 import { deserialize, serialize } from './save';
 import { createFullVillage, type GameState, type Villager } from './state';
-import { gatherable, isStump, regrowthPerDay, type GameNode, type NodeKind } from './nodes';
+import { gatherable, isStump, plantProblem, regrowthPerDay, type GameNode, type NodeKind } from './nodes';
 import { advanceDay, dailyDelta } from './tick';
 import { dailyHeatingNeed } from './winter';
 import { villagerPosition } from './positions';
@@ -1126,5 +1129,99 @@ describe('saves from before gathering was played live', () => {
     const back = deserialize(serialize(s));
     expect(back.villagers.find((v) => v.id === who.id)!.carrying).toEqual({ resource: 'wood', amount: 6 });
     expect(back.villagers.find((v) => v.id === who.id)!.task).toMatchObject({ type: 'gather', nodeId: tree.id });
+  });
+});
+
+describe('a walk under way when something is put across it', () => {
+  type Go = Extract<NonNullable<Villager['task']>, { type: 'go' }>;
+  const line = (t: Go): [number, number][] => t.path ?? [[t.fromX, t.fromY], [t.x, t.y]];
+  const off = (line_: [number, number][], p: [number, number]) =>
+    Math.min(...line_.slice(1).map((b, i) => {
+      const on = closestOnSegment(p, line_[i], b);
+      return Math.hypot(on[0] - p[0], on[1] - p[1]);
+    }));
+
+  /** A plot that can be marked beside the first path, with a walk from one side of it to the other. */
+  function walkAcrossAPlot() {
+    const { s, who } = setup();
+    s.resources.wood = 100;
+    unlockAll(s);
+    const samples = pathSamples(s.map.paths[0]);
+    for (const [px, py] of samples) {
+      for (const dy of [-0.8, 0.8, -1.2, 1.2]) {
+        const plan = planPlot(s, px, py + dy);
+        if ('problem' in plan) continue;
+        const { box } = plan;
+        const [c, sn] = [Math.cos(box.rot), Math.sin(box.rot)];
+        const end = (k: number): [number, number] => [box.x + c * k * (box.w / 2 + 1.5), box.y + sn * k * (box.w / 2 + 1.5)];
+        const [from, to] = [end(-1), end(1)];
+        if (!walkable(s, ...from) || !walkable(s, ...to)) continue;
+        expect(orderVillager(s, who.id, { type: 'point', x: to[0], y: to[1] }, from)).toBeNull();
+        if (off(line(who.task as Go), [box.x, box.y]) > 0.3) continue;
+        return { s, who, click: [px, py + dy] as const, box };
+      }
+    }
+    throw new Error('no plot to walk across');
+  }
+
+  it('goes round a plot marked on the way', () => {
+    const { s, who, click, box } = walkAcrossAPlot();
+    expect(applyCommand(s, { type: 'markPlot', x: click[0], y: click[1] })).toBeNull();
+    const t = who.task as Go;
+    for (let f = 0; f <= 1; f += 0.02) expect(pointInObb(walkerSpot(s, { ...t, walked: f }, [t.x, t.y], 0), box)).toBe(false);
+  });
+
+  it('stops at a plot marked over the spot they were sent to', () => {
+    const { s, who, click, box } = walkAcrossAPlot();
+    expect(orderVillager(s, who.id, { type: 'point', x: box.x, y: box.y }, [(who.task as Go).fromX, (who.task as Go).fromY])).toBeNull();
+    expect(applyCommand(s, { type: 'markPlot', x: click[0], y: click[1] })).toBeNull();
+    expect(who.task).toBeUndefined();
+    expect(s.log.at(-1)!.text).toContain('made way for the new plot');
+  });
+
+  it('goes round a sapling planted on the way', () => {
+    const { s, who } = setup();
+    s.resources.wood = 100;
+    unlockAll(s);
+    // A spot where a sapling can go, with a straight walk over it from one side to the other.
+    let planted: [number, number] | undefined;
+    for (let y = 4; y < s.map.height - 4 && !planted; y++)
+      for (let x = 4; x < s.map.width - 4 && !planted; x++)
+        if (!plantProblem(s, x, y) && !findPath(s, [x - 3, y], [x + 3, y])?.slice(2).length && walkable(s, x - 3, y) && walkable(s, x + 3, y)) planted = [x, y];
+    const [px, py] = planted!;
+    expect(orderVillager(s, who.id, { type: 'point', x: px + 3, y: py }, [px - 3, py])).toBeNull();
+    expect(off(line(who.task as Go), planted!)).toBeLessThan(0.01);
+    expect(applyCommand(s, { type: 'plantTree', x: px, y: py })).toBeNull();
+    expect(off(line(who.task as Go), planted!)).toBeGreaterThan(balance.orders.collision.radius.tree);
+  });
+});
+
+describe('someone waiting by a finished building, asked where they are', () => {
+  const waiting = () => {
+    const { s, who } = setup();
+    const [hx, hy] = homePoint(s, who);
+    const [x, y] = openSpot(s, hx, hy, 8);
+    who.stay = { x, y };
+    s.dayClock = 0.5;
+    return { s, who, stay: [x, y] as [number, number] };
+  };
+
+  it('is where they wait', () => {
+    const { s, who, stay } = waiting();
+    expect(currentSpot(s, who, 0.5)).toEqual(stay);
+  });
+
+  it('is where an order with no starting point sets out from', () => {
+    const { s, who, stay } = waiting();
+    const tree = addNode(s, who, 'tree', 3, 30);
+    expect(orderVillager(s, who.id, { type: 'node', id: tree.id, dayFraction: 0.5 })).toBeNull();
+    const t = who.task as Extract<NonNullable<Villager['task']>, { type: 'gather' }>;
+    expect([t.from!.x, t.from!.y]).toEqual(stay);
+  });
+
+  it('is on the way back to the waiting spot after a cancelled order', () => {
+    const { s, who, stay } = waiting();
+    who.lead = { x: stay[0] + 2, y: stay[1], day: s.day, at: 0 };
+    expect(currentSpot(s, who, 0.6)).toEqual(stay);
   });
 });

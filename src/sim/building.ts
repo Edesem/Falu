@@ -29,7 +29,7 @@ import {
   type Plot,
 } from './map';
 import { isSapling, isStump, type GameNode } from './nodes';
-import { endOrdersInside, endTask, markBuilt, moveDoorsOut } from './orders';
+import { clearWalks, endOrdersInside, endTask, markBuilt, moveDoorsOut } from './orders';
 import { pathSamples } from './paths';
 import { placeDef } from './placeCards';
 import { streamBox } from './streams';
@@ -669,6 +669,7 @@ export function addPlot(state: GameState, box: Obb, pathId: number): string | nu
   if (problem) return problem;
   state.plots.push({ id: state.nextId++, ...box, pathId });
   clearStumps(state, box);
+  clearWalks(state, box, 'the new plot');
   return null;
 }
 
