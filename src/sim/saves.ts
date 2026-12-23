@@ -97,15 +97,16 @@ function inspect(id: string, json: string): { info: SaveInfo; village: string | 
 export function adoptOldSaves(from: SaveStorage, to: SaveStorage = from): void {
   const auto = from.getItem(OLD_KEYS.auto), manual = from.getItem(OLD_KEYS.manual);
   if (auto === null && manual === null) return;
+  const world = newWorldId();
   if (manual !== null) {
-    const own = inspect('first', manual);
-    const shared = auto !== null && own.village !== null && inspect('first', auto).village === own.village;
-    const id = auto === null || shared ? 'first' : 'first-saved';
+    const own = inspect(world, manual);
+    const shared = auto !== null && own.village !== null && inspect(world, auto).village === own.village;
+    const id = auto === null || shared ? world : newWorldId();
     // Written before the autosave, so that the autosave counts as the later of the two.
     if (!shared) writeSave(to, { ...own.info, id }, 'auto', manual);
     writeSave(to, { ...own.info, id }, 'manual', manual);
   }
-  if (auto !== null) writeSave(to, inspect('first', auto).info, 'auto', auto);
+  if (auto !== null) writeSave(to, inspect(world, auto).info, 'auto', auto);
   for (const key of Object.values(OLD_KEYS)) from.removeItem(key);
 }
 
