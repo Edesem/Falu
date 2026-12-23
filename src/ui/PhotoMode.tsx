@@ -1,6 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import { SEASONS, calendarOf, capitalise } from '../sim/calendar';
 import { timeOfDay } from '../view/daylight';
+import { graphics } from '../view/graphics';
 import { takePhoto } from './photoCapture';
 import { photoFileName } from './photoSettings';
 import { useUi } from './uiState';
@@ -16,6 +17,8 @@ function formatHour(h: number): string {
 export function PhotoMode() {
   const game = useGame();
   const { photo, setPhoto } = useUi();
+  // Depth of field is a post-processing pass, which the view only runs with lighting effects on.
+  const { effects } = useSyncExternalStore(graphics.subscribe, () => graphics.settings);
   // A season summary, festival, market or event card pauses the game; leave so the card shows instead of an unexplained pause.
   useEffect(() => {
     if (photo && document.querySelector('.modal-backdrop')) setPhoto(null);
@@ -39,9 +42,10 @@ export function PhotoMode() {
         <span>{formatHour(photo.hour ?? liveHour)}</span>
       </label>
       <label className="photo-row">
-        <input type="checkbox" checked={photo.dof} aria-label="Depth of field" onChange={(e) => setPhoto({ ...photo, dof: e.target.checked })} />
+        <input type="checkbox" checked={effects && photo.dof} disabled={!effects} aria-label="Depth of field" onChange={(e) => setPhoto({ ...photo, dof: e.target.checked })} />
         Depth of field
       </label>
+      {!effects && <p className="hint">Depth of field needs Lighting effects, which are off in Settings.</p>}
       <div className="photo-row">
         <button onClick={() => takePhoto(photoFileName(game.state.villageName, game.state.day))}>Save PNG</button>
         <button onClick={() => setPhoto(null)}>Exit (Esc)</button>

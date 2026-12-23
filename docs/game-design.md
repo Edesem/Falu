@@ -698,7 +698,7 @@ Small, gentle events give each season a surprise and a choice. They are data (`s
 
 ### Photo mode (Fun 7, #464)
 
-Press **P** to hide the whole UI and free the camera (closer in, lower to the ground); **Esc** or **P** leaves. A small panel offers a season preview, a time-of-day slider, optional depth of field and **Save PNG**, which draws one frame at 2x the view's size. The previews are view-only: they change how the village is drawn, never the simulation, and are forgotten on leaving. The game keeps running behind the camera.
+Press **P** to hide the whole UI and free the camera (closer in, lower to the ground); **Esc** or **P** leaves. A small panel offers a season preview, a time-of-day slider, optional depth of field (greyed out with a note while the Lighting effects graphics setting is off, since it is a post-processing pass) and **Save PNG**, which draws one frame at 2x the view's size. The previews are view-only: they change how the village is drawn, never the simulation, and are forgotten on leaving. The game keeps running behind the camera.
 
 ## Art direction
 
