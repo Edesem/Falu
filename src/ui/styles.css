@@ -201,7 +201,7 @@ button.small { font-size: 11px; padding: 0 5px; }
 /* A cross-stitched band along the top of the panel: Transylvanian needlework is pixel art already. */
 .stitch {
   height: 21px; margin: 0 -22px 20px; border-bottom: var(--px) solid var(--ink); image-rendering: pixelated;
-  background: var(--parch) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 7' shape-rendering='crispEdges'%3E%3Cpath fill='%23d62a1e' d='M2 1h1v1H2zM1 2h3v1H1zM0 3h2v1H0zM3 3h2v1H3zM1 4h3v1H1zM2 5h1v1H2z'/%3E%3Cpath fill='%234a1210' d='M2 3h1v1H2z'/%3E%3Cpath fill='%233f7d44' d='M8 2h1v1H8zM7 3h3v1H7zM8 4h1v1H8z'/%3E%3C/svg%3E") 0 0 / 36px 21px;
+  background: var(--parch) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 7' shape-rendering='crispEdges'%3E%3Cpath fill='%23d62a1e' d='M3 1h1v1H3zM2 2h3v1H2zM1 3h2v1H1zM4 3h2v1H4zM2 4h3v1H2zM3 5h1v1H3z'/%3E%3Cpath fill='%234a1210' d='M3 3h1v1H3z'/%3E%3Cpath fill='%233f7d44' d='M9 2h1v1H9zM8 3h3v1H8zM9 4h1v1H9z'/%3E%3C/svg%3E") 0 0 / 36px 21px;
   background-repeat: space no-repeat;
 }
 
@@ -643,7 +643,7 @@ body { font: 400 16px/1.35 var(--pixel); color: var(--ink); background: var(--li
 .app .modal { padding-top: 34px; }
 .app .modal::before, .app .topbar::after, .app .dock::after {
   height: 21px; opacity: 1; border-radius: 0; image-rendering: pixelated;
-  background: var(--parch) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 7' shape-rendering='crispEdges'%3E%3Cpath fill='%23d62a1e' d='M2 1h1v1H2zM1 2h3v1H1zM0 3h2v1H0zM3 3h2v1H3zM1 4h3v1H1zM2 5h1v1H2z'/%3E%3Cpath fill='%234a1210' d='M2 3h1v1H2z'/%3E%3Cpath fill='%233f7d44' d='M8 2h1v1H8zM7 3h3v1H7zM8 4h1v1H8z'/%3E%3C/svg%3E") 0 0 / 36px 21px;
+  background: var(--parch) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 7' shape-rendering='crispEdges'%3E%3Cpath fill='%23d62a1e' d='M3 1h1v1H3zM2 2h3v1H2zM1 3h2v1H1zM4 3h2v1H4zM2 4h3v1H2zM3 5h1v1H3z'/%3E%3Cpath fill='%234a1210' d='M3 3h1v1H3z'/%3E%3Cpath fill='%233f7d44' d='M9 2h1v1H9zM8 3h3v1H8zM9 4h1v1H9z'/%3E%3C/svg%3E") 0 0 / 36px 21px;
   background-repeat: space no-repeat;
 }
 .app .modal::before { border-bottom: var(--px) solid var(--ink); }

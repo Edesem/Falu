@@ -50,3 +50,17 @@ describe('dev menu', () => {
     expect(declarationsFor('.dev-menu')).toMatch(/width:\s*min\(\d+px, calc\(100% - 24px\)\)/);
   });
 });
+
+describe('cross-stitch band', () => {
+  const tiles = [...css.matchAll(/url\("data:image\/svg\+xml,([^"]*viewBox='0 0 12 7'[^"]*)"\)/g)].map((m) => decodeURIComponent(m[1]));
+
+  it('leaves the same gap at both ends, so neither flower touches a border', () => {
+    expect(tiles).toHaveLength(2); // the menu band, and the in-game modal, top bar and dock band
+    for (const svg of tiles) {
+      // Every stitch run is "M<x> <y>h<width>v<height>H<x>z".
+      const runs = [...svg.matchAll(/M(\d+) \d+h(\d+)/g)].map((m) => [Number(m[1]), Number(m[1]) + Number(m[2])]);
+      expect(Math.min(...runs.map((r) => r[0]))).toBe(1);
+      expect(12 - Math.max(...runs.map((r) => r[1]))).toBe(1);
+    }
+  });
+});
