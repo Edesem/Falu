@@ -2,11 +2,11 @@ import families from './families.json';
 import balance from './balance.json';
 import { addBuilding } from './building';
 import { applyCommand } from './commands';
-import { festivalChoices } from './festival';
+import { festivalChoices, generateCandidate } from './festival';
 import { eligibleTemplates, goalProgress, startGoal } from './goals';
 import { workerOutputMultiplier } from './jobs';
 import { NEIGHBOUR_VILLAGES, marketPrice, neighbourToday, openMarket } from './market';
-import { createFullVillage, type GameState } from './state';
+import { createFullVillage, type FamilyCandidate, type GameState } from './state';
 import { fameProducts } from './fame';
 import { productDefs, addStock } from './workshops';
 
@@ -126,6 +126,64 @@ describe('coins buy things', () => {
   it('will not hire a trade whose product the village has not learned', () => {
     const s = marketDay();
     expect(applyCommand(s, { type: 'hireCraftsperson', trade: 'embroiderer' })).toMatch(/learn|know/i);
+  });
+});
+
+describe('surnames of families waiting for an answer', () => {
+  const embroiderers = Object.values(families.surnames)
+    .flat()
+    .filter((x) => x.trade.includes('embroiderer'))
+    .map((x) => x.surname);
+  const waiting = (surname: string): FamilyCandidate => ({ surname, culture: 'hungarian', trade: ['embroiderer'], tradeSkill: 1, color: '#fff', members: [] });
+  function ready(): GameState {
+    const s = marketDay();
+    s.progression.taken.push('embroidery');
+    addBuilding(s, 'house', { x: 20, y: 20, rot: 0 }, { done: true });
+    return s;
+  }
+  const places = {
+    'asking to settle': (s: GameState, names: string[]) => void (s.settlers = waiting(names[0])),
+    'offered after a festival': (s: GameState, names: string[]) => void (s.festival.offer = { candidates: names.map(waiting), picks: 1 }),
+  };
+
+  it.each(Object.entries(places))('is not drawn for a hired family while one is %s', (_, hold) => {
+    const s = ready();
+    hold(s, [embroiderers[0]]);
+    for (let seed = 0; seed < 100; seed++) {
+      const c = structuredClone(s);
+      c.rngSeed = seed;
+      expect(applyCommand(c, { type: 'hireCraftsperson', trade: 'embroiderer' })).toBeNull();
+      expect(c.families.at(-1)!.surname).not.toBe(embroiderers[0]);
+    }
+  });
+
+  it('refuses the hire when the families waiting hold the last surnames of the trade', () => {
+    const s = ready();
+    s.festival.offer = { candidates: embroiderers.map(waiting), picks: 1 };
+    expect(applyCommand(s, { type: 'hireCraftsperson', trade: 'embroiderer' })).toMatch(/no .*left/i);
+  });
+
+  it('is drawn again rather than failing when waiting families hold the last names', () => {
+    const s = ready();
+    const common = Object.values(families.surnames)
+      .flat()
+      .filter((x) => !(x as { fame?: boolean }).fame);
+    for (const x of common.slice(1)) s.families.push({ ...s.families[0], id: 9000 + s.families.length, surname: x.surname });
+    s.families = s.families.filter((f) => f.surname !== common[0].surname);
+    s.settlers = waiting(common[0].surname);
+    expect(generateCandidate(s).surname).toBe(common[0].surname);
+  });
+
+  it('is not drawn again for another family that asks', () => {
+    const s = ready();
+    for (let seed = 0; seed < 100; seed++) {
+      s.rngSeed = seed;
+      const first = generateCandidate(s);
+      s.settlers = first;
+      s.rngSeed = seed;
+      expect(generateCandidate(s).surname).not.toBe(first.surname);
+      s.settlers = undefined;
+    }
   });
 });
 
