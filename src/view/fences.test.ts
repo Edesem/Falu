@@ -62,4 +62,12 @@ describe('plotFences', () => {
     s.plots = [plot(1, 10, 10), plot(2, 11.2, 10)];
     expect((plotFences(s).children[0] as THREE.InstancedMesh).count).toBe((2 * 7 - 3) * 3);
   });
+
+  it('leaves the plot of a bare house unfenced', () => {
+    const s = createFullVillage();
+    s.plots = [plot(1, 10, 10), plot(2, 20, 10)];
+    const house = s.buildings.find((b) => b.kind === 'house')!;
+    s.buildings = [{ ...house, x: 10, y: 10, house: { size: 'small', roof: 'thatch', porch: false, shutters: '#3b6ea5', bare: true } }];
+    expect((plotFences(s).children[0] as THREE.InstancedMesh).count).toBe(7 * 3);
+  });
 });

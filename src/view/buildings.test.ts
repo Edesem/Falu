@@ -170,3 +170,49 @@ describe('a large house site', () => {
     expect(back).toBeGreaterThan(1.8);
   });
 });
+
+describe('the bare starting house', () => {
+  const bareHouse = () => {
+    const s = createInitialState(1, 'x');
+    const b = addBuilding(s, 'house', { x: 30, y: 30, rot: 0 }, { done: true, house: { size: 'small', roof: 'thatch', porch: false, shutters: '#3b6ea5', bare: true } });
+    return { s, b };
+  };
+
+  it('has no gate, fence, bench, well or woodpile, only the house itself', () => {
+    const { s, b } = bareHouse();
+    // The well and woodpile are drawn by chance per house, so try several ids.
+    for (let id = 1; id <= 20; id++) {
+      const g = buildingModelUnmerged(s, { ...b, id }, look);
+      expect(g.getObjectByName('gateBeam')).toBeUndefined();
+      expect(g.children.map((c) => c.name)).toEqual(['body']);
+    }
+  });
+
+  it('has fewer parts than a plain house', () => {
+    const { s, b } = bareHouse();
+    const plain = { ...b, house: { ...b.house!, bare: undefined } };
+    expect(meshCount(buildingModelUnmerged(s, b, look))).toBeLessThan(meshCount(buildingModelUnmerged(s, plain, look)));
+  });
+
+  it('gets boarded gables again with a shingle roof', () => {
+    const { s, b } = bareHouse();
+    b.house = { ...b.house!, roof: 'shingle' };
+    const plain = { ...b, house: { ...b.house, bare: false } };
+    // The gable ends are the house's only flat triangles.
+    const gableMap = (of: typeof b) => {
+      let map: THREE.Texture | null = null;
+      buildingModelUnmerged(s, of, look).traverse((c) => {
+        const m = c as THREE.Mesh;
+        if (m.isMesh && m.geometry.type === 'ShapeGeometry') map = (m.material as THREE.MeshStandardMaterial).map;
+      });
+      return map;
+    };
+    expect(gableMap(b)).toBe(gableMap(plain));
+  });
+
+  it('still gets a gate once the family has one carved', () => {
+    const { s, b } = bareHouse();
+    b.house = { ...b.house!, gate: true };
+    expect(buildingModelUnmerged(s, b, look).getObjectByName('gateBeam')).toBeDefined();
+  });
+});
