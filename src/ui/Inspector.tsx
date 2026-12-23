@@ -23,6 +23,8 @@ const PLURALS = { tree: 'trees', stone: 'stones', bush: 'berry bushes', outcrop:
 
 const jobOptions = (jobs: Job[]) => jobs.map((j) => ({ value: j, label: JOB_LABELS[j], icon: j }));
 
+const WASHES = Object.entries(WASH_COLOURS).map(([value, colour]) => ({ value, label: value[0].toUpperCase() + value.slice(1), colour }));
+
 function orderText(state: GameState, task: Task): string {
   if (task.type === 'go' && task.placeId !== undefined) return 'Off to see what is out there';
   if (task.type === 'go') return task.walked >= 1 ? 'Spending the day where you sent them' : 'Walking where you sent them';
@@ -56,7 +58,7 @@ export function Inspector() {
         <h2>{group.length} villagers</h2>
         <p className="order">Click a tree, stone, bush or building site to send them all there, or right-click the ground to walk them to a spot.</p>
         {grownUps.length > 0 && (
-          <div className="job-row">
+          <div className="select-row">
             <span aria-hidden="true">Job</span>
             <PixelSelect
               key={selection.ids.join()}
@@ -100,7 +102,7 @@ export function Inspector() {
           </p>
         )}
         {ageGroupOf(v) !== 'child' && (
-          <div className="job-row">
+          <div className="select-row">
             <span aria-hidden="true">Job</span>
             <PixelSelect
               key={v.id}
@@ -387,16 +389,10 @@ function HouseUpgrades({ state, buildingId }: { state: GameState; buildingId: nu
     <div className="house-upgrades">
       {carved && <p>Gate inscription: “{carved}”</p>}
       <h3>Upgrades</h3>
-      <label>
-        Whitewash{' '}
-        <select aria-label="Whitewash colour" value={wash} onChange={(e) => setWash(e.target.value)}>
-          {Object.keys(WASH_COLOURS).map((c) => (
-            <option key={c} value={c}>
-              {c}
-            </option>
-          ))}
-        </select>
-      </label>
+      <div className="select-row">
+        <span aria-hidden="true">Whitewash</span>
+        <PixelSelect label="Whitewash colour" value={wash} options={WASHES} onPick={setWash} />
+      </div>
       <label>
         Gate inscription{' '}
         <input aria-label="Gate inscription" maxLength={40} value={text} onChange={(e) => setText(e.target.value)} />

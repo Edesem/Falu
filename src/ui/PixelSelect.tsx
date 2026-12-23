@@ -6,6 +6,14 @@ export interface PixelOption<T extends string> {
   value: T;
   label: string;
   icon?: IconName;
+  /** A colour being offered, shown as a small square. */
+  colour?: string;
+}
+
+/** The picture beside an option's name, on the button and in the list alike. */
+function Picture({ of }: { of: PixelOption<string> }) {
+  if (of.icon) return <Icon name={of.icon} />;
+  return of.colour ? <span className="pixel-select-colour" style={{ background: of.colour }} /> : null;
 }
 
 /** The space between the button and its list: the button's 6px shadow and one art pixel for the list's frame. */
@@ -174,7 +182,7 @@ export function PixelSelect<T extends string>({ label, value, options, placehold
         onKeyUp={(e) => e.key === ' ' && e.preventDefault()} // Firefox clicks a button when Space is let go
         onBlur={shut}
       >
-        {chosen?.icon && <Icon name={chosen.icon} />}
+        {chosen && <Picture of={chosen} />}
         <span className="pixel-select-text">{chosen?.label ?? placeholder}</span>
         <Icon name={open ? 'up' : 'down'} />
       </button>
@@ -192,7 +200,7 @@ export function PixelSelect<T extends string>({ label, value, options, placehold
                 onPointerMove={() => setMarked(o.value)}
                 onClick={() => pick(o.value)}
               >
-                {o.icon && <Icon name={o.icon} />}
+                <Picture of={o} />
                 {o.label}
               </li>
             ))}
