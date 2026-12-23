@@ -84,11 +84,10 @@ import { hallKey, loadHall, startHall } from './hallModel';
 import { loadLongHouse, startLongHouse } from './longHouse';
 import { outcropKey, outcropModel, stoneKey, stoneModel } from './stones';
 import { turnSails } from './mill';
-import { heardFrom } from '../audio/hearing';
+import { heardFrom, type Heard } from '../audio/hearing';
 import { useAudio, type GameAudio } from '../ui/audio';
 import { activityOf, festivalActivity } from './activity';
-import { blowLands } from './personPose';
-import { listenerAt, workSoundOf } from './workSounds';
+import { listenerAt, soundMade } from './workSounds';
 import { workFocus } from './workFocus';
 import { animatePerson, disposePerson, figureScale, inheritMotion, makePerson, needsRebuild, type Person } from './people';
 
@@ -1311,6 +1310,7 @@ export function VillageView() {
       const speedFactor = store.speed === 'paused' ? 0 : 1;
       walkers.prune(villagerMeshes);
       const listener = listenerAt(camera, controls.target);
+      let fiddler = null as Heard | null;
       s.villagers.forEach((v) => {
         const g = villagerMeshes.get(v.id);
         if (!g) return;
@@ -1327,11 +1327,13 @@ export function VillageView() {
         const activity = dancing ? festivalActivity(v) : activityOf(s, v, frac);
         const focus = dancing || activity === 'rest' ? null : workFocus(s, v, frac, [g.position.x, g.position.z]);
         animatePerson(g, g.position.x, g.position.z, t, activity, focus);
-        const sound = workSoundOf(v, activity);
-        // Heard as the tool comes down, if they are at it (not still walking there), in sight and near the camera.
-        if (sound && speedFactor && g.visible && g.userData.doing === activity && blowLands(activity, lastFrame, t, v.id)) {
+        // Heard as the tool comes down or the hand reaches out, if they are at it (not still walking there), in sight and near the camera.
+        const atWork = speedFactor && g.visible && g.userData.doing === activity;
+        const sound = atWork ? soundMade(v, activity, lastFrame, t) : null;
+        if (sound || (atWork && activity === 'fiddle')) {
           const heard = heardFrom(listener, g.position.x, g.position.z);
-          if (heard) audioRef.current?.work(sound, heard);
+          if (heard && sound) audioRef.current?.work(sound, heard);
+          else if (heard && heard.gain > (fiddler?.gain ?? 0)) fiddler = heard;
         }
         const lantern = g.children.find((c) => c.userData.carolLantern);
         if (carolling(s, v, frac)) {
@@ -1346,6 +1348,7 @@ export function VillageView() {
           });
         }
       });
+      audioRef.current?.musician(fiddler);
 
       // The flock glides to where the night's wander left it, with a small hop to each step.
       for (const [id, entry] of sheepMeshes) {
@@ -1544,6 +1547,7 @@ export function VillageView() {
       setPlantedTreeLibrary(null);
       setBushLibrary(null, map.seed ?? 1);
       cancelAnimationFrame(raf);
+      audioRef.current?.musician(null);
       setPhotoCapture(null);
       unsub();
       unsubGraphics();
