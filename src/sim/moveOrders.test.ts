@@ -10,6 +10,7 @@ import { poseFor } from './testing/testPose';
 import { unlockAll } from './unlocks';
 import { isStump } from './nodes';
 import { buildingObb, jobCapacity } from './building';
+import { inSolid } from './solid';
 
 type Go = Extract<NonNullable<Villager['task']>, { type: 'go' }>;
 
@@ -256,6 +257,16 @@ describe('the yard spot (#185)', () => {
     const before = yardOf(s, who);
     s.map.regions.push({ kind: 'clay', points: [[before[0] - 0.3, before[1] - 0.3], [before[0] + 0.3, before[1] - 0.3], [before[0] + 0.3, before[1] + 0.3], [before[0] - 0.3, before[1] + 0.3]] } as GameState['map']['regions'][number]);
     expect(dist(yardOf(s, who), before)).toBeGreaterThan(0.3);
+  });
+
+  it('is not inside a neighbour’s building, even when every scattered try and the wall behind them are', () => {
+    const { s, who } = setup();
+    const house = s.buildings.find((b) => b.kind === 'house' && b.familyId === who.familyId)!;
+    const [x, y] = yardPoint(house);
+    const side = 2 * balance.orders.scatterRadius + 1;
+    const neighbour = { ...house, id: 99999, kind: 'storehouse' as const, familyId: undefined, x, y, rot: 0, w: side, h: side };
+    s.buildings.push(neighbour);
+    expect(inSolid(s.buildings, ...yardOf(s, who))).toBe(false);
   });
 
   it('takes its scatter from balance.json', () => {
