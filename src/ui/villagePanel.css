@@ -63,9 +63,10 @@
 .vm-done > li { grid-template-columns: 18px 1fr; }
 .vm-done .icon { color: var(--forest); }
 
-/* The panel would run under the goals strip and the map corner here, so the open menu lies over them. */
+/* The panel would run under the goals strip and the map corner here, so the open menu lies over them (and still under the toasts). */
 @media (max-width: 1110px) {
-  .dock-area:has(.village-panel) { z-index: 4; }
+  .dock-area:has(.village-panel) { z-index: 1; }
+  .stage:has(.village-panel) :is(.goals-strip, .goals-min, .map-corner) { z-index: 0; }
 }
 /* On a narrow window the tabs and tiers stand two by two, and a row's meter or hint goes under its name. */
 @media (max-width: 620px) {

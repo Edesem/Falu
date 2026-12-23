@@ -68,6 +68,22 @@ describe('Village menu tabs', () => {
     expect(screen.getByTestId('ambitions')).toBeTruthy();
   });
 
+  it('keeps the scroll keys to itself while its contents scroll, and leaves them to the map when they fit', () => {
+    setup();
+    const body = screen.getByRole('tabpanel');
+    const heard: string[] = [];
+    const listen = (e: KeyboardEvent) => void heard.push(e.key);
+    window.addEventListener('keydown', listen);
+    const size = (scrollHeight: number) => Object.defineProperties(body, { clientHeight: { value: 300, configurable: true }, scrollHeight: { value: scrollHeight, configurable: true } });
+    size(300);
+    fireEvent.keyDown(body, { key: 'ArrowDown' });
+    size(500);
+    for (const key of ['ArrowDown', 'ArrowUp', ' ', '5']) fireEvent.keyDown(body, { key });
+    fireEvent.keyDown(within(body).getAllByRole('listitem')[0], { key: ' ' }); // Space scrolls only when the contents themselves have focus
+    window.removeEventListener('keydown', listen);
+    expect(heard).toEqual(['ArrowDown', '5', ' ']);
+  });
+
   it('has no emoji on any tab', () => {
     const { container } = setup((s) => {
       s.progression.taken.push('bakery');

@@ -24,6 +24,13 @@ const TABS: { id: string; label: string; icon: IconName; render: () => ReactNode
 
 const claimable = (s: GameState) => CULTURES.find((c) => s.identity !== c && canClaim(s, c));
 
+/** While a tab's contents scroll, the scroll keys are theirs: they stop here instead of moving the map or pausing the game. */
+function keepScrollKeys(e: KeyboardEvent<HTMLElement>) {
+  const body = e.currentTarget;
+  if (body.scrollHeight <= body.clientHeight) return;
+  if (e.key === 'ArrowUp' || e.key === 'ArrowDown' || (e.key === ' ' && e.target === body)) e.stopPropagation();
+}
+
 export function VillagePanel() {
   const { state } = useGame();
   const { villageTab, setVillageTab } = useUi();
@@ -75,7 +82,7 @@ export function VillagePanel() {
           </button>
         ))}
       </div>
-      <div className="vm-body" role="tabpanel" id="village-tabpanel" key={current.id} aria-labelledby={`village-tab-${current.id}`} tabIndex={0}>
+      <div className="vm-body" role="tabpanel" id="village-tabpanel" key={current.id} aria-labelledby={`village-tab-${current.id}`} tabIndex={0} onKeyDown={keepScrollKeys}>
         {current.render()}
       </div>
     </section>

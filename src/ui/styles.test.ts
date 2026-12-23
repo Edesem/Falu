@@ -33,8 +33,8 @@ describe('build menu tabs', () => {
 });
 
 describe('the Village menu', () => {
-  it('lies over the goals strip and the map corner (z-index 3) once the window is too narrow for all three', () => {
-    expect(villageCss).toMatch(/@media \(max-width: 1110px\) \{\s*\.dock-area:has\(\.village-panel\) \{ z-index: 4; \}/);
+  it('lies over the goals strip and the map corner once the window is too narrow for all three, but under the toasts (z-index 3)', () => {
+    expect(villageCss).toMatch(/@media \(max-width: 1110px\) \{\s*\.dock-area:has\(\.village-panel\) \{ z-index: 1; \}\s*\.stage:has\(\.village-panel\) :is\(\.goals-strip, \.goals-min, \.map-corner\) \{ z-index: 0; \}/);
   });
 
   it('keeps its tabs in place and scrolls only what is under them', () => {
