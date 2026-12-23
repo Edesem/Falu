@@ -32,6 +32,29 @@ export function isInFamilyTrade(state: GameState, v: Villager): boolean {
   return isWorking(v) && familyOf(state, v).trade.includes(v.job);
 }
 
+export interface SkillBonus {
+  job: WorkJob;
+  /** Practised skill, as far as it counts. */
+  skill: number;
+  /** The family trade adds its bonus on top. */
+  family: boolean;
+  /** What the two add together to this villager's output in the job. */
+  total: number;
+}
+
+/** A villager's bonus in every job that has one, the biggest first; among equals the job they hold leads. */
+export function skillBonuses(state: GameState, v: Villager): SkillBonus[] {
+  const trade = canWork(v) ? familyOf(state, v).trade : [];
+  return JOBS.filter((j): j is WorkJob => j !== 'idle')
+    .map((job) => {
+      const skill = Math.min(W.maxSkill, v.skills[job] ?? 0);
+      const family = trade.includes(job);
+      return { job, skill, family, total: (1 + skill) * (1 + (family ? W.familyTradeBonus : 0)) - 1 };
+    })
+    .filter((b) => b.total > 0)
+    .sort((a, b) => b.total - a.total || Number(b.job === v.job) - Number(a.job === v.job));
+}
+
 /** How much one villager produces compared with a plain adult worker. */
 export function workerOutputMultiplier(state: GameState, v: Villager): number {
   if (!canWork(v) || !isWorking(v)) return 0;
