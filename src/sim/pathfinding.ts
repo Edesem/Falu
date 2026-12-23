@@ -626,8 +626,10 @@ interface VillageWays {
   obstacles: Set<string>;
   /** A way found from a spot to the hall's door. It holds for as long as every leg of it is clear. */
   ways: Map<string, readonly Pt[]>;
-  /** Spots and corners with no way: true until something is taken down. */
+  /** Spots and corners with no way: true until something is taken down, or the hall is reached by another door. */
   shut: Set<string>;
+  /** The door the ways and the dead ends lead to. */
+  goal?: Pt;
   ground: VillageGround | null | undefined;
 }
 
@@ -695,15 +697,21 @@ function reachesVillage(world: PathWorld, sig: string, from: Pt): boolean {
   if (!known || known.sig !== sig) {
     const obstacles = obstacleSet(world);
     const gone = !known || [...known.obstacles].some((o) => !obstacles.has(o));
-    known = { sig, obstacles, ways: known?.ways ?? new Map(), shut: gone ? new Set() : known!.shut, ground: undefined };
+    known = { sig, obstacles, ways: known?.ways ?? new Map(), shut: gone ? new Set() : known!.shut, goal: known?.goal, ground: undefined };
     villageWays.set(world.map, known);
   }
   if (known.ways.size > MAX_ROUTES) known.ways.clear();
-  const key = pointKey(from);
-  if (known.shut.has(key)) return false;
-  if (known.ground === undefined) known.ground = villageGround(world);
+  if (known.ground === undefined) {
+    known.ground = villageGround(world);
+    // Something put down on the door (or beside it) can move the goal, and what could not reach one door may reach another.
+    const goal = known.ground?.goal;
+    if (goal && known.goal && (goal[0] !== known.goal[0] || goal[1] !== known.goal[1])) known.shut.clear();
+    known.goal = goal ?? known.goal;
+  }
   const ground = known.ground;
   if (!ground) return true;
+  const key = pointKey(from);
+  if (known.shut.has(key)) return false;
   const { map } = world;
   const { goal, grid, next } = ground;
   // Whatever someone already stands in does not stop them.

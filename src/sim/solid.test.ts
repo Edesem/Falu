@@ -217,6 +217,23 @@ describe('solid buildings', () => {
       expect(hasWayOut(s, inside)).toBe(false);
     });
 
+    it('asks again when the hall is reached by another door', () => {
+      const s = empty();
+      const wall = (x: number, y: number, w: number, h: number) => Object.assign(addBuilding(s, 'storehouse', { x, y, rot: 0 }, { done: true }), { w, h });
+      const hall = addBuilding(s, 'villageHall', { x: 30, y: 30, rot: 0 }, { done: true });
+      // A yard closed round the hall's back door: the hall is part of its wall, the front door is outside.
+      wall(24, 30, 12 - hall.w + 0.2, 0.5);
+      wall(36, 30, 12 - hall.w + 0.2, 0.5);
+      wall(18.25, 37.5, 0.5, 15.5);
+      wall(41.75, 37.5, 0.5, 15.5);
+      wall(30, 45, 24, 0.5);
+      wall(21, 30, 6, 0.5);
+      wall(39, 30, 6, 0.5);
+      expect(hasWayOut(s, [30, 40])).toBe(false);
+      wall(30, 30 - hall.h / 2 - 0.25, 0.6, 0.4); // something put down on the front door
+      expect(hasWayOut(s, [30, 40])).toBe(true);
+    });
+
     it('asks only for a way out where there is no village to reach', () => {
       const { s, inside } = sealed();
       s.buildings = s.buildings.filter((b) => b.kind !== 'villageHall');
