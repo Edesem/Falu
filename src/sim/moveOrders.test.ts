@@ -194,6 +194,7 @@ describe('walking back from a cancelled order in winter (#193)', () => {
     s.day = balance.daysPerSeason * 3 + 2; // winter
     s.nodes = []; // the way back goes round things, so the test walks over bare ground
     s.plots = [];
+    s.map.paths = [];
     const home = yardOf(s, who);
     who.lead = { x: home[0] + 30, y: home[1], day: s.day, at: 0.1 };
     const elapsed = 0.01;

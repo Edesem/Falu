@@ -37,8 +37,13 @@ const rows = () => within(screen.getByRole('list', { name: 'Skill bonuses' })).g
 describe('the villager menu', () => {
   it('lists skill bonuses from the best down, with the figure for each', () => {
     show(() => {});
-    expect(rows().map((r) => r.querySelector('.skill-name')!.textContent)).toEqual(['Fisher', 'Miner', 'Farmer']);
+    expect(rows().map((r) => r.querySelector('.skill-name')!.textContent!.trim())).toEqual(['Fisher', 'Miner', 'Farmer']);
     expect(rows().map((r) => r.querySelector('.skill-value')!.textContent)).toEqual(['+50%', '+30%', '+10%']);
+  });
+
+  it('shows each job by the same icon as the job menu', () => {
+    show(() => {});
+    for (const r of rows()) expect(r.querySelector('.skill-name svg.icon')).not.toBeNull();
   });
 
   it('says how much of a family trade is practised skill', () => {
@@ -49,7 +54,7 @@ describe('the villager menu', () => {
 
   it('marks the job they are doing now', () => {
     show(() => {});
-    expect(rows().filter((r) => r.getAttribute('aria-current') === 'true').map((r) => r.querySelector('.skill-name')!.textContent)).toEqual(['Miner']);
+    expect(rows().filter((r) => r.getAttribute('aria-current') === 'true').map((r) => r.querySelector('.skill-name')!.textContent!.trim())).toEqual(['Miner']);
   });
 
   it('leaves the list out when there is no bonus to show', () => {

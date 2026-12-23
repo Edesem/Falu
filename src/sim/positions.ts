@@ -11,7 +11,7 @@ import { buildSpot, slotPoint } from './slots';
 import { builderSite } from './houseUpgrades';
 import { pavingSpot } from './roadwork';
 import { edgeSpot, inSolid, WORKED_INSIDE } from './solid';
-import { pathLength, pointAlong } from './pathfinding';
+import { travelAlong, travelLength } from './roads';
 import { strollPosition, strolls } from './stroll';
 import type { GameState, Villager } from './state';
 
@@ -143,11 +143,11 @@ export function workplaceOf(s: GameState, v: Villager): Point {
 
 /** The point a fraction of the way along the way between two points, which goes round buildings, plots, trees and water. */
 function lerp(s: GameState, a: Spot, b: Spot, t: number): Point {
-  return pointAlong(wayTo(s, a, b), t);
+  return travelAlong(s.map, wayTo(s, a, b), t);
 }
 
 /** How far it is to walk between two points, by the same way. */
-const walkLength = (s: GameState, a: Spot, b: Spot): number => pathLength(wayTo(s, a, b));
+const walkLength = (s: GameState, a: Spot, b: Spot): number => travelLength(s.map, wayTo(s, a, b));
 
 /**
  * The working day as fractions of a game day (see `daylight.ts` for the clock): set out at 08:00 (the walk lasts as long as the distance needs, so someone who works far off starts later),

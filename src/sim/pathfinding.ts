@@ -1,5 +1,7 @@
 import balance from './balance.json';
-import { obbCorners, pointInObb, type Pt } from './geom';
+import { MinHeap } from './heap';
+import { roadRoute, routeCost } from './roads';
+import { closestOnSegment, obbCorners, pointInObb, type Pt } from './geom';
 import type { Building, GameMap, Plot } from './map';
 import type { GameNode } from './nodes';
 import { pathCrossings, type Crossing } from './crossings';
@@ -334,49 +336,6 @@ function shoreVertices(map: GameMap, near: (x: number, y: number) => boolean, cr
   return out;
 }
 
-/** A binary heap of corner numbers, cheapest first. A corner can be queued again at a lower price; the stale entry is skipped when it comes up. */
-class MinHeap {
-  private ids: number[] = [];
-  private keys: number[] = [];
-  push(id: number, key: number): void {
-    let i = this.ids.length;
-    this.ids.push(id);
-    this.keys.push(key);
-    while (i > 0) {
-      const up = (i - 1) >> 1;
-      if (this.keys[up] <= key) break;
-      this.ids[i] = this.ids[up];
-      this.keys[i] = this.keys[up];
-      i = up;
-    }
-    this.ids[i] = id;
-    this.keys[i] = key;
-  }
-  /** The cheapest corner, removed; -1 when the heap is empty. */
-  pop(): number {
-    const n = this.ids.length;
-    if (n === 0) return -1;
-    const top = this.ids[0];
-    const id = this.ids.pop()!;
-    const key = this.keys.pop()!;
-    if (n > 1) {
-      let i = 0;
-      for (;;) {
-        let c = 2 * i + 1;
-        if (c >= n - 1) break;
-        if (c + 1 < n - 1 && this.keys[c + 1] < this.keys[c]) c++;
-        if (this.keys[c] >= key) break;
-        this.ids[i] = this.ids[c];
-        this.keys[i] = this.keys[c];
-        i = c;
-      }
-      this.ids[i] = id;
-      this.keys[i] = key;
-    }
-    return top;
-  }
-}
-
 /** How many straight-line checks one `findPath` may make before giving up, so a goal nobody can reach (across a lake) cannot stall the game. */
 const MAX_CHECKS = balance.orders.collision.maxChecks;
 
@@ -501,6 +460,50 @@ export function findPath(world: PathWorld, from: Pt, to: Pt, info?: { gaveUp: bo
   return null;
 }
 
+/**
+ * The way someone would choose to go: the shortest one, unless following the paths is worth it (ground on a path counts for
+ * less, `paths.routePreference`). Null when there is no way, like `findPath`.
+ */
+export function preferredWay(world: PathWorld, from: Pt, to: Pt, info?: { gaveUp: boolean }): Pt[] | null {
+  const direct = findPath(world, from, to, info);
+  if (!direct) return null;
+  const road = roadRoute(world.map, from, to, (p, q) => findPath(world, p, q));
+  if (!road || routeCost(world.map, road) >= routeCost(world.map, direct) || throughNode(world, road)) return direct;
+  shortest.set(road, pathLength(direct));
+  return road;
+}
+
+/** For a walk that goes round by the paths, how long the shortest one would have been. */
+const shortest = new WeakMap<readonly Pt[], number>();
+
+/** How far it is between a walk's ends the shortest way, which is less than its own length when it keeps to the paths. */
+export const shortestLength = (way: readonly Pt[]): number => shortest.get(way) ?? pathLength(way);
+
+/** Notes that `way` is `route` with more at its ends, so `shortestLength` still knows about it. */
+export function extendRoute(route: readonly Pt[], way: readonly Pt[]): void {
+  const direct = shortest.get(route);
+  if (direct !== undefined) shortest.set(way, direct + pathLength(way) - pathLength(route));
+}
+
+/** Whether a walk runs into a tree, bush or stone. Paths are not searched for a way round one that has grown on them. */
+function throughNode(world: PathWorld, way: readonly Pt[]): boolean {
+  const xs = way.map((p) => p[0]);
+  const ys = way.map((p) => p[1]);
+  const [minX, maxX, minY, maxY] = [Math.min(...xs) - 1, Math.max(...xs) + 1, Math.min(...ys) - 1, Math.max(...ys) + 1];
+  const ends = [way[0], way[way.length - 1]];
+  return world.nodes.some((n) => {
+    if (!solidNode(n) || n.x < minX || n.x > maxX || n.y < minY || n.y > maxY) return false;
+    const r = RADIUS[n.kind] ?? 0.3;
+    // Whoever stands right beside one (a woodcutter at their tree) is not stopped by it.
+    if (ends.some((e) => Math.hypot(n.x - e[0], n.y - e[1]) < r + WALK_CLEARANCE + 0.1)) return false;
+    return way.some((p, i) => {
+      if (!i) return false;
+      const q = closestOnSegment([n.x, n.y], way[i - 1], p);
+      return Math.hypot(q[0] - n.x, q[1] - n.y) < r;
+    });
+  });
+}
+
 /** How long a path is. */
 export function pathLength(path: readonly Pt[]): number {
   let t = 0;
@@ -531,21 +534,23 @@ const routeCaches = new WeakMap<object, { sig: string; routes: Map<string, reado
 const MAX_ROUTES = 4000;
 
 /**
- * The way to walk between two points as a list of points, kept for next time. Never fails: where there is no way (or a
+ * The way to walk between two points as a list of points, kept for next time: along the paths where that is worth it. Never fails: where there is no way (or a
  * tangle too big to search) the walk is the straight line, as it always was. The same answer is used for walks to and from,
  * and it is forgotten when the day, the buildings, the plots, the nodes or the streets change, so it is safe to ask for every frame.
  */
 export function routeBetween(world: PathWorld, a: Pt, b: Pt): readonly Pt[] {
   // A house made large reaches further back, with no building added.
   const large = world.buildings.reduce((n, b) => n + (b.house?.size === 'large' ? 1 : 0), 0);
-  const sig = `${world.buildings.length}:${world.buildings.at(-1)?.id}:${large}|${world.plots.length}:${world.plots.at(-1)?.id}|${world.nodes.length}:${world.nodes.at(-1)?.id}|${streetsSignature(world.map)}|${crossingsOf(world.map).length}`;
+  const sig = `${world.buildings.length}:${world.buildings.at(-1)?.id}:${large}|${world.plots.length}:${world.plots.at(-1)?.id}|${world.nodes.length}:${world.nodes.at(-1)?.id}|${streetsSignature(world.map)}:${world.map.paths.map((p) => Math.floor((p.built ?? -1) / balance.paths.rerouteSections)).join()}|${crossingsOf(world.map).length}`;
   let cache = routeCaches.get(world);
   if (!cache || cache.sig !== sig || cache.routes.size > MAX_ROUTES) routeCaches.set(world, (cache = { sig, routes: new Map() }));
   const key = (p: Pt, q: Pt) => `${p[0].toFixed(3)},${p[1].toFixed(3)}>${q[0].toFixed(3)},${q[1].toFixed(3)}`;
   const hit = cache.routes.get(key(a, b));
   if (hit) return hit;
-  const route = findPath(world, a, b) ?? [a, b];
+  const route = preferredWay(world, a, b) ?? [a, b];
   cache.routes.set(key(a, b), route);
-  cache.routes.set(key(b, a), [...route].reverse());
+  const back = [...route].reverse();
+  extendRoute(route, back);
+  cache.routes.set(key(b, a), back);
   return route;
 }

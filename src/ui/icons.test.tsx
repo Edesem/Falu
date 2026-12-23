@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { render } from '@testing-library/react';
+import { JOBS } from '../sim/state';
 import { ICONS, Icon, type IconName } from './icons';
 
 describe('pixel icons', () => {
@@ -14,6 +15,11 @@ describe('pixel icons', () => {
   it('keeps the old icon names, and has the build tools', () => {
     const names: IconName[] = ['build', 'jobs', 'festival', 'village', 'families', 'news', 'knowhow', 'pause', 'play', 'menu', 'idle', 'star', 'stockpile', 'land', 'product', 'pin', 'morning', 'day', 'night', 'down', 'up', 'close', 'plot', 'path', 'plant', 'remove'];
     for (const n of names) expect(ICONS[n]).toBeDefined();
+  });
+
+  it('has a different picture for every job', () => {
+    for (const job of JOBS) expect(ICONS[job], job).toBeDefined();
+    expect(new Set(JOBS.map((job) => ICONS[job].join(''))).size).toBe(JOBS.length);
   });
 
   it('renders crisp whole pixels: 2 screen pixels per icon pixel at HUD sizes, 3 for big ones', () => {

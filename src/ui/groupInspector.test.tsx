@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { useEffect } from 'react';
 import { GameStore } from '../sim/store';
 import { Inspector } from './Inspector';
+import { pickJob } from './testing/jobMenu';
 import { selectedVillagerIds, UiProvider, useUi } from './uiState';
 import { GameProvider } from './useGame';
 
@@ -35,7 +36,7 @@ describe('a boxed group of villagers', () => {
       </GameProvider>,
     );
     expect(screen.getByRole('heading').textContent).toBe('2 villagers');
-    fireEvent.change(screen.getByLabelText('Job'), { target: { value: 'idle' } });
+    pickJob('Idle');
     for (const v of group) expect(store.state.villagers.find((x) => x.id === v.id)!.job).toBe('idle');
   });
 });
@@ -63,7 +64,7 @@ describe('a group job change that only partly works', () => {
         </UiProvider>
       </GameProvider>,
     );
-    fireEvent.change(screen.getByLabelText('Job'), { target: { value: 'shepherd' } });
+    pickJob('Shepherd');
     expect(notice).toMatch(/1 of 3 could not take that job/);
   });
 });
@@ -84,7 +85,7 @@ describe('a group job change with a child among them', () => {
         </UiProvider>
       </GameProvider>,
     );
-    fireEvent.change(screen.getByLabelText('Job'), { target: { value: 'idle' } });
+    pickJob('Idle');
     expect(a.job).toBe('idle');
     expect(child.job).toBe('farmer');
   });

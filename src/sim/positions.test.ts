@@ -579,6 +579,7 @@ describe('long walks keep the walking pace', () => {
   const farField = (far: number) => {
     const s = createFullVillage();
     s.nodes = [];
+    s.map.paths = []; // on a path they would be quicker than the pace over grass
     const v = s.villagers.find((x) => x.name === 'István')!;
     const field = s.buildings.find((b) => b.kind === 'field')!;
     const home = homeOf(s, v);
@@ -637,6 +638,7 @@ describe('long walks keep the walking pace', () => {
   it('does not hurry the winter company to a far fonó or home from it', () => {
     const s = createFullVillage();
     s.nodes = [];
+    s.map.paths = []; // the pace over grass
     s.day = 3 * balance.daysPerSeason + 5;
     const v = s.villagers.find((x) => x.age >= 17 && x.spouseId !== undefined)!;
     v.job = 'idle';

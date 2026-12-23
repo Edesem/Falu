@@ -39,7 +39,7 @@ export function grassDensity(quality: GrassQuality): number {
 
 /**
  * One flat blade of unit height: a strip tapering in `segments` steps, two vertices to a row, and a single vertex at the
- * tip. x is the share of the width, y the height. The shader sizes, places, bends and lights it.
+ * tip. x is the share of the width, y the height, z marks the one-triangle blade. The shader sizes, places, bends and lights it.
  */
 export function bladeGeometry(segments: number): THREE.BufferGeometry {
   return geo(`grass-blade-${segments}`, () => {
@@ -51,6 +51,7 @@ export function bladeGeometry(segments: number): THREE.BufferGeometry {
       pos.push(-half, y, 0, half, y, 0);
     }
     pos.push(0, 1, 0);
+    if (segments === 0) for (let i = 2; i < pos.length; i += 3) pos[i] = 1;
     for (let i = 0; i < segments; i++) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
     index.push(segments * 2, segments * 2 + 1, segments * 2 + 2);
     const g = new THREE.BufferGeometry();
@@ -146,6 +147,8 @@ const common = {
   faluGrassMask: { value: new THREE.Vector4(...(G.mask.bare as Pair), ...(G.mask.wood as Pair)) },
   faluGrassMask2: { value: new THREE.Vector4(...(G.mask.fog as Pair), G.hill.reach, G.hill.mix) },
   faluGrassHeads: { value: pair([G.seedHead.height, G.flower.height]) },
+  // The blades drawn however far off, less those still growing in: only they flower.
+  faluGrassBloomCut: { value: G.lod.minKeep * 0.85 },
 };
 
 /**

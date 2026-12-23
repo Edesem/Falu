@@ -628,6 +628,7 @@ describe('walk order fixes', () => {
 
   it('re-ordered mid-day, sets out from where they are shown, not where they were at dawn', () => {
     const { s, who } = setup();
+    s.map.paths = []; // timed over grass
     const [hx, hy] = doorstep(s, who);
     const d = 10;
     const [ax, ay] = openSpot(s, hx, hy, d);
@@ -685,6 +686,7 @@ describe('someone sent to a spot, day by day', () => {
 
   it('takes as long each morning as the first walk would, scaled by distance', () => {
     const { s, who } = setup();
+    s.map.paths = []; // timed over grass
     const home = yardOf(s, who);
     const spot = openSpot(s, home[0], home[1], 6);
     goTo(s, who, ...spot);
