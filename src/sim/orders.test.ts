@@ -1098,8 +1098,9 @@ describe('walking pace', () => {
 });
 
 describe('carrying capacity and gather pace', () => {
-  it('holds 10 of anything before heading home', () => {
-    for (const kind of ['tree', 'stone', 'bush', 'outcrop'] as const) expect(balance.orders.gather[kind].carry).toBe(10);
+  it('holds 10 of anything but stone before heading home, and half that of stone', () => {
+    for (const kind of ['tree', 'bush'] as const) expect(balance.orders.gather[kind].carry).toBe(10);
+    for (const kind of ['stone', 'outcrop'] as const) expect(balance.orders.gather[kind].carry).toBe(5);
   });
 
   it('takes the seconds per unit that the balance says, less for skill', () => {

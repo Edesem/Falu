@@ -45,6 +45,13 @@ describe('wood is worth something', () => {
   });
 });
 
+describe('a place at the quarry', () => {
+  it('brings in more stone than the same hands break by order', () => {
+    const { carry, secondsPerUnit } = balance.orders.gather.stone;
+    expect(jobPerDay('miner')).toBeGreaterThan((WORK_SECONDS * carry) / (carry * secondsPerUnit + WALK_SECONDS));
+  });
+});
+
 describe('a house is a project', () => {
   /** Days of one plain worker for every material and the building of the `n`th house. */
   const workerDays = (n: number) => {
