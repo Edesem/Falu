@@ -1,3 +1,4 @@
+import { plotSiteAt } from '../sim/sites';
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -944,7 +945,8 @@ export function VillageView() {
               : tool.moving !== undefined
                 ? store.dispatch({ type: 'moveBuilding', buildingId: tool.moving, x, y, rot: tool.rot })
                 : store.dispatch({ type: 'placeBuilding', kind: tool.kind, x, y, rot: tool.rot, house: tool.house });
-      notify(err);
+      const noBuilder = !store.state.villagers.some((v) => v.job === 'builder');
+      notify(err ?? (tool.type === 'plot' && noBuilder ? 'Marked out. Send a villager to build it, or give someone the builder job.' : null));
       if (!err && tool.type === 'building') uiRef.current.setTool(null);
     }
 
@@ -1057,7 +1059,7 @@ export function VillageView() {
       const at = tool?.type === 'path' ? null : pointUnder(e);
       // A selected villager: show a pointing cursor over anything they can be sent to.
       const hasVillagers = selectedVillagerIds(uiRef.current.selection).length > 0;
-      renderer.domElement.style.cursor = !tool && hasVillagers && orderTarget(pickAt(e)) ? 'pointer' : '';
+      renderer.domElement.style.cursor = !tool && hasVillagers && orderTarget(pickAt(e), e) ? 'pointer' : '';
       if (pressedAt && !sheepDrag.active && startsBoxDrag(pressedAt, { x: e.clientX, y: e.clientY }, 0, !!tool, e.pointerType)) showBox(e);
       lastAt = at;
       showTool(tool, at);
@@ -1168,11 +1170,15 @@ export function VillageView() {
       );
     }
     /** With a villager selected, trees, stones, bushes and unfinished sites are valid orders. */
-    function orderTarget(picked: ReturnType<typeof pickAt>): OrderTarget | null {
+    function orderTarget(picked: ReturnType<typeof pickAt>, e: PointerEvent): OrderTarget | null {
       if (picked?.placeId !== undefined) return placeMarks.has(picked.placeId) ? { type: 'place', id: picked.placeId, dayFraction: store.dayFraction } : null;
       if (picked?.nodeId !== undefined) return { type: 'node', id: picked.nodeId, dayFraction: store.dayFraction };
       const site = picked?.buildingId !== undefined && store.state.buildings.find((b) => b.id === picked.buildingId);
-      return site && !site.done ? { type: 'building', id: site.id, dayFraction: store.dayFraction } : null;
+      if (site) return site.done ? null : { type: 'building', id: site.id, dayFraction: store.dayFraction };
+      // A plot has nothing standing to click on, so the ground under the pointer stands for it.
+      const ground = picked ? null : pointUnder(e);
+      const plot = ground && plotSiteAt(store.state, ground[0], ground[1]);
+      return plot ? { type: 'building', id: plot.id, dayFraction: store.dayFraction } : null;
     }
     /** Gives the order to every selected villager (the sim starts each walk where they are drawn); the refusal is only reported when nobody took it. */
     function orderSelected(make: () => OrderTarget | null): string | null {
@@ -1196,16 +1202,16 @@ export function VillageView() {
       if (selectedVillagerIds(selection).length === 0) return false;
       const picked = pickAt(e);
       if (picked?.villagerId !== undefined) return false;
-      const at = orderTarget(picked) ? null : pointUnder(e);
-      if (!at && !orderTarget(picked)) return false;
-      notify(orderSelected(() => orderTarget(picked) ?? { type: 'point', x: at![0], y: at![1], dayFraction: store.dayFraction }));
+      const at = orderTarget(picked, e) ? null : pointUnder(e);
+      if (!at && !orderTarget(picked, e)) return false;
+      notify(orderSelected(() => orderTarget(picked, e) ?? { type: 'point', x: at![0], y: at![1], dayFraction: store.dayFraction }));
       return true;
     }
     function selectAt(e: PointerEvent) {
       const { select, selection, notify } = uiRef.current;
       const picked = pickAt(e);
-      if (selectedVillagerIds(selection).length > 0 && picked?.villagerId === undefined && orderTarget(picked)) {
-        const refusal = orderSelected(() => orderTarget(picked));
+      if (selectedVillagerIds(selection).length > 0 && picked?.villagerId === undefined && orderTarget(picked, e)) {
+        const refusal = orderSelected(() => orderTarget(picked, e));
         if (!refusal) return notify(null);
         // A refused order (an empty stump, say) still lets the player look at what they clicked.
         notify(refusal);

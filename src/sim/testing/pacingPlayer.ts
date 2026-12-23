@@ -3,9 +3,10 @@
  * It gives orders by hand, builds what unlocks (a field, a woodcutter's hut, a quarry, a storehouse, more houses), staffs jobs, welcomes settlers and sets
  * a feast aside, and records the day of every reward on the way.
  */
+import { openSites, plotUnbuilt } from '../sites';
 import balance from '../balance.json';
 import { pathSamples } from '../paths';
-import { buildingCost, markPlot, canAfford, plotBuilt, plotHousePose, storageCap } from '../building';
+import { buildingCost, startPlot, canAfford, plotBuilt, plotHousePose, storageCap } from '../building';
 import { calendarOf } from '../calendar';
 import { applyCommand } from '../commands';
 import { BUILDING_SPECS, type BuildingKind } from '../map';
@@ -158,7 +159,7 @@ function playDay(s: GameState): void {
   applyCommand(s, { type: 'setFeast', amount: s.festival.next?.id === 'harvest' ? Math.floor(s.resources.food / 3) : 0 });
   for (const { kind } of BUILD_PLAN) tryBuild(s, kind);
   // A building site needs hands: staff the jobs only while there is none, and release a worker when nobody is free to build it.
-  const site = s.buildings.some((b) => !b.done);
+  const site = openSites(s).length > 0;
   const free = s.villagers.some((v) => v.age >= 15 && !v.task && v.job === 'idle');
   if (site && !free) for (const { job } of [...STAFF].reverse()) if (s.villagers.some((v) => v.job === job && v.age >= 15)) { applyCommand(s, { type: 'changeJobCount', job, delta: -1 }); break; }
   for (const { building, job } of STAFF) if (job === 'musician' ? s.buildings.some((b) => b.kind === 'green' && b.done) : !site && s.buildings.some((b) => b.kind === building && b.done)) staff(s, building, job);
@@ -206,13 +207,13 @@ const jobCap = (s: GameState, kind: BuildingKind) => {
 function markMorePlots(s: GameState): void {
   for (const path of s.map.paths)
     for (const [x, y] of pathSamples(path).filter((_, i) => i % 3 === 0))
-      for (const [dx, dy] of [[0, 2.5], [0, -2.5], [2.5, 0], [-2.5, 0]]) if (!markPlot(s, x + dx, y + dy)) return;
+      for (const [dx, dy] of [[0, 2.5], [0, -2.5], [2.5, 0], [-2.5, 0]]) if (!startPlot(s, x + dx, y + dy)) return;
 }
 
 function tryBuild(s: GameState, kind: BuildingKind): void {
   if (kind === 'house') {
     if (!s.plots.some((p) => !plotBuilt(s, p)) && affordable(s, 'house')) markMorePlots(s);
-    const plot = s.plots.find((p) => !plotBuilt(s, p));
+    const plot = s.plots.find((p) => !plotBuilt(s, p) && !plotUnbuilt(p));
     if (!plot || s.buildings.some((b) => b.kind === 'house' && !b.done) || !affordable(s, 'house')) return;
     const have = s.buildings.filter((b) => b.kind === 'house').length;
     if (have >= BUILD_PLAN.find((p) => p.kind === 'house')!.max) return;

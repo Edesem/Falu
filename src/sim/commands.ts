@@ -1,4 +1,4 @@
-import { cancelSite, markPlot, moveBuilding, placeBuilding, removeDecoration, removePlot } from './building';
+import { cancelSite, moveBuilding, placeBuilding, removeDecoration, removePlot, startPlot } from './building';
 import { answerEvent, isLent } from './events';
 import { checkGoals, pinAmbition } from './goals';
 import { claimIdentity } from './cultures';
@@ -125,7 +125,7 @@ function runCommand(state: GameState, cmd: Command): string | null {
     case 'removePath':
       return removePath(state, cmd.pathId);
     case 'markPlot':
-      return markPlot(state, cmd.x, cmd.y);
+      return startPlot(state, cmd.x, cmd.y);
     case 'removePlot':
       return removePlot(state, cmd.plotId);
     case 'plantTree':
