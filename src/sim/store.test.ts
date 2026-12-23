@@ -20,13 +20,13 @@ describe('GameStore clock', () => {
   /** How long today lasts, in real milliseconds, once the working day is over and it is known when everyone gets in. */
   const todayMs = (g: GameStore) => msAtDayFraction(1, nightStartOf(g.state), bedtimeOf(g.state));
 
-  it('advances one day in about 4 minutes at normal speed, night included', () => {
+  it('advances one day in under 3 minutes at normal speed, night included', () => {
     const g = new GameStore(createFullVillage());
     g.setSpeed('normal');
     g.elapse(msAtDayFraction(WORK_DAY.leaveWork));
     const length = todayMs(g);
-    expect(length).toBeLessThan(4.25 * 60 * 1000);
-    expect(length).toBeGreaterThan(3.5 * 60 * 1000);
+    expect(length).toBeLessThan(3 * 60 * 1000);
+    expect(length).toBeGreaterThan(2.3 * 60 * 1000);
     g.elapse(length - msAtDayFraction(WORK_DAY.leaveWork) - 1);
     expect(g.state.day).toBe(0);
     g.elapse(1);

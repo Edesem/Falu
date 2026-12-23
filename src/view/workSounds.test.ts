@@ -50,8 +50,8 @@ describe('the moment a blow lands', () => {
     const dt = 1 / 60;
     for (let t = 100; t < 112; t += dt) if (blowLands(a, t, t + dt, 5)) lands.push(t + dt);
     const gap = lands[1] - lands[0];
-    expect(gap).toBeGreaterThan(1);
-    expect(gap).toBeLessThan(2.5);
+    expect(gap).toBeGreaterThan(0.6);
+    expect(gap).toBeLessThan(1.7);
     for (let i = 1; i < lands.length; i++) expect(lands[i] - lands[i - 1]).toBeCloseTo(gap, 1);
     let lowest = Infinity;
     for (let t = 100; t < 104; t += dt) lowest = Math.min(lowest, workPose(a, t, 5).armR);
@@ -103,8 +103,8 @@ describe('the moment a blow lands', () => {
 
   it('a craftsman is heard as the right hand pushes out, once a turn', () => {
     const all = moments('craft', 20);
-    expect(all.length).toBeGreaterThan(8);
-    expect(all.length).toBeLessThan(12);
+    expect(all.length).toBeGreaterThan(12);
+    expect(all.length).toBeLessThan(17);
     for (const t of all) expect(workPose('craft', t, 5).armR).toBeGreaterThan(0.64);
   });
 

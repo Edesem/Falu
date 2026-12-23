@@ -35,13 +35,13 @@ describe('wood is worth something', () => {
   it('makes a place at the woodcutter’s hut worth taking: at least a quarter of what the same hands chop by order', () => {
     expect(jobPerDay('woodcutter') / handWoodPerDay()).toBeGreaterThan(0.25);
   });
-  it('asks 5 to 10 minutes of one gatherer for the wood of a house', () => {
+  it('asks 3 to 7 minutes of one gatherer for the wood of a house', () => {
     const minutes = minutesOfWood(balance.buildings.house.cost.wood);
-    expect(minutes).toBeGreaterThanOrEqual(5);
-    expect(minutes).toBeLessThanOrEqual(10);
+    expect(minutes).toBeGreaterThanOrEqual(3);
+    expect(minutes).toBeLessThanOrEqual(7);
   });
-  it.each(balance.houseUpgrades.list.filter((u) => u.cost.wood))('asks at least 2½ minutes of one gatherer for the wood of a $label', (u) => {
-    expect(minutesOfWood(u.cost.wood!)).toBeGreaterThanOrEqual(2.5);
+  it.each(balance.houseUpgrades.list.filter((u) => u.cost.wood))('asks at least 1½ minutes of one gatherer for the wood of a $label', (u) => {
+    expect(minutesOfWood(u.cost.wood!)).toBeGreaterThanOrEqual(1.5);
   });
 });
 
@@ -57,8 +57,8 @@ describe('a house is a project', () => {
   });
   it('takes a pair of hands minutes, not seconds, to raise', () => {
     const seconds = balance.buildings.house.buildPoints / balance.orders.buildPointsPerSecond;
-    expect(seconds).toBeGreaterThanOrEqual(120);
-    expect(seconds).toBeLessThanOrEqual(180);
+    expect(seconds).toBeGreaterThanOrEqual(80);
+    expect(seconds).toBeLessThanOrEqual(120);
   });
   it('costs the same up to the free houses, then more with every one, up to a limit', () => {
     const G = balance.house.growth;
