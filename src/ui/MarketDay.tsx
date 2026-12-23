@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { marketGoods, NEIGHBOUR_VILLAGES, neighbourToday, tradeLeft, tradeValue } from '../sim/market';
 import balance from '../sim/balance.json';
-import { hireableTrades, hireProblem, upgradeCost, upgradeLevel, type UpgradeId } from '../sim/purchases';
+import { hireableTrades, hireProblem, upgradeCost, upgradeLevel, UPGRADE_IDS } from '../sim/purchases';
 import { goodName, stockOf } from '../sim/workshops';
 import { CULTURE_LABELS, fmt, RESOURCE_LABELS } from './labels';
 import type { Resource } from '../sim/state';
@@ -103,7 +103,7 @@ export function MarketDay() {
         </div>
         <div className="purchases">
           <h3>Spend your coins</h3>
-          {(['seed', 'tools'] as UpgradeId[]).map((id) => {
+          {UPGRADE_IDS.map((id) => {
             const level = upgradeLevel(state, id);
             const max = balance.purchases[id].max;
             const label = id === 'seed' ? 'Better seed (farmers bring in more)' : 'Better tools (everyone works faster)';
@@ -118,7 +118,7 @@ export function MarketDay() {
             const problem = hireProblem(state, trade);
             return (
               <button key={trade} disabled={problem !== null} onClick={() => ui.notify(game.dispatch({ type: 'hireCraftsperson', trade }))}>
-                Hire a {trade} family · −{balance.purchases.hire.cost}
+                Hire {/^[aeiou]/i.test(trade) ? 'an' : 'a'} {trade} family · −{balance.purchases.hire.cost}
                 {problem && ` · ${problem}`}
               </button>
             );
