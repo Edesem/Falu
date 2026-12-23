@@ -39,7 +39,7 @@ This is the MVP: one village, two years, families, winter and a harvest festival
   in) or by the family with the most room. If theirs is the last family, they
   carry on as the village: there is no game over. Cozy mode keeps families from leaving,
   but people still grow old and pass away.
-- **Goals and Renown**: the goals strip (bottom left) shows the goal closest to done; "+N more" opens the full list with progress and Renown rewards, and clicking one goes to its place. Unfinished goals lapse without penalty. Long optional ambitions are listed in the Village panel, where you can pin one to the strip. Renown (shown on the Know-how button) also comes from festivals.
+- **Goals and Renown**: the goals strip (bottom left) shows the goal closest to done; "+N more" opens the full list with progress and Renown rewards, and clicking one goes to its place. Unfinished goals lapse without penalty. The Village menu (key 4) has a tab for each question: Growth (the next tier), People (cultures, identity and perks), Reputation (beauty and fame) and Ambitions (long optional goals, where you can pin one to the strip). Renown (shown on the Know-how button) also comes from festivals.
 - **Clearing the view**: the instructions, goals, hidden places, map, a family
   asking to settle and the villagers' choices each have a "–" button that
   shrinks them to one line; click the line to bring it back. A new family or a
