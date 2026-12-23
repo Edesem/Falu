@@ -5,7 +5,8 @@ import { applyCommand } from './commands';
 import { stepWork, tooFarForHome, walkable, yardOf } from './orders';
 import { isExplored } from './fog';
 import { revealWalkedDay } from './sight';
-import { villagerPosition } from './positions';
+import { distanceToPaths } from './paths';
+import { villagerPosition, walkingBackUntil } from './positions';
 import { deserialize, serialize } from './save';
 import { recoverWear, wearAt, wearCells, wearGrid, wearStep, wearWalkedDay } from './wear';
 
@@ -115,6 +116,15 @@ describe('foot-path wear', () => {
       const { s, spot } = leftOut(1, 0.3);
       wearWalkedDay(s, 0.3, 1);
       expect(near(s, spot)).toBeGreaterThan(0);
+    });
+
+    it('counts only the way back, not the strolling that follows it', () => {
+      for (const at of [0.2, 0.3, 0.4, 0.5]) {
+        const { s, v, spot } = leftOut(1, at);
+        const back = villagerPosition(s, v, walkingBackUntil(s, v)!, true);
+        // The way back ends where it reaches the street: any step along it leads further from where they were left.
+        expect(Math.hypot(back[0] - spot[0], back[1] - spot[1]), `left out at ${at}`).toBeLessThan(distanceToPaths(s, spot[0], spot[1]) + 0.5);
+      }
     });
 
     it('wears nothing before the order was dropped, or once they are back and strolling', () => {

@@ -13,7 +13,7 @@ import { builderSite } from './houseUpgrades';
 import { pavingSpot } from './roadwork';
 import { inSolid, WORKED_INSIDE } from './solid';
 import { travelAlong, travelLength } from './roads';
-import { firstWalkEnd, strollPosition, strolls } from './stroll';
+import { strollPosition, strolls, wayBackEnd } from './stroll';
 import type { GameState, Lead, Villager } from './state';
 
 const O = balance.orders;
@@ -338,8 +338,9 @@ export function walkingBackUntil(s: GameState, v: Villager): number | undefined 
   }
   if (lead.at >= LEAVE_WORK) return 1;
   villagerPosition(s, v, lead.at, true); // lays the walk out
-  const end = firstWalkEnd(s, v.id);
-  return end !== undefined && end < LEAVE_WORK ? end : 1;
+  const end = wayBackEnd(s, v.id);
+  if (end === undefined) return undefined; // left close enough to home that there is nothing to walk back
+  return end < LEAVE_WORK ? end : 1;
 }
 
 /** Where a villager stands at a fraction (0..1) of the day: walk out, work, walk home (by way of the fonó on winter evenings) and sleep, or camp when home is too far. */

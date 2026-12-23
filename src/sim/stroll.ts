@@ -26,6 +26,8 @@ export interface Leg {
   from: number;
   to: number;
   path: readonly Pt[];
+  /** Set on the walk that gets them back to where they stroll, from wherever they were. */
+  back?: boolean;
 }
 
 export interface Plan {
@@ -115,11 +117,11 @@ function lay(s: GameState, v: Villager, anchor: Pt, from: Pt, start: number, fre
     legs.push({ from: now, to, path: [here] });
     now = to;
   };
-  const walk = (path: readonly Pt[]) => {
+  const walk = (path: readonly Pt[], back?: boolean) => {
     const length = travelLength(s.map, path);
     if (length < 1e-6) return;
     const to = now + length / pace;
-    legs.push({ from: now, to, path });
+    legs.push({ from: now, to, path, ...(back && { back }) });
     now = to;
     here = path[path.length - 1];
   };
@@ -151,7 +153,7 @@ function lay(s: GameState, v: Villager, anchor: Pt, from: Pt, start: number, fre
   /** Potters about the anchor: what there is to do with no path to walk. */
   const potter = () => {
     // Left far from home, they head back first.
-    if (gap(here, anchor) > S.homeRadius + 1) walk(findPath(s, here, anchor) ?? [here]);
+    if (gap(here, anchor) > S.homeRadius + 1) walk(findPath(s, here, anchor) ?? [here], true);
     while (now < END) {
       const angle = rng() * 2 * Math.PI;
       const r = 1 + rng() * (S.homeRadius - 1);
@@ -194,7 +196,7 @@ function lay(s: GameState, v: Villager, anchor: Pt, from: Pt, start: number, fre
     }
   }
   if (!way) return potter(); // all across water with no crossing
-  walk(way);
+  walk(way, true);
 
   let dir = rng() < 0.5 ? -1 : 1;
   while (now < END) {
@@ -254,7 +256,7 @@ function upTo(map: GameMap, legs: Leg[], t: number): Leg[] {
     const path: Pt[] = [l.path[0]];
     for (let i = 1, gone = 0; i < l.path.length && (gone += travelLength(map, [l.path[i - 1], l.path[i]])) < walked; i++) path.push(l.path[i]);
     path.push(travelAlong(map, l.path, share));
-    return { from: l.from, to: t, path };
+    return { ...l, to: t, path };
   });
 }
 
@@ -293,14 +295,14 @@ export function strollPosition(s: GameState, v: Villager, anchor: Pt, dayFractio
 }
 
 /**
- * When the first unbroken stretch of walking in a villager's plan ends: after an order, the way back from where it left them.
- * `strollPosition` must have laid today's plan out; undefined when there is none or they never walk.
+ * When the way back in a villager's plan ends: after an order, the walk from where it left them. A walk laid out again
+ * on the way is two legs. `strollPosition` must have laid today's plan out; undefined when there is no way to walk back.
  */
-export function firstWalkEnd(s: GameState, villagerId: number): number | undefined {
+export function wayBackEnd(s: GameState, villagerId: number): number | undefined {
   const legs = cache.get(s)?.get(villagerId)?.legs ?? [];
-  let i = legs.findIndex((l) => l.path.length > 1);
+  let i = legs.findIndex((l) => l.back);
   if (i < 0) return undefined;
-  while (i + 1 < legs.length && legs[i + 1].path.length > 1) i++;
+  while (legs[i + 1]?.back) i++;
   return legs[i].to;
 }
 
