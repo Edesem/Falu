@@ -37,10 +37,17 @@ export function FestivalResult() {
               {result.tier !== undefined && <> · a {festivalTierName(result.tier)} festival</>}
             </p>
             <p className="muted" data-testid="festival-breakdown">
-              Feast {Math.round(result.parts.feast)} · music {result.parts.music} · houses {result.parts.houses}
-              {result.parts.warmth ? ` · warmth ${result.parts.warmth}` : ''}
-              {result.parts.decor ? ` · decorations ${result.parts.decor}` : ''}
-              {result.parts.fame ? ` · fame ${result.parts.fame}` : ''}
+              {[
+                // A festival without a feast table (Midsummer) has no feast to report.
+                (def.feast !== false || result.parts.feast > 0) && `Feast ${Math.round(result.parts.feast)}`,
+                `music ${result.parts.music}`,
+                `houses ${result.parts.houses}`,
+                result.parts.warmth && `warmth ${result.parts.warmth}`,
+                result.parts.decor && `decorations ${result.parts.decor}`,
+                result.parts.fame && `fame ${result.parts.fame}`,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
             </p>
             <BreadLine bread={result.parts.bread} points={result.parts.breadPoints} />
             <p data-testid="festival-rewards">
