@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, fireEvent, cleanup, within } from '@testing-library/react';
+import { act, render, screen, fireEvent, cleanup, within } from '@testing-library/react';
 import { createInitialState } from '../sim/state';
 import balance from '../sim/balance.json';
 import { GameStore } from '../sim/store';
@@ -68,6 +68,64 @@ describe('EventCard', () => {
     store.setSpeed('paused');
     fireEvent.click(screen.getByRole('button', { name: /Keep it simple/ }));
     expect(store.speed).toBe('paused');
+  });
+});
+
+describe('EventCard keyboard', () => {
+  const card = () => screen.getByTestId('event-card');
+
+  it('is a modal dialog and says that time stands still', () => {
+    setup();
+    expect(card().getAttribute('aria-modal')).toBe('true');
+    expect(card().textContent).toContain('Time stands still until you choose');
+  });
+
+  it('focuses the first choice', () => {
+    setup();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /Spend 15 food/ }));
+  });
+
+  it('focuses the next choice when the first cannot be paid for', () => {
+    setup(2);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /Keep it simple/ }));
+  });
+
+  it('focuses the card that follows another', () => {
+    const store = setup();
+    act(() => {
+      (document.activeElement as HTMLElement).blur();
+      store.state.events.pending = { id: 'pedlar-seed', day: 1 };
+      store.setSpeed('paused');
+    });
+    expect(card().contains(document.activeElement)).toBe(true);
+  });
+
+  it('keeps keys from the game behind it, and lets Space neither play nor choose', () => {
+    const store = setup();
+    const heard = vi.fn();
+    window.addEventListener('keydown', heard);
+    const plain = fireEvent.keyDown(document.activeElement!, { key: ' ' });
+    fireEvent.keyDown(document.activeElement!, { key: 'b' });
+    window.removeEventListener('keydown', heard);
+    expect(plain).toBe(false); // default prevented
+    expect(heard).not.toHaveBeenCalled();
+    expect(store.state.events.pending).toBeDefined();
+  });
+
+  it('keeps Tab inside the card', () => {
+    setup();
+    const first = screen.getByRole('button', { name: /Spend 15 food/ });
+    const last = screen.getByRole('button', { name: /Keep it simple/ });
+    last.focus();
+    fireEvent.keyDown(last, { key: 'Tab' });
+    expect(document.activeElement).toBe(first);
+    fireEvent.keyDown(first, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(last);
+  });
+
+  it('keeps the focus when the backdrop is pressed', () => {
+    setup();
+    expect(fireEvent.mouseDown(card().parentElement!)).toBe(false);
   });
 });
 
