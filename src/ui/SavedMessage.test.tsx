@@ -5,6 +5,7 @@ import { GameStore } from '../sim/store';
 import { startAutosave } from './autosave';
 import { SavedMessage, SAVED_MESSAGE_MS } from './SavedMessage';
 import { GameProvider } from './useGame';
+import { memoryStorage } from '../sim/testing/memoryStorage';
 
 let stop = () => {};
 
@@ -67,9 +68,9 @@ describe('SavedMessage', () => {
     act(() => store.newGame('A', 1));
     const saved = new GameStore();
     saved.state.day = 7;
-    let json = '';
-    saved.save({ getItem: () => null, setItem: (_, v) => (json = v) });
-    act(() => void store.load({ getItem: () => json, setItem: () => {} }));
+    const storage = memoryStorage();
+    saved.save(storage);
+    act(() => expect(store.load(storage)).toBe(true));
     change(store, () => {});
     expect(message()).toBeNull();
   });
