@@ -388,6 +388,8 @@ nav.menu-buttons button { font-size: 24px; padding: 12px 16px; }
 /* It takes the pointer itself, not only its cards, so its scrollbar can be pressed and dragged. */
 .alerts { width: 100%; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; pointer-events: auto; }
 .alerts > * { pointer-events: auto; }
+/* With nothing but minimized bars it is no wider than they are, so the space beside them stays the village's. */
+.alerts:not(:has(> .panel)) { width: auto; }
 .panel .close { position: absolute; right: 8px; top: 8px; }
 .inspector h2, .dock-panel .panel > h2 { padding-right: 24px; }
 

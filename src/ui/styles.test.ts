@@ -226,4 +226,8 @@ describe('the cards scrollbar', () => {
   it('can be pressed and dragged (#771)', () => {
     expect(declarationsFor('.alerts')).toMatch(/pointer-events:\s*auto/);
   });
+
+  it('takes no room beside minimized bars, so clicks there reach the village', () => {
+    expect(declarationsFor('.alerts:not(:has(> .panel))')).toMatch(/(^|;|\s)width:\s*auto/);
+  });
 });
