@@ -154,3 +154,26 @@ describe('the manual save', () => {
     expect(new GameStore().hasSave(broken, 'manual')).toBe(false);
   });
 });
+
+describe('a save from the four-minute day', () => {
+  /** Loads a version 11 save whose clock stood `ms` into a day of 235 s of daylight and 5 s of night. */
+  function loadOld(ms: number, bedtime?: number) {
+    const g = midday();
+    const storage = memory();
+    const clock = { ms, nightStart: 0.85, bedtime, sightTo: 0, speed: 'paused' };
+    storage.setItem('falu-save', JSON.stringify({ format: 'falu-save', version: 11, state: g.state, clock }));
+    const loaded = new GameStore();
+    expect(loaded.load(storage)).toBe(true);
+    return loaded;
+  }
+
+  it('comes back at the same time of day', () => {
+    expect(loadOld(100_000).dayFraction).toBeCloseTo((100_000 / 235_000) * 0.85, 6);
+  });
+
+  it('comes back at the same point of the night', () => {
+    // In at 0.9: daylight ran to there, then 2 s of the fast-forwarded night had passed.
+    const atBed = (0.9 / 0.85) * 235_000;
+    expect(loadOld(atBed + 2000, 0.9).dayFraction).toBeCloseTo(0.9 + (2000 / 5000) * 0.1, 6);
+  });
+});
