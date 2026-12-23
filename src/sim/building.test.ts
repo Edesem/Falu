@@ -18,9 +18,10 @@ import {
 } from './building';
 import { obbCorners } from './geom';
 import { stepWork, WORK_DAY } from './orders';
+import { buildSpot } from './slots';
 import { BUILDING_SPECS, type BuildingKind, type Plot } from './map';
 import { isOpenGround } from './world';
-import { type GameState } from './state';
+import { type GameState, type Villager } from './state';
 /** These tests place buildings anywhere on the map, so the fog is lifted. */
 import { createOpenFullVillage as createFullVillage } from './testing/openMap';
 import { bareWorld, poseFor } from './testing/testPose';
@@ -43,6 +44,12 @@ function freePlot(s: GameState): { plot: Plot; pose: Pose } {
   expect(markPlot(s, 24.5, 14.5)).toBeNull();
   const plot = s.plots[s.plots.length - 1];
   return { plot, pose: plotHousePose(plot, 'house') };
+}
+
+/** As if they had camped on their place beside the site: no walk before work. */
+function wakeOnSite(s: GameState, v: Villager, site: GameState['buildings'][number]) {
+  const [x, y] = buildSpot(s, site, 0);
+  v.camp = { x, y };
 }
 
 describe('streets and plots', () => {
@@ -165,6 +172,7 @@ describe('construction', () => {
     const { pose } = freePlot(s);
     placeBuilding(s, 'house', pose.x, pose.y, pose.rot);
     const site = s.buildings[s.buildings.length - 1];
+    wakeOnSite(s, worker, site);
     const perDay = (balance.secondsPerDay - balance.nightSeconds) / balance.nightStartsAt;
     const at = 10 / perDay; // the day starts at dawn: the work counts from the first second
     stepWork(s, at);
@@ -182,6 +190,7 @@ describe('construction', () => {
     const { pose } = freePlot(s);
     placeBuilding(s, 'house', pose.x, pose.y, pose.rot);
     const site = s.buildings[s.buildings.length - 1];
+    wakeOnSite(s, worker, site);
     const perDay = (balance.secondsPerDay - balance.nightSeconds) / balance.nightStartsAt;
     stepWork(s, 99 / perDay);
     expect(site.done).toBe(false);
@@ -199,6 +208,7 @@ describe('construction', () => {
     const { pose } = freePlot(s);
     placeBuilding(s, 'house', pose.x, pose.y, pose.rot);
     const site = s.buildings[s.buildings.length - 1];
+    wakeOnSite(s, worker, site);
     const perDay = (balance.secondsPerDay - balance.nightSeconds) / balance.nightStartsAt;
     expect(WORK_DAY.atWork * perDay).toBeGreaterThan(3); // the dead time there would be
     stepWork(s, 3 / perDay);

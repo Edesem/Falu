@@ -5,6 +5,7 @@ const { readFileSync } = (await import(/* @vite-ignore */ fsModule)) as { readFi
 const css = readFileSync(new URL('./styles.css', import.meta.url), 'utf8');
 const logCss = readFileSync(new URL('./villageLog.css', import.meta.url), 'utf8');
 const villageCss = readFileSync(new URL('./villagePanel.css', import.meta.url), 'utf8');
+const appSource = readFileSync(new URL('./App.tsx', import.meta.url), 'utf8');
 
 /** The declarations of every rule whose selector list contains this exact selector. */
 function declarationsFor(selector: string): string {
@@ -154,5 +155,24 @@ describe('the ☰ menu', () => {
     const layer = (selector: string) => Number(declarationsFor(selector).match(/z-index:\s*(\d+)/)?.[1] ?? 0);
     expect(layer('.name-badge')).toBeGreaterThan(layer('.topbar'));
     expect(layer('.name-badge')).toBeLessThan(layer('.modal-backdrop'));
+  });
+});
+
+describe('the right-hand column where the dock reaches under it', () => {
+  // The dock is about 600px wide and centred, the corner 230px plus its margin: they meet in a window up to 1080px wide.
+  const block = (query: string) => css.split(`@media ${query} {`)[1]?.split('\n}')[0] ?? '';
+
+  it('ends above the dock, so the map never lies on the toolbar', () => {
+    const tall = block('(max-width: 1080px) and (min-height: 561px)');
+    expect(tall).toMatch(/\.right-column \{ bottom: 134px; \}/);
+    // The column already stands clear of the dock, so a corner without the map keeps no room for it.
+    expect(tall).toMatch(/\.map-corner \{ min-height: 0; \}/);
+  });
+
+  it('lies under the dock and its open panel, so neither is covered', () => {
+    // At every height: a landscape phone has no room above the dock, and an open panel rises over the corner anywhere.
+    expect(block('(max-width: 1080px)')).toMatch(/\.map-corner \{ z-index: 0; \}/);
+    // Both at layer 0, the one drawn later is on top: the dock has to come after the column.
+    expect(appSource.indexOf('<Dock />')).toBeGreaterThan(appSource.indexOf('<RightColumn />'));
   });
 });

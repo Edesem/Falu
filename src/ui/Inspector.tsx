@@ -312,6 +312,8 @@ function siteMessage(st: SiteStatus): string {
   switch (st.state) {
     case 'working':
       return `${st.crew} ${st.crew === 1 ? 'builder is' : 'builders are'} on it`;
+    case 'onTheWay':
+      return `${st.crew} ${st.crew === 1 ? 'builder is' : 'builders are'} on the way`;
     case 'needsBuilder':
       return 'Nobody is building this yet: give a villager the Builder job, or send one here.';
     case 'queued':

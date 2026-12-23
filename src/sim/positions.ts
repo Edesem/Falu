@@ -6,7 +6,7 @@ import { attendsFono, fonoOpen, isYoung } from './fonoAttendance';
 import { carolSingers, festivalById, festivalIdToday } from './festival';
 import { JOB_SPECS } from './jobs';
 import { bankPoint, distanceToWater, riverBankPoint } from './world';
-import { doorPoint, gatherSpot, homePoint, standingSpot, spotBeside, yardOf, yardPoint, villageCentre, familyHouse, tooFarForHome, wakesAt, walkerSpot, walkUnitsPerDay, roundSpot, WORK_DAY, bedOf, wayTo } from './orders';
+import { doorPoint, gatherSpot, homePoint, standingSpot, builderSpot, yardOf, yardPoint, villageCentre, familyHouse, tooFarForHome, wakesAt, walkerSpot, walkUnitsPerDay, roundSpot, WORK_DAY, bedOf, wayTo } from './orders';
 import type { Spot } from './doors';
 import { buildSpot, edgeSpot, slotPoint } from './slots';
 import { builderSite } from './houseUpgrades';
@@ -130,8 +130,7 @@ export function workplaceOf(s: GameState, v: Villager): Point {
   if (v.job === 'fisher') return pondEdge(s, i);
   if (v.job === 'builder') {
     const site = builderSite(s);
-    // A house being upgraded is finished, its footprint is walls: the crew works in the yard around it.
-    if (site) return siteDone(site) ? spotBeside(s, site, v) : buildSpot(s, site, i);
+    if (site) return builderSpot(s, site, v);
     return homeOf(s, v);
   }
   const places = workplaces(s, v.job);
