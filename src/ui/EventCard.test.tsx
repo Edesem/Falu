@@ -70,3 +70,11 @@ describe('EventCard', () => {
     expect(store.speed).toBe('paused');
   });
 });
+
+describe('EventCard consequences', () => {
+  it('says on each choice what it will do', () => {
+    setup();
+    expect(screen.getByRole('button', { name: /Spend 15 food/ }).textContent).toContain('Happy village for 5 days · +1 Renown');
+    expect(screen.getByRole('button', { name: /Keep it simple/ }).textContent).toContain('Nothing changes');
+  });
+});

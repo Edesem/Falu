@@ -112,6 +112,8 @@ h2 { font: 600 16px/1.2 var(--serif); margin: 0 0 8px; color: var(--wood); lette
 .modal::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 6px; background: var(--folk-band); }
 .modal h2 { font-size: 24px; }
 .modal .story { font-style: italic; }
+.event-card p button { width: 100%; }
+.event-card button .outcome { display: block; font-size: 14px; white-space: pre-line; }
 .decision p { margin: 0 0 4px; }
 .log ul { list-style: none; margin: 0; padding: 0; font-size: 13px; }
 .log li { margin: 4px 0; }

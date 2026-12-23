@@ -1,0 +1,65 @@
+import { eventById, type EventOption } from '../sim/events';
+import { PASSING_PLACES, PLACES } from '../sim/placeCards';
+import { EVENTS } from '../sim/events';
+import { createInitialState } from '../sim/state';
+import { optionOutcomes } from './optionOutcomes';
+
+const fresh = () => createInitialState(1);
+const option = (id: string, i: number): EventOption => eventById(id)!.options[i];
+
+describe('optionOutcomes', () => {
+  it('names the goods, Renown and happy days an option brings', () => {
+    expect(optionOutcomes(fresh(), option('old-orchard', 0))).toEqual(['+45 food']);
+    expect(optionOutcomes(fresh(), option('ruined-chapel', 1))).toEqual(['+4 Renown', 'Happy village for 5 days']);
+    expect(optionOutcomes(fresh(), option('sweet-spring', 0))).toEqual(['+25 coins']);
+  });
+
+  it('shows both ways a gamble can go, with their chances', () => {
+    expect(optionOutcomes(fresh(), option('wild-bees', 0))).toEqual(['60% chance: +35 food, happy village for 4 days\nOtherwise: +8 food']);
+  });
+
+  it('says when nothing changes', () => {
+    expect(optionOutcomes(fresh(), option('lost-goose', 0))).toEqual(['Nothing changes']);
+    expect(optionOutcomes(fresh(), option('mushrooms', 1))).toEqual(['Nothing changes']);
+  });
+
+  it('does not promise more lost goods than are in store', () => {
+    const s = fresh();
+    s.resources.reed = 3;
+    expect(optionOutcomes(s, option('spring-flood', 1))).toEqual(['-3 reed']);
+  });
+
+  it('counts only the grown-ups who can really be spared', () => {
+    const s = fresh();
+    expect(optionOutcomes(s, option('kalaka', 0))).toEqual(['2 villagers away for 3 days', '+2 Renown']);
+    s.villagers = s.villagers.slice(0, 0);
+    expect(optionOutcomes(s, option('kalaka', 0))).toEqual(['+2 Renown']);
+  });
+
+  it('warns that a sheep may be lost, only when there are sheep', () => {
+    const s = fresh();
+    s.nodes = s.nodes.filter((n) => n.kind !== 'sheep');
+    expect(optionOutcomes(s, option('wolves', 1))).toEqual(['Nothing changes']);
+    s.nodes.push({ id: 9999, kind: 'sheep', x: 1, y: 1 } as (typeof s.nodes)[number]);
+    expect(optionOutcomes(s, option('wolves', 1))).toEqual(['40% chance to lose a sheep']);
+  });
+
+  it('says when no family can come', () => {
+    const s = fresh();
+    expect(optionOutcomes(s, option('wandering-craftsman', 0))).toEqual(['No family can come without an empty house']);
+  });
+
+  it('names who learns, and by how much', () => {
+    const s = fresh();
+    const v = s.villagers[0];
+    expect(optionOutcomes(s, option('charcoal-camp', 1), v)).toEqual([`${v.name}: +20% woodcutter skill`]);
+    v.skills.woodcutter = 0.5;
+    expect(optionOutcomes(s, option('charcoal-camp', 1), v)).toEqual([`${v.name} is already a master woodcutter`]);
+  });
+
+  it('has words for every option of every card', () => {
+    for (const def of [...EVENTS, ...PLACES, ...PASSING_PLACES]) {
+      for (const opt of def.options) expect(optionOutcomes(fresh(), opt).join(''), `${def.id}: ${opt.label}`).not.toBe('');
+    }
+  });
+});

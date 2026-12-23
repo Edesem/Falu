@@ -1,9 +1,10 @@
 import { eventById, optionProblem } from '../sim/events';
 import { RESOURCES } from '../sim/state';
 import { fmt } from './labels';
+import { optionOutcomes } from './optionOutcomes';
 import { useGame } from './useGame';
 
-/** The seasonal event waiting for an answer: two options, each with its cost. Answering carries the game on. */
+/** The seasonal event waiting for an answer: two options, each with its cost and what it will do. Answering carries the game on. */
 export function EventCard() {
   const game = useGame();
   const { state } = game;
@@ -11,6 +12,7 @@ export function EventCard() {
   if (!def) return null;
   // A place's card opens in the middle of the day, after any market or festival window of that day has been closed.
   const visit = state.events.pending?.placeId !== undefined;
+  const visitor = state.villagers.find((v) => v.id === state.events.pending?.villagerId);
   return (
     <div className="modal-backdrop">
       <div className="modal event-card" role="dialog" aria-label={def.title} data-testid="event-card">
@@ -36,6 +38,7 @@ export function EventCard() {
                 {opt.label}
                 {cost && ` (${cost})`}
                 {opt.needs && problem && <small> · {problem}</small>}
+                <small className="outcome">{optionOutcomes(state, opt, visitor).join(' · ')}</small>
               </button>
             </p>
           );
