@@ -1,7 +1,7 @@
 import balance from './balance.json';
 import { MinHeap } from './heap';
 import { roadRoute, routeCost } from './roads';
-import { obbCorners, pointInObb, type Pt } from './geom';
+import { closestOnSegment, obbCorners, pointInObb, type Pt } from './geom';
 import type { Building, GameMap, Plot } from './map';
 import type { GameNode } from './nodes';
 import { pathCrossings, type Crossing } from './crossings';
@@ -468,7 +468,40 @@ export function preferredWay(world: PathWorld, from: Pt, to: Pt, info?: { gaveUp
   const direct = findPath(world, from, to, info);
   if (!direct) return null;
   const road = roadRoute(world.map, from, to, (p, q) => findPath(world, p, q));
-  return road && routeCost(world.map, road) < routeCost(world.map, direct) ? road : direct;
+  if (!road || routeCost(world.map, road) >= routeCost(world.map, direct) || throughNode(world, road)) return direct;
+  shortest.set(road, pathLength(direct));
+  return road;
+}
+
+/** For a walk that goes round by the paths, how long the shortest one would have been. */
+const shortest = new WeakMap<readonly Pt[], number>();
+
+/** How far it is between a walk's ends the shortest way, which is less than its own length when it keeps to the paths. */
+export const shortestLength = (way: readonly Pt[]): number => shortest.get(way) ?? pathLength(way);
+
+/** Notes that `way` is `route` with more at its ends, so `shortestLength` still knows about it. */
+export function extendRoute(route: readonly Pt[], way: readonly Pt[]): void {
+  const direct = shortest.get(route);
+  if (direct !== undefined) shortest.set(way, direct + pathLength(way) - pathLength(route));
+}
+
+/** Whether a walk runs into a tree, bush or stone. Paths are not searched for a way round one that has grown on them. */
+function throughNode(world: PathWorld, way: readonly Pt[]): boolean {
+  const xs = way.map((p) => p[0]);
+  const ys = way.map((p) => p[1]);
+  const [minX, maxX, minY, maxY] = [Math.min(...xs) - 1, Math.max(...xs) + 1, Math.min(...ys) - 1, Math.max(...ys) + 1];
+  const ends = [way[0], way[way.length - 1]];
+  return world.nodes.some((n) => {
+    if (!solidNode(n) || n.x < minX || n.x > maxX || n.y < minY || n.y > maxY) return false;
+    const r = RADIUS[n.kind] ?? 0.3;
+    // Whoever stands right beside one (a woodcutter at their tree) is not stopped by it.
+    if (ends.some((e) => Math.hypot(n.x - e[0], n.y - e[1]) < r + WALK_CLEARANCE + 0.1)) return false;
+    return way.some((p, i) => {
+      if (!i) return false;
+      const q = closestOnSegment([n.x, n.y], way[i - 1], p);
+      return Math.hypot(q[0] - n.x, q[1] - n.y) < r;
+    });
+  });
 }
 
 /** How long a path is. */
@@ -508,7 +541,7 @@ const MAX_ROUTES = 4000;
 export function routeBetween(world: PathWorld, a: Pt, b: Pt): readonly Pt[] {
   // A house made large reaches further back, with no building added.
   const large = world.buildings.reduce((n, b) => n + (b.house?.size === 'large' ? 1 : 0), 0);
-  const sig = `${world.buildings.length}:${world.buildings.at(-1)?.id}:${large}|${world.plots.length}:${world.plots.at(-1)?.id}|${world.nodes.length}:${world.nodes.at(-1)?.id}|${streetsSignature(world.map)}:${world.map.paths.map((p) => Math.floor(p.built ?? -1)).join()}|${crossingsOf(world.map).length}`;
+  const sig = `${world.buildings.length}:${world.buildings.at(-1)?.id}:${large}|${world.plots.length}:${world.plots.at(-1)?.id}|${world.nodes.length}:${world.nodes.at(-1)?.id}|${streetsSignature(world.map)}:${world.map.paths.map((p) => Math.floor((p.built ?? -1) / balance.paths.rerouteSections)).join()}|${crossingsOf(world.map).length}`;
   let cache = routeCaches.get(world);
   if (!cache || cache.sig !== sig || cache.routes.size > MAX_ROUTES) routeCaches.set(world, (cache = { sig, routes: new Map() }));
   const key = (p: Pt, q: Pt) => `${p[0].toFixed(3)},${p[1].toFixed(3)}>${q[0].toFixed(3)},${q[1].toFixed(3)}`;

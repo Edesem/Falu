@@ -14,7 +14,7 @@ import { buildSpot } from './slots';
 import { inSolid, solidBox } from './solid';
 import type { Building } from './map';
 import { inRegion, inWater } from './world';
-import { blockedAt, findPath, pathLength, preferredWay, routeBetween, WALK_CLEARANCE } from './pathfinding';
+import { blockedAt, extendRoute, findPath, preferredWay, routeBetween, shortestLength, WALK_CLEARANCE } from './pathfinding';
 import { travelAlong, travelLength } from './roads';
 import { visitProblem } from './places';
 import { stepRoadwork, stopPaving } from './roadwork';
@@ -105,8 +105,19 @@ export function wayTo(s: GameState, from: Spot, to: Spot): readonly [number, num
   // Nothing leads to a shut-in door: straight there.
   if ((from.step && shutIn(s, from.step)) || (to.step && shutIn(s, to.step))) return [from, to];
   const route = routeBetween(s, from.step ?? from, to.step ?? to);
-  return [...(from.step ? [from] : []), ...route, ...(to.step ? [to] : [])];
+  // The same array each time, so what is worked out about a walk (its stretches on paths) is worked out once.
+  let known = doorWays.get(route);
+  if (!known) doorWays.set(route, (known = new Map()));
+  const key = `${from[0]},${from[1]},${!!from.step}|${to[0]},${to[1]},${!!to.step}`;
+  let way = known.get(key);
+  if (!way) {
+    known.set(key, (way = [...(from.step ? [from] : []), ...route, ...(to.step ? [to] : [])]));
+    extendRoute(route, way);
+  }
+  return way;
 }
+
+const doorWays = new WeakMap<readonly [number, number][], Map<string, readonly [number, number][]>>();
 
 /** Just outside the street side (the front, local -y) of a building: where loads are brought. */
 export function doorPoint(b: Pick<Building, 'x' | 'y' | 'rot' | 'h'>): [number, number] {
@@ -352,7 +363,8 @@ function along(s: GameState, from: Spot, to: Spot, f: number): [number, number] 
 export function tooFarForHome(s: GameState, home: Spot, spot: [number, number]): boolean {
   // The walk is never shorter than the straight line, so most far spots need no route.
   if (Math.hypot(home[0] - spot[0], home[1] - spot[1]) > O.campDistance) return true;
-  return pathLength(wayTo(s, spot, home)) > O.campDistance;
+  // By the shortest way: a path that goes round does not turn a walk home into a night out.
+  return shortestLength(wayTo(s, spot, home)) > O.campDistance;
 }
 
 /** Where someone's morning starts: last night's camp, or their own doorstep (nothing for a village with nowhere to sleep). */

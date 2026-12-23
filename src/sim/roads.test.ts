@@ -1,8 +1,9 @@
 import balance from './balance.json';
 import { applyCommand } from './commands';
-import { walkUnitsPerDay } from './orders';
+import { tooFarForHome, walkUnitsPerDay, wayTo } from './orders';
 import { pathLength, routeBetween, type Pt } from './pathfinding';
-import { distanceToPaths } from './paths';
+import { distanceToPaths, pathSamples, pointAtLength } from './paths';
+import { polylineLength } from './spline';
 import { villagerPosition } from './positions';
 import { travelAlong, travelLength } from './roads';
 import { bareWorld } from './testing/testPose';
@@ -103,5 +104,40 @@ describe('walks keep to the paths', () => {
     expect(routeBetween(s, at, end)).toHaveLength(2);
     s.map.paths[0].built = 100;
     expect(routeBetween(s, at, end).length).toBeGreaterThan(2);
+  });
+
+  it('keeps its routes while only a little more is paved', () => {
+    const { s, at } = stage();
+    const end: Pt = [at[0] + 15, at[1]];
+    lay(s, bend(at), 50);
+    const way = routeBetween(s, at, end);
+    s.map.paths[0].built = 51;
+    expect(routeBetween(s, at, end)).toBe(way);
+  });
+
+  it('goes round rather than follow a path through a tree that has grown on it', () => {
+    const { s, at } = stage();
+    lay(s, bend(at));
+    const line = pathSamples(s.map.paths[0]);
+    const [x, y] = pointAtLength(line, polylineLength(line) / 2);
+    s.nodes = [{ id: 1, kind: 'tree', x, y, amount: 10 }];
+    const way = routeBetween(s, at, [at[0] + 15, at[1]]);
+    expect(way).toHaveLength(2);
+  });
+
+  it('does not send someone to camp because the path home goes a long way round', () => {
+    const { s, at } = stage();
+    const far = balance.orders.campDistance * 0.9;
+    const home: Pt = [at[0] + far, at[1]];
+    lay(s, [at, [at[0] + far / 2, at[1] + far * 0.55], home]);
+    expect(pathLength(wayTo(s, at, home))).toBeGreaterThan(balance.orders.campDistance);
+    expect(tooFarForHome(s, home, at)).toBe(false);
+  });
+
+  it('works out a walk from a doorstep once, not every time it is asked', () => {
+    const { s, at } = stage();
+    const door = Object.assign([at[0], at[1]] as Pt, { step: [at[0] + 1, at[1]] as Pt });
+    const end: Pt = [at[0] + 10, at[1]];
+    expect(wayTo(s, door, end)).toBe(wayTo(s, door, end));
   });
 });
