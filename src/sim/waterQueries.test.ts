@@ -99,6 +99,24 @@ describe('paths and streams', () => {
     expect(s.map.paths).toHaveLength(0);
   });
 
+  it('does not count a crossing of another stream that the path neither entered nor left the water by', () => {
+    const s = world();
+    // A wide creek, and a short stream that runs into it from the north. The path dips into the creek and back out on the
+    // same bank, cutting across the short stream's mouth on the way.
+    s.map.streams = [straight('creek', [30, 20], [50, 20], 2), straight('creek', [40, 16], [40, 20.8], 0.6)];
+    expect(drawPath(s, [[37, 22], [40, 20.5], [43, 22]])).toMatch(/run along/i);
+    expect(s.map.paths).toHaveLength(0);
+  });
+
+  it('may cross a river at a creek mouth, entering or leaving the water by the creek', () => {
+    const s = world();
+    s.map.streams = [straight('river', [40, 0], [40, 40], 2), straight('creek', [30, 20], [40, 20], 1)];
+    // Into the creek from its south bank, over the river, out on the far side: the creek's own line is never crossed.
+    expect(drawPath(s, [[36, 21], [44, 19.5]])).toBeNull();
+    s.map.paths = [];
+    expect(drawPath(s, [[44, 19.5], [36, 21]])).toBeNull();
+  });
+
   it('may not end in the water', () => {
     const s = world();
     expect(drawPath(s, [[35, 20], [40, 20]])).toMatch(/water|river|creek/i);
