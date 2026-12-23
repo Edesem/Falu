@@ -69,9 +69,10 @@ describe('where the flock starts', () => {
 });
 
 describe('flock size over many seeds', () => {
-  it('always has at least the minimum number of sheep', () => {
-    for (let seed = 1; seed <= 8; seed++) expect(sheepOf(createFullVillage(seed, 'T', WITH_LAKE)).length).toBeGreaterThanOrEqual(balance.nodes.sheep.count[0]);
-  }, 60000);
+  // One test a seed: building a village is the slow part, and each gets the whole time limit to itself.
+  it.each([1, 2, 3, 4, 5, 6, 7, 8])('always has at least the minimum number of sheep (seed %i)', (seed) => {
+    expect(sheepOf(createFullVillage(seed, 'T', WITH_LAKE)).length).toBeGreaterThanOrEqual(balance.nodes.sheep.count[0]);
+  });
 });
 
 describe('killing sheep', () => {

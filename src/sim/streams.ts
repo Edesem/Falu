@@ -39,6 +39,50 @@ export function farFromStream(s: Stream, x: number, y: number, r: number): boole
   return x < b.minX - m || x > b.maxX + m || y < b.minY - m || y > b.maxY + m;
 }
 
+/** The side of a square of the lattice that stretches are filed under. */
+const CELL = 2;
+const stretches = new WeakMap<Stream, Map<number, number[]>>();
+const cellKey = (i: number, j: number) => i * 100_000 + j;
+const NONE: readonly number[] = [];
+
+/** The stretches (by the index of their first point) whose water can cover (x, y): any other is certainly dry there. Cached per stream object. */
+export function segmentsNear(s: Stream, x: number, y: number): readonly number[] {
+  let cells = stretches.get(s);
+  if (!cells) {
+    cells = new Map();
+    for (let i = 0; i + 1 < s.points.length; i++) {
+      const [ax, ay] = s.points[i];
+      const [bx, by] = s.points[i + 1];
+      const half = Math.max(s.widths[i], s.widths[i + 1]) / 2;
+      for (let cx = Math.floor((Math.min(ax, bx) - half) / CELL); cx <= Math.floor((Math.max(ax, bx) + half) / CELL); cx++) {
+        for (let cy = Math.floor((Math.min(ay, by) - half) / CELL); cy <= Math.floor((Math.max(ay, by) + half) / CELL); cy++) {
+          const key = cellKey(cx, cy);
+          const list = cells.get(key);
+          if (list) list.push(i);
+          else cells.set(key, [i]);
+        }
+      }
+    }
+    stretches.set(s, cells);
+  }
+  return cells.get(cellKey(Math.floor(x / CELL), Math.floor(y / CELL))) ?? NONE;
+}
+
+/** How far (x, y) is outside the water of one stretch: negative inside it. */
+function stretchDistance(s: Stream, i: number, x: number, y: number): number {
+  const [ax, ay] = s.points[i];
+  const dx = s.points[i + 1][0] - ax;
+  const dy = s.points[i + 1][1] - ay;
+  const len2 = dx * dx + dy * dy;
+  const t = len2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / len2)) : 0;
+  return Math.hypot(x - ax - dx * t, y - ay - dy * t) - (s.widths[i] + (s.widths[i + 1] - s.widths[i]) * t) / 2;
+}
+
+/** Whether a point is in the stream's water. The same as `streamDistance(s, x, y) < 0`, but quick however long the stream. */
+export function inStream(s: Stream, x: number, y: number): boolean {
+  return segmentsNear(s, x, y).some((i) => stretchDistance(s, i, x, y) < 0);
+}
+
 export interface NearestStream {
   /** Distance from the point to the centreline. */
   dist: number;
@@ -84,17 +128,9 @@ export function nearestOnStream(s: Stream, x: number, y: number): NearestStream 
  */
 export function streamDistance(s: Stream, x: number, y: number, limit = Infinity): number {
   if (farFromStream(s, x, y, limit)) return Infinity;
-  const pts = s.points;
-  const w = s.widths;
   let best = Infinity;
-  for (let i = 0; i + 1 < pts.length; i++) {
-    const ax = pts[i][0];
-    const ay = pts[i][1];
-    const dx = pts[i + 1][0] - ax;
-    const dy = pts[i + 1][1] - ay;
-    const len2 = dx * dx + dy * dy;
-    const t = len2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / len2)) : 0;
-    const d = Math.hypot(x - ax - dx * t, y - ay - dy * t) - (w[i] + (w[i + 1] - w[i]) * t) / 2;
+  for (let i = 0; i + 1 < s.points.length; i++) {
+    const d = stretchDistance(s, i, x, y);
     if (d < best) best = d;
   }
   return best;
