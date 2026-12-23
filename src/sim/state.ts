@@ -178,9 +178,9 @@ export type Task =
     };
 
 /** The jobs whose day is played live, load by load (see `rounds.ts`). */
-export type RoundJob = 'woodcutter' | 'farmer';
+export type RoundJob = 'woodcutter' | 'farmer' | 'fisher' | 'reedCutter' | 'clayDigger' | 'miner' | 'gatherer';
 
-/** Where a hut or field worker is in their present trip. */
+/** Where a worker who carries their work in is in their present trip. */
 export interface Round {
   job: RoundJob;
   /** Walking out to the work, working, carrying a load in, or finished for the day. */

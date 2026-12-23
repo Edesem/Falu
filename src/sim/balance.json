@@ -941,6 +941,11 @@
     "rounds": {
       "woodcutter": { "load": 10 },
       "farmer": { "load": 1 },
+      "fisher": { "load": 1 },
+      "reedCutter": { "load": 2 },
+      "clayDigger": { "load": 2 },
+      "miner": { "load": 5 },
+      "gatherer": { "load": 2 },
       "minWorkSeconds": 4,
       "dayShare": 0.95
     },

@@ -1,6 +1,7 @@
 /**
- * The live working day of the jobs that carry their work in: the woodcutter walks out to a tree near the hut, chops it and
- * brings the load to the hut; the farmer works the field and carries the harvest to the barn. A day still brings in what
+ * The live working day of the jobs that carry their work in. Woodcutters, miners and gatherers walk out to a tree, rock or
+ * bush near their building and take from it; farmers, reed cutters and clay diggers work their ground and fishers the bank.
+ * A woodcutter's loads go to the hut, everyone else's to the barn or a nearer storehouse. A day still brings in what
  * `dailyProduction` says: what is taken here comes off the day's share, and whatever is not carried in is paid at dusk.
  */
 import balance from './balance.json';
@@ -8,7 +9,7 @@ import { calendarOf } from './calendar';
 import { storageCap } from './building';
 import { reveal } from './fog';
 import { JOB_SPECS, noteNothingLeft, takenToday, workerOutputMultiplier } from './jobs';
-import { nodesInReach } from './nodeWork';
+import { NODE_JOBS, nodesInReach } from './nodeWork';
 import { takeFromNode, gatherable, type GameNode } from './nodes';
 import { wakesAt, yardOf, deposit, doorPoint, dropOffPoint, endRound, roundSpot, standingSpot, walkUnitsPerSecond, walkUnitsPerDay, wayTo, WORK_DAY } from './orders';
 import { travelLength } from './roads';
@@ -17,9 +18,18 @@ import type { Building } from './map';
 import type { GameState, Round, RoundJob, Villager } from './state';
 
 const R = balance.orders.rounds;
-const BUILDING: Record<RoundJob, Building['kind']> = { woodcutter: 'woodcutterHut', farmer: 'field' };
+/** The building each job's round is worked at; fishers need only the water. */
+const BUILDING: Record<RoundJob, Building['kind'] | null> = {
+  woodcutter: 'woodcutterHut',
+  farmer: 'field',
+  fisher: null,
+  reedCutter: 'reedBed',
+  clayDigger: 'clayPit',
+  miner: 'quarry',
+  gatherer: 'gatherersHut',
+};
 
-const isRoundJob = (job: Villager['job']): job is RoundJob => job === 'woodcutter' || job === 'farmer';
+const isRoundJob = (job: Villager['job']): job is RoundJob => job in BUILDING;
 
 const walk = (s: GameState, a: Point, b: Point): number => travelLength(s.map, wayTo(s, a, b));
 
@@ -30,7 +40,10 @@ function workplaceBuilding(s: GameState, v: Villager, job: RoundJob): Building |
   return places[i % places.length];
 }
 
-/** Where the load goes: the woodcutter's own hut, or for the farmer the barn or a nearer storehouse. */
+/** Whether the village has somewhere for this job's round: its building, if it needs one. */
+const hasWorkplace = (s: GameState, v: Villager, job: RoundJob): boolean => !BUILDING[job] || !!workplaceBuilding(s, v, job);
+
+/** Where the load goes: the woodcutter's own hut, or for everyone else the barn or a nearer storehouse. */
 function roundDoor(s: GameState, v: Villager, job: RoundJob, from: Point): Point {
   return job === 'woodcutter' ? doorPoint(workplaceBuilding(s, v, job)!) : dropOffPoint(s, v, from);
 }
@@ -43,23 +56,23 @@ function left(s: GameState, v: Villager, job: RoundJob): number {
   return Math.max(0, Math.min(share, room));
 }
 
-/** The tree this woodcutter goes for: the nearest to the huts, the next one along for each fellow cutter. */
-function pickTree(s: GameState, v: Villager): GameNode | undefined {
-  const trees = nodesInReach(s, 'woodcutter');
-  const i = s.villagers.filter((o) => o.job === 'woodcutter').indexOf(v);
-  return trees[i % trees.length];
+/** The tree, rock or bush this worker goes for: the nearest to the huts, the next one along for each fellow worker. */
+function pickNode(s: GameState, v: Villager, job: RoundJob): GameNode | undefined {
+  const nodes = nodesInReach(s, job);
+  const i = s.villagers.filter((o) => o.job === job).indexOf(v);
+  return nodes[i % nodes.length];
 }
 
-/** Sends a woodcutter to their next tree, or a farmer back to their place in the field, from where they stand. */
+/** Sends a worker to their next node, or back to their place at the work, from where they stand. */
 function setOut(s: GameState, v: Villager, r: Round, from: Point): void {
-  if (r.job === 'woodcutter') {
-    const tree = pickTree(s, v);
-    if (!tree) {
-      noteNothingLeft(s, 'woodcutter');
+  if (NODE_JOBS[r.job]) {
+    const node = pickNode(s, v, r.job);
+    if (!node) {
+      noteNothingLeft(s, r.job);
       return head(s, v, r, from);
     }
-    r.nodeId = tree.id;
-    r.at = standingSpot(tree, from, v.id);
+    r.nodeId = node.id;
+    r.at = standingSpot(node, from, v.id);
   } else r.at = workplaceOf(s, v);
   r.from = from;
   r.leg = 'out';
@@ -89,7 +102,7 @@ function step(s: GameState, v: Villager, r: Round, dt: number, window: number): 
     else {
       deposit(s, v);
       // A full store leaves the load in their hands: they wait with it by the door.
-      if (!v.carrying && (r.job === 'farmer' || left(s, v, r.job) > 0)) return setOut(s, v, r, r.door!);
+      if (!v.carrying && (r.job === 'farmer' || left(s, v, r.job) > 1e-9)) return setOut(s, v, r, r.door!);
       r.at = r.door!;
       r.leg = 'done';
     }
@@ -114,10 +127,10 @@ function step(s: GameState, v: Villager, r: Round, dt: number, window: number): 
   const walking = (trips * 2 * walk(s, door, r.at)) / walkUnitsPerSecond(s);
   const seconds = Math.max(trips * R.minWorkSeconds, window * R.dayShare - walking);
   let got = Math.min((total / seconds) * dt, share, load - held);
-  if (r.job === 'woodcutter') {
-    const tree = s.nodes.find((n) => n.id === r.nodeId);
-    if (!tree || !gatherable(s, tree)) return setOut(s, v, r, r.at);
-    got = takeFromNode(s, tree.id, got);
+  if (NODE_JOBS[r.job]) {
+    const node = s.nodes.find((n) => n.id === r.nodeId);
+    if (!node || !gatherable(s, node)) return setOut(s, v, r, r.at);
+    got = takeFromNode(s, node.id, got);
   }
   if (got > 0) {
     v.carrying = { resource, amount: held + got, hut: (v.carrying?.hut ?? 0) + got };
@@ -129,7 +142,7 @@ function step(s: GameState, v: Villager, r: Round, dt: number, window: number): 
 /** Starts a round at the workplace, once they have got there. */
 function begin(s: GameState, v: Villager, job: RoundJob): void {
   // Out of season there is no work to go to (`workplaceOf` keeps them at home).
-  if (!workplaceBuilding(s, v, job) || JOB_SPECS[job].perDay[calendarOf(s.day).season] === 0) return;
+  if (!hasWorkplace(s, v, job) || JOB_SPECS[job].perDay[calendarOf(s.day).season] === 0) return;
   const start = workplaceOf(s, v);
   const l = v.lead;
   if (l && s.day - l.day + s.dayClock - l.at < walk(s, [l.x, l.y], start) / walkUnitsPerDay(s, l.day)) return;
@@ -142,7 +155,7 @@ function begin(s: GameState, v: Villager, job: RoundJob): void {
   const idle = left(s, v, job) <= 1e-9 || (!!v.carrying && v.carrying.resource !== JOB_SPECS[job].resource);
   const r: Round = { job, leg: idle ? 'done' : 'work', at: start, t: 0 };
   v.round = r;
-  if (!idle && job === 'woodcutter') setOut(s, v, r, start);
+  if (!idle && NODE_JOBS[job]) setOut(s, v, r, start);
 }
 
 /**
@@ -158,7 +171,7 @@ export function stepRounds(s: GameState, from: number, to: number, nightStart = 
   let active = false;
   for (const v of s.villagers) {
     const r = v.round;
-    if (r && (v.task || v.job !== r.job || !workplaceBuilding(s, v, r.job))) endRound(s, v, Math.min(from, WORK_DAY.leaveWork));
+    if (r && (v.task || v.job !== r.job || !hasWorkplace(s, v, r.job))) endRound(s, v, Math.min(from, WORK_DAY.leaveWork));
   }
   if (b > a) {
     const window = WORK_DAY.leaveWork * perDay;
