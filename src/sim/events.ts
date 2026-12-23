@@ -77,6 +77,8 @@ export interface EventDef {
     festivalAhead?: boolean;
     /** This purchased upgrade is not yet at its top level. */
     upgradeOpen?: 'seed' | 'tools';
+    /** There is a hidden place the village has not heard of. */
+    unheardPlace?: boolean;
     /** The village has people of these age groups. */
     people?: ('child' | 'elder')[];
     /** At least one of these cultures lives in the village. */
@@ -118,6 +120,7 @@ function conditionsMet(state: GameState, def: EventDef): boolean {
   if (c.minResources && Object.entries(c.minResources).some(([r, n]) => state.resources[r as Resource] < (n ?? 0))) return false;
   if (c.festivalAhead && !(state.festival.next && state.festival.next.day >= state.day)) return false;
   if (c.upgradeOpen && upgradeLevel(state, c.upgradeOpen) >= balance.purchases[c.upgradeOpen].max) return false;
+  if (c.unheardPlace && !unheardPlace(state)) return false;
   if (c.people?.some((g) => !state.villagers.some((v) => ageGroupOf(v) === g))) return false;
   if (c.cultures && !state.families.some((f) => f.leftOnDay === undefined && c.cultures!.includes(f.culture))) return false;
   return true;
@@ -135,23 +138,27 @@ export function eligibleEvents(state: GameState): EventDef[] {
 }
 
 export function newEvents(): EventsState {
-  return { history: [], away: [] };
+  return { history: [], days: [], away: [] };
 }
 
 const rngFor = (state: GameState, salt: number) => createRng((state.rngSeed ^ Math.imul(state.day + 1, 0x9e3779b1) ^ salt) >>> 0);
 
-/** Picks this season's event day (or none) once, from the seed. The first season is quiet. */
-export function scheduleSeasonEvent(state: GameState): void {
+/**
+ * Draws this season's event days once, from the seed: a day in each of `events.windows` (days of the season, set between the market
+ * days so that the waits are short), the last window only now and then. None in the game's first days, or on a day already over
+ * (a save from before the draw).
+ */
+export function scheduleSeasonEvents(state: GameState): void {
   const season = seasonIndexOf(state.day);
   if (state.events.scheduledSeason === season) return;
   state.events.scheduledSeason = season;
-  state.events.nextDay = undefined;
   const rng = createRng((state.rngSeed ^ Math.imul(season + 1, 0x85ebca6b)) >>> 0);
-  const chance = rng();
-  const offset = Math.floor(rng() * SEASON_DAYS);
-  const day = season * SEASON_DAYS + offset;
-  if (chance >= balance.events.chancePerSeason || day < balance.events.firstDay) return;
-  state.events.nextDay = day;
+  state.events.days = balance.events.windows.flatMap(({ from, to, chance }) => {
+    const [comes, at] = [rng() < chance, rng()];
+    const first = Math.max(season * SEASON_DAYS + from - 1, balance.events.firstDay);
+    const day = first + Math.floor(at * (season * SEASON_DAYS + to - first));
+    return comes && day >= state.day ? [day] : [];
+  });
 }
 
 export function busyToday(state: GameState): boolean {
@@ -168,13 +175,14 @@ export function triggerEvent(state: GameState, id: string): string | null {
   return null;
 }
 
-/** Runs once a day: rolls the season's event when its day comes, never on a festival or market day. */
+/** Runs once a day: rolls an event when one of the season's days comes, never on a festival or market day nor soon after the last card. */
 export function rollEvent(state: GameState): void {
-  scheduleSeasonEvent(state);
-  const { nextDay, pending } = state.events;
-  if (nextDay === undefined || pending || state.day < nextDay) return;
-  if (busyToday(state)) return; // waits for the next quiet day
-  state.events.nextDay = undefined;
+  scheduleSeasonEvents(state);
+  const { days, pending, history } = state.events;
+  if (days.length === 0 || pending || state.day < days[0]) return;
+  const last = history.at(-1)?.day;
+  if (busyToday(state) || (last !== undefined && state.day - last < balance.events.minGapDays)) return; // waits for the next quiet day
+  days.shift();
   const pool = eligibleEvents(state);
   if (pool.length === 0) return;
   let roll = rngFor(state, 0x2545f491)() * pool.reduce((sum, e) => sum + e.weight, 0);

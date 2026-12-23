@@ -318,9 +318,9 @@ export interface EventsState {
   /** The event card waiting for the player's answer; `placeId` and `villagerId` when someone reached a hidden place. */
   pending?: { id: string; day: number; placeId?: number; villagerId?: number };
   history: { id: string; day: number; option: number }[];
-  /** The season (days / daysPerSeason) whose event day has been drawn, and that day. */
+  /** The season (days / daysPerSeason) whose event days have been drawn, and those still to come, earliest first. */
   scheduledSeason?: number;
-  nextDay?: number;
+  days: number[];
   /** Workers away on an errand, who return to `job` on day `until`. */
   away: { villagerId: number; job: Job; until: number }[];
 }
@@ -467,7 +467,7 @@ function generateInitialState(seed: number, villageName: string, kind: 'bare' | 
     renown: 0,
     progression: newProgression(),
     goals: newGoals(),
-    events: { history: [], away: [] },
+    events: { history: [], days: [], away: [] },
     fono: emptyFono(),
   };
   for (const f of families) {

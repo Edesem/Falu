@@ -187,11 +187,11 @@ describe('visiting a place', () => {
 
 describe('a walk that ends overnight', () => {
   it('waits until market day or a season summary is dealt with before its card opens', () => {
-    for (const day of [balance.market.dayOfSeason, balance.daysPerSeason]) {
+    for (const day of [balance.market.daysOfSeason[0], balance.daysPerSeason]) {
       const store = new GameStore(fresh());
       const s = store.state;
       s.day = day;
-      while (calendarOf(s.day + 1).dayOfSeason !== (day === balance.daysPerSeason ? 1 : balance.market.dayOfSeason)) s.day++;
+      while (calendarOf(s.day + 1).dayOfSeason !== (day === balance.daysPerSeason ? 1 : balance.market.daysOfSeason[0])) s.day++;
       if (day !== balance.daysPerSeason) s.families.push({ ...s.families[0], id: 99 }, { ...s.families[0], id: 98 });
       const p = openPlaces(s)[0];
       const v = s.villagers[0];

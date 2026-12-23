@@ -29,12 +29,13 @@ function renderWith(ui: React.ReactNode, store = new GameStore(createFullVillage
 }
 
 /** The day the market opens (calendar days count from 1). */
-const MARKET = balance.market.dayOfSeason - 1;
+const MARKET = balance.market.daysOfSeason[0] - 1;
 
 describe('MarketDay', () => {
   it('opens on market day with the three neighbours and lets you sell', () => {
     const store = new GameStore(createFullVillage());
     while (store.state.day < MARKET) advanceDay(store.state);
+    store.state.events.pending = undefined; // a card opened on the way
     store.state.summary = undefined;
     renderWith(<MarketDay />, store);
     const dialog = screen.getByRole('dialog');
@@ -120,7 +121,12 @@ describe('MarketDay notices', () => {
     fireEvent.click(screen.getByRole('button', { name: 'raise' }));
     act(() => {
       store.speed = 'normal';
-      while (!store.state.market?.open) store.elapse(10_000);
+      while (!store.state.market?.open) {
+        store.elapse(10_000);
+        if (!store.state.events.pending) continue;
+        store.dispatch({ type: 'answerEvent', option: 1 }); // an event card on the way stops the clock
+        store.resume();
+      }
       store.state.summary = undefined;
       store.speed = 'paused';
       store.elapse(0);

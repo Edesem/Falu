@@ -12,6 +12,13 @@ const IDS = [
   'kalaka', 'mushrooms', 'wedding-feast', 'wandering-craftsman', 'lost-goose',
   'pedlar-seed', 'wolves', 'spring-flood', 'roma-band', 'sick-child', 'storm-trees', 'golden-week',
 ];
+/** Added with the four-minute days, when two or three cards a season replaced one. */
+const MORE = [
+  'storks', 'late-frost', 'berry-canes', 'drovers-lamb', 'dry-spell', 'bee-swarm', 'hay-before-rain', 'travellers-tale', 'timber-merchant', 'tinkers-cart',
+  'plums', 'wild-geese', 'poor-harvest', 'fireside-tales', 'snowed-in', 'ice-on-the-pond', 'good-sledging', 'fish-in-the-stream', 'lost-purse', 'old-oak',
+  'travellers-at-dusk', 'footrace', 'stray-dog',
+];
+const ALL = [...IDS, ...MORE];
 const BANNED = /expel|expulsion|convert|conversion|ethnic|feud|raid|brawl|riot|\bwar\b|attack|persecut|exile/i;
 const D = balance.daysPerSeason;
 
@@ -19,9 +26,9 @@ const fresh = (): GameState => createInitialState(3, 'Test');
 const open = (s: GameState, id: string) => new GameStore(s).triggerEvent(id);
 const answer = (s: GameState, option: number) => applyCommand(s, { type: 'answerEvent', option });
 
-describe('the first twelve events (#458)', () => {
-  it('has all twelve, each with a free option and no conflict wording', () => {
-    expect(EVENTS.map((e) => e.id).sort()).toEqual([...IDS].sort());
+describe('the event cards (#458)', () => {
+  it('has them all, each with a free option and no conflict wording', () => {
+    expect(EVENTS.map((e) => e.id).sort()).toEqual([...ALL].sort());
     for (const e of EVENTS) {
       expect(e.options.some((o) => !o.cost), e.id).toBe(true);
       const words = [e.title, e.text, ...e.options.map((o) => o.label), ...e.options.flatMap((o) => o.effects.map((x) => (x.kind === 'chronicle' ? x.text : '')))].join(' ');
@@ -35,15 +42,20 @@ describe('the first twelve events (#458)', () => {
 
   it('spreads over the year', () => {
     for (const s of ['spring', 'summer', 'autumn', 'winter'] as const)
-      expect(EVENTS.filter((e: EventDef) => e.seasons.includes(s)).length, s).toBeGreaterThanOrEqual(2);
+      expect(EVENTS.filter((e: EventDef) => e.seasons.includes(s)).length, s).toBeGreaterThanOrEqual(10);
   });
 
-  it.each(IDS)('%s opens from the dev menu and both options answer', (id) => {
+  it('keeps every card to a title and about 40 words', () => {
+    for (const e of EVENTS) expect(e.text.split(' ').length, e.id).toBeLessThanOrEqual(40);
+  });
+
+  it.each(ALL)('%s opens from the dev menu and both options answer', (id) => {
     for (const option of [0, 1]) {
       const s = fresh();
       s.resources.coins = 500;
       s.resources.food = 500;
       s.resources.reed = 50;
+      s.resources.wood = 200;
       expect(open(s, id)).toBeNull();
       expect(s.events.pending?.id).toBe(id);
       expect(answer(s, option)).toBeNull();
@@ -205,11 +217,35 @@ describe('the first twelve events (#458)', () => {
     expect(b.festival.joyUntilDay).toBeGreaterThan(b.day);
   });
 
+  it('travellers-tale: supper buys word of a hidden place', () => {
+    const s = fresh();
+    s.resources.food = 50;
+    const known = () => s.places.filter((p) => p.rumouredOn !== undefined || p.seenOn !== undefined).length;
+    const before = known();
+    open(s, 'travellers-tale');
+    expect(answer(s, 0)).toBeNull();
+    expect(known()).toBe(before + 1);
+  });
+
+  it('drovers-lamb and berry-canes set something down near the village', () => {
+    const s = fresh();
+    s.resources.food = 100;
+    const count = (kind: string) => s.nodes.filter((n) => n.kind === kind).length;
+    const [sheep, bushes] = [count('sheep'), count('bush')];
+    open(s, 'drovers-lamb');
+    answer(s, 0);
+    expect(count('sheep')).toBe(sheep + 1);
+    open(s, 'berry-canes');
+    answer(s, 0);
+    expect(count('bush')).toBe(bushes + 2);
+  });
+
   it('every event writes a chronicle line when answered', () => {
-    for (const id of IDS) {
+    for (const id of ALL) {
       const s = fresh();
       s.resources.coins = 500;
       s.resources.food = 500;
+      s.resources.wood = 200;
       open(s, id);
       const logs = s.log.length;
       answer(s, 0);
@@ -233,9 +269,9 @@ describe('the first twelve events (#458)', () => {
       s.resources.coins = Math.min(s.resources.coins + 2, 300);
       s.resources.food = Math.max(s.resources.food, 50);
     }
-    expect(answered).toBeGreaterThanOrEqual(10); // up to one per season: a bare village has few events whose conditions hold
-    expect(answered).toBeLessThanOrEqual(40);
-    expect(seen.size).toBeGreaterThanOrEqual(4);
+    expect(answered).toBeGreaterThanOrEqual(75); // two or three a season
+    expect(answered).toBeLessThanOrEqual(120);
+    expect(seen.size).toBeGreaterThanOrEqual(18);
     expect(upgradeLevel(s, 'seed')).toBeLessThanOrEqual(3);
   });
 });
