@@ -134,6 +134,5 @@ export function advanceDay(state: GameState, sightFrom = 0): void {
   checkTier(state); // the tier's requirements are met by the day's work
   // Goals are checked once a day, after the season has turned: a lapsed one is dropped and the strip is topped up.
   checkGoals(state);
-  expireGoals(state);
-  fillGoals(state);
+  fillGoals(state, expireGoals(state));
 }

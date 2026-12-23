@@ -18,7 +18,11 @@ export interface GoalTemplate {
   id: string;
   kind: Goal['kind'];
   text: string;
+  /** The wording when the target is more than one, where the noun changes. */
+  textMany?: string;
   reward: number;
+  /** The most the target rises to however often the goal has been completed. */
+  max?: number;
   /** Seasons in which the goal may be offered; all of them when absent. */
   seasons?: Season[];
   /** When an unfinished goal lapses: at the end of the season it was offered in, or when winter begins. Never when absent. */
@@ -70,7 +74,7 @@ const template = (id: string): GoalTemplate => {
 };
 
 export function newGoals(): GameState['goals'] {
-  return { active: [], completed: [], notices: [], ambitions: newAmbitions() };
+  return { active: [], completed: [], doneYear: {}, notices: [], ambitions: newAmbitions() };
 }
 
 export function newAmbitions(): GameState['goals']['ambitions'] {
@@ -122,15 +126,22 @@ const isComplete = (s: GameState, g: Goal) => {
   return p.have >= p.need;
 };
 
+/** A goal comes back the year after it was completed (`repeatable` ones at any time). */
+const doneThisYear = (s: GameState, t: GoalTemplate) => !t.repeatable && s.goals.doneYear[t.id] === calendarOf(s.day).year;
+
+/** The template's target, raised by `goals.repeatRaise` for each earlier completion, at most `goals.repeatMaxRaises` times. */
 function targetOf(s: GameState, t: GoalTemplate): number {
-  return t.kind === 'stockpile' ? roundTarget(t.base! + t.perPerson! * s.villagers.length) : t.target!;
+  const raises = Math.min(s.goals.completed.filter((id) => id === t.id).length, balance.goals.repeatMaxRaises);
+  const factor = 1 + balance.goals.repeatRaise * raises;
+  if (t.kind === 'stockpile') return roundTarget((t.base! + t.perPerson! * s.villagers.length) * factor);
+  return Math.min(Math.ceil(t.target! * factor), t.max ?? Infinity);
 }
 
 /** The templates whose conditions hold now: right season, not already active or done, and something sensible to ask for. */
 export function eligibleTemplates(s: GameState): GoalTemplate[] {
   const season = calendarOf(s.day).season;
   return GOAL_TEMPLATES.filter((t) => {
-    if (s.goals.active.some((g) => g.id === t.id) || (!t.repeatable && s.goals.completed.includes(t.id))) return false;
+    if (s.goals.active.some((g) => g.id === t.id) || doneThisYear(s, t)) return false;
     if (t.seasons && !t.seasons.includes(season)) return false;
     if (t.kind === 'festival' && !t.daysBefore && activeFamilies(s).length < balance.festival.minFamilies) return false;
     switch (t.kind) {
@@ -139,17 +150,17 @@ export function eligibleTemplates(s: GameState): GoalTemplate[] {
         return s.resources[t.resource!] < targetOf(s, t) && targetOf(s, t) <= storageCap(s);
       case 'product': {
         const learned = productDefs()[t.product!]?.learnedWith;
-        return !!learned && s.progression.taken.includes(learned) && stockOf(s, t.product!) < t.target! && t.target! <= storageCap(s);
+        return !!learned && s.progression.taken.includes(learned) && stockOf(s, t.product!) < targetOf(s, t) && targetOf(s, t) <= storageCap(s);
       }
       case 'build':
         if (!isUnlocked(s, t.building!)) return false;
         return BUILDING_SPECS[t.building!].rule !== 'plot' || freePlots(s) > 0;
       case 'people':
-        if (t.metric === 'skill') return s.villagers.some((v) => v.job === t.job) && bestSkill(s, t.job!) < t.target!;
+        if (t.metric === 'skill') return s.villagers.some((v) => v.job === t.job) && bestSkill(s, t.job!) < targetOf(s, t);
         // A family needs a house to settle in: an empty one or a plot to build one on.
         return freePlots(s) > 0 || s.buildings.some((b) => b.kind === 'house' && b.done && b.familyId === undefined);
       case 'land':
-        return t.metric === 'explore' ? exploredFraction(s) * 100 + t.target! <= 100 : s.resources.wood >= balance.nodes.plant.cost.wood * t.target!;
+        return t.metric === 'explore' ? exploredFraction(s) * 100 + targetOf(s, t) <= 100 : s.resources.wood >= balance.nodes.plant.cost.wood * targetOf(s, t);
       case 'festival': {
         if (t.daysBefore) {
           const next = upcomingFestivals(s, 1)[0];
@@ -187,7 +198,7 @@ function makeGoal(s: GameState, t: GoalTemplate): Goal {
   return {
     id: t.id,
     kind: t.kind,
-    text: t.text.replace('{target}', String(target)).replace('{festival}', soon?.name ?? 'festival'),
+    text: ((target > 1 && t.textMany) || t.text).replace('{target}', String(target)).replace('{festival}', soon?.name ?? 'festival'),
     ...(soon ? { festival: soon.id } : {}),
     target,
     reward: t.reward,
@@ -205,8 +216,8 @@ export function startGoal(s: GameState, id: string): Goal {
 }
 
 /** Chooses up to `count` goals from those eligible, at random from `rng`, preferring kinds that are not yet active. */
-export function pickGoals(s: GameState, rng: () => number, count: number): Goal[] {
-  const pool = eligibleTemplates(s);
+export function pickGoals(s: GameState, rng: () => number, count: number, skip: string[] = []): Goal[] {
+  const pool = eligibleTemplates(s).filter((t) => !skip.includes(t.id));
   for (let i = pool.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
     [pool[i], pool[j]] = [pool[j], pool[i]];
@@ -225,17 +236,21 @@ export function pickGoals(s: GameState, rng: () => number, count: number): Goal[
   return chosen.map((t) => makeGoal(s, t));
 }
 
-/** Tops the active goals up to `balance.goals.count`. The draw depends only on the seed, the day and what is done, so it is reproducible. */
-export function fillGoals(s: GameState): void {
+/**
+ * Tops the active goals up to `balance.goals.count`, never with one of `skip` (those that lapsed today). The draw depends only on the
+ * seed, the day and what is done, so it is reproducible.
+ */
+export function fillGoals(s: GameState, skip: string[] = []): void {
   const missing = balance.goals.count - s.goals.active.length;
   if (missing <= 0) return;
   const rng = createRng((s.rngSeed ^ Math.imul(s.day + 1, 0x9e3779b1) ^ Math.imul(s.goals.completed.length + 1, 0x85ebca6b)) >>> 0);
-  s.goals.active.push(...pickGoals(s, rng, missing));
+  s.goals.active.push(...pickGoals(s, rng, missing, skip));
 }
 
 function finish(s: GameState, g: Goal): void {
   s.goals.active = s.goals.active.filter((x) => x !== g);
   s.goals.completed.push(g.id);
+  s.goals.doneYear[g.id] = calendarOf(s.day).year;
   grantRenown(s, g.reward, `goal reached: ${g.text}`);
   s.goals.notices.push({ id: g.id, text: g.text, reward: g.reward });
   if (s.goals.notices.length > balance.goals.maxNotices) s.goals.notices.shift();
@@ -248,10 +263,10 @@ export function checkGoals(s: GameState): void {
   checkAmbitions(s);
 }
 
-/** Puts the goal with this id on the strip (an event's gift), unless it is already active or done. Returns whether it was added. */
+/** Puts the goal with this id on the strip (an event's gift), unless it is already active or done this year. Returns whether it was added. */
 export function addGoal(s: GameState, id: string): boolean {
   const t = GOAL_TEMPLATES.find((x) => x.id === id);
-  if (!t || s.goals.active.some((g) => g.id === id) || s.goals.completed.includes(id)) return false;
+  if (!t || s.goals.active.some((g) => g.id === id) || doneThisYear(s, t)) return false;
   s.goals.active.push(makeGoal(s, t));
   return true;
 }
@@ -268,10 +283,12 @@ export function dropUnknown(s: GameState): void {
   s.goals.active = s.goals.active.filter((g) => GOAL_TEMPLATES.some((t) => t.id === g.id));
 }
 
-/** Drops goals whose time is up. There is no penalty: a lapsed goal is simply replaced. */
-export function expireGoals(s: GameState): void {
+/** Drops goals whose time is up and returns their ids. There is no penalty: a lapsed goal is simply replaced. */
+export function expireGoals(s: GameState): string[] {
   dropUnknown(s);
-  s.goals.active = s.goals.active.filter((g) => g.endsOn === undefined || s.day < g.endsOn);
+  const lapsed = s.goals.active.filter((g) => g.endsOn !== undefined && s.day >= g.endsOn);
+  s.goals.active = s.goals.active.filter((g) => !lapsed.includes(g));
+  return lapsed.map((g) => g.id);
 }
 
 const ambition = (id: string): AmbitionTemplate | undefined => AMBITION_TEMPLATES.find((a) => a.id === id);
