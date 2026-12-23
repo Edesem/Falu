@@ -89,13 +89,39 @@ describe('cross-stitch band', () => {
 });
 
 describe('the villager menu', () => {
-  it('has the right-hand column to itself: hidden places step aside and it stops above the minimap', () => {
+  it('has the right-hand column to itself: hidden places step aside', () => {
     expect(declarationsFor('.stage:has(.villager-card) .discoveries')).toMatch(/display:\s*none/);
-    expect(declarationsFor('.stage:has(.villager-card) .alerts')).toMatch(/max-height:/);
+    // With the list gone the corner keeps no room for it.
+    expect(declarationsFor('.stage:has(.villager-card) .map-corner')).toMatch(/min-height:\s*auto/);
   });
 
   it('ties the family trade note to its part of the bar by colour', () => {
     expect(declarationsFor('.skill-note .icon')).toMatch(/color:\s*var\(--river\)/);
     expect(declarationsFor('.skill-bar .family-part')).toMatch(/background:\s*var\(--river\)/);
+  });
+});
+
+describe('the right-hand column', () => {
+  it('lays the cards and the corner out one under the other, neither placed on its own', () => {
+    expect(declarationsFor('.right-column')).toMatch(/flex-direction:\s*column/);
+    expect(declarationsFor('.alerts')).not.toMatch(/position:\s*absolute/);
+    expect(declarationsFor('.map-corner')).not.toMatch(/position:\s*absolute/);
+    expect(declarationsFor('.alerts')).toMatch(/min-height:\s*0/);
+    expect(declarationsFor('.alerts')).toMatch(/overflow-y:\s*auto/);
+  });
+
+  it('gives up the list of hidden places before a card has to scroll, but keeps room for its heading and the map', () => {
+    expect(declarationsFor('.map-corner')).toMatch(/flex:\s*0 1000 auto/);
+    expect(declarationsFor('.map-corner:has(.discoveries):has(.minimap-frame)')).toMatch(/min-height:\s*\d+px/);
+    expect(declarationsFor('.discoveries')).toMatch(/min-height:\s*0/);
+    expect(declarationsFor('.discoveries')).toMatch(/overflow-y:\s*auto/);
+  });
+});
+
+describe('the ☰ menu', () => {
+  it('drops over the corner map and the hidden places, but under the dialogs', () => {
+    const layer = (selector: string) => Number(declarationsFor(selector).match(/z-index:\s*(\d+)/)?.[1] ?? 0);
+    expect(layer('.topbar')).toBeGreaterThan(layer('.map-corner'));
+    expect(layer('.topbar')).toBeLessThan(layer('.modal-backdrop'));
   });
 });
