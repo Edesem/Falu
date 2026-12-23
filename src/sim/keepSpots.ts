@@ -1,4 +1,4 @@
-import { replanFrom, roundSpot, WORK_DAY } from './orders';
+import { giveUpWalk, replanFrom, roundSpot, WORK_DAY } from './orders';
 import { pavingSpot } from './roadwork';
 import { workplaceOf } from './positions';
 import { inSolid } from './solid';
@@ -31,7 +31,10 @@ function walkOn(s: GameState, v: Villager, from: Point): void {
   const lead = { ...at(from), day: s.day, at: now };
   const t = v.task;
   if (t?.type === 'go') {
-    replanFrom(s, t, from);
+    if (!replanFrom(s, t, from)) {
+      giveUpWalk(s, v, 'the turned building');
+      v.lead = lead;
+    }
   } else if (t?.type === 'build') {
     t.lead = lead;
   } else if (t?.type === 'gather') {

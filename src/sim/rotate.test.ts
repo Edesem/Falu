@@ -4,6 +4,7 @@ import { applyCommand } from './commands';
 import type { Building, BuildingKind } from './map';
 import { routeBetween } from './pathfinding';
 import { pointInObb } from './geom';
+import { keepingSpots } from './keepSpots';
 import { doorPoint, moveDoorsOut } from './orders';
 import { stepRounds } from './rounds';
 import { deserialize, serialize } from './save';
@@ -272,5 +273,22 @@ describe('the people around a turned building', () => {
     const before = drawn(s, v);
     expect(rotate(s, field.id, 3)).toBeNull();
     near(drawn(s, v), before);
+  });
+});
+
+describe('a walk with no way left after a turn', () => {
+  it('ends where the walker was drawn, and says so', () => {
+    const s = createInitialState(1);
+    const v = s.villagers[0];
+    // Bound for a spot off the map, so no way can be found to it.
+    v.task = { type: 'go', x: -5, y: -5, fromX: 10, fromY: 10, walked: 0, previousJob: 'idle' };
+    s.dayClock = 0.1;
+    let drawn: [number, number] = [10, 10];
+    keepingSpots(s, (o) => (o === v ? drawn : [0, 0]), () => {
+      drawn = [12, 10];
+    });
+    expect(v.task).toBeUndefined();
+    expect(v.lead).toMatchObject({ x: 10, y: 10, at: 0.1 });
+    expect(s.log.at(-1)!.text).toContain('found no way round the turned building');
   });
 });

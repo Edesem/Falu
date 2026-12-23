@@ -4,7 +4,7 @@ import { planPlot } from './building';
 import { pathSamples } from './paths';
 import balance from './balance.json';
 import { applyCommand } from './commands';
-import { DAYLIGHT_SECONDS_PER_DAY, walkUnitsPerSecond, endOrdersInside, dailyGathering, homeDoor, dropOffPoint, homePoint, yardOf, yardPoint, idleVillagers, orderVillager, tripSeconds, villageCentre, walkable, walkPerDay, walkerSpot, currentSpot, stepWork, finishSite, onBuildSite, builderPosition, walkUnitsPerDay, WORK_DAY } from './orders';
+import { DAYLIGHT_SECONDS_PER_DAY, walkUnitsPerSecond, endOrdersInside, dailyGathering, homeDoor, dropOffPoint, homePoint, yardOf, yardPoint, idleVillagers, orderVillager, tripSeconds, villageCentre, walkable, walkPerDay, walkerSpot, currentSpot, stepWork, finishSite, leadActive, onBuildSite, builderPosition, walkUnitsPerDay, WORK_DAY } from './orders';
 import { routeBetween } from './pathfinding';
 import { travelLength } from './roads';
 import { bedOf } from './orders';
@@ -1223,5 +1223,16 @@ describe('someone waiting by a finished building, asked where they are', () => {
     const { s, who, stay } = waiting();
     who.lead = { x: stay[0] + 2, y: stay[1], day: s.day, at: 0 };
     expect(currentSpot(s, who, 0.6)).toEqual(stay);
+  });
+});
+
+describe('the walk back from a lead in the evening, with a waiting spot', () => {
+  it('is timed by the way to where it is headed', () => {
+    const { s, who } = setup();
+    const [hx, hy] = yardOf(s, who);
+    who.stay = { x: hx + 8, y: hy };
+    who.lead = { x: hx + 8, y: hy, day: s.day, at: WORK_DAY.leaveWork };
+    // Standing on the waiting spot, but bound for home now that work is over.
+    expect(leadActive(s, who, WORK_DAY.leaveWork + 0.001)).toBe(true);
   });
 });
