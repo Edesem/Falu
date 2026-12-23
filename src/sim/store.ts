@@ -329,9 +329,12 @@ export class GameStore {
 
   /** Dev tool: sets the village's tier (index) without requirements, Renown or chronicle. */
   setTier(tier: number): void {
-    this.state.progression.tier = Math.max(0, Math.min(TIERS.length - 1, Math.floor(tier)));
-    this.state.progression.promoted = undefined;
-    this.state.progression.toldTier = undefined;
+    const p = this.state.progression;
+    const told = p.toldTier ?? p.tier;
+    p.tier = Math.max(0, Math.min(TIERS.length - 1, Math.floor(tier)));
+    p.promoted = undefined;
+    // A tier gained this way still gets its summary line; one given up is told afresh when regained.
+    p.toldTier = Math.min(told, p.tier);
     this.changed();
   }
 
