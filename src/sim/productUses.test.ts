@@ -174,28 +174,23 @@ describe('surnames of families waiting for an answer', () => {
   it('refuses the hire when the families waiting hold the last surnames of the trade', () => {
     const s = ready();
     s.festival.offer = { candidates: embroiderers.map(waiting), picks: 1 };
-    expect(applyCommand(s, { type: 'hireCraftsperson', trade: 'embroiderer' })).toMatch(/no .*left/i);
+    expect(applyCommand(s, { type: 'hireCraftsperson', trade: 'embroiderer' })).toBe('Answer the families waiting first');
   });
 
-  it('is drawn again rather than failing when waiting families hold the last names', () => {
+  it('is said to be gone for good when families of the village bear them all', () => {
     const s = ready();
-    const common = Object.values(families.surnames)
-      .flat()
-      .filter((x) => !(x as { fame?: boolean }).fame);
-    for (const x of common.slice(1)) s.families.push({ ...s.families[0], id: 9000 + s.families.length, surname: x.surname });
-    s.families = s.families.filter((f) => f.surname !== common[0].surname);
-    s.settlers = waiting(common[0].surname);
-    expect(generateCandidate(s).surname).toBe(common[0].surname);
+    for (const surname of embroiderers) s.families.push({ ...s.families[0], id: 9000 + s.families.length, surname });
+    expect(applyCommand(s, { type: 'hireCraftsperson', trade: 'embroiderer' })).toMatch(/no .*left/i);
   });
 
   it('is not drawn again for another family that asks', () => {
     const s = ready();
     for (let seed = 0; seed < 100; seed++) {
       s.rngSeed = seed;
-      const first = generateCandidate(s);
+      const first = generateCandidate(s)!;
       s.settlers = first;
       s.rngSeed = seed;
-      expect(generateCandidate(s).surname).not.toBe(first.surname);
+      expect(generateCandidate(s)!.surname).not.toBe(first.surname);
       s.settlers = undefined;
     }
   });
