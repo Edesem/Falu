@@ -195,7 +195,6 @@ export class GameStore {
 
   deleteSave(id: string): void {
     deleteSave(this.storage, id);
-    this.changed();
   }
 
   /** Carries on playing after the game paused itself for a summary, market or festival. */

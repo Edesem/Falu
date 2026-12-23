@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
+import { formatDate } from '../sim/calendar';
 import { MAX_VILLAGE_NAME } from '../sim/commands';
 import { graphics } from '../view/graphics';
 import { useAudio } from './audio';
@@ -7,6 +8,7 @@ import { GRASS_LABEL, RESOLUTION_LABEL } from './graphicsLabels';
 import { type CreeksChoice, type LakeChoice, type MapSize, type NewGameOptions, type RiversChoice, type TerrainChoice, type WoodsChoice } from '../sim/newGame';
 import type { Culture } from '../sim/state';
 import { useGame } from './useGame';
+import { LoadGame } from './LoadGame';
 import { LocationMap } from './LocationMap';
 import { RADIO_KEYS } from './radioKeys';
 import { PixelTitle } from './PixelTitle';
@@ -14,7 +16,7 @@ import { paintBackdrop, titleFrame } from './titleScene';
 import { LOOP } from './titleSprites';
 import type { MapImage } from './mapPixels';
 
-type Screen = 'main' | 'new' | 'settings';
+type Screen = 'main' | 'new' | 'load' | 'settings';
 
 const DEFAULT_NAME = 'Újfalu';
 
@@ -60,19 +62,20 @@ function TitleScene() {
  * The title screen: shown before any village exists. Everything on it is pixel art in the location map's palette:
  * a painted landscape behind, the name in big pixel letters, and the menus on a parchment panel.
  */
-export function MainMenu({ canContinue, onStart }: { canContinue: boolean; onStart: () => void }) {
+export function MainMenu({ ready = true, onStart }: { ready?: boolean; onStart: () => void }) {
   const [screen, setScreen] = useState<Screen>('main');
   return (
     <div className="main-menu">
       <TitleScene />
-      <div className={screen === 'new' ? 'main-menu-card wide' : screen === 'settings' ? 'main-menu-card roomy' : 'main-menu-card'}>
+      <div className={screen === 'new' ? 'main-menu-card wide' : screen === 'settings' || screen === 'load' ? 'main-menu-card roomy' : 'main-menu-card'}>
         <header className="title-block">
           <h1><span className="sr-only">Falu</span><PixelTitle text="FALU" className="pixel-title" /></h1>
           <p className="tagline">A village in the Transylvanian hills, 1800</p>
         </header>
         <div className="px-panel">
           <div className="stitch" aria-hidden="true" />
-          {screen === 'main' && <Main canContinue={canContinue} onStart={onStart} go={setScreen} />}
+          {screen === 'main' && <Main ready={ready} onStart={onStart} go={setScreen} />}
+          {screen === 'load' && <Load onStart={onStart} back={() => setScreen('main')} />}
           {screen === 'new' && <NewGame onStart={onStart} back={() => setScreen('main')} />}
           {screen === 'settings' && <Settings back={() => setScreen('main')} />}
         </div>
@@ -81,26 +84,51 @@ export function MainMenu({ canContinue, onStart }: { canContinue: boolean; onSta
   );
 }
 
-function Main({ canContinue, onStart, go }: { canContinue: boolean; onStart: () => void; go: (s: Screen) => void }) {
+/** Loads saved villages for a screen, and keeps what to say when one cannot be. */
+function useLoad(onStart: () => void) {
   const game = useGame();
   const [problem, setProblem] = useState<string | null>(null);
-  const resume = () => {
+  const load = (id: string) => {
     let loaded: boolean;
     try {
-      loaded = game.load();
+      loaded = game.load(undefined, 'auto', id);
     } catch {
       loaded = false; // a corrupt or unsupported save
     }
     if (loaded) onStart();
     else setProblem('The saved game could not be loaded.');
   };
+  return { load, alert: problem && <p role="alert" className="notice">{problem}</p> };
+}
+
+function Main({ ready, onStart, go }: { ready: boolean; onStart: () => void; go: (s: Screen) => void }) {
+  const game = useGame();
+  const { load, alert } = useLoad(onStart);
+  const latest = ready ? game.saves()[0] : undefined;
   return (
     <nav className="menu-buttons" aria-label="Main menu">
-      <button disabled={!canContinue} onClick={resume}>Continue</button>
+      <button className={latest && 'primary continue'} disabled={!latest} onClick={() => latest && load(latest.id)}>
+        Continue
+        {latest && <small>{latest.name} · {formatDate(latest.day)}</small>}
+      </button>
       <button onClick={() => go('new')}>New Game</button>
+      <button disabled={!latest} onClick={() => go('load')}>Load Game</button>
       <button onClick={() => go('settings')}>Settings</button>
-      {problem && <p role="alert" className="notice">{problem}</p>}
+      {alert}
     </nav>
+  );
+}
+
+function Load({ onStart, back }: { onStart: () => void; back: () => void }) {
+  const { load, alert } = useLoad(onStart);
+  return (
+    <>
+      <ScreenHead title="Load game" back={back} />
+      <div className="menu-buttons">
+        <LoadGame onLoad={load} />
+        {alert}
+      </div>
+    </>
   );
 }
 

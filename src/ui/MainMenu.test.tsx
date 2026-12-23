@@ -5,6 +5,7 @@ import { GameStore } from '../sim/store';
 import { createInitialState } from '../sim/state';
 import { GameProvider } from './useGame';
 import { MainMenu, seedFromText } from './MainMenu';
+import { memoryStorage } from '../sim/testing/memoryStorage';
 import { AudioProvider, type GameAudio } from './audio';
 import { REGIONS } from '../sim/newGame';
 import { graphics } from '../view/graphics';
@@ -18,22 +19,28 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function renderMenu(props: { canContinue?: boolean; onStart?: () => void } = {}) {
-  const store = new GameStore();
+/** The menu over a storage holding one saved village for each name, founded in that order. */
+function renderMenu(props: { villages?: string[]; ready?: boolean; onStart?: () => void } = {}) {
+  const storage = memoryStorage();
+  const store = new GameStore(undefined, storage);
+  props.villages?.forEach((name, i) => {
+    store.newGame(name, i + 1);
+    store.save();
+  });
   const onStart = props.onStart ?? vi.fn();
   render(
     <GameProvider store={store}>
-      <MainMenu canContinue={props.canContinue ?? false} onStart={onStart} />
+      <MainMenu ready={props.ready} onStart={onStart} />
     </GameProvider>,
   );
-  return { store, onStart };
+  return { store, onStart, storage };
 }
 
 describe('MainMenu', () => {
   it('shows only the title and menu buttons, with Continue disabled when there is no save', () => {
     renderMenu();
     expect(screen.getByRole('heading', { name: 'Falu' })).toBeTruthy();
-    expect((screen.getByRole('button', { name: 'Continue' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Continue' }).disabled).toBe(true);
     expect(screen.getByRole('button', { name: 'New Game' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Settings' })).toBeTruthy();
     expect(screen.queryByLabelText('Village name')).toBeNull();
@@ -59,20 +66,35 @@ describe('MainMenu', () => {
     expect(store.state.villageName).toBe('Újfalu');
   });
 
-  it('Continue loads the saved game and starts', () => {
-    const { store, onStart } = renderMenu({ canContinue: true });
-    const load = vi.spyOn(store, 'load').mockReturnValue(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    expect(load).toHaveBeenCalled();
+  it('Continue says which village is the latest, and opens it', () => {
+    const { store, onStart } = renderMenu({ villages: ['Fenyves', 'Almás'] });
+    const resume = screen.getByRole('button', { name: /^Continue/ });
+    expect(resume.textContent).toContain('Almás');
+    expect(resume.textContent).toContain('Year 1, Spring, day 1');
+    store.newGame('Elsewhere', 9);
+    fireEvent.click(resume);
+    expect(store.state.villageName).toBe('Almás');
     expect(onStart).toHaveBeenCalled();
   });
 
   it('stays on the menu and says so when the save cannot be loaded', () => {
-    const { store, onStart } = renderMenu({ canContinue: true });
-    vi.spyOn(store, 'load').mockReturnValue(false);
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    const { store, onStart } = renderMenu({ villages: ['Fenyves'] });
+    vi.spyOn(store, 'load').mockImplementation(() => {
+      throw new Error('corrupt');
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^Continue/ }));
     expect(onStart).not.toHaveBeenCalled();
     expect(screen.getByRole('alert').textContent).toMatch(/could not be loaded/i);
+  });
+
+  it('cannot Continue or load before there is a save, or while the saves are still being read', () => {
+    renderMenu({ villages: ['Fenyves'], ready: false });
+    for (const name of ['Continue', 'Load Game']) {
+      expect(screen.getByRole<HTMLButtonElement>('button', { name }).disabled).toBe(true);
+    }
+    cleanup();
+    renderMenu();
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Load Game' }).disabled).toBe(true);
   });
 
   it('Settings shows the graphics options and goes back', () => {
@@ -87,9 +109,9 @@ describe('MainMenu', () => {
   it('Settings opens the audio window', () => {
     const audio = { current: { on: true, music: 1, sfx: 1, ambience: 1 } } as GameAudio;
     render(
-      <GameProvider store={new GameStore()}>
+      <GameProvider store={new GameStore(undefined, memoryStorage())}>
         <AudioProvider audio={audio}>
-          <MainMenu canContinue={false} onStart={() => {}} />
+          <MainMenu onStart={() => {}} />
         </AudioProvider>
       </GameProvider>,
     );
@@ -275,6 +297,56 @@ describe('MainMenu', () => {
     expect(seedFromText('123')).toBe(123);
     expect(seedFromText('Falu')).toBe(seedFromText(' Falu '));
     expect(seedFromText('Falu')).not.toBe(seedFromText('Fala'));
+  });
+});
+
+describe('Load Game', () => {
+  const open = (villages = ['Fenyves', 'Almás']) => {
+    const ctx = renderMenu({ villages });
+    fireEvent.click(screen.getByRole('button', { name: 'Load Game' }));
+    return ctx;
+  };
+  const rows = () => within(screen.getByRole('list', { name: 'Saved villages' })).getAllByRole('listitem');
+
+  it('lists every village, the latest first, with its date, place and people', () => {
+    const { store } = open();
+    expect(rows().map((r) => r.querySelector('b')?.textContent)).toEqual(['Almás', 'Fenyves']);
+    const latest = store.saves()[0];
+    for (const text of ['Year 1, Spring, day 1', latest.location, `${latest.people} people`, 'Latest']) {
+      expect(rows()[0].textContent).toContain(text);
+    }
+    expect(rows()[1].textContent).not.toContain('Latest');
+  });
+
+  it('opens the village that is picked', () => {
+    const { store, onStart } = open();
+    fireEvent.click(screen.getByRole('button', { name: /^Load Fenyves/ }));
+    expect(store.state.villageName).toBe('Fenyves');
+    expect(onStart).toHaveBeenCalled();
+  });
+
+  it('deletes a village only after being told twice', () => {
+    const { store } = open();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Almás' }));
+    expect(screen.getByText(/delete almás for good\?/i)).toBeTruthy();
+    expect(document.activeElement?.textContent).toBe('Keep it');
+    fireEvent.click(screen.getByRole('button', { name: 'Keep it' }));
+    expect(store.saves()).toHaveLength(2);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Delete Almás' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Almás' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete for good' }));
+    expect(store.saves().map((s) => s.name)).toEqual(['Fenyves']);
+    expect(rows()).toHaveLength(1);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Load Fenyves/ }));
+  });
+
+  it('says there is nothing to load once the last village is deleted, and goes back', () => {
+    open(['Fenyves']);
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Fenyves' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete for good' }));
+    expect(screen.getByText(/no saved villages/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Continue' }).disabled).toBe(true);
   });
 });
 

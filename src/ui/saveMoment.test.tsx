@@ -9,6 +9,7 @@ import { Dock } from './Dock';
 import { UiProvider, useUi } from './uiState';
 import { useKeptUi } from './useKeptState';
 import { GameProvider } from './useGame';
+import { browserStorage, listSaves } from '../sim/saves';
 import { memoryStorage } from '../sim/testing/memoryStorage';
 
 afterEach(() => {
@@ -113,5 +114,14 @@ describe('saving by itself', () => {
     stop();
     window.dispatchEvent(new Event('pagehide'));
     expect(storage.writes()).toBe(2);
+  });
+
+  it('keeps a copy in the browser storage as the page hides, when the saves live elsewhere', () => {
+    const store = new GameStore(createInitialState(3), memoryStorage());
+    const stop = saveWhenPageHides(store);
+    window.dispatchEvent(new Event('pagehide'));
+    expect(listSaves(store.storage)).toHaveLength(1);
+    expect(listSaves(browserStorage)).toHaveLength(1);
+    stop();
   });
 });
