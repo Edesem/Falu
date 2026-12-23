@@ -9,6 +9,7 @@ import { calendarOf, type Season } from '../sim/calendar';
 import { selectedVillagerIds, useUi } from '../ui/uiState';
 import { boxRect, idsInRect, selectionOf, startsBoxDrag } from './boxSelect';
 import { isLongPress, moveMarkerAt } from './moveMarker';
+import { CameraFollow } from './cameraFollow';
 import { HeldKeys, mouseButtonsFor, ordersOnRelease, panStep, selectsOnRelease, startTarget } from './cameraPan';
 import balance from '../sim/balance.json';
 import { PathStroke } from './pathInput';
@@ -343,6 +344,11 @@ export function VillageView() {
     window.addEventListener('keyup', onPanKey);
     window.addEventListener('blur', onBlur);
     controls.screenSpacePanning = false;
+    // The camera stays on the followed villager until the player moves the view.
+    const cameraFollow = new CameraFollow();
+    let dragging = false;
+    controls.addEventListener('start', () => (dragging = true));
+    controls.addEventListener('end', () => (dragging = false));
     applyCameraView(store.restoredView('camera'), camera, controls.target);
     controls.update();
     const stopKeepingCamera = store.keep('camera', () => cameraView(camera, controls.target));
@@ -1478,6 +1484,13 @@ export function VillageView() {
       }
       lastFrame = t;
       const pressed = heldKeys.pressed();
+      const { follow, followVillager } = uiRef.current;
+      const { look: person, letGo } = cameraFollow.step(follow, follow ? villagerMeshes.get(follow.id)?.position : undefined, controls.target, dragging, pressed.size > 0);
+      if (letGo) followVillager(null);
+      if (person) {
+        camera.position.add(new THREE.Vector3(person.x - controls.target.x, 0, person.z - controls.target.z));
+        controls.target.set(person.x, controls.target.y, person.z);
+      }
       if (pressed.size) {
         const look = controls.target.clone().sub(camera.position).setY(0);
         if (look.lengthSq() > 0) {
@@ -1495,6 +1508,7 @@ export function VillageView() {
       // Clamping moves the camera with its target, so the view slides along the edge instead of tilting.
       camera.position.add(controls.target.clone().sub(before));
       controls.update();
+      cameraFollow.settle(controls.target);
       // The far and full tree models cast different shadows, so a repack invalidates the shadow map.
       if (trees.setFocus(controls.target.x, controls.target.z)) shadowKey++;
       if (trees.animateFade(performance.now())) shadowKey++;
