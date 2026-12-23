@@ -1,15 +1,15 @@
 /**
  * The cart of a family that has moved away: on the morning after, it leaves their door, drives down the street and out
- * of the village. Where it is follows from the day and the time of day, like anyone's walk, so nothing but the door it
- * left from is saved (`Family.leftFrom`).
+ * of the village. The way it takes is settled when they leave and saved (`Family.leftRoute`), and where it is on it
+ * follows from the day and the time of day, so nothing built or paved afterwards moves it. An ox cart rolls at an even
+ * pace, paved street or grass.
  */
 import balance from './balance.json';
 import { doorPoint } from './orders';
-import { blockedAt, pathLength, pointAlong, routeBetween } from './pathfinding';
-import { pathSamples } from './paths';
-import { travelAlong, travelLength } from './roads';
+import { blockedAt, findPath, pathLength, pointAlong, routeBetween } from './pathfinding';
+import { laidSamples } from './paths';
 import { nearestOnPolyline, type NearestOnPolyline, type Pt } from './spline';
-import type { Family, GameState } from './state';
+import type { GameState } from './state';
 
 const D = balance.departure;
 
@@ -33,79 +33,102 @@ const gap = (a: Pt, b: Pt) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 /** How near a point is to the edge of the map. */
 const toEdge = (state: GameState, [x, y]: Pt) => Math.min(x, y, state.map.width - x, state.map.height - y);
 
-/** The nearest street from `from` to whichever of its ends lies further out. */
-function downTheStreet(state: GameState, from: Pt): Pt[] {
-  let best: { line: Pt[]; near: NearestOnPolyline } | undefined;
-  for (const path of state.map.paths) {
-    const line = pathSamples(path);
-    const near = nearestOnPolyline(line, from);
-    if (!best || near.dist < best.near.dist) best = { line, near };
-  }
-  if (!best) return [];
-  const { line, near } = best;
-  // `near.t` is how far along the street the nearest point is: split the street there.
-  let index = 0;
-  for (let walked = gap(line[0], line[1]); index < line.length - 2 && walked < near.t; walked += gap(line[index], line[index + 1])) index++;
-  const { point } = near;
-  const ahead = line.slice(index + 1);
-  const back = line.slice(0, index + 1).reverse();
-  const out = (half: Pt[]) => (half.length ? toEdge(state, half[half.length - 1]) : Infinity);
-  return [point, ...(out(ahead) <= out(back) ? ahead : back)];
+/** A lane meets a street when it ends this near it. */
+const JOIN = 1;
+/** How many streets the cart will turn onto after the first. */
+const TURNS = 3;
+
+interface Street {
+  id: number;
+  line: Pt[];
 }
 
-/** On past the end of the street, the way it was heading, as far as there is open ground. */
+/** The line split at the point of it nearest `p`: the way from there to each end. */
+function halves(line: Pt[], near: NearestOnPolyline): Pt[][] {
+  // `near.t` is how far along the line the nearest point is.
+  let index = 0;
+  for (let walked = gap(line[0], line[1]); index < line.length - 2 && walked < near.t; walked += gap(line[index], line[index + 1])) index++;
+  return [
+    [near.point, ...line.slice(index + 1)],
+    [near.point, ...line.slice(0, index + 1).reverse()],
+  ];
+}
+
+/** Every way on from here to the end of a street, turning onto the streets met at the end of the last one. */
+function waysOn(way: Pt[], streets: readonly Street[], used: ReadonlySet<number>): Pt[][] {
+  const end = way[way.length - 1];
+  const further = used.size > TURNS ? [] : streets.filter((s) => !used.has(s.id)).flatMap((s) => {
+    const near = nearestOnPolyline(s.line, end);
+    if (near.dist > JOIN) return [];
+    return halves(s.line, near).flatMap((half) => waysOn([...way, ...half], streets, new Set([...used, s.id])));
+  });
+  return [way, ...further];
+}
+
+/** Down the nearest street from `from`, to whichever end of it, or of a street it leads to, lies furthest out. */
+function downTheStreet(state: GameState, from: Pt): Pt[] {
+  const streets = state.map.paths.map((p) => ({ id: p.id, line: laidSamples(p) })).filter((s) => s.line.length > 1);
+  let best: { street: Street; near: NearestOnPolyline } | undefined;
+  for (const street of streets) {
+    const near = nearestOnPolyline(street.line, from);
+    if (!best || near.dist < best.near.dist) best = { street, near };
+  }
+  if (!best) return [];
+  const { street, near } = best;
+  const ways = halves(street.line, near).flatMap((half) => waysOn(half, streets, new Set([street.id])));
+  const out = (way: Pt[]) => toEdge(state, way[way.length - 1]);
+  // Of ways that end equally far out, the shorter.
+  return ways.reduce((a, b) => (out(b) < out(a) - 0.5 || (out(b) < out(a) + 0.5 && pathLength(b) < pathLength(a)) ? b : a));
+}
+
+/** On past the end of the street, the way it was heading, as far as there is a way over open ground. */
 function beyond(state: GameState, way: readonly Pt[]): Pt[] {
   const end = way[way.length - 1];
   let before = way.length - 2;
   while (before >= 0 && gap(way[before], end) < 1) before--;
   const from = way[Math.max(before, 0)];
-  const length = gap(from, end) || 1;
-  const [dx, dy] = before < 0 && length < 1e-9 ? [1, 0] : [(end[0] - from[0]) / length, (end[1] - from[1]) / length];
+  const length = gap(from, end);
+  if (length < 1e-9) return [];
+  const [dx, dy] = [(end[0] - from[0]) / length, (end[1] - from[1]) / length];
   for (let d = D.beyondStreet; d >= 1; d -= 1) {
     const x = Math.min(state.map.width, Math.max(0, end[0] + dx * d));
     const y = Math.min(state.map.height, Math.max(0, end[1] + dy * d));
-    if (!blockedAt(state, x, y)) return routeBetween(state, end, [x, y]).slice(1);
+    if (blockedAt(state, x, y)) continue;
+    const on = findPath(state, end, [x, y]);
+    if (on) return on.slice(1);
   }
   return [];
 }
 
 /** The whole drive: from the door to the street, along it and on out, no longer than `maxDistance`. */
-function departureRoute(state: GameState, from: Pt): Pt[] {
+export function departureRoute(state: GameState, from: Pt): Pt[] {
   const street = downTheStreet(state, from);
   const way: Pt[] = street.length ? [...routeBetween(state, from, street[0]), ...street.slice(1)] : [from];
   way.push(...beyond(state, way));
-  if (pathLength(way) <= D.maxDistance) return way;
   const cut: Pt[] = [way[0]];
-  let left = D.maxDistance;
-  for (let i = 1; i < way.length; i++) {
+  let left: number = D.maxDistance;
+  for (let i = 1; i < way.length && left > 0; i++) {
     const step = gap(way[i - 1], way[i]);
-    if (step >= left) {
-      cut.push(pointAlong([way[i - 1], way[i]], left / step));
-      break;
-    }
+    cut.push(step > left ? pointAlong([way[i - 1], way[i]], left / step) : way[i]);
     left -= step;
-    cut.push(way[i]);
   }
-  return cut;
+  return cut.map(([x, y]): Pt => [Math.round(x * 1000) / 1000, Math.round(y * 1000) / 1000]);
 }
-
-/** Kept so the way is not found again every frame. */
-const routes = new WeakMap<Family, Pt[]>();
 
 /** The carts on the road at this time of day: families that moved away overnight. A line that has died out sends none. */
 export function departingCarts(state: GameState, dayFraction: number): Cart[] {
   return state.families.flatMap((f): Cart[] => {
-    if (!f.leftFrom || f.lineEnded || f.leftOnDay !== state.day - 1) return [];
-    let route = routes.get(f);
-    if (!route) routes.set(f, (route = departureRoute(state, f.leftFrom)));
-    const days = travelLength(state.map, route) / (balance.orders.walkUnitsPerDay * D.pace);
+    const route = f.leftRoute;
+    if (!route || f.lineEnded || f.leftOnDay !== state.day - 1) return [];
+    const length = pathLength(route);
+    const days = length / (balance.orders.walkUnitsPerDay * D.pace);
     if (route.length < 2 || dayFraction >= days) return [];
     const done = Math.max(0, dayFraction / days);
-    const at = travelAlong(state.map, route, done);
+    const at = pointAlong(route, done);
     // A little further on (or back, at the very end) says which way it faces.
-    const next = travelAlong(state.map, route, Math.min(1, done + 0.01));
-    const [a, b] = gap(at, next) > 1e-6 ? [at, next] : [travelAlong(state.map, route, done - 0.01), at];
-    const length = gap(a, b) || 1;
-    return [{ familyId: f.id, at, heading: [(b[0] - a[0]) / length, (b[1] - a[1]) / length], travelled: done * pathLength(route) }];
+    const step = 0.2 / length;
+    const [a, b] = done + step <= 1 ? [at, pointAlong(route, done + step)] : [pointAlong(route, done - step), at];
+    const facing = gap(a, b) || 1;
+    return [{ familyId: f.id, at, heading: [(b[0] - a[0]) / facing, (b[1] - a[1]) / facing], travelled: done * length }];
   });
 }
