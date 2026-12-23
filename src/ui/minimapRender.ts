@@ -1,7 +1,7 @@
 import { pointInObb, pointInPolygon } from '../sim/geom';
 import { buildingObb } from '../sim/building';
 import { isExplored } from '../sim/fog';
-import { pathSamples } from '../sim/paths';
+import { laidSamples } from '../sim/paths';
 import type { GameState } from '../sim/state';
 
 /** Minimap pixels per world unit. */
@@ -73,7 +73,7 @@ export function renderMinimap(s: Pick<GameState, 'map' | 'explored' | 'nodes' | 
     });
   }
   for (const path of s.map.paths)
-    for (const [x, y] of pathSamples(path)) dot(x, y, MINIMAP_COLORS.path);
+    for (const [x, y] of laidSamples(path)) dot(x, y, MINIMAP_COLORS.path);
   for (const n of s.nodes) {
     if (n.kind === 'tree') dot(n.x, n.y, MINIMAP_COLORS.tree, 2);
     else if (n.kind === 'bush') dot(n.x, n.y, MINIMAP_COLORS.bush);

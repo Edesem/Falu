@@ -158,7 +158,7 @@ export function buildCrossings(): { group: THREE.Group; update: (map: Pick<GameM
   // A path that changes is a new object (or array), so the same objects mean the same crossings.
   let seen: readonly unknown[] = [];
   const update = (map: Pick<GameMap, 'paths' | 'streams'>) => {
-    const now = [map.streams, ...map.paths.map((p) => p.points)];
+    const now = [map.streams, ...map.paths.flatMap((p) => [p.points, Math.floor(p.built ?? -1)])];
     if (now.length === seen.length && now.every((p, i) => p === seen[i])) return;
     seen = now;
     const crossings = pathCrossings(map);

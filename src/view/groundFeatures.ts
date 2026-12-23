@@ -1,6 +1,6 @@
 import type { Season } from '../sim/calendar';
 import { aabbOfObb, type Aabb, type Obb, type Pt } from '../sim/geom';
-import { pathSamples } from '../sim/paths';
+import { laidSamples } from '../sim/paths';
 import type { GameState } from '../sim/state';
 import { wearCells, wearGrid, wearShade } from '../sim/wear';
 import { TREE_SIGMA } from './forestDensity';
@@ -37,7 +37,10 @@ const WEAR_BLOCK = 8;
  */
 export function groundFeatures(s: GameState): Feature[] {
   const out: Feature[] = [];
-  for (const p of s.map.paths) out.push({ id: `path:${p.id}`, hash: `${p.width}:${pathKey(p.points)}`, box: aabbOfPoints(pathSamples(p), p.width / 2) });
+  for (const p of s.map.paths) {
+    const line = laidSamples(p);
+    if (line.length > 1) out.push({ id: `path:${p.id}`, hash: `${p.width}:${Math.floor(p.built ?? -1)}:${pathKey(p.points)}`, box: aabbOfPoints(line, p.width / 2) });
+  }
   for (const p of s.plots) out.push({ id: `plot:${p.id}`, hash: poseKey(p), box: aabbOfObb(p) });
   s.map.regions.forEach((r, i) => out.push({ id: `region:${i}:${r.kind}`, hash: pathKey(r.points), box: aabbOfPoints(r.points) }));
   (s.map.streams ?? []).forEach((st, i) => out.push({ id: `stream:${i}`, hash: pathKey(st.points), box: aabbOfPoints(st.points, Math.max(...st.widths) / 2 + 1) }));
