@@ -95,11 +95,20 @@ export interface FestivalState {
   musicBonus?: { id: string; day: number; points: number };
 }
 
+/** What a line of news is about: the News menu picks its icon and how strongly to show it from this. */
+export type LogKind = 'birth' | 'death' | 'love' | 'people' | 'warning' | 'festival' | 'event' | 'place' | 'renown' | 'fame' | 'learned' | 'growth' | 'house' | 'work';
+
 export interface LogEntry {
   day: number;
   text: string;
+  /** Missing on lines from old saves that nothing recognises (see `oldNews.ts`). */
+  kind?: LogKind;
   /** Marked moments that belong in the village chronicle. */
   chronicle?: boolean;
+  /** What several lines of one day are all about (an event's title, a festival's name), so they are told together. */
+  topic?: string;
+  /** The person a line opens with, when others may have the same thing to say that day. */
+  who?: string;
 }
 
 export type Decision = { id: number; type: 'comingOfAge'; villagerId: number; wish: WorkJob };
@@ -589,8 +598,8 @@ export function activeFamilies(state: GameState): Family[] {
   return state.families.filter((f) => f.leftOnDay === undefined);
 }
 
-export function addLog(state: GameState, text: string, chronicle = false): void {
-  state.log.push({ day: state.day, text, chronicle: chronicle || undefined });
+export function addLog(state: GameState, kind: LogKind, text: string, more: Pick<LogEntry, 'chronicle' | 'topic' | 'who'> = {}): void {
+  state.log.push({ day: state.day, kind, text, ...more });
 }
 
 /** The old four-family village with fields and a woodcutter's hut: a busy start for tests of the wider game. */

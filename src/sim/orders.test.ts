@@ -230,7 +230,10 @@ describe('when a node runs out', () => {
     const tree = addNode(s, who, 'tree', 3, 4);
     order(s, who, tree.id);
     days(s, 6);
-    expect(s.log.some((l) => l.text.includes(who.name) && l.text.includes('idle'))).toBe(true);
+    const note = s.log.find((l) => l.text.includes(who.name) && l.text.includes('idle'))!;
+    // It opens with their name, so the News menu can tell notes that say the same of several people as one.
+    expect(note.kind).toBe('work');
+    expect(note.text.startsWith(`${note.who} `)).toBe(true);
   });
 
   it('stops at a used-up stone, which is gone for good', () => {

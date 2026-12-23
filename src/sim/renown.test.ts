@@ -16,7 +16,7 @@ describe('renown', () => {
     const line = s.log[s.log.length - 1];
     expect(line.chronicle).toBe(true);
     expect(line.text).toContain('5 Renown');
-    expect(line.text).toContain('the harvest festival');
+    expect(line.text).toContain('The harvest festival');
   });
 
   it('ignores zero, negative and non-finite amounts, and rounds down fractions', () => {

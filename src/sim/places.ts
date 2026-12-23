@@ -138,7 +138,7 @@ export function noticePlaces(s: GameState): boolean {
     found = true;
     const text = `Found: ${(placeDef(p.kind)?.name ?? '').toLowerCase()}, ${bearing(villageCentre(s), [p.x, p.y])} of the village.`;
     s.news.push(text);
-    addLog(s, text, true);
+    addLog(s, 'place', text, { chronicle: true });
   }
   return found;
 }

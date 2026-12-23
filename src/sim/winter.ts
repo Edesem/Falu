@@ -152,7 +152,6 @@ export function familyMood(state: GameState, f: Family): { mood: Mood; reasons: 
 }
 
 export function leave(state: GameState, f: Family, text?: string): void {
-  const { year, season } = calendarOf(state.day);
   f.leftOnDay = state.day;
   f.leftHouse = state.buildings.some((b) => b.familyId === f.id);
   f.waitingSinceDay = undefined;
@@ -162,9 +161,10 @@ export function leave(state: GameState, f: Family, text?: string): void {
   for (const b of state.buildings) if (b.familyId === f.id) b.familyId = undefined;
   addLog(
     state,
+    'people',
     text ??
-      `${capitalise(familyName(f))} left in Year ${year}, ${season}, for a neighbouring village. Their ${f.trade.join(' and ')} know-how went with them.`,
-    true,
+      `${capitalise(familyName(f))} left for a neighbouring village. Their ${f.trade.join(' and ')} know-how went with them.`,
+    { chronicle: true },
   );
 }
 
@@ -189,7 +189,8 @@ export function updateHardship(state: GameState): void {
       const why = [f.cold && 'cold', f.hungry && 'hungry'].filter(Boolean).join(' and ');
       addLog(
         state,
-        `${capitalise(familyName(f))} is thinking of leaving: they are ${why}. You have ${H.leaveAfterDays - H.warnAfterDays} days to help them.`,
+        'warning',
+        `${capitalise(familyName(f))} is ${why}, and thinking of leaving. You have ${H.leaveAfterDays - H.warnAfterDays} days to help them.`,
       );
     }
     if (f.hardshipDays >= H.leaveAfterDays) leave(state, f);

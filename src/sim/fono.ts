@@ -32,7 +32,7 @@ export function winterEvening(state: GameState): void {
     young = going.filter(isYoung).length;
     if (fono.attendance === 0 && going.length) {
       const told = firstEveningStory(state, going);
-      if (told) addLog(state, told, true);
+      if (told) addLog(state, 'people', told, { chronicle: true });
     }
     fono.attendance += going.length;
     fono.youngAttendance += young;

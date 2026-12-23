@@ -137,8 +137,8 @@ export function courtship(state: GameState, rand: Rand = () => nextRandom(state)
     room.set(man.familyId, room.get(man.familyId)! - 1);
     room.set(woman.familyId, room.get(woman.familyId)! + 1);
     pairs.push([woman, man]);
-    if (story) addLog(state, story(woman, man), true);
-    else addLog(state, `${fullName(state, woman)} and ${fullName(state, man)} are courting after the spinning evenings.`);
+    if (story) addLog(state, 'love', story(woman, man), { chronicle: true });
+    else addLog(state, 'love', `${fullName(state, woman)} and ${fullName(state, man)} are courting after the spinning evenings.`);
   }
   return pairs;
 }
@@ -169,7 +169,7 @@ export function weddings(state: GameState): void {
     const season = (day: number) => Math.floor(day / balance.daysPerSeason);
     if (season(state.day) - season(man.betrothedOnDay ?? state.day) < L.engagementMaxSeasons) continue;
     for (const p of [man, woman]) p.betrothedId = p.betrothedOnDay = undefined;
-    addLog(state, `${fullName(state, woman)} and ${fullName(state, man)} broke off their engagement after waiting too long.`);
+    addLog(state, 'love', `${fullName(state, woman)} and ${fullName(state, man)} broke off their engagement after waiting too long.`);
   }
 }
 
@@ -209,7 +209,7 @@ function marry(state: GameState, man: Villager, woman: Villager): void {
   // Her coming-of-age wish belonged to her old family's household; an idle bride takes up his family's trade.
   state.decisions = state.decisions.filter((d) => d.villagerId !== woman.id);
   if (woman.job === 'idle' && ageGroupOf(woman) === 'adult') joinFamilyTrade(state, woman);
-  addLog(state, `${bride} married ${fullName(state, man)} and joined ${familyName(familyOf(state, man))}.`, true);
+  addLog(state, 'love', `${bride} married ${fullName(state, man)} and joined ${familyName(familyOf(state, man))}.`, { chronicle: true });
   if (!state.villagers.some((x) => x.familyId === oldFamily)) endFamilyLine(state, oldFamily);
 }
 
@@ -237,7 +237,7 @@ export function births(state: GameState, rand: Rand = () => nextRandom(state)): 
       generation: Math.max(mother.generation ?? 1, find(state, mother.spouseId)?.generation ?? 1) + 1,
     };
     state.villagers.push(baby);
-    addLog(state, `${fullName(state, baby)} was born to ${fullName(state, mother)}.`, true);
+    addLog(state, 'birth', `${fullName(state, baby)} was born to ${fullName(state, mother)}.`, { chronicle: true });
   }
 }
 
@@ -254,14 +254,14 @@ export function deaths(state: GameState, rand: Rand = () => nextRandom(state)): 
     const chance = deathChance(v.age);
     if (chance === 0 || rand() >= chance) continue;
     const fam = familyOf(state, v);
-    addLog(state, `${fullName(state, v)} passed away, aged ${v.age}.`, true);
+    addLog(state, 'death', `${fullName(state, v)} passed away, aged ${v.age}.`, { chronicle: true });
     const newHomes = homesForOrphans(state, v);
     state.villagers = state.villagers.filter((x) => x !== v);
     state.decisions = state.decisions.filter((d) => d.villagerId !== v.id);
     forgetPartners(state);
     for (const [child, familyId] of newHomes) {
       child.familyId = familyId;
-      addLog(state, `${capitalise(familyName(familyOf(state, child)))} took in young ${child.name}.`, true);
+      addLog(state, 'people', `${capitalise(familyName(familyOf(state, child)))} took in young ${child.name}.`, { chronicle: true });
     }
     if (!state.villagers.some((x) => x.familyId === fam.id)) endFamilyLine(state, fam.id);
   }
@@ -321,5 +321,5 @@ function endFamilyLine(state: GameState, familyId: number): void {
   const homes = state.buildings.filter((b) => b.familyId === fam.id);
   for (const b of homes) b.familyId = undefined;
   const after = homes.length ? ' Their house stands empty.' : '';
-  addLog(state, `${capitalise(familyName(fam))} line has ended.${after}`, true);
+  addLog(state, 'death', `${capitalise(familyName(fam))} line has ended.${after}`, { chronicle: true });
 }

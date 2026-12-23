@@ -78,7 +78,7 @@ export function placedSpinners(state: GameState): Set<Villager> {
 
 /** The log line for a hut job whose last node in reach has just been used up. */
 const NOTHING_LEFT: Partial<Record<WorkJob, string>> = {
-  miner: 'The quarry has nothing left in reach: the miners bring in no stone. Build a quarry by other rocks, or give them other work.',
+  miner: 'The miners have nothing left in reach. Build a quarry by other rocks, or give them other work.',
   woodcutter: 'The woodcutters have nothing left in reach to cut. Plant saplings, build a hut by another wood, or give them other work.',
   gatherer: 'The gatherers have nothing left in reach to pick. Build a hut by other bushes, or give them other work.',
 };
@@ -123,7 +123,7 @@ export function noteTaken(state: GameState, v: Villager, job: RoundJob, got: num
 /** Logs that a job's nodes are all used up, at most once a season: in a worn-out wood the odd tree grows back every few days and is cut again. */
 export function noteNothingLeft(state: GameState, job: WorkJob): void {
   const text = NOTHING_LEFT[job] ?? 'A hut has nothing left in reach to work.';
-  if (!state.log.some((l) => l.text === text && state.day - l.day < balance.daysPerSeason)) addLog(state, text);
+  if (!state.log.some((l) => l.text === text && state.day - l.day < balance.daysPerSeason)) addLog(state, 'warning', text);
 }
 
 /**

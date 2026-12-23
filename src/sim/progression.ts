@@ -138,6 +138,9 @@ export const BRANCHES = DATA.branches;
 export const TIERS = DATA.tiers;
 export const NODES = DATA.nodes;
 
+/** How every line about a learned node opens, and what ties the ones of one day together. */
+const LEARNED = 'The village learned';
+
 export function nodeById(id: string): ProgressionNode {
   const node = NODES.find((n) => n.id === id);
   if (!node) throw new Error(`Unknown progression node: ${id}`);
@@ -332,7 +335,7 @@ export function learnNode(state: GameState, id: string): string | null {
   state.renown -= node.renownCost;
   state.progression.taken.push(id);
   // Building grants are read from the taken nodes (`isUnlocked`); job and housePart grants have no consumers yet, and rule grants are read through `ruleModifier`.
-  addLog(state, `The village learned: ${node.name}.`, true);
+  addLog(state, 'learned', `${LEARNED}: ${node.name}.`, { chronicle: true, topic: LEARNED });
   return null;
 }
 
@@ -341,9 +344,9 @@ export function checkTier(state: GameState): void {
   for (let p = tierProgress(state); p.next && p.met; p = tierProgress(state)) {
     state.progression.tier++;
     (state.progression.promoted ??= []).push(state.progression.tier);
-    addLog(state, `Falu grew from ${p.current.name.en} (${p.current.name.hu}) to ${p.next.name.en} (${p.next.name.hu}).`, true);
-    if (state.buildings.some((b) => b.kind === 'villageHall')) addLog(state, `The ${p.current.hall.en.toLowerCase()} has grown into a ${p.next.hall.en.toLowerCase()} (${p.next.hall.hu}).`, true);
-    grantRenown(state, p.next.reward, `reaching ${p.next.name.en} status`);
+    addLog(state, 'growth', `Falu grew from ${p.current.name.en} (${p.current.name.hu}) to ${p.next.name.en} (${p.next.name.hu}).`, { chronicle: true, topic: p.next.name.en });
+    if (state.buildings.some((b) => b.kind === 'villageHall')) addLog(state, 'growth', `The ${p.current.hall.en.toLowerCase()} has grown into a ${p.next.hall.en.toLowerCase()} (${p.next.hall.hu}).`, { chronicle: true, topic: p.next.name.en });
+    grantRenown(state, p.next.reward, `reaching ${p.next.name.en} status`, p.next.name.en);
   }
 }
 

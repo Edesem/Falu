@@ -171,7 +171,7 @@ export function triggerEvent(state: GameState, id: string): string | null {
   if (!def) return `No event ${id}`;
   if (state.events.pending) return 'An event is already open';
   state.events.pending = { id, day: state.day };
-  addLog(state, `${def.title}: ${def.text}`, true);
+  addLog(state, 'event', `${def.title}: ${def.text}`, { chronicle: true, topic: def.title });
   return null;
 }
 
@@ -234,6 +234,8 @@ export const hasEmptyHouse = (state: GameState) => state.buildings.some((b) => b
 interface Visit {
   place?: Place;
   villager?: Villager;
+  /** The card's title, which every line about it carries. */
+  topic: string;
 }
 
 function applyEffect(state: GameState, e: EventEffect, visit: Visit): void {
@@ -245,7 +247,7 @@ function applyEffect(state: GameState, e: EventEffect, visit: Visit): void {
       state.festival.joyUntilDay = Math.max(state.festival.joyUntilDay ?? 0, state.day + e.days);
       return;
     case 'renown':
-      grantRenown(state, e.amount, visit.place ? 'a find in the land around' : 'a neighbourly deed');
+      grantRenown(state, e.amount, visit.place ? 'a find in the land around' : 'a neighbourly deed', visit.topic);
       return;
     case 'lend':
       lend(state, e.count, e.days);
@@ -256,7 +258,7 @@ function applyEffect(state: GameState, e: EventEffect, visit: Visit): void {
     case 'newcomer':
       if (!state.settlers && hasEmptyHouse(state)) {
         state.settlers = generateCandidate(state);
-        addLog(state, `The ${state.settlers.surname} family asks to settle in the empty house.`, true);
+        addLog(state, 'people', `The ${state.settlers.surname} family asks to settle in the empty house.`);
       }
       return;
     case 'upgrade':
@@ -268,7 +270,7 @@ function applyEffect(state: GameState, e: EventEffect, visit: Visit): void {
       if (sheep.length > 0 && rng() < e.chance) {
         const lost = sheep[Math.floor(rng() * sheep.length)];
         state.nodes = state.nodes.filter((n) => n !== lost);
-        addLog(state, 'A sheep was lost to the wolves.', true);
+        addLog(state, 'warning', 'A sheep was lost to the wolves.', { chronicle: true, topic: visit.topic });
       }
       return;
     }
@@ -282,7 +284,7 @@ function applyEffect(state: GameState, e: EventEffect, visit: Visit): void {
       return;
     }
     case 'chronicle':
-      addLog(state, e.text, true);
+      addLog(state, 'event', e.text, { chronicle: true, topic: visit.topic });
       return;
     case 'reveal':
       if (visit.place) reveal(state, visit.place.x, visit.place.y, e.radius);
@@ -302,7 +304,7 @@ function applyEffect(state: GameState, e: EventEffect, visit: Visit): void {
     case 'chance': {
       const roll = rngFor(state, 0x6a09e667 ^ (visit.place?.id ?? 0))();
       const outcome = roll < e.chance ? e.win : e.lose;
-      tell(state, outcome.text);
+      tell(state, outcome.text, visit.topic);
       for (const inner of outcome.effects) applyEffect(state, inner, visit);
       return;
     }
@@ -310,9 +312,9 @@ function applyEffect(state: GameState, e: EventEffect, visit: Visit): void {
 }
 
 /** Tells the player how it went, and writes it in the chronicle. */
-function tell(state: GameState, text: string): void {
+function tell(state: GameState, text: string, topic: string): void {
   state.news.push(text);
-  addLog(state, text, true);
+  addLog(state, 'event', text, { chronicle: true, topic });
 }
 
 /** Why the village cannot choose this option, or null. */
@@ -338,10 +340,10 @@ export function answerEvent(state: GameState, option: number): string | null {
   const cost = Object.entries(opt.cost ?? {}) as [Resource, number][];
   for (const [r, n] of cost) state.resources[r] -= n;
   state.events.pending = undefined;
-  const visit: Visit = pending.placeId === undefined ? {} : { place: settlePlace(state, pending.placeId), villager: state.villagers.find((v) => v.id === pending.villagerId) };
+  const visit: Visit = { topic: def.title, ...(pending.placeId !== undefined && { place: settlePlace(state, pending.placeId), villager: state.villagers.find((v) => v.id === pending.villagerId) }) };
   if (!visit.place) state.events.history.push({ id: def.id, day: state.day, option });
-  addLog(state, `${def.title}: ${opt.label}.`, true);
-  if (opt.result) tell(state, opt.result);
+  addLog(state, 'event', `${def.title}: ${opt.label}.`, { chronicle: true, topic: def.title });
+  if (opt.result) tell(state, opt.result, def.title);
   for (const e of opt.effects) applyEffect(state, e, visit);
   return null;
 }

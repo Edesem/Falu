@@ -210,11 +210,11 @@ function resolveDecision(state: GameState, id: number, accept: boolean, dayFract
   endTask(state, v, dayFractionOf(dayFraction), { restoreJob: false }); // a job chosen for them replaces any order
   if (accept) {
     v.job = hasRoomFor(state, d.wish) ? d.wish : 'idle';
-    addLog(state, `${fullName(state, v)} sets out to become a ${d.wish.replace(/([A-Z])/g, ' $1').toLowerCase()}.`);
+    addLog(state, 'people', `${fullName(state, v)} sets out to become a ${d.wish.replace(/([A-Z])/g, ' $1').toLowerCase()}.`);
   } else {
     joinFamilyTrade(state, v);
     familyOf(state, v).grievanceUntilDay = state.day + balance.comingOfAge.refusalMoodDays;
-    addLog(state, `${fullName(state, v)} stays in the family trade, a little disappointed.`);
+    addLog(state, 'people', `${fullName(state, v)} stays in the family trade, a little disappointed.`);
   }
   return null;
 }
