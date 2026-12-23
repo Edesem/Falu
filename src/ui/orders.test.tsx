@@ -81,7 +81,7 @@ describe('a villager with an order', () => {
     expect(who.task).toBeUndefined();
   });
 
-  it('tells the player to click a tree, stone, bush or site when nothing is ordered', () => {
+  it('tells the player to right-click a tree, stone, bush or site when nothing is ordered', () => {
     const store = new GameStore();
     const who = store.state.villagers.find((v) => v.age >= 20)!;
     show(store, <><Select id={who.id} /><Inspector /></>);
