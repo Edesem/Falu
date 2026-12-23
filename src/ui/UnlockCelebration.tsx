@@ -6,8 +6,22 @@ import { Icon } from './icons';
 
 const SHOW_MS = 7000;
 
-/** Adds a message to one already showing, so two things in the same moment are both told. */
-const join = (shown: string | null, next: string) => (shown ? `${shown} · ${next}` : next);
+interface Toast {
+  id: number;
+  text: string;
+  /** An ambition achieved gets the gold look. */
+  big: boolean;
+}
+
+/**
+ * The first toast is the one showing. A new message joins one of its own look that is still waiting,
+ * so the queue stays short and no message stretches the time of the one on screen.
+ */
+function enqueue(queue: Toast[], id: number, text: string, big: boolean): Toast[] {
+  const waiting = queue.findIndex((t, i) => i > 0 && t.big === big);
+  if (waiting < 0) return [...queue, { id, text, big }];
+  return queue.map((t, i) => (i === waiting ? { ...t, text: `${t.text} · ${text}` } : t));
+}
 
 /** A small celebration when the village learns to build something new. */
 export function UnlockCelebration() {
@@ -15,62 +29,62 @@ export function UnlockCelebration() {
   const unlocked = unlockedList(game.state);
   const count = unlocked.length;
   const seen = useRef({ gameId: game.gameId, count });
-  const [message, setMessage] = useState<string | null>(null);
-  const [big, setBig] = useState(false);
-
-  useEffect(() => {
-    const was = seen.current;
-    seen.current = { gameId: game.gameId, count };
-    if (was.gameId !== game.gameId) setMessage(null);
-    else if (count > was.count) setMessage((m) => join(m, unlockSentence(unlocked.slice(was.count))));
-  }, [game.gameId, count, unlocked]);
+  const [queue, setQueue] = useState<Toast[]>([]);
+  const shown = queue[0];
+  // Never reused, so each toast that comes to the front starts its own timer.
+  const lastId = useRef(0);
 
   // A deed done makes a node available but spends nothing: say so, once, so the player knows a Learn button waits.
   const available = NODES.filter((n) => nodeState(game.state, n.id) === 'available').map((n) => n.id);
   const availableKey = available.join(',');
   const seenAvailable = useRef({ gameId: game.gameId, ids: new Set(available) });
-  useEffect(() => {
-    const was = seenAvailable.current;
-    seenAvailable.current = { gameId: game.gameId, ids: new Set(available) };
-    if (was.gameId !== game.gameId) return;
-    const fresh = available.filter((id) => !was.ids.has(id));
-    if (fresh.length === 0) return;
-    const names = fresh.map((id) => NODES.find((n) => n.id === id)!.name);
-    setMessage((m) => join(m, names.length > 2 ? `${names.length} new nodes in Know-how are ready to learn.` : `You can now learn ${names.join(' and ')} in Know-how.`));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [game.gameId, availableKey]);
-
   const noticeCount = game.state.goals.notices.length;
-  useEffect(() => {
-    if (noticeCount === 0) return;
-    const notices = game.state.goals.notices;
-    const text = notices.map((n) => `${n.big ? 'Ambition achieved' : 'Goal reached'}: ${n.text} (+${n.reward} Renown)`).join(' · ');
-    if (notices.some((n) => n.big)) setBig(true);
-    setMessage((m) => join(m, text));
-    game.dispatch({ type: 'dismissGoalNotices' });
-  }, [noticeCount, game]);
-
   // Rumours, finds, and how a card's choice turned out.
   const newsCount = game.state.news.length;
-  useEffect(() => {
-    if (newsCount === 0) return;
-    const text = game.state.news.join(' · ');
-    setMessage((m) => join(m, text));
-    game.dispatch({ type: 'dismissNews' });
-  }, [newsCount, game]);
 
+  // One effect for every source, so what happens in the same moment is told together.
   useEffect(() => {
-    if (!message) return;
-    const timer = setTimeout(() => { setMessage(null); setBig(false); }, SHOW_MS);
+    const was = seen.current;
+    seen.current = { gameId: game.gameId, count };
+    const wasAvailable = seenAvailable.current;
+    seenAvailable.current = { gameId: game.gameId, ids: new Set(available) };
+    const small: string[] = [];
+    const big: string[] = [];
+    if (was.gameId !== game.gameId) setQueue([]);
+    else {
+      if (count > was.count) small.push(unlockSentence(unlocked.slice(was.count)));
+      const fresh = available.filter((id) => !wasAvailable.ids.has(id));
+      if (fresh.length > 0) {
+        const names = fresh.map((id) => NODES.find((n) => n.id === id)!.name);
+        small.push(names.length > 2 ? `${names.length} new nodes in Know-how are ready to learn.` : `You can now learn ${names.join(' and ')} in Know-how.`);
+      }
+    }
+    const notices = game.state.goals.notices;
+    for (const n of notices) (n.big ? big : small).push(`${n.big ? 'Ambition achieved' : 'Goal reached'}: ${n.text} (+${n.reward} Renown)`);
+    small.push(...game.state.news);
+    for (const [texts, isBig] of [[big, true], [small, false]] as const) {
+      if (texts.length === 0) continue;
+      const id = ++lastId.current;
+      setQueue((q) => enqueue(q, id, texts.join(' · '), isBig));
+    }
+    if (notices.length > 0) game.dispatch({ type: 'dismissGoalNotices' });
+    if (game.state.news.length > 0) game.dispatch({ type: 'dismissNews' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [game, game.gameId, count, availableKey, noticeCount, newsCount]);
+
+  const shownId = shown?.id;
+  useEffect(() => {
+    if (shownId === undefined) return;
+    const timer = setTimeout(() => setQueue((q) => q.slice(1)), SHOW_MS);
     return () => clearTimeout(timer);
-  }, [message]);
+  }, [shownId]);
 
-  if (!message) return null;
+  if (!shown) return null;
   return (
-    <div className={`toast celebration${big ? ' big' : ''}`} role="status" data-testid="celebration" key={message}>
+    <div className={`toast celebration${shown.big ? ' big' : ''}`} role="status" data-testid="celebration" key={shown.id}>
       <Icon name="sparkle" size={27} />
-      <span>{message}</span>
-      <button className="small" aria-label="Dismiss celebration" onClick={() => { setMessage(null); setBig(false); }}>
+      <span>{shown.text}</span>
+      <button className="small" aria-label="Dismiss celebration" onClick={() => setQueue((q) => q.slice(1))}>
         <Icon name="close" />
       </button>
     </div>
