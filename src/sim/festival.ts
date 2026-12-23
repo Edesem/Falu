@@ -64,10 +64,8 @@ export interface FestivalChoice {
 
 export const FESTIVALS = festivalData.festivals as FestivalDef[];
 
-let calendar: FestivalDef[] = FESTIVALS;
-
-/** Swaps the calendar; for tests that add a festival with data only. */
-export function setFestivalCalendar(defs: FestivalDef[]): void {
+/** Returns `defs`, or throws when two of them fall on one date. */
+function distinctDates(defs: FestivalDef[]): FestivalDef[] {
   // Festivals share the feast, the result and the newcomer offer, so two cannot fall on one date.
   const dates = new Set<string>();
   for (const d of defs) {
@@ -75,7 +73,19 @@ export function setFestivalCalendar(defs: FestivalDef[]): void {
     if (dates.has(key)) throw new Error(`Two festivals on the same day (${key})`);
     dates.add(key);
   }
-  calendar = defs;
+  return defs;
+}
+
+let calendar = distinctDates(FESTIVALS);
+
+/** Swaps the calendar; for tests that add a festival with data only. */
+export function setFestivalCalendar(defs: FestivalDef[]): void {
+  calendar = distinctDates(defs);
+}
+
+/** Puts the calendar of `festivals.json` back after a test swapped it. */
+export function resetFestivalCalendar(): void {
+  calendar = FESTIVALS;
 }
 
 /** The festival with this id, or the harvest festival when the id is not in the data (an old save); for what the UI shows. */
@@ -322,11 +332,16 @@ export function festivalScore(state: GameState, id = 'harvest'): { total: number
 
 /** 0 for a poor festival (it pays nothing), 1 good, 2 great (draws a family on the harvest festival), 3 legendary (draws two). */
 export function festivalTier(score: number): number {
-  return tierIn('harvest', score);
+  // A swapped calendar may leave the harvest festival out: its thresholds are still the data's.
+  return tierOf(calendar.find((d) => d.id === 'harvest') ?? FESTIVALS.find((d) => d.id === 'harvest')!, score);
 }
 
 function tierIn(id: string, score: number): number {
-  const t = festivalTiers(festivalById(id));
+  return tierOf(festivalById(id), score);
+}
+
+function tierOf(def: FestivalDef, score: number): number {
+  const t = festivalTiers(def);
   return score >= t.twoFamilies ? 3 : score >= t.oneFamily ? 2 : score >= t.poorBelow ? 1 : 0;
 }
 
@@ -491,7 +506,7 @@ export function holdFestival(state: GameState, id = 'harvest'): void {
   refundChoices(state, id, (state.festival.prepared?.[id] ?? []).filter((made) => !festivalChoices(id).some((c) => c.id === made)));
   const problems = festivalProblems(state, id);
   if (problems.length) {
-    showResult(state, { held: false, score: 0, problems, parts: { feast: 0, music: 0, houses: 0 }, id });
+    showResult(state, { name, held: false, score: 0, problems, parts: { feast: 0, music: 0, houses: 0 }, id });
     refundChoices(state, id); // nothing is lost on a festival that never happened
     record(state, id, false, 0);
     addLog(state, 'festival', `There was no ${name} this year.`);
@@ -509,7 +524,8 @@ export function holdFestival(state: GameState, id = 'harvest'): void {
   const tier = Math.min(tierIn(id, score.total), activeFamilies(state).length < F.minFamilies ? 2 : 3);
   const renown = (def.renown ?? balance.renown.festival) * tier;
   const joyDays = def.mood?.[tier] ?? 0;
-  const result: FestivalResultCard = { held: true, score: score.total, problems: [], parts: score, tier, id, renown, joyDays };
+  const { feast, music, houses, decor, warmth, fame, bread, breadPoints } = score;
+  const result: FestivalResultCard = { name, held: true, score: score.total, problems: [], parts: { feast, music, houses, decor, warmth, fame, bread, breadPoints }, tier, id, renown, joyDays };
   showResult(state, result);
   if (id === 'harvest') state.festival.last = { day: state.day, score: score.total }; // read by goals, the market and winter as the harvest festival's result
   state.festival.held = (state.festival.held ?? 0) + 1;

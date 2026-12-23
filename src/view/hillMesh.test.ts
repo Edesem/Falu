@@ -221,9 +221,36 @@ describe('the hills mesh', () => {
   });
 });
 
+describe('the hills on very hilly land', () => {
+  // The two of the first 8 seeds with the most detail to cover.
+  const steep = [5, 6].map((seed) => createInitialState(seed, 'T', 'bare', { ...WITH_LAKE, terrain: 'hilly' }).map);
+
+  it('stays within the triangle budget', () => {
+    for (const m of steep) expect(buildSurroundings(m).hills.geometry.index!.count / 3).toBeLessThanOrEqual((168000 * 2) / 5);
+  });
+
+  it('lies under the playable ground along the map edge', () => {
+    for (const m of steep) {
+      const at = surface(buildSurroundings(m).hills.geometry);
+      let below = 0;
+      let found = 0;
+      for (let x = 0.1; x < m.width; x += 0.37)
+        for (let z = 0.1; z < m.height; z += 0.37) {
+          const c = at(x, z);
+          if (c === null) continue;
+          found++;
+          if (c < terrainHeight(m, x, z)) below++;
+        }
+      expect(found).toBeGreaterThan(100);
+      expect(below / found).toBeGreaterThan(0.95);
+    }
+  });
+});
+
 describe('the hills colour map', () => {
   const m = maps[0];
-  const { hills, recolor, hillColors: info } = buildSurroundings(m);
+  const { hills, recolor, hillColors } = buildSurroundings(m);
+  const info = hillColors!;
 
   it('holds hillColor at the texel centres, per season', () => {
     const { width: tw, height: th, data } = info.texture.image as { width: number; height: number; data: Uint8Array };

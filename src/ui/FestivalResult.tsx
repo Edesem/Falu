@@ -12,7 +12,7 @@ export function FestivalResult() {
   const [picked, setPicked] = useState<number[]>([]);
   if (!result) return null;
   const def = festivalOrHarvest(result.id);
-  const name = festivalName(game.state, def);
+  const name = result.name ?? festivalName(game.state, def); // cards saved before the name was kept
   const title = name.charAt(0).toUpperCase() + name.slice(1);
   const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
 

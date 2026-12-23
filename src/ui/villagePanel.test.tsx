@@ -207,6 +207,7 @@ describe('Ambitions tab', () => {
     setup((s) => {
       s.day = 90;
       s.goals.ambitions.traded = false;
+      s.goals.ambitions.marketSince = 0;
     });
     act(() => openVillageTab('Ambitions'));
     const bar = within(screen.getByTestId('ambition-neverTrade')).getByRole('progressbar');

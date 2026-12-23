@@ -62,6 +62,7 @@ export function regionStyleFor(seed: number, region?: number): TerrainStyle {
   if (lakeClass < 0) throw new Error(`Unknown lake class "${preset.water.lake}" in the preset for ${name}`);
   return {
     relief: preset.relief ?? 1,
+    outerRelief: preset.outerRelief ?? preset.relief ?? 1,
     hillCount: preset.hillCount ?? 1,
     hillHeight: preset.hillHeight ?? 1,
     riseRange: preset.riseRange ?? [0, 1],
@@ -76,14 +77,14 @@ export function regionStyleFor(seed: number, region?: number): TerrainStyle {
  * (land: relief, hills and rolling ground; woods: forest cover; water: the named parts of the plan).
  * A choice left unset (random) follows the location.
  */
-export function terrainStyleFor(options: NewGameOptions, seed: number): TerrainStyle {
-  const { relief, hillCount, hillHeight, riseRange, coverRange, water: regional } = regionStyleFor(seed, options.region);
+export function terrainStyleFor(seed: number, options: NewGameOptions = {}): TerrainStyle {
+  const { relief, outerRelief, hillCount, hillHeight, riseRange, coverRange, water: regional } = regionStyleFor(seed, options.region);
   const asked: Partial<WaterPlan> = {};
   if (options.lake) asked.lakeClass = LAKE_CLASS_NAMES.indexOf(WATER_STYLES.lake[options.lake]);
   if (options.rivers) asked.rivers = WATER_STYLES.rivers[options.rivers];
   if (options.creeks) asked.creeks = WATER_STYLES.creeks[options.creeks];
   return {
-    ...(options.terrain ? TERRAIN_STYLES[options.terrain] : { relief, hillCount, hillHeight, riseRange }),
+    ...(options.terrain ? TERRAIN_STYLES[options.terrain] : { relief, outerRelief, hillCount, hillHeight, riseRange }),
     ...(options.woods ? WOODS_STYLES[options.woods] : { coverRange }),
     water: { ...regional, ...asked },
     askedWater: asked,

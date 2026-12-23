@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import balance from './balance.json';
 import { REGIONS, regionIndexFor, regionStyleFor, terrainStyleFor } from './newGame';
+import { generateTerrain } from './terrain';
 import start from './start.json';
 import { createInitialState } from './state';
 
@@ -40,7 +41,7 @@ describe('region terrain presets', () => {
   });
 
   it('an explicit land choice replaces the preset land entirely', () => {
-    const s = terrainStyleFor({ region: 1, terrain: 'rolling' }, 5);
+    const s = terrainStyleFor(5, { region: 1, terrain: 'rolling' });
     expect(s.riseRange).toEqual(balance.map.styles.terrain.rolling.riseRange);
     expect(s.relief).toBeUndefined();
     expect(s.hillCount).toBeUndefined();
@@ -49,14 +50,14 @@ describe('region terrain presets', () => {
   });
 
   it('an explicit woods choice replaces only the preset forest cover', () => {
-    const s = terrainStyleFor({ region: 1, woods: 'sparse' }, 5);
+    const s = terrainStyleFor(5, { region: 1, woods: 'sparse' });
     expect(s.coverRange).toEqual(balance.map.styles.woods.sparse.coverRange);
     expect(s.relief).toBe(regionStyleFor(5, 1).relief);
   });
 
   it('an explicit water choice overrides just that part of the plan', () => {
     const base = regionStyleFor(5, 1).water!;
-    const s = terrainStyleFor({ region: 1, creeks: 'many' }, 5);
+    const s = terrainStyleFor(5, { region: 1, creeks: 'many' });
     expect(s.water!.creeks).toBe(3);
     expect(s.water!.rivers).toBe(base.rivers);
     expect(s.water!.lakeClass).toBe(base.lakeClass);
@@ -66,9 +67,24 @@ describe('region terrain presets', () => {
     for (let seed = 1; seed <= 12; seed++) {
       const i = regionIndexFor(seed);
       expect(createInitialState(seed).location).toBe(REGIONS[i]);
-      expect(terrainStyleFor({}, seed)).toEqual(regionStyleFor(seed, i));
+      expect(terrainStyleFor(seed)).toEqual(regionStyleFor(seed, i));
     }
     REGIONS.forEach((_, i) => expect(regionIndexFor(7, i)).toBe(i));
+  });
+
+  it('Barcaság lies flat inside a ring of mountains', () => {
+    const b = terrainStyleFor(5, { region: index('Barcaság') });
+    expect(b.relief).toBeLessThan(1);
+    expect(b.outerRelief).toBeGreaterThanOrEqual(1);
+    // A chosen land replaces the region's, its mountains included.
+    expect(terrainStyleFor(5, { region: index('Barcaság'), terrain: 'flat' }).outerRelief).toBeUndefined();
+  });
+
+  it('outer relief sets the height of the surrounding hills without touching the ground', () => {
+    const flat = generateTerrain(3, 100, 75, undefined, { relief: 0.3 });
+    const ringed = generateTerrain(3, 100, 75, undefined, { relief: 0.3, outerRelief: 1 });
+    expect(ringed.hills).toBeGreaterThan(flat.hills * 3);
+    expect(ringed.heights).toEqual(flat.heights);
   });
 
   it('the seed rolls every region over enough seeds', () => {
