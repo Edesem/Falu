@@ -18,9 +18,9 @@ export function EventCard() {
     if (card) (choices()[0] ?? box.current!).focus();
   }, [card]);
   if (!def) return null;
-  // The card has the keyboard: the game behind it hears nothing.
+  // The card has the keyboard: the game behind it hears nothing, though the dev menu's key still works.
   const onKeyDown = (e: KeyboardEvent) => {
-    e.stopPropagation();
+    if (e.key !== '`' && e.code !== 'Backquote') e.stopPropagation();
     // Space is the play key: pressed as a card comes up, it must not choose for the player. Enter chooses.
     if (e.key === ' ') e.preventDefault();
     if (e.key !== 'Tab') return;

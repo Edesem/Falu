@@ -112,6 +112,15 @@ describe('EventCard keyboard', () => {
     expect(store.state.events.pending).toBeDefined();
   });
 
+  it('lets the dev menu key through', () => {
+    setup();
+    const heard = vi.fn();
+    window.addEventListener('keydown', heard);
+    fireEvent.keyDown(document.activeElement!, { key: '`', code: 'Backquote' });
+    window.removeEventListener('keydown', heard);
+    expect(heard).toHaveBeenCalled();
+  });
+
   it('keeps Tab inside the card', () => {
     setup();
     const first = screen.getByRole('button', { name: /Spend 15 food/ });
