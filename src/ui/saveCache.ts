@@ -28,6 +28,9 @@ async function openDatabase(idb: IDBFactory): Promise<FlushableStorage> {
   const items = new Map(keys.map((k, i) => [String(k), String(values[i])]));
   const writing = new Set<Promise<void>>();
   let failed = false;
+  // The other tabs of the game hold their own copy in memory: each change is passed on to them.
+  const tabs = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(DATABASE);
+  if (tabs) tabs.onmessage = ({ data: [k, v] }: MessageEvent<[string, string | null]>) => void (v === null ? items.delete(k) : items.set(k, v));
   // Each change is its own transaction, begun at once (they run in the order begun): a closing page waits for none.
   const write = (change: (store: IDBObjectStore) => void) => {
     const transaction = db.transaction(STORE, 'readwrite');
@@ -46,10 +49,12 @@ async function openDatabase(idb: IDBFactory): Promise<FlushableStorage> {
     setItem: (k, v) => {
       items.set(k, v);
       write((s) => s.put(v, k));
+      tabs?.postMessage([k, v]);
     },
     removeItem: (k) => {
       items.delete(k);
       write((s) => s.delete(k));
+      tabs?.postMessage([k, null]);
     },
     keys: () => [...items.keys()],
     flush: async () => {
@@ -59,30 +64,51 @@ async function openDatabase(idb: IDBFactory): Promise<FlushableStorage> {
   };
 }
 
+/** Moves what `local` holds into the database, clearing nothing there until the database has it. */
+async function takeIn(local: SaveStorage, database: FlushableStorage): Promise<void> {
+  const taken: string[] = [];
+  const source: SaveStorage = { ...local, removeItem: (k) => void taken.push(k) };
+  adoptOldSaves(source, database);
+  moveSaves(source, database);
+  if (await database.flush()) for (const k of taken) local.removeItem(k);
+}
+
 /**
  * Opens the saves. What `local` (the browser's own storage) holds moves into the database: the single save of older
  * versions, and the copy written as a page hid, which the database may have had no time to take. Without a database
  * (some private windows), `local` is used as it is.
  */
 export async function openSaveStorage(idb: IDBFactory | undefined = globalThis.indexedDB, local: SaveStorage = browserStorage): Promise<FlushableStorage> {
+  let database: FlushableStorage;
   try {
     if (!idb) throw new Error('no database');
-    const database = await openDatabase(idb);
-    const taken: string[] = [];
-    // Nothing is cleared from `local` until the database has it.
-    const source: SaveStorage = { ...local, removeItem: (k) => void taken.push(k) };
-    adoptOldSaves(source, database);
-    moveSaves(source, database);
-    if (await database.flush()) for (const k of taken) local.removeItem(k);
-    return {
-      ...database,
-      // A deleted village must not come back from the last-moment copy.
-      removeItem: (k) => {
-        database.removeItem(k);
-        local.removeItem(k);
-      },
-    };
+    database = await openDatabase(idb);
   } catch {
     return { ...local, flush: async () => true };
   }
+  try {
+    await takeIn(local, database);
+  } catch {
+    // What could not be moved stays in `local` for another time.
+  }
+  const forget = (k: string) => {
+    try {
+      local.removeItem(k);
+    } catch {
+      // Blocked storage holds no copy to remove.
+    }
+  };
+  return {
+    ...database,
+    setItem: (k, v) => {
+      database.setItem(k, v);
+      // Once the database has it, a last-moment copy of it only takes up the browser storage's little room.
+      void database.flush().then((ok) => ok && forget(k));
+    },
+    // A deleted village must not come back from the last-moment copy.
+    removeItem: (k) => {
+      database.removeItem(k);
+      forget(k);
+    },
+  };
 }

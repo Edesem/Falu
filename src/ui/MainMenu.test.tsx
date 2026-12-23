@@ -340,6 +340,15 @@ describe('Load Game', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Load Fenyves/ }));
   });
 
+  it('tells apart the delete buttons of two villages with one name', () => {
+    open(['Újfalu', 'Újfalu']);
+    for (const b of screen.getAllByRole('button', { name: 'Delete Újfalu' })) {
+      const described = document.getElementById(b.getAttribute('aria-describedby') ?? '');
+      expect(described?.textContent).toContain('Year 1');
+      expect(b.closest('li')?.contains(described)).toBe(true);
+    }
+  });
+
   it('says there is nothing to load once the last village is deleted, and goes back', () => {
     open(['Fenyves']);
     fireEvent.click(screen.getByRole('button', { name: 'Delete Fenyves' }));

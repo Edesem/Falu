@@ -62,10 +62,10 @@ export function LoadGame({ onLoad }: { onLoad: (id: string) => void }) {
                     <b>{s.name}</b>
                     {i === 0 && <span className="save-latest">Latest</span>}
                   </span>
-                  <span>{facts}</span>
+                  <span id={`save-facts-${s.id}`}>{facts}</span>
                   <small>{where}</small>
                 </button>
-                <button type="button" className="save-delete" aria-label={`Delete ${s.name}`} title={`Delete ${s.name}`} onClick={() => setAsking(s.id)}>
+                <button type="button" className="save-delete" aria-label={`Delete ${s.name}`} aria-describedby={`save-facts-${s.id}`} title={`Delete ${s.name}`} onClick={() => setAsking(s.id)}>
                   <svg className="px-cross" viewBox="0 0 5 5" shapeRendering="crispEdges" aria-hidden="true"><path d="M0 0h1v1H0zM4 0h1v1H4zM1 1h1v1H1zM3 1h1v1H3zM2 2h1v1H2zM1 3h1v1H1zM3 3h1v1H3zM0 4h1v1H0zM4 4h1v1H4z" fill="currentColor" /></svg>
                 </button>
               </>

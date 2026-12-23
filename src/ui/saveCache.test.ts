@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { IDBFactory } from 'fake-indexeddb';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { listSaves } from '../sim/saves';
 import { GameStore } from '../sim/store';
 import { memoryStorage } from '../sim/testing/memoryStorage';
@@ -53,5 +53,36 @@ describe('saves in the browser database', () => {
     const storage = await openSaveStorage(idb, local);
     storage.setItem('k', 'v');
     expect(local.getItem('k')).toBe('v');
+  });
+
+  it('keep a second tab up to date, so it never opens a village as it was', async () => {
+    const idb = new IDBFactory();
+    const { store } = await found('Fenyves', idb);
+    const other = await openSaveStorage(idb, memoryStorage());
+    store.dispatch({ type: 'renameVillage', name: 'Bükkös' });
+    store.save();
+    await vi.waitFor(() => expect(names(other)).toEqual(['Bükkös']));
+    store.deleteSave(store.saves()[0].id);
+    await vi.waitFor(() => expect(names(other)).toEqual([]));
+  });
+
+  it('drop the last-moment copy once the database has the save', async () => {
+    const { store, storage, local } = await found('Fenyves', new IDBFactory());
+    store.save();
+    store.save(local); // as the page hides
+    await storage.flush();
+    await vi.waitFor(() => expect(local.items.size).toBe(0));
+  });
+
+  it('are still shown when the old saves cannot be moved over', async () => {
+    const idb = new IDBFactory();
+    await found('Fenyves', idb);
+    const blocked = {
+      ...memoryStorage(),
+      getItem: (): string => {
+        throw new Error('blocked');
+      },
+    };
+    expect(names(await openSaveStorage(idb, blocked))).toEqual(['Fenyves']);
   });
 });
