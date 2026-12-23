@@ -12,13 +12,10 @@ import { UiProvider, useUi } from './uiState';
 import { MarketDay } from './MarketDay';
 import { openVillageTab } from './testing/villageTab';
 import { VillagePanel } from './VillagePanel';
-import { FESTIVALS, setFestivalCalendar } from '../sim/festival';
+import { FESTIVALS, festivalById, setFestivalCalendar } from '../sim/festival';
+import { harvestOnly } from '../sim/testing/harvestOnly';
 
-/** These tests are about something other than the spring festivals, which would stop the clock and cover the screen: leave Easter out. */
-const HARVEST_ONLY = FESTIVALS.filter((f) => f.id === 'harvest');
-beforeEach(() => setFestivalCalendar(HARVEST_ONLY));
-afterEach(() => setFestivalCalendar(FESTIVALS));
-
+harvestOnly();
 
 afterEach(cleanup);
 
@@ -49,6 +46,21 @@ describe('MarketDay', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Close market' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(store.speed).toBe('normal');
+  });
+});
+
+describe('MarketDay after a spring festival', () => {
+  beforeEach(() => setFestivalCalendar(FESTIVALS));
+
+  it('waits for the result card to be dismissed, then opens', () => {
+    const store = new GameStore(createFullVillage());
+    while (store.state.day < MARKET) advanceDay(store.state);
+    store.state.events.pending = undefined; // a card opened on the way
+    expect(store.state.festival.result?.id).toBe(festivalById('easter').id);
+    renderWith(<MarketDay />, store);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    act(() => void store.dispatch({ type: 'dismissFestival' }));
+    expect(screen.getByRole('dialog').textContent).toMatch(/Saxon market town/);
   });
 });
 

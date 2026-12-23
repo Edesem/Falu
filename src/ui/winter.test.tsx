@@ -10,13 +10,9 @@ import { Decisions } from './Decisions';
 import { VillageLog } from './VillageLog';
 import { TopBar } from './TopBar';
 import { UiProvider } from './uiState';
-import { FESTIVALS, setFestivalCalendar } from '../sim/festival';
+import { harvestOnly } from '../sim/testing/harvestOnly';
 
-/** These tests are about something other than the spring festivals, which would stop the clock and cover the screen: leave Easter out. */
-const HARVEST_ONLY = FESTIVALS.filter((f) => f.id === 'harvest');
-beforeEach(() => setFestivalCalendar(HARVEST_ONLY));
-afterEach(() => setFestivalCalendar(FESTIVALS));
-
+harvestOnly();
 
 afterEach(cleanup);
 

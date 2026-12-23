@@ -1,6 +1,6 @@
 import balance from './balance.json';
 import { distanceToPolygon, obbOverlap, pointInObb, pointInPolygon, type Obb } from './geom';
-import { streamDistance } from './streams';
+import { inStream, streamDistance } from './streams';
 import type { Building, GameMap, Plot, Region, Stream } from './map';
 import type { GameNode } from './nodes';
 import { anyTreeWithin, treesWithin } from './nodeIndex';
@@ -64,7 +64,7 @@ const regionBoxes = new WeakMap<Region, [number, number, number, number]>();
 /** Whether a world point is in water: the lake, or a river or creek. */
 export function inWater(map: Pick<GameMap, 'regions' | 'streams'>, x: number, y: number): boolean {
   for (const r of map.regions) if (r.kind === 'pond' && !polygonFar(r, x, y, 0) && pointInPolygon([x, y], r.points)) return true;
-  return (map.streams ?? []).some((s) => streamDistance(s, x, y, 0) < 0);
+  return (map.streams ?? []).some((s) => inStream(s, x, y));
 }
 
 /**

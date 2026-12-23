@@ -6,14 +6,11 @@ import { bedtimeOf } from './bedtime';
 import { EVENTS } from './events';
 import { createFullVillage, type GameState } from './state';
 import { dayFractionAt, GameStore, msAtDayFraction, shouldAutosave } from './store';
-import { FESTIVALS, setFestivalCalendar } from './festival';
+import { FESTIVALS, festivalById, setFestivalCalendar } from './festival';
+import { harvestOnly } from './testing/harvestOnly';
 import { memoryStorage } from './testing/memoryStorage';
 
-/** These tests are about something other than the spring festivals, which would stop the clock and cover the screen: leave Easter out. */
-const HARVEST_ONLY = FESTIVALS.filter((f) => f.id === 'harvest');
-beforeEach(() => setFestivalCalendar(HARVEST_ONLY));
-afterEach(() => setFestivalCalendar(FESTIVALS));
-
+harvestOnly();
 
 const DAY_MS = balance.secondsPerDay * 1000;
 
@@ -176,6 +173,33 @@ describe('GameStore market pause', () => {
     expect(g.state.day).toBe(balance.market.daysOfSeason[0] - 1);
     expect(g.speed).toBe('paused');
     expect(g.state.market?.open).toBe(true);
+  });
+});
+
+describe('GameStore festival pause', () => {
+  beforeEach(() => setFestivalCalendar(FESTIVALS));
+
+  const EASTER = festivalById('easter').day - 1;
+
+  /** Plays on, answering event cards, until `until` holds. */
+  function play(g: GameStore, until: () => boolean) {
+    for (let i = 0; i < 10 && !until(); i++) {
+      if (g.state.events.pending) g.dispatch({ type: 'answerEvent', option: 1 });
+      g.setSpeed('normal');
+      g.elapse(DAY_MS * 20);
+    }
+  }
+
+  it('stops on the day of a spring festival, and reaches market day once its card is dismissed', () => {
+    const g = new GameStore(createFullVillage());
+    play(g, () => Boolean(g.state.festival.result));
+    expect(g.state.festival.result?.id).toBe('easter');
+    expect(g.state.day).toBe(EASTER);
+    expect(g.speed).toBe('paused');
+    g.dispatch({ type: 'dismissFestival' });
+    play(g, () => Boolean(g.state.market?.open));
+    expect(g.state.day).toBe(balance.market.daysOfSeason[0] - 1);
+    expect(g.speed).toBe('paused');
   });
 });
 
