@@ -29,7 +29,7 @@ import {
   type Plot,
 } from './map';
 import { isSapling, isStump, type GameNode } from './nodes';
-import { clearWalks, endOrdersInside, endTask, markBuilt, moveDoorsOut } from './orders';
+import { clearWalks, endOrdersInside, endTask, markBuilt } from './orders';
 import { pathSamples } from './paths';
 import { placeDef } from './placeCards';
 import { streamBox } from './streams';
@@ -603,7 +603,6 @@ export function rotateBuilding(state: GameState, buildingId: number, steps: numb
   turnPad(state, b);
   clearStumps(state, buildingObb(b));
   endOrdersInside(state, b, 'the turned building');
-  moveDoorsOut(state, b);
   return null;
 }
 
