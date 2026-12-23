@@ -9,7 +9,7 @@ import { oldLogKind } from './oldNews';
 import { homeDoor } from './orders';
 import { dropUnknown as dropUnknownGoals, fillGoals, newAmbitions, newGoals } from './goals';
 import { newEvents } from './events';
-import { newProgression } from './progression';
+import { newProgression, takePresent } from './progression';
 import { placeDef, placeHiddenPlaces } from './places';
 import { placeEntranceSign } from './sign';
 import { exportStrolls, importStrolls } from './stroll';
@@ -161,6 +161,8 @@ export function deserialize(json: string): GameState {
     migrateUnlocksToNodes(state, legacy.unlocked ?? (data.version < 5 ? V4_UNLOCKED : []));
     delete legacy.unlocked;
   }
+  // A village keeps what stands, also in a save that has a tree and no list (hand-edited or from an unfinished build).
+  takePresent(state);
   // Version 7 added the winter spinning house record.
   state.fono ??= emptyFono();
   // Spinners now work in a spinning house. A village without one sends them back to idle, and says so.
