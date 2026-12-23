@@ -333,8 +333,10 @@ export function generateHills(seed: number, W: number, H: number, clearing: Rect
 
 /** How a player's choice bends the map: scales on the seed's own rolls, so a map with no style is unchanged. */
 export interface TerrainStyle {
-  /** Multiplies the rolling ground and the outer hills. */
+  /** Multiplies the rolling ground and, unless `outerRelief` is set, the outer hills. */
   relief?: number;
+  /** Multiplies the outer hills alone, for a flat basin inside a ring of mountains. */
+  outerRelief?: number;
   /** Multiplies how many distinct hills there are. */
   hillCount?: number;
   /** The slice of the rolling-ground range to roll in, as fractions of it (0..1). */
@@ -519,7 +521,7 @@ export function generateTerrain(seed: number, W: number, H: number, clearing: Re
     heights,
     waterLevel,
     forestCover,
-    hills: round3(within(M.terrain.outerHills, rng()) * relief),
+    hills: round3(within(M.terrain.outerHills, rng()) * (style.outerRelief ?? relief)),
   };
 }
 
