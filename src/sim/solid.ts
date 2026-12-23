@@ -21,7 +21,7 @@ const O = balance.orders.collision;
  * The box of a building that is walls: its footprint, except that a house is drawn bigger than its footprint and runs
  * back into its plot (its front stays where it is).
  */
-export function solidBox(b: Pick<Building, 'x' | 'y' | 'rot' | 'w' | 'h' | 'kind' | 'house'>): Obb {
+export function solidBox(b: Pick<Building, 'x' | 'y' | 'rot' | 'w' | 'h'> & Partial<Pick<Building, 'kind' | 'house'>>): Obb {
   if (b.kind !== 'house') return { x: b.x, y: b.y, rot: b.rot, w: b.w, h: b.h };
   const back = Math.max(b.h / 2, b.house?.size === 'large' ? balance.house.drawnBack.large : balance.house.drawnBack.small);
   const front = -b.h / 2;
@@ -52,7 +52,7 @@ function ring(box: Obb, gap: number, spacing: number): Point[] {
  * The `slot`th standing place at the edge of a building: just outside its walls, spread round it, and clear of water and
  * of the neighbouring buildings. The same answer for the same slot until something is built beside it.
  */
-export function edgeSpot(world: { map: GameMap; buildings: readonly Building[] }, b: Building, slot: number): Point {
+export function edgeSpot(world: { map: GameMap; buildings: readonly Building[] }, b: Parameters<typeof solidBox>[0], slot: number): Point {
   const spots = ring(solidBox(b), O.standGap, O.standSpacing);
   // Golden-ratio steps, so any few slots in a row are far apart.
   const start = Math.floor(((slot * 0.618034) % 1) * spots.length);

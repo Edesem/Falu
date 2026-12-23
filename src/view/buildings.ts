@@ -1,3 +1,4 @@
+import { plotUnbuilt } from '../sim/sites';
 import * as THREE from 'three';
 import { buildingObb, constructionStage } from '../sim/building';
 import type { Season } from '../sim/calendar';
@@ -816,12 +817,21 @@ export function plotFences(s: GameState): THREE.Group {
   const g = new THREE.Group();
   // Each fence piece is about one unit long: its middle, its length and the direction it runs in (the ground plane's x, z).
   const segs: { x: number; z: number; len: number; angle: number }[] = [];
-  for (const [a, b] of fenceEdges(s.plots)) {
+  for (const [a, b] of fenceEdges(s.plots.filter((p) => !plotUnbuilt(p)))) {
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
     const n = Math.max(1, Math.round(len));
     for (let i = 0; i < n; i++) {
       const f = (i + 0.5) / n;
       segs.push({ x: a[0] + (b[0] - a[0]) * f, z: a[1] + (b[1] - a[1]) * f, len: len / n, angle: Math.atan2(b[1] - a[1], b[0] - a[0]) });
+    }
+  }
+  // A plot not built yet shows only its corner stakes.
+  const stake = box(0.06, 0.3, 0.06);
+  for (const p of s.plots.filter(plotUnbuilt)) {
+    for (const [x, z] of obbCorners(p)) {
+      const m = new THREE.Mesh(stake, mat('#c9a46a'));
+      m.position.set(x, terrainHeight(s.map, x, z) + 0.15, z);
+      g.add(m);
     }
   }
   if (!segs.length) return freeze(g);

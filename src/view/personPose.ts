@@ -112,7 +112,7 @@ function stroke(u: number): number {
 /** Where in a stroke the tool comes down, as a share of it (see `stroke`). */
 const BLOW_AT = 0.74;
 /** Seconds one stroke takes. */
-const STROKE_SECONDS = { chop: 1.9, hoe: 2.2, hammer: 1.1 } as const;
+const STROKE_SECONDS = { chop: 1.27, hoe: 1.47, hammer: 0.73 } as const;
 /** A gap longer than this (a hidden tab, seconds) is not a frame: whatever landed in it is past. */
 const FRAME_GAP = 0.5;
 
@@ -120,11 +120,11 @@ const strokes = (t: number, seconds: number, seed: number) => t / seconds + seed
 
 /** The angle, in radians, that drives each movement that sways to and fro instead of striking. */
 const SWAY = {
-  reap: (t: number, seed: number) => (t / 1.8 + seed * 0.381) * TAU,
-  pick: (t: number, seed: number) => (t / 2.4 + seed * 0.381) * TAU,
+  reap: (t: number, seed: number) => (t / 1.2 + seed * 0.381) * TAU,
+  pick: (t: number, seed: number) => (t / 1.6 + seed * 0.381) * TAU,
   fish: (t: number, seed: number) => t * 0.7 + seed * 2.1,
   tend: (t: number, seed: number) => t * 0.45 + seed * 1.7,
-  craft: (t: number, seed: number) => t * 3.1 + seed,
+  craft: (t: number, seed: number) => t * 4.65 + seed,
 };
 /** Where in a sway its sound comes, as shares of a whole turn (a quarter turn is as far as it goes one way). */
 const HEARD_AT: Record<keyof typeof SWAY, { at: number; perTurn: 1 | 2 }> = {

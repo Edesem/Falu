@@ -185,6 +185,10 @@ export interface Plot {
   w: number;
   h: number;
   pathId: number;
+  /** While the plot is only marked out: the work it needs and has had, and what was paid. All absent once it is built. */
+  required?: number;
+  progress?: number;
+  paid?: Partial<Resources>;
 }
 
 /** A new map from the seed alone, around the given village clearing: see `terrain.ts` for how the land is laid out. */

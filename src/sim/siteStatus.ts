@@ -1,4 +1,5 @@
 import { constructionStage, type Stage } from './building';
+import { openSites } from './sites';
 import { WORK_DAY } from './orders';
 import type { Building } from './map';
 import type { GameState } from './state';
@@ -35,7 +36,7 @@ export function siteStatus(s: GameState, b: Building, dayFraction: number): Site
   const stage = constructionStage(b);
   if (b.done) return { fraction, percent, stage, crew: 0, state: 'done' };
   const sent = s.villagers.filter((v) => v.task?.type === 'build' && v.task.buildingId === b.id).length;
-  const isFirst = s.buildings.find((x) => !x.done) === b;
+  const isFirst = openSites(s)[0] === b;
   const jobBuilders = s.villagers.filter((v) => v.job === 'builder').length;
   // Builders out paving a path are not on any site.
   const crew = sent + (isFirst ? s.villagers.filter((v) => v.job === 'builder' && !v.paving).length : 0);

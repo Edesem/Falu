@@ -1,5 +1,5 @@
 import { applyCommand } from './commands';
-import { addBuilding, applyBuilderWork, plotHousePose } from './building';
+import { markPlot, addBuilding, applyBuilderWork, plotHousePose } from './building';
 import { activePerks, cultureMix, effectiveBuildingCost } from './cultures';
 import { welcomeFamily } from './festival';
 import { createFullVillage, type Culture, type GameState } from './state';
@@ -76,7 +76,7 @@ describe('Roma perks', () => {
     const s = createFullVillage();
     s.villagers.find((v) => v.name === 'Gyula')!.job = 'clayDigger';
     Object.assign(s.resources, { wood: 200, reed: 40, clay: 30, stone: 30 });
-    expect(applyCommand(s, { type: 'markPlot', x: 26.5, y: 12.5 })).toBeNull();
+    expect(markPlot(s, 26.5, 12.5)).toBeNull(); // a plot already built
     const pose = plotHousePose(s.plots[s.plots.length - 1], 'house');
     expect(applyCommand(s, { type: 'placeBuilding', kind: 'house', x: pose.x, y: pose.y, rot: pose.rot })).toBeNull();
     expect(s.resources.clay).toBe(30 - 28);

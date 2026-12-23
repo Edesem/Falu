@@ -139,6 +139,19 @@ describe('BuildMenu', () => {
     }
   });
 
+  it('says the plot is not built yet, rather than no room, while the only free plot is being built', async () => {
+    const store = new GameStore(createFullVillage());
+    unlockAll(store.state);
+    const s = store.state;
+    // Only a marked plot is free.
+    s.plots = s.plots.filter((p) => s.buildings.some((b) => Math.hypot(b.x - p.x, b.y - p.y) < 2));
+    expect(building.startPlot(s, 24.5, 14.5)).toBeNull();
+    renderWith(<BuildMenu />, store);
+    openTab('Homes');
+    await waitFor(() => expect(screen.getByTestId('build-house').textContent).toMatch(/plot not built yet/));
+    expect(screen.getByTestId('build-house').textContent).not.toMatch(/no room/);
+  });
+
   it('says there is no room yet when nothing fits', async () => {
     const store = new GameStore(createFullVillage());
     unlockAll(store.state);

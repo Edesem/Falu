@@ -1,4 +1,5 @@
-import { canAfford, plotHousePose } from './building';
+import { plotUnbuilt } from './sites';
+import { canAfford, plotHousePose, plotBuilt } from './building';
 import { effectiveBuildingCost } from './cultures';
 import { findPose } from './testing/testPose';
 import { applyCommand } from './commands';
@@ -32,17 +33,20 @@ function play(s: GameState, log: string[]) {
     cmd({ type: 'changeJobCount', job: 'clayDigger', delta: 1 });
   }
   if (s.day % 120 === 45) cmd({ type: 'setFeast', amount: 80 });
-  if (s.day % 30 === 20 && canAfford(s, effectiveBuildingCost(s, 'house')) && s.resources.wood >= 280) {
-    // Mark a new plot at the end of the street and build a house on it.
-    let marked = false;
-    for (const y of [12.5, 14.5])
-      for (let x = 12.5; x < 27 && !marked; x += 1) {
-        marked = !cmd({ type: 'markPlot', x, y });
-        if (marked) {
-          const pose = plotHousePose(s.plots[s.plots.length - 1], 'house');
-          cmd({ type: 'placeBuilding', kind: 'house', x: pose.x, y: pose.y, rot: pose.rot });
-        } else log.pop();
-      }
+  if ([20, 21].includes(s.day % 30) && canAfford(s, effectiveBuildingCost(s, 'house')) && s.resources.wood >= 280) {
+    // Mark a new plot at the end of the street, and build a house on it the next day, once the builders have laid it.
+    const free = s.plots.find((p) => !plotBuilt(s, p) && !plotUnbuilt(p));
+    if (free) {
+      const pose = plotHousePose(free, 'house');
+      cmd({ type: 'placeBuilding', kind: 'house', x: pose.x, y: pose.y, rot: pose.rot });
+    } else if (s.day % 30 === 20) {
+      let marked = false;
+      for (const y of [12.5, 14.5])
+        for (let x = 12.5; x < 27 && !marked; x += 1) {
+          marked = !cmd({ type: 'markPlot', x, y });
+          if (!marked) log.pop();
+        }
+    }
   }
   // The village grows by itself, so it needs a field and its two farmers for every six people.
   const fields = s.buildings.filter((b) => b.kind === 'field').length;

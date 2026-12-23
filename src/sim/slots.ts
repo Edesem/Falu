@@ -1,4 +1,4 @@
-import type { Building, GameMap } from './map';
+import type { Building, GameMap, Plot } from './map';
 import { edgeSpot } from './solid';
 
 type Point = [number, number];
@@ -18,6 +18,13 @@ export function slotPoint(b: Building, slot: number): Point {
 }
 
 /** Where this villager stands at a construction site, just outside it: the same spot for the walk, the view and the building work. */
-export function buildSpot(world: { map: GameMap; buildings: readonly Building[] }, site: Building, villagerId: number): Point {
-  return edgeSpot(world, site, villagerId);
+export function buildSpot(
+  world: { map: GameMap; buildings: readonly Building[]; plots: readonly Plot[] },
+  site: Building | Plot,
+  villagerId: number,
+): Point {
+  if ('kind' in site) return edgeSpot(world, site, villagerId);
+  // Round a plot, the neighbouring plots are in the way too.
+  const others = world.plots.filter((p) => p.id !== site.id);
+  return edgeSpot({ map: world.map, buildings: [...world.buildings, ...(others as unknown as Building[])] }, site, villagerId);
 }

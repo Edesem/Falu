@@ -62,3 +62,7 @@ describe('the card of the village\'s barn', () => {
 it('a storehouse says that it takes loads too', () => {
   expect(show('storehouse', 0).text).toContain('Villagers working nearby bring what they gather here');
 });
+
+it.each([['woodcutterHut', 'wood'], ['quarry', 'stone'], ['gatherersHut', 'food']] as const)('a %s says that it takes %s', (kind, good) => {
+  expect(show(kind, 0).text).toContain(`Villagers working nearby bring ${good} here`);
+});
