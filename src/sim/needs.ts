@@ -1,0 +1,46 @@
+/**
+ * What the families need each day: meals and fires. A leaf module, so that the work modules can set the
+ * families' share aside without importing `winter.ts`, which uses them in turn.
+ */
+import balance from './balance.json';
+import { calendarOf } from './calendar';
+import { activeFamilies, ageGroupOf, type Family, type GameState } from './state';
+
+export function houseOf(state: GameState, f: Family) {
+  return state.buildings.find((b) => b.kind === 'house' && b.done && b.familyId === f.id);
+}
+
+export function heatPerHouse(state: GameState): number {
+  return calendarOf(state.day).season === 'winter' ? balance.heating.winter : balance.heating.other;
+}
+
+/** Wood the finished spinning houses burn on a day: only in winter, one fire each. */
+export function fonoHeatNeed(state: GameState): number {
+  if (calendarOf(state.day).season !== 'winter') return 0;
+  return state.buildings.filter((b) => b.kind === 'spinningHouse' && b.done).length * balance.fono.heatPerDay;
+}
+
+/**
+ * Whether the stores can heat the spinning house today, after the houses: used by the day's work, which comes
+ * before the heating, so cloth is spun on the first winter day too and the forecast sees it.
+ */
+export function fonoCanHeat(state: GameState, extraWood = 0): boolean {
+  const need = fonoHeatNeed(state);
+  const houses = activeFamilies(state).filter((f) => houseOf(state, f)).length * heatPerHouse(state);
+  return need > 0 && state.resources.wood + extraWood + 1e-9 >= houses + need;
+}
+
+export function dailyHeatingNeed(state: GameState): number {
+  return activeFamilies(state).filter((f) => houseOf(state, f)).length * heatPerHouse(state) + fonoHeatNeed(state);
+}
+
+const FOOD = { adult: balance.food.perAdult, elder: balance.food.perElder, child: balance.food.perChild };
+
+export function familyFoodNeed(state: GameState, f: Family): number {
+  return state.villagers.filter((v) => v.familyId === f.id).reduce((s, v) => s + FOOD[ageGroupOf(v)], 0);
+}
+
+/** The food the whole village eats in a day. */
+export function dailyFoodNeed(state: GameState): number {
+  return state.villagers.reduce((sum, v) => sum + FOOD[ageGroupOf(v)], 0);
+}

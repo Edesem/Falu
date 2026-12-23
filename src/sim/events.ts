@@ -8,7 +8,7 @@ import type { BuildingKind } from './map';
 import { createRng } from './rng';
 import { grantRenown } from './renown';
 import { canWork, giveJob } from './jobs';
-import { upgradeLevel } from './purchases';
+import { upgradeLevel } from './upgrades';
 import { reveal } from './fog';
 import { placeDef } from './placeCards';
 import { bringHome, giveRumours, settlePlace, teach, unheardPlace } from './places';

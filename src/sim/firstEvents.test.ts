@@ -4,7 +4,7 @@ import { advanceDay } from './tick';
 import { EVENTS, eligibleEvents, type EventDef } from './events';
 import { createInitialState, type GameState } from './state';
 import { GameStore } from './store';
-import { upgradeLevel } from './purchases';
+import { upgradeLevel } from './upgrades';
 import { festivalScore } from './festival';
 import balance from './balance.json';
 
