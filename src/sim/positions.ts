@@ -1,5 +1,5 @@
 import balance from './balance.json';
-import type { BuildingKind, Region, Stream } from './map';
+import type { Building, BuildingKind, Region, Stream } from './map';
 import { calendarOf } from './calendar';
 import { attendsFono, fonoOpen, isYoung } from './fonoAttendance';
 import { carolSingers, festivalById, festivalIdToday } from './festival';
@@ -103,6 +103,17 @@ export { slotPoint };
 
 export { yardPoint, yardOf };
 
+const workplaces = (s: GameState, job: Villager['job']) => {
+  const kind = WORK_BUILDING[job];
+  return kind ? s.buildings.filter((b) => b.kind === kind && b.done) : [];
+};
+
+/** The building this villager's job is done at (`workplaceOf` says where they stand), if the village has one. */
+export function workBuildingOf(s: GameState, v: Villager): Building | undefined {
+  const places = workplaces(s, v.job);
+  return places[s.villagers.filter((o) => o.job === v.job).indexOf(v) % places.length];
+}
+
 /** Whether this villager waits through the day where a building they finished went up, instead of going home: idle, or a builder with no site or upgrade open. */
 export function staysPut(s: GameState, v: Villager): boolean {
   return !!v.stay && !v.task && (v.job === 'idle' || (v.job === 'builder' && !builderSite(s)));
@@ -121,8 +132,7 @@ export function workplaceOf(s: GameState, v: Villager): Point {
     if (site) return site.done ? spotBeside(s, site, v) : edgeSpot(s, site, i);
     return homeOf(s, v);
   }
-  const kind = WORK_BUILDING[v.job];
-  const places = kind ? s.buildings.filter((b) => b.kind === kind && b.done) : [];
+  const places = workplaces(s, v.job);
   if (places.length === 0) return homeOf(s, v);
   const b = places[i % places.length];
   const slot = Math.floor(i / places.length);
