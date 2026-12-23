@@ -6,7 +6,7 @@ import { attendsFono, fonoOpen, isYoung } from './fonoAttendance';
 import { carolSingers, festivalById, festivalIdToday } from './festival';
 import { JOB_SPECS } from './jobs';
 import { bankPoint, distanceToWater, riverBankPoint } from './world';
-import { doorPoint, gatherSpot, homePoint, standingSpot, builderSpot, yardOf, yardPoint, villageCentre, familyHouse, tooFarForHome, wakesAt, walkerSpot, walkUnitsPerDay, roundSpot, setOutToday, WORK_DAY, bedOf, wayTo } from './orders';
+import { doorPoint, gatherSpot, homePoint, standingSpot, builderSpot, yardOf, yardPoint, houseSpot, villageCentre, familyHouse, tooFarForHome, wakesAt, walkerSpot, walkUnitsPerDay, roundSpot, setOutToday, WORK_DAY, bedOf, wayTo } from './orders';
 import type { Spot } from './doors';
 import { buildSpot, edgeSpot, slotPoint } from './slots';
 import { builderSite } from './houseUpgrades';
@@ -191,7 +191,7 @@ export function carolRoute(s: GameState): Point[] {
   const stops: Point[] = [];
   const fono = s.buildings.find((b) => b.kind === 'spinningHouse' && b.done);
   if (fono) stops.push(doorPoint(fono));
-  for (const b of s.buildings) if (b.kind === 'house' && b.done && b.familyId !== undefined) stops.push(yardPoint(b));
+  for (const b of s.buildings) if (b.kind === 'house' && b.done && b.familyId !== undefined) stops.push(houseSpot(s, b));
   return stops;
 }
 

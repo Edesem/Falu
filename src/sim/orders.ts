@@ -70,7 +70,15 @@ export function yardPoint(b: Pick<Building, 'x' | 'y' | 'rot'>): [number, number
 /** The door of the house their family lives in (the scattered yard spot if the family has no house): where their day starts and ends. */
 export function homeDoor(s: GameState, v: Villager): [number, number] {
   const house = familyHouse(s, v);
-  return house ? yardPoint(house) : yardOf(s, v);
+  return house ? houseSpot(s, house) : yardOf(s, v);
+}
+
+/** The door spot of a house: `yardPoint`, or another side of it while a neighbouring building stands there. */
+export function houseSpot(s: GameState, b: Building): [number, number] {
+  const beside = yardPoint(b);
+  // Mirrored through the middle of the house, before the front door, and behind it.
+  const spots: [number, number][] = [beside, [2 * b.x - beside[0], 2 * b.y - beside[1]], doorPoint(b), doorPoint({ ...b, rot: b.rot + Math.PI })];
+  return spots.find(([x, y]) => !inSolid(s.buildings, x, y)) ?? beside;
 }
 
 /** How far in front of a barn or storehouse loads are set down. */
