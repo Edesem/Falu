@@ -87,8 +87,7 @@ import { turnSails } from './mill';
 import { heardFrom } from '../audio/hearing';
 import { useAudio, type GameAudio } from '../ui/audio';
 import { activityOf, festivalActivity } from './activity';
-import { blowLands } from './personPose';
-import { listenerAt, workSoundOf } from './workSounds';
+import { listenerAt, soundMade } from './workSounds';
 import { workFocus } from './workFocus';
 import { animatePerson, disposePerson, figureScale, inheritMotion, makePerson, needsRebuild, type Person } from './people';
 
@@ -1327,9 +1326,9 @@ export function VillageView() {
         const activity = dancing ? festivalActivity(v) : activityOf(s, v, frac);
         const focus = dancing || activity === 'rest' ? null : workFocus(s, v, frac, [g.position.x, g.position.z]);
         animatePerson(g, g.position.x, g.position.z, t, activity, focus);
-        const sound = workSoundOf(v, activity);
-        // Heard as the tool comes down, if they are at it (not still walking there), in sight and near the camera.
-        if (sound && speedFactor && g.visible && g.userData.doing === activity && blowLands(activity, lastFrame, t, v.id)) {
+        // Heard as the tool comes down or the hand reaches out, if they are at it (not still walking there), in sight and near the camera.
+        const sound = speedFactor && g.visible && g.userData.doing === activity ? soundMade(v, activity, lastFrame, t) : null;
+        if (sound) {
           const heard = heardFrom(listener, g.position.x, g.position.z);
           if (heard) audioRef.current?.work(sound, heard);
         }

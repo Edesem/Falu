@@ -1,11 +1,11 @@
 import type { Season } from '../sim/calendar';
 import type { KeyValueStorage } from '../sim/store';
-import { effectSamples, type Effect, type TapSound, type WorkSound } from './effects';
+import { effectSamples, QUIET_SOUNDS, type Effect, type JobSound, type TapSound, type WorkSound } from './effects';
 import type { SoundEvent } from './events';
 import type { Heard } from './hearing';
 import { ambienceLevels, nextChirpDelay } from './ambience';
 import { BASS, bowedLine, FIDDLE, KONTRA, roomEcho, struckString, type BowedVoice } from './instruments';
-import { composeCarol, composeFestivalJingle, composeSting, composeTune, festivalMusicFor, midiToHz, secondsAt, type MelodyNote } from './music';
+import { composeCarol, composeFestivalJingle, composeSting, composeTune, festivalMusicFor, midiToHz, secondsAt, type MelodyNote, type Tune } from './music';
 
 /** What the player has chosen: a master switch, and a volume from 0 (silent) to 1 (full) for each kind of sound. */
 export interface AudioSettings {
@@ -69,7 +69,7 @@ const REST_BARS = 1;
 
 /** Samples a second for the fiddle and cimbalom. */
 const BRIGHT_RATE = 32000;
-/** The viola and bass have no high notes to lose, so half as many do. */
+/** The viola and bass have no high notes to lose, so half as many do. So they do for a village musician, whose bars are worked out as they are played. */
 const DARK_RATE = 16000;
 /** Seconds the viola's bow takes to reach each next string of a chord. */
 const STRING_LAG = 0.007;
@@ -102,7 +102,11 @@ const EFFECT_TAKES = 6;
 /** How loud each click is. */
 const TAP_GAIN: Record<TapSound, number> = { hotbar: 0.5, close: 0.4, tab: 0.4, pick: 0.3, menu: 0.4 };
 /** How loud each kind of work is, heard close by. */
-const WORK_GAIN: Record<WorkSound, number> = { chop: 0.6, mine: 0.35, build: 0.45, smith: 0.3 };
+const WORK_GAIN: Record<WorkSound, number> = {
+  chop: 0.6, mine: 0.35, build: 0.45, smith: 0.3,
+  hoe: 0.35, dig: 0.3, reap: 0.09, gather: 0.1, fish: 0.12, herd: 0.08,
+  spin: 0.1, card: 0.1, embroider: 0.2, grind: 0.14, knead: 0.35, milk: 0.08, curd: 0.11,
+};
 /** How far a click's or a blow's pitch and loudness stray from one to the next, as a share. */
 const TAP_STRAY = 0.03;
 const WORK_STRAY = 0.1;
@@ -110,6 +114,15 @@ const WORK_STRAY = 0.1;
 const MAX_BLOWS = 8;
 /** Blows heard softer than this may fill only half of those places, so they never crowd out one close by. */
 const FAINT_BLOW = 0.3;
+/** Gentle work has a few places of its own, so however many are at it they never crowd out an axe or a hammer. */
+const MAX_QUIET = 4;
+const isQuiet = (sound: WorkSound) => (QUIET_SOUNDS as readonly WorkSound[]).includes(sound);
+/** The village musician's level, heard close by. */
+const MUSICIAN_GAIN = 0.25;
+/** Seconds ahead a musician looks for the next note to come in on: longer than from one turn of the bow to the next, shorter than `LOOKAHEAD`. */
+const COME_IN = 0.7;
+/** How often a musician sits out a bar after playing one: with the band, and alone. */
+const SIT_OUT = { withBand: 0.25, alone: 0.5 };
 /** How far a player may be off the beat, in seconds. */
 const LOOSENESS = 0.012;
 
@@ -118,6 +131,14 @@ interface Scheduled {
   /** Works the sound out ahead of time; does nothing once it is ready. */
   prepare: () => void;
   play: (at: number) => void;
+}
+
+/** A tune and the time it is played at. */
+interface Playing {
+  tune: Tune;
+  start: number;
+  /** No note is played from here on. */
+  end: number;
 }
 
 /**
@@ -137,8 +158,15 @@ export class AudioEngine {
   private sounding = new Set<AudioBufferSourceNode>();
   /** The takes of each click and blow made so far, and the one played last. */
   private effectTakes = new Map<Effect, { made: (AudioBuffer | undefined)[]; last: number }>();
-  /** Blows of work sounding now. */
-  private blows = 0;
+  /** Blows of work sounding now, and sounds of gentle work. */
+  private blows = { loud: 0, quiet: 0 };
+  /** The tune the band is on and, for a moment, the one before it. */
+  private playing: Playing[] = [];
+  /** The tune a village musician keeps to when there is no music, and what it was chosen for. */
+  private ownTune: (Playing & { key: string }) | null = null;
+  /** The village musician's line sounding now, and when they may play another. */
+  private solo: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
+  private soloUntil = 0;
   private noise: AudioBuffer | null = null;
   private bedNoise: AudioBuffer | null = null;
   private ambientBus: GainNode | null = null;
@@ -394,6 +422,8 @@ export class AudioEngine {
     this.queue = [];
     for (const src of this.sounding) src.stop(this.ctx!.currentTime + FADE_SECONDS);
     this.sounding.clear();
+    this.playing = [];
+    this.stopSolo();
   }
 
   /** Leaves out the verses still to come, so the next tune (of a new season, say) follows this one. */
@@ -405,6 +435,7 @@ export class AudioEngine {
     const rest = this.tuneEnd - this.verseEnds[this.verseEnds.length - 1];
     this.verseEnds = [end];
     this.tuneEnd = end + rest;
+    this.playing[this.playing.length - 1].end = end;
     this.queue = this.queue.filter((n) => n.at < end);
     if (this.queue.length === 0) this.queueTune(this.tuneEnd);
   }
@@ -451,17 +482,18 @@ export class AudioEngine {
     this.queue.push(...events);
     this.verseEnds = Array.from({ length: tune.bars / tune.verseBars }, (_, i) => at((i + 1) * tune.verseBars * tune.beatsPerBar));
     this.tuneEnd = at((tune.bars + REST_BARS) * tune.beatsPerBar);
+    this.playing = [...this.playing.slice(-1), { tune, start, end: at(tune.bars * tune.beatsPerBar) }];
   }
 
   /** A run of notes on the fiddle; `secondsOf` gives the time of a beat from the start of the run. */
-  private fiddleLine(notes: MelodyNote[], secondsOf: (beat: number) => number, seed: number): AudioBuffer {
+  private fiddleLine(notes: MelodyNote[], secondsOf: (beat: number) => number, seed: number, rate = BRIGHT_RATE): AudioBuffer {
     return this.bufferOf(bowedLine(notes.map((n) => ({
       freq: midiToHz(n.midi),
       at: secondsOf(n.beat),
       dur: secondsOf(n.beat + n.beats) - secondsOf(n.beat),
       grace: n.grace === undefined ? undefined : midiToHz(n.grace),
       slur: n.slur,
-    })), FIDDLE, BRIGHT_RATE, seed), BRIGHT_RATE);
+    })), FIDDLE, rate, seed), rate);
   }
 
   private bufferOf(samples: Float32Array, rate: number): AudioBuffer {
@@ -581,19 +613,89 @@ export class AudioEngine {
     this.playEffect(sound, TAP_GAIN[sound], TAP_STRAY, this.sfxBus!);
   }
 
-  /** One blow of someone's work, as loud and as far to the side as it is `heard` from the camera. */
-  work(sound: WorkSound, heard: Heard): void {
+  /** One moment of someone's work, as loud and as far to the side as it is `heard` from the camera. */
+  work(sound: JobSound, heard: Heard): void {
     // While the browser holds the audio (a phone call), blows would pile up and all sound at once after.
     if (this.ctx?.state !== 'running' || !this.audible('sfx')) return;
-    if (this.blows >= (heard.gain < FAINT_BLOW ? MAX_BLOWS / 2 : MAX_BLOWS)) return;
+    if (sound === 'fiddle') return this.fiddle(heard);
+    const kind = isQuiet(sound) ? 'quiet' : 'loud';
+    const places = kind === 'quiet' ? MAX_QUIET : MAX_BLOWS;
+    if (this.blows[kind] >= (heard.gain < FAINT_BLOW ? places / 2 : places)) return;
     const pan = this.ctx.createStereoPanner();
     pan.pan.value = heard.pan;
     pan.connect(this.sfxBus!);
-    this.blows++;
+    this.blows[kind]++;
     this.playEffect(sound, WORK_GAIN[sound] * heard.gain, WORK_STRAY, pan, () => {
-      this.blows--;
+      this.blows[kind]--;
       pan.disconnect();
     });
+  }
+
+  /**
+   * A village musician's bow. They play the tune the band is playing, on the same beats, so the two never clash; with the
+   * music off they play the season's tune (or the festival's) by themselves. One bar at a time, resting now and then, and
+   * one line at a time however many musicians there are.
+   */
+  private fiddle(heard: Heard): void {
+    const now = this.ctx!.currentTime;
+    if (this.soloUntil > now + COME_IN || !this.season) return;
+    const withBand = this.audible('music');
+    const from = Math.max(now, this.soloUntil - LOOSENESS);
+    for (const { tune, start, end } of withBand ? this.playing : [this.musiciansTune(now)]) {
+      const at = (beat: number) => start + secondsAt(tune, beat);
+      const first = tune.melody.find((n) => at(n.beat) >= from);
+      if (!first || at(first.beat) >= end) continue;
+      const comeIn = at(first.beat);
+      if (comeIn > now + COME_IN) return;
+      const barEnd = (Math.floor(first.beat / tune.beatsPerBar) + 1) * tune.beatsPerBar;
+      // The first note cannot be slurred to one that was not played.
+      const notes = tune.melody.filter((n) => n.beat >= first.beat && n.beat < barEnd).map((n, i) => (i === 0 ? { ...n, slur: false } : n));
+      this.playSolo(this.fiddleLine(notes, (beat) => at(beat) - comeIn, 1 + Math.floor(Math.random() * 1000), DARK_RATE), comeIn + Math.random() * LOOSENESS, heard);
+      const sitsOut = Math.random() < (withBand ? SIT_OUT.withBand : SIT_OUT.alone);
+      this.soloUntil = at(barEnd + (sitsOut ? tune.beatsPerBar : 0));
+      return;
+    }
+  }
+
+  /** The tune musicians keep to without the band: a new one when the last is done, or the season or festival changes. */
+  private musiciansTune(now: number): Playing {
+    const key = `${this.season}/${this.festival ?? ''}`;
+    if (this.ownTune?.key !== key || now + COME_IN > this.ownTune.end) {
+      const tune = composeTune(this.season!, this.tuneSeed++, this.festival);
+      const start = Math.max(now, this.soloUntil);
+      this.ownTune = { key, tune, start, end: start + secondsAt(tune, tune.bars * tune.beatsPerBar) };
+    }
+    return this.ownTune;
+  }
+
+  private playSolo(line: AudioBuffer, at: number, heard: Heard): void {
+    const ctx = this.ctx!;
+    const src = ctx.createBufferSource();
+    src.buffer = line;
+    const gain = ctx.createGain();
+    gain.gain.value = MUSICIAN_GAIN * heard.gain;
+    const pan = ctx.createStereoPanner();
+    pan.pan.value = heard.pan;
+    src.connect(gain).connect(pan).connect(this.sfxBus!);
+    const solo = { src, gain };
+    this.solo = solo;
+    src.onended = () => {
+      if (this.solo === solo) this.solo = null;
+      pan.disconnect();
+    };
+    src.start(at);
+  }
+
+  /** The musician breaks off, as when the band strikes up a tune of its own. */
+  private stopSolo(): void {
+    const now = this.ctx!.currentTime;
+    if (this.solo) {
+      this.solo.gain.gain.setTargetAtTime(0, now, FADE_SECONDS / 5);
+      this.solo.src.stop(now + FADE_SECONDS);
+    }
+    this.solo = null;
+    this.ownTune = null;
+    this.soloUntil = now;
   }
 
   private playEffect(effect: Effect, level: number, stray: number, out: AudioNode, ended?: () => void): void {
