@@ -27,6 +27,8 @@ export interface Snapshot {
   summary: boolean;
   market: boolean;
   festival: 'none' | 'held' | 'cancelled';
+  /** Which festival the result card is about: one held while the last card is unread replaces it. */
+  festivalId: string | undefined;
   /** The festival held was the Christmas carolling, which has its own tune. */
   carol: boolean;
   decisions: number;
@@ -48,6 +50,7 @@ export function takeSnapshot(state: GameState): Snapshot {
     summary: state.summary !== undefined,
     market: state.market?.open === true,
     festival: result ? (result.held ? 'held' : 'cancelled') : 'none',
+    festivalId: result?.id,
     carol: result?.held === true && result.id === 'carolling',
     decisions: state.decisions.length,
     event: card && `${card.id}:${card.day}:${card.placeId ?? ''}`,
@@ -78,7 +81,7 @@ export function soundEventsBetween(a: Snapshot, b: Snapshot): SoundEvent[] {
   if (b.families < a.families) out.push('familyLeft');
   if (b.summary && !a.summary) out.push('season');
   if (b.market && !a.market) out.push('market');
-  if (b.festival !== a.festival && b.festival !== 'none') {
+  if ((b.festival !== a.festival || b.festivalId !== a.festivalId) && b.festival !== 'none') {
     out.push(b.festival === 'held' ? (b.carol ? 'carol' : 'festival') : 'festivalCancelled');
   }
   if (b.decisions > a.decisions) out.push('decision');
