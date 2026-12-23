@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { GameStore } from '../sim/store';
 import { graphics } from '../view/graphics';
 import { TopBar } from './TopBar';
@@ -30,7 +30,7 @@ describe('lighting effects switch in the top bar menu', () => {
     expect(graphics.settings.effects).toBe(true);
   });
 
-  it('cycles the resolution and keeps the effects choice', () => {
+  it('picks the resolution from buttons, one per choice, keeping the effects choice', () => {
     render(
       <GameProvider store={new GameStore()}>
         <UiProvider>
@@ -40,21 +40,18 @@ describe('lighting effects switch in the top bar menu', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     fireEvent.click(screen.getByRole('button', { name: 'Lighting effects' }));
-    const res = screen.getByRole('button', { name: 'Resolution' });
-    expect(res.textContent).toContain('Auto');
-    fireEvent.click(res);
-    expect(graphics.settings).toEqual({ effects: false, resolution: 'sharp', grass: 'full', pixelLook: false });
-    expect(res.textContent).toContain('Sharp');
-    fireEvent.click(res);
-    expect(graphics.settings.resolution).toBe('fast');
-    expect(res.textContent).toContain('Fast');
-    fireEvent.click(res);
+    const group = within(screen.getByRole('radiogroup', { name: 'Resolution' }));
+    const checked = () => group.getAllByRole('radio').filter((r) => r.getAttribute('aria-checked') === 'true').map((r) => r.textContent);
+    expect(group.getAllByRole('radio').map((r) => r.textContent)).toEqual(['Auto', 'Sharp', 'Fast']);
+    expect(checked()).toEqual(['Auto']);
+    fireEvent.click(group.getByRole('radio', { name: 'Fast' }));
+    expect(graphics.settings).toEqual({ effects: false, resolution: 'fast', grass: 'full', pixelLook: false });
+    expect(checked()).toEqual(['Fast']);
+    fireEvent.keyDown(group.getByRole('radio', { name: 'Fast' }), { key: 'ArrowRight' });
     expect(graphics.settings.resolution).toBe('auto');
-    fireEvent.click(screen.getByRole('button', { name: 'Lighting effects' }));
-    expect(graphics.settings).toEqual({ effects: true, resolution: 'auto', grass: 'full', pixelLook: false });
   });
 
-  it('switches the meadow grass between full and reduced, keeping the other choices', () => {
+  it('picks the meadow grass the same way, keeping the other choices', () => {
     render(
       <GameProvider store={new GameStore()}>
         <UiProvider>
@@ -63,12 +60,11 @@ describe('lighting effects switch in the top bar menu', () => {
       </GameProvider>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
-    const grass = screen.getByRole('button', { name: 'Grass' });
-    expect(grass.textContent).toContain('Full');
-    fireEvent.click(grass);
+    const group = within(screen.getByRole('radiogroup', { name: 'Grass' }));
+    fireEvent.click(group.getByRole('radio', { name: 'Reduced' }));
     expect(graphics.settings).toEqual({ effects: true, resolution: 'auto', grass: 'reduced', pixelLook: false });
-    expect(grass.textContent).toContain('Reduced');
-    fireEvent.click(grass);
+    expect(group.getByRole('radio', { name: 'Reduced' }).getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(group.getByRole('radio', { name: 'Full' }));
     expect(graphics.settings.grass).toBe('full');
   });
 
