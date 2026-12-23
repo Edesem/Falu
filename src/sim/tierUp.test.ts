@@ -124,6 +124,26 @@ describe('tier-up moment', () => {
     expect(store.state.summary?.tier).toMatch(/village \(falu\)/);
   });
 
+  it('a tier lowered by the dev menu does not pay its Renown a second time', () => {
+    const store = new GameStore(grown(1));
+    advanceDay(store.state);
+    expect(store.state.progression.tier).toBe(1);
+    store.setTier(0);
+    const before = store.state.renown;
+    advanceDay(store.state);
+    expect(store.state.progression.tier).toBe(1);
+    expect(store.state.renown - before).toBeLessThan(TIERS[1].reward);
+  });
+
+  it('a tier set up and down by the dev menu without being earned still pays once earned', () => {
+    const store = new GameStore(grown(1));
+    store.setTier(1);
+    store.setTier(0);
+    const before = store.state.renown;
+    advanceDay(store.state);
+    expect(store.state.renown - before).toBeGreaterThanOrEqual(TIERS[1].reward);
+  });
+
   it('every tier names the look of its village sign', () => {
     for (const t of TIERS) expect(['board', 'carved', 'painted', 'market']).toContain(t.sign);
   });

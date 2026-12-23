@@ -130,4 +130,11 @@ describe('dev tools', () => {
     store.setTier(1);
     expect(store.state.progression.tier).toBe(1);
   });
+
+  it('learnAll takes nothing above the tier the village is at', () => {
+    const store = new GameStore(createInitialState(1));
+    store.learnAll(TIERS.length - 1);
+    const above = NODES.filter((n) => n.tier > 0).map((n) => n.id);
+    expect(store.state.progression.taken.filter((id) => above.includes(id))).toEqual([]);
+  });
 });
