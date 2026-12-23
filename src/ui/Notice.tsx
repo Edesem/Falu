@@ -1,4 +1,5 @@
 import { useUi } from './uiState';
+import { Icon } from './icons';
 
 /** The latest refusal or warning, floating over the village like a city builder's alert toast. */
 export function Notice() {
@@ -8,7 +9,7 @@ export function Notice() {
     <div className="toast" role="status" key={notices}>
       <span>{notice}</span>
       <button className="small" aria-label="Dismiss" onClick={() => notify(null)}>
-        ✕
+        <Icon name="close" />
       </button>
     </div>
   );

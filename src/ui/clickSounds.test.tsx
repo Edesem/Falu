@@ -67,9 +67,9 @@ describe('clicks in the village', () => {
     expect(taps).toEqual(['hotbar', 'tab', 'tab', 'pick', 'close']);
   });
 
-  it('any panel’s ✕ sounds like it shutting', () => {
-    const { taps } = show(<button className="small close">✕</button>);
-    click('✕');
+  it('any panel’s x sounds like it shutting', () => {
+    const { taps } = show(<button className="small close">x</button>);
+    click('x');
     expect(taps).toEqual(['close']);
   });
 

@@ -44,7 +44,7 @@ export function Inspector() {
   if (!selection) return null;
   const close = (
     <button className="small close" aria-label="Close" onClick={() => select(null)}>
-      ✕
+      <Icon name="close" />
     </button>
   );
 
@@ -348,7 +348,7 @@ function WorkshopCard({ state, job }: { state: GameState; job: string }) {
   return (
     <>
       <p>
-        {JOB_LABELS[job as Job]}: {list(recipe.inputs)} → {list(recipe.outputs)}
+        {JOB_LABELS[job as Job]}: {list(recipe.inputs)} <Icon name="next" size={11} /> <span className="sr-only">makes</span> {list(recipe.outputs)}
       </p>
       {Object.entries(recipe.regionBonus ?? {}).map(([region, k]) => (
         <p key={region} className="muted">
