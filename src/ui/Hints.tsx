@@ -1,15 +1,15 @@
-import { useState } from 'react';
 import { hints } from '../sim/hints';
 import { MinimizeButton, MinimizedBar, useMinimized } from './Minimized';
 import { Icon } from './icons';
+import { useUi } from './uiState';
 import { useGame } from './useGame';
 
 export function Hints() {
-  const { state } = useGame();
-  const [hidden, setHidden] = useState(false);
+  const { state, gameId } = useGame();
+  const { hintsClosedFor, closeHints } = useUi();
   const [minimized, setMinimized] = useMinimized('hints');
   const list = hints(state);
-  if (hidden || list.length === 0) return null;
+  if (hintsClosedFor === gameId || list.length === 0) return null;
   if (minimized) {
     return (
       <MinimizedBar label="instructions" className="hints-min" onClick={() => setMinimized(false)}>
@@ -26,7 +26,7 @@ export function Hints() {
       </ul>
       <span className="hints-buttons">
         <MinimizeButton label="instructions" onClick={() => setMinimized(true)} />
-        <button className="small" aria-label="Hide hints" title="Close hints" onClick={() => setHidden(true)}>
+        <button className="small" aria-label="Hide hints" title="Close hints" onClick={() => closeHints(gameId)}>
           <Icon name="close" />
         </button>
       </span>

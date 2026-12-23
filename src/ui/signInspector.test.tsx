@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { GameStore } from '../sim/store';
 import { createFullVillage } from '../sim/state';
 import { toolPreview } from '../view/toolPreview';
+import { Dock } from './Dock';
 import { Inspector } from './Inspector';
 import { UiProvider, useUi, type Tool } from './uiState';
 import { GameProvider } from './useGame';
@@ -27,6 +28,7 @@ function setup() {
       <UiProvider>
         <Select id={sign.id} />
         <Inspector />
+        <Dock />
       </UiProvider>
     </GameProvider>,
   );
@@ -41,6 +43,18 @@ describe('the card of a village sign', () => {
     // Its own footprint does not turn the preview red.
     expect(toolPreview(s, tool!, sign.x, sign.y)!.problem).toBeNull();
     expect(screen.queryByRole('button', { name: 'Move' })).toBeNull();
+  });
+
+  it('says where to click while moving, with the Build panel shut, and can be cancelled', () => {
+    const { s, sign } = setup();
+    const at = { x: sign.x, y: sign.y };
+    expect(screen.queryByRole('button', { name: 'Cancel move' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Move' }));
+    expect(screen.getByRole('status').textContent).toContain('Click to set the village sign down');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel move' }));
+    expect(tool).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Cancel move' })).toBeNull();
+    expect(s.buildings.find((b) => b.id === sign.id)).toMatchObject(at);
   });
 
   it('takes the sign down', () => {

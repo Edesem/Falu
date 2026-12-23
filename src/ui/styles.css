@@ -399,6 +399,7 @@ nav.menu-buttons button { font-size: 24px; padding: 12px 16px; }
 }
 .dock-area > * { pointer-events: auto; }
 .dock-panel { position: relative; width: 360px; max-width: calc(100vw - 24px); min-height: 0; overflow-y: auto; border-radius: 8px; box-shadow: 0 8px 28px rgba(40,30,10,0.3); }
+.move-bar { display: flex; align-items: center; gap: 10px; padding: 6px 10px; background: var(--parch); color: var(--ink); font: 16px/1.3 var(--pixel); box-shadow: var(--frame); }
 .dock-panel > .close { position: absolute; right: 8px; top: 8px; z-index: 1; }
 .dock-panel .festival, .dock-panel .build { border-radius: 8px; }
 .dock {
@@ -495,6 +496,14 @@ nav.menu-buttons button { font-size: 24px; padding: 12px 16px; }
   .right-column { bottom: var(--dock-clear); }
   .map-corner { min-height: 0; }
 }
+/* A villager's menu takes what a minimized map leaves: the corner is as tall as its bar (#739). */
+@media (min-height: 561px) {
+  .stage:has(.villager-card) .map-corner:has(.map-min) { flex-shrink: 0; min-height: 0; }
+}
+/* In this range the column reaches over the dock (about 626px, centred), so the corner holds the dock's height. */
+@media (min-height: 561px) and (min-width: 1081px) and (max-width: 1250px) {
+  .stage:has(.villager-card) .map-corner:has(.map-min) { min-height: 100px; }
+}
 @media (max-width: 700px) { .discoveries { font-size: 13px; } .discoveries .place + .place { display: none; } }
 /* Short screens: the list would cover the card above it; the marks on the map open the same rumours. */
 @media (max-height: 700px) { .discoveries .place { display: none; } }
@@ -508,6 +517,7 @@ nav.menu-buttons button { font-size: 24px; padding: 12px 16px; }
 .dev-menu .dev-row { display: flex; flex-wrap: wrap; gap: 4px; }
 .dev-menu .dev-4, .dev-menu .dev-2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); }
 .dev-menu .dev-2 { grid-template-columns: repeat(2, 1fr); }
+.dev-menu .dev-sites { display: grid; grid-template-columns: 1fr auto; }
 .dev-menu .dev-wide { grid-column: 1 / -1; }
 .app .dev-menu .dev-row button { padding: 2px; }
 .app .dev-menu .dev-body :focus-visible { outline-offset: 0; }

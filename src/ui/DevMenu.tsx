@@ -1,5 +1,5 @@
 import { isBuilding, openSites } from '../sim/sites';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { calendarOf, capitalise, SEASONS } from '../sim/calendar';
 import balance from '../sim/balance.json';
 import { exploredFraction } from '../sim/fog';
@@ -8,6 +8,7 @@ import { clockHour, fractionAt } from '../view/daylight';
 import { isGameKey } from './useKeyboardControls';
 import { Icon } from './icons';
 import { BUILDING_LABELS } from './labels';
+import { useUi } from './uiState';
 import { useGame } from './useGame';
 
 /** Dev tools show in `npm run dev`, or in any build opened with `?dev` in the address. */
@@ -34,6 +35,7 @@ function formatHour(h: number): string {
 /** Developer panel, toggled with the backtick key: season, time of day, time skips, village rank, building sites, stock and fog. */
 export function DevMenu({ available = devMenuAvailable(import.meta.env.DEV, window.location.search) }: { available?: boolean }) {
   const game = useGame();
+  const { focusOn } = useUi();
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!available) return;
@@ -48,7 +50,12 @@ export function DevMenu({ available = devMenuAvailable(import.meta.env.DEV, wind
   const date = calendarOf(game.state.day);
   const season = date.season;
   const hour = clockHour(game.dayFraction, season);
-  const sites = openSites(game.state);
+  // Sites of the same kind are numbered in the order they were marked out, to tell their buttons apart.
+  const sites = openSites(game.state).map((site) => ({ site, label: isBuilding(site) ? BUILDING_LABELS[site.kind] : 'House plot' }));
+  const named = sites.map(({ site, label }, i) => {
+    const same = sites.filter((s) => s.label === label);
+    return { site, name: same.length > 1 ? `${label} ${same.indexOf(sites[i]) + 1}` : label };
+  });
   return (
     <aside className="dev-menu" role="dialog" aria-label="Dev menu">
       <header>
@@ -117,11 +124,14 @@ export function DevMenu({ available = devMenuAvailable(import.meta.env.DEV, wind
         </div>
 
         <h4>Building sites</h4>
-        <div className="dev-row dev-2">
-          {sites.map((b) => (
-            <button key={b.id} onClick={() => game.finishBuilding(b.id)}>
-              Finish {isBuilding(b) ? BUILDING_LABELS[b.kind] : 'House plot'} ({Math.floor((b.progress / b.required) * 100)}%)
-            </button>
+        <div className="dev-row dev-sites">
+          {named.map(({ site, name }) => (
+            <Fragment key={site.id}>
+              <button onClick={() => game.finishBuilding(site.id)}>
+                Finish {name} ({Math.floor((site.progress / site.required) * 100)}%)
+              </button>
+              <button aria-label={`Show ${name}`} onClick={() => focusOn(site.x, site.y)}>Show</button>
+            </Fragment>
           ))}
         </div>
         {!sites.length && <p className="dev-hint">No building sites.</p>}
