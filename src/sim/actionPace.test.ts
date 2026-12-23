@@ -11,11 +11,14 @@ describe('the pace of what villagers do', () => {
   it('plays a day in under 3 minutes', () => {
     expect(balance.secondsPerDay).toBe(160);
   });
-  it('gathers each thing in two thirds of the old time', () => {
-    const { tree, stone, bush, outcrop, sheep } = O.gather;
-    for (const g of [tree, stone, outcrop]) expect(g.secondsPerUnit).toBeCloseTo(2.5 / 1.5, 1);
+  it('gathers each thing but stone in two thirds of the old time', () => {
+    const { tree, bush, sheep } = O.gather;
+    expect(tree.secondsPerUnit).toBeCloseTo(2.5 / 1.5, 1);
     expect(bush.secondsPerUnit).toBeCloseTo(1.5 / 1.5, 1);
     expect(sheep.secondsPerUnit).toBeCloseTo(2 / 1.5, 1);
+  });
+  it('breaks stone far slower than it chops, so a village does not clear its map in a year', () => {
+    for (const g of [O.gather.stone, O.gather.outcrop]) expect(g.secondsPerUnit).toBe(12);
   });
   it('raises a house with one pair of hands in about 100 seconds', () => {
     expect(houseSeconds).toBeCloseTo(150 / 1.5, 0);
