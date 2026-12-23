@@ -81,12 +81,14 @@ export function hasLearned(state: GameState, id: string): boolean {
   return node !== undefined && state.progression.taken.includes(node);
 }
 
-/** The products in the stock bar: learned, not intermediates, and no more than `productLimits.shown`. */
+/**
+ * The products in the stock bar and at the market: learned and not intermediates. Never cut to fit: the balance test
+ * keeps the data within `productLimits.shown`, so no learned product is hidden or untradeable.
+ */
 export function visibleProducts(state: GameState): string[] {
   return Object.entries(productDefs())
     .filter(([id, d]) => d.shown !== false && hasLearned(state, id))
-    .map(([id]) => id)
-    .slice(0, balance.productLimits.shown);
+    .map(([id]) => id);
 }
 
 /** What one batch makes in this village: the recipe's outputs, more where the region favours the chain. */
