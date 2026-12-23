@@ -466,6 +466,12 @@ nav.menu-buttons button { font-size: 24px; padding: 12px 16px; }
 .discoveries .place b { color: var(--red); }
 /* The list scrolls, which would cut off a ring drawn outside it. */
 .app .discoveries .place:focus-visible { outline-offset: 0; }
+/* A landscape phone: the corner gives the cards its room. */
+@media (max-height: 560px) {
+  .stage:has(.alerts > *) .discoveries { display: none; }
+  .minimap-frame { width: 120px; }
+  .map-corner:has(.minimap-frame) { min-height: 100px; }
+}
 @media (max-width: 700px) { .discoveries { font-size: 13px; } .discoveries .place + .place { display: none; } }
 /* Short screens: the list would cover the card above it; the marks on the map open the same rumours. */
 @media (max-height: 700px) { .discoveries .place { display: none; } }

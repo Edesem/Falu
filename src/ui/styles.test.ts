@@ -134,6 +134,15 @@ describe('the right-hand column, edge cases', () => {
   });
 });
 
+describe('the right-hand column on a short screen', () => {
+  it('shrinks the corner while a card is up, so the card keeps most of the column', () => {
+    const short = css.match(/@media \(max-height: 560px\) \{([\s\S]*?)\n\}/)?.[1] ?? '';
+    expect(short).toMatch(/\.stage:has\(\.alerts > \*\) \.discoveries \{ display: none; \}/);
+    expect(short).toMatch(/\.minimap-frame \{ width: 120px; \}/);
+    expect(short).toMatch(/\.map-corner:has\(\.minimap-frame\) \{ min-height: 100px; \}/);
+  });
+});
+
 describe('the ☰ menu', () => {
   it('drops over the corner map and the hidden places, but under the dialogs', () => {
     const layer = (selector: string) => Number(declarationsFor(selector).match(/z-index:\s*(\d+)/)?.[1] ?? 0);
