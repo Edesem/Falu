@@ -329,7 +329,7 @@ export function tableProducts(state: GameState, id: string): string[] {
   return fameProducts().filter((p) => on.has(p));
 }
 
-export function festivalScore(state: GameState, id = 'harvest'): { total: number; feast: number; music: number; houses: number; decor: number; warmth: number; spent: number; bread: number; breadPoints: number; fame: number } {
+export function festivalScore(state: GameState, id = 'harvest'): { total: number; feast: number; music: number; houses: number; decor: number; warmth: number; spent: number; bread: number; breadPoints: number; embroidery: number; embroideryPoints: number; fame: number } {
   const w = festivalById(id).score;
   const extra = choicePoints(state, id);
   const spent = festivalById(id).feast === false ? 0 : Math.min(state.festival.feast, state.resources.food);
@@ -349,13 +349,15 @@ export function festivalScore(state: GameState, id = 'harvest'): { total: number
   const houses =
     (w.houses ?? 0) * state.buildings.filter((b) => b.kind === 'house' && b.done && b.familyId !== undefined).length * F.pointsPerHouse +
     extra.houses;
-  // Embroidery hung up for the day, a few pieces for each point of decoration (it is shown, not used up).
+  // Embroidery hung up for the day from the stores, a few points of decoration for each piece (it is shown, not used up).
   const decorates = festivalChoices(id).some((c) => c.part === 'decor');
-  const decor = extra.decor + (decorates ? Math.min(F.embroideryMax, Math.floor(state.products.embroidery ?? 0)) * F.embroideryPoints : 0);
+  const embroidery = decorates ? Math.min(F.embroideryMax, Math.floor(state.products.embroidery ?? 0)) : 0;
+  const embroideryPoints = embroidery * F.embroideryPoints; // part of `decor`
+  const decor = extra.decor + embroideryPoints;
   const warmth = (w.warmth ?? 0) * (fonoWarm(state) ? F.warmthPoints + (fonoWellAttended(state) ? F.wellAttendedFonoPoints : 0) : 0) + extra.warmth;
   // A famous product on the table adds points for each level of its fame.
   const fame = tableProducts(state, id).reduce((sum, p) => sum + fameLevel(state, p) * balance.fame.festivalPointsPerLevel, 0);
-  return { total: Math.round(feast + music + houses + decor + warmth + fame), feast, music, houses, decor, warmth, spent, bread, breadPoints, fame };
+  return { total: Math.round(feast + music + houses + decor + warmth + fame), feast, music, houses, decor, warmth, spent, bread, breadPoints, embroidery, embroideryPoints, fame };
 }
 
 /** 0 for a poor festival (it pays nothing), 1 good, 2 great (draws a family on the harvest festival), 3 legendary (draws two). */
@@ -547,8 +549,8 @@ export function holdFestival(state: GameState, id = 'harvest'): void {
   const tier = Math.min(tierIn(id, score.total), activeFamilies(state).length < F.minFamilies ? 2 : 3);
   const renown = (def.renown ?? balance.renown.festival) * tier;
   const joyDays = def.mood?.[tier] ?? 0;
-  const { feast, music, houses, decor, warmth, fame, bread, breadPoints } = score;
-  const result: FestivalResultCard = { name, held: true, score: score.total, problems: [], parts: { feast, music, houses, decor, warmth, fame, bread, breadPoints }, tier, id, renown, joyDays };
+  const { feast, music, houses, decor, warmth, fame, bread, breadPoints, embroidery, embroideryPoints } = score;
+  const result: FestivalResultCard = { name, held: true, score: score.total, problems: [], parts: { feast, music, houses, decor, warmth, fame, bread, breadPoints, embroidery, embroideryPoints }, tier, id, renown, joyDays };
   showResult(state, result);
   if (id === 'harvest') state.festival.last = { day: state.day, score: score.total }; // read by goals, the market and winter as the harvest festival's result
   state.festival.held = (state.festival.held ?? 0) + 1;

@@ -68,8 +68,11 @@ export interface FestivalResultCard {
   held: boolean;
   score: number;
   problems: string[];
-  /** `bread` loaves eaten, worth `breadPoints` of the `feast` points; absent in results saved before they were kept. */
-  parts: { feast: number; music: number; houses: number; decor?: number; warmth?: number; fame?: number; bread?: number; breadPoints?: number };
+  /**
+   * `bread` loaves eaten, worth `breadPoints` of the `feast` points; `embroidery` pieces shown, worth `embroideryPoints`
+   * of the `decor` points. Absent in results saved before they were kept.
+   */
+  parts: { feast: number; music: number; houses: number; decor?: number; warmth?: number; fame?: number; bread?: number; breadPoints?: number; embroidery?: number; embroideryPoints?: number };
   tier?: number;
   /** Which festival it was; a result saved before the calendar has none (the harvest festival). */
   id?: string;
