@@ -1,12 +1,12 @@
 import { closestOnObb, closestOnSegment, type Pt } from '../sim/geom';
 import { builderSite } from '../sim/houseUpgrades';
 import type { Building } from '../sim/map';
-import { villagerPosition, workBuildingOf } from '../sim/positions';
+import { workBuildingOf } from '../sim/positions';
 import { solidBox, WORKED_INSIDE } from '../sim/solid';
 import type { GameState, Villager } from '../sim/state';
 import { sheepPose } from './sheep';
 
-/** The nearest point of the lake's shore or a stream to `p`. */
+/** The nearest point to `p` of the water that is fished: the lake and rivers, creeks only when the map has neither. */
 function nearestWater(s: GameState, p: Pt): Pt | null {
   let best: Pt | null = null;
   let bestD = Infinity;
@@ -15,19 +15,21 @@ function nearestWater(s: GameState, p: Pt): Pt | null {
     const d = Math.hypot(q[0] - p[0], q[1] - p[1]);
     if (d < bestD) [best, bestD] = [q, d];
   };
-  for (const r of s.map.regions) if (r.kind === 'pond') r.points.forEach((a, i) => consider(a, r.points[(i + 1) % r.points.length]));
-  for (const st of s.map.streams ?? []) for (let i = 1; i < st.points.length; i++) consider(st.points[i - 1], st.points[i]);
+  const ponds = s.map.regions.filter((r) => r.kind === 'pond');
+  const streams = s.map.streams ?? [];
+  const rivers = streams.filter((st) => st.kind === 'river');
+  for (const r of ponds) r.points.forEach((a, i) => consider(a, r.points[(i + 1) % r.points.length]));
+  for (const st of ponds.length || rivers.length ? rivers : streams) for (let i = 1; i < st.points.length; i++) consider(st.points[i - 1], st.points[i]);
   return best;
 }
 
 /**
- * The point on the ground a villager at work turns to: the tree, stone, bush or sheep they are taking from, the nearest
+ * The point on the ground a villager at work, standing at `from`, turns to: the tree, stone, bush or sheep they are taking from, the nearest
  * wall of what they are building or working at, or the water they fish. Null when they stand in among their work (a
  * field) or have nothing to face. Only meaningful while `activityOf` says they are working.
  */
-export function workFocus(s: GameState, v: Villager, dayFraction: number): Pt | null {
-  const at = () => villagerPosition(s, v, dayFraction, true);
-  const wall = (b: Building | undefined) => (b && !WORKED_INSIDE.includes(b.kind) ? closestOnObb(solidBox(b), at()) : null);
+export function workFocus(s: GameState, v: Villager, dayFraction: number, from: Pt): Pt | null {
+  const wall = (b: Building | undefined) => (b && !WORKED_INSIDE.includes(b.kind) ? closestOnObb(solidBox(b), from) : null);
   const t = v.task;
   if (t?.type === 'gather') {
     const sheep = t.kind === 'sheep' ? s.nodes.find((n) => n.id === t.nodeId) : undefined;
@@ -42,6 +44,6 @@ export function workFocus(s: GameState, v: Villager, dayFraction: number): Pt | 
     return tree ? [tree.x, tree.y] : null;
   }
   if (v.job === 'builder') return wall(builderSite(s));
-  if (v.job === 'fisher') return nearestWater(s, at());
+  if (v.job === 'fisher') return nearestWater(s, from);
   return wall(workBuildingOf(s, v));
 }

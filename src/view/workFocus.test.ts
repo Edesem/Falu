@@ -4,11 +4,12 @@ import { obbPointDistance } from '../sim/geom';
 import { villagerPosition, workplaceOf } from '../sim/positions';
 import { createFullVillage, type Villager } from '../sim/state';
 import { sheepPose } from './sheep';
-import { workFocus } from './workFocus';
+import { workFocus as focusFrom } from './workFocus';
 
 const NOON = 0.4;
 
 const village = () => createFullVillage();
+const workFocus = (s: ReturnType<typeof village>, v: Villager, f: number) => focusFrom(s, v, f, villagerPosition(s, v, f, true));
 const villager = (s: ReturnType<typeof village>, over: Partial<Villager>): Villager => Object.assign(s.villagers[0], { task: undefined, round: undefined, ...over });
 const gather = (kind: 'tree' | 'stone' | 'sheep', nodeId: number, x: number, y: number): Villager['task'] => ({ type: 'gather', nodeId, kind, x, y, leg: 'work', legT: 0, previousJob: 'idle' });
 
@@ -68,6 +69,14 @@ describe('workFocus', () => {
     const gap = Math.hypot(focus[0] - at[0], focus[1] - at[1]);
     expect(gap).toBeGreaterThan(0);
     expect(gap).toBeLessThan(2);
+  });
+
+  it('is the lake or river a fisher works, not a creek passing behind them', () => {
+    const s = village();
+    const v = villager(s, { job: 'fisher' });
+    s.map.regions = [{ kind: 'pond', points: [[10, 10], [14, 10], [14, 14]] }];
+    s.map.streams = [{ kind: 'creek', points: [[8, 9.5], [16, 9.5]], widths: [0.2, 0.2], levels: [0, 0] }];
+    expect(focusFrom(s, v, NOON, [12, 9.6])).toEqual([12, 10]);
   });
 
   it('is nothing for someone among their work in a field, or with none', () => {

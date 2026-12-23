@@ -1318,7 +1318,7 @@ export function VillageView() {
         [g.position.x, g.position.z] = aside(s.buildings, [x, z], [jitter, -jitter]);
         seat(s.map, g, dancing && festivalActivity(v) === 'dance' ? Math.abs(Math.sin(t * 5 + v.id * 0.4)) * 0.02 : 0);
         const activity = dancing ? festivalActivity(v) : activityOf(s, v, frac);
-        const focus = dancing || activity === 'rest' ? null : workFocus(s, v, frac);
+        const focus = dancing || activity === 'rest' ? null : workFocus(s, v, frac, [g.position.x, g.position.z]);
         animatePerson(g, g.position.x, g.position.z, t, activity, focus);
         const lantern = g.children.find((c) => c.userData.carolLantern);
         if (carolling(s, v, frac)) {
