@@ -70,7 +70,8 @@ export interface FestivalState {
     held: boolean;
     score: number;
     problems: string[];
-    parts: { feast: number; music: number; houses: number; decor?: number; warmth?: number; fame?: number };
+    /** `bread` loaves eaten, worth `breadPoints` of the `feast` points; absent in results saved before they were kept. */
+    parts: { feast: number; music: number; houses: number; decor?: number; warmth?: number; fame?: number; bread?: number; breadPoints?: number };
     tier?: number;
     /** Which festival it was; a result saved before the calendar has none (the harvest festival). */
     id?: string;
