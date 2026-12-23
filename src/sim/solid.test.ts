@@ -53,6 +53,41 @@ describe('solid buildings', () => {
     for (let id = 1; id <= 40; id++) expect(inSolid(s.buildings, ...buildSpot(s, b, id), BODY)).toBe(false);
   });
 
+  /** A 2 by 2 site with a pocket along its east wall, shut at both ends by gaps too narrow to walk through. */
+  const pocketed = () => {
+    const s = empty();
+    const site = addBuilding(s, 'storehouse', { x: 30, y: 30, rot: 0 });
+    Object.assign(site, { w: 2, h: 2 });
+    for (const y of [28.8, 31.2]) Object.assign(addBuilding(s, 'storehouse', { x: 31.3, y, rot: 0 }, { done: true }), { w: 0.4, h: 0.4 });
+    return { s, site };
+  };
+  const reachable = (s: ReturnType<typeof empty>, site: ReturnType<typeof pocketed>['site']) => {
+    for (let id = 1; id <= 40; id++) expect(findPath(s, [25, 30], buildSpot(s, site, id))).not.toBeNull();
+  };
+
+  it('no builder is given a spot in a pocket walled off by neighbours', () => {
+    const { s, site } = pocketed();
+    Object.assign(addBuilding(s, 'storehouse', { x: 32, y: 30, rot: 0 }, { done: true }), { w: 1, h: 2.8 });
+    reachable(s, site);
+  });
+
+  it('nor in one shut off by water', () => {
+    const { s, site } = pocketed();
+    s.map.regions = [{ kind: 'pond', points: [[31.45, 28], [34, 28], [34, 32], [31.45, 32]] }] as typeof s.map.regions;
+    reachable(s, site);
+  });
+
+  it('a pocket that is opened up is stood in again', () => {
+    const { s, site } = pocketed();
+    const wall = addBuilding(s, 'storehouse', { x: 32, y: 30, rot: 0 }, { done: true });
+    Object.assign(wall, { w: 1, h: 2.8 });
+    const spots = () => Array.from({ length: 40 }, (_, id) => buildSpot(s, site, id));
+    const inPocket = ([x, y]: [number, number]) => x > 31 && x < 31.5 && Math.abs(y - 30) < 1;
+    expect(spots().some(inPocket)).toBe(false);
+    s.buildings = s.buildings.filter((b) => b !== wall);
+    expect(spots().some(inPocket)).toBe(true);
+  });
+
   it('a house is solid as far back as it is drawn, a large one further', () => {
     const s = empty();
     const small = addBuilding(s, 'house', { x: 30, y: 30, rot: 0 }, { done: true });
