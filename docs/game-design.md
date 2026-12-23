@@ -672,7 +672,7 @@ Short-term goals (3 at a time, `balance.goals.count`) give the player something 
 - `src/sim/goals.json` holds the templates (id, kind, text, Renown reward, seasons offered, optional `until`); `goals.ts` picks, checks and expires them. `GameState.goals` is `{ active, completed, notices }`. `balance.goals.count` (3) is how many are active; the draw is seeded from the game seed, the day and the goals done, so it is reproducible.
 - Kinds: stockpile (target grows with population), build, people (a new family, a skilled worker), festival (score at the next harvest festival), land (plant trees, explore). A goal is only offered when it makes sense: right season, not already met, a free plot for a house, the building unlocked, a woodcutter for a woodcutter goal. No stockpile goal in winter.
 - Checked once a day at the end of `advanceDay` and after every successful command. Completing pays Renown, writes a chronicle line and queues a notice (`goals.notices`) for the UI to celebrate; the replacement is drawn the next day. An unfinished goal lapses with no penalty (`until`: end of its season, or when winter begins) and is replaced. A completed goal is not offered again.
-- **Tiers:** the game has no village tiers yet, so templates have no tier condition; a template may set `minFamilies` instead, and tier conditions join once tiers exist.
+- **Conditions:** templates have no tier condition yet. A festival goal for the harvest festival needs `balance.festival.minFamilies` families. Stockpile targets are rounded to `balance.goals.roundTo`.
 - A completed goal pays its `reward` Renown (2–4 in `goals.json`).
 - Dev tools: `GameStore.completeGoal(id)`, and a button in the dev menu.
 
