@@ -12,7 +12,7 @@ import balance from '../sim/balance.json';
 import { Icon, type IconName } from './icons';
 import { useAudio } from './audio';
 import { AudioDialog } from './AudioDialog';
-import { GRASS_LABEL, GRASS_NEXT, RESOLUTION_LABEL, RESOLUTION_NEXT } from './graphicsLabels';
+import { PictureChoices } from './PictureChoices';
 import { fmt, fmtDelta, RESOURCE_LABELS, runwayText } from './labels';
 import { useUi } from './uiState';
 import { isGameKey } from './useKeyboardControls';
@@ -245,12 +245,7 @@ export function TopBar({ onNewGame }: { onNewGame?: () => void } = {}) {
             <button aria-label="Pixel look" aria-pressed={fx.pixelLook} title="Draws the village like the menus: big square pixels, the map's colours and dark outlines. Colours and outlines need lighting effects on." onClick={() => graphics.set({ ...fx, pixelLook: !fx.pixelLook })}>
               Pixel look
             </button>
-            <button aria-label="Resolution" title="Auto lowers sharpness when the frame rate drops; Sharp renders at full screen resolution; Fast renders at standard resolution for slower machines." onClick={() => graphics.set({ ...fx, resolution: RESOLUTION_NEXT[fx.resolution] })}>
-              Resolution: {RESOLUTION_LABEL[fx.resolution]}
-            </button>
-            <button aria-label="Grass" title="Full grows the meadow thick and tall; Reduced halves the blades, for slower machines." onClick={() => graphics.set({ ...fx, grass: GRASS_NEXT[fx.grass] })}>
-              Grass: {GRASS_LABEL[fx.grass]}
-            </button>
+            <PictureChoices compact />
             <h3>Game</h3>
             <label className="cozy" title="Shortages only slow things down; nobody leaves">
               <input

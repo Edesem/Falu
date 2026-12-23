@@ -1,17 +1,17 @@
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { formatDate } from '../sim/calendar';
 import { MAX_VILLAGE_NAME } from '../sim/commands';
 import { graphics } from '../view/graphics';
 import { useAudio } from './audio';
 import { AudioDialog } from './AudioDialog';
-import { GRASS_LABEL, RESOLUTION_LABEL } from './graphicsLabels';
 import { MAP_SIZES, type CreeksChoice, type LakeChoice, type MapSize, type NewGameOptions, type RiversChoice, type TerrainChoice, type WoodsChoice } from '../sim/newGame';
 import type { Culture } from '../sim/state';
 import { roomForTwoRivers } from '../sim/water';
 import { useGame } from './useGame';
 import { LoadGame } from './LoadGame';
 import { LocationMap } from './LocationMap';
-import { RADIO_KEYS } from './radioKeys';
+import { ChoiceGroup } from './ChoiceGroup';
+import { PictureChoices } from './PictureChoices';
 import { PixelTitle } from './PixelTitle';
 import { paintBackdrop, titleFrame } from './titleScene';
 import { LOOP } from './titleSprites';
@@ -164,49 +164,6 @@ export function seedFromText(text: string): number | undefined {
   let h = 2166136261;
   for (const c of t) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
   return Math.abs(h) % 1e9;
-}
-
-/**
- * One setting shown as a row of buttons, one per choice, instead of a dropdown. It is a radio group:
- * one tab stop (the chosen button) and the arrow keys move the choice.
- */
-function ChoiceGroup<T extends string>({ label, hint, value, options, onChange }: {
-  label: string;
-  hint?: string;
-  value: T;
-  options: { value: T; label: string }[];
-  onChange: (v: T) => void;
-}) {
-  const id = useId();
-  const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>, i: number) => {
-    const step = RADIO_KEYS[e.key];
-    if (!step) return;
-    e.preventDefault();
-    const next = step(i, options.length);
-    onChange(options[next].value);
-    (e.currentTarget.parentElement?.children[next] as HTMLElement | undefined)?.focus();
-  };
-  return (
-    <div className="choice-field">
-      <span id={id} className="choice-label">{label}</span>
-      {hint && <span className="choice-hint">{hint}</span>}
-      <div className="choice-group" role="radiogroup" aria-labelledby={id}>
-        {options.map((o, i) => (
-          <button
-            key={o.value}
-            type="button"
-            role="radio"
-            aria-checked={o.value === value}
-            tabIndex={o.value === value ? 0 : -1}
-            onClick={() => onChange(o.value)}
-            onKeyDown={(e) => onKeyDown(e, i)}
-          >
-            {o.label}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
 }
 
 function NewGame({ onStart, back }: { onStart: () => void; back: () => void }) {
@@ -377,20 +334,7 @@ function Settings({ back }: { back: () => void }) {
           <h3>Graphics</h3>
           <SwitchRow label="Lighting effects" name="Lighting effects" hint="Bloom, sun haze and colour grading. Turn off on slower machines." on={fx.effects} onToggle={() => graphics.set({ ...fx, effects: !fx.effects })} />
           <SwitchRow label="Pixel look" name="Pixel look" hint="Draws the village like the menus: big square pixels, the map's colours and dark outlines. Colours and outlines need lighting effects on." on={fx.pixelLook} onToggle={() => graphics.set({ ...fx, pixelLook: !fx.pixelLook })} />
-          <ChoiceGroup
-            label="Resolution"
-            hint="Auto lowers sharpness when the frame rate drops. Sharp always uses full screen resolution; Fast uses standard resolution."
-            value={fx.resolution}
-            onChange={(resolution) => graphics.set({ ...fx, resolution })}
-            options={(Object.keys(RESOLUTION_LABEL) as (keyof typeof RESOLUTION_LABEL)[]).map((value) => ({ value, label: RESOLUTION_LABEL[value] }))}
-          />
-          <ChoiceGroup
-            label="Grass"
-            hint="Full grows the meadow thick and tall; Reduced halves the blades, for slower machines."
-            value={fx.grass}
-            onChange={(grass) => graphics.set({ ...fx, grass })}
-            options={(Object.keys(GRASS_LABEL) as (keyof typeof GRASS_LABEL)[]).map((value) => ({ value, label: GRASS_LABEL[value] }))}
-          />
+          <PictureChoices />
         </section>
       </div>
     </>
