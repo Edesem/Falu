@@ -777,10 +777,16 @@ body { font: 400 16px/1.35 var(--pixel); color: var(--ink); background: var(--li
   box-shadow: inset 0 var(--px) 0 0 var(--parch-shade), var(--frame);
 }
 /* The drop-down menu (`PixelSelect.tsx`): a parchment key that stays pressed while its list hangs under it. */
-.job-row { display: flex; align-items: center; gap: 12px; margin: 9px 0 12px; font-weight: 600; }
+.select-row { display: flex; align-items: center; gap: 12px; margin: 9px 0 12px; font-weight: 600; }
 .app button.pixel-select { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 6px 9px; text-align: left; }
 .pixel-select-text { flex: 1; min-width: 0; }
-.pixel-select .icon, .pixel-select-list .icon { flex: none; }
+.pixel-select .icon, .pixel-select-list .icon, .pixel-select-colour { flex: none; }
+.pixel-select-colour { width: 18px; height: 18px; box-shadow: inset 0 0 0 var(--px) var(--ink); }
+[aria-selected='true'] > .pixel-select-colour { box-shadow: inset 0 0 0 var(--px) var(--parch); }
+/* In the build panel the two menus are as wide as each other, and stay so whatever is chosen. */
+.house-options .select-row { margin: 3px 0; }
+.house-options .select-row > span { width: 40px; }
+.app .house-options button.pixel-select { min-width: 132px; }
 .app button.pixel-select[aria-expanded='true'] {
   background: var(--snow); transform: translateY(var(--px)); box-shadow: inset 0 var(--px) 0 0 var(--parch-shade), var(--frame), 0 var(--px) 0 0 var(--drop);
 }
@@ -794,7 +800,7 @@ body { font: 400 16px/1.35 var(--pixel); color: var(--ink); background: var(--li
 .pixel-select-list li.active { background: var(--snow); box-shadow: inset 0 0 0 var(--px) var(--ink); }
 .pixel-select-list li[aria-selected='true'] { background: var(--ink); color: var(--parch); font-weight: 600; }
 .pixel-select-list li[aria-selected='true'].active { box-shadow: inset 0 0 0 var(--px) var(--foothill); }
-.app .house-options { padding: 6px 10px; }
+.app .house-options { padding: 6px 10px; font-size: 16px; }
 .app .house-options legend { float: left; width: 100%; padding: 0; font-weight: 700; }
 .app .dot, .app .swatch { border-radius: 0; }
 /* The settings pop-up hangs from the top bar but is parchment, so its chosen switches fill with ink again. */

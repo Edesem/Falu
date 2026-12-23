@@ -77,6 +77,15 @@ describe('PixelSelect with the mouse', () => {
     expect(active()).toBe('Farmer');
   });
 
+  it('shows a square of the colour beside an option that is one', () => {
+    render(<PixelSelect label="Wash" value="rose" options={[{ value: 'rose', label: 'Rose', colour: '#ecc9c0' }]} onPick={() => {}} />);
+    const wash = screen.getByRole('combobox', { name: 'Wash' });
+    fireEvent.click(wash);
+    for (const el of [wash, screen.getByRole('option', { name: 'Rose' })]) {
+      expect(el.querySelector<HTMLElement>('.pixel-select-colour')?.style.background).toBe('rgb(236, 201, 192)');
+    }
+  });
+
   it('sounds like any other choice when an option is clicked', () => {
     show();
     fireEvent.click(menu());

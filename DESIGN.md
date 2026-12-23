@@ -230,8 +230,8 @@ Dividers inside a panel are 3px dashed lines in Ink at 35%.
 - Snow fill, Ink text (400, 24px), padding 8px 10px, a shaded top edge (it is sunk, so the shade is on top), frame, no drop. Placeholder is Ink at 55%.
 
 ### Drop-down Menu
-*A parchment key that stays pressed while its list hangs under it (`src/ui/PixelSelect.tsx`; used for a villager's job).*
-- Shut: a Button with the choice's pixel icon, its name (600, 16px) and a pixel arrow at the right end.
+*A parchment key that stays pressed while its list hangs under it (`src/ui/PixelSelect.tsx`; used for every choice from a list in the game: a villager's job, a house's size and roof, the whitewash).*
+- Shut: a Button with the choice's pixel icon (or, for a colour, an 18px square of it in an Ink outline; none for plain words), its name (600, 16px) and a pixel arrow at the right end.
 - Open: the key turns Snow and stays sunk one pixel, and its arrow points up. The list hangs 9px below (above when there is more room there): Parchment, frame, lit top edge, 9px drop, above every panel but under the modals.
 - Each row: 18px pixel icon and name (400, 16px), padding 6px 9px. The row under the pointer or the keys turns Snow inside an Ink outline. The current choice is filled with Ink (Parchment text, 600), with a Foothill outline while it is the marked row.
 - Keys: arrows, Home, End and first letters move, Enter or Space picks, Esc or Tab shuts. While it is open the game hears none of them.

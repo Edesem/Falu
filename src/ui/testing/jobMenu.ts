@@ -1,4 +1,5 @@
 import { fireEvent, screen } from '@testing-library/react';
+import { pickOption } from './pickOption';
 
 export const jobMenu = () => screen.getByRole('combobox', { name: 'Job' });
 
@@ -11,7 +12,4 @@ export function offeredJobs(): string[] {
 }
 
 /** Picks a job by its name, as a player does with the mouse. */
-export function pickJob(name: string): void {
-  fireEvent.click(jobMenu());
-  fireEvent.click(screen.getByRole('option', { name }));
-}
+export const pickJob = (name: string): void => pickOption('Job', name);

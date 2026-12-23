@@ -10,6 +10,7 @@ import { BuildMenu } from './BuildMenu';
 import { UnlockCelebration } from './UnlockCelebration';
 import { Inspector } from './Inspector';
 import { pickJob } from './testing/jobMenu';
+import { pickOption } from './testing/pickOption';
 import { lockAll, unlockAll } from '../sim/unlocks';
 import { addBuilding, markPlot } from '../sim/building';
 import { useKeyboardControls } from './useKeyboardControls';
@@ -187,7 +188,7 @@ describe('BuildMenu', () => {
       expect(spy).toHaveBeenCalledTimes(1);
       spy.mockClear();
       // Picking a house option re-renders the menu but is no change to the village.
-      fireEvent.change(screen.getByLabelText('Roof'), { target: { value: 'shingle' } });
+      pickOption('Roof', 'Shingle');
       fireEvent.click(screen.getByLabelText('Porch'));
       act(() => {
         vi.advanceTimersByTime(1000);
@@ -324,14 +325,22 @@ describe('BuildMenu', () => {
 
   it('house choices change the cost shown', () => {
     renderWith(<BuildMenu />);
-    fireEvent.change(screen.getByLabelText('Roof'), { target: { value: 'shingle' } });
+    pickOption('Roof', 'Shingle');
     expect(screen.getByTestId('build-house').textContent).toMatch(/160 wood, 40 clay/);
+  });
+
+  it('the size menu changes the house', () => {
+    renderWith(<BuildMenu />);
+    fireEvent.click(screen.getByRole('button', { name: /^House$/ }));
+    pickOption('Size', 'Large (8)');
+    expect(screen.getByTestId('tool').textContent).toMatch(/"size":"large"/);
+    expect(screen.getByRole('combobox', { name: 'Size' }).textContent).toBe('Large (8)');
   });
 
   it('changing house choices updates a house tool that is already picked', () => {
     renderWith(<BuildMenu />);
     fireEvent.click(screen.getByRole('button', { name: /^House$/ }));
-    fireEvent.change(screen.getByLabelText('Roof'), { target: { value: 'shingle' } });
+    pickOption('Roof', 'Shingle');
     expect(screen.getByTestId('tool').textContent).toMatch(/"roof":"shingle"/);
   });
 
@@ -508,7 +517,7 @@ describe('rotating a building tool', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: /^House$/ }));
     fireEvent.keyDown(window, { key: 'r' });
-    fireEvent.change(screen.getByLabelText('Roof'), { target: { value: 'shingle' } });
+    pickOption('Roof', 'Shingle');
     expect(currentTool().rot).toBeCloseTo(STEP);
   });
 });

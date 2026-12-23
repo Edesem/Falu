@@ -10,8 +10,12 @@ import { BUILD_CATEGORIES, type BuildEntry } from './buildCategories';
 import { deedProgress, isUnlocked, nodeGranting, nodeState, UNLOCK_NAMES, type Unlockable } from '../sim/progression';
 import { BUILDING_LABELS, fmtCost } from './labels';
 import { Icon, type IconName } from './icons';
+import { PixelSelect, type PixelOption } from './PixelSelect';
 import { useUi } from './uiState';
 import { useGame } from './useGame';
+
+const SIZES: PixelOption<HouseOptions['size']>[] = [{ value: 'small', label: 'Small (5)' }, { value: 'large', label: 'Large (8)' }];
+const ROOFS: PixelOption<HouseOptions['roof']>[] = [{ value: 'thatch', label: 'Thatch' }, { value: 'shingle', label: 'Shingle' }];
 
 const TOOL_INFO = {
   plot: { label: 'House plot', icon: 'plot', title: 'Mark a plot for a house' },
@@ -269,20 +273,14 @@ export function BuildMenu() {
         {current.id === 'homes' && (
           <fieldset className="house-options">
             <legend>House</legend>
-            <label>
-              Size{' '}
-              <select aria-label="Size" value={house.size} onChange={(e) => setHouse({ ...house, size: e.target.value as HouseOptions['size'] })}>
-                <option value="small">Small (5)</option>
-                <option value="large">Large (8)</option>
-              </select>
-            </label>
-            <label>
-              Roof{' '}
-              <select aria-label="Roof" value={house.roof} onChange={(e) => setHouse({ ...house, roof: e.target.value as HouseOptions['roof'] })}>
-                <option value="thatch">Thatch</option>
-                <option value="shingle">Shingle</option>
-              </select>
-            </label>
+            <div className="select-row">
+              <span aria-hidden="true">Size</span>
+              <PixelSelect label="Size" value={house.size} options={SIZES} onPick={(size) => setHouse({ ...house, size })} />
+            </div>
+            <div className="select-row">
+              <span aria-hidden="true">Roof</span>
+              <PixelSelect label="Roof" value={house.roof} options={ROOFS} onPick={(roof) => setHouse({ ...house, roof })} />
+            </div>
             <label>
               <input type="checkbox" checked={house.porch} onChange={(e) => setHouse({ ...house, porch: e.target.checked })} /> Porch
             </label>
