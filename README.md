@@ -40,7 +40,7 @@ This is the MVP: one village, two years, families, winter and a harvest festival
 - **Goals and Renown**: the goals strip (bottom left) shows the goal closest to done; "+N more" opens the full list with progress and Renown rewards, and clicking one goes to its place. Unfinished goals lapse without penalty. Long optional ambitions are listed in the Village panel, where you can pin one to the strip. Renown (shown on the Know-how button) also comes from festivals.
 - **Harvest festival** (end of summer): needs a green, a musician and feast
   food. 100+ points lets one new family join, 180+ two.
-- **Market day** (mid-season): trade with a Hungarian village, a Romanian
+- **Market day** (twice a season): trade with a Hungarian village, a Romanian
   village and a Saxon market town. Culture mix and identity change prices.
   Each unit you sell fetches a little less than the last, and sell prices fall
   further as your stores near the storage cap, so sell before they fill.
