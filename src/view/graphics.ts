@@ -5,7 +5,7 @@ export type ResolutionMode = 'auto' | 'sharp' | 'fast';
 
 const RESOLUTION_MODES: readonly ResolutionMode[] = ['auto', 'sharp', 'fast'];
 
-/** How thick the meadow grass grows: reduced halves the blades, for slower machines (see `grassDensity`). */
+/** How thick the meadow grass grows: reduced draws under a third of the blades, for slower machines (see `grassDensity`). */
 export type GrassQuality = 'full' | 'reduced';
 
 export interface GraphicsSettings {
