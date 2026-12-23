@@ -50,6 +50,9 @@ const gap = (a: Pt, b: Pt) => Math.hypot(b[0] - a[0], b[1] - a[1]);
  */
 const SEARCH_CHECKS = 20000;
 
+/** How far apart, in units, the points of a street are: a stroll stops and turns only at them. */
+const SPACING = 0.5;
+
 /** Ways already looked for, found or not, until the village changes: a household asks the same ones. */
 const found = new WeakMap<GameState, { world: string; ways: Map<string, Pt[] | null> }>();
 
@@ -69,12 +72,12 @@ function crossesWater(s: GameState, a: Pt, b: Pt): boolean {
 
 const resampled = new WeakMap<Path, { line: readonly Pt[]; points: Pt[] }>();
 
-/** A street as points about half a unit apart, so a stroll can stop or turn anywhere along it. */
+/** A street as points about `SPACING` apart, so a stroll can stop or turn anywhere along it. */
 function evenly(path: Path): Pt[] {
   const line = laidSamples(path);
   let hit = resampled.get(path);
   if (!hit || hit.line !== line) {
-    const n = Math.max(1, Math.ceil(pathLength(line) / 0.5));
+    const n = Math.max(1, Math.ceil(pathLength(line) / SPACING));
     resampled.set(path, (hit = { line, points: Array.from({ length: n + 1 }, (_, i) => pointAlong(line, i / n)) }));
   }
   return hit.points;
@@ -157,7 +160,7 @@ function lay(s: GameState, v: Villager, anchor: Pt, from: Pt, start: number, fre
       else if (!blockedAt(around, spot[0], spot[1]) && !crossesWater(s, here, spot)) {
         // Round whatever is in the way (the anchor may be inside a plot), but not on a long way round.
         const way = wayTo(s, village, here, spot);
-        if (way && pathLength(way) <= 3 * gap(here, spot)) walk(way);
+        if (way && pathLength(way) <= S.detourLimit * gap(here, spot)) walk(way);
       }
       pause();
     }
@@ -183,7 +186,7 @@ function lay(s: GameState, v: Villager, anchor: Pt, from: Pt, start: number, fre
   let street = nearest[0].pts;
   let at = 0;
   let way: Pt[] | null = null;
-  for (const c of nearest.slice(0, 3)) {
+  for (const c of nearest.slice(0, S.streetsTried)) {
     way = wayTo(s, village, here, lane(c.pts, c.at));
     if (way) {
       [street, at] = [c.pts, c.at];
@@ -197,7 +200,7 @@ function lay(s: GameState, v: Villager, anchor: Pt, from: Pt, start: number, fre
   while (now < END) {
     if (rng() < S.turnChance) dir = -dir;
     if (at + dir < 0 || at + dir >= street.length) dir = -dir;
-    const steps = Math.max(1, Math.round(between(S.walk) / 0.5));
+    const steps = Math.max(1, Math.round(between(S.walk) / SPACING));
     const route: Pt[] = [here];
     for (let k = 0; k < steps && at + dir >= 0 && at + dir < street.length; k++) {
       at += dir;
@@ -210,11 +213,11 @@ function lay(s: GameState, v: Villager, anchor: Pt, from: Pt, start: number, fre
       const b = street[Math.min(street.length - 1, at + 1)];
       const len = gap(a, b) || 1;
       const out = between(S.grassDistance) * (rng() < 0.5 ? -1 : 1);
-      const along = (rng() * 2 - 1) * 0.8;
+      const along = (rng() * 2 - 1) * S.grassAlong;
       const [ux, uy] = [(b[0] - a[0]) / len, (b[1] - a[1]) / len];
       const spot: Pt = [here[0] - uy * out + ux * along, here[1] + ux * out + uy * along];
       // Only onto open grass, not over to the next street.
-      if (distanceToPaths(s, spot[0], spot[1]) > 0.5) detour(spot);
+      if (distanceToPaths(s, spot[0], spot[1]) > S.grassClear) detour(spot);
     }
     // Where another street meets this one, they may turn into it.
     for (const pts of streets) {
