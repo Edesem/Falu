@@ -196,14 +196,16 @@ export function BuildMenu() {
     if (entry.type !== 'building') {
       const info = TOOL_INFO[entry.type];
       const locked = entry.type === 'path' && pathLocked;
+      const price = entry.type === 'plot' ? balance.placement.plot.cost : undefined;
       const title =
         entry.type === 'plant' ? `Plant a sapling for ${balance.nodes.plant.cost.wood} wood; it can be cut after ${balance.nodes.plant.cuttableYears * SEASONS.length} seasons` : locked ? progressText('street') : info.title;
       return (
         <li key={entry.type} data-testid={`build-${entry.type}`} className={locked ? 'card locked' : 'card'}>
-          <button aria-pressed={active(entry.type)} disabled={locked} title={title} onClick={() => setTool(active(entry.type) ? null : { type: entry.type })}>
+          <button aria-pressed={active(entry.type)} disabled={locked || (!!price && !canAfford(state, price) && !active(entry.type))} title={title} onClick={() => setTool(active(entry.type) ? null : { type: entry.type })}>
             <ToolThumb id={entry.type} icon={info.icon} />
             <span className="name">{info.label}</span>
           </button>
+          {price && <small>{fmtCost(price)}</small>}
           {locked && <small className="unlock-hint">Paths: {progressText('street')}</small>}
           {locked && learnButton('street')}
           {locked && knowHowLink('street')}

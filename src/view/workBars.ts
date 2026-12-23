@@ -1,4 +1,5 @@
 import balance from '../sim/balance.json';
+import { openSites } from '../sim/sites';
 import { gatherable, type GameNode } from '../sim/nodes';
 import type { GameState } from '../sim/state';
 
@@ -27,8 +28,7 @@ export interface WorkBar {
 /** A bar for each unfinished building, from the moment it is placed, so the player sees at once that it is going up. */
 function siteBars(s: GameState): WorkBar[] {
   const bars: WorkBar[] = [];
-  for (const b of s.buildings) {
-    if (b.done) continue;
+  for (const b of openSites(s)) {
     bars.push({ nodeId: b.id, x: b.x, y: b.y, left: Math.max(0, Math.min(1, b.progress / b.required)), site: true });
   }
   return bars;
