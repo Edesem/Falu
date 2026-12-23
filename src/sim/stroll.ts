@@ -1,4 +1,5 @@
 import balance from './balance.json';
+import { leaveWorkOn } from './dayHours';
 import { DAYLIGHT_SECONDS_PER_DAY, walkUnitsPerDay } from './orders';
 import { distanceToPaths, laidSamples } from './paths';
 import { inWater } from './world';
@@ -16,7 +17,7 @@ import type { GameState, Lead, Villager } from './state';
  */
 
 const S = balance.stroll;
-const { atWork: START, leaveWork: END } = balance.orders.workDay;
+const { atWork: START } = balance.orders.workDay;
 
 /** Idle, with no order, and old enough to be out on their own. */
 export const strolls = (v: Villager): boolean => v.job === 'idle' && !v.task && v.age >= S.minAge;
@@ -105,6 +106,7 @@ function nearStreets(s: GameState, anchor: Pt): Pt[][] {
 
 /** Lays the walk out from `from` at the moment `start`, round `anchor`. `fresh` is the day's first setting out. */
 function lay(s: GameState, v: Villager, anchor: Pt, from: Pt, start: number, fresh: boolean, village: string): Leg[] {
+  const end = leaveWorkOn(s.day);
   const rng = createRng(Math.imul(s.map.seed ?? 0, 31) ^ Math.imul(v.id, 0x9e3779b1) ^ Math.imul(s.day + 1, 0x85ebca6b));
   const between = ([lo, hi]: number[]) => lo + rng() * (hi - lo);
   const pace = walkUnitsPerDay(s) * S.pace;
@@ -154,7 +156,7 @@ function lay(s: GameState, v: Villager, anchor: Pt, from: Pt, start: number, fre
   const potter = () => {
     // Left far from home, they head back first.
     if (gap(here, anchor) > S.homeRadius + 1) walk(findPath(s, here, anchor) ?? [here], true);
-    while (now < END) {
+    while (now < end) {
       const angle = rng() * 2 * Math.PI;
       const r = 1 + rng() * (S.homeRadius - 1);
       const spot: Pt = [anchor[0] + Math.cos(angle) * r, anchor[1] + Math.sin(angle) * r];
@@ -199,7 +201,7 @@ function lay(s: GameState, v: Villager, anchor: Pt, from: Pt, start: number, fre
   walk(way, true);
 
   let dir = rng() < 0.5 ? -1 : 1;
-  while (now < END) {
+  while (now < end) {
     if (rng() < S.turnChance) dir = -dir;
     if (at + dir < 0 || at + dir >= street.length) dir = -dir;
     const steps = Math.max(1, Math.round(between(S.walk) / SPACING));
@@ -280,7 +282,7 @@ export function strollPosition(s: GameState, v: Villager, anchor: Pt, dayFractio
   if (!byId) cache.set(s, (byId = new Map()));
   const start = setOut ? setOut.at : START;
   const from: Pt = setOut ? [setOut.x, setOut.y] : anchor;
-  const t = Math.min(END, Math.max(start, dayFraction));
+  const t = Math.min(leaveWorkOn(s.day), Math.max(start, dayFraction));
   const key = `${s.day}|${start}|${setOut ? from.join() : ''}`;
   const world = worldMarks(s, anchor);
   let plan = byId.get(v.id);

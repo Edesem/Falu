@@ -4,6 +4,7 @@
  * A woodcutter's loads go to the hut, everyone else's to the barn, or a nearer storehouse or hut that takes the good. A day still brings in what
  * `dailyProduction` says: what is taken here comes off the day's share, and whatever is not carried in is paid at dusk.
  */
+import { leaveWorkOn } from './dayHours';
 import balance from './balance.json';
 import { calendarOf } from './calendar';
 import { storageCap } from './building';
@@ -11,7 +12,7 @@ import { reveal } from './fog';
 import { JOB_SPECS, noteNothingLeft, noteTaken, shareLeft, takenToday } from './jobs';
 import { NODE_JOBS, nodesInReach } from './nodeWork';
 import { takeFromNode, gatherable, type GameNode } from './nodes';
-import { wakesAt, yardOf, deposit, dropOffPoint, endRound, roundSpot, standingSpot, walkUnitsPerSecond, walkUnitsPerDay, wayTo, woodcutterDoor, WORK_DAY } from './orders';
+import { wakesAt, yardOf, deposit, dropOffPoint, endRound, roundSpot, standingSpot, walkUnitsPerSecond, walkUnitsPerDay, wayTo, woodcutterDoor } from './orders';
 import { travelLength } from './roads';
 import { workplaceOf, type Point } from './positions';
 import type { Building } from './map';
@@ -158,16 +159,17 @@ function begin(s: GameState, v: Villager, job: RoundJob): void {
 export function stepRounds(s: GameState, from: number, to: number, nightStart = balance.nightStartsAt): boolean {
   const perDay = (balance.secondsPerDay - balance.nightSeconds) / nightStart;
   const a = from;
-  const b = Math.min(to, WORK_DAY.leaveWork);
-  const dusk = from < WORK_DAY.leaveWork && to >= WORK_DAY.leaveWork;
+  const leaveWork = leaveWorkOn(s.day);
+  const b = Math.min(to, leaveWork);
+  const dusk = from < leaveWork && to >= leaveWork;
   const clock = s.dayClock;
   let active = false;
   for (const v of s.villagers) {
     const r = v.round;
-    if (r && (v.task || v.job !== r.job || !hasWorkplace(s, v, r.job))) endRound(s, v, Math.min(from, WORK_DAY.leaveWork));
+    if (r && (v.task || v.job !== r.job || !hasWorkplace(s, v, r.job))) endRound(s, v, Math.min(from, leaveWork));
   }
   if (b > a) {
-    const window = WORK_DAY.leaveWork * perDay;
+    const window = leaveWork * perDay;
     let at = a;
     for (let rest = (b - a) * perDay; rest > 1e-9; ) {
       const dt = Math.min(balance.orders.stepSeconds, rest);

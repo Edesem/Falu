@@ -1,7 +1,7 @@
 import { calendarOf } from '../sim/calendar';
 import { builderSite } from '../sim/houseUpgrades';
 import { JOB_SPECS } from '../sim/jobs';
-import { WORK_DAY } from '../sim/orders';
+import { leaveWorkOn } from '../sim/dayHours';
 import type { GameState, Job, Villager } from '../sim/state';
 
 /** The movements a standing villager can be seen making. Walking is not one: whoever moves, walks. */
@@ -43,7 +43,7 @@ export function workOf(v: Pick<Villager, 'job' | 'task'>): Job {
 /** What someone standing still is doing at a fraction of the day: their work during working hours, otherwise resting. */
 export function activityOf(s: GameState, v: Villager, dayFraction: number): Activity {
   // At the very start of the day everyone is still at their door.
-  if (dayFraction <= 0 || dayFraction >= WORK_DAY.leaveWork) return 'rest';
+  if (dayFraction <= 0 || dayFraction >= leaveWorkOn(s.day)) return 'rest';
   const t = v.task;
   if (t?.type === 'go') return 'rest';
   if (t?.type === 'gather') return t.leg === 'work' ? BY_JOB[workOf(v)] : 'rest';
