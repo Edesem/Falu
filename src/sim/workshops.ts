@@ -125,7 +125,7 @@ export function planWorkshops(state: GameState, avail: Record<string, number>, f
     for (const [id, per] of Object.entries(recipe.inputs)) {
       const held = HELD_BACK[id];
       const stock = avail[id] ?? 0;
-      const can = (stock - (held?.need(state) ?? 0)) / per;
+      const can = Math.max(0, stock - (held?.need(state) ?? 0)) / per;
       if (can + 1e-9 < batches) {
         // Short outright, or only because the families' share is set aside.
         reason = held && stock / per + 1e-9 >= batches ? held.reason : `no ${goodName(id).toLowerCase()}`;

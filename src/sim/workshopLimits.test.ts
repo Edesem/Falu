@@ -73,6 +73,12 @@ describe('workshop workers need a place in a finished workshop', () => {
     expect(st.reason).toBe('no workshop');
   });
 
+  it('still says there is no workshop when the food is short too', () => {
+    const s = village('milker', 1);
+    s.resources.food = dailyFoodNeed(s) - 1;
+    expect(workshopStatus(s, 'milker').reason).toBe('no workshop');
+  });
+
   it('only as many work as there are places, the best first', () => {
     const s = village('milker', 5);
     cowshed(s);
