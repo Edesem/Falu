@@ -50,8 +50,10 @@ function haveProblem(house: HouseOptions, id: UpgradeId, value?: string): string
   return has ? 'This house already has that' : null;
 }
 
-/** The player orders an upgrade on a finished house: checked and paid now, raised by builders over the next days. */
-export function upgradeHouse(state: GameState, buildingId: number, id: UpgradeId, value?: string, inscription?: string): string | null {
+const inscriptionOf = (id: UpgradeId, inscription?: string): string => (id === 'carvedGate' ? (inscription ?? '').trim() : '');
+
+/** Why `upgradeHouse` would refuse this order, or null. Changes nothing, so the house card can ask before the player does. */
+export function upgradeProblem(state: GameState, buildingId: number, id: UpgradeId, value?: string, inscription?: string): string | null {
   const b = state.buildings.find((x) => x.id === buildingId);
   if (!b) return 'No such house';
   if (b.kind !== 'house') return 'Only houses can be upgraded';
@@ -60,16 +62,23 @@ export function upgradeHouse(state: GameState, buildingId: number, id: UpgradeId
   if (!spec) return 'No such upgrade';
   if (b.upgrade) return `The builders are already raising a ${specOf(b.upgrade.id)!.label.toLowerCase()} here`;
   if (!state.progression.taken.includes(spec.node)) return `Learn ${nodeById(spec.node).name} first`;
-  const house = b.house ?? DEFAULT_HOUSE;
   if (id === 'whitewash' && (!value || !Object.hasOwn(WASH_COLOURS, value))) return 'Choose one of the whitewash colours';
-  const text = id === 'carvedGate' ? (inscription ?? '').trim() : '';
-  if ([...text].length > balance.houseUpgrades.maxInscription) return `The inscription is too long (at most ${balance.houseUpgrades.maxInscription} letters)`;
-  const have = haveProblem(house, id, value);
+  if ([...inscriptionOf(id, inscription)].length > balance.houseUpgrades.maxInscription) return `The inscription is too long (at most ${balance.houseUpgrades.maxInscription} letters)`;
+  const have = haveProblem(b.house ?? DEFAULT_HOUSE, id, value);
   if (have) return have;
-  if (!canAfford(state, spec.cost)) return 'Not enough materials';
+  return canAfford(state, spec.cost) ? null : 'Not enough materials';
+}
+
+/** The player orders an upgrade on a finished house: checked and paid now, raised by builders over the next days. */
+export function upgradeHouse(state: GameState, buildingId: number, id: UpgradeId, value?: string, inscription?: string): string | null {
+  const problem = upgradeProblem(state, buildingId, id, value, inscription);
+  if (problem) return problem;
+  const b = state.buildings.find((x) => x.id === buildingId)!;
+  const spec = specOf(id)!;
   for (const r of RESOURCES) state.resources[r] -= spec.cost[r] ?? 0;
   const pending: PendingUpgrade = { id, progress: 0, required: spec.points };
   if (id === 'whitewash') pending.value = value;
+  const text = inscriptionOf(id, inscription);
   if (text) pending.inscription = text;
   b.upgrade = pending;
   return null;

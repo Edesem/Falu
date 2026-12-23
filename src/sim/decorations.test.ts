@@ -4,7 +4,7 @@ import { BUILDING_SPECS, type BuildingKind } from './map';
 import { createOpenFullVillage } from './testing/openMap';
 import { deserialize, serialize } from './save';
 import { NODES, nodeGranting } from './progression';
-import { unlockAll } from './unlocks';
+import { noteBuilt, unlockAll } from './unlocks';
 import { removeTarget } from '../view/removeTarget';
 import { BUILD_CATEGORIES } from '../ui/buildCategories';
 
@@ -61,6 +61,18 @@ describe('village decorations', () => {
     expect(applyCommand(s, { type: 'removeDecoration', buildingId: b.id })).toBeNull();
     expect(s.buildings.some((x) => x.id === b.id)).toBe(false);
     expect(s.resources.wood).toBeGreaterThan(wood);
+  });
+
+  it('no longer counts a removed decoration as built', () => {
+    const s = village();
+    noteBuilt(s, 'bench');
+    noteBuilt(s, 'bench');
+    const b = addBuilding(s, 'bench', { x: 10, y: 24, rot: 0 }, { done: true });
+    expect(applyCommand(s, { type: 'removeDecoration', buildingId: b.id })).toBeNull();
+    expect(s.built.bench).toBe(1);
+    const uncounted = addBuilding(s, 'maypole', { x: 14, y: 24, rot: 0 }, { done: true });
+    applyCommand(s, { type: 'removeDecoration', buildingId: uncounted.id });
+    expect(s.built.maypole ?? 0).toBe(0);
   });
 
   it('never removes a finished house or other real building as a decoration', () => {

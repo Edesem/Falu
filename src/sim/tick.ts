@@ -17,21 +17,13 @@ import { wakeInCamps } from './positions';
 import { dailyGathering, nightStartOf, runOrders, startDay, stepWork } from './orders';
 import { arriveAtPlaces, dailyPlaces, noticePlaces } from './places';
 import { startSeason } from './seasons';
-import { activeFamilies, ageGroupOf, RESOURCES, type GameState, type Resources } from './state';
+import { activeFamilies, RESOURCES, type GameState, type Resources } from './state';
 import { checkTier, ruleModifier } from './progression';
 import { updateDecor } from './decor';
-import { dailyHeatingNeed, fonoCanHeat, heatAndFeed, spoilFood, updateHardship } from './winter';
+import { dailyFoodNeed, dailyHeatingNeed, fonoCanHeat, heatAndFeed, spoilFood, updateHardship } from './winter';
 import { addStock, isProduct, planWorkshops, productDefs, productsEaten, productSpoilage, runWorkshops, spoilProducts, stockOf, workshopStocks } from './workshops';
 
-const FOOD_PER_GROUP = {
-  adult: balance.food.perAdult,
-  elder: balance.food.perElder,
-  child: balance.food.perChild,
-};
-
-export function dailyFoodNeed(state: GameState): number {
-  return state.villagers.reduce((sum, v) => sum + FOOD_PER_GROUP[ageGroupOf(v)], 0);
-}
+export { dailyFoodNeed };
 
 /** A resource's change per day, or a product's (workshop outputs minus inputs, minus spoilage). */
 export type Delta = Resources & Record<string, number>;

@@ -2,7 +2,9 @@
 import balance from '../sim/balance.json';
 import { solidBox } from '../sim/solid';
 import * as THREE from 'three';
-import { addBuilding } from '../sim/building';
+import { addBuilding, buildingObb } from '../sim/building';
+import { obbCorners } from '../sim/geom';
+import { terrainHeight } from '../sim/terrain';
 import { createInitialState } from '../sim/state';
 import { BUILDING_KINDS } from '../sim/map';
 import { buildingKey, buildingModel, buildingModelUnmerged, type BuildingLook } from './buildings';
@@ -94,6 +96,56 @@ describe('house upgrades in the view', () => {
     b.house = { ...b.house!, gate: true, inscription: 'Isten hozott', wash: 'ochre' };
     expect(meshCount(buildingModelUnmerged(s, b, look))).toBeGreaterThan(plain);
     expect(meshCount(buildingModel(s, b, look))).toBeLessThanOrEqual(15);
+  });
+});
+
+describe('a carved gate', () => {
+  const carved = (decor?: BuildingLook['decor']) => {
+    const s = createInitialState(1, 'x');
+    const b = addBuilding(s, 'house', { x: 30, y: 30, rot: 0 }, { done: true });
+    b.house = { ...b.house!, gate: true, inscription: 'Isten hozott' };
+    return buildingModelUnmerged(s, b, { ...look, decor });
+  };
+
+  it('keeps the caps on its posts clear of the gate roof', () => {
+    const g = carved();
+    g.updateMatrixWorld(true);
+    const roofTop = new THREE.Box3().setFromObject(g.getObjectByName('gateRoof')!).max.y;
+    const caps: THREE.Object3D[] = [];
+    g.traverse((o) => void (o.name === 'gateCap' && caps.push(o)));
+    expect(caps).toHaveLength(2);
+    for (const c of caps) expect(new THREE.Box3().setFromObject(c).min.y).toBeGreaterThanOrEqual(roofTop - 1e-6);
+  });
+
+  it('carries the inscription on its board, on the plain gate and on the family gate', () => {
+    expect(carved().getObjectByName('gateInscription')!.userData.text).toBe('Isten hozott');
+    expect(carved({ culture: 'hungarian', kinds: ['gate'] }).getObjectByName('gateInscription')!.userData.text).toBe('Isten hozott');
+  });
+});
+
+describe('decorations on a slope', () => {
+  /** A fence with the ground at its +x end raised well above the rest of it. */
+  const sloped = () => {
+    const s = createInitialState(1, 'x');
+    const b = addBuilding(s, 'fence', { x: 30, y: 30, rot: 0 }, { done: true });
+    const level = terrainHeight(s.map, 30, 30);
+    s.map.pads.push({ x: 30.9, y: 30, rot: 0, w: 0.6, h: 1, level: level + 0.3, blend: 0.3, ownerId: -2 });
+    const heights = obbCorners(buildingObb(b)).map(([x, y]) => terrainHeight(s.map, x, y));
+    return { s, b, low: Math.min(...heights), high: Math.max(...heights) };
+  };
+
+  it('stands at the highest ground under it, on a footing down to the lowest', () => {
+    const { s, b, low, high } = sloped();
+    expect(high - low).toBeGreaterThan(0.2);
+    const g = buildingModelUnmerged(s, b, look);
+    expect(g.position.y).toBeCloseTo(high);
+    expect(bounds(g).min.y).toBeLessThanOrEqual(low + 1e-6);
+  });
+
+  it('has no footing when it is only a picture, not standing in the world', () => {
+    const { s, b } = sloped();
+    const g = buildingModelUnmerged(s, { ...b, id: -1 }, look);
+    expect(bounds(g).min.y).toBeGreaterThanOrEqual(g.position.y - 1e-6);
   });
 });
 
