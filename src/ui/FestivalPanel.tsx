@@ -1,6 +1,7 @@
 import { festivalOrHarvest, offeredChoices, festivalExpectation, festivalName, festivalReadiness, festivalWarnings, upcomingFestivals } from '../sim/festival';
 import { stockOf } from '../sim/workshops';
 import { useGame } from './useGame';
+import { BreadLine } from './BreadLine';
 import { Icon } from './icons';
 
 export function FestivalPanel() {
@@ -43,6 +44,7 @@ export function FestivalPanel() {
           />
         </label>
       )}
+      <BreadLine bread={score.bread} points={score.breadPoints} />
       {choices.length > 0 && (
         <div className="festival-choices">
           <h3>Get ready</h3>

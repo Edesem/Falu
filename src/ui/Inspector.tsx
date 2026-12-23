@@ -15,7 +15,8 @@ import { explorers, isKnown, placeDef, rumourText } from '../sim/places';
 import { ageGroupOf, familyOf, JOBS, type GameState, type Job, type Task, type Villager } from '../sim/state';
 import { BUILDING_LABELS, CULTURE_LABELS, JOB_LABELS } from './labels';
 import { NODE_LABELS, NODE_YIELD_LABELS, RESOURCE_LABELS } from './labels';
-import { goodName, recipes, workshopJobsOf, workshopStatus } from '../sim/workshops';
+import { goodName, isProduct, productDefs, recipes, stockOf, workshopJobsOf, workshopStatus } from '../sim/workshops';
+import type { BuildingKind } from '../sim/map';
 import { HOUSE_UPGRADES, WASH_COLOURS, upgradePercent, type UpgradeId } from '../sim/houseUpgrades';
 import { PixelSelect } from './PixelSelect';
 import { useUi } from './uiState';
@@ -215,6 +216,7 @@ export function Inspector() {
       {b.kind === 'house' && !fam && <p>Empty</p>}
       {b.kind === 'woodcutterHut' && b.done && <ForestCard state={state} hutId={b.id} />}
       {b.done && workshopJobsOf(b.kind).map((job) => <WorkshopCard key={job} state={state} job={job} />)}
+      {b.done && <Intermediates state={state} kind={b.kind} />}
       {b.kind === 'house' && b.done && <HouseUpgrades key={b.id} state={state} buildingId={b.id} />}
       {b.done && b.kind !== 'house' && (
         <p>
@@ -359,6 +361,20 @@ function WorkshopCard({ state, job }: { state: GameState; job: string }) {
       ))}
       {st.workers === 0 ? <p>No one works here yet.</p> : st.reason && <p className="warn">Idle: {st.reason}.</p>}
     </>
+  );
+}
+
+/** What waits in the stores of the goods the top bar leaves out: what this building's work makes or eats (a field makes grain). */
+function Intermediates({ state, kind }: { state: GameState; kind: BuildingKind }) {
+  const ids = workshopJobsOf(kind).flatMap((job) => Object.keys({ ...recipes()[job].inputs, ...recipes()[job].outputs }));
+  if (kind === 'field') ids.push('grain');
+  const hidden = [...new Set(ids)].filter((id) => isProduct(id) && productDefs()[id].shown === false);
+  if (hidden.length === 0) return null;
+  return (
+    <p data-testid="stores">
+      In the stores: {hidden.map((id) => `${Math.floor(stockOf(state, id))} ${goodName(id).toLowerCase()}`).join(', ')}.
+      {kind === 'field' && ' A mill turns grain into flour.'}
+    </p>
   );
 }
 
