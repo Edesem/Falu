@@ -6,6 +6,7 @@ import {
   festivalById,
   festivalChoices,
   festivalExpectation,
+  festivalIdToday,
   festivalName,
   festivalNext,
   festivalProblems,
@@ -183,5 +184,39 @@ describe('Midsummer bonfires (Szent Iván / Sânziene)', () => {
     plain.resources.wood = 100;
     holdFestival(plain, 'midsummer');
     expect(plain.resources.wood).toBe(40); // 60 of firewood
+  });
+});
+
+describe('the festival held today', () => {
+  it('is found without reading the older history, however long the village has lived', () => {
+    const s = createFullVillage();
+    s.day = 1000;
+    let oldReads = 0;
+    const old = Array.from({ length: 200 }, (_, i) => ({
+      id: 'harvest',
+      held: true,
+      score: 1,
+      get day() {
+        oldReads++;
+        return i;
+      },
+    }));
+    s.festival.history = [...old, { id: 'midsummer', day: 1000, held: true, score: 60 }];
+    expect(festivalIdToday(s)).toBe('midsummer');
+    s.day = 1001;
+    expect(festivalIdToday(s)).toBeUndefined();
+    expect(oldReads).toBe(0);
+  });
+
+  it('is found behind one that could not be held, and only if it was held', () => {
+    const s = createFullVillage();
+    s.day = 7;
+    s.festival.history = [
+      { id: 'midsummer', day: 7, held: true, score: 60 },
+      { id: 'harvest', day: 7, held: false, score: 0 },
+    ];
+    expect(festivalIdToday(s)).toBe('midsummer');
+    s.festival.history = [{ id: 'harvest', day: 7, held: false, score: 0 }];
+    expect(festivalIdToday(s)).toBeUndefined();
   });
 });

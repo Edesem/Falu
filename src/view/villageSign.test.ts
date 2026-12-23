@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import * as THREE from 'three';
 import { TIERS } from '../sim/progression';
-import { buildVillageSign } from './villageSign';
+import { buildNameBoard, buildVillageSign } from './villageSign';
 
 const count = (g: THREE.Object3D) => {
   let n = 0;
@@ -17,6 +17,25 @@ describe('village name sign', () => {
     expect(count(market)).toBeGreaterThan(count(painted));
     expect(painted.getObjectByName('sign-roof')).toBeTruthy();
     expect(carved.getObjectByName('sign-roof')).toBeUndefined();
+  });
+
+  it('letters a gate name board, facing the street', () => {
+    const written: string[] = [];
+    const ctx = new Proxy({} as Record<string, unknown>, {
+      get: (t, k: string) =>
+        k in t ? t[k] : k === 'getImageData' ? () => ({ data: new Uint8ClampedArray(4) }) : k === 'fillText' ? (text: string) => written.push(text) : () => {},
+      set: (t, k: string, v) => ((t[k] = v), true),
+    });
+    const real = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = (() => ctx) as never;
+    try {
+      const board = buildNameBoard('Áldás a házra', 0.22, 0.055);
+      expect(written).toContain('Áldás a házra');
+      expect((board.material as THREE.MeshStandardMaterial).map).toBeTruthy();
+      expect(new THREE.Vector3(0, 0, 1).applyEuler(board.rotation).z).toBeCloseTo(-1);
+    } finally {
+      HTMLCanvasElement.prototype.getContext = real;
+    }
   });
 
   it('has a look for every tier', () => {
