@@ -76,6 +76,15 @@ describe('TierUp card', () => {
     expect(behind).not.toHaveBeenCalled();
   });
 
+  it('leaves Escape to an open dropdown that has the keys', () => {
+    const store = setup([1]);
+    const dropdown = document.body.appendChild(document.createElement('button'));
+    dropdown.setAttribute('aria-expanded', 'true');
+    fireEvent.keyDown(dropdown, { key: 'Escape' });
+    dropdown.remove();
+    expect(store.state.progression.promoted).toEqual([1]);
+  });
+
   it('leaves Escape to a dialog that is up over it', () => {
     const store = setup([1]);
     const backdrop = document.body.appendChild(document.createElement('div'));

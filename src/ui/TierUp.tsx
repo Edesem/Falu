@@ -15,6 +15,8 @@ export function TierUp() {
     // Caught before the panels' and the menu's own Escape, so one press puts away only the card. A dialog over it comes first.
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || !isGameKey(e) || document.querySelector('.modal-backdrop')) return;
+      // An open dropdown closes first.
+      if (e.target instanceof Element && e.target.getAttribute('aria-expanded') === 'true') return;
       e.stopImmediatePropagation();
       if (!e.repeat) game.dispatch({ type: 'dismissPromotion' });
     };
