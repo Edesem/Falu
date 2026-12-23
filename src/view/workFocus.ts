@@ -1,7 +1,8 @@
+import { findSite } from '../sim/sites';
 import { pavingAhead } from '../sim/roadwork';
 import { closestOnObb, closestOnSegment, type Pt } from '../sim/geom';
 import { builderSite } from '../sim/houseUpgrades';
-import type { Building } from '../sim/map';
+import type { Building, Plot } from '../sim/map';
 import { NODE_JOBS } from '../sim/nodeWork';
 import { workBuildingOf } from '../sim/positions';
 import { solidBox, WORKED_INSIDE } from '../sim/solid';
@@ -31,7 +32,7 @@ function nearestWater(s: GameState, p: Pt): Pt | null {
  * field) or have nothing to face. Only meaningful while `activityOf` says they are working.
  */
 export function workFocus(s: GameState, v: Villager, dayFraction: number, from: Pt): Pt | null {
-  const wall = (b: Building | undefined) => (b && !WORKED_INSIDE.includes(b.kind) ? closestOnObb(solidBox(b), from) : null);
+  const wall = (b: Building | Plot | undefined) => (b && !('kind' in b && WORKED_INSIDE.includes(b.kind)) ? closestOnObb(solidBox(b), from) : null);
   const t = v.task;
   if (t?.type === 'gather') {
     const sheep = t.kind === 'sheep' ? s.nodes.find((n) => n.id === t.nodeId) : undefined;
@@ -39,7 +40,7 @@ export function workFocus(s: GameState, v: Villager, dayFraction: number, from: 
     const pose = sheepPose(sheep, dayFraction);
     return [pose.x, pose.y];
   }
-  if (t?.type === 'build') return wall(s.buildings.find((b) => b.id === t.buildingId));
+  if (t?.type === 'build') return wall(findSite(s, t.buildingId));
   if (t) return null;
   if (v.round && NODE_JOBS[v.round.job]) {
     const node = s.nodes.find((n) => n.id === v.round!.nodeId);

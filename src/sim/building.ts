@@ -1,3 +1,4 @@
+import { isBuilding, openSites, plotUnbuilt } from './sites';
 import { exploredBounds, isExplored } from './fog';
 import balance from './balance.json';
 import { buildSpeedFor, effectiveBuildingCost } from './cultures';
@@ -231,6 +232,7 @@ export function placementProblem(state: GameState, kind: BuildingKind, pose: Pos
       const plot = state.plots.find((p) => boxWithin(o, p));
       if (!plot) return 'Must go at the front of a house plot';
       if (plotBuilt(state, plot)) return 'This plot is already built on';
+      if (plotUnbuilt(plot)) return 'The plot has to be built first';
       const front = plotHousePose(plot, kind);
       const tol = PL.plot.poseTolerance;
       const turn = Math.abs(Math.atan2(Math.sin(pose.rot - front.rot), Math.cos(pose.rot - front.rot)));
@@ -362,7 +364,7 @@ function spotKeyParts(state: GameState): { base: string; forest: string } {
     }
   }
   const paths = state.map.paths.map((p) => `${p.id}:${p.points.length}:${p.width}`).join(',');
-  const base = [state.nextId, state.buildings.length, state.plots.length, state.map.pads.length, state.progression.taken.length, state.nodes.length, hash >>> 0, paths].join('|');
+  const base = [state.nextId, state.buildings.length, state.plots.length, state.plots.filter(plotUnbuilt).length, state.map.pads.length, state.progression.taken.length, state.nodes.length, hash >>> 0, paths].join('|');
   return { base, forest: String(wood >>> 0) };
 }
 
@@ -640,11 +642,26 @@ export function markPlot(state: GameState, x: number, y: number): string | null 
   return 'problem' in plan ? plan.problem : addPlot(state, plan.box, plan.pathId);
 }
 
-/** Takes an empty house plot away. */
+/** Player marks a plot: the wood is paid now and a villager has to build it before a house can stand on it. */
+export function startPlot(state: GameState, x: number, y: number): string | null {
+  const plan = planPlot(state, x, y);
+  if ('problem' in plan) return plan.problem;
+  const cost: Partial<Resources> = PL.plot.cost;
+  if (!canAfford(state, cost)) return 'Not enough materials';
+  const refusal = addPlot(state, plan.box, plan.pathId);
+  if (refusal) return refusal;
+  for (const r of RESOURCES) state.resources[r] -= cost[r] ?? 0;
+  Object.assign(state.plots[state.plots.length - 1], { required: PL.plot.buildPoints, progress: 0, paid: { ...cost } });
+  return null;
+}
+
+/** Takes an empty house plot away; one not built yet gives its wood back. */
 export function removePlot(state: GameState, plotId: number): string | null {
   const plot = state.plots.find((p) => p.id === plotId);
   if (!plot) return 'No such plot';
   if (plotBuilt(state, plot)) return 'A house stands on this plot';
+  for (const r of RESOURCES) state.resources[r] += Math.floor((plot.paid?.[r] ?? 0) * PL.cancelRefund);
+  for (const v of state.villagers) if (v.task?.type === 'build' && v.task.buildingId === plot.id) endTask(state, v);
   state.plots = state.plots.filter((p) => p !== plot);
   return null;
 }
@@ -662,14 +679,13 @@ export function constructionStage(b: Building): Stage {
 
 /** Builders' daily work goes to the oldest unfinished site first, spilling over to the next. */
 export function applyBuilderWork(state: GameState, points: number): void {
-  for (const b of state.buildings) {
+  for (const site of openSites(state)) {
     if (points <= 0) break;
-    if (b.done) continue;
-    const speed = buildSpeedFor(state, b.kind);
-    const spent = Math.min(points, (b.required - b.progress) / speed);
-    b.progress += spent * speed;
+    const speed = isBuilding(site) ? buildSpeedFor(state, site.kind) : 1;
+    const spent = Math.min(points, (site.required - site.progress) / speed);
+    site.progress += spent * speed;
     points -= spent;
-    if (b.progress >= b.required - 1e-9) markBuilt(state, b);
+    if (site.progress >= site.required - 1e-9) markBuilt(state, site);
   }
   // House upgrades come after the sites, so a new house is never kept waiting for a gate.
   if (points <= 0) return;

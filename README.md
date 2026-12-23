@@ -9,9 +9,10 @@ This is the MVP: one village, two years, families, winter and a harvest festival
 - **Jobs**: open Jobs from the bottom toolbar and use + and −, or click a villager and pick a job.
   Fields, the woodcutter's hut, reed beds and clay pits each take a few workers. Spinners work in the spinning house (fonó) beside the street, which burns 1 wood a day to stay warm in winter. A warm, well attended fonó cheers its families and eases cold worry (never the real heating need).
 - **The barn**: villagers bring what they gather to the village's barn, or to a storehouse if one is
-  nearer, so a storehouse by the forest saves them the walk. The barn grows with the village, into a
+  nearer, so a storehouse by the forest saves them the walk. A woodcutter's hut takes wood, a quarry
+  stone and a gatherers' hut food, so a load goes there too when it is the shorter walk. The barn grows with the village, into a
   village barn, a village hall and at last a town hall, and holds more each time.
-- **Build**: drag to draw curved paths (hold Shift for a straight one, Esc to cancel), mark long house plots beside them, then place houses
+- **Build**: drag to draw curved paths (hold Shift for a straight one, Esc to cancel), mark long house plots beside them (5 wood each; a villager has to build a plot first, about 10 seconds for one, faster with more), then place houses
   on plots and storehouses on open land. Nothing snaps to a grid: R/E turn a building clockwise and Q
   anticlockwise (Alt+wheel too), and the Remove tool takes back a path, an empty plot or an
   unfinished site. Fields go on open land, reed beds by the pond (or a river or creek), clay

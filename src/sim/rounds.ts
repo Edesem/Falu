@@ -1,7 +1,7 @@
 /**
  * The live working day of the jobs that carry their work in. Woodcutters, miners and gatherers walk out to a tree, rock or
  * bush near their building and take from it; farmers, reed cutters and clay diggers work their ground and fishers the bank.
- * A woodcutter's loads go to the hut, everyone else's to the barn or a nearer storehouse. A day still brings in what
+ * A woodcutter's loads go to the hut, everyone else's to the barn, or a nearer storehouse or hut that takes the good. A day still brings in what
  * `dailyProduction` says: what is taken here comes off the day's share, and whatever is not carried in is paid at dusk.
  */
 import balance from './balance.json';
@@ -43,9 +43,9 @@ function workplaceBuilding(s: GameState, v: Villager, job: RoundJob): Building |
 /** Whether the village has somewhere for this job's round: its building, if it needs one. */
 const hasWorkplace = (s: GameState, v: Villager, job: RoundJob): boolean => !BUILDING[job] || !!workplaceBuilding(s, v, job);
 
-/** Where the load goes: the woodcutter's own hut, or for everyone else the barn or a nearer storehouse. */
+/** Where the load goes: the woodcutter's own hut, or for everyone else wherever `dropOffPoint` takes that good. */
 function roundDoor(s: GameState, v: Villager, job: RoundJob, from: Point): Point {
-  return job === 'woodcutter' ? doorPoint(workplaceBuilding(s, v, job)!) : dropOffPoint(s, v, from);
+  return job === 'woodcutter' ? doorPoint(workplaceBuilding(s, v, job)!) : dropOffPoint(s, v, from, JOB_SPECS[job].resource!);
 }
 
 /** What is still to be brought in from today's share, and no more than the stores can take. */

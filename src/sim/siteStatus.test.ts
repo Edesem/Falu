@@ -68,7 +68,7 @@ describe('siteStatus', () => {
     s.villagers.find((v) => v.age >= 20)!.job = 'builder';
     const second = s.buildings.find((x) => x.id === id)!;
     // Put an older unfinished site ahead of it in the list.
-    const older = { ...second, id: second.id + 1000 };
+    const older = { ...second, id: second.id - 1000 };
     s.buildings.unshift(older);
     expect(siteStatus(s, second, 0.2)).toMatchObject({ state: 'queued', crew: 0 });
     expect(siteStatus(s, older, 0.2)).toMatchObject({ state: 'working', crew: 1 });

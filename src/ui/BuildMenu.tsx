@@ -6,6 +6,7 @@ import { SEASONS } from '../sim/calendar';
 import type { GameState } from '../sim/state';
 import { BUILDABLE_KINDS, DEFAULT_HOUSE, SHUTTER_COLOURS, type BuildingKind, type HouseOptions } from '../sim/map';
 import { cachedBuildingPreview, requestBuildingPreview } from '../view/buildingPreview';
+import { plotUnbuilt } from '../sim/sites';
 import { BUILD_CATEGORIES, type BuildEntry } from './buildCategories';
 import { deedProgress, isUnlocked, nodeGranting, nodeState, UNLOCK_NAMES, type Unlockable } from '../sim/progression';
 import { BUILDING_LABELS, fmtCost } from './labels';
@@ -196,14 +197,16 @@ export function BuildMenu() {
     if (entry.type !== 'building') {
       const info = TOOL_INFO[entry.type];
       const locked = entry.type === 'path' && pathLocked;
+      const price = entry.type === 'plot' ? balance.placement.plot.cost : undefined;
       const title =
         entry.type === 'plant' ? `Plant a sapling for ${balance.nodes.plant.cost.wood} wood; it can be cut after ${balance.nodes.plant.cuttableYears * SEASONS.length} seasons` : locked ? progressText('street') : info.title;
       return (
         <li key={entry.type} data-testid={`build-${entry.type}`} className={locked ? 'card locked' : 'card'}>
-          <button aria-pressed={active(entry.type)} disabled={locked} title={title} onClick={() => setTool(active(entry.type) ? null : { type: entry.type })}>
+          <button aria-pressed={active(entry.type)} disabled={locked || (!!price && !canAfford(state, price) && !active(entry.type))} title={title} onClick={() => setTool(active(entry.type) ? null : { type: entry.type })}>
             <ToolThumb id={entry.type} icon={info.icon} />
             <span className="name">{info.label}</span>
           </button>
+          {price && <small>{fmtCost(price)}</small>}
           {locked && <small className="unlock-hint">Paths: {progressText('street')}</small>}
           {locked && learnButton('street')}
           {locked && knowHowLink('street')}
@@ -233,7 +236,7 @@ export function BuildMenu() {
         ) : (
           <small>
             {fmtCost(cost)}
-            {room[kind] === false && <span className="no-room"> · no room yet</span>}
+            {room[kind] === false && <span className="no-room"> · {kind === 'house' && state.plots.some(plotUnbuilt) ? 'plot not built yet' : 'no room yet'}</span>}
           </small>
         )}
         {kind === 'house' && dearer > 0 && <small className="unlock-hint">{`A bigger village: houses cost ${dearer}% more`}</small>}

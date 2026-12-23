@@ -1,4 +1,6 @@
+import { findSite, isBuilding } from '../sim/sites';
 import { useState } from 'react';
+import { HUT_TAKES } from '../sim/orders';
 import { BUILDING_SPECS } from '../sim/map';
 import { jobsOpenTo, skillBonuses } from '../sim/jobs';
 import { Icon } from './icons';
@@ -29,8 +31,8 @@ function orderText(state: GameState, task: Task): string {
   if (task.type === 'go' && task.placeId !== undefined) return 'Off to see what is out there';
   if (task.type === 'go') return task.walked >= 1 ? 'Spending the day where you sent them' : 'Walking where you sent them';
   if (task.type === 'build') {
-    const b = state.buildings.find((x) => x.id === task.buildingId);
-    return `Building the ${b ? BUILDING_LABELS[b.kind].toLowerCase() : 'site'}`;
+    const b = findSite(state, task.buildingId);
+    return `Building the ${!b ? 'site' : isBuilding(b) ? BUILDING_LABELS[b.kind].toLowerCase() : 'house plot'}`;
   }
   return `Gathering ${NODE_YIELD_LABELS[task.kind]} until the ${PLURALS[task.kind]} nearby run out`;
 }
@@ -204,6 +206,7 @@ export function Inspector() {
       <h2>{b.kind === 'villageHall' ? hallStage(state).en : BUILDING_LABELS[b.kind]}</h2>
       {b.kind === 'villageHall' && <HallCard state={state} />}
       {b.kind === 'storehouse' && b.done && <p>Villagers working nearby bring what they gather here</p>}
+      {HUT_TAKES[b.kind] && b.done && <p>Villagers working nearby bring {HUT_TAKES[b.kind]} here</p>}
       {fam && <p>Home of the {fam.surname} family</p>}
       {b.kind === 'house' && !fam && <p>Empty</p>}
       {b.kind === 'woodcutterHut' && b.done && <ForestCard state={state} hutId={b.id} />}

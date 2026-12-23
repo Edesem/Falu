@@ -58,7 +58,7 @@ describe.each(CASES)('a $job at work', (c) => {
     expect(s.resources[c.resource]).toBeGreaterThan(before);
   });
 
-  it('carries each load to the barn or a storehouse', () => {
+  it('carries each load to the barn, a storehouse or a nearer hut that takes it', () => {
     const { s, who } = setup(c);
     let stored = s.resources[c.resource];
     let deliveries = 0;
@@ -67,7 +67,7 @@ describe.each(CASES)('a $job at work', (c) => {
       stored = s.resources[c.resource];
       deliveries++;
       const at = villagerPosition(s, who, s.dayClock);
-      const [x, y] = dropOffPoint(s, who, who.round!.at);
+      const [x, y] = dropOffPoint(s, who, who.round!.at, c.resource);
       expect(Math.hypot(at[0] - x, at[1] - y)).toBeLessThan(1.5);
     });
     expect(deliveries).toBeGreaterThan(1);
@@ -127,5 +127,21 @@ describe('a worker moved to another job late in the day', () => {
     who.job = 'clayDigger';
     const fresh = { ...s, villagers: s.villagers.map((v) => (v === who ? { ...v, harvest: undefined } : v)) };
     expect(dailyProduction(s).clay ?? 0).toBeCloseTo(dailyProduction(fresh).clay! * (1 - spent));
+  });
+});
+
+describe('a miner beside their quarry, far from any other store', () => {
+  it('leaves the stone at the quarry', () => {
+    const { s, who } = setup(CASES[3]);
+    const quarry = s.buildings.find((b) => b.id === 990)!;
+    quarry.x += 12;
+    s.nodes.forEach((n) => (n.x += 12));
+    const [x, y] = doorPoint(quarry);
+    const doors: [number, number][] = [];
+    watch(s, 0.7, () => {
+      if (who.round?.leg === 'back') doors.push(who.round.door!);
+    });
+    expect(doors.length).toBeGreaterThan(0);
+    for (const door of doors) expect(door).toEqual([x, y]);
   });
 });
