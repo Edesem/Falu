@@ -424,6 +424,64 @@ describe('ordering a villager to build', () => {
   });
 });
 
+describe('a villager with the builder job', () => {
+  /** A summer village with one builder and one site `distance` from their door. */
+  function builderSetup(distance: number) {
+    const { s, who } = setup();
+    who.job = 'builder';
+    s.day += 1;
+    const [yx, yy] = yardOf(s, who);
+    const site = { id: 9010, kind: 'storehouse' as const, x: yx + distance, y: yy, rot: 0, w: 1, h: 1, progress: 0, required: 100000, done: false };
+    s.buildings.push(site);
+    return { s, who, site };
+  }
+
+  /** When the view first shows them standing where they build: they stay there till the working day ends. */
+  function arrival(s: GameState, who: Villager): number {
+    const end = villagerPosition(s, who, 0.6, true);
+    for (let f = 0; f < 0.6; f += 0.005) {
+      const at = villagerPosition(s, who, f, true);
+      if (Math.hypot(at[0] - end[0], at[1] - end[1]) < 1e-6) return f;
+    }
+    return 0.6;
+  }
+
+  const far = balance.orders.walkUnitsPerDay / 4;
+
+  it('adds nothing to a site while still walking there, and builds once they are on it', () => {
+    const { s, who, site } = builderSetup(far);
+    const there = arrival(s, who);
+    expect(there).toBeGreaterThan(0.15);
+    stepWork(s, there - 0.02);
+    expect(site.progress).toBe(0);
+    stepWork(s, there + 0.05);
+    expect(site.progress).toBeGreaterThan(0);
+  });
+
+  it('counts only the builders who are on the site', () => {
+    const alone = builderSetup(2);
+    stepWork(alone.s, 0.1);
+    expect(alone.site.progress).toBeGreaterThan(0); // they live beside it: work starts at dawn
+
+    const pair = builderSetup(2);
+    const other = pair.s.villagers.find((v) => v !== pair.who && v.age >= 20 && v.familyId !== pair.who.familyId)!;
+    other.job = 'builder';
+    other.camp = { x: pair.site.x + far, y: pair.site.y }; // woke in a tent a long way off
+    stepWork(pair.s, 0.1);
+    expect(pair.site.progress).toBeCloseTo(alone.site.progress, 6);
+  });
+
+  it('adds nothing while still walking over from where they were left', () => {
+    const { s, who, site } = builderSetup(2);
+    s.dayClock = 0.3;
+    who.lead = { x: site.x + far, y: site.y, day: s.day, at: 0.3 };
+    stepWork(s, 0.45);
+    expect(site.progress).toBe(0);
+    stepWork(s, 0.7);
+    expect(site.progress).toBeGreaterThan(0);
+  });
+});
+
 describe('cancelling and changing jobs', () => {
   it('drops the order when the player sets a job or cancels', () => {
     const { s, who } = setup();

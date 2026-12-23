@@ -3,6 +3,7 @@ import { barnDoor, houseDoor, type Spot } from './doors';
 import { reveal } from './fog';
 import balance from './balance.json';
 import { calendarOf } from './calendar';
+import { builderSite } from './houseUpgrades';
 import { applyBuilderWork, storageCap } from './building';
 import { buildSpeedFor } from './cultures';
 import { JOB_SPECS, buildPointsPerSecond, canWork, hasRoomFor as jobHasRoom } from './jobs';
@@ -790,8 +791,9 @@ export function stepWork(s: GameState, to: number, nightStart = balance.nightSta
         } else if (v.carrying && !v.task && !v.round && !leadActive(s, v, s.dayClock)) deposit(s, v);
       }
       stepRoadwork(s, dt); // before the sites: whoever is out paving adds nothing to them
-      // Builders add to their sites second by second, `buildPointsPerSecond` for a plain pair of hands.
-      applyBuilderWork(s, buildPointsPerSecond(s) * dt);
+      // Builders add to their sites second by second, `buildPointsPerSecond` for a plain pair of hands, once they are there.
+      const site = builderSite(s);
+      if (site) applyBuilderWork(s, buildPointsPerSecond(s, (v) => builderOnSite(s, v, site)) * dt);
       for (const v of s.villagers) if (v.task?.type === 'build') build(s, v, v.task, dt);
       s.dayClock += dt / perDay;
     }
@@ -823,20 +825,36 @@ export function startDay(s: GameState): void {
 }
 
 /**
- * Whether someone sent to build is standing on the site yet, at day fraction `at`. It matches what the view draws
- * (`villagerPosition`): they walk from where the order found them (`lead`) to their place on the site, and before the
- * working day starts the route from their yard has to have reached it too, so an order given last evening does not
- * start the work while they are still on the road from home.
+ * Whether someone who set out from `from` in the morning (and, later in the day, from `lead`, where something left them) has
+ * reached `spot` at day fraction `at`. It matches what the view draws (`villagerPosition`).
  */
-export function onBuildSite(s: GameState, v: Villager, t: Extract<Task, { type: 'build' }>, site: Building | Plot, at: number): boolean {
-  const spot = buildSpot(s, site, v.id);
-  const from = v.camp ? wakesAt(s, v)! : yardOf(s, v);
+function hasArrived(s: GameState, from: [number, number], lead: Lead | undefined, spot: [number, number], at: number): boolean {
   const routeDays = travelLength(s.map, routeBetween(s, from, spot)) / walkUnitsPerDay(s);
   if (at < routeDays) return false;
-  const lead = t.lead;
   if (!lead) return true;
   const days = travelLength(s.map, routeBetween(s, [lead.x, lead.y], spot)) / walkUnitsPerDay(s, lead.day);
   return s.day - lead.day + at - lead.at >= days;
+}
+
+/**
+ * Whether someone sent to build is standing on the site yet. They walk from where the order found them (`lead`), and before
+ * the working day starts the route from their yard has to have reached the site too, so an order given last evening does
+ * not start the work while they are still on the road from home.
+ */
+export function onBuildSite(s: GameState, v: Villager, t: Extract<Task, { type: 'build' }>, site: Building | Plot, at: number): boolean {
+  return hasArrived(s, v.camp ? wakesAt(s, v)! : yardOf(s, v), t.lead, buildSpot(s, site, v.id), at);
+}
+
+/** Where a villager with the builder's job works on `site`: their place among the builders, or the yard of a house being upgraded (its footprint is walls). */
+export function builderSpot(s: GameState, site: Site, v: Villager): [number, number] {
+  return siteDone(site) ? spotBeside(s, site, v) : buildSpot(s, site, s.villagers.filter((o) => o.job === 'builder').indexOf(v));
+}
+
+/** Whether a villager with the builder's job has reached the site the builders work on: they set out from the door (or last night's camp). */
+function builderOnSite(s: GameState, v: Villager, site: Site): boolean {
+  // A new game finds whoever has no house out in the open, not in the barn.
+  const from = (v.camp || s.day > 0 || familyHouse(s, v) ? wakesAt(s, v) : undefined) ?? yardOf(s, v);
+  return hasArrived(s, from, v.lead, builderSpot(s, site, v), s.dayClock);
 }
 
 /** `dt` seconds of building work on the site this villager was sent to: `buildPointsPerSecond` at ordinary skill. Nothing is built while they are still walking there. */
