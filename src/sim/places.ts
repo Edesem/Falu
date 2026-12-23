@@ -70,7 +70,7 @@ export function placeHiddenPlaces(s: GameState): void {
     if (!at) break;
     s.places.push({ id: nextPlaceId(s), kind, x: at[0], y: at[1] });
   }
-  giveRumours(s, 1, false);
+  giveRumours(s, P.rumoursAtOnce, false);
 }
 
 const WINDS = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'];
@@ -172,12 +172,13 @@ export function settlePlace(s: GameState, placeId: number): Place | undefined {
   return p;
 }
 
-/** Runs each new morning: passing places come and go with the season, and a village with nothing to look for hears a rumour. */
+/** Runs each new morning: passing places come and go with the season, and the rumours going round are made up to `rumoursAtOnce`. */
 export function dailyPlaces(s: GameState): void {
   for (const p of s.places) if (p.leavesOn !== undefined && s.day >= p.leavesOn) callBack(s, p.id);
   s.places = s.places.filter((p) => p.leavesOn === undefined || s.day < p.leavesOn);
   if (s.day > 0 && s.day % balance.daysPerSeason === 0) addPassingPlace(s);
-  if (!openPlaces(s).some((p) => p.rumouredOn !== undefined && p.leavesOn === undefined)) giveRumours(s, 1);
+  const going = openPlaces(s).filter((p) => p.rumouredOn !== undefined && p.leavesOn === undefined).length;
+  if (going < P.rumoursAtOnce) giveRumours(s, P.rumoursAtOnce - going);
 }
 
 function addPassingPlace(s: GameState): void {

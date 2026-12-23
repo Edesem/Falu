@@ -67,7 +67,8 @@ describe('hidden places on the screen', () => {
 
   it('the minimap marks only the places the village knows of, and a click moves the view', () => {
     const { s, place } = setup(<Minimap />);
-    expect(screen.getAllByTestId(/^map-place-/)).toHaveLength(1);
+    expect(screen.getAllByTestId(/^map-place-/)).toHaveLength(openPlaces(s).length);
+    expect(openPlaces(s).length).toBeLessThan(s.places.length);
     fireEvent.click(screen.getByTestId(`map-place-${place.id}`));
     expect(screen.getByTestId('focus').textContent).toBe(`${place.x},${place.y}`);
     const canvas = screen.getByRole('img', { name: /map/i });

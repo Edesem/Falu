@@ -42,12 +42,12 @@ describe('the hidden places of a new game', () => {
     expect(fresh(3).places.map((p) => [p.x, p.y])).not.toEqual(fresh(6).places.map((p) => [p.x, p.y]));
   });
 
-  it('starts with one rumour, about somewhere a villager can walk to', () => {
+  it('starts with two rumours, about places a villager can walk to', () => {
     for (const seed of SEEDS) {
       const s = fresh(seed);
       const open = openPlaces(s);
-      expect(open).toHaveLength(1);
-      expect(applyCommand(s, { type: 'orderVillager', villagerId: s.villagers[0].id, target: { type: 'place', id: open[0].id } })).toBeNull();
+      expect(open).toHaveLength(2);
+      for (const p of open) expect(applyCommand(s, { type: 'orderVillager', villagerId: s.villagers[0].id, target: { type: 'place', id: p.id } })).toBeNull();
     }
   });
 });
@@ -130,7 +130,7 @@ describe('visiting a place', () => {
     expect(v.task).toBeUndefined();
     expect(store.dispatch({ type: 'answerEvent', option: 0 })).toBeNull();
     expect(p.visitedOn).toBe(0);
-    expect(openPlaces(s)).toHaveLength(0);
+    expect(openPlaces(s)).not.toContain(p);
   });
 
   it('puts the villager back on the job they left', () => {
@@ -258,18 +258,21 @@ describe('what a place gives', () => {
 });
 
 describe('rumours', () => {
-  it('come one a morning, only once the last place has been visited', () => {
+  it('are made up to two again in the morning, once one has been followed', () => {
     const s = fresh();
-    const first = openPlaces(s)[0];
+    const [first, second] = openPlaces(s);
     s.day = 1;
     dailyPlaces(s);
-    expect(openPlaces(s)).toEqual([first]);
+    expect(openPlaces(s)).toEqual([first, second]);
     first.visitedOn = 1;
     s.day = 2;
     s.news = [];
     dailyPlaces(s);
-    expect(openPlaces(s)).toHaveLength(1);
-    expect(s.news[0]).toContain(placeDef(openPlaces(s)[0].kind)!.rumour);
+    const open = openPlaces(s);
+    expect(open).toHaveLength(2);
+    expect(open).toContain(second);
+    expect(s.news).toHaveLength(1);
+    expect(s.news[0]).toContain(placeDef(open.find((p) => p !== second)!.kind)!.rumour);
   });
 
   it('lead to the nearest place not yet known, and stop when all in reach are', () => {
@@ -277,12 +280,12 @@ describe('rumours', () => {
     const [hx, hy] = villageCentre(s);
     const d = (p: Place) => Math.hypot(p.x - hx, p.y - hy);
     const next = structuredClone(s);
-    const old = openPlaces(next)[0].id;
+    const old = openPlaces(next).map((p) => p.id);
     expect(giveRumours(next, 1)).toBe(1);
-    const first = openPlaces(next).find((p) => p.id !== old)!;
+    const first = openPlaces(next).find((p) => !old.includes(p.id))!;
     const given = giveRumours(s, 99);
-    expect(given).toBeGreaterThanOrEqual(s.places.length - 3);
-    const others = openPlaces(s).filter((p) => p.id !== old);
+    expect(given).toBeGreaterThanOrEqual(s.places.length - 4);
+    const others = openPlaces(s).filter((p) => !old.includes(p.id));
     expect(d(first)).toBe(Math.min(...others.map(d)));
     expect(giveRumours(s, 1)).toBe(0);
   });
@@ -344,7 +347,7 @@ describe('saves', () => {
     delete old.state.news;
     const back = deserialize(JSON.stringify(old));
     expect(back.places.length).toBeGreaterThanOrEqual(8);
-    expect(openPlaces(back)).toHaveLength(1);
+    expect(openPlaces(back)).toHaveLength(2);
     expect(back.news).toEqual([]);
 
     old.state.explored = emptyExplored(s.map).fill(1);
