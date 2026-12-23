@@ -3,10 +3,10 @@ import * as THREE from 'three';
 import { buildingObb, constructionStage } from '../sim/building';
 import type { Season } from '../sim/calendar';
 import { fenceEdges } from './fences';
-import { BUILDING_SPECS, type Building } from '../sim/map';
+import { BUILDING_SPECS, type Building, type GameMap } from '../sim/map';
 import { TIERS } from '../sim/progression';
-import { buildVillageSign } from './villageSign';
-import { obbCorners } from '../sim/geom';
+import { buildNameBoard, buildVillageSign } from './villageSign';
+import { obbCorners, type Obb } from '../sim/geom';
 import type { DecorKind } from '../sim/decor';
 import type { Culture, GameState } from '../sim/state';
 import { DECOR_LOOKS } from './looks';
@@ -188,11 +188,9 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
   if (v.well) sweepWell(g, large ? 0.45 : 0.62, large ? 2.3 : 0.7, winter);
   // A carved, roofed gate in the family colour (after Székely gates).
   const gateColour = look.familyColor ?? (opts.gate ? opts.shutters : undefined);
-  if (has('gate')) carvedGate(g, dl!.gate, look.season, 0.3, -0.47);
-  else if (gateColour) {
-    gate(g, gateColour, look.season, 0.3, -0.47, !!opts.gate);
-    if (opts.gate && opts.inscription) part(g, box(0.2, 0.025, 0.012), mat('#3b2a1a'), 0.3, 0.255 * GATE_SCALE, -0.47 - 0.015 * GATE_SCALE); // the carved name board
-  }
+  const inscription = opts.gate ? opts.inscription : undefined;
+  if (has('gate')) carvedGate(g, dl!.gate, look.season, 0.3, -0.47, inscription);
+  else if (gateColour) gate(g, gateColour, look.season, 0.3, -0.47, !!opts.gate, inscription);
   if (has('fruitTree')) fruitTree(g, -0.66, 0.75, look.season, dl!.fruit);
   if (has('washingLine')) washingLine(g, -0.2, 0.3, large ? 2.35 : 0.95, dl!.washing);
   // Bench by the street.
@@ -240,7 +238,7 @@ function flowerBox(g: THREE.Object3D, x: number, y: number, z: number, winter: b
 }
 
 /** The family's carved gate: tall posts with pointed finials, a carved crossbeam and a roof, in the culture's wood colour (after Székely gates). */
-function carvedGate(g: THREE.Object3D, color: string, season: Season, x: number, z: number): void {
+function carvedGate(g: THREE.Object3D, color: string, season: Season, x: number, z: number, inscription?: string): void {
   const gg = new THREE.Group();
   gg.position.set(x, 0, z);
   gg.scale.setScalar(GATE_SCALE);
@@ -253,6 +251,16 @@ function carvedGate(g: THREE.Object3D, color: string, season: Season, x: number,
   for (let i = -2; i <= 2; i++) part(gg, box(0.016, 0.03, 0.04), mat('#efe2c4'), i * 0.05, 0.36, 0);
   part(gg, box(0.2, 0.14, 0.012), mat(color, { map: 'planks' }), 0, 0.13, 0);
   part(gg, box(0.38, 0.025, 0.12), season === 'winter' ? mat(SNOW) : mat('#7a5236', { map: 'shingle' }), 0, 0.4, 0);
+  if (inscription) nameBoard(gg, inscription, 0.26, -0.03);
+}
+
+/** The inscription carved under a gate's beam, just in front of the posts on the street side. */
+function nameBoard(gg: THREE.Object3D, text: string, y: number, z: number): void {
+  const board = buildNameBoard(text, 0.22, 0.055);
+  board.name = 'gateInscription';
+  board.userData = { text };
+  board.position.set(0, y, z);
+  gg.add(board);
 }
 
 /** A small orchard tree in the yard: bare in winter, blossom in spring, fruit from summer. */
@@ -312,7 +320,7 @@ function fenceLine(g: THREE.Object3D, x0: number, x1: number, z: number, x2?: nu
   }
 }
 
-function gate(g: THREE.Object3D, color: string, season: Season, x: number, z: number, carved = false): void {
+function gate(g: THREE.Object3D, color: string, season: Season, x: number, z: number, carved: boolean, inscription?: string): void {
   const gg = new THREE.Group();
   gg.position.set(x, 0, z);
   gg.scale.setScalar(GATE_SCALE);
@@ -322,10 +330,11 @@ function gate(g: THREE.Object3D, color: string, season: Season, x: number, z: nu
   part(gg, box(0.18, 0.13, 0.012), mat(color, { map: 'planks' }), 0, 0.12, 0);
   if (carved) {
     // Carved gate: taller posts with caps, and a carved sun disc.
-    for (const side of [-1, 1]) part(gg, box(0.05, 0.05, 0.05), mat('#4a2e1a'), side * 0.11, 0.35, 0);
+    for (const side of [-1, 1]) part(gg, box(0.05, 0.05, 0.05), mat('#4a2e1a'), side * 0.11, 0.378, 0).name = 'gateCap';
     part(gg, cyl(0.04, 0.04, 0.012, 10), mat('#c9a14a'), 0, 0.2, 0.012, [Math.PI / 2, 0, 0]);
   }
-  part(gg, box(0.32, 0.025, 0.1), season === 'winter' ? mat(SNOW) : mat('#7a5236', { map: 'shingle' }), 0, 0.34, 0, [0.0, 0, 0]);
+  part(gg, box(0.32, 0.025, 0.1), season === 'winter' ? mat(SNOW) : mat('#7a5236', { map: 'shingle' }), 0, 0.34, 0).name = 'gateRoof';
+  if (inscription) nameBoard(gg, inscription, 0.253, -0.022);
 }
 
 /** A low stone shed with cut blocks and a pick leaning on the wall. */
@@ -713,6 +722,12 @@ export function buildingModel(s: GameState, b: Building, look: BuildingLook): TH
   return freeze(g);
 }
 
+/** The lowest and highest ground under a decoration's footprint (its corners and centre). */
+export function decorationGround(map: GameMap, o: Obb): { low: number; high: number } {
+  const heights = [...obbCorners(o), [o.x, o.y] as const].map(([x, y]) => terrainHeight(map, x, y));
+  return { low: Math.min(...heights), high: Math.max(...heights) };
+}
+
 /** A decoration being built: four pegs at the corners of its footprint and a pile of boards that grows with the work. */
 function decorationSite(g: THREE.Group, b: Building, fill: number): void {
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) part(g, box(0.03, 0.12, 0.03), mat(WOOD), (sx * b.w) / 2, 0.06, (sz * b.h) / 2);
@@ -784,9 +799,12 @@ export function buildingModelUnmerged(s: GameState, b: Building, look: BuildingL
     return g;
   }
   if (BUILDING_SPECS[b.kind].decoration) {
-    // No pad levels the ground under a decoration: it stands at the lowest corner so no end hangs in the air.
-    const low = Math.min(...obbCorners(buildingObb(b)).map(([x, y]) => terrainHeight(s.map, x, y)));
-    g.position.y = Math.min(g.position.y, low);
+    // No pad levels the ground under a decoration: it stands at the highest ground under it, on a footing to the lowest.
+    const { low, high } = decorationGround(s.map, buildingObb(b));
+    g.position.y = high;
+    // A negative id is a picture (the ghost, the build menu), not standing anywhere. Rounded up, so few boxes are made.
+    const drop = Math.ceil((high - low) / 0.02) * 0.02;
+    if (b.id >= 0 && drop > 0.02) part(g, box(b.w, drop, b.h), mat(PLINTH, { map: 'stone' }), 0, -drop / 2, 0);
     if (b.done && b.kind === 'villageSign') g.add(...buildVillageSign(s.villageName, TIERS[s.progression.tier].sign).children);
     else if (b.done) DECORATIONS[b.kind as keyof typeof DECORATIONS](g, b, look);
     else decorationSite(g, b, fill);
