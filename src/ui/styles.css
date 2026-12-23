@@ -496,6 +496,14 @@ nav.menu-buttons button { font-size: 24px; padding: 12px 16px; }
   .right-column { bottom: var(--dock-clear); }
   .map-corner { min-height: 0; }
 }
+/* A villager's menu takes what a minimized map leaves: the corner is as tall as its bar (#739). */
+@media (min-height: 561px) {
+  .stage:has(.villager-card) .map-corner:has(.map-min) { flex-shrink: 0; min-height: 0; }
+}
+/* In this range the column reaches over the dock (about 626px, centred), so the corner holds the dock's height. */
+@media (min-height: 561px) and (min-width: 1081px) and (max-width: 1250px) {
+  .stage:has(.villager-card) .map-corner:has(.map-min) { min-height: 100px; }
+}
 @media (max-width: 700px) { .discoveries { font-size: 13px; } .discoveries .place + .place { display: none; } }
 /* Short screens: the list would cover the card above it; the marks on the map open the same rumours. */
 @media (max-height: 700px) { .discoveries .place { display: none; } }
