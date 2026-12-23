@@ -4,6 +4,8 @@ import { welcomeFamily } from '../sim/festival';
 import { createFullVillage } from '../sim/state';
 import { GameStore } from '../sim/store';
 import balance from '../sim/balance.json';
+import families from '../sim/families.json';
+import { addBuilding } from '../sim/building';
 import { advanceDay } from '../sim/tick';
 import { GameProvider } from './useGame';
 import { UiProvider, useUi } from './uiState';
@@ -174,5 +176,51 @@ describe('MarketDay notices', () => {
     store.state.summary = undefined;
     renderWith(<MarketDay />, store);
     expect(screen.getByRole('dialog').textContent).toMatch(/stores fill|full stores/i);
+  });
+});
+
+describe('MarketDay hiring', () => {
+  function openMarket(prepare: (store: GameStore) => void) {
+    const store = new GameStore(createFullVillage());
+    while (store.state.day < MARKET) advanceDay(store.state);
+    store.state.summary = undefined;
+    store.state.resources.coins = 500;
+    store.state.progression.taken.push('embroidery');
+    // Fill every empty house, so each test says for itself whether one is free.
+    store.state.buildings.filter((b) => b.kind === 'house' && b.familyId === undefined).forEach((b) => (b.familyId = -1));
+    prepare(store);
+    renderWith(<MarketDay />, store);
+    return screen.getByRole('button', { name: /^Hire a embroiderer family/ }) as HTMLButtonElement;
+  }
+  const emptyHouse = (store: GameStore) => addBuilding(store.state, 'house', { x: 20, y: 20, rot: 0 }, { done: true });
+
+  it('can be clicked with an empty house, the coins and a craftsperson to come', () => {
+    const hire = openMarket(emptyHouse);
+    expect(hire.disabled).toBe(false);
+  });
+
+  it('is disabled with no empty house, and says why', () => {
+    const hire = openMarket(() => {});
+    expect(hire.disabled).toBe(true);
+    expect(hire.textContent).toMatch(/No empty house/);
+  });
+
+  it('is disabled when no craftsperson of the trade is left, and says why', () => {
+    const hire = openMarket((store) => {
+      emptyHouse(store);
+      const surnames = Object.values(families.surnames).flat().filter((x) => x.trade.includes('embroiderer'));
+      for (const x of surnames) store.state.families.push({ ...store.state.families[0], id: -1, surname: x.surname });
+    });
+    expect(hire.disabled).toBe(true);
+    expect(hire.textContent).toMatch(/No craftsperson of that trade is left/);
+  });
+
+  it('is disabled when coins are short, and says why', () => {
+    const hire = openMarket((store) => {
+      emptyHouse(store);
+      store.state.resources.coins = 0;
+    });
+    expect(hire.disabled).toBe(true);
+    expect(hire.textContent).toMatch(/Not enough coins/);
   });
 });

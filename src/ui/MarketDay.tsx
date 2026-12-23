@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { marketGoods, NEIGHBOUR_VILLAGES, neighbourToday, tradeLeft, tradeValue } from '../sim/market';
 import balance from '../sim/balance.json';
-import { hireableTrades, upgradeCost, upgradeLevel, type UpgradeId } from '../sim/purchases';
+import { hireableTrades, hireProblem, upgradeCost, upgradeLevel, type UpgradeId } from '../sim/purchases';
 import { goodName, stockOf } from '../sim/workshops';
 import { CULTURE_LABELS, fmt, RESOURCE_LABELS } from './labels';
 import type { Resource } from '../sim/state';
@@ -114,11 +114,15 @@ export function MarketDay() {
               </button>
             );
           })}
-          {hireableTrades(state).map((trade) => (
-            <button key={trade} disabled={state.resources.coins < balance.purchases.hire.cost} onClick={() => ui.notify(game.dispatch({ type: 'hireCraftsperson', trade }))}>
-              Hire a {trade} family · −{balance.purchases.hire.cost}
-            </button>
-          ))}
+          {hireableTrades(state).map((trade) => {
+            const problem = hireProblem(state, trade);
+            return (
+              <button key={trade} disabled={problem !== null} onClick={() => ui.notify(game.dispatch({ type: 'hireCraftsperson', trade }))}>
+                Hire a {trade} family · −{balance.purchases.hire.cost}
+                {problem && ` · ${problem}`}
+              </button>
+            );
+          })}
         </div>
         <p className="muted">
           Each click trades {STEP}. <span className="coin-out">−</span> coins you pay,{' '}

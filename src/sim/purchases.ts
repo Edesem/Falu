@@ -43,17 +43,24 @@ export function hireableTrades(state: GameState): string[] {
 }
 
 /** Whether a family of this trade is still to be had: one whose surname no family in the village bears. */
-export function craftspeopleLeft(state: GameState, trade: string): boolean {
+function craftspeopleLeft(state: GameState, trade: string): boolean {
   const taken = new Set(state.families.map((f) => f.surname));
   return Object.values(families.surnames).some((list) => list.some((x) => x.trade.includes(trade) && !taken.has(x.surname)));
 }
 
-export function hireCraftsperson(state: GameState, trade: string): string | null {
+/** Why a family of this trade cannot be hired now, or null. The market panel asks it too. */
+export function hireProblem(state: GameState, trade: string): string | null {
   if (!marketOpen(state)) return 'The market is not open today';
   if (!hireableTrades(state).includes(trade)) return 'The village does not yet know the craft: learn it first';
   if (!state.buildings.some((b) => b.kind === 'house' && b.done && b.familyId === undefined)) return 'No empty house for them to live in';
   if (state.resources.coins + 1e-9 < P.hire.cost) return 'Not enough coins';
   if (!craftspeopleLeft(state, trade)) return 'No craftsperson of that trade is left to come';
+  return null;
+}
+
+export function hireCraftsperson(state: GameState, trade: string): string | null {
+  const problem = hireProblem(state, trade);
+  if (problem) return problem;
   const candidate = generateCandidate(state, [], trade as WorkJob);
   state.resources.coins -= P.hire.cost;
   welcomeFamily(state, candidate);
