@@ -1,4 +1,6 @@
 import { AudioEngine, loadAudioSettings, saveAudioSettings, type AudioSettings } from './engine';
+import { createRng } from '../sim/rng';
+import { composeTune, secondsAt } from './music';
 
 /** Records what the engine asks Web Audio to play. Only the calls the engine uses. */
 class FakeParam {
@@ -54,7 +56,7 @@ class FakeContext {
   createBuffer(_c: number, length: number) {
     this.buffersMade++;
     const data = new Float32Array(length);
-    return { getChannelData: () => data };
+    return { length, getChannelData: () => data };
   }
   createBufferSource() {
     const src = Object.assign(new FakeNode(), {
@@ -458,5 +460,120 @@ describe('clicks and work', () => {
     const faint = ctx.started.length;
     engine.work('chop', { gain: 1, pan: 0 });
     expect(ctx.started).toHaveLength(faint + 1);
+  });
+
+  it('quiet work never takes the place of an axe or a hammer', () => {
+    const { engine, ctx } = ready();
+    for (let i = 0; i < 50; i++) for (const w of ['hoe', 'spin', 'grind'] as const) engine.work(w, { gain: 1, pan: 0 });
+    const quiet = ctx.started.length;
+    expect(quiet).toBeGreaterThan(1);
+    expect(quiet).toBeLessThan(9);
+    for (let i = 0; i < 50; i++) engine.work('chop', { gain: 1, pan: 0 });
+    expect(ctx.started.length - quiet).toBe(8);
+    end(ctx);
+    engine.work('hoe', { gain: 1, pan: 0 });
+    expect(ctx.started).toHaveLength(quiet + 9);
+  });
+});
+
+describe('the village musician', () => {
+  const heard = { gain: 1, pan: 0.3 };
+  // When a musician sits out is up to chance: the same chance every time here.
+  beforeEach(() => void vi.spyOn(Math, 'random').mockImplementation(createRng(5)));
+  afterEach(() => void vi.restoreAllMocks());
+
+  /** Lets time pass with a musician in hearing (or not), and says when each line of theirs began and ended. */
+  const listen = (engine: AudioEngine, ctx: FakeContext, seconds: number, playing = true) => {
+    const lines: { at: number; end: number }[] = [];
+    for (let t = 0; t < seconds; t += 0.1) {
+      ctx.currentTime += 0.1;
+      engine.pump();
+      const before = ctx.started.length;
+      engine.musician(playing ? heard : null);
+      for (const s of ctx.started.slice(before)) lines.push({ at: s.at, end: s.at + (s.buffer as { length: number }).length / 16000 });
+    }
+    return lines;
+  };
+  const awake = (settings: AudioSettings, festival?: string) => {
+    const { engine, ctx } = setup(settings);
+    engine.unlock();
+    engine.setSeason('summer');
+    engine.setFestival(festival);
+    engine.pump();
+    return { engine, ctx: ctx() };
+  };
+  const alone = settingsOf({ music: 0, ambience: 0 });
+
+  it.each([undefined, 'midsummer'])('plays the band’s own tune along with it, beat for beat (festival: %s)', (festival) => {
+    const { engine, ctx } = awake(settingsOf({ ambience: 0 }), festival);
+    const tune = composeTune('summer', 1, festival);
+    const beats = tune.melody.map((n) => 0.1 + secondsAt(tune, n.beat));
+    const lines = listen(engine, ctx, 20);
+    expect(lines.length).toBeGreaterThan(3);
+    for (const l of lines) expect(Math.min(...beats.map((b) => Math.abs(b - l.at)))).toBeLessThan(0.03);
+  });
+
+  it('plays the season’s tune alone, a line at a time and with rests, when the music is turned off', () => {
+    const { engine, ctx } = awake(alone);
+    const lines = listen(engine, ctx, 60);
+    for (let i = 1; i < lines.length; i++) expect(lines[i].at).toBeGreaterThanOrEqual(lines[i - 1].end - 0.2);
+    const rests = lines.slice(1).filter((l, i) => l.at > lines[i].end + 0.5).length;
+    expect(lines.length).toBeGreaterThan(10);
+    expect(rests).toBeGreaterThan(2);
+  });
+
+  it('works out only a short line at a time, even of the slow winter songs, so the picture never waits for it', () => {
+    const { engine, ctx } = awake(alone);
+    engine.setSeason('winter');
+    const lines = listen(engine, ctx, 60);
+    expect(lines.length).toBeGreaterThan(20);
+    for (const l of lines) expect(l.end - l.at).toBeLessThan(1.4);
+  });
+
+  it('grows softer and moves aside as the camera leaves, and stops at once when no one is heard', () => {
+    const { engine, ctx } = awake(alone);
+    const before = ctx.gains.length;
+    engine.musician(heard);
+    const [seat] = ctx.gains.slice(before), pan = ctx.pans.at(-1)!.pan;
+    const loud = seat.gain.value;
+    expect(loud).toBeGreaterThan(0);
+    expect(pan.value).toBeCloseTo(0.3);
+    engine.musician({ gain: 0.2, pan: -0.5 });
+    expect(seat.gain.value).toBeCloseTo(loud * 0.2);
+    expect(pan.value).toBeCloseTo(-0.5);
+    engine.musician(null);
+    expect(seat.gain.value).toBe(0);
+    expect(listen(engine, ctx, 10, false)).toHaveLength(0);
+  });
+
+  it('breaks off when the band strikes up again, the line sounding and the one to come', () => {
+    const { engine, ctx } = awake(alone);
+    // Until the next line is set while the last still sounds.
+    let lines: { at: number; end: number }[] = [];
+    while (lines.length < 2 || lines.at(-1)!.at > lines.at(-2)!.end) lines = [...lines, ...listen(engine, ctx, 0.05)];
+    expect(ctx.currentTime).toBeLessThan(lines.at(-2)!.end);
+    expect(ctx.stops).toHaveLength(0);
+    engine.setSettings(settingsOf({ ambience: 0 }));
+    expect(ctx.stops.length).toBe(lines.length);
+  });
+
+  it('is silent with the effects off, or while the browser holds the audio', () => {
+    const off = awake(settingsOf({ sfx: 0, music: 0, ambience: 0 }));
+    expect(listen(off.engine, off.ctx, 10)).toHaveLength(0);
+    const held = awake(alone);
+    held.ctx.state = 'suspended';
+    held.engine.musician(heard);
+    expect(held.ctx.started).toHaveLength(0);
+  });
+
+  it('waits for the band’s next tune in the rest between two', () => {
+    const { engine, ctx } = awake(settingsOf({ ambience: 0 }));
+    const tune = composeTune('summer', 1);
+    const over = 0.1 + secondsAt(tune, tune.bars * tune.beatsPerBar);
+    listen(engine, ctx, over - 3, false);
+    const next = 0.1 + secondsAt(tune, (tune.bars + 1) * tune.beatsPerBar);
+    const lines = listen(engine, ctx, 8);
+    for (const l of lines) expect((l.at < over - 0.05 && l.end < over + 0.3) || l.at >= next - 0.03).toBe(true);
+    expect(lines.some((l) => l.at >= next - 0.03)).toBe(true);
   });
 });

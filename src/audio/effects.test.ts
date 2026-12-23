@@ -49,6 +49,28 @@ describe('the sounds of clicks and work', () => {
     expect(typical('smith', length90)).toBeGreaterThan(typical('build', length90) * 1.5);
   });
 
+  it('a hoe in soil is drier than a spade in wet clay', () => {
+    expect(typical('hoe', brightness)).toBeGreaterThan(typical('dig', brightness) * 1.3);
+  });
+
+  it('a needle through cloth is far finer than dough on the table', () => {
+    expect(typical('embroider', brightness)).toBeGreaterThan(typical('knead', brightness) * 3);
+  });
+
+  it('the millstone grinds on, while a berry is plucked in a moment', () => {
+    expect(typical('grind', length90)).toBeGreaterThan(typical('gather', length90) * 2);
+  });
+
+  it('milk hits the pail once for each hand', () => {
+    const half = Math.round(RATE * 0.4);
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const a = effectSamples('milk', RATE, seed);
+      const [first, second] = [energy(a.slice(0, half)), energy(a.slice(half))];
+      expect(second).toBeGreaterThan(first * 0.2);
+      expect(first).toBeGreaterThan(second * 0.2);
+    }
+  });
+
   it('keeps clicks and work apart', () => {
     expect(EFFECTS).toHaveLength(new Set([...TAP_SOUNDS, ...WORK_SOUNDS]).size);
   });

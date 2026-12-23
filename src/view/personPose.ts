@@ -1,3 +1,4 @@
+import { createRng } from '../sim/rng';
 import type { Activity } from './activity';
 
 /**
@@ -117,12 +118,45 @@ const FRAME_GAP = 0.5;
 
 const strokes = (t: number, seconds: number, seed: number) => t / seconds + seed * 0.381;
 
-/** Whether the tool of someone at work comes down between two moments of the pose's clock. */
-export function blowLands(a: Activity, from: number, to: number, seed: number): boolean {
-  if (!(a in STROKE_SECONDS) || to - from > FRAME_GAP) return false;
-  const seconds = STROKE_SECONDS[a as keyof typeof STROKE_SECONDS];
-  const landed = (t: number) => Math.floor(strokes(t, seconds, seed) - BLOW_AT);
-  return landed(to) > landed(from);
+/** The angle, in radians, that drives each movement that sways to and fro instead of striking. */
+const SWAY = {
+  reap: (t: number, seed: number) => (t / 1.8 + seed * 0.381) * TAU,
+  pick: (t: number, seed: number) => (t / 2.4 + seed * 0.381) * TAU,
+  fish: (t: number, seed: number) => t * 0.7 + seed * 2.1,
+  tend: (t: number, seed: number) => t * 0.45 + seed * 1.7,
+  craft: (t: number, seed: number) => t * 3.1 + seed,
+};
+/** Where in a sway its sound comes, as shares of a whole turn (a quarter turn is as far as it goes one way). */
+const HEARD_AT: Record<keyof typeof SWAY, { at: number; perTurn: 1 | 2 }> = {
+  /** The sickle is drawn back through the stalks. */
+  reap: { at: 0.44, perTurn: 1 },
+  /** One hand or the other has reached the bush. */
+  pick: { at: 0.25, perTurn: 2 },
+  /** The rod goes up and the line leaves the water (see the lift in `workPose`). */
+  fish: { at: 0.17, perTurn: 1 },
+  /** The weight comes down on the other foot, and on the staff. */
+  tend: { at: 0.25, perTurn: 1 },
+  /** The right hand has pushed out. */
+  craft: { at: 0.25, perTurn: 1 },
+};
+
+/** How many sounds a movement has made by a moment of the pose's clock; null for one that makes none. */
+function landed(a: Activity, t: number, seed: number): number | null {
+  if (a in STROKE_SECONDS) return Math.floor(strokes(t, STROKE_SECONDS[a as keyof typeof STROKE_SECONDS], seed) - BLOW_AT);
+  if (!(a in SWAY)) return null;
+  const { at, perTurn } = HEARD_AT[a as keyof typeof SWAY];
+  return Math.floor((SWAY[a as keyof typeof SWAY](t, seed) / TAU - at) * perTurn);
+}
+
+/**
+ * Whether the work of someone is heard between two moments of the pose's clock: the tool comes down, or a hand gets to
+ * the end of its reach. With a `share` under 1 only about that many of the strokes count, the others pass in silence.
+ */
+export function blowLands(a: Activity, from: number, to: number, seed: number, share = 1): boolean {
+  if (to - from > FRAME_GAP) return false;
+  const now = landed(a, to, seed);
+  if (now === null || now <= landed(a, from, seed)!) return false;
+  return share >= 1 || createRng(now * 7919 + seed * 104729)() < share;
 }
 
 const cycle = (t: number, seconds: number, seed: number) => {
@@ -132,7 +166,7 @@ const cycle = (t: number, seconds: number, seed: number) => {
 
 /** Standing about: breathing, shifting weight and looking around, with one of three ways to hold the hands. */
 function restPose(t: number, seed: number, skirt: boolean, tool: ToolKind | 'none'): Pose {
-  const shift = Math.sin(t * 0.45 + seed * 1.7);
+  const shift = Math.sin(SWAY.tend(t, seed));
   const breath = Math.sin(t * 1.7 + seed);
   const p: Pose = {
     ...REST,
@@ -183,7 +217,7 @@ export function workPose(a: Exclude<Activity, 'rest'>, t: number, seed: number, 
     }
     case 'reap': {
       // Gather a handful with the left hand, then draw the sickle through it.
-      const s = Math.sin((t / 1.8 + seed * 0.381) * TAU);
+      const s = Math.sin(SWAY.reap(t, seed));
       return {
         ...REST,
         lean: 0.85 + s * 0.05, twist: s * 0.3, nod: -0.25,
@@ -193,7 +227,7 @@ export function workPose(a: Exclude<Activity, 'rest'>, t: number, seed: number, 
       };
     }
     case 'pick': {
-      const s = Math.sin((t / 2.4 + seed * 0.381) * TAU);
+      const s = Math.sin(SWAY.pick(t, seed));
       const right = smooth(0.5 + s * 0.5);
       return {
         ...REST,
@@ -215,7 +249,7 @@ export function workPose(a: Exclude<Activity, 'rest'>, t: number, seed: number, 
     }
     case 'fish': {
       // Mostly waiting; now and then the rod is lifted to look at the line.
-      const lift = smooth((Math.sin(t * 0.7 + seed * 2.1) - 0.75) * 4);
+      const lift = smooth((Math.sin(SWAY.fish(t, seed)) - 0.75) * 4);
       const s = Math.sin(t * 1.1 + seed);
       return {
         ...REST, grip: 1,
@@ -239,8 +273,8 @@ export function workPose(a: Exclude<Activity, 'rest'>, t: number, seed: number, 
       };
     }
     case 'craft': {
-      const s = Math.sin(t * 3.1 + seed);
-      const c = Math.cos(t * 3.1 + seed);
+      const s = Math.sin(SWAY.craft(t, seed));
+      const c = Math.cos(SWAY.craft(t, seed));
       return {
         ...REST,
         lean: 0.14, nod: 0.3, twist: s * 0.03,
