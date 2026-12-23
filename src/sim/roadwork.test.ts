@@ -51,23 +51,23 @@ describe('paving a path', () => {
     expect(laidSamples(path)).toEqual([]);
   });
 
-  it('is laid a metre a second once the builder has walked there', () => {
+  it('is laid a metre every two thirds of a second once the builder has walked there', () => {
     const { s, path } = world(1);
-    playFromFirstSection(s, path, 5);
+    playFromFirstSection(s, path, 5 * balance.paths.secondsPerSection);
     expect(laidMetres(path)).toBeGreaterThanOrEqual(5);
     expect(laidMetres(path)).toBeLessThanOrEqual(7);
   });
 
   it('is laid twice as fast by two builders', () => {
     const { s, path } = world(2);
-    playFromFirstSection(s, path, 5);
+    playFromFirstSection(s, path, 5 * balance.paths.secondsPerSection);
     expect(laidMetres(path)).toBeGreaterThanOrEqual(9);
     expect(laidMetres(path)).toBeLessThanOrEqual(14);
   });
 
   it('only ever shows whole metres until it is finished', () => {
     const { s, path } = world(1);
-    playFromFirstSection(s, path, 3.5);
+    playFromFirstSection(s, path, 3.5 * balance.paths.secondsPerSection);
     expect(laidMetres(path) % 1).toBeCloseTo(0);
   });
 
@@ -89,7 +89,7 @@ describe('paving a path', () => {
 
   it('keeps how far it got through a save', () => {
     const { s, path } = world(1);
-    playFromFirstSection(s, path, 5);
+    playFromFirstSection(s, path, 5 * balance.paths.secondsPerSection);
     const loaded = deserialize(serialize(s));
     expect(laidSamples(loaded.map.paths.at(-1)!)).toEqual(laidSamples(path));
   });
@@ -106,7 +106,7 @@ describe('paving a path', () => {
   it('shows the paving builder at work, facing along the path and not some far site', () => {
     const { s, path, builders } = world(1);
     addBuilding(s, 'field', { x: 20, y: 8, rot: 0 });
-    playFromFirstSection(s, path, 5);
+    playFromFirstSection(s, path, 5 * balance.paths.secondsPerSection);
     const from = villagerPosition(s, builders[0], s.dayClock, true);
     expect(activityOf(s, builders[0], s.dayClock)).toBe('hammer');
     const [x, y] = workFocus(s, builders[0], s.dayClock, from)!;

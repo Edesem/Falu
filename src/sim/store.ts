@@ -54,7 +54,7 @@ const nightStartFor = nightStartOf;
 /** How often, in real milliseconds, the screen is told about gathering that goes on between days (loads arriving, stocks and trees changing). */
 const WORK_NOTIFY_MS = balance.orders.notifyMs;
 
-/** A season is an hour long, so the game saves itself every new day, not only at each season. */
+/** A season is long, so the game saves itself every new day, not only at each season. */
 export function shouldAutosave(state: GameState, lastSavedDay: number): boolean {
   return state.day !== lastSavedDay;
 }
