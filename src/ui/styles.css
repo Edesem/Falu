@@ -445,11 +445,13 @@ nav.menu-buttons button { font-size: 24px; padding: 12px 16px; }
 /* The bottom right corner: what there is to find, over the map of what has been seen. */
 /* It shrinks before the cards do: the list of places scrolls, down to its heading above the map. */
 .map-corner { margin-top: auto; flex: 0 1000 auto; position: relative; z-index: 3; width: 230px; max-width: 34vw; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-end; gap: 14px; pointer-events: none; }
-.map-corner:has(.discoveries):has(.minimap-frame) { min-height: 220px; }
+/* Never less than the dock's height, so no card ends up behind the dock; with the map, its height (26vw on a phone) and the heading. */
+.map-corner { min-height: 100px; }
+.map-corner:has(.minimap-frame) { min-height: min(220px, calc(26vw + 70px)); }
 .map-corner > * { flex: none; pointer-events: auto; }
 /* A villager's menu is tall: the list of hidden places steps aside. */
 .stage:has(.villager-card) .discoveries { display: none; }
-.stage:has(.villager-card) .map-corner { min-height: auto; }
+.stage:has(.villager-card) .map-corner:has(.minimap-frame) { min-height: auto; }
 .minimap-frame { position: relative; width: 200px; max-width: 100%; line-height: 0; }
 .minimap { width: 100%; height: auto; background: #000; image-rendering: pixelated; cursor: pointer; }
 .minimap-frame .map-place { position: absolute; width: 20px; height: 20px; margin: -10px 0 0 -10px; padding: 0; font: 700 16px/20px var(--pixel); text-align: center; color: var(--red); background: var(--parch); border: 0; border-radius: 0; box-shadow: 0 0 0 2px var(--ink); }
@@ -462,6 +464,8 @@ nav.menu-buttons button { font-size: 24px; padding: 12px 16px; }
 .discoveries .place { display: grid; grid-template-columns: auto 1fr; gap: 8px; width: 100%; margin-top: 4px; padding: 4px; text-align: left; font: inherit; color: inherit; background: transparent; border: 0; border-radius: 0; box-shadow: none; }
 .discoveries .place:hover, .discoveries .place:focus-visible { background: var(--snow); box-shadow: var(--frame); }
 .discoveries .place b { color: var(--red); }
+/* The list scrolls, which would cut off a ring drawn outside it. */
+.app .discoveries .place:focus-visible { outline-offset: 0; }
 @media (max-width: 700px) { .discoveries { font-size: 13px; } .discoveries .place + .place { display: none; } }
 /* Short screens: the list would cover the card above it; the marks on the map open the same rumours. */
 @media (max-height: 700px) { .discoveries .place { display: none; } }
@@ -482,7 +486,7 @@ nav.menu-buttons button { font-size: 24px; padding: 12px 16px; }
 .dev-menu input[type='range'] { width: 100%; margin-top: 6px; }
 .dev-menu .dev-hint { margin: 10px 0 0; font-size: 11px; opacity: 0.6; }
 /* The name over a hovered villager, just above the pointer. */
-.name-badge { position: absolute; transform: translate(-50%, calc(-100% - 14px)); pointer-events: none; padding: 2px 8px; border-radius: 10px; background: rgba(40, 30, 20, 0.88); color: #f6e8c8; border: 1px solid #c9a96a; font-size: 12px; white-space: nowrap; z-index: 5; }
+.name-badge { position: absolute; transform: translate(-50%, calc(-100% - 14px)); pointer-events: none; padding: 2px 8px; border-radius: 10px; background: rgba(40, 30, 20, 0.88); color: #f6e8c8; border: 1px solid #c9a96a; font-size: 12px; white-space: nowrap; z-index: 7; }
 .name-badge[hidden] { display: none; }
 
 /* Goals strip: a compact column at the left edge, clear of the hints (top left), the dock (bottom middle) and the minimap (bottom right). */
