@@ -513,19 +513,22 @@ export function endOrdersInside(s: GameState, b: Building, what = `the new ${b.k
 }
 
 /**
- * A load on its way to a door that a turned building's walls now cover goes to a door that is clear: for a woodcutter
- * their own hut's, and if that is the covered one, wherever `dropOffPoint` takes wood.
+ * Where a woodcutter's load goes: their own hut, on another side while something stands before its door (`loadPoint`).
+ * Never another hut: one shut in all round keeps its own door.
  */
+export function woodcutterDoor(s: GameState, v: Villager, from: [number, number]): [number, number] {
+  const hut = sharedBuilding(s, v, 'woodcutter', 'woodcutterHut');
+  return hut ? (loadPoint(s, hut) ?? doorPoint(hut)) : dropOffPoint(s, v, from);
+}
+
+/** A load on its way to a door that a turned building's walls now cover goes to a door that is clear. */
 export function moveDoorsOut(s: GameState, b: Building): void {
-  const covered = (door: [number, number]) => pointInObb(door, solidBox(b));
+  const covered = (door?: [number, number]) => !!door && pointInObb(door, solidBox(b));
   for (const v of s.villagers) {
     const t = v.task;
-    if (t?.type === 'gather' && t.door && covered(t.door)) t.door = dropOffPoint(s, v, [t.x, t.y], NODE_YIELD[t.kind]);
+    if (t?.type === 'gather' && covered(t.door)) t.door = dropOffPoint(s, v, [t.x, t.y], NODE_YIELD[t.kind]);
     const r = v.round;
-    if (!r?.door || !covered(r.door)) continue;
-    const hut = r.job === 'woodcutter' ? sharedBuilding(s, v, r.job, 'woodcutterHut') : undefined;
-    const own = hut && doorPoint(hut);
-    r.door = own && !covered(own) ? own : dropOffPoint(s, v, r.at, JOB_SPECS[r.job].resource ?? undefined);
+    if (r && covered(r.door)) r.door = r.job === 'woodcutter' ? woodcutterDoor(s, v, r.at) : dropOffPoint(s, v, r.at, JOB_SPECS[r.job].resource ?? undefined);
   }
 }
 

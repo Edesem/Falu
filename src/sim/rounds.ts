@@ -11,7 +11,7 @@ import { reveal } from './fog';
 import { JOB_SPECS, noteNothingLeft, noteTaken, shareLeft, takenToday } from './jobs';
 import { NODE_JOBS, nodesInReach } from './nodeWork';
 import { takeFromNode, gatherable, type GameNode } from './nodes';
-import { wakesAt, yardOf, deposit, doorPoint, dropOffPoint, endRound, roundSpot, standingSpot, walkUnitsPerSecond, walkUnitsPerDay, wayTo, WORK_DAY } from './orders';
+import { wakesAt, yardOf, deposit, dropOffPoint, endRound, roundSpot, standingSpot, walkUnitsPerSecond, walkUnitsPerDay, wayTo, woodcutterDoor, WORK_DAY } from './orders';
 import { travelLength } from './roads';
 import { workplaceOf, type Point } from './positions';
 import type { Building } from './map';
@@ -37,9 +37,9 @@ const walk = (s: GameState, a: Point, b: Point): number => travelLength(s.map, w
 /** Whether the village has somewhere for this job's round: its building, if it needs one. */
 const hasWorkplace = (s: GameState, v: Villager, job: RoundJob): boolean => !BUILDING[job] || !!sharedBuilding(s, v, job, BUILDING[job]);
 
-/** Where the load goes: the woodcutter's own hut, or for everyone else wherever `dropOffPoint` takes that good. */
+/** Where the load goes: for the woodcutter `woodcutterDoor`, for everyone else wherever `dropOffPoint` takes that good. */
 function roundDoor(s: GameState, v: Villager, job: RoundJob, from: Point): Point {
-  return job === 'woodcutter' ? doorPoint(sharedBuilding(s, v, job, BUILDING[job])!) : dropOffPoint(s, v, from, JOB_SPECS[job].resource!);
+  return job === 'woodcutter' ? woodcutterDoor(s, v, from) : dropOffPoint(s, v, from, JOB_SPECS[job].resource!);
 }
 
 /** What is still to be brought in from today's share, and no more than the stores can take. */
