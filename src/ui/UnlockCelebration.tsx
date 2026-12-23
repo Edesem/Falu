@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { NODES, nodeState } from '../sim/progression';
+import { NODES, nodeById, nodeState } from '../sim/progression';
 import { unlockSentence, unlockedList } from '../sim/unlocks';
 import { useGame } from './useGame';
 import { Icon } from './icons';
@@ -34,7 +34,7 @@ export function UnlockCelebration() {
   // Never reused, so each toast that comes to the front starts its own timer.
   const lastId = useRef(0);
 
-  // A deed done makes a node available but spends nothing: say so, once, so the player knows a Learn button waits.
+  // A deed done makes a node available but spends nothing: say so, once, so the player knows where to look.
   const available = NODES.filter((n) => nodeState(game.state, n.id) === 'available').map((n) => n.id);
   const availableKey = available.join(',');
   const seenAvailable = useRef({ gameId: game.gameId, ids: new Set(available) });
@@ -47,16 +47,21 @@ export function UnlockCelebration() {
     const was = seen.current;
     seen.current = { gameId: game.gameId, count };
     const wasAvailable = seenAvailable.current;
-    seenAvailable.current = { gameId: game.gameId, ids: new Set(available) };
+    // Everything announced in this game is remembered: a deed undone and redone is not news.
+    const before = wasAvailable.gameId === game.gameId ? wasAvailable.ids : [];
+    seenAvailable.current = { gameId: game.gameId, ids: new Set([...before, ...available]) };
     const small: string[] = [];
     const big: string[] = [];
     if (was.gameId !== game.gameId) setQueue([]);
     else {
       if (count > was.count) small.push(unlockSentence(unlocked.slice(was.count)));
       const fresh = available.filter((id) => !wasAvailable.ids.has(id));
-      if (fresh.length > 0) {
-        const names = fresh.map((id) => NODES.find((n) => n.id === id)!.name);
-        small.push(names.length > 2 ? `${names.length} new nodes in Know-how are ready to learn.` : `You can now learn ${names.join(' and ')} in Know-how.`);
+      if (fresh.length > 2) small.push(`${fresh.length} new nodes in Know-how have their deed done.`);
+      else if (fresh.length > 0) {
+        const nodes = fresh.map(nodeById);
+        const names = nodes.filter((n) => n.renownCost <= game.state.renown).map((n) => n.name);
+        if (names.length > 0) small.push(`You can now learn ${names.join(' and ')} in Know-how.`);
+        for (const n of nodes.filter((n) => n.renownCost > game.state.renown)) small.push(`The deed for ${n.name} is done: learning it in Know-how needs ${n.renownCost} Renown.`);
       }
     }
     const notices = game.state.goals.notices;

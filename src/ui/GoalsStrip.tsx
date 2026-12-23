@@ -69,9 +69,10 @@ export function GoalsStrip() {
   });
   if (tier) {
     entries.push({
-      key: 'tier', testid: 'goal-tier', icon: 'village', text: tier.text, count: `${tier.have} / ${tier.need}`, extra: '',
+      // `tierGoal` is a share of the way out of 100, not a count of anything.
+      key: 'tier', testid: 'goal-tier', icon: 'village', text: tier.text, count: `${tier.have}%`, extra: '',
       ratio: tier.need > 0 ? tier.have / tier.need : 0, need: tier.need, have: tier.have,
-      label: `${tier.text}: ${tier.have} of ${tier.need}. Open Know-how`, onClick: () => openPanel('knowhow', stageId(s.progression.tier + 1)),
+      label: `${tier.text}: ${tier.have}% of the way. Open Know-how`, onClick: () => openPanel('knowhow', stageId(s.progression.tier + 1)),
     });
   }
   if (pinned) {
