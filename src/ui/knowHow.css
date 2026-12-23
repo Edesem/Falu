@@ -6,8 +6,7 @@
 /* It reaches the goals and the minimap: while it is open it lies over them, but under the messages at the top (as the Village menu does). */
 .dock-area:has(.knowhow-panel) { z-index: 1; }
 .stage:has(.knowhow-panel) :is(.goals-strip, .goals-min, .map-corner) { z-index: 0; }
-/* No ligatures: the pixel font joins "fi" into something that reads as an A ("Arst" for "first"). */
-.app .knowhow { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 12px 0 9px; overflow: hidden; font-variant-ligatures: none; }
+.app .knowhow { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 12px 0 9px; overflow: hidden; }
 
 .kh-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 24px; margin: 0 16px; padding: 0 48px 9px 0; border-bottom: var(--px) dashed rgba(74, 18, 16, 0.35); }
 .app .kh-head h2 { margin: 0; font-size: 32px; line-height: 1; }
