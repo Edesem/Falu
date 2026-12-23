@@ -209,6 +209,7 @@ describe('GameStore new game and load', () => {
     const storage = new Map<string, string>();
     const mem = { getItem: (k: string) => storage.get(k) ?? null, setItem: (k: string, v: string) => void storage.set(k, v) };
     const g = new GameStore(createFullVillage());
+    g.setSpeed('normal');
     arrange(g.state);
     g.save(mem);
     const h = new GameStore(createFullVillage());

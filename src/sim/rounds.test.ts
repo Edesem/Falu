@@ -146,10 +146,17 @@ describe('a woodcutter at work', () => {
     expect(s.gathered.wood! - before).toBeCloseTo(s.resources.wood - wood - 6);
   });
 
-  it('loads into a sensible state from a save made mid-day', () => {
+  it('keeps the round of a save made mid-day', () => {
     const { s, who } = setup('woodcutter');
     watch(s, 0.5);
     const loaded = deserialize(serialize(s));
+    expect(loaded.villagers.find((v: Villager) => v.id === who.id)!.round).toEqual(who.round);
+  });
+
+  it('drops the round of a save without the time of day, which starts at dawn', () => {
+    const { s, who } = setup('woodcutter');
+    watch(s, 0.5);
+    const loaded = deserialize(JSON.stringify({ format: 'falu-save', version: 10, state: s }));
     const again = loaded.villagers.find((v: Villager) => v.id === who.id)!;
     expect(again.round).toBeUndefined();
   });
