@@ -15,7 +15,7 @@ import { fullName } from './names';
 import { noteBuilt } from './unlocks';
 import { obbPolylineDistance, pointInObb, type Obb } from './geom';
 import { buildSpot } from './slots';
-import { inSolid, solidBox } from './solid';
+import { inSolid, solidBox, WORKED_INSIDE } from './solid';
 import { turnKey, type Building, type Plot } from './map';
 import { inRegion, inWater } from './world';
 import { blockedAt, extendRoute, findPath, preferredWay, routeBetween, shortestLength, WALK_CLEARANCE, hasWayOut } from './pathfinding';
@@ -143,7 +143,7 @@ function loadPoint(s: GameState, b: Building): [number, number] | undefined {
   const [sin, cos] = [Math.sin(b.rot), Math.cos(b.rot)];
   const [side, back] = [b.w / 2 + DOOR_GAP, b.h / 2 + DOOR_GAP];
   const spots: [number, number][] = [doorPoint(b), [b.x + cos * side, b.y + sin * side], [b.x - cos * side, b.y - sin * side], [b.x - sin * back, b.y + cos * back]];
-  return spots.find(([x, y]) => !blockedAt(s, x, y));
+  return spots.find(([x, y]) => !blockedAt(s, x, y) && hasWayOut(s, [x, y]));
 }
 
 /** The one good each work hut takes in. The barn and storehouses take everything. */
@@ -524,6 +524,7 @@ export function endOrdersInside(s: GameState, b: Building, what = `the new ${b.k
   // Someone waiting by a finished building does not stand inside the walls of a new one.
   for (const v of s.villagers) if (v.stay && pointInObb([v.stay.x, v.stay.y], solidBox(b))) v.stay = undefined;
   clearWalks(s, solidBox(b), what);
+  moveDoorsOut(s, b);
 }
 
 /** Ends move orders whose spot something solid (the box) now covers, and sends anyone whose walk it now blocks round it. */
@@ -547,14 +548,54 @@ export function woodcutterDoor(s: GameState, v: Villager, from: [number, number]
   return hut ? (loadPoint(s, hut) ?? doorPoint(hut)) : dropOffPoint(s, v, from);
 }
 
-/** A load on its way to a door that a turned building's walls now cover goes to a door that is clear. */
+/**
+ * Takes loads and the people carrying them out from under a building's walls: a door now covered gives way to one that is
+ * clear, and whoever is walking to or from it goes on from where they are.
+ */
 export function moveDoorsOut(s: GameState, b: Building): void {
-  const covered = (door?: [number, number]) => !!door && pointInObb(door, solidBox(b));
+  const box = solidBox(b);
+  const covered = (p?: [number, number]) => !!p && pointInObb(p, box);
   for (const v of s.villagers) {
     const t = v.task;
-    if (t?.type === 'gather' && covered(t.door)) t.door = dropOffPoint(s, v, [t.x, t.y], NODE_YIELD[t.kind]);
-    const r = v.round;
-    if (r && covered(r.door)) r.door = r.job === 'woodcutter' ? woodcutterDoor(s, v, r.at) : dropOffPoint(s, v, r.at, JOB_SPECS[r.job].resource ?? undefined);
+    if (t?.type === 'gather') moveGatherDoor(s, v, t, covered);
+    if (v.round) moveRoundPoints(s, v, v.round, b, covered);
+  }
+}
+
+type Covered = (p?: [number, number]) => boolean;
+
+function moveGatherDoor(s: GameState, v: Villager, t: Gather, covered: Covered): void {
+  const from: [number, number] | undefined = t.from && [t.from.x, t.from.y];
+  if (!covered(t.door) && !covered(from)) return;
+  // On the road: they walk on from where they are. At the node, or home for the night, there is no walk to keep.
+  const spot = !t.dusk && t.leg !== 'work' ? gatherSpot(s, v, t) : undefined;
+  if (covered(t.door)) t.door = dropOffPoint(s, v, [t.x, t.y], NODE_YIELD[t.kind]);
+  if (!spot) return;
+  const [x, y] = covered(spot) ? tripDoor(s, v, t) : spot;
+  t.from = { x, y };
+  t.legT = 0;
+}
+
+function moveRoundPoints(s: GameState, v: Villager, r: Round, b: Building, covered: Covered): void {
+  // Open ground is worked from inside it: standing there is not being walled in.
+  const walled = !WORKED_INSIDE.includes(b.kind) && covered(r.at);
+  const from = r.leg === 'out' && covered(r.from);
+  if (!covered(r.door) && !walled && !from) return;
+  // Left over from a job they no longer hold: it has no door of theirs to go to.
+  if (!r.dusk && (v.task || v.job !== r.job)) return endRound(s, v);
+  const spot = !r.dusk && (r.leg === 'out' || r.leg === 'back') ? roundSpot(s, r) : undefined;
+  if (covered(r.door)) r.door = r.job === 'woodcutter' ? woodcutterDoor(s, v, r.at) : dropOffPoint(s, v, r.at, JOB_SPECS[r.job].resource ?? undefined);
+  if (r.dusk) return;
+  if (r.leg === 'back') {
+    r.at = covered(spot) ? r.door! : spot!;
+    r.t = 0;
+  } else if (r.leg === 'out' && !walled) {
+    r.from = covered(spot) ? (r.door ?? spot) : spot;
+    r.t = 0;
+  } else if (walled) {
+    // Waiting at the door with their load: on to the new one. Otherwise they start over from their place at the work.
+    if (r.leg === 'done' && r.door) r.at = r.door;
+    else endRound(s, v);
   }
 }
 
