@@ -1,4 +1,4 @@
-import { cancelSite, moveBuilding, placeBuilding, removeDecoration, removePlot, startPlot } from './building';
+import { cancelSite, moveBuilding, placeBuilding, removeDecoration, removePlot, rotateBuilding, startPlot } from './building';
 import { answerEvent, isLent } from './events';
 import { checkGoals, pinAmbition } from './goals';
 import { claimIdentity } from './cultures';
@@ -34,6 +34,7 @@ export type Command =
   | { type: 'cancelSite'; buildingId: number }
   | { type: 'removeDecoration'; buildingId: number }
   | { type: 'moveBuilding'; buildingId: number; x: number; y: number; rot: number }
+  | { type: 'rotateBuilding'; buildingId: number; steps: number }
   | { type: 'resolveDecision'; decisionId: number; accept: boolean; dayFraction?: number }
   | { type: 'dismissSummary' }
   | { type: 'setCozy'; cozy: boolean }
@@ -136,6 +137,8 @@ function runCommand(state: GameState, cmd: Command): string | null {
       return placeBuilding(state, cmd.kind, cmd.x, cmd.y, cmd.rot, cmd.house);
     case 'moveBuilding':
       return moveBuilding(state, cmd.buildingId, cmd.x, cmd.y, cmd.rot);
+    case 'rotateBuilding':
+      return rotateBuilding(state, cmd.buildingId, cmd.steps);
     case 'removeDecoration':
       return removeDecoration(state, cmd.buildingId);
     case 'cancelSite':

@@ -63,9 +63,6 @@ h2 { font: 600 16px/1.2 var(--serif); margin: 0 0 8px; color: var(--wood); lette
 .jobboard td:last-child { text-align: right; white-space: nowrap; }
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: middle; }
 
-.family { margin-bottom: 8px; }
-.family-head { margin-bottom: 2px; }
-.family ul { margin: 0; padding-left: 18px; }
 .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; }
 
 .view { position: absolute; inset: 0; }
@@ -114,11 +111,6 @@ h2 { font: 600 16px/1.2 var(--serif); margin: 0 0 8px; color: var(--wood); lette
 .decision p { margin: 0 0 4px; }
 button.small { font-size: 11px; padding: 0 5px; }
 .muted { color: #8a7d68; }
-.mood { font-size: 12px; margin: 2px 0; }
-.mood-content { color: #3d7a2f; }
-.mood-worried { color: #b0761a; }
-.mood-leaving { color: #b8322a; font-weight: bold; }
-.family.left { opacity: 0.5; }
 
 .needs { margin: 4px 0 0; padding-left: 18px; color: #a33; font-size: 13px; }
 .readiness { list-style: none; padding-left: 0; color: inherit; }
@@ -455,7 +447,6 @@ nav.menu-buttons button { font-size: 24px; padding: 12px 16px; }
 .menu-popup hr { border: 0; border-top: 1px dashed #d8c6a4; width: 100%; margin: 2px 0; }
 @media (prefers-reduced-motion: reduce) { .toast { animation: none; } .day-banner { animation-name: none; opacity: 1; } }
 .topbar .idle-count { background: #ffd23f; color: #3b2a10; font-weight: 600; }
-.trade-icon { margin: 0 0.25em; }
 
 /* The bottom right corner: what there is to find, over the map of what has been seen. */
 .map-corner { position: absolute; right: 12px; bottom: 12px; z-index: 3; width: 230px; max-width: 34vw; display: flex; flex-direction: column; align-items: flex-end; gap: 14px; pointer-events: none; }
@@ -701,6 +692,36 @@ body { font: 400 16px/1.35 var(--pixel); color: var(--ink); background: var(--li
 .skill-note { grid-column: 1 / -1; color: var(--ink-soft); }
 .skill-note .icon { color: var(--river); }
 
+/* The families: one key each, which opens to who they are and their people. */
+.roster-hint { margin: 0 0 9px; color: var(--ink-soft); }
+.family-list, .families-gone, .family-body ul { list-style: none; margin: 0; padding: 0; }
+.app .family-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0 9px; width: calc(100% - 2 * var(--px)); padding: 9px; text-align: left; font-weight: 400; }
+.family-list > li + li { margin-top: 9px; }
+.family-row .swatch { flex: none; width: 12px; height: 12px; margin: 0; box-shadow: 0 0 0 var(--px) var(--ink); }
+.family-row b { min-width: 0; overflow-wrap: anywhere; font-weight: 700; }
+.family-row .trade-icon { flex: none; line-height: 0; }
+.family-count { margin-left: auto; color: var(--ink-soft); }
+.family-trouble { flex-basis: 100%; padding-left: 21px; font-weight: 600; }
+.family-body { padding: 9px 3px 12px 9px; }
+.family-body p { margin: 0 0 6px; color: var(--ink-soft); }
+.app .family-body p[class] { font-weight: 600; }
+.app .member { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0 9px; width: calc(100% - 2 * var(--px)); padding: 6px; text-align: left; font-weight: 400; background: transparent; box-shadow: none; }
+.app .member:hover { background: var(--snow); box-shadow: var(--frame); }
+.member b { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.member-facts { color: var(--ink-soft); }
+.member[aria-pressed='true'] .member-facts { color: inherit; }
+.member-following { grid-column: 2 / -1; display: flex; align-items: center; gap: 6px; }
+.app .roster h3 { margin: 18px 0 6px; padding-top: 12px; border-top: var(--px) dashed rgba(74, 18, 16, 0.35); }
+.families-gone li { display: flex; flex-direction: column; margin-top: 6px; color: var(--ink-soft); }
+.app .inspector .follow { display: inline-flex; align-items: center; gap: 6px; margin-block: 9px; padding: 3px 9px; }
+/* The panel stands at the left, so whoever the camera follows is in plain sight in the middle, not behind it. */
+@media (min-width: 761px) {
+  .dock-area:has(.families-panel) { left: 12px; right: 12px; transform: none; z-index: 2; }
+  .dock-area .families-panel { align-self: flex-start; }
+  .stage:has(.families-panel) :is(.hints, .goals-strip) { display: none; }
+}
+@media (max-width: 760px) { .dock-panel.families-panel { max-height: 38vh; } }
+
 /* The top bar: an ink beam with the stitch band under it; stocks are small parchment chips. */
 .app .topbar { background: var(--ink); color: var(--parch); box-shadow: 0 calc(2 * var(--px)) 0 0 var(--drop); padding: 6px 14px 30px; }
 .app .topbar::after { border-top: var(--px) solid var(--shadow); }
@@ -760,7 +781,7 @@ body { font: 400 16px/1.35 var(--pixel); color: var(--ink); background: var(--li
 .app .festival-calendar li { border: 0; border-radius: 0; }
 .app .festival-calendar li.next { background: var(--parch-shade); }
 .app .festival-score b { font-family: var(--pixel); }
-.app .mix, .app .perks, .app .needs, .app .cozy, .app .site-status, .app .kh-tree, .app .neighbour table, .app .location, .app .mood { font-size: 16px; }
+.app .mix, .app .perks, .app .needs, .app .cozy, .app .site-status, .app .kh-tree, .app .neighbour table, .app .location { font-size: 16px; }
 .app .perks li::before { content: '+ '; color: var(--red); }
 .app .candidate, .app .neighbour, .app .house-options { border: 0; border-radius: 0; margin: var(--px); box-shadow: var(--frame); background: var(--parch); }
 .app .candidate.picked { background: var(--snow); box-shadow: inset 0 0 0 var(--px) var(--red), var(--frame); }

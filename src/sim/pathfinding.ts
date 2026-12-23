@@ -2,7 +2,7 @@ import balance from './balance.json';
 import { MinHeap } from './heap';
 import { roadRoute, routeCost } from './roads';
 import { closestOnSegment, obbCorners, pointInObb, type Pt } from './geom';
-import type { Building, GameMap, Plot } from './map';
+import { turnKey, type Building, type GameMap, type Plot } from './map';
 import type { GameNode } from './nodes';
 import { pathCrossings, type Crossing } from './crossings';
 import { inSolid, solidBox, WALK_OVER } from './solid';
@@ -541,7 +541,7 @@ const MAX_ROUTES = 4000;
 export function routeBetween(world: PathWorld, a: Pt, b: Pt): readonly Pt[] {
   // A house made large reaches further back, with no building added.
   const large = world.buildings.reduce((n, b) => n + (b.house?.size === 'large' ? 1 : 0), 0);
-  const sig = `${world.buildings.length}:${world.buildings.at(-1)?.id}:${large}|${world.plots.length}:${world.plots.at(-1)?.id}|${world.nodes.length}:${world.nodes.at(-1)?.id}|${streetsSignature(world.map)}:${world.map.paths.map((p) => Math.floor((p.built ?? -1) / balance.paths.rerouteSections)).join()}|${crossingsOf(world.map).length}`;
+  const sig = `${world.buildings.length}:${world.buildings.at(-1)?.id}:${large}:${turnKey(world.buildings)}|${world.plots.length}:${world.plots.at(-1)?.id}|${world.nodes.length}:${world.nodes.at(-1)?.id}|${streetsSignature(world.map)}:${world.map.paths.map((p) => Math.floor((p.built ?? -1) / balance.paths.rerouteSections)).join()}|${crossingsOf(world.map).length}`;
   let cache = routeCaches.get(world);
   if (!cache || cache.sig !== sig || cache.routes.size > MAX_ROUTES) routeCaches.set(world, (cache = { sig, routes: new Map() }));
   const key = (p: Pt, q: Pt) => `${p[0].toFixed(3)},${p[1].toFixed(3)}>${q[0].toFixed(3)},${q[1].toFixed(3)}`;

@@ -145,6 +145,11 @@ export const SHUTTER_COLOURS = ['#3b6ea5', '#2f7d4f', '#a83a32', '#6b4f2a'];
 
 export const DEFAULT_HOUSE: HouseOptions = { size: 'small', roof: 'thatch', porch: false, shutters: '#3b6ea5' };
 
+/** Changes when any building is turned where it stands, which adds no building and no id, for caches to key on. */
+export function turnKey(buildings: readonly Pick<Building, 'id' | 'rot'>[]): number {
+  return buildings.reduce((h, b) => Math.imul(h ^ Math.imul(b.id, 0x9e3779b1) ^ Math.round(b.rot * 1e6), 0x01000193), 0x811c9dc5);
+}
+
 export interface Building {
   id: number;
   kind: BuildingKind;

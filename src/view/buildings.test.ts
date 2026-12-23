@@ -105,6 +105,11 @@ describe('decorated houses', () => {
   };
   const all = ['windowFlowers', 'shutters', 'gate', 'fruitTree', 'washingLine'] as const;
 
+  it('changes the model key when the building is turned, so it is drawn anew', () => {
+    const { b } = house();
+    expect(buildingKey({ ...b, rot: b.rot + 0.5 }, look)).not.toBe(buildingKey(b, look));
+  });
+
   it('changes the model key when a decoration is added, and not otherwise', () => {
     const { b } = house();
     const bare = buildingKey(b, look);

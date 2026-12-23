@@ -271,6 +271,12 @@ Dividers inside a panel are 3px dashed lines in Ink at 35%.
 *A parchment sheet with a stitched band on top.*
 - Parchment, 22px padding at the sides and bottom, a Snow inner line, a 6px shaded bottom edge, frame, 9px drop. The cross-stitch band runs edge to edge across the top.
 
+### Family Row
+*One key per family in the Families panel (`src/ui/FamilyRoster.tsx`), shut until clicked.*
+- A full-width Button: an 18px colour square in an Ink outline, the surname (700), a pixel icon per trade, the number of people and a pixel arrow. Trouble (Worried, Thinking of leaving) adds a second line; a content family says nothing until opened.
+- Open, it lists its people flat on the panel: job icon, name, job and age. The one the camera follows is filled with Ink and says "Following" with the eye icon.
+- The panel stands at the left of the screen, not in the middle, so the followed villager is never behind it.
+
 ### Trays (Advanced, Cozy mode)
 *A flat Parchment Shadow box in a frame, with no lit edge and no drop.* Advanced opens with a pixel arrow that turns 90 degrees.
 
