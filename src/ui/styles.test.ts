@@ -63,4 +63,11 @@ describe('cross-stitch band', () => {
       expect(12 - Math.max(...runs.map((r) => r[1]))).toBe(1);
     }
   });
+
+  it('leaves the whole 21px tile visible inside each border, so the gap stays at the bottom too', () => {
+    // `* { box-sizing: border-box }` covers the .stitch element, so its border comes out of its height...
+    expect(declarationsFor('.stitch')).toMatch(/(^|;|\s)height:\s*calc\(21px \+ var\(--px\)\)/);
+    // ...but not the pseudo-element bands, whose border is added outside their height.
+    expect(declarationsFor('.app .dock::after')).toMatch(/(^|;|\s)height:\s*21px/);
+  });
 });
