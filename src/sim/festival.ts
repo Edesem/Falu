@@ -23,7 +23,7 @@ export interface FestivalDef {
   season: Season;
   /** Day of the season it falls on, counting from 1. */
   day: number;
-  /** A village with fewer families does not hold it at all. Below `balance.festival.minFamilies` it is a small festival: no newcomers, tier capped at good. */
+  /** A village with fewer families does not hold it at all. Below `balance.festival.minFamilies` it is a small festival: no newcomers, tier capped at great. */
   minFamilies: number;
   /** When set, only a village with a family of one of these cultures holds it. */
   cultures?: Culture[];
