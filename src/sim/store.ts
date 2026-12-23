@@ -6,6 +6,7 @@ import { stepRounds } from './rounds';
 import balance from './balance.json';
 import { applyCommand, type Command } from './commands';
 import { bedtimeOf } from './bedtime';
+import { updateNextFestival } from './festival';
 import { WORK_DAY, finishSite, nightStartOf, stepWork } from './orders';
 import { deserialize, readMoment, serialize, type Moment, type SavedClock } from './save';
 import {
@@ -85,7 +86,13 @@ export class GameStore {
 
   constructor(state: GameState = createInitialState(), public storage: SaveStorage = browserStorage) {
     this.state = state;
+    this.fillNextFestival();
     this.nightStart = nightStartFor(state);
+  }
+
+  /** The next festival is looked up by the daily tick; a new game or an older save has not had one. */
+  private fillNextFestival(): void {
+    if (!this.state.festival.next) updateNextFestival(this.state);
   }
 
   /** How far through the current day the clock is (0..1), for animation. */
@@ -137,6 +144,7 @@ export class GameStore {
    */
   private start({ clock, view }: Moment = {}): void {
     this.gameId++;
+    this.fillNextFestival();
     this.speed = this.windowOpen() ? 'paused' : (clock?.speed ?? 'normal');
     this.skippedWhilePaused = false;
     this.carryMs = clock?.ms ?? 0;

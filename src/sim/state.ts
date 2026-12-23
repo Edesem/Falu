@@ -73,6 +73,8 @@ export interface FestivalResultCard {
   tier?: number;
   /** Which festival it was; a result saved before the calendar has none (the harvest festival). */
   id?: string;
+  /** What the festival was called when it was held; absent in older saves. */
+  name?: string;
   /** Renown the festival paid. */
   renown?: number;
   /** Days every family feels the joy of it. */

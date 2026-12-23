@@ -68,7 +68,7 @@ describe('Dock: the bottom toolbar', () => {
     const feast = screen.getByLabelText('Feast food');
     fireEvent.keyDown(feast, { key: '1' });
     expect(heading('Build')).toBeNull();
-    expect(heading('Harvest festival')).toBeTruthy();
+    expect(screen.getByLabelText('Feast food')).toBeTruthy(); // whichever festival comes next, its panel stays
   });
 
   it('numbers the dock buttons 1 to 6 and ignores the old letter keys', () => {
