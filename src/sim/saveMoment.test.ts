@@ -131,3 +131,26 @@ describe('saving the exact moment', () => {
     expect(loaded.speed).toBe('normal');
   });
 });
+
+describe('the manual save', () => {
+  it('is not touched by the game saving itself', () => {
+    const storage = memory();
+    const g = midday();
+    expect(g.hasSave(storage, 'manual')).toBe(false);
+    g.save(storage, 'manual');
+    const checkpoint = g.dayFraction;
+    play(g, 0.6);
+    g.save(storage); // the autosave
+
+    expect(g.hasSave(storage, 'manual')).toBe(true);
+    expect(g.load(storage, 'manual')).toBe(true);
+    expect(g.dayFraction).toBe(checkpoint);
+    g.load(storage);
+    expect(g.dayFraction).toBeCloseTo(0.6);
+  });
+
+  it('counts as absent when storage is unavailable', () => {
+    const broken = { getItem: (): string => { throw new Error('private'); }, setItem: () => {} };
+    expect(new GameStore().hasSave(broken, 'manual')).toBe(false);
+  });
+});

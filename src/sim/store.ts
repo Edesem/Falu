@@ -21,7 +21,9 @@ export interface KeyValueStorage {
   setItem(key: string, value: string): void;
 }
 
-const SAVE_KEY = 'falu-save';
+/** `auto` is written by the game itself and is what Continue opens; `manual` is the player's own checkpoint. */
+export type SaveSlot = 'auto' | 'manual';
+const SAVE_KEYS: Record<SaveSlot, string> = { auto: 'falu-save', manual: 'falu-save-manual' };
 
 /** The game has one pace: it plays at normal speed or it is paused. */
 export type Speed = 'paused' | 'normal';
@@ -145,16 +147,25 @@ export class GameStore {
     this.changed();
   }
 
-  save(storage: KeyValueStorage = localStorage): void {
+  save(storage: KeyValueStorage = localStorage, slot: SaveSlot = 'auto'): void {
     const clock: SavedClock = { ms: this.carryMs, nightStart: this.nightStart, bedtime: this.bedtime, sightTo: this.sightTo, speed: this.speed };
     const view = { ...this.restored };
     for (const [name, capture] of this.keepers) view[name] = capture();
-    storage.setItem(SAVE_KEY, serialize(this.state, { clock, view }));
+    storage.setItem(SAVE_KEYS[slot], serialize(this.state, { clock, view }));
+  }
+
+  /** Whether there is a saved game in `slot`; false when storage cannot be read. */
+  hasSave(storage?: KeyValueStorage, slot: SaveSlot = 'auto'): boolean {
+    try {
+      return (storage ?? localStorage).getItem(SAVE_KEYS[slot]) !== null;
+    } catch {
+      return false;
+    }
   }
 
   /** Loads the saved game; returns false if there is none. */
-  load(storage: KeyValueStorage = localStorage): boolean {
-    const json = storage.getItem(SAVE_KEY);
+  load(storage: KeyValueStorage = localStorage, slot: SaveSlot = 'auto'): boolean {
+    const json = storage.getItem(SAVE_KEYS[slot]);
     if (!json) return false;
     this.state = deserialize(json);
     if (this.state.events.pending && !eventById(this.state.events.pending.id)) this.state.events.pending = undefined;

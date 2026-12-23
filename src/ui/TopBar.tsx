@@ -258,8 +258,8 @@ export function TopBar({ onNewGame }: { onNewGame?: () => void } = {}) {
             {onNewGame && (
               <>
                 <hr />
-                <button onClick={() => { game.save(); setMenuOpen(false); }}>Save</button>
-                <button onClick={() => { game.load(); setMenuOpen(false); }}>Load</button>
+                <button title="Keeps a checkpoint that only Save replaces" onClick={() => { game.save(undefined, 'manual'); setMenuOpen(false); }}>Save</button>
+                <button title="Goes back to your last Save" disabled={!game.hasSave(undefined, 'manual')} onClick={() => { game.load(undefined, 'manual'); setMenuOpen(false); }}>Load</button>
                 <button onClick={() => { setMenuOpen(false); onNewGame(); }}>Main menu</button>
               </>
             )}
