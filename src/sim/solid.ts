@@ -51,12 +51,12 @@ function toWalls(buildings: readonly Building[], x: number, y: number): number {
 }
 
 /**
- * A villager's drawn spot nudged by `by` so they do not stand on top of each other. Near a wall the nudge shrinks, down to
- * nothing within a body's room of it, so it never puts anyone in a wall and never jumps as they walk past.
+ * A villager's spot nudged by `by` so they do not stand on top of each other. Near a wall the nudge shrinks, down to
+ * nothing within `room` of it (a body's, unless said), so it never puts anyone in a wall and never jumps as they walk past.
  */
-export function aside(buildings: readonly Building[], [x, y]: Point, [dx, dy]: Point): Point {
+export function aside(buildings: readonly Building[], [x, y]: Point, [dx, dy]: Point, room = O.bodyRadius): Point {
   const length = Math.hypot(dx, dy);
   if (length === 0) return [x, y];
-  const k = Math.max(0, Math.min(1, (toWalls(buildings, x, y) - O.bodyRadius) / length));
+  const k = Math.max(0, Math.min(1, (toWalls(buildings, x, y) - room) / length));
   return [x + dx * k, y + dy * k];
 }

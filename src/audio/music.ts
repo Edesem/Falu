@@ -17,7 +17,7 @@ export type Mode = keyof typeof MODES;
 
 /** The festival's own dances, or none when it keeps the season's tunes. */
 export function festivalMusicFor(festival: string | undefined): TuneSet | undefined {
-  return festival ? FESTIVAL_MUSIC[festival] : undefined;
+  return festival && Object.hasOwn(FESTIVAL_MUSIC, festival) ? FESTIVAL_MUSIC[festival] : undefined;
 }
 
 export interface Note {
@@ -276,7 +276,7 @@ const FESTIVAL_JINGLES: Record<string, FestivalJingle> = {
 
 /** The notes of a festival's own jingle (beats are eighth-notes), or none when it has not got one. */
 export function composeFestivalJingle(id: string): Note[] | undefined {
+  if (!Object.hasOwn(FESTIVAL_JINGLES, id)) return undefined;
   const j = FESTIVAL_JINGLES[id];
-  if (!j) return undefined;
   return j.degrees.map((d, i) => ({ midi: degreeToMidi(j.root, j.mode, d), beat: i * 0.5, beats: i === j.degrees.length - 1 ? 2 : 0.5 }));
 }

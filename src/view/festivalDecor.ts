@@ -13,7 +13,8 @@ export class FestivalDecorations {
   ) {}
 
   update(festival: string | undefined, green: { id: number; x: number; y: number } | undefined, households: number): void {
-    const key = festival && green ? `${festival}:${green.id}:${green.x}:${green.y}:${households}` : '';
+    const look = festival ? festivalLookFor(festival) : undefined; // none for a festival nobody gathers at
+    const key = look && green ? `${festival}:${green.id}:${green.x}:${green.y}:${households}` : '';
     if (key === this.key) return;
     this.key = key;
     if (this.group) {
@@ -21,8 +22,8 @@ export class FestivalDecorations {
       disposeScene(this.group);
       this.group = undefined;
     }
-    if (!festival || !green) return;
-    this.group = buildFestivalDecor(festivalLookFor(festival), { households });
+    if (!look || !green) return;
+    this.group = buildFestivalDecor(look, { households });
     this.group.position.set(green.x, this.heightAt(green.x, green.y), green.y);
     this.scene.add(this.group);
   }
