@@ -133,17 +133,21 @@ function loadPoint(s: GameState, b: Building): [number, number] | undefined {
   return spots.find(([x, y]) => !blockedAt(s, x, y));
 }
 
-/** The finished buildings that take in what villagers gather. */
-const takesLoads = (b: Building) => b.done && (b.kind === 'villageHall' || b.kind === 'storehouse');
+/** The one good each work hut takes in. The barn and storehouses take everything. */
+const HUT_TAKES: Partial<Record<Building['kind'], keyof Resources>> = { woodcutterHut: 'wood', quarry: 'stone', gatherersHut: 'food' };
+
+/** The finished buildings that take in a load of `good`. */
+const takesLoads = (b: Building, good?: keyof Resources) =>
+  b.done && (b.kind === 'villageHall' || b.kind === 'storehouse' || (good !== undefined && HUT_TAKES[b.kind] === good));
 
 /**
- * Where a villager's loads go: the village barn or a storehouse, whichever is the shorter walk from the work at `from`.
- * Without `from`, the barn. An old village with no barn or storehouse uses the family's own door.
+ * Where a villager's loads go: the village barn, a storehouse or the work hut for that `good`, whichever is the shorter walk
+ * from the work at `from`. Without `from`, the barn. An old village with no barn uses the family's own door as a choice too.
  */
-export function dropOffPoint(s: GameState, v: Villager, from?: [number, number]): [number, number] {
-  const stores = s.buildings.filter(takesLoads).sort((a, b) => Number(b.kind === 'villageHall') - Number(a.kind === 'villageHall'));
+export function dropOffPoint(s: GameState, v: Villager, from?: [number, number], good?: keyof Resources): [number, number] {
+  const stores = s.buildings.filter((b) => takesLoads(b, good)).sort((a, b) => Number(b.kind === 'villageHall') - Number(a.kind === 'villageHall'));
   const doors = stores.map((b) => loadPoint(s, b)).filter((d) => d !== undefined);
-  // Without a barn a lone storehouse is one more choice beside the family's own door.
+  // Without a barn a storehouse or hut is one more choice beside the family's own door.
   if (stores[0]?.kind !== 'villageHall' || doors.length === 0) doors.unshift(homeDoor(s, v));
   if (!from || doors.length === 1) return doors[0];
   let best = doors[0];
@@ -157,7 +161,7 @@ export function dropOffPoint(s: GameState, v: Villager, from?: [number, number])
 }
 
 /** The door a gatherer's present trip is measured from. */
-const tripDoor = (s: GameState, v: Villager, t: Gather): [number, number] => t.door ?? dropOffPoint(s, v, [t.x, t.y]);
+const tripDoor = (s: GameState, v: Villager, t: Gather): [number, number] => t.door ?? dropOffPoint(s, v, [t.x, t.y], NODE_YIELD[t.kind]);
 
 /** Turns a gatherer back with their load, from where they stand, to whichever door is nearest now. */
 function turnBack(s: GameState, v: Villager, t: Gather): void {
@@ -165,7 +169,7 @@ function turnBack(s: GameState, v: Villager, t: Gather): void {
   t.leg = 'back';
   t.legT = 0;
   t.from = { x, y };
-  t.door = dropOffPoint(s, v, [t.x, t.y]);
+  t.door = dropOffPoint(s, v, [t.x, t.y], NODE_YIELD[t.kind]);
 }
 
 /** A stable pseudo-random number in [0, 1) from a villager id and a salt, so the scatter needs no saved state. */
@@ -252,7 +256,7 @@ export function gatherRate(s: GameState, v: Villager, kind: NodeKind): number {
 
 /** Real seconds a round trip to a node takes at normal speed: walking there and back, and gathering `load`. */
 export function tripSeconds(s: GameState, v: Villager, kind: NodeKind, x: number, y: number, load: number) {
-  const [hx, hy] = dropOffPoint(s, v, [x, y]);
+  const [hx, hy] = dropOffPoint(s, v, [x, y], NODE_YIELD[kind]);
   const walk = (2 * travelLength(s.map, routeBetween(s, [hx, hy], [x, y]))) / walkUnitsPerSecond(s);
   const work = load / gatherRate(s, v, kind);
   return { walk, work, total: walk + work };
@@ -646,13 +650,13 @@ function retarget(s: GameState, v: Villager, t: Gather): boolean {
 
 /**
  * Plays `time` real seconds (normal speed) of a gather order: walk out to the node, take a unit off it every `secondsPerUnit` into
- * the villager's hands until they hold a full load, walk it to the barn (or a nearer storehouse) and put it in the stores, and go back out.
+ * the villager's hands until they hold a full load, walk it to the barn (or a nearer storehouse or work hut) and put it in the stores, and go back out.
  */
 function stepGather(s: GameState, v: Villager, t: Gather, time: number): void {
   const res = NODE_YIELD[t.kind];
   const cap = O.gather[t.kind].carry;
   for (let guard = 0; time > 1e-9 && guard < 200 && v.task === t; guard++) {
-    const door = (t.door ??= dropOffPoint(s, v, [t.x, t.y]));
+    const door = (t.door ??= dropOffPoint(s, v, [t.x, t.y], res));
     const at = clearStandingSpot(s, t, door, v.id);
     const from: [number, number] | undefined = t.from && [t.from.x, t.from.y];
     if (t.leg !== 'back') {

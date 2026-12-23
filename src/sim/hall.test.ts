@@ -143,6 +143,43 @@ describe('where loads are brought', () => {
     expect(dropOffPoint(s, v, at)).toEqual(hallDoor(h));
   });
 
+  it('is a work hut that takes that good when the hut is the shorter walk', () => {
+    const s = createInitialState(1);
+    const h = hallOf(s);
+    const v = s.villagers[0];
+    const at: [number, number] = [h.x + 14, h.y];
+    const goods = { woodcutterHut: 'wood', quarry: 'stone', gatherersHut: 'food' } as const;
+    for (const [kind, good] of Object.entries(goods) as [keyof typeof goods, (typeof goods)[keyof typeof goods]][]) {
+      const hut = addStore(s, h.x + 11, h.y);
+      hut.kind = kind;
+      expect(dropOffPoint(s, v, at, good)).toEqual(hallDoor(hut));
+      expect(dropOffPoint(s, v, [h.x, h.y - 2], good)).toEqual(hallDoor(h));
+      // A hut takes only its own good.
+      for (const other of Object.values(goods).filter((g) => g !== good)) expect(dropOffPoint(s, v, at, other)).toEqual(hallDoor(h));
+      hut.done = false;
+      expect(dropOffPoint(s, v, at, good)).toEqual(hallDoor(h));
+      s.buildings.pop();
+    }
+  });
+
+  it('sees someone with no such job carry stone to a quarry nearer than the barn', () => {
+    const s = createInitialState(1);
+    const h = hallOf(s);
+    const v = s.villagers[0];
+    const [x, y] = openSpot(s);
+    const quarry = addStore(s, x, y);
+    quarry.kind = 'quarry';
+    s.nodes = [{ id: 9001, kind: 'stone', x, y: y - 2.5, amount: 100 }];
+    expect(Math.hypot(h.x - x, h.y - y)).toBeGreaterThan(5);
+    v.job = 'idle';
+    expect(orderVillager(s, v.id, { type: 'node', id: 9001, dayFraction: 0 })).toBeNull();
+    const stone = s.resources.stone;
+    for (let f = 0.001; f < WORK_DAY.leaveWork && s.resources.stone === stone; f += 0.0005) stepWork(s, f);
+    expect(s.resources.stone).toBeGreaterThan(stone);
+    if (v.task?.type !== 'gather') throw new Error('still at it');
+    expect(v.task.door).toEqual(hallDoor(quarry));
+  });
+
   it('is the family’s own door in an old village without a barn', () => {
     const s = createFullVillage(1);
     expect(dropOffPoint(s, s.villagers[0])).toEqual(homeDoor(s, s.villagers[0]));
