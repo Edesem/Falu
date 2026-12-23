@@ -94,6 +94,12 @@ export function PixelSelect<T extends string>({ label, value, options, placehold
     };
   });
 
+  // A dialog can open by itself (market day, a season's end) without taking the focus; the list must not go on listening behind it.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- looks at the page after every render, which a new dialog comes with
+  useEffect(() => {
+    if (open && document.querySelector('.modal-backdrop')) setHost(null);
+  });
+
   const activeId = open && active ? optionId(active.value) : undefined;
   useLayoutEffect(() => {
     if (activeId) document.getElementById(activeId)?.scrollIntoView?.({ block: 'nearest' });
@@ -114,7 +120,12 @@ export function PixelSelect<T extends string>({ label, value, options, placehold
     const t = typed.current;
     t.text = now - t.at > TYPING_MS ? letter : t.text + letter;
     t.at = now;
-    const hit = options.find((o) => o.label.toLowerCase().startsWith(t.text.toLowerCase()));
+    const starts = (text: string) => (o: PixelOption<T>) => o.label.toLowerCase().startsWith(text);
+    const text = t.text.toLowerCase();
+    // One letter pressed again and again steps through everything that starts with it.
+    const again = text.length > 1 && [...text].every((c) => c === text[0]);
+    const same = again ? options.filter(starts(text[0])) : [];
+    const hit = again ? same[(same.findIndex((o) => o === active) + 1) % same.length] : options.find(starts(text));
     if (hit) setMarked(hit.value);
   };
 
@@ -131,6 +142,8 @@ export function PixelSelect<T extends string>({ label, value, options, placehold
     // While the list is open every key belongs to it, not to the game.
     e.stopPropagation();
     if (e.key === 'Tab') return shut();
+    // The browser keeps its own keys, such as F5.
+    if (/^F\d+$/.test(e.key)) return;
     e.preventDefault();
     const i = active ? options.indexOf(active) : -1;
     const mark = (n: number) => options[n] && setMarked(options[n].value);

@@ -119,6 +119,20 @@ describe('PixelSelect with the keys', () => {
     expect(active()).toBe('Fisher');
   });
 
+  it('steps through the options with one first letter when that letter is pressed again', () => {
+    show('smith');
+    press('Enter');
+    const seen = ['f', 'f', 'f'].map((key) => { press(key); return active(); });
+    expect(seen).toEqual(['Farmer', 'Fisher', 'Farmer']);
+  });
+
+  it('leaves the browser its own keys, such as F5', () => {
+    show();
+    press('Enter');
+    expect(press('F5')).toBe(true); // false would mean the default was prevented
+    expect(press('ArrowDown')).toBe(false);
+  });
+
   it('shuts with Escape or Tab and picks nothing', () => {
     const picked = show();
     for (const key of ['Escape', 'Tab']) {

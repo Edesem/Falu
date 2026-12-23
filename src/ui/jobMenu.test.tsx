@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useEffect } from 'react';
+import { openMarket } from '../sim/market';
 import type { GameState } from '../sim/state';
 import { GameStore } from '../sim/store';
 import { Inspector } from './Inspector';
+import { MarketDay } from './MarketDay';
 import { jobMenu, offeredJobs } from './testing/jobMenu';
 import { UiProvider, useUi, type Selection } from './uiState';
 import { GameProvider } from './useGame';
@@ -74,6 +76,28 @@ describe('the job menu offers only jobs the villager can take now', () => {
     show(store, { type: 'villager', id: a.id });
     fireEvent.click(jobMenu());
     for (const o of screen.getAllByRole('option')) expect(o.querySelector('svg.icon'), o.textContent ?? '').toBeTruthy();
+  });
+
+  it('shuts when a dialog opens over it, so no key picks a job unseen', () => {
+    const { store, a } = village();
+    const sel: Selection = { type: 'villager', id: a.id };
+    render(
+      <GameProvider store={store}>
+        <UiProvider>
+          <Select sel={sel} />
+          <Inspector />
+          <MarketDay />
+        </UiProvider>
+      </GameProvider>,
+    );
+    fireEvent.click(jobMenu());
+    expect(screen.queryByRole('listbox')).toBeTruthy();
+    act(() => {
+      openMarket(store.state);
+      (store as unknown as { changed(): void }).changed();
+    });
+    expect(screen.getByRole('dialog', { name: 'Market day' })).toBeTruthy();
+    expect(screen.queryByRole('listbox')).toBeNull();
   });
 
   it('gives a child no job menu', () => {
