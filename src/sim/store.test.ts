@@ -286,3 +286,12 @@ describe('GameStore sight', () => {
     expect(calls).toBeGreaterThan(0);
   });
 });
+
+describe('an open event card', () => {
+  it('is something waiting for the player', () => {
+    const g = new GameStore(createFullVillage());
+    expect(g.awaitingPlayer()).toBe(false);
+    g.triggerEvent('pedlar-seed');
+    expect(g.awaitingPlayer()).toBe(true);
+  });
+});

@@ -175,6 +175,13 @@ export function triggerEvent(state: GameState, id: string): string | null {
   return null;
 }
 
+/** Dev tool: takes an open card away unanswered, with a chronicle line so that it does not just vanish. */
+export function dropPendingEvent(state: GameState): void {
+  const def = state.events.pending && eventById(state.events.pending.id);
+  state.events.pending = undefined;
+  if (def) addLog(state, 'event', `${def.title}: left unanswered.`, { chronicle: true, topic: def.title });
+}
+
 /** Runs once a day: rolls an event when one of the season's days comes, never on a festival or market day nor soon after the last card. */
 export function rollEvent(state: GameState): void {
   scheduleSeasonEvents(state);

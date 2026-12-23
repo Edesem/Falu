@@ -1,3 +1,4 @@
+import { useEffect, useRef, type KeyboardEvent } from 'react';
 import { eventById, optionProblem } from '../sim/events';
 import { RESOURCES } from '../sim/state';
 import { fmt } from './labels';
@@ -9,13 +10,34 @@ export function EventCard() {
   const game = useGame();
   const { state } = game;
   const def = state.events.pending && eventById(state.events.pending.id);
+  const box = useRef<HTMLDivElement>(null);
+  const choices = () => [...box.current!.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')];
+  // Each card takes the keyboard as it opens, one that follows another too.
+  const card = def && `${def.id}:${state.events.pending!.day}`;
+  useEffect(() => {
+    if (card) (choices()[0] ?? box.current!).focus();
+  }, [card]);
   if (!def) return null;
+  // The card has the keyboard: the game behind it hears nothing, though the dev menu's key still works.
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key !== '`' && e.code !== 'Backquote') e.stopPropagation();
+    // Space is the play key: pressed as a card comes up, it must not choose for the player. Enter chooses.
+    if (e.key === ' ') e.preventDefault();
+    if (e.key !== 'Tab') return;
+    const stops = choices();
+    const edge = e.shiftKey ? stops[0] : stops[stops.length - 1];
+    if (stops.length === 0 || e.target === edge || e.target === box.current) {
+      e.preventDefault();
+      stops[e.shiftKey ? stops.length - 1 : 0]?.focus();
+    }
+  };
   // A place's card opens in the middle of the day, after any market or festival window of that day has been closed.
   const visit = state.events.pending?.placeId !== undefined;
   const visitor = state.villagers.find((v) => v.id === state.events.pending?.villagerId);
   return (
-    <div className="modal-backdrop">
-      <div className="modal event-card" role="dialog" aria-label={def.title} data-testid="event-card">
+    // A press on the backdrop would drop the focus, and with it the card's hold on the keyboard.
+    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && e.preventDefault()}>
+      <div className="modal event-card" role="dialog" aria-modal="true" aria-label={def.title} data-testid="event-card" tabIndex={-1} ref={box} onKeyDown={onKeyDown}>
         <h2>
           {def.title}
         </h2>
@@ -29,7 +51,6 @@ export function EventCard() {
             <button
               key={i}
               className="choice"
-              autoFocus={i === 0 && !problem}
               disabled={problem !== null}
               title={problem ?? undefined}
               onClick={() => {
@@ -51,6 +72,7 @@ export function EventCard() {
             </button>
           );
         })}
+        <p className="muted">Time stands still until you choose.</p>
       </div>
     </div>
   );

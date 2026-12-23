@@ -12,7 +12,7 @@ import {
   adoptOldSaves, browserStorage, deleteSave, describeSave, listSaves, newWorldId, saveKey, writeSave,
   type KeyValueStorage, type SaveInfo, type SaveSlot, type SaveStorage,
 } from './saves';
-import { eventById, triggerEvent } from './events';
+import { dropPendingEvent, eventById, triggerEvent } from './events';
 import { arriveAtPlaces, noticePlaces } from './places';
 import { completeGoal } from './goals';
 import { calendarOf, SEASONS, type Season } from './calendar';
@@ -63,6 +63,8 @@ export class GameStore {
   version = 0;
   /** Changes whenever a different game is started or loaded. */
   gameId = 0;
+  /** Days were skipped while the player had the game paused, so `resume` leaves it so until they press play. */
+  private skippedWhilePaused = false;
   private carryMs = 0;
   /** Real time since the screen was last told about live work. */
   private workMs = 0;
@@ -134,9 +136,9 @@ export class GameStore {
    * starts at dawn and plays at once. A window that waits for an answer keeps it paused either way.
    */
   private start({ clock, view }: Moment = {}): void {
-    const { summary, market, festival, events } = this.state;
     this.gameId++;
-    this.speed = summary || market?.open || festival.result || events.pending ? 'paused' : (clock?.speed ?? 'normal');
+    this.speed = this.windowOpen() ? 'paused' : (clock?.speed ?? 'normal');
+    this.skippedWhilePaused = false;
     this.carryMs = clock?.ms ?? 0;
     this.nightStart = clock?.nightStart ?? nightStartFor(this.state);
     this.bedtime = clock?.bedtime;
@@ -197,19 +199,29 @@ export class GameStore {
     deleteSave(this.storage, id);
   }
 
-  /** Carries on playing after the game paused itself for a summary, market or festival. */
+  /** Carries on playing after the game paused itself for a window; a game the player had paused stays so. */
   resume(): void {
-    this.setSpeed('normal');
+    if (!this.skippedWhilePaused) this.setSpeed('normal');
   }
 
-  /** Whether a summary, market day or festival result waits for the player, so the clock must not run. */
+  /**
+   * Whether a summary, market day, festival result or event card waits for the player, so the clock must not run.
+   * A market day and a festival count for the whole of their day, after their window is closed too.
+   */
   awaitingPlayer(): boolean {
-    return Boolean(this.state.summary) || this.state.market?.day === this.state.day || this.festivalToday();
+    return Boolean(this.state.summary || this.state.events.pending) || this.state.market?.day === this.state.day || this.festivalToday();
+  }
+
+  /** Whether a window on screen is holding the clock. */
+  private windowOpen(): boolean {
+    const { summary, market, festival, events } = this.state;
+    return Boolean(summary || market?.open || festival.result || events.pending);
   }
 
   setSpeed(speed: Speed): void {
     // An open event card keeps the clock stopped until it is answered.
     if (speed !== 'paused' && this.state.events.pending) return;
+    if (speed !== 'paused') this.skippedWhilePaused = false;
     this.speed = speed;
     this.changed();
   }
@@ -250,13 +262,19 @@ export class GameStore {
     this.changed();
   }
 
-  /** Dev tool: runs `n` whole days at once, with no season summary or event card left open, and starts the next day at dawn. */
+  /**
+   * Dev tool: runs `n` whole days at once, with no season summary or event card left open, and starts the next day at dawn.
+   * A card left open gets a chronicle line and nothing else: nobody chose, so nothing is paid or given.
+   */
   skipDays(n: number): void {
+    // Paused with no window up is the player's own pause: closing a window the skip opens must not undo it.
+    if (this.speed === 'paused' && !this.windowOpen()) this.skippedWhilePaused = true;
     for (let i = 0; i < n; i++) {
+      dropPendingEvent(this.state);
       advanceDay(this.state, this.sightTo);
       this.sightTo = 0;
       this.state.summary = undefined;
-      this.state.events.pending = undefined;
+      dropPendingEvent(this.state);
     }
     this.nightStart = nightStartFor(this.state);
     this.bedtime = undefined;
@@ -355,7 +373,7 @@ export class GameStore {
       this.sightTo = 0;
       this.nightStart = nightStartFor(this.state);
       advanced = true;
-      if (this.state.events.pending || this.awaitingPlayer()) {
+      if (this.awaitingPlayer()) {
         this.speed = 'paused';
         this.carryMs = 0;
       }
