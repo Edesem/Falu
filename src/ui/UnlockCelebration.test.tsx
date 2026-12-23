@@ -81,4 +81,17 @@ describe('the celebration toast', () => {
     expect(toast()!.textContent).toContain('Small');
     expect(toast()!.className).not.toContain('big');
   });
+
+  it('gives the new village\u2019s first message its full time', () => {
+    const store = setup();
+    reach(store, 'Old');
+    wait(5000);
+    act(() => {
+      store.newGame('Second', 3);
+      store.state.news.push('Fresh');
+      store.dispatch({ type: 'closeMarket' });
+    });
+    wait(6000);
+    expect(toast()!.textContent).toContain('Fresh');
+  });
 });

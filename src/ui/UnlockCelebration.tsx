@@ -17,9 +17,9 @@ interface Toast {
  * The first toast is the one showing. A new message joins one of its own look that is still waiting,
  * so the queue stays short and no message stretches the time of the one on screen.
  */
-function enqueue(queue: Toast[], text: string, big: boolean): Toast[] {
+function enqueue(queue: Toast[], id: number, text: string, big: boolean): Toast[] {
   const waiting = queue.findIndex((t, i) => i > 0 && t.big === big);
-  if (waiting < 0) return [...queue, { id: (queue.at(-1)?.id ?? 0) + 1, text, big }];
+  if (waiting < 0) return [...queue, { id, text, big }];
   return queue.map((t, i) => (i === waiting ? { ...t, text: `${t.text} · ${text}` } : t));
 }
 
@@ -31,6 +31,8 @@ export function UnlockCelebration() {
   const seen = useRef({ gameId: game.gameId, count });
   const [queue, setQueue] = useState<Toast[]>([]);
   const shown = queue[0];
+  // Never reused, so each toast that comes to the front starts its own timer.
+  const lastId = useRef(0);
 
   // A deed done makes a node available but spends nothing: say so, once, so the player knows a Learn button waits.
   const available = NODES.filter((n) => nodeState(game.state, n.id) === 'available').map((n) => n.id);
@@ -60,8 +62,11 @@ export function UnlockCelebration() {
     const notices = game.state.goals.notices;
     for (const n of notices) (n.big ? big : small).push(`${n.big ? 'Ambition achieved' : 'Goal reached'}: ${n.text} (+${n.reward} Renown)`);
     small.push(...game.state.news);
-    if (big.length > 0) setQueue((q) => enqueue(q, big.join(' · '), true));
-    if (small.length > 0) setQueue((q) => enqueue(q, small.join(' · '), false));
+    for (const [texts, isBig] of [[big, true], [small, false]] as const) {
+      if (texts.length === 0) continue;
+      const id = ++lastId.current;
+      setQueue((q) => enqueue(q, id, texts.join(' · '), isBig));
+    }
     if (notices.length > 0) game.dispatch({ type: 'dismissGoalNotices' });
     if (game.state.news.length > 0) game.dispatch({ type: 'dismissNews' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
