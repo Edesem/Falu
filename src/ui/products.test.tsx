@@ -81,4 +81,21 @@ describe('the dairy card', () => {
     );
     expect(screen.getByText(/Székelyföld: 25% more per batch \(this village\)/)).toBeTruthy();
   });
+
+  it('lists what a batch makes in this village, the region bonus counted', () => {
+    const store = new GameStore();
+    const b = store.state.buildings[0];
+    b.kind = 'dairy';
+    b.done = true;
+    store.state.location = 'Székelyföld';
+    render(
+      <GameProvider store={store}>
+        <UiProvider>
+          <Select id={b.id} />
+          <Inspector />
+        </UiProvider>
+      </GameProvider>,
+    );
+    expect(screen.getByText(/4 milk/i).textContent).toMatch(/1\.25 cheese/i);
+  });
 });

@@ -57,6 +57,11 @@ export function familyFoodNeed(state: GameState, f: Family): number {
   return state.villagers.filter((v) => v.familyId === f.id).reduce((s, v) => s + FOOD[ageGroupOf(v)], 0);
 }
 
+/** The food the whole village eats in a day. */
+export function dailyFoodNeed(state: GameState): number {
+  return state.villagers.reduce((sum, v) => sum + FOOD[ageGroupOf(v)], 0);
+}
+
 /** Heats houses and feeds families from the shared stores; whoever has suffered longest goes first. */
 export function heatAndFeed(state: GameState): { eaten: number; burned: number } {
   const order = [...activeFamilies(state)].sort((a, b) => b.hardshipDays - a.hardshipDays || a.id - b.id);
