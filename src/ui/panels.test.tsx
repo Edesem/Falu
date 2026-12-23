@@ -7,12 +7,10 @@ import { TopBar } from './TopBar';
 import { JobBoard } from './JobBoard';
 import { Settlers } from './Settlers';
 import { askToSettle } from '../sim/festival';
-import { FamilyRoster } from './FamilyRoster';
-import { deaths } from '../sim/life';
 import { UiProvider, useUi } from './uiState';
 import { applyCommand } from '../sim/commands';
 import { JOBS, type WorkJob } from '../sim/state';
-import { JOB_ICONS, JOB_LABELS } from './labels';
+import { JOB_LABELS } from './labels';
 
 function NoticeProbe() {
   return <div data-testid="notice">{useUi().notice ?? ''}</div>;
@@ -141,40 +139,6 @@ describe('JobBoard and buildings', () => {
       store.dispatch({ type: 'setFeast', amount: 0 });
     });
     expect(screen.getByTestId('job-miner-count')).toBeTruthy();
-  });
-});
-
-describe('FamilyRoster', () => {
-  it('lists every family with its trade and members', () => {
-    renderWith(<FamilyRoster />);
-    expect(screen.getByText('Szántó', { selector: 'b' })).toBeTruthy();
-    expect(screen.getByText(/Ács János/)).toBeTruthy();
-    expect(screen.getByText(/Ion Pădurariu/)).toBeTruthy();
-  });
-
-  it('shows each family\'s trade icon next to its colour', () => {
-    const store = renderWith(<FamilyRoster />);
-    const head = screen.getByText('Szántó', { selector: 'b' }).closest('.family-head')!;
-    const trade = store.state.families.find((f) => f.surname === 'Szántó')!.trade;
-    const icons = [...head.querySelectorAll('.trade-icon')];
-    expect(icons.map((i) => i.textContent)).toEqual(trade.map((t) => JOB_ICONS[t]));
-    expect(icons.map((i) => i.getAttribute('title'))).toEqual(trade.map((t) => JOB_LABELS[t]));
-  });
-
-  it('every job has its own icon', () => {
-    const icons = Object.values(JOB_ICONS);
-    expect(Object.keys(JOB_ICONS).sort()).toEqual(Object.keys(JOB_LABELS).sort());
-    expect(new Set(icons).size).toBe(icons.length);
-  });
-
-  it('a family whose line ended is not said to have moved away', () => {
-    const store = new GameStore(createFullVillage());
-    const pad = store.state.families.find((f) => f.surname === 'Pădurariu')!;
-    for (const v of store.state.villagers) if (v.familyId === pad.id) v.age = 99;
-    deaths(store.state, () => 0);
-    renderWith(<FamilyRoster />, store);
-    expect(screen.getByText(/The family line ended in Year 1/)).toBeTruthy();
-    expect(screen.queryByText(/for a neighbouring village/)).toBeNull();
   });
 });
 

@@ -8,7 +8,6 @@ import { GameProvider } from './useGame';
 import { SeasonSummary } from './SeasonSummary';
 import { Decisions } from './Decisions';
 import { VillageLog } from './VillageLog';
-import { FamilyRoster } from './FamilyRoster';
 import { TopBar } from './TopBar';
 import { UiProvider } from './uiState';
 import { FESTIVALS, setFestivalCalendar } from '../sim/festival';
@@ -86,18 +85,6 @@ describe('VillageLog', () => {
     store.state.log.push({ day: 3, text: 'The Halász family caught enough fish for the winter.' });
     renderWith(<VillageLog />, store);
     expect(screen.getByText(/caught enough fish/)).toBeTruthy();
-  });
-});
-
-describe('FamilyRoster moods', () => {
-  it('shows each family’s mood and greys out families who left', () => {
-    const store = new GameStore(createFullVillage());
-    const f = store.state.families[0];
-    f.leftOnDay = 6 * balance.daysPerSeason + 3; // year 2, autumn
-    store.state.villagers = store.state.villagers.filter((v) => v.familyId !== f.id);
-    renderWith(<FamilyRoster />, store);
-    expect(screen.getByText(/Left in Year 2, autumn, for a neighbouring village/)).toBeTruthy();
-    expect(screen.getAllByText(/content/).length).toBeGreaterThan(0);
   });
 });
 

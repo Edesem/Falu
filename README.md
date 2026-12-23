@@ -58,6 +58,7 @@ This is the MVP: one village, two years, families, winter and a harvest festival
   (some cost nothing and are taken for you). The Build menu says "Learn X in Know-how" and opens the panel. Meeting a tier's
   requirements (families, houses, a green, festivals held) moves the village up with a Renown reward and opens the next
   tier's nodes; nothing is ever lost. Click a villager or building for its card.
+  In Families each family is one line; click it to see its people, and click a name to lock the camera onto them (or use Follow on their card). Turning and zooming keep them in view; moving the view, or clicking the name again, lets go.
   ☰ in the top bar holds sound, Cozy mode, save, load and new game.
 - Space pauses and resumes. H shows or hides the name over every villager and the family name over every house (on by default). The game has one speed. WASD, the arrow keys or
   middle-drag move around (a finger drag on a touch screen too); right-drag rotates and scroll zooms.
