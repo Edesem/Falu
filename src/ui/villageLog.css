@@ -1,0 +1,49 @@
+/* The News menu: a heading and a two-way choice that stay put, over a list that scrolls. Every row has the same three
+   columns (date, picture, words), so the eye can run down any one of them. */
+.dock-panel.log-panel { width: min(492px, calc(100vw - 24px)); display: flex; overflow: hidden; }
+.app .log { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 11px 9px 9px 12px; }
+.app .log > h2 { flex: none; margin-right: 3px; }
+
+/* The same pushed-in choice as on the title screen's menus. */
+.news-views { flex: none; display: flex; gap: 9px; margin: 6px 6px 9px 3px; }
+.app .news-views button { flex: 1; padding: 6px 5px; font-weight: 400; }
+.app .news-views button[aria-checked='true'], .app .news-views button[aria-checked='true']:hover {
+  background: var(--ink); color: var(--parch); font-weight: 600; transform: translateY(var(--px));
+  box-shadow: inset 0 var(--px) 0 0 var(--shadow), var(--frame), 0 var(--px) 0 0 var(--drop);
+}
+.news-about { flex: none; margin: 3px 0 9px; font-size: 16px; line-height: 1.35; color: var(--ink-soft); }
+
+.news-list { flex: 1; min-height: 0; overflow-y: auto; padding-right: 6px; font-size: 16px; line-height: 1.35; scrollbar-color: var(--ink) var(--parch-shade); }
+.news-list:focus-visible { outline: var(--px) solid var(--river); outline-offset: calc(-1 * var(--px)); }
+.news-list ul { list-style: none; margin: 0; padding: 0; }
+.news-list p { margin: 0; }
+.news-list h3 { position: sticky; top: 0; z-index: 1; margin: 0; padding: 3px 9px; font: 600 16px/1.35 var(--pixel); background: var(--parch-shade); }
+.news-list section > ul { padding: 6px 0 12px; }
+.news-group { display: grid; grid-template-columns: 72px minmax(0, 1fr); padding: 3px 0; }
+.news-group + .news-group { border-top: var(--px) dashed rgba(74, 18, 16, 0.18); }
+.news-date { padding: 7px 0 0 6px; color: var(--ink-soft); white-space: nowrap; }
+
+/* Important news is bold beside a filled picture, routine news plain, and the day's work soft. */
+.news-row { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 9px; padding: 3px 0; }
+.news-row > div { padding: 4px 0; overflow-wrap: break-word; }
+.news-icon { display: grid; place-items: center; width: 30px; height: 30px; }
+.news-row[data-level='major'] > div > p:first-of-type { font-weight: 600; }
+.news-row[data-level='major'] .news-icon { background: var(--ink); color: var(--parch); }
+.news-row[data-level='major'][data-kind='warning'] .news-icon { background: var(--red); color: var(--snow); }
+.news-row[data-level='minor'] { color: var(--ink-soft); }
+.news-row .news-detail { color: var(--ink-soft); }
+.news-row summary { cursor: pointer; list-style: none; }
+.news-row summary::-webkit-details-marker { display: none; }
+.news-row summary:hover { color: var(--ink); text-decoration: underline; text-decoration-thickness: var(--px); text-underline-offset: 3px; }
+.app .news-row summary:focus-visible { outline-offset: 0; }
+.news-row details[open] summary .icon { transform: scaleY(-1); }
+
+.app .news-older { display: flex; align-items: center; justify-content: center; gap: 9px; width: calc(100% - 2 * var(--px)); margin: 3px var(--px) 12px; padding: 6px 9px; }
+.app .news-older:focus-visible { outline-offset: 0; }
+.news-empty { padding: 12px 6px 18px; }
+
+/* On a narrow window the menu needs the whole width: the goals, hidden places and minimap over it step aside meanwhile. */
+@media (max-width: 640px) {
+  .stage:has(.log-panel) :is(.goals-strip, .goals-min, .discoveries, .minimap-frame, .map-min) { display: none; }
+  .news-row { gap: 6px; }
+}
