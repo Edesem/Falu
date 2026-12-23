@@ -39,7 +39,7 @@ export function grassDensity(quality: GrassQuality): number {
 
 /**
  * One flat blade of unit height: a strip tapering in `segments` steps, two vertices to a row, and a single vertex at the
- * tip. x is the share of the width, y the height. The shader sizes, places, bends and lights it.
+ * tip. x is the share of the width, y the height, z marks the one-triangle blade. The shader sizes, places, bends and lights it.
  */
 export function bladeGeometry(segments: number): THREE.BufferGeometry {
   return geo(`grass-blade-${segments}`, () => {
@@ -51,6 +51,7 @@ export function bladeGeometry(segments: number): THREE.BufferGeometry {
       pos.push(-half, y, 0, half, y, 0);
     }
     pos.push(0, 1, 0);
+    if (segments === 0) for (let i = 2; i < pos.length; i += 3) pos[i] = 1;
     for (let i = 0; i < segments; i++) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
     index.push(segments * 2, segments * 2 + 1, segments * 2 + 2);
     const g = new THREE.BufferGeometry();
@@ -241,8 +242,6 @@ export class Meadow {
   readonly land: GrassLand;
   readonly bend = new GrassBend();
   private share = 1;
-  /** The fewest segments a blade has: a flower needs a middle row to carry its head. */
-  private minSegments = 0;
 
   constructor(s: GameState) {
     this.group.name = 'grass';
@@ -276,7 +275,6 @@ export class Meadow {
     const material = grassMaterial(season);
     for (const t of this.group.children as THREE.Mesh[]) t.material = material;
     this.share = quality * G.seasons[season].density;
-    this.minSegments = G.seasons[season].flower > 0 ? 1 : 0;
     common.faluGrassShare.value.set(quality, G.seasons[season].density);
   }
 
@@ -303,8 +301,7 @@ export class Meadow {
       const step = Math.min(STEPS, Math.ceil(Math.sqrt(grassKeep(px) * this.share) * STEPS));
       let level = 0;
       while (px < G.lod.segments[level][0]) level++;
-      const segments = Math.max(this.minSegments, G.lod.segments[level][1]);
-      t.geometry = (tiles[segments] ??= [])[step] ??= tileGeometry(segments, step);
+      t.geometry = tiles[level][step] ??= tileGeometry(G.lod.segments[level][1], step);
     }
   }
 
@@ -328,8 +325,8 @@ export class Meadow {
   }
 }
 
-/** The geometries tiles pick from, by segments and step. */
-const tiles: THREE.InstancedBufferGeometry[][] = [];
+/** The geometries tiles pick from, by level of detail and step. */
+const tiles: THREE.InstancedBufferGeometry[][] = G.lod.segments.map(() => []);
 /** The tallest any blade or stalk gets: none leans or sways farther than its own length. */
 const TALLEST = Math.max(...Object.values(G.seasons).flatMap((s) => [...s.pasture, ...s.tall])) * Math.max(G.seedHead.height, G.flower.height);
 

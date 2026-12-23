@@ -194,17 +194,17 @@ describe('the meadow', () => {
 });
 
 describe('meadow flowers', () => {
-  const m = new Meadow(s);
-  const corners = (season: Season) => {
-    m.setLook(season, 1);
-    // Far enough that no tile is near: the simplest blades everywhere.
-    m.updateLod(new THREE.Vector3(50, 30, 37), PX);
-    return (m.group.children as THREE.Mesh[]).filter((c) => c.visible).map((c) => c.geometry.attributes.position.count);
-  };
-
-  it('keep a middle row to carry their head however far off, in the flowering seasons', () => {
-    for (const season of ['spring', 'summer'] as const) expect(Math.min(...corners(season))).toBeGreaterThanOrEqual(5);
-    for (const season of ['autumn', 'winter'] as const) expect(Math.min(...corners(season))).toBe(3);
+  it('cost no extra triangles far off: the one-triangle blade is marked, so a flower can turn it into its head', () => {
+    const m = new Meadow(s);
+    for (const season of SEASONS) {
+      m.setLook(season, 1);
+      m.updateLod(new THREE.Vector3(50, 30, 37), PX);
+      for (const c of m.group.children as THREE.Mesh[]) if (c.visible) expect(c.geometry.attributes.position.count).toBe(3);
+    }
+    const marks = (segments: number) => [...bladeGeometry(segments).attributes.position.array].filter((_, i) => i % 3 === 2);
+    expect(marks(0)).toEqual([1, 1, 1]);
+    for (const segments of [1, 3]) expect(new Set(marks(segments))).toEqual(new Set([0]));
+    m.dispose();
   });
 
   it('grow only on blades that are drawn at every distance, so none pops in or out as the camera moves', () => {

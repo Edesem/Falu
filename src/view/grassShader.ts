@@ -90,7 +90,8 @@ float faluPx = faluGrassPixels.x * faluView;
 float faluKeep = clamp(pow(faluPx / faluGrassLod.x, faluGrassLod.y), faluGrassLod.z, 1.0) * faluGrassShare.x;
 vec2 faluOutV = faluRoot.xz - clamp(faluRoot.xz, vec2(0.0), faluGrassMap);
 float faluOut = length(faluOutV);
-float faluStay = faluKeep * faluGrassShare.y * clamp(1.0 - faluOut / faluGrassLandInfo.x, 0.0, 1.0);
+float faluEdge = clamp(1.0 - faluOut / faluGrassLandInfo.x, 0.0, 1.0);
+float faluStay = faluKeep * faluGrassShare.y * faluEdge;
 // A blade on its way out shrinks into the grass round it instead of vanishing.
 float faluGrow = clamp((faluStay - faluPlace.z) / (faluStay * 0.15 + 1e-5), 0.0, 1.0);
 vec4 faluMeadowTex = vec4(0.0);
@@ -115,11 +116,15 @@ if (faluGrow > 0.02) {
   float faluTall = step(fract(faluRand.x * 7.31 + faluRand.y), faluLand.y * faluGrassKinds.x);
   float faluSeedy = step(faluRand.w, faluGrassKinds.y) * faluTall;
   // Flowers are picked from the blades that are never thinned out, so as many show far off as close up.
-  float faluCut = faluGrassBloomCut * faluGrassShare.x * faluGrassShare.y;
-  float faluBloom = step(faluPlace.z, faluCut) * step(1.0 - faluGrassKinds.z * faluLand.z / faluCut, faluRand.w) * (1.0 - faluSeedy);
+  // The grass setting and the map's edge thin the flowers as they thin the grass.
+  float faluCut = faluGrassBloomCut * faluGrassShare.x * faluGrassShare.y * faluEdge;
+  float faluBloom = step(faluPlace.z, faluCut) * step(1.0 - faluGrassKinds.z * faluLand.z / (faluGrassBloomCut * faluGrassShare.y), faluRand.w) * (1.0 - faluSeedy);
   float faluStalk = max(faluSeedy, faluBloom);
-  // A flower's rows crowd up towards the tip, so even the simplest blade has one up where the head is.
-  float faluY = mix(position.y, sqrt(position.y), faluBloom);
+  // A flower's rows crowd up towards the tip, where its head is. The one-triangle blade has no rows to spare: its
+  // flower is the head alone, the triangle turned half round (both ways, so it keeps its front) to sit flat side up.
+  float faluFlat = faluBloom * position.z;
+  float faluX = position.x * (1.0 - 2.0 * faluFlat);
+  float faluY = mix(mix(position.y, sqrt(position.y), faluBloom), 1.0 - 0.35 * position.y, faluFlat);
   vFaluH = faluY;
 
   // Tufts: neighbours grow to a like height and lie the same way.
@@ -172,13 +177,13 @@ if (faluGrow > 0.02) {
 
   // The blade follows a quadratic curve: straight up at the root, leaning more the higher it goes.
   vec3 faluCurve = vec3(faluLean.x * faluY * faluY, faluY * mix(1.0, faluDrop, faluY), faluLean.y * faluY * faluY);
-  faluP = faluRoot + faluCurve * faluHt + faluR * (position.x * 2.0 * faluHalf);
+  faluP = faluRoot + faluCurve * faluHt + faluR * (faluX * 2.0 * faluHalf);
 
   // The normal follows the curve, rounded across the blade and leaning up like the meadow; far off it is the ground's own.
   vec3 faluTangent = vec3(2.0 * faluY * faluLean.x, 1.0 + 2.0 * faluY * (faluDrop - 1.0), 2.0 * faluY * faluLean.y);
   vec3 faluN = normalize(cross(faluR, faluTangent) + vec3(0.0, 1e-4, 0.0));
   float faluFace = dot(faluN, faluToCam) >= 0.0 ? 1.0 : -1.0;
-  vec3 faluSoftN = normalize(faluFace * faluN + faluR * (sign(position.x) * faluGrassStyle.x) + vec3(0.0, faluGrassStyle.y, 0.0));
+  vec3 faluSoftN = normalize(faluFace * faluN + faluR * (sign(faluX) * faluGrassStyle.x) + vec3(0.0, faluGrassStyle.y, 0.0));
   // Three turns the normal round on back faces, so it is handed over turned already.
   objectNormal = faluFace * normalize(mix(vec3(0.0, 1.0, 0.0), faluSoftN, smoothstep(faluGrassFade.z, faluGrassFade.w, faluPx)));
 
