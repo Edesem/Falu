@@ -6,6 +6,7 @@ import { SEASONS } from '../sim/calendar';
 import type { GameState } from '../sim/state';
 import { BUILDABLE_KINDS, DEFAULT_HOUSE, SHUTTER_COLOURS, type BuildingKind, type HouseOptions } from '../sim/map';
 import { cachedBuildingPreview, requestBuildingPreview } from '../view/buildingPreview';
+import { plotUnbuilt } from '../sim/sites';
 import { BUILD_CATEGORIES, type BuildEntry } from './buildCategories';
 import { deedProgress, isUnlocked, nodeGranting, nodeState, UNLOCK_NAMES, type Unlockable } from '../sim/progression';
 import { BUILDING_LABELS, fmtCost } from './labels';
@@ -235,7 +236,7 @@ export function BuildMenu() {
         ) : (
           <small>
             {fmtCost(cost)}
-            {room[kind] === false && <span className="no-room"> · no room yet</span>}
+            {room[kind] === false && <span className="no-room"> · {kind === 'house' && state.plots.some(plotUnbuilt) ? 'plot not built yet' : 'no room yet'}</span>}
           </small>
         )}
         {kind === 'house' && dearer > 0 && <small className="unlock-hint">{`A bigger village: houses cost ${dearer}% more`}</small>}

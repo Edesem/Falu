@@ -1,3 +1,4 @@
+import { isBuilding, openSites } from '../sim/sites';
 import { useEffect, useState } from 'react';
 import { calendarOf, capitalise, SEASONS } from '../sim/calendar';
 import balance from '../sim/balance.json';
@@ -46,7 +47,7 @@ export function DevMenu({ available = devMenuAvailable(import.meta.env.DEV, wind
   const date = calendarOf(game.state.day);
   const season = date.season;
   const hour = clockHour(game.dayFraction, season);
-  const sites = game.state.buildings.filter((b) => !b.done);
+  const sites = openSites(game.state);
   return (
     <aside className="dev-menu" role="dialog" aria-label="Dev menu">
       <header>
@@ -118,7 +119,7 @@ export function DevMenu({ available = devMenuAvailable(import.meta.env.DEV, wind
         <div className="dev-row dev-2">
           {sites.map((b) => (
             <button key={b.id} onClick={() => game.finishBuilding(b.id)}>
-              Finish {BUILDING_LABELS[b.kind]} ({Math.floor((b.progress / b.required) * 100)}%)
+              Finish {isBuilding(b) ? BUILDING_LABELS[b.kind] : 'House plot'} ({Math.floor((b.progress / b.required) * 100)}%)
             </button>
           ))}
         </div>

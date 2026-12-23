@@ -1,6 +1,7 @@
 import balance from './balance.json';
 import { plotHousePose, placementProblem } from './building';
 import { applyCommand } from './commands';
+import { buildPointsPerSecond } from './jobs';
 import { WORK_DAY, stepWork } from './orders';
 import { findSite, openSites, plotSiteAt, plotUnbuilt } from './sites';
 import { createFullVillage, type GameState, type Villager } from './state';
@@ -56,10 +57,14 @@ describe('a house plot has to be built', () => {
 
   it('takes one villager about ten seconds of work, and two half that', () => {
     expect(balance.placement.plot.buildPoints / balance.orders.buildPointsPerSecond).toBe(10);
-    const one = secondsToBuild(1);
-    const two = secondsToBuild(2);
-    expect(one).toBeLessThan(Infinity);
-    expect(two).toBeLessThan(one);
+    /** The work a second of building adds with this many builders. */
+    const perSecond = (builders: number) => {
+      const s = village();
+      for (const v of adults(s).slice(0, builders)) Object.assign(v, { job: 'builder', skills: {} });
+      return buildPointsPerSecond(s);
+    };
+    expect(perSecond(2) / perSecond(1)).toBeCloseTo(2, 1);
+    expect(secondsToBuild(2)).toBeLessThan(secondsToBuild(1));
   });
 
   it('can be built by a villager sent to it', () => {
