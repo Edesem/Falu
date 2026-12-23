@@ -3,6 +3,7 @@ import { storageCap } from '../sim/building';
 import { hasEmptyHouse, lendable, type EventEffect, type EventOption } from '../sim/events';
 import { upgradeLevel } from '../sim/purchases';
 import type { GameState, Villager } from '../sim/state';
+import { dailyDelta } from '../sim/tick';
 import { fmt, JOB_LABELS } from './labels';
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -16,8 +17,12 @@ function describe(state: GameState, e: EventEffect, visitor?: Villager): string 
       const amount = Math.max(e.amount, -state.resources[e.resource]);
       if (amount === 0) return null;
       const line = `${amount > 0 ? '+' : '-'}${fmt(Math.abs(amount))} ${e.resource}`;
-      // The day's end trims the stores to what they hold; coins have no limit.
-      const room = e.resource === 'coins' ? Infinity : Math.max(0, storageCap(state) - state.resources[e.resource]);
+      // Coins have no limit.
+      if (e.resource === 'coins') return line;
+      const free = storageCap(state) - state.resources[e.resource];
+      if (amount <= free) return line;
+      // The stores are trimmed only at the day's end, so what the day uses up (meals, hearths) makes room too.
+      const room = Math.max(0, free + Math.max(0, -dailyDelta(state)[e.resource]));
       if (amount <= room) return line;
       return room < 1 ? `${line} (no room in the stores)` : `${line} (room for only ${fmt(Math.floor(room))})`;
     }
