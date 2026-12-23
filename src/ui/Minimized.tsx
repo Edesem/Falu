@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 
 const read = (key: string): string => {
   try {
@@ -28,9 +28,43 @@ export function useMinimized(name: string, mark = 'yes', covers = (was: string, 
   return [stored !== '' && covers(stored, mark), set];
 }
 
+/** The button that should take the keyboard focus as it appears, after the one that was pressed is gone. */
+let focusNext: string | null = null;
+
+/** For a press by keyboard (a click with no mouse button behind it), passes the focus on to the button named `to`. */
+function passFocus(e: MouseEvent, to: string) {
+  if (e.detail !== 0) return;
+  focusNext = to;
+  // The new button appears before the next task; if none does, nothing later may take the focus.
+  setTimeout(() => {
+    if (focusNext === to) focusNext = null;
+  });
+}
+
+/** A ref that focuses the button as it appears, if the focus was passed to it. */
+function useTakeFocus(name: string) {
+  const ref = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (focusNext !== name) return;
+    focusNext = null;
+    ref.current?.focus();
+  }, [name]);
+  return ref;
+}
+
 export function MinimizeButton({ label, onClick }: { label: string; onClick: () => void }) {
+  const ref = useTakeFocus(`Minimize ${label}`);
   return (
-    <button className="small minimize" aria-label={`Minimize ${label}`} title={`Minimize ${label}`} onClick={onClick}>
+    <button
+      ref={ref}
+      className="small minimize"
+      aria-label={`Minimize ${label}`}
+      title={`Minimize ${label}`}
+      onClick={(e) => {
+        passFocus(e, `Show ${label}`);
+        onClick();
+      }}
+    >
       –
     </button>
   );
@@ -38,8 +72,18 @@ export function MinimizeButton({ label, onClick }: { label: string; onClick: () 
 
 /** What is left of a minimized panel: one line that opens it again. */
 export function MinimizedBar({ label, className, onClick, children }: { label: string; className: string; onClick: () => void; children: ReactNode }) {
+  const ref = useTakeFocus(`Show ${label}`);
   return (
-    <button className={`minimized ${className}`} aria-label={`Show ${label}`} title={`Show ${label}`} onClick={onClick}>
+    <button
+      ref={ref}
+      className={`minimized ${className}`}
+      aria-label={`Show ${label}`}
+      title={`Show ${label}`}
+      onClick={(e) => {
+        passFocus(e, `Minimize ${label}`);
+        onClick();
+      }}
+    >
       {children} <span aria-hidden="true">+</span>
     </button>
   );

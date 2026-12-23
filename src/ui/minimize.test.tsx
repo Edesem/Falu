@@ -117,3 +117,46 @@ describe('minimising the panels over the village', () => {
     expect(screen.queryByRole('button', { name: 'Let them' })).toBeNull();
   });
 });
+
+describe('keyboard focus after minimising', () => {
+  it('moves to the bar that replaces the panel, and back to the button that shrinks it', () => {
+    renderWith(<Hints />);
+    const shrink = screen.getByRole('button', { name: 'Minimize instructions' });
+    shrink.focus();
+    click('Minimize instructions');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Show instructions' }));
+    click('Show instructions');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Minimize instructions' }));
+  });
+
+  it('leaves the focus alone after a mouse click, and on load', () => {
+    renderWith(<Hints />);
+    expect(document.activeElement).toBe(document.body);
+    fireEvent.click(screen.getByRole('button', { name: 'Minimize instructions' }), { detail: 1 });
+    expect(document.activeElement).toBe(document.body);
+  });
+});
+
+describe('closed instructions', () => {
+  function Screen({ photo }: { photo: boolean }) {
+    return photo ? null : <Hints />;
+  }
+
+  it('stay closed after photo mode, until another village is opened', () => {
+    const store = new GameStore(createInitialState(3));
+    const ui = (photo: boolean) => (
+      <GameProvider store={store}>
+        <UiProvider>
+          <Screen photo={photo} />
+        </UiProvider>
+      </GameProvider>
+    );
+    const { rerender } = render(ui(false));
+    click('Hide hints');
+    rerender(ui(true));
+    rerender(ui(false));
+    expect(screen.queryByRole('complementary', { name: 'Hints' })).toBeNull();
+    act(() => store.newGame('Falu', 4));
+    expect(screen.getByRole('complementary', { name: 'Hints' })).toBeTruthy();
+  });
+});
