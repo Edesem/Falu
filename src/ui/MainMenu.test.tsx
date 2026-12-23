@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, createEvent, fireEvent, render, screen, within } from '@testing-library/react';
 import { GameStore } from '../sim/store';
 import { createInitialState } from '../sim/state';
 import { GameProvider } from './useGame';
@@ -402,11 +402,39 @@ describe('MainMenu location map', () => {
   it('shows the hovered or chosen location in the caption', () => {
     const { group } = openNewGame();
     expect(screen.getByText('Random: the seed picks a spot')).toBeTruthy();
-    fireEvent.mouseEnter(group.getByRole('radio', { name: REGIONS[0] }));
+    fireEvent.pointerEnter(group.getByRole('radio', { name: REGIONS[0] }));
     expect(screen.getByText(REGIONS[0], { selector: '.map-caption' })).toBeTruthy();
-    fireEvent.mouseLeave(group.getByRole('radio', { name: REGIONS[0] }));
+    fireEvent.pointerLeave(group.getByRole('radio', { name: REGIONS[0] }));
     fireEvent.click(group.getByRole('radio', { name: REGIONS[2] }));
     expect(screen.getByText(REGIONS[2], { selector: '.map-caption' })).toBeTruthy();
+  });
+
+  it('does not announce the caption: the radio already says its own name (#415)', () => {
+    openNewGame();
+    expect(document.querySelector('.map-caption')!.closest('[aria-live]')).toBeNull();
+  });
+
+  it('keeps the caption on the focused place after the mouse passes over another (#416)', () => {
+    const { group } = openNewGame();
+    const caption = () => document.querySelector('.map-caption')!.textContent;
+    const dot = (i: number) => group.getByRole('radio', { name: REGIONS[i] });
+    fireEvent.focus(dot(2));
+    fireEvent.pointerEnter(dot(0));
+    expect(caption()).toBe(REGIONS[0]);
+    fireEvent.pointerLeave(dot(0));
+    expect(caption()).toBe(REGIONS[2]);
+    fireEvent.pointerEnter(dot(0));
+    fireEvent.blur(dot(2));
+    expect(caption()).toBe(REGIONS[0]);
+  });
+
+  it('takes no hover from a touch, so a tap cannot pin the caption (#416)', () => {
+    const { group } = openNewGame();
+    const dot = group.getByRole('radio', { name: REGIONS[0] });
+    const touch = createEvent.pointerOver(dot);
+    Object.defineProperty(touch, 'pointerType', { value: 'touch' });
+    fireEvent(dot, touch);
+    expect(document.querySelector('.map-caption')!.textContent).toBe('Random: the seed picks a spot');
   });
 
   it('names every location next to its circle, in HTML, and draws no region names over the map', () => {
@@ -431,7 +459,7 @@ describe('MainMenu location map', () => {
     const active = document.querySelectorAll('.region-outline.active');
     expect(active.length).toBe(1);
     expect(active[0].getAttribute('data-region')).toBe(REGIONS[3]);
-    fireEvent.mouseEnter(group.getByRole('radio', { name: REGIONS[1] }));
+    fireEvent.pointerEnter(group.getByRole('radio', { name: REGIONS[1] }));
     expect(document.querySelector('.region-outline.active')?.getAttribute('data-region')).toBe(REGIONS[1]);
   });
 
