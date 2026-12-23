@@ -6,7 +6,7 @@
  */
 import balance from './balance.json';
 import { doorPoint } from './orders';
-import { blockedAt, findPath, pathLength, pointAlong, routeBetween } from './pathfinding';
+import { blockedAt, findPath, pathLength, pointAlong } from './pathfinding';
 import { laidSamples } from './paths';
 import { nearestOnPolyline, type NearestOnPolyline, type Pt } from './spline';
 import type { GameState } from './state';
@@ -65,20 +65,19 @@ function waysOn(way: Pt[], streets: readonly Street[], used: ReadonlySet<number>
   return [way, ...further];
 }
 
-/** Down the nearest street from `from`, to whichever end of it, or of a street it leads to, lies furthest out. */
-function downTheStreet(state: GameState, from: Pt): Pt[] {
+/** Down the nearest street that can be walked to from `from`, to whichever end of it, or of a street it leads to, lies furthest out. */
+function downTheStreet(state: GameState, from: Pt): { to: Pt[]; along: Pt[] } | undefined {
   const streets = state.map.paths.map((p) => ({ id: p.id, line: laidSamples(p) })).filter((s) => s.line.length > 1);
-  let best: { street: Street; near: NearestOnPolyline } | undefined;
-  for (const street of streets) {
-    const near = nearestOnPolyline(street.line, from);
-    if (!best || near.dist < best.near.dist) best = { street, near };
-  }
-  if (!best) return [];
-  const { street, near } = best;
+  const nearest = streets.map((street) => ({ street, near: nearestOnPolyline(street.line, from) })).sort((a, b) => a.near.dist - b.near.dist);
+  let to: Pt[] | null = null;
+  const found = nearest.find(({ near }) => (to = findPath(state, from, near.point)) !== null);
+  if (!found || !to) return undefined;
+  const { street, near } = found;
   const ways = halves(street.line, near).flatMap((half) => waysOn(half, streets, new Set([street.id])));
   const out = (way: Pt[]) => toEdge(state, way[way.length - 1]);
   // Of ways that end equally far out, the shorter.
-  return ways.reduce((a, b) => (out(b) < out(a) - 0.5 || (out(b) < out(a) + 0.5 && pathLength(b) < pathLength(a)) ? b : a));
+  const along = ways.reduce((a, b) => (out(b) < out(a) - 0.5 || (out(b) < out(a) + 0.5 && pathLength(b) < pathLength(a)) ? b : a));
+  return { to, along };
 }
 
 /** On past the end of the street, the way it was heading, as far as there is a way over open ground. */
@@ -103,7 +102,8 @@ function beyond(state: GameState, way: readonly Pt[]): Pt[] {
 /** The whole drive: from the door to the street, along it and on out, no longer than `maxDistance`. */
 export function departureRoute(state: GameState, from: Pt): Pt[] {
   const street = downTheStreet(state, from);
-  const way: Pt[] = street.length ? [...routeBetween(state, from, street[0]), ...street.slice(1)] : [from];
+  // With no street to get to, there is no way out to draw.
+  const way: Pt[] = street ? [...street.to, ...street.along.slice(1)] : [from];
   way.push(...beyond(state, way));
   const cut: Pt[] = [way[0]];
   let left: number = D.maxDistance;

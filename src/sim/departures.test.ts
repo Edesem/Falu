@@ -119,6 +119,19 @@ describe('the way the cart takes', () => {
     for (const [x, y] of drive(s)) expect(blockedAt(s, x, y)).toBe(false);
   });
 
+  it('takes a street it can walk to, not a nearer one across water', () => {
+    const s = onStreets(
+      [
+        { points: [[46, 36], [46, 50]] },
+        { points: [[20, 30], [38, 30]] },
+      ],
+      [43],
+    );
+    const at = drive(s);
+    expect(at.length).toBeGreaterThan(0);
+    for (const [x, y] of at) expect(blockedAt(s, x, y)).toBe(false);
+  });
+
   it('keeps to the way it set out on, whatever is paved or built since', () => {
     const { s } = morningAfter();
     const before = departingCarts(s, 0.08);
