@@ -911,6 +911,10 @@
     "junctionReach": 0.8,
     "grassChance": 0.3,
     "grassDistance": [0.7, 1.8],
+    "grassAlong": 0.8,
+    "grassClear": 0.5,
+    "detourLimit": 3,
+    "streetsTried": 3,
     "sideways": 0.18
   },
   "orders": {
