@@ -1,3 +1,4 @@
+import { leaveWorkOn } from './dayHours';
 import { findSite, isBuilding, siteDone, type Site } from './sites';
 import { purchaseBonus } from './upgrades';
 import { barnDoor, houseDoor, type Spot } from './doors';
@@ -347,12 +348,12 @@ type Walk = Extract<Task, { type: 'go' }>;
 
 /** How far along a walk someone is at a fraction of the day (0..1): nobody walks on after dark. `walked` can start below 0 for an order given mid-day. */
 export function walkProgress(s: GameState, t: Walk, dayFraction: number): number {
-  return Math.max(0, Math.min(1, t.walked + Math.min(dayFraction, WORK_DAY.leaveWork) * walkPerDay(s, t)));
+  return Math.max(0, Math.min(1, t.walked + Math.min(dayFraction, leaveWorkOn(s.day)) * walkPerDay(s, t)));
 }
 
 /**
  * The base working day as fractions of a game day (which starts at 08:00): set out at 08:00, walk as long as the distance needs and start work on arrival (`atWork` is only when idle villagers start their stroll),
- * work until `WORK_ENDS` and then walk home, for as long as that takes, or camp where they are when that is too far (the same shape as `view/daylight.ts`, which a test checks, since
+ * work until `leaveWorkOn(day)` (earlier in winter, see `dayHours.ts`) and then walk home, for as long as that takes, or camp where they are when that is too far (the same shape as `view/daylight.ts`, which a test checks, since
  * the sim may not import from the view). `walkerSpot` stretches the walks for far spots.
  */
 export const WORK_DAY = balance.orders.workDay;
@@ -405,7 +406,7 @@ export function wakesAt(s: GameState, v: Villager): [number, number] | undefined
  */
 export function walkerSpot(s: GameState, t: Walk, home: Spot, dayFraction: number, house = home): [number, number] {
   const spot: [number, number] = [t.x, t.y];
-  const { leaveWork } = WORK_DAY;
+  const leaveWork = leaveWorkOn(s.day);
   const byDay = (f: number): [number, number] => {
     if (t.walked < 1) return walkProgress(s, t, f) >= 1 ? spot : walkPoint(s, t, walkProgress(s, t, f));
     const out = tripDays(s, home, spot); // they walk at the walking pace: a short trip is a short walk
@@ -426,7 +427,7 @@ export function staysPut(s: GameState, v: Villager): boolean {
 
 /** Where someone with no order is found when not on the way anywhere: where they wait through the working day, else their yard. */
 function restSpot(s: GameState, v: Villager, dayFraction: number): [number, number] {
-  return dayFraction < WORK_DAY.leaveWork && staysPut(s, v) ? [v.stay!.x, v.stay!.y] : yardOf(s, v);
+  return dayFraction < leaveWorkOn(s.day) && staysPut(s, v) ? [v.stay!.x, v.stay!.y] : yardOf(s, v);
 }
 
 /**
@@ -446,7 +447,7 @@ export function leadActive(s: GameState, v: Villager, dayFraction: number): bool
 export function currentSpot(s: GameState, v: Villager, dayFraction = 0): [number, number] {
   const t = v.task;
   if (t?.type === 'go') {
-    const woke = dayFraction < WORK_DAY.leaveWork && v.camp;
+    const woke = dayFraction < leaveWorkOn(s.day) && v.camp;
     return walkerSpot(s, t, woke ? [woke.x, woke.y] : yardOf(s, v), dayFraction, bedOf(s, v) ?? yardOf(s, v));
   }
   if (t?.type === 'gather') return t.dusk ? [t.dusk.x, t.dusk.y] : gatherSpot(s, v, t);
@@ -826,7 +827,7 @@ function stepGather(s: GameState, v: Villager, t: Gather, time: number): void {
 }
 
 /** Real seconds of the working day (from setting out to heading home) at normal speed, with the usual night start. */
-const WINDOW_SECONDS = () => WORK_DAY.leaveWork * DAYLIGHT_SECONDS_PER_DAY;
+const WINDOW_SECONDS = (day: number) => leaveWorkOn(day) * DAYLIGHT_SECONDS_PER_DAY;
 
 /** The working day ends: everyone heads home for the night, and what they carry goes in the stores. The orders stand for tomorrow. */
 function endWorkDay(s: GameState): void {
@@ -858,12 +859,13 @@ export function stepWork(s: GameState, to: number, nightStart = balance.nightSta
   // Work starts at dawn: whoever has somewhere to walk to sets out at once and begins when they get there.
   const a = start;
   const perDay = (balance.secondsPerDay - balance.nightSeconds) / nightStart;
-  const b = Math.min(end, WORK_DAY.leaveWork);
+  const leaveWork = leaveWorkOn(s.day);
+  const b = Math.min(end, leaveWork);
   let active = false;
   if (b > a && s.villagers.some((v) => v.task?.type === 'gather' || v.task?.type === 'build' || v.job === 'builder' || v.carrying)) {
     active = true;
     s.dayClock = a;
-    const window = WORK_DAY.leaveWork * perDay;
+    const window = leaveWork * perDay;
     // In steps of at most `orders.stepSeconds`, so a crowd shares nodes and stores fairly however big the jump.
     for (let left = (b - a) * perDay; left > 1e-9; ) {
       const dt = Math.min(balance.orders.stepSeconds, left);
@@ -898,8 +900,8 @@ export function stepWork(s: GameState, to: number, nightStart = balance.nightSta
       s.dayClock += dt / perDay;
     }
   }
-  if (start < WORK_DAY.leaveWork && end >= WORK_DAY.leaveWork) {
-    s.dayClock = WORK_DAY.leaveWork;
+  if (start < leaveWork && end >= leaveWork) {
+    s.dayClock = leaveWork;
     endWorkDay(s);
     active = true;
   }
@@ -992,7 +994,7 @@ function builderAim(s: GameState, v: Villager): [number, number] | undefined {
  */
 export function walkingOn<T>(s: GameState, movers: Villager[], spotOf: (v: Villager) => [number, number], change: () => T): T {
   const at = s.dayClock;
-  if (at <= 0 || at >= WORK_DAY.leaveWork) return change();
+  if (at <= 0 || at >= leaveWorkOn(s.day)) return change();
   const before = movers.map((v) => ({ v, aim: builderAim(s, v), spot: spotOf(v) }));
   const result = change();
   for (const { v, aim, spot } of before) {
@@ -1126,7 +1128,7 @@ export function dailyGathering(s: GameState): Partial<Resources> {
     const carry = O.gather[t.kind].carry;
     const { total } = tripSeconds(s, v, t.kind, node.x, node.y, carry);
     const r = NODE_YIELD[t.kind];
-    out[r] = (out[r] ?? 0) + (WINDOW_SECONDS() * carry) / total;
+    out[r] = (out[r] ?? 0) + (WINDOW_SECONDS(s.day) * carry) / total;
   }
   // The stores only take so much: a forecast beyond their room would never come true.
   for (const r of Object.keys(out) as (keyof Resources)[]) out[r] = Math.min(out[r] ?? 0, Math.max(0, storageCap(s) - s.resources[r]));

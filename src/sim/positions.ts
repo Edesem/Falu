@@ -7,6 +7,7 @@ import { festivalById, festivalIdToday, singsToday } from './festival';
 import { obstacleSignature } from './pathfinding';
 import { JOB_SPECS } from './jobs';
 import { bankPoint, distanceToWater, riverBankPoint } from './world';
+import { hoursOn, leaveWorkOn } from './dayHours';
 import { doorPoint, gatherSpot, homePoint, standingSpot, builderSpot, yardOf, yardPoint, houseSpot, villageCentre, familyHouse, tooFarForHome, wakesAt, walkerSpot, walkUnitsPerDay, roundSpot, setOutToday, WORK_DAY, bedOf, wayTo, staysPut } from './orders';
 import type { Spot } from './doors';
 import { buildSpot, edgeSpot, slotPoint } from './slots';
@@ -144,15 +145,9 @@ const walkLength = (s: GameState, a: Spot, b: Spot): number => travelLength(s.ma
  * The working day as fractions of a game day (see `daylight.ts` for the clock): set out at 08:00 (the walk lasts as long as the distance needs, so someone who works far off starts later),
  * work from arrival until `WORK_ENDS`, then walk home and be there for the night. `AT_WORK` is when idle villagers start their stroll.
  */
-const { atWork: AT_WORK, leaveWork: LEAVE_WORK } = WORK_DAY;
-/**
- * On a winter evening with the fonó open: walk there after work, stay until about 21:20, then walk home,
- * at a walking pace, so they are home soon after the evening ends.
- */
-/** When the evening at the fonó or the green begins: at least a 0.06 day walk after work ends (a test checks). Those with further to walk come later. */
-export const AT_FONO = 0.85;
-const LEAVE_FONO = 0.93;
-
+const { atWork: AT_WORK } = WORK_DAY;
+// The evening company (fonó, carol singers, festival) meets at `gatherAt` and parts at `partAt` (`dayHours.ts`): those
+// with further to walk come later, and everyone walks home at a walking pace.
 /** Where one of the evening's company stands round the fonó, spread out so nobody shares a spot. */
 function fonoSpot(s: GameState, v: Villager): Point | null {
   if (!fonoOpen(s) || !attendsFono(v)) return null;
@@ -175,7 +170,7 @@ export function festivalGathering(s: GameState, v: Villager): boolean {
 
 /** Whether it is the festival evening for this villager: they have left work and are at the green or on the way there or back. */
 export function festivalEvening(s: GameState, v: Villager, dayFraction: number): boolean {
-  return dayFraction >= LEAVE_WORK && festivalGathering(s, v);
+  return dayFraction >= leaveWorkOn(s.day) && festivalGathering(s, v);
 }
 
 /** The carol singers' round as last worked out, with the length of each leg between its stops. */
@@ -207,7 +202,7 @@ export function carolRoute(s: GameState): Point[] {
 
 /** Whether this villager is out carolling at this fraction of the day: a singer, on a day a festival that walks house to house was held, between the fonó hour and the walk home. */
 export function carolling(s: GameState, v: Villager, dayFraction: number): boolean {
-  if (v.task?.type === 'go' || dayFraction < AT_FONO || dayFraction >= LEAVE_FONO) return false;
+  if (v.task?.type === 'go' || dayFraction < hoursOn(s.day).gatherAt || dayFraction >= hoursOn(s.day).partAt) return false;
   return singsToday(s, v.id) && carolRoute(s).length > 0;
 }
 
@@ -223,15 +218,16 @@ function spread(s: GameState, p: Point, v: Villager): Point {
  * Where a singer is on the round: walking the stops at an even pace between the fonó hour and the end of the evening, never faster
  * than anyone walks. It begins at `begins`, which is later for a singer with far to come. In a big village the evening ends before the last houses, and they go home from where they got to.
  */
-function carolSpot(s: GameState, v: Villager, dayFraction: number, begins = AT_FONO): Point | null {
+function carolSpot(s: GameState, v: Villager, dayFraction: number, begins = hoursOn(s.day).gatherAt): Point | null {
   if (v.task?.type === 'go' || !singsToday(s, v.id)) return null;
   const round = carolRound(s);
   const route = round.stops;
   if (route.length === 0) return null;
   const lengths = (round.lengths ??= route.slice(1).map((p, i) => walkLength(s, route[i], p)));
   const total = lengths.reduce((a, b) => a + b, 0);
-  const evening = LEAVE_FONO - AT_FONO;
-  const out = Math.min(evening, Math.max(0, Math.min(dayFraction, LEAVE_FONO) - begins));
+  const { gatherAt, partAt } = hoursOn(s.day);
+  const evening = partAt - gatherAt;
+  const out = Math.min(evening, Math.max(0, Math.min(dayFraction, partAt) - begins));
   let walked = out * Math.min(walkUnitsPerDay(s), total / evening);
   for (let i = 0; i < lengths.length; i++) {
     if (walked <= lengths[i] || i === lengths.length - 1) {
@@ -256,14 +252,14 @@ function greenSpot(s: GameState, v: Villager): Point | null {
 
 /** Whether this villager is dancing at the green at this fraction of the day: the young singles and the musicians, while the gathering lasts. */
 export function festivalDancing(s: GameState, v: Villager, dayFraction: number): boolean {
-  if (!festivalGathering(s, v) || dayFraction < AT_FONO || dayFraction >= LEAVE_FONO) return false;
+  if (!festivalGathering(s, v) || dayFraction < hoursOn(s.day).gatherAt || dayFraction >= hoursOn(s.day).partAt) return false;
   return v.job === 'musician' || (v.age >= balance.fono.minAge && isYoung(v));
 }
 
 export { standingSpot };
 
 /** Whether this villager has somewhere to be after the working day: the green, the fonó or the carol round. */
-export const goesOut = (s: GameState, v: Villager): boolean => !!(greenSpot(s, v) ?? fonoSpot(s, v) ?? carolSpot(s, v, AT_FONO));
+export const goesOut = (s: GameState, v: Villager): boolean => !!(greenSpot(s, v) ?? fonoSpot(s, v) ?? carolSpot(s, v, hoursOn(s.day).gatherAt));
 
 /**
  * Where someone on a build order is during the working day, `w` from 0 (starting work) to 1 (stopping): at the site.
@@ -298,7 +294,7 @@ function fromLead(s: GameState, v: Villager, dayFraction: number, route: Point):
  */
 export function campTonight(s: GameState, v: Villager): Point | undefined {
   if (s.campsOn === s.day) return v.tent && [v.tent.x, v.tent.y];
-  const at = routePosition(s, v, LEAVE_WORK, true);
+  const at = routePosition(s, v, leaveWorkOn(s.day), true);
   if (!tooFarForHome(s, bedOf(s, v) ?? yardOf(s, v), at)) return undefined;
   return v.task?.type !== 'go' && goesOut(s, v) ? undefined : at;
 }
@@ -350,16 +346,16 @@ export function walkingBackUntil(s: GameState, v: Villager): number | undefined 
     const arrives = arrivalToday(s, lead, staysPut(s, v) ? [v.stay!.x, v.stay!.y] : yardOf(s, v));
     return arrives > 0 ? Math.min(1, arrives) : undefined;
   }
-  if (lead.at >= LEAVE_WORK) return 1;
+  if (lead.at >= leaveWorkOn(s.day)) return 1;
   villagerPosition(s, v, lead.at, true); // lays the walk out
   const end = wayBackEnd(s, v.id);
   if (end === undefined) return undefined; // left close enough to home that there is nothing to walk back
-  return end < LEAVE_WORK ? end : 1;
+  return end < leaveWorkOn(s.day) ? end : 1;
 }
 
 /** Where a villager stands at a fraction (0..1) of the day: walk out, work, walk home (by way of the fonó on winter evenings) and sleep, or camp when home is too far. */
 export function villagerPosition(s: GameState, v: Villager, dayFraction: number, atYard = false): Point {
-  const camp = dayFraction >= LEAVE_WORK ? campTonight(s, v) : undefined;
+  const camp = dayFraction >= leaveWorkOn(s.day) ? campTonight(s, v) : undefined;
   return camp ?? routePosition(s, v, dayFraction, atYard);
 }
 
@@ -369,15 +365,15 @@ function routePosition(s: GameState, v: Villager, dayFraction: number, atYard: b
   // The view can move "home" from the middle of the house to its yard.
   const home = atYard ? yardOf(s, v) : house;
   // In the view a day starts on the doorstep and ends indoors. Whoever has no house sleeps in the barn, but a new game finds them out in the open.
-  const door = atYard && (s.day > 0 || dayFraction >= LEAVE_WORK || familyHouse(s, v)) ? bedOf(s, v) : undefined;
+  const door = atYard && (s.day > 0 || dayFraction >= leaveWorkOn(s.day) || familyHouse(s, v)) ? bedOf(s, v) : undefined;
   // Whoever camped last night starts from there.
-  const bed: Spot | undefined = dayFraction >= LEAVE_WORK ? door : v.camp ? wakesAt(s, v) : door?.step;
+  const bed: Spot | undefined = dayFraction >= leaveWorkOn(s.day) ? door : v.camp ? wakesAt(s, v) : door?.step;
   // A move order keeps its own day, stretched for far spots.
   if (v.task && v.task.type === 'go') return walkerSpot(s, v.task, bed ?? home, dayFraction, bedOf(s, v) ?? yardOf(s, v));
   const route = routinePosition(s, v, dayFraction, house, home, bed);
   if (strolls(v) && v.lead) {
     // A stroll sets out from today's lead itself, so there is nothing to walk back from.
-    if (v.lead.day === s.day && v.lead.at < LEAVE_WORK) return route;
+    if (v.lead.day === s.day && v.lead.at < leaveWorkOn(s.day)) return route;
     // Yesterday's walk home may still be under way. It ends at the door, not at a stroll that moves every moment (and would need a new route each time).
     if (v.lead.day < s.day) {
       const walk = fromLead(s, v, dayFraction, home);
@@ -388,6 +384,7 @@ function routePosition(s: GameState, v: Villager, dayFraction: number, atYard: b
 }
 
 function routinePosition(s: GameState, v: Villager, dayFraction: number, house: Point, home: Point, bed?: Spot): Point {
+  const { leaveWork, gatherAt, partAt } = hoursOn(s.day);
   // Someone left standing by a finished building waits there through the day, and only goes home to sleep.
   if (staysPut(s, v)) house = home = [v.stay!.x, v.stay!.y];
   let workAt = workPosition(s, v);
@@ -412,7 +409,7 @@ function routinePosition(s: GameState, v: Villager, dayFraction: number, house: 
   }
   if (!workAt && strolls(v)) {
     const anchor = staysPut(s, v) ? home : yardOf(s, v);
-    let setOut = v.lead?.day === s.day && v.lead.at < LEAVE_WORK ? v.lead : undefined;
+    let setOut = v.lead?.day === s.day && v.lead.at < leaveWork ? v.lead : undefined;
     // Yesterday's walk home that runs on into this morning: the stroll begins when they get in.
     if (v.lead && v.lead.day < s.day) {
       const arrives = arrivalToday(s, v.lead, home);
@@ -420,8 +417,8 @@ function routinePosition(s: GameState, v: Villager, dayFraction: number, house: 
     }
     // From a camp the day starts with the walk back, however long it is.
     if (!setOut && v.camp) setOut = { ...v.camp, day: s.day, at: 0 };
-    if (setOut && dayFraction < LEAVE_WORK) return strollPosition(s, v, anchor, dayFraction, setOut);
-    workAt = (w) => strollPosition(s, v, anchor, AT_WORK + w * (LEAVE_WORK - AT_WORK), setOut);
+    if (setOut && dayFraction < leaveWork) return strollPosition(s, v, anchor, dayFraction, setOut);
+    workAt = (w) => strollPosition(s, v, anchor, AT_WORK + w * (leaveWork - AT_WORK), setOut);
   }
   if (!workAt) {
     const job = workplaceOf(s, v);
@@ -439,27 +436,27 @@ function routinePosition(s: GameState, v: Villager, dayFraction: number, house: 
   const live = !!round || (task?.type === 'gather' && (dayFraction > 0 || task.legT > 0));
   // A builder moved on during the day walks from where they were (`fromLead`), not from the door.
   const movedOn = (task?.type === 'build' && setOutToday(s, task.lead)) || (!task && v.job === 'builder' && setOutToday(s, v.lead));
-  if (movedOn && dayFraction < LEAVE_WORK && !paving) return workAt((dayFraction - AT_WORK) / (LEAVE_WORK - AT_WORK));
-  if (dayFraction <= AT_WORK && !live && !paving) return leg(night, workAt(0), 0, strolls(v) ? AT_WORK : LEAVE_WORK);
+  if (movedOn && dayFraction < leaveWork && !paving) return workAt((dayFraction - AT_WORK) / (leaveWork - AT_WORK));
+  if (dayFraction <= AT_WORK && !live && !paving) return leg(night, workAt(0), 0, strolls(v) ? AT_WORK : leaveWork);
   // Whoever works far off is still on the way when the others start. Gatherers, rounds and strolls are followed live from their own start.
-  if (dayFraction < LEAVE_WORK && task?.type !== 'gather' && !round && !paving && !strolls(v)) return leg(night, workAt((dayFraction - AT_WORK) / (LEAVE_WORK - AT_WORK)), 0, LEAVE_WORK);
-  if (dayFraction < LEAVE_WORK) return workAt((dayFraction - AT_WORK) / (LEAVE_WORK - AT_WORK));
+  if (dayFraction < leaveWork && task?.type !== 'gather' && !round && !paving && !strolls(v)) return leg(night, workAt((dayFraction - AT_WORK) / (leaveWork - AT_WORK)), 0, leaveWork);
+  if (dayFraction < leaveWork) return workAt((dayFraction - AT_WORK) / (leaveWork - AT_WORK));
   const work = workAt(1);
-  const meet = carolSpot(s, v, AT_FONO);
+  const meet = carolSpot(s, v, gatherAt);
   if (meet) {
     // A singer with far to come joins the round when they get to the fonó.
-    const begins = Math.min(LEAVE_FONO, Math.max(AT_FONO, LEAVE_WORK + walkLength(s, work, meet) / pace));
-    if (dayFraction < begins) return leg(work, meet, LEAVE_WORK, begins - LEAVE_WORK);
+    const begins = Math.min(partAt, Math.max(gatherAt, leaveWork + walkLength(s, work, meet) / pace));
+    if (dayFraction < begins) return leg(work, meet, leaveWork, begins - leaveWork);
     const carol = carolSpot(s, v, dayFraction, begins) ?? meet;
-    if (dayFraction < LEAVE_FONO) return carol;
-    return leg(carol, night, LEAVE_FONO, 1 - LEAVE_FONO); // by now `carol` is where the round ended
+    if (dayFraction < partAt) return carol;
+    return leg(carol, night, partAt, 1 - partAt); // by now `carol` is where the round ended
   }
   const spot = greenSpot(s, v) ?? fonoSpot(s, v);
   if (spot) {
     // Whoever has far to come joins the company late rather than running there.
-    if (dayFraction < LEAVE_FONO) return leg(work, spot, LEAVE_WORK, LEAVE_FONO - LEAVE_WORK);
-    return leg(spot, night, LEAVE_FONO, 1 - LEAVE_FONO);
+    if (dayFraction < partAt) return leg(work, spot, leaveWork, partAt - leaveWork);
+    return leg(spot, night, partAt, 1 - partAt);
   }
   // The walk home may run on past sunset: the night waits for the last one in (`bedtimeOf`).
-  return leg(work, night, LEAVE_WORK, 1 - LEAVE_WORK);
+  return leg(work, night, leaveWork, 1 - leaveWork);
 }

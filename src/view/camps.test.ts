@@ -5,7 +5,7 @@ import { WORK_DAY } from '../sim/orders';
 import { blockedAt } from '../sim/pathfinding';
 import type { GameState } from '../sim/state';
 import { bareWorld } from '../sim/testing/testPose';
-import { buildCamp, Camps, campSites, TENT_REACH, TURN_IN } from './camps';
+import { buildCamp, Camps, campSites, TENT_REACH, turnInOn } from './camps';
 import { ADULT_HEIGHT, METRES_PER_UNIT } from './scale';
 
 type Pt = [number, number];
@@ -126,10 +126,10 @@ describe('camps through the evening and the morning', () => {
     };
     expect(see(dusk + 0.01)).toEqual({ at, inside: false });
     // On the way in they are still to be seen, coming to the opening.
-    const step = see(TURN_IN + 0.0006);
+    const step = see(turnInOn(0) + 0.0006);
     expect(step.inside).toBe(false);
     expect(dist(step.at, [site.x, site.y])).toBeLessThan(dist(at, [site.x, site.y]));
-    for (const f of [TURN_IN + 0.01, 0.9, 0.999]) {
+    for (const f of [turnInOn(0) + 0.01, 0.9, 0.999]) {
       const night = see(f);
       expect(night.inside).toBe(true);
       expect(dist(night.at, [site.x, site.y])).toBeLessThan(1e-6);
