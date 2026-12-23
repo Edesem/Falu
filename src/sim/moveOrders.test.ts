@@ -1,6 +1,6 @@
 import balance from './balance.json';
 import { applyCommand } from './commands';
-import { currentSpot, endTask, homePoint, walkable, walkerSpot, yardOf, yardPoint } from './orders';
+import { bedOf, currentSpot, endTask, homePoint, walkable, yardOf, yardPoint } from './orders';
 import { villagerPosition } from './positions';
 import { deserialize } from './save';
 import { createFullVillage, type GameState, type Villager } from './state';
@@ -135,9 +135,10 @@ describe('a lead walk keeps a steady pace over a season change (#175)', () => {
     const { s, who } = setup();
     s.day = balance.daysPerSeason * 3 - 1; // the last day of autumn
     const [hx, hy] = yardOf(s, who);
-    who.lead = { x: hx + 60, y: hy, day: s.day, at: 0.97 };
-    const before = villagerPosition(s, who, 0.99999, true);
-    s.day++;
+    who.lead = { x: hx + 60, y: hy, day: s.day, at: 0.78 };
+    const before = villagerPosition(s, who, 0.99999, true); // camped where dark found them
+    expect(dist(before, [hx, hy])).toBeGreaterThan(balance.orders.campDistance);
+    advanceDay(s);
     const after = villagerPosition(s, who, 0, true);
     expect(dist(before, after)).toBeLessThan(0.05);
   });
@@ -216,23 +217,13 @@ describe('order day fractions that are not numbers (#194)', () => {
 });
 
 describe('whether a spot is too far to walk home from (#195)', () => {
-  it('is measured from the yard spot the walk starts at', () => {
+  it('is measured from the door they would go in by, however they are drawn', () => {
     const { s, who } = setup();
-    const house = homePoint(s, who);
-    const yard = yardOf(s, who);
-    const limit = balance.orders.dailyTripMax * balance.orders.walkUnitsPerDay;
-    // Just inside the limit from the house, on the far side from the yard, so beyond it from the yard.
-    const ux = (house[0] - yard[0]) / dist(house, yard);
-    const uy = (house[1] - yard[1]) / dist(house, yard);
-    const spot: [number, number] = [house[0] + ux * (limit - 0.05), house[1] + uy * (limit - 0.05)];
-    expect(dist(spot, yard)).toBeGreaterThan(limit);
+    const door = bedOf(s, who)!;
+    const spot = openSpot(s, ...([door[0], door[1]] as [number, number]), balance.orders.campDistance + 0.05);
     const t: Go = { type: 'go', x: spot[0], y: spot[1], fromX: spot[0], fromY: spot[1], walked: 1, previousJob: 'idle' };
     who.task = t;
-    // At first light someone who goes home each night is still near home; a camper is at the spot.
-    expect(currentSpot(s, who, 0.0005)).toEqual(spot);
-    expect(villagerPosition(s, who, 0.0005, false)).toEqual(spot);
-    expect(villagerPosition(s, who, 0.0005, true)).toEqual(spot);
-    expect(walkerSpot(s, t, yard, 0.0005)).toEqual(spot);
+    for (const at of [currentSpot(s, who, 0.95), villagerPosition(s, who, 0.95, false), villagerPosition(s, who, 0.95, true)]) expect(at).toEqual(spot);
   });
 });
 

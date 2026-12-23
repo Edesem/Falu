@@ -3,7 +3,7 @@ import { addBuilding } from './building';
 import { allIndoors, bedOf, bedtimeOf, isIndoors } from './bedtime';
 import { pointInObb } from './geom';
 import { wayTo, WORK_DAY } from './orders';
-import { villagerPosition } from './positions';
+import { campTonight, villagerPosition } from './positions';
 import { createFullVillage } from './state';
 import { dayFractionAt, GameStore, msAtDayFraction } from './store';
 import { FESTIVALS, setFestivalCalendar } from './festival';
@@ -18,6 +18,7 @@ describe('going to bed', () => {
 
   it('sends each villager to the side door of their own house, not to the yard', () => {
     for (const v of s.villagers) {
+      if (campTonight(s, v)) continue; // the fisher, whose water is too far to come home from
       const house = houseOf(s, v.familyId);
       const at = villagerPosition(s, v, 0.99, true);
       expect([...at]).toEqual([...bedOf(s, v)!]);
@@ -68,7 +69,7 @@ describe('going to bed', () => {
   it('gives a family with no house the barn to sleep in', () => {
     const w = createFullVillage();
     w.buildings = w.buildings.filter((b) => b.kind !== 'house');
-    const hall = addBuilding(w, 'villageHall', { x: 30, y: 30, rot: 0 }, { done: true });
+    const hall = addBuilding(w, 'villageHall', { x: 20, y: 20, rot: 0 }, { done: true });
     const v = w.villagers[0];
     expect(isIndoors(w, v, 0.99)).toBe(true);
     expect(pointInObb(villagerPosition(w, v, 0.99, true), hall)).toBe(true);

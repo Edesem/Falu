@@ -86,7 +86,7 @@ describe('a move order goes round things', () => {
     expect(t.path!.length).toBeGreaterThan(2);
     expect(pathLength(t.path!)).toBeGreaterThan(12);
     for (const p of day(s, who)) expect(pointInObb(p, wall)).toBe(false);
-    expect(day(s, who).at(-1)).toEqual(target);
+    expect(day(s, who)[1500]).toEqual(target);
   });
 
   it('keeps clear of trees, stones, bushes and plots on the way', () => {
@@ -140,7 +140,7 @@ describe('a move order goes round things', () => {
     const t = who.task as Go;
     expect(t.path!.length).toBeGreaterThan(2);
     for (const p of day(s, who).filter((_, i) => i >= 2)) expect(pointInObb(p, wall)).toBe(false);
-    expect(day(s, who).at(-1)).toEqual([at[0] + 12, at[1]]);
+    expect(day(s, who)[1500]).toEqual([at[0] + 12, at[1]]);
   });
 
   it('leaves a walk alone when the new building is nowhere near it', () => {
@@ -170,7 +170,7 @@ describe('a walk that a new building seals off', () => {
 describe('sent too far to come home from', () => {
   it('is judged by the walk, not the straight line, so a spot behind a wall is too far', () => {
     const { s, who, at } = stage();
-    const reach = (balance.orders.dailyTripMax * balance.orders.walkUnitsPerDay);
+    const reach = balance.orders.campDistance;
     const spot: Pt = [at[0] + reach * 0.9, at[1]]; // near enough as the crow flies
     block(s, [at[0] + reach * 0.45, at[1]], 1, reach * 1.2); // but a long way round
     expect(goTo(s, who, spot[0], spot[1])).toBeNull();

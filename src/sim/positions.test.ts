@@ -110,7 +110,7 @@ describe('villagers on an order keep the working day', () => {
   it('someone building on an order works at the site by day and is home for the night', () => {
     const g = createFullVillage();
     const who = g.villagers.find((v) => v.age >= 20)!;
-    const site = addBuilding(g, 'house', { x: 30, y: 30, rot: 0 }, { done: false });
+    const site = addBuilding(g, 'house', { x: 24, y: 24, rot: 0 }, { done: false });
     who.task = { type: 'build', buildingId: site.id, previousJob: who.job };
     expectAtEdge(villagerPosition(g, who, 0.4), { ...site, h: 1.3, y: site.y + 0.15 }); // a house is solid to 0.8 behind its middle
     for (const f of night(g)) expect(villagerPosition(g, who, f)).toEqual(homeOf(g, who));
@@ -414,12 +414,12 @@ describe('a moved villager sent to work', () => {
     expect(calendarOf(s.day).season).toBe('autumn');
     const v = s.villagers.find((x) => x.age >= 20)!;
     const house = s.buildings.find((x) => x.kind === 'house')!;
-    // A long walk across the map, ordered just before midnight, so it is still under way when winter starts.
+    // A long walk across the map, ordered late in the day, so dark falls on the way and it is still under way when winter starts.
     const x = house.x + 40;
     s.nodes = []; // the walk goes round things; here it is a straight one across bare ground
     s.plots = [];
     const y = [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5].map((d) => house.y + d).find((yy) => walkable(s, x, yy) && findPath(s, yardOf(s, v), [x, yy])?.length === 2)!;
-    expect(applyCommand(s, { type: 'orderVillager', villagerId: v.id, target: { type: 'point', x, y, dayFraction: 0.99 } })).toBeNull();
+    expect(applyCommand(s, { type: 'orderVillager', villagerId: v.id, target: { type: 'point', x, y, dayFraction: WORK_DAY.leaveWork - 0.06 } })).toBeNull();
     const task = v.task as Extract<NonNullable<typeof v.task>, { type: 'go' }>;
     expect(task.walked).toBeLessThan(0);
     const d = Math.hypot(task.x - task.fromX, task.y - task.fromY);
@@ -435,8 +435,8 @@ describe('a moved villager sent to work', () => {
     expect(Math.hypot(after[0] - before[0], after[1] - before[1])).toBeLessThan(0.5);
     // The rest of the walk is at the winter pace, not the autumn one.
     const winterStep = (balance.orders.walkUnitsPerDay * balance.orders.winterSpeed) / d;
-    const mid = villagerPosition(s, v, 0.1);
-    expect(dist(mid)).toBeCloseTo(Math.min(1, task.walked + 0.1 * winterStep) * d, 0); // the route bends a little at the doorstep
+    const mid = villagerPosition(s, v, 0.02);
+    expect(dist(mid)).toBeCloseTo(Math.min(1, task.walked + 0.02 * winterStep) * d, 0); // the route bends a little at the doorstep
   });
 });
 
@@ -588,10 +588,10 @@ describe('long walks keep the walking pace', () => {
     return { s, v };
   };
 
-  it('does not hurry someone home from a field 45 units away', () => {
-    const { s, v } = farField(45);
+  it('does not hurry someone home from a field 18 units away', () => {
+    const { s, v } = farField(18);
     expect(rush(s, v, WORK_DAY.leaveWork, 0.9995)).toBeLessThan(1.05);
-    expect(isIndoors(s, v, WORK_DAY.leaveWork + 0.06)).toBe(false); // still on the road at sunset
+    expect(isIndoors(s, v, WORK_DAY.leaveWork + 0.02)).toBe(false); // still on the road
     expect(isIndoors(s, v, 0.9995)).toBe(true);
   });
 

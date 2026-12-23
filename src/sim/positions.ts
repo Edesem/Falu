@@ -5,7 +5,7 @@ import { attendsFono, fonoOpen, isYoung } from './fonoAttendance';
 import { carolSingers, festivalById, festivalIdToday } from './festival';
 import { JOB_SPECS } from './jobs';
 import { bankPoint, distanceToWater, riverBankPoint } from './world';
-import { doorPoint, gatherSpot, homePoint, standingSpot, spotBeside, yardOf, yardPoint, villageCentre, familyHouse, walkerSpot, walkUnitsPerDay, roundSpot, WORK_DAY, bedOf, wayTo } from './orders';
+import { doorPoint, gatherSpot, homePoint, standingSpot, spotBeside, yardOf, yardPoint, villageCentre, familyHouse, tooFarForHome, wakesAt, walkerSpot, walkUnitsPerDay, roundSpot, WORK_DAY, bedOf, wayTo } from './orders';
 import type { Spot } from './doors';
 import { buildSpot, slotPoint } from './slots';
 import { builderSite } from './houseUpgrades';
@@ -283,16 +283,64 @@ function fromLead(s: GameState, v: Villager, dayFraction: number, route: Point):
   return lerp(s, [lead.x, lead.y], route, elapsed / days);
 }
 
-/** Where a villager stands at a fraction (0..1) of the day: walk out, work, walk home (by way of the fonó on winter evenings), sleep. */
+/**
+ * Where this villager pitches their tent tonight, if they do: where they stand when dark falls (`WORK_DAY.leaveWork`), when
+ * that is too far from home. Someone with an evening out (a festival, the fonó, carolling) goes there and sleeps at home.
+ */
+export function campTonight(s: GameState, v: Villager): Point | undefined {
+  if (s.campsOn === s.day) return v.tent && [v.tent.x, v.tent.y];
+  const at = routePosition(s, v, LEAVE_WORK, true);
+  if (!tooFarForHome(s, bedOf(s, v) ?? yardOf(s, v), at)) return undefined;
+  return v.task?.type !== 'go' && goesOut(s, v) ? undefined : at;
+}
+
+/** When dark falls, settles who camps tonight and where. Does nothing if tonight is settled. */
+export function settleCamps(s: GameState): void {
+  if (s.campsOn === s.day) return;
+  for (const v of s.villagers) {
+    const at = campTonight(s, v);
+    if (at) v.tent = { x: at[0], y: at[1] };
+    else delete v.tent;
+  }
+  s.campsOn = s.day;
+}
+
+/** At the end of the day, tonight's camps become where the next day starts from. */
+export function wakeInCamps(s: GameState): void {
+  settleCamps(s);
+  for (const v of s.villagers) {
+    const tent = v.tent;
+    delete v.tent;
+    if (!tent) {
+      delete v.camp;
+      continue;
+    }
+    v.camp = tent;
+    // Whatever walk they were on ends at the tent.
+    v.lead = undefined;
+    if (v.task?.type === 'build') v.task.lead = undefined;
+    if (v.task?.type === 'gather') v.task.from = { ...tent };
+  }
+  s.campsOn = undefined;
+}
+
+/** Where a villager stands at a fraction (0..1) of the day: walk out, work, walk home (by way of the fonó on winter evenings) and sleep, or camp when home is too far. */
 export function villagerPosition(s: GameState, v: Villager, dayFraction: number, atYard = false): Point {
+  const camp = dayFraction >= LEAVE_WORK ? campTonight(s, v) : undefined;
+  return camp ?? routePosition(s, v, dayFraction, atYard);
+}
+
+/** `villagerPosition` for a day that ends at home. */
+function routePosition(s: GameState, v: Villager, dayFraction: number, atYard: boolean): Point {
   const house = homeOf(s, v);
   // The view can move "home" from the middle of the house to its yard.
   const home = atYard ? yardOf(s, v) : house;
   // In the view a day starts on the doorstep and ends indoors. Whoever has no house sleeps in the barn, but a new game finds them out in the open.
   const door = atYard && (s.day > 0 || dayFraction >= LEAVE_WORK || familyHouse(s, v)) ? bedOf(s, v) : undefined;
-  const bed: Spot | undefined = dayFraction >= LEAVE_WORK ? door : door?.step;
+  // Whoever camped last night starts from there.
+  const bed: Spot | undefined = dayFraction >= LEAVE_WORK ? door : v.camp ? wakesAt(s, v) : door?.step;
   // A move order keeps its own day, stretched for far spots.
-  if (v.task && v.task.type === 'go') return walkerSpot(s, v.task, bed ?? home, dayFraction, yardOf(s, v));
+  if (v.task && v.task.type === 'go') return walkerSpot(s, v.task, bed ?? home, dayFraction, bedOf(s, v) ?? yardOf(s, v));
   const route = routinePosition(s, v, dayFraction, house, home, bed);
   if (strolls(v) && v.lead) {
     // A stroll sets out from today's lead itself, so there is nothing to walk back from.
@@ -337,6 +385,8 @@ function routinePosition(s: GameState, v: Villager, dayFraction: number, house: 
       const arrives = v.lead.at + walkLength(s, [v.lead.x, v.lead.y], home) / walkUnitsPerDay(s, v.lead.day) - (s.day - v.lead.day);
       if (arrives > AT_WORK) setOut = { x: anchor[0], y: anchor[1], day: s.day, at: arrives };
     }
+    // From a camp the day starts with the walk back, however long it is.
+    if (!setOut && v.camp) setOut = { ...v.camp, day: s.day, at: 0 };
     if (setOut && dayFraction < LEAVE_WORK) return strollPosition(s, v, anchor, dayFraction, setOut);
     workAt = (w) => strollPosition(s, v, anchor, AT_WORK + w * (LEAVE_WORK - AT_WORK), setOut);
   }

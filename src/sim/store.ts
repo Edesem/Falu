@@ -1,7 +1,7 @@
 import { NODES, TIERS } from './progression';
 import { revealWalkedDay } from './sight';
 import { wearWalkedDay } from './wear';
-import { villagerPosition } from './positions';
+import { settleCamps, villagerPosition } from './positions';
 import { stepRounds } from './rounds';
 import balance from './balance.json';
 import { applyCommand, type Command } from './commands';
@@ -30,7 +30,7 @@ export type Speed = 'paused' | 'normal';
 const NIGHT_MS = balance.nightSeconds * 1000;
 const DAYTIME_MS = balance.secondsPerDay * 1000 - NIGHT_MS;
 /** The refusal for orders given once the villagers have started home for the night. */
-export const DUSK_REFUSAL = 'It is getting dark: everyone is heading home for the night';
+export const DUSK_REFUSAL = 'It is getting dark: everyone is settling in for the night';
 
 /**
  * The day fraction (0..1) at `ms` into a day. Daylight runs steadily until `bedtime`, when the last villager has gone in;
@@ -219,6 +219,7 @@ export class GameStore {
     const to = Math.min(0.999, Math.max(0, fraction));
     this.bedtime = undefined;
     if (to >= WORK_DAY.leaveWork) this.findBedtime();
+    else this.state.campsOn = undefined; // back before dark: the evening is still open
     this.carryMs = msAtDayFraction(to, this.nightStart, this.bedtime);
     this.playWork(this.dayFraction);
     this.sightTo = this.dayFraction; // the jump is not a walk: nobody sees the ground along it
@@ -301,7 +302,9 @@ export class GameStore {
   private playWork(to: number): boolean {
     const from = this.state.dayClock;
     const worked = stepWork(this.state, to, this.nightStart);
-    return stepRounds(this.state, from, to, this.nightStart) || worked;
+    const rounds = stepRounds(this.state, from, to, this.nightStart);
+    if (to >= WORK_DAY.leaveWork) settleCamps(this.state);
+    return rounds || worked;
   }
 
   /** Once the working day is over, plays it to its end and sees when the last villager will be in. */

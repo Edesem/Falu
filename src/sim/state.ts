@@ -228,6 +228,10 @@ export interface Villager {
   lead?: Lead;
   /** Where an idle villager, or a builder with no site to work, waits: beside the building they last finished. Cleared by any new order or chosen job, or when a new building covers it. */
   stay?: { x: number; y: number };
+  /** Where they camped last night, too far off to go home: today starts there. Missing when they slept at home. */
+  camp?: { x: number; y: number };
+  /** Where they camp tonight, once dark has fallen (`GameState.campsOn`). */
+  tent?: { x: number; y: number };
   skills: Partial<Record<WorkJob, number>>;
   /** Stored for people born in the game; older saves fall back to the given name. */
   sex?: 'f' | 'm';
@@ -252,6 +256,8 @@ export interface GameState {
   day: number;
   /** How far through today (0..1) the villagers' work has been played out. Live gathering runs up to here; a new day starts it at 0. */
   dayClock: number;
+  /** The day whose night's camps are settled: from dark on, nothing the player changes moves anyone in or out of a tent. */
+  campsOn?: number;
   resources: Resources;
   /** Stocks of the products made by workshops (see `workshops.ts`); only ids in `balance.products`. */
   products: Record<string, number>;
