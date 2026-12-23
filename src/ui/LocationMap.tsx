@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { REGIONS } from '../sim/newGame';
 import { MAP_H, MAP_W, PALETTE, renderMapPixels, type MapImage } from './mapPixels';
 import { RADIO_KEYS } from './radioKeys';
@@ -71,6 +71,7 @@ export function LocationMap({ value, onChange }: { value: string; onChange: (v: 
   const canvas = useRef<HTMLCanvasElement>(null);
   const radios = useRef<(HTMLButtonElement | null)[]>([]);
   const [hover, setHover] = useState<string | null>(null);
+  const [focus, setFocus] = useState<string | null>(null);
 
   useEffect(() => {
     const ctx = canvas.current?.getContext('2d');
@@ -87,13 +88,15 @@ export function LocationMap({ value, onChange }: { value: string; onChange: (v: 
     onChange(VALUES[next]);
     radios.current[next]?.focus();
   };
+  // Hover and focus are kept apart, so the one ending does not forget the other. A touch is no hover: its "enter" would
+  // stay after the finger has gone.
   const hoverProps = (v: string) => ({
-    onMouseEnter: () => setHover(v),
-    onMouseLeave: () => setHover(null),
-    onFocus: () => setHover(v),
-    onBlur: () => setHover(null),
+    onPointerEnter: (e: PointerEvent) => { if (e.pointerType !== 'touch') setHover(v); },
+    onPointerLeave: () => setHover(null),
+    onFocus: () => setFocus(v),
+    onBlur: () => setFocus(null),
   });
-  const shown = hover ?? value;
+  const shown = hover ?? focus ?? value;
   const caption = shown === 'random' ? RANDOM_CAPTION : REGIONS[Number(shown)];
 
   return (
@@ -153,7 +156,7 @@ export function LocationMap({ value, onChange }: { value: string; onChange: (v: 
           <Die /> Random
         </button>
       </div>
-      <p className="map-caption" aria-live="polite">{caption}</p>
+      <p className="map-caption">{caption}</p>
     </div>
   );
 }
