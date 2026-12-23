@@ -3,7 +3,8 @@ import { addBuilding } from './building';
 import { SUNSET_AT } from '../view/daylight';
 import { nightStartOf, WORK_DAY } from './orders';
 import { bedtimeOf } from './bedtime';
-import { createFullVillage } from './state';
+import { EVENTS } from './events';
+import { createFullVillage, type GameState } from './state';
 import { dayFractionAt, GameStore, msAtDayFraction, shouldAutosave } from './store';
 import { FESTIVALS, setFestivalCalendar } from './festival';
 
@@ -171,14 +172,12 @@ describe('GameStore market pause', () => {
 });
 
 describe('GameStore new game and load', () => {
-  it('starts a new named game, paused', () => {
+  it('starts a new named game, already playing', () => {
     const g = new GameStore(createFullVillage());
-    g.setSpeed('normal');
-    g.elapse(120_000);
     g.newGame('Kisfalu', 7);
     expect(g.state.day).toBe(0);
     expect(g.state.villageName).toBe('Kisfalu');
-    expect(g.speed).toBe('paused');
+    expect(g.speed).toBe('normal');
   });
 
   it('saves to and loads from storage', () => {
@@ -191,6 +190,23 @@ describe('GameStore new game and load', () => {
     const h = new GameStore(createFullVillage());
     expect(h.load(mem)).toBe(true);
     expect(h.state.day).toBe(3);
+  });
+
+  it.each([
+    ['an ordinary day', () => {}, 'normal'],
+    ['an open season summary', (s: GameState) => { s.summary = {} as GameState['summary']; }, 'paused'],
+    ['an open market', (s: GameState) => { s.market = { open: true } as GameState['market']; }, 'paused'],
+    ['a festival result', (s: GameState) => { s.festival.result = {} as GameState['festival']['result']; }, 'paused'],
+    ['an unanswered event card', (s: GameState) => { s.events.pending = { id: EVENTS[0].id, day: 0 }; }, 'paused'],
+  ] as const)('loads a save with %s as %s', (_name, arrange, speed) => {
+    const storage = new Map<string, string>();
+    const mem = { getItem: (k: string) => storage.get(k) ?? null, setItem: (k: string, v: string) => void storage.set(k, v) };
+    const g = new GameStore(createFullVillage());
+    arrange(g.state);
+    g.save(mem);
+    const h = new GameStore(createFullVillage());
+    expect(h.load(mem)).toBe(true);
+    expect(h.speed).toBe(speed);
   });
 
   it('load reports false when there is no save', () => {
