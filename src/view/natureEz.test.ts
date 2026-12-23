@@ -4,6 +4,7 @@ import { createInitialState } from '../sim/state';
 import { buildTrees } from './nature';
 import { FADE_MS } from './treeFade';
 import { buildTreeLibrary, type TreeLibrary } from './ezTreeLibrary';
+import { hasSwayingCasters } from './shadowSchedule';
 
 let lib: TreeLibrary;
 beforeAll(async () => {
@@ -317,5 +318,129 @@ describe('cross-fading between tree models', () => {
     const before = total(meshesOf(trees.group, 'spruce-branches')) + total(meshesOf(trees.group, 'oak-branches'));
     trees.setFocus(-500, -500, 0);
     expect(total(meshesOf(trees.group, 'spruce-branches')) + total(meshesOf(trees.group, 'oak-branches'))).toBe(before);
+  });
+});
+
+describe('shadows while tree models cross-fade', () => {
+  it('fades the shadows with the same dither, using a depth material per model', () => {
+    const trees = buildTrees(createInitialState(1));
+    trees.upgrade(lib);
+    const meshes = [...meshesOf(trees.group, 'spruce-'), ...meshesOf(trees.group, 'oak-')].filter((m) => m.castShadow);
+    for (const m of meshes) {
+      const depth = m.customDepthMaterial as THREE.MeshDepthMaterial;
+      expect(depth).toBeInstanceOf(THREE.MeshDepthMaterial);
+      const shader = { vertexShader: '#include <common>\n#include <begin_vertex>', fragmentShader: '#include <common>\n#include <clipping_planes_fragment>' };
+      depth.onBeforeCompile(shader as never, {} as never);
+      expect(shader.fragmentShader).toContain('discard');
+    }
+    // Leaf cards keep their cut-out shape in the shadow.
+    const leaves = meshes.find((m) => m.name.includes('-leaves-'))!;
+    const depth = leaves.customDepthMaterial as THREE.MeshDepthMaterial;
+    expect(depth.map).toBe((leaves.material as THREE.MeshPhongMaterial).map);
+  });
+
+  it('does not count the faded depth materials as swaying casters, so a still forest is not redrawn every frame', () => {
+    const trees = buildTrees(createInitialState(1));
+    trees.upgrade(lib);
+    expect(hasSwayingCasters(trees.group)).toBe(false);
+  });
+
+  it('says when a fade is running, so the shadow map is redrawn through it', () => {
+    const s = createInitialState(1);
+    const trees = buildTrees(s);
+    trees.upgrade(lib);
+    trees.setFocus(s.map.width / 2, s.map.height / 2, 0);
+    trees.animateFade(FADE_MS + 1);
+    expect(trees.fading()).toBe(false);
+    trees.setFocus(-500, -500, 10_000);
+    expect(trees.fading()).toBe(true);
+    trees.animateFade(10_000 + FADE_MS + 1);
+    expect(trees.fading()).toBe(false);
+  });
+
+  it('lets a running fade finish before a tree takes yet another model', () => {
+    const s = createInitialState(1);
+    const trees = buildTrees(s);
+    trees.upgrade(lib);
+    const node = s.nodes.find((n) => n.kind === 'tree' && n.plantedOn === undefined)!;
+    const copies = () => {
+      const at = new THREE.Vector3();
+      const m = new THREE.Matrix4();
+      const out: string[] = [];
+      for (const mesh of [...meshesOf(trees.group, 'spruce-branches'), ...meshesOf(trees.group, 'oak-branches')])
+        for (let i = 0; i < mesh.count; i++) {
+          mesh.getMatrixAt(i, m);
+          at.setFromMatrixPosition(m);
+          if (Math.abs(at.x - node.x) < 1e-4 && Math.abs(at.z - node.y) < 1e-4) out.push(mesh.name);
+        }
+      return out.sort();
+    };
+    trees.setFocus(node.x, node.y, 0);
+    trees.animateFade(FADE_MS + 1);
+    trees.setFocus(-500, -500, 10_000);
+    const midFade = copies();
+    expect(midFade).toHaveLength(2);
+    // Back again before the fade is done: both models stay, with no third swap and no jump.
+    trees.setFocus(node.x, node.y, 10_100);
+    expect(copies()).toEqual(midFade);
+    // Once it ends the tree goes on to the model the camera now asks for.
+    expect(trees.animateFade(10_000 + FADE_MS + 1)).toBe(true);
+    expect(copies()).toHaveLength(2);
+    trees.animateFade(10_000 + 3 * FADE_MS);
+    expect(copies()).toHaveLength(1);
+    expect(copies()[0]).not.toContain('-far-');
+  });
+});
+
+describe('hill wood instance memory', () => {
+  const hillMeshes = (group: THREE.Object3D, tier: string) =>
+    ['spruce', 'oak'].flatMap((sp) => meshesOf(group, `${sp}-branches-${tier}`).filter((m) => m.name.endsWith('-hill')));
+  const slots = (ms: THREE.InstancedMesh[]) => ms.reduce((t, m) => t + m.instanceMatrix.count, 0);
+
+  it('reserves full-model slots only for the hill trees near the focus, growing them when needed', () => {
+    const s = createInitialState(1);
+    const trees = buildTrees(s);
+    trees.upgrade(lib);
+    const all = slots(hillMeshes(trees.group, 'far'));
+    expect(slots(hillMeshes(trees.group, 'medium'))).toBeLessThan(all / 10);
+    trees.setFocus(0, s.map.height / 2, 0);
+    trees.animateFade(FADE_MS + 1);
+    const grown = hillMeshes(trees.group, 'medium');
+    const count = grown.reduce((t, m) => t + m.count, 0);
+    expect(count).toBeGreaterThan(100);
+    for (const m of grown) expect(m.instanceMatrix.count).toBeGreaterThanOrEqual(m.count);
+    expect(slots(grown)).toBeLessThan(all / 2);
+    // The grown meshes are live: in the scene, still frozen, casting nothing, and tinted.
+    for (const m of grown) {
+      expect(m.parent).not.toBeNull();
+      expect(m.matrixAutoUpdate).toBe(false);
+      expect(m.castShadow).toBe(false);
+    }
+    expect(grown.length).toBeLessThanOrEqual(6);
+  });
+});
+
+describe('clicking the ground beside an oak', () => {
+  it('picks the tree at its trunk and crown, but not the open ground under the edge of its crown', () => {
+    const s = createInitialState(1);
+    const trees = buildTrees(s);
+    trees.upgrade(lib);
+    trees.group.updateMatrixWorld(true);
+    const pick = meshesOf(trees.group, 'tree-pick')[0];
+    const m = new THREE.Matrix4();
+    const at = new THREE.Vector3();
+    const size = new THREE.Vector3();
+    pick.getMatrixAt(0, m);
+    m.decompose(at, new THREE.Quaternion(), size);
+    const only = (x: number, y: number, dir: THREE.Vector3) => {
+      const ray = new THREE.Raycaster(new THREE.Vector3(x, y, at.z - dir.z * 5), dir);
+      return ray.intersectObject(pick).some((h) => h.instanceId === 0);
+    };
+    const along = new THREE.Vector3(0, 0, 1);
+    // A level ray through the middle of the trunk, then through the crown near its rim.
+    expect(only(at.x, at.y + size.y * 0.05, along)).toBe(true);
+    expect(only(at.x + size.x * 0.7, at.y + size.y * 0.5, along)).toBe(true);
+    // Beside the trunk, under the crown, there is only ground.
+    expect(only(at.x + size.x * 0.7, at.y + size.y * 0.05, along)).toBe(false);
   });
 });

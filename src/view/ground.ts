@@ -190,7 +190,8 @@ export function buildSurroundings(map: GameMap, groundMaterial?: THREE.Material)
   ring.setAttribute('color', new THREE.BufferAttribute(mcol, 3));
   const mountains = new THREE.Mesh(ring, new THREE.MeshLambertMaterial({ side: THREE.BackSide, vertexColors: true }));
   mountains.position.set(width / 2, 0, height / 2);
-  mountains.castShadow = mountains.receiveShadow = true;
+  // The ridges stand outside every shadow box: casting would only redraw them in the shadow pass.
+  mountains.receiveShadow = true;
 
   const recolor = (season: Season) => {
     const look = LOOKS[season];
