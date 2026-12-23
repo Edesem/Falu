@@ -65,7 +65,7 @@ describe('an idle villager strolls the village', () => {
     expect(prev).toEqual(bed.step);
     for (let f = DT; f <= 1; f += DT) {
       const p = villagerPosition(s, v, f, true);
-      expect(dist(p, prev), `at ${f}`).toBeLessThanOrEqual(DT * balance.orders.walkUnitsPerDay * 1.05);
+      expect(dist(p, prev), `at ${f}`).toBeLessThanOrEqual(DT * balance.orders.walkUnitsPerDay * balance.paths.speedBoost * 1.05);
       prev = p;
     }
     expect([...villagerPosition(s, v, 1, true)]).toEqual([...bed]);
@@ -223,6 +223,7 @@ describe('an idle villager still goes out of an evening', () => {
   it('wears a track and lifts the fog on the way to the fonó', () => {
     const s = createFullVillage(1);
     s.day = 3 * balance.daysPerSeason + 5;
+    s.map.paths = []; // so how far a morning's stroll took them does not decide whether they get there
     addBuilding(s, 'spinningHouse', { x: 40, y: 30, rot: 0 }, { done: true });
     s.fono.warm = true;
     const v = s.villagers.find((x) => x.age >= 17 && x.spouseId !== undefined)!;
