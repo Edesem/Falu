@@ -35,7 +35,7 @@ export function tidyHouseCount(state: GameState): number {
 function countedTrees(state: GameState, houses: GameState['buildings']): number {
   const grown = (n: GameNode) => n.kind === 'tree' && ['young', 'mature'].includes(treeStage(state, n));
   const near = houses.map((h) => treesWithin(state.nodes, h.x, h.y, B.treeRadius, grown).map((n) => n.id));
-  const takenBy = new Map<number, number>(); // tree id → the house it counts for
+  const takenBy = new Map<number, number>(); // tree id to the house it counts for
   const held = near.map(() => 0);
   // Gives house `h` one more tree: a free one, or one whose house can take another instead.
   const take = (h: number, tried: Set<number>): boolean =>
