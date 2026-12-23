@@ -5,6 +5,8 @@
 .dock-panel.knowhow-panel { width: min(1120px, calc(100vw - 24px)); height: 700px; overflow: hidden; display: flex; }
 /* The one menu wide enough to reach the goals and the minimap: while it is open it lies over them. */
 .dock-area:has(.knowhow-panel) { z-index: 4; }
+/* The messages at the top still show over it. */
+.stage:has(.knowhow-panel) :is(.toast, .saved-message) { z-index: 5; }
 /* No ligatures: the pixel font joins "fi" into something that reads as an A ("Arst" for "first"). */
 .app .knowhow { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 12px 0 9px; overflow: hidden; font-variant-ligatures: none; }
 

@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { BuildingKind } from '../sim/map';
-import { BRANCHES, NODES, TIERS, deedProgress, nodeById, tierRequirements, type Progress, type ProgressionNode } from '../sim/progression';
+import { BRANCHES, NODES, TIERS, deedProgress, nodeById, tierOpens, tierRequirements, type Progress, type ProgressionNode } from '../sim/progression';
 import type { GameState } from '../sim/state';
 import { BuildingThumb, Thumb } from './BuildMenu';
 import { Icon, type IconName } from './icons';
@@ -164,9 +164,11 @@ function StageDetails({ tier, state, go, heading }: DetailsProps & { tier: numbe
             <li className="kh-give">
               <Icon name="star" /> {TIERS[tier].reward} Renown
             </li>
-            <li className="kh-give">
-              <Icon name="knowhow" /> New skills to learn
-            </li>
+            {tierOpens(tier).length > 0 && (
+              <li className="kh-give">
+                <Icon name="knowhow" /> New skills to learn
+              </li>
+            )}
           </ul>
         </div>
       )}

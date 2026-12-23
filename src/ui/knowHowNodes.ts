@@ -110,6 +110,9 @@ export function nodeGives(node: ProgressionNode): { icon: IconName; text: string
   });
 }
 
+/** Tiles this near in height are in one row: the picked one sits an art pixel lower. */
+const ROW_SLACK = 12;
+
 /** Where a key moves the focus among tiles laid out in rows, or null for a key that moves nothing. */
 export function gridStep(at: { left: number; top: number }[], i: number, key: string): number | null {
   const last = at.length - 1;
@@ -121,10 +124,10 @@ export function gridStep(at: { left: number; top: number }[], i: number, key: st
   const way = key === 'ArrowDown' ? 1 : -1;
   // How far each tile lies in the way of the key: the nearest row first, then the nearest tile in it.
   const rows = at.map((t) => (t.top - at[i].top) * way);
-  const next = Math.min(...rows.filter((d) => d > 0));
+  const next = Math.min(...rows.filter((d) => d > ROW_SLACK));
   let best = i;
   rows.forEach((d, j) => {
-    if (d === next && (best === i || Math.abs(at[j].left - at[i].left) < Math.abs(at[best].left - at[i].left))) best = j;
+    if (Math.abs(d - next) <= ROW_SLACK && (best === i || Math.abs(at[j].left - at[i].left) < Math.abs(at[best].left - at[i].left))) best = j;
   });
   return best;
 }

@@ -148,6 +148,12 @@ describe('moving between tiles with the arrow keys', () => {
     expect(gridStep(at, 0, 'ArrowUp')).toBe(0);
     expect(gridStep(at, 4, 'ArrowDown')).toBe(4);
   });
+  it('counts the picked tile, which sits a pixel lower, as part of its row', () => {
+    const sunk = at.map((t, i) => (i === 1 ? { ...t, top: t.top + 3 } : t));
+    expect(gridStep(sunk, 1, 'ArrowUp')).toBe(1);
+    expect(gridStep(sunk, 0, 'ArrowDown')).toBe(3);
+    expect(gridStep(sunk, 4, 'ArrowUp')).toBe(1);
+  });
   it('goes to the ends with Home and End, and leaves other keys alone', () => {
     expect(gridStep(at, 2, 'Home')).toBe(0);
     expect(gridStep(at, 2, 'End')).toBe(4);

@@ -206,6 +206,14 @@ describe('KnowHow: the stages of the village', () => {
     expect(d.textContent).toContain('A village green');
     expect(d.textContent).toMatch(/1\/3/);
     expect(d.textContent).toContain('5 Renown');
+    expect(d.textContent).toContain('New skills to learn');
+  });
+
+  it('promises no new skills for a stage that brings none', () => {
+    setup();
+    fireEvent.click(screen.getByTestId('stage-3'));
+    expect(details().textContent).toContain('20 Renown');
+    expect(details().textContent).not.toContain('New skills');
   });
 });
 
