@@ -1,5 +1,0 @@
-/* The progress meter: a groove in the parchment that fills with flat Forest Green, its value written beside it. */
-.pixel-meter { display: flex; align-items: center; gap: 12px; }
-.pixel-meter-track { flex: 1; min-width: 48px; height: 12px; margin: var(--px); background: var(--parch-shade); box-shadow: var(--frame); }
-.pixel-meter-fill { display: block; height: 100%; background: var(--forest); }
-.pixel-meter-value { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }

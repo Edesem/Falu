@@ -55,7 +55,7 @@ function Work({ title, items }: { title: string; items: Progress[] }) {
               {p.text}
               {p.have >= p.need && <Icon name="tick" />}
             </span>
-            {p.have < p.need && <PixelMeter have={p.have} need={p.need} />}
+            {p.have < p.need && <PixelMeter label={p.text} have={p.have} need={p.need} />}
           </li>
         ))}
       </ul>
@@ -101,7 +101,7 @@ function NodeDetails({ node, state, go, heading, learn }: DetailsProps & { node:
         <Status kind={status.kind} icon={status.icon}>{STATUS_TEXT[status.kind]}</Status>
         {status.kind === 'poor' && (
           <div className="kh-work">
-            <PixelMeter have={state.renown} need={node.renownCost} />
+            <PixelMeter label="Renown" have={state.renown} need={node.renownCost} />
             <span>{node.renownCost - state.renown} more Renown to go. Festivals and finished goals earn it.</span>
           </div>
         )}
