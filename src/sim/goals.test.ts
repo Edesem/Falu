@@ -90,6 +90,33 @@ describe('stockpile goals', () => {
   });
 });
 
+describe('goal numbers come from balance.json', () => {
+  it('rounds a stockpile target to balance.goals.roundTo', () => {
+    const was = balance.goals.roundTo;
+    try {
+      balance.goals.roundTo = 70;
+      const s = createInitialState(3);
+      s.goals.active = [];
+      expect(startGoal(s, 'storeWood').target % 70).toBe(0);
+    } finally {
+      balance.goals.roundTo = was;
+    }
+  });
+
+  it('offers the festival goal from balance.festival.minFamilies families', () => {
+    const was = balance.festival.minFamilies;
+    try {
+      balance.festival.minFamilies = 1;
+      const s = createInitialState(3);
+      atSeason(s, 'summer');
+      s.buildings.push({ ...s.buildings[0], id: 9003, kind: 'green' });
+      expect(eligibleTemplates(s).map((t) => t.id)).toContain('festivalScore');
+    } finally {
+      balance.festival.minFamilies = was;
+    }
+  });
+});
+
 describe('build goals', () => {
   it('complete when another building of the kind is finished', () => {
     const s = withGoal('raiseHouse');

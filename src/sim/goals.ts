@@ -23,8 +23,6 @@ export interface GoalTemplate {
   seasons?: Season[];
   /** When an unfinished goal lapses: at the end of the season it was offered in, or when winter begins. Never when absent. */
   until?: 'seasonEnd' | 'winter';
-  /** Fewest active families before the goal is offered. */
-  minFamilies?: number;
   /** A fixed target; stockpile goals use `base` and `perPerson` instead. */
   target?: number;
   resource?: Resource;
@@ -80,7 +78,8 @@ export function newAmbitions(): GameState['goals']['ambitions'] {
 }
 
 const freePlots = (s: GameState) => s.plots.filter((p) => !plotBuilt(s, p)).length;
-const roundTo5 = (n: number) => Math.round(n / 5) * 5;
+/** A stockpile target as a round number, in steps of `goals.roundTo`. */
+const roundTarget = (n: number) => Math.round(n / balance.goals.roundTo) * balance.goals.roundTo;
 
 /** The best skill (as a percentage) among villagers working the job. */
 const bestSkill = (s: GameState, job: string) => Math.round(Math.max(0, ...s.villagers.filter((v) => v.job === job).map((v) => (v.skills as Record<string, number>)[job] ?? 0)) * 100);
@@ -124,7 +123,7 @@ const isComplete = (s: GameState, g: Goal) => {
 };
 
 function targetOf(s: GameState, t: GoalTemplate): number {
-  return t.kind === 'stockpile' ? roundTo5(t.base! + t.perPerson! * s.villagers.length) : t.target!;
+  return t.kind === 'stockpile' ? roundTarget(t.base! + t.perPerson! * s.villagers.length) : t.target!;
 }
 
 /** The templates whose conditions hold now: right season, not already active or done, and something sensible to ask for. */
@@ -133,7 +132,6 @@ export function eligibleTemplates(s: GameState): GoalTemplate[] {
   return GOAL_TEMPLATES.filter((t) => {
     if (s.goals.active.some((g) => g.id === t.id) || (!t.repeatable && s.goals.completed.includes(t.id))) return false;
     if (t.seasons && !t.seasons.includes(season)) return false;
-    if (t.minFamilies && activeFamilies(s).length < t.minFamilies) return false;
     if (t.kind === 'festival' && !t.daysBefore && activeFamilies(s).length < balance.festival.minFamilies) return false;
     switch (t.kind) {
       case 'stockpile':
