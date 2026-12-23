@@ -276,7 +276,7 @@ describe('what a place gives', () => {
     expect(answerEvent(s, 0)).toMatch(/empty house/);
     expect(s.events.pending).toBeDefined();
     addBuilding(s, 'house', { x: home(s).x + 3, y: home(s).y, rot: 0 }, { done: true });
-    s.settlers = generateCandidate(s);
+    s.settlers = generateCandidate(s)!;
     expect(answerEvent(s, 0)).toMatch(/already asking/);
     s.settlers = undefined;
     expect(answerEvent(s, 0)).toBeNull();
