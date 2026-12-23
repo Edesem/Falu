@@ -390,8 +390,10 @@ export interface GoalNotice {
 
 export interface GoalsState {
   active: Goal[];
-  /** Ids of the goals done so far; none is offered again. */
+  /** Ids of the goals done so far, once for each time. */
   completed: string[];
+  /** The year each goal was last completed in; it is offered again from the next. */
+  doneYear: Record<string, number>;
   /** Completed goals the screen has not yet celebrated. */
   notices: GoalNotice[];
   /** Long optional goals: the one pinned to the strip, the ones achieved, and whether the village has ever traded. */

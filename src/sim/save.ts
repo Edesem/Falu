@@ -7,6 +7,7 @@ import { emptyExplored, revealVillage } from './fog';
 import { placeHall } from './hall';
 import { oldLogKind } from './oldNews';
 import { homeDoor } from './orders';
+import { calendarOf } from './calendar';
 import { dropUnknown as dropUnknownGoals, fillGoals, newAmbitions, newGoals } from './goals';
 import { newEvents } from './events';
 import { newProgression, takePresent, TIERS } from './progression';
@@ -185,6 +186,11 @@ export function deserialize(json: string): GameState {
   if (!state.goals) {
     state.goals = newGoals();
     fillGoals(state);
+  }
+  // Goals came back once a year: what an older save had done counts as done this year.
+  if (!state.goals.doneYear) {
+    const { year } = calendarOf(state.day);
+    state.goals.doneYear = Object.fromEntries(state.goals.completed.map((id) => [id, year]));
   }
   if (!state.goals.ambitions) {
     state.goals.ambitions = newAmbitions();

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addBuilding } from './building';
 import balance from './balance.json';
-import { beautyOf, beautyScore, streetIsClean } from './beauty';
+import { beautyOf, newcomerBeauty, beautyScore, streetIsClean } from './beauty';
 import { createFullVillage, createInitialState, type GameState } from './state';
 import { festivalProblems, holdFestival } from './festival';
 import { ambitionProgress, availableAmbitions } from './goals';
@@ -165,14 +165,26 @@ describe('what beauty feeds', () => {
     plain.nodes = [];
     const pretty = great();
     pretty.nodes = [];
+    for (const kind of ['reformedChurch', 'catholicChurch', 'unitarianChurch'] as const) addBuilding(pretty, kind, { x: 90, y: 90, rot: 0 }, { done: true });
     const houses = pretty.buildings.filter((b) => b.kind === 'house' && b.done);
     for (const h of houses) for (let i = 0; i < B.treesPerHouseMax; i++) pretty.nodes.push(tree(h.x + 1 + i * 0.3, h.y + 2));
-    expect(beautyOf(plain)).toBeLessThan(B.newcomerFrom);
+    expect(beautyOf(plain)).toBeLessThan(newcomerBeauty(plain));
     holdFestival(plain, 'harvest');
-    expect(beautyOf(pretty)).toBeGreaterThanOrEqual(B.newcomerFrom);
+    expect(beautyOf(pretty)).toBeGreaterThanOrEqual(newcomerBeauty(pretty));
     holdFestival(pretty, 'harvest');
     expect(plain.festival.offer).toBeDefined();
     expect(pretty.festival.offer!.candidates.length).toBe(plain.festival.offer!.candidates.length + 1);
     expect(pretty.festival.offer!.picks).toBe(plain.festival.offer!.picks + 1);
+  });
+
+  it('asks a bigger village for more beauty, and never less than the floor', () => {
+    const s = createFullVillage();
+    s.buildings = s.buildings.filter((b) => b.kind !== 'house');
+    expect(newcomerBeauty(s)).toBe(B.newcomerFloor);
+    for (let i = 0; i < 4; i++) withHouse(s, 10 + i * 6, 40);
+    expect(newcomerBeauty(s)).toBe(B.newcomerFloor); // four houses with trees, a street and content families (32) are not enough
+    expect(newcomerBeauty(s)).toBeGreaterThan(4 * (B.treesPerHouseMax * B.treePoints + B.pathPoints + B.contentPoints));
+    for (let i = 0; i < 16; i++) withHouse(s, 10 + i * 6, 60);
+    expect(newcomerBeauty(s)).toBe(20 * B.newcomerPerHouse);
   });
 });
