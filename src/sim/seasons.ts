@@ -111,6 +111,7 @@ export function startSeason(state: GameState): void {
   // Told in spring, once the winter's evenings are over (the record is cleared when the next winter starts).
   const fono = season === SEASONS[0] ? fonoSummary(state) : undefined;
   const tier = tierSummary(state);
+  state.progression.toldTier = state.progression.tier;
   state.summary = {
     year,
     season,

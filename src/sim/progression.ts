@@ -297,14 +297,13 @@ export function dismissPromotion(state: GameState): void {
   if (queue.length === 0) state.progression.promoted = undefined;
 }
 
-/** A line for the season summary when the village has grown a tier since the last one; null when it has not. */
+/** A line for the season summary naming every tier gained since the last one told; null when there is none. Marking them told is the caller's job. */
 export function tierSummary(state: GameState): string | null {
   const p = state.progression;
-  const told = p.toldTier ?? p.tier;
-  p.toldTier = p.tier;
-  if (p.tier <= told) return null;
-  const t = TIERS[p.tier];
-  return `${state.villageName} is now a ${t.name.en.toLowerCase()} (${t.name.hu}).`;
+  const gained = TIERS.slice((p.toldTier ?? p.tier) + 1, p.tier + 1).map((t) => `${t.name.en.toLowerCase()} (${t.name.hu})`);
+  if (gained.length === 0) return null;
+  if (gained.length === 1) return `${state.villageName} is now a ${gained[0]}.`;
+  return `${state.villageName} has grown into a ${gained.join(', then a ')}.`;
 }
 
 /** A new game starts at the homestead with nothing learned. */
@@ -346,7 +345,7 @@ export function checkTier(state: GameState): void {
   for (let p = tierProgress(state); p.next && p.met; p = tierProgress(state)) {
     state.progression.tier++;
     (state.progression.promoted ??= []).push(state.progression.tier);
-    addLog(state, 'growth', `Falu grew from ${p.current.name.en} (${p.current.name.hu}) to ${p.next.name.en} (${p.next.name.hu}).`, { chronicle: true, topic: p.next.name.en });
+    addLog(state, 'growth', `${state.villageName} grew from ${p.current.name.en} (${p.current.name.hu}) to ${p.next.name.en} (${p.next.name.hu}).`, { chronicle: true, topic: p.next.name.en });
     if (state.buildings.some((b) => b.kind === 'villageHall')) addLog(state, 'growth', `The ${p.current.hall.en.toLowerCase()} has grown into a ${p.next.hall.en.toLowerCase()} (${p.next.hall.hu}).`, { chronicle: true, topic: p.next.name.en });
     grantRenown(state, p.next.reward, `reaching ${p.next.name.en} status`, p.next.name.en);
   }

@@ -6,6 +6,7 @@ import { stepRounds } from './rounds';
 import balance from './balance.json';
 import { applyCommand, type Command } from './commands';
 import { bedtimeOf } from './bedtime';
+import { updateNextFestival } from './festival';
 import { WORK_DAY, finishSite, nightStartOf, stepWork } from './orders';
 import { deserialize, readMoment, serialize, type Moment, type SavedClock } from './save';
 import {
@@ -85,7 +86,13 @@ export class GameStore {
 
   constructor(state: GameState = createInitialState(), public storage: SaveStorage = browserStorage) {
     this.state = state;
+    this.fillNextFestival();
     this.nightStart = nightStartFor(state);
+  }
+
+  /** The next festival is looked up by the daily tick; a new game or an older save has not had one. */
+  private fillNextFestival(): void {
+    if (!this.state.festival.next) updateNextFestival(this.state);
   }
 
   /** How far through the current day the clock is (0..1), for animation. */
@@ -137,6 +144,7 @@ export class GameStore {
    */
   private start({ clock, view }: Moment = {}): void {
     this.gameId++;
+    this.fillNextFestival();
     this.speed = this.windowOpen() ? 'paused' : (clock?.speed ?? 'normal');
     this.skippedWhilePaused = false;
     this.carryMs = clock?.ms ?? 0;
@@ -329,9 +337,12 @@ export class GameStore {
 
   /** Dev tool: sets the village's tier (index) without requirements, Renown or chronicle. */
   setTier(tier: number): void {
-    this.state.progression.tier = Math.max(0, Math.min(TIERS.length - 1, Math.floor(tier)));
-    this.state.progression.promoted = undefined;
-    this.state.progression.toldTier = undefined;
+    const p = this.state.progression;
+    const told = p.toldTier ?? p.tier;
+    p.tier = Math.max(0, Math.min(TIERS.length - 1, Math.floor(tier)));
+    p.promoted = undefined;
+    // A tier gained this way still gets its summary line; one given up is told afresh when regained.
+    p.toldTier = Math.min(told, p.tier);
     this.changed();
   }
 

@@ -51,7 +51,7 @@ export function useGameSounds(): void {
     let snapshot = takeSnapshot(store.state);
     const follow = () => {
       const next = takeSnapshot(store.state);
-      if (store.gameId === gameId) for (const e of soundEventsBetween(snapshot, next)) audio.play(e, store.state.progression.promoted?.[0] ?? next.tier, next.festivalId);
+      if (store.gameId === gameId) for (const e of soundEventsBetween(snapshot, next)) audio.play(e, next.tierCard, next.festivalId);
       gameId = store.gameId;
       snapshot = next;
       audio.setSeason(calendarOf(store.state.day).season);
