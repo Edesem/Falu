@@ -9,7 +9,8 @@ import { fameProducts } from './fame';
 import type { GameState, WorkJob } from './state';
 import { productDefs } from './workshops';
 
-export type UpgradeId = 'seed' | 'tools';
+export const UPGRADE_IDS = ['seed', 'tools'] as const;
+export type UpgradeId = (typeof UPGRADE_IDS)[number];
 const P = balance.purchases;
 
 export const upgradeLevel = (state: GameState, id: UpgradeId): number => state.purchases?.[id] ?? 0;
@@ -22,7 +23,7 @@ const marketOpen = (state: GameState) => !!state.market?.open && state.market.da
 
 export function buyUpgrade(state: GameState, id: UpgradeId): string | null {
   if (!marketOpen(state)) return 'The market is not open today';
-  if (!Object.hasOwn(P, id) || id === ('hire' as string)) return 'There is nothing like that to buy';
+  if (!UPGRADE_IDS.includes(id)) return 'There is nothing like that to buy';
   if (upgradeLevel(state, id) >= P[id].max) return `There is no better ${id === 'seed' ? 'seed' : 'tools'} to be had`;
   const cost = upgradeCost(state, id);
   if (state.resources.coins + 1e-9 < cost) return 'Not enough coins';
