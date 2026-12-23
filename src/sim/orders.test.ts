@@ -14,7 +14,9 @@ import { createFullVillage, type GameState, type Villager } from './state';
 import { gatherable, isStump, plantProblem, regrowthPerDay, type GameNode, type NodeKind } from './nodes';
 import { advanceDay, dailyDelta } from './tick';
 import { dailyHeatingNeed } from './winter';
-import { villagerPosition } from './positions';
+import { carolRoute, villagerPosition } from './positions';
+import { inSolid } from './solid';
+import type { Building } from './map';
 import { buildSpot } from './slots';
 import { unlockAll } from './unlocks';
 
@@ -716,6 +718,35 @@ describe('dropOffPoint', () => {
   });
 });
 
+describe('a house door spot beside a neighbour (#697)', () => {
+  const setup = (rot = 0) => {
+    const s = createFullVillage(1);
+    const v = s.villagers.find((o) => o.age >= 20)!;
+    const house = s.buildings.find((b) => b.kind === 'house' && b.familyId === v.familyId)!;
+    house.rot = rot;
+    // A storehouse close against the side the door spot is on.
+    const [x, y] = yardPoint(house);
+    const store: Building = { id: 9999, kind: 'storehouse', x: x + Math.cos(rot) * 0.6, y: y + Math.sin(rot) * 0.6, rot, w: 1.6, h: 1.2, done: true, required: 1, progress: 1 };
+    s.buildings.push(store);
+    expect(inSolid(s.buildings, x, y)).toBe(true);
+    return { s, v, house };
+  };
+
+  it('is on another side of the house, never inside the neighbour', () => {
+    for (const rot of [0, 2.1]) {
+      const { s, v, house } = setup(rot);
+      const [x, y] = homeDoor(s, v);
+      expect(inSolid(s.buildings, x, y)).toBe(false);
+      expect(Math.hypot(x - house.x, y - house.y)).toBeLessThan(1.5);
+    }
+  });
+
+  it('is where the carol singers stop too', () => {
+    const { s, v } = setup();
+    expect(carolRoute(s)).toContainEqual(homeDoor(s, v));
+  });
+});
+
 describe('ordering a villager to walk to a point', () => {
   const goTo = (s: GameState, who: Villager, x: number, y: number) =>
     applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'point', x, y } });
@@ -1075,6 +1106,31 @@ describe('carrying capacity and gather pace', () => {
     const { s, who } = setup();
     const { work } = tripSeconds(s, who, 'tree', 0, 0, 10);
     expect(work).toBeCloseTo(10 * (balance.orders.gather.tree.secondsPerUnit / (1 + (who.skills.woodcutter ?? 0))), 6);
+  });
+});
+
+describe('bought tools speed hand-given orders too (#583)', () => {
+  const level = 2;
+  const faster = 1 + level * balance.purchases.tools.bonus;
+
+  it('a gathering order goes faster', () => {
+    const { s, who } = setup();
+    const plain = tripSeconds(s, who, 'tree', 0, 0, 10).work;
+    s.purchases = { seed: 0, tools: level };
+    expect(tripSeconds(s, who, 'tree', 0, 0, 10).work).toBeCloseTo(plain / faster);
+  });
+
+  it('a building order goes faster', () => {
+    const built = (tools: number) => {
+      const { s, who } = setup();
+      s.purchases = { seed: 0, tools };
+      const b = { id: 9001, kind: 'storehouse' as const, x: 1.5, y: 1.5, rot: 0, w: 1, h: 1, progress: 0, required: 10000, done: false };
+      s.buildings.push(b);
+      applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'building', id: b.id } });
+      days(s, 2);
+      return b.progress;
+    };
+    expect(built(level)).toBeGreaterThan(built(0) * 1.01);
   });
 });
 

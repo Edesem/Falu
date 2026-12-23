@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
-import { cachedBuildingPreview, requestBuildingPreview } from './buildingPreview';
+import * as THREE from 'three';
+import { BUILDABLE_KINDS } from '../sim/map';
+import { cachedBuildingPreview, PREVIEW_EYE, previewTurn, requestBuildingPreview } from './buildingPreview';
 
 describe('buildingPreview', () => {
   it('keeps one picture of the sign for each village name', async () => {
@@ -34,5 +36,16 @@ describe('buildingPreview', () => {
     const dressed = { size: 'large', roof: 'shingle', porch: true, shutters: '#3b6ea5' } as const;
     expect(await requestBuildingPreview('house', dressed)).toBeNull();
     expect(cachedBuildingPreview('house', dressed)).toBeNull();
+  });
+
+  it('turns every building so its front faces the camera (#688)', () => {
+    const toEye = new THREE.Vector3(PREVIEW_EYE.x, 0, PREVIEW_EYE.z).normalize();
+    // Fronts face local -z, but a bench is sat on and a notice board is read from its +z side.
+    const backwards = ['bench', 'noticeBoard'];
+    for (const kind of BUILDABLE_KINDS) {
+      const front = new THREE.Vector3(0, 0, backwards.includes(kind) ? 1 : -1).applyEuler(new THREE.Euler(0, previewTurn(kind), 0));
+      // Well round to the front, not merely edge-on.
+      expect(front.dot(toEye), kind).toBeGreaterThan(0.7);
+    }
   });
 });

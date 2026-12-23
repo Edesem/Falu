@@ -96,6 +96,30 @@ describe('the flock', () => {
     expect(sheepOf(s).map((n) => [n.x, n.y])).toEqual(before);
   });
 
+  it('sheep walking one behind another all take the full step: none is blocked by where the one ahead stood (#657)', () => {
+    const s = fresh();
+    const [cx, cy] = centre(s);
+    const flock = sheepOf(s).slice(0, 4);
+    s.nodes = [flock[0]];
+    // One sheep alone shows which way the day leads.
+    [flock[0].x, flock[0].y] = [cx, cy];
+    wanderFlock(s);
+    const [dx, dy] = [flock[0].x - cx, flock[0].y - cy];
+    const len = Math.hypot(dx, dy);
+    // Now a file of them along that way, the hindmost first in the list.
+    s.nodes = flock;
+    flock.forEach((n, i) => {
+      n.x = cx + (dx / len) * 0.7 * (i - 1.5);
+      n.y = cy + (dy / len) * 0.7 * (i - 1.5);
+    });
+    const before = flock.map((n) => [n.x, n.y]);
+    wanderFlock(s);
+    flock.forEach((n, i) => {
+      expect(n.x - before[i][0]).toBeCloseTo(dx);
+      expect(n.y - before[i][1]).toBeCloseTo(dy);
+    });
+  });
+
   it('is the same for the same village and day', () => {
     const a = fresh();
     const b = fresh();

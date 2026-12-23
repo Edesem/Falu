@@ -39,7 +39,7 @@ export interface GroundWeights {
   w3: Uint8Array;
   /** What was last written, so a sync can redo only what changed. */
   painted?: { season: Season; features: Feature[] };
-  /** The world box the last sync repainted (null when it changed nothing), for what stands on the ground to follow. */
+  /** The world box where the last sync found the land changed (null when it did not), for what stands on the ground to follow. */
   changed?: { minX: number; minY: number; maxX: number; maxY: number } | null;
 }
 
@@ -121,6 +121,37 @@ function obbSignedDistance(o: Obb, x: number, y: number): number {
   const lx = Math.abs(dx * c + dy * s) - o.w / 2;
   const ly = Math.abs(-dx * s + dy * c) - o.h / 2;
   return Math.hypot(Math.max(lx, 0), Math.max(ly, 0)) + Math.min(Math.max(lx, ly), 0);
+}
+
+/** Writes the season's meadow colour (`w2` RGB) for the texels in `box`: the only part of the maps a season changes. */
+function paintMeadow({ width: W, w2 }: GroundWeights, season: Season, { x0, y0, x1, y1 }: { x0: number; y0: number; x1: number; y1: number }): void {
+  // On a coarse lattice anchored at texel 0 so a partial update reads the same lattice as a full one.
+  const gx0 = Math.floor(x0 / MEADOW_STEP);
+  const gy0 = Math.floor(y0 / MEADOW_STEP);
+  const gw = Math.ceil(x1 / MEADOW_STEP) - gx0 + 1;
+  const gh = Math.ceil(y1 / MEADOW_STEP) - gy0 + 1;
+  const grid = new Float32Array(gw * gh * 3);
+  for (let j = 0; j < gh; j++)
+    for (let i = 0; i < gw; i++)
+      grid.set(meadowColor(((gx0 + i) * MEADOW_STEP + 0.5) / WEIGHT_PX, ((gy0 + j) * MEADOW_STEP + 0.5) / WEIGHT_PX, season), (j * gw + i) * 3);
+  for (let ty = y0; ty < y1; ty++)
+    for (let tx = x0; tx < x1; tx++) {
+      const o = (ty * W + tx) * 4;
+      // Bilinear from the coarse lattice.
+      const fx = (tx - gx0 * MEADOW_STEP) / MEADOW_STEP;
+      const fy = (ty - gy0 * MEADOW_STEP) / MEADOW_STEP;
+      const ix = Math.floor(fx);
+      const iy = Math.floor(fy);
+      const ax = fx - ix;
+      const ay = fy - iy;
+      for (let k = 0; k < 3; k++) {
+        const a = grid[(iy * gw + ix) * 3 + k];
+        const b = grid[(iy * gw + ix + 1) * 3 + k];
+        const c = grid[((iy + 1) * gw + ix) * 3 + k];
+        const d = grid[((iy + 1) * gw + ix + 1) * 3 + k];
+        w2[o + k] = byte((a * (1 - ax) + b * ax) * (1 - ay) + (c * (1 - ax) + d * ax) * ay);
+      }
+    }
 }
 
 /** Writes the weights for the texels inside `rect` (world units; the whole map when omitted). */
@@ -229,16 +260,6 @@ export function updateGroundWeights(
   const pathHalf = balance.paths.width / 2;
   const pathSoft = balance.paths.softEdge;
 
-  // The meadow colour, on a coarse lattice anchored at texel 0 so a partial update reads the same lattice as a full one.
-  const gx0 = Math.floor(x0 / MEADOW_STEP);
-  const gy0 = Math.floor(y0 / MEADOW_STEP);
-  const gw = Math.ceil(x1 / MEADOW_STEP) - gx0 + 1;
-  const gh = Math.ceil(y1 / MEADOW_STEP) - gy0 + 1;
-  const grid = new Float32Array(gw * gh * 3);
-  for (let j = 0; j < gh; j++)
-    for (let i = 0; i < gw; i++)
-      grid.set(meadowColor(((gx0 + i) * MEADOW_STEP + 0.5) / WEIGHT_PX, ((gy0 + j) * MEADOW_STEP + 0.5) / WEIGHT_PX, season), (j * gw + i) * 3);
-
   for (let ty = y0; ty < y1; ty++) {
     const y = (ty + 0.5) / WEIGHT_PX;
     for (let tx = x0; tx < x1; tx++) {
@@ -263,27 +284,15 @@ export function updateGroundWeights(
       w2[o + 3] = byte(pitW * keep);
       w3[o] = byte(rowAngle[i] / Math.PI);
       w3[o + 1] = byte(gardenW * keep);
-      // Meadow colour: bilinear from the coarse lattice.
-      const fx = (tx - gx0 * MEADOW_STEP) / MEADOW_STEP;
-      const fy = (ty - gy0 * MEADOW_STEP) / MEADOW_STEP;
-      const ix = Math.floor(fx);
-      const iy = Math.floor(fy);
-      const ax = fx - ix;
-      const ay = fy - iy;
-      for (let k = 0; k < 3; k++) {
-        const a = grid[(iy * gw + ix) * 3 + k];
-        const b = grid[(iy * gw + ix + 1) * 3 + k];
-        const c = grid[((iy + 1) * gw + ix) * 3 + k];
-        const d = grid[((iy + 1) * gw + ix + 1) * 3 + k];
-        w2[o + k] = byte((a * (1 - ax) + b * ax) * (1 - ay) + (c * (1 - ax) + d * ax) * ay);
-      }
     }
   }
+  paintMeadow(out, season, box);
 }
 
 /**
  * Brings the weights up to date with the state, rewriting only the area around what changed since the last sync
- * (the whole map for a first sync or a new season). Returns whether anything was written.
+ * (the whole map for a first sync). A new season repaints only the meadow colour, over the whole map. Returns whether anything was
+ * written; `out.changed` is where the land itself was repainted.
  *
  * The weights and their textures are sized once for a map: the view is rebuilt for every game (`VillageView` is keyed
  * by the game id), so a state with a map of another size is a bug, and throws rather than mis-indexing the buffers.
@@ -293,13 +302,13 @@ export function syncGroundWeights(out: GroundWeights, s: GameState, season: Seas
     throw new Error(`ground weights are ${out.width}x${out.height} texels but the map needs another size: rebuild the view for a new map`);
   const features = groundFeatures(s);
   const prev = out.painted;
-  const fresh = !prev || prev.season !== season;
-  const rect = fresh ? { minX: 0, minY: 0, maxX: s.map.width, maxY: s.map.height } : dirtyRect(prev.features, features);
+  const rect = prev ? dirtyRect(prev.features, features) : { minX: 0, minY: 0, maxX: s.map.width, maxY: s.map.height };
+  const turned = !!prev && prev.season !== season;
   out.painted = { season, features };
   out.changed = rect;
-  if (!rect) return false;
-  updateGroundWeights(out, s, season, rect);
-  return true;
+  if (turned) paintMeadow(out, season, { x0: 0, y0: 0, x1: out.width, y1: out.height });
+  if (rect) updateGroundWeights(out, s, season, rect);
+  return turned || !!rect;
 }
 
 /** The weights at a world point (nearest texel), as 0..1 numbers; the meadow colour is sRGB 0..1. */

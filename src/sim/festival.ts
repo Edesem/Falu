@@ -335,69 +335,75 @@ function between(state: GameState, lo: number, hi: number): number {
   return lo + Math.floor(nextRandom(state) * (hi - lo + 1));
 }
 
-/** The first palette colour no family in the village, or already offered, is wearing. */
+/** The families waiting for an answer, at the empty house or in a festival's offer. */
+function waitingFamilies(state: GameState): FamilyCandidate[] {
+  return [...(state.settlers ? [state.settlers] : []), ...(state.festival.offer?.candidates ?? [])];
+}
+
+/** The first palette colour no family in the village, waiting for an answer or already offered, is wearing. */
 function freeColor(state: GameState, others: FamilyCandidate[]): string {
-  const used = new Set([...activeFamilies(state).map((f) => f.color), ...others.map((c) => c.color)]);
+  const used = new Set([...activeFamilies(state), ...waitingFamilies(state), ...others].map((f) => f.color));
   return families.colors.find((c) => !used.has(c)) ?? families.colors[(state.families.length + others.length) % families.colors.length];
 }
 
 /** The surnames already borne, or spoken for by a family waiting for an answer; `others` as in `generateCandidate`. */
 export function takenSurnames(state: GameState, others: FamilyCandidate[] = []): Set<string> {
-  const waiting = [...(state.settlers ? [state.settlers] : []), ...(state.festival.offer?.candidates ?? [])];
-  return new Set([...state.families, ...waiting, ...others].map((f) => f.surname));
+  return new Set([...state.families, ...waitingFamilies(state), ...others].map((f) => f.surname));
 }
 
-/** A family that might ask to join; `others` are the families already offered alongside it. */
-export function generateCandidate(state: GameState, others: FamilyCandidate[] = [], wantedTrade?: WorkJob): FamilyCandidate {
-  let taken = takenSurnames(state, others);
-  // With no other name left, a waiting family's name is drawn again rather than failing.
-  if (!wantedTrade && !Object.values(families.surnames).some((list) => list.some((x) => !taken.has(x.surname) && !(x as { fame?: boolean }).fame))) {
-    taken = new Set([...state.families, ...others].map((f) => f.surname));
-  }
+type SurnameOption = { surname: string; trade: string[]; fame?: boolean };
+
+/** The names of `culture` a newcomer may draw: a wanted trade's, or else any that no fame brings. */
+function surnameOptions(culture: Culture, taken: Set<string>, wantedTrade?: WorkJob): SurnameOption[] {
+  return (families.surnames[culture] as SurnameOption[]).filter((x) => !taken.has(x.surname) && (wantedTrade ? x.trade.includes(wantedTrade) : !x.fame));
+}
+
+/** Whether any family is left to ask to join unprompted. */
+export function hasNewcomerName(state: GameState, others: FamilyCandidate[] = []): boolean {
+  const taken = takenSurnames(state, others);
+  return Object.keys(families.surnames).some((c) => surnameOptions(c as Culture, taken).length > 0);
+}
+
+/** A family that might ask to join, or undefined when no surname is left for one; `others` are the families already offered alongside it. */
+export function generateCandidate(state: GameState, others: FamilyCandidate[] = [], wantedTrade?: WorkJob): FamilyCandidate | undefined {
+  const taken = takenSurnames(state, others);
   const allCultures = Object.entries(families.cultureWeights) as [Culture, number][];
-  // A wanted trade is drawn only from cultures that still have a family of it, so the draw never misses.
-  const cultures = wantedTrade
-    ? allCultures.filter(([c]) => families.surnames[c].some((x) => x.trade.includes(wantedTrade) && !taken.has(x.surname)))
-    : allCultures;
-  if (cultures.length === 0) throw new Error('No free surnames left');
-  const total = wantedTrade ? cultures.reduce((sum, [, w]) => sum + w, 0) : 1;
-  for (let attempt = 0; attempt < 50; attempt++) {
-    let r = nextRandom(state) * total;
-    let culture: Culture = cultures[0][0];
-    for (const [c, w] of cultures) {
-      if (r < w) {
-        culture = c;
-        break;
-      }
-      r -= w;
+  // Drawn only from cultures that still have a name for it, so the draw never misses.
+  const cultures = allCultures.filter(([c]) => surnameOptions(c, taken, wantedTrade).length > 0);
+  if (cultures.length === 0) return undefined;
+  const total = !wantedTrade && cultures.length === allCultures.length ? 1 : cultures.reduce((sum, [, w]) => sum + w, 0);
+  let r = nextRandom(state) * total;
+  let culture: Culture = cultures[0][0];
+  for (const [c, w] of cultures) {
+    if (r < w) {
+      culture = c;
+      break;
     }
-    const options = families.surnames[culture].filter((x) => !taken.has(x.surname) && (wantedTrade ? x.trade.includes(wantedTrade) : !(x as { fame?: boolean }).fame));
-    if (options.length === 0) continue;
-    const { surname, trade } = pick(state, options);
-    const [lo, hi] = culture === 'saxon' ? families.size.saxon : families.size.default;
-    const size = between(state, lo, hi);
-    const names = families.givenNames[culture];
-    const named = (sex: 'f' | 'm') => nameOfSex(names, sex, () => nextRandom(state));
-    const members: FamilyCandidate['members'] = [
-      { name: named('m'), age: between(state, 24, 45), sex: 'm' },
-      { name: named('f'), age: between(state, 22, 42), sex: 'f' },
-    ];
-    while (members.length < size) {
-      const elder = members.length === 4 || (members.length === 2 && nextRandom(state) < 0.25);
-      const sex = nextRandom(state) < balance.life.girlChance ? 'f' : 'm';
-      members.push({ name: named(sex), age: elder ? between(state, 60, 70) : between(state, 2, 14), sex });
-    }
-    const [sLo, sHi] = families.newcomerTradeSkill;
-    return {
-      surname,
-      culture,
-      trade: trade as WorkJob[],
-      tradeSkill: Math.round((sLo + nextRandom(state) * (sHi - sLo)) * 100) / 100,
-      color: freeColor(state, others),
-      members,
-    };
+    r -= w;
   }
-  throw new Error('No free surnames left');
+  const { surname, trade } = pick(state, surnameOptions(culture, taken, wantedTrade));
+  const [lo, hi] = culture === 'saxon' ? families.size.saxon : families.size.default;
+  const size = between(state, lo, hi);
+  const names = families.givenNames[culture];
+  const named = (sex: 'f' | 'm') => nameOfSex(names, sex, () => nextRandom(state));
+  const members: FamilyCandidate['members'] = [
+    { name: named('m'), age: between(state, 24, 45), sex: 'm' },
+    { name: named('f'), age: between(state, 22, 42), sex: 'f' },
+  ];
+  while (members.length < size) {
+    const elder = members.length === 4 || (members.length === 2 && nextRandom(state) < 0.25);
+    const sex = nextRandom(state) < balance.life.girlChance ? 'f' : 'm';
+    members.push({ name: named(sex), age: elder ? between(state, 60, 70) : between(state, 2, 14), sex });
+  }
+  const [sLo, sHi] = families.newcomerTradeSkill;
+  return {
+    surname,
+    culture,
+    trade: trade as WorkJob[],
+    tradeSkill: Math.round((sLo + nextRandom(state) * (sHi - sLo)) * 100) / 100,
+    color: freeColor(state, others),
+    members,
+  };
 }
 
 function refundChoices(state: GameState, id: string): void {
@@ -504,7 +510,12 @@ export function holdFestival(state: GameState, id = 'harvest'): void {
   const offered = small ? 0 : def.newcomers[tier] ?? 0;
   if (offered === 0 || state.festival.offer) return; // families already waiting for an answer are not replaced
   const candidates: FamilyCandidate[] = [];
-  for (let i = 0; i < offered; i++) candidates.push(generateCandidate(state, candidates));
+  const draw = (trade?: WorkJob) => {
+    const c = generateCandidate(state, candidates, trade);
+    if (c) candidates.push(c);
+    return !!c;
+  };
+  for (let i = 0; i < offered; i++) draw();
   // A famous product draws one more family who wants that trade, and the village may welcome one more.
   const taken = takenSurnames(state, candidates);
   const trades = famous
@@ -512,14 +523,13 @@ export function holdFestival(state: GameState, id = 'harvest'): void {
     .filter((t) => t && Object.values(families.surnames).some((list) => list.some((x) => x.trade.includes(t) && !taken.has(x.surname)))); // only trades with a family left to draw
   let picks = offered - 1;
   if (trades.length) {
-    candidates.push(generateCandidate(state, candidates, trades[Math.floor(nextRandom(state) * trades.length)]));
-    picks += 1;
+    if (draw(trades[Math.floor(nextRandom(state) * trades.length)])) picks += 1;
   }
   // A very pretty village draws one more family, and the village may welcome one more.
   if (beautyOf(state) >= balance.beauty.newcomerFrom) {
-    candidates.push(generateCandidate(state, candidates));
-    picks += 1;
+    if (draw()) picks += 1;
   }
+  if (candidates.length === 0) return;
   picks = Math.min(picks, candidates.length);
   state.festival.offer = { candidates, picks };
 }
@@ -590,13 +600,27 @@ export function askToSettle(state: GameState): void {
   if (state.settlers) return;
   const free = state.buildings.some((b) => b.kind === 'house' && b.done && b.familyId === undefined);
   if (!free || activeFamilies(state).some((f) => f.waitingSinceDay !== undefined)) return;
-  state.settlers = generateCandidate(state);
-  addLog(state, 'people', `The ${state.settlers.surname} family asks to settle in the empty house.`);
+  const candidate = generateCandidate(state);
+  if (!candidate) return;
+  state.settlers = candidate;
+  addLog(state, 'people', `The ${candidate.surname} family asks to settle in the empty house.`);
+}
+
+/** Why these waiting families cannot be welcomed: a save from before surnames were reserved may hold one already borne (#788). */
+function surnameClash(state: GameState, picked: FamilyCandidate[]): string | null {
+  const borne = new Set(state.families.map((f) => f.surname));
+  for (const { surname } of picked) {
+    if (borne.has(surname)) return `There has already been a ${surname} family in the village`;
+    borne.add(surname);
+  }
+  return null;
 }
 
 export function answerSettlers(state: GameState, accept: boolean): string | null {
   const c = state.settlers;
   if (!c) return 'Nobody is asking to settle';
+  const clash = accept ? surnameClash(state, [c]) : null;
+  if (clash) return clash;
   state.settlers = undefined;
   const free = state.buildings.some((b) => b.kind === 'house' && b.done && b.familyId === undefined);
   if (accept && !free) return 'The empty house has been taken';
@@ -611,6 +635,8 @@ export function chooseNewcomers(state: GameState, picks: number[]): string | nul
   if (picks.length > offer.picks) return `You can only welcome ${offer.picks} ${offer.picks === 1 ? 'family' : 'families'}`;
   if (new Set(picks).size !== picks.length) return 'You cannot welcome the same family twice';
   if (picks.some((i) => !Number.isInteger(i) || !offer.candidates[i])) return 'There is no such family in the offer';
+  const clash = surnameClash(state, picks.map((i) => offer.candidates[i]));
+  if (clash) return clash;
   for (const i of picks) welcomeFamily(state, offer.candidates[i]);
   state.festival.offer = undefined;
   return null;

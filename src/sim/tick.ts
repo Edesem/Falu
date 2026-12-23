@@ -3,7 +3,6 @@ import { wanderFlock } from './flock';
 import { recoverWear, wearWalkedDay } from './wear';
 import balance from './balance.json';
 import { calendarOf } from './calendar';
-import { activePerks } from './cultures';
 import { checkGoals, expireGoals, fillGoals } from './goals';
 import { decayFame } from './fame';
 import { openMarket } from './market';
@@ -18,10 +17,10 @@ import { dailyGathering, nightStartOf, runOrders, startDay, stepWork } from './o
 import { arriveAtPlaces, dailyPlaces, noticePlaces } from './places';
 import { startSeason } from './seasons';
 import { activeFamilies, RESOURCES, type GameState, type Resources } from './state';
-import { checkTier, ruleModifier } from './progression';
+import { checkTier } from './progression';
 import { updateDecor } from './decor';
 import { dailyFoodNeed, dailyHeatingNeed, fonoCanHeat, heatAndFeed, spoilFood, updateHardship } from './winter';
-import { addStock, isProduct, planWorkshops, productDefs, productsEaten, productSpoilage, runWorkshops, spoilProducts, stockOf, workshopStocks } from './workshops';
+import { addStock, hasLearned, isProduct, planWorkshops, runWorkshops, spoilProducts, stockOf, workshopStocks } from './workshops';
 
 export { dailyFoodNeed };
 
@@ -30,48 +29,50 @@ export type Delta = Resources & Record<string, number>;
 
 /** Expected change per day for each resource and product (shown in the top bar). */
 export function dailyDelta(state: GameState): Delta {
-  // Like advanceDay, the day's work sees the forest after overnight regrowth; only the trees are copied, so the real ones stay.
-  const day = { ...state, nodes: state.nodes.map((n) => (n.kind === 'tree' ? { ...n } : n)) };
+  // The day is played out, in `advanceDay`'s order, on a copy of whatever it changes. Like advanceDay, the work sees
+  // the forest after overnight regrowth.
+  const day: GameState = {
+    ...state,
+    nodes: state.nodes.map((n) => (n.kind === 'tree' ? { ...n } : n)),
+    resources: { ...state.resources },
+    products: { ...state.products },
+    families: state.families.map((f) => ({ ...f })),
+    fono: { ...state.fono },
+  };
   regrowForests(day);
   const produced = dailyProduction(day);
+  const fonoWarm = fonoWarmToday(day);
   const gathered = dailyGathering(day);
-  const delta = Object.fromEntries(RESOURCES.map((r) => [r, (produced[r] ?? 0) + (gathered[r] ?? 0)])) as Delta;
-  // Workshops run after the day's work, on what the stores then hold, as in advanceDay.
-  const grain = dailyGrain(day);
-  if (grain > 0 && isProduct('grain')) delta.grain = grain;
-  const workshops = planWorkshops(state, workshopStocks(state, { ...Object.fromEntries(RESOURCES.map((r) => [r, delta[r]])), grain: delta.grain ?? 0 }), fonoWarmToday(day));
-  for (const [id, n] of Object.entries(workshops.made)) delta[id] = (delta[id] ?? 0) + n;
-  for (const [id, n] of Object.entries(workshops.used)) delta[id] = (delta[id] ?? 0) - n;
-  // Bread covers what the food falls short of at its own value, as at the table in `heatAndFeed`.
-  const need = dailyFoodNeed(state);
-  const short = Math.max(0, need - Math.max(0, state.resources.food + delta.food));
-  const bread = isProduct('bread') ? Math.min(Math.max(0, stockOf(state, 'bread') + (delta.bread ?? 0)), short / balance.food.breadValue) : 0;
-  if (bread > 0) delta.bread = (delta.bread ?? 0) - bread;
-  // Then the products that count as food (cheese) cover what is still short, as in `heatAndFeed`; fed before the day's spoilage.
-  let cheeseWorth = 0;
-  const stillShort = short - bread * balance.food.breadValue;
-  if (stillShort > 1e-9) {
-    const avail = Object.fromEntries(Object.keys(productDefs()).map((id) => [id, Math.max(0, stockOf(state, id) + (delta[id] ?? 0))]));
-    for (const [id, n] of Object.entries(productsEaten(state, stillShort, avail))) {
-      delta[id] = (delta[id] ?? 0) - n;
-      cheeseWorth += n * (productDefs()[id].foodValue ?? 0);
-    }
+  for (const r of RESOURCES) day.resources[r] += (produced[r] ?? 0) + (gathered[r] ?? 0);
+  if (isProduct('grain')) {
+    const grain = dailyGrain(day);
+    if (grain > 0) addStock(day, 'grain', grain);
   }
-  for (const id of Object.keys(productDefs())) {
-    // Spoilage takes a share of what is left at the end of the day.
-    const left = Math.max(0, stockOf(state, id) + (delta[id] ?? 0));
-    if (left > 0 || id in delta) delta[id] = (delta[id] ?? 0) - productSpoilage(left, id);
+  // Not `runWorkshops`, which also earns the village fame.
+  const workshops = planWorkshops(day, workshopStocks(day), fonoWarm);
+  for (const [id, n] of Object.entries(workshops.used)) addStock(day, id, -n);
+  for (const [id, n] of Object.entries(workshops.made)) addStock(day, id, n);
+  const { eaten, burned } = heatAndFeed(day);
+  spoilFood(day);
+  spoilProducts(day);
+  capStores(day);
+
+  const delta = Object.fromEntries(RESOURCES.map((r) => [r, day.resources[r] - state.resources[r]])) as Delta;
+  // What the stores could not give still counts against them, so an empty store does not read as holding steady.
+  delta.food -= dailyFoodNeed(state) - eaten;
+  delta.wood -= dailyHeatingNeed(state) - burned;
+  for (const id of Object.keys(day.products)) {
+    const change = day.products[id] - stockOf(state, id);
+    if (change !== 0 || hasLearned(state, id)) delta[id] = change;
   }
-  delta.food -= need - bread * balance.food.breadValue - cheeseWorth;
-  // Spoilage hits what is left after the day's harvest and meals, as in advanceDay.
-  const leftover = Math.max(0, state.resources.food + delta.food);
-  delta.food -= leftover * balance.spoilagePerDay * activePerks(state).spoilageFactor * ruleModifier(state, 'spoilageMultiplier');
-  delta.wood -= dailyHeatingNeed(state);
-  // advanceDay caps the stores after the day's harvest, meals and heating, so no stock can rise by more than its room.
-  const cap = storageCap(state);
-  for (const r of RESOURCES) if (r !== 'coins') delta[r] = Math.min(delta[r], Math.max(0, cap - state.resources[r]));
-  for (const id of Object.keys(productDefs())) if (id in delta) delta[id] = Math.min(delta[id], Math.max(0, cap - stockOf(state, id)));
   return delta;
+}
+
+/** Nothing but coins is kept beyond what the stores hold. */
+function capStores(state: GameState): void {
+  const cap = storageCap(state);
+  for (const id of Object.keys(state.products)) state.products[id] = Math.min(cap, state.products[id]);
+  for (const r of RESOURCES) if (r !== 'coins') state.resources[r] = Math.min(cap, state.resources[r]);
 }
 
 /** Ends the day. `sightFrom` is how much of it the store already followed with `revealWalkedDay` (none for a day nobody watched). */
@@ -97,9 +98,7 @@ export function advanceDay(state: GameState, sightFrom = 0): void {
   const spoiled = spoilFood(state);
   state.lastDay = { eaten, burned, spoiled };
   spoilProducts(state);
-  const cap = storageCap(state);
-  for (const id of Object.keys(state.products)) state.products[id] = Math.min(cap, state.products[id]);
-  for (const r of RESOURCES) if (r !== 'coins') state.resources[r] = Math.min(cap, state.resources[r]);
+  capStores(state);
   updateHardship(state);
   wanderFlock(state); // the flock grazes on to a new spot overnight
   assignHouses(state);

@@ -2,13 +2,13 @@ import { endRound, endTask, orderVillager } from './orders';
 import balance from './balance.json';
 import data from './events.json';
 import { calendarOf, type Season } from './calendar';
-import { generateCandidate } from './festival';
+import { generateCandidate, hasNewcomerName } from './festival';
 import { addGoal } from './goals';
 import type { BuildingKind } from './map';
 import { createRng } from './rng';
 import { grantRenown } from './renown';
 import { canWork, giveJob } from './jobs';
-import { upgradeLevel } from './purchases';
+import { upgradeLevel } from './upgrades';
 import { reveal } from './fog';
 import { placeDef } from './placeCards';
 import { bringHome, giveRumours, settlePlace, teach, unheardPlace } from './places';
@@ -264,8 +264,10 @@ function applyEffect(state: GameState, e: EventEffect, visit: Visit): void {
       return;
     case 'newcomer':
       if (!state.settlers && hasEmptyHouse(state)) {
-        state.settlers = generateCandidate(state);
-        addLog(state, 'people', `The ${state.settlers.surname} family asks to settle in the empty house.`);
+        const candidate = generateCandidate(state);
+        if (!candidate) return;
+        state.settlers = candidate;
+        addLog(state, 'people', `The ${candidate.surname} family asks to settle in the empty house.`);
       }
       return;
     case 'upgrade':
@@ -331,6 +333,7 @@ export function optionProblem(state: GameState, opt: EventOption): string | null
   if (opt.effects.some((e) => e.kind === 'lend') && lendable(state, 1).length === 0) return 'Nobody is free to go';
   if (opt.needs === 'emptyHouse' && !hasEmptyHouse(state)) return 'You need an empty house first';
   if (opt.needs === 'emptyHouse' && state.settlers) return 'Another family is already asking for the house';
+  if (opt.effects.some((e) => e.kind === 'newcomer') && !hasNewcomerName(state)) return 'There is no family left to come';
   if (opt.needs === 'unheardPlace' && !unheardPlace(state)) return 'There is nothing new to hear of';
   return null;
 }

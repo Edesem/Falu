@@ -302,14 +302,14 @@ describe('fame pays', () => {
   it('ordinary newcomers never come with a trade the village has no workshop for', () => {
     const s = createFullVillage();
     for (let i = 0; i < 300; i++) {
-      const c = generateCandidate(s, []);
+      const c = generateCandidate(s, [])!;
       expect(c.trade.some((j) => ['baker', 'cheesemaker', 'embroiderer'].includes(j))).toBe(false);
     }
   });
 
   it('a generated candidate can be asked to have a famous trade', () => {
     const s = bakery();
-    const c = generateCandidate(s, [], 'baker');
+    const c = generateCandidate(s, [], 'baker')!;
     expect(c.trade).toContain('baker');
   });
 });
