@@ -563,6 +563,20 @@ export function moveBuilding(state: GameState, buildingId: number, x: number, y:
   return null;
 }
 
+/** The state without whatever is already in a box's way, one thing at a time, so that only new obstacles are found. */
+function withoutBlockers(state: GameState, box: Obb): GameState {
+  const free = <T>(list: T[], alone: (item: T) => Partial<GameState>) =>
+    list.filter((item) => siteProblem({ ...state, buildings: [], plots: [], places: [], nodes: [], map: { ...state.map, paths: [] }, ...alone(item) }, box, 'open') === null);
+  return {
+    ...state,
+    buildings: free(state.buildings, (b) => ({ buildings: [b] })),
+    plots: free(state.plots, (p) => ({ plots: [p] })),
+    places: free(state.places, (p) => ({ places: [p] })),
+    nodes: free(state.nodes, (n) => ({ nodes: [n] })),
+    map: { ...state.map, paths: free(state.map.paths, (p) => ({ map: { ...state.map, paths: [p] } })) },
+  };
+}
+
 /**
  * Turns a finished building where it stands by whole placement steps (positive is clockwise on the map), for free. A house
  * cannot be turned: it runs back into its plot, with its gate and fence on the street.
@@ -578,11 +592,12 @@ export function rotateBuilding(state: GameState, buildingId: number, steps: numb
   const others = { ...state, buildings: state.buildings.filter((o) => o !== b) };
   // Not the unlock check: the building already stands. Only what the turn newly breaks counts, so something that crept up
   // on it, or a hut whose forest has since been felled, does not pin it for ever.
+  const clear = withoutBlockers(others, buildingObb(b));
   const newly = (check: (at: Pose) => string | null) => {
     const after = check(pose);
     return after === check(b) ? null : after;
   };
-  const problem = newly((at) => siteProblem(others, poseObb(b.kind, at), BUILDING_SPECS[b.kind].rule)) ?? newly((at) => ruleProblem(others, b.kind, at));
+  const problem = newly((at) => siteProblem(clear, poseObb(b.kind, at), BUILDING_SPECS[b.kind].rule)) ?? newly((at) => ruleProblem(others, b.kind, at));
   if (problem) return problem;
   b.rot = rot;
   turnPad(state, b);

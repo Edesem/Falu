@@ -142,4 +142,14 @@ describe('turning a finished building', () => {
     expect(rotate(s, field.id, 3)).toBeNull();
     expect(own.level).toBe(level);
   });
+
+  it('is still refused by a second thing in the way, when another was already too close', () => {
+    const s = createFullVillage(1);
+    const field = built(s, 'field');
+    // One neighbour already touches it; the turned corner would reach a second one.
+    addBuilding(s, 'storehouse', { x: field.x - 1.8, y: field.y, rot: 0 }, { done: true });
+    addBuilding(s, 'storehouse', { x: field.x + 2.1, y: field.y, rot: 0 }, { done: true });
+    expect(rotate(s, field.id, 3)).toMatch(/open land/);
+  });
 });
+
