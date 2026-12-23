@@ -186,6 +186,17 @@ describe('water edge cases', () => {
     }
   });
 
+  it('keeps a river bank spot on the map where both banks of a stretch are off it (#379)', () => {
+    // The river starts in the very corner, running diagonally: both banks of its first point are off the map.
+    const river = straight('river', [0, 0], [30, 30], 2);
+    for (let n = 0; n < 4; n++) {
+      const [x, y] = riverBankPoint(river, [0, 0], n, 0.3, 4, { width: 100, height: 100 });
+      expect(x).toBeGreaterThanOrEqual(0);
+      expect(y).toBeGreaterThanOrEqual(0);
+      expect(streamDistance(river, x, y)).toBeGreaterThan(0);
+    }
+  });
+
   it('lifts the fog over a short creek that passes near the door', () => {
     const s = bareWorld();
     s.explored.fill(0);
