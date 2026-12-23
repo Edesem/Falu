@@ -193,6 +193,30 @@ describe('the meadow', () => {
   });
 });
 
+describe('meadow flowers', () => {
+  it('cost no extra triangles far off: the one-triangle blade is marked, so a flower can turn it into its head', () => {
+    const m = new Meadow(s);
+    for (const season of SEASONS) {
+      m.setLook(season, 1);
+      m.updateLod(new THREE.Vector3(50, 30, 37), PX);
+      for (const c of m.group.children as THREE.Mesh[]) if (c.visible) expect(c.geometry.attributes.position.count).toBe(3);
+    }
+    const marks = (segments: number) => [...bladeGeometry(segments).attributes.position.array].filter((_, i) => i % 3 === 2);
+    expect(marks(0)).toEqual([1, 1, 1]);
+    for (const segments of [1, 3]) expect(new Set(marks(segments))).toEqual(new Set([0]));
+    m.dispose();
+  });
+
+  it('grow only on blades that are drawn at every distance, so none pops in or out as the camera moves', () => {
+    const u = compile(grassMaterial('summer')).uniforms;
+    const cut = u.faluGrassBloomCut.value as number;
+    // The last share of the kept blades is still growing in, so the flowers stop short of it.
+    expect(cut).toBeGreaterThan(0);
+    expect(cut).toBeLessThanOrEqual(grassKeep(0.001) * 0.85);
+    for (const look of Object.values(G.seasons)) expect(look.flower).toBeLessThanOrEqual(cut);
+  });
+});
+
 describe('grass material', () => {
   it('hands the shader every uniform it declares, in every season', () => {
     for (const season of SEASONS) {
