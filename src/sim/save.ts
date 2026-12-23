@@ -186,6 +186,8 @@ export function deserialize(json: string): GameState {
     // Old saves did not remember past trades, and a reopened market forgets them. A village that has held a market is assumed to have traded.
     state.goals.ambitions.traded = !!state.market;
   }
+  // The day the market first opened was not kept before: a village that has seen one keeps the days it had counted.
+  if (state.market && !state.goals.ambitions.traded) state.goals.ambitions.marketSince ??= 0;
   // Foot-path wear arrived without a save-version bump: an older village has no marks yet.
   state.wear ??= {};
   // Hidden places arrived without a save-version bump: an older village gets its own, wherever nobody has looked yet.

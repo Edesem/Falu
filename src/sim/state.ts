@@ -390,7 +390,15 @@ export interface GoalsState {
   /** Completed goals the screen has not yet celebrated. */
   notices: GoalNotice[];
   /** Long optional goals: the one pinned to the strip, the ones achieved, and whether the village has ever traded. */
-  ambitions: { pinned?: string; completed: string[]; traded: boolean };
+  ambitions: {
+    pinned?: string;
+    completed: string[];
+    traded: boolean;
+    /** The day the market first opened: trade is only refused once it has been on offer. */
+    marketSince?: number;
+    /** The most generations of one family ever seen living here. */
+    generations?: number;
+  };
 }
 
 export interface FonoState {
@@ -611,6 +619,24 @@ export function activeFamilies(state: GameState): Family[] {
 
 export function addLog(state: GameState, kind: LogKind, text: string, more: Pick<LogEntry, 'chronicle' | 'topic' | 'who'> = {}): void {
   state.log.push({ day: state.day, kind, text, ...more });
+}
+
+/**
+ * Which generation of their family line someone is (founders are 1). Babies record it at birth; for anyone born
+ * before that was kept it is read from who their mother is (a mother no longer here counts as one generation).
+ */
+export function generationOf(state: Pick<GameState, 'villagers'>, v: Villager, seen: ReadonlySet<number> = new Set()): number {
+  // `seen` guards against a damaged save in which a line loops back on itself.
+  if (v.motherId === undefined || seen.has(v.id)) return v.generation ?? 1;
+  const line = new Set(seen).add(v.id);
+  const mother = state.villagers.find((x) => x.id === v.motherId);
+  let parent = mother ? generationOf(state, mother, line) : 1;
+  // A recorded generation already counted the father; without one, he is read the same way.
+  if (v.generation === undefined && mother) {
+    const father = state.villagers.find((x) => x.id === mother.spouseId);
+    if (father) parent = Math.max(parent, generationOf(state, father, line));
+  }
+  return Math.max(v.generation ?? 1, parent + 1);
 }
 
 /** The old four-family village with fields and a woodcutter's hut: a busy start for tests of the wider game. */

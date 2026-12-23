@@ -117,6 +117,7 @@ export function neighbourToday(state: GameState, i: number): NeighbourToday {
 
 export function openMarket(state: GameState): void {
   const goods = marketGoods(state); // what the village can trade, so a neighbour may want its cheese
+  state.goals.ambitions.marketSince ??= state.day;
   state.market = {
     open: true,
     day: state.day,
