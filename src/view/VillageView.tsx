@@ -26,6 +26,8 @@ import { routeBetween } from '../sim/pathfinding';
 import { carolling, festivalDancing, festivalEvening, villagerPosition } from '../sim/positions';
 import { atBed, bedOf } from '../sim/bedtime';
 import { buildCamp, Camps } from './camps';
+import { DepartingCarts } from './departingCarts';
+import { floatWarnings } from './houseWarnings';
 import { aside } from '../sim/solid';
 import { createWalkers } from './walker';
 import { applyCameraView, applyFigureViews, cameraView, figureViews } from './viewSnapshot';
@@ -389,7 +391,8 @@ export function VillageView() {
     // Birds wheel over the village, wherever it lies.
     const birds = new Birds(look0.x, look0.z);
     const camps = new Camps();
-    scene.add(ground, surroundings.hills, surroundings.mountains, trees.group, buildRocks(store.state), pond.group, streamsView.group, crossings.group, plannedPaths.group, smoke.group, weather.points, birds.group, camps.group, fog.group);
+    const carts = new DepartingCarts();
+    scene.add(ground, surroundings.hills, surroundings.mountains, trees.group, buildRocks(store.state), pond.group, streamsView.group, crossings.group, plannedPaths.group, smoke.group, weather.points, birds.group, camps.group, carts.group, fog.group);
 
     // The containers sit at the origin and never move; what they hold keeps its own flags.
     const dynamic = freeze(new THREE.Group());
@@ -1322,6 +1325,7 @@ export function VillageView() {
       walkers.prune(villagerMeshes);
       const listener = listenerAt(camera, controls.target);
       camps.update(s, frac, lightNow?.dark ?? 0, t);
+      carts.update(s, frac);
       let fiddler = null as Heard | null;
       s.villagers.forEach((v) => {
         const g = villagerMeshes.get(v.id);
@@ -1435,7 +1439,7 @@ export function VillageView() {
         sprite.visible = !uiRef.current.photo; // a photo shows the land, not the game's marks
         sprite.position.y = terrainHeight(s.map, sprite.position.x, sprite.position.z) + MARK_HEIGHT + Math.sin(t * 2 + id) * 0.12;
       }
-      for (const b of badges) b.position.y = Math.sin(t * 2.5) * 0.05;
+      floatWarnings(badges, t, !!uiRef.current.photo);
 
       wind.value = t;
       // Photo mode previews another season or hour; the first frame of a new look redraws the season's colours.
@@ -1462,6 +1466,7 @@ export function VillageView() {
       for (const [id, g] of villagerMeshes) treading.push({ id, x: g.position.x, z: g.position.z });
       for (const [id, { obj }] of sheepMeshes) treading.push({ id: -1 - id, x: obj.position.x, z: obj.position.z });
       treading.push(...camps.treads());
+      for (const c of carts.group.children) treading.push({ id: -100000 - c.id, x: c.position.x, z: c.position.z });
       meadow.bend.step(t - lastFrame, controls.target.x, controls.target.z, treading);
       // Held pan keys: speed grows with zoom so the view moves at the same pace on screen.
       const dt = Math.min(0.1, t - lastFrame);

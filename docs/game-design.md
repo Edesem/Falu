@@ -368,7 +368,8 @@ Forests regrow in seasons, not years: every thinned tree gains stock each night 
 
 ### When things go wrong (soft failure)
 
-- Short on food or wood: villagers get cold and grumpy, work slower, and one family might move to a neighbouring village.
+- Short on food or wood: villagers get cold and grumpy, work slower, and one family might move to a neighbouring village. A snowflake floats over a cold house and a loaf over a hungry one (not in photo mode).
+- **A family that moves away is seen leaving.** The morning after, their loaded ox cart, the load under a cloth in the family's colour, sets off from their door (from the barn if they never had a house), drives down the nearest street toward the end further out and on a little past it, then is gone (`src/sim/departures.ts`, numbers in `balance.departure`: about a third of walking pace, at most 30 units). Its place follows from the day and the time of day, so a pause or a save keeps it where it was. A family whose line has ended sends no cart.
 - You can always recover. There is no game over.
 - **Cozy setting:** nobody ever leaves, and shortages only slow things down.
 
