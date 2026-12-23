@@ -1,12 +1,21 @@
 import { useState } from 'react';
 import { hints } from '../sim/hints';
+import { MinimizeButton, MinimizedBar, useMinimized } from './Minimized';
 import { useGame } from './useGame';
 
 export function Hints() {
   const { state } = useGame();
   const [hidden, setHidden] = useState(false);
+  const [minimized, setMinimized] = useMinimized('hints');
   const list = hints(state);
   if (hidden || list.length === 0) return null;
+  if (minimized) {
+    return (
+      <MinimizedBar label="instructions" className="hints-min" onClick={() => setMinimized(false)}>
+        Instructions ({list.length})
+      </MinimizedBar>
+    );
+  }
   return (
     <aside className="hints" aria-label="Hints">
       <ul>
@@ -14,9 +23,12 @@ export function Hints() {
           <li key={h}>{h}</li>
         ))}
       </ul>
-      <button className="small" aria-label="Hide hints" onClick={() => setHidden(true)}>
-        ✕
-      </button>
+      <span className="hints-buttons">
+        <MinimizeButton label="instructions" onClick={() => setMinimized(true)} />
+        <button className="small" aria-label="Hide hints" title="Close hints" onClick={() => setHidden(true)}>
+          ✕
+        </button>
+      </span>
     </aside>
   );
 }

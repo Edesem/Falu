@@ -3,6 +3,7 @@ import { tierGoal } from '../sim/progression';
 import type { Goal } from '../sim/state';
 import { goalFocus } from './goalFocus';
 import { Icon, type IconName } from './icons';
+import { MinimizeButton, MinimizedBar, useMinimized } from './Minimized';
 import { useUi } from './uiState';
 import { useGame } from './useGame';
 
@@ -34,6 +35,7 @@ interface Entry {
 export function GoalsStrip() {
   const game = useGame();
   const { goalsOpen, setGoalsOpen, focusOn, openPanel } = useUi();
+  const [minimized, setMinimized] = useMinimized('goals');
   const s = game.state;
   const pinned = availableAmbitions(s).find((a) => a.id === s.goals.ambitions.pinned);
   const tier = tierGoal(s);
@@ -74,6 +76,14 @@ export function GoalsStrip() {
   }
   if (entries.length === 0) return null;
 
+  if (minimized) {
+    return (
+      <MinimizedBar label="goals" className="goals-min" onClick={() => setMinimized(false)}>
+        Goals ({entries.length})
+      </MinimizedBar>
+    );
+  }
+
   // The headline is the nearest goal to done. Ambitions are long-term, so they only lead when nothing else is left.
   const lead = [...entries].sort((a, b) => Number(a.ambition ?? false) - Number(b.ambition ?? false) || b.ratio - a.ratio)[0];
   const more = entries.length - 1;
@@ -109,6 +119,7 @@ export function GoalsStrip() {
     <aside className={`goals-strip${goalsOpen ? '' : ' collapsed'}`} aria-label="Goals" data-testid="goals-strip">
       <header>
         {goalsOpen && <h2>Goals</h2>}
+        <MinimizeButton label="goals" onClick={() => setMinimized(true)} />
         <button className="small goals-toggle" aria-expanded={goalsOpen} aria-label={goalsOpen ? 'Collapse goals' : 'Expand goals'} onClick={() => setGoalsOpen(!goalsOpen)}>
           {goalsOpen ? <Icon name="down" size={14} /> : more > 0 ? `+${more} more` : <Icon name="up" size={14} />}
         </button>
