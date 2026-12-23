@@ -37,7 +37,7 @@ import { compileInBackground, warmUpBuildings } from './warmUp';
 import { warmUpPreviews } from './buildingPreview';
 import { removeAt, removeTarget } from './removeTarget';
 import { wind } from './crops';
-import { animateFestivalDecor, Birds, buildCarolLantern, buildFestivalDecor, festivalLookFor, Smoke, Weather } from './effects';
+import { animateFestivalDecor, Birds, buildCarolLantern, Smoke, Weather } from './effects';
 import { workBars } from './workBars';
 import { WorkBarSprites } from './workBarSprites';
 import { celestialLight, daylight, skyColors, timeOfDay } from './daylight';
@@ -73,6 +73,7 @@ import { buildCrossings, buildStreams } from './streams';
 import { buildOutline } from './selectionOutline';
 import { freeze } from './staticMatrix';
 import { disposeScene } from './disposeScene';
+import { FestivalDecorations } from './festivalDecor';
 import { markShared } from './materials';
 import { buildGroundMesh, footingHeight, groundPointAt, seat, updateGroundHeights } from './terrain';
 import { terrainHeight } from '../sim/terrain';
@@ -404,8 +405,7 @@ export function VillageView() {
     /** What the grass was last set up for. */
     let grassFor: { state: typeof store.state; season: Season | null; density: number; features: Feature[] } = { state: store.state, season: null, density: 0, features: grassFeatures(store.state) };
     scene.add(dynamic, people, fences, meadow.group);
-    let festivalDecor: THREE.Group | undefined;
-    let festivalDecorKey = '';
+    const festivalDecor = new FestivalDecorations(scene, (x, y) => terrainHeight(store.state.map, x, y));
 
     // Placement preview: a tinted footprint with a bright outline.
     const hover = new THREE.Group();
@@ -1317,21 +1317,8 @@ export function VillageView() {
       const t = performance.now() / 1000;
       const decorFor = festivalIdToday(s);
       const decorGreen = decorFor ? s.buildings.find((b) => b.kind === 'green' && b.done) : undefined;
-      const households = activeFamilies(s).length;
-      const decorKey = decorFor && decorGreen ? `${decorFor}:${decorGreen.id}:${households}` : '';
-      if (decorKey !== festivalDecorKey) {
-        if (festivalDecor) {
-          scene.remove(festivalDecor);
-          festivalDecor = undefined;
-        }
-        festivalDecorKey = decorKey;
-        if (decorFor && decorGreen) {
-          festivalDecor = buildFestivalDecor(festivalLookFor(decorFor), { households });
-          festivalDecor.position.set(decorGreen.x, terrainHeight(s.map, decorGreen.x, decorGreen.y), decorGreen.y);
-          scene.add(festivalDecor);
-        }
-      }
-      if (festivalDecor) animateFestivalDecor(festivalDecor, t, frac);
+      festivalDecor.update(decorFor, decorGreen, activeFamilies(s).length);
+      if (festivalDecor.group) animateFestivalDecor(festivalDecor.group, t, frac);
       const frameDt = Math.min(0.5, t - lastFrame);
       const speedFactor = store.speed === 'paused' ? 0 : 1;
       walkers.prune(villagerMeshes);
