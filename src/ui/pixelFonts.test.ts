@@ -25,6 +25,16 @@ function woffTables(file: Uint8Array): Map<string, DataView> {
   return tables;
 }
 
+/** The tags of the layout features a `GSUB` or `GPOS` table offers, none if the face has no such table. */
+function features(tables: Map<string, DataView>, tag: 'GSUB' | 'GPOS'): string[] {
+  const table = tables.get(tag);
+  if (!table) return [];
+  const list = table.getUint16(6);
+  return Array.from({ length: table.getUint16(list) }, (_, i) =>
+    String.fromCharCode(...[0, 1, 2, 3].map((n) => table.getUint8(list + 2 + i * 6 + n))),
+  );
+}
+
 /** The contours of one character's glyph, as points. The patched glyphs are stored flat (no components). */
 function contours(tables: Map<string, DataView>, char: string): { x: number; y: number }[][] {
   const cmap = tables.get('cmap')!;
@@ -116,5 +126,21 @@ describe('pixel fonts', () => {
     const top = Math.max(...points.map((p) => p.y));
     expect(points.length).toBeGreaterThan(0);
     expect(points.some((p) => p.x === left && p.y === top)).toBe(false);
+  });
+
+  // Its "fi" ligature reads as an A ("Arst" for "first"). The faces themselves are fixed, so canvas text is too.
+  it.each([400, 600, 700])('sets basic Latin in a face without ligatures at weight %i', (weight) => {
+    const css = text('./pixelFonts.css');
+    const faces = [...css.matchAll(/@font-face\s*\{([^}]*)\}/g)];
+    const face = faces.find((f) => f[1].includes("'Pixelify Sans'") && f[1].includes(`font-weight: ${weight};`));
+    expect(face?.[1]).toContain(`./fonts/falu-pixel-latin-${weight}.woff`);
+    expect(face?.[1]).toContain('unicode-range: U+0000-00FF,');
+    // The later of two faces for the same characters wins, so ours has to follow the package's.
+    expect(face!.index).toBeGreaterThan(css.lastIndexOf('@import'));
+
+    const tables = woffTables(readFileSync(new URL(`./fonts/falu-pixel-latin-${weight}.woff`, import.meta.url)));
+    expect(features(tables, 'GSUB')).not.toContain('liga');
+    expect(features(tables, 'GPOS')).toEqual(expect.arrayContaining(['kern', 'mark', 'mkmk']));
+    for (const char of 'fil') expect(contours(tables, char).length, char).toBeGreaterThan(0);
   });
 });

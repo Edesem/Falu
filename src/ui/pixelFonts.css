@@ -1,8 +1,8 @@
 /*
  * The title screen's pixel type. Pixelify Sans sets the letters; its 5 reads as an S and its brackets as braces,
  * so digits and brackets come from Silkscreen, which draws them plainly. It also draws the Hungarian long accents
- * (Ő ő Ű ű) mirrored and ß like a B, so those five come from our corrected copies
- * (tools/fonts/pixel_accents.py, licence in fonts/OFL.txt). All of them are bundled, so they work offline.
+ * (Ő ő Ű ű) mirrored and ß like a B, so those five come from our corrected copies, as do its basic Latin letters, without
+ * ligatures (tools/fonts/pixel_accents.py, licence in fonts/OFL.txt). All of them are bundled, so they work offline.
  */
 @import '@fontsource/pixelify-sans/400.css';
 @import '@fontsource/pixelify-sans/600.css';
@@ -39,4 +39,29 @@
   font-display: swap;
   src: url('./fonts/falu-pixel-accents-700.woff') format('woff');
   unicode-range: U+00DF, U+0150-0151, U+0170-0171;
+}
+/* The package's basic Latin again, without its "fi" ligature, which reads as an A. Declared later, so it wins. */
+@font-face {
+  font-family: 'Pixelify Sans';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./fonts/falu-pixel-latin-400.woff') format('woff');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Pixelify Sans';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('./fonts/falu-pixel-latin-600.woff') format('woff');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Pixelify Sans';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('./fonts/falu-pixel-latin-700.woff') format('woff');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }

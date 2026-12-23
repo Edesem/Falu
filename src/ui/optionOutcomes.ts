@@ -21,8 +21,13 @@ function describe(state: GameState, e: EventEffect, visitor?: Villager): string 
       if (amount <= room) return line;
       return room < 1 ? `${line} (no room in the stores)` : `${line} (room for only ${fmt(Math.floor(room))})`;
     }
-    case 'mood':
-      return `Happy village for ${plural(e.days, 'day')}`;
+    case 'mood': {
+      // Happy days do not add up: the later end day wins.
+      const left = Math.max(0, (state.festival.joyUntilDay ?? 0) - state.day);
+      if (left === 0) return `Happy village for ${plural(e.days, 'day')}`;
+      if (e.days <= left) return `Already happy for ${plural(left, 'day')}`;
+      return `Happy village for ${plural(e.days - left, 'more day')}`;
+    }
     case 'renown':
       return `+${e.amount} Renown`;
     case 'lend': {
@@ -70,7 +75,7 @@ function describe(state: GameState, e: EventEffect, visitor?: Villager): string 
 }
 
 /** Lowers an ordinary first word, leaving "Renown" and villagers' names alone. */
-const lowerFirst = (text: string) => text.replace(/^(Happy|Clears|Hear|Nothing|A |Better|Another|No )/, (word) => word.toLowerCase());
+const lowerFirst = (text: string) => text.replace(/^(Happy|Already|Clears|Hear|Nothing|A |Better|Another|No )/, (word) => word.toLowerCase());
 
 function outcomesOf(state: GameState, effects: EventEffect[], visitor?: Villager): string[] {
   const lines = effects.map((e) => describe(state, e, visitor)).filter((line): line is string => line !== null);
