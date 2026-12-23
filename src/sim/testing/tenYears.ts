@@ -5,6 +5,7 @@ import { forestOutlook } from '../forestOutlook';
 import { createFullVillage, type GameState } from '../state';
 import { advanceDay } from '../tick';
 import { unlockAll } from '../unlocks';
+import { winterWoodNeed } from '../winter';
 
 const YEAR = 4 * balance.daysPerSeason;
 /**
@@ -13,8 +14,6 @@ const YEAR = 4 * balance.daysPerSeason;
  */
 const SCALE = 30 / balance.daysPerSeason;
 const YEARS = 10 * SCALE;
-/** Wood a village that builds all the time still keeps back for its fires. */
-const RESERVE = 150;
 /*
  * The seeds (3, 6 and 22) are those whose first hut has a moderate stock of wood in reach (2,000-3,500): the bounds below are measured on them. Seed 1 and others
  * land beside thin woods on the 100 x 75 map, which is a property of the layout, not a regression. Each seed has its own test file
@@ -41,7 +40,7 @@ function plantAround(s: GameState, n: number): number {
 
 /**
  * Plays ten years with `cutters` woodcutters, planting `plant` saplings a year, spread over the seasons. With `spend` the village builds with
- * all the wood it has over a small reserve, so the cutters never wait for room in the stores. Returns the wood left in reach at each year's end,
+ * all the wood it has over a winter's worth for its fires, so the cutters never wait for room in the stores. Returns the wood left in reach at each year's end,
  * the days a family was cold and the wood spent each year.
  */
 function play(seed: number, cutters: number, { plant = 0, spend = false, years = YEARS } = {}) {
@@ -61,7 +60,8 @@ function play(seed: number, cutters: number, { plant = 0, spend = false, years =
     for (const v of s.villagers) if (v.age > 50) v.age = 30;
     advanceDay(s);
     if (s.families.some((f) => f.cold)) coldDays++;
-    const over = Math.max(0, s.resources.wood - RESERVE);
+    // Once the wild wood is cut out the fires burn what was kept back, so a builder keeps a whole winter's worth.
+    const over = Math.max(0, s.resources.wood - winterWoodNeed(s));
     if (spend) {
       s.resources.wood -= over;
       spent[Math.floor(d / YEAR)] += over;
@@ -85,6 +85,7 @@ export function describeTenYears(seed: number, { always = false } = {}): void {
     it(`building without a pause wears the forest out, and it goes on giving what grows back (seed ${seed})`, () => {
       const { stock, spent, state } = play(seed, 3, { spend: true, years: 6 });
       expect(stock[0], 'cut out in the first year').toBeLessThan(500);
+      expect(state.families.filter((f) => f.leftOnDay !== undefined).map((f) => f.surname), 'no family is driven out by the cold').toEqual([]);
       for (const wood of spent) expect(wood).toBeGreaterThan(2000);
       for (const wood of spent.slice(2)) expect(wood).toBeLessThan(6500);
       // No game over: the village is still running, just short of wood.
