@@ -1,0 +1,7 @@
+{
+  // The game itself, without the tests: no Node or Vitest types, so browser code cannot use them by mistake.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "types": [] },
+  "include": ["src"],
+  "exclude": ["src/**/*.test.ts", "src/**/*.test.tsx", "src/**/testing/**"]
+}
