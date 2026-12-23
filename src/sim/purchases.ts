@@ -4,7 +4,7 @@
  */
 import balance from './balance.json';
 import families from './families.json';
-import { generateCandidate, welcomeFamily } from './festival';
+import { generateCandidate, takenSurnames, welcomeFamily } from './festival';
 import { fameProducts } from './fame';
 import type { GameState, WorkJob } from './state';
 import { productDefs } from './workshops';
@@ -42,9 +42,9 @@ export function hireableTrades(state: GameState): string[] {
     .filter((t, i, all): t is string => !!t && all.indexOf(t) === i);
 }
 
-/** Whether a family of this trade is still to be had: one whose surname no family in the village bears. */
+/** Whether a family of this trade is still to be had: one whose surname no family, in the village or waiting for an answer, bears. */
 function craftspeopleLeft(state: GameState, trade: string): boolean {
-  const taken = new Set(state.families.map((f) => f.surname));
+  const taken = takenSurnames(state);
   return Object.values(families.surnames).some((list) => list.some((x) => x.trade.includes(trade) && !taken.has(x.surname)));
 }
 
