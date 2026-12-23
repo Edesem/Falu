@@ -1,9 +1,9 @@
-import { purchaseBonus } from './purchases';
+import { purchaseBonus } from './upgrades';
 import balance from './balance.json';
 import { jobCapacity, storageCap } from './building';
 import { NODE_JOBS, drawFromNodes, nodesInReach } from './nodeWork';
 import { calendarOf, type Season } from './calendar';
-import { fonoCanHeat } from './winter';
+import { fonoCanHeat } from './needs';
 import { isWorkshopJob } from './workshops';
 import { addLog, ageGroupOf, familyOf, JOBS, type GameState, type Job, type Resource, type Resources, type RoundJob, type Villager, type WorkJob } from './state';
 
