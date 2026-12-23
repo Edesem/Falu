@@ -1,5 +1,6 @@
 import balance from './balance.json';
-import { dailyProduction } from './jobs';
+import { applyCommand } from './commands';
+import { dailyProduction, takenToday } from './jobs';
 import { WORK_DAY, doorPoint, dropOffPoint } from './orders';
 import { villagerPosition } from './positions';
 import { createFullVillage, type GameState, type Resource, type RoundJob } from './state';
@@ -95,5 +96,21 @@ describe('a storehouse built by the work', () => {
     });
     expect(doors.length).toBeGreaterThan(0);
     for (const door of doors) expect(door).toEqual([x, y]);
+  });
+});
+
+describe('a worker moved to another job and back', () => {
+  it('keeps count of what they already brought in', () => {
+    const { s, who } = setup(CASES[1]);
+    const pit = setup(CASES[2]).s.buildings.find((b) => b.id === 990)!;
+    s.buildings.push({ ...pit, id: 996, x: pit.x + 2 });
+    const store = watch(s, 0.4);
+    const reed = takenToday(s, who);
+    expect(reed).toBeGreaterThan(0);
+    applyCommand(s, { type: 'setJob', villagerId: who.id, job: 'clayDigger', dayFraction: s.dayClock });
+    store.elapse(msAtDayFraction(0.6) - msAtDayFraction(0.4));
+    expect(takenToday(s, who)).toBeGreaterThan(0);
+    applyCommand(s, { type: 'setJob', villagerId: who.id, job: 'reedCutter', dayFraction: s.dayClock });
+    expect(takenToday(s, who)).toBeCloseTo(reed);
   });
 });

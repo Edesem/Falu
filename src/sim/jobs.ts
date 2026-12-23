@@ -5,7 +5,7 @@ import { NODE_JOBS, drawFromNodes, nodesInReach } from './nodeWork';
 import { calendarOf, type Season } from './calendar';
 import { fonoCanHeat } from './winter';
 import { isWorkshopJob } from './workshops';
-import { addLog, ageGroupOf, familyOf, JOBS, type GameState, type Job, type Resource, type Resources, type Villager, type WorkJob } from './state';
+import { addLog, ageGroupOf, familyOf, JOBS, type GameState, type Job, type Resource, type Resources, type RoundJob, type Villager, type WorkJob } from './state';
 
 const W = balance.work;
 
@@ -86,7 +86,17 @@ const NOTHING_LEFT: Partial<Record<WorkJob, string>> = {
 /** What a villager's rounds have already brought in of today's share for the job they hold. */
 export function takenToday(state: GameState, v: Villager): number {
   const h = v.harvest;
-  return h && h.day === state.day && h.job === v.job ? h.amount : 0;
+  if (!h || h.day !== state.day) return 0;
+  return h.job === v.job ? h.amount : (h.earlier?.[v.job as RoundJob] ?? 0);
+}
+
+/** Notes what a round has just taken towards today's share, keeping count of jobs held earlier in the day. */
+export function noteTaken(state: GameState, v: Villager, job: RoundJob, got: number): void {
+  const amount = takenToday(state, v) + got;
+  const h = v.harvest?.day === state.day ? v.harvest : undefined;
+  const earlier = { ...h?.earlier, ...(h && { [h.job]: h.amount }) };
+  delete earlier[job];
+  v.harvest = { day: state.day, job, amount, ...(Object.keys(earlier).length > 0 && { earlier }) };
 }
 
 /** Logs that a job's nodes are all used up, at most once a season: in a worn-out wood the odd tree grows back every few days and is cut again. */

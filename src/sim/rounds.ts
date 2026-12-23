@@ -8,7 +8,7 @@ import balance from './balance.json';
 import { calendarOf } from './calendar';
 import { storageCap } from './building';
 import { reveal } from './fog';
-import { JOB_SPECS, noteNothingLeft, takenToday, workerOutputMultiplier } from './jobs';
+import { JOB_SPECS, noteNothingLeft, noteTaken, takenToday, workerOutputMultiplier } from './jobs';
 import { NODE_JOBS, nodesInReach } from './nodeWork';
 import { takeFromNode, gatherable, type GameNode } from './nodes';
 import { wakesAt, yardOf, deposit, doorPoint, dropOffPoint, endRound, roundSpot, standingSpot, walkUnitsPerSecond, walkUnitsPerDay, wayTo, WORK_DAY } from './orders';
@@ -134,7 +134,7 @@ function step(s: GameState, v: Villager, r: Round, dt: number, window: number): 
   }
   if (got > 0) {
     v.carrying = { resource, amount: held + got, hut: (v.carrying?.hut ?? 0) + got };
-    v.harvest = { day: s.day, job: r.job, amount: takenToday(s, v) + got };
+    noteTaken(s, v, r.job, got);
   }
   if ((v.carrying?.amount ?? 0) >= load - 1e-9 || left(s, v, r.job) <= 1e-9) head(s, v, r, r.at);
 }
