@@ -15,7 +15,8 @@ This is the MVP: one village, two years, families, winter and a harvest festival
   on plots and storehouses on open land. Nothing snaps to a grid: R/E turn a building clockwise and Q
   anticlockwise (Alt+wheel too), and the Remove tool takes back a path, an empty plot or an
   unfinished site. Fields go on open land, reed beds by the pond (or a river or creek), clay
-  pits on clay, the hut by the forest, the green beside the street. Builders
+  pits on clay, the hut by the forest, the green beside the street. A new path is
+  only marked out until a builder paves it, a metre a second, at no cost. Builders
   raise each site through foundation, walls, roof and whitewash. Some maps have a river, a creek or a big lake and some have none; paths may cross a stream (a bridge or a ford) but buildings cannot stand in one. A house also
   needs 20 stone, and each house costs a little
   more as the village grows. Loose stones and boulders lie on the meadow; click one to see

@@ -13,6 +13,7 @@ import balance from '../sim/balance.json';
 import { PathStroke } from './pathInput';
 import { committedPoints, previewStroke, strokeReleaseAction, type StrokePreview } from './pathPreview';
 import { ribbonGeometry } from './pathRibbon';
+import { buildPlannedPaths } from './plannedPaths';
 import { useGame } from '../ui/useGame';
 import { activeFamilies, type GameState } from '../sim/state';
 import { fonoGlow } from './fonoLight';
@@ -371,13 +372,14 @@ export function VillageView() {
     const pond = buildPond(map);
     const streamsView = buildStreams(map);
     const crossings = buildCrossings();
+    const plannedPaths = buildPlannedPaths();
     const fog = buildFog(map, store.state);
     const smoke = new Smoke();
     const weather = new Weather(width, height);
     // Birds wheel over the village, wherever it lies.
     const birds = new Birds(look0.x, look0.z);
     const camps = new Camps();
-    scene.add(ground, surroundings.hills, surroundings.mountains, trees.group, buildRocks(store.state), pond.group, streamsView.group, crossings.group, smoke.group, weather.points, birds.group, camps.group, fog.group);
+    scene.add(ground, surroundings.hills, surroundings.mountains, trees.group, buildRocks(store.state), pond.group, streamsView.group, crossings.group, plannedPaths.group, smoke.group, weather.points, birds.group, camps.group, fog.group);
 
     // The containers sit at the origin and never move; what they hold keeps its own flags.
     const dynamic = freeze(new THREE.Group());
@@ -621,6 +623,7 @@ export function VillageView() {
       }
       trees.update(s);
       crossings.update(s.map);
+      plannedPaths.update(s.map);
       groundMat.setSeason(now);
       const groundChanged = syncGroundWeights(groundWeights, s, now);
       if (groundChanged) {
@@ -920,7 +923,9 @@ export function VillageView() {
       if (control.length < 2) return notify('Drag to draw a path');
       const points = committedPoints(store.state, preview);
       if (!points) return notify(preview.reason ?? 'That path is too short');
-      notify(store.dispatch({ type: 'drawPath', points }));
+      const refusal = store.dispatch({ type: 'drawPath', points });
+      const noBuilder = !store.state.villagers.some((v) => v.job === 'builder');
+      notify(refusal ?? (noBuilder ? 'Marked out. Give someone the builder job to pave it.' : null));
     }
 
     function applyTool(x: number, y: number) {

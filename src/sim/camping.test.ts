@@ -214,6 +214,19 @@ describe('camping when dark falls far from home', () => {
     expect(campTonight(back, same)).toBeUndefined();
   });
 
+  it('a builder paving a far path camps by it, and sets out from the tent in the morning', () => {
+    const { s, who, home } = stage();
+    who.job = 'builder';
+    s.map.paths = [2, 3].map((id) => ({ id, points: [[30, 14 + id], [70, 14 + id]], width: 0.7, built: 0 })) as GameState['map']['paths'];
+    advanceDay(s);
+    expect(who.camp).toBeDefined();
+    const camp: Pt = [who.camp!.x, who.camp!.y];
+    expect(dist(camp, home)).toBeGreaterThan(FAR);
+    stepWork(s, 0.001);
+    expect(who.paving).toBeDefined();
+    expect(dist(villagerPosition(s, who, s.dayClock, true), camp)).toBeLessThan(1);
+  });
+
   it('a new village camps nobody', () => {
     const s = createInitialState(1);
     for (const v of s.villagers) expect(campTonight(s, v)).toBeUndefined();

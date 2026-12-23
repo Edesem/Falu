@@ -9,6 +9,7 @@ import { doorPoint, gatherSpot, homePoint, standingSpot, spotBeside, yardOf, yar
 import type { Spot } from './doors';
 import { buildSpot, slotPoint } from './slots';
 import { builderSite } from './houseUpgrades';
+import { pavingSpot } from './roadwork';
 import { edgeSpot, inSolid, WORKED_INSIDE } from './solid';
 import { pathLength, pointAlong } from './pathfinding';
 import { strollPosition, strolls } from './stroll';
@@ -364,6 +365,12 @@ function routinePosition(s: GameState, v: Villager, dayFraction: number, house: 
     const dusk: Point = task.dusk ? [task.dusk.x, task.dusk.y] : here;
     workAt = (w) => (w >= 1 ? dusk : here);
   }
+  const paving = v.job === 'builder' && !task ? v.paving : undefined;
+  if (paving) {
+    // Played live, like a round.
+    const here = pavingSpot(s, v);
+    workAt = () => here;
+  }
   const round = v.round;
   if (!workAt && round && round.job === v.job) {
     const here = roundSpot(s, round);
@@ -395,9 +402,9 @@ function routinePosition(s: GameState, v: Villager, dayFraction: number, house: 
     const days = Math.min(window, walkLength(s, from, to) / pace);
     return days <= 0 || dayFraction >= start + days ? to : lerp(s, from, to, Math.max(0, dayFraction - start) / days);
   };
-  if (dayFraction <= AT_WORK && !(task?.type === 'gather' && task.early)) return leg(night, workAt(0), 0, strolls(v) ? AT_WORK : LEAVE_WORK);
+  if (dayFraction <= AT_WORK && !(task?.type === 'gather' && task.early) && !paving) return leg(night, workAt(0), 0, strolls(v) ? AT_WORK : LEAVE_WORK);
   // Whoever works far off is still on the way when the others start. Gatherers, rounds and strolls are followed live from their own start.
-  if (dayFraction < LEAVE_WORK && task?.type !== 'gather' && !round && !strolls(v)) return leg(night, workAt((dayFraction - AT_WORK) / (LEAVE_WORK - AT_WORK)), 0, LEAVE_WORK);
+  if (dayFraction < LEAVE_WORK && task?.type !== 'gather' && !round && !paving && !strolls(v)) return leg(night, workAt((dayFraction - AT_WORK) / (LEAVE_WORK - AT_WORK)), 0, LEAVE_WORK);
   if (dayFraction < LEAVE_WORK) return workAt((dayFraction - AT_WORK) / (LEAVE_WORK - AT_WORK));
   const work = workAt(1);
   const meet = carolSpot(s, v, AT_FONO);

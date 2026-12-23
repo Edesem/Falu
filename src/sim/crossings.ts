@@ -1,5 +1,5 @@
 import type { GameMap } from './map';
-import { pathSamples } from './paths';
+import { laidSamples } from './paths';
 import { nearestOnStream, segmentCrossesStream, streamDistance } from './streams';
 
 /** Where a street crosses a river (a plank bridge) or a creek (stepping stones in a ford). */
@@ -21,7 +21,7 @@ export interface Crossing {
 export function pathCrossings(map: Pick<GameMap, 'paths' | 'streams'>): Crossing[] {
   const out: Crossing[] = [];
   for (const path of map.paths) {
-    const line = pathSamples(path);
+    const line = laidSamples(path);
     for (const stream of map.streams ?? []) {
       const add = (entry: [number, number], exit: [number, number]) => {
         const cx = (entry[0] + exit[0]) / 2;

@@ -152,7 +152,7 @@ export function gainSkill(state: GameState): void {
 /** Build points all builders with the builder's job add in one second of work (one point a second at ordinary skill). */
 export function buildPointsPerSecond(state: GameState): number {
   return state.villagers
-    .filter((v) => v.job === 'builder')
+    .filter((v) => v.job === 'builder' && !v.paving)
     .reduce((sum, v) => sum + balance.orders.buildPointsPerSecond * workerOutputMultiplier(state, v), 0);
 }
 

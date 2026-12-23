@@ -14,7 +14,7 @@ import type { Season } from '../sim/calendar';
 import type { GameMap, Stream } from '../sim/map';
 import type { GameState } from '../sim/state';
 import { distanceToPolygon, type Obb } from '../sim/geom';
-import { pathSamples } from '../sim/paths';
+import { laidSamples } from '../sim/paths';
 import { wearCells, wearGrid } from '../sim/wear';
 import balance from '../sim/balance.json';
 import { dirtyRect, type Feature } from './dirtyRect';
@@ -147,7 +147,7 @@ export function updateGroundWeights(
   if (s.map.paths.length)
     splatPaths(
       {
-        polylines: s.map.paths.map((p) => pathSamples(p).map(([x, y]): [number, number] => [x - half, y - half])),
+        polylines: s.map.paths.map(laidSamples).filter((line) => line.length > 1).map((line) => line.map(([x, y]): [number, number] => [x - half, y - half])),
         halfWidth: balance.paths.width / 2,
         soft: balance.paths.softEdge,
         px: WEIGHT_PX,

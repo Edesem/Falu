@@ -890,7 +890,9 @@
     "maxPoints": 200,
     "nodeRadius": 0.25,
     "clickSlack": 0.15,
-    "cutTolerance": 0.05
+    "cutTolerance": 0.05,
+    "sectionLength": 0.2,
+    "secondsPerSection": 1
   },
   "stroll": {
     "minAge": 4,

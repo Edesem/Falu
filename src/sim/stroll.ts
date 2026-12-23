@@ -1,6 +1,6 @@
 import balance from './balance.json';
 import { DAYLIGHT_SECONDS_PER_DAY, walkUnitsPerDay } from './orders';
-import { distanceToPaths, pathSamples } from './paths';
+import { distanceToPaths, laidSamples } from './paths';
 import { inWater } from './world';
 import { blockedAt, findPath, pathLength, pointAlong, type Pt } from './pathfinding';
 import { createRng } from './rng';
@@ -67,7 +67,7 @@ const resampled = new WeakMap<Path, { line: readonly Pt[]; points: Pt[] }>();
 
 /** A street as points about half a unit apart, so a stroll can stop or turn anywhere along it. */
 function evenly(path: Path): Pt[] {
-  const line = pathSamples(path);
+  const line = laidSamples(path);
   let hit = resampled.get(path);
   if (!hit || hit.line !== line) {
     const n = Math.max(1, Math.ceil(pathLength(line) / 0.5));
@@ -80,6 +80,7 @@ function evenly(path: Path): Pt[] {
 function nearStreets(s: GameState, anchor: Pt): Pt[][] {
   const out: Pt[][] = [];
   for (const path of s.map.paths) {
+    if (laidSamples(path).length < 2) continue; // nothing paved yet
     let run: Pt[] = [];
     for (const p of evenly(path)) {
       if (gap(p, anchor) <= S.range) run.push(p);
@@ -256,6 +257,7 @@ function worldMarks(s: GameState, anchor: Pt): string {
   for (const b of s.buildings) sum += b.x * 7 + b.y * 13 + b.rot;
   for (const p of s.plots) sum += p.x * 17 + p.y * 19 + p.rot;
   for (const path of s.map.paths) for (const q of path.points) sum += q[0] * 23 + q[1] * 29;
+  for (const path of s.map.paths) sum += Math.floor(path.built ?? 0) * 31;
   // Trees come and go all day and barely matter to a stroll, so they are left out.
   return `${anchor[0]},${anchor[1]}|${s.buildings.length}|${s.plots.length}|${s.map.paths.length}|${sum}`;
 }

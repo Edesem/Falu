@@ -201,7 +201,15 @@ export interface Round {
   dusk?: { x: number; y: number };
 }
 
+/** A builder out paving: the walk from `from` to `to`, `t` of the way (0..1); once there they keep to the end of what is laid. */
+export interface Paving {
+  from: [number, number];
+  to: [number, number];
+  t: number;
+}
+
 export interface Villager {
+  paving?: Paving;
   id: number;
   familyId: number;
   name: string;
