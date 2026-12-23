@@ -1,3 +1,4 @@
+import balance from '../sim/balance.json';
 import { ambienceLevels, nextChirpDelay } from './ambience';
 
 describe('ambience levels', () => {
@@ -32,6 +33,22 @@ describe('ambience levels', () => {
         }
       }
     }
+  });
+});
+
+describe('nightfall', () => {
+  afterEach(() => {
+    vi.doUnmock('../sim/balance.json');
+    vi.resetModules();
+  });
+
+  it.each([0.7, balance.nightStartsAt, 0.9])('silences the birds when night starts in the game (%s)', async (nightStartsAt) => {
+    vi.resetModules();
+    vi.doMock('../sim/balance.json', () => ({ default: { ...balance, nightStartsAt } }));
+    const { ambienceLevels: levels } = await import('./ambience');
+    expect(levels('spring', nightStartsAt).birds).toBe(0);
+    expect(levels('spring', nightStartsAt - 0.02).birds).toBeGreaterThan(0);
+    expect(levels('spring', nightStartsAt - 0.02).birds).toBeLessThan(levels('spring', nightStartsAt - 0.15).birds / 2);
   });
 });
 

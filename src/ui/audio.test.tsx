@@ -121,6 +121,20 @@ describe('game sounds', () => {
     expect(log.times.at(-1)).toBeCloseTo(0.9, 1);
   });
 
+  it('keeps the time of day current when the store has nothing to announce', () => {
+    vi.useFakeTimers();
+    try {
+      const { audio, log } = recorder();
+      const store = renderWith(<SoundsProbe />, audio);
+      // The clock runs on between notifications, as on an evening when nobody is working.
+      vi.spyOn(store, 'dayFraction', 'get').mockReturnValue(0.8);
+      vi.advanceTimersByTime(200);
+      expect(log.times.at(-1)).toBe(0.8);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('wakes the audio on the player’s first click or key press', () => {
     const { audio, log } = recorder();
     renderWith(<SoundsProbe />, audio);

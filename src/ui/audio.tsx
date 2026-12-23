@@ -66,7 +66,11 @@ export function useGameSounds(): void {
     const unlock = () => audio.unlock();
     window.addEventListener('pointerdown', unlock);
     window.addEventListener('keydown', unlock);
-    const timer = setInterval(() => audio.pump(), PUMP_MS);
+    const timer = setInterval(() => {
+      // The clock runs on between the store's notifications, so the time of day is read here too.
+      audio.setTime(store.dayFraction);
+      audio.pump();
+    }, PUMP_MS);
     return () => {
       unsubscribe();
       window.removeEventListener('pointerdown', unlock);

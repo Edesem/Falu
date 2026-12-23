@@ -4,7 +4,8 @@ import { isIndoors } from './bedtime';
 import { bedOf } from './orders';
 import { pointInObb } from './geom';
 import type { Building } from './map';
-import { findPath } from './pathfinding';
+import { findPath, routeBetween } from './pathfinding';
+import { travelLength } from './roads';
 import { addBuilding, buildingObb } from './building';
 import balance from './balance.json';
 import { calendarOf } from './calendar';
@@ -396,13 +397,14 @@ describe('a moved villager sent to work', () => {
       saved.lead = l;
       return r;
     })();
-    const d = Math.hypot(route[0] - lead.x, route[1] - lead.y);
+    // The way they walk goes round the hut, so it is longer than the straight line.
+    const d = travelLength(s.map, routeBetween(s, [lead.x, lead.y], route));
     const summerDays = d / balance.orders.walkUnitsPerDay;
     // Past the summer arrival time, but short of the winter one, they are still on the way.
     const p = villagerPosition(s, v, 0.2 + summerDays * 1.5);
     expect(Math.hypot(p[0] - route[0], p[1] - route[1])).toBeGreaterThan(1e-6);
-    // ...and they arrive at the winter time (a little later, as the walk goes round the hut).
-    const q = villagerPosition(s, v, 0.2 + (summerDays / balance.orders.winterSpeed) * 1.1);
+    // ...and they arrive at the winter time.
+    const q = villagerPosition(s, v, 0.2 + (summerDays / balance.orders.winterSpeed) * 1.01);
     expect(q).toEqual(route);
   });
 
