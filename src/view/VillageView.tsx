@@ -20,7 +20,7 @@ import { buildPlannedPaths } from './plannedPaths';
 import { useGame } from '../ui/useGame';
 import { activeFamilies, type GameState } from '../sim/state';
 import { fonoGlow } from './fonoLight';
-import { festivalHeldToday, festivalIdToday, unreadFestivalHeld } from '../sim/festival';
+import { festivalHeldToday, festivalIdToday, unreadFestivalHeld, preparedToday } from '../sim/festival';
 import { WORK_DAY } from '../sim/orders';
 import { routeBetween } from '../sim/pathfinding';
 import { carolling, festivalDancing, festivalEvening, villagerPosition } from '../sim/positions';
@@ -37,7 +37,7 @@ import { compileInBackground, warmUpBuildings } from './warmUp';
 import { warmUpPreviews } from './buildingPreview';
 import { removeAt, removeTarget } from './removeTarget';
 import { wind } from './crops';
-import { animateFestivalDecor, Birds, buildCarolLantern, Smoke, Weather } from './effects';
+import { animateFestivalDecor, Birds, carryCarolLantern, Smoke, Weather } from './effects';
 import { workBars } from './workBars';
 import { WorkBarSprites } from './workBarSprites';
 import { celestialLight, daylight, skyColors, timeOfDay } from './daylight';
@@ -1350,18 +1350,7 @@ export function VillageView() {
           if (heard && sound) audioRef.current?.work(sound, heard);
           else if (heard && heard.gain > (fiddler?.gain ?? 0)) fiddler = heard;
         }
-        const lantern = g.children.find((c) => c.userData.carolLantern);
-        if (carolling(s, v, frac)) {
-          if (!lantern) g.add(buildCarolLantern());
-        } else if (lantern) {
-          g.remove(lantern);
-          lantern.traverse((o) => {
-            if (o instanceof THREE.Mesh) {
-              o.geometry.dispose();
-              (o.material as THREE.Material).dispose();
-            }
-          });
-        }
+        carryCarolLantern(g, carolling(s, v, frac), preparedToday(s, 'lanterns'));
       });
       audioRef.current?.musician(fiddler);
 
