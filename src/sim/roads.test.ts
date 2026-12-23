@@ -134,6 +134,15 @@ describe('walks keep to the paths', () => {
     expect(tooFarForHome(s, home, at)).toBe(false);
   });
 
+  it('nor when the walk was first asked for the other way round', () => {
+    const { s, at } = stage();
+    const far = balance.orders.campDistance * 0.9;
+    const home: Pt = [at[0] + far, at[1]];
+    lay(s, [at, [at[0] + far / 2, at[1] + far * 0.55], home]);
+    wayTo(s, home, at);
+    expect(tooFarForHome(s, home, at)).toBe(false);
+  });
+
   it('works out a walk from a doorstep once, not every time it is asked', () => {
     const { s, at } = stage();
     const door = Object.assign([at[0], at[1]] as Pt, { step: [at[0] + 1, at[1]] as Pt });

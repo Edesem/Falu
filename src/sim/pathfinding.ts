@@ -549,6 +549,8 @@ export function routeBetween(world: PathWorld, a: Pt, b: Pt): readonly Pt[] {
   if (hit) return hit;
   const route = preferredWay(world, a, b) ?? [a, b];
   cache.routes.set(key(a, b), route);
-  cache.routes.set(key(b, a), [...route].reverse());
+  const back = [...route].reverse();
+  extendRoute(route, back);
+  cache.routes.set(key(b, a), back);
   return route;
 }
