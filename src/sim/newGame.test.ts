@@ -116,6 +116,18 @@ describe('water options', () => {
     expect(rollWaterPlan(createRng(5), 100, 75, { rivers: 2 }).rivers).toBe(1);
     expect(rollWaterPlan(createRng(5), 180, 135, { rivers: 2 }).rivers).toBe(2);
   });
+  it('refuses water values out of range with a clear message', () => {
+    const roll = (wanted: Parameters<typeof rollWaterPlan>[3]) => () => rollWaterPlan(createRng(5), 100, 75, wanted);
+    expect(roll({ lakeClass: 9 })).toThrow(/lakeClass.*9/);
+    expect(roll({ lakeClass: -1 })).toThrow(/lakeClass/);
+    expect(roll({ rivers: -1 })).toThrow(/rivers.*-1/);
+    expect(roll({ rivers: 1.5 })).toThrow(/rivers/);
+    expect(roll({ creeks: 99 })).toThrow(/creeks/);
+    expect(roll({ creeks: NaN })).toThrow(/creeks/);
+  });
+  it('treats a water value left undefined as the seed\'s roll', () => {
+    expect(rollWaterPlan(createRng(5), 100, 75, { lakeClass: undefined, rivers: undefined })).toEqual(rollWaterPlan(createRng(5), 100, 75));
+  });
   // Each lakeArea builds a whole large map (~0.8 s), so keep the seeds few and the timeout generous, like the rivers test.
   it('a large lake is bigger than a small one', { timeout: 30000 }, () => {
     for (const seed of [1, 2]) expect(lakeArea(seed, 'large')).toBeGreaterThan(lakeArea(seed, 'small'));
