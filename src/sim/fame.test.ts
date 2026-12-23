@@ -209,6 +209,7 @@ describe('fame decays', () => {
     addFame(s, 'bread', 30);
     for (let i = 0; i < YEAR * 2; i++) {
       s.products.flour = 100;
+      s.resources.wood = 200; // for the oven
       advanceDay(s);
       s.summary = undefined;
     }
