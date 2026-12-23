@@ -2,6 +2,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { GameStore } from '../sim/store';
 import { Minimap } from './Minimap';
+import { UiProvider } from './uiState';
 import { GameProvider } from './useGame';
 
 afterEach(cleanup);
@@ -11,7 +12,9 @@ describe('Minimap', () => {
     const store = new GameStore();
     render(
       <GameProvider store={store}>
-        <Minimap />
+        <UiProvider>
+          <Minimap />
+        </UiProvider>
       </GameProvider>,
     );
     const c = screen.getByRole('img', { name: /map/i }) as HTMLCanvasElement;

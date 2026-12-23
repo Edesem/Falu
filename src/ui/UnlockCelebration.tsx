@@ -49,6 +49,15 @@ export function UnlockCelebration() {
     game.dispatch({ type: 'dismissGoalNotices' });
   }, [noticeCount, game]);
 
+  // Rumours, finds, and how a card's choice turned out.
+  const newsCount = game.state.news.length;
+  useEffect(() => {
+    if (newsCount === 0) return;
+    const text = game.state.news.join(' · ');
+    setMessage((m) => join(m, text));
+    game.dispatch({ type: 'dismissNews' });
+  }, [newsCount, game]);
+
   useEffect(() => {
     if (!message) return;
     const timer = setTimeout(() => { setMessage(null); setBig(false); }, SHOW_MS);

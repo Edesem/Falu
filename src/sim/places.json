@@ -1,0 +1,182 @@
+{
+  "places": [
+    {
+      "id": "old-orchard", "name": "Old orchard",
+      "rumour": "People say an orchard has gone wild out there.",
+      "title": "The old orchard",
+      "text": "Nobody has pruned these apple trees for years, but they still bear fruit.",
+      "options": [
+        { "label": "Fill every basket", "result": "The baskets came home full: +45 food.", "effects": [{ "kind": "resource", "resource": "food", "amount": 45 }] },
+        { "label": "Bring berry bushes home from its edge", "result": "Three berry bushes now grow near the village.", "effects": [{ "kind": "bushes", "count": 3 }] }
+      ]
+    },
+    {
+      "id": "wild-bees", "name": "Bee tree",
+      "rumour": "Bees keep flying the same way, heavy with pollen.",
+      "title": "A tree full of bees",
+      "text": "A hollow trunk hums from top to bottom. Honey runs down the bark.",
+      "options": [
+        { "label": "Reach in for the honey", "result": "", "effects": [{ "kind": "chance", "chance": 0.6,
+          "win": { "text": "Hardly a sting! Honey for the whole village: +35 food and happy families.", "effects": [{ "kind": "resource", "resource": "food", "amount": 35 }, { "kind": "mood", "days": 4 }] },
+          "lose": { "text": "The bees objected. One small comb came home, with a good story: +8 food.", "effects": [{ "kind": "resource", "resource": "food", "amount": 8 }] } }] },
+        { "label": "Watch how they work", "result": "A patient morning taught a lot about finding food.", "effects": [{ "kind": "skill", "job": "gatherer", "amount": 0.15 }] }
+      ]
+    },
+    {
+      "id": "ruined-chapel", "name": "Ruined chapel",
+      "rumour": "Grandmothers speak of a chapel that lost its roof.",
+      "title": "A chapel without a roof",
+      "text": "Swallows nest where the bell once hung. The walls are good cut stone.",
+      "options": [
+        { "label": "Carry the fallen stone home", "result": "Good cut stone for the next house: +40 stone.", "effects": [{ "kind": "resource", "resource": "stone", "amount": 40 }] },
+        { "label": "Sweep the floor and light a candle", "result": "Word of the kindness spread: +4 Renown.", "effects": [{ "kind": "renown", "amount": 4 }, { "kind": "mood", "days": 5 }] }
+      ]
+    },
+    {
+      "id": "charcoal-camp", "name": "Charcoal camp",
+      "rumour": "Thin smoke was seen above the trees at dawn.",
+      "title": "The charcoal burner's camp",
+      "text": "The burner is packing up for good and leaves a tall stack of split logs behind.",
+      "options": [
+        { "label": "Take the split logs", "result": "A cartload of dry wood: +80 wood.", "effects": [{ "kind": "resource", "resource": "wood", "amount": 80 }] },
+        { "label": "Ask to be taught the axe", "result": "The old burner showed how to read the grain of a tree.", "effects": [{ "kind": "skill", "job": "woodcutter", "amount": 0.2 }] }
+      ]
+    },
+    {
+      "id": "lookout-rock", "name": "Lookout rock",
+      "rumour": "There is a rock you can see three valleys from.",
+      "title": "The lookout rock",
+      "text": "The climb is steep, but the whole country lies open from the top.",
+      "options": [
+        { "label": "Study the land all round", "result": "The land for a long way round is on the map now.", "effects": [{ "kind": "reveal", "radius": 20 }] },
+        { "label": "Look for smoke, roofs and ruins", "needs": "unheardPlace", "result": "From the top, more places worth a visit were spotted.", "effects": [{ "kind": "rumours", "count": 2 }] }
+      ]
+    },
+    {
+      "id": "sweet-spring", "name": "Mineral spring",
+      "rumour": "A spring out there is said to fizz on the tongue.",
+      "title": "The fizzing spring",
+      "text": "The water bubbles up cold and tastes of iron. People would walk far for this.",
+      "options": [
+        { "label": "Fill jars to sell", "result": "Travellers paid well for the water: +25 coins.", "effects": [{ "kind": "resource", "resource": "coins", "amount": 25 }] },
+        { "label": "Bring a barrel home for everyone", "result": "Everybody had a cup, and everybody felt better.", "effects": [{ "kind": "mood", "days": 10 }] }
+      ]
+    },
+    {
+      "id": "old-cellar", "name": "Forgotten cellar",
+      "rumour": "Someone's great-uncle buried something and never said what.",
+      "title": "A forgotten cellar",
+      "text": "Stone steps go down under the brambles. It is dark, and something glints.",
+      "options": [
+        { "label": "Dig where it glints", "result": "", "effects": [{ "kind": "chance", "chance": 0.5,
+          "win": { "text": "A pot of old silver! +60 coins.", "effects": [{ "kind": "resource", "resource": "coins", "amount": 60 }] },
+          "lose": { "text": "It was a broken buckle. At least the steps were worth taking: +15 stone.", "effects": [{ "kind": "resource", "resource": "stone", "amount": 15 }] } }] },
+        { "label": "Take only the steps and shelves", "result": "Solid and useful: +25 stone and +25 wood.", "effects": [{ "kind": "resource", "resource": "stone", "amount": 25 }, { "kind": "resource", "resource": "wood", "amount": 25 }] }
+      ]
+    },
+    {
+      "id": "giant-oak", "name": "Giant oak",
+      "rumour": "They say ten people cannot reach around the great oak.",
+      "title": "The great oak",
+      "text": "It was old when the village's first house was built. A storm has brought down one huge branch.",
+      "options": [
+        { "label": "Cut up the fallen branch", "result": "One branch, and it took all morning: +60 wood.", "effects": [{ "kind": "resource", "resource": "wood", "amount": 60 }] },
+        { "label": "Make it the village's meeting tree", "result": "The oak is part of the village's story now: +4 Renown.", "effects": [{ "kind": "renown", "amount": 4 }, { "kind": "mood", "days": 3 }] }
+      ]
+    },
+    {
+      "id": "salt-spring", "name": "Salt spring",
+      "rumour": "Deer all go to drink at the same spot.",
+      "title": "A salt spring",
+      "text": "A white crust rings the pool. Salt is worth money, and it keeps meat through the winter.",
+      "options": [
+        { "label": "Boil salt to sell", "result": "Salt always finds a buyer: +30 coins.", "effects": [{ "kind": "resource", "resource": "coins", "amount": 30 }] },
+        { "label": "Salt meat for the store", "result": "Salted and hung from the beams: +40 food.", "effects": [{ "kind": "resource", "resource": "food", "amount": 40 }] }
+      ]
+    },
+    {
+      "id": "roman-stone", "name": "Roman milestone",
+      "rumour": "A plough once turned up a very straight road.",
+      "title": "The Roman milestone",
+      "text": "Worn letters are cut into a tall stone, and beside it an old road runs under the grass.",
+      "options": [
+        { "label": "Lift the paving stones", "result": "They cut them well in those days: +45 stone.", "effects": [{ "kind": "resource", "resource": "stone", "amount": 45 }] },
+        { "label": "Follow where the road points", "needs": "unheardPlace", "result": "The road points to another place worth seeing: +2 Renown.", "effects": [{ "kind": "renown", "amount": 2 }, { "kind": "rumours", "count": 1 }] }
+      ]
+    },
+    {
+      "id": "shepherd-hut", "name": "Shepherd's hut",
+      "rumour": "A bell can be heard on still evenings, but nobody sees a flock.",
+      "title": "The shepherd's hut",
+      "text": "An old shepherd lives here alone with a few good ewes and a great many opinions.",
+      "options": [
+        { "label": "Offer a home for the ewes", "result": "Three ewes now graze near the village.", "effects": [{ "kind": "sheep", "count": 3 }] },
+        { "label": "Stay for supper and listen", "needs": "unheardPlace", "result": "Cheese, stories and directions: a happy village, and a new rumour.", "effects": [{ "kind": "mood", "days": 6 }, { "kind": "rumours", "count": 1 }] }
+      ]
+    },
+    {
+      "id": "mill-wreck", "name": "Broken mill",
+      "rumour": "A mill wheel was once swept away in a flood and never found.",
+      "title": "The broken mill",
+      "text": "The flood took the wheel, but the beams are oak and the tools still hang on their nails.",
+      "options": [
+        { "label": "Bring home the oak beams", "result": "Beams fit for a big house: +65 wood.", "effects": [{ "kind": "resource", "resource": "wood", "amount": 65 }] },
+        { "label": "Learn how it was built", "result": "Every joint was a lesson for a builder.", "effects": [{ "kind": "skill", "job": "builder", "amount": 0.2 }] }
+      ]
+    }
+  ],
+  "passing": [
+    {
+      "id": "travellers-fire", "name": "Travellers' fire", "seasons": ["spring", "summer", "autumn"],
+      "rumour": "A family on the road has made camp nearby.",
+      "title": "A fire by the road",
+      "text": "A family is resting beside a cart with a cracked wheel. They are looking for somewhere to live.",
+      "options": [
+        { "label": "Ask them to settle with us", "needs": "emptyHouse", "result": "The family is coming to see the empty house.", "effects": [{ "kind": "newcomer" }] },
+        { "label": "Mend the wheel and wish them well", "result": "They will speak well of the village: +3 Renown.", "effects": [{ "kind": "renown", "amount": 3 }] }
+      ]
+    },
+    {
+      "id": "stray-sheep", "name": "Stray sheep", "seasons": ["spring", "summer", "autumn"],
+      "rumour": "Somebody heard bleating where no flock should be.",
+      "title": "Strays in the bushes",
+      "text": "Two sheep are tangled in the thorns, a long way from any owner.",
+      "options": [
+        { "label": "Lead them home", "result": "Two more sheep graze near the village.", "effects": [{ "kind": "sheep", "count": 2 }] },
+        { "label": "Find their owner", "result": "The owner was grateful, and generous: +15 coins and +2 Renown.", "effects": [{ "kind": "resource", "resource": "coins", "amount": 15 }, { "kind": "renown", "amount": 2 }] }
+      ]
+    },
+    {
+      "id": "mushroom-ring", "name": "Mushroom ring", "seasons": ["spring", "autumn"],
+      "rumour": "After the rain, the mushrooms came up in a perfect ring.",
+      "title": "A ring of mushrooms",
+      "text": "Some are the best eating in the forest. Some are not. They look very much alike.",
+      "options": [
+        { "label": "Pick the lot", "result": "", "effects": [{ "kind": "chance", "chance": 0.65,
+          "win": { "text": "All good ones! +40 food.", "effects": [{ "kind": "resource", "resource": "food", "amount": 40 }] },
+          "lose": { "text": "Grandmother threw most of them away, just in time: +5 food.", "effects": [{ "kind": "resource", "resource": "food", "amount": 5 }] } }] },
+        { "label": "Take only the ones you are sure of", "result": "A small, safe basket: +18 food.", "effects": [{ "kind": "resource", "resource": "food", "amount": 18 }] }
+      ]
+    },
+    {
+      "id": "stuck-cart", "name": "Pedlar's cart", "seasons": ["summer", "autumn", "winter"],
+      "rumour": "A pedlar left the last village and never reached the next.",
+      "title": "A cart in the ditch",
+      "text": "The pedlar is fine. The cart is not. Pots and ribbons lie everywhere.",
+      "options": [
+        { "label": "Push the cart out", "result": "The pedlar paid, and will tell everyone who helped: +12 coins and +2 Renown.", "effects": [{ "kind": "resource", "resource": "coins", "amount": 12 }, { "kind": "renown", "amount": 2 }] },
+        { "label": "Swap news over the wreckage", "needs": "unheardPlace", "result": "Pedlars go everywhere, and see everything: a new rumour.", "effects": [{ "kind": "rumours", "count": 1 }, { "kind": "mood", "days": 2 }] }
+      ]
+    },
+    {
+      "id": "deer-tracks", "name": "Tracks in the snow", "seasons": ["winter"],
+      "rumour": "Fresh tracks cross the snow, all going the same way.",
+      "title": "Tracks in the snow",
+      "text": "The tracks end at a sheltered hollow with a frozen store of nuts and a fallen tree.",
+      "options": [
+        { "label": "Share the nuts with the squirrels", "result": "Half for them, half for us: +25 food.", "effects": [{ "kind": "resource", "resource": "food", "amount": 25 }] },
+        { "label": "Drag the tree home", "result": "Winter wood when it is needed most: +45 wood.", "effects": [{ "kind": "resource", "resource": "wood", "amount": 45 }] }
+      ]
+    }
+  ]
+}

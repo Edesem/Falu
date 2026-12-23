@@ -9,6 +9,7 @@ import { bedtimeOf } from './bedtime';
 import { WORK_DAY, finishSite, nightStartOf, stepWork } from './orders';
 import { deserialize, serialize } from './save';
 import { eventById, triggerEvent } from './events';
+import { arriveAtPlaces, noticePlaces } from './places';
 import { completeGoal } from './goals';
 import { calendarOf, SEASONS, type Season } from './calendar';
 import type { NewGameOptions } from './newGame';
@@ -266,8 +267,7 @@ export class GameStore {
   /** Feed real elapsed milliseconds; advances whole days as they accumulate. */
   elapse(ms: number): void {
     if (this.state.events.pending) {
-      this.speed = 'paused'; // an event card waits for an answer, like a season summary
-      this.carryMs = 0;
+      this.speed = 'paused'; // an event card waits for an answer, like a season summary; the day keeps its hour
     }
     this.carryMs += this.speed === 'paused' ? 0 : ms;
     let advanced = false;
@@ -297,6 +297,11 @@ export class GameStore {
         if (revealWalkedDay(this.state, this.sightTo, frac)) advanced = true;
         if (wearWalkedDay(this.state, this.sightTo, frac)) advanced = true;
         this.sightTo = frac;
+      }
+      if (noticePlaces(this.state)) advanced = true;
+      if (arriveAtPlaces(this.state, frac)) {
+        this.speed = 'paused';
+        advanced = true;
       }
     }
     if (worked) this.workMs += ms;

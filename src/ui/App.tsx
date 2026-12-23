@@ -8,6 +8,7 @@ import { Decisions } from './Decisions';
 import { EventCard } from './EventCard';
 import { DevMenu } from './DevMenu';
 import { Settlers } from './Settlers';
+import { Discoveries } from './Discoveries';
 import { Dock } from './Dock';
 import { FestivalResult } from './FestivalResult';
 import { GoalsStrip } from './GoalsStrip';
@@ -98,7 +99,10 @@ function Game({ onNewGame }: { onNewGame: () => void }) {
             <UnlockCelebration />
             <TierUp />
             <Dock />
-            <Minimap />
+            <div className="map-corner">
+              <Discoveries />
+              <Minimap />
+            </div>
             <DevMenu />
           </>
         )}

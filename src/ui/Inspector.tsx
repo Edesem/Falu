@@ -8,6 +8,7 @@ import { forestOutlook } from '../sim/forestOutlook';
 import { storageCap } from '../sim/building';
 import { hallStage, TIERS } from '../sim/progression';
 import { fullName } from '../sim/names';
+import { explorers, isKnown, placeDef, rumourText } from '../sim/places';
 import { ageGroupOf, familyOf, JOBS, type GameState, type Job, type Task } from '../sim/state';
 import { BUILDING_LABELS, CULTURE_LABELS, JOB_LABELS } from './labels';
 import { NODE_LABELS, NODE_YIELD_LABELS, RESOURCE_LABELS } from './labels';
@@ -19,6 +20,7 @@ import { useGame } from './useGame';
 const PLURALS = { tree: 'trees', stone: 'stones', bush: 'berry bushes', outcrop: 'rock outcrops', sheep: 'sheep' } as const;
 
 function orderText(state: GameState, task: Task): string {
+  if (task.type === 'go' && task.placeId !== undefined) return 'Off to see what is out there';
   if (task.type === 'go') return task.walked >= 1 ? 'Spending the day where you sent them' : 'Walking where you sent them';
   if (task.type === 'build') {
     const b = state.buildings.find((x) => x.id === task.buildingId);
@@ -138,6 +140,41 @@ export function Inspector() {
               </li>
             ))}
         </ul>
+      </section>
+    );
+  }
+
+  if (selection.type === 'place') {
+    const p = state.places.find((x) => x.id === selection.id);
+    const def = p && placeDef(p.kind);
+    if (!p || !def || !isKnown(p)) return null;
+    const going = state.villagers.filter((v) => v.task?.type === 'go' && v.task.placeId === p.id);
+    return (
+      <section className="panel inspector">
+        {close}
+        <h2>{p.seenOn === undefined ? 'A rumour' : def.name}</h2>
+        {p.visitedOn !== undefined ? (
+          <p>Your people know this place well now.</p>
+        ) : (
+          <>
+            <p>{p.seenOn === undefined ? rumourText(state, p) : `${def.rumour} Nobody has taken a closer look yet.`}</p>
+            {p.leavesOn !== undefined && p.leavesOn > state.day && <p>Only here for {p.leavesOn - state.day} more {p.leavesOn - state.day === 1 ? 'day' : 'days'}.</p>}
+            {going.length > 0 ? (
+              <p className="order">{going.map((v) => fullName(state, v)).join(', ')} {going.length === 1 ? 'is' : 'are'} on the way.</p>
+            ) : (
+              <>
+                {explorers(state).map((v) => (
+                  <p key={v.id}>
+                    <button onClick={() => notify(game.dispatch({ type: 'orderVillager', villagerId: v.id, target: { type: 'place', id: p.id, dayFraction: game.dayFraction } }))}>
+                      Send {fullName(state, v)}{v.job === 'idle' && !v.task ? ' (idle)' : ''}
+                    </button>
+                  </p>
+                ))}
+                <p className="order">Or click any villager, then the mark over the place.</p>
+              </>
+            )}
+          </>
+        )}
       </section>
     );
   }

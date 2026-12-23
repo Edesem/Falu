@@ -9,6 +9,7 @@ import { homeDoor } from './orders';
 import { dropUnknown as dropUnknownGoals, fillGoals, newAmbitions, newGoals } from './goals';
 import { newEvents } from './events';
 import { newProgression } from './progression';
+import { placeDef, placeHiddenPlaces } from './places';
 import { placeEntranceSign } from './sign';
 import { activeFamilies, addLog, emptyFono, marryFoundingCouple, villageLocation, type GameState } from './state';
 
@@ -144,6 +145,10 @@ export function deserialize(json: string): GameState {
   }
   // Foot-path wear arrived without a save-version bump: an older village has no marks yet.
   state.wear ??= {};
+  // Hidden places arrived without a save-version bump: an older village gets its own, wherever nobody has looked yet.
+  state.news ??= [];
+  const oldLand = !state.places;
+  state.places ??= [];
   // Events arrived without a save-version bump: an older village has none yet.
   state.events ??= newEvents();
   // Before version 9 the name sign was scenery drawn by the view: now it is a building the player owns.
@@ -156,6 +161,9 @@ export function deserialize(json: string): GameState {
     v.task.from = { x, y };
     v.task.door = undefined;
   }
+  // After the barn and the sign are in place, so none lands on them.
+  if (oldLand) placeHiddenPlaces(state);
+  state.places = state.places.filter((p) => placeDef(p.kind));
   dropUnknownGoals(state);
   return state;
 }

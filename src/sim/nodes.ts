@@ -252,6 +252,22 @@ export function sheepSpotProblem(state: GameState, id: number, x: number, y: num
   return null;
 }
 
+/** Adds `count` sheep or berry bushes on free, known meadow between `reach` units of `home`; as many as there is room for. */
+export function addNearHome(state: GameState, kind: 'sheep' | 'bush', count: number, home: [number, number], reach: [number, number], rng: () => number): void {
+  // Ids come from the state's counter, as for a planted tree.
+  state.nextId = Math.max(state.nextId, state.nodes.reduce((m, n) => Math.max(m, n.id), 0) + 1);
+  for (let tries = 0, added = 0; added < count && tries < N.nearHomeTries; tries++) {
+    const a = rng() * Math.PI * 2;
+    const d = reach[0] + rng() * (reach[1] - reach[0]);
+    const [x, y] = [home[0] + Math.cos(a) * d, home[1] + Math.sin(a) * d];
+    if (sheepSpotProblem(state, -1, x, y)) continue;
+    const [lo, hi] = N.sheep.amount;
+    const amount = kind === 'sheep' ? lo + Math.floor(rng() * (hi - lo + 1)) : N.bush.amount;
+    state.nodes.push(kind === 'sheep' ? { id: state.nextId++, kind, x, y, amount, full: amount } : { id: state.nextId++, kind, x, y, amount });
+    added++;
+  }
+}
+
 /** Drags a sheep to a new spot; anyone working it follows. Returns why not, or null. */
 export function moveSheep(state: GameState, id: number, x: number, y: number): string | null {
   const sheep = state.nodes.find((n) => n.id === id);
@@ -392,6 +408,7 @@ export function plantProblem(state: GameState, x: number, y: number): string | n
   const room = balance.placement.nodeRadius.tree;
   if (state.nodes.some((n) => n.kind !== 'tree' && Math.hypot(n.x - x, n.y - y) < room + balance.placement.nodeRadius[n.kind])) return 'Something else is growing there';
   if (!clearOf([...state.plots, ...state.buildings], x, y, room)) return 'Too close to a building or plot';
+  if (state.places.some((p) => Math.hypot(p.x - x, p.y - y) < room + balance.places.radius)) return 'Something else is there';
   if (distanceToPaths(state, x, y) < balance.paths.width / 2 + room) return 'Too close to a path';
   if (state.resources.wood < P.cost.wood) return `Saplings cost ${P.cost.wood} wood`;
   return null;

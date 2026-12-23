@@ -54,7 +54,8 @@ export type Command =
   | { type: 'dismissPromotion' }
   | { type: 'upgradeHouse'; buildingId: number; upgrade: UpgradeId; value?: string; inscription?: string }
   | { type: 'cancelHouseUpgrade'; buildingId: number }
-  | { type: 'answerEvent'; option: number };
+  | { type: 'answerEvent'; option: number }
+  | { type: 'dismissNews' };
 
 /** The longest village name; the new-game box uses the same limit. */
 export const MAX_VILLAGE_NAME = 30;
@@ -189,6 +190,9 @@ function runCommand(state: GameState, cmd: Command): string | null {
       return cancelHouseUpgrade(state, cmd.buildingId);
     case 'answerEvent':
       return answerEvent(state, cmd.option);
+    case 'dismissNews':
+      state.news = [];
+      return null;
   }
 }
 

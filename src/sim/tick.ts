@@ -8,12 +8,13 @@ import { checkGoals, expireGoals, fillGoals } from './goals';
 import { decayFame } from './fame';
 import { openMarket } from './market';
 import { storageCap } from './building';
-import { returnLent, rollEvent } from './events';
+import { busyToday, returnLent, rollEvent } from './events';
 import { askToSettle, assignHouses, holdDueFestivals, updateNextFestival } from './festival';
 import { dailyGrain, dailyProduction, gainSkill } from './jobs';
 import { winterEvening } from './fono';
 import { regrowForests } from './nodes';
 import { dailyGathering, nightStartOf, runOrders, startDay, stepWork } from './orders';
+import { arriveAtPlaces, dailyPlaces, noticePlaces } from './places';
 import { startSeason } from './seasons';
 import { activeFamilies, ageGroupOf, RESOURCES, type GameState, type Resources } from './state';
 import { checkTier, ruleModifier } from './progression';
@@ -130,6 +131,10 @@ export function advanceDay(state: GameState, sightFrom = 0): void {
   }
   updateNextFestival(state);
   returnLent(state);
+  noticePlaces(state);
+  dailyPlaces(state);
+  // Someone who reached a hidden place overnight tells of it at dawn; on a day that opens with something else, once that is dealt with (`GameStore.elapse`).
+  if (!state.summary && !busyToday(state)) arriveAtPlaces(state, 0);
   rollEvent(state); // after the festival and market are known, so it never lands on them
   checkTier(state); // the tier's requirements are met by the day's work
   // Goals are checked once a day, after the season has turned: a lapsed one is dropped and the strip is topped up.

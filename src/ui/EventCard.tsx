@@ -1,13 +1,7 @@
-import { eventById, type EventOption } from '../sim/events';
-import { RESOURCES, type GameState } from '../sim/state';
+import { eventById, optionProblem } from '../sim/events';
+import { RESOURCES } from '../sim/state';
 import { fmt } from './labels';
 import { useGame } from './useGame';
-
-/** Why the village cannot pay for this option, or null. */
-function shortfall(state: GameState, opt: EventOption): string | null {
-  const r = RESOURCES.find((x) => (opt.cost?.[x] ?? 0) > state.resources[x]);
-  return r ? `Not enough ${r}` : null;
-}
 
 /** The seasonal event waiting for an answer: two options, each with its cost. Answering carries the game on. */
 export function EventCard() {
@@ -15,6 +9,8 @@ export function EventCard() {
   const { state } = game;
   const def = state.events.pending && eventById(state.events.pending.id);
   if (!def) return null;
+  // A place's card opens in the middle of the day, after any market or festival window of that day has been closed.
+  const visit = state.events.pending?.placeId !== undefined;
   return (
     <div className="modal-backdrop">
       <div className="modal event-card" role="dialog" aria-label={def.title} data-testid="event-card">
@@ -26,7 +22,7 @@ export function EventCard() {
           const cost = RESOURCES.filter((r) => (opt.cost?.[r] ?? 0) > 0)
             .map((r) => `${fmt(opt.cost![r]!)} ${r}`)
             .join(', ');
-          const problem = shortfall(state, opt);
+          const problem = optionProblem(state, opt);
           return (
             <p key={i}>
               <button
@@ -34,11 +30,12 @@ export function EventCard() {
                 disabled={problem !== null}
                 title={problem ?? undefined}
                 onClick={() => {
-                  if (game.dispatch({ type: 'answerEvent', option: i as 0 | 1 }) === null && !game.awaitingPlayer()) game.resume();
+                  if (game.dispatch({ type: 'answerEvent', option: i as 0 | 1 }) === null && (visit || !game.awaitingPlayer())) game.resume();
                 }}
               >
                 {opt.label}
                 {cost && ` (${cost})`}
+                {opt.needs && problem && <small> · {problem}</small>}
               </button>
             </p>
           );

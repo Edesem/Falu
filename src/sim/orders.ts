@@ -15,6 +15,7 @@ import { inSolid, solidBox } from './solid';
 import type { Building } from './map';
 import { inRegion, inWater } from './world';
 import { blockedAt, findPath, pathLength, pointAlong, routeBetween, WALK_CLEARANCE } from './pathfinding';
+import { visitProblem } from './places';
 import { addLog, ageGroupOf, familyOf, type GameState, type Lead, type Resources, type Round, type Task, type Villager } from './state';
 
 const O = balance.orders;
@@ -27,7 +28,9 @@ const W = balance.work;
 export type OrderTarget =
   | { type: 'node'; id: number; dayFraction?: number }
   | { type: 'building'; id: number; dayFraction?: number }
-  | { type: 'point'; x: number; y: number; dayFraction?: number };
+  | { type: 'point'; x: number; y: number; dayFraction?: number }
+  /** A hidden place the village has seen or heard of. */
+  | { type: 'place'; id: number; dayFraction?: number };
 
 const VERB: Record<NodeKind, string> = { tree: 'chop trees', stone: 'break stone', bush: 'pick berries', outcrop: 'break rock', sheep: 'slaughter sheep' };
 const NAME: Record<NodeKind, string> = { tree: 'tree', stone: 'stone', bush: 'bush', outcrop: 'rock outcrop', sheep: 'sheep' };
@@ -257,6 +260,7 @@ export function orderVillager(s: GameState, villagerId: number, target: OrderTar
   const previousJob = v.task?.previousJob ?? v.job;
   const at = dayFractionOf(target.dayFraction);
   if (target.type === 'point') return sendTo(s, v, target, previousJob, start);
+  if (target.type === 'place') return sendToPlace(s, v, target, previousJob, start);
   if (!canWork(v)) return 'Too young to work';
   // Walking from where they stand (like a move order) keeps the pace the same; otherwise the view would race them to the route.
   const here = start ?? (v.task?.type === 'go' || v.task?.type === 'gather' || (!v.task && leadActive(s, v, at)) ? currentSpot(s, v, at) : undefined);
@@ -419,6 +423,26 @@ export function walkPerDay(s: GameState, t: Walk): number {
   const d = t.path ? pathLength(t.path) : Math.hypot(t.x - t.fromX, t.y - t.fromY);
   if (d <= 1e-9) return 1;
   return walkUnitsPerDay(s) / d;
+}
+
+/** Sends a villager (any age) to look at a hidden place: a walk to its near side, which opens its card when they get there. */
+function sendToPlace(s: GameState, v: Villager, target: Extract<OrderTarget, { type: 'place' }>, previousJob: Villager['job'], start?: [number, number]): string | null {
+  const problem = visitProblem(s, target.id);
+  if (problem) return problem;
+  const p = s.places.find((q) => q.id === target.id)!;
+  const from = start ?? currentSpot(s, v, dayFractionOf(target.dayFraction));
+  // Beside it on the side they come from, fanned round when something has grown there since.
+  const a = Math.atan2(from[1] - p.y, from[0] - p.x);
+  const r = balance.places.radius;
+  const around = Array.from({ length: 8 }, (_, k): [number, number] => {
+    const turn = a + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 4);
+    return [p.x + Math.cos(turn) * r, p.y + Math.sin(turn) * r];
+  });
+  const at = around.find(([x, y]) => walkable(s, x, y));
+  if (!at) return "They can't walk there";
+  const refusal = sendTo(s, v, { type: 'point', x: at[0], y: at[1], dayFraction: target.dayFraction }, previousJob, start);
+  if (refusal === null && v.task?.type === 'go') v.task.placeId = p.id;
+  return refusal;
 }
 
 /** Sends a villager (any age) to stand at a point, like moving a unit by hand. */
