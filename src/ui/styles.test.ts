@@ -93,8 +93,8 @@ describe('cross-stitch band', () => {
 describe('the villager menu', () => {
   it('has the right-hand column to itself: hidden places step aside', () => {
     expect(declarationsFor('.stage:has(.villager-card) .discoveries')).toMatch(/display:\s*none/);
-    // With the list gone the corner keeps no room for it.
-    expect(declarationsFor('.stage:has(.villager-card) .map-corner:has(.minimap-frame)')).toMatch(/min-height:\s*auto/);
+    // With the list gone the corner keeps room for the map alone, and never less than the dock is tall (#770).
+    expect(declarationsFor('.stage:has(.villager-card) .map-corner:has(.minimap-frame)')).toMatch(/min-height:\s*max\(100px, min\(150px, 26vw\)\)/);
   });
 
   it('ties the family trade note to its part of the bar by colour', () => {
@@ -114,8 +114,12 @@ describe('the right-hand column', () => {
 
   it('gives up the list of hidden places before a card has to scroll, but keeps room for its heading and the map', () => {
     expect(declarationsFor('.map-corner')).toMatch(/flex:\s*0 1000 auto/);
-    // No taller than the map as drawn, which is narrower on a phone, plus the heading.
-    expect(declarationsFor('.map-corner:has(.minimap-frame)')).toMatch(/min-height:\s*min\(220px, calc\(26vw \+ 70px\)\)/);
+    // No taller than the map as drawn, which is narrower on a phone, plus what stands above it (#769).
+    expect(declarationsFor('.map-corner:has(.minimap-frame)')).toMatch(/min-height:\s*max\(100px, min\(150px, 26vw\)\)/);
+    expect(declarationsFor('.map-corner:has(.minimap-frame):has(.places-min)')).toMatch(/min-height:\s*min\(194px, calc\(26vw \+ 44px\)\)/);
+    expect(declarationsFor('.map-corner:has(.minimap-frame):has(.discoveries)')).toMatch(/min-height:\s*min\(196px, calc\(26vw \+ 70px\)\)/);
+    // The rows of places only show on a tall screen.
+    expect(css).toMatch(/@media \(min-height: 701px\) \{\s*\.map-corner:has\(\.minimap-frame\):has\(\.discoveries \.place\) \{ min-height: min\(220px, calc\(26vw \+ 70px\)\); \}/);
     expect(declarationsFor('.discoveries')).toMatch(/min-height:\s*0/);
     expect(declarationsFor('.discoveries')).toMatch(/overflow-y:\s*auto/);
   });
@@ -164,7 +168,8 @@ describe('the right-hand column where the dock reaches under it', () => {
 
   it('ends above the dock, so the map never lies on the toolbar', () => {
     const tall = block('(max-width: 1080px) and (min-height: 561px)');
-    expect(tall).toMatch(/\.right-column \{ bottom: 134px; \}/);
+    expect(tall).toMatch(/\.right-column \{ bottom: var\(--dock-clear\); \}/);
+    expect(declarationsFor(':root')).toMatch(/--dock-clear:\s*134px/);
     // The column already stands clear of the dock, so a corner without the map keeps no room for it.
     expect(tall).toMatch(/\.map-corner \{ min-height: 0; \}/);
   });
@@ -174,5 +179,51 @@ describe('the right-hand column where the dock reaches under it', () => {
     expect(block('(max-width: 1080px)')).toMatch(/\.map-corner \{ z-index: 0; \}/);
     // Both at layer 0, the one drawn later is on top: the dock has to come after the column.
     expect(appSource.indexOf('<Dock />')).toBeGreaterThan(appSource.indexOf('<RightColumn />'));
+  });
+});
+
+describe('the dock on a phone', () => {
+  const block = (query: string) => css.split(`@media ${query} {`)[1]?.split('\n}')[0] ?? '';
+
+  it('wraps its two groups into two rows, so no button is off the screen (#792)', () => {
+    const narrow = block('(max-width: 660px)');
+    // Centred from the middle, the area would otherwise be no wider than half the view.
+    expect(narrow).toMatch(/\.dock-area \{ width: max-content; max-width: calc\(100% - 12px\); \}/);
+    expect(narrow).toMatch(/\.app \.dock \{[^}]*flex-wrap: wrap/);
+    expect(narrow).toMatch(/:root \{ --dock-clear: \d+px; \}/);
+  });
+
+  it('is only its labels on a small phone, so an open panel keeps some height', () => {
+    const small = block('(max-width: 660px) and (max-height: 700px)');
+    expect(small).toMatch(/:root \{ --dock-clear: \d+px; \}/);
+    expect(small).toMatch(/\.app \.dock button > :is\(\.icon, kbd\), \.app \.dock::after \{ display: none; \}/);
+  });
+
+  it('gives a card the whole column on a small phone, where two dock rows leave no room for the map too', () => {
+    expect(block('(max-width: 660px) and (max-height: 700px)')).toMatch(/\.stage:has\(\.alerts > \.panel\) \.map-corner \{ display: none; \}/);
+  });
+});
+
+describe('the goals strip', () => {
+  it('lies under the cards, the dock and its panels, all drawn later (#768, #793)', () => {
+    for (const sel of ['.goals-strip', '.goals-min']) {
+      expect(declarationsFor(sel), sel).toMatch(/z-index:\s*0/);
+      expect(declarationsFor(sel), sel).not.toMatch(/z-index:\s*[1-9]/);
+    }
+    expect(appSource.indexOf('<GoalsStrip />')).toBeLessThan(appSource.indexOf('<RightColumn />'));
+  });
+
+  it('ends above the dock wherever the two would meet (#793)', () => {
+    const meet = css.split('@media (max-width: 1190px) {').at(-1)?.split('\n}')[0] ?? '';
+    expect(meet).toMatch(/\.goals-strip, \.goals-min \{ bottom: var\(--dock-clear\); \}/);
+    expect(meet).toMatch(/\.goals-strip \{ max-height: min\(45%, calc\(100% - var\(--dock-clear\) - 12px\)\); \}/);
+    // No rule further down may centre it on a phone again.
+    expect(css).not.toMatch(/\.goals-(strip|min)[^{}]*\{[^}]*top: 50%/);
+  });
+});
+
+describe('the cards scrollbar', () => {
+  it('can be pressed and dragged (#771)', () => {
+    expect(declarationsFor('.alerts')).toMatch(/pointer-events:\s*auto/);
   });
 });
