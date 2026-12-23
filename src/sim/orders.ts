@@ -11,7 +11,7 @@ import { NODE_YIELD, bearsBerries, gatherable, isSapling, isStump, takeFromNode,
 import { fonoOpen } from './fonoAttendance';
 import { fullName } from './names';
 import { noteBuilt } from './unlocks';
-import { obbPolylineDistance, pointInObb } from './geom';
+import { obbPolylineDistance, pointInObb, type Obb } from './geom';
 import { buildSpot } from './slots';
 import { inSolid, solidBox } from './solid';
 import { turnKey, type Building, type Plot } from './map';
@@ -283,7 +283,7 @@ export function orderVillager(s: GameState, villagerId: number, target: OrderTar
   if (target.type === 'place') return sendToPlace(s, v, target, previousJob, start);
   if (!canWork(v)) return 'Too young to work';
   // Walking from where they stand (like a move order) keeps the pace the same; otherwise the view would race them to the route.
-  const here = start ?? (v.task?.type === 'go' || v.task?.type === 'gather' || (!v.task && leadActive(s, v, at)) ? currentSpot(s, v, at) : undefined);
+  const here = start ?? (v.task?.type === 'go' || v.task?.type === 'gather' || (!v.task && (leadActive(s, v, at) || staysPut(s, v))) ? currentSpot(s, v, at) : undefined);
   const lead = here ? { ...xy(here), day: s.day, at } : undefined;
   if (target.type === 'node') {
     const n = nodeOf(s, target.id);
@@ -399,6 +399,16 @@ export function walkerSpot(s: GameState, t: Walk, home: Spot, dayFraction: numbe
   return dayFraction < end ? along(s, dusk, home, (dayFraction - leaveWork) / (end - leaveWork)) : home;
 }
 
+/** Whether this villager waits through the day where a building they finished went up, instead of going home: idle, or a builder with no site or upgrade open. */
+export function staysPut(s: GameState, v: Villager): boolean {
+  return !!v.stay && !v.task && (v.job === 'idle' || (v.job === 'builder' && !builderSite(s)));
+}
+
+/** Where someone with no order is found when not on the way anywhere: where they wait through the working day, else their yard. */
+function restSpot(s: GameState, v: Villager, dayFraction: number): [number, number] {
+  return dayFraction < WORK_DAY.leaveWork && staysPut(s, v) ? [v.stay!.x, v.stay!.y] : yardOf(s, v);
+}
+
 /**
  * Whether someone is still walking back from where a cancelled walk order left them. The sim only knows the walk to
  * their yard spot, not the job route the view blends to (`fromLead`); orders from the player do not depend on it, since
@@ -407,7 +417,7 @@ export function walkerSpot(s: GameState, t: Walk, home: Spot, dayFraction: numbe
 export function leadActive(s: GameState, v: Villager, dayFraction: number): boolean {
   const l = v.lead;
   if (!l) return false;
-  const [hx, hy] = yardOf(s, v);
+  const [hx, hy] = restSpot(s, v, dayFraction);
   const elapsed = s.day - l.day + dayFraction - l.at;
   return elapsed < travelLength(s.map, routeBetween(s, [l.x, l.y], [hx, hy])) / walkUnitsPerDay(s, l.day);
 }
@@ -420,7 +430,7 @@ export function currentSpot(s: GameState, v: Villager, dayFraction = 0): [number
     return walkerSpot(s, t, woke ? [woke.x, woke.y] : yardOf(s, v), dayFraction, bedOf(s, v) ?? yardOf(s, v));
   }
   if (t?.type === 'gather') return t.dusk ? [t.dusk.x, t.dusk.y] : gatherSpot(s, v, t);
-  const home = yardOf(s, v);
+  const home = restSpot(s, v, dayFraction);
   const l = v.lead;
   if (!t && l) {
     // Walking back from a cancelled order: towards home (the sim does not know their workplace route).
@@ -501,15 +511,20 @@ export function endTask(s: GameState, v: Villager, dayFraction = s.dayClock, { r
  * it now blocks round it, from where they are.
  */
 export function endOrdersInside(s: GameState, b: Building, what = `the new ${b.kind === 'house' ? 'house' : 'building'}`): void {
+  // Someone waiting by a finished building does not stand inside the walls of a new one.
+  for (const v of s.villagers) if (v.stay && pointInObb([v.stay.x, v.stay.y], solidBox(b))) v.stay = undefined;
+  clearWalks(s, solidBox(b), what);
+}
+
+/** Ends move orders whose spot something solid (the box) now covers, and sends anyone whose walk it now blocks round it. */
+export function clearWalks(s: GameState, box: Obb, what: string): void {
   for (const v of s.villagers) {
-    // Someone waiting by a finished building does not stand inside the walls of a new one.
-    if (v.stay && pointInObb([v.stay.x, v.stay.y], solidBox(b))) v.stay = undefined;
     const t = v.task;
     if (t?.type !== 'go') continue;
-    if (pointInObb([t.x, t.y], solidBox(b))) {
+    if (pointInObb([t.x, t.y], box)) {
       endTask(s, v);
       addLog(s, 'work', `${fullName(s, v)} made way for ${what}. ${nowDoing(v)}`, { who: fullName(s, v) });
-    } else replanWalk(s, v, t, b, what);
+    } else replanWalk(s, v, t, box, what);
   }
 }
 
@@ -533,21 +548,28 @@ export function moveDoorsOut(s: GameState, b: Building): void {
   }
 }
 
-/** A walk that the building now stands across sets out again from where the walker is now, by a way that goes round it. */
-function replanWalk(s: GameState, v: Villager, t: Walk, b: Building, what: string): void {
+/** A walk that the box now stands across sets out again from where the walker is now, by a way that goes round it. */
+function replanWalk(s: GameState, v: Villager, t: Walk, box: Obb, what: string): void {
   if (walkProgress(s, t, s.dayClock) >= 1) return; // already there (their daily trips are routed afresh each day)
   const line: [number, number][] = t.path ?? [[t.fromX, t.fromY], [t.x, t.y]];
-  if (obbPolylineDistance(solidBox(b), line) > WALK_CLEARANCE) return;
-  const [fromX, fromY] = walkPoint(s, t, walkProgress(s, t, s.dayClock));
+  if (obbPolylineDistance(box, line) > WALK_CLEARANCE) return;
+  if (!replanFrom(s, t, walkPoint(s, t, walkProgress(s, t, s.dayClock)))) giveUpWalk(s, v, what);
+}
+
+/** Ends a walk that no way leads on from. */
+export function giveUpWalk(s: GameState, v: Villager, what: string): void {
+  endTask(s, v);
+  addLog(s, 'work', `${fullName(s, v)} found no way round ${what}. ${nowDoing(v)}`, { who: fullName(s, v) });
+}
+
+/** Sets a walk out again from a spot, as of now in the day. False when no way leads on from there. */
+export function replanFrom(s: GameState, t: Walk, [fromX, fromY]: [number, number]): boolean {
   const path = preferredWay(s, [fromX, fromY], [t.x, t.y]);
-  if (!path) {
-    endTask(s, v);
-    addLog(s, 'work', `${fullName(s, v)} found no way round ${what}. ${nowDoing(v)}`, { who: fullName(s, v) });
-    return;
-  }
+  if (!path) return false;
   const f = s.dayClock;
   Object.assign(t, { fromX, fromY, path: path.length > 2 ? path : undefined, walked: 0 });
   t.walked = -f * walkPerDay(s, t);
+  return true;
 }
 
 /** How a work note ends. These notes are in the past tense, so the same words do for one person and for several. */
