@@ -195,11 +195,15 @@ export function festivalExpectation(state: GameState, id: string) {
 /** Cautions that do not stop the festival: the feast should not eat the food needed to get through winter. */
 export function festivalWarnings(state: GameState, id?: string): string[] {
   if (id && calendar.find((d) => d.id === id)?.feast === false) return []; // this festival eats no food
-  const feast = Math.min(state.festival.feast, state.resources.food);
-  if (feast <= 0) return [];
+  const feast = Math.max(0, Math.min(state.festival.feast, state.resources.food));
+  const bread = breadOnTable(state, id ?? 'harvest');
+  if (feast <= 0 && bread <= 0) return [];
   const left = state.resources.food - feast;
+  const breadLeft = (state.products.bread ?? 0) - bread;
   const need = Math.ceil(activeFamilies(state).reduce((n, f) => n + familyFoodNeed(state, f), 0) * balance.daysPerSeason);
-  return left < need ? [`After the feast ${Math.round(left)} food is left, and a winter needs about ${need}`] : [];
+  if (left + breadLeft * balance.food.breadValue >= need) return [];
+  const stores = Math.round(breadLeft) > 0 ? `${Math.round(left)} food and ${Math.round(breadLeft)} bread are left` : `${Math.round(left)} food is left`;
+  return [`After the feast ${stores}, and a winter needs about ${need}`];
 }
 
 /** The choices a festival offers; none for an unknown festival or one that leaves them out. */
@@ -278,12 +282,13 @@ export function tableProducts(state: GameState, id: string): string[] {
   return fameProducts().filter((p) => on.has(p));
 }
 
-export function festivalScore(state: GameState, id = 'harvest'): { total: number; feast: number; music: number; houses: number; decor: number; warmth: number; spent: number; bread: number; fame: number } {
+export function festivalScore(state: GameState, id = 'harvest'): { total: number; feast: number; music: number; houses: number; decor: number; warmth: number; spent: number; bread: number; breadPoints: number; fame: number } {
   const w = festivalById(id).score;
   const extra = choicePoints(state, id);
   const spent = festivalById(id).feast === false ? 0 : Math.min(state.festival.feast, state.resources.food);
   const bread = breadOnTable(state, id);
-  const feast = spent * (w.feast ?? 0) + bread * balance.festival.breadPoints * (w.feast ?? 0) + extra.feast;
+  const breadPoints = bread * balance.festival.breadPoints * (w.feast ?? 0); // part of `feast`
+  const feast = spent * (w.feast ?? 0) + breadPoints + extra.feast;
   const music =
     (w.music ?? 0) *
       state.villagers
@@ -303,7 +308,7 @@ export function festivalScore(state: GameState, id = 'harvest'): { total: number
   const warmth = (w.warmth ?? 0) * (fonoWarm(state) ? F.warmthPoints + (fonoWellAttended(state) ? F.wellAttendedFonoPoints : 0) : 0) + extra.warmth;
   // A famous product on the table adds points for each level of its fame.
   const fame = tableProducts(state, id).reduce((sum, p) => sum + fameLevel(state, p) * balance.fame.festivalPointsPerLevel, 0);
-  return { total: Math.round(feast + music + houses + decor + warmth + fame), feast, music, houses, decor, warmth, spent, bread, fame };
+  return { total: Math.round(feast + music + houses + decor + warmth + fame), feast, music, houses, decor, warmth, spent, bread, breadPoints, fame };
 }
 
 /** 0 for a poor festival (it pays nothing), 1 good, 2 great (draws a family on the harvest festival), 3 legendary (draws two). */
