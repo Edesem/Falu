@@ -73,6 +73,11 @@ export function beautyOf(state: GameState): number {
   return beautyScore(state).total;
 }
 
+/** The beauty a village needs to draw one more family: a good average for each finished house, and never less than the floor. */
+export function newcomerBeauty(state: GameState): number {
+  return Math.max(B.newcomerFloor, finishedHouses(state).length * B.newcomerPerHouse);
+}
+
 /** How many tidy houses Easter's street asks for: `cleanStreet`, or every house of a smaller village (never none). */
 export function cleanStreetNeed(state: GameState): number {
   return Math.min(B.cleanStreet, Math.max(1, finishedHouses(state).length));

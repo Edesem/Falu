@@ -1,3 +1,4 @@
+import { isChurch } from './churches';
 import data from './progression.json';
 import { activeFamilies, addLog, type GameState } from './state';
 import { grantRenown } from './renown';
@@ -64,6 +65,14 @@ export interface Deed {
   gathered?: Partial<Record<Resource, number>>;
   /** Buildings finished since the game began. */
   built?: Partial<Record<BuildingKind, number>>;
+  /** Finished houses standing in the village. */
+  houses?: number;
+  /** Finished churches standing, of any kind. */
+  churches?: number;
+  /** Festivals held. */
+  festivals?: number;
+  /** Any one of these will do. */
+  anyOf?: Deed[];
 }
 
 export interface ProgressionNode {
@@ -178,7 +187,7 @@ export function validateProgression(d: ProgressionData, buildingKinds: readonly 
       if (g.kind === 'building' && g.building !== 'street' && !buildingKinds.includes(g.building)) out.push(`node ${n.id}: unknown building ${g.building}`);
     }
     for (const kind of Object.keys(n.deed.built ?? {})) if (!buildingKinds.includes(kind)) out.push(`node ${n.id}: deed names unknown building ${kind}`);
-    if (!n.later && !n.deed.gathered && !n.deed.built) out.push(`node ${n.id}: needs a deed (or later: true)`);
+    if (!n.later && !Object.keys(n.deed).length) out.push(`node ${n.id}: needs a deed (or later: true)`);
     if (!Number.isInteger(n.renownCost) || n.renownCost < 0) out.push(`node ${n.id}: Renown cost must be a whole number, not negative`);
   }
   if (!(d.tierCloseFraction >= 0 && d.tierCloseFraction <= 1)) out.push('tierCloseFraction must be between 0 and 1');
@@ -205,13 +214,26 @@ export function ruleProgress(state: GameState, rule: Deed): Progress[] {
     const what = kind === 'house' ? (need === 1 ? 'a new house' : `${need} new houses`) : `${need} ${UNLOCK_NAMES[kind]}`;
     out.push({ text: `Build ${what}`, have: Math.min(need, state.built[kind] ?? 0), need });
   }
+  const standing = (test: (kind: BuildingKind) => boolean, need: number) => Math.min(need, state.buildings.filter((b) => b.done && test(b.kind)).length);
+  if (rule.houses) out.push({ text: `Have ${plural(rule.houses, 'a house', `${rule.houses} houses`)}`, have: standing((k) => k === 'house', rule.houses), need: rule.houses });
+  if (rule.churches) out.push({ text: `Have ${plural(rule.churches, 'a church', `${rule.churches} churches`)}`, have: standing(isChurch, rule.churches), need: rule.churches });
+  if (rule.festivals) out.push({ text: `Hold ${plural(rule.festivals, 'a festival', `${rule.festivals} festivals`)}`, have: Math.min(rule.festivals, state.festival.held ?? 0), need: rule.festivals });
+  if (rule.anyOf) out.push(anyProgress(rule.anyOf.map((r) => ruleProgress(state, r))));
   return out;
+}
+
+/** One line for a choice of deeds: a met one if there is one, else the first, under the words for all of them. */
+function anyProgress(choices: Progress[][]): Progress {
+  const text = choices.map((c, i) => c.map((p) => (i ? p.text.replace(/^Have /, '') : p.text)).join(' and ')).join(' or ');
+  const met = choices.find((c) => c.every((p) => p.have >= p.need));
+  const { have, need } = (met ?? choices[0])[0];
+  return { text, have, need };
 }
 
 /** What the node's deed asks for and how far the village has got; empty for a placeholder. */
 export function deedProgress(state: GameState, id: string): Progress[] {
   const node = nodeById(id);
-  return ruleProgress(state, { gathered: node.deed.gathered, built: node.deed.built });
+  return ruleProgress(state, node.deed);
 }
 
 /** Where a node stands: hidden (tier not reached), locked (deed or prerequisite missing), available (can be taken) or taken. */

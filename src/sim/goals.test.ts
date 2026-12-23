@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import balance from './balance.json';
 import { applyCommand } from './commands';
 import { calendarOf } from './calendar';
-import { checkGoals, completeGoal, eligibleTemplates, fillGoals, goalProgress, GOAL_TEMPLATES, pickGoals, startGoal } from './goals';
+import { addGoal, checkGoals, completeGoal, eligibleTemplates, fillGoals, goalProgress, GOAL_TEMPLATES, pickGoals, startGoal } from './goals';
 import { createRng } from './rng';
 import { deserialize, serialize } from './save';
 import { GameStore } from './store';
@@ -342,7 +342,8 @@ describe('the goal cycle', () => {
     s.day = SEASON - 1;
     advanceDay(s);
     expect(calendarOf(s.day).season).toBe('summer');
-    expect(s.goals.active.filter((g) => g.startDay === 0)).toEqual([]); // the lapsed goal is gone (it may be offered afresh)
+    expect(s.goals.active.filter((g) => g.startDay === 0)).toEqual([]); // the lapsed goal is gone
+    expect(ids(s)).not.toContain('plantTrees');
     expect(s.goals.completed).not.toContain('plantTrees');
     expect(s.renown).toBe(renown);
     expect(s.goals.active.length).toBeGreaterThanOrEqual(1);
@@ -388,6 +389,80 @@ describe('the goal cycle', () => {
       expect(t.text.length, t.id).toBeGreaterThan(0);
     }
     expect(new Set(GOAL_TEMPLATES.map((t) => t.id)).size).toBe(GOAL_TEMPLATES.length);
+  });
+});
+
+describe('a lapsed goal', () => {
+  it.each(SEEDS)('is not drawn again on the day it lapsed (seed %i)', (seed) => {
+    const s = withGoal('plantTrees', seed, SEASON - 1);
+    s.resources.wood = 100000;
+    s.goals.active[0].endsOn = SEASON;
+    advanceDay(s);
+    expect(ids(s)).not.toContain('plantTrees');
+  });
+
+  it('may be drawn again from the next day', () => {
+    const s = withGoal('plantTrees', 3, SEASON - 1);
+    s.resources.wood = 100000;
+    advanceDay(s);
+    expect(eligibleTemplates(s).map((t) => t.id)).toContain('plantTrees');
+  });
+});
+
+describe('goals that come back', () => {
+  const YEAR = 4 * SEASON;
+  /** Completes `id` `times` times, each in its own year, and leaves the village at the start of the next one. */
+  function doneFor(id: string, times: number): GameState {
+    const s = createInitialState(3);
+    s.goals.active = [];
+    for (let i = 0; i < times; i++) {
+      s.day = i * YEAR;
+      startGoal(s, id);
+      completeGoal(s, id);
+    }
+    s.day = times * YEAR;
+    s.resources.wood = 0;
+    return s;
+  }
+  const eligible = (s: GameState) => eligibleTemplates(s).map((t) => t.id);
+
+  it('is not offered again in the year it was completed, and is from the next year', () => {
+    const s = doneFor('plantTrees', 1);
+    s.resources.wood = 100000;
+    s.day = YEAR - 1 - SEASON; // autumn of the first year
+    expect(eligible(s)).not.toContain('plantTrees');
+    expect(addGoal(s, 'plantTrees')).toBe(false);
+    s.day = YEAR;
+    expect(eligible(s)).toContain('plantTrees');
+    expect(addGoal(s, 'plantTrees')).toBe(true);
+  });
+
+  it('asks for more each time, up to the most raises in balance.json', () => {
+    const plant = (times: number) => startGoal(doneFor('plantTrees', times), 'plantTrees').target;
+    expect([0, 1, 2, 3, 4, 5, 6].map(plant)).toEqual([10, 13, 15, 18, 20, 20, 20]);
+    expect(startGoal(doneFor('skilledWoodcutter', 4), 'skilledWoodcutter').target).toBe(80);
+  });
+
+  it('raises a stockpile target and keeps it round', () => {
+    const fresh = startGoal(doneFor('storeWood', 0), 'storeWood').target;
+    const again = startGoal(doneFor('storeWood', 2), 'storeWood').target;
+    expect(again).toBeGreaterThan(fresh);
+    expect(again % balance.goals.roundTo).toBe(0);
+  });
+
+  it('words more than one in the plural, and never past a goal’s own ceiling', () => {
+    expect(startGoal(doneFor('raiseHouse', 1), 'raiseHouse').text).toBe('Raise 2 more houses');
+    expect(startGoal(doneFor('welcomeFamily', 1), 'welcomeFamily').text).toBe('Welcome 2 new families');
+    expect(startGoal(doneFor('buildFono', 3), 'buildFono').target).toBe(1);
+  });
+
+  it('keeps a goal of an older save done for the year the save is loaded in', () => {
+    const s = createInitialState(3);
+    s.day = 2 * YEAR + 5;
+    s.goals.completed = ['plantTrees'];
+    delete (s.goals as Partial<GameState['goals']>).doneYear;
+    const loaded = deserialize(serialize(s));
+    expect(loaded.goals.doneYear).toEqual({ plantTrees: calendarOf(s.day).year });
   });
 });
 
