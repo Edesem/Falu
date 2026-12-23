@@ -48,9 +48,9 @@ interface UiState {
   /** A request to move the camera to a map position; `n` goes up with each request so repeats count. */
   focus: { x: number; y: number; n: number } | null;
   focusOn: (x: number, y: number) => void;
-  /** A request to open a dock panel by id (the Build menu's link to Know-how); `n` goes up with each request. */
-  panelRequest: { id: string; n: number } | null;
-  openPanel: (id: string) => void;
+  /** A request to open a dock panel by id (the Build menu's link to Know-how), and what in it the request is about; `n` goes up with each request. */
+  panelRequest: { id: string; about?: string; n: number } | null;
+  openPanel: (id: string, about?: string) => void;
   /** Photo mode's view-only previews, or null in play. */
   photo: PhotoSettings | null;
   setPhoto: (p: PhotoSettings | null) => void;
@@ -99,7 +99,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
   }, []);
   const focusOn = useCallback((x: number, y: number) => setFocus((f) => ({ x, y, n: (f?.n ?? 0) + 1 })), []);
   const [panelRequest, setPanelRequest] = useState<UiState['panelRequest']>(null);
-  const openPanel = useCallback((id: string) => setPanelRequest((r) => ({ id, n: (r?.n ?? 0) + 1 })), []);
+  const openPanel = useCallback((id: string, about?: string) => setPanelRequest((r) => ({ id, about, n: (r?.n ?? 0) + 1 })), []);
   const [photo, setPhoto] = useState<PhotoSettings | null>(null);
   const [showNames, setShowNames] = useState(readShowNames);
   const toggleNames = useCallback(() => {
