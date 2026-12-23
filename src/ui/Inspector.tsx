@@ -279,6 +279,8 @@ function siteMessage(st: SiteStatus): string {
       return 'Nobody is building this yet: give a villager the Builder job, or send one here.';
     case 'queued':
       return 'Waiting its turn: the builders finish the older site first.';
+    case 'paving':
+      return 'Waiting its turn: the builders pave the path first.';
     case 'homeForNight':
       return 'The builders have gone home for the night. Work picks up again at dawn.';
     case 'done':
