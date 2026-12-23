@@ -91,7 +91,8 @@ const shutInDoors = new WeakMap<GameState, Map<string, boolean>>();
 function shutIn(s: GameState, step: [number, number]): boolean {
   let known = shutInDoors.get(s);
   if (!known) shutInDoors.set(s, (known = new Map()));
-  const key = `${step[0]},${step[1]}|${s.buildings.length}|${s.plots.length}`;
+  const turns = s.buildings.reduce((t, b) => t + b.id * b.rot, 0);
+  const key = `${step[0]},${step[1]}|${s.buildings.length}|${s.plots.length}|${turns}`;
   let shut = known.get(key);
   if (shut === undefined) {
     const hall = s.buildings.find((b) => b.kind === 'villageHall');

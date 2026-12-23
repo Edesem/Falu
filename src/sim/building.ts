@@ -206,8 +206,13 @@ export function placementProblem(state: GameState, kind: BuildingKind, pose: Pos
   if (locked) return locked;
   const spec = BUILDING_SPECS[kind];
   const o = poseObb(kind, pose);
-  const problem = siteProblem(state, o, spec.rule);
-  if (problem) return problem;
+  return siteProblem(state, o, spec.rule) ?? ruleProblem(state, kind, pose);
+}
+
+/** Why the pose breaks the kind's own siting rule (beside the forest, on clay, at the front of a plot), or null. */
+function ruleProblem(state: GameState, kind: BuildingKind, pose: Pose): string | null {
+  const spec = BUILDING_SPECS[kind];
+  const o = poseObb(kind, pose);
   switch (spec.rule) {
     case 'open':
       return null;
@@ -364,7 +369,8 @@ function spotKeyParts(state: GameState): { base: string; forest: string } {
     }
   }
   const paths = state.map.paths.map((p) => `${p.id}:${p.points.length}:${p.width}`).join(',');
-  const base = [state.nextId, state.buildings.length, state.plots.length, state.plots.filter(plotUnbuilt).length, state.map.pads.length, state.progression.taken.length, state.nodes.length, hash >>> 0, paths].join('|');
+  const turns = state.buildings.reduce((t, b) => t + b.id * b.rot, 0);
+  const base = [state.nextId, state.buildings.length, turns, state.plots.length, state.plots.filter(plotUnbuilt).length, state.map.pads.length, state.progression.taken.length, state.nodes.length, hash >>> 0, paths].join('|');
   return { base, forest: String(wood >>> 0) };
 }
 
@@ -545,6 +551,30 @@ export function moveBuilding(state: GameState, buildingId: number, x: number, y:
   state.buildings = [...state.buildings.filter((o) => o !== b), moved];
   clearStumps(state, buildingObb(moved));
   endOrdersInside(state, moved);
+  return null;
+}
+
+/**
+ * Turns a finished building where it stands by whole placement steps (positive is clockwise on the map), for free. A house
+ * cannot be turned: it runs back into its plot, with its gate and fence on the street.
+ */
+export function rotateBuilding(state: GameState, buildingId: number, steps: number): string | null {
+  const b = state.buildings.find((o) => o.id === buildingId);
+  if (!b) return 'No such building';
+  if (!b.done) return 'Only a finished building can be turned';
+  if (b.kind === 'house') return 'A house faces the street, so it cannot be turned';
+  const rot = round3((b.rot + (steps * PL.rotationStep * Math.PI) / 180) % (2 * Math.PI));
+  const pose = { x: b.x, y: b.y, rot };
+  const others = { ...state, buildings: state.buildings.filter((o) => o !== b) };
+  // Not the unlock check: the building already stands. Its siting rule only counts if it holds now, so a hut whose
+  // forest has since been felled can still be turned.
+  const problem = siteProblem(others, poseObb(b.kind, pose), BUILDING_SPECS[b.kind].rule) ?? (ruleProblem(others, b.kind, b) ? null : ruleProblem(others, b.kind, pose));
+  if (problem) return problem;
+  b.rot = rot;
+  // The levelled ground turns with it, at the same height.
+  for (const p of state.map.pads) if (p.ownerId === b.id) p.rot = rot;
+  clearStumps(state, buildingObb(b));
+  endOrdersInside(state, b);
   return null;
 }
 
