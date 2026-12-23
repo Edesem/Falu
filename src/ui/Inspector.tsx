@@ -1,3 +1,4 @@
+import { findSite, isBuilding } from '../sim/sites';
 import { useState } from 'react';
 import { HUT_TAKES } from '../sim/orders';
 import { BUILDING_SPECS } from '../sim/map';
@@ -30,8 +31,8 @@ function orderText(state: GameState, task: Task): string {
   if (task.type === 'go' && task.placeId !== undefined) return 'Off to see what is out there';
   if (task.type === 'go') return task.walked >= 1 ? 'Spending the day where you sent them' : 'Walking where you sent them';
   if (task.type === 'build') {
-    const b = state.buildings.find((x) => x.id === task.buildingId);
-    return `Building the ${b ? BUILDING_LABELS[b.kind].toLowerCase() : 'site'}`;
+    const b = findSite(state, task.buildingId);
+    return `Building the ${!b ? 'site' : isBuilding(b) ? BUILDING_LABELS[b.kind].toLowerCase() : 'house plot'}`;
   }
   return `Gathering ${NODE_YIELD_LABELS[task.kind]} until the ${PLURALS[task.kind]} nearby run out`;
 }

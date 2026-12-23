@@ -1,3 +1,4 @@
+import { findSite, siteDone } from './sites';
 import balance from './balance.json';
 import type { Building, BuildingKind, Region, Stream } from './map';
 import { calendarOf } from './calendar';
@@ -130,7 +131,7 @@ export function workplaceOf(s: GameState, v: Villager): Point {
   if (v.job === 'builder') {
     const site = builderSite(s);
     // A house being upgraded is finished, its footprint is walls: the crew works in the yard around it.
-    if (site) return site.done ? spotBeside(s, site, v) : edgeSpot(s, site, i);
+    if (site) return siteDone(site) ? spotBeside(s, site, v) : buildSpot(s, site, i);
     return homeOf(s, v);
   }
   const places = workplaces(s, v.job);
@@ -263,8 +264,8 @@ export const goesOut = (s: GameState, v: Villager): boolean => !!(greenSpot(s, v
 function workPosition(s: GameState, v: Villager): ((w: number) => Point) | null {
   const t = v.task;
   if (!t || t.type !== 'build') return null;
-  const site = s.buildings.find((b) => b.id === t.buildingId && !b.done);
-  if (!site) return null;
+  const site = findSite(s, t.buildingId);
+  if (!site || siteDone(site)) return null;
   const at = buildSpot(s, site, v.id);
   return () => at;
 }

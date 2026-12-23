@@ -10,6 +10,7 @@
  *          0..pi), G the furrow weight (garden under no path). Sampled without filtering, so angles never blend.
  * Borders are kept clean here; the shader roughens them with noise.
  */
+import { plotUnbuilt } from '../sim/sites';
 import type { Season } from '../sim/calendar';
 import type { GameMap, Stream } from '../sim/map';
 import type { GameState } from '../sim/state';
@@ -184,6 +185,7 @@ export function updateGroundWeights(
   fillRect(garden, W, box, 0);
   fillRect(rowAngle, W, box, 0);
   for (const p of s.plots) {
+    if (plotUnbuilt(p)) continue;
     const r = Math.hypot(p.w, p.h) / 2 + GARDEN_EDGE;
     const px0 = Math.max(x0, Math.floor((p.x - r) * WEIGHT_PX));
     const px1 = Math.min(x1, Math.ceil((p.x + r) * WEIGHT_PX));

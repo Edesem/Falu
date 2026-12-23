@@ -39,6 +39,16 @@ describe('DevMenu', () => {
     expect(body.contains(screen.getByRole('button', { name: 'Close dev menu' }))).toBe(false);
   });
 
+  it('finishes a house plot that is still being built', () => {
+    const store = setup();
+    store.state.resources.wood = 100;
+    expect(store.dispatch({ type: 'markPlot', x: 24.5, y: 14.5 })).toBeNull();
+    const plot = store.state.plots.at(-1)!;
+    open();
+    fireEvent.click(screen.getByRole('button', { name: 'Finish House plot (0%)' }));
+    expect(plot.required).toBeUndefined();
+  });
+
   it('completes a goal from the cheats', () => {
     const store = setup();
     open();

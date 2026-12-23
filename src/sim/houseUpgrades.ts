@@ -1,3 +1,4 @@
+import { openSites, type Site } from './sites';
 import balance from './balance.json';
 import { canAfford } from './building';
 import type { Building, HouseOptions } from './map';
@@ -114,8 +115,8 @@ function finishUpgrade(state: GameState, b: Building, u: PendingUpgrade): void {
 }
 
 /** Where the builders with the job work now: the oldest open site, else a house being upgraded (the order `applyBuilderWork` gives points in). */
-export function builderSite(state: Pick<GameState, 'buildings'>): Building | undefined {
-  return state.buildings.find((b) => !b.done) ?? state.buildings.find((b) => b.done && b.upgrade);
+export function builderSite(state: Pick<GameState, 'buildings' | 'plots'>): Site | undefined {
+  return openSites(state)[0] ?? state.buildings.find((b) => b.done && b.upgrade);
 }
 
 /** Whether any upgrade is waiting for builders. */

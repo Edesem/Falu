@@ -1,3 +1,4 @@
+import { findSite, isBuilding, siteDone, type Site } from './sites';
 import { barnDoor, houseDoor, type Spot } from './doors';
 import { reveal } from './fog';
 import balance from './balance.json';
@@ -12,7 +13,7 @@ import { noteBuilt } from './unlocks';
 import { obbPolylineDistance, pointInObb } from './geom';
 import { buildSpot } from './slots';
 import { inSolid, solidBox } from './solid';
-import type { Building } from './map';
+import type { Building, Plot } from './map';
 import { inRegion, inWater } from './world';
 import { blockedAt, extendRoute, findPath, preferredWay, routeBetween, shortestLength, WALK_CLEARANCE } from './pathfinding';
 import { travelAlong, travelLength } from './roads';
@@ -294,9 +295,9 @@ export function orderVillager(s: GameState, villagerId: number, target: OrderTar
     if (v.carrying && v.carrying.resource !== NODE_YIELD[n.kind]) deposit(s, v);
     v.task = { type: 'gather', nodeId: n.id, kind: n.kind, x: n.x, y: n.y, leg: 'out', legT: 0, previousJob };
   } else {
-    const b = s.buildings.find((x) => x.id === target.id);
+    const b = findSite(s, target.id);
     if (!b) return 'Nothing like that to work';
-    if (b.done) return 'That is already finished';
+    if (siteDone(b)) return 'That is already finished';
     if (ageGroupOf(v) === 'child') return "Children can't build";
     v.task = { type: 'build', buildingId: b.id, previousJob };
   }
@@ -813,7 +814,7 @@ export function startDay(s: GameState): void {
  * working day starts the route from their yard has to have reached it too, so an order given last evening does not
  * start the work while they are still on the road from home.
  */
-export function onBuildSite(s: GameState, v: Villager, t: Extract<Task, { type: 'build' }>, site: Building, at: number): boolean {
+export function onBuildSite(s: GameState, v: Villager, t: Extract<Task, { type: 'build' }>, site: Building | Plot, at: number): boolean {
   const spot = buildSpot(s, site, v.id);
   const from = v.camp ? wakesAt(s, v)! : yardOf(s, v);
   const routeDays = travelLength(s.map, routeBetween(s, from, spot)) / walkUnitsPerDay(s);
@@ -826,24 +827,33 @@ export function onBuildSite(s: GameState, v: Villager, t: Extract<Task, { type: 
 
 /** `dt` seconds of building work on the site this villager was sent to: `buildPointsPerSecond` at ordinary skill. Nothing is built while they are still walking there. */
 function build(s: GameState, v: Villager, t: Extract<Task, { type: 'build' }>, dt: number): void {
-  const b = s.buildings.find((x) => x.id === t.buildingId);
+  const b = findSite(s, t.buildingId);
   if (!b) return finish(s, v, 'has nothing left to build');
-  if (b.done) {
+  if (siteDone(b)) {
     finish(s, v, 'has nothing left to build');
     return settleAtBuilding(s, v, b);
   }
   if (!onBuildSite(s, v, t, b, s.dayClock)) return;
-  const points = dt * O.buildPointsPerSecond * speed(s, v, 'builder') * buildSpeedFor(s, b.kind);
-  b.progress = Math.min(b.required, b.progress + points);
-  if (b.progress >= b.required - 1e-9) {
-    markBuilt(s, b);
-    finish(s, v, 'has finished the building');
+  const site = b as Site; // not done, so it has its work to count
+  const points = dt * O.buildPointsPerSecond * speed(s, v, 'builder') * (isBuilding(site) ? buildSpeedFor(s, site.kind) : 1);
+  site.progress = Math.min(site.required, site.progress + points);
+  if (site.progress >= site.required - 1e-9) {
+    markBuilt(s, site);
+    finish(s, v, finishedText(b));
     settleAtBuilding(s, v, b);
   }
 }
 
+const finishedText = (site: Building | Plot) => `has finished the ${isBuilding(site) ? 'building' : 'plot'}`;
+
 /** Turns a construction site into a finished building and counts it. */
-export function markBuilt(s: GameState, b: Building): void {
+export function markBuilt(s: GameState, b: Building | Plot): void {
+  if (!isBuilding(b)) {
+    delete b.required;
+    delete b.progress;
+    delete b.paid;
+    return;
+  }
   b.progress = b.required;
   b.done = true;
   delete b.cleared;
@@ -855,8 +865,8 @@ export function markBuilt(s: GameState, b: Building): void {
  * is now (`positions.ts`, which imports this file, so it is handed in). False if there is no such site.
  */
 export function finishSite(s: GameState, buildingId: number, spotOf: (v: Villager) => [number, number]): boolean {
-  const b = s.buildings.find((x) => x.id === buildingId);
-  if (!b || b.done) return false;
+  const b = findSite(s, buildingId);
+  if (!b || siteDone(b)) return false;
   // Where those still on the road are, worked out while the site is still open.
   const sent = s.villagers.flatMap((v) => {
     const t = v.task;
@@ -865,7 +875,7 @@ export function finishSite(s: GameState, buildingId: number, spotOf: (v: Village
   });
   markBuilt(s, b);
   for (const { v, onTheWay } of sent) {
-    finish(s, v, 'has finished the building');
+    finish(s, v, finishedText(b));
     settleAtBuilding(s, v, b);
     // They turn round where they are rather than jumping to the site.
     if (onTheWay) v.lead = { x: onTheWay[0], y: onTheWay[1], day: s.day, at: s.dayClock };
@@ -874,7 +884,7 @@ export function finishSite(s: GameState, buildingId: number, spotOf: (v: Village
 }
 
 /** A free spot just outside a finished building (its own footprint is walls now), the same one for the same villager. */
-export function spotBeside(s: GameState, b: Building, v: Villager): [number, number] {
+export function spotBeside(s: GameState, b: Building | Plot, v: Villager): [number, number] {
   const base = Math.hypot(b.w, b.h) / 2 + 0.8;
   for (let ring = 0; ring < 6; ring++) {
     for (let k = 0; k < 8; k++) {
@@ -893,7 +903,7 @@ export function spotBeside(s: GameState, b: Building, v: Villager): [number, num
  * walks from the site to their workplace; anyone else (idle, or a builder with no other site) stays by the new building.
  * They are still idle, so the player can give them work.
  */
-function settleAtBuilding(s: GameState, v: Villager, b: Building): void {
+function settleAtBuilding(s: GameState, v: Villager, b: Building | Plot): void {
   const [sx, sy] = buildSpot(s, b, v.id);
   if (v.job !== 'idle' && v.job !== 'builder') {
     v.lead = { x: sx, y: sy, day: s.day, at: s.dayClock };
