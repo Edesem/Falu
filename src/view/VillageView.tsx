@@ -635,11 +635,14 @@ export function VillageView() {
       crossings.update(s.map);
       plannedPaths.update(s.map);
       groundMat.setSeason(now);
-      const groundChanged = syncGroundWeights(groundWeights, s, now);
-      if (groundChanged) {
+      if (syncGroundWeights(groundWeights, s, now)) {
         groundMat.weightTextures.w1.needsUpdate = true;
         groundMat.weightTextures.w2.needsUpdate = true;
         groundMat.weightTextures.w3.needsUpdate = true;
+      }
+      // Only when the land itself changed: a new season recolours it and moves nothing.
+      const landChanged = !!groundWeights.changed;
+      if (landChanged) {
         // A new building may have levelled its site: the ground and everything standing on it follow.
         updateGroundHeights(ground, s.map);
         trees.reseat(s.map);
@@ -653,7 +656,7 @@ export function VillageView() {
         fences = plotFences(s);
         scene.add(fences);
       }
-      if (groundChanged || grassFor.state !== s || grassFor.season !== now) refreshGrass(s, now);
+      if (landChanged || grassFor.state !== s || grassFor.season !== now) refreshGrass(s, now);
 
       const festive = !!s.festival.result?.held;
       badges = badges.filter((b) => b.parent?.parent && dynamic.children.includes(b.parent.parent));

@@ -82,9 +82,12 @@ export class NameSprites {
     e.ratio = screenRatio();
     // The pixel font comes in parts (ő and ș are in their own), fetched only when asked for: paint again when it is in.
     if (awaitFont && document.fonts && !document.fonts.check(this.font(), text))
-      void document.fonts.load(this.font(), text).then(() => {
-        if (e.text === text && [...this.labels.values()].includes(e)) this.paint(e, text, false);
-      });
+      void document.fonts.load(this.font(), text).then(
+        () => {
+          if (e.text === text && [...this.labels.values()].includes(e)) this.paint(e, text, false);
+        },
+        () => undefined, // a font that cannot be fetched leaves the name in the fallback one
+      );
     const { padX, padY, ink, paper } = this.style;
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d');

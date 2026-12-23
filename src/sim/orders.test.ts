@@ -14,7 +14,9 @@ import { createFullVillage, type GameState, type Villager } from './state';
 import { gatherable, isStump, plantProblem, regrowthPerDay, type GameNode, type NodeKind } from './nodes';
 import { advanceDay, dailyDelta } from './tick';
 import { dailyHeatingNeed } from './winter';
-import { villagerPosition } from './positions';
+import { carolRoute, villagerPosition } from './positions';
+import { inSolid } from './solid';
+import type { Building } from './map';
 import { buildSpot } from './slots';
 import { unlockAll } from './unlocks';
 
@@ -713,6 +715,35 @@ describe('dropOffPoint', () => {
     expect(dropOffPoint(s, v)).toEqual(yardPoint(house));
     s.buildings = s.buildings.filter((b) => b !== house);
     expect(dropOffPoint(s, v)).toEqual(yardOf(s, v));
+  });
+});
+
+describe('a house door spot beside a neighbour (#697)', () => {
+  const setup = (rot = 0) => {
+    const s = createFullVillage(1);
+    const v = s.villagers.find((o) => o.age >= 20)!;
+    const house = s.buildings.find((b) => b.kind === 'house' && b.familyId === v.familyId)!;
+    house.rot = rot;
+    // A storehouse close against the side the door spot is on.
+    const [x, y] = yardPoint(house);
+    const store: Building = { id: 9999, kind: 'storehouse', x: x + Math.cos(rot) * 0.6, y: y + Math.sin(rot) * 0.6, rot, w: 1.6, h: 1.2, done: true, required: 1, progress: 1 };
+    s.buildings.push(store);
+    expect(inSolid(s.buildings, x, y)).toBe(true);
+    return { s, v, house };
+  };
+
+  it('is on another side of the house, never inside the neighbour', () => {
+    for (const rot of [0, 2.1]) {
+      const { s, v, house } = setup(rot);
+      const [x, y] = homeDoor(s, v);
+      expect(inSolid(s.buildings, x, y)).toBe(false);
+      expect(Math.hypot(x - house.x, y - house.y)).toBeLessThan(1.5);
+    }
+  });
+
+  it('is where the carol singers stop too', () => {
+    const { s, v } = setup();
+    expect(carolRoute(s)).toContainEqual(homeDoor(s, v));
   });
 });
 
