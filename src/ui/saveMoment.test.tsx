@@ -54,7 +54,7 @@ function renderGame(store: GameStore) {
 const pressed = (name: RegExp) => screen.getByRole('button', { name }).getAttribute('aria-pressed');
 
 describe('what is on screen, in a save', () => {
-  it('comes back: the open panel, the selection, the tool in hand and the build tab', () => {
+  it('comes back: the open panel, the selection, the tool in hand and the tabs', () => {
     const storage = memory();
     const store = new GameStore(createInitialState(3));
     renderGame(store);
@@ -63,15 +63,16 @@ describe('what is on screen, in a save', () => {
       ui.select({ type: 'villager', id: store.state.villagers[0].id });
       ui.setTool({ type: 'building', kind: 'house', rot: 1 });
       ui.setBuildCategory('other-tab');
+      ui.setVillageTab('ambitions');
     });
-    const before = { selection: ui.selection, tool: ui.tool, tab: ui.buildCategory };
+    const before = { selection: ui.selection, tool: ui.tool, tab: ui.buildCategory, village: ui.villageTab };
     store.save(storage);
     cleanup();
 
     const next = new GameStore();
     next.load(storage);
     renderGame(next);
-    expect({ selection: ui.selection, tool: ui.tool, tab: ui.buildCategory }).toEqual(before);
+    expect({ selection: ui.selection, tool: ui.tool, tab: ui.buildCategory, village: ui.villageTab }).toEqual(before);
     expect(pressed(/^Build/)).toBe('true');
   });
 

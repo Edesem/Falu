@@ -40,6 +40,9 @@ interface UiState {
   /** The Build panel's open tab, kept here so it survives closing the panel. */
   buildCategory: string;
   setBuildCategory: (id: string) => void;
+  /** The Village menu's open tab, kept the same way. */
+  villageTab: string;
+  setVillageTab: (id: string) => void;
   /** Goes up with every message, even one repeated word for word. */
   notices: number;
   /** Whether the goals strip is open; remembered between visits. */
@@ -87,6 +90,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [notices, setNotices] = useState(0);
   const [buildCategory, setBuildCategory] = useState(BUILD_CATEGORIES[0].id);
+  const [villageTab, setVillageTab] = useState('growth');
   const [goalsOpen, setGoalsOpenState] = useState(readGoalsOpen);
   const [focus, setFocus] = useState<UiState['focus']>(null);
   const setGoalsOpen = useCallback((open: boolean) => {
@@ -124,7 +128,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
     if (msg) setNotices((n) => n + 1);
   };
   return (
-    <UiContext.Provider value={{ tool, setTool, rotateTool, selection, select, notice, notify, notices, buildCategory, setBuildCategory, goalsOpen, setGoalsOpen, focus, focusOn, panelRequest, openPanel, photo, setPhoto, togglePhoto, showNames, toggleNames }}>{children}</UiContext.Provider>
+    <UiContext.Provider value={{ tool, setTool, rotateTool, selection, select, notice, notify, notices, buildCategory, setBuildCategory, villageTab, setVillageTab, goalsOpen, setGoalsOpen, focus, focusOn, panelRequest, openPanel, photo, setPhoto, togglePhoto, showNames, toggleNames }}>{children}</UiContext.Provider>
   );
 }
 
