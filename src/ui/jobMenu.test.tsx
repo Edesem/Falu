@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useEffect } from 'react';
 import type { GameState } from '../sim/state';
 import { GameStore } from '../sim/store';
 import { Inspector } from './Inspector';
+import { jobMenu, offeredJobs } from './testing/jobMenu';
 import { UiProvider, useUi, type Selection } from './uiState';
 import { GameProvider } from './useGame';
 
@@ -26,8 +27,6 @@ function show(store: GameStore, sel: Selection) {
   );
 }
 
-const offered = () => [...(screen.getByLabelText('Job') as HTMLSelectElement).options].filter((o) => !o.disabled).map((o) => o.value);
-
 function addSheepfold(state: GameState) {
   state.buildings.push({ ...state.buildings[0], id: 9999, kind: 'sheepfold', done: true });
 }
@@ -46,15 +45,15 @@ describe('the job menu offers only jobs the villager can take now', () => {
   it('leaves out a job with no building for it', () => {
     const { store, a } = village();
     show(store, { type: 'villager', id: a.id });
-    expect(offered()).toContain('idle');
-    expect(offered()).not.toContain('shepherd');
+    expect(offeredJobs()).toContain('Idle');
+    expect(offeredJobs()).not.toContain('Shepherd');
   });
 
   it('offers it once there is a free place', () => {
     const { store, a } = village();
     addSheepfold(store.state);
     show(store, { type: 'villager', id: a.id });
-    expect(offered()).toContain('shepherd');
+    expect(offeredJobs()).toContain('Shepherd');
   });
 
   it('leaves it out when the places are taken, except for those who hold one', () => {
@@ -63,11 +62,18 @@ describe('the job menu offers only jobs the villager can take now', () => {
     a.job = 'shepherd';
     b.job = 'shepherd';
     show(store, { type: 'villager', id: c.id });
-    expect(offered()).not.toContain('shepherd');
+    expect(offeredJobs()).not.toContain('Shepherd');
     cleanup();
     show(store, { type: 'villager', id: a.id });
-    expect(offered()).toContain('shepherd');
-    expect((screen.getByLabelText('Job') as HTMLSelectElement).value).toBe('shepherd');
+    expect(offeredJobs()).toContain('Shepherd');
+    expect(jobMenu().textContent).toBe('Shepherd');
+  });
+
+  it('shows a pixel icon beside every job', () => {
+    const { store, a } = village();
+    show(store, { type: 'villager', id: a.id });
+    fireEvent.click(jobMenu());
+    for (const o of screen.getAllByRole('option')) expect(o.querySelector('svg.icon'), o.textContent ?? '').toBeTruthy();
   });
 
   it('gives a child no job menu', () => {
@@ -84,7 +90,7 @@ describe('the job menu offers only jobs the villager can take now', () => {
     b.job = 'shepherd';
     store.state.villagers.push({ ...c, id: 9998 });
     show(store, { type: 'villagers', ids: [c.id, 9998] });
-    expect(offered()).not.toContain('shepherd');
+    expect(offeredJobs()).not.toContain('Shepherd');
   });
 
   it('gives a group of children no job menu', () => {

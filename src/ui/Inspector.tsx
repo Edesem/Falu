@@ -14,10 +14,13 @@ import { BUILDING_LABELS, CULTURE_LABELS, JOB_LABELS } from './labels';
 import { NODE_LABELS, NODE_YIELD_LABELS, RESOURCE_LABELS } from './labels';
 import { goodName, recipes, workshopJobsOf, workshopStatus } from '../sim/workshops';
 import { HOUSE_UPGRADES, WASH_COLOURS, upgradePercent, type UpgradeId } from '../sim/houseUpgrades';
+import { PixelSelect } from './PixelSelect';
 import { useUi } from './uiState';
 import { useGame } from './useGame';
 
 const PLURALS = { tree: 'trees', stone: 'stones', bush: 'berry bushes', outcrop: 'rock outcrops', sheep: 'sheep' } as const;
+
+const jobOptions = (jobs: Job[]) => jobs.map((j) => ({ value: j, label: JOB_LABELS[j], icon: j }));
 
 function orderText(state: GameState, task: Task): string {
   if (task.type === 'go' && task.placeId !== undefined) return 'Off to see what is out there';
@@ -52,27 +55,20 @@ export function Inspector() {
         <h2>{group.length} villagers</h2>
         <p className="order">Click a tree, stone, bush or building site to send them all there, or right-click the ground to walk them to a spot.</p>
         {grownUps.length > 0 && (
-          <label>
-            Job{' '}
-            <select
-              aria-label="Job"
+          <div className="job-row">
+            <span aria-hidden="true">Job</span>
+            <PixelSelect
+              key={selection.ids.join()}
+              label="Job"
               value=""
-              onChange={(e) => {
-                const job = e.target.value as Job;
+              placeholder="Set job for all…"
+              options={jobOptions(JOBS.filter((j) => open.has(j)))}
+              onPick={(job) => {
                 const refusals = grownUps.map((v) => game.dispatch({ type: 'setJob', villagerId: v.id, job, dayFraction: game.dayFraction })).filter(Boolean);
                 notify(refusals.length === 0 ? null : refusals.length === grownUps.length ? refusals[0] : `${refusals.length} of ${grownUps.length} could not take that job: ${refusals[0]}`);
               }}
-            >
-              <option value="" disabled>
-                Set job for all…
-              </option>
-              {JOBS.filter((j) => open.has(j)).map((j) => (
-                <option key={j} value={j}>
-                  {JOB_LABELS[j]}
-                </option>
-              ))}
-            </select>
-          </label>
+            />
+          </div>
         )}
         <button
           className="small"
@@ -103,20 +99,16 @@ export function Inspector() {
           </p>
         )}
         {ageGroupOf(v) !== 'child' && (
-          <label>
-            Job{' '}
-            <select
-              aria-label="Job"
+          <div className="job-row">
+            <span aria-hidden="true">Job</span>
+            <PixelSelect
+              key={v.id}
+              label="Job"
               value={v.job}
-              onChange={(e) => notify(game.dispatch({ type: 'setJob', villagerId: v.id, job: e.target.value as Job, dayFraction: game.dayFraction }))}
-            >
-              {jobsOpenTo(state, v).map((j) => (
-                <option key={j} value={j}>
-                  {JOB_LABELS[j]}
-                </option>
-              ))}
-            </select>
-          </label>
+              options={jobOptions(jobsOpenTo(state, v))}
+              onPick={(job) => notify(game.dispatch({ type: 'setJob', villagerId: v.id, job, dayFraction: game.dayFraction }))}
+            />
+          </div>
         )}
         <p className="order">
           {v.task ? orderText(state, v.task) : 'Click a tree, stone, bush, sheep or building site to send them there, or right-click (on a touch screen, press and hold) the ground to walk them to a spot.'}
