@@ -194,6 +194,22 @@ describe('the bare starting house', () => {
     expect(meshCount(buildingModelUnmerged(s, b, look))).toBeLessThan(meshCount(buildingModelUnmerged(s, plain, look)));
   });
 
+  it('gets boarded gables again with a shingle roof', () => {
+    const { s, b } = bareHouse();
+    b.house = { ...b.house!, roof: 'shingle' };
+    const plain = { ...b, house: { ...b.house, bare: false } };
+    // The gable ends are the house's only flat triangles.
+    const gableMap = (of: typeof b) => {
+      let map: THREE.Texture | null = null;
+      buildingModelUnmerged(s, of, look).traverse((c) => {
+        const m = c as THREE.Mesh;
+        if (m.isMesh && m.geometry.type === 'ShapeGeometry') map = (m.material as THREE.MeshStandardMaterial).map;
+      });
+      return map;
+    };
+    expect(gableMap(b)).toBe(gableMap(plain));
+  });
+
   it('still gets a gate once the family has one carved', () => {
     const { s, b } = bareHouse();
     b.house = { ...b.house!, gate: true };

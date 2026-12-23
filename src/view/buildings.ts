@@ -32,7 +32,7 @@ const RAW_CLAY = '#b99a76';
 const PLINTH = '#8d8478';
 /** A bare house's walls: clay plaster that was never limewashed. */
 const MUD_WALL = '#b7a082';
-/** A bare house's roof: weathered reed, greyer than new thatch. */
+/** A bare house's roof: reed, paler than the straw thatch of other houses. */
 const REED = '#e6d29a';
 
 /**
@@ -155,8 +155,8 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
     // A painted band under the eaves, typical of the region.
     if (!bare) part(body, box(hw * 2 + 0.004, 0.025, len + 0.004), mat(opts.shutters), 0, wallH - 0.04, 0);
     const roof = bare && opts.roof === 'thatch' && !winter ? mat(tint(REED, thatchShade(v.roofTint)), { map: 'thatch' }) : roofMaterial(opts.roof, look.season, v.roofTint);
-    // A bare house's gable ends are closed with reed too, not boards.
-    const gable = bare ? mat(winter ? SNOW : REED, { map: 'thatch', side: THREE.DoubleSide }) : mat('#8a6040', { map: 'planks', side: THREE.DoubleSide });
+    // Under reed, a bare house's gable ends are closed with reed too, not boards.
+    const gable = bare && opts.roof === 'thatch' ? mat(winter ? SNOW : REED, { map: 'thatch', side: THREE.DoubleSide }) : mat('#8a6040', { map: 'planks', side: THREE.DoubleSide });
     gableRoof(body, hw, len, wallH, rise, roof, gable, opts.porch ? 0.14 : 0.07);
     if (winter) {
       // Icicle-ish eave line of snow.
