@@ -655,6 +655,7 @@
   },
   "goals": {
     "count": 3,
+    "roundTo": 5,
     "maxNotices": 10
   },
   "newcomerWaitDays": 15,

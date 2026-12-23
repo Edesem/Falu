@@ -239,3 +239,10 @@ describe('the cards scrollbar', () => {
     expect(declarationsFor('.alerts:not(:has(> .panel))')).toMatch(/(^|;|\s)width:\s*auto/);
   });
 });
+
+describe('the location map on a phone', () => {
+  it('shrinks the dots\' touch targets, so one does not cover its neighbour\'s circle (#417)', () => {
+    const narrow = css.split('@media (max-width: 640px) {').slice(1).map((b) => b.split('\n}')[0]).join('\n');
+    expect(narrow).toMatch(/\.main-menu \.location-map button\.location-dot \{ width: 32px; height: 32px; \}/);
+  });
+});

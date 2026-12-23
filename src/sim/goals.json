@@ -10,7 +10,7 @@
     {"id": "welcomeFamily", "kind": "people", "metric": "families", "target": 1, "seasons": ["spring", "summer", "autumn"], "reward": 3, "text": "Welcome {target} new family"},
     {"id": "skilledWoodcutter", "kind": "people", "metric": "skill", "job": "woodcutter", "target": 40, "reward": 3, "text": "A woodcutter with {target}% skill"},
     {"id": "skilledFarmer", "kind": "people", "metric": "skill", "job": "farmer", "target": 40, "reward": 3, "text": "A farmer with {target}% skill"},
-    {"id": "festivalScore", "kind": "festival", "target": 100, "minFamilies": 2, "seasons": ["summer"], "until": "seasonEnd", "reward": 4, "text": "Score {target}+ at the harvest festival"},
+    {"id": "festivalScore", "kind": "festival", "target": 100, "seasons": ["summer"], "until": "seasonEnd", "reward": 4, "text": "Score {target}+ at the harvest festival"},
     {"id": "festivalSoon", "kind": "festival", "daysBefore": 5, "repeatable": true, "reward": 3, "text": "Hold a good {festival}: score {target}+"},
     {"id": "stockBread", "kind": "product", "product": "bread", "target": 20, "reward": 3, "text": "Have {target} loaves of bread in store"},
     {"id": "stockCheese", "kind": "product", "product": "cheese", "target": 12, "reward": 3, "text": "Have {target} cheeses in store for the winter"},

@@ -374,6 +374,8 @@ nav.menu-buttons button { font-size: 24px; padding: 12px 16px; }
   .location-name { font-size: 12px; padding: 3px 5px; }
   .location-dot .dot { width: 21px; height: 21px; }
   .location-dot:hover .dot, .location-dot:focus-visible .dot { width: 28px; height: 28px; }
+  /* The map is small here: a wider target would lie over the next place's circle. */
+  .main-menu .location-map button.location-dot { width: 32px; height: 32px; }
   .pixel-title { width: 232px; height: 80px; }
 }
 .menu-buttons .location-random { display: inline-flex; align-items: center; gap: 8px; font-size: 16px; padding: 6px 14px; }
