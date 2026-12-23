@@ -21,7 +21,7 @@ import { useGame } from '../ui/useGame';
 import { activeFamilies, type GameState } from '../sim/state';
 import { fonoGlow } from './fonoLight';
 import { festivalHeldToday, festivalIdToday, unreadFestivalHeld, preparedToday } from '../sim/festival';
-import { WORK_DAY } from '../sim/orders';
+import { leaveWorkOn } from '../sim/dayHours';
 import { routeBetween } from '../sim/pathfinding';
 import { carolling, festivalDancing, festivalEvening, villagerPosition } from '../sim/positions';
 import { atBed, bedOf } from '../sim/bedtime';
@@ -1332,7 +1332,7 @@ export function VillageView() {
         if (!g) return;
         let [x, z] = villagerPosition(s, v, frac, true); // on a festival day the route ends at the green
         const camp = camps.place(v.id, [x, z], frac); // campers go into their tent for the night
-        const inside = camp.inside || atBed([x, z], frac, bedOf(s, v));
+        const inside = camp.inside || atBed(s, [x, z], frac, bedOf(s, v));
         [x, z] = camp.at;
         // A new job or order moves the target at once; walk there instead of jumping.
         [x, z] = walkers.step(v.id, [x, z], frameDt, speedFactor);
@@ -1434,7 +1434,7 @@ export function VillageView() {
       if (flag) moveMarker.position.set(flag[0], terrainHeight(s.map, flag[0], flag[1]) + 0.03, flag[1]);
       // Gatherers' bars go on a festival evening; a site's bar stays, as the house is still going up.
       const bars = workBars(s, walkers.isWalking);
-      workBarSprites.update(festivalHeldToday(s) && frac >= WORK_DAY.leaveWork ? bars.filter((b) => b.site) : bars, (x, y) => terrainHeight(s.map, x, y));
+      workBarSprites.update(festivalHeldToday(s) && frac >= leaveWorkOn(s.day) ? bars.filter((b) => b.site) : bars, (x, y) => terrainHeight(s.map, x, y));
       for (const [id, { sprite }] of placeMarks) {
         sprite.visible = !uiRef.current.photo; // a photo shows the land, not the game's marks
         sprite.position.y = terrainHeight(s.map, sprite.position.x, sprite.position.z) + MARK_HEIGHT + Math.sin(t * 2 + id) * 0.12;

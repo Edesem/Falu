@@ -1,6 +1,7 @@
+import { leaveWorkOn } from './dayHours';
 import { constructionStage, type Stage } from './building';
 import { openSites } from './sites';
-import { builderOnSite, onBuildSite, WORK_DAY } from './orders';
+import { builderOnSite, onBuildSite } from './orders';
 import type { Building } from './map';
 import type { GameState } from './state';
 
@@ -41,7 +42,7 @@ export function siteStatus(s: GameState, b: Building, dayFraction: number): Site
   const jobBuilders = s.villagers.filter((v) => v.job === 'builder').length;
   // Builders out paving a path are not on any site.
   const assigned = [...sent, ...(isFirst ? s.villagers.filter((v) => v.job === 'builder' && !v.paving) : [])];
-  const night = dayFraction >= WORK_DAY.leaveWork;
+  const night = dayFraction >= leaveWorkOn(s.day);
   const there = night ? 0 : assigned.filter((v) => (v.task?.type === 'build' ? onBuildSite(s, v, v.task, b, dayFraction) : builderOnSite(s, v, b, dayFraction))).length;
   const crew = there || assigned.length;
   let state: SiteState;

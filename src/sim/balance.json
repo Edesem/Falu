@@ -4,6 +4,10 @@
   "nightSeconds": 5,
   "nightStartsAt": 0.85,
   "nightStartsAtFono": 0.96,
+  "dayHours": {
+    "usual": { "gatherAt": 0.85, "partAt": 0.93, "restAt": 0 },
+    "winter": { "leaveWork": 0.68, "sunset": 0.74, "gatherAt": 0.74, "partAt": 0.89, "restAt": 0.82 }
+  },
   "food": {
     "perAdult": 1,
     "perElder": 1,
@@ -975,16 +979,16 @@
         "carry": 10
       },
       "stone": {
-        "secondsPerUnit": 1.65,
-        "carry": 10
+        "secondsPerUnit": 12,
+        "carry": 5
       },
       "bush": {
         "secondsPerUnit": 1,
         "carry": 10
       },
       "outcrop": {
-        "secondsPerUnit": 1.65,
-        "carry": 10
+        "secondsPerUnit": 12,
+        "carry": 5
       },
       "sheep": {
         "secondsPerUnit": 1.32,

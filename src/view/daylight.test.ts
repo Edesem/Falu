@@ -1,6 +1,6 @@
 import balance from '../sim/balance.json';
 import { GameStore } from '../sim/store';
-import { celestialLight, clockHour, DAY_START_HOUR, daylight, EVENING_ENDS, fractionAt, skyColors, SUNSET_AT, timeOfDay, WORK_ENDS } from './daylight';
+import { celestialLight, clockHour, DAY_START_HOUR, daylight, EVENING_ENDS, fractionAt, skyColors, SUNSET_AT, timeOfDay } from './daylight';
 
 const D = balance.daysPerSeason;
 const SEASON_DAYS = [
@@ -10,6 +10,8 @@ const SEASON_DAYS = [
   ['winter', 3 * D],
 ] as const;
 import { LOOKS } from './looks';
+import { hoursOf } from '../sim/dayHours';
+import type { Season } from '../sim/calendar';
 
 describe('day and night', () => {
   it('turns one full day and night in every game day, wrapping smoothly', () => {
@@ -29,18 +31,24 @@ describe('day and night', () => {
     expect(daylight(timeOfDay(4, 0.97), 'spring').night).toBe(1);
   });
 
-  it('spends most of each game day in daylight in every season: the night is a short handover to the next morning', () => {
-    for (const [season, day] of SEASON_DAYS) {
-      const n = 1000;
-      let dark = 0;
-      for (let i = 0; i < n; i++) if (daylight(timeOfDay(day, i / n), season).night >= 0.5) dark++;
-      expect(dark / n).toBeLessThan(0.2);
-    }
+  const darkShare = (season: Season, day: number) => {
+    const n = 1000;
+    let dark = 0;
+    for (let i = 0; i < n; i++) if (daylight(timeOfDay(day, i / n), season).night >= 0.5) dark++;
+    return dark / n;
+  };
+
+  it('spends most of each game day in daylight, the night a short handover outside winter', () => {
+    for (const [season, day] of SEASON_DAYS) expect(darkShare(season, day)).toBeLessThan(season === 'winter' ? 0.35 : 0.2);
+  });
+
+  it('keeps it dark for much longer in winter than in summer', () => {
+    expect(darkShare('winter', 3 * D)).toBeGreaterThan(darkShare('summer', D) + 0.1);
   });
 
   it('ends the working day at sunset in every season', () => {
     for (const [season, day] of SEASON_DAYS) {
-      expect(daylight(timeOfDay(day, WORK_ENDS), season).sun).toBeGreaterThan(0.2);
+      expect(daylight(timeOfDay(day, hoursOf(season).leaveWork), season).sun).toBeGreaterThan(0.2);
       expect(daylight(timeOfDay(day, EVENING_ENDS), season).night).toBe(1);
     }
   });
@@ -85,13 +93,16 @@ describe('day and night', () => {
     expect(timeOfDay(normal.state.day, normal.dayFraction) * 24).toBeCloseTo(clockHour(normal.dayFraction, 'spring'));
   });
 
-  it('keeps the same day length in every season: sunrise and sunset do not move', () => {
-    const sets = SEASON_DAYS.map(([season]) => [0.2, 0.5, 0.8].map((f) => daylight(timeOfDay(0, f), season).sun));
-    for (const s of sets) expect(s).toEqual(sets[0]);
-    for (const [season] of SEASON_DAYS) {
-      expect(clockHour(SUNSET_AT, season)).toBe(clockHour(SUNSET_AT, 'spring'));
-      expect(fractionAt(12, season)).toBeCloseTo(fractionAt(12, 'spring'));
+  it('gives winter a later sunrise and an earlier sunset than the other seasons', () => {
+    const sun = (season: Season, hour: number) => daylight(hour / 24, season).sun;
+    for (const season of ['spring', 'summer', 'autumn'] as const) {
+      expect(clockHour(SUNSET_AT, season)).toBe(18.5);
+      expect(sun(season, 6.5)).toBeGreaterThan(0.2);
+      expect(sun(season, 17.5)).toBeGreaterThan(0.2);
     }
+    expect(clockHour(hoursOf('winter').sunset, 'winter')).toBe(16.5);
+    expect(sun('winter', 6.5)).toBe(0);
+    expect(sun('winter', 17.5)).toBe(0);
   });
 
   it('starts a new game in the morning', () => {
@@ -184,6 +195,25 @@ describe('sun and moon light', () => {
     expect(l.dir[1]).toBeGreaterThan(0.2);
     expect(Math.hypot(...l.dir)).toBeCloseTo(1);
     expect(l.dir).toEqual(l.moonDir);
+  });
+});
+
+describe('the moon through the short night', () => {
+  it('holds still while the clock races from the end of the evening to morning, so its shadows do not spin', () => {
+    for (const [season, day] of SEASON_DAYS) {
+      const at = (f: number) => celestialLight(daylight(timeOfDay(day, f), season));
+      const held = at(EVENING_ENDS).moonDir;
+      for (let i = 0; i < 100; i++) {
+        const l = at(EVENING_ENDS + ((0.9999 - EVENING_ENDS) * i) / 100);
+        for (let k = 0; k < 3; k++) expect(l.moonDir[k]).toBeCloseTo(held[k]);
+        if (l.byMoon) expect(l.dir).toEqual(l.moonDir);
+      }
+    }
+  });
+
+  it('still crosses the sky through the evening', () => {
+    const at = (f: number) => celestialLight(daylight(timeOfDay(0, f), 'summer')).moonDir;
+    expect(at(EVENING_ENDS)).not.toEqual(at(SUNSET_AT));
   });
 });
 

@@ -1,6 +1,7 @@
 import balance from './balance.json';
 import start from './start.json';
 import { effectiveBuildingCost } from './cultures';
+import { leaveWorkOn } from './dayHours';
 import { addOutcrops, generateNodes, isSapling } from './nodes';
 import { legacyForest, migrateLegacyMap, migrateUnlocksToNodes } from './legacy';
 import { emptyExplored, revealVillage } from './fog';
@@ -59,6 +60,16 @@ function quickenClock(clock: SavedClock): SavedClock {
 export function readMoment(json: string): Moment {
   const { version, clock, view } = JSON.parse(json);
   return { clock: clock && version < 12 ? quickenClock(clock) : clock, view };
+}
+
+/**
+ * A winter day saved before work stopped earlier in winter can be past quitting time with the working day not yet ended.
+ * The clock is put back just short of it, so the next step ends the day and sends everyone home.
+ */
+function reopenUnendedDay(state: GameState): void {
+  const leaveWork = leaveWorkOn(state.day);
+  const unended = state.villagers.some((v) => (v.task?.type === 'gather' && !v.task.dusk) || (v.round && !v.round.dusk));
+  if (unended && state.dayClock >= leaveWork) state.dayClock = leaveWork - 1e-9;
 }
 
 /** Puts a village saved in the middle of a day back to that day's dawn. */
@@ -230,5 +241,6 @@ export function deserialize(json: string): GameState {
   // Lines of news arrived without a kind, and without a save-version bump.
   for (const e of state.log) e.kind ??= oldLogKind(e);
   importStrolls(state, data.strolls ?? []);
+  reopenUnendedDay(state);
   return state;
 }

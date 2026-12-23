@@ -1,16 +1,18 @@
 import { calendarOf, type Season } from '../sim/calendar';
+import { hoursOf } from '../sim/dayHours';
 import { LOOKS } from './looks';
 
 /**
  * The hour each game day begins: morning, after sunrise in every season, so the moments the game
  * pauses itself (always at the start of a day) are in daylight. One game day is one full turn
  * of day and night, so the sky follows the game clock: faster at fast speed, still when paused.
- * The turn is uneven (see `clockHour`): long days, a short night.
+ * The turn is uneven (see `clockHour`): long days, a short night, and in winter a shorter day with a longer dark evening.
  */
 export const DAY_START_HOUR = 8;
 
-/** Sunrise and sunset, centred on noon. The same in every season: seasons do not change how long the day is. */
-const DAY_HOURS: [number, number] = [5.5, 18.5];
+const USUAL_DAY: [number, number] = [5.5, 18.5];
+/** Sunrise and sunset. Winter's day is shorter at both ends. */
+const DAY_HOURS: Record<Season, [number, number]> = { spring: USUAL_DAY, summer: USUAL_DAY, autumn: USUAL_DAY, winter: [7, 16.5] };
 
 export interface Daylight {
   /** Strength of direct sunlight, 0 (none) to 1 (noon). */
@@ -23,11 +25,14 @@ export interface Daylight {
   warmth: number;
   /** Unit vector towards the sun; y is negative at night. */
   sunDir: [number, number, number];
+  /** The sun's direction that the moon is placed from: the sun's, held still while the clock races through the night. */
+  moonFrom: [number, number, number];
 }
 
 /**
  * The shape of a game day, as fractions of it. The working day runs from 08:00 until the season's
- * sunset and takes most of the real day; villagers stop work at `WORK_ENDS` and are home by sunset.
+ * sunset and takes most of the real day; villagers stop work shortly before (`hoursOf(season)`;
+ * `WORK_ENDS` and `SUNSET_AT` are the times outside winter).
  * The evening (dusk, and the fonó in winter) runs from sunset to 23:00 and ends at `EVENING_ENDS`;
  * the night and the dawn pass in the rest, a short handover to the next morning rather than time you play through.
  */
@@ -37,12 +42,10 @@ export const EVENING_ENDS = 0.95;
 const EVENING_END_HOUR = 23;
 
 /** The game clock: [fraction of the game day, hour] points for a season, joined by straight lines. */
-// The season is unused on purpose: the day is the same length all year. Callers keep passing it.
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-function clockPoints(_season: Season): [number, number][] {
+function clockPoints(season: Season): [number, number][] {
   return [
     [0, DAY_START_HOUR],
-    [SUNSET_AT, DAY_HOURS[1]],
+    [hoursOf(season).sunset, DAY_HOURS[season][1]],
     [EVENING_ENDS, EVENING_END_HOUR],
     [1, DAY_START_HOUR + 24],
   ];
@@ -81,12 +84,10 @@ function smoothstep(a: number, b: number, x: number): number {
   return t * t * (3 - 2 * t);
 }
 
-/** Light for a time of day: sun height, night depth and the warm glow of dawn and dusk. */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-export function daylight(t: number, _season?: Season): Daylight {
-  const [rise, set] = DAY_HOURS;
+/** The sun at an hour (0..24) of a season's day: its height (sine of its elevation) and the unit vector towards it. */
+function sunAt(h: number, season: Season): { elev: number; dir: [number, number, number] } {
+  const [rise, set] = DAY_HOURS[season];
   const len = set - rise;
-  const h = (((t % 1) + 1) % 1) * 24;
   // Sun height: a half sine over the day, a negative half sine over the night.
   let elev: number;
   if (h >= rise && h <= set) elev = Math.sin((Math.PI * (h - rise)) / len);
@@ -94,16 +95,25 @@ export function daylight(t: number, _season?: Season): Daylight {
     const since = (h - set + 24) % 24;
     elev = -Math.sin((Math.PI * since) / (24 - len));
   }
+  const x = -Math.sin(2 * Math.PI * (h / 24 - 0.5));
+  const z = 0.45;
+  const horiz = Math.sqrt(Math.max(0, 1 - elev * elev));
+  const n = Math.hypot(x, z) || 1;
+  return { elev, dir: [(x / n) * horiz, elev, (z / n) * horiz] };
+}
+
+/** Light for a time of day: sun height, night depth and the warm glow of dawn and dusk. */
+export function daylight(t: number, season: Season): Daylight {
+  const h = (((t % 1) + 1) % 1) * 24;
+  const { elev, dir } = sunAt(h, season);
   const sun = smoothstep(-0.02, 0.35, elev);
   const night = 1 - smoothstep(-0.3, 0.02, elev);
   const warmth = elev > -0.2 ? Math.exp(-(((elev - 0.06) / 0.14) ** 2)) : 0;
   const ambient = 0.38 + 0.62 * (1 - night) * (0.55 + 0.45 * sun);
-  const a = 2 * Math.PI * (t - 0.5);
-  const x = -Math.sin(a);
-  const z = 0.45;
-  const horiz = Math.sqrt(Math.max(0, 1 - elev * elev));
-  const n = Math.hypot(x, z) || 1;
-  return { sun, night, ambient, warmth, sunDir: [(x / n) * horiz, elev, (z / n) * horiz] };
+  // From the end of the evening to morning the clock runs many times faster: the moon waits where it was.
+  const racing = h >= EVENING_END_HOUR || h < DAY_START_HOUR;
+  const moonFrom = racing ? sunAt(EVENING_END_HOUR, season).dir : dir;
+  return { sun, night, ambient, warmth, sunDir: dir, moonFrom };
 }
 
 const NIGHT = { top: '#0b1430', horizon: '#26355a', fog: '#1b2540' };
@@ -168,7 +178,7 @@ function sunShadowDir([sx, sy, sz]: [number, number, number]): [number, number, 
  * around the horizon, so handing over from one to the other never shows as a jump.
  */
 export function celestialLight(d: Daylight): CelestialLight {
-  const [sx, sy, sz] = d.sunDir;
+  const [sx, sy, sz] = d.moonFrom;
   const moonDir = unit(-sx, Math.max(0.3, Math.abs(sy) * 0.8 + 0.15), -sz - 0.3);
   const sun = d.sun;
   const moon = d.night;
