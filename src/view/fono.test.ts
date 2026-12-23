@@ -2,9 +2,10 @@
 import * as THREE from 'three';
 import { addBuilding } from '../sim/building';
 import balance from '../sim/balance.json';
+import { hoursOf } from '../sim/dayHours';
 import { createFullVillage, type GameState } from '../sim/state';
 import { fonoGlass, buildingModel } from './buildings';
-import { daylight, fractionAt, timeOfDay, WORK_ENDS } from './daylight';
+import { daylight, fractionAt, timeOfDay } from './daylight';
 import { fonoGlow } from './fonoLight';
 import { homeOf, villagerPosition, workplaceOf } from '../sim/positions';
 
@@ -36,7 +37,7 @@ describe('villagers at the fonó on winter evenings', () => {
   it('they walk there rather than appear: part-way between home and the fonó', () => {
     const { s, fono } = winterVillage();
     const v = grownUp(s);
-    const walking = villagerPosition(s, v, WORK_ENDS + 0.04);
+    const walking = villagerPosition(s, v, hoursOf('winter').leaveWork + 0.04);
     expect(dist(walking, [fono.x, fono.y])).toBeLessThan(dist(homeOf(s, v), [fono.x, fono.y]));
     expect(dist(walking, homeOf(s, v))).toBeGreaterThan(0.05);
   });

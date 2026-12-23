@@ -1,4 +1,5 @@
-import { giveUpWalk, replanFrom, roundSpot, WORK_DAY } from './orders';
+import { leaveWorkOn } from './dayHours';
+import { giveUpWalk, replanFrom, roundSpot } from './orders';
 import { pavingSpot } from './roadwork';
 import { workplaceOf } from './positions';
 import { inSolid } from './solid';
@@ -48,7 +49,7 @@ function walkOn(s: GameState, v: Villager, from: Point): void {
     v.paving.t = 0;
     const [x, y] = pavingSpot(s, v);
     if (Math.hypot(x - from[0], y - from[1]) > NOTICEABLE) v.lead = lead;
-  } else if (v.round && !v.round.dusk && now < WORK_DAY.leaveWork) {
+  } else if (v.round && !v.round.dusk && now < leaveWorkOn(s.day)) {
     const r = v.round;
     const [x, y] = roundSpot(s, r);
     if (Math.hypot(x - from[0], y - from[1]) <= NOTICEABLE) return;

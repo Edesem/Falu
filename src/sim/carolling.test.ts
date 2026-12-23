@@ -1,3 +1,4 @@
+import { hoursOn } from './dayHours';
 import { walkUnitsPerDay } from './orders';
 import balance from './balance.json';
 import { addBuilding } from './building';
@@ -148,13 +149,15 @@ describe('Christmas carolling', () => {
     v.job = 'woodcutter';
     const hut = addBuilding(s, 'woodcutterHut', { x: 48, y: 14, rot: 0 }, { done: true });
     holdFestival(s, 'carolling');
-    const from = villagerPosition(s, v, 0.789);
+    const { leaveWork, gatherAt } = hoursOn(s.day);
+    const dusk = leaveWork - 0.001;
+    const from = villagerPosition(s, v, dusk);
     expect(Math.hypot(from[0] - hut.x, from[1] - hut.y)).toBeLessThan(4);
     const step = 0.0005;
     let at = from;
-    for (let f = 0.789 + step; f < 0.9995; f += step) {
+    for (let f = dusk + step; f < 0.9995; f += step) {
       const next = villagerPosition(s, v, f);
-      expect(Math.hypot(next[0] - at[0], next[1] - at[1]), `at ${f}`).toBeLessThan(walkUnitsPerDay(s) * step * 1.05 + (f > 0.86 ? 0.5 : 0));
+      expect(Math.hypot(next[0] - at[0], next[1] - at[1]), `at ${f}`).toBeLessThan(walkUnitsPerDay(s) * step * 1.05 + (f > gatherAt + 0.01 ? 0.5 : 0));
       at = next;
     }
   });

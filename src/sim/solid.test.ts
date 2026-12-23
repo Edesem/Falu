@@ -1,3 +1,4 @@
+import { hoursOn } from './dayHours';
 import balance from './balance.json';
 import { addBuilding, applyBuilderWork, buildingObb } from './building';
 import { pointInObb } from './geom';
@@ -134,7 +135,7 @@ describe('solid buildings', () => {
     const [hx, hy] = homeOf(s, v);
     s.buildings = s.buildings.filter((o) => o.kind !== kind);
     const b = addBuilding(s, kind, { x: hx + 8, y: hy, rot: 0 }, { done: true });
-    const spot = () => villagerPosition(s, v, 0.928, true);
+    const spot = () => villagerPosition(s, v, hoursOn(s.day).partAt - 0.002, true);
     const open = spot();
     expect(Math.hypot(open[0] - b.x, open[1] - b.y)).toBeLessThan(2); // they are at it
     fence(s, ...open);

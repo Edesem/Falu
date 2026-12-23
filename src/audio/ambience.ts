@@ -1,5 +1,5 @@
-import balance from '../sim/balance.json';
 import type { Season } from '../sim/calendar';
+import { hoursOf } from '../sim/dayHours';
 
 /** How loud each layer of the countryside is, 0..1. */
 export interface AmbienceLevels {
@@ -18,24 +18,24 @@ const SEASON_LEVELS: Record<Season, AmbienceLevels> = {
   winter: { birds: 0.12, wind: 0.85, grass: 0 },
 };
 
-/** The day fraction at which the birds are gone, and the earlier one at which dusk starts to quiet them. */
-const NIGHT = balance.nightStartsAt;
-const DUSK = NIGHT - 0.1;
+/** How long, as a fraction of a day, dusk takes to quiet the birds before sunset. */
+const DUSK = 0.1;
 
 /** Dawn chorus: loudest early, easing off through the day, silent at night. */
-function birdsByTime(f: number): number {
-  if (f >= NIGHT) return 0;
+function birdsByTime(f: number, sunset: number): number {
+  if (f >= sunset) return 0;
   const dawn = Math.max(0, 1 - f * 1.6) * 0.35;
-  const dusk = f > DUSK ? (NIGHT - f) / (NIGHT - DUSK) : 1;
+  const dusk = Math.min(1, (sunset - f) / DUSK);
   return Math.min(1, (0.65 + dawn) * dusk);
 }
 
 export function ambienceLevels(season: Season, dayFraction: number): AmbienceLevels {
   const base = SEASON_LEVELS[season];
+  const { sunset } = hoursOf(season);
   // Ease into night over dusk, rather than stepping at nightfall.
-  const night = Math.min(1, Math.max(0, (dayFraction - DUSK) / (NIGHT - DUSK)));
+  const night = Math.min(1, Math.max(0, (dayFraction - (sunset - DUSK)) / DUSK));
   return {
-    birds: base.birds * birdsByTime(dayFraction),
+    birds: base.birds * birdsByTime(dayFraction, sunset),
     wind: base.wind * (1 - 0.2 * night),
     grass: base.grass * (1 - 0.5 * night),
   };
