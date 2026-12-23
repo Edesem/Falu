@@ -58,7 +58,7 @@ export function Inspector() {
       <section className="panel inspector">
         {close}
         <h2>{group.length} villagers</h2>
-        <p className="order">Click a tree, stone, bush or building site to send them all there, or right-click the ground to walk them to a spot.</p>
+        <p className="order">Right-click (or press and hold) a tree, stone, bush or building site to send them all there, or the ground to walk them to a spot.</p>
         {grownUps.length > 0 && (
           <div className="select-row">
             <span aria-hidden="true">Job</span>
@@ -115,7 +115,7 @@ export function Inspector() {
             />
           </div>
         )}
-        <p className="order">{v.task ? orderText(state, v.task) : 'Click a tree, stone, bush, sheep or building site to send them there. Right-click (or press and hold) the ground to walk them.'}</p>
+        <p className="order">{v.task ? orderText(state, v.task) : 'Right-click (or press and hold) a tree, stone, bush, sheep or building site to send them there, or the ground to walk them.'}</p>
         {v.carrying && v.carrying.amount >= 1 && (
           <p className="carrying">
             Carrying {Math.floor(v.carrying.amount + 1e-6)} {RESOURCE_LABELS[v.carrying.resource].toLowerCase()}

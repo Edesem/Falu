@@ -62,7 +62,7 @@ This is the MVP: one village, two years, families, winter and a harvest festival
 - Space pauses and resumes. H shows or hides the name over every villager and the family name over every house (on by default). The game has one speed. WASD, the arrow keys or
   middle-drag move around (a finger drag on a touch screen too); right-drag rotates and scroll zooms.
   Left-drag draws a selection box (Alt+left-drag pans, for a trackpad) that picks up every villager inside it (never buildings, trees or
-  stones); then click a tree, stone or site, or right-click the ground, to send them all. With a
+  stones); then right-click a tree, stone, site or the ground to send them all (left-click only selects, so it lets them go). With a
   build tool in hand, left-click places instead. The game saves itself every new day (a small "Game saved" note says so), whenever you pause, and when you close the tab. **Save** in the ☰ menu keeps a
 checkpoint of its own that **Load** goes back to. Every new game is a village of its own with its own saves, named after the
 village: on the title screen **Continue** opens the one played last (and says which it is), and **Load Game** lists them all, where one can also

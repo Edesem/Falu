@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createInitialState } from '../sim/state';
 import { buildTrees } from './nature';
-import { pick } from './picking';
+import { pick, selectionFor } from './picking';
 
 /** A forest tree from the view, and a ray straight down onto it. */
 function forestTree() {
@@ -73,5 +73,18 @@ describe('what a click picks', () => {
     const plain = new THREE.Mesh(new THREE.BoxGeometry(100, 0.1, 100));
     plain.updateMatrixWorld(true);
     expect(pick(() => raycaster.intersectObject(plain), () => [], () => undefined)).toBeNull();
+  });
+});
+
+describe('what a left click selects', () => {
+  it('selects the thing clicked, so a selected villager is let go of', () => {
+    expect(selectionFor({ villagerId: 3 })).toEqual({ type: 'villager', id: 3 });
+    expect(selectionFor({ buildingId: 4 })).toEqual({ type: 'building', id: 4 });
+    expect(selectionFor({ nodeId: 5 })).toEqual({ type: 'node', id: 5 });
+    expect(selectionFor({ placeId: 6 })).toEqual({ type: 'place', id: 6 });
+  });
+
+  it('selects nothing on empty ground', () => {
+    expect(selectionFor(null)).toBeNull();
   });
 });

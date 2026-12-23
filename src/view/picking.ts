@@ -1,4 +1,5 @@
 import type * as THREE from 'three';
+import type { Selection } from '../ui/uiState';
 
 export interface Picked {
   villagerId?: number;
@@ -37,5 +38,14 @@ export function pick(
     const nodeId = treeNodeAt(h);
     if (nodeId !== undefined) return { nodeId };
   }
+  return null;
+}
+
+/** What a left click selects: whatever was picked, or nothing on empty ground. */
+export function selectionFor(picked: Picked | null): Selection {
+  if (picked?.villagerId !== undefined) return { type: 'villager', id: picked.villagerId };
+  if (picked?.buildingId !== undefined) return { type: 'building', id: picked.buildingId };
+  if (picked?.nodeId !== undefined) return { type: 'node', id: picked.nodeId };
+  if (picked?.placeId !== undefined) return { type: 'place', id: picked.placeId };
   return null;
 }
