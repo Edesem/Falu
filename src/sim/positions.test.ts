@@ -1,3 +1,4 @@
+import { hoursOf } from './dayHours';
 import { stepRounds } from './rounds';
 import { stepWork, walkable, walkUnitsPerDay, WORK_DAY } from './orders';
 import { isIndoors } from './bedtime';
@@ -13,7 +14,7 @@ import { distanceToWater, inRegion, inWater } from './world';
 import { createFullVillage } from './state';
 import { fractionAt, SUNSET_AT, WORK_ENDS } from '../view/daylight';
 import { dropOffPoint } from './orders';
-import { AT_FONO, homeOf, workplaceOf, villagerPosition, yardOf, yardPoint } from './positions';
+import { homeOf, workplaceOf, villagerPosition, yardOf, yardPoint } from './positions';
 
 describe('villager positions', () => {
   const s = createFullVillage();
@@ -654,7 +655,7 @@ describe('long walks keep the walking pace', () => {
 
 describe('the evening walk to the fonó and the green', () => {
   it('stays a walk, however late work ends', () => {
-    expect(AT_FONO - WORK_DAY.leaveWork).toBeGreaterThanOrEqual(0.06 - 1e-9);
-    expect(AT_FONO).toBeLessThan(0.9); // and the company still has time at the fonó before going home
+    expect(hoursOf('spring').gatherAt - WORK_DAY.leaveWork).toBeGreaterThanOrEqual(0.06 - 1e-9);
+    expect(hoursOf('spring').gatherAt).toBeLessThan(0.9); // and the company still has time at the fonó before going home
   });
 });

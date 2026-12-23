@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import balance from '../sim/balance.json';
-import { WORK_DAY } from '../sim/orders';
+import { leaveWorkOn } from '../sim/dayHours';
 import { blockedAt, pathLength, pointAlong } from '../sim/pathfinding';
 import { campTonight, type Point } from '../sim/positions';
 import type { GameState } from '../sim/state';
@@ -26,7 +26,7 @@ const STEPS_OFF = 5;
 /** How long, as a fraction of a day, a tent takes to go up at dusk and to be packed at dawn (about two seconds). */
 const PITCH = 0.008;
 /** When campers leave the fire and turn in for the night: about eight seconds after dark stops them. */
-export const TURN_IN = WORK_DAY.leaveWork + 0.03;
+export const turnInOn = (day: number) => leaveWorkOn(day) + 0.03;
 
 export interface Camper {
   id: number;
@@ -191,12 +191,13 @@ export function buildCamp(): THREE.Group {
 
 /** Who is camping at this moment, and how far up their tents are (0..1): from dusk on, and at dawn while they pack. */
 function campedNow(s: GameState, dayFraction: number): { campers: Camper[]; up: number } {
-  if (dayFraction >= WORK_DAY.leaveWork) {
+  const leaveWork = leaveWorkOn(s.day);
+  if (dayFraction >= leaveWork) {
     const campers = s.villagers.flatMap((v) => {
       const at = campTonight(s, v);
       return at ? [{ id: v.id, at }] : [];
     });
-    return { campers, up: Math.min(1, (dayFraction - WORK_DAY.leaveWork) / PITCH) };
+    return { campers, up: Math.min(1, (dayFraction - leaveWork) / PITCH) };
   }
   if (dayFraction >= PITCH) return { campers: [], up: 0 };
   return { campers: s.villagers.flatMap((v) => (v.camp ? [{ id: v.id, at: [v.camp.x, v.camp.y] as Point }] : [])), up: 1 - dayFraction / PITCH };
@@ -214,8 +215,11 @@ export class Camps {
     this.group.name = 'camps';
   }
 
+  private turnIn = 1;
+
   /** `dark` runs from 0 (day) to 1 (night); `time` is in seconds, for the flicker. */
   update(s: GameState, dayFraction: number, dark: number, time: number): void {
+    this.turnIn = turnInOn(s.day);
     const { campers, up } = campedNow(s, dayFraction);
     // The same people at the same spots at dusk and at dawn keep the same camps.
     const key = campers.map((c) => `${c.id}:${c.at[0].toFixed(3)},${c.at[1].toFixed(3)}`).join('|');
@@ -255,17 +259,17 @@ export class Camps {
   }
 
   /**
-   * Where to draw a villager who `villagerPosition` has standing at `at`: campers go in by the tent's opening at `TURN_IN`
+   * Where to draw a villager who `villagerPosition` has standing at `at`: campers go in by the tent's opening at `turnInOn(day)`
    * and are out by the fire again at dawn. `inside` is when they are out of sight. Anyone else stays where they are.
    */
   place(villagerId: number, at: Point, dayFraction: number): { at: Point; inside: boolean } {
     const site = this.sites.find((c) => c.folk.includes(villagerId));
-    if (!site || dayFraction < TURN_IN) return { at, inside: false };
+    if (!site || dayFraction < this.turnIn) return { at, inside: false };
     const spot = this.spots.get(villagerId)!;
     const door: Point = [site.x + Math.sin(site.turn) * TENT.halfLength, site.y + Math.cos(site.turn) * TENT.halfLength];
     const way: Point[] = [spot, door, [site.x, site.y]];
     const days = pathLength(way) / balance.orders.walkUnitsPerDay;
-    const done = Math.min(1, (dayFraction - TURN_IN) / days);
+    const done = Math.min(1, (dayFraction - this.turnIn) / days);
     return { at: pointAlong(way, done), inside: done >= 1 };
   }
 

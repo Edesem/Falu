@@ -7,7 +7,8 @@ import balance from './balance.json';
 import { applyCommand, type Command } from './commands';
 import { bedtimeOf } from './bedtime';
 import { updateNextFestival } from './festival';
-import { WORK_DAY, finishSite, nightStartOf, stepWork } from './orders';
+import { leaveWorkOn } from './dayHours';
+import { finishSite, nightStartOf, stepWork } from './orders';
 import { deserialize, readMoment, serialize, type Moment, type SavedClock } from './save';
 import {
   adoptOldSaves, browserStorage, deleteSave, describeSave, listSaves, newWorldId, saveKey, writeSave,
@@ -237,7 +238,7 @@ export class GameStore {
   /** Applies a command; returns null on success or the reason it was refused. */
   dispatch(cmd: Command): string | null {
     // Once the villagers start home at dark the player cannot move them until morning.
-    if ((cmd.type === 'orderVillager' || cmd.type === 'cancelOrder' || cmd.type === 'setJob' || cmd.type === 'resolveDecision') && this.dayFraction >= WORK_DAY.leaveWork) return DUSK_REFUSAL;
+    if ((cmd.type === 'orderVillager' || cmd.type === 'cancelOrder' || cmd.type === 'setJob' || cmd.type === 'resolveDecision') && this.dayFraction >= leaveWorkOn(this.state.day)) return DUSK_REFUSAL;
     // Orders start from where the villagers are now, so play the work up to this moment first.
     this.playWork(this.dayFraction);
     const result = applyCommand(this.state, cmd);
@@ -262,7 +263,7 @@ export class GameStore {
   setDayFraction(fraction: number): void {
     const to = Math.min(0.999, Math.max(0, fraction));
     this.bedtime = undefined;
-    if (to >= WORK_DAY.leaveWork) this.findBedtime();
+    if (to >= leaveWorkOn(this.state.day)) this.findBedtime();
     else this.state.campsOn = undefined; // back before dark: the evening is still open
     this.carryMs = msAtDayFraction(to, this.nightStart, this.bedtime);
     this.playWork(this.dayFraction);
@@ -358,13 +359,13 @@ export class GameStore {
     const from = this.state.dayClock;
     const worked = stepWork(this.state, to, this.nightStart);
     const rounds = stepRounds(this.state, from, to, this.nightStart);
-    if (to >= WORK_DAY.leaveWork) settleCamps(this.state);
+    if (to >= leaveWorkOn(this.state.day)) settleCamps(this.state);
     return rounds || worked;
   }
 
   /** Once the working day is over, plays it to its end and sees when the last villager will be in. */
   private findBedtime(): boolean {
-    const worked = this.playWork(WORK_DAY.leaveWork);
+    const worked = this.playWork(leaveWorkOn(this.state.day));
     this.bedtime ??= bedtimeOf(this.state);
     return worked;
   }
@@ -376,7 +377,7 @@ export class GameStore {
     }
     this.carryMs += this.speed === 'paused' ? 0 : ms;
     let advanced = false;
-    while (this.speed !== 'paused' && this.carryMs >= msAtDayFraction(WORK_DAY.leaveWork, this.nightStart)) {
+    while (this.speed !== 'paused' && this.carryMs >= msAtDayFraction(leaveWorkOn(this.state.day), this.nightStart)) {
       if (this.bedtime === undefined && this.findBedtime()) advanced = true;
       const dayMs = msAtDayFraction(1, this.nightStart, this.bedtime);
       if (this.carryMs < dayMs) break;

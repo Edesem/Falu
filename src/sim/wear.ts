@@ -1,5 +1,5 @@
 import balance from './balance.json';
-import { WORK_DAY } from './orders';
+import { leaveWorkOn } from './dayHours';
 import { goesOut, villagerPosition, walkingBackUntil } from './positions';
 import type { GameState, Villager } from './state';
 import { strolls } from './stroll';
@@ -58,7 +58,7 @@ export function wearWalkedDay(state: GameState, from = 0, to = 1): boolean {
   };
   for (const v of state.villagers) {
     if (!strolls(v)) {
-      follow(v, v.task?.type === 'gather' ? Math.max(from, WORK_DAY.leaveWork) : from, to);
+      follow(v, v.task?.type === 'gather' ? Math.max(from, leaveWorkOn(state.day)) : from, to);
       continue;
     }
     // A stroll leaves no tracks: it is mostly on the paths already, and its many turns would not sample evenly. The way
@@ -69,7 +69,7 @@ export function wearWalkedDay(state: GameState, from = 0, to = 1): boolean {
       walked = Math.min(to, back);
       follow(v, v.lead!.day === state.day ? Math.max(from, v.lead!.at) : from, walked);
     }
-    if (goesOut(state, v)) follow(v, Math.max(walked, from, WORK_DAY.leaveWork), to);
+    if (goesOut(state, v)) follow(v, Math.max(walked, from, leaveWorkOn(state.day)), to);
   }
   return shown;
 }
