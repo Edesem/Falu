@@ -1,8 +1,11 @@
+import balance from '../sim/balance.json';
 import { eventById, type EventOption } from '../sim/events';
 import { storageCap } from '../sim/building';
 import { PASSING_PLACES, PLACES } from '../sim/placeCards';
 import { EVENTS } from '../sim/events';
 import { createInitialState } from '../sim/state';
+import { dailyHeatingNeed } from '../sim/winter';
+import { fmt } from './labels';
 import { optionOutcomes } from './optionOutcomes';
 
 const fresh = () => createInitialState(1);
@@ -46,12 +49,25 @@ describe('optionOutcomes', () => {
 
   it('warns when the stores cannot hold it all, except for coins', () => {
     const s = fresh();
+    s.families = []; // no hearths burn, so no room opens up in the woodpile during the day
     s.resources.wood = storageCap(s) - 10;
     expect(optionOutcomes(s, option('charcoal-camp', 0))).toEqual(['+80 wood (room for only 10)']);
     s.resources.wood = storageCap(s);
     expect(optionOutcomes(s, option('charcoal-camp', 0))).toEqual(['+80 wood (no room in the stores)']);
     s.resources.coins = 100000;
     expect(optionOutcomes(s, option('sweet-spring', 0))).toEqual(['+25 coins']);
+  });
+
+  it('counts what the day will use up before the stores are trimmed', () => {
+    const s = fresh();
+    s.day = 3 * balance.daysPerSeason; // winter: the hearths burn wood
+    s.nodes = s.nodes.filter((n) => n.kind !== 'tree'); // and none is cut
+    const burned = dailyHeatingNeed(s);
+    expect(burned).toBeGreaterThanOrEqual(1);
+    s.resources.wood = storageCap(s);
+    expect(optionOutcomes(s, option('charcoal-camp', 0))).toEqual([`+80 wood (room for only ${fmt(Math.floor(burned))})`]);
+    s.resources.wood = storageCap(s) - (80 - burned);
+    expect(optionOutcomes(s, option('charcoal-camp', 0))).toEqual(['+80 wood']);
   });
 
   it('counts only the grown-ups who can really be spared', () => {
