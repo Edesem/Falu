@@ -1,5 +1,5 @@
 import { createInitialState } from '../sim/state';
-import { HeldKeys, isClick, mouseButtonsFor, ordersOnRelease, panStep, selectsOnRelease, startTarget } from './cameraPan';
+import { HeldKeys, isClick, mouseButtonsFor, ordersOnRelease, panStep, putsToolAway, selectsOnRelease, startTarget } from './cameraPan';
 
 const key = (type: 'keydown' | 'keyup', code: string, init: Partial<KeyboardEvent> = {}) =>
   ({ type, code, ctrlKey: false, metaKey: false, altKey: false, target: null, preventDefault() {}, ...init }) as KeyboardEvent;
@@ -136,5 +136,17 @@ describe('right-click orders', () => {
     expect(ordersOnRelease({ x: 10, y: 10 }, { x: 10, y: 10 }, 0, false)).toBe(false);
     expect(ordersOnRelease({ x: 10, y: 10 }, { x: 10, y: 10 }, 2, true)).toBe(false);
     expect(ordersOnRelease(null, { x: 10, y: 10 }, 2, false)).toBe(false);
+  });
+});
+
+describe('Esc and the build tool', () => {
+  it('puts the tool away on an Esc press', () => {
+    expect(putsToolAway({ type: 'keydown', key: 'Escape' }, false)).toBe(true);
+    expect(putsToolAway({ type: 'keyup', key: 'Escape' }, false)).toBe(false);
+    expect(putsToolAway({ type: 'keydown', key: 'p' }, false)).toBe(false);
+  });
+
+  it('leaves the tool alone in photo mode, where Esc only closes the photo', () => {
+    expect(putsToolAway({ type: 'keydown', key: 'Escape' }, true)).toBe(false);
   });
 });
