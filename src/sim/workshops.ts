@@ -11,8 +11,9 @@ import balance from './balance.json';
 import { storageCap } from './building';
 import { BUILDING_SPECS, type BuildingKind } from './map';
 import { calendarOf } from './calendar';
-import { canWork, fonoWarmToday, JOB_SPECS, workerOutputMultiplier } from './jobs';
+import { fonoWarmToday, JOB_SPECS, placedWorkers, workerOutputMultiplier } from './jobs';
 import { recordBatch } from './fame';
+import { dailyFoodNeed, dailyHeatingNeed } from './winter';
 import type { GameState, Resource, WorkJob } from './state';
 
 export interface ProductDef {
@@ -96,6 +97,12 @@ export function outputsOf(state: GameState, recipe: Recipe): Record<string, numb
   return k === 1 ? recipe.outputs : Object.fromEntries(Object.entries(recipe.outputs).map(([id, n]) => [id, n * k]));
 }
 
+/** What the families need today, which no workshop takes: the meals and the fires, with the reason the card gives. */
+const HELD_BACK: Partial<Record<string, { need: (state: GameState) => number; reason: string }>> = {
+  food: { need: dailyFoodNeed, reason: 'the food is needed for meals' },
+  wood: { need: dailyHeatingNeed, reason: 'the wood is needed for the fires' },
+};
+
 /**
  * Plays out the day's workshops against `avail` (stocks including the day's other work; changed in place, so a
  * later workshop takes what an earlier one made). Workshops run in the order of `balance.workshops`.
@@ -106,18 +113,23 @@ export function planWorkshops(state: GameState, avail: Record<string, number>, f
   const cap = storageCap(state);
   const out: WorkshopDay = { used: {}, made: {}, status: {} };
   for (const [job, recipe] of Object.entries(recipes())) {
-    const workers = state.villagers.filter((v) => v.job === job && canWork(v));
+    const { workers, placed } = placedWorkers(state, job as WorkJob);
     // Wool is spun at the fonó's fire: in winter only while it can be kept warm.
     const cold = job === 'woolSpinner' && season === 'winter' && workers.length > 0 && !(fonoWarm ?? fonoWarmToday(state));
     const perDay = cold ? 0 : (JOB_SPECS[job as WorkJob]?.perDay[season] ?? 0);
-    const wanted = workers.reduce((sum, v) => sum + perDay * workerOutputMultiplier(state, v), 0);
+    const wanted = placed.reduce((sum, v) => sum + perDay * workerOutputMultiplier(state, v), 0);
     let batches = wanted;
-    let reason: string | undefined = workers.length > 0 && perDay === 0 ? (cold ? 'the fonó is cold' : 'nothing to do in this season') : undefined;
+    let reason: string | undefined;
+    if (workers.length > 0 && placed.length === 0) reason = 'no workshop';
+    else if (workers.length > 0 && perDay === 0) reason = cold ? 'the fonó is cold' : 'nothing to do in this season';
     for (const [id, per] of Object.entries(recipe.inputs)) {
-      const can = (avail[id] ?? 0) / per;
+      const held = HELD_BACK[id];
+      const stock = avail[id] ?? 0;
+      const can = (stock - (held?.need(state) ?? 0)) / per;
       if (can + 1e-9 < batches) {
+        // Short outright, or only because the families' share is set aside.
+        reason = held && stock / per + 1e-9 >= batches ? held.reason : `no ${goodName(id).toLowerCase()}`;
         batches = Math.max(0, can);
-        reason = `no ${goodName(id).toLowerCase()}`;
       }
     }
     const outputs = outputsOf(state, recipe);

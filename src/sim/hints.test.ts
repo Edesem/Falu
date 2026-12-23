@@ -1,4 +1,5 @@
 import balance from './balance.json';
+import { buildWorkplaces } from './testing/workplaces';
 import { hints } from './hints';
 import { addBuilding } from './building';
 import { createFullVillage } from './state';
@@ -99,6 +100,7 @@ describe('hints', () => {
       const s = fonoVillage('woolSpinner', 1);
       s.products.wool = 0;
       s.villagers.find((v) => v.job === 'idle' && v.age >= balance.work.minWorkingAge)!.job = 'shepherd';
+      buildWorkplaces(s, ['shepherd']);
       expect(noWool(s)).toBeUndefined();
     });
   });

@@ -6,6 +6,7 @@ import { marketGoods } from './market';
 import { isUnlocked } from './progression';
 import { attendsFono } from './fonoAttendance';
 import { dailyProduction, gainSkill } from './jobs';
+import { buildWorkplaces } from './testing/workplaces';
 import { createFullVillage, type GameState } from './state';
 import { dailyHeatingNeed } from './winter';
 import { dailyDelta, advanceDay } from './tick';
@@ -22,6 +23,7 @@ function village(jobs: string[], day = 0): GameState {
     adults[i].skills = {};
   });
   s.products ??= {};
+  buildWorkplaces(s, jobs);
   return s;
 }
 const winter = 3 * balance.daysPerSeason;
@@ -125,14 +127,15 @@ describe('wool → cloth → embroidery chain', () => {
   });
 
   it('wool is only spun in winter while the fonó can be kept warm', () => {
-    const s = village(['woolSpinner'], winter);
+    const s = village([], winter);
+    s.villagers.find((v) => v.age >= balance.work.minWorkingAge)!.job = 'woolSpinner';
     s.products.wool = 10;
     s.resources.wood = 0;
     expect(workshopStatus(s, 'woolSpinner').batches).toBe(0);
+    expect(workshopStatus(s, 'woolSpinner').reason).toBe('no workshop');
+    addBuilding(s, 'spinningHouse', { x: 30, y: 30, rot: 0 }, { done: true });
     expect(workshopStatus(s, 'woolSpinner').reason).toMatch(/cold/i);
     s.resources.wood = 100;
-    expect(workshopStatus(s, 'woolSpinner').batches).toBe(0); // no fonó yet
-    addBuilding(s, 'spinningHouse', { x: 30, y: 30, rot: 0 }, { done: true });
     expect(workshopStatus(s, 'woolSpinner').batches).toBeGreaterThan(0);
   });
 
@@ -193,8 +196,8 @@ describe('wool → cloth → embroidery chain', () => {
     });
 
     it('not without a place at a fonó', () => {
+      // The helper builds the one fonó.
       const s = village(['woolSpinner', 'woolSpinner', 'woolSpinner'], 0);
-      addBuilding(s, 'spinningHouse', { x: 30, y: 30, rot: 0 }, { done: true });
       expect(practised(s).filter((skill) => skill > 0)).toHaveLength(BUILDING_SPECS.spinningHouse.jobs!.woolSpinner!);
     });
   });
