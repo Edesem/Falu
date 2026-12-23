@@ -123,7 +123,7 @@ describe('turning a finished building', () => {
     const v = s.villagers[0];
     v.task = { type: 'go', x: field.x + 1.8, y: field.y, fromX: field.x + 5, fromY: field.y, walked: 0, previousJob: 'idle' } as never;
     expect(rotate(s, field.id, 3)).toBeNull();
-    expect(s.log.map((l) => l.text).join()).toContain('makes way for the turned building');
+    expect(s.log.map((l) => l.text).join()).toContain('made way for the turned building');
   });
 
   it('is allowed despite something that was already too close where it stands', () => {
