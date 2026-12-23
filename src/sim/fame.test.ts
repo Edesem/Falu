@@ -1,4 +1,5 @@
 import balance from './balance.json';
+import families from './families.json';
 import { addBuilding } from './building';
 import { festivalScore, generateCandidate, holdFestival } from './festival';
 import { addFame, decayFame, fameLevel, famePoints, fameProgress, fameProducts, fameSellFactor } from './fame';
@@ -108,6 +109,19 @@ describe('fame grows', () => {
     expect(famePoints(s, 'bread')).toBe(0);
     s.products.bread = 5; // five made at home, sold on top
     expect(trade(s, 2, 'bread', -5)).toBeNull();
+    expect(famePoints(s, 'bread')).toBe(1);
+  });
+
+  it('for units made at home sold after buying more, also when the sale is split across neighbours', () => {
+    const s = bakery();
+    s.resources.coins = 1000;
+    s.products.bread = 5;
+    openMarket(s);
+    expect(trade(s, 0, 'bread', 5)).toBeNull(); // bought
+    expect(trade(s, 1, 'bread', -3)).toBeNull();
+    expect(trade(s, 2, 'bread', -2)).toBeNull(); // the five home-made loaves are gone
+    expect(famePoints(s, 'bread')).toBe(1);
+    expect(trade(s, 1, 'bread', -5)).toBeNull(); // only bought ones are left
     expect(famePoints(s, 'bread')).toBe(1);
   });
 
@@ -260,13 +274,29 @@ describe('fame pays', () => {
   });
 
   it('draws no extra family, and spends no randomness, when no family of that trade is left to draw', () => {
+    const bakers = Object.values(families.surnames).flat().filter((x) => x.trade.includes('baker'));
+    const held = (fame: number) => {
+      const s = greatFestival();
+      addFame(s, 'bread', fame);
+      for (const { surname } of bakers) s.families.push({ ...s.families[0], id: 900 + s.families.length, surname });
+      holdFestival(s, 'harvest');
+      return s;
+    };
+    const plain = held(0);
+    const famous = held(25);
+    expect(famous.festival.offer!.candidates.length).toBe(plain.festival.offer!.candidates.length);
+    expect(famous.festival.offer!.candidates.some((c) => c.trade.includes('baker' as WorkJob))).toBe(false);
+    expect(famous.rngSeed).toBe(plain.rngSeed);
+  });
+
+  it('draws the extra family only for a level reached before the festival, not one its own prize wins', () => {
+    const plain = greatFestival();
+    holdFestival(plain, 'harvest');
     const s = greatFestival();
-    addFame(s, 'bread', 25);
-    for (const surname of ['Sütő', 'Becker']) s.families.push({ ...s.families[0], id: 900 + s.families.length, surname });
-    const seed = s.rngSeed;
-    void seed;
+    addFame(s, 'bread', 20); // level 1; the prize lifts it to 2
     holdFestival(s, 'harvest');
-    expect(s.festival.offer!.candidates.some((c) => c.trade.includes('baker' as WorkJob))).toBe(false);
+    expect(fameLevel(s, 'bread')).toBe(2);
+    expect(s.festival.offer!.candidates.length).toBe(plain.festival.offer!.candidates.length);
   });
 
   it('ordinary newcomers never come with a trade the village has no workshop for', () => {
