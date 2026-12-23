@@ -217,9 +217,19 @@ export function yardOf(s: GameState, v: Villager): [number, number] {
     if (free(x, y)) return [x, y];
   }
   // Nowhere free near by: just outside the yard-side wall, never inside the house.
-  if (!house) return [cx, cy];
-  const lx = house.w / 2 + STAND_GAP;
-  return [house.x + lx * Math.cos(house.rot), house.y + lx * Math.sin(house.rot)];
+  const lx = house ? house.w / 2 + STAND_GAP : 0;
+  const wall: [number, number] = house ? [house.x + lx * Math.cos(house.rot), house.y + lx * Math.sin(house.rot)] : [cx, cy];
+  if (!inSolid(s.buildings, ...wall, O.collision.bodyRadius)) return wall;
+  // A neighbour stands there too: look ever wider for somewhere free.
+  for (let wider = 1.5; wider <= 4; wider += 0.5) {
+    for (let i = 0; i < O.scatterTries; i++) {
+      const a = hash01(v.id, 2 * i) * Math.PI * 2;
+      const x = cx + Math.cos(a) * wider * O.scatterRadius;
+      const y = cy + Math.sin(a) * wider * O.scatterRadius;
+      if (free(x, y)) return [x, y];
+    }
+  }
+  return wall;
 }
 
 /** Working-age villagers with neither a job nor an order. */

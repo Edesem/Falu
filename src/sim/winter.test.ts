@@ -198,12 +198,26 @@ describe('family mood after a good festival', () => {
     expect(familyMood(s, f).mood).toBe('worried');
   });
 
-  it('still lifts a child’s refused wish', () => {
+  it('does not hide a child’s refused wish (#41)', () => {
     const s = afterFestival();
     const f = fam(s, 'Szántó');
     f.grievanceUntilDay = s.day + 10;
-    expect(familyMood(s, f).reasons).toContain('a child’s wish refused');
-    expect(familyMood(s, f).mood).toBe('content');
+    const m = familyMood(s, f);
+    expect(m.joys).toContain('enjoyed the festival');
+    expect(m.reasons).toContain('a child’s wish refused');
+    expect(m.mood).toBe('worried');
+  });
+
+  it('lifts the worry of settling in', () => {
+    const s = afterFestival();
+    s.identity = 'saxon';
+    s.day += 1;
+    const f = fam(s, 'Szántó');
+    f.culture = 'hungarian';
+    f.joinedOnDay = s.day;
+    const m = familyMood(s, f);
+    expect(m.reasons).toEqual(['still settling in']);
+    expect(m.mood).toBe('content');
   });
 });
 

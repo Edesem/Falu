@@ -158,8 +158,8 @@ class ShapeGrid {
   private col = (x: number) => Math.max(0, Math.min(this.cols - 1, Math.floor(x / ShapeGrid.CELL)));
   private row = (y: number) => Math.max(0, Math.min(this.rows - 1, Math.floor(y / ShapeGrid.CELL)));
 
-  /** Whether the segment passes through the inside of any shape. */
-  cuts(ax: number, ay: number, bx: number, by: number): boolean {
+  /** Whether the segment passes through the inside of any shape not in `skip`. */
+  cuts(ax: number, ay: number, bx: number, by: number, skip?: ReadonlySet<Shape>): boolean {
     const C = ShapeGrid.CELL;
     this.stamp++;
     const dx = bx - ax;
@@ -180,10 +180,15 @@ class ShapeGrid {
         for (const i of list) {
           if (this.seen[i] === this.stamp) continue;
           this.seen[i] = this.stamp;
-          if (cuts(this.shapes[i], ax, ay, bx, by)) return true;
+          if (cuts(this.shapes[i], ax, ay, bx, by) && !skip?.has(this.shapes[i])) return true;
         }
       }
     return false;
+  }
+
+  /** The shapes a point is strictly inside. */
+  holding(x: number, y: number): Shape[] {
+    return (this.cells[this.row(y) * this.cols + this.col(x)] ?? []).map((i) => this.shapes[i]).filter((sh) => inside(sh, x, y));
   }
 
   /** Whether a point is strictly inside a shape other than `except`. */
@@ -337,10 +342,10 @@ function shoreVertices(map: GameMap, near: (x: number, y: number) => boolean, cr
 }
 
 /** Whether the straight line between two points can be walked, on a walk from `from` to `to`. */
-function sightline(map: GameMap, grid: ShapeGrid, crossings: readonly Crossing[], from: Pt, to: Pt): (a: Pt, b: Pt) => boolean {
+function sightline(map: GameMap, grid: ShapeGrid, crossings: readonly Crossing[], from: Pt, to: Pt, skip?: ReadonlySet<Shape>): (a: Pt, b: Pt) => boolean {
   const water = hasWater(map);
   return (a, b) => {
-    if (grid.cuts(a[0], a[1], b[0], b[1])) return false;
+    if (grid.cuts(a[0], a[1], b[0], b[1], skip)) return false;
     if (!water) return true;
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
     const n = Math.ceil(len / SAMPLE_STEP);
@@ -550,9 +555,10 @@ const OUTWARD = Array.from({ length: 32 }, (_, i): Pt => [Math.cos((i / 32) * Ma
 const wayOutCaches = new WeakMap<GameMap, { sig: string; spots: Map<string, boolean> }>();
 
 /**
- * Whether someone standing at `from` can walk away from there: false in a pocket shut in by buildings, plots, nodes or water.
- * It does not ask whether the village can be reached from there: a shut-in area wider than `wayOut` counts as open.
- * The answer is kept until something about the obstacles changes, so it is safe to ask for every frame.
+ * Whether someone standing at `from` can walk to the village (its hall's door): false in a place shut in by buildings, plots,
+ * nodes or water, however large. Without a hall to walk to, only whether they can get `wayOut` away from there.
+ * The answer is kept until something about the obstacles changes, and a way once found for as long as it stays clear, so it is
+ * safe to ask for every frame.
  */
 export function hasWayOut(world: PathWorld, from: Pt): boolean {
   return wayOutCheck(world)(from);
@@ -565,12 +571,15 @@ export function wayOutCheck(world: PathWorld): (from: Pt) => boolean {
   if (!cache || cache.sig !== sig || cache.spots.size > MAX_ROUTES) wayOutCaches.set(world.map, (cache = { sig, spots: new Map() }));
   const { spots } = cache;
   return (from) => {
-    const key = `${from[0].toFixed(3)},${from[1].toFixed(3)}`;
+    const key = pointKey(from);
     let found = spots.get(key);
-    if (found === undefined) spots.set(key, (found = lookForWayOut(world, from)));
+    // The near look first: it is cheap, and a small pocket is the common way to be shut in.
+    if (found === undefined) spots.set(key, (found = lookForWayOut(world, from) && reachesVillage(world, sig, from)));
     return found;
   };
 }
+
+const pointKey = (p: Pt) => `${p[0].toFixed(3)},${p[1].toFixed(3)}`;
 
 /**
  * A flood over the corners in sight of `from`, until it gets `wayOut` off or sees a point that far. A pocket has few
@@ -600,6 +609,173 @@ function lookForWayOut(world: PathWorld, from: Pt): boolean {
       reached.push(c.at);
     }
   }
+  return false;
+}
+
+/** How far the search for the village looks for its next corner. */
+const HOP = 6;
+/** Waypoints this far apart on open ground, so a meadow with nothing in it can be crossed in hops. */
+const STEPPING = 5;
+/** A search that has reached no more places than this looks all over the map before giving up: a small place, cheaply made sure of. */
+const SMALL = 200;
+
+/** What is known about reaching the village on one map, kept while obstacles come and go. */
+interface VillageWays {
+  sig: string;
+  /** Everything that stood in the way when last looked, to tell whether anything has gone since. */
+  obstacles: Set<string>;
+  /** A way found from a spot to the hall's door. It holds for as long as every leg of it is clear. */
+  ways: Map<string, readonly Pt[]>;
+  /** Spots and corners with no way: true until something is taken down, or the hall is reached by another door. */
+  shut: Set<string>;
+  /** The door the ways and the dead ends lead to. */
+  goal?: Pt;
+  ground: VillageGround | null | undefined;
+}
+
+/** The whole map's obstacles, summed up for the searches made while nothing changes. */
+interface VillageGround {
+  goal: Pt;
+  grid: ShapeGrid;
+  crossings: readonly Crossing[];
+  corners: Shore[];
+  /** Corners by the `HOP`-sized square they lie in. */
+  squares: Map<string, Shore[]>;
+  /** The next step to the goal from each corner known to have a way there. */
+  next: Map<string, Pt>;
+}
+
+const villageWays = new WeakMap<GameMap, VillageWays>();
+
+const squareOf = (x: number, y: number) => `${Math.floor(x / HOP)},${Math.floor(y / HOP)}`;
+
+function obstacleSet(world: PathWorld): Set<string> {
+  const box = (b: Building | Plot) => `${b.id}:${b.x}:${b.y}:${b.rot}:${b.w}:${b.h}`;
+  return new Set([
+    ...world.buildings.map((b) => `b${box(b)}:${b.house?.size}`),
+    ...world.plots.map((p) => `p${box(p)}`),
+    ...world.nodes.filter(solidNode).map((n) => `n${n.id}:${n.x}:${n.y}`),
+    // A crossing or a stream that changes can open a way or close one, so it counts as something gone.
+    `c${crossingsOf(world.map).map((c) => `${c.x},${c.y},${c.angle},${c.length}`).join(';')}|${(world.map.streams ?? []).length}|${world.map.regions.length}`,
+  ]);
+}
+
+/** The village's side of the search: where the hall's door is, and every corner on the way. Null when there is no hall to walk to. */
+function villageGround(world: PathWorld): VillageGround | null {
+  const hall = world.buildings.find((b) => b.kind === 'villageHall');
+  if (!hall) return null;
+  const [sin, cos] = [Math.sin(hall.rot), Math.cos(hall.rot)];
+  const [side, back] = [hall.w / 2 + 0.25, hall.h / 2 + 0.25];
+  // The front door, or another side of the hall while something stands there or shuts it in.
+  const doors: Pt[] = [[sin * back, -cos * back], [-sin * back, cos * back], [cos * side, sin * side], [-cos * side, -sin * side]].map(([x, y]): Pt => [hall.x + x, hall.y + y]);
+  const goal = doors.find((d) => !blockedAt(world, d[0], d[1]) && lookForWayOut(world, d));
+  if (!goal) return null;
+  const { map } = world;
+  const crossings = crossingsOf(map);
+  const shapes = obstaclesFor(world, goal, goal, Infinity, WALK_CLEARANCE);
+  const grid = new ShapeGrid(shapes, map.width, map.height);
+  const corners = cornersOf(map, shapes, grid, () => true, crossings);
+  for (let x = STEPPING / 2; x < map.width; x += STEPPING)
+    for (let y = STEPPING / 2; y < map.height; y += STEPPING) if (!grid.inside(x, y) && !inWater(map, x, y)) corners.push({ at: [x, y] });
+  const squares = new Map<string, Shore[]>();
+  for (const c of corners) {
+    const key = squareOf(...(c.at as [number, number]));
+    const list = squares.get(key);
+    if (list) list.push(c);
+    else squares.set(key, [c]);
+  }
+  return { goal, grid, crossings, corners, squares, next: new Map() };
+}
+
+/**
+ * Whether the village can be reached from `from`. It looks for any way, not the shortest: from the corner nearest the hall's
+ * door each time, hopping to corners close by. A small place with no way out in hops is looked over again from corner to
+ * corner across the whole map (a long bare passage needs it); a large one (the far bank of a river) is taken to be cut off.
+ */
+function reachesVillage(world: PathWorld, sig: string, from: Pt): boolean {
+  let known = villageWays.get(world.map);
+  if (!known || known.sig !== sig) {
+    const obstacles = obstacleSet(world);
+    const gone = !known || [...known.obstacles].some((o) => !obstacles.has(o));
+    known = { sig, obstacles, ways: known?.ways ?? new Map(), shut: gone ? new Set() : known!.shut, goal: known?.goal, ground: undefined };
+    villageWays.set(world.map, known);
+  }
+  if (known.ways.size > MAX_ROUTES) known.ways.clear();
+  if (known.ground === undefined) {
+    known.ground = villageGround(world);
+    // Something put down on the door (or beside it) can move the goal, and what could not reach one door may reach another.
+    const goal = known.ground?.goal;
+    if (goal && known.goal && (goal[0] !== known.goal[0] || goal[1] !== known.goal[1])) known.shut.clear();
+    known.goal = goal ?? known.goal;
+  }
+  const ground = known.ground;
+  if (!ground) return true;
+  const key = pointKey(from);
+  if (known.shut.has(key)) return false;
+  const { map } = world;
+  const { goal, grid, next } = ground;
+  // Whatever someone already stands in does not stop them.
+  const skip = new Set(grid.holding(from[0], from[1]));
+  const sight = sightline(map, grid, ground.crossings, from, goal, skip);
+  // Someone right against a wall is inside its clearance, but the wall itself still stands in the way (as in `findPath`).
+  const hugged = world.buildings
+    .filter((b) => !WALK_OVER.includes(b.kind))
+    .map(solidBox)
+    .filter((box) => !pointInObb(from, box) && inside(boxShape(box, WALK_CLEARANCE), from[0], from[1]))
+    .map((box) => boxShape(box, 0));
+  const clear = (a: Pt, b: Pt) => !hugged.some((sh) => cuts(sh, a[0], a[1], b[0], b[1])) && sight(a, b);
+
+  const way = known.ways.get(key);
+  if (way && way[way.length - 1][0] === goal[0] && way[way.length - 1][1] === goal[1] && way.every((p, i) => i === 0 || clear(way[i - 1], p))) return true;
+
+  const came = new Map<Pt, Pt>();
+  const arrive = (at: Pt) => {
+    const back: Pt[] = [at];
+    for (let p = came.get(at); p; p = came.get(p)) back.push(p);
+    back.reverse();
+    for (let p = next.get(pointKey(at)); p; p = p === goal ? undefined : next.get(pointKey(p))) back.push(p);
+    if (back[back.length - 1] !== goal) back.push(goal);
+    // What is inside a skipped shape is true for this spot only.
+    if (!skip.size) for (let i = 1; i < back.length - 1; i++) next.set(pointKey(back[i]), back[i + 1]);
+    known.ways.set(key, back);
+    return true;
+  };
+
+  const reached: Pt[] = [from];
+  const seen = new Set<Shore>();
+  const open = new MinHeap();
+  open.push(0, 0);
+  let wide = 0;
+  let checks = MAX_CHECKS;
+  const look = (at: Pt, candidates: readonly Shore[]): boolean => {
+    for (const c of candidates) {
+      if (seen.has(c) || !grazes(at, c.at, c.beside)) continue;
+      checks--;
+      if (!clear(at, c.at)) continue;
+      seen.add(c);
+      came.set(c.at, at);
+      open.push(reached.push(c.at) - 1, Math.hypot(c.at[0] - goal[0], c.at[1] - goal[1]));
+    }
+    return checks < 0;
+  };
+  for (;;) {
+    const i = open.pop();
+    if (i >= 0) {
+      const at = reached[i];
+      const k = pointKey(at);
+      if (next.has(k) || clear(at, goal)) return arrive(at);
+      if (!skip.size && known.shut.has(k)) break;
+      const [sx, sy] = [Math.floor(at[0] / HOP), Math.floor(at[1] / HOP)];
+      const near: Shore[] = [];
+      for (let x = sx - 1; x <= sx + 1; x++) for (let y = sy - 1; y <= sy + 1; y++) near.push(...(ground.squares.get(`${x},${y}`) ?? []));
+      // A search that goes on too long counts as open, as in the near look.
+      if (look(at, near)) return true;
+    } else if (wide < reached.length && reached.length <= SMALL) {
+      if (look(reached[wide++], ground.corners)) return true;
+    } else break;
+  }
+  known.shut.add(key);
+  if (!skip.size) for (const p of reached.slice(1)) known.shut.add(pointKey(p));
   return false;
 }
 
