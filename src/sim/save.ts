@@ -87,6 +87,8 @@ export function deserialize(json: string): GameState {
     // Leads are timed within the day, which restarts at dawn: one kept would hold the villager frozen until the clock caught up.
     v.lead = undefined;
     if (v.task?.type === 'build') v.task.lead = undefined;
+    // A walk ordered in the middle of the day counts from below 0 for the hours before it: at dawn they simply set out.
+    if (v.task?.type === 'go') v.task.walked = Math.max(0, v.task.walked);
   }
   for (const v of state.villagers) {
     const t = v.task;

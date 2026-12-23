@@ -147,10 +147,9 @@ const { atWork: AT_WORK, leaveWork: LEAVE_WORK } = WORK_DAY;
  * On a winter evening with the fonó open: walk there after work, stay until about 21:20, then walk home,
  * at a walking pace, so they are home soon after the evening ends.
  */
-/** When the evening company is at the fonó or the green: at least a 0.06 day walk after work ends (a test checks). */
+/** When the evening at the fonó or the green begins: at least a 0.06 day walk after work ends (a test checks). Those with further to walk come later. */
 export const AT_FONO = 0.85;
 const LEAVE_FONO = 0.93;
-const HOME_FROM_FONO = 0.96;
 
 /** Where one of the evening's company stands round the fonó, spread out so nobody shares a spot. */
 function fonoSpot(s: GameState, v: Villager): Point | null {
@@ -173,7 +172,7 @@ export function festivalGathering(s: GameState, v: Villager): boolean {
 
 /** Whether it is the festival evening for this villager: they have left work and are at the green or on the way there or back. */
 export function festivalEvening(s: GameState, v: Villager, dayFraction: number): boolean {
-  return dayFraction >= LEAVE_WORK && dayFraction < HOME_FROM_FONO && festivalGathering(s, v);
+  return dayFraction >= LEAVE_WORK && festivalGathering(s, v);
 }
 
 /** The stops of the carol singers' round: the fonó they meet at, then the door of every occupied house. */
@@ -200,7 +199,10 @@ function spread(s: GameState, p: Point, v: Villager): Point {
   return inSolid(s.buildings, x, y) ? p : [x, y];
 }
 
-/** Where a singer is on the round: walking the stops at an even pace between the fonó hour and the end of the evening. */
+/**
+ * Where a singer is on the round: walking the stops at an even pace between the fonó hour and the end of the evening, never faster
+ * than anyone walks. In a big village the evening ends before the last houses, and they go home from where they got to.
+ */
 function carolSpot(s: GameState, v: Villager, dayFraction: number): Point | null {
   const id = festivalIdToday(s);
   if (!id || festivalById(id).walk !== 'houses' || v.task?.type === 'go') return null;
@@ -209,8 +211,9 @@ function carolSpot(s: GameState, v: Villager, dayFraction: number): Point | null
   if (route.length === 0) return null;
   const lengths = route.slice(1).map((p, i) => walkLength(s, route[i], p));
   const total = lengths.reduce((a, b) => a + b, 0);
-  const w = Math.min(1, Math.max(0, (dayFraction - AT_FONO) / (LEAVE_FONO - AT_FONO)));
-  let walked = w * total;
+  const evening = LEAVE_FONO - AT_FONO;
+  const out = Math.min(evening, Math.max(0, dayFraction - AT_FONO));
+  let walked = out * Math.min(walkUnitsPerDay(s), total / evening);
   for (let i = 0; i < lengths.length; i++) {
     if (walked <= lengths[i] || i === lengths.length - 1) {
       const p = lerp(s, route[i], route[i + 1], lengths[i] === 0 ? 1 : Math.min(1, walked / lengths[i]));
@@ -340,7 +343,7 @@ function routinePosition(s: GameState, v: Villager, dayFraction: number, house: 
     const route = carolRoute(s);
     if (dayFraction < AT_FONO) return leg(work, route[0], LEAVE_WORK, AT_FONO - LEAVE_WORK);
     if (dayFraction < LEAVE_FONO) return carol;
-    return leg(route[route.length - 1], night, LEAVE_FONO, 1 - LEAVE_FONO);
+    return leg(carol, night, LEAVE_FONO, 1 - LEAVE_FONO); // by now `carol` is where the round ended
   }
   const spot = greenSpot(s, v) ?? fonoSpot(s, v);
   if (spot) {

@@ -56,7 +56,7 @@ describe('villagers gather at the green on a festival day', () => {
     const v = grownUp(s);
     expect(festivalEvening(s, v, 0.4)).toBe(false);
     expect(festivalEvening(s, v, EVENING)).toBe(true);
-    expect(festivalEvening(s, v, 0.99)).toBe(false);
+    expect(festivalEvening(s, v, 0.99)).toBe(true); // someone with far to go is still on the way home
   });
 
   it('young singles dance while they are at the green', () => {
