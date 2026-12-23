@@ -10,6 +10,7 @@ import { distanceToPaths, pathSamples } from './paths';
 import { distanceToRegion } from './world';
 import balance from './balance.json';
 import { planVillage } from './villagePlan';
+import { DEFAULT_HOUSE } from './map';
 
 const SEEDS = Array.from({ length: 40 }, (_, i) => i + 1);
 const villages = SEEDS.map((seed) => createInitialState(seed));
@@ -96,8 +97,8 @@ describe('the starting village layout', () => {
     }
   }, 30_000);
 
-  it('starts the family in the barest house: small, reed-roofed, no porch', () => {
-    for (const s of villages) expect(home(s).house).toMatchObject({ size: 'small', roof: 'thatch', porch: false, bare: true });
+  it('starts the family in the same house a newly built one is', () => {
+    for (const s of villages) expect(home(s).house).toEqual(DEFAULT_HOUSE);
   });
 
   it('leaves the test village of four families where it always was', () => {
