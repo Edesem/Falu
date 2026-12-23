@@ -10,7 +10,7 @@ import { openMarket } from './market';
 import { storageCap } from './building';
 import { busyToday, returnLent, rollEvent } from './events';
 import { askToSettle, assignHouses, holdDueFestivals, updateNextFestival } from './festival';
-import { dailyGrain, dailyProduction, gainSkill } from './jobs';
+import { dailyGrain, dailyProduction, fonoWarmToday, gainSkill } from './jobs';
 import { winterEvening } from './fono';
 import { regrowForests } from './nodes';
 import { wakeInCamps } from './positions';
@@ -20,7 +20,7 @@ import { startSeason } from './seasons';
 import { activeFamilies, ageGroupOf, RESOURCES, type GameState, type Resources } from './state';
 import { checkTier, ruleModifier } from './progression';
 import { updateDecor } from './decor';
-import { dailyHeatingNeed, heatAndFeed, spoilFood, updateHardship } from './winter';
+import { dailyHeatingNeed, fonoCanHeat, heatAndFeed, spoilFood, updateHardship } from './winter';
 import { addStock, isProduct, planWorkshops, productDefs, productsEaten, productSpoilage, runWorkshops, spoilProducts, stockOf, workshopStocks } from './workshops';
 
 const FOOD_PER_GROUP = {
@@ -47,7 +47,7 @@ export function dailyDelta(state: GameState): Delta {
   // Workshops run after the day's work, on what the stores then hold, as in advanceDay.
   const grain = dailyGrain(day);
   if (grain > 0 && isProduct('grain')) delta.grain = grain;
-  const workshops = planWorkshops(state, workshopStocks(state, { ...Object.fromEntries(RESOURCES.map((r) => [r, delta[r]])), grain: delta.grain ?? 0 }));
+  const workshops = planWorkshops(state, workshopStocks(state, { ...Object.fromEntries(RESOURCES.map((r) => [r, delta[r]])), grain: delta.grain ?? 0 }), fonoWarmToday(day));
   for (const [id, n] of Object.entries(workshops.made)) delta[id] = (delta[id] ?? 0) + n;
   for (const [id, n] of Object.entries(workshops.used)) delta[id] = (delta[id] ?? 0) - n;
   // Bread covers what the food falls short of at its own value, as at the table in `heatAndFeed`.
@@ -91,13 +91,15 @@ export function advanceDay(state: GameState, sightFrom = 0): void {
   // Forests regrow overnight, before the day's cutting.
   regrowForests(state);
   const produced = dailyProduction(state, true);
+  // Asked before the day's wood is stored, so the wool spinners and skill get the answer the spinners got.
+  const fonoWarm = fonoCanHeat(state, produced.wood ?? 0);
   for (const r of RESOURCES) state.resources[r] += produced[r] ?? 0;
   if (isProduct('grain')) addStock(state, 'grain', dailyGrain(state)); // the fields' side stock, before the mill runs
   stepWork(state, 1, nightStartOf(state)); // plays out whatever is left of today's gathering
   wakeInCamps(state); // before the orders move on: tonight's camps are where dusk found everyone
-  runWorkshops(state); // on what the stores hold after the day's work
+  runWorkshops(state, fonoWarm); // on what the stores hold after the day's work
   runOrders(state);
-  gainSkill(state);
+  gainSkill(state, fonoWarm);
   const { eaten, burned } = heatAndFeed(state);
   winterEvening(state);
   const spoiled = spoilFood(state);

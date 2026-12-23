@@ -5,7 +5,9 @@ import { festivalChoices, festivalScore } from './festival';
 import { marketGoods } from './market';
 import { isUnlocked } from './progression';
 import { attendsFono } from './fonoAttendance';
+import { dailyProduction, gainSkill } from './jobs';
 import { createFullVillage, type GameState } from './state';
+import { dailyHeatingNeed } from './winter';
 import { dailyDelta, advanceDay } from './tick';
 import { planWorkshops, stockOf, visibleProducts, workshopStatus, workshopStocks } from './workshops';
 
@@ -141,5 +143,59 @@ describe('wool → cloth → embroidery chain', () => {
     expect(festivalScore(s, 'carolling').decor).toBe(6);
     expect(festivalChoices('stMartin').some((c) => c.part === 'decor')).toBe(true);
     expect(festivalScore(s, 'stMartin').decor).toBe(6);
+  });
+
+  describe('on a winter day when only the wood brought in today heats the fonó', () => {
+    const borderline = () => {
+      const s = village(['woolSpinner', 'woodcutter'], winter);
+      addBuilding(s, 'spinningHouse', { x: 30, y: 30, rot: 0 }, { done: true });
+      addBuilding(s, 'woodcutterHut', { x: 10, y: 10, rot: 0 }, { done: true });
+      s.products.wool = 10;
+      s.resources.wood = dailyHeatingNeed(s) - 0.5;
+      expect(dailyProduction(s).wood).toBeGreaterThan(0.5);
+      return s;
+    };
+
+    it('the forecast counts the wool spun', () => {
+      expect(dailyDelta(borderline()).cloth).toBeGreaterThan(0);
+    });
+
+    it('the workshop card shows the wool spinners at work', () => {
+      expect(workshopStatus(borderline(), 'woolSpinner').batches).toBeGreaterThan(0);
+    });
+
+    it('the day spins the wool', () => {
+      const s = borderline();
+      advanceDay(s);
+      expect(stockOf(s, 'wool')).toBeLessThan(10);
+    });
+  });
+
+  describe('wool spinners practise only when they can work', () => {
+    const spinning = (day: number, wood: number) => {
+      const s = village(['woolSpinner'], day);
+      addBuilding(s, 'spinningHouse', { x: 30, y: 30, rot: 0 }, { done: true });
+      s.resources.wood = wood;
+      return s;
+    };
+    const practised = (s: GameState) => {
+      gainSkill(s);
+      return s.villagers.filter((v) => v.job === 'woolSpinner').map((v) => v.skills.woolSpinner ?? 0);
+    };
+
+    it('not at a cold fonó in winter', () => {
+      expect(practised(spinning(winter, 0))).toEqual([0]);
+    });
+
+    it('at a warm fonó in winter, and in the other seasons', () => {
+      expect(practised(spinning(winter, 100))[0]).toBeGreaterThan(0);
+      expect(practised(spinning(0, 0))[0]).toBeGreaterThan(0);
+    });
+
+    it('not without a place at a fonó', () => {
+      const s = village(['woolSpinner', 'woolSpinner', 'woolSpinner'], 0);
+      addBuilding(s, 'spinningHouse', { x: 30, y: 30, rot: 0 }, { done: true });
+      expect(practised(s).filter((skill) => skill > 0)).toHaveLength(BUILDING_SPECS.spinningHouse.jobs!.woolSpinner!);
+    });
   });
 });
