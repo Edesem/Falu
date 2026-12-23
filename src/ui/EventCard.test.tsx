@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, fireEvent, cleanup, within } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, within, act } from '@testing-library/react';
 import { createInitialState } from '../sim/state';
 import balance from '../sim/balance.json';
 import { GameStore } from '../sim/store';
@@ -60,6 +60,45 @@ describe('EventCard', () => {
     expect(store.speed).toBe('paused');
     fireEvent.click(screen.getByRole('button', { name: /Keep it simple/ }));
     expect(store.speed).toBe('normal');
+  });
+
+  it('stays paused after the answer when the card arrived on a paused game', () => {
+    const store = setup();
+    store.state.events.pending = undefined;
+    store.setSpeed('paused');
+    act(() => void store.triggerEvent(def.id));
+    fireEvent.click(screen.getByRole('button', { name: /Keep it simple/ }));
+    expect(store.speed).toBe('paused');
+  });
+
+  it('runs again after the answer when the card stopped a running game, also after an earlier paused one', () => {
+    const store = setup();
+    store.state.events.pending = undefined;
+    store.setSpeed('paused');
+    act(() => void store.triggerEvent(def.id));
+    fireEvent.click(screen.getByRole('button', { name: /Keep it simple/ }));
+    store.setSpeed('normal');
+    act(() => void store.triggerEvent(def.id));
+    fireEvent.click(screen.getByRole('button', { name: /Keep it simple/ }));
+    expect(store.speed).toBe('normal');
+  });
+
+  it.each(['paused', 'normal'] as const)('remembers through a save and load that the game was %s before the card', (speed) => {
+    const store = setup();
+    store.state.events.pending = undefined;
+    store.setSpeed(speed);
+    act(() => void store.triggerEvent(def.id));
+    const saved = new Map<string, string>();
+    const storage = {
+      getItem: (k: string) => saved.get(k) ?? null,
+      setItem: (k: string, v: string) => void saved.set(k, v),
+      removeItem: (k: string) => void saved.delete(k),
+      keys: () => [...saved.keys()],
+    };
+    store.save(storage);
+    act(() => void store.load(storage));
+    fireEvent.click(screen.getByRole('button', { name: /Keep it simple/ }));
+    expect(store.speed).toBe(speed);
   });
 
   it('stays paused after the answer while a season summary is still open', () => {

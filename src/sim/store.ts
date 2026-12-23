@@ -64,6 +64,8 @@ export class GameStore {
   /** Changes whenever a different game is started or loaded. */
   gameId = 0;
   private carryMs = 0;
+  /** Whether the open event card found the clock already paused, so answering it leaves it paused. */
+  private cardFoundPaused = false;
   /** Real time since the screen was last told about live work. */
   private workMs = 0;
   /** Where the night's fast-forward begins today: later while the winter fonó evening is on. Fixed at dawn so the clock never jumps. */
@@ -138,6 +140,7 @@ export class GameStore {
     this.gameId++;
     this.speed = summary || market?.open || festival.result || events.pending ? 'paused' : (clock?.speed ?? 'normal');
     this.carryMs = clock?.ms ?? 0;
+    this.cardFoundPaused = clock?.cardFoundPaused ?? false;
     this.nightStart = clock?.nightStart ?? nightStartFor(this.state);
     this.bedtime = clock?.bedtime;
     this.sightTo = clock?.sightTo ?? 0;
@@ -148,7 +151,7 @@ export class GameStore {
   }
 
   save(storage: KeyValueStorage = this.storage, slot: SaveSlot = 'auto'): void {
-    const clock: SavedClock = { ms: this.carryMs, nightStart: this.nightStart, bedtime: this.bedtime, sightTo: this.sightTo, speed: this.speed };
+    const clock: SavedClock = { ms: this.carryMs, nightStart: this.nightStart, bedtime: this.bedtime, sightTo: this.sightTo, speed: this.speed, cardFoundPaused: this.cardFoundPaused };
     const view = { ...this.restored };
     for (const [name, capture] of this.keepers) view[name] = capture();
     const json = serialize(this.state, { clock, view });
@@ -202,6 +205,11 @@ export class GameStore {
     this.setSpeed('normal');
   }
 
+  /** After an event card is answered: carries on, unless the card arrived on a game already paused. */
+  resumeAfterCard(): void {
+    if (!this.cardFoundPaused) this.resume();
+  }
+
   /** Whether a summary, market day or festival result waits for the player, so the clock must not run. */
   awaitingPlayer(): boolean {
     return Boolean(this.state.summary) || this.state.market?.day === this.state.day || this.festivalToday();
@@ -233,7 +241,10 @@ export class GameStore {
   /** Dev tool: opens the event card with this id. Returns why it could not. */
   triggerEvent(id: string): string | null {
     const refusal = triggerEvent(this.state, id);
-    if (refusal === null) this.speed = 'paused';
+    if (refusal === null) {
+      this.cardFoundPaused = this.speed === 'paused';
+      this.speed = 'paused';
+    }
     this.changed();
     return refusal;
   }
@@ -340,6 +351,8 @@ export class GameStore {
 
   /** Feed real elapsed milliseconds; advances whole days as they accumulate. */
   elapse(ms: number): void {
+    // A card that arrives from here on stops a running clock.
+    if (this.speed !== 'paused') this.cardFoundPaused = false;
     if (this.state.events.pending) {
       this.speed = 'paused'; // an event card waits for an answer, like a season summary; the day keeps its hour
     }

@@ -4,7 +4,7 @@ import { fmt } from './labels';
 import { optionOutcomes } from './optionOutcomes';
 import { useGame } from './useGame';
 
-/** The seasonal event waiting for an answer: two options, each with its cost and what it will do. Answering carries the game on. */
+/** The seasonal event waiting for an answer: two options, each with its cost and what it will do. Answering carries on a game that was running. */
 export function EventCard() {
   const game = useGame();
   const { state } = game;
@@ -33,7 +33,7 @@ export function EventCard() {
               disabled={problem !== null}
               title={problem ?? undefined}
               onClick={() => {
-                if (game.dispatch({ type: 'answerEvent', option: i as 0 | 1 }) === null && (visit || !game.awaitingPlayer())) game.resume();
+                if (game.dispatch({ type: 'answerEvent', option: i as 0 | 1 }) === null && (visit || !game.awaitingPlayer())) game.resumeAfterCard();
               }}
             >
               <span className="choice-name">{opt.label}</span>

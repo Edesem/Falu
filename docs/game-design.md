@@ -597,7 +597,7 @@ Built in Fun 2: *Reach 100 villagers*, *Five generations* (simplified to one fam
 
 ## Events (card UI, Fun 6)
 
-A seasonal event shows as a card (`EventCard.tsx`): an icon, a title, a short text and two buttons, each with its cost; an option the village cannot pay for is disabled with the reason. Decision: short text cards are acceptable, kept to a line or two, with the icon carrying the mood. The clock pauses when an event arrives (like a season summary) and resumes when the player answers. Every answer is written to the chronicle, and a soft three-bell cue plays when the card opens. The engine (rolling, conditions, effects) is #456; the card reads `state.events.pending` and answers with the `answerEvent` command.
+A seasonal event shows as a card (`EventCard.tsx`): an icon, a title, a short text and two buttons, each with its cost; an option the village cannot pay for is disabled with the reason. Decision: short text cards are acceptable, kept to a line or two, with the icon carrying the mood. The clock pauses when an event arrives (like a season summary) and resumes when the player answers, unless the game was already paused when it arrived. Every answer is written to the chronicle, and a soft three-bell cue plays when the card opens. The engine (rolling, conditions, effects) is #456; the card reads `state.events.pending` and answers with the `answerEvent` command.
 
 ### The event cards (#458)
 
@@ -630,7 +630,7 @@ Small, gentle events give each season a surprise and a choice. These are the dec
 
 **Pause: yes.**
 
-- The store pauses while an event card is open, like the season summary: `elapse` stops, and `resumeSpeed` returns the game to the previous speed when the player answers. Nothing is lost by taking time to read.
+- The store pauses while an event card is open, like the season summary: `elapse` stops, and answering returns the game to how it was before: it runs again, or stays paused if it was already paused when the card arrived (`GameStore.resumeAfterCard`; the save keeps this). Nothing is lost by taking time to read.
 - Answering is a `Command` (`answerEvent`). An option the village cannot pay is refused with a readable reason and the card stays open. Both options of a card must always be answerable in some way (one is always free or cheap), so the player is never stuck.
 - A pending event is saved with the game and restored on load.
 - Good-news events with no choice (such as good weather) show a one-button card ("Lovely") and are rare.

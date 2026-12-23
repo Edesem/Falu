@@ -30,6 +30,8 @@ export interface SavedClock {
   bedtime?: number;
   sightTo: number;
   speed: 'paused' | 'normal';
+  /** The open event card arrived on a paused game (see `GameStore.resumeAfterCard`). Missing in older saves. */
+  cardFoundPaused?: boolean;
 }
 
 /** What a save holds beside the village itself, so the game comes back at the very same moment. */
