@@ -31,6 +31,12 @@ describe('TierUp card', () => {
     expect(card.textContent).toContain(open.name);
   });
 
+  it('calls the village by its own name', () => {
+    const store = setup();
+    act(() => { store.state.villageName = 'Kisfalu'; store.state.progression.promoted = [1]; store.dispatch({ type: 'dismissGoalNotices' }); });
+    expect(screen.getByTestId('tier-up').textContent).toContain('Kisfalu is now a Village');
+  });
+
   it('says what the barn has grown into and how much more it holds', () => {
     setup([1]);
     expect(screen.getByTestId('tier-up').textContent).toContain('The barn has grown into a village barn. The stores hold 100 more of each good.');

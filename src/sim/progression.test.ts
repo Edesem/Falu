@@ -4,7 +4,7 @@ import { createInitialState } from './state';
 import type { GameState } from './state';
 import data from './progression.json';
 import { BUILDING_KINDS } from './map';
-import { deedProgress, nodeState, tierGoal, tierProgress, tierRequirements, validateProgression, NODES, TIERS, type ProgressionData } from './progression';
+import { deedProgress, nodeState, tierGoal, tierProgress, tierRequirements, tierSummary, validateProgression, NODES, TIERS, type ProgressionData } from './progression';
 
 const clone = (): ProgressionData => JSON.parse(JSON.stringify(data));
 
@@ -294,5 +294,14 @@ describe('tierRequirements and tierGoal', () => {
     const s = fresh();
     s.progression.tier = TIERS.length - 1;
     expect(tierGoal(s)).toBeNull();
+  });
+});
+
+describe('the season summary line about a new tier', () => {
+  it('calls the village by its own name', () => {
+    const s = fresh();
+    s.villageName = 'Kisfalu';
+    s.progression = { tier: 1, taken: [], toldTier: 0 };
+    expect(tierSummary(s)).toBe('Kisfalu is now a village (falu).');
   });
 });
