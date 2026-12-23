@@ -1,0 +1,107 @@
+/*
+ * The Know-how menu (KnowHow.tsx): a list of small tiles on the left, all about the picked one on the right.
+ * On a narrow screen the details take the place of the list.
+ */
+.dock-panel.knowhow-panel { width: min(1120px, calc(100vw - 24px)); height: 700px; overflow: hidden; display: flex; }
+/* It reaches the goals and the minimap: while it is open it lies over them, but under the messages at the top (as the Village menu does). */
+.dock-area:has(.knowhow-panel) { z-index: 1; }
+.stage:has(.knowhow-panel) :is(.goals-strip, .goals-min, .map-corner) { z-index: 0; }
+/* No ligatures: the pixel font joins "fi" into something that reads as an A ("Arst" for "first"). */
+.app .knowhow { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 12px 0 9px; overflow: hidden; font-variant-ligatures: none; }
+
+.kh-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 24px; margin: 0 16px; padding: 0 48px 9px 0; border-bottom: var(--px) dashed rgba(74, 18, 16, 0.35); }
+.app .kh-head h2 { margin: 0; font-size: 32px; line-height: 1; }
+.kh-renown { margin: var(--px); padding: 3px 12px; background: var(--foothill); box-shadow: inset 0 var(--px) 0 0 var(--snow), var(--frame); }
+.kh-renown b { font-size: 24px; line-height: 1; font-weight: 700; }
+
+.kh-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 312px; }
+.kh-list { min-height: 0; overflow-y: auto; padding-bottom: 15px; scroll-padding: 15px; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--ink) var(--parch-shade); }
+.app .knowhow h3, .app .knowhow h4 { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.2; }
+
+/* What can be learned now: one key for each, in the gold of Renown. */
+.kh-now { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 9px; padding: 9px 16px; }
+.kh-now h3 { margin-right: 3px; }
+.kh-now p { margin: 0; color: var(--ink-soft); }
+.app .kh-now button:not([aria-pressed='true']) { background: var(--foothill); }
+.app .kh-now button:not([aria-pressed='true']):hover { background: var(--snow); }
+
+/* The stages: four keys in a row, the way the village grows. */
+.kh-stages { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 6px 16px 9px; }
+.app .kh-stages button { display: flex; flex-direction: column; gap: 3px; padding: 6px 9px; text-align: left; }
+
+/* The tiles: all one size, whatever they say. An arrow joins a skill to the one it follows. */
+.kh-tree { padding-right: 16px; }
+.kh-branch { padding-left: 16px; }
+.kh-branch h3 { padding: 15px 0 6px; }
+.kh-branch ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 24px; }
+.kh-branch li { position: relative; }
+.kh-branch li > .icon { position: absolute; left: -21px; top: 24px; }
+.app .knowhow .kh-tile { display: flex; align-items: center; gap: 9px; width: calc(100% - 2 * var(--px)); height: 66px; padding: 6px; text-align: left; }
+.kh-picture { flex: none; width: 48px; height: 48px; display: grid; place-items: center; background: var(--lilac); color: var(--ink); }
+.kh-words { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.kh-name { line-height: 1.1; }
+.kh-tile .kh-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.kh-status { display: flex; align-items: center; gap: 6px; font-weight: 400; line-height: 1.1; }
+.kh-tile .kh-status > span, .kh-stages .kh-status > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* "After Larger houses" takes two lines; the names of the skills that say so are short. */
+.kh-tile .kh-status.after > span { white-space: normal; }
+/* Learned: the picture turns green, as everything that is "on" does. Ready: the whole tile in the gold of Renown. */
+.kh-tile.learned .kh-picture { background: var(--forest); color: var(--snow); }
+.app .knowhow .kh-tile.ready:not([aria-pressed='true']) { background: var(--foothill); }
+.app .knowhow .kh-tile.ready:not([aria-pressed='true']):hover { background: var(--snow); }
+/* Not possible yet: flat, with no edge to press down on. */
+.app .knowhow .kh-tile.later:not([aria-pressed='true']) { color: var(--ink-soft); background: var(--parch-shade); box-shadow: var(--frame); }
+.kh-tile.later .kh-picture { background: transparent; color: inherit; }
+
+/* All about the picked one: what to read scrolls, what it costs and Learn stay in sight. */
+.kh-details { min-height: 0; display: flex; flex-direction: column; border-left: var(--px) dashed rgba(74, 18, 16, 0.35); }
+.kh-read { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 16px; display: flex; flex-direction: column; gap: 6px; scrollbar-width: thin; scrollbar-color: var(--ink) var(--parch-shade); }
+.kh-read > * { flex: none; }
+.kh-details .thumb { width: calc(100% - 2 * var(--px)); height: 84px; margin: var(--px) var(--px) 9px; object-fit: contain; background: var(--lilac); color: var(--ink); box-shadow: var(--frame); }
+.kh-details span.thumb { display: grid; place-items: center; }
+.app .knowhow .kh-read h3 { font-size: 24px; }
+.kh-read h3:focus { outline: none; }
+.kh-details .kh-status.learned { color: var(--forest); font-weight: 600; }
+.kh-details .kh-status.ready, .kh-details .kh-status.poor, .kh-details .kh-status.todo, .kh-details .kh-status.after { font-weight: 600; }
+.kh-part { margin-top: 9px; }
+.kh-part h4 { padding-bottom: 6px; }
+.kh-part ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.kh-give, .kh-cost, .kh-price { display: flex; align-items: center; gap: 6px; }
+.kh-cost { white-space: nowrap; }
+.kh-work { display: flex; flex-direction: column; gap: 3px; }
+.kh-work .done { color: var(--forest); }
+.kh-work .done .icon { margin-left: 6px; }
+.kh-links { display: flex; flex-wrap: wrap; gap: 9px; }
+.kh-where { margin: 9px 0 0; color: var(--ink-soft); }
+.kh-pay { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 16px 12px; border-top: var(--px) dashed rgba(74, 18, 16, 0.35); }
+.app .knowhow .kh-learn { padding: 6px 15px 8px; font-size: 24px; font-weight: 700; }
+.app .knowhow .kh-learn:not(:disabled) {
+  color: var(--snow); background: var(--red); text-shadow: 0 2px 0 var(--shadow);
+  box-shadow: inset 0 var(--px) 0 0 var(--red-lit), inset 0 calc(-1 * var(--px)) 0 0 var(--shadow), var(--frame), 0 calc(2 * var(--px)) 0 0 var(--drop);
+}
+.app .knowhow .kh-learn:not(:disabled):active { box-shadow: inset 0 var(--px) 0 0 var(--shadow), var(--frame), 0 var(--px) 0 0 var(--drop); }
+.app .knowhow .kh-back { display: none; }
+
+@media (max-width: 1100px) {
+  .kh-stages { gap: 6px; }
+  .app .kh-stages button { padding: 6px; }
+  .kh-branch ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* Narrow: one thing at a time. A pick puts the details in the place of the list. */
+@media (max-width: 860px) {
+  .kh-head { padding-right: 40px; gap: 6px 12px; }
+  .app .kh-head h2 { font-size: 24px; }
+  .kh-spend { display: none; }
+  .kh-body { grid-template-columns: minmax(0, 1fr); }
+  .kh-details { border-left: 0; overflow-y: auto; }
+  .kh-read { flex: none; overflow: visible; }
+  .knowhow:not(.kh-open) .kh-details, .knowhow.kh-open .kh-list { display: none; }
+  .app .knowhow .kh-back { display: flex; align-items: center; gap: 6px; align-self: flex-start; margin: 9px 19px 0; }
+  .kh-stages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* One tile to a row: a skill that follows another is set in under it. */
+@media (max-width: 560px) {
+  .kh-branch ul { grid-template-columns: minmax(0, 1fr); }
+  .kh-branch li:has(> .icon) { padding-left: 24px; }
+  .kh-branch li > .icon { left: 0; }
+}

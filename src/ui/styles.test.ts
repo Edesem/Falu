@@ -3,6 +3,7 @@
 const fsModule = 'node:fs';
 const { readFileSync } = (await import(/* @vite-ignore */ fsModule)) as { readFileSync(path: URL, encoding: 'utf8'): string };
 const css = readFileSync(new URL('./styles.css', import.meta.url), 'utf8');
+const villageCss = readFileSync(new URL('./villagePanel.css', import.meta.url), 'utf8');
 
 /** The declarations of every rule whose selector list contains this exact selector. */
 function declarationsFor(selector: string): string {
@@ -28,6 +29,21 @@ describe('in-game pixel styles', () => {
 describe('build menu tabs', () => {
   it('wrap on a narrow screen, since the panel hides whatever runs past its side', () => {
     expect(css).toMatch(/\.build-tabs \{[^}]*flex-wrap: wrap/);
+  });
+});
+
+describe('the Village menu', () => {
+  it('lies over the goals strip and the map corner once the window is too narrow for all three, but under the toasts (z-index 3)', () => {
+    expect(villageCss).toMatch(/@media \(max-width: 1160px\) \{\s*\.dock-area:has\(\.village-panel\) \{ z-index: 1; \}\s*\.stage:has\(\.village-panel\) :is\(\.goals-strip, \.goals-min, \.map-corner\) \{ z-index: 0; \}/);
+  });
+
+  it('steps to the left of a card on the right (a villager, settlers) when the window has room for both', () => {
+    expect(villageCss).toMatch(/@media \(min-width: 640px\) \{\s*\.stage:has\(\.alerts > \*\) \.village-panel \{ left: clamp\(/);
+  });
+
+  it('keeps its tabs in place and scrolls only what is under them', () => {
+    expect(villageCss).toMatch(/\.dock-panel\.village-panel \{[^}]*overflow: hidden/);
+    expect(villageCss).toMatch(/\.vm-body \{[^}]*overflow-y: auto/);
   });
 });
 

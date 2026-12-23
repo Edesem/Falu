@@ -64,7 +64,8 @@ export class HeldKeys {
       this.codes.delete(e.code);
       return;
     }
-    if (!isGameKey(e) || this.blocked()) return;
+    // A menu that used the key (an arrow between tabs) says so with preventDefault.
+    if (e.defaultPrevented || !isGameKey(e) || this.blocked()) return;
     // Arrow keys would otherwise scroll the page.
     if (e.code.startsWith('Arrow')) e.preventDefault();
     this.codes.add(e.code);

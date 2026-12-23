@@ -8,6 +8,7 @@ import { advanceDay } from '../sim/tick';
 import { GameProvider } from './useGame';
 import { UiProvider, useUi } from './uiState';
 import { MarketDay } from './MarketDay';
+import { openVillageTab } from './testing/villageTab';
 import { VillagePanel } from './VillagePanel';
 import { FESTIVALS, setFestivalCalendar } from '../sim/festival';
 
@@ -95,7 +96,8 @@ describe('VillagePanel', () => {
       members: [1, 2, 3, 4].map((i) => ({ name: `M${i}`, age: 30 })),
     });
     renderWith(<VillagePanel />, store);
-    expect(screen.getByText(/Hungarian 67%/)).toBeTruthy();
+    openVillageTab('People');
+    expect(screen.getByRole('progressbar', { name: 'Hungarian' }).getAttribute('aria-valuetext')).toBe('67%');
     fireEvent.click(screen.getByRole('button', { name: 'Claim Hungarian identity' }));
     expect(store.state.identity).toBe('hungarian');
   });

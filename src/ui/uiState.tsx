@@ -40,6 +40,9 @@ interface UiState {
   /** The Build panel's open tab, kept here so it survives closing the panel. */
   buildCategory: string;
   setBuildCategory: (id: string) => void;
+  /** The Village menu's open tab, kept the same way. */
+  villageTab: string;
+  setVillageTab: (id: string) => void;
   /** Goes up with every message, even one repeated word for word. */
   notices: number;
   /** Whether the goals strip is open; remembered between visits. */
@@ -52,9 +55,9 @@ interface UiState {
   follow: { id: number } | null;
   /** Selects a villager and keeps the camera on them; null lets the camera go and leaves the selection. */
   followVillager: (id: number | null) => void;
-  /** A request to open a dock panel by id (the Build menu's link to Know-how); `n` goes up with each request. */
-  panelRequest: { id: string; n: number } | null;
-  openPanel: (id: string) => void;
+  /** A request to open a dock panel by id (the Build menu's link to Know-how), and what in it the request is about; `n` goes up with each request. */
+  panelRequest: { id: string; about?: string; n: number } | null;
+  openPanel: (id: string, about?: string) => void;
   /** Photo mode's view-only previews, or null in play. */
   photo: PhotoSettings | null;
   setPhoto: (p: PhotoSettings | null) => void;
@@ -101,6 +104,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [notices, setNotices] = useState(0);
   const [buildCategory, setBuildCategory] = useState(BUILD_CATEGORIES[0].id);
+  const [villageTab, setVillageTab] = useState('growth');
   const [goalsOpen, setGoalsOpenState] = useState(readGoalsOpen);
   const [focus, setFocus] = useState<UiState['focus']>(null);
   const setGoalsOpen = useCallback((open: boolean) => {
@@ -116,7 +120,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
     setFocus((f) => ({ x, y, n: (f?.n ?? 0) + 1 }));
   }, []);
   const [panelRequest, setPanelRequest] = useState<UiState['panelRequest']>(null);
-  const openPanel = useCallback((id: string) => setPanelRequest((r) => ({ id, n: (r?.n ?? 0) + 1 })), []);
+  const openPanel = useCallback((id: string, about?: string) => setPanelRequest((r) => ({ id, about, n: (r?.n ?? 0) + 1 })), []);
   const [photo, setPhoto] = useState<PhotoSettings | null>(null);
   const [showNames, setShowNames] = useState(readShowNames);
   const toggleNames = useCallback(() => {
@@ -141,7 +145,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
     if (msg) setNotices((n) => n + 1);
   };
   return (
-    <UiContext.Provider value={{ tool, setTool, rotateTool, selection, select, notice, notify, notices, buildCategory, setBuildCategory, goalsOpen, setGoalsOpen, focus, focusOn, follow, followVillager, panelRequest, openPanel, photo, setPhoto, togglePhoto, showNames, toggleNames }}>{children}</UiContext.Provider>
+    <UiContext.Provider value={{ tool, setTool, rotateTool, selection, select, notice, notify, notices, buildCategory, setBuildCategory, villageTab, setVillageTab, goalsOpen, setGoalsOpen, focus, focusOn, follow, followVillager, panelRequest, openPanel, photo, setPhoto, togglePhoto, showNames, toggleNames }}>{children}</UiContext.Provider>
   );
 }
 

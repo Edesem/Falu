@@ -110,7 +110,7 @@ The title screen and its menus are drawn with the same tools as the location map
 
 Everything sits on a grid of art pixels. One art pixel is 3 screen pixels. Frames, light edges, shadows and the "press" movement are all whole art pixels. Nothing is blurred, rounded or faded with a gradient. Where the sky needs to fade, it fades with a dither pattern, the way old pixel games did it.
 
-This style was chosen to replace soft cream-gradient menus with serif type. It covers the title screen, New village and Settings, and the in-game HUD: the top bar and the dock (ink bars with the stitch band), the panels, pop-ups, modals, toasts, goals and the build list. The tokens live on `:root` in `src/ui/styles.css`. On the dark bars (top bar, dock, dev menu) a chosen key fills red instead of ink, so it stays visible. HUD icons are 9×9 pixel bitmaps in `src/ui/icons.tsx`, drawn only at whole multiples of 9. The building thumbnails and the know-how pictures are still emoji or rendered images.
+This style was chosen to replace soft cream-gradient menus with serif type. It covers the title screen, New village and Settings, and the in-game HUD: the top bar and the dock (ink bars with the stitch band), the panels, pop-ups, modals, toasts, goals and the build list. The tokens live on `:root` in `src/ui/styles.css`. On the dark bars (top bar, dock, dev menu) a chosen key fills red instead of ink, so it stays visible. HUD icons are 9×9 pixel bitmaps in `src/ui/icons.tsx`, drawn only at whole multiples of 9. Building pictures are small renders of the real model; until one is drawn, a 36px pixel icon stands in (`KIND_ICONS` in `src/ui/BuildMenu.tsx`).
 
 **Key Characteristics:**
 - Only colours from the map palette (`PALETTE` in `src/ui/mapPixels.ts`).
@@ -252,6 +252,31 @@ Dividers inside a panel are 3px dashed lines in Ink at 35%.
 ### Slider
 *A groove in the parchment that fills up to a square knob.*
 - A 12px Parchment Shadow track in a frame, filled Forest Green up to an 18 x 24px Snow knob. The value is written beside the label as a percent. When all sound is off the fill turns to the drop colour, and the slider still moves.
+
+### Progress Meter
+*A groove that fills up, with the number beside it (`src/ui/PixelMeter.tsx`).*
+- A 12px Parchment Shadow track in an Ink frame with a flat Forest Green fill (no lit edge). The value stands to its right as `have/need` (600, 16px), right-aligned in a column, so the colour is never the only signal. In a list every track has the same length.
+
+### Village Menu
+*One panel, four tabs, one question each (`src/ui/VillagePanel.tsx`, `src/ui/villagePanel.css`): Growth (how do we grow), People (who are we), Reputation (what are we known for), Ambitions (what do we aim at).*
+- 600px wide. The height is the same on every tab, so the tabs never move under the pointer; only the part below them scrolls. It opens on Growth and remembers its tab.
+- Tabs are Buttons with an 18px icon; the open one is filled with Ink and sunk. A small red square in the corner of a tab means something waits there.
+- Tiers are four flat trays in a row: reached ones carry a pixel tick, the present one is filled with Ink.
+- Every list is a table of rows in fixed columns: icon, name, soft ink source or hint, value or Progress Meter at the right.
+- Section names are 24px (600). An explanation hides behind a small "?" Button beside the name and opens in a tray under it; it is never shown unasked.
+- Below 620px the tabs and tiers stand two by two and hints go under their names. Below 1160px the open menu lies over the goals strip and the map corner. When a card stands on the right (a villager, settlers), the menu moves left to clear it.
+
+### Know-how Menu
+*A list of small tiles on the left, all about the picked one on the right (`src/ui/KnowHow.tsx`, `knowHow.css`). It answers, in this order: what can I learn now, what does it give, what do I still have to do.*
+- Head: the name (32px) and the Renown to spend, on a Foothill (gold) label with the star. Gold means Renown throughout this menu.
+- "You can learn now": one gold key per skill the village can learn and pay for, with its price. The menu opens on the first of them, so Learn is one click away.
+- Stages: four equal keys, one per tier, each with a tick (reached), a pin (you are here) or a lock and how many of its needs are met. Picking one lists the needs with meters.
+- Tiles: all 66px high and one width, grouped by branch, three to a row (two below 1100px, one below 560px). A 48px picture square with a 36px icon, the name (two lines at most) and one state line. An arrow joins a skill to the one it follows.
+- States, each with its own icon and words: Learned (tick, green picture square), Learn (star, gold tile), Renown 3/5 (hollow star), To do 32/50 (hammer), After Cowshed (two joined boxes), Not possible yet (hourglass, flat Parchment Shadow tile with no edges). The picked tile is filled with Ink, like any chosen option.
+- Details: picture, name (24px), state, what it gives, what to learn first and the work to do, what it leads to. Skills named there are keys that go to them. The price and the red Learn button stay in sight below; it is the only red button of the menu.
+- Below 860px the details take the place of the list, with an "All skills" key back.
+- Keys: the tiles are one tab stop; the arrow keys, Home and End move between them, Enter or Space picks.
+- While it is open it lies over the goals and the minimap.
 
 ### Audio Window
 *One Panel in the middle of the screen (`src/ui/AudioDialog.tsx`), over the title screen or the village.*

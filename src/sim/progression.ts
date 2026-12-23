@@ -47,6 +47,8 @@ export interface Progress {
   text: string;
   have: number;
   need: number;
+  /** What a tier counts: families, houses, festivals or a kind of building. */
+  what?: 'families' | 'houses' | 'festivals' | BuildingKind;
 }
 
 /** What a node can give the village. */
@@ -251,18 +253,18 @@ export interface TierProgress {
 export function tierRequirements(state: GameState, index: number): Progress[] {
   const req = TIERS[index]?.requirements ?? {};
   const requirements: Progress[] = [];
-  if (req.families) requirements.push({ text: `${req.families} families`, have: Math.min(req.families, activeFamilies(state).length), need: req.families });
+  if (req.families) requirements.push({ text: `${req.families} families`, have: Math.min(req.families, activeFamilies(state).length), need: req.families, what: 'families' });
   if (req.houses) {
     const houses = state.buildings.filter((b) => b.kind === 'house' && b.done).length;
-    requirements.push({ text: `${req.houses} houses`, have: Math.min(req.houses, houses), need: req.houses });
+    requirements.push({ text: `${req.houses} houses`, have: Math.min(req.houses, houses), need: req.houses, what: 'houses' });
   }
   for (const [kind, need] of Object.entries(req.buildings ?? {}) as [BuildingKind, number][]) {
     const have = state.buildings.filter((b) => b.kind === kind && b.done).length;
     const name = KIND_NAMES[kind] ?? kind;
     const text = need === 1 ? `A ${name}` : `${need} ${name}s`;
-    requirements.push({ text, have: Math.min(need, have), need });
+    requirements.push({ text, have: Math.min(need, have), need, what: kind });
   }
-  if (req.festivals) requirements.push({ text: `${req.festivals} ${plural(req.festivals, 'festival', 'festivals')} held`, have: Math.min(req.festivals, state.festival.held ?? 0), need: req.festivals });
+  if (req.festivals) requirements.push({ text: `${req.festivals} ${plural(req.festivals, 'festival', 'festivals')} held`, have: Math.min(req.festivals, state.festival.held ?? 0), need: req.festivals, what: 'festivals' });
   return requirements;
 }
 

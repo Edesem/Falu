@@ -18,7 +18,7 @@ import { useKeptState } from './useKeptState';
 type PanelId = 'build' | 'jobs' | 'festival' | 'village' | 'families' | 'log' | 'knowhow';
 
 /** `main` buttons are what the player reaches for all day; the rest sit apart and quieter. */
-const PANELS: { id: PanelId; label: string; icon: IconName; key: string; main: boolean; hint?: string; render: () => ReactNode }[] = [
+const PANELS: { id: PanelId; label: string; icon: IconName; key: string; main: boolean; hint?: string; render: (about?: string) => ReactNode }[] = [
   { id: 'build', label: 'Build', icon: 'build', key: '1', main: true, render: () => <BuildMenu /> },
   { id: 'jobs', label: 'Jobs', icon: 'jobs', key: '2', main: true, render: () => <JobBoard /> },
   { id: 'festival', label: 'Festival', icon: 'festival', key: '3', main: true, render: () => <FestivalPanel /> },
@@ -28,7 +28,7 @@ const PANELS: { id: PanelId; label: string; icon: IconName; key: string; main: b
   {
     id: 'knowhow', label: 'Know-how', icon: 'knowhow', key: '7', main: false,
     hint: 'Renown comes from festivals and finished goals. Spend it here on new skills and buildings.',
-    render: () => <KnowHow />,
+    render: (about) => <KnowHow about={about} />,
   },
 ];
 
@@ -43,10 +43,13 @@ export function Dock() {
   const nextFestival = state.festival.next ? state.festival.next.day - state.day : upcomingFestivals(state, 1)[0]?.daysLeft;
   const [open, setOpenState] = useState<PanelId | null>(null);
   useKeptState('panel', open, (saved) => setOpenState(PANELS.find((p) => p.id === saved)?.id ?? null));
-  const setOpen = (next: PanelId | null) => {
+  /** What a request from elsewhere was about; opening a panel by hand forgets it. */
+  const [about, setAbout] = useState<{ what?: string; n: number } | null>(null);
+  const setOpen = (next: PanelId | null, from: typeof about = null) => {
     // Leaving the build panel puts the building tool away, so nothing is placed by surprise.
     if (open === 'build' && next !== 'build') setTool(null);
     setOpenState(next);
+    setAbout(from);
   };
   // A request from elsewhere (the Build menu's link to Know-how) opens that panel.
   const handled = useRef(panelRequest?.n ?? 0);
@@ -54,7 +57,7 @@ export function Dock() {
     if (!panelRequest || panelRequest.n === handled.current) return;
     handled.current = panelRequest.n;
     const target = PANELS.find((p) => p.id === panelRequest.id);
-    if (target) setOpen(target.id);
+    if (target) setOpen(target.id, { what: panelRequest.about, n: panelRequest.n });
   });
   const toggle = (id: PanelId) => setOpen(open === id ? null : id);
 
@@ -80,11 +83,11 @@ export function Dock() {
   return (
     <div className="dock-area">
       {current && (
-        <div className={`dock-panel ${current.id}-panel`} key={current.id}>
+        <div className={`dock-panel ${current.id}-panel`} key={`${current.id} ${about?.n ?? ''}`}>
           <button className="small close" aria-label="Close panel" onClick={() => setOpen(null)}>
-            ✕
+            <Icon name="close" />
           </button>
-          {current.render()}
+          {current.render(about?.what)}
         </div>
       )}
       <nav className="dock" role="toolbar" aria-label="Village tools">
