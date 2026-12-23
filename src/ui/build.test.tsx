@@ -9,6 +9,7 @@ import { UiProvider, useUi, type Selection, type Tool } from './uiState';
 import { BuildMenu } from './BuildMenu';
 import { UnlockCelebration } from './UnlockCelebration';
 import { Inspector } from './Inspector';
+import { pickJob } from './testing/jobMenu';
 import { lockAll, unlockAll } from '../sim/unlocks';
 import { addBuilding, markPlot } from '../sim/building';
 import { useKeyboardControls } from './useKeyboardControls';
@@ -576,7 +577,7 @@ describe('Inspector', () => {
       store,
     );
     expect(screen.getByText('Maria Pădurariu')).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('Job'), { target: { value: 'woodcutter' } });
+    pickJob('Woodcutter');
     expect(maria.job).toBe('woodcutter');
   });
 

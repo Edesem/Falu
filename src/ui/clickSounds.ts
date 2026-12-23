@@ -4,7 +4,7 @@ import { useAudio } from './audio';
 import { RADIO_KEYS } from './radioKeys';
 
 /** What answers a click. A slider is left out: the effects slider plays its own sample. */
-const CLICKABLE = 'button, summary, select, input:not([type="range"])';
+const CLICKABLE = 'button, summary, select, [role="option"], input:not([type="range"])';
 
 /**
  * The sound of clicking on something, or null for a click on nothing. Reads the page as it is before the click does
