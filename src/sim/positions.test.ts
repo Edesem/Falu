@@ -170,6 +170,26 @@ describe('fishers', () => {
     s.villagers[1].job = 'fisher';
     expect(workplaceOf(s, s.villagers[1])).not.toEqual(workplaceOf(s, fisher));
   });
+
+  it('take up a new spot when building moves the middle of the village', () => {
+    // A river and no lake: the stretch of bank fished is the one nearest the village.
+    const s = createFullVillage(3, 'T', { lake: 'none', rivers: 'one', creeks: 'none' });
+    s.day = 0;
+    const fisher = s.villagers[0];
+    fisher.job = 'fisher';
+    const river = s.map.streams!.find((st) => st.kind === 'river')!;
+    const before = workplaceOf(s, fisher);
+    // Enough houses at the far end of the river to move the middle of the village down there.
+    const house = s.buildings.find((b) => b.kind === 'house')!;
+    const ends = [river.points[10], river.points[river.points.length - 10]];
+    const [x, y] = ends.sort((a, b) => Math.hypot(b[0] - before[0], b[1] - before[1]) - Math.hypot(a[0] - before[0], a[1] - before[1]))[0];
+    for (let i = 0; i < 200; i++) s.buildings.push({ ...house, id: 90000 + i, x, y });
+    const after = workplaceOf(s, fisher);
+    // The same as a game that never asked before, which has nothing kept.
+    const fresh = structuredClone(s);
+    expect(after).toEqual(workplaceOf(fresh, fresh.villagers[0]));
+    expect(Math.hypot(after[0] - before[0], after[1] - before[1])).toBeGreaterThan(5);
+  });
 });
 
 /** Outside the walls but right against them. */

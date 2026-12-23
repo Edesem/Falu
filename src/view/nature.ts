@@ -20,7 +20,7 @@ import { FOLIAGE } from './looks';
 import { leafTint, type TreeLibrary, type TreeModel } from './ezTreeLibrary';
 import { surroundScale } from './ground';
 import { createFadeAttribute, fadeDepthMaterial, fadeMaterial, fadeValue, fadeProgress, withFade, FADE_ATTRIBUTE, FADE_MS } from './treeFade';
-import { TREE_TIERS, VARIANTS, isNearTree, leafLook, pickVariant, pickRadius, speciesOf, tierFor, treeHeight, treeSpeciesAt, type Species } from './treeSpecies';
+import { TREE_TIERS, VARIANTS, isNearTree, leafColor, leafLook, pickVariant, pickRadius, speciesOf, tierFor, treeHeight, treeSpeciesAt, type Species, type Tier } from './treeSpecies';
 
 const FULL_LOOK = treeLook('mature');
 /** The focus must move this far before the trees are sorted into models again. */
@@ -51,6 +51,8 @@ const HIDDEN_LOOK: TreeLook = { trunkWidth: 0.001, trunkHeight: 0.001, crown: 0.
 interface TreeSpot {
   /** Drawn with the full model at the last sort (hysteresis state). */
   near?: boolean;
+  /** The tier the last sort asked for (a tree held by a running fade is still drawn with its old one). */
+  tier?: Tier;
   /** The part this tree was last packed into, and the one it is fading out of (from `fadeStart`, in ms). */
   partKey?: string;
   fadeFrom?: string;
@@ -261,17 +263,24 @@ export function buildTrees(
     [cones, conifers],
     [blobs, broad],
   ]);
-  /** Colours and shows or hides every leaf mesh for the season: bare oaks in winter, a tint per tree otherwise. */
-  const paintEz = () => {
-    if (!ez) return;
+  /** Each leaf colour as its species' texture wants it, so that painting makes no colour per tree. */
+  const tints = new Map<string, THREE.Color>();
+  const tintOf = (species: Species, colour: string) => {
+    const key = `${species}${colour}`;
+    let tint = tints.get(key);
+    if (!tint) tints.set(key, (tint = leafTint(species, new THREE.Color(colour))));
+    return tint;
+  };
+  /** Colours and shows or hides the leaf meshes for the season: bare oaks in winter, a tint per tree otherwise. */
+  const paintEz = (parts: Iterable<EzPart>) => {
     const season = lookSeason ?? 'summer';
-    for (const part of ez.parts.values()) {
+    for (const part of parts) {
       const shown = leafLook(part.species, season, 0, 0).visible;
       part.leaves.visible = shown;
       if (!shown || part.spots.length === 0) continue;
       part.spots.forEach((t, i) => {
-        const look = leafLook(part.species, season, t.tint, Math.round(t.x * 100) * 7 + Math.round(t.z * 100));
-        c.copy(leafTint(part.species, c.set(look.color))).multiplyScalar(0.85 + t.tint * 0.3);
+        const colour = leafColor(part.species, season, t.tint, Math.round(t.x * 100) * 7 + Math.round(t.z * 100));
+        c.copy(tintOf(part.species, colour)).multiplyScalar(0.85 + t.tint * 0.3);
         part.leaves.setColorAt(i, c);
       });
       part.leaves.instanceColor!.needsUpdate = true;
@@ -283,19 +292,29 @@ export function buildTrees(
   /** A tree's opacity in `part` at `now`: fading out of the part it left, in to the one it joined, 1 otherwise. */
   const fadeOf = (part: EzPart, t: TreeSpot, now: number) =>
     t.fadeFrom === undefined ? 1 : fadeValue(t.fadeFrom === part.key, fadeProgress(now, t.fadeStart!));
-  /** Packs the live trees into their variant's instanced meshes and the stumps into the trunk mesh. */
-  const replaceEz = (now = performance.now()) => {
+  /** The model tier a tree wants from the current focus. Until the camera has one, the hill woods stay thin: there are thousands of them. */
+  const wantedTier = (t: TreeSpot) => tierFor(t.stage, t.hill, t.hill ? !!focus && isNear(t) : isNear(t));
+  /**
+   * Packs the live trees into their variant's instanced meshes and the stumps into the trunk mesh. With `cameraOnly`
+   * (no tree has moved, grown or been hidden since the last pack) only the meshes whose list of trees changed are rewritten.
+   */
+  const replaceEz = (now = performance.now(), cameraOnly = false) => {
     if (!ez) return;
-    for (const part of ez.parts.values()) part.spots = [];
+    const before = new Map<EzPart, TreeSpot[]>();
+    for (const part of ez.parts.values()) {
+      before.set(part, part.spots);
+      part.spots = [];
+    }
     const stumps: TreeSpot[] = [];
-    const picks: [TreeSpot, EzPart][] = [];
+    const picks: TreeSpot[] = [];
+    /** Whether a tree on the map is now drawn at another size, so its pick volume changes too. */
+    let resized = false;
     // The first sort (no focus yet) is not a model change a player could see, so it does not fade.
     const canFade = lodFocus !== null;
     lodFocus = focus && { ...focus };
     fading_ = [];
     for (const t of live) {
-      // Until the camera has a focus, the hill woods stay thin: there are thousands of them.
-      const tier = tierFor(t.stage, t.hill, t.hill ? !!focus && isNear(t) : isNear(t));
+      const tier = (t.tier = wantedTier(t));
       if (tier === 'none') {
         t.partKey = t.fadeFrom = undefined;
         continue;
@@ -318,50 +337,69 @@ export function buildTrees(
       } else if (t.fadeFrom !== undefined && (!canFade || now - t.fadeStart! >= FADE_MS || !ez.parts.has(t.fadeFrom) || t.fadeFrom === key)) {
         t.fadeFrom = undefined;
       }
+      if (!t.hill && t.partKey !== key && ez.parts.has(t.partKey!)) resized ||= ezScale(ez.parts.get(t.partKey!)!, t) !== ezScale(part, t);
       t.partKey = key;
       part.spots.push(t);
       if (t.fadeFrom !== undefined) {
         ez.parts.get(t.fadeFrom)!.spots.push(t);
         fading_.push(t);
       }
-      if (!t.hill) picks.push([t, part]);
+      if (!t.hill) picks.push(t);
     }
     fadeEnd = fading_.reduce((e, t) => Math.max(e, t.fadeStart! + FADE_MS), 0);
+    const changed: EzPart[] = [];
     for (const part of ez.parts.values()) {
+      const was = before.get(part)!;
+      const repack = !cameraOnly || was.length !== part.spots.length || part.spots.some((t, i) => t !== was[i]);
       if (part.spots.length > part.branches.instanceMatrix.count) grow(part);
+      // Fades move on without the list changing, so opacities are checked even where nothing else is rewritten.
+      let faded = repack;
+      part.spots.forEach((t, i) => {
+        const alpha = Math.fround(fadeOf(part, t, now));
+        if (part.fade.getX(i) !== alpha) faded = true;
+        part.fade.setX(i, alpha);
+      });
+      if (faded) part.fade.needsUpdate = true;
+      spotsOf.set(part.branches, part.spots);
+      spotsOf.set(part.leaves, part.spots);
+      if (!repack) continue;
+      changed.push(part);
       part.spots.forEach((t, i) => {
         q.setFromAxisAngle(up, t.rot);
         m.compose(at.set(t.x, t.y - 0.02, t.z), q, size.setScalar(ezScale(part, t)));
         part.branches.setMatrixAt(i, m);
         part.leaves.setMatrixAt(i, m);
-        part.fade.setX(i, fadeOf(part, t, now));
       });
-      part.fade.needsUpdate = true;
       for (const mesh of [part.branches, part.leaves]) {
         mesh.count = part.spots.length;
         mesh.instanceMatrix.needsUpdate = true;
         mesh.computeBoundingSphere();
-        spotsOf.set(mesh, part.spots);
       }
     }
-    place(trunks, stumps);
-    trunks.count = stumps.length;
-    trunks.instanceMatrix.needsUpdate = true;
-    trunks.computeBoundingSphere();
-    spotsOf.set(trunks, stumps);
+    // A camera move makes and clears no stumps.
+    if (!cameraOnly) {
+      place(trunks, stumps);
+      trunks.count = stumps.length;
+      trunks.instanceMatrix.needsUpdate = true;
+      trunks.computeBoundingSphere();
+      spotsOf.set(trunks, stumps);
+    }
     // The pick volume: a tall cylinder round every standing forest tree, so a click on a gap between leaf cards still hits.
-    picks.forEach(([t, part], i) => {
-      q.setFromAxisAngle(up, t.rot);
-      // The cylinder is as wide as the species' crown: a broad oak is not picked through a spruce-sized column.
-      const h = ezScale(part, t);
-      m.compose(at.set(t.x, t.y - 0.02, t.z), q, size.set(h * pickRadius(part.species), h, h * pickRadius(part.species)));
-      ez!.pick.setMatrixAt(i, m);
-    });
-    ez.pick.count = picks.length;
-    ez.pick.instanceMatrix.needsUpdate = true;
-    ez.pick.computeBoundingSphere();
-    spotsOf.set(ez.pick, picks.map(([t]) => t));
-    paintEz();
+    if (!cameraOnly || resized) {
+      picks.forEach((t, i) => {
+        const part = ez!.parts.get(t.partKey!)!;
+        q.setFromAxisAngle(up, t.rot);
+        // The cylinder is as wide as the species' crown: a broad oak is not picked through a spruce-sized column.
+        const h = ezScale(part, t);
+        m.compose(at.set(t.x, t.y - 0.02, t.z), q, size.set(h * pickRadius(part.species), h, h * pickRadius(part.species)));
+        ez!.pick.setMatrixAt(i, m);
+      });
+      ez.pick.count = picks.length;
+      ez.pick.instanceMatrix.needsUpdate = true;
+      ez.pick.computeBoundingSphere();
+      spotsOf.set(ez.pick, picks);
+    }
+    paintEz(changed);
   };
   /** The branch and leaf meshes of a part with room for `capacity` trees. */
   const partMeshes = (model: TreeModel, name: (kind: string) => string, hill: boolean, capacity: number) => {
@@ -414,7 +452,7 @@ export function buildTrees(
   const animateFade = (now: number) => {
     if (!ez || fading_.length === 0) return false;
     if (now >= fadeEnd) {
-      replaceEz(now);
+      replaceEz(now, true);
       return true;
     }
     for (const part of ez.parts.values()) {
@@ -476,18 +514,22 @@ export function buildTrees(
     group.visible = true;
   };
 
-  /** Tells the forest where the camera looks; trees are redrawn with the right model once the focus has moved a few units. Returns whether they were repacked (the shadows then need redrawing). */
+  /** Tells the forest where the camera looks; trees take the right model once the focus has moved a few units. Returns whether any did (the shadows then need redrawing). */
   const setFocus = (x: number, z: number, now = performance.now()) => {
     focus = { x, z };
     if (!ez || (lodFocus && Math.hypot(lodFocus.x - x, lodFocus.z - z) <= LOD_STEP)) return false;
-    replaceEz(now);
+    if (live.every((t) => wantedTier(t) === t.tier)) {
+      lodFocus = { x, z };
+      return false;
+    }
+    replaceEz(now, true);
     return true;
   };
   const recolor = (season: Season) => {
     lookSeason = season;
     winterTrunks = season === 'winter';
     if (ez) {
-      paintEz();
+      paintEz(ez.parts.values());
       return;
     }
     const f = FOLIAGE[season];
