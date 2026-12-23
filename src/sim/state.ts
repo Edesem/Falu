@@ -478,7 +478,7 @@ function generateInitialState(seed: number, villageName: string, kind: 'bare' | 
   const founders = [...start.families, start.saxonFamily];
   const chosen = options.culture && founders.find((f) => f.culture === options.culture);
   const families = kind === 'village' ? setup.families : [chosen || setup.families[(Math.abs(seed) + setup.families.length - 1) % setup.families.length]];
-  const map0 = generateMap(seed, plan?.clearing, terrainStyleFor(options, seed), size);
+  const map0 = generateMap(seed, plan?.clearing, terrainStyleFor(seed, options), size);
   const state: GameState = {
     villageName,
     location: villageLocation(seed, options.region),

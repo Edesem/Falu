@@ -56,8 +56,9 @@ This is the MVP: one village, two years, families, winter and a harvest festival
   News (6) and Know-how (7); Esc closes it. Know-how is the village's progression tree: branches are columns,
   tiers (Homestead, Village, Large village, Market town) are rows. Each building is learned in two steps: finish its
   deed by hand (chop 50 wood, gather 30 stone, pick 40 berries, build a house…), then spend Renown to take the node
-  (some cost nothing and are taken for you). The Build menu says "Learn X in Know-how" and opens the panel. Meeting a tier's
-  requirements (families, houses, a green, festivals held) moves the village up with a Renown reward and opens the next
+  (some cost nothing and are taken for you). A locked building in the Build menu says "Learn X in Know-how" and opens
+  the panel, or has a Learn button once the deed is done. Meeting a tier's requirements (families, houses, a green,
+  festivals held) moves the village up with a Renown reward and opens the next
   tier's nodes; nothing is ever lost. Click a villager or building for its card.
   In Families each family is one line; click it to see its people, and click a name to lock the camera onto them (or use Follow on their card). Turning and zooming keep them in view; moving the view, or clicking the name again, lets go.
   ☰ in the top bar holds sound, Cozy mode, save, load and new game.

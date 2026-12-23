@@ -46,6 +46,17 @@ describe('FestivalPanel preparation choices', () => {
   });
 });
 
+describe('FestivalPanel choice points', () => {
+  it('names the part of the score in words, not by its id', () => {
+    const store = new GameStore(createFullVillage());
+    store.state.festival.next = { id: 'harvest', day: store.state.day + 5 };
+    renderWith(<FestivalPanel />, store);
+    const table = screen.getByRole('button', { name: /A longer table and garlands/ });
+    expect(table.textContent).toMatch(/\(\+\d+ decorations\)/);
+    expect(table.textContent).not.toMatch(/decor\)/);
+  });
+});
+
 describe('FestivalPanel choices follow the next festival', () => {
   it('shows no choices before a next festival is known, and greys out what cannot be afforded', () => {
     const store = new GameStore(createFullVillage());

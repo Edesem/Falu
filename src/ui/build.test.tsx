@@ -12,6 +12,7 @@ import { Inspector } from './Inspector';
 import { pickJob } from './testing/jobMenu';
 import { pickOption } from './testing/pickOption';
 import { lockAll, unlockAll } from '../sim/unlocks';
+import { nodeById } from '../sim/progression';
 import { addBuilding, markPlot } from '../sim/building';
 import { useKeyboardControls } from './useKeyboardControls';
 import { removeAt } from '../view/removeTarget';
@@ -687,7 +688,65 @@ describe('the build menu link to Know-how (hidden tiers)', () => {
   });
 });
 
+describe('the build menu on a node ready to learn', () => {
+  it('shows the Learn button and no second link to Know-how', () => {
+    const store = new GameStore(createFullVillage());
+    lockAll(store.state);
+    store.state.progression.tier = 0;
+    store.state.gathered = { food: 40 };
+    renderWith(<BuildMenu />, store);
+    openTab('Jobs');
+    const card = within(screen.getByTestId('build-gatherersHut'));
+    expect(card.getByRole('button', { name: /^Learn(?! .* in Know-how)/ })).toBeTruthy();
+    expect(card.queryByRole('button', { name: /in Know-how/ })).toBeNull();
+  });
+});
+
 describe('the unlock celebration', () => {
+  it('does not offer to learn what the village lacks the Renown for', () => {
+    const store = new GameStore(createFullVillage());
+    lockAll(store.state);
+    store.state.renown = 0;
+    renderWith(<UnlockCelebration />, store);
+    act(() => {
+      store.state.gathered.wood = 50;
+      store.dispatch({ type: 'setFeast', amount: 0 });
+    });
+    const text = screen.getByTestId('celebration').textContent;
+    expect(text).not.toMatch(/You can now learn/);
+    expect(text).toMatch(/woodcutter.* needs 2 Renown/i);
+  });
+
+  it('does not promise both of two nodes when the Renown covers only one', () => {
+    const store = new GameStore(createFullVillage());
+    lockAll(store.state);
+    store.state.renown = Math.max(nodeById('woodcutterHut').renownCost, nodeById('quarry').renownCost);
+    renderWith(<UnlockCelebration />, store);
+    act(() => {
+      Object.assign(store.state.gathered, { wood: 50, stone: 30 });
+      store.dispatch({ type: 'setFeast', amount: 0 });
+    });
+    const text = screen.getByTestId('celebration').textContent;
+    expect(text).not.toMatch(/You can now learn .* and /);
+    expect(text).toMatch(/not enough Renown for both/i);
+  });
+
+  it('does not announce a node again when its deed is undone and redone', () => {
+    const store = new GameStore(createFullVillage());
+    lockAll(store.state);
+    renderWith(<UnlockCelebration />, store);
+    const food = (n: number) =>
+      act(() => {
+        store.state.gathered.food = n;
+        store.dispatch({ type: 'setFeast', amount: 0 });
+      });
+    food(40);
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss celebration' }));
+    food(0);
+    food(40);
+    expect(screen.queryByTestId('celebration')).toBeNull();
+  });
+
   it('sums up a long list of nodes that became available at once', () => {
     const store = new GameStore(createFullVillage());
     lockAll(store.state);
@@ -711,7 +770,6 @@ describe('the unlock celebration', () => {
     });
     expect(screen.getByTestId('celebration').textContent).toMatch(/gatherer’s hut.*Know-how/i);
   });
-
 
   it('congratulates the village when a building is unlocked', () => {
     const store = new GameStore(createFullVillage());

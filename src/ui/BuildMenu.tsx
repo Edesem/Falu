@@ -159,11 +159,12 @@ export function BuildMenu() {
   const knowHowLink = (what: Unlockable) => {
     // A node in a tier not yet reached is hidden in the panel: do not send the player to look for it.
     const node = nodeGranting(what);
-    if (!node || node.tier > state.progression.tier) return null;
+    // Nor is a second way there needed when the Learn button is already on the card.
+    if (!node || node.tier > state.progression.tier || learnable(what)) return null;
     return (
-    <button className="small kh-link" onClick={() => openPanel('knowhow', node.id)}>
-      Learn {UNLOCK_NAMES[what]} in Know-how
-    </button>
+      <button className="small kh-link" onClick={() => openPanel('knowhow', node.id)}>
+        Learn {UNLOCK_NAMES[what]} in Know-how
+      </button>
     );
   };
   const pathLocked = !isUnlocked(state, 'street');

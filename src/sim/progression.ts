@@ -131,6 +131,8 @@ export interface ProgressionState {
   taken: string[];
   /** Indexes of the tiers just reached that the screen has not yet celebrated, oldest first (one day can reach several). */
   promoted?: number[];
+  /** The highest tier whose Renown is already given, so a tier the dev menu lowered does not pay again. */
+  paidTier?: number;
   /** The tier the last season summary spoke of, so a new tier is told there once. */
   toldTier?: number;
 }
@@ -143,8 +145,11 @@ export const NODES = DATA.nodes;
 /** How every line about a learned node opens, and what ties the ones of one day together. */
 const LEARNED = 'The village learned';
 
+/** Nodes by id: `ruleModifier` looks them up in the daily forecast. */
+const NODE_BY_ID = new Map(NODES.map((n) => [n.id, n]));
+
 export function nodeById(id: string): ProgressionNode {
-  const node = NODES.find((n) => n.id === id);
+  const node = NODE_BY_ID.get(id);
   if (!node) throw new Error(`Unknown progression node: ${id}`);
   return node;
 }
@@ -314,7 +319,7 @@ export const newProgression = (): ProgressionState => ({ tier: 0, taken: [], tol
 export function ruleModifier(state: Pick<GameState, 'progression'>, modifier: string): number {
   let value = 1;
   for (const id of state.progression.taken) {
-    const node = NODES.find((n) => n.id === id); // an id removed from the data is ignored, not a crash
+    const node = NODE_BY_ID.get(id); // an id removed from the data is ignored, not a crash
     for (const g of node?.grants ?? []) if (g.kind === 'rule' && g.modifier === modifier) value *= g.value;
   }
   return value;
@@ -322,7 +327,7 @@ export function ruleModifier(state: Pick<GameState, 'progression'>, modifier: st
 
 /** Takes a node: spends Renown, records it, applies its grants. Returns why not, or null. */
 export function learnNode(state: GameState, id: string): string | null {
-  const node = NODES.find((n) => n.id === id);
+  const node = NODE_BY_ID.get(id);
   if (!node) return 'Nothing like that to learn';
   const st = nodeState(state, id);
   if (st === 'taken') return `${node.name} is already learned`;
@@ -347,7 +352,10 @@ export function checkTier(state: GameState): void {
     (state.progression.promoted ??= []).push(state.progression.tier);
     addLog(state, 'growth', `${state.villageName} grew from ${p.current.name.en} (${p.current.name.hu}) to ${p.next.name.en} (${p.next.name.hu}).`, { chronicle: true, topic: p.next.name.en });
     if (state.buildings.some((b) => b.kind === 'villageHall')) addLog(state, 'growth', `The ${p.current.hall.en.toLowerCase()} has grown into a ${p.next.hall.en.toLowerCase()} (${p.next.hall.hu}).`, { chronicle: true, topic: p.next.name.en });
-    grantRenown(state, p.next.reward, `reaching ${p.next.name.en} status`, p.next.name.en);
+    if (state.progression.tier > (state.progression.paidTier ?? 0)) {
+      state.progression.paidTier = state.progression.tier;
+      grantRenown(state, p.next.reward, `reaching ${p.next.name.en} status`, p.next.name.en);
+    }
   }
 }
 
@@ -366,7 +374,7 @@ export function isUnlocked(state: Pick<GameState, 'progression'>, what: Unlockab
 export function unlockedList(state: Pick<GameState, 'progression'>): Unlockable[] {
   const out: Unlockable[] = [];
   for (const id of state.progression.taken) {
-    for (const g of NODES.find((n) => n.id === id)?.grants ?? []) if (g.kind === 'building' && !out.includes(g.building)) out.push(g.building);
+    for (const g of NODE_BY_ID.get(id)?.grants ?? []) if (g.kind === 'building' && !out.includes(g.building)) out.push(g.building);
   }
   return out;
 }
