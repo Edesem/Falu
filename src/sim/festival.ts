@@ -1,12 +1,12 @@
 import balance from './balance.json';
 import festivalData from './festivals.json';
 import families from './families.json';
-import { beautyOf, streetIsClean } from './beauty';
+import { beautyOf, cleanStreetNeed, streetIsClean } from './beauty';
 import { grantRenown } from './renown';
 import { familyName, nameOfSex } from './names';
 import { fameLevel, fameProducts, famousTrades, recordPrize } from './fame';
 import { nextRandom } from './rng';
-import { addStock, goodName, productDefs, stockOf } from './workshops';
+import { addStock, goodName, hasLearned, isProduct, productDefs, stockOf } from './workshops';
 import { activeFamilies, addLog, ageGroupOf, marryFoundingCouple, type Culture, type Family, type FamilyCandidate, type GameState, type WorkJob } from './state';
 import { calendarOf, capitalise, SEASONS, YEAR_DAYS, type Season } from './calendar';
 import { familyFoodNeed, fonoWarm, leave } from './winter';
@@ -134,7 +134,7 @@ export function carolSingers(state: GameState): GameState['villagers'] {
   return state.villagers.filter((v) => v.age >= balance.fono.minAge && (v.job === 'musician' || isYoung(v)));
 }
 
-const REQUIREMENTS: Record<FestivalRequirement, { label: string; problem: string; met: (state: GameState, id: string) => boolean }> = {
+const REQUIREMENTS: Record<FestivalRequirement, { label: string; problem: string | ((state: GameState) => string); met: (state: GameState, id: string) => boolean }> = {
   green: { label: 'A village green', problem: 'Build a village green', met: (s) => s.buildings.some((b) => b.kind === 'green' && b.done) },
   musician: { label: 'A musician', problem: 'Assign at least one musician', met: (s) => s.villagers.some((v) => v.job === 'musician') },
   singers: { label: 'Two young singers', problem: 'Find at least two young singers', met: (s) => carolSingers(s).length >= 2 },
@@ -148,14 +148,20 @@ const REQUIREMENTS: Record<FestivalRequirement, { label: string; problem: string
   },
   well: { label: 'A well', problem: 'Build a well', met: (s) => s.buildings.some((b) => b.kind === 'well' && b.done) },
   // A tidy main street is one that passes enough houses (the beauty score's tidy streets).
-  street: { label: 'A street past the houses', problem: `Lay a street past at least ${balance.beauty.cleanStreet} houses`, met: (s) => streetIsClean(s) },
+  street: { label: 'A street past the houses', problem: (s) => {
+      const need = cleanStreetNeed(s);
+      return need === 1 ? 'Lay a street past your house' : `Lay a street past at least ${need} houses`;
+    }, met: (s) => streetIsClean(s) },
   feast: { label: 'Food set aside for the feast', problem: 'Set food aside for the feast', met: (s) => s.festival.feast > 0 },
 };
 
 export function festivalProblems(state: GameState, id = 'harvest'): string[] {
   return festivalById(id)
     .requirements.filter((r) => !REQUIREMENTS[r].met(state, id))
-    .map((r) => REQUIREMENTS[r].problem);
+    .map((r) => {
+      const { problem } = REQUIREMENTS[r];
+      return typeof problem === 'string' ? problem : problem(state);
+    });
 }
 
 /** The festivals ahead, soonest first (at most `limit`), with the name the village would use and the days left. */
@@ -205,6 +211,12 @@ export function festivalWarnings(state: GameState, id?: string): string[] {
 /** The choices a festival offers; none for an unknown festival or one that leaves them out. */
 export function festivalChoices(id: string): FestivalChoice[] {
   return calendar.find((d) => d.id === id)?.choices ?? [];
+}
+
+/** The choices to list for this village: one that costs a product waits until the village has learned to make it (a prepared one stays, so it can be taken back). */
+export function offeredChoices(state: GameState, id: string): FestivalChoice[] {
+  const made = state.festival.prepared?.[id] ?? [];
+  return festivalChoices(id).filter((c) => made.includes(c.id) || Object.keys(c.cost).every((r) => !isProduct(r) || hasLearned(state, r)));
 }
 
 /** 0 poor, 1 good, 2 great, 3 legendary. */

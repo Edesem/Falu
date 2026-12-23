@@ -216,6 +216,7 @@ describe('FestivalPanel product choices', () => {
     const store = new GameStore(createFullVillage());
     addBuilding(store.state, 'green', { x: 21, y: 16, rot: 0 }, { done: true });
     store.state.festival.next = { id: 'stMartin', day: store.state.day + 5 };
+    store.state.progression.taken.push('dairy');
     renderWith(<FestivalPanel />, store);
     const button = () => screen.getByRole('button', { name: /board of cheese/ }) as HTMLButtonElement;
     expect(button().disabled).toBe(true);
@@ -223,5 +224,21 @@ describe('FestivalPanel product choices', () => {
     store.state.products.cheese = 10;
     renderWith(<FestivalPanel />, store);
     expect(button().disabled).toBe(false);
+  });
+});
+
+describe('FestivalPanel choices that cost a product', () => {
+  beforeEach(() => setFestivalCalendar(FESTIVALS));
+
+  it('leaves out the cheese board until the dairy is learned', () => {
+    const store = new GameStore(createFullVillage());
+    store.state.festival.next = { id: 'stMartin', day: store.state.day + 5 };
+    renderWith(<FestivalPanel />, store);
+    expect(screen.getByRole('button', { name: /Roast geese/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /board of cheese/ })).toBeNull();
+    cleanup();
+    store.state.progression.taken.push('dairy');
+    renderWith(<FestivalPanel />, store);
+    expect(screen.getByRole('button', { name: /board of cheese/ })).toBeTruthy();
   });
 });

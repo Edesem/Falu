@@ -1,7 +1,7 @@
 import balance from './balance.json';
 import { addBuilding } from './building';
 import { applyCommand } from './commands';
-import { canHold, festivalById, festivalChoices, festivalName, festivalNext, festivalProblems, festivalReadiness, festivalScore, holdFestival, FESTIVALS } from './festival';
+import { canHold, festivalById, festivalChoices, festivalName, offeredChoices, festivalNext, festivalProblems, festivalReadiness, festivalScore, holdFestival, FESTIVALS } from './festival';
 import { createFullVillage, type GameState } from './state';
 
 const D = balance.daysPerSeason;
@@ -145,5 +145,26 @@ describe("St Martin's Day", () => {
     holdFestival(s, 'stMartin');
     expect(s.festival.result?.held).toBe(false);
     expect(s.festival.history?.at(-1)).toMatchObject({ id: 'stMartin', held: false });
+  });
+});
+
+describe('choices that cost a product', () => {
+  const offered = (s: GameState) => offeredChoices(s, 'stMartin').map((c) => c.id);
+
+  it('are not offered before the village has learned the product', () => {
+    expect(offered(village())).toEqual(['geese', 'bread', 'table']);
+  });
+
+  it('are offered once it is learned, stocked or not', () => {
+    const s = village();
+    s.progression.taken.push('dairy');
+    s.products.cheese = 0;
+    expect(offered(s)).toContain('cheese');
+  });
+
+  it('stay listed when already prepared, so they can be taken back', () => {
+    const s = village();
+    s.festival.prepared = { stMartin: ['cheese'] };
+    expect(offered(s)).toContain('cheese');
   });
 });

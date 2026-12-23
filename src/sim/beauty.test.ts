@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addBuilding } from './building';
 import balance from './balance.json';
-import { beautyOf, beautyScore } from './beauty';
+import { beautyOf, beautyScore, streetIsClean } from './beauty';
 import { createFullVillage, createInitialState, type GameState } from './state';
 import { festivalProblems, holdFestival } from './festival';
 import { ambitionProgress, availableAmbitions } from './goals';
@@ -39,6 +39,25 @@ describe('beauty score parts', () => {
     expect(part(s, 'trees')).toBe(2 * B.treePoints);
     s.nodes = Array.from({ length: B.treesPerHouseMax + 4 }, (_, i) => tree(h.x + 1 + i * 0.1, h.y + 2));
     expect(part(s, 'trees')).toBe(B.treesPerHouseMax * B.treePoints);
+  });
+
+  it('a tree counts once, however many houses stand near it', () => {
+    const s = bare();
+    const h = withHouse(s);
+    withHouse(s, h.x + 4, h.y);
+    s.nodes = [tree(h.x + 2, h.y), tree(h.x + 2, h.y + 1)];
+    expect(part(s, 'trees')).toBe(2 * B.treePoints);
+  });
+
+  it('shared trees are dealt out so that a house with no other tree gets one', () => {
+    const s = bare();
+    const h = withHouse(s);
+    withHouse(s, h.x + 6, h.y);
+    // As many shared trees as one house can take, listed first, then as many that only the first house reaches.
+    const shared = Array.from({ length: B.treesPerHouseMax }, (_, i) => tree(h.x + 3, h.y + i * 0.2));
+    const own = Array.from({ length: B.treesPerHouseMax }, (_, i) => tree(h.x - 3, h.y + i * 0.2));
+    s.nodes = [...shared, ...own];
+    expect(part(s, 'trees')).toBe(2 * B.treesPerHouseMax * B.treePoints);
   });
 
   it('a house a path passes close by is tidy; one far from any path is not', () => {
@@ -79,6 +98,38 @@ describe('what beauty feeds', () => {
     expect(festivalProblems(s, 'easter')).toContain(`Lay a street past at least ${B.cleanStreet} houses`);
     s.map.paths = [{ id: 2, width: 1.2, points: [[h.x - 10, h.y + 2], [h.x + 10 + B.cleanStreet * 6, h.y + 2]] }];
     expect(festivalProblems(s, 'easter')).not.toContain(`Lay a street past at least ${B.cleanStreet} houses`);
+  });
+
+  it('a village with one house can have a clean street', () => {
+    const s = bare();
+    const h = withHouse(s);
+    expect(festivalProblems(s, 'easter')).toContain('Lay a street past your house');
+    s.map.paths = [{ id: 2, width: 1.2, points: [[h.x - 10, h.y + 2], [h.x + 10, h.y + 2]] }];
+    expect(streetIsClean(s)).toBe(true);
+    expect(festivalProblems(s, 'easter')).not.toContain('Lay a street past your house');
+  });
+
+  it('a village with no house has no clean street', () => {
+    const s = bare();
+    s.map.paths = [{ id: 2, width: 1.2, points: [[20, 32], [40, 32]] }];
+    expect(streetIsClean(s)).toBe(false);
+  });
+
+  it('checking the street and listing the ambitions do not work out the whole score', () => {
+    const s = bare();
+    withHouse(s);
+    Object.defineProperty(s, 'nodes', {
+      get: () => {
+        throw new Error('the trees were read');
+      },
+    });
+    expect(() => streetIsClean(s)).not.toThrow();
+    expect(() => availableAmbitions(s)).not.toThrow();
+  });
+
+  it('the beauty ambition does not claim the village beat the region, as nothing judges it', () => {
+    const a = availableAmbitions(bare()).find((x) => x.id === 'prettiestVillage')!;
+    expect(`${a.text} ${a.done}`).not.toMatch(/region|prettiest/i);
   });
 
   it('the prettiest village ambition is offered, tracks the score and is met at its target', () => {

@@ -59,7 +59,7 @@ export interface AmbitionTemplate {
 
 export const AMBITION_TEMPLATES = data.ambitions as AmbitionTemplate[];
 
-/** Systems the game has. An ambition that needs one not listed here (a market town, festival judging, fame) stays hidden. */
+/** Systems the game has. An ambition that needs one not listed here (such as a market town) stays hidden. */
 const SYSTEMS: ReadonlySet<string> = new Set(['fame', 'prettiestVillage']);
 
 
@@ -278,9 +278,12 @@ export function expireGoals(s: GameState): void {
 
 const ambition = (id: string): AmbitionTemplate | undefined => AMBITION_TEMPLATES.find((a) => a.id === id);
 
+/** Out of reach for good. Kept apart from the progress, which costs more to work out (the beauty score walks the whole village). */
+const isBroken = (s: GameState, a: AmbitionTemplate): boolean => a.metric === 'selfSufficient' && s.goals.ambitions.traded;
+
 /** The ambitions the player can see: their systems exist, they are not achieved, and none is out of reach for good. */
 export function availableAmbitions(s: GameState): AmbitionTemplate[] {
-  return AMBITION_TEMPLATES.filter((a) => (!a.needs || SYSTEMS.has(a.needs)) && !s.goals.ambitions.completed.includes(a.id) && !ambitionProgress(s, a.id).broken);
+  return AMBITION_TEMPLATES.filter((a) => (!a.needs || SYSTEMS.has(a.needs)) && !s.goals.ambitions.completed.includes(a.id) && !isBroken(s, a));
 }
 
 /** How far the village has got with an ambition. `broken` means it can no longer be achieved. */
@@ -294,7 +297,7 @@ export function ambitionProgress(s: GameState, id: string): { have: number; need
       return { have: Math.min(s.villagers.reduce((m, v) => Math.max(m, v.generation ?? 1), 1), a.target), need: a.target, broken: false };
     case 'selfSufficient': {
       const need = a.target * YEAR_DAYS;
-      return { have: s.goals.ambitions.traded ? 0 : Math.min(s.day, need), need, broken: s.goals.ambitions.traded };
+      return { have: s.goals.ambitions.traded ? 0 : Math.min(s.day, need), need, broken: isBroken(s, a) };
     }
     case 'famousProduct':
       return { have: Math.min(bestFameLevel(s), a.target), need: a.target, broken: false };
