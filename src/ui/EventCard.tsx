@@ -35,7 +35,7 @@ export function EventCard() {
               >
                 {opt.label}
                 {cost && ` (${cost})`}
-                {opt.needs && problem && <small> · {problem}</small>}
+                {(opt.needs || !cost) && problem && <small> · {problem}</small>}
               </button>
             </p>
           );

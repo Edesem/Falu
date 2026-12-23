@@ -2,9 +2,10 @@ import { describe, expect, it, afterEach } from 'vitest';
 import { applyCommand } from './commands';
 import { advanceDay } from './tick';
 import { deserialize, serialize } from './save';
-import { createInitialState, type GameState } from './state';
+import { ageGroupOf, createInitialState, type GameState } from './state';
 import { GameStore } from './store';
 import balance from './balance.json';
+import { giveRumours } from './places';
 import {
   EVENTS,
   eligibleEvents,
@@ -90,7 +91,11 @@ describe('conditions', () => {
     setEventCatalogue([base({ conditions: { unheardPlace: true } })]);
     const s = fresh();
     expect(eligibleEvents(s)).toHaveLength(1);
-    for (const p of s.places) p.rumouredOn = 0;
+    giveRumours(s, 99);
+    // Those left cannot be walked to: nothing to pay for hearing of, even before anyone has looked for a way.
+    const left = s.places.filter((p) => p.rumouredOn === undefined && p.seenOn === undefined);
+    expect(left.length).toBeGreaterThan(0);
+    for (const p of left) p.cutOff = undefined;
     expect(eligibleEvents(s)).toHaveLength(0);
   });
 
@@ -260,6 +265,32 @@ describe('effects', () => {
     advanceDay(s);
     advanceDay(s);
     expect(s.events.away).toHaveLength(0);
+  });
+
+  it('lend: takes people off a hand order too, and gives the order back when they return', () => {
+    const s = fresh();
+    const tree = s.nodes.find((n) => n.kind === 'tree' && n.amount > 5)!;
+    tree.amount = 5000; // not gone by tomorrow
+    const adults = s.villagers.filter((v) => ageGroupOf(v) === 'adult');
+    for (const v of adults) expect(applyCommand(s, { type: 'orderVillager', villagerId: v.id, target: { type: 'node', id: tree.id } })).toBeNull();
+    run([{ kind: 'lend', count: 1, days: 1 }], s);
+    expect(s.events.away).toHaveLength(1);
+    const lent = s.villagers.find((v) => v.id === s.events.away[0].villagerId)!;
+    expect(lent.task).toBeUndefined();
+    advanceDay(s);
+    expect(s.events.away).toHaveLength(0);
+    expect(lent.task).toMatchObject({ type: 'gather', nodeId: tree.id });
+  });
+
+  it('lend: is refused when there is nobody to send, so nothing is gained for free', () => {
+    const s = fresh();
+    setEventCatalogue([base({ options: [{ label: 'Send', effects: [{ kind: 'lend', count: 2, days: 1 }, { kind: 'resource', resource: 'wood', amount: 80 }] }, { label: 'No', effects: [] }] })]);
+    s.events.away = s.villagers.map((v) => ({ villagerId: v.id, job: v.job, until: s.day + 3 }));
+    triggerEvent(s, 'test');
+    const wood = s.resources.wood;
+    expect(applyCommand(s, { type: 'answerEvent', option: 0 })).toBe('Nobody is free to go');
+    expect(s.resources.wood).toBe(wood);
+    expect(applyCommand(s, { type: 'answerEvent', option: 1 })).toBeNull();
   });
 
   it('goal: adds a goal to the strip', () => {

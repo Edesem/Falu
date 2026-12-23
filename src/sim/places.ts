@@ -98,24 +98,32 @@ function canWalkTo(s: GameState, at: [number, number]): boolean {
   return findPath(s, v ? homeDoor(s, v) : villageCentre(s), at, undefined, P.maxChecks) !== null;
 }
 
-/** Whether there may be a place left that nobody has heard of and that can be walked to. */
-export const unheardPlace = (s: GameState): boolean => s.places.some((p) => !isKnown(p) && p.cutOff !== lastPath(s));
+/** The nearest place nobody has heard of that can be walked to. */
+function nextUnheard(s: GameState): Place | undefined {
+  const centre = villageCentre(s);
+  return s.places
+    .filter((q) => !isKnown(q))
+    .sort((a, b) => distance(centre, a) - distance(centre, b))
+    .find((p) => {
+      // Across water with no bridge yet: no use hearing of it. Looking for a way that is not there is slow, so once per path drawn.
+      if (p.cutOff === lastPath(s)) return false;
+      if (canWalkTo(s, [p.x, p.y])) return true;
+      p.cutOff = lastPath(s);
+      return false;
+    });
+}
+
+/** Whether there is a place left that nobody has heard of and that can be walked to. */
+export const unheardPlace = (s: GameState): boolean => nextUnheard(s) !== undefined;
 
 /** Lets the village hear of up to `count` more places, the nearest that can be walked to first. Returns how many. */
 export function giveRumours(s: GameState, count: number, tell = true): number {
-  const centre = villageCentre(s);
   let given = 0;
-  for (const p of s.places.filter((q) => !isKnown(q)).sort((a, b) => distance(centre, a) - distance(centre, b))) {
-    if (given >= count) break;
-    // Across water with no bridge yet: no use hearing of it. Looking for a way that is not there is slow, so once per path drawn.
-    if (p.cutOff === lastPath(s)) continue;
-    if (!canWalkTo(s, [p.x, p.y])) {
-      p.cutOff = lastPath(s);
-      continue;
-    }
+  for (; given < count; given++) {
+    const p = nextUnheard(s);
+    if (!p) break;
     p.cutOff = undefined;
     p.rumouredOn = s.day;
-    given++;
     if (tell) s.news.push(`A rumour: ${rumourText(s, p)}`);
   }
   return given;

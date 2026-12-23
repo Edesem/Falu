@@ -1,4 +1,4 @@
-import { endRound } from './orders';
+import { endRound, endTask, orderVillager } from './orders';
 import balance from './balance.json';
 import data from './events.json';
 import { calendarOf, type Season } from './calendar';
@@ -190,27 +190,35 @@ export function rollEvent(state: GameState): void {
   triggerEvent(state, pick.id);
 }
 
-function lend(state: GameState, count: number, days: number): number {
-  const lentIds = new Set(state.events.away.map((a) => a.villagerId));
-  const free = state.villagers.filter((v) => !v.task && canWork(v) && ageGroupOf(v) === 'adult' && !lentIds.has(v.id));
-  free.sort((a, b) => Number(a.job === 'idle') - Number(b.job === 'idle') || a.id - b.id);
-  const chosen = free.slice(0, count);
-  for (const v of chosen) {
-    state.events.away.push({ villagerId: v.id, job: v.job, until: state.day + days });
+/** Who can be sent on an errand: those with a job first, then the idle, and last those working to an order given by hand. */
+function lendable(state: GameState): Villager[] {
+  const rank = (v: Villager) => (v.task ? 2 : Number(v.job === 'idle'));
+  return state.villagers
+    .filter((v) => v.task?.type !== 'go' && canWork(v) && ageGroupOf(v) === 'adult' && !isLent(state, v.id))
+    .sort((a, b) => rank(a) - rank(b) || a.id - b.id);
+}
+
+function lend(state: GameState, count: number, days: number): void {
+  for (const v of lendable(state).slice(0, count)) {
+    const t = v.task;
+    const order = t?.type === 'gather' ? ({ type: 'node', id: t.nodeId } as const) : t?.type === 'build' ? ({ type: 'building', id: t.buildingId } as const) : undefined;
+    endTask(state, v);
+    state.events.away.push({ villagerId: v.id, job: v.job, until: state.day + days, order });
     endRound(state, v);
     v.job = 'idle';
   }
-  return chosen.length;
 }
 
-/** Brings lent workers back to their jobs when their days are over. */
+/** Brings lent workers back to their jobs and orders when their days are over. */
 export function returnLent(state: GameState): void {
   const back = state.events.away.filter((a) => state.day >= a.until);
   if (back.length === 0) return;
   state.events.away = state.events.away.filter((a) => !back.includes(a));
   for (const a of back) {
     const v = state.villagers.find((x) => x.id === a.villagerId);
-    if (v && v.job === 'idle' && !v.task) v.job = a.job;
+    if (!v || v.job !== 'idle' || v.task) continue;
+    v.job = a.job;
+    if (a.order) orderVillager(state, v.id, a.order); // refused when the tree is felled or the building done: they keep to their job
   }
 }
 
@@ -310,6 +318,7 @@ function tell(state: GameState, text: string): void {
 export function optionProblem(state: GameState, opt: EventOption): string | null {
   const short = (Object.entries(opt.cost ?? {}) as [Resource, number][]).find(([r, n]) => state.resources[r] < n);
   if (short) return `Not enough ${short[0]}`;
+  if (opt.effects.some((e) => e.kind === 'lend') && lendable(state).length === 0) return 'Nobody is free to go';
   if (opt.needs === 'emptyHouse' && !hasEmptyHouse(state)) return 'You need an empty house first';
   if (opt.needs === 'emptyHouse' && state.settlers) return 'Another family is already asking for the house';
   if (opt.needs === 'unheardPlace' && !unheardPlace(state)) return 'There is nothing new to hear of';
