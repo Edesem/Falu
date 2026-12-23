@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { festivalOrHarvest, festivalName, festivalTierName } from '../sim/festival';
 import { BreadLine } from './BreadLine';
+import { EmbroideryLine } from './EmbroideryLine';
 import { CULTURE_LABELS, JOB_LABELS } from './labels';
 import { useGame } from './useGame';
 
@@ -52,6 +53,7 @@ export function FestivalResult() {
                 .join(' · ')}
             </p>
             <BreadLine bread={result.parts.bread} points={result.parts.breadPoints} />
+            <EmbroideryLine pieces={result.parts.embroidery} points={result.parts.embroideryPoints} />
             <p data-testid="festival-rewards">
               {result.renown || result.joyDays || offer ? (
                 <>

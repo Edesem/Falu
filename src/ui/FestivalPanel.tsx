@@ -3,6 +3,7 @@ import { stockOf } from '../sim/workshops';
 import { useGame } from './useGame';
 import { SCORE_PART_LABELS } from './labels';
 import { BreadLine } from './BreadLine';
+import { EmbroideryLine } from './EmbroideryLine';
 import { Icon } from './icons';
 
 export function FestivalPanel() {
@@ -46,6 +47,7 @@ export function FestivalPanel() {
         </label>
       )}
       <BreadLine bread={score.bread} points={score.breadPoints} />
+      <EmbroideryLine pieces={score.embroidery} points={score.embroideryPoints} />
       {choices.length > 0 && (
         <div className="festival-choices">
           <h3>Get ready</h3>
