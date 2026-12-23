@@ -1281,7 +1281,7 @@ export function VillageView() {
       const s = store.state;
       const want = uiRef.current.focus;
       if (want && want.n !== focusDone) {
-        // Slide the view to the goal's work, keeping the camera's angle and distance.
+        // Move the view to the place asked for, keeping the camera's angle and distance.
         focusDone = want.n;
         const y = terrainHeight(s.map, want.x, want.y);
         camera.position.add(new THREE.Vector3(want.x - controls.target.x, y - controls.target.y, want.y - controls.target.z));
