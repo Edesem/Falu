@@ -132,15 +132,32 @@ describe('pixel fonts', () => {
   it.each([400, 600, 700])('sets basic Latin in a face without ligatures at weight %i', (weight) => {
     const css = text('./pixelFonts.css');
     const faces = [...css.matchAll(/@font-face\s*\{([^}]*)\}/g)];
-    const face = faces.find((f) => f[1].includes("'Pixelify Sans'") && f[1].includes(`font-weight: ${weight};`));
-    expect(face?.[1]).toContain(`./fonts/falu-pixel-latin-${weight}.woff`);
+    const face = faces.find((f) => f[1].includes(`./fonts/falu-pixel-latin-${weight}.woff`));
+    expect(face?.[1]).toContain("font-family: 'Pixelify Sans';");
+    expect(face?.[1]).toContain(`font-weight: ${weight};`);
     expect(face?.[1]).toContain('unicode-range: U+0000-00FF,');
-    // The later of two faces for the same characters wins, so ours has to follow the package's.
-    expect(face!.index).toBeGreaterThan(css.lastIndexOf('@import'));
 
     const tables = woffTables(readFileSync(new URL(`./fonts/falu-pixel-latin-${weight}.woff`, import.meta.url)));
     expect(features(tables, 'GSUB')).not.toContain('liga');
     expect(features(tables, 'GPOS')).toEqual(expect.arrayContaining(['kern', 'mark', 'mkmk']));
     for (const char of 'fil') expect(contours(tables, char).length, char).toBeGreaterThan(0);
+  });
+
+  // A browser fetches every face whose range covers the text, drawn or not, so the package's Latin is not declared.
+  it('declares the package’s other subsets only, with its own ranges', () => {
+    const css = text('./pixelFonts.css');
+    expect(css).not.toMatch(/@import|pixelify-sans-latin-\d/);
+    const ranges = JSON.parse(text('../../node_modules/@fontsource/pixelify-sans/unicode.json')) as Record<string, string>;
+    expect(Object.keys(ranges).sort()).toEqual(['cyrillic', 'latin', 'latin-ext']);
+    const faces = [...css.matchAll(/@font-face\s*\{([^}]*)\}/g)].map((m) => m[1]);
+    for (const subset of ['cyrillic', 'latin-ext']) {
+      for (const weight of [400, 600, 700]) {
+        const file = `pixelify-sans-${subset}-${weight}-normal.woff2`;
+        const face = faces.find((f) => f.includes(file));
+        expect(face, file).toContain("font-family: 'Pixelify Sans';");
+        expect(face, file).toContain(`font-weight: ${weight};`);
+        expect(face?.match(/unicode-range: ([^;]*);/)?.[1].replace(/\s/g, ''), file).toBe(ranges[subset]);
+      }
+    }
   });
 });

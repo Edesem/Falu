@@ -25,28 +25,28 @@ colors:
   peak-light: "#e2784a"
 typography:
   display:
-    fontFamily: "'Falu Pixel Digits', 'Pixelify Sans', system-ui, sans-serif"
+    fontFamily: "'Falu Pixel Digits', 'Falu Pixel Accents', 'Pixelify Sans', system-ui, sans-serif"
     fontSize: "32px"
     fontWeight: 700
     lineHeight: 1
     letterSpacing: "0"
   headline:
-    fontFamily: "'Falu Pixel Digits', 'Pixelify Sans', system-ui, sans-serif"
+    fontFamily: "'Falu Pixel Digits', 'Falu Pixel Accents', 'Pixelify Sans', system-ui, sans-serif"
     fontSize: "24px"
     fontWeight: 700
     lineHeight: 1.1
   title:
-    fontFamily: "'Falu Pixel Digits', 'Pixelify Sans', system-ui, sans-serif"
+    fontFamily: "'Falu Pixel Digits', 'Falu Pixel Accents', 'Pixelify Sans', system-ui, sans-serif"
     fontSize: "24px"
     fontWeight: 600
     lineHeight: 1.2
   body:
-    fontFamily: "'Falu Pixel Digits', 'Pixelify Sans', system-ui, sans-serif"
+    fontFamily: "'Falu Pixel Digits', 'Falu Pixel Accents', 'Pixelify Sans', system-ui, sans-serif"
     fontSize: "16px"
     fontWeight: 400
     lineHeight: 1.35
   label:
-    fontFamily: "'Falu Pixel Digits', 'Pixelify Sans', system-ui, sans-serif"
+    fontFamily: "'Falu Pixel Digits', 'Falu Pixel Accents', 'Pixelify Sans', system-ui, sans-serif"
     fontSize: "16px"
     fontWeight: 600
     lineHeight: 1.2
@@ -151,10 +151,10 @@ A small, warm map palette: parchment and dark red-brown ink for nearly everythin
 
 ## Typography
 
-**Letters:** Pixelify Sans (400, 600, 700), bundled with `@fontsource`, so it works offline.
+**Letters:** Pixelify Sans (400, 600, 700), bundled with the game, so it works offline. Latin Extended and Cyrillic come from `@fontsource`. Basic Latin (without ligatures, since its "fi" reads as an A) and ß Ő ő Ű ű (which it draws wrongly; the face "Falu Pixel Accents") come from our copies in `src/ui/fonts/`, built by `tools/fonts/pixel_accents.py`: run it again after upgrading `@fontsource/pixelify-sans`.
 **Digits and brackets:** Silkscreen, loaded as the face "Falu Pixel Digits" for `0-9` and `( )` only (`unicode-range: U+0028-0029, U+0030-0039`, `size-adjust: 94%`). Pixelify Sans draws a 5 that reads as an S, and brackets that look like braces; Silkscreen draws them plainly.
 
-Both are set in one stack, `'Falu Pixel Digits', 'Pixelify Sans', system-ui, sans-serif`, held in `--pixel`. Font smoothing is turned off so the letters stay crisp.
+All are set in one stack, `'Falu Pixel Digits', 'Falu Pixel Accents', 'Pixelify Sans', system-ui, sans-serif`, held in `--pixel`. Font smoothing is turned off so the letters stay crisp.
 
 The big FALU title is not a font. It is drawn cell by cell in `src/ui/PixelTitle.tsx` from 6 x 8 glyphs, in red with a lit top, shaded bottom and ink outline, like the circles on the map. A screen-reader-only "Falu" sits inside the `h1` next to it.
 
