@@ -304,7 +304,7 @@ export function tierSummary(state: GameState): string | null {
   p.toldTier = p.tier;
   if (p.tier <= told) return null;
   const t = TIERS[p.tier];
-  return `Falu is now a ${t.name.en.toLowerCase()} (${t.name.hu}).`;
+  return `${state.villageName} is now a ${t.name.en.toLowerCase()} (${t.name.hu}).`;
 }
 
 /** A new game starts at the homestead with nothing learned. */

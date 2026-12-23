@@ -14,7 +14,7 @@ export function TierUp() {
   return (
     <div className="tier-up" role="dialog" aria-label="Village grew" data-testid="tier-up">
       <div className="tier-up-title">
-        <Icon name="village" size={27} /> Falu is now a {t.name.en} <i>({t.name.hu})</i>
+        <Icon name="village" size={27} /> {game.state.villageName} is now a {t.name.en} <i>({t.name.hu})</i>
       </div>
       <p>
         {t.reward > 0 && <b>+{t.reward} Renown. </b>}
