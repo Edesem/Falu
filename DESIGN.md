@@ -254,8 +254,17 @@ Dividers inside a panel are 3px dashed lines in Ink at 35%.
 - A 12px Parchment Shadow track in a frame, filled Forest Green up to an 18 x 24px Snow knob. The value is written beside the label as a percent. When all sound is off the fill turns to the drop colour, and the slider still moves.
 
 ### Progress Meter
-*A groove in the parchment that fills with green (`src/ui/PixelMeter.tsx`).*
-- A 12px Parchment Shadow track in a frame, with a flat Forest Green fill. The value is written beside it as `have/need` (600, 16px), so the bar is never the only way to read it. What is done loses its meter and gets a tick.
+*A groove that fills up, with the number beside it (`src/ui/PixelMeter.tsx`).*
+- A 12px Parchment Shadow track in an Ink frame with a flat Forest Green fill (no lit edge). The value stands to its right as `have/need` (600, 16px), right-aligned in a column, so the colour is never the only signal. In a list every track has the same length.
+
+### Village Menu
+*One panel, four tabs, one question each (`src/ui/VillagePanel.tsx`, `src/ui/villagePanel.css`): Growth (how do we grow), People (who are we), Reputation (what are we known for), Ambitions (what do we aim at).*
+- 600px wide. The height is the same on every tab, so the tabs never move under the pointer; only the part below them scrolls. It opens on Growth and remembers its tab.
+- Tabs are Buttons with an 18px icon; the open one is filled with Ink and sunk. A small red square in the corner of a tab means something waits there.
+- Tiers are four flat trays in a row: reached ones carry a pixel tick, the present one is filled with Ink.
+- Every list is a table of rows in fixed columns: icon, name, soft ink source or hint, value or Progress Meter at the right.
+- Section names are 24px (600). An explanation hides behind a small "?" Button beside the name and opens in a tray under it; it is never shown unasked.
+- Below 620px the tabs and tiers stand two by two and hints go under their names. Below 1160px the open menu lies over the goals strip and the map corner. When a card stands on the right (a villager, settlers), the menu moves left to clear it.
 
 ### Know-how Menu
 *A list of small tiles on the left, all about the picked one on the right (`src/ui/KnowHow.tsx`, `knowHow.css`). It answers, in this order: what can I learn now, what does it give, what do I still have to do.*

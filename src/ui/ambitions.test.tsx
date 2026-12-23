@@ -8,6 +8,7 @@ import { GameProvider } from './useGame';
 import { UiProvider } from './uiState';
 import { GoalsStrip } from './GoalsStrip';
 import { UnlockCelebration } from './UnlockCelebration';
+import { openVillageTab } from './testing/villageTab';
 import { VillagePanel } from './VillagePanel';
 
 beforeEach(() => localStorage.setItem('falu-goals-open', '1'));
@@ -38,9 +39,10 @@ function setup() {
 describe('Ambitions in the Village panel', () => {
   it('lists the available ambitions with progress and hides the ones waiting for later systems', () => {
     const store = setup();
+    openVillageTab('Ambitions');
     const list = screen.getByTestId('ambitions');
     expect(within(list).getByText('Reach 100 villagers')).toBeTruthy();
-    expect(within(list).getByTestId('ambition-hundredVillagers').textContent).toContain(`${store.state.villagers.length} / 100`);
+    expect(within(list).getByTestId('ambition-hundredVillagers').textContent).toContain(`${store.state.villagers.length}/100`);
     expect(within(list).getByText(/Five generations/)).toBeTruthy();
     expect(within(list).getByText(/without trading/)).toBeTruthy();
     expect(within(list).queryByText(/market town/i)).toBeNull();
@@ -48,6 +50,7 @@ describe('Ambitions in the Village panel', () => {
 
   it('pins an ambition into the goals strip, saved with the game, and unpins it', () => {
     const store = setup();
+    openVillageTab('Ambitions');
     expect(screen.queryByTestId('goal-ambition-hundredVillagers')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Pin Reach 100 villagers' }));
     expect(store.state.goals.ambitions.pinned).toBe('hundredVillagers');
@@ -69,6 +72,7 @@ describe('Ambitions in the Village panel', () => {
     expect(toast.textContent).toMatch(/Ambition achieved: Five generations/);
     expect(toast.className).toContain('big');
     expect(screen.queryByTestId('goal-ambition-fiveGenerations')).toBeNull();
+    openVillageTab('Ambitions');
     expect(within(screen.getByTestId('ambitions-done')).getByText(/Five generations/)).toBeTruthy();
   });
 
@@ -99,6 +103,6 @@ describe('Tier progress in the Village panel', () => {
     const el = screen.getByTestId('tier-progress');
     expect(el.textContent).toMatch(/Homestead/);
     expect(el.textContent).toMatch(/village/);
-    expect(el.textContent).toMatch(/2 families/);
+    expect(el.textContent).toMatch(/Families.*2\/2/);
   });
 });

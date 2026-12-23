@@ -53,7 +53,7 @@ function Work({ title, items }: { title: string; items: Progress[] }) {
           <li key={p.text} className="kh-work">
             <span className={p.have >= p.need ? 'done' : undefined}>
               {p.text}
-              {p.have >= p.need && <Icon name="tick" />}
+              {p.have >= p.need && <Icon name="check" />}
             </span>
             {p.have < p.need && <PixelMeter label={p.text} have={p.have} need={p.need} />}
           </li>
@@ -146,7 +146,7 @@ function StageDetails({ tier, state, go, heading }: DetailsProps & { tier: numbe
   return (
     <div className="kh-read">
       <h3 ref={heading} tabIndex={-1}>{stageName(tier)}</h3>
-      <Status kind={locked ? 'todo' : 'learned'} icon={locked ? 'lock' : tier === at ? 'pin' : 'tick'}>
+      <Status kind={locked ? 'todo' : 'learned'} icon={locked ? 'lock' : tier === at ? 'pin' : 'check'}>
         {locked ? 'Not reached yet' : tier === at ? 'Your village is here' : 'Your village has passed this stage'}
       </Status>
       {tier > at + 1 && (
@@ -274,7 +274,7 @@ export function KnowHow({ about }: { about?: string }) {
               return (
                 <button key={t.id} data-testid={stageId(i)} data-pick={stageId(i)} aria-pressed={pick === stageId(i)} aria-controls={detailsId} onClick={() => choose(stageId(i))}>
                   <span className="kh-name">{t.name.en}</span>
-                  <Status kind={i > at ? 'todo' : 'learned'} icon={i > at ? 'lock' : i === at ? 'pin' : 'tick'}>
+                  <Status kind={i > at ? 'todo' : 'learned'} icon={i > at ? 'lock' : i === at ? 'pin' : 'check'}>
                     {i > at ? `${needs.filter((r) => r.have >= r.need).length} of ${needs.length} done` : i === at ? 'You are here' : 'Reached'}
                   </Status>
                 </button>

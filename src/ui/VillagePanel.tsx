@@ -1,69 +1,348 @@
+import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import balance from '../sim/balance.json';
+import { beautyScore, type BeautyPart } from '../sim/beauty';
 import { activePerks, canClaim, cultureMix, CULTURES } from '../sim/cultures';
-import { beautyScore } from '../sim/beauty';
-import { fameName, fameProgress, fameProducts, MAX_FAME_LEVEL } from '../sim/fame';
-import { goodName, visibleProducts } from '../sim/workshops';
+import { fameName, fameProducts, fameProgress, MAX_FAME_LEVEL } from '../sim/fame';
 import { AMBITION_TEMPLATES, ambitionProgress, availableAmbitions } from '../sim/goals';
-import { CULTURE_COLORS, CULTURE_LABELS } from './labels';
-import { tierProgress } from '../sim/progression';
+import { TIERS, tierProgress, type Progress } from '../sim/progression';
+import type { GameState } from '../sim/state';
+import { goodName, visibleProducts } from '../sim/workshops';
+import { Icon, type IconName } from './icons';
+import { BUILDING_LABELS, CULTURE_LABELS } from './labels';
+import { PixelMeter } from './PixelMeter';
+import { RADIO_KEYS } from './radioKeys';
 import { useGame } from './useGame';
 import { useUi } from './uiState';
 
+/** One tab for each question the player opens this menu with: how do we grow, who are we, what are we known for, what do we aim at. */
+const TABS: { id: string; label: string; icon: IconName; render: () => ReactNode }[] = [
+  { id: 'growth', label: 'Growth', icon: 'plant', render: () => <Growth /> },
+  { id: 'people', label: 'People', icon: 'families', render: () => <People /> },
+  { id: 'reputation', label: 'Reputation', icon: 'medal', render: () => <Reputation /> },
+  { id: 'ambitions', label: 'Ambitions', icon: 'flag', render: () => <Ambitions /> },
+];
+
+const claimable = (s: GameState) => CULTURES.find((c) => s.identity !== c && canClaim(s, c));
+
+/** While a tab's contents scroll, the scroll keys are theirs: they stop here instead of moving the map or pausing the game. */
+function keepScrollKeys(e: KeyboardEvent<HTMLElement>) {
+  const body = e.currentTarget;
+  if (body.scrollHeight <= body.clientHeight) return;
+  if (e.key === 'ArrowUp' || e.key === 'ArrowDown' || (e.key === ' ' && e.target === body)) e.stopPropagation();
+}
+
 export function VillagePanel() {
+  const { state } = useGame();
+  const { villageTab, setVillageTab } = useUi();
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const current = TABS.find((t) => t.id === villageTab) ?? TABS[0];
+  const tier = TIERS[state.progression.tier].name.en;
+  const kind = state.identity ? `${CULTURE_LABELS[state.identity]} ${tier.toLowerCase()}` : tier;
+
+  const onTabKey = (e: KeyboardEvent, i: number) => {
+    const move = e.key === 'ArrowUp' || e.key === 'ArrowDown' ? undefined : RADIO_KEYS[e.key];
+    if (!move) return;
+    e.preventDefault();
+    const to = move(i, TABS.length);
+    setVillageTab(TABS[to].id);
+    tabRefs.current[to]?.focus();
+  };
+
+  return (
+    <section className="panel village-menu">
+      <header className="vm-head">
+        <h2>{state.villageName}</h2>
+        <p className="vm-soft">
+          {kind}
+          {state.location ? ` in ${state.location}` : ''}
+        </p>
+      </header>
+      <div role="tablist" aria-label="About the village" className="vm-tabs">
+        {TABS.map((t, i) => (
+          <button
+            key={t.id}
+            ref={(el) => {
+              tabRefs.current[i] = el;
+            }}
+            role="tab"
+            id={`village-tab-${t.id}`}
+            aria-selected={t === current}
+            aria-controls="village-tabpanel"
+            tabIndex={t === current ? 0 : -1}
+            onKeyDown={(e) => onTabKey(e, i)}
+            onClick={() => setVillageTab(t.id)}
+          >
+            <Icon name={t.icon} />
+            {t.label}
+            {t.id === 'people' && !state.identity && claimable(state) && (
+              <span className="vm-flag">
+                <span className="sr-only">, identity to claim</span>
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
+      <div className="vm-body" role="tabpanel" id="village-tabpanel" key={current.id} aria-labelledby={`village-tab-${current.id}`} tabIndex={0} onKeyDown={keepScrollKeys}>
+        {current.render()}
+      </div>
+    </section>
+  );
+}
+
+/** A section's name, what sits at its right end, and its explanation, which stays shut until the player asks for it. */
+function Heading({ title, about, end, children }: { title: string; about?: string; end?: ReactNode; children?: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  return (
+    <>
+      <div className="vm-heading">
+        <h3>{title}</h3>
+        {children && (
+          <button className="vm-help" aria-label={`About ${about}`} aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen(!open)}>
+            <Icon name="help" />
+          </button>
+        )}
+        {end}
+      </div>
+      {open && (
+        <p className="vm-about" id={id}>
+          {children}
+        </p>
+      )}
+    </>
+  );
+}
+
+const Renown = ({ amount }: { amount: number }) => (
+  <span className="vm-renown">
+    <Icon name="star" /> +{amount}
+    <span className="sr-only"> Renown</span>
+  </span>
+);
+
+const REQUIREMENTS: Record<string, { icon: IconName; label: string }> = {
+  families: { icon: 'families', label: 'Families' },
+  houses: { icon: 'village', label: 'Houses' },
+  festivals: { icon: 'festival', label: 'Festivals held' },
+};
+const requirementOf = (r: Progress) => REQUIREMENTS[r.what ?? ''] ?? { icon: 'build' as const, label: BUILDING_LABELS[r.what ?? ''] ?? r.text };
+
+/** Where the village stands among the tiers, and what the next one asks for. */
+function Growth() {
+  const { state } = useGame();
+  const { current, next, requirements } = tierProgress(state);
+  const at = TIERS.indexOf(current);
+  return (
+    <div data-testid="tier-progress">
+      <ol className="vm-tiers" aria-label="Village tiers">
+        {TIERS.map((t, i) => (
+          <li key={t.id} aria-current={i === at ? 'step' : undefined}>
+            <span className="vm-tier-name">
+              {i < at && <Icon name="check" />}
+              {t.name.en}
+            </span>
+            <span className="vm-tier-hu">{t.name.hu}</span>
+            {i < at && <span className="sr-only"> reached</span>}
+          </li>
+        ))}
+      </ol>
+      {next ? (
+        <>
+          <Heading title={`Become a ${next.name.en.toLowerCase()}`} end={<Renown amount={next.reward} />} />
+          <ul className="vm-rows vm-needs">
+            {requirements.map((r) => {
+              const { icon, label } = requirementOf(r);
+              const done = r.have >= r.need;
+              return (
+                <li key={r.text}>
+                  <Icon name={icon} />
+                  <span>{label}</span>
+                  <PixelMeter label={label} have={r.have} need={r.need} />
+                  <span className="vm-tick">
+                    {done && (
+                      <>
+                        <Icon name="check" />
+                        <span className="sr-only">Done</span>
+                      </>
+                    )}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      ) : (
+        <p>The village has grown as far as it can.</p>
+      )}
+    </div>
+  );
+}
+
+interface Perk {
+  icon: IconName;
+  name: string;
+  from: string;
+  value?: string;
+}
+
+function perksOf(state: GameState): Perk[] {
+  const perks = activePerks(state);
+  const percent = (n: number) => `${Math.round(n * 100)}%`;
+  const smiths = state.villagers.filter((v) => v.job === 'smith').length;
+  const romaBand = state.villagers.some((v) => v.job === 'musician' && state.families.find((f) => f.id === v.familyId)?.culture === 'roma');
+  const { smithSpeedMax, smithSpeedEach } = balance.work;
+  const list: (Perk | false)[] = [
+    perks.saxonBuild > 0 && { icon: 'build', name: 'Cheaper building', from: 'Saxon neighbourhood help', value: `−${percent(perks.saxonBuild)}` },
+    perks.spoilageFactor === 0 && { icon: 'stockpile', name: 'Food does not spoil', from: 'Saxon church store' },
+    perks.romaBricks && { icon: 'clayDigger', name: 'Less clay for houses', from: 'Roma brickmaking', value: `−${percent(balance.cultures.romaBrickClayDiscount)}` },
+    romaBand && { icon: 'musician', name: 'Festival points per musician', from: 'Roma band', value: String(balance.festival.romaMusicianPoints) },
+    smiths > 0 && { icon: 'smith', name: 'Faster work for others', from: smiths === 1 ? 'Smith' : `${smiths} smiths`, value: `+${percent(Math.min(smithSpeedMax, smiths * smithSpeedEach))}` },
+  ];
+  return list.filter((p): p is Perk => p !== false);
+}
+
+/** The cultures in the village, the identity it has or may claim, and the perks its people bring. */
+function People() {
   const game = useGame();
   const { notify } = useUi();
   const { state } = game;
   const mix = cultureMix(state);
-  const perks = activePerks(state);
-  const perkList = [
-    perks.saxonBuild > 0 && `Saxon neighbourhood help: building −${Math.round(perks.saxonBuild * 100)}%`,
-    perks.spoilageFactor === 0 && 'Saxon church store: food does not spoil',
-    perks.romaBricks && 'Roma brickmaking: houses need 30% less clay',
-    state.villagers.some((v) => v.job === 'musician' && state.families.find((f) => f.id === v.familyId)?.culture === 'roma') &&
-      'Roma band: musicians score 35 at the festival',
-    state.villagers.some((v) => v.job === 'smith') && 'Smiths: every other worker is faster',
-  ].filter(Boolean) as string[];
-
+  const perks = perksOf(state);
+  const need = Math.round(balance.cultures.identityShare * 100);
+  const cultures = CULTURES.filter((c) => mix[c] > 0 || state.identity === c).sort((a, b) => mix[b] - mix[a]);
+  const title = state.identity ? `${CULTURE_LABELS[state.identity]} village` : claimable(state) ? 'Ready for an identity' : 'Mixed village';
   return (
-    <section className="panel village">
-      <h2>
-        {state.villageName}
-        {state.identity ? ` — ${CULTURE_LABELS[state.identity]}` : ''}
-      </h2>
-      <p className="muted location">{state.location}</p>
-      <div className="mixbar" aria-label="Culture mix">
-        {CULTURES.filter((c) => mix[c] > 0).map((c) => (
-          <span key={c} style={{ width: `${mix[c] * 100}%`, background: CULTURE_COLORS[c] }} title={CULTURE_LABELS[c]} />
-        ))}
-      </div>
-      <ul className="mix">
-        {CULTURES.filter((c) => mix[c] > 0).map((c) => (
-          <li key={c}>
-            <span className="swatch" style={{ background: CULTURE_COLORS[c] }} />
-            {CULTURE_LABELS[c]} {Math.round(mix[c] * 100)}%{' '}
-            {state.identity !== c && canClaim(state, c) && (
-              <button className="small" onClick={() => notify(game.dispatch({ type: 'claimIdentity', culture: c }))}>
-                Claim {CULTURE_LABELS[c]} identity
-              </button>
-            )}
-          </li>
-        ))}
+    <>
+      <Heading title={title} about="identity">
+        A mixed village trades fairly with everyone. Once {need}% of the people share a culture (the mark on the bars) you can claim it as the village’s
+        identity: neighbours of that culture then give better prices, and others may give worse.
+      </Heading>
+      <ul className="vm-rows vm-cultures">
+        {cultures.map((c, i) => {
+          const share = Math.round(mix[c] * 100);
+          return (
+            <li key={c}>
+              <span>{CULTURE_LABELS[c]}</span>
+              <PixelMeter label={CULTURE_LABELS[c]} have={share} need={100} value={`${share}%`} />
+              <span className="vm-identity">
+                {state.identity === c ? (
+                  <>
+                    <Icon name="check" /> Identity
+                  </>
+                ) : canClaim(state, c) ? (
+                  <button aria-label={`Claim ${CULTURE_LABELS[c]} identity`} onClick={() => notify(game.dispatch({ type: 'claimIdentity', culture: c }))}>
+                    Claim
+                  </button>
+                ) : (
+                  i === 0 && <span className="vm-soft">Claim at {need}%</span>
+                )}
+              </span>
+            </li>
+          );
+        })}
       </ul>
-      {!state.identity && <p className="muted">A mixed village trades fairly with everyone. Claim an identity at 60%.</p>}
-      {perkList.length > 0 && (
+      {perks.length > 0 && (
         <>
-          <h3>Active perks</h3>
-          <ul className="perks">
-            {perkList.map((p) => (
-              <li key={p}>{p}</li>
+          <Heading title="Perks" />
+          <ul className="vm-rows vm-values vm-perks" aria-label="Perks">
+            {perks.map((p) => (
+              <li key={p.name}>
+                <Icon name={p.icon} />
+                <span>{p.name}</span>
+                <span className="vm-soft">{p.from}</span>
+                <b>{p.value}</b>
+              </li>
             ))}
           </ul>
         </>
       )}
+    </>
+  );
+}
+
+const BEAUTY_ICONS: Record<BeautyPart['id'], IconName> = { trees: 'land', paths: 'path', families: 'families', churches: 'church' };
+const PRODUCT_ICONS: Record<string, IconName> = { bread: 'baker', cheese: 'cheesemaker', embroidery: 'embroiderer' };
+
+/** How others see the village: how lovely it is, and what it is famous for. */
+function Reputation() {
+  return (
+    <>
       <Beauty />
-      <TierProgress />
       <Fame />
-      <Ambitions />
-    </section>
+    </>
+  );
+}
+
+function Beauty() {
+  const { state } = useGame();
+  const { total, parts } = beautyScore(state);
+  return (
+    <div className="vm-section" data-testid="beauty">
+      <Heading
+        title="Beauty"
+        about="beauty"
+        end={
+          <b className="vm-total" data-testid="beauty-total">
+            {total}
+          </b>
+        }
+      >
+        A lovely village lifts festivals and draws newcomers. It also counts towards the prettiest-village ambition.
+      </Heading>
+      <ul className="vm-rows vm-values">
+        {parts.map((p) => (
+          <li key={p.id} data-testid={`beauty-${p.id}`}>
+            <Icon name={BEAUTY_ICONS[p.id]} />
+            <span>{p.label}</span>
+            <span className="vm-soft">{p.hint}</span>
+            <b>+{p.points}</b>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Fame of each product the village has learned: its level and the way to the next. */
+function Fame() {
+  const { state } = useGame();
+  const { openPanel } = useUi();
+  const products = visibleProducts(state).filter((id) => fameProducts().includes(id));
+  if (products.length === 0) {
+    return (
+      <div className="vm-section">
+        <Heading title="Fame" />
+        <p className="vm-empty">
+          Learn a craft to become famous for it. <button onClick={() => openPanel('knowhow')}>Open Know-how</button>
+        </p>
+      </div>
+    );
+  }
+  return (
+    <div className="vm-section" data-testid="fame">
+      <Heading title="Fame" about="fame">
+        A product the village is known for sells better, draws craftspeople and lifts festivals. Its fame fades slowly if it is no longer made. The highest level is{' '}
+        {MAX_FAME_LEVEL}.
+      </Heading>
+      <ul className="vm-rows vm-fame">
+        {products.map((id) => {
+          const p = fameProgress(state, id);
+          const points = Math.floor(p.points);
+          return (
+            <li key={id} data-testid={`fame-${id}`}>
+              <Icon name={PRODUCT_ICONS[id] ?? 'product'} />
+              <span>
+                {goodName(id)}
+                <span className="vm-soft vm-under">
+                  Level {p.level}, {fameName(p.level)}
+                </span>
+              </span>
+              <PixelMeter label={`${goodName(id)} fame`} have={points} need={p.next ?? points} value={p.next === undefined ? 'Highest' : undefined} />
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 
@@ -77,104 +356,41 @@ function Ambitions() {
   const done = AMBITION_TEMPLATES.filter((a) => completed.includes(a.id));
   return (
     <>
-      <h3>Ambitions</h3>
-      <p className="muted">Long goals, all optional. Pin one to keep it on the goals strip.</p>
-      <ul className="ambitions" data-testid="ambitions">
+      <p className="vm-soft vm-intro">All optional. Pin one to follow it on the goals strip.</p>
+      <ul className="vm-rows vm-ambitions" data-testid="ambitions">
         {open.map((a) => {
           const { have, need } = ambitionProgress(s, a.id);
-          const label = a.metric === 'selfSufficient' ? `${Math.floor(have / (need / a.target))} / ${a.target} years` : `${have} / ${need}`;
+          const years = a.metric === 'selfSufficient' ? `${Math.floor(have / (need / a.target))}/${a.target} years` : undefined;
+          const isPinned = pinned === a.id;
           return (
             <li key={a.id} data-testid={`ambition-${a.id}`}>
-              <span>{a.text}</span> <span className="muted">{label} · +{a.reward} ⭐</span>
-              <button className="small" aria-pressed={pinned === a.id} aria-label={`${pinned === a.id ? 'Unpin' : 'Pin'} ${a.text}`} onClick={() => notify(game.dispatch({ type: 'pinAmbition', id: pinned === a.id ? null : a.id }))}>
-                {pinned === a.id ? '📌 Pinned' : 'Pin'}
+              <span>{a.text}</span>
+              <PixelMeter label={a.text} have={have} need={need} value={years} />
+              <Renown amount={a.reward} />
+              <button
+                className={isPinned ? 'vm-pin pinned' : 'vm-pin'}
+                aria-label={`${isPinned ? 'Unpin' : 'Pin'} ${a.text}`}
+                onClick={() => notify(game.dispatch({ type: 'pinAmbition', id: isPinned ? null : a.id }))}
+              >
+                <Icon name="pin" /> {isPinned ? 'Unpin' : 'Pin'}
               </button>
             </li>
           );
         })}
       </ul>
       {done.length > 0 && (
-        <ul className="ambitions done" data-testid="ambitions-done" aria-label="Achieved ambitions">
-          {done.map((a) => (
-            <li key={a.id}>✓ {a.text}</li>
-          ))}
-        </ul>
-      )}
-    </>
-  );
-}
-
-/** Where the village stands in the tree: its tier and what the next one asks for. */
-function TierProgress() {
-  const { state } = useGame();
-  const { current, next, requirements } = tierProgress(state);
-  return (
-    <div data-testid="tier-progress">
-      <h3>
-        {current.name.en} <span className="muted">({current.name.hu})</span>
-      </h3>
-      {next ? (
         <>
-          <p className="muted">
-            To become a {next.name.en.toLowerCase()} ({next.name.hu}): +{next.reward} ⭐
-          </p>
-          <ul className="perks">
-            {requirements.map((r) => (
-              <li key={r.text}>
-                {r.have >= r.need ? '✓ ' : ''}
-                {r.text}: {r.have}/{r.need}
+          <Heading title="Achieved" />
+          <ul className="vm-rows vm-done" data-testid="ambitions-done" aria-label="Achieved ambitions">
+            {done.map((a) => (
+              <li key={a.id}>
+                <Icon name="check" />
+                <span>{a.text}</span>
               </li>
             ))}
           </ul>
         </>
-      ) : (
-        <p className="muted">The village has grown as far as it can.</p>
       )}
-    </div>
-  );
-}
-
-/** Fame of each product the village has learned: its level and the way to the next. */
-function Fame() {
-  const { state } = useGame();
-  const products = visibleProducts(state).filter((id) => fameProducts().includes(id));
-  if (products.length === 0) return null;
-  return (
-    <div data-testid="fame">
-      <h3>Fame</h3>
-      <p className="muted">A product the village is known for sells better, draws craftspeople and lifts festivals. It fades slowly if it is no longer made.</p>
-      <ul className="perks">
-        {products.map((id) => {
-          const p = fameProgress(state, id);
-          return (
-            <li key={id} data-testid={`fame-${id}`}>
-              {goodName(id)}: level {p.level}/{MAX_FAME_LEVEL}, {fameName(p.level)}{' '}
-              <span className="muted">{p.next !== undefined ? `${Math.floor(p.points)} / ${p.next}` : 'the highest'}</span>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
-  );
-}
-
-/** How lovely the village is, and what each part adds. */
-function Beauty() {
-  const { state } = useGame();
-  const { total, parts } = beautyScore(state);
-  return (
-    <div data-testid="beauty">
-      <h3>
-        Beauty <span data-testid="beauty-total">{total}</span>
-      </h3>
-      <p className="muted">Festivals, newcomers and the prettiest-village ambition look at it.</p>
-      <ul className="perks">
-        {parts.map((p) => (
-          <li key={p.id} data-testid={`beauty-${p.id}`}>
-            {p.label}: +{p.points} <span className="muted">({p.hint})</span>
-          </li>
-        ))}
-      </ul>
-    </div>
+    </>
   );
 }

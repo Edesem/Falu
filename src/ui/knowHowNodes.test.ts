@@ -44,7 +44,7 @@ describe('where a skill stands, in one icon and a few words', () => {
 
   it('tells learned and not possible yet apart', () => {
     const s = village((v) => v.progression.taken.push('quarry'));
-    expect(status(s, 'quarry')).toEqual({ kind: 'learned', icon: 'tick', word: 'Learned' });
+    expect(status(s, 'quarry')).toEqual({ kind: 'learned', icon: 'check', word: 'Learned' });
     expect(status(s, 'dryingRack')).toEqual({ kind: 'later', icon: 'later', word: 'Not possible yet' });
   });
 

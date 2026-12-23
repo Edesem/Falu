@@ -38,7 +38,7 @@ export interface NodeStatus {
 
 export function nodeStatus(state: GameState, node: ProgressionNode): NodeStatus {
   const taken = state.progression.taken;
-  if (taken.includes(node.id)) return { kind: 'learned', icon: 'tick', word: 'Learned' };
+  if (taken.includes(node.id)) return { kind: 'learned', icon: 'check', word: 'Learned' };
   if (node.later) return { kind: 'later', icon: 'later', word: 'Not possible yet' };
   const first = node.prerequisites.filter((p) => !taken.includes(p));
   if (first.length) return { kind: 'after', icon: 'after', word: first.length === 1 ? `After ${nodeById(first[0]).name.replace(/ \(.*\)$/, '')}` : `After ${first.length} others` };

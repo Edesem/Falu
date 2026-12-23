@@ -48,6 +48,12 @@ describe('camera panning', () => {
     expect(held.codes.size).toBe(0);
   });
 
+  it('leaves alone a key the menus have used, such as an arrow that moved a tab', () => {
+    const held = new HeldKeys();
+    held.handle(key('keydown', 'ArrowRight', { defaultPrevented: true }));
+    expect(held.codes.size).toBe(0);
+  });
+
   it('forgets held keys when the window loses focus', () => {
     const held = new HeldKeys();
     held.handle(key('keydown', 'KeyS'));

@@ -148,11 +148,6 @@ button.small { font-size: 11px; padding: 0 5px; }
 .neighbour button.buy, .coin-out { color: #b23a2e; }
 .neighbour button.sell, .coin-in { color: #2f6b45; }
 .coin-out, .coin-in { font-weight: 700; }
-.mixbar { display: flex; height: 12px; border-radius: 6px; overflow: hidden; margin-bottom: 6px; }
-.mix, .perks { list-style: none; margin: 0; padding: 0; font-size: 13px; }
-.mix li { margin: 2px 0; }
-.village h3 { font-size: 13px; margin: 8px 0 2px; }
-.perks li::before { content: '✦ '; color: #8b5a2b; }
 
 .village-name small { opacity: 0.7; font-size: 11px; }
 .hints {
@@ -388,7 +383,6 @@ nav.menu-buttons button { font-size: 24px; padding: 12px 16px; }
 .menu-buttons .map-caption { font: 400 16px var(--pixel); color: var(--ink); text-align: center; min-height: 1.3em; }
 .festival-score b, .modal h2 { font-family: var(--serif); }
 .log li.chronicle { font-family: var(--serif); }
-.location { margin: -6px 0 6px; font-size: 12px; }
 
 /* City-builder HUD: the village fills the screen; panels float over it only when asked for. */
 .alerts {
@@ -511,9 +505,6 @@ nav.menu-buttons button { font-size: 24px; padding: 12px 16px; }
 @media (max-width: 640px) {
   .goals-strip { width: 170px; left: 8px; bottom: auto; top: 50%; transform: translateY(-50%); max-height: 32%; font-size: 12px; }
 }
-.ambitions { list-style: none; padding: 0; margin: 4px 0; display: flex; flex-direction: column; gap: 6px; }
-.ambitions li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.ambitions.done li { opacity: 0.75; }
 .goals-strip .goal.ambition { border-color: #d8c6a4; }
 .celebration.big { font-size: 1.15em; padding: 14px 22px; border: 2px solid #d4a017; box-shadow: 0 0 24px rgba(212, 160, 23, 0.6); }
 
@@ -750,7 +741,7 @@ body { font: 400 16px/1.35 var(--pixel); color: var(--ink); background: var(--li
 .app .goals-strip .goal.ambition { box-shadow: inset 0 0 0 var(--px) var(--parch-shade); }
 .app .goals-strip .goal-count { font-size: 16px; opacity: 1; color: var(--ink-soft); }
 .app .goals-strip .goal-toggle, .app .goals-strip .goals-toggle { font-size: 16px; padding: 0 8px; }
-.app .goals-strip .goal-bar, .app .site-progress, .app .mixbar { height: 9px; border-radius: 0; background: var(--parch-shade); box-shadow: inset 0 0 0 var(--px) var(--ink); }
+.app .goals-strip .goal-bar, .app .site-progress { height: 9px; border-radius: 0; background: var(--parch-shade); box-shadow: inset 0 0 0 var(--px) var(--ink); }
 .app .goals-strip .goal-bar > span, .app .site-progress-fill { border-radius: 0; background: var(--forest); box-shadow: inset 0 var(--px) 0 0 var(--forest-light); }
 .app .site-progress-fill { transition: none; }
 .app .name-badge { border: 0; border-radius: 0; background: var(--ink); color: var(--parch); font-size: 16px; box-shadow: var(--frame), 0 calc(2 * var(--px)) 0 0 var(--drop); }
@@ -765,9 +756,8 @@ body { font: 400 16px/1.35 var(--pixel); color: var(--ink); background: var(--li
 .app .festival-calendar li { border: 0; border-radius: 0; }
 .app .festival-calendar li.next { background: var(--parch-shade); }
 .app .festival-score b, .app .log li.chronicle { font-family: var(--pixel); }
-.app .log ul, .app .mix, .app .perks, .app .needs, .app .cozy, .app .site-status, .app .neighbour table, .app .location { font-size: 16px; }
+.app .log ul, .app .needs, .app .cozy, .app .site-status, .app .neighbour table { font-size: 16px; }
 .app .log li.chronicle { border-left: var(--px) solid var(--red); }
-.app .perks li::before { content: '+ '; color: var(--red); }
 .app .candidate, .app .neighbour, .app .house-options { border: 0; border-radius: 0; margin: var(--px); box-shadow: var(--frame); background: var(--parch); }
 .app .candidate.picked { background: var(--snow); box-shadow: inset 0 0 0 var(--px) var(--red), var(--frame); }
 .app .neighbour h3 { font-size: 16px; }
