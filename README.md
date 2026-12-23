@@ -15,7 +15,8 @@ This is the MVP: one village, two years, families, winter and a harvest festival
 - **Build**: drag to draw curved paths (hold Shift for a straight one, Esc to cancel), mark long house plots beside them (5 wood each; a villager has to build a plot first, about 10 seconds for one, faster with more), then place houses
   on plots and storehouses on open land. Nothing snaps to a grid: R/E turn a building clockwise and Q
   anticlockwise (Alt+wheel too), and the Remove tool takes back a path, an empty plot or an
-  unfinished site. Fields go on open land, reed beds by the pond (or a river or creek), clay
+  unfinished site. A finished building can be turned where it stands, for free, with Turn left and Turn
+  right on its card (15 degrees a press); houses keep facing their street. Fields go on open land, reed beds by the pond (or a river or creek), clay
   pits on clay, the hut by the forest, the green beside the street. Villagers walk faster on a paved path and keep to the paths when it is not much further. A new path is
   only marked out until a builder paves it, a metre a second, at no cost. Builders
   raise each site through foundation, walls, roof and whitewash. Some maps have a river, a creek or a big lake and some have none; paths may cross a stream (a bridge or a ford) but buildings cannot stand in one. A house also

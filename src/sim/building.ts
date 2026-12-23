@@ -18,6 +18,7 @@ import {
 } from './geom';
 import {
   BUILDING_SPECS,
+  turnKey,
   DEFAULT_HOUSE,
   type Building,
   type BuildingKind,
@@ -28,7 +29,7 @@ import {
   type Plot,
 } from './map';
 import { isSapling, isStump, type GameNode } from './nodes';
-import { endOrdersInside, endTask, markBuilt } from './orders';
+import { endOrdersInside, endTask, markBuilt, moveDoorsOut } from './orders';
 import { pathSamples } from './paths';
 import { placeDef } from './placeCards';
 import { streamBox } from './streams';
@@ -206,8 +207,13 @@ export function placementProblem(state: GameState, kind: BuildingKind, pose: Pos
   if (locked) return locked;
   const spec = BUILDING_SPECS[kind];
   const o = poseObb(kind, pose);
-  const problem = siteProblem(state, o, spec.rule);
-  if (problem) return problem;
+  return siteProblem(state, o, spec.rule) ?? ruleProblem(state, kind, pose);
+}
+
+/** Why the pose breaks the kind's own siting rule (beside the forest, on clay, at the front of a plot), or null. */
+function ruleProblem(state: GameState, kind: BuildingKind, pose: Pose): string | null {
+  const spec = BUILDING_SPECS[kind];
+  const o = poseObb(kind, pose);
   switch (spec.rule) {
     case 'open':
       return null;
@@ -364,7 +370,7 @@ function spotKeyParts(state: GameState): { base: string; forest: string } {
     }
   }
   const paths = state.map.paths.map((p) => `${p.id}:${p.points.length}:${p.width}`).join(',');
-  const base = [state.nextId, state.buildings.length, state.plots.length, state.plots.filter(plotUnbuilt).length, state.map.pads.length, state.progression.taken.length, state.nodes.length, hash >>> 0, paths].join('|');
+  const base = [state.nextId, state.buildings.length, turnKey(state.buildings), state.plots.length, state.plots.filter(plotUnbuilt).length, state.map.pads.length, state.progression.taken.length, state.nodes.length, hash >>> 0, paths].join('|');
   return { base, forest: String(wood >>> 0) };
 }
 
@@ -471,6 +477,15 @@ function addPad(state: GameState, b: Building): void {
   state.map.pads.push({ ...o, level, blend: PL.pad.blend, ownerId: b.id });
 }
 
+/** Turns a building's levelled ground with it, taking the height of a neighbour's pad it now touches (as `addPad` does). */
+function turnPad(state: GameState, b: Building): void {
+  const own = state.map.pads.find((p) => p.ownerId === b.id);
+  if (!own) return;
+  own.rot = b.rot;
+  const touching = state.map.pads.find((p) => p !== own && obbOverlap(buildingObb(b), p, PL.pad.join));
+  if (touching) own.level = touching.level;
+}
+
 export function addBuilding(
   state: GameState,
   kind: BuildingKind,
@@ -545,6 +560,50 @@ export function moveBuilding(state: GameState, buildingId: number, x: number, y:
   state.buildings = [...state.buildings.filter((o) => o !== b), moved];
   clearStumps(state, buildingObb(moved));
   endOrdersInside(state, moved);
+  return null;
+}
+
+/** The state without whatever is already in a box's way, one thing at a time, so that only new obstacles are found. */
+function withoutBlockers(state: GameState, box: Obb): GameState {
+  const free = <T>(list: T[], alone: (item: T) => Partial<GameState>) =>
+    list.filter((item) => siteProblem({ ...state, buildings: [], plots: [], places: [], nodes: [], map: { ...state.map, paths: [] }, ...alone(item) }, box, 'open') === null);
+  return {
+    ...state,
+    buildings: free(state.buildings, (b) => ({ buildings: [b] })),
+    plots: free(state.plots, (p) => ({ plots: [p] })),
+    places: free(state.places, (p) => ({ places: [p] })),
+    nodes: free(state.nodes, (n) => ({ nodes: [n] })),
+    map: { ...state.map, paths: free(state.map.paths, (p) => ({ map: { ...state.map, paths: [p] } })) },
+  };
+}
+
+/**
+ * Turns a finished building where it stands by whole placement steps (positive is clockwise on the map), for free. A house
+ * cannot be turned: it runs back into its plot, with its gate and fence on the street.
+ */
+export function rotateBuilding(state: GameState, buildingId: number, steps: number): string | null {
+  const b = state.buildings.find((o) => o.id === buildingId);
+  if (!b) return 'No such building';
+  if (!b.done) return 'Only a finished building can be turned';
+  if (b.kind === 'house') return 'A house faces the street, so it cannot be turned';
+  // Kept finer than a pointer pose, so a full circle of presses comes back to the start.
+  const rot = Math.round(((b.rot + (steps * PL.rotationStep * Math.PI) / 180) % (2 * Math.PI)) * 1e6) / 1e6;
+  const pose = { x: b.x, y: b.y, rot };
+  const others = { ...state, buildings: state.buildings.filter((o) => o !== b) };
+  // Not the unlock check: the building already stands. Only what the turn newly breaks counts, so something that crept up
+  // on it, or a hut whose forest has since been felled, does not pin it for ever.
+  const clear = withoutBlockers(others, buildingObb(b));
+  const newly = (check: (at: Pose) => string | null) => {
+    const after = check(pose);
+    return after === check(b) ? null : after;
+  };
+  const problem = newly((at) => siteProblem(clear, poseObb(b.kind, at), BUILDING_SPECS[b.kind].rule)) ?? newly((at) => ruleProblem(others, b.kind, at));
+  if (problem) return problem;
+  b.rot = rot;
+  turnPad(state, b);
+  clearStumps(state, buildingObb(b));
+  endOrdersInside(state, b, 'the turned building');
+  moveDoorsOut(state, b);
   return null;
 }
 

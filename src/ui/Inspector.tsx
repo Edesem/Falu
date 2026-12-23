@@ -216,6 +216,16 @@ export function Inspector() {
       {b.kind === 'woodcutterHut' && b.done && <ForestCard state={state} hutId={b.id} />}
       {b.done && workshopJobsOf(b.kind).map((job) => <WorkshopCard key={job} state={state} job={job} />)}
       {b.kind === 'house' && b.done && <HouseUpgrades key={b.id} state={state} buildingId={b.id} />}
+      {b.done && b.kind !== 'house' && (
+        <p>
+          <button className="small" onClick={() => notify(game.dispatch({ type: 'rotateBuilding', buildingId: b.id, steps: -1 }))}>
+            Turn left
+          </button>{' '}
+          <button className="small" onClick={() => notify(game.dispatch({ type: 'rotateBuilding', buildingId: b.id, steps: 1 }))}>
+            Turn right
+          </button>
+        </p>
+      )}
       {b.done && BUILDING_SPECS[b.kind].movable && (
         <p>
           <button
