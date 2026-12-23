@@ -1,6 +1,6 @@
 import { applyCommand } from './commands';
 import { addBuilding, applyBuilderWork } from './building';
-import { HOUSE_UPGRADES, upgradeCost } from './houseUpgrades';
+import { HOUSE_UPGRADES, upgradeCost, upgradeProblem } from './houseUpgrades';
 import { lockAll, unlockAll } from './unlocks';
 import { createOpenFullVillage as createFullVillage } from './testing/openMap';
 import { advanceDay } from './tick';
@@ -126,5 +126,20 @@ describe('house upgrades', () => {
     advanceDay(s);
     expect(h.upgrade!.progress).toBe(0); // nobody builds: nothing moves
     expect(up(s, h, 'whitewash', 'constructor')).toMatch(/already raising/);
+  });
+});
+
+describe('upgradeProblem', () => {
+  it('gives the reason the order would be refused, and changes nothing', () => {
+    const { s, h } = setup();
+    const wood = s.resources.wood;
+    expect(upgradeProblem(s, h.id, 'porch')).toBeNull();
+    expect(s.resources.wood).toBe(wood);
+    expect(h.upgrade).toBeUndefined();
+    h.house = { ...h.house!, roof: 'shingle' };
+    expect(upgradeProblem(s, h.id, 'shingleRoof')).toBe(up(s, h, 'shingleRoof'));
+    expect(upgradeProblem(s, h.id, 'shingleRoof')).toMatch(/already has/);
+    lockAll(s);
+    expect(upgradeProblem(s, h.id, 'porch')).toMatch(/Learn Porches/);
   });
 });
