@@ -312,7 +312,7 @@ export function walkProgress(s: GameState, t: Walk, dayFraction: number): number
 }
 
 /**
- * The base working day as fractions of a game day (which starts at 08:00): set out at 08:00 and arrive as soon as the distance allows (the window ends at `atWork`, about 09:00),
+ * The base working day as fractions of a game day (which starts at 08:00): set out at 08:00 and arrive as soon as the distance allows (work starts at `atWork`, about 09:00, or when they get there),
  * work until `WORK_ENDS` and then walk home, for as long as that takes (the same shape as `view/daylight.ts`, which a test checks, since
  * the sim may not import from the view). `walkerSpot` stretches the walks for far spots.
  */
@@ -808,7 +808,7 @@ export function startDay(s: GameState): void {
 export function onBuildSite(s: GameState, v: Villager, t: Extract<Task, { type: 'build' }>, site: Building, at: number): boolean {
   const spot = buildSpot(s, site, v.id);
   const from = yardOf(s, v);
-  const routeDays = Math.min(WORK_DAY.atWork, pathLength(routeBetween(s, from, spot)) / walkUnitsPerDay(s));
+  const routeDays = pathLength(routeBetween(s, from, spot)) / walkUnitsPerDay(s);
   if (at < routeDays) return false;
   const lead = t.lead;
   if (!lead) return true;

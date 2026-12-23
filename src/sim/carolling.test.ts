@@ -140,4 +140,22 @@ describe('Christmas carolling', () => {
     const [a, b] = [0.87, 0.92].map((f) => villagerPosition(s, v, f));
     expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeLessThan(walkUnitsPerDay(s) * 0.05 + 1);
   });
+
+  it('a singer who works far off comes to the round at a walking pace, and joins it late', () => {
+    const s = carolDay();
+    s.nodes = [];
+    const v = s.villagers.find((x) => x.id === 9001)!;
+    v.job = 'woodcutter';
+    const hut = addBuilding(s, 'woodcutterHut', { x: 48, y: 14, rot: 0 }, { done: true });
+    holdFestival(s, 'carolling');
+    const from = villagerPosition(s, v, 0.789);
+    expect(Math.hypot(from[0] - hut.x, from[1] - hut.y)).toBeLessThan(4);
+    const step = 0.0005;
+    let at = from;
+    for (let f = 0.789 + step; f < 0.9995; f += step) {
+      const next = villagerPosition(s, v, f);
+      expect(Math.hypot(next[0] - at[0], next[1] - at[1]), `at ${f}`).toBeLessThan(walkUnitsPerDay(s) * step * 1.05 + (f > 0.86 ? 0.5 : 0));
+      at = next;
+    }
+  });
 });

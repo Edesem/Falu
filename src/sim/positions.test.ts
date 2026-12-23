@@ -1,3 +1,4 @@
+import { stepRounds } from './rounds';
 import { stepWork, walkable, walkUnitsPerDay, WORK_DAY } from './orders';
 import { isIndoors } from './bedtime';
 import { bedOf } from './orders';
@@ -597,6 +598,40 @@ describe('long walks keep the walking pace', () => {
   it('does not hurry someone out to a field 30 units away in the morning', () => {
     const { s, v } = farField(30);
     expect(rush(s, v, 0, WORK_DAY.atWork)).toBeLessThan(1.05);
+  });
+
+  it('does not hurry someone out to a quarry 35 units away on a winter morning', () => {
+    const { s, v } = farField(35);
+    s.day = 3 * balance.daysPerSeason + 5;
+    const at = s.buildings.find((b) => b.kind === 'field')!;
+    addBuilding(s, 'quarry', { x: at.x, y: at.y, rot: 0 }, { done: true });
+    s.buildings = s.buildings.filter((b) => b !== at);
+    v.job = 'miner';
+    expect(rush(s, v, 0, 0.3)).toBeLessThan(1.05);
+    const work = workplaceOf(s, v);
+    const there = villagerPosition(s, v, 0.3, true);
+    expect(Math.hypot(there[0] - work[0], there[1] - work[1])).toBeLessThan(1e-6);
+  });
+
+  it.each(['woodcutter', 'farmer'] as const)('a %s far from home starts the round once they have walked there', (job) => {
+    const { s, v } = farField(60);
+    s.day = balance.daysPerSeason; // summer
+    const field = s.buildings.find((b) => b.kind === 'field')!;
+    if (job === 'woodcutter') {
+      addBuilding(s, 'woodcutterHut', { x: field.x, y: field.y, rot: 0 }, { done: true });
+      s.buildings = s.buildings.filter((b) => b !== field);
+      s.nodes = [{ id: 1, kind: 'tree', x: field.x + 4, y: field.y, amount: 33 }];
+    }
+    v.job = job;
+    let at = villagerPosition(s, v, 0, true);
+    for (let f = 0.002; f < 0.3; f += 0.002) {
+      stepRounds(s, f - 0.002, f);
+      s.dayClock = f;
+      const next = villagerPosition(s, v, f, true);
+      expect(Math.hypot(next[0] - at[0], next[1] - at[1]), `at ${f}`).toBeLessThan(0.002 * walkUnitsPerDay(s) * 1.05 + (v.round ? 0.8 : 0)); // a step of the round is a second long
+      at = next;
+    }
+    expect(v.round).toBeDefined();
   });
 
   it('does not hurry the winter company to a far fonó or home from it', () => {

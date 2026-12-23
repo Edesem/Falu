@@ -10,7 +10,7 @@ import { reveal } from './fog';
 import { JOB_SPECS, noteNothingLeft, takenToday, workerOutputMultiplier } from './jobs';
 import { nodesInReach } from './nodeWork';
 import { takeFromNode, gatherable, type GameNode } from './nodes';
-import { deposit, doorPoint, dropOffPoint, endRound, roundSpot, standingSpot, walkUnitsPerSecond, walkUnitsPerDay, wayTo, WORK_DAY } from './orders';
+import { bedOf, yardOf, deposit, doorPoint, dropOffPoint, endRound, roundSpot, standingSpot, walkUnitsPerSecond, walkUnitsPerDay, wayTo, WORK_DAY } from './orders';
 import { pathLength } from './pathfinding';
 import { workplaceOf, type Point } from './positions';
 import type { Building } from './map';
@@ -123,6 +123,8 @@ function begin(s: GameState, v: Villager, job: RoundJob): void {
   const start = workplaceOf(s, v);
   const l = v.lead;
   if (l && s.day - l.day + s.dayClock - l.at < walk(s, [l.x, l.y], start) / walkUnitsPerDay(s, l.day)) return;
+  // On the way out from home in the morning: the round waits until they are there.
+  if (!l && s.dayClock < walk(s, bedOf(s, v)?.step ?? yardOf(s, v), start) / walkUnitsPerDay(s)) return;
   // Anything else in their hands goes in the stores before they take up the work.
   if (v.carrying) deposit(s, v);
   v.lead = undefined;
