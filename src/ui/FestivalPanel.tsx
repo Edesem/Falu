@@ -1,6 +1,7 @@
 import { festivalOrHarvest, offeredChoices, festivalExpectation, festivalName, festivalReadiness, festivalWarnings, upcomingFestivals } from '../sim/festival';
 import { stockOf } from '../sim/workshops';
 import { useGame } from './useGame';
+import { SCORE_PART_LABELS } from './labels';
 import { BreadLine } from './BreadLine';
 import { Icon } from './icons';
 
@@ -59,7 +60,7 @@ export function FestivalPanel() {
                 disabled={Object.entries(c.cost).some(([r, n]) => stockOf(state, r) < (n ?? 0))}
                 onClick={() => game.dispatch({ type: 'prepareFestival', festival: nextId!, choice: c.id })}
               >
-                {c.label} (+{c.points} {c.part})
+                {c.label} (+{c.points} {SCORE_PART_LABELS[c.part]})
               </button>
             ),
           )}

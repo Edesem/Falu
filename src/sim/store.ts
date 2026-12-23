@@ -326,10 +326,10 @@ export class GameStore {
     if (completeGoal(this.state, id)) this.changed();
   }
 
-  /** Dev tool: takes every node up to tier `tier` (index), free and deed-free. */
+  /** Dev tool: takes every node up to tier `tier` (index), free and deed-free, but none above the village's tier. */
   learnAll(tier: number): void {
     for (const n of NODES) {
-      if (n.tier > tier || n.later || this.state.progression.taken.includes(n.id)) continue;
+      if (n.tier > Math.min(tier, this.state.progression.tier) || n.later || this.state.progression.taken.includes(n.id)) continue;
       this.state.progression.taken.push(n.id);
     }
     this.changed();
@@ -339,6 +339,7 @@ export class GameStore {
   setTier(tier: number): void {
     const p = this.state.progression;
     const told = p.toldTier ?? p.tier;
+    p.paidTier ??= p.tier; // what the village has now counts as paid
     p.tier = Math.max(0, Math.min(TIERS.length - 1, Math.floor(tier)));
     p.promoted = undefined;
     // A tier gained this way still gets its summary line; one given up is told afresh when regained.
