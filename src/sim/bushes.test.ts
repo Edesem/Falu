@@ -155,7 +155,7 @@ describe('the end of the berry season', () => {
     advanceDay(s);
     expect(who.task).toBeUndefined();
     const text = s.log.map((l) => l.text).join('\n');
-    expect(text).toMatch(/berry season is over/);
+    expect(text).toMatch(/berry season over/);
     expect(text).not.toMatch(/no more bushes/);
   });
 });
