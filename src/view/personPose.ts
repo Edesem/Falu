@@ -104,12 +104,29 @@ export function carry(p: Pose, tool: ToolKind | 'none'): Pose {
 function stroke(u: number): number {
   if (u < 0.5) return smooth(u / 0.5);
   if (u < 0.58) return 1;
-  if (u < 0.74) return 1 - ((u - 0.58) / 0.16) ** 2;
+  if (u < BLOW_AT) return 1 - ((u - 0.58) / (BLOW_AT - 0.58)) ** 2;
   return 0;
 }
 
+/** Where in a stroke the tool comes down, as a share of it (see `stroke`). */
+const BLOW_AT = 0.74;
+/** Seconds one stroke takes. */
+const STROKE_SECONDS = { chop: 1.9, hoe: 2.2, hammer: 1.1 } as const;
+/** A gap longer than this (a hidden tab, seconds) is not a frame: whatever landed in it is past. */
+const FRAME_GAP = 0.5;
+
+const strokes = (t: number, seconds: number, seed: number) => t / seconds + seed * 0.381;
+
+/** Whether the tool of someone at work comes down between two moments of the pose's clock. */
+export function blowLands(a: Activity, from: number, to: number, seed: number): boolean {
+  if (!(a in STROKE_SECONDS) || to - from > FRAME_GAP) return false;
+  const seconds = STROKE_SECONDS[a as keyof typeof STROKE_SECONDS];
+  const landed = (t: number) => Math.floor(strokes(t, seconds, seed) - BLOW_AT);
+  return landed(to) > landed(from);
+}
+
 const cycle = (t: number, seconds: number, seed: number) => {
-  const u = t / seconds + seed * 0.381;
+  const u = strokes(t, seconds, seed);
   return u - Math.floor(u);
 };
 
@@ -145,7 +162,7 @@ export function workPose(a: Exclude<Activity, 'rest'>, t: number, seed: number, 
   const knee = (hip: number, bend: number, side: 'R' | 'L') => (skirt ? {} : side === 'R' ? { hipR: hip, kneeR: bend } : { hipL: hip, kneeL: bend });
   switch (a) {
     case 'chop': {
-      const up = stroke(cycle(t, 1.9, seed));
+      const up = stroke(cycle(t, STROKE_SECONDS.chop, seed));
       return {
         ...REST, grip: 1, roll: STRIKE,
         lean: mix(0.42, -0.08, up), twist: mix(0.1, -0.22, up), nod: mix(0.12, 0.1, up),
@@ -155,7 +172,7 @@ export function workPose(a: Exclude<Activity, 'rest'>, t: number, seed: number, 
       };
     }
     case 'hoe': {
-      const up = stroke(cycle(t, 2.2, seed));
+      const up = stroke(cycle(t, STROKE_SECONDS.hoe, seed));
       return {
         ...REST, grip: 1, roll: STRIKE,
         lean: mix(0.6, 0.3, up), twist: mix(0.08, -0.1, up), nod: 0.1,
@@ -187,7 +204,7 @@ export function workPose(a: Exclude<Activity, 'rest'>, t: number, seed: number, 
       };
     }
     case 'hammer': {
-      const up = stroke(cycle(t, 1.1, seed));
+      const up = stroke(cycle(t, STROKE_SECONDS.hammer, seed));
       return {
         ...REST,
         lean: mix(0.3, 0.2, up), twist: mix(0.12, -0.08, up), nod: 0.15,

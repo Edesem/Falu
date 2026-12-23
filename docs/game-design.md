@@ -769,6 +769,15 @@ The music is **loosely based on the Hungarian village music of Transylvania**: a
 - **Form:** a verse sings its four lines and then the last two again (1-2-3-4-3-4). The song is sung two to four times over, most often three, plainly first and then with ornaments, before the band moves to the season's next tune. When the season or festival changes, the band finishes the verse and moves on.
 - **Sound:** still made in code, with no recordings (`src/audio/instruments.ts`): bowed strings heard through a wooden body, with bow hiss, slides and small imperfections, in a small room.
 
+## Sound effects
+
+The effects are made of village things, not of beeps: wood, paper, iron, stone and a cimbalom string, all worked out in code (`src/audio/effects.ts`).
+
+- **Clicks:** the hotbar is a wooden chest opening (and shutting, when a panel closes), a tab is a page turned, a button inside a panel is a small wooden peg, and everything in the main menu is a knock with a note of the cimbalom. One listener for the whole page (`src/ui/clickSounds.ts`) picks the sound, so new buttons have one without asking.
+- **Work:** the axe on a trunk, the pick on stone, the builder's hammer and the smith's anvil, each heard at the moment the villager's tool comes down (`blowLands`). Nothing is heard while the game is paused.
+- **Where:** the player listens from the middle of the view (`src/audio/hearing.ts`). Work is loud when the camera is close, softer towards the edge of the view and as it zooms out, and silent off screen or from high up; it comes from the left or right as it is seen.
+- **Variety:** each sound has six takes, never the same one twice running, with the pitch and loudness of every blow a little different.
+
 ## Open questions and next steps
 
 ### Open questions

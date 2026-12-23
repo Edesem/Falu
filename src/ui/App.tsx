@@ -3,6 +3,7 @@ import { AudioEngine } from '../audio/engine';
 import { GameStore, shouldAutosave } from '../sim/store';
 import { VillageView } from '../view/VillageView';
 import { AudioProvider, useGameSounds } from './audio';
+import { useClickSounds } from './clickSounds';
 import { DayBanner } from './DayBanner';
 import { Decisions } from './Decisions';
 import { EventCard } from './EventCard';
@@ -115,6 +116,12 @@ function Game({ onNewGame }: { onNewGame: () => void }) {
   );
 }
 
+/** Answers every click, in the menu and in the village; it needs the audio, so it sits inside its provider. */
+function ClickSounds() {
+  useClickSounds();
+  return null;
+}
+
 export function App() {
   const store = useMemo(() => new GameStore(), []);
   const audio = useMemo(() => new AudioEngine(), []);
@@ -125,6 +132,7 @@ export function App() {
     <GameProvider store={store}>
       <UiProvider>
         <AudioProvider audio={audio}>
+          <ClickSounds />
           {inMenu ? (
             <MainMenu canContinue={hasSave()} onStart={() => setInMenu(false)} />
           ) : (

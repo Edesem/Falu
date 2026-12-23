@@ -84,7 +84,11 @@ import { hallKey, loadHall, startHall } from './hallModel';
 import { loadLongHouse, startLongHouse } from './longHouse';
 import { outcropKey, outcropModel, stoneKey, stoneModel } from './stones';
 import { turnSails } from './mill';
+import { heardFrom } from '../audio/hearing';
+import { useAudio, type GameAudio } from '../ui/audio';
 import { activityOf, festivalActivity } from './activity';
+import { blowLands } from './personPose';
+import { listenerAt, workSoundOf } from './workSounds';
 import { workFocus } from './workFocus';
 import { animatePerson, disposePerson, figureScale, inheritMotion, makePerson, needsRebuild, type Person } from './people';
 
@@ -197,6 +201,8 @@ export function VillageView() {
   const mountRef = useRef<HTMLDivElement>(null);
   const uiRef = useRef(ui);
   uiRef.current = ui;
+  const audioRef = useRef<GameAudio | undefined>(undefined);
+  audioRef.current = useAudio()?.audio;
 
   useEffect(() => {
     const mount = mountRef.current!;
@@ -1304,6 +1310,7 @@ export function VillageView() {
       const frameDt = Math.min(0.5, t - lastFrame);
       const speedFactor = store.speed === 'paused' ? 0 : 1;
       walkers.prune(villagerMeshes);
+      const listener = listenerAt(camera, controls.target);
       s.villagers.forEach((v) => {
         const g = villagerMeshes.get(v.id);
         if (!g) return;
@@ -1320,6 +1327,12 @@ export function VillageView() {
         const activity = dancing ? festivalActivity(v) : activityOf(s, v, frac);
         const focus = dancing || activity === 'rest' ? null : workFocus(s, v, frac, [g.position.x, g.position.z]);
         animatePerson(g, g.position.x, g.position.z, t, activity, focus);
+        const sound = workSoundOf(v, activity);
+        // Heard as the tool comes down, if they are at it (not still walking there), in sight and near the camera.
+        if (sound && speedFactor && g.visible && g.userData.doing === activity && blowLands(activity, lastFrame, t, v.id)) {
+          const heard = heardFrom(listener, g.position.x, g.position.z);
+          if (heard) audioRef.current?.work(sound, heard);
+        }
         const lantern = g.children.find((c) => c.userData.carolLantern);
         if (carolling(s, v, frac)) {
           if (!lantern) g.add(buildCarolLantern());
