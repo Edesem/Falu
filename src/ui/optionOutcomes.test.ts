@@ -15,6 +15,20 @@ describe('optionOutcomes', () => {
     expect(optionOutcomes(fresh(), option('sweet-spring', 0))).toEqual(['+25 coins']);
   });
 
+  it('promises only the happy days that would be added', () => {
+    const s = fresh();
+    const chapel = () => optionOutcomes(s, option('ruined-chapel', 1))[1];
+    s.festival.joyUntilDay = s.day + 2;
+    expect(chapel()).toBe('Happy village for 3 more days');
+    s.festival.joyUntilDay = s.day + 4;
+    expect(chapel()).toBe('Happy village for 1 more day');
+    s.festival.joyUntilDay = s.day + 10;
+    expect(chapel()).toBe('Already happy for 10 days');
+    expect(optionOutcomes(s, option('wild-bees', 0))[0]).toContain('60% chance: +35 food, already happy for 10 days');
+    s.festival.joyUntilDay = s.day - 3;
+    expect(chapel()).toBe('Happy village for 5 days');
+  });
+
   it('shows both ways a gamble can go, with their chances', () => {
     expect(optionOutcomes(fresh(), option('wild-bees', 0))).toEqual(['60% chance: +35 food, happy village for 4 days\nOtherwise: +8 food']);
   });
