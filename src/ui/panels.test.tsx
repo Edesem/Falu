@@ -103,6 +103,17 @@ describe('JobBoard', () => {
     expect(screen.getByTestId('job-fisher-count').textContent).toBe(String(before + 1));
   });
 
+  it('does not count children as idle', () => {
+    const state = createFullVillage();
+    const [child, adult] = state.villagers;
+    for (const v of state.villagers) v.job = 'fisher';
+    child.age = 4;
+    child.job = adult.job = 'idle';
+    adult.age = 30;
+    renderWith(<JobBoard />, new GameStore(state));
+    expect(screen.getByTestId('job-idle-count').textContent).toBe('1');
+  });
+
   it('shows the refusal when a job has no free places', () => {
     const store = renderWith(<JobBoard />);
     const job = JOBS.filter((j): j is WorkJob => j !== 'idle' && !!screen.queryByRole('button', { name: `Add ${JOB_LABELS[j].toLowerCase()}` })).find(
