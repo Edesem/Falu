@@ -81,6 +81,16 @@ describe('siteStatus', () => {
     expect(siteStatus(s, b, 0.05)).toMatchObject({ state: 'working', crew: 1 }); // only the one who is there
   });
 
+  it('does not say builders are paving once the working day is over', () => {
+    const { s, id } = siteGame();
+    const b = s.buildings.find((x) => x.id === id)!;
+    const builder = s.villagers.find((v) => v.age >= 20)!;
+    builder.job = 'builder';
+    builder.paving = { from: [b.x, b.y], to: [b.x, b.y], t: 1 };
+    expect(siteStatus(s, b, 0.2).state).toBe('paving');
+    expect(siteStatus(s, b, WORK_DAY.leaveWork + 0.01).state).toBe('homeForNight');
+  });
+
   it('a younger site waits its turn while the builders finish an older one', () => {
     const { s, id } = siteGame();
     s.villagers.find((v) => v.age >= 20)!.job = 'builder';
