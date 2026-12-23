@@ -119,7 +119,7 @@ describe('v5 save fixture', () => {
   it('writes the newest version and does not shift nodes again on a v6 round trip', () => {
     const loaded = deserialize(raw);
     const json = serialize(loaded);
-    expect(JSON.parse(json).version).toBe(10);
+    expect(JSON.parse(json).version).toBe(11);
     expect(deserialize(json).nodes).toEqual(loaded.nodes);
   });
 
@@ -410,12 +410,12 @@ describe('tree wood migration (v7 to v8)', () => {
 });
 
 describe('a walk under way when the game was saved', () => {
-  it('sets out at dawn after loading, however long ago in the day it was ordered', () => {
+  it('sets out at dawn after loading a save from before the time of day was kept', () => {
     const s = createFullVillage();
     const v = s.villagers[0];
     // Ordered at 0.6 of a day in which people walked 1200 units, over a 40 unit walk.
     v.task = { type: 'go', x: 50, y: 20, fromX: 10, fromY: 20, walked: -18, previousJob: 'idle' };
-    const back = deserialize(serialize(s)).villagers[0].task;
+    const back = deserialize(JSON.stringify({ format: 'falu-save', version: 10, state: s })).villagers[0].task;
     expect(back?.type === 'go' && back.walked).toBe(0);
   });
 });

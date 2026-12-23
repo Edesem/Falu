@@ -21,13 +21,13 @@ const { atWork: START, leaveWork: END } = balance.orders.workDay;
 export const strolls = (v: Villager): boolean => v.job === 'idle' && !v.task && v.age >= S.minAge;
 
 /** One stretch of the day: walking `path` from `from` to `to`, or standing (a path of one point). */
-interface Leg {
+export interface Leg {
   from: number;
   to: number;
   path: readonly Pt[];
 }
 
-interface Plan {
+export interface Plan {
   key: string;
   /** What the village looked like when it was laid out. */
   world: string;
@@ -37,6 +37,9 @@ interface Plan {
 }
 
 const cache = new WeakMap<GameState, Map<number, Plan>>();
+
+/** A villager's plan for the day, as a save holds it. */
+export type SavedStroll = [villagerId: number, plan: Plan];
 
 const gap = (a: Pt, b: Pt) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 
@@ -281,4 +284,17 @@ export function strollPosition(s: GameState, v: Villager, anchor: Pt, dayFractio
   }
   plan.seen = Math.max(plan.seen, t);
   return spotAt(plan.legs, t) ?? from;
+}
+
+/**
+ * Today's walks as they stand, for a save. A walk laid out again from scratch would not match one that was changed
+ * part way through the day, so a loaded game is given the very same ones.
+ */
+export function exportStrolls(s: GameState): SavedStroll[] {
+  const today = [...(cache.get(s) ?? [])].filter(([, plan]) => plan.key.startsWith(`${s.day}|`));
+  return today.map(([id, plan]) => [id, plan]);
+}
+
+export function importStrolls(s: GameState, saved: SavedStroll[]): void {
+  cache.set(s, new Map(saved));
 }
