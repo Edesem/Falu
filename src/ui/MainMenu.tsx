@@ -5,8 +5,9 @@ import { graphics } from '../view/graphics';
 import { useAudio } from './audio';
 import { AudioDialog } from './AudioDialog';
 import { GRASS_LABEL, RESOLUTION_LABEL } from './graphicsLabels';
-import { type CreeksChoice, type LakeChoice, type MapSize, type NewGameOptions, type RiversChoice, type TerrainChoice, type WoodsChoice } from '../sim/newGame';
+import { MAP_SIZES, type CreeksChoice, type LakeChoice, type MapSize, type NewGameOptions, type RiversChoice, type TerrainChoice, type WoodsChoice } from '../sim/newGame';
 import type { Culture } from '../sim/state';
+import { roomForTwoRivers } from '../sim/water';
 import { useGame } from './useGame';
 import { LoadGame } from './LoadGame';
 import { LocationMap } from './LocationMap';
@@ -315,7 +316,7 @@ function NewGame({ onStart, back }: { onStart: () => void; back: () => void }) {
             { value: 'random', label: 'Random' },
             { value: 'none', label: 'None' },
             { value: 'one', label: 'One' },
-            { value: 'two', label: 'Two' },
+            { value: 'two', label: roomForTwoRivers(MAP_SIZES[mapSize].width, MAP_SIZES[mapSize].height) ? 'Two' : 'Two (one on this size)' },
           ]}
         />
         <ChoiceGroup
