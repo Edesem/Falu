@@ -234,6 +234,19 @@ describe('an order given at dawn', () => {
   });
 });
 
+describe('a standing order the next morning', () => {
+  it('has them set out at once too, not at a set hour', () => {
+    const { s, who } = setup();
+    const tree = addNode(s, who, 'tree', 5, 400);
+    order(s, who, tree.id);
+    stepWork(s, WORK_DAY.leaveWork);
+    advanceDay(s);
+    stepWork(s, 1 / DAYLIGHT_SECONDS_PER_DAY); // one second into the new day
+    const t = who.task;
+    expect(t?.type === 'gather' && t.legT).toBeGreaterThan(0);
+  });
+});
+
 describe('gatherers sharing a scarce node (#221)', () => {
   it('take turns at first pick, not always the first in the list', () => {
     const { s, who } = setup();

@@ -76,7 +76,7 @@ describe('villager positions', () => {
     const spawn = dropOffPoint(g, who);
     expect(villagerPosition(g, who, 0)).toEqual(home); // at home before the working day starts
     // The sim plays the day live, so step it to each moment before asking where they are.
-    const seen = [WORK_DAY.atWork + 0.01, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6].map((f) => {
+    const seen = [0.01, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6].map((f) => {
       stepWork(g, f);
       return villagerPosition(g, who, f);
     });
