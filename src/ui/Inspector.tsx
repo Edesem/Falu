@@ -12,12 +12,12 @@ import { storageCap } from '../sim/building';
 import { hallStage, TIERS } from '../sim/progression';
 import { fullName } from '../sim/names';
 import { explorers, isKnown, placeDef, rumourText } from '../sim/places';
-import { ageGroupOf, familyOf, JOBS, type GameState, type Job, type Task, type Villager } from '../sim/state';
+import { ageGroupOf, familyOf, JOBS, type GameState, type Job, type Resource, type Task, type Villager } from '../sim/state';
 import { BUILDING_LABELS, CULTURE_LABELS, JOB_LABELS } from './labels';
 import { NODE_LABELS, NODE_YIELD_LABELS, RESOURCE_LABELS } from './labels';
 import { goodName, isProduct, productDefs, recipes, stockOf, workshopJobsOf, workshopStatus } from '../sim/workshops';
 import type { BuildingKind } from '../sim/map';
-import { HOUSE_UPGRADES, WASH_COLOURS, upgradePercent, type UpgradeId } from '../sim/houseUpgrades';
+import { HOUSE_UPGRADES, WASH_COLOURS, upgradePercent, upgradeProblem, type UpgradeId } from '../sim/houseUpgrades';
 import { PixelSelect } from './PixelSelect';
 import { useUi } from './uiState';
 import { useGame } from './useGame';
@@ -395,8 +395,6 @@ function ForestCard({ state, hutId }: { state: GameState; hutId: number }) {
   );
 }
 
-const COST_LABELS: Record<string, string> = { wood: 'wood', reed: 'reed', clay: 'clay', stone: 'stone', coins: 'coins', food: 'food', cloth: 'cloth' };
-
 /** The house card's upgrades: what it can still get, what it costs, and the one being raised now. */
 function HouseUpgrades({ state, buildingId }: { state: GameState; buildingId: number }) {
   const game = useGame();
@@ -418,8 +416,8 @@ function HouseUpgrades({ state, buildingId }: { state: GameState; buildingId: nu
       </p>
     );
   }
-  const order = (upgrade: UpgradeId) =>
-    notify(game.dispatch({ type: 'upgradeHouse', buildingId, upgrade, value: upgrade === 'whitewash' ? wash : undefined, inscription: upgrade === 'carvedGate' ? text : undefined }));
+  const choice = (upgrade: UpgradeId) => ({ value: upgrade === 'whitewash' ? wash : undefined, inscription: upgrade === 'carvedGate' ? text : undefined });
+  const order = (upgrade: UpgradeId) => notify(game.dispatch({ type: 'upgradeHouse', buildingId, upgrade, ...choice(upgrade) }));
   return (
     <div className="house-upgrades">
       {carved && <p>Gate inscription: “{carved}”</p>}
@@ -430,13 +428,17 @@ function HouseUpgrades({ state, buildingId }: { state: GameState; buildingId: nu
       </div>
       <label>
         Gate inscription{' '}
-        <input aria-label="Gate inscription" maxLength={40} value={text} onChange={(e) => setText(e.target.value)} />
+        <input aria-label="Gate inscription" maxLength={balance.houseUpgrades.maxInscription} value={text} onChange={(e) => setText(e.target.value)} />
       </label>
-      {HOUSE_UPGRADES.map((u) => (
-        <button key={u.id} className="small" onClick={() => order(u.id)}>
-          {u.label} ({Object.entries(u.cost).map(([r, n]) => `${n} ${COST_LABELS[r] ?? r}`).join(', ')})
-        </button>
-      ))}
+      {HOUSE_UPGRADES.map((u) => {
+        const { value, inscription } = choice(u.id);
+        const problem = upgradeProblem(state, buildingId, u.id, value, inscription);
+        return (
+          <button key={u.id} className="small" disabled={problem !== null} title={problem ?? undefined} onClick={() => order(u.id)}>
+            {u.label} ({Object.entries(u.cost).map(([r, n]) => `${n} ${RESOURCE_LABELS[r as Resource].toLowerCase()}`).join(', ')})
+          </button>
+        );
+      })}
     </div>
   );
 }

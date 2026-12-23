@@ -631,6 +631,8 @@ export function removeDecoration(state: GameState, buildingId: number): string |
   for (const r of RESOURCES) state.resources[r] += Math.floor((cost[r] ?? 0) * PL.cancelRefund);
   state.buildings = state.buildings.filter((x) => x !== b);
   state.map.pads = state.map.pads.filter((p) => p.ownerId !== b.id);
+  // Deeds count what stands, so building and removing cannot do one. A node already taken stays taken.
+  if (state.built[b.kind]) state.built[b.kind]! -= 1;
   return null;
 }
 

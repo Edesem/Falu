@@ -76,6 +76,21 @@ function faceMaterial(name: string, painted: boolean, width: number): THREE.Mesh
   return material;
 }
 
+/**
+ * A small wooden name board `width` wide and at most `maxHeight` high, lettered like the village sign and facing -z (the
+ * street side of a house's gate). A plain dark bar where there is no canvas to letter.
+ */
+export function buildNameBoard(text: string, width: number, maxHeight: number): THREE.Mesh {
+  const columns = Math.max(Math.ceil((width * ROWS) / maxHeight), text.length * 10 + 12);
+  const height = (width * ROWS) / columns;
+  const face = faceMaterial(text, false, columns);
+  const board = face
+    ? new THREE.Mesh(geo(`nameBoard${width},${height}`, () => new THREE.PlaneGeometry(width, height)), face)
+    : new THREE.Mesh(box(width, height, 0.012), mat(DARK_WOOD));
+  board.rotation.y = Math.PI;
+  return board;
+}
+
 /** The village name sign in the look of the tier: a wooden board on posts, a carved sign, a painted sign with a roof, a market town's grander one. */
 export function buildVillageSign(name: string, style: SignStyle): THREE.Group {
   const g = new THREE.Group();
