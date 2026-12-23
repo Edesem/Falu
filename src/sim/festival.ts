@@ -7,7 +7,7 @@ import { familyName, nameOfSex } from './names';
 import { fameLevel, fameProducts, famousTrades, recordPrize } from './fame';
 import { nextRandom } from './rng';
 import { addStock, goodName, hasLearned, isProduct, productDefs, stockOf } from './workshops';
-import { activeFamilies, addLog, ageGroupOf, marryFoundingCouple, type Culture, type Family, type FamilyCandidate, type GameState, type WorkJob } from './state';
+import { activeFamilies, addLog, ageGroupOf, marryFoundingCouple, type Culture, type Family, type FamilyCandidate, type FestivalResultCard, type GameState, type WorkJob } from './state';
 import { calendarOf, capitalise, SEASONS, YEAR_DAYS, type Season } from './calendar';
 import { familyFoodNeed, fonoWarm, leave } from './winter';
 import { fonoWellAttended, isYoung } from './fonoAttendance';
@@ -123,10 +123,15 @@ export function festivalName(state: GameState, def: FestivalDef): string {
   return (top && def.names[top]) || def.names.default;
 }
 
+/** What was paid for a prepared choice; a save from before prices were kept has the price in the data. */
+function pricePaid(state: GameState, id: string, choiceId: string): Partial<Record<string, number>> {
+  return state.festival.paid?.[id]?.[choiceId] ?? festivalChoices(id).find((c) => c.id === choiceId)?.cost ?? {};
+}
+
 /** The wood already spent on a festival's preparation choices; it is the bonfire, and is given back if the festival is cancelled. */
 function woodPrepared(state: GameState, id: string): number {
   const made = state.festival.prepared?.[id] ?? [];
-  return festivalChoices(id).reduce((sum, c) => sum + (made.includes(c.id) ? (c.cost.wood ?? 0) : 0), 0);
+  return made.reduce((sum, c) => sum + (pricePaid(state, id, c).wood ?? 0), 0);
 }
 
 /** Who sings at the carolling: the young singles and the musicians, old enough for the fonó. */
@@ -257,18 +262,16 @@ export function prepareFestival(state: GameState, id: string, choiceId: string):
   }
   for (const [r, n] of Object.entries(choice.cost) as [string, number][]) addStock(state, r, -n);
   ((state.festival.prepared ??= {})[id] ??= []).push(choiceId);
+  ((state.festival.paid ??= {})[id] ??= {})[choiceId] = { ...choice.cost };
   return null;
 }
 
 /** Takes a choice back and refunds it in full. */
 export function unprepareFestival(state: GameState, id: string, choiceId: string): string | null {
-  const choice = festivalChoices(id).find((c) => c.id === choiceId);
-  const made = state.festival.prepared?.[id];
-  if (!choice || !made?.includes(choiceId)) return 'That is not prepared';
+  if (!state.festival.prepared?.[id]?.includes(choiceId)) return 'That is not prepared';
   const late = preparable(state, id);
   if (late) return late;
-  for (const [r, n] of Object.entries(choice.cost) as [string, number][]) addStock(state, r, n);
-  state.festival.prepared![id] = made.filter((c) => c !== choiceId);
+  refundChoices(state, id, [choiceId]);
   return null;
 }
 
@@ -406,13 +409,13 @@ export function generateCandidate(state: GameState, others: FamilyCandidate[] = 
   };
 }
 
-function refundChoices(state: GameState, id: string): void {
-  const made = state.festival.prepared?.[id] ?? [];
-  for (const c of festivalChoices(id)) {
-    if (!made.includes(c.id)) continue;
-    for (const [r, n] of Object.entries(c.cost) as [string, number][]) addStock(state, r, n);
+/** Gives back what was paid for these prepared choices (all of them unless named). */
+function refundChoices(state: GameState, id: string, choiceIds = state.festival.prepared?.[id] ?? []): void {
+  for (const choiceId of choiceIds) {
+    for (const [r, n] of Object.entries(pricePaid(state, id, choiceId)) as [string, number][]) addStock(state, r, n);
+    delete state.festival.paid?.[id]?.[choiceId];
   }
-  if (state.festival.prepared) state.festival.prepared[id] = [];
+  if (state.festival.prepared) state.festival.prepared[id] = (state.festival.prepared[id] ?? []).filter((c) => !choiceIds.includes(c));
 }
 
 function record(state: GameState, id: string, held: boolean, score: number): void {
@@ -469,6 +472,14 @@ export function festivalIdToday(state: GameState): string | undefined {
 
 /** Keeps `festival.next` pointing at the next festival of the calendar. */
 export function updateNextFestival(state: GameState): void {
+  // What was bought for a festival the village can no longer hold could not be undone any more, so it comes back.
+  for (const [id, made] of Object.entries(state.festival.prepared ?? {})) {
+    const def = calendar.find((d) => d.id === id);
+    if (!made.length || (def && canHold(state, def))) continue;
+    refundChoices(state, id);
+    const what = def ? `the ${festivalName(state, def)}` : 'a festival no longer held';
+    addLog(state, 'festival', `The preparations for ${what} were put away; what they cost is back in store.`);
+  }
   state.festival.next = festivalNext(state);
 }
 
@@ -476,10 +487,11 @@ export function updateNextFestival(state: GameState): void {
 export function holdFestival(state: GameState, id = 'harvest'): void {
   const def = festivalById(id);
   const name = festivalName(state, def);
+  // A choice that has left the data since it was bought counts for nothing, so it is paid back.
+  refundChoices(state, id, (state.festival.prepared?.[id] ?? []).filter((made) => !festivalChoices(id).some((c) => c.id === made)));
   const problems = festivalProblems(state, id);
   if (problems.length) {
-    // A missed festival does not wipe a result the player has not read yet; the history still records it.
-    state.festival.result ??= { held: false, score: 0, problems, parts: { feast: 0, music: 0, houses: 0 }, id };
+    showResult(state, { held: false, score: 0, problems, parts: { feast: 0, music: 0, houses: 0 }, id });
     refundChoices(state, id); // nothing is lost on a festival that never happened
     record(state, id, false, 0);
     addLog(state, 'festival', `There was no ${name} this year.`);
@@ -489,6 +501,7 @@ export function holdFestival(state: GameState, id = 'harvest'): void {
   const onTable = tableProducts(state, id); // before the bread is eaten
   const burn = def.requirements.includes('firewood') ? Math.max(0, F.firewood - woodPrepared(state, id)) : 0; // the wood of its choices is already spent
   if (state.festival.prepared) state.festival.prepared[id] = []; // spent for good
+  delete state.festival.paid?.[id];
   state.resources.food -= score.spent; // the food eaten, whatever the feast counts for in the score
   if (score.bread > 0) state.products.bread -= score.bread; // the bread on the table is eaten too
   if (def.feast !== false) state.festival.feast = 0; // a festival without a feast leaves the food set aside for the next one
@@ -496,7 +509,8 @@ export function holdFestival(state: GameState, id = 'harvest'): void {
   const tier = Math.min(tierIn(id, score.total), activeFamilies(state).length < F.minFamilies ? 2 : 3);
   const renown = (def.renown ?? balance.renown.festival) * tier;
   const joyDays = def.mood?.[tier] ?? 0;
-  state.festival.result = { held: true, score: score.total, problems: [], parts: score, tier, id, renown, joyDays };
+  const result: FestivalResultCard = { held: true, score: score.total, problems: [], parts: score, tier, id, renown, joyDays };
+  showResult(state, result);
   if (id === 'harvest') state.festival.last = { day: state.day, score: score.total }; // read by goals, the market and winter as the harvest festival's result
   state.festival.held = (state.festival.held ?? 0) + 1;
   record(state, id, true, score.total);
@@ -532,6 +546,19 @@ export function holdFestival(state: GameState, id = 'harvest'): void {
   if (candidates.length === 0) return;
   picks = Math.min(picks, candidates.length);
   state.festival.offer = { candidates, picks };
+  result.offered = true;
+}
+
+/** Shows a festival's result card, or queues it behind the one not read yet. */
+function showResult(state: GameState, result: FestivalResultCard): void {
+  if (state.festival.result) (state.festival.later ??= []).push(result);
+  else state.festival.result = result;
+}
+
+/** The result card was read: the next one waiting, if any, takes its place. */
+export function dismissFestival(state: GameState): null {
+  state.festival.result = state.festival.later?.shift();
+  return null;
 }
 
 /** The chronicle line for a carolling: one for each culture among the singers, so a mixed village tells of both versions. */

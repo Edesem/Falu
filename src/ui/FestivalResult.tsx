@@ -6,7 +6,9 @@ import { useGame } from './useGame';
 
 export function FestivalResult() {
   const game = useGame();
-  const { result, offer } = game.state.festival;
+  const { result, later } = game.state.festival;
+  // The offer is shown with the festival that brought it, not on an older card read first.
+  const offer = later?.some((r) => r.offered) ? undefined : game.state.festival.offer;
   const [picked, setPicked] = useState<number[]>([]);
   if (!result) return null;
   const def = festivalOrHarvest(result.id);
