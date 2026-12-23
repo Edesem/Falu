@@ -63,6 +63,15 @@ export function createWalkers(route: Route = (from, to) => [from, to]) {
       if (!w.walking) w.drawn = [target[0], target[1]];
       return [w.drawn[0], w.drawn[1]];
     },
+    /** Where a villager is drawn, while that is not yet where they are bound; a save keeps it. */
+    drawnWhileWalking(id: number): Point | undefined {
+      const w = walks.get(id);
+      return w?.walking ? [w.drawn[0], w.drawn[1]] : undefined;
+    },
+    /** Takes up a saved walk: the next step goes on from `drawn` to wherever they are bound. */
+    resume(id: number, drawn: Point): void {
+      walks.set(id, { drawn: [drawn[0], drawn[1]], target: [drawn[0], drawn[1]], walking: false, via: [] });
+    },
     /** Whether the drawn villager is still walking over to a jumped target. */
     isWalking(id: number): boolean {
       return walks.get(id)?.walking ?? false;

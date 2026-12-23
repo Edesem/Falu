@@ -23,6 +23,7 @@ import { carolling, festivalDancing, festivalEvening, villagerPosition } from '.
 import { atBed, bedOf } from '../sim/bedtime';
 import { aside } from '../sim/solid';
 import { createWalkers } from './walker';
+import { applyCameraView, applyFigureViews, cameraView, figureViews } from './viewSnapshot';
 import { buildGhost, disposeGhost, ghostKey, ghostPose } from './buildingGhost';
 import { buildingKey, buildingModel, fonoGlass, litGlass, plotFences, type BuildingLook } from './buildings';
 import { obbCorners, type Obb } from '../sim/geom';
@@ -340,7 +341,9 @@ export function VillageView() {
     window.addEventListener('keyup', onPanKey);
     window.addEventListener('blur', onBlur);
     controls.screenSpacePanning = false;
+    applyCameraView(store.restoredView('camera'), camera, controls.target);
     controls.update();
+    const stopKeepingCamera = store.keep('camera', () => cameraView(camera, controls.target));
     post = new PostFx(renderer, scene, camera);
     post.setPixelLook(graphics.settings.pixelLook);
 
@@ -1276,6 +1279,8 @@ export function VillageView() {
     // A new job or order can move someone across the village: they walk there round the buildings, not through them.
     const walkers = createWalkers((from, to) => routeBetween(store.state, from, to));
     const workBarSprites = new WorkBarSprites(scene);
+    applyFigureViews(store.restoredView('figures'), villagerMeshes, walkers);
+    const stopKeepingFigures = store.keep('figures', () => figureViews(villagerMeshes, walkers));
     let focusDone = uiRef.current.focus?.n ?? 0;
     const animate = () => {
       const s = store.state;
@@ -1568,6 +1573,8 @@ export function VillageView() {
       window.removeEventListener('keydown', onPanKey);
       window.removeEventListener('keyup', onPanKey);
       window.removeEventListener('blur', onBlur);
+      stopKeepingCamera();
+      stopKeepingFigures();
       controls.dispose();
       for (const env of envs.values()) env.dispose();
       pmrem.dispose();
