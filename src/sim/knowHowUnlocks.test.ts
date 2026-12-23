@@ -75,6 +75,12 @@ describe('a save with a tree but no unlock list (#493)', () => {
   });
 });
 
+describe('the buildings an old save could have locked (#494)', () => {
+  it('each still has a node that grants it', () => {
+    for (const b of LEGACY_GATED) expect(nodeGranting(b), b).toBeDefined();
+  });
+});
+
 describe('migrating an old save into the tree', () => {
   const load = () => deserialize(JSON.stringify(fixture));
 
