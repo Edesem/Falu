@@ -13,7 +13,7 @@ describe('pixel icons', () => {
   });
 
   it('keeps the old icon names, and has the build tools', () => {
-    const names: IconName[] = ['build', 'jobs', 'festival', 'village', 'families', 'news', 'knowhow', 'pause', 'play', 'menu', 'idle', 'star', 'stockpile', 'land', 'product', 'pin', 'morning', 'day', 'night', 'down', 'up', 'close', 'plot', 'path', 'plant', 'remove'];
+    const names: IconName[] = ['build', 'jobs', 'festival', 'village', 'families', 'news', 'knowhow', 'pause', 'play', 'menu', 'idle', 'star', 'stockpile', 'land', 'product', 'pin', 'morning', 'day', 'night', 'down', 'up', 'close', 'plot', 'path', 'plant', 'remove', 'follow', 'child'];
     for (const n of names) expect(ICONS[n]).toBeDefined();
   });
 
