@@ -54,7 +54,10 @@ export function withFade(source: THREE.BufferGeometry, fade: THREE.InstancedBuff
   return g;
 }
 
-/** Patches a shader so instances below full opacity are drawn as a screen-door dither (it works with shadows, fog and the post effects). */
+/**
+ * Patches a shader so instances below full opacity are drawn as a screen-door dither (it works with fog and the post
+ * effects). Shadows need the same patch on the depth material: see `fadeDepthMaterial`.
+ */
 export function patchFadeShader(shader: { vertexShader: string; fragmentShader: string }): void {
   shader.vertexShader = shader.vertexShader
     .replace('#include <common>', `#include <common>\nattribute float ${FADE_ATTRIBUTE};\nvarying float vFade;`)
@@ -85,5 +88,20 @@ export function fadeMaterial<T extends THREE.Material>(base: T): T {
     patchFadeShader(shader);
   };
   m.customProgramCacheKey = () => `faluTreeFade|${baseKey.call(base)}`;
+  return m;
+}
+
+/**
+ * The shadow pass's material for a faded model: three draws shadows with its own depth material, which knows nothing of
+ * the fade, so the two models would both cast a full shadow. Dithered alike, their shadows add up to one tree's. The
+ * cut-out texture of the leaf cards is carried over.
+ */
+export function fadeDepthMaterial(base: THREE.Material): THREE.MeshDepthMaterial {
+  const { map, alphaTest } = base as THREE.MeshPhongMaterial;
+  const m = new THREE.MeshDepthMaterial({ map, alphaTest });
+  m.onBeforeCompile = patchFadeShader;
+  m.customProgramCacheKey = () => 'faluTreeFadeDepth';
+  // Its shape does not move with time, unlike the swaying crops' (see `hasSwayingCasters`).
+  m.userData.still = true;
   return m;
 }

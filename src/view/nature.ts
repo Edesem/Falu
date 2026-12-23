@@ -19,12 +19,33 @@ import { treeLook, type TreeLook } from './treeLook';
 import { FOLIAGE } from './looks';
 import { leafTint, type TreeLibrary, type TreeModel } from './ezTreeLibrary';
 import { surroundScale } from './ground';
-import { createFadeAttribute, fadeMaterial, fadeValue, fadeProgress, withFade, FADE_MS } from './treeFade';
+import { createFadeAttribute, fadeDepthMaterial, fadeMaterial, fadeValue, fadeProgress, withFade, FADE_ATTRIBUTE, FADE_MS } from './treeFade';
 import { TREE_TIERS, VARIANTS, isNearTree, leafLook, pickVariant, pickRadius, speciesOf, tierFor, treeHeight, treeSpeciesAt, type Species } from './treeSpecies';
 
 const FULL_LOOK = treeLook('mature');
 /** The focus must move this far before the trees are sorted into models again. */
 const LOD_STEP = 5;
+/** Room for full-model hill trees a part starts with; it grows when more of them come near the camera. */
+const HILL_NEAR_SLOTS = 32;
+/** The pick volume of a unit tree: the trunk's width at its foot, and the crown's from this height up. */
+const PICK_TRUNK = 0.25;
+const PICK_CROWN_FROM = 0.15;
+
+/**
+ * The invisible shape a click on a tree hits, one unit tall and one unit wide at the crown: narrow at the foot, so the
+ * open ground that shows under a crown can still be clicked.
+ */
+function pickGeometry(): THREE.BufferGeometry {
+  const outline = [
+    [0, 0],
+    [PICK_TRUNK, 0],
+    [PICK_TRUNK, PICK_CROWN_FROM],
+    [1, PICK_CROWN_FROM + 0.1],
+    [0.8, 1],
+    [0, 1],
+  ];
+  return new THREE.LatheGeometry(outline.map(([r, y]) => new THREE.Vector2(r, y)), 8);
+}
 const HIDDEN_LOOK: TreeLook = { trunkWidth: 0.001, trunkHeight: 0.001, crown: 0.001 };
 
 interface TreeSpot {
@@ -104,6 +125,8 @@ export function buildTrees(
   setFocus: (x: number, z: number, now?: number) => boolean;
   /** Advances the cross-fades between tree models to time `now` (ms); true when they finished and the trees were repacked. */
   animateFade: (now: number) => boolean;
+  /** Whether a cross-fade is running: the shadows change with it, so the shadow map is redrawn until it ends. */
+  fading: () => boolean;
   /** Draws the toy forest after all, for when the EZ-Tree models failed to load (only needed with `holdToyTrees`). */
   showToyTrees: () => void;
 } {
@@ -215,6 +238,8 @@ export function buildTrees(
     spots: TreeSpot[];
     /** Per-instance opacity, shared by the branch and leaf meshes. */
     fade: THREE.InstancedBufferAttribute;
+    /** The most trees this part could ever draw. */
+    limit: number;
   }
   let ez: { parts: Map<string, EzPart>; pick: THREE.InstancedMesh } | null = null;
   const partKey = (species: Species, tier: string, variant: number, hill = false) => `${species}-${tier}-${variant}${hill ? '-hill' : ''}`;
@@ -280,7 +305,10 @@ export function buildTrees(
         stumps.push(t);
         continue;
       }
-      const key = partKey(speciesOf(t.conifer), tier, t.variant, t.hill);
+      let key = partKey(speciesOf(t.conifer), tier, t.variant, t.hill);
+      // A running fade finishes before the tree takes another model: re-targeting it would drop the outgoing one at once.
+      // `animateFade` repacks when the fades end, and the tree goes on from there.
+      if (canFade && t.fadeFrom !== undefined && now - t.fadeStart! < FADE_MS && ez.parts.has(t.partKey!)) key = t.partKey!;
       const part = ez.parts.get(key);
       if (!part) continue;
       if (t.partKey !== undefined && t.partKey !== key && canFade && ez.parts.has(t.partKey)) {
@@ -300,6 +328,7 @@ export function buildTrees(
     }
     fadeEnd = fading_.reduce((e, t) => Math.max(e, t.fadeStart! + FADE_MS), 0);
     for (const part of ez.parts.values()) {
+      if (part.spots.length > part.branches.instanceMatrix.count) grow(part);
       part.spots.forEach((t, i) => {
         q.setFromAxisAngle(up, t.rot);
         m.compose(at.set(t.x, t.y - 0.02, t.z), q, size.setScalar(ezScale(part, t)));
@@ -334,11 +363,52 @@ export function buildTrees(
     spotsOf.set(ez.pick, picks.map(([t]) => t));
     paintEz();
   };
+  /** The branch and leaf meshes of a part with room for `capacity` trees. */
+  const partMeshes = (model: TreeModel, name: (kind: string) => string, hill: boolean, capacity: number) => {
+    const fade = createFadeAttribute(capacity);
+    const branches = new THREE.InstancedMesh(withFade(model.branches, fade), fading(model.bark), capacity);
+    const leaves = new THREE.InstancedMesh(withFade(model.leaves, fade), fading(model.leaf), capacity);
+    // Colours exist from the start (paintEz skips bare or empty parts), so leaves never draw untinted.
+    leaves.setColorAt(0, WHITE);
+    branches.name = name('branches');
+    leaves.name = name('leaves');
+    for (const mesh of [branches, leaves]) {
+      // The hill woods lie outside the village: they need no shadows.
+      mesh.castShadow = !hill;
+      mesh.receiveShadow = true;
+      mesh.count = 0;
+      if (!hill) mesh.customDepthMaterial = shadowOf(mesh === branches ? model.bark : model.leaf);
+    }
+    return { branches, leaves, fade };
+  };
+  /** Gives a part that has run out of room bigger meshes, half as much again as it needs. */
+  const grow = (part: EzPart) => {
+    const capacity = Math.min(part.limit, Math.ceil(part.spots.length * 1.5));
+    const old = [part.branches, part.leaves];
+    const next = partMeshes(part.model, (kind) => part.branches.name.replace('branches', kind), part.hill, capacity);
+    for (const mesh of old) {
+      const parent = mesh.parent!;
+      spotsOf.delete(mesh);
+      parent.remove(mesh);
+      // The model's buffers are shared: only this mesh's own fade attribute and instances are freed with it.
+      for (const name of Object.keys(mesh.geometry.attributes)) if (name !== FADE_ATTRIBUTE) mesh.geometry.deleteAttribute(name);
+      mesh.geometry.setIndex(null);
+      mesh.geometry.dispose();
+      mesh.dispose();
+      parent.add(freeze(mesh === part.branches ? next.branches : next.leaves));
+    }
+    Object.assign(part, next);
+  };
   // One fade-aware copy of each shared material, for this forest only.
   const fadeMaterials = new Map<THREE.Material, THREE.Material>();
   const fading = <T extends THREE.Material>(base: T): T => {
     if (!fadeMaterials.has(base)) fadeMaterials.set(base, fadeMaterial(base));
     return fadeMaterials.get(base) as T;
+  };
+  const depthMaterials = new Map<THREE.Material, THREE.MeshDepthMaterial>();
+  const shadowOf = (base: THREE.Material) => {
+    if (!depthMaterials.has(base)) depthMaterials.set(base, fadeDepthMaterial(base));
+    return depthMaterials.get(base)!;
   };
   /** Moves the cross-fades on; returns true when the last one just ended and the trees were repacked (the shadows then need redrawing). */
   const animateFade = (now: number) => {
@@ -377,28 +447,18 @@ export function buildTrees(
       for (const tier of TREE_TIERS)
         for (const hill of tier === 'small' ? [false] : [false, true])
           for (let v = 0; v < VARIANTS; v++) {
-            const cap = caps.get(partKey(species, tier, v, hill)) ?? 0;
-            if (cap === 0) continue;
-            const model = lib[species][tier][v];
-            const fade = createFadeAttribute(cap);
-            const branches = new THREE.InstancedMesh(withFade(model.branches, fade), fading(model.bark), cap);
-            const leaves = new THREE.InstancedMesh(withFade(model.leaves, fade), fading(model.leaf), cap);
-            // Colours exist from the start (paintEz skips bare or empty parts), so leaves never draw untinted.
-            leaves.setColorAt(0, WHITE);
-            const suffix = hill ? '-hill' : '';
-            branches.name = `${species}-branches-${tier}-${v}${suffix}`;
-            leaves.name = `${species}-leaves-${tier}-${v}${suffix}`;
-            for (const mesh of [branches, leaves]) {
-              // The hill woods lie outside the village: they need no shadows.
-              mesh.castShadow = !hill;
-              mesh.receiveShadow = true;
-              mesh.count = 0;
-              ezGroup.add(mesh);
-            }
             const key = partKey(species, tier, v, hill);
-            parts.set(key, { key, species, tier, hill, model, branches, leaves, spots: [], fade });
+            const limit = caps.get(key) ?? 0;
+            if (limit === 0) continue;
+            const model = lib[species][tier][v];
+            // Few hill trees are near enough for the full model at once, so those parts start small and grow.
+            const capacity = hill && tier === 'medium' ? Math.min(limit, HILL_NEAR_SLOTS) : limit;
+            const suffix = hill ? '-hill' : '';
+            const meshes = partMeshes(model, (kind) => `${species}-${kind}-${tier}-${v}${suffix}`, hill, capacity);
+            ezGroup.add(meshes.branches, meshes.leaves);
+            parts.set(key, { key, species, tier, hill, model, limit, spots: [], ...meshes });
           }
-    const pickGeo = new THREE.CylinderGeometry(0.8, 1, 1, 8).translate(0, 0.5, 0);
+    const pickGeo = pickGeometry();
     // Never drawn (the material is invisible) but still hit by rays.
     const pick = new THREE.InstancedMesh(pickGeo, new THREE.MeshBasicMaterial({ visible: false }), Math.max(1, near));
     pick.name = 'tree-pick';
@@ -567,7 +627,7 @@ export function buildTrees(
     return tree;
   };
   group.visible = !opts.holdToyTrees;
-  return { group: freeze(group), recolor, applyFog, reseat, update, treeNodeAt, outlineSource, upgrade, setFocus, animateFade, showToyTrees };
+  return { group: freeze(group), recolor, applyFog, reseat, update, treeNodeAt, outlineSource, upgrade, setFocus, animateFade, fading: () => fading_.length > 0, showToyTrees };
 }
 
 /** Rocks and bushes dotted around the hills and the forest edge. */
