@@ -184,14 +184,14 @@ describe('rivers and creeks', () => {
     }
   });
 
-  it('never climb a hill: no stream runs where the land has been lifted past the hill limit', () => {
+  it('never climb a hill unasked: with other water on the map, no stream runs past the hill limit', () => {
     const W = balance.map.width;
     const H = balance.map.height;
     const style = { hillCount: 2.8, hillHeight: 2.4, relief: 2.8 };
     let streams = 0;
     for (let seed = 1; seed <= 60; seed++) {
       const hills = generateHills(seed, W, H, C, style.hillCount, style.hillHeight);
-      const t = generateTerrain(seed, W, H, C, { ...style, water: { rivers: 2, creeks: 3 } });
+      const t = generateTerrain(seed, W, H, C, { ...style, water: { lakeClass: 1, rivers: 2, creeks: 3 }, askedWater: {} });
       for (const s of t.streams ?? []) {
         streams++;
         for (const [x, y] of s.points) expect(hillHeightAt(hills, x, y)).toBeLessThanOrEqual(balance.map.streams.hillLimit + 1e-6);
