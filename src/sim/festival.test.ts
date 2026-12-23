@@ -137,7 +137,7 @@ describe('newcomer families', () => {
   it('have 4–5 people, Saxon families 2–3, and a surname not already in the village', () => {
     const s = createFullVillage();
     for (let i = 0; i < 30; i++) {
-      const c = generateCandidate(s);
+      const c = generateCandidate(s)!;
       const n = c.members.length;
       const [lo, hi] = c.culture === 'saxon' ? [2, 3] : [4, 5];
       expect(n).toBeGreaterThanOrEqual(lo);
