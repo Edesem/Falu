@@ -1,10 +1,9 @@
 import balance from './balance.json';
-import { obbCorners, pointInObb, type Obb } from './geom';
-import type { Building, BuildingKind, GameMap } from './map';
-import { inWater } from './world';
+import { pointInObb, type Obb } from './geom';
+import type { Building, BuildingKind } from './map';
 
 /**
- * What of a building nobody can walk through or stand in, and where to stand to work at one.
+ * What of a building nobody can walk through or stand in.
  */
 
 type Point = [number, number];
@@ -36,32 +35,6 @@ export function inSolid(buildings: readonly Building[], x: number, y: number, ma
     const box = solidBox(b);
     return pointInObb([x, y], { ...box, w: box.w + 2 * margin, h: box.h + 2 * margin });
   });
-}
-
-/** The points round the outside of a box, `gap` out from it, `spacing` apart. */
-function ring(box: Obb, gap: number, spacing: number): Point[] {
-  const c = obbCorners({ ...box, w: box.w + 2 * gap, h: box.h + 2 * gap });
-  const sides = c.map((a, i) => [a, c[(i + 1) % c.length]] as const);
-  return sides.flatMap(([a, b]) => {
-    const n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / spacing));
-    return Array.from({ length: n }, (_, i): Point => [a[0] + ((b[0] - a[0]) * (i + 0.5)) / n, a[1] + ((b[1] - a[1]) * (i + 0.5)) / n]);
-  });
-}
-
-/**
- * The `slot`th standing place at the edge of a building: just outside its walls, spread round it, and clear of water and
- * of the neighbouring buildings. The same answer for the same slot until something is built beside it.
- */
-export function edgeSpot(world: { map: GameMap; buildings: readonly Building[] }, b: Parameters<typeof solidBox>[0], slot: number): Point {
-  const spots = ring(solidBox(b), O.standGap, O.standSpacing);
-  // Golden-ratio steps, so any few slots in a row are far apart.
-  const start = Math.floor(((slot * 0.618034) % 1) * spots.length);
-  const { width, height } = world.map;
-  for (let i = 0; i < spots.length; i++) {
-    const [x, y] = spots[(start + i) % spots.length];
-    if (x >= 0 && y >= 0 && x <= width && y <= height && !inWater(world.map, x, y) && !inSolid(world.buildings, x, y, O.bodyRadius)) return [x, y];
-  }
-  return spots[start];
 }
 
 /** How far a point is from the nearest wall (0 inside one). */

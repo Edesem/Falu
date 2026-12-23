@@ -1,8 +1,8 @@
 import { addBuilding, applyBuilderWork, buildingObb } from './building';
 import { pointInObb } from './geom';
 import { BUILDING_SPECS, type BuildingKind } from './map';
-import { orderVillager, stepWork, walkable, yardOf, yardPoint } from './orders';
-import { blockedAt, findPath, pointAlong } from './pathfinding';
+import { orderVillager, spotBeside, stepWork, walkable, yardOf, yardPoint } from './orders';
+import { blockedAt, findPath, hasWayOut, pointAlong } from './pathfinding';
 import { carolRoute, villagerPosition, workplaceOf } from './positions';
 import { aside, inSolid, solidBox, WALK_OVER } from './solid';
 import { buildSpot } from './slots';
@@ -51,6 +51,62 @@ describe('solid buildings', () => {
     const b = addBuilding(s, 'storehouse', { x: 30, y: 30, rot: 0 });
     addBuilding(s, 'storehouse', { x: 31.1, y: 30, rot: 0 }, { done: true });
     for (let id = 1; id <= 40; id++) expect(inSolid(s.buildings, ...buildSpot(s, b, id), BODY)).toBe(false);
+  });
+
+  /** A 2 by 2 site with a pocket along its east wall, shut at both ends by gaps too narrow to walk through. */
+  const pocketed = () => {
+    const s = empty();
+    const site = addBuilding(s, 'storehouse', { x: 30, y: 30, rot: 0 });
+    Object.assign(site, { w: 2, h: 2 });
+    for (const y of [28.8, 31.2]) Object.assign(addBuilding(s, 'storehouse', { x: 31.3, y, rot: 0 }, { done: true }), { w: 0.4, h: 0.4 });
+    return { s, site };
+  };
+  const reachable = (s: ReturnType<typeof empty>, site: ReturnType<typeof pocketed>['site']) => {
+    for (let id = 1; id <= 40; id++) expect(findPath(s, [25, 30], buildSpot(s, site, id))).not.toBeNull();
+  };
+
+  it('no builder is given a spot in a pocket walled off by neighbours', () => {
+    const { s, site } = pocketed();
+    Object.assign(addBuilding(s, 'storehouse', { x: 32, y: 30, rot: 0 }, { done: true }), { w: 1, h: 2.8 });
+    reachable(s, site);
+  });
+
+  it('nor in one shut off by water', () => {
+    const { s, site } = pocketed();
+    s.map.regions = [{ kind: 'pond', points: [[31.45, 28], [34, 28], [34, 32], [31.45, 32]] }] as typeof s.map.regions;
+    reachable(s, site);
+  });
+
+  it('a pocket that is opened up is stood in again', () => {
+    const { s, site } = pocketed();
+    const wall = addBuilding(s, 'storehouse', { x: 32, y: 30, rot: 0 }, { done: true });
+    Object.assign(wall, { w: 1, h: 2.8 });
+    const spots = () => Array.from({ length: 40 }, (_, id) => buildSpot(s, site, id));
+    const inPocket = ([x, y]: [number, number]) => x > 31 && x < 31.5 && Math.abs(y - 30) < 1;
+    expect(spots().some(inPocket)).toBe(false);
+    s.buildings = s.buildings.filter((b) => b !== wall);
+    expect(spots().some(inPocket)).toBe(true);
+  });
+
+  it('nobody is put beside a finished building in a walled-off pocket', () => {
+    const s = empty();
+    const b = addBuilding(s, 'storehouse', { x: 30, y: 30, rot: 0 }, { done: true });
+    Object.assign(b, { w: 2, h: 2 });
+    const v = { ...createFullVillage().villagers[0], id: 0 };
+    const [px, py] = spotBeside(s, b, v); // where this villager would stand with nothing round it
+    for (const [dx, dy, w, h] of [[-0.4, 0, 0.2, 1], [0.4, 0, 0.2, 1], [0, -0.4, 1, 0.2], [0, 0.4, 1, 0.2]])
+      Object.assign(addBuilding(s, 'storehouse', { x: px + dx, y: py + dy, rot: 0 }, { done: true }), { w, h });
+    expect(findPath(s, [25, 30], spotBeside(s, b, v))).not.toBeNull();
+  });
+
+  it('a long narrow passage is a way out', () => {
+    const s = empty();
+    const rot = Math.PI / 32; // between two of the directions looked in
+    const at = (along: number, across: number) => ({ x: 30 + along * Math.cos(rot) - across * Math.sin(rot), y: 30 + along * Math.sin(rot) + across * Math.cos(rot), rot });
+    for (const side of [-0.75, 0.75]) Object.assign(addBuilding(s, 'storehouse', at(9, side), { done: true }), { w: 20, h: 0.5 });
+    Object.assign(addBuilding(s, 'storehouse', at(-1, 0), { done: true }), { w: 0.5, h: 2 });
+    expect(findPath(s, [30, 30], [50, 40])).not.toBeNull();
+    expect(hasWayOut(s, [30, 30])).toBe(true);
   });
 
   it('a house is solid as far back as it is drawn, a large one further', () => {

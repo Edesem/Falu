@@ -923,6 +923,7 @@
       "standGap": 0.22,
       "standSpacing": 0.4,
       "bodyRadius": 0.15,
+      "wayOut": 8,
       "waterGap": 0.15,
       "sampleStep": 0.25,
       "deckHalf": 0.45,
