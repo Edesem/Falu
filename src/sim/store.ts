@@ -97,8 +97,14 @@ export class GameStore {
 
   newGame(villageName: string, seed = Math.floor(Math.random() * 1e9), options: NewGameOptions = {}): void {
     this.state = createInitialState(seed, villageName, 'bare', options);
+    this.start();
+  }
+
+  /** Sets the clock for a game just started or loaded: it plays at once, unless a window waits for an answer. */
+  private start(): void {
+    const { summary, market, festival, events } = this.state;
     this.gameId++;
-    this.speed = 'paused';
+    this.speed = summary || market?.open || festival.result || events.pending ? 'paused' : 'normal';
     this.carryMs = 0;
     this.nightStart = nightStartFor(this.state);
     this.bedtime = undefined;
@@ -116,13 +122,7 @@ export class GameStore {
     if (!json) return false;
     this.state = deserialize(json);
     if (this.state.events.pending && !eventById(this.state.events.pending.id)) this.state.events.pending = undefined;
-    this.gameId++;
-    this.speed = 'paused';
-    this.carryMs = 0;
-    this.nightStart = nightStartFor(this.state);
-    this.bedtime = undefined;
-    this.sightTo = 0;
-    this.changed();
+    this.start();
     return true;
   }
 
