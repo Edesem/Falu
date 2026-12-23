@@ -7,8 +7,10 @@ import { addBuilding } from '../sim/building';
 import { WASH_COLOURS } from '../sim/houseUpgrades';
 import type { HouseOptions } from '../sim/map';
 import { createInitialState } from '../sim/state';
-import { buildingKey, buildingModel, buildingModelUnmerged, type BuildingLook } from './buildings';
+import { buildingKey, buildingModel, buildingModelUnmerged, HOUSE_SCALE, type BuildingLook } from './buildings';
 import { LARGE_HOUSE_EXTRA, LONG_HOUSE, loadLongHouse, longHouseSpot, longHouseModel, parseLongHouse, setLongHouseModel, startLongHouse, thatchShade, usesLongHouse, type LongHouseModel } from './longHouse';
+import { texture } from './materials';
+import { ADULT_HEIGHT } from './scale';
 
 HTMLCanvasElement.prototype.getContext = (() => null) as never;
 
@@ -77,6 +79,53 @@ describe('the numbers the game keeps about the model', () => {
     // The plinth (the foundation, plus the chimney's small cap) is the walls plus 8 mm all round.
     expect(size.x).toBeCloseTo(LONG_HOUSE.hw * 2 + 0.016, 2);
     expect(size.z).toBeCloseTo(LONG_HOUSE.length + 0.016, 2);
+  });
+
+  it('take the wall height from the file, so the scaffold follows the model', async () => {
+    const model = await modelFromDisk();
+    // The walls' top corners: the highest plaster where the long walls meet the gables (a little low, for the bevel).
+    const at = model.parts.find((p) => p.name === 'plaster')!.geometry.getAttribute('position');
+    let top = 0;
+    for (let i = 0; i < at.count; i++) {
+      if (Math.abs(at.getX(i)) > LONG_HOUSE.hw - 0.01 && Math.abs(at.getZ(i)) > LONG_HOUSE.length / 2 - 0.01) top = Math.max(top, at.getY(i));
+    }
+    expect(model.wallH).toBeGreaterThanOrEqual(top);
+    expect(model.wallH).toBeLessThan(top + 0.006);
+  });
+
+  it('give a grown-up a door to walk through, in every door leaf of the file', async () => {
+    const model = await modelFromDisk();
+    // Only the doors are made of the plain wood. Each leaf is found by where it is along the wall.
+    const at = model.parts.find((p) => p.name === 'wood')!.geometry.getAttribute('position');
+    const corners = Array.from({ length: at.count }, (_, i) => ({ y: at.getY(i), z: at.getZ(i) })).sort((a, b) => a.z - b.z);
+    const leaves: number[][] = [];
+    corners.forEach((c, i) => {
+      if (i === 0 || c.z - corners[i - 1].z > 0.1) leaves.push([]);
+      leaves[leaves.length - 1].push(c.y);
+    });
+    expect(leaves).toHaveLength(2);
+    for (const ys of leaves) expect((Math.max(...ys) - Math.min(...ys)) * HOUSE_SCALE).toBeGreaterThan(ADULT_HEIGHT * 1.1);
+  });
+});
+
+describe('the walls are textured like a plain house', () => {
+  it('with texture coordinates that repeat at the size of a house wall', async () => {
+    const model = await modelFromDisk();
+    for (const name of ['plaster', 'plinth', 'stone']) {
+      const uv = model.parts.find((p) => p.name === name)!.geometry.getAttribute('uv');
+      expect(uv, name).toBeDefined();
+      const u = Array.from({ length: uv.count }, (_, i) => uv.getX(i));
+      expect(Math.max(...u) - Math.min(...u), name).toBeGreaterThan(0.8);
+    }
+  });
+
+  it('in the plaster and stone textures the plain house uses', async () => {
+    HTMLCanvasElement.prototype.getContext = (() => null) as never;
+    setLongHouseModel(await modelFromDisk());
+    const { s, b } = houseWith(THATCHED_PORCH);
+    const maps = new Set(meshes(buildingModelUnmerged(s, b, look).getObjectByName('body')!).map((m) => (m.material as THREE.MeshStandardMaterial).map));
+    expect(maps).toContain(texture('plaster'));
+    expect(maps).toContain(texture('stone'));
   });
 });
 

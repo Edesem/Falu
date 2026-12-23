@@ -104,7 +104,7 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
   const hw = model ? LONG_HOUSE.hw * fit.x : large ? 0.31 : 0.26;
   // A large house runs back through its plot (see `LARGE_HOUSE_EXTRA`); the model's centre stays where the small one's is.
   const len = model ? LONG_HOUSE.length * fit.z : large ? LARGE_PLAIN_LENGTH : +(0.74 * v.length).toFixed(3);
-  const wallH = model ? LONG_HOUSE.wallH : large ? 0.42 : 0.38;
+  const wallH = model ? model.wallH : large ? 0.42 : 0.38;
   const rise = +((large ? 0.44 : 0.4) * v.pitch).toFixed(3);
   const plinth = 0.07;
   const lit = look.inhabited;
@@ -120,15 +120,15 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
   if (model) {
     const wash = opts.wash && Object.hasOwn(WASH_COLOURS, opts.wash) ? WASH_COLOURS[opts.wash] : v.wall;
     const style = {
-      plaster: mat(wash),
-      plinth: mat(PLINTH),
+      plaster: mat(wash, { map: 'plaster' }),
+      plinth: mat(PLINTH, { map: 'stone' }),
       // The thatch's colours are in the model; the shade multiplies them. Snow covers it in winter.
       thatch: winter ? mat(SNOW, { rough: 0.8 }) : mat(tint('#ffffff', thatchShade(v.roofTint)), { vertex: true }),
       darkwood: mat(DARK_WOOD),
       wood: mat(WOOD),
       glass: lit ? litGlass : mat('#2c3a4a', { rough: 0.25 }),
       shutters: mat(shutterColour),
-      stone: mat('#9c8a72'),
+      stone: mat('#9c8a72', { map: 'stone' }),
     };
     addLongHouse(body, model, style, large);
     g.userData.model = 'longhouse';
