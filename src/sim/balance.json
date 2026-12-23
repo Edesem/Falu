@@ -939,7 +939,7 @@
       "woodcutter": { "load": 10 },
       "farmer": { "load": 1 },
       "minWorkSeconds": 4,
-      "dayShare": 0.85
+      "dayShare": 0.95
     },
     "notifyMs": 150,
     "longPressMs": 450,

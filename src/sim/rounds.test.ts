@@ -162,6 +162,45 @@ describe('a woodcutter at work', () => {
   });
 });
 
+describe('the working day of a woodcutter', () => {
+  it('starts chopping as soon as they get there, not at a set hour later', () => {
+    const { s, who } = setup('woodcutter');
+    watch(s, WORK_DAY.atWork * 0.9);
+    expect(who.round).toBeDefined();
+    expect(who.round!.leg).not.toBe('done');
+    expect(who.round!.t > 0 || who.round!.leg === 'work').toBe(true);
+  });
+
+  it('goes on chopping into the afternoon, however small the last load is', () => {
+    const { s, who } = setup('woodcutter');
+    who.skills.woodcutter = 0.3; // more than one full load for the day, less than two
+    expect(quota(s, 'wood') % balance.orders.rounds.woodcutter.load).toBeGreaterThan(0);
+    let last = 0;
+    watch(s, WORK_DAY.leaveWork - 0.001, () => {
+      if (who.round?.leg === 'work') last = s.dayClock;
+    });
+    expect(last).toBeGreaterThan(WORK_DAY.leaveWork * 0.9);
+  });
+
+  it('still walks out from home first when yesterday left them a walk to finish', () => {
+    const { s, who, work } = setup('woodcutter');
+    who.lead = { x: work.x, y: work.y, day: s.day - 1, at: 0.7 };
+    watch(s, 0.002);
+    expect(who.round).toBeUndefined();
+  });
+
+  it('takes the axe up again when the full stores get room', () => {
+    const { s, who, tree } = setup('woodcutter');
+    s.resources.wood = storageCap(s);
+    const store = watch(s, 0.3);
+    expect(tree.amount).toBe(33);
+    s.resources.wood = 0;
+    store.elapse(msAtDayFraction(0.6) - msAtDayFraction(0.3));
+    expect(tree.amount).toBeLessThan(33);
+    expect(who.round?.leg).not.toBe('done');
+  });
+});
+
 describe('a farmer at work', () => {
   it('has finished the round at dusk, even when the day is played to its end in one go', () => {
     const { s, who } = setup('farmer');

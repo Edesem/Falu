@@ -155,7 +155,6 @@ export type Task =
       /** The door this trip's load goes to: chosen when they turn back, so a new storehouse never makes anyone jump. */
       door?: [number, number];
       /** Ordered before the working day began: they set out at once rather than at the usual hour. Cleared at dawn. */
-      early?: boolean;
       /** Where they were when the working day ended, from where the view walks them home for the night. Cleared at dawn. */
       dusk?: { x: number; y: number };
       /** Set when they are carrying their last load home: why they stop once it is delivered. */

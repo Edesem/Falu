@@ -95,15 +95,20 @@ function step(s: GameState, v: Villager, r: Round, dt: number, window: number): 
     }
     return;
   }
+  // Resting because there was nothing to bring in: back to it once there is, say when the full stores get room.
+  if (r.leg === 'done' && !v.carrying && left(s, v, r.job) >= 1) return setOut(s, v, r, r.at);
   if (r.leg !== 'work') return;
   const share = left(s, v, r.job);
   const held = v.carrying?.amount ?? 0;
   if (share <= 1e-9) return head(s, v, r, r.at);
-  // The day's loads are spread over the working day: what the walking leaves over is spent working.
-  const trips = Math.max(1, Math.ceil((share + takenToday(s, v)) / load));
+  // The day's work is spread over the working day: what the walking leaves over is spent working, at one steady rate,
+  // so a small last load does not end the day early.
+  const total = share + takenToday(s, v);
+  const trips = Math.max(1, Math.ceil(total / load));
   const door = roundDoor(s, v, r.job, r.at);
-  const seconds = Math.max(R.minWorkSeconds, (window * R.dayShare) / trips - (2 * walk(s, door, r.at)) / walkUnitsPerSecond(s));
-  let got = Math.min((load / seconds) * dt, share, load - held);
+  const walking = (trips * 2 * walk(s, door, r.at)) / walkUnitsPerSecond(s);
+  const seconds = Math.max(trips * R.minWorkSeconds, window * R.dayShare - walking);
+  let got = Math.min((total / seconds) * dt, share, load - held);
   if (r.job === 'woodcutter') {
     const tree = s.nodes.find((n) => n.id === r.nodeId);
     if (!tree || !gatherable(s, tree)) return setOut(s, v, r, r.at);
@@ -123,8 +128,8 @@ function begin(s: GameState, v: Villager, job: RoundJob): void {
   const start = workplaceOf(s, v);
   const l = v.lead;
   if (l && s.day - l.day + s.dayClock - l.at < walk(s, [l.x, l.y], start) / walkUnitsPerDay(s, l.day)) return;
-  // On the way out from home in the morning: the round waits until they are there.
-  if (!l && s.dayClock < walk(s, wakesAt(s, v) ?? yardOf(s, v), start) / walkUnitsPerDay(s)) return;
+  // On the way out from home in the morning (whatever walk yesterday left them): the round waits until they are there.
+  if ((!l || l.day < s.day) && s.dayClock < walk(s, wakesAt(s, v) ?? yardOf(s, v), start) / walkUnitsPerDay(s)) return;
   // Anything else in their hands goes in the stores before they take up the work.
   if (v.carrying) deposit(s, v);
   v.lead = undefined;
@@ -141,7 +146,7 @@ function begin(s: GameState, v: Villager, job: RoundJob): void {
  */
 export function stepRounds(s: GameState, from: number, to: number, nightStart = balance.nightStartsAt): boolean {
   const perDay = (balance.secondsPerDay - balance.nightSeconds) / nightStart;
-  const a = Math.max(from, WORK_DAY.atWork);
+  const a = from;
   const b = Math.min(to, WORK_DAY.leaveWork);
   const dusk = from < WORK_DAY.leaveWork && to >= WORK_DAY.leaveWork;
   const clock = s.dayClock;
@@ -151,7 +156,7 @@ export function stepRounds(s: GameState, from: number, to: number, nightStart = 
     if (r && (v.task || v.job !== r.job || !workplaceBuilding(s, v, r.job))) endRound(s, v, Math.min(from, WORK_DAY.leaveWork));
   }
   if (b > a) {
-    const window = (WORK_DAY.leaveWork - WORK_DAY.atWork) * perDay;
+    const window = WORK_DAY.leaveWork * perDay;
     let at = a;
     for (let rest = (b - a) * perDay; rest > 1e-9; ) {
       const dt = Math.min(balance.orders.stepSeconds, rest);

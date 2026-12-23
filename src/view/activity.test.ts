@@ -26,10 +26,9 @@ describe('what a villager is seen doing', () => {
     expect(at('tree', 'back')).toBe('rest');
   });
 
-  it('works from dawn when ordered before the working day began', () => {
-    const early = { ...gather('tree', 'work'), early: true } as Task;
-    expect(activityOf(s, vil({ job: 'idle', task: early }), WORK_DAY.atWork / 2)).toBe('chop');
-    expect(activityOf(s, vil({ job: 'idle', task: gather('tree', 'work') }), WORK_DAY.atWork / 2)).toBe('rest');
+  it('works from first light: nobody stands at their work waiting for an hour to strike', () => {
+    expect(activityOf(s, vil({ job: 'fisher' }), 0.02)).toBe('fish');
+    expect(activityOf(s, vil({ job: 'idle', task: gather('tree', 'work') }), 0.02)).toBe('chop');
   });
 
   it('builders hammer only when there is something to build', () => {
@@ -38,7 +37,7 @@ describe('what a villager is seen doing', () => {
     expect(activityOf(t, vil({ job: 'builder' }), NOON)).toBe('rest');
     addBuilding(t, 'house', { x: 30, y: 30, rot: 0 }, { done: false });
     expect(activityOf(t, vil({ job: 'builder' }), NOON)).toBe('hammer');
-    // An open site is worked from first light, before the usual hour.
+    // An open site is worked from first light.
     expect(activityOf(t, vil({ job: 'builder' }), WORK_DAY.atWork / 2)).toBe('hammer');
   });
 

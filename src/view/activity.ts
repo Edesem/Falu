@@ -44,9 +44,6 @@ export function workOf(v: Pick<Villager, 'job' | 'task'>): Job {
 export function activityOf(s: GameState, v: Villager, dayFraction: number): Activity {
   if (dayFraction >= WORK_DAY.leaveWork) return 'rest';
   const t = v.task;
-  // Gatherers sent out early and builders on an open site start before the usual hour (see `stepWork`).
-  const early = t?.type === 'gather' ? t.early : workOf(v) === 'builder';
-  if (dayFraction < WORK_DAY.atWork && !early) return 'rest';
   if (t?.type === 'go') return 'rest';
   if (t?.type === 'gather') return t.leg === 'work' ? BY_JOB[workOf(v)] : 'rest';
   if (t?.type === 'build') return 'hammer';

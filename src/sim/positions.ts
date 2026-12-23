@@ -151,7 +151,7 @@ const walkLength = (s: GameState, a: Spot, b: Spot): number => pathLength(wayTo(
 
 /**
  * The working day as fractions of a game day (see `daylight.ts` for the clock): set out at 08:00 (the walk lasts as long as the distance needs, so someone who works far off starts later),
- * work until `WORK_ENDS`, then walk home and be there for the night.
+ * work from arrival until `WORK_ENDS`, then walk home and be there for the night. `AT_WORK` is when idle villagers start their stroll.
  */
 const { atWork: AT_WORK, leaveWork: LEAVE_WORK } = WORK_DAY;
 /**
@@ -402,7 +402,9 @@ function routinePosition(s: GameState, v: Villager, dayFraction: number, house: 
     const days = Math.min(window, walkLength(s, from, to) / pace);
     return days <= 0 || dayFraction >= start + days ? to : lerp(s, from, to, Math.max(0, dayFraction - start) / days);
   };
-  if (dayFraction <= AT_WORK && !(task?.type === 'gather' && task.early) && !paving) return leg(night, workAt(0), 0, strolls(v) ? AT_WORK : LEAVE_WORK);
+  // Gatherers and rounds are followed live from their first step; a gatherer who has not taken it at first light is still at home.
+  const live = !!round || (task?.type === 'gather' && (dayFraction > 0 || task.legT > 0));
+  if (dayFraction <= AT_WORK && !live && !paving) return leg(night, workAt(0), 0, strolls(v) ? AT_WORK : LEAVE_WORK);
   // Whoever works far off is still on the way when the others start. Gatherers, rounds and strolls are followed live from their own start.
   if (dayFraction < LEAVE_WORK && task?.type !== 'gather' && !round && !paving && !strolls(v)) return leg(night, workAt((dayFraction - AT_WORK) / (LEAVE_WORK - AT_WORK)), 0, LEAVE_WORK);
   if (dayFraction < LEAVE_WORK) return workAt((dayFraction - AT_WORK) / (LEAVE_WORK - AT_WORK));
