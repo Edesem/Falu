@@ -1001,7 +1001,7 @@
     "nearForestTrees": 3,
     "plot": {
       "cost": { "wood": 5 },
-      "buildPoints": 20,
+      "buildPoints": 30,
       "width": 1.5,
       "frontReach": 1.0,
       "snapReach": 3,
