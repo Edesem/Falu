@@ -324,9 +324,19 @@ function freeColor(state: GameState, others: FamilyCandidate[]): string {
   return families.colors.find((c) => !used.has(c)) ?? families.colors[(state.families.length + others.length) % families.colors.length];
 }
 
+/** The surnames already borne, or spoken for by a family waiting for an answer; `others` as in `generateCandidate`. */
+export function takenSurnames(state: GameState, others: FamilyCandidate[] = []): Set<string> {
+  const waiting = [...(state.settlers ? [state.settlers] : []), ...(state.festival.offer?.candidates ?? [])];
+  return new Set([...state.families, ...waiting, ...others].map((f) => f.surname));
+}
+
 /** A family that might ask to join; `others` are the families already offered alongside it. */
 export function generateCandidate(state: GameState, others: FamilyCandidate[] = [], wantedTrade?: WorkJob): FamilyCandidate {
-  const taken = new Set([...state.families.map((f) => f.surname), ...others.map((c) => c.surname)]);
+  let taken = takenSurnames(state, others);
+  // With no other name left, a waiting family's name is drawn again rather than failing.
+  if (!wantedTrade && !Object.values(families.surnames).some((list) => list.some((x) => !taken.has(x.surname) && !(x as { fame?: boolean }).fame))) {
+    taken = new Set([...state.families, ...others].map((f) => f.surname));
+  }
   const allCultures = Object.entries(families.cultureWeights) as [Culture, number][];
   // A wanted trade is drawn only from cultures that still have a family of it, so the draw never misses.
   const cultures = wantedTrade
@@ -472,7 +482,7 @@ export function holdFestival(state: GameState, id = 'harvest'): void {
   const candidates: FamilyCandidate[] = [];
   for (let i = 0; i < offered; i++) candidates.push(generateCandidate(state, candidates));
   // A famous product draws one more family who wants that trade, and the village may welcome one more.
-  const taken = new Set([...state.families.map((f) => f.surname), ...candidates.map((c) => c.surname)]);
+  const taken = takenSurnames(state, candidates);
   const trades = famousTrades(state, balance.fame.newcomerFromLevel)
     .map((p) => productDefs()[p].trade as WorkJob)
     .filter((t) => t && Object.values(families.surnames).some((list) => list.some((x) => x.trade.includes(t) && !taken.has(x.surname)))); // only trades with a family left to draw
