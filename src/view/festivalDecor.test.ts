@@ -1,19 +1,19 @@
 // @vitest-environment jsdom
 import * as THREE from 'three';
-import { animateFestivalDecor, bonfireLevel, buildCarolLantern, buildFestivalDecor, festivalLookFor } from './effects';
+import { animateFestivalDecor, bonfireLevel, buildCarolLantern, buildFestivalDecor, carryCarolLantern, festivalLookFor } from './effects';
 
 describe('festival decorations on the green', () => {
   it('each festival has its own look', () => {
     expect(festivalLookFor('harvest')).toBe('sheaves');
     expect(festivalLookFor('midsummer')).toBe('bonfire');
-    expect(festivalLookFor('carolling')).toBe('lanterns');
     expect(festivalLookFor('stMartin')).toBe('table');
     expect(festivalLookFor('easter')).toBe('eggs');
     expect(festivalLookFor('unknown')).toBe('bunting');
+    expect(festivalLookFor('constructor')).toBe('bunting');
   });
 
   it('builds a group with parts for every look', () => {
-    for (const look of ['sheaves', 'bonfire', 'lanterns', 'table', 'eggs', 'bunting'] as const) {
+    for (const look of ['sheaves', 'bonfire', 'table', 'eggs', 'bunting'] as const) {
       const g = buildFestivalDecor(look);
       expect(g.children.length).toBeGreaterThan(0);
     }
@@ -46,7 +46,7 @@ describe('festival decorations on the green', () => {
   });
 
   it('other looks animate as a harmless no-op', () => {
-    const g = buildFestivalDecor('lanterns');
+    const g = buildFestivalDecor('sheaves');
     expect(() => animateFestivalDecor(g, 3, 0.9)).not.toThrow();
   });
 });
@@ -78,5 +78,40 @@ describe('carol lantern', () => {
     const lantern = buildCarolLantern();
     expect(lantern.children.length).toBeGreaterThanOrEqual(2);
     expect(lantern.userData.carolLantern).toBe(true);
+  });
+});
+
+describe('carollers and their lanterns (#531)', () => {
+  it('dresses no green for a festival that walks from house to house', () => {
+    expect(festivalLookFor('carolling')).toBeUndefined();
+  });
+
+  const lanterns = (g: THREE.Object3D) => g.children.filter((c) => c.userData.carolLantern);
+
+  it('hands a singer one lantern while they are out, and takes it back after', () => {
+    const g = new THREE.Group();
+    carryCarolLantern(g, true, false);
+    carryCarolLantern(g, true, false);
+    expect(lanterns(g)).toHaveLength(1);
+    carryCarolLantern(g, false, false);
+    expect(lanterns(g)).toHaveLength(0);
+  });
+
+  it('the lanterns bought for the evening burn bigger', () => {
+    const g = new THREE.Group();
+    carryCarolLantern(g, true, false);
+    const plain = new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3());
+    carryCarolLantern(g, true, true);
+    expect(lanterns(g)).toHaveLength(1);
+    expect(new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3()).y).toBeGreaterThan(plain.y);
+  });
+
+  it('every lantern shares its geometry and material, so a villager who leaves takes nothing to dispose', () => {
+    const parts = (g: THREE.Group) => g.children.map((c) => [(c as THREE.Mesh).geometry, (c as THREE.Mesh).material]);
+    const [a, b] = [buildCarolLantern(), buildCarolLantern()];
+    parts(a).forEach(([geometry, material], i) => {
+      expect(geometry).toBe(parts(b)[i][0]);
+      expect(material).toBe(parts(b)[i][1]);
+    });
   });
 });

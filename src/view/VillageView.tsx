@@ -20,7 +20,7 @@ import { buildPlannedPaths } from './plannedPaths';
 import { useGame } from '../ui/useGame';
 import { activeFamilies, type GameState } from '../sim/state';
 import { fonoGlow } from './fonoLight';
-import { festivalHeldToday, festivalIdToday, unreadFestivalHeld } from '../sim/festival';
+import { festivalHeldToday, festivalIdToday, unreadFestivalHeld, preparedToday } from '../sim/festival';
 import { WORK_DAY } from '../sim/orders';
 import { routeBetween } from '../sim/pathfinding';
 import { carolling, festivalDancing, festivalEvening, villagerPosition } from '../sim/positions';
@@ -37,7 +37,7 @@ import { compileInBackground, warmUpBuildings } from './warmUp';
 import { warmUpPreviews } from './buildingPreview';
 import { removeAt, removeTarget } from './removeTarget';
 import { wind } from './crops';
-import { animateFestivalDecor, Birds, buildCarolLantern, buildFestivalDecor, festivalLookFor, Smoke, Weather } from './effects';
+import { animateFestivalDecor, Birds, buildFestivalDecor, carryCarolLantern, festivalLookFor, Smoke, Weather } from './effects';
 import { workBars } from './workBars';
 import { WorkBarSprites } from './workBarSprites';
 import { celestialLight, daylight, skyColors, timeOfDay } from './daylight';
@@ -1316,17 +1316,18 @@ export function VillageView() {
       const frac = store.dayFraction;
       const t = performance.now() / 1000;
       const decorFor = festivalIdToday(s);
-      const decorGreen = decorFor ? s.buildings.find((b) => b.kind === 'green' && b.done) : undefined;
+      const decorLook = decorFor ? festivalLookFor(decorFor) : undefined;
+      const decorGreen = decorLook ? s.buildings.find((b) => b.kind === 'green' && b.done) : undefined;
       const households = activeFamilies(s).length;
-      const decorKey = decorFor && decorGreen ? `${decorFor}:${decorGreen.id}:${households}` : '';
+      const decorKey = decorGreen ? `${decorFor}:${decorGreen.id}:${households}` : '';
       if (decorKey !== festivalDecorKey) {
         if (festivalDecor) {
           scene.remove(festivalDecor);
           festivalDecor = undefined;
         }
         festivalDecorKey = decorKey;
-        if (decorFor && decorGreen) {
-          festivalDecor = buildFestivalDecor(festivalLookFor(decorFor), { households });
+        if (decorLook && decorGreen) {
+          festivalDecor = buildFestivalDecor(decorLook, { households });
           festivalDecor.position.set(decorGreen.x, terrainHeight(s.map, decorGreen.x, decorGreen.y), decorGreen.y);
           scene.add(festivalDecor);
         }
@@ -1365,18 +1366,7 @@ export function VillageView() {
           if (heard && sound) audioRef.current?.work(sound, heard);
           else if (heard && heard.gain > (fiddler?.gain ?? 0)) fiddler = heard;
         }
-        const lantern = g.children.find((c) => c.userData.carolLantern);
-        if (carolling(s, v, frac)) {
-          if (!lantern) g.add(buildCarolLantern());
-        } else if (lantern) {
-          g.remove(lantern);
-          lantern.traverse((o) => {
-            if (o instanceof THREE.Mesh) {
-              o.geometry.dispose();
-              (o.material as THREE.Material).dispose();
-            }
-          });
-        }
+        carryCarolLantern(g, carolling(s, v, frac), preparedToday(s, 'lanterns'));
       });
       audioRef.current?.musician(fiddler);
 
