@@ -18,6 +18,7 @@ import { inRegion, inWater } from './world';
 import { blockedAt, extendRoute, findPath, preferredWay, routeBetween, shortestLength, WALK_CLEARANCE, hasWayOut } from './pathfinding';
 import { travelAlong, travelLength } from './roads';
 import { visitProblem } from './places';
+import { sharedBuilding } from './workShare';
 import { stepRoadwork, stopPaving } from './roadwork';
 import { addLog, ageGroupOf, familyOf, type GameState, type Lead, type Resources, type Round, type Task, type Villager } from './state';
 
@@ -511,14 +512,20 @@ export function endOrdersInside(s: GameState, b: Building, what = `the new ${b.k
   }
 }
 
-/** A load on its way to a door that a turned building's walls now cover goes to a door that is clear. */
+/**
+ * A load on its way to a door that a turned building's walls now cover goes to a door that is clear: for a woodcutter
+ * their own hut's, and if that is the covered one, wherever `dropOffPoint` takes wood.
+ */
 export function moveDoorsOut(s: GameState, b: Building): void {
-  const covered = (door?: [number, number]) => !!door && pointInObb(door, solidBox(b));
+  const covered = (door: [number, number]) => pointInObb(door, solidBox(b));
   for (const v of s.villagers) {
     const t = v.task;
-    if (t?.type === 'gather' && covered(t.door)) t.door = dropOffPoint(s, v, [t.x, t.y], NODE_YIELD[t.kind]);
+    if (t?.type === 'gather' && t.door && covered(t.door)) t.door = dropOffPoint(s, v, [t.x, t.y], NODE_YIELD[t.kind]);
     const r = v.round;
-    if (r && covered(r.door)) r.door = r.job === 'woodcutter' && b.kind === 'woodcutterHut' ? doorPoint(b) : dropOffPoint(s, v, r.at, JOB_SPECS[r.job].resource ?? undefined);
+    if (!r?.door || !covered(r.door)) continue;
+    const hut = r.job === 'woodcutter' ? sharedBuilding(s, v, r.job, 'woodcutterHut') : undefined;
+    const own = hut && doorPoint(hut);
+    r.door = own && !covered(own) ? own : dropOffPoint(s, v, r.at, JOB_SPECS[r.job].resource ?? undefined);
   }
 }
 

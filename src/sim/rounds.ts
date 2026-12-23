@@ -15,6 +15,7 @@ import { wakesAt, yardOf, deposit, doorPoint, dropOffPoint, endRound, roundSpot,
 import { travelLength } from './roads';
 import { workplaceOf, type Point } from './positions';
 import type { Building } from './map';
+import { sharedBuilding } from './workShare';
 import type { GameState, Round, RoundJob, Villager } from './state';
 
 const R = balance.orders.rounds;
@@ -33,19 +34,12 @@ const isRoundJob = (job: Villager['job']): job is RoundJob => job in BUILDING;
 
 const walk = (s: GameState, a: Point, b: Point): number => travelLength(s.map, wayTo(s, a, b));
 
-/** The workplace of this villager's job, shared out in the same order as `workplaceOf`. */
-function workplaceBuilding(s: GameState, v: Villager, job: RoundJob): Building | undefined {
-  const places = s.buildings.filter((b) => b.kind === BUILDING[job] && b.done);
-  const i = s.villagers.filter((o) => o.job === job).indexOf(v);
-  return places[i % places.length];
-}
-
 /** Whether the village has somewhere for this job's round: its building, if it needs one. */
-const hasWorkplace = (s: GameState, v: Villager, job: RoundJob): boolean => !BUILDING[job] || !!workplaceBuilding(s, v, job);
+const hasWorkplace = (s: GameState, v: Villager, job: RoundJob): boolean => !BUILDING[job] || !!sharedBuilding(s, v, job, BUILDING[job]);
 
 /** Where the load goes: the woodcutter's own hut, or for everyone else wherever `dropOffPoint` takes that good. */
 function roundDoor(s: GameState, v: Villager, job: RoundJob, from: Point): Point {
-  return job === 'woodcutter' ? doorPoint(workplaceBuilding(s, v, job)!) : dropOffPoint(s, v, from, JOB_SPECS[job].resource!);
+  return job === 'woodcutter' ? doorPoint(sharedBuilding(s, v, job, BUILDING[job])!) : dropOffPoint(s, v, from, JOB_SPECS[job].resource!);
 }
 
 /** What is still to be brought in from today's share, and no more than the stores can take. */
