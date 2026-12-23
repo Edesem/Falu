@@ -146,6 +146,8 @@ const common = {
   faluGrassMask: { value: new THREE.Vector4(...(G.mask.bare as Pair), ...(G.mask.wood as Pair)) },
   faluGrassMask2: { value: new THREE.Vector4(...(G.mask.fog as Pair), G.hill.reach, G.hill.mix) },
   faluGrassHeads: { value: pair([G.seedHead.height, G.flower.height]) },
+  // The blades drawn however far off, less those still growing in: only they flower.
+  faluGrassBloomCut: { value: G.lod.minKeep * 0.85 },
 };
 
 /**
@@ -239,6 +241,8 @@ export class Meadow {
   readonly land: GrassLand;
   readonly bend = new GrassBend();
   private share = 1;
+  /** The fewest segments a blade has: a flower needs a middle row to carry its head. */
+  private minSegments = 0;
 
   constructor(s: GameState) {
     this.group.name = 'grass';
@@ -272,6 +276,7 @@ export class Meadow {
     const material = grassMaterial(season);
     for (const t of this.group.children as THREE.Mesh[]) t.material = material;
     this.share = quality * G.seasons[season].density;
+    this.minSegments = G.seasons[season].flower > 0 ? 1 : 0;
     common.faluGrassShare.value.set(quality, G.seasons[season].density);
   }
 
@@ -298,7 +303,8 @@ export class Meadow {
       const step = Math.min(STEPS, Math.ceil(Math.sqrt(grassKeep(px) * this.share) * STEPS));
       let level = 0;
       while (px < G.lod.segments[level][0]) level++;
-      t.geometry = tiles[level][step] ??= tileGeometry(G.lod.segments[level][1], step);
+      const segments = Math.max(this.minSegments, G.lod.segments[level][1]);
+      t.geometry = (tiles[segments] ??= [])[step] ??= tileGeometry(segments, step);
     }
   }
 
@@ -322,8 +328,8 @@ export class Meadow {
   }
 }
 
-/** The geometries tiles pick from, by level of detail and step. */
-const tiles: THREE.InstancedBufferGeometry[][] = G.lod.segments.map(() => []);
+/** The geometries tiles pick from, by segments and step. */
+const tiles: THREE.InstancedBufferGeometry[][] = [];
 /** The tallest any blade or stalk gets: none leans or sways farther than its own length. */
 const TALLEST = Math.max(...Object.values(G.seasons).flatMap((s) => [...s.pasture, ...s.tall])) * Math.max(G.seedHead.height, G.flower.height);
 

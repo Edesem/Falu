@@ -193,6 +193,30 @@ describe('the meadow', () => {
   });
 });
 
+describe('meadow flowers', () => {
+  const m = new Meadow(s);
+  const corners = (season: Season) => {
+    m.setLook(season, 1);
+    // Far enough that no tile is near: the simplest blades everywhere.
+    m.updateLod(new THREE.Vector3(50, 30, 37), PX);
+    return (m.group.children as THREE.Mesh[]).filter((c) => c.visible).map((c) => c.geometry.attributes.position.count);
+  };
+
+  it('keep a middle row to carry their head however far off, in the flowering seasons', () => {
+    for (const season of ['spring', 'summer'] as const) expect(Math.min(...corners(season))).toBeGreaterThanOrEqual(5);
+    for (const season of ['autumn', 'winter'] as const) expect(Math.min(...corners(season))).toBe(3);
+  });
+
+  it('grow only on blades that are drawn at every distance, so none pops in or out as the camera moves', () => {
+    const u = compile(grassMaterial('summer')).uniforms;
+    const cut = u.faluGrassBloomCut.value as number;
+    // The last share of the kept blades is still growing in, so the flowers stop short of it.
+    expect(cut).toBeGreaterThan(0);
+    expect(cut).toBeLessThanOrEqual(grassKeep(0.001) * 0.85);
+    for (const look of Object.values(G.seasons)) expect(look.flower).toBeLessThanOrEqual(cut);
+  });
+});
+
 describe('grass material', () => {
   it('hands the shader every uniform it declares, in every season', () => {
     for (const season of SEASONS) {
