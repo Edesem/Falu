@@ -187,6 +187,35 @@ describe('KnowHow: the details of one skill', () => {
   });
 });
 
+describe('KnowHow: changing what is picked', () => {
+  it('shows the details of the next skill from the top', () => {
+    setup();
+    pick('quarry');
+    const read = () => document.querySelector('.kh-read')!;
+    read().scrollTop = 80;
+    details().scrollTop = 80;
+    pick('woodcutterHut');
+    expect(read().scrollTop).toBe(0);
+    expect(details().scrollTop).toBe(0);
+  });
+
+  it('settles on one skill when a game is loaded in which the picked one is hidden', () => {
+    const store = setup((s) => {
+      s.state.progression.tier = 1;
+      s.state.built.house = 1;
+      s.state.renown = 9;
+    });
+    pick('spinningHouse');
+    act(() => store.setTier(0));
+    const learn = within(details()).getByRole('button', { name: /^Learn / });
+    const name = learn.getAttribute('aria-label')!.replace('Learn ', '');
+    fireEvent.click(learn);
+    expect(within(details()).getByRole('heading', { name })).toBeTruthy();
+    expect(details().textContent).toContain('Learned');
+    expect(store.state.progression.taken).toHaveLength(1);
+  });
+});
+
 describe('KnowHow: the stages of the village', () => {
   it('shows every stage, which one the village is at, and how far the locked ones are', () => {
     setup((s) => (s.state.progression.tier = 1));

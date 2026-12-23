@@ -201,9 +201,10 @@ export function KnowHow({ about }: { about?: string }) {
   const detailsId = useId();
   const nowId = useId();
 
-  // Another game may be loaded while this is open, in which the skill is still hidden.
+  // Another game may be loaded while this is open, in which the skill is still hidden: settle on another one, once.
   const known = stageOf(picked) >= 0 || NODES.some((n) => n.id === picked && n.tier <= at);
   const pick = known ? picked : suggestedPick(state);
+  if (pick !== picked) setPicked(pick);
   const stage = stageOf(pick);
   const branches = BRANCHES.map((b) => ({ ...b, nodes: branchNodes(state, b.id) })).filter((b) => b.nodes.length > 0);
   const now = learnNow(state);
@@ -227,7 +228,9 @@ export function KnowHow({ about }: { about?: string }) {
     const tile = root.current?.querySelector<HTMLElement>(`[data-pick="${pick}"]`);
     if (reveal.current) tile?.scrollIntoView?.({ block: 'nearest' });
     reveal.current = false;
-    if (focusNext.current === 'details') heading.current?.focus();
+    // The details are read from the top, whichever part of them scrolls at this width.
+    root.current?.querySelectorAll('.kh-details, .kh-read').forEach((el) => (el.scrollTop = 0));
+    if (focusNext.current === 'details') heading.current?.focus({ preventScroll: true });
     if (focusNext.current === 'list') tile?.focus();
     focusNext.current = null;
   }, [pick, open]);
