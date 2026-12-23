@@ -114,3 +114,18 @@ describe('a worker moved to another job and back', () => {
     expect(takenToday(s, who)).toBeCloseTo(reed);
   });
 });
+
+describe('a worker moved to another job late in the day', () => {
+  it('is paid only the rest of the day there', () => {
+    const { s, who } = setup(CASES[1]);
+    const pit = setup(CASES[2]).s.buildings.find((b) => b.id === 990)!;
+    s.buildings.push({ ...pit, id: 996, x: pit.x + 2 });
+    const reedDay = dailyProduction(s).reed!;
+    watch(s, WORK_DAY.leaveWork - 0.001);
+    const spent = takenToday(s, who) / reedDay;
+    expect(spent).toBeGreaterThan(0.5);
+    who.job = 'clayDigger';
+    const fresh = { ...s, villagers: s.villagers.map((v) => (v === who ? { ...v, harvest: undefined } : v)) };
+    expect(dailyProduction(s).clay ?? 0).toBeCloseTo(dailyProduction(fresh).clay! * (1 - spent));
+  });
+});

@@ -90,6 +90,27 @@ export function takenToday(state: GameState, v: Villager): number {
   return h.job === v.job ? h.amount : (h.earlier?.[v.job as RoundJob] ?? 0);
 }
 
+/** The part of today (0..1) that loads brought in under jobs held earlier have used up. */
+function dayUsedElsewhere(state: GameState, v: Villager): number {
+  const h = v.harvest;
+  if (!h || h.day !== state.day) return 0;
+  const { season } = calendarOf(state.day);
+  let used = 0;
+  for (const [job, amount] of Object.entries({ ...h.earlier, [h.job]: h.amount }) as [RoundJob, number][]) {
+    if (job === v.job) continue;
+    const full = JOB_SPECS[job].perDay[season] * workerOutputMultiplier(state, { ...v, job });
+    if (full > 0) used += amount / full;
+  }
+  return Math.min(1, used);
+}
+
+/** What a villager still has to bring in today in the job they hold: one day's work, however many jobs it is split over. */
+export function shareLeft(state: GameState, v: Villager): number {
+  if (!isWorking(v)) return 0;
+  const full = JOB_SPECS[v.job].perDay[calendarOf(state.day).season] * workerOutputMultiplier(state, v);
+  return Math.max(0, full * (1 - dayUsedElsewhere(state, v)) - takenToday(state, v));
+}
+
 /** Notes what a round has just taken towards today's share, keeping count of jobs held earlier in the day. */
 export function noteTaken(state: GameState, v: Villager, job: RoundJob, got: number): void {
   const amount = takenToday(state, v) + got;
@@ -124,7 +145,8 @@ export function dailyProduction(state: GameState, apply = false): Partial<Resour
     const spec = JOB_SPECS[v.job];
     const base = spec.perDay[season];
     if (!spec.resource || base === 0) continue;
-    const amount = Math.max(0, base * workerOutputMultiplier(state, v) - (apply ? takenToday(state, v) : 0));
+    // With `apply` the day is being paid out: only what the rounds have not already brought in.
+    const amount = apply ? shareLeft(state, v) : base * workerOutputMultiplier(state, v) * (1 - dayUsedElsewhere(state, v));
     if (amount === 0) continue;
     if (NODE_JOBS[v.job]) {
       wanted[v.job] = (wanted[v.job] ?? 0) + amount;

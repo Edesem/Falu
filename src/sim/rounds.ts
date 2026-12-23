@@ -8,7 +8,7 @@ import balance from './balance.json';
 import { calendarOf } from './calendar';
 import { storageCap } from './building';
 import { reveal } from './fog';
-import { JOB_SPECS, noteNothingLeft, noteTaken, takenToday, workerOutputMultiplier } from './jobs';
+import { JOB_SPECS, noteNothingLeft, noteTaken, shareLeft, takenToday } from './jobs';
 import { NODE_JOBS, nodesInReach } from './nodeWork';
 import { takeFromNode, gatherable, type GameNode } from './nodes';
 import { wakesAt, yardOf, deposit, doorPoint, dropOffPoint, endRound, roundSpot, standingSpot, walkUnitsPerSecond, walkUnitsPerDay, wayTo, WORK_DAY } from './orders';
@@ -51,9 +51,8 @@ function roundDoor(s: GameState, v: Villager, job: RoundJob, from: Point): Point
 /** What is still to be brought in from today's share, and no more than the stores can take. */
 function left(s: GameState, v: Villager, job: RoundJob): number {
   const spec = JOB_SPECS[job];
-  const share = spec.perDay[calendarOf(s.day).season] * workerOutputMultiplier(s, v) - takenToday(s, v);
   const room = storageCap(s) - s.resources[spec.resource!] - (v.carrying?.resource === spec.resource ? v.carrying.amount : 0);
-  return Math.max(0, Math.min(share, room));
+  return Math.max(0, Math.min(shareLeft(s, v), room));
 }
 
 /** The tree, rock or bush this worker goes for: the nearest to the huts, the next one along for each fellow worker. */
