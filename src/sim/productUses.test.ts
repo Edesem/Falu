@@ -163,6 +163,17 @@ describe('surnames of families waiting for an answer', () => {
     expect(applyCommand(s, { type: 'hireCraftsperson', trade: 'embroiderer' })).toMatch(/no .*left/i);
   });
 
+  it('is drawn again rather than failing when waiting families hold the last names', () => {
+    const s = ready();
+    const common = Object.values(families.surnames)
+      .flat()
+      .filter((x) => !(x as { fame?: boolean }).fame);
+    for (const x of common.slice(1)) s.families.push({ ...s.families[0], id: 9000 + s.families.length, surname: x.surname });
+    s.families = s.families.filter((f) => f.surname !== common[0].surname);
+    s.settlers = waiting(common[0].surname);
+    expect(generateCandidate(s).surname).toBe(common[0].surname);
+  });
+
   it('is not drawn again for another family that asks', () => {
     const s = ready();
     for (let seed = 0; seed < 100; seed++) {

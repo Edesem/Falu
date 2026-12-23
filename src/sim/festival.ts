@@ -332,7 +332,11 @@ export function takenSurnames(state: GameState, others: FamilyCandidate[] = []):
 
 /** A family that might ask to join; `others` are the families already offered alongside it. */
 export function generateCandidate(state: GameState, others: FamilyCandidate[] = [], wantedTrade?: WorkJob): FamilyCandidate {
-  const taken = takenSurnames(state, others);
+  let taken = takenSurnames(state, others);
+  // With no other name left, a waiting family's name is drawn again rather than failing.
+  if (!wantedTrade && !Object.values(families.surnames).some((list) => list.some((x) => !taken.has(x.surname) && !(x as { fame?: boolean }).fame))) {
+    taken = new Set([...state.families, ...others].map((f) => f.surname));
+  }
   const allCultures = Object.entries(families.cultureWeights) as [Culture, number][];
   // A wanted trade is drawn only from cultures that still have a family of it, so the draw never misses.
   const cultures = wantedTrade
