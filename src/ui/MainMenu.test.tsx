@@ -136,7 +136,7 @@ describe('MainMenu', () => {
     renderMenu();
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     expect(screen.getByRole('heading', { name: 'Settings' })).toBeTruthy();
-    expect(screen.getByText(/halves the blades/i)).toBeTruthy();
+    expect(screen.getByText(/under a third of the blades/i)).toBeTruthy();
     pick('Resolution', 'Fast');
     expect(graphics.settings.resolution).toBe('fast');
     pick('Grass', 'Reduced');

@@ -444,3 +444,54 @@ describe('clicking the ground beside an oak', () => {
     expect(only(at.x + size.x * 0.7, at.y + size.y * 0.05, along)).toBe(false);
   });
 });
+
+describe('camera moves repack only what changed', () => {
+  const forest = () => {
+    const s = createInitialState(1);
+    const trees = buildTrees(s);
+    trees.upgrade(lib);
+    trees.recolor('autumn');
+    const meshes = () => [...meshesOf(trees.group, 'spruce-'), ...meshesOf(trees.group, 'oak-'), ...meshesOf(trees.group, 'tree-pick')];
+    const settle = (x: number, z: number, now: number) => {
+      const repacked = trees.setFocus(x, z, now);
+      trees.animateFade(now + FADE_MS + 1);
+      return repacked;
+    };
+    const snapshot = () => new Map(meshes().map((m) => [m.name, { matrices: (m.instanceMatrix.array as Float32Array).slice(0, m.count * 16).join(), matrixVersion: m.instanceMatrix.version, colorVersion: m.instanceColor?.version }]));
+    return { s, trees, meshes, settle, snapshot };
+  };
+
+  it('does not repack or upload anything when no tree changes its model', () => {
+    const { settle, snapshot } = forest();
+    settle(-500, -500, 0);
+    const before = snapshot();
+    expect(settle(-520, -500, 10_000)).toBe(false);
+    expect(snapshot()).toEqual(before);
+  });
+
+  it('leaves the meshes whose trees did not change alone', () => {
+    const { s, settle, snapshot } = forest();
+    settle(s.map.width / 2, s.map.height / 2, 0);
+    const before = snapshot();
+    expect(settle(s.map.width / 2 + 8, s.map.height / 2, 10_000)).toBe(true);
+    const after = snapshot();
+    const same = [...after].filter(([name, a]) => a.matrices === before.get(name)!.matrices);
+    expect(same.length).toBeGreaterThan(0);
+    expect(same.length).toBeLessThan(after.size);
+    for (const [name, a] of same) expect({ name, ...a }).toEqual({ name, ...before.get(name) });
+  });
+
+  it('leaves every drawn tree opaque and tinted as a full repaint would', () => {
+    const { s, trees, meshes, settle } = forest();
+    settle(s.map.width / 2, s.map.height / 2, 0);
+    settle(s.map.width / 2 + 8, s.map.height / 2, 10_000);
+    settle(0, s.map.height / 2, 20_000);
+    const leaves = () => meshes().filter((m) => m.name.includes('-leaves-'));
+    for (const m of meshes().filter((o) => o.name !== 'tree-pick')) expect(Array.from((m.geometry.getAttribute('aFade').array as Float32Array).slice(0, m.count)).filter((v) => v !== 1)).toEqual([]);
+    const colours = () => leaves().map((m) => (m.instanceColor!.array as Float32Array).slice(0, m.count * 3).join());
+    const moved = colours();
+    trees.recolor('autumn');
+    expect(moved).toEqual(colours());
+  });
+
+});

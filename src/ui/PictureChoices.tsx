@@ -27,7 +27,7 @@ export function PictureChoices({ compact = false }: { compact?: boolean }) {
       />
       <ChoiceGroup
         label="Grass"
-        {...explain('Full grows the meadow thick and tall; Reduced halves the blades, for slower machines.')}
+        {...explain('Full grows the meadow thick and tall; Reduced draws under a third of the blades, for slower machines.')}
         value={fx.grass}
         options={GRASSES}
         onChange={(grass) => graphics.set({ ...fx, grass })}

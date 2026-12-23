@@ -137,7 +137,7 @@ const common = {
   faluGrassShare: { value: new THREE.Vector2(1, 1) },
   faluGrassLod: { value: new THREE.Vector4(G.lod.fullPx, G.lod.exponent, G.lod.minKeep, G.lod.widen) },
   /** Where the wind and the contrast between blades fade out, as blades get too small to show either without shimmering. */
-  faluGrassFar: { value: new THREE.Vector4(G.wind.fadePx[0], G.wind.fadePx[1], G.far.mix, 0) },
+  faluGrassFar: { value: new THREE.Vector4(G.wind.fadePx[0], G.wind.fadePx[1], G.far.mix, G.lod.widenShare) },
   faluGrassFade: { value: new THREE.Vector4(GRASS_FAR, G.lod.fade, G.lod.flatten[0], G.lod.flatten[1]) },
   faluGrassBlade: { value: new THREE.Vector4(G.blade.aspect, G.blade.tilt, G.blade.comb / 3.1416, G.blade.minPx) },
   faluGrassStyle: { value: new THREE.Vector4(G.blade.round, G.blade.upBias, G.blade.facing, G.look.shade) },

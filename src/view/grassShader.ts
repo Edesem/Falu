@@ -144,8 +144,9 @@ if (faluGrow > 0.02) {
   float faluFull = mix(faluSize.x, faluSize.y, faluRand.x * 0.55 + faluTuft * 0.45) * mix(1.0, mix(faluGrassHeads.x, faluGrassHeads.y, faluBloom), faluStalk);
   float faluHt = faluFull * faluGrow;
   // Blades that stay as the field thins grow wider to cover for the ones that went, and none is too thin to draw.
+  // The grass setting's thinning is made up for only down to a share of faluGrassFar.w: past that blades would turn to spikes.
   // A flower is never thinned, so it has no gaps to widen for, and far off its stem may be finer than a pixel.
-  float faluHalf = faluFull / (2.0 * faluGrassBlade.x) * pow(faluKeep, -faluGrassLod.w * (1.0 - 0.6 * faluStalk) * (1.0 - faluBloom)) * faluGrow;
+  float faluHalf = faluFull / (2.0 * faluGrassBlade.x) * pow(faluKeep * max(1.0, faluGrassFar.w / faluGrassShare.x), -faluGrassLod.w * (1.0 - 0.6 * faluStalk) * (1.0 - faluBloom)) * faluGrow;
   float faluNeed = faluGrassBlade.w / (2.0 * faluPx) * faluGrow * mix(1.0, 0.6, faluBloom);
   float faluThinned = clamp(1.0 - faluHalf / faluNeed, 0.0, 1.0);
   faluHalf = max(faluHalf, faluNeed);
