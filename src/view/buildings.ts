@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { buildingObb, constructionStage } from '../sim/building';
 import type { Season } from '../sim/calendar';
 import { fenceEdges } from './fences';
+import { pointInObb } from '../sim/geom';
 import { BUILDING_SPECS, type Building } from '../sim/map';
 import { TIERS } from '../sim/progression';
 import { buildVillageSign } from './villageSign';
@@ -29,6 +30,10 @@ const WOOD = '#6b4a2e';
 const PLASTER = '#f7f3ea';
 const RAW_CLAY = '#b99a76';
 const PLINTH = '#8d8478';
+/** A bare house's walls: clay plaster that was never limewashed. */
+const MUD_WALL = '#b7a082';
+/** A bare house's roof: weathered reed, greyer than new thatch. */
+const REED = '#e6d29a';
 
 /**
  * How much bigger than its drawing each small building stands, so its door (0.38) is a little over a grown-up's
@@ -77,14 +82,14 @@ export const fonoGlass = markShared(new THREE.MeshStandardMaterial({ color: '#2c
 /** Window glass of lived-in houses: it glows with lamplight after dark (the view sets the glow). */
 export const litGlass = markShared(new THREE.MeshStandardMaterial({ color: '#2c3a4a', roughness: 0.25, emissive: '#ffb04a', emissiveIntensity: 0 }));
 
-function window(g: THREE.Object3D, shutters: string, x: number, y: number, z: number, rotY: number, lit: boolean | THREE.Material = false): void {
+function window(g: THREE.Object3D, shutters: string | undefined, x: number, y: number, z: number, rotY: number, lit: boolean | THREE.Material = false): void {
   const w = new THREE.Group();
   w.position.set(x, y, z);
   w.rotation.y = rotY;
   part(w, box(0.1, 0.12, 0.012), mat('#efe6d6'), 0, 0, 0);
   part(w, box(0.075, 0.095, 0.014), lit === true ? litGlass : lit || mat('#2c3a4a', { rough: 0.25 }), 0, 0, 0.002);
   part(w, box(0.075, 0.008, 0.016), mat('#efe6d6'), 0, 0, 0.004);
-  for (const side of [-1, 1]) part(w, box(0.045, 0.12, 0.012), mat(shutters), side * 0.075, 0, 0.004);
+  if (shutters) for (const side of [-1, 1]) part(w, box(0.045, 0.12, 0.012), mat(shutters), side * 0.075, 0, 0.004);
   g.add(w);
 }
 
@@ -97,6 +102,10 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
   const has = (k: DecorKind) => !!dl && !!look.decor?.kinds.includes(k);
   const shutterColour = has('shutters') ? dl!.shutters : opts.shutters;
   const large = opts.size === 'large';
+  const bare = !!opts.bare;
+  // A bare house only has shutters once the family paints some on.
+  const shutters = !bare || has('shutters') ? shutterColour : undefined;
+  const wash = opts.wash && Object.hasOwn(WASH_COLOURS, opts.wash) ? WASH_COLOURS[opts.wash] : bare ? MUD_WALL : v.wall;
   // Houses with a porch and a thatched roof are drawn from the Blender model, once it has loaded.
   const model = usesLongHouse(opts) ? longHouseModel() : undefined;
   const fit = longHouseScale(large);
@@ -117,7 +126,6 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
   body.scale.setScalar(S);
   g.add(body);
   if (model) {
-    const wash = opts.wash && Object.hasOwn(WASH_COLOURS, opts.wash) ? WASH_COLOURS[opts.wash] : v.wall;
     const style = {
       plaster: mat(wash),
       plinth: mat(PLINTH),
@@ -143,22 +151,25 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
     }
   } else {
     part(body, box(hw * 2 + 0.02, plinth, len + 0.02), mat(PLINTH, { map: 'stone' }), 0, plinth / 2, 0);
-    part(body, box(hw * 2, wallH - plinth, len), mat(opts.wash ? (Object.hasOwn(WASH_COLOURS, opts.wash) ? WASH_COLOURS[opts.wash] : v.wall) : v.wall, { map: 'plaster' }), 0, plinth + (wallH - plinth) / 2, 0);
+    part(body, box(hw * 2, wallH - plinth, len), mat(wash, { map: 'plaster' }), 0, plinth + (wallH - plinth) / 2, 0);
     // A painted band under the eaves, typical of the region.
-    part(body, box(hw * 2 + 0.004, 0.025, len + 0.004), mat(opts.shutters), 0, wallH - 0.04, 0);
-    gableRoof(body, hw, len, wallH, rise, roofMaterial(opts.roof, look.season, v.roofTint), mat('#8a6040', { map: 'planks', side: THREE.DoubleSide }), opts.porch ? 0.14 : 0.07);
+    if (!bare) part(body, box(hw * 2 + 0.004, 0.025, len + 0.004), mat(opts.shutters), 0, wallH - 0.04, 0);
+    const roof = bare && opts.roof === 'thatch' && !winter ? mat(tint(REED, thatchShade(v.roofTint)), { map: 'thatch' }) : roofMaterial(opts.roof, look.season, v.roofTint);
+    // A bare house's gable ends are closed with reed too, not boards.
+    const gable = bare ? mat(winter ? SNOW : REED, { map: 'thatch', side: THREE.DoubleSide }) : mat('#8a6040', { map: 'planks', side: THREE.DoubleSide });
+    gableRoof(body, hw, len, wallH, rise, roof, gable, opts.porch ? 0.14 : 0.07);
     if (winter) {
       // Icicle-ish eave line of snow.
       for (const side of [-1, 1]) part(body, box(0.03, 0.03, len + 0.1), mat(SNOW), side * (hw + 0.07), wallH - 0.02, 0);
     }
-    if (v.beam) sunGable(body, hw, rise, wallH, len, shutterColour);
+    if (v.beam && !bare) sunGable(body, hw, rise, wallH, len, shutterColour);
     // Two windows look onto the street, one more on the yard side.
-    for (const x of [-0.11, 0.11]) {
-      window(body, shutterColour, x, wallH * 0.6, -len / 2 - 0.007, Math.PI, lit);
-      if (v.flowerBox || has('windowFlowers')) flowerBox(body, x, wallH * 0.6 - 0.08, -len / 2 - 0.03, winter, b.id, has('windowFlowers') ? dl!.flowers : undefined);
+    for (const x of bare ? [-0.11] : [-0.11, 0.11]) {
+      window(body, shutters, x, wallH * 0.6, -len / 2 - 0.007, Math.PI, lit);
+      if ((v.flowerBox && !bare) || has('windowFlowers')) flowerBox(body, x, wallH * 0.6 - 0.08, -len / 2 - 0.03, winter, b.id, has('windowFlowers') ? dl!.flowers : undefined);
     }
-    window(body, shutterColour, hw + 0.007, wallH * 0.6, -len * 0.25, Math.PI / 2, lit);
-    window(body, shutterColour, -hw - 0.007, wallH * 0.6, 0.05, -Math.PI / 2, lit);
+    window(body, shutters, hw + 0.007, wallH * 0.6, -len * 0.25, Math.PI / 2, lit);
+    if (!bare) window(body, shutters, -hw - 0.007, wallH * 0.6, 0.05, -Math.PI / 2, lit);
     if (has('windowFlowers')) {
       flowerBox(body, hw + 0.03, wallH * 0.6 - 0.08, -len * 0.25, winter, b.id, dl!.flowers, Math.PI / 2);
       flowerBox(body, -hw - 0.03, wallH * 0.6 - 0.08, 0.05, winter, b.id, dl!.flowers, Math.PI / 2);
@@ -182,11 +193,11 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
       part(body, box(0.02, 0.06, len * 0.8), mat('#7a5232'), hw + 0.11, 0.14, len * 0.05);
     }
   }
-  if (v.woodpile) woodpile(g, -hw * S - 0.1, 0.1 + z0, winter);
+  if (v.woodpile && !bare) woodpile(g, -hw * S - 0.1, 0.1 + z0, winter);
   // A large house fills the plot's middle, so its well stands in the yard behind it.
-  if (v.well) sweepWell(g, large ? 0.45 : 0.62, large ? 2.3 : 0.7, winter);
+  if (v.well && !bare) sweepWell(g, large ? 0.45 : 0.62, large ? 2.3 : 0.7, winter);
   // A carved, roofed gate in the family colour (after Székely gates).
-  const gateColour = look.familyColor ?? (opts.gate ? opts.shutters : undefined);
+  const gateColour = bare && !opts.gate ? undefined : (look.familyColor ?? (opts.gate ? opts.shutters : undefined));
   if (has('gate')) carvedGate(g, dl!.gate, look.season, 0.3, -0.47);
   else if (gateColour) {
     gate(g, gateColour, look.season, 0.3, -0.47, !!opts.gate);
@@ -194,6 +205,7 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
   }
   if (has('fruitTree')) fruitTree(g, -0.66, 0.75, look.season, dl!.fruit);
   if (has('washingLine')) washingLine(g, -0.2, 0.3, large ? 2.35 : 0.95, dl!.washing);
+  if (bare) return;
   // Bench by the street.
   part(g, box(0.16, 0.025, 0.05), mat(WOOD), -0.12, 0.06, -0.42);
   part(g, box(0.02, 0.05, 0.04), mat(DARK_WOOD), -0.18, 0.025, -0.42);
@@ -816,7 +828,9 @@ export function plotFences(s: GameState): THREE.Group {
   const g = new THREE.Group();
   // Each fence piece is about one unit long: its middle, its length and the direction it runs in (the ground plane's x, z).
   const segs: { x: number; z: number; len: number; angle: number }[] = [];
-  for (const [a, b] of fenceEdges(s.plots)) {
+  // A bare homestead stands in the open: its plot has no fence.
+  const fenced = s.plots.filter((p) => !s.buildings.some((b) => b.house?.bare && pointInObb([b.x, b.y], p)));
+  for (const [a, b] of fenceEdges(fenced)) {
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
     const n = Math.max(1, Math.round(len));
     for (let i = 0; i < n; i++) {

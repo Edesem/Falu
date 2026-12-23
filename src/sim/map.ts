@@ -137,6 +137,8 @@ export interface HouseOptions {
   wash?: string;
   /** Text carved on the gate. */
   inscription?: string;
+  /** The poorest house, a homestead (tanya): unwashed walls, reed roof, no trim and nothing in the yard or round the plot. Upgrades still show. */
+  bare?: boolean;
 }
 /** The shutter colours a house can be painted. */
 export const SHUTTER_COLOURS = ['#3b6ea5', '#2f7d4f', '#a83a32', '#6b4f2a'];
