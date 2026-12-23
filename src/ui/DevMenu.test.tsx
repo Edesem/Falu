@@ -6,15 +6,25 @@ import { NODES, TIERS } from '../sim/progression';
 import { GameStore } from '../sim/store';
 import { createFullVillage } from '../sim/state';
 import { DevMenu, devMenuAvailable } from './DevMenu';
+import { UiProvider, useUi } from './uiState';
 import { GameProvider } from './useGame';
 
 afterEach(cleanup);
+
+let focus: ReturnType<typeof useUi>['focus'] = null;
+function Spy() {
+  focus = useUi().focus;
+  return null;
+}
 
 function setup() {
   const store = new GameStore(createFullVillage());
   render(
     <GameProvider store={store}>
-      <DevMenu available />
+      <UiProvider>
+        <Spy />
+        <DevMenu available />
+      </UiProvider>
     </GameProvider>,
   );
   return store;
@@ -89,10 +99,26 @@ describe('DevMenu', () => {
     expect(screen.getByText('No building sites.')).toBeTruthy();
   });
 
+  it('numbers sites of the same kind, and shows each one on the map', () => {
+    const store = setup();
+    const first = addBuilding(store.state, 'storehouse', { x: 40, y: 40, rot: 0 });
+    const second = addBuilding(store.state, 'storehouse', { x: 60, y: 40, rot: 0 });
+    open();
+    fireEvent.click(screen.getByRole('button', { name: 'Show Storehouse 2' }));
+    expect(focus).toMatchObject({ x: second.x, y: second.y });
+    fireEvent.click(screen.getByRole('button', { name: 'Finish Storehouse 2 (0%)' }));
+    expect(second.done).toBe(true);
+    expect(first.done).toBeFalsy();
+    // Alone of its kind again, it needs no number.
+    expect(screen.getByRole('button', { name: 'Finish Storehouse (0%)' })).toBeTruthy();
+  });
+
   it('does nothing when dev tools are not available', () => {
     render(
       <GameProvider store={new GameStore(createFullVillage())}>
-        <DevMenu available={false} />
+        <UiProvider>
+          <DevMenu available={false} />
+        </UiProvider>
       </GameProvider>,
     );
     open();

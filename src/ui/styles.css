@@ -509,6 +509,7 @@ nav.menu-buttons button { font-size: 24px; padding: 12px 16px; }
 .dev-menu .dev-row { display: flex; flex-wrap: wrap; gap: 4px; }
 .dev-menu .dev-4, .dev-menu .dev-2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); }
 .dev-menu .dev-2 { grid-template-columns: repeat(2, 1fr); }
+.dev-menu .dev-sites { display: grid; grid-template-columns: 1fr auto; }
 .dev-menu .dev-wide { grid-column: 1 / -1; }
 .app .dev-menu .dev-row button { padding: 2px; }
 .app .dev-menu .dev-body :focus-visible { outline-offset: 0; }
