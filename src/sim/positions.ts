@@ -139,18 +139,17 @@ function lerp(s: GameState, a: Spot, b: Spot, t: number): Point {
 const walkLength = (s: GameState, a: Spot, b: Spot): number => pathLength(wayTo(s, a, b));
 
 /**
- * The working day as fractions of a game day (see `daylight.ts` for the clock): set out at 08:00 (the walk lasts as long as the distance needs, capped by its window),
- * work until `WORK_ENDS`, walk home by sunset and be there for the night.
+ * The working day as fractions of a game day (see `daylight.ts` for the clock): set out at 08:00 (the walk lasts as long as the distance needs, so someone who works far off starts later),
+ * work until `WORK_ENDS`, then walk home and be there for the night.
  */
-const { atWork: AT_WORK, leaveWork: LEAVE_WORK, home: HOME } = WORK_DAY;
+const { atWork: AT_WORK, leaveWork: LEAVE_WORK } = WORK_DAY;
 /**
  * On a winter evening with the fonó open: walk there after work, stay until about 21:20, then walk home,
  * at a walking pace, so they are home soon after the evening ends.
  */
-/** When the evening company is at the fonó or the green: at least a 0.06 day walk after work ends (a test checks). */
+/** When the evening at the fonó or the green begins: at least a 0.06 day walk after work ends (a test checks). Those with further to walk come later. */
 export const AT_FONO = 0.85;
 const LEAVE_FONO = 0.93;
-const HOME_FROM_FONO = 0.96;
 
 /** Where one of the evening's company stands round the fonó, spread out so nobody shares a spot. */
 function fonoSpot(s: GameState, v: Villager): Point | null {
@@ -173,7 +172,7 @@ export function festivalGathering(s: GameState, v: Villager): boolean {
 
 /** Whether it is the festival evening for this villager: they have left work and are at the green or on the way there or back. */
 export function festivalEvening(s: GameState, v: Villager, dayFraction: number): boolean {
-  return dayFraction >= LEAVE_WORK && dayFraction < HOME_FROM_FONO && festivalGathering(s, v);
+  return dayFraction >= LEAVE_WORK && festivalGathering(s, v);
 }
 
 /** The stops of the carol singers' round: the fonó they meet at, then the door of every occupied house. */
@@ -200,8 +199,11 @@ function spread(s: GameState, p: Point, v: Villager): Point {
   return inSolid(s.buildings, x, y) ? p : [x, y];
 }
 
-/** Where a singer is on the round: walking the stops at an even pace between the fonó hour and the end of the evening. */
-function carolSpot(s: GameState, v: Villager, dayFraction: number): Point | null {
+/**
+ * Where a singer is on the round: walking the stops at an even pace between the fonó hour and the end of the evening, never faster
+ * than anyone walks. It begins at `begins`, which is later for a singer with far to come. In a big village the evening ends before the last houses, and they go home from where they got to.
+ */
+function carolSpot(s: GameState, v: Villager, dayFraction: number, begins = AT_FONO): Point | null {
   const id = festivalIdToday(s);
   if (!id || festivalById(id).walk !== 'houses' || v.task?.type === 'go') return null;
   if (!carolSingers(s).some((x) => x.id === v.id)) return null;
@@ -209,8 +211,9 @@ function carolSpot(s: GameState, v: Villager, dayFraction: number): Point | null
   if (route.length === 0) return null;
   const lengths = route.slice(1).map((p, i) => walkLength(s, route[i], p));
   const total = lengths.reduce((a, b) => a + b, 0);
-  const w = Math.min(1, Math.max(0, (dayFraction - AT_FONO) / (LEAVE_FONO - AT_FONO)));
-  let walked = w * total;
+  const evening = LEAVE_FONO - AT_FONO;
+  const out = Math.min(evening, Math.max(0, Math.min(dayFraction, LEAVE_FONO) - begins));
+  let walked = out * Math.min(walkUnitsPerDay(s), total / evening);
   for (let i = 0; i < lengths.length; i++) {
     if (walked <= lengths[i] || i === lengths.length - 1) {
       const p = lerp(s, route[i], route[i + 1], lengths[i] === 0 ? 1 : Math.min(1, walked / lengths[i]));
@@ -332,22 +335,26 @@ function routinePosition(s: GameState, v: Villager, dayFraction: number, house: 
     const days = Math.min(window, walkLength(s, from, to) / pace);
     return days <= 0 || dayFraction >= start + days ? to : lerp(s, from, to, Math.max(0, dayFraction - start) / days);
   };
-  if (dayFraction <= AT_WORK && !(task?.type === 'gather' && task.early)) return leg(night, workAt(0), 0, AT_WORK);
+  if (dayFraction <= AT_WORK && !(task?.type === 'gather' && task.early)) return leg(night, workAt(0), 0, strolls(v) ? AT_WORK : LEAVE_WORK);
+  // Whoever works far off is still on the way when the others start. Gatherers, rounds and strolls are followed live from their own start.
+  if (dayFraction < LEAVE_WORK && task?.type !== 'gather' && !round && !strolls(v)) return leg(night, workAt((dayFraction - AT_WORK) / (LEAVE_WORK - AT_WORK)), 0, LEAVE_WORK);
   if (dayFraction < LEAVE_WORK) return workAt((dayFraction - AT_WORK) / (LEAVE_WORK - AT_WORK));
   const work = workAt(1);
-  const carol = carolSpot(s, v, dayFraction);
-  if (carol) {
-    const route = carolRoute(s);
-    if (dayFraction < AT_FONO) return leg(work, route[0], LEAVE_WORK, AT_FONO - LEAVE_WORK);
+  const meet = carolSpot(s, v, AT_FONO);
+  if (meet) {
+    // A singer with far to come joins the round when they get to the fonó.
+    const begins = Math.min(LEAVE_FONO, Math.max(AT_FONO, LEAVE_WORK + walkLength(s, work, meet) / pace));
+    if (dayFraction < begins) return leg(work, meet, LEAVE_WORK, begins - LEAVE_WORK);
+    const carol = carolSpot(s, v, dayFraction, begins) ?? meet;
     if (dayFraction < LEAVE_FONO) return carol;
-    return dayFraction < HOME_FROM_FONO ? leg(route[route.length - 1], night, LEAVE_FONO, HOME_FROM_FONO - LEAVE_FONO) : night;
+    return leg(carol, night, LEAVE_FONO, 1 - LEAVE_FONO); // by now `carol` is where the round ended
   }
   const spot = greenSpot(s, v) ?? fonoSpot(s, v);
   if (spot) {
-    if (dayFraction < AT_FONO) return leg(work, spot, LEAVE_WORK, AT_FONO - LEAVE_WORK);
-    if (dayFraction < LEAVE_FONO) return spot;
-    return dayFraction < HOME_FROM_FONO ? leg(spot, night, LEAVE_FONO, HOME_FROM_FONO - LEAVE_FONO) : night;
+    // Whoever has far to come joins the company late rather than running there.
+    if (dayFraction < LEAVE_FONO) return leg(work, spot, LEAVE_WORK, LEAVE_FONO - LEAVE_WORK);
+    return leg(spot, night, LEAVE_FONO, 1 - LEAVE_FONO);
   }
-  if (dayFraction < HOME) return leg(work, night, LEAVE_WORK, HOME - LEAVE_WORK);
-  return night;
+  // The walk home may run on past sunset: the night waits for the last one in (`bedtimeOf`).
+  return leg(work, night, LEAVE_WORK, 1 - LEAVE_WORK);
 }

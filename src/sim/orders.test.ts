@@ -1,7 +1,7 @@
 import { findPath, pathLength, pointAlong } from './pathfinding';
 import balance from './balance.json';
 import { applyCommand } from './commands';
-import { endOrdersInside, dailyGathering, homeDoor, dropOffPoint, homePoint, yardOf, yardPoint, idleVillagers, orderVillager, tripSeconds, villageCentre, walkable, walkPerDay, walkerSpot, currentSpot, stepWork, WORK_DAY } from './orders';
+import { DAYLIGHT_SECONDS_PER_DAY, walkUnitsPerSecond, endOrdersInside, dailyGathering, homeDoor, dropOffPoint, homePoint, yardOf, yardPoint, idleVillagers, orderVillager, tripSeconds, villageCentre, walkable, walkPerDay, walkerSpot, currentSpot, stepWork, WORK_DAY } from './orders';
 import { bedOf } from './orders';
 import { attendsFono } from './fonoAttendance';
 import { deserialize, serialize } from './save';
@@ -370,10 +370,9 @@ describe('ordering a villager to build', () => {
       stepWork(s, to);
       return b.progress;
     };
-    const walk = 300 / balance.orders.walkUnitsPerDay; // a quarter of a day on foot, so they stand on the site from about 0.55
-    expect(0.3 + walk).toBeCloseTo(0.55, 2);
-    expect(progressAt(300, 0.5)).toBe(0); // still on the road: no progress at all
-    const arrived = progressAt(300, 0.6);
+    const far = balance.orders.walkUnitsPerDay / 4; // a quarter of a day on foot, so they stand on the site from about 0.55
+    expect(progressAt(far, 0.5)).toBe(0); // still on the road: no progress at all
+    const arrived = progressAt(far, 0.6);
     expect(arrived).toBeGreaterThan(0);
     expect(arrived).toBeLessThan(progressAt(0.5, 0.6) * 0.5); // only the time on the site counts, not the walk
   });
@@ -696,14 +695,17 @@ describe('someone sent to a spot, day by day', () => {
   it('turns someone still walking out at dusk round and sends them home', () => {
     const { s, who } = setup();
     const home = yardOf(s, who);
-    const spot = openSpot(s, home[0], home[1], 5);
-    // Ordered just before dusk, so the walk out is not over when the villagers start home.
-    expect(applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'point', x: spot[0], y: spot[1], dayFraction: WORK_DAY.leaveWork - 0.001 } })).toBeNull();
+    // On the far side of home from where their stroll has them, so the way there is a real walk.
+    const near = villagerPosition(s, who, WORK_DAY.leaveWork - 1 / balance.orders.walkUnitsPerDay);
+    const away = Math.atan2(home[1] - near[1], home[0] - near[0]);
+    const spot = openSpot(s, home[0] + Math.cos(away) * 3, home[1] + Math.sin(away) * 3, 1);
+    // Ordered one unit's walk before dusk, so the walk out is not over when the villagers start home.
+    expect(applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'point', x: spot[0], y: spot[1], dayFraction: WORK_DAY.leaveWork - 1 / balance.orders.walkUnitsPerDay } })).toBeNull();
     const dist = (p: [number, number], q: [number, number]) => Math.hypot(p[0] - q[0], p[1] - q[1]);
     const atDusk = currentSpot(s, who, WORK_DAY.leaveWork);
     expect(dist(atDusk, spot)).toBeGreaterThan(0.5); // never reached the spot
     expect(dist(currentSpot(s, who, WORK_DAY.leaveWork + 0.05), home)).toBeLessThan(dist(atDusk, home));
-    expect(currentSpot(s, who, WORK_DAY.home + 0.01)).toEqual(home);
+    expect(currentSpot(s, who, balance.nightStartsAt + 0.01)).toEqual(home);
   });
 
   it('stays at the spot overnight when it is too far to walk there and back in a day', () => {
@@ -846,8 +848,14 @@ describe('walking pace', () => {
     const home = doorstep(s, who);
     const spot = openSpot(s, home[0], home[1], 6);
     applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'point', x: spot[0], y: spot[1] } });
-    const fiveSeconds = 5 / balance.secondsPerDay;
+    const fiveSeconds = 5 / DAYLIGHT_SECONDS_PER_DAY;
     expect(currentSpot(s, who, fiveSeconds)).toEqual(spot);
+  });
+
+  it('covers 1.5 to 2 units a real second: brisk, but a walk', () => {
+    const { s } = setup();
+    expect(walkUnitsPerSecond(s, 0)).toBeGreaterThan(1.5);
+    expect(walkUnitsPerSecond(s, 0)).toBeLessThan(2);
   });
 
   it('keeps the camping distance about where it was (around 8 world units) despite the faster pace', () => {

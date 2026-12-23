@@ -19,12 +19,13 @@ describe('GameStore clock', () => {
   /** How long today lasts, in real milliseconds, once the working day is over and it is known when everyone gets in. */
   const todayMs = (g: GameStore) => msAtDayFraction(1, nightStartOf(g.state), bedtimeOf(g.state));
 
-  it('advances one day in under 13 minutes at normal speed, night included', () => {
+  it('advances one day in about 4 minutes at normal speed, night included', () => {
     const g = new GameStore(createFullVillage());
     g.setSpeed('normal');
     g.elapse(msAtDayFraction(WORK_DAY.leaveWork));
     const length = todayMs(g);
-    expect(length).toBeLessThan(13 * 60 * 1000);
+    expect(length).toBeLessThan(4.25 * 60 * 1000);
+    expect(length).toBeGreaterThan(3.5 * 60 * 1000);
     g.elapse(length - msAtDayFraction(WORK_DAY.leaveWork) - 1);
     expect(g.state.day).toBe(0);
     g.elapse(1);
@@ -56,16 +57,15 @@ describe('GameStore clock', () => {
     expect(g.state.day).toBe(3 * balance.daysPerSeason + 6);
   });
 
-  it('starts the fast-forward when the villagers are home, matching the clock and the working day', () => {
-    expect(balance.nightStartsAt).toBe(WORK_DAY.home);
+  it('paces the daylight to the sunset on the clock', () => {
     expect(balance.nightStartsAt).toBe(SUNSET_AT);
   });
 
-  it('keeps the walk home short: dusk locks the villagers no more than a minute before the night skip', () => {
-    const daylightMsPerFraction = (balance.secondsPerDay - balance.nightSeconds) * 1000 / balance.nightStartsAt;
-    const gapSeconds = ((WORK_DAY.home - WORK_DAY.leaveWork) * daylightMsPerFraction) / 1000;
-    expect(gapSeconds).toBeLessThanOrEqual(60);
-    expect(gapSeconds).toBeGreaterThan(30); // far spots still need time to walk home
+  it('keeps the evening short: dusk locks the villagers for well under a minute in a village where nobody works far off', () => {
+    const s = createFullVillage();
+    const evening = msAtDayFraction(bedtimeOf(s), balance.nightStartsAt, 1) - msAtDayFraction(WORK_DAY.leaveWork);
+    expect(evening).toBeGreaterThan(0);
+    expect(evening).toBeLessThan(30_000);
   });
 
   it('refuses a coming-of-age decision after dark too, since it re-sends the villager', () => {
@@ -95,15 +95,15 @@ describe('GameStore clock', () => {
     expect(g.dispatch({ type: 'cancelOrder', villagerId: who.id, dayFraction: g.dayFraction })).toMatch(/dark|home/i);
     expect(g.dispatch({ type: 'setJob', villagerId: who.id, job: 'idle', dayFraction: g.dayFraction })).toMatch(/dark|home/i);
     expect(JSON.stringify(g.state.villagers)).toBe(before);
-    g.elapse(DAY_MS * 0.05 + 1000); // next morning
+    while (g.state.day === 0) g.elapse(1000); // next morning
     expect(g.dayFraction).toBeLessThan(WORK_DAY.leaveWork);
     expect(g.dispatch({ type: 'cancelOrder', villagerId: who.id, dayFraction: g.dayFraction })).toBeNull();
   });
 
-  it('has one pace: a day takes one day of real time', () => {
+  it('has one pace: a day takes one day of real time, give or take the last walk home', () => {
     const g = new GameStore(createFullVillage());
     g.setSpeed('normal');
-    g.elapse(DAY_MS);
+    g.elapse(DAY_MS * 1.1);
     expect(g.state.day).toBe(1);
   });
 
@@ -186,7 +186,7 @@ describe('GameStore new game and load', () => {
     const mem = { getItem: (k: string) => storage.get(k) ?? null, setItem: (k: string, v: string) => void storage.set(k, v) };
     const g = new GameStore(createFullVillage());
     g.setSpeed('normal');
-    g.elapse(DAY_MS * 3);
+    while (g.state.day < 3) g.elapse(1000); // the evening runs on a little when someone has far to walk home
     g.save(mem);
     const h = new GameStore(createFullVillage());
     expect(h.load(mem)).toBe(true);
@@ -209,12 +209,12 @@ describe('GameStore gameId', () => {
 });
 
 describe('autosave', () => {
-  it('saves once a day, so a 30-minute season is never lost, and not on every change', () => {
+  it('saves once a day, so little is ever lost, and not on every change', () => {
     const g = new GameStore(createFullVillage());
     expect(shouldAutosave(g.state, -1)).toBe(true);
     expect(shouldAutosave(g.state, g.state.day)).toBe(false);
     g.setSpeed('normal');
-    g.elapse(DAY_MS);
+    g.elapse(DAY_MS * 1.2);
     expect(shouldAutosave(g.state, 0)).toBe(true);
   });
 });

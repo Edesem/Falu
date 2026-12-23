@@ -25,12 +25,12 @@ const dist = (a: [number, number], b: [number, number]) => Math.hypot(a[0] - b[0
 const grownUp = (s: GameState) => s.villagers.find((v) => v.age >= 17 && v.spouseId !== undefined)!;
 
 describe('villagers at the fonó on winter evenings', () => {
-  it('an idle grown-up is at the fonó in the evening, and home by the small hours', () => {
+  it('an idle grown-up is at the fonó in the evening, on the way home in the small hours, and home by morning', () => {
     const { s, fono } = winterVillage();
     const v = grownUp(s);
     expect(dist(villagerPosition(s, v, EVENING), [fono.x, fono.y])).toBeLessThan(2);
     expect(dist(villagerPosition(s, v, SMALL_HOURS), [fono.x, fono.y])).toBeGreaterThan(2);
-    expect(villagerPosition(s, v, SMALL_HOURS)).toEqual(homeOf(s, v));
+    expect(villagerPosition(s, v, 1)).toEqual(homeOf(s, v));
   });
 
   it('they walk there rather than appear: part-way between home and the fonó', () => {

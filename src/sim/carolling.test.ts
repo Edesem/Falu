@@ -1,3 +1,4 @@
+import { walkUnitsPerDay } from './orders';
 import balance from './balance.json';
 import { addBuilding } from './building';
 import { applyCommand } from './commands';
@@ -120,5 +121,41 @@ describe('Christmas carolling', () => {
     const a = villagerPosition(s, v, 0.81);
     const b = villagerPosition(s, v, 0.9);
     expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeGreaterThan(0.1); // they move on
+  });
+
+  it('the carollers walk their round at the winter walking pace, however many houses there are, and go home from where they got to', () => {
+    const s = carolDay();
+    s.nodes = [];
+    for (let i = 0; i < 8; i++) addBuilding(s, 'house', { x: 30 + i * 4, y: 30, rot: 0 }, { done: true, familyId: s.families[0].id });
+    holdFestival(s, 'carolling');
+    const v = s.villagers.find((x) => x.id === 9001)!;
+    const step = 0.0005;
+    let at = villagerPosition(s, v, 0.85);
+    for (let f = 0.85 + step; f < 0.9995; f += step) {
+      const next = villagerPosition(s, v, f);
+      // Half a unit of slack: a singer's step aside changes when a building is in the way.
+      expect(Math.hypot(next[0] - at[0], next[1] - at[1]), `at ${f}`).toBeLessThan(walkUnitsPerDay(s) * step + 0.5);
+      at = next;
+    }
+    const [a, b] = [0.87, 0.92].map((f) => villagerPosition(s, v, f));
+    expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeLessThan(walkUnitsPerDay(s) * 0.05 + 1);
+  });
+
+  it('a singer who works far off comes to the round at a walking pace, and joins it late', () => {
+    const s = carolDay();
+    s.nodes = [];
+    const v = s.villagers.find((x) => x.id === 9001)!;
+    v.job = 'woodcutter';
+    const hut = addBuilding(s, 'woodcutterHut', { x: 48, y: 14, rot: 0 }, { done: true });
+    holdFestival(s, 'carolling');
+    const from = villagerPosition(s, v, 0.789);
+    expect(Math.hypot(from[0] - hut.x, from[1] - hut.y)).toBeLessThan(4);
+    const step = 0.0005;
+    let at = from;
+    for (let f = 0.789 + step; f < 0.9995; f += step) {
+      const next = villagerPosition(s, v, f);
+      expect(Math.hypot(next[0] - at[0], next[1] - at[1]), `at ${f}`).toBeLessThan(walkUnitsPerDay(s) * step * 1.05 + (f > 0.86 ? 0.5 : 0));
+      at = next;
+    }
   });
 });

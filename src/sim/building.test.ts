@@ -156,7 +156,7 @@ describe('construction', () => {
     expect(constructionStage({ ...b, progress: 40, done: true })).toBe('done');
   });
 
-  it('builders add 1 build point per second of work, live as the day runs (adjusted for skill and trade)', () => {
+  it('builders add 2 build points per second of work, live as the day runs (adjusted for skill and trade)', () => {
     const s = rich();
     for (const v of s.villagers) v.job = 'idle';
     const worker = s.villagers.find((v) => v.name === 'Ion')!;
@@ -168,12 +168,12 @@ describe('construction', () => {
     const perDay = (balance.secondsPerDay - balance.nightSeconds) / balance.nightStartsAt;
     const at = 10 / perDay; // the day starts at dawn: the work counts from the first second
     stepWork(s, at);
-    expect(site.progress).toBeCloseTo(10, 0);
+    expect(site.progress).toBeCloseTo(20, 0);
     stepWork(s, at + 5 / perDay);
-    expect(site.progress).toBeCloseTo(15, 0);
+    expect(site.progress).toBeCloseTo(30, 0);
   });
 
-  it('a house is finished after as many seconds of one builder\'s work as it needs points', () => {
+  it('a house is finished in 2½ minutes of one builder\'s work', () => {
     const s = rich();
     for (const v of s.villagers) v.job = 'idle';
     const worker = s.villagers.find((v) => v.name === 'Ion')!;
@@ -183,13 +183,13 @@ describe('construction', () => {
     placeBuilding(s, 'house', pose.x, pose.y, pose.rot);
     const site = s.buildings[s.buildings.length - 1];
     const perDay = (balance.secondsPerDay - balance.nightSeconds) / balance.nightStartsAt;
-    stepWork(s, (site.required - 1) / perDay);
+    stepWork(s, 149 / perDay);
     expect(site.done).toBe(false);
-    stepWork(s, (site.required + 1) / perDay);
+    stepWork(s, 151 / perDay);
     expect(site.done).toBe(true);
   });
 
-  it('a house placed at dawn starts rising at once, not after the first ~45 seconds of the day', () => {
+  it('a house placed at dawn starts rising at once, not at the usual hour for work', () => {
     const s = rich();
     for (const v of s.villagers) v.job = 'idle';
     const worker = s.villagers.find((v) => v.name === 'Ion')!;
@@ -200,7 +200,7 @@ describe('construction', () => {
     placeBuilding(s, 'house', pose.x, pose.y, pose.rot);
     const site = s.buildings[s.buildings.length - 1];
     const perDay = (balance.secondsPerDay - balance.nightSeconds) / balance.nightStartsAt;
-    expect(WORK_DAY.atWork * perDay).toBeGreaterThan(30); // the old dead time
+    expect(WORK_DAY.atWork * perDay).toBeGreaterThan(3); // the dead time there would be
     stepWork(s, 3 / perDay);
     expect(site.progress).toBeGreaterThan(2.5);
   });

@@ -56,20 +56,20 @@ describe.each(SEEDS)('the opening on seed %i', (seed) => {
     expect(run.coldDays, 'days a family was cold').toBe(0);
   });
 
-  // The first hour (see "The first hour" in docs/game-design.md): orders, a first unlock, a second house, a family.
-  it('hits the beats of the first hour on time', () => {
+  // The first half hour (see "The first hour" in docs/game-design.md): orders, a first unlock, a second house, a family.
+  it('hits the beats of the first half hour on time', () => {
     expect(firstMinute(run.timeline, /Learned to build/), `first unlock\n${shown}`).toBeLessThanOrEqual(P.firstUnlockMinutes);
     expect(firstMinute(run.timeline, /Finished house/), `second house\n${shown}`).toBeLessThanOrEqual(P.secondHouseMinutes);
     expect(firstMinute(run.timeline, /family joined/), `first family\n${shown}`).toBeLessThanOrEqual(P.firstFamilyMinutes);
   });
 
-  it('has no stretch in the first hour longer than the target between rewards', () => {
-    const early = run.timeline.filter((e) => minuteOf(e.day) <= P.firstHourMinutes);
+  it('has no stretch in the first half hour longer than the target between rewards', () => {
+    const early = run.timeline.filter((e) => minuteOf(e.day) <= P.openingMinutes);
     const worst = gapsInMinutes(early).reduce((a, b) => (b.minutes > a.minutes ? b : a));
     expect(worst.minutes, `longest gap after "${worst.after}"\n${shown}`).toBeLessThanOrEqual(P.maxMinutesBetweenRewards);
   });
 
-  // The 30-minute target holds for the first hour; later stretches are held to `laterMaxMinutes`, which the later Fun milestones lower
+  // The 15-minute target holds for the first half hour; later stretches are held to `laterMaxMinutes`, which the later Fun milestones lower
   // (goals, know-how, a festival every season...) until it meets the target. Lower it in `balance.json` as each lands.
   it('never goes longer than the later budget without a reward', () => {
     const worst = gapsInMinutes(run.timeline).reduce((a, b) => (b.minutes > a.minutes ? b : a));

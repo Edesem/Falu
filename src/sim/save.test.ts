@@ -408,3 +408,14 @@ describe('tree wood migration (v7 to v8)', () => {
     expect(loaded.nodes.filter((n) => n.kind === 'tree').map((n) => n.amount)).toEqual(s.nodes.filter((n) => n.kind === 'tree').map((n) => n.amount));
   });
 });
+
+describe('a walk under way when the game was saved', () => {
+  it('sets out at dawn after loading, however long ago in the day it was ordered', () => {
+    const s = createFullVillage();
+    const v = s.villagers[0];
+    // Ordered at 0.6 of a day in which people walked 1200 units, over a 40 unit walk.
+    v.task = { type: 'go', x: 50, y: 20, fromX: 10, fromY: 20, walked: -18, previousJob: 'idle' };
+    const back = deserialize(serialize(s)).villagers[0].task;
+    expect(back?.type === 'go' && back.walked).toBe(0);
+  });
+});
