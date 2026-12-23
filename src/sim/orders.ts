@@ -134,7 +134,7 @@ function loadPoint(s: GameState, b: Building): [number, number] | undefined {
 }
 
 /** The one good each work hut takes in. The barn and storehouses take everything. */
-const HUT_TAKES: Partial<Record<Building['kind'], keyof Resources>> = { woodcutterHut: 'wood', quarry: 'stone', gatherersHut: 'food' };
+export const HUT_TAKES: Partial<Record<Building['kind'], keyof Resources>> = { woodcutterHut: 'wood', quarry: 'stone', gatherersHut: 'food' };
 
 /** The finished buildings that take in a load of `good`. */
 const takesLoads = (b: Building, good?: keyof Resources) =>
