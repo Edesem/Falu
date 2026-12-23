@@ -4,6 +4,7 @@ import { formatDate } from '../sim/calendar';
 import { RESOURCES } from '../sim/state';
 import type { Speed } from '../sim/store';
 import { idleVillagers } from '../sim/orders';
+import { villagerPosition } from '../sim/positions';
 import { dailyDelta } from '../sim/tick';
 import { graphics } from '../view/graphics';
 import { goodName, visibleProducts } from '../sim/workshops';
@@ -125,16 +126,18 @@ export function TopBar({ onNewGame }: { onNewGame?: () => void } = {}) {
   const { state } = game;
   const delta = dailyDelta(state);
   const sound = useAudio();
-  const { selection, select, tool, photo } = useUi();
+  const { selection, select, tool, photo, focusOn } = useUi();
   const fx = useSyncExternalStore(graphics.subscribe, () => graphics.settings);
   const idle = idleVillagers(state);
   // A resource that has appeared stays on the bar, even at 0, so the player sees what has run out.
   const seen = useRef(new Set<string>());
-  // Each press goes to the next idle villager after the one already selected.
+  // Each press goes to the next idle villager after the one already selected, and takes the camera there.
   const selectNextIdle = () => {
     const at = selection?.type === 'villager' ? idle.findIndex((v) => v.id === selection.id) : -1;
     const next = idle[(at + 1) % idle.length];
-    if (next) select({ type: 'villager', id: next.id });
+    if (!next) return;
+    select({ type: 'villager', id: next.id });
+    focusOn(...villagerPosition(state, next, game.dayFraction, true));
   };
   const [menuOpen, setMenuOpen] = useState(false);
   const menu = useRef<HTMLSpanElement>(null);
@@ -201,7 +204,7 @@ export function TopBar({ onNewGame }: { onNewGame?: () => void } = {}) {
         <button
           className="idle-count"
           aria-label={`${idle.length} idle villagers: select next`}
-          title="Select the next idle villager"
+          title="Go to the next idle villager"
           onClick={selectNextIdle}
         >
           <Icon name="idle" size={16} /> {idle.length} idle

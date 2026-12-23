@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useEffect } from 'react';
 import balance from '../sim/balance.json';
+import { villagerPosition } from '../sim/positions';
 import { GameStore } from '../sim/store';
 import { Inspector } from './Inspector';
 import { TopBar } from './TopBar';
@@ -38,6 +39,20 @@ describe('idle villagers in the top bar', () => {
     expect(ui.selection).toEqual({ type: 'villager', id: grown[0].id });
     fireEvent.click(button);
     expect(ui.selection).toEqual({ type: 'villager', id: grown[1].id });
+  });
+
+  it('takes the camera to the idle villager it selects', () => {
+    const store = new GameStore();
+    const grown = store.state.villagers.filter((v) => v.age >= 10);
+    for (const v of grown) v.job = 'idle';
+    show(store, <TopBar />);
+    const button = screen.getByRole('button', { name: /idle/i });
+    const at = (v: (typeof grown)[number]) => villagerPosition(store.state, v, store.dayFraction, true);
+    fireEvent.click(button);
+    expect([ui.focus?.x, ui.focus?.y]).toEqual(at(grown[0]));
+    fireEvent.click(button);
+    expect([ui.focus?.x, ui.focus?.y]).toEqual(at(grown[1]));
+    expect(ui.focus?.n).toBe(2);
   });
 
   it('is hidden when nobody is idle', () => {
