@@ -213,10 +213,10 @@ export function gainSkill(state: GameState, fonoWarm?: boolean): void {
   }
 }
 
-/** Build points all builders with the builder's job add in one second of work (one point a second at ordinary skill). */
-export function buildPointsPerSecond(state: GameState): number {
+/** Build points all builders with the builder's job add in one second of work (one point a second at ordinary skill); `working` leaves out those not at it. */
+export function buildPointsPerSecond(state: GameState, working: (v: Villager) => boolean = () => true): number {
   return state.villagers
-    .filter((v) => v.job === 'builder' && !v.paving)
+    .filter((v) => v.job === 'builder' && !v.paving && working(v))
     .reduce((sum, v) => sum + balance.orders.buildPointsPerSecond * workerOutputMultiplier(state, v), 0);
 }
 
