@@ -25,9 +25,14 @@ const TOOL_INFO = {
   remove: { label: 'Remove', icon: 'remove', title: 'Remove a path, an empty plot or an unfinished site' },
 } as const satisfies Record<string, { label: string; icon: IconName; title: string }>;
 
-export const KIND_ICONS: Record<string, string> = {
-  house: '🏠', field: '🌾', woodcutterHut: '🪓', reedBed: '🌿', clayPit: '🧱',
-  villageHall: '🏛', storehouse: '📦', green: '🌳', quarry: '⛏', gatherersHut: '🧺', spinningHouse: '🧵', sheepfold: '🐑', embroideryWorkshop: '🪡', cowshed: '🐄', dairy: '🧀', well: '🪣', waysideCross: '✝', bench: '🪑', flowerBed: '🌷', fence: '🚧', noticeBoard: '📋', maypole: '🎀', villageSign: '🪧', catholicChurch: '⛪', reformedChurch: '⛪', unitarianChurch: '⛪', lutheranChurch: '⛪', orthodoxChurch: '⛪', greekCatholicChurch: '⛪', mill: '🌬', bakery: '🥖',
+/** Stands in for a building's picture until it is drawn: the icon of the work done there, or of the thing itself. */
+export const KIND_ICONS: Record<BuildingKind, IconName> = {
+  house: 'village', field: 'farmer', woodcutterHut: 'woodcutter', reedBed: 'reedCutter', clayPit: 'clayDigger',
+  villageHall: 'hall', storehouse: 'stockpile', green: 'land', quarry: 'miner', gatherersHut: 'gatherer', spinningHouse: 'spinner',
+  sheepfold: 'shepherd', embroideryWorkshop: 'embroiderer', cowshed: 'milker', dairy: 'cheesemaker', well: 'well', waysideCross: 'wayCross',
+  bench: 'bench', flowerBed: 'flowers', fence: 'fence', noticeBoard: 'board', maypole: 'maypole', villageSign: 'sign', catholicChurch: 'church',
+  reformedChurch: 'church', unitarianChurch: 'church', lutheranChurch: 'church', orthodoxChurch: 'church', greekCatholicChurch: 'church',
+  mill: 'mill', bakery: 'baker',
 };
 
 /** The building's picture, drawn after the render; the icon shows until it is ready. */
@@ -47,23 +52,14 @@ export function BuildingThumb({ kind, house }: { kind: BuildingKind; house?: Hou
       live = false;
     };
   }, [kind, house, name, tier]);
-  return <Thumb id={kind} icon={KIND_ICONS[kind] ?? '🏠'} picture={picture} />;
+  return <Thumb id={kind} icon={KIND_ICONS[kind]} picture={picture} />;
 }
 
-/** A picture of the building as it will stand, or an icon where the browser cannot draw one. */
-export function Thumb({ id, icon, picture }: { id: string; icon: string; picture: string | null }) {
+/** A picture of the building as it will stand, or a pixel icon where there is none (a tool, or a browser that cannot draw). */
+export function Thumb({ id, icon, picture }: { id: string; icon: IconName; picture: string | null }) {
   return picture ? (
     <img className="thumb" data-testid={`thumb-${id}`} src={picture} alt="" draggable={false} />
   ) : (
-    <span className="thumb icon" data-testid={`thumb-${id}`} aria-hidden="true">
-      {icon}
-    </span>
-  );
-}
-
-/** A tool's tile: its pixel icon, big, in the tile's own colour. */
-function ToolThumb({ id, icon }: { id: string; icon: IconName }) {
-  return (
     <span className="thumb icon pixel" data-testid={`thumb-${id}`} aria-hidden="true">
       <Icon name={icon} size={36} />
     </span>
@@ -165,7 +161,7 @@ export function BuildMenu() {
     const node = nodeGranting(what);
     if (!node || node.tier > state.progression.tier) return null;
     return (
-    <button className="small kh-link" onClick={() => openPanel('knowhow')}>
+    <button className="small kh-link" onClick={() => openPanel('knowhow', node.id)}>
       Learn {UNLOCK_NAMES[what]} in Know-how
     </button>
     );
@@ -203,7 +199,7 @@ export function BuildMenu() {
       return (
         <li key={entry.type} data-testid={`build-${entry.type}`} className={locked ? 'card locked' : 'card'}>
           <button aria-pressed={active(entry.type)} disabled={locked || (!!price && !canAfford(state, price) && !active(entry.type))} title={title} onClick={() => setTool(active(entry.type) ? null : { type: entry.type })}>
-            <ToolThumb id={entry.type} icon={info.icon} />
+            <Thumb id={entry.type} icon={info.icon} picture={null} />
             <span className="name">{info.label}</span>
           </button>
           {price && <small>{fmtCost(price)}</small>}

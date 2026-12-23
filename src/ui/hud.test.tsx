@@ -97,6 +97,28 @@ describe('Dock: the bottom toolbar', () => {
     expect(heading('Know-how')).toBeNull();
   });
 
+  it('opens Know-how on the skill a request is about, and forgets it when opened by hand', () => {
+    renderWith(<Dock />);
+    act(() => ui.openPanel('knowhow', 'quarry'));
+    expect(heading('Stone quarry')).toBeTruthy();
+    act(() => ui.openPanel('knowhow', 'stage-1'));
+    expect(heading('Village (falu)')).toBeTruthy();
+    fireEvent.keyDown(window, { key: '7' });
+    fireEvent.keyDown(window, { key: '7' });
+    expect(heading('Know-how')).toBeTruthy();
+    expect(heading('Village (falu)')).toBeNull();
+  });
+
+  it('closes a panel with a pixel cross, not a symbol from the font', () => {
+    renderWith(<Dock />);
+    fireEvent.keyDown(window, { key: '7' });
+    const close = screen.getByRole('button', { name: 'Close panel' });
+    expect(close.textContent).toBe('');
+    expect(close.querySelector('svg')).toBeTruthy();
+    fireEvent.click(close);
+    expect(heading('Know-how')).toBeNull();
+  });
+
   it('ignores a held key, so the panel does not flicker', () => {
     renderWith(<Dock />);
     fireEvent.keyDown(window, { key: '2' });

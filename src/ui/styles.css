@@ -85,7 +85,7 @@ h2 { font: 600 16px/1.2 var(--serif); margin: 0 0 8px; color: var(--wood); lette
 .buildlist li.card { flex: 0 0 140px; display: flex; flex-direction: column; gap: 2px; }
 .buildlist li.card > button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 3px; width: 100%; }
 .buildlist .thumb { width: 132px; height: 78px; object-fit: contain; border-radius: 5px; background: linear-gradient(#cfe0e8, #dfe6c8); }
-.buildlist .thumb.icon { display: flex; align-items: center; justify-content: center; font-size: 34px; }
+.buildlist .thumb.icon { display: flex; align-items: center; justify-content: center; }
 .buildlist .name { font-weight: 600; font-size: 12px; line-height: 1.15; text-align: center; }
 .buildlist small { color: #6d6252; font-size: 11px; line-height: 1.2; }
 .house-options { border: 1px solid #e0d5c0; border-radius: 4px; display: flex; flex-direction: column; justify-content: center; gap: 6px; font-size: 13px; margin: 0; flex: 0 0 auto; }
@@ -508,29 +508,8 @@ nav.menu-buttons button { font-size: 24px; padding: 12px 16px; }
 .goals-strip .goal.ambition { border-color: #d8c6a4; }
 .celebration.big { font-size: 1.15em; padding: 14px 22px; border: 2px solid #d4a017; box-shadow: 0 0 24px rgba(212, 160, 23, 0.6); }
 
-/* Know-how panel */
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.dock-panel.knowhow-panel { width: min(1180px, calc(100vw - 24px)); max-height: calc(100vh - 150px); }
-.knowhow .kh-sub { margin: 0 0 6px; }
-.kh-scroll { overflow-x: auto; }
-.kh-tree { border-collapse: separate; border-spacing: 4px; width: 100%; table-layout: fixed; font-size: 12px; }
-.kh-tree th { text-align: left; font-weight: 600; padding: 2px 4px; vertical-align: top; }
-.kh-tree thead th { text-align: center; }
-.kh-tree tbody th { width: 84px; }
-.kh-tree td { vertical-align: top; padding: 0; }
-.kh-band td { padding: 6px 8px; background: #e9e0c8; border-radius: 6px; font-style: italic; opacity: 0.85; }
-.kh-cards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.kh-node { display: flex; gap: 6px; padding: 4px; border: 1px solid #d8c6a4; border-radius: 6px; background: #fbf6e6; }
-.kh-node .thumb { width: 40px; height: 40px; flex: none; display: flex; align-items: center; justify-content: center; font-size: 24px; object-fit: contain; }
-.kh-body { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.kh-body small { display: block; }
-.kh-node.locked { opacity: 0.8; }
-.kh-node.taken { background: #e4efd2; border-color: #8fae5f; }
-.kh-node.available { border-color: #d9a21b; background: #fff3c4; box-shadow: 0 0 8px 2px rgba(230,170,30,0.55); }
-.kh-deed.done { color: #4d7a22; }
-.kh-prereq { font-style: italic; }
 .kh-link { margin-top: 2px; }
-@media (prefers-reduced-motion: no-preference) { .kh-node.available { transition: box-shadow 0.3s; } }
 
 /* The tier-up card: full width across the top of the stage. */
 .tier-up {
@@ -777,14 +756,14 @@ body { font: 400 16px/1.35 var(--pixel); color: var(--ink); background: var(--li
 .app .festival-calendar li { border: 0; border-radius: 0; }
 .app .festival-calendar li.next { background: var(--parch-shade); }
 .app .festival-score b, .app .log li.chronicle { font-family: var(--pixel); }
-.app .log ul, .app .needs, .app .cozy, .app .site-status, .app .kh-tree, .app .neighbour table { font-size: 16px; }
+.app .log ul, .app .needs, .app .cozy, .app .site-status, .app .neighbour table { font-size: 16px; }
 .app .log li.chronicle { border-left: var(--px) solid var(--red); }
 .app .candidate, .app .neighbour, .app .house-options { border: 0; border-radius: 0; margin: var(--px); box-shadow: var(--frame); background: var(--parch); }
 .app .candidate.picked { background: var(--snow); box-shadow: inset 0 0 0 var(--px) var(--red), var(--frame); }
 .app .neighbour h3 { font-size: 16px; }
 .app .neighbour button.buy, .app .coin-out { color: var(--red); }
 .app .neighbour button.sell, .app .coin-in { color: var(--forest); }
-.app .mood-content, .app .readiness li[data-met='true'], .app .kh-deed.done { color: var(--forest); }
+.app .mood-content, .app .readiness li[data-met='true'] { color: var(--forest); }
 .app .mood-worried { color: #9a5a10; }
 .app .mood-leaving, .app .readiness li[data-met='false'] { color: var(--red); }
 
@@ -795,13 +774,6 @@ body { font: 400 16px/1.35 var(--pixel); color: var(--ink); background: var(--li
 .app .buildlist .name { font-size: 16px; font-weight: 600; }
 .app .buildlist small { font-size: 16px; color: var(--ink-soft); }
 .app .buildlist .no-room { color: var(--red); }
-
-/* Know-how: cards in frames; what can be learned now gets a hard red-and-gold frame in place of the glow. */
-.app .kh-band td { border-radius: 0; background: var(--parch-shade); font-style: normal; opacity: 1; }
-.app .kh-node { border: 0; border-radius: 0; margin: var(--px); background: var(--parch); box-shadow: var(--frame); }
-.app .kh-node.taken { background: #cfe3c0; }
-.app .kh-node.available { background: var(--foothill); box-shadow: inset 0 0 0 var(--px) var(--snow), var(--frame), 0 0 0 calc(2 * var(--px)) var(--red); transition: none; }
-.app .kh-node .thumb { image-rendering: pixelated; }
 
 /* The dev menu stays dark, but square. */
 .app .dev-menu { border-radius: 0; border: 0; box-shadow: var(--frame); font-size: 16px; }

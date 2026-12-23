@@ -93,10 +93,13 @@ describe('BuildMenu', () => {
     expect(img.getAttribute('src')).toBe('data:image/png;base64,AAAA');
   });
 
-  it('falls back to an icon when no picture can be drawn', () => {
+  it('falls back to a pixel icon when no picture can be drawn', () => {
     renderWith(<BuildMenu />);
     openTab('Jobs');
-    expect(within(screen.getByTestId('build-field')).getByTestId('thumb-field').tagName).not.toBe('IMG');
+    const thumb = within(screen.getByTestId('build-field')).getByTestId('thumb-field');
+    expect(thumb.tagName).not.toBe('IMG');
+    expect(thumb.textContent).toBe('');
+    expect(thumb.querySelector('svg')?.getAttribute('shape-rendering')).toBe('crispEdges');
   });
 
   it('draws the tools (plot, path, plant, remove) as pixel icons, not emoji', () => {
@@ -655,7 +658,7 @@ describe('the build menu link to Know-how', () => {
     let opened = '';
     function Spy() {
       const { panelRequest } = useUi();
-      opened = panelRequest?.id ?? '';
+      opened = `${panelRequest?.id} ${panelRequest?.about}`;
       return null;
     }
     renderWith(
@@ -668,7 +671,7 @@ describe('the build menu link to Know-how', () => {
     openTab('Jobs');
     const quarry = screen.getByTestId('build-quarry');
     fireEvent.click(within(quarry).getByRole('button', { name: /Learn .* in Know-how/ }));
-    expect(opened).toBe('knowhow');
+    expect(opened).toBe('knowhow quarry');
   });
 });
 
