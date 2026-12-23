@@ -284,8 +284,6 @@ export function orderVillager(s: GameState, villagerId: number, target: OrderTar
     if (ageGroupOf(v) === 'child') return "Children can't build";
     v.task = { type: 'build', buildingId: b.id, previousJob };
   }
-  // Ordered before the working day starts: they set out now, like a move order, not after a wait for the usual hour.
-  if (v.task.type === 'gather' && at < WORK_DAY.atWork) v.task.early = true;
   if (lead) {
     if (v.task.type === 'gather') v.task.from = { x: lead.x, y: lead.y };
     else v.task.lead = lead;
@@ -314,7 +312,7 @@ export function walkProgress(s: GameState, t: Walk, dayFraction: number): number
 }
 
 /**
- * The base working day as fractions of a game day (which starts at 08:00): set out at 08:00 and arrive as soon as the distance allows (work starts at `atWork`, about 09:00, or when they get there),
+ * The base working day as fractions of a game day (which starts at 08:00): set out at 08:00, walk as long as the distance needs and start work on arrival (`atWork` is only when idle villagers start their stroll),
  * work until `WORK_ENDS` and then walk home, for as long as that takes, or camp where they are when that is too far (the same shape as `view/daylight.ts`, which a test checks, since
  * the sim may not import from the view). `walkerSpot` stretches the walks for far spots.
  */
@@ -704,7 +702,7 @@ function stepGather(s: GameState, v: Villager, t: Gather, time: number): void {
 }
 
 /** Real seconds of the working day (from setting out to heading home) at normal speed, with the usual night start. */
-const WINDOW_SECONDS = () => (WORK_DAY.leaveWork - WORK_DAY.atWork) * DAYLIGHT_SECONDS_PER_DAY;
+const WINDOW_SECONDS = () => WORK_DAY.leaveWork * DAYLIGHT_SECONDS_PER_DAY;
 
 /** The working day ends: everyone heads home for the night, and what they carry goes in the stores. The orders stand for tomorrow. */
 function endWorkDay(s: GameState): void {
@@ -733,21 +731,15 @@ export function stepWork(s: GameState, to: number, nightStart = balance.nightSta
   const end = clamp01(to);
   const start = s.dayClock;
   if (end <= start) return false;
+  // Work starts at dawn: whoever has somewhere to walk to sets out at once and begins when they get there.
+  const a = start;
   const perDay = (balance.secondsPerDay - balance.nightSeconds) / nightStart;
-  // Gatherers ordered at dawn set out at once, so the day's play starts at the clock rather than at the usual hour.
-  // So do builders on an open site: a house placed at dawn rises from the first second, as one placed at noon does.
-  const siteOpen = s.buildings.some((x) => !x.done || x.upgrade);
-  const roadOpen = s.map.paths.some((p) => p.built !== undefined);
-  const early =
-    start < WORK_DAY.atWork &&
-    s.villagers.some((v) => (v.task?.type === 'gather' && v.task.early) || (siteOpen && (v.task?.type === 'build' || v.job === 'builder')) || (roadOpen && v.job === 'builder'));
-  const a = early ? start : Math.max(start, WORK_DAY.atWork);
   const b = Math.min(end, WORK_DAY.leaveWork);
   let active = false;
   if (b > a && s.villagers.some((v) => v.task?.type === 'gather' || v.task?.type === 'build' || v.job === 'builder' || v.carrying)) {
     active = true;
     s.dayClock = a;
-    const window = (WORK_DAY.leaveWork - WORK_DAY.atWork) * perDay;
+    const window = WORK_DAY.leaveWork * perDay;
     // In steps of at most `orders.stepSeconds`, so a crowd shares nodes and stores fairly however big the jump.
     for (let left = (b - a) * perDay; left > 1e-9; ) {
       const dt = Math.min(balance.orders.stepSeconds, left);
@@ -759,7 +751,6 @@ export function stepWork(s: GameState, to: number, nightStart = balance.nightSta
         const v = busy[(first + k) % busy.length];
         const t = v.task;
         if (t?.type === 'gather') {
-          if (s.dayClock < WORK_DAY.atWork && !t.early) continue; // a standing order waits for the usual hour
           stepGather(s, v, t, dt);
           const [gx, gy] = gatherSpot(s, v, t);
           reveal(s, gx, gy, balance.fog.sightRadius);
@@ -798,7 +789,6 @@ export function startDay(s: GameState): void {
     v.paving = undefined;
     if (v.task?.type !== 'gather') continue;
     v.task.dusk = undefined;
-    v.task.early = undefined;
   }
 }
 

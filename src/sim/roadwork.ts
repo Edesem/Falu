@@ -4,7 +4,7 @@
  */
 import balance from './balance.json';
 import { builderSite } from './houseUpgrades';
-import { currentSpot, deposit, doorPoint, leadActive, villageCentre, wakesAt, walkUnitsPerSecond, wayTo, WORK_DAY, yardOf } from './orders';
+import { currentSpot, deposit, doorPoint, leadActive, villageCentre, wakesAt, walkUnitsPerSecond, wayTo, yardOf } from './orders';
 import { pathSamples, pointAtLength } from './paths';
 import { findPath, pathLength, pointAlong } from './pathfinding';
 import { buildSpot } from './slots';
@@ -69,7 +69,8 @@ export function startFromNearSide(s: GameState): void {
 /** Where a builder sets out from: where they are on the way somewhere, at their site, waiting, or where they slept (home or a camp). */
 function setOffPoint(s: GameState, v: Villager): [number, number] {
   if (leadActive(s, v, s.dayClock)) return currentSpot(s, v, s.dayClock);
-  const atWork = s.dayClock > WORK_DAY.atWork;
+  // At first light they are still at home.
+  const atWork = s.dayClock > 0;
   const site = atWork ? builderSite(s) : undefined;
   if (site) return buildSpot(s, site, v.id);
   if (atWork && v.stay) return [v.stay.x, v.stay.y];

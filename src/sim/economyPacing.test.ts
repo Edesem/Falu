@@ -10,7 +10,7 @@ import { DAYLIGHT_SECONDS_PER_DAY, WORK_DAY } from './orders';
 import { advanceDay } from './tick';
 
 /** Seconds of work in a day, and of the walk out and back to a tree 8 units off. */
-const WORK_SECONDS = (WORK_DAY.leaveWork - WORK_DAY.atWork) * DAYLIGHT_SECONDS_PER_DAY;
+const WORK_SECONDS = WORK_DAY.leaveWork * DAYLIGHT_SECONDS_PER_DAY;
 const WALK_SECONDS = 16 / (balance.orders.walkUnitsPerDay / DAYLIGHT_SECONDS_PER_DAY);
 /** Wood one grown-up brings home by hand in a day outside winter. */
 const handWoodPerDay = () => {
