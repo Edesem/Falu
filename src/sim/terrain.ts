@@ -14,6 +14,7 @@ import {
   copseRoom,
   fallbackLake,
   generateStreams,
+  type StreamContext,
   hillClearance,
   placeLake,
   rollWaterPlan,
@@ -344,6 +345,8 @@ export interface TerrainStyle {
   coverRange?: [number, number];
   /** What the player asked of the water: a lake class index (0 is none) and how many rivers and creeks to try for. */
   water?: Partial<WaterPlan>;
+  /** The player's own water choices, where `water` also carries the location's. All of `water` when unset. */
+  askedWater?: Partial<WaterPlan>;
 }
 
 export interface GeneratedTerrain {
@@ -396,7 +399,8 @@ export function generateTerrain(seed: number, W: number, H: number, clearing: Re
 
   // The water's roll comes first and has a random stream of its own, so the forest and outer hills are drawn as before.
   const waterRng = createRng(seed ^ 0x3a7e1);
-  const plan = rollWaterPlan(waterRng, W, H, style.water);
+  const asked = style.askedWater ?? style.water ?? {};
+  const plan = rollWaterPlan(waterRng, W, H, style.water, asked);
   const lakeNoise = createPerlin(seed ^ 0x90d);
   const roomWith = (lake: [number, number][] | undefined, streams: Stream[]) =>
     copseRoom(C, W, H, (cx, cy) => (lake ? nearPolygon(lake, cx, cy, M.pond.shoreWidth + 0.5) <= M.pond.shoreWidth + 0.5 : false) || streams.some((st) => streamDistance(st, cx, cy, 3) <= shoreOf(st) + 0.5)) >=
@@ -435,23 +439,28 @@ export function generateTerrain(seed: number, W: number, H: number, clearing: Re
     const fy = cy - y0;
     return lerp(lerp(ground[y0 * VW + x0], ground[y0 * VW + x0 + 1], fx), lerp(ground[(y0 + 1) * VW + x0], ground[(y0 + 1) * VW + x0 + 1], fx), fy);
   };
-  const streams = generateStreams(
-    waterRng,
-    {
-      W,
-      H,
-      clearing: C,
-      ground: sampleGround,
-      hill: (x, y) => hillHeightAt(hills, x, y),
-      noise: createPerlin(seed ^ 0x57e3),
-      lake: lake && waterLevel !== undefined ? { points: lake.polygon, level: waterLevel } : undefined,
-      roomOk: (list) => roomWith(lake?.polygon, list),
-    },
-    plan,
-  );
+  const streamContext: StreamContext = {
+    W,
+    H,
+    clearing: C,
+    ground: sampleGround,
+    hill: (x, y) => hillHeightAt(hills, x, y),
+    noise: createPerlin(seed ^ 0x57e3),
+    lake: lake && waterLevel !== undefined ? { points: lake.polygon, level: waterLevel } : undefined,
+    roomOk: (list) => roomWith(lake?.polygon, list),
+  };
+  let streams = generateStreams(waterRng, streamContext, plan);
+  // Very hilly land can refuse every course under the hill limit. Where the player asked for streams, or the map has no
+  // other water, the limit is loosened until one can be laid.
+  if (!lake || (asked.rivers ?? 0) + (asked.creeks ?? 0) > 0) {
+    for (const hillLimit of M.streams.hillLimitRetries) {
+      if (streams.length || plan.rivers + plan.creeks === 0) break;
+      streams = generateStreams(waterRng, { ...streamContext, hillLimit }, plan);
+    }
+  }
   // Unless the player asked for none, a map has water however the dice fall: if no stream could be laid, a small lake takes the place of the one that was not rolled.
-  // (A player who asked for no lake gets a dry map.)
-  if (!lake && !streams.length && style.water?.lakeClass !== 0) {
+  // (A player who asked for no lake gets no lake.)
+  if (!lake && !streams.length && asked.lakeClass !== 0) {
     lake = placeLake(waterRng, lakeOptions([]), 2) ?? fallbackLake(lakeOptions([]));
     ({ ground, level: waterLevel } = lakeGround(lake.polygon));
   }

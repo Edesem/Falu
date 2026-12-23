@@ -65,11 +65,24 @@ export interface WaterPlan {
 
 const SMALL_CLASS = L.classes.findIndex((c) => c.name === 'small');
 
-/** Rolls the lake's size class and how many rivers and creeks to try for. A map never rolls no water at all, but a player may ask for none. */
-export function rollWaterPlan(rng: () => number, W: number, H: number, wanted: Partial<WaterPlan> = {}): WaterPlan {
+/** Whether a map of this size is big enough for two rivers. */
+export const roomForTwoRivers = (W: number, H: number) => W * H >= S.rivers.minAreaForTwo;
+
+/**
+ * Rolls the lake's size class and how many rivers and creeks to try for. `wanted` replaces parts of the roll; `asked` is
+ * what of it the player chose (the rest comes from the location). A map never has no water at all unless the player asked
+ * for none of each.
+ */
+export function rollWaterPlan(rng: () => number, W: number, H: number, wanted: Partial<WaterPlan> = {}, asked: Partial<WaterPlan> = wanted): WaterPlan {
   // The seed's rolls are all drawn first, so a choice only replaces what was rolled and never shifts the rest of the map.
   const plan = { ...rollPlan(rng, W, H), ...wanted };
-  if (plan.rivers > 1 && W * H < S.rivers.minAreaForTwo) plan.rivers = 1;
+  if (plan.rivers > 1 && !roomForTwoRivers(W, H)) plan.rivers = 1;
+  // Choices and location can add up to nothing: then a part the player left open brings the water.
+  if (plan.lakeClass === 0 && plan.rivers === 0 && plan.creeks === 0) {
+    if (asked.creeks === undefined) plan.creeks = 1;
+    else if (asked.rivers === undefined) plan.rivers = 1;
+    else if (asked.lakeClass === undefined) plan.lakeClass = SMALL_CLASS;
+  }
   return plan;
 }
 
@@ -79,7 +92,7 @@ function rollPlan(rng: () => number, W: number, H: number): WaterPlan {
     rng(),
   );
   let rivers = pickWeighted(S.rivers.weights, rng());
-  if (rivers > 1 && W * H < S.rivers.minAreaForTwo) rivers = 1;
+  if (rivers > 1 && !roomForTwoRivers(W, H)) rivers = 1;
   let creeks = pickWeighted(S.creeks.weights, rng());
   const forced = rng();
   if (lakeClass === 0 && rivers === 0 && creeks === 0) {
@@ -291,6 +304,8 @@ export interface StreamContext {
   ground: (x: number, y: number) => number;
   /** How far the distinct hills lift the ground at a world point (0 on the flat). Streams keep off the high ground, which their channels would hollow out. */
   hill?: (x: number, y: number) => number;
+  /** How high `hill` may lift the ground under a stream; `map.streams.hillLimit` when unset. */
+  hillLimit?: number;
   noise: Noise2;
   lake?: { points: Point[]; level: number };
   /** Whether the starting copse still has room with these streams on the map. */
@@ -416,7 +431,7 @@ function courseOk(pts: Pt[], kind: Stream['kind'], ctx: StreamContext, others: S
     const [x, y] = pts[i];
     if (x < 0 || y < 0 || x > ctx.W || y > ctx.H) return false;
     if (clearingDistance(ctx.clearing, x, y) < S.clearingGap + half) return false;
-    if (ctx.hill && ctx.hill(x, y) > S.hillLimit) return false;
+    if (ctx.hill && ctx.hill(x, y) > (ctx.hillLimit ?? S.hillLimit)) return false;
     const fromEnd = total - arc[i];
     if (ctx.lake) {
       const zone = (att.end.type === 'lake' && fromEnd <= S.joinZone) || (att.startsInLake && arc[i] <= S.joinZone);
@@ -464,7 +479,7 @@ function spring(rng: () => number, ctx: StreamContext, end: Pt, away: number | u
     const ang = (away ?? rng() * Math.PI * 2) + (away === undefined ? 0 : (rng() - 0.5) * 2.2);
     const p: Pt = [round3(end[0] + Math.cos(ang) * dist), round3(end[1] + Math.sin(ang) * dist)];
     if (p[0] < 3 || p[1] < 3 || p[0] > ctx.W - 3 || p[1] > ctx.H - 3) continue;
-    if (ctx.hill && ctx.hill(p[0], p[1]) > S.hillLimit) continue;
+    if (ctx.hill && ctx.hill(p[0], p[1]) > (ctx.hillLimit ?? S.hillLimit)) continue;
     const h = ctx.ground(p[0], p[1]);
     if (h > bestH) {
       best = p;

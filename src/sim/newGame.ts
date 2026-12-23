@@ -67,6 +67,7 @@ export function regionStyleFor(seed: number, region?: number): TerrainStyle {
     riseRange: preset.riseRange ?? [0, 1],
     coverRange: preset.coverRange ?? [0, 1],
     water: { lakeClass, rivers: preset.water.rivers, creeks: preset.water.creeks },
+    askedWater: {},
   };
 }
 
@@ -85,6 +86,7 @@ export function terrainStyleFor(options: NewGameOptions, seed: number): TerrainS
     ...(options.terrain ? TERRAIN_STYLES[options.terrain] : { relief, hillCount, hillHeight, riseRange }),
     ...(options.woods ? WOODS_STYLES[options.woods] : { coverRange }),
     water: { ...regional, ...asked },
+    askedWater: asked,
   };
 }
 
