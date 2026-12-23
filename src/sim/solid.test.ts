@@ -1,11 +1,13 @@
+import balance from './balance.json';
 import { addBuilding, applyBuilderWork, buildingObb } from './building';
 import { pointInObb } from './geom';
-import { BUILDING_SPECS, type BuildingKind } from './map';
+import { BUILDING_SPECS, type BuildingKind, type Plot } from './map';
+import type { GameNode } from './nodes';
 import { orderVillager, spotBeside, stepWork, walkable, yardOf, yardPoint } from './orders';
 import { blockedAt, findPath, hasWayOut, pointAlong } from './pathfinding';
-import { carolRoute, villagerPosition, workplaceOf } from './positions';
+import { carolRoute, homeOf, villagerPosition, workplaceOf } from './positions';
 import { aside, inSolid, solidBox, WALK_OVER } from './solid';
-import { buildSpot } from './slots';
+import { buildSpot, edgeSpot } from './slots';
 import { createFullVillage, createInitialState } from './state';
 
 /** Body room a standing villager needs clear of a wall. */
@@ -88,15 +90,86 @@ describe('solid buildings', () => {
     expect(spots().some(inPocket)).toBe(true);
   });
 
+  /** Small walls shutting in the spot at (px, py). */
+  const fence = (s: ReturnType<typeof empty>, px: number, py: number) => {
+    for (const [dx, dy, w, h] of [[-0.4, 0, 0.2, 1], [0.4, 0, 0.2, 1], [0, -0.4, 1, 0.2], [0, 0.4, 1, 0.2]])
+      Object.assign(addBuilding(s, 'storehouse', { x: px + dx, y: py + dy, rot: 0 }, { done: true }), { w, h });
+  };
+
   it('nobody is put beside a finished building in a walled-off pocket', () => {
     const s = empty();
     const b = addBuilding(s, 'storehouse', { x: 30, y: 30, rot: 0 }, { done: true });
     Object.assign(b, { w: 2, h: 2 });
     const v = { ...createFullVillage().villagers[0], id: 0 };
     const [px, py] = spotBeside(s, b, v); // where this villager would stand with nothing round it
-    for (const [dx, dy, w, h] of [[-0.4, 0, 0.2, 1], [0.4, 0, 0.2, 1], [0, -0.4, 1, 0.2], [0, 0.4, 1, 0.2]])
-      Object.assign(addBuilding(s, 'storehouse', { x: px + dx, y: py + dy, rot: 0 }, { done: true }), { w, h });
+    fence(s, px, py);
     expect(findPath(s, [25, 30], spotBeside(s, b, v))).not.toBeNull();
+  });
+
+  it('nor in the yard, when it is shut in and every other spot is taken', () => {
+    const s = empty();
+    const b = addBuilding(s, 'storehouse', { x: 30, y: 30, rot: 0 }, { done: true });
+    const v = { ...createFullVillage().villagers[0], id: 0 };
+    // A tree on each spot `spotBeside` tries.
+    for (let ring = 0; ring < 6; ring++)
+      for (let k = 0; k < 8; k++) {
+        const r = Math.hypot(b.w, b.h) / 2 + 0.8 + ring * 0.7;
+        s.nodes.push({ id: 1000 + s.nodes.length, kind: 'tree', x: 30 + Math.cos((k * Math.PI) / 4) * r, y: 30 + Math.sin((k * Math.PI) / 4) * r } as GameNode);
+      }
+    fence(s, ...yardPoint(b));
+    expect(findPath(s, [15, 30], yardPoint(b))).toBeNull();
+    expect(findPath(s, [15, 30], spotBeside(s, b, v))).not.toBeNull();
+  });
+
+  /** A villager at the evening's end of the walk, with the spot they were to stand on walled off. */
+  const eveningOut = (kind: 'spinningHouse' | 'green') => {
+    const s = createFullVillage();
+    s.nodes = [];
+    s.map.paths = [];
+    s.day = 3 * balance.daysPerSeason + 5;
+    s.fono.warm = true;
+    if (kind === 'green') s.festival.history = [{ id: 'harvest', day: s.day, held: true, score: 1 }];
+    const v = s.villagers.find((x) => x.age >= 17 && x.spouseId !== undefined)!;
+    v.job = 'idle';
+    const [hx, hy] = homeOf(s, v);
+    s.buildings = s.buildings.filter((o) => o.kind !== kind);
+    const b = addBuilding(s, kind, { x: hx + 8, y: hy, rot: 0 }, { done: true });
+    const spot = () => villagerPosition(s, v, 0.928, true);
+    const open = spot();
+    expect(Math.hypot(open[0] - b.x, open[1] - b.y)).toBeLessThan(2); // they are at it
+    fence(s, ...open);
+    return { s, open, spot };
+  };
+
+  it.each(['spinningHouse', 'green'] as const)('nobody spends the evening in a walled-off pocket by the %s', (kind) => {
+    const { s, open, spot } = eveningOut(kind);
+    const at = spot();
+    expect(Math.hypot(at[0] - open[0], at[1] - open[1])).toBeGreaterThan(0.3);
+    expect(findPath(s, homeOf(s, s.villagers[0]), at)).not.toBeNull();
+  });
+
+  it('a clear way out is seen without looking at every corner round about', () => {
+    const s = empty();
+    for (let i = 0; i < 100; i++) s.plots.push({ id: 1000 + i, x: 24 + (i % 10) * 0.4, y: 28 + Math.floor(i / 10) * 0.4, rot: 0, w: 0.2, h: 0.2 } as Plot);
+    const { width } = s.map;
+    let reads = 0;
+    Object.defineProperty(s.map, 'width', { get: () => (reads++, width) });
+    expect(hasWayOut(s, [30, 30])).toBe(true);
+    expect(reads).toBeLessThan(100); // 400 plot corners are never gone through
+  });
+
+  it('the obstacles are summed up once for all the spots tried round a building', () => {
+    const s = empty();
+    const b = addBuilding(s, 'storehouse', { x: 30, y: 30, rot: 0 }, { done: true });
+    const [px, py] = edgeSpot(s, b, 0);
+    fence(s, px, py); // so more than one spot is asked about
+    let reads = 0;
+    const world = { map: s.map, buildings: s.buildings, plots: s.plots, get nodes() { return reads++, s.nodes; } };
+    const spot = edgeSpot(world, b, 0);
+    expect(spot).not.toEqual([px, py]);
+    reads = 0;
+    expect(edgeSpot(world, b, 0)).toEqual(spot); // every answer is remembered now
+    expect(reads).toBeLessThanOrEqual(2);
   });
 
   it('a long narrow passage is a way out', () => {

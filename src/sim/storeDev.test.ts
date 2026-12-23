@@ -107,6 +107,17 @@ describe('dev tools on the store', () => {
     expect(who.lead!.y).toBeCloseTo(y);
   });
 
+  it('finishBuilding does not shift a builder who has not set out from the yard', () => {
+    const g = new GameStore(createFullVillage());
+    const site = addBuilding(g.state, 'storehouse', { x: 40, y: 40, rot: 0 });
+    const who = g.state.villagers.find((x) => x.job !== 'idle')!;
+    who.task = { type: 'build', buildingId: site.id, previousJob: who.job };
+    const [x, y] = villagerPosition(g.state, who, g.state.dayClock, true); // what the view draws
+    g.finishBuilding(site.id);
+    expect(who.lead!.x).toBeCloseTo(x);
+    expect(who.lead!.y).toBeCloseTo(y);
+  });
+
   it('finishBuilding leaves a finished building and an unknown id alone', () => {
     const g = new GameStore(createFullVillage());
     const done = addBuilding(g.state, 'storehouse', { x: 40, y: 40, rot: 0 }, { done: true });

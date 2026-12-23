@@ -555,13 +555,21 @@ const wayOutCaches = new WeakMap<GameMap, { sig: string; spots: Map<string, bool
  * The answer is kept until something about the obstacles changes, so it is safe to ask for every frame.
  */
 export function hasWayOut(world: PathWorld, from: Pt): boolean {
+  return wayOutCheck(world)(from);
+}
+
+/** `hasWayOut` for several spots of one world: the obstacles are summed up once, so ask no more once they have changed. */
+export function wayOutCheck(world: PathWorld): (from: Pt) => boolean {
   const sig = obstacleSignature(world);
   let cache = wayOutCaches.get(world.map);
   if (!cache || cache.sig !== sig || cache.spots.size > MAX_ROUTES) wayOutCaches.set(world.map, (cache = { sig, spots: new Map() }));
-  const key = `${from[0].toFixed(3)},${from[1].toFixed(3)}`;
-  let found = cache.spots.get(key);
-  if (found === undefined) cache.spots.set(key, (found = lookForWayOut(world, from)));
-  return found;
+  const { spots } = cache;
+  return (from) => {
+    const key = `${from[0].toFixed(3)},${from[1].toFixed(3)}`;
+    let found = spots.get(key);
+    if (found === undefined) spots.set(key, (found = lookForWayOut(world, from)));
+    return found;
+  };
 }
 
 /**
@@ -576,12 +584,14 @@ function lookForWayOut(world: PathWorld, from: Pt): boolean {
   const grid = new ShapeGrid(shapes, map.width, map.height);
   const clear = sightline(map, grid, crossings, from, from);
   const goals = OUTWARD.map(([x, y]): Pt => [from[0] + x, from[1] + y]).filter(([x, y]) => x >= 0 && y >= 0 && x <= map.width && y <= map.height && !grid.inside(x, y) && !inWater(map, x, y));
+  // Mostly a point that far is in plain sight, and no corner need be looked at.
+  if (goals.some((g) => clear(from, g))) return true;
   const unseen = new Set(cornersOf(map, shapes, grid, near, crossings));
   const reached: Pt[] = [from];
   let checks = MAX_CHECKS;
   for (let i = 0; i < reached.length; i++) {
     const at = reached[i];
-    if (!near(...at) || goals.some((g) => clear(at, g))) return true;
+    if (i > 0 && (!near(...at) || goals.some((g) => clear(at, g)))) return true;
     for (const c of unseen) {
       if (!grazes(at, c.at, c.beside)) continue;
       if (--checks < 0) return true;
