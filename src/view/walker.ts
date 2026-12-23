@@ -15,6 +15,8 @@ interface Walk {
   walking: boolean;
   /** The corners still to pass before heading for the live target. */
   via: readonly Point[];
+  /** Taken up from a save: the way on is looked for at the first step. */
+  resumed?: boolean;
 }
 
 /** The way between two points, first and last included. */
@@ -34,7 +36,8 @@ export function createWalkers(route: Route = (from, to) => [from, to]) {
         return [target[0], target[1]];
       }
       const jump = Math.max(JUMP_DISTANCE, SCHEDULE_PACE * Math.max(1, speedFactor) * dtSeconds);
-      if (Math.hypot(target[0] - w.target[0], target[1] - w.target[1]) > jump) {
+      if (w.resumed || Math.hypot(target[0] - w.target[0], target[1] - w.target[1]) > jump) {
+        w.resumed = false;
         w.walking = true;
         w.via = route(w.drawn, target).slice(1, -1);
       }
@@ -70,7 +73,7 @@ export function createWalkers(route: Route = (from, to) => [from, to]) {
     },
     /** Takes up a saved walk: the next step goes on from `drawn` to wherever they are bound. */
     resume(id: number, drawn: Point): void {
-      walks.set(id, { drawn: [drawn[0], drawn[1]], target: [drawn[0], drawn[1]], walking: false, via: [] });
+      walks.set(id, { drawn: [drawn[0], drawn[1]], target: [drawn[0], drawn[1]], walking: true, via: [], resumed: true });
     },
     /** Whether the drawn villager is still walking over to a jumped target. */
     isWalking(id: number): boolean {

@@ -101,6 +101,8 @@ describe('saving the exact moment', () => {
     expect(saveAndLoad(loaded).restoredView('camera')).toEqual({ x: 3 });
     expect(loaded.claimView('camera')).toEqual({ value: { x: 3 } });
     expect(loaded.claimView('camera')).toBeNull();
+    // Once taken over, what is on screen speaks for itself: a part that has gone is not saved.
+    expect(saveAndLoad(loaded).restoredView('camera')).toBeUndefined();
     loaded.newGame('Other', 1);
     expect(loaded.restoredView('camera')).toBeUndefined();
   });

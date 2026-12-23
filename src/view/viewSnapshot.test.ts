@@ -55,3 +55,14 @@ describe('villagers as drawn, in a save', () => {
     expect(() => applyFigureViews({ 7: { heading: 1 } }, new Map(), walkers)).not.toThrow();
   });
 });
+
+describe('a short walk under way, in a save', () => {
+  it('is walked out after a slow first frame, by the way round, not jumped', () => {
+    const walkers = createWalkers((from, to) => [from, [from[0], 1], to]);
+    walkers.resume(1, [0, 0]);
+    const at = walkers.step(1, [2, 0], 0.5, 1);
+    expect(walkers.isWalking(1)).toBe(true);
+    expect(at[0]).toBeLessThan(1);
+    expect(at[1]).toBeGreaterThan(0);
+  });
+});

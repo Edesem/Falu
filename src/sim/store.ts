@@ -122,7 +122,9 @@ export class GameStore {
   claimView(name: string): { value: unknown } | null {
     if (this.claimed.has(name)) return null;
     this.claimed.add(name);
-    return { value: this.restored[name] };
+    const value = this.restored[name];
+    delete this.restored[name]; // the screen speaks for itself from here on
+    return { value };
   }
 
   /**
