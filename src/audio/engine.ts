@@ -69,7 +69,7 @@ const REST_BARS = 1;
 
 /** Samples a second for the fiddle and cimbalom. */
 const BRIGHT_RATE = 32000;
-/** The viola and bass have no high notes to lose, so half as many do. So they do for a village musician, whose bars are worked out as they are played. */
+/** The viola and bass have no high notes to lose, so half as many do. So they do for a village musician, whose lines are worked out as they are played. */
 const DARK_RATE = 16000;
 /** Seconds the viola's bow takes to reach each next string of a chord. */
 const STRING_LAG = 0.007;
@@ -123,6 +123,12 @@ const MUSICIAN_GAIN = 0.25;
 const SEAT_EASE = 0.06;
 /** Seconds ahead a musician looks for the next note to come in on; shorter than `LOOKAHEAD`, so the band's tune is settled by then. */
 const COME_IN = 0.4;
+/**
+ * A line of the musician's is worked out in the frame it is needed, so it is kept short: it takes in no new note after the
+ * first of these many seconds, and the bow lifts off a held one at the second.
+ */
+const LINE_SECONDS = 0.6;
+const LONGEST_LINE = 1.2;
 /** How often a musician sits out a bar after playing one: with the band, and alone. */
 const SIT_OUT = { withBand: 0.25, alone: 0.5 };
 /** How far a player may be off the beat, in seconds. */
@@ -637,15 +643,15 @@ export class AudioEngine {
    * How the village musician is `heard` from the camera (the loudest, when there are several), or null while none is.
    * Call every frame: the fiddle follows the camera, and falls silent with a pause. They play the tune the band is
    * playing, on the same beats, so the two never clash; with the music off they play the season's tune (or the
-   * festival's) by themselves. One bar at a time, resting now and then.
+   * festival's) by themselves. A short line at a time, sitting out a bar now and then.
    */
   musician(heard: Heard | null): void {
     if (!this.ctx || (!heard && !this.musicianSeat)) return;
     this.seatMusician(heard);
-    if (heard && this.ctx.state === 'running' && this.audible('sfx') && this.season) this.playNextBar();
+    if (heard && this.ctx.state === 'running' && this.audible('sfx') && this.season) this.playNextLine();
   }
 
-  private playNextBar(): void {
+  private playNextLine(): void {
     const now = this.ctx!.currentTime;
     if (this.soloUntil > now + COME_IN) return;
     const withBand = this.audible('music');
@@ -657,11 +663,14 @@ export class AudioEngine {
       const comeIn = at(first.beat);
       if (comeIn > now + COME_IN) return;
       const barEnd = (Math.floor(first.beat / tune.beatsPerBar) + 1) * tune.beatsPerBar;
+      const bar = tune.melody.filter((n) => n.beat >= first.beat && n.beat < barEnd);
+      const next = bar.find((n) => at(n.beat) - comeIn > LINE_SECONDS);
       // The first note cannot be slurred to one that was not played.
-      const notes = tune.melody.filter((n) => n.beat >= first.beat && n.beat < barEnd).map((n, i) => (i === 0 ? { ...n, slur: false } : n));
-      this.playSolo(this.fiddleLine(notes, (beat) => at(beat) - comeIn, 1 + Math.floor(Math.random() * 1000), DARK_RATE), comeIn + Math.random() * LOOSENESS);
-      const sitsOut = Math.random() < (withBand ? SIT_OUT.withBand : SIT_OUT.alone);
-      this.soloUntil = at(barEnd + (sitsOut ? tune.beatsPerBar : 0));
+      const line = (next ? bar.slice(0, bar.indexOf(next)) : bar).map((n, i) => (i === 0 ? { ...n, slur: false } : n));
+      const secondsOf = (beat: number) => Math.min(at(beat) - comeIn, LONGEST_LINE);
+      this.playSolo(this.fiddleLine(line, secondsOf, 1 + Math.floor(Math.random() * 1000), DARK_RATE), comeIn + Math.random() * LOOSENESS);
+      const sitsOut = !next && Math.random() < (withBand ? SIT_OUT.withBand : SIT_OUT.alone);
+      this.soloUntil = at(next ? next.beat : barEnd + (sitsOut ? tune.beatsPerBar : 0));
       return;
     }
   }

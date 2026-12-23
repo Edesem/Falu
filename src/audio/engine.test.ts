@@ -522,6 +522,14 @@ describe('the village musician', () => {
     expect(rests).toBeGreaterThan(2);
   });
 
+  it('works out only a short line at a time, even of the slow winter songs, so the picture never waits for it', () => {
+    const { engine, ctx } = awake(alone);
+    engine.setSeason('winter');
+    const lines = listen(engine, ctx, 60);
+    expect(lines.length).toBeGreaterThan(20);
+    for (const l of lines) expect(l.end - l.at).toBeLessThan(1.4);
+  });
+
   it('grows softer and moves aside as the camera leaves, and stops at once when no one is heard', () => {
     const { engine, ctx } = awake(alone);
     const before = ctx.gains.length;
