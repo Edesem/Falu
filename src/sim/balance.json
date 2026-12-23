@@ -974,16 +974,16 @@
         "carry": 10
       },
       "stone": {
-        "secondsPerUnit": 1.65,
-        "carry": 10
+        "secondsPerUnit": 12,
+        "carry": 5
       },
       "bush": {
         "secondsPerUnit": 1,
         "carry": 10
       },
       "outcrop": {
-        "secondsPerUnit": 1.65,
-        "carry": 10
+        "secondsPerUnit": 12,
+        "carry": 5
       },
       "sheep": {
         "secondsPerUnit": 1.32,
