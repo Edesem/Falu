@@ -610,6 +610,7 @@ Small, gentle events give each season a surprise and a choice. These are the dec
 **Text cards are allowed.** The "no written dialogue" pillar means villagers do not talk in speech bubbles and there are no dialogue trees or quest text. It does not ban a short card, which the game already uses for settlers, coming of age and festival preparation. Rules for a card:
 
 - A title, one or two short sentences of plain English (about 40 words at most), and exactly two options. Each option is a button with its cost or gain shown in icons and numbers next to a short label (for example "Buy the seed, 20 coins").
+- **Every option says what it will do before it is chosen** (built, `src/ui/optionOutcomes.ts`): goods, Renown, happy days, villagers away, skill, sheep and so on, read from the option's effects for the village as it is now. A gamble shows both ways it can go, with their chances. An option that changes nothing says "Nothing changes".
 - No dialogue, no named speakers, no long lore. A village person may be named only by a name the game already gave them.
 - Every event and every choice also writes one line to the chronicle, which is the lasting record. The card is a moment; the chronicle is the story.
 - Each card has an icon or a picture from the 3D view (a pedlar, a wolf, a flooded stream), never a text-only box.

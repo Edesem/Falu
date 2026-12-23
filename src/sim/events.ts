@@ -182,11 +182,16 @@ export function rollEvent(state: GameState): void {
   triggerEvent(state, pick.id);
 }
 
-function lend(state: GameState, count: number, days: number): number {
+/** Who would go if `count` workers were lent out now: grown-ups who are free, those with a job first. */
+export function lendable(state: GameState, count: number): Villager[] {
   const lentIds = new Set(state.events.away.map((a) => a.villagerId));
   const free = state.villagers.filter((v) => !v.task && canWork(v) && ageGroupOf(v) === 'adult' && !lentIds.has(v.id));
   free.sort((a, b) => Number(a.job === 'idle') - Number(b.job === 'idle') || a.id - b.id);
-  const chosen = free.slice(0, count);
+  return free.slice(0, count);
+}
+
+function lend(state: GameState, count: number, days: number): number {
+  const chosen = lendable(state, count);
   for (const v of chosen) {
     state.events.away.push({ villagerId: v.id, job: v.job, until: state.day + days });
     endRound(state, v);
@@ -211,7 +216,7 @@ export function isLent(state: GameState, villagerId: number): boolean {
   return state.events.away.some((a) => a.villagerId === villagerId);
 }
 
-const hasEmptyHouse = (state: GameState) => state.buildings.some((b) => b.kind === 'house' && b.done && b.familyId === undefined);
+export const hasEmptyHouse = (state: GameState) => state.buildings.some((b) => b.kind === 'house' && b.done && b.familyId === undefined);
 
 /** What a hidden place's card is about: the place, and who went there. */
 interface Visit {

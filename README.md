@@ -24,7 +24,7 @@ This is the MVP: one village, two years, families, winter and a harvest festival
   Lutheran in stone, Orthodox and Greek Catholic in wood. They go on any open ground, and each different one makes the village lovelier.
 - **Hidden places**: most of the map starts under mist, and there are things to find in it. A rumour tells you
   roughly where to look (a **?** on the map and in the mist). Click it and send someone; when they arrive you choose
-  what to do with what they found. There are 12 to find, and each season brings one more that leaves when the season ends.
+  what to do with what they found; each choice says what it will bring. There are 12 to find, and each season brings one more that leaves when the season ends.
   Clicking the small map moves the view there.
 - **Winter**: no farming, reed or clay; every house burns 5 wood a day. Cold or
   hungry families work at half speed, warn you after 5 days and leave after 10

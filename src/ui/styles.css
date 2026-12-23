@@ -649,6 +649,15 @@ body { font: 400 16px/1.35 var(--pixel); color: var(--ink); background: var(--li
 .app .modal::before { border-bottom: var(--px) solid var(--ink); }
 .app .modal h2 { font-size: 32px; }
 .app .modal .story { font-style: normal; color: var(--ink-soft); }
+/* On a narrow or short screen the card keeps clear of the edges and scrolls. */
+.app .event-card { margin: 12px; max-height: calc(100vh - 24px); overflow-y: auto; }
+/* A card's two choices: equal blocks, each with its name, its price, then one line for each thing it will do. */
+.app .event-card .choice { display: block; width: calc(100% - 2 * var(--px)); margin: 0 var(--px) 18px; padding: 9px 12px; text-align: left; }
+.app .event-card .choice:last-child { margin-bottom: 9px; }
+.choice-name, .choice-price, .choice-outcome { display: block; }
+.choice-price, .choice-outcome { font-weight: 400; white-space: pre-line; }
+.choice-price { font-weight: 700; }
+.choice-name + span { border-top: var(--px) dashed rgba(74, 18, 16, 0.35); margin-top: 6px; padding-top: 6px; }
 .app hr, .app .menu-popup hr { border: 0; border-top: var(--px) dashed rgba(74, 18, 16, 0.35); }
 
 /* The top bar: an ink beam with the stitch band under it; stocks are small parchment chips. */
