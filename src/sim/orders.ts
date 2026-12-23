@@ -15,7 +15,7 @@ import { buildSpot } from './slots';
 import { inSolid, solidBox } from './solid';
 import { turnKey, type Building, type Plot } from './map';
 import { inRegion, inWater } from './world';
-import { blockedAt, extendRoute, findPath, preferredWay, routeBetween, shortestLength, WALK_CLEARANCE } from './pathfinding';
+import { blockedAt, extendRoute, findPath, preferredWay, routeBetween, shortestLength, WALK_CLEARANCE, hasWayOut } from './pathfinding';
 import { travelAlong, travelLength } from './roads';
 import { visitProblem } from './places';
 import { stepRoadwork, stopPaving } from './roadwork';
@@ -906,7 +906,7 @@ export function spotBeside(s: GameState, b: Building | Plot, v: Villager): [numb
       const r = base + ring * 0.7;
       const x = b.x + Math.cos(a) * r;
       const y = b.y + Math.sin(a) * r;
-      if (walkable(s, x, y)) return [x, y];
+      if (walkable(s, x, y) && hasWayOut(s, [x, y])) return [x, y];
     }
   }
   return yardPoint(b);

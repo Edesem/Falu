@@ -336,6 +336,54 @@ function shoreVertices(map: GameMap, near: (x: number, y: number) => boolean, cr
   return out;
 }
 
+/** Whether the straight line between two points can be walked, on a walk from `from` to `to`. */
+function sightline(map: GameMap, grid: ShapeGrid, crossings: readonly Crossing[], from: Pt, to: Pt): (a: Pt, b: Pt) => boolean {
+  const water = hasWater(map);
+  return (a, b) => {
+    if (grid.cuts(a[0], a[1], b[0], b[1])) return false;
+    if (!water) return true;
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const n = Math.ceil(len / SAMPLE_STEP);
+    for (let k = 1; k < n; k++) {
+      const x = a[0] + ((b[0] - a[0]) * k) / n;
+      const y = a[1] + ((b[1] - a[1]) * k) / n;
+      if (!inWater(map, x, y)) continue;
+      // Someone standing at the waterside (or in it) may step out of it, and a bridge or ford is walkable.
+      if (Math.hypot(x - from[0], y - from[1]) < 0.4 || Math.hypot(x - to[0], y - to[1]) < 0.4) continue;
+      if (onCrossing(crossings, x, y)) continue;
+      return false;
+    }
+    return true;
+  };
+}
+
+/** The two points beside a corner: a walk only bends round it when both lie on the same side of the way in. */
+type Sides = readonly [Pt, Pt];
+
+/** Every point a walk may bend at: the open corners of the shapes, and the shores. */
+function cornersOf(map: GameMap, shapes: readonly Shape[], grid: ShapeGrid, near: (x: number, y: number) => boolean, crossings: readonly Crossing[]): Shore[] {
+  const out: Shore[] = [];
+  const onMap = (p: Pt) => p[0] >= 0 && p[1] >= 0 && p[0] <= map.width && p[1] <= map.height;
+  for (const sh of shapes) {
+    const k = sh.pts.length;
+    sh.pts.forEach((p, i) => {
+      if (onMap(p) && !grid.inside(p[0], p[1], sh)) out.push({ at: p, beside: [sh.pts[(i + k - 1) % k], sh.pts[(i + 1) % k]] });
+    });
+  }
+  if (hasWater(map)) for (const sv of shoreVertices(map, near, crossings)) if (!grid.inside(sv.at[0], sv.at[1])) out.push(sv);
+  return out;
+}
+
+/** Whether the line from `from` only grazes the corner `at`, so the shortest walk could bend there: one it would have to cut across is never worth the trouble. */
+function grazes(from: Pt, at: Pt, beside: Sides | undefined): boolean {
+  if (!beside) return true;
+  const ex = at[0] - from[0];
+  const ey = at[1] - from[1];
+  const s1 = ex * (beside[0][1] - at[1]) - ey * (beside[0][0] - at[0]);
+  const s2 = ex * (beside[1][1] - at[1]) - ey * (beside[1][0] - at[0]);
+  return s1 * s2 >= -1e-12;
+}
+
 /** How many straight-line checks one `findPath` may make before giving up, so a goal nobody can reach (across a lake) cannot stall the game. */
 const MAX_CHECKS = balance.orders.collision.maxChecks;
 
@@ -346,50 +394,23 @@ const MAX_VERTICES = balance.orders.collision.maxCorners;
 function search(world: PathWorld, from: Pt, to: Pt, bound: number, meter: { left: number }): Pt[] | null {
   const { map } = world;
   const crossings = crossingsOf(map);
-  const water = hasWater(map);
   const near = (x: number, y: number) => bound === Infinity || Math.hypot(x - from[0], y - from[1]) + Math.hypot(x - to[0], y - to[1]) <= bound;
   // Anything the walker starts in or is going into does not stop them (their own house, the field they work in).
   const shapes = obstaclesFor(world, from, to, bound, WALK_CLEARANCE).filter((sh) => !inside(sh, from[0], from[1]) && !inside(sh, to[0], to[1]));
   const grid = new ShapeGrid(shapes, map.width, map.height);
+  const sight = sightline(map, grid, crossings, from, to);
   const clear = (a: Pt, b: Pt): boolean => {
     meter.left--;
-    if (grid.cuts(a[0], a[1], b[0], b[1])) return false;
-    if (water) {
-      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      const n = Math.ceil(len / SAMPLE_STEP);
-      for (let k = 1; k < n; k++) {
-        const x = a[0] + ((b[0] - a[0]) * k) / n;
-        const y = a[1] + ((b[1] - a[1]) * k) / n;
-        if (!inWater(map, x, y)) continue;
-        // Someone standing at the waterside (or in it) may step out of it, and a bridge or ford is walkable.
-        if (Math.hypot(x - from[0], y - from[1]) < 0.4 || Math.hypot(x - to[0], y - to[1]) < 0.4) continue;
-        if (onCrossing(crossings, x, y)) continue;
-        return false;
-      }
-    }
-    return true;
+    return sight(a, b);
   };
 
   if (clear(from, to)) return [from, to];
 
   const verts: Pt[] = [from, to];
-  const onMap = (p: Pt) => p[0] >= 0 && p[1] >= 0 && p[0] <= map.width && p[1] <= map.height;
-  // For each corner of an obstacle, the two corners beside it: a walk only bends round a corner when both lie on the same side of the way in.
-  const sides: (readonly [Pt, Pt] | undefined)[] = [undefined, undefined];
-  for (const sh of shapes) {
-    const k = sh.pts.length;
-    sh.pts.forEach((p, i) => {
-      if (!onMap(p) || grid.inside(p[0], p[1], sh)) return;
-      verts.push(p);
-      sides.push([sh.pts[(i + k - 1) % k], sh.pts[(i + 1) % k]]);
-    });
-  }
-  if (water) {
-    for (const sv of shoreVertices(map, near, crossings))
-      if (!grid.inside(sv.at[0], sv.at[1])) {
-        verts.push(sv.at);
-        sides.push(sv.beside);
-      }
+  const sides: (Sides | undefined)[] = [undefined, undefined];
+  for (const c of cornersOf(map, shapes, grid, near, crossings)) {
+    verts.push(c.at);
+    sides.push(c.beside);
   }
   if (verts.length > MAX_VERTICES) {
     meter.left = 0;
@@ -411,16 +432,7 @@ function search(world: PathWorld, from: Pt, to: Pt, bound: number, meter: { left
     closed[cur] = 1;
     const [cx, cy] = verts[cur];
     for (let j = 0; j < n; j++) {
-      if (closed[j]) continue;
-      const bend = sides[j];
-      if (bend) {
-        // Only corners the line from here just grazes can be a bend in the shortest walk; ones it would have to cut across are never worth the trouble.
-        const ex = verts[j][0] - cx;
-        const ey = verts[j][1] - cy;
-        const s1 = ex * (bend[0][1] - verts[j][1]) - ey * (bend[0][0] - verts[j][0]);
-        const s2 = ex * (bend[1][1] - verts[j][1]) - ey * (bend[1][0] - verts[j][0]);
-        if (s1 * s2 < -1e-12) continue;
-      }
+      if (closed[j] || !grazes(verts[cur], verts[j], sides[j])) continue;
       const step = Math.hypot(verts[j][0] - cx, verts[j][1] - cy);
       const cost = g[cur] + step;
       if (cost >= g[j] - 1e-12 || cost + h[j] > bound + 1e-9) continue;
@@ -530,6 +542,64 @@ export function pointAlong(path: readonly Pt[], fraction: number): Pt {
   return [last[0], last[1]];
 }
 
+/** How far from a spot one has to be able to get for it not to count as shut in. */
+const WAY_OUT = balance.orders.collision.wayOut;
+/** Steps out to that distance, all round. */
+const OUTWARD = Array.from({ length: 32 }, (_, i): Pt => [Math.cos((i / 32) * Math.PI * 2) * WAY_OUT, Math.sin((i / 32) * Math.PI * 2) * WAY_OUT]);
+
+const wayOutCaches = new WeakMap<GameMap, { sig: string; spots: Map<string, boolean> }>();
+
+/**
+ * Whether someone standing at `from` can walk away from there: false in a pocket shut in by buildings, plots, nodes or water.
+ * It does not ask whether the village can be reached from there: a shut-in area wider than `wayOut` counts as open.
+ * The answer is kept until something about the obstacles changes, so it is safe to ask for every frame.
+ */
+export function hasWayOut(world: PathWorld, from: Pt): boolean {
+  const sig = obstacleSignature(world);
+  let cache = wayOutCaches.get(world.map);
+  if (!cache || cache.sig !== sig || cache.spots.size > MAX_ROUTES) wayOutCaches.set(world.map, (cache = { sig, spots: new Map() }));
+  const key = `${from[0].toFixed(3)},${from[1].toFixed(3)}`;
+  let found = cache.spots.get(key);
+  if (found === undefined) cache.spots.set(key, (found = lookForWayOut(world, from)));
+  return found;
+}
+
+/**
+ * A flood over the corners in sight of `from`, until it gets `wayOut` off or sees a point that far. A pocket has few
+ * corners, so it is soon done with; a search as big as `findPath` would give up on counts as open.
+ */
+function lookForWayOut(world: PathWorld, from: Pt): boolean {
+  const { map } = world;
+  const crossings = crossingsOf(map);
+  const near = (x: number, y: number) => Math.hypot(x - from[0], y - from[1]) <= WAY_OUT;
+  const shapes = obstaclesFor(world, from, from, 2 * WAY_OUT, WALK_CLEARANCE).filter((sh) => !inside(sh, from[0], from[1]));
+  const grid = new ShapeGrid(shapes, map.width, map.height);
+  const clear = sightline(map, grid, crossings, from, from);
+  const goals = OUTWARD.map(([x, y]): Pt => [from[0] + x, from[1] + y]).filter(([x, y]) => x >= 0 && y >= 0 && x <= map.width && y <= map.height && !grid.inside(x, y) && !inWater(map, x, y));
+  const unseen = new Set(cornersOf(map, shapes, grid, near, crossings));
+  const reached: Pt[] = [from];
+  let checks = MAX_CHECKS;
+  for (let i = 0; i < reached.length; i++) {
+    const at = reached[i];
+    if (!near(...at) || goals.some((g) => clear(at, g))) return true;
+    for (const c of unseen) {
+      if (!grazes(at, c.at, c.beside)) continue;
+      if (--checks < 0) return true;
+      if (!clear(at, c.at)) continue;
+      unseen.delete(c);
+      reached.push(c.at);
+    }
+  }
+  return false;
+}
+
+/** The buildings, plots, nodes and streets in a few numbers, to notice when a remembered way may be out of date. */
+function obstacleSignature(world: PathWorld): string {
+  // A house made large reaches further back, with no building added.
+  const large = world.buildings.reduce((n, b) => n + (b.house?.size === 'large' ? 1 : 0), 0);
+  return `${world.buildings.length}:${world.buildings.at(-1)?.id}:${large}:${turnKey(world.buildings)}|${world.plots.length}:${world.plots.at(-1)?.id}|${world.nodes.length}:${world.nodes.at(-1)?.id}|${streetsSignature(world.map)}:${world.map.paths.map((p) => Math.floor((p.built ?? -1) / balance.paths.rerouteSections)).join()}|${crossingsOf(world.map).length}`;
+}
+
 const routeCaches = new WeakMap<object, { sig: string; routes: Map<string, readonly Pt[]> }>();
 const MAX_ROUTES = 4000;
 
@@ -539,9 +609,7 @@ const MAX_ROUTES = 4000;
  * and it is forgotten when the day, the buildings, the plots, the nodes or the streets change, so it is safe to ask for every frame.
  */
 export function routeBetween(world: PathWorld, a: Pt, b: Pt): readonly Pt[] {
-  // A house made large reaches further back, with no building added.
-  const large = world.buildings.reduce((n, b) => n + (b.house?.size === 'large' ? 1 : 0), 0);
-  const sig = `${world.buildings.length}:${world.buildings.at(-1)?.id}:${large}:${turnKey(world.buildings)}|${world.plots.length}:${world.plots.at(-1)?.id}|${world.nodes.length}:${world.nodes.at(-1)?.id}|${streetsSignature(world.map)}:${world.map.paths.map((p) => Math.floor((p.built ?? -1) / balance.paths.rerouteSections)).join()}|${crossingsOf(world.map).length}`;
+  const sig = obstacleSignature(world);
   let cache = routeCaches.get(world);
   if (!cache || cache.sig !== sig || cache.routes.size > MAX_ROUTES) routeCaches.set(world, (cache = { sig, routes: new Map() }));
   const key = (p: Pt, q: Pt) => `${p[0].toFixed(3)},${p[1].toFixed(3)}>${q[0].toFixed(3)},${q[1].toFixed(3)}`;
