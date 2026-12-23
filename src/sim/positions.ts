@@ -3,7 +3,8 @@ import balance from './balance.json';
 import type { Building, BuildingKind, Region, Stream } from './map';
 import { calendarOf } from './calendar';
 import { attendsFono, fonoOpen, isYoung } from './fonoAttendance';
-import { carolSingers, festivalById, festivalIdToday } from './festival';
+import { festivalById, festivalIdToday, singsToday } from './festival';
+import { obstacleSignature } from './pathfinding';
 import { JOB_SPECS } from './jobs';
 import { bankPoint, distanceToWater, riverBankPoint } from './world';
 import { doorPoint, gatherSpot, homePoint, standingSpot, builderSpot, yardOf, yardPoint, houseSpot, villageCentre, familyHouse, tooFarForHome, wakesAt, walkerSpot, walkUnitsPerDay, roundSpot, setOutToday, WORK_DAY, bedOf, wayTo, staysPut } from './orders';
@@ -12,7 +13,7 @@ import { buildSpot, edgeSpot, slotPoint } from './slots';
 import { hasWayOut } from './pathfinding';
 import { builderSite } from './houseUpgrades';
 import { pavingSpot } from './roadwork';
-import { inSolid, WORKED_INSIDE } from './solid';
+import { aside, inSolid, WORKED_INSIDE } from './solid';
 import { travelAlong, travelLength } from './roads';
 import { strollPosition, strolls, wayBackEnd } from './stroll';
 import type { GameState, Lead, Villager } from './state';
@@ -183,28 +184,45 @@ export function festivalEvening(s: GameState, v: Villager, dayFraction: number):
   return dayFraction >= LEAVE_WORK && festivalGathering(s, v);
 }
 
-/** The stops of the carol singers' round: the fonó they meet at, then the door of every occupied house. */
-export function carolRoute(s: GameState): Point[] {
+/** The carol singers' round as last worked out, with the length of each leg between its stops. */
+const rounds = new WeakMap<GameState, { key: string; stops: Point[]; lengths?: number[] }>();
+
+/** Where the singers meet: at the fonó's door, unless a neighbour's wall is right against it; then before another side of it. */
+function meetingSpot(s: GameState, fono: Building): Point {
+  const doors = [0, 2, 1, -1].map((quarter) => doorPoint({ ...fono, rot: fono.rot + (quarter * Math.PI) / 2, h: quarter % 2 ? fono.w : fono.h }));
+  return doors.find(([x, y]) => !inSolid(s.buildings, x, y, balance.orders.collision.bodyRadius)) ?? doors[0];
+}
+
+/** The round, kept until something it is made of changes: it is asked for every singer on every frame. */
+function carolRound(s: GameState) {
+  const key = `${obstacleSignature(s)}|${s.buildings.map((b) => `${b.x},${b.y},${b.done},${b.familyId}`).join(';')}`;
+  let round = rounds.get(s);
+  if (round?.key === key) return round;
   const stops: Point[] = [];
   const fono = s.buildings.find((b) => b.kind === 'spinningHouse' && b.done);
-  if (fono) stops.push(doorPoint(fono));
+  if (fono) stops.push(meetingSpot(s, fono));
   for (const b of s.buildings) if (b.kind === 'house' && b.done && b.familyId !== undefined) stops.push(houseSpot(s, b));
-  return stops;
+  rounds.set(s, (round = { key, stops }));
+  return round;
+}
+
+/** The stops of the carol singers' round: the fonó they meet at, then the door of every occupied house. */
+export function carolRoute(s: GameState): Point[] {
+  return carolRound(s).stops;
 }
 
 /** Whether this villager is out carolling at this fraction of the day: a singer, on a day a festival that walks house to house was held, between the fonó hour and the walk home. */
 export function carolling(s: GameState, v: Villager, dayFraction: number): boolean {
-  const id = festivalIdToday(s);
-  if (!id || festivalById(id).walk !== 'houses' || v.task?.type === 'go') return false;
-  if (dayFraction < AT_FONO || dayFraction >= LEAVE_FONO) return false;
-  return carolSingers(s).some((x) => x.id === v.id) && carolRoute(s).length > 0;
+  if (v.task?.type === 'go' || dayFraction < AT_FONO || dayFraction >= LEAVE_FONO) return false;
+  return singsToday(s, v.id) && carolRoute(s).length > 0;
 }
 
-/** A small step aside, by villager id, so the singers walk as a group and not as one figure. */
+/** How far a singer keeps to one side, by villager id, so they walk as a group and not as one figure. */
+const SPREAD = 0.4;
 function spread(s: GameState, p: Point, v: Villager): Point {
   const angle = v.id * 2.4;
-  const [x, y]: Point = [p[0] + Math.cos(angle) * 0.4, p[1] + Math.sin(angle) * 0.4];
-  return inSolid(s.buildings, x, y) ? p : [x, y];
+  // Right up to the walls: the round stops at doors, where a body's room would leave them all on one spot.
+  return aside(s.buildings, p, [Math.cos(angle) * SPREAD, Math.sin(angle) * SPREAD], 0);
 }
 
 /**
@@ -212,12 +230,11 @@ function spread(s: GameState, p: Point, v: Villager): Point {
  * than anyone walks. It begins at `begins`, which is later for a singer with far to come. In a big village the evening ends before the last houses, and they go home from where they got to.
  */
 function carolSpot(s: GameState, v: Villager, dayFraction: number, begins = AT_FONO): Point | null {
-  const id = festivalIdToday(s);
-  if (!id || festivalById(id).walk !== 'houses' || v.task?.type === 'go') return null;
-  if (!carolSingers(s).some((x) => x.id === v.id)) return null;
-  const route = carolRoute(s);
+  if (v.task?.type === 'go' || !singsToday(s, v.id)) return null;
+  const round = carolRound(s);
+  const route = round.stops;
   if (route.length === 0) return null;
-  const lengths = route.slice(1).map((p, i) => walkLength(s, route[i], p));
+  const lengths = (round.lengths ??= route.slice(1).map((p, i) => walkLength(s, route[i], p)));
   const total = lengths.reduce((a, b) => a + b, 0);
   const evening = LEAVE_FONO - AT_FONO;
   const out = Math.min(evening, Math.max(0, Math.min(dayFraction, LEAVE_FONO) - begins));

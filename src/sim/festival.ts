@@ -32,6 +32,8 @@ export interface FestivalDef {
   score: { feast?: number; music?: number; houses?: number; singers?: number; warmth?: number };
   /** `houses`: the villagers do not gather at the green; the singers walk from house to house in the evening. */
   walk?: 'houses';
+  /** What is heard when it is held, in place of the usual festival fanfare. */
+  sound?: 'carol';
   /** Where the names and customs come from, until a reviewer has checked them. */
   source?: string;
   /** Things the player can spend on to raise the score; 2 or 3 per festival. */
@@ -149,11 +151,37 @@ export function carolSingers(state: GameState): GameState['villagers'] {
   return state.villagers.filter((v) => v.age >= balance.fono.minAge && (v.job === 'musician' || isYoung(v)));
 }
 
+/** The record of the festival held today, if any. */
+function festivalToday(state: GameState) {
+  // Asked for every villager on every frame, so read back only through today's entries: the history is in day order.
+  const history = state.festival.history ?? [];
+  for (let i = history.length - 1; i >= 0; i--) {
+    if (history[i].held && history[i].day === state.day) return history[i];
+    if (history[i].day < state.day) break;
+  }
+  return undefined;
+}
+
+/** Whether this choice was made ready for the festival held today. */
+export function preparedToday(state: GameState, choiceId: string): boolean {
+  return festivalToday(state)?.choices?.includes(choiceId) ?? false;
+}
+
+/**
+ * Whether this villager is one of today's carol singers: one of those counted when the carolling was held, whatever has
+ * happened to them since. (A save from before they were kept has whoever would sing now.)
+ */
+export function singsToday(state: GameState, villagerId: number): boolean {
+  const today = festivalToday(state);
+  if (!today || festivalById(today.id).walk !== 'houses') return false;
+  return today.singers?.includes(villagerId) ?? carolSingers(state).some((v) => v.id === villagerId);
+}
+
 const REQUIREMENTS: Record<FestivalRequirement, { label: string; problem: string | ((state: GameState) => string); met: (state: GameState, id: string) => boolean }> = {
   green: { label: 'A village green', problem: 'Build a village green', met: (s) => s.buildings.some((b) => b.kind === 'green' && b.done) },
   musician: { label: 'A musician', problem: 'Assign at least one musician', met: (s) => s.villagers.some((v) => v.job === 'musician') },
   singers: { label: 'Two young singers', problem: 'Find at least two young singers', met: (s) => carolSingers(s).length >= 2 },
-  warmFono: { label: 'A warm spinning house', problem: 'Warm the spinning house', met: (s) => s.buildings.some((b) => b.kind === 'spinningHouse' && b.done) && fonoWarm(s) },
+  warmFono: { label: 'A warm spinning house (in winter)', problem: 'Warm the spinning house', met: (s) => s.buildings.some((b) => b.kind === 'spinningHouse' && b.done) && fonoWarm(s) },
   firewood: { label: 'Firewood for the bonfire', problem: 'Stack firewood for the bonfire', met: (s, id) => s.resources.wood + woodPrepared(s, id) >= F.firewood }, // wood a choice has already taken still counts
   flowers: {
     label: 'Flowers for the wreaths',
@@ -433,8 +461,8 @@ function refundChoices(state: GameState, id: string, choiceIds = state.festival.
   if (state.festival.prepared) state.festival.prepared[id] = (state.festival.prepared[id] ?? []).filter((c) => !choiceIds.includes(c));
 }
 
-function record(state: GameState, id: string, held: boolean, score: number): void {
-  (state.festival.history ??= []).push({ id, day: state.day, held, score });
+function record(state: GameState, id: string, held: boolean, score: number, evening: { singers?: number[]; choices?: string[] } = {}): void {
+  (state.festival.history ??= []).push({ id, day: state.day, held, score, ...evening });
 }
 
 /** Whether the village has enough families, of the right culture, to hold `def`. */
@@ -476,13 +504,7 @@ export function festivalHeldToday(state: GameState): boolean {
 
 /** The festival held today, if any. */
 export function festivalIdToday(state: GameState): string | undefined {
-  // Asked for every villager on every frame, so read back only through today's entries: the history is in day order.
-  const history = state.festival.history ?? [];
-  for (let i = history.length - 1; i >= 0; i--) {
-    if (history[i].held && history[i].day === state.day) return history[i].id;
-    if (history[i].day < state.day) break;
-  }
-  return undefined;
+  return festivalToday(state)?.id;
 }
 
 /** Keeps `festival.next` pointing at the next festival of the calendar. */
@@ -515,6 +537,7 @@ export function holdFestival(state: GameState, id = 'harvest'): void {
   const score = festivalScore(state, id);
   const onTable = tableProducts(state, id); // before the bread is eaten
   const burn = def.requirements.includes('firewood') ? Math.max(0, F.firewood - woodPrepared(state, id)) : 0; // the wood of its choices is already spent
+  const choices = state.festival.prepared?.[id] ?? [];
   if (state.festival.prepared) state.festival.prepared[id] = []; // spent for good
   delete state.festival.paid?.[id];
   state.resources.food -= score.spent; // the food eaten, whatever the feast counts for in the score
@@ -529,7 +552,7 @@ export function holdFestival(state: GameState, id = 'harvest'): void {
   showResult(state, result);
   if (id === 'harvest') state.festival.last = { day: state.day, score: score.total }; // read by goals, the market and winter as the harvest festival's result
   state.festival.held = (state.festival.held ?? 0) + 1;
-  record(state, id, true, score.total);
+  record(state, id, true, score.total, { ...(choices.length ? { choices } : {}), ...(def.walk === 'houses' ? { singers: carolSingers(state).map((v) => v.id) } : {}) });
   const famous = famousTrades(state, balance.fame.newcomerFromLevel); // before the prizes: a level won today draws from the next festival
   if (tier >= 2) for (const p of onTable) recordPrize(state, p); // a great festival's prize goes to what was on the table
   addLog(state, 'festival', `The ${name} scored ${score.total}.`, { chronicle: true, topic: name });
@@ -593,7 +616,8 @@ function tellCarolling(state: GameState, topic: string): void {
   const stories = carolStories as Record<string, string[]>;
   for (const c of cultures.size ? cultures : new Set<Culture>(['hungarian'])) {
     const list = stories[c] ?? stories.default;
-    addLog(state, 'festival', list[state.day % list.length], { chronicle: true, topic });
+    // By the year: the day of the year is always the same, and would tell the same line every time.
+    addLog(state, 'festival', list[Math.floor(state.day / YEAR_DAYS) % list.length], { chronicle: true, topic });
   }
 }
 

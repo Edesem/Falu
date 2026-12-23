@@ -1,5 +1,5 @@
 import { SEASONS } from '../sim/calendar';
-import { composeCarol, composeSting, composeTune, festivalMusicFor, FESTIVAL_MUSIC, MODES, SEASON_MUSIC, midiToHz, readChords, readMelody, secondsAt } from './music';
+import { composeCarol, composeFestivalJingle, composeSting, composeTune, festivalMusicFor, FESTIVAL_MUSIC, MODES, SEASON_MUSIC, midiToHz, readChords, readMelody, secondsAt } from './music';
 
 const pitchClass = (midi: number, root: number) => (((midi - root) % 12) + 12) % 12;
 
@@ -208,5 +208,13 @@ describe('festival jingles', () => {
     const { composeFestivalJingle } = await import('./music');
     expect(composeFestivalJingle('easter')).not.toEqual(composeFestivalJingle('orthodoxEaster'));
     expect(composeFestivalJingle('harvest')).toBeUndefined();
+  });
+});
+
+describe('a festival id that is a name every object has (#535)', () => {
+  it.each(['constructor', 'toString', '__proto__'])('%s has no music of its own', (id) => {
+    expect(festivalMusicFor(id)).toBeUndefined();
+    expect(composeFestivalJingle(id)).toBeUndefined();
+    expect(() => composeTune('autumn', 1, id)).not.toThrow();
   });
 });
