@@ -1,9 +1,13 @@
-"""Builds the 'Falu Pixel Accents' faces: the letters Pixelify Sans gets wrong, corrected.
+"""Builds our corrected copies of Pixelify Sans: the letters it gets wrong, and its ligatures.
 
 Pixelify Sans draws its double acute (uni030B) mirrored, so it reads as a double grave. This takes the four letters
 from Pixelify Sans and mirrors that mark in place. Its ß is also all but identical to its B, so ß gets a rounded top
 left and a shorter middle bar. The five are saved as a tiny font that sits in front of Pixelify Sans in the CSS font
-list. Run from the repository root after `npm install` (needs `pip install fonttools`):
+list.
+
+It also joins "fi" into one glyph that reads as an A, so the basic Latin faces are saved again without ligatures.
+A font list cannot fix that (canvas text has no ligature switch), so pixelFonts.css declares these copies as
+Pixelify Sans itself, in place of the package's. Run from the repository root after `npm install` (needs `pip install fonttools`):
 
     python3 tools/fonts/pixel_accents.py
 """
@@ -20,6 +24,8 @@ TARGET = "src/ui/fonts/falu-pixel-accents-{}.woff"
 LETTERS = "ŐőŰű"
 SHARP_S = "ß"
 FAMILY = "Falu Pixel Accents"
+LATIN_TARGET = "src/ui/fonts/falu-pixel-latin-{}.woff"
+LATIN_FAMILY = "Falu Pixel Latin"
 
 
 def add_sharp_s(font, latin):
@@ -47,6 +53,26 @@ def add_sharp_s(font, latin):
     for table in font["cmap"].tables:
         if table.isUnicode():
             table.cmap[ord(SHARP_S)] = name
+
+
+def save(font, family, target):
+    for record in font["name"].names:
+        if record.nameID in (1, 4):
+            record.string = family
+        elif record.nameID == 6:
+            record.string = family.replace(" ", "")
+    font.flavor = "woff"
+    font.save(target)
+
+
+def build_latin(weight):
+    """The basic Latin face with every glyph but the ligatures."""
+    font = TTFont(SOURCE.format("latin", weight), recalcTimestamp=False)
+    options = subset.Options(layout_features=["ccmp", "frac", "locl"], name_IDs=[0, 1, 2, 4, 6, 13, 14])
+    subsetter = subset.Subsetter(options)
+    subsetter.populate(unicodes=font.getBestCmap())
+    subsetter.subset(font)
+    save(font, LATIN_FAMILY, LATIN_TARGET.format(weight))
 
 
 def build(weight):
@@ -82,15 +108,10 @@ def build(weight):
     subsetter = subset.Subsetter(options)
     subsetter.populate(text=LETTERS + SHARP_S)
     subsetter.subset(font)
-    for record in font["name"].names:
-        if record.nameID in (1, 4):
-            record.string = FAMILY
-        elif record.nameID == 6:
-            record.string = FAMILY.replace(" ", "")
-    font.flavor = "woff"
-    font.save(TARGET.format(weight))
+    save(font, FAMILY, TARGET.format(weight))
 
 
 if __name__ == "__main__":
     for w in (400, 600, 700):
         build(w)
+        build_latin(w)

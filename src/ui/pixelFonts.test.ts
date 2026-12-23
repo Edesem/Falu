@@ -117,4 +117,24 @@ describe('pixel fonts', () => {
     expect(points.length).toBeGreaterThan(0);
     expect(points.some((p) => p.x === left && p.y === top)).toBe(false);
   });
+
+  // Its "fi" ligature reads as an A ("Arst" for "first"). The faces themselves are fixed, so canvas text is too.
+  it.each([400, 600, 700])('sets basic Latin in a face without ligatures at weight %i', (weight) => {
+    const css = text('./pixelFonts.css');
+    const faces = [...css.matchAll(/@font-face\s*\{([^}]*)\}/g)];
+    const face = faces.find((f) => f[1].includes("'Pixelify Sans'") && f[1].includes(`font-weight: ${weight};`));
+    expect(face?.[1]).toContain(`./fonts/falu-pixel-latin-${weight}.woff`);
+    expect(face?.[1]).toContain('unicode-range: U+0000-00FF,');
+    // The later of two faces for the same characters wins, so ours has to follow the package's.
+    expect(face!.index).toBeGreaterThan(css.lastIndexOf('@import'));
+
+    const tables = woffTables(readFileSync(new URL(`./fonts/falu-pixel-latin-${weight}.woff`, import.meta.url)));
+    const gsub = tables.get('GSUB')!;
+    const list = gsub.getUint16(6);
+    const features = Array.from({ length: gsub.getUint16(list) }, (_, i) =>
+      String.fromCharCode(...[0, 1, 2, 3].map((n) => gsub.getUint8(list + 2 + i * 6 + n))),
+    );
+    expect(features).not.toContain('liga');
+    for (const char of 'fil') expect(contours(tables, char).length, char).toBeGreaterThan(0);
+  });
 });
