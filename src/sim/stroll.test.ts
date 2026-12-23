@@ -87,6 +87,32 @@ describe('an idle villager strolls the village', () => {
     expect(day(s, v)).not.toEqual(first);
   });
 
+  it.each([
+    ['grassAlong', 4],
+    ['grassClear', 1000],
+    ['detourLimit', 0],
+    ['streetsTried', 0],
+  ] as const)('takes its %s number from the balance file', (name, other) => {
+    // On a village with its path for the grass steps, and cut off from it by water for the detour limit.
+    const walks = () => {
+      const { s, v } = village();
+      if (name === 'detourLimit') s.map.paths = [];
+      return Array.from({ length: 6 }, () => {
+        s.day += 1;
+        return s.villagers.filter((o) => o.job === 'idle').flatMap((o) => day(s, o.id === v.id ? v : o));
+      });
+    };
+    const before = walks();
+    const was = balance.stroll[name];
+    expect(was).toBeGreaterThan(0);
+    balance.stroll[name] = other;
+    try {
+      expect(walks()).not.toEqual(before);
+    } finally {
+      balance.stroll[name] = was;
+    }
+  });
+
   it('leaves babies at home', () => {
     const { s, v } = village();
     v.age = 1;
