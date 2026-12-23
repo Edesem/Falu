@@ -48,4 +48,58 @@ describe('hints', () => {
     s.day = 4 * balance.daysPerSeason + 10;
     expect(hints(s)).toEqual([]);
   });
+
+  describe('about idle fonó work', () => {
+    const fonoVillage = (job: 'spinner' | 'woolSpinner', season: number) => {
+      const s = createFullVillage();
+      s.day = season * balance.daysPerSeason + 5;
+      for (const v of s.villagers) v.job = 'idle';
+      s.villagers.find((v) => v.age >= balance.work.minWorkingAge)!.job = job;
+      addBuilding(s, 'spinningHouse', { x: 30, y: 30, rot: 0 }, { done: true });
+      s.resources.wood = 100;
+      s.products.wool = 10;
+      return s;
+    };
+    const cold = (s: ReturnType<typeof createFullVillage>) => hints(s).find((h) => h.includes('fonó is cold'));
+    const noWool = (s: ReturnType<typeof createFullVillage>) => hints(s).find((h) => h.includes('no wool'));
+
+    it('says the fonó is cold in winter, to spinners and wool spinners alike', () => {
+      for (const job of ['spinner', 'woolSpinner'] as const) {
+        const s = fonoVillage(job, 3);
+        expect(cold(s)).toBeUndefined();
+        s.resources.wood = 0;
+        expect(cold(s)).toMatch(/wood/);
+      }
+    });
+
+    it('does not call the fonó cold in other seasons, or with nobody working there', () => {
+      const autumn = fonoVillage('woolSpinner', 2);
+      autumn.resources.wood = 0;
+      expect(cold(autumn)).toBeUndefined();
+      const empty = fonoVillage('woolSpinner', 3);
+      empty.resources.wood = 0;
+      for (const v of empty.villagers) v.job = 'idle';
+      expect(cold(empty)).toBeUndefined();
+    });
+
+    it('says when the wool spinners have run out of wool', () => {
+      const s = fonoVillage('woolSpinner', 1);
+      expect(noWool(s)).toBeUndefined();
+      s.products.wool = 0;
+      expect(noWool(s)).toMatch(/shepherd/);
+    });
+
+    it('does not blame the wool when it is the cloth store that is full', () => {
+      const s = fonoVillage('woolSpinner', 1);
+      s.resources.cloth = 100_000;
+      expect(noWool(s)).toBeUndefined();
+    });
+
+    it('says nothing of wool while the shepherds bring in enough for the day', () => {
+      const s = fonoVillage('woolSpinner', 1);
+      s.products.wool = 0;
+      s.villagers.find((v) => v.job === 'idle' && v.age >= balance.work.minWorkingAge)!.job = 'shepherd';
+      expect(noWool(s)).toBeUndefined();
+    });
+  });
 });

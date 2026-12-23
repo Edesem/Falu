@@ -1,8 +1,10 @@
 import { BUILDING_SPECS } from './map';
 import balance from './balance.json';
-import { YEAR_DAYS } from './calendar';
+import { calendarOf, YEAR_DAYS } from './calendar';
 import { activeFamilies, type GameState } from './state';
+import { canWork, fonoWarmToday } from './jobs';
 import { winterWoodNeed } from './winter';
+import { planWorkshops, workshopStocks } from './workshops';
 
 const MAX_HINTS = 4;
 
@@ -21,6 +23,16 @@ export function hints(state: GameState): string[] {
         ? 'Use + and − on the job board to move villagers between jobs.'
         : 'Click a villager, then a tree, stone or berry bush, to give your first orders.',
     );
+  }
+  // Why work at the fonó has stopped; near the top, so the four-hint limit does not drop it.
+  const atWork = (job: string) => state.villagers.some((v) => v.job === job && canWork(v));
+  if (has('spinningHouse') && calendarOf(state.day).season === 'winter' && (atWork('spinner') || atWork('woolSpinner')) && !fonoWarmToday(state)) {
+    out.push('The fonó is cold: bring in more wood, or your spinners and wool spinners cannot work.');
+  }
+  if (atWork('woolSpinner')) {
+    // The day's stocks, the shearing included, as the workshops will find them.
+    const wool = planWorkshops(state, workshopStocks(state), true).status.woolSpinner;
+    if (wool.batches <= 0 && wool.reason === 'no wool') out.push('Your wool spinners have no wool: shepherds at a sheepfold shear it, but not in winter.');
   }
   if (houses < 2) out.push('Gather wood and stone, and build a second house on an empty plot so another family can settle.');
   if (state.day < winterStarts) {
