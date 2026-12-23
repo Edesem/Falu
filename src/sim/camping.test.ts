@@ -203,15 +203,18 @@ describe('camping when dark falls far from home', () => {
     expect(who.camp).toBeUndefined();
   });
 
-  it('decides afresh when a game saved in the evening is loaded, as its day starts over', () => {
+  it('keeps the evening\'s tents in a save, wherever a camper\'s orders stand by then', () => {
     const { s, who, home } = stage();
-    go(who, home, spotAway(s, home, FAR + 2), 1);
+    const far = spotAway(s, home, FAR + 2);
+    go(who, home, far, 1);
     const g = new GameStore(s);
     g.setDayFraction(0.9);
     const back = deserialize(serialize(s));
     const same = back.villagers.find((v) => v.id === who.id)!;
     endTask(back, same, 0.1);
-    expect(campTonight(back, same)).toBeUndefined();
+    expect(campTonight(back, same)).toEqual(far);
+    advanceDay(back);
+    expect(same.camp).toEqual({ x: far[0], y: far[1] });
   });
 
   it('a builder paving a far path camps by it, and sets out from the tent in the morning', () => {

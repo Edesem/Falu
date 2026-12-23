@@ -11,17 +11,65 @@ import { newEvents } from './events';
 import { newProgression } from './progression';
 import { placeDef, placeHiddenPlaces } from './places';
 import { placeEntranceSign } from './sign';
+import { exportStrolls, importStrolls } from './stroll';
 import { activeFamilies, addLog, emptyFono, marryFoundingCouple, villageLocation, type GameState } from './state';
 
 const FORMAT = 'falu-save';
-const VERSION = 10;
+const VERSION = 11;
 /** What a version 4 save is given: everything that was ever locked except the quarry and the gatherer's hut, which are earned. */
 const V4_UNLOCKED = ['woodcutterHut', 'street', 'storehouse'];
 /** What a full tree held before version 8. */
 const OLD_TREE_AMOUNT = 30;
 
-export function serialize(state: GameState): string {
-  return JSON.stringify({ format: FORMAT, version: VERSION, state });
+/** The store's clock at the moment of saving (see `GameStore`). */
+export interface SavedClock {
+  /** Real milliseconds into today. */
+  ms: number;
+  nightStart: number;
+  bedtime?: number;
+  sightTo: number;
+  speed: 'paused' | 'normal';
+}
+
+/** What a save holds beside the village itself, so the game comes back at the very same moment. */
+export interface Moment {
+  clock?: SavedClock;
+  /** What was on screen (camera, selection, open panel…), by name. The sim does not read it. */
+  view?: Record<string, unknown>;
+}
+
+export function serialize(state: GameState, moment: Moment = {}): string {
+  return JSON.stringify({ format: FORMAT, version: VERSION, state, ...moment, strolls: exportStrolls(state) });
+}
+
+export function readMoment(json: string): Moment {
+  const { clock, view } = JSON.parse(json);
+  return { clock, view };
+}
+
+/** Puts a village saved in the middle of a day back to that day's dawn. */
+function startAtDawn(state: GameState): void {
+  state.dayClock = 0;
+  for (const v of state.villagers) {
+    // A round starts over at dawn; what it already brought in is remembered (`harvest`).
+    v.round = undefined;
+    // Leads are timed within the day, which restarts at dawn: one kept would hold the villager frozen until the clock caught up.
+    v.lead = undefined;
+    if (v.task?.type === 'build') v.task.lead = undefined;
+    // A walk ordered in the middle of the day counts from below 0 for the hours before it: at dawn they simply set out.
+    if (v.task?.type === 'go') v.task.walked = Math.max(0, v.task.walked);
+  }
+  for (const v of state.villagers) {
+    const t = v.task;
+    if (t?.type !== 'gather') continue;
+    t.leg = 'out';
+    t.legT = 0;
+    t.from = undefined;
+    t.dusk = undefined;
+    t.ending = undefined;
+    delete (t as { trip?: number }).trip;
+    delete (t as { lead?: unknown }).lead;
+  }
 }
 
 export function deserialize(json: string): GameState {
@@ -33,8 +81,6 @@ export function deserialize(json: string): GameState {
   const legacy = state as GameState & { unlocked?: string[] };
   // Saves from before villages had names.
   state.products ??= {};
-  // The day starts over, so tonight's camps are yet to be decided.
-  state.campsOn = undefined;
   // Fame arrived without a save-version bump: an older village has none yet.
   state.fame ??= {};
   state.villageName ??= start.defaultVillageName;
@@ -81,29 +127,8 @@ export function deserialize(json: string): GameState {
     state.built ??= {};
   }
   // Sheep arrived without a save-version bump: a village saved before them simply has no flock.
-  // The working day is played live and a loaded game starts again at dawn: gatherers set out from their door, carrying what they hold.
-  state.dayClock = 0;
-  for (const v of state.villagers) {
-    // A round starts over at dawn; what it already brought in is remembered (`harvest`).
-    v.round = undefined;
-    delete v.tent;
-    // Leads are timed within the day, which restarts at dawn: one kept would hold the villager frozen until the clock caught up.
-    v.lead = undefined;
-    if (v.task?.type === 'build') v.task.lead = undefined;
-    // A walk ordered in the middle of the day counts from below 0 for the hours before it: at dawn they simply set out.
-    if (v.task?.type === 'go') v.task.walked = Math.max(0, v.task.walked);
-  }
-  for (const v of state.villagers) {
-    const t = v.task;
-    if (t?.type !== 'gather') continue;
-    t.leg = 'out';
-    t.legT = 0;
-    t.from = undefined;
-    t.dusk = undefined;
-    t.ending = undefined;
-    delete (t as { trip?: number }).trip;
-    delete (t as { lead?: unknown }).lead;
-  }
+  // Before version 11 a save did not keep the time of day: such a game starts again at dawn, gatherers setting out from their door with what they hold.
+  if (data.version < 11) startAtDawn(state);
   // Version 8 raised a tree's wood from 30 to 50 (an amount above 30 is already new): an old tree holds the same share of its capacity as before, so none regrows for free.
   if (data.version < 8) for (const n of state.nodes) if (n.kind === 'tree' && n.amount <= OLD_TREE_AMOUNT && !isSapling(state, n)) n.amount = Math.round((n.amount * balance.nodes.tree.amount) / OLD_TREE_AMOUNT);
   // Renown arrived without a save-version bump: an older save starts with the legacy grant.
@@ -166,9 +191,9 @@ export function deserialize(json: string): GameState {
   if (data.version < 9) placeEntranceSign(state);
   // Before version 10 loads were carried to each family's own door: the village gets its barn, where there is room for one.
   if (data.version < 10) placeHall(state);
-  // Everyone starts the day where they slept, wherever their loads go.
-  for (const v of state.villagers) if (v.task?.type === 'gather') {
-    const [x, y] = v.camp ? [v.camp.x, v.camp.y] : homeDoor(state, v);
+  // Everyone starts such a day at home, wherever their loads go.
+  if (data.version < 11) for (const v of state.villagers) if (v.task?.type === 'gather') {
+    const [x, y] = homeDoor(state, v);
     v.task.from = { x, y };
     v.task.door = undefined;
   }
@@ -176,5 +201,6 @@ export function deserialize(json: string): GameState {
   if (oldLand) placeHiddenPlaces(state);
   state.places = state.places.filter((p) => placeDef(p.kind));
   dropUnknownGoals(state);
+  importStrolls(state, data.strolls ?? []);
   return state;
 }

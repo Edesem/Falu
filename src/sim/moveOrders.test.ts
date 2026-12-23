@@ -2,7 +2,7 @@ import balance from './balance.json';
 import { applyCommand } from './commands';
 import { bedOf, currentSpot, endTask, homePoint, walkable, yardOf, yardPoint } from './orders';
 import { villagerPosition } from './positions';
-import { deserialize, serialize } from './save';
+import { deserialize } from './save';
 import { createFullVillage, type GameState, type Villager } from './state';
 import { advanceDay } from './tick';
 import { pointInObb } from './geom';
@@ -101,7 +101,7 @@ describe('a building placed over a move target (#167)', () => {
 });
 
 describe('leads (#168, #169)', () => {
-  it('a loaded game drops leads, since it starts again at dawn', () => {
+  it('a save without the time of day drops leads, since it starts again at dawn', () => {
     const { s, who } = setup();
     const [tx, ty] = openSpot(s, ...yardOf(s, who), 10);
     goTo(s, who, tx, ty);
@@ -110,7 +110,7 @@ describe('leads (#168, #169)', () => {
     const other = s.villagers.find((v) => v !== who && v.age >= 20)!;
     const site = s.buildings[0];
     other.task = { type: 'build', buildingId: site.id, previousJob: 'idle', lead: { x: 1, y: 1, day: s.day, at: 0.6 } };
-    const loaded = deserialize(serialize(s));
+    const loaded = deserialize(JSON.stringify({ format: 'falu-save', version: 10, state: s }));
     expect(loaded.villagers.find((v) => v.id === who.id)!.lead).toBeUndefined();
     const t = loaded.villagers.find((v) => v.id === other.id)!.task;
     expect(t && t.type === 'build' ? t.lead : 'none').toBeUndefined();

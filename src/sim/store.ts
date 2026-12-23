@@ -7,7 +7,7 @@ import balance from './balance.json';
 import { applyCommand, type Command } from './commands';
 import { bedtimeOf } from './bedtime';
 import { WORK_DAY, finishSite, nightStartOf, stepWork } from './orders';
-import { deserialize, serialize } from './save';
+import { deserialize, readMoment, serialize, type Moment, type SavedClock } from './save';
 import { eventById, triggerEvent } from './events';
 import { arriveAtPlaces, noticePlaces } from './places';
 import { completeGoal } from './goals';
@@ -21,7 +21,9 @@ export interface KeyValueStorage {
   setItem(key: string, value: string): void;
 }
 
-const SAVE_KEY = 'falu-save';
+/** `auto` is written by the game itself and is what Continue opens; `manual` is the player's own checkpoint. */
+export type SaveSlot = 'auto' | 'manual';
+const SAVE_KEYS: Record<SaveSlot, string> = { auto: 'falu-save', manual: 'falu-save-manual' };
 
 /** The game has one pace: it plays at normal speed or it is paused. */
 export type Speed = 'paused' | 'normal';
@@ -74,6 +76,11 @@ export class GameStore {
   /** How far through today the villagers' sight has been followed (0..1). */
   private sightTo = 0;
   private listeners = new Set<() => void>();
+  /** How to read each part of the screen that a save keeps. */
+  private keepers = new Map<string, () => unknown>();
+  /** The screen as the loaded save had it, and which parts of it have been taken up. */
+  private restored: Record<string, unknown> = {};
+  private claimed = new Set<string>();
 
   constructor(state: GameState = createInitialState()) {
     this.state = state;
@@ -100,29 +107,69 @@ export class GameStore {
     this.start();
   }
 
-  /** Sets the clock for a game just started or loaded: it plays at once, unless a window waits for an answer. */
-  private start(): void {
+  /** Has saves keep a part of the screen, read by `capture`; returns how to stop. */
+  keep(name: string, capture: () => unknown): () => void {
+    this.keepers.set(name, capture);
+    return () => {
+      if (this.keepers.get(name) === capture) this.keepers.delete(name);
+    };
+  }
+
+  /** How the loaded save had a part of the screen; undefined for a new game or an older save. */
+  restoredView(name: string): unknown {
+    return this.restored[name];
+  }
+
+  /** `restoredView` for state that outlives the screen it is on: handed out once a game, then null. */
+  claimView(name: string): { value: unknown } | null {
+    if (this.claimed.has(name)) return null;
+    this.claimed.add(name);
+    const value = this.restored[name];
+    delete this.restored[name]; // the screen speaks for itself from here on
+    return { value };
+  }
+
+  /**
+   * Sets the clock for a game just started or loaded. A save with a clock carries on from that very moment; otherwise it
+   * starts at dawn and plays at once. A window that waits for an answer keeps it paused either way.
+   */
+  private start({ clock, view }: Moment = {}): void {
     const { summary, market, festival, events } = this.state;
     this.gameId++;
-    this.speed = summary || market?.open || festival.result || events.pending ? 'paused' : 'normal';
-    this.carryMs = 0;
-    this.nightStart = nightStartFor(this.state);
-    this.bedtime = undefined;
-    this.sightTo = 0;
+    this.speed = summary || market?.open || festival.result || events.pending ? 'paused' : (clock?.speed ?? 'normal');
+    this.carryMs = clock?.ms ?? 0;
+    this.nightStart = clock?.nightStart ?? nightStartFor(this.state);
+    this.bedtime = clock?.bedtime;
+    this.sightTo = clock?.sightTo ?? 0;
+    this.restored = view ?? {};
+    this.claimed.clear();
+    this.keepers.clear(); // they read the screen of the game before this one
     this.changed();
   }
 
-  save(storage: KeyValueStorage = localStorage): void {
-    storage.setItem(SAVE_KEY, serialize(this.state));
+  save(storage: KeyValueStorage = localStorage, slot: SaveSlot = 'auto'): void {
+    const clock: SavedClock = { ms: this.carryMs, nightStart: this.nightStart, bedtime: this.bedtime, sightTo: this.sightTo, speed: this.speed };
+    const view = { ...this.restored };
+    for (const [name, capture] of this.keepers) view[name] = capture();
+    storage.setItem(SAVE_KEYS[slot], serialize(this.state, { clock, view }));
+  }
+
+  /** Whether there is a saved game in `slot`; false when storage cannot be read. */
+  hasSave(storage?: KeyValueStorage, slot: SaveSlot = 'auto'): boolean {
+    try {
+      return (storage ?? localStorage).getItem(SAVE_KEYS[slot]) !== null;
+    } catch {
+      return false;
+    }
   }
 
   /** Loads the saved game; returns false if there is none. */
-  load(storage: KeyValueStorage = localStorage): boolean {
-    const json = storage.getItem(SAVE_KEY);
+  load(storage: KeyValueStorage = localStorage, slot: SaveSlot = 'auto'): boolean {
+    const json = storage.getItem(SAVE_KEYS[slot]);
     if (!json) return false;
     this.state = deserialize(json);
     if (this.state.events.pending && !eventById(this.state.events.pending.id)) this.state.events.pending = undefined;
-    this.start();
+    this.start(readMoment(json));
     return true;
   }
 

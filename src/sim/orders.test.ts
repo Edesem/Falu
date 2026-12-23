@@ -474,7 +474,14 @@ describe('saving', () => {
     const tree = addNode(s, who, 'tree', 3, 30);
     order(s, who, tree.id);
     const back = deserialize(serialize(s));
-    // A loaded game starts again at dawn, so they set out from their own door, wherever they were.
+    expect(back.villagers.find((v) => v.id === who.id)?.task).toEqual(who.task);
+  });
+
+  it('sets a gatherer from a save without the time of day out from their own door at dawn', () => {
+    const { s, who } = setup();
+    const tree = addNode(s, who, 'tree', 3, 30);
+    order(s, who, tree.id);
+    const back = deserialize(JSON.stringify({ format: 'falu-save', version: 10, state: s }));
     const [x, y] = homeDoor(back, who);
     expect(back.villagers.find((v) => v.id === who.id)?.task).toEqual({ ...who.task, from: { x, y }, door: undefined });
   });
@@ -910,6 +917,7 @@ describe('saves from before gathering was played live', () => {
     task.trip = 0.6;
     old.state.villagers.find((v: Villager) => v.id === who.id).carrying = { resource: 'wood', amount: 3 };
     delete old.state.dayClock;
+    old.version = 10;
     const back = deserialize(JSON.stringify(old));
     const t = back.villagers.find((v) => v.id === who.id)!.task;
     expect(t).toMatchObject({ type: 'gather', leg: 'out', legT: 0 });

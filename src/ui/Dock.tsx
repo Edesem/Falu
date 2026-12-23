@@ -13,6 +13,7 @@ import { VillageLog } from './VillageLog';
 import { VillagePanel } from './VillagePanel';
 import { useGame } from './useGame';
 import { fmt } from './labels';
+import { useKeptState } from './useKeptState';
 
 type PanelId = 'build' | 'jobs' | 'festival' | 'village' | 'families' | 'log' | 'knowhow';
 
@@ -41,6 +42,7 @@ export function Dock() {
   const audio = useAudio()?.audio;
   const nextFestival = state.festival.next ? state.festival.next.day - state.day : upcomingFestivals(state, 1)[0]?.daysLeft;
   const [open, setOpenState] = useState<PanelId | null>(null);
+  useKeptState('panel', open, (saved) => setOpenState(PANELS.find((p) => p.id === saved)?.id ?? null));
   const setOpen = (next: PanelId | null) => {
     // Leaving the build panel puts the building tool away, so nothing is placed by surprise.
     if (open === 'build' && next !== 'build') setTool(null);
