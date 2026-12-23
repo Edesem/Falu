@@ -1,7 +1,7 @@
 import balance from './balance.json';
 import start from './start.json';
 import { obbCorners, obbOverlap, obbPolylineDistance, type Obb } from './geom';
-import { BUILDING_SPECS, SHUTTER_COLOURS, type HouseOptions } from './map';
+import { BUILDING_SPECS, DEFAULT_HOUSE, type HouseOptions } from './map';
 import { plotCandidates } from './building';
 import { createRng } from './rng';
 import { polylineLength, samplePath, type Pt } from './spline';
@@ -167,12 +167,6 @@ export function planVillage(seed: number, W: number, H: number): VillagePlan {
     hall: shift(hall),
     emptyPlots: empty.map(shift),
     clearing: { x: cx, y: cy, w, h },
-    house: {
-      size: 'small',
-      roof: 'thatch',
-      porch: false,
-      bare: true,
-      shutters: SHUTTER_COLOURS[Math.floor(rng() * SHUTTER_COLOURS.length)],
-    },
+    house: { ...DEFAULT_HOUSE },
   };
 }
