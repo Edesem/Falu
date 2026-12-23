@@ -130,6 +130,14 @@ describe('the right-hand column, edge cases', () => {
     expect(declarationsFor('.map-corner')).toMatch(/min-height:\s*100px/);
   });
 
+  it('gives a villager menu the room under a minimized map, wherever the column stands clear of the dock', () => {
+    const rule = '\\.stage:has\\(\\.villager-card\\) \\.map-corner:has\\(\\.map-min\\)';
+    // The corner is then as tall as its bar, and the card can neither leave a gap over it nor run under it.
+    expect(css).toMatch(new RegExp(`@media \\(min-height: 561px\\) \\{\\s*${rule} \\{ flex-shrink: 0; min-height: 0; \\}`));
+    // Between these widths the column reaches over the dock, so the corner still holds the dock's height.
+    expect(css).toMatch(new RegExp(`@media \\(min-height: 561px\\) and \\(min-width: 1081px\\) and \\(max-width: 1250px\\) \\{\\s*${rule} \\{ min-height: 100px; \\}`));
+  });
+
   it('holds no room open for a corner the News panel has hidden', () => {
     expect(logCss).toMatch(/\.stage:has\(\.log-panel\) \.map-corner \{ min-height: 0; \}/);
   });
