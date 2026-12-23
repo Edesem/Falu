@@ -1,7 +1,7 @@
 import balance from '../sim/balance.json';
 import { storageCap } from '../sim/building';
 import { hasEmptyHouse, lendable, type EventEffect, type EventOption } from '../sim/events';
-import { upgradeLevel } from '../sim/purchases';
+import { upgradeLevel } from '../sim/upgrades';
 import type { GameState, Villager } from '../sim/state';
 import { dailyDelta } from '../sim/tick';
 import { fmt, JOB_LABELS } from './labels';
