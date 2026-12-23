@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AudioEngine } from '../audio/engine';
-import { GameStore, shouldAutosave } from '../sim/store';
+import { GameStore } from '../sim/store';
 import { VillageView } from '../view/VillageView';
 import { AudioProvider, useGameSounds } from './audio';
+import { saveWhenPageHides, startAutosave } from './autosave';
 import { useClickSounds } from './clickSounds';
 import { DayBanner } from './DayBanner';
 import { Decisions } from './Decisions';
@@ -28,6 +29,7 @@ import { PhotoMode } from './PhotoMode';
 import { UiProvider, useUi } from './uiState';
 import { useGame, GameProvider } from './useGame';
 import { useKeyboardControls } from './useKeyboardControls';
+import { useKeptUi } from './useKeptState';
 
 /** Drives the store's clock from the browser's animation frames. */
 function useClock(store: GameStore) {
@@ -44,26 +46,9 @@ function useClock(store: GameStore) {
   }, [store]);
 }
 
-/** Saves automatically whenever a new day begins. */
+/** Saves automatically whenever a new day begins or the game is paused. */
 function useAutosave(store: GameStore) {
-  useEffect(() => {
-    let lastSaved = -1;
-    let gameId = store.gameId;
-    return store.subscribe(() => {
-      if (store.gameId !== gameId) {
-        gameId = store.gameId; // a different game starts saving afresh
-        lastSaved = -1;
-      }
-      if (store.state.day > 0 && shouldAutosave(store.state, lastSaved)) {
-        lastSaved = store.state.day;
-        try {
-          store.save();
-        } catch {
-          // Storage may be unavailable (private mode); the game carries on.
-        }
-      }
-    });
-  }, [store]);
+  useEffect(() => startAutosave(store), [store]);
 }
 
 function hasSave(): boolean {
@@ -78,6 +63,8 @@ function Game({ onNewGame }: { onNewGame: () => void }) {
   const game = useGame();
   useKeyboardControls();
   useGameSounds();
+  useKeptUi();
+  useEffect(() => saveWhenPageHides(game), [game]);
   const { photo } = useUi();
   return (
     <div className={photo ? 'app photo' : 'app'}>
