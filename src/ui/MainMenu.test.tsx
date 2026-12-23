@@ -259,10 +259,21 @@ describe('MainMenu', () => {
     const newGame = vi.spyOn(store, 'newGame');
     fireEvent.click(screen.getByRole('button', { name: 'New Game' }));
     pick('Lake', 'Large');
-    pick('Rivers', 'Two');
+    pick('Rivers', /^Two/);
     pick('Creeks', 'None');
     fireEvent.click(screen.getByRole('button', { name: 'Found the village' }));
     expect(newGame.mock.calls[0][2]).toMatchObject({ lake: 'large', rivers: 'two', creeks: 'none' });
+  });
+
+  it('says on the Two rivers choice that a small map has room for only one (#377)', () => {
+    renderMenu();
+    fireEvent.click(screen.getByRole('button', { name: 'New Game' }));
+    const rivers = within(screen.getByRole('radiogroup', { name: 'Rivers' }));
+    expect(rivers.getByRole('radio', { name: 'Two (one on this size)' })).toBeDefined();
+    for (const size of [/Medium/, /Large/]) {
+      pick('Map size', size);
+      expect(rivers.getByRole('radio', { name: 'Two' })).toBeDefined();
+    }
   });
 
   it('has a unique label for every region, so each Location choice can be named', () => {

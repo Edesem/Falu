@@ -141,13 +141,28 @@ export function streamPoint(s: Stream, i: number): Pt {
   return s.points[Math.max(0, Math.min(s.points.length - 1, i))];
 }
 
-/** Whether the segment a to b cuts across a stream's centreline (touching an end counts). */
+/** Below this a point counts as lying on a line. */
+const IN_LINE = 1e-9;
+
+/**
+ * Whether the segment a to b cuts across a stream's centreline (touching an end counts). Lying in line with a stretch is not
+ * cutting across it, and neither is a segment or a stretch of no length.
+ */
 export function segmentCrossesStream(s: Stream, a: Pt, b: Pt): boolean {
   const side = (p: Pt, q: Pt, r: Pt) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+  // Most streams are nowhere near the segment: those are not walked at all.
+  const box = streamBox(s);
+  if (Math.max(a[0], b[0]) < box.minX || Math.min(a[0], b[0]) > box.maxX || Math.max(a[1], b[1]) < box.minY || Math.min(a[1], b[1]) > box.maxY) return false;
+  const inLine = (u: number, v: number) => Math.abs(u) < IN_LINE && Math.abs(v) < IN_LINE;
   for (let i = 0; i + 1 < s.points.length; i++) {
     const c = s.points[i];
     const d = s.points[i + 1];
-    if (side(a, b, c) * side(a, b, d) <= 0 && side(c, d, a) * side(c, d, b) <= 0) return true;
+    const sc = side(a, b, c);
+    const sd = side(a, b, d);
+    if (inLine(sc, sd)) continue;
+    const sa = side(c, d, a);
+    const sb = side(c, d, b);
+    if (!inLine(sa, sb) && sc * sd <= 0 && sa * sb <= 0) return true;
   }
   return false;
 }

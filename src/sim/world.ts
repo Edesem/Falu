@@ -90,17 +90,23 @@ export function riverBankPoint(
   const pair = Math.floor(i / 2);
   const dir = pair % 2 === 0 ? 1 : -1;
   const k = Math.max(0, Math.min(pts.length - 1, start + dir * Math.ceil(pair / 2) * stepIdx));
-  const a = pts[Math.max(0, k - 1)];
-  const b = pts[Math.min(pts.length - 1, k + 1)];
-  const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-  const nx = -(b[1] - a[1]) / len;
-  const ny = (b[0] - a[0]) / len;
   const side = i % 2 === 0 ? 1 : -1;
-  const off = river.widths[k] / 2 + gap;
-  const at = (sd: number): [number, number] => [pts[k][0] + nx * off * sd, pts[k][1] + ny * off * sd];
+  const at = (j: number, sd: number): [number, number] => {
+    const a = pts[Math.max(0, j - 1)];
+    const b = pts[Math.min(pts.length - 1, j + 1)];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const off = (river.widths[j] / 2 + gap) * sd;
+    return [pts[j][0] - ((b[1] - a[1]) / len) * off, pts[j][1] + ((b[0] - a[0]) / len) * off];
+  };
   const onMap = (p: [number, number]) => !bounds || (p[0] >= 0 && p[1] >= 0 && p[0] <= bounds.width && p[1] <= bounds.height);
-  // A bank that falls off the map is taken from the other side.
-  return onMap(at(side)) ? at(side) : at(-side);
+  // A bank that falls off the map is taken from the other side, and where both do, from the nearest stretch with one on it.
+  for (let d = 0; d < pts.length; d++)
+    for (const j of [k + d * dir, k - d * dir]) {
+      if (j < 0 || j >= pts.length) continue;
+      for (const sd of [side, -side]) if (onMap(at(j, sd))) return at(j, sd);
+    }
+  const [x, y] = at(k, side);
+  return [Math.min(bounds!.width, Math.max(0, x)), Math.min(bounds!.height, Math.max(0, y))];
 }
 
 const pathStep = (pts: readonly [number, number][]) => (pts.length > 1 ? Math.hypot(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]) : 0);
