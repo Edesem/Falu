@@ -1,7 +1,9 @@
 import { findPath, pathLength, pointAlong } from './pathfinding';
 import balance from './balance.json';
 import { applyCommand } from './commands';
-import { DAYLIGHT_SECONDS_PER_DAY, walkUnitsPerSecond, endOrdersInside, dailyGathering, homeDoor, dropOffPoint, homePoint, yardOf, yardPoint, idleVillagers, orderVillager, tripSeconds, villageCentre, walkable, walkPerDay, walkerSpot, currentSpot, stepWork, WORK_DAY } from './orders';
+import { DAYLIGHT_SECONDS_PER_DAY, walkUnitsPerSecond, endOrdersInside, dailyGathering, homeDoor, dropOffPoint, homePoint, yardOf, yardPoint, idleVillagers, orderVillager, tripSeconds, villageCentre, walkable, walkPerDay, walkerSpot, currentSpot, stepWork, finishSite, onBuildSite, builderPosition, walkUnitsPerDay, WORK_DAY } from './orders';
+import { routeBetween } from './pathfinding';
+import { travelLength } from './roads';
 import { bedOf } from './orders';
 import { attendsFono } from './fonoAttendance';
 import { deserialize, serialize } from './save';
@@ -11,6 +13,7 @@ import { advanceDay, dailyDelta } from './tick';
 import { dailyHeatingNeed } from './winter';
 import { villagerPosition } from './positions';
 import { buildSpot } from './slots';
+import { unlockAll } from './unlocks';
 
 /** A village in summer (when bushes bear) with no other work going on, and only the nodes the test lays out. */
 function setup() {
@@ -479,6 +482,132 @@ describe('a villager with the builder job', () => {
     expect(site.progress).toBe(0);
     stepWork(s, 0.7);
     expect(site.progress).toBeGreaterThan(0);
+  });
+});
+
+describe('a builder whose place of work moves during the day', () => {
+  const far = balance.orders.walkUnitsPerDay / 4;
+  const apart = (a: [number, number], b: [number, number]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+  /** A summer village, one housed builder, and sites by their door (`near`) or a quarter day's walk off. */
+  function village() {
+    const { s, who } = setup();
+    who.job = 'builder';
+    s.day += 1;
+    const [yx, yy] = yardOf(s, who);
+    const addSite = (id: number, dx: number, required = 100000) => {
+      const site = { id, kind: 'storehouse' as const, x: yx + dx, y: yy, rot: 0, w: 1, h: 1, progress: 0, required, done: false };
+      s.buildings.push(site);
+      return site;
+    };
+    return { s, who, addSite };
+  }
+
+  /** Moving on at 0.3, they are drawn where they were, and build only after the walk. */
+  function walksThere(s: GameState, who: Villager, site: { progress: number }, was: [number, number]) {
+    expect(apart(villagerPosition(s, who, s.dayClock, true), was)).toBeLessThan(0.5);
+    const at = s.dayClock;
+    stepWork(s, at + 0.05);
+    expect(site.progress).toBe(0);
+    stepWork(s, WORK_DAY.leaveWork - 0.01);
+    expect(site.progress).toBeGreaterThan(0);
+  }
+
+  it('walks when the site they were on is cancelled and the next one is far off', () => {
+    const { s, who, addSite } = village();
+    const near = addSite(9010, 2);
+    const next = addSite(9011, far);
+    stepWork(s, 0.3);
+    const was = villagerPosition(s, who, s.dayClock, true);
+    expect(applyCommand(s, { type: 'cancelSite', buildingId: near.id })).toBeNull();
+    walksThere(s, who, next, was);
+  });
+
+  it('walks when given the job during the day', () => {
+    const { s, who, addSite } = village();
+    const site = addSite(9010, far);
+    who.job = 'idle';
+    stepWork(s, 0.3);
+    s.dayClock = 0.3;
+    const was = villagerPosition(s, who, s.dayClock, true);
+    expect(applyCommand(s, { type: 'setJob', villagerId: who.id, job: 'builder', dayFraction: 0.3 })).toBeNull();
+    walksThere(s, who, site, was);
+  });
+
+  it('walks on to the next site when they finish one', () => {
+    const { s, who, addSite } = village();
+    const near = addSite(9010, 2, 1);
+    const next = addSite(9011, far);
+    let to = 0;
+    while (!near.done) stepWork(s, (to += 0.002));
+    const was: [number, number] = buildSpot(s, near, 0);
+    expect(apart(villagerPosition(s, who, who.lead!.at, true), was)).toBeLessThan(0.5);
+    const spill = next.progress; // the rest of the last step's work
+    stepWork(s, to + 0.1);
+    expect(next.progress).toBe(spill);
+    stepWork(s, WORK_DAY.leaveWork - 0.01);
+    expect(next.progress).toBeGreaterThan(spill);
+  });
+
+  it('walks on when the dev menu finishes their site', () => {
+    const { s, who, addSite } = village();
+    const near = addSite(9010, 2);
+    const next = addSite(9011, far);
+    stepWork(s, 0.3);
+    const was = villagerPosition(s, who, s.dayClock, true);
+    finishSite(s, near.id, (v) => villagerPosition(s, v, s.dayClock, true));
+    walksThere(s, who, next, was);
+  });
+
+  it('goes straight to a site beside the last one, however far both are from home', () => {
+    const { s, who, addSite } = village();
+    const first = addSite(9010, far * 2);
+    const next = addSite(9011, far * 2 + 2);
+    const [x, y] = buildSpot(s, first, 0);
+    who.lead = { x, y, day: s.day, at: 0.001 }; // left standing on the first site early today
+    s.dayClock = 0.2; // the walk from home would not be over for half a day
+    expect(applyCommand(s, { type: 'cancelSite', buildingId: first.id })).toBeNull();
+    stepWork(s, 0.3);
+    expect(next.progress).toBeGreaterThan(0);
+  });
+
+  it('is followed by the sim exactly as they are drawn', () => {
+    const { s, who, addSite } = village();
+    const site = addSite(9010, far);
+    const same = () => {
+      for (let at = s.dayClock; at < WORK_DAY.leaveWork; at += 0.02) {
+        expect(apart(builderPosition(s, who, site, at), villagerPosition(s, who, at, true))).toBeLessThan(0.01);
+      }
+    };
+    same(); // from the door in the morning
+    s.dayClock = 0.2;
+    who.lead = { x: site.x - 5, y: site.y, day: s.day, at: 0.2 };
+    same();
+  });
+
+  it('starts paving from where they are when a road is marked during their walk', () => {
+    const { s, who, addSite } = village();
+    addSite(9010, far);
+    stepWork(s, 0.05);
+    const was = villagerPosition(s, who, s.dayClock, true);
+    unlockAll(s);
+    s.explored.fill(1);
+    expect(applyCommand(s, { type: 'drawPath', points: [[was[0], was[1] + 3], [was[0] + 4, was[1] + 3]] })).toBeNull();
+    stepWork(s, 0.051);
+    expect(apart(who.paving!.from, was)).toBeLessThan(0.5);
+  });
+
+  it('times a sent villager from the doorstep they are drawn leaving', () => {
+    const { s, who, addSite } = village();
+    who.job = 'idle';
+    const site = addSite(9010, far);
+    who.task = { type: 'build', buildingId: site.id, previousJob: 'idle' };
+    const walk = (from: [number, number]) => travelLength(s.map, routeBetween(s, from, buildSpot(s, site, who.id))) / walkUnitsPerDay(s);
+    const door = walk(doorstep(s, who));
+    const yard = walk(yardOf(s, who));
+    expect(Math.abs(door - yard)).toBeGreaterThan(1e-4);
+    expect(onBuildSite(s, who, who.task, site, door - 1e-6)).toBe(false);
+    expect(onBuildSite(s, who, who.task, site, door + 1e-6)).toBe(true);
   });
 });
 

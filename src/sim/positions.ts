@@ -6,7 +6,7 @@ import { attendsFono, fonoOpen, isYoung } from './fonoAttendance';
 import { carolSingers, festivalById, festivalIdToday } from './festival';
 import { JOB_SPECS } from './jobs';
 import { bankPoint, distanceToWater, riverBankPoint } from './world';
-import { doorPoint, gatherSpot, homePoint, standingSpot, builderSpot, yardOf, yardPoint, villageCentre, familyHouse, tooFarForHome, wakesAt, walkerSpot, walkUnitsPerDay, roundSpot, WORK_DAY, bedOf, wayTo } from './orders';
+import { doorPoint, gatherSpot, homePoint, standingSpot, builderSpot, yardOf, yardPoint, villageCentre, familyHouse, tooFarForHome, wakesAt, walkerSpot, walkUnitsPerDay, roundSpot, setOutToday, WORK_DAY, bedOf, wayTo } from './orders';
 import type { Spot } from './doors';
 import { buildSpot, edgeSpot, slotPoint } from './slots';
 import { builderSite } from './houseUpgrades';
@@ -404,6 +404,9 @@ function routinePosition(s: GameState, v: Villager, dayFraction: number, house: 
   };
   // Gatherers and rounds are followed live from their first step; a gatherer who has not taken it at first light is still at home.
   const live = !!round || (task?.type === 'gather' && (dayFraction > 0 || task.legT > 0));
+  // A builder moved on during the day walks from where they were (`fromLead`), not from the door.
+  const movedOn = (task?.type === 'build' && setOutToday(s, task.lead)) || (!task && v.job === 'builder' && setOutToday(s, v.lead));
+  if (movedOn && dayFraction < LEAVE_WORK && !paving) return workAt((dayFraction - AT_WORK) / (LEAVE_WORK - AT_WORK));
   if (dayFraction <= AT_WORK && !live && !paving) return leg(night, workAt(0), 0, strolls(v) ? AT_WORK : LEAVE_WORK);
   // Whoever works far off is still on the way when the others start. Gatherers, rounds and strolls are followed live from their own start.
   if (dayFraction < LEAVE_WORK && task?.type !== 'gather' && !round && !paving && !strolls(v)) return leg(night, workAt((dayFraction - AT_WORK) / (LEAVE_WORK - AT_WORK)), 0, LEAVE_WORK);

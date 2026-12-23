@@ -47,6 +47,7 @@ export function siteStatus(s: GameState, b: Building, dayFraction: number): Site
   let state: SiteState;
   if (crew > 0) state = night ? 'homeForNight' : there > 0 ? 'working' : 'onTheWay';
   else if (jobBuilders === 0) state = 'needsBuilder';
-  else state = s.villagers.every((v) => v.job !== 'builder' || v.paving) ? 'paving' : 'queued';
+  else if (s.villagers.some((v) => v.job === 'builder' && !v.paving)) state = 'queued';
+  else state = night ? 'homeForNight' : 'paving';
   return { fraction, percent, stage, crew, state };
 }
