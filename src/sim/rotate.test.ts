@@ -3,8 +3,10 @@ import { addBuilding, groundProblem, poseObb, spotKey } from './building';
 import { applyCommand } from './commands';
 import type { BuildingKind } from './map';
 import { routeBetween } from './pathfinding';
+import { pointInObb } from './geom';
 import { deserialize, serialize } from './save';
-import { createFullVillage, createInitialState, type GameState } from './state';
+import { solidBox } from './solid';
+import { createFullVillage, createInitialState, type GameState, type Task } from './state';
 
 const STEP = (balance.placement.rotationStep * Math.PI) / 180;
 
@@ -40,7 +42,7 @@ describe('turning a finished building', () => {
     const b = built(s, 'storehouse');
     rotate(s, b.id, 1);
     expect(rotate(s, b.id, -1)).toBeNull();
-    expect(b.rot).toBe(0);
+    expect(b.rot).toBeCloseTo(0, 6);
   });
 
   it('is remembered by a save', () => {
@@ -90,5 +92,54 @@ describe('turning a finished building', () => {
     expect(rotate(s, b.id, 3)).toBeNull();
     expect(routeBetween(s, from, to)).not.toEqual(route);
     expect(spotKey(s)).not.toBe(key);
+  });
+
+  it('comes back to the same angle after a whole circle', () => {
+    const s = createFullVillage(1);
+    const b = built(s, 'storehouse');
+    for (let i = 0; i < 360 / balance.placement.rotationStep; i++) expect(rotate(s, b.id, 1)).toBeNull();
+    expect(Math.cos(b.rot)).toBeCloseTo(1, 6);
+    expect(Math.sin(b.rot)).toBeCloseTo(0, 4);
+  });
+
+  it('moves the door a load is being carried to out of the turned walls', () => {
+    const s = createInitialState(1);
+    // A barn out on open ground, with room to swing round.
+    const hall = built(s, 'villageHall');
+    // Just past the short side: clear now, inside once the long side swings round.
+    const door = (): [number, number] => [hall.x - Math.sin(hall.rot) * 1.25, hall.y + Math.cos(hall.rot) * 1.25];
+    const old = door();
+    const v = s.villagers[0];
+    const task: Extract<Task, { type: 'gather' }> = { type: 'gather', nodeId: s.nodes[0].id, kind: s.nodes[0].kind, x: s.nodes[0].x, y: s.nodes[0].y, leg: 'back', legT: 0.5, door: old, previousJob: 'idle' };
+    v.task = task;
+    for (let i = 0; i < 6; i++) expect(rotate(s, hall.id, 1)).toBeNull();
+    expect(pointInObb(old, solidBox(hall))).toBe(true);
+    expect(pointInObb(task.door!, solidBox(hall))).toBe(false);
+  });
+
+  it('does not call a turned building new in the village log', () => {
+    const s = createFullVillage(1);
+    const field = built(s, 'field');
+    const v = s.villagers[0];
+    v.task = { type: 'go', x: field.x + 1.8, y: field.y, fromX: field.x + 5, fromY: field.y, walked: 0, previousJob: 'idle' } as never;
+    expect(rotate(s, field.id, 3)).toBeNull();
+    expect(s.log.map((l) => l.text).join()).toContain('makes way for the turned building');
+  });
+
+  it('is allowed despite something that was already too close where it stands', () => {
+    const s = createFullVillage(1);
+    const b = built(s, 'storehouse');
+    s.nodes.push({ id: s.nextId++, kind: 'sheep', x: b.x, y: b.y, amount: 1 });
+    expect(rotate(s, b.id, 1)).toBeNull();
+  });
+
+  it('levels its ground with a neighbouring pad its turned corner now touches', () => {
+    const s = createFullVillage(1);
+    const field = built(s, 'field');
+    const own = s.map.pads.find((p) => p.ownerId === field.id)!;
+    const level = own.level + 0.4;
+    s.map.pads.push({ x: field.x + 2.5, y: field.y, rot: 0, w: 0.6, h: 0.6, level, blend: own.blend, ownerId: -1 });
+    expect(rotate(s, field.id, 3)).toBeNull();
+    expect(own.level).toBe(level);
   });
 });

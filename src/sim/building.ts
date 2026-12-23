@@ -18,6 +18,7 @@ import {
 } from './geom';
 import {
   BUILDING_SPECS,
+  turnKey,
   DEFAULT_HOUSE,
   type Building,
   type BuildingKind,
@@ -28,7 +29,7 @@ import {
   type Plot,
 } from './map';
 import { isSapling, isStump, type GameNode } from './nodes';
-import { endOrdersInside, endTask, markBuilt } from './orders';
+import { endOrdersInside, endTask, markBuilt, moveDoorsOut } from './orders';
 import { pathSamples } from './paths';
 import { placeDef } from './placeCards';
 import { streamBox } from './streams';
@@ -369,8 +370,7 @@ function spotKeyParts(state: GameState): { base: string; forest: string } {
     }
   }
   const paths = state.map.paths.map((p) => `${p.id}:${p.points.length}:${p.width}`).join(',');
-  const turns = state.buildings.reduce((t, b) => t + b.id * b.rot, 0);
-  const base = [state.nextId, state.buildings.length, turns, state.plots.length, state.plots.filter(plotUnbuilt).length, state.map.pads.length, state.progression.taken.length, state.nodes.length, hash >>> 0, paths].join('|');
+  const base = [state.nextId, state.buildings.length, turnKey(state.buildings), state.plots.length, state.plots.filter(plotUnbuilt).length, state.map.pads.length, state.progression.taken.length, state.nodes.length, hash >>> 0, paths].join('|');
   return { base, forest: String(wood >>> 0) };
 }
 
@@ -477,6 +477,15 @@ function addPad(state: GameState, b: Building): void {
   state.map.pads.push({ ...o, level, blend: PL.pad.blend, ownerId: b.id });
 }
 
+/** Turns a building's levelled ground with it, taking the height of a neighbour's pad it now touches (as `addPad` does). */
+function turnPad(state: GameState, b: Building): void {
+  const own = state.map.pads.find((p) => p.ownerId === b.id);
+  if (!own) return;
+  own.rot = b.rot;
+  const touching = state.map.pads.find((p) => p !== own && obbOverlap(buildingObb(b), p, PL.pad.join));
+  if (touching) own.level = touching.level;
+}
+
 export function addBuilding(
   state: GameState,
   kind: BuildingKind,
@@ -563,18 +572,23 @@ export function rotateBuilding(state: GameState, buildingId: number, steps: numb
   if (!b) return 'No such building';
   if (!b.done) return 'Only a finished building can be turned';
   if (b.kind === 'house') return 'A house faces the street, so it cannot be turned';
-  const rot = round3((b.rot + (steps * PL.rotationStep * Math.PI) / 180) % (2 * Math.PI));
+  // Kept finer than a pointer pose, so a full circle of presses comes back to the start.
+  const rot = Math.round(((b.rot + (steps * PL.rotationStep * Math.PI) / 180) % (2 * Math.PI)) * 1e6) / 1e6;
   const pose = { x: b.x, y: b.y, rot };
   const others = { ...state, buildings: state.buildings.filter((o) => o !== b) };
-  // Not the unlock check: the building already stands. Its siting rule only counts if it holds now, so a hut whose
-  // forest has since been felled can still be turned.
-  const problem = siteProblem(others, poseObb(b.kind, pose), BUILDING_SPECS[b.kind].rule) ?? (ruleProblem(others, b.kind, b) ? null : ruleProblem(others, b.kind, pose));
+  // Not the unlock check: the building already stands. Only what the turn newly breaks counts, so something that crept up
+  // on it, or a hut whose forest has since been felled, does not pin it for ever.
+  const newly = (check: (at: Pose) => string | null) => {
+    const after = check(pose);
+    return after === check(b) ? null : after;
+  };
+  const problem = newly((at) => siteProblem(others, poseObb(b.kind, at), BUILDING_SPECS[b.kind].rule)) ?? newly((at) => ruleProblem(others, b.kind, at));
   if (problem) return problem;
   b.rot = rot;
-  // The levelled ground turns with it, at the same height.
-  for (const p of state.map.pads) if (p.ownerId === b.id) p.rot = rot;
+  turnPad(state, b);
   clearStumps(state, buildingObb(b));
-  endOrdersInside(state, b);
+  endOrdersInside(state, b, 'the turned building');
+  moveDoorsOut(state, b);
   return null;
 }
 
