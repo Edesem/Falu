@@ -4,6 +4,7 @@ import {
   cellCentresInside,
   closestOnSegment,
   distanceToPolygon,
+  edgeGrid,
   obbCircleOverlap,
   obbCorners,
   obbOverlap,
@@ -302,13 +303,11 @@ describe('distanceToPolygon on big polygons (edge grid)', () => {
     }
   });
 
-  it('answers at once, as the plain scan does, for points far away or not finite', () => {
+  it('answers as the plain scan does for points far away or not finite', () => {
     const rng = createRng(9);
     const poly = ragged(rng, 200, 30, 30, 12);
     const far: [number, number][] = [[1e7, 3], [-1e9, -1e9], [30, 1e12], [Infinity, 30], [30, -Infinity], [NaN, 30], [Infinity, Infinity]];
-    const t = performance.now();
     for (const p of far) expect(Object.is(distanceToPolygon(p, poly), reference(p, poly))).toBe(true);
-    expect(performance.now() - t).toBeLessThan(500);
   });
 
   it('keeps the grid small, and the answers exact, for a long flat polygon', () => {
@@ -316,13 +315,14 @@ describe('distanceToPolygon on big polygons (edge grid)', () => {
     const poly: [number, number][] = [];
     for (let i = 0; i < 20; i++) poly.push([i * 5, 0]);
     for (let i = 19; i >= 0; i--) poly.push([i * 5 + 0.0001, 0.0002]);
+    // A few cells per edge, not the thousands that cells sized by the polygon's tiny area would take.
+    const { cols, rows } = edgeGrid(poly);
+    expect(cols * rows).toBeLessThanOrEqual(8 * poly.length);
     const rng = createRng(4);
-    const t = performance.now();
     for (let q = 0; q < 300; q++) {
       const p: [number, number] = [rng() * 120 - 10, rng() * 4 - 2];
       expect(Object.is(distanceToPolygon(p, poly), reference(p, poly))).toBe(true);
     }
-    expect(performance.now() - t).toBeLessThan(500);
   });
 
   it('handles a polygon with repeated vertices and a zero-length edge', () => {

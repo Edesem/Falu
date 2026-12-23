@@ -106,14 +106,19 @@ export function firstBlockedSample(state: GameState, samples: readonly Pt[]): { 
   let wetWidth = 0;
   let wetSine = 1;
   let wetStart = 0;
+  // The streams the stretch went into the water by, and those of its latest wet sample.
+  let entered: typeof streams = [];
+  let latest: typeof streams = [];
   for (let i = 0; i < samples.length; i++) {
     const reason = blockAt(state, samples[i][0], samples[i][1]);
     if (reason) return { index: i, reason };
     if (!streams.length) continue;
     let width = 0;
     let sine = 1;
+    const wet: typeof streams = [];
     for (const s of streams) {
       if (streamDistance(s, samples[i][0], samples[i][1], 0) >= 0) continue;
+      wet.push(s);
       const near = nearestOnStream(s, samples[i][0], samples[i][1]);
       width = Math.max(width, near.half * 2);
       // How square the street runs to the stream here (1 straight across, 0 along it).
@@ -127,7 +132,8 @@ export function firstBlockedSample(state: GameState, samples: readonly Pt[]): { 
       // A stretch that went into the water and came out on the same side is running along the bank, not crossing.
       if (wetLength > 0) {
         const from = Math.max(0, wetStart - 1);
-        const crossed = streams.some((s) => samples.slice(from, i + 1).some((p, k, w) => k > 0 && segmentCrossesStream(s, w[k - 1], p)));
+        // Only the water the stretch was entered or left by counts: cutting across some other stream on the way is not a crossing.
+        const crossed = [...entered, ...latest].some((s) => samples.slice(from, i + 1).some((p, k, w) => k > 0 && segmentCrossesStream(s, w[k - 1], p)));
         if (!crossed) return { index: i, reason: 'A path may cross a river or creek, but not run along in the water' };
       }
       wetLength = 0;
@@ -135,7 +141,11 @@ export function firstBlockedSample(state: GameState, samples: readonly Pt[]): { 
       wetSine = 1;
       continue;
     }
-    if (wetLength === 0) wetStart = i;
+    if (wetLength === 0) {
+      wetStart = i;
+      entered = wet;
+    }
+    latest = wet;
     wetLength += i ? Math.hypot(samples[i][0] - samples[i - 1][0], samples[i][1] - samples[i - 1][1]) : 0;
     wetWidth = Math.max(wetWidth, width);
     // Slanted crossings run further through the water, down to a slant of `crossingAngle`; shallower than that is running along.
