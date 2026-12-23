@@ -186,6 +186,19 @@ describe('FestivalResult breakdown and rewards', () => {
     expect(screen.getByTestId('festival-rewards').textContent).toMatch(/10 days/);
   });
 
+  it('shows no feast for a festival without one, and keeps an empty feast that could have counted', () => {
+    setFestivalCalendar(FESTIVALS);
+    const store = new GameStore(createFullVillage());
+    const parts = { feast: 0, music: 5, houses: 3, decor: 60 };
+    store.state.festival.result = { held: true, score: 68, problems: [], parts, tier: 1, id: 'midsummer' };
+    renderWith(<FestivalResult />, store);
+    expect(screen.getByTestId('festival-breakdown').textContent).toBe('music 5 · houses 3 · decorations 60');
+    cleanup();
+    store.state.festival.result = { held: true, score: 8, problems: [], parts: { feast: 0, music: 5, houses: 3 }, tier: 0, id: 'harvest' };
+    renderWith(<FestivalResult />, store);
+    expect(screen.getByTestId('festival-breakdown').textContent).toBe('Feast 0 · music 5 · houses 3');
+  });
+
   it('says nothing was earned for a poor festival', () => {
     const store = new GameStore(createFullVillage());
     store.state.festival.result = { held: true, score: 10, problems: [], parts: { feast: 10, music: 0, houses: 0 }, tier: 0, id: 'harvest', renown: 0, joyDays: 0 };

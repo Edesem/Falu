@@ -197,7 +197,7 @@ describe('the band', () => {
     expect(ctx().buffersMade).toBeGreaterThan(made);
   });
 
-  it('moves on at the end of the verse when the season or festival changes, and otherwise plays the song out', () => {
+  it('moves on at the end of the verse when the season changes, and otherwise plays the song out', () => {
     /** The first silence of more than two seconds between notes, within a verse and a half of a winter song. */
     const firstRest = (change: (e: AudioEngine) => void) => {
       const { engine, ctx } = setup(settingsOf({ sfx: 0, ambience: 0 }));
@@ -214,10 +214,58 @@ describe('the band', () => {
     };
     const verse = (12 * 4 * 60) / 63;
     expect(firstRest(() => {})).toBeUndefined();
-    for (const change of [(e: AudioEngine) => e.setSeason('spring'), (e: AudioEngine) => e.setFestival('stMartin')]) {
-      expect(firstRest(change)).toBeGreaterThan(verse);
-      expect(firstRest(change)).toBeLessThan(verse + 5);
+    expect(firstRest((e) => e.setSeason('spring'))).toBeGreaterThan(verse);
+    expect(firstRest((e) => e.setSeason('spring'))).toBeLessThan(verse + 5);
+  });
+
+  it.each([
+    ['begins', undefined, 'midsummer'],
+    ['is over', 'midsummer', undefined],
+  ])('fades to the new tune at once when a festival %s', (_, from, to) => {
+    const { engine, ctx } = setup(settingsOf({ sfx: 0, ambience: 0 }));
+    engine.unlock();
+    engine.setSeason('summer');
+    engine.setFestival(from);
+    engine.pump();
+    const old = ctx().started.length;
+    for (let t = 1; t <= 10; t++) {
+      ctx().currentTime = t / 2;
+      engine.pump();
     }
+    expect(ctx().stops).toHaveLength(0);
+    const playing = ctx().started.length;
+    expect(playing).toBeGreaterThan(old);
+    engine.setFestival(to);
+    // What was sounding stops once the music has faded out.
+    expect(ctx().stops).toHaveLength(playing);
+    const stop = ctx().stops[0]!;
+    expect(stop).toBeGreaterThan(5.2);
+    expect(stop).toBeLessThan(6);
+    engine.pump();
+    ctx().currentTime = stop + 0.5;
+    engine.pump();
+    const fresh = ctx().started.slice(playing);
+    expect(fresh.length).toBeGreaterThan(0);
+    for (const n of fresh) expect(n.at).toBeGreaterThanOrEqual(stop);
+  });
+
+  it('keeps the music down for the fade, then brings it back', () => {
+    const { engine, ctx } = setup(settingsOf({ sfx: 0, ambience: 0 }));
+    engine.unlock();
+    engine.setSeason('summer');
+    engine.pump();
+    const targets: [number, number][] = [];
+    for (const g of ctx().gains) {
+      g.gain.setTargetAtTime = function (v: number, at = 0) {
+        targets.push([v, at]);
+        return this;
+      };
+    }
+    engine.setFestival('midsummer');
+    expect(targets).toHaveLength(2);
+    expect(targets[0]).toEqual([0, 0]);
+    expect(targets[1][0]).toBeGreaterThan(0);
+    expect(targets[1][1]).toBeGreaterThan(0.2);
   });
 
   it('stops the old phrase when music is switched off, so it cannot overlap the next tune', () => {

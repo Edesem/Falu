@@ -773,7 +773,7 @@ The music is **loosely based on the Hungarian village music of Transylvania**: a
 
 - **Spring:** a fresh walking csárdás. **Summer:** a quick csárdás. **Autumn:** a slow, dotted, wistful csárdás. **Winter:** slow songs over held chords.
 - **Band:** a lead fiddle, a *kontra* viola on the chords, a bowed bass and a cimbalom.
-- **Form:** a verse sings its four lines and then the last two again (1-2-3-4-3-4). The song is sung two to four times over, most often three, plainly first and then with ornaments, before the band moves to the season's next tune. When the season or festival changes, the band finishes the verse and moves on.
+- **Form:** a verse sings its four lines and then the last two again (1-2-3-4-3-4). The song is sung two to four times over, most often three, plainly first and then with ornaments, before the band moves to the season's next tune. When the season changes, the band finishes the verse and moves on; when a festival begins or ends it fades over to the new tune at once, since a festival lasts only a day.
 - **Sound:** still made in code, with no recordings (`src/audio/instruments.ts`): bowed strings heard through a wooden body, with bow hiss, slides and small imperfections, in a small room.
 
 ## Sound effects

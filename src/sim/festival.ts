@@ -452,7 +452,13 @@ export function festivalHeldToday(state: GameState): boolean {
 
 /** The festival held today, if any. */
 export function festivalIdToday(state: GameState): string | undefined {
-  return (state.festival.history ?? []).find((h) => h.day === state.day && h.held)?.id;
+  // Asked for every villager on every frame, so read back only through today's entries: the history is in day order.
+  const history = state.festival.history ?? [];
+  for (let i = history.length - 1; i >= 0; i--) {
+    if (history[i].held && history[i].day === state.day) return history[i].id;
+    if (history[i].day < state.day) break;
+  }
+  return undefined;
 }
 
 /** Keeps `festival.next` pointing at the next festival of the calendar. */
