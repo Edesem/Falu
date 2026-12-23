@@ -54,6 +54,19 @@ function renderGame(store: GameStore) {
 const pressed = (name: RegExp) => screen.getByRole('button', { name }).getAttribute('aria-pressed');
 
 describe('what is on screen, in a save', () => {
+  it('lets go of a followed villager, so the saved view is what comes back', () => {
+    const storage = memory();
+    const store = new GameStore(createInitialState(3));
+    renderGame(store);
+    const id = store.state.villagers[0].id;
+    act(() => ui.select({ type: 'villager', id }));
+    store.save(storage);
+    act(() => ui.followVillager(id));
+    act(() => void store.load(storage));
+    expect(ui.selection).toEqual({ type: 'villager', id });
+    expect(ui.follow).toBeNull();
+  });
+
   it('comes back: the open panel, the selection, the tool in hand and the build tab', () => {
     const storage = memory();
     const store = new GameStore(createInitialState(3));

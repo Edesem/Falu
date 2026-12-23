@@ -48,6 +48,10 @@ interface UiState {
   /** A request to move the camera to a map position; `n` goes up with each request so repeats count. */
   focus: { x: number; y: number; n: number } | null;
   focusOn: (x: number, y: number) => void;
+  /** The villager the camera is locked onto, or null. Each request is a new object, so letting go and asking again counts. */
+  follow: { id: number } | null;
+  /** Selects a villager and keeps the camera on them; null lets the camera go and leaves the selection. */
+  followVillager: (id: number | null) => void;
   /** A request to open a dock panel by id (the Build menu's link to Know-how), and what in it the request is about; `n` goes up with each request. */
   panelRequest: { id: string; about?: string; n: number } | null;
   openPanel: (id: string, about?: string) => void;
@@ -83,7 +87,17 @@ const UiContext = createContext<UiState | null>(null);
 
 export function UiProvider({ children }: { children: ReactNode }) {
   const [tool, setTool] = useState<Tool | null>(null);
-  const [selection, select] = useState<Selection>(null);
+  const [selection, setSelection] = useState<Selection>(null);
+  const [follow, setFollow] = useState<UiState['follow']>(null);
+  // Turning to something else lets go of whoever the camera was following.
+  const select = useCallback((s: Selection) => {
+    setSelection(s);
+    setFollow((f) => (s?.type === 'villager' && s.id === f?.id ? f : null));
+  }, []);
+  const followVillager = useCallback((id: number | null) => {
+    if (id !== null) setSelection({ type: 'villager', id });
+    setFollow(id === null ? null : { id });
+  }, []);
   const [notice, setNotice] = useState<string | null>(null);
   const [notices, setNotices] = useState(0);
   const [buildCategory, setBuildCategory] = useState(BUILD_CATEGORIES[0].id);
@@ -97,7 +111,10 @@ export function UiProvider({ children }: { children: ReactNode }) {
       // Storage may be unavailable; the strip just forgets.
     }
   }, []);
-  const focusOn = useCallback((x: number, y: number) => setFocus((f) => ({ x, y, n: (f?.n ?? 0) + 1 })), []);
+  const focusOn = useCallback((x: number, y: number) => {
+    setFollow(null);
+    setFocus((f) => ({ x, y, n: (f?.n ?? 0) + 1 }));
+  }, []);
   const [panelRequest, setPanelRequest] = useState<UiState['panelRequest']>(null);
   const openPanel = useCallback((id: string, about?: string) => setPanelRequest((r) => ({ id, about, n: (r?.n ?? 0) + 1 })), []);
   const [photo, setPhoto] = useState<PhotoSettings | null>(null);
@@ -117,14 +134,14 @@ export function UiProvider({ children }: { children: ReactNode }) {
     setPhoto((p) => (p ? null : defaultPhoto()));
     setTool(null);
     select(null);
-  }, []);
+  }, [select]);
   const rotateTool = useCallback((steps: number) => setTool((t) => rotatedTool(t, steps)), []);
   const notify = (msg: string | null) => {
     setNotice(msg);
     if (msg) setNotices((n) => n + 1);
   };
   return (
-    <UiContext.Provider value={{ tool, setTool, rotateTool, selection, select, notice, notify, notices, buildCategory, setBuildCategory, goalsOpen, setGoalsOpen, focus, focusOn, panelRequest, openPanel, photo, setPhoto, togglePhoto, showNames, toggleNames }}>{children}</UiContext.Provider>
+    <UiContext.Provider value={{ tool, setTool, rotateTool, selection, select, notice, notify, notices, buildCategory, setBuildCategory, goalsOpen, setGoalsOpen, focus, focusOn, follow, followVillager, panelRequest, openPanel, photo, setPhoto, togglePhoto, showNames, toggleNames }}>{children}</UiContext.Provider>
   );
 }
 
