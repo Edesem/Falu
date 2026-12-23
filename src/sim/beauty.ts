@@ -37,7 +37,7 @@ export function beautyScore(state: GameState): { total: number; parts: BeautyPar
     { id: 'trees', label: 'Trees by the houses', points: trees * B.treePoints, hint: 'Plant trees near houses' },
     { id: 'paths', label: 'Tidy streets', points: tidyHouses * B.pathPoints, hint: 'Lay a street past every house' },
     { id: 'families', label: 'Content families', points: content * B.contentPoints, hint: 'Keep families warm, fed and housed' },
-    { id: 'churches', label: 'Churches', points: churches * B.churchPoints, hint: 'Build a church; each denomination counts once' },
+    { id: 'churches', label: 'Churches', points: churches * B.churchPoints, hint: 'Build one church of each kind' },
   ];
   return { total: Math.round(parts.reduce((t, p) => t + p.points, 0)), parts, tidyHouses };
 }

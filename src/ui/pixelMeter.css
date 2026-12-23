@@ -1,0 +1,5 @@
+/* A progress meter (PixelMeter.tsx): a 12px groove in an ink frame, a flat green fill, and the value beside it. */
+.px-meter { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; }
+.px-meter-track { display: block; height: 12px; margin: var(--px); background: var(--parch-shade); box-shadow: var(--frame); }
+.px-meter-track > span { display: block; height: 100%; background: var(--forest); }
+.px-meter-value { min-width: 48px; text-align: right; font-weight: 600; white-space: nowrap; }

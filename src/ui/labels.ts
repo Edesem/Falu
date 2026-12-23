@@ -62,13 +62,6 @@ export const CULTURE_LABELS: Record<Culture, string> = {
   saxon: 'Saxon',
 };
 
-export const CULTURE_COLORS: Record<Culture, string> = {
-  hungarian: '#c0392b',
-  romanian: '#2e5aac',
-  roma: '#e0a526',
-  saxon: '#2c8c6c',
-};
-
 export function fmt(n: number): string {
   return Math.round(n).toLocaleString('en');
 }

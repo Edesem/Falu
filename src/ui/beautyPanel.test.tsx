@@ -6,6 +6,7 @@ import { GameStore } from '../sim/store';
 import { createFullVillage } from '../sim/state';
 import { GameProvider } from './useGame';
 import { UiProvider } from './uiState';
+import { openVillageTab } from './testing/villageTab';
 import { VillagePanel } from './VillagePanel';
 
 afterEach(cleanup);
@@ -20,6 +21,7 @@ describe('Beauty in the Village panel', () => {
         </UiProvider>
       </GameProvider>,
     );
+    openVillageTab('Reputation');
     const box = screen.getByTestId('beauty');
     const b = beautyScore(store.state);
     expect(within(box).getByTestId('beauty-total').textContent).toBe(String(b.total));
