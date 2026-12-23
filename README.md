@@ -24,7 +24,7 @@ This is the MVP: one village, two years, families, winter and a harvest festival
   Lutheran in stone, Orthodox and Greek Catholic in wood. They go on any open ground, and each different one makes the village lovelier.
 - **Hidden places**: most of the map starts under mist, and there are things to find in it. A rumour tells you
   roughly where to look (a **?** on the map and in the mist). Click it and send someone; when they arrive you choose
-  what to do with what they found. There are 12 to find, and each season brings one more that leaves when the season ends.
+  what to do with what they found; each choice says what it will bring. There are 12 to find, and each season brings one more that leaves when the season ends.
   Clicking the small map moves the view there.
 - **Winter**: no farming, reed or clay; every house burns 5 wood a day. Cold or
   hungry families work at half speed, warn you after 5 days and leave after 10
@@ -59,7 +59,9 @@ This is the MVP: one village, two years, families, winter and a harvest festival
   stones); then click a tree, stone or site, or right-click the ground, to send them all. With a
   build tool in hand, left-click places instead. The game autosaves every season.
 - **Sound**: each season has its own folk tunes in the Hungarian style of Transylvania, played by a village string band (fiddle, kontra viola, bass, cimbalom),
-  and village moments have their own sounds. **Audio settings** (in the ☰ menu and in
+  and village moments have their own sounds. The hotbar, tabs, panels and menus answer clicks with wood, paper and cimbalom.
+  Axes, picks and hammers are heard as they land, no two blows alike, and only near where the camera looks: zoom in to
+  hear the work, pan away or zoom out and it fades. **Audio settings** (in the ☰ menu and in
   Settings on the title screen) has a switch for all sound and a volume each for music,
   sound effects, and nature and ambience. The countryside has its own ambience: wind, rustling
   grass and birdsong that follow the season and the hour (no birds at night, a quiet winter
@@ -85,7 +87,7 @@ npm run typecheck
   `groundWeights.ts` and `groundMaterial.ts` make the textured ground (three tiling textures blended by a weight map), `ground.ts` builds the hills, `buildings.ts`, `people.ts` and `nature.ts` build the
   models, `effects.ts` adds smoke, snow, leaves and birds. Everything is procedural except the ground's placeholder textures in `public/textures/` and the trees, which come from EZ-Tree (see Credits).
 - `src/audio/` — music and sound, also procedural (Web Audio, no sound files). `events.ts` turns
-  game changes into sound cues, `folkTunes.ts` is the tune book (written melodies and chords per season and festival), `music.ts` arranges a tune for the band, `instruments.ts` works out the sound of the bowed and struck strings, `ambience.ts` sets the wind, grass and birdsong levels by season and hour, `engine.ts` plays them.
+  game changes into sound cues, `folkTunes.ts` is the tune book (written melodies and chords per season and festival), `music.ts` arranges a tune for the band, `instruments.ts` works out the sound of the bowed and struck strings, `effects.ts` those of clicks and work (axe, pick, hammer), `hearing.ts` decides how loud work is from where the camera looks, `ambience.ts` sets the wind, grass and birdsong levels by season and hour, `engine.ts` plays them.
 
 ## Credits
 

@@ -613,6 +613,7 @@ Small, gentle events give each season a surprise and a choice. These are the dec
 **Text cards are allowed.** The "no written dialogue" pillar means villagers do not talk in speech bubbles and there are no dialogue trees or quest text. It does not ban a short card, which the game already uses for settlers, coming of age and festival preparation. Rules for a card:
 
 - A title, one or two short sentences of plain English (about 40 words at most), and exactly two options. Each option is a button with its cost or gain shown in icons and numbers next to a short label (for example "Buy the seed, 20 coins").
+- **Every option says what it will do before it is chosen** (built, `src/ui/optionOutcomes.ts`): goods, Renown, happy days, villagers away, skill, sheep and so on, read from the option's effects for the village as it is now. A gamble shows both ways it can go, with their chances. An option that changes nothing says "Nothing changes".
 - No dialogue, no named speakers, no long lore. A village person may be named only by a name the game already gave them.
 - Every event and every choice also writes one line to the chronicle, which is the lasting record. The card is a moment; the chronicle is the story.
 - Each card has an icon or a picture from the 3D view (a pedlar, a wolf, a flooded stream), never a text-only box.
@@ -771,6 +772,15 @@ The music is **loosely based on the Hungarian village music of Transylvania**: a
 - **Band:** a lead fiddle, a *kontra* viola on the chords, a bowed bass and a cimbalom.
 - **Form:** a verse sings its four lines and then the last two again (1-2-3-4-3-4). The song is sung two to four times over, most often three, plainly first and then with ornaments, before the band moves to the season's next tune. When the season or festival changes, the band finishes the verse and moves on.
 - **Sound:** still made in code, with no recordings (`src/audio/instruments.ts`): bowed strings heard through a wooden body, with bow hiss, slides and small imperfections, in a small room.
+
+## Sound effects
+
+The effects are made of village things, not of beeps: wood, paper, iron, stone and a cimbalom string, all worked out in code (`src/audio/effects.ts`).
+
+- **Clicks:** the hotbar is a wooden chest opening (and shutting, when a panel closes), a tab is a page turned, a button inside a panel is a small wooden peg, and everything in the main menu is a knock with a note of the cimbalom. One listener for the whole page (`src/ui/clickSounds.ts`) picks the sound, so new buttons have one without asking.
+- **Work:** the axe on a trunk, the pick on stone, the builder's hammer and the smith's anvil, each heard at the moment the villager's tool comes down (`blowLands`). Nothing is heard while the game is paused.
+- **Where:** the player listens from the middle of the view (`src/audio/hearing.ts`). Work is loud when the camera is close, softer towards the edge of the view and as it zooms out, and silent off screen or from high up; it comes from the left or right as it is seen.
+- **Variety:** each sound has six takes, never the same one twice running, with the pitch and loudness of every blow a little different.
 
 ## Open questions and next steps
 

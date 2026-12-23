@@ -7,7 +7,7 @@ import { useUi } from './uiState';
 import { useGame } from './useGame';
 
 /** The parts of the audio engine the interface uses. */
-export type GameAudio = Pick<AudioEngine, 'current' | 'play' | 'setSeason' | 'setFestival' | 'setTime' | 'unlock' | 'pump' | 'setSettings'>;
+export type GameAudio = Pick<AudioEngine, 'current' | 'play' | 'tap' | 'work' | 'setSeason' | 'setFestival' | 'setTime' | 'unlock' | 'pump' | 'setSettings'>;
 
 interface AudioState {
   audio: GameAudio;

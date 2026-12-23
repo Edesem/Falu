@@ -71,7 +71,8 @@ const PEAK = 0.8;
 
 const cents = (c: number) => 2 ** (c / 1200);
 
-function normalise(out: Float32Array): Float32Array {
+/** Scales a sound so its loudest sample is always the same. */
+export function normalise(out: Float32Array): Float32Array {
   let peak = 0;
   for (const v of out) peak = Math.max(peak, Math.abs(v));
   if (peak > 0) for (let i = 0; i < out.length; i++) out[i] *= PEAK / peak;

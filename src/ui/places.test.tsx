@@ -97,6 +97,7 @@ describe('hidden places on the screen', () => {
     const settle = () => screen.getByRole('button', { name: /settle with us/ }) as HTMLButtonElement;
     expect(settle().disabled).toBe(true);
     expect(settle().textContent).toMatch(/empty house/);
+    expect(settle().textContent!.match(/empty house/g)).toHaveLength(1);
     act(() => {
       addBuilding(s, 'house', { x: 5, y: 5, rot: 0 }, { done: true });
       store.setSpeed('paused');

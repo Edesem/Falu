@@ -1,9 +1,10 @@
 import { eventById, optionProblem } from '../sim/events';
 import { RESOURCES } from '../sim/state';
 import { fmt } from './labels';
+import { optionOutcomes } from './optionOutcomes';
 import { useGame } from './useGame';
 
-/** The seasonal event waiting for an answer: two options, each with its cost. Answering carries the game on. */
+/** The seasonal event waiting for an answer: two options, each with its cost and what it will do. Answering carries the game on. */
 export function EventCard() {
   const game = useGame();
   const { state } = game;
@@ -11,6 +12,7 @@ export function EventCard() {
   if (!def) return null;
   // A place's card opens in the middle of the day, after any market or festival window of that day has been closed.
   const visit = state.events.pending?.placeId !== undefined;
+  const visitor = state.villagers.find((v) => v.id === state.events.pending?.villagerId);
   return (
     <div className="modal-backdrop">
       <div className="modal event-card" role="dialog" aria-label={def.title} data-testid="event-card">
@@ -24,20 +26,29 @@ export function EventCard() {
             .join(', ');
           const problem = optionProblem(state, opt);
           return (
-            <p key={i}>
-              <button
-                autoFocus={i === 0 && !problem}
-                disabled={problem !== null}
-                title={problem ?? undefined}
-                onClick={() => {
-                  if (game.dispatch({ type: 'answerEvent', option: i as 0 | 1 }) === null && (visit || !game.awaitingPlayer())) game.resume();
-                }}
-              >
-                {opt.label}
-                {cost && ` (${cost})`}
-                {(opt.needs || !cost) && problem && <small> · {problem}</small>}
-              </button>
-            </p>
+            <button
+              key={i}
+              className="choice"
+              autoFocus={i === 0 && !problem}
+              disabled={problem !== null}
+              title={problem ?? undefined}
+              onClick={() => {
+                if (game.dispatch({ type: 'answerEvent', option: i as 0 | 1 }) === null && (visit || !game.awaitingPlayer())) game.resume();
+              }}
+            >
+              <span className="choice-name">{opt.label}</span>
+              {cost && <span className="choice-price">Costs {cost}</span>}
+              {(opt.needs || !cost) && problem ? (
+                // A shut choice that needs something, or someone to send, says why, in place of what it would have done.
+                <span className="choice-outcome">{problem}</span>
+              ) : (
+                optionOutcomes(state, opt, visitor).map((line) => (
+                  <span key={line} className="choice-outcome">
+                    {line}
+                  </span>
+                ))
+              )}
+            </button>
           );
         })}
       </div>

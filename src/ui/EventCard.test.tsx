@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, within } from '@testing-library/react';
 import { createInitialState } from '../sim/state';
 import balance from '../sim/balance.json';
 import { GameStore } from '../sim/store';
@@ -32,7 +32,7 @@ describe('EventCard', () => {
     const card = screen.getByTestId('event-card');
     expect(card.textContent).toContain(def.title);
     expect(card.textContent).toContain(def.text);
-    expect(screen.getByRole('button', { name: /Spend 15 food/ }).textContent).toContain('(15 food)');
+    expect(screen.getByRole('button', { name: /Spend 15 food/ }).textContent).toContain('Costs 15 food');
     expect(screen.getByRole('button', { name: /Keep it simple/ })).toBeTruthy();
   });
 
@@ -68,5 +68,15 @@ describe('EventCard', () => {
     store.setSpeed('paused');
     fireEvent.click(screen.getByRole('button', { name: /Keep it simple/ }));
     expect(store.speed).toBe('paused');
+  });
+});
+
+describe('EventCard consequences', () => {
+  it('says on each choice what it will do, one line for each thing', () => {
+    setup();
+    const spend = within(screen.getByRole('button', { name: /Spend 15 food/ }));
+    expect(spend.getByText('Happy village for 5 days')).toBeTruthy();
+    expect(spend.getByText('+1 Renown')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Keep it simple/ }).textContent).toContain('Nothing changes');
   });
 });

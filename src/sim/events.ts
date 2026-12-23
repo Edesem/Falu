@@ -190,16 +190,17 @@ export function rollEvent(state: GameState): void {
   triggerEvent(state, pick.id);
 }
 
-/** Who can be sent on an errand: those with a job first, then the idle, and last those working to an order given by hand. */
-function lendable(state: GameState): Villager[] {
+/** Who would go if `count` workers were lent out now: those with a job first, then the idle, and last those working to an order given by hand. */
+export function lendable(state: GameState, count: number): Villager[] {
   const rank = (v: Villager) => (v.task ? 2 : Number(v.job === 'idle'));
   return state.villagers
     .filter((v) => v.task?.type !== 'go' && canWork(v) && ageGroupOf(v) === 'adult' && !isLent(state, v.id))
-    .sort((a, b) => rank(a) - rank(b) || a.id - b.id);
+    .sort((a, b) => rank(a) - rank(b) || a.id - b.id)
+    .slice(0, count);
 }
 
 function lend(state: GameState, count: number, days: number): void {
-  for (const v of lendable(state).slice(0, count)) {
+  for (const v of lendable(state, count)) {
     const t = v.task;
     const order = t?.type === 'gather' ? ({ type: 'node', id: t.nodeId } as const) : t?.type === 'build' ? ({ type: 'building', id: t.buildingId } as const) : undefined;
     endTask(state, v);
@@ -227,7 +228,7 @@ export function isLent(state: GameState, villagerId: number): boolean {
   return state.events.away.some((a) => a.villagerId === villagerId);
 }
 
-const hasEmptyHouse = (state: GameState) => state.buildings.some((b) => b.kind === 'house' && b.done && b.familyId === undefined);
+export const hasEmptyHouse = (state: GameState) => state.buildings.some((b) => b.kind === 'house' && b.done && b.familyId === undefined);
 
 /** What a hidden place's card is about: the place, and who went there. */
 interface Visit {
@@ -318,7 +319,7 @@ function tell(state: GameState, text: string): void {
 export function optionProblem(state: GameState, opt: EventOption): string | null {
   const short = (Object.entries(opt.cost ?? {}) as [Resource, number][]).find(([r, n]) => state.resources[r] < n);
   if (short) return `Not enough ${short[0]}`;
-  if (opt.effects.some((e) => e.kind === 'lend') && lendable(state).length === 0) return 'Nobody is free to go';
+  if (opt.effects.some((e) => e.kind === 'lend') && lendable(state, 1).length === 0) return 'Nobody is free to go';
   if (opt.needs === 'emptyHouse' && !hasEmptyHouse(state)) return 'You need an empty house first';
   if (opt.needs === 'emptyHouse' && state.settlers) return 'Another family is already asking for the house';
   if (opt.needs === 'unheardPlace' && !unheardPlace(state)) return 'There is nothing new to hear of';

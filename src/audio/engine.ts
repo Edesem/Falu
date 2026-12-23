@@ -1,6 +1,8 @@
 import type { Season } from '../sim/calendar';
 import type { KeyValueStorage } from '../sim/store';
+import { effectSamples, type Effect, type TapSound, type WorkSound } from './effects';
 import type { SoundEvent } from './events';
+import type { Heard } from './hearing';
 import { ambienceLevels, nextChirpDelay } from './ambience';
 import { BASS, bowedLine, FIDDLE, KONTRA, roomEcho, struckString, type BowedVoice } from './instruments';
 import { composeCarol, composeFestivalJingle, composeSting, composeTune, festivalMusicFor, midiToHz, secondsAt, type MelodyNote } from './music';
@@ -95,6 +97,19 @@ const MAX_NOTES_KEPT = 160;
 const PHRASE_GAIN = 0.35;
 /** Seconds a cimbalom note rings. */
 const CIMBALOM_RING = 1.4;
+/** Different takes of each click and each blow of work, so none sounds stamped out. */
+const EFFECT_TAKES = 6;
+/** How loud each click is. */
+const TAP_GAIN: Record<TapSound, number> = { hotbar: 0.5, close: 0.4, tab: 0.4, pick: 0.3, menu: 0.4 };
+/** How loud each kind of work is, heard close by. */
+const WORK_GAIN: Record<WorkSound, number> = { chop: 0.6, mine: 0.35, build: 0.45, smith: 0.3 };
+/** How far a click's or a blow's pitch and loudness stray from one to the next, as a share. */
+const TAP_STRAY = 0.03;
+const WORK_STRAY = 0.1;
+/** Blows heard at once at most: past this a busy village is a din, and more would only cost work. */
+const MAX_BLOWS = 8;
+/** Blows heard softer than this may fill only half of those places, so they never crowd out one close by. */
+const FAINT_BLOW = 0.3;
 /** How far a player may be off the beat, in seconds. */
 const LOOSENESS = 0.012;
 
@@ -120,6 +135,10 @@ export class AudioEngine {
   private notesKept = new Map<string, AudioBuffer>();
   /** Band notes playing or about to, so they can be cut short. */
   private sounding = new Set<AudioBufferSourceNode>();
+  /** The takes of each click and blow made so far, and the one played last. */
+  private effectTakes = new Map<Effect, { made: (AudioBuffer | undefined)[]; last: number }>();
+  /** Blows of work sounding now. */
+  private blows = 0;
   private noise: AudioBuffer | null = null;
   private bedNoise: AudioBuffer | null = null;
   private ambientBus: GainNode | null = null;
@@ -554,6 +573,52 @@ export class AudioEngine {
         tone(44, t + 0.12, 0.2, 0.4);
         break;
     }
+  }
+
+  /** Answers a click in the interface. */
+  tap(sound: TapSound): void {
+    if (!this.ctx || !this.audible('sfx')) return;
+    this.playEffect(sound, TAP_GAIN[sound], TAP_STRAY, this.sfxBus!);
+  }
+
+  /** One blow of someone's work, as loud and as far to the side as it is `heard` from the camera. */
+  work(sound: WorkSound, heard: Heard): void {
+    // While the browser holds the audio (a phone call), blows would pile up and all sound at once after.
+    if (this.ctx?.state !== 'running' || !this.audible('sfx')) return;
+    if (this.blows >= (heard.gain < FAINT_BLOW ? MAX_BLOWS / 2 : MAX_BLOWS)) return;
+    const pan = this.ctx.createStereoPanner();
+    pan.pan.value = heard.pan;
+    pan.connect(this.sfxBus!);
+    this.blows++;
+    this.playEffect(sound, WORK_GAIN[sound] * heard.gain, WORK_STRAY, pan, () => {
+      this.blows--;
+      pan.disconnect();
+    });
+  }
+
+  private playEffect(effect: Effect, level: number, stray: number, out: AudioNode, ended?: () => void): void {
+    const ctx = this.ctx!;
+    const strayed = () => 1 + (Math.random() * 2 - 1) * stray;
+    const src = ctx.createBufferSource();
+    src.buffer = this.nextTake(effect);
+    src.playbackRate.value = strayed();
+    const gain = ctx.createGain();
+    gain.gain.value = level * strayed();
+    src.connect(gain).connect(out);
+    src.onended = () => {
+      gain.disconnect();
+      ended?.();
+    };
+    src.start(ctx.currentTime);
+  }
+
+  /** A take of an effect picked at random, but never the one just heard. Each is worked out the first time it is picked. */
+  private nextTake(effect: Effect): AudioBuffer {
+    const takes = this.effectTakes.get(effect) ?? { made: [], last: -1 };
+    this.effectTakes.set(effect, takes);
+    const step = 1 + Math.floor(Math.random() * (EFFECT_TAKES - 1));
+    takes.last = takes.last < 0 ? Math.floor(Math.random() * EFFECT_TAKES) : (takes.last + step) % EFFECT_TAKES;
+    return (takes.made[takes.last] ??= this.bufferOf(effectSamples(effect, BRIGHT_RATE, takes.last + 1), BRIGHT_RATE));
   }
 
   /** A soft plucked tone for the sound effects: sharp attack, fading tail. */

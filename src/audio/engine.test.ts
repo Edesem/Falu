@@ -19,7 +19,9 @@ class FakeContext {
   state = 'suspended';
   destination = new FakeNode();
   sampleRate = 8000;
-  started: { kind: string; at: number; freq?: number; now?: number }[] = [];
+  started: { kind: string; at: number; freq?: number; now?: number; buffer?: unknown; rate?: number }[] = [];
+  sources: { onended: unknown }[] = [];
+  pans: { pan: FakeParam }[] = [];
   /** When buffers were told to stop. */
   stops: (number | undefined)[] = [];
   buffersMade = 0;
@@ -44,20 +46,26 @@ class FakeContext {
     return osc;
   }
   createConvolver() { return Object.assign(new FakeNode(), { buffer: null as unknown }); }
-  createStereoPanner() { return Object.assign(new FakeNode(), { pan: new FakeParam() }); }
+  createStereoPanner() {
+    const node = Object.assign(new FakeNode(), { pan: new FakeParam() });
+    this.pans.push(node);
+    return node;
+  }
   createBuffer(_c: number, length: number) {
     this.buffersMade++;
     const data = new Float32Array(length);
     return { getChannelData: () => data };
   }
   createBufferSource() {
-    return Object.assign(new FakeNode(), {
+    const src = Object.assign(new FakeNode(), {
       buffer: null as unknown,
       playbackRate: new FakeParam(),
-      start: (at = 0) => this.started.push({ kind: 'noise', at, now: this.currentTime }),
+      start: (at = 0) => this.started.push({ kind: 'noise', at, now: this.currentTime, buffer: src.buffer, rate: src.playbackRate.value }),
       stop: (at?: number) => void this.stops.push(at),
       onended: null as unknown,
     });
+    this.sources.push(src);
+    return src;
   }
 }
 
@@ -378,5 +386,77 @@ describe('volume settings', () => {
     expect(effects.ctx().started).toHaveLength(0);
     effects.engine.play('built');
     expect(effects.ctx().started.length).toBeGreaterThan(0);
+  });
+});
+
+describe('clicks and work', () => {
+  const ready = (settings?: AudioSettings) => {
+    const { engine, ctx } = setup(settings);
+    engine.unlock();
+    return { engine, ctx: ctx() };
+  };
+  const end = (ctx: FakeContext) => ctx.sources.splice(0).forEach((s) => (s.onended as () => void)());
+
+  it('makes no sound before the audio is awake, nor with the effects off', () => {
+    const { engine, contexts } = setup();
+    engine.tap('menu');
+    engine.work('chop', { gain: 1, pan: 0 });
+    expect(contexts).toHaveLength(0);
+    const quiet = ready(settingsOf({ sfx: 0 }));
+    quiet.engine.tap('menu');
+    quiet.engine.work('chop', { gain: 1, pan: 0 });
+    expect(quiet.ctx.started).toHaveLength(0);
+  });
+
+  it('never plays the same take twice running, and varies its pitch', () => {
+    const { engine, ctx } = ready();
+    for (let i = 0; i < 40; i++) {
+      engine.work('chop', { gain: 1, pan: 0 });
+      end(ctx);
+    }
+    expect(ctx.started).toHaveLength(40);
+    for (let i = 1; i < 40; i++) expect(ctx.started[i].buffer).not.toBe(ctx.started[i - 1].buffer);
+    expect(new Set(ctx.started.map((s) => s.buffer)).size).toBeGreaterThan(3);
+    expect(new Set(ctx.started.map((s) => s.rate)).size).toBeGreaterThan(20);
+  });
+
+  it('plays work softer and to the side as it is heard', () => {
+    const { engine, ctx } = ready();
+    const level = (gain: number) => {
+      const before = ctx.gains.length;
+      engine.work('mine', { gain, pan: 0.4 });
+      return ctx.gains[before].gain.value;
+    };
+    const loud = level(1);
+    expect(level(0.2)).toBeLessThan(loud * 0.5);
+    expect(ctx.pans.at(-1)!.pan.value).toBeCloseTo(0.4);
+  });
+
+  it('keeps a busy village from piling up, but always answers a click', () => {
+    const { engine, ctx } = ready();
+    for (let i = 0; i < 50; i++) engine.work('build', { gain: 1, pan: 0 });
+    const busy = ctx.started.length;
+    expect(busy).toBeGreaterThan(3);
+    expect(busy).toBeLessThan(13);
+    engine.tap('pick');
+    expect(ctx.started).toHaveLength(busy + 1);
+    end(ctx);
+    engine.work('build', { gain: 1, pan: 0 });
+    expect(ctx.started).toHaveLength(busy + 2);
+  });
+
+  it('drops blows struck while the browser holds the audio, rather than playing them all at once after', () => {
+    const { engine, ctx } = ready();
+    ctx.state = 'suspended';
+    engine.work('chop', { gain: 1, pan: 0 });
+    expect(ctx.started).toHaveLength(0);
+  });
+
+  it('keeps room for a blow close by among many faint ones', () => {
+    const { engine, ctx } = ready();
+    for (let i = 0; i < 50; i++) engine.work('chop', { gain: 0.05, pan: 0 });
+    const faint = ctx.started.length;
+    engine.work('chop', { gain: 1, pan: 0 });
+    expect(ctx.started).toHaveLength(faint + 1);
   });
 });
