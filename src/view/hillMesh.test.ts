@@ -281,9 +281,9 @@ describe('the hills colour map', () => {
     expect(hills.castShadow).toBe(true);
   });
 
-  it('has mountains that cast and receive shadows too', () => {
+  it('keeps the far ridges, which lie outside every shadow box, out of the shadow pass', () => {
     const { mountains } = buildSurroundings(hilliest);
-    expect(mountains.castShadow).toBe(true);
+    expect(mountains.castShadow).toBe(false);
     expect(mountains.receiveShadow).toBe(true);
   });
 });
