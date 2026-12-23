@@ -14,6 +14,7 @@ import { dailyGrain, dailyProduction, gainSkill } from './jobs';
 import { winterEvening } from './fono';
 import { regrowForests } from './nodes';
 import { dailyGathering, nightStartOf, runOrders, startDay, stepWork } from './orders';
+import { arriveAtPlaces, dailyPlaces, noticePlaces } from './places';
 import { startSeason } from './seasons';
 import { activeFamilies, ageGroupOf, RESOURCES, type GameState, type Resources } from './state';
 import { checkTier, ruleModifier } from './progression';
@@ -93,6 +94,7 @@ export function advanceDay(state: GameState, sightFrom = 0): void {
   if (isProduct('grain')) addStock(state, 'grain', dailyGrain(state)); // the fields' side stock, before the mill runs
   stepWork(state, 1, nightStartOf(state)); // plays out whatever is left of today's gathering
   runWorkshops(state); // on what the stores hold after the day's work
+  arriveAtPlaces(state, 1); // before the walks are counted on into tomorrow
   runOrders(state);
   gainSkill(state);
   const { eaten, burned } = heatAndFeed(state);
@@ -130,6 +132,8 @@ export function advanceDay(state: GameState, sightFrom = 0): void {
   }
   updateNextFestival(state);
   returnLent(state);
+  noticePlaces(state);
+  dailyPlaces(state);
   rollEvent(state); // after the festival and market are known, so it never lands on them
   checkTier(state); // the tier's requirements are met by the day's work
   // Goals are checked once a day, after the season has turned: a lapsed one is dropped and the strip is topped up.

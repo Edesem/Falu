@@ -6,6 +6,7 @@ import type { FameRecord } from './fame';
 import { sexOf } from './names';
 import { generateNodes, type GameNode, type NodeKind } from './nodes';
 import { REGIONS, mapDimensionsFor, regionIndexFor, terrainStyleFor, type NewGameOptions } from './newGame';
+import { placeHiddenPlaces } from './places';
 import { placeEntranceSign } from './sign';
 import { generateMap, type Building, type BuildingKind, type GameMap, type Plot } from './map';
 import { settleTier, takePresent } from './progression';
@@ -173,6 +174,8 @@ export type Task =
       path?: [number, number][];
       /** How far along the walk they are at the start of the day (0..1); they stay once they arrive. */
       walked: number;
+      /** The hidden place they were sent to look at; reaching it opens its card. */
+      placeId?: number;
       previousJob: Job;
     };
 
@@ -255,6 +258,10 @@ export interface GameState {
   explored: number[];
   /** Foot-path wear (see `wear.ts`): the worn cells of a coarse sampling lattice, by `cx,cy` cell, as 0..1. Sparse, so a save holds only the marks. */
   wear: Record<string, number>;
+  /** The hidden places of the land (see `places.ts`), found or not. */
+  places: Place[];
+  /** Rumours, finds and results the screen has not yet told the player. */
+  news: string[];
   /** Finite trees, stones and bushes to gather from. */
   nodes: GameNode[];
   /** Lifetime amounts villagers have gathered by hand, which unlock buildings. */
@@ -289,9 +296,27 @@ export interface GameState {
   events: EventsState;
 }
 
+/** Something to find out in the land; what it is comes from `places.json`. */
+export interface Place {
+  id: number;
+  kind: string;
+  x: number;
+  y: number;
+  /** The day someone first saw it. */
+  seenOn?: number;
+  /** The day the village heard of it. */
+  rumouredOn?: number;
+  /** The day its card was answered: nothing more to find there. */
+  visitedOn?: number;
+  /** No way there was found when the village had this many paths; a new path (a bridge, perhaps) is worth another look. */
+  cutOff?: number;
+  /** A passing place is gone from this day on. */
+  leavesOn?: number;
+}
+
 export interface EventsState {
-  /** The event card waiting for the player's answer. */
-  pending?: { id: string; day: number };
+  /** The event card waiting for the player's answer; `placeId` and `villagerId` when someone reached a hidden place. */
+  pending?: { id: string; day: number; placeId?: number; villagerId?: number };
   history: { id: string; day: number; option: number }[];
   /** The season (days / daysPerSeason) whose event day has been drawn, and that day. */
   scheduledSeason?: number;
@@ -427,6 +452,8 @@ function generateInitialState(seed: number, villageName: string, kind: 'bare' | 
     buildings: [],
     explored: emptyExplored(map0),
     wear: {},
+    places: [],
+    news: [],
     nodes: [],
     gathered: {},
     built: {},
@@ -483,6 +510,7 @@ function generateInitialState(seed: number, villageName: string, kind: 'bare' | 
   fillGoals(state);
   // Last, so it shifts no other ids.
   placeEntranceSign(state);
+  placeHiddenPlaces(state);
   return state;
 }
 

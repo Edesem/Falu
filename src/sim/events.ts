@@ -9,7 +9,10 @@ import { createRng } from './rng';
 import { grantRenown } from './renown';
 import { canWork } from './jobs';
 import { upgradeLevel } from './purchases';
-import { addLog, ageGroupOf, type Culture, type EventsState, type GameState, type Resource } from './state';
+import { reveal } from './fog';
+import { placeDef } from './placeCards';
+import { bringHome, giveRumours, settlePlace, teach } from './places';
+import { addLog, ageGroupOf, type Culture, type EventsState, type GameState, type Place, type Resource, type Villager, type WorkJob } from './state';
 
 /** What an option does when chosen. Every kind is gentle: none can make a family leave (cozy mode or not). */
 export type EventEffect =
@@ -28,12 +31,32 @@ export type EventEffect =
   | { kind: 'riskSheep'; chance: number }
   /** Music points for the next festival's score. */
   | { kind: 'festivalMusic'; points: number }
+  /** Opens the land round the hidden place the card is about. */
+  | { kind: 'reveal'; radius: number }
+  /** The villager who went there gets better at a trade. */
+  | { kind: 'skill'; job: WorkJob; amount: number }
+  /** Sheep or berry bushes set down near the village. */
+  | { kind: 'sheep'; count: number }
+  | { kind: 'bushes'; count: number }
+  /** The village hears of more hidden places. */
+  | { kind: 'rumours'; count: number }
+  /** Goes well with this chance, otherwise not; either way the player is told. */
+  | { kind: 'chance'; chance: number; win: Outcome; lose: Outcome }
   | { kind: 'chronicle'; text: string };
+
+interface Outcome {
+  text: string;
+  effects: EventEffect[];
+}
 
 export interface EventOption {
   label: string;
   /** Resources used up when this option is chosen; it is refused when they are not in store. */
   cost?: Partial<Record<Resource, number>>;
+  /** Something the village must have for this option. */
+  needs?: 'emptyHouse';
+  /** Told to the player once this option is chosen. */
+  result?: string;
   effects: EventEffect[];
 }
 
@@ -63,6 +86,9 @@ export interface EventDef {
   options: [EventOption, EventOption];
 }
 
+/** What a card shows, whatever opened it. */
+export type EventCardDef = Pick<EventDef, 'id' | 'title' | 'text' | 'options'>;
+
 export const EVENTS = data.events as EventDef[];
 
 let catalogue: EventDef[] = EVENTS;
@@ -76,8 +102,9 @@ export function resetEventCatalogue(): void {
   catalogue = EVENTS;
 }
 
-export function eventById(id: string): EventDef | undefined {
-  return catalogue.find((e) => e.id === id);
+/** The card with this id: a seasonal event's, or a hidden place's. */
+export function eventById(id: string): EventCardDef | undefined {
+  return catalogue.find((e) => e.id === id) ?? placeDef(id);
 }
 
 const SEASON_DAYS = balance.daysPerSeason;
@@ -184,7 +211,15 @@ export function isLent(state: GameState, villagerId: number): boolean {
   return state.events.away.some((a) => a.villagerId === villagerId);
 }
 
-function applyEffect(state: GameState, e: EventEffect): void {
+const hasEmptyHouse = (state: GameState) => state.buildings.some((b) => b.kind === 'house' && b.done && b.familyId === undefined);
+
+/** What a hidden place's card is about: the place, and who went there. */
+interface Visit {
+  place?: Place;
+  villager?: Villager;
+}
+
+function applyEffect(state: GameState, e: EventEffect, visit: Visit): void {
   switch (e.kind) {
     case 'resource':
       state.resources[e.resource] = Math.max(0, state.resources[e.resource] + e.amount);
@@ -193,7 +228,7 @@ function applyEffect(state: GameState, e: EventEffect): void {
       state.festival.joyUntilDay = Math.max(state.festival.joyUntilDay ?? 0, state.day + e.days);
       return;
     case 'renown':
-      grantRenown(state, e.amount, 'a neighbourly deed');
+      grantRenown(state, e.amount, visit.place ? 'a find in the land around' : 'a neighbourly deed');
       return;
     case 'lend':
       lend(state, e.count, e.days);
@@ -202,7 +237,7 @@ function applyEffect(state: GameState, e: EventEffect): void {
       addGoal(state, e.id);
       return;
     case 'newcomer':
-      if (!state.settlers && state.buildings.some((b) => b.kind === 'house' && b.done && b.familyId === undefined)) {
+      if (!state.settlers && hasEmptyHouse(state)) {
         state.settlers = generateCandidate(state);
         addLog(state, `The ${state.settlers.surname} family asks to settle in the empty house.`, true);
       }
@@ -232,7 +267,43 @@ function applyEffect(state: GameState, e: EventEffect): void {
     case 'chronicle':
       addLog(state, e.text, true);
       return;
+    case 'reveal':
+      if (visit.place) reveal(state, visit.place.x, visit.place.y, e.radius);
+      return;
+    case 'skill':
+      teach(visit.villager, e.job, e.amount);
+      return;
+    case 'sheep':
+      bringHome(state, 'sheep', e.count);
+      return;
+    case 'bushes':
+      bringHome(state, 'bush', e.count);
+      return;
+    case 'rumours':
+      giveRumours(state, e.count);
+      return;
+    case 'chance': {
+      const roll = rngFor(state, 0x6a09e667 ^ (visit.place?.id ?? 0))();
+      const outcome = roll < e.chance ? e.win : e.lose;
+      tell(state, outcome.text);
+      for (const inner of outcome.effects) applyEffect(state, inner, visit);
+      return;
+    }
   }
+}
+
+/** Tells the player how it went, and writes it in the chronicle. */
+function tell(state: GameState, text: string): void {
+  state.news.push(text);
+  addLog(state, text, true);
+}
+
+/** Why the village cannot choose this option, or null. */
+export function optionProblem(state: GameState, opt: EventOption): string | null {
+  const short = (Object.entries(opt.cost ?? {}) as [Resource, number][]).find(([r, n]) => state.resources[r] < n);
+  if (short) return `Not enough ${short[0]}`;
+  if (opt.needs === 'emptyHouse' && !hasEmptyHouse(state)) return 'You need an empty house first';
+  return null;
 }
 
 /** The `answerEvent` command: pays the option's cost, applies its effects and files the event in the history. */
@@ -242,13 +313,16 @@ export function answerEvent(state: GameState, option: number): string | null {
   if (!pending || !def) return 'Nothing to decide';
   const opt = def.options[option];
   if (!opt) return 'No such choice';
+  const problem = optionProblem(state, opt);
+  if (problem) return problem;
   const cost = Object.entries(opt.cost ?? {}) as [Resource, number][];
-  for (const [r, n] of cost) if (state.resources[r] < n) return `Not enough ${r}`;
   for (const [r, n] of cost) state.resources[r] -= n;
   state.events.pending = undefined;
-  state.events.history.push({ id: def.id, day: state.day, option });
+  const visit: Visit = pending.placeId === undefined ? {} : { place: settlePlace(state, pending.placeId), villager: state.villagers.find((v) => v.id === pending.villagerId) };
+  if (!visit.place) state.events.history.push({ id: def.id, day: state.day, option });
   addLog(state, `${def.title}: ${opt.label}.`, true);
-  for (const e of opt.effects) applyEffect(state, e);
+  if (opt.result) tell(state, opt.result);
+  for (const e of opt.effects) applyEffect(state, e, visit);
   return null;
 }
 

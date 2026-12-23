@@ -689,6 +689,19 @@
     "tools": { "cost": 80, "bonus": 0.05, "max": 3 },
     "hire": { "cost": 150 }
   },
+  "places": {
+    "minFromHome": 16,
+    "spacing": 9,
+    "room": 1.2,
+    "radius": 0.6,
+    "edge": 3,
+    "tries": 600,
+    "maxChecks": 60000,
+    "nearWalk": 25,
+    "farWalk": 50,
+    "passingReach": [12, 45],
+    "homeReach": [4, 15]
+  },
   "events": {
     "chancePerSeason": 0.8,
     "firstDay": 15
@@ -770,6 +783,7 @@
     "engagementMaxSeasons": 3
   },
   "nodes": {
+    "nearHomeTries": 400,
     "stone": {
       "count": [
         60,

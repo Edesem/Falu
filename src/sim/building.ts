@@ -29,6 +29,7 @@ import {
 import { isSapling, isStump, type GameNode } from './nodes';
 import { endOrdersInside, endTask, markBuilt } from './orders';
 import { pathSamples } from './paths';
+import { placeDef } from './placeCards';
 import { streamBox } from './streams';
 import { nearestOnPolyline, type NearestOnPolyline, type Pt } from './spline';
 import { terrainHeight } from './terrain';
@@ -185,6 +186,7 @@ function siteProblem(state: GameState, o: Obb, rule: PlacementRule | 'plot-site'
   for (const path of state.map.paths) {
     if (obbPolylineDistance(o, pathSamples(path)) < path.width / 2 + PL.pathClearance - TOLERANCE) return 'Too close to the path';
   }
+  for (const p of state.places) if (obbCircleOverlap(o, [p.x, p.y], balance.places.radius)) return `The ${placeDef(p.kind)?.name.toLowerCase()} is in the way`;
   const box = aabbOfObb(o);
   for (const n of state.nodes) {
     const r = PL.nodeRadius[n.kind];

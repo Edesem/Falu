@@ -52,6 +52,7 @@ export function bareWorld(seed = 1): GameState {
   s.explored.fill(1);
   unlockAll(s);
   s.nodes = [];
+  s.places = [];
   s.buildings = [];
   s.plots = [];
   s.map.paths = [];
