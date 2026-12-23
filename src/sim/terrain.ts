@@ -450,13 +450,16 @@ export function generateTerrain(seed: number, W: number, H: number, clearing: Re
     roomOk: (list) => roomWith(lake?.polygon, list),
   };
   let streams = generateStreams(waterRng, streamContext, plan);
-  // Very hilly land can refuse every course under the hill limit. Where the player asked for streams, or the map has no
-  // other water, the limit is loosened until one can be laid.
-  if (!lake || (asked.rivers ?? 0) + (asked.creeks ?? 0) > 0) {
-    for (const hillLimit of M.streams.hillLimitRetries) {
-      if (streams.length || plan.rivers + plan.creeks === 0) break;
-      streams = generateStreams(waterRng, { ...streamContext, hillLimit }, plan);
-    }
+  // Very hilly land can refuse every course under the hill limit. Where that leaves out a kind of stream the player asked
+  // for, or leaves the map without the water planned for it, the limit is loosened until it can be laid.
+  const lacking = (list: Stream[]) =>
+    Number(!!asked.rivers && !list.some((s) => s.kind === 'river')) +
+    Number(!!asked.creeks && !list.some((s) => s.kind === 'creek')) +
+    Number(!lake && !list.length && plan.rivers + plan.creeks > 0);
+  for (const hillLimit of M.streams.hillLimitRetries) {
+    if (!lacking(streams)) break;
+    const looser = generateStreams(waterRng, { ...streamContext, hillLimit }, plan);
+    if (lacking(looser) < lacking(streams)) streams = looser;
   }
   // Unless the player asked for none, a map has water however the dice fall: if no stream could be laid, a small lake takes the place of the one that was not rolled.
   // (A player who asked for no lake gets no lake.)

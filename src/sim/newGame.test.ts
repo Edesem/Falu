@@ -137,6 +137,11 @@ describe('water options', () => {
     expect(w.lake).toBe(false);
     expect(w.rivers + w.creeks).toBeGreaterThan(0);
   });
+  it('a river asked for is laid even where creeks fit under the hill limit and it does not (#394)', () => {
+    const w = water(3, { terrain: 'hilly', rivers: 'one', creeks: 'many' });
+    expect(w.rivers).toBeGreaterThan(0);
+    expect(w.creeks).toBeGreaterThan(0);
+  });
   it('leaving water unset changes nothing', () => {
     expect(createInitialState(9, 'T', 'bare', {}).map.streams).toEqual(createInitialState(9, 'T', 'bare', { lake: undefined }).map.streams);
   });
