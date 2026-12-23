@@ -1,12 +1,14 @@
 import balance from './balance.json';
 import { addBuilding, groundProblem, poseObb, spotKey } from './building';
 import { applyCommand } from './commands';
-import type { BuildingKind } from './map';
+import type { Building, BuildingKind } from './map';
 import { routeBetween } from './pathfinding';
 import { pointInObb } from './geom';
+import { doorPoint, moveDoorsOut } from './orders';
+import { stepRounds } from './rounds';
 import { deserialize, serialize } from './save';
-import { solidBox } from './solid';
-import { createFullVillage, createInitialState, type GameState, type Task } from './state';
+import { inSolid, solidBox } from './solid';
+import { createFullVillage, createInitialState, type GameState, type Round, type Task } from './state';
 
 const STEP = (balance.placement.rotationStep * Math.PI) / 180;
 
@@ -115,6 +117,61 @@ describe('turning a finished building', () => {
     for (let i = 0; i < 6; i++) expect(rotate(s, hall.id, 1)).toBeNull();
     expect(pointInObb(old, solidBox(hall))).toBe(true);
     expect(pointInObb(task.door!, solidBox(hall))).toBe(false);
+  });
+
+  /** Two huts, and the first villager carrying wood to the first one (their own). */
+  function twoHuts() {
+    const s = createInitialState(1);
+    const own = built(s, 'woodcutterHut');
+    const other = addBuilding(s, 'woodcutterHut', { x: own.x + 6, y: own.y, rot: 0 }, { done: true });
+    for (const v of s.villagers) v.job = 'idle';
+    const v = s.villagers[0];
+    v.job = 'woodcutter';
+    const round: Round = { job: 'woodcutter', leg: 'back', t: 0.5, at: [own.x, own.y + 3], door: doorPoint(own) };
+    v.round = round;
+    return { s, own, other, v, round };
+  }
+
+  /** A clear side of the woodcutter's own hut. */
+  function expectOwnSide(s: GameState, own: Building, door: [number, number]) {
+    expect(Math.hypot(door[0] - own.x, door[1] - own.y)).toBeCloseTo(own.w / 2 + 0.25, 5);
+    expect(inSolid(s.buildings, ...door)).toBe(false);
+  }
+
+  it("does not send a woodcutter to another hut's door when turning it covers theirs", () => {
+    const { s, own, other, round } = twoHuts();
+    // The other hut's walls now stand over the door the load was bound for.
+    [other.x, other.y] = round.door!;
+    moveDoorsOut(s, other);
+    expectOwnSide(s, own, round.door!);
+  });
+
+  it('does not send a woodcutter back to their own door while another building stands on it', () => {
+    const { s, own, other, round } = twoHuts();
+    // An earlier turn walled in their own door; this one covers where the load went instead.
+    [other.x, other.y] = round.door!;
+    round.door = [other.x + 8, other.y];
+    const barn = addBuilding(s, 'storehouse', { x: round.door[0], y: round.door[1], rot: 0 }, { done: true });
+    moveDoorsOut(s, barn);
+    expectOwnSide(s, own, round.door!);
+  });
+
+  it('takes the next load to a clear side too while their own door is walled in', () => {
+    const { s, own, other, v, round } = twoHuts();
+    [other.x, other.y] = round.door!;
+    const tree = s.nodes.find((n) => n.kind === 'tree')!;
+    const load = balance.orders.rounds.woodcutter.load;
+    v.carrying = { resource: 'wood', amount: load, hut: load };
+    Object.assign(round, { leg: 'work', nodeId: tree.id, at: [own.x, own.y + 3], door: undefined });
+    stepRounds(s, 0.3, 0.3001);
+    expectOwnSide(s, own, round.door!);
+  });
+
+  it("sends a woodcutter to their own turned hut's new door", () => {
+    const { s, own, round } = twoHuts();
+    round.door = [own.x, own.y];
+    moveDoorsOut(s, own);
+    expect(round.door).toEqual(doorPoint(own));
   });
 
   it('does not call a turned building new in the village log', () => {
