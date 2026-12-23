@@ -15,7 +15,7 @@ import { explorers, isKnown, placeDef, rumourText } from '../sim/places';
 import { ageGroupOf, familyOf, JOBS, type GameState, type Job, type Resource, type Task, type Villager } from '../sim/state';
 import { BUILDING_LABELS, CULTURE_LABELS, JOB_LABELS } from './labels';
 import { NODE_LABELS, NODE_YIELD_LABELS, RESOURCE_LABELS } from './labels';
-import { goodName, isProduct, productDefs, recipes, stockOf, workshopJobsOf, workshopStatus } from '../sim/workshops';
+import { goodName, isProduct, outputsOf, productDefs, recipes, stockOf, workshopJobsOf, workshopStatus } from '../sim/workshops';
 import type { BuildingKind } from '../sim/map';
 import { HOUSE_UPGRADES, WASH_COLOURS, upgradePercent, upgradeProblem, type UpgradeId } from '../sim/houseUpgrades';
 import { PixelSelect } from './PixelSelect';
@@ -348,11 +348,11 @@ function SiteProgress({ status }: { status: SiteStatus }) {
 function WorkshopCard({ state, job }: { state: GameState; job: string }) {
   const recipe = recipes()[job];
   const st = workshopStatus(state, job);
-  const list = (r: Record<string, number>) => Object.entries(r).map(([id, n]) => `${n} ${goodName(id).toLowerCase()}`).join(' + ');
+  const list = (r: Record<string, number>) => Object.entries(r).map(([id, n]) => `${Math.round(n * 100) / 100} ${goodName(id).toLowerCase()}`).join(' + ');
   return (
     <>
       <p>
-        {JOB_LABELS[job as Job]}: {list(recipe.inputs)} <Icon name="next" size={11} /> <span className="sr-only">makes</span> {list(recipe.outputs)}
+        {JOB_LABELS[job as Job]}: {list(recipe.inputs)} <Icon name="next" size={11} /> <span className="sr-only">makes</span> {list(outputsOf(state, recipe))}
       </p>
       {Object.entries(recipe.regionBonus ?? {}).map(([region, k]) => (
         <p key={region} className="muted">

@@ -77,11 +77,16 @@ export function fonoWarmToday(state: GameState): boolean {
   return fonoCanHeat(state, dailyProduction(state).wood ?? 0);
 }
 
+/** The working-age people in a job, and those of them with a place in a finished building: the most productive ones, as many as there are places. */
+export function placedWorkers(state: GameState, job: WorkJob): { workers: Villager[]; placed: Villager[] } {
+  const workers = state.villagers.filter((v) => v.job === job && canWork(v));
+  workers.sort((a, b) => workerOutputMultiplier(state, b) - workerOutputMultiplier(state, a) || a.id - b.id);
+  return { workers, placed: workers.slice(0, jobCapacity(state, job)) };
+}
+
 /** The spinners (or wool spinners) who have a place at the spinning house: the most productive working-age ones, as many as it has places. */
 export function placedSpinners(state: GameState, job: 'spinner' | 'woolSpinner' = 'spinner'): Set<Villager> {
-  const spinners = state.villagers.filter((v) => v.job === job && canWork(v));
-  spinners.sort((a, b) => workerOutputMultiplier(state, b) - workerOutputMultiplier(state, a) || a.id - b.id);
-  return new Set(spinners.slice(0, jobCapacity(state, job)));
+  return new Set(placedWorkers(state, job).placed);
 }
 
 /** The log line for a hut job whose last node in reach has just been used up. */
