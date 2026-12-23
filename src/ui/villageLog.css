@@ -46,5 +46,6 @@
 /* On a narrow window the menu needs the whole width: the goals, hidden places and minimap over it step aside meanwhile. */
 @media (max-width: 640px) {
   .stage:has(.log-panel) :is(.goals-strip, .goals-min, .discoveries, .minimap-frame, .map-min) { display: none; }
+  .stage:has(.log-panel) .map-corner { min-height: 0; }
   .news-row { gap: 6px; }
 }

@@ -8,24 +8,20 @@ import { openSaveStorage } from './saveCache';
 import { SavedMessage } from './SavedMessage';
 import { useClickSounds } from './clickSounds';
 import { DayBanner } from './DayBanner';
-import { Decisions } from './Decisions';
 import { EventCard } from './EventCard';
 import { DevMenu } from './DevMenu';
-import { Settlers } from './Settlers';
-import { Discoveries } from './Discoveries';
 import { Dock } from './Dock';
 import { FestivalResult } from './FestivalResult';
 import { GoalsStrip } from './GoalsStrip';
 import { Hints } from './Hints';
-import { Inspector } from './Inspector';
 import { MarketDay } from './MarketDay';
 import { Notice } from './Notice';
+import { RightColumn } from './RightColumn';
 import { UnlockCelebration } from './UnlockCelebration';
 import { TierUp } from './TierUp';
 import { SeasonSummary } from './SeasonSummary';
 import { leaveGame } from './leaveGame';
 import { MainMenu } from './MainMenu';
-import { Minimap } from './Minimap';
 import { TopBar } from './TopBar';
 import { PhotoMode } from './PhotoMode';
 import { UiProvider, useUi } from './uiState';
@@ -86,21 +82,13 @@ function Game({ onNewGame }: { onNewGame: () => void }) {
           <>
             <Hints />
             <GoalsStrip />
-            <div className="alerts">
-              <Decisions />
-              <Settlers />
-              <Inspector />
-            </div>
+            <RightColumn />
             <Notice />
             <DayBanner />
             <SavedMessage />
             <UnlockCelebration />
             <TierUp />
             <Dock />
-            <div className="map-corner">
-              <Discoveries />
-              <Minimap />
-            </div>
             <DevMenu />
           </>
         )}

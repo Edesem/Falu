@@ -3,6 +3,7 @@
 const fsModule = 'node:fs';
 const { readFileSync } = (await import(/* @vite-ignore */ fsModule)) as { readFileSync(path: URL, encoding: 'utf8'): string };
 const css = readFileSync(new URL('./styles.css', import.meta.url), 'utf8');
+const logCss = readFileSync(new URL('./villageLog.css', import.meta.url), 'utf8');
 const villageCss = readFileSync(new URL('./villagePanel.css', import.meta.url), 'utf8');
 
 /** The declarations of every rule whose selector list contains this exact selector. */
@@ -89,13 +90,69 @@ describe('cross-stitch band', () => {
 });
 
 describe('the villager menu', () => {
-  it('has the right-hand column to itself: hidden places step aside and it stops above the minimap', () => {
+  it('has the right-hand column to itself: hidden places step aside', () => {
     expect(declarationsFor('.stage:has(.villager-card) .discoveries')).toMatch(/display:\s*none/);
-    expect(declarationsFor('.stage:has(.villager-card) .alerts')).toMatch(/max-height:/);
+    // With the list gone the corner keeps no room for it.
+    expect(declarationsFor('.stage:has(.villager-card) .map-corner:has(.minimap-frame)')).toMatch(/min-height:\s*auto/);
   });
 
   it('ties the family trade note to its part of the bar by colour', () => {
     expect(declarationsFor('.skill-note .icon')).toMatch(/color:\s*var\(--river\)/);
     expect(declarationsFor('.skill-bar .family-part')).toMatch(/background:\s*var\(--river\)/);
+  });
+});
+
+describe('the right-hand column', () => {
+  it('lays the cards and the corner out one under the other, neither placed on its own', () => {
+    expect(declarationsFor('.right-column')).toMatch(/flex-direction:\s*column/);
+    expect(declarationsFor('.alerts')).not.toMatch(/position:\s*absolute/);
+    expect(declarationsFor('.map-corner')).not.toMatch(/position:\s*absolute/);
+    expect(declarationsFor('.alerts')).toMatch(/min-height:\s*0/);
+    expect(declarationsFor('.alerts')).toMatch(/overflow-y:\s*auto/);
+  });
+
+  it('gives up the list of hidden places before a card has to scroll, but keeps room for its heading and the map', () => {
+    expect(declarationsFor('.map-corner')).toMatch(/flex:\s*0 1000 auto/);
+    // No taller than the map as drawn, which is narrower on a phone, plus the heading.
+    expect(declarationsFor('.map-corner:has(.minimap-frame)')).toMatch(/min-height:\s*min\(220px, calc\(26vw \+ 70px\)\)/);
+    expect(declarationsFor('.discoveries')).toMatch(/min-height:\s*0/);
+    expect(declarationsFor('.discoveries')).toMatch(/overflow-y:\s*auto/);
+  });
+});
+
+describe('the right-hand column, edge cases', () => {
+  it('keeps the cards clear of the dock with the map minimized, and lets the list shrink then too', () => {
+    expect(declarationsFor('.map-corner')).toMatch(/min-height:\s*100px/);
+  });
+
+  it('holds no room open for a corner the News panel has hidden', () => {
+    expect(logCss).toMatch(/\.stage:has\(\.log-panel\) \.map-corner \{ min-height: 0; \}/);
+  });
+
+  it('keeps the focus ring of a hidden place inside the scrolling list', () => {
+    expect(declarationsFor('.app .discoveries .place:focus-visible')).toMatch(/outline-offset:\s*0/);
+  });
+});
+
+describe('the right-hand column on a short screen', () => {
+  it('shrinks the corner while a card is up, so the card keeps most of the column', () => {
+    const short = css.match(/@media \(max-height: 560px\) \{([\s\S]*?)\n\}/)?.[1] ?? '';
+    expect(short).toMatch(/\.stage:has\(\.alerts > \*\) \.discoveries \{ display: none; \}/);
+    expect(short).toMatch(/\.minimap-frame \{ width: 120px; \}/);
+    expect(short).toMatch(/\.map-corner:has\(\.minimap-frame\) \{ min-height: 100px; \}/);
+  });
+});
+
+describe('the ☰ menu', () => {
+  it('drops over the corner map and the hidden places, but under the dialogs', () => {
+    const layer = (selector: string) => Number(declarationsFor(selector).match(/z-index:\s*(\d+)/)?.[1] ?? 0);
+    expect(layer('.topbar')).toBeGreaterThan(layer('.map-corner'));
+    expect(layer('.topbar')).toBeLessThan(layer('.modal-backdrop'));
+  });
+
+  it('does not hide the name of a villager hovered near the top of the view', () => {
+    const layer = (selector: string) => Number(declarationsFor(selector).match(/z-index:\s*(\d+)/)?.[1] ?? 0);
+    expect(layer('.name-badge')).toBeGreaterThan(layer('.topbar'));
+    expect(layer('.name-badge')).toBeLessThan(layer('.modal-backdrop'));
   });
 });
