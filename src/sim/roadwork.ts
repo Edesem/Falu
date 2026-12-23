@@ -4,11 +4,10 @@
  */
 import balance from './balance.json';
 import { builderSite } from './houseUpgrades';
-import { currentSpot, deposit, doorPoint, leadActive, villageCentre, wakesAt, walkUnitsPerSecond, wayTo, yardOf } from './orders';
+import { builderPosition, currentSpot, deposit, doorPoint, leadActive, villageCentre, wakesAt, walkUnitsPerSecond, wayTo, yardOf } from './orders';
 import { pathSamples, pointAtLength } from './paths';
 import { findPath } from './pathfinding';
 import { travelAlong, travelLength } from './roads';
-import { buildSpot } from './slots';
 import { polylineLength } from './spline';
 import type { Path } from './map';
 import type { GameState, Villager } from './state';
@@ -69,11 +68,11 @@ export function startFromNearSide(s: GameState): void {
 
 /** Where a builder sets out from: where they are on the way somewhere, at their site, waiting, or where they slept (home or a camp). */
 function setOffPoint(s: GameState, v: Villager): [number, number] {
-  if (leadActive(s, v, s.dayClock)) return currentSpot(s, v, s.dayClock);
   // At first light they are still at home.
   const atWork = s.dayClock > 0;
   const site = atWork ? builderSite(s) : undefined;
-  if (site) return buildSpot(s, site, v.id);
+  if (site) return builderPosition(s, v, site);
+  if (leadActive(s, v, s.dayClock)) return currentSpot(s, v, s.dayClock);
   if (atWork && v.stay) return [v.stay.x, v.stay.y];
   return wakesAt(s, v) ?? yardOf(s, v);
 }
