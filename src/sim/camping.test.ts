@@ -7,6 +7,7 @@ import { arriveAtPlaces } from './places';
 import { campTonight, villagerPosition } from './positions';
 import { deserialize, serialize } from './save';
 import { createInitialState, type GameState, type Villager } from './state';
+import { GameStore } from './store';
 import { addHouseOnNewPlot, bareWorld } from './testing/testPose';
 import { advanceDay } from './tick';
 
@@ -174,6 +175,43 @@ describe('camping when dark falls far from home', () => {
     addBuilding(s, 'green', { x: home[0] + 5, y: home[1] + 6, rot: 0 }, { done: true });
     s.festival.history = [{ id: 'harvest', day: s.day, held: true, score: 1 }];
     expect(campTonight(s, who)).toBeUndefined();
+  });
+
+  it('keeps to where everyone slept when jobs change after dark', () => {
+    const { s, who, home } = stage();
+    const at = spotAway(s, home, FAR + 5);
+    addBuilding(s, 'quarry', { x: at[0], y: at[1], rot: 0 }, { done: true });
+    s.villagers = [who];
+    who.job = 'miner';
+    const g = new GameStore(s);
+    g.setDayFraction(0.9);
+    const camp = campTonight(s, who)!;
+    expect(camp).toBeDefined();
+    expect(g.dispatch({ type: 'changeJobCount', job: 'miner', delta: -1 })).toBeNull();
+    expect(who.job).toBe('idle');
+    expect(villagerPosition(s, who, 0.95, true)).toEqual(camp);
+    g.skipDays(1);
+    expect(who.camp).toEqual({ x: camp[0], y: camp[1] });
+    // The other way round: an idler in bed is not whisked off to the quarry.
+    g.skipDays(1);
+    expect(who.camp).toBeUndefined();
+    g.setDayFraction(0.9);
+    expect(g.dispatch({ type: 'changeJobCount', job: 'miner', delta: 1 })).toBeNull();
+    expect(who.job).toBe('miner');
+    expect(isIndoors(s, who, 0.999)).toBe(true);
+    g.skipDays(1);
+    expect(who.camp).toBeUndefined();
+  });
+
+  it('decides afresh when a game saved in the evening is loaded, as its day starts over', () => {
+    const { s, who, home } = stage();
+    go(who, home, spotAway(s, home, FAR + 2), 1);
+    const g = new GameStore(s);
+    g.setDayFraction(0.9);
+    const back = deserialize(serialize(s));
+    const same = back.villagers.find((v) => v.id === who.id)!;
+    endTask(back, same, 0.1);
+    expect(campTonight(back, same)).toBeUndefined();
   });
 
   it('a new village camps nobody', () => {

@@ -55,6 +55,17 @@ describe('where a camp is pitched', () => {
   });
 });
 
+describe('a camp where dark falls on a bridge', () => {
+  it('is pitched on the bank, not in the water', () => {
+    const w = campedVillage(0);
+    w.map.regions = [{ kind: 'pond', points: [[18.2, 12.2], [21.8, 12.2], [21.8, 15.8], [18.2, 15.8]] }];
+    const [site] = campSites(w, [{ id: 1, at: [20, 14] }]);
+    expect(blockedAt(w, site.x, site.y)).toBe(false);
+    expect(blockedAt(w, ...site.fire)).toBe(false);
+    expect(dist([site.x, site.y], [20, 14])).toBeLessThan(5);
+  });
+});
+
 describe('the camp model', () => {
   it('is a small tent: a grown-up has to stoop to get in, and can lie down inside', () => {
     const tent = buildCamp().getObjectByName('tent')!;
@@ -124,9 +135,8 @@ describe('camps through the evening and the morning', () => {
       expect(dist(night.at, [site.x, site.y])).toBeLessThan(1e-6);
     }
     for (const v of [me, other]) v.camp = { x: at[0], y: at[1] };
-    expect(dist(see(0).at, [site.x, site.y])).toBeLessThan(1e-6);
-    // Out again, joining whatever walk their day begins with.
-    expect(see(0.005, [41, 14])).toEqual({ at: [41, 14], inside: false });
+    // Out by the fire from the first moment: the game may be paused there, and nobody can stand up in the tent.
+    expect(see(0)).toEqual({ at, inside: false });
   });
 
   it('leave everyone who is not camping where they are', () => {

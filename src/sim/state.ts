@@ -222,6 +222,8 @@ export interface Villager {
   stay?: { x: number; y: number };
   /** Where they camped last night, too far off to go home: today starts there. Missing when they slept at home. */
   camp?: { x: number; y: number };
+  /** Where they camp tonight, once dark has fallen (`GameState.campsOn`). */
+  tent?: { x: number; y: number };
   skills: Partial<Record<WorkJob, number>>;
   /** Stored for people born in the game; older saves fall back to the given name. */
   sex?: 'f' | 'm';
@@ -246,6 +248,8 @@ export interface GameState {
   day: number;
   /** How far through today (0..1) the villagers' work has been played out. Live gathering runs up to here; a new day starts it at 0. */
   dayClock: number;
+  /** The day whose night's camps are settled: from dark on, nothing the player changes moves anyone in or out of a tent. */
+  campsOn?: number;
   resources: Resources;
   /** Stocks of the products made by workshops (see `workshops.ts`); only ids in `balance.products`. */
   products: Record<string, number>;

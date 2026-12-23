@@ -21,6 +21,8 @@ const TENT_GAP = 0.6;
 const FIRE_GAP = 0.42;
 /** People this near each other share one camp. */
 const SHARE = 1.6;
+/** How many units further off a camp may be pitched when there is no clear ground right there. */
+const STEPS_OFF = 5;
 /** How long, as a fraction of a day, a tent takes to go up at dusk and to be packed at dawn (about two seconds). */
 const PITCH = 0.008;
 /** When campers leave the fire and turn in for the night: about eight seconds after dark stops them. */
@@ -54,12 +56,15 @@ export function campSites(s: GameState, campers: readonly Camper[]): CampSite[] 
     const [px, py] = group[0].at;
     let best: CampSite | undefined;
     let fewest = Infinity;
-    for (let k = 0; k < 16 && fewest > 0; k++) {
+    for (let k = 0; k < 16 * STEPS_OFF && fewest > 0; k++) {
       // From the first camper's id, so neighbouring camps do not all face one way.
       const a = group[0].id * 2.4 + (k * Math.PI) / 8;
       const [ux, uy] = [Math.cos(a), Math.sin(a)];
-      const [x, y] = [px - ux * TENT_GAP, py - uy * TENT_GAP];
-      const fire: Point = [px + ux * FIRE_GAP, py + uy * FIRE_GAP];
+      // With no clear ground round them (dark fell on a bridge), a few steps further off.
+      const off = Math.floor(k / 16);
+      const [cx, cy] = [px - ux * off, py - uy * off];
+      const [x, y] = [cx - ux * TENT_GAP, cy - uy * TENT_GAP];
+      const fire: Point = [cx + ux * FIRE_GAP, cy + uy * FIRE_GAP];
       const corners = [[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([i, j]): Point => [
         x + ux * i * TENT.halfLength - uy * j * TENT.halfWidth,
         y + uy * i * TENT.halfLength + ux * j * TENT.halfWidth,
@@ -251,24 +256,17 @@ export class Camps {
 
   /**
    * Where to draw a villager who `villagerPosition` has standing at `at`: campers go in by the tent's opening at `TURN_IN`
-   * and come out at dawn. `inside` is when they are out of sight. Anyone else stays where they are.
+   * and are out by the fire again at dawn. `inside` is when they are out of sight. Anyone else stays where they are.
    */
   place(villagerId: number, at: Point, dayFraction: number): { at: Point; inside: boolean } {
     const site = this.sites.find((c) => c.folk.includes(villagerId));
-    const evening = dayFraction >= WORK_DAY.leaveWork;
-    if (!site || (evening && dayFraction < TURN_IN)) return { at, inside: false };
+    if (!site || dayFraction < TURN_IN) return { at, inside: false };
     const spot = this.spots.get(villagerId)!;
     const door: Point = [site.x + Math.sin(site.turn) * TENT.halfLength, site.y + Math.cos(site.turn) * TENT.halfLength];
     const way: Point[] = [spot, door, [site.x, site.y]];
     const days = pathLength(way) / balance.orders.walkUnitsPerDay;
-    if (evening) {
-      const done = Math.min(1, (dayFraction - TURN_IN) / days);
-      return { at: pointAlong(way, done), inside: done >= 1 };
-    }
-    // Coming out, the walk from the tent melts into the one their day begins with.
-    if (dayFraction >= days) return { at, inside: false };
-    const p = pointAlong(way, 1 - dayFraction / days);
-    return { at: [at[0] + p[0] - spot[0], at[1] + p[1] - spot[1]], inside: false };
+    const done = Math.min(1, (dayFraction - TURN_IN) / days);
+    return { at: pointAlong(way, done), inside: done >= 1 };
   }
 
   /** Where the camps lie on the grass, to press it flat (see `GrassBend`): under each tent, from back to opening, and each fire. */

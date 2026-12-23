@@ -13,7 +13,7 @@ import { askToSettle, assignHouses, holdDueFestivals, updateNextFestival } from 
 import { dailyGrain, dailyProduction, gainSkill } from './jobs';
 import { winterEvening } from './fono';
 import { regrowForests } from './nodes';
-import { pitchCamps } from './positions';
+import { wakeInCamps } from './positions';
 import { dailyGathering, nightStartOf, runOrders, startDay, stepWork } from './orders';
 import { arriveAtPlaces, dailyPlaces, noticePlaces } from './places';
 import { startSeason } from './seasons';
@@ -94,7 +94,7 @@ export function advanceDay(state: GameState, sightFrom = 0): void {
   for (const r of RESOURCES) state.resources[r] += produced[r] ?? 0;
   if (isProduct('grain')) addStock(state, 'grain', dailyGrain(state)); // the fields' side stock, before the mill runs
   stepWork(state, 1, nightStartOf(state)); // plays out whatever is left of today's gathering
-  pitchCamps(state); // before the orders move on: tonight's camps are where dusk found everyone
+  wakeInCamps(state); // before the orders move on: tonight's camps are where dusk found everyone
   runWorkshops(state); // on what the stores hold after the day's work
   runOrders(state);
   gainSkill(state);

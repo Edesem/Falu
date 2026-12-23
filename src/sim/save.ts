@@ -33,6 +33,8 @@ export function deserialize(json: string): GameState {
   const legacy = state as GameState & { unlocked?: string[] };
   // Saves from before villages had names.
   state.products ??= {};
+  // The day starts over, so tonight's camps are yet to be decided.
+  state.campsOn = undefined;
   // Fame arrived without a save-version bump: an older village has none yet.
   state.fame ??= {};
   state.villageName ??= start.defaultVillageName;
@@ -84,6 +86,7 @@ export function deserialize(json: string): GameState {
   for (const v of state.villagers) {
     // A round starts over at dawn; what it already brought in is remembered (`harvest`).
     v.round = undefined;
+    delete v.tent;
     // Leads are timed within the day, which restarts at dawn: one kept would hold the villager frozen until the clock caught up.
     v.lead = undefined;
     if (v.task?.type === 'build') v.task.lead = undefined;

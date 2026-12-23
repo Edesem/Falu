@@ -892,7 +892,7 @@ function settleAtBuilding(s: GameState, v: Villager, b: Building): void {
   v.lead = { x: sx, y: sy, day: s.day, at: s.dayClock };
 }
 
-/** One day of everyone's direct orders: walking, gathering, carrying loads home, building. Runs once tonight's camps are known (`pitchCamps`). */
+/** One day of everyone's direct orders: walking, gathering, carrying loads home, building. Runs once tonight's camps are known (`wakeInCamps`). */
 export function runOrders(s: GameState): void {
   for (const v of s.villagers) {
     const t = v.task;
