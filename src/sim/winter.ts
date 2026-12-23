@@ -77,7 +77,9 @@ export function spoilFood(state: GameState): number {
 const FONO_JOY = 'warm evenings at the fonó';
 const SETTLING_IN = 'still settling in';
 const WISH_REFUSED = 'a child’s wish refused';
-const FESTIVAL_LIFTS = [SETTLING_IN, WISH_REFUSED];
+/** The worries a good festival lifts, and the ones warm evenings at the fonó do. */
+const FESTIVAL_LIFTS = [SETTLING_IN];
+const FONO_LIFTS = [SETTLING_IN, WISH_REFUSED];
 
 /** Whether the family has the warm evenings of a well attended fonó today. */
 function fonoComforts(state: GameState, f: Family): boolean {
@@ -113,8 +115,9 @@ export function familyMood(state: GameState, f: Family): { mood: Mood; reasons: 
   }
   if (f.grievanceUntilDay !== undefined && state.day < f.grievanceUntilDay) reasons.push(WISH_REFUSED);
   const serious = f.cold || f.hungry || f.waitingSinceDay !== undefined;
-  // A good festival lifts feelings (a refused wish, settling in) but not a practical problem like no work or a crowded house.
-  const practical = reasons.some((r) => !FESTIVAL_LIFTS.includes(r));
+  // A joy lifts only some feelings: never a practical problem like no work or a crowded house, and a festival no refused wish.
+  const lifted = joys.includes(FONO_JOY) ? FONO_LIFTS : FESTIVAL_LIFTS;
+  const practical = reasons.some((r) => !lifted.includes(r));
   const mood: Mood =
     f.hardshipDays >= H.warnAfterDays ? 'leaving' : serious || practical || (reasons.length && !joys.length) ? 'worried' : 'content';
   return { mood, reasons, joys };
