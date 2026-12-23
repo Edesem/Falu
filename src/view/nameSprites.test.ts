@@ -94,6 +94,17 @@ describe('NameSprites sharpness', () => {
     await vi.waitFor(() => expect(fillText).toHaveBeenCalledTimes(2));
   });
 
+  it('leaves a name in the fallback font when its letters fail to load, without an unhandled rejection (#672)', async () => {
+    const failed = Promise.reject(new Error('blocked'));
+    failed.catch(() => undefined); // the test's own copy is handled; what `then` returns from it is not
+    const then = vi.spyOn(failed, 'then');
+    Object.defineProperty(document, 'fonts', { configurable: true, value: { check: () => false, load: () => failed } });
+    new NameSprites(new THREE.Scene()).update([label(1)], camera(), 800);
+    const chained = then.mock.results[0].value as Promise<unknown>;
+    await expect(chained).resolves.toBeUndefined();
+    expect(fillText).toHaveBeenCalledTimes(1);
+  });
+
   it('uses the corrected Hungarian letters ahead of the pixel font, like the rest of the game (#669)', () => {
     const check = vi.fn(() => true);
     Object.defineProperty(document, 'fonts', { configurable: true, value: { check, load: vi.fn() } });

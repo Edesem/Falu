@@ -11,6 +11,15 @@ import { compileInBackground } from './warmUp';
 export const PREVIEW_W = 160;
 export const PREVIEW_H = 104;
 
+/** Which way the camera stands from a model, on the ground plane: a three-quarter view. */
+export const PREVIEW_EYE = { x: 0.9, z: 1.55 };
+
+/** The decorations used from their local +z side: a bench is sat on and a notice board read there. */
+const FACES_BACK: ReadonlySet<BuildingKind> = new Set(['bench', 'noticeBoard']);
+
+/** How far a model is turned for its picture. Fronts face local -z, away from the camera, so most are turned nearly round. */
+export const previewTurn = (kind: BuildingKind) => Math.PI * (FACES_BACK.has(kind) ? 0.12 : 1.36);
+
 const cache = new Map<string, string | null>();
 let renderer: THREE.WebGLRenderer | null | undefined;
 let world: GameState | undefined;
@@ -101,13 +110,12 @@ async function draw(kind: BuildingKind, house?: HouseOptions, sign?: SignLook): 
     const b: Building = { id: -1, kind, x: 0, y: 0, rot: 0, w, h, required: 1, progress: 1, done: true, house: kind === 'house' ? { ...DEFAULT_HOUSE, ...house } : undefined };
     const model = buildingModelUnmerged(s, b, { season: 'summer', inhabited: false, festive: false, familyColor: '#b3213b' });
     model.position.set(0, 0, 0);
-    // A church is known by its tower and front, which stand on the far side of the other models' view.
     const church = isChurch(kind);
-    model.rotation.y = Math.PI * (church ? 1.36 : 0.12);
+    model.rotation.y = previewTurn(kind);
 
     const scene = new THREE.Scene();
     scene.add(model);
-    const ground = new THREE.Mesh(new THREE.CircleGeometry(isChurch(kind) ? 5 : 2.6, 40), new THREE.MeshStandardMaterial({ color: '#8fa666', roughness: 1 }));
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(church ? 5 : 2.6, 40), new THREE.MeshStandardMaterial({ color: '#8fa666', roughness: 1 }));
     ground.rotation.x = -Math.PI / 2;
     ground.position.y = -0.01;
     scene.add(ground);
@@ -120,9 +128,10 @@ async function draw(kind: BuildingKind, house?: HouseOptions, sign?: SignLook): 
     const box = new THREE.Box3().setFromObject(model);
     const size = box.getSize(new THREE.Vector3());
     const centre = box.getCenter(new THREE.Vector3());
-    const span = church ? Math.max(size.x, size.y) * 1.25 : Math.max(size.x, size.z, size.y * 1.3, 1);
+    // A house's garden reaches toward the camera, so it is framed from a little further off.
+    const span = church ? Math.max(size.x, size.y) * 1.25 : Math.max(size.x, size.z, size.y * 1.3, 1) * (kind === 'house' ? 1.15 : 1);
     const camera = new THREE.PerspectiveCamera(30, PREVIEW_W / PREVIEW_H, 0.1, 100);
-    camera.position.set(centre.x + span * 0.9, centre.y + span * (church ? 0.6 : 1.05), centre.z + span * 1.55);
+    camera.position.set(centre.x + span * PREVIEW_EYE.x, centre.y + span * (church ? 0.6 : 1.05), centre.z + span * PREVIEW_EYE.z);
     camera.lookAt(centre.x, centre.y - size.y * (church ? 0.08 : 0.1), centre.z);
 
     // The first draws need new shaders: wait for them in the background, not inside render().
