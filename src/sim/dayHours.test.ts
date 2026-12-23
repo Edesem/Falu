@@ -1,6 +1,9 @@
 import balance from './balance.json';
 import { addBuilding } from './building';
 import { bedtimeOf } from './bedtime';
+import { applyCommand } from './commands';
+import { stepWork } from './orders';
+import { deserialize, serialize } from './save';
 import { hoursOf, hoursOn } from './dayHours';
 import { villagerPosition } from './positions';
 import { createFullVillage } from './state';
@@ -76,5 +79,22 @@ describe('the hours of a winter day', () => {
       const [x, y] = villagerPosition(s, v, f);
       expect(Math.hypot(x - fono.x, y - fono.y)).toBeLessThan(2);
     }
+  });
+});
+
+describe('a winter save from before the shorter day', () => {
+  it('still ends its working day: saved past the new quitting time, the gatherers go home', () => {
+    const s = createFullVillage();
+    s.day = WINTER + 3;
+    const v = s.villagers[0];
+    s.nodes = [{ id: 7001, kind: 'tree', x: v.familyId + 40, y: 30, amount: 50 } as (typeof s.nodes)[number]];
+    expect(applyCommand(s, { type: 'orderVillager', villagerId: v.id, target: { type: 'node', id: 7001 } })).toBeNull();
+    s.dayClock = 0.75; // the old quitting time was 0.79
+
+    const loaded = deserialize(serialize(s));
+    stepWork(loaded, 0.8);
+
+    const task = loaded.villagers.find((x) => x.id === v.id)!.task;
+    expect(task?.type === 'gather' && task.dusk).toBeTruthy();
   });
 });
