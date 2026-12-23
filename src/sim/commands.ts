@@ -116,7 +116,7 @@ function runCommand(state: GameState, cmd: Command): string | null {
       return null;
     }
     case 'drawPath':
-      return lockProblem(state, 'street') ?? drawPath(state, cmd.points);
+      return lockProblem(state, 'street') ?? drawPath(state, cmd.points, { planned: true });
     case 'removePath':
       return removePath(state, cmd.pathId);
     case 'markPlot':

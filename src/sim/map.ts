@@ -28,6 +28,8 @@ export interface Path {
   id: number;
   points: [number, number][];
   width: number;
+  /** Sections (a metre each) the builders have laid so far, from the first point; absent once the whole path is paved. */
+  built?: number;
 }
 
 /** A levelled building site: the ground is `level` inside the oriented rectangle and blends into the land over `blend` outside it. */

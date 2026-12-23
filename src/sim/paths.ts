@@ -33,6 +33,32 @@ export function pathSamples(path: Path): Pt[] {
   return s;
 }
 
+const laid = new WeakMap<Path, { sections: number; line: Pt[] }>();
+
+/** The part of a path the builders have paved (all of it for a finished one), in whole sections; empty before the first. */
+export function laidSamples(path: Path): Pt[] {
+  const line = pathSamples(path);
+  if (path.built === undefined) return line;
+  const sections = Math.floor(path.built + 1e-9);
+  let cut = laid.get(path);
+  if (cut?.sections !== sections) {
+    const length = sections * P.sectionLength;
+    const out: Pt[] = [];
+    if (sections > 0) {
+      let run = 0;
+      out.push(line[0]);
+      for (let i = 1; i < line.length; i++) {
+        run += Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]);
+        if (run >= length) break;
+        out.push(line[i]);
+      }
+      out.push(pointAtLength(line, length));
+    }
+    laid.set(path, (cut = { sections, line: out }));
+  }
+  return cut.line;
+}
+
 /**
  * Distance from (x, y) to a path's centre line, exact when it is within `limit`, and Infinity when the point is provably farther than `limit` (judged by the
  * path's bounding box, cached with its samples). Ground queries ask this of every cell of a big map, almost all far from any path.
@@ -156,6 +182,7 @@ function snapTo(paths: readonly Path[], p: Pt): Snap | null {
 function extend(state: GameState, control: Pt[], at: 'first' | 'last', snap: Snap | null, other: Snap | null): boolean {
   if (!snap?.endpoint || snap.index === other?.index) return false;
   const target = state.map.paths[snap.index];
+  if (target.built !== undefined) return false;
   if (target.points.length + control.length - 1 > P.maxPoints) return false;
   // Orient the new path so that it begins at the joint, then glue it on at the matching end of the target.
   const fromJoint = at === 'first' ? control : [...control].reverse();
@@ -168,10 +195,10 @@ function extend(state: GameState, control: Pt[], at: 'first' | 'last', snap: Sna
 }
 
 /**
- * Draws a path through control points (world units), free and instant. Refuses with a reason when the curve
+ * Draws a path through control points (world units), free. With `planned` it is only marked out, for builders to pave (`roadwork.ts`). Refuses with a reason when the curve
  * would leave the map; see the freemap plan, section 2.4.
  */
-export function drawPath(state: GameState, points: readonly Pt[]): string | null {
+export function drawPath(state: GameState, points: readonly Pt[], { planned = false } = {}): string | null {
   if (points.length < 2) return 'A path needs at least two points';
   if (points.length > P.maxPoints) return 'That path has too many points';
   const control: Pt[] = points.map(([x, y]) => [round3(x), round3(y)]);
@@ -185,15 +212,20 @@ export function drawPath(state: GameState, points: readonly Pt[]): string | null
   const blocked = firstBlockedSample(state, samples);
   if (blocked) return blocked.reason;
   clearStumps(state, samples);
-  if (extend(state, control, 'first', first, last) || extend(state, control, 'last', last, first)) return null;
-  state.map.paths.push({ id: state.nextId++, points: control, width: P.width });
+  // A path still to be paved stays on its own: what is laid of it is counted from its first point.
+  if (planned) state.map.paths.push({ id: state.nextId++, points: control, width: P.width, built: 0 });
+  else if (extend(state, control, 'first', first, last) || extend(state, control, 'last', last, first)) return null;
+  else state.map.paths.push({ id: state.nextId++, points: control, width: P.width });
   return null;
 }
 
-/** Distance from a point to the nearest path's centre line (Infinity if there is none). */
+/** Distance from a point to the nearest paved path's centre line (Infinity if there is none). */
 export function distanceToPaths(state: Pick<GameState, 'map'>, x: number, y: number): number {
   let best = Infinity;
-  for (const path of state.map.paths) best = Math.min(best, distanceToPath(path, x, y, best));
+  for (const path of state.map.paths) {
+    const line = laidSamples(path);
+    if (line.length > 1) best = Math.min(best, distanceToPolyline(line, [x, y]));
+  }
   return best;
 }
 

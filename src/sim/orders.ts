@@ -16,6 +16,7 @@ import type { Building } from './map';
 import { inRegion, inWater } from './world';
 import { blockedAt, findPath, pathLength, pointAlong, routeBetween, WALK_CLEARANCE } from './pathfinding';
 import { visitProblem } from './places';
+import { stepRoadwork, stopPaving } from './roadwork';
 import { addLog, ageGroupOf, familyOf, type GameState, type Lead, type Resources, type Round, type Task, type Villager } from './state';
 
 const O = balance.orders;
@@ -294,6 +295,7 @@ export function orderVillager(s: GameState, villagerId: number, target: OrderTar
   }
   v.round = undefined;
   v.lead = undefined;
+  v.paving = undefined;
   v.stay = undefined;
   v.job = 'idle';
   return null;
@@ -393,7 +395,7 @@ export function walkerSpot(s: GameState, t: Walk, home: [number, number], dayFra
  * their yard spot, not the job route the view blends to (`fromLead`); orders from the player do not depend on it, since
  * they start from `villagerPosition`. It decides when a load they carry goes into the stores.
  */
-function leadActive(s: GameState, v: Villager, dayFraction: number): boolean {
+export function leadActive(s: GameState, v: Villager, dayFraction: number): boolean {
   const l = v.lead;
   if (!l) return false;
   const [hx, hy] = yardOf(s, v);
@@ -463,6 +465,7 @@ function sendTo(s: GameState, v: Villager, target: Extract<OrderTarget, { type: 
   v.task = task;
   v.round = undefined;
   v.lead = undefined;
+  v.paving = undefined;
   v.job = 'idle';
   return null;
 }
@@ -583,6 +586,7 @@ export function roundSpot(s: GameState, r: Round): [number, number] {
 
 /** Stops a round at day fraction `at`, leaving them to walk on from where they are. */
 export function endRound(s: GameState, v: Villager, at = s.dayClock): void {
+  stopPaving(s, v, clamp01(at));
   if (!v.round) return;
   const [x, y] = v.round.dusk ? [v.round.dusk.x, v.round.dusk.y] : roundSpot(s, v.round);
   v.round = undefined;
@@ -737,9 +741,10 @@ export function stepWork(s: GameState, to: number, nightStart = balance.nightSta
   // Gatherers ordered at dawn set out at once, so the day's play starts at the clock rather than at the usual hour.
   // So do builders on an open site: a house placed at dawn rises from the first second, as one placed at noon does.
   const siteOpen = s.buildings.some((x) => !x.done || x.upgrade);
+  const roadOpen = s.map.paths.some((p) => p.built !== undefined);
   const early =
     start < WORK_DAY.atWork &&
-    s.villagers.some((v) => (v.task?.type === 'gather' && v.task.early) || (siteOpen && (v.task?.type === 'build' || v.job === 'builder')));
+    s.villagers.some((v) => (v.task?.type === 'gather' && v.task.early) || (siteOpen && (v.task?.type === 'build' || v.job === 'builder')) || (roadOpen && v.job === 'builder'));
   const a = early ? start : Math.max(start, WORK_DAY.atWork);
   const b = Math.min(end, WORK_DAY.leaveWork);
   let active = false;
@@ -767,6 +772,7 @@ export function stepWork(s: GameState, to: number, nightStart = balance.nightSta
           v.skills[key] = Math.min(W.maxSkill, (v.skills[key] ?? 0) + (W.skillPerSeason / balance.daysPerSeason) * (dt / window));
         } else if (v.carrying && !v.task && !v.round && !leadActive(s, v, s.dayClock)) deposit(s, v);
       }
+      stepRoadwork(s, dt); // before the sites: whoever is out paving adds nothing to them
       // Builders add to their sites second by second, `buildPointsPerSecond` for a plain pair of hands.
       applyBuilderWork(s, buildPointsPerSecond(s) * dt);
       for (const v of s.villagers) if (v.task?.type === 'build') build(s, v, v.task, dt);
@@ -793,6 +799,7 @@ export function startDay(s: GameState): void {
   }
   for (const v of s.villagers) {
     v.round = undefined;
+    v.paving = undefined;
     if (v.task?.type !== 'gather') continue;
     v.task.dusk = undefined;
     v.task.early = undefined;

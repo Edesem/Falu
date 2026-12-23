@@ -36,7 +36,8 @@ export function siteStatus(s: GameState, b: Building, dayFraction: number): Site
   const sent = s.villagers.filter((v) => v.task?.type === 'build' && v.task.buildingId === b.id).length;
   const isFirst = s.buildings.find((x) => !x.done) === b;
   const jobBuilders = s.villagers.filter((v) => v.job === 'builder').length;
-  const crew = sent + (isFirst ? jobBuilders : 0);
+  // Builders out paving a path are not on any site.
+  const crew = sent + (isFirst ? s.villagers.filter((v) => v.job === 'builder' && !v.paving).length : 0);
   let state: SiteState;
   if (crew > 0) state = dayFraction >= WORK_DAY.leaveWork ? 'homeForNight' : 'working';
   else state = jobBuilders > 0 ? 'queued' : 'needsBuilder';
