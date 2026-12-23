@@ -171,6 +171,13 @@ describe('FestivalPanel calendar strip and readiness', () => {
 });
 
 describe('FestivalResult breakdown and rewards', () => {
+  it('is titled by the name the festival was held under', () => {
+    const store = new GameStore(createFullVillage());
+    store.state.festival.result = { name: 'Aratóünnep', held: true, score: 80, problems: [], parts: { feast: 60, music: 20, houses: 0 } };
+    renderWith(<FestivalResult />, store);
+    expect(screen.getByRole('dialog', { name: /Aratóünnep/ })).toBeTruthy();
+  });
+
   it('is titled by the festival and lists the breakdown, Renown and joy', () => {
     setFestivalCalendar([
       ...FESTIVALS.filter((d) => d.id === 'harvest'),
