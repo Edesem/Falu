@@ -64,8 +64,10 @@ This is the MVP: one village, two years, families, winter and a harvest festival
   Left-drag draws a selection box (Alt+left-drag pans, for a trackpad) that picks up every villager inside it (never buildings, trees or
   stones); then click a tree, stone or site, or right-click the ground, to send them all. With a
   build tool in hand, left-click places instead. The game saves itself every new day (a small "Game saved" note says so), whenever you pause, and when you close the tab. **Save** in the ☰ menu keeps a
-checkpoint of its own that **Load** goes back to; **Continue** opens the automatic save. Both bring
-back the same moment: time of day, villagers, camera, selection and open panel.
+checkpoint of its own that **Load** goes back to. Every new game is a village of its own with its own saves, named after the
+village: on the title screen **Continue** opens the one played last (and says which it is), and **Load Game** lists them all, where one can also
+be deleted. A save brings back the same moment: time of day, villagers, camera, selection and open panel.
+Saves are kept in the browser's database on this device.
 - **Sound**: each season has its own folk tunes in the Hungarian style of Transylvania, played by a village string band (fiddle, kontra viola, bass, cimbalom),
   and village moments have their own sounds. The hotbar, tabs, panels and menus answer clicks with wood, paper and cimbalom.
   Every trade is heard at its work, from axes and hammers to the baker's dough and the musician's fiddle, no two strokes alike, and only near where the camera looks: zoom in to

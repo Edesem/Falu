@@ -7,6 +7,7 @@ import { EVENTS } from './events';
 import { createFullVillage, type GameState } from './state';
 import { dayFractionAt, GameStore, msAtDayFraction, shouldAutosave } from './store';
 import { FESTIVALS, setFestivalCalendar } from './festival';
+import { memoryStorage } from './testing/memoryStorage';
 
 /** These tests are about something other than the spring festivals, which would stop the clock and cover the screen: leave Easter out. */
 const HARVEST_ONLY = FESTIVALS.filter((f) => f.id === 'harvest');
@@ -188,8 +189,7 @@ describe('GameStore new game and load', () => {
   });
 
   it('saves to and loads from storage', () => {
-    const storage = new Map<string, string>();
-    const mem = { getItem: (k: string) => storage.get(k) ?? null, setItem: (k: string, v: string) => void storage.set(k, v) };
+    const mem = memoryStorage();
     const g = new GameStore(createFullVillage());
     g.setSpeed('normal');
     while (g.state.day < 3) g.elapse(1000); // the evening runs on a little when someone has far to walk home
@@ -206,8 +206,7 @@ describe('GameStore new game and load', () => {
     ['a festival result', (s: GameState) => { s.festival.result = {} as GameState['festival']['result']; }, 'paused'],
     ['an unanswered event card', (s: GameState) => { s.events.pending = { id: EVENTS[0].id, day: 0 }; }, 'paused'],
   ] as const)('loads a save with %s as %s', (_name, arrange, speed) => {
-    const storage = new Map<string, string>();
-    const mem = { getItem: (k: string) => storage.get(k) ?? null, setItem: (k: string, v: string) => void storage.set(k, v) };
+    const mem = memoryStorage();
     const g = new GameStore(createFullVillage());
     g.setSpeed('normal');
     arrange(g.state);
@@ -218,7 +217,7 @@ describe('GameStore new game and load', () => {
   });
 
   it('load reports false when there is no save', () => {
-    const mem = { getItem: () => null, setItem: () => {} };
+    const mem = memoryStorage();
     expect(new GameStore(createFullVillage()).load(mem)).toBe(false);
   });
 });

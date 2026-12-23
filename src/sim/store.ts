@@ -8,6 +8,10 @@ import { applyCommand, type Command } from './commands';
 import { bedtimeOf } from './bedtime';
 import { WORK_DAY, finishSite, nightStartOf, stepWork } from './orders';
 import { deserialize, readMoment, serialize, type Moment, type SavedClock } from './save';
+import {
+  adoptOldSaves, browserStorage, deleteSave, describeSave, listSaves, newWorldId, saveKey, writeSave,
+  type KeyValueStorage, type SaveInfo, type SaveSlot, type SaveStorage,
+} from './saves';
 import { eventById, triggerEvent } from './events';
 import { arriveAtPlaces, noticePlaces } from './places';
 import { completeGoal } from './goals';
@@ -16,14 +20,7 @@ import type { NewGameOptions } from './newGame';
 import { createInitialState, RESOURCES, type GameState } from './state';
 import { advanceDay } from './tick';
 
-export interface KeyValueStorage {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
-}
-
-/** `auto` is written by the game itself and is what Continue opens; `manual` is the player's own checkpoint. */
-export type SaveSlot = 'auto' | 'manual';
-const SAVE_KEYS: Record<SaveSlot, string> = { auto: 'falu-save', manual: 'falu-save-manual' };
+export type { KeyValueStorage, SaveSlot, SaveStorage };
 
 /** The game has one pace: it plays at normal speed or it is paused. */
 export type Speed = 'paused' | 'normal';
@@ -81,8 +78,10 @@ export class GameStore {
   /** The screen as the loaded save had it, and which parts of it have been taken up. */
   private restored: Record<string, unknown> = {};
   private claimed = new Set<string>();
+  /** Which saved village this is: saving writes over that one's save and no other. */
+  private worldId = newWorldId();
 
-  constructor(state: GameState = createInitialState()) {
+  constructor(state: GameState = createInitialState(), public storage: SaveStorage = browserStorage) {
     this.state = state;
     this.nightStart = nightStartFor(state);
   }
@@ -104,6 +103,7 @@ export class GameStore {
 
   newGame(villageName: string, seed = Math.floor(Math.random() * 1e9), options: NewGameOptions = {}): void {
     this.state = createInitialState(seed, villageName, 'bare', options);
+    this.worldId = newWorldId();
     this.start();
   }
 
@@ -147,30 +147,54 @@ export class GameStore {
     this.changed();
   }
 
-  save(storage: KeyValueStorage = localStorage, slot: SaveSlot = 'auto'): void {
+  save(storage: KeyValueStorage = this.storage, slot: SaveSlot = 'auto'): void {
     const clock: SavedClock = { ms: this.carryMs, nightStart: this.nightStart, bedtime: this.bedtime, sightTo: this.sightTo, speed: this.speed };
     const view = { ...this.restored };
     for (const [name, capture] of this.keepers) view[name] = capture();
-    storage.setItem(SAVE_KEYS[slot], serialize(this.state, { clock, view }));
+    const json = serialize(this.state, { clock, view });
+    const info = describeSave(this.worldId, this.state);
+    writeSave(storage, info, slot, json);
+    // The checkpoint is also the latest there is of this village, and what lists it.
+    if (slot === 'manual') writeSave(storage, info, 'auto', json);
   }
 
-  /** Whether there is a saved game in `slot`; false when storage cannot be read. */
-  hasSave(storage?: KeyValueStorage, slot: SaveSlot = 'auto'): boolean {
+  /** Every saved village, the latest first. */
+  saves(): SaveInfo[] {
     try {
-      return (storage ?? localStorage).getItem(SAVE_KEYS[slot]) !== null;
+      adoptOldSaves(this.storage);
+    } catch {
+      // Storage is full or cannot be read: the old save stays where it is.
+    }
+    return listSaves(this.storage);
+  }
+
+  /** Whether this village has a checkpoint; false when storage cannot be read. */
+  hasSave(storage: KeyValueStorage = this.storage, slot: SaveSlot = 'auto'): boolean {
+    try {
+      return storage.getItem(saveKey(this.worldId, slot)) !== null;
     } catch {
       return false;
     }
   }
 
-  /** Loads the saved game; returns false if there is none. */
-  load(storage: KeyValueStorage = localStorage, slot: SaveSlot = 'auto'): boolean {
-    const json = storage.getItem(SAVE_KEYS[slot]);
-    if (!json) return false;
+  /**
+   * Loads a saved village: the one named, or else the latest (for the checkpoint, this village's own).
+   * Returns false if there is none, and throws if the save cannot be read.
+   */
+  load(storage: SaveStorage = this.storage, slot: SaveSlot = 'auto', id?: string): boolean {
+    adoptOldSaves(storage);
+    const world = id ?? (slot === 'manual' ? this.worldId : listSaves(storage)[0]?.id);
+    const json = world === undefined ? null : storage.getItem(saveKey(world, slot));
+    if (world === undefined || !json) return false;
     this.state = deserialize(json);
+    this.worldId = world;
     if (this.state.events.pending && !eventById(this.state.events.pending.id)) this.state.events.pending = undefined;
     this.start(readMoment(json));
     return true;
+  }
+
+  deleteSave(id: string): void {
+    deleteSave(this.storage, id);
   }
 
   /** Carries on playing after the game paused itself for a summary, market or festival. */

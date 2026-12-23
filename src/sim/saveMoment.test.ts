@@ -4,14 +4,10 @@ import { villagerPosition } from './positions';
 import { createFullVillage } from './state';
 import { GameStore, msAtDayFraction } from './store';
 import { FESTIVALS, setFestivalCalendar } from './festival';
+import { memoryStorage } from './testing/memoryStorage';
 
 beforeEach(() => setFestivalCalendar(FESTIVALS.filter((f) => f.id === 'harvest')));
 afterEach(() => setFestivalCalendar(FESTIVALS));
-
-function memory() {
-  const items = new Map<string, string>();
-  return { getItem: (k: string) => items.get(k) ?? null, setItem: (k: string, v: string) => void items.set(k, v) };
-}
 
 const positions = (g: GameStore) => g.state.villagers.map((v) => villagerPosition(g.state, v, g.dayFraction, true));
 
@@ -22,7 +18,7 @@ function play(g: GameStore, fraction: number) {
 }
 
 function saveAndLoad(g: GameStore): GameStore {
-  const storage = memory();
+  const storage = memoryStorage();
   g.save(storage);
   const loaded = new GameStore();
   expect(loaded.load(storage)).toBe(true);
@@ -108,13 +104,13 @@ describe('saving the exact moment', () => {
   });
 
   it('forgets the old screen when another game is loaded', () => {
-    const storage = memory();
+    const storage = memoryStorage();
     const g = midday();
     g.keep('panel', () => 'saved');
     g.save(storage);
     g.keep('panel', () => 'later');
     g.load(storage);
-    const second = memory();
+    const second = memoryStorage();
     g.save(second);
     g.load(second);
     expect(g.restoredView('panel')).toBe('saved');
@@ -122,7 +118,7 @@ describe('saving the exact moment', () => {
 
   it('still starts an older save at dawn', () => {
     const g = midday();
-    const storage = memory();
+    const storage = memoryStorage();
     storage.setItem('falu-save', JSON.stringify({ format: 'falu-save', version: 10, state: g.state }));
     const loaded = new GameStore();
     loaded.load(storage);
@@ -134,7 +130,7 @@ describe('saving the exact moment', () => {
 
 describe('the manual save', () => {
   it('is not touched by the game saving itself', () => {
-    const storage = memory();
+    const storage = memoryStorage();
     const g = midday();
     expect(g.hasSave(storage, 'manual')).toBe(false);
     g.save(storage, 'manual');
@@ -150,7 +146,7 @@ describe('the manual save', () => {
   });
 
   it('counts as absent when storage is unavailable', () => {
-    const broken = { getItem: (): string => { throw new Error('private'); }, setItem: () => {} };
+    const broken = { ...memoryStorage(), getItem: (): string => { throw new Error('private'); } };
     expect(new GameStore().hasSave(broken, 'manual')).toBe(false);
   });
 });
@@ -159,7 +155,7 @@ describe('a save from the four-minute day', () => {
   /** Loads a version 11 save whose clock stood `ms` into a day of 235 s of daylight and 5 s of night. */
   function loadOld(ms: number, bedtime?: number) {
     const g = midday();
-    const storage = memory();
+    const storage = memoryStorage();
     const clock = { ms, nightStart: 0.85, bedtime, sightTo: 0, speed: 'paused' };
     storage.setItem('falu-save', JSON.stringify({ format: 'falu-save', version: 11, state: g.state, clock }));
     const loaded = new GameStore();

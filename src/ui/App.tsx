@@ -4,6 +4,7 @@ import { GameStore } from '../sim/store';
 import { VillageView } from '../view/VillageView';
 import { AudioProvider, useGameSounds } from './audio';
 import { saveWhenPageHides, startAutosave } from './autosave';
+import { openSaveStorage } from './saveCache';
 import { SavedMessage } from './SavedMessage';
 import { useClickSounds } from './clickSounds';
 import { DayBanner } from './DayBanner';
@@ -52,12 +53,19 @@ function useAutosave(store: GameStore) {
   useEffect(() => startAutosave(store), [store]);
 }
 
-function hasSave(): boolean {
-  try {
-    return localStorage.getItem('falu-save') !== null;
-  } catch {
-    return false;
-  }
+/** Opened once, however often React asks: opening also moves old saves over. */
+let opening: ReturnType<typeof openSaveStorage> | undefined;
+
+/** Hands the store the saves in the browser's database; false until they have been read. */
+function useSaves(store: GameStore): boolean {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    void (opening ??= openSaveStorage()).then((storage) => {
+      store.storage = storage;
+      setReady(true);
+    });
+  }, [store]);
+  return ready;
 }
 
 function Game({ onNewGame }: { onNewGame: () => void }) {
@@ -117,13 +125,14 @@ export function App() {
   const [inMenu, setInMenu] = useState(true);
   useClock(store);
   useAutosave(store);
+  const savesReady = useSaves(store);
   return (
     <GameProvider store={store}>
       <UiProvider>
         <AudioProvider audio={audio}>
           <ClickSounds />
           {inMenu ? (
-            <MainMenu canContinue={hasSave()} onStart={() => setInMenu(false)} />
+            <MainMenu ready={savesReady} onStart={() => setInMenu(false)} />
           ) : (
             <Game onNewGame={() => { leaveGame(store); setInMenu(true); }} />
           )}

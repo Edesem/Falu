@@ -1,5 +1,6 @@
 import { createInitialState } from './state';
 import { GameStore } from './store';
+import { memoryStorage } from './testing/memoryStorage';
 
 function pending() {
   const s = createInitialState(1);
@@ -17,10 +18,9 @@ describe('an open event card and the clock', () => {
   it('drops a pending event the game no longer knows when a save loads', () => {
     const store = new GameStore(pending());
     store.state.events.pending = { id: 'gone', day: 0 };
-    const mem: Record<string, string> = {};
-    const storage = { getItem: (k: string) => mem[k] ?? null, setItem: (k: string, v: string) => { mem[k] = v; } };
-    store.save(storage as never);
-    expect(store.load(storage as never)).toBe(true);
+    const storage = memoryStorage();
+    store.save(storage);
+    expect(store.load(storage)).toBe(true);
     expect(store.state.events.pending).toBeUndefined();
   });
 

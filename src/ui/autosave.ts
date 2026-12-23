@@ -1,3 +1,4 @@
+import { browserStorage } from '../sim/saves';
 import { shouldAutosave, type GameStore, type KeyValueStorage } from '../sim/store';
 
 function trySave(store: GameStore, storage?: KeyValueStorage): boolean {
@@ -44,9 +45,16 @@ export function startAutosave(store: GameStore, storage?: KeyValueStorage): () =
   });
 }
 
-/** Saves as the tab is closed, reloaded or put in the background, so the moment is not lost; returns how to stop. */
+/**
+ * Saves as the tab is closed, reloaded or put in the background, so the moment is not lost; returns how to stop.
+ * A closing page may not give the database time to write, so a copy also goes straight to the browser storage,
+ * which `openSaveStorage` takes in the next time.
+ */
 export function saveWhenPageHides(store: GameStore, storage?: KeyValueStorage): () => void {
-  const onHide = () => trySave(store, storage);
+  const onHide = () => {
+    trySave(store, storage);
+    if (!storage && store.storage !== browserStorage) trySave(store, browserStorage);
+  };
   const onVisibility = () => {
     if (document.visibilityState === 'hidden') onHide();
   };

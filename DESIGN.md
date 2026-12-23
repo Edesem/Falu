@@ -173,7 +173,7 @@ The menu fills the screen (`position: fixed; inset: 0`). Behind it, the title la
 
 Content is one centred card:
 - Main menu: up to 372px wide.
-- Settings: up to 500px wide.
+- Settings and Load game: up to 500px wide.
 - New village: up to 1080px wide, in two columns. The map takes the left column; name, options and the action stack on the right (right column at least 420px, column gap 30px, row gap 20px).
 
 Below 860px, New village becomes one column (basics, map, options, actions), and the action area sticks to the bottom of the panel. Below 640px, the main card moves up (12vh from the top) and the title and map labels get smaller.
@@ -219,6 +219,13 @@ Dividers inside a panel are 3px dashed lines in Ink at 35%.
 *The one big action, in Map Red.*
 - Red fill, Snow text (700, 24px) with a 2px Mountain Shadow text shadow, padding 14px 16px.
 - Red Highlight lit top edge, Mountain Shadow bottom edge, frame, 6px drop. Sinks when pressed.
+
+### Saved Village Row
+*One key per village on Load game (`src/ui/LoadGame.tsx`), latest first.*
+- A full-width Button, text left: the village name (600, 24px), then date and people (400, 16px), then region and when it was played (16px, soft ink). The latest carries a "Latest" tag, Parchment on Ink.
+- Beside it a 45px Button with a pixel cross deletes. It turns the row into a tray that asks, with "Keep it" (focused) and a red "Delete for good"; the only red on that screen.
+- The list scrolls inside the panel past about 58vh.
+- On the main menu, Continue is the red Primary Button once there is a save, with the village's name and date on a second line (400, 16px).
 
 ### Choice Group (radio)
 *A row of small buttons; the chosen one is pushed in and filled with ink.*

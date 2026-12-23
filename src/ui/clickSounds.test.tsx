@@ -93,7 +93,7 @@ describe('clicks in the village', () => {
 
 describe('clicks in the main menu', () => {
   it('everything that can be clicked makes the menu’s sound, once', () => {
-    const { taps } = show(<MainMenu canContinue={false} onStart={() => {}} />);
+    const { taps } = show(<MainMenu onStart={() => {}} />);
     const heard = (what: () => void) => { taps.length = 0; act(what); return [...taps]; };
     expect(heard(() => click('New Game'))).toEqual(['menu']);
     expect(heard(() => click('Hungarian', 'radio'))).toEqual(['menu']);
@@ -110,14 +110,14 @@ describe('clicks in the main menu', () => {
   });
 
   it('moving a choice with the arrow keys sounds like clicking it', () => {
-    const { taps } = show(<MainMenu canContinue={false} onStart={() => {}} />);
+    const { taps } = show(<MainMenu onStart={() => {}} />);
     click('New Game');
     fireEvent.keyDown(screen.getByRole('radio', { name: 'Hungarian' }), { key: 'ArrowDown' });
     expect(taps).toEqual(['menu', 'menu']);
   });
 
   it('leaves the volume sliders to their own sample', () => {
-    const { taps } = show(<MainMenu canContinue={false} onStart={() => {}} />);
+    const { taps } = show(<MainMenu onStart={() => {}} />);
     click('Settings');
     click(/^Audio settings/);
     taps.length = 0;
@@ -126,7 +126,7 @@ describe('clicks in the main menu', () => {
   });
 
   it('wakes the audio first, so the very first click is heard', () => {
-    const { log } = show(<MainMenu canContinue={false} onStart={() => {}} />);
+    const { log } = show(<MainMenu onStart={() => {}} />);
     click('New Game');
     expect(log).toEqual(['unlock', 'menu']);
   });
