@@ -105,7 +105,8 @@ export function applyCommand(state: GameState, cmd: Command): string | null {
 function mayBuild(state: GameState, cmd: Command): Villager[] {
   const named = cmd.type === 'resolveDecision' ? state.decisions.find((d) => d.id === cmd.decisionId)?.villagerId : 'villagerId' in cmd ? cmd.villagerId : undefined;
   const hiring = cmd.type === 'changeJobCount' && cmd.job === 'builder' && cmd.delta > 0;
-  return state.villagers.filter((v) => v.job === 'builder' || v.id === named || (hiring && v.job === 'idle'));
+  const recalled = cmd.type === 'recallHelpers' ? (state.regional?.help?.villagers ?? []) : [];
+  return state.villagers.filter((v) => v.job === 'builder' || v.id === named || recalled.includes(v.id) || (hiring && v.job === 'idle'));
 }
 
 function runCommand(state: GameState, cmd: Command): string | null {

@@ -1,6 +1,9 @@
 import balance from './balance.json';
 import { applyCommand } from './commands';
-import { isLent } from './events';
+import { leaveWorkOn } from './dayHours';
+import { isGone, isLent, triggerEvent } from './events';
+import { homeDoor } from './orders';
+import { DUSK_REFUSAL, GameStore } from './store';
 import { friendsGift, offerHelpAsk, settleHelpers } from './helpers';
 import { storageCap } from './building';
 import { regionalOf } from './regional';
@@ -148,6 +151,96 @@ describe('sending helpers', () => {
     expect(back.regional).toEqual(s.regional);
     run(back, H.days);
     expect(back.neighbours[0].friendship).toBe(2 * H.days);
+  });
+});
+
+describe('helpers who do not all come home', () => {
+  const remove = (s: GameState, ids: number[]) => (s.villagers = s.villagers.filter((v) => !ids.includes(v.id)));
+
+  it('are rewarded for those still in the village only', () => {
+    const s = asked();
+    send(s, 3);
+    remove(s, sentIds(s).slice(0, 1));
+    s.day = H.days;
+    settleHelpers(s);
+    expect(s.neighbours[0].friendship).toBe(2 * H.days * H.perHelperDay);
+  });
+
+  it('bring nothing when none of them is left', () => {
+    const s = asked();
+    send(s, 2);
+    remove(s, sentIds(s));
+    const renown = s.renown;
+    const news = s.news.length;
+    s.day = H.days;
+    settleHelpers(s);
+    expect(regionalOf(s).help).toBeUndefined();
+    expect([s.neighbours[0].friendship, s.renown, s.helped, s.news.length]).toEqual([undefined, renown, undefined, news]);
+  });
+});
+
+describe('errands that leave the village', () => {
+  it('take the helpers out of sight, with no tent left where they stood', () => {
+    const s = asked();
+    for (const v of s.villagers) {
+      v.stay = { x: 500, y: 500 };
+      v.tent = { x: 500, y: 500 };
+    }
+    send(s, 1);
+    const v = s.villagers.find((x) => x.id === sentIds(s)[0])!;
+    expect(isGone(s, v.id)).toBe(true);
+    expect([v.stay, v.tent]).toEqual([undefined, undefined]);
+    expect(isGone(s, s.villagers.find((x) => x.id !== v.id)!.id)).toBe(false);
+  });
+
+  it('are those to a neighbour, not the ones about the village', () => {
+    for (const [event, gone] of [['kalaka', true], ['hay-before-rain', true], ['sick-child', false]] as const) {
+      const s = village();
+      expect(triggerEvent(s, event)).toBeNull();
+      expect(applyCommand(s, { type: 'answerEvent', option: 0 })).toBeNull();
+      expect(s.events.away.length).toBeGreaterThan(0);
+      expect(s.events.away.every((a) => isGone(s, a.villagerId) === gone), event).toBe(true);
+    }
+  });
+});
+
+describe('calling helpers home in the middle of the day', () => {
+  /** One grown-up to send, at work on the order or job given to them before they go. */
+  function one() {
+    const s = asked();
+    const who = s.villagers.find((v) => v.age >= 16 && v.age < 60)!;
+    for (const v of s.villagers) if (v !== who) v.age = 5;
+    return { s, who };
+  }
+
+  it('starts them on their old order from their own door, at this hour', () => {
+    const { s, who } = one();
+    const tree = s.nodes.find((n) => n.kind === 'tree')!;
+    expect(applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'node', id: tree.id } })).toBeNull();
+    send(s, 1);
+    s.dayClock = 0.4;
+    applyCommand(s, { type: 'recallHelpers' });
+    const [x, y] = homeDoor(s, who);
+    expect(who.task).toMatchObject({ type: 'gather', from: { x, y } });
+  });
+
+  it('gives a returning builder the walk to the site', () => {
+    const { s, who } = one();
+    who.job = 'builder';
+    const [x, y] = homeDoor(s, who);
+    s.buildings.push({ id: 9010, kind: 'storehouse', x: x + 30, y, rot: 0, w: 1, h: 1, progress: 0, required: 100000, done: false });
+    send(s, 1);
+    s.dayClock = 0.4;
+    applyCommand(s, { type: 'recallHelpers' });
+    expect(who.job).toBe('builder');
+    expect(who.lead).toMatchObject({ day: s.day, at: 0.4 });
+  });
+
+  it('waits for morning once everyone has started home', () => {
+    const store = new GameStore(asked());
+    expect(store.dispatch({ type: 'sendHelpers', count: 1 })).toBeNull();
+    store.setDayFraction(leaveWorkOn(store.state.day) + 0.01);
+    expect(store.dispatch({ type: 'recallHelpers' })).toBe(DUSK_REFUSAL);
   });
 });
 

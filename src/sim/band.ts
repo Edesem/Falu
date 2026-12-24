@@ -21,7 +21,7 @@ export function hireOutProblem(state: GameState): string | null {
 export function hireOutBand(state: GameState): string | null {
   const problem = hireOutProblem(state);
   if (problem) return problem;
-  lendVillager(state, freePlayer(state)!, B.days);
+  lendVillager(state, freePlayer(state)!, B.days, true);
   state.resources.coins += B.coins;
   state.market!.bandOut = true;
   return null;

@@ -431,7 +431,7 @@ export interface EventsState {
   scheduledSeason?: number;
   days: number[];
   /** Workers away on an errand, who return to `job` on day `until`, and to the order they had been given by hand. A bride who had no job takes up her husband's trade when back (`joinTrade`). */
-  away: { villagerId: number; job: Job; until: number; order?: { type: 'node' | 'building'; id: number }; joinTrade?: boolean }[];
+  away: { villagerId: number; job: Job; until: number; order?: { type: 'node' | 'building'; id: number }; joinTrade?: boolean; gone?: boolean }[];
 }
 
 export interface Goal {

@@ -56,7 +56,7 @@ export function sendHelpers(state: GameState, count: number): string | null {
   const regional = regionalOf(state);
   const { neighbour, what } = regional.ask!;
   const sent = lendable(state, count);
-  for (const v of sent) lendVillager(state, v, H.days);
+  for (const v of sent) lendVillager(state, v, H.days, true);
   regional.help = { neighbour, what, until: state.day + H.days, count, days: H.days, villagers: sent.map((v) => v.id) };
   delete regional.ask;
   addLog(state, 'people', `${count === 1 ? 'A helper sets' : `${count} helpers set`} off to ${state.neighbours[neighbour].name} to raise their ${what}.`);
@@ -80,8 +80,11 @@ export function settleHelpers(state: GameState): void {
   const help = state.regional?.help;
   if (!help || state.day < help.until) return;
   delete state.regional!.help;
+  // Only those still of the village count: some may have died, or their family moved away.
+  const home = help.villagers.filter((id) => state.villagers.some((v) => v.id === id)).length;
+  if (!home) return;
   const { name } = state.neighbours[help.neighbour];
-  befriend(state, help.neighbour, H.perHelperDay * help.count * help.days, 'help', `You helped raise our ${help.what}.`);
+  befriend(state, help.neighbour, H.perHelperDay * home * help.days, 'help', `You helped raise our ${help.what}.`);
   rememberHelp(state, help.neighbour);
   grantRenown(state, H.renown, 'a neighbourly deed');
   const text = `Our helpers are home: the ${help.what} at ${name} stands, and they will remember it.`;
