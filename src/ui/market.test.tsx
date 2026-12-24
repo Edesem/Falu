@@ -10,6 +10,7 @@ import { addBuilding } from '../sim/building';
 import { BUILDING_SPECS } from '../sim/map';
 import { advanceDay } from '../sim/tick';
 import { openMarket } from '../sim/market';
+import { fortuneOf } from '../sim/fortune';
 import { GameProvider } from './useGame';
 import { UiProvider, useUi } from './uiState';
 import { MarketDay } from './MarketDay';
@@ -61,6 +62,22 @@ describe('MarketDay', () => {
 });
 
 describe('MarketDay neighbours', () => {
+  it('tags a neighbour’s good or hard year', () => {
+    const store = new GameStore(village());
+    const seen = new Set<string>();
+    for (let year = 0; year < 40 && seen.size < 2; year++) {
+      store.state.day = 2 * balance.daysPerSeason + year * 4 * balance.daysPerSeason;
+      const fortune = fortuneOf(store.state, 0);
+      if (fortune === 'plain' || seen.has(fortune)) continue;
+      seen.add(fortune);
+      openMarket(store.state);
+      renderWith(<MarketDay />, store);
+      expect(screen.getByRole('dialog').textContent).toContain(fortune === 'good' ? '· good year' : '· hard year');
+      cleanup();
+    }
+    expect(seen.size).toBe(2);
+  });
+
   it('shows the friendship that today’s prices follow', () => {
     const store = new GameStore(village());
     openMarket(store.state);

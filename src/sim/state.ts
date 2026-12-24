@@ -189,6 +189,8 @@ export interface SeasonSummary {
   tier?: string;
   /** Who won the prettiest-village prize, told in autumn. */
   prize?: string;
+  /** Which neighbours had a good or bad harvest, told in autumn. */
+  neighbours?: string;
 }
 
 export interface DayReport {

@@ -9,6 +9,7 @@ import { YEAR_DAYS } from './calendar';
 import families from './families.json';
 import { calendar } from './festivalCalendar';
 import type { BuildingKind } from './map';
+import { fortuneOf } from './fortune';
 import { befriend } from './friendship';
 import { foundNeighbours } from './neighbourSites';
 import { textHash } from './regionalStyles';
@@ -56,9 +57,15 @@ export function welcomePulls(state: GameState): { culture: Culture; reasons: str
 }
 
 /** Remembers that the village lent a hand: to one of the neighbours it knows, if it knows any. */
-export function helpNeighbour(state: GameState, occasion: string): void {
-  const known = foundNeighbours(state);
+export function helpNeighbour(state: GameState, occasion: string, toBadHarvest = false): void {
+  let known = foundNeighbours(state);
   if (!known.length) return;
+  if (toBadHarvest) {
+    // The help goes where the harvest failed; failing that, never to one the autumn's word called good.
+    const bad = known.filter((i) => fortuneOf(state, i) === 'bad');
+    const notGood = known.filter((i) => fortuneOf(state, i) !== 'good');
+    known = bad.length ? bad : notGood.length ? notGood : known;
+  }
   rememberHelp(state, known[((textHash(`${state.day}:${occasion}`) ^ (state.map.seed ?? 0)) >>> 0) % known.length], occasion);
 }
 
