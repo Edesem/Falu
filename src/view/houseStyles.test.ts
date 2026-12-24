@@ -58,6 +58,32 @@ describe('house styles by culture', () => {
     expect(named(build(romanian), 'steppedGable')).toBe(0);
   });
 
+  const boxOf = (g: THREE.Object3D, name: string) => {
+    g.updateMatrixWorld(true);
+    const box = new THREE.Box3();
+    g.traverse((o) => void (o.name === name && box.expandByObject(o)));
+    return box;
+  };
+
+  it('keep a Saxon porch under the roof, and stop it only behind the stepped front', () => {
+    const [sax, rom] = [boxOf(build(saxon), 'roofSlope'), boxOf(build(romanian), 'roofSlope')];
+    expect(sax.max.x).toBeCloseTo(rom.max.x, 5);
+    expect(sax.max.z).toBeCloseTo(rom.max.z, 5);
+    expect(sax.min.z).toBeGreaterThan(rom.min.z);
+  });
+
+  it('plaster the stepped front like the walls, hard against them', () => {
+    const g = build(saxon, { ...upgraded, wash: 'ochre' });
+    const colour = (name: string) => ((g.getObjectByName(name) as THREE.Mesh).material as THREE.MeshStandardMaterial).color.getHexString();
+    expect(colour('steppedGable')).toBe(colour('wall'));
+    expect(boxOf(g, 'steppedGable').max.z).toBeGreaterThanOrEqual(boxOf(g, 'wall').min.z - 1e-4);
+  });
+
+  it('keep the Székely gate no wider than the carved one', () => {
+    const size = boxOf(build(szekely), 'gateRoof').getSize(new THREE.Vector3());
+    expect(size.x).toBeLessThanOrEqual(0.38 * 1.3 + 1e-3);
+  });
+
   it('redraw the house when another family’s style moves in, and keep it cheap to draw', () => {
     const b = { ...house, house: upgraded };
     expect(buildingKey(b, look(szekely))).not.toBe(buildingKey(b, look(saxon)));

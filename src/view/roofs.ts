@@ -32,17 +32,21 @@ export function gableRoof(
   gableMat: THREE.Material,
   overhang = 0.07,
   cover = 1,
+  /** How far the roof reaches past the street gable (the -z end); the other end keeps `overhang`. */
+  front = overhang,
 ): void {
   const slope = Math.hypot(hw + overhang, rise + overhang * (rise / hw));
   const angle = Math.atan2(rise, hw);
-  const L = len + overhang * 2;
+  const L = len + overhang + front;
+  const shift = (overhang - front) / 2;
   for (const side of [-1, 1]) {
     const w = slope * cover;
     const m = part(g, box(+w.toFixed(3), 0.035, +L.toFixed(3)), roof);
     // Hinge the slope at the ridge and let it fall outwards.
     const cx = side * (Math.cos(angle) * (slope - w / 2));
     const cy = wallTop + rise - Math.sin(angle) * (slope - w / 2) + 0.015;
-    m.position.set(cx, cy, 0);
+    m.name = 'roofSlope';
+    m.position.set(cx, cy, shift);
     m.rotation.z = -side * angle;
   }
   // Gable triangles (boarded, like Hungarian village gables).
@@ -59,5 +63,5 @@ export function gableRoof(
     m.rotation.y = end > 0 ? 0 : Math.PI;
   }
   // Ridge beam.
-  part(g, box(0.04, 0.04, +(L + 0.02).toFixed(3)), mat(DARK_WOOD), 0, wallTop + rise + 0.03, 0);
+  part(g, box(0.04, 0.04, +(L + 0.02).toFixed(3)), mat(DARK_WOOD), 0, wallTop + rise + 0.03, shift);
 }

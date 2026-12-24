@@ -141,8 +141,8 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
   body.position.z = z0;
   body.scale.setScalar(S);
   g.add(body);
+  const wash = opts.wash && Object.hasOwn(WASH_COLOURS, opts.wash) ? weather(WASH_COLOURS[opts.wash]) : v.wall;
   if (model) {
-    const wash = opts.wash && Object.hasOwn(WASH_COLOURS, opts.wash) ? weather(WASH_COLOURS[opts.wash]) : v.wall;
     const style = {
       plaster: mat(wash, { map: 'plaster' }),
       plinth: mat(PLINTH, { map: 'stone' }),
@@ -168,19 +168,19 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
     }
   } else {
     part(body, box(hw * 2 + 0.02, plinth, len + 0.02), mat(PLINTH, { map: 'stone' }), 0, plinth / 2, 0);
-    part(body, box(hw * 2, wallH - plinth, len), mat(opts.wash && Object.hasOwn(WASH_COLOURS, opts.wash) ? weather(WASH_COLOURS[opts.wash]) : v.wall, { map: 'plaster' }), 0, plinth + (wallH - plinth) / 2, 0);
+    part(body, box(hw * 2, wallH - plinth, len), mat(wash, { map: 'plaster' }), 0, plinth + (wallH - plinth) / 2, 0).name = 'wall';
     // A painted band under the eaves, typical of the region.
     part(body, box(hw * 2 + 0.004, 0.025, len + 0.004), mat(opts.shutters), 0, wallH - 0.04, 0);
     if (hs.facade === 'band') paintedBand(body, hw, len, wallH - 0.085, opts.shutters);
     // A stepped front stands before the gable; over thatch it would not sit right.
     const stepped = hs.facade === 'stepped' && opts.roof !== 'thatch';
     // The roof behind a stepped front stops short of it, or its edge boards would cut through the steps.
-    gableRoof(body, hw, len, wallH, rise, roofMaterial(opts.roof, look.season, v.roofTint), mat('#8a6040', { map: 'planks', side: THREE.DoubleSide }), stepped ? 0.02 : opts.porch ? 0.14 : 0.07);
+    gableRoof(body, hw, len, wallH, rise, roofMaterial(opts.roof, look.season, v.roofTint), mat('#8a6040', { map: 'planks', side: THREE.DoubleSide }), opts.porch ? 0.14 : 0.07, 1, stepped ? 0 : undefined);
     if (winter) {
       // Icicle-ish eave line of snow.
       for (const side of [-1, 1]) part(body, box(0.03, 0.03, len + 0.1), mat(SNOW), side * (hw + 0.07), wallH - 0.02, 0);
     }
-    if (stepped) steppedGable(body, hw, len, wallH, rise, mat(v.wall, { map: 'plaster' }));
+    if (stepped) steppedGable(body, hw, len, wallH, rise, mat(wash, { map: 'plaster' }));
     if (v.beam && !stepped) sunGable(body, hw, rise, wallH, len, shutterColour);
     // Two windows look onto the street, one more on the yard side.
     for (const x of [-0.11, 0.11]) {
@@ -339,17 +339,17 @@ function szekelyGate(g: THREE.Object3D, color: string, season: Season, x: number
   gg.scale.setScalar(GATE_SCALE);
   g.add(gg);
   const wood = mat(color, { map: 'planks' });
-  for (const px of [-0.17, 0.05, 0.17]) {
+  for (const px of [-0.14, 0.04, 0.14]) {
     part(gg, box(0.05, 0.36, 0.05), wood, px, 0.18, 0);
     part(gg, cyl(0.016, 0.016, 0.008, 8), mat('#efe2c4'), px, 0.27, -0.028, [Math.PI / 2, 0, 0]);
   }
-  part(gg, box(0.4, 0.045, 0.04), wood, 0, 0.345, 0).name = 'gateBeam';
+  part(gg, box(0.33, 0.045, 0.04), wood, 0, 0.345, 0).name = 'gateBeam';
   // The cart gate's two leaves and the walkers' door.
-  part(gg, box(0.165, 0.15, 0.012), wood, -0.06, 0.1, 0);
-  part(gg, box(0.07, 0.19, 0.012), wood, 0.11, 0.11, 0);
-  part(gg, box(0.38, 0.085, 0.07), wood, 0, 0.41, 0).name = 'gateDovecote';
-  for (let i = -3; i <= 3; i++) part(gg, box(0.02, 0.028, 0.074), mat(DARK_WOOD), i * 0.05, 0.41, 0);
-  part(gg, box(0.46, 0.03, 0.13), season === 'winter' ? mat(SNOW) : mat('#7a5236', { map: 'shingle' }), 0, 0.467, 0).name = 'gateRoof';
+  part(gg, box(0.135, 0.15, 0.012), wood, -0.05, 0.1, 0);
+  part(gg, box(0.06, 0.19, 0.012), wood, 0.09, 0.11, 0);
+  part(gg, box(0.32, 0.085, 0.07), wood, 0, 0.41, 0).name = 'gateDovecote';
+  for (let i = -3; i <= 3; i++) part(gg, box(0.02, 0.028, 0.074), mat(DARK_WOOD), i * 0.042, 0.41, 0);
+  part(gg, box(0.38, 0.03, 0.11), season === 'winter' ? mat(SNOW) : mat('#7a5236', { map: 'shingle' }), 0, 0.467, 0).name = 'gateRoof';
   if (inscription) nameBoard(gg, inscription, 0.3, -0.035);
 }
 
@@ -368,7 +368,7 @@ function paintedBand(g: THREE.Object3D, hw: number, len: number, y: number, colo
 function steppedGable(g: THREE.Object3D, hw: number, len: number, wallH: number, rise: number, plaster: THREE.Material): void {
   const steps = 4;
   const h = (rise + 0.06) / steps;
-  const z = -len / 2 - 0.045;
+  const z = -len / 2 - 0.015;
   for (let i = 0; i < steps; i++) {
     const width = (hw * 2 + 0.1) * (1 - i / steps) + 0.04;
     part(g, box(+width.toFixed(3), +h.toFixed(3), 0.03), plaster, 0, wallH + (i + 0.5) * h, z).name = 'steppedGable';
