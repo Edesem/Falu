@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { festivalOrHarvest, festivalName, festivalTierName } from '../sim/festival';
+import { storageCap } from '../sim/building';
+import { festivalOrHarvest, festivalName, festivalTierName, fieldFood } from '../sim/festival';
 import { BreadLine } from './BreadLine';
 import { EmbroideryLine } from './EmbroideryLine';
 import { FieldFood } from './FieldFood';
@@ -17,6 +18,10 @@ export function FestivalResult() {
   const name = result.name ?? festivalName(game.state, def); // cards saved before the name was kept
   const title = name.charAt(0).toUpperCase() + name.slice(1);
   const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
+
+  // The room left for one family's food, after what the other picked families bring.
+  const roomFor = (i: number) =>
+    storageCap(game.state) - game.state.resources.food - picked.reduce((sum, p) => (p === i || !offer ? sum : sum + fieldFood(offer.candidates[p].culture)), 0);
 
   const close = () => {
     if (offer) game.dispatch({ type: 'chooseNewcomers', picks: picked });
@@ -96,7 +101,7 @@ export function FestivalResult() {
                     {c.members.length} people: {c.members.map((m) => `${m.name} (${m.age})`).join(', ')}
                   </small>
                   <div>
-                    <FieldFood culture={c.culture} />
+                    <FieldFood culture={c.culture} room={roomFor(i)} />
                   </div>
                 </label>
               ))}
