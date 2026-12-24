@@ -1,4 +1,4 @@
-import { isLent } from '../sim/events';
+import { isGone, isLent } from '../sim/events';
 import { plotSiteAt } from '../sim/sites';
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
@@ -1419,7 +1419,8 @@ export function VillageView() {
         [x, z] = walkers.step(v.id, [x, z], frameDt, speedFactor);
         const dancing = festivalDancing(s, v, frac) && !walkers.isWalking(v.id);
         // In through the door (or the tent's opening) and out of sight, name and all. On the way there they make straight for it.
-        g.visible = !inside || walkers.isWalking(v.id);
+        // Whoever has left the village on an errand is not seen about it until they are back.
+        g.visible = (!inside || walkers.isWalking(v.id)) && !isGone(s, v.id);
         const jitter = festivalEvening(s, v, frac) ? 0 : ((v.id * 97) % 7) / 20 - 0.15;
         [g.position.x, g.position.z] = aside(s.buildings, [x, z], [jitter, -jitter]);
         seat(s.map, g, dancing && festivalActivity(v) === 'dance' ? Math.abs(Math.sin(t * 5 + v.id * 0.4)) * 0.02 : 0);
@@ -1566,6 +1567,8 @@ export function VillageView() {
       lastFrame = t;
       const pressed = heldKeys.pressed();
       const { follow, followVillager } = uiRef.current;
+      // Nobody to watch once they have left the village.
+      if (follow && isGone(store.state, follow.id)) followVillager(null);
       const { look: person, letGo } = cameraFollow.step(follow, follow ? villagerMeshes.get(follow.id)?.position : undefined, controls.target, dragging && pressTravel.dragged, pressed.size > 0);
       if (letGo) followVillager(null);
       if (person) {

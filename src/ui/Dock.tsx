@@ -112,6 +112,11 @@ export function Dock() {
                     {nextFestival === 0 ? 'today' : `${nextFestival}d`}
                   </span>
                 )}
+                {p.id === 'region' && state.regional?.ask && (
+                  <span className="badge" data-testid="badge-region">
+                    !
+                  </span>
+                )}
                 {p.id === 'knowhow' && (
                   <span className="badge renown" data-testid="renown">
                     <Icon name="star" size={11} /> {fmt(state.renown)}

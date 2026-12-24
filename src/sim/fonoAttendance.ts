@@ -1,3 +1,4 @@
+import { isGone } from './away';
 import balance from './balance.json';
 import { calendarOf } from './calendar';
 import type { GameState, Job, Villager, WorkJob } from './state';
@@ -26,7 +27,7 @@ export function attendsFono(v: Villager): boolean {
 
 /** Who gathers at the fonó on a winter evening: grown-ups with no winter work, the spinners, and every young single (evenings are after work). */
 export function fonoAttendees(state: GameState): Villager[] {
-  return state.villagers.filter(attendsFono);
+  return state.villagers.filter((v) => attendsFono(v) && !isGone(state, v.id));
 }
 
 /** Whether this winter's evenings at the fonó have drawn enough people on average (once there have been a few). */
@@ -37,7 +38,7 @@ export function fonoWellAttended(state: GameState): boolean {
 
 /** Whether someone of this family goes to the fonó on winter evenings. */
 export function familyAtFono(state: GameState, familyId: number): boolean {
-  return state.villagers.some((v) => v.familyId === familyId && attendsFono(v));
+  return state.villagers.some((v) => v.familyId === familyId && attendsFono(v) && !isGone(state, v.id));
 }
 
 /** Whether a warm spinning house is open on a winter day, so its windows can be lit and people gather there. */

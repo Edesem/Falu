@@ -1,3 +1,4 @@
+import type { RegionalState } from './regional';
 import type { HungarianStyle } from './regionalStyles';
 import balance from './balance.json';
 import start from './start.json';
@@ -50,6 +51,8 @@ export interface Neighbour extends NeighbourProfile {
   lastDealOn?: number;
   /** The last few things you did that it remembers. */
   memory?: { day: number; text: string }[];
+  /** The day it last sent food. */
+  lastGiftOn?: number;
 }
 export type AgeGroup = 'child' | 'adult' | 'elder';
 
@@ -389,6 +392,8 @@ export interface GameState {
   identity?: Culture;
   /** Neighbours the village has lent a hand in the last year: their people hear well of it (see `welcoming.ts`). */
   helped?: { day: number; culture: Culture; name: string }[];
+  /** What is under way between the village and its neighbours (see `regional.ts`). */
+  regional?: RegionalState;
   /** A Hungarian identity claimed for one regional style ("a Székely village"). */
   identityStyle?: HungarianStyle;
   market?: import('./market').MarketState;
@@ -426,7 +431,7 @@ export interface EventsState {
   scheduledSeason?: number;
   days: number[];
   /** Workers away on an errand, who return to `job` on day `until`, and to the order they had been given by hand. A bride who had no job takes up her husband's trade when back (`joinTrade`). */
-  away: { villagerId: number; job: Job; until: number; order?: { type: 'node' | 'building'; id: number }; joinTrade?: boolean }[];
+  away: { villagerId: number; job: Job; until: number; order?: { type: 'node' | 'building'; id: number }; joinTrade?: boolean; gone?: boolean }[];
 }
 
 export interface Goal {
