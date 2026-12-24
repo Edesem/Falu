@@ -1,5 +1,6 @@
 import { cancelSite, moveBuilding, placeBuilding, removeDecoration, removePlot, rotateBuilding, startPlot } from './building';
 import { answerEvent, isLent } from './events';
+import { setLucaChairWorker } from './lucaChair';
 import { checkGoals, pinAmbition } from './goals';
 import { claimIdentity } from './cultures';
 import { dayFractionOf, endTask, endRound, orderVillager, clearWalks, walkingOn, type OrderTarget } from './orders';
@@ -15,7 +16,7 @@ import { fullName } from './names';
 import { drawPath, removePath } from './paths';
 import { startFromNearSide } from './roadwork';
 import { dismissPromotion, learnNode } from './progression';
-import { cancelHouseUpgrade, upgradeHouse, type UpgradeId } from './houseUpgrades';
+import { cancelHouseUpgrade, repairHouse, upgradeHouse, type UpgradeId } from './houseUpgrades';
 import { lockProblem } from './unlocks';
 import { moveSheep, plantTree } from './nodes';
 import balance from './balance.json';
@@ -47,6 +48,7 @@ export type Command =
   | { type: 'prepareFestival'; festival: string; choice: string }
   | { type: 'unprepareFestival'; festival: string; choice: string }
   | { type: 'dismissFestival' }
+  | { type: 'setLucaChairWorker'; villagerId: number | null }
   | { type: 'claimIdentity'; culture: Culture }
   | { type: 'trade'; neighbour: number; resource: Good; amount: number }
   | { type: 'buyUpgrade'; id: 'seed' | 'tools' }
@@ -57,6 +59,7 @@ export type Command =
   | { type: 'pinAmbition'; id: string | null }
   | { type: 'learnNode'; id: string }
   | { type: 'dismissPromotion' }
+  | { type: 'repairHouse'; buildingId: number }
   | { type: 'upgradeHouse'; buildingId: number; upgrade: UpgradeId; value?: string; inscription?: string }
   | { type: 'cancelHouseUpgrade'; buildingId: number }
   | { type: 'answerEvent'; option: number }
@@ -100,6 +103,8 @@ function mayBuild(state: GameState, cmd: Command): Villager[] {
 
 function runCommand(state: GameState, cmd: Command): string | null {
   switch (cmd.type) {
+    case 'setLucaChairWorker':
+      return setLucaChairWorker(state, cmd.villagerId);
     case 'changeJobCount': {
       if (cmd.delta > 0 && !hasRoomFor(state, cmd.job)) return 'No free places for this job — build more';
       const v = cmd.delta > 0 ? pickForJob(state, cmd.job) : pickToRelease(state, cmd.job);
@@ -215,6 +220,8 @@ function runCommand(state: GameState, cmd: Command): string | null {
       return null;
     case 'upgradeHouse':
       return upgradeHouse(state, cmd.buildingId, cmd.upgrade, cmd.value, cmd.inscription);
+    case 'repairHouse':
+      return repairHouse(state, cmd.buildingId);
     case 'cancelHouseUpgrade':
       return cancelHouseUpgrade(state, cmd.buildingId);
     case 'answerEvent':

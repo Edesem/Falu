@@ -9,10 +9,12 @@ export interface DayHours {
   sunset: number;
   /** The evening's company (fonó, carol singers, festival) starts, at least a 0.06 day walk after work. */
   gatherAt: number;
-  /** The company breaks up and goes home. */
+  /** The company breaks up and goes home; ask `partsAt` (`positions.ts`), as a festival night runs on. */
   partAt: number;
-  /** The night is not fast-forwarded before this, however early everyone is in, so a long dark evening is seen. */
-  restAt: number;
+  /** When the company of a festival night breaks up. */
+  festivalPartAt: number;
+  /** How many times faster than the day the clock runs from `leaveWork` until the last one is in. */
+  eveningPace: number;
 }
 
 const USUAL: DayHours = {

@@ -32,6 +32,7 @@ This is the MVP: one village, two years, families, winter and a harvest festival
   roughly where to look (a **?** on the map and in the mist). Click it and send someone; when they arrive you choose
   what to do with what they found; each choice says what it will bring. There are 12 to find, and each season brings one more that leaves when the season ends.
   Clicking the small map moves the view there.
+- **Upkeep**: two or three years after it was built or repaired a house is worn: it looks it, costs beauty and burns a fifth more wood in winter until you order a repair on its card.
 - **Winter**: no farming, reed or clay; every house burns 5 wood a day (6 in Székelyföld). The region you settle also changes what some work brings in (the New Game screen lists it). Cold or
   hungry families work at half speed, warn you after 5 days and leave after 10
   (never in Cozy mode).
@@ -53,6 +54,9 @@ This is the MVP: one village, two years, families, winter and a harvest festival
 - **Other festivals**: carolling and farsang in winter (farsang, the carnival
   before Lent, is danced in masks on the green), Easter, Midsummer bonfires and
   St Martin's Day. The Festival panel shows what the next one asks for.
+- **Luca's chair** (the first nine days of winter, with a Hungarian family): name
+  a villager in the Festival panel; they add a piece a day for 3 wood beside
+  their own job. Seven pieces by Christmas Eve earn 10 Renown and 5 days of joy.
 - **Market day** (twice a season): every map has 3 to 6 neighbouring villages
   hidden under the fog. Send someone out to find them; a trader tells you which
   way to look, and the market opens once you know one. Each is usually rich in what it is known
