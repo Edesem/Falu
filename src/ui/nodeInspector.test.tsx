@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { render, screen, cleanup, act } from '@testing-library/react';
 import { useEffect } from 'react';
-import balance from '../sim/balance.json';
 import { GameStore } from '../sim/store';
 import { GameProvider } from './useGame';
 import { Inspector } from './Inspector';
@@ -36,23 +35,13 @@ describe('inspecting a node', () => {
     expect(screen.getByText(/12 stone left/)).toBeTruthy();
   });
 
-  it('calls an emptied tree a stump', () => {
+  it('shows a part-cut tree as a tree with what is left of it', () => {
     const store = new GameStore();
     const tree = store.state.nodes.find((n) => n.kind === 'tree')!;
-    tree.amount = 0;
+    tree.amount = 12;
     show(store, { type: 'node', id: tree.id });
-    expect(screen.getByRole('heading', { name: 'Tree stump' })).toBeTruthy();
-    expect(screen.getByText(/Growing back/)).toBeTruthy();
-  });
-
-  it('says a felled tree is still growing back, and how far along it is', () => {
-    const store = new GameStore();
-    const tree = store.state.nodes.find((n) => n.kind === 'tree')!;
-    tree.amount = balance.nodes.tree.amount / 2;
-    tree.felled = true;
-    show(store, { type: 'node', id: tree.id });
-    expect(screen.getByRole('heading', { name: 'Young tree' })).toBeTruthy();
-    expect(screen.getByText(/Growing back \(50% grown\)/)).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Tree' })).toBeTruthy();
+    expect(screen.getByText(/12 wood left/)).toBeTruthy();
   });
 
   it('shows nothing for a node that is gone', () => {
@@ -64,7 +53,7 @@ describe('inspecting a node', () => {
 });
 
 describe('inspecting a woodcutter hut', () => {
-  it('shows the wood left nearby and advises planting when cutting outpaces regrowth', () => {
+  it('shows the wood left nearby and says that cut trees are gone for good', () => {
     const store = new GameStore();
     const hut = { id: 9001, kind: 'woodcutterHut' as const, x: 10, y: 10, w: 1, h: 1, rot: 0, done: true, progress: 1, required: 1 };
     store.state.buildings.push(hut as never);
@@ -72,8 +61,8 @@ describe('inspecting a woodcutter hut', () => {
     for (const v of store.state.villagers.slice(0, 1)) v.job = 'woodcutter';
     show(store, { type: 'building', id: 9001 });
     expect(screen.getByText(/30 wood left nearby/)).toBeTruthy();
-    expect(screen.getByText(/regrows about/i)).toBeTruthy();
-    expect(screen.getByText(/planting/i)).toBeTruthy();
+    expect(screen.getByText(/do not grow back/i)).toBeTruthy();
+    expect(screen.getByText(/plant saplings/i)).toBeTruthy();
   });
 
   it('says there is no forest in reach when there are no trees', () => {

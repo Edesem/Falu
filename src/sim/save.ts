@@ -2,7 +2,7 @@ import balance from './balance.json';
 import start from './start.json';
 import { effectiveBuildingCost } from './cultures';
 import { leaveWorkOn } from './dayHours';
-import { addOutcrops, generateNodes, isSapling } from './nodes';
+import { addOutcrops, generateNodes, isSapling, isUsedUp, type GameNode } from './nodes';
 import { legacyForest, migrateLegacyMap, migrateUnlocksToNodes } from './legacy';
 import { emptyExplored, revealVillage } from './fog';
 import { placeHall } from './hall';
@@ -18,7 +18,7 @@ import { exportStrolls, importStrolls } from './stroll';
 import { activeFamilies, addLog, emptyFono, marryFoundingCouple, villageLocation, type GameState } from './state';
 
 const FORMAT = 'falu-save';
-const VERSION = 12;
+const VERSION = 13;
 /** What a version 4 save is given: everything that was ever locked except the quarry and the gatherer's hut, which are earned. */
 const V4_UNLOCKED = ['woodcutterHut', 'street', 'storehouse'];
 /** What a full tree held before version 8. */
@@ -97,6 +97,15 @@ function startAtDawn(state: GameState): void {
   }
 }
 
+/** Takes away the stumps of an old save; what had grown back on a felled tree is an ordinary tree now. */
+function clearStumps(state: GameState): void {
+  const standing = (n: GameNode) => n.kind !== 'tree' || !isUsedUp(n);
+  state.nodes = state.nodes.filter(standing);
+  for (const n of state.nodes) delete (n as { felled?: true }).felled;
+  // A site not yet finished would put its cleared stumps back if it were called off.
+  for (const b of state.buildings) if (b.cleared) b.cleared = b.cleared.filter(standing);
+}
+
 export function deserialize(json: string): GameState {
   const data = JSON.parse(json);
   if (data?.format !== FORMAT || !data.state) throw new Error('This is not a Falu save');
@@ -156,6 +165,8 @@ export function deserialize(json: string): GameState {
   if (data.version < 11) startAtDawn(state);
   // Version 8 raised a tree's wood from 30 to 50 (an amount above 30 is already new): an old tree holds the same share of its capacity as before, so none regrows for free.
   if (data.version < 8) for (const n of state.nodes) if (n.kind === 'tree' && n.amount <= OLD_TREE_AMOUNT && !isSapling(state, n)) n.amount = Math.round((n.amount * balance.nodes.tree.amount) / OLD_TREE_AMOUNT);
+  // Before version 13 forests grew back and a cut tree stayed as a stump. They go before anything below is placed, which they would block.
+  if (data.version < 13) clearStumps(state);
   // Renown arrived without a save-version bump: an older save starts with the legacy grant.
   state.renown ??= balance.renown.legacyGrant;
   // Festivals held were not counted before: a village that has held one has at least one. Read by the tier check of the migration below.
@@ -238,6 +249,8 @@ export function deserialize(json: string): GameState {
   if (oldLand) placeHiddenPlaces(state);
   state.places = state.places.filter((p) => placeDef(p.kind));
   dropUnknownGoals(state);
+  // Before version 13 the planting goal counted every planted tree; now only those planted since it began.
+  if (data.version < 13) for (const g of state.goals.active) if (g.id === 'plantTrees') g.baseline = 0;
   // Lines of news arrived without a kind, and without a save-version bump.
   for (const e of state.log) e.kind ??= oldLogKind(e);
   importStrolls(state, data.strolls ?? []);

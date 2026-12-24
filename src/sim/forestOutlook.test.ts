@@ -2,7 +2,6 @@ import balance from './balance.json';
 import { forestOutlook } from './forestOutlook';
 import { treeStage } from './nodes';
 import { createInitialState, type GameState } from './state';
-import { advanceDay } from './tick';
 import { storageCap } from './building';
 
 const T = balance.nodes.tree;
@@ -25,8 +24,7 @@ function game(trees: Tree[], cutters = 1): GameState {
 describe('treeStage', () => {
   const s = createInitialState(1, 'T');
   const at = (amount: number, plantedOn?: number) => treeStage(s, { id: 1, kind: 'tree', x: 1, y: 1, amount, plantedOn });
-  it('tells a stump, a young tree and a mature tree apart by stock', () => {
-    expect(at(0)).toBe('stump');
+  it('tells a young tree and a mature tree apart by stock', () => {
     expect(at(T.minHarvest)).toBe('young');
     expect(at(T.matureStock)).toBe('mature');
     expect(at(T.amount)).toBe('mature');
@@ -60,48 +58,27 @@ describe('forestOutlook', () => {
     expect(forestOutlook(s)!.cutPerYear).toBeCloseTo(usual);
   });
 
-  it('does not count saplings or stumps as wood to cut', () => {
+  it('does not count saplings as wood to cut', () => {
     const s = game([
       { id: 1, x: 10, y: 11, amount: 30 },
-      { id: 2, x: 10, y: 12, amount: 0 },
-      { id: 3, x: 10, y: 13, amount: 5, plantedOn: 0 },
+      { id: 2, x: 10, y: 13, amount: 5, plantedOn: 0 },
     ]);
     const o = forestOutlook(s)!;
     expect(o.stock).toBe(30);
-    expect(o.growing).toBe(2);
-  });
-
-  it('estimates regrowth per year from the trees below full stock', () => {
-    const s = game([
-      { id: 1, x: 10, y: 11, amount: T.amount },
-      { id: 2, x: 10.5, y: 11, amount: 0 },
-    ]);
-    expect(forestOutlook(s)!.regrowPerYear).toBeCloseTo(T.amount / T.regrowYears);
-  });
-
-  it('matches what the night really regrows', () => {
-    const s = game([
-      { id: 1, x: 10, y: 11, amount: T.amount },
-      { id: 2, x: 10.5, y: 11, amount: 0 },
-    ], 0);
-    const estimate = forestOutlook(s)!.regrowPerYear;
-    const nights = 10; // short of a full tree, which grows no more
-    for (let i = 0; i < nights; i++) advanceDay(s);
-    expect(s.nodes[1].amount).toBeCloseTo((estimate * nights) / YEAR, 2);
+    expect(o.growing).toBe(1);
   });
 
   it('says what the woodcutters take in a year and when it runs out', () => {
     const s = game([{ id: 1, x: 10, y: 11, amount: 30 }], 1);
     const o = forestOutlook(s)!;
     expect(o.cutPerYear).toBeCloseTo(CUT_PER_DAY * YEAR);
-    expect(o.shrinking).toBe(true);
     expect(o.seasonsLeft).toBeLessThan(1);
   });
 
-  it('is not shrinking when regrowth keeps up', () => {
-    const trees = Array.from({ length: 200 }, (_, i) => ({ id: i + 1, x: 10 + (i % 20) * 0.1, y: 11 + Math.floor(i / 20) * 0.1, amount: 20 }));
-    const s = game(trees, 1);
-    expect(forestOutlook(s)!.shrinking).toBe(false);
+  it('runs out sooner the faster it is cut, whatever stands there', () => {
+    const one = forestOutlook(game([{ id: 1, x: 10, y: 11, amount: 30 }], 1))!;
+    const two = forestOutlook(game([{ id: 1, x: 10, y: 11, amount: 30 }], 2))!;
+    expect(two.seasonsLeft).toBeCloseTo(one.seasonsLeft / 2);
   });
 
   it('can look at one hut alone, with the cutters shared between huts', () => {
@@ -120,6 +97,6 @@ describe('forestOutlook and the stores', () => {
     s.resources.wood = storageCap(s);
     const o = forestOutlook(s)!;
     expect(o.cutPerYear).toBe(0);
-    expect(o.shrinking).toBe(false);
+    expect(o.seasonsLeft).toBe(Infinity);
   });
 });

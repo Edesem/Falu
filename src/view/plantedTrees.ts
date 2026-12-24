@@ -44,11 +44,10 @@ export function plantedSpecies(map: GameMap, n: GameNode): Species {
   return treeSpeciesAt(map, n.x, n.y);
 }
 
-/** What stage a planted tree shows: still growing (by growth step), a cuttable tree (by how much wood it holds), or a stump after cutting. */
+/** What stage a planted tree shows: still growing (by growth step), or a cuttable tree (by how much wood it holds). */
 function stage(day: number, n: GameNode): string {
   const g = plantedGrowth(day, n);
   if (g < 1) return `grow${g}`;
-  if (n.amount < TREE.minHarvest) return 'stump';
   return `tree${Math.ceil((n.amount / TREE.amount) * 4)}`;
 }
 
@@ -57,35 +56,32 @@ export function plantedKey(day: number, n: GameNode): string {
   return `${n.id}|planted|${stage(day, n)}|${calendarOf(day).season}${library ? '|ez' : ''}`;
 }
 
-/** A planted tree: a trunk and a cone of needles. It grows from a sapling to a young tree, then fills out with its stock; a cut one is a stump. */
+/** A planted tree: a trunk and a cone of needles. It grows from a sapling to a young tree, then fills out with its stock. */
 export function plantedModel(day: number, n: GameNode, map: GameMap): THREE.Group {
   const g = new THREE.Group();
   g.userData.nodeId = n.id;
   g.userData.planted = true;
-  if (library && !(plantedGrowth(day, n) >= 1 && n.amount < TREE.minHarvest)) return ezPlanted(g, day, n, library, map);
+  if (library) return ezPlanted(g, day, n, library, map);
   const growth = plantedGrowth(day, n);
-  const stump = growth >= 1 && n.amount < TREE.minHarvest;
   const scale = growth < 1 ? 0.3 + 0.7 * growth : 1 + 0.6 * Math.min(1, n.amount / TREE.amount);
   const trunk = new THREE.Mesh(geo('planted-trunk', () => new THREE.CylinderGeometry(0.03, 0.05, 0.5, 6)), mat('#6b4a2b', { flat: true }));
-  trunk.position.y = (stump ? 0.06 : 0.25) * scale;
-  trunk.scale.set(scale, stump ? 0.25 : scale, scale);
+  trunk.position.y = 0.25 * scale;
+  trunk.scale.setScalar(scale);
   g.add(trunk);
-  if (!stump) {
-    // The toy cone follows the same rule: a spruce cone above the tree line, a round oak crown below it.
-    const spruce = plantedSpecies(map, n) === 'spruce';
-    const crown = spruce
-      ? new THREE.Mesh(geo('planted-crown', () => new THREE.ConeGeometry(0.28, 0.9, 7)), mat(FOLIAGE[calendarOf(day).season].conifer, { flat: true }))
-      : new THREE.Mesh(
-          geo('planted-crown-oak', () => new THREE.IcosahedronGeometry(0.34, 0)),
-          mat(FOLIAGE[calendarOf(day).season].broad?.[0] ?? FOLIAGE.summer.broad![0], { flat: true }),
-        );
-    // Oaks are bare in winter, like the EZ-Tree ones.
-    crown.visible = spruce || FOLIAGE[calendarOf(day).season].broad !== null;
-    crown.position.y = 0.8 * scale;
-    crown.scale.setScalar(scale);
-    crown.castShadow = crown.receiveShadow = true;
-    g.add(crown);
-  }
+  // The toy cone follows the same rule: a spruce cone above the tree line, a round oak crown below it.
+  const spruce = plantedSpecies(map, n) === 'spruce';
+  const crown = spruce
+    ? new THREE.Mesh(geo('planted-crown', () => new THREE.ConeGeometry(0.28, 0.9, 7)), mat(FOLIAGE[calendarOf(day).season].conifer, { flat: true }))
+    : new THREE.Mesh(
+        geo('planted-crown-oak', () => new THREE.IcosahedronGeometry(0.34, 0)),
+        mat(FOLIAGE[calendarOf(day).season].broad?.[0] ?? FOLIAGE.summer.broad![0], { flat: true }),
+      );
+  // Oaks are bare in winter, like the EZ-Tree ones.
+  crown.visible = spruce || FOLIAGE[calendarOf(day).season].broad !== null;
+  crown.position.y = 0.8 * scale;
+  crown.scale.setScalar(scale);
+  crown.castShadow = crown.receiveShadow = true;
+  g.add(crown);
   trunk.castShadow = trunk.receiveShadow = true;
   g.position.set(n.x, footingHeight(map, n.x, n.y) - 0.02, n.y);
   return freeze(g);

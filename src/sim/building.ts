@@ -28,7 +28,7 @@ import {
   type PlacementRule,
   type Plot,
 } from './map';
-import { isSapling, isStump, type GameNode } from './nodes';
+import { isBareBush, isSapling, type GameNode } from './nodes';
 import { clearWalks, endOrdersInside, endTask, markBuilt } from './orders';
 import { pathSamples } from './paths';
 import { placeDef } from './placeCards';
@@ -108,9 +108,9 @@ function boxWithin(inner: Obb, outer: Obb): boolean {
   return obbCorners(inner).every((c) => pointInObb(c, grown));
 }
 
-/** Whether a node stops buildings: stones and outcrops always, trees and bushes unless they are stumps. */
+/** Whether a node stops buildings: stones and outcrops always, trees always, bushes unless they are bare. */
 function blocks(n: GameNode): boolean {
-  return n.kind === 'stone' || n.kind === 'outcrop' || !isStump(n);
+  return n.kind === 'stone' || n.kind === 'outcrop' || !isBareBush(n);
 }
 
 /** Does the box lie in the lake, a river or a creek (or touch it)? */
@@ -447,11 +447,11 @@ export function canAfford(state: GameState, cost: Partial<Resources>): boolean {
   return RESOURCES.every((r) => state.resources[r] >= (cost[r] ?? 0));
 }
 
-/** Tree stumps and picked-clean bushes under a box are cleared away (a bush would otherwise fruit again inside the walls). */
-function clearStumps(state: GameState, o: Obb): GameNode[] {
+/** Picked-clean bushes under a box are cleared away (one would otherwise fruit again inside the walls). */
+function clearBareBushes(state: GameState, o: Obb): GameNode[] {
   const cleared: GameNode[] = [];
   state.nodes = state.nodes.filter((n) => {
-    const gone = (n.kind === 'tree' || n.kind === 'bush') && isStump(n) && obbCircleOverlap(o, [n.x, n.y], PL.nodeRadius[n.kind]);
+    const gone = isBareBush(n) && obbCircleOverlap(o, [n.x, n.y], PL.nodeRadius[n.kind]);
     if (gone) cleared.push(n);
     return !gone;
   });
@@ -512,7 +512,7 @@ export function addBuilding(
   };
   if (opts.paid) b.paid = opts.paid;
   state.buildings.push(b);
-  const cleared = clearStumps(state, buildingObb(b));
+  const cleared = clearBareBushes(state, buildingObb(b));
   // A site that is called off puts them back; a finished building keeps the ground it cleared.
   if (!b.done && cleared.length) b.cleared = cleared;
   if (!spec.decoration) addPad(state, b);
@@ -559,7 +559,7 @@ export function moveBuilding(state: GameState, buildingId: number, x: number, y:
   // A new id, at the end of the list: the caches of walking routes and free room, and the view, all see a change.
   const moved = { ...b, ...pose, id: state.nextId++ };
   state.buildings = [...state.buildings.filter((o) => o !== b), moved];
-  clearStumps(state, buildingObb(moved));
+  clearBareBushes(state, buildingObb(moved));
   endOrdersInside(state, moved);
   return null;
 }
@@ -602,7 +602,7 @@ export function rotateBuilding(state: GameState, buildingId: number, steps: numb
   if (problem) return problem;
   b.rot = rot;
   turnPad(state, b);
-  clearStumps(state, buildingObb(b));
+  clearBareBushes(state, buildingObb(b));
   endOrdersInside(state, b, 'the turned building');
   return null;
 }
@@ -665,12 +665,12 @@ function plotProblem(state: GameState, box: Obb, pathId: number): string | null 
   return siteProblem(state, box, 'plot-site');
 }
 
-/** Puts a plot down, if its box is clear. Stumps under it are cleared. */
+/** Puts a plot down, if its box is clear. Bare bushes under it are cleared. */
 export function addPlot(state: GameState, box: Obb, pathId: number): string | null {
   const problem = plotProblem(state, box, pathId);
   if (problem) return problem;
   state.plots.push({ id: state.nextId++, ...box, pathId });
-  clearStumps(state, box);
+  clearBareBushes(state, box);
   clearWalks(state, box, 'the new plot');
   return null;
 }
