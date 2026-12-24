@@ -6,12 +6,14 @@
  */
 import balance from './balance.json';
 import { YEAR_DAYS } from './calendar';
+import { famousTrades } from './fame';
 import families from './families.json';
 import { calendar } from './festivalCalendar';
 import type { BuildingKind } from './map';
 import { textHash } from './regionalStyles';
-import { addLog, type Culture, type GameState } from './state';
+import { addLog, type Culture, type GameState, type WorkJob } from './state';
 import { surnameOptions, takenSurnames } from './surnames';
+import { productDefs } from './workshops';
 
 const W = balance.cultures.welcome;
 const CHURCHES = balance.cultures.identityChurches as Record<Culture, BuildingKind[]>;
@@ -44,9 +46,10 @@ export function newcomerWeights(state: GameState): Record<Culture, number> {
 
 /** The peoples whose chance the village has raised, and why, for the player. */
 export function welcomePulls(state: GameState): { culture: Culture; reasons: string[] }[] {
-  // As `generateCandidate` draws: only from the peoples with a family name left.
+  // As `generateCandidate` draws: only from the peoples with a name left, unprompted or for a famous craft.
   const taken = takenSurnames(state);
-  const open = CULTURES.filter((c) => surnameOptions(c, taken).length > 0);
+  const famous = famousTrades(state, balance.fame.newcomerFromLevel).map((id) => productDefs()[id].trade as WorkJob);
+  const open = CULTURES.filter((c) => [undefined, ...famous].some((trade) => surnameOptions(c, taken, trade).length > 0));
   const weights = newcomerWeights(state);
   const total = open.reduce((sum, c) => sum + weights[c], 0);
   const baseTotal = open.reduce((sum, c) => sum + families.cultureWeights[c], 0);

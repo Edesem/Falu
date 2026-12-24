@@ -186,7 +186,7 @@ describe('a mixed village', () => {
   });
 });
 
-describe('no path beats another at everything', () => {
+describe('no craft identity beats another at everything', () => {
   const paths: { culture: Culture; style?: HungarianStyle }[] = [{ culture: 'romanian' }, ...HUNGARIAN_STYLES.map((style) => ({ culture: 'hungarian' as const, style }))];
   const crafts = (p: (typeof paths)[number]) => {
     const s = createFullVillage();
@@ -195,7 +195,7 @@ describe('no path beats another at everything', () => {
     return (Object.keys(JOB_SPECS) as WorkJob[]).map((job) => craftBonus(s, job));
   };
 
-  it('gives every identity a craft that each other identity lacks', () => {
+  it('gives each of the Romanian and Hungarian style identities a craft every other lacks', () => {
     for (const a of paths) {
       for (const b of paths) {
         if (a === b) continue;

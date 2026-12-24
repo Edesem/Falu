@@ -1,5 +1,5 @@
 {
-  "source": "No source recorded for which lands have which style, the weights, or which craft each style is known for (balance.json cultures.village.crafts): the game's own reading of the design doc.",
+  "source": "No source recorded for which lands have which style, the weights, or which craft each style, or the Romanians, are known for (balance.json cultures.village.crafts): the game's own reading of the design doc.",
   "checked": false,
   "names": { "kalotaszeg": "Kalotaszeg", "szek": "Szék", "mezoseg": "Mezőség", "szekely": "Székely", "marosKukullo": "Maros-Küküllő" },
   "byLocation": {

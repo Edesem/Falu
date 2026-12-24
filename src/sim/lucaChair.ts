@@ -31,7 +31,7 @@ function thisYear(state: GameState) {
 
 /** Gives the chair to a villager to work on, or (with null) puts it down; its pieces are kept. */
 export function setLucaChairWorker(state: GameState, villagerId: number | null): string | null {
-  if (!lucaChairOpen(state)) return `Luca's chair is begun on St Lucy's day, the first day of winter, and worked on for ${L.pieces} days`;
+  if (!lucaChairOpen(state)) return text.closed.replace('{pieces}', String(L.pieces));
   if (!canBeginLucaChair(state)) return text.notOurs;
   if (villagerId !== null) {
     const v = state.villagers.find((x) => x.id === villagerId);
@@ -65,7 +65,7 @@ export function turnLucaChair(state: GameState): void {
   const chair = state.lucaChair;
   if (chair?.workerId !== undefined && !state.villagers.some((v) => v.id === chair.workerId)) {
     chair.workerId = undefined;
-    if (lucaChairOpen(state)) addLog(state, 'festival', `Luca's chair has no one to work on it now.`);
+    if (lucaChairOpen(state)) addLog(state, 'festival', text.noOne);
   }
   if (chair && !canBeginLucaChair(state)) {
     // The family whose custom it was has gone: nobody carries it on.
@@ -79,7 +79,7 @@ export function turnLucaChair(state: GameState): void {
       grantRenown(state, L.renown, "Luca's chair", TOPIC);
     } else if (chair.pieces > 0 || chair.workerId !== undefined) {
       // A chair put down before any piece was never begun; one still in someone's hands was.
-      addLog(state, 'festival', `Luca's chair was not finished by Christmas Eve.`);
+      addLog(state, 'festival', text.unfinished);
     }
   }
   if (lucaChairOpen(state) && calendarOf(state.day).dayOfSeason === 1 && canBeginLucaChair(state)) {

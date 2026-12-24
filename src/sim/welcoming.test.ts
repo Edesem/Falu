@@ -106,4 +106,13 @@ describe('the drawn-to-settle list', () => {
     s.families.push(...plain.map((x, i) => ({ ...s.families[0], id: 9000 + i, surname: x.surname })));
     expect(welcomePulls(s).map((p) => p.culture)).toEqual(['romanian']);
   });
+
+  it('still lists a people whose famous craft can bring one of them', () => {
+    const s = village();
+    addFinishedChurch(s, 'lutheranChurch');
+    const plain = families.surnames.saxon.filter((x) => !('fame' in x));
+    s.families.push(...plain.map((x, i) => ({ ...s.families[0], id: 9000 + i, surname: x.surname })));
+    s.fame = { bread: { points: 1000, peak: 1000, sold: 0 } };
+    expect(welcomePulls(s).map((p) => p.culture)).toEqual(['saxon']);
+  });
 });
