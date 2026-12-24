@@ -17,6 +17,8 @@ import { newProgression, takePresent, TIERS } from './progression';
 import { placeDef, placeHiddenPlaces } from './places';
 import { placeEntranceSign } from './sign';
 import { exportStrolls, importStrolls } from './stroll';
+import { judgePreparedWine } from './festival';
+import { vineQuality } from './vintage';
 import { activeFamilies, addLog, emptyFono, marryFoundingCouple, villageLocation, type GameState } from './state';
 
 const FORMAT = 'falu-save';
@@ -269,6 +271,9 @@ export function deserialize(json: string): GameState {
   // Widows were not recorded before: a mother with no husband is one. Births need a husband, so nobody else is caught; a widow with no children left no trace and loads as unmarried.
   const mothers = new Set(state.villagers.map((v) => v.motherId));
   for (const v of state.villagers) if (v.spouseId === undefined && mothers.has(v.id)) v.widowed = true;
+  // The cellar's quality arrived without a save-version bump: wine already in store is judged once, by the vines worked now.
+  if ((state.products.wine ?? 0) > 0) state.wineQuality ??= vineQuality(state);
+  judgePreparedWine(state);
   importStrolls(state, data.strolls ?? []);
   reopenUnendedDay(state);
   return state;

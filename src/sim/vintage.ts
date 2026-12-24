@@ -1,7 +1,8 @@
 /**
  * The age of the vines (design doc "Changing direction is allowed, it just takes time"): wine from a new vineyard is
  * poor for `balance.vineyard.matureYears` years. Poor wine sells for `youngPrice` of the price and earns no fame.
- * Stored wine is not told apart: it is judged by the vines being worked today.
+ * Stored wine is not told apart: the cellar keeps one average quality (`GameState.wineQuality`), set as wine is made.
+ * Bought wine takes the cellar's.
  */
 import balance from './balance.json';
 import { YEAR_DAYS } from './calendar';
@@ -23,16 +24,33 @@ export function daysToMature(state: GameState, b: Building): number {
 }
 
 /** The share (0..1) of the vintners standing among mature vines; with no vintners, whether the village has any. */
-export function wineQuality(state: GameState): number {
+export function vineQuality(state: GameState): number {
   const { placed } = placedWorkers(state, 'vintner');
   const worked = placed.map((v) => sharedPlace(state, v, 'vintner', 'vineyard')?.building).filter((b) => b !== undefined);
   if (worked.length === 0) return state.buildings.some((b) => b.kind === 'vineyard' && isMature(state, b)) ? 1 : 0;
   return worked.filter((b) => isMature(state, b)).length / worked.length;
 }
 
-/** Whether what the village makes of this product today is good enough to be talked of (and to win prizes). */
+/** The quality (0..1) of the wine in the cellar; until any has been made, that of the vines worked today. */
+export function wineQuality(state: GameState): number {
+  return state.wineQuality ?? vineQuality(state);
+}
+
+/** Averages wine going into the cellar (newly made unless told otherwise) by amount. Call before it is added to the stores. */
+export function cellarWine(state: GameState, amount: number, quality = vineQuality(state)): void {
+  if (amount <= 0) return;
+  const stock = state.products.wine ?? 0;
+  state.wineQuality = (wineQuality(state) * stock + quality * amount) / (stock + amount);
+}
+
+/** Whether the village's stock of this product is good enough to be talked of (and to win prizes). */
 export function goodEnoughForFame(state: GameState, product: string): boolean {
   return product !== 'wine' || wineQuality(state) >= V.fameQuality;
+}
+
+/** The same for what is made today, which for wine goes by the vines being worked, not by the cellar. */
+export function goodBatchForFame(state: GameState, product: string): boolean {
+  return product !== 'wine' || vineQuality(state) >= V.fameQuality;
 }
 
 /** Sell-price multiplier for the quality of a product. */
