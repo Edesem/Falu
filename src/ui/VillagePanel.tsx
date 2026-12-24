@@ -13,7 +13,9 @@ import { JOBS, type GameState, type WorkJob } from '../sim/state';
 import { goodName, visibleProducts } from '../sim/workshops';
 import { Icon, type IconName } from './icons';
 import { BUILDING_LABELS, CULTURE_LABELS, JOB_LABELS } from './labels';
+import { GOOD_ICONS } from './goodIcons';
 import { PixelMeter } from './PixelMeter';
+import { ProductsTab } from './ProductsTab';
 import { RADIO_KEYS } from './radioKeys';
 import { useGame } from './useGame';
 import { useUi } from './uiState';
@@ -23,6 +25,7 @@ import { RegionEffects } from './RegionEffects';
 const TABS: { id: string; label: string; icon: IconName; render: () => ReactNode }[] = [
   { id: 'growth', label: 'Growth', icon: 'plant', render: () => <Growth /> },
   { id: 'people', label: 'People', icon: 'families', render: () => <People /> },
+  { id: 'products', label: 'Products', icon: 'product', render: () => <ProductsTab /> },
   { id: 'reputation', label: 'Reputation', icon: 'medal', render: () => <Reputation /> },
   { id: 'ambitions', label: 'Ambitions', icon: 'flag', render: () => <Ambitions /> },
 ];
@@ -372,7 +375,6 @@ function People() {
 }
 
 const BEAUTY_ICONS: Record<BeautyPart['id'], IconName> = { trees: 'land', paths: 'path', families: 'families', churches: 'church', repairs: 'builder', tower: 'church' };
-const PRODUCT_ICONS: Record<string, IconName> = { bread: 'baker', cheese: 'cheesemaker', wine: 'barrel', salt: 'saltBoiler', fish: 'pondKeeper', carving: 'carver', palinka: 'distiller', embroidery: 'embroiderer' };
 
 /** How others see the village: how lovely it is, and what it is famous for. */
 function Reputation() {
@@ -467,7 +469,7 @@ function Fame() {
           const points = Math.floor(p.points);
           return (
             <li key={id} data-testid={`fame-${id}`}>
-              <Icon name={PRODUCT_ICONS[id] ?? 'product'} />
+              <Icon name={GOOD_ICONS[id] ?? 'product'} />
               <span>
                 {goodName(id)}
                 <span className="vm-soft vm-under">

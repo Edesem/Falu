@@ -14,6 +14,7 @@ import { lucaChairMaker, turnLucaChair, workLucaChair } from './lucaChair';
 import { dailyGrain, dailyProduction, fonoWarmToday, gainSkill } from './jobs';
 import { winterEvening } from './fono';
 import { growSaplings } from './nodes';
+import { growGeese } from './geese';
 import { campTonight, wakeInCamps } from './positions';
 import { dailyGathering, nightStartOf, runOrders, startDay, stepWork } from './orders';
 import { arriveAtPlaces, dailyPlaces, noticePlaces } from './places';
@@ -25,7 +26,7 @@ import { updateDecor } from './decor';
 import { wornOn } from './upkeep';
 import { workOnTowers } from './tower';
 import { dailyFoodNeed, dailyHeatingNeed, fonoCanHeat, heatAndFeed, spoilFood, tellStoresEaten, updateHardship } from './winter';
-import { addStock, hasLearned, isProduct, planWorkshops, runWorkshops, spoilProducts, stockOf, workshopStocks } from './workshops';
+import { addStock, hasLearned, isProduct, planWorkshops, runWorkshops, spoilProducts, stockOf, workshopStocks, type WorkshopDay } from './workshops';
 
 export { dailyFoodNeed };
 
@@ -37,7 +38,12 @@ export type Delta = Resources & Record<string, number>;
  * tomorrow's stock: what a festival eats or burns on its day is left out on purpose.
  */
 export function dailyDelta(state: GameState): Delta {
-  const { day, eaten, burned } = playDay(state);
+  return dailyForecast(state).delta;
+}
+
+/** A normal day played out once: each change, and how every workshop fares with what the day brings in. */
+export function dailyForecast(state: GameState): { delta: Delta; workshops: WorkshopDay['status'] } {
+  const { day, eaten, burned, workshops } = playDay(state);
   const delta = Object.fromEntries(RESOURCES.map((r) => [r, day.resources[r] - state.resources[r]])) as Delta;
   // What the stores could not give still counts against them, so an empty store does not read as holding steady.
   delta.food -= dailyFoodNeed(state) - eaten;
@@ -46,7 +52,7 @@ export function dailyDelta(state: GameState): Delta {
     const change = day.products[id] - stockOf(state, id);
     if (change !== 0 || hasLearned(state, id)) delta[id] = change;
   }
-  return delta;
+  return { delta, workshops };
 }
 
 const campsTonight = (state: GameState) => (v: Villager) => !!campTonight(state, v);
@@ -61,7 +67,7 @@ export function lucaChairStall(state: GameState): 'away' | 'sent' | 'wood' | und
   return playDay(state).day.lucaChair!.pieces > state.lucaChair!.pieces ? undefined : 'wood';
 }
 
-function playDay(state: GameState): { day: GameState; eaten: number; burned: number } {
+function playDay(state: GameState): { day: GameState; eaten: number; burned: number; workshops: WorkshopDay['status'] } {
   // The day is played out, in `advanceDay`'s order, on a copy of whatever it changes.
   const day: GameState = {
     ...state,
@@ -72,6 +78,7 @@ function playDay(state: GameState): { day: GameState; eaten: number; burned: num
     fono: { ...state.fono },
     lucaChair: state.lucaChair && { ...state.lucaChair },
   };
+  growGeese(day);
   const produced = dailyProduction(day);
   const fonoWarm = fonoWarmToday(day);
   const gathered = dailyGathering(day);
@@ -89,7 +96,7 @@ function playDay(state: GameState): { day: GameState; eaten: number; burned: num
   spoilFood(day);
   spoilProducts(day);
   capStores(day);
-  return { day, eaten, burned };
+  return { day, eaten, burned, workshops: workshops.status };
 }
 
 /** Nothing but coins is kept beyond what the stores hold. */
@@ -106,6 +113,7 @@ export function advanceDay(state: GameState, sightFrom = 0): void {
   wearWalkedDay(state, sightFrom);
   recoverWear(state);
   growSaplings(state);
+  growGeese(state);
   const produced = dailyProduction(state, true);
   // Asked before the day's wood is stored, so the wool spinners and skill get the answer the spinners got.
   const fonoWarm = fonoCanHeat(state, produced.wood ?? 0);
