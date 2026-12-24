@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, cleanup, within } from '@testing-library/react';
+import { render, screen, cleanup, within, fireEvent } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { beautyScore } from '../sim/beauty';
 import { GameStore } from '../sim/store';
@@ -45,5 +45,19 @@ describe('Beauty in the Village panel', () => {
     );
     openVillageTab('Reputation');
     expect(screen.getByTestId('beauty-repairs').textContent).toMatch(/Worn houses.*-4$/);
+  });
+
+  it('says in its help that beauty is judged for the prettiest-village prize', () => {
+    render(
+      <GameProvider store={new GameStore(createFullVillage())}>
+        <UiProvider>
+          <VillagePanel />
+        </UiProvider>
+      </GameProvider>,
+    );
+    openVillageTab('Reputation');
+    fireEvent.click(screen.getByRole('button', { name: 'About beauty' }));
+    const box = screen.getByTestId('beauty');
+    expect(within(box).getByText(/each autumn.*neighbours you have found.*prettiest-village prize/)).toBeTruthy();
   });
 });
