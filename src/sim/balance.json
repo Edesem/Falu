@@ -372,7 +372,7 @@
         "Szilágyság": { "treeLine": 3, "riseRange": [0.35, 0.65], "coverRange": [0.35, 0.65], "water": { "lake": "none", "rivers": 0, "creeks": 2 } },
         "Kalotaszeg": { "treeLine": 1.5, "relief": 2, "hillCount": 2, "hillHeight": 1.6, "coverRange": [0.35, 0.65], "water": { "lake": "none", "rivers": 0, "creeks": 2 } },
         "Székelyföld": { "treeLine": 0.7, "relief": 2.8, "hillCount": 2.8, "hillHeight": 2.4, "coverRange": [0.91, 1.24], "water": { "lake": "none", "rivers": 0, "creeks": 3 } },
-        "Maros-Küküllő": { "treeLine": 4, "relief": 1.3, "outerRelief": 1.6, "hillCount": 2, "hillHeight": 1.1, "coverRange": [0.25, 0.5], "water": { "lake": "none", "rivers": 1, "creeks": 1 } }
+        "Maros-Küküllő": { "vineSlopes": 10, "treeLine": 4, "relief": 1.3, "outerRelief": 1.6, "hillCount": 2, "hillHeight": 1.1, "coverRange": [0.25, 0.5], "water": { "lake": "none", "rivers": 1, "creeks": 1 } }
       }
     },
     "regionVertices": 48,
