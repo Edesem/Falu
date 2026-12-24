@@ -101,6 +101,7 @@ describe('farsang, the carnival before Lent', () => {
       ['fiddlers', 'music'],
       ['masks', 'decor'],
       ['workshopMasks', 'decor'],
+      ['palinka', 'feast'],
     ]);
   });
 

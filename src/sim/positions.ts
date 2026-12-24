@@ -43,6 +43,8 @@ const WORK_BUILDING: Partial<Record<string, BuildingKind>> = {
   milker: 'cowshed',
   cheesemaker: 'dairy',
   vintner: 'vineyard',
+  fruitGrower: 'orchard',
+  distiller: 'still',
   saltBoiler: 'saltWorks',
   pondKeeper: 'fishPond',
   carver: 'carverWorkshop',

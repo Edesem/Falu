@@ -221,6 +221,7 @@ export function Inspector() {
       {b.kind === 'woodcutterHut' && b.done && <ForestCard state={state} hutId={b.id} />}
       {b.done && workshopJobsOf(b.kind).map((job) => <WorkshopCard key={job} state={state} job={job} />)}
       {b.done && b.kind === 'vineyard' && <Vines state={state} vineyard={b} />}
+      {b.done && b.kind === 'orchard' && <Trees state={state} orchard={b} />}
       {b.done && b.kind === 'saltWorks' && <p>Salt in store saves half of the food that would spoil, and is used up doing it</p>}
       {b.done && b.kind === 'pressHouse' && <p>The vintners' grapes are pressed here: without it there is no wine</p>}
       {b.done && <Intermediates state={state} kind={b.kind} />}
@@ -376,6 +377,17 @@ function WorkshopCard({ state, job }: { state: GameState; job: string }) {
       ))}
       {st.workers === 0 ? <p>No one works here yet.</p> : st.reason && <p className="warn">Idle: {st.reason}.</p>}
     </>
+  );
+}
+
+/** How old an orchard's trees are, which decides how much they bear. */
+function Trees({ state, orchard }: { state: GameState; orchard: Building }) {
+  const days = daysToMature(state, orchard);
+  const share = Math.round(balance.orchard.youngYield * 100);
+  return (
+    <p data-testid="trees">
+      {days > 0 ? `Young trees: they bear ${share}% of a crop for ${days} more ${days === 1 ? 'day' : 'days'}. Fruit growers work the oldest orchards first.` : 'Grown trees: a full crop.'}
+    </p>
   );
 }
 

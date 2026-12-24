@@ -135,6 +135,8 @@ describe('what a region means, in words', () => {
       'Gathering: 20% more',
       'Woodcutting: 15% less',
       'Wine: 25% more from each batch',
+      'Fruit: 25% more from each batch',
+      'Pálinka: 25% more from each batch',
     ]);
   });
 

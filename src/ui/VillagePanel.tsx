@@ -372,7 +372,7 @@ function People() {
 }
 
 const BEAUTY_ICONS: Record<BeautyPart['id'], IconName> = { trees: 'land', paths: 'path', families: 'families', churches: 'church', repairs: 'builder', tower: 'church' };
-const PRODUCT_ICONS: Record<string, IconName> = { bread: 'baker', cheese: 'cheesemaker', wine: 'barrel', salt: 'saltBoiler', fish: 'pondKeeper', carving: 'carver', embroidery: 'embroiderer' };
+const PRODUCT_ICONS: Record<string, IconName> = { bread: 'baker', cheese: 'cheesemaker', wine: 'barrel', salt: 'saltBoiler', fish: 'pondKeeper', carving: 'carver', palinka: 'distiller', embroidery: 'embroiderer' };
 
 /** How others see the village: how lovely it is, and what it is famous for. */
 function Reputation() {

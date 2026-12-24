@@ -10,7 +10,7 @@ HTMLCanvasElement.prototype.getContext = (() => null) as never;
 
 const look: BuildingLook = { season: 'summer', inhabited: true, festive: false, familyColor: '#3b6ea5' };
 const adult = ADULT_HEIGHT;
-const KINDS = ['house', 'woodcutterHut', 'quarry', 'gatherersHut', 'spinningHouse', 'mill', 'bakery', 'cowshed', 'dairy', 'pressHouse', 'sheepfold', 'embroideryWorkshop', 'storehouse', 'saltWorks', 'carverWorkshop'] as const;
+const KINDS = ['house', 'woodcutterHut', 'quarry', 'gatherersHut', 'spinningHouse', 'mill', 'bakery', 'cowshed', 'dairy', 'pressHouse', 'sheepfold', 'embroideryWorkshop', 'storehouse', 'saltWorks', 'carverWorkshop', 'still'] as const;
 
 function model(kind: (typeof KINDS)[number]): THREE.Group {
   const s = createInitialState(1, 'x');

@@ -17,9 +17,9 @@ export type TapSound = (typeof TAP_SOUNDS)[number];
 const BLOW_SOUNDS = ['chop', 'mine', 'build', 'smith'] as const;
 /**
  * Gentler work: a hoe in soil, a spade in wet clay, a sickle in reeds, berries picked, a line lifted from the water, a
- * sheep's bell, a spinning wheel, combs in wool, a needle in linen, millstones, dough, milk in a pail, curds stirred, vines pruned, brine boiling, a net cast on a pond and a gouge in wood.
+ * sheep's bell, a spinning wheel, combs in wool, a needle in linen, millstones, dough, milk in a pail, curds stirred, vines pruned, brine boiling, a net cast on a pond, a gouge in wood, fruit shaken down and a still dripping.
  */
-export const QUIET_SOUNDS = ['hoe', 'dig', 'reap', 'gather', 'fish', 'herd', 'spin', 'card', 'embroider', 'grind', 'knead', 'milk', 'curd', 'prune', 'boil', 'net', 'carve'] as const;
+export const QUIET_SOUNDS = ['hoe', 'dig', 'reap', 'gather', 'fish', 'herd', 'spin', 'card', 'embroider', 'grind', 'knead', 'milk', 'curd', 'prune', 'boil', 'net', 'carve', 'shake', 'drip'] as const;
 export const WORK_SOUNDS = [...BLOW_SOUNDS, ...QUIET_SOUNDS] as const;
 export type WorkSound = (typeof WORK_SOUNDS)[number];
 
@@ -347,6 +347,22 @@ const RECIPES: Record<Effect, (seconds: number, rate: number, seed: number) => T
     t.rustle(t.between(0.65, 0.72), t.between(0.3, 0.45), 300, 1100, 0.002, t.between(0.015, 0.025), 0.4);
     return t;
   },
+  /** A bough shaken: its leaves rustle and a few fruit drop into the grass. */
+  shake: (seconds, rate, seed) => {
+    const t = new Take(seconds, rate, seed);
+    t.rustle(0, t.between(0.45, 0.6), 1500, 5000, 0.05, t.between(0.03, 0.05), 0.6);
+    const fruit = 2 + Math.floor(t.between(0, 3));
+    for (let i = 0; i < fruit; i++) t.rustle(t.between(0.35, 0.7), t.between(0.25, 0.45), 120, 500, 0.002, t.between(0.02, 0.035), 0.3);
+    return t;
+  },
+  /** A still at work: the low fire under the kettle and slow drops into a crock. */
+  drip: (seconds, rate, seed) => {
+    const t = new Take(seconds, rate, seed);
+    t.rustle(0, t.between(0.12, 0.2), 250, 900, 0.15, t.between(0.3, 0.4), 0.5);
+    const drops = 2 + Math.floor(t.between(0, 2));
+    for (let i = 0; i < drops; i++) t.drip(t.between(0.1, 0.7), t.between(0.25, 0.4), t.between(900, 1500), t.between(0.01, 0.02));
+    return t;
+  },
   /** A wooden chest opened: a hollow knock and the click of its latch. */
   hotbar: (seconds, rate, seed) => {
     const t = new Take(seconds, rate, seed);
@@ -390,7 +406,7 @@ const RECIPES: Record<Effect, (seconds: number, rate: number, seed: number) => T
 const SECONDS: Record<Effect, number> = {
   chop: 0.45, mine: 0.42, build: 0.35, smith: 0.8,
   hoe: 0.42, dig: 0.6, reap: 0.5, gather: 0.36, fish: 0.9, herd: 0.95,
-  spin: 0.95, card: 0.75, embroider: 0.55, grind: 0.95, knead: 0.85, milk: 0.85, curd: 0.9, prune: 0.7, boil: 0.9, net: 0.95, carve: 0.85,
+  spin: 0.95, card: 0.75, embroider: 0.55, grind: 0.95, knead: 0.85, milk: 0.85, curd: 0.9, prune: 0.7, boil: 0.9, net: 0.95, carve: 0.85, shake: 0.8, drip: 0.9,
   hotbar: 0.3, close: 0.3, tab: 0.28, pick: 0.14, menu: 0.7,
 };
 
