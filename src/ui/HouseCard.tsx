@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import balance from '../sim/balance.json';
-import { HOUSE_UPGRADES, REPAIR, WASH_COLOURS, houseHas, housePrice, houseWork, renewsHouse, repairProblem, upgradePercent, upgradeProblem, type HouseWorkId, type Price, type UpgradeSpec } from '../sim/houseUpgrades';
+import { HOUSE_UPGRADES, REPAIR, WASH_COLOURS, houseHas, housePrice, houseWork, otherPrice, renewsHouse, repairProblem, upgradePercent, upgradeProblem, type HouseWorkId, type Price, type UpgradeSpec } from '../sim/houseUpgrades';
 import { goodName, isProduct, stockOf } from '../sim/workshops';
 import { houseRoom } from '../sim/life';
 import { DEFAULT_HOUSE, type Building } from '../sim/map';
@@ -132,6 +132,7 @@ function Upgrades({ state, house }: { state: GameState; house: Building }) {
     const learned = state.progression.taken.includes(u.node);
     // What stands in the way, in words on the row: a tooltip would not reach a touch screen.
     const price = housePrice(state, u.id);
+    const other = otherPrice(state, u.id);
     const why = !learned ? `Learn ${nodeById(u.node).name} first` : (shortOf(state, price) ?? problem);
     return (
       <li key={u.id}>
@@ -144,7 +145,7 @@ function Upgrades({ state, house }: { state: GameState; house: Building }) {
             <Icon name={learned ? UPGRADE_ICONS[u.id] : 'lock'} />
             <span className="upgrade-text">
               <b>{u.label}</b>
-              <span>{costLine(price)}</span>
+              <span>{costLine(price)}{other && ` or ${costLine(other)}`}</span>
               {why && <span className="upgrade-short">{why}</span>}
             </span>
           </button>

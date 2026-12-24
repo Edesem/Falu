@@ -6,7 +6,7 @@ import { DEFAULT_HOUSE } from './map';
 import { nodeById } from './progression';
 import { RESOURCES, addLog, type GameState, type Resources } from './state';
 import { isWorn } from './upkeep';
-import { addStock, stockOf } from './workshops';
+import { addStock, hasLearned, stockOf } from './workshops';
 
 export type UpgradeId = 'largerHouse' | 'porch' | 'carvedGate' | 'whitewash' | 'shingleRoof' | 'thatchRoof';
 /** What builders can be at on a finished house: an upgrade, or mending a worn one. */
@@ -63,6 +63,12 @@ const holds = (state: GameState, price: Price) => Object.entries(price).every(([
 export function housePrice(state: GameState, id: UpgradeId): Price {
   const spec = specOf(id)!;
   return spec.altCost && holds(state, spec.altCost) ? spec.altCost : spec.cost;
+}
+
+/** The other price of an upgrade, once the village can make its goods but does not hold them all yet. */
+export function otherPrice(state: GameState, id: UpgradeId): Price | null {
+  const alt = specOf(id)!.altCost;
+  return alt && !holds(state, alt) && Object.keys(alt).every((good) => hasLearned(state, good)) ? alt : null;
 }
 
 /** Why this house cannot take the upgrade as it stands (already has it), or null. */

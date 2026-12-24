@@ -85,6 +85,15 @@ describe('the upgrades on a house card', () => {
     expect(button(/Carved gate/).disabled).toBe(false);
   });
 
+  it('names the carvings as the other price of a gate once the village can carve', () => {
+    const s = setup();
+    act(() => {
+      s.progression.taken.push('carvedGate', 'carving');
+      s.store.grantResources(0);
+    });
+    expect(button(/Carved gate/).textContent).toContain('70 wood or 2 carvings');
+  });
+
   it('writes on the row why a locked upgrade cannot be ordered, and hides its options', () => {
     setup(lockAll);
     expect(button(/^Porch/).disabled).toBe(true);

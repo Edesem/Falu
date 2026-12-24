@@ -1,4 +1,4 @@
-import { festivalById, festivalChoices, festivalOrHarvest, offeredChoices, festivalExpectation, festivalName, otherFestivalNames, festivalReadiness, festivalWarnings, upcomingFestivals } from '../sim/festival';
+import { clashProblem, festivalById, festivalChoices, festivalOrHarvest, offeredChoices, festivalExpectation, festivalName, otherFestivalNames, festivalReadiness, festivalWarnings, upcomingFestivals } from '../sim/festival';
 import { stockOf } from '../sim/workshops';
 import { useGame } from './useGame';
 import { SCORE_PART_LABELS } from './labels';
@@ -69,7 +69,7 @@ export function FestivalPanel() {
             ) : (
               <button
                 key={c.id}
-                disabled={Object.entries(c.cost).some(([r, n]) => stockOf(state, r) < (n ?? 0))}
+                disabled={clashProblem(state, nextId!, c) !== null || Object.entries(c.cost).some(([r, n]) => stockOf(state, r) < (n ?? 0))}
                 onClick={() => game.dispatch({ type: 'prepareFestival', festival: nextId!, choice: c.id })}
               >
                 {c.label} (+{c.points} {SCORE_PART_LABELS[c.part]})
