@@ -2,9 +2,14 @@ import { useEffect } from 'react';
 import { useUi } from './uiState';
 import { useGame } from './useGame';
 
-/** True for a plain key press meant for the game: not typing in a form field, not a Ctrl/Alt/Cmd shortcut. */
+/** Whether the "use a computer" note covers the game, which then takes no keys. */
+export function underPhoneNote(): boolean {
+  return typeof document !== 'undefined' && !!document.querySelector('.phone-screen');
+}
+
+/** True for a plain key press meant for the game: not typing in a form field, not a Ctrl/Alt/Cmd shortcut, not under the phone note. */
 export function isGameKey(e: KeyboardEvent, target: EventTarget | null = e.target): boolean {
-  if (e.ctrlKey || e.metaKey || e.altKey) return false;
+  if (e.ctrlKey || e.metaKey || e.altKey || underPhoneNote()) return false;
   const el = target as HTMLElement | null;
   return !(el && ['INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName));
 }
@@ -14,6 +19,7 @@ export function useKeyboardControls(): void {
   const { rotateTool, togglePhoto, photo, setPhoto, toggleNames } = useUi();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (underPhoneNote()) return;
       // The photo panel's slider and checkbox keep focus, and must not trap the way out.
       if (photo && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'Escape' || e.key === 'p' || e.key === 'P')) {
         if (!e.repeat) setPhoto(null);
