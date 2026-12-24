@@ -133,7 +133,7 @@ button.small { font-size: 11px; padding: 0 5px; }
 
 .market { max-width: 860px; }
 /* Up to six neighbours: taller than most windows. */
-.app .modal.market { max-height: calc(100vh - 24px); overflow-y: auto; padding-top: 0; }
+.app .modal.market { max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); overflow-y: auto; padding-top: 0; }
 .app .modal.market h2 { margin-top: 34px; }
 .app .market-head { position: sticky; top: 0; z-index: 1; background: var(--parch); }
 .market-notice { min-height: 1.4em; margin: 0; }
@@ -676,6 +676,8 @@ body { font: 400 16px/1.35 var(--pixel); color: var(--ink); background: var(--li
   box-shadow: inset 0 0 0 var(--px) var(--snow), inset 0 calc(-2 * var(--px)) 0 0 var(--parch-shade), var(--frame), 0 calc(3 * var(--px)) 0 0 var(--drop);
 }
 .app .dock-panel { margin: var(--px); }
+/* A dialog taller than the screen scrolls, or the button that closes it would be out of reach. */
+.app .modal { max-height: calc(100dvh - 24px); overflow-y: auto; }
 .app .dock-panel > .panel, .app .dock-panel .festival, .app .dock-panel .build { box-shadow: none; border-radius: 0; background: transparent; }
 .app .panel > h2 { border-bottom: var(--px) dashed rgba(74, 18, 16, 0.35); }
 .app .modal-backdrop { background: rgba(74, 18, 16, 0.45); }
@@ -690,7 +692,7 @@ body { font: 400 16px/1.35 var(--pixel); color: var(--ink); background: var(--li
 .app .modal h2 { font-size: 32px; }
 .app .modal .story { font-style: normal; color: var(--ink-soft); }
 /* On a narrow or short screen the card keeps clear of the edges and scrolls. */
-.app .event-card { margin: 12px; max-height: calc(100vh - 24px); overflow-y: auto; }
+.app .event-card { margin: 12px; max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); overflow-y: auto; }
 /* A card's two choices: equal blocks, each with its name, its price, then one line for each thing it will do. */
 .app .event-card .choice { display: block; width: calc(100% - 2 * var(--px)); margin: 0 var(--px) 18px; padding: 9px 12px; text-align: left; }
 .app .event-card .choice:last-child { margin-bottom: 9px; }
@@ -866,7 +868,8 @@ body { font: 400 16px/1.35 var(--pixel); color: var(--ink); background: var(--li
 .app .menu-popup button[aria-pressed='true'], .app .menu-popup button[aria-pressed='true']:hover {
   background: var(--ink); color: var(--parch); box-shadow: inset 0 var(--px) 0 0 var(--shadow), var(--frame), 0 var(--px) 0 0 var(--drop);
 }
-.app .menu-popup { gap: 4px; padding: 12px; }
+.app .menu-popup { gap: 4px; padding: 12px; overflow-y: auto; overscroll-behavior: contain; }
+.app .menu-popup > * { flex-shrink: 0; }
 .app .menu-popup .choice-field { gap: 4px; }
 .app .menu-popup .choice-group button { text-align: center; flex: 1 1 auto; }
 .app .menu-popup button[aria-checked='true'], .app .menu-popup button[aria-checked='true']:hover {
@@ -961,6 +964,15 @@ body { font: 400 16px/1.35 var(--pixel); color: var(--ink); background: var(--li
   .goals-strip, .goals-min { bottom: var(--dock-clear); }
   .goals-strip { max-height: min(45%, calc(100% - var(--dock-clear) - 12px)); }
 }
+/* A landscape phone has little height and a dock that reaches under the cards: the dock is only its labels, and while a
+   card is up it has the whole column down to the dock. */
+@media (max-height: 560px) and (max-width: 1080px) {
+  :root { --dock-clear: 80px; }
+  .app .dock { padding: 8px; }
+  .app .dock button > :is(.icon, kbd), .app .dock::after { display: none; }
+  .stage:has(.alerts > .panel) .right-column { bottom: var(--dock-clear); }
+  .stage:has(.alerts > .panel) .map-corner { display: none; }
+}
 /* On a phone the dock is wider than the screen: its two groups stand one over the other. Centred from the middle of
    the view, the area would be no wider than half of it, hence the width of its own. */
 @media (max-width: 660px) {
@@ -968,6 +980,13 @@ body { font: 400 16px/1.35 var(--pixel); color: var(--ink); background: var(--li
   .dock-area { width: max-content; max-width: calc(100% - 12px); }
   .app .dock { flex-wrap: wrap; justify-content: center; row-gap: 14px; }
   .app .dock-group:not(.main)::before { display: none; }
+}
+/* On a phone the neighbours and the house options go under one another: side by side they are slivers. */
+@media (max-width: 660px) {
+  .neighbours { grid-template-columns: 1fr; grid-template-rows: none; row-gap: 10px; }
+  .neighbour { grid-row: auto; grid-template-rows: auto auto; }
+  .build-body { flex-direction: column; align-items: stretch; }
+  .build-body .buildlist { flex: none; }
 }
 /* A small phone has little height to spare: the dock is only its labels, and while a card is up the corner steps aside. */
 @media (max-width: 660px) and (max-height: 700px) {

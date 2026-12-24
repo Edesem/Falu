@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { clockText, dayPeriod, hourOf } from './clock';
 import { formatDate } from '../sim/calendar';
 import { RESOURCES } from '../sim/state';
@@ -155,6 +155,18 @@ export function TopBar({ onNewGame }: { onNewGame?: () => void } = {}) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [menuOpen, tool, photo]);
+  // On a short screen the menu is taller than what is below the bar: it takes that room and scrolls.
+  const popup = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!menuOpen) return;
+    const fit = () => {
+      const el = popup.current;
+      if (el) el.style.maxHeight = `${Math.max(0, window.innerHeight - el.getBoundingClientRect().top - 12)}px`;
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }); // every render: what the bar shows can push the menu down
   // Like any pop-up menu: Esc or a click anywhere else closes it.
   useEffect(() => {
     if (!menuOpen) return;
@@ -221,7 +233,7 @@ export function TopBar({ onNewGame }: { onNewGame?: () => void } = {}) {
           <Icon name="menu" size={18} />
         </button>
         {menuOpen && (
-          <div className="menu-popup">
+          <div className="menu-popup" ref={popup}>
             {sound && (
               <>
                 <h3>Sound</h3>
