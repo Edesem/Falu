@@ -1,3 +1,4 @@
+import { isLent } from '../sim/events';
 import { plotSiteAt } from '../sim/sites';
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
@@ -1416,7 +1417,7 @@ export function VillageView() {
       for (const v of s.villagers) {
         const g = villagerMeshes.get(v.id);
         let m = idleMarkers.get(v.id);
-        const idle = !!g?.visible && canWork(v) && v.job === 'idle' && !v.task && !festivalEvening(s, v, frac);
+        const idle = !!g?.visible && canWork(v) && v.job === 'idle' && !v.task && !isLent(s, v.id) && !festivalEvening(s, v, frac);
         if (idle && !m) {
           m = markOverlay(new THREE.Mesh(idleGeometry, idleMaterial));
           scene.add(m);

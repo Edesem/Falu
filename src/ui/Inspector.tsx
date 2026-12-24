@@ -1,3 +1,4 @@
+import { isLent } from '../sim/events';
 import { findSite, isBuilding } from '../sim/sites';
 import { creditLine } from '../sim/credit';
 import { HUT_TAKES } from '../sim/orders';
@@ -52,13 +53,15 @@ export function Inspector() {
     const group = selection.ids.map((id) => state.villagers.find((x) => x.id === id)).filter((v): v is NonNullable<typeof v> => !!v);
     if (group.length === 0) return null;
     // Children get no job menu, so a job chosen for the group goes to the grown-ups only.
-    const grownUps = group.filter((v) => ageGroupOf(v) !== 'child');
+    const away = group.filter((v) => isLent(state, v.id)).length;
+    const grownUps = group.filter((v) => ageGroupOf(v) !== 'child' && !isLent(state, v.id));
     const open = new Set(grownUps.flatMap((v) => jobsOpenTo(state, v)));
     return (
       <section className="panel inspector">
         {close}
         <h2>{group.length} villagers</h2>
         <p className="order">Right-click (or press and hold) a tree, stone, bush or building site to send them all there, or the ground to walk them to a spot.</p>
+        {away > 0 && <p className="order">{away} away on an errand</p>}
         {grownUps.length > 0 && (
           <div className="select-row">
             <span aria-hidden="true">Job</span>
@@ -91,6 +94,7 @@ export function Inspector() {
     const fam = familyOf(state, v);
     const spouse = state.villagers.find((x) => x.id === v.spouseId);
     const following = follow?.id === v.id;
+    const away = isLent(state, v.id);
     const partner = spouse ?? state.villagers.find((x) => x.id === v.betrothedId);
     return (
       <section className="panel inspector villager-card">
@@ -107,7 +111,7 @@ export function Inspector() {
         <button className="small follow" aria-pressed={following} title={following ? 'Stop following' : 'Keep the camera on them'} onClick={() => followVillager(following ? null : v.id)}>
           <Icon name="follow" /> Follow
         </button>
-        {ageGroupOf(v) !== 'child' && (
+        {ageGroupOf(v) !== 'child' && !away && (
           <div className="select-row">
             <span aria-hidden="true">Job</span>
             <PixelSelect
@@ -119,7 +123,7 @@ export function Inspector() {
             />
           </div>
         )}
-        <p className="order">{v.task ? orderText(state, v.task) : 'Right-click (or press and hold) a tree, stone, bush, sheep or building site to send them there, or the ground to walk them.'}</p>
+        <p className="order">{away ? 'Away until their errand is done' : v.task ? orderText(state, v.task) : 'Right-click (or press and hold) a tree, stone, bush, sheep or building site to send them there, or the ground to walk them.'}</p>
         {v.carrying && v.carrying.amount >= 1 && (
           <p className="carrying">
             Carrying {Math.floor(v.carrying.amount + 1e-6)} {RESOURCE_LABELS[v.carrying.resource].toLowerCase()}
