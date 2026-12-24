@@ -265,5 +265,7 @@ describe('market day with many neighbours', () => {
     const head = declarationsFor('.app .market-head');
     expect(head).toMatch(/position:\s*sticky/);
     expect(head).toMatch(/top:\s*0/);
+    // Sticky offsets count from inside the scroller's padding: any above the head would let rows show over it.
+    expect(declarationsFor('.app .modal.market')).toMatch(/padding-top:\s*0/);
   });
 });

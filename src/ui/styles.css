@@ -133,7 +133,8 @@ button.small { font-size: 11px; padding: 0 5px; }
 
 .market { max-width: 860px; }
 /* Up to six neighbours: taller than most windows. */
-.app .modal.market { max-height: calc(100vh - 24px); overflow-y: auto; }
+.app .modal.market { max-height: calc(100vh - 24px); overflow-y: auto; padding-top: 0; }
+.app .modal.market h2 { margin-top: 34px; }
 .app .market-head { position: sticky; top: 0; z-index: 1; background: var(--parch); }
 .market-notice { min-height: 1.4em; margin: 0; }
 /* Cards share row tracks (subgrid) so the trade tables line up across neighbours whatever the header length. */
