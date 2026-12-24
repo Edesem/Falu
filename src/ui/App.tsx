@@ -14,6 +14,7 @@ import { Dock } from './Dock';
 import { FestivalResult } from './FestivalResult';
 import { GoalsStrip } from './GoalsStrip';
 import { Hints } from './Hints';
+import { useIsPhone } from './device';
 import { MarketDay } from './MarketDay';
 import { Notice } from './Notice';
 import { RightColumn } from './RightColumn';
@@ -23,6 +24,7 @@ import { SeasonSummary } from './SeasonSummary';
 import { leaveGame } from './leaveGame';
 import { MainMenu } from './MainMenu';
 import { TopBar } from './TopBar';
+import { PhoneScreen } from './PhoneScreen';
 import { PhotoMode } from './PhotoMode';
 import { UiProvider, useUi } from './uiState';
 import { useGame, GameProvider } from './useGame';
@@ -114,6 +116,12 @@ export function App() {
   useClock(store);
   useAutosave(store);
   const savesReady = useSaves(store);
+  const phone = useIsPhone();
+  // A folding phone shut in mid-game: the village waits (and is saved, as on any pause) until it is opened again.
+  useEffect(() => {
+    if (phone && !inMenu) store.setSpeed('paused');
+  }, [phone, inMenu, store]);
+  if (phone) return <PhoneScreen />;
   return (
     <GameProvider store={store}>
       <UiProvider>
