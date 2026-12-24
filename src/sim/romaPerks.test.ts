@@ -137,4 +137,25 @@ describe('hiring the band out (#853)', () => {
     silence(t);
     expect(applyCommand(t, { type: 'hireOutBand' })).toBe('No Roma musician is free to go');
   });
+
+  it('keeps the player away until they are back: no job, no order', () => {
+    const s = market();
+    const [player] = romaBand(s);
+    applyCommand(s, { type: 'hireOutBand' });
+    const away = 'They are away until their errand is done';
+    expect(applyCommand(s, { type: 'setJob', villagerId: player.id, job: 'musician' })).toBe(away);
+    expect(applyCommand(s, { type: 'orderVillager', villagerId: player.id, target: { type: 'point', x: 1, y: 1 } })).toBe(away);
+    expect(player.job).toBe('idle');
+    for (let i = 0; i < B.days; i++) advanceDay(s);
+    expect(player.job).toBe('musician');
+  });
+
+  it('sends only a grown-up, not a child or an elder', () => {
+    const s = market();
+    const [player] = romaBand(s);
+    for (const age of [balance.work.minWorkingAge, balance.elderFromYears]) {
+      player.age = age;
+      expect(applyCommand(s, { type: 'hireOutBand' })).toBe('No Roma musician is free to go');
+    }
+  });
 });

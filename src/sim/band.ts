@@ -1,13 +1,13 @@
 import balance from './balance.json';
 import { romaMusicians } from './cultures';
 import { isLent, lendVillager } from './events';
-import type { GameState, Villager } from './state';
+import { ageGroupOf, type GameState, type Villager } from './state';
 
 const B = balance.market.band;
 
 /** The Roma musician who would go to a neighbour's festival now. */
 function freePlayer(state: GameState): Villager | undefined {
-  return romaMusicians(state).find((v) => v.task?.type !== 'go' && !isLent(state, v.id));
+  return romaMusicians(state).find((v) => ageGroupOf(v) === 'adult' && v.task?.type !== 'go' && !isLent(state, v.id));
 }
 
 /** Why no musician can be hired out now, or null. */
