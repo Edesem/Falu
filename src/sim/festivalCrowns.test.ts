@@ -58,6 +58,15 @@ describe('flower crowns at Midsummer', () => {
     expect(festivalCrowned(s, who.maiden, EVENING)).toBe(true);
   });
 
+  it('crown a betrothed girl, who is not married yet, but no widow', () => {
+    const { s, who } = midsummer('romanian');
+    who.maiden.betrothedId = who.man.id;
+    expect(festivalCrowned(s, who.maiden, EVENING)).toBe(true);
+    who.maiden.betrothedId = undefined;
+    who.maiden.widowed = true;
+    expect(festivalCrowned(s, who.maiden, EVENING)).toBe(false);
+  });
+
   it('are worn from leaving work to the end of the evening', () => {
     const { s, who } = midsummer('romanian');
     expect(crowned(s, who, hoursOn(s.day).gatherAt)).toEqual(['maiden']);

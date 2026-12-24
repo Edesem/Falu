@@ -26,7 +26,7 @@ function weave(): THREE.BufferGeometry {
   return (g.children[0] as THREE.Mesh).geometry;
 }
 
-/** Puts a flower crown on a villager's head, over whatever they wear there, and takes it off after. It turns with the head. */
+/** Puts a flower crown round a villager's head, over whatever they wear there, and takes it off after. It turns with the head. */
 export function wearFlowerCrown(villager: THREE.Object3D, on: boolean): void {
   const head = villager.userData.head as THREE.Object3D | undefined;
   if (!head) return;
@@ -35,7 +35,7 @@ export function wearFlowerCrown(villager: THREE.Object3D, on: boolean): void {
   else if (!worn && on) {
     const crown = new THREE.Mesh(geo('flowerCrown', weave), vertexColoured(mat(STEM)));
     crown.userData.flowerCrown = true;
-    crown.position.set(0, HEAD_MIDDLE + HEAD.y + 0.003, 0);
+    crown.position.set(0, HEAD_MIDDLE + HEAD.y * 0.55, 0);
     head.add(crown);
   }
 }
