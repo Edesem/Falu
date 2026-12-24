@@ -42,6 +42,7 @@ export const houseWork = (id: HouseWorkId): { label: string; cost: Partial<Resou
 const specOf = (id: string): UpgradeSpec | undefined => HOUSE_UPGRADES.find((u) => u.id === id);
 /** Upgrades that lay new walls or a new roof, and so leave the house sound. */
 const RENEWS: HouseWorkId[] = ['repair', 'largerHouse', 'whitewash', 'shingleRoof', 'thatchRoof'];
+export const renewsHouse = (id: HouseWorkId): boolean => RENEWS.includes(id);
 const busyWith = (u: PendingUpgrade) => (u.id === 'repair' ? 'The builders are already repairing this house' : `The builders are already raising a ${houseWork(u.id).label.toLowerCase()} here`);
 
 export function upgradeCost(id: UpgradeId): Partial<Resources> {
@@ -149,7 +150,7 @@ function finishUpgrade(state: GameState, b: Building, u: PendingUpgrade): void {
     if (u.inscription) h.inscription = u.inscription;
   } else if (u.id === 'whitewash') h.wash = u.value;
   else if (u.id !== 'repair') h.roof = u.id === 'shingleRoof' ? 'shingle' : 'thatch';
-  if (RENEWS.includes(u.id)) b.repairedOn = state.day;
+  if (renewsHouse(u.id)) b.repairedOn = state.day;
   delete b.upgrade;
   const fam = state.families.find((f) => f.id === b.familyId);
   const house = fam ? `The ${fam.surname} house` : 'A house';

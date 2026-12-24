@@ -97,11 +97,11 @@ function window(g: THREE.Object3D, shutters: string, x: number, y: number, z: nu
   return w;
 }
 
-/** The house of a family: whitewashed, steep roof with its gable to the street, and its own small differences. */
 const GRIME = '#6f6450';
 const DAUB = '#8c6a48';
 const PLANK = '#b09468';
 
+/** The house of a family: whitewashed, steep roof with its gable to the street, and its own small differences. */
 function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number): void {
   const opts = b.house ?? { size: 'small', roof: 'thatch', porch: false, shutters: '#3b6ea5' };
   const variety = houseVariety(b.id, mapSeed);

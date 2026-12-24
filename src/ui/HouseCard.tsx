@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import balance from '../sim/balance.json';
-import { HOUSE_UPGRADES, REPAIR, WASH_COLOURS, houseHas, houseWork, repairProblem, upgradePercent, upgradeProblem, type HouseWorkId, type UpgradeSpec } from '../sim/houseUpgrades';
+import { HOUSE_UPGRADES, REPAIR, WASH_COLOURS, houseHas, houseWork, renewsHouse, repairProblem, upgradePercent, upgradeProblem, type HouseWorkId, type UpgradeSpec } from '../sim/houseUpgrades';
 import { houseRoom } from '../sim/life';
 import { DEFAULT_HOUSE, type Building } from '../sim/map';
 import { nodeById } from '../sim/progression';
@@ -56,7 +56,7 @@ export function HouseCard({ state, house }: { state: GameState; house: Building 
             {[`${capital(has.size)} house`, has.roof === 'thatch' ? 'Thatched roof' : 'Shingle roof', has.porch && 'Porch', has.gate && 'Carved gate'].filter(Boolean).join(' · ')}
           </p>
           {has.inscription && <p className="facts">Gate inscription: “{has.inscription}”</p>}
-          {!house.upgrade && isWorn(state, house) && <Repair state={state} house={house} />}
+          {isWorn(state, house) && !(house.upgrade && renewsHouse(house.upgrade.id)) && <Repair state={state} house={house} />}
           <Upgrades key={house.id} state={state} house={house} />
         </>
       )}
@@ -71,23 +71,26 @@ function Repair({ state, house }: { state: GameState; house: Building }) {
   const why = shortOf(state, REPAIR.cost);
   return (
     <>
-      <p className="facts upgrade-short">Worn: burns {extra} more wood on a winter day, and spoils the village&rsquo;s beauty.</p>
-      <ul className="upgrades">
-        <li>
-          <button
-            className="upgrade"
-            disabled={repairProblem(state, house.id) !== null}
-            onClick={() => notify(game.dispatch({ type: 'repairHouse', buildingId: house.id }))}
-          >
-            <Icon name={UPGRADE_ICONS.repair} />
-            <span className="upgrade-text">
-              <b>{REPAIR.label}</b>
-              <span>{costLine(REPAIR.cost)}</span>
-              {why && <span className="upgrade-short">{why}</span>}
-            </span>
-          </button>
-        </li>
-      </ul>
+      {/* An empty house burns nothing. */}
+      <p className="facts upgrade-short">Worn: {house.familyId !== undefined && `burns ${extra} more wood on a winter day, and `}spoils the village&rsquo;s beauty.</p>
+      {!house.upgrade && (
+        <ul className="upgrades">
+          <li>
+            <button
+              className="upgrade"
+              disabled={repairProblem(state, house.id) !== null}
+              onClick={() => notify(game.dispatch({ type: 'repairHouse', buildingId: house.id }))}
+            >
+              <Icon name={UPGRADE_ICONS.repair} />
+              <span className="upgrade-text">
+                <b>{REPAIR.label}</b>
+                <span>{costLine(REPAIR.cost)}</span>
+                {why && <span className="upgrade-short">{why}</span>}
+              </span>
+            </button>
+          </li>
+        </ul>
+      )}
     </>
   );
 }

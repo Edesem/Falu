@@ -170,4 +170,31 @@ describe('a worn house on its card', () => {
     expect(button(/^Repair/).disabled).toBe(true);
     expect(button(/^Repair/).textContent).toContain(`Need ${balance.upkeep.repair.cost.wood} more wood`);
   });
+
+  it('still warns, without the button, while a porch is being built', () => {
+    setup((s) => {
+      worn(s);
+      houseOf(s).upgrade = { id: 'porch', progress: 0, required: 100 };
+    });
+    expect(card().textContent).toContain('Worn: burns 1 more wood on a winter day');
+    expect(queryButton(/^Repair/)).toBeNull();
+  });
+
+  it('drops the warning while the work on order renews the house', () => {
+    setup((s) => {
+      worn(s);
+      houseOf(s).upgrade = { id: 'shingleRoof', progress: 0, required: 100 };
+    });
+    expect(card().textContent).not.toContain('Worn');
+  });
+
+  it('says nothing about wood for an empty house', () => {
+    setup((s) => {
+      worn(s);
+      delete houseOf(s).familyId;
+    });
+    expect(card().textContent).toContain('Worn: spoils the village');
+    expect(card().textContent).not.toContain('more wood on a winter day');
+    expect(button(/^Repair/).disabled).toBe(false);
+  });
 });
