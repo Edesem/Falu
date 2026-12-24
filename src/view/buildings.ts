@@ -454,6 +454,12 @@ function vineyard(g: THREE.Group, b: Building, look: BuildingLook, fill: number)
   const planted = Math.ceil(rows * perRow * fill);
   const stakeH = look.young ? 0.16 : 0.26;
   const leaf = look.season === 'autumn' ? '#a8872f' : look.season === 'spring' ? '#7fae4a' : '#4f8a34';
+  // Each planted row has its strip of dug earth, and old vines a wire to climb along.
+  for (let row = 0; row < Math.ceil(planted / perRow); row++) {
+    const x = -b.w / 2 + (row + 0.5) * (b.w / rows);
+    part(g, box(0.16, 0.01, b.h - 0.1), mat(look.season === 'winter' ? '#c9c3b8' : '#7b5c3c'), x, 0.005, 0);
+    if (!look.young) part(vines, box(0.008, 0.008, b.h - b.h / perRow), mat('#6b5238'), x, stakeH * 0.8, 0);
+  }
   for (let i = 0; i < planted; i++) {
     const x = -b.w / 2 + (Math.floor(i / perRow) + 0.5) * (b.w / rows);
     const z = -b.h / 2 + ((i % perRow) + 0.5) * (b.h / perRow);
@@ -461,7 +467,7 @@ function vineyard(g: THREE.Group, b: Building, look: BuildingLook, fill: number)
     if (look.season === 'winter') continue;
     const r = look.young ? 0.04 : 0.085;
     part(vines, geo(`vine${r}`, () => new THREE.IcosahedronGeometry(r, 0)), mat(leaf, { rough: 0.9 }), x, stakeH - r * 0.6, z);
-    if (!look.young && look.season === 'autumn') part(vines, geo('grapes', () => new THREE.IcosahedronGeometry(0.028, 0)), mat('#5b2a5e', { rough: 0.6 }), x + 0.05, stakeH - 0.14, z + 0.03);
+    if (!look.young && look.season === 'autumn') part(vines, geo('grapes', () => new THREE.IcosahedronGeometry(0.038, 0)), mat('#5b2a5e', { rough: 0.6 }), x + 0.06, stakeH - 0.14, z - 0.04);
   }
 }
 
