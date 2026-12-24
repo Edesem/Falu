@@ -621,7 +621,8 @@
   "departure": {
     "pace": 0.35,
     "maxDistance": 30,
-    "beyondStreet": 8
+    "beyondStreet": 8,
+    "reach": 0.87
   },
   "hardship": {
     "warnAfterDays": 5,

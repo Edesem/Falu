@@ -6,7 +6,7 @@
  */
 import balance from './balance.json';
 import { doorPoint } from './orders';
-import { blockedAt, findPath, pathLength, pointAlong } from './pathfinding';
+import { blockedAt, findPath, findPathWithin, pathLength, pointAlong } from './pathfinding';
 import { laidSamples } from './paths';
 import { nearestOnPolyline, type NearestOnPolyline, type Pt } from './spline';
 import type { GameState } from './state';
@@ -31,7 +31,14 @@ export function departureStart(state: GameState, familyId: number): Pt {
 const gap = (a: Pt, b: Pt) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 
 /** How near a point is to the edge of the map. */
-const toEdge = (state: GameState, [x, y]: Pt) => Math.min(x, y, state.map.width - x, state.map.height - y);
+const toEdge = ({ width, height }: { width: number; height: number }, [x, y]: Pt) => Math.min(x, y, width - x, height - y);
+
+/** Of the ways that end about as far out as the furthest one, the shortest. */
+export function outermost(map: { width: number; height: number }, ways: readonly Pt[][]): Pt[] {
+  const out = (way: Pt[]) => toEdge(map, way[way.length - 1]);
+  const nearest = Math.min(...ways.map(out));
+  return ways.filter((way) => out(way) <= nearest + 0.5).reduce((a, b) => (pathLength(b) < pathLength(a) ? b : a));
+}
 
 /** A lane meets a street when it ends this near it. */
 const JOIN = 1;
@@ -70,17 +77,20 @@ function downTheStreet(state: GameState, from: Pt): { to: Pt[]; along: Pt[] } | 
   const streets = state.map.paths.map((p) => ({ id: p.id, line: laidSamples(p) })).filter((s) => s.line.length > 1);
   const nearest = streets.map((street) => ({ street, near: nearestOnPolyline(street.line, from) })).sort((a, b) => a.near.dist - b.near.dist);
   let to: Pt[] | null = null;
-  const found = nearest.find(({ near }) => (to = findPath(state, from, near.point)) !== null);
+  const reach = (search: (point: Pt) => Pt[] | null) => nearest.find(({ near }) => (to = search(near.point)) !== null);
+  // A street within the cart's drive first: looking all over the map for one that cannot be reached is slow.
+  const found = reach((p) => findPathWithin(state, from, p, D.maxDistance)) ?? reach((p) => findPath(state, from, p));
   if (!found || !to) return undefined;
   const { street, near } = found;
   const ways = halves(street.line, near).flatMap((half) => waysOn(half, streets, new Set([street.id])));
-  const out = (way: Pt[]) => toEdge(state, way[way.length - 1]);
-  // Of ways that end equally far out, the shorter.
-  const along = ways.reduce((a, b) => (out(b) < out(a) - 0.5 || (out(b) < out(a) + 0.5 && pathLength(b) < pathLength(a)) ? b : a));
+  const along = outermost(state.map, ways);
   return { to, along };
 }
 
-/** On past the end of the street, the way it was heading, as far as there is a way over open ground. */
+/** How much longer than the straight line the way on past the street may be, before it counts as a detour. */
+const DETOUR = 1.25;
+
+/** On past the end of the street, the way it was heading, as far as there is a fairly straight way over open ground. */
 function beyond(state: GameState, way: readonly Pt[]): Pt[] {
   const end = way[way.length - 1];
   let before = way.length - 2;
@@ -93,7 +103,7 @@ function beyond(state: GameState, way: readonly Pt[]): Pt[] {
     const x = Math.min(state.map.width, Math.max(0, end[0] + dx * d));
     const y = Math.min(state.map.height, Math.max(0, end[1] + dy * d));
     if (blockedAt(state, x, y)) continue;
-    const on = findPath(state, end, [x, y]);
+    const on = findPathWithin(state, end, [x, y], d * DETOUR + 0.5);
     if (on) return on.slice(1);
   }
   return [];
@@ -125,9 +135,11 @@ export function departingCarts(state: GameState, dayFraction: number): Cart[] {
     if (route.length < 2 || dayFraction >= days) return [];
     const done = Math.max(0, dayFraction / days);
     const at = pointAlong(route, done);
-    // A little further on (or back, at the very end) says which way it faces.
+    // It faces where its ox is on the way, so the ox does not stick out into a wall where the way turns.
+    let [a, b] = [at, pointAlong(route, done + D.reach / length)];
+    // At the very end, or where the way turns back on itself, a little further on (or back) says which way it faces.
     const step = 0.2 / length;
-    const [a, b] = done + step <= 1 ? [at, pointAlong(route, done + step)] : [pointAlong(route, done - step), at];
+    if (gap(a, b) < 0.2) [a, b] = done + step <= 1 ? [at, pointAlong(route, done + step)] : [pointAlong(route, done - step), at];
     const facing = gap(a, b) || 1;
     return [{ familyId: f.id, at, heading: [(b[0] - a[0]) / facing, (b[1] - a[1]) / facing], travelled: done * length }];
   });
