@@ -7,12 +7,12 @@ const HINTS: Record<Competition, string> = {
   ambitious: 'For now as Friendly: the neighbours will rival you more in a later update.',
 };
 
-/** The competition setting, on the New village form and in the menu. */
-export function CompetitionChoice({ value, onChange }: { value: Competition; onChange: (v: Competition) => void }) {
+/** The competition setting, on the New village form and in the menu (`compact`: the line as a tooltip). */
+export function CompetitionChoice({ value, onChange, compact = false }: { value: Competition; onChange: (v: Competition) => void; compact?: boolean }) {
   return (
     <ChoiceGroup
       label="Competition"
-      hint={HINTS[value]}
+      {...(compact ? { tip: HINTS[value] } : { hint: HINTS[value] })}
       value={value}
       onChange={onChange}
       options={[

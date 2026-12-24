@@ -269,7 +269,7 @@ export function TopBar({ onNewGame }: { onNewGame?: () => void } = {}) {
               />{' '}
               Cozy mode
             </label>
-            <CompetitionChoice value={state.settings.competition} onChange={(competition) => game.dispatch({ type: 'setCompetition', competition })} />
+            <CompetitionChoice compact value={state.settings.competition} onChange={(competition) => game.dispatch({ type: 'setCompetition', competition })} />
             {onNewGame && (
               <>
                 <hr />

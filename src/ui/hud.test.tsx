@@ -208,6 +208,8 @@ describe('TopBar: settings tucked into a menu', () => {
   it('changes the competition setting from the menu', () => {
     const store = renderWith(<TopBar onNewGame={() => {}} />);
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    expect(screen.queryByText(/losing costs nothing/i)).toBeNull();
+    expect(screen.getByTitle(/losing costs nothing/i)).toBeTruthy();
     fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Competition' })).getByRole('radio', { name: 'Ambitious' }));
     expect(store.state.settings.competition).toBe('ambitious');
   });
