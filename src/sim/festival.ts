@@ -568,8 +568,8 @@ export function holdFestival(state: GameState, id = 'harvest'): void {
   const tier = Math.min(tierIn(id, score.total), activeFamilies(state).length < F.minFamilies ? 2 : 3);
   const renown = (def.renown ?? balance.renown.festival) * tier;
   const joyDays = def.mood?.[tier] ?? 0;
-  const { feast, music, houses, decor, warmth, fame, bread, breadPoints, embroidery, embroideryPoints } = score;
-  const result: FestivalResultCard = { name, held: true, score: score.total, problems: [], parts: { feast, music, houses, decor, warmth, fame, bread, breadPoints, embroidery, embroideryPoints }, tier, id, renown, joyDays };
+  const { feast, music, houses, decor, warmth, fame, bread, breadPoints, embroidery, embroideryPoints, press } = score;
+  const result: FestivalResultCard = { name, held: true, score: score.total, problems: [], parts: { feast, music, houses, decor, warmth, fame, bread, breadPoints, embroidery, embroideryPoints, press }, tier, id, renown, joyDays };
   showResult(state, result);
   if (id === 'harvest') state.festival.last = { day: state.day, score: score.total }; // read by goals, the market and winter as the harvest festival's result
   state.festival.held = (state.festival.held ?? 0) + 1;

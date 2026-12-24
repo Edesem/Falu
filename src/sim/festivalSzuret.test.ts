@@ -59,6 +59,7 @@ describe('the grape harvest festival (szüret)', () => {
     const s = village({ press: true });
     holdDueFestivals(s);
     expect(s.festival.result).toMatchObject({ held: true, id: 'szuret' });
+    expect(s.festival.result!.parts.press).toBe(def().pressPoints);
     expect(s.festival.result!.parts.feast).toBe(festivalScore(village({ press: true }), 'szuret').feast);
   });
 
