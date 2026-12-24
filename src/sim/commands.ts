@@ -7,6 +7,7 @@ import { claimIdentity } from './cultures';
 import type { HungarianStyle } from './regionalStyles';
 import { dayFractionOf, endTask, endRound, orderVillager, clearWalks, walkingOn, type OrderTarget } from './orders';
 import { villagerPosition } from './positions';
+import { assignment } from './assign';
 import { answerSettlers, chooseNewcomers, dismissFestival, prepareFestival, unprepareFestival } from './festival';
 import { trade, type Good } from './market';
 import { hireOutBand } from './band';
@@ -29,6 +30,7 @@ export type Command =
   | { type: 'changeJobCount'; job: WorkJob; delta: 1 | -1 }
   | { type: 'setJob'; villagerId: number; job: Job; dayFraction?: number }
   | { type: 'orderVillager'; villagerId: number; target: OrderTarget }
+  | { type: 'assignVillager'; villagerId: number; buildingId: number; dayFraction?: number }
   | { type: 'cancelOrder'; villagerId: number; dayFraction?: number }
   | { type: 'drawPath'; points: [number, number][] }
   | { type: 'removePath'; pathId: number }
@@ -139,6 +141,13 @@ function runCommand(state: GameState, cmd: Command): string | null {
       if (!v) return 'No such villager';
       if (isLent(state, v.id)) return AWAY;
       return orderVillager(state, v.id, cmd.target, villagerPosition(state, v, dayFractionOf(cmd.target.dayFraction), true));
+    }
+    case 'assignVillager': {
+      const v = state.villagers.find((x) => x.id === cmd.villagerId);
+      if (!v) return 'No such villager';
+      if (isLent(state, v.id)) return AWAY;
+      const next = assignment(state, v, cmd.buildingId, cmd.dayFraction);
+      return next !== null && typeof next === 'object' ? runCommand(state, next) : next;
     }
     case 'cancelOrder': {
       const v = state.villagers.find((x) => x.id === cmd.villagerId);
