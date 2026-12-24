@@ -256,11 +256,11 @@ function buildTorso(o: Outfit, woman: boolean, skin: THREE.Material, kerchief: T
     part(g, box(0.0014, 0.034, 0.0012), mat(shade(o.shirt, 0.62)), 0, 0.072, 0.0278, [-0.05, 0, 0]);
   }
   if (o.coat && !woman) {
-    // Long and open down the front, with a coloured edge at the hem and either side of the opening.
-    const rings: Ring[] = [[-0.07, 0.049], [-0.02, 0.044], [0.018, 0.0405], [0.045, 0.0438], [0.068, 0.0468], [0.083, 0.045], [0.093, 0.0355], [0.098, 0.0255]];
+    // Open down the front, ending at the thigh so a sitting or striding leg stays clear of it, with a coloured edge at the hem and either side of the opening.
+    const rings: Ring[] = [[-0.045, 0.047], [-0.02, 0.044], [0.018, 0.0405], [0.045, 0.0438], [0.068, 0.0468], [0.083, 0.045], [0.093, 0.0355], [0.098, 0.0255]];
     turned(rings, mat(o.coat), { gap: 0.6, seg: 24, depth: 0.76 });
     const edge = mat(o.trim ?? shade(o.coat, 1.6));
-    turned([[-0.071, 0.0496], [-0.064, 0.049]], edge, { gap: 0.6, seg: 24, depth: 0.76 });
+    turned([[-0.046, 0.0476], [-0.039, 0.0468]], edge, { gap: 0.6, seg: 24, depth: 0.76 });
     for (const side of [-1, 1]) turned(rings.map(([y, r]) => [y, r + 0.0008] as Ring), edge, { front: 0.035, turn: side * 0.63, seg: 1, depth: 0.76 });
   }
   if (o.ribbon && woman) {

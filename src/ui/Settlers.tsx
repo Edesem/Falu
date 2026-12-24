@@ -1,3 +1,4 @@
+import { styleOf } from '../sim/regionalStyles';
 import { storageCap } from '../sim/building';
 import { FieldFood } from './FieldFood';
 import { JOB_LABELS, peopleLabel } from './labels';
@@ -26,7 +27,7 @@ export function Settlers() {
           <span className="swatch" style={{ background: c.color }} /> <b>The {c.surname} family</b>
         </p>
         <p>
-          {peopleLabel(c.culture, c.style, c.from)} · {c.trade.map((t) => JOB_LABELS[t]).join(' & ')} (skill +{Math.round(c.tradeSkill * 100)}%)
+          {peopleLabel(c.culture, styleOf(game.state, c), c.from)} · {c.trade.map((t) => JOB_LABELS[t]).join(' & ')} (skill +{Math.round(c.tradeSkill * 100)}%)
         </p>
         <small>
           {c.members.length} people: {c.members.map((m) => `${m.name} (${m.age})`).join(', ')}
