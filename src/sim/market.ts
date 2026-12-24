@@ -44,6 +44,8 @@ export interface MarketState {
   bought?: Partial<Record<Good, number>>;
   /** A Roma musician has already been hired out at this market (`band.ts`). */
   bandOut?: boolean;
+  /** A craft the rival has hired before us (`rivals.ts`). */
+  taken?: { trade: string; neighbour: number };
   /** The regional fair, held in our village (`marketRights.ts`). */
   fair?: boolean;
   /** A deal has already been carried from this market (`broker.ts`). */

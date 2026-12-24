@@ -1,4 +1,5 @@
 export { isGone } from './away';
+import { courtNewcomers } from './rivals';
 import { endRound, endTask, orderVillager, homeDoor } from './orders';
 import balance from './balance.json';
 import data from './events.json';
@@ -296,11 +297,12 @@ function applyEffect(state: GameState, e: EventEffect, visit: Visit): void {
       helpNeighbour(state, visit.topic, e.toBadHarvest);
       return;
     case 'newcomer':
-      if (!state.settlers && hasEmptyHouse(state)) {
+      if (!state.settlers && hasEmptyHouse(state) && !quiet(state)) {
         const candidate = generateCandidate(state);
         if (!candidate) return;
         state.settlers = candidate;
         addLog(state, 'people', `The ${candidate.surname} family asks to settle in the empty house.`);
+        courtNewcomers(state); // now, not tonight: otherwise they are welcomed before the rival has asked
       }
       return;
     case 'upgrade':
@@ -359,6 +361,9 @@ function tell(state: GameState, text: string, topic: string): void {
   addLog(state, 'event', text, { chronicle: true, topic });
 }
 
+/** After a family is lost to a neighbour, none asks for a while. */
+const quiet = (state: GameState) => state.day < (state.regional?.quietUntil ?? 0);
+
 /** Why the village cannot choose this option, or null. */
 export function optionProblem(state: GameState, opt: EventOption): string | null {
   const short = (Object.entries(opt.cost ?? {}) as [Resource, number][]).find(([r, n]) => state.resources[r] < n);
@@ -367,6 +372,7 @@ export function optionProblem(state: GameState, opt: EventOption): string | null
   if (opt.needs === 'emptyHouse' && !hasEmptyHouse(state)) return 'You need an empty house first';
   if (opt.needs === 'emptyHouse' && state.settlers) return 'Another family is already asking for the house';
   if (opt.effects.some((e) => e.kind === 'newcomer') && !hasNewcomerName(state)) return 'There is no family left to come';
+  if (opt.effects.some((e) => e.kind === 'newcomer') && quiet(state)) return 'No family will come so soon after one went elsewhere';
   if (opt.needs === 'unheardPlace' && !unheardPlace(state)) return 'There is nothing new to hear of';
   return null;
 }
