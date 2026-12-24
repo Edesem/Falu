@@ -41,12 +41,19 @@ export function setLucaChairWorker(state: GameState, villagerId: number | null):
   return null;
 }
 
+/** Why no piece would be added today, when somebody has the chair. */
+export function lucaChairStall(state: GameState): 'away' | 'wood' | undefined {
+  const v = state.villagers.find((x) => x.id === thisYear(state)?.workerId);
+  if (!v) return undefined;
+  if (isLent(state, v.id) || v.camp || v.task?.type === 'go') return 'away';
+  return state.resources.wood < L.woodPerDay ? 'wood' : undefined;
+}
+
 /** The day's piece, if the villager is at home and there is wood for it. Run once a day. */
 export function workLucaChair(state: GameState): void {
   const chair = thisYear(state);
-  if (!chair || !lucaChairOpen(state) || chair.pieces >= L.pieces) return;
-  const v = state.villagers.find((x) => x.id === chair.workerId);
-  if (!v || isLent(state, v.id) || state.resources.wood < L.woodPerDay) return;
+  if (!chair || chair.workerId === undefined || !lucaChairOpen(state) || chair.pieces >= L.pieces || !canBeginLucaChair(state)) return;
+  if (!state.villagers.some((x) => x.id === chair.workerId) || lucaChairStall(state)) return;
   state.resources.wood -= L.woodPerDay;
   chair.pieces += 1;
 }
@@ -54,8 +61,13 @@ export function workLucaChair(state: GameState): void {
 /** Run on the morning of each new day: tells of St Lucy's day, and on Christmas Eve settles the chair. */
 export function turnLucaChair(state: GameState): void {
   const chair = state.lucaChair;
+  if (chair?.workerId !== undefined && !state.villagers.some((v) => v.id === chair.workerId)) {
+    chair.workerId = undefined;
+    if (lucaChairOpen(state)) addLog(state, 'festival', `Luca's chair has no one to work on it now.`);
+  }
   if (chair && !(thisYear(state) && lucaChairOpen(state))) {
     state.lucaChair = undefined;
+    if (!canBeginLucaChair(state)) return; // the family whose custom it was has gone
     if (chair.pieces >= L.needed) {
       addLog(state, 'festival', `Luca's chair was finished for Christmas Eve. Whoever stands on it that night, they say, can tell who is a witch.`, { chronicle: true, topic: TOPIC });
       state.festival.joyUntilDay = Math.max(state.festival.joyUntilDay ?? 0, state.day + L.joyDays);

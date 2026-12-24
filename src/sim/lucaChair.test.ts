@@ -3,7 +3,7 @@ import { applyCommand } from './commands';
 import { calendarOf, YEAR_DAYS } from './calendar';
 import { createFullVillage, type GameState, type Villager } from './state';
 import { advanceDay, dailyDelta } from './tick';
-import { canBeginLucaChair, lucaChairOpen } from './lucaChair';
+import { canBeginLucaChair, lucaChairOpen, lucaChairStall } from './lucaChair';
 import { deserialize, serialize } from './save';
 
 const D = balance.daysPerSeason;
@@ -121,6 +121,41 @@ describe("Luca's chair", () => {
     s.families.forEach((f) => (f.culture = 'roma'));
     expect(canBeginLucaChair(s)).toBe(false);
     expect(appoint(s, grown(s))).toMatch(/Hungarian/);
+  });
+
+  it('stops, unrewarded, when the last Hungarian family has gone', () => {
+    const s = village();
+    appoint(s);
+    days(s, L.needed);
+    s.families.forEach((f) => (f.culture = 'roma'));
+    const before = s.lucaChair!.pieces;
+    const renown = s.renown;
+    days(s, L.pieces - L.needed);
+    expect(before).toBe(L.needed);
+    expect(s.lucaChair).toBeUndefined();
+    expect(s.renown).toBe(renown);
+  });
+
+  it('says so once when its maker has left the village', () => {
+    const s = village();
+    const v = grown(s);
+    appoint(s, v);
+    s.villagers = s.villagers.filter((x) => x.id !== v.id);
+    days(s, 2);
+    expect(s.lucaChair?.workerId).toBeUndefined();
+    expect(chairLines(s).filter((t) => t.includes('no one'))).toHaveLength(1);
+  });
+
+  it('adds no piece while its maker camps away, and says why it stalls', () => {
+    const s = village();
+    const v = grown(s);
+    appoint(s, v);
+    expect(lucaChairStall(s)).toBeUndefined();
+    v.task = { type: 'go' } as Villager['task'];
+    expect(lucaChairStall(s)).toBe('away');
+    v.task = undefined;
+    s.resources.wood = 0;
+    expect(lucaChairStall(s)).toBe('wood');
   });
 
   it('is told of on St Lucy’s day', () => {
