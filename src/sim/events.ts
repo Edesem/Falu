@@ -1,3 +1,4 @@
+export { isGone } from './away';
 import { endRound, endTask, orderVillager, homeDoor } from './orders';
 import balance from './balance.json';
 import data from './events.json';
@@ -226,6 +227,7 @@ export function lendVillager(state: GameState, v: Villager, days: number, gone =
   if (gone) {
     v.stay = undefined;
     delete v.tent;
+    delete v.camp;
   }
 }
 
@@ -261,11 +263,6 @@ export function returnLent(state: GameState): void {
 /** Whether this villager is away on an event errand and so cannot be given a job. */
 export function isLent(state: GameState, villagerId: number): boolean {
   return state.events.away.some((a) => a.villagerId === villagerId);
-}
-
-/** Whether this villager's errand has taken them out of the village. */
-export function isGone(state: GameState, villagerId: number): boolean {
-  return state.events.away.some((a) => a.villagerId === villagerId && !!a.gone);
 }
 
 export const hasEmptyHouse = (state: GameState) => state.buildings.some((b) => b.kind === 'house' && b.done && b.familyId === undefined);

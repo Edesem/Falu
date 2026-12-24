@@ -1,3 +1,4 @@
+import { isGone } from './away';
 import balance from './balance.json';
 import { reveal } from './fog';
 import { leaveWorkOn } from './dayHours';
@@ -34,6 +35,7 @@ export function revealWalkedDay(state: GameState, from = 0, to = 1): boolean {
     between(v, f, p, f1, p1, depth + 1);
   };
   for (const v of state.villagers) {
+    if (isGone(state, v.id)) continue;
     // Gatherers are played live by `stepWork` through the working day, which opens the ground where they stand as it
     // moves them; their walk home after it is followed here like anyone's.
     const start = v.task?.type === 'gather' ? Math.max(from, leaveWorkOn(state.day)) : from;

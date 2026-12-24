@@ -3,6 +3,10 @@ import { applyCommand } from './commands';
 import { leaveWorkOn } from './dayHours';
 import { isGone, isLent, triggerEvent } from './events';
 import { homeDoor } from './orders';
+import { familyAtFono, fonoAttendees } from './fonoAttendance';
+import { campTonight } from './positions';
+import { revealWalkedDay } from './sight';
+import { wearWalkedDay } from './wear';
 import { DUSK_REFUSAL, GameStore } from './store';
 import { friendsGift, offerHelpAsk, settleHelpers } from './helpers';
 import { storageCap } from './building';
@@ -191,6 +195,48 @@ describe('errands that leave the village', () => {
     expect(isGone(s, v.id)).toBe(true);
     expect([v.stay, v.tent]).toEqual([undefined, undefined]);
     expect(isGone(s, s.villagers.find((x) => x.id !== v.id)!.id)).toBe(false);
+  });
+
+  it('pitch no tent at dusk, however far off they were working', () => {
+    const s = asked();
+    const who = s.villagers.find((v) => v.age >= 16 && v.age < 60)!;
+    const [x, y] = homeDoor(s, who);
+    who.job = 'idle';
+    who.task = undefined;
+    who.stay = { x: x + 300, y };
+    expect(campTonight(s, who)).toBeDefined();
+    s.events.away.push({ villagerId: who.id, job: 'idle', until: 4, gone: true });
+    expect(campTonight(s, who)).toBeUndefined();
+  });
+
+  it('are not at the spinning house while away', () => {
+    const s = asked();
+    send(s, 2);
+    const ids = sentIds(s);
+    expect(fonoAttendees(s).some((v) => ids.includes(v.id))).toBe(false);
+    const family = s.villagers.find((v) => v.id === ids[0])!.familyId;
+    s.villagers = s.villagers.filter((v) => v.familyId !== family || ids.includes(v.id));
+    expect(familyAtFono(s, family)).toBe(false);
+  });
+
+  it('wear no path and open no ground while away', () => {
+    const walked = (gone: boolean) => {
+      const s = asked();
+      const who = s.villagers.find((v) => v.age >= 16 && v.age < 60)!;
+      s.villagers = [who];
+      s.buildings = s.buildings.filter((b) => b.kind !== 'spinningHouse');
+      const [x, y] = homeDoor(s, who);
+      who.job = 'idle';
+      who.lead = { x: x + 30, y, day: s.day, at: 0.1 };
+      if (gone) s.events.away.push({ villagerId: who.id, job: 'idle', until: 4, gone: true });
+      s.wear = {};
+      s.explored = s.explored.map(() => 0);
+      wearWalkedDay(s, 0, 1);
+      revealWalkedDay(s, 0, 1);
+      return Object.keys(s.wear).length + s.explored.filter(Boolean).length;
+    };
+    expect(walked(false)).toBeGreaterThan(0);
+    expect(walked(true)).toBe(0);
   });
 
   it('are those to a neighbour, not the ones about the village', () => {
