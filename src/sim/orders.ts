@@ -8,12 +8,13 @@ import balance from './balance.json';
 import { calendarOf } from './calendar';
 import { builderSite } from './houseUpgrades';
 import { applyBuilderWork, storageCap } from './building';
-import { buildSpeedFor } from './cultures';
+import { buildSpeedFor, recoveryBonus } from './cultures';
 import { JOB_SPECS, buildPointsPerSecond, canWork, hasRoomFor as jobHasRoom } from './jobs';
 import { NODE_YIELD, bearsBerries, gatherable, isSapling, takeFromNode, type GameNode, type NodeKind } from './nodes';
 import { fonoOpen } from './fonoAttendance';
 import { fullName } from './names';
 import { noteBuilt } from './unlocks';
+import { creditWork, signOff } from './credit';
 import { obbPolylineDistance, pointInObb, type Obb } from './geom';
 import { buildSpot } from './slots';
 import { inSolid, solidBox, WORKED_INSIDE } from './solid';
@@ -217,9 +218,19 @@ export function yardOf(s: GameState, v: Villager): [number, number] {
     if (free(x, y)) return [x, y];
   }
   // Nowhere free near by: just outside the yard-side wall, never inside the house.
-  if (!house) return [cx, cy];
-  const lx = house.w / 2 + STAND_GAP;
-  return [house.x + lx * Math.cos(house.rot), house.y + lx * Math.sin(house.rot)];
+  const lx = house ? house.w / 2 + STAND_GAP : 0;
+  const wall: [number, number] = house ? [house.x + lx * Math.cos(house.rot), house.y + lx * Math.sin(house.rot)] : [cx, cy];
+  if (!inSolid(s.buildings, ...wall, O.collision.bodyRadius)) return wall;
+  // A neighbour stands there too: look ever wider for somewhere free.
+  for (let wider = 1.5; wider <= 4; wider += 0.5) {
+    for (let i = 0; i < O.scatterTries; i++) {
+      const a = hash01(v.id, 2 * i) * Math.PI * 2;
+      const x = cx + Math.cos(a) * wider * O.scatterRadius;
+      const y = cy + Math.sin(a) * wider * O.scatterRadius;
+      if (free(x, y)) return [x, y];
+    }
+  }
+  return wall;
 }
 
 /** Working-age villagers with neither a job nor an order. */
@@ -234,7 +245,7 @@ function speed(s: GameState, v: Villager, skill: keyof typeof JOB_SPECS): number
   m *= 1 + Math.min(W.maxSkill, v.skills[skill] ?? 0);
   const fam = familyOf(s, v);
   if (fam.cold || fam.hungry) m *= balance.hardship.speed;
-  return m * (1 + purchaseBonus(s, 'tools')); // bought tools speed orders as they do jobs
+  return m * (1 + purchaseBonus(s, 'tools')) * (1 + recoveryBonus(s)); // bought tools and recovery speed orders as they do jobs
 }
 
 /** How far someone walks in a day: slower in winter. The one place walking pace is decided. */
@@ -883,7 +894,10 @@ export function stepWork(s: GameState, to: number, nightStart = balance.nightSta
       const builders = site ? s.villagers.filter((v) => v.job === 'builder' && !v.task && !v.paving) : [];
       const movers = new Map(builders.map((v) => [v, builderPosition(s, v, site!)]));
       walkingOn(s, builders, (v) => movers.get(v)!, () => {
-        if (site) applyBuilderWork(s, buildPointsPerSecond(s, (v) => builderOnSite(s, v, site)) * dt);
+        if (site) {
+          const hands = builders.filter((v) => builderOnSite(s, v, site));
+          applyBuilderWork(s, buildPointsPerSecond(s, (v) => hands.includes(v)) * dt, hands);
+        }
         for (const v of s.villagers) if (v.task?.type === 'build') build(s, v, v.task, dt);
       });
       s.dayClock += dt / perDay;
@@ -1006,6 +1020,7 @@ function build(s: GameState, v: Villager, t: Extract<Task, { type: 'build' }>, d
   if (!onBuildSite(s, v, t, b, s.dayClock)) return;
   const site = b as Site; // not done, so it has its work to count
   const points = dt * O.buildPointsPerSecond * speed(s, v, 'builder') * (isBuilding(site) ? buildSpeedFor(s, site.kind) : 1);
+  if (isBuilding(site)) creditWork(s, site, [v], Math.min(points, site.required - site.progress));
   site.progress = Math.min(site.required, site.progress + points);
   if (site.progress >= site.required - 1e-9) {
     markBuilt(s, site);
@@ -1028,6 +1043,7 @@ export function markBuilt(s: GameState, b: Building | Plot): void {
   b.done = true;
   delete b.cleared;
   noteBuilt(s, b.kind);
+  signOff(s, b);
 }
 
 /**

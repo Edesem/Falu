@@ -618,6 +618,12 @@
     "festivalPointsPerLevel": 1,
     "levelNames": ["unknown", "known nearby", "well known", "famous in the district", "famous across the region", "famous across Transylvania"]
   },
+  "departure": {
+    "pace": 0.35,
+    "maxDistance": 30,
+    "beyondStreet": 8,
+    "reach": 0.87
+  },
   "hardship": {
     "warnAfterDays": 5,
     "leaveAfterDays": 10,
@@ -690,6 +696,10 @@
     "identityShare": 0.6,
     "saxonFamiliesForPerks": 2,
     "saxonBuildDiscount": 0.15,
+    "partialPerk": 0.5,
+    "hardWinterDays": 3,
+    "saxonRecoveryBonus": 0.15,
+    "newcomerFieldFood": 30,
     "romaBrickClayDiscount": 0.3,
     "romaBrickBuildBonus": 0.25
   },
@@ -1065,7 +1075,7 @@
     "margin": 8,
     "seed": 61,
     "density": 1900,
-    "reducedDensity": 0.5,
+    "reducedDensity": 0.3,
     "tall": { "from": 0.45, "range": 0.15, "edgeRadius": 2.2, "edgeBonus": 0.5 },
     "seasons": {
       "spring": { "density": 1, "tallShare": 0.8, "pasture": [0.065, 0.11], "tall": [0.11, 0.17], "dry": 0.03, "seed": 0.003, "flower": 0.02 },
@@ -1074,7 +1084,7 @@
       "winter": { "density": 0.2, "tallShare": 0, "pasture": [0.04, 0.075], "tall": [0.04, 0.075], "dry": 0, "seed": 0, "flower": 0 }
     },
     "blade": { "aspect": 9, "taper": 0.8, "tilt": 0.55, "comb": 1.6, "round": 0.5, "upBias": 1.3, "facing": 0.35, "minPx": 1.1 },
-    "lod": { "fullPx": 260, "exponent": 1.35, "minKeep": 0.04, "widen": 0.85, "segments": [[170, 3], [125, 1], [0, 0]], "maxViewHeight": 1300, "margin": 40, "fade": 30, "flatten": [50, 260] },
+    "lod": { "fullPx": 260, "exponent": 1.35, "minKeep": 0.04, "widen": 0.85, "widenShare": 0.5, "segments": [[170, 3], [125, 1], [0, 0]], "maxViewHeight": 1300, "margin": 40, "fade": 30, "flatten": [50, 260] },
     "wind": { "direction": [0.8, 0.6], "sway": 0.07, "gust": 0.32, "flutter": 0.05, "gustLength": 6, "gustSpeed": 1.6, "light": 0.2, "fadePx": [30, 80] },
     "part": { "radius": 0.32, "recover": 2.2 },
     "look": { "ao": 0.35, "sss": 1, "shade": 0.3, "dryMix": 0.8, "patchScale": 0.09, "hue": 0.1, "value": 0.12 },
@@ -1083,7 +1093,6 @@
     "flower": { "height": 1.2, "headWidth": 4.5, "headFrom": 0.45, "nudge": 0.1, "patchScale": 0.07, "patchFrom": 0.5 },
     "ground": { "tintFrom": 14, "tintTo": 45, "tint": 0.85, "tipMix": 0.5, "ao": 0.65 },
     "mask": { "bare": [0.2, 0.55], "wood": [0.4, 0.85], "fog": [0.35, 0.7] },
-    "hill": { "reach": 6, "mix": 0.5 },
     "straw": [0.62, 0.55, 0.4]
   }
 }

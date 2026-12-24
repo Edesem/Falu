@@ -38,6 +38,8 @@ export interface Family {
   tradeSkill: number;
   joinedOnDay: number;
   leftOnDay?: number;
+  /** The way their cart drove when they moved away (see `departures.ts`). */
+  leftRoute?: [number, number][];
   cold: boolean;
   hungry: boolean;
   /** Days in a row this family has been cold or hungry. */
@@ -273,6 +275,10 @@ export interface Villager {
 }
 
 export interface GameState {
+  /** Days this winter on which some family was cold or hungry. */
+  hardWinterDays?: number;
+  /** A Saxon village works faster until this day, after a hard winter. */
+  recoveryUntilDay?: number;
   villageName: string;
   /** One of the regions the village can lie in; never a real village. */
   location: string;
@@ -314,6 +320,8 @@ export interface GameState {
   /** People at the start of the current season, for the summary. */
   seasonStartPeople: number;
   lastDay?: DayReport;
+  /** The year of the last winter in which the player was told that stored products were being eaten. */
+  storesEatenYear?: number;
   festival: FestivalState;
   /** Where the village stands in the Know-how tree: the tier reached and the nodes learned. */
   progression: ProgressionState;

@@ -154,14 +154,14 @@ describe('the meadow', () => {
     expect(near.geometry.attributes.position.count).toBeGreaterThan(far.geometry.attributes.position.count);
   });
 
-  it('draws half with the reduced setting, and a few stalks in winter', () => {
+  it('draws under a third of the blades with the reduced setting, and a few stalks in winter', () => {
     const look = (season: Season, q: number) => {
       m.setLook(season, q);
       m.updateLod(new THREE.Vector3(50, 10, 37), PX);
       return drawn(m);
     };
     const full = look('summer', 1);
-    expect(look('summer', grassDensity('reduced')) / full).toBeLessThan(0.7);
+    expect(look('summer', grassDensity('reduced')) / full).toBeLessThan(0.36);
     expect(look('winter', 1) / full).toBeLessThan(0.3);
     m.setLook('summer', 1);
   });
@@ -190,6 +190,14 @@ describe('the meadow', () => {
     expect(freed.sort()).toEqual(['bend', 'clear', 'land']);
     expect(shared).toBe(0);
     for (const c of own.group.children as THREE.Mesh[]) expect(isShared(c.geometry)).toBe(true);
+  });
+});
+
+describe('the reduced setting', () => {
+  it('thins the field without widening the blades left past what half the blades would', () => {
+    const { uniforms, vertexShader } = compile(grassMaterial('summer'));
+    expect(uniforms.faluGrassFar.value.w).toBe(0.5);
+    expect(vertexShader).toContain('pow(faluKeep * max(1.0, faluGrassFar.w / faluGrassShare.x), ');
   });
 });
 
@@ -261,6 +269,27 @@ describe('a meadow flower far off has the shape it has close up', () => {
     expect(shader).toMatch(/float faluX = position\.x;/);
     expect(shader).toMatch(/faluY = mix\([^;]*mix\(faluGrassFlower\.w[^;]*, 1\.0, position\.y\), faluFlat\);/);
     expect(shader).toMatch(/vFaluHeadFrom = mix\(0\.62, faluGrassFlower\.w, faluBloom\);/);
+  });
+});
+
+// The hills past the edge are the ground's own shader, which reads the weight maps mirrored there (#305).
+describe('blades past the map edge match the ground they grow from', () => {
+  const shader = compile(grassMaterial('summer')).vertexShader;
+
+  it('read the ground\'s maps mirrored, as the ground does', () => {
+    expect(shader).toContain('vec2 faluMir = 1.0 - abs(mod(faluUv, 2.0) - 1.0);');
+    expect(shader).toContain('texture2D(faluGrassW1, faluMir)');
+    expect(shader).toContain('texture2D(faluGrassW2, faluMir)');
+  });
+
+  it('take the meadow colour there, with no flat hill colour mixed in', () => {
+    expect(shader).toContain('vec3 faluMeadow = faluMeadowTex.rgb;');
+    expect(shader).not.toContain('faluGrassHill');
+  });
+
+  it('leave the hills\' forest floor bare, as the meadow leaves the woods, while paths and plots fade out past the edge', () => {
+    expect(shader).toContain('faluBare *= 1.0 - smoothstep(0.0, 3.0, faluOut);');
+    expect(shader).not.toContain('faluOut > 0.0 ? 1.0 : faluOpen');
   });
 });
 

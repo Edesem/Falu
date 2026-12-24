@@ -93,12 +93,17 @@ export interface LeafLook {
 
 /** How a tree's leaves look in a season: spruces stay green (whitened by snow in winter), oaks turn, and are bare in winter. */
 export function leafLook(species: Species, season: Season, tint: number, index: number): LeafLook {
+  return { visible: species === 'spruce' || !!FOLIAGE[season].broad, color: leafColor(species, season, tint, index) };
+}
+
+/** The colour of `leafLook` alone, for painting a whole forest without an object per tree. */
+export function leafColor(species: Species, season: Season, tint: number, index: number): string {
   const f = FOLIAGE[season];
-  if (species === 'spruce') return { visible: true, color: f.conifer };
-  if (!f.broad) return { visible: false, color: FOLIAGE.summer.broad![0] };
+  if (species === 'spruce') return f.conifer;
+  if (!f.broad) return FOLIAGE.summer.broad![0];
   // Autumn varies from tree to tree; the other seasons use the same pick rule over their (shorter) lists.
   const i = Math.min(f.broad.length - 1, Math.floor((tint * 0.7 + hash2(index, 5) * 0.3) * f.broad.length));
-  return { visible: true, color: f.broad[i] };
+  return f.broad[i];
 }
 
 /** The parts of EZ-Tree's options that are tuned: enough shape to read as the species, few enough vertices to draw thousands. */

@@ -127,9 +127,10 @@ describe('holding the festival at the end of summer', () => {
     s.festival.feast = 60;
     runTo(s, 2 * D);
     const f = s.families[0];
-    f.grievanceUntilDay = s.day + 10;
     expect(familyMood(s, f).mood).toBe('content');
     expect(familyMood(s, f).joys).toContain('enjoyed the festival');
+    f.grievanceUntilDay = s.day + 10; // a refused wish outlasts the festival's cheer (#41)
+    expect(familyMood(s, f).mood).toBe('worried');
   });
 });
 

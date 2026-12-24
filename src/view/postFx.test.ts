@@ -293,12 +293,25 @@ describe('applying the occlusion', () => {
     expect(src).toMatch(/float w = bilinear \* \(1\.0 - smoothstep/);
   });
 
+  // Ground seen at a grazing angle changes depth by several percent from one texel to the next, which a depth
+  // match alone rejects: 2x2 blocks of occlusion on the far meadow (#129).
+  it('expects each texel where this pixel\'s surface would be there, so grazing ground is not upsampled in blocks', () => {
+    const src = AoShader.fragmentShader;
+    expect(src).toContain('vec2 slope = vec2(depthSlope(pixel, ivec2(1, 0), depth, last), depthSlope(pixel, ivec2(0, 1), depth, last));');
+    expect(src).toContain('depth + dot(slope, vec2(t - pixel))');
+    expect(src).toContain('abs(z - zExpected) / zFull');
+  });
+
+  it('takes that slope from the side on this pixel\'s own surface, and none where the two sides disagree, so silhouettes stay sharp', () => {
+    expect(AoShader.fragmentShader).toContain('return a * b > 0.0 ? (abs(a) < abs(b) ? a : b) : 0.0;');
+  });
+
   it('falls back to the nearest texel on things thinner than a texel, so fence posts and legs keep their contact shade', () => {
     expect(AoShader.fragmentShader).toContain('total > 1e-3 ? sum / total : texture2D(tAo, vUv).r');
   });
 
   it('measures the depth mismatch relative to the distance, so far meadows and near grass are judged alike', () => {
-    expect(AoShader.fragmentShader).toContain('abs(z - zFull) / zFull');
+    expect(AoShader.fragmentShader).toContain('abs(z - zExpected) / zFull');
   });
 
   it('is told the half-size texel by the pass, from the frame size', () => {

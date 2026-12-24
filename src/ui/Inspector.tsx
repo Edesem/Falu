@@ -1,5 +1,5 @@
 import { findSite, isBuilding } from '../sim/sites';
-import { useState } from 'react';
+import { creditLine } from '../sim/credit';
 import { HUT_TAKES } from '../sim/orders';
 import { BUILDING_SPECS } from '../sim/map';
 import { jobsOpenTo, skillBonuses } from '../sim/jobs';
@@ -12,12 +12,12 @@ import { storageCap } from '../sim/building';
 import { hallStage, TIERS } from '../sim/progression';
 import { fullName } from '../sim/names';
 import { explorers, isKnown, placeDef, rumourText } from '../sim/places';
-import { ageGroupOf, familyOf, JOBS, type GameState, type Job, type Resource, type Task, type Villager } from '../sim/state';
+import { ageGroupOf, familyOf, JOBS, type GameState, type Job, type Task, type Villager } from '../sim/state';
 import { BUILDING_LABELS, CULTURE_LABELS, JOB_LABELS } from './labels';
 import { NODE_LABELS, NODE_YIELD_LABELS, RESOURCE_LABELS } from './labels';
 import { goodName, isProduct, outputsOf, productDefs, recipes, stockOf, workshopJobsOf, workshopStatus } from '../sim/workshops';
 import type { BuildingKind } from '../sim/map';
-import { HOUSE_UPGRADES, WASH_COLOURS, upgradePercent, upgradeProblem, type UpgradeId } from '../sim/houseUpgrades';
+import { HouseCard } from './HouseCard';
 import { PixelSelect } from './PixelSelect';
 import { useUi } from './uiState';
 import { useGame } from './useGame';
@@ -25,8 +25,6 @@ import { useGame } from './useGame';
 const PLURALS = { tree: 'trees', stone: 'stones', bush: 'berry bushes', outcrop: 'rock outcrops', sheep: 'sheep' } as const;
 
 const jobOptions = (jobs: Job[]) => jobs.map((j) => ({ value: j, label: JOB_LABELS[j], icon: j }));
-
-const WASHES = Object.entries(WASH_COLOURS).map(([value, colour]) => ({ value, label: value[0].toUpperCase() + value.slice(1), colour }));
 
 function orderText(state: GameState, task: Task): string {
   if (task.type === 'go' && task.placeId !== undefined) return 'Off to see what is out there';
@@ -206,15 +204,14 @@ export function Inspector() {
     <section className="panel inspector">
       {close}
       <h2>{b.kind === 'villageHall' ? hallStage(state).en : BUILDING_LABELS[b.kind]}</h2>
+      {b.done && b.built && <p className="facts">{creditLine(state, b)}</p>}
       {b.kind === 'villageHall' && <HallCard state={state} />}
       {b.kind === 'storehouse' && b.done && <p>Villagers working nearby bring what they gather here</p>}
       {HUT_TAKES[b.kind] && b.done && <p>Villagers working nearby bring {HUT_TAKES[b.kind]} here</p>}
-      {fam && <p>Home of the {fam.surname} family</p>}
-      {b.kind === 'house' && !fam && <p>Empty</p>}
+      {b.kind === 'house' ? <HouseCard state={state} house={b} /> : fam && <p>Home of the {fam.surname} family</p>}
       {b.kind === 'woodcutterHut' && b.done && <ForestCard state={state} hutId={b.id} />}
       {b.done && workshopJobsOf(b.kind).map((job) => <WorkshopCard key={job} state={state} job={job} />)}
       {b.done && <Intermediates state={state} kind={b.kind} />}
-      {b.kind === 'house' && b.done && <HouseUpgrades key={b.id} state={state} buildingId={b.id} />}
       {b.done && b.kind !== 'house' && (
         <p>
           <button className="small" onClick={() => notify(game.dispatch({ type: 'rotateBuilding', buildingId: b.id, steps: -1 }))}>
@@ -247,7 +244,7 @@ export function Inspector() {
           </button>
         </p>
       )}
-      {b.done ? <p>Finished</p> : <SiteProgress status={siteStatus(state, b, game.dayFraction)} />}
+      {b.done ? b.kind !== 'house' && <p>Finished</p> : <SiteProgress status={siteStatus(state, b, game.dayFraction)} />}
     </section>
   );
 }
@@ -386,53 +383,5 @@ function ForestCard({ state, hutId }: { state: GameState; hutId: number }) {
       {o.cutPerYear > 0 && <p>The woodcutters take about {Math.round(o.cutPerYear)} a year.</p>}
       <p>Cut trees do not grow back. Plant saplings to keep wood coming.</p>
     </>
-  );
-}
-
-/** The house card's upgrades: what it can still get, what it costs, and the one being raised now. */
-function HouseUpgrades({ state, buildingId }: { state: GameState; buildingId: number }) {
-  const game = useGame();
-  const { notify } = useUi();
-  const [wash, setWash] = useState(Object.keys(WASH_COLOURS)[0]);
-  const [text, setText] = useState('');
-  const b = state.buildings.find((x) => x.id === buildingId);
-  if (!b) return null;
-  const carved = b.house?.inscription;
-  if (b.upgrade) {
-    const spec = HOUSE_UPGRADES.find((u) => u.id === b.upgrade!.id)!;
-    return (
-      <p className="site-status">
-        <button className="small" onClick={() => notify(game.dispatch({ type: 'cancelHouseUpgrade', buildingId }))}>
-          Call off
-        </button>{' '}
-        Builders are raising: {spec.label.toLowerCase()} · {upgradePercent(b.upgrade)}%
-        {state.villagers.some((v) => v.job === 'builder') ? '' : ' (give a villager the Builder job)'}
-      </p>
-    );
-  }
-  const choice = (upgrade: UpgradeId) => ({ value: upgrade === 'whitewash' ? wash : undefined, inscription: upgrade === 'carvedGate' ? text : undefined });
-  const order = (upgrade: UpgradeId) => notify(game.dispatch({ type: 'upgradeHouse', buildingId, upgrade, ...choice(upgrade) }));
-  return (
-    <div className="house-upgrades">
-      {carved && <p>Gate inscription: “{carved}”</p>}
-      <h3>Upgrades</h3>
-      <div className="select-row">
-        <span aria-hidden="true">Whitewash</span>
-        <PixelSelect label="Whitewash colour" value={wash} options={WASHES} onPick={setWash} />
-      </div>
-      <label>
-        Gate inscription{' '}
-        <input aria-label="Gate inscription" maxLength={balance.houseUpgrades.maxInscription} value={text} onChange={(e) => setText(e.target.value)} />
-      </label>
-      {HOUSE_UPGRADES.map((u) => {
-        const { value, inscription } = choice(u.id);
-        const problem = upgradeProblem(state, buildingId, u.id, value, inscription);
-        return (
-          <button key={u.id} className="small" disabled={problem !== null} title={problem ?? undefined} onClick={() => order(u.id)}>
-            {u.label} ({Object.entries(u.cost).map(([r, n]) => `${n} ${RESOURCE_LABELS[r as Resource].toLowerCase()}`).join(', ')})
-          </button>
-        );
-      })}
-    </div>
   );
 }

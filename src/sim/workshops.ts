@@ -206,11 +206,14 @@ export function productsEaten(state: GameState, shortfall: number, avail: Record
   }
   return eaten;
 }
-/** Feeds the hungry from those products; returns the food-worth eaten. `heatAndFeed` calls it for each family's shortfall, longest hardship first. */
-export function eatProducts(state: GameState, shortfall: number): number {
+/** Less than this of a product is a rounding leftover, not something worth telling the player was eaten. */
+export const CRUMB = 1e-6;
+/** Feeds the hungry from those products, noting in `ate` which; returns the food-worth eaten. `heatAndFeed` calls it for each family's shortfall, longest hardship first. */
+export function eatProducts(state: GameState, shortfall: number, ate?: Set<string>): number {
   let worth = 0;
   for (const [id, n] of Object.entries(productsEaten(state, shortfall, state.products))) {
     addStock(state, id, -n);
+    if (n > CRUMB) ate?.add(id);
     worth += n * (productDefs()[id].foodValue ?? 0);
   }
   return worth;

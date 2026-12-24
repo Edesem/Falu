@@ -1,5 +1,5 @@
 import balance from './balance.json';
-import { findPath, pathLength, pointAlong, blockedAt, routeBetween, WALK_CLEARANCE, type PathWorld, type Pt } from './pathfinding';
+import { findPath, findPathWithin, pathLength, pointAlong, blockedAt, routeBetween, WALK_CLEARANCE, type PathWorld, type Pt } from './pathfinding';
 import { pointInObb } from './geom';
 import { inWater } from './world';
 import type { Building, GameMap, Plot } from './map';
@@ -364,5 +364,19 @@ describe('findPath says when it gave up rather than found no way', () => {
     const info = { gaveUp: false };
     expect(findPath(w, [5, 5], [20, 20], info)).toBeNull();
     expect(info.gaveUp).toBe(false);
+  });
+});
+
+describe('findPathWithin', () => {
+  const world = {
+    map: { width: 40, height: 40, paths: [], streams: [], regions: [{ kind: 'pond' as const, points: [[20, 10], [21, 10], [21, 30], [20, 30]] as [number, number][] }] },
+    plots: [],
+    buildings: [],
+    nodes: [],
+  } as unknown as Parameters<typeof findPathWithin>[0];
+
+  it('finds the way only when it is no longer than asked for', () => {
+    expect(findPathWithin(world, [15, 20], [25, 20], 12)).toBeNull();
+    expect(pathLength(findPathWithin(world, [15, 20], [25, 20], 40)!)).toBeLessThan(40);
   });
 });

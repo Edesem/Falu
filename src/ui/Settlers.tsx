@@ -1,3 +1,4 @@
+import { FieldFood } from './FieldFood';
 import { CULTURE_LABELS, JOB_LABELS } from './labels';
 import { MinimizeButton, MinimizedBar, useMinimized } from './Minimized';
 import { useGame } from './useGame';
@@ -29,6 +30,9 @@ export function Settlers() {
         <small>
           {c.members.length} people: {c.members.map((m) => `${m.name} (${m.age})`).join(', ')}
         </small>
+        <div>
+          <FieldFood culture={c.culture} />
+        </div>
         <p>
           <button onClick={() => game.dispatch({ type: 'answerSettlers', accept: true })}>Welcome them</button>{' '}
           <button onClick={() => game.dispatch({ type: 'answerSettlers', accept: false })}>Turn them away</button>

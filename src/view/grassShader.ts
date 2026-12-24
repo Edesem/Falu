@@ -30,7 +30,7 @@ uniform vec4 faluGrassSize;
 uniform vec4 faluGrassKinds;
 uniform vec4 faluGrassPatch;
 uniform vec4 faluGrassMask;
-uniform vec4 faluGrassMask2;
+uniform vec2 faluGrassMask2;
 uniform vec2 faluGrassHeads;
 uniform vec4 faluGrassFlower;
 uniform float faluGrassHeadWidth;
@@ -38,7 +38,6 @@ uniform float faluGrassBloomCut;
 uniform vec3 faluGrassSeed;
 uniform vec3 faluGrassFlowers[4];
 uniform vec3 faluGrassDry;
-uniform vec3 faluGrassHill;
 varying float vFaluH;
 varying vec3 vFaluCol;
 varying vec3 vFaluHeadCol;
@@ -107,11 +106,15 @@ vec4 faluMeadowTex = vec4(0.0);
 if (faluGrow > 0.0) {
   // Where the ground says there is no meadow, where something stands, and where the fog has not lifted, nothing grows.
   vec2 faluUv = faluRoot.xz / faluGrassMap;
-  vec4 faluW1 = texture2D(faluGrassW1, faluUv);
-  faluMeadowTex = texture2D(faluGrassW2, faluUv);
+  // Past the map's edge the hills are the ground's own shader, which reads its maps mirrored there: so do the blades,
+  // for the meadow's colour and the forest floor. Paths, plots, shores and clay fade out, as they do on the ground.
+  vec2 faluMir = 1.0 - abs(mod(faluUv, 2.0) - 1.0);
+  vec4 faluW1 = texture2D(faluGrassW1, faluMir);
+  faluMeadowTex = texture2D(faluGrassW2, faluMir);
   float faluBare = max(max(faluW1.r, faluW1.b), max(faluW1.a, faluMeadowTex.a));
+  faluBare *= 1.0 - smoothstep(0.0, 3.0, faluOut);
   float faluOpen = (1.0 - smoothstep(faluGrassMask.x, faluGrassMask.y, faluBare)) * (1.0 - smoothstep(faluGrassMask.z, faluGrassMask.w, faluW1.g));
-  faluGrow *= faluOut > 0.0 ? 1.0 : faluOpen;
+  faluGrow *= faluOpen;
   faluGrow *= smoothstep(faluGrassMask2.x, faluGrassMask2.y, texture2D(faluGrassFog, faluUv).r);
   faluGrow *= smoothstep(0.35, 0.8, texture2D(faluGrassClear, (faluRoot.xz + faluGrassLandInfo.x) / (faluGrassMap + 2.0 * faluGrassLandInfo.x)).r);
   faluGrow *= 1.0 - smoothstep(faluGrassFade.x - faluGrassFade.y * 0.25, faluGrassFade.x, faluDist);
@@ -144,8 +147,9 @@ if (faluGrow > 0.02) {
   float faluFull = mix(faluSize.x, faluSize.y, faluRand.x * 0.55 + faluTuft * 0.45) * mix(1.0, mix(faluGrassHeads.x, faluGrassHeads.y, faluBloom), faluStalk);
   float faluHt = faluFull * faluGrow;
   // Blades that stay as the field thins grow wider to cover for the ones that went, and none is too thin to draw.
+  // The grass setting's thinning is made up for only down to a share of faluGrassFar.w: past that blades would turn to spikes.
   // A flower is never thinned, so it has no gaps to widen for, and far off its stem may be finer than a pixel.
-  float faluHalf = faluFull / (2.0 * faluGrassBlade.x) * pow(faluKeep, -faluGrassLod.w * (1.0 - 0.6 * faluStalk) * (1.0 - faluBloom)) * faluGrow;
+  float faluHalf = faluFull / (2.0 * faluGrassBlade.x) * pow(faluKeep * max(1.0, faluGrassFar.w / faluGrassShare.x), -faluGrassLod.w * (1.0 - 0.6 * faluStalk) * (1.0 - faluBloom)) * faluGrow;
   float faluNeed = faluGrassBlade.w / (2.0 * faluPx) * faluGrow * mix(1.0, 0.6, faluBloom);
   float faluThinned = clamp(1.0 - faluHalf / faluNeed, 0.0, 1.0);
   faluHalf = max(faluHalf, faluNeed);
@@ -196,8 +200,8 @@ if (faluGrow > 0.02) {
   // Three turns the normal round on back faces, so it is handed over turned already.
   objectNormal = faluFace * normalize(mix(vec3(0.0, 1.0, 0.0), faluSoftN, smoothstep(faluGrassFade.z, faluGrassFade.w, faluPx)));
 
-  // The colour of the meadow at the root, in broad greener and yellower patches; the hills' colour past the map's edge.
-  vec3 faluMeadow = mix(faluMeadowTex.rgb, faluGrassHill, smoothstep(0.0, faluGrassMask2.z, faluOut) * faluGrassMask2.w);
+  // The colour of the meadow at the root, in broad greener and yellower patches.
+  vec3 faluMeadow = faluMeadowTex.rgb;
   float faluPatch = faluVNoise(faluRoot.xz * faluGrassPatch.x);
   vec3 faluTint = mix(vec3(1.0 - faluGrassPatch.y * 0.55, 1.0 + faluGrassPatch.y * 0.2, 1.0 - faluGrassPatch.y * 0.45), vec3(1.0 + faluGrassPatch.y * 0.45, 1.0 + faluGrassPatch.y * 0.05, 1.0 - faluGrassPatch.y * 0.8), faluPatch);
   float faluSoft = (1.0 - faluMove) * faluGrassFar.z;

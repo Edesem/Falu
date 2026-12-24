@@ -28,6 +28,13 @@ describe('in-game pixel styles', () => {
   });
 });
 
+describe('the house card', () => {
+  it('keeps the reason on a greyed upgrade readable under the pointer too', () => {
+    const house = readFileSync(new URL('./houseCard.css', import.meta.url), 'utf8');
+    expect(house).toMatch(/\.app button\.upgrade:disabled, \.app button\.upgrade:disabled:hover \{ color: var\(--ink-soft\)/);
+  });
+});
+
 describe('build menu tabs', () => {
   it('wrap on a narrow screen, since the panel hides whatever runs past its side', () => {
     expect(css).toMatch(/\.build-tabs \{[^}]*flex-wrap: wrap/);

@@ -2,12 +2,13 @@ import { ruleModifier } from './progression';
 import balance from './balance.json';
 import { jobCapacity } from './building';
 import { activePerks } from './cultures';
+import { departureRoute, departureStart } from './departures';
 import { calendarOf, capitalise } from './calendar';
 import { familyAtFono, fonoWellAttended } from './fonoAttendance';
 import { forgetPartners, houseRoom } from './life';
 import { familyName } from './names';
 import { dailyFoodNeed, dailyHeatingNeed, familyFoodNeed, fonoCanHeat, fonoHeatNeed, heatPerHouse, houseOf } from './needs';
-import { eatProducts } from './workshops';
+import { CRUMB, eatProducts, goodName } from './workshops';
 import { activeFamilies, addLog, type Family, type GameState } from './state';
 
 const H = balance.hardship;
@@ -26,8 +27,12 @@ export function fonoWarm(state: GameState): boolean {
   return calendarOf(state.day).season === 'winter' && state.fono.warm;
 }
 
-/** Heats houses and feeds families from the shared stores; whoever has suffered longest goes first. */
-export function heatAndFeed(state: GameState): { eaten: number; burned: number } {
+/**
+ * Heats houses and feeds families from the shared stores; whoever has suffered longest goes first. `stores` lists the
+ * products (bread, cheese) eaten because the food ran out. It tells nobody: the top bar forecast runs this on a copy.
+ */
+export function heatAndFeed(state: GameState): { eaten: number; burned: number; stores: string[] } {
+  const stores = new Set<string>();
   const order = [...activeFamilies(state)].sort((a, b) => b.hardshipDays - a.hardshipDays || a.id - b.id);
   const heat = heatPerHouse(state);
   let eaten = 0;
@@ -48,10 +53,11 @@ export function heatAndFeed(state: GameState): { eaten: number; burned: number }
     // What the food does not cover is made up with bread, which feeds more per unit than raw food.
     const bread = Math.min(state.products.bread ?? 0, (need - got) / balance.food.breadValue);
     if (bread > 0) {
+      if (bread > CRUMB) stores.add('bread');
       state.products.bread -= bread;
       got += bread * balance.food.breadValue;
     }
-    if (got + 1e-9 < need) got += eatProducts(state, need - got); // cheese and the like feed a village whose food has run out
+    if (got + 1e-9 < need) got += eatProducts(state, need - got, stores); // cheese and the like feed a village whose food has run out
     eaten += got;
     f.hungry = got + 1e-9 < need;
   }
@@ -65,7 +71,18 @@ export function heatAndFeed(state: GameState): { eaten: number; burned: number }
   }
   state.resources.wood = Math.max(0, state.resources.wood);
   state.resources.food = Math.max(0, state.resources.food);
-  return { eaten, burned };
+  return { eaten, burned, stores: [...stores] };
+}
+
+/** The first day each winter that the village lives on its stored products: a notice and a chronicle line. */
+export function tellStoresEaten(state: GameState, stores: string[]): void {
+  const { season, year } = calendarOf(state.day);
+  if (season !== 'winter' || stores.length === 0 || state.storesEatenYear === year) return;
+  state.storesEatenYear = year;
+  const goods = stores.map((id) => goodName(id).toLowerCase()).join(' and ');
+  const text = `The food has run out: families are eating the stored ${goods}.`;
+  addLog(state, 'warning', text, { chronicle: true });
+  state.news.push(text);
 }
 
 export function spoilFood(state: GameState): number {
@@ -77,7 +94,9 @@ export function spoilFood(state: GameState): number {
 const FONO_JOY = 'warm evenings at the fonó';
 const SETTLING_IN = 'still settling in';
 const WISH_REFUSED = 'a child’s wish refused';
-const FESTIVAL_LIFTS = [SETTLING_IN, WISH_REFUSED];
+/** The worries a good festival lifts, and the ones warm evenings at the fonó do. */
+const FESTIVAL_LIFTS = [SETTLING_IN];
+const FONO_LIFTS = [SETTLING_IN, WISH_REFUSED];
 
 /** Whether the family has the warm evenings of a well attended fonó today. */
 function fonoComforts(state: GameState, f: Family): boolean {
@@ -107,14 +126,15 @@ export function familyMood(state: GameState, f: Family): { mood: Mood; reasons: 
   if (hasWorkplace && workers.length > 0 && !workers.some((v) => (f.trade as string[]).includes(v.job))) {
     reasons.push('no work in their trade');
   }
-  const saxonTown = activePerks(state).saxonBuild > 0;
+  const saxonTown = activePerks(state).saxonShare === 1;
   if (saxonTown && f.culture !== 'saxon' && f.joinedOnDay > 0 && state.day - f.joinedOnDay < balance.daysPerSeason) {
     reasons.push(SETTLING_IN);
   }
   if (f.grievanceUntilDay !== undefined && state.day < f.grievanceUntilDay) reasons.push(WISH_REFUSED);
   const serious = f.cold || f.hungry || f.waitingSinceDay !== undefined;
-  // A good festival lifts feelings (a refused wish, settling in) but not a practical problem like no work or a crowded house.
-  const practical = reasons.some((r) => !FESTIVAL_LIFTS.includes(r));
+  // A joy lifts only some feelings: never a practical problem like no work or a crowded house, and a festival no refused wish.
+  const lifted = joys.includes(FONO_JOY) ? FONO_LIFTS : FESTIVAL_LIFTS;
+  const practical = reasons.some((r) => !lifted.includes(r));
   const mood: Mood =
     f.hardshipDays >= H.warnAfterDays ? 'leaving' : serious || practical || (reasons.length && !joys.length) ? 'worried' : 'content';
   return { mood, reasons, joys };
@@ -122,6 +142,7 @@ export function familyMood(state: GameState, f: Family): { mood: Mood; reasons: 
 
 export function leave(state: GameState, f: Family, text?: string): void {
   f.leftOnDay = state.day;
+  f.leftRoute = departureRoute(state, departureStart(state, f.id));
   f.leftHouse = state.buildings.some((b) => b.familyId === f.id);
   f.waitingSinceDay = undefined;
   state.villagers = state.villagers.filter((v) => v.familyId !== f.id);
@@ -139,6 +160,9 @@ export function leave(state: GameState, f: Family, text?: string): void {
 
 /** Counts hard days, warns, and lets families go when they have had enough. */
 export function updateHardship(state: GameState): void {
+  if (calendarOf(state.day).season === 'winter' && activeFamilies(state).some((f) => f.cold || f.hungry)) {
+    state.hardWinterDays = (state.hardWinterDays ?? 0) + 1;
+  }
   for (const f of activeFamilies(state)) {
     // A family that is cold (but fed) and spends its evenings at a well attended fonó takes the cold less hard: the
     // days still count, only on some of them. The cold itself, the slower work and the wood burned stay as they are.
