@@ -97,7 +97,7 @@
         "romanian": "colindat"
       },
       "checked": false,
-      "source": "Hungarian kántálás and Romanian colindat: carollers go from house to house on Christmas Eve, singing, and are given food and drink. Unchecked: dates and customs await a folklore reviewer.",
+      "source": "Hungarian kántálás and Romanian colindat: carollers go from house to house on Christmas Eve, singing, and are given food and drink. Unchecked: dates and customs await a folklore reviewer. Carollers are given nuts, dried fruits and pretzels: https://en.wikipedia.org/wiki/Christmas_in_Romania .",
       "choices": [
         {
           "id": "baking",
@@ -124,6 +124,18 @@
           "points": 25,
           "cost": {
             "wood": 30
+          }
+        },
+        {
+          "id": "gifts",
+          "cultures": [
+            "romanian"
+          ],
+          "label": "Nuts, dried fruit and pretzels for the colindători: 12 food",
+          "part": "houses",
+          "points": 20,
+          "cost": {
+            "food": 12
           }
         }
       ],
@@ -185,7 +197,7 @@
         "saxon": "Ostern"
       },
       "checked": false,
-      "source": "Unchecked: Western date. Painted eggs (hímes tojás) and Easter Monday sprinkling (locsolkodás) are Hungarian customs; to be reviewed. Salted meat on the Easter table is also unchecked.",
+      "source": "Unchecked: Western date. Painted eggs (hímes tojás) and Easter Monday sprinkling (locsolkodás) are Hungarian customs; to be reviewed. The sprinkling on Watering Monday: https://en.wikipedia.org/wiki/Easter_traditions . Salted meat on the Easter table is also unchecked.",
       "choices": [
         {
           "id": "eggs",
@@ -214,7 +226,19 @@
             "wood": 50
           }
         },
-        { "id": "saltedMeat", "label": "Salted meat for the Easter table: 8 salt", "part": "feast", "points": 35, "cost": { "salt": 8 } }
+        { "id": "saltedMeat", "label": "Salted meat for the Easter table: 8 salt", "part": "feast", "points": 35, "cost": { "salt": 8 } },
+        {
+          "id": "sprinkling",
+          "cultures": [
+            "hungarian"
+          ],
+          "label": "Scented water for Watering Monday: 6 coins",
+          "part": "houses",
+          "points": 20,
+          "cost": {
+            "coins": 6
+          }
+        }
       ],
       "mood": [
         0,
@@ -272,11 +296,11 @@
         "romanian": "Paștele"
       },
       "checked": false,
-      "source": "Unchecked: Orthodox date, a week or more after the Western one. Red and painted eggs (ouă roșii, ouă încondeiate); to be reviewed. Salted meat on the Easter table is also unchecked.",
+      "source": "Unchecked: Orthodox date, a week or more after the Western one. Red and painted eggs (ouă roșii, ouă încondeiate); to be reviewed. Red eggs, knocked together: https://en.wikipedia.org/wiki/Easter_egg . Salted meat on the Easter table is also unchecked.",
       "choices": [
         {
           "id": "eggs",
-          "label": "Decorated eggs for every child: 20 food",
+          "label": "Red eggs for every child: 20 food",
           "part": "feast",
           "points": 40,
           "cost": {

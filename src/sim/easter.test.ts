@@ -78,11 +78,11 @@ describe('Easter', () => {
     expect(festivalName(village(['romanian']), festivalById('orthodoxEaster'))).toBe('Paștele');
   });
 
-  it('offers 2 or 3 choices, with eggs among them', () => {
+  it('offers its choices, with eggs among them', () => {
     for (const id of ['easter', 'orthodoxEaster']) {
       const choices = festivalChoices(id);
       expect(choices.length).toBeGreaterThanOrEqual(2);
-      expect(choices.length).toBeLessThanOrEqual(4);
+      expect(choices.filter((c) => !c.cultures).length).toBeLessThanOrEqual(4);
       expect(choices.some((c) => c.id === 'eggs' && c.cost.food)).toBe(true);
     }
   });
@@ -90,7 +90,7 @@ describe('Easter', () => {
   it('lists salted meat only once the village makes salt', () => {
     for (const id of ['easter', 'orthodoxEaster']) {
       const s = village(['hungarian']);
-      expect(offeredChoices(s, id).length).toBeLessThanOrEqual(3);
+      expect(offeredChoices(s, id).filter((c) => !c.cultures).length).toBeLessThanOrEqual(3);
       s.progression.taken.push('saltWorks');
       expect(offeredChoices(s, id).find((c) => c.id === 'saltedMeat')).toMatchObject({ part: 'feast', points: 35, cost: { salt: 8 } });
     }
