@@ -1,5 +1,6 @@
 import balance from './balance.json';
 import { buildingCost } from './building';
+import texts from './cultureTexts.json';
 import { calendar } from './festivalCalendar';
 import type { BuildingKind, HouseOptions } from './map';
 import { STYLE_NAMES, styleOf, type HungarianStyle } from './regionalStyles';
@@ -141,7 +142,7 @@ export function recoveryBonus(state: GameState): number {
 export function startRecovery(state: GameState): void {
   if ((state.hardWinterDays ?? 0) >= C.hardWinterDays) {
     state.recoveryUntilDay = state.day + balance.daysPerSeason;
-    if (recoveryBonus(state) > 0) addLog(state, 'people', 'After a hard winter the Saxon neighbours pull together: everyone works faster this spring.');
+    if (recoveryBonus(state) > 0) addLog(state, 'people', texts.saxon.recovery);
   }
   state.hardWinterDays = 0;
 }
