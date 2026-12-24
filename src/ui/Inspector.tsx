@@ -364,7 +364,7 @@ function WorkshopCard({ state, job }: { state: GameState; job: string }) {
 /** How old a vineyard's vines are, which decides how good the wine is. */
 function Vines({ state, vineyard }: { state: GameState; vineyard: Building }) {
   const days = daysToMature(state, vineyard);
-  return <p data-testid="vines">{days > 0 ? `Young vines: poor wine for ${days} more days. It sells for less and wins no fame.` : 'Old vines: good wine.'}</p>;
+  return <p data-testid="vines">{days > 0 ? `Young vines: they give poor wine for ${days} more days. Vintners work the oldest vineyards first.` : 'Old vines: good wine.'}</p>;
 }
 
 /** What waits in the stores of the goods the top bar leaves out: what this building's work makes or eats (a field makes grain). */

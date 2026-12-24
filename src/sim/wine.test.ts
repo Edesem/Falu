@@ -5,7 +5,8 @@ import { fameLevel, famePoints } from './fame';
 import { marketGoods, marketPrice, neighbourToday, openMarket, trade } from './market';
 import { createFullVillage, type GameState } from './state';
 import { advanceDay } from './tick';
-import { wineQuality } from './vintage';
+import { isMature, wineQuality } from './vintage';
+import { sharedPlace } from './workShare';
 import { addStock, stockOf, visibleProducts, workshopStatus } from './workshops';
 
 const MATURE = balance.vineyard.matureYears * YEAR_DAYS;
@@ -61,6 +62,21 @@ describe('vineyard to wine', () => {
     expect(wineQuality(s)).toBe(1);
     s.villagers.filter((v) => v.job === 'idle' && v.age >= balance.work.minWorkingAge).slice(0, 2).forEach((v) => (v.job = 'vintner'));
     expect(wineQuality(s)).toBe(0.5);
+  });
+
+  it('the vintners stand in the vineyards the wine is judged by', () => {
+    const s = wineVillage(3, 0);
+    const old = addBuilding(s, 'vineyard', { x: 26, y: 14, rot: 0 }, { done: true });
+    old.built = { day: 0 };
+    const stand = s.villagers.filter((v) => v.job === 'vintner').map((v) => sharedPlace(s, v, 'vintner', 'vineyard')!.building.id);
+    expect(stand.filter((id) => id === old.id)).toHaveLength(2);
+    expect(wineQuality(s)).toBeCloseTo(2 / 3);
+  });
+
+  it('a vineyard still being planted has young vines', () => {
+    const s = wineVillage(1);
+    const site = addBuilding(s, 'vineyard', { x: 26, y: 14, rot: 0 }, { done: false });
+    expect(isMature(s, site)).toBe(false);
   });
 
   it('poor wine sells for less than good wine', () => {
