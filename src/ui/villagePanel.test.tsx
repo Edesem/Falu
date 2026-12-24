@@ -171,6 +171,12 @@ describe('People tab', () => {
     expect(screen.queryByRole('button', { name: 'Claim Székely identity' })).toBeNull();
   });
 
+  it('says which people the village draws, and why', () => {
+    setup((s) => addFinishedChurch(s, 'orthodoxChurch'));
+    openVillageTab('People');
+    expect(screen.getByRole('list', { name: 'Drawn to settle' }).textContent).toBe('Romaniantheir church');
+  });
+
   it('flags a regional style to a village that has only the plain Hungarian identity', () => {
     const { store } = setup((s) => {
       s.location = 'Székelyföld';

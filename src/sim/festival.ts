@@ -1,3 +1,4 @@
+import { newcomerWeights } from './welcoming';
 import { newcomerOrigin } from './regionalStyles';
 import { storageCap } from './building';
 import { BUILDING_LABELS } from './buildingLabels';
@@ -426,11 +427,11 @@ export function hasNewcomerName(state: GameState, others: FamilyCandidate[] = []
 /** A family that might ask to join, or undefined when no surname is left for one; `others` are the families already offered alongside it. */
 export function generateCandidate(state: GameState, others: FamilyCandidate[] = [], wantedTrade?: WorkJob): FamilyCandidate | undefined {
   const taken = takenSurnames(state, others);
-  const allCultures = Object.entries(families.cultureWeights) as [Culture, number][];
+  const allCultures = Object.entries(newcomerWeights(state)) as [Culture, number][];
   // Drawn only from cultures that still have a name for it, so the draw never misses.
   const cultures = allCultures.filter(([c]) => surnameOptions(c, taken, wantedTrade).length > 0);
   if (cultures.length === 0) return undefined;
-  const total = !wantedTrade && cultures.length === allCultures.length ? 1 : cultures.reduce((sum, [, w]) => sum + w, 0);
+  const total = cultures.reduce((sum, [, w]) => sum + w, 0);
   let r = nextRandom(state) * total;
   let culture: Culture = cultures[0][0];
   for (const [c, w] of cultures) {
