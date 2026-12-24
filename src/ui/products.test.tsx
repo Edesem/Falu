@@ -127,6 +127,14 @@ describe('the vineyard card', () => {
     expect(card(0, { wine: 12, quality: 0.25 })?.textContent).toMatch(/store.*25% from old vines.*no fame/i);
   });
 
+  it('does not show the quality that wins fame when the wine falls just short of it (#929)', () => {
+    expect(card(0, { wine: 12, quality: 0.497 })?.textContent).toMatch(/49% from old vines.*no fame/i);
+  });
+
+  it('shows a whole percentage as it is', () => {
+    expect(card(0, { wine: 12, quality: 0.57 })?.textContent).toMatch(/57% from old vines/i);
+  });
+
   it('says nothing of a cellar with no wine in it', () => {
     expect(card(0, { wine: 0, quality: 0.25 })?.textContent).not.toMatch(/store/i);
   });
