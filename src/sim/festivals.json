@@ -415,6 +415,7 @@
       "requirements": ["green", "feast"],
       "score": { "feast": 1, "music": 1, "houses": 1 },
       "newcomers": [0, 0, 0, 0],
+      "parade": true,
       "names": { "default": "grape harvest festival", "hungarian": "szüret" },
       "checked": false,
       "source": "Unchecked. Grape harvest festivals in Hungary (Szüreti fesztivál) with a parade and dancing: https://en.wikipedia.org/wiki/List_of_harvest_festivals and https://en.wikipedia.org/wiki/M%C3%B3r. The date in the game and what it asks for are simplifications.",

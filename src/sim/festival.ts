@@ -51,6 +51,8 @@ export interface FestivalDef {
   masks?: boolean;
   /** Girls and unmarried young women wear flower crowns (see `festivalCrowned`). */
   crowns?: boolean;
+  /** A walk past the houses behind a dressed cart, when the village bought the `parade` choice (`parade.ts`). */
+  parade?: boolean;
   /** What is heard when it is held, in place of the usual festival fanfare. */
   sound?: 'carol';
   /** Where the names and customs come from, until a reviewer has checked them. */
@@ -178,6 +180,12 @@ export function choicesToday(state: GameState): string[] {
 /** Whether this choice was made ready for the festival held today. */
 export function preparedToday(state: GameState, choiceId: string): boolean {
   return choicesToday(state).includes(choiceId);
+}
+
+/** Whether there is a walking parade this evening. */
+export function paradeToday(state: GameState): boolean {
+  const id = festivalIdToday(state);
+  return !!id && !!festivalById(id).parade && preparedToday(state, 'parade');
 }
 
 /**
