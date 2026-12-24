@@ -55,5 +55,5 @@ export function helpNeighbour(state: GameState, occasion: string): void {
   if (!known.length) return;
   const n = known[((textHash(`${state.day}:${occasion}`) ^ (state.map.seed ?? 0)) >>> 0) % known.length];
   state.helped = [...(state.helped ?? []).filter((h) => lastYear(state, h.day)), { day: state.day, culture: n.culture, name: n.name }];
-  addLog(state, 'people', `${n.name} will remember our help.`);
+  addLog(state, 'event', `${n.name} will remember our help.`, { topic: occasion });
 }

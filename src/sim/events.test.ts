@@ -48,7 +48,7 @@ describe('event data', () => {
 
   it('has no effect that can make a family leave', () => {
     const kinds = new Set(EVENTS.flatMap((e) => e.options.flatMap((o) => o.effects.map((x) => x.kind))));
-    for (const k of kinds) expect(['resource', 'mood', 'renown', 'lend', 'goal', 'newcomer', 'chronicle', 'upgrade', 'riskSheep', 'festivalMusic', 'sheep', 'bushes', 'rumours', 'chance']).toContain(k);
+    for (const k of kinds) expect(['resource', 'mood', 'renown', 'lend', 'goal', 'newcomer', 'chronicle', 'upgrade', 'riskSheep', 'festivalMusic', 'sheep', 'bushes', 'rumours', 'chance', 'helpNeighbour']).toContain(k);
   });
 });
 
