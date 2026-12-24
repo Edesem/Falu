@@ -3,7 +3,10 @@ import * as THREE from 'three';
 import { REGIONS } from '../sim/newGame';
 import { createInitialState, type GameState } from '../sim/state';
 import { naturalHeight } from '../sim/terrain';
-import { buildTrees } from './nature';
+import { buildSurroundings } from './ground';
+import { CLEAR_PER_UNIT, GrassLand } from './grassLand';
+import { buildRocks, buildTrees } from './nature';
+import balance from '../sim/balance.json';
 import { buildVineyardSlopes, inVineyardPatch, vineyardPatches, vineyardPatchesFor, PATCH } from './vineyardSlopes';
 
 const village = (region: string, seed = 1) => createInitialState(seed, 'T', 'village', { region: REGIONS.indexOf(region) });
@@ -66,6 +69,47 @@ describe('the vines on the slopes', () => {
       expect(inVineyardPatch(patches, p.x, p.z)).toBe(true);
       expect(p.y).toBeCloseTo(naturalHeight(maros.map, p.x, p.z), 3);
     }
+  });
+
+  it('stand on the hills as they are drawn, which are coarser than the land', () => {
+    const { hills } = buildSurroundings(maros.map);
+    const stakes = spots(named(buildVineyardSlopes(maros, hills.geometry).group, 'vine-stakes'));
+    const ray = new THREE.Raycaster();
+    for (let i = 0; i < stakes.length; i += 37) {
+      const p = stakes[i];
+      ray.set(new THREE.Vector3(p.x, 100, p.z), new THREE.Vector3(0, -1, 0));
+      const hit = ray.intersectObject(hills)[0];
+      expect(Math.abs(p.y - hit.point.y), `stake ${i}`).toBeLessThan(0.005);
+    }
+  });
+
+  it('have no meadow grass growing through them, where the meadow reaches them', () => {
+    const { data, width } = new GrassLand(maros).clear.image as { data: Uint8Array; width: number };
+    const M = balance.grass.margin;
+    const clearAt = (x: number, z: number) => data[Math.floor((z + M) * CLEAR_PER_UNIT) * width + Math.floor((x + M) * CLEAR_PER_UNIT)];
+    const reached = spots(named(buildVineyardSlopes(maros).group, 'vine-stakes')).filter((p) => p.x > -M && p.z > -M && p.x < maros.map.width + M - 0.5 && p.z < maros.map.height + M - 0.5);
+    expect(reached.length).toBeGreaterThan(0);
+    for (const p of reached) expect(clearAt(p.x, p.z)).toBe(0);
+  });
+
+  it('have no rocks among them, and leave the other rocks where they were', () => {
+    const rocks = (s: GameState) => {
+      const mesh = buildRocks(s);
+      const m = new THREE.Matrix4();
+      return Array.from({ length: mesh.count }, (_, i) => {
+        mesh.getMatrixAt(i, m);
+        return m.elements.map((v) => v.toFixed(3)).join();
+      });
+    };
+    const patches = vineyardPatchesFor(maros);
+    const bare = structuredClone(maros);
+    bare.folkRegion = undefined;
+    const kept = rocks(bare).filter((k) => {
+      const e = k.split(',').map(Number);
+      return !inVineyardPatch(patches, e[12], e[14]);
+    });
+    expect(kept.length).toBeLessThan(rocks(bare).length);
+    expect(rocks(maros)).toEqual(kept);
   });
 
   it('are bare in winter and leafy the rest of the year', () => {

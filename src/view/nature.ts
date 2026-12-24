@@ -681,17 +681,21 @@ export function buildRocks(s: GameState): THREE.InstancedMesh {
     }
     spots.push([x, terrainHeight(s.map, x, z), z]);
   }
+  const vineyards = vineyardPatchesFor(s);
   const geo = new THREE.DodecahedronGeometry(0.12, 0);
   const rocks = new THREE.InstancedMesh(geo, mat('#8f8a80', { flat: true }), spots.length);
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const e = new THREE.Euler();
-  spots.forEach(([x, y, z], i) => {
+  let placed = 0;
+  spots.forEach(([x, y, z]) => {
     q.setFromEuler(e.set(rnd() * 3, rnd() * 3, rnd() * 3));
     const k = 0.6 + rnd() * 1.6;
     m.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(k * 1.3, k * 0.7, k));
-    rocks.setMatrixAt(i, m);
+    // The vineyard slopes are cleared of stones; its numbers are still drawn, so no other rock changes.
+    if (!inVineyardPatch(vineyards, x, z)) rocks.setMatrixAt(placed++, m);
   });
+  rocks.count = placed;
   rocks.castShadow = rocks.receiveShadow = true;
   return freeze(rocks);
 }

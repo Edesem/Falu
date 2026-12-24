@@ -382,7 +382,7 @@ export function VillageView() {
     const ground = buildGroundMesh(map, groundMat.material);
     const surroundings = buildSurroundings(map, groundMat.material);
     const trees = buildTrees(store.state, { holdToyTrees: true });
-    const vineSlopes = buildVineyardSlopes(store.state);
+    const vineSlopes = buildVineyardSlopes(store.state, surroundings.hills.geometry);
     // The realistic EZ-Tree models are big, so they load after the first frame; the forest is left undrawn until then rather than showing the toy trees.
     const stopTreeLoad = startEzTrees(loadTreeLibrary(map.seed ?? 1), trees, () => refresh());
     const stopBushLoad = startEzBushes(loadBushLibrary(map.seed ?? 1), map.seed ?? 1, () => refresh());

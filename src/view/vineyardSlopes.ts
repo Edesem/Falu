@@ -67,17 +67,66 @@ export function vineyardPatches(map: GameMap, count: number): Patch[] {
   return patches;
 }
 
+/** A map's patches are asked for by the vines, the trees, the rocks and every repaint of the grass: laid out once. */
+const laid = new WeakMap<GameMap, Patch[]>();
+
 /** The village's vineyard slopes: none outside a region that has them. */
 export function vineyardPatchesFor(state: GameState): Patch[] {
   const count = state.folkRegion === undefined ? undefined : REGION_PRESETS[state.folkRegion]?.vineSlopes;
-  return count ? vineyardPatches(state.map, count) : [];
+  if (!count) return [];
+  let patches = laid.get(state.map);
+  if (!patches) laid.set(state.map, (patches = vineyardPatches(state.map, count)));
+  return patches;
 }
 
 export function inVineyardPatch(patches: Patch[], x: number, z: number): boolean {
   return patches.some((p) => Math.abs(x - p.x) <= PATCH.w / 2 && Math.abs(z - p.z) <= PATCH.d / 2);
 }
 
-export function buildVineyardSlopes(state: GameState): {
+/**
+ * The height of the hills as drawn, under the patches. Their mesh is coarser than the land, so vines set on the land
+ * would sink into one part of it and float over another. Where the mesh has nothing, the land answers.
+ */
+function drawnHeight(map: GameMap, hills: THREE.BufferGeometry, patches: Patch[]): (x: number, z: number) => number {
+  const pos = hills.getAttribute('position');
+  const index = hills.getIndex()!;
+  // Triangles under a patch, listed by every unit cell they reach into.
+  const cells = new Map<string, number[][]>();
+  // A margin for the samples taken just past a patch's edge to find the slope.
+  const near = (minX: number, maxX: number, minZ: number, maxZ: number) =>
+    patches.some((p) => minX <= p.x + PATCH.w / 2 + 1 && maxX >= p.x - PATCH.w / 2 - 1 && minZ <= p.z + PATCH.d / 2 + 1 && maxZ >= p.z - PATCH.d / 2 - 1);
+  for (let t = 0; t < index.count; t += 3) {
+    const tri = [0, 1, 2].flatMap((k) => {
+      const v = index.getX(t + k);
+      return [pos.getX(v), pos.getY(v), pos.getZ(v)];
+    });
+    const [minX, maxX] = [Math.min(tri[0], tri[3], tri[6]), Math.max(tri[0], tri[3], tri[6])];
+    const [minZ, maxZ] = [Math.min(tri[2], tri[5], tri[8]), Math.max(tri[2], tri[5], tri[8])];
+    if (!near(minX, maxX, minZ, maxZ)) continue;
+    for (let i = Math.floor(minX); i <= Math.floor(maxX); i++)
+      for (let j = Math.floor(minZ); j <= Math.floor(maxZ); j++) {
+        const key = `${i},${j}`;
+        const list = cells.get(key);
+        if (list) list.push(tri);
+        else cells.set(key, [tri]);
+      }
+  }
+  return (x, z) => {
+    for (const [ax, ay, az, bx, by, bz, cx, cy, cz] of cells.get(`${Math.floor(x)},${Math.floor(z)}`) ?? []) {
+      const det = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
+      const u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / det;
+      const v = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / det;
+      if (u >= -1e-6 && v >= -1e-6 && u + v <= 1 + 1e-6) return u * ay + v * by + (1 - u - v) * cy;
+    }
+    return terrainHeight(map, x, z);
+  };
+}
+
+export function buildVineyardSlopes(
+  state: GameState,
+  /** The hills' mesh as built (`buildSurroundings`); without it the vines stand on the land itself. */
+  hills?: THREE.BufferGeometry,
+): {
   group: THREE.Group;
   setSeason: (season: Season) => void;
   /** Draws only the vines on explored ground, as the trees are. */
@@ -89,6 +138,7 @@ export function buildVineyardSlopes(state: GameState): {
   if (!patches.length) return { group, setSeason: () => {}, applyFog: () => {} };
 
   const { map } = state;
+  const height = hills ? drawnHeight(map, hills, patches) : (x: number, z: number) => terrainHeight(map, x, z);
   const vines: { x: number; z: number; foot: THREE.Vector3; lie: THREE.Quaternion }[] = [];
   const up = new THREE.Vector3(0, 1, 0);
   const rows = Math.floor(PATCH.d / ROW_GAP);
@@ -99,11 +149,11 @@ export function buildVineyardSlopes(state: GameState): {
       for (let i = 0; i < perRow; i++) {
         const x = p.x - PATCH.w / 2 + (i + 0.5) * (PATCH.w / perRow);
         const normal = new THREE.Vector3(
-          terrainHeight(map, x - 0.2, z) - terrainHeight(map, x + 0.2, z),
+          height(x - 0.2, z) - height(x + 0.2, z),
           0.4,
-          terrainHeight(map, x, z - 0.2) - terrainHeight(map, x, z + 0.2),
+          height(x, z - 0.2) - height(x, z + 0.2),
         ).normalize();
-        vines.push({ x, z, foot: new THREE.Vector3(x, terrainHeight(map, x, z), z), lie: new THREE.Quaternion().setFromUnitVectors(up, normal) });
+        vines.push({ x, z, foot: new THREE.Vector3(x, height(x, z), z), lie: new THREE.Quaternion().setFromUnitVectors(up, normal) });
       }
     }
   }
