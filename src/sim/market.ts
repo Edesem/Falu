@@ -1,7 +1,7 @@
 import balance from './balance.json';
 import { storageCap } from './building';
 import { cultureMix } from './cultures';
-import { nextRandom } from './rng';
+import { createRng, nextRandom } from './rng';
 import { tradeLimits } from './neighbours';
 import type { GameState, Neighbour } from './state';
 import { fameSellFactor, recordSale } from './fame';
@@ -32,6 +32,8 @@ export interface MarketState {
   day: number;
   /** Units bought today per good and not yet sold on: these earn no fame when they are. */
   bought?: Partial<Record<Good, number>>;
+  /** A Roma musician has already been hired out at this market (`band.ts`). */
+  bandOut?: boolean;
   neighbours: { surplus: string; wants: string; traded: Partial<Record<Good, number>>; sold?: Partial<Record<Good, number>> }[];
 }
 
@@ -52,6 +54,23 @@ function festivalBonus(state: GameState): number {
   return state.day - last.day < balance.daysPerSeason ? M.festivalBonus : 0;
 }
 
+/** Whether trade is poor this season: drawn from the village's seed and the season, never before `fromSeason`. */
+export function poorSeason(state: GameState): boolean {
+  const season = Math.floor(state.day / balance.daysPerSeason);
+  if (season < M.poorSeason.fromSeason) return false;
+  return createRng(((state.map.seed ?? 0) ^ Math.imul(season + 1, 0x27d4eb2f)) >>> 0)() < M.poorSeason.chance;
+}
+
+/**
+ * The fraction off what neighbours pay in a poor season, 0 in any other. A Roma village is hit hardest: the extra drop is
+ * full with the Roma identity, and otherwise grows with their share of the villagers, up to the identity share.
+ */
+export function poorSeasonDrop(state: GameState): number {
+  if (!poorSeason(state)) return 0;
+  const roma = state.identity === 'roma' ? 1 : Math.min(1, cultureMix(state).roma / balance.cultures.identityShare);
+  return M.poorSeason.sellDrop + M.poorSeason.romaExtraDrop * roma;
+}
+
 /** Sell-price multiplier for a good held in `stock`: 1 below `glutStart` of the storage cap, falling to `1 - glutDrop` at the cap. */
 function glutFactor(state: GameState, stock: number): number {
   const cap = storageCap(state);
@@ -70,6 +89,7 @@ function unitPrice(state: GameState, n: NeighbourToday, good: Good, side: 'buy' 
   price *= side === 'sell' ? 1 + better : 1 - better;
   if (side === 'sell') {
     price *= fameSellFactor(state, good);
+    price *= 1 - poorSeasonDrop(state);
     price *= Math.max(0, 1 - M.sellDropPerUnit * alreadyTraded);
     price *= glutFactor(state, stock);
   }

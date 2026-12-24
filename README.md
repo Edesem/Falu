@@ -50,6 +50,8 @@ This is the MVP: one village, two years, families, winter and a harvest festival
 - **Market day** (twice a season): trade with your 3 to 6 neighbouring
   villages, different on every map. Each is usually rich in what it is known
   for, and bigger villages trade more. Culture mix and identity change prices.
+  Some seasons are poor for trade and neighbours pay less, a Roma village most
+  of all. A Roma musician can be hired out for coins for a couple of days.
   Each unit you sell fetches a little less than the last, and sell prices fall
   further as your stores near the storage cap, so sell before they fill.
 - **Toolbar**: the village fills the screen. The bottom toolbar opens one panel
