@@ -169,6 +169,18 @@ describe('People tab', () => {
     expect(perks.textContent).toMatch(/Faster work.*Smith.*\+10%/);
   });
 
+  it('shows the half perks of one Saxon family and the recovery after a hard winter', () => {
+    setup((s) => {
+      s.families[1].culture = 'saxon';
+      s.recoveryUntilDay = s.day + 1;
+    });
+    openVillageTab('People');
+    const perks = screen.getByRole('list', { name: 'Perks' });
+    expect(perks.textContent).toMatch(/Cheaper building.*one Saxon family.*−7\.5%/);
+    expect(perks.textContent).toMatch(/Food spoils half as fast/);
+    expect(perks.textContent).toMatch(/Faster work.*hard winter.*\+7\.5%/i);
+  });
+
   it('keeps an explanation behind a help button that opens and shuts', () => {
     setup();
     openVillageTab('People');

@@ -159,6 +159,22 @@ describe('Settlers', () => {
     expect(screen.queryByText(/asks to settle/i)).toBeNull();
   });
 
+  it('says what a newcomer family brings from its field', () => {
+    const store = renderWith(<Settlers />, new GameStore());
+    act(() => {
+      store.state.buildings.push({ id: 900, kind: 'house', x: 14.5, y: 12.5, rot: 0, w: 1, h: 1, progress: 40, required: 40, done: true });
+      askToSettle(store.state);
+      store.state.settlers!.culture = 'saxon';
+      store.dispatch({ type: 'setFeast', amount: 0 });
+    });
+    expect(screen.getByText(/Brings 30 food from their field/)).toBeTruthy();
+    act(() => {
+      store.state.settlers!.culture = 'roma';
+      store.dispatch({ type: 'setFeast', amount: 0 });
+    });
+    expect(screen.getByText(/Arrives without a field/)).toBeTruthy();
+  });
+
   it('lets you turn them away', () => {
     const store = renderWith(<Settlers />, new GameStore());
     act(() => {

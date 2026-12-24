@@ -1,7 +1,7 @@
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import balance from '../sim/balance.json';
 import { beautyScore, type BeautyPart } from '../sim/beauty';
-import { activePerks, canClaim, cultureMix, CULTURES } from '../sim/cultures';
+import { activePerks, canClaim, cultureMix, CULTURES, recoveryBonus } from '../sim/cultures';
 import { fameName, fameProducts, fameProgress, MAX_FAME_LEVEL } from '../sim/fame';
 import { AMBITION_TEMPLATES, ambitionProgress, availableAmbitions } from '../sim/goals';
 import { TIERS, tierProgress, type Progress } from '../sim/progression';
@@ -187,13 +187,16 @@ interface Perk {
 
 function perksOf(state: GameState): Perk[] {
   const perks = activePerks(state);
-  const percent = (n: number) => `${Math.round(n * 100)}%`;
+  const percent = (n: number) => `${Math.round(n * 1000) / 10}%`;
+  const saxonFrom = (what: string) => (perks.saxonShare < 1 ? `${what} (one Saxon family)` : what);
+  const recovery = recoveryBonus(state);
   const smiths = state.villagers.filter((v) => v.job === 'smith').length;
   const romaBand = state.villagers.some((v) => v.job === 'musician' && state.families.find((f) => f.id === v.familyId)?.culture === 'roma');
   const { smithSpeedMax, smithSpeedEach } = balance.work;
   const list: (Perk | false)[] = [
-    perks.saxonBuild > 0 && { icon: 'build', name: 'Cheaper building', from: 'Saxon neighbourhood help', value: `−${percent(perks.saxonBuild)}` },
-    perks.spoilageFactor === 0 && { icon: 'stockpile', name: 'Food does not spoil', from: 'Saxon church store' },
+    perks.saxonBuild > 0 && { icon: 'build', name: 'Cheaper building', from: saxonFrom('Saxon neighbourhood help'), value: `−${percent(perks.saxonBuild)}` },
+    perks.spoilageFactor < 1 && { icon: 'stockpile', name: perks.spoilageFactor === 0 ? 'Food does not spoil' : 'Food spoils half as fast', from: saxonFrom('Saxon church store') },
+    recovery > 0 && { icon: 'build', name: 'Faster work', from: 'Saxon help after a hard winter', value: `+${percent(recovery)}` },
     perks.romaBricks && { icon: 'clayDigger', name: 'Less clay for houses', from: 'Roma brickmaking', value: `−${percent(balance.cultures.romaBrickClayDiscount)}` },
     romaBand && { icon: 'musician', name: 'Festival points per musician', from: 'Roma band', value: String(balance.festival.romaMusicianPoints) },
     smiths > 0 && { icon: 'smith', name: 'Faster work for others', from: smiths === 1 ? 'Smith' : `${smiths} smiths`, value: `+${percent(Math.min(smithSpeedMax, smiths * smithSpeedEach))}` },
