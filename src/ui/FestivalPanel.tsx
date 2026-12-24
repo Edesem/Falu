@@ -1,6 +1,6 @@
 import { clashProblem, festivalById, festivalChoices, festivalOrHarvest, offeredChoices, festivalExpectation, festivalName, otherFestivalNames, festivalReadiness, festivalWarnings, upcomingFestivals } from '../sim/festival';
 import { stockOf } from '../sim/workshops';
-import { fairInfo } from '../sim/regionalFair';
+import { fairInfo, hostName } from '../sim/regionalFair';
 import { useGame } from './useGame';
 import { SCORE_PART_LABELS } from './labels';
 import { BreadLine } from './BreadLine';
@@ -42,7 +42,7 @@ export function FestivalPanel() {
       </p>
       {fair && (
         <p className="muted">
-          Regional fair at {state.neighbours[fair.host].name.replace(/^The /, 'the ')} {fair.daysLeft === 0 ? 'today' : `in ${days(fair.daysLeft)}`}.
+          Regional fair {fair.host === 'you' ? 'in' : 'at'} {hostName(state, fair.host)} {fair.daysLeft === 0 ? 'today' : `in ${days(fair.daysLeft)}`}.
         </p>
       )}
       <p className="festival-verdict" data-testid="festival-tier">

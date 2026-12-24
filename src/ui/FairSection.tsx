@@ -1,6 +1,6 @@
 import balance from '../sim/balance.json';
 import type { Command } from '../sim/commands';
-import { contestName, contests, DANCE, entryProblem, fairInfo } from '../sim/regionalFair';
+import { contestName, contests, DANCE, entryProblem, fairInfo, hostName } from '../sim/regionalFair';
 import { stockOf, visibleProducts } from '../sim/workshops';
 import { useGame } from './useGame';
 import { useUi } from './uiState';
@@ -12,7 +12,7 @@ export function FairSection() {
   const { notify } = useUi();
   const fair = fairInfo(state);
   if (!fair) return null;
-  const host = state.neighbours[fair.host].name.replace(/^The /, 'the ');
+  const host = hostName(state, fair.host);
   const entries = state.regional?.entries ?? [];
   // Only what the village makes or holds, so the list is not one refusal after another.
   const made = visibleProducts(state);
@@ -22,7 +22,7 @@ export function FairSection() {
     <div className="region-fair" data-testid="fair">
       <h3>Regional fair</h3>
       <p>
-        At {host} {fair.daysLeft === 0 ? 'today' : `in ${fair.daysLeft} ${fair.daysLeft === 1 ? 'day' : 'days'}`}. Enter up to {balance.regional.fair.maxEntries} contests in summer; losing costs nothing.
+        {fair.host === 'you' ? 'In' : 'At'} {host} {fair.daysLeft === 0 ? 'today' : `in ${fair.daysLeft} ${fair.daysLeft === 1 ? 'day' : 'days'}`}. Enter up to {balance.regional.fair.maxEntries} contests in summer; losing costs nothing.
       </p>
       {listed.map((contest) => {
         const entered = entries.includes(contest);

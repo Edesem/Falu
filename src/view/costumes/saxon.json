@@ -1,13 +1,13 @@
 {
-  "source": "Game look of blue skirts, cream aprons and felt hats; no source yet.",
+  "source": "18th-century plates: https://commons.wikimedia.org/wiki/File:Transylvanian_Saxon_woman_from_the_district_of_Beszterce,_18th_century.jpg (black skirt and bodice, gold belt, red-pink apron, red boots), https://commons.wikimedia.org/wiki/File:Costume_of_a_Saxon_peasant_woman.jpg (blue apron, black boots) and https://commons.wikimedia.org/wiki/File:Costume_of_a_rich_Saxon_farmer.jpg (grey-blue coat and belt, blue fur-edged cap, beard). Reading the first as unmarried dress and the second as married is the game’s choice. The headwear is the game’s own",
   "checked": false,
   "palettes": {"stitch": ["#24456e", "#1c1a19", "#b3261e"]},
-  "women": {"shirt": "#f2efe6", "legs": "#3a302a", "skirt": ["#46689c"], "apron": "#e9e2d0", "hat": "none", "hatColor": "#1c1a19", "facialHair": "none"},
-  "men": {"shirt": "#f2efe6", "legs": "#3a3a48", "vest": "#2c3f5c", "hat": "felt", "hatColor": "#22201e", "hatBand": "#2c8c6c", "facialHair": {"chance": 0.4, "salt": 2, "then": "moustache", "else": "none"}},
+  "women": {"shirt": "#f2efe6", "legs": "#3a302a", "skirt": ["#2b2829"], "vest": "#1c1a19", "belt": "#b8902f", "apron": "#b0486a", "boots": "#a9261c", "hat": "none", "hatColor": "#1c1a19", "facialHair": "none"},
+  "men": {"shirt": "#f2efe6", "legs": "#3a3a48", "vest": "#56697c", "belt": "#5a3a22", "hat": "felt", "hatColor": "#22201e", "hatBand": "#2c8c6c", "facialHair": {"chance": 0.4, "salt": 2, "then": "moustache", "else": "none"}},
   "variants": [
-    {"when": {"married": true}, "women": {"skirt": ["#2c3f5c"], "hat": "kerchief", "hatColor": "#e9e2d0"}},
-    {"when": {"stage": "elder"}, "women": {"skirt": ["#1e2a40"], "apron": "#cfc8b6", "hat": "kerchief", "hatColor": "#1c1a19"}, "men": {"legs": "#26262e", "vest": "#1e2a40", "hatBand": "#1c1a19"}},
-    {"when": {"widowed": true}, "women": {"shirt": "#cbc7bf", "skirt": ["#22242a"], "apron": "#141212", "hat": "kerchief", "hatColor": "#141212"}, "men": {"shirt": "#cbc7bf", "legs": "#26262a", "vest": "#22242a", "hatBand": "#141212"}}
+    {"when": {"married": true}, "women": {"skirt": ["#1c1a19"], "apron": "#2f5080", "boots": "#171412", "hat": "kerchief", "hatColor": "#e9e2d0"}},
+    {"when": {"stage": "elder"}, "women": {"skirt": ["#121110"], "hat": "kerchief", "hatColor": "#1c1a19"}, "men": {"legs": "#26262e", "vest": "#46586a", "hat": "lambCap", "hatColor": "#2f5080", "hatBand": "#1c1a19", "facialHair": "beard"}},
+    {"when": {"widowed": true}, "women": {"shirt": "#cbc7bf", "skirt": ["#22242a"], "apron": "#141212", "boots": "#141212", "belt": "#141212", "hat": "kerchief", "hatColor": "#141212"}, "men": {"shirt": "#cbc7bf", "legs": "#26262a", "vest": "#22242a", "belt": "#141212", "hatBand": "#141212"}}
   ],
   "patterns": ["bird", "pomegranate"]
 }
