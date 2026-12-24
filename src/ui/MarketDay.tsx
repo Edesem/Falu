@@ -34,15 +34,17 @@ export function MarketDay() {
     <div className="modal-backdrop">
       <div className="modal market" role="dialog" aria-label="Market day">
         <h2>Market day</h2>
-        <p>
-          Coins <b>{fmt(state.resources.coins)}</b> ·{' '}
-          {goods.map((g) => `${labelOf(g)} ${fmt(stockOf(state, g))}`).join(' · ')}
-        </p>
-        {/* Always in the layout so a refusal does not push the neighbours down. */}
-        <p className="notice market-notice" aria-live="polite">
-          {/* Keyed on the notice count so a repeated refusal is announced again. */}
-          <span key={ui.notices}>{ui.notice}</span>
-        </p>
+        <div className="market-head">
+          <p>
+            Coins <b>{fmt(state.resources.coins)}</b> ·{' '}
+            {goods.map((g) => `${labelOf(g)} ${fmt(stockOf(state, g))}`).join(' · ')}
+          </p>
+          {/* Always in the layout so a refusal does not push the neighbours down. */}
+          <p className="notice market-notice" aria-live="polite">
+            {/* Keyed on the notice count so a repeated refusal is announced again. */}
+            <span key={ui.notices}>{ui.notice}</span>
+          </p>
+        </div>
         <div className="neighbours">
           {state.neighbours.map((_, i) => {
             const n = neighbourToday(state, i);

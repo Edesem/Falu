@@ -2,7 +2,7 @@ import balance from './balance.json';
 import { storageCap } from './building';
 import { cultureMix } from './cultures';
 import { nextRandom } from './rng';
-import { tradeLimit } from './neighbours';
+import { tradeLimits } from './neighbours';
 import type { GameState, Neighbour } from './state';
 import { fameSellFactor, recordSale } from './fame';
 import { addStock, stockOf, visibleProducts } from './workshops';
@@ -97,7 +97,7 @@ export function tradeValue(state: GameState, n: NeighbourToday, good: Good, side
 
 /** How much more of a good neighbour `i` will trade today. */
 export function tradeLeft(state: GameState, i: number, good: Good): number {
-  return tradeLimit(state.neighbours[i]) - (state.market?.neighbours[i]?.traded[good] ?? 0);
+  return tradeLimits(state.neighbours)[i] - (state.market?.neighbours[i]?.traded[good] ?? 0);
 }
 
 export function neighbourToday(state: GameState, i: number): NeighbourToday {
@@ -116,7 +116,8 @@ export function openMarket(state: GameState): void {
       // Usually what they are known for; otherwise anything, from the same draw.
       const draw = nextRandom(state);
       const chance = balance.neighbours.specialtyChance;
-      const surplus = draw < chance ? specialty : goods[Math.floor(((draw - chance) / (1 - chance)) * goods.length)];
+      const others = goods.filter((g) => g !== specialty);
+      const surplus = draw < chance ? specialty : others[Math.floor(((draw - chance) / (1 - chance)) * others.length)];
       const rest = goods.filter((g) => g !== surplus);
       return { surplus, wants: rest[Math.floor(nextRandom(state) * rest.length)], traded: {} };
     }),

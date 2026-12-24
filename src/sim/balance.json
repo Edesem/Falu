@@ -703,7 +703,8 @@
     "specialties": ["food", "wood", "reed", "clay", "stone", "cloth"],
     "specialtyChance": 0.6,
     "sizes": { "small": 0.4, "middling": 0.4, "large": 0.2 },
-    "tradeShare": { "small": 0.5, "middling": 1, "large": 1 }
+    "lot": 10,
+    "marketLots": 6
   },
   "cultures": {
     "identityShare": 0.6,

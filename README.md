@@ -49,7 +49,7 @@ This is the MVP: one village, two years, families, winter and a harvest festival
   food. 100+ points lets one new family join, 180+ two.
 - **Market day** (twice a season): trade with your 3 to 6 neighbouring
   villages, different on every map. Each is usually rich in what it is known
-  for, and small villages trade less. Culture mix and identity change prices.
+  for, and bigger villages trade more. Culture mix and identity change prices.
   Each unit you sell fetches a little less than the last, and sell prices fall
   further as your stores near the storage cap, so sell before they fill.
 - **Toolbar**: the village fills the screen. The bottom toolbar opens one panel

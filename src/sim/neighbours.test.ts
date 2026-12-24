@@ -1,6 +1,7 @@
 import balance from './balance.json';
 import start from './start.json';
-import { generateNeighbours, LEGACY_NEIGHBOURS, tradeLimit } from './neighbours';
+import names from './neighbours.json';
+import { generateNeighbours, LEGACY_NEIGHBOURS, tradeLimits } from './neighbours';
 import { marketPrice, neighbourToday, openMarket, tradeLeft, trade } from './market';
 import { deserialize, serialize } from './save';
 import { createFullVillage, createInitialState } from './state';
@@ -23,6 +24,12 @@ describe('generated neighbours', () => {
     for (const seed of SEEDS) {
       const names = generateNeighbours(seed, 'Székelyföld').map((n) => n.name);
       expect(new Set(names).size).toBe(names.length);
+    }
+  });
+
+  it('are never spelt with a letter three times running', () => {
+    for (const parts of Object.values(names.names)) {
+      for (const first of parts.first) for (const last of parts.last) expect(first + last).not.toMatch(/(\p{L})\1\1/iu);
     }
   });
 
@@ -62,28 +69,39 @@ describe('the market with generated neighbours', () => {
     const s = createFullVillage();
     let hits = 0;
     let days = 0;
-    for (let i = 0; i < 100; i++) {
+    for (let i = 0; i < 1000; i++) {
       openMarket(s);
       s.neighbours.forEach((n, k) => {
         days++;
         if (s.market!.neighbours[k].surplus === n.specialty) hits++;
       });
     }
-    expect(hits / days).toBeGreaterThan(N.specialtyChance - 0.1);
-    expect(hits / days).toBeLessThan(N.specialtyChance + 0.1);
+    expect(hits / days).toBeGreaterThan(N.specialtyChance - 0.03);
+    expect(hits / days).toBeLessThan(N.specialtyChance + 0.03);
   });
 
-  it('a small village trades less of a good than a large one', () => {
-    const s = createFullVillage();
-    s.neighbours = [{ ...LEGACY_NEIGHBOURS[0], size: 'small' }, { ...LEGACY_NEIGHBOURS[1], size: 'large' }];
-    openMarket(s);
-    expect(tradeLeft(s, 0, 'wood')).toBe(tradeLimit(s.neighbours[0]));
-    expect(tradeLimit(s.neighbours[0])).toBeLessThan(tradeLimit(s.neighbours[1]));
-    expect(tradeLimit(s.neighbours[1])).toBe(balance.market.limitPerGood);
+  it('a market day takes the same amount of a good on every map, however many neighbours it has', () => {
+    const totals = new Set(SEEDS.map((seed) => tradeLimits(generateNeighbours(seed, 'Mezőség')).reduce((a, b) => a + b, 0)));
+    expect([...totals]).toEqual([N.marketLots * N.lot]);
+  });
+
+  it('gives the spare lots to the biggest villages, never more than the limit to one', () => {
+    const [h, r, sx] = LEGACY_NEIGHBOURS;
+    const of = (...sizes: ('small' | 'middling' | 'large')[]) => tradeLimits(sizes.map((size, i) => ({ ...[h, r, sx][i % 3], size })));
+    expect(of('small', 'large', 'middling', 'small')).toEqual([10, 20, 20, 10]);
+    expect(of('small', 'small', 'small')).toEqual([20, 20, 20]);
+    expect(of('large', 'large', 'large', 'large', 'large', 'large')).toEqual([10, 10, 10, 10, 10, 10]);
   });
 
   it('trades in whole lots of 10, as the market table does, so nothing is left untradable', () => {
-    for (const size of ['small', 'middling', 'large'] as const) expect(tradeLimit({ ...LEGACY_NEIGHBOURS[0], size }) % 10).toBe(0);
+    for (const seed of SEEDS) for (const limit of tradeLimits(generateNeighbours(seed, 'Mezőség'))) expect(limit % 10).toBe(0);
+  });
+
+  it('the market holds each stall to its own limit', () => {
+    const s = createFullVillage();
+    s.neighbours = [0, 1, 2, 0].map((k, i) => ({ ...LEGACY_NEIGHBOURS[k], size: i === 3 ? 'small' : 'large' }));
+    openMarket(s);
+    expect(s.neighbours.map((_, i) => tradeLeft(s, i, 'wood'))).toEqual(tradeLimits(s.neighbours));
   });
 
   it('only a Saxon neighbour trades fairly with another culture', () => {
@@ -109,6 +127,6 @@ describe('neighbours in a save', () => {
     delete data.state.neighbours;
     const s = deserialize(JSON.stringify(data));
     expect(s.neighbours.map((n) => n.name)).toEqual(['The Hungarian village over the hill', 'The Romanian village down the valley', 'The Saxon market town']);
-    for (const n of s.neighbours) expect(tradeLimit(n)).toBe(balance.market.limitPerGood);
+    expect(tradeLimits(s.neighbours)).toEqual([20, 20, 20]);
   });
 });

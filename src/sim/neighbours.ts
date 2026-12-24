@@ -53,7 +53,20 @@ export function generateNeighbours(seed: number, location: string): Neighbour[] 
   });
 }
 
-/** How many of each good this neighbour trades on one market day: a small village trades less. */
-export function tradeLimit(n: Neighbour): number {
-  return Math.round(balance.market.limitPerGood * N.tradeShare[n.size]);
+/**
+ * How many of each good each neighbour trades on one market day. The map's total is the same however many
+ * neighbours it has: each trades one lot, and the spare lots go to the biggest, up to `market.limitPerGood` each.
+ */
+export function tradeLimits(neighbours: Neighbour[]): number[] {
+  const rank: Record<NeighbourSize, number> = { small: 0, middling: 1, large: 2 };
+  const bySize = neighbours.map((_, i) => i).sort((a, b) => rank[neighbours[b].size] - rank[neighbours[a].size]);
+  const lots = neighbours.map(() => 1);
+  let spare = N.marketLots - neighbours.length;
+  const most = balance.market.limitPerGood / N.lot;
+  for (const i of bySize) {
+    const extra = Math.max(0, Math.min(spare, most - 1));
+    lots[i] += extra;
+    spare -= extra;
+  }
+  return lots.map((n) => n * N.lot);
 }

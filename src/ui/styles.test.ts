@@ -260,4 +260,10 @@ describe('market day with many neighbours', () => {
     expect(market).toMatch(/max-height:\s*calc\(100vh - 24px\)/);
     expect(market).toMatch(/overflow-y:\s*auto/);
   });
+
+  it('keeps the totals and the refusal notice in view while the stalls scroll', () => {
+    const head = declarationsFor('.app .market-head');
+    expect(head).toMatch(/position:\s*sticky/);
+    expect(head).toMatch(/top:\s*0/);
+  });
 });

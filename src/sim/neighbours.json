@@ -2,7 +2,7 @@
   "names": {
     "hungarian": {
       "first": ["Nyír", "Almás", "Kökény", "Csere", "Bükk", "Somos", "Hárs", "Vadrózsa", "Mogyorós", "Szilvás"],
-      "last": ["falva", "háza", "telke", "kút", "patak", "völgy"]
+      "last": ["falva", "háza", "telke", "mező", "patak", "völgy"]
     },
     "romanian": {
       "first": ["Valea ", "Poiana ", "Dealu ", "Fântâna ", "Lunca "],
