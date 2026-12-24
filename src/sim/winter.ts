@@ -5,7 +5,7 @@ import { activePerks } from './cultures';
 import { departureRoute, departureStart } from './departures';
 import { calendarOf, capitalise } from './calendar';
 import { familyAtFono, fonoWellAttended } from './fonoAttendance';
-import { forgetPartners, houseRoom } from './life';
+import { expectedBirths, forgetPartners, houseRoom } from './life';
 import { familyName } from './names';
 import { dailyFoodNeed, dailyHeatingNeed, familyFoodNeed, fonoCanHeat, fonoHeatNeed, heatPerHouse, houseOf, winterHeatPerHouse } from './needs';
 import { CRUMB, eatProducts, goodName } from './workshops';
@@ -20,6 +20,12 @@ export function winterWoodNeed(state: GameState): number {
   const houses = activeFamilies(state).length;
   const fonos = state.buildings.filter((b) => b.kind === 'spinningHouse' && b.done).length;
   return (houses * winterHeatPerHouse(state) + fonos * balance.fono.heatPerDay) * balance.daysPerSeason;
+}
+
+/** The food a whole winter takes, counting the babies that may arrive as it begins. */
+export function winterFoodNeed(state: GameState): number {
+  const meals = activeFamilies(state).reduce((s, f) => s + familyFoodNeed(state, f), 0);
+  return (meals + expectedBirths(state) * balance.food.perChild) * balance.daysPerSeason;
 }
 
 /** Whether the village's spinning house was heated on the last winter day (the record set when the wood is burned). */

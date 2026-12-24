@@ -131,26 +131,91 @@ button.small { font-size: 11px; padding: 0 5px; }
 .candidate.picked { border-color: #6b4f2a; background: #f6ead2; }
 .candidate input { margin-right: 6px; }
 
-.market { max-width: 860px; }
-/* Up to six neighbours: taller than most windows. */
-.app .modal.market { max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); overflow-y: auto; padding-top: 0; }
-.app .modal.market h2 { margin-top: 34px; }
-.app .market-head { position: sticky; top: 0; z-index: 1; background: var(--parch); }
-.market-notice { min-height: 1.4em; margin: 0; }
-/* Cards share row tracks (subgrid) so the trade tables line up across neighbours whatever the header length. */
-.neighbours { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: auto auto; gap: 0 10px; margin: 8px 0; }
-.neighbour { border: 1px solid #d8ccb6; border-radius: 6px; padding: 8px; display: grid; grid-row: span 2; grid-template-rows: subgrid; row-gap: 0; }
-.neighbour h3 { font-size: 14px; margin: 0; }
-.neighbour table { width: 100%; margin-top: 6px; font-size: 13px; border-collapse: collapse; table-layout: fixed; align-self: start; }
-.neighbour th { text-align: left; font-weight: normal; color: #8a7d68; }
-.neighbour th:nth-child(2), .neighbour th:nth-child(3) { text-align: center; }
-.neighbour td { padding: 2px 2px; }
-.neighbour td button { width: 100%; font-variant-numeric: tabular-nums; font-weight: 600; }
-.neighbour td.left { text-align: right; color: #8a7d68; font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.neighbour tr.done td:first-child { color: #8a7d68; }
-.neighbour button.buy, .coin-out { color: #b23a2e; }
-.neighbour button.sell, .coin-in { color: #2f6b45; }
-.coin-out, .coin-in { font-weight: 700; }
+.app .modal.market { width: calc(100vw - 24px); max-width: 880px; max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); overflow-y: auto; padding-top: 0; }
+.app .modal.market h2 { margin: 0; }
+/* The stitch band lies over the sticky head, not under it. */
+.app .modal.market::before { z-index: 2; }
+.app .market-head { position: sticky; top: 0; z-index: 1; background: var(--parch); display: flex; align-items: center; gap: 12px; padding: 34px 0 6px; }
+.low-stocks { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 36px; }
+.low-title { display: flex; align-items: center; gap: 6px; font-weight: 700; color: var(--red); }
+.app .low-stocks .low-chip { display: flex; align-items: center; gap: 6px; padding: 0 6px 0 0; height: 30px; font-variant-numeric: tabular-nums; color: var(--red); }
+.low-chip .good-icon { margin: 0; box-shadow: none; }
+/* A refusal is said over the low stocks, so it takes no room of its own. */
+.market-notice { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; text-align: center; pointer-events: none; }
+.app .market-notice span:not(:empty) { display: inline-block; padding: 3px 12px; background: var(--snow); box-shadow: var(--frame); }
+.purse { display: flex; align-items: center; gap: 9px; margin: 0; }
+.purse b { font-size: 32px; font-variant-numeric: tabular-nums; }
+.poor-season { display: flex; align-items: center; gap: 9px; margin: 0 0 6px; }
+.coin { flex: none; }
+.coin-disc { fill: var(--foothill); }
+.coin-rim { fill: var(--ink); }
+/* The villages down the left, the one picked on the right. The sheet's height follows the goods, so no tab moves. */
+.market-body { display: grid; grid-template-columns: 252px minmax(0, 1fr); gap: 15px; align-items: start; min-height: calc(var(--goods) * 36px + 84px); }
+.market-tabs { display: flex; flex-direction: column; gap: 9px; padding: 3px; }
+.app .market-tabs button { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; margin: 0; padding: 6px 9px; text-align: left; font-weight: 400; }
+.app .market-tabs .shop-tab { flex-direction: row; align-items: center; gap: 9px; padding-block: 9px; }
+.app .market-tabs button b { font-weight: 700; }
+.app .market-tabs button[aria-selected='true'] { background: var(--ink); color: var(--parch); transform: translateY(var(--px)); box-shadow: var(--frame); }
+.stall-goods { display: flex; align-items: center; gap: 6px; }
+.stall-goods .good-icon + .good-icon { margin-left: 0; }
+.stall-goods .good-icon { margin-right: 9px; }
+/* Each good has its own plate, so it is found by colour and shape before its name is read. */
+.good-icon { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; background: var(--parch-shade); color: var(--ink); box-shadow: 0 0 0 var(--px) var(--ink); margin: var(--px); }
+.good-icon[data-good='food'] { background: #f3a66c; }
+.good-icon[data-good='wood'] { background: #efc073; }
+.good-icon[data-good='reed'] { background: #afc68f; }
+.good-icon[data-good='clay'] { background: #e2784a; }
+.good-icon[data-good='stone'] { background: #b8bfe6; }
+.good-icon[data-good='cloth'] { background: #f6f4f0; }
+.good-icon[data-good='bread'] { background: #ebcf7e; }
+.good-icon[data-good='embroidery'] { background: #ff8a6a; }
+.good-icon[data-good='cheese'] { background: #c2c680; }
+.good-icon[data-good='wine'] { background: #8db38b; }
+.market-sheet h3 { font-size: 24px; margin: 0; }
+.market-sheet .about { margin: 0 0 6px; color: var(--ink-soft); }
+.market-sheet table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.market-sheet thead th { font-weight: 400; color: var(--ink-soft); text-align: center; padding: 0 0 3px; }
+.market-sheet thead th:first-child { width: 38%; text-align: left; }
+.market-sheet thead th:nth-child(2) { width: 11%; }
+.market-sheet thead th:nth-child(3), .market-sheet thead th:nth-child(4) { width: 19%; }
+.market-sheet tbody tr:nth-child(even) { background: rgba(74, 18, 16, 0.07); }
+.market-sheet tbody tr.sought { background: var(--foothill); }
+.market-sheet td, .market-sheet tbody th { padding: 0; height: 36px; text-align: center; vertical-align: middle; }
+.market-sheet tbody th { font-weight: 600; text-align: left; }
+.good { display: flex; align-items: center; gap: 6px; }
+.app .tag { padding: 0 6px; font-size: 16px; font-weight: 400; color: var(--snow); opacity: 1; white-space: nowrap; }
+.tag.plenty { background: var(--forest); }
+.tag.wanted { background: var(--ink); }
+.have, .left { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.left, tr.done th { color: var(--ink-soft); }
+.have.low { font-weight: 700; color: var(--red); }
+.have .icon { margin-right: 3px; }
+.app .market-sheet td button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: calc(100% - 12px); height: 27px; margin: 0; padding: 0; font-variant-numeric: tabular-nums; font-weight: 700; box-shadow: inset 0 var(--px) 0 0 var(--snow), var(--frame), 0 var(--px) 0 0 var(--drop); }
+.app .market-sheet button.buy, .price.cost { color: var(--red); }
+.app .market-sheet button.sell, .price.gain { color: var(--forest); }
+.app .market-sheet button:disabled { color: var(--ink-soft); }
+button:disabled .coin { opacity: 0.45; }
+.shop { display: flex; flex-direction: column; gap: 12px; padding: 0 3px; }
+.app .shop .offer { display: flex; align-items: center; gap: 12px; width: 100%; margin: 0; text-align: left; font-weight: 400; }
+.offer-text { flex: 1; display: flex; flex-direction: column; }
+.offer-text b { font-weight: 700; }
+.offer-text small { font-size: 16px; }
+.offer-text .problem { font-weight: 700; color: #6e1d16; }
+.price { display: flex; align-items: center; gap: 6px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.market-foot { position: relative; display: flex; align-items: center; gap: 12px; margin-top: 9px; }
+.app .market-foot .help { padding: 6px 9px; line-height: 0; }
+.market-foot .legend { flex: 1; display: flex; align-items: center; gap: 6px; margin: 0; color: var(--ink-soft); }
+.app .market-help { position: absolute; left: 0; right: 0; bottom: calc(100% + 9px); margin: 0 var(--px); padding: 12px; background: var(--snow); box-shadow: var(--frame), 0 calc(3 * var(--px)) 0 0 var(--drop); z-index: 2; }
+/* A laptop's browser window: close the rows up so the whole market still shows. */
+@media (max-height: 700px) {
+  .app .modal.market { padding-bottom: 12px; }
+  .app .market-head { padding-top: 30px; }
+  .market-body { min-height: calc(var(--goods) * 33px + 80px); }
+  .market-sheet tbody tr.sought { background: var(--foothill); }
+.market-sheet td, .market-sheet tbody th { height: 33px; }
+  .app .market-tabs button { padding-block: 3px; }
+  .market-tabs { gap: 6px; }
+}
 
 .village-name small { opacity: 0.7; font-size: 11px; }
 .hints {
@@ -574,7 +639,6 @@ nav.menu-buttons button { font-size: 24px; padding: 12px 16px; }
 .tier-up p { margin: 0; max-width: 60ch; }
 @keyframes tier-up-in { from { transform: translateY(-20px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .tier-up { animation: none; } }
-.purchases { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; } .purchases h3 { width: 100%; margin: 0; }
 
 /* Photo mode: the UI is gone but for this small panel. */
 .photo-panel { position: absolute; right: 12px; bottom: 12px; width: 260px; padding: 10px 12px; border-radius: 8px; box-shadow: 0 8px 28px rgba(40,30,10,0.3); opacity: 0.92; }
@@ -809,12 +873,9 @@ body { font: 400 16px/1.35 var(--pixel); color: var(--ink); background: var(--li
 .app .festival-calendar li { border: 0; border-radius: 0; }
 .app .festival-calendar li.next { background: var(--parch-shade); }
 .app .festival-score b { font-family: var(--pixel); }
-.app .needs, .app .cozy, .app .site-status, .app .neighbour table { font-size: 16px; }
-.app .candidate, .app .neighbour, .app .house-options { border: 0; border-radius: 0; margin: var(--px); box-shadow: var(--frame); background: var(--parch); }
+.app .needs, .app .cozy, .app .site-status { font-size: 16px; }
+.app .candidate, .app .house-options { border: 0; border-radius: 0; margin: var(--px); box-shadow: var(--frame); background: var(--parch); }
 .app .candidate.picked { background: var(--snow); box-shadow: inset 0 0 0 var(--px) var(--red), var(--frame); }
-.app .neighbour h3 { font-size: 16px; }
-.app .neighbour button.buy, .app .coin-out { color: var(--red); }
-.app .neighbour button.sell, .app .coin-in { color: var(--forest); }
 .app .mood-content, .app .readiness li[data-met='true'] { color: var(--forest); }
 .app .mood-worried { color: #9a5a10; }
 .app .mood-leaving, .app .readiness li[data-met='false'] { color: var(--red); }
@@ -882,7 +943,7 @@ body { font: 400 16px/1.35 var(--pixel); color: var(--ink); background: var(--li
   background: var(--red); color: var(--snow); outline: 0; box-shadow: inset 0 var(--px) 0 0 var(--shadow), var(--frame), 0 var(--px) 0 0 var(--drop);
 }
 /* Buttons that fill their box leave room for the pixel frame's margin. */
-.app .neighbour td button, .app .buildlist li.card > button { width: calc(100% - 2 * var(--px)); }
+.app .buildlist li.card > button { width: calc(100% - 2 * var(--px)); }
 
 /* ---- Audio settings window. It sits on the body, over the title screen or the village alike, so it carries its own look. ---- */
 .audio-backdrop.modal-backdrop { z-index: 30; padding: 12px; background: rgba(74, 18, 16, 0.45); }
@@ -983,10 +1044,21 @@ body { font: 400 16px/1.35 var(--pixel); color: var(--ink); background: var(--li
   .app .dock { flex-wrap: wrap; justify-content: center; row-gap: 14px; }
   .app .dock-group:not(.main)::before { display: none; }
 }
-/* On a phone the neighbours and the house options go under one another: side by side they are slivers. */
+/* On a phone the market's villages and the house options go above the rest: side by side they are slivers. */
 @media (max-width: 660px) {
-  .neighbours { grid-template-columns: 1fr; grid-template-rows: none; row-gap: 10px; }
-  .neighbour { grid-row: auto; grid-template-rows: auto auto; }
+  .market-body { grid-template-columns: 1fr; }
+  .market-head { flex-wrap: wrap; }
+  .market-body > * { min-width: 0; }
+  .market-tabs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .stall-goods { flex-wrap: wrap; row-gap: 3px; }
+  .stall-goods .good-icon { margin-right: 3px; }
+  .market-tabs .shop-tab { grid-column: 1 / -1; }
+  /* The pictures stand for the goods; the names are still read aloud. */
+  .good-name, .market-sheet .tag { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .market-sheet thead th:first-child { width: 13%; }
+  .market-sheet thead th:nth-child(2) { width: 14%; }
+  .market-sheet thead th:nth-child(3), .market-sheet thead th:nth-child(4) { width: 29%; }
+  .market-foot .legend { font-size: 16px; }
   .build-body { flex-direction: column; align-items: stretch; }
   .build-body .buildlist { flex: none; }
 }
