@@ -11,7 +11,7 @@ import { boxRect, idsInRect, selectionOf, startsBoxDrag } from './boxSelect';
 import { isLongPress, moveMarkerAt } from './moveMarker';
 import { CameraSlide } from './cameraSlide';
 import { CameraFollow } from './cameraFollow';
-import { HeldKeys, mouseButtonsFor, ordersOnRelease, panStep, putsToolAway, selectsOnRelease, startTarget } from './cameraPan';
+import { HeldKeys, appliesOnRelease, isSecondFinger, mouseButtonsFor, touchesFor, ordersOnRelease, panStep, putsToolAway, selectsOnRelease, startTarget } from './cameraPan';
 import balance from '../sim/balance.json';
 import { PathStroke } from './pathInput';
 import { committedPoints, previewStroke, strokeReleaseAction, type StrokePreview } from './pathPreview';
@@ -338,6 +338,7 @@ export function VillageView() {
     controls.enableDamping = true;
     controls.dampingFactor = 0.12;
     controls.mouseButtons = mouseButtonsFor() as typeof controls.mouseButtons;
+    controls.touches = touchesFor(undefined) as typeof controls.touches;
     // WASD and the arrow keys glide the camera over the ground while held.
     const heldKeys = new HeldKeys(() => !!document.querySelector('.modal-backdrop'));
     const onPanKey = (e: KeyboardEvent) => heldKeys.handle(e);
@@ -1080,6 +1081,8 @@ export function VillageView() {
     let pressedAt: { x: number; y: number; t: number } | null = null;
     // A right press may start a drag that turns the camera: order only on a click.
     let rightPressedAt: { x: number; y: number } | null = null;
+    // A press with a tool in hand may become a drag that moves the map: the tool acts on release.
+    let toolPressedAt: { x: number; y: number } | null = null;
     // A left press on a sheep may become a drag that carries it across the meadow; a plain click selects (or orders) as usual.
     const sheepDrag = new SheepDrag();
     /** However a press on a sheep ends, the camera gets its mouse back. Returns whether it had been a drag. */
@@ -1112,6 +1115,12 @@ export function VillageView() {
     }
     function onDown(e: PointerEvent) {
       if (uiRef.current.photo) return; // photo mode only looks: clicks never act on the village
+      // A pinch is the camera's: give up whatever the first finger had begun.
+      if (isSecondFinger(e)) {
+        dropBox();
+        dropStroke();
+        return;
+      }
       if (e.button === 2) rightPressedAt = { x: e.clientX, y: e.clientY };
       if (e.button !== 0) return;
       const { tool } = uiRef.current;
@@ -1125,8 +1134,8 @@ export function VillageView() {
         return;
       }
       if (tool) {
-        const at = pointUnder(e);
-        if (at) applyTool(at[0], at[1]);
+        // Alt+left-drag pans, so it never places anything.
+        if (!e.altKey) toolPressedAt = { x: e.clientX, y: e.clientY };
         return;
       }
       // Alt+left-drag pans the map instead of selecting.
@@ -1151,6 +1160,7 @@ export function VillageView() {
     function dropBox() {
       boxing = false;
       pressedAt = null;
+      toolPressedAt = null;
       boxEl.hidden = true;
     }
     function endBox(e: PointerEvent) {
@@ -1236,6 +1246,11 @@ export function VillageView() {
         else dropStroke();
       }
       if (boxing && e.button === 0) endBox(e);
+      if (e.button === 0) {
+        const at = appliesOnRelease(toolPressedAt, { x: e.clientX, y: e.clientY }, e.button) ? pointUnder(e) : null;
+        toolPressedAt = null;
+        if (at) applyTool(at[0], at[1]);
+      }
       const down = pressedAt;
       pressedAt = null;
       const rightDown = e.button === 2 ? rightPressedAt : null;
@@ -1313,6 +1328,7 @@ export function VillageView() {
         if (want.slide && !calm?.matches) slide.start(controls.target, { x: want.x, z: want.y });
         else lookAt(want.x, want.y);
       }
+      controls.touches = touchesFor(uiRef.current.tool?.type) as typeof controls.touches;
       if (uiRef.current.tool !== shownTool) showTool(uiRef.current.tool, lastAt);
       const frac = store.dayFraction;
       const t = performance.now() / 1000;

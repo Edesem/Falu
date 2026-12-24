@@ -85,6 +85,19 @@ export function mouseButtonsFor(altHeld = false) {
   };
 }
 
+/**
+ * What fingers do to the camera: one moves the map, two zoom and turn it. The path tool draws with one finger, so only two
+ * reach the camera then.
+ */
+export function touchesFor(tool: string | undefined): { ONE: THREE.TOUCH | null; TWO: THREE.TOUCH } {
+  return tool === 'path' ? { ONE: null, TWO: THREE.TOUCH.DOLLY_PAN } : { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
+}
+
+/** A finger put down while another is already on the screen: a pinch, not a press on the map. */
+export function isSecondFinger(e: { pointerType: string; isPrimary: boolean }): boolean {
+  return e.pointerType === 'touch' && !e.isPrimary;
+}
+
 /** Pointer travel in CSS pixels beyond which a press counts as a drag, not a click. */
 const CLICK_SLOP = 5;
 
@@ -100,6 +113,11 @@ export function selectsOnRelease(
   toolInHand: boolean,
 ): boolean {
   return button === 0 && !!down && !toolInHand && isClick(down, up);
+}
+
+/** A tool acts where a left press is let go, and only if it never became a drag (which moves the map). */
+export function appliesOnRelease(down: { x: number; y: number } | null, up: { x: number; y: number }, button: number): boolean {
+  return button === 0 && !!down && isClick(down, up);
 }
 
 /** A right press released where it started (not a drag to turn the camera): an order, as in classic strategy games. */
