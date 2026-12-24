@@ -40,13 +40,15 @@ describe('harvests', () => {
 
   it('are the same for the same seed, good and bad about a quarter of the time each', () => {
     const s = village();
+    // A village of its own with the same seed: copying one each time is too slow for a busy machine.
+    const twin = structuredClone(s);
     const count = { good: 0, bad: 0, plain: 0 };
     for (let n = 0; n < 200; n++) {
-      s.neighbours[0].name = `Village ${n}`;
+      s.neighbours[0].name = twin.neighbours[0].name = `Village ${n}`;
       for (let year = 0; year < 20; year++) {
         const day = FIRST_AUTUMN + year * YEAR_DAYS;
         const f = fortuneOf(s, 0, day);
-        expect(fortuneOf(structuredClone(s), 0, day)).toBe(f);
+        expect(fortuneOf(twin, 0, day)).toBe(f);
         count[f]++;
       }
     }

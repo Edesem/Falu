@@ -215,7 +215,7 @@ export function TopBar({ onNewGame }: { onNewGame?: () => void } = {}) {
         {visibleProducts(state)
           .filter((id) => (state.products[id] ?? 0) > 0 || Math.round((delta[id] ?? 0) * 10) !== 0)
           .map((id) => (
-            <Stock key={id} id={id} name={goodName(id)} stock={state.products[id] ?? 0} delta={delta[id] ?? 0} />
+            <Stock key={id} id={id} name={goodName(id)} stock={Math.floor((state.products[id] ?? 0) + 1e-9) /* never more than a choice can spend */} delta={delta[id] ?? 0} />
           ))}
       </span>
       {idle.length > 0 && (

@@ -41,6 +41,7 @@ const WORK_BUILDING: Partial<Record<string, BuildingKind>> = {
   milker: 'cowshed',
   cheesemaker: 'dairy',
   vintner: 'vineyard',
+  saltBoiler: 'saltWorks',
 };
 
 export const homeOf = (s: GameState, v: Villager): Point => homePoint(s, v);

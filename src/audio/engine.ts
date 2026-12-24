@@ -105,7 +105,7 @@ const TAP_GAIN: Record<TapSound, number> = { hotbar: 0.5, close: 0.4, tab: 0.4, 
 const WORK_GAIN: Record<WorkSound, number> = {
   chop: 0.6, mine: 0.35, build: 0.45, smith: 0.3,
   hoe: 0.35, dig: 0.3, reap: 0.09, gather: 0.1, fish: 0.12, herd: 0.08,
-  spin: 0.1, card: 0.1, embroider: 0.2, grind: 0.14, knead: 0.35, milk: 0.08, curd: 0.11, prune: 0.12,
+  spin: 0.1, card: 0.1, embroider: 0.2, grind: 0.14, knead: 0.35, milk: 0.08, curd: 0.11, prune: 0.12, boil: 0.09,
 };
 /** How far a click's or a blow's pitch and loudness stray from one to the next, as a share. */
 const TAP_STRAY = 0.03;

@@ -139,6 +139,7 @@ export function DevMenu({ available = devMenuAvailable(import.meta.env.DEV, wind
         <h4>Cheats</h4>
         <div className="dev-row dev-2">
           <button onClick={() => game.grantResources(100)}>+100 of everything</button>
+          <button onClick={() => game.grantProducts(20)}>+20 of each learned product</button>
           <button onClick={() => game.grantRenown(25)}>+25 Renown</button>
           <button disabled={!game.state.goals.active.length} onClick={() => game.completeGoal(game.state.goals.active[0].id)}>Complete a goal</button>
           <button onClick={() => game.revealMap()}>Reveal map ({Math.round(exploredFraction(game.state) * 100)}%)</button>

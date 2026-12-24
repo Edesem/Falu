@@ -662,7 +662,8 @@ const squareOf = (x: number, y: number) => `${Math.floor(x / HOP)},${Math.floor(
 function obstacleSet(world: PathWorld): Set<string> {
   const box = (b: Building | Plot) => `${b.id}:${b.x}:${b.y}:${b.rot}:${b.w}:${b.h}`;
   return new Set([
-    ...world.buildings.map((b) => `b${box(b)}:${b.house?.size}`),
+    // A house's walls can reach further back than its footprint (see `solidBox`).
+    ...world.buildings.map((b) => `b${box(b)}:${solidBox(b).h}`),
     ...world.plots.map((p) => `p${box(p)}`),
     ...world.nodes.filter(solidNode).map((n) => `n${n.id}:${n.x}:${n.y}`),
     // A crossing or a stream that changes can open a way or close one, so it counts as something gone.
@@ -791,9 +792,9 @@ function reachesVillage(world: PathWorld, sig: string, from: Pt): boolean {
 
 /** The buildings, plots and streets in a few numbers, to notice when one has changed. */
 function builtSignature(world: PathWorld): string {
-  // A house made large reaches further back, with no building added.
-  const large = world.buildings.reduce((n, b) => n + (b.house?.size === 'large' ? 1 : 0), 0);
-  return `${world.buildings.length}:${world.buildings.at(-1)?.id}:${large}:${turnKey(world.buildings)}|${world.plots.length}:${world.plots.at(-1)?.id}|${streetsSignature(world.map)}:${world.map.paths.map((p) => Math.floor((p.built ?? -1) / balance.paths.rerouteSections)).join()}|${crossingsOf(world.map).length}`;
+  // A house made large, or set back for a porch, reaches further back, with no building added.
+  const reach = world.buildings.reduce((n, b) => n + (b.kind === 'house' ? solidBox(b).h : 0), 0).toFixed(2);
+  return `${world.buildings.length}:${world.buildings.at(-1)?.id}:${reach}:${turnKey(world.buildings)}|${world.plots.length}:${world.plots.at(-1)?.id}|${streetsSignature(world.map)}:${world.map.paths.map((p) => Math.floor((p.built ?? -1) / balance.paths.rerouteSections)).join()}|${crossingsOf(world.map).length}`;
 }
 
 /** The buildings, plots, nodes and streets in a few numbers, to notice when a remembered way may be out of date. */

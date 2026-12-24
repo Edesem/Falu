@@ -1,9 +1,13 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { addBuilding } from '../sim/building';
 import type { HouseOptions } from '../sim/map';
 import { createInitialState } from '../sim/state';
 import { buildingKey, buildingModel, buildingModelUnmerged, type BuildingLook } from './buildings';
+import { parseLongHouse, setLongHouseModel } from './longHouse';
+import { houseDoor } from '../sim/doors';
 import { HOUSE_STYLES, STYLE_SAMPLES, houseStyleFor, type Home } from './houseStyles';
 
 HTMLCanvasElement.prototype.getContext = (() => null) as never;
@@ -17,6 +21,11 @@ const named = (g: THREE.Object3D, name: string) => {
   let n = 0;
   g.traverse((o) => void (o.name === name && n++));
   return n;
+};
+const meshesNamed = (g: THREE.Object3D, name: string) => {
+  const out: THREE.Object3D[] = [];
+  g.traverse((o) => void (o.name === name && out.push(o)));
+  return out;
 };
 const szekely: Home = { culture: 'hungarian', style: 'szekely' };
 const kalotaszeg: Home = { culture: 'hungarian', style: 'kalotaszeg' };
@@ -62,10 +71,26 @@ describe('house styles by culture', () => {
     expect(named(build(saxon), 'balustrade')).toBe(0);
   });
 
-  it('step a Saxon house’s gable, except over thatch', () => {
-    expect(named(build(saxon), 'steppedGable')).toBeGreaterThan(0);
-    expect(named(build(saxon, { ...upgraded, porch: false, roof: 'thatch' }), 'steppedGable')).toBe(0);
-    expect(named(build(romanian), 'steppedGable')).toBe(0);
+  it('give a Saxon house a plastered gable under a half-hipped roof, over thatch too', () => {
+    for (const opts of [upgraded, { ...upgraded, roof: 'thatch' as const, porch: false }, { ...upgraded, roof: 'thatch' as const }]) {
+      const g = build(saxon, opts);
+      expect(named(g, 'plasterGable')).toBeGreaterThan(0);
+      expect(named(g, 'medallion')).toBe(1);
+      expect(named(g, 'ledge')).toBe(1);
+      expect(named(g, 'ridge')).toBe(1);
+      expect(named(g, 'steppedGable')).toBe(0);
+    }
+    expect(named(build(romanian), 'plasterGable')).toBe(0);
+  });
+
+  it('still know how to step a gable, for a style that asks', () => {
+    const was = HOUSE_STYLES.saxon;
+    HOUSE_STYLES.saxon = { facade: 'stepped' };
+    try {
+      expect(named(build(saxon), 'steppedGable')).toBeGreaterThan(0);
+    } finally {
+      HOUSE_STYLES.saxon = was;
+    }
   });
 
   const boxOf = (g: THREE.Object3D, name: string) => {
@@ -75,18 +100,34 @@ describe('house styles by culture', () => {
     return box;
   };
 
-  it('keep a Saxon porch under the roof, and stop it only behind the stepped front', () => {
-    const [sax, rom] = [boxOf(build(saxon), 'roofSlope'), boxOf(build(romanian), 'roofSlope')];
-    expect(sax.max.x).toBeCloseTo(rom.max.x, 5);
-    expect(sax.max.z).toBeCloseTo(rom.max.z, 5);
-    expect(sax.min.z).toBeGreaterThan(rom.min.z);
-  });
-
-  it('plaster the stepped front like the walls, hard against them', () => {
+  it('plaster a Saxon gable like the walls, hard against them and across the whole end', () => {
     const g = build(saxon, { ...upgraded, wash: 'ochre' });
     const colour = (name: string) => ((g.getObjectByName(name) as THREE.Mesh).material as THREE.MeshStandardMaterial).color.getHexString();
-    expect(colour('steppedGable')).toBe(colour('wall'));
-    expect(boxOf(g, 'steppedGable').max.z).toBeGreaterThanOrEqual(boxOf(g, 'wall').min.z - 1e-4);
+    expect(colour('plasterGable')).toBe(colour('wall'));
+    const [gable, wall] = [boxOf(g, 'plasterGable'), boxOf(g, 'wall')];
+    expect(gable.max.z).toBeGreaterThanOrEqual(wall.min.z - 1e-4);
+    expect(gable.min.y).toBeLessThanOrEqual(wall.max.y + 1e-4);
+    expect(gable.getSize(new THREE.Vector3()).x).toBeGreaterThanOrEqual(wall.getSize(new THREE.Vector3()).x - 1e-4);
+  });
+
+  it('build a Saxon house with a porch under thatch in code, its door where the game expects it', () => {
+    setLongHouseModel({ parts: [], smoke: new THREE.Vector3(), wallH: 0.38, windows: [] });
+    try {
+      for (const size of ['small', 'large'] as const) {
+        const b = { ...house, house: { ...upgraded, roof: 'thatch' as const, size } };
+        const g = buildingModelUnmerged(state, b, look(saxon));
+        expect(g.userData.model).toBeUndefined();
+        g.position.set(b.x, 0, b.y);
+        g.updateMatrixWorld(true);
+        const door = boxOf(g, 'door').getCenter(new THREE.Vector3());
+        const [x, y] = houseDoor(b);
+        expect(Math.hypot(door.x - x, door.z - y)).toBeLessThan(0.02);
+        expect(buildingKey(b, look(saxon))).not.toContain('longhouse');
+        expect(buildingKey(b, look(romanian))).toContain('longhouse');
+      }
+    } finally {
+      setLongHouseModel(undefined);
+    }
   });
 
   it('keep the Székely gate no wider than the carved one', () => {
@@ -113,5 +154,134 @@ describe('the screenshot sheet’s columns', () => {
       if (changesTheLook) expect(shown, key).toContain(style);
     }
     expect(shown, 'the common house').toContain(HOUSE_STYLES.hungarian);
+  });
+});
+
+describe('a gate stands clear of its house', () => {
+  beforeAll(async () => {
+    // Under jsdom GLTFLoader wants an ArrayBuffer of this realm.
+    const bytes = readFileSync(`${process.cwd()}/public/models/longhouse.glb`);
+    const buffer = new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength).slice().buffer;
+    setLongHouseModel(parseLongHouse((await new GLTFLoader().parseAsync(buffer, '')).scene));
+  });
+  afterAll(() => setLongHouseModel(undefined));
+
+  const meshesOf = (o: THREE.Object3D) => {
+    const out: THREE.Mesh[] = [];
+    o.traverse((c) => void ((c as THREE.Mesh).isMesh && out.push(c as THREE.Mesh)));
+    return out;
+  };
+  const PARTS = ['roofSlope', 'plasterGable', 'medallion', 'ledge', 'steppedGable', 'eaveSnow', 'porch', 'porchPost', 'balustrade', 'picket'];
+
+  it.each(STYLE_SAMPLES)('$label: no part of the gate runs through a roof, porch or post', ({ home }) => {
+    for (const roof of ['thatch', 'shingle'] as const)
+      for (const porch of [false, true])
+        for (const size of ['small', 'large'] as const)
+          for (const season of ['summer', 'winter'] as const) {
+            const g = buildingModelUnmerged(state, { ...house, house: { ...upgraded, roof, porch, size } }, { ...look(home), season });
+            g.updateMatrixWorld(true);
+            const gate = meshesOf(g.getObjectByName('gate')!);
+            const long = g.userData.model === 'longhouse';
+            const body = g.getObjectByName('body')!;
+            // The long house's posts, porch and roof are all in the model's own meshes.
+            const parts = long ? meshesOf(body.children[0]) : meshesOf(body).filter((m) => PARTS.includes(m.name));
+            parts.push(...meshesOf(g).filter((m) => m.name === 'picket'));
+            expect(parts.length).toBeGreaterThan(0);
+            for (const a of gate) {
+              const box = new THREE.Box3().setFromObject(a, true);
+              for (const b of parts) {
+                expect(box.intersectsBox(new THREE.Box3().setFromObject(b, true)), `${roof} ${porch ? 'porch ' : ''}${size} ${season} ${b.name}`).toBe(false);
+              }
+            }
+          }
+  });
+});
+
+describe('the Romanian band', () => {
+  const boxOfAll = (g: THREE.Object3D, name: string) => {
+    g.updateMatrixWorld(true);
+    const box = new THREE.Box3();
+    g.traverse((o) => void (o.name === name && box.expandByObject(o, true)));
+    return box;
+  };
+
+  it.each(['small', 'large'] as const)('clears the windows of a %s house', (size) => {
+    const g = build(romanian, { ...upgraded, porch: false, size });
+    expect(boxOfAll(g, 'facadeBand').min.y).toBeGreaterThanOrEqual(boxOfAll(g, 'window').max.y - 1e-4);
+  });
+
+  it('weathers with the walls of a worn house', () => {
+    const colour = (worn: boolean) => {
+      const g = buildingModelUnmerged(state, { ...house, house: upgraded }, { ...look(romanian), worn });
+      return ((g.getObjectByName('facadeBand') as THREE.Mesh).material as THREE.MeshStandardMaterial).color.getHSL({ h: 0, s: 0, l: 0 }).l;
+    };
+    expect(colour(true)).toBeLessThan(colour(false));
+  });
+});
+
+describe('porch posts', () => {
+  it.each(STYLE_SAMPLES)('$label: stop under the roof', ({ home }) => {
+    for (const size of ['small', 'large'] as const) {
+      const g = buildingModelUnmerged(state, { ...house, house: { ...upgraded, size } }, look(home));
+      g.updateMatrixWorld(true);
+      const roof = g.getObjectByName('body')!.children.filter((o) => o.name === 'roofSlope');
+      for (const post of meshesNamed(g, 'porchPost')) {
+        const box = new THREE.Box3().setFromObject(post, true);
+        // Straight down onto the post's top from above, the roof is met no lower than the post ends.
+        const from = box.getCenter(new THREE.Vector3()).setY(5);
+        const hits = new THREE.Raycaster(from, new THREE.Vector3(0, -1, 0)).intersectObjects(roof);
+        expect(hits.length).toBeGreaterThan(0);
+        expect(box.max.y).toBeLessThanOrEqual(Math.max(...hits.map((h) => h.point.y)) + 1e-3);
+      }
+    }
+  });
+});
+
+describe('snow on the eaves', () => {
+  it.each([false, true])('lies on the roof’s edge (porch: %s)', (porch) => {
+    for (const home of [romanian, saxon]) {
+      const g = buildingModelUnmerged(state, { ...house, house: { ...upgraded, porch } }, { ...look(home), season: 'winter' });
+      g.updateMatrixWorld(true);
+      const roof = g.getObjectByName('body')!.children.filter((o) => o.name === 'roofSlope');
+      const strips = meshesNamed(g, 'eaveSnow');
+      expect(strips).toHaveLength(2);
+      for (const strip of strips) {
+        const box = new THREE.Box3().setFromObject(strip, true);
+        const mid = box.getCenter(new THREE.Vector3());
+        const hits = new THREE.Raycaster(mid.clone().setY(5), new THREE.Vector3(0, -1, 0)).intersectObjects(roof);
+        const top = Math.max(...hits.map((h) => h.point.y));
+        expect(box.min.y).toBeLessThanOrEqual(top + 1e-3);
+        expect(box.max.y).toBeGreaterThan(top);
+      }
+    }
+  });
+});
+
+describe('the porch of a house built in code', () => {
+  it.each(STYLE_SAMPLES)('$label: has its posts on its floor, spread out, and reaches past the door of a long-shaped house', ({ home }) => {
+    for (const size of ['small', 'large'] as const)
+      for (const roof of ['shingle', 'thatch'] as const) {
+        const g = buildingModelUnmerged(state, { ...house, house: { ...upgraded, size, roof } }, look(home));
+        g.updateMatrixWorld(true);
+        const floor = new THREE.Box3().setFromObject(meshesNamed(g, 'porch')[0], true);
+        const posts = meshesNamed(g, 'porchPost').map((p) => new THREE.Box3().setFromObject(p, true).getCenter(new THREE.Vector3()).z).sort((a, b) => a - b);
+        for (const z of posts) {
+          expect(z).toBeGreaterThan(floor.min.z);
+          expect(z).toBeLessThan(floor.max.z);
+        }
+        for (let i = 1; i < posts.length; i++) expect(posts[i] - posts[i - 1]).toBeGreaterThan((floor.max.z - floor.min.z) / 12); // no two bunched together
+        const door = new THREE.Box3().setFromObject(meshesNamed(g, 'door')[0], true);
+        // Nothing on the porch side, the door's, is behind a post.
+        const openings = [...meshesNamed(g, 'door'), ...meshesNamed(g, 'window')].map((o) => new THREE.Box3().setFromObject(o, true)).filter((o) => o.getCenter(new THREE.Vector3()).x > door.getCenter(new THREE.Vector3()).x - 0.05);
+        expect(openings.length).toBeGreaterThan(1);
+        for (const post of meshesNamed(g, 'porchPost')) {
+          const { min, max } = new THREE.Box3().setFromObject(post, true);
+          for (const o of openings) expect(max.z < o.min.z || min.z > o.max.z, `${size} ${roof} post at ${min.z} before ${o.min.z}..${o.max.z}`).toBe(true);
+        }
+        if (roof === 'thatch' && home.culture === 'saxon') {
+          expect(door.min.z).toBeGreaterThanOrEqual(floor.min.z - 1e-4);
+          expect(door.max.z).toBeLessThanOrEqual(floor.max.z + 1e-4);
+        }
+      }
   });
 });

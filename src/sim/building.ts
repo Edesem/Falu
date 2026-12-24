@@ -29,6 +29,7 @@ import {
   type Plot,
 } from './map';
 import { isBareBush, isSapling, type GameNode } from './nodes';
+import { solidBox } from './solid';
 import { clearWalks, endOrdersInside, endTask, markBuilt } from './orders';
 import { pathSamples } from './paths';
 import { placeDef } from './placeCards';
@@ -755,10 +756,10 @@ export function applyBuilderWork(state: GameState, points: number, hands: readon
   }
   // House upgrades come after the sites, so a new house is never kept waiting for a gate.
   if (points <= 0) return;
-  const growing = state.buildings.filter((b) => b.upgrade?.id === 'largerHouse');
+  const growing = state.buildings.filter((b) => b.upgrade).map((b) => ({ b, was: solidBox(b).h }));
   applyUpgradeWork(state, points);
-  // A house made large reaches further back: whoever was sent to, or left waiting on, that ground moves off it.
-  for (const b of growing) if (!b.upgrade) endOrdersInside(state, b);
+  // A house made large, or set back for a porch under thatch, reaches further back: whoever was sent to, or left waiting on, that ground moves off it.
+  for (const { b, was } of growing) if (!b.upgrade && solidBox(b).h > was) endOrdersInside(state, b);
 }
 
 /** How many workers a job can take, from finished buildings (Infinity if unlimited). */
