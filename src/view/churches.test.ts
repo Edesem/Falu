@@ -4,7 +4,7 @@ import { addBuilding } from '../sim/building';
 import { CHURCH_KINDS, isWoodenChurch } from '../sim/churches';
 import { BUILDING_SPECS, type BuildingKind } from '../sim/map';
 import { createInitialState } from '../sim/state';
-import { buildingModel, buildingModelUnmerged, type BuildingLook } from './buildings';
+import { buildingKey, buildingModel, buildingModelUnmerged, type BuildingLook } from './buildings';
 import { texture } from './materials';
 import { ADULT_HEIGHT } from './scale';
 
@@ -99,5 +99,35 @@ describe('what tells the churches apart', () => {
   it('the Lutheran church stands in a defensive ring wall', () => {
     expect(named(model('lutheranChurch'), 'ringWall').length).toBeGreaterThan(3);
     expect(named(model('catholicChurch'), 'ringWall')).toHaveLength(0);
+  });
+});
+
+describe('a church with the village’s great tower', () => {
+  const towered = (kind: BuildingKind, tower: { progress: number; builtOn?: number } | undefined) => {
+    const b = addBuilding({ ...world, buildings: [], nodes: [] }, kind, { x: 30, y: 30, rot: 0 }, { done: true });
+    b.tower = tower;
+    return b;
+  };
+  const look = { season: 'summer', inhabited: false, festive: false } as const;
+  const built = (b: ReturnType<typeof towered>) => {
+    const g = buildingModelUnmerged(world, b, look);
+    g.position.set(0, 0, 0);
+    g.updateMatrix();
+    g.updateMatrixWorld(true);
+    return g;
+  };
+
+  it('stands taller, for every denomination', () => {
+    for (const kind of CHURCH_KINDS) {
+      expect(height(built(towered(kind, { progress: 2400, builtOn: 3 })))).toBeGreaterThan(height(built(towered(kind, undefined))) + 0.5);
+    }
+  });
+
+  it('is scaffolded while it goes up, and redrawn as it grows and when it stands', () => {
+    const rising = towered('reformedChurch', { progress: 100 });
+    expect(named(built(rising), 'towerScaffold')).toHaveLength(1);
+    const keys = [undefined, { progress: 100 }, { progress: 1500 }, { progress: 2400, builtOn: 3 }].map((tower) => buildingKey({ ...rising, tower }, look));
+    expect(new Set(keys).size).toBe(4);
+    expect(named(built(towered('reformedChurch', { progress: 2400, builtOn: 3 })), 'towerScaffold')).toHaveLength(0);
   });
 });
