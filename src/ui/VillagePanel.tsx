@@ -2,6 +2,7 @@ import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'rea
 import balance from '../sim/balance.json';
 import { beautyScore, type BeautyPart } from '../sim/beauty';
 import { activePerks, canClaim, craftBonus, cultureMix, CULTURES, identityNeeds, isMixedVillage, recoveryBonus, romaMusicians, styleMix } from '../sim/cultures';
+import { welcomePulls } from '../sim/welcoming';
 import { HUNGARIAN_STYLES, STYLE_NAMES, type HungarianStyle } from '../sim/regionalStyles';
 import { fameName, fameProducts, fameProgress, MAX_FAME_LEVEL } from '../sim/fame';
 import { AMBITION_TEMPLATES, ambitionProgress, availableAmbitions } from '../sim/goals';
@@ -258,6 +259,7 @@ function People() {
   const title = state.identity ? `${identityName(state)} village` : claimable(state) ? 'Ready for an identity' : isMixedVillage(state) ? 'Mixed village' : 'No identity yet';
   const styleShares = styleMix(state);
   const styles = Object.entries(styleShares).sort(([, a], [, b]) => b - a) as [HungarianStyle, number][];
+  const pulls = welcomePulls(state);
   const ready = claimableStyles(state, styleShares);
   return (
     <>
@@ -311,6 +313,21 @@ function People() {
                     )
                   )}
                 </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {pulls.length > 0 && (
+        <>
+          <Heading title="Drawn to settle" about="who comes">
+            Families of these peoples are likelier to ask to settle: build their church, hold their festivals, or lend a hand when a neighbouring village asks. Nobody is turned away.
+          </Heading>
+          <ul className="vm-rows vm-values" aria-label="Drawn to settle">
+            {pulls.map((p) => (
+              <li key={p.culture}>
+                <span>{CULTURE_LABELS[p.culture]}</span>
+                <span className="vm-soft">{p.reasons.join(', ')}</span>
               </li>
             ))}
           </ul>

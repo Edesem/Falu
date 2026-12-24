@@ -377,6 +377,8 @@ export interface GameState {
   /** The winter spinning house: whether it is warm, and how the winter evenings have gone. */
   fono: FonoState;
   identity?: Culture;
+  /** Neighbours the village has lent a hand in the last year: their people hear well of it (see `welcoming.ts`). */
+  helped?: { day: number; culture: Culture; name: string }[];
   /** A Hungarian identity claimed for one regional style ("a Székely village"). */
   identityStyle?: HungarianStyle;
   market?: import('./market').MarketState;
