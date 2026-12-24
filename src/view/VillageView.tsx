@@ -34,6 +34,8 @@ import { buildCamp, Camps } from './camps';
 import { wearCarnivalMask } from './masks';
 import { wearFlowerCrown } from './flowerCrown';
 import { DepartingCarts } from './departingCarts';
+import { ParadeCart } from './paradeCart';
+import { paradeHead } from '../sim/parade';
 import { floatWarnings } from './houseWarnings';
 import { aside } from '../sim/solid';
 import { createWalkers } from './walker';
@@ -407,6 +409,7 @@ export function VillageView() {
     const birds = new Birds(look0.x, look0.z);
     const camps = new Camps();
     const carts = new DepartingCarts();
+    const paradeCart = new ParadeCart(scene);
     scene.add(ground, surroundings.hills, surroundings.mountains, trees.group, buildRocks(store.state), pond.group, streamsView.group, crossings.group, plannedPaths.group, smoke.group, weather.points, birds.group, camps.group, carts.group, fog.group);
 
     // The containers sit at the origin and never move; what they hold keeps its own flags.
@@ -1429,6 +1432,7 @@ export function VillageView() {
       const decorGreen = decorFor ? s.buildings.find((b) => b.kind === 'green' && b.done) : undefined;
       festivalDecor.update(decorFor, decorGreen, activeFamilies(s).length, choicesToday(s));
       if (festivalDecor.group) animateFestivalDecor(festivalDecor.group, t, frac);
+      paradeCart.update(s.map, paradeHead(s, frac), festivalDecor.group?.getObjectByName('paradeCart'));
       const frameDt = Math.min(0.5, t - lastFrame);
       const speedFactor = store.speed === 'paused' ? 0 : 1;
       walkers.prune(villagerMeshes);
