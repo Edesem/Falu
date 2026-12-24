@@ -93,9 +93,28 @@ export function touchesFor(tool: string | undefined): { ONE: THREE.TOUCH | null;
   return tool === 'path' ? { ONE: null, TWO: THREE.TOUCH.DOLLY_PAN } : { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
 }
 
-/** A finger put down while another is already on the screen: a pinch, not a press on the map. */
-export function isSecondFinger(e: { pointerType: string; isPrimary: boolean }): boolean {
-  return e.pointerType === 'touch' && !e.isPrimary;
+/**
+ * The fingers that came down on the map. One joining another makes a pinch, which is the camera's; a finger resting on a
+ * panel does not count, so tapping the map beside it still works.
+ */
+export class Fingers {
+  private readonly ids = new Set<number>();
+
+  /** Notes a press on the map, and says whether it joins a finger already there. */
+  down(e: { pointerType: string; pointerId: number }): boolean {
+    if (e.pointerType !== 'touch') return false;
+    const joins = this.ids.size > 0;
+    this.ids.add(e.pointerId);
+    return joins;
+  }
+
+  up(pointerId: number): void {
+    this.ids.delete(pointerId);
+  }
+
+  clear(): void {
+    this.ids.clear();
+  }
 }
 
 /** Pointer travel in CSS pixels beyond which a press counts as a drag, not a click. */
@@ -115,9 +134,12 @@ export function selectsOnRelease(
   return button === 0 && !!down && !toolInHand && isClick(down, up);
 }
 
-/** A tool acts where a left press is let go, and only if it never became a drag (which moves the map). */
-export function appliesOnRelease(down: { x: number; y: number } | null, up: { x: number; y: number }, button: number): boolean {
-  return button === 0 && !!down && isClick(down, up);
+/**
+ * A tool acts where a left press is let go. A press that could move the map instead (a finger, or with Alt held) must not
+ * have become a drag; a plain mouse drag moves nothing, so it still places where it ends.
+ */
+export function appliesOnRelease(down: { x: number; y: number; mayPan: boolean } | null, up: { x: number; y: number }, button: number): boolean {
+  return button === 0 && !!down && (!down.mayPan || isClick(down, up));
 }
 
 /** A right press released where it started (not a drag to turn the camera): an order, as in classic strategy games. */

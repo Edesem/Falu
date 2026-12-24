@@ -325,6 +325,11 @@ describe('renaming the village', () => {
 });
 
 describe('TopBar: the menu on a short screen', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
   it('is no taller than the room under its button, so what is at its foot can be scrolled to (#886)', () => {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(DOMRect.fromRect({ x: 0, y: 125, width: 180, height: 475 }));
     vi.stubGlobal('innerHeight', 390);
@@ -335,7 +340,16 @@ describe('TopBar: the menu on a short screen', () => {
     vi.stubGlobal('innerHeight', 600);
     fireEvent(window, new Event('resize'));
     expect(document.querySelector<HTMLElement>('.menu-popup')!.style.maxHeight).toBe('463px');
-    vi.unstubAllGlobals();
-    vi.restoreAllMocks();
+  });
+
+  it('is fitted again when the bar grows under it while it is open', () => {
+    let top = 125;
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => DOMRect.fromRect({ x: 0, y: top, width: 180, height: 475 }));
+    vi.stubGlobal('innerHeight', 390);
+    const store = renderWith(<TopBar />);
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    top = 155;
+    act(() => void store.dispatch({ type: 'setCozy', cozy: true }));
+    expect(document.querySelector<HTMLElement>('.menu-popup')!.style.maxHeight).toBe('223px');
   });
 });

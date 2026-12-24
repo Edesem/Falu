@@ -261,6 +261,12 @@ describe('a dialog on a small screen', () => {
     expect(modal).toMatch(/overflow-y:\s*auto/);
   });
 
+  it('measures the screen as it shows, under a phone\'s own toolbars', () => {
+    for (const sel of ['.app .modal.market', '.app .event-card']) {
+      expect(declarationsFor(sel), sel).toMatch(/max-height:\s*calc\(100dvh - 24px\)/);
+    }
+  });
+
   it('stacks the market\'s neighbours in one column on a phone (#883)', () => {
     expect(css).toMatch(/@media \(max-width: 660px\) \{\s*\.neighbours \{ grid-template-columns: 1fr;/);
   });

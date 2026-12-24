@@ -166,7 +166,7 @@ export function TopBar({ onNewGame }: { onNewGame?: () => void } = {}) {
     fit();
     window.addEventListener('resize', fit);
     return () => window.removeEventListener('resize', fit);
-  }, [menuOpen]);
+  }); // every render: what the bar shows can push the menu down
   // Like any pop-up menu: Esc or a click anywhere else closes it.
   useEffect(() => {
     if (!menuOpen) return;

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createInitialState } from '../sim/state';
-import { appliesOnRelease, HeldKeys, isClick, isSecondFinger, mouseButtonsFor, ordersOnRelease, panStep, putsToolAway, selectsOnRelease, startTarget, touchesFor } from './cameraPan';
+import { appliesOnRelease, HeldKeys, Fingers, isClick, mouseButtonsFor, ordersOnRelease, panStep, putsToolAway, selectsOnRelease, startTarget, touchesFor } from './cameraPan';
 
 const key = (type: 'keydown' | 'keyup', code: string, init: Partial<KeyboardEvent> = {}) =>
   ({ type, code, ctrlKey: false, metaKey: false, altKey: false, target: null, preventDefault() {}, ...init }) as KeyboardEvent;
@@ -162,23 +162,39 @@ describe('fingers on the map', () => {
     expect(touchesFor('path')).toEqual({ ONE: null, TWO: THREE.TOUCH.DOLLY_PAN });
   });
 
-  it('knows a second finger from the first, so a pinch does nothing on the ground (#885)', () => {
-    expect(isSecondFinger({ pointerType: 'touch', isPrimary: false })).toBe(true);
-    expect(isSecondFinger({ pointerType: 'touch', isPrimary: true })).toBe(false);
-    expect(isSecondFinger({ pointerType: 'mouse', isPrimary: true })).toBe(false);
+  it('knows a finger joining one already on the map, for a pinch (#885)', () => {
+    const fingers = new Fingers();
+    expect(fingers.down({ pointerType: 'touch', pointerId: 1 })).toBe(false);
+    expect(fingers.down({ pointerType: 'touch', pointerId: 2 })).toBe(true);
+    fingers.up(2);
+    fingers.up(1);
+    // A thumb resting on a panel never came down on the map, so the next finger there is the first.
+    expect(fingers.down({ pointerType: 'touch', pointerId: 3 })).toBe(false);
+    fingers.clear();
+    expect(fingers.down({ pointerType: 'touch', pointerId: 4 })).toBe(false);
+  });
+
+  it('never takes a mouse for a finger', () => {
+    const fingers = new Fingers();
+    fingers.down({ pointerType: 'touch', pointerId: 1 });
+    expect(fingers.down({ pointerType: 'mouse', pointerId: 9 })).toBe(false);
   });
 });
 
 describe('using a tool on the map', () => {
   const down = { x: 10, y: 10 };
 
-  it('happens when a left press is let go where it started (#885)', () => {
-    expect(appliesOnRelease(down, { x: 12, y: 11 }, 0)).toBe(true);
+  it('happens when a press that could have moved the map is let go where it started (#885)', () => {
+    expect(appliesOnRelease({ ...down, mayPan: true }, { x: 12, y: 11 }, 0)).toBe(true);
+    expect(appliesOnRelease({ ...down, mayPan: true }, { x: 60, y: 10 }, 0)).toBe(false);
   });
 
-  it('does not happen for a drag, another button or a press that was given up (#885)', () => {
-    expect(appliesOnRelease(down, { x: 60, y: 10 }, 0)).toBe(false);
-    expect(appliesOnRelease(down, down, 2)).toBe(false);
+  it('happens wherever a plain mouse press is let go, however it slid: that drag moves nothing', () => {
+    expect(appliesOnRelease({ ...down, mayPan: false }, { x: 60, y: 10 }, 0)).toBe(true);
+  });
+
+  it('does not happen for another button or a press that was given up (#885)', () => {
+    expect(appliesOnRelease({ ...down, mayPan: false }, down, 2)).toBe(false);
     expect(appliesOnRelease(null, down, 0)).toBe(false);
   });
 });
