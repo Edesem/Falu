@@ -37,7 +37,10 @@ function rosette(seed: number, [a, b, c]: string[]): Grid {
   for (let y = 0; y < STITCHES; y++) {
     for (let x = 0; x <= MID; x++) {
       const [along, across] = [Math.max(MID - x, Math.abs(y - MID)), Math.min(MID - x, Math.abs(y - MID))];
-      if (along <= 1) stitch(x, y, core);
+      if (along <= 1) {
+        // In one colour the centre is left open, or the star reads as a blot.
+        if (b !== a || c !== a) stitch(x, y, core);
+      }
       else if (along <= long && across <= (along < long ? 1 : 0)) stitch(x, y, along === long ? tip : petal);
       else if (along <= short && along - across <= 1) stitch(x, y, leaf);
     }
@@ -80,7 +83,9 @@ function pomegranate(seed: number, [a, b, c]: string[]): Grid {
   for (let y = 0; y < STITCHES; y++) {
     for (let x = 0; x <= MID; x++) {
       const d = Math.hypot(MID - x, y - middle);
-      if (d <= r) stitch(x, y, d <= r - 1.2 && (MID - x + y) % every === 0 ? c : a);
+      const isSeed = d <= r - 1.2 && (MID - x + y) % every === 0;
+      // In one colour the seeds are the cloth showing through.
+      if (d <= r && !(isSeed && c === a)) stitch(x, y, isSeed ? c : a);
     }
   }
   const crown = middle - Math.floor(r) - 1;

@@ -29,6 +29,20 @@ describe('embroidery motifs', () => {
     }
   });
 
+  it('leaves a pomegranate’s seeds as bare cloth when it is worked in one colour', () => {
+    for (let seed = 0; seed < 20; seed++) {
+      const grid = motifGrid('pomegranate', seed, ['#b3261e']);
+      const coloured = motifGrid('pomegranate', seed, palette);
+      const seeds = coloured.flatMap((row, y) => row.flatMap((c, x) => (c === palette[2] && y > 4 && y < 9 ? [[x, y]] : [])));
+      expect(seeds.length).toBeGreaterThan(0);
+      for (const [x, y] of seeds) expect(grid[y][x], `${x},${y} of seed ${seed}`).toBeNull();
+    }
+  });
+
+  it('leaves a rosette’s centre open when it is worked in one colour, or it reads as a blot', () => {
+    for (let seed = 0; seed < 20; seed++) expect(motifGrid('rosette', seed, ['#b3261e'])[6][6]).toBeNull();
+  });
+
   it('turns a rosette the same every quarter', () => {
     for (let seed = 0; seed < 10; seed++) {
       const grid = motifGrid('rosette', seed, palette);

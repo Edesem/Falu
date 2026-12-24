@@ -35,6 +35,7 @@ import { wearCarnivalMask } from './masks';
 import { wearFlowerCrown } from './flowerCrown';
 import { DepartingCarts } from './departingCarts';
 import { ParadeCart } from './paradeCart';
+import { Geese } from './geese';
 import { paradeHead } from '../sim/parade';
 import { floatWarnings } from './houseWarnings';
 import { aside } from '../sim/solid';
@@ -42,6 +43,7 @@ import { createWalkers } from './walker';
 import { applyCameraView, applyFigureViews, cameraView, figureViews } from './viewSnapshot';
 import { buildGhost, disposeGhost, ghostKey, ghostPose } from './buildingGhost';
 import { isMature } from '../sim/vintage';
+import { villageStitchers } from './embroideredGoods';
 import { buildingKey, buildingModel, fonoGlass, litGlass, plotFences, type BuildingLook } from './buildings';
 import { obbCorners, type Obb } from '../sim/geom';
 import { toolPreview } from './toolPreview';
@@ -396,7 +398,7 @@ export function VillageView() {
     void longHouseLoad
       .catch(() => undefined)
       .then(async () => {
-        for (const tool of [hover, ghost, ribbon, buildCamp(), vineSlopes.group]) await prepare(tool);
+        for (const tool of [hover, ghost, ribbon, buildCamp(), vineSlopes.group, geese.group]) await prepare(tool);
         await warmUpBuildings(store.state, prepare, () => closed);
         if (!closed) warmUpPreviews();
       });
@@ -412,7 +414,8 @@ export function VillageView() {
     const camps = new Camps();
     const carts = new DepartingCarts();
     const paradeCart = new ParadeCart(scene);
-    scene.add(ground, surroundings.hills, surroundings.mountains, trees.group, vineSlopes.group, buildRocks(store.state), pond.group, streamsView.group, crossings.group, plannedPaths.group, smoke.group, weather.points, birds.group, camps.group, carts.group, fog.group);
+    const geese = new Geese();
+    scene.add(ground, surroundings.hills, surroundings.mountains, trees.group, vineSlopes.group, buildRocks(store.state), pond.group, streamsView.group, crossings.group, plannedPaths.group, smoke.group, weather.points, birds.group, camps.group, carts.group, geese.group, fog.group);
 
     // The containers sit at the origin and never move; what they hold keeps its own flags.
     const dynamic = freeze(new THREE.Group());
@@ -690,7 +693,7 @@ export function VillageView() {
         present.add(b.id);
         const fam = s.families.find((f) => f.id === b.familyId);
         const kinds = b.kind === 'house' && b.done ? decorationsOf(s, b) : [];
-        const look: BuildingLook = { season: now, familyColor: fam?.color, inhabited: !!fam && fam.leftOnDay === undefined, festive, decor: b.prideCulture && kinds.length ? { culture: b.prideCulture, kinds } : undefined, young: (b.kind === 'vineyard' || b.kind === 'orchard') && !isMature(s, b), worn: isWorn(s, b), home: fam ? { culture: fam.culture, style: styleOf(s, fam) } : b.prideCulture ? { culture: b.prideCulture, style: b.prideStyle } : undefined };
+        const look: BuildingLook = { season: now, familyColor: fam?.color, inhabited: !!fam && fam.leftOnDay === undefined, festive, decor: b.prideCulture && kinds.length ? { culture: b.prideCulture, kinds } : undefined, young: (b.kind === 'vineyard' || b.kind === 'orchard') && !isMature(s, b), worn: isWorn(s, b), home: fam ? { culture: fam.culture, style: styleOf(s, fam) } : b.prideCulture ? { culture: b.prideCulture, style: b.prideStyle } : undefined, stitchers: b.kind === 'embroideryWorkshop' ? villageStitchers(s) : undefined };
         // A sign also follows the village's name and tier, and the barn grows with the tier.
         const written = b.kind === 'villageSign' ? `|${s.villageName}|${s.progression.tier}` : b.kind === 'villageHall' ? `|${hallKey(s.progression.tier)}` : '';
         const key = `${buildingKey(b, look)}|${fam?.cold}|${fam?.hungry}${written}`;
@@ -1013,7 +1016,7 @@ export function VillageView() {
       if (preview.ghost) seatBox(ghost, preview.ghost);
       if (tool.type === 'building') {
         const tower = store.state.buildings.find((b) => b.id === tool.moving)?.tower;
-        const key = ghostKey(tool.kind, tool.house, calendarOf(store.state.day).season, { name: store.state.villageName, tier: store.state.progression.tier }, tower);
+        const key = ghostKey(tool.kind, tool.house, calendarOf(store.state.day).season, { name: store.state.villageName, tier: store.state.progression.tier }, tower, tool.kind === 'embroideryWorkshop' ? villageStitchers(store.state) : undefined);
         if (buildingGhost?.key !== key) {
           clearBuildingGhost();
           const made = { key, obj: buildGhost(store.state, tool.kind, tool.house, tower) };
@@ -1408,6 +1411,8 @@ export function VillageView() {
     const workBarSprites = new WorkBarSprites(scene);
     applyFigureViews(store.restoredView('figures'), villagerMeshes, walkers);
     const stopKeepingFigures = store.keep('figures', () => figureViews(villagerMeshes, walkers));
+    geese.restore(store.restoredView('geese'));
+    const stopKeepingGeese = store.keep('geese', () => geese.kept());
     let focusDone = uiRef.current.focus?.n ?? 0;
     const slide = new CameraSlide();
     // Taking hold of the view ends a slide.
@@ -1443,6 +1448,7 @@ export function VillageView() {
       const listener = listenerAt(camera, controls.target);
       camps.update(s, frac, lightNow?.dark ?? 0, t);
       carts.update(s, frac);
+      geese.update(s, frameDt * speedFactor);
       let fiddler = null as Heard | null;
       s.villagers.forEach((v) => {
         const g = villagerMeshes.get(v.id);
@@ -1735,6 +1741,7 @@ export function VillageView() {
       window.removeEventListener('blur', onBlur);
       stopKeepingCamera();
       stopKeepingFigures();
+      stopKeepingGeese();
       controls.dispose();
       for (const env of envs.values()) env.dispose();
       pmrem.dispose();
