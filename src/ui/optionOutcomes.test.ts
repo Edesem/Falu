@@ -18,6 +18,14 @@ describe('optionOutcomes', () => {
     expect(optionOutcomes(fresh(), option('sweet-spring', 0))).toEqual(['+25 coins']);
   });
 
+  it('says that helping a neighbour draws their people, when one is known', () => {
+    const s = fresh();
+    const line = 'A neighbour’s people will think well of us';
+    expect(optionOutcomes(s, option('poor-harvest', 0))).not.toContain(line);
+    s.neighbours[0].foundOn = 0;
+    expect(optionOutcomes(s, option('poor-harvest', 0))).toContain(line);
+  });
+
   it('promises only the happy days that would be added', () => {
     const s = fresh();
     const chapel = () => optionOutcomes(s, option('ruined-chapel', 1))[1];

@@ -11,6 +11,7 @@
         {
           "label": "Send builders for 3 days",
           "effects": [
+            { "kind": "helpNeighbour" },
             { "kind": "lend", "count": 2, "days": 3 },
             { "kind": "renown", "amount": 2 },
             { "kind": "chronicle", "text": "Our builders helped raise a neighbour's barn." }
@@ -447,6 +448,7 @@
         {
           "label": "Send two to help for a day",
           "effects": [
+            { "kind": "helpNeighbour" },
             { "kind": "lend", "count": 2, "days": 1 },
             { "kind": "renown", "amount": 2 },
             { "kind": "chronicle", "text": "We helped bring in our neighbours' hay before the rain." }
@@ -598,6 +600,7 @@
           "label": "Send them a cart of food",
           "cost": { "food": 30 },
           "effects": [
+            { "kind": "helpNeighbour" },
             { "kind": "renown", "amount": 3 },
             { "kind": "mood", "days": 2 },
             { "kind": "chronicle", "text": "We shared our food with a village in need." }

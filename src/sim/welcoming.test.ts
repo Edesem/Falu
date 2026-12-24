@@ -1,0 +1,77 @@
+import balance from './balance.json';
+import { applyCommand } from './commands';
+import { triggerEvent } from './events';
+import { generateCandidate } from './festival';
+import { newcomerWeights, welcomePulls } from './welcoming';
+import families from './families.json';
+import { addFinishedChurch, addHeldFestival } from './testing/identity';
+import { knownNeighbours } from './testing/knownNeighbours';
+import { createFullVillage, type GameState } from './state';
+
+const W = balance.cultures.welcome;
+const base = families.cultureWeights;
+const village = () => knownNeighbours(createFullVillage());
+const share = (s: GameState, culture: 'hungarian' | 'romanian' | 'roma' | 'saxon') => {
+  const w = newcomerWeights(s);
+  return w[culture] / Object.values(w).reduce((a, b) => a + b, 0);
+};
+
+describe('who is drawn to the village', () => {
+  it('is as the data says while nothing has been built, held or helped', () => {
+    expect(newcomerWeights(village())).toEqual(base);
+    expect(welcomePulls(village())).toEqual([]);
+  });
+
+  it('leans towards the people whose church stands, any number of times the same', () => {
+    const s = village();
+    addFinishedChurch(s, 'orthodoxChurch');
+    addFinishedChurch(s, 'greekCatholicChurch');
+    expect(newcomerWeights(s).romanian).toBeCloseTo(base.romanian * (1 + W.church));
+    expect(newcomerWeights(s).hungarian).toBe(base.hungarian);
+    expect(newcomerWeights(s).roma).toBe(base.roma); // they keep their neighbours’ faith: no church is theirs alone
+    expect(welcomePulls(s)).toEqual([{ culture: 'romanian', reasons: ['their church'] }]);
+  });
+
+  it('leans towards those whose own festivals were held in the last year, up to a limit', () => {
+    const s = village();
+    addHeldFestival(s, 'harvest'); // everybody’s: draws nobody in particular
+    expect(newcomerWeights(s)).toEqual(base);
+    addHeldFestival(s, 'greenGeorge');
+    expect(newcomerWeights(s).roma).toBeCloseTo(base.roma * (1 + W.festival));
+    for (let i = 0; i < 9; i++) addHeldFestival(s, 'greenGeorge');
+    expect(newcomerWeights(s).roma).toBeCloseTo(base.roma * (1 + W.festivalMax));
+    s.day += 4 * balance.daysPerSeason + 1;
+    expect(newcomerWeights(s)).toEqual(base);
+  });
+
+  it('leans towards a neighbour’s people after the village helps them', () => {
+    const s = village();
+    expect(triggerEvent(s, 'poor-harvest')).toBeNull();
+    s.resources.food = 500;
+    expect(applyCommand(s, { type: 'answerEvent', option: 0 })).toBeNull();
+    expect(s.helped).toHaveLength(1);
+    const { culture, name } = s.helped![0];
+    expect(s.neighbours.find((n) => n.name === name)!.culture).toBe(culture);
+    expect(newcomerWeights(s)[culture]).toBeCloseTo(base[culture] * (1 + W.help));
+    expect(s.log.some((e) => e.text.includes(name))).toBe(true);
+    expect(welcomePulls(s)).toEqual([{ culture, reasons: ['help we gave'] }]);
+  });
+
+  it('remembers no help when no neighbour is known', () => {
+    const s = village();
+    s.neighbours = s.neighbours.map((n) => ({ ...n, foundOn: undefined }));
+    triggerEvent(s, 'poor-harvest');
+    s.resources.food = 500;
+    applyCommand(s, { type: 'answerEvent', option: 0 });
+    expect(s.helped ?? []).toEqual([]);
+  });
+
+  it('draws newcomers by these weights, never shutting any people out', () => {
+    const s = village();
+    addFinishedChurch(s, 'lutheranChurch');
+    const counts = { hungarian: 0, romanian: 0, roma: 0, saxon: 0 };
+    for (let i = 0; i < 400; i++) counts[generateCandidate(s)!.culture]++;
+    expect(counts.saxon / 400).toBeGreaterThan(share(village(), 'saxon') + 0.03);
+    for (const n of Object.values(counts)) expect(n).toBeGreaterThan(0);
+  });
+});

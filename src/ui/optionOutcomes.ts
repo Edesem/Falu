@@ -41,6 +41,8 @@ function describe(state: GameState, e: EventEffect, visitor?: Villager): string 
     }
     case 'goal':
       return 'A new goal';
+    case 'helpNeighbour':
+      return state.neighbours.some((n) => n.foundOn !== undefined) ? 'A neighbour’s people will think well of us' : null;
     case 'newcomer':
       if (state.settlers) return 'Another family is already asking for a house';
       return hasEmptyHouse(state) ? 'A family asks to settle' : 'No family can come without an empty house';

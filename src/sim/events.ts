@@ -3,6 +3,7 @@ import balance from './balance.json';
 import data from './events.json';
 import { calendarOf, type Season } from './calendar';
 import { generateCandidate, hasNewcomerName } from './festival';
+import { helpNeighbour } from './welcoming';
 import { addGoal } from './goals';
 import type { BuildingKind } from './map';
 import { createRng } from './rng';
@@ -26,6 +27,8 @@ export type EventEffect =
   | { kind: 'goal'; id: string }
   /** A family asks to settle in a free house. */
   | { kind: 'newcomer' }
+  /** The village lends a hand to a neighbour it knows, whose people hear well of it. */
+  | { kind: 'helpNeighbour' }
   /** A level of better seed (or tools), as the market sells; ignored once at the top level. */
   | { kind: 'upgrade'; id: 'seed' | 'tools' }
   /** With this chance one sheep is lost (a gentle risk; never a person). */
@@ -273,6 +276,9 @@ function applyEffect(state: GameState, e: EventEffect, visit: Visit): void {
       return;
     case 'goal':
       addGoal(state, e.id);
+      return;
+    case 'helpNeighbour':
+      helpNeighbour(state, visit.topic);
       return;
     case 'newcomer':
       if (!state.settlers && hasEmptyHouse(state)) {

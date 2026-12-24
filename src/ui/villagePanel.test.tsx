@@ -171,6 +171,12 @@ describe('People tab', () => {
     expect(screen.queryByRole('button', { name: 'Claim Székely identity' })).toBeNull();
   });
 
+  it('says which people the village draws, and why', () => {
+    setup((s) => addFinishedChurch(s, 'orthodoxChurch'));
+    openVillageTab('People');
+    expect(screen.getByRole('list', { name: 'Drawn to settle' }).textContent).toBe('Romaniantheir church');
+  });
+
   it('tells a mixed village what it gets for being one', () => {
     setup((s) => {
       s.families[0].culture = 'romanian';
