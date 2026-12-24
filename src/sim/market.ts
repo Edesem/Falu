@@ -43,7 +43,7 @@ export interface MarketState {
   bought?: Partial<Record<Good, number>>;
   /** A Roma musician has already been hired out at this market (`band.ts`). */
   bandOut?: boolean;
-  neighbours: { surplus: string; wants: string; friendship?: number; traded: Partial<Record<Good, number>>; sold?: Partial<Record<Good, number>> }[];
+  neighbours: { surplus: string; wants: string; friendship?: number; fortune?: Fortune; traded: Partial<Record<Good, number>>; sold?: Partial<Record<Good, number>> }[];
 }
 
 /** Friendship as it was at the market's opening, from 0 to 1. */
@@ -186,7 +186,7 @@ export function neighbourToday(state: GameState, i: number): NeighbourToday {
   const today = state.market?.neighbours[i] ?? { surplus: '', wants: '' };
   const village = state.neighbours[i];
   const atOpen = ('friendship' in today ? today.friendship : undefined) ?? friendshipOf(village);
-  return { ...village, fair: village.culture === 'saxon', surplus: today.surplus, wants: today.wants, atOpen, fortune: fortuneOf(state, i, state.market?.day), sold: 'sold' in today ? today.sold : {} };
+  return { ...village, fair: village.culture === 'saxon', surplus: today.surplus, wants: today.wants, atOpen, fortune: ('fortune' in today ? today.fortune : undefined) ?? 'plain', sold: 'sold' in today ? today.sold : {} };
 }
 
 /** Bought goods that have left the stores are no longer counted as bought: what is made after is the village's own. */
@@ -216,7 +216,7 @@ export function openMarket(state: GameState): void {
       const surplus = draw < chance ? specialty : others[Math.floor(((draw - chance) / (1 - chance)) * others.length)];
       const rest = goods.filter((g) => g !== surplus && g !== specialty);
       const want = rest[Math.floor(nextRandom(state) * rest.length)]; // drawn even in a hard year, to keep the stream in step
-      return { surplus, wants: fortune === 'bad' ? 'food' : want, friendship: friendshipOf(n), traded: {} };
+      return { surplus, wants: fortune === 'bad' ? 'food' : want, friendship: friendshipOf(n), fortune, traded: {} };
     }),
   };
 }

@@ -27,11 +27,11 @@ export function fortuneOf(state: GameState, i: number, day = state.day): Fortune
 export function harvestNews(state: GameState): string | undefined {
   if (!harvestOf(state.day)) return undefined;
   const list = (fortune: Fortune) => {
-    const names = foundNeighbours(state).filter((i) => fortuneOf(state, i) === fortune).map((i) => state.neighbours[i].name);
+    const names = foundNeighbours(state).filter((i) => fortuneOf(state, i) === fortune).map((i) => state.neighbours[i].name.replace(/^The /, 'the '));
     return names.length < 2 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
   };
   const good = list('good');
   const bad = list('bad');
-  const parts = [good && `a good harvest at ${good}`, bad && `a bad one at ${bad}`].filter(Boolean);
+  const parts = [good && `a good harvest at ${good}`, bad && `a bad ${good ? 'one' : 'harvest'} at ${bad}`].filter(Boolean);
   return parts.length ? `Word from the neighbours: ${parts.join(', and ')}.` : undefined;
 }

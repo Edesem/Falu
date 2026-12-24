@@ -3,6 +3,7 @@ import { YEAR_DAYS } from './calendar';
 import { fortuneOf, harvestNews, harvestOf, type Fortune } from './fortune';
 import { marketPrice, neighbourToday, openMarket } from './market';
 import { createFullVillage, type GameState } from './state';
+import { helpNeighbour } from './welcoming';
 import { knownNeighbours } from './testing/knownNeighbours';
 import { advanceDay } from './tick';
 
@@ -110,6 +111,28 @@ describe('harvests at market', () => {
   });
 });
 
+describe('harvests and the rest of the village', () => {
+  it('leaves a market opened before harvests were recorded a plain one', () => {
+    const s = village();
+    s.day = dayOf(s, 0, 'bad');
+    openMarket(s);
+    delete s.market!.neighbours[0].fortune;
+    expect(neighbourToday(s, 0).fortune).toBe('plain');
+  });
+
+  it('sends help with a poor harvest to one who had a bad year, never to one who had a good one', () => {
+    for (let year = 0; year < 30; year++) {
+      const s = village();
+      s.day = FIRST_AUTUMN + year * YEAR_DAYS;
+      const fortunes = s.neighbours.map((_, i) => fortuneOf(s, i));
+      if (fortunes.every((f) => f === 'good')) continue;
+      helpNeighbour(s, 'poor-harvest');
+      const helped = fortunes[s.neighbours.findIndex((n) => n.name === s.helped![0].name)];
+      expect(helped).toBe(fortunes.includes('bad') ? 'bad' : 'plain');
+    }
+  });
+});
+
 describe('harvest news', () => {
   it('names only the neighbours found, with the harvest each had', () => {
     const s = village();
@@ -117,6 +140,15 @@ describe('harvest news', () => {
     expect(harvestNews(s)).toContain(s.neighbours[0].name);
     delete s.neighbours[0].foundOn;
     expect(harvestNews(s) ?? '').not.toContain(s.neighbours[0].name);
+  });
+
+  it('reads as a sentence with only one kind of harvest, and keeps “the” small', () => {
+    for (const [fortune, text] of [['good', 'a good harvest at the Saxon market town.'], ['bad', 'a bad harvest at the Saxon market town.']] as const) {
+      const s = village();
+      s.neighbours = [s.neighbours[2]];
+      s.day = dayOf(s, 0, fortune);
+      expect(harvestNews(s)).toBe(`Word from the neighbours: ${text}`);
+    }
   });
 
   it('is nothing before the first autumn', () => {
