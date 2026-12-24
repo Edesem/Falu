@@ -10,6 +10,7 @@ import { plotUnbuilt } from '../sim/sites';
 import { BUILD_CATEGORIES, type BuildEntry } from './buildCategories';
 import { deedProgress, isUnlocked, nodeGranting, nodeState, UNLOCK_NAMES, type Unlockable } from '../sim/progression';
 import { BUILDING_LABELS, fmtCost } from './labels';
+import { isTouchFirst } from './device';
 import { Icon, type IconName } from './icons';
 import { PixelSelect, type PixelOption } from './PixelSelect';
 import { useUi } from './uiState';
@@ -176,7 +177,7 @@ export function BuildMenu() {
     tool?.type === 'path' ? 'Drag to draw a path. Hold Shift for a straight line. Esc to stop.'
     : tool?.type === 'plot' ? 'Click beside a path to mark a plot. Esc to stop.'
     : tool?.type === 'plant' ? `Click open meadow to plant a sapling (${balance.nodes.plant.cost.wood} wood each). It can be cut after ${balance.nodes.plant.cuttableYears * SEASONS.length} seasons. Esc to stop.`
-    : tool?.type === 'building' ? 'Click the map to place. R or E turns it right, Q left (Alt+wheel too). Esc to stop.'
+    : tool?.type === 'building' ? (isTouchFirst() ? 'Tap the map to try a spot, then press Place.' : 'Click the map to place. R or E turns it right, Q left (Alt+wheel too). Esc to stop.')
     : tool?.type === 'remove' ? 'Click a path, an empty plot or an unfinished site to remove it. Esc to stop.'
     : '';
 

@@ -8,6 +8,7 @@ import { decorationsOf } from '../sim/decor';
 import { canWork } from '../sim/jobs';
 import type { OrderTarget } from '../sim/orders';
 import { calendarOf, type Season } from '../sim/calendar';
+import { placeBuildingTool, stagesOnTap } from '../ui/placing';
 import { selectedVillagerIds, useUi } from '../ui/uiState';
 import { boxRect, idsInRect, selectionOf, startsBoxDrag } from './boxSelect';
 import { isLongPress, moveMarkerAt } from './moveMarker';
@@ -963,9 +964,7 @@ export function VillageView() {
             ? store.dispatch({ type: 'markPlot', x, y })
             : tool.type === 'plant'
               ? store.dispatch({ type: 'plantTree', x, y })
-              : tool.moving !== undefined
-                ? store.dispatch({ type: 'moveBuilding', buildingId: tool.moving, x, y, rot: tool.rot })
-                : store.dispatch({ type: 'placeBuilding', kind: tool.kind, x, y, rot: tool.rot, house: tool.house });
+              : placeBuildingTool(store, tool, x, y);
       const noBuilder = !store.state.villagers.some((v) => v.job === 'builder');
       notify(err ?? (tool.type === 'plot' && noBuilder ? 'Marked out. Send a villager to build it, or give someone the builder job.' : null));
       if (!err && tool.type === 'building') uiRef.current.setTool(null);
@@ -974,8 +973,10 @@ export function VillageView() {
     // The tool box follows the pointer; it is redrawn when the tool changes (a turn) while the pointer rests.
     let lastAt: [number, number] | null = null;
     let shownTool: unknown = null;
-    function showTool(tool: ReturnType<typeof useUi>['tool'], at: [number, number] | null) {
+    function showTool(tool: ReturnType<typeof useUi>['tool'], pointer: [number, number] | null) {
       shownTool = tool;
+      // A preview stood by a tap stays put, wherever the finger goes to move the map.
+      const at: [number, number] | null = tool?.type === 'building' && tool.at ? [tool.at.x, tool.at.y] : pointer;
       if (!at || !tool || tool.type === 'path') {
         hover.visible = false;
         ghost.visible = false;
@@ -1082,7 +1083,12 @@ export function VillageView() {
       dragSheep(e);
       // Whatever the left button was doing (a tool, a path stroke, a box, a sheep) ends here.
       if (leftLetGoInChord(e)) onUp(e);
-      const tool = uiRef.current.tool;
+      let tool = uiRef.current.tool;
+      // A mouse moving over the map takes a tapped preview back in hand.
+      if (tool?.type === 'building' && tool.at && e.pointerType === 'mouse') {
+        tool = { ...tool, at: undefined };
+        uiRef.current.setTool(tool);
+      }
       if (stroke && tool?.type === 'path') {
         const at = pointUnder(e);
         stroke.setShiftStraight(e.shiftKey);
@@ -1284,7 +1290,9 @@ export function VillageView() {
         const onMap = document.elementFromPoint(e.clientX, e.clientY) === renderer.domElement;
         const at = onMap && appliesOnRelease(toolPressedAt, { x: e.clientX, y: e.clientY }, e.button) ? pointUnder(e) : null;
         toolPressedAt = null;
-        if (at) applyTool(at[0], at[1]);
+        const { tool } = uiRef.current;
+        if (at && tool?.type === 'building' && stagesOnTap(tool, e.pointerType)) uiRef.current.setTool({ ...tool, at: { x: at[0], y: at[1] } });
+        else if (at) applyTool(at[0], at[1]);
       }
       const down = pressedAt;
       pressedAt = null;
