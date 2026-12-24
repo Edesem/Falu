@@ -13,3 +13,23 @@ describe('existing looks', () => {
     expect(looks).toMatchSnapshot();
   });
 });
+
+// From the 18th-century plates named in saxon.json.
+describe('Saxon dress', () => {
+  const dress = (woman: boolean, wearer?: Parameters<typeof outfitFor>[3]) => outfitFor('saxon', woman, 1, wearer);
+  const married = { stage: 'adult', married: true, widowed: false } as const;
+  const elder = { stage: 'elder', married: true, widowed: false } as const;
+
+  it('has a black skirt and vest and a gold belt, with a red-pink apron and red boots before marriage', () => {
+    expect(dress(true)).toMatchObject({ skirt: ['#2b2829'], vest: '#1c1a19', belt: '#b8902f', apron: '#b0486a', boots: '#a9261c' });
+  });
+
+  it('changes to a blue apron and black boots on marriage, and keeps them in old age', () => {
+    for (const wearer of [married, elder]) expect(dress(true, wearer)).toMatchObject({ apron: '#2f5080', boots: '#171412' });
+  });
+
+  it('gives the men a grey-blue vest and a belt, and an elder a blue fur cap and a beard', () => {
+    expect(dress(false)).toMatchObject({ vest: '#56697c', belt: '#5a3a22', hat: 'felt' });
+    expect(dress(false, elder)).toMatchObject({ hat: 'lambCap', hatColor: '#2f5080', facialHair: 'beard' });
+  });
+});

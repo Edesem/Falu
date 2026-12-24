@@ -869,9 +869,11 @@ Age and status show through dress too, which is real and makes a great visual sy
 | **Mezőség (wider)** | Bright red skirts for young women at field work, dark for older women; embroidered sheepskin vests | Young men's shirts tied with red at the neck, older men's with black; sheepskin vests with appliqué | [Lexikon](https://mek.oszk.hu/02100/02115/html/1-1948.html), [bunda vests](https://mek.oszk.hu/02100/02115/html/1-969.html) |
 | **Székely** | Striped homespun skirt with matching apron; black lace-edged cap tied under the chin, with a kerchief over it; black velvet stripes on the vest; red boots for girls and young wives | Tight white wool trousers (*harisnya*) whose cord colour showed rank; felt hat (fur cap in winter); sleeveless sheepskin vest; wide leather belt | [Lexikon](https://mek.oszk.hu/02100/02115/html/4-1597.html) |
 | **Maros-Küküllő** | Needs research | Needs research | Open question |
+| **Saxon** | Black skirt and vest, gold belt; red-pink apron and red boots for the unmarried, blue apron and black boots for the married | Grey-blue vest and belt; elders a blue fur cap and a beard | 18th-century plates, see [look references](look-references.md) |
+| **Roma** | Many-coloured dresses (no source) | Blue shirts, wide-brimmed hats (no source) | Open: the 18th-century plates show something else |
 | **Romanian (Transylvanian)** | Embroidered blouse (*ie*), apron panels front and back (*catrință*), sheepskin coat (*cojoc*), often with red embroidery and tassels in some areas | White shirt and trousers, hat (*clop*), leather sandals (*opinci*) or boots, sheepskin coat | [Romanian dress](<https://en.wikipedia.org/wiki/Clop_(hat)>), [Museum of the Romanian Peasant](https://artsandculture.google.com/story/fQWRO6DgyQfjJQ) |
 
-These are 19th–20th century descriptions and vary by village. Treat this as a starting sheet, then check each look against museum photos before making final art.
+These are 19th–20th century descriptions and vary by village. Treat this as a starting sheet, then check each look against museum photos before making final art. What has been checked so far, for houses and dress, and where the game differs, is in [look references](look-references.md).
 
 ### How it's built (mostly code, not AI images)
 

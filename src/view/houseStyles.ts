@@ -27,6 +27,34 @@ export interface HouseStyle {
 
 export const HOUSE_STYLES = data as Record<string, HouseStyle>;
 
+const VALUES: Record<string, string[]> = {
+  gate: ['szekely', 'timber', 'carvedWalkers'],
+  shutters: ['embroidered'],
+  porch: ['balustrade', 'carvedPosts'],
+  facade: ['band', 'stepped', 'plasterGable'],
+};
+
+/** What is wrong with an entry of `houseStyles.json`, in words; nothing wrong gives an empty list. */
+export function houseStyleProblems(style: HouseStyle): string[] {
+  const problems: string[] = [];
+  for (const [key, value] of Object.entries(style)) {
+    if (VALUES[key]) {
+      if (!VALUES[key].includes(value as string)) problems.push(`${key}: no such value "${String(value)}"`);
+    } else if (!['roof', 'longHouse', 'source', 'checked'].includes(key)) problems.push(`${key}: no such part`);
+  }
+  if (style.roof) {
+    for (const [key, value] of Object.entries(style.roof)) {
+      if (!['hip', 'thatchPitch', 'shinglePitch'].includes(key)) problems.push(`roof.${key}: no such part`);
+      else if (key !== 'hip' && !(typeof value === 'number' && value > 0)) problems.push(`roof.${key}: must be above 0`);
+    }
+    if (!(style.roof.hip >= 0 && style.roof.hip <= 1)) problems.push('roof.hip: must be from 0 to 1');
+  }
+  if (style.longHouse !== undefined && typeof style.longHouse !== 'boolean') problems.push('longHouse: must be true or false');
+  if (typeof style.source !== 'string' || !style.source.trim()) problems.push('source: say where the look comes from');
+  if (typeof style.checked !== 'boolean') problems.push('checked: must be true or false');
+  return problems;
+}
+
 /** A house no family has moved into yet is drawn as the common one, so it does not change its shape when one does. */
 export function houseStyleFor(home: Home | undefined): HouseStyle {
   if (!home) return HOUSE_STYLES.hungarian;

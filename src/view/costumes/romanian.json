@@ -1,5 +1,5 @@
 {
-  "source": "Design doc, Signature looks: ie blouse, catrință aprons front and back, cojoc sheepskin coat, clop hat (https://en.wikipedia.org/wiki/Clop_(hat)) and the Museum of the Romanian Peasant (https://artsandculture.google.com/story/fQWRO6DgyQfjJQ).",
+  "source": "Design doc, Signature looks: ie blouse, catrință aprons front and back, cojoc sheepskin coat, clop hat (https://en.wikipedia.org/wiki/Clop_(hat)) and the Museum of the Romanian Peasant (https://artsandculture.google.com/story/fQWRO6DgyQfjJQ). 18th-century plates, broadly agreeing: https://commons.wikimedia.org/wiki/File:Costume_of_a_Roumanian_woman,_district_of_Fogaras.jpg, https://commons.wikimedia.org/wiki/File:Costume_of_a_Roumanian_man_of_Transylvania.jpg and https://commons.wikimedia.org/wiki/File:Costume_of_a_Romanian_shepherd.jpg",
   "checked": false,
   "palettes": {"stitch": ["#b3261e", "#1c1a19", "#e8b923"]},
   "women": {"shirt": "#f2efe6", "legs": "#3a302a", "skirt": ["#1c1a19", "#b3261e"], "belt": "#b3261e", "hat": "none", "hatColor": "#f2efe6", "facialHair": "none", "apron": "#a62b24", "backApron": true, "vest": "#d8cbab", "trim": "#a62b24"},

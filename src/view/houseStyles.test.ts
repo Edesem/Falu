@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { addBuilding } from '../sim/building';
@@ -9,7 +9,7 @@ import { buildingKey, buildingModel, buildingModelUnmerged, type BuildingLook } 
 import { longHouseSpot, parseLongHouse, setLongHouseModel } from './longHouse';
 import { ADULT_HEIGHT } from './scale';
 import { houseDoor } from '../sim/doors';
-import { HOUSE_STYLES, STYLE_SAMPLES, houseStyleFor, type Home } from './houseStyles';
+import { HOUSE_STYLES, STYLE_SAMPLES, houseStyleFor, houseStyleProblems, type Home, type HouseStyle } from './houseStyles';
 
 HTMLCanvasElement.prototype.getContext = (() => null) as never;
 
@@ -38,6 +38,39 @@ const szekely: Home = { culture: 'hungarian', style: 'szekely' };
 const kalotaszeg: Home = { culture: 'hungarian', style: 'kalotaszeg' };
 const romanian: Home = { culture: 'romanian' };
 const saxon: Home = { culture: 'saxon' };
+
+describe('the sources of the house styles', () => {
+  const good: HouseStyle = { roof: { hip: 1 }, source: 'A book, page 1', checked: false };
+  const problems = (change: object) => houseStyleProblems({ ...good, ...change } as HouseStyle);
+
+  it.each(Object.keys(HOUSE_STYLES))('are written down for %s', (name) => {
+    expect(houseStyleProblems(HOUSE_STYLES[name])).toEqual([]);
+  });
+
+  it('are refused when an entry is not sound', () => {
+    expect(problems({})).toEqual([]);
+    expect(problems({ source: undefined })).not.toEqual([]);
+    expect(problems({ source: ' ' })).not.toEqual([]);
+    expect(problems({ checked: undefined })).not.toEqual([]);
+    expect(problems({ checked: 'yes' })).not.toEqual([]);
+    expect(problems({ chimney: 'tall' })).not.toEqual([]);
+    expect(problems({ gate: 'iron' })).not.toEqual([]);
+    expect(problems({ porch: 'none' })).not.toEqual([]);
+    expect(problems({ facade: 'brick' })).not.toEqual([]);
+    expect(problems({ shutters: 'plain' })).not.toEqual([]);
+    expect(problems({ longHouse: 'no' })).not.toEqual([]);
+    expect(problems({ roof: { hip: 1.5 } })).not.toEqual([]);
+    expect(problems({ roof: { hip: -0.1 } })).not.toEqual([]);
+    expect(problems({ roof: {} })).not.toEqual([]);
+    expect(problems({ roof: { hip: 1, thatchPitch: 0 } })).not.toEqual([]);
+    expect(problems({ roof: { hip: 1, slope: 2 } })).not.toEqual([]);
+  });
+
+  it('no longer use the Székely gate page that does not exist', () => {
+    const files = ['houseStyles.json', ...readdirSync('src/view/costumes').map((f) => `costumes/${f}`)];
+    for (const file of files) expect(readFileSync(`src/view/${file}`, 'utf8'), file).not.toContain('wiki/Sz%C3%A9kely_gate');
+  });
+});
 
 describe('house styles by culture', () => {
   it('come from data: a regional style first, else the people’s own', () => {
@@ -180,12 +213,10 @@ describe('house styles by culture', () => {
 
 describe('the screenshot sheet’s columns', () => {
   it('include every style that changes how a house looks', () => {
-    const shown = STYLE_SAMPLES.map((s) => houseStyleFor(s.home));
-    for (const [key, style] of Object.entries(HOUSE_STYLES)) {
-      const changesTheLook = Object.keys(style).some((field) => field !== 'source' && field !== 'checked');
-      if (changesTheLook) expect(shown, key).toContainEqual(style);
-    }
-    expect(shown, 'the common house').toContainEqual(HOUSE_STYLES.hungarian);
+    // Where a look comes from is not part of the look.
+    const parts = ({ source: _source, checked: _checked, ...rest }: HouseStyle) => rest;
+    const shown = STYLE_SAMPLES.map((s) => parts(houseStyleFor(s.home)));
+    for (const [key, style] of Object.entries(HOUSE_STYLES)) expect(shown, key).toContainEqual(parts(style));
   });
 });
 
