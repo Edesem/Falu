@@ -36,7 +36,7 @@ const FOREARM = 0.058;
 const shade = (hex: string, k: number) => `#${new THREE.Color(hex).multiplyScalar(k).getHexString()}`;
 
 /** Hats by culture, sitting on a head whose middle is at the origin: a fedora, a lambskin cap, a long-brimmed hat, a felt hat or a headscarf. */
-function hat(g: THREE.Object3D, o: Outfit, hair: THREE.Material): void {
+function hat(g: THREE.Object3D, o: Outfit, hair: THREE.Material, woman: boolean): void {
   const c = mat(o.hatColor || '#22201e');
   const band = mat(o.hatBand || o.hatColor || '#22201e');
   const depth = 1.16;
@@ -74,13 +74,14 @@ function hat(g: THREE.Object3D, o: Outfit, hair: THREE.Material): void {
       part(g, cone(0.0235, 0.046, 8), c, 0, -0.03, -0.021, [Math.PI + 0.12, 0, 0]).scale.z = 0.3;
       break;
     }
-    default: {
-      // Hair parted in the middle, a low knot at the nape and a plait down the back.
+    default:
       hatGroup.removeFromParent();
-      part(g, womensHair(), hair);
-      part(g, blob(0.0115, 0.0105, 0.0085), hair, 0, -0.006, -0.0275);
-      for (let i = 0; i < 6; i++) part(g, blob(0.0062 - i * 0.0004, 0.0068, 0.0052), hair, (i % 2 ? 1 : -1) * 0.0012, -0.018 - i * 0.0095, -0.0275 - Math.min(i, 2) * 0.0018);
-    }
+  }
+  // Hair goes by sex, not by the hat: parted in the middle, a low knot at the nape and a plait down the back. A kerchief covers it.
+  if (woman && o.hat !== 'kerchief') {
+    part(g, womensHair(), hair);
+    part(g, blob(0.0115, 0.0105, 0.0085), hair, 0, -0.006, -0.0275);
+    for (let i = 0; i < 6; i++) part(g, blob(0.0062 - i * 0.0004, 0.0068, 0.0052), hair, (i % 2 ? 1 : -1) * 0.0012, -0.018 - i * 0.0095, -0.0275 - Math.min(i, 2) * 0.0018);
   }
 }
 
@@ -123,7 +124,7 @@ function buildHead(o: Outfit, skinColor: string, hairColor: string, woman: boole
   part(g, box(0.0095, 0.0014, 0.0022), lip, 0, -0.0152, 0.0228);
   if (!woman) part(g, mensHair(), hair);
   if (!child) facialHair(g, o, hair);
-  hat(g, o, hair);
+  hat(g, o, hair, woman);
   return g;
 }
 

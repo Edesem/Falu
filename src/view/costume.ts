@@ -10,7 +10,7 @@ export const FOOTWEAR = ['boots', 'opinci'] as const;
 type Colour = string | { pick: string; salt: number };
 /** A shape name, or one of two chosen per villager. */
 type Choice = string | { chance: number; salt: number; then: string; else: string };
-/** Skirt bands from top to bottom: listed, or `fewest` to `most` different colours of a palette. */
+/** Skirt bands from top to bottom: listed, or `fewest` to `most` bands stepping through a palette (a colour can come back). */
 type Bands = string[] | { mix: string; salt: number; fewest: number; most: number };
 
 /** The garments of one sex, as a costume file lists them. */
@@ -19,10 +19,13 @@ export interface Dress {
   legs: Colour;
   vest?: Colour;
   belt?: Colour;
+  /** Women only. */
   apron?: Colour;
+  /** Women only. */
   skirt?: Bands;
   /** Men only: the shirt worn outside the trousers, under a broad belt. */
   longShirt?: boolean;
+  /** Men only. */
   footwear?: Choice;
   hat: Choice;
   hatColor?: Colour;
@@ -46,7 +49,7 @@ export interface Costume {
   patterns: string[];
 }
 
-/** Every file in costumes/, by its name: adding a people's dress is adding a file. */
+/** Every file in costumes/, by its name, which is the culture it dresses: a new file is read with no other change here. */
 export const COSTUMES: Record<string, Costume> = Object.fromEntries(
   Object.entries(import.meta.glob<Costume>('./costumes/*.json', { eager: true, import: 'default' })).map(([path, c]) => [path.slice(path.lastIndexOf('/') + 1, -'.json'.length), c]),
 );
@@ -91,39 +94,66 @@ export function dress(costume: Costume, woman: boolean, id: number, wearer: Wear
 
 const HEX = /^#[0-9a-f]{6}$/i;
 
+const BOTH = ['shirt', 'legs', 'vest', 'belt', 'hat', 'hatColor', 'hatBand', 'facialHair'];
+const GARMENTS = { women: [...BOTH, 'apron', 'skirt'], men: [...BOTH, 'longShirt', 'footwear'] };
+const STAGES: AgeGroup[] = ['child', 'adult', 'elder'];
+
 /** What is wrong with a costume file, in words; empty when nothing is. */
 export function costumeProblems(costume: Costume): string[] {
   const problems: string[] = [];
   const palettes = costume.palettes ?? {};
+  const variants = costume.variants ?? [];
+  if (!costume.variants) problems.push('no variants list');
   const hex = (c: string, where: string) => {
     if (!HEX.test(c)) problems.push(`${where}: "${c}" is not a #rrggbb colour`);
   };
   const paletteNamed = (name: string, where: string) => {
     if (!palettes[name]?.length) problems.push(`${where}: no palette "${name}"`);
   };
-  const check = (d: Partial<Dress>, where: string) => {
+  const names = (c: Choice) => (typeof c === 'string' ? [c] : [c.then, c.else]);
+  const check = (d: Partial<Dress>, side: 'women' | 'men', where: string) => {
+    for (const key of Object.keys(d)) if (!GARMENTS[side].includes(key)) problems.push(`${where}.${key}: ${side} have no such garment`);
     for (const key of ['shirt', 'legs', 'vest', 'belt', 'apron', 'hatColor', 'hatBand'] as const) {
       const c = d[key];
       if (typeof c === 'string') hex(c, `${where}.${key}`);
       else if (c) paletteNamed(c.pick, `${where}.${key}`);
     }
-    if (Array.isArray(d.skirt)) d.skirt.forEach((c) => hex(c, `${where}.skirt`));
-    else if (d.skirt) paletteNamed(d.skirt.mix, `${where}.skirt`);
+    if (Array.isArray(d.skirt)) {
+      if (!d.skirt.length) problems.push(`${where}.skirt: no bands`);
+      d.skirt.forEach((c) => hex(c, `${where}.skirt`));
+    } else if (d.skirt) {
+      paletteNamed(d.skirt.mix, `${where}.skirt`);
+      if (!(d.skirt.fewest >= 1 && d.skirt.fewest <= d.skirt.most)) problems.push(`${where}.skirt: fewest must be from 1 to most`);
+    }
     const shapes = { hat: HATS, facialHair: FACIAL_HAIR, footwear: FOOTWEAR };
     for (const key of ['hat', 'facialHair', 'footwear'] as const) {
       const c = d[key];
       if (c === undefined) continue;
-      for (const name of typeof c === 'string' ? [c] : [c.then, c.else]) {
-        if (!(shapes[key] as readonly string[]).includes(name)) problems.push(`${where}.${key}: no shape "${name}"`);
-      }
+      for (const name of names(c)) if (!(shapes[key] as readonly string[]).includes(name)) problems.push(`${where}.${key}: no shape "${name}"`);
     }
+  };
+  /** A headscarf is all cloth, so it needs a colour of its own. */
+  const kerchief = (d: Partial<Dress>, where: string) => {
+    if (d.hat && names(d.hat).includes('kerchief') && !d.hatColor) problems.push(`${where}: a kerchief needs a hatColor`);
   };
   for (const [name, p] of Object.entries(palettes)) p.forEach((c) => hex(c, `palettes.${name}`));
   for (const side of ['women', 'men'] as const) {
     for (const key of ['shirt', 'legs', 'hat', 'facialHair'] as const) if (costume[side]?.[key] === undefined) problems.push(`${side}: no ${key}`);
-    check(costume[side] ?? {}, side);
-    costume.variants.forEach((v, i) => check(v[side] ?? {}, `variants[${i}].${side}`));
+    check(costume[side] ?? {}, side, side);
+    kerchief(costume[side] ?? {}, side);
+    variants.forEach((v, i) => {
+      check(v[side] ?? {}, side, `variants[${i}].${side}`);
+      kerchief({ ...costume[side], ...v[side] }, `variants[${i}].${side}`);
+    });
   }
+  variants.forEach(({ when, ...rest }, i) => {
+    const where = `variants[${i}]`;
+    for (const key of Object.keys(rest)) if (key !== 'women' && key !== 'men') problems.push(`${where}: unknown key "${key}"`);
+    for (const key of Object.keys(when ?? {})) if (key !== 'stage' && key !== 'married') problems.push(`${where}.when: unknown condition "${key}"`);
+    if (!when) problems.push(`${where}: no when`);
+    if (when?.stage !== undefined && !STAGES.includes(when.stage)) problems.push(`${where}.when.stage: no age group "${when.stage}"`);
+    if (when?.married !== undefined && typeof when.married !== 'boolean') problems.push(`${where}.when.married: true or false`);
+  });
   if (!costume.women?.skirt) problems.push('women: no skirt');
   return problems;
 }

@@ -37,6 +37,29 @@ describe('costume data', () => {
     for (const s of shirts) expect(picking.palettes!.bright).toContain(s);
   });
 
+  const problemsIn = (change: object) => costumeProblems({ ...costume, ...change } as unknown as Costume).join('\n');
+
+  it('refuses a variant with a condition or garment it does not know', () => {
+    expect(problemsIn({ variants: [{ when: { maried: true }, women: { hat: 'kerchief' } }] })).toContain('maried');
+    expect(problemsIn({ variants: [{ when: { stage: 'old' } }] })).toContain('old');
+    expect(problemsIn({ variants: [{ when: { married: 'yes' } }] })).toContain('married');
+    expect(problemsIn({ variants: [{ when: {}, womens: {} }] })).toContain('womens');
+    expect(problemsIn({ men: { ...costume.men, hatColour: '#000000' } })).toContain('hatColour');
+  });
+
+  it('refuses garments the figures of that sex do not wear', () => {
+    expect(problemsIn({ women: { ...costume.women, footwear: 'opinci' } })).toContain('footwear');
+    expect(problemsIn({ men: { ...costume.men, apron: '#000000' } })).toContain('apron');
+  });
+
+  it('refuses what cannot be drawn', () => {
+    expect(problemsIn({ women: { ...costume.women, skirt: [] } })).toContain('skirt');
+    expect(problemsIn({ women: { ...costume.women, hat: 'kerchief' } })).toContain('hatColor');
+    expect(problemsIn({ variants: [{ when: {}, women: { hat: 'kerchief' } }] })).toContain('hatColor');
+    expect(problemsIn({ women: { ...costume.women, skirt: { mix: 'bright', salt: 1, fewest: 3, most: 2 } } })).toContain('fewest');
+    expect(problemsIn({ variants: undefined })).toContain('variants');
+  });
+
   it('names what is wrong with a bad file', () => {
     const bad = {
       ...costume,
@@ -79,6 +102,22 @@ describe('figures and costume data', () => {
   it('dresses an elder from the elder variant', () => {
     saxon.variants = [{ when: { stage: 'elder' }, women: { hatColor: '#123456' } }];
     expect(hatColours(makePersonUnmerged({ ...v, age: 70 }, 'saxon'))).toContain('#123456');
+  });
+
+  it('gives hair by sex, whatever the hat', () => {
+    const meshes = (woman: boolean, hat: string) => {
+      const before = { men: saxon.men, women: saxon.women };
+      saxon[woman ? 'women' : 'men'] = { ...saxon[woman ? 'women' : 'men'], hat, hatColor: '#123456' };
+      let n = 0;
+      makePersonUnmerged({ ...v, name: woman ? 'Anna' : 'János' }, 'saxon').userData.head.traverse((o) => {
+        if ((o as THREE.Mesh).isMesh) n++;
+      });
+      Object.assign(saxon, before);
+      return n;
+    };
+    // A plait is eight parts: hair, knot and six links. A felt hat is a hat and its ribbon.
+    expect(meshes(true, 'felt')).toBe(meshes(true, 'none') + 2);
+    expect(meshes(false, 'felt')).toBe(meshes(false, 'none') + 2);
   });
 
   it('gets the cut of the shirt and the footwear from the file', () => {
