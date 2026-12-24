@@ -45,6 +45,8 @@ export const LARGE_HOUSE_EXTRA = 0.91;
 const STRETCH_FROM = 0.385;
 /** The thatch is cut further forward, behind the chimney and before its back hip begins, so only the ridge grows longer. */
 const THATCH_STRETCH_FROM = 0.08;
+/** Above this there is only the roof (the ridge's poles), which is cut where the thatch is, whatever it is made of. */
+const ROOF_ONLY_ABOVE = 0.6;
 
 export function longHouseScale(large: boolean): THREE.Vector3 {
   return large ? new THREE.Vector3(1.1, 1, 1) : new THREE.Vector3(1, 1, 1);
@@ -65,7 +67,7 @@ function stretched(g: THREE.BufferGeometry, from: number): THREE.BufferGeometry 
   if (!out) {
     out = markShared(g.clone());
     const at = out.getAttribute('position') as THREE.BufferAttribute;
-    for (let i = 0; i < at.count; i++) if (at.getZ(i) > from) at.setZ(i, at.getZ(i) + LARGE_HOUSE_EXTRA);
+    for (let i = 0; i < at.count; i++) if (at.getZ(i) > (at.getY(i) > ROOF_ONLY_ABOVE ? THATCH_STRETCH_FROM : from)) at.setZ(i, at.getZ(i) + LARGE_HOUSE_EXTRA);
     at.needsUpdate = true;
     out.computeBoundingBox();
     out.computeBoundingSphere();

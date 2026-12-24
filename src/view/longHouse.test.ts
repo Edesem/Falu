@@ -63,6 +63,21 @@ describe('which houses are long houses', () => {
 });
 
 describe('a large house’s roof', () => {
+  it('carries the pole at the back of the ridge to the ridge’s new end', async () => {
+    const model = await modelFromDisk();
+    const wood = model.parts.find((p) => p.name === 'darkwood')!.geometry.getAttribute('position');
+    const holder = new THREE.Group();
+    const built = addLongHouse(holder, { ...model, parts: model.parts.filter((p) => p.name === 'darkwood') }, { darkwood: new THREE.MeshBasicMaterial() }, true);
+    const large = (built.children[0] as THREE.Mesh).geometry.getAttribute('position');
+    let poles = 0;
+    for (let i = 0; i < wood.count; i++) {
+      if (wood.getY(i) < 0.6 || wood.getZ(i) < 0.1) continue;
+      poles++;
+      expect(large.getZ(i) - wood.getZ(i)).toBeCloseTo(LARGE_HOUSE_EXTRA);
+    }
+    expect(poles).toBeGreaterThan(0);
+  });
+
   it('only has its ridge longer: the back slope keeps its shape', async () => {
     const model = await modelFromDisk();
     const thatch = model.parts.find((p) => p.name === 'thatch')!.geometry.getAttribute('position');
