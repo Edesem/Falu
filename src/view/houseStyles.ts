@@ -1,0 +1,26 @@
+import type { Culture } from '../sim/state';
+import type { HungarianStyle } from '../sim/regionalStyles';
+import data from './houseStyles.json';
+
+/** Whose house it is, which decides how its parts look (see `houseStyles.json`). */
+export interface Home {
+  culture: Culture;
+  style?: HungarianStyle;
+}
+
+/** What a people does differently to the parts of a house; a part left out is drawn the common way. */
+export interface HouseStyle {
+  gate?: 'szekely' | 'timber';
+  shutters?: 'embroidered';
+  porch?: 'balustrade';
+  facade?: 'band' | 'stepped';
+  source?: string;
+  checked?: boolean;
+}
+
+export const HOUSE_STYLES = data as Record<string, HouseStyle>;
+
+export function houseStyleFor(home: Home | undefined): HouseStyle {
+  if (!home) return {};
+  return (home.style && HOUSE_STYLES[`${home.culture}-${home.style}`]) || HOUSE_STYLES[home.culture] || {};
+}

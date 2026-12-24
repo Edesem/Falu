@@ -1,0 +1,70 @@
+// @vitest-environment jsdom
+import * as THREE from 'three';
+import { addBuilding } from '../sim/building';
+import type { HouseOptions } from '../sim/map';
+import { createInitialState } from '../sim/state';
+import { buildingKey, buildingModel, buildingModelUnmerged, type BuildingLook } from './buildings';
+import { HOUSE_STYLES, houseStyleFor, type Home } from './houseStyles';
+
+HTMLCanvasElement.prototype.getContext = (() => null) as never;
+
+const state = createInitialState(1, 'x');
+const house = addBuilding(state, 'house', { x: 30, y: 30, rot: 0 }, { done: true });
+const upgraded: HouseOptions = { size: 'small', roof: 'shingle', porch: true, gate: true, shutters: '#3b6ea5' };
+const look = (home?: Home): BuildingLook => ({ season: 'summer', inhabited: true, festive: false, familyColor: '#3b6ea5', home });
+const build = (home?: Home, opts: HouseOptions = upgraded) => buildingModelUnmerged(state, { ...house, house: opts }, look(home));
+const named = (g: THREE.Object3D, name: string) => {
+  let n = 0;
+  g.traverse((o) => void (o.name === name && n++));
+  return n;
+};
+const szekely: Home = { culture: 'hungarian', style: 'szekely' };
+const kalotaszeg: Home = { culture: 'hungarian', style: 'kalotaszeg' };
+const romanian: Home = { culture: 'romanian' };
+const saxon: Home = { culture: 'saxon' };
+
+describe('house styles by culture', () => {
+  it('come from data: a regional style first, else the people’s own', () => {
+    expect(houseStyleFor(szekely)).toBe(HOUSE_STYLES['hungarian-szekely']);
+    expect(houseStyleFor({ culture: 'hungarian', style: 'szek' })).toBe(HOUSE_STYLES.hungarian);
+    expect(houseStyleFor(saxon)).toBe(HOUSE_STYLES.saxon);
+    expect(houseStyleFor(undefined)).toEqual({});
+  });
+
+  it('give a Székely family a great carved gate with a dovecote', () => {
+    expect(named(build(szekely), 'gateDovecote')).toBeGreaterThan(0);
+    expect(named(build(kalotaszeg), 'gateDovecote')).toBe(0);
+  });
+
+  it('give a Kalotaszeg family a plain timber gate and embroidered shutters', () => {
+    const g = build(kalotaszeg);
+    expect(named(g, 'gateCap')).toBe(0);
+    expect(named(g, 'gateBeam')).toBe(1);
+    expect(named(g, 'embroidery')).toBeGreaterThan(0);
+    expect(named(build(undefined), 'gateCap')).toBeGreaterThan(0);
+    expect(named(build(undefined), 'embroidery')).toBe(0);
+  });
+
+  it('paint a Romanian house’s facade band and rail its porch', () => {
+    expect(named(build(romanian), 'facadeBand')).toBeGreaterThan(0);
+    expect(named(build(romanian), 'balustrade')).toBeGreaterThan(0);
+    expect(named(build(saxon), 'facadeBand')).toBe(0);
+    expect(named(build(saxon), 'balustrade')).toBe(0);
+  });
+
+  it('step a Saxon house’s gable, except over thatch', () => {
+    expect(named(build(saxon), 'steppedGable')).toBeGreaterThan(0);
+    expect(named(build(saxon, { ...upgraded, porch: false, roof: 'thatch' }), 'steppedGable')).toBe(0);
+    expect(named(build(romanian), 'steppedGable')).toBe(0);
+  });
+
+  it('redraw the house when another family’s style moves in, and keep it cheap to draw', () => {
+    const b = { ...house, house: upgraded };
+    expect(buildingKey(b, look(szekely))).not.toBe(buildingKey(b, look(saxon)));
+    for (const home of [szekely, kalotaszeg, romanian, saxon]) {
+      let meshes = 0;
+      buildingModel(state, b, look(home)).traverse((o) => void ((o as THREE.Mesh).isMesh && meshes++));
+      expect(meshes).toBeLessThanOrEqual(18);
+    }
+  });
+});
