@@ -140,6 +140,13 @@ describe('workshops', () => {
 });
 
 describe('product data', () => {
+  it('the limits leave room for fish, carving, fruit and pálinka (epic #60)', () => {
+    const { total, shown } = balance.productLimits;
+    expect(total - Object.keys(balance.products).length).toBeGreaterThanOrEqual(4);
+    const listed = Object.values(productDefs()).filter((d) => d.shown !== false && d.learnedWith !== undefined);
+    expect(shown - listed.length).toBeGreaterThanOrEqual(3); // fruit is an ingredient; the other three are listed
+  });
+
   it('the real balance stays within the product limits', () => {
     expect(Object.keys(balance.products).length).toBeLessThanOrEqual(balance.productLimits.total);
     // The stock bar and the market list every learned one, so the data is what keeps that list short.
