@@ -1,5 +1,5 @@
 import balance from './balance.json';
-import { departingCarts } from './departures';
+import { departingCarts, outermost } from './departures';
 import { blockedAt } from './pathfinding';
 import { deserialize, serialize } from './save';
 import { activeFamilies, createInitialState, type GameState } from './state';
@@ -72,7 +72,7 @@ describe('the cart of a family moving away', () => {
 
 describe('the way the cart takes', () => {
   /** The morning after, on a bare map with these streets; the family's door stays where it was. */
-  function onStreets(paths: { points: [number, number][]; built?: number }[], ponds: number[] = []) {
+  function onStreets(paths: { points: [number, number][]; built?: number }[], ponds: number[] = [], lake: [number, number][][] = []) {
     const s = createInitialState(3, 'Test');
     const f = activeFamilies(s)[0];
     const house = houseOf(s, f)!;
@@ -80,6 +80,7 @@ describe('the way the cart takes', () => {
     s.plots = [];
     s.nodes = [];
     s.map.regions = ponds.map((x) => ({ kind: 'pond' as const, points: [[x - 1, 0], [x + 1, 0], [x + 1, 80], [x - 1, 80]] as [number, number][] }));
+    s.map.regions.push(...lake.map((points) => ({ kind: 'pond' as const, points })));
     s.map.streams = [];
     Object.assign(s.map, { width: 80, height: 80 });
     Object.assign(house, { x: 40, y: 43, rot: 0 });
@@ -119,6 +120,15 @@ describe('the way the cart takes', () => {
     for (const [x, y] of drive(s)) expect(blockedAt(s, x, y)).toBe(false);
   });
 
+  it('does not go the long way round to get on past the end of the street', () => {
+    // A narrow arm of the lake just past the end, open ground beyond it, and a long way round.
+    const s = onStreets([{ points: [[38, 40], [54, 40]] }], [], [[[55, 25], [56, 25], [56, 55], [55, 55]]]);
+    for (const [x, y] of drive(s)) {
+      expect(x).toBeLessThan(55);
+      expect(Math.abs(y - 40)).toBeLessThan(4);
+    }
+  });
+
   it('takes a street it can walk to, not a nearer one across water', () => {
     const s = onStreets(
       [
@@ -145,5 +155,19 @@ describe('the way the cart takes', () => {
     const [a] = departingCarts(s, 0.01);
     const [b] = departingCarts(s, 0.012);
     expect(b.travelled - a.travelled).toBeCloseTo(gap(a.at, b.at), 2);
+  });
+});
+
+describe('the end of the street the cart makes for', () => {
+  const map = { width: 80, height: 80 };
+  /** A way ending `inFromEdge` from the left edge, `length` long. */
+  const way = (inFromEdge: number, length: number): [number, number][] => [[inFromEdge + length, 40], [inFromEdge, 40]];
+
+  it('is the shortest way among those ending about as far out as the furthest', () => {
+    const best = way(10, 30);
+    const near = way(10.4, 20);
+    const short = way(10.8, 10);
+    expect(outermost(map, [best, near, short])).toBe(near);
+    expect(outermost(map, [short, near, best])).toBe(near);
   });
 });
