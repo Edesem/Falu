@@ -27,6 +27,12 @@ const meshesNamed = (g: THREE.Object3D, name: string) => {
   g.traverse((o) => void (o.name === name && out.push(o)));
   return out;
 };
+const boxOfName = (g: THREE.Object3D, name: string) => {
+  g.updateMatrixWorld(true);
+  const box = new THREE.Box3();
+  g.traverse((o) => void (o.name === name && box.expandByObject(o, true)));
+  return box;
+};
 const szekely: Home = { culture: 'hungarian', style: 'szekely' };
 const kalotaszeg: Home = { culture: 'hungarian', style: 'kalotaszeg' };
 const romanian: Home = { culture: 'romanian' };
@@ -64,11 +70,32 @@ describe('house styles by culture', () => {
     expect((beam.material as THREE.MeshStandardMaterial).color.getHexString()).toBe('3b6ea5'); // still the family’s colour
   });
 
-  it('paint a Romanian house’s facade band and rail its porch', () => {
-    expect(named(build(romanian), 'facadeBand')).toBeGreaterThan(0);
-    expect(named(build(romanian), 'balustrade')).toBeGreaterThan(0);
+  it('give a Romanian house a painted band, a full hip and carved porch posts with no rail', () => {
+    const g = build(romanian);
+    expect(named(g, 'facadeBand')).toBeGreaterThan(0);
+    expect(named(g, 'porchNotch')).toBeGreaterThanOrEqual(named(g, 'porchPost') * 2);
+    expect(named(g, 'porchSill')).toBe(1);
+    expect(named(g, 'balustrade')).toBe(0);
     expect(named(build(saxon), 'facadeBand')).toBe(0);
-    expect(named(build(saxon), 'balustrade')).toBe(0);
+    expect(named(build(saxon), 'porchNotch')).toBe(0);
+    // No gable shows at the street end.
+    const ridge = (home?: Home) => boxOfName(build(home), 'ridge').getSize(new THREE.Vector3()).z;
+    expect(ridge(romanian)).toBeLessThan(ridge(saxon) - 0.15);
+  });
+
+  it('give a Romanian thatch a taller roof than its shingles', () => {
+    const top = (roof: 'thatch' | 'shingle') => boxOfName(build(romanian, { ...upgraded, porch: false, roof }), 'roofSlope').max.y;
+    expect(top('thatch')).toBeGreaterThan(top('shingle') + 0.05);
+  });
+
+  it('still know how to rail a porch, for a style that asks', () => {
+    const was = HOUSE_STYLES.romanian;
+    HOUSE_STYLES.romanian = { porch: 'balustrade' };
+    try {
+      expect(named(build(romanian), 'balustrade')).toBeGreaterThan(0);
+    } finally {
+      HOUSE_STYLES.romanian = was;
+    }
   });
 
   it('give a Saxon house a plastered gable under a half-hipped roof, over thatch too', () => {
@@ -123,7 +150,7 @@ describe('house styles by culture', () => {
         const [x, y] = houseDoor(b);
         expect(Math.hypot(door.x - x, door.z - y)).toBeLessThan(0.02);
         expect(buildingKey(b, look(saxon))).not.toContain('longhouse');
-        expect(buildingKey(b, look(romanian))).toContain('longhouse');
+        expect(buildingKey(b, look(szekely))).toContain('longhouse');
       }
     } finally {
       setLongHouseModel(undefined);
@@ -171,7 +198,7 @@ describe('a gate stands clear of its house', () => {
     o.traverse((c) => void ((c as THREE.Mesh).isMesh && out.push(c as THREE.Mesh)));
     return out;
   };
-  const PARTS = ['roofSlope', 'plasterGable', 'medallion', 'ledge', 'steppedGable', 'eaveSnow', 'porch', 'porchPost', 'balustrade', 'picket'];
+  const PARTS = ['roofSlope', 'porchSill', 'porchNotch', 'plasterGable', 'medallion', 'ledge', 'steppedGable', 'eaveSnow', 'porch', 'porchPost', 'balustrade', 'picket'];
 
   it.each(STYLE_SAMPLES)('$label: no part of the gate runs through a roof, porch or post', ({ home }) => {
     for (const roof of ['thatch', 'shingle'] as const)
@@ -278,7 +305,7 @@ describe('the porch of a house built in code', () => {
           const { min, max } = new THREE.Box3().setFromObject(post, true);
           for (const o of openings) expect(max.z < o.min.z || min.z > o.max.z, `${size} ${roof} post at ${min.z} before ${o.min.z}..${o.max.z}`).toBe(true);
         }
-        if (roof === 'thatch' && home.culture === 'saxon') {
+        if (roof === 'thatch' && HOUSE_STYLES[home.culture]?.longHouse === false) {
           expect(door.min.z).toBeGreaterThanOrEqual(floor.min.z - 1e-4);
           expect(door.max.z).toBeLessThanOrEqual(floor.max.z + 1e-4);
         }

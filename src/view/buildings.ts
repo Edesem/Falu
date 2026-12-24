@@ -137,8 +137,10 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
   const hw = model || asLong ? LONG_HOUSE.hw * fit.x : large ? 0.31 : 0.26;
   // A large house runs back through its plot (see `LARGE_HOUSE_EXTRA`); the model's centre stays where the small one's is.
   const len = model ? LONG_HOUSE.length * fit.z : asLong ? LONG_HOUSE.length + (large ? LARGE_HOUSE_EXTRA : 0) : large ? LARGE_PLAIN_LENGTH : +(0.74 * v.length).toFixed(3);
-  const wallH = model ? model.wallH : large ? 0.42 : 0.38;
-  const rise = +((large ? 0.44 : 0.4) * v.pitch).toFixed(3);
+  // The long shape built in code is narrow and its roof steep: its walls stand a little higher, so the eaves clear a head.
+  const wallH = model ? model.wallH : asLong ? 0.44 : large ? 0.42 : 0.38;
+  const tall = opts.roof === 'thatch' ? (hs.roof?.thatchPitch ?? 1) : 1;
+  const rise = +((large ? 0.44 : 0.4) * v.pitch * tall).toFixed(3);
   const plinth = 0.07;
   const lit = look.inhabited;
   // The house is drawn bigger than its walls say, so its door is a grown-up's height (see `HOUSE_SCALE`).
@@ -189,7 +191,7 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
     const plastered = hs.facade === 'plasterGable';
     const hip = hs.roof?.hip ?? 0;
     // The street eave stops at the wall behind a stepped front (its edge boards would cut through the steps) or a gate.
-    const overhang = opts.porch ? 0.14 : 0.07;
+    const overhang = asLong ? 0.1 : opts.porch ? 0.14 : 0.07;
     const eave = stepped || gated ? 0 : overhang;
     const roofing = roofMaterial(opts.roof, look.season, v.roofTint);
     const boards = mat('#8a6040', { map: 'planks', side: THREE.DoubleSide });
@@ -205,7 +207,7 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
     if (stepped) steppedGable(body, hw, len, wallH, rise, mat(wash, { map: 'plaster' }), winter);
     if (plastered) plasterGable(body, hw, len, wallH, rise, hip, overhang, mat(wash, { map: 'plaster' }), roofing);
     // The boards' carving shows only where the whole gable does.
-    if (v.beam && !stepped && !plastered && hip < 1) sunGable(body, hw, rise, wallH, len, shutterColour);
+    if (v.beam && !stepped && !plastered && !hip) sunGable(body, hw, rise, wallH, len, shutterColour);
     // Where the yard side's door and window are: a house of the long one's shape has its door near the street, as the model does.
     const doorZ = asLong ? -len / 2 + 0.21 : len * 0.12;
     const sideZ = asLong ? Math.min(0.15, len * 0.18) : -len * 0.25;
@@ -224,7 +226,8 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
     part(body, box(0.012, 0.265, 0.11), mat(DARK_WOOD, { map: 'planks' }), hw + 0.006, plinth + 0.1325, doorZ).name = 'door';
     // Chimney, somewhere along the ridge.
     const chimY = wallH + rise * 0.8;
-    const chimZ = len * 0.3 * v.chimney;
+    // Nearer the middle where the roof's ends slope away.
+    const chimZ = len * 0.3 * v.chimney * (1 - hip / 2);
     part(body, box(0.07, 0.22, 0.07), mat(winter ? '#e8e4de' : '#d9d2c4', { map: 'plaster' }), 0.08, chimY, chimZ);
     part(body, box(0.09, 0.025, 0.09), mat('#8a7f72'), 0.08, chimY + 0.12, chimZ);
     g.userData.smoke = new THREE.Vector3(0.08 * S, (chimY + 0.16) * S, chimZ * S + z0);
@@ -237,15 +240,19 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
       // The long shape is narrow and its roof low, so its posts stand a little nearer the wall.
       const x = hw + (asLong ? 0.08 : 0.11);
       part(body, box(0.12, 0.04, +long.toFixed(3)), mat('#9c8a72', { map: 'stone' }), x - 0.04, 0.02, mid).name = 'porch';
+      const carved = hs.porch === 'carvedPosts';
       // The roof has fallen this far by the posts, which hold it up and go no higher.
       const postHeight = +(wallH - (x - hw) * (rise / hw) - 0.04).toFixed(3);
       // No post stands before the door or the window.
       const openings = [[doorZ, 0.085], [sideZ, 0.125], ...(large ? [[LARGE_WINDOW_Z, 0.125]] : [])];
       // A short porch has room for three.
       for (const z of postSpots(from + 0.02, to - 0.02, openings, long < 0.75 ? 3 : 4)) {
-        part(body, cyl(0.016, 0.02, postHeight, 6), mat('#7a5232'), x, 0.04 + postHeight / 2, z).name = 'porchPost';
+        if (carved) carvedPost(body, x, z, postHeight);
+        else part(body, cyl(0.016, 0.02, postHeight, 6), mat('#7a5232'), x, 0.04 + postHeight / 2, z).name = 'porchPost';
       }
-      part(body, box(0.02, 0.06, +long.toFixed(3)), mat('#7a5232'), x, 0.14, mid).name = 'porch';
+      // Carved posts stand on a timber sill with no rail; the others have one along them.
+      if (carved) part(body, box(0.036, 0.028, +long.toFixed(3)), mat(DARK_WOOD), x, 0.052, mid).name = 'porchSill';
+      else part(body, box(0.02, 0.06, +long.toFixed(3)), mat('#7a5232'), x, 0.14, mid).name = 'porch';
       if (hs.porch === 'balustrade') balustrade(body, x, len);
     }
   }
@@ -471,6 +478,12 @@ function postSpots(from: number, to: number, openings: number[][], n: number): n
     }
     return to;
   });
+}
+
+/** A dark porch post with notches cut round it. */
+function carvedPost(g: THREE.Object3D, x: number, z: number, height: number): void {
+  part(g, box(0.03, height, 0.03), mat(DARK_WOOD), x, 0.04 + height / 2, z).name = 'porchPost';
+  for (const at of [0.45, 0.66, 0.9]) part(g, box(0.042, 0.016, 0.042), mat(DARK_WOOD), x, 0.04 + height * at, z).name = 'porchNotch';
 }
 
 /** The rail of turned uprights along a Romanian porch. */
