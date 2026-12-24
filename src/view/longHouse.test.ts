@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import balance from '../sim/balance.json';
 import { addBuilding } from '../sim/building';
+import { PORCH_SETBACK } from '../sim/doors';
 import { WASH_COLOURS } from '../sim/houseUpgrades';
 import type { HouseOptions } from '../sim/map';
 import { createInitialState } from '../sim/state';
@@ -22,6 +23,9 @@ async function modelFromDisk(): Promise<LongHouseModel> {
   const gltf = await new GLTFLoader().parseAsync(buffer, '');
   return parseLongHouse(gltf.scene);
 }
+
+/** How far behind a house's middle its plot ends. */
+const BACK_FENCE = balance.map.plotDepth - 0.5;
 
 const look: BuildingLook = { season: 'summer', inhabited: true, festive: false };
 const THATCHED_PORCH: Partial<HouseOptions> = { roof: 'thatch', porch: true };
@@ -307,7 +311,7 @@ describe('a house built from the model', () => {
       b.rot = 0;
       const g = buildingModel(s, b, look);
       g.updateMatrixWorld(true);
-      return { meshes: meshes(g).length, box: new THREE.Box3().setFromObject(g, true) };
+      return { b, meshes: meshes(g).length, box: new THREE.Box3().setFromObject(g, true) };
     };
     for (const size of ['small', 'large'] as const) {
       const plain = reach({ ...THATCHED_PORCH, roof: 'shingle', size }); // a porch house still built in code
@@ -316,7 +320,9 @@ describe('a house built from the model', () => {
       setLongHouseModel(undefined);
       expect(long.meshes).toBeLessThanOrEqual(30);
       expect(long.box.min.z).toBeGreaterThan(plain.box.min.z - 0.06);
-      expect(long.box.max.z).toBeLessThan(plain.box.max.z + 0.06);
+      // It stands further from the street (`PORCH_SETBACK`), and still short of the plot's back fence.
+      expect(long.box.max.z).toBeLessThan(plain.box.max.z + PORCH_SETBACK + 0.06);
+      expect(long.box.max.z - long.b.y).toBeLessThan(BACK_FENCE);
       expect(long.box.min.x).toBeGreaterThan(plain.box.min.x - 0.06);
       expect(long.box.max.x).toBeLessThan(plain.box.max.x + 0.06);
     }

@@ -20,7 +20,7 @@ import { houseVariety } from './houseVariety';
 import { LARGE_HOUSE_EXTRA, LONG_HOUSE, addLongHouse, longHouseModel, longHouseScale, longHouseSpot, thatchShade, usesLongHouse } from './longHouse';
 import { addHall, hallModel } from './hallModel';
 import { WASH_COLOURS } from '../sim/houseUpgrades';
-import { HOUSE_SCALE } from '../sim/doors';
+import { HOUSE_SCALE, porchSetback } from '../sim/doors';
 import { hash2 } from './noise';
 import { mergeStatic } from './mergeStatic';
 import { freeze } from './staticMatrix';
@@ -65,6 +65,8 @@ const LARGE_PLAIN_LENGTH = 1.72;
 
 /** Street gates are drawn this much bigger than their parts say, so a grown-up walks under the beam. */
 const GATE_SCALE = 1.3;
+/** Where a street gate stands: on the fence line, clear of the eaves and the porch behind it. */
+const GATE_Z = -0.49;
 /** The bare wood of a gate nobody painted. */
 const TIMBER = '#8b6a45';
 
@@ -135,7 +137,10 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
   // The house is drawn bigger than its walls say, so its door is a grown-up's height (see `HOUSE_SCALE`).
   // Its front wall stays behind the street fence and it grows backwards into the plot.
   const S = HOUSE_SCALE;
-  const z0 = houseZ0(model ? LONG_HOUSE.length : len);
+  const z0 = houseZ0(model ? LONG_HOUSE.length : len) + porchSetback(opts);
+  // A carved, roofed gate in the family colour (after Székely gates).
+  const gateColour = look.familyColor ?? (opts.gate ? opts.shutters : undefined);
+  const gated = has('gate') || !!gateColour;
   const body = new THREE.Group();
   body.name = 'body';
   body.position.z = z0;
@@ -171,14 +176,17 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
     part(body, box(hw * 2, wallH - plinth, len), mat(wash, { map: 'plaster' }), 0, plinth + (wallH - plinth) / 2, 0).name = 'wall';
     // A painted band under the eaves, typical of the region.
     part(body, box(hw * 2 + 0.004, 0.025, len + 0.004), mat(opts.shutters), 0, wallH - 0.04, 0);
-    if (hs.facade === 'band') paintedBand(body, hw, len, wallH - 0.085, opts.shutters);
+    if (hs.facade === 'band') paintedBand(body, hw, len, wallH - 0.0675, weather('#f4efe4'), weather(opts.shutters));
     // A stepped front stands before the gable; over thatch it would not sit right.
     const stepped = hs.facade === 'stepped' && opts.roof !== 'thatch';
-    // The roof behind a stepped front stops short of it, or its edge boards would cut through the steps.
-    gableRoof(body, hw, len, wallH, rise, roofMaterial(opts.roof, look.season, v.roofTint), mat('#8a6040', { map: 'planks', side: THREE.DoubleSide }), opts.porch ? 0.14 : 0.07, 1, stepped ? 0 : undefined);
+    // The street eave stops at the wall behind a stepped front (its edge boards would cut through the steps) or a gate.
+    const overhang = opts.porch ? 0.14 : 0.07;
+    const eave = stepped || gated ? 0 : overhang;
+    gableRoof(body, hw, len, wallH, rise, roofMaterial(opts.roof, look.season, v.roofTint), mat('#8a6040', { map: 'planks', side: THREE.DoubleSide }), overhang, 1, eave);
     if (winter) {
       // Icicle-ish eave line of snow.
-      for (const side of [-1, 1]) part(body, box(0.03, 0.03, len + 0.1), mat(SNOW), side * (hw + 0.07), wallH - 0.02, 0);
+      const front = Math.min(eave, 0.05);
+      for (const side of [-1, 1]) part(body, box(0.03, 0.03, +(len + 0.05 + front).toFixed(3)), mat(SNOW), side * (hw + 0.07), wallH - 0.02, (0.05 - front) / 2).name = 'eaveSnow';
     }
     if (stepped) steppedGable(body, hw, len, wallH, rise, mat(wash, { map: 'plaster' }));
     if (v.beam && !stepped) sunGable(body, hw, rise, wallH, len, shutterColour);
@@ -204,12 +212,12 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
     if (b.upgrade) scaffold(body, hw, len, wallH);
     if (opts.porch) {
       // Tornác: a columned porch along the yard side.
-      part(body, box(0.12, 0.04, len * 0.8), mat('#9c8a72', { map: 'stone' }), hw + 0.07, 0.02, len * 0.05);
+      part(body, box(0.12, 0.04, len * 0.8), mat('#9c8a72', { map: 'stone' }), hw + 0.07, 0.02, len * 0.05).name = 'porch';
       for (let i = 0; i < 4; i++) {
         const z = -len * 0.32 + i * (len * 0.74) / 3;
-        part(body, cyl(0.016, 0.02, wallH - 0.04, 6), mat('#7a5232'), hw + 0.11, 0.04 + (wallH - 0.04) / 2, z);
+        part(body, cyl(0.016, 0.02, wallH - 0.04, 6), mat('#7a5232'), hw + 0.11, 0.04 + (wallH - 0.04) / 2, z).name = 'porchPost';
       }
-      part(body, box(0.02, 0.06, len * 0.8), mat('#7a5232'), hw + 0.11, 0.14, len * 0.05);
+      part(body, box(0.02, 0.06, len * 0.8), mat('#7a5232'), hw + 0.11, 0.14, len * 0.05).name = 'porch';
       if (hs.porch === 'balustrade') balustrade(body, hw + 0.11, len);
     }
   }
@@ -238,17 +246,15 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
   if (v.well) sweepWell(g, large ? 0.45 : 0.62, large ? 2.3 : 0.7, winter);
   // Embroidery on the shutters of the windows built in code.
   if (hs.shutters === 'embroidered' && !model && (opts.gate || has('shutters'))) embroiderShutters(body, b.id);
-  // A carved, roofed gate in the family colour (after Székely gates).
-  const gateColour = look.familyColor ?? (opts.gate ? opts.shutters : undefined);
   const inscription = opts.gate ? opts.inscription : undefined;
   // The gate the family carved, or paid for, is its people's own kind.
   const owned = has('gate') || !!opts.gate;
-  if (owned && hs.gate === 'szekely') szekelyGate(g, has('gate') ? dl!.gate : (gateColour ?? WOOD), look.season, 0.3, -0.47, inscription);
-  else if (owned && hs.gate === 'timber') timberGate(g, gateColour ?? TIMBER, look.season, 0.3, -0.47, inscription);
-  else if (has('gate')) carvedGate(g, dl!.gate, look.season, 0.3, -0.47, inscription);
-  else if (gateColour) gate(g, gateColour, look.season, 0.3, -0.47, !!opts.gate, inscription);
+  if (owned && hs.gate === 'szekely') szekelyGate(g, has('gate') ? dl!.gate : (gateColour ?? WOOD), look.season, 0.3, GATE_Z, inscription);
+  else if (owned && hs.gate === 'timber') timberGate(g, gateColour ?? TIMBER, look.season, 0.3, GATE_Z, inscription);
+  else if (has('gate')) carvedGate(g, dl!.gate, look.season, 0.3, GATE_Z, inscription);
+  else if (gateColour) gate(g, gateColour, look.season, 0.3, GATE_Z, !!opts.gate, inscription);
   if (has('fruitTree')) fruitTree(g, -0.66, 0.75, look.season, dl!.fruit);
-  if (has('washingLine')) washingLine(g, -0.2, 0.3, large ? 2.35 : 0.95, dl!.washing);
+  if (has('washingLine')) washingLine(g, -0.2, 0.3, (large ? 2.35 : 0.95) + porchSetback(opts), dl!.washing);
   // Bench by the street.
   part(g, box(0.16, 0.025, 0.05), mat(WOOD), -0.12, 0.06, -0.42);
   part(g, box(0.02, 0.05, 0.04), mat(DARK_WOOD), -0.18, 0.025, -0.42);
@@ -318,6 +324,7 @@ function flowerBox(g: THREE.Object3D, x: number, y: number, z: number, winter: b
 /** The family's carved gate: tall posts with pointed finials, a carved crossbeam and a roof, in the culture's wood colour (after Székely gates). */
 function carvedGate(g: THREE.Object3D, color: string, season: Season, x: number, z: number, inscription?: string): void {
   const gg = new THREE.Group();
+  gg.name = 'gate';
   gg.position.set(x, 0, z);
   gg.scale.setScalar(GATE_SCALE);
   g.add(gg);
@@ -335,6 +342,7 @@ function carvedGate(g: THREE.Object3D, color: string, season: Season, x: number,
 /** The great gate of the Székely: a cart gate and a walkers' door between three carved posts, under a dovecote with a long roof. */
 function szekelyGate(g: THREE.Object3D, color: string, season: Season, x: number, z: number, inscription?: string): void {
   const gg = new THREE.Group();
+  gg.name = 'gate';
   gg.position.set(x, 0, z);
   gg.scale.setScalar(GATE_SCALE);
   g.add(gg);
@@ -372,13 +380,13 @@ function timberGate(g: THREE.Object3D, color: string, season: Season, x: number,
 }
 
 /** A second, wider band below the eaves, set with small squares, as painted on Romanian house fronts. */
-function paintedBand(g: THREE.Object3D, hw: number, len: number, y: number, color: string): void {
-  part(g, box(hw * 2 + 0.004, 0.045, len + 0.004), mat('#f4efe4'), 0, y, 0).name = 'facadeBand';
+function paintedBand(g: THREE.Object3D, hw: number, len: number, y: number, ground: string, color: string): void {
+  part(g, box(hw * 2 + 0.004, 0.03, len + 0.004), mat(ground), 0, y, 0).name = 'facadeBand';
   for (let x = -hw + 0.035; x < hw - 0.02; x += 0.06) {
-    for (const side of [-1, 1]) part(g, box(0.024, 0.024, 0.004), mat(color), x, y, side * (len / 2 + 0.005));
+    for (const side of [-1, 1]) part(g, box(0.024, 0.018, 0.004), mat(color), x, y, side * (len / 2 + 0.005));
   }
   for (let z = -len / 2 + 0.035; z < len / 2 - 0.02; z += 0.06) {
-    for (const side of [-1, 1]) part(g, box(0.004, 0.024, 0.024), mat(color), side * (hw + 0.005), y, z);
+    for (const side of [-1, 1]) part(g, box(0.004, 0.018, 0.024), mat(color), side * (hw + 0.005), y, z);
   }
 }
 
