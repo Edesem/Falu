@@ -1,6 +1,6 @@
 import balance from '../sim/balance.json';
 import * as THREE from 'three';
-import type { Culture, Job, Villager } from '../sim/state';
+import type { AgeGroup, Culture, Job, Villager } from '../sim/state';
 import { JOB_COLORS } from '../ui/labels';
 import { workOf, type Activity } from './activity';
 import { blob, cone, footGeometry, fullBeard, HEAD, headGeometry, headscarf, lambskinCap, mensHair, moustacheHalf, revolve, sickleBlade, womensHair, type Ring } from './figureParts';
@@ -152,7 +152,7 @@ function buildSkirt(o: Outfit): THREE.Group {
   part(g, revolve(strip(bottom + 0.006, bottom - 0.001, 0.0012), { seg: 40, depth: 0.88 }), mat(shade(bands[bands.length - 1], 0.6)));
   if (o.apron) {
     part(g, revolve(strip(top - 0.002, bottom + 0.03, 0.0024), { seg: 12, depth: 0.9, front: 0.62 }), mat(o.apron));
-    part(g, revolve(strip(bottom + 0.038, bottom + 0.033, 0.0032), { seg: 12, depth: 0.9, front: 0.62 }), mat(shade(o.apron, o.apron === '#1c1a19' ? 5 : 0.72)));
+    part(g, revolve(strip(bottom + 0.038, bottom + 0.033, 0.0032), { seg: 12, depth: 0.9, front: 0.62 }), mat(shade(o.apron, new THREE.Color(o.apron).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace).l < 0.2 ? 5 : 0.72)));
   }
   return g;
 }
@@ -168,14 +168,14 @@ function buildTorso(o: Outfit, woman: boolean, skin: THREE.Material, kerchief: T
   else turned([[-0.004, 0.036], [0.018, 0.0355], [0.045, 0.039], [0.068, 0.0425], [0.084, 0.0405], [0.095, 0.03], [0.102, 0.0145]], shirt);
   if (!woman) {
     // A long shirt worn outside the trousers with a broad belt, or trousers up to the waist.
-    if (o.belt) turned([[-0.052, 0.045], [-0.03, 0.0425], [0.004, 0.037]], shirt, { depth: 0.82, pleats: { n: 9, depth: 0.05 }, seg: 36 });
+    if (o.longShirt) turned([[-0.052, 0.045], [-0.03, 0.0425], [0.004, 0.037]], shirt, { depth: 0.82, pleats: { n: 9, depth: 0.05 }, seg: 36 });
     else turned([[-0.03, 0.02], [-0.022, 0.033], [-0.008, 0.0375], [0.008, 0.037]], mat(o.legs), { depth: 0.74 });
   }
   const waist = woman ? 0.024 : 0.006;
   const belt = o.belt ?? '#3a2a1e';
-  const beltHalf = woman ? 0.004 : o.belt ? 0.0085 : 0.005;
-  const beltR = woman ? 0.0315 : o.belt ? 0.0395 : 0.0385;
-  const beltDepth = woman ? 0.8 : o.belt ? 0.84 : 0.74;
+  const beltHalf = woman ? 0.004 : o.longShirt ? 0.0085 : 0.005;
+  const beltR = woman ? 0.0315 : o.longShirt ? 0.0395 : 0.0385;
+  const beltDepth = woman ? 0.8 : o.longShirt ? 0.84 : 0.74;
   turned([[waist - beltHalf, beltR - 0.001], [waist - beltHalf, beltR], [waist + beltHalf, beltR], [waist + beltHalf, beltR - 0.002]], mat(belt), { depth: beltDepth });
   if (!woman) part(g, box(0.009, beltHalf * 1.7, 0.002), mat('#a08a52'), 0, waist, beltR * beltDepth + 0.0008);
   if (o.vest) {
@@ -345,7 +345,7 @@ function buildLeg(o: Outfit, woman: boolean): { hip: THREE.Group; knee?: THREE.G
   const knee = new THREE.Group();
   knee.position.y = -THIGH;
   part(knee, blob(0.0149, 0.0149, 0.0149, 10), cloth);
-  if (o.belt) {
+  if (o.footwear === 'opinci') {
     // Woollen trousers bound at the shin with thongs, over laced leather opinci.
     part(knee, revolve([[-0.08, 0.0092], [-0.05, 0.0132], [-0.02, 0.0148], [0, 0.0147]], { seg: 12 }), cloth);
     const thong = mat('#4a3422');
@@ -368,7 +368,8 @@ export interface Person extends THREE.Group {
     job: Job;
     /** The trade whose tool they hold (see `workOf`). */
     work: Job;
-    stage: Stage;
+    stage: AgeGroup;
+    married: boolean;
     size: number;
     skirted: boolean;
     /** Limbs come right first, then left. Skirted figures have no knees. */
@@ -413,13 +414,14 @@ export function skinTone(v: Pick<Villager, 'familyId' | 'bornInto'>, culture: Cu
   return tones[Math.floor(hash2(v.bornInto ?? v.familyId, 1) * tones.length)];
 }
 
-type Stage = 'child' | 'adult' | 'elder';
-const stageOf = (age: number): Stage => (age < balance.comingOfAgeYears ? 'child' : age >= balance.elderFromYears ? 'elder' : 'adult');
+const stageOf = (age: number): AgeGroup => (age < balance.comingOfAgeYears ? 'child' : age >= balance.elderFromYears ? 'elder' : 'adult');
 
-/** A figure shows its villager's job, tool, family dress and time of life, so any of them changing means a new figure. */
-export function needsRebuild(p: Person, v: Pick<Villager, 'job' | 'task' | 'familyId' | 'age'>): boolean {
+const marriedOf = (v: Pick<Villager, 'spouseId'>) => v.spouseId !== undefined;
+
+/** A figure shows its villager's job, tool, family dress, time of life and marriage, so any of them changing means a new figure. */
+export function needsRebuild(p: Person, v: Pick<Villager, 'job' | 'task' | 'familyId' | 'age' | 'spouseId'>): boolean {
   const d = p.userData;
-  return d.job !== v.job || d.work !== workOf(v) || d.familyId !== v.familyId || d.stage !== stageOf(v.age);
+  return d.job !== v.job || d.work !== workOf(v) || d.familyId !== v.familyId || d.stage !== stageOf(v.age) || d.married !== marriedOf(v);
 }
 
 /** The figure as many small parts, with each moving piece marked as a merge unit. `bornCulture` is the people they were born into, when they married into another. See `makePerson` for the drawable one. */
@@ -427,7 +429,7 @@ export function makePersonUnmerged(v: Villager, culture: Culture, bornCulture = 
   const g = new THREE.Group() as Person;
   const woman = sexOf(v) === 'f';
   const stage = stageOf(v.age);
-  const o = outfitFor(culture, woman, v.id);
+  const o = outfitFor(culture, woman, v.id, { stage, married: marriedOf(v) });
   const skinColor = skinTone(v, bornCulture);
   const skin = mat(skinColor);
   const palette = stage === 'elder' ? GREY : HAIR;
@@ -484,7 +486,7 @@ export function makePersonUnmerged(v: Villager, culture: Culture, bornCulture = 
     g.add(skirt);
   }
   g.userData = {
-    villagerId: v.id, familyId: v.familyId, job: v.job, work, stage, size: woman ? 0.94 : 1, skirted: woman,
+    villagerId: v.id, familyId: v.familyId, job: v.job, work, stage, married: marriedOf(v), size: woman ? 0.94 : 1, skirted: woman,
     legs, knees, arms, elbows, hands, torso, head, skirt, tool: tool?.kind ?? 'none', grip: tool?.grip ?? 0,
     last: new THREE.Vector2(NaN, NaN), lastT: NaN, heading: 0, speed: 0, phase: 0, doing: null, from: null, pose: null, ease: 1,
   };
