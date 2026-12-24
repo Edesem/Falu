@@ -3,6 +3,7 @@ import { MEN, nameOfSex, sexOf, WOMEN } from './names';
 import start from './start.json';
 import { startSeason } from './seasons';
 import { holdFestival } from './festival';
+import { lendVillager, returnLent } from './events';
 import { createFullVillage, type GameState, type Villager } from './state';
 import { advanceDay } from './tick';
 import { leave } from './winter';
@@ -806,5 +807,34 @@ describe('the last family', () => {
     deaths(s, always);
     expect(person(s, 'Sándor').familyId).toBe(lak.id);
     expect(lak.leftOnDay).toBeUndefined();
+  });
+});
+
+describe('a bride who marries while away on an errand', () => {
+  /** Ilona is betrothed to Péter, sent off on an errand, and married while she is away. */
+  function marryWhileAway(job: Villager['job']) {
+    const s = createFullVillage();
+    const ilona = addVillager(s, 'Pădurariu', 'Ilona', 19, 'f');
+    const peter = person(s, 'Péter'); // Ács, 19
+    ilona.betrothedId = peter.id;
+    peter.betrothedId = ilona.id;
+    ilona.job = job;
+    fam(s, 'Ács').trade = ['builder'];
+    s.buildings.find((b) => b.familyId === peter.familyId && b.kind === 'house')!.house = { ...s.buildings[0].house, size: 'large' } as never;
+    lendVillager(s, ilona, 3);
+    weddings(s);
+    expect(ilona.familyId).toBe(peter.familyId);
+    expect(ilona.job).toBe('idle'); // still away
+    s.day += 3;
+    returnLent(s);
+    return ilona;
+  }
+
+  it('comes back to the job she held', () => {
+    expect(marryWhileAway('fisher').job).toBe('fisher');
+  });
+
+  it('takes up his family trade on her return if she had no job', () => {
+    expect(marryWhileAway('idle').job).toBe('builder');
   });
 });

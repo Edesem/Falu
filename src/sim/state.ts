@@ -392,8 +392,8 @@ export interface EventsState {
   /** The season (days / daysPerSeason) whose event days have been drawn, and those still to come, earliest first. */
   scheduledSeason?: number;
   days: number[];
-  /** Workers away on an errand, who return to `job` on day `until`, and to the order they had been given by hand. */
-  away: { villagerId: number; job: Job; until: number; order?: { type: 'node' | 'building'; id: number } }[];
+  /** Workers away on an errand, who return to `job` on day `until`, and to the order they had been given by hand. A bride who had no job takes up her husband's trade when back (`joinTrade`). */
+  away: { villagerId: number; job: Job; until: number; order?: { type: 'node' | 'building'; id: number }; joinTrade?: boolean }[];
 }
 
 export interface Goal {
