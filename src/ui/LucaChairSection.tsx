@@ -1,6 +1,7 @@
 import balance from '../sim/balance.json';
 import { fullName } from '../sim/names';
-import { canBeginLucaChair, lucaChairOpen, lucaChairStall } from '../sim/lucaChair';
+import { canBeginLucaChair, lucaChairOpen } from '../sim/lucaChair';
+import { lucaChairStall } from '../sim/tick';
 import { ageGroupOf } from '../sim/state';
 import { PixelSelect } from './PixelSelect';
 import { useGame } from './useGame';

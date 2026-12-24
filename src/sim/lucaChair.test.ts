@@ -2,8 +2,8 @@ import balance from './balance.json';
 import { applyCommand } from './commands';
 import { calendarOf, YEAR_DAYS } from './calendar';
 import { createFullVillage, type GameState, type Villager } from './state';
-import { advanceDay, dailyDelta } from './tick';
-import { canBeginLucaChair, lucaChairOpen, lucaChairStall } from './lucaChair';
+import { advanceDay, dailyDelta, lucaChairStall } from './tick';
+import { canBeginLucaChair, lucaChairOpen } from './lucaChair';
 import { deserialize, serialize } from './save';
 
 const D = balance.daysPerSeason;
@@ -155,7 +155,41 @@ describe("Luca's chair", () => {
     expect(lucaChairStall(s)).toBe('away');
     v.task = undefined;
     s.resources.wood = 0;
+    for (const x of s.villagers) x.job = 'idle';
+    s.nodes = [];
     expect(lucaChairStall(s)).toBe('wood');
+  });
+
+  it('judges a wood stall on the day as it will be played, not on the stock now', () => {
+    const s = village();
+    appoint(s);
+    s.resources.wood = L.woodPerDay - 1;
+    s.villagers.filter((v) => v.age >= balance.comingOfAgeYears).slice(1).forEach((v) => (v.job = 'woodcutter'));
+    expect(dailyDelta(s).wood).toBeGreaterThan(0);
+    expect(lucaChairStall(s)).toBeUndefined();
+    advanceDay(s);
+    expect(s.lucaChair?.pieces).toBe(1);
+  });
+
+  it('goes by tonight’s camps in the forecast, not by last night’s', () => {
+    const s = village();
+    const v = grown(s);
+    appoint(s, v);
+    v.camp = { x: 21, y: 16 };
+    expect(lucaChairStall(s)).toBeUndefined();
+    s.campsOn = s.day;
+    v.tent = { x: 0, y: 0 };
+    expect(lucaChairStall(s)).toBe('away');
+  });
+
+  it('says so once when the last Hungarian family leaves a begun chair', () => {
+    const s = village();
+    appoint(s);
+    advanceDay(s);
+    s.families.forEach((f) => (f.culture = 'roma'));
+    days(s, 2);
+    expect(s.lucaChair).toBeUndefined();
+    expect(chairLines(s).filter((t) => t.includes('set aside'))).toHaveLength(1);
   });
 
   it('is told of on St Lucy’s day', () => {
