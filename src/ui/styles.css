@@ -561,13 +561,13 @@ nav.menu-buttons button { font-size: 24px; padding: 12px 16px; }
   .minimap-frame { width: 120px; }
   .map-corner:has(.minimap-frame) { min-height: 100px; }
 }
-/* The dock is about 600px wide, so up to this width it reaches under the corner. The dock and its panels, drawn later,
+/* The dock is about 700px wide, so up to this width it reaches under the corner. The dock and its panels, drawn later,
    lie over the corner, and the column ends above the dock, clear of it with or without the map. */
-@media (max-width: 1080px) {
+@media (max-width: 1150px) {
   .map-corner { z-index: 0; }
 }
 /* No height to spare above the dock on a landscape phone: there the column keeps its full height. */
-@media (max-width: 1080px) and (min-height: 561px) {
+@media (max-width: 1150px) and (min-height: 561px) {
   .right-column { bottom: var(--dock-clear); }
   .map-corner { min-height: 0; }
 }
@@ -575,8 +575,8 @@ nav.menu-buttons button { font-size: 24px; padding: 12px 16px; }
 @media (min-height: 561px) {
   .stage:has(.villager-card) .map-corner:has(.map-min) { flex-shrink: 0; min-height: 0; }
 }
-/* In this range the column reaches over the dock (about 626px, centred), so the corner holds the dock's height. */
-@media (min-height: 561px) and (min-width: 1081px) and (max-width: 1250px) {
+/* In this range the column reaches over the dock (about 700px, centred), so the corner holds the dock's height. */
+@media (min-height: 561px) and (min-width: 1151px) and (max-width: 1320px) {
   .stage:has(.villager-card) .map-corner:has(.map-min) { min-height: 100px; }
 }
 @media (max-width: 700px) { .discoveries { font-size: 13px; } .discoveries .place + .place { display: none; } }
@@ -1024,14 +1024,14 @@ body { font: 400 16px/1.35 var(--pixel); color: var(--ink); background: var(--li
 .panel > .minimize { position: absolute; right: 8px; top: 8px; }
 .minimap-frame > .minimize { position: absolute; right: 2px; top: 2px; z-index: 1; line-height: 1.2; }
 @media (max-width: 640px) { .goals-min { left: 8px; } }
-/* The dock, about 626px wide and centred, reaches under the goals up to this width: they end above it, shut or open. */
-@media (max-width: 1190px) {
+/* The dock, about 700px wide and centred, reaches under the goals up to this width: they end above it, shut or open. */
+@media (max-width: 1260px) {
   .goals-strip, .goals-min { bottom: var(--dock-clear); }
   .goals-strip { max-height: min(45%, calc(100% - var(--dock-clear) - 12px)); }
 }
 /* A landscape phone has little height and a dock that reaches under the cards: the dock is only its labels, and while a
    card is up it has the whole column down to the dock. */
-@media (max-height: 560px) and (max-width: 1080px) {
+@media (max-height: 560px) and (max-width: 1150px) {
   :root { --dock-clear: 80px; }
   .app .dock { padding: 8px; }
   .app .dock button > :is(.icon, kbd), .app .dock::after { display: none; }
@@ -1040,7 +1040,7 @@ body { font: 400 16px/1.35 var(--pixel); color: var(--ink); background: var(--li
 }
 /* On a phone the dock is wider than the screen: its two groups stand one over the other. Centred from the middle of
    the view, the area would be no wider than half of it, hence the width of its own. */
-@media (max-width: 660px) {
+@media (max-width: 730px) {
   :root { --dock-clear: 196px; }
   .dock-area { width: max-content; max-width: calc(100% - 12px); }
   .app .dock { flex-wrap: wrap; justify-content: center; row-gap: 14px; }
@@ -1065,7 +1065,7 @@ body { font: 400 16px/1.35 var(--pixel); color: var(--ink); background: var(--li
   .build-body .buildlist { flex: none; }
 }
 /* A small phone has little height to spare: the dock is only its labels, and while a card is up the corner steps aside. */
-@media (max-width: 660px) and (max-height: 700px) {
+@media (max-width: 730px) and (max-height: 700px) {
   :root { --dock-clear: 136px; }
   .app .dock { padding: 8px; row-gap: 12px; }
   .app .dock button > :is(.icon, kbd), .app .dock::after { display: none; }

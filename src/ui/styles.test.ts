@@ -142,7 +142,7 @@ describe('the right-hand column, edge cases', () => {
     // The corner is then as tall as its bar, and the card can neither leave a gap over it nor run under it.
     expect(css).toMatch(new RegExp(`@media \\(min-height: 561px\\) \\{\\s*${rule} \\{ flex-shrink: 0; min-height: 0; \\}`));
     // Between these widths the column reaches over the dock, so the corner still holds the dock's height.
-    expect(css).toMatch(new RegExp(`@media \\(min-height: 561px\\) and \\(min-width: 1081px\\) and \\(max-width: 1250px\\) \\{\\s*${rule} \\{ min-height: 100px; \\}`));
+    expect(css).toMatch(new RegExp(`@media \\(min-height: 561px\\) and \\(min-width: 1151px\\) and \\(max-width: 1320px\\) \\{\\s*${rule} \\{ min-height: 100px; \\}`));
   });
 
   it('holds no room open for a corner the News panel has hidden', () => {
@@ -178,11 +178,11 @@ describe('the ☰ menu', () => {
 });
 
 describe('the right-hand column where the dock reaches under it', () => {
-  // The dock is about 600px wide and centred, the corner 230px plus its margin: they meet in a window up to 1080px wide.
+  // The dock is about 700px wide and centred, the corner 230px plus its margin: they meet in a window up to 1150px wide.
   const block = (query: string) => css.split(`@media ${query} {`)[1]?.split('\n}')[0] ?? '';
 
   it('ends above the dock, so the map never lies on the toolbar', () => {
-    const tall = block('(max-width: 1080px) and (min-height: 561px)');
+    const tall = block('(max-width: 1150px) and (min-height: 561px)');
     expect(tall).toMatch(/\.right-column \{ bottom: var\(--dock-clear\); \}/);
     expect(declarationsFor(':root')).toMatch(/--dock-clear:\s*134px/);
     // The column already stands clear of the dock, so a corner without the map keeps no room for it.
@@ -191,7 +191,7 @@ describe('the right-hand column where the dock reaches under it', () => {
 
   it('lies under the dock and its open panel, so neither is covered', () => {
     // At every height: a landscape phone has no room above the dock, and an open panel rises over the corner anywhere.
-    expect(block('(max-width: 1080px)')).toMatch(/\.map-corner \{ z-index: 0; \}/);
+    expect(block('(max-width: 1150px)')).toMatch(/\.map-corner \{ z-index: 0; \}/);
     // Both at layer 0, the one drawn later is on top: the dock has to come after the column.
     expect(appSource.indexOf('<Dock />')).toBeGreaterThan(appSource.indexOf('<RightColumn />'));
   });
@@ -201,7 +201,7 @@ describe('the dock on a phone', () => {
   const block = (query: string) => css.split(`@media ${query} {`)[1]?.split('\n}')[0] ?? '';
 
   it('wraps its two groups into two rows, so no button is off the screen (#792)', () => {
-    const narrow = block('(max-width: 660px)');
+    const narrow = block('(max-width: 730px)');
     // Centred from the middle, the area would otherwise be no wider than half the view.
     expect(narrow).toMatch(/\.dock-area \{ width: max-content; max-width: calc\(100% - 12px\); \}/);
     expect(narrow).toMatch(/\.app \.dock \{[^}]*flex-wrap: wrap/);
@@ -209,13 +209,13 @@ describe('the dock on a phone', () => {
   });
 
   it('is only its labels on a small phone, so an open panel keeps some height', () => {
-    const small = block('(max-width: 660px) and (max-height: 700px)');
+    const small = block('(max-width: 730px) and (max-height: 700px)');
     expect(small).toMatch(/:root \{ --dock-clear: \d+px; \}/);
     expect(small).toMatch(/\.app \.dock button > :is\(\.icon, kbd\), \.app \.dock::after \{ display: none; \}/);
   });
 
   it('gives a card the whole column on a small phone, where two dock rows leave no room for the map too', () => {
-    expect(block('(max-width: 660px) and (max-height: 700px)')).toMatch(/\.stage:has\(\.alerts > \.panel\) \.map-corner \{ display: none; \}/);
+    expect(block('(max-width: 730px) and (max-height: 700px)')).toMatch(/\.stage:has\(\.alerts > \.panel\) \.map-corner \{ display: none; \}/);
   });
 });
 
@@ -229,7 +229,7 @@ describe('the goals strip', () => {
   });
 
   it('ends above the dock wherever the two would meet (#793)', () => {
-    const meet = css.split('@media (max-width: 1190px) {').at(-1)?.split('\n}')[0] ?? '';
+    const meet = css.split('@media (max-width: 1260px) {').at(-1)?.split('\n}')[0] ?? '';
     expect(meet).toMatch(/\.goals-strip, \.goals-min \{ bottom: var\(--dock-clear\); \}/);
     expect(meet).toMatch(/\.goals-strip \{ max-height: min\(45%, calc\(100% - var\(--dock-clear\) - 12px\)\); \}/);
     // No rule further down may centre it on a phone again.
@@ -273,7 +273,7 @@ describe('a dialog on a small screen', () => {
 });
 
 describe('a landscape phone', () => {
-  const short = () => css.split('@media (max-height: 560px) and (max-width: 1080px) {')[1]?.split('\n}')[0] ?? '';
+  const short = () => css.split('@media (max-height: 560px) and (max-width: 1150px) {')[1]?.split('\n}')[0] ?? '';
 
   it('gives a card the column down to the dock, with the corner stepped aside (#888)', () => {
     expect(short()).toMatch(/\.stage:has\(\.alerts > \.panel\) \.right-column \{ bottom: var\(--dock-clear\); \}/);
