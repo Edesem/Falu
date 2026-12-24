@@ -132,6 +132,7 @@ export function advanceDay(state: GameState, sightFrom = 0): void {
   state.day += 1;
   tellWornHouses(state);
   startDay(state);
+  noticeNeighbours(state); // before the season and the market, so a village found on the day's last walk is judged and can trade at once
   if (state.day % balance.daysPerSeason === 0) {
     // A year is about 13 hours of play, so lives run faster than the calendar: everyone ages by the season, and nobody skips coming of age.
     for (const v of state.villagers) {
@@ -146,7 +147,6 @@ export function advanceDay(state: GameState, sightFrom = 0): void {
   else holdDueFestivals(state); // a season's first day is handled by startSeason, in its own order
   turnLucaChair(state);
   if (state.market?.open) state.market.open = false; // market day is over
-  noticeNeighbours(state); // before the market, so a village found on the day's last walk can trade at once
   if (balance.market.daysOfSeason.includes(calendarOf(state.day).dayOfSeason) && activeFamilies(state).length >= balance.market.minFamilies) {
     // Nobody to trade with until a neighbour is found; once a season someone says which way to look.
     if (foundNeighbours(state).length) openMarket(state);

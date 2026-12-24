@@ -6,6 +6,8 @@ This is the MVP: one village, two years, families, winter and a harvest festival
 
 ## How to play
 
+Play on a computer, or on a tablet. The game is not made for phones: on a phone (a touch screen under 600 CSS pixels on its short side) it asks you to use a computer instead. On a touch screen, tapping the map with a building in hand shows it there first: turn it, then press Place.
+
 - **Jobs**: open Jobs from the bottom toolbar and use + and −, or click a villager and pick a job.
   Fields, the woodcutter's hut, reed beds and clay pits each take a few workers. Spinners and wool spinners work in the spinning house (fonó) beside the street, which burns 1 wood a day to stay warm in winter. A warm, well attended fonó cheers its families and eases cold worry (never the real heating need).
 - **The barn**: villagers bring what they gather to the village's barn, or to a storehouse if one is
@@ -34,6 +36,7 @@ This is the MVP: one village, two years, families, winter and a harvest festival
   Clicking the small map moves the view there.
 - **Upkeep**: two or three years after it was built or repaired a house is worn: it looks it, costs beauty and burns a fifth more wood in winter until you order a repair on its card.
 - **Church tower**: once, a village of five families or more can raise a great tower on a finished church. Everyone of working age lends a hand each day, over several seasons.
+- **Prettiest village**: each autumn from the second year your beauty score is judged against the neighbouring villages you have found; winning brings Renown.
 - **Winter**: no farming, reed or clay; every house burns 5 wood a day (6 in Székelyföld). The region you settle also changes what some work brings in (the New Game screen lists it). Cold or
   hungry families work at half speed, warn you after 5 days and leave after 10
   (never in Cozy mode).

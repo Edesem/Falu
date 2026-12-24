@@ -10,7 +10,7 @@ export type Tool =
   | { type: 'plant' }
   | { type: 'remove' }
   /** `rot` is the turn the player has dialled in, in radians, clockwise on the map. */
-  | { type: 'building'; kind: BuildingKind; rot: number; house?: HouseOptions; /** The id of the building being moved; unset when putting up a new one. */ moving?: number };
+  | { type: 'building'; kind: BuildingKind; rot: number; house?: HouseOptions; /** The id of the building being moved; unset when putting up a new one. */ moving?: number; /** Where a tap stood the preview, waiting to be turned and placed. */ at?: { x: number; y: number } };
 
 const ROTATION_STEP = (balance.placement.rotationStep * Math.PI) / 180;
 
