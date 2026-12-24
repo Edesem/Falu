@@ -83,13 +83,14 @@ export function recordBatch(state: GameState, id: string, full: boolean): void {
   if (full) addFame(state, id, F.batchPoints);
 }
 
-/** Units sold at market: a point for every `salesPerPoint`, the rest carried towards the next. */
+/** Units sold at market: a point for every `salesPerPoint` (the product's own, or `balance.fame`'s), the rest carried towards the next. */
 export function recordSale(state: GameState, id: string, qty: number): void {
   if (!canBeFamous(id) || qty <= 0) return;
   const r = record(state, id);
   const total = r.sold + qty;
-  r.sold = total % F.salesPerPoint;
-  addFame(state, id, Math.floor(total / F.salesPerPoint));
+  const per = productDefs()[id].salesPerPoint ?? F.salesPerPoint;
+  r.sold = total % per;
+  addFame(state, id, Math.floor(total / per));
 }
 
 /** A festival prize: the product was on the table at a festival of great score or better. */

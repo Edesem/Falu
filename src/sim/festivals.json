@@ -185,7 +185,7 @@
         "saxon": "Ostern"
       },
       "checked": false,
-      "source": "Unchecked: Western date. Painted eggs (hímes tojás) and Easter Monday sprinkling (locsolkodás) are Hungarian customs; to be reviewed.",
+      "source": "Unchecked: Western date. Painted eggs (hímes tojás) and Easter Monday sprinkling (locsolkodás) are Hungarian customs; to be reviewed. Salted meat on the Easter table is also unchecked.",
       "choices": [
         {
           "id": "eggs",
@@ -213,7 +213,8 @@
           "cost": {
             "wood": 50
           }
-        }
+        },
+        { "id": "saltedMeat", "label": "Salted meat for the Easter table: 8 salt", "part": "feast", "points": 35, "cost": { "salt": 8 } }
       ],
       "mood": [
         0,
@@ -271,7 +272,7 @@
         "romanian": "Paștele"
       },
       "checked": false,
-      "source": "Unchecked: Orthodox date, a week or more after the Western one. Red and painted eggs (ouă roșii, ouă încondeiate); to be reviewed.",
+      "source": "Unchecked: Orthodox date, a week or more after the Western one. Red and painted eggs (ouă roșii, ouă încondeiate); to be reviewed. Salted meat on the Easter table is also unchecked.",
       "choices": [
         {
           "id": "eggs",
@@ -299,7 +300,8 @@
           "cost": {
             "wood": 50
           }
-        }
+        },
+        { "id": "saltedMeat", "label": "Salted meat for the Easter table: 8 salt", "part": "feast", "points": 35, "cost": { "salt": 8 } }
       ],
       "mood": [
         0,

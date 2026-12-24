@@ -190,6 +190,17 @@ describe('dev tools on the store', () => {
     for (const r of RESOURCES) expect(g.state.resources[r]).toBe(before[r] + 100);
   });
 
+  it('grantProducts adds to each learned product, and to no other', () => {
+    const g = new GameStore(createFullVillage());
+    g.state.progression.taken.push('bakery', 'saltWorks');
+    const v = g.version;
+    g.grantProducts(20);
+    expect(g.state.products.bread).toBe(20);
+    expect(g.state.products.salt).toBe(20);
+    expect(g.state.products.cheese).toBeUndefined();
+    expect(g.version).toBeGreaterThan(v);
+  });
+
   it('grantRenown adds Renown, logs it and notifies', () => {
     const g = new GameStore(createFullVillage());
     const v = g.version;
