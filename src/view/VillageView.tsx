@@ -11,7 +11,7 @@ import { boxRect, idsInRect, selectionOf, startsBoxDrag } from './boxSelect';
 import { isLongPress, moveMarkerAt } from './moveMarker';
 import { CameraSlide } from './cameraSlide';
 import { CameraFollow, PressTravel } from './cameraFollow';
-import { HeldKeys, appliesOnRelease, Fingers, mouseButtonsFor, touchesFor, ordersOnRelease, panStep, putsToolAway, selectsOnRelease, startTarget } from './cameraPan';
+import { HeldKeys, appliesOnRelease, Fingers, leftLetGoInChord, mouseButtonsFor, touchesFor, ordersOnRelease, panStep, putsToolAway, selectsOnRelease, startTarget } from './cameraPan';
 import balance from '../sim/balance.json';
 import { PathStroke } from './pathInput';
 import { committedPoints, previewStroke, strokeReleaseAction, type StrokePreview } from './pathPreview';
@@ -1068,6 +1068,7 @@ export function VillageView() {
     function onMove(e: PointerEvent) {
       showBadge(e);
       dragSheep(e);
+      if (toolPressedAt && leftLetGoInChord(e)) releaseTool(e);
       const tool = uiRef.current.tool;
       if (stroke && tool?.type === 'path') {
         const at = pointUnder(e);
@@ -1251,6 +1252,13 @@ export function VillageView() {
     function selectAt(e: PointerEvent) {
       uiRef.current.select(selectionFor(pickAt(e)));
     }
+    function releaseTool(e: PointerEvent) {
+      // Let go over a panel, the press is given up.
+      const onMap = document.elementFromPoint(e.clientX, e.clientY) === renderer.domElement;
+      const at = onMap && appliesOnRelease(toolPressedAt, { x: e.clientX, y: e.clientY }, e.button) ? pointUnder(e) : null;
+      toolPressedAt = null;
+      if (at) applyTool(at[0], at[1]);
+    }
     const onUp = (e: PointerEvent) => {
       if (uiRef.current.photo) return;
       // Another button's release (a right tap during a left drag) leaves the drag alone.
@@ -1265,13 +1273,7 @@ export function VillageView() {
         else dropStroke();
       }
       if (boxing && e.button === 0) endBox(e);
-      if (e.button === 0) {
-        // Let go over a panel, the press is given up.
-        const onMap = document.elementFromPoint(e.clientX, e.clientY) === renderer.domElement;
-        const at = onMap && appliesOnRelease(toolPressedAt, { x: e.clientX, y: e.clientY }, e.button) ? pointUnder(e) : null;
-        toolPressedAt = null;
-        if (at) applyTool(at[0], at[1]);
-      }
+      if (e.button === 0) releaseTool(e);
       const down = pressedAt;
       pressedAt = null;
       const rightDown = e.button === 2 ? rightPressedAt : null;
