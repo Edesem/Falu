@@ -76,7 +76,11 @@ export function FestivalResult() {
                 'Nothing earned this time, and nothing lost.'
               )}
             </p>
-            <p className="story">The village gathered on the green, the band played late into the night.</p>
+            {(result.stories ?? ['The village kept the day together.']).map((story) => (
+              <p key={story} className="story">
+                {story}
+              </p>
+            ))}
           </>
         ) : (
           <>
