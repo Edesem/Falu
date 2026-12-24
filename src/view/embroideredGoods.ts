@@ -34,7 +34,10 @@ export function villageStitchers(s: GameState): string {
   const count = (c: Culture) => active.filter((f) => f.culture === c).length;
   // Looked for among every family that ever came, so the founders' people still wins a tie when a founder has left.
   const people = s.families.find((f) => most && count(f.culture) === count(most))?.culture ?? PLAIN;
-  const style = commonest(active.filter((f) => f.culture === people).map((f) => styleOf(s, f)));
+  // Their styles in the order they first came, so a tie goes the same way.
+  const styles = s.families.filter((f) => f.culture === people).map((f) => styleOf(s, f));
+  const living = active.filter((f) => f.culture === people).map((f) => styleOf(s, f));
+  const style = commonest(styles.flatMap((x) => living.filter((y) => y === x)));
   const key = style ? `${people}-${style}` : people;
   return COSTUMES[key]?.patterns.length ? key : PLAIN;
 }

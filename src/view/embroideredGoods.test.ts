@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { addBuilding } from '../sim/building';
 import { createInitialState, type Culture, type Family } from '../sim/state';
 import { localStyle, type HungarianStyle } from '../sim/regionalStyles';
+import { buildGhost, ghostKey } from './buildingGhost';
 import { buildingKey, buildingModel, buildingModelUnmerged, type BuildingLook } from './buildings';
 import { COSTUMES } from './costume';
 import { pillowEnd, villageStitchers } from './embroideredGoods';
@@ -61,6 +62,12 @@ describe('whose patterns the workshop stitches', () => {
     expect(villageStitchers(villageOf('szekely', 'kalotaszeg'))).toBe('hungarian-szekely');
   });
 
+  it('gives a tie between Hungarian styles to whoever came first, though that family has left', () => {
+    const s = villageOf('szekely', 'kalotaszeg', 'szekely');
+    s.families[0].leftOnDay = 3;
+    expect(villageStitchers(s)).toBe('hungarian-szekely');
+  });
+
   it('counts only the families still there', () => {
     const s = villageOf('saxon', 'saxon', 'romanian');
     s.families[0].leftOnDay = s.families[1].leftOnDay = 3;
@@ -110,8 +117,18 @@ describe('the embroidery workshop’s goods', () => {
     });
     expect(byCloth.size).toBeGreaterThanOrEqual(6);
     // Red or black: not the yellow the costume also lists.
-    expect(threadsOn(g, 'cloth')).toEqual(COSTUMES['hungarian-kalotaszeg'].palettes!.stitch.slice(0, 2).sort());
+    expect(threadsOn(g, 'cloth')).toEqual(['#1c1a19', '#b3261e']);
     for (const used of byCloth.values()) expect(used.size).toBe(1);
+  });
+
+  it('shows the village’s own goods on the ghost while placing', () => {
+    const s = villageOf('saxon');
+    const ghost = buildGhost(s, 'embroideryWorkshop');
+    const colours = new Set<string>();
+    ghost.traverse((o) => void (o.name === 'embroidery' && colours.add(`#${((o as THREE.Mesh).material as THREE.MeshStandardMaterial).color.getHexString()}`)));
+    expect(colours).toContain('#24456e');
+    const key = (stitchers: string) => ghostKey('embroideryWorkshop', undefined, 'summer', undefined, undefined, stitchers);
+    expect(key('saxon')).not.toBe(key('romanian'));
   });
 
   it('looks the same every time it is built', () => {

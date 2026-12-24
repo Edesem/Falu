@@ -1014,7 +1014,7 @@ export function VillageView() {
       if (preview.ghost) seatBox(ghost, preview.ghost);
       if (tool.type === 'building') {
         const tower = store.state.buildings.find((b) => b.id === tool.moving)?.tower;
-        const key = ghostKey(tool.kind, tool.house, calendarOf(store.state.day).season, { name: store.state.villageName, tier: store.state.progression.tier }, tower);
+        const key = ghostKey(tool.kind, tool.house, calendarOf(store.state.day).season, { name: store.state.villageName, tier: store.state.progression.tier }, tower, tool.kind === 'embroideryWorkshop' ? villageStitchers(store.state) : undefined);
         if (buildingGhost?.key !== key) {
           clearBuildingGhost();
           const made = { key, obj: buildGhost(store.state, tool.kind, tool.house, tower) };
