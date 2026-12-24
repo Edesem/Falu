@@ -50,6 +50,9 @@ function haveProblem(house: HouseOptions, id: UpgradeId, value?: string): string
   return has ? 'This house already has that' : null;
 }
 
+/** Whether the house already has all this upgrade gives. A whitewash never does: there is always another colour. */
+export const houseHas = (house: HouseOptions, id: UpgradeId): boolean => id !== 'whitewash' && haveProblem(house, id) !== null;
+
 const inscriptionOf = (id: UpgradeId, inscription?: string): string => (id === 'carvedGate' ? (inscription ?? '').trim() : '');
 
 /** Why `upgradeHouse` would refuse this order, or null. Changes nothing, so the house card can ask before the player does. */
