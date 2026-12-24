@@ -319,6 +319,15 @@ describe('a house built from the model', () => {
     expect(site.position.z - (1.72 * HOUSE_SCALE) / 2).toBeCloseTo(-0.4 + PORCH_SETBACK, 3);
   });
 
+  it('digs no yard well behind a large one, which would stand in its roof or over the back fence', () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const s = createInitialState(seed, 'x');
+      const b = addBuilding(s, 'house', { x: 30, y: 30, rot: 0 }, { done: true });
+      b.house = { ...b.house!, ...THATCHED_PORCH, size: 'large' };
+      expect(buildingModelUnmerged(s, b, look).getObjectByName('yardWell')).toBeUndefined();
+    }
+  });
+
   it('is built from few meshes and reaches no further out than the plain house with a porch', async () => {
     const reach = (options: Partial<HouseOptions>) => {
       const { s, b } = houseWith(options);

@@ -243,7 +243,8 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
   }
   if (v.woodpile) woodpile(g, -hw * S - 0.1, 0.1 + z0, winter);
   // A large house fills the plot's middle, so its well stands in the yard behind it.
-  if (v.well) sweepWell(g, large ? 0.45 : 0.62, large ? 2.3 : 0.7, winter);
+  // A large house that is also set back fills its plot: there is no room left for a well behind it.
+  if (v.well && !(large && porchSetback(opts))) sweepWell(g, large ? 0.45 : 0.62, large ? 2.3 : 0.7, winter);
   // Embroidery on the shutters of the windows built in code.
   if (hs.shutters === 'embroidered' && !model && (opts.gate || has('shutters'))) embroiderShutters(body, b.id);
   const inscription = opts.gate ? opts.inscription : undefined;

@@ -7,7 +7,7 @@ import { pointInObb } from './geom';
 import { BUILDING_SPECS, type BuildingKind, type Plot } from './map';
 import type { GameNode } from './nodes';
 import { orderVillager, spotBeside, stepWork, walkable, yardOf, yardPoint } from './orders';
-import { blockedAt, findPath, hasWayOut, pointAlong } from './pathfinding';
+import { blockedAt, findPath, hasWayOut, pointAlong, routeBetween } from './pathfinding';
 import { carolRoute, homeOf, villagerPosition, workplaceOf } from './positions';
 import { aside, inSolid, solidBox, WALK_OVER } from './solid';
 import { buildSpot, edgeSpot } from './slots';
@@ -377,4 +377,23 @@ it('loading moves whoever an older save left waiting where a house now stands ba
   const behind = box.h / 2 - PORCH_SETBACK / 2;
   s.villagers[0].stay = { x: box.x - Math.sin(b.rot) * behind, y: box.y + Math.cos(b.rot) * behind };
   expect(deserialize(serialize(s)).villagers[0].stay).toBeUndefined();
+});
+
+it('a walk remembered from before a porch was added goes round where the house now stands back', () => {
+  const s = createInitialState(1, 'x');
+  s.nodes = [];
+  s.buildings = [];
+  s.plots = [];
+  s.map.paths = [];
+  s.map.regions = [];
+  s.map.streams = [];
+  const b = addBuilding(s, 'house', { x: 30, y: 30, rot: 0 }, { done: true });
+  b.house = { ...b.house!, roof: 'thatch', porch: false };
+  const box = solidBox(b);
+  const behind = box.y + box.h / 2 + PORCH_SETBACK / 2 + 0.05;
+  const [from, to]: [number, number][] = [[28, behind], [32, behind]];
+  expect(routeBetween(s, from, to).length).toBe(2); // straight past the back wall
+  b.house = { ...b.house, porch: true };
+  const way = routeBetween(s, from, to);
+  for (let i = 0; i <= 100; i++) expect(pointInObb(pointAlong(way, i / 100), solidBox(b))).toBe(false);
 });
