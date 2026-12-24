@@ -176,15 +176,20 @@ export function neighbourToday(state: GameState, i: number): NeighbourToday {
   return { ...village, fair: village.culture === 'saxon', surplus: today.surplus, wants: today.wants, sold: 'sold' in today ? today.sold : {} };
 }
 
+/** Bought goods that have left the stores are no longer counted as bought: what is made after is the village's own. */
+export function forgetUsedPurchases(state: GameState): void {
+  const bought = state.market?.bought;
+  if (!bought) return;
+  for (const [good, n] of Object.entries(bought)) bought[good] = Math.min(n!, stockOf(state, good));
+}
+
 export function openMarket(state: GameState): void {
   const goods = marketGoods(state); // what the village can trade, so a neighbour may want its cheese
   state.goals.ambitions.marketSince ??= state.day;
-  // What was bought before and is still in store stays bought.
-  const bought = Object.fromEntries(Object.entries(state.market?.bought ?? {}).map(([g, n]) => [g, Math.min(n!, stockOf(state, g))]));
   state.market = {
     open: true,
     day: state.day,
-    bought,
+    bought: state.market?.bought, // what was bought before and is still in store stays bought
     neighbours: state.neighbours.map(({ specialty }) => {
       // Usually what they are known for; otherwise anything, from the same draw.
       const draw = nextRandom(state);

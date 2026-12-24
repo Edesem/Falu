@@ -377,10 +377,12 @@ describe('selling back what you bought (#968)', () => {
     expect(sellPrice(s)).toBeLessThanOrEqual(buyPrice(s));
   });
 
-  it('forgets what was bought once it is gone from the stores', () => {
+  it('forgets what was bought once it is gone from the stores, so what is made after counts as the village’s own', () => {
     const s = fair();
     deal(s, 10);
-    s.products.embroidery = 0;
+    s.products.embroidery = 0; // used up between the markets
+    advanceDay(s);
+    s.products.embroidery = 10; // and made again
     runTo(s, balance.market.daysOfSeason[1] - 1);
     expect(s.market!.bought?.embroidery ?? 0).toBe(0);
   });

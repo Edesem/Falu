@@ -5,7 +5,7 @@ import balance from './balance.json';
 import { calendarOf } from './calendar';
 import { checkGoals, expireGoals, fillGoals } from './goals';
 import { decayFame } from './fame';
-import { openMarket } from './market';
+import { forgetUsedPurchases, openMarket } from './market';
 import { foundNeighbours, noticeNeighbours, villageHint } from './neighbourSites';
 import { storageCap } from './building';
 import { busyToday, returnLent, rollEvent } from './events';
@@ -129,6 +129,7 @@ export function advanceDay(state: GameState, sightFrom = 0): void {
   // A finished house does not wait for the next season to be offered: a family asks the next day (not in winter).
   if (calendarOf(state.day).season !== 'winter') askToSettle(state);
 
+  forgetUsedPurchases(state);
   state.day += 1;
   tellWornHouses(state);
   startDay(state);
