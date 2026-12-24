@@ -830,9 +830,7 @@
       "minHarvest": 1,
       "spacing": 0.7,
       "matureStock": 10,
-      "regrowYears": 0.5,
-      "loneStumpFactor": 0.5,
-      "spreadRadius": 1.5
+      "warnSeasons": 4
     },
     "plant": {
       "cost": {

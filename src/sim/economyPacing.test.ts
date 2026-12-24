@@ -88,9 +88,8 @@ describe('a house is a project', () => {
 
 describe('lives and trees pass while you play', () => {
   const S = balance.daysPerSeason;
-  it('grows a planted tree, and a felled one beside forest, in two seasons', () => {
+  it('grows a planted tree in two seasons', () => {
     expect(balance.nodes.plant.cuttableYears * 4).toBe(2);
-    expect(balance.nodes.tree.regrowYears * 4).toBe(2);
   });
   it('brings a newborn of age in three seasons (about three hours)', () => {
     const seasons = Math.ceil(balance.comingOfAgeYears / balance.childYearsPerSeason);

@@ -159,18 +159,52 @@ describe('trees under fog', () => {
 });
 
 describe('felling a tree in the forest', () => {
-  it('turns it into a stump at once, without waiting for the next day', () => {
+  it('takes it away at once, without waiting for the next day', () => {
     const s = createInitialState(1);
-    const { group, update } = buildTrees(s);
-    const trunks = group.children[0] as THREE.InstancedMesh;
+    const { update, outlineSource } = buildTrees(s);
     update(s);
-    const snapshot = () => Array.from(trunks.instanceMatrix.array);
-    const before = snapshot();
-    const tree = s.nodes.find((n) => n.kind === 'tree' && n.plantedOn === undefined && n.amount > 0)!;
-    tree.amount = 0; // felled mid-day: same day, same node count
+    const tree = s.nodes.find((n) => n.kind === 'tree' && n.plantedOn === undefined)!;
+    s.nodes = s.nodes.filter((n) => n.id !== tree.id); // felled mid-day: same day
     update(s);
-    expect(snapshot()).not.toEqual(before);
+    expect(outlineSource(tree.id)).toBeNull();
   });
+
+  it('leaves every other tree looking as it did when the forest is built again, as after loading a save', () => {
+    const s = createInitialState(1);
+    const wild = s.nodes.filter((n) => n.kind === 'tree' && n.plantedOn === undefined);
+    const kept = wild[wild.length - 1];
+    const look = () => {
+      const t = buildTrees(s).outlineSource(kept.id)!;
+      return [t.scale.x, t.rotation.y];
+    };
+    const before = look();
+    s.nodes = s.nodes.filter((n) => n.id !== wild[0].id);
+    expect(look()).toEqual(before);
+  }, 30_000);
+});
+
+describe('the woods on the hills', () => {
+  it('keeps each hill tree as it was when the forest at the map edge has been cleared', () => {
+    const s = createInitialState(1);
+    const hills = () => {
+      const trunks = buildTrees(s).group.children[0] as THREE.InstancedMesh;
+      const out = new Map<string, number[]>();
+      const m = new THREE.Matrix4();
+      const at = new THREE.Vector3();
+      for (let i = 0; i < trunks.count; i++) {
+        trunks.getMatrixAt(i, m);
+        at.setFromMatrixPosition(m);
+        if (at.x < -0.3 || at.z < -0.3 || at.x > s.map.width + 0.3 || at.z > s.map.height + 0.3) out.set(`${at.x.toFixed(4)},${at.z.toFixed(4)}`, m.toArray());
+      }
+      return out;
+    };
+    const before = hills();
+    s.nodes = s.nodes.filter((n) => n.kind !== 'tree');
+    const after = hills();
+    expect(after.size).toBeGreaterThan(0);
+    // Fewer stand out there now, but each one that does is one that stood before, unchanged.
+    for (const [spot, matrix] of after) expect(matrix).toEqual(before.get(spot));
+  }, 30_000);
 });
 
 describe('tree selection halo source', () => {

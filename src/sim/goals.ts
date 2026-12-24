@@ -115,7 +115,7 @@ export function goalProgress(s: GameState, g: Goal): { have: number; need: numbe
       have = s.festival.last && s.festival.last.day >= g.startDay ? s.festival.last.score : 0;
       break;
     case 'land':
-      have = t.metric === 'plant' ? s.nodes.filter((n) => n.plantedOn !== undefined).length - g.baseline : Math.round(exploredFraction(s) * 100 - g.baseline);
+      have = t.metric === 'plant' ? plantedSince(s, g.startDay) - g.baseline : Math.round(exploredFraction(s) * 100 - g.baseline);
       break;
   }
   return { have: Math.max(0, Math.min(have, need)), need };
@@ -186,11 +186,17 @@ function endsOn(s: GameState, until: GoalTemplate['until']): number | undefined 
   return undefined;
 }
 
+/** Planted trees from `day` on. Older ones are left out, so cutting one down takes nothing off a goal's count. */
+function plantedSince(s: GameState, day: number): number {
+  return s.nodes.filter((n) => n.plantedOn !== undefined && n.plantedOn >= day).length;
+}
+
 function baselineOf(s: GameState, t: GoalTemplate): number {
   if (t.kind === 'build') return s.built[t.building!] ?? 0;
   if (t.metric === 'families') return activeFamilies(s).length;
   if (t.metric === 'explore') return exploredFraction(s) * 100;
-  if (t.metric === 'plant') return s.nodes.filter((n) => n.plantedOn !== undefined).length;
+  // What was already planted today, before the goal was set.
+  if (t.metric === 'plant') return plantedSince(s, s.day);
   return 0;
 }
 

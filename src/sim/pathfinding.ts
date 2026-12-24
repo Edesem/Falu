@@ -39,7 +39,7 @@ export interface PathWorld {
 const RADIUS = balance.orders.collision.radius as Record<string, number>;
 
 /**
- * Whether a node is standing in the way: everything but sheep, which wander. Stumps and picked-clean bushes count too (they are small,
+ * Whether a node is standing in the way: everything but sheep, which wander. Picked-clean bushes count too (they are small,
  * and it keeps the set of obstacles changing only when a node is added or removed, which is what the route cache watches).
  */
 function solidNode(n: GameNode): boolean {
@@ -490,10 +490,11 @@ export function findPathWithin(world: PathWorld, from: Pt, to: Pt, longest: numb
  * The way someone would choose to go: the shortest one, unless following the paths is worth it (ground on a path counts for
  * less, `paths.routePreference`). Null when there is no way, like `findPath`.
  */
-export function preferredWay(world: PathWorld, from: Pt, to: Pt, info?: { gaveUp: boolean }): Pt[] | null {
+export function preferredWay(world: PathWorld, from: Pt, to: Pt, info?: { gaveUp: boolean; road?: boolean }): Pt[] | null {
   const direct = findPath(world, from, to, info);
   if (!direct) return null;
   const road = roadRoute(world.map, from, to, (p, q) => findPath(world, p, q));
+  if (info) info.road = !!road;
   if (!road || routeCost(world.map, road) >= routeCost(world.map, direct) || throughNode(world, road)) return direct;
   shortest.set(road, pathLength(direct));
   return road;
@@ -788,32 +789,88 @@ function reachesVillage(world: PathWorld, sig: string, from: Pt): boolean {
   return false;
 }
 
-/** The buildings, plots, nodes and streets in a few numbers, to notice when a remembered way may be out of date. */
-export function obstacleSignature(world: PathWorld): string {
+/** The buildings, plots and streets in a few numbers, to notice when one has changed. */
+function builtSignature(world: PathWorld): string {
   // A house made large reaches further back, with no building added.
   const large = world.buildings.reduce((n, b) => n + (b.house?.size === 'large' ? 1 : 0), 0);
-  return `${world.buildings.length}:${world.buildings.at(-1)?.id}:${large}:${turnKey(world.buildings)}|${world.plots.length}:${world.plots.at(-1)?.id}|${world.nodes.length}:${world.nodes.at(-1)?.id}|${streetsSignature(world.map)}:${world.map.paths.map((p) => Math.floor((p.built ?? -1) / balance.paths.rerouteSections)).join()}|${crossingsOf(world.map).length}`;
+  return `${world.buildings.length}:${world.buildings.at(-1)?.id}:${large}:${turnKey(world.buildings)}|${world.plots.length}:${world.plots.at(-1)?.id}|${streetsSignature(world.map)}:${world.map.paths.map((p) => Math.floor((p.built ?? -1) / balance.paths.rerouteSections)).join()}|${crossingsOf(world.map).length}`;
 }
 
-const routeCaches = new WeakMap<object, { sig: string; routes: Map<string, readonly Pt[]> }>();
+/** The buildings, plots, nodes and streets in a few numbers, to notice when a remembered way may be out of date. */
+export function obstacleSignature(world: PathWorld): string {
+  return `${builtSignature(world)}|${world.nodes.length}:${world.nodes.at(-1)?.id}`;
+}
+
+interface KeptRoute {
+  from: Pt;
+  to: Pt;
+  way: readonly Pt[];
+  /** Something cleared away can only change this way if it stood where a walk no longer than this goes. */
+  bound: number;
+}
+
+interface RouteCache {
+  sig: string;
+  /** The node list last looked at, and the solid nodes it held. */
+  nodes: readonly GameNode[];
+  count: number;
+  solid: Map<number, GameNode>;
+  routes: Map<string, KeptRoute>;
+}
+
+const routeCaches = new WeakMap<object, RouteCache>();
 const MAX_ROUTES = 4000;
+
+const solidById = (nodes: readonly GameNode[]) => new Map(nodes.filter(solidNode).map((n) => [n.id, n]));
+
+/**
+ * Catches the cache up with the nodes. A new one may stand in any way, so everything is forgotten. One cleared away (a felled
+ * tree, a broken stone) can only shorten the ways it stood near: only those are forgotten, or every tree the woodcutters fell
+ * would have everyone's walk searched for again. What is kept is what a fresh search would find, as after loading a save,
+ * except a search that was given up (see `routeBetween`), which a loaded game tries once more.
+ */
+function followNodes(cache: RouteCache, nodes: readonly GameNode[]): void {
+  if (cache.nodes === nodes && cache.count === nodes.length) return;
+  const solid = solidById(nodes);
+  const added = [...solid.keys()].some((id) => !cache.solid.has(id));
+  const gone = added ? [] : [...cache.solid.values()].filter((n) => !solid.has(n.id));
+  if (added) cache.routes.clear();
+  for (const n of gone) {
+    const reach = 2 * ((RADIUS[n.kind] ?? 0.3) + WALK_CLEARANCE);
+    for (const [key, r] of cache.routes)
+      if (Math.hypot(n.x - r.from[0], n.y - r.from[1]) + Math.hypot(n.x - r.to[0], n.y - r.to[1]) - 2 * reach <= r.bound) cache.routes.delete(key);
+  }
+  Object.assign(cache, { nodes, count: nodes.length, solid });
+}
 
 /**
  * The way to walk between two points as a list of points, kept for next time: along the paths where that is worth it. Never fails: where there is no way (or a
  * tangle too big to search) the walk is the straight line, as it always was. The same answer is used for walks to and from,
- * and it is forgotten when the day, the buildings, the plots, the nodes or the streets change, so it is safe to ask for every frame.
+ * and it is forgotten when the buildings, the plots or the streets change, or a node that matters to it does, so it is safe to ask for every frame.
  */
 export function routeBetween(world: PathWorld, a: Pt, b: Pt): readonly Pt[] {
-  const sig = obstacleSignature(world);
+  const sig = builtSignature(world);
   let cache = routeCaches.get(world);
-  if (!cache || cache.sig !== sig || cache.routes.size > MAX_ROUTES) routeCaches.set(world, (cache = { sig, routes: new Map() }));
+  if (!cache || cache.sig !== sig || cache.routes.size > MAX_ROUTES)
+    routeCaches.set(world, (cache = { sig, nodes: world.nodes, count: world.nodes.length, solid: solidById(world.nodes), routes: new Map() }));
+  followNodes(cache, world.nodes);
   const key = (p: Pt, q: Pt) => `${p[0].toFixed(3)},${p[1].toFixed(3)}>${q[0].toFixed(3)},${q[1].toFixed(3)}`;
   const hit = cache.routes.get(key(a, b));
-  if (hit) return hit;
-  const route = preferredWay(world, a, b) ?? [a, b];
-  cache.routes.set(key(a, b), route);
+  if (hit) return hit.way;
+  const info = { gaveUp: false, road: false };
+  const found = preferredWay(world, a, b, info);
+  const route = found ?? [a, b];
+  // Where the paths were in the running, one clearing can tip the choice to a way that much longer than the one taken.
+  // A search too big to finish is slow and one tree less will not finish it, so clearing alone never repeats it; where there
+  // is no way, only a clearing near the walk is worth another look.
+  const bound = found
+    ? pathLength(found) * (info.road ? balance.paths.routePreference : 1)
+    : info.gaveUp
+      ? -Infinity
+      : Math.hypot(b[0] - a[0], b[1] - a[1]) * 2.5 + 10;
+  cache.routes.set(key(a, b), { from: a, to: b, way: route, bound });
   const back = [...route].reverse();
   extendRoute(route, back);
-  cache.routes.set(key(b, a), back);
+  cache.routes.set(key(b, a), { from: b, to: a, way: back, bound });
   return route;
 }

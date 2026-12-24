@@ -22,7 +22,7 @@ export interface DensityGrid {
 }
 
 /**
- * The trees that make a forest: wild tree nodes, standing or cut to stumps. Planted trees are left out: a grove of
+ * The trees that make a forest: wild tree nodes, those still standing. Planted trees are left out: a grove of
  * saplings is drawn as small models and should not shade the ground or the hills as a wood.
  */
 export function wildTrees<N extends { kind: string; plantedOn?: number }>(nodes: readonly N[]): N[] {

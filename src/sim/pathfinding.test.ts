@@ -278,6 +278,44 @@ describe('blockedAt', () => {
   });
 });
 
+describe('routeBetween when a tree is cleared away', () => {
+  const wall = () => [node('tree', 20, 19.5), node('tree', 20, 20), node('tree', 20, 20.5)];
+
+  it('keeps a way the tree was nowhere near, so felling does not redo every walk', () => {
+    const far = node('tree', 5, 35);
+    const w = meadow({ nodes: [...wall(), far] });
+    const first = routeBetween(w, [10, 20], [30, 20]);
+    w.nodes = w.nodes.filter((n) => n !== far);
+    expect(routeBetween(w, [10, 20], [30, 20])).toBe(first);
+  });
+
+  it('finds the way again when the tree was in it, and gets what a fresh search would', () => {
+    const trees = wall();
+    const w = meadow({ nodes: trees });
+    expect(routeBetween(w, [10, 20], [30, 20]).length).toBeGreaterThan(2);
+    w.nodes = [];
+    expect(routeBetween(w, [10, 20], [30, 20])).toHaveLength(2);
+  });
+
+  it('keeps a straight walk to a walled-off spot when the tree felled is nowhere near', () => {
+    const far = node('tree', 2, 38);
+    const ring = Array.from({ length: 24 }, (_, i) => node('tree', 30 + Math.cos((i / 24) * Math.PI * 2) * 1.5, 8 + Math.sin((i / 24) * Math.PI * 2) * 1.5));
+    const w = meadow({ nodes: [...ring, far] });
+    const first = routeBetween(w, [24, 8], [30, 8]);
+    expect(first).toHaveLength(2);
+    w.nodes = w.nodes.filter((n) => n !== far);
+    expect(routeBetween(w, [24, 8], [30, 8])).toBe(first);
+  });
+
+  it('forgets every way when a tree is added, though another went', () => {
+    const far = node('tree', 5, 35);
+    const w = meadow({ nodes: [far] });
+    expect(routeBetween(w, [10, 20], [30, 20])).toHaveLength(2);
+    w.nodes = wall();
+    expect(routeBetween(w, [10, 20], [30, 20]).length).toBeGreaterThan(2);
+  });
+});
+
 describe('routeBetween keeps its answers only while they are right', () => {
   it('goes round a tree planted on a route it has already worked out', () => {
     const w = meadow();
@@ -294,10 +332,6 @@ describe('routeBetween keeps its answers only while they are right', () => {
     expect(routeBetween(w, [10, 20], [30, 20])).toHaveLength(2);
   });
 
-  it('goes round a stump too, which is still there to trip over', () => {
-    const stump = { ...node('tree', 20, 20), amount: 0 };
-    expect(routeBetween(meadow({ nodes: [stump] }), [10, 20], [30, 20]).length).toBeGreaterThan(2);
-  });
 
   it('moves a bridge when the street over the river is redrawn', () => {
     const river = { kind: 'river' as const, points: Array.from({ length: 81 }, (_, i): [number, number] => [20, i * 0.5]), widths: Array(81).fill(2), levels: Array(81).fill(0) };
