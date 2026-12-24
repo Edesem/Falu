@@ -1101,13 +1101,17 @@ export function VillageView() {
       // Runs first of the two press handlers, so it counts the fingers for both.
       pinching = fingers.down(e);
       if (pinching) {
-        endSheepPress();
+        sheepDrag.cancel();
+        controls.enabled = true;
+        controls.touches = touchesFor(uiRef.current.tool?.type) as typeof controls.touches;
         return;
       }
       if (e.button !== 0 || uiRef.current.tool || uiRef.current.photo) return;
       const id = pickAt(e)?.nodeId;
       if (id === undefined || store.state.nodes.find((n) => n.id === id)?.kind !== 'sheep') return;
-      controls.enabled = false; // the press is the sheep's, not the camera's
+      // The press is the sheep's, not the camera's. A finger is only stilled, not hidden from the camera, so a pinch still works.
+      if (e.pointerType === 'touch') controls.touches = touchesFor(undefined, true) as typeof controls.touches;
+      else controls.enabled = false;
       sheepDrag.begin(id, e.clientX, e.clientY);
     }
     function placeSheep(e: PointerEvent) {
@@ -1343,7 +1347,7 @@ export function VillageView() {
         if (want.slide && !calm?.matches) slide.start(controls.target, { x: want.x, z: want.y });
         else lookAt(want.x, want.y);
       }
-      controls.touches = touchesFor(uiRef.current.tool?.type) as typeof controls.touches;
+      controls.touches = touchesFor(uiRef.current.tool?.type, sheepDrag.active) as typeof controls.touches;
       if (uiRef.current.tool !== shownTool) showTool(uiRef.current.tool, lastAt);
       const frac = store.dayFraction;
       const t = performance.now() / 1000;

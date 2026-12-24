@@ -198,3 +198,9 @@ describe('using a tool on the map', () => {
     expect(appliesOnRelease(null, down, 0)).toBe(false);
   });
 });
+
+describe('a finger holding a sheep', () => {
+  it('does not move the map, while a second one can still pinch it', () => {
+    expect(touchesFor(undefined, true)).toEqual({ ONE: null, TWO: THREE.TOUCH.DOLLY_ROTATE });
+  });
+});
