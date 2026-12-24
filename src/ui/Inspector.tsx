@@ -1,3 +1,4 @@
+import { calendarOf } from '../sim/calendar';
 import { geesePerPen } from '../sim/geese';
 import { styleOf } from '../sim/regionalStyles';
 import { isLent } from '../sim/events';
@@ -385,10 +386,13 @@ function WorkshopCard({ state, job }: { state: GameState; job: string }) {
 /** The village's geese, all pens together. */
 function Geese({ state }: { state: GameState }) {
   const room = geesePerPen * state.buildings.filter((b) => b.kind === 'goosePen' && b.done).length;
+  const flock = stockOf(state, 'geese');
   const minded = state.villagers.some((v) => ageGroupOf(v) === 'child');
+  const winter = calendarOf(state.day).season === 'winter';
   return (
     <p>
-      Geese: {Math.floor(stockOf(state, 'geese'))} of {room}. For St Martin's table.{!minded && ' They would grow faster with a child to mind them.'}
+      Geese: {Math.floor(flock)} of {room}. For St Martin's table.
+      {winter ? ' They do not grow in winter.' : !minded && flock < room && ' They would grow faster with a child to mind them.'}
     </p>
   );
 }

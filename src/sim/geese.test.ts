@@ -1,5 +1,6 @@
 import balance from './balance.json';
 import { addBuilding } from './building';
+import { festivalById, festivalChoices } from './festival';
 import { growGeese, geesePerPen } from './geese';
 import { marketGoods } from './market';
 import { deserialize, serialize } from './save';
@@ -38,7 +39,11 @@ describe('geese of the village’s own', () => {
   });
 
   it('are ready for St Martin’s from a pen that stands at the start of spring, child or none', () => {
-    expect((40 * G.withoutChild)).toBeGreaterThanOrEqual(4);
+    const stMartin = 2 * D + festivalById('stMartin').day - 1;
+    const cost = festivalChoices('stMartin').find((c) => c.id === 'ownGeese')!.cost.geese!;
+    const s = village({ child: false });
+    for (; s.day < stMartin; s.day++) growGeese(s);
+    expect(geese(s)).toBeGreaterThanOrEqual(cost);
   });
 
   it('never outgrow their pens, and a stock larger than that is left alone', () => {

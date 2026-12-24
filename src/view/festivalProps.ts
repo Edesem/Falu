@@ -196,8 +196,9 @@ const dish = (name: string, choice: string, make: (p: THREE.Group, x: number) =>
 
 const geese = dish('geese', 'geese', (p, x) => {
   // A roast goose: a brown body and a small head.
-  part(p, ball(0.11), mat('#a8662c'), x - 0.02, 0.52, 0);
-  part(p, ball(0.045), mat('#a8662c'), x + 0.09, 0.58, 0);
+  // Small enough that four of them and the other dishes keep apart on a small village's table.
+  part(p, ball(0.09), mat('#a8662c'), x - 0.02, 0.51, 0);
+  part(p, ball(0.038), mat('#a8662c'), x + 0.072, 0.56, 0);
 });
 const cheese = dish('cheese', 'cheese', (p, x) => part(p, cyl(0.09, 0.09, 0.06, 10), mat('#e8b84a'), x, 0.48, 0));
 const jugs = dish('jugs', 'wine', (p, x) => {

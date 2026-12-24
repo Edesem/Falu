@@ -57,6 +57,21 @@ describe('FestivalPanel choice points', () => {
   });
 });
 
+describe('FestivalPanel goods the stock bar does not show', () => {
+  beforeEach(() => setFestivalCalendar(FESTIVALS));
+  it('says how many are in store beside the choice that uses them up', () => {
+    const store = new GameStore(createFullVillage());
+    store.state.progression.taken.push('goosePen');
+    store.state.products.geese = 3.7;
+    store.state.day = 2 * 15 + 5;
+    store.state.festival.next = { id: 'stMartin', day: 2 * 15 + 10 };
+    renderWith(<FestivalPanel />, store);
+    const own = screen.getByRole('button', { name: /Our own roast geese/ });
+    expect(own.textContent).toContain('3 in store');
+    expect(screen.getByRole('button', { name: /A longer table/ }).textContent).not.toContain('in store');
+  });
+});
+
 describe('FestivalPanel choices follow the next festival', () => {
   it('shows no choices before a next festival is known, and greys out what cannot be afforded', () => {
     const store = new GameStore(createFullVillage());
@@ -262,7 +277,8 @@ describe('FestivalPanel product choices', () => {
     setFestivalCalendar(FESTIVALS);
     const store = new GameStore(createFullVillage());
     addBuilding(store.state, 'green', { x: 21, y: 16, rot: 0 }, { done: true });
-    store.state.festival.next = { id: 'stMartin', day: store.state.day + 5 };
+    store.state.day = 2 * 15 + 5;
+    store.state.festival.next = { id: 'stMartin', day: 2 * 15 + 10 };
     store.state.progression.taken.push('dairy');
     renderWith(<FestivalPanel />, store);
     const button = () => screen.getByRole('button', { name: /board of cheese/ }) as HTMLButtonElement;
@@ -279,7 +295,8 @@ describe('FestivalPanel choices that cost a product', () => {
 
   it('leaves out the cheese board until the dairy is learned', () => {
     const store = new GameStore(createFullVillage());
-    store.state.festival.next = { id: 'stMartin', day: store.state.day + 5 };
+    store.state.day = 2 * 15 + 5;
+    store.state.festival.next = { id: 'stMartin', day: 2 * 15 + 10 };
     renderWith(<FestivalPanel />, store);
     expect(screen.getByRole('button', { name: /Roast geese/ })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /board of cheese/ })).toBeNull();
