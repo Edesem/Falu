@@ -2,9 +2,10 @@ import balance from './balance.json';
 import { addBuilding, jobCapacity } from './building';
 import { YEAR_DAYS } from './calendar';
 import { fameLevel, famePoints } from './fame';
-import { marketGoods, marketPrice, neighbourToday, openMarket, trade } from './market';
+import { marketGoods, marketPrice, neighbourToday, openMarket, trade, tradeValue } from './market';
 import { createFullVillage, type GameState } from './state';
 import { advanceDay } from './tick';
+import * as vintage from './vintage';
 import { isMature, wineQuality } from './vintage';
 import { sharedPlace } from './workShare';
 import { addStock, stockOf, visibleProducts, workshopStatus } from './workshops';
@@ -89,6 +90,17 @@ describe('vineyard to wine', () => {
       return marketPrice(s, { ...n, surplus: '', wants: '' }, 'wine', 'sell');
     };
     expect(price(0)).toBeCloseTo(price(MATURE) * balance.vineyard.youngPrice, 1);
+  });
+
+  it('works out the quality of the wine once for a whole sale, not once a barrel', () => {
+    const s = wineVillage(1);
+    openMarket(s);
+    addStock(s, 'wine', 20);
+    const n = neighbourToday(s, 0);
+    const factor = vi.spyOn(vintage, 'qualitySellFactor');
+    tradeValue(s, n, 'wine', 'sell', 10);
+    expect(factor).toHaveBeenCalledTimes(1);
+    factor.mockRestore();
   });
 
   it('poor wine earns no fame, made or sold; good wine does', () => {

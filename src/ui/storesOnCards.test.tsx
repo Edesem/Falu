@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from '@testing-library/react';
 import { useEffect } from 'react';
+import balance from '../sim/balance.json';
 import { addBuilding } from '../sim/building';
+import { YEAR_DAYS } from '../sim/calendar';
 import type { BuildingKind } from '../sim/map';
 import { createFullVillage, type GameState } from '../sim/state';
 import { GameStore } from '../sim/store';
@@ -51,5 +53,48 @@ describe('intermediate stocks on the cards', () => {
   it('a building site shows no stores', () => {
     card('field', { grain: 12 }, false);
     expect(screen.queryByTestId('stores')).toBeNull();
+  });
+});
+
+describe('vineyard card', () => {
+  const MATURE = balance.vineyard.matureYears * YEAR_DAYS;
+  const vines = (daysLeft: number) => {
+    const store = new GameStore(createFullVillage());
+    store.state.day = MATURE + 1;
+    const b = addBuilding(store.state, 'vineyard', { x: 10, y: 10, rot: 0 }, { done: true });
+    b.built = { day: store.state.day - (MATURE - daysLeft) };
+    render(
+      <GameProvider store={store}>
+        <UiProvider>
+          <Select id={b.id} />
+          <Inspector />
+        </UiProvider>
+      </GameProvider>,
+    );
+    return screen.getByTestId('vines').textContent;
+  };
+
+  it('counts the last day of young vines in the singular', () => {
+    expect(vines(1)).toContain('for 1 more day.');
+  });
+
+  it('counts several days in the plural', () => {
+    expect(vines(2)).toContain('for 2 more days.');
+  });
+});
+
+describe('workshop card', () => {
+  it('shows work that uses nothing as only what it makes', () => {
+    card('vineyard', {});
+    const line = screen.getByText(/^Vintner:/);
+    expect(line.textContent).toBe('Vintner: makes 1 wine');
+    expect(line.querySelector('svg')).toBeNull();
+  });
+
+  it('shows what goes in and what comes out otherwise', () => {
+    card('mill', {});
+    const line = screen.getByText(/^Miller:/);
+    expect(line.textContent).toMatch(/grain\s+makes .*flour/);
+    expect(line.querySelector('svg')).not.toBeNull();
   });
 });

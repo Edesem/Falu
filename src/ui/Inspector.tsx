@@ -350,10 +350,19 @@ function WorkshopCard({ state, job }: { state: GameState; job: string }) {
   const recipe = recipes()[job];
   const st = workshopStatus(state, job);
   const list = (r: Record<string, number>) => Object.entries(r).map(([id, n]) => `${Math.round(n * 100) / 100} ${goodName(id).toLowerCase()}`).join(' + ');
+  const eats = Object.keys(recipe.inputs).length > 0;
   return (
     <>
       <p>
-        {JOB_LABELS[job as Job]}: {list(recipe.inputs)} <Icon name="next" size={11} /> <span className="sr-only">makes</span> {list(outputsOf(state, recipe))}
+        {JOB_LABELS[job as Job]}:{' '}
+        {eats ? (
+          <>
+            {list(recipe.inputs)} <Icon name="next" size={11} /> <span className="sr-only">makes</span>
+          </>
+        ) : (
+          'makes'
+        )}{' '}
+        {list(outputsOf(state, recipe))}
       </p>
       {Object.entries(recipe.regionBonus ?? {}).map(([region, k]) => (
         <p key={region} className="muted">
@@ -368,7 +377,7 @@ function WorkshopCard({ state, job }: { state: GameState; job: string }) {
 /** How old a vineyard's vines are, which decides how good the wine is. */
 function Vines({ state, vineyard }: { state: GameState; vineyard: Building }) {
   const days = daysToMature(state, vineyard);
-  return <p data-testid="vines">{days > 0 ? `Young vines: they give poor wine for ${days} more days. Vintners work the oldest vineyards first.` : 'Old vines: good wine.'}</p>;
+  return <p data-testid="vines">{days > 0 ? `Young vines: they give poor wine for ${days} more ${days === 1 ? 'day' : 'days'}. Vintners work the oldest vineyards first.` : 'Old vines: good wine.'}</p>;
 }
 
 /** What waits in the stores of the goods the top bar leaves out: what this building's work makes or eats (a field makes grain). */
