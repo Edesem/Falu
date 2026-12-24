@@ -31,6 +31,9 @@ const claimableStyles = (s: GameState, mix = styleMix(s)) =>
 
 const claimable = (s: GameState) => CULTURES.some((c) => canClaim(s, c)) || claimableStyles(s).length > 0;
 
+/** Whether the People tab has a claim to tell of: a first identity, or a style for a village that has only the plain Hungarian one. */
+const claimWaiting = (s: GameState) => (s.identity ? s.identity === 'hungarian' && !s.identityStyle && claimableStyles(s).length > 0 : claimable(s));
+
 /** What the village calls itself: the claimed style, or else the claimed people. */
 const identityName = (s: GameState) => (s.identityStyle ? STYLE_NAMES[s.identityStyle] : s.identity && CULTURE_LABELS[s.identity]);
 
@@ -85,7 +88,7 @@ export function VillagePanel() {
           >
             <Icon name={t.icon} />
             {t.label}
-            {t.id === 'people' && !state.identity && claimable(state) && (
+            {t.id === 'people' && claimWaiting(state) && (
               <span className="vm-flag">
                 <span className="sr-only">, identity to claim</span>
               </span>
@@ -252,7 +255,7 @@ function People() {
   const leading = cultures.find((c) => mix[c] > 0);
   const needs = leading && leading !== state.identity && !canClaim(state, leading) ? identityNeeds(state, leading) : undefined;
   const hint = churchHint(state);
-  const title = state.identity ? `${identityName(state)} village` : claimable(state) ? 'Ready for an identity' : 'Mixed village';
+  const title = state.identity ? `${identityName(state)} village` : claimable(state) ? 'Ready for an identity' : isMixedVillage(state) ? 'Mixed village' : 'No identity yet';
   const styleShares = styleMix(state);
   const styles = Object.entries(styleShares).sort(([, a], [, b]) => b - a) as [HungarianStyle, number][];
   const ready = claimableStyles(state, styleShares);
