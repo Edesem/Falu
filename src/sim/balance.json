@@ -701,7 +701,8 @@
     "saxonRecoveryBonus": 0.15,
     "newcomerFieldFood": 30,
     "romaBrickClayDiscount": 0.3,
-    "romaBrickBuildBonus": 0.25
+    "romaBrickBuildBonus": 0.25,
+    "romaFeastBonus": 0.25
   },
   "purchases": {
     "seed": { "cost": 60, "bonus": 0.1, "max": 3 },
@@ -784,6 +785,8 @@
       "clay",
       "stone"
     ],
+    "poorSeason": { "chance": 0.2, "fromSeason": 4, "sellDrop": 0.1, "romaExtraDrop": 0.15 },
+    "band": { "coins": 20, "days": 2 },
     "limitPerGood": 20,
     "sellDropPerUnit": 0.01,
     "glutStart": 0.7,

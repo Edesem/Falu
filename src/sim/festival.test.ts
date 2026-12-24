@@ -48,13 +48,13 @@ describe('festival needs', () => {
 });
 
 describe('festival score', () => {
-  it('is feast food + 20 per musician (35 for Roma) + 5 per lived-in house', () => {
+  it('is feast food (a quarter more with a Roma musician) + 20 per musician (35 for Roma) + 5 per lived-in house', () => {
     const s = withGreen(createFullVillage());
     s.festival.feast = 40;
     // Rozália Lakatos (Roma) is the only musician; 4 lived-in houses.
-    expect(festivalScore(s).total).toBe(40 + 35 + 20);
+    expect(festivalScore(s).total).toBe(50 + 35 + 20);
     s.villagers.find((v) => v.name === 'Maria')!.job = 'musician';
-    expect(festivalScore(s).total).toBe(40 + 35 + 20 + 20);
+    expect(festivalScore(s).total).toBe(50 + 35 + 20 + 20);
   });
 });
 
@@ -87,7 +87,7 @@ describe('holding the festival at the end of summer', () => {
     runTo(s, END_OF_SUMMER);
     const before = s.resources.food;
     runTo(s, 2 * D);
-    expect(s.festival.result).toMatchObject({ held: true, score: 115 });
+    expect(s.festival.result).toMatchObject({ held: true, score: 130 }); // 60 food counts as 75 with the Roma musician
     expect(s.resources.food).toBeLessThan(before - 50);
     expect(s.festival.feast).toBe(0);
   });
