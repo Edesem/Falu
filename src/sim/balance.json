@@ -5,8 +5,8 @@
   "nightStartsAt": 0.85,
   "nightStartsAtFono": 0.96,
   "dayHours": {
-    "usual": { "gatherAt": 0.85, "partAt": 0.93, "restAt": 0 },
-    "winter": { "leaveWork": 0.68, "sunset": 0.74, "gatherAt": 0.74, "partAt": 0.89, "restAt": 0.82 }
+    "usual": { "gatherAt": 0.85, "partAt": 0.93, "festivalPartAt": 0.93, "eveningPace": 1 },
+    "winter": { "leaveWork": 0.68, "sunset": 0.74, "gatherAt": 0.74, "partAt": 0.82, "festivalPartAt": 0.89, "eveningPace": 6 }
   },
   "food": {
     "perAdult": 1,
