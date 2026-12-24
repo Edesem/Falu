@@ -272,6 +272,9 @@ export function deserialize(json: string): GameState {
   if (data.version < 13) for (const g of state.goals.active) if (g.id === 'plantTrees') g.baseline = 0;
   // Lines of news arrived without a kind, and without a save-version bump.
   for (const e of state.log) e.kind ??= oldLogKind(e);
+  // Widows were not recorded before: a mother with no husband is one. Births need a husband, so nobody else is caught; a widow with no children left no trace and loads as unmarried.
+  const mothers = new Set(state.villagers.map((v) => v.motherId));
+  for (const v of state.villagers) if (v.spouseId === undefined && mothers.has(v.id)) v.widowed = true;
   // The cellar's quality arrived without a save-version bump: wine already in store is judged once, by the vines worked now.
   if ((state.products.wine ?? 0) > 0) state.wineQuality ??= vineQuality(state);
   judgePreparedWine(state);
