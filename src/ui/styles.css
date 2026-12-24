@@ -272,6 +272,7 @@ nav.menu-buttons button { font-size: 24px; padding: 12px 16px; }
 /* New village: the map is the big choice on the left, everything else stacks beside it. */
 .new-game { display: grid; grid-template-columns: minmax(0, 1fr) minmax(420px, 1fr); grid-template-areas: 'map basics' 'map options' 'map actions'; grid-template-rows: auto auto 1fr; column-gap: 30px; row-gap: 20px; text-align: left; align-items: start; }
 .new-game .location-field { grid-area: map; }
+.region-effects { list-style: none; margin: 4px 0 0; padding: 0; font-size: 13px; line-height: 1.45; text-align: center; }
 .ng-basics { grid-area: basics; }
 .ng-options { grid-area: options; }
 .ng-actions { grid-area: actions; align-self: end; }
