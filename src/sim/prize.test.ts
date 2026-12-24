@@ -3,6 +3,7 @@ import { beautyOf } from './beauty';
 import { YEAR_DAYS } from './calendar';
 import { judgePrize, neighbourBeauty } from './prize';
 import { startSeason } from './seasons';
+import { advanceDay } from './tick';
 import { deserialize, serialize } from './save';
 import { createOpenFullVillage as createFullVillage } from './testing/openMap';
 import { wornOn } from './upkeep';
@@ -23,7 +24,7 @@ describe('the prettiest village prize', () => {
     s.neighbours = [base, { ...base, size: 'large' }, { ...base, personality: 'proud' }];
     const [small, large, proud] = [0, 1, 2].map((i) => neighbourBeauty(s, i, 2));
     expect(large).toBeGreaterThan(small);
-    expect(proud).toBeGreaterThan(small - 2 * P.spread);
+    expect(proud).toBe(small + P.personality.proud); // the same spot, so the same luck
     expect(neighbourBeauty(s, 0, 12)).toBeGreaterThan(small);
     expect(neighbourBeauty(s, 0, 2)).toBe(small);
     expect(neighbourBeauty(s, 0, 200)).toBeLessThanOrEqual(P.sizeBeauty.small + P.growthCap + P.spread);
@@ -51,7 +52,7 @@ describe('the prettiest village prize', () => {
     const best = s.prize!.standings[0];
     expect(best.you).toBeUndefined();
     expect(line).toContain(best.name);
-    expect(line).toMatch(/your village came \d/i);
+    expect(line).toMatch(/your village came (1st|2nd|3rd|\d+th) of \d/i);
     expect(s.renown).toBe(renown);
     expect(s.prize!.standings.map((r) => r.score)).toEqual(s.prize!.standings.map((r) => r.score).sort((a, b) => b - a));
   });
@@ -65,6 +66,15 @@ describe('the prettiest village prize', () => {
     delete s.prize;
     expect(judgePrize(s)).toBeUndefined();
     expect(s.prize).toBeUndefined();
+  });
+
+  it('counts a neighbour first seen on the last day of summer', () => {
+    const s = setup(2);
+    s.day -= 1;
+    s.explored.fill(1);
+    for (const n of s.neighbours) delete n.foundOn;
+    advanceDay(s);
+    expect(s.prize?.standings).toHaveLength(s.neighbours.length + 1);
   });
 
   it('is judged each autumn from the second year, and told on the season card', () => {

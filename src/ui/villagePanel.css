@@ -44,6 +44,7 @@
 .vm-claim > li { grid-template-columns: 18px 1fr; }
 .vm-values > li { grid-template-columns: 18px 180px 1fr auto; }
 .vm-perks > li { grid-template-columns: 18px 230px 1fr auto; }
+.vm-prize > li { grid-template-columns: 18px 1fr auto; }
 .vm-fame > li { grid-template-columns: 18px 1fr 200px; min-height: 45px; }
 
 .vm-tiers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; margin: var(--px) var(--px) 18px; }

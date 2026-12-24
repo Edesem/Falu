@@ -39,6 +39,13 @@ describe('the prettiest village prize on screen', () => {
     expect(screen.getByTestId('prize').textContent).toContain('Year 3');
   });
 
+  it('lays the standings out in three columns at any width', () => {
+    show((s) => (s.prize = { year: 3, standings }), 'panel');
+    const list = screen.getByTestId('prize').querySelector('ul')!;
+    expect(list.className).toContain('vm-prize');
+    for (const li of list.children) expect(li.children).toHaveLength(3);
+  });
+
   it('tells the winner on the autumn card', () => {
     show((s) => {
       s.summary = { year: 2, season: 'autumn', food: 1, wood: 1, stone: 1, people: 1, peopleChange: 0, next: 'n', story: 's', prize: 'The prize goes to Felsőrét.' };

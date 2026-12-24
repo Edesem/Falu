@@ -30,6 +30,8 @@ export function neighbourBeauty(state: Pick<GameState, 'rngSeed' | 'neighbours'>
   return P.sizeBeauty[n.size] + P.personality[n.personality] + Math.min(P.growthCap, (year - 1) * P.perYear) + luck;
 }
 
+const ordinal = (n: number) => `${n}${['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? 'th'}`;
+
 /** Holds the year's judging and returns the line that tells it, or nothing when no other village is known. */
 export function judgePrize(state: GameState): string | undefined {
   const found = foundNeighbours(state);
@@ -45,7 +47,7 @@ export function judgePrize(state: GameState): string | undefined {
   const place = standings.indexOf(you) + 1;
   const line = best.you
     ? `The prize for the prettiest village goes to your village, ${state.villageName} (beauty ${you.score}).`
-    : `The prize for the prettiest village goes to ${best.name} (beauty ${best.score}). Your village came ${place} of ${standings.length} with ${you.score}.`;
+    : `The prize for the prettiest village goes to ${best.name} (beauty ${best.score}). Your village came ${ordinal(place)} of ${standings.length} with ${you.score}.`;
   addLog(state, 'festival', line, { chronicle: true });
   if (best.you) grantRenown(state, P.renown, 'the prettiest village of the year');
   return line;

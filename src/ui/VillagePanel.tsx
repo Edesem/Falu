@@ -358,12 +358,11 @@ function Prize() {
         {prize ? `The judging of Year ${prize.year}.` : `Judged each autumn from Year ${balance.prize.firstYear}: your beauty against that of the neighbours you know.`}
       </p>
       {prize && (
-        <ul className="vm-rows vm-values">
+        <ul className="vm-rows vm-prize">
           {prize.standings.map((r, i) => (
             <li key={r.name + i}>
               <span>{i + 1}.</span>
               <span>{r.you ? `${r.name} (you)` : r.name}</span>
-              <span />
               <b>{r.score}</b>
             </li>
           ))}
