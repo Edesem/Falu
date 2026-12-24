@@ -624,9 +624,9 @@ function tellCarolling(state: GameState, topic: string): void {
     const c = state.families.find((f) => f.id === v.familyId)?.culture;
     if (c) cultures.add(c);
   }
-  const stories = carolStories as Record<string, string[]>;
+  const stories = carolStories as Partial<Record<Culture | 'default', string[]>>;
   for (const c of cultures.size ? cultures : new Set<Culture>(['hungarian'])) {
-    const list = stories[c] ?? stories.default;
+    const list = stories[c] ?? carolStories.default;
     // By the year: the day of the year is always the same, and would tell the same line every time.
     addLog(state, 'festival', list[Math.floor(state.day / YEAR_DAYS) % list.length], { chronicle: true, topic });
   }

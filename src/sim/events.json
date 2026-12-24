@@ -2,6 +2,8 @@
   "events": [
     {
       "id": "kalaka",
+      "source": "No source recorded: named after the custom of neighbours working together; the event itself is the game's own.",
+      "checked": false,
       "title": "A barn to raise",
       "text": "A neighbouring village is raising a barn and asks for strong hands for a few days.",
       "seasons": ["spring", "summer", "autumn"],
@@ -191,6 +193,8 @@
     },
     {
       "id": "roma-band",
+      "source": "No source recorded: Roma bands playing for villages is mentioned in the design doc without one.",
+      "checked": false,
       "title": "A travelling band",
       "text": "A band of Roma musicians, fiddle and cimbalom on their backs, is passing through. They would play at the next festival for a fair price.",
       "seasons": ["spring", "summer", "autumn"],

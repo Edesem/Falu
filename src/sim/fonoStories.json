@@ -1,4 +1,10 @@
 {
+  "review": {
+    "hungarian": { "source": "No source recorded: the tales and songs named were not taken from or checked against a collection.", "checked": false },
+    "romanian": { "source": "No source recorded: the tales and songs named were not taken from or checked against a collection.", "checked": false },
+    "roma": { "source": "No source recorded: the tales and songs named were not taken from or checked against a collection.", "checked": false },
+    "saxon": { "source": "No source recorded: the tales and songs named were not taken from or checked against a collection.", "checked": false }
+  },
   "first": [
     "The fonó opened its doors for the winter: {teller} told {tale} while the spindles hummed.",
     "The fonó opened its doors for the winter: the young people sang {song} and the wheels kept time.",

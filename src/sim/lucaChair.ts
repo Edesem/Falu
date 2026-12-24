@@ -6,6 +6,7 @@
 import balance from './balance.json';
 import { calendarOf, YEAR_DAYS } from './calendar';
 import { isLent } from './events';
+import text from './lucaChair.json';
 import { grantRenown } from './renown';
 import { activeFamilies, addLog, ageGroupOf, type GameState, type Villager } from './state';
 
@@ -31,7 +32,7 @@ function thisYear(state: GameState) {
 /** Gives the chair to a villager to work on, or (with null) puts it down; its pieces are kept. */
 export function setLucaChairWorker(state: GameState, villagerId: number | null): string | null {
   if (!lucaChairOpen(state)) return `Luca's chair is begun on St Lucy's day, the first day of winter, and worked on for ${L.pieces} days`;
-  if (!canBeginLucaChair(state)) return "Luca's chair is a Hungarian custom: no Hungarian family lives here";
+  if (!canBeginLucaChair(state)) return text.notOurs;
   if (villagerId !== null) {
     const v = state.villagers.find((x) => x.id === villagerId);
     if (!v) return 'No such villager';
@@ -69,11 +70,11 @@ export function turnLucaChair(state: GameState): void {
   if (chair && !canBeginLucaChair(state)) {
     // The family whose custom it was has gone: nobody carries it on.
     state.lucaChair = undefined;
-    if (chair.pieces > 0) addLog(state, 'festival', `Luca's chair was set aside: no Hungarian family is left to make it.`);
+    if (chair.pieces > 0) addLog(state, 'festival', text.setAside);
   } else if (chair && !(thisYear(state) && lucaChairOpen(state))) {
     state.lucaChair = undefined;
     if (chair.pieces >= L.needed) {
-      addLog(state, 'festival', `Luca's chair was finished for Christmas Eve. Whoever stands on it that night, they say, can tell who is a witch.`, { chronicle: true, topic: TOPIC });
+      addLog(state, 'festival', text.finished, { chronicle: true, topic: TOPIC });
       state.festival.joyUntilDay = Math.max(state.festival.joyUntilDay ?? 0, state.day + L.joyDays);
       grantRenown(state, L.renown, "Luca's chair", TOPIC);
     } else if (chair.pieces > 0 || chair.workerId !== undefined) {
@@ -82,6 +83,6 @@ export function turnLucaChair(state: GameState): void {
     }
   }
   if (lucaChairOpen(state) && calendarOf(state.day).dayOfSeason === 1 && canBeginLucaChair(state)) {
-    addLog(state, 'festival', `It is St Lucy's day: someone could begin Luca's chair.`);
+    addLog(state, 'festival', text.begin);
   }
 }

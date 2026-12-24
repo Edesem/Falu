@@ -25,6 +25,7 @@
         "default": "harvest festival"
       },
       "checked": false,
+      "source": "No source recorded: the harvest festival, its date and what it asks for are the game's own.",
       "choices": [
         {
           "id": "baking",

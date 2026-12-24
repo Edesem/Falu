@@ -1,4 +1,11 @@
 {
+  "review": {
+    "default": { "source": "No source recorded: lines written for the game. The customs, names and food given in them are not checked.", "checked": false },
+    "hungarian": { "source": "No source recorded: lines written for the game. The customs, names and food given in them are not checked.", "checked": false },
+    "romanian": { "source": "No source recorded: lines written for the game. The customs, names and food given in them are not checked.", "checked": false },
+    "roma": { "source": "No source recorded: lines written for the game. The customs, names and food given in them are not checked.", "checked": false },
+    "saxon": { "source": "No source recorded: lines written for the game. The customs, names and food given in them are not checked.", "checked": false }
+  },
   "default": [
     "The young people went carolling from house to house, and every door opened for them."
   ],

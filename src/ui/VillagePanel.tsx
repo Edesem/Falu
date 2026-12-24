@@ -3,6 +3,7 @@ import balance from '../sim/balance.json';
 import { beautyScore, type BeautyPart } from '../sim/beauty';
 import { activePerks, canClaim, craftBonus, cultureMix, CULTURES, identityNeeds, isMixedVillage, recoveryBonus, romaMusicians, styleMix } from '../sim/cultures';
 import { welcomePulls } from '../sim/welcoming';
+import texts from '../sim/cultureTexts.json';
 import { HUNGARIAN_STYLES, STYLE_NAMES, type HungarianStyle } from '../sim/regionalStyles';
 import { fameName, fameProducts, fameProgress, MAX_FAME_LEVEL } from '../sim/fame';
 import { AMBITION_TEMPLATES, ambitionProgress, availableAmbitions } from '../sim/goals';
@@ -218,12 +219,12 @@ function perksOf(state: GameState): Perk[] {
   const list: (Perk | false)[] = [
     isMixedVillage(state) && { icon: 'stall', name: 'Better selling prices with everyone', from: 'Mixed village', value: `+${percent(balance.cultures.village.mixedTradeBonus)}` },
     isMixedVillage(state) && { icon: 'families', name: 'More families to choose from', from: 'Mixed village', value: `+${balance.cultures.village.mixedExtraCandidates}` },
-    perks.saxonBuild > 0 && { icon: 'build', name: 'Cheaper building', from: saxonFrom('Saxon neighbourhood help'), value: `−${percent(perks.saxonBuild)}` },
-    perks.spoilageFactor < 1 && { icon: 'stockpile', name: perks.spoilageFactor === 0 ? 'Food does not spoil' : `Food spoils ${percent(1 - perks.spoilageFactor)} less`, from: saxonFrom('Saxon church store') },
-    recovery > 0 && { icon: 'build', name: 'Faster work', from: 'Saxon help after a hard winter', value: `+${percent(recovery)}` },
-    perks.romaBricks && { icon: 'clayDigger', name: 'Less clay for houses', from: 'Roma brickmaking', value: `−${percent(balance.cultures.romaBrickClayDiscount)}` },
-    romaBand && { icon: 'musician', name: 'Festival points per musician', from: 'Roma band', value: String(balance.festival.romaMusicianPoints) },
-    perks.romaFeast > 0 && { icon: 'musician', name: 'Feast food counts for more', from: 'Roma band', value: `+${percent(perks.romaFeast)}` },
+    perks.saxonBuild > 0 && { icon: 'build', name: 'Cheaper building', from: saxonFrom(texts.saxon.neighbourhoodHelp), value: `−${percent(perks.saxonBuild)}` },
+    perks.spoilageFactor < 1 && { icon: 'stockpile', name: perks.spoilageFactor === 0 ? 'Food does not spoil' : `Food spoils ${percent(1 - perks.spoilageFactor)} less`, from: saxonFrom(texts.saxon.churchStore) },
+    recovery > 0 && { icon: 'build', name: 'Faster work', from: texts.saxon.winterHelp, value: `+${percent(recovery)}` },
+    perks.romaBricks && { icon: 'clayDigger', name: 'Less clay for houses', from: texts.roma.brickmaking, value: `−${percent(balance.cultures.romaBrickClayDiscount)}` },
+    romaBand && { icon: 'musician', name: 'Festival points per musician', from: texts.roma.band, value: String(balance.festival.romaMusicianPoints) },
+    perks.romaFeast > 0 && { icon: 'musician', name: 'Feast food counts for more', from: texts.roma.band, value: `+${percent(perks.romaFeast)}` },
     smiths > 0 && { icon: 'smith', name: 'Faster work for others', from: smiths === 1 ? 'Smith' : `${smiths} smiths`, value: `+${percent(Math.min(smithSpeedMax, smiths * smithSpeedEach))}` },
   ];
   return [...crafts, ...list.filter((p): p is Perk => p !== false)];

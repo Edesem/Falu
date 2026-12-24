@@ -1,4 +1,10 @@
 {
+  "review": {
+    "hungarian": { "source": "No source recorded: village names are made up by the game from a first and a last part; they are not real places.", "checked": false },
+    "romanian": { "source": "No source recorded: village names are made up by the game from a first and a last part; they are not real places.", "checked": false },
+    "roma": { "source": "No source recorded: village names are made up by the game from a first and a last part; they are not real places.", "checked": false },
+    "saxon": { "source": "No source recorded: village names are made up by the game from a first and a last part; they are not real places.", "checked": false }
+  },
   "names": {
     "hungarian": {
       "first": ["Nyír", "Almás", "Kökény", "Csere", "Bükk", "Somos", "Hárs", "Vadrózsa", "Mogyorós", "Szilvás"],
