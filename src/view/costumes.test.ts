@@ -168,6 +168,10 @@ describe('dress by age and status', () => {
     expect(skirtLight(women(culture, { stage: 'elder', married: true }))).toBeLessThan(skirtLight(women(culture, { stage: 'adult', married: false })));
   });
 
+  it.each(cultures)('%s married women wear deeper colours than unmarried ones', (culture) => {
+    expect(skirtLight(women(culture, { stage: 'adult', married: true }))).toBeLessThan(skirtLight(women(culture, { stage: 'adult', married: false })));
+  });
+
   it.each(cultures)('%s married women dress differently from unmarried ones', (culture) => {
     expect(women(culture, { stage: 'adult', married: true })).not.toEqual(women(culture, { stage: 'adult', married: false }));
   });

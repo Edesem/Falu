@@ -69,10 +69,10 @@ describe('folk costume by culture', () => {
     expect(new Set(o.skirt)).toEqual(new Set(['#f2efe6', '#b3261e', '#1c1a19']));
   });
 
-  it('gives Romanian women a white shirt and a black skirt', () => {
+  it('gives Romanian women a white shirt and a black skirt, bordered in red while unmarried', () => {
     const o = outfitFor('romanian', true, 2);
     expect(o.shirt).toBe('#f2efe6');
-    expect(o.skirt).toEqual(['#1c1a19']);
+    expect(o.skirt).toEqual(['#1c1a19', '#b3261e']);
   });
 
   it('varies Roma dresses from woman to woman', () => {

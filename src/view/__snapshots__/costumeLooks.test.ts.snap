@@ -52,14 +52,14 @@ exports[`existing looks > romanian villagers look as they did 1`] = `
   "["m","#f2efe6","#f2efe6",null,"#151413",null,null,"lambCap","#3a332e","#3a332e","none"]",
   "["m","#f2efe6","#f2efe6",null,"#151413",null,null,"lambCap","#3a332e","#3a332e","moustache"]",
   "["m","#f2efe6","#f2efe6",null,"#151413",null,null,"lambCap","#3a332e","#3a332e","none"]",
-  "["f","#f2efe6","#3a302a",null,"#b3261e",["#1c1a19"],null,"none","#f2efe6","","none"]",
-  "["f","#f2efe6","#3a302a",null,"#b3261e",["#1c1a19"],null,"none","#f2efe6","","none"]",
-  "["f","#f2efe6","#3a302a",null,"#b3261e",["#1c1a19"],null,"none","#f2efe6","","none"]",
-  "["f","#f2efe6","#3a302a",null,"#b3261e",["#1c1a19"],null,"none","#f2efe6","","none"]",
-  "["f","#f2efe6","#3a302a",null,"#b3261e",["#1c1a19"],null,"none","#f2efe6","","none"]",
-  "["f","#f2efe6","#3a302a",null,"#b3261e",["#1c1a19"],null,"none","#f2efe6","","none"]",
-  "["f","#f2efe6","#3a302a",null,"#b3261e",["#1c1a19"],null,"none","#f2efe6","","none"]",
-  "["f","#f2efe6","#3a302a",null,"#b3261e",["#1c1a19"],null,"none","#f2efe6","","none"]",
+  "["f","#f2efe6","#3a302a",null,"#b3261e",["#1c1a19","#b3261e"],null,"none","#f2efe6","","none"]",
+  "["f","#f2efe6","#3a302a",null,"#b3261e",["#1c1a19","#b3261e"],null,"none","#f2efe6","","none"]",
+  "["f","#f2efe6","#3a302a",null,"#b3261e",["#1c1a19","#b3261e"],null,"none","#f2efe6","","none"]",
+  "["f","#f2efe6","#3a302a",null,"#b3261e",["#1c1a19","#b3261e"],null,"none","#f2efe6","","none"]",
+  "["f","#f2efe6","#3a302a",null,"#b3261e",["#1c1a19","#b3261e"],null,"none","#f2efe6","","none"]",
+  "["f","#f2efe6","#3a302a",null,"#b3261e",["#1c1a19","#b3261e"],null,"none","#f2efe6","","none"]",
+  "["f","#f2efe6","#3a302a",null,"#b3261e",["#1c1a19","#b3261e"],null,"none","#f2efe6","","none"]",
+  "["f","#f2efe6","#3a302a",null,"#b3261e",["#1c1a19","#b3261e"],null,"none","#f2efe6","","none"]",
 ]
 `;
 
