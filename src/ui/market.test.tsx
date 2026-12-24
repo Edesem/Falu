@@ -3,6 +3,7 @@ import { render, screen, fireEvent, cleanup, within, act } from '@testing-librar
 import { welcomeFamily } from '../sim/festival';
 import { createFullVillage } from '../sim/state';
 import { GameStore } from '../sim/store';
+import { addFinishedChurch, addHeldFestival } from '../sim/testing/identity';
 import balance from '../sim/balance.json';
 import families from '../sim/families.json';
 import { addBuilding } from '../sim/building';
@@ -128,6 +129,8 @@ describe('VillagePanel', () => {
       color: '#000',
       members: [1, 2, 3, 4].map((i) => ({ name: `M${i}`, age: 30 })),
     });
+    addFinishedChurch(store.state, 'reformedChurch');
+    addHeldFestival(store.state);
     renderWith(<VillagePanel />, store);
     openVillageTab('People');
     expect(screen.getByRole('progressbar', { name: 'Hungarian' }).getAttribute('aria-valuetext')).toBe('67%');

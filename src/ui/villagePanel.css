@@ -41,6 +41,7 @@
 /* The share a culture needs before the village can claim it. */
 .vm-cultures .px-meter-track { position: relative; }
 .vm-cultures .px-meter-track::after { content: ''; position: absolute; left: 60%; top: -6px; bottom: -6px; width: var(--px); background: var(--ink); }
+.vm-claim > li { grid-template-columns: 18px 1fr; }
 .vm-values > li { grid-template-columns: 18px 180px 1fr auto; }
 .vm-perks > li { grid-template-columns: 18px 230px 1fr auto; }
 .vm-fame > li { grid-template-columns: 18px 1fr 200px; min-height: 45px; }
