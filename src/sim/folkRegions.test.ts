@@ -77,10 +77,19 @@ describe('a village in a region', () => {
     expect(shareLeft(rich.s, rich.v)).toBeCloseTo(food * k);
   });
 
-  it('gathers by hand at the same factor', () => {
+  it.each([
+    ['tree', 'woodcutter', 'Mezőség'],
+    ['bush', 'gatherer', 'Szilágyság'],
+    ['bush', 'gatherer', 'Székelyföld'],
+    ['stone', 'miner', 'Barcaság'],
+    ['outcrop', 'miner', 'Barcaság'],
+    ['sheep', undefined, 'Székelyföld'],
+  ] as const)('gathers a %s by hand at the factor of the work it is (%s, %s)', (kind, job, region) => {
     const plain = farming(undefined);
-    const poor = farming('Mezőség');
-    expect(gatherRate(poor.s, poor.v, 'tree')).toBeCloseTo(gatherRate(plain.s, plain.v, 'tree') * folkRegionYield(poor.s, 'woodcutter', 'summer'));
+    const there = farming(region);
+    there.s.day = plain.s.day = dayIn('spring');
+    const k = job ? folkRegionYield(there.s, job, 'spring') : 1;
+    expect(gatherRate(there.s, there.v, kind)).toBeCloseTo(gatherRate(plain.s, plain.v, kind) * k);
   });
 
   it("burns more wood in a harder winter, and counts it in the winter's need", () => {
@@ -108,6 +117,10 @@ describe('what a region means, in words', () => {
       'Winter fires: 20% more wood',
       'Cheese: 25% more from each batch',
     ]);
+  });
+
+  it('can leave out the land rules, for a village from before them that keeps its craft bonus', () => {
+    expect(folkRegionEffects('Székelyföld', { land: false })).toEqual(['Cheese: 25% more from each batch']);
   });
 
   it('has only the craft bonus for a region with no land rules, and nothing for an unknown label', () => {

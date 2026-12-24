@@ -25,7 +25,7 @@ import { travelAlong, travelLength } from './roads';
 import { visitProblem } from './places';
 import { sharedBuilding } from './workShare';
 import { stepRoadwork, stopPaving } from './roadwork';
-import { addLog, ageGroupOf, familyOf, type GameState, type Lead, type Resources, type Round, type Task, type Villager } from './state';
+import { addLog, ageGroupOf, familyOf, type GameState, type Lead, type Resources, type Round, type Task, type Villager, type WorkJob } from './state';
 
 const O = balance.orders;
 const W = balance.work;
@@ -274,11 +274,14 @@ export function walkUnitsPerSecond(s: GameState, day = s.day): number {
   return walkUnitsPerDay(s, day) / DAYLIGHT_SECONDS_PER_DAY;
 }
 
+/** The work a hand-gathered node counts as for the region's yields (not the skill it trains). Sheep are nobody's: no region rule. */
+const GATHER_WORK: Partial<Record<NodeKind, WorkJob>> = { tree: 'woodcutter', bush: 'gatherer', stone: 'miner', outcrop: 'miner' };
+
 /** Units gathered per real second at normal speed: faster with skill, slower in winter. */
 export function gatherRate(s: GameState, v: Villager, kind: NodeKind): number {
-  const job = O.skill[kind] as keyof typeof JOB_SPECS;
-  const region = folkRegionYield(s, job, calendarOf(s.day).season);
-  return (speed(s, v, job) * region * winterFactor(s)) / O.gather[kind].secondsPerUnit;
+  const work = GATHER_WORK[kind];
+  const region = work ? folkRegionYield(s, work, calendarOf(s.day).season) : 1;
+  return (speed(s, v, O.skill[kind] as keyof typeof JOB_SPECS) * region * winterFactor(s)) / O.gather[kind].secondsPerUnit;
 }
 
 /** Real seconds a round trip to a node takes at normal speed: walking there and back, and gathering `load`. */

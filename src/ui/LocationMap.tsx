@@ -158,7 +158,8 @@ export function LocationMap({ value, onChange }: { value: string; onChange: (v: 
         </button>
       </div>
       <p className="map-caption">{caption}</p>
-      <RegionEffects region={shown === 'random' ? undefined : caption} />
+      {/* The chosen region, not the hovered one: a list appearing on hover would move the pins from under the pointer. */}
+      <RegionEffects region={value === 'random' ? undefined : REGIONS[Number(value)]} />
     </div>
   );
 }

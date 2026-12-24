@@ -173,6 +173,9 @@ describe('MainMenu', () => {
     pick('Location', 'Székelyföld');
     const lines = within(screen.getByRole('list', { name: 'What changes here' })).getAllByRole('listitem');
     expect(lines.map((l) => l.textContent)).toContain('Winter fires: 20% more wood');
+    // Hovering another pin names it but leaves the list alone, so nothing under the pointer moves.
+    fireEvent.pointerEnter(screen.getByRole('radio', { name: 'Kalotaszeg' }), { pointerType: 'mouse' });
+    expect(screen.getByRole('list', { name: 'What changes here' }).textContent).toContain('Winter fires');
     pick('Location', /Random/);
     expect(screen.queryByRole('list', { name: 'What changes here' })).toBeNull();
   });

@@ -57,7 +57,7 @@ export function VillagePanel() {
           {kind}
           {state.location ? ` in ${state.location}` : ''}
         </p>
-        <RegionEffects region={state.folkRegion} />
+        <RegionEffects region={state.folkRegion ?? state.location} land={state.folkRegion !== undefined} />
       </header>
       <div role="tablist" aria-label="About the village" className="vm-tabs">
         {TABS.map((t, i) => (

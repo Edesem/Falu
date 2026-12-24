@@ -37,9 +37,9 @@ export function folkRegionHeating(state: GameState): number {
 
 const change = (factor: number) => `${Math.round(Math.abs(factor - 1) * 100)}% ${factor > 1 ? 'more' : 'less'}`;
 
-/** What living in a region changes, one line each, for the New Game screen. */
-export function folkRegionEffects(name: string): string[] {
-  const { yield: jobs = {}, heating = 1 } = TABLE[name] ?? {};
+/** What living in a region changes, one line each. Without `land`, only the craft bonuses, which go by the location alone. */
+export function folkRegionEffects(name: string, { land = true } = {}): string[] {
+  const { yield: jobs = {}, heating = 1 }: FolkRegionRules = (land && TABLE[name]) || {};
   const lines = Object.entries(jobs).map(([job, bySeason]) => {
     const parts = Object.entries(bySeason).map(([season, f]) => (season === '*' ? change(f) : `${change(f)} in ${season}`));
     return `${WORK_NAMES[job as WorkJob] ?? job}: ${parts.join(', ')}`;
