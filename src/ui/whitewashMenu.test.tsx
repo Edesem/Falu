@@ -37,6 +37,6 @@ it('orders the whitewash in the colour picked from the menu, which shows every c
   for (const o of screen.getAllByRole('option')) expect(o.querySelector('.pixel-select-colour')).toBeTruthy();
   fireEvent.click(menu);
   pickOption('Whitewash colour', 'Rose');
-  fireEvent.click(screen.getByRole('button', { name: /^Whitewash colour \(/ }));
+  fireEvent.click(screen.getByRole('button', { name: /^Whitewash colour/ }));
   expect(house.upgrade).toMatchObject({ id: 'whitewash', value: 'rose' });
 });

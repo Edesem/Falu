@@ -94,6 +94,6 @@ describe('the inspector on a construction site', () => {
     site.done = true;
     view();
     expect(screen.queryByRole('progressbar')).toBeNull();
-    expect(screen.getByText('Finished')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Upgrades' })).toBeTruthy();
   });
 });

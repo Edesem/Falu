@@ -296,6 +296,13 @@ Dividers inside a panel are 3px dashed lines in Ink at 35%.
 *A parchment sheet with a stitched band on top.*
 - Parchment, 22px padding at the sides and bottom, a Snow inner line, a 6px shaded bottom edge, frame, 9px drop. The cross-stitch band runs edge to edge across the top.
 
+### House Card
+*The card for a clicked house (`src/ui/HouseCard.tsx`, `houseCard.css`), in the right column. It answers: who lives here, what is it like, what can it still get.*
+- Top: the family (700), then soft ink lines for how many people and how much room, what the house has, and its gate inscription.
+- Upgrades: one full-width Button per thing the house does not have yet: an 18px icon (a lock if not learned), the name, the cost and, when it cannot be ordered, why (700, Mountain Shadow). The reason is written on the row, never only in a tooltip.
+- A choice that belongs to an upgrade (whitewash colour, gate words) sits under its row, indented; it is hidden while the skill is locked.
+- While builders work, the list gives way to the upgrade's name, a Progress Meter and a key to call it off.
+
 ### Family Row
 *One key per family in the Families panel (`src/ui/FamilyRoster.tsx`), shut until clicked.*
 - A full-width Button: an 18px colour square in an Ink outline, the surname (700), a pixel icon per trade, the number of people and a pixel arrow. Trouble (Worried, Thinking of leaving) adds a second line; a content family says nothing until opened.
