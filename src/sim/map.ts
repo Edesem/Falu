@@ -95,6 +95,8 @@ export type BuildingKind =
   | 'saltWorks'
   | 'fishPond'
   | 'carverWorkshop'
+  | 'orchard'
+  | 'still'
   | 'vineyard'
   | 'pressHouse'
   | 'waysideCross'

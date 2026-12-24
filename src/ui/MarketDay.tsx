@@ -38,6 +38,7 @@ const GOOD_ICONS: Record<string, IconName> = {
   salt: 'saltBoiler',
   fish: 'pondKeeper',
   carving: 'carver',
+  palinka: 'distiller',
 };
 
 const isPictured = (good: string): good is PicturedGood => good in GOOD_PICTURES;

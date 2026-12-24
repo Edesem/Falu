@@ -18,6 +18,8 @@ export const BUILDING_LABELS: Record<string, string> = {
   saltWorks: 'Salt works',
   fishPond: 'Fish pond',
   carverWorkshop: 'Carver’s workshop',
+  orchard: 'Orchard',
+  still: 'Still',
   vineyard: 'Vineyard',
   pressHouse: 'Press house',
   well: 'Well',
