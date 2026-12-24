@@ -1,6 +1,6 @@
 import { storageCap } from './building';
 import balance from './balance.json';
-import festivalData from './festivals.json';
+import { calendar, FESTIVALS } from './festivalCalendar';
 import families from './families.json';
 import { beautyOf, newcomerBeauty, cleanStreetNeed, streetIsClean } from './beauty';
 import { grantRenown } from './renown';
@@ -15,6 +15,8 @@ import { calendarOf, capitalise, SEASONS, YEAR_DAYS, type Season } from './calen
 import { familyFoodNeed, fonoWarm, leave } from './winter';
 import { fonoWellAttended, isYoung } from './fonoAttendance';
 import carolStories from './carolStories.json';
+
+export { FESTIVALS, resetFestivalCalendar, setFestivalCalendar } from './festivalCalendar';
 
 const F = balance.festival;
 
@@ -67,32 +69,6 @@ export interface FestivalChoice {
   points: number;
   /** Resources or products (ids in `balance.products`) the choice uses up. */
   cost: Partial<Record<string, number>>;
-}
-
-export const FESTIVALS = festivalData.festivals as FestivalDef[];
-
-/** Returns `defs`, or throws when two of them fall on one date. */
-function distinctDates(defs: FestivalDef[]): FestivalDef[] {
-  // Festivals share the feast, the result and the newcomer offer, so two cannot fall on one date.
-  const dates = new Set<string>();
-  for (const d of defs) {
-    const key = `${d.season}:${d.day}`;
-    if (dates.has(key)) throw new Error(`Two festivals on the same day (${key})`);
-    dates.add(key);
-  }
-  return defs;
-}
-
-let calendar = distinctDates(FESTIVALS);
-
-/** Swaps the calendar; for tests that add a festival with data only. */
-export function setFestivalCalendar(defs: FestivalDef[]): void {
-  calendar = distinctDates(defs);
-}
-
-/** Puts the calendar of `festivals.json` back after a test swapped it. */
-export function resetFestivalCalendar(): void {
-  calendar = FESTIVALS;
 }
 
 /** The festival with this id, or the harvest festival when the id is not in the data (an old save); for what the UI shows. */

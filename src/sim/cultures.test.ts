@@ -2,7 +2,7 @@ import balance from './balance.json';
 import { applyCommand } from './commands';
 import { markPlot, addBuilding, applyBuilderWork, plotHousePose, storageCap } from './building';
 import { activePerks, cultureMix, effectiveBuildingCost, recoveryBonus } from './cultures';
-import { welcomeFamily } from './festival';
+import { FESTIVALS, resetFestivalCalendar, setFestivalCalendar, welcomeFamily } from './festival';
 import type { BuildingKind } from './map';
 import { addFinishedChurch, addHeldFestival } from './testing/identity';
 import { createFullVillage, type Culture, type GameState } from './state';
@@ -74,6 +74,16 @@ describe('identity claim', () => {
     addHeldFestival(s, 'orthodoxEaster');
     expect(claim(s)).toMatch(/festival/);
     addHeldFestival(s, 'easter');
+    expect(claim(s)).toBeNull();
+  });
+
+  it('counts a festival of the calendar in use, not only of the data file', () => {
+    const s = hungarianVillage();
+    addFinishedChurch(s, 'catholicChurch');
+    const harvest = FESTIVALS.find((f) => f.id === 'harvest')!;
+    setFestivalCalendar([{ ...harvest, id: 'vintageDance', cultures: ['hungarian'] }]);
+    onTestFinished(resetFestivalCalendar);
+    addHeldFestival(s, 'vintageDance');
     expect(claim(s)).toBeNull();
   });
 

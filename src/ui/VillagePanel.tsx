@@ -4,7 +4,7 @@ import { beautyScore, type BeautyPart } from '../sim/beauty';
 import { activePerks, canClaim, cultureMix, CULTURES, identityNeeds, recoveryBonus, romaMusicians } from '../sim/cultures';
 import { fameName, fameProducts, fameProgress, MAX_FAME_LEVEL } from '../sim/fame';
 import { AMBITION_TEMPLATES, ambitionProgress, availableAmbitions } from '../sim/goals';
-import { isUnlocked, nodeGranting, TIERS, tierProgress, type Progress } from '../sim/progression';
+import { deedProgress, isUnlocked, nodeGranting, nodeState, TIERS, tierProgress, type Progress } from '../sim/progression';
 import type { GameState } from '../sim/state';
 import { goodName, visibleProducts } from '../sim/workshops';
 import { Icon, type IconName } from './icons';
@@ -208,6 +208,20 @@ function perksOf(state: GameState): Perk[] {
   return list.filter((p): p is Perk => p !== false);
 }
 
+/** What stands between the village and building a church, as the next step to take. */
+function churchHint(state: GameState): string | undefined {
+  // All churches are opened by one Know-how node, so any of them speaks for the lot.
+  if (isUnlocked(state, 'reformedChurch')) return undefined;
+  const node = nodeGranting('reformedChurch')!;
+  const at = nodeState(state, node.id);
+  if (at === 'hidden') return `A ${TIERS[node.tier].name.en} can learn ${node.name} in Know-how`;
+  if (at === 'available') return `${node.name} are ready to learn in Know-how (${node.renownCost} Renown)`;
+  const missing = deedProgress(state, node.id)
+    .filter((p) => p.have < p.need)
+    .map((p) => `${p.text.charAt(0).toLowerCase()}${p.text.slice(1)} (${p.have}/${p.need})`);
+  return `To learn ${node.name} in Know-how: ${missing.join(' and ')}`;
+}
+
 /** The cultures in the village, the identity it has or may claim, and the perks its people bring. */
 function People() {
   const game = useGame();
@@ -220,8 +234,7 @@ function People() {
   // The leading culture's checklist: only it can reach the share, so it is the one a claim would be for.
   const leading = cultures.find((c) => mix[c] > 0);
   const needs = leading && leading !== state.identity && !canClaim(state, leading) ? identityNeeds(state, leading) : undefined;
-  // All churches are opened by one Know-how node, so any of them speaks for the lot.
-  const churchNode = isUnlocked(state, 'reformedChurch') ? undefined : nodeGranting('reformedChurch')!;
+  const hint = churchHint(state);
   const title = state.identity ? `${CULTURE_LABELS[state.identity]} village` : claimable(state) ? 'Ready for an identity' : 'Mixed village';
   return (
     <>
@@ -264,11 +277,7 @@ function People() {
                 <span>
                   <span className="sr-only">{n.met ? 'Done: ' : 'Missing: '}</span>
                   {n.text}
-                  {n.id === 'church' && !n.met && churchNode && (
-                    <span className="vm-under">
-                      A {TIERS[churchNode.tier].name.en} can learn {churchNode.name} in Know-how
-                    </span>
-                  )}
+                  {n.id === 'church' && !n.met && hint && <span className="vm-under">{hint}</span>}
                 </span>
               </li>
             ))}
