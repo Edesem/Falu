@@ -35,7 +35,16 @@ describe('the Products tab', () => {
     expect(screen.getAllByTestId(/^product-/)).toHaveLength(8);
     expect(row('salt').textContent).toContain('Salt works');
     expect(row('salt').textContent).toContain('Mezőség');
-    fireEvent.click(within(row('wine')).getByRole('button', { name: /Know-how/ }));
+    // Vineyard belongs to a stage the village has not reached, so the panel hides it: the button shows the stage.
+    fireEvent.click(within(row('wine')).getByRole('button', { name: /Know-how: Vineyard \(Village\)/ }));
+    expect(requested).toMatchObject({ id: 'knowhow', about: 'stage-1' });
+  });
+
+  it('opens the skill itself once the village has reached its stage', () => {
+    const s = createInitialState(1, 'x');
+    s.progression.tier = 1;
+    open(s);
+    fireEvent.click(within(row('wine')).getByRole('button', { name: /Know-how: Vineyard/ }));
     expect(requested).toMatchObject({ id: 'knowhow', about: 'vineyard' });
   });
 

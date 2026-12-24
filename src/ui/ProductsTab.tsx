@@ -1,8 +1,10 @@
 import { fameName } from '../sim/fame';
+import { TIERS } from '../sim/progression';
 import { productInfo, type ProductInfo, type ProductStep, type StepState } from '../sim/productInfo';
 import { goodName } from '../sim/workshops';
 import { GoodIcon } from './goodIcons';
 import { BUILDING_LABELS, fmtDelta } from './labels';
+import { stageId } from './knowHowNodes';
 import { useGame } from './useGame';
 import { useUi } from './uiState';
 
@@ -23,7 +25,10 @@ function Step({ step }: { step: ProductStep }) {
 
 function Product({ product }: { product: ProductInfo }) {
   const { openPanel } = useUi();
+  const { state } = useGame();
   const { id, name, learned, node, regions } = product;
+  const later = node !== undefined && node.tier > state.progression.tier;
+  const label = node && (later ? `${node.name} (${TIERS[node.tier].name.en})` : node.name);
   return (
     <li className={learned ? 'vm-product' : 'vm-product unlearned'} data-testid={`product-${id}`}>
       <div className="vm-product-head">
@@ -46,8 +51,8 @@ function Product({ product }: { product: ProductInfo }) {
         <p className="vm-soft">
           {regions.length > 0 && `Easier in ${regions.join(' and ')}. `}
           {node && (
-            <button aria-label={`Open Know-how: ${node.name}`} onClick={() => openPanel('knowhow', node.id)}>
-              Know-how: {node.name}
+            <button aria-label={`Open Know-how: ${label}`} onClick={() => openPanel('knowhow', later ? stageId(node.tier) : node.id)}>
+              Know-how: {label}
             </button>
           )}
         </p>

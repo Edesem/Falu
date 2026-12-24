@@ -1,3 +1,4 @@
+import balance from './balance.json';
 import { addBuilding } from './building';
 import { productInfo, type ProductInfo } from './productInfo';
 import { createFullVillage, createInitialState, type GameState } from './state';
@@ -57,6 +58,34 @@ describe('the chain of each product', () => {
     s.products.grain = 10;
     s.products.flour = 10;
     expect(states(s)).toEqual(['ready', 'ready', 'ready']);
+  });
+
+  it('counts what the day brings in before calling a step short', () => {
+    const s = baking();
+    addBuilding(s, 'mill', { x: 14, y: 14, rot: 0 }, { done: true });
+    addBuilding(s, 'bakery', { x: 20, y: 14, rot: 0 }, { done: true });
+    for (let i = 0; i < 9; i++) work(s, 'farmer');
+    work(s, 'miller');
+    work(s, 'baker');
+    expect(s.products.grain ?? 0).toBe(0);
+    expect(of(s, 'bread').steps[1].state).not.toBe('notBuilt');
+    expect(dailyDelta(s).bread).toBeGreaterThan(0);
+    expect(of(s, 'bread').steps[2].state).not.toBe('notBuilt');
+    expect(of(s, 'bread').steps[1].reason).toBeUndefined();
+  });
+
+  it('says the fields give nothing in winter', () => {
+    const s = baking();
+    work(s, 'farmer');
+    s.day = 3 * balance.daysPerSeason + 1;
+    expect(of(s, 'bread').steps[0]).toMatchObject({ state: 'short', reason: 'nothing to do in this season' });
+  });
+
+  it('asks for the press house before anyone is set to the vines', () => {
+    const s = createFullVillage();
+    s.progression.taken.push('vineyard', 'pressHouse');
+    addBuilding(s, 'vineyard', { x: 14, y: 14, rot: 0 }, { done: true });
+    expect(of(s, 'wine').steps[0]).toMatchObject({ state: 'notBuilt', reason: 'no press house' });
   });
 
   it('gives the amount, the change a day, the quality and the fame of a learned product', () => {

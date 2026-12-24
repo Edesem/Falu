@@ -455,10 +455,10 @@ Wine is the 8th product and the 4th shown in the stock bar; the raised limits of
 - **Decay**: at each season's start, a product not made for over a year loses 5 points, never falling below the threshold of one level under the best it reached.
 - **Effects per level**: +4% on that product's market sell price; from level 2, a festival that offers families draws one more candidate of that trade and the village may welcome one more (the level the village had when the festival began, so a level won by that day's prize draws from the next one); +1 festival point per level when the product is on the table (shown as `fame` in the score parts).
 - **Shown**: the Village panel's Reputation tab lists each learned product's level and progress; the chronicle writes a line when a level rises.
-
-**Built: the Products tab (#60, `src/sim/productInfo.ts`).** The Village panel's Products tab lists every finished good. A learned one shows what is in store, the change a day, the quality and fame, and each step of its chain with whether it can work today. One not yet learned names the first skill missing, with a way to Know-how, and the regions where it comes easier.
 - **Ambition**: "a product famous across Transylvania" (level 5) is now offered.
 - From code: read `fameLevel(state, id)` or `fameProgress(state, id)`, raise with `addFame(state, id, points)`.
+
+**Built: the Products tab (#60, `src/sim/productInfo.ts`).** The Village panel's Products tab lists every finished good. A learned one shows what is in store, the change a day, the quality and fame, and each step of its chain with whether it can work today. One not yet learned names the first skill missing, with a way to Know-how, and the regions where it comes easier.
 
 **Changing direction is allowed, it just takes time.** A new vineyard gives poor wine for a few years. Retraining a woodcutter as a potter takes a season. The world sets the cost, not a rule.
 

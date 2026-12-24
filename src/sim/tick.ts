@@ -25,7 +25,7 @@ import { updateDecor } from './decor';
 import { wornOn } from './upkeep';
 import { workOnTowers } from './tower';
 import { dailyFoodNeed, dailyHeatingNeed, fonoCanHeat, heatAndFeed, spoilFood, tellStoresEaten, updateHardship } from './winter';
-import { addStock, hasLearned, isProduct, planWorkshops, runWorkshops, spoilProducts, stockOf, workshopStocks } from './workshops';
+import { addStock, hasLearned, isProduct, planWorkshops, runWorkshops, spoilProducts, stockOf, workshopStocks, type WorkshopDay } from './workshops';
 
 export { dailyFoodNeed };
 
@@ -37,7 +37,12 @@ export type Delta = Resources & Record<string, number>;
  * tomorrow's stock: what a festival eats or burns on its day is left out on purpose.
  */
 export function dailyDelta(state: GameState): Delta {
-  const { day, eaten, burned } = playDay(state);
+  return dailyForecast(state).delta;
+}
+
+/** A normal day played out once: each change, and how every workshop fares with what the day brings in. */
+export function dailyForecast(state: GameState): { delta: Delta; workshops: WorkshopDay['status'] } {
+  const { day, eaten, burned, workshops } = playDay(state);
   const delta = Object.fromEntries(RESOURCES.map((r) => [r, day.resources[r] - state.resources[r]])) as Delta;
   // What the stores could not give still counts against them, so an empty store does not read as holding steady.
   delta.food -= dailyFoodNeed(state) - eaten;
@@ -46,7 +51,7 @@ export function dailyDelta(state: GameState): Delta {
     const change = day.products[id] - stockOf(state, id);
     if (change !== 0 || hasLearned(state, id)) delta[id] = change;
   }
-  return delta;
+  return { delta, workshops };
 }
 
 const campsTonight = (state: GameState) => (v: Villager) => !!campTonight(state, v);
@@ -61,7 +66,7 @@ export function lucaChairStall(state: GameState): 'away' | 'sent' | 'wood' | und
   return playDay(state).day.lucaChair!.pieces > state.lucaChair!.pieces ? undefined : 'wood';
 }
 
-function playDay(state: GameState): { day: GameState; eaten: number; burned: number } {
+function playDay(state: GameState): { day: GameState; eaten: number; burned: number; workshops: WorkshopDay['status'] } {
   // The day is played out, in `advanceDay`'s order, on a copy of whatever it changes.
   const day: GameState = {
     ...state,
@@ -89,7 +94,7 @@ function playDay(state: GameState): { day: GameState; eaten: number; burned: num
   spoilFood(day);
   spoilProducts(day);
   capStores(day);
-  return { day, eaten, burned };
+  return { day, eaten, burned, workshops: workshops.status };
 }
 
 /** Nothing but coins is kept beyond what the stores hold. */

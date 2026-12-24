@@ -5,11 +5,14 @@
 import balance from './balance.json';
 import { storedCraft, craftWord } from './craft';
 import { fameLevel, fameProducts } from './fame';
+import { JOB_SPECS } from './jobs';
+import { BUILDING_LABELS } from './buildingLabels';
 import { BUILDING_SPECS, type BuildingKind } from './map';
+import { calendarOf } from './calendar';
 import { nodeById, nodeGranting, type ProgressionNode } from './progression';
 import type { GameState, WorkJob } from './state';
-import { dailyDelta } from './tick';
-import { goodName, hasLearned, outputsOf, productDefs, recipes, stockOf, workshopStatus } from './workshops';
+import { dailyForecast } from './tick';
+import { goodName, hasLearned, outputsOf, productDefs, recipes, stockOf } from './workshops';
 
 export type StepState = 'ready' | 'notLearned' | 'notBuilt' | 'noWorkers' | 'short';
 
@@ -52,19 +55,27 @@ function chainTo(good: string): { job: WorkJob; output: string }[] {
   return [...Object.keys(recipe.inputs).flatMap(chainTo), { job: job as WorkJob, output: good }];
 }
 
-function step(state: GameState, job: WorkJob, output: string): ProductStep {
+function step(state: GameState, job: WorkJob, output: string, workshops: ReturnType<typeof dailyForecast>['workshops']): ProductStep {
   const building = job === 'farmer' ? 'field' : buildingOf(job);
   const recipe = recipes()[job];
   const amount = recipe && outputsOf(state, recipe, job)[output];
-  const node = nodeGranting(building);
-  const built = state.buildings.some((b) => b.done && b.kind === building);
+  // The place itself, and any other the recipe asks for (the press house, for the vines).
+  const places = [building, ...(recipe?.requires ? [recipe.requires] : [])];
+  const unlearned = places.some((kind) => {
+    const node = nodeGranting(kind);
+    return node && !state.progression.taken.includes(node.id);
+  });
+  const missing = places.find((kind) => !state.buildings.some((b) => b.done && b.kind === kind));
   let now: StepState = 'ready';
   let reason: string | undefined;
-  if (node && !state.progression.taken.includes(node.id)) now = 'notLearned';
-  else if (!built) now = 'notBuilt';
-  else if (!state.villagers.some((v) => v.job === job)) now = 'noWorkers';
-  else if (recipe) {
-    reason = workshopStatus(state, job).reason;
+  if (unlearned) now = 'notLearned';
+  else if (missing) {
+    now = 'notBuilt';
+    if (missing !== building) reason = `no ${BUILDING_LABELS[missing].toLowerCase()}`;
+  } else if (!state.villagers.some((v) => v.job === job)) now = 'noWorkers';
+  else {
+    // The fields have no recipe: only the season stops them.
+    reason = recipe ? workshops[job]?.reason : JOB_SPECS[job].perDay[calendarOf(state.day).season] === 0 ? 'nothing to do in this season' : undefined;
     if (reason) now = 'short';
   }
   return { job, building, output, amount, state: now, reason };
@@ -85,9 +96,10 @@ function missingNode(state: GameState, id: string, steps: ProductStep[]): Progre
 }
 
 export function productInfo(state: GameState): ProductInfo[] {
-  const delta: Partial<Record<string, number>> = dailyDelta(state);
+  const forecast = dailyForecast(state);
+  const delta: Partial<Record<string, number>> = forecast.delta;
   return fameProducts().map((id) => {
-    const steps = chainTo(id).map(({ job, output }) => step(state, job, output));
+    const steps = chainTo(id).map(({ job, output }) => step(state, job, output, forecast.workshops));
     const learned = hasLearned(state, id);
     const regions = steps.flatMap((s) => Object.keys((balance.workshops as Record<string, { regionBonus?: Record<string, number> }>)[s.job]?.regionBonus ?? {}));
     return {
