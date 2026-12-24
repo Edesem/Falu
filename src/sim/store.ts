@@ -242,13 +242,13 @@ export class GameStore {
    * A market day and a festival count for the whole of their day, after their window is closed too.
    */
   awaitingPlayer(): boolean {
-    return Boolean(this.state.summary || this.state.events.pending) || this.state.market?.day === this.state.day || this.festivalToday();
+    return Boolean(this.state.summary || this.state.events.pending) || this.state.market?.day === this.state.day || this.festivalToday() || Boolean(this.state.regional?.card);
   }
 
   /** Whether a window on screen is holding the clock. */
   private windowOpen(): boolean {
     const { summary, market, festival, events } = this.state;
-    return Boolean(summary || market?.open || festival.result || events.pending);
+    return Boolean(summary || market?.open || festival.result || events.pending || this.state.regional?.card);
   }
 
   setSpeed(speed: Speed): void {
@@ -314,7 +314,7 @@ export class GameStore {
     this.bedtime = undefined;
     this.carryMs = 0;
     // A result card may be from any day of the batch, not only the last.
-    if (this.speed !== 'paused' && (this.state.market?.day === this.state.day || this.festivalToday() || this.state.festival.result)) {
+    if (this.speed !== 'paused' && (this.state.market?.day === this.state.day || this.festivalToday() || this.state.festival.result || this.state.regional?.card)) {
       this.speed = 'paused';
     }
     this.changed();

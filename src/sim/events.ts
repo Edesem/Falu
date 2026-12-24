@@ -169,7 +169,7 @@ export function scheduleSeasonEvents(state: GameState): void {
 }
 
 export function busyToday(state: GameState): boolean {
-  return state.market?.day === state.day || state.festival.history?.at(-1)?.day === state.day;
+  return state.market?.day === state.day || state.festival.history?.at(-1)?.day === state.day || state.regional?.fair?.day === state.day || Boolean(state.regional?.card);
 }
 
 /** Opens the event with this id as the pending card, whatever the day (dev tool and the roll). Returns why not, or null. */

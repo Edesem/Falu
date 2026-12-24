@@ -2,8 +2,8 @@ import type { Competition } from '../sim/state';
 import { ChoiceGroup } from './ChoiceGroup';
 
 const HINTS: Record<Competition, string> = {
-  off: 'Nobody judges your village against the neighbours.',
-  friendly: 'Yearly judging against the neighbours; losing costs nothing.',
+  off: 'No fair, and nobody judges your village against the neighbours.',
+  friendly: 'A yearly fair and judging against the neighbours; losing costs nothing.',
   ambitious: 'For now as Friendly: the neighbours will rival you more in a later update.',
 };
 

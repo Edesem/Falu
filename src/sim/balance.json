@@ -639,7 +639,12 @@
     "fortune": { "good": 0.25, "bad": 0.25, "goodSpecialtyChance": 0.9, "goodSurplusFactor": 0.7, "badWantsFactor": 1.4 },
     "help": { "askChance": 0.6, "maxHelpers": 3, "days": 4, "perHelperDay": 1, "renown": 2, "recallPenalty": 8, "giftFrom": 45, "giftFood": 25, "giftEveryDays": 60 },
     "joint": { "from": 20, "workers": 2, "days": 6, "cost": { "road": { "wood": 60, "stone": 60 }, "bridge": { "wood": 120, "stone": 40 } }, "friendship": 20, "renown": 5, "sellBonus": 0.05, "extraTrade": 10 },
-    "broker": { "from": 10, "friendFrom": 45, "days": 2, "coins": 15, "friendCoins": 20, "friendship": 3 }
+    "broker": { "from": 10, "friendFrom": 45, "days": 2, "coins": 15, "friendCoins": 20, "friendship": 3 },
+    "fair": { "day": 10, "firstYear": 2, "maxEntries": 3, "sample": 5, "dancers": 4, "dancerMaxAge": 40, "luck": 8,
+      "product": { "base": 40, "perFame": 10, "quality": 20 },
+      "dance": { "base": 20, "musician": 12, "maxMusicians": 2, "dancer": 4, "maxDancers": 8, "festival": 3, "maxFestivals": 8 },
+      "rival": { "small": 45, "middling": 55, "large": 65, "proud": 5, "pride": 15, "perYear": 2, "growthCap": 20, "good": 5, "bad": -10 },
+      "renown": { "win": 6, "second": 2 }, "danceJoyDays": 5, "friendship": 2 }
   },
   "storage": {
     "base": 500

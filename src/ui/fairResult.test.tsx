@@ -1,0 +1,86 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import balance from '../sim/balance.json';
+import { YEAR_DAYS } from '../sim/calendar';
+import { DANCE } from '../sim/regionalFair';
+import { createFullVillage, type GameState } from '../sim/state';
+import { GameStore } from '../sim/store';
+import { knownNeighbours } from '../sim/testing/knownNeighbours';
+import { FairResult } from './FairResult';
+import { FestivalPanel } from './FestivalPanel';
+import { RegionPanel } from './RegionPanel';
+import { UiProvider } from './uiState';
+import { GameProvider } from './useGame';
+
+afterEach(cleanup);
+
+function show(ui: React.ReactNode, prepare: (s: GameState) => void = () => {}) {
+  const s = knownNeighbours(createFullVillage());
+  s.day = YEAR_DAYS + balance.daysPerSeason;
+  s.products = { ...s.products, cheese: 20 };
+  prepare(s);
+  const store = new GameStore(s);
+  render(
+    <GameProvider store={store}>
+      <UiProvider>{ui}</UiProvider>
+    </GameProvider>,
+  );
+  return store;
+}
+
+describe('the fair in the Region panel', () => {
+  it('says where and when, and enters and withdraws a contest', () => {
+    const store = show(<RegionPanel />);
+    const fair = screen.getByTestId('fair');
+    expect(fair.textContent).toContain(`in ${balance.regional.fair.day - 1} days`);
+    expect(fair.textContent).toContain(store.state.neighbours[0].name.replace(/^The /, 'the '));
+    fireEvent.click(within(fair).getByRole('button', { name: 'Enter the cheese' }));
+    expect(store.state.regional?.entries).toEqual(['cheese']);
+    fireEvent.click(within(fair).getByRole('button', { name: 'Withdraw the cheese' }));
+    expect(store.state.regional?.entries).toEqual([]);
+    expect(within(fair).getByRole('button', { name: 'Enter the dance' })).toBeTruthy();
+  });
+
+  it('shows nothing with competition off', () => {
+    show(<RegionPanel />, (s) => (s.settings.competition = 'off'));
+    expect(screen.queryByTestId('fair')).toBeNull();
+  });
+
+  it('is named in the festival panel', () => {
+    show(<FestivalPanel />);
+    expect(document.body.textContent).toMatch(/Regional fair at .+ in 9 days/);
+  });
+});
+
+describe('the fair result card', () => {
+  const card = (s: GameState) =>
+    (s.regional = {
+      card: {
+        day: s.day - 1,
+        year: 2,
+        host: 0,
+        results: [
+          { contest: 'cheese', score: 90, place: 1, of: 4, winner: -1, winnerScore: 90 },
+          { contest: DANCE, score: 50, place: 3, of: 4, winner: 1, winnerScore: 70 },
+        ],
+      },
+    });
+
+  it('tells each contest and closes', () => {
+    const store = show(<FairResult />, card);
+    const rows = within(screen.getByRole('dialog')).getAllByRole('listitem').map((li) => li.textContent);
+    expect(rows[0]).toMatch(/cheese.*won/i);
+    expect(rows[1]).toContain('3rd of 4');
+    expect(rows[1]).toContain(store.state.neighbours[1].name.replace(/^The /, 'the '));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('waits while a season card is open', () => {
+    show(<FairResult />, (s) => {
+      card(s);
+      s.summary = { year: 2, season: 'summer', food: 1, wood: 1, stone: 1, people: 1, peopleChange: 0, next: 'n', story: 's' };
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});

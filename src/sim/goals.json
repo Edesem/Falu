@@ -29,6 +29,7 @@
     {"id": "marketTown", "metric": "marketTown", "target": 1, "reward": 25, "text": "Become a market town", "needs": "marketTown", "done": "The village has become a market town"},
     {"id": "prettiestVillage", "metric": "prettiest", "target": 150, "reward": 25, "text": "Make the village a marvel of beauty", "needs": "prettiestVillage", "done": "The village has become a marvel of beauty"},
     {"id": "famousProduct", "metric": "famousProduct", "target": 5, "reward": 25, "text": "Make a product famous across Transylvania (fame level 5)", "needs": "fame", "done": "A product of the village is famous across Transylvania"},
-    {"id": "goBetween", "metric": "brokered", "target": 10, "reward": 25, "text": "Carry ten deals between neighbours", "done": "The village is known as a go-between the whole region trusts"}
+    {"id": "goBetween", "metric": "brokered", "target": 10, "reward": 25, "text": "Carry ten deals between neighbours", "done": "The village is known as a go-between the whole region trusts"},
+    {"id": "danceWinner", "metric": "danceWins", "target": 1, "reward": 25, "text": "Win the dance contest at the regional fair", "done": "The village's dancers are the pride of the region"}
   ]
 }
