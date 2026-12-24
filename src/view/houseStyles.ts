@@ -10,7 +10,7 @@ export interface Home {
 
 /** What a people does differently to the parts of a house; a part left out is drawn the common way. */
 export interface HouseStyle {
-  gate?: 'szekely' | 'timber';
+  gate?: 'szekely' | 'timber' | 'carvedWalkers';
   shutters?: 'embroidered';
   porch?: 'balustrade' | 'carvedPosts';
   facade?: 'band' | 'stepped' | 'plasterGable';
