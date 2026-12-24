@@ -7,7 +7,7 @@ import { workerOutputMultiplier } from './jobs';
 import { createFullVillage, type GameState, type WorkJob } from './state';
 import { dailyDelta, advanceDay } from './tick';
 import { dailyHeatingNeed, heatAndFeed } from './winter';
-import { stockOf, visibleProducts, workshopStatus } from './workshops';
+import { stockOf, visibleProducts, workshopStatus, outputsOf, recipes } from './workshops';
 
 /** A village with `jobs` given to its first adults, every other villager idle, and a done mill and bakery. */
 function village(jobs: string[]): GameState {
@@ -24,6 +24,12 @@ function village(jobs: string[]): GameState {
 }
 
 describe('grain → flour → bread', () => {
+  it('a Mezőség bakery bakes a quarter more bread from a batch', () => {
+    const s = village(['baker']);
+    s.location = 'Mezőség';
+    expect(outputsOf(s, recipes().baker, 'baker').bread).toBeCloseTo(2.5);
+  });
+
   it('fields still give food as before, plus a side stock of grain (1 for every 4 food)', () => {
     const s = village(['farmer']);
     s.day = balance.daysPerSeason; // summer: the farmer works

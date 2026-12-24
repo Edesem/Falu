@@ -16,6 +16,7 @@
     {"id": "stockWine", "kind": "product", "product": "wine", "target": 12, "reward": 3, "text": "Have {target} barrels of wine in the cellar"},
     {"id": "stockCheese", "kind": "product", "product": "cheese", "target": 12, "reward": 3, "text": "Have {target} cheeses in store for the winter"},
     {"id": "stockEmbroidery", "kind": "product", "product": "embroidery", "target": 6, "reward": 4, "text": "Have {target} pieces of embroidery ready for the market"},
+    {"id": "stockSalt", "kind": "product", "product": "salt", "target": 30, "reward": 3, "text": "Have {target} salt in store"},
     {"id": "plantTrees", "kind": "land", "metric": "plant", "target": 10, "seasons": ["spring", "summer", "autumn"], "until": "seasonEnd", "reward": 2, "text": "Plant {target} trees this season"},
     {"id": "exploreMap", "kind": "land", "metric": "explore", "target": 10, "reward": 2, "text": "Explore {target}% more of the land"}
   ],

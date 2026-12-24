@@ -221,6 +221,7 @@ export function Inspector() {
       {b.kind === 'woodcutterHut' && b.done && <ForestCard state={state} hutId={b.id} />}
       {b.done && workshopJobsOf(b.kind).map((job) => <WorkshopCard key={job} state={state} job={job} />)}
       {b.done && b.kind === 'vineyard' && <Vines state={state} vineyard={b} />}
+      {b.done && b.kind === 'saltWorks' && <p>Salt in store saves half of the food that would spoil, and is used up doing it</p>}
       {b.done && b.kind === 'pressHouse' && <p>The vintners' grapes are pressed here: without it there is no wine</p>}
       {b.done && <Intermediates state={state} kind={b.kind} />}
       {b.done && b.kind !== 'house' && (

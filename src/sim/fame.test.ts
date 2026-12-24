@@ -2,7 +2,7 @@ import balance from './balance.json';
 import families from './families.json';
 import { addBuilding } from './building';
 import { festivalScore, generateCandidate, holdFestival } from './festival';
-import { addFame, decayFame, fameLevel, famePoints, fameProgress, fameProducts, fameSellFactor } from './fame';
+import { addFame, decayFame, fameLevel, famePoints, fameProgress, fameProducts, fameSellFactor, recordSale } from './fame';
 import { ambitionProgress, availableAmbitions } from './goals';
 import { marketPrice, neighbourToday, openMarket, trade } from './market';
 import { deserialize, serialize } from './save';
@@ -126,6 +126,18 @@ describe('fame grows', () => {
     expect(trade(s, 2, 'bread', -2)).toBeNull(); // the five home-made loaves are gone
     expect(famePoints(s, 'bread')).toBe(1);
     expect(trade(s, 1, 'bread', -5)).toBeNull(); // only bought ones are left
+    expect(famePoints(s, 'bread')).toBe(1);
+  });
+
+  it('a cheap good sold in bulk takes more units to the point', () => {
+    const s = bakery();
+    addFame(s, 'salt', 1);
+    const before = famePoints(s, 'salt');
+    recordSale(s, 'salt', 14);
+    expect(famePoints(s, 'salt')).toBe(before);
+    recordSale(s, 'salt', 1);
+    expect(famePoints(s, 'salt')).toBe(before + 1);
+    recordSale(s, 'bread', 5);
     expect(famePoints(s, 'bread')).toBe(1);
   });
 

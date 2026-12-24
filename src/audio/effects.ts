@@ -17,9 +17,9 @@ export type TapSound = (typeof TAP_SOUNDS)[number];
 const BLOW_SOUNDS = ['chop', 'mine', 'build', 'smith'] as const;
 /**
  * Gentler work: a hoe in soil, a spade in wet clay, a sickle in reeds, berries picked, a line lifted from the water, a
- * sheep's bell, a spinning wheel, combs in wool, a needle in linen, millstones, dough, milk in a pail, curds stirred and vines pruned.
+ * sheep's bell, a spinning wheel, combs in wool, a needle in linen, millstones, dough, milk in a pail, curds stirred, vines pruned and brine boiling.
  */
-export const QUIET_SOUNDS = ['hoe', 'dig', 'reap', 'gather', 'fish', 'herd', 'spin', 'card', 'embroider', 'grind', 'knead', 'milk', 'curd', 'prune'] as const;
+export const QUIET_SOUNDS = ['hoe', 'dig', 'reap', 'gather', 'fish', 'herd', 'spin', 'card', 'embroider', 'grind', 'knead', 'milk', 'curd', 'prune', 'boil'] as const;
 export const WORK_SOUNDS = [...BLOW_SOUNDS, ...QUIET_SOUNDS] as const;
 export type WorkSound = (typeof WORK_SOUNDS)[number];
 
@@ -321,6 +321,15 @@ const RECIPES: Record<Effect, (seconds: number, rate: number, seed: number) => T
     for (const d of [0, t.between(0.16, 0.24)]) t.rustle(at + d, t.between(0.4, 0.6), 2400, 5200, 0.002, t.between(0.01, 0.018), 0.5);
     return t;
   },
+  /** Brine boiling in the wide pan: a long hiss, quick small bubbles and now and then the rake on iron. */
+  boil: (seconds, rate, seed) => {
+    const t = new Take(seconds, rate, seed);
+    t.rustle(0, 0.3, 1800, 4200, t.between(0.15, 0.25), t.between(0.14, 0.2), 0.9);
+    const bubbles = 5 + Math.floor(t.between(0, 5));
+    for (let i = 0; i < bubbles; i++) t.drip(t.between(0.05, 0.7), t.between(0.12, 0.3), t.between(500, 1100), t.between(0.008, 0.018));
+    if (t.rng() < 0.4) t.rustle(t.between(0.35, 0.5), t.between(0.2, 0.3), 2600, 5600, 0.01, t.between(0.04, 0.08), 0.6);
+    return t;
+  },
   /** A wooden chest opened: a hollow knock and the click of its latch. */
   hotbar: (seconds, rate, seed) => {
     const t = new Take(seconds, rate, seed);
@@ -364,7 +373,7 @@ const RECIPES: Record<Effect, (seconds: number, rate: number, seed: number) => T
 const SECONDS: Record<Effect, number> = {
   chop: 0.45, mine: 0.42, build: 0.35, smith: 0.8,
   hoe: 0.42, dig: 0.6, reap: 0.5, gather: 0.36, fish: 0.9, herd: 0.95,
-  spin: 0.95, card: 0.75, embroider: 0.55, grind: 0.95, knead: 0.85, milk: 0.85, curd: 0.9, prune: 0.7,
+  spin: 0.95, card: 0.75, embroider: 0.55, grind: 0.95, knead: 0.85, milk: 0.85, curd: 0.9, prune: 0.7, boil: 0.9,
   hotbar: 0.3, close: 0.3, tab: 0.28, pick: 0.14, menu: 0.7,
 };
 

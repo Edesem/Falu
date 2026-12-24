@@ -22,6 +22,7 @@ import { calendarOf, SEASONS, type Season } from './calendar';
 import type { NewGameOptions } from './newGame';
 import { createInitialState, RESOURCES, type GameState } from './state';
 import { advanceDay } from './tick';
+import { addStock, hasLearned, productDefs } from './workshops';
 
 export type { KeyValueStorage, SaveSlot, SaveStorage };
 
@@ -332,6 +333,12 @@ export class GameStore {
   /** Dev tool: adds `amount` of every resource. */
   grantResources(amount: number): void {
     for (const r of RESOURCES) this.state.resources[r] += amount;
+    this.changed();
+  }
+
+  /** Dev tool: adds `amount` of each product the village has learned to make. */
+  grantProducts(amount: number): void {
+    for (const id of Object.keys(productDefs())) if (hasLearned(this.state, id)) addStock(this.state, id, amount);
     this.changed();
   }
 
