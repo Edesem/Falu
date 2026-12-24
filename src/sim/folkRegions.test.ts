@@ -45,10 +45,13 @@ describe('folk region rules data', () => {
     expect(folkRegionYield(inRegion('Mezőség'), 'woodcutter', 'spring')).toBeLessThan(1);
     expect(folkRegionYield(inRegion('Mezőség'), 'farmer', 'summer')).toBeGreaterThan(1);
     expect(folkRegionYield(inRegion('Székelyföld'), 'farmer', 'spring')).toBeLessThan(1);
-    expect(folkRegionYield(inRegion('Székelyföld'), 'woodcutter', 'winter')).toBeGreaterThan(1);
     expect(folkRegionHeating(inRegion('Székelyföld'))).toBeGreaterThan(1);
     expect(folkRegionYield(inRegion('Barcaság'), 'miner', 'summer')).toBeLessThan(1);
     expect(folkRegionYield(inRegion('Szilágyság'), 'gatherer', 'autumn')).toBeGreaterThan(1);
+  });
+
+  it('never speeds up woodcutting: cut trees stay gone, so faster cutting only clears a hut sooner', () => {
+    for (const name of REGIONS) expect(folkRegionYield(inRegion(name), 'woodcutter', 'spring')).toBeLessThanOrEqual(1);
   });
 
   it('changes nothing with no region, as in saves from before the rules', () => {
@@ -113,7 +116,6 @@ describe('what a region means, in words', () => {
   it('says each factor in percent, with the season when it has one', () => {
     expect(folkRegionEffects('Székelyföld')).toEqual([
       'Farming: 20% less in spring',
-      'Woodcutting: 20% more',
       'Winter fires: 20% more wood',
       'Cheese: 25% more from each batch',
     ]);

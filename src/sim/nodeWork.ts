@@ -1,6 +1,6 @@
 import balance from './balance.json';
 import { BUILDING_SPECS, type BuildingKind } from './map';
-import { gatherable, loadFrom, type GameNode, type NodeKind } from './nodes';
+import { gatherable, isUsedUp, loadFrom, type GameNode, type NodeKind } from './nodes';
 import { treesWithin } from './nodeIndex';
 import type { GameState, WorkJob } from './state';
 
@@ -36,7 +36,7 @@ export function nodesInReach(state: GameState, job: WorkJob): GameNode[] {
 
 /**
  * Takes up to `want` from the nodes near the job's building, nearest first, and returns what was there.
- * With `apply` the nodes shrink; a used-up outcrop is gone for good, a tree or bush stays as a stump.
+ * With `apply` the nodes shrink; a used-up tree or outcrop is gone for good.
  */
 export function drawFromNodes(state: GameState, job: WorkJob, want: number, apply: boolean): number {
   let left = want;
@@ -49,6 +49,6 @@ export function drawFromNodes(state: GameState, job: WorkJob, want: number, appl
     left = Math.max(0, left - take);
     if (apply) n.amount -= take;
   }
-  if (apply) state.nodes = state.nodes.filter((n) => !(n.kind === 'outcrop' && n.amount <= 1e-9));
+  if (apply && state.nodes.some(isUsedUp)) state.nodes = state.nodes.filter((n) => !isUsedUp(n));
   return want - left + extra;
 }

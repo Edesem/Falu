@@ -2,7 +2,8 @@ import balance from './balance.json';
 import { storageCap } from './building';
 import { cultureMix } from './cultures';
 import { createRng, nextRandom } from './rng';
-import type { Culture, GameState } from './state';
+import { tradeLimits } from './neighbours';
+import type { GameState, Neighbour } from './state';
 import { fameSellFactor, recordSale } from './fame';
 import { addStock, stockOf, visibleProducts } from './workshops';
 
@@ -17,20 +18,9 @@ export function marketGoods(state: GameState): Good[] {
   return [...GOODS, ...visibleProducts(state).filter((p) => Object.hasOwn(PRICES, p))];
 }
 
-export interface Neighbour {
-  name: string;
-  culture: Culture;
+export interface NeighbourToday extends Neighbour {
   /** Saxon market towns trade fairly with everyone. */
   fair: boolean;
-}
-
-export const NEIGHBOUR_VILLAGES: Neighbour[] = [
-  { name: 'The Hungarian village over the hill', culture: 'hungarian', fair: false },
-  { name: 'The Romanian village down the valley', culture: 'romanian', fair: false },
-  { name: 'The Saxon market town', culture: 'saxon', fair: true },
-];
-
-export interface NeighbourToday extends Neighbour {
   surplus: string;
   wants: string;
   /** What you have already sold them today; each unit lowers what they pay for the next. */
@@ -47,7 +37,7 @@ export interface MarketState {
   neighbours: { surplus: string; wants: string; traded: Partial<Record<Good, number>>; sold?: Partial<Record<Good, number>> }[];
 }
 
-function cultureBonus(state: GameState, n: Neighbour): number {
+function cultureBonus(state: GameState, n: NeighbourToday): number {
   if (state.identity === n.culture) return M.cultureMatch;
   if (state.identity) {
     const penalised = !n.fair && state.identity !== 'roma';
@@ -127,12 +117,13 @@ export function tradeValue(state: GameState, n: NeighbourToday, good: Good, side
 
 /** How much more of a good neighbour `i` will trade today. */
 export function tradeLeft(state: GameState, i: number, good: Good): number {
-  return M.limitPerGood - (state.market?.neighbours[i]?.traded[good] ?? 0);
+  return tradeLimits(state.neighbours)[i] - (state.market?.neighbours[i]?.traded[good] ?? 0);
 }
 
 export function neighbourToday(state: GameState, i: number): NeighbourToday {
   const today = state.market?.neighbours[i] ?? { surplus: '', wants: '' };
-  return { ...NEIGHBOUR_VILLAGES[i], surplus: today.surplus, wants: today.wants, sold: 'sold' in today ? today.sold : {} };
+  const village = state.neighbours[i];
+  return { ...village, fair: village.culture === 'saxon', surplus: today.surplus, wants: today.wants, sold: 'sold' in today ? today.sold : {} };
 }
 
 export function openMarket(state: GameState): void {
@@ -141,8 +132,12 @@ export function openMarket(state: GameState): void {
   state.market = {
     open: true,
     day: state.day,
-    neighbours: NEIGHBOUR_VILLAGES.map(() => {
-      const surplus = goods[Math.floor(nextRandom(state) * goods.length)];
+    neighbours: state.neighbours.map(({ specialty }) => {
+      // Usually what they are known for; otherwise anything, from the same draw.
+      const draw = nextRandom(state);
+      const chance = balance.neighbours.specialtyChance;
+      const others = goods.filter((g) => g !== specialty);
+      const surplus = draw < chance ? specialty : others[Math.floor(((draw - chance) / (1 - chance)) * others.length)];
       const rest = goods.filter((g) => g !== surplus);
       return { surplus, wants: rest[Math.floor(nextRandom(state) * rest.length)], traded: {} };
     }),
@@ -152,7 +147,7 @@ export function openMarket(state: GameState): void {
 /** amount > 0 buys, amount < 0 sells. */
 export function trade(state: GameState, i: number, good: Good, amount: number): string | null {
   if (!state.market?.open || state.market.day !== state.day) return 'The market is not open today';
-  if (!Number.isInteger(i) || i < 0 || i >= NEIGHBOUR_VILLAGES.length) return 'There is no such neighbour';
+  if (!Number.isInteger(i) || i < 0 || i >= state.neighbours.length) return 'There is no such neighbour';
   if (!Number.isInteger(amount) || amount === 0) return 'Trade a whole amount';
   if (!marketGoods(state).includes(good)) return `${good} cannot be traded`;
   const n = neighbourToday(state, i);

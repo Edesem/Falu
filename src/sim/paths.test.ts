@@ -137,23 +137,22 @@ describe('drawPath: obstacles', () => {
     expect(drawPath(t, [[x, y], [x + 4, y]])).toMatch(/building|plot/i);
   });
 
-  it('refuses a path through a live tree but clears a stump', () => {
+  it('refuses a path through a tree but clears a bare bush', () => {
     const s = emptyState();
     const { x, y } = dryRow(s);
     s.nodes.push({ id: 903, kind: 'tree', x: x + 2, y, amount: balance.nodes.tree.amount });
     expect(drawPath(s, [[x, y], [x + 4, y]])).toMatch(/tree/i);
     expect(s.nodes).toHaveLength(1);
-    s.nodes[0].amount = 0;
-    s.nodes.push({ id: 904, kind: 'tree', x: x + 3, y: y + 5, amount: 0 });
+    s.nodes = [{ id: 903, kind: 'bush', x: x + 2, y, amount: 0 }, { id: 904, kind: 'bush', x: x + 3, y: y + 5, amount: 0 }];
     expect(drawPath(s, [[x, y], [x + 4, y]])).toBeNull();
-    // The stump in the way is gone; the one far off stays.
+    // The bush in the way is gone; the one far off stays.
     expect(s.nodes.map((n) => n.id)).toEqual([904]);
   });
 
-  it('leaves the stumps alone when the path is refused', () => {
+  it('leaves the bare bushes alone when the path is refused', () => {
     const s = emptyState();
     const { x, y } = dryRow(s);
-    s.nodes.push({ id: 905, kind: 'tree', x: x + 1, y, amount: 0 });
+    s.nodes.push({ id: 905, kind: 'bush', x: x + 1, y, amount: 0 });
     s.nodes.push({ id: 906, kind: 'stone', x: x + 3, y, amount: 10 });
     expect(drawPath(s, [[x, y], [x + 4, y]])).not.toBeNull();
     expect(s.nodes).toHaveLength(2);

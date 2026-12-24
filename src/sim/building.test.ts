@@ -518,12 +518,12 @@ describe('markPlot with no candidates', () => {
 describe('spotKey', () => {
   it('changes when different nodes block, even with the same blocker count and id sum', () => {
     const rock = (id: number, blocking: boolean) => ({ id, kind: 'stone' as const, x: id, y: id, amount: blocking ? 5 : 0 });
-    const stump = (id: number) => ({ id, kind: 'tree' as const, x: id, y: id, amount: 0 });
+    const bare = (id: number) => ({ id, kind: 'bush' as const, x: id, y: id, amount: 0 });
     const s = bareWorld();
-    s.nodes = [rock(1, true), stump(2), stump(3), rock(4, true)];
+    s.nodes = [rock(1, true), bare(2), bare(3), rock(4, true)];
     const before = spotKey(s);
     // Ids 2 and 3 now block and 1 and 4 do not: still two blockers with ids summing to 5.
-    s.nodes = [stump(1), rock(2, true), rock(3, true), stump(4)];
+    s.nodes = [bare(1), rock(2, true), rock(3, true), bare(4)];
     expect(spotKey(s)).not.toBe(before);
   });
 });

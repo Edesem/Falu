@@ -48,9 +48,9 @@ describe('free placement', () => {
     expect(placementProblem(s, 'field', { x: 15, y: 14.3, rot: 0 })).not.toBeNull();
   });
 
-  it('is blocked by a live tree and clears a stump when the building goes up', () => {
+  it('is blocked by a tree and clears a bare bush when the building goes up', () => {
     const s = bareWorld();
-    s.nodes = [tree(1, 15, 10), tree(2, 20, 10, 0.2)];
+    s.nodes = [tree(1, 15, 10), { id: 2, kind: 'bush' as const, x: 20, y: 10, amount: 0 }];
     expect(placementProblem(s, 'field', { x: 15, y: 10, rot: 0 })).not.toBeNull();
     expect(placementProblem(s, 'field', { x: 20, y: 10, rot: 0 })).toBeNull();
     s.resources.wood = 100;
@@ -355,10 +355,11 @@ describe('house plot placement is pinned to the plot front', () => {
   });
 });
 
-describe('cancelling a site gives the cleared stumps back', () => {
-  it('restores the stumps placement cleared, and the field survives a save', () => {
+describe('cancelling a site gives the cleared bushes back', () => {
+  it('restores the bare bushes placement cleared, and the field survives a save', () => {
     const s = bareWorld();
-    s.nodes = [tree(2, 20, 10, 0.2), { id: 3, kind: 'bush' as const, x: 20.5, y: 10.3, amount: 0 }, tree(4, 26, 4, 0.2)];
+    const bush = (id: number, x: number, y: number) => ({ id, kind: 'bush' as const, x, y, amount: 0 });
+    s.nodes = [bush(2, 20, 10), bush(3, 20.5, 10.3), bush(4, 26, 4)];
     s.resources.wood = 100;
     expect(applyCommand(s, { type: 'placeBuilding', kind: 'field', x: 20, y: 10, rot: 0 })).toBeNull();
     expect(s.nodes.map((n) => n.id)).toEqual([4]);
@@ -367,6 +368,6 @@ describe('cancelling a site gives the cleared stumps back', () => {
     expect(loaded.buildings[0].cleared?.map((n) => n.id)).toEqual([2, 3]);
     expect(applyCommand(loaded, { type: 'cancelSite', buildingId: site.id })).toBeNull();
     expect(loaded.nodes.map((n) => n.id).sort()).toEqual([2, 3, 4]);
-    expect(loaded.nodes.find((n) => n.id === 2)).toMatchObject({ x: 20, y: 10, amount: 0.2 });
+    expect(loaded.nodes.find((n) => n.id === 2)).toMatchObject({ x: 20, y: 10, amount: 0 });
   });
 });

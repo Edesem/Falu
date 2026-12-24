@@ -66,11 +66,6 @@ describe('planted trees once EZ-Tree has loaded', () => {
     expect(plantedKey(summer, oak)).not.toBe(plantedKey(winter, oak));
   });
 
-  it('draws a cut one as a stump with no crown', () => {
-    const g = plantedModel(10 + balance.nodes.plant.cuttableYears * YEAR, planted(1, 0), map);
-    expect(meshes(g).every((m) => m.geometry.type === 'CylinderGeometry')).toBe(true);
-  });
-
   it('frees the leaf materials it made when the library is dropped', () => {
     const lib = buildTreeLibrary(ezModule, 3);
     setPlantedTreeLibrary(lib);

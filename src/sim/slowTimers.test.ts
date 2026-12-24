@@ -9,9 +9,6 @@ describe('slow timers at the one speed', () => {
   it('lets planted saplings be cut within about 2 hours', () => {
     expect(hours(balance.nodes.plant.cuttableYears)).toBeLessThanOrEqual(2);
   });
-  it('regrows forests within about 2 hours', () => {
-    expect(hours(balance.nodes.tree.regrowYears)).toBeLessThanOrEqual(2);
-  });
   it('lets a newborn grow up within about 3 hours, an evening or two of play', () => {
     const years = Math.ceil(balance.comingOfAgeYears / balance.childYearsPerSeason) / 4;
     expect(hours(years)).toBeLessThanOrEqual(3);

@@ -584,8 +584,8 @@
   "fishersPerPond": 3,
   "regions": {
     "Mezőség": { "yield": { "farmer": { "summer": 1.2, "autumn": 1.2 }, "fisher": { "*": 1.3 }, "woodcutter": { "*": 0.8 } } },
-    "Székelyföld": { "yield": { "farmer": { "spring": 0.8 }, "woodcutter": { "*": 1.2 } }, "heating": 1.2 },
-    "Szilágyság": { "yield": { "farmer": { "summer": 1.1, "autumn": 1.1 }, "gatherer": { "*": 1.2 }, "woodcutter": { "*": 1.1 } } },
+    "Székelyföld": { "yield": { "farmer": { "spring": 0.8 } }, "heating": 1.2 },
+    "Szilágyság": { "yield": { "farmer": { "summer": 1.1, "autumn": 1.1 }, "gatherer": { "*": 1.2 } } },
     "Barcaság": { "yield": { "farmer": { "summer": 1.15, "autumn": 1.15 }, "fisher": { "*": 1.2 }, "woodcutter": { "*": 0.85 }, "miner": { "*": 0.8 } } }
   },
   "heating": {
@@ -697,6 +697,21 @@
     "firstFamilyMinutes": 20,
     "laterMaxMinutes": 20,
     "checkYears": 2
+  },
+  "neighbours": {
+    "count": { "min": 3, "max": 6 },
+    "cultures": {
+      "Barcaság": { "saxon": 0.5, "romanian": 0.3, "hungarian": 0.2 },
+      "Mezőség": { "hungarian": 0.45, "romanian": 0.45, "saxon": 0.1 },
+      "Szilágyság": { "hungarian": 0.45, "romanian": 0.45, "saxon": 0.1 },
+      "Kalotaszeg": { "romanian": 0.55, "hungarian": 0.35, "saxon": 0.1 },
+      "Székelyföld": { "hungarian": 0.85, "romanian": 0.05, "saxon": 0.1 }
+    },
+    "specialties": ["food", "wood", "reed", "clay", "stone", "cloth"],
+    "specialtyChance": 0.6,
+    "sizes": { "small": 0.4, "middling": 0.4, "large": 0.2 },
+    "lot": 10,
+    "marketLots": 6
   },
   "cultures": {
     "identityShare": 0.6,
@@ -836,9 +851,7 @@
       "minHarvest": 1,
       "spacing": 0.7,
       "matureStock": 10,
-      "regrowYears": 0.5,
-      "loneStumpFactor": 0.5,
-      "spreadRadius": 1.5
+      "warnSeasons": 4
     },
     "plant": {
       "cost": {
