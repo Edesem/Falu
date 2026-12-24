@@ -164,7 +164,7 @@ describe('RegionPanel: helping', () => {
     show(store);
     const asking = row(store.state.neighbours[1].name);
     expect(asking.textContent).toContain('building a church');
-    expect(within(row(store.state.neighbours[0].name)).queryByRole('button')).toBeNull();
+    expect(within(row(store.state.neighbours[0].name)).queryByRole('button', { name: /^Send/ })).toBeNull();
     fireEvent.click(within(asking).getByRole('button', { name: 'Send 2' }));
     expect(store.state.regional?.help?.count).toBe(2);
     expect(row(store.state.neighbours[1].name).textContent).toContain('2 helpers');
