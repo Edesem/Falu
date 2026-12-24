@@ -1,6 +1,6 @@
 import balance from './balance.json';
 import { holdFestival } from './festival';
-import type { Building, BuildingKind } from './map';
+import { DEFAULT_HOUSE, type Building, type BuildingKind } from './map';
 import { createFullVillage, type GameState } from './state';
 import { visitorRemarks, visitorTopics } from './visitors';
 import words from './visitors.json';
@@ -93,6 +93,18 @@ describe('what visitors find to say', () => {
     }
     expect(visitorTopics(s).praised).not.toContain('variety');
     expect(visitorTopics(s).wanting).toContain('variety');
+  });
+
+  it('tells houses apart as they are drawn: by their regional style, and not by whether the plain fittings were written down', () => {
+    const s = plain();
+    const [a, b] = houses(s);
+    s.buildings = s.buildings.filter((x) => x.kind !== 'house' || x === a || x === b);
+    for (const h of [a, b]) Object.assign(h, { familyId: undefined, house: undefined, prideCulture: 'hungarian', prideStyle: 'szekely' });
+    for (const kind of ['bench'] as const) add(s, kind);
+    b.house = { ...DEFAULT_HOUSE };
+    expect(visitorTopics(s).wanting).toContain('variety'); // one look and one bench
+    b.prideStyle = 'kalotaszeg';
+    expect(visitorTopics(s).wanting).not.toContain('variety'); // two looks and one bench
   });
 
   it('judges the village as the festival leaves it', () => {

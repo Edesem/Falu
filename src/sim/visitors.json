@@ -10,16 +10,16 @@
     "decorations": ["So many pretty things! You have made it your own.", "There is something to stop and look at on every corner."],
     "flowers": ["The flowers! You see them wherever you turn.", "What a sight your flowers are."],
     "paths": ["We walked from house to house without muddying our boots.", "Good streets you have, past every door."],
-    "variety": ["No two corners alike. I kept finding something new.", "Each house has a look of its own here."],
+    "variety": ["No two corners alike. I kept finding something new.", "There is always something new to look at here."],
     "trees": ["How good the trees look about the houses.", "Trees at every door. My mother would have liked it."],
     "churches": ["That church can be seen from a long way off.", "You have built your church well."]
   },
   "wish": {
     "repairs": ["Some of those walls are losing their plaster, you know.", "A few roofs could do with a builder."],
     "decorations": ["A bench or two, or a fence, would not go amiss.", "The place is a little bare. Put up something to greet a guest."],
-    "flowers": ["Where are the flowers? A few would brighten the street.", "A bit of colour would not hurt. Flowers, perhaps?"],
+    "flowers": ["A flower bed or two would brighten the street.", "Some flower beds would not go amiss."],
     "paths": ["My boots are full of mud. Could a street not reach those houses?", "Some doors are hard to find with no street to them."],
-    "variety": ["One house is much like the next.", "It all looks alike. I very nearly went in at the wrong door."],
+    "variety": ["It all looks much the same from one corner to the next.", "A little more variety would do the place good."],
     "trees": ["A few more trees by the houses would be a fine thing.", "Plant some trees; the yards look bare."]
   }
 }

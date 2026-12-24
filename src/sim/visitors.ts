@@ -7,8 +7,9 @@ import balance from './balance.json';
 import { beautyScore, newcomerBeauty, tidyHouseCount } from './beauty';
 import { calendarOf } from './calendar';
 import { decorationsOf } from './decor';
-import { BUILDING_SPECS } from './map';
+import { BUILDING_SPECS, DEFAULT_HOUSE } from './map';
 import { foundNeighbours } from './neighbourSites';
+import { styleOf } from './regionalStyles';
 import { createRng } from './rng';
 import type { GameState } from './state';
 import words from './visitors.json';
@@ -48,8 +49,11 @@ export function visitorTopics(state: GameState): { praised: (keyof typeof words.
   // How many different things there are to see: the decorations set up, and the houses that do not look alike.
   const looks = new Set(
     houses.map((h, i) => {
-      const { size, roof, porch, shutters, wash, gate } = h.house ?? {};
-      return JSON.stringify([h.prideCulture, size, roof, porch, shutters, wash, gate, [...family[i]].sort()]);
+      // As drawn: in the style of whoever lives there (or last did), and with the plain fittings if none were written down.
+      const living = state.families.find((f) => f.id === h.familyId);
+      const [culture, style] = living ? [living.culture, styleOf(state, living)] : [h.prideCulture, h.prideStyle];
+      const { size, roof, porch, shutters, wash, gate } = h.house ?? DEFAULT_HOUSE;
+      return JSON.stringify([culture, style, size, roof, porch, shutters, wash, gate, [...family[i]].sort()]);
     }),
   );
   const kinds = looks.size + new Set(made.map((b) => b.kind)).size;
