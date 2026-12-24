@@ -1,6 +1,6 @@
 import { outfitFor } from './outfits';
 
-// The looks as they were before dress moved into data files: a change here changes how existing villagers look.
+// What grown, unmarried villagers wear: a change here changes how existing villagers look, so make it on purpose.
 describe('existing looks', () => {
   it.each(['hungarian', 'romanian', 'roma', 'saxon'] as const)('%s villagers look as they did', (culture) => {
     const looks = [false, true].flatMap((woman) =>

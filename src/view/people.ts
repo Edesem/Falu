@@ -386,6 +386,7 @@ export interface Person extends THREE.Group {
     work: Job;
     stage: AgeGroup;
     married: boolean;
+    widowed: boolean;
     size: number;
     skirted: boolean;
     /** Limbs come right first, then left. Skirted figures have no knees. */
@@ -437,10 +438,10 @@ const stageOf = (age: number): AgeGroup => (age < balance.comingOfAgeYears ? 'ch
 
 const marriedOf = (v: Pick<Villager, 'spouseId'>) => v.spouseId !== undefined;
 
-/** A figure shows its villager's job, tool, family dress, time of life and marriage, so any of them changing means a new figure. */
-export function needsRebuild(p: Person, v: Pick<Villager, 'job' | 'task' | 'familyId' | 'age' | 'spouseId'>): boolean {
+/** A figure shows its villager's job, tool, family dress, time of life, marriage and widowhood, so any of them changing means a new figure. */
+export function needsRebuild(p: Person, v: Pick<Villager, 'job' | 'task' | 'familyId' | 'age' | 'spouseId' | 'widowed'>): boolean {
   const d = p.userData;
-  return d.job !== v.job || d.work !== workOf(v) || d.familyId !== v.familyId || d.stage !== stageOf(v.age) || d.married !== marriedOf(v);
+  return d.job !== v.job || d.work !== workOf(v) || d.familyId !== v.familyId || d.stage !== stageOf(v.age) || d.married !== marriedOf(v) || d.widowed !== !!v.widowed;
 }
 
 /** The figure as many small parts, with each moving piece marked as a merge unit. `bornCulture` is the people they were born into, when they married into another. See `makePerson` for the drawable one. */
@@ -448,7 +449,7 @@ export function makePersonUnmerged(v: Villager, culture: Culture, bornCulture = 
   const g = new THREE.Group() as Person;
   const woman = sexOf(v) === 'f';
   const stage = stageOf(v.age);
-  const o = outfitFor(culture, woman, v.id, { stage, married: marriedOf(v) });
+  const o = outfitFor(culture, woman, v.id, { stage, married: marriedOf(v), widowed: !!v.widowed });
   const skinColor = skinTone(v, bornCulture);
   const skin = mat(skinColor);
   const palette = stage === 'elder' ? GREY : HAIR;
@@ -505,7 +506,7 @@ export function makePersonUnmerged(v: Villager, culture: Culture, bornCulture = 
     g.add(skirt);
   }
   g.userData = {
-    villagerId: v.id, familyId: v.familyId, job: v.job, work, stage, married: marriedOf(v), size: woman ? 0.94 : 1, skirted: woman,
+    villagerId: v.id, familyId: v.familyId, job: v.job, work, stage, married: marriedOf(v), widowed: !!v.widowed, size: woman ? 0.94 : 1, skirted: woman,
     legs, knees, arms, elbows, hands, torso, head, skirt, tool: tool?.kind ?? 'none', grip: tool?.grip ?? 0,
     last: new THREE.Vector2(NaN, NaN), lastT: NaN, heading: 0, speed: 0, phase: 0, doing: null, from: null, pose: null, ease: 1,
   };

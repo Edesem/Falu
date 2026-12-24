@@ -1,7 +1,11 @@
 {
   "palettes": {},
-  "women": { "shirt": "#f2efe6", "legs": "#3a302a", "skirt": ["#1c1a19"], "belt": "#b3261e", "hat": { "chance": 0.6, "salt": 3, "then": "kerchief", "else": "none" }, "hatColor": "#f2efe6", "facialHair": "none" },
-  "men": { "shirt": "#f2efe6", "legs": "#f2efe6", "belt": "#151413", "longShirt": true, "footwear": "opinci", "hat": "lambCap", "hatColor": "#3a332e", "hatBand": "#3a332e", "facialHair": { "chance": 0.6, "salt": 2, "then": "moustache", "else": "none" } },
-  "variants": [],
+  "women": {"shirt": "#f2efe6", "legs": "#3a302a", "skirt": ["#1c1a19"], "belt": "#b3261e", "hat": "none", "hatColor": "#f2efe6", "facialHair": "none"},
+  "men": {"shirt": "#f2efe6", "legs": "#f2efe6", "belt": "#151413", "longShirt": true, "footwear": "opinci", "hat": "lambCap", "hatColor": "#3a332e", "hatBand": "#3a332e", "facialHair": {"chance": 0.6, "salt": 2, "then": "moustache", "else": "none"}},
+  "variants": [
+    {"when": {"married": true}, "women": {"skirt": ["#1c1a19", "#7a211c"], "hat": "kerchief", "hatColor": "#f2efe6"}},
+    {"when": {"stage": "elder"}, "women": {"skirt": ["#121110"], "belt": "#5c1c18", "hat": "kerchief", "hatColor": "#d8d2c4"}},
+    {"when": {"widowed": true}, "women": {"shirt": "#cbc7bf", "skirt": ["#1c1a19"], "apron": "#141212", "belt": "#141212", "hat": "kerchief", "hatColor": "#141212"}}
+  ],
   "patterns": []
 }

@@ -29,6 +29,14 @@ describe('costume data', () => {
     expect(dress(costume, false, 1, { stage: 'adult', married: true }).shirt).toBe('#ffffff');
   });
 
+  it('dresses a widow from the widowed variant, over the others', () => {
+    const c: Costume = { ...costume, variants: [...costume.variants, { when: { widowed: true }, women: { hatColor: '#000001' } }] };
+    expect(dress(c, true, 1, { stage: 'adult', married: false, widowed: true })).toMatchObject({ hatColor: '#000001' });
+    expect(dress(c, true, 1, { stage: 'adult', married: false, widowed: false }).hat).toBe('none');
+    expect(costumeProblems(c)).toEqual([]);
+    expect(costumeProblems({ ...c, variants: [{ when: { widowed: 'yes' } }] } as unknown as Costume).join()).toContain('widowed');
+  });
+
   it('picks from a palette by villager, the same each time', () => {
     const picking: Costume = { ...costume, men: { ...costume.men, shirt: { pick: 'bright', salt: 1 } } };
     const shirts = Array.from({ length: 20 }, (_, id) => dress(picking, false, id).shirt);
@@ -91,7 +99,7 @@ describe('figures and costume data', () => {
   });
 
   it('dresses a married villager from the married variant, and draws them again on marrying', () => {
-    saxon.variants = [{ when: { married: true }, women: { hatColor: '#123456' } }];
+    saxon.variants = [{ when: { married: true }, women: { hat: 'kerchief', hatColor: '#123456' } }];
     const single = makePersonUnmerged(v, 'saxon');
     expect(hatColours(single)).not.toContain('#123456');
     expect(needsRebuild(single, v)).toBe(false);
@@ -99,8 +107,15 @@ describe('figures and costume data', () => {
     expect(hatColours(makePersonUnmerged({ ...v, spouseId: 2 }, 'saxon'))).toContain('#123456');
   });
 
+  it('dresses a widow in her own variant, and draws her again on being widowed', () => {
+    saxon.variants = [{ when: { widowed: true }, women: { hat: 'kerchief', hatColor: '#123456' } }];
+    const before = makePersonUnmerged(v, 'saxon');
+    expect(needsRebuild(before, { ...v, widowed: true })).toBe(true);
+    expect(hatColours(makePersonUnmerged({ ...v, widowed: true }, 'saxon'))).toContain('#123456');
+  });
+
   it('dresses an elder from the elder variant', () => {
-    saxon.variants = [{ when: { stage: 'elder' }, women: { hatColor: '#123456' } }];
+    saxon.variants = [{ when: { stage: 'elder' }, women: { hat: 'kerchief', hatColor: '#123456' } }];
     expect(hatColours(makePersonUnmerged({ ...v, age: 70 }, 'saxon'))).toContain('#123456');
   });
 
@@ -123,6 +138,38 @@ describe('figures and costume data', () => {
   it('gets the cut of the shirt and the footwear from the file', () => {
     expect(outfitFor('romanian', false, 1)).toMatchObject({ longShirt: true, footwear: 'opinci' });
     expect(outfitFor('hungarian', false, 1)).toMatchObject({ longShirt: false, footwear: 'boots' });
+  });
+});
+
+/** How light a colour looks, 0 black to 1 white. */
+const light = (hex: string) => new THREE.Color(hex).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace).l;
+
+describe('dress by age and status', () => {
+  const cultures = ['hungarian', 'romanian', 'roma', 'saxon'] as const;
+  const women = (culture: (typeof cultures)[number], wearer: Parameters<typeof dress>[3]) => Array.from({ length: 10 }, (_, id) => outfitFor(culture, true, id + 1, wearer));
+  const skirtLight = (o: ReturnType<typeof outfitFor>[]) => o.flatMap((x) => x.skirt!).reduce((sum, c) => sum + light(c), 0) / o.flatMap((x) => x.skirt!).length;
+
+  it.each(cultures)('a %s widow wears a very dark kerchief and apron, and muted colours', (culture) => {
+    for (const stage of ['adult', 'elder'] as const) {
+      for (const o of women(culture, { stage, married: false, widowed: true })) {
+        expect(o.hat).toBe('kerchief');
+        expect(light(o.hatColor)).toBeLessThan(0.16);
+        expect(light(o.apron!)).toBeLessThan(0.16);
+        for (const c of [o.shirt, ...o.skirt!]) {
+          const hsl = new THREE.Color(c).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace);
+          expect(hsl.s * (1 - Math.abs(2 * hsl.l - 1))).toBeLessThan(0.2); // chroma
+        }
+        for (const c of o.skirt!) expect(light(c)).toBeLessThan(0.3);
+      }
+    }
+  });
+
+  it.each(cultures)('%s elder women dress darker than young unmarried ones', (culture) => {
+    expect(skirtLight(women(culture, { stage: 'elder', married: true }))).toBeLessThan(skirtLight(women(culture, { stage: 'adult', married: false })));
+  });
+
+  it.each(cultures)('%s married women dress differently from unmarried ones', (culture) => {
+    expect(women(culture, { stage: 'adult', married: true })).not.toEqual(women(culture, { stage: 'adult', married: false }));
   });
 });
 

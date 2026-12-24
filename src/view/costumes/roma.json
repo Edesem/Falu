@@ -1,10 +1,11 @@
 {
-  "palettes": {
-    "dress": ["#d6336c", "#f2a516", "#2f9e44", "#7048e8", "#e8590c", "#1c7ed6", "#c2255c", "#fcc419", "#12b886"],
-    "blues": ["#2f5fa8", "#3a6fc0", "#244f94"]
-  },
-  "women": { "shirt": { "pick": "dress", "salt": 8 }, "legs": "#3a302a", "skirt": { "mix": "dress", "salt": 5, "fewest": 3, "most": 4 }, "hat": "kerchief", "hatColor": { "pick": "dress", "salt": 9 }, "facialHair": "none" },
-  "men": { "shirt": { "pick": "blues", "salt": 1 }, "legs": "#1c1a19", "hat": "wideBrim", "hatColor": "#151413", "hatBand": "#151413", "facialHair": "beard" },
-  "variants": [],
+  "palettes": {"dress": ["#d6336c", "#f2a516", "#2f9e44", "#7048e8", "#e8590c", "#1c7ed6", "#c2255c", "#fcc419", "#12b886"], "blues": ["#2f5fa8", "#3a6fc0", "#244f94"], "deep": ["#7a2244", "#8a5c14", "#1f5c2c", "#43307f", "#7f3308", "#154a7a"]},
+  "women": {"shirt": {"pick": "dress", "salt": 8}, "legs": "#3a302a", "skirt": {"mix": "dress", "salt": 5, "fewest": 3, "most": 4}, "hat": "none", "hatColor": {"pick": "dress", "salt": 9}, "facialHair": "none"},
+  "men": {"shirt": {"pick": "blues", "salt": 1}, "legs": "#1c1a19", "hat": "wideBrim", "hatColor": "#151413", "hatBand": "#151413", "facialHair": "beard"},
+  "variants": [
+    {"when": {"married": true}, "women": {"hat": "kerchief", "hatColor": {"pick": "dress", "salt": 9}}},
+    {"when": {"stage": "elder"}, "women": {"shirt": {"pick": "deep", "salt": 8}, "skirt": {"mix": "deep", "salt": 5, "fewest": 3, "most": 4}, "hat": "kerchief", "hatColor": {"pick": "deep", "salt": 9}}},
+    {"when": {"widowed": true}, "women": {"shirt": "#4a4548", "skirt": ["#2b2829", "#1c1a19"], "apron": "#141212", "hat": "kerchief", "hatColor": "#141212"}}
+  ],
   "patterns": []
 }
