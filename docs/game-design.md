@@ -391,7 +391,7 @@ The question that runs the whole game is gentle: **do we have enough food and wo
 
 ## Specialise or do a bit of everything (built for bread, cheese, embroidery and wine: #450 to #454, #60)
 
-Any village can make anything. The land just makes some things cheaper, and you can always trade for the rest.
+Any village can make anything. The land just makes some things cheaper, and market day trades the basic goods and the products the village has learned to make (decided December 2026: the rest stay hidden).
 
 | Product | Easiest in | What it needs | Good for |
 | --- | --- | --- | --- |
@@ -446,9 +446,11 @@ Wine is the 8th product and the 4th shown in the stock bar; the raised limits of
 
 **Built: orchard → pálinka (#60).** An **orchard** (Know-how node *Orchard*, Village tier, three houses built; open ground, 3 × 3) holds the *fruit grower* job, 2 places. A grower picks 2 **fruit** a day in summer and 3 in autumn, nothing in spring or winter; Szilágyság and Maros-Küküllő make 25% more. **Young trees** bear 40% of a crop for `orchard.matureYears` (2) years, and the oldest orchards are worked first; unlike young vines the fruit is not worse, only scarcer. Fruit is an ingredient: not in the stock bar and not eaten. A **still** (node *Still*, Large village tier, needs an orchard built) holds the *distiller* job, 2 places: 4 fruit and 1 wood make 1 **pálinka**, one batch a day and two in winter; Maros-Küküllő makes 25% more. Pálinka can be famous (surnames Pálinkás, Rachieru, Brenner), sells for 14 coins (22 to buy), and can be served at farsang (*Pálinka for the maskers*, 3 pálinka for 40 feast points). A goal asks for 8 pálinka in store.
 
+**Built: batch quality (#60, `src/sim/craft.ts`).** Each famous product in store has one average quality, from ordinary to masterly, as the cellar's wine has its vines (the two are separate and both count for wine). A day's work is judged by its placed workers, weighted by what each turns out: half for their **skill**, a fifth for the **age of the workshop** (full after 3 years; one from the start counts as old) and three tenths for **workmates** in the same trade (full with four). The numbers are `balance.craft`. Better work sells for up to **30% more** and earns up to **double the fame** for a full batch, which rewards a village that specialises. New goods are averaged in by amount (with less than 1 left, the new batch sets the quality); bought goods take the stored quality, or are ordinary when none is left, and are still never paid more than the neighbour asks for them. The workshop card says how good today's work is and what holds it back most.
+
 **Built: fame per product (#453, `src/sim/fame.ts`).** Fame is stored per product in `GameState.fame` (`points`, `peak`, `lastMade`, a carry of units sold) and tuned in `balance.fame`. Only finished goods can be famous (`famous: true` in `balance.products`: bread, embroidery, cheese, wine, salt, dried fish, carvings, pálinka; each has a `trade`). Decision 4 stands, with these readings of it:
 
-- **"Good batch"**: the game has no batch quality yet, so a good batch is a day on which the workshop made its full batch with nothing short (no missing input, no full store): a quarter point (`balance.fame.batchPoints`). Any day it makes something resets the decay clock.
+- **"Good batch"**: a good batch is a day on which the workshop made its full batch with nothing short (no missing input, no full store): a quarter point (`balance.fame.batchPoints`). Any day it makes something resets the decay clock.
 - **Sales**: +1 point for every 5 units sold at market (15 for salt and 10 for dried fish, `salesPerPoint`; the remainder is carried). Units bought at the same market earn nothing when sold on; the village's own are counted as sold first. **Prize**: +10 points for each famous product that was on the table at a festival of *great* score or better (bread on a feast table, embroidery on show, a product spent on a prepared choice such as the cheese board).
 - **Decay**: at each season's start, a product not made for over a year loses 5 points, never falling below the threshold of one level under the best it reached.
 - **Effects per level**: +4% on that product's market sell price; from level 2, a festival that offers families draws one more candidate of that trade and the village may welcome one more (the level the village had when the festival began, so a level won by that day's prize draws from the next one); +1 festival point per level when the product is on the table (shown as `fame` in the score parts).
@@ -868,9 +870,11 @@ Age and status show through dress too, which is real and makes a great visual sy
 | **Mezőség (wider)** | Bright red skirts for young women at field work, dark for older women; embroidered sheepskin vests | Young men's shirts tied with red at the neck, older men's with black; sheepskin vests with appliqué | [Lexikon](https://mek.oszk.hu/02100/02115/html/1-1948.html), [bunda vests](https://mek.oszk.hu/02100/02115/html/1-969.html) |
 | **Székely** | Striped homespun skirt with matching apron; black lace-edged cap tied under the chin, with a kerchief over it; black velvet stripes on the vest; red boots for girls and young wives | Tight white wool trousers (*harisnya*) whose cord colour showed rank; felt hat (fur cap in winter); sleeveless sheepskin vest; wide leather belt | [Lexikon](https://mek.oszk.hu/02100/02115/html/4-1597.html) |
 | **Maros-Küküllő** | Needs research | Needs research | Open question |
+| **Saxon** | Black skirt and vest, gold belt; red-pink apron and red boots for the unmarried, blue apron and black boots for the married | Grey-blue vest and belt; elders a blue fur cap and a beard | 18th-century plates, see [look references](look-references.md) |
+| **Roma** | Many-coloured dresses (no source) | Blue shirts, wide-brimmed hats (no source) | Open: the 18th-century plates show something else |
 | **Romanian (Transylvanian)** | Embroidered blouse (*ie*), apron panels front and back (*catrință*), sheepskin coat (*cojoc*), often with red embroidery and tassels in some areas | White shirt and trousers, hat (*clop*), leather sandals (*opinci*) or boots, sheepskin coat | [Romanian dress](<https://en.wikipedia.org/wiki/Clop_(hat)>), [Museum of the Romanian Peasant](https://artsandculture.google.com/story/fQWRO6DgyQfjJQ) |
 
-These are 19th–20th century descriptions and vary by village. Treat this as a starting sheet, then check each look against museum photos before making final art.
+These are 19th–20th century descriptions and vary by village. Treat this as a starting sheet, then check each look against museum photos before making final art. What has been checked so far, for houses and dress, and where the game differs, is in [look references](look-references.md).
 
 ### How it's built (mostly code, not AI images)
 

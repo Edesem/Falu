@@ -1,5 +1,5 @@
 {
-  "source": "Magyar Néprajzi Lexikon, Székely dress: https://mek.oszk.hu/02100/02115/html/4-1597.html. Striped homespun skirt and apron, black lace-edged cap, velvet-striped vest, red boots, tight white trousers with a cord, sheepskin vest and wide belt.",
+  "source": "Magyar Néprajzi Lexikon, Székely dress: https://mek.oszk.hu/02100/02115/html/4-1597.html. Striped homespun skirt and apron, black lace-edged cap, velvet-striped vest, red boots, tight white trousers with a cord, sheepskin vest and wide belt. 18th-century plate, broadly agreeing: https://commons.wikimedia.org/wiki/File:Costume_of_a_Siculian_maid.jpg",
   "checked": false,
   "palettes": {"cords": ["#1c1a19", "#b3261e", "#24456e"], "stitch": ["#b3261e", "#1c1a19", "#24456e"]},
   "women": {"shirt": "#f2efe6", "legs": "#3a302a", "facialHair": "none", "skirt": ["#a8281e"], "stripes": "#1c1a19", "apron": "#8a2a22", "vest": "#1c1a19", "trim": "#45302c", "boots": "#a9261c", "hat": "none"},
