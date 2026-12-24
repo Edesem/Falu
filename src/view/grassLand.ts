@@ -4,6 +4,7 @@ import { aabbOfObb, obbPointDistance, type Aabb } from '../sim/geom';
 import type { GameState } from '../sim/state';
 import { terrainHeight } from '../sim/terrain';
 import { fbm, noise2 } from './noise';
+import { PATCH, vineyardPatchesFor } from './vineyardSlopes';
 
 const G = balance.grass;
 /** Texels per world unit: the land is smooth, the edge of a house is not. */
@@ -128,5 +129,10 @@ export class GrassLand {
     // Only the trunk's foot: the wood's own floor is in the ground's map.
     const trunk = balance.nodes.treeClearance / 2;
     for (const n of s.nodes) if (n.kind === 'tree') cut({ minX: n.x, minY: n.y, maxX: n.x, maxY: n.y }, trunk, (x, z) => Math.hypot(x - n.x, z - n.y));
+    // The vineyard slopes are dug ground, where they come within the meadow's reach.
+    for (const p of vineyardPatchesFor(s))
+      cut({ minX: p.x - PATCH.w / 2, minY: p.z - PATCH.d / 2, maxX: p.x + PATCH.w / 2, maxY: p.z + PATCH.d / 2 }, WALL_GAP, (x, z) =>
+        Math.hypot(Math.max(0, Math.abs(x - p.x) - PATCH.w / 2), Math.max(0, Math.abs(z - p.z) - PATCH.d / 2)),
+      );
   }
 }
