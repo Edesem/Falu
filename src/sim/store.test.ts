@@ -9,6 +9,8 @@ import { dayFractionAt, GameStore, msAtDayFraction, shouldAutosave } from './sto
 import { FESTIVALS, festivalById, setFestivalCalendar } from './festival';
 import { harvestOnly } from './testing/harvestOnly';
 import { memoryStorage } from './testing/memoryStorage';
+import { szuretVillage } from './testing/szuretVillage';
+import { hoursOn } from './dayHours';
 
 harvestOnly();
 
@@ -200,6 +202,48 @@ describe('GameStore festival pause', () => {
     play(g, () => Boolean(g.state.market?.open));
     expect(g.state.day).toBe(balance.market.daysOfSeason[0] - 1);
     expect(g.speed).toBe('paused');
+  });
+});
+
+describe('GameStore parade evening', () => {
+  beforeEach(() => setFestivalCalendar(FESTIVALS));
+
+  /** The store at the hour the company meets, with the result card dismissed. */
+  function atEvening(buy: 'parade' | 'none', houses?: [number, number][]) {
+    const s = szuretVillage(buy, houses);
+    s.festival.result = undefined;
+    const g = new GameStore(s);
+    g.setSpeed('normal');
+    g.setDayFraction(hoursOn(s.day).gatherAt);
+    return g;
+  }
+
+  /** How much of the day a second of real time is worth. */
+  function rate(g: GameStore) {
+    const from = g.dayFraction;
+    g.elapse(1000);
+    return g.dayFraction - from;
+  }
+
+  it('runs the clock at half speed, so the walk can be watched', () => {
+    expect(rate(atEvening('parade'))).toBeCloseTo(rate(atEvening('none')) * balance.festival.parade.eveningPace, 6);
+  });
+
+  it('keeps its pace when every house is too far to walk to', () => {
+    const far = atEvening('parade', [[50, 50]]);
+    expect(rate(far)).toBeCloseTo(rate(atEvening('none', [[50, 50]])), 6);
+  });
+
+  it('carries on from the middle of the walk after a save', () => {
+    const mem = memoryStorage();
+    const g = atEvening('parade');
+    g.elapse(3000);
+    g.save(mem);
+    const h = new GameStore(createFullVillage());
+    expect(h.load(mem)).toBe(true);
+    expect(h.dayFraction).toBeCloseTo(g.dayFraction, 6);
+    h.setSpeed('normal');
+    expect(rate(h)).toBeCloseTo(rate(g), 6);
   });
 });
 
