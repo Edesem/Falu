@@ -1,0 +1,26 @@
+{
+  "hungarian": {},
+  "hungarian-szekely": {
+    "gate": "szekely",
+    "source": "https://en.wikipedia.org/wiki/Sz%C3%A9kely_gate",
+    "checked": false
+  },
+  "hungarian-kalotaszeg": {
+    "gate": "timber",
+    "shutters": "embroidered",
+    "source": "docs/game-design.md, house customisation decision 2; not yet checked against a museum source",
+    "checked": false
+  },
+  "romanian": {
+    "facade": "band",
+    "porch": "balustrade",
+    "source": "docs/game-design.md, house customisation decision 2; not yet checked against a museum source",
+    "checked": false
+  },
+  "saxon": {
+    "facade": "stepped",
+    "source": "docs/game-design.md, house customisation decision 2; not yet checked against a museum source",
+    "checked": false
+  },
+  "roma": {}
+}
