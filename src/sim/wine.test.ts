@@ -173,6 +173,36 @@ describe('vineyard to wine', () => {
       expect(wineQuality(s)).toBe(0.25);
     });
 
+    /** Wine bought into a cellar holding `stock` barrels, of the stored `quality` if any, then the young-vine vintners go. */
+    const bought = (stock: number, quality?: number) => {
+      const s = mixedVillage();
+      s.products.wine = stock;
+      s.wineQuality = quality;
+      s.resources.coins = 500;
+      openMarket(s);
+      expect(trade(s, 0, 'wine', 10)).toBeNull();
+      return s;
+    };
+
+    it('bought wine is judged when it is bought, if no quality was set (#927)', () => {
+      const s = bought(0);
+      const before = sellPrice(s);
+      unassignYoung(s);
+      expect(wineQuality(s)).toBeCloseTo(1 / 3);
+      expect(sellPrice(s)).toBe(before);
+    });
+
+    it('wine bought into an empty cellar takes nothing from the wine that is gone (#928)', () => {
+      expect(wineQuality(bought(0, 0))).toBeCloseTo(1 / 3);
+      expect(wineQuality(bought(0.5, 1))).toBeCloseTo(1 / 3);
+    });
+
+    it('a cellar just short of enough for fame by rounding error still counts', () => {
+      const s = wineVillage(1);
+      s.wineQuality = balance.vineyard.fameQuality - 1e-12;
+      expect(vintage.goodEnoughForFame(s, 'wine')).toBe(true);
+    });
+
     it('an older save with wine in store takes its quality from the vines worked when it is loaded', () => {
       const s = mixedVillage();
       s.products.wine = 8;
