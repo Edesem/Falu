@@ -469,9 +469,11 @@ function routinePosition(s: GameState, v: Villager, dayFraction: number, house: 
   }
   const spot = greenSpot(s, v) ?? fonoSpot(s, v);
   if (spot) {
-    // Whoever has far to come joins the company late rather than running there.
-    if (dayFraction < partAt) return leg(work, spot, leaveWork, partAt - leaveWork);
-    return leg(spot, night, partAt, 1 - partAt);
+    // Whoever has too far to come turns for home from where they got to when the company breaks up, rather than running there.
+    const far = walkLength(s, work, spot);
+    const got = (f: number): Point => (far === 0 ? spot : lerp(s, work, spot, Math.min(1, (Math.max(0, f - leaveWork) * pace) / far)));
+    if (dayFraction < partAt) return got(dayFraction);
+    return leg(got(partAt), night, partAt, 1 - partAt);
   }
   // The walk home may run on past sunset: the night waits for the last one in (`bedtimeOf`).
   return leg(work, night, leaveWork, 1 - leaveWork);

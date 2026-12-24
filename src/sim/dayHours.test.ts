@@ -135,6 +135,25 @@ describe('the hours of a winter day', () => {
       expect(Math.hypot(x - fono.x, y - fono.y)).toBeLessThan(2);
     }
   });
+
+  it('never hurries someone to a fonó too far to reach before the company breaks up', () => {
+    const s = createFullVillage(1);
+    s.day = WINTER + 5;
+    s.map.paths = [];
+    addBuilding(s, 'spinningHouse', { x: 55, y: 40, rot: 0 }, { done: true });
+    s.fono.warm = true;
+    const v = s.villagers.find((x) => x.age >= 17 && x.spouseId !== undefined)!;
+    v.job = 'idle';
+    s.villagers = [v];
+    const step = 0.005;
+    const most = step * balance.orders.walkUnitsPerDay * balance.orders.winterSpeed * 1.05;
+    let [px, py] = villagerPosition(s, v, hoursOf('winter').leaveWork, true);
+    for (let f = hoursOf('winter').leaveWork + step; f < 1; f += step) {
+      const [x, y] = villagerPosition(s, v, f, true);
+      expect(Math.hypot(x - px, y - py), `at ${f}`).toBeLessThanOrEqual(most);
+      [px, py] = [x, y];
+    }
+  });
 });
 
 describe('a winter save from before the shorter day', () => {
