@@ -19,7 +19,7 @@ import { startSeason } from './seasons';
 import { activeFamilies, RESOURCES, type GameState, type Resources } from './state';
 import { checkTier } from './progression';
 import { updateDecor } from './decor';
-import { dailyFoodNeed, dailyHeatingNeed, fonoCanHeat, heatAndFeed, spoilFood, updateHardship } from './winter';
+import { dailyFoodNeed, dailyHeatingNeed, fonoCanHeat, heatAndFeed, spoilFood, tellStoresEaten, updateHardship } from './winter';
 import { addStock, hasLearned, isProduct, planWorkshops, runWorkshops, spoilProducts, stockOf, workshopStocks } from './workshops';
 
 export { dailyFoodNeed };
@@ -96,7 +96,8 @@ export function advanceDay(state: GameState, sightFrom = 0): void {
   runWorkshops(state, fonoWarm); // on what the stores hold after the day's work
   runOrders(state);
   gainSkill(state, fonoWarm);
-  const { eaten, burned } = heatAndFeed(state);
+  const { eaten, burned, stores } = heatAndFeed(state);
+  tellStoresEaten(state, stores);
   winterEvening(state);
   const spoiled = spoilFood(state);
   state.lastDay = { eaten, burned, spoiled };

@@ -94,39 +94,7 @@ export function deltaClass(n: number): 'zero' | 'pos' | 'neg' {
   return r === 0 ? 'zero' : r > 0 ? 'pos' : 'neg';
 }
 
-export const BUILDING_LABELS: Record<string, string> = {
-  house: 'House',
-  field: 'Field',
-  woodcutterHut: 'Woodcutter’s hut',
-  reedBed: 'Reed bed',
-  clayPit: 'Clay pit',
-  villageHall: 'Village barn',
-  storehouse: 'Storehouse',
-  green: 'Village green',
-  quarry: 'Stone quarry',
-  gatherersHut: 'Gatherer’s hut',
-  spinningHouse: 'Spinning house (fonó)',
-  sheepfold: 'Sheepfold',
-  embroideryWorkshop: 'Embroidery workshop',
-  cowshed: 'Cowshed',
-  dairy: 'Dairy',
-  well: 'Well',
-  mill: 'Mill',
-  bakery: 'Bakery',
-  waysideCross: 'Wayside cross',
-  bench: 'Bench',
-  villageSign: 'Village sign',
-  flowerBed: 'Flower bed',
-  fence: 'Fence',
-  noticeBoard: 'Notice board',
-  maypole: 'Maypole',
-  catholicChurch: 'Roman Catholic church',
-  reformedChurch: 'Reformed church',
-  unitarianChurch: 'Unitarian church',
-  lutheranChurch: 'Lutheran church',
-  orthodoxChurch: 'Orthodox church',
-  greekCatholicChurch: 'Greek Catholic church',
-};
+export { BUILDING_LABELS } from '../sim/buildingLabels';
 
 export function fmtCost(cost: Partial<Record<Resource, number>>): string {
   return (Object.entries(cost) as [Resource, number][])

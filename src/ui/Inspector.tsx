@@ -1,4 +1,5 @@
 import { findSite, isBuilding } from '../sim/sites';
+import { creditLine } from '../sim/credit';
 import { HUT_TAKES } from '../sim/orders';
 import { BUILDING_SPECS } from '../sim/map';
 import { jobsOpenTo, skillBonuses } from '../sim/jobs';
@@ -206,6 +207,7 @@ export function Inspector() {
     <section className="panel inspector">
       {close}
       <h2>{b.kind === 'villageHall' ? hallStage(state).en : BUILDING_LABELS[b.kind]}</h2>
+      {b.done && b.built && <p className="facts">{creditLine(state, b)}</p>}
       {b.kind === 'villageHall' && <HallCard state={state} />}
       {b.kind === 'storehouse' && b.done && <p>Villagers working nearby bring what they gather here</p>}
       {HUT_TAKES[b.kind] && b.done && <p>Villagers working nearby bring {HUT_TAKES[b.kind]} here</p>}
