@@ -1095,7 +1095,6 @@
     "flower": { "height": 1.2, "headWidth": 4.5, "headFrom": 0.45, "nudge": 0.1, "patchScale": 0.07, "patchFrom": 0.5 },
     "ground": { "tintFrom": 14, "tintTo": 45, "tint": 0.85, "tipMix": 0.5, "ao": 0.65 },
     "mask": { "bare": [0.2, 0.55], "wood": [0.4, 0.85], "fog": [0.35, 0.7] },
-    "hill": { "reach": 6, "mix": 0.5 },
     "straw": [0.62, 0.55, 0.4]
   }
 }
