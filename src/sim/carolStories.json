@@ -1,4 +1,6 @@
 {
+  "source": "Written for the game after the carolling customs in docs/game-design.md; not yet reviewed",
+  "checked": false,
   "default": [
     "The young people went carolling from house to house, and every door opened for them."
   ],

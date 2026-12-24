@@ -31,7 +31,7 @@ function carolDay(houses = 0, day = CAROL_DAY): GameState {
 }
 
 const villager = (s: GameState, id: number) => s.villagers.find((v) => v.id === id)!;
-const STORIES: string[] = Object.values(carolStories).flat();
+const STORIES: string[] = Object.values(carolStories).flatMap((v) => (Array.isArray(v) ? v : []));
 const lines = (s: GameState) => s.log.map((l) => l.text).filter((t) => STORIES.includes(t));
 
 afterEach(resetFestivalCalendar);

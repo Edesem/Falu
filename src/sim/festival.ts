@@ -640,7 +640,8 @@ function tellCarolling(state: GameState, topic: string): void {
     const c = state.families.find((f) => f.id === v.familyId)?.culture;
     if (c) cultures.add(c);
   }
-  const stories = carolStories as Record<string, string[]>;
+  // The file also says where it comes from (see `contentReview.test.ts`), which is no story.
+  const stories = carolStories as unknown as Record<string, string[]>;
   for (const c of cultures.size ? cultures : new Set<Culture>(['hungarian'])) {
     const list = stories[c] ?? stories.default;
     // By the year: the day of the year is always the same, and would tell the same line every time.
