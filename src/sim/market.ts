@@ -67,7 +67,8 @@ function cultureBonus(state: GameState, n: NeighbourToday): number {
  */
 function villageSellBonus(state: GameState, n: NeighbourToday): number {
   const V = balance.cultures.village;
-  const friend = balance.regional.friendship.sellBonus * warmth(n);
+  // A friend pays a little more, and so does one joined to us by a road or bridge.
+  const friend = balance.regional.friendship.sellBonus * warmth(n) + (n.road ? balance.regional.joint.sellBonus : 0);
   if (isMixedVillage(state)) return friend + V.mixedTradeBonus;
   const sameStyle = state.identity === 'hungarian' && n.culture === 'hungarian' && state.identityStyle !== undefined && neighbourStyle(state, n) === state.identityStyle;
   return friend + (sameStyle ? V.styleTradeBonus : 0);
@@ -176,10 +177,12 @@ export function tradeLeft(state: GameState, i: number, good: Good): number {
   if (at < 0) return 0;
   const limits = tradeLimits(known.map((k) => state.neighbours[k]));
   const traded = (k: number) => state.market?.neighbours[k]?.traded[good] ?? 0;
+  // A road or bridge lets more go along it, on top of what the villages share.
+  const extra = (k: number) => (state.neighbours[k].road ? balance.regional.joint.extraTrade : 0);
   // Finding another village can shrink a limit already traded up to, and never raises the day's total past what the
   // villages known now trade between them.
-  const dayLeft = limits.reduce((t, l) => t + l, 0) - state.neighbours.reduce((t, _, k) => t + traded(k), 0);
-  return Math.max(0, Math.min(limits[at] - traded(i), dayLeft));
+  const dayLeft = limits.reduce((t, l) => t + l, 0) + known.reduce((t, k) => t + extra(k), 0) - state.neighbours.reduce((t, _, k) => t + traded(k), 0);
+  return Math.max(0, Math.min(limits[at] + extra(i) - traded(i), dayLeft));
 }
 
 export function neighbourToday(state: GameState, i: number): NeighbourToday {
