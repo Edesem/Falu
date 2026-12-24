@@ -7,6 +7,7 @@ import { BUILDING_SPECS } from '../sim/map';
 import { jobsOpenTo, skillBonuses } from '../sim/jobs';
 import { Icon } from './icons';
 import { siteStatus, type SiteStatus } from '../sim/siteStatus';
+import { craftToday, craftWord } from '../sim/craft';
 import balance from '../sim/balance.json';
 import { bearsBerries, isBareBush, isSapling, saplingSeasonsLeft } from '../sim/nodes';
 import { forestOutlook } from '../sim/forestOutlook';
@@ -376,7 +377,24 @@ function WorkshopCard({ state, job }: { state: GameState; job: string }) {
         </p>
       ))}
       {st.workers === 0 ? <p>No one works here yet.</p> : st.reason && <p className="warn">Idle: {st.reason}.</p>}
+      {st.batches > 0 && Object.keys(recipe.outputs).some((id) => productDefs()[id]?.famous) && <Craft state={state} job={job as WorkJob} />}
     </>
+  );
+}
+
+/** How good today's work is, and which of the three things that make it good is lowest. */
+function Craft({ state, job }: { state: GameState; job: WorkJob }) {
+  const work = craftToday(state, job);
+  const parts = [
+    [work.skill, 'the crew’s skill'],
+    [work.workshop, 'the workshop being new'],
+    [work.mates, 'too few working together'],
+  ] as const;
+  const [lowest, name] = parts.reduce((a, b) => (b[0] < a[0] ? b : a));
+  return (
+    <p data-testid="craft">
+      Today’s work: {craftWord(work.quality)}.{lowest < 1 && ` Held back most by ${name}.`}
+    </p>
   );
 }
 

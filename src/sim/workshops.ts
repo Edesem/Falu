@@ -14,6 +14,7 @@ import { calendarOf } from './calendar';
 import { fonoWarmToday, JOB_SPECS, placedWorkers, workerOutputMultiplier } from './jobs';
 import { BUILDING_LABELS } from './buildingLabels';
 import { craftBonus } from './cultures';
+import { blendCraft, craftToday } from './craft';
 import { recordBatch } from './fame';
 import { cellarWine, goodBatchForFame, orchardYield } from './vintage';
 import { dailyFoodNeed, dailyHeatingNeed } from './needs';
@@ -189,11 +190,20 @@ export function runWorkshops(state: GameState, fonoWarm?: boolean): void {
   const { used, made, status } = planWorkshops(state, workshopStocks(state), fonoWarm);
   for (const [id, n] of Object.entries(used)) addStock(state, id, -n);
   cellarWine(state, made.wine ?? 0);
+  const quality: Record<string, number> = {};
+  for (const [job, st] of Object.entries(status)) {
+    if (st.batches <= 0) continue;
+    const work = craftToday(state, job as WorkJob).quality;
+    for (const id of Object.keys(recipes()[job].outputs)) {
+      quality[id] = work;
+      if (productDefs()[id]?.famous) blendCraft(state, id, made[id], work);
+    }
+  }
   for (const [id, n] of Object.entries(made)) addStock(state, id, n);
   // Fame: a workshop that worked today made its product (so it is not forgotten); a full batch, with nothing short, earns a point.
   for (const [job, st] of Object.entries(status)) {
     if (st.batches <= 0) continue;
-    for (const id of Object.keys(recipes()[job].outputs)) recordBatch(state, id, st.reason === undefined && goodBatchForFame(state, id));
+    for (const id of Object.keys(recipes()[job].outputs)) recordBatch(state, id, st.reason === undefined && goodBatchForFame(state, id), quality[id]);
   }
 }
 

@@ -716,6 +716,7 @@
     "distiller": { "inputs": { "fruit": 4, "wood": 1 }, "outputs": { "palinka": 1 }, "regionBonus": { "Maros-Küküllő": 1.25 } }
   },
   "preserving": { "saves": 0.5, "foodPerSalt": 10 },
+  "craft": { "skill": 0.5, "workshopAge": 0.2, "mates": 0.3, "ageYears": 3, "fullMates": 4, "priceBonus": 0.3, "words": ["ordinary", "good", "fine", "masterly"] },
   "orchard": { "matureYears": 2, "youngYield": 0.4 },
   "vineyard": { "matureYears": 3, "youngPrice": 0.6, "fameQuality": 0.5 },
   "fame": {

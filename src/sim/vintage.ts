@@ -6,6 +6,7 @@
  */
 import balance from './balance.json';
 import { YEAR_DAYS } from './calendar';
+import { storedCraft } from './craft';
 import { placedWorkers } from './jobs';
 import type { Building } from './map';
 import type { GameState, Villager } from './state';
@@ -77,5 +78,6 @@ export function goodBatchForFame(state: GameState, product: string): boolean {
 
 /** Sell-price multiplier for the quality of a product. */
 export function qualitySellFactor(state: GameState, product: string): number {
-  return product === 'wine' ? V.youngPrice + (1 - V.youngPrice) * wineQuality(state) : 1;
+  const vines = product === 'wine' ? V.youngPrice + (1 - V.youngPrice) * wineQuality(state) : 1;
+  return vines * (1 + balance.craft.priceBonus * storedCraft(state, product));
 }
