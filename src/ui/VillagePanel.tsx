@@ -318,7 +318,7 @@ function People() {
       {pulls.length > 0 && (
         <>
           <Heading title="Drawn to settle" about="who comes">
-            Families of these peoples are likelier to ask to settle: build their church, hold their festivals or help their villages. Nobody is turned away.
+            Families of these peoples are likelier to ask to settle: build their church, hold their festivals, or lend a hand when a neighbouring village asks. Nobody is turned away.
           </Heading>
           <ul className="vm-rows vm-values" aria-label="Drawn to settle">
             {pulls.map((p) => (

@@ -22,12 +22,13 @@ const lastYear = (state: GameState, day: number) => day > state.day - YEAR_DAYS;
 function pullsOf(state: GameState, culture: Culture) {
   // The Roma keep the faith of their neighbours, so no church is theirs alone.
   const church = culture !== 'roma' && state.buildings.some((b) => b.done && CHURCHES[culture].includes(b.kind)) ? W.church : 0;
-  const feasts = (state.festival.history ?? []).filter((h) => {
+  // A people has one feast of its own a year, so it counts once however often it is held.
+  const feast = (state.festival.history ?? []).some((h) => {
     const of = calendar.find((f) => f.id === h.id)?.cultures;
     return h.held && lastYear(state, h.day) && of?.includes(culture) && of.length < CULTURES.length;
-  }).length;
+  });
   const helps = (state.helped ?? []).filter((h) => h.culture === culture && lastYear(state, h.day)).length;
-  return { church, festival: Math.min(W.festivalMax, feasts * W.festival), help: Math.min(W.helpMax, helps * W.help) };
+  return { church, festival: feast ? W.festival : 0, help: Math.min(W.helpMax, helps * W.help) };
 }
 
 /** The chance of each people among families asking to settle, as weights. */
@@ -40,9 +41,12 @@ export function newcomerWeights(state: GameState): Record<Culture, number> {
   ) as Record<Culture, number>;
 }
 
-/** The peoples the village draws more than usual, and why, for the player. */
+/** The peoples whose chance the village has raised, and why, for the player. */
 export function welcomePulls(state: GameState): { culture: Culture; reasons: string[] }[] {
-  return CULTURES.map((culture) => {
+  const weights = newcomerWeights(state);
+  const total = Object.values(weights).reduce((sum, w) => sum + w, 0);
+  // Chances are shares: a small pull can be outweighed by others', and then the people is not likelier to come.
+  return CULTURES.filter((c) => weights[c] / total > families.cultureWeights[c] + 1e-9).map((culture) => {
     const p = pullsOf(state, culture);
     const reasons = [p.church > 0 && 'their church', p.festival > 0 && 'their festivals', p.help > 0 && 'help we gave'].filter((r): r is string => !!r);
     return { culture, reasons };

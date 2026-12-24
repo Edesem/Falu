@@ -38,8 +38,8 @@ describe('who is drawn to the village', () => {
     expect(newcomerWeights(s)).toEqual(base);
     addHeldFestival(s, 'greenGeorge');
     expect(newcomerWeights(s).roma).toBeCloseTo(base.roma * (1 + W.festival));
-    for (let i = 0; i < 9; i++) addHeldFestival(s, 'greenGeorge');
-    expect(newcomerWeights(s).roma).toBeCloseTo(base.roma * (1 + W.festivalMax));
+    addHeldFestival(s, 'greenGeorge'); // a people has one feast a year: holding it counts once
+    expect(newcomerWeights(s).roma).toBeCloseTo(base.roma * (1 + W.festival));
     s.day += 4 * balance.daysPerSeason + 1;
     expect(newcomerWeights(s)).toEqual(base);
   });
@@ -64,6 +64,15 @@ describe('who is drawn to the village', () => {
     s.resources.food = 500;
     applyCommand(s, { type: 'answerEvent', option: 0 });
     expect(s.helped ?? []).toEqual([]);
+  });
+
+  it('does not call a people drawn when others are drawn so much more that its chance has fallen', () => {
+    const s = village();
+    addHeldFestival(s, 'easter');
+    addFinishedChurch(s, 'orthodoxChurch');
+    s.helped = Array.from({ length: 3 }, () => ({ day: s.day, culture: 'romanian' as const, name: 'Valea' }));
+    expect(share(s, 'hungarian')).toBeLessThan(base.hungarian);
+    expect(welcomePulls(s).map((p) => p.culture)).toEqual(['romanian']);
   });
 
   it('draws newcomers by these weights, never shutting any people out', () => {

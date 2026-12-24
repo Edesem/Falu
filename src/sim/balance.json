@@ -769,7 +769,7 @@
     "romaBrickClayDiscount": 0.3,
     "romaBrickBuildBonus": 0.25,
     "romaFeastBonus": 0.25,
-    "welcome": { "church": 0.5, "festival": 0.2, "festivalMax": 0.4, "help": 0.25, "helpMax": 0.75 },
+    "welcome": { "church": 0.5, "festival": 0.2, "help": 0.25, "helpMax": 0.75 },
     "village": {
       "mixedShare": 0.25,
       "mixedTradeBonus": 0.05,
