@@ -403,6 +403,7 @@ const TOOL: Partial<Record<Job, Tool>> = {
   },
 };
 TOOL.smith = TOOL.builder;
+TOOL.pondKeeper = TOOL.fisher;
 
 /** A fiddle held by its neck at the left hand, its body towards the shoulder. */
 function buildFiddle(): THREE.Group {

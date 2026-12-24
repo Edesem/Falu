@@ -92,7 +92,7 @@ describe('the order of a branch', () => {
     const ids = branchNodes(s, 'fields').map((n) => n.id);
     expect(ids.indexOf('dairy')).toBe(ids.indexOf('cowshed') + 1);
     expect(ids.indexOf('bakery')).toBe(ids.indexOf('mill') + 1);
-    expect(ids.slice(-3).sort()).toEqual(['dryingRack', 'fishPond', 'kitchenGarden']);
+    expect(ids.slice(-2).sort()).toEqual(['dryingRack', 'kitchenGarden']);
   });
   it('leaves out the stages the village has not reached', () => {
     expect(branchNodes(village(), 'crafts')).toEqual([]);

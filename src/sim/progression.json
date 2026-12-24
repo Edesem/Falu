@@ -34,7 +34,7 @@
     { "id": "saltWorks", "name": "Salt works", "branch": "crafts", "tier": 1, "deed": { "built": { "house": 3 } }, "renownCost": 4, "prerequisites": [], "grants": [{ "kind": "building", "building": "saltWorks" }, { "kind": "job", "job": "saltBoiler" }] },
     { "id": "vineyard", "name": "Vineyard", "branch": "fields", "tier": 1, "deed": { "built": { "house": 3 } }, "renownCost": 3, "prerequisites": [], "grants": [{ "kind": "building", "building": "vineyard" }, { "kind": "job", "job": "vintner" }] },
     { "id": "pressHouse", "name": "Press house", "branch": "fields", "tier": 2, "deed": { "built": { "vineyard": 1 } }, "renownCost": 4, "prerequisites": ["vineyard"], "grants": [{ "kind": "building", "building": "pressHouse" }] },
-    { "id": "fishPond", "name": "Fish pond", "branch": "fields", "tier": 1, "later": true, "deed": {}, "renownCost": 4, "prerequisites": [], "grants": [] },
+    { "id": "fishPond", "name": "Fish pond", "branch": "fields", "tier": 1, "deed": { "built": { "house": 3 } }, "renownCost": 4, "prerequisites": [], "grants": [{ "kind": "building", "building": "fishPond" }, { "kind": "job", "job": "pondKeeper" }] },
     { "id": "sheepfold", "name": "Sheepfold", "branch": "fields", "tier": 1, "deed": { "built": { "house": 3 } }, "renownCost": 5, "prerequisites": [], "grants": [{ "kind": "building", "building": "sheepfold" }, { "kind": "job", "job": "shepherd" }] },
     { "id": "sawpit", "name": "Sawpit", "branch": "forest", "tier": 1, "later": true, "deed": {}, "renownCost": 4, "prerequisites": ["woodcutterHut"], "grants": [] },
     { "id": "treeNursery", "name": "Tree nursery", "branch": "forest", "tier": 1, "later": true, "deed": {}, "renownCost": 5, "prerequisites": ["woodcutterHut"], "grants": [] },

@@ -10,7 +10,7 @@
       { "surname": "Kovács", "trade": ["smith"] },
       { "surname": "Szabó", "trade": ["spinner"] },
       { "surname": "Takács", "trade": ["spinner"] },
-      { "surname": "Halász", "trade": ["fisher"] },
+      { "surname": "Halász", "trade": ["fisher", "pondKeeper"] },
       { "surname": "Ács", "trade": ["builder"] },
       { "surname": "Molnár", "trade": ["farmer"] },
       { "surname": "Szántó", "trade": ["farmer"] },
@@ -22,7 +22,7 @@
     ],
     "romanian": [
       { "surname": "Pădurariu", "trade": ["woodcutter"] },
-      { "surname": "Pescaru", "trade": ["fisher"] },
+      { "surname": "Pescaru", "trade": ["fisher", "pondKeeper"] },
       { "surname": "Morariu", "trade": ["farmer"] },
       { "surname": "Olaru", "trade": ["clayDigger"] },
       { "surname": "Păcuraru", "trade": ["farmer"] },
@@ -35,7 +35,7 @@
       { "surname": "Schmidt", "trade": ["smith"] },
       { "surname": "Weber", "trade": ["spinner"] },
       { "surname": "Zimmermann", "trade": ["builder"] },
-      { "surname": "Fischer", "trade": ["fisher"] },
+      { "surname": "Fischer", "trade": ["fisher", "pondKeeper"] },
       { "surname": "Becker", "trade": ["baker"], "fame": true },
       { "surname": "Sticker", "trade": ["embroiderer"], "fame": true },
       { "surname": "Salzer", "trade": ["saltBoiler"], "fame": true }

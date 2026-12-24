@@ -22,6 +22,13 @@ describe('villager figures', () => {
   });
 });
 
+describe('tools', () => {
+  it('a pond keeper holds a rod, like a fisher', () => {
+    const v = { id: 1, familyId: 2, name: 'Maria', age: 30, job: 'pondKeeper' as const, skills: {} };
+    expect(makePerson(v, 'romanian').userData.tool).toBe('rod');
+  });
+});
+
 describe('rebuilding figures', () => {
   const v = { id: 1, familyId: 2, name: 'Maria', age: 30, job: 'farmer' as const, skills: {} };
   it('a figure is rebuilt when the villager changes job or family', () => {
