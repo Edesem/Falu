@@ -10,6 +10,8 @@ import { famousTrades } from './fame';
 import families from './families.json';
 import { calendar } from './festivalCalendar';
 import type { BuildingKind } from './map';
+import { befriend } from './friendship';
+import { foundNeighbours } from './neighbourSites';
 import { textHash } from './regionalStyles';
 import { addLog, type Culture, type GameState, type WorkJob } from './state';
 import { surnameOptions, takenSurnames } from './surnames';
@@ -69,9 +71,15 @@ export function welcomePulls(state: GameState): { culture: Culture; reasons: str
 
 /** Remembers that the village lent a hand: to one of the neighbours it knows, if it knows any. */
 export function helpNeighbour(state: GameState, occasion: string): void {
-  const known = state.neighbours.filter((n) => n.foundOn !== undefined);
+  const known = foundNeighbours(state);
   if (!known.length) return;
-  const n = known[((textHash(`${state.day}:${occasion}`) ^ (state.map.seed ?? 0)) >>> 0) % known.length];
+  rememberHelp(state, known[((textHash(`${state.day}:${occasion}`) ^ (state.map.seed ?? 0)) >>> 0) % known.length], occasion);
+}
+
+/** Neighbour `i` was lent a hand: their people are likelier to settle, and they think better of the village. */
+export function rememberHelp(state: GameState, i: number, occasion: string): void {
+  const n = state.neighbours[i];
   state.helped = [...(state.helped ?? []).filter((h) => lastYear(state, h.day)), { day: state.day, culture: n.culture, name: n.name }];
+  befriend(state, i, balance.regional.friendship.help, 'help', 'You lent us a hand.');
   addLog(state, 'event', `${n.name} will remember our help.`, { topic: occasion });
 }

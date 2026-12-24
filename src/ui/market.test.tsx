@@ -61,6 +61,15 @@ describe('MarketDay', () => {
 });
 
 describe('MarketDay neighbours', () => {
+  it('shows the friendship that today’s prices follow', () => {
+    const store = new GameStore(village());
+    openMarket(store.state);
+    store.state.neighbours[0].friendship = 80; // won since the stalls opened
+    renderWith(<MarketDay />, store);
+    expect(screen.getByRole('dialog').textContent).toContain('strangers');
+    expect(screen.getByRole('dialog').textContent).not.toContain('sworn friends');
+  });
+
   it('lists every neighbour with its culture, size, personality and specialty', () => {
     const store = new GameStore(createFullVillage(4));
     store.state.neighbours = [

@@ -67,6 +67,8 @@ Play on a computer, or on a tablet. The game is not made for phones: on a phone 
   hidden under the fog. Send someone out to find them; a trader tells you which
   way to look, and the market opens once you know one. Each is usually rich in what it is known
   for, and bigger villages trade more. Culture mix and identity change prices.
+  Trade and help win each neighbour's friendship, which closes the culture
+  price gap, gets you a little more for what you sell, and slowly fades.
   Some seasons are poor for trade and neighbours pay less, a Roma village most
   of all. A Roma musician can be hired out for coins for a couple of days.
   Each unit you sell fetches a little less than the last, and sell prices fall

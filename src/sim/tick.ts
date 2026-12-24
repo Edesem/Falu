@@ -18,6 +18,7 @@ import { campTonight, wakeInCamps } from './positions';
 import { dailyGathering, nightStartOf, runOrders, startDay, stepWork } from './orders';
 import { arriveAtPlaces, dailyPlaces, noticePlaces } from './places';
 import { startSeason } from './seasons';
+import { regionalDay } from './regional';
 import { activeFamilies, addLog, RESOURCES, type GameState, type Resources, type Villager } from './state';
 import { checkTier } from './progression';
 import { updateDecor } from './decor';
@@ -155,6 +156,7 @@ export function advanceDay(state: GameState, sightFrom = 0): void {
     if (foundNeighbours(state).length) openMarket(state);
     else if (calendarOf(state.day).dayOfSeason === balance.market.daysOfSeason[0]) hearOfAVillage(state);
   }
+  regionalDay(state);
   updateNextFestival(state);
   returnLent(state);
   noticePlaces(state);

@@ -2,7 +2,7 @@ import balance from './balance.json';
 import { applyCommand } from './commands';
 import { triggerEvent } from './events';
 import { generateCandidate } from './festival';
-import { newcomerWeights, welcomePulls } from './welcoming';
+import { helpNeighbour, newcomerWeights, welcomePulls } from './welcoming';
 import families from './families.json';
 import { addFinishedChurch, addHeldFestival } from './testing/identity';
 import { knownNeighbours } from './testing/knownNeighbours';
@@ -126,5 +126,17 @@ describe('the drawn-to-settle list', () => {
     s.helped = [helped('saxon'), helped('saxon'), helped('romanian')];
     // Among those who ask unprompted the Romanians are likelier than by the data, though not once Saxons are counted in.
     expect(welcomePulls(s).map((p) => p.culture)).toEqual(['romanian', 'saxon']);
+  });
+});
+
+describe('friendship from help', () => {
+  it('rises with the neighbour who was helped', () => {
+    const s = village();
+    s.neighbours.forEach((n) => (n.personality = 'quiet'));
+    helpNeighbour(s, 'kalaka');
+    const helped = s.neighbours.find((n) => n.name === s.helped![0].name)!;
+    expect(helped.friendship).toBe(balance.regional.friendship.help);
+    expect(helped.memory).toHaveLength(1);
+    expect(s.neighbours.filter((n) => n !== helped).every((n) => !n.friendship)).toBe(true);
   });
 });
