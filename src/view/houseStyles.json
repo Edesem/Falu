@@ -6,9 +6,9 @@
     "checked": false
   },
   "hungarian-kalotaszeg": {
-    "gate": "timber",
+    "gate": "carvedWalkers",
     "shutters": "embroidered",
-    "source": "docs/game-design.md, house customisation decision 2; not yet checked against a museum source",
+    "source": "Walkers' gate: https://mek.oszk.hu/02100/02115/html/2-140.html (Magyar Néprajzi Lexikon, fedeles kapu; picture from Kalotadámos). Stitched shutters: no source read",
     "checked": false
   },
   "romanian": {

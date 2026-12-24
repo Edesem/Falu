@@ -52,9 +52,14 @@ describe('house styles by culture', () => {
     expect(named(build(kalotaszeg), 'gateDovecote')).toBe(0);
   });
 
-  it('give a Kalotaszeg family a plain timber gate and embroidered shutters', () => {
+  it('give a Kalotaszeg family a carved walkers’ gate and embroidered shutters', () => {
     const g = build(kalotaszeg);
     expect(named(g, 'gateCap')).toBe(0);
+    expect(named(g, 'gateLeaf')).toBe(0);
+    expect(named(g, 'gateDoor')).toBe(1);
+    expect(named(g, 'gateFinial')).toBe(1);
+    expect(named(g, 'gateBrace')).toBeGreaterThanOrEqual(4);
+    expect(named(g, 'gateCarving')).toBeGreaterThanOrEqual(8);
     expect(named(g, 'gateBeam')).toBe(1);
     expect(named(g, 'embroidery')).toBeGreaterThan(0);
     expect(named(build(undefined), 'gateCap')).toBeGreaterThan(0);
@@ -66,9 +71,7 @@ describe('house styles by culture', () => {
     const free = build(kalotaszeg, { ...upgraded, gate: false });
     const owned = build(kalotaszeg);
     expect(size(owned).y).toBeGreaterThan(size(free).y * 1.1);
-    expect(named(owned, 'gateBrace')).toBe(2);
-    const beam = owned.getObjectByName('gateBeam') as THREE.Mesh;
-    expect((beam.material as THREE.MeshStandardMaterial).color.getHexString()).toBe('3b6ea5'); // still the family’s colour
+    expect(named(owned, 'gateBrace')).toBeGreaterThanOrEqual(4);
   });
 
   it('give a Romanian house a painted band, a full hip and carved porch posts with no rail', () => {
@@ -365,10 +368,53 @@ describe('the Székely gate', () => {
     expect(width(g, 'gateLeaf')).toBeGreaterThan(width(g, 'gateDoor') * 2.2);
   });
 
+  it('has cart leaves boarded below and latticed above', () => {
+    const g = build(szekely);
+    expect(named(g, 'gateLattice')).toBeGreaterThanOrEqual(6);
+    expect(boxOfName(g, 'gateLattice').getCenter(new THREE.Vector3()).y).toBeGreaterThan(boxOfName(g, 'gateLeaf').max.y);
+  });
+
   it('is bare timber, with the family’s colour only in the carving', () => {
     const painted = meshesOfGate().filter((m) => (m.material as THREE.MeshStandardMaterial).color?.getHexString() === '3b6ea5');
     expect(painted.length).toBeGreaterThan(0);
     for (const m of painted) expect(m.name).toBe('gateCarving');
+  });
+});
+
+describe('the Kalotaszeg walkers’ gate', () => {
+  it('is bare timber, with the family’s colour only in the carving', () => {
+    const painted: string[] = [];
+    build(kalotaszeg).getObjectByName('gate')!.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh && (m.material as THREE.MeshStandardMaterial).color?.getHexString() === '3b6ea5') painted.push(m.name);
+    });
+    expect(painted.length).toBeGreaterThan(0);
+    expect(new Set(painted)).toEqual(new Set(['gateCarving']));
+  });
+
+  it('can still be drawn as the plain timber gate, by one word in the data', () => {
+    const style = HOUSE_STYLES['hungarian-kalotaszeg'];
+    const gate = style.gate;
+    style.gate = 'timber';
+    try {
+      const g = build(kalotaszeg);
+      expect(named(g, 'gateFinial')).toBe(0);
+      expect(named(g, 'gateBeam')).toBe(1);
+    } finally {
+      style.gate = gate;
+    }
+  });
+});
+
+describe('a gate’s inscription', () => {
+  it.each([szekely, kalotaszeg])('stays on the beam, however long (%o)', (home) => {
+    const g = buildingModelUnmerged(state, { ...house, house: { ...upgraded, inscription: 'W'.repeat(40) } }, look(home));
+    g.updateMatrixWorld(true);
+    const [board, beam] = [boxOfName(g, 'gateInscription'), boxOfName(g, 'gateBeam')];
+    expect(board.min.x).toBeGreaterThanOrEqual(beam.min.x);
+    expect(board.max.x).toBeLessThanOrEqual(beam.max.x);
+    expect(board.getCenter(new THREE.Vector3()).y).toBeGreaterThanOrEqual(beam.min.y);
+    expect(board.getCenter(new THREE.Vector3()).y).toBeLessThanOrEqual(beam.max.y);
   });
 });
 
