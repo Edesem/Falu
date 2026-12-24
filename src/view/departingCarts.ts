@@ -10,7 +10,7 @@ import { seat } from './terrain';
 const WOOD = '#7a5533';
 const DARK = '#3f2a18';
 const HIDE = '#d8d0c0';
-const WHEEL_RADIUS = 0.11;
+export const WHEEL_RADIUS = 0.11;
 
 function wheel(z: number): THREE.Group {
   const g = new THREE.Group();

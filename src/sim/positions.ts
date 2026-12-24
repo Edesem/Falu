@@ -5,7 +5,7 @@ import balance from './balance.json';
 import type { Building, BuildingKind, Region, Stream } from './map';
 import { calendarOf } from './calendar';
 import { attendsFono, fonoOpen, isYoung } from './fonoAttendance';
-import { festivalById, festivalIdToday, singsToday, preparedToday } from './festival';
+import { festivalById, festivalIdToday, singsToday, preparedToday, paradeToday } from './festival';
 import { obstacleSignature } from './pathfinding';
 import { JOB_SPECS } from './jobs';
 import { bankPoint, distanceToWater, riverBankPoint } from './world';
@@ -19,6 +19,7 @@ import { pavingSpot } from './roadwork';
 import { aside, inSolid, WORKED_INSIDE } from './solid';
 import { sharedBuilding, sharedPlace } from './workShare';
 import { travelAlong, travelLength } from './roads';
+import { paradeRoute, paradeSpot } from './parade';
 import { strollPosition, strolls, wayBackEnd } from './stroll';
 import type { GameState, Lead, Villager } from './state';
 
@@ -268,7 +269,15 @@ function greenSpot(s: GameState, v: Villager): Point | null {
 /** Whether this villager is dancing at the green at this fraction of the day: the young singles and the musicians, while the gathering lasts. */
 export function festivalDancing(s: GameState, v: Villager, dayFraction: number): boolean {
   if (!festivalGathering(s, v) || dayFraction < hoursOn(s.day).gatherAt || dayFraction >= partsAt(s)) return false;
+  // Nobody dances while the parade is out.
+  if (paradeToday(s) && dayFraction < balance.festival.parade.until && paradeRoute(s).length > 0) return false;
   return v.job === 'musician' || (v.age >= balance.fono.minAge && isYoung(v));
+}
+
+/** Whether this musician is out with the parade, playing as they walk. */
+export function marchingMusician(s: GameState, v: Villager, dayFraction: number): boolean {
+  if (v.job !== 'musician' || !festivalGathering(s, v)) return false;
+  return dayFraction >= hoursOn(s.day).gatherAt && dayFraction < balance.festival.parade.until && paradeRoute(s).length > 0;
 }
 
 /** Whether this villager wears a carnival mask at this fraction of the day: from leaving work to the end of the evening. */
@@ -491,12 +500,15 @@ function routinePosition(s: GameState, v: Villager, dayFraction: number, house: 
     if (dayFraction < partAt) return carol;
     return leg(carol, night, partAt, 1 - partAt); // by now `carol` is where the round ended
   }
-  const spot = meet ?? greenSpot(s, v) ?? fonoSpot(s, v);
+  const green = meet ? null : greenSpot(s, v);
+  const spot = meet ?? green ?? fonoSpot(s, v);
   if (spot) {
     // Whoever has too far to come turns for home from where they got to when the company breaks up, rather than running there.
     const far = walkLength(s, work, spot);
     const got = (f: number): Point => (far === 0 ? spot : lerp(s, work, spot, Math.min(1, (Math.max(0, f - leaveWork) * pace) / far)));
-    if (dayFraction < partAt) return got(dayFraction);
+    // Whoever reaches the green in time walks in the parade, when there is one; later comers wait there for it.
+    const marches = !!green && paradeToday(s) && paradeRoute(s).length > 0 && leaveWork + far / pace <= gatherAt;
+    if (dayFraction < partAt) return (marches && paradeSpot(s, v, dayFraction, spot)) || got(dayFraction);
     return leg(got(partAt), night, partAt, 1 - partAt);
   }
   // The walk home may run on past sunset: the night waits for the last one in (`bedtimeOf`).
