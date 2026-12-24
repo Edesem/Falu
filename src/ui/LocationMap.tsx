@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEve
 import { REGIONS } from '../sim/newGame';
 import { MAP_H, MAP_W, PALETTE, renderMapPixels, type MapImage } from './mapPixels';
 import { RADIO_KEYS } from './radioKeys';
+import { RegionEffects } from './RegionEffects';
 import { GRID_H, GRID_W, LOCATIONS, REGION_OUTLINES, toGrid } from './transylvaniaMap';
 
 let cached: MapImage | null = null;
@@ -157,6 +158,7 @@ export function LocationMap({ value, onChange }: { value: string; onChange: (v: 
         </button>
       </div>
       <p className="map-caption">{caption}</p>
+      <RegionEffects region={shown === 'random' ? undefined : caption} />
     </div>
   );
 }

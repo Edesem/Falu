@@ -13,6 +13,7 @@ import { PixelMeter } from './PixelMeter';
 import { RADIO_KEYS } from './radioKeys';
 import { useGame } from './useGame';
 import { useUi } from './uiState';
+import { RegionEffects } from './RegionEffects';
 
 /** One tab for each question the player opens this menu with: how do we grow, who are we, what are we known for, what do we aim at. */
 const TABS: { id: string; label: string; icon: IconName; render: () => ReactNode }[] = [
@@ -56,6 +57,7 @@ export function VillagePanel() {
           {kind}
           {state.location ? ` in ${state.location}` : ''}
         </p>
+        <RegionEffects region={state.folkRegion} />
       </header>
       <div role="tablist" aria-label="About the village" className="vm-tabs">
         {TABS.map((t, i) => (

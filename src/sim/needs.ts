@@ -4,14 +4,20 @@
  */
 import balance from './balance.json';
 import { calendarOf } from './calendar';
+import { folkRegionHeating } from './folkRegions';
 import { activeFamilies, ageGroupOf, type Family, type GameState } from './state';
 
 export function houseOf(state: GameState, f: Family) {
   return state.buildings.find((b) => b.kind === 'house' && b.done && b.familyId === f.id);
 }
 
+/** What one house burns on a winter day, more where winters are hard. */
+export function winterHeatPerHouse(state: GameState): number {
+  return balance.heating.winter * folkRegionHeating(state);
+}
+
 export function heatPerHouse(state: GameState): number {
-  return calendarOf(state.day).season === 'winter' ? balance.heating.winter : balance.heating.other;
+  return calendarOf(state.day).season === 'winter' ? winterHeatPerHouse(state) : balance.heating.other;
 }
 
 /** Wood the finished spinning houses burn on a day: only in winter, one fire each. */

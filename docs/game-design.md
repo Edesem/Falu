@@ -67,6 +67,18 @@ Falu is set in Transylvania in the 1800s, across real folk regions (five of them
 
 Each region has a **terrain preset** that shapes the land (`map.styles.regions` in `balance.json`, applied in `newGame.ts`): Barcaság is a flat basin ringed by mountains (`outerRelief` sets the ring's height apart from the ground's), with medium woods and the Olt as a river; Mezőség is rolling, mostly bare hills with a small lake and a stream; Szilágyság is gently rolling oak country with creeks; Kalotaszeg is hilly valleys with normal woods and creeks; Székelyföld is very hilly, thickly wooded and full of creeks. Saves made when locations were "Between A and B" keep that label; their terrain is stored in the map, so it is unchanged. Maros-Küküllő has no preset yet, and is not in `regions` in `start.json`, so it cannot be rolled; it needs one before it is added.
 
+**The region also changes the rules (built, #59; `regions` in `balance.json`, `src/sim/folkRegions.ts`).** What a day's work brings in, by job and season, and how much wood a house burns on a winter day. The New Game screen and the Village menu list them. A two-year sensible player gets through every region.
+
+| Region | Work | Winter fires |
+| --- | --- | --- |
+| Mezőség | farming +20% in summer and autumn, fishing +30%, woodcutting −20% | as usual |
+| Kalotaszeg | as usual (its gift is embroidery, +25% a batch) | as usual |
+| Székelyföld | farming −20% in spring (the short growing season), woodcutting +20% (cheese +25% a batch) | +20% wood |
+| Szilágyság | farming +10% in summer and autumn, gathering +20%, woodcutting +10% | as usual |
+| Barcaság | farming +15% in summer and autumn, fishing +20%, woodcutting −15%, stone breaking −20% | as usual |
+
+Saves from before these rules have none of them and play on as they did (the craft bonuses, which go by the location's name, are unchanged). Not built: regional neighbours (with the neighbouring villages), salt, wine, flax and carving as products of their own, and a lower or higher tree line.
+
 The setting is around 1800, with no year ever shown: the calendar reads "Year 1, Spring". Each new game is set in one of these regions (chosen at random unless the player picks one), with its landscape, neighbours and dress, and generated village names in Hungarian, Romanian and German. Families are the heart of the village (the MVP requirements doc is not in the repo yet).
 
 ## Core loop

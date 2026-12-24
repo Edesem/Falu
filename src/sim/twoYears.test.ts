@@ -3,6 +3,7 @@ import { canAfford, plotHousePose, plotBuilt } from './building';
 import { effectiveBuildingCost } from './cultures';
 import { findPose } from './testing/testPose';
 import { applyCommand } from './commands';
+import { REGIONS } from './newGame';
 import { activeFamilies, type GameState } from './state';
 /** These tests place things anywhere on the map, so the fog is lifted. */
 import { createOpenFullVillage as createFullVillage } from './testing/openMap';
@@ -73,8 +74,10 @@ function play(s: GameState, log: string[]) {
 }
 
 describe('two years', () => {
-  it('a sensible player gets through two years: a festival, newcomers, and nobody leaves', () => {
+  // The same land under each region's yields and winters (`folkRegions.ts`): no region may be unwinnable.
+  it.each(REGIONS)('a sensible player gets through two years in %s: a festival, newcomers, and nobody leaves', (region) => {
     const s = createFullVillage(6);
+    s.folkRegion = region;
     const log: string[] = [];
     let worstHardship = 0;
     while (s.day < 240) {

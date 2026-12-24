@@ -9,6 +9,7 @@ import { calendarOf } from './calendar';
 import { builderSite } from './houseUpgrades';
 import { applyBuilderWork, storageCap } from './building';
 import { buildSpeedFor } from './cultures';
+import { folkRegionYield } from './folkRegions';
 import { JOB_SPECS, buildPointsPerSecond, canWork, hasRoomFor as jobHasRoom } from './jobs';
 import { NODE_YIELD, bearsBerries, gatherable, isSapling, isStump, takeFromNode, type GameNode, type NodeKind } from './nodes';
 import { fonoOpen } from './fonoAttendance';
@@ -275,7 +276,9 @@ export function walkUnitsPerSecond(s: GameState, day = s.day): number {
 
 /** Units gathered per real second at normal speed: faster with skill, slower in winter. */
 export function gatherRate(s: GameState, v: Villager, kind: NodeKind): number {
-  return (speed(s, v, O.skill[kind] as keyof typeof JOB_SPECS) * winterFactor(s)) / O.gather[kind].secondsPerUnit;
+  const job = O.skill[kind] as keyof typeof JOB_SPECS;
+  const region = folkRegionYield(s, job, calendarOf(s.day).season);
+  return (speed(s, v, job) * region * winterFactor(s)) / O.gather[kind].secondsPerUnit;
 }
 
 /** Real seconds a round trip to a node takes at normal speed: walking there and back, and gathering `load`. */

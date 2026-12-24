@@ -1,0 +1,117 @@
+import balance from './balance.json';
+import { folkRegionEffects, folkRegionHeating, folkRegionYield } from './folkRegions';
+import { JOB_SPECS, dailyProduction, shareLeft, workerOutputMultiplier } from './jobs';
+import { gatherRate } from './orders';
+import { heatPerHouse } from './needs';
+import { REGIONS } from './newGame';
+import { deserialize, serialize } from './save';
+import { SEASONS } from './calendar';
+import { activeFamilies, createFullVillage, createInitialState, type GameState } from './state';
+import { winterWoodNeed } from './winter';
+
+/** One world for the whole file: the tests change only the region, the day and the jobs, on a copy. */
+const base = createFullVillage(1);
+const inRegion = (folkRegion: string | undefined, day = 0): GameState => {
+  const s = structuredClone(base);
+  s.folkRegion = folkRegion;
+  s.day = day;
+  return s;
+};
+const dayIn = (season: (typeof SEASONS)[number]) => SEASONS.indexOf(season) * balance.daysPerSeason;
+const table = balance.regions as Record<string, { heating?: number; yield?: Record<string, Record<string, number>> }>;
+
+describe('folk region rules data', () => {
+  it('names only regions a village can lie in', () => {
+    for (const name of Object.keys(table)) expect(REGIONS).toContain(name);
+  });
+
+  it('keeps factors on jobs that bring in a resource, known seasons and a sane range', () => {
+    for (const { yield: jobs = {}, heating = 1 } of Object.values(table)) {
+      for (const [job, bySeason] of Object.entries(jobs)) {
+        expect(JOB_SPECS[job as keyof typeof JOB_SPECS]?.resource).toBeTruthy();
+        for (const [season, f] of Object.entries(bySeason)) {
+          expect(['*', ...SEASONS]).toContain(season);
+          expect(f).toBeGreaterThanOrEqual(0.5);
+          expect(f).toBeLessThanOrEqual(1.5);
+        }
+        if ('*' in bySeason) expect(Object.keys(bySeason)).toEqual(['*']);
+      }
+      expect(heating).toBeGreaterThanOrEqual(0.8);
+      expect(heating).toBeLessThanOrEqual(1.5);
+    }
+  });
+
+  it('differs the way the design doc says', () => {
+    expect(folkRegionYield(inRegion('Mezőség'), 'woodcutter', 'spring')).toBeLessThan(1);
+    expect(folkRegionYield(inRegion('Mezőség'), 'farmer', 'summer')).toBeGreaterThan(1);
+    expect(folkRegionYield(inRegion('Székelyföld'), 'farmer', 'spring')).toBeLessThan(1);
+    expect(folkRegionYield(inRegion('Székelyföld'), 'woodcutter', 'winter')).toBeGreaterThan(1);
+    expect(folkRegionHeating(inRegion('Székelyföld'))).toBeGreaterThan(1);
+    expect(folkRegionYield(inRegion('Barcaság'), 'miner', 'summer')).toBeLessThan(1);
+    expect(folkRegionYield(inRegion('Szilágyság'), 'gatherer', 'autumn')).toBeGreaterThan(1);
+  });
+
+  it('changes nothing with no region, as in saves from before the rules', () => {
+    const s = inRegion(undefined);
+    for (const job of Object.keys(JOB_SPECS) as (keyof typeof JOB_SPECS)[])
+      for (const season of SEASONS) expect(folkRegionYield(s, job, season)).toBe(1);
+    expect(folkRegionHeating(s)).toBe(1);
+  });
+});
+
+describe('a village in a region', () => {
+  const farming = (region: string | undefined) => {
+    const s = inRegion(region, dayIn('summer'));
+    const v = s.villagers.find((x) => x.age >= 20 && x.age < 50)!;
+    for (const o of s.villagers) o.job = o === v ? 'farmer' : 'idle';
+    return { s, v };
+  };
+
+  it("brings in more or less by the region's factor, in the day's work and in the rounds' share", () => {
+    const plain = farming(undefined);
+    const rich = farming('Mezőség');
+    const k = folkRegionYield(rich.s, 'farmer', 'summer');
+    const food = JOB_SPECS.farmer.perDay.summer * workerOutputMultiplier(plain.s, plain.v);
+    expect(dailyProduction(plain.s).food).toBeCloseTo(food);
+    expect(dailyProduction(rich.s).food).toBeCloseTo(food * k);
+    expect(shareLeft(rich.s, rich.v)).toBeCloseTo(food * k);
+  });
+
+  it('gathers by hand at the same factor', () => {
+    const plain = farming(undefined);
+    const poor = farming('Mezőség');
+    expect(gatherRate(poor.s, poor.v, 'tree')).toBeCloseTo(gatherRate(plain.s, plain.v, 'tree') * folkRegionYield(poor.s, 'woodcutter', 'summer'));
+  });
+
+  it("burns more wood in a harder winter, and counts it in the winter's need", () => {
+    const winter = dayIn('winter');
+    const cold = inRegion('Székelyföld', winter);
+    const k = folkRegionHeating(cold);
+    expect(heatPerHouse(cold)).toBeCloseTo(balance.heating.winter * k);
+    expect(winterWoodNeed(cold)).toBeCloseTo(activeFamilies(cold).length * balance.heating.winter * k * balance.daysPerSeason);
+    expect(heatPerHouse(inRegion('Székelyföld', dayIn('summer')))).toBe(balance.heating.other);
+  });
+
+  it('is set on a new game from where it lies, and kept through a save', () => {
+    const s = createInitialState(1, 'T', 'bare', { region: REGIONS.indexOf('Székelyföld') });
+    expect(s.folkRegion).toBe('Székelyföld');
+    expect(s.folkRegion).toBe(s.location);
+    expect(deserialize(serialize(s))!.folkRegion).toBe('Székelyföld');
+  });
+});
+
+describe('what a region means, in words', () => {
+  it('says each factor in percent, with the season when it has one', () => {
+    expect(folkRegionEffects('Székelyföld')).toEqual([
+      'Farming: 20% less in spring',
+      'Woodcutting: 20% more',
+      'Winter fires: 20% more wood',
+      'Cheese: 25% more from each batch',
+    ]);
+  });
+
+  it('has only the craft bonus for a region with no land rules, and nothing for an unknown label', () => {
+    expect(folkRegionEffects('Kalotaszeg')).toEqual(['Embroidery: 25% more from each batch']);
+    expect(folkRegionEffects('Between A and B')).toEqual([]);
+  });
+});

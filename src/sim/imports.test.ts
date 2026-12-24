@@ -15,7 +15,8 @@ describe('sim imports', () => {
   });
 
   it('the modules they use instead stay at the bottom', () => {
-    expect(importsOf('needs').filter((m) => m !== 'state' && m !== 'calendar')).toEqual([]);
+    expect(importsOf('needs').filter((m) => m !== 'state' && m !== 'calendar' && m !== 'folkRegions')).toEqual([]);
+    expect(importsOf('folkRegions')).toEqual([]);
     expect(importsOf('upgrades')).toEqual([]);
   });
 });

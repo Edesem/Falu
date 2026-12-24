@@ -582,6 +582,12 @@
     "base": 500
   },
   "fishersPerPond": 3,
+  "regions": {
+    "Mezőség": { "yield": { "farmer": { "summer": 1.2, "autumn": 1.2 }, "fisher": { "*": 1.3 }, "woodcutter": { "*": 0.8 } } },
+    "Székelyföld": { "yield": { "farmer": { "spring": 0.8 }, "woodcutter": { "*": 1.2 } }, "heating": 1.2 },
+    "Szilágyság": { "yield": { "farmer": { "summer": 1.1, "autumn": 1.1 }, "gatherer": { "*": 1.2 }, "woodcutter": { "*": 1.1 } } },
+    "Barcaság": { "yield": { "farmer": { "summer": 1.15, "autumn": 1.15 }, "fisher": { "*": 1.2 }, "woodcutter": { "*": 0.85 }, "miner": { "*": 0.8 } } }
+  },
   "heating": {
     "winter": 5,
     "other": 1

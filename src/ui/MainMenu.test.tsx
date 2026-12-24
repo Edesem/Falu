@@ -166,6 +166,17 @@ describe('MainMenu', () => {
   const pick = (group: string, option: string | RegExp) =>
     fireEvent.click(within(screen.getByRole('radiogroup', { name: group })).getByRole('radio', { name: option }));
 
+  it('says what the picked location changes, and nothing for Random', () => {
+    renderMenu();
+    fireEvent.click(screen.getByRole('button', { name: 'New Game' }));
+    expect(screen.queryByRole('list', { name: 'What changes here' })).toBeNull();
+    pick('Location', 'Székelyföld');
+    const lines = within(screen.getByRole('list', { name: 'What changes here' })).getAllByRole('listitem');
+    expect(lines.map((l) => l.textContent)).toContain('Winter fires: 20% more wood');
+    pick('Location', /Random/);
+    expect(screen.queryByRole('list', { name: 'What changes here' })).toBeNull();
+  });
+
   it('New Game offers culture, location, land, woods, cozy and seed choices as buttons', () => {
     const { store } = renderMenu();
     fireEvent.click(screen.getByRole('button', { name: 'New Game' }));

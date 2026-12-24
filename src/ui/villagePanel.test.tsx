@@ -215,3 +215,19 @@ describe('Ambitions tab', () => {
     expect(Number(bar.getAttribute('aria-valuenow'))).toBe(90);
   });
 });
+
+describe('The region in the Village panel', () => {
+  it('lists what the region changes in this village, and nothing for a save from before the rules', () => {
+    const { store } = setup();
+    act(() => {
+      store.state.folkRegion = 'Székelyföld';
+      store.dispatch({ type: 'renameVillage', name: 'Hills' });
+    });
+    expect(within(screen.getByRole('list', { name: 'What changes here' })).getByText('Winter fires: 20% more wood')).toBeTruthy();
+    act(() => {
+      store.state.folkRegion = undefined;
+      store.dispatch({ type: 'renameVillage', name: 'Old' });
+    });
+    expect(screen.queryByRole('list', { name: 'What changes here' })).toBeNull();
+  });
+});

@@ -46,6 +46,7 @@ function plantAround(s: GameState, n: number): number {
 function play(seed: number, cutters: number, { plant = 0, spend = false, years = YEARS } = {}) {
   const s = createFullVillage(seed, 'T', { woods: 'normal' });
   unlockAll(s);
+  s.folkRegion = undefined; // the forest is measured, not the region's yields and winters
   expect(s.buildings.some((b) => b.kind === 'woodcutterHut' && b.done), 'the village starts with a woodcutter hut').toBe(true);
   const stock: number[] = [];
   const planted: number[] = new Array(years).fill(0);

@@ -1,6 +1,7 @@
 import { purchaseBonus } from './upgrades';
 import { staysPut } from './orders';
 import balance from './balance.json';
+import { folkRegionYield } from './folkRegions';
 import { jobCapacity, storageCap } from './building';
 import { NODE_JOBS, drawFromNodes, nodesInReach } from './nodeWork';
 import { calendarOf, type Season } from './calendar';
@@ -54,6 +55,11 @@ export function skillBonuses(state: GameState, v: Villager): SkillBonus[] {
     })
     .filter((b) => b.total > 0)
     .sort((a, b) => b.total - a.total || Number(b.job === v.job) - Number(a.job === v.job));
+}
+
+/** What a plain adult makes in a day at a job: its pace for the season, more or less by the region. */
+export function dayYield(state: GameState, job: WorkJob, season: Season = calendarOf(state.day).season): number {
+  return JOB_SPECS[job].perDay[season] * folkRegionYield(state, job, season);
 }
 
 /** How much one villager produces compared with a plain adult worker. */
@@ -112,7 +118,7 @@ function dayUsedElsewhere(state: GameState, v: Villager): number {
   let used = 0;
   for (const [job, amount] of Object.entries({ ...h.earlier, [h.job]: h.amount }) as [RoundJob, number][]) {
     if (job === v.job) continue;
-    const full = JOB_SPECS[job].perDay[season] * workerOutputMultiplier(state, { ...v, job });
+    const full = dayYield(state, job, season) * workerOutputMultiplier(state, { ...v, job });
     if (full > 0) used += amount / full;
   }
   return Math.min(1, used);
@@ -121,7 +127,7 @@ function dayUsedElsewhere(state: GameState, v: Villager): number {
 /** What a villager still has to bring in today in the job they hold: one day's work, however many jobs it is split over. */
 export function shareLeft(state: GameState, v: Villager): number {
   if (!isWorking(v)) return 0;
-  const full = JOB_SPECS[v.job].perDay[calendarOf(state.day).season] * workerOutputMultiplier(state, v);
+  const full = dayYield(state, v.job) * workerOutputMultiplier(state, v);
   return Math.max(0, full * (1 - dayUsedElsewhere(state, v)) - takenToday(state, v));
 }
 
@@ -157,7 +163,7 @@ export function dailyProduction(state: GameState, apply = false): Partial<Resour
     if (v.job === 'spinner' && !placed.has(v)) continue;
     if (isWorkshopJob(v.job)) continue; // workshops run in `workshops.ts`
     const spec = JOB_SPECS[v.job];
-    const base = spec.perDay[season];
+    const base = dayYield(state, v.job, season);
     if (!spec.resource || base === 0) continue;
     // With `apply` the day is being paid out: only what the rounds have not already brought in.
     const amount = apply ? shareLeft(state, v) : base * workerOutputMultiplier(state, v) * (1 - dayUsedElsewhere(state, v));
@@ -193,7 +199,7 @@ export function dailyGrain(state: GameState): number {
   const { season } = calendarOf(state.day);
   const food = state.villagers
     .filter((v) => v.job === 'farmer')
-    .reduce((sum, v) => sum + JOB_SPECS.farmer.perDay[season] * workerOutputMultiplier(state, v), 0);
+    .reduce((sum, v) => sum + dayYield(state, 'farmer', season) * workerOutputMultiplier(state, v), 0);
   return food * balance.food.grainPerFood;
 }
 
