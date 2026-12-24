@@ -145,7 +145,7 @@ const common = {
   faluGrassWindMix: { value: new THREE.Vector4(G.wind.sway, G.wind.gust, G.wind.flutter, 0) },
   faluGrassPatch: { value: new THREE.Vector4(G.look.patchScale, G.look.hue, G.look.value, G.look.dryMix) },
   faluGrassMask: { value: new THREE.Vector4(...(G.mask.bare as Pair), ...(G.mask.wood as Pair)) },
-  faluGrassMask2: { value: new THREE.Vector4(...(G.mask.fog as Pair), G.hill.reach, G.hill.mix) },
+  faluGrassMask2: { value: pair(G.mask.fog) },
   faluGrassHeads: { value: pair([G.seedHead.height, G.flower.height]) },
   // How far a tile moves its flowers, the tile's side, the one-triangle flower's width (that of the widest row of a
   // near flower's head: halfway up the blade) and where a flower's head colour starts.
@@ -207,7 +207,6 @@ export function grassMaterial(season: Season): THREE.MeshStandardMaterial {
     faluGrassSeed: { value: new THREE.Color(...((season === 'autumn' ? G.seedHead.autumn : G.seedHead.pale) as Triple)) },
     faluGrassFlowers: { value: Array.from({ length: 4 }, (_, i) => new THREE.Color(flowers.length ? flowers[i % flowers.length] : '#ffffff')) },
     faluGrassDry: { value: new THREE.Color().setRGB(...(G.straw as Triple), THREE.SRGBColorSpace) },
-    faluGrassHill: { value: new THREE.Color(LOOKS[season].hills) },
   };
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uWind = wind;
