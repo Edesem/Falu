@@ -129,6 +129,14 @@ describe('embroidery on the clothes', () => {
     young.forEach((c, i) => expect(light(old[i])).toBeLessThan(light(c)));
   });
 
+  it('never turns an old woman’s faded stitches near white to make them show', () => {
+    for (const style of ['szekely', 'szek', 'mezoseg'] as const) {
+      const drawn = stitches(makePersonUnmerged({ ...v, age: 70 }, 'hungarian', 'hungarian', style)).map((m) => `#${(m.material as THREE.MeshStandardMaterial).color.getHexString()}`);
+      expect(drawn.length).toBeGreaterThan(0);
+      for (const c of drawn) expect(light(c), `${c}, ${style}`).toBeLessThan(0.7);
+    }
+  });
+
   it('adds no mesh of its own to the drawn figure, and its stitches are shared', () => {
     const meshes = (p: THREE.Object3D) => {
       let n = 0;

@@ -163,11 +163,19 @@ function buildHead(o: Outfit, skinColor: string, hairColor: string, woman: boole
 /** How far apart two colours must be for a stitch to show on the cloth. */
 const LEGIBLE = 0.3;
 
-/** A thread that would be lost against its cloth is swapped for a pale one on dark cloth, a dark one on pale. */
+/** A thread that would be lost against its cloth is paled on dark cloth, darkened on pale, only as far as it takes to show. */
 function legible(thread: string, cloth: string): string {
-  const [t, c] = [thread, cloth].map((hex) => new THREE.Color(hex).getRGB({ r: 0, g: 0, b: 0 }, THREE.SRGBColorSpace));
-  if (Math.hypot(t.r - c.r, t.g - c.g, t.b - c.b) > LEGIBLE) return thread;
-  return new THREE.Color(cloth).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace).l < 0.5 ? '#f4efe4' : '#1c1a19';
+  const srgb = (c: THREE.Color) => c.getRGB({ r: 0, g: 0, b: 0 }, THREE.SRGBColorSpace);
+  const under = srgb(new THREE.Color(cloth));
+  const dark = new THREE.Color(cloth).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace).l < 0.5;
+  const end = new THREE.Color(dark ? '#f4efe4' : '#1c1a19');
+  let out = new THREE.Color(thread);
+  for (let k = 0.1; k <= 1; k += 0.1) {
+    const t = srgb(out);
+    if (Math.hypot(t.r - under.r, t.g - under.g, t.b - under.b) > LEGIBLE) break;
+    out = new THREE.Color(thread).lerp(end, k);
+  }
+  return `#${out.getHexString()}`;
 }
 
 /** Stitches a motif along a band of clothing, one mesh a thread colour, which the figure's merging takes in. */
