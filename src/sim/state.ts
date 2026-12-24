@@ -353,6 +353,8 @@ export interface GameState {
   /** The year of the last winter in which the player was told that stored products were being eaten. */
   storesEatenYear?: number;
   festival: FestivalState;
+  /** This winter's Luca's chair: pieces made, and who is making it. */
+  lucaChair?: { year: number; pieces: number; workerId?: number };
   /** Where the village stands in the Know-how tree: the tier reached and the nodes learned. */
   progression: ProgressionState;
   /** Reward resource earned from goals, festivals and deeds; never lost. Spent in the Know-how tree. */

@@ -668,6 +668,13 @@
     ],
     "refusalMoodDays": 30
   },
+  "lucaChair": {
+    "pieces": 9,
+    "needed": 7,
+    "woodPerDay": 3,
+    "renown": 10,
+    "joyDays": 5
+  },
   "festival": {
     "musicianPoints": 20,
     "romaMusicianPoints": 35,

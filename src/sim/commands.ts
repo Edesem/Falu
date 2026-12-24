@@ -1,5 +1,6 @@
 import { cancelSite, moveBuilding, placeBuilding, removeDecoration, removePlot, rotateBuilding, startPlot } from './building';
 import { answerEvent, isLent } from './events';
+import { setLucaChairWorker } from './lucaChair';
 import { checkGoals, pinAmbition } from './goals';
 import { claimIdentity } from './cultures';
 import { dayFractionOf, endTask, endRound, orderVillager, clearWalks, walkingOn, type OrderTarget } from './orders';
@@ -47,6 +48,7 @@ export type Command =
   | { type: 'prepareFestival'; festival: string; choice: string }
   | { type: 'unprepareFestival'; festival: string; choice: string }
   | { type: 'dismissFestival' }
+  | { type: 'setLucaChairWorker'; villagerId: number | null }
   | { type: 'claimIdentity'; culture: Culture }
   | { type: 'trade'; neighbour: number; resource: Good; amount: number }
   | { type: 'buyUpgrade'; id: 'seed' | 'tools' }
@@ -100,6 +102,8 @@ function mayBuild(state: GameState, cmd: Command): Villager[] {
 
 function runCommand(state: GameState, cmd: Command): string | null {
   switch (cmd.type) {
+    case 'setLucaChairWorker':
+      return setLucaChairWorker(state, cmd.villagerId);
     case 'changeJobCount': {
       if (cmd.delta > 0 && !hasRoomFor(state, cmd.job)) return 'No free places for this job — build more';
       const v = cmd.delta > 0 ? pickForJob(state, cmd.job) : pickToRelease(state, cmd.job);
