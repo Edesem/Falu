@@ -231,3 +231,17 @@ describe('Roma perks', () => {
     expect(s.resources.clay).toBe(30 - 28);
   });
 });
+
+describe('the recovery bonus', () => {
+  it('reads the Saxon share without going through the villagers', () => {
+    const s = createFullVillage();
+    addFamily(s, 'saxon', 'Schuster');
+    s.recoveryUntilDay = s.day + 1;
+    Object.defineProperty(s, 'villagers', {
+      get: () => {
+        throw new Error('scanned the villagers');
+      },
+    });
+    expect(recoveryBonus(s)).toBeCloseTo(balance.cultures.saxonRecoveryBonus / 2);
+  });
+});
