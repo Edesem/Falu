@@ -14,8 +14,10 @@ export interface HouseStyle {
   shutters?: 'embroidered';
   porch?: 'balustrade' | 'carvedPosts';
   facade?: 'band' | 'stepped' | 'plasterGable';
-  /** Ends that slope back: the share of the roof's height that does (see `hippedRoof`). */
-  /** `thatchPitch`: how many times taller a thatched roof of theirs is than the common one. */
+  /**
+   * `hip`: ends that slope back, as the share of the roof's height that does (see `hippedRoof`).
+   * `thatchPitch`: how many times taller a thatched roof of theirs is than the common one.
+   */
   roof?: { hip: number; thatchPitch?: number };
   /** false: a house with a porch under thatch is built in code like the rest, not from the long house model. */
   longHouse?: boolean;

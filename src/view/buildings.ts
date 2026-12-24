@@ -138,7 +138,7 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
   // A large house runs back through its plot (see `LARGE_HOUSE_EXTRA`); the model's centre stays where the small one's is.
   const len = model ? LONG_HOUSE.length * fit.z : asLong ? LONG_HOUSE.length + (large ? LARGE_HOUSE_EXTRA : 0) : large ? LARGE_PLAIN_LENGTH : +(0.74 * v.length).toFixed(3);
   // The long shape built in code is narrow and its roof steep: its walls stand a little higher, so the eaves clear a head.
-  const wallH = model ? model.wallH : asLong ? 0.44 : large ? 0.42 : 0.38;
+  const wallH = model ? model.wallH : asLong ? 0.46 : large ? 0.42 : 0.38;
   const tall = opts.roof === 'thatch' ? (hs.roof?.thatchPitch ?? 1) : 1;
   const rise = +((large ? 0.44 : 0.4) * v.pitch * tall).toFixed(3);
   const plinth = 0.07;
@@ -191,7 +191,7 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
     const plastered = hs.facade === 'plasterGable';
     const hip = hs.roof?.hip ?? 0;
     // The street eave stops at the wall behind a stepped front (its edge boards would cut through the steps) or a gate.
-    const overhang = asLong ? 0.1 : opts.porch ? 0.14 : 0.07;
+    const overhang = asLong ? 0.08 : opts.porch ? 0.14 : 0.07;
     const eave = stepped || gated ? 0 : overhang;
     const roofing = roofMaterial(opts.roof, look.season, v.roofTint);
     const boards = mat('#8a6040', { map: 'planks', side: THREE.DoubleSide });
@@ -238,7 +238,7 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
       const to = len * 0.45;
       const [mid, long] = [(from + to) / 2, to - from];
       // The long shape is narrow and its roof low, so its posts stand a little nearer the wall.
-      const x = hw + (asLong ? 0.08 : 0.11);
+      const x = hw + (asLong ? 0.065 : 0.11);
       part(body, box(0.12, 0.04, +long.toFixed(3)), mat('#9c8a72', { map: 'stone' }), x - 0.04, 0.02, mid).name = 'porch';
       const carved = hs.porch === 'carvedPosts';
       // The roof has fallen this far by the posts, which hold it up and go no higher.
@@ -486,7 +486,7 @@ function carvedPost(g: THREE.Object3D, x: number, z: number, height: number): vo
   for (const at of [0.45, 0.66, 0.9]) part(g, box(0.042, 0.016, 0.042), mat(DARK_WOOD), x, 0.04 + height * at, z).name = 'porchNotch';
 }
 
-/** The rail of turned uprights along a Romanian porch. */
+/** A rail of turned uprights along a porch, for a style whose porch is `balustrade`. */
 function balustrade(g: THREE.Object3D, x: number, len: number): void {
   for (let z = -len * 0.3; z <= len * 0.4; z += 0.055) part(g, cyl(0.006, 0.006, 0.11, 5), mat('#7a5232'), x, 0.095, z).name = 'balustrade';
 }

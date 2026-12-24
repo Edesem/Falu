@@ -7,6 +7,7 @@ import type { HouseOptions } from '../sim/map';
 import { createInitialState } from '../sim/state';
 import { buildingKey, buildingModel, buildingModelUnmerged, type BuildingLook } from './buildings';
 import { parseLongHouse, setLongHouseModel } from './longHouse';
+import { ADULT_HEIGHT } from './scale';
 import { houseDoor } from '../sim/doors';
 import { HOUSE_STYLES, STYLE_SAMPLES, houseStyleFor, type Home } from './houseStyles';
 
@@ -309,6 +310,18 @@ describe('the porch of a house built in code', () => {
           expect(door.min.z).toBeGreaterThanOrEqual(floor.min.z - 1e-4);
           expect(door.max.z).toBeLessThanOrEqual(floor.max.z + 1e-4);
         }
+      }
+  });
+});
+
+describe('the eaves of a long-shaped house built in code', () => {
+  it.each([romanian, saxon])('clear a grown-up’s head ($culture)', (home) => {
+    for (let id = 1; id <= 30; id++)
+      for (const size of ['small', 'large'] as const) {
+        const g = buildingModelUnmerged(state, { ...house, id, house: { ...upgraded, size, roof: 'thatch' } }, look(home));
+        g.updateMatrixWorld(true);
+        const roof = g.getObjectByName('body')!.children.find((o) => o.name === 'roofSlope')!;
+        expect(new THREE.Box3().setFromObject(roof, true).min.y - g.position.y).toBeGreaterThanOrEqual(ADULT_HEIGHT);
       }
   });
 });
