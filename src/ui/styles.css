@@ -678,7 +678,7 @@ body { font: 400 16px/1.35 var(--pixel); color: var(--ink); background: var(--li
 }
 .app .dock-panel { margin: var(--px); }
 /* A dialog taller than the screen scrolls, or the button that closes it would be out of reach. */
-.app .modal { max-height: calc(100dvh - 24px); overflow-y: auto; }
+.app .modal { max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); overflow-y: auto; }
 .app .dock-panel > .panel, .app .dock-panel .festival, .app .dock-panel .build { box-shadow: none; border-radius: 0; background: transparent; }
 .app .panel > h2 { border-bottom: var(--px) dashed rgba(74, 18, 16, 0.35); }
 .app .modal-backdrop { background: rgba(74, 18, 16, 0.45); }
@@ -886,7 +886,7 @@ body { font: 400 16px/1.35 var(--pixel); color: var(--ink); background: var(--li
 /* ---- Audio settings window. It sits on the body, over the title screen or the village alike, so it carries its own look. ---- */
 .audio-backdrop.modal-backdrop { z-index: 30; padding: 12px; background: rgba(74, 18, 16, 0.45); }
 .audio-dialog {
-  width: min(440px, 100%); max-height: calc(100dvh - 30px); overflow-y: auto; margin: 0; display: flex; flex-direction: column; gap: 16px;
+  width: min(440px, 100%); max-height: calc(100vh - 30px); max-height: calc(100dvh - 30px); overflow-y: auto; margin: 0; display: flex; flex-direction: column; gap: 16px;
   font: 400 16px/1.35 var(--pixel); color: var(--ink); -webkit-font-smoothing: none; font-smooth: never;
 }
 .audio-dialog:focus { outline: none; }
