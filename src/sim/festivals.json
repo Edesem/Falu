@@ -454,7 +454,7 @@
         "saxon": "Martinstag"
       },
       "checked": false,
-      "source": "Unchecked. 11 November: the new wine is tasted and a goose is roasted (Hungarian Márton-napi lúd, Saxon Martinsgans); a long shared table is a game simplification. Geese stand in as food until a goose node exists.",
+      "source": "Unchecked. 11 November: the new wine is tasted and a goose is roasted (Hungarian Márton-napi lúd, Saxon Martinsgans); a long shared table is a game simplification. The geese are bought, or the village keeps its own in a goose pen (a game choice).",
       "choices": [
         {
           "id": "geese",
@@ -464,6 +464,17 @@
           "cost": {
             "coins": 15
           }
+        },
+        {
+          "id": "ownGeese",
+          "label": "Our own roast geese: 4 geese",
+          "part": "feast",
+          "points": 50,
+          "cost": {
+            "geese": 4
+          },
+          "insteadOf": "geese",
+          "clash": "The geese for the table are already seen to"
         },
         {
           "id": "bread",

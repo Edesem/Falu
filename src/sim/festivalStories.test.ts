@@ -113,3 +113,10 @@ describe('holdFestival tells the stories', () => {
     expect(otherFestivalNames(harvestDay(['hungarian']), def)).toEqual([]);
   });
 });
+
+describe('the St Martin story of the goose', () => {
+  it('is told of the village’s own geese as of bought ones', () => {
+    const lines = storiesFor(createFullVillage(), 'stMartin', ['ownGeese'], []);
+    expect(lines).toContain('There was roast goose on the long table.');
+  });
+});

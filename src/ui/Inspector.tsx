@@ -1,3 +1,4 @@
+import { geesePerPen } from '../sim/geese';
 import { styleOf } from '../sim/regionalStyles';
 import { isLent } from '../sim/events';
 import { findSite, isBuilding } from '../sim/sites';
@@ -221,6 +222,7 @@ export function Inspector() {
       {b.kind === 'woodcutterHut' && b.done && <ForestCard state={state} hutId={b.id} />}
       {b.done && workshopJobsOf(b.kind).map((job) => <WorkshopCard key={job} state={state} job={job} />)}
       {b.done && b.kind === 'vineyard' && <Vines state={state} vineyard={b} />}
+      {b.done && b.kind === 'goosePen' && <Geese state={state} />}
       {b.done && b.kind === 'orchard' && <Trees state={state} orchard={b} />}
       {b.done && b.kind === 'saltWorks' && <p>Salt in store saves half of the food that would spoil, and is used up doing it</p>}
       {b.done && b.kind === 'pressHouse' && <p>The vintners' grapes are pressed here: without it there is no wine</p>}
@@ -377,6 +379,17 @@ function WorkshopCard({ state, job }: { state: GameState; job: string }) {
       ))}
       {st.workers === 0 ? <p>No one works here yet.</p> : st.reason && <p className="warn">Idle: {st.reason}.</p>}
     </>
+  );
+}
+
+/** The village's geese, all pens together. */
+function Geese({ state }: { state: GameState }) {
+  const room = geesePerPen * state.buildings.filter((b) => b.kind === 'goosePen' && b.done).length;
+  const minded = state.villagers.some((v) => ageGroupOf(v) === 'child');
+  return (
+    <p>
+      Geese: {Math.floor(stockOf(state, 'geese'))} of {room}. For St Martin's table.{!minded && ' They would grow faster with a child to mind them.'}
+    </p>
   );
 }
 

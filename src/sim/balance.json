@@ -593,6 +593,7 @@
       "rule": "open",
       "jobs": { "distiller": 2 }
     },
+    "goosePen": { "cost": { "wood": 40, "reed": 10 }, "buildPoints": 60, "size": [1.6, 1.4], "rule": "open", "jobs": {} },
     "vineyard": {
       "cost": { "wood": 80, "reed": 10 },
       "buildPoints": 120,
@@ -692,6 +693,7 @@
     "wine": { "name": "Wine", "spoilagePerDay": 0.0005, "shown": true, "learnedWith": "pressHouse", "famous": true, "trade": "vintner" },
     "salt": { "name": "Salt", "spoilagePerDay": 0, "shown": true, "learnedWith": "saltWorks", "famous": true, "trade": "saltBoiler", "salesPerPoint": 15 },
     "carving": { "name": "Carvings", "spoilagePerDay": 0.0005, "shown": true, "learnedWith": "carving", "famous": true, "trade": "carver" },
+    "geese": { "name": "Geese", "spoilagePerDay": 0, "shown": false, "learnedWith": "goosePen" },
     "fruit": { "name": "Fruit", "spoilagePerDay": 0.01, "shown": false, "learnedWith": "orchard" },
     "palinka": { "name": "Pálinka", "spoilagePerDay": 0.0005, "shown": true, "learnedWith": "still", "famous": true, "trade": "distiller" }
   },
@@ -712,6 +714,7 @@
   },
   "preserving": { "saves": 0.5, "foodPerSalt": 10 },
   "orchard": { "matureYears": 2, "youngYield": 0.4 },
+  "geese": { "perDay": 0.2, "withoutChild": 0.12, "perPen": 6 },
   "vineyard": { "matureYears": 3, "youngPrice": 0.6, "fameQuality": 0.5 },
   "fame": {
     "levels": [10, 25, 50, 90, 150],

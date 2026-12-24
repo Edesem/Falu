@@ -98,6 +98,7 @@ export type BuildingKind =
   | 'orchard'
   | 'still'
   | 'vineyard'
+  | 'goosePen'
   | 'pressHouse'
   | 'waysideCross'
   | 'bench'

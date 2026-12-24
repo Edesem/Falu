@@ -21,6 +21,7 @@ export const BUILDING_LABELS: Record<string, string> = {
   orchard: 'Orchard',
   still: 'Still',
   vineyard: 'Vineyard',
+  goosePen: 'Goose pen',
   pressHouse: 'Press house',
   well: 'Well',
   mill: 'Mill',
