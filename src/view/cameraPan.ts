@@ -85,6 +85,40 @@ export function mouseButtonsFor(altHeld = false) {
   };
 }
 
+/**
+ * What fingers do to the camera: one moves the map, two zoom and turn it. The path tool draws with one finger, so only two
+ * reach the camera then. A finger holding a sheep does not move the map either, but the camera still has to see it, so that
+ * a second finger makes a proper pinch.
+ */
+export function touchesFor(tool: string | undefined, holdingSheep = false): { ONE: THREE.TOUCH | null; TWO: THREE.TOUCH } {
+  if (tool === 'path') return { ONE: null, TWO: THREE.TOUCH.DOLLY_PAN };
+  return { ONE: holdingSheep ? null : THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
+}
+
+/**
+ * The fingers that came down on the map. One joining another makes a pinch, which is the camera's; a finger resting on a
+ * panel does not count, so tapping the map beside it still works.
+ */
+export class Fingers {
+  private readonly ids = new Set<number>();
+
+  /** Notes a press on the map, and says whether it joins a finger already there. */
+  down(e: { pointerType: string; pointerId: number }): boolean {
+    if (e.pointerType !== 'touch') return false;
+    const joins = this.ids.size > 0;
+    this.ids.add(e.pointerId);
+    return joins;
+  }
+
+  up(pointerId: number): void {
+    this.ids.delete(pointerId);
+  }
+
+  clear(): void {
+    this.ids.clear();
+  }
+}
+
 /** Pointer travel in CSS pixels beyond which a press counts as a drag, not a click. */
 const CLICK_SLOP = 5;
 
@@ -100,6 +134,14 @@ export function selectsOnRelease(
   toolInHand: boolean,
 ): boolean {
   return button === 0 && !!down && !toolInHand && isClick(down, up);
+}
+
+/**
+ * A tool acts where a left press is let go. A press that could move the map instead (a finger, or with Alt held) must not
+ * have become a drag; a plain mouse drag moves nothing, so it still places where it ends.
+ */
+export function appliesOnRelease(down: { x: number; y: number; mayPan: boolean } | null, up: { x: number; y: number }, button: number): boolean {
+  return button === 0 && !!down && (!down.mayPan || isClick(down, up));
 }
 
 /** A right press released where it started (not a drag to turn the camera): an order, as in classic strategy games. */
