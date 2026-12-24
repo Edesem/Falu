@@ -18,7 +18,7 @@ import { field } from './crops';
 import { saltWorks } from './productBuildings';
 import { box, cyl, geo, markShared, mat, part } from './materials';
 import { houseVariety } from './houseVariety';
-import { LARGE_HOUSE_EXTRA, LONG_HOUSE, addLongHouse, longHouseModel, longHouseScale, longHouseSpot, thatchShade, usesLongHouse } from './longHouse';
+import { LARGE_HOUSE_EXTRA, LONG_HOUSE, addLongHouse, longHouseModel, longHouseScale, longHouseSpot, thatchShade, usesLongHouse, type LongHouseModel } from './longHouse';
 import { addHall, hallModel } from './hallModel';
 import { WASH_COLOURS } from '../sim/houseUpgrades';
 import { HOUSE_SCALE, porchSetback } from '../sim/doors';
@@ -281,8 +281,8 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
   // A large house fills the plot's middle, so its well stands in the yard behind it.
   // A large house that is also set back fills its plot: there is no room left for a well behind it.
   if (v.well && !(large && porchSetback(opts))) sweepWell(g, large ? 0.45 : 0.62, large ? 2.3 : 0.7, winter);
-  // Embroidery on the shutters of the windows built in code.
-  if (hs.shutters === 'embroidered' && !model && (opts.gate || has('shutters'))) embroiderShutters(body, b.id);
+  // Embroidery on the shutters.
+  if (hs.shutters === 'embroidered' && (opts.gate || has('shutters'))) embroiderShutters(body, b.id, model, large);
   const inscription = opts.gate ? opts.inscription : undefined;
   // The gate the family carved, or paid for, is its people's own kind.
   const owned = has('gate') || !!opts.gate;
@@ -378,24 +378,40 @@ function carvedGate(g: THREE.Object3D, color: string, season: Season, x: number,
   if (inscription) nameBoard(gg, inscription, 0.26, -0.03);
 }
 
-/** The great gate of the Székely: a cart gate and a walkers' door between three carved posts, under a dovecote with a long roof. */
+/**
+ * The great gate of the Székely: a wide cart way and a narrow walkers’ door between three braced posts, a boarded panel
+ * over the door, and a dovecote under one long shingled roof. The timber is bare; the carving is in the family’s colour.
+ */
 function szekelyGate(g: THREE.Object3D, color: string, season: Season, x: number, z: number, inscription?: string): void {
   const gg = new THREE.Group();
   gg.name = 'gate';
   gg.position.set(x, 0, z);
   gg.scale.setScalar(GATE_SCALE);
   g.add(gg);
-  const wood = mat(color, { map: 'planks' });
-  for (const px of [-0.14, 0.04, 0.14]) {
+  const wood = mat(TIMBER, { map: 'planks' });
+  const carving = mat(color);
+  const hole = mat(DARK_WOOD);
+  const posts = [-0.16, 0.05, 0.16];
+  for (const px of posts) {
     part(gg, box(0.05, 0.36, 0.05), wood, px, 0.18, 0);
-    part(gg, cyl(0.016, 0.016, 0.008, 8), mat('#efe2c4'), px, 0.27, -0.028, [Math.PI / 2, 0, 0]);
+    // Rosettes and notches cut down the street face of the post.
+    for (const y of [0.08, 0.17]) part(gg, box(0.022, 0.022, 0.006), carving, px, y, -0.026, [0, 0, Math.PI / 4]).name = 'gateCarving';
+    part(gg, cyl(0.016, 0.016, 0.008, 8), carving, px, 0.27, -0.028, [Math.PI / 2, 0, 0]).name = 'gateCarving';
   }
-  part(gg, box(0.33, 0.045, 0.04), wood, 0, 0.345, 0).name = 'gateBeam';
-  // The cart gate's two leaves and the walkers' door.
-  part(gg, box(0.135, 0.15, 0.012), wood, -0.05, 0.1, 0);
-  part(gg, box(0.06, 0.19, 0.012), wood, 0.09, 0.11, 0);
-  part(gg, box(0.32, 0.085, 0.07), wood, 0, 0.41, 0).name = 'gateDovecote';
-  for (let i = -3; i <= 3; i++) part(gg, box(0.02, 0.028, 0.074), mat(DARK_WOOD), i * 0.042, 0.41, 0);
+  part(gg, box(0.37, 0.045, 0.04), wood, 0, 0.345, 0).name = 'gateBeam';
+  for (let i = -3; i <= 3; i++) part(gg, box(0.018, 0.018, 0.006), carving, i * 0.048, 0.345, -0.022).name = 'gateCarving';
+  // Two-piece braces curving from the cart way's posts up into the beam.
+  for (const [px, side] of [[posts[0], 1], [posts[1], -1]] as const) {
+    part(gg, box(0.018, 0.05, 0.018), wood, px + side * 0.034, 0.276, 0, [0, 0, -side * 0.45]).name = 'gateBrace';
+    part(gg, box(0.018, 0.05, 0.018), wood, px + side * 0.057, 0.312, 0, [0, 0, -side * 1.05]).name = 'gateBrace';
+  }
+  // The cart gate’s two leaves, and the walkers’ door with its boarded, pierced panel above.
+  for (const lx of [-0.0955, -0.0145]) part(gg, box(0.078, 0.17, 0.012), wood, lx, 0.095, 0).name = 'gateLeaf';
+  part(gg, box(0.06, 0.19, 0.012), wood, 0.105, 0.105, 0).name = 'gateDoor';
+  part(gg, box(0.06, 0.12, 0.012), wood, 0.105, 0.262, 0).name = 'gatePanel';
+  for (const [hx, hy] of [[-0.013, 0.285], [0.013, 0.285], [0, 0.25]]) part(gg, box(0.014, 0.014, 0.004), hole, 0.105 + hx, hy, -0.008, [0, 0, Math.PI / 4]);
+  part(gg, box(0.34, 0.085, 0.07), wood, 0, 0.41, 0).name = 'gateDovecote';
+  for (let i = -3; i <= 3; i++) part(gg, box(0.02, 0.028, 0.074), hole, i * 0.045, 0.41, 0);
   part(gg, box(0.38, 0.03, 0.11), season === 'winter' ? mat(SNOW) : mat('#7a5236', { map: 'shingle' }), 0, 0.467, 0).name = 'gateRoof';
   if (inscription) nameBoard(gg, inscription, 0.3, -0.035);
 }
@@ -492,20 +508,42 @@ function balustrade(g: THREE.Object3D, x: number, len: number): void {
   for (let z = -len * 0.3; z <= len * 0.4; z += 0.055) part(g, cyl(0.006, 0.006, 0.11, 5), mat('#7a5232'), x, 0.095, z).name = 'balustrade';
 }
 
-/** A cross-stitched motif in cream on every shutter. */
-function embroiderShutters(body: THREE.Object3D, seed: number): void {
+/** A cross-stitched motif in cream on a pair of shutters, `apart` each side of `target`'s middle, their faces at `face`. */
+function stitchShutters(target: THREE.Object3D, seed: number, apart: number, face: number, scale: number): void {
   const threads = ['#f4efe4', '#e8b923'];
   const grid = motifGrid('rosette', seed % 3, threads);
   // A band of a very wide circle lies as good as flat.
   const R = 10;
   const band = { from: [-0.02, R] as [number, number], to: [0.02, R] as [number, number], front: 0.02 / R, depth: 1, repeat: 1 };
-  const geometries = threads.map((t) => [t, stitches(`shutter|${seed % 3}`, grid, t, band)] as const);
-  body.traverse((o) => {
-    if (o.name !== 'window') return;
+  for (const t of threads) {
+    const geometry = stitches(`shutter|${seed % 3}`, grid, t, band);
+    if (!geometry) continue;
     for (const side of [-1, 1]) {
-      for (const [thread, geometry] of geometries) if (geometry) part(o, geometry, mat(thread), side * 0.075, 0, 0.0108 - R).name = 'embroidery';
+      const m = part(target, geometry, mat(t), side * apart, 0, face - R * scale);
+      m.scale.setScalar(scale);
+      m.name = 'embroidery';
     }
+  }
+}
+
+/** Stitched shutters on every window built in code, and on the long house's, which are part of the model. */
+function embroiderShutters(body: THREE.Object3D, seed: number, model: LongHouseModel | undefined, large: boolean): void {
+  body.traverse((o) => {
+    if (o.name === 'window') stitchShutters(o, seed, 0.075, 0.0108, 1);
   });
+  // The model's shutters are narrower, stand by each window marker (but the back one), and end 2 cm short of it.
+  const turns = { front: Math.PI, right: Math.PI / 2, left: -Math.PI / 2 };
+  for (const w of model?.windows ?? []) {
+    if (w.face === 'back') continue;
+    const out = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), turns[w.face]);
+    const holder = new THREE.Group();
+    holder.position.copy(longHouseSpot(w.position.clone().addScaledVector(out, -0.02), large));
+    holder.rotation.y = turns[w.face];
+    // The large house is stretched along its front.
+    if (large && w.face === 'front') holder.scale.x = 1.1;
+    body.add(holder);
+    stitchShutters(holder, seed, 0.054, 0.0008, 0.6);
+  }
 }
 
 /** The inscription carved under a gate's beam, just in front of the posts on the street side. */

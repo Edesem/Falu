@@ -6,7 +6,7 @@ import { addBuilding } from '../sim/building';
 import type { HouseOptions } from '../sim/map';
 import { createInitialState } from '../sim/state';
 import { buildingKey, buildingModel, buildingModelUnmerged, type BuildingLook } from './buildings';
-import { parseLongHouse, setLongHouseModel } from './longHouse';
+import { longHouseSpot, parseLongHouse, setLongHouseModel } from './longHouse';
 import { ADULT_HEIGHT } from './scale';
 import { houseDoor } from '../sim/doors';
 import { HOUSE_STYLES, STYLE_SAMPLES, houseStyleFor, type Home } from './houseStyles';
@@ -330,5 +330,66 @@ describe('a roof hipped down at the street end', () => {
   it('stops at the wall, gate or none, so it does not hang before the windows', () => {
     const g = buildingModelUnmerged(state, { ...house, house: { ...upgraded, gate: false } }, { ...look(romanian), familyColor: undefined });
     expect(boxOfName(g, 'roofSlope').min.z).toBeGreaterThanOrEqual(boxOfName(g, 'wall').min.z - 1e-3);
+  });
+});
+
+describe('the Székely gate', () => {
+  const meshesOfGate = () => {
+    const out: THREE.Mesh[] = [];
+    build(szekely).getObjectByName('gate')!.traverse((o) => void ((o as THREE.Mesh).isMesh && out.push(o as THREE.Mesh)));
+    return out;
+  };
+  const width = (g: THREE.Object3D, name: string) => boxOfName(g, name).getSize(new THREE.Vector3()).x;
+
+  it('has braces at the post tops, a boarded panel over the walkers’ door and carved posts', () => {
+    const g = build(szekely);
+    expect(named(g, 'gateBrace')).toBeGreaterThanOrEqual(4);
+    expect(named(g, 'gatePanel')).toBe(1);
+    expect(named(g, 'gateCarving')).toBeGreaterThanOrEqual(9);
+    const [panel, door] = [boxOfName(g, 'gatePanel'), boxOfName(g, 'gateDoor')];
+    expect(panel.min.y).toBeGreaterThanOrEqual(door.max.y - 1e-4);
+    expect(panel.getCenter(new THREE.Vector3()).x).toBeCloseTo(door.getCenter(new THREE.Vector3()).x, 3);
+  });
+
+  it('has a cart way far wider than its walkers’ door', () => {
+    const g = build(szekely);
+    expect(named(g, 'gateLeaf')).toBe(2);
+    expect(width(g, 'gateLeaf')).toBeGreaterThan(width(g, 'gateDoor') * 2.2);
+  });
+
+  it('is bare timber, with the family’s colour only in the carving', () => {
+    const painted = meshesOfGate().filter((m) => (m.material as THREE.MeshStandardMaterial).color?.getHexString() === '3b6ea5');
+    expect(painted.length).toBeGreaterThan(0);
+    for (const m of painted) expect(m.name).toBe('gateCarving');
+  });
+});
+
+describe('a Kalotaszeg long house', () => {
+  it.each(['small', 'large'] as const)('has stitched shutters at the windows of the model (%s)', async (size) => {
+    const bytes = readFileSync(`${process.cwd()}/public/models/longhouse.glb`);
+    const buffer = new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength).slice().buffer;
+    const model = parseLongHouse((await new GLTFLoader().parseAsync(buffer, '')).scene);
+    setLongHouseModel(model);
+    try {
+      const opts: HouseOptions = { ...upgraded, roof: 'thatch', size };
+      const g = buildingModelUnmerged(state, { ...house, house: opts }, look(kalotaszeg));
+      expect(g.userData.model).toBe('longhouse');
+      g.updateMatrixWorld(true);
+      const body = g.getObjectByName('body')!;
+      const stitches = meshesNamed(g, 'embroidery').map((o) => new THREE.Box3().setFromObject(o, true));
+      for (const w of model.windows.filter((w) => w.face === 'front')) {
+        const at = body.localToWorld(longHouseSpot(w.position, size === 'large'));
+        // One on each shutter, just off the window, and flat against the wall.
+        const near = stitches.filter((b) => b.getCenter(new THREE.Vector3()).distanceTo(at) < 0.11);
+        expect(near.length).toBeGreaterThanOrEqual(2);
+        for (const b of near) expect(Math.abs(b.getCenter(new THREE.Vector3()).z - at.z)).toBeLessThan(0.04);
+        // The large house is stretched along its front, and its shutters with it.
+        const apart = 0.054 * (size === 'large' ? 1.1 : 1) * body.getWorldScale(new THREE.Vector3()).x;
+        for (const b of near) expect(Math.abs(b.getCenter(new THREE.Vector3()).x - at.x)).toBeCloseTo(apart, 2.7);
+      }
+      expect(named(buildingModelUnmerged(state, { ...house, house: opts }, look(romanian)), 'embroidery')).toBe(0);
+    } finally {
+      setLongHouseModel(undefined);
+    }
   });
 });
