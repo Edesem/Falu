@@ -80,6 +80,25 @@ describe('the market with generated neighbours', () => {
     expect(hits / days).toBeLessThan(N.specialtyChance + 0.03);
   });
 
+  it('a neighbour never wants what it is known for', () => {
+    const s = createFullVillage();
+    for (let i = 0; i < 500; i++) {
+      openMarket(s);
+      s.neighbours.forEach((n, k) => expect(s.market!.neighbours[k].wants).not.toBe(n.specialty));
+    }
+  });
+
+  it('the Saxon town of an old save is not known for the cloth it pays extra for', () => {
+    const s = createInitialState(5);
+    const load = (version: number, neighbours: object[] = s.neighbours): typeof s.neighbours =>
+      deserialize(JSON.stringify({ format: 'falu-save', version, state: { ...s, neighbours } })).neighbours;
+    const saxon = (list: typeof s.neighbours) => list.find((n) => n.name === 'The Saxon market town')!;
+    expect(saxon(load(12)).specialty).not.toBe('cloth');
+    // Saved again since neighbours were first generated, so the cloth specialty is in the file.
+    const kept = LEGACY_NEIGHBOURS.map((n) => ({ ...n, specialty: n.culture === 'saxon' ? ('cloth' as const) : n.specialty }));
+    expect(saxon(load(13, kept)).specialty).not.toBe('cloth');
+  });
+
   it('a market day takes the same amount of a good on every map, however many neighbours it has', () => {
     const totals = new Set(SEEDS.map((seed) => tradeLimits(generateNeighbours(seed, 'Mezőség')).reduce((a, b) => a + b, 0)));
     expect([...totals]).toEqual([N.marketLots * N.lot]);

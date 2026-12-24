@@ -90,7 +90,7 @@ export function rumourText(s: GameState, p: Place): string {
   return `${placeDef(p.kind)?.rumour ?? ''} Look ${bearing(centre, [p.x, p.y])}, ${far} from home.`;
 }
 
-/** The newest path drawn: when it changes, somewhere that was cut off is worth another look. */
+/** The newest path drawn: when it changes, somewhere that was cut off is worth another look. So it is each new season, in case the forest was cleared. */
 const lastPath = (s: GameState) => s.map.paths.at(-1)?.id ?? 0;
 
 /** Whether there is a way there from the village. Slow when there is not, so ask as seldom as possible. */
@@ -106,7 +106,7 @@ function nextUnheard(s: GameState): Place | undefined {
     .filter((q) => !isKnown(q))
     .sort((a, b) => distance(centre, a) - distance(centre, b))
     .find((p) => {
-      // Across water with no bridge yet: no use hearing of it. Looking for a way that is not there is slow, so once per path drawn.
+      // Across water with no bridge yet: no use hearing of it. Looking for a way that is not there is slow, so once per path drawn and season.
       if (p.cutOff === lastPath(s)) return false;
       if (canWalkTo(s, [p.x, p.y])) return true;
       p.cutOff = lastPath(s);
@@ -196,7 +196,10 @@ export function dailyPlaces(s: GameState): void {
   // A passing place waits for whoever is on the way there, and for its card to be answered.
   const awaited = (p: Place) => p.visitedOn === undefined && (s.events.pending?.placeId === p.id || s.villagers.some((v) => v.task?.type === 'go' && v.task.placeId === p.id));
   s.places = s.places.filter((p) => p.leavesOn === undefined || s.day < p.leavesOn || awaited(p));
-  if (s.day > 0 && s.day % balance.daysPerSeason === 0) addPassingPlace(s);
+  if (s.day > 0 && s.day % balance.daysPerSeason === 0) {
+    for (const p of s.places) delete p.cutOff;
+    addPassingPlace(s);
+  }
   const going = openPlaces(s).filter((p) => p.rumouredOn !== undefined && p.leavesOn === undefined).length;
   if (going < P.rumoursAtOnce) giveRumours(s, P.rumoursAtOnce - going);
 }
