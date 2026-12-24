@@ -91,6 +91,23 @@ describe('RegionPanel', () => {
     expect(scroll).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps Space on a village to the map, not the game’s pause', () => {
+    const store = show(placed());
+    const heard = vi.fn();
+    window.addEventListener('keydown', heard);
+    fireEvent.keyDown(screen.getByRole('button', { name: `${store.state.neighbours[0].name}: show` }), { key: ' ' });
+    window.removeEventListener('keydown', heard);
+    expect(heard).not.toHaveBeenCalled();
+  });
+
+  it('gives React no cleanup from scrolling, whatever scrolling returns', () => {
+    Element.prototype.scrollIntoView = vi.fn(() => Promise.resolve()) as unknown as Element['scrollIntoView'];
+    const store = show(placed());
+    const pick = (i: number) => fireEvent.click(screen.getByRole('button', { name: `${store.state.neighbours[i].name}: show` }));
+    pick(2);
+    expect(() => pick(1)).not.toThrow();
+  });
+
   it('writes larger on the map of a larger land, so it reads the same', () => {
     const size = (times: number) => {
       const store = placed();

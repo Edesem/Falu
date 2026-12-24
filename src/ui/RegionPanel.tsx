@@ -21,7 +21,9 @@ export function RegionPanel() {
   const found = foundNeighbours(state);
   const pickedRow = useRef<HTMLLIElement>(null);
   // Once for each pick: the panel redraws as the game runs, and must not pull back a player who has scrolled on.
-  useEffect(() => pickedRow.current?.scrollIntoView?.({ block: 'nearest' }), [picked]);
+  useEffect(() => {
+    pickedRow.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [picked]);
   const pick = (i: number) => {
     setPicked(i);
     focusOn(state.neighbours[i].x, state.neighbours[i].y);

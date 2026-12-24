@@ -46,6 +46,7 @@ export function RegionMap({ onPick }: { onPick: (i: number) => void }) {
             onKeyDown={(e) => {
               if (e.key !== 'Enter' && e.key !== ' ') return;
               e.preventDefault();
+              e.stopPropagation(); // Space is also the game's pause
               onPick(i);
             }}
           >
