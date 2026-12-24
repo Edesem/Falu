@@ -35,6 +35,11 @@ describe('the style of the land', () => {
     for (const location of REGIONS) expect(HUNGARIAN_STYLES).toContain(localStyle(village(location)));
   });
 
+  it('follows the first land an old "Between A and B" label names', () => {
+    for (let seed = 1; seed < 10; seed++) expect(localStyle(village('Between Székelyföld and Mezőség', seed))).toBe('szekely');
+    expect(localStyle(village('Between Kalotaszeg and Szilágyság'))).toBe('kalotaszeg');
+  });
+
   it('is what the families of an older save and the founders wear', () => {
     const s = deserialize(serialize(createInitialState(3, 'Falu', 'village')));
     for (const f of s.families) expect(styleOf(s, f)).toBe(f.culture === 'hungarian' ? localStyle(s) : undefined);

@@ -35,7 +35,11 @@ const seedOf = (state: GameState, text: string) => (textHash(text) ^ (state.map.
 /** The style of the land the village lies in: its founders', and that of anyone with none of their own. */
 export function localStyle(state: GameState): HungarianStyle {
   const byLocation = data.byLocation as Record<string, Weights>;
-  return pickStyle(byLocation[state.location] ?? byLocation['Mezőség'], seedOf(state, state.location));
+  // Old saves can lie "Between A and B": the first land the label names is theirs.
+  const named = Object.keys(byLocation)
+    .filter((land) => state.location.includes(land))
+    .sort((a, b) => state.location.indexOf(a) - state.location.indexOf(b));
+  return pickStyle(byLocation[named[0] ?? 'Mezőség'], seedOf(state, state.location));
 }
 
 /** What a family wears and is known by: undefined unless it is Hungarian. */
