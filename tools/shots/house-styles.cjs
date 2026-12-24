@@ -19,8 +19,8 @@ const rows = [
   { label: 'shingle', house: {} },
   { label: 'shingle + porch', house: { porch: true } },
   { label: 'thatch + porch', house: { roof: 'thatch', porch: true } },
-  { label: 'large + porch', house: { size: 'large', porch: true } },
-].map((r) => ({ label: r.label, house: { ...upgraded, ...r.house } }));
+  { label: 'large + porch', house: { size: 'large', porch: true }, back: 1.2 },
+].map((r) => ({ label: r.label, back: r.back ?? 1, house: { ...upgraded, ...r.house } }));
 
 /** Runs in the page, on the game's own modules as Vite serves them. */
 async function draw({ rows }) {
@@ -42,8 +42,8 @@ async function draw({ rows }) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const camera = new THREE.PerspectiveCamera(28, W / H, 0.1, 20);
-  camera.position.set(2.3, 1.95, -3.9);
-  camera.lookAt(0.05, 0.46, 0.1);
+  const target = new THREE.Vector3(0.05, 0.46, 0.1);
+  const eye = new THREE.Vector3(2.3, 1.95, -3.9);
 
   const sheets = {};
   for (const season of ['summer', 'winter']) {
@@ -79,6 +79,9 @@ async function draw({ rows }) {
         model.position.set(0, 0, 0);
         model.updateMatrix();
         scene.add(model);
+        // A longer house is seen from further off (`back`), so its yard fits too.
+        camera.position.copy(eye).sub(target).multiplyScalar(row.back).add(target);
+        camera.lookAt(target);
         renderer.render(scene, camera);
         ctx.drawImage(renderer.domElement, LEFT + i * W, TOP + j * H);
       }
@@ -100,6 +103,8 @@ async function main() {
     const page = await browser.newPage();
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
+    // three.js reports a shader that does not build here, and draws nothing in its place.
+    page.on('console', (m) => void (m.type() === 'error' && errors.push(m.text())));
     // A blank page on the game's origin, so the game itself does not start.
     await page.route('**/blank.html', (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>shots</title>' }));
     await page.goto(`${origin}/blank.html`);

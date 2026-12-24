@@ -109,7 +109,8 @@ describe('the screenshot sheet’s columns', () => {
   it('include every style that changes how a house looks', () => {
     const shown = STYLE_SAMPLES.map((s) => houseStyleFor(s.home));
     for (const [key, style] of Object.entries(HOUSE_STYLES)) {
-      if (style.gate || style.shutters || style.porch || style.facade) expect(shown, key).toContain(style);
+      const changesTheLook = Object.keys(style).some((field) => field !== 'source' && field !== 'checked');
+      if (changesTheLook) expect(shown, key).toContain(style);
     }
     expect(shown, 'the common house').toContain(HOUSE_STYLES.hungarian);
   });
