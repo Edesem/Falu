@@ -228,6 +228,7 @@ function runCommand(state: GameState, cmd: Command): string | null {
 function resolveDecision(state: GameState, id: number, accept: boolean, dayFraction?: number): string | null {
   const d = state.decisions.find((x) => x.id === id);
   if (!d) return 'Nothing to decide';
+  if (isLent(state, d.villagerId)) return AWAY; // the card waits until they are back
   state.decisions = state.decisions.filter((x) => x !== d);
   const v = state.villagers.find((x) => x.id === d.villagerId);
   if (!v) return null;

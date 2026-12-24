@@ -158,4 +158,16 @@ describe('hiring the band out (#853)', () => {
       expect(applyCommand(s, { type: 'hireOutBand' })).toBe('No Roma musician is free to go');
     }
   });
+
+  it('keeps the coming-of-age card waiting while they are away', () => {
+    const s = market();
+    const [player] = romaBand(s);
+    applyCommand(s, { type: 'hireOutBand' });
+    s.decisions.push({ id: 999, type: 'comingOfAge', villagerId: player.id, wish: 'fisher' });
+    for (const accept of [true, false]) {
+      expect(applyCommand(s, { type: 'resolveDecision', decisionId: 999, accept })).toBe('They are away until their errand is done');
+    }
+    expect(player.job).toBe('idle');
+    expect(s.decisions.some((d) => d.id === 999)).toBe(true);
+  });
 });
