@@ -48,6 +48,38 @@ describe('builders’ credit', () => {
     expect(barn.built?.familyId).toBe(b.familyId);
   });
 
+  it('counts a quicker builder’s work for more than a slower one’s', () => {
+    const s = village();
+    const [a, b] = twoHands(s);
+    a.job = b.job = 'builder';
+    b.skills.builder = 1; // twice the hands of a beginner, at least
+    a.skills.builder = 0;
+    const barn = site(s);
+    applyBuilderWork(s, barn.required, [a, b]);
+    expect(barn.built?.familyId).toBe(b.familyId);
+  });
+
+  it('names no family when most of the work went unrecorded, as on a site from an older save', () => {
+    const s = village();
+    const [a] = twoHands(s);
+    const barn = site(s);
+    barn.progress = barn.required * 0.95;
+    applyBuilderWork(s, barn.required, [a]);
+    expect(barn.built).toEqual({ day: 30 });
+    expect(chronicle(s)).toEqual([]);
+  });
+
+  it('gives no credit for what spills over to a site the builders have not reached', () => {
+    const s = village();
+    const [a] = twoHands(s);
+    const barn = site(s);
+    const next = addBuilding(s, 'bench', { x: 18, y: 26, rot: 0 });
+    applyBuilderWork(s, barn.required + next.required / 2, [a]);
+    expect(barn.built?.familyId).toBe(a.familyId);
+    expect(next.progress).toBeGreaterThan(0);
+    expect(next.crew).toBeUndefined();
+  });
+
   it('is earned by a villager sent to the site by order', () => {
     const s = village();
     for (const v of s.villagers) v.job = 'idle'; // no other builders

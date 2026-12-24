@@ -1021,7 +1021,7 @@ function build(s: GameState, v: Villager, t: Extract<Task, { type: 'build' }>, d
   if (!onBuildSite(s, v, t, b, s.dayClock)) return;
   const site = b as Site; // not done, so it has its work to count
   const points = dt * O.buildPointsPerSecond * speed(s, v, 'builder') * (isBuilding(site) ? buildSpeedFor(s, site.kind) : 1);
-  if (isBuilding(site)) creditWork(site, [v], Math.min(points, site.required - site.progress));
+  if (isBuilding(site)) creditWork(s, site, [v], Math.min(points, site.required - site.progress));
   site.progress = Math.min(site.required, site.progress + points);
   if (site.progress >= site.required - 1e-9) {
     markBuilt(s, site);

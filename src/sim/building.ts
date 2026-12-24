@@ -741,11 +741,12 @@ export function constructionStage(b: Building): Stage {
 
 /** Builders' daily work goes to the oldest unfinished site first, spilling over to the next. */
 export function applyBuilderWork(state: GameState, points: number, hands: readonly Villager[] = []): void {
-  for (const site of openSites(state)) {
+  for (const [i, site] of openSites(state).entries()) {
     if (points <= 0) break;
     const speed = isBuilding(site) ? buildSpeedFor(state, site.kind) : 1;
     const spent = Math.min(points, (site.required - site.progress) / speed);
-    if (isBuilding(site)) creditWork(site, hands, spent * speed);
+    // The hands are on the first site: what spills over is nobody's until they walk there.
+    if (i === 0 && isBuilding(site)) creditWork(state, site, hands, spent * speed);
     site.progress += spent * speed;
     points -= spent;
     if (site.progress >= site.required - 1e-9) markBuilt(state, site);
