@@ -8,7 +8,8 @@
  */
 import balance from './balance.json';
 import { YEAR_DAYS } from './calendar';
-import { addLog, type GameState } from './state';
+import { craftBonus } from './cultures';
+import { addLog, type GameState, type WorkJob } from './state';
 import { goodName, productDefs } from './workshops';
 
 const F = balance.fame;
@@ -64,7 +65,9 @@ export function addFame(state: GameState, id: string, points: number): void {
   if (!canBeFamous(id) || points <= 0) return;
   const r = record(state, id);
   const before = levelOf(r.points);
-  r.points += points;
+  // A village known for this craft wins its name faster, however the points are won.
+  const trade = productDefs()[id].trade as WorkJob | undefined;
+  r.points += points * (1 + (trade && craftBonus(state, trade) > 1 ? balance.cultures.village.fameBoost : 0));
   r.lastMade = Math.max(r.lastMade ?? 0, state.day); // fame won today (a sale, a prize) starts a new year of grace
   const level = levelOf(r.points);
   if (level > before) {
