@@ -5,7 +5,7 @@ import { fadeFriendships } from './friendship';
 import { friendsGift, lapseHelpAsk, offerHelpAsk, settleHelpers, type BigBuild } from './helpers';
 import { settleProject, type ProjectKind } from './jointProject';
 import type { Holder } from './marketRights';
-import { courtNewcomers } from './rivals';
+import { courtNewcomers, hireFirst } from './rivals';
 import { regionalFairDay, type FairRecord } from './regionalFair';
 import type { GameState } from './state';
 
@@ -48,6 +48,7 @@ export function regionalDay(state: GameState): void {
   settleDeal(state);
   regionalFairDay(state);
   courtNewcomers(state);
+  hireFirst(state); // after the fair, which may have opened a market of its own
   lapseHelpAsk(state);
   offerHelpAsk(state);
   friendsGift(state);

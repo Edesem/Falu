@@ -38,6 +38,11 @@ export function courtNewcomers(state: GameState): void {
   if (!family) return;
   if (state.regional?.courted) {
     const { neighbour, until } = state.regional.courted;
+    // A neighbour who has meanwhile become a sworn friend takes the invitation back.
+    if (friendshipOf(state.neighbours[neighbour]) >= R.friendFrom) {
+      delete state.regional.courted;
+      return;
+    }
     if (state.day < until) return;
     delete state.regional.courted;
     state.settlers = undefined;
@@ -52,12 +57,20 @@ export function courtNewcomers(state: GameState): void {
   regionalOf(state).courted = { surname: family.surname, neighbour, until: state.day + R.days };
 }
 
-/** The neighbour that has already hired this trade from today's market, if one has: one trade at most, and the same all day. */
-export function hiredAway(state: GameState, trade: string): number | undefined {
+/** On a market day, whether the rival has got to one of the crafts first. Settled once, so learning another moves nothing. */
+export function hireFirst(state: GameState): void {
+  const { market } = state;
   const neighbour = rival(state);
-  if (neighbour === undefined || state.market?.day !== state.day) return undefined;
+  if (neighbour === undefined || market?.day !== state.day || market.taken) return;
   const rng = draw(state, `hire:${state.day}`);
-  if (rng() >= R.hireChance) return undefined;
+  if (rng() >= R.hireChance) return;
   const trades = hireableTrades(state);
-  return trades[Math.floor(rng() * trades.length)] === trade ? neighbour : undefined;
+  if (trades.length) market.taken = { trade: trades[Math.floor(rng() * trades.length)], neighbour };
+}
+
+/** The neighbour that has already hired this trade from today's market, if one has. */
+export function hiredAway(state: GameState, trade: string): number | undefined {
+  const { market } = state;
+  if (!ambitious(state) || market?.day !== state.day || market.taken?.trade !== trade) return undefined;
+  return market.taken.neighbour;
 }

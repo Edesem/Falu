@@ -137,5 +137,7 @@ describe('a courted family', () => {
       s.regional = { courted: { surname: 'Pop', neighbour: 0, until: s.day + 3 } };
     });
     expect(document.body.textContent).toMatch(/has invited them too.*3 days/);
+    fireEvent.click(screen.getByRole('button', { name: /minimi/i }));
+    expect(document.body.textContent).toMatch(/3 days to answer/);
   });
 });

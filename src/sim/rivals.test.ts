@@ -2,9 +2,10 @@ import balance from './balance.json';
 import { YEAR_DAYS } from './calendar';
 import { applyCommand } from './commands';
 import { askToSettle } from './festival';
+import { optionProblem } from './events';
 import { openMarket } from './market';
 import { hireableTrades, hireProblem } from './purchases';
-import { courtNewcomers, hiredAway, rival } from './rivals';
+import { courtNewcomers, hireFirst, hiredAway, rival } from './rivals';
 import { deserialize, serialize } from './save';
 import { createFullVillage, type Competition, type FamilyCandidate, type GameState } from './state';
 import { takenSurnames } from './surnames';
@@ -103,6 +104,33 @@ describe('courting newcomers', () => {
     expect(s.settlers).toBeDefined();
   });
 
+  it('starts a new deadline for a surname drawn again', () => {
+    const s = courted();
+    const name = s.settlers!.surname;
+    s.day += R.days - 1;
+    applyCommand(s, { type: 'answerSettlers', accept: false });
+    expect(s.regional!.courted).toBeUndefined();
+    s.settlers = family(name);
+    courtNewcomers(s);
+    expect(s.regional!.courted!.until).toBe(s.day + R.days);
+  });
+
+  it('is withdrawn by a neighbour who has become a sworn friend', () => {
+    const s = courted();
+    s.neighbours[0].friendship = R.friendFrom;
+    s.day += R.days;
+    courtNewcomers(s);
+    expect(s.settlers).toBeDefined();
+    expect(s.regional!.courted).toBeUndefined();
+  });
+
+  it('brings no family by an event either while it is quiet', () => {
+    const s = village();
+    s.regional = { quietUntil: s.day + 2 };
+    const option = { label: 'x', effects: [{ kind: 'newcomer' as const }] };
+    expect(optionProblem(s, option as never)).toMatch(/so soon/);
+  });
+
   it('is called off when Ambitious is left, and survives a save', () => {
     const s = courted();
     expect(deserialize(serialize(s)).regional).toEqual(s.regional);
@@ -121,6 +149,7 @@ describe('hiring', () => {
     s.resources.coins = 1000;
     for (;;) {
       openMarket(s);
+      hireFirst(s);
       if (Boolean(hireableTrades(s).find((t) => hiredAway(s, t) !== undefined)) === taken) return s;
       s.day += 1;
     }
@@ -135,6 +164,19 @@ describe('hiring', () => {
     s.resources.coins = 0;
     expect(hiredAway(s, gone[0])).toBe(0);
     for (const t of hireableTrades(s).filter((t) => t !== gone[0])) expect(hiredAway(s, t)).toBeUndefined();
+  });
+
+  it('keeps the same one taken when a craft is learned mid-market', () => {
+    const s = village();
+    s.progression.taken.push('bakery');
+    for (;;) {
+      openMarket(s);
+      hireFirst(s);
+      if (hiredAway(s, 'baker') === 0) break;
+      s.day += 1;
+    }
+    s.progression.taken.push('dairy', 'embroidery', 'carving');
+    expect(hireableTrades(s).filter((t) => hiredAway(s, t) !== undefined)).toEqual(['baker']);
   });
 
   it('is untouched outside Ambitious', () => {

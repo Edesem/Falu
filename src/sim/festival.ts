@@ -776,6 +776,8 @@ export function answerSettlers(state: GameState, accept: boolean): string | null
   const clash = accept ? surnameClash(state, [c]) : null;
   if (clash) return clash;
   state.settlers = undefined;
+  // Answered: the same name drawn again is a new invitation, not this one's.
+  if (state.regional) delete state.regional.courted;
   const free = state.buildings.some((b) => b.kind === 'house' && b.done && b.familyId === undefined);
   if (accept && !free) return 'The empty house has been taken';
   if (accept) welcomeFamily(state, c);

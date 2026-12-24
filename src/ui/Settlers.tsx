@@ -11,11 +11,13 @@ export function Settlers() {
   const c = game.state.settlers;
   const [minimized, setMinimized] = useMinimized('settlers', c ? [c.surname, ...c.members.map((m) => m.name)].join(' ') : '');
   if (!c) return null;
-  const courted = game.state.regional?.courted;
+  const courted = game.state.regional?.courted?.surname === c.surname ? game.state.regional.courted : undefined;
+  const days = courted ? courted.until - game.state.day : 0;
+  const left = `${days} ${days === 1 ? 'day' : 'days'}`;
   if (minimized) {
     return (
       <MinimizedBar label="the family" className="alert-min" onClick={() => setMinimized(false)}>
-        The {c.surname} family asks to settle
+        The {c.surname} family asks to settle{courted && ` · ${left} to answer`}
       </MinimizedBar>
     );
   }
@@ -36,10 +38,10 @@ export function Settlers() {
         <div>
           <FieldFood culture={c.culture} room={storageCap(game.state) - game.state.resources.food} />
         </div>
-        {courted?.surname === c.surname && (
+        {courted && (
           <p>
             <b>
-              {game.state.neighbours[courted.neighbour].name} has invited them too. Answer within {courted.until - game.state.day} {courted.until - game.state.day === 1 ? 'day' : 'days'}, or they go there.
+              {game.state.neighbours[courted.neighbour].name} has invited them too. Answer within {left}, or they go there.
             </b>
           </p>
         )}
