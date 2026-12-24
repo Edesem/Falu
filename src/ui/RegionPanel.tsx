@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { FairSection } from './FairSection';
 import balance from '../sim/balance.json';
 import { calendarOf, capitalise } from '../sim/calendar';
 import type { Command } from '../sim/commands';
@@ -44,6 +45,7 @@ export function RegionPanel() {
       <h2>Region</h2>
       {!found.length && <p>You know of no other village yet. Send someone into the mist to look.</p>}
       {found.length > 0 && <RegionMap onPick={pick} />}
+      <FairSection />
       <ul className="region-rows">
         {found.map((i) => {
           const n = state.neighbours[i];
