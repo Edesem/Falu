@@ -4,17 +4,21 @@ import { addBuilding } from './building';
 import { festivalScore, generateCandidate, holdFestival } from './festival';
 import { addFame, decayFame, fameLevel, famePoints, fameProgress, fameProducts, fameSellFactor } from './fame';
 import { ambitionProgress, availableAmbitions } from './goals';
-import { marketPrice, NEIGHBOUR_VILLAGES, neighbourToday, openMarket, trade } from './market';
+import { marketPrice, neighbourToday, openMarket, trade } from './market';
 import { deserialize, serialize } from './save';
 import { createFullVillage, type GameState, type WorkJob } from './state';
 import { advanceDay } from './tick';
+import { knownNeighbours } from './testing/knownNeighbours';
+
+const village = () => knownNeighbours(createFullVillage());
+const KNOWN = village().neighbours.map((n) => ({ ...n, fair: n.culture === 'saxon' }));
 
 const D = balance.daysPerSeason;
 const YEAR = 4 * D;
 
 /** A village with a done bakery (learned), a baker, and flour in the store. */
 function bakery(bakers = 1): GameState {
-  const s = createFullVillage();
+  const s = village();
   for (const v of s.villagers) v.job = 'idle';
   const adults = s.villagers.filter((v) => v.age >= balance.work.minWorkingAge);
   adults.slice(0, bakers).forEach((v) => {
@@ -229,7 +233,7 @@ describe('fame pays', () => {
     expect(marketPrice(s, n, 'bread', 'sell')).toBeCloseTo(plain * 1.08, 1);
     expect(marketPrice(s, n, 'wood', 'sell')).toBe(wood);
     expect(marketPrice(s, n, 'bread', 'buy')).toBeGreaterThan(0);
-    expect(NEIGHBOUR_VILLAGES.length).toBeGreaterThan(0);
+    expect(KNOWN.length).toBeGreaterThan(0);
   });
 
   it('adds a festival point for each level when the product is on the table', () => {
@@ -301,7 +305,7 @@ describe('fame pays', () => {
   });
 
   it('ordinary newcomers never come with a trade the village has no workshop for', () => {
-    const s = createFullVillage();
+    const s = village();
     for (let i = 0; i < 300; i++) {
       const c = generateCandidate(s, [])!;
       expect(c.trade.some((j) => ['baker', 'cheesemaker', 'embroiderer'].includes(j))).toBe(false);

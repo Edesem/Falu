@@ -11,6 +11,7 @@ import { homeDoor } from './orders';
 import { calendarOf } from './calendar';
 import { dropUnknown as dropUnknownGoals, fillGoals, newAmbitions, newGoals } from './goals';
 import { newEvents } from './events';
+import { LEGACY_NEIGHBOURS } from './neighbours';
 import { newProgression, takePresent, TIERS } from './progression';
 import { placeDef, placeHiddenPlaces } from './places';
 import { placeEntranceSign } from './sign';
@@ -119,6 +120,8 @@ export function deserialize(json: string): GameState {
   state.fame ??= {};
   state.villageName ??= start.defaultVillageName;
   state.location ??= villageLocation(1);
+  // Before version 13 every village had the same three neighbours: it keeps the ones it knows.
+  if (data.version < 13) state.neighbours = LEGACY_NEIGHBOURS.map((n) => ({ ...n }));
   // Version 1 saves come from before marriages: each family's first two members are its couple.
   if (data.version === 1) {
     // Departures before this version were already told in their season.

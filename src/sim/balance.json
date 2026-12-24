@@ -692,6 +692,21 @@
     "laterMaxMinutes": 20,
     "checkYears": 2
   },
+  "neighbours": {
+    "count": { "min": 3, "max": 6 },
+    "cultures": {
+      "Barcaság": { "saxon": 0.5, "romanian": 0.3, "hungarian": 0.2 },
+      "Mezőség": { "hungarian": 0.45, "romanian": 0.45, "saxon": 0.1 },
+      "Szilágyság": { "hungarian": 0.45, "romanian": 0.45, "saxon": 0.1 },
+      "Kalotaszeg": { "romanian": 0.55, "hungarian": 0.35, "saxon": 0.1 },
+      "Székelyföld": { "hungarian": 0.85, "romanian": 0.05, "saxon": 0.1 }
+    },
+    "specialties": ["food", "wood", "reed", "clay", "stone", "cloth"],
+    "specialtyChance": 0.6,
+    "sizes": { "small": 0.4, "middling": 0.4, "large": 0.2 },
+    "lot": 10,
+    "marketLots": 6
+  },
   "cultures": {
     "identityShare": 0.6,
     "saxonFamiliesForPerks": 2,
