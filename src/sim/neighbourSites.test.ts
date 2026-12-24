@@ -118,6 +118,18 @@ describe('the market before and after finding a neighbour', () => {
     expect(tradeLeft(s, 0, 'wood')).toBe(balance.market.limitPerGood - 10);
   });
 
+  it('never takes more than the day total, though more villages are found while it is open', () => {
+    const s = createInitialState(17);
+    expect(s.neighbours.length).toBe(6);
+    for (const i of [0, 1, 2]) find(s, i);
+    openMarket(s);
+    s.resources.wood = 200;
+    for (const i of [0, 1, 2]) expect(trade(s, i, 'wood', -20)).toBeNull();
+    for (const i of [3, 4, 5]) find(s, i);
+    for (const i of [3, 4, 5]) expect(tradeLeft(s, i, 'wood')).toBe(0);
+    expect(tradeLeft(s, 3, 'stone')).toBeGreaterThan(0);
+  });
+
   it('takes more of a good the more villages are known, up to the same total', () => {
     const s = createInitialState(17);
     openMarket(s);
@@ -176,6 +188,16 @@ describe('neighbour spots', () => {
     const n = s.neighbours[0];
     reveal(s, n.x + N.radius, n.y, 2);
     expect(isExplored(s, n.x, n.y)).toBe(false);
+    noticeNeighbours(s);
+    expect(n.foundOn).toBe(s.day);
+  });
+
+  it('are found by a single fog cell on a diagonal of their ground', () => {
+    const s = bare();
+    const n = s.neighbours[0];
+    const at = N.radius * 0.65; // inside the circle, between the four points along the axes
+    reveal(s, (Math.floor((n.x + at) / balance.fog.cell) + 0.5) * balance.fog.cell, (Math.floor((n.y + at) / balance.fog.cell) + 0.5) * balance.fog.cell, 0.1);
+    expect(isExplored(s, n.x + at, n.y + at)).toBe(true);
     noticeNeighbours(s);
     expect(n.foundOn).toBe(s.day);
   });
