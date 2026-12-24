@@ -915,7 +915,7 @@ The active goals sit in a compact strip at the left edge of the village view (bo
 
 ## Churches (as built)
 
-Six churches, one per denomination, in the build menu's own **Churches** tab: Roman Catholic, Reformed, Unitarian, Lutheran, Orthodox and Greek Catholic. Any village may build any of them, and as many as it likes; none is tied to a culture. They go on any open ground. One Know-how node (*Churches*, Hearth & festivals, Large village, 5 new houses, 8 Renown) opens all six. Each different finished church adds `churchPoints` to the beauty score; a second one of the same denomination adds nothing. Only the outside is drawn: nobody goes in. A culture's church is needed to claim its identity (see Claiming an identity), so an identity waits for the Large village that can learn them. They do not yet count for tiers or festivals (see Open questions).
+Six churches, one per denomination, in the build menu's own **Churches** tab: Roman Catholic, Reformed, Unitarian, Lutheran, Orthodox and Greek Catholic. Any village may build any of them, and as many as it likes, whatever its people; only claiming an identity looks at which one stands. They go on any open ground. One Know-how node (*Churches*, Hearth & festivals, Large village, 5 new houses, 8 Renown) opens all six. Each different finished church adds `churchPoints` to the beauty score; a second one of the same denomination adds nothing. Only the outside is drawn: nobody goes in. A culture's own church is needed to claim its identity (see Claiming an identity), so an identity waits for the Large village that can learn them. They do not yet count for tiers or festivals (see Open questions).
 
 | Church | Built of | What it looks like | Drawn after |
 | --- | --- | --- | --- |
