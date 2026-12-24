@@ -227,3 +227,16 @@ describe('a large house site', () => {
     expect(back).toBeGreaterThan(1.8);
   });
 });
+
+describe('a worn house', () => {
+  it('looks different from a sound one, and is redrawn when it wears out', () => {
+    const s = createInitialState(1, 'x');
+    const b = addBuilding(s, 'house', { x: 30, y: 30, rot: 0.4 }, { done: true });
+    for (const porch of [true, false]) {
+      b.house = { size: 'small', roof: 'thatch', porch, shutters: '#3b6ea5' };
+      expect(buildingKey(b, { ...look, worn: true })).not.toBe(buildingKey(b, look));
+      expect(buildingModelUnmerged(s, b, { ...look, worn: true }).getObjectByName('wear')).toBeDefined();
+      expect(buildingModelUnmerged(s, b, look).getObjectByName('wear')).toBeUndefined();
+    }
+  });
+});

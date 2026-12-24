@@ -364,3 +364,56 @@ describe('loading the model', () => {
     warn.mockRestore();
   });
 });
+
+describe('the wear on a worn house', () => {
+  /** World boxes of the wear's plaster patches and boards, and of every window, with the house unrotated. */
+  async function boxes(options: Partial<HouseOptions>, loaded: boolean) {
+    if (loaded) setLongHouseModel(await modelFromDisk());
+    const { s, b } = houseWith(options);
+    b.rot = 0;
+    const g = buildingModelUnmerged(s, b, { ...look, worn: true });
+    g.updateMatrixWorld(true);
+    const box = (o: THREE.Object3D) => new THREE.Box3().setFromObject(o, true);
+    const windows: THREE.Box3[] = [];
+    g.traverse((o) => {
+      if (o.name === 'window') windows.push(box(o));
+    });
+    const wear = g.getObjectByName('wear')!;
+    return { g, windows, patches: wear.children.filter((c) => c.name === 'patch').map(box), boards: wear.children.filter((c) => c.name === 'board').map(box) };
+  }
+
+  it('keeps the fallen plaster clear of the windows', async () => {
+    for (const size of ['small', 'large'] as const) {
+      const code = await boxes({ size, porch: false }, false);
+      for (const p of code.patches) for (const w of code.windows) expect(p.intersectsBox(w)).toBe(false);
+      // The model's windows are its `glass` mesh; the patches must stay under its sills.
+      const model = await boxes({ size, porch: true }, true);
+      const sill = Math.min(...longHouseModel()!.windows.map((w) => longHouseSpot(w.position, size === 'large').y)) - 0.075;
+      const ground = new THREE.Box3().setFromObject(model.g.getObjectByName('body')!, true).min.y;
+      for (const p of model.patches) expect(p.max.y - ground).toBeLessThanOrEqual(sill * HOUSE_SCALE);
+      setLongHouseModel(undefined);
+    }
+  });
+
+  it('nails the boards and patches to the model’s front wall, not in front of it', async () => {
+    const { g, patches, boards } = await boxes(THATCHED_PORCH, true);
+    const body = g.getObjectByName('body')!;
+    const wall = body.position.z + (-LONG_HOUSE.length / 2 + LONG_HOUSE.shiftZ) * HOUSE_SCALE;
+    const front = [...patches, ...boards].filter((p) => p.max.x - p.min.x > p.max.z - p.min.z);
+    expect(front.length).toBeGreaterThan(2);
+    for (const p of front) expect(wall - p.max.z).toBeLessThan(0.02 * HOUSE_SCALE);
+  });
+});
+
+describe('the plaster patches of a worn house built in code', () => {
+  it('show above the stone plinth', () => {
+    const { s, b } = houseWith({ porch: false });
+    b.rot = 0;
+    const g = buildingModelUnmerged(s, b, { ...look, worn: true });
+    g.updateMatrixWorld(true);
+    const body = g.getObjectByName('body')!;
+    const patches = g.getObjectByName('wear')!.children.filter((c) => c.name === 'patch');
+    expect(patches.length).toBe(4);
+    for (const p of patches) expect(new THREE.Box3().setFromObject(p, true).min.y - body.getWorldPosition(new THREE.Vector3()).y).toBeGreaterThanOrEqual(0.07 * HOUSE_SCALE - 1e-6);
+  });
+});

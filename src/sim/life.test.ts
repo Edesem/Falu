@@ -126,6 +126,31 @@ describe('old age', () => {
     expect(person(s, 'Erzsébet').spouseId).toBeUndefined();
   });
 
+  it('remembers that the one left behind is widowed', () => {
+    const s = createFullVillage();
+    const istvan = person(s, 'István');
+    istvan.age = 90;
+    deaths(s, (() => {
+      let first = true;
+      return () => (first ? ((first = false), 0) : 0.999);
+    })());
+    expect(s.villagers).not.toContain(istvan);
+    expect(person(s, 'Erzsébet').widowed).toBe(true);
+    expect(person(s, 'Anna').widowed).toBeUndefined();
+  });
+
+  it('a widow who marries again is widowed no longer', () => {
+    const s = createFullVillage();
+    const ilona = addVillager(s, 'Pădurariu', 'Ilona', 30, 'f');
+    ilona.widowed = true;
+    const peter = person(s, 'Péter');
+    ilona.betrothedId = peter.id;
+    peter.betrothedId = ilona.id;
+    weddings(s);
+    expect(ilona.spouseId).toBe(peter.id);
+    expect(ilona.widowed).toBeUndefined();
+  });
+
   it('when the last of a family dies, the family line ends and the house stands empty', () => {
     const s = createFullVillage();
     const f = fam(s, 'Pădurariu');

@@ -4,12 +4,13 @@ import { treesWithin } from './nodeIndex';
 import { treeStage, type GameNode } from './nodes';
 import { distanceToPaths } from './paths';
 import { activeFamilies, type GameState } from './state';
+import { wornHouses } from './upkeep';
 import { familyMood } from './winter';
 
 const B = balance.beauty;
 
 export interface BeautyPart {
-  id: 'trees' | 'paths' | 'families' | 'churches';
+  id: 'trees' | 'paths' | 'families' | 'churches' | 'repairs';
   /** What the Village panel shows next to the points. */
   label: string;
   points: number;
@@ -65,7 +66,10 @@ export function beautyScore(state: GameState): { total: number; parts: BeautyPar
     { id: 'families', label: 'Content families', points: content * B.contentPoints, hint: 'Keep families warm, fed and housed' },
     { id: 'churches', label: 'Churches', points: churches * B.churchPoints, hint: 'Build one church of each kind' },
   ];
-  return { total: Math.round(parts.reduce((t, p) => t + p.points, 0)), parts };
+  // Listed only when there is something to mend.
+  const worn = wornHouses(state).length;
+  if (worn) parts.push({ id: 'repairs', label: 'Worn houses', points: -worn * balance.upkeep.wornBeauty, hint: 'Repair them from their house cards' });
+  return { total: Math.max(0, Math.round(parts.reduce((t, p) => t + p.points, 0))), parts };
 }
 
 /** Just the number. */

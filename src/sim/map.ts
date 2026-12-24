@@ -175,7 +175,9 @@ export interface Building {
   built?: { day: number; familyId?: number };
   familyId?: number;
   house?: HouseOptions;
-  /** An upgrade the builders are raising on this finished house. */
+  /** The day this house was last made sound, if not the day it was built (see `upkeep.ts`). */
+  repairedOn?: number;
+  /** An upgrade or repair the builders are working on at this finished house. */
   upgrade?: PendingUpgrade;
   /** Days of content family life this house has stored up in decorations (see `decor.ts`). Absent: none. */
   pride?: number;

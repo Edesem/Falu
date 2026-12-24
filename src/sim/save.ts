@@ -22,7 +22,7 @@ import { vineQuality } from './vintage';
 import { activeFamilies, addLog, emptyFono, marryFoundingCouple, villageLocation, type GameState } from './state';
 
 const FORMAT = 'falu-save';
-const VERSION = 14;
+const VERSION = 15;
 /** What a version 4 save is given: everything that was ever locked except the quarry and the gatherer's hut, which are earned. */
 const V4_UNLOCKED = ['woodcutterHut', 'street', 'storehouse'];
 /** What a full tree held before version 8. */
@@ -265,11 +265,16 @@ export function deserialize(json: string): GameState {
     placeNeighbours(state);
     for (const n of state.neighbours) n.foundOn = state.day;
   }
+  // Before version 15 houses did not age: every one is taken as sound on the day the save is loaded.
+  if (data.version < 15) for (const b of state.buildings) if (b.kind === 'house' && b.done) b.repairedOn = state.day;
   dropUnknownGoals(state);
   // Before version 13 the planting goal counted every planted tree; now only those planted since it began.
   if (data.version < 13) for (const g of state.goals.active) if (g.id === 'plantTrees') g.baseline = 0;
   // Lines of news arrived without a kind, and without a save-version bump.
   for (const e of state.log) e.kind ??= oldLogKind(e);
+  // Widows were not recorded before: a mother with no husband is one. Births need a husband, so nobody else is caught; a widow with no children left no trace and loads as unmarried.
+  const mothers = new Set(state.villagers.map((v) => v.motherId));
+  for (const v of state.villagers) if (v.spouseId === undefined && mothers.has(v.id)) v.widowed = true;
   // The cellar's quality arrived without a save-version bump: wine already in store is judged once, by the vines worked now.
   if ((state.products.wine ?? 0) > 0) state.wineQuality ??= vineQuality(state);
   judgePreparedWine(state);

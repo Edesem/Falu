@@ -206,6 +206,8 @@ function marry(state: GameState, man: Villager, woman: Villager): void {
   woman.familyId = man.familyId;
   woman.spouseId = man.id;
   man.spouseId = woman.id;
+  delete woman.widowed;
+  delete man.widowed;
   // Her coming-of-age wish belonged to her old family's household; an idle bride takes up his family's trade.
   state.decisions = state.decisions.filter((d) => d.villagerId !== woman.id);
   // Away on an errand she only looks idle: the job she held is hers, and a bride who had none joins once she is back.
@@ -311,7 +313,10 @@ function homesForOrphans(state: GameState, dying: Villager): Map<Villager, numbe
 export function forgetPartners(state: GameState): void {
   const here = new Set(state.villagers.map((v) => v.id));
   for (const v of state.villagers) {
-    if (v.spouseId !== undefined && !here.has(v.spouseId)) v.spouseId = undefined;
+    if (v.spouseId !== undefined && !here.has(v.spouseId)) {
+      v.spouseId = undefined;
+      v.widowed = true;
+    }
     if (v.betrothedId !== undefined && !here.has(v.betrothedId)) v.betrothedId = v.betrothedOnDay = undefined;
   }
 }
