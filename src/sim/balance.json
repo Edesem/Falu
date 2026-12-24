@@ -87,7 +87,7 @@
     },
     "fruitGrower": {
       "resource": null,
-      "perDay": { "spring": 0, "summer": 1, "autumn": 1.5, "winter": 0 }
+      "perDay": { "spring": 0, "summer": 2, "autumn": 3, "winter": 0 }
     },
     "distiller": {
       "resource": null,
@@ -944,8 +944,8 @@
         "sell": 0.9
       },
       "palinka": {
-        "buy": 22,
-        "sell": 14
+        "buy": 27,
+        "sell": 18
       },
       "carving": {
         "buy": 10,

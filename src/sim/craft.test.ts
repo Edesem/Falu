@@ -136,3 +136,16 @@ describe('goods set aside for a festival', () => {
     expect(storedCraft(s, 'cheese')).toBeCloseTo(1);
   });
 });
+
+describe('working together', () => {
+  it('gets four skilled bakers a better price per loaf than one as skilled alone', () => {
+    const price = (n: number) => {
+      const s = bakers(n, { skill: balance.work.maxSkill });
+      blendCraft(s, 'bread', 1, craftToday(s, 'baker').quality);
+      s.products.bread = 10;
+      openMarket(s);
+      return marketPrice(s, neighbourToday(s, 0), 'bread', 'sell');
+    };
+    expect(price(4)).toBeGreaterThan(price(1));
+  });
+});
