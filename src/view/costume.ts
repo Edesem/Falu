@@ -110,27 +110,40 @@ export function costumeProblems(costume: Costume): string[] {
   const paletteNamed = (name: string, where: string) => {
     if (!palettes[name]?.length) problems.push(`${where}: no palette "${name}"`);
   };
+  /** A choice made per villager needs a salt, or `hash2` gives everyone the same one. */
+  const salted = (salt: unknown, where: string) => {
+    if (!Number.isFinite(salt)) problems.push(`${where}: salt must be a number`);
+  };
   const names = (c: Choice) => (typeof c === 'string' ? [c] : [c.then, c.else]);
   const check = (d: Partial<Dress>, side: 'women' | 'men', where: string) => {
     for (const key of Object.keys(d)) if (!GARMENTS[side].includes(key)) problems.push(`${where}.${key}: ${side} have no such garment`);
     for (const key of ['shirt', 'legs', 'vest', 'belt', 'apron', 'hatColor', 'hatBand'] as const) {
       const c = d[key];
       if (typeof c === 'string') hex(c, `${where}.${key}`);
-      else if (c) paletteNamed(c.pick, `${where}.${key}`);
+      else if (c) {
+        paletteNamed(c.pick, `${where}.${key}`);
+        salted(c.salt, `${where}.${key}`);
+      }
     }
     if (Array.isArray(d.skirt)) {
       if (!d.skirt.length) problems.push(`${where}.skirt: no bands`);
       d.skirt.forEach((c) => hex(c, `${where}.skirt`));
     } else if (d.skirt) {
       paletteNamed(d.skirt.mix, `${where}.skirt`);
+      salted(d.skirt.salt, `${where}.skirt`);
       if (!(d.skirt.fewest >= 1 && d.skirt.fewest <= d.skirt.most)) problems.push(`${where}.skirt: fewest must be from 1 to most`);
     }
     const shapes = { hat: HATS, facialHair: FACIAL_HAIR, footwear: FOOTWEAR };
     for (const key of ['hat', 'facialHair', 'footwear'] as const) {
       const c = d[key];
       if (c === undefined) continue;
+      if (typeof c !== 'string') {
+        salted(c.salt, `${where}.${key}`);
+        if (!(typeof c.chance === 'number' && c.chance >= 0 && c.chance <= 1)) problems.push(`${where}.${key}: chance must be from 0 to 1`);
+      }
       for (const name of names(c)) if (!(shapes[key] as readonly string[]).includes(name)) problems.push(`${where}.${key}: no shape "${name}"`);
     }
+    if (d.longShirt !== undefined && typeof d.longShirt !== 'boolean') problems.push(`${where}.longShirt: true or false`);
   };
   /** A headscarf is all cloth, so it needs a colour of its own. */
   const kerchief = (d: Partial<Dress>, where: string) => {
