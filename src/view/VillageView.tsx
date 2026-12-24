@@ -33,6 +33,7 @@ import { aside } from '../sim/solid';
 import { createWalkers } from './walker';
 import { applyCameraView, applyFigureViews, cameraView, figureViews } from './viewSnapshot';
 import { buildGhost, disposeGhost, ghostKey, ghostPose } from './buildingGhost';
+import { isMature } from '../sim/vintage';
 import { buildingKey, buildingModel, fonoGlass, litGlass, plotFences, type BuildingLook } from './buildings';
 import { obbCorners, type Obb } from '../sim/geom';
 import { toolPreview } from './toolPreview';
@@ -670,7 +671,7 @@ export function VillageView() {
         present.add(b.id);
         const fam = s.families.find((f) => f.id === b.familyId);
         const kinds = b.kind === 'house' && b.done ? decorationsOf(s, b) : [];
-        const look: BuildingLook = { season: now, familyColor: fam?.color, inhabited: !!fam && fam.leftOnDay === undefined, festive, decor: b.prideCulture && kinds.length ? { culture: b.prideCulture, kinds } : undefined };
+        const look: BuildingLook = { season: now, familyColor: fam?.color, inhabited: !!fam && fam.leftOnDay === undefined, festive, decor: b.prideCulture && kinds.length ? { culture: b.prideCulture, kinds } : undefined, young: b.kind === 'vineyard' && !isMature(s, b) };
         // A sign also follows the village's name and tier, and the barn grows with the tier.
         const written = b.kind === 'villageSign' ? `|${s.villageName}|${s.progression.tier}` : b.kind === 'villageHall' ? `|${hallKey(s.progression.tier)}` : '';
         const key = `${buildingKey(b, look)}|${fam?.cold}|${fam?.hungry}${written}`;

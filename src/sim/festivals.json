@@ -420,6 +420,15 @@
           "cost": {
             "cheese": 4
           }
+        },
+        {
+          "id": "wine",
+          "label": "New wine for Márton: 5 wine",
+          "part": "feast",
+          "points": 35,
+          "cost": {
+            "wine": 5
+          }
         }
       ],
       "mood": [

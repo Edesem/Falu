@@ -1,0 +1,114 @@
+import balance from './balance.json';
+import { addBuilding, jobCapacity } from './building';
+import { YEAR_DAYS } from './calendar';
+import { fameLevel, famePoints } from './fame';
+import { marketGoods, marketPrice, neighbourToday, openMarket, trade } from './market';
+import { createFullVillage, type GameState } from './state';
+import { advanceDay } from './tick';
+import { isMature, wineQuality } from './vintage';
+import { sharedPlace } from './workShare';
+import { addStock, stockOf, visibleProducts, workshopStatus } from './workshops';
+
+const MATURE = balance.vineyard.matureYears * YEAR_DAYS;
+
+/** A village with a press house and a vineyard built `ageDays` ago, whose adults are idle but for `vintners`. */
+function wineVillage(vintners: number, ageDays = MATURE, { press = true } = {}): GameState {
+  const s = createFullVillage();
+  s.day = MATURE + 1;
+  const vineyard = addBuilding(s, 'vineyard', { x: 14, y: 14, rot: 0 }, { done: true });
+  vineyard.built = { day: s.day - ageDays };
+  if (press) addBuilding(s, 'pressHouse', { x: 20, y: 14, rot: 0 }, { done: true });
+  s.progression.taken.push('vineyard', 'pressHouse');
+  for (const v of s.villagers) v.job = 'idle';
+  const adults = s.villagers.filter((v) => v.age >= balance.work.minWorkingAge);
+  adults.slice(0, vintners).forEach((v) => (v.job = 'vintner'));
+  for (const v of adults) v.skills = {};
+  s.resources.food = 200;
+  s.resources.wood = 200;
+  return s;
+}
+
+describe('vineyard to wine', () => {
+  it('the vineyard offers the places, and the press house turns the vintage into wine', () => {
+    const s = wineVillage(1);
+    expect(jobCapacity(s, 'vintner')).toBe(2);
+    advanceDay(s);
+    expect(stockOf(s, 'wine')).toBeGreaterThan(0);
+    expect(visibleProducts(s)).toContain('wine');
+  });
+
+  it('makes nothing without a press house, and says why', () => {
+    const s = wineVillage(1, MATURE, { press: false });
+    const st = workshopStatus(s, 'vintner');
+    expect(st.batches).toBe(0);
+    expect(st.reason).toMatch(/press house/);
+  });
+
+  it('a new vineyard gives poor wine until it matures', () => {
+    expect(wineQuality(wineVillage(1, 0))).toBe(0);
+    expect(wineQuality(wineVillage(1, MATURE - 1))).toBe(0);
+    expect(wineQuality(wineVillage(1, MATURE))).toBe(1);
+  });
+
+  it('a vineyard the village started with is mature', () => {
+    const s = wineVillage(1, 0);
+    delete s.buildings.find((b) => b.kind === 'vineyard')!.built;
+    expect(wineQuality(s)).toBe(1);
+  });
+
+  it('the oldest vines are worked first, so planting more does not spoil the wine', () => {
+    const s = wineVillage(2);
+    addBuilding(s, 'vineyard', { x: 26, y: 14, rot: 0 }, { done: true }).built = { day: s.day };
+    expect(wineQuality(s)).toBe(1);
+    s.villagers.filter((v) => v.job === 'idle' && v.age >= balance.work.minWorkingAge).slice(0, 2).forEach((v) => (v.job = 'vintner'));
+    expect(wineQuality(s)).toBe(0.5);
+  });
+
+  it('the vintners stand in the vineyards the wine is judged by', () => {
+    const s = wineVillage(3, 0);
+    const old = addBuilding(s, 'vineyard', { x: 26, y: 14, rot: 0 }, { done: true });
+    old.built = { day: 0 };
+    const stand = s.villagers.filter((v) => v.job === 'vintner').map((v) => sharedPlace(s, v, 'vintner', 'vineyard')!.building.id);
+    expect(stand.filter((id) => id === old.id)).toHaveLength(2);
+    expect(wineQuality(s)).toBeCloseTo(2 / 3);
+  });
+
+  it('a vineyard still being planted has young vines', () => {
+    const s = wineVillage(1);
+    const site = addBuilding(s, 'vineyard', { x: 26, y: 14, rot: 0 }, { done: false });
+    expect(isMature(s, site)).toBe(false);
+  });
+
+  it('poor wine sells for less than good wine', () => {
+    const price = (ageDays: number) => {
+      const s = wineVillage(1, ageDays);
+      openMarket(s);
+      addStock(s, 'wine', 1);
+      expect(marketGoods(s)).toContain('wine');
+      const n = neighbourToday(s, 0);
+      return marketPrice(s, { ...n, surplus: '', wants: '' }, 'wine', 'sell');
+    };
+    expect(price(0)).toBeCloseTo(price(MATURE) * balance.vineyard.youngPrice, 1);
+  });
+
+  it('poor wine earns no fame, made or sold; good wine does', () => {
+    const fameAfter = (ageDays: number) => {
+      const s = wineVillage(2, ageDays);
+      advanceDay(s);
+      addStock(s, 'wine', 20);
+      openMarket(s);
+      expect(trade(s, 0, 'wine', -10)).toBeNull();
+      return famePoints(s, 'wine');
+    };
+    expect(fameAfter(0)).toBe(0);
+    expect(fameAfter(MATURE)).toBeGreaterThan(0);
+  });
+
+  it('fame decays when the vintners stop', () => {
+    const s = wineVillage(0);
+    s.fame.wine = { points: 30, peak: 2, sold: 0, lastMade: s.day };
+    for (let i = 0; i < 2 * YEAR_DAYS; i++) advanceDay(s);
+    expect(famePoints(s, 'wine')).toBeLessThan(30);
+    expect(fameLevel(s, 'wine')).toBeGreaterThanOrEqual(1);
+  });
+});
