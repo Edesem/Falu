@@ -23,9 +23,10 @@ import { fonoGlow } from './fonoLight';
 import { festivalHeldToday, festivalIdToday, unreadFestivalHeld, preparedToday } from '../sim/festival';
 import { leaveWorkOn } from '../sim/dayHours';
 import { routeBetween } from '../sim/pathfinding';
-import { carolling, festivalDancing, festivalEvening, villagerPosition } from '../sim/positions';
+import { carolling, festivalDancing, festivalEvening, festivalMasked, villagerPosition } from '../sim/positions';
 import { atBed, bedOf } from '../sim/bedtime';
 import { buildCamp, Camps } from './camps';
+import { wearCarnivalMask } from './masks';
 import { DepartingCarts } from './departingCarts';
 import { floatWarnings } from './houseWarnings';
 import { aside } from '../sim/solid';
@@ -1355,6 +1356,7 @@ export function VillageView() {
           else if (heard && heard.gain > (fiddler?.gain ?? 0)) fiddler = heard;
         }
         carryCarolLantern(g, carolling(s, v, frac), preparedToday(s, 'lanterns'));
+        wearCarnivalMask(g, festivalMasked(s, v, frac), v.id);
       });
       audioRef.current?.musician(fiddler);
 
