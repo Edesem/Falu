@@ -87,12 +87,12 @@ export function mouseButtonsFor(altHeld = false) {
 
 /**
  * What fingers do to the camera: one moves the map, two zoom and turn it. The path tool draws with one finger, so only two
- * reach the camera then. A finger holding a sheep does not move the map either, but the camera still has to see it, so that
+ * reach the camera then. A finger holding a sheep or a villager does not move the map either, but the camera still has to see it, so that
  * a second finger makes a proper pinch.
  */
-export function touchesFor(tool: string | undefined, holdingSheep = false): { ONE: THREE.TOUCH | null; TWO: THREE.TOUCH } {
+export function touchesFor(tool: string | undefined, holding = false): { ONE: THREE.TOUCH | null; TWO: THREE.TOUCH } {
   if (tool === 'path') return { ONE: null, TWO: THREE.TOUCH.DOLLY_PAN };
-  return { ONE: holdingSheep ? null : THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
+  return { ONE: holding ? null : THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
 }
 
 /**

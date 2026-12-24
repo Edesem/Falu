@@ -363,6 +363,7 @@ You manage six basic resources and your people. That's enough to make choices ma
 - **Early on there is no job board:** you give each villager orders by hand (see Giving orders).
 - Once a job building exists (woodcutter's hut, quarry, gatherer's hut…), it has job slots, and the job board shows how many people are on each job; tap + or − and villagers move themselves.
 - You can always step in: click any villager, or drag a box over several (Age of Empires style; only villagers are picked), to give them a direct order, or drag them to a specific job. A direct order takes them off their job until it is done.
+- **Drag to a job, as built:** press on a villager in the village or in the Families list and drag them onto a job-board row (holding them over the Jobs button opens the board) or onto a building. Dropped on a building site or plot they go and build it; on a workplace they take its job (the one they are best at, among those with a free place); on a house the builders are repairing or improving they become a builder. With a finger, the list is dragged by the grip beside the name, so a swipe over names still scrolls. Children and anyone away on an errand cannot be dragged. Escape or a second finger gives the drag up.
 - **Villagers get better with practice.** A woodcutter of a few seasons works faster than a beginner, so moving your best potter to the fields is a real decision.
 - **Life stages:** kids do small jobs (geese, garden), adults do the main work, and elders teach. An elder next to a young worker helps them learn faster.
 

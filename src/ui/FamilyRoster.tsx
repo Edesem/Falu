@@ -1,5 +1,5 @@
 import { styleOf } from '../sim/regionalStyles';
-import { useState } from 'react';
+import { useState, type PointerEvent } from 'react';
 import { calendarOf } from '../sim/calendar';
 import { isLent } from '../sim/events';
 import { fullName } from '../sim/names';
@@ -9,6 +9,7 @@ import { Icon } from './icons';
 import { JOB_LABELS, peopleLabel } from './labels';
 import { selectedVillagerIds, useUi } from './uiState';
 import { useGame } from './useGame';
+import { canBeDragged, villagerDrag } from './villagerDrag';
 
 const MOOD_LABELS: Record<Mood, string> = { content: 'Content', worried: 'Worried', leaving: 'Thinking of leaving' };
 
@@ -35,7 +36,7 @@ export function FamilyRoster() {
   return (
     <section className="panel roster">
       <h2>Families</h2>
-      <p className="roster-hint">Open a family, then click a name to follow them.</p>
+      <p className="roster-hint">Open a family, then click a name to follow them, or drag it to a job.</p>
       <ul className="family-list">
         {state.families
           .filter((f) => f.leftOnDay === undefined)
@@ -112,8 +113,18 @@ function Member({ state, villager: v }: { state: GameState; villager: Villager }
   const following = follow?.id === v.id;
   const age = ageGroupOf(v);
   const what = age === 'child' ? 'Child' : isLent(state, v.id) ? 'Away' : age === 'elder' && v.job === 'idle' ? 'Elder' : JOB_LABELS[v.job];
+  const draggable = canBeDragged(state, v);
   return (
-    <button className="member" aria-pressed={following} title={following ? 'Stop following' : 'Follow with the camera'} onClick={() => followVillager(following ? null : v.id)}>
+    <div className="member-line">
+      {/* A finger drags by the grip, so that a swipe over the name still scrolls the list; a mouse drags the whole line. */}
+      {draggable && <span className="drag-grip" aria-hidden="true" title="Drag to a job" onPointerDown={(e) => press(e, v.id)} />}
+      <button
+        className="member"
+        aria-pressed={following}
+        title={following ? 'Stop following' : 'Follow with the camera'}
+        onClick={() => followVillager(following ? null : v.id)}
+        onPointerDown={draggable ? (e) => e.pointerType !== 'touch' && press(e, v.id) : undefined}
+      >
       <Icon name={age === 'child' ? 'child' : v.job} />
       <b>{fullName(state, v)}</b>
       <span className="member-facts">
@@ -124,6 +135,13 @@ function Member({ state, villager: v }: { state: GameState; villager: Villager }
           <Icon name="follow" /> Following
         </span>
       )}
-    </button>
+      </button>
+    </div>
   );
+}
+
+function press(e: PointerEvent<Element>, villagerId: number) {
+  // A finger is held by what it came down on, which goes away when the job board takes this panel's place.
+  e.currentTarget.releasePointerCapture?.(e.pointerId);
+  villagerDrag.press(villagerId, e);
 }

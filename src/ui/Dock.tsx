@@ -99,6 +99,8 @@ export function Dock() {
               <button
                 key={p.id}
                 aria-pressed={open === p.id}
+                // A villager being dragged opens the job board by holding them over its button.
+                data-drop-open={p.id === 'jobs' ? true : undefined}
                 title={`${p.hint ? `${p.label} (${p.key}). ${p.hint}` : `${p.label} (${p.key})`}`}
                 onClick={() => toggle(p.id)}
               >
