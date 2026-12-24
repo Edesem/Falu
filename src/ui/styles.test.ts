@@ -22,7 +22,7 @@ describe('in-game pixel styles', () => {
   });
 
   it('keeps full-width buttons inside their box despite the pixel frame margin', () => {
-    for (const sel of ['.app .neighbour td button', '.app .buildlist li.card > button']) {
+    for (const sel of ['.app .buildlist li.card > button']) {
       expect(declarationsFor(sel), sel).toMatch(/width:\s*calc\(100% - 2 \* var\(--px\)\)/);
     }
   });
@@ -267,8 +267,8 @@ describe('a dialog on a small screen', () => {
     }
   });
 
-  it('stacks the market\'s neighbours in one column on a phone (#883)', () => {
-    expect(css).toMatch(/@media \(max-width: 660px\) \{\s*\.neighbours \{ grid-template-columns: 1fr;/);
+  it('puts the market\'s villages above the prices on a phone, not beside them (#883)', () => {
+    expect(css).toMatch(/@media \(max-width: 660px\) \{\s*\.market-body \{ grid-template-columns: 1fr;/);
   });
 });
 
