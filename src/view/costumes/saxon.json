@@ -1,0 +1,7 @@
+{
+  "palettes": {},
+  "women": { "shirt": "#f2efe6", "legs": "#3a302a", "skirt": ["#2c3f5c"], "apron": "#e9e2d0", "hat": "kerchief", "hatColor": "#1c1a19", "facialHair": "none" },
+  "men": { "shirt": "#f2efe6", "legs": "#3a3a48", "vest": "#2c3f5c", "hat": "felt", "hatColor": "#22201e", "hatBand": "#2c8c6c", "facialHair": { "chance": 0.4, "salt": 2, "then": "moustache", "else": "none" } },
+  "variants": [],
+  "patterns": []
+}

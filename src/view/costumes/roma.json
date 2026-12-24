@@ -1,0 +1,10 @@
+{
+  "palettes": {
+    "dress": ["#d6336c", "#f2a516", "#2f9e44", "#7048e8", "#e8590c", "#1c7ed6", "#c2255c", "#fcc419", "#12b886"],
+    "blues": ["#2f5fa8", "#3a6fc0", "#244f94"]
+  },
+  "women": { "shirt": { "pick": "dress", "salt": 8 }, "legs": "#3a302a", "skirt": { "mix": "dress", "salt": 5, "fewest": 3, "most": 4 }, "hat": "kerchief", "hatColor": { "pick": "dress", "salt": 9 }, "facialHair": "none" },
+  "men": { "shirt": { "pick": "blues", "salt": 1 }, "legs": "#1c1a19", "hat": "wideBrim", "hatColor": "#151413", "hatBand": "#151413", "facialHair": "beard" },
+  "variants": [],
+  "patterns": []
+}
