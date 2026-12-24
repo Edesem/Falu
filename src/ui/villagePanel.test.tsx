@@ -139,8 +139,8 @@ describe('Growth tab', () => {
 describe('People tab', () => {
   it('says what kind of village it is, and lets the player know an identity can be claimed', () => {
     const ready = (s: GameState) => {
-      const culture = s.families[0].culture;
-      addFinishedChurch(s, culture === 'romanian' ? 'orthodoxChurch' : culture === 'saxon' ? 'lutheranChurch' : 'reformedChurch');
+      s.families[0].culture = 'romanian';
+      addFinishedChurch(s, 'orthodoxChurch');
       addHeldFestival(s);
     };
     const { store } = setup(ready, createInitialState(1)); // one family, so one culture
@@ -177,6 +177,31 @@ describe('People tab', () => {
     expect(screen.getByRole('list', { name: 'Drawn to settle' }).textContent).toBe('Romaniantheir church');
   });
 
+  it('flags a regional style to a village that has only the plain Hungarian identity', () => {
+    const { store } = setup((s) => {
+      s.location = 'Székelyföld';
+      for (const f of s.families) f.culture = 'hungarian';
+      addFinishedChurch(s, 'reformedChurch');
+      addHeldFestival(s);
+      s.identity = 'hungarian';
+    }, createInitialState(1));
+    const tab = () => screen.getByRole('tab', { name: /^People/ }).textContent;
+    expect(tab()).toMatch(/identity to claim/);
+    openVillageTab('People');
+    fireEvent.click(screen.getByRole('button', { name: 'Claim Székely identity' }));
+    expect(store.state.identityStyle).toBe('szekely');
+    expect(tab()).not.toMatch(/identity to claim/);
+  });
+
+  it('does not call a village of one people mixed', () => {
+    setup((s) => {
+      for (const f of s.families) f.culture = 'saxon';
+    }, createInitialState(1));
+    openVillageTab('People');
+    expect(screen.getByRole('heading', { name: 'No identity yet' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Mixed village' })).toBeNull();
+  });
+
   it('tells a mixed village what it gets for being one', () => {
     setup((s) => {
       s.families[0].culture = 'romanian';
@@ -196,7 +221,7 @@ describe('People tab', () => {
     ]);
     expect(screen.queryByRole('button', { name: /^Claim / })).toBeNull();
     expect(screen.queryByText('Claim at 60%')).toBeNull(); // the share is there; the list says what is not
-    expect(screen.getByRole('heading', { name: 'Mixed village' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'No identity yet' })).toBeTruthy();
     expect(screen.getByRole('tab', { name: /^People/ }).textContent).not.toMatch(/identity to claim/);
     act(() => {
       addFinishedChurch(store.state, 'reformedChurch');
@@ -235,7 +260,7 @@ describe('People tab', () => {
   it('says what share the leading culture needs while none has it', () => {
     setup();
     openVillageTab('People');
-    expect(screen.getByRole('heading', { name: 'Mixed village' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'No identity yet' })).toBeTruthy();
     expect(screen.getByRole('progressbar', { name: 'Hungarian' }).closest('li')!.textContent).toMatch(/Claim at 60%/);
     expect(screen.getAllByText('Claim at 60%')).toHaveLength(1);
   });

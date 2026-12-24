@@ -76,7 +76,8 @@ export function turnLucaChair(state: GameState): void {
       addLog(state, 'festival', `Luca's chair was finished for Christmas Eve. Whoever stands on it that night, they say, can tell who is a witch.`, { chronicle: true, topic: TOPIC });
       state.festival.joyUntilDay = Math.max(state.festival.joyUntilDay ?? 0, state.day + L.joyDays);
       grantRenown(state, L.renown, "Luca's chair", TOPIC);
-    } else if (chair.pieces > 0) {
+    } else if (chair.pieces > 0 || chair.workerId !== undefined) {
+      // A chair put down before any piece was never begun; one still in someone's hands was.
       addLog(state, 'festival', `Luca's chair was not finished by Christmas Eve.`);
     }
   }
