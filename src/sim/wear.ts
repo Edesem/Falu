@@ -1,3 +1,4 @@
+import { isGone } from './away';
 import balance from './balance.json';
 import { leaveWorkOn } from './dayHours';
 import { goesOut, villagerPosition, walkingBackUntil } from './positions';
@@ -57,6 +58,7 @@ export function wearWalkedDay(state: GameState, from = 0, to = 1): boolean {
     }
   };
   for (const v of state.villagers) {
+    if (isGone(state, v.id)) continue;
     if (!strolls(v)) {
       follow(v, v.task?.type === 'gather' ? Math.max(from, leaveWorkOn(state.day)) : from, to);
       continue;

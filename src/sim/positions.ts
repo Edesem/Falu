@@ -1,3 +1,4 @@
+import { isGone } from './away';
 import { findSite, siteDone } from './sites';
 import balance from './balance.json';
 import type { Building, BuildingKind, Region, Stream } from './map';
@@ -309,6 +310,7 @@ function fromLead(s: GameState, v: Villager, dayFraction: number, route: Point):
  * that is too far from home. Someone with an evening out (a festival, the fonó, carolling) goes there and sleeps at home.
  */
 export function campTonight(s: GameState, v: Villager): Point | undefined {
+  if (isGone(s, v.id)) return undefined;
   if (s.campsOn === s.day) return v.tent && [v.tent.x, v.tent.y];
   const at = routePosition(s, v, leaveWorkOn(s.day), true);
   if (!tooFarForHome(s, bedOf(s, v) ?? yardOf(s, v), at)) return undefined;

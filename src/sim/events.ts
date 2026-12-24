@@ -1,4 +1,5 @@
-import { endRound, endTask, orderVillager } from './orders';
+export { isGone } from './away';
+import { endRound, endTask, orderVillager, homeDoor } from './orders';
 import balance from './balance.json';
 import data from './events.json';
 import { calendarOf, type Season } from './calendar';
@@ -22,7 +23,8 @@ export type EventEffect =
   | { kind: 'mood'; days: number }
   | { kind: 'renown'; amount: number }
   /** `count` workers leave their jobs for `days` days, then go back. */
-  | { kind: 'lend'; count: number; days: number }
+  /** `gone`: the errand leaves the village. */
+  | { kind: 'lend'; count: number; days: number; gone?: boolean }
   /** Puts the goal with this id (from goals.json) on the strip. */
   | { kind: 'goal'; id: string }
   /** A family asks to settle in a free house. */
@@ -211,21 +213,32 @@ export function lendable(state: GameState, count: number): Villager[] {
     .slice(0, count);
 }
 
-/** Sends this villager off for `days` days; `returnLent` gives them back their job and order. */
-export function lendVillager(state: GameState, v: Villager, days: number): void {
+/**
+ * Sends this villager off for `days` days; `returnLent` gives them back their job and order. `gone` for an errand that
+ * leaves the village: nobody sees them until they are back, and they pitch no tent here.
+ */
+export function lendVillager(state: GameState, v: Villager, days: number, gone = false): void {
   const t = v.task;
   const order = t?.type === 'gather' ? ({ type: 'node', id: t.nodeId } as const) : t?.type === 'build' ? ({ type: 'building', id: t.buildingId } as const) : undefined;
   endTask(state, v);
-  state.events.away.push({ villagerId: v.id, job: v.job, until: state.day + days, order });
+  state.events.away.push({ villagerId: v.id, job: v.job, until: state.day + days, order, ...(gone ? { gone } : {}) });
   endRound(state, v);
   giveJob(state, v, 'idle');
+  if (gone) {
+    v.stay = undefined;
+    delete v.tent;
+    delete v.camp;
+  }
 }
 
-function lend(state: GameState, count: number, days: number): void {
-  for (const v of lendable(state, count)) lendVillager(state, v, days);
+function lend(state: GameState, count: number, days: number, gone?: boolean): void {
+  for (const v of lendable(state, count)) lendVillager(state, v, days, gone);
 }
 
-/** Brings lent workers back to their jobs and orders when their days are over. */
+/**
+ * Brings lent workers back to their jobs and orders when their days are over. In the middle of a day (`state.dayClock`
+ * past dawn) an order starts from their own door, at this hour.
+ */
 export function returnLent(state: GameState): void {
   const back = state.events.away.filter((a) => state.day >= a.until);
   if (back.length === 0) return;
@@ -242,7 +255,8 @@ export function returnLent(state: GameState): void {
       continue;
     }
     giveJob(state, v, a.job);
-    if (a.order) orderVillager(state, v.id, a.order); // refused when the tree is felled or the building done: they keep to their job
+    const midday = state.dayClock > 0;
+    if (a.order) orderVillager(state, v.id, { ...a.order, ...(midday ? { dayFraction: state.dayClock } : {}) }, midday && a.gone ? homeDoor(state, v) : undefined); // refused when the tree is felled or the building done: they keep to their job
   }
 }
 
@@ -273,7 +287,7 @@ function applyEffect(state: GameState, e: EventEffect, visit: Visit): void {
       grantRenown(state, e.amount, visit.place ? 'a find in the land around' : 'a neighbourly deed', visit.topic);
       return;
     case 'lend':
-      lend(state, e.count, e.days);
+      lend(state, e.count, e.days, e.gone);
       return;
     case 'goal':
       addGoal(state, e.id);

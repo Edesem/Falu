@@ -1,5 +1,6 @@
 import { cancelSite, moveBuilding, placeBuilding, removeDecoration, removePlot, rotateBuilding, startPlot } from './building';
 import { answerEvent, isLent } from './events';
+import { recallHelpers, sendHelpers } from './helpers';
 import { setLucaChairWorker } from './lucaChair';
 import { checkGoals, pinAmbition } from './goals';
 import { claimIdentity } from './cultures';
@@ -53,6 +54,8 @@ export type Command =
   | { type: 'setLucaChairWorker'; villagerId: number | null }
   | { type: 'claimIdentity'; culture: Culture; style?: HungarianStyle }
   | { type: 'trade'; neighbour: number; resource: Good; amount: number }
+  | { type: 'sendHelpers'; count: number }
+  | { type: 'recallHelpers' }
   | { type: 'buyUpgrade'; id: 'seed' | 'tools' }
   | { type: 'hireCraftsperson'; trade: string }
   | { type: 'hireOutBand' }
@@ -102,7 +105,8 @@ export function applyCommand(state: GameState, cmd: Command): string | null {
 function mayBuild(state: GameState, cmd: Command): Villager[] {
   const named = cmd.type === 'resolveDecision' ? state.decisions.find((d) => d.id === cmd.decisionId)?.villagerId : 'villagerId' in cmd ? cmd.villagerId : undefined;
   const hiring = cmd.type === 'changeJobCount' && cmd.job === 'builder' && cmd.delta > 0;
-  return state.villagers.filter((v) => v.job === 'builder' || v.id === named || (hiring && v.job === 'idle'));
+  const recalled = cmd.type === 'recallHelpers' ? (state.regional?.help?.villagers ?? []) : [];
+  return state.villagers.filter((v) => v.job === 'builder' || v.id === named || recalled.includes(v.id) || (hiring && v.job === 'idle'));
 }
 
 function runCommand(state: GameState, cmd: Command): string | null {
@@ -201,6 +205,10 @@ function runCommand(state: GameState, cmd: Command): string | null {
       return dismissFestival(state);
     case 'claimIdentity':
       return claimIdentity(state, cmd.culture, cmd.style);
+    case 'sendHelpers':
+      return sendHelpers(state, cmd.count);
+    case 'recallHelpers':
+      return recallHelpers(state);
     case 'trade':
       return trade(state, cmd.neighbour, cmd.resource, cmd.amount);
     case 'buyUpgrade':
