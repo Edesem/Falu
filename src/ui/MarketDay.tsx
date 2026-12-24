@@ -114,7 +114,9 @@ export function MarketDay() {
     if (sought) sheet.current?.querySelector<HTMLElement>(`[data-buy="${sought.good}"]`)?.focus();
   }, [sought]);
   useKeptState('marketStall', picked, (v) => setPicked((v as Tab | null | undefined) ?? null));
-  const showing = !!state.market?.open && !state.summary && !state.festival.result;
+  // An unread fair result comes first: only a dev skip brings the two together.
+  const waiting = !!state.summary || !!state.festival.result || !!state.regional?.card;
+  const showing = !!state.market?.open && !waiting;
   const { notify } = ui;
   // A notice raised elsewhere before market day is not about trading: drop it when the dialog appears.
   useEffect(() => {
@@ -123,7 +125,7 @@ export function MarketDay() {
     setSought(null); // a row marked on an earlier market day
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showing]);
-  if (!state.market?.open || state.summary || state.festival.result) return null;
+  if (!state.market?.open || waiting) return null;
 
   const goods = marketGoods(state);
   const drop = poorSeasonDrop(state);

@@ -1,7 +1,7 @@
 import balance from './balance.json';
 import { calendarOf, YEAR_DAYS } from './calendar';
 import { applyCommand, type Command } from './commands';
-import { busyToday, isLent } from './events';
+import { busyToday, isLent, lendVillager } from './events';
 import festivals from './festivals.json';
 import { friendshipOf } from './friendship';
 import { availableAmbitions, checkGoals } from './goals';
@@ -106,6 +106,14 @@ describe('entering', () => {
     expect(enter(s, DANCE)).toMatch(/adults of 40 or under/);
     for (const v of s.villagers) if (v.job === 'musician') v.job = 'idle';
     expect(enter(s, DANCE)).toBe('Needs a musician');
+  });
+
+  it('takes a musician who gets home that morning', () => {
+    const s = village();
+    enter(s, DANCE);
+    for (const v of s.villagers.filter((v) => v.job === 'musician')) lendVillager(s, v, FAIR_2 - s.day, true);
+    toFair(s);
+    expect(s.regional?.fair?.results.map((r) => r.contest)).toEqual([DANCE]);
   });
 
   it('drops an entry that can no longer be shown, and says so', () => {

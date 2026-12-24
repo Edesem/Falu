@@ -2,12 +2,14 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import balance from '../sim/balance.json';
 import { YEAR_DAYS } from '../sim/calendar';
+import { openMarket } from '../sim/market';
 import { DANCE } from '../sim/regionalFair';
 import { createFullVillage, type GameState } from '../sim/state';
 import { GameStore } from '../sim/store';
 import { knownNeighbours } from '../sim/testing/knownNeighbours';
 import { FairResult } from './FairResult';
 import { FestivalPanel } from './FestivalPanel';
+import { MarketDay } from './MarketDay';
 import { RegionPanel } from './RegionPanel';
 import { UiProvider } from './uiState';
 import { GameProvider } from './useGame';
@@ -75,6 +77,14 @@ describe('the fair result card', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(store.speed).toBe('normal');
+  });
+
+  it('comes before the market window', () => {
+    show(<MarketDay />, (s) => {
+      card(s);
+      openMarket(s);
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('waits while a season card is open', () => {

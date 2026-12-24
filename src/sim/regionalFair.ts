@@ -6,7 +6,7 @@
 import balance from './balance.json';
 import { calendarOf, SEASONS, YEAR_DAYS } from './calendar';
 import { competes } from './competition';
-import { isLent, lendVillager } from './events';
+import { isLent, lendVillager, returnLent } from './events';
 import { fameLevel, fameProducts, recordPrize } from './fame';
 import { fortuneOf } from './fortune';
 import { befriend } from './friendship';
@@ -155,6 +155,8 @@ function startFair(state: GameState): void {
   const fair = fairInfo(state);
   if (!fair || fair.daysLeft !== 0) return;
   const host = state.neighbours[fair.host].name.replace(/^The /, 'the ');
+  // Whoever is due home this morning is home: the day's own call for that comes after this one.
+  returnLent(state);
   const entries = state.regional?.entries ?? [];
   delete state.regional?.entries;
   const shown = entries.filter((contest) => {
