@@ -207,6 +207,10 @@ function runCommand(state: GameState, cmd: Command): string | null {
     }
     case 'setCompetition':
       state.settings.competition = cmd.competition;
+      if (cmd.competition !== 'ambitious' && state.regional) {
+        delete state.regional.courted;
+        delete state.regional.quietUntil;
+      }
       if (cmd.competition === 'off' && state.regional) {
         delete state.regional.entries;
         delete state.regional.fair;

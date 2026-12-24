@@ -1,5 +1,5 @@
 /*
- * The Village menu (VillagePanel.tsx): four tabs in a panel that keeps its height, so the tabs stay under the pointer
+ * The Village menu (VillagePanel.tsx): five tabs in a panel that keeps its height, so the tabs stay under the pointer
  * from one to the next. Only the open tab's contents scroll.
  */
 .app .dock-panel.village-panel { width: min(600px, calc(100vw - 24px)); display: flex; overflow: hidden; }
@@ -12,7 +12,7 @@
 .app .vm-head h2 { margin: 0; font: 700 24px/1.1 var(--pixel); }
 
 .vm-tabs { display: flex; gap: 6px; padding: 12px 6px 9px; border-bottom: var(--px) dashed rgba(74, 18, 16, 0.35); }
-.app .vm-tabs button { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 6px 8px; position: relative; }
+.app .vm-tabs button { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 6px 3px; position: relative; }
 /* A small red square: something waits on that tab. Its words are there for screen readers. */
 .vm-flag { position: absolute; right: 0; top: 0; width: 12px; height: 12px; background: var(--red); box-shadow: var(--frame); }
 
@@ -47,6 +47,12 @@
 .vm-prize > li { grid-template-columns: 18px 1fr auto; }
 .vm-fame > li { grid-template-columns: 18px 1fr 200px; min-height: 45px; }
 
+.vm-product { padding: 6px 0; }
+.vm-product + .vm-product { border-top: var(--px) dashed rgba(74, 18, 16, 0.35); }
+.vm-product-head { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 9px; }
+.vm-product ol, .vm-product > p { padding-left: 33px; }
+.vm-product ol > li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 9px; }
+
 .vm-tiers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; margin: var(--px) var(--px) 18px; }
 .vm-tiers > li { padding: 6px 8px; background: var(--parch-shade); box-shadow: var(--frame); }
 .vm-tiers > li[aria-current] { background: var(--ink); color: var(--parch); }
@@ -74,9 +80,9 @@
 @media (min-width: 640px) {
   .stage:has(.alerts > *) .village-panel { left: clamp(calc(312px - 50vw), calc(50vw - 627px), 0px); }
 }
-/* On a narrow window the tabs and tiers stand two by two, and a row's meter or hint goes under its name. */
+/* On a narrow window the tabs wrap, the tiers stand two by two, and a row's meter or hint goes under its name. */
 @media (max-width: 620px) {
-  .vm-tabs { display: grid; grid-template-columns: 1fr 1fr; }
+  .vm-tabs { flex-wrap: wrap; }
   .vm-tiers { grid-template-columns: 1fr 1fr; margin-bottom: 9px; }
   .vm-tiers > li { padding: 3px 8px; }
   .vm-needs > li { grid-template-columns: 18px 1fr 130px 18px; }

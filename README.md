@@ -39,7 +39,8 @@ Play on a computer, or on a tablet. The game is not made for phones: on a phone 
 - **Prettiest village**: each autumn from the second year, unless competition is Off, your beauty score is judged against the neighbouring villages you have found; winning brings Renown.
 - **Regional fair**: from the second year, a neighbour holds a fair in summer. Enter your products or your dancers from
   the Region panel; winning brings Renown and fame, and losing costs nothing. In an
-  Ambitious game the strongest village wins the market rights and hosts the next fair.
+  Ambitious game the strongest village wins the market rights and hosts the next fair, and may invite your newcomers
+  and hire craftspeople before you do.
 - **Winter**: no farming, reed or clay; every house burns 5 wood a day (6 in Székelyföld). The region you settle also changes what some work brings in (the New Game screen lists it). Cold or
   hungry families work at half speed, warn you after 5 days and leave after 10
   (never in Cozy mode).
@@ -51,7 +52,7 @@ Play on a computer, or on a tablet. The game is not made for phones: on a phone 
   in) or by the family with the most room. If theirs is the last family, they
   carry on as the village: there is no game over. Cozy mode keeps families from leaving,
   but people still grow old and pass away.
-- **Goals and Renown**: the goals strip (bottom left) shows the goal closest to done; "+N more" opens the full list with progress and Renown rewards, and clicking one goes to its place. Unfinished goals lapse without penalty, and completed ones come back the next year asking for more. The Village menu (key 4) has a tab for each question: Growth (the next tier), People (cultures, identity and perks; claiming an identity takes 60% of the people, their church and a festival held), Reputation (beauty and fame) and Ambitions (long optional goals, where you can pin one to the strip). Renown (shown on the Know-how button) also comes from festivals.
+- **Goals and Renown**: the goals strip (bottom left) shows the goal closest to done; "+N more" opens the full list with progress and Renown rewards, and clicking one goes to its place. Unfinished goals lapse without penalty, and completed ones come back the next year asking for more. The Village menu (key 4) has a tab for each question: Growth (the next tier), People (cultures, identity and perks; claiming an identity takes 60% of the people, their church and a festival held), Products (each finished good, the chain that makes it and what stands in the way), Reputation (beauty and fame) and Ambitions (long optional goals, where you can pin one to the strip). Renown (shown on the Know-how button) also comes from festivals.
 - **Clearing the view**: the instructions, goals, hidden places, map, a family
   asking to settle and the villagers' choices each have a "–" button that
   shrinks them to one line; click the line to bring it back. A new family or a
