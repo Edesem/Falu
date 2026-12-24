@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { addBuilding } from '../sim/building';
 import type { HouseOptions } from '../sim/map';
 import { createInitialState } from '../sim/state';
 import { buildingKey, buildingModel, buildingModelUnmerged, type BuildingLook } from './buildings';
+import { parseLongHouse, setLongHouseModel } from './longHouse';
 import { HOUSE_STYLES, STYLE_SAMPLES, houseStyleFor, type Home } from './houseStyles';
 
 HTMLCanvasElement.prototype.getContext = (() => null) as never;
@@ -76,7 +79,9 @@ describe('house styles by culture', () => {
   };
 
   it('keep a Saxon porch under the roof, and stop it only behind the stepped front', () => {
-    const [sax, rom] = [boxOf(build(saxon), 'roofSlope'), boxOf(build(romanian), 'roofSlope')];
+    // With no gate at all, which would stop either roof short.
+    const bare = (home: Home) => buildingModelUnmerged(state, { ...house, house: { ...upgraded, gate: false } }, { ...look(home), familyColor: undefined });
+    const [sax, rom] = [boxOf(bare(saxon), 'roofSlope'), boxOf(bare(romanian), 'roofSlope')];
     expect(sax.max.x).toBeCloseTo(rom.max.x, 5);
     expect(sax.max.z).toBeCloseTo(rom.max.z, 5);
     expect(sax.min.z).toBeGreaterThan(rom.min.z);
@@ -113,5 +118,67 @@ describe('the screenshot sheet’s columns', () => {
       if (changesTheLook) expect(shown, key).toContain(style);
     }
     expect(shown, 'the common house').toContain(HOUSE_STYLES.hungarian);
+  });
+});
+
+describe('a gate stands clear of its house', () => {
+  beforeAll(async () => {
+    // Under jsdom GLTFLoader wants an ArrayBuffer of this realm.
+    const bytes = readFileSync(`${process.cwd()}/public/models/longhouse.glb`);
+    const buffer = new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength).slice().buffer;
+    setLongHouseModel(parseLongHouse((await new GLTFLoader().parseAsync(buffer, '')).scene));
+  });
+  afterAll(() => setLongHouseModel(undefined));
+
+  const meshesOf = (o: THREE.Object3D) => {
+    const out: THREE.Mesh[] = [];
+    o.traverse((c) => void ((c as THREE.Mesh).isMesh && out.push(c as THREE.Mesh)));
+    return out;
+  };
+  const PARTS = ['roofSlope', 'eaveSnow', 'porch', 'porchPost', 'balustrade', 'picket'];
+
+  it.each(STYLE_SAMPLES)('$label: no part of the gate runs through a roof, porch or post', ({ home }) => {
+    for (const roof of ['thatch', 'shingle'] as const)
+      for (const porch of [false, true])
+        for (const size of ['small', 'large'] as const)
+          for (const season of ['summer', 'winter'] as const) {
+            const g = buildingModelUnmerged(state, { ...house, house: { ...upgraded, roof, porch, size } }, { ...look(home), season });
+            g.updateMatrixWorld(true);
+            const gate = meshesOf(g.getObjectByName('gate')!);
+            const long = g.userData.model === 'longhouse';
+            const body = g.getObjectByName('body')!;
+            // The long house's posts, porch and roof are all in the model's own meshes.
+            const parts = long ? meshesOf(body.children[0]) : meshesOf(body).filter((m) => PARTS.includes(m.name));
+            parts.push(...meshesOf(g).filter((m) => m.name === 'picket'));
+            expect(parts.length).toBeGreaterThan(0);
+            for (const a of gate) {
+              const box = new THREE.Box3().setFromObject(a, true);
+              for (const b of parts) {
+                expect(box.intersectsBox(new THREE.Box3().setFromObject(b, true)), `${roof} ${porch ? 'porch ' : ''}${size} ${season} ${b.name}`).toBe(false);
+              }
+            }
+          }
+  });
+});
+
+describe('the Romanian band', () => {
+  const boxOfAll = (g: THREE.Object3D, name: string) => {
+    g.updateMatrixWorld(true);
+    const box = new THREE.Box3();
+    g.traverse((o) => void (o.name === name && box.expandByObject(o, true)));
+    return box;
+  };
+
+  it.each(['small', 'large'] as const)('clears the windows of a %s house', (size) => {
+    const g = build(romanian, { ...upgraded, porch: false, size });
+    expect(boxOfAll(g, 'facadeBand').min.y).toBeGreaterThanOrEqual(boxOfAll(g, 'window').max.y - 1e-4);
+  });
+
+  it('weathers with the walls of a worn house', () => {
+    const colour = (worn: boolean) => {
+      const g = buildingModelUnmerged(state, { ...house, house: upgraded }, { ...look(romanian), worn });
+      return ((g.getObjectByName('facadeBand') as THREE.Mesh).material as THREE.MeshStandardMaterial).color.getHSL({ h: 0, s: 0, l: 0 }).l;
+    };
+    expect(colour(true)).toBeLessThan(colour(false));
   });
 });
