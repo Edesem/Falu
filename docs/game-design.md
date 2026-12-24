@@ -843,8 +843,8 @@ The effects are made of village things, not of beeps: wood, paper, iron, stone a
 
 Phase 0: the hands-on rework (Dec 2026)
 
-- [x] Time: 4-minute days (13 until the pacing playtest), 15-day seasons (30 until Fun 1), a day you can see (morning, work, dusk, and a fast-forwarded night)
-- [ ] Villager orders: click a villager, then a tree, stone, bush or building site; repeat until it runs out; idle markers
+- [x] Time: days under 3 minutes (13 minutes, then 4, before the pacing playtests), 15-day seasons (30 until Fun 1), a day you can see (morning, work, dusk, and a fast-forwarded night)
+- [x] Villager orders: click a villager, then right-click a tree, stone, bush or building site; repeat until it runs out; idle markers
 - [x] Stone as a resource and finite stone nodes on the map
 - [x] Berry bushes as the early food source
 - [x] The bare start: one house, father, wife and adult son
@@ -878,7 +878,7 @@ Phase 4: a bigger map, fog and visitable villages (planned)
 4. [ ] **Hidden villages and the scout order.** 3–6 villages per map, each with culture, specialty and personality, at least about 25 units away with a reachability check; discovered immediately when a villager or scout reaches them.
 5. [ ] **Visiting villages and distance-based trade.** A small real scene (a handful of houses and a church in the culture's style) per found village, and trade only with discovered villages, with the trip's cost set by distance.
 
-Open risks for Phase 4: hidden-village placement reachability; a UI for targeting scout points (a minimap may be a later phase); and tuning villager walking speed against the 4-minute day.
+Open risks for Phase 4: hidden-village placement reachability; a UI for targeting scout points (a minimap may be a later phase); and tuning villager walking speed against the short day.
 
 ### HUD rule: show only what the player must act on
 
