@@ -74,8 +74,10 @@ export const COSTUMES: Record<string, Costume> = Object.fromEntries(
   Object.entries(import.meta.glob<Costume>('./costumes/*.json', { eager: true, import: 'default' })).map(([path, c]) => [path.slice(path.lastIndexOf('/') + 1, -'.json'.length), c]),
 );
 
-/** How many variants of a motif one costume's wearers show between them: each is a texture of its own. */
+/** How many variants of a motif one costume's wearers show between them: each has stitch geometry of its own. */
 const VARIANTS = 3;
+
+const shade = (hex: string, k: number) => `#${[1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('')}`;
 
 /** The outfit one villager wears from a costume. */
 export function dress(costume: Costume, woman: boolean, id: number, wearer: Wearer = { stage: 'adult', married: false }): Outfit {
@@ -104,10 +106,12 @@ export function dress(costume: Costume, woman: boolean, id: number, wearer: Wear
     return Array.from({ length: n }, (_, i) => palette[(start + i * step * 2) % palette.length]);
   };
   const { shirt, legs, vest, belt, apron, skirt, longShirt, footwear, hat, hatColor, hatBand, facialHair, trim, boots, ribbon, stripes, backApron, cord, coat } = garments;
-  const patterns = wearer.widowed ? [] : costume.patterns; // nothing bright on a widow's clothes
+  const patterns = wearer.widowed ? [] : (costume.patterns ?? []); // nothing bright on a widow's clothes
+  // The old wear their threads faded, like the rest of their clothes.
+  const faded = (c: string) => (wearer.stage === 'elder' ? shade(c, 0.6) : c);
   return {
     stitch: patterns.length
-      ? { motif: patterns[roll(31, patterns.length)] as Motif, seed: roll(32, VARIANTS), threads: costume.palettes!.stitch }
+      ? { motif: patterns[roll(31, patterns.length)] as Motif, seed: roll(32, VARIANTS), threads: costume.palettes!.stitch.map(faded) }
       : undefined,
     trim: trim && colour(trim),
     boots: boots && colour(boots),

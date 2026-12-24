@@ -160,12 +160,26 @@ function buildHead(o: Outfit, skinColor: string, hairColor: string, woman: boole
   return g;
 }
 
+/** How far apart two colours must be for a stitch to show on the cloth. */
+const LEGIBLE = 0.3;
+
+/** A thread that would be lost against its cloth is swapped for a pale one on dark cloth, a dark one on pale. */
+function legible(thread: string, cloth: string): string {
+  const [t, c] = [thread, cloth].map((hex) => new THREE.Color(hex).getRGB({ r: 0, g: 0, b: 0 }, THREE.SRGBColorSpace));
+  if (Math.hypot(t.r - c.r, t.g - c.g, t.b - c.b) > LEGIBLE) return thread;
+  return new THREE.Color(cloth).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace).l < 0.5 ? '#f4efe4' : '#1c1a19';
+}
+
 /** Stitches a motif along a band of clothing, one mesh a thread colour, which the figure's merging takes in. */
-function embroider(g: THREE.Object3D, stitch: NonNullable<Outfit['stitch']>, band: Band): void {
-  const grid = motifGrid(stitch.motif, stitch.seed, stitch.threads);
-  for (const thread of new Set(stitch.threads)) {
-    const geometry = stitches(`${stitch.motif}|${stitch.seed}|${stitch.threads.join()}`, grid, thread, band);
-    if (geometry) part(g, geometry, mat(thread)).name = 'embroidery';
+function embroider(g: THREE.Object3D, stitch: NonNullable<Outfit['stitch']>, cloth: string, band: Band): void {
+  const threads = stitch.threads.map((t) => legible(t, cloth));
+  const grid = motifGrid(stitch.motif, stitch.seed, threads);
+  for (const thread of new Set(threads)) {
+    const geometry = stitches(`${stitch.motif}|${stitch.seed}|${threads.join()}`, grid, thread, band);
+    if (!geometry) continue;
+    const m = part(g, geometry, mat(thread));
+    m.name = 'embroidery';
+    m.userData.on = cloth;
   }
 }
 
@@ -206,7 +220,7 @@ function buildSkirt(o: Outfit): THREE.Group {
     }
     // Embroidery across the foot of the front apron, above its border.
     const [low, high] = [bottom + 0.04, bottom + 0.062];
-    if (o.stitch) embroider(g, o.stitch, { from: [low, radius(low, 0.0036)], to: [high, radius(high, 0.0036)], front: 0.6, depth: 0.9, repeat: 3 });
+    if (o.stitch) embroider(g, o.stitch, o.apron, { from: [low, radius(low, 0.0036)], to: [high, radius(high, 0.0036)], front: 0.6, depth: 0.9, repeat: 3 });
   }
   return g;
 }
@@ -399,14 +413,14 @@ function buildArm(side: number, o: Outfit, woman: boolean, skin: THREE.Material)
   const shoulder = new THREE.Group();
   // Full linen sleeves, gathered at the shoulder and the cuff.
   // A woman's blouse has its embroidered band round the upper arm.
-  if (o.stitch && woman) embroider(shoulder, o.stitch, { from: [-0.038, 0.0149 * k], to: [-0.022, 0.0154 * k], front: Math.PI, depth: 1, repeat: 4 });
+  if (o.stitch && woman) embroider(shoulder, o.stitch, o.shirt, { from: [-0.038, 0.0149 * k], to: [-0.022, 0.0154 * k], front: Math.PI, depth: 1, repeat: 4 });
   part(shoulder, revolve([[-UPPER_ARM, 0.0112 * k], [-0.04, 0.0142 * k], [-0.018, 0.0148 * k], [-0.002, 0.0138 * k], [0.007, 0.0095 * k], [0.0105, 0]], { seg: 12 }), shirt);
   const elbow = new THREE.Group();
   elbow.position.y = -UPPER_ARM;
   part(elbow, blob(0.0114 * k, 0.0114 * k, 0.0114 * k), shirt);
   part(elbow, revolve([[-0.0445, 0.008], [-0.0435, 0.0112], [-0.034, 0.0142 * k], [-0.015, 0.0128 * k], [0, 0.0112 * k]], { seg: 12 }), shirt);
   // A man's shirt has it at the cuff.
-  if (o.stitch && !woman) embroider(elbow, o.stitch, { from: [-0.043, 0.0124], to: [-0.032, 0.0148], front: Math.PI, depth: 1, repeat: 4 });
+  if (o.stitch && !woman) embroider(elbow, o.stitch, o.shirt, { from: [-0.043, 0.0124], to: [-0.032, 0.0148], front: Math.PI, depth: 1, repeat: 4 });
   part(elbow, revolve([[-0.0485, 0.0082], [-0.0435, 0.0088]], { seg: 10 }), mat(o.vest && !woman ? shade(o.shirt, 0.8) : (o.belt ?? shade(o.shirt, 0.72))));
   // A half-closed hand: palm, curled fingers and a thumb.
   part(elbow, blob(0.0052, 0.0082, 0.0072, 8), skin, 0, -0.0535, 0);
