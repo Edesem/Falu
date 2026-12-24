@@ -720,6 +720,12 @@
   },
   "neighbours": {
     "count": { "min": 3, "max": 6 },
+    "minDistance": 25,
+    "spacing": 14,
+    "edge": 4,
+    "radius": 3,
+    "tries": 600,
+    "pathTries": 12,
     "cultures": {
       "Barcaság": { "saxon": 0.5, "romanian": 0.3, "hungarian": 0.2 },
       "Mezőség": { "hungarian": 0.45, "romanian": 0.45, "saxon": 0.1 },

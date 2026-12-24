@@ -119,7 +119,7 @@ describe('v5 save fixture', () => {
   it('writes the newest version and does not shift nodes again on a v6 round trip', () => {
     const loaded = deserialize(raw);
     const json = serialize(loaded);
-    expect(JSON.parse(json).version).toBe(13);
+    expect(JSON.parse(json).version).toBe(14);
     expect(deserialize(json).nodes).toEqual(loaded.nodes);
   });
 

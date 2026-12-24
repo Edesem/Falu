@@ -66,6 +66,19 @@ export function Minimap() {
           </button>
         );
       })}
+      {/* After the places, so their larger marks never hide a village. */}
+      {s.neighbours.map((n) =>
+        n.foundOn === undefined ? null : (
+          <button
+            key={n.name}
+            className="map-village"
+            style={{ left: `${(n.x / s.map.width) * 100}%`, top: `${(n.y / s.map.height) * 100}%` }}
+            title={n.name}
+            aria-label={`${n.name}: show`}
+            onClick={() => goTo(n.x, n.y)}
+          />
+        ),
+      )}
     </div>
   );
 }
