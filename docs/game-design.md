@@ -470,6 +470,14 @@ Neighbours are generated for each new map, weighted by region. Most of a Székel
 | Hungarian regional (e.g. Kalotaszeg) | Strong trade with matching villages; that region's signature craft and dress at full strength; fame grows faster in that craft | Weaker trade with Romanian and other-region villages; fewer newcomers from them |
 | Romanian | Strong trade with Romanian villages; Romanian crafts, church and festivals at full strength | Weaker trade with Hungarian villages; fewer newcomers from them |
 
+### Roma culture perks (built, #850, #852, #853)
+
+Small first rules, to tune in play.
+
+- **The band carries the feast (#850).** With at least one Roma musician at work, each food set aside for a feast scores a quarter more (`cultures.romaFeastBonus` 0.25). A second Roma musician adds nothing to this (each already adds `festival.romaMusicianPoints` to the music). Bread and preparation choices are not raised, and no more food is eaten.
+- **A poor season hits a Roma village hardest (#852).** From the second year on, each season has a 1 in 5 chance of being poor for trade (`market.poorSeason`), drawn from the village's seed. Neighbours then pay 10% less for what you sell (`sellDrop`); what they ask is unchanged. The Roma lose up to 15% more (`romaExtraDrop`): all of it with the Roma identity, otherwise in proportion to their share of the villagers, full at the identity share. The market window says when a season is poor.
+- **The band can be hired out (#853).** On market day, a village with a Roma musician can send one to a neighbour's festival for 20 coins, paid at once (`market.band`). The musician is away for 2 days, as on any errand, then takes up the fiddle again. Once a market day. Two days is short enough that they are back for the harvest festival.
+
 ### Design guardrails
 
 This is a real place with a painful history between these communities, so the system stays warm:

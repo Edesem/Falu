@@ -3,6 +3,7 @@ import festivalData from './festivals.json';
 import families from './families.json';
 import { beautyOf, newcomerBeauty, cleanStreetNeed, streetIsClean } from './beauty';
 import { grantRenown } from './renown';
+import { activePerks } from './cultures';
 import { familyName, nameOfSex } from './names';
 import { fameLevel, fameProducts, famousTrades, recordPrize } from './fame';
 import { nextRandom } from './rng';
@@ -335,7 +336,7 @@ export function festivalScore(state: GameState, id = 'harvest'): { total: number
   const spent = festivalById(id).feast === false ? 0 : Math.min(state.festival.feast, state.resources.food);
   const bread = breadOnTable(state, id);
   const breadPoints = bread * balance.festival.breadPoints * (w.feast ?? 0); // part of `feast`
-  const feast = spent * (w.feast ?? 0) + breadPoints + extra.feast;
+  const feast = spent * (w.feast ?? 0) * (1 + activePerks(state).romaFeast) + breadPoints + extra.feast;
   const music =
     (w.music ?? 0) *
       state.villagers

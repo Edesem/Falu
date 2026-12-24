@@ -31,6 +31,13 @@ export interface Perks {
   spoilageFactor: number;
   /** A Roma clay digger makes bricks: houses need less clay. */
   romaBricks: boolean;
+  /** How much more each set-aside feast food scores with a Roma musician (0 without one; a second adds nothing). */
+  romaFeast: number;
+}
+
+/** The Roma musicians at their work in the village. */
+export function romaMusicians(state: GameState): GameState['villagers'] {
+  return state.villagers.filter((v) => v.job === 'musician' && state.families.find((f) => f.id === v.familyId)?.culture === 'roma');
 }
 
 export function activePerks(state: GameState): Perks {
@@ -41,6 +48,7 @@ export function activePerks(state: GameState): Perks {
     saxonBuild: saxonPerks ? C.saxonBuildDiscount : 0,
     spoilageFactor: saxonPerks ? 0 : 1,
     romaBricks: state.villagers.some((v) => v.job === 'clayDigger' && familyOf(state, v).culture === 'roma'),
+    romaFeast: romaMusicians(state).length > 0 ? C.romaFeastBonus : 0,
   };
 }
 

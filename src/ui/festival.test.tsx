@@ -111,7 +111,7 @@ describe('FestivalResult', () => {
     while (store.state.day < 60) advanceDay(store.state);
     store.state.summary = undefined;
     renderWith(<FestivalResult />, store);
-    expect(screen.getByRole('dialog').textContent).toMatch(/115/);
+    expect(screen.getByRole('dialog').textContent).toMatch(/Score 130/); // 60 food counts as 75 with the Roma musician
     const first = store.state.festival.offer!.candidates[0];
     fireEvent.click(screen.getByLabelText(new RegExp(`The ${first.surname} family`)));
     fireEvent.click(screen.getByRole('button', { name: 'Welcome' }));

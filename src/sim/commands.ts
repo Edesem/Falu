@@ -6,6 +6,7 @@ import { dayFractionOf, endTask, endRound, orderVillager, clearWalks, walkingOn,
 import { villagerPosition } from './positions';
 import { answerSettlers, chooseNewcomers, dismissFestival, prepareFestival, unprepareFestival } from './festival';
 import { trade, type Good } from './market';
+import { hireOutBand } from './band';
 import { buyUpgrade, hireCraftsperson } from './purchases';
 import { keepingSpots } from './keepSpots';
 import { canWork, giveJob, hasRoomFor, isInFamilyTrade, joinFamilyTrade } from './jobs';
@@ -50,6 +51,7 @@ export type Command =
   | { type: 'trade'; neighbour: number; resource: Good; amount: number }
   | { type: 'buyUpgrade'; id: 'seed' | 'tools' }
   | { type: 'hireCraftsperson'; trade: string }
+  | { type: 'hireOutBand' }
   | { type: 'closeMarket' }
   | { type: 'dismissGoalNotices' }
   | { type: 'pinAmbition'; id: string | null }
@@ -191,6 +193,8 @@ function runCommand(state: GameState, cmd: Command): string | null {
       return buyUpgrade(state, cmd.id);
     case 'hireCraftsperson':
       return hireCraftsperson(state, cmd.trade);
+    case 'hireOutBand':
+      return hireOutBand(state);
     case 'closeMarket':
       if (state.market) state.market.open = false;
       return null;
