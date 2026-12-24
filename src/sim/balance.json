@@ -768,7 +768,22 @@
     "newcomerFieldFood": 30,
     "romaBrickClayDiscount": 0.3,
     "romaBrickBuildBonus": 0.25,
-    "romaFeastBonus": 0.25
+    "romaFeastBonus": 0.25,
+    "village": {
+      "mixedShare": 0.25,
+      "mixedTradeBonus": 0.05,
+      "mixedExtraCandidates": 1,
+      "styleTradeBonus": 0.05,
+      "fameBoost": 0.25,
+      "crafts": {
+        "romanian": { "shepherd": 1.15, "cheesemaker": 1.15 },
+        "kalotaszeg": { "embroiderer": 1.15 },
+        "szek": { "reedCutter": 1.15 },
+        "mezoseg": { "farmer": 1.1 },
+        "szekely": { "woodcutter": 1.15 },
+        "marosKukullo": { "vintner": 1.15 }
+      }
+    }
   },
   "purchases": {
     "seed": { "cost": 60, "bonus": 0.1, "max": 3 },

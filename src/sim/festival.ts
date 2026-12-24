@@ -7,7 +7,7 @@ import { calendar, FESTIVALS } from './festivalCalendar';
 import families from './families.json';
 import { beautyOf, newcomerBeauty, cleanStreetNeed, streetIsClean } from './beauty';
 import { grantRenown } from './renown';
-import { activePerks } from './cultures';
+import { activePerks, isMixedVillage } from './cultures';
 import { familyName, nameOfSex } from './names';
 import { fameLevel, fameProducts, famousTrades, recordPrize } from './fame';
 import { cellarWine, goodEnoughForFame, wineQuality } from './vintage';
@@ -605,6 +605,9 @@ export function holdFestival(state: GameState, id = 'harvest'): void {
   if (beautyOf(state) >= newcomerBeauty(state)) {
     if (draw()) picks += 1;
   }
+  // A mixed village draws all sorts: it has more to choose from, though it welcomes no more. Drawn last, so it takes no
+  // family name the draws above need.
+  if (isMixedVillage(state)) for (let i = 0; i < balance.cultures.village.mixedExtraCandidates; i++) draw();
   if (candidates.length === 0) return;
   picks = Math.min(picks, candidates.length);
   state.festival.offer = { candidates, picks };
