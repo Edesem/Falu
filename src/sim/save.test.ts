@@ -16,6 +16,14 @@ import { advanceDay } from './tick';
 import { placementProblem, plotBuilt, plotHousePose } from './building';
 
 describe('save and load', () => {
+  it('keeps the tree line of the region, and loads a village that has none', () => {
+    const s = createInitialState(5, 'T', 'village', { region: REGIONS.indexOf('Mezőség') });
+    expect(s.map.treeLine).toBeGreaterThan(1.5);
+    expect(deserialize(serialize(s)).map.treeLine).toBe(s.map.treeLine);
+    delete s.map.treeLine;
+    expect(deserialize(serialize(s)).map.treeLine).toBeUndefined();
+  });
+
   it('round-trips the whole game state through JSON', () => {
     const s = createFullVillage(5);
     applyCommand(s, { type: 'markPlot', x: 26, y: 12 });

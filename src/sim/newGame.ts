@@ -67,6 +67,7 @@ export function regionStyleFor(seed: number, region?: number): TerrainStyle {
     hillHeight: preset.hillHeight ?? 1,
     riseRange: preset.riseRange ?? [0, 1],
     coverRange: preset.coverRange ?? [0, 1],
+    treeLine: preset.treeLine,
     water: { lakeClass, rivers: preset.water.rivers, creeks: preset.water.creeks },
     askedWater: {},
   };
@@ -78,7 +79,7 @@ export function regionStyleFor(seed: number, region?: number): TerrainStyle {
  * A choice left unset (random) follows the location.
  */
 export function terrainStyleFor(seed: number, options: NewGameOptions = {}): TerrainStyle {
-  const { relief, outerRelief, hillCount, hillHeight, riseRange, coverRange, water: regional } = regionStyleFor(seed, options.region);
+  const { relief, outerRelief, hillCount, hillHeight, riseRange, coverRange, treeLine, water: regional } = regionStyleFor(seed, options.region);
   const asked: Partial<WaterPlan> = {};
   if (options.lake) asked.lakeClass = LAKE_CLASS_NAMES.indexOf(WATER_STYLES.lake[options.lake]);
   if (options.rivers) asked.rivers = WATER_STYLES.rivers[options.rivers];
@@ -86,6 +87,8 @@ export function terrainStyleFor(seed: number, options: NewGameOptions = {}): Ter
   return {
     ...(options.terrain ? TERRAIN_STYLES[options.terrain] : { relief, outerRelief, hillCount, hillHeight, riseRange }),
     ...(options.woods ? WOODS_STYLES[options.woods] : { coverRange }),
+    // The trees go by the region even when the player picks the land or the woods.
+    treeLine,
     water: { ...regional, ...asked },
     askedWater: asked,
   };

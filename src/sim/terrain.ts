@@ -345,6 +345,8 @@ export interface TerrainStyle {
   hillHeight?: number;
   /** The slice of the forest-cover range to roll in, as fractions of it. Above 1 goes past the usual ceiling, for extreme woods. */
   coverRange?: [number, number];
+  /** The land height where oak gives way to spruce (see `treeSpeciesAt`); unset takes `balance.map.treeLine.height`. */
+  treeLine?: number;
   /** What the player asked of the water: a lake class index (0 is none) and how many rivers and creeks to try for. */
   water?: Partial<WaterPlan>;
   /** The player's own water choices, where `water` also carries the location's. All of `water` when unset. */
