@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import * as THREE from 'three';
 import { animateFestivalDecor, bonfireLevel, buildCarolLantern, buildFestivalDecor, carryCarolLantern, festivalLookFor } from './effects';
+import { wearCarnivalMask } from './masks';
 import { FestivalDecorations } from './festivalDecor';
 
 describe('festival decorations on the green', () => {
@@ -168,5 +169,36 @@ describe('FestivalDecorations', () => {
     decor.update('harvest', { ...green, x: 20 }, 3);
     expect(scene.children).toHaveLength(1);
     expect(scene.children[0].position.x).toBe(20);
+  });
+});
+
+describe('carnival masks', () => {
+  const figure = () => {
+    const g = new THREE.Group();
+    g.userData.head = new THREE.Group();
+    g.add(g.userData.head as THREE.Object3D);
+    return g;
+  };
+  const masksOn = (g: THREE.Group) => (g.userData.head as THREE.Object3D).children.filter((c) => c.userData.carnivalMask);
+
+  it('goes on the head, once, and comes off again', () => {
+    const g = figure();
+    wearCarnivalMask(g, true, 1);
+    wearCarnivalMask(g, true, 1);
+    expect(masksOn(g)).toHaveLength(1);
+    wearCarnivalMask(g, false, 1);
+    expect(masksOn(g)).toHaveLength(0);
+  });
+
+  it('differs from one villager to the next, from shared parts', () => {
+    const [a, b] = [figure(), figure()];
+    wearCarnivalMask(a, true, 1);
+    wearCarnivalMask(b, true, 2);
+    const face = (g: THREE.Group) => masksOn(g)[0].children[0] as THREE.Mesh;
+    expect(face(a).material).not.toBe(face(b).material);
+    const c = figure();
+    wearCarnivalMask(c, true, 1);
+    expect(face(c).material).toBe(face(a).material);
+    expect(face(c).geometry).toBe(face(a).geometry);
   });
 });
