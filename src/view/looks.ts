@@ -105,6 +105,11 @@ export const LOOKS: Record<Season, SeasonLook> = {
   },
 };
 
+/** Vine leaves by season, on the village's vineyards and the slopes round a wine region; bare canes in winter. */
+export const VINE_LEAVES: Record<Season, string | null> = { spring: '#7fae4a', summer: '#4f8a34', autumn: '#a8872f', winter: null };
+/** The strip of dug earth under a row of vines, snowed over in winter. */
+export const VINE_EARTH: Record<Season, string> = { spring: '#7b5c3c', summer: '#7b5c3c', autumn: '#7b5c3c', winter: '#c9c3b8' };
+
 /** Tree colours by season: spruce needles and oak leaves (`broad`, null when the oak is bare). Shared by the forest and the planted trees. */
 export const FOLIAGE: Record<Season, { conifer: string; broad: string[] | null }> = {
   spring: { conifer: '#2a5430', broad: ['#568a3b', '#5f9340', '#4c7d36'] },

@@ -81,6 +81,7 @@ import { isExplored } from '../sim/fog';
 import { MARK_HEIGHT, markSprite, placeKey, placeModel } from './places';
 import { placeMark, type Mark } from '../sim/places';
 import { buildPond, buildRocks, buildTrees } from './nature';
+import { buildVineyardSlopes } from './vineyardSlopes';
 import { buildCrossings, buildStreams } from './streams';
 import { buildOutline } from './selectionOutline';
 import { freeze } from './staticMatrix';
@@ -381,6 +382,7 @@ export function VillageView() {
     const ground = buildGroundMesh(map, groundMat.material);
     const surroundings = buildSurroundings(map, groundMat.material);
     const trees = buildTrees(store.state, { holdToyTrees: true });
+    const vineSlopes = buildVineyardSlopes(store.state);
     // The realistic EZ-Tree models are big, so they load after the first frame; the forest is left undrawn until then rather than showing the toy trees.
     const stopTreeLoad = startEzTrees(loadTreeLibrary(map.seed ?? 1), trees, () => refresh());
     const stopBushLoad = startEzBushes(loadBushLibrary(map.seed ?? 1), map.seed ?? 1, () => refresh());
@@ -394,7 +396,7 @@ export function VillageView() {
     void longHouseLoad
       .catch(() => undefined)
       .then(async () => {
-        for (const tool of [hover, ghost, ribbon, buildCamp()]) await prepare(tool);
+        for (const tool of [hover, ghost, ribbon, buildCamp(), vineSlopes.group]) await prepare(tool);
         await warmUpBuildings(store.state, prepare, () => closed);
         if (!closed) warmUpPreviews();
       });
@@ -410,7 +412,7 @@ export function VillageView() {
     const camps = new Camps();
     const carts = new DepartingCarts();
     const paradeCart = new ParadeCart(scene);
-    scene.add(ground, surroundings.hills, surroundings.mountains, trees.group, buildRocks(store.state), pond.group, streamsView.group, crossings.group, plannedPaths.group, smoke.group, weather.points, birds.group, camps.group, carts.group, fog.group);
+    scene.add(ground, surroundings.hills, surroundings.mountains, trees.group, vineSlopes.group, buildRocks(store.state), pond.group, streamsView.group, crossings.group, plannedPaths.group, smoke.group, weather.points, birds.group, camps.group, carts.group, fog.group);
 
     // The containers sit at the origin and never move; what they hold keeps its own flags.
     const dynamic = freeze(new THREE.Group());
@@ -575,6 +577,7 @@ export function VillageView() {
       fogCells = cells;
       fog.update(store.state);
       trees.applyFog(seen);
+      vineSlopes.applyFog(seen);
       for (const group of [stoneMeshes, bushMeshes, sheepMeshes]) for (const { obj } of group.values()) obj.visible = seen(obj.position.x, obj.position.z);
     }
 
@@ -646,6 +649,7 @@ export function VillageView() {
         skyKey = '';
         surroundings.recolor(now);
         trees.recolor(now);
+        vineSlopes.setSeason(now);
         pond.setSeason(now);
         streamsView.setSeason(now);
         weather.setSeason(now);
