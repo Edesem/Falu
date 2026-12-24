@@ -42,6 +42,19 @@ describe('a goose in its pen', () => {
     }
   });
 
+  it('turns round gradually, never in a frame', () => {
+    for (let id = 1; id <= 12; id++) {
+      for (let i = 0; i < balance.geese.perPen; i++) {
+        let was = goosePose({ ...pen, id }, i, 0).heading;
+        for (let f = 1; f < 3600; f++) {
+          const now = goosePose({ ...pen, id }, i, f / 60).heading;
+          expect(Math.abs(Math.atan2(Math.sin(now - was), Math.cos(now - was)))).toBeLessThan(0.05);
+          was = now;
+        }
+      }
+    }
+  });
+
   it('wanders without a jump', () => {
     let was = goosePose(pen, 2, 0);
     let moved = 0;
@@ -85,6 +98,18 @@ describe('the geese drawn', () => {
     const s = village(1, 4);
     s.explored.fill(0);
     expect(drawn(s).mesh.count).toBe(0);
+  });
+
+  it('carry on from where they were after a save', () => {
+    const s = village(1, 2);
+    const before = drawn(s, 30);
+    const after = new Geese();
+    after.restore(before.kept());
+    after.update(s, 0);
+    expect(Array.from(after.mesh.instanceMatrix.array)).toEqual(Array.from(before.mesh.instanceMatrix.array));
+    after.restore(undefined); // a new game, or an older save
+    after.update(s, 0);
+    expect(after.kept()).toBe(30);
   });
 
   it('stand still while the game is paused', () => {

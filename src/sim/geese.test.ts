@@ -59,6 +59,12 @@ describe('geese of the village’s own', () => {
     expect(geesePerPen).toBe(G.perPen);
   });
 
+  it('add up to whole birds', () => {
+    const s = village();
+    for (let i = 0; i < 10; i++) growGeese(s);
+    expect(geese(s)).toBe(10 * G.perDay);
+  });
+
   it('need a finished pen', () => {
     const s = village({ pens: 0 });
     addBuilding(s, 'goosePen', { x: 30, y: 30, rot: 0 }, { done: false });

@@ -1410,6 +1410,8 @@ export function VillageView() {
     const workBarSprites = new WorkBarSprites(scene);
     applyFigureViews(store.restoredView('figures'), villagerMeshes, walkers);
     const stopKeepingFigures = store.keep('figures', () => figureViews(villagerMeshes, walkers));
+    geese.restore(store.restoredView('geese'));
+    const stopKeepingGeese = store.keep('geese', () => geese.kept());
     let focusDone = uiRef.current.focus?.n ?? 0;
     const slide = new CameraSlide();
     // Taking hold of the view ends a slide.
@@ -1738,6 +1740,7 @@ export function VillageView() {
       window.removeEventListener('blur', onBlur);
       stopKeepingCamera();
       stopKeepingFigures();
+      stopKeepingGeese();
       controls.dispose();
       for (const env of envs.values()) env.dispose();
       pmrem.dispose();

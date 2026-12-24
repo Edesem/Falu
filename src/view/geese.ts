@@ -23,10 +23,14 @@ interface Pen {
 export function goosePose(pen: Pen, index: number, time: number): { x: number; y: number; heading: number } {
   const [sx, sy] = SPOTS[index % SPOTS.length];
   const seed = pen.id * 2.4 + index * 1.7;
-  const [a, b] = [0.22 + 0.03 * (index % 3), 0.17 + 0.02 * (index % 4)];
-  const lx = sx + STRAY[0] * Math.sin(time * a + seed);
-  const ly = sy + STRAY[1] * Math.sin(time * b + seed * 3);
-  const [vx, vy] = [STRAY[0] * a * Math.cos(time * a + seed), STRAY[1] * b * Math.cos(time * b + seed * 3)];
+  // Round and round its spot, one way or the other, hurrying and dawdling: never to a standstill, so it never turns on the spot.
+  const way = index % 2 ? -1 : 1;
+  const [pace, sway] = [0.22 + 0.02 * (index % 3), 0.07 + 0.01 * (index % 4)];
+  const phase = way * (time * pace + 0.6 * Math.sin(time * sway + seed * 3)) + seed;
+  const speed = way * (pace + 0.6 * sway * Math.cos(time * sway + seed * 3));
+  const lx = sx + STRAY[0] * Math.cos(phase);
+  const ly = sy + STRAY[1] * Math.sin(phase);
+  const [vx, vy] = [-STRAY[0] * Math.sin(phase) * speed, STRAY[1] * Math.cos(phase) * speed];
   const [c, s] = [Math.cos(pen.rot), Math.sin(pen.rot)];
   return { x: pen.x + lx * c - ly * s, y: pen.y + lx * s + ly * c, heading: pen.rot + Math.atan2(vy, vx) };
 }
@@ -74,6 +78,15 @@ export class Geese {
     mesh.receiveShadow = true;
     this.group.add(mesh);
     return mesh;
+  }
+
+  /** What a save keeps, so that loading it finds the geese where they were. */
+  kept(): number {
+    return this.time;
+  }
+
+  restore(value: unknown): void {
+    if (typeof value === 'number') this.time = value;
   }
 
   /** Call once a frame, `dt` being 0 while paused. */
