@@ -17,7 +17,8 @@ const TEXTURE_SIZE = 0.5;
  * wall, 'roof' down the slope (as the thatch and shingle pictures are drawn).
  */
 export function loft(key: string, rings: readonly Ring[], along: 'wall' | 'roof' = 'wall', open = false): THREE.BufferGeometry {
-  return geo(`loft|${key}`, () => {
+  // The heights are part of the name: a raised tower has the same parts, higher up.
+  return geo(`loft|${key}|${rings.map((r) => r.y)}`, () => {
     const pos: number[] = [];
     const uv: number[] = [];
     const n = rings[0].at.length;

@@ -22,6 +22,7 @@ import { activeFamilies, addLog, RESOURCES, type GameState, type Resources, type
 import { checkTier } from './progression';
 import { updateDecor } from './decor';
 import { wornOn } from './upkeep';
+import { workOnTowers } from './tower';
 import { dailyFoodNeed, dailyHeatingNeed, fonoCanHeat, heatAndFeed, spoilFood, tellStoresEaten, updateHardship } from './winter';
 import { addStock, hasLearned, isProduct, planWorkshops, runWorkshops, spoilProducts, stockOf, workshopStocks } from './workshops';
 
@@ -121,6 +122,7 @@ export function advanceDay(state: GameState, sightFrom = 0): void {
   spoilProducts(state);
   capStores(state);
   updateHardship(state);
+  workOnTowers(state); // in the evening, whoever is of age
   wanderFlock(state); // the flock grazes on to a new spot overnight
   assignHouses(state);
   updateDecor(state); // after the houses are given out, so a new family's house is bare at once
