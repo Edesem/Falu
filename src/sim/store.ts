@@ -87,13 +87,8 @@ export class GameStore {
 
   constructor(state: GameState = createInitialState(), public storage: SaveStorage = browserStorage) {
     this.state = state;
-    this.fillNextFestival();
+    updateNextFestival(this.state); // a new game has none yet, and a save may be from before the calendar grew
     this.nightStart = nightStartFor(state);
-  }
-
-  /** The next festival is looked up by the daily tick; a new game or an older save has not had one. */
-  private fillNextFestival(): void {
-    if (!this.state.festival.next) updateNextFestival(this.state);
   }
 
   /** How far through the current day the clock is (0..1), for animation. */
@@ -145,7 +140,7 @@ export class GameStore {
    */
   private start({ clock, view }: Moment = {}): void {
     this.gameId++;
-    this.fillNextFestival();
+    updateNextFestival(this.state); // a new game has none yet, and a save may be from before the calendar grew
     this.speed = this.windowOpen() ? 'paused' : (clock?.speed ?? 'normal');
     this.skippedWhilePaused = false;
     this.carryMs = clock?.ms ?? 0;

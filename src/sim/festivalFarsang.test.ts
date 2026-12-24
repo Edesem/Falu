@@ -4,6 +4,7 @@ import { calendarOf } from './calendar';
 import { hoursOn, leaveWorkOn } from './dayHours';
 import { canHold, festivalById, festivalChoices, festivalName, festivalNext, festivalProblems, holdDueFestivals, FESTIVALS } from './festival';
 import { festivalMasked } from './positions';
+import { GameStore } from './store';
 import { createFullVillage, type GameState, type Villager } from './state';
 
 const D = balance.daysPerSeason;
@@ -65,6 +66,13 @@ describe('farsang, the carnival before Lent', () => {
     s.families = s.families.slice(0, 1);
     expect(canHold(s, festivalById('farsang'))).toBe(true);
     expect(festivalNext(s)?.id).toBe('farsang');
+  });
+
+  it('a village saved before farsang was in the calendar sees it as the next festival', () => {
+    const s = village();
+    s.day -= 1;
+    s.festival.next = { id: 'easter', day: WINTER + D + festivalById('easter').day - 1 };
+    expect(new GameStore(s).state.festival.next?.id).toBe('farsang');
   });
 
   it('offers doughnuts, more fiddlers and carved masks', () => {

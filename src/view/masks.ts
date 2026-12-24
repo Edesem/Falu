@@ -1,15 +1,16 @@
 import * as THREE from 'three';
+import { markShared } from './materials';
 import { HEAD_MIDDLE } from './people';
 
 /** The masks' parts, shared by every wearer, so none is ever disposed of (a material's shader would go with it). */
 const PARTS = {
-  face: new THREE.SphereGeometry(0.024, 8, 6),
-  eye: new THREE.SphereGeometry(0.0045, 6, 5),
-  horn: new THREE.ConeGeometry(0.006, 0.026, 5),
-  dark: new THREE.MeshStandardMaterial({ color: '#1c130d', roughness: 0.9 }),
-  horns: new THREE.MeshStandardMaterial({ color: '#e3d8bc', roughness: 0.8 }),
+  face: markShared(new THREE.SphereGeometry(0.024, 8, 6)),
+  eye: markShared(new THREE.SphereGeometry(0.0045, 6, 5)),
+  horn: markShared(new THREE.ConeGeometry(0.006, 0.026, 5)),
+  dark: markShared(new THREE.MeshStandardMaterial({ color: '#1c130d', roughness: 0.9 })),
+  horns: markShared(new THREE.MeshStandardMaterial({ color: '#e3d8bc', roughness: 0.8 })),
   // Painted wood, red-faced, black goat and sheepskin white.
-  faces: ['#8a5a32', '#b03a2e', '#2b2522', '#ddd5c4'].map((color) => new THREE.MeshStandardMaterial({ color, roughness: 0.85 })),
+  faces: ['#8a5a32', '#b03a2e', '#2b2522', '#ddd5c4'].map((color) => markShared(new THREE.MeshStandardMaterial({ color, roughness: 0.85 }))),
 };
 
 /** A carved carnival mask, in front of the face of a head whose middle is at the origin. `variant` picks its colour and horns. */

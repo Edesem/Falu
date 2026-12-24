@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { animateFestivalDecor, bonfireLevel, buildCarolLantern, buildFestivalDecor, carryCarolLantern, festivalLookFor } from './effects';
 import { wearCarnivalMask } from './masks';
+import { isShared } from './materials';
 import { FestivalDecorations } from './festivalDecor';
 
 describe('festival decorations on the green', () => {
@@ -188,6 +189,17 @@ describe('carnival masks', () => {
     expect(masksOn(g)).toHaveLength(1);
     wearCarnivalMask(g, false, 1);
     expect(masksOn(g)).toHaveLength(0);
+  });
+
+  it('keeps its parts when a scene is torn down', () => {
+    const g = figure();
+    wearCarnivalMask(g, true, 0);
+    masksOn(g)[0].traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      expect(isShared(m.geometry)).toBe(true);
+      expect(isShared(m.material as THREE.Material)).toBe(true);
+    });
   });
 
   it('differs from one villager to the next, from shared parts', () => {
