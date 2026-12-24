@@ -97,7 +97,7 @@
         "romanian": "colindat"
       },
       "checked": false,
-      "source": "Hungarian kántálás and Romanian colindat: carollers go from house to house on Christmas Eve, singing, and are given food and drink. Unchecked: dates and customs await a folklore reviewer. Carollers are given nuts, dried fruits and pretzels: https://en.wikipedia.org/wiki/Christmas_in_Romania .",
+      "source": "Hungarian kántálás and Romanian colindat: carollers go from house to house on Christmas Eve, singing, and are given food and drink. Unchecked: dates and customs await a folklore reviewer. Carollers are given nuts, dried fruits and pretzels: https://en.wikipedia.org/wiki/Christmas_in_Romania . Fish on the Christmas Eve table is also unchecked.",
       "choices": [
         {
           "id": "baking",
@@ -137,7 +137,8 @@
           "cost": {
             "food": 12
           }
-        }
+        },
+        { "id": "fish", "label": "Fish for Christmas Eve: 6 fish", "part": "feast", "points": 35, "cost": { "fish": 6 } }
       ],
       "mood": [
         0,
