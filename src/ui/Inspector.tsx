@@ -20,6 +20,8 @@ import { goodName, isProduct, outputsOf, productDefs, recipes, stockOf, workshop
 import { daysToMature, goodEnoughForFame, wineQuality } from '../sim/vintage';
 import type { Building, BuildingKind } from '../sim/map';
 import { HouseCard } from './HouseCard';
+import { TowerCard } from './TowerCard';
+import { isChurch } from '../sim/churches';
 import { PixelSelect } from './PixelSelect';
 import { useUi } from './uiState';
 import { useGame } from './useGame';
@@ -214,6 +216,7 @@ export function Inspector() {
       {b.kind === 'storehouse' && b.done && <p>Villagers working nearby bring what they gather here</p>}
       {HUT_TAKES[b.kind] && b.done && <p>Villagers working nearby bring {HUT_TAKES[b.kind]} here</p>}
       {b.kind === 'house' ? <HouseCard state={state} house={b} /> : fam && <p>Home of the {fam.surname} family</p>}
+      {b.done && isChurch(b.kind) && <TowerCard state={state} church={b} />}
       {b.kind === 'woodcutterHut' && b.done && <ForestCard state={state} hutId={b.id} />}
       {b.done && workshopJobsOf(b.kind).map((job) => <WorkshopCard key={job} state={state} job={job} />)}
       {b.done && b.kind === 'vineyard' && <Vines state={state} vineyard={b} />}

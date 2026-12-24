@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import balance from '../sim/balance.json';
 import { constructionStage } from '../sim/building';
 import type { Season } from '../sim/calendar';
 import type { Building } from '../sim/map';
@@ -455,6 +456,9 @@ function scaffold(g: THREE.Object3D, half: number, z: number, from: number, top:
   }
 }
 
+/** How much the village's great tower adds to a church's own (see `sim/tower.ts`). */
+const RAISE = 0.9;
+
 /** A church as far as the builders have got: footing, walls, rafters, the tower in scaffolding, then the finished church. */
 export function buildChurch(g: THREE.Group, b: Building, season: Season): void {
   const c = CHURCHES[b.kind]!(season);
@@ -499,6 +503,21 @@ export function buildChurch(g: THREE.Group, b: Building, season: Season): void {
     if (c.porch) for (const x of [-0.46, 0.46]) part(g, box(0.045, c.wallH - 0.04, 0.045), mat('#7a5a3c'), x, c.wallH / 2, c.front - c.porch + 0.03);
     return;
   }
+  const raised = b.tower?.builtOn !== undefined;
+  const oldTop = tower.to;
+  if (raised) tower.to += RAISE;
   shaft(tower.to, tower.walls);
   c.finish(g);
+  if (raised) {
+    // Where the old tower ended: a band, and a new storey of openings above it.
+    const band = +((tower.half + 0.04) * 2).toFixed(3);
+    part(g, box(band, 0.05, band), mat(DARK_WOOD), 0, oldTop + 0.03, tower.z);
+    belfry(g, tower.half, tower.z, oldTop + 0.2, +(tower.half * 0.45).toFixed(3), 0.3, null);
+  } else if (b.tower) {
+    // Still going up: the masons' scaffolding climbs round the old tower towards the new height.
+    const works = new THREE.Group();
+    works.name = 'towerScaffold';
+    g.add(works);
+    scaffold(works, tower.half, tower.z, tower.from, oldTop + 0.3 + RAISE * (b.tower.progress / balance.tower.points));
+  }
 }
