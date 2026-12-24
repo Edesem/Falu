@@ -1,6 +1,6 @@
 import balance from './balance.json';
 import { applyCommand } from './commands';
-import { markPlot, addBuilding, applyBuilderWork, plotHousePose } from './building';
+import { markPlot, addBuilding, applyBuilderWork, plotHousePose, storageCap } from './building';
 import { activePerks, cultureMix, effectiveBuildingCost, recoveryBonus } from './cultures';
 import { welcomeFamily } from './festival';
 import { createFullVillage, type Culture, type GameState } from './state';
@@ -127,6 +127,18 @@ describe('newcomers and their fields', () => {
     expect(s.resources.food).toBe(before);
     addFamily(s, 'romanian', 'Olaru');
     expect(s.resources.food).toBe(before + balance.cultures.newcomerFieldFood);
+  });
+});
+
+describe('field food and full stores', () => {
+  it('brings no more than the stores have room for', () => {
+    const s = createFullVillage();
+    s.resources.food = storageCap(s) - 10;
+    addFamily(s, 'romanian', 'Olaru');
+    expect(s.resources.food).toBe(storageCap(s));
+    s.resources.food = storageCap(s) + 5;
+    addFamily(s, 'romanian', 'Pescaru');
+    expect(s.resources.food).toBe(storageCap(s) + 5);
   });
 });
 

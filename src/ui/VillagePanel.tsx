@@ -188,14 +188,15 @@ interface Perk {
 function perksOf(state: GameState): Perk[] {
   const perks = activePerks(state);
   const percent = (n: number) => `${Math.round(n * 1000) / 10}%`;
-  const saxonFrom = (what: string) => (perks.saxonShare < 1 ? `${what} (one Saxon family)` : what);
+  const families = perks.saxonFamilies === 1 ? 'one Saxon family' : `${perks.saxonFamilies} Saxon families`;
+  const saxonFrom = (what: string) => (perks.saxonShare < 1 ? `${what} (${families})` : what);
   const recovery = recoveryBonus(state);
   const smiths = state.villagers.filter((v) => v.job === 'smith').length;
   const romaBand = state.villagers.some((v) => v.job === 'musician' && state.families.find((f) => f.id === v.familyId)?.culture === 'roma');
   const { smithSpeedMax, smithSpeedEach } = balance.work;
   const list: (Perk | false)[] = [
     perks.saxonBuild > 0 && { icon: 'build', name: 'Cheaper building', from: saxonFrom('Saxon neighbourhood help'), value: `−${percent(perks.saxonBuild)}` },
-    perks.spoilageFactor < 1 && { icon: 'stockpile', name: perks.spoilageFactor === 0 ? 'Food does not spoil' : 'Food spoils half as fast', from: saxonFrom('Saxon church store') },
+    perks.spoilageFactor < 1 && { icon: 'stockpile', name: perks.spoilageFactor === 0 ? 'Food does not spoil' : `Food spoils ${percent(1 - perks.spoilageFactor)} less`, from: saxonFrom('Saxon church store') },
     recovery > 0 && { icon: 'build', name: 'Faster work', from: 'Saxon help after a hard winter', value: `+${percent(recovery)}` },
     perks.romaBricks && { icon: 'clayDigger', name: 'Less clay for houses', from: 'Roma brickmaking', value: `−${percent(balance.cultures.romaBrickClayDiscount)}` },
     romaBand && { icon: 'musician', name: 'Festival points per musician', from: 'Roma band', value: String(balance.festival.romaMusicianPoints) },

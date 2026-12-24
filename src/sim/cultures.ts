@@ -25,6 +25,7 @@ export function claimIdentity(state: GameState, culture: Culture): string | null
 }
 
 export interface Perks {
+  saxonFamilies: number;
   /** How much of the Saxon perks the village has: 0, part (one family) or 1 (two or more, or a Saxon village). */
   saxonShare: number;
   /** Fraction off building costs (Saxon neighbourhood help). */
@@ -41,6 +42,7 @@ export function activePerks(state: GameState): Perks {
   const full = state.identity === 'saxon' || saxons >= C.saxonFamiliesForPerks;
   const saxonShare = full ? 1 : saxons > 0 ? C.partialPerk : 0;
   return {
+    saxonFamilies: saxons,
     saxonShare,
     saxonBuild: saxonShare * C.saxonBuildDiscount,
     spoilageFactor: 1 - saxonShare,

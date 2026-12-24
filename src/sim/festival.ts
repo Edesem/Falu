@@ -1,3 +1,4 @@
+import { storageCap } from './building';
 import balance from './balance.json';
 import festivalData from './festivals.json';
 import families from './families.json';
@@ -656,7 +657,7 @@ export function welcomeFamily(state: GameState, c: FamilyCandidate): Family {
   }
   marryFoundingCouple(state, fam.id);
   addLog(state, 'people', `${capitalise(familyName(fam))} joined the village.`, { chronicle: true });
-  addStock(state, 'food', fieldFood(c.culture));
+  addStock(state, 'food', Math.max(0, Math.min(fieldFood(c.culture), storageCap(state) - state.resources.food)));
   assignHouses(state);
   return fam;
 }

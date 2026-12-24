@@ -177,7 +177,7 @@ describe('People tab', () => {
     openVillageTab('People');
     const perks = screen.getByRole('list', { name: 'Perks' });
     expect(perks.textContent).toMatch(/Cheaper building.*one Saxon family.*−7\.5%/);
-    expect(perks.textContent).toMatch(/Food spoils half as fast/);
+    expect(perks.textContent).toMatch(/Food spoils 50% less/);
     expect(perks.textContent).toMatch(/Faster work.*hard winter.*\+7\.5%/i);
   });
 
