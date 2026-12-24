@@ -27,7 +27,7 @@ describe('house variety', () => {
 
   it('uses each optional yard detail on some houses but not all', () => {
     const all = Array.from({ length: 60 }, (_, i) => houseVariety(i + 1));
-    for (const key of ['flowerBox', 'well', 'woodpile', 'beam'] as const) {
+    for (const key of ['flowerBox', 'well', 'woodpile'] as const) {
       const n = all.filter((v) => v[key]).length;
       expect(n).toBeGreaterThan(5);
       expect(n).toBeLessThan(55);

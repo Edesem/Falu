@@ -44,7 +44,7 @@ describe('generated neighbours', () => {
   });
 
   it('some are Roma villages in every region, and the Saxon share is as it was', () => {
-    const saxon = { Barcaság: 0.5, Mezőség: 0.1, Szilágyság: 0.1, Kalotaszeg: 0.1, Székelyföld: 0.1 };
+    const saxon = { Barcaság: 0.5, Mezőség: 0.1, Szilágyság: 0.1, Kalotaszeg: 0.1, Székelyföld: 0.1, 'Maros-Küküllő': 0.2 };
     for (const [region, share] of Object.entries(saxon)) {
       const mix = N.cultures[region as keyof typeof N.cultures] as Record<string, number>;
       expect(mix.saxon, region).toBe(share);

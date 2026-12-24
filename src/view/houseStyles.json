@@ -1,13 +1,18 @@
 {
-  "hungarian": {},
+  "hungarian": {
+    "roof": { "hip": 1 }
+  },
   "hungarian-szekely": {
     "gate": "szekely",
+    "porch": "balustrade",
+    "roof": { "hip": 1, "shinglePitch": 1.2 },
     "source": "https://en.wikipedia.org/wiki/Sz%C3%A9kely_gate",
     "checked": false
   },
   "hungarian-kalotaszeg": {
     "gate": "carvedWalkers",
     "shutters": "embroidered",
+    "roof": { "hip": 1 },
     "source": "Walkers' gate: https://mek.oszk.hu/02100/02115/html/2-140.html (Magyar Néprajzi Lexikon, fedeles kapu; picture from Kalotadámos). Stitched shutters: no source read",
     "checked": false
   },
@@ -26,5 +31,7 @@
     "source": "https://commons.wikimedia.org/wiki/File:House_in_Viscri_-_panoramio_(3).jpg and https://commons.wikimedia.org/wiki/File:Viscri_L%C3%A2nkgass.JPG (plastered gable fronts, half-hipped roof)",
     "checked": false
   },
-  "roma": {}
+  "roma": {
+    "roof": { "hip": 1 }
+  }
 }

@@ -15,8 +15,6 @@ export interface HouseVariety {
   flowerBox: boolean;
   well: boolean;
   woodpile: boolean;
-  /** A carved sun-board on the street gable. */
-  beam: boolean;
 }
 
 const WALLS = ['#f7f3ea', '#f3ecdc', '#eef1ee', '#f6ead3', '#ecf0f4', '#f8f1e4'];
@@ -33,6 +31,5 @@ export function houseVariety(id: number, mapSeed = 0): HouseVariety {
     flowerBox: r(6) < 0.5,
     well: r(7) < 0.35,
     woodpile: r(8) < 0.5,
-    beam: r(9) < 0.5,
   };
 }
