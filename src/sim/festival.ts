@@ -7,7 +7,7 @@ import { grantRenown } from './renown';
 import { activePerks } from './cultures';
 import { familyName, nameOfSex } from './names';
 import { fameLevel, fameProducts, famousTrades, recordPrize } from './fame';
-import { goodEnoughForFame } from './vintage';
+import { cellarWine, goodEnoughForFame, wineQuality } from './vintage';
 import { nextRandom } from './rng';
 import { addStock, goodName, hasLearned, isProduct, productDefs, stockOf } from './workshops';
 import { activeFamilies, addLog, ageGroupOf, marryFoundingCouple, type Culture, type Family, type FamilyCandidate, type FestivalResultCard, type GameState, type WorkJob } from './state';
@@ -268,6 +268,22 @@ function preparable(state: GameState, id: string): string | null {
   return null;
 }
 
+/** The quality of the wine a prepared choice spent. */
+function paidWine(state: GameState, id: string, choiceId: string): number {
+  return state.festival.paidWine?.[id]?.[choiceId] ?? wineQuality(state);
+}
+
+function notePaidWine(state: GameState, id: string, choiceId: string): void {
+  ((state.festival.paidWine ??= {})[id] ??= {})[choiceId] = wineQuality(state);
+}
+
+/** An older save kept no quality for the wine already set aside: it is judged once, when loaded. */
+export function judgePreparedWine(state: GameState): void {
+  for (const [id, made] of Object.entries(state.festival.prepared ?? {})) {
+    for (const c of made) if ('wine' in pricePaid(state, id, c) && state.festival.paidWine?.[id]?.[c] === undefined) notePaidWine(state, id, c);
+  }
+}
+
 /** Spends a choice's cost at once; it can be undone (and is refunded) until the festival's day. */
 export function prepareFestival(state: GameState, id: string, choiceId: string): string | null {
   const choice = festivalChoices(id).find((c) => c.id === choiceId);
@@ -279,6 +295,7 @@ export function prepareFestival(state: GameState, id: string, choiceId: string):
   for (const [r, n] of Object.entries(choice.cost) as [string, number][]) {
     if (stockOf(state, r) < n) return `Not enough ${goodName(r).toLowerCase()} for ${choice.label}`;
   }
+  if ('wine' in choice.cost) notePaidWine(state, id, choiceId);
   for (const [r, n] of Object.entries(choice.cost) as [string, number][]) addStock(state, r, -n);
   ((state.festival.prepared ??= {})[id] ??= []).push(choiceId);
   ((state.festival.paid ??= {})[id] ??= {})[choiceId] = { ...choice.cost };
@@ -441,8 +458,12 @@ export function generateCandidate(state: GameState, others: FamilyCandidate[] = 
 /** Gives back what was paid for these prepared choices (all of them unless named). */
 function refundChoices(state: GameState, id: string, choiceIds = state.festival.prepared?.[id] ?? []): void {
   for (const choiceId of choiceIds) {
-    for (const [r, n] of Object.entries(pricePaid(state, id, choiceId)) as [string, number][]) addStock(state, r, n);
+    for (const [r, n] of Object.entries(pricePaid(state, id, choiceId)) as [string, number][]) {
+      if (r === 'wine') cellarWine(state, n, paidWine(state, id, choiceId));
+      addStock(state, r, n);
+    }
     delete state.festival.paid?.[id]?.[choiceId];
+    delete state.festival.paidWine?.[id]?.[choiceId];
   }
   if (state.festival.prepared) state.festival.prepared[id] = (state.festival.prepared[id] ?? []).filter((c) => !choiceIds.includes(c));
 }
@@ -524,8 +545,10 @@ export function holdFestival(state: GameState, id = 'harvest'): void {
   const onTable = tableProducts(state, id); // before the bread is eaten
   const burn = def.requirements.includes('firewood') ? Math.max(0, F.firewood - woodPrepared(state, id)) : 0; // the wood of its choices is already spent
   const choices = state.festival.prepared?.[id] ?? [];
+  const goodWine = choices.every((c) => !('wine' in pricePaid(state, id, c)) || paidWine(state, id, c) >= balance.vineyard.fameQuality);
   if (state.festival.prepared) state.festival.prepared[id] = []; // spent for good
   delete state.festival.paid?.[id];
+  delete state.festival.paidWine?.[id];
   state.resources.food -= score.spent; // the food eaten, whatever the feast counts for in the score
   if (score.bread > 0) state.products.bread -= score.bread; // the bread on the table is eaten too
   if (def.feast !== false) state.festival.feast = 0; // a festival without a feast leaves the food set aside for the next one
@@ -540,7 +563,7 @@ export function holdFestival(state: GameState, id = 'harvest'): void {
   state.festival.held = (state.festival.held ?? 0) + 1;
   record(state, id, true, score.total, { ...(choices.length ? { choices } : {}), ...(def.walk === 'houses' ? { singers: carolSingers(state).map((v) => v.id) } : {}) });
   const famous = famousTrades(state, balance.fame.newcomerFromLevel); // before the prizes: a level won today draws from the next festival
-  if (tier >= 2) for (const p of onTable) if (goodEnoughForFame(state, p)) recordPrize(state, p); // a great festival's prize goes to what was on the table
+  if (tier >= 2) for (const p of onTable) if (p === 'wine' ? goodWine : goodEnoughForFame(state, p)) recordPrize(state, p); // a great festival's prize goes to what was on the table
   addLog(state, 'festival', `The ${name} scored ${score.total}.`, { chronicle: true, topic: name });
   if (def.walk === 'houses') tellCarolling(state, name);
   const small = activeFamilies(state).length < F.minFamilies;

@@ -102,9 +102,10 @@ describe('the dairy card', () => {
 });
 
 describe('the vineyard card', () => {
-  function card(builtDay: number) {
+  function card(builtDay: number, cellar?: { wine: number; quality: number }) {
     const store = new GameStore();
     store.state.day = 400;
+    if (cellar) Object.assign(store.state, { products: { wine: cellar.wine }, wineQuality: cellar.quality });
     const b = addBuilding(store.state, 'vineyard', { x: 14, y: 14, rot: 0 }, { done: true });
     b.built = { day: builtDay };
     render(
@@ -120,6 +121,14 @@ describe('the vineyard card', () => {
 
   it('says that young vines give poor wine, and for how long', () => {
     expect(card(400)?.textContent).toMatch(/poor wine.*\d+ more days/i);
+  });
+
+  it('says how much of the wine in store is from old vines', () => {
+    expect(card(0, { wine: 12, quality: 0.25 })?.textContent).toMatch(/store.*25% from old vines.*no fame/i);
+  });
+
+  it('says nothing of a cellar with no wine in it', () => {
+    expect(card(0, { wine: 0, quality: 0.25 })?.textContent).not.toMatch(/store/i);
   });
 
   it('says that old vines give good wine', () => {

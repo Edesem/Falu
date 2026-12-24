@@ -17,7 +17,7 @@ import { ageGroupOf, familyOf, JOBS, type GameState, type Job, type Task, type V
 import { BUILDING_LABELS, CULTURE_LABELS, JOB_LABELS } from './labels';
 import { NODE_LABELS, NODE_YIELD_LABELS, RESOURCE_LABELS } from './labels';
 import { goodName, isProduct, outputsOf, productDefs, recipes, stockOf, workshopJobsOf, workshopStatus } from '../sim/workshops';
-import { daysToMature } from '../sim/vintage';
+import { daysToMature, goodEnoughForFame, wineQuality } from '../sim/vintage';
 import type { Building, BuildingKind } from '../sim/map';
 import { HouseCard } from './HouseCard';
 import { PixelSelect } from './PixelSelect';
@@ -377,7 +377,13 @@ function WorkshopCard({ state, job }: { state: GameState; job: string }) {
 /** How old a vineyard's vines are, which decides how good the wine is. */
 function Vines({ state, vineyard }: { state: GameState; vineyard: Building }) {
   const days = daysToMature(state, vineyard);
-  return <p data-testid="vines">{days > 0 ? `Young vines: they give poor wine for ${days} more ${days === 1 ? 'day' : 'days'}. Vintners work the oldest vineyards first.` : 'Old vines: good wine.'}</p>;
+  const quality = wineQuality(state);
+  return (
+    <p data-testid="vines">
+      {days > 0 ? `Young vines: they give poor wine for ${days} more ${days === 1 ? 'day' : 'days'}. Vintners work the oldest vineyards first.` : 'Old vines: good wine.'}
+      {stockOf(state, 'wine') >= 1 && ` The wine in store is ${Math.round(quality * 100)}% from old vines${goodEnoughForFame(state, 'wine') ? '' : ', so it wins no fame'}.`}
+    </p>
+  );
 }
 
 /** What waits in the stores of the goods the top bar leaves out: what this building's work makes or eats (a field makes grain). */
