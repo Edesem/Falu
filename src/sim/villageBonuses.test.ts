@@ -4,13 +4,13 @@ import { claimIdentity, craftBonus, identityNeeds, isMixedVillage, styleMix } fr
 import { holdFestival } from './festival';
 import { dayYield, JOB_SPECS } from './jobs';
 import { marketPrice, neighbourToday, openMarket } from './market';
-import { HUNGARIAN_STYLES, neighbourStyle } from './regionalStyles';
+import { HUNGARIAN_STYLES, neighbourStyle, type HungarianStyle } from './regionalStyles';
 import { addFame, famePoints, recordBatch } from './fame';
 import { outputsOf, recipes } from './workshops';
 import { addFinishedChurch, addHeldFestival } from './testing/identity';
 import { harvestOnly } from './testing/harvestOnly';
 import { knownNeighbours } from './testing/knownNeighbours';
-import { createFullVillage, type Culture, type GameState } from './state';
+import { createFullVillage, type Culture, type GameState, type WorkJob } from './state';
 
 const V = balance.cultures.village;
 harvestOnly();
@@ -185,3 +185,24 @@ describe('a mixed village', () => {
     }
   });
 });
+
+describe('no path beats another at everything', () => {
+  const paths: { culture: Culture; style?: HungarianStyle }[] = [{ culture: 'romanian' }, ...HUNGARIAN_STYLES.map((style) => ({ culture: 'hungarian' as const, style }))];
+  const crafts = (p: (typeof paths)[number]) => {
+    const s = createFullVillage();
+    s.identity = p.culture;
+    s.identityStyle = p.style;
+    return (Object.keys(JOB_SPECS) as WorkJob[]).map((job) => craftBonus(s, job));
+  };
+
+  it('gives every identity a craft that each other identity lacks', () => {
+    for (const a of paths) {
+      for (const b of paths) {
+        if (a === b) continue;
+        const theirs = crafts(b);
+        expect(crafts(a).some((x, i) => x > theirs[i]), `${a.style ?? a.culture} over ${b.style ?? b.culture}`).toBe(true);
+      }
+    }
+  });
+});
+
