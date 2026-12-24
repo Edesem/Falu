@@ -10,6 +10,7 @@ import { addBuilding } from '../sim/building';
 import { BUILDING_SPECS } from '../sim/map';
 import { advanceDay } from '../sim/tick';
 import { openMarket } from '../sim/market';
+import { isMixedVillage } from '../sim/cultures';
 import { fortuneOf } from '../sim/fortune';
 import { GameProvider } from './useGame';
 import { UiProvider, useUi } from './uiState';
@@ -466,5 +467,37 @@ describe('MarketDay low stocks', () => {
     const tab = screen.getByRole('tab', { selected: true });
     expect(within(tab).getByRole('img', { name: new RegExp(surplus, 'i') })).toBeTruthy();
     expect(within(tab).getByRole('img', { name: new RegExp(wants, 'i') })).toBeTruthy();
+  });
+});
+
+describe('MarketDay: going between', () => {
+  const mixed = () => {
+    const store = new GameStore(village());
+    while (!isMixedVillage(store.state)) {
+      welcomeFamily(store.state, { surname: `Pop${store.state.families.length}`, culture: 'romanian', trade: ['farmer'], tradeSkill: 0.1, color: '#000', members: Array.from({ length: 4 }, (_, i) => ({ name: `M${i}`, age: 30 })) });
+    }
+    store.state.neighbours.forEach((n) => (n.friendship = balance.regional.broker.from));
+    openMarket(store.state);
+    return store;
+  };
+
+  it('offers a deal by the two names, once', () => {
+    const store = renderWith(<MarketDay />, mixed());
+    shop();
+    const [a, b] = store.state.neighbours.map((n) => n.name);
+    const offer = screen.getByRole('button', { name: /^Carry a deal between/ });
+    expect(offer.textContent).toContain(a);
+    expect(offer.textContent).toContain(b);
+    fireEvent.click(offer);
+    expect(store.state.regional?.deal).toBeDefined();
+    expect((screen.getByRole('button', { name: /^Carry a deal between/ }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('offers nothing to a village of one people', () => {
+    const store = new GameStore(village());
+    openMarket(store.state);
+    renderWith(<MarketDay />, store);
+    shop();
+    expect(screen.queryByRole('button', { name: /^Carry a deal/ })).toBeNull();
   });
 });

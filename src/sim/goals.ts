@@ -48,7 +48,7 @@ export const GOAL_TEMPLATES = data.goals as GoalTemplate[];
 /** One entry of the `ambitions` list in `goals.json`: a long, optional goal the player may pin. */
 export interface AmbitionTemplate {
   id: string;
-  metric: 'population' | 'generations' | 'selfSufficient' | 'marketTown' | 'prettiest' | 'famousProduct';
+  metric: 'population' | 'generations' | 'selfSufficient' | 'marketTown' | 'prettiest' | 'famousProduct' | 'brokered';
   /** People, generations, or years, by metric. */
   target: number;
   reward: number;
@@ -345,6 +345,8 @@ export function ambitionProgress(s: GameState, id: string): { have: number; need
       return { have: Math.min(bestFameLevel(s), a.target), need: a.target, broken: false };
     case 'prettiest':
       return { have: Math.min(beautyOf(s), a.target), need: a.target, broken: false };
+    case 'brokered':
+      return { have: Math.min(s.regional?.brokered ?? 0, a.target), need: a.target, broken: false };
     default:
       return { have: 0, need: a.target, broken: false };
   }

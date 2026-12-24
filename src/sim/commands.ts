@@ -2,6 +2,7 @@ import { cancelSite, moveBuilding, placeBuilding, removeDecoration, removePlot, 
 import { answerEvent, isLent } from './events';
 import { recallHelpers, sendHelpers } from './helpers';
 import { startProject } from './jointProject';
+import { brokerDeal } from './broker';
 import { setLucaChairWorker } from './lucaChair';
 import { checkGoals, pinAmbition } from './goals';
 import { claimIdentity } from './cultures';
@@ -60,6 +61,7 @@ export type Command =
   | { type: 'sendHelpers'; count: number }
   | { type: 'recallHelpers' }
   | { type: 'startProject'; neighbour: number }
+  | { type: 'brokerDeal' }
   | { type: 'buyUpgrade'; id: 'seed' | 'tools' }
   | { type: 'hireCraftsperson'; trade: string }
   | { type: 'hireOutBand' }
@@ -220,6 +222,8 @@ function runCommand(state: GameState, cmd: Command): string | null {
       return sendHelpers(state, cmd.count);
     case 'recallHelpers':
       return recallHelpers(state);
+    case 'brokerDeal':
+      return brokerDeal(state);
     case 'startProject':
       return startProject(state, cmd.neighbour);
     case 'trade':
