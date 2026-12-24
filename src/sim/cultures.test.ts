@@ -1,9 +1,13 @@
+import balance from './balance.json';
 import { applyCommand } from './commands';
 import { markPlot, addBuilding, applyBuilderWork, plotHousePose } from './building';
-import { activePerks, cultureMix, effectiveBuildingCost } from './cultures';
+import { activePerks, cultureMix, effectiveBuildingCost, recoveryBonus } from './cultures';
 import { welcomeFamily } from './festival';
 import { createFullVillage, type Culture, type GameState } from './state';
 import { advanceDay } from './tick';
+import { workerOutputMultiplier } from './jobs';
+import { startSeason } from './seasons';
+import { familyMood, updateHardship } from './winter';
 
 function addFamily(s: GameState, culture: Culture, surname: string, size = 3) {
   return welcomeFamily(s, {
@@ -40,8 +44,8 @@ describe('identity claim', () => {
 describe('Saxon perks', () => {
   it('2+ Saxon families make building 15% cheaper and stop food spoiling', () => {
     const s = createFullVillage();
-    addFamily(s, 'saxon', 'Weber', 2);
     expect(activePerks(s).saxonBuild).toBe(0);
+    addFamily(s, 'saxon', 'Weber', 2);
     addFamily(s, 'saxon', 'Fischer', 2);
     expect(activePerks(s).saxonBuild).toBeCloseTo(0.15);
     expect(effectiveBuildingCost(s, 'storehouse')).toEqual({ wood: 128, clay: 34 });
@@ -49,6 +53,80 @@ describe('Saxon perks', () => {
     s.resources.food = 400;
     advanceDay(s);
     expect(s.lastDay!.spoiled).toBe(0);
+  });
+});
+
+describe('partial perks in mixed villages', () => {
+  it('one Saxon family gives half of each Saxon perk, without the settling-in worry', () => {
+    const s = createFullVillage();
+    addFamily(s, 'saxon', 'Weber', 2);
+    expect(activePerks(s).saxonBuild).toBeCloseTo(0.075);
+    expect(activePerks(s).spoilageFactor).toBeCloseTo(0.5);
+    expect(effectiveBuildingCost(s, 'storehouse')).toEqual({ wood: 139, clay: 37 });
+    s.day = 3;
+    const newcomer = addFamily(s, 'romanian', 'Olaru', 2);
+    expect(familyMood(s, newcomer).reasons).not.toContain('still settling in');
+  });
+
+  it('a Saxon village has the full perks', () => {
+    const s = createFullVillage();
+    addFamily(s, 'saxon', 'Weber', 2);
+    s.identity = 'saxon';
+    expect(activePerks(s).saxonBuild).toBeCloseTo(0.15);
+    expect(activePerks(s).spoilageFactor).toBe(0);
+  });
+});
+
+describe('Saxon recovery after a bad winter', () => {
+  const winterStart = 3 * balance.daysPerSeason;
+  const spring = 4 * balance.daysPerSeason;
+
+  function coldWinter(coldDays: number, saxons = 2) {
+    const s = createFullVillage();
+    for (const name of ['Weber', 'Fischer'].slice(0, saxons)) addFamily(s, 'saxon', name, 2);
+    s.day = winterStart;
+    for (let i = 0; i < coldDays; i++) {
+      s.families[0].cold = true;
+      updateHardship(s);
+    }
+    s.families[0].cold = false;
+    s.families[0].hardshipDays = 0;
+    s.day = spring;
+    startSeason(s);
+    return s;
+  }
+
+  it('a Saxon village works faster through the spring after a hard winter', () => {
+    const hard = coldWinter(balance.cultures.hardWinterDays);
+    const mild = coldWinter(balance.cultures.hardWinterDays - 1);
+    const worker = (s: GameState) => workerOutputMultiplier(s, s.villagers.find((v) => v.job === 'farmer')!);
+    expect(worker(hard) / worker(mild)).toBeCloseTo(1 + balance.cultures.saxonRecoveryBonus);
+    hard.day = spring + balance.daysPerSeason;
+    mild.day = spring + balance.daysPerSeason;
+    expect(worker(hard)).toBeCloseTo(worker(mild));
+  });
+
+  it('half as much with one Saxon family, nothing with none', () => {
+    expect(recoveryBonus(coldWinter(5, 1))).toBeCloseTo(balance.cultures.saxonRecoveryBonus / 2);
+    expect(recoveryBonus(coldWinter(5, 0))).toBe(0);
+  });
+
+  it('forgets one winter before the next', () => {
+    const s = coldWinter(5);
+    s.day = 2 * spring;
+    startSeason(s);
+    expect(recoveryBonus(s)).toBe(0);
+  });
+});
+
+describe('newcomers and their fields', () => {
+  it('a family brings food from its own field, but a Roma family has none', () => {
+    const s = createFullVillage();
+    const before = s.resources.food;
+    addFamily(s, 'roma', 'Lakatos');
+    expect(s.resources.food).toBe(before);
+    addFamily(s, 'romanian', 'Olaru');
+    expect(s.resources.food).toBe(before + balance.cultures.newcomerFieldFood);
   });
 });
 

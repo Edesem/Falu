@@ -623,6 +623,11 @@ function tellCarolling(state: GameState, topic: string): void {
   }
 }
 
+/** The food a newcomer brings from its own field: Roma families have little farmland and arrive without one. */
+export function fieldFood(culture: Culture): number {
+  return culture === 'roma' ? 0 : balance.cultures.newcomerFieldFood;
+}
+
 export function welcomeFamily(state: GameState, c: FamilyCandidate): Family {
   const fam: Family = {
     id: state.nextId++,
@@ -651,6 +656,7 @@ export function welcomeFamily(state: GameState, c: FamilyCandidate): Family {
   }
   marryFoundingCouple(state, fam.id);
   addLog(state, 'people', `${capitalise(familyName(fam))} joined the village.`, { chronicle: true });
+  addStock(state, 'food', fieldFood(c.culture));
   assignHouses(state);
   return fam;
 }
