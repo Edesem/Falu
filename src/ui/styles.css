@@ -1071,7 +1071,7 @@ body { font: 400 16px/1.35 var(--pixel); color: var(--ink); background: var(--li
 }
 
 /* In place of the game on a phone (`device.ts`). */
-.phone-screen { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 24px; text-align: center; background: var(--lilac); }
+.phone-screen { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 24px; text-align: center; background: var(--lilac); }
 .phone-screen > div { max-width: 360px; padding: 20px; background: var(--parch); box-shadow: var(--frame); }
 .phone-screen h1 { margin: 0 0 8px; font-size: 24px; }
 .phone-screen p { margin: 0; }

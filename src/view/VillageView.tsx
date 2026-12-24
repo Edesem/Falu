@@ -8,7 +8,7 @@ import { decorationsOf } from '../sim/decor';
 import { canWork } from '../sim/jobs';
 import type { OrderTarget } from '../sim/orders';
 import { calendarOf, type Season } from '../sim/calendar';
-import { placeBuildingTool, stagesOnTap } from '../ui/placing';
+import { hoverPoint, placeBuildingTool, previewStale, stagesOnTap } from '../ui/placing';
 import { selectedVillagerIds, useUi } from '../ui/uiState';
 import { boxRect, idsInRect, selectionOf, startsBoxDrag } from './boxSelect';
 import { isLongPress, moveMarkerAt } from './moveMarker';
@@ -973,8 +973,10 @@ export function VillageView() {
     // The tool box follows the pointer; it is redrawn when the tool changes (a turn) while the pointer rests.
     let lastAt: [number, number] | null = null;
     let shownTool: unknown = null;
+    let shownVersion = 0;
     function showTool(tool: ReturnType<typeof useUi>['tool'], pointer: [number, number] | null) {
       shownTool = tool;
+      shownVersion = store.version;
       // A preview stood by a tap stays put, wherever the finger goes to move the map.
       const at: [number, number] | null = tool?.type === 'building' && tool.at ? [tool.at.x, tool.at.y] : pointer;
       if (!at || !tool || tool.type === 'path') {
@@ -1100,8 +1102,9 @@ export function VillageView() {
       const hasVillagers = selectedVillagerIds(uiRef.current.selection).length > 0;
       renderer.domElement.style.cursor = !tool && hasVillagers && orderTarget(pickAt(e), e) ? 'pointer' : '';
       if (pressedAt && !sheepDrag.active && startsBoxDrag(pressedAt, { x: e.clientX, y: e.clientY }, 0, !!tool, e.pointerType)) showBox(e);
-      lastAt = at;
-      showTool(tool, at);
+      const followed = hoverPoint(tool, e.pointerType, at);
+      lastAt = followed;
+      showTool(tool, followed);
     }
 
     // Without a tool, a left press may start a drag that pans the map: select only on a click.
@@ -1385,7 +1388,7 @@ export function VillageView() {
         else lookAt(want.x, want.y);
       }
       controls.touches = touchesFor(uiRef.current.tool?.type, sheepDrag.active) as typeof controls.touches;
-      if (uiRef.current.tool !== shownTool) showTool(uiRef.current.tool, lastAt);
+      if (previewStale(uiRef.current.tool, shownTool, store.version, shownVersion)) showTool(uiRef.current.tool, lastAt);
       const frac = store.dayFraction;
       const t = performance.now() / 1000;
       const decorFor = festivalIdToday(s);

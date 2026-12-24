@@ -121,12 +121,16 @@ export function App() {
   useEffect(() => {
     if (phone && !inMenu) store.setSpeed('paused');
   }, [phone, inMenu, store]);
-  if (phone) return <PhoneScreen />;
+  // On a phone from the start, nothing of the game is put up. Once it has been, it stays under the note, as it was.
+  const [shown, setShown] = useState(!phone);
+  if (!phone && !shown) setShown(true);
+  if (phone && !shown) return <PhoneScreen />;
   return (
     <GameProvider store={store}>
       <UiProvider>
         <AudioProvider audio={audio}>
           <ClickSounds />
+          {phone && <PhoneScreen />}
           {inMenu ? (
             <MainMenu ready={savesReady} onStart={() => setInMenu(false)} />
           ) : (

@@ -8,7 +8,7 @@ import { unlockAll } from '../sim/unlocks';
 import { GameProvider } from './useGame';
 import { UiProvider, useUi, type Tool } from './uiState';
 import { MoveBar } from './MoveBar';
-import { stagesOnTap } from './placing';
+import { hoverPoint, previewStale, stagesOnTap } from './placing';
 
 afterEach(cleanup);
 
@@ -68,6 +68,24 @@ describe('stagesOnTap', () => {
   it('leaves the other tools acting at once', () => {
     expect(stagesOnTap({ type: 'plot' }, 'touch')).toBe(false);
     expect(stagesOnTap(null, 'touch')).toBe(false);
+  });
+});
+
+describe('the preview that follows the pointer', () => {
+  it('follows a mouse but no finger, which would leave it behind after moving the map', () => {
+    expect(hoverPoint(building, 'mouse', [3, 4])).toEqual([3, 4]);
+    expect(hoverPoint(building, 'touch', [3, 4])).toBeNull();
+    expect(hoverPoint({ type: 'plant' }, 'touch', [3, 4])).toEqual([3, 4]);
+    // With nothing in hand, the point is remembered for the next tool: not a finger's.
+    expect(hoverPoint(null, 'touch', [3, 4])).toBeNull();
+  });
+
+  it('is redrawn when the tool changes, or the village does under a standing preview', () => {
+    const stood: Tool = { ...building, type: 'building', at: { x: 1, y: 1 } };
+    expect(previewStale(building, null, 1, 1)).toBe(true);
+    expect(previewStale(building, building, 2, 1)).toBe(false);
+    expect(previewStale(stood, stood, 1, 1)).toBe(false);
+    expect(previewStale(stood, stood, 2, 1)).toBe(true);
   });
 });
 
