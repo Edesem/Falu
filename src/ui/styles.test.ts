@@ -317,3 +317,9 @@ describe('dialog height', () => {
     }
   });
 });
+
+describe('market day', () => {
+  it('writes a low amount in ink on the gold of the row sought, where red is hard to read (#936)', () => {
+    expect(declarationsFor('.market-sheet tr.sought .have.low')).toMatch(/color:\s*var\(--ink\)/);
+  });
+});
