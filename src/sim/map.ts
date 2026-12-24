@@ -175,6 +175,8 @@ export interface Building {
   built?: { day: number; familyId?: number };
   familyId?: number;
   house?: HouseOptions;
+  /** The tower the village is raising, or has raised, on this church (see `tower.ts`). */
+  tower?: { progress: number; builtOn?: number };
   /** The day this house was last made sound, if not the day it was built (see `upkeep.ts`). */
   repairedOn?: number;
   /** An upgrade or repair the builders are working on at this finished house. */

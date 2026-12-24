@@ -37,6 +37,7 @@ export interface Dress {
 export interface Wearer {
   stage: AgeGroup;
   married: boolean;
+  widowed?: boolean;
 }
 
 export interface Costume {
@@ -58,7 +59,12 @@ export const COSTUMES: Record<string, Costume> = Object.fromEntries(
 export function dress(costume: Costume, woman: boolean, id: number, wearer: Wearer = { stage: 'adult', married: false }): Outfit {
   const side = woman ? 'women' : 'men';
   const garments = costume.variants
-    .filter(({ when }) => (when.stage ?? wearer.stage) === wearer.stage && (when.married ?? wearer.married) === wearer.married)
+    .filter(
+      ({ when }) =>
+        (when.stage ?? wearer.stage) === wearer.stage &&
+        (when.married ?? wearer.married) === wearer.married &&
+        (when.widowed ?? !!wearer.widowed) === !!wearer.widowed,
+    )
     .reduce((d, v) => ({ ...d, ...v[side] }), costume[side]);
   const roll = (salt: number, n: number) => Math.floor(hash2(id, salt, 41) * n);
   const colour = (c: Colour): string => {
@@ -162,10 +168,10 @@ export function costumeProblems(costume: Costume): string[] {
   variants.forEach(({ when, ...rest }, i) => {
     const where = `variants[${i}]`;
     for (const key of Object.keys(rest)) if (key !== 'women' && key !== 'men') problems.push(`${where}: unknown key "${key}"`);
-    for (const key of Object.keys(when ?? {})) if (key !== 'stage' && key !== 'married') problems.push(`${where}.when: unknown condition "${key}"`);
+    for (const key of Object.keys(when ?? {})) if (key !== 'stage' && key !== 'married' && key !== 'widowed') problems.push(`${where}.when: unknown condition "${key}"`);
     if (!when) problems.push(`${where}: no when`);
     if (when?.stage !== undefined && !STAGES.includes(when.stage)) problems.push(`${where}.when.stage: no age group "${when.stage}"`);
-    if (when?.married !== undefined && typeof when.married !== 'boolean') problems.push(`${where}.when.married: true or false`);
+    for (const key of ['married', 'widowed'] as const) if (when?.[key] !== undefined && typeof when[key] !== 'boolean') problems.push(`${where}.when.${key}: true or false`);
   });
   if (!costume.women?.skirt) problems.push('women: no skirt');
   return problems;

@@ -16,6 +16,7 @@ import { fullName } from './names';
 import { drawPath, removePath } from './paths';
 import { startFromNearSide } from './roadwork';
 import { dismissPromotion, learnNode } from './progression';
+import { cancelTower, raiseTower } from './tower';
 import { cancelHouseUpgrade, repairHouse, upgradeHouse, type UpgradeId } from './houseUpgrades';
 import { lockProblem } from './unlocks';
 import { moveSheep, plantTree } from './nodes';
@@ -59,6 +60,8 @@ export type Command =
   | { type: 'pinAmbition'; id: string | null }
   | { type: 'learnNode'; id: string }
   | { type: 'dismissPromotion' }
+  | { type: 'raiseTower'; buildingId: number }
+  | { type: 'cancelTower'; buildingId: number }
   | { type: 'repairHouse'; buildingId: number }
   | { type: 'upgradeHouse'; buildingId: number; upgrade: UpgradeId; value?: string; inscription?: string }
   | { type: 'cancelHouseUpgrade'; buildingId: number }
@@ -220,6 +223,10 @@ function runCommand(state: GameState, cmd: Command): string | null {
       return null;
     case 'upgradeHouse':
       return upgradeHouse(state, cmd.buildingId, cmd.upgrade, cmd.value, cmd.inscription);
+    case 'raiseTower':
+      return raiseTower(state, cmd.buildingId);
+    case 'cancelTower':
+      return cancelTower(state, cmd.buildingId);
     case 'repairHouse':
       return repairHouse(state, cmd.buildingId);
     case 'cancelHouseUpgrade':
