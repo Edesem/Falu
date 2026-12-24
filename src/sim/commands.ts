@@ -6,6 +6,7 @@ import { dayFractionOf, endTask, endRound, orderVillager, clearWalks, walkingOn,
 import { villagerPosition } from './positions';
 import { answerSettlers, chooseNewcomers, dismissFestival, prepareFestival, unprepareFestival } from './festival';
 import { trade, type Good } from './market';
+import { hireOutBand } from './band';
 import { buyUpgrade, hireCraftsperson } from './purchases';
 import { keepingSpots } from './keepSpots';
 import { canWork, giveJob, hasRoomFor, isInFamilyTrade, joinFamilyTrade } from './jobs';
@@ -50,6 +51,7 @@ export type Command =
   | { type: 'trade'; neighbour: number; resource: Good; amount: number }
   | { type: 'buyUpgrade'; id: 'seed' | 'tools' }
   | { type: 'hireCraftsperson'; trade: string }
+  | { type: 'hireOutBand' }
   | { type: 'closeMarket' }
   | { type: 'dismissGoalNotices' }
   | { type: 'pinAmbition'; id: string | null }
@@ -62,6 +64,9 @@ export type Command =
 
 /** The longest village name; the new-game box uses the same limit. */
 export const MAX_VILLAGE_NAME = 30;
+
+/** Why a villager out on an errand takes no job and no order: they would keep the errand's pay and lose their own job for good. */
+const AWAY = 'They are away until their errand is done';
 
 const GROUP_ORDER = { adult: 0, elder: 1, child: 2 } as const;
 
@@ -106,6 +111,7 @@ function runCommand(state: GameState, cmd: Command): string | null {
     case 'setJob': {
       const v = state.villagers.find((x) => x.id === cmd.villagerId);
       if (!v) return 'No such villager';
+      if (isLent(state, v.id)) return AWAY;
       if (cmd.job !== 'idle' && !canWork(v)) return 'Too young to work';
       if (v.job !== cmd.job && !hasRoomFor(state, cmd.job)) return 'No free places for this job — build more';
       endTask(state, v, dayFractionOf(cmd.dayFraction), { restoreJob: false }); // choosing a job by hand replaces any order
@@ -118,6 +124,7 @@ function runCommand(state: GameState, cmd: Command): string | null {
       // The walk starts where the villager is drawn, worked out here (the sim knows their job route) rather than taken from the client.
       const v = state.villagers.find((x) => x.id === cmd.villagerId);
       if (!v) return 'No such villager';
+      if (isLent(state, v.id)) return AWAY;
       return orderVillager(state, v.id, cmd.target, villagerPosition(state, v, dayFractionOf(cmd.target.dayFraction), true));
     }
     case 'cancelOrder': {
@@ -191,6 +198,8 @@ function runCommand(state: GameState, cmd: Command): string | null {
       return buyUpgrade(state, cmd.id);
     case 'hireCraftsperson':
       return hireCraftsperson(state, cmd.trade);
+    case 'hireOutBand':
+      return hireOutBand(state);
     case 'closeMarket':
       if (state.market) state.market.open = false;
       return null;
@@ -219,6 +228,7 @@ function runCommand(state: GameState, cmd: Command): string | null {
 function resolveDecision(state: GameState, id: number, accept: boolean, dayFraction?: number): string | null {
   const d = state.decisions.find((x) => x.id === id);
   if (!d) return 'Nothing to decide';
+  if (isLent(state, d.villagerId)) return AWAY; // the card waits until they are back
   state.decisions = state.decisions.filter((x) => x !== d);
   const v = state.villagers.find((x) => x.id === d.villagerId);
   if (!v) return null;

@@ -484,9 +484,17 @@ Neighbours are generated for each new map, weighted by region. Most of a Székel
 
 **Culture perks, as built (#851, #854, #855).** The numbers are in `balance.json` `cultures`.
 
-- **Mixed villages get part of the Saxon perks.** One Saxon family gives half of each (building 7.5% cheaper, half as much food spoils, half the recovery bonus). Two or more families, or a Saxon identity, give them in full. Only the full perks bring their downside, newcomers of other cultures "still settling in". The Roma perks already scale per person (each brickmaker or musician counts on their own), so they have no half form.
+- **Mixed villages get part of the Saxon perks.** One Saxon family gives half of each (building 7.5% cheaper, half as much food spoils, half the recovery bonus). Two or more families, or a Saxon identity, give them in full. Only the full perks bring their downside, newcomers of other cultures "still settling in". The Roma perks come with a single brickmaker or musician, whatever the number of families, so they have no half form.
 - **Saxon recovery (#854).** A winter with 3 or more days on which some family was cold or hungry (`hardWinterDays`) is a hard one. All through the next spring everyone in a Saxon village works 15% faster (`saxonRecoveryBonus`), half that with one Saxon family.
 - **Roma have little farmland (#851).** A newcomer family of any other culture brings 30 food from its own field (`newcomerFieldFood`); a Roma family arrives without one and brings none. It is a matter of land, not of how well anyone works.
+
+### Roma culture perks (built, #850, #852, #853)
+
+Small first rules, to tune in play.
+
+- **The band carries the feast (#850).** With at least one Roma musician at work, each food set aside for a feast scores a quarter more (`cultures.romaFeastBonus` 0.25). A second Roma musician adds nothing to this (each already adds `festival.romaMusicianPoints` to the music). Bread and preparation choices are not raised, and no more food is eaten.
+- **A poor season hits a Roma village hardest (#852).** From the second year on, each season has a 1 in 5 chance of being poor for trade (`market.poorSeason`), drawn from the village's seed. Neighbours then pay 10% less for what you sell (`sellDrop`); what they ask is unchanged. The Roma lose up to 15% more (`romaExtraDrop`): all of it with the Roma identity, otherwise in proportion to their share of the villagers, full at the identity share. The market window says when a season is poor.
+- **The band can be hired out (#853).** On market day, a village with a grown-up Roma musician (not a child or an elder) can send one to a neighbour's festival for 20 coins, paid at once (`market.band`). The musician is away for 2 days, as on any errand, then takes up the fiddle again; until then they take no job and no order (this holds for every errand). Once a market day. Two days is short enough that they are back for the harvest festival.
 
 ### Design guardrails
 
@@ -781,7 +789,7 @@ These are 19th–20th century descriptions and vary by village. Treat this as a 
 
 ### How it's built (mostly code, not AI images)
 
-- **Costumes as data.** Each culture has a small file listing garments, shapes, colours by age and status, and pattern names. The game paints villagers from that file, so adding a culture means adding data, not drawing.
+- **Costumes as data.** Each culture has a small file listing garments, shapes, colours by age and status, and pattern names. The game paints villagers from that file, so adding a culture means adding data, not drawing. **Built (#66):** one file per culture in `src/view/costumes/` (colours and shapes of each garment, named palettes, and `variants` by age group and marriage). The four files hold the dress the game already had, so no variants or pattern names are filled in yet: age and status colours, the Signature looks above and the pattern generator are still to come.
 - **Pattern generator.** Embroidery is grid-based, which suits code perfectly. Generate symmetrical stitch motifs (rosettes, tulips, pomegranates, birds) from a small set of rules and a culture's palette, then use them on clothes, pillows and wedding chests. Kalotaszeg pillow ends with pomegranate motifs are a good first reference ([source](https://mek.oszk.hu/02100/02115/html/2-1809.html)).
 - **Houses from parts.** Walls (clay or timber), roofs (thatch or shingles), porch, chimney and gate are snapped together by rules, with a style per culture, such as carved gates in Székelyföld.
 - **Terrain from noise,** with presets per region (built, except the tree line; see Regions): rolling bare hills for Mezőség, forested mountains for Székelyföld, vineyard slopes for Maros-Küküllő.
@@ -845,7 +853,7 @@ Phase 1: one village that lives through a year
 - [ ] One region (Kalotaszeg or Mezőség), one long house plot
 - [x] Terrain from noise: random forest cover, lake, clay pit, stones, bushes, elevation and surrounding hills from each game's seed, shaped by the location's region presets (a lower tree line for Székelyföld and a higher one for Mezőség still to come)
 - [ ] House builder from parts: walls, roof, porch, gate
-- [ ] One peg-doll villager painted from a costume data file
+- [x] One peg-doll villager painted from a costume data file
 - [ ] Job board with wood and food; seasons cycling (the job board now arrives with job buildings, see Phase 0)
 
 Phase 2: make it feel like Falu

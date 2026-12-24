@@ -52,8 +52,8 @@ describe('the festival calendar is data', () => {
     s.renown = 0; // what goals earned on the way does not count
     expect(s.festival.history ?? []).toHaveLength(0);
     runTo(s, D + 4); // day 5 of summer, counting from 1
-    expect(s.festival.history).toEqual([{ id: 'fixture', day: D + 4, held: true, score: 60 }]);
-    expect(s.renown).toBe(2 * 2); // tier 2 at 60 points
+    expect(s.festival.history).toEqual([{ id: 'fixture', day: D + 4, held: true, score: 75 }]); // 60 food, a quarter more with the Roma musician
+    expect(s.renown).toBe(2 * 2); // tier 2 at 75 points
     expect(s.festival.offer?.candidates).toHaveLength(2);
   });
 
@@ -163,7 +163,7 @@ describe('review fixes', () => {
     const before = s.resources.food;
     holdFestival(s, 'fixture');
     expect(before - s.resources.food).toBe(50);
-    expect(festivalScore({ ...s, festival: { ...s.festival, feast: 50 } }, 'fixture').total).toBe(100);
+    expect(festivalScore({ ...s, festival: { ...s.festival, feast: 50 } }, 'fixture').total).toBe(125); // 50 food at weight 2, a quarter more with the Roma musician
   });
 
   it('a feast the score does not count is still spent', () => {

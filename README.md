@@ -49,6 +49,8 @@ This is the MVP: one village, two years, families, winter and a harvest festival
   food. 100+ points lets one new family join, 180+ two.
 - **Market day** (twice a season): trade with a Hungarian village, a Romanian
   village and a Saxon market town. Culture mix and identity change prices.
+  Some seasons are poor for trade and neighbours pay less, a Roma village most
+  of all. A Roma musician can be hired out for coins for a couple of days.
   Each unit you sell fetches a little less than the last, and sell prices fall
   further as your stores near the storage cap, so sell before they fill.
 - **Toolbar**: the village fills the screen. The bottom toolbar opens one panel
