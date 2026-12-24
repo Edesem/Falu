@@ -303,7 +303,7 @@ function People() {
   );
 }
 
-const BEAUTY_ICONS: Record<BeautyPart['id'], IconName> = { trees: 'land', paths: 'path', families: 'families', churches: 'church' };
+const BEAUTY_ICONS: Record<BeautyPart['id'], IconName> = { trees: 'land', paths: 'path', families: 'families', churches: 'church', repairs: 'builder' };
 const PRODUCT_ICONS: Record<string, IconName> = { bread: 'baker', cheese: 'cheesemaker', wine: 'barrel', embroidery: 'embroiderer' };
 
 /** How others see the village: how lovely it is, and what it is famous for. */
@@ -338,7 +338,7 @@ function Beauty() {
             <Icon name={BEAUTY_ICONS[p.id]} />
             <span>{p.label}</span>
             <span className="vm-soft">{p.hint}</span>
-            <b>+{p.points}</b>
+            <b>{p.points < 0 ? p.points : `+${p.points}`}</b>
           </li>
         ))}
       </ul>

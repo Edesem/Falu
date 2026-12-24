@@ -32,4 +32,18 @@ describe('Beauty in the Village panel', () => {
     }
     expect(within(box).getByText(/Plant trees near houses/)).toBeTruthy();
   });
+
+  it('shows worn houses as points lost', () => {
+    const state = createFullVillage();
+    state.buildings.find((b) => b.kind === 'house' && b.done)!.repairedOn = -10_000;
+    render(
+      <GameProvider store={new GameStore(state)}>
+        <UiProvider>
+          <VillagePanel />
+        </UiProvider>
+      </GameProvider>,
+    );
+    openVillageTab('Reputation');
+    expect(screen.getByTestId('beauty-repairs').textContent).toMatch(/Worn houses.*-4$/);
+  });
 });

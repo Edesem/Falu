@@ -5,8 +5,11 @@ import type { Building, HouseOptions } from './map';
 import { DEFAULT_HOUSE } from './map';
 import { nodeById } from './progression';
 import { RESOURCES, addLog, type GameState, type Resources } from './state';
+import { isWorn } from './upkeep';
 
 export type UpgradeId = 'largerHouse' | 'porch' | 'carvedGate' | 'whitewash' | 'shingleRoof' | 'thatchRoof';
+/** What builders can be at on a finished house: an upgrade, or mending a worn one. */
+export type HouseWorkId = UpgradeId | 'repair';
 
 export interface UpgradeSpec {
   id: UpgradeId;
@@ -20,7 +23,7 @@ export interface UpgradeSpec {
 
 /** An upgrade the builders are raising on a finished house; the house shows the old look until it is done. */
 export interface PendingUpgrade {
-  id: UpgradeId;
+  id: HouseWorkId;
   progress: number;
   required: number;
   /** The chosen colour (whitewash). */
@@ -32,7 +35,14 @@ export interface PendingUpgrade {
 export const HOUSE_UPGRADES = balance.houseUpgrades.list as UpgradeSpec[];
 export const WASH_COLOURS = balance.houseUpgrades.washColours as Record<string, string>;
 
+/** Mending a worn house needs no Know-how, so it is not in the list of upgrades. */
+export const REPAIR = { id: 'repair' as const, label: 'Repair', points: balance.upkeep.repair.points, cost: balance.upkeep.repair.cost as Partial<Resources> };
+export const houseWork = (id: HouseWorkId): { label: string; cost: Partial<Resources> } => (id === 'repair' ? REPAIR : specOf(id)!);
+
 const specOf = (id: string): UpgradeSpec | undefined => HOUSE_UPGRADES.find((u) => u.id === id);
+/** Upgrades that lay new walls or a new roof, and so leave the house sound. */
+const RENEWS: HouseWorkId[] = ['repair', 'largerHouse', 'whitewash', 'shingleRoof', 'thatchRoof'];
+const busyWith = (u: PendingUpgrade) => (u.id === 'repair' ? 'The builders are already repairing this house' : `The builders are already raising a ${houseWork(u.id).label.toLowerCase()} here`);
 
 export function upgradeCost(id: UpgradeId): Partial<Resources> {
   return { ...specOf(id)!.cost };
@@ -63,7 +73,7 @@ export function upgradeProblem(state: GameState, buildingId: number, id: Upgrade
   if (!b.done) return 'Wait until the house is finished';
   const spec = specOf(id);
   if (!spec) return 'No such upgrade';
-  if (b.upgrade) return `The builders are already raising a ${specOf(b.upgrade.id)!.label.toLowerCase()} here`;
+  if (b.upgrade) return busyWith(b.upgrade);
   if (!state.progression.taken.includes(spec.node)) return `Learn ${nodeById(spec.node).name} first`;
   if (id === 'whitewash' && (!value || !Object.hasOwn(WASH_COLOURS, value))) return 'Choose one of the whitewash colours';
   if ([...inscriptionOf(id, inscription)].length > balance.houseUpgrades.maxInscription) return `The inscription is too long (at most ${balance.houseUpgrades.maxInscription} letters)`;
@@ -87,12 +97,30 @@ export function upgradeHouse(state: GameState, buildingId: number, id: UpgradeId
   return null;
 }
 
+/** Why `repairHouse` would refuse, or null. */
+export function repairProblem(state: GameState, buildingId: number): string | null {
+  const b = state.buildings.find((x) => x.id === buildingId);
+  if (!b) return 'No such house';
+  if (b.upgrade) return busyWith(b.upgrade);
+  if (!isWorn(state, b)) return 'This house is in good repair';
+  return canAfford(state, REPAIR.cost) ? null : 'Not enough materials';
+}
+
+/** The player orders a worn house mended: paid now, done by builders like an upgrade. */
+export function repairHouse(state: GameState, buildingId: number): string | null {
+  const problem = repairProblem(state, buildingId);
+  if (problem) return problem;
+  for (const r of RESOURCES) state.resources[r] -= REPAIR.cost[r] ?? 0;
+  state.buildings.find((x) => x.id === buildingId)!.upgrade = { id: 'repair', progress: 0, required: REPAIR.points };
+  return null;
+}
+
 /** Calls off a pending upgrade: the materials come back in full (nothing was built that could be kept). */
 export function cancelHouseUpgrade(state: GameState, buildingId: number): string | null {
   const b = state.buildings.find((x) => x.id === buildingId);
   const u = b?.upgrade;
   if (!b || !u) return 'Nothing to call off here';
-  const cost = specOf(u.id)!.cost;
+  const { cost } = houseWork(u.id);
   for (const r of RESOURCES) state.resources[r] += cost[r] ?? 0;
   delete b.upgrade;
   return null;
@@ -120,10 +148,12 @@ function finishUpgrade(state: GameState, b: Building, u: PendingUpgrade): void {
     h.gate = true;
     if (u.inscription) h.inscription = u.inscription;
   } else if (u.id === 'whitewash') h.wash = u.value;
-  else h.roof = u.id === 'shingleRoof' ? 'shingle' : 'thatch';
+  else if (u.id !== 'repair') h.roof = u.id === 'shingleRoof' ? 'shingle' : 'thatch';
+  if (RENEWS.includes(u.id)) b.repairedOn = state.day;
   delete b.upgrade;
   const fam = state.families.find((f) => f.id === b.familyId);
-  addLog(state, 'house', `${fam ? `The ${fam.surname} house` : 'A house'} has a new ${specOf(u.id)!.label.toLowerCase()}.`);
+  const house = fam ? `The ${fam.surname} house` : 'A house';
+  addLog(state, 'house', u.id === 'repair' ? `${house} is in good repair again.` : `${house} has a new ${houseWork(u.id).label.toLowerCase()}.`);
 }
 
 /** Where the builders with the job work now: the oldest open site, else a house being upgraded (the order `applyBuilderWork` gives points in). */
