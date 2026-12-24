@@ -5,6 +5,7 @@ import { beautyScore } from './beauty';
 import { dailyHeatingNeed, houseOf } from './needs';
 import { deserialize, serialize } from './save';
 import { activeFamilies, type GameState } from './state';
+import { startSeason } from './seasons';
 import { createOpenFullVillage as createFullVillage } from './testing/openMap';
 import { advanceDay } from './tick';
 import { isWorn, wornOn } from './upkeep';
@@ -132,5 +133,29 @@ describe('house upkeep', () => {
     s.day = 2000;
     const loaded = deserialize(serialize(s));
     expect(houses(loaded).every((h) => isWorn(loaded, h))).toBe(true);
+  });
+});
+
+describe('what the player reads about wood', () => {
+  it('counts the winter days a house will be worn, and in whole units of wood', () => {
+    const s = setup();
+    s.folkRegion = 'Székelyföld';
+    for (const h of houses(s)) h.repairedOn = 0;
+    const h = lived(s);
+    s.day = 2 * balance.daysPerSeason; // autumn of the first year
+    const sound = winterWoodNeed(s);
+    // Worn from the sixth day of the coming winter.
+    h.repairedOn = WINTER + 5 - (wornOn(h) - h.repairedOn!);
+    expect(wornOn(h)).toBe(WINTER + 5);
+    const extra = balance.heating.winter * 1.2 * U.extraHeat * (balance.daysPerSeason - 5);
+    expect(winterWoodNeed(s)).toBe(Math.ceil(sound + extra - 1e-9));
+  });
+
+  it('says a whole or one-decimal figure of daily burn in winter', () => {
+    const s = setup();
+    s.folkRegion = 'Székelyföld';
+    s.day = WINTER;
+    lived(s).repairedOn = -10_000;
+    expect((startSeason(s), s.summary!.next)).toMatch(/Fires burn \d+(\.\d)? wood a day/);
   });
 });

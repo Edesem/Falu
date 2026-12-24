@@ -213,8 +213,9 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
   if (worn) {
     // One of the windows onto the street is boarded up.
     const front = model?.windows.find((w) => w.face === 'front');
-    const pane = front ? longHouseSpot(front.position, large) : new THREE.Vector3(-0.11, wallH * 0.6, -len / 2 - 0.007);
-    wear(body, hw, len, wallH, pane);
+    const pane = front ? longHouseSpot(front.position, large) : new THREE.Vector3(-0.11, wallH * 0.6, 0);
+    // The model's walls stand a little back of the middle (`shiftZ`).
+    wear(body, hw, len, -len / 2 + (model ? LONG_HOUSE.shiftZ : 0), pane);
   }
   if (v.woodpile) woodpile(g, -hw * S - 0.1, 0.1 + z0, winter);
   // A large house fills the plot's middle, so its well stands in the yard behind it.
@@ -234,19 +235,23 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
   fenceLine(g, -0.5, -0.27, -0.49, 0.18, 0.49);
 }
 
-/** Plaster fallen off to the daub, and a pole propping the yard wall. */
-function wear(body: THREE.Object3D, hw: number, len: number, wallH: number, pane: THREE.Vector3): void {
+/**
+ * Plaster fallen off to the daub (low on the walls, under every sill), one window boarded and a pole propping the yard wall.
+ * `front` is where the street wall stands.
+ */
+function wear(body: THREE.Object3D, hw: number, len: number, front: number, pane: THREE.Vector3): void {
   const g = new THREE.Group();
   g.name = 'wear';
   body.add(g);
-  const daub = mat(DAUB, { map: 'plaster' });
   const plank = mat(PLANK, { map: 'planks' });
-  for (const tilt of [0.5, -0.5]) part(g, box(0.15, 0.028, 0.012), plank, pane.x, pane.y, pane.z - 0.025, [0, 0, tilt]);
-  part(g, box(0.13, 0.13, 0.008), daub, hw * 0.55, wallH * 0.28, -len / 2 - 0.009, [0, 0, 0.3]);
-  part(g, box(0.07, 0.08, 0.008), daub, -hw * 0.72, wallH * 0.82, -len / 2 - 0.009, [0, 0, -0.4]);
-  part(g, box(0.008, 0.17, 0.2), daub, -hw - 0.009, wallH * 0.42, -len * 0.22);
-  part(g, box(0.008, 0.12, 0.14), daub, hw + 0.009, wallH * 0.68, len * 0.3);
-  part(g, box(0.028, wallH * 1.1, 0.028), mat(DARK_WOOD), -hw - 0.12, wallH * 0.48, len * 0.25, [0, 0, -0.4]);
+  for (const tilt of [0.5, -0.5]) part(g, box(0.15, 0.028, 0.012), plank, pane.x, pane.y, front - 0.022, [0, 0, tilt]).name = 'board';
+  const daub = mat(DAUB, { map: 'plaster' });
+  const patch = (w: number, d: number, h: number, x: number, z: number) => (part(g, box(w, h, d), daub, x, 0.035 + h / 2, z).name = 'patch');
+  patch(0.11, 0.008, 0.06, hw * 0.55, front - 0.004);
+  patch(0.07, 0.008, 0.04, -hw * 0.6, front - 0.004);
+  patch(0.008, 0.18, 0.065, -hw - 0.004, -len * 0.22);
+  patch(0.008, 0.13, 0.05, hw + 0.004, len * 0.33);
+  part(g, box(0.028, 0.42, 0.028), mat(DARK_WOOD), -hw - 0.12, 0.18, len * 0.25, [0, 0, -0.4]);
 }
 
 /** Poles and a cross-plank beside the house while builders work on an upgrade. */

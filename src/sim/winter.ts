@@ -3,12 +3,12 @@ import balance from './balance.json';
 import { jobCapacity } from './building';
 import { activePerks } from './cultures';
 import { departureRoute, departureStart } from './departures';
-import { calendarOf, capitalise } from './calendar';
+import { YEAR_DAYS, calendarOf, capitalise } from './calendar';
 import { familyAtFono, fonoWellAttended } from './fonoAttendance';
 import { forgetPartners, houseRoom } from './life';
 import { familyName } from './names';
 import { dailyFoodNeed, dailyHeatingNeed, familyFoodNeed, fonoCanHeat, fonoHeatNeed, heatOf, houseOf, winterHeatPerHouse } from './needs';
-import { isWorn } from './upkeep';
+import { wornOn } from './upkeep';
 import { CRUMB, eatProducts, goodName } from './workshops';
 import { activeFamilies, addLog, type Family, type GameState } from './state';
 
@@ -20,11 +20,14 @@ export { dailyFoodNeed, dailyHeatingNeed, familyFoodNeed, fonoCanHeat, fonoHeatN
 export function winterWoodNeed(state: GameState): number {
   const houses = activeFamilies(state).length;
   const fonos = state.buildings.filter((b) => b.kind === 'spinningHouse' && b.done).length;
-  const worn = activeFamilies(state).filter((f) => {
+  // A worn house takes more, for as many days of this or the coming winter as it will be worn.
+  const winterEnds = (Math.floor(state.day / YEAR_DAYS) + 1) * YEAR_DAYS;
+  const wornDays = activeFamilies(state).reduce((days, f) => {
     const house = houseOf(state, f);
-    return house && isWorn(state, house);
-  }).length;
-  return ((houses + worn * balance.upkeep.extraHeat) * winterHeatPerHouse(state) + fonos * balance.fono.heatPerDay) * balance.daysPerSeason;
+    return house ? days + Math.max(0, Math.min(balance.daysPerSeason, winterEnds - wornOn(house))) : days;
+  }, 0);
+  const sound = (houses * winterHeatPerHouse(state) + fonos * balance.fono.heatPerDay) * balance.daysPerSeason;
+  return Math.ceil(sound + wornDays * balance.upkeep.extraHeat * winterHeatPerHouse(state) - 1e-9);
 }
 
 /** Whether the village's spinning house was heated on the last winter day (the record set when the wood is burned). */

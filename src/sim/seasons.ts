@@ -91,7 +91,7 @@ function whatsNext(state: GameState): string {
       return `Autumn: the last chance to stock up. Winter will need about ${Math.round(wood)} wood and ${Math.round(food)} food.`;
     }
     case 'winter':
-      return `Winter: no farming, reed cutting or clay digging. Fires burn ${dailyHeatingNeed(state)} wood a day.`;
+      return `Winter: no farming, reed cutting or clay digging. Fires burn ${+dailyHeatingNeed(state).toFixed(1)} wood a day.`;
   }
 }
 
