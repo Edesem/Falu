@@ -187,6 +187,10 @@ describe('festival music', () => {
     expect(composeTune('autumn', 4, 'stMartin')).toMatchObject({ festival: 'stMartin', tempo: m.tempo });
   });
 
+  it('farsang dances faster than the winter tunes', () => {
+    expect(festivalMusicFor('farsang')!.tempo).toBeGreaterThan(SEASON_MUSIC.winter.tempo);
+  });
+
   it('an unknown festival falls back to the season tune', () => {
     expect(composeTune('summer', 5, 'nothing')).toEqual(composeTune('summer', 5));
   });

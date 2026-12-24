@@ -3,7 +3,7 @@ import balance from './balance.json';
 import type { Building, BuildingKind, Region, Stream } from './map';
 import { calendarOf } from './calendar';
 import { attendsFono, fonoOpen, isYoung } from './fonoAttendance';
-import { festivalById, festivalIdToday, singsToday } from './festival';
+import { festivalById, festivalIdToday, singsToday, preparedToday } from './festival';
 import { obstacleSignature } from './pathfinding';
 import { JOB_SPECS } from './jobs';
 import { bankPoint, distanceToWater, riverBankPoint } from './world';
@@ -255,6 +255,13 @@ function greenSpot(s: GameState, v: Villager): Point | null {
 export function festivalDancing(s: GameState, v: Villager, dayFraction: number): boolean {
   if (!festivalGathering(s, v) || dayFraction < hoursOn(s.day).gatherAt || dayFraction >= hoursOn(s.day).partAt) return false;
   return v.job === 'musician' || (v.age >= balance.fono.minAge && isYoung(v));
+}
+
+/** Whether this villager wears a carnival mask at this fraction of the day: from leaving work to the end of the evening. */
+export function festivalMasked(s: GameState, v: Villager, dayFraction: number): boolean {
+  const id = festivalIdToday(s);
+  if (!id || !festivalById(id).masks || !festivalEvening(s, v, dayFraction) || dayFraction >= hoursOn(s.day).partAt) return false;
+  return preparedToday(s, 'masks') || festivalDancing(s, v, Math.max(dayFraction, hoursOn(s.day).gatherAt));
 }
 
 export { standingSpot };
