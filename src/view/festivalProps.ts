@@ -178,9 +178,11 @@ const DISHES: Record<string, (households: number) => number> = { geese: (h) => (
 
 /** Where along the table the dishes of this choice stand: all that was bought shares the table, taken in turns. */
 function places({ choices, households, tableLength: len }: PropContext, choice: string): number[] {
-  const bought = Object.keys(DISHES).filter((d) => choices.includes(d));
+  // Geese of the village's own are the same dish as bought ones: all four that were set aside.
+  const own = choices.includes('ownGeese');
+  const bought = Object.keys(DISHES).filter((d) => choices.includes(d) || (d === 'geese' && own));
   const turns: string[] = [];
-  for (let i = 0; i < 4; i++) for (const d of bought) if (i < DISHES[d](households)) turns.push(d);
+  for (let i = 0; i < 4; i++) for (const d of bought) if (i < (d === 'geese' && own ? 4 : DISHES[d](households))) turns.push(d);
   return turns.flatMap((d, i) => (d === choice ? [along(len, i, turns.length)] : []));
 }
 
@@ -217,6 +219,7 @@ export const FESTIVAL_PROPS: Record<string, Prop> = {
   'szuret:wine': wineBarrel,
   'szuret:parade': paradeCart,
   'stMartin:geese': geese,
+  'stMartin:ownGeese': geese,
   'stMartin:cheese': cheese,
   'stMartin:wine': jugs,
   'stMartin:bread': loaves,

@@ -760,6 +760,37 @@ function cowshed(g: THREE.Group, look: BuildingLook): void {
   part(g, cyl(0.001, 0.09, 0.12, 9), mat(look.season === 'winter' ? '#e8e2cf' : '#d8bd5e'), -0.3, 0.06, -0.48);
 }
 
+/** The goose pen: a low wattle fence round trodden ground, a small thatched hut at the back and a trough. */
+function goosePen(g: THREE.Group, look: BuildingLook): void {
+  const [hw, hd] = [0.76, 0.66];
+  const stake = mat('#7a5a38');
+  const wattle = new THREE.Group();
+  wattle.name = 'wattle';
+  // Stakes with two withies woven between them, round all four sides.
+  for (const s of [-1, 1]) {
+    for (const y of [0.04, 0.08]) {
+      part(wattle, box(hw * 2, 0.014, 0.014), mat('#9a7048'), 0, y, s * hd);
+      part(wattle, box(0.014, 0.014, hd * 2), mat('#9a7048'), s * hw, y, 0);
+    }
+    for (let i = 0; i <= 8; i++) part(wattle, box(0.018, 0.11, 0.018), stake, -hw + (i * hw) / 4, 0.055, s * hd);
+    for (let i = 1; i < 7; i++) part(wattle, box(0.018, 0.11, 0.018), stake, s * hw, 0.055, -hd + (i * hd) / 3.5);
+  }
+  g.add(wattle);
+  const hut = new THREE.Group();
+  hut.name = 'hut';
+  hut.position.set(-0.42, 0, 0.36);
+  part(hut, box(0.34, 0.14, 0.28), mat('#8a6440', { map: 'planks' }), 0, 0.07, 0);
+  gableRoof(hut, 0.17, 0.28, 0.14, 0.13, roofMaterial('thatch', look.season), mat('#6b4a2e', { map: 'planks', side: THREE.DoubleSide }), 0.05);
+  part(hut, box(0.08, 0.09, 0.012), mat(DARK_WOOD), 0, 0.045, -0.146); // the low way in
+  g.add(hut);
+  const trough = new THREE.Group();
+  trough.name = 'trough';
+  trough.position.set(0.4, 0, -0.38);
+  part(trough, box(0.3, 0.045, 0.09), mat('#7a5a38', { map: 'planks' }), 0, 0.023, 0);
+  part(trough, box(0.26, 0.006, 0.06), mat(look.season === 'winter' ? '#dfe8ee' : '#3a5563', { rough: 0.2 }), 0, 0.046, 0);
+  g.add(trough);
+}
+
 /** The dairy: a whitewashed stone house with a small cheese stack by the door. */
 function dairy(g: THREE.Group, look: BuildingLook): void {
   const hw = 0.25;
@@ -1261,6 +1292,7 @@ export function buildingModelUnmerged(s: GameState, b: Building, look: BuildingL
   else if (b.kind === 'mill') buildMill(g, roofMaterial('thatch', look.season));
   else if (b.kind === 'bakery') bakery(g, look);
   else if (b.kind === 'cowshed') cowshed(g, look);
+  else if (b.kind === 'goosePen') goosePen(g, look);
   else if (b.kind === 'dairy') dairy(g, look);
   else if (b.kind === 'pressHouse') pressHouse(g, look);
   else if (b.kind === 'saltWorks') saltWorks(g, look);
