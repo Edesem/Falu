@@ -16,8 +16,9 @@ export interface FestivalStory {
 export const festivalStories = data as Record<string, FestivalStory[]>;
 
 /**
- * One line for each of these cultures, in their order: its own, or the plain one when it has none. A line about what was
- * prepared is told before the general one. Which of several is told goes by the year, so no random number is drawn.
+ * One line for each of these cultures, in their order: its own, or a plain one when it has none. Among the plain lines,
+ * one about what was prepared is told before the general one. Which of several is told goes by the year, so no random
+ * number is drawn.
  */
 export function storiesFor(state: GameState, id: string, choices: readonly string[], cultures: readonly Culture[]): string[] {
   const eligible = (festivalStories[id] ?? []).filter((l) => !l.when || l.when.some((c) => choices.includes(c)));

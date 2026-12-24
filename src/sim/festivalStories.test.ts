@@ -93,16 +93,15 @@ describe('holdFestival tells the stories', () => {
     expect(entry?.topic).toBe('harvest festival');
   });
 
-  it('speaks to at most two cultures, the biggest first, among those that hold it', () => {
+  it('speaks to at most two cultures, the biggest first', () => {
     const s = harvestDay(['hungarian']);
     s.day = D + festivalById('midsummer').day - 1;
     s.resources.wood = 500;
-    const families = s.families.filter((f) => !f.leftOnDay);
-    families.forEach((f, i) => (f.culture = i < 3 ? 'romanian' : i < 4 ? 'hungarian' : 'roma'));
+    const cultures: Culture[] = ['hungarian', 'hungarian', 'roma', 'romanian'];
+    s.families.forEach((f, i) => (f.culture = cultures[i]));
     holdFestival(s, 'midsummer');
-    const stories = s.festival.result!.stories!;
-    expect(stories.length).toBeLessThanOrEqual(2);
-    expect(textsOf('midsummer', 'romanian')).toContain(stories[0]);
+    // The Romanian family comes third, so its line is not told.
+    expect(s.festival.result!.stories).toEqual([PLAIN('midsummer')]);
   });
 
   it('names the festival as the other cultures of the village call it', () => {
