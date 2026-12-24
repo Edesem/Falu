@@ -8,7 +8,7 @@ import { unlockAll } from '../sim/unlocks';
 import { GameProvider } from './useGame';
 import { UiProvider, useUi, type Tool } from './uiState';
 import { MoveBar } from './MoveBar';
-import { hoverPoint, previewStale, rememberedPoint, stagesOnTap } from './placing';
+import { dropsOnLeave, hoverPoint, previewStale, rememberedPoint, stagesOnTap, takesBack } from './placing';
 
 afterEach(cleanup);
 
@@ -73,18 +73,35 @@ describe('stagesOnTap', () => {
 
 describe('the preview that follows the pointer', () => {
   it('follows a mouse but no finger, which would leave it behind after moving the map', () => {
-    expect(hoverPoint(building, 'mouse', [3, 4])).toEqual([3, 4]);
-    expect(hoverPoint(building, 'touch', [3, 4])).toBeNull();
-    expect(hoverPoint({ type: 'plant' }, 'touch', [3, 4])).toEqual([3, 4]);
+    expect(hoverPoint(building, 'mouse', [3, 4], 0)).toEqual([3, 4]);
+    expect(hoverPoint(building, 'touch', [3, 4], 0)).toBeNull();
+    expect(hoverPoint({ type: 'plant' }, 'touch', [3, 4], 0)).toEqual([3, 4]);
     // With nothing in hand, the point is remembered for the next tool: not a finger's.
-    expect(hoverPoint(null, 'touch', [3, 4])).toBeNull();
+    expect(hoverPoint(null, 'touch', [3, 4], 0)).toBeNull();
   });
 
   it('remembers for the next tool only where a mouse is', () => {
-    expect(rememberedPoint('mouse', [3, 4])).toEqual([3, 4]);
+    expect(rememberedPoint('mouse', [3, 4], 0)).toEqual([3, 4]);
     // A finger that dragged with the plant tool must not leave a house standing there once one is picked.
-    expect(rememberedPoint('touch', [3, 4])).toBeNull();
-    expect(rememberedPoint('pen', [3, 4])).toBeNull();
+    expect(rememberedPoint('touch', [3, 4], 0)).toBeNull();
+    expect(rememberedPoint('pen', [3, 4], 1)).toBeNull();
+  });
+
+  it('follows a pen that hovers, but not one that is pressing', () => {
+    expect(hoverPoint(building, 'pen', [3, 4], 0)).toEqual([3, 4]);
+    expect(hoverPoint(building, 'pen', [3, 4], 1)).toBeNull();
+    // A turn while the pen hovers redraws the box where the pen is.
+    expect(rememberedPoint('pen', [3, 4], 0)).toEqual([3, 4]);
+    expect(rememberedPoint('pen', [3, 4], 1)).toBeNull();
+    expect(rememberedPoint('touch', [3, 4], 0)).toBeNull();
+  });
+
+  it('goes with a pen that leaves hover range', () => {
+    expect(dropsOnLeave(building, 'pen')).toBe(true);
+    // A mouse gone to a panel leaves the box where it was.
+    expect(dropsOnLeave(building, 'mouse')).toBe(false);
+    expect(dropsOnLeave({ type: 'plant' }, 'pen')).toBe(false);
+    expect(dropsOnLeave(null, 'pen')).toBe(false);
   });
 
   it('is redrawn when the tool changes, or the village does under a standing preview', () => {
@@ -93,6 +110,24 @@ describe('the preview that follows the pointer', () => {
     expect(previewStale(building, building, 2, 1)).toBe(false);
     expect(previewStale(stood, stood, 1, 1)).toBe(false);
     expect(previewStale(stood, stood, 2, 1)).toBe(true);
+  });
+});
+
+describe('a tapped preview and a mouse', () => {
+  const stood: Tool = { type: 'building', kind: 'storehouse', rot: 0, at: { x: 1, y: 1 } };
+
+  it('is taken back by a left press on the map, not by moving to the bar', () => {
+    expect(takesBack(stood, 'mouse', 0, false)).toBe(true);
+    // Turning or panning the camera leaves it standing.
+    expect(takesBack(stood, 'mouse', 2, false)).toBe(false);
+    expect(takesBack(stood, 'mouse', 1, false)).toBe(false);
+    expect(takesBack(stood, 'mouse', 0, true)).toBe(false);
+  });
+
+  it('stays under a finger or pen, and there is nothing to take back before a tap', () => {
+    expect(takesBack(stood, 'touch', 0, false)).toBe(false);
+    expect(takesBack(stood, 'pen', 0, false)).toBe(false);
+    expect(takesBack(building, 'mouse', 0, false)).toBe(false);
   });
 });
 

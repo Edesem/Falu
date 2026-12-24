@@ -8,7 +8,8 @@ import { decorationsOf } from '../sim/decor';
 import { canWork } from '../sim/jobs';
 import type { OrderTarget } from '../sim/orders';
 import { calendarOf, type Season } from '../sim/calendar';
-import { hoverPoint, placeBuildingTool, previewStale, rememberedPoint, stagesOnTap } from '../ui/placing';
+import { underPhoneNote } from '../ui/useKeyboardControls';
+import { dropsOnLeave, hoverPoint, placeBuildingTool, previewStale, rememberedPoint, stagesOnTap, takesBack } from '../ui/placing';
 import { selectedVillagerIds, useUi } from '../ui/uiState';
 import { boxRect, idsInRect, selectionOf, startsBoxDrag } from './boxSelect';
 import { isLongPress, moveMarkerAt } from './moveMarker';
@@ -1086,12 +1087,7 @@ export function VillageView() {
       dragSheep(e);
       // Whatever the left button was doing (a tool, a path stroke, a box, a sheep) ends here.
       if (leftLetGoInChord(e)) onUp(e);
-      let tool = uiRef.current.tool;
-      // A mouse moving over the map takes a tapped preview back in hand.
-      if (tool?.type === 'building' && tool.at && e.pointerType === 'mouse') {
-        tool = { ...tool, at: undefined };
-        uiRef.current.setTool(tool);
-      }
+      const tool = uiRef.current.tool;
       if (stroke && tool?.type === 'path') {
         const at = pointUnder(e);
         stroke.setShiftStraight(e.shiftKey);
@@ -1103,8 +1099,8 @@ export function VillageView() {
       const hasVillagers = selectedVillagerIds(uiRef.current.selection).length > 0;
       renderer.domElement.style.cursor = !tool && hasVillagers && orderTarget(pickAt(e), e) ? 'pointer' : '';
       if (pressedAt && !sheepDrag.active && startsBoxDrag(pressedAt, { x: e.clientX, y: e.clientY }, 0, !!tool, e.pointerType)) showBox(e);
-      const followed = hoverPoint(tool, e.pointerType, at);
-      lastAt = rememberedPoint(e.pointerType, followed);
+      const followed = hoverPoint(tool, e.pointerType, at, e.buttons);
+      lastAt = rememberedPoint(e.pointerType, followed, e.buttons);
       showTool(tool, followed);
     }
 
@@ -1168,6 +1164,7 @@ export function VillageView() {
       if (e.button === 2) rightPressedAt = { x: e.clientX, y: e.clientY };
       if (e.button !== 0) return;
       const { tool } = uiRef.current;
+      if (takesBack(tool, e.pointerType, e.button, e.altKey)) uiRef.current.setTool({ ...tool, at: undefined });
       if (tool?.type === 'path') {
         const at = pointUnder(e);
         if (!at) return;
@@ -1312,7 +1309,7 @@ export function VillageView() {
       controls.mouseButtons.LEFT = mouseButtonsFor(e.altKey).LEFT as THREE.MOUSE;
       // Esc first drops a path being dragged; only then does it put the tool away.
       if (e.key === 'Escape' && e.type === 'keydown' && stroke) return dropStroke();
-      if (putsToolAway(e, !!uiRef.current.photo)) {
+      if (!underPhoneNote() && putsToolAway(e, !!uiRef.current.photo)) {
         uiRef.current.setTool(null);
         hover.visible = false;
         ghost.visible = false;
@@ -1324,9 +1321,16 @@ export function VillageView() {
       }
     };
     const onContext = (e: MouseEvent) => e.preventDefault();
+    function onLeave(e: PointerEvent) {
+      hideBadge();
+      const { tool } = uiRef.current;
+      if (!dropsOnLeave(tool, e.pointerType)) return;
+      lastAt = null;
+      showTool(tool, null);
+    }
 
     renderer.domElement.addEventListener('pointermove', onMove);
-    renderer.domElement.addEventListener('pointerleave', hideBadge);
+    renderer.domElement.addEventListener('pointerleave', onLeave);
     renderer.domElement.addEventListener('pointerdown', onSheepDown, { capture: true });
     renderer.domElement.addEventListener('pointerdown', onDown);
     renderer.domElement.addEventListener('contextmenu', onContext);
