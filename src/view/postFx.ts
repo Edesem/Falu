@@ -60,19 +60,33 @@ uniform float cameraNear;
 uniform float cameraFar;
 varying vec2 vUv;
 
+// How much the raw depth changes from one full-size pixel to the next, taken from the side that is on this pixel's
+// own surface (the smaller step, so a silhouette's jump is left out). Where the two sides disagree in sign (a thin
+// thing, a ridge) there is no slope to follow.
+float depthSlope(ivec2 p, ivec2 o, float d, ivec2 last) {
+  float a = texelFetch(tDepth, min(p + o, last), 0).r - d;
+  float b = d - texelFetch(tDepth, max(p - o, ivec2(0)), 0).r;
+  return a * b > 0.0 ? (abs(a) < abs(b) ? a : b) : 0.0;
+}
+
 void main() {
   vec4 c = texture2D(tDiffuse, vUv);
   float depth = texture2D(tDepth, vUv).r;
   float sky = step(0.9999, depth);
   // The occlusion map is half size, and tAoDepth is the full-size scene depth, read at the map's texel centres
   // by the very pixel the occlusion pass read (see depthTexel in patchDepthReads). Blend the four nearest texels,
-  // each by how closely the depth it saw matches this pixel's (relative to the distance, so near and far are
-  // judged alike): at a silhouette (a roof edge against the sky, a person against the far meadow) only the
-  // texels on this pixel's own surface count.
+  // each by how closely the depth it saw matches what this pixel's surface would have there (relative to the
+  // distance, so near and far are judged alike): at a silhouette (a roof edge against the sky, a person against
+  // the far meadow) only the texels on this pixel's own surface count. The surface is followed by its slope, as
+  // ground seen at a grazing angle changes depth by several percent from one texel to the next. Raw depth is what
+  // runs straight across the screen over a flat surface, so the slope is taken and followed in it.
   float zFull = -perspectiveDepthToViewZ(depth, cameraNear, cameraFar);
   vec2 base = (floor(vUv / aoTexel - 0.5) + 0.5) * aoTexel;
   vec2 f = fract(vUv / aoTexel - 0.5);
   ivec2 aoDepthSize = textureSize(tAoDepth, 0);
+  ivec2 last = aoDepthSize - 1;
+  ivec2 pixel = clamp(ivec2(vUv * vec2(aoDepthSize)), ivec2(0), last);
+  vec2 slope = vec2(depthSlope(pixel, ivec2(1, 0), depth, last), depthSlope(pixel, ivec2(0, 1), depth, last));
   float sum = 0.0;
   float total = 0.0;
   for (int i = 0; i < 4; i++) {
@@ -81,9 +95,10 @@ void main() {
     // A texel centre sits on the boundary between two full-size pixels; the quarter-pixel bias picks the first.
     ivec2 t = clamp(ivec2(uv * vec2(aoDepthSize) - 0.25), ivec2(0), aoDepthSize - 1);
     float z = -perspectiveDepthToViewZ(texelFetch(tAoDepth, t, 0).r, cameraNear, cameraFar);
+    float zExpected = -perspectiveDepthToViewZ(depth + dot(slope, vec2(t - pixel)), cameraNear, cameraFar);
     vec2 near = mix(1.0 - f, f, o);
     float bilinear = near.x * near.y;
-    float w = bilinear * (1.0 - smoothstep(0.02, 0.06, abs(z - zFull) / zFull));
+    float w = bilinear * (1.0 - smoothstep(0.02, 0.06, abs(z - zExpected) / zFull));
     sum += texture2D(tAo, uv).r * w;
     total += w;
   }
