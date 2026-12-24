@@ -13,6 +13,7 @@ import { BUILDING_SPECS, type BuildingKind } from './map';
 import { calendarOf } from './calendar';
 import { fonoWarmToday, JOB_SPECS, placedWorkers, workerOutputMultiplier } from './jobs';
 import { BUILDING_LABELS } from './buildingLabels';
+import { craftBonus } from './cultures';
 import { recordBatch } from './fame';
 import { cellarWine, goodBatchForFame } from './vintage';
 import { dailyFoodNeed, dailyHeatingNeed } from './needs';
@@ -95,9 +96,9 @@ export function visibleProducts(state: GameState): string[] {
     .map(([id]) => id);
 }
 
-/** What one batch makes in this village: the recipe's outputs, more where the region favours the chain. */
-export function outputsOf(state: GameState, recipe: Recipe): Record<string, number> {
-  const k = recipe.regionBonus?.[state.location] ?? 1;
+/** What one batch of `job` makes in this village: the recipe's outputs, more where the region or the village's craft favours it. */
+export function outputsOf(state: GameState, recipe: Recipe, job: WorkJob): Record<string, number> {
+  const k = (recipe.regionBonus?.[state.location] ?? 1) * craftBonus(state, job);
   return k === 1 ? recipe.outputs : Object.fromEntries(Object.entries(recipe.outputs).map(([id, n]) => [id, n * k]));
 }
 
@@ -140,7 +141,7 @@ export function planWorkshops(state: GameState, avail: Record<string, number>, f
         batches = Math.max(0, can);
       }
     }
-    const outputs = outputsOf(state, recipe);
+    const outputs = outputsOf(state, recipe, job as WorkJob);
     for (const [id, per] of Object.entries(outputs)) {
       const room = (cap - (avail[id] ?? 0)) / per;
       if (room + 1e-9 < batches) {

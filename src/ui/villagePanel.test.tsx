@@ -147,10 +147,36 @@ describe('People tab', () => {
     expect(screen.getByRole('tab', { name: /^People/ }).textContent).toMatch(/identity to claim/);
     openVillageTab('People');
     expect(screen.getByRole('heading', { name: 'Ready for an identity' })).toBeTruthy(); // one culture is not a mixed village
-    fireEvent.click(screen.getByRole('button', { name: /^Claim \w+ identity$/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Claim (Hungarian|Romanian|Roma|Saxon) identity$/ }));
     expect(store.state.identity).toBeTruthy();
     expect(screen.getByRole('heading', { name: /^\w+ village$/ })).toBeTruthy();
     expect(screen.getByRole('tab', { name: /^People/ }).textContent).not.toMatch(/identity to claim/);
+  });
+
+  it('offers a Hungarian village its regional identity, and shows the craft it brings', () => {
+    const { store } = setup((s) => {
+      s.location = 'Székelyföld';
+      for (const f of s.families) f.culture = 'hungarian';
+      addFinishedChurch(s, 'reformedChurch');
+      addHeldFestival(s);
+    }, createInitialState(1));
+    openVillageTab('People');
+    expect(screen.getByRole('list', { name: 'Hungarian styles' }).textContent).toContain('Székely100%');
+    fireEvent.click(screen.getByRole('button', { name: 'Claim Székely identity' }));
+    expect(store.state.identityStyle).toBe('szekely');
+    expect(screen.getByRole('heading', { name: 'Székely village' })).toBeTruthy();
+    const perks = screen.getByRole('list', { name: 'Perks' }).textContent;
+    expect(perks).toContain('Woodcutter brings more');
+    expect(perks).toContain('+15%');
+    expect(screen.queryByRole('button', { name: 'Claim Székely identity' })).toBeNull();
+  });
+
+  it('tells a mixed village what it gets for being one', () => {
+    setup((s) => {
+      s.families[0].culture = 'romanian';
+    });
+    openVillageTab('People');
+    expect(screen.getByRole('list', { name: 'Perks' }).textContent).toMatch(/Better selling prices with everyone.*\+5%/);
   });
 
   it('lists what a claim still needs, and offers none until all is there', () => {
