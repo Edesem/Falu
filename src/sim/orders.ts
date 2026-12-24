@@ -9,6 +9,7 @@ import { calendarOf } from './calendar';
 import { builderSite } from './houseUpgrades';
 import { applyBuilderWork, storageCap } from './building';
 import { buildSpeedFor, recoveryBonus } from './cultures';
+import { craftBonus } from './cultures';
 import { folkRegionYield } from './folkRegions';
 import { JOB_SPECS, buildPointsPerSecond, canWork, hasRoomFor as jobHasRoom } from './jobs';
 import { NODE_YIELD, bearsBerries, gatherable, isSapling, takeFromNode, type GameNode, type NodeKind } from './nodes';
@@ -281,7 +282,7 @@ const GATHER_WORK: Partial<Record<NodeKind, WorkJob>> = { tree: 'woodcutter', bu
 /** Units gathered per real second at normal speed: faster with skill, slower in winter. */
 export function gatherRate(s: GameState, v: Villager, kind: NodeKind): number {
   const work = GATHER_WORK[kind];
-  const region = work ? folkRegionYield(s, work, calendarOf(s.day).season) : 1;
+  const region = work ? folkRegionYield(s, work, calendarOf(s.day).season) * craftBonus(s, work) : 1;
   return (speed(s, v, O.skill[kind] as keyof typeof JOB_SPECS) * region * winterFactor(s)) / O.gather[kind].secondsPerUnit;
 }
 

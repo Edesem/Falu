@@ -14,7 +14,7 @@ import { storageCap } from '../sim/building';
 import { hallStage, TIERS } from '../sim/progression';
 import { fullName } from '../sim/names';
 import { explorers, isKnown, placeDef, rumourText } from '../sim/places';
-import { ageGroupOf, familyOf, JOBS, type GameState, type Job, type Task, type Villager } from '../sim/state';
+import { ageGroupOf, familyOf, JOBS, type GameState, type Job, type Task, type Villager , type WorkJob } from '../sim/state';
 import { BUILDING_LABELS, JOB_LABELS, peopleLabel } from './labels';
 import { NODE_LABELS, NODE_YIELD_LABELS, RESOURCE_LABELS } from './labels';
 import { goodName, isProduct, outputsOf, productDefs, recipes, stockOf, workshopJobsOf, workshopStatus } from '../sim/workshops';
@@ -363,7 +363,7 @@ function WorkshopCard({ state, job }: { state: GameState; job: string }) {
         ) : (
           'makes'
         )}{' '}
-        {list(outputsOf(state, recipe))}
+        {list(outputsOf(state, recipe, job as WorkJob))}
       </p>
       {Object.entries(recipe.regionBonus ?? {}).map(([region, k]) => (
         <p key={region} className="muted">

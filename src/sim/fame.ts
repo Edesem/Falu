@@ -8,7 +8,8 @@
  */
 import balance from './balance.json';
 import { YEAR_DAYS } from './calendar';
-import { addLog, type GameState } from './state';
+import { craftBonus } from './cultures';
+import { addLog, type GameState, type WorkJob } from './state';
 import { goodName, productDefs } from './workshops';
 
 const F = balance.fame;
@@ -77,7 +78,10 @@ export function addFame(state: GameState, id: string, points: number): void {
 export function recordBatch(state: GameState, id: string, full: boolean): void {
   if (!canBeFamous(id)) return;
   record(state, id).lastMade = state.day;
-  if (full) addFame(state, id, F.batchPoints);
+  // A village known for this craft wins its name faster.
+  const trade = productDefs()[id].trade as WorkJob | undefined;
+  const boost = trade && craftBonus(state, trade) > 1 ? balance.cultures.village.fameBoost : 0;
+  if (full) addFame(state, id, F.batchPoints * (1 + boost));
 }
 
 /** Units sold at market: a point for every `salesPerPoint`, the rest carried towards the next. */

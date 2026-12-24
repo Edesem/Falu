@@ -1,6 +1,7 @@
 import balance from './balance.json';
 import { storageCap } from './building';
-import { cultureMix } from './cultures';
+import { cultureMix, isMixedVillage } from './cultures';
+import { neighbourStyle } from './regionalStyles';
 import { createRng, nextRandom } from './rng';
 import { tradeLimits } from './neighbours';
 import { foundNeighbours } from './neighbourSites';
@@ -40,14 +41,18 @@ export interface MarketState {
 }
 
 function cultureBonus(state: GameState, n: NeighbourToday): number {
-  if (state.identity === n.culture) return M.cultureMatch;
+  if (state.identity === n.culture) {
+    const sameStyle = n.culture === 'hungarian' && state.identityStyle !== undefined && neighbourStyle(state, n) === state.identityStyle;
+    return M.cultureMatch + (sameStyle ? balance.cultures.village.styleTradeBonus : 0);
+  }
   if (state.identity) {
     const penalised = !n.fair && state.identity !== 'roma';
     return penalised ? -M.cultureMatch : 0;
   }
   // Mixed village: partial bonus with neighbours whose culture is well represented.
   const share = cultureMix(state)[n.culture];
-  return M.cultureMatch * 0.5 * Math.min(1, share / balance.cultures.identityShare);
+  const goBetween = isMixedVillage(state) ? balance.cultures.village.mixedTradeBonus : 0;
+  return M.cultureMatch * 0.5 * Math.min(1, share / balance.cultures.identityShare) + goBetween;
 }
 
 function festivalBonus(state: GameState): number {

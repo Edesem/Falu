@@ -453,7 +453,7 @@ Every villager belongs to a culture, and your village's identity comes from who 
 
 ### The cultures
 
-- **Hungarian**, with four regional variants: Mezőség, Kalotaszeg, Székely and Maros-Küküllő. Each has its own dress, dances, crafts and festival flavour.
+- **Hungarian**, with five regional styles: Kalotaszeg, Szék, Mezőség, Székely and Maros-Küküllő. Each has its own dress, dances, crafts and festival flavour.
 - **Romanian**, with its own dress, crafts, church and festival calendar (for example Christmas carolling, *colindat*).
 - **Mixed**, which is not a culture but a village identity. Many real villages in these regions were mixed.
 
@@ -518,6 +518,11 @@ This is a real place with a painful history between these communities, so the sy
 - Romanian culture gets the same care and research as Hungarian, ideally with Romanian folklore sources or advisors checking it.
 - Mixed villages are a strong, attractive choice, not a halfway state.
 
+**Village bonuses, as built (#63).** All numbers are `cultures.village` in `balance.json`.
+
+- **Regional Hungarian identity.** A Hungarian village of one style can claim that style ("a Székely village") on the same terms, with the 60% share being of that style. It brings the signature craft: Kalotaszeg embroidery +15%, Szék reed cutting +15%, Mezőség farming +10%, Székely woodcutting +15% (their wood carvers), Maros-Küküllő wine +15%. A famous product of that craft wins fame 25% faster (`fameBoost`), and neighbours of the same style pay 5% more on top of the shared-culture bonus (`styleTradeBonus`).
+- **Romanian identity.** Shepherds and cheesemakers bring 15% more.
+- **Mixed village** (no identity, and at least two peoples each with a quarter or more): prices are 5% better with every neighbour, and a festival offers one more family to choose from, though no more to welcome.
 ## Neighbouring villages
 
 *Partly built: see "Neighbours as built" below; the rest is planned.* Each map has 3–6 computer-run neighbouring villages, scattered over the big map. They are real places in the world that you find and can visit, not entries in a menu. You can trade, help, compete or mostly ignore them. There is never war.

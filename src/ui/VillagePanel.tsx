@@ -1,14 +1,15 @@
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import balance from '../sim/balance.json';
 import { beautyScore, type BeautyPart } from '../sim/beauty';
-import { activePerks, canClaim, cultureMix, CULTURES, identityNeeds, recoveryBonus, romaMusicians } from '../sim/cultures';
+import { activePerks, canClaim, craftBonus, cultureMix, CULTURES, identityNeeds, isMixedVillage, recoveryBonus, romaMusicians, styleMix } from '../sim/cultures';
+import { HUNGARIAN_STYLES, STYLE_NAMES, type HungarianStyle } from '../sim/regionalStyles';
 import { fameName, fameProducts, fameProgress, MAX_FAME_LEVEL } from '../sim/fame';
 import { AMBITION_TEMPLATES, ambitionProgress, availableAmbitions } from '../sim/goals';
 import { deedProgress, isUnlocked, nodeGranting, nodeState, TIERS, tierProgress, type Progress } from '../sim/progression';
-import type { GameState } from '../sim/state';
+import { JOBS, type GameState, type WorkJob } from '../sim/state';
 import { goodName, visibleProducts } from '../sim/workshops';
 import { Icon, type IconName } from './icons';
-import { BUILDING_LABELS, CULTURE_LABELS } from './labels';
+import { BUILDING_LABELS, CULTURE_LABELS, JOB_LABELS } from './labels';
 import { PixelMeter } from './PixelMeter';
 import { RADIO_KEYS } from './radioKeys';
 import { useGame } from './useGame';
@@ -23,7 +24,13 @@ const TABS: { id: string; label: string; icon: IconName; render: () => ReactNode
   { id: 'ambitions', label: 'Ambitions', icon: 'flag', render: () => <Ambitions /> },
 ];
 
-const claimable = (s: GameState) => CULTURES.find((c) => s.identity !== c && canClaim(s, c));
+/** The Hungarian styles with enough of the people to be claimed as the village's own. */
+const claimableStyles = (s: GameState) => HUNGARIAN_STYLES.filter((st) => s.identityStyle !== st && canClaim(s, 'hungarian', st));
+
+const claimable = (s: GameState) => CULTURES.some((c) => canClaim(s, c)) || claimableStyles(s).length > 0;
+
+/** What the village calls itself: the claimed style, or else the claimed people. */
+const identityName = (s: GameState) => (s.identityStyle ? STYLE_NAMES[s.identityStyle] : s.identity && CULTURE_LABELS[s.identity]);
 
 /** While a tab's contents scroll, the scroll keys are theirs: they stop here instead of moving the map or pausing the game. */
 function keepScrollKeys(e: KeyboardEvent<HTMLElement>) {
@@ -38,7 +45,7 @@ export function VillagePanel() {
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const current = TABS.find((t) => t.id === villageTab) ?? TABS[0];
   const tier = TIERS[state.progression.tier].name.en;
-  const kind = state.identity ? `${CULTURE_LABELS[state.identity]} ${tier.toLowerCase()}` : tier;
+  const kind = state.identity ? `${identityName(state)} ${tier.toLowerCase()}` : tier;
 
   const onTabKey = (e: KeyboardEvent, i: number) => {
     const move = e.key === 'ArrowUp' || e.key === 'ArrowDown' ? undefined : RADIO_KEYS[e.key];
@@ -196,7 +203,15 @@ function perksOf(state: GameState): Perk[] {
   const smiths = state.villagers.filter((v) => v.job === 'smith').length;
   const romaBand = romaMusicians(state).length > 0;
   const { smithSpeedMax, smithSpeedEach } = balance.work;
+  const crafts: Perk[] = JOBS.filter((job): job is WorkJob => job !== 'idle' && craftBonus(state, job) > 1).map((job) => ({
+    icon: 'build',
+    name: `${JOB_LABELS[job]} brings more`,
+    from: `${identityName(state)} craft`,
+    value: `+${percent(craftBonus(state, job) - 1)}`,
+  }));
   const list: (Perk | false)[] = [
+    isMixedVillage(state) && { icon: 'stall', name: 'Better prices with everyone', from: 'Mixed village', value: `+${percent(balance.cultures.village.mixedTradeBonus)}` },
+    isMixedVillage(state) && { icon: 'families', name: 'More families to choose from', from: 'Mixed village', value: `+${balance.cultures.village.mixedExtraCandidates}` },
     perks.saxonBuild > 0 && { icon: 'build', name: 'Cheaper building', from: saxonFrom('Saxon neighbourhood help'), value: `−${percent(perks.saxonBuild)}` },
     perks.spoilageFactor < 1 && { icon: 'stockpile', name: perks.spoilageFactor === 0 ? 'Food does not spoil' : `Food spoils ${percent(1 - perks.spoilageFactor)} less`, from: saxonFrom('Saxon church store') },
     recovery > 0 && { icon: 'build', name: 'Faster work', from: 'Saxon help after a hard winter', value: `+${percent(recovery)}` },
@@ -205,7 +220,7 @@ function perksOf(state: GameState): Perk[] {
     perks.romaFeast > 0 && { icon: 'musician', name: 'Feast food counts for more', from: 'Roma band', value: `+${percent(perks.romaFeast)}` },
     smiths > 0 && { icon: 'smith', name: 'Faster work for others', from: smiths === 1 ? 'Smith' : `${smiths} smiths`, value: `+${percent(Math.min(smithSpeedMax, smiths * smithSpeedEach))}` },
   ];
-  return list.filter((p): p is Perk => p !== false);
+  return [...crafts, ...list.filter((p): p is Perk => p !== false)];
 }
 
 /** What stands between the village and building a church, as the next step to take. */
@@ -235,13 +250,15 @@ function People() {
   const leading = cultures.find((c) => mix[c] > 0);
   const needs = leading && leading !== state.identity && !canClaim(state, leading) ? identityNeeds(state, leading) : undefined;
   const hint = churchHint(state);
-  const title = state.identity ? `${CULTURE_LABELS[state.identity]} village` : claimable(state) ? 'Ready for an identity' : 'Mixed village';
+  const title = state.identity ? `${identityName(state)} village` : claimable(state) ? 'Ready for an identity' : 'Mixed village';
+  const styles = Object.entries(styleMix(state)).sort(([, a], [, b]) => b - a) as [HungarianStyle, number][];
+  const ready = claimableStyles(state);
   return (
     <>
       <Heading title={title} about="identity">
-        A mixed village trades fairly with everyone. Once {need}% of the people share a culture (the mark on the bars), and the village has their church and
-        has held a festival of theirs, you can claim it as the village’s identity: neighbours of that culture then give better prices, and others may give
-        worse.
+        A mixed village trades fairly with everyone and, with two peoples well represented, a little better. Once {need}% of the people share a culture (the
+        mark on the bars), and the village has their church and has held a festival of theirs, you can claim it as the village’s identity: neighbours of that
+        culture then give better prices, and others may give worse. A Romanian village, or one of a single Hungarian style, is also better at its own craft.
       </Heading>
       <ul className="vm-rows vm-cultures">
         {cultures.map((c, i) => {
@@ -267,6 +284,32 @@ function People() {
           );
         })}
       </ul>
+      {styles.length > 0 && (
+        <>
+          <Heading title="Hungarian styles" />
+          <ul className="vm-rows vm-cultures" aria-label="Hungarian styles">
+            {styles.map(([style, part]) => (
+              <li key={style}>
+                <span>{STYLE_NAMES[style]}</span>
+                <span className="vm-soft">{Math.round(part * 100)}%</span>
+                <span className="vm-identity">
+                  {state.identityStyle === style ? (
+                    <>
+                      <Icon name="check" /> Identity
+                    </>
+                  ) : (
+                    ready.includes(style) && (
+                      <button aria-label={`Claim ${STYLE_NAMES[style]} identity`} onClick={() => notify(game.dispatch({ type: 'claimIdentity', culture: 'hungarian', style }))}>
+                        Claim
+                      </button>
+                    )
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       {needs && (
         <>
           <Heading title={`To claim ${CULTURE_LABELS[leading!]} identity`} />

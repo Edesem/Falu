@@ -1,3 +1,4 @@
+import { isMixedVillage } from './cultures';
 import { newcomerOrigin } from './regionalStyles';
 import { storageCap } from './building';
 import balance from './balance.json';
@@ -580,6 +581,8 @@ export function holdFestival(state: GameState, id = 'harvest'): void {
     return !!c;
   };
   for (let i = 0; i < offered; i++) draw();
+  // A mixed village draws all sorts: it has more to choose from, though it welcomes no more.
+  if (isMixedVillage(state)) for (let i = 0; i < balance.cultures.village.mixedExtraCandidates; i++) draw();
   // A famous product draws one more family who wants that trade, and the village may welcome one more.
   const taken = takenSurnames(state, candidates);
   const trades = famous
