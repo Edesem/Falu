@@ -7,7 +7,7 @@
   "variants": [
     {"when": {"married": true}, "women": {"skirt": ["#7a201a"], "hat": "tiedCap", "hatColor": "#141212", "hatBand": "#e8e4da"}},
     {"when": {"stage": "elder"}, "women": {"skirt": ["#3a1c1c"], "apron": "#2a1a18", "boots": "#171412", "hat": "tiedCap", "hatColor": "#141212", "hatBand": "#9a968c"}, "men": {"vest": "#9a8a6c", "cord": "#1c1a19"}},
-    {"when": {"widowed": true}, "women": {"shirt": "#cbc7bf", "skirt": ["#2b2829", "#1c1a19"], "apron": "#141212", "hat": "kerchief", "hatColor": "#141212", "stripes": "#3a3636", "trim": "#3a3636", "boots": "#141212", "vest": "#141212"}}
+    {"when": {"widowed": true}, "women": {"shirt": "#cbc7bf", "skirt": ["#2b2829", "#1c1a19"], "apron": "#141212", "hat": "kerchief", "hatColor": "#141212", "stripes": "#3a3636", "trim": "#3a3636", "boots": "#141212", "vest": "#141212"}, "men": {"shirt": "#cbc7bf", "legs": "#cbc7bf", "vest": "#2a2624", "trim": "#3a3636", "belt": "#141212", "cord": "#1c1a19", "hatBand": "#141212"}}
   ],
   "patterns": []
 }
