@@ -3,6 +3,7 @@ import { answerEvent, isLent } from './events';
 import { setLucaChairWorker } from './lucaChair';
 import { checkGoals, pinAmbition } from './goals';
 import { claimIdentity } from './cultures';
+import type { HungarianStyle } from './regionalStyles';
 import { dayFractionOf, endTask, endRound, orderVillager, clearWalks, walkingOn, type OrderTarget } from './orders';
 import { villagerPosition } from './positions';
 import { answerSettlers, chooseNewcomers, dismissFestival, prepareFestival, unprepareFestival } from './festival';
@@ -50,7 +51,7 @@ export type Command =
   | { type: 'unprepareFestival'; festival: string; choice: string }
   | { type: 'dismissFestival' }
   | { type: 'setLucaChairWorker'; villagerId: number | null }
-  | { type: 'claimIdentity'; culture: Culture }
+  | { type: 'claimIdentity'; culture: Culture; style?: HungarianStyle }
   | { type: 'trade'; neighbour: number; resource: Good; amount: number }
   | { type: 'buyUpgrade'; id: 'seed' | 'tools' }
   | { type: 'hireCraftsperson'; trade: string }
@@ -199,7 +200,7 @@ function runCommand(state: GameState, cmd: Command): string | null {
     case 'dismissFestival':
       return dismissFestival(state);
     case 'claimIdentity':
-      return claimIdentity(state, cmd.culture);
+      return claimIdentity(state, cmd.culture, cmd.style);
     case 'trade':
       return trade(state, cmd.neighbour, cmd.resource, cmd.amount);
     case 'buyUpgrade':

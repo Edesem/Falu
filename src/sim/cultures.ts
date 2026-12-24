@@ -2,7 +2,8 @@ import balance from './balance.json';
 import { buildingCost } from './building';
 import { calendar } from './festivalCalendar';
 import type { BuildingKind, HouseOptions } from './map';
-import { activeFamilies, addLog, familyOf, type Culture, type GameState, type Resources } from './state';
+import { STYLE_NAMES, styleOf, type HungarianStyle } from './regionalStyles';
+import { activeFamilies, addLog, familyOf, type Culture, type GameState, type Resources, type WorkJob } from './state';
 
 const C = balance.cultures;
 export const CULTURES: Culture[] = ['hungarian', 'romanian', 'roma', 'saxon'];
@@ -33,29 +34,57 @@ function onCalendar(id: string, culture: Culture): boolean {
   return !!def && (!def.cultures || def.cultures.includes(culture));
 }
 
+/** Each Hungarian style's share of all villagers. */
+export function styleMix(state: GameState): Partial<Record<HungarianStyle, number>> {
+  const mix: Partial<Record<HungarianStyle, number>> = {};
+  for (const v of state.villagers) {
+    const style = styleOf(state, familyOf(state, v));
+    if (style) mix[style] = (mix[style] ?? 0) + 1 / state.villagers.length;
+  }
+  return mix;
+}
+
+const CRAFTS = C.village.crafts as Record<string, Partial<Record<WorkJob, number>>>;
+
+/** How much more a job brings in by the village's claimed identity: a Hungarian style's signature craft, or the Romanian ones. */
+export function craftBonus(state: GameState, job: WorkJob): number {
+  const path = state.identity === 'romanian' ? 'romanian' : state.identity === 'hungarian' ? state.identityStyle : undefined;
+  return (path && CRAFTS[path]?.[job]) || 1;
+}
+
+/** A village of no one identity where at least two peoples are well represented: it trades well with all and draws all. */
+export function isMixedVillage(state: GameState): boolean {
+  const mix = cultureMix(state);
+  return !state.identity && CULTURES.filter((c) => mix[c] >= C.village.mixedShare - 1e-9).length >= 2;
+}
+
 export interface IdentityNeed {
   id: 'people' | 'church' | 'festival';
   text: string;
   met: boolean;
 }
 
-/** What claiming this identity asks for, and which of it the village has. */
-export function identityNeeds(state: GameState, culture: Culture): IdentityNeed[] {
+/** What claiming this identity asks for, and which of it the village has; with a `style`, the share is of that style. */
+export function identityNeeds(state: GameState, culture: Culture, style?: HungarianStyle): IdentityNeed[] {
+  const share = style ? (styleMix(state)[style] ?? 0) : cultureMix(state)[culture];
+  const people = style ? `${STYLE_NAMES[style]} ${PEOPLE[culture]}` : PEOPLE[culture];
   return [
-    { id: 'people', text: `${Math.round(C.identityShare * 100)}% of the people are ${PEOPLE[culture]}`, met: cultureMix(state)[culture] >= C.identityShare - 1e-9 },
+    { id: 'people', text: `${Math.round(C.identityShare * 100)}% of the people are ${people}`, met: share >= C.identityShare - 1e-9 },
     { id: 'church', text: CHURCH_NEEDS[culture], met: state.buildings.some((b) => b.done && CHURCHES[culture].includes(b.kind)) },
     { id: 'festival', text: 'A festival on their calendar held', met: (state.festival.history ?? []).some((h) => h.held && onCalendar(h.id, culture)) },
   ];
 }
 
-export function canClaim(state: GameState, culture: Culture): boolean {
-  return identityNeeds(state, culture).every((n) => n.met);
+export function canClaim(state: GameState, culture: Culture, style?: HungarianStyle): boolean {
+  return identityNeeds(state, culture, style).every((n) => n.met);
 }
 
-export function claimIdentity(state: GameState, culture: Culture): string | null {
-  const missing = identityNeeds(state, culture).filter((n) => !n.met);
+export function claimIdentity(state: GameState, culture: Culture, style?: HungarianStyle): string | null {
+  if (style && culture !== 'hungarian') return 'Only a Hungarian identity has regional styles';
+  const missing = identityNeeds(state, culture, style).filter((n) => !n.met);
   if (missing.length) return `Not yet. Still needed: ${missing.map((n) => n.text).join('; ')}`;
   state.identity = culture;
+  state.identityStyle = style;
   return null;
 }
 
