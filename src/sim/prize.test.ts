@@ -72,7 +72,7 @@ describe('the prettiest village prize', () => {
     const s = setup(2);
     s.day -= 1;
     s.explored.fill(1);
-    for (const n of s.neighbours) delete n.foundOn;
+    s.neighbours.forEach((n, i) => Object.assign(n, { x: 10 + i * 8, y: 10, foundOn: undefined })); // the test village keeps them off the map
     advanceDay(s);
     expect(s.prize?.standings).toHaveLength(s.neighbours.length + 1);
   });
