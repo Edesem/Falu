@@ -28,6 +28,10 @@ describe('Saxon dress', () => {
     for (const wearer of [married, elder]) expect(dress(true, wearer)).toMatchObject({ apron: '#2f5080', boots: '#171412' });
   });
 
+  it('puts a widow’s gold belt away', () => {
+    expect(dress(true, { stage: 'adult', married: false, widowed: true })).toMatchObject({ belt: '#141212' });
+  });
+
   it('gives the men a grey-blue vest and a belt, and an elder a blue fur cap and a beard', () => {
     expect(dress(false)).toMatchObject({ vest: '#56697c', belt: '#5a3a22', hat: 'felt' });
     expect(dress(false, elder)).toMatchObject({ hat: 'lambCap', hatColor: '#2f5080', facialHair: 'beard' });

@@ -62,6 +62,7 @@ describe('the sources of the house styles', () => {
     expect(problems({ roof: { hip: 1.5 } })).not.toEqual([]);
     expect(problems({ roof: { hip: -0.1 } })).not.toEqual([]);
     expect(problems({ roof: {} })).not.toEqual([]);
+    expect(problems({ roof: { hip: '1' } })).not.toEqual([]);
     expect(problems({ roof: { hip: 1, thatchPitch: 0 } })).not.toEqual([]);
     expect(problems({ roof: { hip: 1, slope: 2 } })).not.toEqual([]);
   });

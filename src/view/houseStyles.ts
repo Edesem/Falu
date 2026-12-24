@@ -47,7 +47,8 @@ export function houseStyleProblems(style: HouseStyle): string[] {
       if (!['hip', 'thatchPitch', 'shinglePitch'].includes(key)) problems.push(`roof.${key}: no such part`);
       else if (key !== 'hip' && !(typeof value === 'number' && value > 0)) problems.push(`roof.${key}: must be above 0`);
     }
-    if (!(style.roof.hip >= 0 && style.roof.hip <= 1)) problems.push('roof.hip: must be from 0 to 1');
+    const { hip } = style.roof;
+    if (!(typeof hip === 'number' && hip >= 0 && hip <= 1)) problems.push('roof.hip: must be from 0 to 1');
   }
   if (style.longHouse !== undefined && typeof style.longHouse !== 'boolean') problems.push('longHouse: must be true or false');
   if (typeof style.source !== 'string' || !style.source.trim()) problems.push('source: say where the look comes from');
