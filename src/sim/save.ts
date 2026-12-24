@@ -120,6 +120,8 @@ export function deserialize(json: string): GameState {
   const state = data.state as GameState;
   /** The pre-tree fields of the save, read only here. */
   const legacy = state as GameState & { unlocked?: string[] };
+  // Judging was always on before there was a setting for it.
+  state.settings.competition ??= 'friendly';
   // Saves from before villages had names.
   state.products ??= {};
   // Fame arrived without a save-version bump: an older village has none yet.

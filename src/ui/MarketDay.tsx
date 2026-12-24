@@ -37,6 +37,8 @@ const GOOD_ICONS: Record<string, IconName> = {
   cheese: 'cheesemaker',
   salt: 'saltBoiler',
   fish: 'pondKeeper',
+  carving: 'carver',
+  palinka: 'distiller',
 };
 
 const isPictured = (good: string): good is PicturedGood => good in GOOD_PICTURES;
@@ -206,70 +208,72 @@ export function MarketDay() {
                   {stall.n.fortune === 'good' && ' · good year'}
                   {stall.n.fortune === 'bad' && ' · hard year'}
                 </p>
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Good</th>
-                      <th>Have</th>
-                      <th>Buy {STEP}</th>
-                      <th>Sell {STEP}</th>
-                      <th>Today</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {goods.map((g) => {
-                      const left = tradeLeft(state, stall.i, g);
-                      const done = left < STEP;
-                      const have = stockOf(state, g);
-                      const cost = tradeValue(state, stall.n, g, 'buy', STEP);
-                      const gain = tradeValue(state, stall.n, g, 'sell', STEP);
-                      const cheapest = isBest(state, stalls, stall.i, g, 'buy');
-                      const dearest = isBest(state, stalls, stall.i, g, 'sell');
-                      const short = low.find((l) => l.good === g);
-                      return (
-                        <tr key={g} className={[done && 'done', sought?.good === g && 'sought'].filter(Boolean).join(' ') || undefined}>
-                          <th scope="row">
-                            <span className="good">
-                              <GoodIcon good={g} /> <span className="good-name">{labelOf(g)}</span>
-                              {stall.n.surplus === g && <small className="tag plenty">Plenty</small>}
-                              {stall.n.wants === g && <small className="tag wanted">Wanted</small>}
-                            </span>
-                          </th>
-                          <td data-testid="have" className={short ? 'have low' : 'have'} title={short ? `Low: ${short.why}` : undefined}>
-                            {short && <Icon name="alert" size={11} />}
-                            {fmt(have)}
-                          </td>
-                          <td>
-                            <button
-                              className="buy"
-                              data-buy={g}
-                              aria-label={`Buy ${STEP} ${g} for ${cost} coins${cheapest ? ', best price' : ''}`}
-                              title={cheapest ? 'Cheapest of all the villages' : undefined}
-                              disabled={done}
-                              onClick={() => tradeAt(stall.i, g, STEP)}
-                            >
-                              <Coin />−{cost}
-                              {cheapest && <Icon name="star" size={11} />}
-                            </button>
-                          </td>
-                          <td>
-                            <button
-                              className="sell"
-                              aria-label={`Sell ${STEP} ${g} for ${gain} coins${dearest ? ', best price' : ''}`}
-                              title={dearest ? 'Pays the most of all the villages' : undefined}
-                              disabled={done || have < STEP}
-                              onClick={() => tradeAt(stall.i, g, -STEP)}
-                            >
-                              <Coin />+{gain}
-                              {dearest && <Icon name="star" size={11} />}
-                            </button>
-                          </td>
-                          <td className="left">{left} left</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                <div className="goods-scroll">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Good</th>
+                        <th>Have</th>
+                        <th>Buy {STEP}</th>
+                        <th>Sell {STEP}</th>
+                        <th>Today</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {goods.map((g) => {
+                        const left = tradeLeft(state, stall.i, g);
+                        const done = left < STEP;
+                        const have = stockOf(state, g);
+                        const cost = tradeValue(state, stall.n, g, 'buy', STEP);
+                        const gain = tradeValue(state, stall.n, g, 'sell', STEP);
+                        const cheapest = isBest(state, stalls, stall.i, g, 'buy');
+                        const dearest = isBest(state, stalls, stall.i, g, 'sell');
+                        const short = low.find((l) => l.good === g);
+                        return (
+                          <tr key={g} className={[done && 'done', sought?.good === g && 'sought'].filter(Boolean).join(' ') || undefined}>
+                            <th scope="row">
+                              <span className="good">
+                                <GoodIcon good={g} /> <span className="good-name">{labelOf(g)}</span>
+                                {stall.n.surplus === g && <small className="tag plenty">Plenty</small>}
+                                {stall.n.wants === g && <small className="tag wanted">Wanted</small>}
+                              </span>
+                            </th>
+                            <td data-testid="have" className={short ? 'have low' : 'have'} title={short ? `Low: ${short.why}` : undefined}>
+                              {short && <Icon name="alert" size={11} />}
+                              {fmt(have)}
+                            </td>
+                            <td>
+                              <button
+                                className="buy"
+                                data-buy={g}
+                                aria-label={`Buy ${STEP} ${g} for ${cost} coins${cheapest ? ', best price' : ''}`}
+                                title={cheapest ? 'Cheapest of all the villages' : undefined}
+                                disabled={done}
+                                onClick={() => tradeAt(stall.i, g, STEP)}
+                              >
+                                <Coin />−{cost}
+                                {cheapest && <Icon name="star" size={11} />}
+                              </button>
+                            </td>
+                            <td>
+                              <button
+                                className="sell"
+                                aria-label={`Sell ${STEP} ${g} for ${gain} coins${dearest ? ', best price' : ''}`}
+                                title={dearest ? 'Pays the most of all the villages' : undefined}
+                                disabled={done || have < STEP}
+                                onClick={() => tradeAt(stall.i, g, -STEP)}
+                              >
+                                <Coin />+{gain}
+                                {dearest && <Icon name="star" size={11} />}
+                              </button>
+                            </td>
+                            <td className="left">{left} left</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               </>
             ) : (
               <Shop />

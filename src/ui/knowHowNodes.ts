@@ -7,7 +7,7 @@ import { BUILDING_LABELS, JOB_LABELS } from './labels';
 
 /** The picture of every skill in the tree. */
 export const NODE_ICONS: Record<string, IconName> = {
-  gatherersHut: 'gatherer', reedBed: 'reedCutter', kitchenGarden: 'carrot', dryingRack: 'rack', cowshed: 'milker', dairy: 'cheesemaker', vineyard: 'vintner', pressHouse: 'barrel', saltWorks: 'saltBoiler',
+  gatherersHut: 'gatherer', reedBed: 'reedCutter', kitchenGarden: 'carrot', dryingRack: 'rack', cowshed: 'milker', dairy: 'cheesemaker', vineyard: 'vintner', pressHouse: 'barrel', saltWorks: 'saltBoiler', carving: 'carver', orchard: 'fruitGrower', still: 'distiller',
   fishPond: 'pondKeeper', sheepfold: 'shepherd', mill: 'mill', bakery: 'baker',
   woodcutterHut: 'woodcutter', quarry: 'miner', clayPit: 'clayDigger', sawpit: 'saw', treeNursery: 'plant',
   spinningHouse: 'spinner', embroidery: 'embroiderer', marketStall: 'stall',

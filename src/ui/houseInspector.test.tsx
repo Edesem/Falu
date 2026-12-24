@@ -73,6 +73,27 @@ describe('the upgrades on a house card', () => {
     expect(card().textContent).toContain('Large house · Shingle roof · Porch · Carved gate');
   });
 
+  it('shows the carvings a carved gate will take when the village has them', () => {
+    const s = setup();
+    act(() => {
+      s.progression.taken.push('carvedGate', 'carving');
+      s.products.carving = 2;
+      s.store.grantResources(0);
+    });
+    expect(button(/Carved gate/).textContent).toContain('2 carvings');
+    expect(button(/Carved gate/).textContent).not.toContain('wood');
+    expect(button(/Carved gate/).disabled).toBe(false);
+  });
+
+  it('names the carvings as the other price of a gate once the village can carve', () => {
+    const s = setup();
+    act(() => {
+      s.progression.taken.push('carvedGate', 'carving');
+      s.store.grantResources(0);
+    });
+    expect(button(/Carved gate/).textContent).toContain('70 wood or 2 carvings');
+  });
+
   it('writes on the row why a locked upgrade cannot be ordered, and hides its options', () => {
     setup(lockAll);
     expect(button(/^Porch/).disabled).toBe(true);

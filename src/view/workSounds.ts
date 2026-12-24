@@ -27,12 +27,15 @@ const BY_TRADE: Record<Exclude<Job, 'idle' | 'musician'>, WorkSound> = {
   vintner: 'prune',
   saltBoiler: 'boil',
   pondKeeper: 'net',
+  carver: 'carve',
+  fruitGrower: 'shake',
+  distiller: 'drip',
 };
 
 /** The share of the strokes that is heard, for work that would grow tiresome if every one were. Every blow of an axe, pick or hammer counts. */
 const HEARD_SHARE: Partial<Record<WorkSound, number>> = {
   hoe: 0.9, dig: 0.9, reap: 0.85, gather: 0.45, fish: 0.8, herd: 0.7,
-  spin: 0.6, card: 0.6, embroider: 0.45, grind: 0.75, knead: 0.65, milk: 0.8, curd: 0.45, prune: 0.5, boil: 0.5, net: 0.6,
+  spin: 0.6, card: 0.6, embroider: 0.45, grind: 0.75, knead: 0.65, milk: 0.8, curd: 0.45, prune: 0.5, boil: 0.5, net: 0.6, carve: 0.6, shake: 0.5, drip: 0.45,
 };
 
 /** What someone's work sounds like; null while they rest, dance or play a tune. */

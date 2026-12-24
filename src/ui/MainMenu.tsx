@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import type { Competition } from '../sim/state';
 import { formatDate } from '../sim/calendar';
 import { MAX_VILLAGE_NAME } from '../sim/commands';
 import { graphics } from '../view/graphics';
@@ -11,6 +12,7 @@ import { useGame } from './useGame';
 import { LoadGame } from './LoadGame';
 import { LocationMap } from './LocationMap';
 import { ChoiceGroup } from './ChoiceGroup';
+import { CompetitionChoice } from './CompetitionChoice';
 import { PictureChoices } from './PictureChoices';
 import { PixelTitle } from './PixelTitle';
 import { paintBackdrop, titleFrame } from './titleScene';
@@ -178,6 +180,7 @@ function NewGame({ onStart, back }: { onStart: () => void; back: () => void }) {
   const [creeks, setCreeks] = useState<CreeksChoice | 'random'>('random');
   const [mapSize, setMapSize] = useState<MapSize>('small');
   const [cozy, setCozy] = useState(false);
+  const [competition, setCompetition] = useState<Competition>('friendly');
   const [seedText, setSeedText] = useState('');
   return (
     <>
@@ -187,7 +190,7 @@ function NewGame({ onStart, back }: { onStart: () => void; back: () => void }) {
       aria-label="New village"
       onSubmit={(e) => {
         e.preventDefault();
-        const options: NewGameOptions = { cozy, mapSize };
+        const options: NewGameOptions = { cozy, competition, mapSize };
         if (culture !== 'random') options.culture = culture as Culture;
         if (region !== 'random') options.region = Number(region);
         if (terrain !== 'random') options.terrain = terrain;
@@ -292,6 +295,7 @@ function NewGame({ onStart, back }: { onStart: () => void; back: () => void }) {
           <input aria-label="Map seed" value={seedText} onChange={(e) => setSeedText(e.target.value)} maxLength={30} placeholder="Leave empty for a new map" />
         </label>
       </details>
+      <CompetitionChoice value={competition} onChange={setCompetition} />
       <label className="cozy-row">
         <input type="checkbox" aria-label="Cozy mode" checked={cozy} onChange={(e) => setCozy(e.target.checked)} />
         <span className="row-text"><b>Cozy mode</b><small>Shortages only slow things down; nobody leaves.</small></span>

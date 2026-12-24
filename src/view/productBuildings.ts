@@ -58,3 +58,42 @@ export function fishPond(g: THREE.Group, b: Building, look: BuildingLook, fill: 
     part(pond, stalk, green, Math.cos(a) * rx * r, h / 2, Math.sin(a) * rz * r).scale.y = h;
   }
 }
+
+/** The carver's workshop: a timber house with logs stacked by the wall and a half-carved gatepost standing outside. */
+export function carverWorkshop(g: THREE.Group, look: BuildingLook): void {
+  const hw = 0.25;
+  const len = 0.5;
+  const wallH = 0.29;
+  part(g, box(hw * 2, wallH, len), mat('#8a6238', { map: 'planks' }), 0, wallH / 2, 0);
+  gableRoof(g, hw, len, wallH, 0.26, roofMaterial('shingle', look.season), mat('#8a6238', { map: 'planks', side: THREE.DoubleSide }), 0.08);
+  part(g, box(0.1, 0.26, 0.012), mat(DARK_WOOD, { map: 'planks' }), 0.07, 0.13, -len / 2 - 0.006).name = 'door';
+  // Logs waiting along the side wall.
+  for (const [z, y] of [[-0.1, 0.035], [-0.03, 0.035], [-0.065, 0.095]] as const) {
+    part(g, cyl(0.035, 0.035, 0.2, 8), mat('#a77b46', { map: 'planks' }), -hw - 0.11, y, z, [0, 0, Math.PI / 2]);
+  }
+  // The post being worked: notched bands and a round sun at its head.
+  const x = -0.16;
+  const z = -len / 2 - 0.1;
+  part(g, box(0.055, 0.34, 0.055), mat('#c09462'), x, 0.17, z);
+  for (const y of [0.1, 0.17, 0.24]) part(g, box(0.063, 0.018, 0.063), mat(DARK_WOOD), x, y, z);
+  part(g, cyl(0.05, 0.05, 0.03, 12), mat('#c09462'), x, 0.37, z, [Math.PI / 2, 0, 0]);
+}
+
+/** The still house: a small stone shed, and beside it the copper kettle on its stove with a pipe down into a cask. */
+export function still(g: THREE.Group, look: BuildingLook): void {
+  const hw = 0.23;
+  const len = 0.44;
+  const wallH = 0.28;
+  part(g, box(hw * 2, wallH, len), mat('#a9a093', { map: 'stone' }), 0.08, wallH / 2, 0);
+  const roof = new THREE.Group();
+  roof.position.x = 0.08;
+  g.add(roof);
+  gableRoof(roof, hw, len, wallH, 0.23, roofMaterial('shingle', look.season), mat('#8a6238', { map: 'planks', side: THREE.DoubleSide }), 0.07);
+  part(g, box(0.1, 0.26, 0.012), mat(DARK_WOOD, { map: 'planks' }), 0.1, 0.13, -len / 2 - 0.006).name = 'door';
+  const x = -0.3;
+  part(g, box(0.17, 0.09, 0.17), mat('#8d857a', { map: 'stone' }), x, 0.045, -0.06);
+  part(g, cyl(0.055, 0.075, 0.12, 12), mat('#b8693a', { rough: 0.4 }), x, 0.15, -0.06);
+  part(g, cyl(0.02, 0.055, 0.06, 12), mat('#b8693a', { rough: 0.4 }), x, 0.24, -0.06);
+  part(g, box(0.014, 0.014, 0.2), mat('#b8693a', { rough: 0.4 }), x, 0.25, 0.04, [0.45, 0, 0]);
+  part(g, cyl(0.055, 0.055, 0.11, 12), mat('#8a6238', { map: 'planks' }), x, 0.055, 0.15);
+}

@@ -2,7 +2,7 @@ import balance from './balance.json';
 import { addBuilding } from './building';
 import { calendarOf } from './calendar';
 import { hoursOn, leaveWorkOn } from './dayHours';
-import { canHold, festivalById, festivalChoices, festivalName, festivalNext, festivalProblems, holdDueFestivals, FESTIVALS } from './festival';
+import { canHold, festivalById, festivalChoices, festivalName, festivalNext, festivalProblems, holdDueFestivals, prepareFestival, unprepareFestival, FESTIVALS } from './festival';
 import { festivalMasked } from './positions';
 import { GameStore } from './store';
 import { createFullVillage, type GameState, type Villager } from './state';
@@ -75,11 +75,33 @@ describe('farsang, the carnival before Lent', () => {
     expect(new GameStore(s).state.festival.next?.id).toBe('farsang');
   });
 
+  it('puts masks on everyone who gathers when the masks came from the carver', () => {
+    const s = village();
+    s.festival.prepared = { farsang: ['workshopMasks'] };
+    holdDueFestivals(s);
+    expect(festivalMasked(s, onlooker(s), dusk(s))).toBe(true);
+  });
+
+  it('takes one set of masks, not both', () => {
+    const s = village();
+    s.products.carving = 4;
+    s.resources.wood = 100;
+    s.day -= 1;
+    s.festival.next = festivalNext(s);
+    for (const [first, second] of [['masks', 'workshopMasks'], ['workshopMasks', 'masks']]) {
+      expect(prepareFestival(s, 'farsang', first)).toBeNull();
+      expect(prepareFestival(s, 'farsang', second)).toBe('The masks are already made');
+      expect(unprepareFestival(s, 'farsang', first)).toBeNull();
+    }
+  });
+
   it('offers doughnuts, more fiddlers and carved masks', () => {
     expect(festivalChoices('farsang').map((c) => [c.id, c.part])).toEqual([
       ['doughnuts', 'feast'],
       ['fiddlers', 'music'],
       ['masks', 'decor'],
+      ['workshopMasks', 'decor'],
+      ['palinka', 'feast'],
     ]);
   });
 

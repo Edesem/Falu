@@ -125,6 +125,7 @@ describe('what a region means, in words', () => {
       'Farming: 20% less in spring',
       'Winter fires: 20% more wood',
       'Cheese: 25% more from each batch',
+      'Carvings: 25% more from each batch',
     ]);
   });
 
@@ -134,15 +135,17 @@ describe('what a region means, in words', () => {
       'Gathering: 20% more',
       'Woodcutting: 15% less',
       'Wine: 25% more from each batch',
+      'Fruit: 25% more from each batch',
+      'Pálinka: 25% more from each batch',
     ]);
   });
 
   it('can leave out the land rules, for a village from before them that keeps its craft bonus', () => {
-    expect(folkRegionEffects('Székelyföld', { land: false })).toEqual(['Cheese: 25% more from each batch']);
+    expect(folkRegionEffects('Székelyföld', { land: false })).toEqual(['Cheese: 25% more from each batch', 'Carvings: 25% more from each batch']);
   });
 
   it('has only the craft bonus for a region with no land rules, and nothing for an unknown label', () => {
-    expect(folkRegionEffects('Kalotaszeg')).toEqual(['Embroidery: 25% more from each batch']);
+    expect(folkRegionEffects('Kalotaszeg')).toEqual(['Embroidery: 25% more from each batch', 'Carvings: 25% more from each batch']);
     expect(folkRegionEffects('Between A and B')).toEqual([]);
   });
 });

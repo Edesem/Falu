@@ -18,6 +18,8 @@
     {"id": "stockEmbroidery", "kind": "product", "product": "embroidery", "target": 6, "reward": 4, "text": "Have {target} pieces of embroidery ready for the market"},
     {"id": "stockSalt", "kind": "product", "product": "salt", "target": 30, "reward": 3, "text": "Have {target} salt in store"},
     {"id": "stockFish", "kind": "product", "product": "fish", "target": 15, "reward": 3, "text": "Have {target} dried fish in store"},
+    {"id": "stockCarving", "kind": "product", "product": "carving", "target": 8, "reward": 4, "text": "Have {target} carvings in store"},
+    {"id": "stockPalinka", "kind": "product", "product": "palinka", "target": 8, "reward": 4, "text": "Have {target} pálinka in store"},
     {"id": "plantTrees", "kind": "land", "metric": "plant", "target": 10, "seasons": ["spring", "summer", "autumn"], "until": "seasonEnd", "reward": 2, "text": "Plant {target} trees this season"},
     {"id": "exploreMap", "kind": "land", "metric": "explore", "target": 10, "reward": 2, "text": "Explore {target}% more of the land"}
   ],

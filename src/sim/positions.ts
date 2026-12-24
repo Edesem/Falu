@@ -44,8 +44,11 @@ const WORK_BUILDING: Partial<Record<string, BuildingKind>> = {
   milker: 'cowshed',
   cheesemaker: 'dairy',
   vintner: 'vineyard',
+  fruitGrower: 'orchard',
+  distiller: 'still',
   saltBoiler: 'saltWorks',
   pondKeeper: 'fishPond',
+  carver: 'carverWorkshop',
 };
 
 export const homeOf = (s: GameState, v: Villager): Point => homePoint(s, v);
@@ -281,7 +284,7 @@ export function marchingMusician(s: GameState, v: Villager, dayFraction: number)
 export function festivalMasked(s: GameState, v: Villager, dayFraction: number): boolean {
   const id = festivalIdToday(s);
   if (!id || !festivalById(id).masks || !festivalEvening(s, v, dayFraction) || dayFraction >= partsAt(s)) return false;
-  return preparedToday(s, 'masks') || festivalDancing(s, v, Math.max(dayFraction, hoursOn(s.day).gatherAt));
+  return preparedToday(s, 'masks') || preparedToday(s, 'workshopMasks') || festivalDancing(s, v, Math.max(dayFraction, hoursOn(s.day).gatherAt));
 }
 
 /**

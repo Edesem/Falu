@@ -158,11 +158,13 @@
       "masks": true,
       "names": { "default": "Carnival", "hungarian": "farsang", "romanian": "Lăsata secului", "saxon": "Fasching" },
       "checked": false,
-      "source": "Unchecked. The feasting and masked days before Lent (Hungarian farsang with fánk doughnuts, Romanian Lăsata secului, Saxon Fasching). One date for every culture is a game simplification: the real date moves with Easter.",
+      "source": "Unchecked. The feasting and masked days before Lent (Hungarian farsang with fánk doughnuts, Romanian Lăsata secului, Saxon Fasching). One date for every culture is a game simplification: the real date moves with Easter. Masks from a carver's workshop and pálinka for the maskers are also unchecked.",
       "choices": [
         { "id": "doughnuts", "label": "Doughnuts for everyone: 30 food", "part": "feast", "points": 40, "cost": { "food": 30 } },
         { "id": "fiddlers", "label": "More fiddlers: 15 coins", "part": "music", "points": 40, "cost": { "coins": 15 } },
-        { "id": "masks", "label": "Carved masks for all: 30 wood", "part": "decor", "points": 30, "cost": { "wood": 30 } }
+        { "id": "masks", "label": "Carved masks for all: 30 wood", "part": "decor", "points": 30, "cost": { "wood": 30 } },
+        { "id": "workshopMasks", "label": "Masks from the carver's workshop: 4 carvings", "part": "decor", "points": 40, "cost": { "carving": 4 }, "insteadOf": "masks", "clash": "The masks are already made" },
+        { "id": "palinka", "label": "Pálinka for the maskers: 3 pálinka", "part": "feast", "points": 40, "cost": { "palinka": 3 } }
       ],
       "mood": [0, 0, 8, 15]
     },

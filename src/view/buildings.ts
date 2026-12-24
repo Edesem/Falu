@@ -15,7 +15,7 @@ import { stitches } from './figureParts';
 import { houseStyleFor, type Home } from './houseStyles';
 import { DECOR_LOOKS } from './looks';
 import { field } from './crops';
-import { fishPond, saltWorks } from './productBuildings';
+import { carverWorkshop, fishPond, saltWorks, still } from './productBuildings';
 import { box, cyl, geo, markShared, mat, part } from './materials';
 import { houseVariety } from './houseVariety';
 import { LARGE_HOUSE_EXTRA, LONG_HOUSE, addLongHouse, longHouseModel, longHouseScale, longHouseSpot, thatchShade, usesLongHouse, type LongHouseModel } from './longHouse';
@@ -51,6 +51,8 @@ export const BUILDING_SCALE: Partial<Record<Building['kind'], number>> = {
   dairy: 1.5,
   pressHouse: 1.5,
   saltWorks: 1.5,
+  carverWorkshop: 1.5,
+  still: 1.5,
   sheepfold: 2,
   embroideryWorkshop: 1.5,
   storehouse: 1.15,
@@ -802,6 +804,39 @@ function vineyard(g: THREE.Group, b: Building, look: BuildingLook, fill: number)
   }
 }
 
+/**
+ * An orchard: fruit trees in three rows of three. Young trees are small and bare of fruit; grown ones blossom in spring,
+ * hang with fruit in summer and autumn and are bare in winter. `fill` is how much has been planted.
+ */
+function orchard(g: THREE.Group, b: Building, look: BuildingLook, fill: number): void {
+  const trees = new THREE.Group();
+  trees.name = 'trees';
+  g.add(trees);
+  const n = 3;
+  const planted = Math.ceil(n * n * fill);
+  const trunk = look.young ? 0.14 : 0.28;
+  const r = look.young ? 0.11 : 0.27;
+  const leaf = look.season === 'autumn' ? '#8f8a2e' : look.season === 'spring' ? '#6f9e42' : '#4f8a34';
+  for (let i = 0; i < planted; i++) {
+    const x = -b.w / 2 + (Math.floor(i / n) + 0.5) * (b.w / n);
+    // The rows stand back from the front, where the growers work (`slotPoint`).
+    const z = b.h * (-0.15 + (i % n) * 0.27);
+    part(trees, cyl(0.025, 0.035, trunk, 6), mat('#6b4a30'), x, trunk / 2, z);
+    if (look.season === 'winter') {
+      for (const lean of [-0.6, 0.6]) part(trees, box(0.014, r, 0.014), mat('#6b4a30'), x - lean * r * 0.3, trunk + r * 0.3, z, [0, 0, lean]);
+      continue;
+    }
+    part(trees, geo(`crown${r}`, () => new THREE.IcosahedronGeometry(r, 1)), mat(leaf, { rough: 0.9 }), x, trunk + r * 0.7, z);
+    if (look.young) continue;
+    // Blossom in spring; apples and plums, row about, the rest of the warm year.
+    const spring = look.season === 'spring';
+    const dot = spring ? '#f3e6e8' : i % 2 ? '#c0392b' : '#6b2d6e';
+    for (const [dx, dy, dz] of [[0.9, 0, 0.1], [-0.7, -0.4, 0.5], [0, -0.3, -0.95], [-0.5, 0.5, -0.6], [0.3, 0.9, 0.2], [0.3, 0.2, 0.92]]) {
+      part(trees, geo('orchardFruit', () => new THREE.IcosahedronGeometry(0.035, 0)), mat(dot, { rough: 0.6 }), x + dx * r, trunk + r * 0.7 + dy * r, z + dz * r);
+    }
+  }
+}
+
 /** The press house: a low stone house over its cellar, with a wine press and barrels outside. */
 function pressHouse(g: THREE.Group, look: BuildingLook): void {
   const hw = 0.27;
@@ -1189,13 +1224,14 @@ export function buildingModelUnmerged(s: GameState, b: Building, look: BuildingL
   g.rotation.y = -b.rot;
   g.userData = { buildingId: b.id };
   const fill = b.done ? 1 : Math.min(1, b.progress / b.required);
-  const patch = b.kind === 'field' || b.kind === 'reedBed' || b.kind === 'clayPit' || b.kind === 'green' || b.kind === 'vineyard' || b.kind === 'fishPond';
+  const patch = b.kind === 'field' || b.kind === 'reedBed' || b.kind === 'clayPit' || b.kind === 'green' || b.kind === 'vineyard' || b.kind === 'fishPond' || b.kind === 'orchard';
   if (patch) {
     if (!b.done) patchSite(g, b);
     if (b.kind === 'field') field(g, b, look.season, fill);
     else if (b.kind === 'reedBed') reedBed(g, b, look, fill);
     else if (b.kind === 'clayPit') clayPit(g, look, fill);
     else if (b.kind === 'vineyard') vineyard(g, b, look, fill);
+    else if (b.kind === 'orchard') orchard(g, b, look, fill);
     else if (b.kind === 'fishPond') fishPond(g, b, look, fill);
     else green(g, b, look, fill);
     return g;
@@ -1228,6 +1264,8 @@ export function buildingModelUnmerged(s: GameState, b: Building, look: BuildingL
   else if (b.kind === 'dairy') dairy(g, look);
   else if (b.kind === 'pressHouse') pressHouse(g, look);
   else if (b.kind === 'saltWorks') saltWorks(g, look);
+  else if (b.kind === 'carverWorkshop') carverWorkshop(g, look);
+  else if (b.kind === 'still') still(g, look);
   else if (b.kind === 'sheepfold') sheepfold(g, look);
   else if (b.kind === 'embroideryWorkshop') embroideryWorkshop(g, look);
   else if (b.kind === 'well') sweepWell(g, 0, 0, look.season === 'winter');

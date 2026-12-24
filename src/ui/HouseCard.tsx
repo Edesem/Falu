@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import balance from '../sim/balance.json';
-import { HOUSE_UPGRADES, REPAIR, WASH_COLOURS, houseHas, houseWork, renewsHouse, repairProblem, upgradePercent, upgradeProblem, type HouseWorkId, type UpgradeSpec } from '../sim/houseUpgrades';
+import { HOUSE_UPGRADES, REPAIR, WASH_COLOURS, houseHas, housePrice, houseWork, otherPrice, renewsHouse, repairProblem, upgradePercent, upgradeProblem, type HouseWorkId, type Price, type UpgradeSpec } from '../sim/houseUpgrades';
+import { goodName, isProduct, stockOf } from '../sim/workshops';
 import { houseRoom } from '../sim/life';
 import { DEFAULT_HOUSE, type Building } from '../sim/map';
 import { nodeById } from '../sim/progression';
@@ -27,11 +28,11 @@ const UPGRADE_ICONS: Record<HouseWorkId, IconName> = {
 
 const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
 const WASHES = Object.entries(WASH_COLOURS).map(([value, colour]) => ({ value, label: capital(value), colour }));
-const goods = (r: string) => RESOURCE_LABELS[r as Resource].toLowerCase();
-const costLine = (cost: Partial<Record<Resource, number>>) => Object.entries(cost).map(([r, n]) => `${n} ${goods(r)}`).join(' · ');
+const goods = (r: string) => (isProduct(r) ? goodName(r) : RESOURCE_LABELS[r as Resource]).toLowerCase();
+const costLine = (cost: Price) => Object.entries(cost).map(([r, n]) => `${n} ${goods(r)}`).join(' · ');
 /** "Need 5 more wood", or nothing when the stores hold the cost. */
-function shortOf(state: GameState, cost: Partial<Record<Resource, number>>): string | null {
-  const short = (Object.entries(cost) as [Resource, number][]).filter(([r, n]) => state.resources[r] < n).map(([r, n]) => `${Math.ceil(n - state.resources[r])} more ${goods(r)}`);
+function shortOf(state: GameState, cost: Price): string | null {
+  const short = (Object.entries(cost) as [string, number][]).filter(([r, n]) => stockOf(state, r) < n).map(([r, n]) => `${Math.ceil(n - stockOf(state, r))} more ${goods(r)}`);
   return short.length > 0 ? `Need ${short.join(', ')}` : null;
 }
 
@@ -130,7 +131,9 @@ function Upgrades({ state, house }: { state: GameState; house: Building }) {
     const problem = upgradeProblem(state, house.id, u.id, value, inscription);
     const learned = state.progression.taken.includes(u.node);
     // What stands in the way, in words on the row: a tooltip would not reach a touch screen.
-    const why = !learned ? `Learn ${nodeById(u.node).name} first` : (shortOf(state, u.cost) ?? problem);
+    const price = housePrice(state, u.id);
+    const other = otherPrice(state, u.id);
+    const why = !learned ? `Learn ${nodeById(u.node).name} first` : (shortOf(state, price) ?? problem);
     return (
       <li key={u.id}>
         <div role="group" aria-label={u.label}>
@@ -142,7 +145,7 @@ function Upgrades({ state, house }: { state: GameState; house: Building }) {
             <Icon name={learned ? UPGRADE_ICONS[u.id] : 'lock'} />
             <span className="upgrade-text">
               <b>{u.label}</b>
-              <span>{costLine(u.cost)}</span>
+              <span>{costLine(price)}{other && ` or ${costLine(other)}`}</span>
               {why && <span className="upgrade-short">{why}</span>}
             </span>
           </button>

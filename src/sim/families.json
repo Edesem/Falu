@@ -18,7 +18,9 @@
       { "surname": "Juhász", "trade": ["cheesemaker"], "fame": true },
       { "surname": "Hímes", "trade": ["embroiderer"], "fame": true },
       { "surname": "Vincellér", "trade": ["vintner"], "fame": true },
-      { "surname": "Sós", "trade": ["saltBoiler"], "fame": true }
+      { "surname": "Sós", "trade": ["saltBoiler"], "fame": true },
+      { "surname": "Faragó", "trade": ["carver"], "fame": true },
+      { "surname": "Pálinkás", "trade": ["distiller"], "fame": true }
     ],
     "romanian": [
       { "surname": "Pădurariu", "trade": ["woodcutter"] },
@@ -29,7 +31,9 @@
       { "surname": "Brânzaru", "trade": ["cheesemaker"], "fame": true },
       { "surname": "Cusătoru", "trade": ["embroiderer"], "fame": true },
       { "surname": "Vieru", "trade": ["vintner"], "fame": true },
-      { "surname": "Săraru", "trade": ["saltBoiler"], "fame": true }
+      { "surname": "Săraru", "trade": ["saltBoiler"], "fame": true },
+      { "surname": "Lemnaru", "trade": ["carver"], "fame": true },
+      { "surname": "Rachieru", "trade": ["distiller"], "fame": true }
     ],
     "saxon": [
       { "surname": "Schmidt", "trade": ["smith"] },
@@ -38,7 +42,9 @@
       { "surname": "Fischer", "trade": ["fisher", "pondKeeper"] },
       { "surname": "Becker", "trade": ["baker"], "fame": true },
       { "surname": "Sticker", "trade": ["embroiderer"], "fame": true },
-      { "surname": "Salzer", "trade": ["saltBoiler"], "fame": true }
+      { "surname": "Salzer", "trade": ["saltBoiler"], "fame": true },
+      { "surname": "Schnitzer", "trade": ["carver"], "fame": true },
+      { "surname": "Brenner", "trade": ["distiller"], "fame": true }
     ],
     "roma": [
       { "surname": "Lakatos", "trade": ["smith", "musician"] },

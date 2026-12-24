@@ -15,9 +15,9 @@ import { fonoWarmToday, JOB_SPECS, placedWorkers, workerOutputMultiplier } from 
 import { BUILDING_LABELS } from './buildingLabels';
 import { craftBonus } from './cultures';
 import { recordBatch } from './fame';
-import { cellarWine, goodBatchForFame } from './vintage';
+import { cellarWine, goodBatchForFame, orchardYield } from './vintage';
 import { dailyFoodNeed, dailyHeatingNeed } from './needs';
-import type { GameState, Resource, WorkJob } from './state';
+import type { GameState, Resource, WorkJob, Villager } from './state';
 
 export interface ProductDef {
   name: string;
@@ -124,7 +124,8 @@ export function planWorkshops(state: GameState, avail: Record<string, number>, f
     // Wool is spun at the fonó's fire: in winter only while it can be kept warm.
     const cold = job === 'woolSpinner' && season === 'winter' && workers.length > 0 && !(fonoWarm ?? fonoWarmToday(state));
     const perDay = cold ? 0 : (JOB_SPECS[job as WorkJob]?.perDay[season] ?? 0);
-    const wanted = placed.reduce((sum, v) => sum + perDay * workerOutputMultiplier(state, v), 0);
+    const yieldOf = (v: Villager) => (job === 'fruitGrower' ? orchardYield(state, v) : 1);
+    const wanted = placed.reduce((sum, v) => sum + perDay * workerOutputMultiplier(state, v) * yieldOf(v), 0);
     let batches = wanted;
     let reason: string | undefined;
     if (workers.length > 0 && placed.length === 0) reason = 'no workshop';
