@@ -45,6 +45,7 @@ describe('market day in a Roma village', () => {
   it('lets a Roma musician be hired out, once', () => {
     const store = show(<MarketDay />, marketIn(false));
     const coins = store.state.resources.coins;
+    fireEvent.click(screen.getByRole('tab', { name: /Upgrades and hiring/ }));
     fireEvent.click(screen.getByRole('button', { name: /Send a Roma musician/ }));
     expect(store.state.resources.coins).toBe(coins + balance.market.band.coins);
     expect((screen.getByRole('button', { name: /Send a Roma musician/ }) as HTMLButtonElement).disabled).toBe(true);
@@ -55,6 +56,7 @@ describe('market day in a Roma village', () => {
       s.villagers.forEach((v) => v.job === 'musician' && (v.job = 'idle'));
       marketIn(false)(s);
     });
+    fireEvent.click(screen.getByRole('tab', { name: /Upgrades and hiring/ }));
     expect(screen.queryByRole('button', { name: /Send a Roma musician/ })).toBeNull();
   });
 });
