@@ -15,6 +15,7 @@ npx vitest run -t "burns wood"             # tests whose name matches
 VITE_EVERY_SEED=1 npx vitest run src/sim/tenYears   # the ten-year forest runs on all three seeds (CI does this on main only)
 npm run lint                        # ESLint
 npm run typecheck                   # tsc --noEmit
+npm run shots:houses                # sheet of every house style, into docs/images/house-styles/ (see tools/shots/README.md)
 npm run build                       # typecheck + vite build
 npm run lint && npm test && npm run build   # the full check; run before opening a PR
 ```
