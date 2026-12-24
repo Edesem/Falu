@@ -215,7 +215,7 @@ describe('house styles by culture', () => {
 describe('the screenshot sheet’s columns', () => {
   it('include every style that changes how a house looks', () => {
     // Where a look comes from is not part of the look.
-    const parts = ({ source: _source, checked: _checked, ...rest }: HouseStyle) => rest;
+    const parts = (style: HouseStyle): HouseStyle => ({ ...style, source: undefined, checked: undefined });
     const shown = STYLE_SAMPLES.map((s) => parts(houseStyleFor(s.home)));
     for (const [key, style] of Object.entries(HOUSE_STYLES)) expect(shown, key).toContainEqual(parts(style));
   });
