@@ -272,6 +272,27 @@ describe('a meadow flower far off has the shape it has close up', () => {
   });
 });
 
+// The hills past the edge are the ground's own shader, which reads the weight maps mirrored there (#305).
+describe('blades past the map edge match the ground they grow from', () => {
+  const shader = compile(grassMaterial('summer')).vertexShader;
+
+  it('read the ground\'s maps mirrored, as the ground does', () => {
+    expect(shader).toContain('vec2 faluMir = 1.0 - abs(mod(faluUv, 2.0) - 1.0);');
+    expect(shader).toContain('texture2D(faluGrassW1, faluMir)');
+    expect(shader).toContain('texture2D(faluGrassW2, faluMir)');
+  });
+
+  it('take the meadow colour there, with no flat hill colour mixed in', () => {
+    expect(shader).toContain('vec3 faluMeadow = faluMeadowTex.rgb;');
+    expect(shader).not.toContain('faluGrassHill');
+  });
+
+  it('leave the hills\' forest floor bare, as the meadow leaves the woods, while paths and plots fade out past the edge', () => {
+    expect(shader).toContain('faluBare *= 1.0 - smoothstep(0.0, 3.0, faluOut);');
+    expect(shader).not.toContain('faluOut > 0.0 ? 1.0 : faluOpen');
+  });
+});
+
 describe('grass material', () => {
   it('hands the shader every uniform it declares, in every season', () => {
     for (const season of SEASONS) {
