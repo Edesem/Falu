@@ -8,10 +8,10 @@ import { refillBushes } from './nodes';
 import { forestNote } from './forestOutlook';
 import { fonoSummary } from './fonoStories';
 import { askToSettle, holdDueFestivals } from './festival';
-import { births, courtship, deaths, expectedBirths, weddings } from './life';
+import { births, courtship, deaths, weddings } from './life';
 import { joinFamilyTrade } from './jobs';
 import { tierSummary } from './progression';
-import { dailyHeatingNeed, familyFoodNeed, winterWoodNeed } from './winter';
+import { dailyHeatingNeed, winterFoodNeed, winterWoodNeed } from './winter';
 
 const TRADE_STORIES: Record<string, string> = {
   farmer: 'worked the fields from dawn to dusk',
@@ -77,7 +77,6 @@ function familyStory(state: GameState): string {
 
 function whatsNext(state: GameState): string {
   const { season } = calendarOf(state.day);
-  const days = balance.daysPerSeason;
   switch (season) {
     case 'spring':
       return 'Spring: a new year. Fields give little until summer.';
@@ -85,9 +84,7 @@ function whatsNext(state: GameState): string {
       return 'Summer: fields give their most. The harvest festival comes at the end of summer.';
     case 'autumn': {
       const wood = winterWoodNeed(state);
-      const people = activeFamilies(state).reduce((s, f) => s + familyFoodNeed(state, f), 0);
-      // Babies may arrive as winter begins.
-      const food = (people + expectedBirths(state) * balance.food.perChild) * days;
+      const food = winterFoodNeed(state);
       return `Autumn: the last chance to stock up. Winter will need about ${Math.round(wood)} wood and ${Math.round(food)} food.`;
     }
     case 'winter':

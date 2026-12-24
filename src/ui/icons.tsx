@@ -92,6 +92,11 @@ export const ICONS = {
   alert: ['....#....', '...###...', '...#.#...', '..##.##..', '..##.##..', '.###.###.', '.#######.', '####.####', '#########'],
   speech: ['#########', '#.......#', '#.#####.#', '#.......#', '#.###...#', '#########', '..###....', '..##.....', '..#......'],
   signpost: ['....#....', '.#######.', '.########', '.#######.', '....#....', '#######..', '....#....', '....#....', '..#####..'],
+  // What the market trades, where no icon above will do: wood, clay, stone and cloth.
+  log: ['...###...', '..#...#..', '..#.#.#..', '..#...#..', '.###.###.', '#...#...#', '#.#.#.#.#', '#...#...#', '.###.###.'],
+  pot: ['..#####..', '...###...', '..#####..', '.#######.', '#########', '#.#.#.#.#', '#########', '.#######.', '..#####..'],
+  rock: ['.........', '....##...', '..######.', '.###.###.', '.##.####.', '###.#####', '##.######', '#########', '.........'],
+  bolt: ['.#######.', '#########', '##.....##', '#########', '#########', '##.....##', '#########', '#.#.#.#.#', '#.#.#.#.#'],
   // Good news, on the pop-up that tells it.
   sparkle: ['...#.....', '...#.....', '..###....', '#######..', '..###....', '...#...#.', '...#..###', '.......#.', '.........'],
 } as const satisfies Record<string, readonly string[]>;
@@ -112,6 +117,19 @@ export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
   return (
     <svg className="icon" width={px} height={px} viewBox="0 0 9 9" shapeRendering="crispEdges" fill="currentColor" aria-hidden="true" focusable="false">
       <path d={pathOf(name)} />
+    </svg>
+  );
+}
+
+const DISC = 'M3 0h3v1h2v2h1v3h-1v2h-2v1h-3v-1h-2v-2h-1v-3h1v-2h2z';
+const RIM = 'M3 0h3v1h-3zM1 1h2v1h-2zM6 1h2v1h-2zM1 2h1v1h-1zM7 2h1v1h-1zM0 3h1v3h-1zM8 3h1v3h-1zM1 6h1v1h-1zM7 6h1v1h-1zM1 7h2v1h-2zM6 7h2v1h-2zM3 8h3v1h-3zM4 2h1v5h-1z';
+
+/** A gold coin with an ink rim: whatever stands beside it is money. */
+export function Coin() {
+  return (
+    <svg className="coin" width={18} height={18} viewBox="0 0 9 9" shapeRendering="crispEdges" aria-hidden="true" focusable="false">
+      <path className="coin-disc" d={DISC} />
+      <path className="coin-rim" d={RIM} />
     </svg>
   );
 }
