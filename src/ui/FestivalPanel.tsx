@@ -1,6 +1,7 @@
 import type { GameState } from '../sim/state';
 import { clashProblem, festivalById, festivalChoices, festivalOrHarvest, offeredChoices, festivalExpectation, festivalName, otherFestivalNames, festivalReadiness, festivalWarnings, upcomingFestivals } from '../sim/festival';
 import { isProduct, productDefs, stockOf } from '../sim/workshops';
+import { fairInfo } from '../sim/regionalFair';
 import { useGame } from './useGame';
 import { SCORE_PART_LABELS } from './labels';
 import { BreadLine } from './BreadLine';
@@ -26,6 +27,7 @@ export function FestivalPanel() {
   const readiness = festivalReadiness(state, id);
   const { score, tierName, next } = festivalExpectation(state, id);
   const coming = upcomingFestivals(state, 3);
+  const fair = fairInfo(state);
   const warnings = festivalWarnings(state, id);
   const choices = nextId ? offeredChoices(state, nextId) : [];
   const made = (nextId && state.festival.prepared?.[nextId]) || [];
@@ -47,6 +49,11 @@ export function FestivalPanel() {
         {daysLeft !== null ? `In ${days(daysLeft)}.` : `Held in ${def.season}.`}
         {id === 'harvest' && ' 100+ brings a new family, 180+ two.'}
       </p>
+      {fair && (
+        <p className="muted">
+          Regional fair at {state.neighbours[fair.host].name.replace(/^The /, 'the ')} {fair.daysLeft === 0 ? 'today' : `in ${days(fair.daysLeft)}`}.
+        </p>
+      )}
       <p className="festival-verdict" data-testid="festival-tier">
         A {tierName} festival{next ? ` — ${next.missing} more for ${next.name} (${next.at}+)` : ''}.
       </p>

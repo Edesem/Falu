@@ -372,7 +372,7 @@
         "Szilágyság": { "treeLine": 3, "riseRange": [0.35, 0.65], "coverRange": [0.35, 0.65], "water": { "lake": "none", "rivers": 0, "creeks": 2 } },
         "Kalotaszeg": { "treeLine": 1.5, "relief": 2, "hillCount": 2, "hillHeight": 1.6, "coverRange": [0.35, 0.65], "water": { "lake": "none", "rivers": 0, "creeks": 2 } },
         "Székelyföld": { "treeLine": 0.7, "relief": 2.8, "hillCount": 2.8, "hillHeight": 2.4, "coverRange": [0.91, 1.24], "water": { "lake": "none", "rivers": 0, "creeks": 3 } },
-        "Maros-Küküllő": { "treeLine": 4, "relief": 1.3, "outerRelief": 1.6, "hillCount": 2, "hillHeight": 1.1, "coverRange": [0.25, 0.5], "water": { "lake": "none", "rivers": 1, "creeks": 1 } }
+        "Maros-Küküllő": { "vineSlopes": 10, "treeLine": 4, "relief": 1.3, "outerRelief": 1.6, "hillCount": 2, "hillHeight": 1.1, "coverRange": [0.25, 0.5], "water": { "lake": "none", "rivers": 1, "creeks": 1 } }
       }
     },
     "regionVertices": 48,
@@ -662,7 +662,12 @@
     "fortune": { "good": 0.25, "bad": 0.25, "goodSpecialtyChance": 0.9, "goodSurplusFactor": 0.7, "badWantsFactor": 1.4 },
     "help": { "askChance": 0.6, "maxHelpers": 3, "days": 4, "perHelperDay": 1, "renown": 2, "recallPenalty": 8, "giftFrom": 45, "giftFood": 25, "giftEveryDays": 60 },
     "joint": { "from": 20, "workers": 2, "days": 6, "cost": { "road": { "wood": 60, "stone": 60 }, "bridge": { "wood": 120, "stone": 40 } }, "friendship": 20, "renown": 5, "sellBonus": 0.05, "extraTrade": 10 },
-    "broker": { "from": 10, "friendFrom": 45, "days": 2, "coins": 15, "friendCoins": 20, "friendship": 3 }
+    "broker": { "from": 10, "friendFrom": 45, "days": 2, "coins": 15, "friendCoins": 20, "friendship": 3 },
+    "fair": { "day": 10, "firstYear": 2, "maxEntries": 3, "sample": 5, "dancers": 4, "dancerMaxAge": 40, "luck": 8,
+      "product": { "base": 40, "perFame": 10, "quality": 20 },
+      "dance": { "base": 20, "musician": 12, "maxMusicians": 2, "dancer": 4, "maxDancers": 8, "festival": 3, "maxFestivals": 8 },
+      "rival": { "small": 45, "middling": 55, "large": 65, "proud": 5, "pride": 15, "perYear": 2, "growthCap": 20, "good": 5, "bad": -10 },
+      "renown": { "win": 6, "second": 2 }, "danceJoyDays": 5, "friendship": 2 }
   },
   "storage": {
     "base": 500
@@ -713,6 +718,7 @@
     "distiller": { "inputs": { "fruit": 4, "wood": 1 }, "outputs": { "palinka": 1 }, "regionBonus": { "Maros-Küküllő": 1.25 } }
   },
   "preserving": { "saves": 0.5, "foodPerSalt": 10 },
+  "craft": { "skill": 0.5, "workshopAge": 0.2, "mates": 0.3, "ageYears": 3, "fullMates": 4, "priceBonus": 0.3, "words": ["ordinary", "good", "fine", "masterly"] },
   "orchard": { "matureYears": 2, "youngYield": 0.4 },
   "geese": { "perDay": 0.2, "withoutChild": 0.12, "perPen": 6 },
   "vineyard": { "matureYears": 3, "youngPrice": 0.6, "fameQuality": 0.5 },

@@ -30,7 +30,7 @@ export function neighbourBeauty(state: Pick<GameState, 'rngSeed' | 'neighbours'>
   return P.sizeBeauty[n.size] + P.personality[n.personality] + Math.min(P.growthCap, (year - 1) * P.perYear) + luck;
 }
 
-const ordinal = (n: number) => `${n}${['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? 'th'}`;
+export const ordinal = (n: number) => `${n}${['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? 'th'}`;
 
 /** Holds the year's judging and returns the line that tells it, or nothing when no other village is known. */
 export function judgePrize(state: GameState): string | undefined {

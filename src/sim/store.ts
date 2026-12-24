@@ -244,13 +244,13 @@ export class GameStore {
    * A market day and a festival count for the whole of their day, after their window is closed too.
    */
   awaitingPlayer(): boolean {
-    return Boolean(this.state.summary || this.state.events.pending) || this.state.market?.day === this.state.day || this.festivalToday();
+    return Boolean(this.state.summary || this.state.events.pending) || this.state.market?.day === this.state.day || this.festivalToday() || Boolean(this.state.regional?.card);
   }
 
   /** Whether a window on screen is holding the clock. */
   private windowOpen(): boolean {
     const { summary, market, festival, events } = this.state;
-    return Boolean(summary || market?.open || festival.result || events.pending);
+    return Boolean(summary || market?.open || festival.result || events.pending || this.state.regional?.card);
   }
 
   setSpeed(speed: Speed): void {
@@ -304,19 +304,26 @@ export class GameStore {
   skipDays(n: number): void {
     // Paused with no window up is the player's own pause: closing a window the skip opens must not undo it.
     if (this.speed === 'paused' && !this.windowOpen()) this.skippedWhilePaused = true;
+    // A fair's result is set aside: left open it would keep every later day busy, and it is handed back at the end.
+    let card: NonNullable<GameState['regional']>['card'];
     for (let i = 0; i < n; i++) {
       dropPendingEvent(this.state);
       advanceDay(this.state, this.sightTo);
+      if (this.state.regional?.card) {
+        card = this.state.regional.card;
+        delete this.state.regional.card;
+      }
       this.sightTo = 0;
       this.state.summary = undefined;
       dropPendingEvent(this.state);
     }
+    if (card) this.state.regional!.card = card;
     this.nightStart = nightStartFor(this.state);
     this.evening = eveningOf(this.state);
     this.bedtime = undefined;
     this.carryMs = 0;
     // A result card may be from any day of the batch, not only the last.
-    if (this.speed !== 'paused' && (this.state.market?.day === this.state.day || this.festivalToday() || this.state.festival.result)) {
+    if (this.speed !== 'paused' && (this.state.market?.day === this.state.day || this.festivalToday() || this.state.festival.result || this.state.regional?.card)) {
       this.speed = 'paused';
     }
     this.changed();

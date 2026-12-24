@@ -19,6 +19,7 @@ import { treeLook, type TreeLook } from './treeLook';
 import { FOLIAGE } from './looks';
 import { leafTint, type TreeLibrary, type TreeModel } from './ezTreeLibrary';
 import { surroundScale } from './ground';
+import { inVineyardPatch, vineyardPatchesFor } from './vineyardSlopes';
 import { createFadeAttribute, fadeDepthMaterial, fadeMaterial, fadeValue, fadeProgress, withFade, FADE_ATTRIBUTE, FADE_MS } from './treeFade';
 import { TREE_TIERS, VARIANTS, isNearTree, leafColor, leafLook, pickVariant, pickRadius, speciesOf, tierFor, treeHeight, treeSpeciesAt, type Species, type Tier } from './treeSpecies';
 
@@ -158,11 +159,13 @@ export function buildTrees(
   // Woods on the hills: dense behind the map's own forest edges, patchy elsewhere.
   // The woods reach as far out, and are as thick, on a large map as on a small one.
   const reach = surroundScale(s.map);
+  const vineyards = vineyardPatchesFor(s);
   for (let i = 0; i < 5200 * reach * reach; i++) {
     const x = -45 * reach + rnd() * (width + 90 * reach);
     const z = -40 * reach + rnd() * (height + 80 * reach);
     const out = x < -0.3 || z < -0.3 || x > width + 0.3 || z > height + 0.3;
-    if (!out) continue;
+    // The vineyard slopes of a wine region are kept clear.
+    if (!out || inVineyardPatch(vineyards, x, z)) continue;
     const dist = Math.hypot(Math.max(0, -x, x - width), Math.max(0, -z, z - height));
     const dens = fbm(x * 0.08, z * 0.08, 3, 4);
     // Dense where the map's own forest reaches its edge: how thickly trees stand at the nearest point of the map.
@@ -678,17 +681,21 @@ export function buildRocks(s: GameState): THREE.InstancedMesh {
     }
     spots.push([x, terrainHeight(s.map, x, z), z]);
   }
+  const vineyards = vineyardPatchesFor(s);
   const geo = new THREE.DodecahedronGeometry(0.12, 0);
   const rocks = new THREE.InstancedMesh(geo, mat('#8f8a80', { flat: true }), spots.length);
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const e = new THREE.Euler();
-  spots.forEach(([x, y, z], i) => {
+  let placed = 0;
+  spots.forEach(([x, y, z]) => {
     q.setFromEuler(e.set(rnd() * 3, rnd() * 3, rnd() * 3));
     const k = 0.6 + rnd() * 1.6;
     m.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(k * 1.3, k * 0.7, k));
-    rocks.setMatrixAt(i, m);
+    // The vineyard slopes are cleared of stones; its numbers are still drawn, so no other rock changes.
+    if (!inVineyardPatch(vineyards, x, z)) rocks.setMatrixAt(placed++, m);
   });
+  rocks.count = placed;
   rocks.castShadow = rocks.receiveShadow = true;
   return freeze(rocks);
 }

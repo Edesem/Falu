@@ -89,6 +89,7 @@ describe('fame levels', () => {
 describe('fame grows', () => {
   it('by a small share of a point for each day the workshop makes its full batch, so batches alone never make a village famous', () => {
     const s = bakery();
+    s.buildings.find((b) => b.kind === 'bakery')!.built = { day: s.day }; // a new workshop, so ordinary work
     advanceDay(s);
     expect(famePoints(s, 'bread')).toBeCloseTo(balance.fame.batchPoints);
     advanceDay(s);

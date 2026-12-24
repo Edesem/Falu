@@ -76,11 +76,11 @@ export function addFame(state: GameState, id: string, points: number): void {
   }
 }
 
-/** A day's work in a workshop: it was made today (resetting decay), and a full batch earns a point. */
-export function recordBatch(state: GameState, id: string, full: boolean): void {
+/** A day's work in a workshop: it was made today (resetting decay), and a full batch earns a point, up to double for fine work. */
+export function recordBatch(state: GameState, id: string, full: boolean, quality = 0): void {
   if (!canBeFamous(id)) return;
   record(state, id).lastMade = state.day;
-  if (full) addFame(state, id, F.batchPoints);
+  if (full) addFame(state, id, F.batchPoints * (1 + quality));
 }
 
 /** Units sold at market: a point for every `salesPerPoint` (the product's own, or `balance.fame`'s), the rest carried towards the next. */
