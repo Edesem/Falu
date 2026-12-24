@@ -1,0 +1,25 @@
+{
+  "source": "docs/game-design.md, Showing it off; plain talk written for the game, claiming no custom",
+  "checked": false,
+  "verdict": {
+    "lovely": ["What a lovely village! We will be talking of it all the way home.", "I have not seen a prettier place this side of the hills."],
+    "pleasant": ["A pleasant village. One can tell people care for it.", "A good place to spend a feast day."],
+    "plain": ["A plain village still, but a warm welcome.", "Not much to look at yet. Give it time."]
+  },
+  "praise": {
+    "decorations": ["So many benches and posts and pretty things! You have made it your own.", "There is something to stop and look at on every corner."],
+    "flowers": ["The flowers! Every window seems to have some.", "I could smell the flower beds before I saw the roofs."],
+    "paths": ["We walked from house to house without muddying our boots.", "Good streets you have, past every door."],
+    "variety": ["No two corners alike. I kept finding something new.", "Each house has a look of its own here."],
+    "trees": ["How good the trees look about the houses.", "Shade at every door. My mother would have liked it."],
+    "churches": ["That church can be seen from a long way off.", "You have built your church well."]
+  },
+  "wish": {
+    "repairs": ["Some of those walls are losing their plaster, you know.", "A few roofs could do with a builder before winter."],
+    "decorations": ["A bench or two, or a fence, would not go amiss.", "The place is a little bare. Put up something to greet a guest."],
+    "flowers": ["Where are the flowers? A bed or two would brighten the street.", "I missed flowers at the windows."],
+    "paths": ["My boots are full of mud. Could a street not reach those houses?", "Some doors are hard to find with no street to them."],
+    "variety": ["One house is much like the next.", "It all looks alike. I very nearly went in at the wrong door."],
+    "trees": ["A few more trees by the houses would be a fine thing.", "Plant some trees; the yards are bare in the sun."]
+  }
+}

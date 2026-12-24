@@ -10,9 +10,10 @@ import places from './places.json';
 import progression from './progression.json';
 import start from './start.json';
 import styles from './styles.json';
+import visitors from './visitors.json';
 
 describe('content review hook', () => {
-  const files: Record<string, object> = { events, families, festivalStories, fonoStories, neighbours, places, styles, lucaChair, progression, start };
+  const files: Record<string, object> = { events, families, festivalStories, fonoStories, neighbours, places, styles, lucaChair, progression, start, visitors };
 
   it('has every file of culture texts say where it comes from and whether a reviewer has seen it', () => {
     for (const [name, data] of Object.entries(files)) {

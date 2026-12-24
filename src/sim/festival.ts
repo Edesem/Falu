@@ -10,6 +10,7 @@ import { beautyOf, newcomerBeauty, cleanStreetNeed, streetIsClean } from './beau
 import { grantRenown } from './renown';
 import { activePerks, isMixedVillage } from './cultures';
 import { familyName, nameOfSex } from './names';
+import { visitorRemarks } from './visitors';
 import { fameLevel, fameProducts, famousTrades, recordPrize } from './fame';
 import { cellarWine, goodEnoughForFame, wineQuality } from './vintage';
 import { nextRandom } from './rng';
@@ -580,7 +581,8 @@ export function holdFestival(state: GameState, id = 'harvest'): void {
   const renown = (def.renown ?? balance.renown.festival) * tier;
   const joyDays = def.mood?.[tier] ?? 0;
   const { feast, music, houses, decor, warmth, fame, bread, breadPoints, embroidery, embroideryPoints, press } = score;
-  const result: FestivalResultCard = { name, held: true, score: score.total, problems: [], parts: { feast, music, houses, decor, warmth, fame, bread, breadPoints, embroidery, embroideryPoints, press }, tier, id, renown, joyDays, stories: tellStories(state, def, choices) };
+  const visitors = visitorRemarks(state, id);
+  const result: FestivalResultCard = { ...(visitors.length ? { visitors } : {}), name, held: true, score: score.total, problems: [], parts: { feast, music, houses, decor, warmth, fame, bread, breadPoints, embroidery, embroideryPoints, press }, tier, id, renown, joyDays, stories: tellStories(state, def, choices) };
   showResult(state, result);
   if (id === 'harvest') state.festival.last = { day: state.day, score: score.total }; // read by goals, the market and winter as the harvest festival's result
   state.festival.held = (state.festival.held ?? 0) + 1;
@@ -589,6 +591,7 @@ export function holdFestival(state: GameState, id = 'harvest'): void {
   if (tier >= 2) for (const p of onTable) if (p === 'wine' ? goodWine : goodEnoughForFame(state, p)) recordPrize(state, p); // a great festival's prize goes to what was on the table
   addLog(state, 'festival', `The ${name} scored ${score.total}.`, { chronicle: true, topic: name });
   for (const story of result.stories ?? []) addLog(state, 'festival', story, { chronicle: true, topic: name });
+  if (visitors.length) addLog(state, 'festival', `A visitor from ${visitors[0].from.replace(/^The /, 'the ')} said: “${visitors[0].text}”`);
   const small = activeFamilies(state).length < F.minFamilies;
   if (joyDays > 0) state.festival.joyUntilDay = Math.max(state.festival.joyUntilDay ?? 0, state.day + joyDays); // a shorter joy never cuts a longer one short
   grantRenown(state, renown, `the ${name}`, name);

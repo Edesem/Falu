@@ -1,3 +1,4 @@
+import type { VisitorRemark } from './visitors';
 import type { RegionalState } from './regional';
 import type { HungarianStyle } from './regionalStyles';
 import balance from './balance.json';
@@ -127,6 +128,8 @@ export interface FestivalResultCard {
   offered?: boolean;
   /** The lines told of it; absent in results saved before they were kept. */
   stories?: string[];
+  /** What visitors from neighbouring villages said of the place; absent when none came. */
+  visitors?: VisitorRemark[];
 }
 
 export interface FestivalState {
