@@ -177,6 +177,14 @@ describe('dress by age and status', () => {
   });
 });
 
+describe('banded skirts', () => {
+  it('never come out as a single colour from a mixed palette', () => {
+    for (const stage of ['adult', 'elder'] as const)
+      for (const married of [false, true])
+        for (let id = 1; id <= 60; id++) expect(new Set(outfitFor('roma', true, id, { stage, married }).skirt).size, `${stage} ${married} ${id}`).toBeGreaterThan(1);
+  });
+});
+
 describe('costume choices', () => {
   const men = (change: object) => costumeProblems({ ...costume, men: { ...costume.men, ...change } } as unknown as Costume).join('\n');
   const women = (change: object) => costumeProblems({ ...costume, women: { ...costume.women, ...change } } as unknown as Costume).join('\n');
