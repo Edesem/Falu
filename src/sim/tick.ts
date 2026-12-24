@@ -51,10 +51,12 @@ export function dailyDelta(state: GameState): Delta {
 const campsTonight = (state: GameState) => (v: Villager) => !!campTonight(state, v);
 
 /** Why no piece of Luca's chair will be added today, when somebody has it in hand. */
-export function lucaChairStall(state: GameState): 'away' | 'wood' | undefined {
+export function lucaChairStall(state: GameState): 'away' | 'sent' | 'wood' | undefined {
   const maker = lucaChairMaker(state);
   if (!maker) return undefined;
-  if (state.events.away.some((a) => a.villagerId === maker.id) || maker.task?.type === 'go' || campsTonight(state)(maker)) return 'away';
+  // An order to go somewhere stands until the player ends it, wherever it led.
+  if (maker.task?.type === 'go') return 'sent';
+  if (state.events.away.some((a) => a.villagerId === maker.id) || campsTonight(state)(maker)) return 'away';
   return playDay(state).day.lucaChair!.pieces > state.lucaChair!.pieces ? undefined : 'wood';
 }
 

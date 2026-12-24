@@ -152,7 +152,7 @@ describe("Luca's chair", () => {
     appoint(s, v);
     expect(lucaChairStall(s)).toBeUndefined();
     v.task = { type: 'go' } as Villager['task'];
-    expect(lucaChairStall(s)).toBe('away');
+    expect(lucaChairStall(s)).toBe('sent');
     v.task = undefined;
     s.resources.wood = 0;
     for (const x of s.villagers) x.job = 'idle';
@@ -190,6 +190,24 @@ describe("Luca's chair", () => {
     days(s, 2);
     expect(s.lucaChair).toBeUndefined();
     expect(chairLines(s).filter((t) => t.includes('set aside'))).toHaveLength(1);
+  });
+
+  it('says it was not finished when its maker never added a piece (#940)', () => {
+    const s = village();
+    appoint(s);
+    s.resources.wood = 0;
+    for (const x of s.villagers) x.job = 'idle';
+    s.nodes = [];
+    days(s, L.pieces);
+    expect(chairLines(s).filter((t) => t.includes('was not finished'))).toHaveLength(1);
+  });
+
+  it('says nothing of a chair put down before any piece', () => {
+    const s = village();
+    appoint(s);
+    applyCommand(s, { type: 'setLucaChairWorker', villagerId: null });
+    days(s, L.pieces);
+    expect(chairLines(s).some((t) => t.includes('was not finished'))).toBe(false);
   });
 
   it('is told of on St Lucy’s day', () => {
