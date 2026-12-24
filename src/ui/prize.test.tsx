@@ -53,3 +53,11 @@ describe('the prettiest village prize on screen', () => {
     expect(screen.getByRole('dialog').textContent).toContain('The prize goes to Felsőrét.');
   });
 });
+
+describe('the prize with competition off', () => {
+  it('says nobody is judging', () => {
+    show((s) => (s.settings.competition = 'off'), 'panel');
+    expect(screen.getByTestId('prize').textContent).toContain('Competition is off');
+    expect(screen.getByTestId('prize').textContent).not.toContain('each autumn');
+  });
+});

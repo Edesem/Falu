@@ -1,4 +1,5 @@
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { competes } from '../sim/competition';
 import balance from '../sim/balance.json';
 import { beautyScore, type BeautyPart } from '../sim/beauty';
 import { activePerks, canClaim, craftBonus, cultureMix, CULTURES, identityNeeds, isMixedVillage, recoveryBonus, romaMusicians, styleMix } from '../sim/cultures';
@@ -422,7 +423,7 @@ function Prize() {
     <div className="vm-section" data-testid="prize">
       <Heading title="Prettiest village" />
       <p className="vm-soft">
-        {prize ? `The judging of Year ${prize.year}.` : `Judged each autumn from Year ${balance.prize.firstYear}: your beauty against that of the neighbours you know.`}
+        {!competes(state) ? 'Competition is off, so nobody is judging.' : prize ? `The judging of Year ${prize.year}.` : `Judged each autumn from Year ${balance.prize.firstYear}: your beauty against that of the neighbours you know.`}
       </p>
       {prize && (
         <ul className="vm-rows vm-prize">

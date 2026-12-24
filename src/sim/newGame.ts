@@ -3,7 +3,7 @@ import start from './start.json';
 import { createRng } from './rng';
 import type { TerrainStyle } from './terrain';
 import type { WaterPlan } from './water';
-import type { Culture } from './state';
+import type { Competition, Culture } from './state';
 
 export type TerrainChoice = 'flat' | 'rolling' | 'hilly';
 export type WoodsChoice = 'sparse' | 'normal' | 'thick';
@@ -28,6 +28,8 @@ export interface NewGameOptions {
   mapSize?: MapSize;
   /** Cozy mode: shortages slow things down but nobody leaves. */
   cozy?: boolean;
+  /** How much the neighbours compete; friendly by default. */
+  competition?: Competition;
 }
 
 /** The regions a village can lie in. */

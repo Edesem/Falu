@@ -325,6 +325,9 @@ export interface Villager {
   motherId?: number;
 }
 
+/** How much the neighbouring villages compete (see `competition.ts`). */
+export type Competition = 'off' | 'friendly' | 'ambitious';
+
 export interface GameState {
   /** Days this winter on which some family was cold or hungry. */
   hardWinterDays?: number;
@@ -371,7 +374,7 @@ export interface GameState {
   rngSeed: number;
   log: LogEntry[];
   decisions: Decision[];
-  settings: { cozy: boolean };
+  settings: { cozy: boolean; competition: Competition };
   summary?: SeasonSummary;
   /** The last judging of the prettiest village (see `prize.ts`). Absent until the first. */
   prize?: PrizeResult;
@@ -584,7 +587,7 @@ function generateInitialState(seed: number, villageName: string, kind: 'bare' | 
     rngSeed: seed,
     log: [],
     decisions: [],
-    settings: { cozy: options.cozy ?? false },
+    settings: { cozy: options.cozy ?? false, competition: options.competition ?? 'friendly' },
     seasonStartPeople: 0,
     festival: { feast: 0, held: 0, history: [] },
     renown: 0,

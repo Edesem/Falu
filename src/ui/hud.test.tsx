@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { vi } from 'vitest';
 import { useEffect } from 'react';
 import { GameStore } from '../sim/store';
@@ -203,6 +203,13 @@ describe('TopBar: settings tucked into a menu', () => {
     expect(screen.getByLabelText('Cozy')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+  });
+
+  it('changes the competition setting from the menu', () => {
+    const store = renderWith(<TopBar onNewGame={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Competition' })).getByRole('radio', { name: 'Ambitious' }));
+    expect(store.state.settings.competition).toBe('ambitious');
   });
 
   it('opens the menu with Esc when nothing else is open to close', () => {

@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { CompetitionChoice } from './CompetitionChoice';
 import { clockText, dayPeriod, hourOf } from './clock';
 import { formatDate } from '../sim/calendar';
 import { RESOURCES } from '../sim/state';
@@ -268,6 +269,7 @@ export function TopBar({ onNewGame }: { onNewGame?: () => void } = {}) {
               />{' '}
               Cozy mode
             </label>
+            <CompetitionChoice value={state.settings.competition} onChange={(competition) => game.dispatch({ type: 'setCompetition', competition })} />
             {onNewGame && (
               <>
                 <hr />
