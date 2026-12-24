@@ -68,6 +68,22 @@ describe('buildings are sized for the people who use them', () => {
   });
 });
 
+describe('the fish pond', () => {
+  it('stays within its footprint, finished and in winter', () => {
+    for (const season of ['summer', 'winter'] as const) {
+      const s = createInitialState(1, 'x');
+      const b = addBuilding(s, 'fishPond', { x: 30, y: 30, rot: 0 }, { done: true });
+      const g = buildingModelUnmerged(s, b, { ...look, season });
+      g.updateMatrixWorld(true);
+      const pond = g.getObjectByName('pond')!;
+      const size = new THREE.Box3().setFromObject(pond).getSize(new THREE.Vector3());
+      expect(size.x).toBeGreaterThan(b.w * 0.7);
+      expect(size.x).toBeLessThanOrEqual(b.w);
+      expect(size.z).toBeLessThanOrEqual(b.h);
+    }
+  });
+});
+
 describe('a house stays behind its street fence', () => {
   for (const size of ['small', 'large'] as const) {
     it(`a ${size} house's front wall and eaves stay within the yard's street fence`, () => {
