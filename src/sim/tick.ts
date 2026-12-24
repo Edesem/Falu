@@ -14,6 +14,7 @@ import { lucaChairMaker, turnLucaChair, workLucaChair } from './lucaChair';
 import { dailyGrain, dailyProduction, fonoWarmToday, gainSkill } from './jobs';
 import { winterEvening } from './fono';
 import { growSaplings } from './nodes';
+import { growGeese } from './geese';
 import { campTonight, wakeInCamps } from './positions';
 import { dailyGathering, nightStartOf, runOrders, startDay, stepWork } from './orders';
 import { arriveAtPlaces, dailyPlaces, noticePlaces } from './places';
@@ -72,6 +73,7 @@ function playDay(state: GameState): { day: GameState; eaten: number; burned: num
     fono: { ...state.fono },
     lucaChair: state.lucaChair && { ...state.lucaChair },
   };
+  growGeese(day);
   const produced = dailyProduction(day);
   const fonoWarm = fonoWarmToday(day);
   const gathered = dailyGathering(day);
@@ -106,6 +108,7 @@ export function advanceDay(state: GameState, sightFrom = 0): void {
   wearWalkedDay(state, sightFrom);
   recoverWear(state);
   growSaplings(state);
+  growGeese(state);
   const produced = dailyProduction(state, true);
   // Asked before the day's wood is stored, so the wool spinners and skill get the answer the spinners got.
   const fonoWarm = fonoCanHeat(state, produced.wood ?? 0);

@@ -20,7 +20,7 @@ export const BUILD_CATEGORIES: BuildCategory[] = [
   {
     id: 'jobs',
     label: 'Jobs',
-    entries: [b('field'), b('woodcutterHut'), b('reedBed'), b('clayPit'), b('quarry'), b('gatherersHut'), b('spinningHouse'), b('mill'), b('bakery'), b('cowshed'), b('dairy'), b('saltWorks'), b('fishPond'), b('carverWorkshop'), b('orchard'), b('still'), b('vineyard'), b('pressHouse'), b('sheepfold'), b('embroideryWorkshop')],
+    entries: [b('field'), b('woodcutterHut'), b('reedBed'), b('clayPit'), b('quarry'), b('gatherersHut'), b('spinningHouse'), b('mill'), b('bakery'), b('goosePen'), b('cowshed'), b('dairy'), b('saltWorks'), b('fishPond'), b('carverWorkshop'), b('orchard'), b('still'), b('vineyard'), b('pressHouse'), b('sheepfold'), b('embroideryWorkshop')],
   },
   { id: 'village', label: 'Village', entries: [b('storehouse'), b('green'), b('well'), b('waysideCross'), b('bench'), b('flowerBed'), b('fence'), b('noticeBoard'), b('maypole'), b('villageSign')] },
   { id: 'churches', label: 'Churches', entries: [b('catholicChurch'), b('reformedChurch'), b('unitarianChurch'), b('lutheranChurch'), b('orthodoxChurch'), b('greekCatholicChurch')] },

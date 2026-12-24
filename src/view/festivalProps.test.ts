@@ -27,6 +27,7 @@ const PAIRS: [string, string, string[]][] = [
   ['szuret', 'wine', ['wineBarrel']],
   ['szuret', 'parade', ['paradeCart']],
   ['stMartin', 'geese', ['geese']],
+  ['stMartin', 'ownGeese', ['geese']],
   ['stMartin', 'cheese', ['cheese']],
   ['stMartin', 'wine', ['jugs']],
   ['stMartin', 'bread', ['loaves']],
@@ -92,6 +93,10 @@ describe('what was prepared shows on the green', () => {
 
 describe("St Martin's table is laid with what was bought", () => {
   const count = (households: number) => build('stMartin', ['geese'], households).getObjectByName('geese')!.userData.count;
+
+  it('has the four geese of the village’s own pen, however small the village', () => {
+    expect(build('stMartin', ['ownGeese'], 1).getObjectByName('geese')!.userData.count).toBe(4);
+  });
 
   it('has two geese, or four for a big village', () => {
     expect(count(2)).toBe(2);

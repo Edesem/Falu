@@ -178,9 +178,11 @@ const DISHES: Record<string, (households: number) => number> = { geese: (h) => (
 
 /** Where along the table the dishes of this choice stand: all that was bought shares the table, taken in turns. */
 function places({ choices, households, tableLength: len }: PropContext, choice: string): number[] {
-  const bought = Object.keys(DISHES).filter((d) => choices.includes(d));
+  // Geese of the village's own are the same dish as bought ones: all four that were set aside.
+  const own = choices.includes('ownGeese');
+  const bought = Object.keys(DISHES).filter((d) => choices.includes(d) || (d === 'geese' && own));
   const turns: string[] = [];
-  for (let i = 0; i < 4; i++) for (const d of bought) if (i < DISHES[d](households)) turns.push(d);
+  for (let i = 0; i < 4; i++) for (const d of bought) if (i < (d === 'geese' && own ? 4 : DISHES[d](households))) turns.push(d);
   return turns.flatMap((d, i) => (d === choice ? [along(len, i, turns.length)] : []));
 }
 
@@ -194,8 +196,9 @@ const dish = (name: string, choice: string, make: (p: THREE.Group, x: number) =>
 
 const geese = dish('geese', 'geese', (p, x) => {
   // A roast goose: a brown body and a small head.
-  part(p, ball(0.11), mat('#a8662c'), x - 0.02, 0.52, 0);
-  part(p, ball(0.045), mat('#a8662c'), x + 0.09, 0.58, 0);
+  // Small enough that four of them and the other dishes keep apart on a small village's table.
+  part(p, ball(0.09), mat('#a8662c'), x - 0.02, 0.51, 0);
+  part(p, ball(0.038), mat('#a8662c'), x + 0.072, 0.56, 0);
 });
 const cheese = dish('cheese', 'cheese', (p, x) => part(p, cyl(0.09, 0.09, 0.06, 10), mat('#e8b84a'), x, 0.48, 0));
 const jugs = dish('jugs', 'wine', (p, x) => {
@@ -217,6 +220,7 @@ export const FESTIVAL_PROPS: Record<string, Prop> = {
   'szuret:wine': wineBarrel,
   'szuret:parade': paradeCart,
   'stMartin:geese': geese,
+  'stMartin:ownGeese': geese,
   'stMartin:cheese': cheese,
   'stMartin:wine': jugs,
   'stMartin:bread': loaves,
