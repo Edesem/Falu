@@ -77,6 +77,10 @@
       "resource": null,
       "perDay": { "spring": 1, "summer": 1, "autumn": 1, "winter": 1 }
     },
+    "pondKeeper": {
+      "resource": null,
+      "perDay": { "spring": 1, "summer": 1, "autumn": 2, "winter": 0.5 }
+    },
     "cheesemaker": {
       "resource": null,
       "perDay": { "spring": 1.5, "summer": 1.5, "autumn": 1.5, "winter": 1.5 }
@@ -548,6 +552,13 @@
       "rule": "open",
       "jobs": { "saltBoiler": 2 }
     },
+    "fishPond": {
+      "cost": { "wood": 60, "clay": 40, "stone": 20 },
+      "buildPoints": 170,
+      "size": [3, 2.4],
+      "rule": "open",
+      "jobs": { "pondKeeper": 2 }
+    },
     "vineyard": {
       "cost": { "wood": 80, "reed": 10 },
       "buildPoints": 120,
@@ -642,6 +653,7 @@
     "embroidery": { "name": "Embroidery", "spoilagePerDay": 0.0005, "shown": true, "learnedWith": "embroidery", "famous": true, "trade": "embroiderer" },
     "milk": { "name": "Milk", "spoilagePerDay": 0.15, "shown": false, "learnedWith": "cowshed" },
     "cheese": { "name": "Cheese", "spoilagePerDay": 0.002, "shown": true, "learnedWith": "dairy", "foodValue": 2, "famous": true, "trade": "cheesemaker" },
+    "fish": { "name": "Dried fish", "spoilagePerDay": 0.002, "shown": true, "learnedWith": "fishPond", "foodValue": 1.5, "famous": true, "trade": "pondKeeper", "salesPerPoint": 10 },
     "wine": { "name": "Wine", "spoilagePerDay": 0.0005, "shown": true, "learnedWith": "pressHouse", "famous": true, "trade": "vintner" },
     "salt": { "name": "Salt", "spoilagePerDay": 0, "shown": true, "learnedWith": "saltWorks", "famous": true, "trade": "saltBoiler", "salesPerPoint": 15 }
   },
@@ -654,7 +666,8 @@
     "milker": { "inputs": { "food": 2 }, "outputs": { "milk": 3 } },
     "cheesemaker": { "inputs": { "milk": 4 }, "outputs": { "cheese": 1 }, "regionBonus": { "Székelyföld": 1.25 } },
     "vintner": { "inputs": {}, "outputs": { "wine": 1 }, "requires": "pressHouse" },
-    "saltBoiler": { "inputs": { "wood": 2 }, "outputs": { "salt": 2 }, "regionBonus": { "Mezőség": 1.25 } }
+    "saltBoiler": { "inputs": { "wood": 2 }, "outputs": { "salt": 2 }, "regionBonus": { "Mezőség": 1.25 } },
+    "pondKeeper": { "inputs": {}, "outputs": { "fish": 1 }, "regionBonus": { "Mezőség": 1.25, "Barcaság": 1.25 } }
   },
   "preserving": { "saves": 0.5, "foodPerSalt": 10 },
   "vineyard": { "matureYears": 3, "youngPrice": 0.6, "fameQuality": 0.5 },
@@ -870,6 +883,10 @@
       "stone": {
         "buy": 1.5,
         "sell": 0.9
+      },
+      "fish": {
+        "buy": 7,
+        "sell": 4
       },
       "salt": {
         "buy": 5,

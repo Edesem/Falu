@@ -36,6 +36,7 @@ const GOOD_ICONS: Record<string, IconName> = {
   embroidery: 'embroiderer',
   cheese: 'cheesemaker',
   salt: 'saltBoiler',
+  fish: 'pondKeeper',
 };
 
 const isPictured = (good: string): good is PicturedGood => good in GOOD_PICTURES;
