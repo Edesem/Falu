@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { vi } from 'vitest';
 import { useEffect } from 'react';
 import { GameStore } from '../sim/store';
 import { unlockAll } from '../sim/unlocks';
@@ -320,5 +321,21 @@ describe('renaming the village', () => {
     fireEvent.change(input, { target: { value: '  ' } });
     fireEvent.keyDown(input, { key: 'Enter' });
     expect(store.state.villageName).toBe(old);
+  });
+});
+
+describe('TopBar: the menu on a short screen', () => {
+  it('is no taller than the room under its button, so what is at its foot can be scrolled to (#886)', () => {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(DOMRect.fromRect({ x: 0, y: 125, width: 180, height: 475 }));
+    vi.stubGlobal('innerHeight', 390);
+    renderWith(<TopBar />);
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    expect(document.querySelector<HTMLElement>('.menu-popup')!.style.maxHeight).toBe('253px');
+    // A turned phone changes the room there is.
+    vi.stubGlobal('innerHeight', 600);
+    fireEvent(window, new Event('resize'));
+    expect(document.querySelector<HTMLElement>('.menu-popup')!.style.maxHeight).toBe('463px');
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 });
