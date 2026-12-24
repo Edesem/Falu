@@ -12,6 +12,6 @@ it('leaves the growers’ spots clear of the orchard’s trees', () => {
   const trees = buildingModelUnmerged(s, b, { season: 'summer', inhabited: true, festive: false, familyColor: '#3b6ea5' }).getObjectByName('trees')!;
   for (const slot of [0, 1]) {
     const at = slotPoint(b, slot);
-    for (const part of trees.children) expect(Math.hypot(part.position.x - (at.x - b.x), part.position.z - (at.y - b.y))).toBeGreaterThan(0.2);
+    for (const part of trees.children) expect(Math.hypot(part.position.x - (at[0] - b.x), part.position.z - (at[1] - b.y))).toBeGreaterThan(0.2);
   }
 });
