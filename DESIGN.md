@@ -292,6 +292,16 @@ Dividers inside a panel are 3px dashed lines in Ink at 35%.
 - "Older news: Summer, year 1" is a full-width Button under the last section and opens one more section.
 - Below 640px the goals, hidden places and minimap step aside while the menu is open.
 
+### Market Day
+*One dialog, one village at a time (`src/ui/MarketDay.tsx`). It answers: what can I buy and sell here, for how much, and where is it best.*
+- 880px wide. The head holds the name, the low stocks and the purse (a coin and the number at 32px), and stays put if the dialog has to scroll.
+- The villages are vertical tabs down the left, each with the picture of what it has plenty of and what it wants. "Upgrades and hiring" is the last tab; its rows are full-width Buttons (picture, name, effect or why not, coins).
+- Prices are a table: picture and name, how much you have, the Buy and Sell keys, how much is left today. Rows stripe in Ink at 7%, and the keys have a 1px drop so ten rows stay calm.
+- What the village is short of (`src/sim/stockWarnings.ts`: runs out within a season, not enough for the winter, or not enough reed, clay or stone for a house) stands in the head as small keys, picture and amount in red; one press opens the cheapest village with the focus on its Buy key. The same amounts are red with a warning triangle in the table. A refusal is said over this strip.
+- Money always wears the coin (`Coin` in `icons.tsx`: Foothill with an Ink rim). What you pay is red with a minus, what you get is green with a plus.
+- Every good has its own icon on its own colour plate (`.good-icon[data-good]`).
+- "Plenty" (Forest) and "Wanted" (Ink) tags name the village's surplus and want. A star marks a price no other village betters. Longer explanation sits behind the "?" key.
+
 ### Panel
 *A parchment sheet with a stitched band on top.*
 - Parchment, 22px padding at the sides and bottom, a Snow inner line, a 6px shaded bottom edge, frame, 9px drop. The cross-stitch band runs edge to edge across the top.
