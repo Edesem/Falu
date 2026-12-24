@@ -32,7 +32,8 @@ function play(s: GameState, log: string[]) {
     cmd({ type: 'changeJobCount', job: 'reedCutter', delta: 1 });
     cmd({ type: 'changeJobCount', job: 'clayDigger', delta: 1 });
   }
-  if (s.day % 120 === 45) cmd({ type: 'setFeast', amount: 80 });
+  // Set aside in the summer before the harvest: a feast goes to the next festival that has one, so farsang would eat it in winter.
+  if (s.day === 145) cmd({ type: 'setFeast', amount: 80 });
   if ([20, 21].includes(s.day % 30) && canAfford(s, effectiveBuildingCost(s, 'house')) && s.resources.wood >= 280) {
     // Mark a new plot at the end of the street, and build a house on it the next day, once the builders have laid it.
     const free = s.plots.find((p) => !plotBuilt(s, p) && !plotUnbuilt(p));

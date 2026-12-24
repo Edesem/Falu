@@ -141,27 +141,31 @@ export const SEASON_MUSIC: Record<Season, TuneSet> = {
   },
 };
 
+/** A lively round dance for the long table. */
+const ST_MARTIN: TuneSet = {
+  tempo: 116,
+  backing: 'dance',
+  tunes: [
+    tune(
+      ['G4:1 B4:1 D5:1 D5:1 | E5 D5 C5 B4 A4:1 D5:1', 'G G | C D'],
+      ['G4:1 B4:1 D5:1 D5:1 | E5 D5 C5 A4 G4:2', 'G G | Am G'],
+      ['G5:1 F#5 E5 D5:1 B4:1 | C5 D5 E5 C5 D5:2', 'C G | C G'],
+      ['G5:1 F#5 E5 D5:1 B4:1 | A4 C5 B4 A4 G4:2', 'C G | D G'],
+    ),
+    tune(
+      ['F#5:1 F#5 G5 A5:1 F#5:1 | G5:1 G5 F#5 E5:2', 'D D | C A'],
+      ['F#5:1 F#5 G5 A5:1 F#5:1 | E5 F#5 E5 C#5 D5:2', 'D D | A D'],
+      ['D5 C5 A4 C5 D5:1 D5:1 | E5 D5 C5 D5 E5:2', 'Am D | C A'],
+      ['F#5:1 A5:1 G5 F#5 E5:1 | D5 E5 F#5 E5 D5:2', 'D A | D D'],
+    ),
+  ],
+};
+
 /** Dances for the day of a festival, played in place of the season's tunes; a festival without one keeps the season's. */
 export const FESTIVAL_MUSIC: Record<string, TuneSet> = {
-  /** A lively round dance for the long table. */
-  stMartin: {
-    tempo: 116,
-    backing: 'dance',
-    tunes: [
-      tune(
-        ['G4:1 B4:1 D5:1 D5:1 | E5 D5 C5 B4 A4:1 D5:1', 'G G | C D'],
-        ['G4:1 B4:1 D5:1 D5:1 | E5 D5 C5 A4 G4:2', 'G G | Am G'],
-        ['G5:1 F#5 E5 D5:1 B4:1 | C5 D5 E5 C5 D5:2', 'C G | C G'],
-        ['G5:1 F#5 E5 D5:1 B4:1 | A4 C5 B4 A4 G4:2', 'C G | D G'],
-      ),
-      tune(
-        ['F#5:1 F#5 G5 A5:1 F#5:1 | G5:1 G5 F#5 E5:2', 'D D | C A'],
-        ['F#5:1 F#5 G5 A5:1 F#5:1 | E5 F#5 E5 C#5 D5:2', 'D D | A D'],
-        ['D5 C5 A4 C5 D5:1 D5:1 | E5 D5 C5 D5 E5:2', 'Am D | C A'],
-        ['F#5:1 A5:1 G5 F#5 E5:1 | D5 E5 F#5 E5 D5:2', 'D A | D D'],
-      ),
-    ],
-  },
+  stMartin: ST_MARTIN,
+  /** The masked dancing of farsang: St Martin's round dances, driven harder. */
+  farsang: { ...ST_MARTIN, tempo: 132 },
   /** The quickest csárdás of all, round the bonfire. */
   midsummer: {
     tempo: 150,
