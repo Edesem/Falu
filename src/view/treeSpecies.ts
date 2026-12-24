@@ -29,14 +29,14 @@ let lineNoise: { seed: number; noise: ReturnType<typeof createPerlin> } | null =
 
 /**
  * The species that grows at a world point: oaks on low ground, spruce above the tree line, never mixed.
- * The line is a height (`balance.map.treeLine`) shifted by low-frequency noise from the map seed, so it is a ragged
- * edge between whole stands, not a scatter. Decided by the land alone (building pads do not move it), so every
- * wild tree, hill wood and planted tree agrees, and a save needs nothing stored.
+ * The line is a height (the region's `GameMap.treeLine`, else `balance.map.treeLine.height`) shifted by
+ * low-frequency noise from the map seed, so it is a ragged edge between whole stands, not a scatter. Decided by
+ * the land alone (building pads do not move it), so every wild tree, hill wood and planted tree agrees.
  */
 export function treeSpeciesAt(map: GameMap, x: number, z: number): Species {
   const seed = map.seed ?? 0;
   if (lineNoise?.seed !== seed) lineNoise = { seed, noise: createPerlin(seed ^ 0x7ee11e) };
-  const line = LINE.height + fractalNoise(lineNoise.noise, x * LINE.scale, z * LINE.scale, 2) * LINE.wobble;
+  const line = (map.treeLine ?? LINE.height) + fractalNoise(lineNoise.noise, x * LINE.scale, z * LINE.scale, 2) * LINE.wobble;
   return naturalHeight(map, x, z) > line ? 'spruce' : 'oak';
 }
 
