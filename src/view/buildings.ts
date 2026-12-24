@@ -215,7 +215,8 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
     const front = model?.windows.find((w) => w.face === 'front');
     const pane = front ? longHouseSpot(front.position, large) : new THREE.Vector3(-0.11, wallH * 0.6, 0);
     // The model's walls stand a little back of the middle (`shiftZ`).
-    wear(body, hw, len, -len / 2 + (model ? LONG_HOUSE.shiftZ : 0), pane);
+    // The plaster starts where the plinth ends; the model's sits lower, under lower sills.
+    wear(body, hw, len, -len / 2 + (model ? LONG_HOUSE.shiftZ : 0), pane, model ? 0.045 : plinth, model ? 0.85 : 1);
   }
   if (v.woodpile) woodpile(g, -hw * S - 0.1, 0.1 + z0, winter);
   // A large house fills the plot's middle, so its well stands in the yard behind it.
@@ -239,14 +240,17 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
  * Plaster fallen off to the daub (low on the walls, under every sill), one window boarded and a pole propping the yard wall.
  * `front` is where the street wall stands.
  */
-function wear(body: THREE.Object3D, hw: number, len: number, front: number, pane: THREE.Vector3): void {
+function wear(body: THREE.Object3D, hw: number, len: number, front: number, pane: THREE.Vector3, foot: number, tall: number): void {
   const g = new THREE.Group();
   g.name = 'wear';
   body.add(g);
   const plank = mat(PLANK, { map: 'planks' });
   for (const tilt of [0.5, -0.5]) part(g, box(0.15, 0.028, 0.012), plank, pane.x, pane.y, front - 0.022, [0, 0, tilt]).name = 'board';
   const daub = mat(DAUB, { map: 'plaster' });
-  const patch = (w: number, d: number, h: number, x: number, z: number) => (part(g, box(w, h, d), daub, x, 0.035 + h / 2, z).name = 'patch');
+  const patch = (w: number, d: number, h: number, x: number, z: number) => {
+    const height = +(h * tall).toFixed(3);
+    part(g, box(w, height, d), daub, x, foot + height / 2, z).name = 'patch';
+  };
   patch(0.11, 0.008, 0.06, hw * 0.55, front - 0.004);
   patch(0.07, 0.008, 0.04, -hw * 0.6, front - 0.004);
   patch(0.008, 0.18, 0.065, -hw - 0.004, -len * 0.22);

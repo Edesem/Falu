@@ -404,3 +404,16 @@ describe('the wear on a worn house', () => {
     for (const p of front) expect(wall - p.max.z).toBeLessThan(0.02 * HOUSE_SCALE);
   });
 });
+
+describe('the plaster patches of a worn house built in code', () => {
+  it('show above the stone plinth', () => {
+    const { s, b } = houseWith({ porch: false });
+    b.rot = 0;
+    const g = buildingModelUnmerged(s, b, { ...look, worn: true });
+    g.updateMatrixWorld(true);
+    const body = g.getObjectByName('body')!;
+    const patches = g.getObjectByName('wear')!.children.filter((c) => c.name === 'patch');
+    expect(patches.length).toBe(4);
+    for (const p of patches) expect(new THREE.Box3().setFromObject(p, true).min.y - body.getWorldPosition(new THREE.Vector3()).y).toBeGreaterThanOrEqual(0.07 * HOUSE_SCALE - 1e-6);
+  });
+});
