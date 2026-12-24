@@ -209,8 +209,8 @@ describe('GameStore parade evening', () => {
   beforeEach(() => setFestivalCalendar(FESTIVALS));
 
   /** The store at the hour the company meets, with the result card dismissed. */
-  function atEvening(buy: 'parade' | 'none') {
-    const s = szuretVillage(buy);
+  function atEvening(buy: 'parade' | 'none', houses?: [number, number][]) {
+    const s = szuretVillage(buy, houses);
     s.festival.result = undefined;
     const g = new GameStore(s);
     g.setSpeed('normal');
@@ -227,6 +227,11 @@ describe('GameStore parade evening', () => {
 
   it('runs the clock at half speed, so the walk can be watched', () => {
     expect(rate(atEvening('parade'))).toBeCloseTo(rate(atEvening('none')) * balance.festival.parade.eveningPace, 6);
+  });
+
+  it('keeps its pace when every house is too far to walk to', () => {
+    const far = atEvening('parade', [[50, 50]]);
+    expect(rate(far)).toBeCloseTo(rate(atEvening('none', [[50, 50]])), 6);
   });
 
   it('carries on from the middle of the walk after a save', () => {

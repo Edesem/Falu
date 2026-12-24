@@ -271,6 +271,12 @@ export function festivalDancing(s: GameState, v: Villager, dayFraction: number):
   return v.job === 'musician' || (v.age >= balance.fono.minAge && isYoung(v));
 }
 
+/** Whether this musician is out with the parade, playing as they walk. */
+export function marchingMusician(s: GameState, v: Villager, dayFraction: number): boolean {
+  if (v.job !== 'musician' || !festivalGathering(s, v)) return false;
+  return dayFraction >= hoursOn(s.day).gatherAt && dayFraction < balance.festival.parade.until && paradeRoute(s).length > 0;
+}
+
 /** Whether this villager wears a carnival mask at this fraction of the day: from leaving work to the end of the evening. */
 export function festivalMasked(s: GameState, v: Villager, dayFraction: number): boolean {
   const id = festivalIdToday(s);

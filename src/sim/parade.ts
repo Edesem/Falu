@@ -6,24 +6,20 @@
 import balance from './balance.json';
 import { hoursOn } from './dayHours';
 import { paradeToday } from './festival';
+import { isGone } from './away';
 import { isYoung } from './fonoAttendance';
 import { houseSpot, walkUnitsPerDay } from './orders';
-import { obstacleSignature, routeBetween } from './pathfinding';
+import { hasWayOut, obstacleSignature, routeBetween } from './pathfinding';
 import { travelAlong, travelLength } from './roads';
-import { aside } from './solid';
+import { aside, inSolid } from './solid';
 import type { Building } from './map';
 import type { GameState, Villager } from './state';
 
 type Point = [number, number];
 
 const P = balance.festival.parade;
-/** How far the cart goes ahead of the first row. */
-const CART_LEAD = 0.9;
-/** How far apart two walking abreast are, and how far along the way their heading is taken from. */
-const ABREAST_GAP = 0.24;
+/** How far along the way, either side, a heading is taken from. */
 const REACH = 0.3;
-/** More than anyone's way from their place on the green into the street and back is longer than the cart's. */
-const LEAD_LEGS = 2.8;
 
 interface Day {
   key: string;
@@ -35,9 +31,13 @@ interface Day {
   route: Point[];
   /** Each marcher's own way, from their place on the green and back to it. */
   ways: Map<number, { at: string; way: Point[]; length: number }>;
-  order?: Villager[];
+  /** How many there were in the village when the places were given out. */
+  count?: number;
   lags?: Map<number, { lag: number; side: number }>;
 }
+
+/** How far anyone can walk in the parade's part of the evening. */
+const window = (s: GameState): number => (P.until - hoursOn(s.day).gatherAt) * walkUnitsPerDay(s);
 
 const days = new WeakMap<GameState, Day>();
 
@@ -51,8 +51,10 @@ function walkThrough(s: GameState, points: readonly Point[]): Point[] {
 /** The houses the parade passes: the nearest unvisited one that still leaves time to walk back, again and again. */
 function plan(s: GameState, green: Building): Pick<Day, 'from' | 'stops' | 'route'> {
   const from: Point = [green.x, green.y];
-  const budget = (P.until - hoursOn(s.day).gatherAt) * walkUnitsPerDay(s) - P.maxTail - LEAD_LEGS;
-  const left = s.buildings.filter((b) => b.kind === 'house' && b.done && b.familyId !== undefined).map((b): Point => houseSpot(s, b));
+  // `leadLegs` is what a marcher's way, from their own place on the green, may be longer than the cart's.
+  const budget = window(s) - P.maxTail - P.leadLegs;
+  // A house walled in all round is passed by: the way to it would be straight through its neighbours.
+  const left = s.buildings.filter((b) => b.kind === 'house' && b.done && b.familyId !== undefined).map((b): Point => houseSpot(s, b)).filter(([x, y]) => !inSolid(s.buildings, x, y) && hasWayOut(s, [x, y]));
   const stops: Point[] = [];
   let at = from;
   let walked = 0;
@@ -89,16 +91,18 @@ const rank = (v: Villager) => (v.job === 'musician' ? 0 : v.age >= balance.fono.
 
 /** The order of march: the musicians, then the dancers, then everyone else. */
 export function paradeOrder(s: GameState): readonly Villager[] {
-  return [...s.villagers].sort((a, b) => rank(a) - rank(b) || a.id - b.id);
+  // Whoever was sent elsewhere keeps no place in the line.
+  return s.villagers.filter((v) => v.task?.type !== 'go' && !isGone(s, v.id)).sort((a, b) => rank(a) - rank(b) || a.id - b.id);
 }
 
 /** Where each one walks: how far behind the head of the line, and on which side of it. Set when the day's parade is first asked for. */
 function places(s: GameState, day: Day) {
-  if (day.lags && day.order?.length === s.villagers.length) return day.lags;
-  day.order = [...paradeOrder(s)];
-  const rows = Math.ceil(day.order.length / P.abreast);
+  if (day.lags && day.count === s.villagers.length) return day.lags;
+  day.count = s.villagers.length;
+  const order = paradeOrder(s);
+  const rows = Math.ceil(order.length / P.abreast);
   const gap = rows > 1 ? Math.min(P.rowGap, P.maxTail / (rows - 1)) : P.rowGap;
-  day.lags = new Map(day.order.map((v, i) => [v.id, { lag: Math.floor(i / P.abreast) * gap, side: (i % P.abreast) - (P.abreast - 1) / 2 }]));
+  day.lags = new Map(order.map((v, i) => [v.id, { lag: Math.floor(i / P.abreast) * gap, side: (i % P.abreast) - (P.abreast - 1) / 2 }]));
   return day.lags;
 }
 
@@ -129,12 +133,13 @@ export function paradeSpot(s: GameState, v: Villager, dayFraction: number, spot:
     day.ways.set(v.id, (own = { at, way, length: travelLength(s.map, way) }));
   }
   const place = places(s, day).get(v.id);
-  if (!place) return undefined;
+  // Whoever could not be back in time stays on the green.
+  if (!place || own.length + place.lag > window(s)) return undefined;
   const d = Math.max(0, Math.min(own.length, head - place.lag));
   if (d <= 0 || d >= own.length) return spot;
   const { at: p, dir } = along(s, own.way, own.length, d);
   // Falls into line on leaving the green and out of it on coming back.
-  const side = place.side * ABREAST_GAP * Math.min(1, d / (2 * REACH), (own.length - d) / (2 * REACH));
+  const side = place.side * P.abreastGap * Math.min(1, d / (2 * REACH), (own.length - d) / (2 * REACH));
   return aside(s.buildings, p, [-dir[1] * side, dir[0] * side]);
 }
 
@@ -144,6 +149,12 @@ export function paradeHead(s: GameState, dayFraction: number): { x: number; y: n
   const day = head === undefined ? undefined : today(s);
   if (head === undefined || !day?.route.length) return undefined;
   const length = travelLength(s.map, day.route);
-  const { at, dir } = along(s, day.route, length, Math.min(length - CART_LEAD, head + CART_LEAD));
-  return { x: at[0], y: at[1], angle: Math.atan2(dir[1], dir[0]) };
+  // It pulls up short of the green, where the company is coming back to.
+  const d = Math.max(0, Math.min(length - P.cartStop, head + P.cartLead));
+  const point = (x: number) => travelAlong(s.map, day.route, x / length);
+  const at = point(d);
+  let [from, to] = [at, point(d + REACH)];
+  // At a turn back the way ahead may not have left the spot yet.
+  if (Math.hypot(to[0] - from[0], to[1] - from[1]) < 1e-3) [from, to] = [point(d - REACH), at];
+  return { x: at[0], y: at[1], angle: Math.atan2(to[1] - from[1], to[0] - from[0]) };
 }

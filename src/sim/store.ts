@@ -6,7 +6,8 @@ import { stepRounds } from './rounds';
 import balance from './balance.json';
 import { applyCommand, type Command } from './commands';
 import { bedtimeOf } from './bedtime';
-import { festivalIdToday, paradeToday, updateNextFestival } from './festival';
+import { festivalIdToday, updateNextFestival } from './festival';
+import { paradeRoute } from './parade';
 import { hoursOn, leaveWorkOn } from './dayHours';
 import { finishSite, nightStartOf, stepWork } from './orders';
 import { deserialize, readMoment, serialize, type Moment, type SavedClock } from './save';
@@ -72,7 +73,7 @@ const nightStartFor = nightStartOf;
 const eveningOf = (state: GameState): Evening => ({
   from: leaveWorkOn(state.day),
   // A parade evening runs slower than the daylight, so the walk can be watched.
-  pace: paradeToday(state) ? balance.festival.parade.eveningPace : festivalIdToday(state) ? 1 : hoursOn(state.day).eveningPace,
+  pace: paradeRoute(state).length > 0 ? balance.festival.parade.eveningPace : festivalIdToday(state) ? 1 : hoursOn(state.day).eveningPace,
 });
 
 /** How often, in real milliseconds, the screen is told about gathering that goes on between days (loads arriving, stocks and trees changing). */

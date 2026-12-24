@@ -1,9 +1,10 @@
 import balance from './balance.json';
+import { addBuilding } from './building';
 import { hoursOn } from './dayHours';
 import { paradeToday } from './festival';
 import { houseSpot, walkUnitsPerDay } from './orders';
 import { paradeHead, paradeOrder, paradeRoute } from './parade';
-import { festivalDancing, partsAt, villagerPosition } from './positions';
+import { festivalDancing, marchingMusician, partsAt, villagerPosition } from './positions';
 import { travelLength } from './roads';
 import { inSolid } from './solid';
 import type { Villager } from './state';
@@ -52,6 +53,57 @@ describe('the walking parade', () => {
     const v = s.villagers[0];
     expect(villagerPosition(s, v, 0.87)).toEqual(villagerPosition(s, v, 0.89));
     expect(festivalDancing(s, v, 0.87)).toBe(true);
+  });
+
+  it('passes by a house that is walled in', () => {
+    const s = szuretVillage('parade', [[20, 14], [20, 18]]);
+    for (const [x, y] of [[19, 13], [19, 14], [19, 15], [20, 13], [21, 13], [21, 14], [21, 15], [20, 15]]) {
+      addBuilding(s, 'house', { x, y, rot: 0 }, { done: true });
+    }
+    const shut = s.buildings.find((b) => b.kind === 'house' && b.x === 20 && b.y === 14)!;
+    expect(paradeRoute(s).length).toBeGreaterThan(0);
+    expect(paradeRoute(s).some((p) => dist(p, houseSpot(s, shut)) < 0.01)).toBe(false);
+  });
+
+  it('lets nobody set out who could not be back in time', () => {
+    const lead = balance.festival.parade.leadLegs;
+    balance.festival.parade.leadLegs = 0;
+    try {
+      const s = szuretVillage('parade', [[22.4, 14]], 30);
+      expect(paradeRoute(s).length).toBeGreaterThan(0);
+      const most = walkUnitsPerDay(s) * 0.002 * balance.paths.speedBoost + 0.3;
+      for (const v of s.villagers) {
+        let was = villagerPosition(s, v, P.until - 0.01);
+        for (const t of steps(P.until - 0.008, P.until + 0.004)) {
+          const now = villagerPosition(s, v, t);
+          expect(dist(was, now)).toBeLessThanOrEqual(most);
+          was = now;
+        }
+      }
+    } finally {
+      balance.festival.parade.leadLegs = lead;
+    }
+  });
+
+  it('pulls the cart up short of the company on the green', () => {
+    const s = szuretVillage('parade');
+    const head = paradeHead(s, P.until - 0.001)!;
+    expect(dist([head.x, head.y], [14, 14])).toBeGreaterThan(1.8);
+  });
+
+  it('keeps no place in the line for someone sent elsewhere', () => {
+    const s = szuretVillage('parade');
+    s.villagers[2].task = { type: 'go', x: 30, y: 30 } as Villager['task'];
+    expect(paradeOrder(s).map((v) => v.id)).not.toContain(s.villagers[2].id);
+  });
+
+  it('has the musicians play as they walk', () => {
+    const s = szuretVillage('parade');
+    const { gatherAt } = hoursOn(s.day);
+    const [fiddler, other] = s.villagers;
+    expect(marchingMusician(s, fiddler, gatherAt + 0.01)).toBe(true);
+    expect(marchingMusician(s, other, gatherAt + 0.01)).toBe(false);
+    expect(marchingMusician(s, fiddler, P.until)).toBe(false);
   });
 
   it('puts the musicians first, then the dancers', () => {
