@@ -1,19 +1,21 @@
 {
   "hungarian": {
-    "roof": { "hip": 1 }
+    "roof": { "hip": 1 },
+    "source": "Hipped roof: https://mek.oszk.hu/02100/02115/html/4-217.html and https://mek.oszk.hu/02100/02115/html/3-253.html (Magyar Néprajzi Lexikon: hipped roofs were the rule in 19th-century Transylvania and on the eastern, Székely house). Everything else is common parts, with no source for a style of their own yet",
+    "checked": false
   },
   "hungarian-szekely": {
     "gate": "szekely",
     "porch": "balustrade",
     "roof": { "hip": 1, "shinglePitch": 1.2 },
-    "source": "https://en.wikipedia.org/wiki/Sz%C3%A9kely_gate",
+    "source": "Gate: https://commons.wikimedia.org/wiki/File:Gyergy%C3%B3szentmikl%C3%B3s_1961,_Sz%C3%A9kelykapu_a_Selyem_utc%C3%A1ban._Fortepan_13766.jpg (a Székely gate in Gyergyószentmiklós, 1961) and https://en.wikipedia.org/wiki/Satu_Mare,_Harghita. Hipped roof: https://mek.oszk.hu/02100/02115/html/4-217.html and https://mek.oszk.hu/02100/02115/html/3-253.html (Magyar Néprajzi Lexikon: hipped roofs were the rule in 19th-century Transylvania and on the eastern, Székely house).",
     "checked": false
   },
   "hungarian-kalotaszeg": {
     "gate": "carvedWalkers",
     "shutters": "embroidered",
     "roof": { "hip": 1 },
-    "source": "Walkers' gate: https://mek.oszk.hu/02100/02115/html/2-140.html (Magyar Néprajzi Lexikon, fedeles kapu; picture from Kalotadámos). Stitched shutters: no source read",
+    "source": "Walkers’ gate: https://mek.oszk.hu/02100/02115/html/2-140.html (Magyar Néprajzi Lexikon, fedeles kapu; picture from Kalotadámos). House: https://commons.wikimedia.org/wiki/File:Kalotaszegi_h%C3%A1z.jpg (2006). Hipped roof: https://mek.oszk.hu/02100/02115/html/4-217.html and https://mek.oszk.hu/02100/02115/html/3-253.html (Magyar Néprajzi Lexikon: hipped roofs were the rule in 19th-century Transylvania and on the eastern, Székely house). Stitched shutters: no source read",
     "checked": false
   },
   "romanian": {
@@ -21,17 +23,19 @@
     "porch": "carvedPosts",
     "roof": { "hip": 1, "thatchPitch": 1.2 },
     "longHouse": false,
-    "source": "Hipped roof and carved porch posts: https://commons.wikimedia.org/wiki/File:Museum_of_Traditional_Folk_Civilization_-_Sibiu_-_Romania.jpg and https://en.wikipedia.org/wiki/Romanian_architecture. The painted band was chosen by the owner; no source was found for it",
+    "source": "Hipped roof and porch posts: https://commons.wikimedia.org/wiki/File:Museum_of_Traditional_Folk_Civilization_-_Sibiu_-_Romania.jpg, https://commons.wikimedia.org/wiki/File:Muzeul_satului_Sibiu_-_casa_taraneasca_traditional_romaneasca.jpg and https://en.wikipedia.org/wiki/Romanian_architecture. Porch under the house’s own roof: https://mek.oszk.hu/02100/02115/html/5-717.html. Hipped roofs in Transylvania, Romanians’ included: https://mek.oszk.hu/02100/02115/html/3-253.html. The painted band was chosen by the owner; no source was found for it",
     "checked": false
   },
   "saxon": {
     "facade": "plasterGable",
     "roof": { "hip": 0.45 },
     "longHouse": false,
-    "source": "https://commons.wikimedia.org/wiki/File:House_in_Viscri_-_panoramio_(3).jpg and https://commons.wikimedia.org/wiki/File:Viscri_L%C3%A2nkgass.JPG (plastered gable fronts, half-hipped roof)",
+    "source": "https://commons.wikimedia.org/wiki/File:House_in_Viscri_-_panoramio_(3).jpg and https://commons.wikimedia.org/wiki/File:Viscri_L%C3%A2nkgass.JPG (plastered gable fronts to the street, half-hipped roof)",
     "checked": false
   },
   "roma": {
-    "roof": { "hip": 1 }
+    "roof": { "hip": 1 },
+    "source": "Hipped roof and everything else: common parts, with no source for a style of their own yet",
+    "checked": false
   }
 }
