@@ -5,7 +5,7 @@ import { applyCommand } from './commands';
 import { festivalById, festivalReadiness, holdFestival, prepareFestival, preparedToday, resetFestivalCalendar, FESTIVALS, setFestivalCalendar } from './festival';
 import { walkUnitsPerDay } from './orders';
 import { carolRoute, carolling, partsAt, villagerPosition } from './positions';
-import carolStories from './carolStories.json';
+import { festivalStories } from './festivalStories';
 import { createFullVillage, type Culture, type GameState, type Villager } from './state';
 import { soundEventsBetween, takeSnapshot } from '../audio/events';
 
@@ -31,7 +31,7 @@ function carolDay(houses = 0, day = CAROL_DAY): GameState {
 }
 
 const villager = (s: GameState, id: number) => s.villagers.find((v) => v.id === id)!;
-const STORIES: string[] = Object.values(carolStories).flatMap((v) => (Array.isArray(v) ? v : []));
+const STORIES: string[] = festivalStories.carolling.map((l) => l.text);
 const lines = (s: GameState) => s.log.map((l) => l.text).filter((t) => STORIES.includes(t));
 
 afterEach(resetFestivalCalendar);

@@ -2,7 +2,7 @@ import balance from './balance.json';
 import { applyCommand } from './commands';
 import { triggerEvent } from './events';
 import { generateCandidate } from './festival';
-import { newcomerWeights, welcomePulls } from './welcoming';
+import { helpNeighbour, newcomerWeights, welcomePulls } from './welcoming';
 import families from './families.json';
 import { addFinishedChurch, addHeldFestival } from './testing/identity';
 import { knownNeighbours } from './testing/knownNeighbours';
@@ -82,5 +82,17 @@ describe('who is drawn to the village', () => {
     for (let i = 0; i < 400; i++) counts[generateCandidate(s)!.culture]++;
     expect(counts.saxon / 400).toBeGreaterThan(share(village(), 'saxon') + 0.03);
     for (const n of Object.values(counts)) expect(n).toBeGreaterThan(0);
+  });
+});
+
+describe('friendship from help', () => {
+  it('rises with the neighbour who was helped', () => {
+    const s = village();
+    s.neighbours.forEach((n) => (n.personality = 'quiet'));
+    helpNeighbour(s, 'kalaka');
+    const helped = s.neighbours.find((n) => n.name === s.helped![0].name)!;
+    expect(helped.friendship).toBe(balance.regional.friendship.help);
+    expect(helped.memory).toHaveLength(1);
+    expect(s.neighbours.filter((n) => n !== helped).every((n) => !n.friendship)).toBe(true);
   });
 });

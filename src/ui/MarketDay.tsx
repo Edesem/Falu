@@ -4,6 +4,7 @@ import { hireOutProblem } from '../sim/band';
 import { romaMusicians } from '../sim/cultures';
 import { marketGoods, neighbourToday, poorSeasonDrop, tradeLeft, tradeValue, type Good, type NeighbourToday } from '../sim/market';
 import balance from '../sim/balance.json';
+import { friendshipLevel } from '../sim/friendship';
 import { foundNeighbours } from '../sim/neighbourSites';
 import { hireableTrades, hireProblem } from '../sim/purchases';
 import { lowStocks, type LowStock } from '../sim/stockWarnings';
@@ -197,7 +198,9 @@ export function MarketDay() {
               <>
                 <h3>{stall.n.name}</h3>
                 <p className="about">
-                  {peopleLabel(stall.n.culture, stall.n.culture === 'hungarian' ? neighbourStyle(state, stall.n) : undefined)} {neighbourSizeLabel(stall.n)} · {stall.n.personality} · known for {stall.n.specialty}
+                  {peopleLabel(stall.n.culture, stall.n.culture === 'hungarian' ? neighbourStyle(state, stall.n) : undefined)} {neighbourSizeLabel(stall.n)} · {stall.n.personality} · known for {stall.n.specialty} · {friendshipLevel({ ...stall.n, friendship: stall.n.atOpen })}
+                  {stall.n.fortune === 'good' && ' · good year'}
+                  {stall.n.fortune === 'bad' && ' · hard year'}
                 </p>
                 <table>
                   <thead>

@@ -306,3 +306,30 @@ describe('FestivalResult with a later festival waiting', () => {
     expect(screen.getByLabelText('The Nagy family')).toBeTruthy();
   });
 });
+
+describe('the festival stories in view', () => {
+  const card = (stories?: string[]) => {
+    const store = new GameStore(createFullVillage());
+    store.state.festival.result = { held: true, score: 50, problems: [], parts: { feast: 0, music: 0, houses: 0 }, id: 'harvest', ...(stories ? { stories } : {}) };
+    renderWith(<FestivalResult />, store);
+    return [...document.querySelectorAll('.story')].map((p) => p.textContent);
+  };
+
+  it('shows each story of the card', () => {
+    expect(card(['One story.', 'Another.'])).toEqual(['One story.', 'Another.']);
+  });
+
+  it('keeps a plain line for a card saved before the stories', () => {
+    expect(card()).toEqual(['The village kept the day together.']);
+  });
+
+  it('names the festival as the other culture calls it in a mixed village', () => {
+    setFestivalCalendar(FESTIVALS.filter((d) => d.id === 'midsummer'));
+    const store = new GameStore(createFullVillage());
+    store.state.families.forEach((f, i) => (f.culture = i === 0 ? 'romanian' : 'hungarian'));
+    store.state.festival.next = { id: 'midsummer', day: store.state.day + 5 };
+    renderWith(<FestivalPanel />, store);
+    expect(screen.getByRole('heading', { name: 'Szent Iván night' })).toBeTruthy();
+    expect(screen.getByText('Also called Sânziene.')).toBeTruthy();
+  });
+});
