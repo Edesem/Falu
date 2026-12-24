@@ -1,7 +1,7 @@
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import balance from '../sim/balance.json';
 import { beautyScore, type BeautyPart } from '../sim/beauty';
-import { activePerks, canClaim, cultureMix, CULTURES, recoveryBonus, romaMusicians } from '../sim/cultures';
+import { activePerks, canClaim, cultureMix, CULTURES, identityNeeds, recoveryBonus, romaMusicians } from '../sim/cultures';
 import { fameName, fameProducts, fameProgress, MAX_FAME_LEVEL } from '../sim/fame';
 import { AMBITION_TEMPLATES, ambitionProgress, availableAmbitions } from '../sim/goals';
 import { TIERS, tierProgress, type Progress } from '../sim/progression';
@@ -215,12 +215,16 @@ function People() {
   const perks = perksOf(state);
   const need = Math.round(balance.cultures.identityShare * 100);
   const cultures = CULTURES.filter((c) => mix[c] > 0 || state.identity === c).sort((a, b) => mix[b] - mix[a]);
+  // The leading culture's checklist: only it can reach the share, so it is the one a claim would be for.
+  const leading = cultures.find((c) => mix[c] > 0);
+  const needs = leading && leading !== state.identity && !canClaim(state, leading) ? identityNeeds(state, leading) : undefined;
   const title = state.identity ? `${CULTURE_LABELS[state.identity]} village` : claimable(state) ? 'Ready for an identity' : 'Mixed village';
   return (
     <>
       <Heading title={title} about="identity">
-        A mixed village trades fairly with everyone. Once {need}% of the people share a culture (the mark on the bars) you can claim it as the village’s
-        identity: neighbours of that culture then give better prices, and others may give worse.
+        A mixed village trades fairly with everyone. Once {need}% of the people share a culture (the mark on the bars), and the village has their church and
+        has held a festival of theirs, you can claim it as the village’s identity: neighbours of that culture then give better prices, and others may give
+        worse.
       </Heading>
       <ul className="vm-rows vm-cultures">
         {cultures.map((c, i) => {
@@ -239,13 +243,29 @@ function People() {
                     Claim
                   </button>
                 ) : (
-                  i === 0 && <span className="vm-soft">Claim at {need}%</span>
+                  i === 0 && mix[c] < balance.cultures.identityShare - 1e-9 && <span className="vm-soft">Claim at {need}%</span>
                 )}
               </span>
             </li>
           );
         })}
       </ul>
+      {needs && (
+        <>
+          <Heading title={`To claim ${CULTURE_LABELS[leading!]} identity`} />
+          <ul className="vm-rows vm-claim" aria-label={`To claim ${CULTURE_LABELS[leading!]} identity`}>
+            {needs.map((n) => (
+              <li key={n.id} className={n.met ? undefined : 'vm-soft'}>
+                <Icon name={n.met ? 'check' : n.id === 'people' ? 'families' : n.id === 'church' ? 'church' : 'flag'} />
+                <span>
+                  <span className="sr-only">{n.met ? 'Done: ' : 'Missing: '}</span>
+                  {n.text}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       {perks.length > 0 && (
         <>
           <Heading title="Perks" />

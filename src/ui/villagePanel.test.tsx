@@ -5,6 +5,7 @@ import { addFame } from '../sim/fame';
 import { TIERS } from '../sim/progression';
 import { createFullVillage, createInitialState, type GameState } from '../sim/state';
 import { GameStore } from '../sim/store';
+import { addFinishedChurch, addHeldFestival } from '../sim/testing/identity';
 import { Dock } from './Dock';
 import { openVillageTab } from './testing/villageTab';
 import { GameProvider } from './useGame';
@@ -136,7 +137,12 @@ describe('Growth tab', () => {
 
 describe('People tab', () => {
   it('says what kind of village it is, and lets the player know an identity can be claimed', () => {
-    const { store } = setup(undefined, createInitialState(1)); // one family, so one culture
+    const ready = (s: GameState) => {
+      const culture = s.families[0].culture;
+      addFinishedChurch(s, culture === 'romanian' ? 'orthodoxChurch' : culture === 'saxon' ? 'lutheranChurch' : 'reformedChurch');
+      addHeldFestival(s);
+    };
+    const { store } = setup(ready, createInitialState(1)); // one family, so one culture
     expect(screen.getByRole('tab', { name: /^People/ }).textContent).toMatch(/identity to claim/);
     openVillageTab('People');
     expect(screen.getByRole('heading', { name: 'Ready for an identity' })).toBeTruthy(); // one culture is not a mixed village
@@ -144,6 +150,27 @@ describe('People tab', () => {
     expect(store.state.identity).toBeTruthy();
     expect(screen.getByRole('heading', { name: /^\w+ village$/ })).toBeTruthy();
     expect(screen.getByRole('tab', { name: /^People/ }).textContent).not.toMatch(/identity to claim/);
+  });
+
+  it('lists what a claim still needs, and offers none until all is there', () => {
+    const { store } = setup((s) => void (s.families[0].culture = 'hungarian'), createInitialState(1));
+    openVillageTab('People');
+    const needs = () => within(screen.getByRole('list', { name: 'To claim Hungarian identity' })).getAllByRole('listitem').map((li) => li.textContent);
+    expect(needs()).toEqual([
+      'Done: 60% of the people are Hungarian',
+      'Missing: A Hungarian church (Reformed, Roman Catholic or Unitarian)',
+      'Missing: A festival on their calendar held',
+    ]);
+    expect(screen.queryByRole('button', { name: /^Claim / })).toBeNull();
+    expect(screen.queryByText('Claim at 60%')).toBeNull(); // the share is there; the list says what is not
+    expect(screen.getByRole('heading', { name: 'Mixed village' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: /^People/ }).textContent).not.toMatch(/identity to claim/);
+    act(() => {
+      addFinishedChurch(store.state, 'reformedChurch');
+      addHeldFestival(store.state);
+      store.dispatch({ type: 'claimIdentity', culture: 'hungarian' });
+    });
+    expect(screen.queryByRole('list', { name: /^To claim/ })).toBeNull();
   });
 
   it('says what share the leading culture needs while none has it', () => {
