@@ -610,7 +610,7 @@
     "other": 1
   },
   "spoilagePerDay": 0.003,
-  "productLimits": { "total": 8, "shown": 4 },
+  "productLimits": { "total": 14, "shown": 8 },
   "products": {
     "grain": { "name": "Grain", "spoilagePerDay": 0.0005, "shown": false },
     "flour": { "name": "Flour", "spoilagePerDay": 0.001, "shown": false },
@@ -734,11 +734,11 @@
     "tries": 600,
     "pathTries": 12,
     "cultures": {
-      "Barcaság": { "saxon": 0.5, "romanian": 0.3, "hungarian": 0.2 },
-      "Mezőség": { "hungarian": 0.45, "romanian": 0.45, "saxon": 0.1 },
-      "Szilágyság": { "hungarian": 0.45, "romanian": 0.45, "saxon": 0.1 },
-      "Kalotaszeg": { "romanian": 0.55, "hungarian": 0.35, "saxon": 0.1 },
-      "Székelyföld": { "hungarian": 0.85, "romanian": 0.05, "saxon": 0.1 }
+      "Barcaság": { "saxon": 0.5, "romanian": 0.25, "hungarian": 0.15, "roma": 0.1 },
+      "Mezőség": { "hungarian": 0.4, "romanian": 0.4, "saxon": 0.1, "roma": 0.1 },
+      "Szilágyság": { "hungarian": 0.4, "romanian": 0.4, "saxon": 0.1, "roma": 0.1 },
+      "Kalotaszeg": { "romanian": 0.5, "hungarian": 0.3, "saxon": 0.1, "roma": 0.1 },
+      "Székelyföld": { "hungarian": 0.77, "romanian": 0.05, "saxon": 0.1, "roma": 0.08 }
     },
     "specialties": ["food", "wood", "reed", "clay", "stone", "cloth"],
     "specialtyChance": 0.6,
