@@ -28,12 +28,14 @@ import { fonoGlow } from './fonoLight';
 import { festivalHeldToday, festivalIdToday, unreadFestivalHeld, preparedToday, choicesToday } from '../sim/festival';
 import { leaveWorkOn } from '../sim/dayHours';
 import { routeBetween, blockedAt } from '../sim/pathfinding';
-import { carolling, festivalDancing, festivalEvening, festivalMasked, festivalCrowned, villagerPosition } from '../sim/positions';
+import { carolling, festivalDancing, festivalEvening, festivalMasked, festivalCrowned, marchingMusician, villagerPosition } from '../sim/positions';
 import { atBed, bedOf } from '../sim/bedtime';
 import { buildCamp, Camps } from './camps';
 import { wearCarnivalMask } from './masks';
 import { wearFlowerCrown } from './flowerCrown';
 import { DepartingCarts } from './departingCarts';
+import { ParadeCart } from './paradeCart';
+import { paradeHead } from '../sim/parade';
 import { floatWarnings } from './houseWarnings';
 import { aside } from '../sim/solid';
 import { createWalkers } from './walker';
@@ -407,6 +409,7 @@ export function VillageView() {
     const birds = new Birds(look0.x, look0.z);
     const camps = new Camps();
     const carts = new DepartingCarts();
+    const paradeCart = new ParadeCart(scene);
     scene.add(ground, surroundings.hills, surroundings.mountains, trees.group, buildRocks(store.state), pond.group, streamsView.group, crossings.group, plannedPaths.group, smoke.group, weather.points, birds.group, camps.group, carts.group, fog.group);
 
     // The containers sit at the origin and never move; what they hold keeps its own flags.
@@ -1429,6 +1432,7 @@ export function VillageView() {
       const decorGreen = decorFor ? s.buildings.find((b) => b.kind === 'green' && b.done) : undefined;
       festivalDecor.update(decorFor, decorGreen, activeFamilies(s).length, choicesToday(s));
       if (festivalDecor.group) animateFestivalDecor(festivalDecor.group, t, frac);
+      paradeCart.update(s.map, paradeHead(s, frac), festivalDecor.group?.getObjectByName('paradeCart'));
       const frameDt = Math.min(0.5, t - lastFrame);
       const speedFactor = store.speed === 'paused' ? 0 : 1;
       walkers.prune(villagerMeshes);
@@ -1459,7 +1463,8 @@ export function VillageView() {
         // Heard as the tool comes down or the hand reaches out, if they are at it (not still walking there), in sight and near the camera.
         const atWork = speedFactor && g.visible && g.userData.doing === activity;
         const sound = atWork ? soundMade(v, activity, lastFrame, t) : null;
-        if (sound || (atWork && activity === 'fiddle')) {
+        const piping = speedFactor && g.visible && marchingMusician(s, v, frac);
+        if (sound || piping || (atWork && activity === 'fiddle')) {
           const heard = heardFrom(listener, g.position.x, g.position.z);
           if (heard && sound) audioRef.current?.work(sound, heard);
           else if (heard && heard.gain > (fiddler?.gain ?? 0)) fiddler = heard;
