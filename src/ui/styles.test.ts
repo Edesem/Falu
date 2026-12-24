@@ -294,6 +294,13 @@ describe('the build menu on a phone', () => {
   });
 });
 
+describe('market day with many goods', () => {
+  it('scrolls the goods under a fixed header beside the villages, so the foot stays in view', () => {
+    expect(css).toMatch(/@media \(min-width: 661px\) \{[^@]*\.goods-scroll \{[^}]*overflow-y: auto/);
+    expect(css).toMatch(/\.goods-scroll thead th \{[^}]*position: sticky/);
+  });
+});
+
 describe('market day with many neighbours', () => {
   it('scrolls inside the window, so the close button can always be reached', () => {
     const market = declarationsFor('.app .modal.market');

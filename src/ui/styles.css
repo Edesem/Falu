@@ -222,6 +222,12 @@ button:disabled .coin { opacity: 0.45; }
   .app .market-tabs button { padding-block: 3px; }
   .market-tabs { gap: 6px; }
 }
+/* More goods than the window holds: they scroll under their header, and the foot stays in view. */
+@media (min-width: 661px) {
+  .market-body { min-height: min(calc(var(--goods) * 33px + 80px), calc(100dvh - 190px)); }
+  .goods-scroll { max-height: calc(100dvh - 250px); overflow-y: auto; }
+  .goods-scroll thead th { position: sticky; top: 0; z-index: 1; background: var(--parch); }
+}
 
 .village-name small { opacity: 0.7; font-size: 11px; }
 .hints {

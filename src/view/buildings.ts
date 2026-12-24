@@ -816,7 +816,7 @@ function orchard(g: THREE.Group, b: Building, look: BuildingLook, fill: number):
   const planted = Math.ceil(n * n * fill);
   const trunk = look.young ? 0.14 : 0.28;
   const r = look.young ? 0.11 : 0.27;
-  const leaf = look.season === 'autumn' ? '#b08a2e' : look.season === 'spring' ? '#e9e2d8' : '#4f8a34';
+  const leaf = look.season === 'autumn' ? '#8f8a2e' : look.season === 'spring' ? '#6f9e42' : '#4f8a34';
   for (let i = 0; i < planted; i++) {
     const x = -b.w / 2 + (Math.floor(i / n) + 0.5) * (b.w / n);
     const z = -b.h / 2 + ((i % n) + 0.5) * (b.h / n);
@@ -826,9 +826,12 @@ function orchard(g: THREE.Group, b: Building, look: BuildingLook, fill: number):
       continue;
     }
     part(trees, geo(`crown${r}`, () => new THREE.IcosahedronGeometry(r, 1)), mat(leaf, { rough: 0.9 }), x, trunk + r * 0.7, z);
-    if (look.young || look.season === 'spring') continue;
-    for (const [dx, dy, dz] of [[0.9, 0, 0.1], [-0.7, -0.4, 0.5], [0, -0.3, -0.95], [-0.5, 0.5, -0.6]]) {
-      part(trees, geo('orchardFruit', () => new THREE.IcosahedronGeometry(0.035, 0)), mat(i % 2 ? '#c0392b' : '#6b2d6e', { rough: 0.6 }), x + dx * r, trunk + r * 0.7 + dy * r, z + dz * r);
+    if (look.young) continue;
+    // Blossom in spring; apples and plums, row about, the rest of the warm year.
+    const spring = look.season === 'spring';
+    const dot = spring ? '#f3e6e8' : i % 2 ? '#c0392b' : '#6b2d6e';
+    for (const [dx, dy, dz] of [[0.9, 0, 0.1], [-0.7, -0.4, 0.5], [0, -0.3, -0.95], [-0.5, 0.5, -0.6], [0.3, 0.9, 0.2], [0.3, 0.2, 0.92]]) {
+      part(trees, geo('orchardFruit', () => new THREE.IcosahedronGeometry(0.035, 0)), mat(dot, { rough: 0.6 }), x + dx * r, trunk + r * 0.7 + dy * r, z + dz * r);
     }
   }
 }
