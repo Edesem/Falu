@@ -1,7 +1,7 @@
 import balance from './balance.json';
 import { buildingCost } from './building';
 import type { BuildingKind, HouseOptions } from './map';
-import { activeFamilies, familyOf, type Culture, type GameState, type Resources } from './state';
+import { activeFamilies, addLog, familyOf, type Culture, type GameState, type Resources } from './state';
 
 const C = balance.cultures;
 export const CULTURES: Culture[] = ['hungarian', 'romanian', 'roma', 'saxon'];
@@ -25,9 +25,12 @@ export function claimIdentity(state: GameState, culture: Culture): string | null
 }
 
 export interface Perks {
+  saxonFamilies: number;
+  /** How much of the Saxon perks the village has: 0, part (one family) or 1 (two or more, or a Saxon village). */
+  saxonShare: number;
   /** Fraction off building costs (Saxon neighbourhood help). */
   saxonBuild: number;
-  /** 0 = no spoilage (Saxon church store), 1 = normal. */
+  /** Part of the food that still spoils: 0 with the Saxon church store, 1 without. */
   spoilageFactor: number;
   /** A Roma clay digger makes bricks: houses need less clay. */
   romaBricks: boolean;
@@ -35,13 +38,31 @@ export interface Perks {
 
 export function activePerks(state: GameState): Perks {
   const saxons = activeFamilies(state).filter((f) => f.culture === 'saxon').length;
-  // Saxon help (cheaper building, the church store) needs 2+ Saxon families or a Saxon village.
-  const saxonPerks = state.identity === 'saxon' || saxons >= C.saxonFamiliesForPerks;
+  // Saxon help (cheaper building, the church store, recovery) is full with 2+ Saxon families or in a Saxon village.
+  const full = state.identity === 'saxon' || saxons >= C.saxonFamiliesForPerks;
+  const saxonShare = full ? 1 : saxons > 0 ? C.partialPerk : 0;
   return {
-    saxonBuild: saxonPerks ? C.saxonBuildDiscount : 0,
-    spoilageFactor: saxonPerks ? 0 : 1,
+    saxonFamilies: saxons,
+    saxonShare,
+    saxonBuild: saxonShare * C.saxonBuildDiscount,
+    spoilageFactor: 1 - saxonShare,
     romaBricks: state.villagers.some((v) => v.job === 'clayDigger' && familyOf(state, v).culture === 'roma'),
   };
+}
+
+/** How much faster everyone works while a Saxon village recovers from a hard winter. */
+export function recoveryBonus(state: GameState): number {
+  if (state.day >= (state.recoveryUntilDay ?? 0)) return 0;
+  return activePerks(state).saxonShare * C.saxonRecoveryBonus;
+}
+
+/** At the start of spring: a winter with enough cold or hungry days opens the recovery, which lasts through spring. */
+export function startRecovery(state: GameState): void {
+  if ((state.hardWinterDays ?? 0) >= C.hardWinterDays) {
+    state.recoveryUntilDay = state.day + balance.daysPerSeason;
+    if (recoveryBonus(state) > 0) addLog(state, 'people', 'After a hard winter the Saxon neighbours pull together: everyone works faster this spring.');
+  }
+  state.hardWinterDays = 0;
 }
 
 /**
