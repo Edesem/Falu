@@ -351,6 +351,14 @@ describe('the Székely gate', () => {
     expect(panel.getCenter(new THREE.Vector3()).x).toBeCloseTo(door.getCenter(new THREE.Vector3()).x, 3);
   });
 
+  it('keeps the inscription clear of the panel over the walkers’ door', () => {
+    const g = buildingModelUnmerged(state, { ...house, house: { ...upgraded, inscription: 'BÉKE A BEJÖVŐNEK' } }, look(szekely));
+    g.updateMatrixWorld(true);
+    expect(boxOfName(g, 'gateInscription').intersectsBox(boxOfName(g, 'gatePanel'))).toBe(false);
+    expect(boxOfName(g, 'gateInscription').min.y).toBeGreaterThanOrEqual(boxOfName(g, 'gatePanel').max.y - 1e-4);
+    expect(boxOfName(g, 'gateInscription').max.y).toBeLessThan(boxOfName(g, 'gateRoof').min.y);
+  });
+
   it('has a cart way far wider than its walkers’ door', () => {
     const g = build(szekely);
     expect(named(g, 'gateLeaf')).toBe(2);
@@ -377,6 +385,16 @@ describe('a Kalotaszeg long house', () => {
       g.updateMatrixWorld(true);
       const body = g.getObjectByName('body')!;
       const stitches = meshesNamed(g, 'embroidery').map((o) => new THREE.Box3().setFromObject(o, true));
+      // Each side wall's stitches stand just outside it, not buried in it.
+      for (const w of model.windows.filter((w) => w.face === 'left' || w.face === 'right')) {
+        const at = body.localToWorld(longHouseSpot(w.position, size === 'large'));
+        const near = stitches.filter((b) => b.getCenter(new THREE.Vector3()).distanceTo(at) < 0.11);
+        expect(near.length).toBeGreaterThanOrEqual(2);
+        // The marker is 3 cm off the wall and the shutters' faces 1 cm off it.
+        const inward = 0.02 * (size === 'large' ? 1.1 : 1) * body.getWorldScale(new THREE.Vector3()).x;
+        const out = w.face === 'right' ? 1 : -1;
+        for (const b of near) expect(out * (at.x - b.getCenter(new THREE.Vector3()).x)).toBeCloseTo(inward, 2);
+      }
       for (const w of model.windows.filter((w) => w.face === 'front')) {
         const at = body.localToWorld(longHouseSpot(w.position, size === 'large'));
         // One on each shutter, just off the window, and flat against the wall.

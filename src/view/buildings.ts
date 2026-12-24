@@ -413,7 +413,8 @@ function szekelyGate(g: THREE.Object3D, color: string, season: Season, x: number
   part(gg, box(0.34, 0.085, 0.07), wood, 0, 0.41, 0).name = 'gateDovecote';
   for (let i = -3; i <= 3; i++) part(gg, box(0.02, 0.028, 0.074), hole, i * 0.045, 0.41, 0);
   part(gg, box(0.38, 0.03, 0.11), season === 'winter' ? mat(SNOW) : mat('#7a5236', { map: 'shingle' }), 0, 0.467, 0).name = 'gateRoof';
-  if (inscription) nameBoard(gg, inscription, 0.3, -0.035);
+  // Across the beam, above the braces and the panel.
+  if (inscription) nameBoard(gg, inscription, 0.352, -0.042);
 }
 
 /** A tall gate of bare timber, braced and uncarved, its beam in the family's colour. */
