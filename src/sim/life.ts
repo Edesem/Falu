@@ -208,7 +208,10 @@ function marry(state: GameState, man: Villager, woman: Villager): void {
   man.spouseId = woman.id;
   // Her coming-of-age wish belonged to her old family's household; an idle bride takes up his family's trade.
   state.decisions = state.decisions.filter((d) => d.villagerId !== woman.id);
-  if (woman.job === 'idle' && ageGroupOf(woman) === 'adult') joinFamilyTrade(state, woman);
+  // Away on an errand she only looks idle: the job she held is hers, and a bride who had none joins once she is back.
+  const errand = state.events.away.find((a) => a.villagerId === woman.id);
+  if (errand) errand.joinTrade = errand.job === 'idle' && !errand.order;
+  else if (woman.job === 'idle' && ageGroupOf(woman) === 'adult') joinFamilyTrade(state, woman);
   addLog(state, 'love', `${bride} married ${fullName(state, man)} and joined ${familyName(familyOf(state, man))}.`, { chronicle: true });
   if (!state.villagers.some((x) => x.familyId === oldFamily)) endFamilyLine(state, oldFamily);
 }
