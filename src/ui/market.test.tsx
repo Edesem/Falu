@@ -172,6 +172,17 @@ describe('MarketDay readability', () => {
     for (const row of rows) expect(row.querySelector('.good-icon .icon')).not.toBeNull();
   });
 
+  it('shows food, wood, cloth and wine as coloured pictures, and the other goods as icons', () => {
+    const { store, dialog } = openedMarket();
+    // Bread, cheese and wine are only traded once they are learned.
+    store.state.progression.taken.push(...Object.values(balance.products).flatMap((p) => ('learnedWith' in p ? [p.learnedWith] : [])));
+    show(new RegExp(`^${store.state.neighbours[1].name}`));
+    const table = within(dialog).getByRole('table');
+    const width = (good: string) => table.querySelector(`.good-icon[data-good="${good}"] svg`)?.getAttribute('width');
+    for (const good of ['food', 'wood', 'cloth', 'wine']) expect(width(good), good).toBe('24');
+    for (const good of ['stone', 'bread', 'cheese']) expect(width(good), good).toBe('18');
+  });
+
   it('shows the purse with a coin and how much of each good you have', () => {
     const { store, dialog } = openedMarket();
     const purse = within(dialog).getByTestId('purse');

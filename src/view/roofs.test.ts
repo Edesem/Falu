@@ -47,6 +47,17 @@ describe('a hipped roof', () => {
     expect(volume).toBeGreaterThan(0);
   });
 
+  it('covers the end wall where the street eave stops at it', () => {
+    const g = new THREE.Group();
+    hippedRoof(g, hw, len, wallTop, rise, mat('#7a5236'), mat('#8a6040'), 0.07, 1, 0, 1);
+    g.updateMatrixWorld(true);
+    for (const x of [0, hw * 0.5, hw * 0.95]) {
+      const from = new THREE.Vector3(x, 5, -len / 2 + 0.002);
+      const [hit] = new THREE.Raycaster(from, new THREE.Vector3(0, -1, 0)).intersectObject(meshNamed(g, 'roofSlope'));
+      expect(hit.point.y, `at ${x}`).toBeGreaterThanOrEqual(wallTop);
+    }
+  });
+
   it('shares its geometry between houses alike', () => {
     expect(meshNamed(roofed(0.45), 'roofSlope').geometry).toBe(meshNamed(roofed(0.45), 'roofSlope').geometry);
   });

@@ -11,6 +11,7 @@ import { lowStocks, type LowStock } from '../sim/stockWarnings';
 import { upgradeCost, upgradeLevel, UPGRADE_IDS, type UpgradeId } from '../sim/upgrades';
 import { goodName, stockOf } from '../sim/workshops';
 import type { GameState, Job, Resource } from '../sim/state';
+import { GOOD_PICTURES, GoodPicture, type PicturedGood } from './goodPictures';
 import { Coin, Icon, type IconName } from './icons';
 import { fmt, neighbourSizeLabel, peopleLabel, RESOURCE_LABELS } from './labels';
 import { RADIO_KEYS } from './radioKeys';
@@ -22,26 +23,27 @@ const STEP = 10;
 /** A basic resource's label, or a product's name. */
 const labelOf = (g: string) => RESOURCE_LABELS[g as Resource] ?? goodName(g);
 
-/** One picture for each thing the market trades, on a plate of its own colour (`.good-icon` in the styles). */
+/**
+ * One icon for each thing the market trades, on a plate of its own colour (`.good-icon` in the styles). Food, wood,
+ * cloth and wine have a coloured picture instead (`GOOD_PICTURES`).
+ */
 const GOOD_ICONS: Record<string, IconName> = {
-  food: 'carrot',
-  wood: 'log',
   reed: 'reedCutter',
   clay: 'pot',
   stone: 'rock',
-  cloth: 'bolt',
   bread: 'baker',
   embroidery: 'embroiderer',
   cheese: 'cheesemaker',
-  wine: 'vintner',
   salt: 'saltBoiler',
 };
+
+const isPictured = (good: string): good is PicturedGood => good in GOOD_PICTURES;
 
 /** `named` where no words beside the picture say what it is. */
 function GoodIcon({ good, named }: { good: Good; named?: boolean }) {
   return (
     <span className="good-icon" data-good={good} title={labelOf(good)} role={named ? 'img' : undefined} aria-label={named ? labelOf(good) : undefined}>
-      <Icon name={GOOD_ICONS[good] ?? 'product'} />
+      {isPictured(good) ? <GoodPicture good={good} /> : <Icon name={GOOD_ICONS[good] ?? 'product'} />}
     </span>
   );
 }

@@ -267,6 +267,29 @@ describe('species by elevation', () => {
     }
   });
 
+  it('never has less spruce on the same land with a lower tree line', () => {
+    const map = generateMap(5, undefined, styles.hilly);
+    let lower = 0;
+    let higher = 0;
+    for (let x = -40; x < map.width + 40; x += 3) {
+      for (let z = -40; z < map.height + 40; z += 3) {
+        const low = treeSpeciesAt({ ...map, treeLine: 0.7 }, x, z);
+        const high = treeSpeciesAt({ ...map, treeLine: 5 }, x, z);
+        if (high === 'spruce') expect(low).toBe('spruce');
+        if (low === 'spruce') lower++;
+        if (high === 'spruce') higher++;
+      }
+    }
+    expect(lower).toBeGreaterThan(higher);
+  });
+
+  it('gives a map without a tree line of its own, as in older saves, the one it had', () => {
+    const map = generateMap(5, undefined, styles.hilly);
+    for (let x = -40; x < map.width + 40; x += 3) {
+      for (let z = -40; z < map.height + 40; z += 3) expect(treeSpeciesAt(map, x, z)).toBe(treeSpeciesAt({ ...map, treeLine: 1.5 }, x, z));
+    }
+  });
+
   it('does not follow building pads, which only level the ground', () => {
     const map = generateMap(5);
     const padded = { ...map, pads: [{ x: 40, y: 30, w: 10, h: 10, rot: 0, level: 9, blend: 3 }] } as unknown as GameMap;
