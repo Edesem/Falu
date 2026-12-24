@@ -15,7 +15,7 @@ const DOORSTEP = 0.66;
 
 /**
  * Where a house's side door is, in the house's own frame (x to the side, z from the street back). The numbers follow the
- * drawing: the Blender long house for a porch under thatch, the house built in code for every other (a test compares).
+ * drawing: the Blender long house for a porch under thatch (some cultures build it in code at the same size), the house built in code for every other (a test compares).
  */
 function sideDoorLocal(house: Building['house']): [number, number] {
   const large = house?.size === 'large';

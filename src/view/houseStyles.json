@@ -18,8 +18,10 @@
     "checked": false
   },
   "saxon": {
-    "facade": "stepped",
-    "source": "docs/game-design.md, house customisation decision 2; not yet checked against a museum source",
+    "facade": "plasterGable",
+    "roof": { "hip": 0.45 },
+    "longHouse": false,
+    "source": "https://commons.wikimedia.org/wiki/File:House_in_Viscri_-_panoramio_(3).jpg and https://commons.wikimedia.org/wiki/File:Viscri_L%C3%A2nkgass.JPG (plastered gable fronts, half-hipped roof)",
     "checked": false
   },
   "roma": {}

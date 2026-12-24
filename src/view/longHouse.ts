@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { HouseOptions } from '../sim/map';
+import type { HouseStyle } from './houseStyles';
 import { markShared, part } from './materials';
 
 /**
@@ -25,8 +26,8 @@ export interface LongHouseModel {
 export const LONG_HOUSE = { hw: 0.23, length: 0.8, shiftZ: 0.03 };
 
 /** A house with a porch and a thatched roof is a long house: the porch and the thatch are part of the model. */
-export function usesLongHouse(opts: HouseOptions | undefined): boolean {
-  return !!opts && opts.porch && opts.roof === 'thatch';
+export function usesLongHouse(opts: HouseOptions | undefined, style: Pick<HouseStyle, 'longHouse'> = {}): boolean {
+  return !!opts && opts.porch && opts.roof === 'thatch' && style.longHouse !== false;
 }
 
 /** How bright the thatch is, 0 to 1, from the house's roof tint (0.85 to 1.1 in houseVariety): the whole range, so no two shades of roof merge. */
