@@ -286,6 +286,8 @@ export interface Villager {
   /** Stored for people born in the game; older saves fall back to the given name. */
   sex?: 'f' | 'm';
   spouseId?: number;
+  /** Lost a husband or wife and has not married again: they dress in dark clothes. */
+  widowed?: boolean;
   /** Courting since the winter spinning evenings; they marry in spring. */
   betrothedId?: number;
   betrothedOnDay?: number;

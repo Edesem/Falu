@@ -60,6 +60,17 @@ describe('save and load', () => {
     expect(erzsebet.spouseId).toBeUndefined();
   });
 
+  it('a mother left without a husband in an older save loads as widowed', () => {
+    const s = createFullVillage();
+    const mother = s.villagers.find((v) => v.name === 'Erzsébet')!;
+    s.villagers = s.villagers.filter((v) => v.id !== mother.spouseId);
+    mother.spouseId = undefined;
+    s.villagers.push({ id: s.nextId++, familyId: mother.familyId, name: 'Kati', age: 4, job: 'idle', skills: {}, motherId: mother.id });
+    const loaded = deserialize(serialize(s));
+    expect(loaded.villagers.find((v) => v.id === mother.id)!.widowed).toBe(true);
+    expect(loaded.villagers.find((v) => v.name === 'Anna')!.widowed).toBeUndefined();
+  });
+
   it('a save made before villages had names loads with the default name and a location', () => {
     const s = createFullVillage(3) as Partial<GameState>;
     delete s.villageName;
