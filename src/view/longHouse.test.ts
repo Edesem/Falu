@@ -62,6 +62,22 @@ describe('which houses are long houses', () => {
   });
 });
 
+describe('a large house’s roof', () => {
+  it('only has its ridge longer: the back slope keeps its shape', async () => {
+    const model = await modelFromDisk();
+    const thatch = model.parts.find((p) => p.name === 'thatch')!.geometry.getAttribute('position');
+    const holder = new THREE.Group();
+    const material = new THREE.MeshBasicMaterial();
+    const built = addLongHouse(holder, { ...model, parts: model.parts.filter((p) => p.name === 'thatch') }, { thatch: material }, true);
+    const large = (built.children[0] as THREE.Mesh).geometry.getAttribute('position');
+    for (let i = 0; i < thatch.count; i++) {
+      // Everything of the back slope, from the ridge's end on, moves back together; the front hip stays.
+      if (thatch.getZ(i) >= 0.15) expect(large.getZ(i) - thatch.getZ(i)).toBeCloseTo(LARGE_HOUSE_EXTRA);
+      if (thatch.getZ(i) <= -0.05) expect(large.getZ(i)).toBeCloseTo(thatch.getZ(i));
+    }
+  });
+});
+
 describe('reading the model file', () => {
   it('gives one geometry per material, the chimney smoke spot and the windows with the wall they are in', async () => {
     const model = await modelFromDisk();
@@ -344,7 +360,8 @@ describe('a house built from the model', () => {
       expect(long.meshes).toBeLessThanOrEqual(30);
       expect(long.box.min.z).toBeGreaterThan(plain.box.min.z - 0.06);
       // It stands further from the street (`PORCH_SETBACK`), and still short of the plot's back fence.
-      expect(long.box.max.z).toBeLessThan(plain.box.max.z + PORCH_SETBACK + 0.06);
+      // Its back hip overhangs as far as its sides, further than a plain house's.
+      expect(long.box.max.z).toBeLessThan(plain.box.max.z + PORCH_SETBACK + 0.2);
       expect(long.box.max.z - long.b.y).toBeLessThan(BACK_FENCE);
       expect(long.box.min.x).toBeGreaterThan(plain.box.min.x - 0.06);
       expect(long.box.max.x).toBeLessThan(plain.box.max.x + 0.06);

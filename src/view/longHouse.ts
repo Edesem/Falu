@@ -43,6 +43,8 @@ export function thatchShade(roofTint: number): number {
 export const LARGE_HOUSE_EXTRA = 0.91;
 /** Behind the yard door (it ends at 0.38) and before the end of the walls (0.4), so no door or window is pulled long. */
 const STRETCH_FROM = 0.385;
+/** The thatch is cut further forward, behind the chimney and before its back hip begins, so only the ridge grows longer. */
+const THATCH_STRETCH_FROM = 0.08;
 
 export function longHouseScale(large: boolean): THREE.Vector3 {
   return large ? new THREE.Vector3(1.1, 1, 1) : new THREE.Vector3(1, 1, 1);
@@ -58,12 +60,12 @@ export function longHouseSpot(p: THREE.Vector3, large: boolean): THREE.Vector3 {
 const stretchedGeometry = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
 
 /** The part's geometry with its back end pulled out (one copy per part, shared by every large house). */
-function stretched(g: THREE.BufferGeometry): THREE.BufferGeometry {
+function stretched(g: THREE.BufferGeometry, from: number): THREE.BufferGeometry {
   let out = stretchedGeometry.get(g);
   if (!out) {
     out = markShared(g.clone());
     const at = out.getAttribute('position') as THREE.BufferAttribute;
-    for (let i = 0; i < at.count; i++) if (at.getZ(i) > STRETCH_FROM) at.setZ(i, at.getZ(i) + LARGE_HOUSE_EXTRA);
+    for (let i = 0; i < at.count; i++) if (at.getZ(i) > from) at.setZ(i, at.getZ(i) + LARGE_HOUSE_EXTRA);
     at.needsUpdate = true;
     out.computeBoundingBox();
     out.computeBoundingSphere();
@@ -147,6 +149,6 @@ export function addLongHouse(parent: THREE.Object3D, m: LongHouseModel, style: R
   holder.scale.copy(longHouseScale(large));
   holder.position.z = LONG_HOUSE.shiftZ;
   parent.add(holder);
-  for (const p of m.parts) part(holder, large ? stretched(p.geometry) : p.geometry, style[p.name] ?? style.darkwood);
+  for (const p of m.parts) part(holder, large ? stretched(p.geometry, p.name === 'thatch' ? THATCH_STRETCH_FROM : STRETCH_FROM) : p.geometry, style[p.name] ?? style.darkwood);
   return holder;
 }
