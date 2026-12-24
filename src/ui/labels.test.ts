@@ -42,5 +42,7 @@ describe('peopleLabel', () => {
     expect(peopleLabel('hungarian', 'szek')).toBe('Hungarian (Szék)');
     expect(peopleLabel('hungarian', 'kalotaszeg', 'Nyírfalva')).toBe('Hungarian (Kalotaszeg), from Nyírfalva');
     expect(peopleLabel('saxon')).toBe('Saxon');
+    // A village saved before neighbours had names of their own.
+    expect(peopleLabel('saxon', undefined, 'The Saxon market town')).toBe('Saxon, from the Saxon market town');
   });
 });

@@ -71,7 +71,7 @@ export const CULTURE_LABELS: Record<Culture, string> = {
 
 /** A family's or village's people: a Hungarian one with its regional style, and a newcomer with where it comes from. */
 export function peopleLabel(culture: Culture, style?: HungarianStyle, from?: string): string {
-  return `${CULTURE_LABELS[culture]}${style ? ` (${STYLE_NAMES[style]})` : ''}${from ? `, from ${from}` : ''}`;
+  return `${CULTURE_LABELS[culture]}${style ? ` (${STYLE_NAMES[style]})` : ''}${from ? `, from ${from.replace(/^The /, 'the ')}` : ''}`;
 }
 
 export function fmt(n: number): string {
