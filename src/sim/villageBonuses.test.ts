@@ -206,3 +206,16 @@ describe('no craft identity beats another at everything', () => {
   });
 });
 
+
+describe('a Székely village’s carvers', () => {
+  it('carve 15% more, and win a name for it faster', () => {
+    const s = village('hungarian', 'Székelyföld');
+    s.families.forEach((f) => (f.culture = 'hungarian'));
+    const before = craftBonus(s, 'carver');
+    s.identity = 'hungarian';
+    s.identityStyle = 'szekely';
+    expect(craftBonus(s, 'carver') / before).toBeCloseTo(1.15);
+    addFame(s, 'carving', 8);
+    expect(famePoints(s, 'carving')).toBeCloseTo(8 * (1 + V.fameBoost));
+  });
+});

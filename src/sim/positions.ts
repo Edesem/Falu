@@ -1,3 +1,4 @@
+import { sexOf } from './names';
 import { isGone } from './away';
 import { findSite, siteDone } from './sites';
 import balance from './balance.json';
@@ -44,6 +45,7 @@ const WORK_BUILDING: Partial<Record<string, BuildingKind>> = {
   vintner: 'vineyard',
   saltBoiler: 'saltWorks',
   pondKeeper: 'fishPond',
+  carver: 'carverWorkshop',
 };
 
 export const homeOf = (s: GameState, v: Villager): Point => homePoint(s, v);
@@ -271,7 +273,21 @@ export function festivalDancing(s: GameState, v: Villager, dayFraction: number):
 export function festivalMasked(s: GameState, v: Villager, dayFraction: number): boolean {
   const id = festivalIdToday(s);
   if (!id || !festivalById(id).masks || !festivalEvening(s, v, dayFraction) || dayFraction >= partsAt(s)) return false;
-  return preparedToday(s, 'masks') || festivalDancing(s, v, Math.max(dayFraction, hoursOn(s.day).gatherAt));
+  return preparedToday(s, 'masks') || preparedToday(s, 'workshopMasks') || festivalDancing(s, v, Math.max(dayFraction, hoursOn(s.day).gatherAt));
+}
+
+/**
+ * Whether this villager wears a flower crown at this fraction of the day, from leaving work to the end of the Midsummer
+ * evening: a Romanian family's unmarried young women always, and every girl from six and every unmarried young woman
+ * once the wreaths were made.
+ */
+export function festivalCrowned(s: GameState, v: Villager, dayFraction: number): boolean {
+  const id = festivalIdToday(s);
+  if (!id || !festivalById(id).crowns || sexOf(v) !== 'f' || !festivalEvening(s, v, dayFraction) || dayFraction >= partsAt(s)) return false;
+  // Unmarried, betrothed or not; a widow is no maiden.
+  const young = v.spouseId === undefined && !v.widowed && v.age >= balance.life.marriageAge[0] && v.age <= balance.life.marriageAge[1];
+  if (young && s.families.find((f) => f.id === v.familyId)?.culture === 'romanian') return true;
+  return preparedToday(s, 'wreaths') && (young || (v.age >= balance.festival.crownFromAge && v.age < balance.life.marriageAge[0]));
 }
 
 export { standingSpot };

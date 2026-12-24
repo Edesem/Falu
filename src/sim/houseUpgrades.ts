@@ -6,6 +6,7 @@ import { DEFAULT_HOUSE } from './map';
 import { nodeById } from './progression';
 import { RESOURCES, addLog, type GameState, type Resources } from './state';
 import { isWorn } from './upkeep';
+import { addStock, hasLearned, stockOf } from './workshops';
 
 export type UpgradeId = 'largerHouse' | 'porch' | 'carvedGate' | 'whitewash' | 'shingleRoof' | 'thatchRoof';
 /** What builders can be at on a finished house: an upgrade, or mending a worn one. */
@@ -19,7 +20,12 @@ export interface UpgradeSpec {
   /** Builder points to raise it (a house is 300). */
   points: number;
   cost: Partial<Resources>;
+  /** A price in products, taken instead of `cost` whenever the stores hold all of it (carvings for a gate). */
+  altCost?: Price;
 }
+
+/** Amounts of resources or products. */
+export type Price = Partial<Record<string, number>>;
 
 /** An upgrade the builders are raising on a finished house; the house shows the old look until it is done. */
 export interface PendingUpgrade {
@@ -30,6 +36,8 @@ export interface PendingUpgrade {
   value?: string;
   /** The text carved on a gate. */
   inscription?: string;
+  /** What was paid, when it was not the upgrade's usual cost. */
+  paid?: Price;
 }
 
 export const HOUSE_UPGRADES = balance.houseUpgrades.list as UpgradeSpec[];
@@ -47,6 +55,20 @@ const busyWith = (u: PendingUpgrade) => (u.id === 'repair' ? 'The builders are a
 
 export function upgradeCost(id: UpgradeId): Partial<Resources> {
   return { ...specOf(id)!.cost };
+}
+
+const holds = (state: GameState, price: Price) => Object.entries(price).every(([id, n]) => stockOf(state, id) >= n!);
+
+/** What ordering the upgrade would take from the stores as they are now. */
+export function housePrice(state: GameState, id: UpgradeId): Price {
+  const spec = specOf(id)!;
+  return spec.altCost && holds(state, spec.altCost) ? spec.altCost : spec.cost;
+}
+
+/** The other price of an upgrade, once the village can make its goods but does not hold them all yet. */
+export function otherPrice(state: GameState, id: UpgradeId): Price | null {
+  const alt = specOf(id)!.altCost;
+  return alt && !holds(state, alt) && Object.keys(alt).every((good) => hasLearned(state, good)) ? alt : null;
 }
 
 /** Why this house cannot take the upgrade as it stands (already has it), or null. */
@@ -80,7 +102,7 @@ export function upgradeProblem(state: GameState, buildingId: number, id: Upgrade
   if ([...inscriptionOf(id, inscription)].length > balance.houseUpgrades.maxInscription) return `The inscription is too long (at most ${balance.houseUpgrades.maxInscription} letters)`;
   const have = haveProblem(b.house ?? DEFAULT_HOUSE, id, value);
   if (have) return have;
-  return canAfford(state, spec.cost) ? null : 'Not enough materials';
+  return holds(state, housePrice(state, id)) ? null : 'Not enough materials';
 }
 
 /** The player orders an upgrade on a finished house: checked and paid now, raised by builders over the next days. */
@@ -89,8 +111,10 @@ export function upgradeHouse(state: GameState, buildingId: number, id: UpgradeId
   if (problem) return problem;
   const b = state.buildings.find((x) => x.id === buildingId)!;
   const spec = specOf(id)!;
-  for (const r of RESOURCES) state.resources[r] -= spec.cost[r] ?? 0;
+  const price = housePrice(state, id);
+  for (const [good, n] of Object.entries(price)) addStock(state, good, -n!);
   const pending: PendingUpgrade = { id, progress: 0, required: spec.points };
+  if (price !== spec.cost) pending.paid = { ...price };
   if (id === 'whitewash') pending.value = value;
   const text = inscriptionOf(id, inscription);
   if (text) pending.inscription = text;
@@ -121,8 +145,7 @@ export function cancelHouseUpgrade(state: GameState, buildingId: number): string
   const b = state.buildings.find((x) => x.id === buildingId);
   const u = b?.upgrade;
   if (!b || !u) return 'Nothing to call off here';
-  const { cost } = houseWork(u.id);
-  for (const r of RESOURCES) state.resources[r] += cost[r] ?? 0;
+  for (const [good, n] of Object.entries(u.paid ?? houseWork(u.id).cost)) addStock(state, good, n!);
   delete b.upgrade;
   return null;
 }
