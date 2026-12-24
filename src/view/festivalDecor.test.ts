@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { animateFestivalDecor, bonfireLevel, buildCarolLantern, buildFestivalDecor, carryCarolLantern, festivalLookFor } from './effects';
 import { wearCarnivalMask } from './masks';
+import { makePerson } from './people';
+import type { Culture, Villager } from '../sim/state';
 import { isShared } from './materials';
 import { FestivalDecorations } from './festivalDecor';
 
@@ -191,26 +193,78 @@ describe('carnival masks', () => {
     expect(masksOn(g)).toHaveLength(0);
   });
 
-  it('keeps its parts when a scene is torn down', () => {
+  const mask = (variant: number) => {
     const g = figure();
-    wearCarnivalMask(g, true, 0);
-    masksOn(g)[0].traverse((o) => {
-      const m = o as THREE.Mesh;
-      if (!m.isMesh) return;
-      expect(isShared(m.geometry)).toBe(true);
-      expect(isShared(m.material as THREE.Material)).toBe(true);
-    });
+    wearCarnivalMask(g, true, variant);
+    return masksOn(g)[0] as THREE.Mesh;
+  };
+
+  it('is drawn in one call', () => {
+    for (let variant = 0; variant < 4; variant++) {
+      const meshes: THREE.Object3D[] = [];
+      mask(variant).traverse((o) => (o as THREE.Mesh).isMesh && meshes.push(o));
+      expect(meshes).toHaveLength(1);
+    }
+  });
+
+  it('keeps its parts when a scene is torn down', () => {
+    expect(isShared(mask(0).geometry)).toBe(true);
+    expect(isShared(mask(0).material as THREE.Material)).toBe(true);
   });
 
   it('differs from one villager to the next, from shared parts', () => {
-    const [a, b] = [figure(), figure()];
-    wearCarnivalMask(a, true, 1);
-    wearCarnivalMask(b, true, 2);
-    const face = (g: THREE.Group) => masksOn(g)[0].children[0] as THREE.Mesh;
-    expect(face(a).material).not.toBe(face(b).material);
-    const c = figure();
-    wearCarnivalMask(c, true, 1);
-    expect(face(c).material).toBe(face(a).material);
-    expect(face(c).geometry).toBe(face(a).geometry);
+    const colors = (m: THREE.Mesh) => Array.from(m.geometry.getAttribute('color').array.slice(0, 3));
+    expect(colors(mask(1))).not.toEqual(colors(mask(2)));
+    expect(mask(5).geometry).toBe(mask(1).geometry);
+    expect(mask(2).material).toBe(mask(1).material);
+  });
+});
+
+describe('carnival mask horns', () => {
+  const horn = new THREE.Color('#e3d8bc');
+  /** How much of the horns a viewer in front and a little above sees, past the head and whatever is worn on it. */
+  const hornsSeen = (v: Villager, culture: Culture) => {
+    const person = makePerson(v, culture);
+    wearCarnivalMask(person, true, v.id);
+    const head = person.userData.head as THREE.Object3D;
+    person.updateMatrixWorld(true);
+    const mask = head.children.find((c) => c.userData.carnivalMask) as THREE.Mesh;
+    const position = mask.geometry.getAttribute('position');
+    const color = mask.geometry.getAttribute('color');
+    const toViewer = new THREE.Vector3(0, Math.sin(0.5), Math.cos(0.5));
+    const ray = new THREE.Raycaster();
+    const index = mask.geometry.getIndex()!;
+    const corner = (i: number) => new THREE.Vector3().fromBufferAttribute(position, i).applyMatrix4(mask.matrixWorld);
+    let seen = 0;
+    let total = 0;
+    // Points spread over every triangle of the horns: their corners alone are only the base and the tip.
+    for (let t = 0; t < index.count; t += 3) {
+      const i = index.getX(t);
+      if (Math.abs(color.getX(i) - horn.r) > 0.01 || Math.abs(color.getY(i) - horn.g) > 0.01) continue;
+      const [p0, p1, p2] = [corner(i), corner(index.getX(t + 1)), corner(index.getX(t + 2))];
+      const side = new THREE.Triangle(p0, p1, p2);
+      const normal = side.getNormal(new THREE.Vector3());
+      if (side.getArea() === 0 || normal.dot(toViewer) <= 0) continue; // turned away: not seen with or without a hat
+      for (let a = 1; a < 6; a++) {
+        for (let b = 1; a + b < 7; b++) {
+          const point = p0.clone().multiplyScalar(a / 7).addScaledVector(p1, b / 7).addScaledVector(p2, 1 - (a + b) / 7);
+          // Looked at from the viewer's side: a ray leaving a hat from inside it would not count the hat's back faces.
+          ray.set(point.addScaledVector(toViewer, 1), toViewer.clone().negate());
+          total++;
+          if (!ray.intersectObject(head, true).some((hit) => hit.object !== mask && hit.distance < 1 - 1e-5)) seen++;
+        }
+      }
+    }
+    expect(total).toBeGreaterThan(0);
+    return seen / total;
+  };
+
+  it.each(['hungarian', 'romanian', 'saxon', 'roma'] as const)('show past what a %s villager wears on the head', (culture) => {
+    for (const sex of ['m', 'f'] as const) {
+      for (const id of [2, 4, 6, 8]) {
+        const v: Villager = { id, familyId: 1, name: 'A', age: 30, sex, job: 'idle', skills: {} };
+        expect(hornsSeen(v, culture), `${sex} ${id}`).toBeGreaterThan(0.6);
+      }
+    }
   });
 });

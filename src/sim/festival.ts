@@ -285,10 +285,13 @@ export function prepareFestival(state: GameState, id: string, choiceId: string):
   return null;
 }
 
-/** Takes a choice back and refunds it in full. */
+/**
+ * Takes a choice back and refunds it in full. Also from a festival that stopped being the next one, when another came in
+ * before it (a save from before the calendar grew, or a village grown big enough to hold one more).
+ */
 export function unprepareFestival(state: GameState, id: string, choiceId: string): string | null {
   if (!state.festival.prepared?.[id]?.includes(choiceId)) return 'That is not prepared';
-  const late = preparable(state, id);
+  const late = state.festival.next?.id === id ? preparable(state, id) : null; // any other is still to come
   if (late) return late;
   refundChoices(state, id, [choiceId]);
   return null;

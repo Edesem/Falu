@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, within } from '@testing-library/react';
 import { addBuilding } from '../sim/building';
 import { createFullVillage } from '../sim/state';
 import { GameStore } from '../sim/store';
@@ -68,6 +68,22 @@ describe('FestivalPanel choices follow the next festival', () => {
     store.state.resources.wood = 10;
     renderWith(<FestivalPanel />, store);
     expect((screen.getByRole('button', { name: /A longer table and garlands: 80 wood/ }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+describe('FestivalPanel preparations for a later festival', () => {
+  it('lists what was made ready for it, and takes it back', () => {
+    setFestivalCalendar(FESTIVALS.filter((d) => d.id === 'harvest' || d.id === 'midsummer'));
+    const store = new GameStore(createFullVillage());
+    store.state.festival.next = { id: 'harvest', day: store.state.day + 5 };
+    const wood = store.state.resources.wood;
+    store.dispatch({ type: 'prepareFestival', festival: 'harvest', choice: 'table' });
+    store.state.festival.next = { id: 'midsummer', day: store.state.day + 2 };
+    renderWith(<FestivalPanel />, store);
+    const later = screen.getByRole('group', { name: /Put by for the harvest/i });
+    fireEvent.click(within(later).getByRole('button', { name: /Undo: A longer table/ }));
+    expect(store.state.resources.wood).toBe(wood);
+    expect(screen.queryByRole('group', { name: /Put by for/ })).toBeNull();
   });
 });
 
