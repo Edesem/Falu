@@ -57,14 +57,31 @@ describe('MarketDay neighbours', () => {
   it('lists every neighbour with its culture, size, personality and specialty', () => {
     const store = new GameStore(createFullVillage(4));
     store.state.neighbours = [
-      { name: 'Nyírfalva', culture: 'hungarian', specialty: 'wood', personality: 'proud', size: 'small' },
-      { name: 'Rosendorf', culture: 'saxon', specialty: 'cloth', personality: 'busy', size: 'large' },
+      { name: 'Nyírfalva', culture: 'hungarian', specialty: 'wood', personality: 'proud', size: 'small', x: 0, y: 0, foundOn: 0 },
+      { name: 'Rosendorf', culture: 'saxon', specialty: 'cloth', personality: 'busy', size: 'large', x: 0, y: 0, foundOn: 0 },
     ];
     openMarket(store.state);
     renderWith(<MarketDay />, store);
     const text = screen.getByRole('dialog').textContent;
     expect(text).toMatch(/Nyírfalva.*Hungarian small village · proud · known for wood/);
     expect(text).toMatch(/Rosendorf.*Saxon market town · busy · known for cloth/);
+  });
+});
+
+describe('MarketDay with a neighbour not yet found', () => {
+  it('has no stall for it, and sells to the one shown', () => {
+    const store = new GameStore(createFullVillage());
+    store.state.neighbours = [
+      { name: 'Nyírfalva', culture: 'hungarian', specialty: 'wood', personality: 'proud', size: 'small', x: 0, y: 0 },
+      { name: 'Rosendorf', culture: 'saxon', specialty: 'cloth', personality: 'busy', size: 'large', x: 0, y: 0, foundOn: 0 },
+    ];
+    openMarket(store.state);
+    renderWith(<MarketDay />, store);
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.textContent).not.toMatch(/Nyírfalva/);
+    const wood = store.state.resources.wood;
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Sell 10 wood/ }));
+    expect(store.state.resources.wood).toBe(wood - 10);
   });
 });
 

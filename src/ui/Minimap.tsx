@@ -46,6 +46,18 @@ export function Minimap() {
         }}
       />
       <MinimizeButton label="map" onClick={() => setMinimized(true)} />
+      {s.neighbours.map((n) =>
+        n.foundOn === undefined ? null : (
+          <button
+            key={n.name}
+            className="map-village"
+            style={{ left: `${(n.x / s.map.width) * 100}%`, top: `${(n.y / s.map.height) * 100}%` }}
+            title={n.name}
+            aria-label={`${n.name}: show`}
+            onClick={() => goTo(n.x, n.y)}
+          />
+        ),
+      )}
       {s.places.filter(isKnown).map((p) => {
         const mark = placeMark(p);
         const name = p.seenOn === undefined ? 'A rumour' : (placeDef(p.kind)?.name ?? '');
