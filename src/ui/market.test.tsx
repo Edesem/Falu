@@ -7,6 +7,7 @@ import { addFinishedChurch, addHeldFestival } from '../sim/testing/identity';
 import balance from '../sim/balance.json';
 import families from '../sim/families.json';
 import { addBuilding } from '../sim/building';
+import { BUILDING_SPECS } from '../sim/map';
 import { advanceDay } from '../sim/tick';
 import { openMarket } from '../sim/market';
 import { GameProvider } from './useGame';
@@ -33,6 +34,10 @@ function renderWith(ui: React.ReactNode, store = new GameStore(village())) {
   return store;
 }
 
+/** Turns to a village's stall, or to the upgrades and hiring. */
+const show = (name: RegExp) => fireEvent.click(screen.getByRole('tab', { name }));
+const shop = () => show(/^Upgrades and hiring/);
+
 /** The day the market opens (calendar days count from 1). */
 const MARKET = balance.market.daysOfSeason[0] - 1;
 
@@ -46,7 +51,8 @@ describe('MarketDay', () => {
     const dialog = screen.getByRole('dialog');
     expect(dialog.textContent).toMatch(/Saxon market town/);
     const wood = store.state.resources.wood;
-    fireEvent.click(within(dialog).getAllByRole('button', { name: /^Sell 10 wood/ })[2]);
+    show(new RegExp(`^${store.state.neighbours[2].name}`));
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Sell 10 wood/ }));
     expect(store.state.resources.wood).toBe(wood - 10);
     fireEvent.click(screen.getByRole('button', { name: 'Close market' }));
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -63,9 +69,15 @@ describe('MarketDay neighbours', () => {
     ];
     openMarket(store.state);
     renderWith(<MarketDay />, store);
-    const text = screen.getByRole('dialog').textContent;
-    expect(text).toMatch(/Nyírfalva.*Hungarian small village · proud · known for wood/);
-    expect(text).toMatch(/Rosendorf.*Saxon market town · busy · known for cloth/);
+    const dialog = screen.getByRole('dialog');
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual([
+      expect.stringContaining('Nyírfalva'),
+      expect.stringContaining('Rosendorf'),
+      'Upgrades and hiring',
+    ]);
+    expect(dialog.textContent).toMatch(/Hungarian \((Mezőség|Kalotaszeg|Székely|Szék|Maros-Küküllő)\) small village · proud · known for wood/);
+    show(/^Rosendorf/);
+    expect(dialog.textContent).toMatch(/Saxon market town · busy · known for cloth/);
   });
 });
 
@@ -97,7 +109,7 @@ describe('MarketDay after a spring festival', () => {
     renderWith(<MarketDay />, store);
     expect(screen.queryByRole('dialog')).toBeNull();
     act(() => void store.dispatch({ type: 'dismissFestival' }));
-    expect(screen.getByRole('dialog').textContent).toMatch(/Saxon market town/);
+    expect(screen.getByRole('dialog').textContent).toMatch(/Saxon market town|Saxon small village/);
   });
 });
 
@@ -110,6 +122,57 @@ describe('MarketDay readability', () => {
     renderWith(<MarketDay />, store);
     return { store, dialog: screen.getByRole('dialog') };
   }
+
+  it('shows one village at a time', () => {
+    const { store, dialog } = openedMarket();
+    expect(within(dialog).getAllByRole('button', { name: /^Buy 10 wood/ })).toHaveLength(1);
+    expect(screen.getByRole('tab', { selected: true }).textContent).toContain(store.state.neighbours[0].name);
+  });
+
+  it('moves between the villages with the arrow keys', () => {
+    const { store } = openedMarket();
+    fireEvent.keyDown(screen.getByRole('tab', { selected: true }), { key: 'ArrowDown' });
+    expect(screen.getByRole('tab', { selected: true }).textContent).toContain(store.state.neighbours[1].name);
+    expect(document.activeElement).toBe(screen.getByRole('tab', { selected: true }));
+  });
+
+  it('puts a coin on every price and a picture on every good', () => {
+    const { dialog } = openedMarket();
+    for (const b of within(dialog).getAllByRole('button', { name: /^(Buy|Sell) 10 / })) {
+      expect(b.querySelector('.coin')).not.toBeNull();
+    }
+    const rows = within(dialog).getAllByRole('row').slice(1);
+    expect(rows.length).toBeGreaterThan(5);
+    for (const row of rows) expect(row.querySelector('.good-icon .icon')).not.toBeNull();
+  });
+
+  it('shows the purse with a coin and how much of each good you have', () => {
+    const { store, dialog } = openedMarket();
+    const purse = within(dialog).getByTestId('purse');
+    expect(purse.textContent).toContain('500');
+    expect(purse.querySelector('.coin')).not.toBeNull();
+    const wood = within(dialog).getByRole('row', { name: /^Wood/ });
+    expect(within(wood).getByTestId('have').textContent).toBe(String(Math.round(store.state.resources.wood)));
+  });
+
+  it('marks what the village has plenty of and what it wants', () => {
+    const { store, dialog } = openedMarket();
+    const { surplus, wants } = store.state.market!.neighbours[0];
+    const rowOf = (good: string) => within(dialog).getByRole('row', { name: new RegExp(`^${good}`, 'i') });
+    expect(within(rowOf(surplus)).getByText('Plenty')).toBeTruthy();
+    expect(within(rowOf(wants)).getByText('Wanted')).toBeTruthy();
+    expect(screen.getByRole('tab', { selected: true }).textContent).toMatch(/Has.*Wants/);
+  });
+
+  it('stars a price that no other village betters', () => {
+    const { store, dialog } = openedMarket();
+    // Only this village wants wood, so it alone pays the most for it.
+    store.state.market!.neighbours.forEach((n, i) => Object.assign(n, { surplus: 'reed', wants: i === 0 ? 'wood' : 'clay' }));
+    store.state.neighbours.forEach((n) => (n.culture = 'saxon'));
+    act(() => void store.setSpeed('paused'));
+    expect(within(dialog).getByRole('button', { name: /^Sell 10 wood .*best price/ })).toBeTruthy();
+    expect(within(dialog).queryByRole('button', { name: /^Sell 10 clay .*best price/ })).toBeNull();
+  });
 
   it('shows whole-coin totals: buying as a red minus, selling as a green plus', () => {
     const { dialog } = openedMarket();
@@ -124,7 +187,7 @@ describe('MarketDay readability', () => {
   it('disables a good once the neighbour will trade no more of it, without a notice', () => {
     const { dialog } = openedMarket();
     const sell = () => within(dialog).getAllByRole('button', { name: /^Sell 10 food/ })[0];
-    for (let k = 0; k < 4; k++) fireEvent.click(sell());
+    for (let k = 0; k < 4 && !(sell() as HTMLButtonElement).disabled; k++) fireEvent.click(sell());
     expect((sell() as HTMLButtonElement).disabled).toBe(true);
     expect(within(dialog).getAllByText('0 left').length).toBe(1);
   });
@@ -216,8 +279,9 @@ describe('MarketDay notices', () => {
     store.state.resources.wood = 3;
     renderWith(<MarketDay />, store);
     const dialog = screen.getByRole('dialog');
-    for (const b of within(dialog).getAllByRole('button', { name: /^Sell 10 wood/ })) {
-      expect((b as HTMLButtonElement).disabled).toBe(true);
+    for (const tab of screen.getAllByRole('tab').slice(0, -1)) {
+      fireEvent.click(tab);
+      expect((within(dialog).getByRole('button', { name: /^Sell 10 wood/ }) as HTMLButtonElement).disabled).toBe(true);
     }
   });
 
@@ -226,6 +290,8 @@ describe('MarketDay notices', () => {
     while (store.state.day < MARKET) advanceDay(store.state);
     store.state.summary = undefined;
     renderWith(<MarketDay />, store);
+    expect(screen.getByRole('dialog').textContent).not.toMatch(/stores fill/i);
+    fireEvent.click(screen.getByRole('button', { name: 'How prices work' }));
     expect(screen.getByRole('dialog').textContent).toMatch(/stores fill|full stores/i);
   });
 });
@@ -241,6 +307,7 @@ describe('MarketDay hiring', () => {
     store.state.buildings.filter((b) => b.kind === 'house' && b.familyId === undefined).forEach((b) => (b.familyId = -1));
     prepare(store);
     renderWith(<MarketDay />, store);
+    shop();
     return screen.getByRole('button', { name: /^Hire an embroiderer family/ }) as HTMLButtonElement;
   }
   const emptyHouse = (store: GameStore) => addBuilding(store.state, 'house', { x: 20, y: 20, rot: 0 }, { done: true });
@@ -281,5 +348,72 @@ describe('MarketDay hiring', () => {
     });
     expect(hire.disabled).toBe(true);
     expect(hire.textContent).toMatch(/Not enough coins/);
+  });
+});
+
+describe('MarketDay low stocks', () => {
+  function stocked(prepare: (store: GameStore) => void = () => {}) {
+    const store = new GameStore(village());
+    while (store.state.day < MARKET) advanceDay(store.state);
+    store.state.summary = undefined;
+    Object.assign(store.state.resources, { coins: 500, food: 300, wood: 300, reed: 60, clay: 60, stone: 60 });
+    prepare(store);
+    renderWith(<MarketDay />, store);
+    return store;
+  }
+  const strip = () => screen.getByTestId('low-stocks');
+
+  it('lists nothing while the village has enough', () => {
+    stocked();
+    expect(strip().textContent).toBe('');
+  });
+
+  it('names what you are low on, with how much you have and why', () => {
+    stocked((s) => (s.state.resources.reed = 3));
+    const chip = within(strip()).getByRole('button', { name: /^Low on Reed: you have 3, a house needs \d+/ });
+    expect(chip.querySelector('.good-icon .icon')).not.toBeNull();
+    expect(chip.textContent).toBe('3');
+    const row = within(screen.getByRole('dialog')).getByRole('row', { name: /^Reed/ });
+    expect(within(row).getByTestId('have').className).toContain('low');
+  });
+
+  it('warns as soon as a sale leaves you short', () => {
+    stocked((s) => (s.state.resources.reed = BUILDING_SPECS.house.cost.reed! + 2));
+    expect(strip().textContent).toBe('');
+    fireEvent.click(screen.getByRole('button', { name: /^Sell 10 reed/ }));
+    expect(within(strip()).getByRole('button', { name: new RegExp(`^Low on Reed: you have ${BUILDING_SPECS.house.cost.reed! - 8},`) })).toBeTruthy();
+  });
+
+  it('takes you to the village that sells it cheapest', () => {
+    const store = stocked((s) => (s.state.resources.stone = 2));
+    // Only the last village has plenty of stone, so it sells it cheapest.
+    store.state.market!.neighbours.forEach((n, i) => Object.assign(n, { surplus: i === 2 ? 'stone' : 'food', wants: 'wood' }));
+    store.state.neighbours.forEach((n) => (n.culture = 'saxon'));
+    fireEvent.click(within(strip()).getByRole('button', { name: /^Low on Stone/ }));
+    expect(screen.getByRole('tab', { selected: true }).textContent).toContain(store.state.neighbours[2].name);
+    expect(document.activeElement?.getAttribute('aria-label')).toMatch(/^Buy 10 stone/);
+  });
+
+  it('marks the row it brings you to', () => {
+    stocked((s) => (s.state.resources.stone = 2));
+    fireEvent.click(within(strip()).getByRole('button', { name: /^Low on Stone/ }));
+    expect(within(screen.getByRole('dialog')).getByRole('row', { name: /^Stone/ }).className).toContain('sought');
+  });
+
+  it('cannot be pressed when no village will trade the good any more', () => {
+    stocked((s) => {
+      s.state.resources.reed = 3;
+      s.state.market!.neighbours.forEach((n) => (n.traded.reed = 1000));
+    });
+    const chip = within(strip()).getByRole('button', { name: /^Low on Reed.*no village has any left to trade/ });
+    expect((chip as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('says aloud which goods a village has and wants', () => {
+    const store = stocked();
+    const { surplus, wants } = store.state.market!.neighbours[0];
+    const tab = screen.getByRole('tab', { selected: true });
+    expect(within(tab).getByRole('img', { name: new RegExp(surplus, 'i') })).toBeTruthy();
+    expect(within(tab).getByRole('img', { name: new RegExp(wants, 'i') })).toBeTruthy();
   });
 });

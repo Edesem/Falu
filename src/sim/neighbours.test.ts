@@ -43,6 +43,19 @@ describe('generated neighbours', () => {
     expect(share('Kalotaszeg', 'romanian')).toBeGreaterThan(share('Kalotaszeg', 'hungarian'));
   });
 
+  it('some are Roma villages in every region, and the Saxon share is as it was', () => {
+    const saxon = { Barcaság: 0.5, Mezőség: 0.1, Szilágyság: 0.1, Kalotaszeg: 0.1, Székelyföld: 0.1 };
+    for (const [region, share] of Object.entries(saxon)) {
+      const mix = N.cultures[region as keyof typeof N.cultures] as Record<string, number>;
+      expect(mix.saxon, region).toBe(share);
+      expect(Object.values(mix).reduce((a, b) => a + b), region).toBeCloseTo(1);
+      const all = SEEDS.flatMap((seed) => generateNeighbours(seed, region));
+      const roma = all.filter((n) => n.culture === 'roma').length / all.length;
+      expect(roma, region).toBeGreaterThan(0.03);
+      expect(roma, region).toBeLessThan(0.15);
+    }
+  });
+
   it('have a culture mix for every region a village can lie in', () => {
     expect(Object.keys(N.cultures).sort()).toEqual([...start.regions].sort());
   });
