@@ -5,7 +5,7 @@ import { generateTerrain } from './terrain';
 import start from './start.json';
 import { createInitialState } from './state';
 
-const presets = balance.map.styles.regions as Record<string, { relief?: number; hillCount?: number; hillHeight?: number; coverRange?: number[] }>;
+const presets = balance.map.styles.regions as Record<string, { relief?: number; hillCount?: number; hillHeight?: number; coverRange?: number[]; treeLine?: number }>;
 const index = (name: string) => REGIONS.indexOf(name);
 
 describe('region terrain presets', () => {
@@ -89,5 +89,21 @@ describe('region terrain presets', () => {
 
   it('the seed rolls every region over enough seeds', () => {
     expect(new Set(Array.from({ length: 200 }, (_, s) => regionIndexFor(s + 1))).size).toBe(REGIONS.length);
+  });
+
+  it('every region has its own tree line: lowest in Székelyföld, highest in Mezőség', () => {
+    for (const r of REGIONS) expect(regionStyleFor(7, index(r)).treeLine).toBe(presets[r].treeLine);
+    const line = (r: string) => presets[r].treeLine!;
+    expect(line('Székelyföld')).toBeLessThan(line('Kalotaszeg'));
+    expect(line('Kalotaszeg')).toBeLessThan(line('Mezőség'));
+  });
+
+  it('keeps the tree line of the region when the land or the woods are chosen', () => {
+    const region = index('Mezőség');
+    expect(presets['Mezőség'].treeLine).toBeDefined();
+    for (const choice of [{ terrain: 'flat' }, { woods: 'thick' }] as const) {
+      expect(terrainStyleFor(5, { region, ...choice }).treeLine).toBe(presets['Mezőség'].treeLine);
+      expect(createInitialState(5, 'T', 'village', { region, ...choice }).map.treeLine).toBe(presets['Mezőség'].treeLine);
+    }
   });
 });
