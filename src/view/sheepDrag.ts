@@ -47,6 +47,12 @@ export class SheepDrag {
     return was;
   }
 
+  /** Gives the press up for something else (a pinch): no held-back move is left for a later release to apply. */
+  cancel(): void {
+    this.unsent = false;
+    this.end();
+  }
+
   /** Ends the press (however it ended) and says whether it had been a drag, which must not also count as a click. */
   end(): { wasActive: boolean; dragged: boolean } {
     const out = { wasActive: this.active, dragged: this.active && this.moving };

@@ -254,6 +254,46 @@ describe('the location map on a phone', () => {
   });
 });
 
+describe('a dialog on a small screen', () => {
+  it('stays inside the screen and scrolls, so its button can always be reached (#883)', () => {
+    const modal = declarationsFor('.app .modal');
+    expect(modal).toMatch(/max-height:\s*calc\(100dvh - 24px\)/);
+    expect(modal).toMatch(/overflow-y:\s*auto/);
+  });
+
+  it('measures the screen as it shows, under a phone\'s own toolbars', () => {
+    for (const sel of ['.app .modal.market', '.app .event-card']) {
+      expect(declarationsFor(sel), sel).toMatch(/max-height:\s*calc\(100dvh - 24px\)/);
+    }
+  });
+
+  it('stacks the market\'s neighbours in one column on a phone (#883)', () => {
+    expect(css).toMatch(/@media \(max-width: 660px\) \{\s*\.neighbours \{ grid-template-columns: 1fr;/);
+  });
+});
+
+describe('a landscape phone', () => {
+  const short = () => css.split('@media (max-height: 560px) and (max-width: 1080px) {')[1]?.split('\n}')[0] ?? '';
+
+  it('gives a card the column down to the dock, with the corner stepped aside (#888)', () => {
+    expect(short()).toMatch(/\.stage:has\(\.alerts > \.panel\) \.right-column \{ bottom: var\(--dock-clear\); \}/);
+    expect(short()).toMatch(/\.stage:has\(\.alerts > \.panel\) \.map-corner \{ display: none; \}/);
+  });
+
+  it('cuts the dock down to its labels, to leave the card some height (#888)', () => {
+    expect(short()).toMatch(/:root \{ --dock-clear: \d+px; \}/);
+    expect(short()).toMatch(/\.app \.dock button > :is\(\.icon, kbd\), \.app \.dock::after \{ display: none; \}/);
+  });
+});
+
+describe('the build menu on a phone', () => {
+  it('puts the house options under the list, not beside it (#889)', () => {
+    const narrow = css.split('@media (max-width: 660px) {').slice(1).map((b) => b.split('\n}')[0]).join('\n');
+    expect(narrow).toMatch(/\.build-body \{ flex-direction: column; align-items: stretch; \}/);
+    expect(narrow).toMatch(/\.build-body \.buildlist \{ flex: none; \}/);
+  });
+});
+
 describe('market day with many neighbours', () => {
   it('scrolls inside the window, so the close button can always be reached', () => {
     const market = declarationsFor('.app .modal.market');

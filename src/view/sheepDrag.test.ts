@@ -38,3 +38,16 @@ describe('SheepDrag', () => {
     expect(d.end()).toEqual({ wasActive: false, dragged: false });
   });
 });
+
+describe('a sheep press given up for a pinch', () => {
+  it('leaves no held-back move for a later release to apply', () => {
+    const drag = new SheepDrag();
+    drag.begin(1, 0, 0);
+    drag.move(50, 0);
+    drag.throttle(0);
+    drag.throttle(1); // held back
+    drag.cancel();
+    expect(drag.active).toBe(false);
+    expect(drag.takeUnsent()).toBe(false);
+  });
+});

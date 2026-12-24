@@ -302,7 +302,7 @@ function NewGame({ onStart, back }: { onStart: () => void; back: () => void }) {
         One family settles by a street in the hills. Guide them through two years: assign work, prepare for winter,
         and put on a harvest festival worth remembering.
       </p>
-      <p className="muted">Space pauses. WASD, arrow keys or left-drag to move, right-drag to rotate, scroll to zoom.</p>
+      <p className="muted">Space pauses. WASD, arrow keys or middle-drag to move, right-drag to rotate, scroll to zoom. On a touch screen, drag to move and pinch to zoom.</p>
       <button type="submit" className="primary">Found the village</button>
       </div>
     </form>

@@ -1,5 +1,6 @@
+import * as THREE from 'three';
 import { createInitialState } from '../sim/state';
-import { HeldKeys, isClick, mouseButtonsFor, ordersOnRelease, panStep, putsToolAway, selectsOnRelease, startTarget } from './cameraPan';
+import { appliesOnRelease, HeldKeys, Fingers, isClick, mouseButtonsFor, ordersOnRelease, panStep, putsToolAway, selectsOnRelease, startTarget, touchesFor } from './cameraPan';
 
 const key = (type: 'keydown' | 'keyup', code: string, init: Partial<KeyboardEvent> = {}) =>
   ({ type, code, ctrlKey: false, metaKey: false, altKey: false, target: null, preventDefault() {}, ...init }) as KeyboardEvent;
@@ -148,5 +149,58 @@ describe('Esc and the build tool', () => {
 
   it('leaves the tool alone in photo mode, where Esc only closes the photo', () => {
     expect(putsToolAway({ type: 'keydown', key: 'Escape' }, true)).toBe(false);
+  });
+});
+
+describe('fingers on the map', () => {
+  it('moves the map with one finger and zooms or turns it with two (#884)', () => {
+    expect(touchesFor(undefined)).toEqual({ ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE });
+    expect(touchesFor('plant').ONE).toBe(THREE.TOUCH.PAN);
+  });
+
+  it('leaves one finger to the path tool, which draws with it, and moves with two (#884)', () => {
+    expect(touchesFor('path')).toEqual({ ONE: null, TWO: THREE.TOUCH.DOLLY_PAN });
+  });
+
+  it('knows a finger joining one already on the map, for a pinch (#885)', () => {
+    const fingers = new Fingers();
+    expect(fingers.down({ pointerType: 'touch', pointerId: 1 })).toBe(false);
+    expect(fingers.down({ pointerType: 'touch', pointerId: 2 })).toBe(true);
+    fingers.up(2);
+    fingers.up(1);
+    // A thumb resting on a panel never came down on the map, so the next finger there is the first.
+    expect(fingers.down({ pointerType: 'touch', pointerId: 3 })).toBe(false);
+    fingers.clear();
+    expect(fingers.down({ pointerType: 'touch', pointerId: 4 })).toBe(false);
+  });
+
+  it('never takes a mouse for a finger', () => {
+    const fingers = new Fingers();
+    fingers.down({ pointerType: 'touch', pointerId: 1 });
+    expect(fingers.down({ pointerType: 'mouse', pointerId: 9 })).toBe(false);
+  });
+});
+
+describe('using a tool on the map', () => {
+  const down = { x: 10, y: 10 };
+
+  it('happens when a press that could have moved the map is let go where it started (#885)', () => {
+    expect(appliesOnRelease({ ...down, mayPan: true }, { x: 12, y: 11 }, 0)).toBe(true);
+    expect(appliesOnRelease({ ...down, mayPan: true }, { x: 60, y: 10 }, 0)).toBe(false);
+  });
+
+  it('happens wherever a plain mouse press is let go, however it slid: that drag moves nothing', () => {
+    expect(appliesOnRelease({ ...down, mayPan: false }, { x: 60, y: 10 }, 0)).toBe(true);
+  });
+
+  it('does not happen for another button or a press that was given up (#885)', () => {
+    expect(appliesOnRelease({ ...down, mayPan: false }, down, 2)).toBe(false);
+    expect(appliesOnRelease(null, down, 0)).toBe(false);
+  });
+});
+
+describe('a finger holding a sheep', () => {
+  it('does not move the map, while a second one can still pinch it', () => {
+    expect(touchesFor(undefined, true)).toEqual({ ONE: null, TWO: THREE.TOUCH.DOLLY_ROTATE });
   });
 });
