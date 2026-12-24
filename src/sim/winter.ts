@@ -126,7 +126,7 @@ export function familyMood(state: GameState, f: Family): { mood: Mood; reasons: 
   if (hasWorkplace && workers.length > 0 && !workers.some((v) => (f.trade as string[]).includes(v.job))) {
     reasons.push('no work in their trade');
   }
-  const saxonTown = activePerks(state).saxonBuild > 0;
+  const saxonTown = activePerks(state).saxonShare === 1;
   if (saxonTown && f.culture !== 'saxon' && f.joinedOnDay > 0 && state.day - f.joinedOnDay < balance.daysPerSeason) {
     reasons.push(SETTLING_IN);
   }
@@ -160,6 +160,9 @@ export function leave(state: GameState, f: Family, text?: string): void {
 
 /** Counts hard days, warns, and lets families go when they have had enough. */
 export function updateHardship(state: GameState): void {
+  if (calendarOf(state.day).season === 'winter' && activeFamilies(state).some((f) => f.cold || f.hungry)) {
+    state.hardWinterDays = (state.hardWinterDays ?? 0) + 1;
+  }
   for (const f of activeFamilies(state)) {
     // A family that is cold (but fed) and spends its evenings at a well attended fonó takes the cold less hard: the
     // days still count, only on some of them. The cold itself, the slower work and the wood burned stay as they are.

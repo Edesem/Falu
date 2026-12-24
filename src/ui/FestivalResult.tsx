@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { festivalOrHarvest, festivalName, festivalTierName } from '../sim/festival';
 import { BreadLine } from './BreadLine';
 import { EmbroideryLine } from './EmbroideryLine';
+import { FieldFood } from './FieldFood';
 import { CULTURE_LABELS, JOB_LABELS } from './labels';
 import { useGame } from './useGame';
 
@@ -94,6 +95,9 @@ export function FestivalResult() {
                   <small>
                     {c.members.length} people: {c.members.map((m) => `${m.name} (${m.age})`).join(', ')}
                   </small>
+                  <div>
+                    <FieldFood culture={c.culture} />
+                  </div>
                 </label>
               ))}
             </div>

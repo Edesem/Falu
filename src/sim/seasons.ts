@@ -1,5 +1,6 @@
 import balance from './balance.json';
 import { calendarOf, capitalise, SEASONS } from './calendar';
+import { startRecovery } from './cultures';
 import { fullName, familyName } from './names';
 import { nextRandom } from './rng';
 import { activeFamilies, addLog, emptyFono, familyOf, type Family, type GameState, type WorkJob } from './state';
@@ -97,6 +98,7 @@ function whatsNext(state: GameState): string {
 export function startSeason(state: GameState): void {
   const { year, season } = calendarOf(state.day);
   // A villager's whole youth passes in a few seasons, so lives move every season, not once a year.
+  if (season === SEASONS[0]) startRecovery(state);
   deaths(state);
   comeOfAge(state);
   weddings(state);
