@@ -10,7 +10,7 @@ import { selectedVillagerIds, useUi } from '../ui/uiState';
 import { boxRect, idsInRect, selectionOf, startsBoxDrag } from './boxSelect';
 import { isLongPress, moveMarkerAt } from './moveMarker';
 import { CameraSlide } from './cameraSlide';
-import { CameraFollow } from './cameraFollow';
+import { CameraFollow, PressTravel } from './cameraFollow';
 import { HeldKeys, appliesOnRelease, Fingers, mouseButtonsFor, touchesFor, ordersOnRelease, panStep, putsToolAway, selectsOnRelease, startTarget } from './cameraPan';
 import balance from '../sim/balance.json';
 import { PathStroke } from './pathInput';
@@ -352,6 +352,8 @@ export function VillageView() {
     controls.screenSpacePanning = false;
     // The camera stays on the followed villager until the player moves the view.
     const cameraFollow = new CameraFollow();
+    // A tap jitters the view by a few pixels before it snaps back: only a press past the click slop takes it over.
+    const pressTravel = new PressTravel();
     let dragging = false;
     controls.addEventListener('start', () => (dragging = true));
     controls.addEventListener('end', () => (dragging = false));
@@ -1061,6 +1063,8 @@ export function VillageView() {
         viewHeight,
       );
     }
+    const pressOnMap = (e: PointerEvent) => pressTravel.down(e.pointerId, { x: e.clientX, y: e.clientY });
+    const travelPress = (e: PointerEvent) => pressTravel.move(e.pointerId, { x: e.clientX, y: e.clientY });
     function onMove(e: PointerEvent) {
       showBadge(e);
       dragSheep(e);
@@ -1310,8 +1314,16 @@ export function VillageView() {
       uiRef.current.rotateTool(delta > 0 ? 1 : -1);
     };
     renderer.domElement.addEventListener('wheel', onWheel, { capture: true, passive: false });
-    const liftFinger = (e: PointerEvent) => fingers.up(e.pointerId);
-    const liftAll = () => fingers.clear();
+    const liftFinger = (e: PointerEvent) => {
+      fingers.up(e.pointerId);
+      pressTravel.up(e.pointerId);
+    };
+    const liftAll = () => {
+      fingers.clear();
+      pressTravel.clear();
+    };
+    renderer.domElement.addEventListener('pointerdown', pressOnMap);
+    window.addEventListener('pointermove', travelPress);
     window.addEventListener('pointerup', liftFinger);
     window.addEventListener('pointercancel', liftFinger);
     window.addEventListener('blur', liftAll);
@@ -1523,7 +1535,7 @@ export function VillageView() {
       lastFrame = t;
       const pressed = heldKeys.pressed();
       const { follow, followVillager } = uiRef.current;
-      const { look: person, letGo } = cameraFollow.step(follow, follow ? villagerMeshes.get(follow.id)?.position : undefined, controls.target, dragging, pressed.size > 0);
+      const { look: person, letGo } = cameraFollow.step(follow, follow ? villagerMeshes.get(follow.id)?.position : undefined, controls.target, dragging && pressTravel.dragged, pressed.size > 0);
       if (letGo) followVillager(null);
       if (person) {
         camera.position.add(new THREE.Vector3(person.x - controls.target.x, 0, person.z - controls.target.z));
@@ -1628,6 +1640,8 @@ export function VillageView() {
       document.removeEventListener('visibilitychange', onVisibility);
       renderer.domElement.removeEventListener('wheel', onWheel, { capture: true });
       renderer.domElement.removeEventListener('pointerdown', onSheepDown, { capture: true });
+      renderer.domElement.removeEventListener('pointerdown', pressOnMap);
+      window.removeEventListener('pointermove', travelPress);
       window.removeEventListener('pointerup', liftFinger);
       window.removeEventListener('pointercancel', liftFinger);
       window.removeEventListener('blur', liftAll);
