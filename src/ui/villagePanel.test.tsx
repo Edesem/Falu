@@ -267,3 +267,21 @@ describe('Ambitions tab', () => {
     expect(Number(bar.getAttribute('aria-valuenow'))).toBe(90);
   });
 });
+
+describe('The region in the Village panel', () => {
+  it('lists what the region changes in this village, and only the craft bonus for a save from before the rules', () => {
+    const { store } = setup();
+    act(() => {
+      store.state.folkRegion = 'Székelyföld';
+      store.dispatch({ type: 'renameVillage', name: 'Hills' });
+    });
+    expect(within(screen.getByRole('list', { name: 'What changes here' })).getByText('Winter fires: 20% more wood')).toBeTruthy();
+    act(() => {
+      store.state.folkRegion = undefined;
+      store.state.location = 'Székelyföld';
+      store.dispatch({ type: 'renameVillage', name: 'Old' });
+    });
+    const lines = within(screen.getByRole('list', { name: 'What changes here' })).getAllByRole('listitem');
+    expect(lines.map((l) => l.textContent)).toEqual(['Cheese: 25% more from each batch']);
+  });
+});

@@ -296,6 +296,8 @@ export interface GameState {
   villageName: string;
   /** One of the regions the village can lie in; never a real village. */
   location: string;
+  /** The region whose yields and winters apply (`folkRegions.ts`). Unset in saves from before them, which play on as they did. */
+  folkRegion?: string;
   neighbours: Neighbour[];
   day: number;
   /** How far through today (0..1) the villagers' work has been played out. Live gathering runs up to here; a new day starts it at 0. */
@@ -510,6 +512,7 @@ function generateInitialState(seed: number, villageName: string, kind: 'bare' | 
   const state: GameState = {
     villageName,
     location: villageLocation(seed, options.region),
+    folkRegion: villageLocation(seed, options.region),
     neighbours: generateNeighbours(seed, villageLocation(seed, options.region)),
     day: 0,
     dayClock: 0,
