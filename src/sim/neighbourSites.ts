@@ -3,7 +3,7 @@
  * any villager's sight reaches its ground.
  */
 import balance from './balance.json';
-import { isExplored } from './fog';
+import { exploredWithin } from './fog';
 import { obbCircleOverlap } from './geom';
 import { homeDoor, villageCentre } from './orders';
 import { blockedAt, findPath } from './pathfinding';
@@ -22,9 +22,6 @@ export function foundNeighbours(s: GameState): number[] {
 
 /** A village's spot and the edge of its ground, as offsets from its centre. */
 const GROUND = [[0, 0], [N.radius, 0], [-N.radius, 0], [0, N.radius], [0, -N.radius]];
-
-/** Whether any of a village's ground has been seen. */
-const seen = (s: GameState, x: number, y: number) => GROUND.some(([dx, dy]) => isExplored(s, x + dx, y + dy));
 
 /**
  * Gives every neighbour its spot: away from home, apart, clear and dry, under the fog, and somewhere a villager can walk to
@@ -59,7 +56,7 @@ export function placeNeighbours(s: GameState): void {
       for (let i = 0; i < N.tries && !spot; i++) {
         const x = N.edge + rng() * (width - 2 * N.edge);
         const y = N.edge + rng() * (height - 2 * N.edge);
-        if (!far(x, y, centre, pass.home) || (pass.fogged && seen(s, x, y)) || !placed.every((p) => far(x, y, p, pass.apart)) || !clear(x, y)) continue;
+        if (!far(x, y, centre, pass.home) || (pass.fogged && exploredWithin(s, x, y, N.radius)) || !placed.every((p) => far(x, y, p, pass.apart)) || !clear(x, y)) continue;
         fallback ??= [x, y];
         if (walks >= N.pathTries) continue;
         walks++;
@@ -79,7 +76,7 @@ export function placeNeighbours(s: GameState): void {
 export function noticeNeighbours(s: GameState): boolean {
   let found = false;
   for (const n of s.neighbours) {
-    if (n.foundOn !== undefined || !seen(s, n.x, n.y)) continue;
+    if (n.foundOn !== undefined || !exploredWithin(s, n.x, n.y, N.radius)) continue;
     n.foundOn = s.day;
     found = true;
     const text = `Found ${n.name}, ${bearing(villageCentre(s), [n.x, n.y])} of the village.`;

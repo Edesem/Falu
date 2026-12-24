@@ -37,6 +37,19 @@ export function isExplored(state: Pick<GameState, 'map' | 'explored'>, x: number
   return state.explored[cy * cols + cx] === 1;
 }
 
+/** Whether any seen cell overlaps the circle, so no part of it that can be seen is missed. */
+export function exploredWithin(state: Pick<GameState, 'map' | 'explored'>, x: number, y: number, radius: number): boolean {
+  const { cols, rows, cell } = fogGrid(state.map);
+  for (let cy = Math.max(0, Math.floor((y - radius) / cell)); cy <= Math.min(rows - 1, Math.floor((y + radius) / cell)); cy++)
+    for (let cx = Math.max(0, Math.floor((x - radius) / cell)); cx <= Math.min(cols - 1, Math.floor((x + radius) / cell)); cx++) {
+      if (state.explored[cy * cols + cx] !== 1) continue;
+      const dx = Math.max(cx * cell - x, 0, x - (cx + 1) * cell);
+      const dy = Math.max(cy * cell - y, 0, y - (cy + 1) * cell);
+      if (Math.hypot(dx, dy) <= radius) return true;
+    }
+  return false;
+}
+
 /** The box around all the ground that has been seen; with none seen, its minimum is past its maximum. */
 export function exploredBounds(state: Pick<GameState, 'map' | 'explored'>): Aabb {
   const { cols, rows, cell } = fogGrid(state.map);
