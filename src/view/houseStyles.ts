@@ -24,3 +24,12 @@ export function houseStyleFor(home: Home | undefined): HouseStyle {
   if (!home) return {};
   return (home.style && HOUSE_STYLES[`${home.culture}-${home.style}`]) || HOUSE_STYLES[home.culture] || {};
 }
+
+/** One house of each style that looks different, the common one first: the columns of the screenshot sheet (`tools/shots/house-styles.cjs`). */
+export const STYLE_SAMPLES: { label: string; home: Home }[] = [
+  { label: 'Common', home: { culture: 'hungarian' } },
+  { label: 'Székely', home: { culture: 'hungarian', style: 'szekely' } },
+  { label: 'Kalotaszeg', home: { culture: 'hungarian', style: 'kalotaszeg' } },
+  { label: 'Romanian', home: { culture: 'romanian' } },
+  { label: 'Saxon', home: { culture: 'saxon' } },
+];

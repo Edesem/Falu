@@ -4,7 +4,7 @@ import { addBuilding } from '../sim/building';
 import type { HouseOptions } from '../sim/map';
 import { createInitialState } from '../sim/state';
 import { buildingKey, buildingModel, buildingModelUnmerged, type BuildingLook } from './buildings';
-import { HOUSE_STYLES, houseStyleFor, type Home } from './houseStyles';
+import { HOUSE_STYLES, STYLE_SAMPLES, houseStyleFor, type Home } from './houseStyles';
 
 HTMLCanvasElement.prototype.getContext = (() => null) as never;
 
@@ -102,5 +102,16 @@ describe('house styles by culture', () => {
       buildingModel(state, b, look(home)).traverse((o) => void ((o as THREE.Mesh).isMesh && meshes++));
       expect(meshes).toBeLessThanOrEqual(18);
     }
+  });
+});
+
+describe('the screenshot sheet’s columns', () => {
+  it('include every style that changes how a house looks', () => {
+    const shown = STYLE_SAMPLES.map((s) => houseStyleFor(s.home));
+    for (const [key, style] of Object.entries(HOUSE_STYLES)) {
+      const changesTheLook = Object.keys(style).some((field) => field !== 'source' && field !== 'checked');
+      if (changesTheLook) expect(shown, key).toContain(style);
+    }
+    expect(shown, 'the common house').toContain(HOUSE_STYLES.hungarian);
   });
 });

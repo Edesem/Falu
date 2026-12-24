@@ -28,7 +28,8 @@ export type EventEffect =
   /** A family asks to settle in a free house. */
   | { kind: 'newcomer' }
   /** The village lends a hand to a neighbour it knows, whose people hear well of it. */
-  | { kind: 'helpNeighbour' }
+  /** `toBadHarvest`: the help goes to a neighbour whose harvest failed, when the village knows one. */
+  | { kind: 'helpNeighbour'; toBadHarvest?: boolean }
   /** A level of better seed (or tools), as the market sells; ignored once at the top level. */
   | { kind: 'upgrade'; id: 'seed' | 'tools' }
   /** With this chance one sheep is lost (a gentle risk; never a person). */
@@ -278,7 +279,7 @@ function applyEffect(state: GameState, e: EventEffect, visit: Visit): void {
       addGoal(state, e.id);
       return;
     case 'helpNeighbour':
-      helpNeighbour(state, visit.topic);
+      helpNeighbour(state, visit.topic, e.toBadHarvest);
       return;
     case 'newcomer':
       if (!state.settlers && hasEmptyHouse(state)) {
