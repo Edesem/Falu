@@ -181,8 +181,9 @@ export function tradeLeft(state: GameState, i: number, good: Good): number {
   const extra = (k: number) => (state.neighbours[k].road ? balance.regional.joint.extraTrade : 0);
   // Finding another village can shrink a limit already traded up to, and never raises the day's total past what the
   // villages known now trade between them.
-  const dayLeft = limits.reduce((t, l) => t + l, 0) + known.reduce((t, k) => t + extra(k), 0) - state.neighbours.reduce((t, _, k) => t + traded(k), 0);
-  return Math.max(0, Math.min(limits[at] + extra(i) - traded(i), dayLeft));
+  // A road's extra is used first at its own stall, and is nobody else's: only what goes over it counts as shared.
+  const dayLeft = limits.reduce((t, l) => t + l, 0) - state.neighbours.reduce((t, _, k) => t + Math.max(0, traded(k) - extra(k)), 0);
+  return Math.max(0, Math.min(limits[at] + extra(i) - traded(i), Math.max(0, dayLeft) + Math.max(0, extra(i) - traded(i))));
 }
 
 export function neighbourToday(state: GameState, i: number): NeighbourToday {

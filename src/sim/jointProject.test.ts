@@ -4,6 +4,7 @@ import { isGone } from './events';
 import { projectKind } from './jointProject';
 import type { Stream } from './map';
 import { marketPrice, neighbourToday, openMarket, tradeLeft } from './market';
+import { tradeLimits } from './neighbours';
 import { villageCentre } from './orders';
 import { regionalOf } from './regional';
 import { deserialize, serialize } from './save';
@@ -134,6 +135,21 @@ describe('a finished road at market', () => {
     road.market!.neighbours[1].traded.food = tradeLeft(road, 1, 'food');
     road.market!.neighbours[2].traded.food = tradeLeft(road, 2, 'food');
     expect(tradeLeft(road, 0, 'food')).toBe(tradeLeft(bare, 0, 'food') + J.extraTrade);
+  });
+
+  it('keeps its extra to its own stall when a village found late shrinks the shares', () => {
+    const s = built();
+    delete s.neighbours[2].foundOn;
+    openMarket(s);
+    // Both known stalls trade all of the shared total, the road's extra untouched.
+    s.market!.neighbours[0].traded.food = 0;
+    s.market!.neighbours[1].traded.food = tradeLeft(s, 1, 'food');
+    s.neighbours[2].foundOn = s.day;
+    const shared = tradeLimits(s.neighbours).reduce((a, b) => a + b, 0) - s.market!.neighbours[1].traded.food!;
+    expect(tradeLeft(s, 2, 'food')).toBeLessThanOrEqual(Math.max(0, shared - 0));
+    s.market!.neighbours[0].traded.food = shared;
+    expect(tradeLeft(s, 2, 'food')).toBe(0);
+    expect(tradeLeft(s, 0, 'food')).toBe(J.extraTrade);
   });
 
   it('still never pays for buying and selling straight back', () => {
