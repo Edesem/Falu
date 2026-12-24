@@ -132,6 +132,8 @@ button.small { font-size: 11px; padding: 0 5px; }
 .candidate input { margin-right: 6px; }
 
 .market { max-width: 860px; }
+/* Up to six neighbours: taller than most windows. */
+.app .modal.market { max-height: calc(100vh - 24px); overflow-y: auto; }
 .market-notice { min-height: 1.4em; margin: 0; }
 /* Cards share row tracks (subgrid) so the trade tables line up across neighbours whatever the header length. */
 .neighbours { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: auto auto; gap: 0 10px; margin: 8px 0; }
