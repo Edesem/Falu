@@ -47,7 +47,7 @@ export function judgePrize(state: GameState): string | undefined {
   const place = standings.indexOf(you) + 1;
   const line = best.you
     ? `The prize for the prettiest village goes to your village, ${state.villageName} (beauty ${you.score}).`
-    : `The prize for the prettiest village goes to ${best.name} (beauty ${best.score}). Your village came ${ordinal(place)} of ${standings.length} with ${you.score}.`;
+    : `The prize for the prettiest village goes to ${best.name.replace(/^The /, 'the ')} (beauty ${best.score}). Your village came ${ordinal(place)} of ${standings.length} with ${you.score}.`;
   addLog(state, 'festival', line, { chronicle: true });
   if (best.you) grantRenown(state, P.renown, 'the prettiest village of the year');
   return line;

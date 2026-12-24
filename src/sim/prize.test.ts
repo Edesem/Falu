@@ -57,6 +57,13 @@ describe('the prettiest village prize', () => {
     expect(s.prize!.standings.map((r) => r.score)).toEqual(s.prize!.standings.map((r) => r.score).sort((a, b) => b - a));
   });
 
+  it('lower-cases the article of an old save’s neighbour in the middle of the sentence (#963)', () => {
+    const s = setup();
+    for (const b of s.buildings) if (b.kind === 'house') b.repairedOn = s.day - 10_000;
+    for (const n of s.neighbours) n.name = 'The Saxon market town';
+    expect(judgePrize(s)).toContain('goes to the Saxon market town (');
+  });
+
   it('judges only the neighbours you have found, and nobody when you know none', () => {
     const s = setup();
     s.neighbours.forEach((n, i) => i && delete n.foundOn);

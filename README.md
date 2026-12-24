@@ -70,7 +70,8 @@ Play on a computer, or on a tablet. The game is not made for phones: on a phone 
   Some seasons are poor for trade and neighbours pay less, a Roma village most
   of all. A Roma musician can be hired out for coins for a couple of days.
   Each unit you sell fetches a little less than the last, and sell prices fall
-  further as your stores near the storage cap, so sell before they fill.
+  further as your stores near the storage cap, so sell before they fill. Goods you
+  bought at market never sell for more than the buyer asks for them.
 - **Toolbar**: the village fills the screen. The bottom toolbar opens one panel
   at a time: Build (1), Jobs (2), Festival (3), Village (4), Families (5),
   News (6) and Know-how (7); Esc closes it. Know-how is the village's progression tree: branches are columns,

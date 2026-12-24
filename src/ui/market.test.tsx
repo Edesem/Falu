@@ -400,6 +400,20 @@ describe('MarketDay low stocks', () => {
     expect(within(screen.getByRole('dialog')).getByRole('row', { name: /^Stone/ }).className).toContain('sought');
   });
 
+  it('leaves no row marked on the next market day (#935)', () => {
+    const store = stocked((s) => (s.state.resources.stone = 2));
+    fireEvent.click(within(strip()).getByRole('button', { name: /^Low on Stone/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close market' }));
+    act(() => {
+      openMarket(store.state);
+      store.dispatch({ type: 'closeMarket' });
+      openMarket(store.state);
+      store.elapse(0);
+      store.dispatch({ type: 'trade', neighbour: 0, resource: 'wood', amount: -10 });
+    });
+    expect(within(screen.getByRole('dialog')).getByRole('row', { name: /^Stone/ }).className).not.toContain('sought');
+  });
+
   it('cannot be pressed when no village will trade the good any more', () => {
     stocked((s) => {
       s.state.resources.reed = 3;

@@ -111,7 +111,9 @@ export function MarketDay() {
   const { notify } = ui;
   // A notice raised elsewhere before market day is not about trading: drop it when the dialog appears.
   useEffect(() => {
-    if (showing) notify(null);
+    if (!showing) return;
+    notify(null);
+    setSought(null); // a row marked on an earlier market day
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showing]);
   if (!state.market?.open || state.summary || state.festival.result) return null;
@@ -286,7 +288,7 @@ export function MarketDay() {
             <p className="market-help">
               Each click trades {STEP}. A coin with − is what you pay, a coin with + is what you get. &ldquo;Left&rdquo; is how
               much more of a good the village will trade. Selling gets less as your stores fill (past 70% of the cap) and with each
-              unit you sell; buying is not affected.
+              unit you sell; buying is not affected. What you bought at market sells for no more than it costs there.
             </p>
           )}
         </div>
