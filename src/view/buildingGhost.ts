@@ -6,16 +6,16 @@ import type { GameState } from '../sim/state';
 import { terrainHeight } from '../sim/terrain';
 import { markOverlay } from './aoLayer';
 import type { SignLook } from './villageSign';
-import { buildingModelUnmerged, decorationGround } from './buildings';
+import { buildingModelUnmerged, decorationGround, towerKey } from './buildings';
 import { isShared, markShared } from './materials';
 
 /** How solid the see-through building looks while placing: enough to read its shape, not enough to hide the ground. */
 export const GHOST_OPACITY = 0.5;
 
 /** Same key = same look, so the view builds a ghost once and moves it with the pointer. */
-export function ghostKey(kind: BuildingKind, house: HouseOptions | undefined, season: Season, sign?: SignLook): string {
+export function ghostKey(kind: BuildingKind, house: HouseOptions | undefined, season: Season, sign?: SignLook, tower?: Building['tower']): string {
   const written = kind === 'villageSign' && sign ? `|${sign.tier}|${sign.name}` : '';
-  return `${season}|${kind === 'house' ? `house|${JSON.stringify({ ...DEFAULT_HOUSE, ...house })}` : kind}${written}`;
+  return `${season}|${kind === 'house' ? `house|${JSON.stringify({ ...DEFAULT_HOUSE, ...house })}` : kind}${written}${tower ? `|${towerKey(tower)}` : ''}`;
 }
 
 const ghostly = new WeakMap<THREE.Material, THREE.Material>();
@@ -44,10 +44,10 @@ function ghostMaterial(m: THREE.Material): THREE.Material {
   return c;
 }
 
-/** A finished, empty building of this kind as a see-through model, made at the origin. Free it with `disposeGhost`. */
-export function buildGhost(s: GameState, kind: BuildingKind, house?: HouseOptions): THREE.Group {
+/** A finished, empty building of this kind (with the tower of the one being moved) as a see-through model, made at the origin. Free it with `disposeGhost`. */
+export function buildGhost(s: GameState, kind: BuildingKind, house?: HouseOptions, tower?: Building['tower']): THREE.Group {
   const [w, h] = BUILDING_SPECS[kind].size;
-  const b: Building = { id: -1, kind, x: 0, y: 0, rot: 0, w, h, required: 1, progress: 1, done: true, house: kind === 'house' ? { ...DEFAULT_HOUSE, ...house } : undefined };
+  const b: Building = { id: -1, kind, x: 0, y: 0, rot: 0, w, h, required: 1, progress: 1, done: true, house: kind === 'house' ? { ...DEFAULT_HOUSE, ...house } : undefined, tower };
   const model = buildingModelUnmerged(s, b, { season: calendarOf(s.day).season, inhabited: false, festive: false });
   model.userData = {}; // no building id: the pointer must never pick the ghost
   model.traverse((o) => {

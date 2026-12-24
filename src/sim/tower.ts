@@ -63,6 +63,7 @@ export function cancelTower(state: GameState, buildingId: number): string | null
   if (RESOURCES.some((r) => TOWER_COST[r] && state.resources[r] + TOWER_COST[r] > storageCap(state))) return 'The stores are too full to take the materials back: use some first';
   for (const r of RESOURCES) state.resources[r] += TOWER_COST[r] ?? 0;
   delete b.tower;
+  addLog(state, 'house', `The village has called off the tower on the ${BUILDING_LABELS[b.kind].toLowerCase()}.`, { chronicle: true });
   return null;
 }
 

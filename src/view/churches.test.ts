@@ -130,4 +130,27 @@ describe('a church with the village’s great tower', () => {
     expect(new Set(keys).size).toBe(4);
     expect(named(built(towered('reformedChurch', { progress: 2400, builtOn: 3 })), 'towerScaffold')).toHaveLength(0);
   });
+
+  it('has its clock under the cornice, however high the tower stands', () => {
+    for (const tower of [undefined, { progress: 2400, builtOn: 3 }]) {
+      const g = built(towered('catholicChurch', tower));
+      const clock = named(g, 'clock')[0];
+      expect(height(g) - bounds(clock).max.y).toBeCloseTo(height(built(towered('catholicChurch', undefined))) - bounds(named(built(towered('catholicChurch', undefined)), 'clock')[0]).max.y);
+    }
+  });
+
+  it('has no scaffold pole hanging in the air above a wooden church’s roof', () => {
+    for (const kind of CHURCH_KINDS.filter(isWoodenChurch)) {
+      for (const g of [built(towered(kind, { progress: 100 })), model(kind, 0.9)]) {
+        const poles = named(g, 'scaffoldPole');
+        expect(poles).toHaveLength(4);
+        const roof = named(g, 'roof')[0];
+        for (const pole of poles) {
+          const foot = bounds(pole).getCenter(new THREE.Vector3()).setY(10);
+          const hit = new THREE.Raycaster(foot, new THREE.Vector3(0, -1, 0)).intersectObject(roof)[0];
+          expect(bounds(pole).min.y, kind).toBeLessThanOrEqual(hit.point.y + 0.005);
+        }
+      }
+    }
+  });
 });

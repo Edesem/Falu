@@ -103,6 +103,13 @@ describe('a church tower', () => {
     expect(applyCommand(s, { type: 'cancelTower', buildingId: church.id })).toMatch(/nothing/i);
   });
 
+  it('leaves a line in the chronicle when it is called off', () => {
+    const { s, church } = setup();
+    raise(s, church.id);
+    applyCommand(s, { type: 'cancelTower', buildingId: church.id });
+    expect(s.log.filter((e) => e.chronicle && /called off/.test(e.text) && /tower/.test(e.text))).toHaveLength(1);
+  });
+
   it('is kept by a save, and an old village has none', () => {
     const { s, church } = setup();
     raise(s, church.id);

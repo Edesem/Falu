@@ -59,7 +59,7 @@ function outline(c: Pick<Church, 'hw' | 'front' | 'back' | 'apse'>, y: number, g
 
 const EAVES = 0.09;
 
-function roofShell(g: THREE.Object3D, c: Church): void {
+function roofShell(g: THREE.Object3D, c: Church): THREE.Mesh {
   const front = c.front - (c.porch ?? 0);
   const eaves = outline(c, c.wallH - 0.05, EAVES, front);
   const ridgeFront = c.hipped ? front + c.hw * 0.9 : front - EAVES;
@@ -78,6 +78,7 @@ function roofShell(g: THREE.Object3D, c: Church): void {
     });
     part(g, gable, c.walls, 0, c.wallH, front - 0.002, [0, Math.PI, 0]);
   }
+  return m;
 }
 
 /** A round-headed opening `w` by `h`, seen from +z before turning. */
@@ -248,9 +249,9 @@ function catholic(season: Season): Church {
     opening(g, 0.12, 0.28, 0, 1.08, c.tower.z - half, Math.PI, WHITE);
     belfry(g, half, c.tower.z, 1.6, 0.16, 0.36, WHITE, [0], '#4a3a2c');
     // The clock under the cornice, where the front rises in a small gable.
-    part(t, cyl(0.075, 0.075, 0.015, 16), mat('#f8f4e8'), 0, 2.065, -half - 0.01, [Math.PI / 2, 0, 0]);
-    part(t, box(0.01, 0.055, 0.006), mat('#26221e'), 0, 2.085, -half - 0.02);
-    part(t, box(0.04, 0.01, 0.006), mat('#26221e'), 0.018, 2.065, -half - 0.02);
+    part(t, cyl(0.075, 0.075, 0.015, 16), mat('#f8f4e8'), 0, to - 0.085, -half - 0.01, [Math.PI / 2, 0, 0]).name = 'clock';
+    part(t, box(0.01, 0.055, 0.006), mat('#26221e'), 0, to - 0.065, -half - 0.02);
+    part(t, box(0.04, 0.01, 0.006), mat('#26221e'), 0.018, to - 0.085, -half - 0.02);
     const profile: [number, number][] = [[0.42, 0.02], [0.37, 0.08], [0.24, 0.15], [0.2, 0.2], [0.26, 0.28], [0.28, 0.36], [0.25, 0.45], [0.16, 0.55], [0.08, 0.63], [0.075, 0.7]];
     const dome = mat(season === 'winter' ? '#c9dbd6' : COPPER, { rough: 0.6 });
     part(t, loft('catDome', profile.map(([r, y]) => polygon(8, r, to + y))), dome);
@@ -446,10 +447,23 @@ const CHURCHES: Partial<Record<Building['kind'], (season: Season) => Church>> = 
 };
 
 /** Poles and planks round a tower the masons are still raising. */
-function scaffold(g: THREE.Object3D, half: number, z: number, from: number, top: number): void {
+/** The height of a roof at a spot, or `otherwise` where it does not reach. */
+function heightOn(roof: THREE.Mesh, x: number, z: number, otherwise: number): number {
+  // A bare copy of the shape: the building's own position is not part of the question.
+  const hit = new THREE.Raycaster(new THREE.Vector3(x, 100, z), new THREE.Vector3(0, -1, 0)).intersectObject(new THREE.Mesh(roof.geometry))[0];
+  return hit ? hit.point.y : otherwise;
+}
+
+/** Poles and plank walks round a tower from `from` up. Over a roof the poles stand on it, not at `from`. */
+function scaffold(g: THREE.Object3D, half: number, z: number, from: number, top: number, roof?: THREE.Mesh): void {
   const r = half + 0.09;
   const pole = mat('#a8875c');
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) part(g, cyl(0.012, 0.012, 1, 5), pole, sx * r, (from + top) / 2, z + sz * r).scale.y = top - from;
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const foot = roof ? heightOn(roof, sx * r, z + sz * r, from) : from;
+    const p = part(g, cyl(0.012, 0.012, 1, 5), pole, sx * r, (foot + top) / 2, z + sz * r);
+    p.scale.y = top - foot;
+    p.name = 'scaffoldPole';
+  }
   for (let y = from + 0.35; y < top; y += 0.4) for (const s of [-1, 1]) {
     part(g, box(1, 0.014, 0.07), mat('#8a6a42', { map: 'planks' }), 0, y, z + s * r).scale.x = r * 2;
     part(g, box(0.07, 0.014, 1), mat('#8a6a42', { map: 'planks' }), s * r, y, z).scale.z = r * 2;
@@ -495,11 +509,11 @@ export function buildChurch(g: THREE.Group, b: Building, season: Season): void {
     if (!wood) shaft(c.wallH + (tower.to - c.wallH) * 0.35 * ((f - 0.5) / 0.25), raw);
     return;
   }
-  roofShell(g, c);
+  const roof = roofShell(g, c);
   if (!b.done) {
     const top = tower.from + (tower.to - tower.from) * (0.55 + 0.45 * ((f - 0.75) / 0.25));
     shaft(top, wood ? tower.walls : raw);
-    scaffold(g, tower.half, tower.z, wood ? tower.from : 0, top + 0.35);
+    scaffold(g, tower.half, tower.z, wood ? tower.from : 0, top + 0.35, wood ? roof : undefined);
     if (c.porch) for (const x of [-0.46, 0.46]) part(g, box(0.045, c.wallH - 0.04, 0.045), mat('#7a5a3c'), x, c.wallH / 2, c.front - c.porch + 0.03);
     return;
   }
@@ -519,6 +533,6 @@ export function buildChurch(g: THREE.Group, b: Building, season: Season): void {
     works.name = 'towerScaffold';
     g.add(works);
     // Stood off a little further than the masons' first, to clear the galleries and eaves.
-    scaffold(works, tower.half + 0.1, tower.z, tower.from, oldTop + 0.3 + RAISE * (b.tower.progress / balance.tower.points));
+    scaffold(works, tower.half + 0.1, tower.z, tower.from, oldTop + 0.3 + RAISE * (b.tower.progress / balance.tower.points), wood ? roof : undefined);
   }
 }
