@@ -1,4 +1,5 @@
 import balance from './balance.json';
+import { porchSetback } from './doors';
 import { pointInObb, type Obb } from './geom';
 import type { Building, BuildingKind } from './map';
 
@@ -22,7 +23,7 @@ const O = balance.orders.collision;
  */
 export function solidBox(b: Pick<Building, 'x' | 'y' | 'rot' | 'w' | 'h'> & Partial<Pick<Building, 'kind' | 'house'>>): Obb {
   if (b.kind !== 'house') return { x: b.x, y: b.y, rot: b.rot, w: b.w, h: b.h };
-  const back = Math.max(b.h / 2, b.house?.size === 'large' ? balance.house.drawnBack.large : balance.house.drawnBack.small);
+  const back = Math.max(b.h / 2, (b.house?.size === 'large' ? balance.house.drawnBack.large : balance.house.drawnBack.small) + porchSetback(b.house));
   const front = -b.h / 2;
   const mid = (front + back) / 2;
   return { x: b.x - Math.sin(b.rot) * mid, y: b.y + Math.cos(b.rot) * mid, rot: b.rot, w: b.w, h: back - front };
