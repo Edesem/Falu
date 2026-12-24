@@ -5,6 +5,7 @@ import type { Command } from '../sim/commands';
 import { fortuneOf, type Fortune } from '../sim/fortune';
 import { friendshipLevel, friendshipOf } from '../sim/friendship';
 import { helpProblem } from '../sim/helpers';
+import { projectCost, projectKind, projectProblem } from '../sim/jointProject';
 import { foundNeighbours } from '../sim/neighbourSites';
 import { neighbourStyle } from '../sim/regionalStyles';
 import { neighbourSizeLabel, peopleLabel } from './labels';
@@ -36,7 +37,7 @@ export function RegionPanel() {
     const { season, year } = calendarOf(day);
     return `${capitalise(season)}, Year ${year}`;
   };
-  const { ask, help } = state.regional ?? {};
+  const { ask, help, project } = state.regional ?? {};
   const run = (cmd: Command) => notify(game.dispatch(cmd));
   return (
     <section className="panel region">
@@ -77,6 +78,15 @@ export function RegionPanel() {
                   </button>
                 </div>
               )}
+              {n.road ? (
+                <p>A {n.road.kind} joins us.</p>
+              ) : project?.neighbour === i ? (
+                <p>
+                  Building the {project.kind} together, done in {project.until - state.day} {project.until - state.day === 1 ? 'day' : 'days'}.
+                </p>
+              ) : (
+                <Joint i={i} onStart={() => run({ type: 'startProject', neighbour: i })} />
+              )}
               {(n.memory?.length ?? 0) > 0 && (
                 <ul className="region-memories">
                   {n.memory!.slice(-3).reverse().map((m, k) => (
@@ -91,5 +101,22 @@ export function RegionPanel() {
         })}
       </ul>
     </section>
+  );
+}
+
+/** The offer of a road or bridge, with what it costs and why it cannot be made. */
+function Joint({ i, onStart }: { i: number; onStart: () => void }) {
+  const { state } = useGame();
+  const cost = Object.entries(projectCost(state, i))
+    .map(([r, amount]) => `${amount} ${r}`)
+    .join(', ');
+  const problem = projectProblem(state, i);
+  return (
+    <div className="region-ask">
+      <button className="small" disabled={!!problem} onClick={onStart}>
+        Build a {projectKind(state, i)} ({cost})
+      </button>
+      {problem && <p className="muted">{problem}</p>}
+    </div>
   );
 }

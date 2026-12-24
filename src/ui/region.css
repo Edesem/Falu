@@ -17,3 +17,6 @@
   .stage:has(.region-panel) :is(.hints, .goals-strip) { display: none; }
 }
 @media (max-width: 760px) { .dock-panel.region-panel { max-height: 38vh; } }
+.region-map line { stroke: var(--ink); }
+.region-map line.road, .region-map line.bridge { stroke-linecap: round; }
+.region-map line.bridge { stroke-dasharray: 4 3; }

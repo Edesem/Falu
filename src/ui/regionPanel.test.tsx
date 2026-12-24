@@ -164,7 +164,7 @@ describe('RegionPanel: helping', () => {
     show(store);
     const asking = row(store.state.neighbours[1].name);
     expect(asking.textContent).toContain('building a church');
-    expect(within(row(store.state.neighbours[0].name)).queryByRole('button')).toBeNull();
+    expect(within(row(store.state.neighbours[0].name)).queryByRole('button', { name: /^Send/ })).toBeNull();
     fireEvent.click(within(asking).getByRole('button', { name: 'Send 2' }));
     expect(store.state.regional?.help?.count).toBe(2);
     expect(row(store.state.neighbours[1].name).textContent).toContain('2 helpers');
@@ -179,5 +179,38 @@ describe('RegionPanel: helping', () => {
     const send = screen.getByRole('button', { name: 'Send 1' }) as HTMLButtonElement;
     expect(send.disabled).toBe(true);
     expect(send.title).toContain('free to go');
+  });
+});
+
+describe('RegionPanel: working together', () => {
+  const friends = () => {
+    const store = placed();
+    store.state.map.streams = [];
+    store.state.neighbours[0].friendship = balance.regional.joint.from;
+    Object.assign(store.state.resources, { wood: 300, stone: 300 });
+    return store;
+  };
+
+  it('offers a road to a friend with its cost, and says why not to the rest', () => {
+    const store = friends();
+    show(store);
+    const [first, second] = store.state.neighbours.map((n) => n.name);
+    const other = within(row(second)).getByRole('button', { name: /^Build a road/ }) as HTMLButtonElement;
+    expect(other.disabled).toBe(true);
+    expect(row(second).textContent).toContain('They do not know us well enough yet');
+    fireEvent.click(within(row(first)).getByRole('button', { name: 'Build a road (60 wood, 60 stone)' }));
+    expect(store.state.regional?.project?.neighbour).toBe(0);
+    expect(row(first).textContent).toContain('Building the road');
+    expect(within(row(first)).queryByRole('button', { name: /^Build a/ })).toBeNull();
+  });
+
+  it('draws each finished one on the map, a bridge told apart', () => {
+    const store = friends();
+    store.state.neighbours[0].road = { kind: 'road', builtOn: 0 };
+    store.state.neighbours[2].road = { kind: 'bridge', builtOn: 0 };
+    show(store);
+    expect(document.querySelectorAll('svg.region-map line')).toHaveLength(2);
+    expect(document.querySelectorAll('svg.region-map line.bridge')).toHaveLength(1);
+    expect(row(store.state.neighbours[2].name).textContent).toContain('A bridge joins us');
   });
 });

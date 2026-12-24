@@ -54,6 +54,8 @@ export interface Neighbour extends NeighbourProfile {
   memory?: { day: number; text: string }[];
   /** The day it last sent food. */
   lastGiftOn?: number;
+  /** The road or bridge built together (see `jointProject.ts`). */
+  road?: { kind: 'road' | 'bridge'; builtOn: number };
 }
 export type AgeGroup = 'child' | 'adult' | 'elder';
 
