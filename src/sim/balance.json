@@ -359,7 +359,8 @@
         "Mezőség": { "treeLine": 5, "riseRange": [0.35, 0.65], "hillCount": 1.4, "hillHeight": 0.8, "coverRange": [0, 0.3], "water": { "lake": "small", "rivers": 0, "creeks": 1 } },
         "Szilágyság": { "treeLine": 3, "riseRange": [0.35, 0.65], "coverRange": [0.35, 0.65], "water": { "lake": "none", "rivers": 0, "creeks": 2 } },
         "Kalotaszeg": { "treeLine": 1.5, "relief": 2, "hillCount": 2, "hillHeight": 1.6, "coverRange": [0.35, 0.65], "water": { "lake": "none", "rivers": 0, "creeks": 2 } },
-        "Székelyföld": { "treeLine": 0.7, "relief": 2.8, "hillCount": 2.8, "hillHeight": 2.4, "coverRange": [0.91, 1.24], "water": { "lake": "none", "rivers": 0, "creeks": 3 } }
+        "Székelyföld": { "treeLine": 0.7, "relief": 2.8, "hillCount": 2.8, "hillHeight": 2.4, "coverRange": [0.91, 1.24], "water": { "lake": "none", "rivers": 0, "creeks": 3 } },
+        "Maros-Küküllő": { "treeLine": 4, "relief": 1.3, "outerRelief": 1.6, "hillCount": 2, "hillHeight": 1.1, "coverRange": [0.25, 0.5], "water": { "lake": "none", "rivers": 1, "creeks": 1 } }
       }
     },
     "regionVertices": 48,
@@ -637,7 +638,8 @@
     "Mezőség": { "yield": { "farmer": { "summer": 1.2, "autumn": 1.2 }, "fisher": { "*": 1.3 }, "woodcutter": { "*": 0.8 } } },
     "Székelyföld": { "yield": { "farmer": { "spring": 0.8 } }, "heating": 1.2 },
     "Szilágyság": { "yield": { "farmer": { "summer": 1.1, "autumn": 1.1 }, "gatherer": { "*": 1.2 } } },
-    "Barcaság": { "yield": { "farmer": { "summer": 1.15, "autumn": 1.15 }, "fisher": { "*": 1.2 }, "woodcutter": { "*": 0.85 }, "miner": { "*": 0.8 } } }
+    "Barcaság": { "yield": { "farmer": { "summer": 1.15, "autumn": 1.15 }, "fisher": { "*": 1.2 }, "woodcutter": { "*": 0.85 }, "miner": { "*": 0.8 } } },
+    "Maros-Küküllő": { "yield": { "fisher": { "*": 1.15 }, "gatherer": { "*": 1.2 }, "woodcutter": { "*": 0.85 } } }
   },
   "heating": {
     "winter": 5,
@@ -665,7 +667,7 @@
     "embroiderer": { "inputs": { "cloth": 2 }, "outputs": { "embroidery": 1 }, "regionBonus": { "Kalotaszeg": 1.25 } },
     "milker": { "inputs": { "food": 2 }, "outputs": { "milk": 3 } },
     "cheesemaker": { "inputs": { "milk": 4 }, "outputs": { "cheese": 1 }, "regionBonus": { "Székelyföld": 1.25 } },
-    "vintner": { "inputs": {}, "outputs": { "wine": 1 }, "requires": "pressHouse" },
+    "vintner": { "inputs": {}, "outputs": { "wine": 1 }, "requires": "pressHouse", "regionBonus": { "Maros-Küküllő": 1.25 } },
     "saltBoiler": { "inputs": { "wood": 2 }, "outputs": { "salt": 2 }, "regionBonus": { "Mezőség": 1.25 } },
     "pondKeeper": { "inputs": {}, "outputs": { "fish": 1 }, "regionBonus": { "Mezőség": 1.25, "Barcaság": 1.25 } }
   },
@@ -778,7 +780,8 @@
       "Mezőség": { "hungarian": 0.4, "romanian": 0.4, "saxon": 0.1, "roma": 0.1 },
       "Szilágyság": { "hungarian": 0.4, "romanian": 0.4, "saxon": 0.1, "roma": 0.1 },
       "Kalotaszeg": { "romanian": 0.5, "hungarian": 0.3, "saxon": 0.1, "roma": 0.1 },
-      "Székelyföld": { "hungarian": 0.77, "romanian": 0.05, "saxon": 0.1, "roma": 0.08 }
+      "Székelyföld": { "hungarian": 0.77, "romanian": 0.05, "saxon": 0.1, "roma": 0.08 },
+      "Maros-Küküllő": { "hungarian": 0.35, "romanian": 0.35, "saxon": 0.2, "roma": 0.1 }
     },
     "specialties": ["food", "wood", "reed", "clay", "stone", "cloth"],
     "specialtyChance": 0.6,

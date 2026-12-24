@@ -32,6 +32,18 @@ function wineVillage(vintners: number, ageDays = MATURE, { press = true } = {}):
 }
 
 describe('vineyard to wine', () => {
+  it('a village in Maros-Küküllő makes a quarter more wine from the same vintners', () => {
+    const made = (location: string) => {
+      const s = wineVillage(2);
+      s.location = location;
+      s.folkRegion = undefined;
+      advanceDay(s);
+      return stockOf(s, 'wine');
+    };
+    expect(made('Mezőség')).toBeGreaterThan(0);
+    expect(made('Maros-Küküllő')).toBeCloseTo(made('Mezőség') * 1.25);
+  });
+
   it('the vineyard offers the places, and the press house turns the vintage into wine', () => {
     const s = wineVillage(1);
     expect(jobCapacity(s, 'vintner')).toBe(2);
