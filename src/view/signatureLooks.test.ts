@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { HUNGARIAN_STYLES } from '../sim/regionalStyles';
 import type { Villager } from '../sim/state';
-import { COSTUMES } from './costume';
+import { COSTUMES, costumeProblems } from './costume';
 import { outfitFor } from './outfits';
-import { makePersonUnmerged } from './people';
+import { makePerson, makePersonUnmerged } from './people';
 
 const young = { stage: 'adult', married: false } as const;
 const married = { stage: 'adult', married: true } as const;
@@ -79,5 +79,48 @@ describe('the figures wear them', () => {
     const man = (s: 'kalotaszeg' | 'szekely') => outfitFor('hungarian', false, 3, young, s);
     expect(colours('kalotaszeg', 'János')).toContain(man('kalotaszeg').coat);
     expect(colours('szekely', 'János')).toContain(man('szekely').cord);
+  });
+});
+
+describe('embroidery on the clothes', () => {
+  const v: Villager = { id: 3, familyId: 1, name: 'Anna', age: 20, job: 'farmer', skills: {} };
+  const stitches = (p: THREE.Object3D) => {
+    const found: THREE.Mesh[] = [];
+    p.traverse((o) => void (o.name === 'embroidery' && found.push(o as THREE.Mesh)));
+    return found;
+  };
+  const threads = (meshes: THREE.Mesh[]) => new Set(meshes.map((m) => `#${(m.material as THREE.MeshStandardMaterial).color.getHexString()}`));
+
+  it('is the motif the costume file names, in its thread colours', () => {
+    const o = outfitFor('hungarian', true, 3, young, 'szek');
+    expect(o.stitch).toMatchObject({ motif: 'tulip' });
+    expect(COSTUMES['hungarian-szek'].palettes!.stitch).toEqual(o.stitch!.threads);
+    const sewn = stitches(makePersonUnmerged(v, 'hungarian', 'hungarian', 'szek'));
+    expect(sewn.length).toBeGreaterThan(0);
+    for (const c of threads(sewn)) expect(o.stitch!.threads).toContain(c);
+    expect(stitches(makePersonUnmerged({ ...v, name: 'János' }, 'saxon')).length).toBeGreaterThan(0);
+  });
+
+  it('adds no mesh of its own to the drawn figure, and its stitches are shared', () => {
+    const meshes = (p: THREE.Object3D) => {
+      let n = 0;
+      p.traverse((o) => void ((o as THREE.Mesh).isMesh && n++));
+      return n;
+    };
+    expect(meshes(makePerson(v, 'hungarian', 'hungarian', 'szek'))).toBe(meshes(makePerson(v, 'roma')));
+    const [a] = stitches(makePersonUnmerged(v, 'hungarian', 'hungarian', 'szek'));
+    const [b] = stitches(makePersonUnmerged({ ...v }, 'hungarian', 'hungarian', 'szek'));
+    expect(a.geometry).toBe(b.geometry);
+  });
+
+  it('is left off a widow’s dark clothes, and off those whose file names none', () => {
+    expect(stitches(makePersonUnmerged({ ...v, widowed: true }, 'hungarian', 'hungarian', 'szek'))).toEqual([]);
+    expect(stitches(makePersonUnmerged(v, 'roma'))).toEqual([]);
+  });
+
+  it('refuses a motif nobody can stitch, or motifs with no thread', () => {
+    const file = COSTUMES.saxon;
+    expect(costumeProblems({ ...file, patterns: ['dragon'] }).join()).toContain('dragon');
+    expect(costumeProblems({ ...file, palettes: {} }).join()).toContain('stitch');
   });
 });

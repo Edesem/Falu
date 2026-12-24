@@ -1,3 +1,4 @@
+import type { Motif } from './embroidery';
 import type { HungarianStyle } from '../sim/regionalStyles';
 import type { Culture } from '../sim/state';
 import { COSTUMES, dress, FACIAL_HAIR, FOOTWEAR, HATS, type Wearer } from './costume';
@@ -29,6 +30,8 @@ export interface Outfit {
   backApron: boolean;
   cord?: string;
   coat?: string;
+  /** The embroidery on apron and sleeves. */
+  stitch?: { motif: Motif; seed: number; threads: string[] };
 }
 
 /** Folk costume around 1800, from the villager's people's file in costumes/; a Hungarian style has a file of its own. */

@@ -4,7 +4,8 @@ import type { HungarianStyle } from '../sim/regionalStyles';
 import type { AgeGroup, Culture, Job, Villager } from '../sim/state';
 import { JOB_COLORS } from '../ui/labels';
 import { workOf, type Activity } from './activity';
-import { blob, cone, footGeometry, fullBeard, HEAD, headGeometry, headscarf, lambskinCap, mensHair, moustacheHalf, revolve, sickleBlade, womensHair, type Ring } from './figureParts';
+import { blob, cone, footGeometry, fullBeard, HEAD, headGeometry, headscarf, lambskinCap, mensHair, moustacheHalf, revolve, stitches, sickleBlade, womensHair, type Band, type Ring } from './figureParts';
+import { motifGrid } from './embroidery';
 import { box, cyl, mat, part } from './materials';
 import { hash2 } from './noise';
 import { outfitFor, type Outfit } from './outfits';
@@ -159,6 +160,15 @@ function buildHead(o: Outfit, skinColor: string, hairColor: string, woman: boole
   return g;
 }
 
+/** Stitches a motif along a band of clothing, one mesh a thread colour, which the figure's merging takes in. */
+function embroider(g: THREE.Object3D, stitch: NonNullable<Outfit['stitch']>, band: Band): void {
+  const grid = motifGrid(stitch.motif, stitch.seed, stitch.threads);
+  for (const thread of new Set(stitch.threads)) {
+    const geometry = stitches(`${stitch.motif}|${stitch.seed}|${stitch.threads.join()}`, grid, thread, band);
+    if (geometry) part(g, geometry, mat(thread)).name = 'embroidery';
+  }
+}
+
 /** A skirt flaring from the waist in pleats, in horizontal bands of colour, with an apron lying over its front. */
 function buildSkirt(o: Outfit): THREE.Group {
   const g = new THREE.Group();
@@ -194,6 +204,9 @@ function buildSkirt(o: Outfit): THREE.Group {
       part(g, revolve(strip(top - 0.002, bottom + 0.03, 0.0024), { seg: 12, depth: 0.9, front: 0.62, turn }), cloth);
       part(g, revolve(strip(bottom + 0.038, bottom + 0.033, 0.0032), { seg: 12, depth: 0.9, front: 0.62, turn }), border);
     }
+    // Embroidery across the foot of the front apron, above its border.
+    const [low, high] = [bottom + 0.04, bottom + 0.062];
+    if (o.stitch) embroider(g, o.stitch, { from: [low, radius(low, 0.0036)], to: [high, radius(high, 0.0036)], front: 0.6, depth: 0.9, repeat: 3 });
   }
   return g;
 }
@@ -385,11 +398,15 @@ function buildArm(side: number, o: Outfit, woman: boolean, skin: THREE.Material)
   const k = woman ? 0.9 : 1;
   const shoulder = new THREE.Group();
   // Full linen sleeves, gathered at the shoulder and the cuff.
+  // A woman's blouse has its embroidered band round the upper arm.
+  if (o.stitch && woman) embroider(shoulder, o.stitch, { from: [-0.038, 0.0149 * k], to: [-0.022, 0.0154 * k], front: Math.PI, depth: 1, repeat: 4 });
   part(shoulder, revolve([[-UPPER_ARM, 0.0112 * k], [-0.04, 0.0142 * k], [-0.018, 0.0148 * k], [-0.002, 0.0138 * k], [0.007, 0.0095 * k], [0.0105, 0]], { seg: 12 }), shirt);
   const elbow = new THREE.Group();
   elbow.position.y = -UPPER_ARM;
   part(elbow, blob(0.0114 * k, 0.0114 * k, 0.0114 * k), shirt);
   part(elbow, revolve([[-0.0445, 0.008], [-0.0435, 0.0112], [-0.034, 0.0142 * k], [-0.015, 0.0128 * k], [0, 0.0112 * k]], { seg: 12 }), shirt);
+  // A man's shirt has it at the cuff.
+  if (o.stitch && !woman) embroider(elbow, o.stitch, { from: [-0.043, 0.0124], to: [-0.032, 0.0148], front: Math.PI, depth: 1, repeat: 4 });
   part(elbow, revolve([[-0.0485, 0.0082], [-0.0435, 0.0088]], { seg: 10 }), mat(o.vest && !woman ? shade(o.shirt, 0.8) : (o.belt ?? shade(o.shirt, 0.72))));
   // A half-closed hand: palm, curled fingers and a thumb.
   part(elbow, blob(0.0052, 0.0082, 0.0072, 8), skin, 0, -0.0535, 0);
