@@ -575,6 +575,7 @@ function withoutBlockers(state: GameState, box: Obb): GameState {
     buildings: free(state.buildings, (b) => ({ buildings: [b] })),
     plots: free(state.plots, (p) => ({ plots: [p] })),
     places: free(state.places, (p) => ({ places: [p] })),
+    neighbours: free(state.neighbours, (n) => ({ neighbours: [n] })),
     nodes: free(state.nodes, (n) => ({ nodes: [n] })),
     map: { ...state.map, paths: free(state.map.paths, (p) => ({ map: { ...state.map, paths: [p] } })) },
   };

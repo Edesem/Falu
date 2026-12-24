@@ -1,11 +1,13 @@
 import balance from './balance.json';
-import { groundProblem } from './building';
+import { addBuilding, buildingObb, groundProblem } from './building';
+import { applyCommand } from './commands';
+import { obbCircleOverlap } from './geom';
 import { isExplored, reveal } from './fog';
 import { marketPrice, neighbourToday, openMarket, trade, tradeLeft } from './market';
 import { foundNeighbours, noticeNeighbours, placeNeighbours, villageHint } from './neighbourSites';
 import { homeDoor, villageCentre } from './orders';
 import { blockedAt, findPath } from './pathfinding';
-import { blockAt } from './paths';
+import { blockAt, distanceToPaths } from './paths';
 import { deserialize, serialize } from './save';
 import { createFullVillage, createInitialState, type GameState } from './state';
 import { GameStore } from './store';
@@ -212,5 +214,42 @@ describe('the trader', () => {
     const water = (x0: number, y0: number, x1: number, y1: number) => ({ kind: 'pond', points: [[cx + x0, cy + y0], [cx + x1, cy + y0], [cx + x1, cy + y1], [cx + x0, cy + y1]] });
     s.map.regions = [water(20, -7, 32, -3), water(20, 3, 32, 7), water(19, -7, 23, 7), water(29, -7, 33, 7)] as typeof s.map.regions;
     expect(villageHint(s)).toMatch(/to the west/);
+  });
+});
+
+describe('neighbour spots in an old village built all over', () => {
+  it.each([1, 3, 6])('are not on its buildings or streets (seed %i)', (seed) => {
+    const s = createInitialState(seed);
+    s.explored.fill(1);
+    // Streets right across the map, and a building every few steps between them.
+    for (let y = 5; y < s.map.height; y += 12) s.map.paths.push({ id: 1000 + y, width: balance.paths.width, points: [[0, y], [s.map.width, y]] });
+    for (let y = 11; y < s.map.height; y += 12)
+      for (let x = 6; x < s.map.width; x += 11) addBuilding(s, 'storehouse', { x, y, rot: 0 }, { done: true });
+    placeNeighbours(s);
+    for (const n of s.neighbours) {
+      for (const b of s.buildings) expect(obbCircleOverlap(buildingObb(b), [n.x, n.y], N.radius), n.name).toBe(false);
+      expect(distanceToPaths(s, n.x, n.y), n.name).toBeGreaterThanOrEqual(N.radius);
+    }
+  });
+});
+
+describe('turning a building that already stands in a village', () => {
+  it('is still stopped by a tree it would turn into', () => {
+    const s = createFullVillage(1);
+    // An empty corner of the world: only the building, the village around it and one tree.
+    Object.assign(s, { nodes: [], places: [], plots: [], buildings: [] });
+    Object.assign(s.map, { paths: [], regions: [], streams: [] });
+    s.explored.fill(1);
+    const b = addBuilding(s, 'storehouse', { x: 10, y: 10, rot: 0 }, { done: true });
+    const step = (balance.placement.rotationStep * Math.PI) / 180;
+    // A tree just off the long side, in the way only once turned.
+    const { w, h } = buildingObb(b);
+    const hits = (at: { x: number; y: number }, rot: number) => groundProblem({ ...s, buildings: [], neighbours: [], nodes: [{ id: 9999, kind: 'tree', amount: 1, ...at }] }, { x: 10, y: 10, w, h, rot }) !== null;
+    const around = Array.from({ length: 80 * 80 }, (_, i) => ({ x: 8 + (i % 80) * 0.05, y: 8 + Math.floor(i / 80) * 0.05 }));
+    const tree = around.find((p) => !hits(p, 0) && hits(p, step))!;
+    expect(tree).toBeDefined();
+    s.nodes = [{ id: 9999, kind: 'tree', amount: 1, ...tree }];
+    s.neighbours = [{ ...s.neighbours[0], x: 10, y: 10, foundOn: 0 }];
+    expect(applyCommand(s, { type: 'rotateBuilding', buildingId: b.id, steps: 1 })).toMatch(/tree/i);
   });
 });

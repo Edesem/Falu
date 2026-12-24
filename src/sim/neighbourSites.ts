@@ -4,8 +4,10 @@
  */
 import balance from './balance.json';
 import { isExplored } from './fog';
+import { obbCircleOverlap } from './geom';
 import { homeDoor, villageCentre } from './orders';
 import { blockedAt, findPath } from './pathfinding';
+import { distanceToPaths } from './paths';
 import { bearing } from './places';
 import { createRng } from './rng';
 import { addLog, type GameState } from './state';
@@ -38,6 +40,9 @@ export function placeNeighbours(s: GameState): void {
   const far = (x: number, y: number, [a, b]: readonly [number, number], d: number) => Math.hypot(x - a, y - b) >= d;
   const clear = (x: number, y: number) =>
     !blockedAt(s, x, y) &&
+    // Nothing of the village's own under them: an old save may leave only ground among its houses and streets.
+    ![...s.buildings, ...s.plots].some((b) => obbCircleOverlap(b, [x, y], N.radius)) &&
+    distanceToPaths(s, x, y) >= N.radius + balance.paths.width / 2 &&
     s.places.every((p) => far(x, y, [p.x, p.y], balance.places.spacing)) &&
     GROUND.every(([dx, dy]) => !inWater(s.map, x + dx, y + dy) && !inRegion(s.map, 'clay', x + dx, y + dy));
   const passes = [
