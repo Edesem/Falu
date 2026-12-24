@@ -46,14 +46,14 @@ export interface MapLocation {
   side: 'left' | 'right' | 'top' | 'bottom';
 }
 
-/** Where the heart of each ethnographic region lies (lat, lon). Every name in `start.regionPairs` needs one. */
+/** Where the heart of each ethnographic region lies (lat, lon). Every name in `start.regions` needs one. */
 export const REGION_CENTRES: Record<string, { lat: number; lon: number }> = {
   Szilágyság: { lat: 47.25, lon: 22.95 }, // around Zilah (Zalău), the Szilágy hills
   Kalotaszeg: { lat: 46.85, lon: 23.1 }, // around Bánffyhunyad (Huedin)
   Mezőség: { lat: 46.85, lon: 24.25 }, // the Transylvanian Plain between the Szamos and the Maros
   Székelyföld: { lat: 46.3, lon: 25.45 }, // Hargita, Kovászna and the east of Maros county
   Barcaság: { lat: 45.75, lon: 25.55 }, // the Burzenland around Brassó (Brașov)
-  'Maros-Küküllő': { lat: 46.25, lon: 24.35 }, // the vineyard country of the Maros and the two Küküllő rivers
+  'Maros-Küküllő': { lat: 46.25, lon: 24.25 }, // the vineyard country of the Maros and the two Küküllő rivers
 };
 
 /** Which side of its pin each region's name is written on, so the names never overlap. */
