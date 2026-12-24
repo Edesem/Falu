@@ -1,3 +1,4 @@
+import { neighbourStyle } from '../sim/regionalStyles';
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { hireOutProblem } from '../sim/band';
 import { romaMusicians } from '../sim/cultures';
@@ -10,7 +11,7 @@ import { upgradeCost, upgradeLevel, UPGRADE_IDS, type UpgradeId } from '../sim/u
 import { goodName, stockOf } from '../sim/workshops';
 import type { GameState, Job, Resource } from '../sim/state';
 import { Coin, Icon, type IconName } from './icons';
-import { CULTURE_LABELS, fmt, neighbourSizeLabel, RESOURCE_LABELS } from './labels';
+import { fmt, neighbourSizeLabel, peopleLabel, RESOURCE_LABELS } from './labels';
 import { RADIO_KEYS } from './radioKeys';
 import { useUi } from './uiState';
 import { useGame } from './useGame';
@@ -193,7 +194,7 @@ export function MarketDay() {
               <>
                 <h3>{stall.n.name}</h3>
                 <p className="about">
-                  {CULTURE_LABELS[stall.n.culture]} {neighbourSizeLabel(stall.n)} · {stall.n.personality} · known for {stall.n.specialty}
+                  {peopleLabel(stall.n.culture, stall.n.culture === 'hungarian' ? neighbourStyle(state, stall.n) : undefined)} {neighbourSizeLabel(stall.n)} · {stall.n.personality} · known for {stall.n.specialty}
                 </p>
                 <table>
                   <thead>

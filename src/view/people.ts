@@ -1,5 +1,6 @@
 import balance from '../sim/balance.json';
 import * as THREE from 'three';
+import type { HungarianStyle } from '../sim/regionalStyles';
 import type { AgeGroup, Culture, Job, Villager } from '../sim/state';
 import { JOB_COLORS } from '../ui/labels';
 import { workOf, type Activity } from './activity';
@@ -35,7 +36,10 @@ const FOREARM = 0.058;
 /** A darker or lighter shade of a colour, for hems, seams and lips. */
 const shade = (hex: string, k: number) => `#${new THREE.Color(hex).multiplyScalar(k).getHexString()}`;
 
-/** Hats by culture, sitting on a head whose middle is at the origin: a fedora, a lambskin cap, a long-brimmed hat, a felt hat or a headscarf. */
+/** Whether a hat is cloth that hides the hair and ears. */
+const coversHair = (o: Outfit) => o.hat === 'kerchief' || o.hat === 'tiedCap';
+
+/** Hats by culture, sitting on a head whose middle is at the origin: felt hats and caps, a headscarf, a tied cap or a maiden's beaded crown. */
 function hat(g: THREE.Object3D, o: Outfit, hair: THREE.Material, woman: boolean): void {
   const c = mat(o.hatColor || '#22201e');
   const band = mat(o.hatBand || o.hatColor || '#22201e');
@@ -64,6 +68,26 @@ function hat(g: THREE.Object3D, o: Outfit, hair: THREE.Material, woman: boolean)
       felt(0.0355, 0.005, [[0.004, 0.0258], [0.02, 0.0238], [0.026, 0.019], [0.028, 0.01], [0.0284, 0]]);
       ribbon(0.0264, 0.0055);
       break;
+    case 'featherHat':
+      felt(0.043, 0.002, [[0.004, 0.0258], [0.02, 0.024], [0.027, 0.018], [0.029, 0.01], [0.029, 0]]);
+      ribbon(0.0264, 0.006);
+      // A beaded posy at the side of the band, with an ostrich feather curling up from it.
+      part(hatGroup, blob(0.0055, 0.0055, 0.0045), band, 0.026, 0.008, 0.006);
+      part(hatGroup, cone(0.0045, 0.045, 6), mat('#e8e4da'), 0.03, 0.028, -0.002, [-0.35, 0, -0.35]).scale.z = 0.35;
+      break;
+    case 'clop':
+      felt(0.033, 0.001, [[0.004, 0.0256], [0.03, 0.0215], [0.034, 0.015], [0.0355, 0]]);
+      ribbon(0.0262, 0.007);
+      break;
+    case 'parta':
+      // A maiden's crown: a stiff band set with beads, open over the hair.
+      part(hatGroup, revolve([[0.002, 0.0258], [0.016, 0.028], [0.017, 0.026], [0.003, 0.0242]], { seg: 22, depth }), c);
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        part(hatGroup, blob(0.003, 0.0036, 0.003, 6), band, Math.sin(a) * 0.028, 0.017, Math.cos(a) * 0.028 * depth);
+      }
+      break;
+    case 'tiedCap':
     case 'kerchief': {
       // Knotted under the chin, with the point of the cloth lying down the back.
       hatGroup.removeFromParent();
@@ -72,13 +96,20 @@ function hat(g: THREE.Object3D, o: Outfit, hair: THREE.Material, woman: boolean)
       part(g, blob(0.0045, 0.0038, 0.0038), fold, 0, -HEAD.y - 0.0035, 0.0165);
       for (const side of [-1, 1]) part(g, cone(0.0042, 0.019, 5), c, side * 0.0052, -HEAD.y - 0.012, 0.0185, [0.1, 0, side * 0.38]);
       part(g, cone(0.0235, 0.046, 8), c, 0, -0.03, -0.021, [Math.PI + 0.12, 0, 0]).scale.z = 0.3;
+      // A tied cap is edged with lace round the face.
+      if (o.hat === 'tiedCap') {
+        for (let i = 0; i <= 10; i++) {
+          const a = -1.9 + i * 0.38;
+          part(g, blob(0.0026, 0.0026, 0.002, 6), band, Math.sin(a) * 0.0225, Math.cos(a) * 0.027 - 0.001, 0.0215);
+        }
+      }
       break;
     }
     default:
       hatGroup.removeFromParent();
   }
   // Hair goes by sex, not by the hat: parted in the middle, a low knot at the nape and a plait down the back. A kerchief covers it.
-  if (woman && o.hat !== 'kerchief') {
+  if (woman && !coversHair(o)) {
     part(g, womensHair(), hair);
     part(g, blob(0.0115, 0.0105, 0.0085), hair, 0, -0.006, -0.0275);
     for (let i = 0; i < 6; i++) part(g, blob(0.0062 - i * 0.0004, 0.0068, 0.0052), hair, (i % 2 ? 1 : -1) * 0.0012, -0.018 - i * 0.0095, -0.0275 - Math.min(i, 2) * 0.0018);
@@ -116,7 +147,7 @@ function buildHead(o: Outfit, skinColor: string, hairColor: string, woman: boole
     part(g, blob(0.0017, 0.002, 0.0012, 6), iris, side * 0.0081, 0.0021, 0.022);
     part(g, box(0.008, 0.0012, 0.0024), lid, side * 0.0083, 0.0046, 0.0212, [0.2, side * 0.25, side * -0.04]);
     part(g, box(0.0092, woman ? 0.0013 : 0.002, 0.002), hair, side * 0.0086, 0.0076, 0.0224, [0, side * 0.3, side * -0.015]);
-    if (o.hat !== 'kerchief') part(g, blob(0.0022, 0.0058, 0.0038, 6), skin, side * 0.0228, 0.0002, -0.001, [0, side * 0.3, 0]);
+    if (!coversHair(o)) part(g, blob(0.0022, 0.0058, 0.0038, 6), skin, side * 0.0228, 0.0002, -0.001, [0, side * 0.3, 0]);
   }
   // Nose: a bridge widening to the tip.
   part(g, cone(woman ? 0.0035 : 0.0042, 0.0155, 6), skin, 0, -0.0012, 0.0232, [-0.2, 0, 0]);
@@ -149,11 +180,20 @@ function buildSkirt(o: Outfit): THREE.Group {
   const pleats = { n: 13, depth: 0.012 };
   const h = (top - bottom) / bands.length;
   bands.forEach((color, i) => part(g, revolve(strip(top - h * i, top - h * (i + 1)), { seg: 40, depth: 0.88, pleats }), mat(color)));
+  // Upright stripes woven into the cloth.
+  if (o.stripes) {
+    const thread = mat(o.stripes);
+    for (let i = 0; i < 14; i++) part(g, revolve(strip(top - 0.004, bottom, 0.0008), { seg: 1, depth: 0.88, pleats, front: 0.045, turn: (i / 14) * Math.PI * 2 }), thread);
+  }
   // A bound hem.
   part(g, revolve(strip(bottom + 0.006, bottom - 0.001, 0.0012), { seg: 40, depth: 0.88 }), mat(shade(bands[bands.length - 1], 0.6)));
   if (o.apron) {
-    part(g, revolve(strip(top - 0.002, bottom + 0.03, 0.0024), { seg: 12, depth: 0.9, front: 0.62 }), mat(o.apron));
-    part(g, revolve(strip(bottom + 0.038, bottom + 0.033, 0.0032), { seg: 12, depth: 0.9, front: 0.62 }), mat(shade(o.apron, new THREE.Color(o.apron).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace).l < 0.2 ? 5 : 0.72)));
+    const cloth = mat(o.apron);
+    const border = mat(shade(o.apron, new THREE.Color(o.apron).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace).l < 0.2 ? 5 : 0.72));
+    for (const turn of o.backApron ? [0, Math.PI] : [0]) {
+      part(g, revolve(strip(top - 0.002, bottom + 0.03, 0.0024), { seg: 12, depth: 0.9, front: 0.62, turn }), cloth);
+      part(g, revolve(strip(bottom + 0.038, bottom + 0.033, 0.0032), { seg: 12, depth: 0.9, front: 0.62, turn }), border);
+    }
   }
   return g;
 }
@@ -194,7 +234,7 @@ function buildTorso(o: Outfit, woman: boolean, skin: THREE.Material, kerchief: T
       ? [[0.022, 0.0312], [0.04, 0.0345], [0.056, 0.039], [0.072, 0.039], [0.086, 0.0362], [0.092, 0.0305], [0.097, 0.022]]
       : [[-0.006, 0.0395], [0.018, 0.0385], [0.045, 0.0418], [0.068, 0.0448], [0.083, 0.043], [0.093, 0.0335], [0.098, 0.0245]];
     turned(rings, mat(o.vest), { gap: 0.42, seg: 24, depth: 0.7 });
-    const trim = mat(shade(o.vest, 2.4));
+    const trim = mat(o.trim ?? shade(o.vest, 2.4));
     for (const side of [-1, 1]) {
       // The trim follows the chest: one short piece from ring to ring.
       for (let i = 0; i < 4; i++) {
@@ -214,6 +254,21 @@ function buildTorso(o: Outfit, woman: boolean, skin: THREE.Material, kerchief: T
   } else if (!woman) {
     // The shirt's front slit.
     part(g, box(0.0014, 0.034, 0.0012), mat(shade(o.shirt, 0.62)), 0, 0.072, 0.0278, [-0.05, 0, 0]);
+  }
+  if (o.coat && !woman) {
+    // Open down the front, ending at the thigh so a sitting or striding leg stays clear of it, with a coloured edge at the hem and either side of the opening.
+    const rings: Ring[] = [[-0.045, 0.047], [-0.02, 0.044], [0.018, 0.0405], [0.045, 0.0438], [0.068, 0.0468], [0.083, 0.045], [0.093, 0.0355], [0.098, 0.0255]];
+    turned(rings, mat(o.coat), { gap: 0.6, seg: 24, depth: 0.76 });
+    const edge = mat(o.trim ?? shade(o.coat, 1.6));
+    turned([[-0.046, 0.0476], [-0.039, 0.0468]], edge, { gap: 0.6, seg: 24, depth: 0.76 });
+    for (const side of [-1, 1]) turned(rings.map(([y, r]) => [y, r + 0.0008] as Ring), edge, { front: 0.035, turn: side * 0.63, seg: 1, depth: 0.76 });
+  }
+  if (o.ribbon && woman) {
+    const silk = mat(o.ribbon);
+    for (const side of [-1, 1]) {
+      part(g, blob(0.0045, 0.0045, 0.004, 6), silk, side * 0.031, 0.09, 0.015);
+      for (const lean of [-1, 1]) part(g, cone(0.0038, 0.02, 4), silk, side * 0.031 + lean * 0.004, 0.08, 0.019, [Math.PI, 0, lean * 0.35]);
+    }
   }
   part(g, revolve([[0.092, 0.013], [0.112, 0.0118]], { seg: 10 }), skin);
   // A neckerchief in the colour of their work, matching the job board: rolled round the neck, knotted, its ends hanging.
@@ -348,13 +403,15 @@ function buildArm(side: number, o: Outfit, woman: boolean, skin: THREE.Material)
 }
 
 /** A man's leg bends at the knee; under a skirt it is one piece, seen only from the ankle down. */
-function buildLeg(o: Outfit, woman: boolean): { hip: THREE.Group; knee?: THREE.Group } {
+function buildLeg(o: Outfit, woman: boolean, side: number): { hip: THREE.Group; knee?: THREE.Group } {
   const hip = new THREE.Group();
   const cloth = mat(o.legs);
   const leather = mat('#2b221b');
   if (woman) {
     part(hip, revolve([[-0.162, 0.0075], [-0.14, 0.0105], [-0.09, 0.012]], { seg: 10 }), cloth);
-    part(hip, footGeometry(0.012), leather, 0, -LEG_TOP + 0.012, 0);
+    const shoe = o.boots ? mat(o.boots) : leather;
+    if (o.boots) part(hip, revolve([[-LEG_TOP + 0.012, 0.0095], [-0.135, 0.0125], [-0.133, 0.0105]], { seg: 10 }), shoe);
+    part(hip, footGeometry(0.012), shoe, 0, -LEG_TOP + 0.012, 0);
     return { hip };
   }
   part(hip, revolve([[-THIGH, 0.0148], [-0.05, 0.017], [-0.02, 0.0195], [0, 0.0185], [0.012, 0.01]], { seg: 12 }), cloth);
@@ -372,6 +429,11 @@ function buildLeg(o: Outfit, woman: boolean): { hip: THREE.Group; knee?: THREE.G
     part(knee, revolve([[-0.03, 0.0145], [-0.015, 0.0156], [0, 0.0147]], { seg: 12 }), cloth);
     part(knee, revolve([[-0.083, 0.0098], [-0.07, 0.0102], [-0.045, 0.0136], [-0.022, 0.0158], [-0.02, 0.0158], [-0.021, 0.0135]], { seg: 12 }), leather);
     part(knee, footGeometry(0.012), leather, 0, -SHIN + 0.012, 0);
+  }
+  if (o.cord) {
+    const cord = mat(o.cord);
+    part(hip, box(0.002, THIGH, 0.0028), cord, side * 0.0182, -THIGH / 2, 0);
+    part(knee, box(0.002, 0.04, 0.0028), cord, side * 0.0152, -0.02, 0);
   }
   hip.add(knee);
   return { hip, knee };
@@ -445,11 +507,11 @@ export function needsRebuild(p: Person, v: Pick<Villager, 'job' | 'task' | 'fami
 }
 
 /** The figure as many small parts, with each moving piece marked as a merge unit. `bornCulture` is the people they were born into, when they married into another. See `makePerson` for the drawable one. */
-export function makePersonUnmerged(v: Villager, culture: Culture, bornCulture = culture): Person {
+export function makePersonUnmerged(v: Villager, culture: Culture, bornCulture = culture, style?: HungarianStyle): Person {
   const g = new THREE.Group() as Person;
   const woman = sexOf(v) === 'f';
   const stage = stageOf(v.age);
-  const o = outfitFor(culture, woman, v.id, { stage, married: marriedOf(v), widowed: !!v.widowed });
+  const o = outfitFor(culture, woman, v.id, { stage, married: marriedOf(v), widowed: !!v.widowed }, style);
   const skinColor = skinTone(v, bornCulture);
   const skin = mat(skinColor);
   const palette = stage === 'elder' ? GREY : HAIR;
@@ -480,7 +542,7 @@ export function makePersonUnmerged(v: Villager, culture: Culture, bornCulture = 
   const hands: THREE.Object3D[] = [];
   const tool = TOOL[work];
   for (const side of [-1, 1]) {
-    const leg = buildLeg(o, woman);
+    const leg = buildLeg(o, woman, side);
     leg.hip.position.set(side * 0.0185, LEG_TOP, 0);
     g.add(unit(leg.hip));
     legs.push(leg.hip);
@@ -514,8 +576,8 @@ export function makePersonUnmerged(v: Villager, culture: Culture, bornCulture = 
 }
 
 /** A villager in the folk costume of their culture: trousers and hats for men, skirts and scarves for women. Merged to one mesh per moving piece. */
-export function makePerson(v: Villager, culture: Culture, bornCulture = culture): Person {
-  const g = makePersonUnmerged(v, culture, bornCulture);
+export function makePerson(v: Villager, culture: Culture, bornCulture = culture, style?: HungarianStyle): Person {
+  const g = makePersonUnmerged(v, culture, bornCulture, style);
   const d = g.userData;
   for (const piece of [...d.legs, ...d.knees, ...d.hands, ...d.elbows, ...d.arms, d.head, d.torso, d.skirt]) if (piece) mergeStatic(piece);
   return g;

@@ -1,3 +1,4 @@
+import { styleOf } from '../sim/regionalStyles';
 import { useState } from 'react';
 import { calendarOf } from '../sim/calendar';
 import { isLent } from '../sim/events';
@@ -5,7 +6,7 @@ import { fullName } from '../sim/names';
 import { ageGroupOf, type Family, type GameState, type Villager } from '../sim/state';
 import { familyMood, type Mood } from '../sim/winter';
 import { Icon } from './icons';
-import { CULTURE_LABELS, JOB_LABELS } from './labels';
+import { JOB_LABELS, peopleLabel } from './labels';
 import { selectedVillagerIds, useUi } from './uiState';
 import { useGame } from './useGame';
 
@@ -90,7 +91,7 @@ function FamilyItem({ family: f, open, onToggle }: { family: Family; open: boole
       {open && (
         <div id={details} className="family-body">
           <p>
-            {CULTURE_LABELS[f.culture]} · {f.trade.map((t) => JOB_LABELS[t]).join(' & ')} · {lived === 0 ? 'new here' : `${lived} season${lived > 1 ? 's' : ''} here`}
+            {peopleLabel(f.culture, styleOf(state, f))} · {f.trade.map((t) => JOB_LABELS[t]).join(' & ')} · {lived === 0 ? 'new here' : `${lived} season${lived > 1 ? 's' : ''} here`}
           </p>
           {mood === 'content' ? <p className="mood-content">{MOOD_LABELS.content}</p> : reasons.length > 0 && <p className={`mood-${mood}`}>Why: {reasons.join(', ')}</p>}
           <ul>

@@ -1,3 +1,4 @@
+import { newcomerOrigin } from './regionalStyles';
 import { storageCap } from './building';
 import { BUILDING_LABELS } from './buildingLabels';
 import type { BuildingKind } from './map';
@@ -457,6 +458,7 @@ export function generateCandidate(state: GameState, others: FamilyCandidate[] = 
   return {
     surname,
     culture,
+    ...(culture === 'hungarian' && newcomerOrigin(state, surname)),
     trade: trade as WorkJob[],
     tradeSkill: Math.round((sLo + nextRandom(state) * (sHi - sLo)) * 100) / 100,
     color: freeColor(state, others),
@@ -652,6 +654,7 @@ export function welcomeFamily(state: GameState, c: FamilyCandidate): Family {
     id: state.nextId++,
     surname: c.surname,
     culture: c.culture,
+    style: c.style,
     trade: c.trade,
     color: c.color,
     tradeSkill: c.tradeSkill,

@@ -1,3 +1,4 @@
+import type { HungarianStyle } from '../sim/regionalStyles';
 import type { Culture } from '../sim/state';
 import { COSTUMES, dress, FACIAL_HAIR, FOOTWEAR, HATS, type Wearer } from './costume';
 
@@ -21,9 +22,16 @@ export interface Outfit {
   hatColor: string;
   hatBand: string;
   facialHair: FacialHair;
+  trim?: string;
+  boots?: string;
+  ribbon?: string;
+  stripes?: string;
+  backApron: boolean;
+  cord?: string;
+  coat?: string;
 }
 
-/** Folk costume around 1800, from the villager's people's file in costumes/. */
-export function outfitFor(culture: Culture, woman: boolean, id: number, wearer?: Wearer): Outfit {
-  return dress(COSTUMES[culture], woman, id, wearer);
+/** Folk costume around 1800, from the villager's people's file in costumes/; a Hungarian style has a file of its own. */
+export function outfitFor(culture: Culture, woman: boolean, id: number, wearer?: Wearer, style?: HungarianStyle): Outfit {
+  return dress((culture === 'hungarian' && style && COSTUMES[`hungarian-${style}`]) || COSTUMES[culture], woman, id, wearer);
 }

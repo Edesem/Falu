@@ -1,3 +1,4 @@
+import { styleOf } from '../sim/regionalStyles';
 import { isLent } from '../sim/events';
 import { findSite, isBuilding } from '../sim/sites';
 import { creditLine } from '../sim/credit';
@@ -14,7 +15,7 @@ import { hallStage, TIERS } from '../sim/progression';
 import { fullName } from '../sim/names';
 import { explorers, isKnown, placeDef, rumourText } from '../sim/places';
 import { ageGroupOf, familyOf, JOBS, type GameState, type Job, type Task, type Villager } from '../sim/state';
-import { BUILDING_LABELS, CULTURE_LABELS, JOB_LABELS } from './labels';
+import { BUILDING_LABELS, JOB_LABELS, peopleLabel } from './labels';
 import { NODE_LABELS, NODE_YIELD_LABELS, RESOURCE_LABELS } from './labels';
 import { goodName, isProduct, outputsOf, productDefs, recipes, stockOf, workshopJobsOf, workshopStatus } from '../sim/workshops';
 import { daysToMature, goodEnoughForFame, wineQuality } from '../sim/vintage';
@@ -103,7 +104,7 @@ export function Inspector() {
         {close}
         <h2>{fullName(state, v)}</h2>
         <p className="facts">
-          {v.age} years ({ageGroupOf(v)}) · {CULTURE_LABELS[fam.culture]}
+          {v.age} years ({ageGroupOf(v)}) · {peopleLabel(fam.culture, styleOf(state, fam))}
         </p>
         {partner && (
           <p className="facts">

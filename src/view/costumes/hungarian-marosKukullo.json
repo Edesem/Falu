@@ -1,0 +1,13 @@
+{
+  "source": "Needs research (design doc, Signature looks): a placeholder in plain Hungarian dress until a source is found.",
+  "checked": false,
+  "palettes": {},
+  "women": {"shirt": "#f2efe6", "legs": "#3a302a", "facialHair": "none", "skirt": ["#9a2a3a", "#f2efe6", "#9a2a3a"], "apron": "#1c1a19", "hat": "none"},
+  "men": {"shirt": "#f2efe6", "legs": "#1c1a19", "facialHair": "wideMoustache", "vest": "#1c1a19", "hat": "felt", "hatColor": "#151413", "hatBand": "#9a2a3a"},
+  "variants": [
+    {"when": {"married": true}, "women": {"skirt": ["#6e1c2a", "#f2efe6", "#1c1a19"], "hat": "kerchief", "hatColor": "#6e1c2a"}},
+    {"when": {"stage": "elder"}, "women": {"skirt": ["#3d1c22", "#1c1a19"], "hat": "kerchief", "hatColor": "#2a2224"}, "men": {"hatBand": "#1c1a19"}},
+    {"when": {"widowed": true}, "women": {"shirt": "#cbc7bf", "skirt": ["#2b2829", "#1c1a19"], "apron": "#141212", "hat": "kerchief", "hatColor": "#141212"}}
+  ],
+  "patterns": []
+}

@@ -75,7 +75,7 @@ describe('MarketDay neighbours', () => {
       expect.stringContaining('Rosendorf'),
       'Upgrades and hiring',
     ]);
-    expect(dialog.textContent).toMatch(/Hungarian small village · proud · known for wood/);
+    expect(dialog.textContent).toMatch(/Hungarian \((Mezőség|Kalotaszeg|Székely|Szék|Maros-Küküllő)\) small village · proud · known for wood/);
     show(/^Rosendorf/);
     expect(dialog.textContent).toMatch(/Saxon market town · busy · known for cloth/);
   });
