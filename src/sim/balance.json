@@ -613,7 +613,8 @@
     "friendship": { "levels": [20, 45, 75], "tradeUnitsPerPoint": 10, "tradeMaxPerDay": 2, "help": 6,
       "personality": { "thrifty": { "trade": 1.5 }, "busy": { "help": 1.5 }, "proud": { "project": 1.5 }, "welcoming": { "all": 1.25 } },
       "fadeAfterDays": 60, "fadePerSeason": 2, "fadeFloor": 20, "sellBonus": 0.05, "memory": 5 },
-    "fortune": { "good": 0.25, "bad": 0.25, "goodSpecialtyChance": 0.9, "goodSurplusFactor": 0.7, "badWantsFactor": 1.4 }
+    "fortune": { "good": 0.25, "bad": 0.25, "goodSpecialtyChance": 0.9, "goodSurplusFactor": 0.7, "badWantsFactor": 1.4 },
+    "help": { "askChance": 0.6, "maxHelpers": 3, "days": 4, "perHelperDay": 1, "renown": 2, "recallPenalty": 8, "giftFrom": 45, "giftFood": 25, "giftEveryDays": 60 }
   },
   "storage": {
     "base": 500

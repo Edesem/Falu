@@ -70,7 +70,8 @@ Play on a computer, or on a tablet. The game is not made for phones: on a phone 
   Trade and help win each neighbour's friendship, which closes the culture
   price gap, gets you a little more for what you sell, and slowly fades.
   Neighbours have good and bad harvests, which change what they sell and want.
-  The Region panel (key 8) shows the ones you know on a small map.
+  The Region panel (key 8) shows the ones you know on a small map. Lend a few
+  hands when one asks, and a good friend will send food in a hungry time.
   Some seasons are poor for trade and neighbours pay less, a Roma village most
   of all. A Roma musician can be hired out for coins for a couple of days.
   Each unit you sell fetches a little less than the last, and sell prices fall

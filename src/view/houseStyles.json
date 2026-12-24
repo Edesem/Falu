@@ -13,8 +13,10 @@
   },
   "romanian": {
     "facade": "band",
-    "porch": "balustrade",
-    "source": "docs/game-design.md, house customisation decision 2; not yet checked against a museum source",
+    "porch": "carvedPosts",
+    "roof": { "hip": 1, "thatchPitch": 1.2 },
+    "longHouse": false,
+    "source": "Hipped roof and carved porch posts: https://commons.wikimedia.org/wiki/File:Museum_of_Traditional_Folk_Civilization_-_Sibiu_-_Romania.jpg and https://en.wikipedia.org/wiki/Romanian_architecture. The painted band was chosen by the owner; no source was found for it",
     "checked": false
   },
   "saxon": {

@@ -85,6 +85,13 @@ describe('Dock: the bottom toolbar', () => {
     expect(document.querySelector('.dock-panel')).toBeNull();
   });
 
+  it('marks the Region button while a neighbour asks for hands', () => {
+    const store = new GameStore();
+    store.state.regional = { ask: { neighbour: 0, what: 'mill', until: 15 } };
+    renderWith(<Dock />, store);
+    expect(screen.getByTestId('badge-region')).toBeTruthy();
+  });
+
   it('opens the Region panel with key 8', () => {
     renderWith(<Dock />);
     fireEvent.keyDown(window, { key: '8' });

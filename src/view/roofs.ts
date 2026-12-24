@@ -139,25 +139,38 @@ export function hippedRoof(
   const eave = (hw + overhang) * cover;
   const top = wallTop + rise;
   const low = top - (hw + overhang) * cover * (rise / hw);
-  const from = top - hip * (top - low);
-  // The half width at the height the end begins to slope, and how far back it runs to the ridge, at the sides' pitch.
-  const half = hip * eave;
-  const run = half;
+  const pitch = rise / hw;
+  // Each end begins to slope at `from`, where the roof is `half` wide each side, and runs that far back to the ridge, at
+  // the sides' pitch. No end slopes from below the wall's top where it stops at the wall (`past` is how far past it goes).
+  const end = (past: number) => {
+    const from = Math.max(top - hip * (top - low), wallTop - past * pitch);
+    return { from, half: (top - from) / pitch };
+  };
+  const [street, yard] = [end(front), end(overhang)];
   const [z0, z1] = [-len / 2 - front, len / 2 + overhang];
   const geometry = geo(`hip${[hw, len, wallTop, rise, overhang, cover, front, hip].join()}`, () => {
-    const side = (s: number): Corner[] => [[s * eave, low, z0], [s * eave, low, z1], [s * half, from, z1], [0, top, z1 - run], [0, top, z0 + run], [s * half, from, z0]];
-    const end = (z: number, back: number): Corner[] => [[-half, from, z], [half, from, z], [0, top, z + back]];
-    return slab([side(1), side(-1), end(z0, run), end(z1, -run)]);
+    const side = (s: number): Corner[] => [
+      [s * eave, low, z0],
+      [s * eave, low, z1],
+      [s * yard.half, yard.from, z1],
+      [0, top, z1 - yard.half],
+      [0, top, z0 + street.half],
+      [s * street.half, street.from, z0],
+    ];
+    const cap = (z: number, back: number, at: { from: number; half: number }): Corner[] => [[-at.half, at.from, z], [at.half, at.from, z], [0, top, z + back]];
+    return slab([side(1), side(-1), cap(z0, street.half, street), cap(z1, -yard.half, yard)]);
   });
   part(g, geometry, roof).name = 'roofSlope';
-  // What is left of the gable under the sloping end.
-  const height = from - wallTop;
-  if (height > 0) {
+  // What is left of the gable under each sloping end.
+  for (const [at, { from }] of [[-1, street], [1, yard]] as const) {
+    const height = +(from - wallTop).toFixed(3);
+    if (height <= 0) continue;
+    const half = hw * (1 - height / rise);
     const gable = geo(`hipGable${hw},${height},${half}`, () => new THREE.ShapeGeometry(trapezium(hw, half, height)));
-    for (const at of [-1, 1]) part(g, gable, gableMat, 0, wallTop, at * (len / 2 + 0.002)).rotation.y = at > 0 ? 0 : Math.PI;
+    part(g, gable, gableMat, 0, wallTop, at * (len / 2 + 0.002)).rotation.y = at > 0 ? 0 : Math.PI;
   }
-  const ridge = z1 - z0 - 2 * run;
-  part(g, box(0.04, 0.04, +(ridge + 0.02).toFixed(3)), mat(DARK_WOOD), 0, top + 0.03, (z0 + z1) / 2).name = 'ridge';
+  const ridge = Math.max(0, z1 - z0 - street.half - yard.half);
+  part(g, box(0.04, 0.04, +(ridge + 0.02).toFixed(3)), mat(DARK_WOOD), 0, top + 0.03, (z0 + street.half + z1 - yard.half) / 2).name = 'ridge';
 }
 
 /** A gable end cut off flat: `hw` half wide at the foot, `half` at the top, `height` tall. */
