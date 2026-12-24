@@ -374,6 +374,15 @@ describe('the Székely gate', () => {
     expect(boxOfName(g, 'gateLattice').getCenter(new THREE.Vector3()).y).toBeGreaterThan(boxOfName(g, 'gateLeaf').max.y);
   });
 
+  it('keeps each leaf’s lattice within the leaf', () => {
+    const g = build(szekely);
+    const leaves = meshesNamed(g, 'gateLeaf').map((o) => new THREE.Box3().setFromObject(o, true));
+    for (const lath of meshesNamed(g, 'gateLattice')) {
+      const box = new THREE.Box3().setFromObject(lath, true);
+      expect(leaves.some((l) => box.min.x >= l.min.x - 1e-4 && box.max.x <= l.max.x + 1e-4)).toBe(true);
+    }
+  });
+
   it('is bare timber, with the family’s colour only in the carving', () => {
     const painted = meshesOfGate().filter((m) => (m.material as THREE.MeshStandardMaterial).color?.getHexString() === '3b6ea5');
     expect(painted.length).toBeGreaterThan(0);
@@ -390,6 +399,14 @@ describe('the Kalotaszeg walkers’ gate', () => {
     });
     expect(painted.length).toBeGreaterThan(0);
     expect(new Set(painted)).toEqual(new Set(['gateCarving']));
+  });
+
+  it('has a hipped roof built as the houses’ are, so its shingles lie level', () => {
+    const roof = meshesNamed(build(kalotaszeg).getObjectByName('gate')!, 'gateRoof')[0] as THREE.Mesh;
+    const normals = roof.geometry.getAttribute('normal') as THREE.BufferAttribute;
+    // Flat faces: every corner of a triangle faces the same way.
+    const flat = roof.geometry.index === null && [...Array(normals.count / 3).keys()].every((t) => [1, 2].every((i) => new THREE.Vector3().fromBufferAttribute(normals, 3 * t).distanceTo(new THREE.Vector3().fromBufferAttribute(normals, 3 * t + i)) < 1e-4));
+    expect(flat).toBe(true);
   });
 
   it('can still be drawn as the plain timber gate, by one word in the data', () => {

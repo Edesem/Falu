@@ -410,7 +410,7 @@ function szekelyGate(g: THREE.Object3D, color: string, season: Season, x: number
   for (const lx of [-0.0955, -0.0145]) {
     part(gg, box(0.078, 0.1, 0.012), wood, lx, 0.06, 0).name = 'gateLeaf';
     part(gg, box(0.078, 0.012, 0.012), wood, lx, 0.174, 0).name = 'gateLattice';
-    for (const dx of [-0.026, 0, 0.026])
+    for (const dx of [-0.016, 0, 0.016])
       for (const lean of [-0.55, 0.55]) part(gg, box(0.006, 0.078, 0.005), wood, lx + dx, 0.14, lean * 0.004, [0, 0, lean]).name = 'gateLattice';
   }
   part(gg, box(0.06, 0.19, 0.012), wood, 0.105, 0.105, 0).name = 'gateDoor';
@@ -453,11 +453,19 @@ function carvedWalkersGate(g: THREE.Object3D, color: string, season: Season, x: 
   part(gg, box(0.126, 0.026, 0.006), wood, 0, 0.14, -0.005);
   part(gg, box(0.022, 0.29, 0.006), wood, 0, 0.152, -0.005);
   part(gg, box(0.25, 0.048, 0.048), wood, 0, 0.352, 0).name = 'gateBeam';
-  const snow = season === 'winter';
-  const roof = part(gg, geo('gateHip', () => new THREE.CylinderGeometry(0.4, Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4)), snow ? mat(SNOW) : mat('#7a5236', { map: 'shingle' }), 0, 0.417, 0);
-  roof.scale.set(0.31, 0.08, 0.13);
-  roof.name = 'gateRoof';
-  part(gg, geo('gateFinial', () => new THREE.IcosahedronGeometry(0.018, 0)), mat(DARK_WOOD), 0, 0.472, 0).name = 'gateFinial';
+  // A hip roof as the houses have, its ridge along the gate.
+  const top = new THREE.Group();
+  top.rotation.y = Math.PI / 2;
+  gg.add(top);
+  const shingle = season === 'winter' ? mat(SNOW) : mat('#7a5236', { map: 'shingle' });
+  hippedRoof(top, 0.065, 0.3, 0.377, 0.075, shingle, wood, 0, 1, 0, 1);
+  // A gate this small has no ridge cap, only the finial on top.
+  for (const child of [...top.children]) {
+    if (child.name === 'ridge') child.removeFromParent();
+    else child.name = 'gateRoof';
+  }
+  part(gg, geo('gateFinial', () => new THREE.IcosahedronGeometry(0.022, 0)), mat(DARK_WOOD), 0, 0.497, 0).name = 'gateFinial';
+  part(gg, box(0.012, 0.03, 0.012), mat(DARK_WOOD), 0, 0.47, 0);
   if (inscription) nameBoard(gg, inscription, 0.352, -0.029);
 }
 
