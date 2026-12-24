@@ -4,7 +4,7 @@ import { YEAR_DAYS } from './calendar';
 import { applyCommand } from './commands';
 import { festivalById, festivalReadiness, holdFestival, prepareFestival, preparedToday, resetFestivalCalendar, FESTIVALS, setFestivalCalendar } from './festival';
 import { walkUnitsPerDay } from './orders';
-import { carolRoute, carolling, villagerPosition } from './positions';
+import { carolRoute, carolling, partsAt, villagerPosition } from './positions';
 import carolStories from './carolStories.json';
 import { createFullVillage, type Culture, type GameState, type Villager } from './state';
 import { soundEventsBetween, takeSnapshot } from '../audio/events';
@@ -72,6 +72,26 @@ describe('singers never jump (#530)', () => {
     holdFestival(s, 'carolling');
     const [a, b] = [9001, 9002].map((id) => villagerPosition(s, villager(s, id), 0.85));
     expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeGreaterThan(0.2);
+  });
+});
+
+describe('a singer with very far to come (#939)', () => {
+  it('walks at their own pace and turns for home when the evening ends', () => {
+    const s = carolDay(2);
+    const v = villager(s, 9001);
+    // Left standing far off by a finished building: that is where their evening starts from.
+    v.task = { type: 'build', buildingId: -1 } as Villager['task'];
+    v.job = 'builder';
+    const site = addBuilding(s, 'house', { x: 250, y: 14, rot: 0 }, { done: false });
+    v.task = { type: 'build', buildingId: site.id } as Villager['task'];
+    holdFestival(s, 'carolling');
+    const step = 0.0002;
+    let at = villagerPosition(s, v, 0.7, true);
+    for (let f = 0.7 + step; f < partsAt(s); f += step) {
+      const next = villagerPosition(s, v, f, true);
+      expect(Math.hypot(next[0] - at[0], next[1] - at[1]), `at ${f}`).toBeLessThan(walkUnitsPerDay(s) * balance.paths.speedBoost * step * 2 + 0.02);
+      at = next;
+    }
   });
 });
 

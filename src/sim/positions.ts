@@ -459,15 +459,17 @@ function routinePosition(s: GameState, v: Villager, dayFraction: number, house: 
   if (dayFraction < leaveWork) return workAt((dayFraction - AT_WORK) / (leaveWork - AT_WORK));
   const work = workAt(1);
   const meet = carolSpot(s, v, gatherAt);
-  if (meet) {
+  // When a singer can be at the fonó; one who cannot make it before the company parts goes like anyone else, below.
+  const arrives = meet ? leaveWork + walkLength(s, work, meet) / pace : Infinity;
+  if (meet && arrives <= partAt) {
     // A singer with far to come joins the round when they get to the fonó.
-    const begins = Math.min(partAt, Math.max(gatherAt, leaveWork + walkLength(s, work, meet) / pace));
+    const begins = Math.max(gatherAt, arrives);
     if (dayFraction < begins) return leg(work, meet, leaveWork, begins - leaveWork);
     const carol = carolSpot(s, v, dayFraction, begins) ?? meet;
     if (dayFraction < partAt) return carol;
     return leg(carol, night, partAt, 1 - partAt); // by now `carol` is where the round ended
   }
-  const spot = greenSpot(s, v) ?? fonoSpot(s, v);
+  const spot = meet ?? greenSpot(s, v) ?? fonoSpot(s, v);
   if (spot) {
     // Whoever has too far to come turns for home from where they got to when the company breaks up, rather than running there.
     const far = walkLength(s, work, spot);
