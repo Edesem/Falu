@@ -57,4 +57,18 @@ describe('low stocks', () => {
     state.resources.reed = cost - 1;
     expect(low(state, 'reed')).toEqual({ good: 'reed', have: cost - 1, why: `a house needs ${cost}` });
   });
+
+  it('warns of a store that is already empty and still being drawn on', () => {
+    const state = village('summer');
+    state.resources.food = 0;
+    expect(low(state, 'food')?.why).toBe('none left');
+  });
+
+  it('asks for no more than the stores can hold', () => {
+    const state = village('autumn');
+    const family = state.families[0];
+    while (winterWoodNeed(state) <= storageCap(state)) state.families.push({ ...family, id: state.families.length + 1000 });
+    state.resources.wood = storageCap(state);
+    expect(low(state, 'wood')).toBeUndefined();
+  });
 });

@@ -393,4 +393,27 @@ describe('MarketDay low stocks', () => {
     expect(screen.getByRole('tab', { selected: true }).textContent).toContain(store.state.neighbours[2].name);
     expect(document.activeElement?.getAttribute('aria-label')).toMatch(/^Buy 10 stone/);
   });
+
+  it('marks the row it brings you to', () => {
+    stocked((s) => (s.state.resources.stone = 2));
+    fireEvent.click(within(strip()).getByRole('button', { name: /^Low on Stone/ }));
+    expect(within(screen.getByRole('dialog')).getByRole('row', { name: /^Stone/ }).className).toContain('sought');
+  });
+
+  it('cannot be pressed when no village will trade the good any more', () => {
+    stocked((s) => {
+      s.state.resources.reed = 3;
+      s.state.market!.neighbours.forEach((n) => (n.traded.reed = 1000));
+    });
+    const chip = within(strip()).getByRole('button', { name: /^Low on Reed.*no village has any left to trade/ });
+    expect((chip as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('says aloud which goods a village has and wants', () => {
+    const store = stocked();
+    const { surplus, wants } = store.state.market!.neighbours[0];
+    const tab = screen.getByRole('tab', { selected: true });
+    expect(within(tab).getByRole('img', { name: new RegExp(surplus, 'i') })).toBeTruthy();
+    expect(within(tab).getByRole('img', { name: new RegExp(wants, 'i') })).toBeTruthy();
+  });
 });

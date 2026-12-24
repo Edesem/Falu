@@ -34,9 +34,10 @@ const GOOD_ICONS: Record<string, IconName> = {
   wine: 'vintner',
 };
 
-function GoodIcon({ good }: { good: Good }) {
+/** `named` where no words beside the picture say what it is. */
+function GoodIcon({ good, named }: { good: Good; named?: boolean }) {
   return (
-    <span className="good-icon" data-good={good} title={labelOf(good)}>
+    <span className="good-icon" data-good={good} title={labelOf(good)} role={named ? 'img' : undefined} aria-label={named ? labelOf(good) : undefined}>
       <Icon name={GOOD_ICONS[good] ?? 'product'} />
     </span>
   );
@@ -70,7 +71,7 @@ function cheapestStall(state: GameState, stalls: { i: number; n: NeighbourToday 
 }
 
 /** What the village is short of: a picture and how much is left of each, and a press goes to buy it. */
-function LowStocks({ low, onPick }: { low: LowStock[]; onPick: (good: Good) => void }) {
+function LowStocks({ low, onSale, onPick }: { low: LowStock[]; onSale: (good: Good) => boolean; onPick: (good: Good) => void }) {
   return (
     <div className="low-stocks" data-testid="low-stocks">
       {low.length > 0 && (
@@ -79,9 +80,10 @@ function LowStocks({ low, onPick }: { low: LowStock[]; onPick: (good: Good) => v
         </span>
       )}
       {low.map(({ good, have, why }) => {
-        const label = `Low on ${labelOf(good)}: you have ${fmt(have)}, ${why}`;
+        const sold = !onSale(good);
+        const label = `Low on ${labelOf(good)}: you have ${fmt(have)}, ${why}${sold ? '; no village has any left to trade' : ''}`;
         return (
-          <button key={good} className="low-chip" aria-label={label} title={label} onClick={() => onPick(good)}>
+          <button key={good} className="low-chip" aria-label={label} title={label} disabled={sold} onClick={() => onPick(good)}>
             <GoodIcon good={good} />
             <b>{fmt(have)}</b>
           </button>
@@ -144,7 +146,10 @@ export function MarketDay() {
     'aria-selected': t === tab,
     'aria-controls': 'market-sheet',
     tabIndex: t === tab ? 0 : -1,
-    onClick: () => setPicked(t),
+    onClick: () => {
+      setPicked(t);
+      setSought(null);
+    },
     onKeyDown: (e: KeyboardEvent<HTMLButtonElement>) => onTabKey(e, at),
   });
 
@@ -153,7 +158,7 @@ export function MarketDay() {
       <div className="modal market" role="dialog" aria-label="Market day">
         <div className="market-head">
           <h2>Market day</h2>
-          <LowStocks low={low} onPick={seek} />
+          <LowStocks low={low} onSale={(g) => cheapestStall(state, stalls, g) !== undefined} onPick={seek} />
           {/* Always in the layout so a refusal does not push the stalls down. */}
           <p className="notice market-notice" aria-live="polite">
             {/* Keyed on the notice count so a repeated refusal is announced again. */}
@@ -174,7 +179,7 @@ export function MarketDay() {
               <button key={n.name} className="stall" {...tabProps(i, at)}>
                 <b>{n.name}</b>
                 <span className="stall-goods">
-                  Has <GoodIcon good={n.surplus} /> Wants <GoodIcon good={n.wants} />
+                  Has <GoodIcon good={n.surplus} named /> Wants <GoodIcon good={n.wants} named />
                 </span>
               </button>
             ))}
@@ -211,7 +216,7 @@ export function MarketDay() {
                       const dearest = isBest(state, stalls, stall.i, g, 'sell');
                       const short = low.find((l) => l.good === g);
                       return (
-                        <tr key={g} className={done ? 'done' : undefined}>
+                        <tr key={g} className={[done && 'done', sought?.good === g && 'sought'].filter(Boolean).join(' ') || undefined}>
                           <th scope="row">
                             <span className="good">
                               <GoodIcon good={g} /> <span className="good-name">{labelOf(g)}</span>
