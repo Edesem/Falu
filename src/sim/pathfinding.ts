@@ -476,10 +476,11 @@ export function findPath(world: PathWorld, from: Pt, to: Pt, info?: { gaveUp: bo
  * The way someone would choose to go: the shortest one, unless following the paths is worth it (ground on a path counts for
  * less, `paths.routePreference`). Null when there is no way, like `findPath`.
  */
-export function preferredWay(world: PathWorld, from: Pt, to: Pt, info?: { gaveUp: boolean }): Pt[] | null {
+export function preferredWay(world: PathWorld, from: Pt, to: Pt, info?: { gaveUp: boolean; road?: boolean }): Pt[] | null {
   const direct = findPath(world, from, to, info);
   if (!direct) return null;
   const road = roadRoute(world.map, from, to, (p, q) => findPath(world, p, q));
+  if (info) info.road = !!road;
   if (!road || routeCost(world.map, road) >= routeCost(world.map, direct) || throughNode(world, road)) return direct;
   shortest.set(road, pathLength(direct));
   return road;
@@ -640,7 +641,8 @@ const solidById = (nodes: readonly GameNode[]) => new Map(nodes.filter(solidNode
 /**
  * Catches the cache up with the nodes. A new one may stand in any way, so everything is forgotten. One cleared away (a felled
  * tree, a broken stone) can only shorten the ways it stood near: only those are forgotten, or every tree the woodcutters fell
- * would have everyone's walk searched for again. What is kept is what a fresh search would find, as after loading a save.
+ * would have everyone's walk searched for again. What is kept is what a fresh search would find, as after loading a save,
+ * except a search that was given up (see `routeBetween`), which a loaded game tries once more.
  */
 function followNodes(cache: RouteCache, nodes: readonly GameNode[]): void {
   if (cache.nodes === nodes && cache.count === nodes.length) return;
@@ -670,14 +672,14 @@ export function routeBetween(world: PathWorld, a: Pt, b: Pt): readonly Pt[] {
   const key = (p: Pt, q: Pt) => `${p[0].toFixed(3)},${p[1].toFixed(3)}>${q[0].toFixed(3)},${q[1].toFixed(3)}`;
   const hit = cache.routes.get(key(a, b));
   if (hit) return hit.way;
-  const info = { gaveUp: false };
+  const info = { gaveUp: false, road: false };
   const found = preferredWay(world, a, b, info);
   const route = found ?? [a, b];
-  // A way by the paths is chosen for costing less than the shortest, so a shortest way that much longer could still beat it.
+  // Where the paths were in the running, one clearing can tip the choice to a way that much longer than the one taken.
   // A search too big to finish is slow and one tree less will not finish it, so clearing alone never repeats it; where there
   // is no way, only a clearing near the walk is worth another look.
   const bound = found
-    ? pathLength(found) * (world.map.paths.length ? balance.paths.routePreference : 1)
+    ? pathLength(found) * (info.road ? balance.paths.routePreference : 1)
     : info.gaveUp
       ? -Infinity
       : Math.hypot(b[0] - a[0], b[1] - a[1]) * 2.5 + 10;

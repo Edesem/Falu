@@ -89,3 +89,19 @@ describe('loading a save made when forests grew back', () => {
     expect(loaded.buildings.find((b) => b.id === 901)!.cleared).toEqual([]);
   });
 });
+
+describe('an old save with stumps, loading what was added since', () => {
+  it('clears them before the barn is placed, so none pushes it elsewhere', () => {
+    const load = (stump: boolean) => {
+      const s = createInitialState(1, 'Test');
+      s.nodes = [];
+      s.buildings = s.buildings.filter((b) => b.kind !== 'villageHall');
+      const old = () => deserialize(JSON.stringify({ ...JSON.parse(serialize(s)), version: 9 }));
+      const hall = old().buildings.find((b) => b.kind === 'villageHall')!;
+      if (stump) s.nodes = [{ id: 5000, kind: 'tree', x: hall.x, y: hall.y, amount: 0 }];
+      const loaded = old().buildings.find((b) => b.kind === 'villageHall')!;
+      return [loaded.x, loaded.y, loaded.rot];
+    };
+    expect(load(true)).toEqual(load(false));
+  });
+});

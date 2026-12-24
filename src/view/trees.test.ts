@@ -183,6 +183,30 @@ describe('felling a tree in the forest', () => {
   }, 30_000);
 });
 
+describe('the woods on the hills', () => {
+  it('keeps each hill tree as it was when the forest at the map edge has been cleared', () => {
+    const s = createInitialState(1);
+    const hills = () => {
+      const trunks = buildTrees(s).group.children[0] as THREE.InstancedMesh;
+      const out = new Map<string, number[]>();
+      const m = new THREE.Matrix4();
+      const at = new THREE.Vector3();
+      for (let i = 0; i < trunks.count; i++) {
+        trunks.getMatrixAt(i, m);
+        at.setFromMatrixPosition(m);
+        if (at.x < -0.3 || at.z < -0.3 || at.x > s.map.width + 0.3 || at.z > s.map.height + 0.3) out.set(`${at.x.toFixed(4)},${at.z.toFixed(4)}`, m.toArray());
+      }
+      return out;
+    };
+    const before = hills();
+    s.nodes = s.nodes.filter((n) => n.kind !== 'tree');
+    const after = hills();
+    expect(after.size).toBeGreaterThan(0);
+    // Fewer stand out there now, but each one that does is one that stood before, unchanged.
+    for (const [spot, matrix] of after) expect(matrix).toEqual(before.get(spot));
+  }, 30_000);
+});
+
 describe('tree selection halo source', () => {
   it('stands where the tree node stands, and is null for an unknown node', () => {
     const s = createInitialState(1);

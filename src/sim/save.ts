@@ -165,6 +165,8 @@ export function deserialize(json: string): GameState {
   if (data.version < 11) startAtDawn(state);
   // Version 8 raised a tree's wood from 30 to 50 (an amount above 30 is already new): an old tree holds the same share of its capacity as before, so none regrows for free.
   if (data.version < 8) for (const n of state.nodes) if (n.kind === 'tree' && n.amount <= OLD_TREE_AMOUNT && !isSapling(state, n)) n.amount = Math.round((n.amount * balance.nodes.tree.amount) / OLD_TREE_AMOUNT);
+  // Before version 13 forests grew back and a cut tree stayed as a stump. They go before anything below is placed, which they would block.
+  if (data.version < 13) clearStumps(state);
   // Renown arrived without a save-version bump: an older save starts with the legacy grant.
   state.renown ??= balance.renown.legacyGrant;
   // Festivals held were not counted before: a village that has held one has at least one. Read by the tier check of the migration below.
@@ -247,12 +249,8 @@ export function deserialize(json: string): GameState {
   if (oldLand) placeHiddenPlaces(state);
   state.places = state.places.filter((p) => placeDef(p.kind));
   dropUnknownGoals(state);
-  // Before version 13 forests grew back: a cut tree stayed as a stump until it was full again.
-  if (data.version < 13) {
-    clearStumps(state);
-    // The planting goal now counts only trees planted since it began, so its old total of all planted trees no longer applies.
-    for (const g of state.goals.active) if (g.id === 'plantTrees') g.baseline = 0;
-  }
+  // Before version 13 the planting goal counted every planted tree; now only those planted since it began.
+  if (data.version < 13) for (const g of state.goals.active) if (g.id === 'plantTrees') g.baseline = 0;
   // Lines of news arrived without a kind, and without a save-version bump.
   for (const e of state.log) e.kind ??= oldLogKind(e);
   importStrolls(state, data.strolls ?? []);

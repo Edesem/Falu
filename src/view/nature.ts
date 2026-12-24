@@ -166,13 +166,15 @@ export function buildTrees(
     // Dense where the map's own forest reaches its edge: how thickly trees stand at the nearest point of the map.
     const behindForest = densityAt(density, Math.min(width, Math.max(0, x)), Math.min(height, Math.max(0, z))) > 0.3 ? 0.35 : 0;
     if (dens + behindForest < 0.52 + Math.max(0, 0.15 - dist * 0.05)) continue;
+    // Each hill tree has its own numbers (below zero, clear of the node ids), so one dropping out changes no other.
+    const own = stream(-1 - i);
     spots.push({
       x,
       y: footingHeight(s.map, x, z),
       z,
-      scale: 0.9 + rnd() * 0.8,
-      rot: rnd() * 6.28,
-      tint: rnd(),
+      scale: 0.9 + own() * 0.8,
+      rot: own() * 6.28,
+      tint: own(),
       conifer: treeSpeciesAt(s.map, x, z) === 'spruce',
       stage: 'mature',
       hill: true,
