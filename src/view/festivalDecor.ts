@@ -12,9 +12,9 @@ export class FestivalDecorations {
     private readonly heightAt: (x: number, y: number) => number,
   ) {}
 
-  update(festival: string | undefined, green: { id: number; x: number; y: number } | undefined, households: number): void {
+  update(festival: string | undefined, green: { id: number; x: number; y: number } | undefined, households: number, choices: readonly string[] = []): void {
     const look = festival ? festivalLookFor(festival) : undefined; // none for a festival nobody gathers at
-    const key = look && green ? `${festival}:${green.id}:${green.x}:${green.y}:${households}` : '';
+    const key = look && green ? `${festival}:${green.id}:${green.x}:${green.y}:${households}:${choices.join()}` : '';
     if (key === this.key) return;
     this.key = key;
     if (this.group) {
@@ -23,7 +23,7 @@ export class FestivalDecorations {
       this.group = undefined;
     }
     if (!look || !green) return;
-    this.group = buildFestivalDecor(look, { households });
+    this.group = buildFestivalDecor(look, { festival, households, choices });
     this.group.position.set(green.x, this.heightAt(green.x, green.y), green.y);
     this.scene.add(this.group);
   }

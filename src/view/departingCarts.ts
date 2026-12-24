@@ -22,8 +22,11 @@ function wheel(z: number): THREE.Group {
   return g;
 }
 
-/** The cart, its load tied under a cloth in the family's colour, and the ox in the shafts. */
-function buildCart(color: string): THREE.Group {
+/**
+ * The cart, its load tied under a cloth in the family's colour, and the ox in the shafts. `dress` adds to the load before
+ * it is merged into as few meshes as can be.
+ */
+export function buildCart(color: string, dress?: (load: THREE.Group) => void): THREE.Group {
   const g = new THREE.Group();
   const load = new THREE.Group();
   part(load, box(0.5, 0.04, 0.26), mat(WOOD), 0, 0.16, 0);
@@ -39,6 +42,7 @@ function buildCart(color: string): THREE.Group {
   part(load, box(0.1, 0.11, 0.11), mat(HIDE, { flat: true }), 0.81, 0.27, 0);
   for (const z of [-0.06, 0.06]) part(load, cyl(0.004, 0.012, 0.09, 5), mat('#efe6cf'), 0.82, 0.35, z, [z * 8, 0, 0]);
   for (const x of [0.52, 0.72]) for (const z of [-0.05, 0.05]) part(load, box(0.04, 0.15, 0.04), mat(DARK), x, 0.075, z);
+  dress?.(load);
   mergeStatic(load);
   g.add(load, wheel(-0.16), wheel(0.16));
   return g;

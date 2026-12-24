@@ -24,7 +24,7 @@ import { buildPlannedPaths } from './plannedPaths';
 import { useGame } from '../ui/useGame';
 import { activeFamilies, type GameState } from '../sim/state';
 import { fonoGlow } from './fonoLight';
-import { festivalHeldToday, festivalIdToday, unreadFestivalHeld, preparedToday } from '../sim/festival';
+import { festivalHeldToday, festivalIdToday, unreadFestivalHeld, preparedToday, choicesToday } from '../sim/festival';
 import { leaveWorkOn } from '../sim/dayHours';
 import { routeBetween } from '../sim/pathfinding';
 import { carolling, festivalDancing, festivalEvening, festivalMasked, villagerPosition } from '../sim/positions';
@@ -1399,7 +1399,7 @@ export function VillageView() {
       const t = performance.now() / 1000;
       const decorFor = festivalIdToday(s);
       const decorGreen = decorFor ? s.buildings.find((b) => b.kind === 'green' && b.done) : undefined;
-      festivalDecor.update(decorFor, decorGreen, activeFamilies(s).length);
+      festivalDecor.update(decorFor, decorGreen, activeFamilies(s).length, choicesToday(s));
       if (festivalDecor.group) animateFestivalDecor(festivalDecor.group, t, frac);
       const frameDt = Math.min(0.5, t - lastFrame);
       const speedFactor = store.speed === 'paused' ? 0 : 1;
