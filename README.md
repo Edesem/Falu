@@ -67,6 +67,10 @@ Play on a computer, or on a tablet. The game is not made for phones: on a phone 
   hidden under the fog. Send someone out to find them; a trader tells you which
   way to look, and the market opens once you know one. Each is usually rich in what it is known
   for, and bigger villages trade more. Culture mix and identity change prices.
+  Trade and help win each neighbour's friendship, which closes the culture
+  price gap, gets you a little more for what you sell, and slowly fades.
+  Neighbours have good and bad harvests, which change what they sell and want.
+  The Region panel (key 8) shows the ones you know on a small map.
   Some seasons are poor for trade and neighbours pay less, a Roma village most
   of all. A Roma musician can be hired out for coins for a couple of days.
   Each unit you sell fetches a little less than the last, and sell prices fall
@@ -74,7 +78,7 @@ Play on a computer, or on a tablet. The game is not made for phones: on a phone 
   bought at market never sell for more than the buyer asks for them.
 - **Toolbar**: the village fills the screen. The bottom toolbar opens one panel
   at a time: Build (1), Jobs (2), Festival (3), Village (4), Families (5),
-  News (6) and Know-how (7); Esc closes it. Know-how is the village's progression tree: branches are columns,
+  News (6), Know-how (7) and Region (8); Esc closes it. Know-how is the village's progression tree: branches are columns,
   tiers (Homestead, Village, Large village, Market town) are rows. Each building is learned in two steps: finish its
   deed by hand (chop 50 wood, gather 30 stone, pick 40 berries, build a house…), then spend Renown to take the node
   (some cost nothing and are taken for you). A locked building in the Build menu says "Learn X in Know-how" and opens

@@ -21,6 +21,7 @@ export function SeasonSummary() {
         {s.forest && <p>{s.forest}</p>}
         {s.fono && <p>{s.fono}</p>}
         {s.prize && <p>{s.prize}</p>}
+        {s.neighbours && <p>{s.neighbours}</p>}
         <button
           autoFocus
           onClick={() => {

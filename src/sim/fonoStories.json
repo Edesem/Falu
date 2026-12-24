@@ -1,4 +1,6 @@
 {
+  "source": "Written for the game after the spinning-house customs in docs/game-design.md; not yet reviewed",
+  "checked": false,
   "first": [
     "The fonó opened its doors for the winter: {teller} told {tale} while the spindles hummed.",
     "The fonó opened its doors for the winter: the young people sang {song} and the wheels kept time.",

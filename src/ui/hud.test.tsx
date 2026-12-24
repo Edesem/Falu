@@ -85,6 +85,12 @@ describe('Dock: the bottom toolbar', () => {
     expect(document.querySelector('.dock-panel')).toBeNull();
   });
 
+  it('opens the Region panel with key 8', () => {
+    renderWith(<Dock />);
+    fireEvent.keyDown(window, { key: '8' });
+    expect(heading('Region')).toBeTruthy();
+  });
+
   it('opens the Know-how panel with key 7 and from a panel request', () => {
     renderWith(<Dock />);
     expect(screen.getByRole('button', { name: /Know-how/ }).textContent).toContain('7');

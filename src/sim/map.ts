@@ -2,6 +2,7 @@ import balance from './balance.json';
 import { generateTerrain, type TerrainStyle } from './terrain';
 import type { GameNode } from './nodes';
 import type { Rect } from './villagePlan';
+import type { HungarianStyle } from './regionalStyles';
 import type { Culture, Resources, WorkJob } from './state';
 import type { PendingUpgrade } from './houseUpgrades';
 
@@ -89,6 +90,7 @@ export type BuildingKind =
   | 'embroideryWorkshop'
   | 'cowshed'
   | 'dairy'
+  | 'saltWorks'
   | 'vineyard'
   | 'pressHouse'
   | 'waysideCross'
@@ -186,6 +188,8 @@ export interface Building {
   /** Who the pride was earned by: a new family starts the house bare, and an empty house keeps the look of the last. */
   prideFamily?: number;
   prideCulture?: Culture;
+  /** A Hungarian family's regional style (see `regionalStyles.ts`), kept like `prideCulture`. */
+  prideStyle?: HungarianStyle;
 }
 
 /**

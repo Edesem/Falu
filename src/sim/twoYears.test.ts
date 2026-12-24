@@ -1,6 +1,7 @@
 import { plotUnbuilt } from './sites';
 import { canAfford, plotHousePose, plotBuilt } from './building';
 import { effectiveBuildingCost } from './cultures';
+import { BUILDING_SPECS } from './map';
 import { findPose } from './testing/testPose';
 import { applyCommand } from './commands';
 import { REGIONS } from './newGame';
@@ -9,6 +10,21 @@ import { activeFamilies, type GameState } from './state';
 import { createOpenFullVillage as createFullVillage } from './testing/openMap';
 import { advanceDay } from './tick';
 import { unlockAll } from './unlocks';
+
+/** Places a hut among the most trees that no hut reaches, near the village; every fifth tree is tried as the middle, to keep it quick. */
+function buildSecondHut(s: GameState) {
+  const R = BUILDING_SPECS.woodcutterHut.radius ?? 14;
+  const huts = s.buildings.filter((b) => b.kind === 'woodcutterHut');
+  const open = s.nodes.filter((n) => n.kind === 'tree').filter((t) => huts.every((h) => Math.hypot(t.x - h.x, t.y - h.y) > R));
+  let best: { x: number; y: number; count: number } | undefined;
+  open.forEach((t, i) => {
+    if (i % 5 || Math.hypot(t.x - 20, t.y - 14) > 35) return;
+    const count = open.filter((o) => Math.hypot(o.x - t.x, o.y - t.y) <= R).length;
+    if (!best || count > best.count) best = { x: t.x, y: t.y, count };
+  });
+  const spot = best && findPose(s, 'woodcutterHut', { near: [best.x, best.y] });
+  if (spot) applyCommand(s, { type: 'placeBuilding', kind: 'woodcutterHut', x: spot.x, y: spot.y, rot: spot.rot });
+}
 
 /** A simple, sensible player: builds the basics, keeps wood up, feasts, welcomes families. */
 function play(s: GameState, log: string[]) {
@@ -29,6 +45,8 @@ function play(s: GameState, log: string[]) {
     build('green');
     cmd({ type: 'changeJobCount', job: 'woodcutter', delta: 1 });
   }
+  // One hut's reach can hold too few trees for two winters on thin land, so a second hut goes where the most wood is left over.
+  if (s.day >= 5 && s.buildings.filter((b) => b.kind === 'woodcutterHut').length < 2) buildSecondHut(s);
   if (s.day === 12) {
     cmd({ type: 'changeJobCount', job: 'reedCutter', delta: 1 });
     cmd({ type: 'changeJobCount', job: 'clayDigger', delta: 1 });
@@ -75,9 +93,9 @@ function play(s: GameState, log: string[]) {
 }
 
 describe('two years', () => {
-  // The same land under each region's yields and winters (`folkRegions.ts`): no region may be unwinnable.
+  // Each region's own land (`newGame.ts`) under its yields and winters (`folkRegions.ts`): no region may be unwinnable.
   it.each(REGIONS)('a sensible player gets through two years in %s: a festival, newcomers, and nobody leaves', (region) => {
-    const s = createFullVillage(6);
+    const s = createFullVillage(6, 'T', { region: REGIONS.indexOf(region) });
     s.folkRegion = region;
     const log: string[] = [];
     let worstHardship = 0;

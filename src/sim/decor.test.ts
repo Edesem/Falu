@@ -113,4 +113,18 @@ describe('houses decorated by content families', () => {
     const loaded = deserialize(JSON.stringify(old));
     expect(loaded.buildings.every((b) => decorationsOf(loaded, b).length === 0)).toBe(true);
   });
+
+  it('remembers the regional style its Hungarian family brought, for when they are gone', () => {
+    const s = createFullVillage(1, 'x');
+    const h = house(s);
+    const f = s.families.find((x) => x.id === h.familyId)!;
+    f.culture = 'hungarian';
+    f.style = 'szekely';
+    days(s, 1);
+    expect(h.prideStyle).toBe('szekely');
+    f.culture = 'saxon';
+    delete f.style;
+    days(s, 1);
+    expect(h.prideStyle).toBeUndefined();
+  });
 });

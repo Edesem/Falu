@@ -682,7 +682,7 @@ export function VillageView() {
         present.add(b.id);
         const fam = s.families.find((f) => f.id === b.familyId);
         const kinds = b.kind === 'house' && b.done ? decorationsOf(s, b) : [];
-        const look: BuildingLook = { season: now, familyColor: fam?.color, inhabited: !!fam && fam.leftOnDay === undefined, festive, decor: b.prideCulture && kinds.length ? { culture: b.prideCulture, kinds } : undefined, young: b.kind === 'vineyard' && !isMature(s, b), worn: isWorn(s, b) };
+        const look: BuildingLook = { season: now, familyColor: fam?.color, inhabited: !!fam && fam.leftOnDay === undefined, festive, decor: b.prideCulture && kinds.length ? { culture: b.prideCulture, kinds } : undefined, young: b.kind === 'vineyard' && !isMature(s, b), worn: isWorn(s, b), home: fam ? { culture: fam.culture, style: styleOf(s, fam) } : b.prideCulture ? { culture: b.prideCulture, style: b.prideStyle } : undefined };
         // A sign also follows the village's name and tier, and the barn grows with the tier.
         const written = b.kind === 'villageSign' ? `|${s.villageName}|${s.progression.tier}` : b.kind === 'villageHall' ? `|${hallKey(s.progression.tier)}` : '';
         const key = `${buildingKey(b, look)}|${fam?.cold}|${fam?.hungry}${written}`;

@@ -1,5 +1,5 @@
 import { addBuilding } from './building';
-import { setFestivalCalendar, FESTIVALS, prepareFestival, canHold, festivalById, festivalChoices, festivalName, festivalProblems, festivalReadiness, festivalNext, holdFestival, upcomingFestivals } from './festival';
+import { setFestivalCalendar, FESTIVALS, prepareFestival, canHold, festivalById, festivalChoices, festivalName, festivalProblems, festivalReadiness, festivalNext, holdFestival, upcomingFestivals, offeredChoices } from './festival';
 import { BUILDING_SPECS } from './map';
 import { isUnlocked, lockProblem } from './unlocks';
 import balance from './balance.json';
@@ -78,12 +78,21 @@ describe('Easter', () => {
     expect(festivalName(village(['romanian']), festivalById('orthodoxEaster'))).toBe('Paștele');
   });
 
-  it('offers 2 or 3 choices, with eggs among them', () => {
+  it('offers its choices, with eggs among them', () => {
     for (const id of ['easter', 'orthodoxEaster']) {
       const choices = festivalChoices(id);
       expect(choices.length).toBeGreaterThanOrEqual(2);
-      expect(choices.length).toBeLessThanOrEqual(3);
+      expect(choices.filter((c) => !c.cultures).length).toBeLessThanOrEqual(4);
       expect(choices.some((c) => c.id === 'eggs' && c.cost.food)).toBe(true);
+    }
+  });
+
+  it('lists salted meat only once the village makes salt', () => {
+    for (const id of ['easter', 'orthodoxEaster']) {
+      const s = village(['hungarian']);
+      expect(offeredChoices(s, id).filter((c) => !c.cultures).length).toBeLessThanOrEqual(3);
+      s.progression.taken.push('saltWorks');
+      expect(offeredChoices(s, id).find((c) => c.id === 'saltedMeat')).toMatchObject({ part: 'feast', points: 35, cost: { salt: 8 } });
     }
   });
 

@@ -9,6 +9,9 @@ import { YEAR_DAYS } from './calendar';
 import families from './families.json';
 import { calendar } from './festivalCalendar';
 import type { BuildingKind } from './map';
+import { fortuneOf } from './fortune';
+import { befriend } from './friendship';
+import { foundNeighbours } from './neighbourSites';
 import { textHash } from './regionalStyles';
 import { addLog, type Culture, type GameState } from './state';
 
@@ -54,10 +57,22 @@ export function welcomePulls(state: GameState): { culture: Culture; reasons: str
 }
 
 /** Remembers that the village lent a hand: to one of the neighbours it knows, if it knows any. */
-export function helpNeighbour(state: GameState, occasion: string): void {
-  const known = state.neighbours.filter((n) => n.foundOn !== undefined);
+export function helpNeighbour(state: GameState, occasion: string, toBadHarvest = false): void {
+  let known = foundNeighbours(state);
   if (!known.length) return;
-  const n = known[((textHash(`${state.day}:${occasion}`) ^ (state.map.seed ?? 0)) >>> 0) % known.length];
+  if (toBadHarvest) {
+    // The help goes where the harvest failed; failing that, never to one the autumn's word called good.
+    const bad = known.filter((i) => fortuneOf(state, i) === 'bad');
+    const notGood = known.filter((i) => fortuneOf(state, i) !== 'good');
+    known = bad.length ? bad : notGood.length ? notGood : known;
+  }
+  rememberHelp(state, known[((textHash(`${state.day}:${occasion}`) ^ (state.map.seed ?? 0)) >>> 0) % known.length], occasion);
+}
+
+/** Neighbour `i` was lent a hand: their people are likelier to settle, and they think better of the village. */
+export function rememberHelp(state: GameState, i: number, occasion: string): void {
+  const n = state.neighbours[i];
   state.helped = [...(state.helped ?? []).filter((h) => lastYear(state, h.day)), { day: state.day, culture: n.culture, name: n.name }];
+  befriend(state, i, balance.regional.friendship.help, 'help', 'You lent us a hand.');
   addLog(state, 'event', `${n.name} will remember our help.`, { topic: occasion });
 }

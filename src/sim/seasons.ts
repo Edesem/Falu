@@ -1,4 +1,5 @@
 import { judgePrize } from './prize';
+import { harvestNews } from './fortune';
 import balance from './balance.json';
 import { calendarOf, capitalise, SEASONS } from './calendar';
 import { startRecovery } from './cultures';
@@ -23,6 +24,7 @@ const TRADE_STORIES: Record<string, string> = {
   clayDigger: 'dug clay for new walls',
   milker: 'milked the cows morning and evening',
   cheesemaker: 'pressed and turned the cheeses',
+  saltBoiler: 'boiled brine down to salt',
   vintner: 'tended the vines and pressed the grapes',
   spinner: 'spun cloth and sang songs by the fire',
   shepherd: 'minded the flock and sheared the wool',
@@ -114,6 +116,7 @@ export function startSeason(state: GameState): void {
   // Told in spring, once the winter's evenings are over (the record is cleared when the next winter starts).
   const fono = season === SEASONS[0] ? fonoSummary(state) : undefined;
   const tier = tierSummary(state);
+  const harvests = season === SEASONS[2] ? harvestNews(state) : undefined;
   state.progression.toldTier = state.progression.tier;
   state.summary = {
     year,
@@ -129,6 +132,7 @@ export function startSeason(state: GameState): void {
     ...(fono ? { fono } : {}),
     ...(tier ? { tier } : {}),
     ...(prize ? { prize } : {}),
+    ...(harvests ? { neighbours: harvests } : {}),
   };
   state.seasonStartPeople = state.villagers.length;
 }

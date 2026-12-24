@@ -1,4 +1,6 @@
 {
+  "source": "Written for the game after docs/game-design.md, Events; not yet reviewed",
+  "checked": false,
   "events": [
     {
       "id": "kalaka",
@@ -600,7 +602,7 @@
           "label": "Send them a cart of food",
           "cost": { "food": 30 },
           "effects": [
-            { "kind": "helpNeighbour" },
+            { "kind": "helpNeighbour", "toBadHarvest": true },
             { "kind": "renown", "amount": 3 },
             { "kind": "mood", "days": 2 },
             { "kind": "chronicle", "text": "We shared our food with a village in need." }

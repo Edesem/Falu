@@ -18,7 +18,7 @@ import { activeFamilies, addLog, ageGroupOf, marryFoundingCouple, type Culture, 
 import { calendarOf, capitalise, SEASONS, YEAR_DAYS, type Season } from './calendar';
 import { familyFoodNeed, fonoWarm, leave } from './winter';
 import { fonoWellAttended, isYoung } from './fonoAttendance';
-import carolStories from './carolStories.json';
+import { storiesFor } from './festivalStories';
 
 export { FESTIVALS, resetFestivalCalendar, setFestivalCalendar } from './festivalCalendar';
 
@@ -51,7 +51,7 @@ export interface FestivalDef {
   sound?: 'carol';
   /** Where the names and customs come from, until a reviewer has checked them. */
   source?: string;
-  /** Things the player can spend on to raise the score; 2 or 3 per festival. */
+  /** Things the player can spend on to raise the score: two or three for any village, plus cultures' customs and products. */
   choices?: FestivalChoice[];
   /** Days every family feels the festival's joy, by score tier (0 poor .. 3 legendary). */
   mood?: number[];
@@ -77,6 +77,8 @@ export interface FestivalChoice {
   points: number;
   /** Resources or products (ids in `balance.products`) the choice uses up. */
   cost: Partial<Record<string, number>>;
+  /** A custom of these cultures: offered only to a village with a family of one of them. */
+  cultures?: Culture[];
 }
 
 /** The festival with this id, or the harvest festival when the id is not in the data (an old save); for what the UI shows. */
@@ -117,11 +119,24 @@ export function festivalNext(state: GameState): { id: string; day: number } | un
   return best;
 }
 
-export function festivalName(state: GameState, def: FestivalDef): string {
+/** The cultures of the village's families, the biggest first. */
+function villageCultures(state: GameState): Culture[] {
   const counts = new Map<Culture, number>();
   for (const f of activeFamilies(state)) counts.set(f.culture, (counts.get(f.culture) ?? 0) + 1);
-  const top = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+  return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([c]) => c);
+}
+
+export function festivalName(state: GameState, def: FestivalDef): string {
+  const top = villageCultures(state)[0];
   return (top && def.names[top]) || def.names.default;
+}
+
+/** The other names the village's cultures that keep this festival have for it. */
+export function otherFestivalNames(state: GameState, def: FestivalDef): string[] {
+  const names = villageCultures(state)
+    .filter((c) => !def.cultures || def.cultures.includes(c))
+    .flatMap((c) => def.names[c] ?? []);
+  return [...new Set(names)].filter((n) => n !== festivalName(state, def));
 }
 
 /** What was paid for a prepared choice; a save from before prices were kept has the price in the data. */
@@ -249,10 +264,18 @@ export function festivalChoices(id: string): FestivalChoice[] {
   return calendar.find((d) => d.id === id)?.choices ?? [];
 }
 
-/** The choices to list for this village: one that costs a product waits until the village has learned to make it (a prepared one stays, so it can be taken back). */
+/** Whether a family in the village keeps the custom of this choice. */
+function keepsCustom(state: GameState, c: FestivalChoice): boolean {
+  return !c.cultures || activeFamilies(state).some((f) => c.cultures!.includes(f.culture));
+}
+
+/**
+ * The choices to list for this village: a culture's custom needs a family of it, and one that costs a product waits until
+ * the village has learned to make it. A prepared one stays, so it can be taken back.
+ */
 export function offeredChoices(state: GameState, id: string): FestivalChoice[] {
   const made = state.festival.prepared?.[id] ?? [];
-  return festivalChoices(id).filter((c) => made.includes(c.id) || Object.keys(c.cost).every((r) => !isProduct(r) || hasLearned(state, r)));
+  return festivalChoices(id).filter((c) => made.includes(c.id) || (keepsCustom(state, c) && Object.keys(c.cost).every((r) => !isProduct(r) || hasLearned(state, r))));
 }
 
 /** 0 poor, 1 good, 2 great, 3 legendary. */
@@ -301,6 +324,7 @@ export function prepareFestival(state: GameState, id: string, choiceId: string):
   const def = festivalById(id);
   if (def.needs && !hasBuilt(state, def.needs)) return `The village has no ${BUILDING_LABELS[def.needs].toLowerCase()} for this festival`;
   if (!canHold(state, def)) return 'The village is too small to hold this festival';
+  if (!keepsCustom(state, choice)) return 'No family here keeps this custom';
   if (state.festival.prepared?.[id]?.includes(choiceId)) return 'Already prepared';
   for (const [r, n] of Object.entries(choice.cost) as [string, number][]) {
     if (stockOf(state, r) < n) return `Not enough ${goodName(r).toLowerCase()} for ${choice.label}`;
@@ -572,7 +596,7 @@ export function holdFestival(state: GameState, id = 'harvest'): void {
   const renown = (def.renown ?? balance.renown.festival) * tier;
   const joyDays = def.mood?.[tier] ?? 0;
   const { feast, music, houses, decor, warmth, fame, bread, breadPoints, embroidery, embroideryPoints, press } = score;
-  const result: FestivalResultCard = { name, held: true, score: score.total, problems: [], parts: { feast, music, houses, decor, warmth, fame, bread, breadPoints, embroidery, embroideryPoints, press }, tier, id, renown, joyDays };
+  const result: FestivalResultCard = { name, held: true, score: score.total, problems: [], parts: { feast, music, houses, decor, warmth, fame, bread, breadPoints, embroidery, embroideryPoints, press }, tier, id, renown, joyDays, stories: tellStories(state, def, choices) };
   showResult(state, result);
   if (id === 'harvest') state.festival.last = { day: state.day, score: score.total }; // read by goals, the market and winter as the harvest festival's result
   state.festival.held = (state.festival.held ?? 0) + 1;
@@ -580,7 +604,7 @@ export function holdFestival(state: GameState, id = 'harvest'): void {
   const famous = famousTrades(state, balance.fame.newcomerFromLevel); // before the prizes: a level won today draws from the next festival
   if (tier >= 2) for (const p of onTable) if (p === 'wine' ? goodWine : goodEnoughForFame(state, p)) recordPrize(state, p); // a great festival's prize goes to what was on the table
   addLog(state, 'festival', `The ${name} scored ${score.total}.`, { chronicle: true, topic: name });
-  if (def.walk === 'houses') tellCarolling(state, name);
+  for (const story of result.stories ?? []) addLog(state, 'festival', story, { chronicle: true, topic: name });
   const small = activeFamilies(state).length < F.minFamilies;
   if (joyDays > 0) state.festival.joyUntilDay = Math.max(state.festival.joyUntilDay ?? 0, state.day + joyDays); // a shorter joy never cuts a longer one short
   grantRenown(state, renown, `the ${name}`, name);
@@ -633,19 +657,16 @@ export function dismissFestival(state: GameState): null {
   return null;
 }
 
-/** The chronicle line for a carolling: one for each culture among the singers, so a mixed village tells of both versions. */
-function tellCarolling(state: GameState, topic: string): void {
-  const cultures = new Set<Culture>();
-  for (const v of carolSingers(state)) {
-    const c = state.families.find((f) => f.id === v.familyId)?.culture;
-    if (c) cultures.add(c);
+/** How many cultures a festival tells of; carolling tells of every culture among its singers. */
+const STORY_CULTURES = 2;
+
+function tellStories(state: GameState, def: FestivalDef, choices: string[]): string[] {
+  if (def.walk !== 'houses') {
+    const cultures = villageCultures(state).filter((c) => !def.cultures || def.cultures.includes(c));
+    return storiesFor(state, def.id, choices, cultures.slice(0, STORY_CULTURES));
   }
-  const stories = carolStories as Record<string, string[]>;
-  for (const c of cultures.size ? cultures : new Set<Culture>(['hungarian'])) {
-    const list = stories[c] ?? stories.default;
-    // By the year: the day of the year is always the same, and would tell the same line every time.
-    addLog(state, 'festival', list[Math.floor(state.day / YEAR_DAYS) % list.length], { chronicle: true, topic });
-  }
+  const singing = new Set(carolSingers(state).flatMap((v) => state.families.find((f) => f.id === v.familyId)?.culture ?? []));
+  return storiesFor(state, def.id, choices, [...singing]);
 }
 
 /** The food a newcomer brings from its own field: Roma families have little farmland and arrive without one. */

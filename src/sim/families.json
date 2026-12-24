@@ -1,4 +1,6 @@
 {
+  "source": "Written for the game from common surnames, given names and trades of each people; not yet checked against a folklore or archive source",
+  "checked": false,
   "cultureWeights": { "hungarian": 0.3, "romanian": 0.3, "roma": 0.2, "saxon": 0.2 },
   "size": { "default": [4, 5], "saxon": [2, 3] },
   "newcomerTradeSkill": [0.05, 0.2],
@@ -15,7 +17,8 @@
       { "surname": "Sütő", "trade": ["baker"], "fame": true },
       { "surname": "Juhász", "trade": ["cheesemaker"], "fame": true },
       { "surname": "Hímes", "trade": ["embroiderer"], "fame": true },
-      { "surname": "Vincellér", "trade": ["vintner"], "fame": true }
+      { "surname": "Vincellér", "trade": ["vintner"], "fame": true },
+      { "surname": "Sós", "trade": ["saltBoiler"], "fame": true }
     ],
     "romanian": [
       { "surname": "Pădurariu", "trade": ["woodcutter"] },
@@ -25,7 +28,8 @@
       { "surname": "Păcuraru", "trade": ["farmer"] },
       { "surname": "Brânzaru", "trade": ["cheesemaker"], "fame": true },
       { "surname": "Cusătoru", "trade": ["embroiderer"], "fame": true },
-      { "surname": "Vieru", "trade": ["vintner"], "fame": true }
+      { "surname": "Vieru", "trade": ["vintner"], "fame": true },
+      { "surname": "Săraru", "trade": ["saltBoiler"], "fame": true }
     ],
     "saxon": [
       { "surname": "Schmidt", "trade": ["smith"] },
@@ -33,7 +37,8 @@
       { "surname": "Zimmermann", "trade": ["builder"] },
       { "surname": "Fischer", "trade": ["fisher"] },
       { "surname": "Becker", "trade": ["baker"], "fame": true },
-      { "surname": "Sticker", "trade": ["embroiderer"], "fame": true }
+      { "surname": "Sticker", "trade": ["embroiderer"], "fame": true },
+      { "surname": "Salzer", "trade": ["saltBoiler"], "fame": true }
     ],
     "roma": [
       { "surname": "Lakatos", "trade": ["smith", "musician"] },

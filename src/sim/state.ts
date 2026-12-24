@@ -44,11 +44,17 @@ export interface Neighbour extends NeighbourProfile {
   y: number;
   /** The day a villager found it; until then it is unknown. */
   foundOn?: number;
+  /** 0 to 100 (see `friendship.ts`); unset is 0. */
+  friendship?: number;
+  /** The day of the last dealing with it. */
+  lastDealOn?: number;
+  /** The last few things you did that it remembers. */
+  memory?: { day: number; text: string }[];
 }
 export type AgeGroup = 'child' | 'adult' | 'elder';
 
 export const JOBS = [
-  'farmer', 'fisher', 'woodcutter', 'miner', 'gatherer', 'reedCutter', 'clayDigger', 'builder', 'spinner', 'shepherd', 'woolSpinner', 'embroiderer', 'musician', 'smith', 'miller', 'baker', 'milker', 'cheesemaker', 'vintner', 'idle',
+  'farmer', 'fisher', 'woodcutter', 'miner', 'gatherer', 'reedCutter', 'clayDigger', 'builder', 'spinner', 'shepherd', 'woolSpinner', 'embroiderer', 'musician', 'smith', 'miller', 'baker', 'milker', 'cheesemaker', 'vintner', 'saltBoiler', 'idle',
 ] as const;
 export type Job = (typeof JOBS)[number];
 export type WorkJob = Exclude<Job, 'idle'>;
@@ -116,6 +122,8 @@ export interface FestivalResultCard {
   joyDays?: number;
   /** This festival brought the newcomer offer. */
   offered?: boolean;
+  /** The lines told of it; absent in results saved before they were kept. */
+  stories?: string[];
 }
 
 export interface FestivalState {
@@ -181,6 +189,8 @@ export interface SeasonSummary {
   tier?: string;
   /** Who won the prettiest-village prize, told in autumn. */
   prize?: string;
+  /** Which neighbours had a good or bad harvest, told in autumn. */
+  neighbours?: string;
 }
 
 export interface DayReport {
