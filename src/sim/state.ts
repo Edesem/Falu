@@ -98,7 +98,7 @@ export interface FestivalResultCard {
    * `bread` loaves eaten, worth `breadPoints` of the `feast` points; `embroidery` pieces shown, worth `embroideryPoints`
    * of the `decor` points. Absent in results saved before they were kept.
    */
-  parts: { feast: number; music: number; houses: number; decor?: number; warmth?: number; fame?: number; bread?: number; breadPoints?: number; embroidery?: number; embroideryPoints?: number };
+  parts: { feast: number; music: number; houses: number; decor?: number; warmth?: number; fame?: number; bread?: number; breadPoints?: number; embroidery?: number; embroideryPoints?: number; press?: number };
   tier?: number;
   /** Which festival it was; a result saved before the calendar has none (the harvest festival). */
   id?: string;

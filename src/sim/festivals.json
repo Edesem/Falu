@@ -358,6 +358,26 @@
       "feast": false
     },
     {
+      "id": "szuret",
+      "season": "autumn",
+      "day": 6,
+      "minFamilies": 1,
+      "needs": "vineyard",
+      "pressPoints": 30,
+      "requirements": ["green", "feast"],
+      "score": { "feast": 1, "music": 1, "houses": 1 },
+      "newcomers": [0, 0, 0, 0],
+      "names": { "default": "grape harvest festival", "hungarian": "szüret" },
+      "checked": false,
+      "source": "Unchecked. Grape harvest festivals in Hungary (Szüreti fesztivál) with a parade and dancing: https://en.wikipedia.org/wiki/List_of_harvest_festivals and https://en.wikipedia.org/wiki/M%C3%B3r. The date in the game and what it asks for are simplifications.",
+      "choices": [
+        { "id": "wine", "label": "Wine from the cellar: 5 wine", "part": "feast", "points": 40, "cost": { "wine": 5 } },
+        { "id": "musicians", "label": "Musicians for the dance: 15 coins", "part": "music", "points": 40, "cost": { "coins": 15 } },
+        { "id": "parade", "label": "A dressed cart for the parade: 30 wood", "part": "decor", "points": 30, "cost": { "wood": 30 } }
+      ],
+      "mood": [0, 0, 8, 15]
+    },
+    {
       "id": "stMartin",
       "season": "autumn",
       "day": 11,
