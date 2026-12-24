@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import balance from '../sim/balance.json';
 import { addBuilding } from '../sim/building';
+import { PORCH_SETBACK } from '../sim/doors';
 import { WASH_COLOURS } from '../sim/houseUpgrades';
 import type { HouseOptions } from '../sim/map';
 import { createInitialState } from '../sim/state';
@@ -22,6 +23,9 @@ async function modelFromDisk(): Promise<LongHouseModel> {
   const gltf = await new GLTFLoader().parseAsync(buffer, '');
   return parseLongHouse(gltf.scene);
 }
+
+/** How far behind a house's middle its plot ends. */
+const BACK_FENCE = balance.map.plotDepth - 0.5;
 
 const look: BuildingLook = { season: 'summer', inhabited: true, festive: false };
 const THATCHED_PORCH: Partial<HouseOptions> = { roof: 'thatch', porch: true };
@@ -301,13 +305,36 @@ describe('a house built from the model', () => {
     expect(buildingKey(b, look)).toBe(before);
   });
 
+  it.each([false, true])('keeps a family’s washing line and its building site where the house will stand (model: %s)', async (loaded) => {
+    if (loaded) setLongHouseModel(await modelFromDisk());
+    const { s, b } = houseWith({ ...THATCHED_PORCH, size: 'large' });
+    b.rot = 0;
+    const washed: BuildingLook = { ...look, decor: { culture: 'hungarian', kinds: ['washingLine'] } };
+    const g = buildingModelUnmerged(s, b, washed);
+    g.updateMatrixWorld(true);
+    const line = g.getObjectByName('washingLine')!;
+    expect(new THREE.Box3().setFromObject(line, true).max.z - b.y).toBeLessThan(BACK_FENCE);
+    const site = buildingModelUnmerged(s, { ...b, done: false, progress: 0 }, look).getObjectByName('site')!;
+    // Laid out from the same street front as the finished house (a large house's site is 1.72 long).
+    expect(site.position.z - (1.72 * HOUSE_SCALE) / 2).toBeCloseTo(-0.4 + PORCH_SETBACK, 3);
+  });
+
+  it('digs no yard well behind a large one, which would stand in its roof or over the back fence', () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const s = createInitialState(seed, 'x');
+      const b = addBuilding(s, 'house', { x: 30, y: 30, rot: 0 }, { done: true });
+      b.house = { ...b.house!, ...THATCHED_PORCH, size: 'large' };
+      expect(buildingModelUnmerged(s, b, look).getObjectByName('yardWell')).toBeUndefined();
+    }
+  });
+
   it('is built from few meshes and reaches no further out than the plain house with a porch', async () => {
     const reach = (options: Partial<HouseOptions>) => {
       const { s, b } = houseWith(options);
       b.rot = 0;
       const g = buildingModel(s, b, look);
       g.updateMatrixWorld(true);
-      return { meshes: meshes(g).length, box: new THREE.Box3().setFromObject(g, true) };
+      return { b, meshes: meshes(g).length, box: new THREE.Box3().setFromObject(g, true) };
     };
     for (const size of ['small', 'large'] as const) {
       const plain = reach({ ...THATCHED_PORCH, roof: 'shingle', size }); // a porch house still built in code
@@ -316,7 +343,9 @@ describe('a house built from the model', () => {
       setLongHouseModel(undefined);
       expect(long.meshes).toBeLessThanOrEqual(30);
       expect(long.box.min.z).toBeGreaterThan(plain.box.min.z - 0.06);
-      expect(long.box.max.z).toBeLessThan(plain.box.max.z + 0.06);
+      // It stands further from the street (`PORCH_SETBACK`), and still short of the plot's back fence.
+      expect(long.box.max.z).toBeLessThan(plain.box.max.z + PORCH_SETBACK + 0.06);
+      expect(long.box.max.z - long.b.y).toBeLessThan(BACK_FENCE);
       expect(long.box.min.x).toBeGreaterThan(plain.box.min.x - 0.06);
       expect(long.box.max.x).toBeLessThan(plain.box.max.x + 0.06);
     }
