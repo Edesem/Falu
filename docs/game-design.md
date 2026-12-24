@@ -373,13 +373,13 @@ The question that runs the whole game is gentle: **do we have enough food and wo
 - You can always recover. There is no game over.
 - **Cozy setting:** nobody ever leaves, and shortages only slow things down.
 
-## Specialise or do a bit of everything (built for bread, cheese and embroidery: #450 to #454)
+## Specialise or do a bit of everything (built for bread, cheese, embroidery and wine: #450 to #454, #60)
 
 Any village can make anything. The land just makes some things cheaper, and you can always trade for the rest.
 
 | Product | Easiest in | What it needs | Good for |
 | --- | --- | --- | --- |
-| Wine | Maros-Küküllő | Vineyard (years to mature), press house, cellar | High-value trade, harvest festival |
+| Wine (**built**, #60) | Maros-Küküllő | Vineyard (years to mature), press house, cellar | High-value trade, harvest festival |
 | Grain and bread (**built**, #451) | Mezőség | Fields, mill, bakery | Feeding a big population, St Stephen's Day |
 | Salt | Mezőség | Salt mine or spring | Trade everyone needs, preserving food for winter |
 | Fish | Mezőség, river villages | Ponds or river, fishers | Steady food, Lent |
@@ -393,7 +393,7 @@ Any village can make anything. The land just makes some things cheaper, and you 
 - **Specialist:** make one or two things really well. Quality and price rise the more you make, because your village gets a name for it. You earn more but depend on trade for basics.
 - **Jack of all trades:** make a bit of everything and look after yourself. Safer and calmer, with more varied festivals.
 
-**Uses of products and coins (built, #454).** Every finished product has a festival use and a market use. Festivals: bread on the harvest table, cheese at St Martin's, embroidery as decoration, and a famous product on the table adds fame points. Market: each buyer pays 30% more for the product its culture wants (Saxon town: embroidery; Romanian village: cheese; Hungarian village: bread), on top of fame. Coins buy, on market day: better seed (farmers +10% a level, 3 levels), tools (everyone +5% a level, 3 levels), each level costing one more base price, and a craftsperson family of a learned product trade (150 coins, needs an empty house). The goals strip offers product goals (bread, cheese, embroidery in store) once the chain is learned. Numbers in `balance.purchases` and `balance.market`.
+**Uses of products and coins (built, #454).** Every finished product has a festival use and a market use. Festivals: bread on the harvest table, cheese and new wine at St Martin's, embroidery as decoration, and a famous product on the table adds fame points. Market: each buyer pays 30% more for the product its culture wants (Saxon town: embroidery; Romanian village: cheese; Hungarian village: bread), on top of fame. Coins buy, on market day: better seed (farmers +10% a level, 3 levels), tools (everyone +5% a level, 3 levels), each level costing one more base price, and a craftsperson family of a learned product trade (150 coins, needs an empty house). The goals strip offers product goals (bread, cheese, embroidery, wine in store) once the chain is learned. Numbers in `balance.purchases` and `balance.market`.
 
 **Fame.** Each product has a fame level for your village. Fame grows as you make and sell good batches and win festival prizes. It drops slowly if you stop. High fame brings better prices and draws craftspeople who want to work in a famous village. The levels, growth and decay are set in decision 4 below.
 
@@ -417,6 +417,10 @@ Any village can make anything. The land just makes some things cheaper, and you 
 - View: the sheepfold is a shed with a wattle pen and sheep; the embroidery workshop has red and blue cloths hanging under its windows.
 
 **Built: milk → cheese (#452).** A **cowshed** (Know-how node *Cowshed*, Village tier; deed: two new houses) holds the *milker* job: one batch eats 2 food of fodder and gives 3 milk (2 batches a worker-day, 1 in winter). A **dairy** (node *Dairy*, Large village tier, needs the cowshed built) holds the *cheesemaker* job: 4 milk make 1 cheese (1.5 batches a day). Milk is an intermediate (never in the stock bar) and spoils at 15% a day, so it has to be made into cheese quickly; cheese spoils at 0.2% a day, so a stock made in summer is still 97% there after a winter. The sheepfold stays a placeholder for the wool chain (#450); sheep milk can reuse the same recipe later. Cheese has three uses: **winter food** (when a family's food has run out they eat cheese, each wheel worth `foodValue` 2 food; 2 food of fodder end up as 0.75 cheese, so the chain keeps food rather than making it. Only a learned product is eaten, in the order of `balance.products`, by the family with the longest hardship first, and never while there is food; the top bar forecast shows it, and the first day each winter that stored bread or cheese is eaten brings a notice and a chronicle line, #564; there is deliberately no reserve setting), **St Martin's Day** (a "board of cheese" choice, 4 cheese for 35 feast points; festival choices may now cost products, and one that does is listed only once the village has learned to make that product), and the **market** (buy 8 / sell 5 coins; a neighbour can also *want* cheese, because market goods now include the products the village has learned). **Region:** a village in Székelyföld makes 25% more cheese per batch (`workshops.cheesemaker.regionBonus`, read from `state.location`, and shown on the dairy's card); any other region works at the normal rate.
+
+**Built: vineyard → wine (#60, `src/sim/vintage.ts`).** A **vineyard** (Know-how node *Vineyard*, Village tier; open ground like a field) holds the *vintner* job, 2 places. A **press house** (node *Press house*, Large village tier, needs a vineyard built) has no places of its own; its cellar is part of it. Without one the vintners idle and the card says so. A vintner makes 0.5 wine a day in spring, summer and winter and 2 in autumn. **Young vines:** for `vineyard.matureYears` (3) years after it is built a vineyard gives poor wine; it sells for 60% of the price (`youngPrice`), and a village whose worked vineyards are less than half mature (`fameQuality`) wins no fame from making, selling or showing it. The oldest vineyards are worked first, so planting more does not spoil the wine. Wine in store is not told apart: it is judged by the vines worked on the day it is sold or shown. Wine sells at market (buy 16, sell 10), St Martin's Day has a "new wine" choice (5 wine for 35 feast points), and famous wine draws vintner families. There is **no regional discount yet**: Maros-Küküllő is not one of the playable regions.
+
+Wine takes the last of the 8 product slots and the 4th of the 4 shown, so salt, fish, carving and pálinka need those limits, or decision 3 below, to be revisited.
 
 **Built: fame per product (#453, `src/sim/fame.ts`).** Fame is stored per product in `GameState.fame` (`points`, `peak`, `lastMade`, a carry of units sold) and tuned in `balance.fame`. Only finished goods can be famous (`famous: true` in `balance.products`: bread, embroidery, cheese; each has a `trade`). Decision 4 stands, with these readings of it:
 
@@ -593,7 +597,7 @@ The panel shows a **calendar strip** of the next three festivals with days left 
 
 #### St Martin's Day (Fun 4, issue #446)
 
-Autumn, day 11 (the harvest festival is day 1). It opens at one family (a small festival, so its tier is capped at *great* and it brings no newcomers there). It needs a **village green** and a **feast** set aside; it needs no musician. The score is the feast (1 point per food set aside) and the **households at the table** (2 × `pointsPerHouse` for each lived-in house), plus three preparation choices: *roast geese from the market* (15 coins, +40 feast), *fresh bread for every household* (25 food, +25 houses) and *a longer table and benches* (30 wood, +30 decor). There is no goose node yet, so geese are bought with coins; *new wine* and *bread* belong to Fun 5 and are not scored yet. It offers two families at the *legendary* tier only, of whom the player welcomes one (decision 3); good, great and legendary give 3, 8 and 15 days of joy. Names: *Márton-nap* (Hungarian), *Sfântul Martin* (Romanian), *Martinstag* (Saxon); unchecked (`checked: false`, source in the data).
+Autumn, day 11 (the harvest festival is day 1). It opens at one family (a small festival, so its tier is capped at *great* and it brings no newcomers there). It needs a **village green** and a **feast** set aside; it needs no musician. The score is the feast (1 point per food set aside) and the **households at the table** (2 × `pointsPerHouse` for each lived-in house), plus three preparation choices: *roast geese from the market* (15 coins, +40 feast), *fresh bread for every household* (25 food, +25 houses) and *a longer table and benches* (30 wood, +30 decor), and, once a cheese dairy or a press house is learned, *a board of cheese* (4 cheese, +35 feast) or *new wine* (5 wine, +35 feast). There is no goose node yet, so geese are bought with coins. It offers two families at the *legendary* tier only, of whom the player welcomes one (decision 3); good, great and legendary give 3, 8 and 15 days of joy. Names: *Márton-nap* (Hungarian), *Sfântul Martin* (Romanian), *Martinstag* (Saxon); unchecked (`checked: false`, source in the data).
 
 On the day the green gets a **long table** (`festivalLookFor('stMartin')` is `table`) whose length grows with the number of families (about 0.7 per family, from a small table to 8 units), with a bench on each side, plates and two roast geese; the village gathers round it as for any festival. The festival has its own **music**: livelier round dances (`FESTIVAL_MUSIC.stMartin` in `audio/folkTunes.ts`, 116 beats per minute) replace the autumn tunes on the day (`AudioEngine.setFestival`). The scripted pacing player feasts only for the harvest festival, because a feast at every festival eats the winter food.
 
@@ -851,8 +855,8 @@ The effects are made of village things, not of beeps: wood, paper, iron, stone a
 
 Phase 0: the hands-on rework (Dec 2026)
 
-- [x] Time: 4-minute days (13 until the pacing playtest), 15-day seasons (30 until Fun 1), a day you can see (morning, work, dusk, and a fast-forwarded night)
-- [ ] Villager orders: click a villager, then a tree, stone, bush or building site; repeat until it runs out; idle markers
+- [x] Time: days under 3 minutes (13 minutes, then 4, before the pacing playtests), 15-day seasons (30 until Fun 1), a day you can see (morning, work, dusk, and a fast-forwarded night)
+- [x] Villager orders: click a villager, then right-click a tree, stone, bush or building site; repeat until it runs out; idle markers
 - [x] Stone as a resource and finite stone nodes on the map
 - [x] Berry bushes as the early food source
 - [x] The bare start: one house, father, wife and adult son
@@ -886,7 +890,7 @@ Phase 4: a bigger map, fog and visitable villages (planned)
 4. [ ] **Hidden villages and the scout order.** 3–6 villages per map, each with culture, specialty and personality, at least about 25 units away with a reachability check; discovered immediately when a villager or scout reaches them.
 5. [ ] **Visiting villages and distance-based trade.** A small real scene (a handful of houses and a church in the culture's style) per found village, and trade only with discovered villages, with the trip's cost set by distance.
 
-Open risks for Phase 4: hidden-village placement reachability; a UI for targeting scout points (a minimap may be a later phase); and tuning villager walking speed against the 4-minute day.
+Open risks for Phase 4: hidden-village placement reachability; a UI for targeting scout points (a minimap may be a later phase); and tuning villager walking speed against the short day.
 
 ### HUD rule: show only what the player must act on
 

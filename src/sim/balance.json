@@ -69,6 +69,10 @@
       "resource": null,
       "perDay": { "spring": 2, "summer": 2, "autumn": 2, "winter": 1 }
     },
+    "vintner": {
+      "resource": null,
+      "perDay": { "spring": 0.5, "summer": 0.5, "autumn": 2, "winter": 0.5 }
+    },
     "cheesemaker": {
       "resource": null,
       "perDay": { "spring": 1.5, "summer": 1.5, "autumn": 1.5, "winter": 1.5 }
@@ -533,6 +537,19 @@
       "rule": "nearStreet",
       "jobs": { "cheesemaker": 2 }
     },
+    "vineyard": {
+      "cost": { "wood": 80, "reed": 10 },
+      "buildPoints": 120,
+      "size": [3, 3],
+      "rule": "open",
+      "jobs": { "vintner": 2 }
+    },
+    "pressHouse": {
+      "cost": { "wood": 110, "stone": 60, "clay": 30 },
+      "buildPoints": 200,
+      "size": [2.0, 1.7],
+      "rule": "nearStreet"
+    },
     "well": {
       "cost": {
         "wood": 50,
@@ -595,7 +612,8 @@
     "wool": { "name": "Wool", "spoilagePerDay": 0.0005, "shown": false, "learnedWith": "sheepfold" },
     "embroidery": { "name": "Embroidery", "spoilagePerDay": 0.0005, "shown": true, "learnedWith": "embroidery", "famous": true, "trade": "embroiderer" },
     "milk": { "name": "Milk", "spoilagePerDay": 0.15, "shown": false, "learnedWith": "cowshed" },
-    "cheese": { "name": "Cheese", "spoilagePerDay": 0.002, "shown": true, "learnedWith": "dairy", "foodValue": 2, "famous": true, "trade": "cheesemaker" }
+    "cheese": { "name": "Cheese", "spoilagePerDay": 0.002, "shown": true, "learnedWith": "dairy", "foodValue": 2, "famous": true, "trade": "cheesemaker" },
+    "wine": { "name": "Wine", "spoilagePerDay": 0.0005, "shown": true, "learnedWith": "pressHouse", "famous": true, "trade": "vintner" }
   },
   "workshops": {
     "miller": { "inputs": { "grain": 1 }, "outputs": { "flour": 1 } },
@@ -604,8 +622,10 @@
     "woolSpinner": { "inputs": { "wool": 1 }, "outputs": { "cloth": 1 } },
     "embroiderer": { "inputs": { "cloth": 2 }, "outputs": { "embroidery": 1 }, "regionBonus": { "Kalotaszeg": 1.25 } },
     "milker": { "inputs": { "food": 2 }, "outputs": { "milk": 3 } },
-    "cheesemaker": { "inputs": { "milk": 4 }, "outputs": { "cheese": 1 }, "regionBonus": { "Székelyföld": 1.25 } }
+    "cheesemaker": { "inputs": { "milk": 4 }, "outputs": { "cheese": 1 }, "regionBonus": { "Székelyföld": 1.25 } },
+    "vintner": { "inputs": {}, "outputs": { "wine": 1 }, "requires": "pressHouse" }
   },
+  "vineyard": { "matureYears": 3, "youngPrice": 0.6, "fameQuality": 0.5 },
   "fame": {
     "levels": [10, 25, 50, 90, 150],
     "batchPoints": 0.25,
@@ -786,6 +806,10 @@
       "stone": {
         "buy": 1.5,
         "sell": 0.9
+      },
+      "wine": {
+        "buy": 16,
+        "sell": 10
       },
       "bread": {
         "buy": 2.5,
