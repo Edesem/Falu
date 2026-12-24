@@ -69,5 +69,8 @@ describe('the food a newcomer brings, on the card that offers the family', () =>
     const [first, second] = [...document.querySelectorAll('.field-food')].map((e) => e.textContent);
     expect(first).toBe(`Brings ${FOOD} food from their field`);
     expect(second).toBe(`Brings ${FOOD} food from their field, but the stores have room for only 5`);
+    // The family picked first is welcomed first, so picking the second takes nothing from it.
+    fireEvent.click(screen.getByLabelText('The Pescaru family'));
+    expect([...document.querySelectorAll('.field-food')].map((e) => e.textContent)).toEqual([first, second]);
   });
 });

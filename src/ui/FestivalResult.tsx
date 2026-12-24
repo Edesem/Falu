@@ -19,9 +19,11 @@ export function FestivalResult() {
   const title = name.charAt(0).toUpperCase() + name.slice(1);
   const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
 
-  // The room left for one family's food, after what the other picked families bring.
-  const roomFor = (i: number) =>
-    storageCap(game.state) - game.state.resources.food - picked.reduce((sum, p) => (p === i || !offer ? sum : sum + fieldFood(offer.candidates[p].culture)), 0);
+  // The room left for one family's food. Families are welcomed in the order picked: only those before it come first.
+  const roomFor = (i: number) => {
+    const ahead = picked.includes(i) ? picked.slice(0, picked.indexOf(i)) : picked;
+    return storageCap(game.state) - game.state.resources.food - ahead.reduce((sum, p) => sum + (offer ? fieldFood(offer.candidates[p].culture) : 0), 0);
+  };
 
   const close = () => {
     if (offer) game.dispatch({ type: 'chooseNewcomers', picks: picked });
