@@ -309,3 +309,11 @@ describe('market day with many neighbours', () => {
     expect(declarationsFor('.app .modal.market')).toMatch(/padding-top:\s*0/);
   });
 });
+
+describe('dialog height', () => {
+  it('has a vh limit before the dvh one, for browsers that drop dvh (#902)', () => {
+    for (const sel of ['.app .modal', '.app .modal.market', '.app .event-card', '.audio-dialog']) {
+      expect(declarationsFor(sel), sel).toMatch(/max-height:\s*calc\(100vh - [^;]*;\s*max-height:\s*calc\(100dvh/);
+    }
+  });
+});

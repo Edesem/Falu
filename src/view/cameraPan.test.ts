@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createInitialState } from '../sim/state';
-import { appliesOnRelease, HeldKeys, Fingers, isClick, mouseButtonsFor, ordersOnRelease, panStep, putsToolAway, selectsOnRelease, startTarget, touchesFor } from './cameraPan';
+import { appliesOnRelease, HeldKeys, Fingers, isClick, leftLetGoInChord, mouseButtonsFor, ordersOnRelease, panStep, putsToolAway, selectsOnRelease, startTarget, touchesFor } from './cameraPan';
 
 const key = (type: 'keydown' | 'keyup', code: string, init: Partial<KeyboardEvent> = {}) =>
   ({ type, code, ctrlKey: false, metaKey: false, altKey: false, target: null, preventDefault() {}, ...init }) as KeyboardEvent;
@@ -202,5 +202,17 @@ describe('using a tool on the map', () => {
 describe('a finger holding a sheep', () => {
   it('does not move the map, while a second one can still pinch it', () => {
     expect(touchesFor(undefined, true)).toEqual({ ONE: null, TWO: THREE.TOUCH.DOLLY_ROTATE });
+  });
+});
+
+describe('the left button let go while the right is still held', () => {
+  it('shows up as a pointermove, which counts as the release (#903)', () => {
+    expect(leftLetGoInChord({ button: 0, buttons: 2 })).toBe(true);
+  });
+
+  it('is not a plain move, a press of the left button, or a change of another button', () => {
+    expect(leftLetGoInChord({ button: -1, buttons: 0 })).toBe(false);
+    expect(leftLetGoInChord({ button: 0, buttons: 3 })).toBe(false);
+    expect(leftLetGoInChord({ button: 2, buttons: 1 })).toBe(false);
   });
 });
