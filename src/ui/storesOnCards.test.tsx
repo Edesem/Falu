@@ -126,7 +126,7 @@ describe('a workshop card and the quality of the work', () => {
 
   it('names it and what holds it back most', () => {
     bakeryCard(1, balance.work.maxSkill);
-    expect(work()).toBe('Today’s work: fine. Held back most by the workshop’s age.');
+    expect(work()).toBe('Today’s work: fine. Held back most by the workshop being new.');
   });
 
   it('names the lack of workmates', () => {

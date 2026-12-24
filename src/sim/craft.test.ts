@@ -3,6 +3,7 @@ import { addBuilding } from './building';
 import { YEAR_DAYS } from './calendar';
 import { blendCraft, craftToday, craftWord, storedCraft } from './craft';
 import { famePoints } from './fame';
+import { festivalChoices, festivalNext, prepareFestival, unprepareFestival } from './festival';
 import { marketPrice, neighbourToday, openMarket, trade, tradeLeft } from './market';
 import { deserialize, serialize } from './save';
 import { createFullVillage, type GameState } from './state';
@@ -115,5 +116,23 @@ describe('quality at market', () => {
     s.market!.neighbours[0].traded = {};
     expect(trade(s, 0, 'bread', -n)).toBeNull();
     expect(s.resources.coins).toBeLessThanOrEqual(1000);
+  });
+});
+
+describe('goods set aside for a festival', () => {
+  it('come back with the quality they had', () => {
+    const s = bakers(0);
+    addBuilding(s, 'green', { x: 21, y: 16, rot: 0 }, { done: true });
+    s.progression.taken.push('dairy');
+    s.day = 2 * balance.daysPerSeason + 5; // after harvest: St Martin's Day is next
+    s.festival.next = festivalNext(s);
+    s.products.cheese = 4;
+    s.craft = { cheese: 1 };
+    const id = s.festival.next!.id;
+    const choice = festivalChoices(id).find((c) => 'cheese' in c.cost)!;
+    expect(prepareFestival(s, id, choice.id)).toBeNull();
+    delete s.craft.cheese; // as when ordinary cheese is bought meanwhile
+    expect(unprepareFestival(s, id, choice.id)).toBeNull();
+    expect(storedCraft(s, 'cheese')).toBeCloseTo(1);
   });
 });

@@ -155,6 +155,8 @@ export interface FestivalState {
   paid?: Record<string, Record<string, Partial<Record<string, number>>>>;
   /** The quality of the wine each prepared choice spent, so it is refunded and judged as it was. */
   paidWine?: Record<string, Record<string, number>>;
+  /** The same for the quality of the other goods it spent (see `craft.ts`), by product. */
+  paidCraft?: Record<string, Record<string, Record<string, number>>>;
   /** Families feel the last festival's joy until this day. */
   joyUntilDay?: number;
   /** Extra music points for one coming festival (a hired band); lapses after its day. */

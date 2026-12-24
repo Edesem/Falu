@@ -12,6 +12,7 @@ import { activePerks, isMixedVillage } from './cultures';
 import { familyName, nameOfSex } from './names';
 import { visitorRemarks } from './visitors';
 import { fameLevel, fameProducts, famousTrades, recordPrize } from './fame';
+import { blendCraft, storedCraft } from './craft';
 import { cellarWine, goodEnoughForFame, wineQuality } from './vintage';
 import { nextRandom } from './rng';
 import { surnameOptions, takenSurnames, waitingFamilies } from './surnames';
@@ -352,6 +353,8 @@ export function prepareFestival(state: GameState, id: string, choiceId: string):
     if (stockOf(state, r) < n) return `Not enough ${goodName(r).toLowerCase()} for ${choice.label}`;
   }
   if ('wine' in choice.cost) notePaidWine(state, id, choiceId);
+  const spentCraft = Object.fromEntries(Object.keys(choice.cost).filter(isProduct).map((r) => [r, storedCraft(state, r)]));
+  ((state.festival.paidCraft ??= {})[id] ??= {})[choiceId] = spentCraft;
   for (const [r, n] of Object.entries(choice.cost) as [string, number][]) addStock(state, r, -n);
   ((state.festival.prepared ??= {})[id] ??= []).push(choiceId);
   ((state.festival.paid ??= {})[id] ??= {})[choiceId] = { ...choice.cost };
@@ -501,10 +504,13 @@ function refundChoices(state: GameState, id: string, choiceIds = state.festival.
   for (const choiceId of choiceIds) {
     for (const [r, n] of Object.entries(pricePaid(state, id, choiceId)) as [string, number][]) {
       if (r === 'wine') cellarWine(state, n, paidWine(state, id, choiceId));
+      const quality = state.festival.paidCraft?.[id]?.[choiceId]?.[r];
+      if (quality !== undefined) blendCraft(state, r, n, quality);
       addStock(state, r, n);
     }
     delete state.festival.paid?.[id]?.[choiceId];
     delete state.festival.paidWine?.[id]?.[choiceId];
+    delete state.festival.paidCraft?.[id]?.[choiceId];
   }
   if (state.festival.prepared) state.festival.prepared[id] = (state.festival.prepared[id] ?? []).filter((c) => !choiceIds.includes(c));
 }

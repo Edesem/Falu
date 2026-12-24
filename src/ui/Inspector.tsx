@@ -387,8 +387,8 @@ function Craft({ state, job }: { state: GameState; job: WorkJob }) {
   const work = craftToday(state, job);
   const parts = [
     [work.skill, 'the crew’s skill'],
-    [work.workshop, 'the workshop’s age'],
-    [work.mates, 'having few working together'],
+    [work.workshop, 'the workshop being new'],
+    [work.mates, 'too few working together'],
   ] as const;
   const [lowest, name] = parts.reduce((a, b) => (b[0] < a[0] ? b : a));
   return (
