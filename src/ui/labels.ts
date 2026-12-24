@@ -1,6 +1,6 @@
 import type { FestivalChoice } from '../sim/festival';
 import type { NodeKind } from '../sim/nodes';
-import type { Culture, Job, Resource } from '../sim/state';
+import type { Culture, Job, Resource, Neighbour } from '../sim/state';
 
 /** The parts of a festival score, as the player reads them. */
 export const SCORE_PART_LABELS: Record<FestivalChoice['part'], string> = { feast: 'feast', music: 'music', houses: 'houses', decor: 'decorations', warmth: 'warmth' };
@@ -139,3 +139,9 @@ export const NODE_LABELS: Record<NodeKind, string> = { tree: 'Tree', stone: 'Sto
 
 /** What a node's amount is counted in. */
 export const NODE_YIELD_LABELS: Record<NodeKind, string> = { tree: 'wood', stone: 'stone', bush: 'food', outcrop: 'stone', sheep: 'food' };
+
+/** How big a neighbouring village is; a large Saxon one is a market town. */
+export function neighbourSizeLabel({ culture, size }: Neighbour): string {
+  if (size === 'large') return culture === 'saxon' ? 'market town' : 'large village';
+  return size === 'small' ? 'small village' : 'village';
+}

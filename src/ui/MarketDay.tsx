@@ -1,10 +1,10 @@
 import { useEffect } from 'react';
-import { marketGoods, NEIGHBOUR_VILLAGES, neighbourToday, tradeLeft, tradeValue } from '../sim/market';
+import { marketGoods, neighbourToday, tradeLeft, tradeValue } from '../sim/market';
 import balance from '../sim/balance.json';
 import { hireableTrades, hireProblem } from '../sim/purchases';
 import { upgradeCost, upgradeLevel, UPGRADE_IDS } from '../sim/upgrades';
 import { goodName, stockOf } from '../sim/workshops';
-import { CULTURE_LABELS, fmt, RESOURCE_LABELS } from './labels';
+import { CULTURE_LABELS, fmt, neighbourSizeLabel, RESOURCE_LABELS } from './labels';
 import type { Resource } from '../sim/state';
 import { useUi } from './uiState';
 import { useGame } from './useGame';
@@ -44,14 +44,16 @@ export function MarketDay() {
           <span key={ui.notices}>{ui.notice}</span>
         </p>
         <div className="neighbours">
-          {NEIGHBOUR_VILLAGES.map((_, i) => {
+          {state.neighbours.map((_, i) => {
             const n = neighbourToday(state, i);
             return (
               <div key={n.name} className="neighbour">
                 <header>
                   <h3>{n.name}</h3>
                   <small className="muted">
-                    {CULTURE_LABELS[n.culture]} · has plenty of {n.surplus} · wants {n.wants}
+                    {CULTURE_LABELS[n.culture]} {neighbourSizeLabel(n)} · {n.personality} · known for {n.specialty}
+                    <br />
+                    Has plenty of {n.surplus} · wants {n.wants}
                   </small>
                 </header>
                 <table>

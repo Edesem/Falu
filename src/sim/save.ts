@@ -11,6 +11,7 @@ import { homeDoor } from './orders';
 import { calendarOf } from './calendar';
 import { dropUnknown as dropUnknownGoals, fillGoals, newAmbitions, newGoals } from './goals';
 import { newEvents } from './events';
+import { LEGACY_NEIGHBOURS } from './neighbours';
 import { newProgression, takePresent, TIERS } from './progression';
 import { placeDef, placeHiddenPlaces } from './places';
 import { placeEntranceSign } from './sign';
@@ -18,7 +19,7 @@ import { exportStrolls, importStrolls } from './stroll';
 import { activeFamilies, addLog, emptyFono, marryFoundingCouple, villageLocation, type GameState } from './state';
 
 const FORMAT = 'falu-save';
-const VERSION = 12;
+const VERSION = 13;
 /** What a version 4 save is given: everything that was ever locked except the quarry and the gatherer's hut, which are earned. */
 const V4_UNLOCKED = ['woodcutterHut', 'street', 'storehouse'];
 /** What a full tree held before version 8. */
@@ -110,6 +111,8 @@ export function deserialize(json: string): GameState {
   state.fame ??= {};
   state.villageName ??= start.defaultVillageName;
   state.location ??= villageLocation(1);
+  // Before version 13 every village had the same three neighbours: it keeps the ones it knows.
+  if (data.version < 13) state.neighbours = LEGACY_NEIGHBOURS.map((n) => ({ ...n }));
   // Version 1 saves come from before marriages: each family's first two members are its couple.
   if (data.version === 1) {
     // Departures before this version were already told in their season.
