@@ -91,6 +91,7 @@ export function blockAt(state: GameState, x: number, y: number): string | null {
   const room = half + balance.placement.pathClearance;
   for (const b of state.buildings) if (obbPointDistance(b, [x, y]) < room - ROOM_EPS) return 'A building is in the way';
   for (const plot of state.plots) if (obbPointDistance(plot, [x, y]) < room - ROOM_EPS) return 'A house plot is in the way';
+  for (const n of state.neighbours) if (n.foundOn !== undefined && Math.hypot(n.x - x, n.y - y) < balance.neighbours.radius + half) return 'Another village lies there';
   for (const n of state.nodes) {
     if (n.kind !== 'stone' && n.kind !== 'outcrop' && n.kind !== 'sheep' && !(n.kind === 'tree' || (n.kind === 'bush' && !isBareBush(n)))) continue;
     if (Math.hypot(n.x - x, n.y - y) < half + P.nodeRadius) return n.kind === 'tree' ? 'A tree is in the way' : n.kind === 'bush' ? 'A bush is in the way' : n.kind === 'sheep' ? 'A sheep is in the way' : 'A stone is in the way';

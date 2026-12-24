@@ -16,6 +16,7 @@ import {
 } from './saves';
 import { dropPendingEvent, eventById, triggerEvent } from './events';
 import { arriveAtPlaces, noticePlaces } from './places';
+import { noticeNeighbours } from './neighbourSites';
 import { completeGoal } from './goals';
 import { calendarOf, SEASONS, type Season } from './calendar';
 import type { NewGameOptions } from './newGame';
@@ -346,6 +347,7 @@ export class GameStore {
   /** Dev tool: lifts the fog over the whole map. */
   revealMap(): void {
     this.state.explored.fill(1);
+    noticeNeighbours(this.state);
     this.changed();
   }
 
@@ -400,6 +402,7 @@ export class GameStore {
         this.sightTo = frac;
       }
       if (noticePlaces(this.state)) advanced = true;
+      if (noticeNeighbours(this.state)) advanced = true;
       if (arriveAtPlaces(this.state, frac)) {
         this.speed = 'paused';
         advanced = true;
