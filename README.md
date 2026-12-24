@@ -50,6 +50,9 @@ This is the MVP: one village, two years, families, winter and a harvest festival
   new choice opens again by itself.
 - **Harvest festival** (end of summer): needs a green, a musician and feast
   food. 100+ points lets one new family join, 180+ two.
+- **Other festivals**: carolling and farsang in winter (farsang, the carnival
+  before Lent, is danced in masks on the green), Easter, Midsummer bonfires and
+  St Martin's Day. The Festival panel shows what the next one asks for.
 - **Market day** (twice a season): trade with your 3 to 6 neighbouring
   villages, different on every map. Each is usually rich in what it is known
   for, and bigger villages trade more. Culture mix and identity change prices.
