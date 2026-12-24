@@ -77,7 +77,7 @@ Each region has a **terrain preset** that shapes the land (`map.styles.regions` 
 | Szilágyság | farming +10% in summer and autumn, gathering +20% | as usual |
 | Barcaság | farming +15% in summer and autumn, fishing +20%, woodcutting −15%, stone breaking −20% | as usual |
 
-Saves from before these rules have none of them and play on as they did (the craft bonuses, which go by the location's name, are unchanged). Not built here: salt, wine, flax and carving as products of their own, and a lower or higher tree line.
+Saves from before these rules have none of them and play on as they did (the craft bonuses, which go by the location's name, are unchanged). Not built here: salt, flax and carving as products of their own, a regional bonus for wine, and a lower or higher tree line.
 
 The setting is around 1800, with no year ever shown: the calendar reads "Year 1, Spring". Each new game is set in one of these regions (chosen at random unless the player picks one), with its landscape, neighbours and dress, and generated village names in Hungarian, Romanian and German. Families are the heart of the village (the MVP requirements doc is not in the repo yet).
 
