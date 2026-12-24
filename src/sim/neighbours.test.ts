@@ -90,7 +90,7 @@ describe('the market with generated neighbours', () => {
 
   it('the Saxon town of an old save is not known for the cloth it pays extra for', () => {
     const s = createInitialState(5);
-    const load = (version: number, neighbours = s.neighbours) =>
+    const load = (version: number, neighbours: object[] = s.neighbours): typeof s.neighbours =>
       deserialize(JSON.stringify({ format: 'falu-save', version, state: { ...s, neighbours } })).neighbours;
     const saxon = (list: typeof s.neighbours) => list.find((n) => n.name === 'The Saxon market town')!;
     expect(saxon(load(12)).specialty).not.toBe('cloth');
