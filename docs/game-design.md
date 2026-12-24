@@ -787,7 +787,7 @@ These are 19th–20th century descriptions and vary by village. Treat this as a 
 
 ### How it's built (mostly code, not AI images)
 
-- **Costumes as data.** Each culture has a small file listing garments, shapes, colours by age and status, and pattern names. The game paints villagers from that file, so adding a culture means adding data, not drawing.
+- **Costumes as data.** Each culture has a small file listing garments, shapes, colours by age and status, and pattern names. The game paints villagers from that file, so adding a culture means adding data, not drawing. **Built (#66):** one file per culture in `src/view/costumes/` (colours and shapes of each garment, named palettes, and `variants` by age group and marriage). The four files hold the dress the game already had, so no variants or pattern names are filled in yet: age and status colours, the Signature looks above and the pattern generator are still to come.
 - **Pattern generator.** Embroidery is grid-based, which suits code perfectly. Generate symmetrical stitch motifs (rosettes, tulips, pomegranates, birds) from a small set of rules and a culture's palette, then use them on clothes, pillows and wedding chests. Kalotaszeg pillow ends with pomegranate motifs are a good first reference ([source](https://mek.oszk.hu/02100/02115/html/2-1809.html)).
 - **Houses from parts.** Walls (clay or timber), roofs (thatch or shingles), porch, chimney and gate are snapped together by rules, with a style per culture, such as carved gates in Székelyföld.
 - **Terrain from noise,** with presets per region (built, except the tree line; see Regions): rolling bare hills for Mezőség, forested mountains for Székelyföld, vineyard slopes for Maros-Küküllő.
@@ -851,7 +851,7 @@ Phase 1: one village that lives through a year
 - [ ] One region (Kalotaszeg or Mezőség), one long house plot
 - [x] Terrain from noise: random forest cover, lake, clay pit, stones, bushes, elevation and surrounding hills from each game's seed, shaped by the location's region presets (a lower tree line for Székelyföld and a higher one for Mezőség still to come)
 - [ ] House builder from parts: walls, roof, porch, gate
-- [ ] One peg-doll villager painted from a costume data file
+- [x] One peg-doll villager painted from a costume data file
 - [ ] Job board with wood and food; seasons cycling (the job board now arrives with job buildings, see Phase 0)
 
 Phase 2: make it feel like Falu
