@@ -1,7 +1,7 @@
 {
   "source": "Magyar Néprajzi Lexikon: https://mek.oszk.hu/02100/02115/html/1-1948.html (bright and dark skirts) and https://mek.oszk.hu/02100/02115/html/1-969.html (appliqué sheepskin vests).",
   "checked": false,
-  "palettes": {},
+  "palettes": {"stitch": ["#b3261e", "#1c1a19", "#2f6b3a"]},
   "women": {"shirt": "#f2efe6", "legs": "#3a302a", "facialHair": "none", "skirt": ["#d62f24"], "vest": "#cbb893", "trim": "#b3261e", "apron": "#1c1a19", "hat": "none"},
   "men": {"shirt": "#f2efe6", "legs": "#1c1a19", "facialHair": "wideMoustache", "vest": "#c4b08a", "trim": "#8a2a1e", "hat": "fedora", "hatColor": "#151413", "hatBand": "#b3261e"},
   "variants": [
@@ -9,5 +9,5 @@
     {"when": {"stage": "elder"}, "women": {"skirt": ["#3a1a1a"], "vest": "#8f8064", "hat": "kerchief", "hatColor": "#1c1a19"}, "men": {"vest": "#8f8064", "trim": "#3a2a20", "hatBand": "#1c1a19"}},
     {"when": {"widowed": true}, "women": {"shirt": "#cbc7bf", "skirt": ["#2b2829", "#1c1a19"], "apron": "#141212", "hat": "kerchief", "hatColor": "#141212", "vest": "#2a2624", "trim": "#3a3636"}, "men": {"shirt": "#cbc7bf", "vest": "#2a2624", "trim": "#3a3636", "hatBand": "#141212"}}
   ],
-  "patterns": []
+  "patterns": ["rosette", "tulip"]
 }

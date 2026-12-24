@@ -56,6 +56,52 @@ export function revolve(rings: Ring[], o: Revolve = {}): THREE.BufferGeometry {
   });
 }
 
+/** Where a band of embroidery lies on a turned piece of clothing. */
+export interface Band {
+  /** Its foot and head, and the cloth's radius at each. */
+  from: [y: number, r: number];
+  to: [y: number, r: number];
+  /** The half-angle either side of the front; a whole band goes right round (π). */
+  front: number;
+  depth: number;
+  /** How many times the motif is stitched along it. */
+  repeat: number;
+}
+
+/** One thread colour's stitches of a motif repeated along a band, as small squares lying on the cloth. */
+export function stitches(key: string, grid: (string | null)[][], thread: string, band: Band): THREE.BufferGeometry | undefined {
+  if (!grid.some((row) => row.includes(thread))) return undefined;
+  return geo(`stitch|${key}|${thread}|${JSON.stringify(band)}`, () => {
+    const { from, to, front, depth, repeat } = band;
+    const across = grid.length * repeat;
+    const points: number[] = [];
+    const index: number[] = [];
+    const at = (col: number, row: number) => {
+      const a = -front + (col / across) * front * 2;
+      // The grid's first row is the band's head.
+      const k = 1 - row / grid.length;
+      const r = from[1] + (to[1] - from[1]) * k;
+      return [Math.sin(a) * r, from[0] + (to[0] - from[0]) * k, Math.cos(a) * r * depth];
+    };
+    for (let row = 0; row < grid.length; row++) {
+      for (let col = 0; col < across; col++) {
+        if (grid[row][col % grid.length] !== thread) continue;
+        const [a, b, c, d] = [at(col, row), at(col + 1, row), at(col + 1, row + 1), at(col, row + 1)];
+        const n = points.length / 3;
+        points.push(...a, ...b, ...c, ...d);
+        // Indexed like every other part, or the figure's merging would give the stitches meshes of their own.
+        index.push(n, n + 3, n + 2, n, n + 2, n + 1);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((points.length / 3) * 2), 2));
+    g.setIndex(index);
+    g.computeVertexNormals();
+    return g;
+  });
+}
+
 /** An ellipsoid. */
 export const blob = (rx: number, ry: number, rz: number, seg = 8): THREE.BufferGeometry =>
   geo(`blob${rx},${ry},${rz},${seg}`, () => new THREE.SphereGeometry(1, seg, Math.max(5, Math.round(seg * 0.7))).scale(rx, ry, rz));

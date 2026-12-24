@@ -1,4 +1,5 @@
 import type { AgeGroup } from '../sim/state';
+import { MOTIFS, type Motif } from './embroidery';
 import { hash2 } from './noise';
 import type { Outfit } from './outfits';
 
@@ -60,7 +61,7 @@ export interface Costume {
   men: Dress;
   /** Changes by time of life and marriage, applied in order over the garments above. */
   variants: { when: Partial<Wearer>; women?: Partial<Dress>; men?: Partial<Dress> }[];
-  /** Embroidery motifs, by name. */
+  /** Embroidery motifs, by name (see `embroidery.ts`), stitched in the palette `stitch`. */
   patterns: string[];
   /** Where the look comes from, for a reviewer to check it against. */
   source: string;
@@ -72,6 +73,11 @@ export interface Costume {
 export const COSTUMES: Record<string, Costume> = Object.fromEntries(
   Object.entries(import.meta.glob<Costume>('./costumes/*.json', { eager: true, import: 'default' })).map(([path, c]) => [path.slice(path.lastIndexOf('/') + 1, -'.json'.length), c]),
 );
+
+/** How many variants of a motif one costume's wearers show between them: each has stitch geometry of its own. */
+const VARIANTS = 3;
+
+const shade = (hex: string, k: number) => `#${[1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('')}`;
 
 /** The outfit one villager wears from a costume. */
 export function dress(costume: Costume, woman: boolean, id: number, wearer: Wearer = { stage: 'adult', married: false }): Outfit {
@@ -100,7 +106,13 @@ export function dress(costume: Costume, woman: boolean, id: number, wearer: Wear
     return Array.from({ length: n }, (_, i) => palette[(start + i * step * 2) % palette.length]);
   };
   const { shirt, legs, vest, belt, apron, skirt, longShirt, footwear, hat, hatColor, hatBand, facialHair, trim, boots, ribbon, stripes, backApron, cord, coat } = garments;
+  const patterns = wearer.widowed ? [] : (costume.patterns ?? []); // nothing bright on a widow's clothes
+  // The old wear their threads faded, like the rest of their clothes.
+  const faded = (c: string) => (wearer.stage === 'elder' ? shade(c, 0.6) : c);
   return {
+    stitch: patterns.length
+      ? { motif: patterns[roll(31, patterns.length)] as Motif, seed: roll(32, VARIANTS), threads: costume.palettes!.stitch.map(faded) }
+      : undefined,
     trim: trim && colour(trim),
     boots: boots && colour(boots),
     ribbon: ribbon && colour(ribbon),
@@ -176,6 +188,8 @@ export function costumeProblems(costume: Costume): string[] {
     }
     for (const key of ['longShirt', 'backApron'] as const) if (d[key] !== undefined && typeof d[key] !== 'boolean') problems.push(`${where}.${key}: true or false`);
   };
+  for (const name of costume.patterns ?? []) if (!(MOTIFS as readonly string[]).includes(name)) problems.push(`patterns: no motif "${name}"`);
+  if (costume.patterns?.length && !palettes.stitch?.length) problems.push('patterns: no palette "stitch"');
   if (!costume.source) problems.push('no source');
   if (typeof costume.checked !== 'boolean') problems.push('checked: true or false');
   /** A headscarf is all cloth, so it needs a colour of its own. */
