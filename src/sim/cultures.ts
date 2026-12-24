@@ -1,6 +1,6 @@
 import balance from './balance.json';
 import { buildingCost } from './building';
-import festivalData from './festivals.json';
+import { calendar } from './festivalCalendar';
 import type { BuildingKind, HouseOptions } from './map';
 import { activeFamilies, addLog, familyOf, type Culture, type GameState, type Resources } from './state';
 
@@ -29,7 +29,7 @@ const PEOPLE: Record<Culture, string> = { hungarian: 'Hungarian', romanian: 'Rom
 
 /** Whether a festival of this id belongs to the culture's calendar: one that names no culture belongs to all. */
 function onCalendar(id: string, culture: Culture): boolean {
-  const def = (festivalData.festivals as { id: string; cultures?: string[] }[]).find((f) => f.id === id);
+  const def = calendar.find((f) => f.id === id);
   return !!def && (!def.cultures || def.cultures.includes(culture));
 }
 
