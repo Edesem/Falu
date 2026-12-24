@@ -77,6 +77,17 @@ describe('festival preparation choices', () => {
     expect(s.festival.prepared?.harvest ?? []).toEqual([]);
   });
 
+  it('takes a choice back from a festival that is no longer the next one, as in a save from before farsang', () => {
+    const s = ready();
+    const choice = festivalChoices('harvest')[0];
+    const stock = { ...s.resources };
+    applyCommand(s, { type: 'prepareFestival', festival: 'harvest', choice: choice.id });
+    s.festival.next = { id: 'midsummer', day: s.day + 1 }; // another festival has come in before it
+    expect(applyCommand(s, { type: 'unprepareFestival', festival: 'harvest', choice: choice.id })).toBeNull();
+    expect(s.resources).toEqual(stock);
+    expect(s.festival.prepared?.harvest).toEqual([]);
+  });
+
   it('a held festival keeps what was spent; a missed one refunds the choices', () => {
     const held = ready();
     const choice = festivalChoices('harvest')[0];

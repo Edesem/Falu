@@ -1,4 +1,4 @@
-import { festivalOrHarvest, offeredChoices, festivalExpectation, festivalName, festivalReadiness, festivalWarnings, upcomingFestivals } from '../sim/festival';
+import { festivalById, festivalChoices, festivalOrHarvest, offeredChoices, festivalExpectation, festivalName, festivalReadiness, festivalWarnings, upcomingFestivals } from '../sim/festival';
 import { stockOf } from '../sim/workshops';
 import { useGame } from './useGame';
 import { SCORE_PART_LABELS } from './labels';
@@ -18,6 +18,11 @@ export function FestivalPanel() {
   const warnings = festivalWarnings(state, id);
   const choices = nextId ? offeredChoices(state, nextId) : [];
   const made = (nextId && state.festival.prepared?.[nextId]) || [];
+  // Made ready for a festival that another has since come in before: kept for it, and can still be taken back.
+  const later = Object.entries(state.festival.prepared ?? {})
+    .filter(([other]) => other !== nextId)
+    .map(([other, ids]) => ({ festival: other, choices: festivalChoices(other).filter((c) => ids.includes(c.id)) }))
+    .filter((l) => l.choices.length > 0);
   const daysLeft = nextId && state.festival.next ? state.festival.next.day - state.day : null;
   const name = festivalName(state, def);
   const title = name.charAt(0).toUpperCase() + name.slice(1);
@@ -68,6 +73,19 @@ export function FestivalPanel() {
           )}
         </div>
       )}
+      {later.map((l) => {
+        const heading = `Put by for the ${festivalName(state, festivalById(l.festival))}`;
+        return (
+          <div key={l.festival} className="festival-choices" role="group" aria-label={heading}>
+            <h3>{heading}</h3>
+            {l.choices.map((c) => (
+              <button key={c.id} onClick={() => game.dispatch({ type: 'unprepareFestival', festival: l.festival, choice: c.id })}>
+                Undo: {c.label}
+              </button>
+            ))}
+          </div>
+        );
+      })}
       {readiness.length > 0 && (
         <ul className="needs readiness" aria-label="What it asks for">
           {readiness.map((r) => (
