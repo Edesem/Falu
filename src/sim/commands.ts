@@ -1,4 +1,5 @@
 import { cancelSite, moveBuilding, placeBuilding, removeDecoration, removePlot, rotateBuilding, startPlot } from './building';
+import { enterFair, withdrawFair } from './regionalFair';
 import { answerEvent, isLent } from './events';
 import { recallHelpers, sendHelpers } from './helpers';
 import { startProject } from './jointProject';
@@ -49,6 +50,9 @@ export type Command =
   | { type: 'dismissSummary' }
   | { type: 'setCozy'; cozy: boolean }
   | { type: 'setCompetition'; competition: Competition }
+  | { type: 'enterFair'; contest: string }
+  | { type: 'withdrawFair'; contest: string }
+  | { type: 'dismissFair' }
   | { type: 'renameVillage'; name: string }
   | { type: 'setFeast'; amount: number }
   | { type: 'answerSettlers'; accept: boolean }
@@ -203,6 +207,18 @@ function runCommand(state: GameState, cmd: Command): string | null {
     }
     case 'setCompetition':
       state.settings.competition = cmd.competition;
+      if (cmd.competition === 'off' && state.regional) {
+        delete state.regional.entries;
+        delete state.regional.fair;
+        delete state.regional.card;
+      }
+      return null;
+    case 'enterFair':
+      return enterFair(state, cmd.contest);
+    case 'withdrawFair':
+      return withdrawFair(state, cmd.contest);
+    case 'dismissFair':
+      if (state.regional) delete state.regional.card;
       return null;
     case 'setCozy':
       state.settings.cozy = cmd.cozy;

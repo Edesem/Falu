@@ -11,6 +11,7 @@ import { DayBanner } from './DayBanner';
 import { EventCard } from './EventCard';
 import { DevMenu } from './DevMenu';
 import { Dock } from './Dock';
+import { FairResult } from './FairResult';
 import { FestivalResult } from './FestivalResult';
 import { GoalsStrip } from './GoalsStrip';
 import { Hints } from './Hints';
@@ -98,6 +99,7 @@ function Game({ onNewGame }: { onNewGame: () => void }) {
         )}
       </main>
       <FestivalResult />
+      <FairResult />
       <SeasonSummary />
       <MarketDay />
       <EventCard />
