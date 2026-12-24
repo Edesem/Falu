@@ -366,7 +366,8 @@
         "romanian": "Sânziene"
       },
       "checked": false,
-      "source": "Unchecked: Szent Iván (24 June) and Sânziene (24 June) bonfires, with young people jumping over the fire and flower wreaths. Needs review by a Hungarian and a Romanian folklore source (see #439 decision 4).",
+      "source": "Unchecked: Szent Iván (24 June) and Sânziene (24 June) bonfires, with young people jumping over the fire and flower wreaths. Needs review by a Hungarian and a Romanian folklore source (see #439 decision 4). Girls braid floral crowns, lady's bedstraw among them, and wear them back to the village at nightfall (western Carpathians): https://en.wikipedia.org/wiki/S%C3%A2nzian%C4%83 .",
+      "crowns": true,
       "choices": [
         {
           "id": "bonfire",

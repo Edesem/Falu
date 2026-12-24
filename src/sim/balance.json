@@ -717,6 +717,7 @@
     "joyDays": 5
   },
   "festival": {
+    "crownFromAge": 6,
     "musicianPoints": 20,
     "romaMusicianPoints": 35,
     "pointsPerHouse": 5,

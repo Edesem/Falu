@@ -491,6 +491,8 @@ export interface Person extends THREE.Group {
     widowed: boolean;
     size: number;
     skirted: boolean;
+    /** What they wear on their head, as their outfit names it. */
+    hat: string;
     /** Limbs come right first, then left. Skirted figures have no knees. */
     legs: THREE.Object3D[];
     knees: THREE.Object3D[];
@@ -608,7 +610,7 @@ export function makePersonUnmerged(v: Villager, culture: Culture, bornCulture = 
     g.add(skirt);
   }
   g.userData = {
-    villagerId: v.id, familyId: v.familyId, job: v.job, work, stage, married: marriedOf(v), widowed: !!v.widowed, size: woman ? 0.94 : 1, skirted: woman,
+    villagerId: v.id, familyId: v.familyId, job: v.job, work, stage, married: marriedOf(v), widowed: !!v.widowed, size: woman ? 0.94 : 1, skirted: woman, hat: o.hat,
     legs, knees, arms, elbows, hands, torso, head, skirt, tool: tool?.kind ?? 'none', grip: tool?.grip ?? 0,
     last: new THREE.Vector2(NaN, NaN), lastT: NaN, heading: 0, speed: 0, phase: 0, doing: null, from: null, pose: null, ease: 1,
   };
