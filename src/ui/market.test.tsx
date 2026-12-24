@@ -501,3 +501,13 @@ describe('MarketDay: going between', () => {
     expect(screen.queryByRole('button', { name: /^Carry a deal/ })).toBeNull();
   });
 });
+
+describe('MarketDay with everything learned', () => {
+  it('lists all 14 goods', () => {
+    const store = new GameStore(village());
+    store.state.progression.taken.push(...Object.values(balance.products).flatMap((p) => ('learnedWith' in p ? [p.learnedWith] : [])));
+    openMarket(store.state);
+    renderWith(<MarketDay />, store);
+    expect(within(screen.getByRole('table')).getAllByRole('rowheader')).toHaveLength(14);
+  });
+});

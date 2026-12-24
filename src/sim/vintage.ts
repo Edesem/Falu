@@ -8,21 +8,30 @@ import balance from './balance.json';
 import { YEAR_DAYS } from './calendar';
 import { placedWorkers } from './jobs';
 import type { Building } from './map';
-import type { GameState } from './state';
+import type { GameState, Villager } from './state';
 import { sharedPlace } from './workShare';
 
 const V = balance.vineyard;
 /** Averaging by amount leaves rounding error, which must not cost a village its fame. */
 const ROUNDING = 1e-9;
 
-/** A vineyard the village started with has no build day: its vines are old. */
+/** How long after it is built a planting is grown: an orchard's trees sooner than a vineyard's vines. */
+const matureDays = (b: Building) => (b.kind === 'orchard' ? balance.orchard.matureYears : V.matureYears) * YEAR_DAYS;
+
+/** A vineyard or orchard the village started with has no build day: it is old. */
 export function isMature(state: GameState, b: Building): boolean {
-  return b.done && (b.built === undefined || state.day - b.built.day >= V.matureYears * YEAR_DAYS);
+  return b.done && (b.built === undefined || state.day - b.built.day >= matureDays(b));
 }
 
-/** Days until this vineyard's vines are mature; 0 once they are. */
+/** Days until this planting is grown; 0 once it is. */
 export function daysToMature(state: GameState, b: Building): number {
-  return isMature(state, b) ? 0 : b.built!.day + V.matureYears * YEAR_DAYS - state.day;
+  return isMature(state, b) ? 0 : b.built!.day + matureDays(b) - state.day;
+}
+
+/** The share of a full crop this grower's trees bear: young trees give less, not worse, fruit. */
+export function orchardYield(state: GameState, v: Villager): number {
+  const orchard = sharedPlace(state, v, 'fruitGrower', 'orchard')?.building;
+  return orchard && !isMature(state, orchard) ? balance.orchard.youngYield : 1;
 }
 
 /** The share (0..1) of the vintners standing among mature vines; with no vintners, whether the village has any. */

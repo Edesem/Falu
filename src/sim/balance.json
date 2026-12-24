@@ -85,6 +85,14 @@
       "resource": null,
       "perDay": { "spring": 0.8, "summer": 0.8, "autumn": 0.8, "winter": 1.6 }
     },
+    "fruitGrower": {
+      "resource": null,
+      "perDay": { "spring": 0, "summer": 1, "autumn": 1.5, "winter": 0 }
+    },
+    "distiller": {
+      "resource": null,
+      "perDay": { "spring": 1, "summer": 1, "autumn": 1, "winter": 2 }
+    },
     "cheesemaker": {
       "resource": null,
       "perDay": { "spring": 1.5, "summer": 1.5, "autumn": 1.5, "winter": 1.5 }
@@ -571,6 +579,20 @@
       "rule": "open",
       "jobs": { "carver": 2 }
     },
+    "orchard": {
+      "cost": { "wood": 70 },
+      "buildPoints": 120,
+      "size": [3, 3],
+      "rule": "open",
+      "jobs": { "fruitGrower": 2 }
+    },
+    "still": {
+      "cost": { "wood": 80, "clay": 40, "stone": 40 },
+      "buildPoints": 180,
+      "size": [1.6, 1.4],
+      "rule": "open",
+      "jobs": { "distiller": 2 }
+    },
     "vineyard": {
       "cost": { "wood": 80, "reed": 10 },
       "buildPoints": 120,
@@ -669,7 +691,9 @@
     "fish": { "name": "Dried fish", "spoilagePerDay": 0.002, "shown": true, "learnedWith": "fishPond", "foodValue": 1.5, "famous": true, "trade": "pondKeeper", "salesPerPoint": 10 },
     "wine": { "name": "Wine", "spoilagePerDay": 0.0005, "shown": true, "learnedWith": "pressHouse", "famous": true, "trade": "vintner" },
     "salt": { "name": "Salt", "spoilagePerDay": 0, "shown": true, "learnedWith": "saltWorks", "famous": true, "trade": "saltBoiler", "salesPerPoint": 15 },
-    "carving": { "name": "Carvings", "spoilagePerDay": 0.0005, "shown": true, "learnedWith": "carving", "famous": true, "trade": "carver" }
+    "carving": { "name": "Carvings", "spoilagePerDay": 0.0005, "shown": true, "learnedWith": "carving", "famous": true, "trade": "carver" },
+    "fruit": { "name": "Fruit", "spoilagePerDay": 0.01, "shown": false, "learnedWith": "orchard" },
+    "palinka": { "name": "Pálinka", "spoilagePerDay": 0.0005, "shown": true, "learnedWith": "still", "famous": true, "trade": "distiller" }
   },
   "workshops": {
     "miller": { "inputs": { "grain": 1 }, "outputs": { "flour": 1 } },
@@ -682,9 +706,12 @@
     "vintner": { "inputs": {}, "outputs": { "wine": 1 }, "requires": "pressHouse", "regionBonus": { "Maros-Küküllő": 1.25 } },
     "saltBoiler": { "inputs": { "wood": 2 }, "outputs": { "salt": 2 }, "regionBonus": { "Mezőség": 1.25 } },
     "pondKeeper": { "inputs": {}, "outputs": { "fish": 1 }, "regionBonus": { "Mezőség": 1.25, "Barcaság": 1.25 } },
-    "carver": { "inputs": { "wood": 3 }, "outputs": { "carving": 1 }, "regionBonus": { "Székelyföld": 1.25, "Kalotaszeg": 1.25 } }
+    "carver": { "inputs": { "wood": 3 }, "outputs": { "carving": 1 }, "regionBonus": { "Székelyföld": 1.25, "Kalotaszeg": 1.25 } },
+    "fruitGrower": { "inputs": {}, "outputs": { "fruit": 2 }, "regionBonus": { "Szilágyság": 1.25, "Maros-Küküllő": 1.25 } },
+    "distiller": { "inputs": { "fruit": 4, "wood": 1 }, "outputs": { "palinka": 1 }, "regionBonus": { "Maros-Küküllő": 1.25 } }
   },
   "preserving": { "saves": 0.5, "foodPerSalt": 10 },
+  "orchard": { "matureYears": 2, "youngYield": 0.4 },
   "vineyard": { "matureYears": 3, "youngPrice": 0.6, "fameQuality": 0.5 },
   "fame": {
     "levels": [10, 25, 50, 90, 150],
@@ -901,6 +928,10 @@
       "stone": {
         "buy": 1.5,
         "sell": 0.9
+      },
+      "palinka": {
+        "buy": 22,
+        "sell": 14
       },
       "carving": {
         "buy": 10,
