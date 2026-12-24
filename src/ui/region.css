@@ -9,6 +9,7 @@
 .region-rows > li[aria-current] { background: var(--snow); }
 .region-rows h3, .region-rows p { margin: 2px 0; }
 .region-memories { margin: 4px 0 0; padding-left: 16px; }
+.region-ask button { margin-right: 4px; }
 /* Picking a village turns the camera to it, at the middle of the view: the panel stands to the left of that, or low. */
 @media (min-width: 761px) {
   .dock-area:has(.region-panel) { left: 12px; right: 12px; transform: none; z-index: 2; }

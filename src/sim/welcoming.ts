@@ -66,13 +66,14 @@ export function helpNeighbour(state: GameState, occasion: string, toBadHarvest =
     const notGood = known.filter((i) => fortuneOf(state, i) !== 'good');
     known = bad.length ? bad : notGood.length ? notGood : known;
   }
-  rememberHelp(state, known[((textHash(`${state.day}:${occasion}`) ^ (state.map.seed ?? 0)) >>> 0) % known.length], occasion);
+  const i = known[((textHash(`${state.day}:${occasion}`) ^ (state.map.seed ?? 0)) >>> 0) % known.length];
+  rememberHelp(state, i);
+  befriend(state, i, balance.regional.friendship.help, 'help', 'You lent us a hand.');
+  addLog(state, 'event', `${state.neighbours[i].name} will remember our help.`, { topic: occasion });
 }
 
-/** Neighbour `i` was lent a hand: their people are likelier to settle, and they think better of the village. */
-export function rememberHelp(state: GameState, i: number, occasion: string): void {
+/** Neighbour `i` was lent a hand: their people are likelier to settle. */
+export function rememberHelp(state: GameState, i: number): void {
   const n = state.neighbours[i];
   state.helped = [...(state.helped ?? []).filter((h) => lastYear(state, h.day)), { day: state.day, culture: n.culture, name: n.name }];
-  befriend(state, i, balance.regional.friendship.help, 'help', 'You lent us a hand.');
-  addLog(state, 'event', `${n.name} will remember our help.`, { topic: occasion });
 }

@@ -1419,7 +1419,8 @@ export function VillageView() {
         [x, z] = walkers.step(v.id, [x, z], frameDt, speedFactor);
         const dancing = festivalDancing(s, v, frac) && !walkers.isWalking(v.id);
         // In through the door (or the tent's opening) and out of sight, name and all. On the way there they make straight for it.
-        g.visible = !inside || walkers.isWalking(v.id);
+        // Away on an errand is away: nobody sees them about the village until they are back.
+        g.visible = (!inside || walkers.isWalking(v.id)) && !isLent(s, v.id);
         const jitter = festivalEvening(s, v, frac) ? 0 : ((v.id * 97) % 7) / 20 - 0.15;
         [g.position.x, g.position.z] = aside(s.buildings, [x, z], [jitter, -jitter]);
         seat(s.map, g, dancing && festivalActivity(v) === 'dance' ? Math.abs(Math.sin(t * 5 + v.id * 0.4)) * 0.02 : 0);

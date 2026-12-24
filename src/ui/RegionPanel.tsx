@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
+import balance from '../sim/balance.json';
 import { calendarOf, capitalise } from '../sim/calendar';
+import type { Command } from '../sim/commands';
 import { fortuneOf, type Fortune } from '../sim/fortune';
 import { friendshipLevel, friendshipOf } from '../sim/friendship';
+import { helpProblem } from '../sim/helpers';
 import { foundNeighbours } from '../sim/neighbourSites';
 import { neighbourStyle } from '../sim/regionalStyles';
 import { neighbourSizeLabel, peopleLabel } from './labels';
@@ -15,8 +18,9 @@ const HARVEST: Record<Fortune, string> = { good: 'A good harvest this year', bad
 
 /** The neighbouring villages the village knows: where they are, and how things stand with each. */
 export function RegionPanel() {
-  const { state } = useGame();
-  const { focusOn } = useUi();
+  const game = useGame();
+  const { state } = game;
+  const { focusOn, notify } = useUi();
   const [picked, setPicked] = useState<number | null>(null);
   const found = foundNeighbours(state);
   const pickedRow = useRef<HTMLLIElement>(null);
@@ -32,6 +36,8 @@ export function RegionPanel() {
     const { season, year } = calendarOf(day);
     return `${capitalise(season)}, Year ${year}`;
   };
+  const { ask, help } = state.regional ?? {};
+  const run = (cmd: Command) => notify(game.dispatch(cmd));
   return (
     <section className="panel region">
       <h2>Region</h2>
@@ -48,6 +54,29 @@ export function RegionPanel() {
               </p>
               <p className="muted">{HARVEST[fortuneOf(state, i)]}</p>
               <PixelMeter label={`Friendship with ${n.name}`} have={Math.round(friendshipOf(n))} need={100} value={friendshipLevel(n)} />
+              {ask?.neighbour === i && (
+                <div className="region-ask">
+                  <p>They are building a {ask.what} and ask for hands this season, {balance.regional.help.days} days each.</p>
+                  {Array.from({ length: balance.regional.help.maxHelpers }, (_, k) => k + 1).map((count) => {
+                    const problem = helpProblem(state, count);
+                    return (
+                      <button key={count} className="small" disabled={!!problem} title={problem ?? undefined} onClick={() => run({ type: 'sendHelpers', count })}>
+                        Send {count}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              {help?.neighbour === i && (
+                <div className="region-ask">
+                  <p>
+                    {help.count} {help.count === 1 ? 'helper' : 'helpers'} of ours at their {help.what}, home in {help.until - state.day} {help.until - state.day === 1 ? 'day' : 'days'}.
+                  </p>
+                  <button className="small" title={`They will think less of us (${balance.regional.help.recallPenalty} friendship).`} onClick={() => run({ type: 'recallHelpers' })}>
+                    Call them home
+                  </button>
+                </div>
+              )}
               {(n.memory?.length ?? 0) > 0 && (
                 <ul className="region-memories">
                   {n.memory!.slice(-3).reverse().map((m, k) => (

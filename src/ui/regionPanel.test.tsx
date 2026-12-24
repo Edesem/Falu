@@ -151,3 +151,33 @@ describe('RegionPanel', () => {
     }
   });
 });
+
+describe('RegionPanel: helping', () => {
+  const asked = () => {
+    const store = placed();
+    store.state.regional = { ask: { neighbour: 1, what: 'church', until: 15 } };
+    return store;
+  };
+
+  it('offers to send one to three helpers to whoever asks, and to call them home', () => {
+    const store = asked();
+    show(store);
+    const asking = row(store.state.neighbours[1].name);
+    expect(asking.textContent).toContain('building a church');
+    expect(within(row(store.state.neighbours[0].name)).queryByRole('button')).toBeNull();
+    fireEvent.click(within(asking).getByRole('button', { name: 'Send 2' }));
+    expect(store.state.regional?.help?.count).toBe(2);
+    expect(row(store.state.neighbours[1].name).textContent).toContain('2 helpers');
+    fireEvent.click(screen.getByRole('button', { name: 'Call them home' }));
+    expect(store.state.regional?.help).toBeUndefined();
+  });
+
+  it('says why helpers cannot go', () => {
+    const store = asked();
+    store.state.villagers.forEach((v) => (v.age = 5));
+    show(store);
+    const send = screen.getByRole('button', { name: 'Send 1' }) as HTMLButtonElement;
+    expect(send.disabled).toBe(true);
+    expect(send.title).toContain('free to go');
+  });
+});
