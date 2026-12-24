@@ -20,6 +20,7 @@ import { startSeason } from './seasons';
 import { activeFamilies, addLog, RESOURCES, type GameState, type Resources } from './state';
 import { checkTier } from './progression';
 import { updateDecor } from './decor';
+import { wornOn } from './upkeep';
 import { dailyFoodNeed, dailyHeatingNeed, fonoCanHeat, heatAndFeed, spoilFood, tellStoresEaten, updateHardship } from './winter';
 import { addStock, hasLearned, isProduct, planWorkshops, runWorkshops, spoilProducts, stockOf, workshopStocks } from './workshops';
 
@@ -109,6 +110,7 @@ export function advanceDay(state: GameState, sightFrom = 0): void {
   if (calendarOf(state.day).season !== 'winter') askToSettle(state);
 
   state.day += 1;
+  tellWornHouses(state);
   startDay(state);
   if (state.day % balance.daysPerSeason === 0) {
     // A year is about 13 hours of play, so lives run faster than the calendar: everyone ages by the season, and nobody skips coming of age.
@@ -140,6 +142,14 @@ export function advanceDay(state: GameState, sightFrom = 0): void {
   // Goals are checked once a day, after the season has turned: a lapsed one is dropped and the strip is topped up.
   checkGoals(state);
   fillGoals(state, expireGoals(state));
+}
+
+function tellWornHouses(state: GameState): void {
+  for (const b of state.buildings) {
+    if (b.kind !== 'house' || !b.done || wornOn(b) !== state.day) continue;
+    const fam = state.families.find((f) => f.id === b.familyId);
+    addLog(state, 'house', `${fam ? `The ${fam.surname} house` : 'An empty house'} is worn and needs repair.`);
+  }
 }
 
 function hearOfAVillage(state: GameState): void {

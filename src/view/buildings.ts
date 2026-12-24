@@ -70,6 +70,8 @@ export interface BuildingLook {
   familyColor?: string;
   inhabited: boolean;
   festive: boolean;
+  /** The house needs repair (see `sim/upkeep.ts`). */
+  worn?: boolean;
   /** What the family has added to a house, in its culture's colours (see `sim/decor.ts`). */
   decor?: { culture: Culture; kinds: DecorKind[] };
   /** A vineyard whose vines have not yet matured. */
@@ -95,9 +97,17 @@ function window(g: THREE.Object3D, shutters: string, x: number, y: number, z: nu
 }
 
 /** The house of a family: whitewashed, steep roof with its gable to the street, and its own small differences. */
+const GRIME = '#6f6450';
+const DAUB = '#8c6a48';
+const PLANK = '#b09468';
+
 function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number): void {
   const opts = b.house ?? { size: 'small', roof: 'thatch', porch: false, shutters: '#3b6ea5' };
-  const v = houseVariety(b.id, mapSeed);
+  const variety = houseVariety(b.id, mapSeed);
+  // A worn house has greyed walls and a darkened roof.
+  const worn = !!look.worn;
+  const weather = (colour: string) => (worn ? `#${new THREE.Color(colour).lerp(new THREE.Color(GRIME), 0.6).getHexString()}` : colour);
+  const v = worn ? { ...variety, wall: weather(variety.wall), roofTint: variety.roofTint * 0.7 } : variety;
   const winter = look.season === 'winter';
   const dl = look.decor && DECOR_LOOKS[look.decor.culture];
   const has = (k: DecorKind) => !!dl && !!look.decor?.kinds.includes(k);
@@ -123,7 +133,7 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
   body.scale.setScalar(S);
   g.add(body);
   if (model) {
-    const wash = opts.wash && Object.hasOwn(WASH_COLOURS, opts.wash) ? WASH_COLOURS[opts.wash] : v.wall;
+    const wash = opts.wash && Object.hasOwn(WASH_COLOURS, opts.wash) ? weather(WASH_COLOURS[opts.wash]) : v.wall;
     const style = {
       plaster: mat(wash, { map: 'plaster' }),
       plinth: mat(PLINTH, { map: 'stone' }),
@@ -149,7 +159,7 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
     }
   } else {
     part(body, box(hw * 2 + 0.02, plinth, len + 0.02), mat(PLINTH, { map: 'stone' }), 0, plinth / 2, 0);
-    part(body, box(hw * 2, wallH - plinth, len), mat(opts.wash ? (Object.hasOwn(WASH_COLOURS, opts.wash) ? WASH_COLOURS[opts.wash] : v.wall) : v.wall, { map: 'plaster' }), 0, plinth + (wallH - plinth) / 2, 0);
+    part(body, box(hw * 2, wallH - plinth, len), mat(opts.wash && Object.hasOwn(WASH_COLOURS, opts.wash) ? weather(WASH_COLOURS[opts.wash]) : v.wall, { map: 'plaster' }), 0, plinth + (wallH - plinth) / 2, 0);
     // A painted band under the eaves, typical of the region.
     part(body, box(hw * 2 + 0.004, 0.025, len + 0.004), mat(opts.shutters), 0, wallH - 0.04, 0);
     gableRoof(body, hw, len, wallH, rise, roofMaterial(opts.roof, look.season, v.roofTint), mat('#8a6040', { map: 'planks', side: THREE.DoubleSide }), opts.porch ? 0.14 : 0.07);
@@ -200,6 +210,12 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
       }
     }
   }
+  if (worn) {
+    // One of the windows onto the street is boarded up.
+    const front = model?.windows.find((w) => w.face === 'front');
+    const pane = front ? longHouseSpot(front.position, large) : new THREE.Vector3(-0.11, wallH * 0.6, -len / 2 - 0.007);
+    wear(body, hw, len, wallH, pane);
+  }
   if (v.woodpile) woodpile(g, -hw * S - 0.1, 0.1 + z0, winter);
   // A large house fills the plot's middle, so its well stands in the yard behind it.
   if (v.well) sweepWell(g, large ? 0.45 : 0.62, large ? 2.3 : 0.7, winter);
@@ -216,6 +232,21 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
   part(g, box(0.02, 0.05, 0.04), mat(DARK_WOOD), -0.06, 0.025, -0.42);
   // Picket fence along the street front.
   fenceLine(g, -0.5, -0.27, -0.49, 0.18, 0.49);
+}
+
+/** Plaster fallen off to the daub, and a pole propping the yard wall. */
+function wear(body: THREE.Object3D, hw: number, len: number, wallH: number, pane: THREE.Vector3): void {
+  const g = new THREE.Group();
+  g.name = 'wear';
+  body.add(g);
+  const daub = mat(DAUB, { map: 'plaster' });
+  const plank = mat(PLANK, { map: 'planks' });
+  for (const tilt of [0.5, -0.5]) part(g, box(0.15, 0.028, 0.012), plank, pane.x, pane.y, pane.z - 0.025, [0, 0, tilt]);
+  part(g, box(0.13, 0.13, 0.008), daub, hw * 0.55, wallH * 0.28, -len / 2 - 0.009, [0, 0, 0.3]);
+  part(g, box(0.07, 0.08, 0.008), daub, -hw * 0.72, wallH * 0.82, -len / 2 - 0.009, [0, 0, -0.4]);
+  part(g, box(0.008, 0.17, 0.2), daub, -hw - 0.009, wallH * 0.42, -len * 0.22);
+  part(g, box(0.008, 0.12, 0.14), daub, hw + 0.009, wallH * 0.68, len * 0.3);
+  part(g, box(0.028, wallH * 1.1, 0.028), mat(DARK_WOOD), -hw - 0.12, wallH * 0.48, len * 0.25, [0, 0, -0.4]);
 }
 
 /** Poles and a cross-plank beside the house while builders work on an upgrade. */
@@ -776,7 +807,7 @@ function patchSite(g: THREE.Group, b: Building): void {
 
 export function buildingKey(b: Building, look: BuildingLook): string {
   const f = b.done ? 1 : Math.floor((b.progress / b.required) * 20) / 20;
-  return [b.kind, b.rot, f, look.season, look.familyColor, look.inhabited, look.festive, !!look.young, JSON.stringify(b.house), usesLongHouse(b.house) && longHouseModel() ? 'longhouse' : '', b.upgrade ? 'up' : '', look.decor?.kinds.length ? `${look.decor.culture}:${look.decor.kinds.join(',')}` : ''].join('|');
+  return [b.kind, b.rot, f, look.season, look.familyColor, look.inhabited, look.festive, !!look.young, !!look.worn, JSON.stringify(b.house), usesLongHouse(b.house) && longHouseModel() ? 'longhouse' : '', b.upgrade ? 'up' : '', look.decor?.kinds.length ? `${look.decor.culture}:${look.decor.kinds.join(',')}` : ''].join('|');
 }
 
 /** A building's model with its plain static parts merged into a few meshes: one per material, not one per plank. */

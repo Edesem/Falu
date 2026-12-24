@@ -7,7 +7,8 @@ import { calendarOf, capitalise } from './calendar';
 import { familyAtFono, fonoWellAttended } from './fonoAttendance';
 import { forgetPartners, houseRoom } from './life';
 import { familyName } from './names';
-import { dailyFoodNeed, dailyHeatingNeed, familyFoodNeed, fonoCanHeat, fonoHeatNeed, heatPerHouse, houseOf, winterHeatPerHouse } from './needs';
+import { dailyFoodNeed, dailyHeatingNeed, familyFoodNeed, fonoCanHeat, fonoHeatNeed, heatOf, houseOf, winterHeatPerHouse } from './needs';
+import { isWorn } from './upkeep';
 import { CRUMB, eatProducts, goodName } from './workshops';
 import { activeFamilies, addLog, type Family, type GameState } from './state';
 
@@ -19,7 +20,11 @@ export { dailyFoodNeed, dailyHeatingNeed, familyFoodNeed, fonoCanHeat, fonoHeatN
 export function winterWoodNeed(state: GameState): number {
   const houses = activeFamilies(state).length;
   const fonos = state.buildings.filter((b) => b.kind === 'spinningHouse' && b.done).length;
-  return (houses * winterHeatPerHouse(state) + fonos * balance.fono.heatPerDay) * balance.daysPerSeason;
+  const worn = activeFamilies(state).filter((f) => {
+    const house = houseOf(state, f);
+    return house && isWorn(state, house);
+  }).length;
+  return ((houses + worn * balance.upkeep.extraHeat) * winterHeatPerHouse(state) + fonos * balance.fono.heatPerDay) * balance.daysPerSeason;
 }
 
 /** Whether the village's spinning house was heated on the last winter day (the record set when the wood is burned). */
@@ -34,11 +39,12 @@ export function fonoWarm(state: GameState): boolean {
 export function heatAndFeed(state: GameState): { eaten: number; burned: number; stores: string[] } {
   const stores = new Set<string>();
   const order = [...activeFamilies(state)].sort((a, b) => b.hardshipDays - a.hardshipDays || a.id - b.id);
-  const heat = heatPerHouse(state);
   let eaten = 0;
   let burned = 0;
   for (const f of order) {
-    if (houseOf(state, f)) {
+    const house = houseOf(state, f);
+    if (house) {
+      const heat = heatOf(state, house);
       f.cold = state.resources.wood + 1e-9 < heat;
       if (!f.cold) {
         state.resources.wood -= heat;

@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import balance from '../sim/balance.json';
-import { HOUSE_UPGRADES, WASH_COLOURS, houseHas, upgradePercent, upgradeProblem, type UpgradeId, type UpgradeSpec } from '../sim/houseUpgrades';
+import { HOUSE_UPGRADES, REPAIR, WASH_COLOURS, houseHas, houseWork, repairProblem, upgradePercent, upgradeProblem, type HouseWorkId, type UpgradeSpec } from '../sim/houseUpgrades';
 import { houseRoom } from '../sim/life';
 import { DEFAULT_HOUSE, type Building } from '../sim/map';
 import { nodeById } from '../sim/progression';
+import { winterHeatPerHouse } from '../sim/needs';
+import { isWorn } from '../sim/upkeep';
 import type { GameState, Resource } from '../sim/state';
 import { Icon, type IconName } from './icons';
 import { RESOURCE_LABELS } from './labels';
@@ -13,7 +15,8 @@ import { useUi } from './uiState';
 import { useGame } from './useGame';
 import './houseCard.css';
 
-const UPGRADE_ICONS: Record<UpgradeId, IconName> = {
+const UPGRADE_ICONS: Record<HouseWorkId, IconName> = {
+  repair: 'builder',
   largerHouse: 'bigHouse',
   porch: 'porch',
   carvedGate: 'gate',
@@ -25,6 +28,12 @@ const UPGRADE_ICONS: Record<UpgradeId, IconName> = {
 const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
 const WASHES = Object.entries(WASH_COLOURS).map(([value, colour]) => ({ value, label: capital(value), colour }));
 const goods = (r: string) => RESOURCE_LABELS[r as Resource].toLowerCase();
+const costLine = (cost: Partial<Record<Resource, number>>) => Object.entries(cost).map(([r, n]) => `${n} ${goods(r)}`).join(' · ');
+/** "Need 5 more wood", or nothing when the stores hold the cost. */
+function shortOf(state: GameState, cost: Partial<Record<Resource, number>>): string | null {
+  const short = (Object.entries(cost) as [Resource, number][]).filter(([r, n]) => state.resources[r] < n).map(([r, n]) => `${Math.ceil(n - state.resources[r])} more ${goods(r)}`);
+  return short.length > 0 ? `Need ${short.join(', ')}` : null;
+}
 
 /** Who lives in the house, what it is like and, once it stands, what can still be added. */
 export function HouseCard({ state, house }: { state: GameState; house: Building }) {
@@ -47,9 +56,38 @@ export function HouseCard({ state, house }: { state: GameState; house: Building 
             {[`${capital(has.size)} house`, has.roof === 'thatch' ? 'Thatched roof' : 'Shingle roof', has.porch && 'Porch', has.gate && 'Carved gate'].filter(Boolean).join(' · ')}
           </p>
           {has.inscription && <p className="facts">Gate inscription: “{has.inscription}”</p>}
+          {!house.upgrade && isWorn(state, house) && <Repair state={state} house={house} />}
           <Upgrades key={house.id} state={state} house={house} />
         </>
       )}
+    </>
+  );
+}
+
+function Repair({ state, house }: { state: GameState; house: Building }) {
+  const game = useGame();
+  const { notify } = useUi();
+  const extra = +(winterHeatPerHouse(state) * balance.upkeep.extraHeat).toFixed(1);
+  const why = shortOf(state, REPAIR.cost);
+  return (
+    <>
+      <p className="facts upgrade-short">Worn: burns {extra} more wood on a winter day, and spoils the village&rsquo;s beauty.</p>
+      <ul className="upgrades">
+        <li>
+          <button
+            className="upgrade"
+            disabled={repairProblem(state, house.id) !== null}
+            onClick={() => notify(game.dispatch({ type: 'repairHouse', buildingId: house.id }))}
+          >
+            <Icon name={UPGRADE_ICONS.repair} />
+            <span className="upgrade-text">
+              <b>{REPAIR.label}</b>
+              <span>{costLine(REPAIR.cost)}</span>
+              {why && <span className="upgrade-short">{why}</span>}
+            </span>
+          </button>
+        </li>
+      </ul>
     </>
   );
 }
@@ -64,15 +102,15 @@ function Upgrades({ state, house }: { state: GameState; house: Building }) {
   const wash = picked && picked !== current ? picked : Object.keys(WASH_COLOURS).find((c) => c !== current)!;
 
   if (house.upgrade) {
-    const spec = HOUSE_UPGRADES.find((u) => u.id === house.upgrade!.id)!;
+    const { label } = houseWork(house.upgrade.id);
     const percent = upgradePercent(house.upgrade);
     return (
       <>
         <h3>Being built</h3>
         <p className="upgrade-now">
-          <Icon name={UPGRADE_ICONS[spec.id]} /> {spec.label}
+          <Icon name={UPGRADE_ICONS[house.upgrade.id]} /> {label}
         </p>
-        <PixelMeter label={spec.label} have={percent} need={100} value={`${percent}%`} />
+        <PixelMeter label={label} have={percent} need={100} value={`${percent}%`} />
         {!state.villagers.some((v) => v.job === 'builder') && <p className="upgrade-short">Give a villager the Builder job to start work.</p>}
         <button className="small" onClick={() => notify(game.dispatch({ type: 'cancelHouseUpgrade', buildingId: house.id }))}>
           Call off and get materials back
@@ -88,10 +126,8 @@ function Upgrades({ state, house }: { state: GameState; house: Building }) {
     const inscription = u.id === 'carvedGate' ? text : undefined;
     const problem = upgradeProblem(state, house.id, u.id, value, inscription);
     const learned = state.progression.taken.includes(u.node);
-    const cost = Object.entries(u.cost) as [Resource, number][];
-    const short = cost.filter(([r, n]) => state.resources[r] < n).map(([r, n]) => `${Math.ceil(n - state.resources[r])} more ${goods(r)}`);
     // What stands in the way, in words on the row: a tooltip would not reach a touch screen.
-    const why = !learned ? `Learn ${nodeById(u.node).name} first` : short.length > 0 ? `Need ${short.join(', ')}` : problem;
+    const why = !learned ? `Learn ${nodeById(u.node).name} first` : (shortOf(state, u.cost) ?? problem);
     return (
       <li key={u.id}>
         <div role="group" aria-label={u.label}>
@@ -103,7 +139,7 @@ function Upgrades({ state, house }: { state: GameState; house: Building }) {
             <Icon name={learned ? UPGRADE_ICONS[u.id] : 'lock'} />
             <span className="upgrade-text">
               <b>{u.label}</b>
-              <span>{cost.map(([r, n]) => `${n} ${goods(r)}`).join(' · ')}</span>
+              <span>{costLine(u.cost)}</span>
               {why && <span className="upgrade-short">{why}</span>}
             </span>
           </button>
