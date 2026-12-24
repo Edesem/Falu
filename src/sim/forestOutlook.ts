@@ -49,8 +49,9 @@ export function forestNote(state: GameState): string | null {
     .map((b) => forestOutlook(state, b.id)!)
     .filter((o) => o.cutPerYear > 0);
   if (outlooks.length && outlooks.every((o) => o.stock <= 0)) return 'The woodcutters have run out of trees to cut nearby. Plant saplings, or build a hut by another wood.';
-  const worst = outlooks.filter((o) => o.seasonsLeft <= balance.nodes.tree.warnSeasons).sort((a, b) => a.seasonsLeft - b.seasonsLeft)[0];
-  if (!worst) return null;
+  const worst = outlooks.filter((o) => o.stock > 0 && o.seasonsLeft <= balance.nodes.tree.warnSeasons).sort((a, b) => a.seasonsLeft - b.seasonsLeft)[0];
+  // A cleared wood stays cleared, so an empty hut is named as such, never as one with a little time left.
+  if (!worst) return outlooks.some((o) => o.stock <= 0) ? 'A woodcutters’ hut has no trees left to cut nearby. Plant saplings there, or move the hut to another wood.' : null;
   const seasons = Math.max(1, Math.round(worst.seasonsLeft));
   return `The wood near the hut will last about ${seasons} ${seasons === 1 ? 'season' : 'seasons'}. Cut trees do not grow back: plant saplings to keep it going.`;
 }

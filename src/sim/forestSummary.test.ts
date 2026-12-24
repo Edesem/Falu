@@ -41,4 +41,11 @@ describe('forest note in the season summary', () => {
     s.nodes = s.nodes.filter((n) => n.id !== 1);
     expect(forestNote(s)).toMatch(/last about 1 season/i);
   });
+
+  it('says a hut has no trees left, not that its wood will last a while, though another hut has plenty', () => {
+    const s = game(Array.from({ length: 200 }, (_, i) => ({ id: i + 1, x: 10 + i * 0.01, amount: 33 })), 2);
+    s.buildings.push({ id: 901, kind: 'woodcutterHut', x: 60, y: 10, w: 1, h: 1, rot: 0, done: true } as never);
+    expect(forestNote(s)).toMatch(/hut has no trees left/i);
+    expect(forestNote(s)).not.toMatch(/last about/i);
+  });
 });
