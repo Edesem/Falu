@@ -516,3 +516,14 @@ describe('the title landscape', () => {
     expect(scenes()).toHaveLength(1);
   });
 });
+
+describe('the controls told on the New village screen', () => {
+  it('say how the map is really moved: left-drag draws a selection box (#887)', () => {
+    renderMenu();
+    fireEvent.click(screen.getByRole('button', { name: 'New Game' }));
+    const told = screen.getByText(/Space pauses/).textContent!;
+    expect(told).not.toMatch(/or left-drag/);
+    expect(told).toContain('middle-drag');
+    expect(told).toContain('touch screen');
+  });
+});
