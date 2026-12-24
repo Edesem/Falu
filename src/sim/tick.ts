@@ -10,6 +10,7 @@ import { foundNeighbours, noticeNeighbours, villageHint } from './neighbourSites
 import { storageCap } from './building';
 import { busyToday, returnLent, rollEvent } from './events';
 import { askToSettle, assignHouses, holdDueFestivals, updateNextFestival } from './festival';
+import { turnLucaChair, workLucaChair } from './lucaChair';
 import { dailyGrain, dailyProduction, fonoWarmToday, gainSkill } from './jobs';
 import { winterEvening } from './fono';
 import { growSaplings } from './nodes';
@@ -41,6 +42,7 @@ export function dailyDelta(state: GameState): Delta {
     products: { ...state.products },
     families: state.families.map((f) => ({ ...f })),
     fono: { ...state.fono },
+    lucaChair: state.lucaChair && { ...state.lucaChair },
   };
   const produced = dailyProduction(day);
   const fonoWarm = fonoWarmToday(day);
@@ -55,6 +57,7 @@ export function dailyDelta(state: GameState): Delta {
   for (const [id, n] of Object.entries(workshops.used)) addStock(day, id, -n);
   for (const [id, n] of Object.entries(workshops.made)) addStock(day, id, n);
   const { eaten, burned } = heatAndFeed(day);
+  workLucaChair(day);
   spoilFood(day);
   spoilProducts(day);
   capStores(day);
@@ -96,6 +99,7 @@ export function advanceDay(state: GameState, sightFrom = 0): void {
   gainSkill(state, fonoWarm);
   const { eaten, burned, stores } = heatAndFeed(state);
   tellStoresEaten(state, stores);
+  workLucaChair(state); // after the hearths: it only takes wood they left
   winterEvening(state);
   const spoiled = spoilFood(state);
   state.lastDay = { eaten, burned, spoiled };
@@ -122,6 +126,7 @@ export function advanceDay(state: GameState, sightFrom = 0): void {
     startSeason(state);
   }
   else holdDueFestivals(state); // a season's first day is handled by startSeason, in its own order
+  turnLucaChair(state);
   if (state.market?.open) state.market.open = false; // market day is over
   noticeNeighbours(state); // before the market, so a village found on the day's last walk can trade at once
   if (balance.market.daysOfSeason.includes(calendarOf(state.day).dayOfSeason) && activeFamilies(state).length >= balance.market.minFamilies) {

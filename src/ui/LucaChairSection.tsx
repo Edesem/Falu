@@ -1,0 +1,36 @@
+import balance from '../sim/balance.json';
+import { fullName } from '../sim/names';
+import { canBeginLucaChair, lucaChairOpen } from '../sim/lucaChair';
+import { ageGroupOf } from '../sim/state';
+import { PixelSelect } from './PixelSelect';
+import { useGame } from './useGame';
+
+const L = balance.lucaChair;
+
+/** In the Festival panel during the first days of winter: who is making Luca's chair, and how far it is. */
+export function LucaChairSection() {
+  const game = useGame();
+  const { state } = game;
+  if (!lucaChairOpen(state) || !canBeginLucaChair(state)) return null;
+  const chair = state.lucaChair;
+  const options = [
+    { value: 'none', label: 'Nobody' },
+    ...state.villagers
+      .filter((v) => ageGroupOf(v) !== 'child')
+      .map((v) => ({ value: String(v.id), label: fullName(state, v) })),
+  ];
+  return (
+    <div className="festival-choices" role="group" aria-label="Luca's chair">
+      <h3>Luca&apos;s chair</h3>
+      <p className="muted">
+        {chair?.pieces ?? 0} of {L.pieces} pieces, {L.needed} needed by Christmas Eve. A piece a day, {L.woodPerDay} wood each.
+      </p>
+      <PixelSelect
+        label="Who makes Luca's chair"
+        value={String(chair?.workerId ?? 'none')}
+        options={options}
+        onPick={(v) => game.dispatch({ type: 'setLucaChairWorker', villagerId: v === 'none' ? null : Number(v) })}
+      />
+    </div>
+  );
+}
