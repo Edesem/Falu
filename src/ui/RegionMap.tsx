@@ -31,6 +31,11 @@ export function RegionMap({ onPick }: { onPick: (i: number) => void }) {
   return (
     <svg className="region-map" viewBox={`0 0 ${width} ${height}`} style={{ fontSize: `${font}px`, strokeWidth: 1.5 * px }} aria-label="Map of the region">
       <rect className="region-home" x={inside(homeX, width) - 4 * px} y={inside(homeY, height) - 4 * px} width={8 * px} height={8 * px} />
+      {/* Under the marks, so a line never covers one. */}
+      {foundNeighbours(state).map((i) => {
+        const { road, x, y } = state.neighbours[i];
+        return road && <line key={i} className={road.kind} x1={inside(homeX, width)} y1={inside(homeY, height)} x2={inside(x, width)} y2={inside(y, height)} />;
+      })}
       {foundNeighbours(state).map((i) => {
         const n = state.neighbours[i];
         const x = inside(n.x, width);

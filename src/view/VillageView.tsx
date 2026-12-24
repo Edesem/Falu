@@ -11,6 +11,7 @@ import { calendarOf, type Season } from '../sim/calendar';
 import { underPhoneNote } from '../ui/useKeyboardControls';
 import { dropsOnLeave, hoverPoint, placeBuildingTool, previewStale, rememberedPoint, stagesOnTap, takesBack } from '../ui/placing';
 import { selectedVillagerIds, useUi } from '../ui/uiState';
+import { canBeDragged, villagerDrag } from '../ui/villagerDrag';
 import { boxRect, idsInRect, selectionOf, startsBoxDrag } from './boxSelect';
 import { isLongPress, moveMarkerAt } from './moveMarker';
 import { CameraSlide } from './cameraSlide';
@@ -895,7 +896,7 @@ export function VillageView() {
     seeAllLayers(camera, raycaster, [sun, hemi]);
     const pointer = new THREE.Vector2();
     /** The exact ground point under the pointer (floats), for drawing paths and placing buildings. */
-    function pointUnder(e: PointerEvent): [number, number] | null {
+    function pointUnder(e: { clientX: number; clientY: number }): [number, number] | null {
       const r = renderer.domElement.getBoundingClientRect();
       pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
       raycaster.setFromCamera(pointer, camera);
@@ -1106,7 +1107,7 @@ export function VillageView() {
     }
 
     // Without a tool, a left press may start a drag that pans the map: select only on a click.
-    let pressedAt: { x: number; y: number; t: number } | null = null;
+    let pressedAt: { x: number; y: number; t: number; onVillager: boolean } | null = null;
     // A right press may start a drag that turns the camera: order only on a click.
     let rightPressedAt: { x: number; y: number } | null = null;
     // A press with a tool in hand may become a drag that moves the map: the tool acts on release.
@@ -1135,7 +1136,15 @@ export function VillageView() {
         return;
       }
       if (e.button !== 0 || uiRef.current.tool || uiRef.current.photo) return;
-      const id = pickAt(e)?.nodeId;
+      const picked = pickAt(e);
+      const person = store.state.villagers.find((v) => v.id === picked?.villagerId);
+      if (person && !e.altKey && canBeDragged(store.state, person)) {
+        // The press may become a drag onto a job, so a finger on a villager does not move the map.
+        if (e.pointerType === 'touch') controls.touches = touchesFor(undefined, true) as typeof controls.touches;
+        villagerDrag.press(person.id, e);
+        return;
+      }
+      const id = picked?.nodeId;
       if (id === undefined || store.state.nodes.find((n) => n.id === id)?.kind !== 'sheep') return;
       // The press is the sheep's, not the camera's. A finger is only stilled, not hidden from the camera, so a pinch still works.
       if (e.pointerType === 'touch') controls.touches = touchesFor(undefined, true) as typeof controls.touches;
@@ -1181,7 +1190,7 @@ export function VillageView() {
       }
       // Alt+left-drag pans the map instead of selecting.
       if (e.altKey) return;
-      pressedAt = { x: e.clientX, y: e.clientY, t: e.timeStamp };
+      pressedAt = { x: e.clientX, y: e.clientY, t: e.timeStamp, onVillager: villagerDrag.held };
     }
     // Dragging with the left button and nothing in hand draws a box; letting go selects every villager inside it.
     const boxEl = document.createElement('div');
@@ -1221,7 +1230,7 @@ export function VillageView() {
       uiRef.current.select(selectionOf(idsInRect(people, box)));
     }
     /** What is under the pointer: a villager, a building or a node (a forest tree stands for the tree node it was grown from). */
-    function pickAt(e: PointerEvent): Picked | null {
+    function pickAt(e: { clientX: number; clientY: number }): Picked | null {
       const r = renderer.domElement.getBoundingClientRect();
       pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
       raycaster.setFromCamera(pointer, camera);
@@ -1231,6 +1240,19 @@ export function VillageView() {
         (hit) => trees.treeNodeAt(hit),
       );
     }
+    /** The building or plot under a screen point, for a villager dropped there; whoever stands in front does not block it. */
+    function buildingUnder(x: number, y: number): number | null {
+      const at = { clientX: x, clientY: y };
+      const r = renderer.domElement.getBoundingClientRect();
+      pointer.set(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1);
+      raycaster.setFromCamera(pointer, camera);
+      const built = pick(() => raycaster.intersectObjects(dynamic.children, true), () => [], () => undefined)?.buildingId;
+      if (built !== undefined) return built;
+      // A plot has nothing standing to hit, so the ground under the pointer stands for it.
+      const ground = pointUnder(at);
+      return (ground && plotSiteAt(store.state, ground[0], ground[1])?.id) ?? null;
+    }
+    villagerDrag.map = { element: renderer.domElement, buildingAt: buildingUnder };
     /** With a villager selected, trees, stones, bushes and unfinished sites are valid orders. */
     function orderTarget(picked: ReturnType<typeof pickAt>, e: PointerEvent): OrderTarget | null {
       if (picked?.placeId !== undefined) return placeMarks.has(picked.placeId) ? { type: 'place', id: picked.placeId, dayFraction: store.dayFraction } : null;
@@ -1279,6 +1301,11 @@ export function VillageView() {
       if (sheepDrag.active && e.button !== 0) return;
       if (sheepDrag.takeUnsent()) placeSheep(e);
       if (endSheepPress()) {
+        pressedAt = null;
+        return;
+      }
+      // A villager was being carried: letting go is the drag's (see `villagerDrag.ts`), and selects nothing.
+      if (villagerDrag.current) {
         pressedAt = null;
         return;
       }
@@ -1393,7 +1420,7 @@ export function VillageView() {
         if (want.slide && !calm?.matches) slide.start(controls.target, { x: want.x, z: want.y });
         else lookAt(want.x, want.y);
       }
-      controls.touches = touchesFor(uiRef.current.tool?.type, sheepDrag.active) as typeof controls.touches;
+      controls.touches = touchesFor(uiRef.current.tool?.type, sheepDrag.active || villagerDrag.held) as typeof controls.touches;
       if (previewStale(uiRef.current.tool, shownTool, store.version, shownVersion)) showTool(uiRef.current.tool, lastAt);
       const frac = store.dayFraction;
       const t = performance.now() / 1000;
@@ -1653,6 +1680,8 @@ export function VillageView() {
     animate();
 
     return () => {
+      villagerDrag.reset();
+      villagerDrag.map = null;
       clearBuildingGhost();
       stopTreeLoad();
       stopBushLoad();

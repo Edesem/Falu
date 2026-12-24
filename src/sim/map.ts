@@ -65,6 +65,8 @@ export interface GameMap {
   forestCover?: number;
   /** How high the hills around the map climb (1 is average). */
   hills?: number;
+  /** The height where this region's spruce takes over from oak; older saves have none and use `balance.map.treeLine.height`. */
+  treeLine?: number;
   /** The seed the map grew from, for the noise of the hills around it. */
   seed?: number;
   /** The level, open ground the starting village sits in; older saves have the old fixed one from balance.json. */
@@ -219,5 +221,5 @@ export function generateMap(
 ): GameMap {
   const { width, height } = size;
   const { regions, streams, heights, waterLevel, forestCover, hills } = generateTerrain(seed, width, height, clearing, style);
-  return { width, height, paths: [], regions, streams, pads: [], heights, waterLevel, forestCover, hills, seed, clearing: { ...clearing } };
+  return { width, height, paths: [], regions, streams, pads: [], heights, waterLevel, forestCover, hills, seed, treeLine: style?.treeLine, clearing: { ...clearing } };
 }

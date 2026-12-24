@@ -1,0 +1,16 @@
+{
+  "saxon": {
+    "source": "No source recorded: the neighbourhood help, church store and help after a hard winter are game rules not checked against a source.",
+    "checked": false,
+    "neighbourhoodHelp": "Saxon neighbourhood help",
+    "churchStore": "Saxon church store",
+    "winterHelp": "Saxon help after a hard winter",
+    "recovery": "After a hard winter the Saxon neighbours pull together: everyone works faster this spring."
+  },
+  "roma": {
+    "source": "No source recorded: Roma brickmaking and band playing are game rules not checked against a source.",
+    "checked": false,
+    "brickmaking": "Roma brickmaking",
+    "band": "Roma band"
+  }
+}

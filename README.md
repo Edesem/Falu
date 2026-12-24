@@ -71,7 +71,8 @@ Play on a computer, or on a tablet. The game is not made for phones: on a phone 
   price gap, gets you a little more for what you sell, and slowly fades.
   Neighbours have good and bad harvests, which change what they sell and want.
   The Region panel (key 8) shows the ones you know on a small map. Lend a few
-  hands when one asks, and a good friend will send food in a hungry time.
+  hands when one asks, and a good friend will send food in a hungry time. With a neighbour on good terms you can build
+  a road or bridge together, for better trade with them.
   Some seasons are poor for trade and neighbours pay less, a Roma village most
   of all. A Roma musician can be hired out for coins for a couple of days.
   Each unit you sell fetches a little less than the last, and sell prices fall
@@ -87,6 +88,7 @@ Play on a computer, or on a tablet. The game is not made for phones: on a phone 
   festivals held) moves the village up with a Renown reward and opens the next
   tier's nodes; nothing is ever lost. Click a villager or building for its card.
   In Families each family is one line; click it to see its people, and click a name to lock the camera onto them (or use Follow on their card). Turning and zooming keep them in view; moving the view, or clicking the name again, lets go.
+  Drag a villager (in the village, or by their name in Families) onto a row of the job board or onto a building to give them that work; holding them over the Jobs button opens the board. On a touch screen, drag a name by the grip beside it. A left-drag that starts on a villager carries them, so start a selection box on open ground.
   ☰ in the top bar holds sound, Cozy mode, save, load and new game.
 - Space pauses and resumes. H shows or hides the name over every villager and the family name over every house (on by default). The game has one speed. WASD, the arrow keys or
   middle-drag move around (a finger drag on a touch screen too); right-drag rotates and scroll zooms. Two fingers pinch to zoom and turn.

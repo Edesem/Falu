@@ -13,6 +13,7 @@ import { familyName, nameOfSex } from './names';
 import { fameLevel, fameProducts, famousTrades, recordPrize } from './fame';
 import { cellarWine, goodEnoughForFame, wineQuality } from './vintage';
 import { nextRandom } from './rng';
+import { surnameOptions, takenSurnames, waitingFamilies } from './surnames';
 import { addStock, goodName, hasLearned, isProduct, productDefs, stockOf } from './workshops';
 import { activeFamilies, addLog, ageGroupOf, marryFoundingCouple, type Culture, type Family, type FamilyCandidate, type FestivalResultCard, type GameState, type WorkJob } from './state';
 import { calendarOf, capitalise, SEASONS, YEAR_DAYS, type Season } from './calendar';
@@ -424,27 +425,10 @@ function between(state: GameState, lo: number, hi: number): number {
   return lo + Math.floor(nextRandom(state) * (hi - lo + 1));
 }
 
-/** The families waiting for an answer, at the empty house or in a festival's offer. */
-function waitingFamilies(state: GameState): FamilyCandidate[] {
-  return [...(state.settlers ? [state.settlers] : []), ...(state.festival.offer?.candidates ?? [])];
-}
-
 /** The first palette colour no family in the village, waiting for an answer or already offered, is wearing. */
 function freeColor(state: GameState, others: FamilyCandidate[]): string {
   const used = new Set([...activeFamilies(state), ...waitingFamilies(state), ...others].map((f) => f.color));
   return families.colors.find((c) => !used.has(c)) ?? families.colors[(state.families.length + others.length) % families.colors.length];
-}
-
-/** The surnames already borne, or spoken for by a family waiting for an answer; `others` as in `generateCandidate`. */
-export function takenSurnames(state: GameState, others: FamilyCandidate[] = []): Set<string> {
-  return new Set([...state.families, ...waitingFamilies(state), ...others].map((f) => f.surname));
-}
-
-type SurnameOption = { surname: string; trade: string[]; fame?: boolean };
-
-/** The names of `culture` a newcomer may draw: a wanted trade's, or else any that no fame brings. */
-function surnameOptions(culture: Culture, taken: Set<string>, wantedTrade?: WorkJob): SurnameOption[] {
-  return (families.surnames[culture] as SurnameOption[]).filter((x) => !taken.has(x.surname) && (wantedTrade ? x.trade.includes(wantedTrade) : !x.fame));
 }
 
 /** Whether any family is left to ask to join unprompted. */

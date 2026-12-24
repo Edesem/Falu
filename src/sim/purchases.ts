@@ -4,7 +4,8 @@
  */
 import balance from './balance.json';
 import families from './families.json';
-import { generateCandidate, takenSurnames, welcomeFamily } from './festival';
+import { generateCandidate, welcomeFamily } from './festival';
+import { takenSurnames } from './surnames';
 import { fameProducts } from './fame';
 import type { GameState, WorkJob } from './state';
 import { UPGRADE_IDS, upgradeCost, upgradeLevel, type UpgradeId } from './upgrades';

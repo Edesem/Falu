@@ -26,6 +26,7 @@ import { MainMenu } from './MainMenu';
 import { TopBar } from './TopBar';
 import { PhoneScreen } from './PhoneScreen';
 import { PhotoMode } from './PhotoMode';
+import { VillagerDragLayer } from './VillagerDragLayer';
 import { UiProvider, useUi } from './uiState';
 import { useGame, GameProvider } from './useGame';
 import { useKeyboardControls } from './useKeyboardControls';
@@ -91,6 +92,7 @@ function Game({ onNewGame }: { onNewGame: () => void }) {
             <UnlockCelebration />
             <TierUp />
             <Dock />
+            <VillagerDragLayer />
             <DevMenu />
           </>
         )}

@@ -26,11 +26,12 @@ export function selectionOf(ids: number[]): Selection {
 
 /** A left mouse drag on the map (no tool in hand) that has left the click slop draws a selection box. Touch drags still pan. */
 export function startsBoxDrag(
-  down: { x: number; y: number } | null,
+  /** `onVillager`: the press came down on a villager, so it carries them (see `villagerDrag.ts`) and never draws a box. */
+  down: { x: number; y: number; onVillager?: boolean } | null,
   now: { x: number; y: number },
   button: number,
   toolInHand: boolean,
   pointerType: string,
 ): boolean {
-  return button === 0 && !!down && !toolInHand && pointerType !== 'touch' && !isClick(down, now);
+  return button === 0 && !!down && !down.onVillager && !toolInHand && pointerType !== 'touch' && !isClick(down, now);
 }
