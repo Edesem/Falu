@@ -11,10 +11,15 @@ export function stagesOnTap(tool: Tool | null, pointerType: string): boolean {
 
 /**
  * Where a moving pointer shows the tool. A finger moving the map would leave a building's ghost where it lifted, looking
- * like a preview waiting to be placed, and nothing remembers a finger's place for the next tool.
+ * like a preview waiting to be placed.
  */
 export function hoverPoint(tool: Tool | null, pointerType: string, at: [number, number] | null): [number, number] | null {
   return pointerType === 'mouse' || (tool && tool.type !== 'building') ? at : null;
+}
+
+/** The point kept for a tool picked or turned later: a finger or pen has left the map by then. */
+export function rememberedPoint(pointerType: string, at: [number, number] | null): [number, number] | null {
+  return pointerType === 'mouse' ? at : null;
 }
 
 /** Whether the tool's box must be drawn again: the tool changed, or the village did while a tapped preview stands. */

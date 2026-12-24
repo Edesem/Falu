@@ -18,6 +18,10 @@ describe('isPhone', () => {
     expect(isPhone({ coarse: false, userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', width: 911, height: 512 })).toBe(false);
   });
 
+  it('lets a small Windows tablet through, whatever its scaling: there are no Windows phones left', () => {
+    expect(isPhone({ ...touch, userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', width: 853, height: 533 })).toBe(false);
+  });
+
   it('knows a phone with a stylus, which reports a fine pointer, by its browser', () => {
     const userAgent = 'Mozilla/5.0 (Linux; Android 13; SM-N986B) AppleWebKit/537.36 Mobile Safari/537.36';
     expect(isPhone({ coarse: false, userAgent, width: 412, height: 883 })).toBe(true);

@@ -8,7 +8,7 @@ import { decorationsOf } from '../sim/decor';
 import { canWork } from '../sim/jobs';
 import type { OrderTarget } from '../sim/orders';
 import { calendarOf, type Season } from '../sim/calendar';
-import { hoverPoint, placeBuildingTool, previewStale, stagesOnTap } from '../ui/placing';
+import { hoverPoint, placeBuildingTool, previewStale, rememberedPoint, stagesOnTap } from '../ui/placing';
 import { selectedVillagerIds, useUi } from '../ui/uiState';
 import { boxRect, idsInRect, selectionOf, startsBoxDrag } from './boxSelect';
 import { isLongPress, moveMarkerAt } from './moveMarker';
@@ -1103,7 +1103,7 @@ export function VillageView() {
       renderer.domElement.style.cursor = !tool && hasVillagers && orderTarget(pickAt(e), e) ? 'pointer' : '';
       if (pressedAt && !sheepDrag.active && startsBoxDrag(pressedAt, { x: e.clientX, y: e.clientY }, 0, !!tool, e.pointerType)) showBox(e);
       const followed = hoverPoint(tool, e.pointerType, at);
-      lastAt = followed;
+      lastAt = rememberedPoint(e.pointerType, followed);
       showTool(tool, followed);
     }
 

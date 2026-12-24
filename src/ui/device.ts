@@ -17,6 +17,8 @@ export interface Device {
 
 /** A phone: held in the hand (a finger first, or a phone's browser, for those with a stylus) and small. */
 export function isPhone({ coarse, userAgent, width, height }: Device): boolean {
+  // Windows runs on tablets small and scaled enough to pass for a phone, and on no phone still in use.
+  if (/Windows/.test(userAgent)) return false;
   const short = Math.min(width, height);
   return short > 0 && short < TABLET_SHORT_SIDE && (coarse || PHONE_BROWSER.test(userAgent));
 }

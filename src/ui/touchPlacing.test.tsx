@@ -8,7 +8,7 @@ import { unlockAll } from '../sim/unlocks';
 import { GameProvider } from './useGame';
 import { UiProvider, useUi, type Tool } from './uiState';
 import { MoveBar } from './MoveBar';
-import { hoverPoint, previewStale, stagesOnTap } from './placing';
+import { hoverPoint, previewStale, rememberedPoint, stagesOnTap } from './placing';
 
 afterEach(cleanup);
 
@@ -78,6 +78,13 @@ describe('the preview that follows the pointer', () => {
     expect(hoverPoint({ type: 'plant' }, 'touch', [3, 4])).toEqual([3, 4]);
     // With nothing in hand, the point is remembered for the next tool: not a finger's.
     expect(hoverPoint(null, 'touch', [3, 4])).toBeNull();
+  });
+
+  it('remembers for the next tool only where a mouse is', () => {
+    expect(rememberedPoint('mouse', [3, 4])).toEqual([3, 4]);
+    // A finger that dragged with the plant tool must not leave a house standing there once one is picked.
+    expect(rememberedPoint('touch', [3, 4])).toBeNull();
+    expect(rememberedPoint('pen', [3, 4])).toBeNull();
   });
 
   it('is redrawn when the tool changes, or the village does under a standing preview', () => {

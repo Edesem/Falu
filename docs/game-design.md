@@ -918,7 +918,7 @@ The top bar, dock and panels follow one rule (the HUD declutter pass): show what
 
 ### Computers and tablets, not phones
 
-The game is made for a computer and also plays on a tablet. It is **not designed for phones**: a phone gets a screen asking for a computer in place of the game (`src/ui/device.ts`, `PhoneScreen.tsx`). A phone is a device whose main pointer is a finger, or whose browser calls itself a phone (iPhone, or Android with "Mobile", for phones with a stylus), **and** whose screen is under 600 CSS pixels on its short side. The screen is measured, not the window, so a tablet in split view and a narrow window on a computer are never blocked; a folding phone gets the game when opened.
+The game is made for a computer and also plays on a tablet. It is **not designed for phones**: a phone gets a screen asking for a computer in place of the game (`src/ui/device.ts`, `PhoneScreen.tsx`). A phone is a device whose main pointer is a finger, or whose browser calls itself a phone (iPhone, or Android with "Mobile", for phones with a stylus), **and** whose screen is under 600 CSS pixels on its short side; Windows devices are never counted as phones, since a small scaled Windows tablet would pass for one. The screen is measured, not the window, so a tablet in split view and a narrow window on a computer are never blocked; a folding phone gets the game when opened.
 
 **Placing by touch.** A finger or pen has no hover and no turn keys, so its tap with a building in hand only stands the preview there: the bar over the dock offers Turn left, Turn right (not for houses, which face their plot), Place and Cancel, and tapping elsewhere moves the preview. Moving a building works the same way. A mouse click still places at once.
 
