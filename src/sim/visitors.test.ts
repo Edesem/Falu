@@ -13,6 +13,8 @@ function plain(): GameState {
   s.map.paths = [];
   s.nodes = [];
   for (const b of s.buildings) b.pride = 0;
+  // One people, so that the houses are drawn alike.
+  for (const f of s.families) Object.assign(f, { culture: 'hungarian', style: undefined });
   s.festival.feast = s.resources.food = 100;
   return s;
 }
