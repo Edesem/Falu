@@ -478,6 +478,15 @@ export function findPath(world: PathWorld, from: Pt, to: Pt, info?: { gaveUp: bo
 }
 
 /**
+ * The shortest way no longer than `longest`, or null when there is none that short. It looks only near the two ends, so
+ * it stays cheap where `findPath` would search the whole map for a place that cannot be reached.
+ */
+export function findPathWithin(world: PathWorld, from: Pt, to: Pt, longest: number): Pt[] | null {
+  const onMap = (p: Pt) => p[0] >= 0 && p[1] >= 0 && p[0] <= world.map.width && p[1] <= world.map.height;
+  return onMap(from) && onMap(to) ? search(world, from, to, longest, { left: MAX_CHECKS }) : null;
+}
+
+/**
  * The way someone would choose to go: the shortest one, unless following the paths is worth it (ground on a path counts for
  * less, `paths.routePreference`). Null when there is no way, like `findPath`.
  */
