@@ -78,7 +78,7 @@ Play on a computer, or on a tablet. The game is not made for phones: on a phone 
   bought at market never sell for more than the buyer asks for them.
 - **Toolbar**: the village fills the screen. The bottom toolbar opens one panel
   at a time: Build (1), Jobs (2), Festival (3), Village (4), Families (5),
-  News (6) and Know-how (7); Esc closes it. Know-how is the village's progression tree: branches are columns,
+  News (6), Know-how (7) and Region (8); Esc closes it. Know-how is the village's progression tree: branches are columns,
   tiers (Homestead, Village, Large village, Market town) are rows. Each building is learned in two steps: finish its
   deed by hand (chop 50 wood, gather 30 stone, pick 40 berries, build a house…), then spend Renown to take the node
   (some cost nothing and are taken for you). A locked building in the Build menu says "Learn X in Know-how" and opens

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { calendarOf, capitalise } from '../sim/calendar';
 import { fortuneOf, type Fortune } from '../sim/fortune';
 import { friendshipLevel, friendshipOf } from '../sim/friendship';
@@ -19,6 +19,9 @@ export function RegionPanel() {
   const { focusOn } = useUi();
   const [picked, setPicked] = useState<number | null>(null);
   const found = foundNeighbours(state);
+  const pickedRow = useRef<HTMLLIElement>(null);
+  // Once for each pick: the panel redraws as the game runs, and must not pull back a player who has scrolled on.
+  useEffect(() => pickedRow.current?.scrollIntoView?.({ block: 'nearest' }), [picked]);
   const pick = (i: number) => {
     setPicked(i);
     focusOn(state.neighbours[i].x, state.neighbours[i].y);
@@ -36,7 +39,7 @@ export function RegionPanel() {
         {found.map((i) => {
           const n = state.neighbours[i];
           return (
-            <li key={i} aria-current={picked === i ? 'true' : undefined} ref={(row) => { if (picked === i) row?.scrollIntoView?.({ block: 'nearest' }); }}>
+            <li key={i} ref={picked === i ? pickedRow : undefined} aria-current={picked === i ? 'true' : undefined}>
               <h3>{n.name}</h3>
               <p className="about">
                 {peopleLabel(n.culture, n.culture === 'hungarian' ? neighbourStyle(state, n) : undefined)} {neighbourSizeLabel(n)} · {n.personality} · known for {n.specialty}

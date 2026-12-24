@@ -1,11 +1,18 @@
 .region-map { display: block; width: 100%; max-height: min(220px, 32vh); background: var(--snow); box-shadow: var(--frame); }
 .region-map g { cursor: pointer; }
-.region-map circle { fill: var(--red); stroke: var(--ink); stroke-width: 0.8; }
+.region-map circle { fill: var(--red); stroke: var(--ink); }
 .region-map .region-home { fill: var(--ink); }
-.region-map text { fill: var(--ink); font: 4.5px var(--pixel); }
+.region-map text { fill: var(--ink); font-family: var(--pixel); }
 .region-map g:hover circle, .region-map g:focus-visible circle { fill: var(--foothill); }
 .region-rows { list-style: none; margin: 8px 0 0; padding: 0; }
 .region-rows > li { padding: 6px 4px; border-top: 2px solid var(--ink); }
 .region-rows > li[aria-current] { background: var(--snow); }
 .region-rows h3, .region-rows p { margin: 2px 0; }
 .region-memories { margin: 4px 0 0; padding-left: 16px; }
+/* Picking a village turns the camera to it, at the middle of the view: the panel stands to the left of that, or low. */
+@media (min-width: 761px) {
+  .dock-area:has(.region-panel) { left: 12px; right: 12px; transform: none; z-index: 2; }
+  .dock-area .region-panel { align-self: flex-start; }
+  .stage:has(.region-panel) :is(.hints, .goals-strip) { display: none; }
+}
+@media (max-width: 760px) { .dock-panel.region-panel { max-height: 38vh; } }

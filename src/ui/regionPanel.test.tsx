@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import balance from '../sim/balance.json';
 import { fortuneOf } from '../sim/fortune';
 import { befriend } from '../sim/friendship';
@@ -8,6 +8,7 @@ import { GameStore } from '../sim/store';
 import { knownNeighbours } from '../sim/testing/knownNeighbours';
 import { RegionPanel } from './RegionPanel';
 import { UiProvider, useUi } from './uiState';
+import { vi } from 'vitest';
 import { GameProvider } from './useGame';
 
 afterEach(cleanup);
@@ -79,6 +80,39 @@ describe('RegionPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: `${n.name}: show` }));
     expect(ui.focus).toMatchObject({ x: n.x, y: n.y });
     expect(row(n.name).getAttribute('aria-current')).toBe('true');
+  });
+
+  it('scrolls to a picked row once, not at every change after', () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    const store = show(placed());
+    fireEvent.click(screen.getByRole('button', { name: `${store.state.neighbours[2].name}: show` }));
+    act(() => store.skipDays(1));
+    expect(scroll).toHaveBeenCalledTimes(1);
+  });
+
+  it('writes larger on the map of a larger land, so it reads the same', () => {
+    const size = (times: number) => {
+      const store = placed();
+      store.state.map.width *= times;
+      store.state.map.height *= times;
+      show(store);
+      const font = parseFloat((document.querySelector('svg.region-map') as SVGElement).style.fontSize);
+      cleanup();
+      return font;
+    };
+    expect(size(2)).toBeCloseTo(2 * size(1));
+  });
+
+  it('keeps the names of villages close together apart', () => {
+    const store = placed();
+    const [a, b] = store.state.neighbours;
+    Object.assign(a, { x: 30, y: 20, name: 'Nyírfalva' });
+    Object.assign(b, { x: 34, y: 20, name: 'Kisfalu' });
+    show(store);
+    const y = (name: string) => Number(screen.getByRole('button', { name: `${name}: show` }).querySelector('text')!.getAttribute('y'));
+    const font = parseFloat((document.querySelector('svg.region-map') as SVGElement).style.fontSize);
+    expect(Math.abs(y('Nyírfalva') - y('Kisfalu'))).toBeGreaterThanOrEqual(font);
   });
 
   it('keeps a long name clear of the map’s sides', () => {
