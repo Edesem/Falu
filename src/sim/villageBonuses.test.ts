@@ -105,6 +105,11 @@ describe('a regional Hungarian identity', () => {
     const plain = marketPrice(s, neighbourToday(s, i), 'wood', 'sell');
     s.identityStyle = neighbourStyle(s, s.neighbours[i]);
     expect(marketPrice(s, neighbourToday(s, i), 'wood', 'sell')).toBeGreaterThan(plain);
+    // Only what they pay: a cheaper buy on top would let goods be bought and sold straight back for coins.
+    const buy = marketPrice(s, neighbourToday(s, i), 'wood', 'buy');
+    s.identityStyle = undefined;
+    expect(marketPrice(s, neighbourToday(s, i), 'wood', 'buy')).toBe(buy);
+    s.identityStyle = neighbourStyle(s, s.neighbours[i]);
     s.identityStyle = HUNGARIAN_STYLES.find((st) => st !== neighbourStyle(s, s.neighbours[i]))!;
     expect(marketPrice(s, neighbourToday(s, i), 'wood', 'sell')).toBe(plain);
   });
@@ -132,10 +137,13 @@ describe('a mixed village', () => {
     const i = 0;
     const before = V.mixedTradeBonus;
     const price = () => marketPrice(s, neighbourToday(s, i), 'wood', 'sell');
+    const buy = () => marketPrice(s, neighbourToday(s, i), 'wood', 'buy');
     const withBonus = price();
+    const bought = buy();
     try {
       V.mixedTradeBonus = 0;
       expect(withBonus).toBeGreaterThan(price());
+      expect(buy()).toBe(bought);
     } finally {
       V.mixedTradeBonus = before;
     }

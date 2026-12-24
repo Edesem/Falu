@@ -212,7 +212,7 @@ function perksOf(state: GameState): Perk[] {
     value: `+${percent(craftBonus(state, job) - 1)}`,
   }));
   const list: (Perk | false)[] = [
-    isMixedVillage(state) && { icon: 'stall', name: 'Better prices with everyone', from: 'Mixed village', value: `+${percent(balance.cultures.village.mixedTradeBonus)}` },
+    isMixedVillage(state) && { icon: 'stall', name: 'Better selling prices with everyone', from: 'Mixed village', value: `+${percent(balance.cultures.village.mixedTradeBonus)}` },
     isMixedVillage(state) && { icon: 'families', name: 'More families to choose from', from: 'Mixed village', value: `+${balance.cultures.village.mixedExtraCandidates}` },
     perks.saxonBuild > 0 && { icon: 'build', name: 'Cheaper building', from: saxonFrom('Saxon neighbourhood help'), value: `−${percent(perks.saxonBuild)}` },
     perks.spoilageFactor < 1 && { icon: 'stockpile', name: perks.spoilageFactor === 0 ? 'Food does not spoil' : `Food spoils ${percent(1 - perks.spoilageFactor)} less`, from: saxonFrom('Saxon church store') },
@@ -259,7 +259,7 @@ function People() {
   return (
     <>
       <Heading title={title} about="identity">
-        A mixed village trades fairly with everyone and, with two peoples well represented, a little better. Once {need}% of the people share a culture (the
+        A mixed village trades fairly with everyone and, with two peoples well represented, sells a little dearer. Once {need}% of the people share a culture (the
         mark on the bars), and the village has their church and has held a festival of theirs, you can claim it as the village’s identity: neighbours of that
         culture then give better prices, and others may give worse. A Romanian village, or one of a single Hungarian style, is also better at its own craft.
       </Heading>

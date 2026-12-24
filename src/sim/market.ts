@@ -41,18 +41,25 @@ export interface MarketState {
 }
 
 function cultureBonus(state: GameState, n: NeighbourToday): number {
-  if (state.identity === n.culture) {
-    const sameStyle = n.culture === 'hungarian' && state.identityStyle !== undefined && neighbourStyle(state, n) === state.identityStyle;
-    return M.cultureMatch + (sameStyle ? balance.cultures.village.styleTradeBonus : 0);
-  }
+  if (state.identity === n.culture) return M.cultureMatch;
   if (state.identity) {
     const penalised = !n.fair && state.identity !== 'roma';
     return penalised ? -M.cultureMatch : 0;
   }
   // Mixed village: partial bonus with neighbours whose culture is well represented.
   const share = cultureMix(state)[n.culture];
-  const goBetween = isMixedVillage(state) ? balance.cultures.village.mixedTradeBonus : 0;
-  return M.cultureMatch * 0.5 * Math.min(1, share / balance.cultures.identityShare) + goBetween;
+  return M.cultureMatch * 0.5 * Math.min(1, share / balance.cultures.identityShare);
+}
+
+/**
+ * The village bonuses on what a neighbour pays: for a neighbour of your own style, and for a mixed village with all.
+ * They never cheapen a buy, so they add no way to buy goods and sell them straight back for coins.
+ */
+function villageSellBonus(state: GameState, n: NeighbourToday): number {
+  const V = balance.cultures.village;
+  if (isMixedVillage(state)) return V.mixedTradeBonus;
+  const sameStyle = state.identity === 'hungarian' && n.culture === 'hungarian' && state.identityStyle !== undefined && neighbourStyle(state, n) === state.identityStyle;
+  return sameStyle ? V.styleTradeBonus : 0;
 }
 
 function festivalBonus(state: GameState): number {
@@ -95,6 +102,7 @@ function unitPrice(state: GameState, n: NeighbourToday, good: Good, side: 'buy' 
   const better = cultureBonus(state, n) + festivalBonus(state);
   price *= side === 'sell' ? 1 + better : 1 - better;
   if (side === 'sell') {
+    price *= 1 + villageSellBonus(state, n);
     price *= fameSellFactor(state, good) * quality;
     price *= 1 - poorSeasonDrop(state);
     price *= Math.max(0, 1 - M.sellDropPerUnit * alreadyTraded);

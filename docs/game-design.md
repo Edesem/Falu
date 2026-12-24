@@ -520,9 +520,10 @@ This is a real place with a painful history between these communities, so the sy
 
 **Village bonuses, as built (#63).** All numbers are `cultures.village` in `balance.json`.
 
-- **Regional Hungarian identity.** A Hungarian village of one style can claim that style ("a Székely village") on the same terms, with the 60% share being of that style. It brings the signature craft: Kalotaszeg embroidery +15%, Szék reed cutting +15%, Mezőség farming +10%, Székely woodcutting +15% (their wood carvers), Maros-Küküllő wine +15%. A famous product of that craft wins fame 25% faster (`fameBoost`), and neighbours of the same style pay 5% more on top of the shared-culture bonus (`styleTradeBonus`).
-- **Romanian identity.** Shepherds and cheesemakers bring 15% more.
-- **Mixed village** (no identity, and at least two peoples each with a quarter or more): prices are 5% better with every neighbour, and a festival offers one more family to choose from, though no more to welcome.
+- **Regional Hungarian identity.** A Hungarian village of one style can claim that style ("a Székely village") on the same terms, with the 60% share being of that style. It brings the signature craft: Kalotaszeg embroidery +15%, Szék reed cutting +15%, Mezőség farming +10%, Székely woodcutting +15% (their wood carvers), Maros-Küküllő wine +15%. A famous product of that craft wins fame 25% faster (`fameBoost`), and neighbours of the same style pay 5% more on top of the shared-culture bonus (`styleTradeBonus`; on selling only, so it opens no way to buy and sell straight back for coins).
+- **Romanian identity.** Shepherds and cheesemakers bring 15% more, and cheese wins fame 25% faster.
+- **Mixed village** (no identity, and at least two peoples each with a quarter or more): every neighbour pays 5% more (selling only), and a festival offers one more family to choose from, though no more to welcome.
+
 ## Neighbouring villages
 
 *Partly built: see "Neighbours as built" below; the rest is planned.* Each map has 3–6 computer-run neighbouring villages, scattered over the big map. They are real places in the world that you find and can visit, not entries in a menu. You can trade, help, compete or mostly ignore them. There is never war.

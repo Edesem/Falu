@@ -176,7 +176,7 @@ describe('People tab', () => {
       s.families[0].culture = 'romanian';
     });
     openVillageTab('People');
-    expect(screen.getByRole('list', { name: 'Perks' }).textContent).toMatch(/Better prices with everyone.*\+5%/);
+    expect(screen.getByRole('list', { name: 'Perks' }).textContent).toMatch(/Better selling prices with everyone.*\+5%/);
   });
 
   it('lists what a claim still needs, and offers none until all is there', () => {
