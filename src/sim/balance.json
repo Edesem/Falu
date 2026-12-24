@@ -81,6 +81,10 @@
       "resource": null,
       "perDay": { "spring": 1, "summer": 1, "autumn": 2, "winter": 0.5 }
     },
+    "carver": {
+      "resource": null,
+      "perDay": { "spring": 0.8, "summer": 0.8, "autumn": 0.8, "winter": 1.6 }
+    },
     "cheesemaker": {
       "resource": null,
       "perDay": { "spring": 1.5, "summer": 1.5, "autumn": 1.5, "winter": 1.5 }
@@ -559,6 +563,13 @@
       "rule": "open",
       "jobs": { "pondKeeper": 2 }
     },
+    "carverWorkshop": {
+      "cost": { "wood": 110, "clay": 30, "stone": 15 },
+      "buildPoints": 170,
+      "size": [1.8, 1.5],
+      "rule": "open",
+      "jobs": { "carver": 2 }
+    },
     "vineyard": {
       "cost": { "wood": 80, "reed": 10 },
       "buildPoints": 120,
@@ -611,7 +622,7 @@
     "list": [
       { "id": "largerHouse", "label": "Larger house", "node": "largerHouses", "points": 200, "cost": { "wood": 80, "reed": 25, "clay": 30, "stone": 15 } },
       { "id": "porch", "label": "Porch", "node": "porches", "points": 75, "cost": { "wood": 60 } },
-      { "id": "carvedGate", "label": "Carved gate", "node": "carvedGate", "points": 75, "cost": { "wood": 70 } },
+      { "id": "carvedGate", "label": "Carved gate", "node": "carvedGate", "points": 75, "cost": { "wood": 70 }, "altCost": { "carving": 2 } },
       { "id": "whitewash", "label": "Whitewash colour", "node": "whitewash", "points": 45, "cost": { "clay": 20, "stone": 8 } },
       { "id": "shingleRoof", "label": "Shingle roof", "node": "roofTypes", "points": 120, "cost": { "wood": 120 } },
       { "id": "thatchRoof", "label": "Thatched roof", "node": "roofTypes", "points": 100, "cost": { "reed": 50 } }
@@ -654,7 +665,8 @@
     "cheese": { "name": "Cheese", "spoilagePerDay": 0.002, "shown": true, "learnedWith": "dairy", "foodValue": 2, "famous": true, "trade": "cheesemaker" },
     "fish": { "name": "Dried fish", "spoilagePerDay": 0.002, "shown": true, "learnedWith": "fishPond", "foodValue": 1.5, "famous": true, "trade": "pondKeeper", "salesPerPoint": 10 },
     "wine": { "name": "Wine", "spoilagePerDay": 0.0005, "shown": true, "learnedWith": "pressHouse", "famous": true, "trade": "vintner" },
-    "salt": { "name": "Salt", "spoilagePerDay": 0, "shown": true, "learnedWith": "saltWorks", "famous": true, "trade": "saltBoiler", "salesPerPoint": 15 }
+    "salt": { "name": "Salt", "spoilagePerDay": 0, "shown": true, "learnedWith": "saltWorks", "famous": true, "trade": "saltBoiler", "salesPerPoint": 15 },
+    "carving": { "name": "Carvings", "spoilagePerDay": 0.0005, "shown": true, "learnedWith": "carving", "famous": true, "trade": "carver" }
   },
   "workshops": {
     "miller": { "inputs": { "grain": 1 }, "outputs": { "flour": 1 } },
@@ -666,7 +678,8 @@
     "cheesemaker": { "inputs": { "milk": 4 }, "outputs": { "cheese": 1 }, "regionBonus": { "Székelyföld": 1.25 } },
     "vintner": { "inputs": {}, "outputs": { "wine": 1 }, "requires": "pressHouse" },
     "saltBoiler": { "inputs": { "wood": 2 }, "outputs": { "salt": 2 }, "regionBonus": { "Mezőség": 1.25 } },
-    "pondKeeper": { "inputs": {}, "outputs": { "fish": 1 }, "regionBonus": { "Mezőség": 1.25, "Barcaság": 1.25 } }
+    "pondKeeper": { "inputs": {}, "outputs": { "fish": 1 }, "regionBonus": { "Mezőség": 1.25, "Barcaság": 1.25 } },
+    "carver": { "inputs": { "wood": 3 }, "outputs": { "carving": 1 }, "regionBonus": { "Székelyföld": 1.25, "Kalotaszeg": 1.25 } }
   },
   "preserving": { "saves": 0.5, "foodPerSalt": 10 },
   "vineyard": { "matureYears": 3, "youngPrice": 0.6, "fameQuality": 0.5 },
@@ -816,7 +829,7 @@
         "kalotaszeg": { "embroiderer": 1.15 },
         "szek": { "reedCutter": 1.15 },
         "mezoseg": { "farmer": 1.1 },
-        "szekely": { "woodcutter": 1.15 },
+        "szekely": { "woodcutter": 1.15, "carver": 1.15 },
         "marosKukullo": { "vintner": 1.15 }
       }
     }
@@ -882,6 +895,10 @@
       "stone": {
         "buy": 1.5,
         "sell": 0.9
+      },
+      "carving": {
+        "buy": 10,
+        "sell": 6
       },
       "fish": {
         "buy": 7,

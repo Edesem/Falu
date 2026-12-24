@@ -75,11 +75,19 @@ describe('farsang, the carnival before Lent', () => {
     expect(new GameStore(s).state.festival.next?.id).toBe('farsang');
   });
 
+  it('puts masks on everyone who gathers when the masks came from the carver', () => {
+    const s = village();
+    s.festival.prepared = { farsang: ['workshopMasks'] };
+    holdDueFestivals(s);
+    expect(festivalMasked(s, onlooker(s), dusk(s))).toBe(true);
+  });
+
   it('offers doughnuts, more fiddlers and carved masks', () => {
     expect(festivalChoices('farsang').map((c) => [c.id, c.part])).toEqual([
       ['doughnuts', 'feast'],
       ['fiddlers', 'music'],
       ['masks', 'decor'],
+      ['workshopMasks', 'decor'],
     ]);
   });
 

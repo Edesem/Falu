@@ -15,7 +15,7 @@ import { stitches } from './figureParts';
 import { houseStyleFor, type Home } from './houseStyles';
 import { DECOR_LOOKS } from './looks';
 import { field } from './crops';
-import { fishPond, saltWorks } from './productBuildings';
+import { carverWorkshop, fishPond, saltWorks } from './productBuildings';
 import { box, cyl, geo, markShared, mat, part } from './materials';
 import { houseVariety } from './houseVariety';
 import { LARGE_HOUSE_EXTRA, LONG_HOUSE, addLongHouse, longHouseModel, longHouseScale, longHouseSpot, thatchShade, usesLongHouse, type LongHouseModel } from './longHouse';
@@ -51,6 +51,7 @@ export const BUILDING_SCALE: Partial<Record<Building['kind'], number>> = {
   dairy: 1.5,
   pressHouse: 1.5,
   saltWorks: 1.5,
+  carverWorkshop: 1.5,
   sheepfold: 2,
   embroideryWorkshop: 1.5,
   storehouse: 1.15,
@@ -1177,6 +1178,7 @@ export function buildingModelUnmerged(s: GameState, b: Building, look: BuildingL
   else if (b.kind === 'dairy') dairy(g, look);
   else if (b.kind === 'pressHouse') pressHouse(g, look);
   else if (b.kind === 'saltWorks') saltWorks(g, look);
+  else if (b.kind === 'carverWorkshop') carverWorkshop(g, look);
   else if (b.kind === 'sheepfold') sheepfold(g, look);
   else if (b.kind === 'embroideryWorkshop') embroideryWorkshop(g, look);
   else if (b.kind === 'well') sweepWell(g, 0, 0, look.season === 'winter');

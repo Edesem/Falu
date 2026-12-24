@@ -353,6 +353,6 @@ describe('The region in the Village panel', () => {
       store.dispatch({ type: 'renameVillage', name: 'Old' });
     });
     const lines = within(screen.getByRole('list', { name: 'What changes here' })).getAllByRole('listitem');
-    expect(lines.map((l) => l.textContent)).toEqual(['Cheese: 25% more from each batch']);
+    expect(lines.map((l) => l.textContent)).toEqual(['Cheese: 25% more from each batch', 'Carvings: 25% more from each batch']);
   });
 });
