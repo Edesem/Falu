@@ -170,7 +170,7 @@ export function MarketDay() {
     <div className="modal-backdrop">
       <div className="modal market" role="dialog" aria-label="Market day">
         <div className="market-head">
-          <h2>Market day</h2>
+          <h2>{state.market.fair ? 'The regional fair' : 'Market day'}</h2>
           <LowStocks low={low} onSale={(g) => cheapestStall(state, stalls, g) !== undefined} onPick={seek} />
           {/* Always in the layout so a refusal does not push the stalls down. */}
           <p className="notice market-notice" aria-live="polite">

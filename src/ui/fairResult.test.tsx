@@ -54,6 +54,38 @@ describe('the fair in the Region panel', () => {
   });
 });
 
+describe('the market rights on screen', () => {
+  const atHome = (s: GameState) => {
+    s.settings.competition = 'ambitious';
+    s.regional = { rights: 'you' };
+  };
+
+  it('names the holder and the home fair in the Region panel', () => {
+    show(<RegionPanel />, atHome);
+    expect(screen.getByTestId('fair').textContent).toContain('In our village in');
+    expect(screen.getByText('Our village holds the market rights.')).toBeTruthy();
+  });
+
+  it('titles the home market as the fair', () => {
+    show(<MarketDay />, (s) => {
+      atHome(s);
+      openMarket(s);
+      s.market!.fair = true;
+    });
+    expect(screen.getByRole('heading', { name: 'The regional fair' })).toBeTruthy();
+  });
+
+  it('lists how the villages stood on the card', () => {
+    show(<FairResult />, (s) => {
+      s.regional = { rights: 0, card: { day: s.day - 1, year: 2, host: 'you', results: [{ contest: 'cheese', score: 90, place: 1, of: 4, winner: -1, winnerScore: 90 }], standings: [{ who: 0, score: 140 }, { who: 'you', score: 135 }] } };
+    });
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.textContent).toContain('Held in our village.');
+    expect(within(dialog).getByTestId('standings').textContent).toContain('135');
+    expect(dialog.textContent).toMatch(/holds the market rights/);
+  });
+});
+
 describe('the fair result card', () => {
   const card = (s: GameState) =>
     (s.regional = {

@@ -1,5 +1,5 @@
 import balance from './balance.json';
-import { competes } from './competition';
+import { ambitious, competes } from './competition';
 import { beautyOf } from './beauty';
 import { bestFameLevel } from './fame';
 import data from './goals.json';
@@ -63,7 +63,7 @@ export interface AmbitionTemplate {
 export const AMBITION_TEMPLATES = data.ambitions as AmbitionTemplate[];
 
 /** Systems the game has. An ambition that needs one not listed here (such as a market town) stays hidden. */
-const SYSTEMS: ReadonlySet<string> = new Set(['fame', 'prettiestVillage']);
+const SYSTEMS: ReadonlySet<string> = new Set(['fame', 'prettiestVillage', 'marketTown']);
 
 
 const SEASON_DAYS = balance.daysPerSeason;
@@ -319,7 +319,7 @@ const ambition = (id: string): AmbitionTemplate | undefined => AMBITION_TEMPLATE
 /** A village of one people carries no deals, and neighbours who are all one people (or Saxon) never need one. */
 const canGoBetween = (s: GameState) => !s.identity && new Set(s.neighbours.map((n) => n.culture).filter((c) => c !== 'saxon')).size > 1;
 const isBroken = (s: GameState, a: AmbitionTemplate): boolean =>
-  (a.metric === 'selfSufficient' && s.goals.ambitions.traded) || (a.metric === 'brokered' && !canGoBetween(s)) || (a.metric === 'danceWins' && !competes(s));
+  (a.metric === 'selfSufficient' && s.goals.ambitions.traded) || (a.metric === 'brokered' && !canGoBetween(s)) || (a.metric === 'danceWins' && !competes(s)) || (a.metric === 'marketTown' && !ambitious(s));
 
 /** The ambitions the player can see: their systems exist, they are not achieved, and none is out of reach for good. */
 export function availableAmbitions(s: GameState): AmbitionTemplate[] {
@@ -349,6 +349,8 @@ export function ambitionProgress(s: GameState, id: string): { have: number; need
       return { have: Math.min(bestFameLevel(s), a.target), need: a.target, broken: false };
     case 'prettiest':
       return { have: Math.min(beautyOf(s), a.target), need: a.target, broken: false };
+    case 'marketTown':
+      return { have: Math.min(s.regional?.hosted ?? 0, a.target), need: a.target, broken: false };
     case 'danceWins':
       return { have: Math.min(s.regional?.danceWins ?? 0, a.target), need: a.target, broken: false };
     case 'brokered':

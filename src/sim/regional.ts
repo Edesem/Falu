@@ -4,6 +4,7 @@ import { settleDeal } from './broker';
 import { fadeFriendships } from './friendship';
 import { friendsGift, lapseHelpAsk, offerHelpAsk, settleHelpers, type BigBuild } from './helpers';
 import { settleProject, type ProjectKind } from './jointProject';
+import type { Holder } from './marketRights';
 import { regionalFairDay, type FairRecord } from './regionalFair';
 import type { GameState } from './state';
 
@@ -25,6 +26,10 @@ export interface RegionalState {
   fair?: FairRecord;
   /** A fair's result, until the player has read it. */
   card?: FairRecord;
+  /** Who holds the market rights (Ambitious only). */
+  rights?: Holder;
+  /** Fairs hosted. */
+  hosted?: number;
   /** Dance contests won. */
   danceWins?: number;
 }

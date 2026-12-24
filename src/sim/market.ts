@@ -43,6 +43,8 @@ export interface MarketState {
   bought?: Partial<Record<Good, number>>;
   /** A Roma musician has already been hired out at this market (`band.ts`). */
   bandOut?: boolean;
+  /** The regional fair, held in our village (`marketRights.ts`). */
+  fair?: boolean;
   /** A deal has already been carried from this market (`broker.ts`). */
   brokered?: boolean;
   neighbours: { surplus: string; wants: string; friendship?: number; fortune?: Fortune; traded: Partial<Record<Good, number>>; sold?: Partial<Record<Good, number>> }[];
@@ -70,7 +72,8 @@ function cultureBonus(state: GameState, n: NeighbourToday): number {
 function villageSellBonus(state: GameState, n: NeighbourToday): number {
   const V = balance.cultures.village;
   // A friend pays a little more, and so does one joined to us by a road or bridge.
-  const friend = balance.regional.friendship.sellBonus * warmth(n) + (n.road ? balance.regional.joint.sellBonus : 0);
+  const hosting = state.market?.fair && state.market.day === state.day ? balance.regional.rights.host.sellBonus : 0;
+  const friend = balance.regional.friendship.sellBonus * warmth(n) + (n.road ? balance.regional.joint.sellBonus : 0) + hosting;
   if (isMixedVillage(state)) return friend + V.mixedTradeBonus;
   const sameStyle = state.identity === 'hungarian' && n.culture === 'hungarian' && state.identityStyle !== undefined && neighbourStyle(state, n) === state.identityStyle;
   return friend + (sameStyle ? V.styleTradeBonus : 0);
@@ -177,7 +180,8 @@ export function tradeLeft(state: GameState, i: number, good: Good): number {
   const known = foundNeighbours(state);
   const at = known.indexOf(i);
   if (at < 0) return 0;
-  const limits = tradeLimits(known.map((k) => state.neighbours[k]));
+  const room = state.market?.fair && state.market.day === state.day ? balance.regional.rights.host.limitFactor : 1;
+  const limits = tradeLimits(known.map((k) => state.neighbours[k])).map((l) => l * room);
   const traded = (k: number) => state.market?.neighbours[k]?.traded[good] ?? 0;
   // A road or bridge lets more go along it, on top of what the villages share.
   const extra = (k: number) => (state.neighbours[k].road ? balance.regional.joint.extraTrade : 0);
