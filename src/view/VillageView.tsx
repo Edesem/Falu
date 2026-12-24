@@ -102,6 +102,7 @@ import { useAudio, type GameAudio } from '../ui/audio';
 import { activityOf, festivalActivity } from './activity';
 import { listenerAt, soundMade } from './workSounds';
 import { workFocus } from './workFocus';
+import { styleOf } from '../sim/regionalStyles';
 import { animatePerson, disposePerson, figureScale, inheritMotion, makePerson, needsRebuild, type Person } from './people';
 
 // Coloured shade for every lit material; must run before the first material compiles.
@@ -803,7 +804,7 @@ export function VillageView() {
         if (!g) {
           const fam = s.families.find((f) => f.id === v.familyId)!;
           const old = villagerMeshes.get(v.id);
-          g = makePerson(v, fam.culture, s.families.find((f) => f.id === v.bornInto)?.culture);
+          g = makePerson(v, fam.culture, s.families.find((f) => f.id === v.bornInto)?.culture, styleOf(s, fam));
           if (old) inheritMotion(g, old);
           people.add(g);
           villagerMeshes.set(v.id, g);

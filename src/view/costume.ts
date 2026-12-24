@@ -2,7 +2,7 @@ import type { AgeGroup } from '../sim/state';
 import { hash2 } from './noise';
 import type { Outfit } from './outfits';
 
-export const HATS = ['fedora', 'lambCap', 'wideBrim', 'felt', 'kerchief', 'none'] as const;
+export const HATS = ['fedora', 'lambCap', 'wideBrim', 'felt', 'featherHat', 'clop', 'kerchief', 'tiedCap', 'parta', 'none'] as const;
 export const FACIAL_HAIR = ['wideMoustache', 'moustache', 'beard', 'none'] as const;
 export const FOOTWEAR = ['boots', 'opinci'] as const;
 
@@ -31,6 +31,20 @@ export interface Dress {
   hatColor?: Colour;
   hatBand?: Colour;
   facialHair: Choice;
+  /** The edge of a vest and a coat; without it a lighter shade of the vest. */
+  trim?: Colour;
+  /** Women's footwear in colour, to the ankle and over it. */
+  boots?: Colour;
+  /** Women only: bows on the shoulders. */
+  ribbon?: Colour;
+  /** Women only: upright stripes on the skirt. */
+  stripes?: Colour;
+  /** Women only: a second apron behind. */
+  backApron?: boolean;
+  /** Men only: the cord sewn down the outside of the trousers. */
+  cord?: Colour;
+  /** Men only: a long coat worn open. */
+  coat?: Colour;
 }
 
 /** What tells one villager's dress from another's of the same people and sex. */
@@ -48,6 +62,10 @@ export interface Costume {
   variants: { when: Partial<Wearer>; women?: Partial<Dress>; men?: Partial<Dress> }[];
   /** Embroidery motifs, by name. */
   patterns: string[];
+  /** Where the look comes from, for a reviewer to check it against. */
+  source: string;
+  /** Whether a folklore or museum reviewer has confirmed it. */
+  checked: boolean;
 }
 
 /** Every file in costumes/, by its name, which is the culture it dresses: a new file is read with no other change here. */
@@ -81,8 +99,15 @@ export function dress(costume: Costume, woman: boolean, id: number, wearer: Wear
     const n = b.fewest + roll(b.salt + 2, b.most - b.fewest + 1);
     return Array.from({ length: n }, (_, i) => palette[(start + i * step * 2) % palette.length]);
   };
-  const { shirt, legs, vest, belt, apron, skirt, longShirt, footwear, hat, hatColor, hatBand, facialHair } = garments;
+  const { shirt, legs, vest, belt, apron, skirt, longShirt, footwear, hat, hatColor, hatBand, facialHair, trim, boots, ribbon, stripes, backApron, cord, coat } = garments;
   return {
+    trim: trim && colour(trim),
+    boots: boots && colour(boots),
+    ribbon: ribbon && colour(ribbon),
+    stripes: stripes && colour(stripes),
+    backApron: backApron ?? false,
+    cord: cord && colour(cord),
+    coat: coat && colour(coat),
     shirt: colour(shirt),
     legs: colour(legs),
     vest: vest && colour(vest),
@@ -100,8 +125,8 @@ export function dress(costume: Costume, woman: boolean, id: number, wearer: Wear
 
 const HEX = /^#[0-9a-f]{6}$/i;
 
-const BOTH = ['shirt', 'legs', 'vest', 'belt', 'hat', 'hatColor', 'hatBand', 'facialHair'];
-const GARMENTS = { women: [...BOTH, 'apron', 'skirt'], men: [...BOTH, 'longShirt', 'footwear'] };
+const BOTH = ['shirt', 'legs', 'vest', 'belt', 'hat', 'hatColor', 'hatBand', 'facialHair', 'trim'];
+const GARMENTS = { women: [...BOTH, 'apron', 'skirt', 'boots', 'ribbon', 'stripes', 'backApron'], men: [...BOTH, 'longShirt', 'footwear', 'cord', 'coat'] };
 const STAGES: AgeGroup[] = ['child', 'adult', 'elder'];
 
 /** What is wrong with a costume file, in words; empty when nothing is. */
@@ -123,7 +148,7 @@ export function costumeProblems(costume: Costume): string[] {
   const names = (c: Choice) => (typeof c === 'string' ? [c] : [c.then, c.else]);
   const check = (d: Partial<Dress>, side: 'women' | 'men', where: string) => {
     for (const key of Object.keys(d)) if (!GARMENTS[side].includes(key)) problems.push(`${where}.${key}: ${side} have no such garment`);
-    for (const key of ['shirt', 'legs', 'vest', 'belt', 'apron', 'hatColor', 'hatBand'] as const) {
+    for (const key of ['shirt', 'legs', 'vest', 'belt', 'apron', 'hatColor', 'hatBand', 'trim', 'boots', 'ribbon', 'stripes', 'cord', 'coat'] as const) {
       const c = d[key];
       if (typeof c === 'string') hex(c, `${where}.${key}`);
       else if (c) {
@@ -149,11 +174,13 @@ export function costumeProblems(costume: Costume): string[] {
       }
       for (const name of names(c)) if (!(shapes[key] as readonly string[]).includes(name)) problems.push(`${where}.${key}: no shape "${name}"`);
     }
-    if (d.longShirt !== undefined && typeof d.longShirt !== 'boolean') problems.push(`${where}.longShirt: true or false`);
+    for (const key of ['longShirt', 'backApron'] as const) if (d[key] !== undefined && typeof d[key] !== 'boolean') problems.push(`${where}.${key}: true or false`);
   };
+  if (!costume.source) problems.push('no source');
+  if (typeof costume.checked !== 'boolean') problems.push('checked: true or false');
   /** A headscarf is all cloth, so it needs a colour of its own. */
   const kerchief = (d: Partial<Dress>, where: string) => {
-    if (d.hat && names(d.hat).includes('kerchief') && !d.hatColor) problems.push(`${where}: a kerchief needs a hatColor`);
+    if (d.hat && names(d.hat).some((n) => n === 'kerchief' || n === 'tiedCap') && !d.hatColor) problems.push(`${where}: a kerchief needs a hatColor`);
   };
   for (const [name, p] of Object.entries(palettes)) p.forEach((c) => hex(c, `palettes.${name}`));
   for (const side of ['women', 'men'] as const) {

@@ -15,6 +15,8 @@ interface Revolve {
   gap?: number;
   /** Only the part this half-angle either side of the front, like an apron. */
   front?: number;
+  /** Where the middle of that part is, in radians round from the front. */
+  turn?: number;
   /** Folds running down the cloth, deeper towards the bottom. */
   pleats?: { n: number; depth: number };
 }
@@ -23,7 +25,7 @@ interface Revolve {
 export function revolve(rings: Ring[], o: Revolve = {}): THREE.BufferGeometry {
   return geo(`rev${JSON.stringify([rings, o])}`, () => {
     const seg = o.seg ?? 14;
-    const start = o.front !== undefined ? -o.front : (o.gap ?? 0);
+    const start = o.front !== undefined ? (o.turn ?? 0) - o.front : (o.gap ?? 0);
     const length = o.front !== undefined ? o.front * 2 : Math.PI * 2 - 2 * (o.gap ?? 0);
     const g = new THREE.LatheGeometry(rings.map(([y, r]) => new THREE.Vector2(r, y)), seg, start, length);
     const p = g.getAttribute('position');

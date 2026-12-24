@@ -1,0 +1,17 @@
+{
+  "names": { "kalotaszeg": "Kalotaszeg", "szek": "Szék", "mezoseg": "Mezőség", "szekely": "Székely", "marosKukullo": "Maros-Küküllő" },
+  "byLocation": {
+    "Kalotaszeg": { "kalotaszeg": 1 },
+    "Székelyföld": { "szekely": 1 },
+    "Mezőség": { "mezoseg": 0.6, "szek": 0.4 },
+    "Szilágyság": { "kalotaszeg": 0.5, "mezoseg": 0.5 },
+    "Barcaság": { "szekely": 1 }
+  },
+  "nearby": {
+    "kalotaszeg": { "kalotaszeg": 0.75, "mezoseg": 0.25 },
+    "szek": { "szek": 0.5, "mezoseg": 0.5 },
+    "mezoseg": { "mezoseg": 0.7, "szek": 0.2, "kalotaszeg": 0.1 },
+    "szekely": { "szekely": 0.75, "marosKukullo": 0.25 },
+    "marosKukullo": { "marosKukullo": 0.7, "szekely": 0.3 }
+  }
+}

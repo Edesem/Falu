@@ -1,3 +1,4 @@
+import { neighbourStyle } from '../sim/regionalStyles';
 import { useEffect } from 'react';
 import { hireOutProblem } from '../sim/band';
 import { romaMusicians } from '../sim/cultures';
@@ -7,7 +8,7 @@ import { foundNeighbours } from '../sim/neighbourSites';
 import { hireableTrades, hireProblem } from '../sim/purchases';
 import { upgradeCost, upgradeLevel, UPGRADE_IDS } from '../sim/upgrades';
 import { goodName, stockOf } from '../sim/workshops';
-import { CULTURE_LABELS, fmt, neighbourSizeLabel, RESOURCE_LABELS } from './labels';
+import { fmt, neighbourSizeLabel, peopleLabel, RESOURCE_LABELS } from './labels';
 import type { Resource } from '../sim/state';
 import { useUi } from './uiState';
 import { useGame } from './useGame';
@@ -63,7 +64,7 @@ export function MarketDay() {
                 <header>
                   <h3>{n.name}</h3>
                   <small className="muted">
-                    {CULTURE_LABELS[n.culture]} {neighbourSizeLabel(n)} · {n.personality} · known for {n.specialty}
+                    {peopleLabel(n.culture, n.culture === 'hungarian' ? neighbourStyle(state, n) : undefined)} {neighbourSizeLabel(n)} · {n.personality} · known for {n.specialty}
                     <br />
                     Has plenty of {n.surplus} · wants {n.wants}
                   </small>

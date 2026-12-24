@@ -1,3 +1,4 @@
+import type { HungarianStyle } from './regionalStyles';
 import balance from './balance.json';
 import start from './start.json';
 import { addBuilding, addPlot, markPlot, plotHousePose } from './building';
@@ -55,6 +56,8 @@ export interface Family {
   id: number;
   surname: string;
   culture: Culture;
+  /** A Hungarian family's regional style, when it brought one from elsewhere; else the land's (see `regionalStyles.ts`). */
+  style?: HungarianStyle;
   trade: WorkJob[];
   color: string;
   /** The family's know-how in its trade (0..maxSkill); passed on to children. */
@@ -82,6 +85,9 @@ export interface Family {
 export interface FamilyCandidate {
   surname: string;
   culture: Culture;
+  /** Hungarians only: their regional style, and the neighbouring village they come from if any. */
+  style?: HungarianStyle;
+  from?: string;
   trade: WorkJob[];
   tradeSkill: number;
   color: string;

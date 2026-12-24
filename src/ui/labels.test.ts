@@ -1,4 +1,4 @@
-import { deltaClass, fmtDelta, runwayText } from './labels';
+import { deltaClass, fmtDelta, peopleLabel, runwayText } from './labels';
 
 describe('fmtDelta', () => {
   it('shows zero without a plus sign', () => {
@@ -34,5 +34,13 @@ describe('runwayText', () => {
     expect(runwayText(30, 0)).toBeNull();
     expect(runwayText(30, 4)).toBeNull();
     expect(runwayText(0, -3)).toBeNull();
+  });
+});
+
+describe('peopleLabel', () => {
+  it('names the regional style of a Hungarian family, and where newcomers come from', () => {
+    expect(peopleLabel('hungarian', 'szek')).toBe('Hungarian (Szék)');
+    expect(peopleLabel('hungarian', 'kalotaszeg', 'Nyírfalva')).toBe('Hungarian (Kalotaszeg), from Nyírfalva');
+    expect(peopleLabel('saxon')).toBe('Saxon');
   });
 });

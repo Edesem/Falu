@@ -1,4 +1,6 @@
 {
+  "source": "Game look of many-coloured dresses, blue shirts and wide-brimmed hats; no source yet.",
+  "checked": false,
   "palettes": {"dress": ["#d6336c", "#f2a516", "#2f9e44", "#7048e8", "#e8590c", "#1c7ed6", "#c2255c", "#fcc419", "#12b886"], "blues": ["#2f5fa8", "#3a6fc0", "#244f94"], "rich": ["#a82856", "#b57a0e", "#247a33", "#5838b8", "#b04308", "#175ea6", "#951c46"], "deep": ["#7a2244", "#8a5c14", "#1f5c2c", "#43307f", "#7f3308", "#154a7a", "#6e1a3a"]},
   "women": {"shirt": {"pick": "dress", "salt": 8}, "legs": "#3a302a", "skirt": {"mix": "dress", "salt": 5, "fewest": 3, "most": 4}, "hat": "none", "hatColor": {"pick": "dress", "salt": 9}, "facialHair": "none"},
   "men": {"shirt": {"pick": "blues", "salt": 1}, "legs": "#1c1a19", "hat": "wideBrim", "hatColor": "#151413", "hatBand": "#151413", "facialHair": "beard"},

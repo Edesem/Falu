@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Villager } from '../sim/state';
+import { HUNGARIAN_STYLES } from '../sim/regionalStyles';
 import { outfitFor } from './outfits';
 import { makePersonUnmerged, needsRebuild } from './people';
 import { COSTUMES, costumeProblems, dress, type Costume } from './costume';
@@ -13,11 +14,13 @@ const costume: Costume = {
     { when: { stage: 'elder' }, women: { skirt: ['#333333'] }, men: { shirt: '#444444' } },
   ],
   patterns: [],
+  source: 'a test',
+  checked: false,
 };
 
 describe('costume data', () => {
   it('has a well-formed file for every culture', () => {
-    expect(Object.keys(COSTUMES).sort()).toEqual(['hungarian', 'roma', 'romanian', 'saxon']);
+    expect(Object.keys(COSTUMES).sort()).toEqual(['hungarian', ...HUNGARIAN_STYLES.map((s) => `hungarian-${s}`), 'roma', 'romanian', 'saxon'].sort());
     for (const [name, c] of Object.entries(COSTUMES)) expect(costumeProblems(c), name).toEqual([]);
   });
 

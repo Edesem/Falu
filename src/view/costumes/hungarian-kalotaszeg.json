@@ -1,0 +1,13 @@
+{
+  "source": "Magyar Néprajzi Lexikon, Kalotaszeg dress: https://mek.oszk.hu/02100/02115/html/2-1812.html. Black pleated muszuj with a coloured lining, the girl's párta and red boots, the man's feathered hat and trimmed coat.",
+  "checked": false,
+  "palettes": {},
+  "women": {"shirt": "#f2efe6", "legs": "#3a302a", "facialHair": "none", "skirt": ["#1c1a19", "#1c1a19", "#1c1a19", "#c4281e"], "vest": "#1c1a19", "trim": "#c4281e", "boots": "#a9261c", "hat": "parta", "hatColor": "#8f1a1a", "hatBand": "#f0c030"},
+  "men": {"shirt": "#f2efe6", "legs": "#1c1a19", "facialHair": "wideMoustache", "vest": "#1c1a19", "coat": "#6b625a", "trim": "#b3261e", "hat": "featherHat", "hatColor": "#151413", "hatBand": "#c4281e"},
+  "variants": [
+    {"when": {"married": true}, "women": {"skirt": ["#1c1a19", "#1c1a19", "#1c1a19", "#7a1c16"], "hat": "kerchief", "hatColor": "#8f1f1a"}},
+    {"when": {"stage": "elder"}, "women": {"skirt": ["#1c1a19"], "trim": "#5c1c18", "boots": "#171412", "hat": "kerchief", "hatColor": "#2a2224"}, "men": {"coat": "#3f3a36", "trim": "#5c1c18", "hatBand": "#4a4a4c"}},
+    {"when": {"widowed": true}, "women": {"shirt": "#cbc7bf", "skirt": ["#1c1a19"], "apron": "#141212", "hat": "kerchief", "hatColor": "#141212", "boots": "#141212", "trim": "#3a3636", "vest": "#141212"}}
+  ],
+  "patterns": []
+}
