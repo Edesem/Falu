@@ -4,6 +4,7 @@ import { wearFlowerCrown } from './flowerCrown';
 import { makePerson } from './people';
 import { isShared } from './materials';
 import type { Culture, Villager } from '../sim/state';
+import { HUNGARIAN_STYLES, type HungarianStyle } from '../sim/regionalStyles';
 
 const figure = () => {
   const g = new THREE.Group();
@@ -45,11 +46,14 @@ describe('the flower crown', () => {
     expect(seen).toContain('#f7f3e8');
   });
 
-  it.each(['hungarian', 'romanian', 'saxon', 'roma'] as Culture[])('shows over what a %s girl or maiden wears on the head', (culture) => {
+  /** Every culture, and every Hungarian region, since each may put something else on the head. */
+  const LOOKS: [Culture, HungarianStyle?][] = [['hungarian'], ['romanian'], ['saxon'], ['roma'], ...HUNGARIAN_STYLES.map((s): [Culture, HungarianStyle] => ['hungarian', s])];
+
+  it.each(LOOKS)('shows over what a %s (%s) girl or maiden wears on the head', (culture, style) => {
     for (const age of [8, 20]) {
       for (const id of [2, 3, 4, 5]) {
         const v: Villager = { id, familyId: 1, name: 'A', age, sex: 'f', job: 'idle', skills: {} };
-        const person = makePerson(v, culture);
+        const person = makePerson(v, culture, culture, style);
         wearFlowerCrown(person, true);
         person.updateMatrixWorld(true);
         const head = person.userData.head as THREE.Object3D;
@@ -60,9 +64,8 @@ describe('the flower crown', () => {
         // Seen from above: how many of the crown's upper points have nothing of the head or hat over them.
         let seen = 0;
         let total = 0;
-        const top = Math.max(...Array.from({ length: position.count }, (_, i) => position.getY(i)));
         for (let i = 0; i < position.count; i++) {
-          if (position.getY(i) < top - 0.002) continue;
+          if (position.getY(i) < 0.002) continue; // the upper half of the ring and its flowers
           const point = new THREE.Vector3().fromBufferAttribute(position, i).applyMatrix4(crown.matrixWorld);
           ray.set(point.addScaledVector(up, 1), up.clone().negate());
           total++;
@@ -73,14 +76,13 @@ describe('the flower crown', () => {
     }
   });
 
-  it.each(['hungarian', 'romanian', 'saxon', 'roma'] as Culture[])('rests on the head of a %s girl or maiden, not over it like a halo', (culture) => {
+  it.each(LOOKS)('rests on the head of a %s (%s) girl or maiden, not over it like a halo', (culture, style) => {
     for (const age of [8, 20]) {
       for (const id of [2, 3, 4, 5]) {
-        const person = makePerson({ id, familyId: 1, name: 'A', age, sex: 'f', job: 'idle', skills: {} }, culture);
+        const person = makePerson({ id, familyId: 1, name: 'A', age, sex: 'f', job: 'idle', skills: {} }, culture, culture, style);
         wearFlowerCrown(person, true);
         const head = person.userData.head as THREE.Object3D;
         const crown = crowns(person)[0];
-        head.updateMatrixWorld(true);
         head.updateMatrixWorld(true);
         const position = crown.geometry.getAttribute('position');
         const ring = Array.from({ length: position.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(position, i).applyMatrix4(crown.matrixWorld));

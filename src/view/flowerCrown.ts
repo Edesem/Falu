@@ -35,7 +35,8 @@ export function wearFlowerCrown(villager: THREE.Object3D, on: boolean): void {
   else if (!worn && on) {
     const crown = new THREE.Mesh(geo('flowerCrown', weave), vertexColoured(mat(STEM)));
     crown.userData.flowerCrown = true;
-    crown.position.set(0, HEAD_MIDDLE + HEAD.y * 0.55, 0);
+    // Round the upper head; on a maiden's beaded párta, which stands tall, round its top instead.
+    crown.position.set(0, HEAD_MIDDLE + HEAD.y * (villager.userData.hat === 'parta' ? 1.1 : 0.55), 0);
     head.add(crown);
   }
 }
