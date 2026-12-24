@@ -38,7 +38,8 @@ Play on a computer, or on a tablet. The game is not made for phones: on a phone 
 - **Church tower**: once, a village of five families or more can raise a great tower on a finished church. Everyone of working age lends a hand each day, over several seasons.
 - **Prettiest village**: each autumn from the second year, unless competition is Off, your beauty score is judged against the neighbouring villages you have found; winning brings Renown.
 - **Regional fair**: from the second year, a neighbour holds a fair in summer. Enter your products or your dancers from
-  the Region panel; winning brings Renown and fame, and losing costs nothing.
+  the Region panel; winning brings Renown and fame, and losing costs nothing. In an
+  Ambitious game the strongest village wins the market rights and hosts the next fair.
 - **Winter**: no farming, reed or clay; every house burns 5 wood a day (6 in Székelyföld). The region you settle also changes what some work brings in (the New Game screen lists it). Cold or
   hungry families work at half speed, warn you after 5 days and leave after 10
   (never in Cozy mode).

@@ -127,6 +127,7 @@ export function MarketDay() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showing]);
   if (!state.market?.open || waiting) return null;
+  const title = state.market.fair ? 'The regional fair' : 'Market day';
 
   const goods = marketGoods(state);
   const drop = poorSeasonDrop(state);
@@ -168,9 +169,9 @@ export function MarketDay() {
 
   return (
     <div className="modal-backdrop">
-      <div className="modal market" role="dialog" aria-label="Market day">
+      <div className="modal market" role="dialog" aria-label={title}>
         <div className="market-head">
-          <h2>Market day</h2>
+          <h2>{title}</h2>
           <LowStocks low={low} onSale={(g) => cheapestStall(state, stalls, g) !== undefined} onPick={seek} />
           {/* Always in the layout so a refusal does not push the stalls down. */}
           <p className="notice market-notice" aria-live="polite">
