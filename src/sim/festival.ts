@@ -51,7 +51,7 @@ export interface FestivalDef {
   sound?: 'carol';
   /** Where the names and customs come from, until a reviewer has checked them. */
   source?: string;
-  /** Things the player can spend on to raise the score; 2 or 3 per festival. */
+  /** Things the player can spend on to raise the score: two or three for any village, plus cultures' customs and products. */
   choices?: FestivalChoice[];
   /** Days every family feels the festival's joy, by score tier (0 poor .. 3 legendary). */
   mood?: number[];

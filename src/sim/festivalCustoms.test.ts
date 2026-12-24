@@ -50,6 +50,8 @@ describe.each([
 });
 
 describe('a custom at the festival itself', () => {
+  afterEach(resetFestivalCalendar);
+
   it('counts on the result card even if the last family that keeps it has left', () => {
     const s = village(['hungarian', 'saxon'], 'easter');
     setFestivalCalendar(FESTIVALS.map((d) => ({ ...d, requirements: [] })));
@@ -58,7 +60,6 @@ describe('a custom at the festival itself', () => {
     s.festival.feast = 40;
     const houses = festivalScore(s, 'easter').houses;
     holdFestival(s, 'easter');
-    resetFestivalCalendar();
     expect(s.festival.result?.held).toBe(true);
     expect(s.festival.result?.parts.houses).toBe(houses);
   });
