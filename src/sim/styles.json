@@ -7,7 +7,8 @@
     "Székelyföld": { "szekely": 1 },
     "Mezőség": { "mezoseg": 0.6, "szek": 0.4 },
     "Szilágyság": { "kalotaszeg": 0.5, "mezoseg": 0.5 },
-    "Barcaság": { "szekely": 1 }
+    "Barcaság": { "szekely": 1 },
+    "Maros-Küküllő": { "marosKukullo": 1 }
   },
   "nearby": {
     "kalotaszeg": { "kalotaszeg": 0.75, "mezoseg": 0.25 },

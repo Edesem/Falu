@@ -74,6 +74,9 @@ describe('locations', () => {
     expect(c['Mezőség'].lon).toBeLessThan(c['Székelyföld'].lon);
     expect(c['Szilágyság'].lat).toBeGreaterThan(c['Kalotaszeg'].lat);
     expect(c['Barcaság'].lat).toBeLessThan(c['Székelyföld'].lat);
+    expect(c['Maros-Küküllő'].lat).toBeLessThan(c['Mezőség'].lat);
+    expect(c['Maros-Küküllő'].lon).toBeLessThan(c['Székelyföld'].lon);
+    expect(c['Maros-Küküllő'].lat).toBeGreaterThan(c['Barcaság'].lat);
   });
   it('puts every location on land', () => {
     for (const l of Object.values(LOCATIONS)) {

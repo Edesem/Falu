@@ -259,7 +259,7 @@
     }
   },
   "defaultVillageName": "Újfalu",
-  "regions": ["Barcaság", "Mezőség", "Szilágyság", "Kalotaszeg", "Székelyföld"],
+  "regions": ["Barcaság", "Mezőség", "Szilágyság", "Kalotaszeg", "Székelyföld", "Maros-Küküllő"],
   "saxonFamily": {
     "surname": "Schmidt",
     "culture": "saxon",

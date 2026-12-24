@@ -50,6 +50,13 @@ describe('folk region rules data', () => {
     expect(folkRegionYield(inRegion('Szilágyság'), 'gatherer', 'autumn')).toBeGreaterThan(1);
   });
 
+  it('gives Maros-Küküllő river, fruit and timber that is hard to get', () => {
+    const s = inRegion('Maros-Küküllő');
+    expect(folkRegionYield(s, 'fisher', 'summer')).toBeGreaterThan(1);
+    expect(folkRegionYield(s, 'gatherer', 'summer')).toBeGreaterThan(1);
+    expect(folkRegionYield(s, 'woodcutter', 'summer')).toBeLessThan(1);
+  });
+
   it('never speeds up woodcutting: cut trees stay gone, so faster cutting only clears a hut sooner', () => {
     for (const name of REGIONS) expect(folkRegionYield(inRegion(name), 'woodcutter', 'spring')).toBeLessThanOrEqual(1);
   });
@@ -119,6 +126,15 @@ describe('what a region means, in words', () => {
       'Winter fires: 20% more wood',
       'Cheese: 25% more from each batch',
       'Carvings: 25% more from each batch',
+    ]);
+  });
+
+  it('says what Maros-Küküllő is good and bad at', () => {
+    expect(folkRegionEffects('Maros-Küküllő')).toEqual([
+      'Fishing: 15% more',
+      'Gathering: 20% more',
+      'Woodcutting: 15% less',
+      'Wine: 25% more from each batch',
     ]);
   });
 
