@@ -123,6 +123,7 @@ export function advanceDay(state: GameState, sightFrom = 0): void {
   }
   else holdDueFestivals(state); // a season's first day is handled by startSeason, in its own order
   if (state.market?.open) state.market.open = false; // market day is over
+  noticeNeighbours(state); // before the market, so a village found on the day's last walk can trade at once
   if (balance.market.daysOfSeason.includes(calendarOf(state.day).dayOfSeason) && activeFamilies(state).length >= balance.market.minFamilies) {
     // Nobody to trade with until a neighbour is found; once a season someone says which way to look.
     if (foundNeighbours(state).length) openMarket(state);
@@ -131,7 +132,6 @@ export function advanceDay(state: GameState, sightFrom = 0): void {
   updateNextFestival(state);
   returnLent(state);
   noticePlaces(state);
-  noticeNeighbours(state);
   dailyPlaces(state);
   // Someone who reached a hidden place overnight tells of it at dawn; on a day that opens with something else, once that is dealt with (`GameStore.elapse`).
   if (!state.summary && !busyToday(state)) arriveAtPlaces(state, 0);

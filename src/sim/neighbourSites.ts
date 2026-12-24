@@ -18,7 +18,17 @@ export function foundNeighbours(s: GameState): number[] {
   return s.neighbours.flatMap((n, i) => (n.foundOn === undefined ? [] : [i]));
 }
 
-/** Gives every neighbour its spot: away from home, apart, dry, and somewhere a villager can walk to when the land allows. */
+/** A village's spot and the edge of its ground, as offsets from its centre. */
+const GROUND = [[0, 0], [N.radius, 0], [-N.radius, 0], [0, N.radius], [0, -N.radius]];
+
+/** Whether any of a village's ground has been seen. */
+const seen = (s: GameState, x: number, y: number) => GROUND.some(([dx, dy]) => isExplored(s, x + dx, y + dy));
+
+/**
+ * Gives every neighbour its spot: away from home, apart, clear and dry, under the fog, and somewhere a villager can walk to
+ * when the land allows. An old village may have no such ground left (all of it seen, or a small map), so the rules on fog
+ * and then distance are dropped in turn; two villages never share a spot.
+ */
 export function placeNeighbours(s: GameState): void {
   const rng = createRng((s.rngSeed ^ 0x5bd1e995) >>> 0);
   const { width, height } = s.map;
@@ -26,33 +36,45 @@ export function placeNeighbours(s: GameState): void {
   const from = s.villagers[0] ? homeDoor(s, s.villagers[0]) : centre;
   const placed: [number, number][] = [];
   const far = (x: number, y: number, [a, b]: readonly [number, number], d: number) => Math.hypot(x - a, y - b) >= d;
-  const dry = (x: number, y: number) =>
-    [[0, 0], [N.radius, 0], [-N.radius, 0], [0, N.radius], [0, -N.radius]].every(([dx, dy]) => !inWater(s.map, x + dx, y + dy) && !inRegion(s.map, 'clay', x + dx, y + dy));
+  const clear = (x: number, y: number) =>
+    !blockedAt(s, x, y) &&
+    s.places.every((p) => far(x, y, [p.x, p.y], balance.places.spacing)) &&
+    GROUND.every(([dx, dy]) => !inWater(s.map, x + dx, y + dy) && !inRegion(s.map, 'clay', x + dx, y + dy));
+  const passes = [
+    { fogged: true, home: N.minDistance, apart: N.spacing },
+    { fogged: false, home: N.minDistance, apart: N.spacing },
+    { fogged: false, home: N.minDistance / 2, apart: N.spacing / 2 },
+    { fogged: false, home: 0, apart: N.radius * 2 },
+  ];
   for (const n of s.neighbours) {
     let spot: [number, number] | undefined;
-    let fallback: [number, number] | undefined;
-    let walks = 0;
-    for (let i = 0; i < N.tries && !spot; i++) {
-      const x = N.edge + rng() * (width - 2 * N.edge);
-      const y = N.edge + rng() * (height - 2 * N.edge);
-      if (!far(x, y, centre, N.minDistance) || isExplored(s, x, y) || !placed.every((p) => far(x, y, p, N.spacing)) || !dry(x, y)) continue;
-      fallback ??= [x, y];
-      if (walks >= N.pathTries || blockedAt(s, x, y)) continue;
-      walks++;
-      if (findPath(s, from, [x, y], undefined, balance.places.maxChecks)) spot = [x, y];
+    for (const pass of passes) {
+      let fallback: [number, number] | undefined;
+      let walks = 0;
+      for (let i = 0; i < N.tries && !spot; i++) {
+        const x = N.edge + rng() * (width - 2 * N.edge);
+        const y = N.edge + rng() * (height - 2 * N.edge);
+        if (!far(x, y, centre, pass.home) || (pass.fogged && seen(s, x, y)) || !placed.every((p) => far(x, y, p, pass.apart)) || !clear(x, y)) continue;
+        fallback ??= [x, y];
+        if (walks >= N.pathTries) continue;
+        walks++;
+        if (findPath(s, from, [x, y], undefined, balance.places.maxChecks)) spot = [x, y];
+      }
+      // Cut off on every try (water with no bridge yet, thick woods): it is there all the same, for when a way is made.
+      spot ??= fallback;
+      if (spot) break;
     }
-    // Cut off on every try (water with no bridge yet, thick woods): it is there all the same, for when a way is made.
-    spot ??= fallback ?? [width - N.edge, height - N.edge];
+    spot ??= [width - N.edge, height - N.edge];
     placed.push(spot);
     [n.x, n.y] = spot;
   }
 }
 
-/** Finds any neighbour whose ground has been seen, and tells of it. Returns whether there was one. */
+/** Finds any neighbour any of whose ground has been seen, and tells of it. Returns whether there was one. */
 export function noticeNeighbours(s: GameState): boolean {
   let found = false;
   for (const n of s.neighbours) {
-    if (n.foundOn !== undefined || !isExplored(s, n.x, n.y)) continue;
+    if (n.foundOn !== undefined || !seen(s, n.x, n.y)) continue;
     n.foundOn = s.day;
     found = true;
     const text = `Found ${n.name}, ${bearing(villageCentre(s), [n.x, n.y])} of the village.`;
@@ -66,7 +88,10 @@ export function noticeNeighbours(s: GameState): boolean {
 export function villageHint(s: GameState): string | undefined {
   const centre = villageCentre(s);
   const away = (n: { x: number; y: number }) => Math.hypot(n.x - centre[0], n.y - centre[1]);
-  const [nearest] = s.neighbours.filter((n) => n.foundOn === undefined).sort((a, b) => away(a) - away(b));
+  const unfound = s.neighbours.filter((n) => n.foundOn === undefined).sort((a, b) => away(a) - away(b));
+  // Better one that can be walked to than a nearer one across water.
+  const from = s.villagers[0] ? homeDoor(s, s.villagers[0]) : centre;
+  const nearest = unfound.find((n) => findPath(s, from, [n.x, n.y], undefined, balance.places.maxChecks)) ?? unfound[0];
   if (!nearest) return undefined;
   const walk = away(nearest) < balance.places.farWalk ? 'a good walk' : 'a long walk';
   return `A trader on the road speaks of a village to the ${bearing(centre, [nearest.x, nearest.y])}, ${walk} from home.`;

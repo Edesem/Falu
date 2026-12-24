@@ -2,9 +2,10 @@ import balance from './balance.json';
 import { groundProblem } from './building';
 import { isExplored, reveal } from './fog';
 import { marketPrice, neighbourToday, openMarket, trade, tradeLeft } from './market';
-import { foundNeighbours, noticeNeighbours, villageHint } from './neighbourSites';
+import { foundNeighbours, noticeNeighbours, placeNeighbours, villageHint } from './neighbourSites';
 import { homeDoor, villageCentre } from './orders';
-import { findPath } from './pathfinding';
+import { blockedAt, findPath } from './pathfinding';
+import { blockAt } from './paths';
 import { deserialize, serialize } from './save';
 import { createFullVillage, createInitialState, type GameState } from './state';
 import { GameStore } from './store';
@@ -144,5 +145,72 @@ describe('where the neighbours are, in a save', () => {
     const s = deserialize(JSON.stringify(data));
     expect(foundNeighbours(s)).toHaveLength(s.neighbours.length);
     for (const n of s.neighbours) expect(Math.hypot(n.x - villageCentre(s)[0], n.y - villageCentre(s)[1])).toBeGreaterThanOrEqual(N.minDistance);
+  });
+});
+
+describe('neighbour spots', () => {
+  const apart = (s: GameState) => s.neighbours.every((n, i) => s.neighbours.slice(i + 1).every((m) => Math.hypot(n.x - m.x, n.y - m.y) >= 3));
+
+  it.each([1, 3, 6])('are never shared, even on a map with no fog left (seed %i)', (seed) => {
+    const s = createInitialState(seed);
+    s.explored.fill(1);
+    placeNeighbours(s);
+    expect(apart(s)).toBe(true);
+    for (const n of s.neighbours) {
+      expect(inWater(s.map, n.x, n.y)).toBe(false);
+      expect(blockedAt(s, n.x, n.y)).toBe(false);
+    }
+  });
+
+  it('keep away from the hidden places, passing ones too', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const s = createInitialState(seed);
+      for (const n of s.neighbours) for (const p of s.places) expect(Math.hypot(n.x - p.x, n.y - p.y), `seed ${seed}`).toBeGreaterThanOrEqual(N.radius + balance.places.radius);
+    }
+  });
+
+  it('are found as soon as any of their ground is seen, so nothing is built over an unknown one', () => {
+    const s = bare();
+    const n = s.neighbours[0];
+    reveal(s, n.x + N.radius, n.y, 2);
+    expect(isExplored(s, n.x, n.y)).toBe(false);
+    noticeNeighbours(s);
+    expect(n.foundOn).toBe(s.day);
+  });
+
+  it('keep streets out once found', () => {
+    const s = bare();
+    const n = s.neighbours[0];
+    find(s, 0);
+    s.explored.fill(1);
+    expect(blockAt(s, n.x, n.y)).toMatch(/village lies there/);
+  });
+});
+
+describe('a find made overnight', () => {
+  it('opens the market that same morning', () => {
+    const s = bare();
+    runTo(s, MARKET - 1);
+    const n = s.neighbours[0];
+    reveal(s, n.x, n.y, balance.fog.sightRadius);
+    advanceDay(s);
+    expect(s.market?.open).toBe(true);
+  });
+});
+
+describe('the trader', () => {
+  it('points at a village that can be walked to before a nearer one that cannot', () => {
+    const s = bare();
+    const [cx, cy] = villageCentre(s);
+    // One walled in by water just east of home, one farther off to the west.
+    const near = { ...s.neighbours[0], x: cx + 26, y: cy };
+    const far = { ...s.neighbours[1], x: cx - 27, y: cy };
+    s.neighbours = [near, far];
+    s.nodes = [];
+    s.map.streams = [];
+    // Four strips of water make an island of the near one.
+    const water = (x0: number, y0: number, x1: number, y1: number) => ({ kind: 'pond', points: [[cx + x0, cy + y0], [cx + x1, cy + y0], [cx + x1, cy + y1], [cx + x0, cy + y1]] });
+    s.map.regions = [water(20, -7, 32, -3), water(20, 3, 32, 7), water(19, -7, 23, 7), water(29, -7, 33, 7)] as typeof s.map.regions;
+    expect(villageHint(s)).toMatch(/to the west/);
   });
 });
