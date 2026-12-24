@@ -52,6 +52,7 @@ export function FestivalPanel() {
         </label>
       )}
       <BreadLine bread={score.bread} points={score.breadPoints} />
+      {score.press > 0 && <p className="muted">New must from the press house: +{score.press}</p>}
       <EmbroideryLine pieces={score.embroidery} points={score.embroideryPoints} />
       {choices.length > 0 && (
         <div className="festival-choices">

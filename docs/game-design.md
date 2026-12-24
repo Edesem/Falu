@@ -573,7 +573,7 @@ Festivals are the main gentle goal: each one asks for things, and a well-prepare
 | Spring | Easter (two dates in a mixed village: Western and Orthodox) | Decorated eggs, a well, a clean main street (built, see below) |
 | Early summer | Midsummer bonfires (Hungarian *Szent Iván*, Romanian *Sânziene*) | Firewood, flowers, an open green |
 | Summer | End of harvest | Grain fields, a harvest wreath, a dance |
-| Autumn | Grape harvest (*szüret*) | Vineyards, a press house, a parade |
+| Autumn | Grape harvest (*szüret*) | A vineyard; a press house makes it bigger (built, see below) |
 | Autumn | St Martin's Day (11 November) | Geese and a long table |
 
 Each culture brings its own festival flavour. Mixed villages can host both versions, so they get the busiest calendar. The exact list needs checking against folklore sources for each region (see Open questions).
@@ -630,6 +630,10 @@ Two festivals in spring, both **held at one family** (a small festival below two
 Each asks for a **village green, a well, a street and food set aside** (the decorated eggs are the feast). Choices: decorated eggs (20 food), musicians (15 coins), garlands and an egg tree (50 wood). The green is dressed with eggs and the day has its own bell-like jingle (`composeFestivalJingle`, a bright climb; the Orthodox date in a mixolydian mode).
 
 **Decisions.** (1) The **well** is a new building (`well`, 50 wood and 40 stone, beside a street, free to build: no Know-how node yet, the placeholder *Well* node stays a later item). It reuses the sweep-well mesh of the house options. (2) A **clean main street** is met when the beauty score's tidy streets are met: at least `beauty.cleanStreet` finished houses (every house, in a smaller village) stand within `beauty.pathReach` of a street (there is no litter in the game, so no debris check). (3) A homestead (fewer families than the harvest festival asks for) **with no green** lets a small festival pass without a notice, result card or pause, so a new player's first week is not interrupted by "no Easter this year"; with two families it is missed loudly as the harvest festival is. (4) Names, dates and customs are unchecked (`checked: false`, `source` in the data) until a folklore reviewer is found.
+
+#### Grape harvest (epic #62)
+
+`szuret`, autumn day 6, autumn's second festival between the harvest festival and St Martin's Day; *szüret* for a Hungarian village, otherwise "grape harvest festival". Harvest festivals of that name, with a parade and dancing, are held in Hungarian towns ([List of harvest festivals](https://en.wikipedia.org/wiki/List_of_harvest_festivals), [Mór](https://en.wikipedia.org/wiki/M%C3%B3r); both describe today's festivals, so the 1800 form is unchecked). **Only a village with a finished vineyard holds it** (`needs`); others pass it without a notice. It asks for a green and food set aside. A finished press house adds 30 to the feast as new must (`pressPoints`): without one it is a smaller celebration, not a blocker. Score: feast, musicians and families at home, the harvest festival's tiers, plus the choices wine (5 wine, +40, once the village makes it), musicians (15 coins, +40) and a dressed cart (30 wood, +30). No newcomers: Renown and, from *great*, 8 or 15 days of joy. It opens at one family. Not built: a parade walking through the village; people gather on the green as at other festivals.
 
 #### Farsang (epic #62)
 

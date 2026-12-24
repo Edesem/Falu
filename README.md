@@ -52,7 +52,8 @@ This is the MVP: one village, two years, families, winter and a harvest festival
   food. 100+ points lets one new family join, 180+ two.
 - **Other festivals**: carolling and farsang in winter (farsang, the carnival
   before Lent, is danced in masks on the green), Easter, Midsummer bonfires and
-  St Martin's Day. The Festival panel shows what the next one asks for.
+  St Martin's Day, and a grape harvest (szüret) for a village with a vineyard
+  (a press house makes it bigger). The Festival panel shows what the next one asks for.
 - **Market day** (twice a season): every map has 3 to 6 neighbouring villages
   hidden under the fog. Send someone out to find them; a trader tells you which
   way to look, and the market opens once you know one. Each is usually rich in what it is known
