@@ -10,7 +10,7 @@ import { deserialize, serialize } from './save';
 import { createFullVillage, type GameState } from './state';
 import { knownNeighbours } from './testing/knownNeighbours';
 import { advanceDay } from './tick';
-import { ambitionProgress, checkGoals } from './goals';
+import { ambitionProgress, availableAmbitions, checkGoals } from './goals';
 
 const B = balance.regional.broker;
 const HUNGARIAN = 0;
@@ -147,5 +147,31 @@ describe('carrying it', () => {
     checkGoals(s);
     expect(s.goals.ambitions.completed).toContain('goBetween');
     expect(s.renown).toBeGreaterThanOrEqual(renown + 25);
+  });
+});
+
+describe('the go-between ambition', () => {
+  const offered = (s: GameState) => availableAmbitions(s).some((a) => a.id === 'goBetween');
+
+  it('is not offered to a village that has claimed one people', () => {
+    const s = village();
+    expect(offered(s)).toBe(true);
+    s.identity = 'romanian';
+    expect(offered(s)).toBe(false);
+  });
+
+  it('is not offered where no two neighbours could need a go-between', () => {
+    const s = village();
+    s.neighbours[ROMANIAN].culture = 'hungarian';
+    expect(offered(s)).toBe(false);
+  });
+
+  it('unpins when it can no longer be done', () => {
+    const s = village();
+    applyCommand(s, { type: 'pinAmbition', id: 'goBetween' });
+    expect(s.goals.ambitions.pinned).toBe('goBetween');
+    s.identity = 'romanian';
+    run(s, 1);
+    expect(s.goals.ambitions.pinned).toBeUndefined();
   });
 });

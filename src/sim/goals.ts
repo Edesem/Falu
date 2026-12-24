@@ -315,7 +315,10 @@ export function expireGoals(s: GameState): string[] {
 const ambition = (id: string): AmbitionTemplate | undefined => AMBITION_TEMPLATES.find((a) => a.id === id);
 
 /** Out of reach for good. Kept apart from the progress, which costs more to work out (the beauty score walks the whole village). */
-const isBroken = (s: GameState, a: AmbitionTemplate): boolean => a.metric === 'selfSufficient' && s.goals.ambitions.traded;
+/** A village of one people carries no deals, and neighbours who are all one people (or Saxon) never need one. */
+const canGoBetween = (s: GameState) => !s.identity && new Set(s.neighbours.map((n) => n.culture).filter((c) => c !== 'saxon')).size > 1;
+const isBroken = (s: GameState, a: AmbitionTemplate): boolean =>
+  (a.metric === 'selfSufficient' && s.goals.ambitions.traded) || (a.metric === 'brokered' && !canGoBetween(s));
 
 /** The ambitions the player can see: their systems exist, they are not achieved, and none is out of reach for good. */
 export function availableAmbitions(s: GameState): AmbitionTemplate[] {
