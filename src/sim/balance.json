@@ -596,6 +596,8 @@
     ]
   },
   "upkeep": { "wornAfterDays": 120, "spreadDays": 60, "extraHeat": 0.2, "wornBeauty": 4, "repair": { "points": 60, "cost": { "wood": 30, "reed": 10 } } },
+  "tower": { "cost": { "wood": 300, "stone": 250, "clay": 80 }, "points": 2400, "pointsPerHand": 3, "minFamilies": 5, "beauty": 15, "renown": 25 },
+  "prize": { "firstYear": 2, "renown": 10, "sizeBeauty": { "small": 35, "middling": 60, "large": 90 }, "personality": { "proud": 15, "welcoming": 5, "busy": -5, "thrifty": 0, "quiet": 0 }, "perYear": 6, "growthCap": 60, "spread": 10 },
   "storage": {
     "base": 500
   },

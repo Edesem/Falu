@@ -4,6 +4,7 @@ import start from './start.json';
 import { addBuilding, addPlot, markPlot, plotHousePose } from './building';
 import { drawPath } from './paths';
 import type { FameRecord } from './fame';
+import type { PrizeResult } from './prize';
 import { sexOf } from './names';
 import { generateNodes, type GameNode, type NodeKind } from './nodes';
 import { REGIONS, mapDimensionsFor, regionIndexFor, terrainStyleFor, type NewGameOptions } from './newGame';
@@ -103,7 +104,7 @@ export interface FestivalResultCard {
    * `bread` loaves eaten, worth `breadPoints` of the `feast` points; `embroidery` pieces shown, worth `embroideryPoints`
    * of the `decor` points. Absent in results saved before they were kept.
    */
-  parts: { feast: number; music: number; houses: number; decor?: number; warmth?: number; fame?: number; bread?: number; breadPoints?: number; embroidery?: number; embroideryPoints?: number };
+  parts: { feast: number; music: number; houses: number; decor?: number; warmth?: number; fame?: number; bread?: number; breadPoints?: number; embroidery?: number; embroideryPoints?: number; press?: number };
   tier?: number;
   /** Which festival it was; a result saved before the calendar has none (the harvest festival). */
   id?: string;
@@ -178,6 +179,8 @@ export interface SeasonSummary {
   fono?: string;
   /** Set when the village grew into a new tier since the last summary. */
   tier?: string;
+  /** Who won the prettiest-village prize, told in autumn. */
+  prize?: string;
 }
 
 export interface DayReport {
@@ -355,6 +358,8 @@ export interface GameState {
   decisions: Decision[];
   settings: { cozy: boolean };
   summary?: SeasonSummary;
+  /** The last judging of the prettiest village (see `prize.ts`). Absent until the first. */
+  prize?: PrizeResult;
   /** People at the start of the current season, for the summary. */
   seasonStartPeople: number;
   lastDay?: DayReport;

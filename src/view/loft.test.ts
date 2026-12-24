@@ -31,3 +31,15 @@ describe('loft', () => {
     expect(loft('t-open', [square(0.5, 0), square(0.5, 1)], 'wall', true).getAttribute('position').count).toBe(3 * 6);
   });
 });
+
+describe('the loft cache', () => {
+  it('does not hand one height’s shape to another of the same name', () => {
+    const top = (y: number) => {
+      const g = loft('sameName', [square(0.2, y), square(0.1, y + 1)]);
+      g.computeBoundingBox();
+      return g.boundingBox!.max.y;
+    };
+    expect(top(1)).toBeCloseTo(2);
+    expect(top(3)).toBeCloseTo(4);
+  });
+});

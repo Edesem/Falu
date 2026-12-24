@@ -6,6 +6,8 @@ This is the MVP: one village, two years, families, winter and a harvest festival
 
 ## How to play
 
+Play on a computer, or on a tablet. The game is not made for phones: on a phone (a touch screen under 600 CSS pixels on its short side) it asks you to use a computer instead. On a touch screen, tapping the map with a building in hand shows it there first: turn it, then press Place.
+
 - **Jobs**: open Jobs from the bottom toolbar and use + and −, or click a villager and pick a job.
   Fields, the woodcutter's hut, reed beds and clay pits each take a few workers. Spinners and wool spinners work in the spinning house (fonó) beside the street, which burns 1 wood a day to stay warm in winter. A warm, well attended fonó cheers its families and eases cold worry (never the real heating need).
 - **The barn**: villagers bring what they gather to the village's barn, or to a storehouse if one is
@@ -33,6 +35,8 @@ This is the MVP: one village, two years, families, winter and a harvest festival
   what to do with what they found; each choice says what it will bring. There are 12 to find, and each season brings one more that leaves when the season ends.
   Clicking the small map moves the view there.
 - **Upkeep**: two or three years after it was built or repaired a house is worn: it looks it, costs beauty and burns a fifth more wood in winter until you order a repair on its card.
+- **Church tower**: once, a village of five families or more can raise a great tower on a finished church. Everyone of working age lends a hand each day, over several seasons.
+- **Prettiest village**: each autumn from the second year your beauty score is judged against the neighbouring villages you have found; winning brings Renown.
 - **Winter**: no farming, reed or clay; every house burns 5 wood a day (6 in Székelyföld). The region you settle also changes what some work brings in (the New Game screen lists it). Cold or
   hungry families work at half speed, warn you after 5 days and leave after 10
   (never in Cozy mode).
@@ -52,8 +56,10 @@ This is the MVP: one village, two years, families, winter and a harvest festival
 - **Harvest festival** (end of summer): needs a green, a musician and feast
   food. 100+ points lets one new family join, 180+ two.
 - **Other festivals**: carolling and farsang in winter (farsang, the carnival
-  before Lent, is danced in masks on the green), Easter, Midsummer bonfires and
-  St Martin's Day. The Festival panel shows what the next one asks for.
+  before Lent, is danced in masks on the green), Easter, Midsummer bonfires,
+  St Martin's Day and a grape harvest (szüret) for a village with a vineyard
+  (a press house makes it bigger). A village with a Roma family holds Green George
+  in spring. The Festival panel shows what the next one asks for.
 - **Luca's chair** (the first nine days of winter, with a Hungarian family): name
   a villager in the Festival panel; they add a piece a day for 3 wood beside
   their own job. Seven pieces by Christmas Eve earn 10 Renown and 5 days of joy.

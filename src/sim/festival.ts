@@ -1,12 +1,13 @@
-import { isMixedVillage } from './cultures';
 import { newcomerOrigin } from './regionalStyles';
 import { storageCap } from './building';
+import { BUILDING_LABELS } from './buildingLabels';
+import type { BuildingKind } from './map';
 import balance from './balance.json';
 import { calendar, FESTIVALS } from './festivalCalendar';
 import families from './families.json';
 import { beautyOf, newcomerBeauty, cleanStreetNeed, streetIsClean } from './beauty';
 import { grantRenown } from './renown';
-import { activePerks } from './cultures';
+import { activePerks, isMixedVillage } from './cultures';
 import { familyName, nameOfSex } from './names';
 import { fameLevel, fameProducts, famousTrades, recordPrize } from './fame';
 import { cellarWine, goodEnoughForFame, wineQuality } from './vintage';
@@ -34,6 +35,10 @@ export interface FestivalDef {
   minFamilies: number;
   /** When set, only a village with a family of one of these cultures holds it. */
   cultures?: Culture[];
+  /** When set, only a village with a finished building of this kind holds it. */
+  needs?: BuildingKind;
+  /** Added to the feast when the village has a finished press house. */
+  pressPoints?: number;
   requirements: FestivalRequirement[];
   /** Which parts count towards the score, and their weight. */
   score: { feast?: number; music?: number; houses?: number; singers?: number; warmth?: number };
@@ -292,7 +297,9 @@ export function prepareFestival(state: GameState, id: string, choiceId: string):
   if (!choice) return 'There is no such preparation';
   const late = preparable(state, id);
   if (late) return late;
-  if (!canHold(state, festivalById(id))) return 'The village is too small to hold this festival';
+  const def = festivalById(id);
+  if (def.needs && !hasBuilt(state, def.needs)) return `The village has no ${BUILDING_LABELS[def.needs].toLowerCase()} for this festival`;
+  if (!canHold(state, def)) return 'The village is too small to hold this festival';
   if (state.festival.prepared?.[id]?.includes(choiceId)) return 'Already prepared';
   for (const [r, n] of Object.entries(choice.cost) as [string, number][]) {
     if (stockOf(state, r) < n) return `Not enough ${goodName(r).toLowerCase()} for ${choice.label}`;
@@ -332,13 +339,14 @@ export function tableProducts(state: GameState, id: string): string[] {
   return fameProducts().filter((p) => on.has(p));
 }
 
-export function festivalScore(state: GameState, id = 'harvest'): { total: number; feast: number; music: number; houses: number; decor: number; warmth: number; spent: number; bread: number; breadPoints: number; embroidery: number; embroideryPoints: number; fame: number } {
+export function festivalScore(state: GameState, id = 'harvest'): { total: number; feast: number; music: number; houses: number; decor: number; warmth: number; spent: number; bread: number; breadPoints: number; embroidery: number; embroideryPoints: number; fame: number; press: number } {
   const w = festivalById(id).score;
   const extra = choicePoints(state, id);
   const spent = festivalById(id).feast === false ? 0 : Math.min(state.festival.feast, state.resources.food);
   const bread = breadOnTable(state, id);
   const breadPoints = bread * balance.festival.breadPoints * (w.feast ?? 0); // part of `feast`
-  const feast = spent * (w.feast ?? 0) * (1 + activePerks(state).romaFeast) + breadPoints + extra.feast;
+  const press = hasBuilt(state, 'pressHouse') ? (festivalById(id).pressPoints ?? 0) : 0; // new must, part of `feast`
+  const feast = spent * (w.feast ?? 0) * (1 + activePerks(state).romaFeast) + breadPoints + press + extra.feast;
   const music =
     (w.music ?? 0) *
       state.villagers
@@ -360,7 +368,7 @@ export function festivalScore(state: GameState, id = 'harvest'): { total: number
   const warmth = (w.warmth ?? 0) * (fonoWarm(state) ? F.warmthPoints + (fonoWellAttended(state) ? F.wellAttendedFonoPoints : 0) : 0) + extra.warmth;
   // A famous product on the table adds points for each level of its fame.
   const fame = tableProducts(state, id).reduce((sum, p) => sum + fameLevel(state, p) * balance.fame.festivalPointsPerLevel, 0);
-  return { total: Math.round(feast + music + houses + decor + warmth + fame), feast, music, houses, decor, warmth, spent, bread, breadPoints, embroidery, embroideryPoints, fame };
+  return { total: Math.round(feast + music + houses + decor + warmth + fame), feast, music, houses, decor, warmth, spent, bread, breadPoints, embroidery, embroideryPoints, fame, press };
 }
 
 /** 0 for a poor festival (it pays nothing), 1 good, 2 great (draws a family on the harvest festival), 3 legendary (draws two). */
@@ -475,10 +483,13 @@ function record(state: GameState, id: string, held: boolean, score: number, even
   (state.festival.history ??= []).push({ id, day: state.day, held, score, ...evening });
 }
 
-/** Whether the village has enough families, of the right culture, to hold `def`. */
+const hasBuilt = (state: GameState, kind: BuildingKind) => state.buildings.some((b) => b.kind === kind && b.done);
+
+/** Whether the village has enough families, of the right culture, and the building it needs, to hold `def`. */
 export function canHold(state: GameState, def: FestivalDef): boolean {
   const families = activeFamilies(state);
   if (families.length < def.minFamilies) return false;
+  if (def.needs && !hasBuilt(state, def.needs)) return false;
   return !def.cultures || families.some((f) => def.cultures!.includes(f.culture));
 }
 
@@ -559,8 +570,8 @@ export function holdFestival(state: GameState, id = 'harvest'): void {
   const tier = Math.min(tierIn(id, score.total), activeFamilies(state).length < F.minFamilies ? 2 : 3);
   const renown = (def.renown ?? balance.renown.festival) * tier;
   const joyDays = def.mood?.[tier] ?? 0;
-  const { feast, music, houses, decor, warmth, fame, bread, breadPoints, embroidery, embroideryPoints } = score;
-  const result: FestivalResultCard = { name, held: true, score: score.total, problems: [], parts: { feast, music, houses, decor, warmth, fame, bread, breadPoints, embroidery, embroideryPoints }, tier, id, renown, joyDays };
+  const { feast, music, houses, decor, warmth, fame, bread, breadPoints, embroidery, embroideryPoints, press } = score;
+  const result: FestivalResultCard = { name, held: true, score: score.total, problems: [], parts: { feast, music, houses, decor, warmth, fame, bread, breadPoints, embroidery, embroideryPoints, press }, tier, id, renown, joyDays };
   showResult(state, result);
   if (id === 'harvest') state.festival.last = { day: state.day, score: score.total }; // read by goals, the market and winter as the harvest festival's result
   state.festival.held = (state.festival.held ?? 0) + 1;
