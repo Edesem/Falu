@@ -63,6 +63,9 @@ function houseZ0(len: number): number {
 /** The wall length of a large house built in code (no model): runs back to just short of the plot's back fence. */
 const LARGE_PLAIN_LENGTH = 1.72;
 
+/** Where the side wall's extra window of a large house built in code is. */
+const LARGE_WINDOW_Z = 0.5;
+
 /** Street gates are drawn this much bigger than their parts say, so a grown-up walks under the beam. */
 const GATE_SCALE = 1.3;
 /** Where a street gate stands: on the fence line, clear of the eaves and the porch behind it. */
@@ -235,7 +238,7 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
       // The roof has fallen this far by the posts, which hold it up and go no higher.
       const postHeight = +(wallH - (x - hw) * (rise / hw) - 0.04).toFixed(3);
       // No post stands before the door or the window.
-      const openings = [[doorZ, 0.085], [sideZ, 0.125]];
+      const openings = [[doorZ, 0.085], [sideZ, 0.125], ...(large ? [[LARGE_WINDOW_Z, 0.125]] : [])];
       // A short porch has room for three.
       for (const z of postSpots(from + 0.02, to - 0.02, openings, long < 0.75 ? 3 : 4)) {
         part(body, cyl(0.016, 0.02, postHeight, 6), mat('#7a5232'), x, 0.04 + postHeight / 2, z).name = 'porchPost';
@@ -247,7 +250,7 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
   if (large) {
     // The stretch of side wall a larger house adds gets its own windows.
     const y = model ? 0.2 : wallH * 0.6;
-    for (const z of model ? [0.65, 1.0] : [0.5]) {
+    for (const z of model ? [0.65, 1.0] : [LARGE_WINDOW_Z]) {
       for (const side of [-1, 1]) {
         const w = window(body, shutterColour, side * (hw + 0.006), y, z, (side * Math.PI) / 2, lit);
         // The model's windows are smaller than the ones built in code.

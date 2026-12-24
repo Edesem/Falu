@@ -122,13 +122,6 @@ describe('house styles by culture', () => {
         const door = boxOf(g, 'door').getCenter(new THREE.Vector3());
         const [x, y] = houseDoor(b);
         expect(Math.hypot(door.x - x, door.z - y)).toBeLessThan(0.02);
-        for (const post of meshesNamed(g, 'porchPost')) {
-          const post3 = new THREE.Box3().setFromObject(post, true);
-          for (const o of [...meshesNamed(g, 'door'), ...meshesNamed(g, 'window')]) {
-            const open = new THREE.Box3().setFromObject(o, true);
-            expect(post3.max.z < open.min.z || post3.min.z > open.max.z || post3.max.x < open.min.x || post3.min.x > open.max.x, `${size} post ${post3.min.z}`).toBe(true);
-          }
-        }
         expect(buildingKey(b, look(saxon))).not.toContain('longhouse');
         expect(buildingKey(b, look(romanian))).toContain('longhouse');
       }
@@ -278,6 +271,13 @@ describe('the porch of a house built in code', () => {
         }
         for (let i = 1; i < posts.length; i++) expect(posts[i] - posts[i - 1]).toBeGreaterThan((floor.max.z - floor.min.z) / 12); // no two bunched together
         const door = new THREE.Box3().setFromObject(meshesNamed(g, 'door')[0], true);
+        // Nothing on the porch side, the door's, is behind a post.
+        const openings = [...meshesNamed(g, 'door'), ...meshesNamed(g, 'window')].map((o) => new THREE.Box3().setFromObject(o, true)).filter((o) => o.getCenter(new THREE.Vector3()).x > door.getCenter(new THREE.Vector3()).x - 0.05);
+        expect(openings.length).toBeGreaterThan(1);
+        for (const post of meshesNamed(g, 'porchPost')) {
+          const { min, max } = new THREE.Box3().setFromObject(post, true);
+          for (const o of openings) expect(max.z < o.min.z || min.z > o.max.z, `${size} ${roof} post at ${min.z} before ${o.min.z}..${o.max.z}`).toBe(true);
+        }
         if (roof === 'thatch' && home.culture === 'saxon') {
           expect(door.min.z).toBeGreaterThanOrEqual(floor.min.z - 1e-4);
           expect(door.max.z).toBeLessThanOrEqual(floor.max.z + 1e-4);
