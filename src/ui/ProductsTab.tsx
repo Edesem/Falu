@@ -14,7 +14,7 @@ function Step({ step }: { step: ProductStep }) {
   return (
     <li className={step.state === 'ready' ? undefined : 'vm-soft'}>
       <span>
-        {BUILDING_LABELS[step.building]} → {step.amount === undefined ? output : `${Math.round(step.amount * 100) / 100} ${output}`}
+        {BUILDING_LABELS[step.building]}: {step.amount === undefined ? output : `${Math.round(step.amount * 100) / 100} ${output}`}
       </span>
       <span>{step.reason ? `${STATES[step.state]}: ${step.reason}` : STATES[step.state]}</span>
     </li>
