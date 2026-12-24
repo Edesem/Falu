@@ -10,6 +10,7 @@ import { beautyOf, newcomerBeauty, cleanStreetNeed, streetIsClean } from './beau
 import { grantRenown } from './renown';
 import { activePerks, isMixedVillage } from './cultures';
 import { familyName, nameOfSex } from './names';
+import { visitorRemarks } from './visitors';
 import { fameLevel, fameProducts, famousTrades, recordPrize } from './fame';
 import { cellarWine, goodEnoughForFame, wineQuality } from './vintage';
 import { nextRandom } from './rng';
@@ -596,6 +597,12 @@ export function holdFestival(state: GameState, id = 'harvest'): void {
   for (const story of result.stories ?? []) addLog(state, 'festival', story, { chronicle: true, topic: name });
   const small = activeFamilies(state).length < F.minFamilies;
   if (joyDays > 0) state.festival.joyUntilDay = Math.max(state.festival.joyUntilDay ?? 0, state.day + joyDays); // a shorter joy never cuts a longer one short
+  // Once the joy of the day is in: the verdict judges the village as the festival leaves it.
+  const visitors = visitorRemarks(state, id);
+  if (visitors.length) {
+    result.visitors = visitors;
+    addLog(state, 'festival', `A visitor from ${visitors[0].from.replace(/^The /, 'the ')} said: “${visitors[0].text}”`);
+  }
   grantRenown(state, renown, `the ${name}`, name);
   const offered = small ? 0 : def.newcomers[tier] ?? 0;
   if (offered === 0 || state.festival.offer) return; // families already waiting for an answer are not replaced

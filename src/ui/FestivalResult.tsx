@@ -81,6 +81,18 @@ export function FestivalResult() {
                 {story}
               </p>
             ))}
+            {result.visitors && (
+              <>
+                <h3>Visitors said</h3>
+                <ul className="visitors" data-testid="visitors">
+                  {result.visitors.map((r, i) => (
+                    <li key={i}>
+                      <q>{r.text}</q> <span className="muted">a visitor from {r.from.replace(/^The /, 'the ')}</span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
           </>
         ) : (
           <>
