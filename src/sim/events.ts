@@ -7,7 +7,8 @@ import { addGoal } from './goals';
 import type { BuildingKind } from './map';
 import { createRng } from './rng';
 import { grantRenown } from './renown';
-import { canWork, giveJob } from './jobs';
+import { canWork, giveJob, hasRoomFor, joinFamilyTrade } from './jobs';
+import { fullName } from './names';
 import { upgradeLevel } from './upgrades';
 import { reveal } from './fog';
 import { placeDef } from './placeCards';
@@ -228,6 +229,14 @@ export function returnLent(state: GameState): void {
   for (const a of back) {
     const v = state.villagers.find((x) => x.id === a.villagerId);
     if (!v || v.job !== 'idle' || v.task) continue;
+    if (a.joinTrade && ageGroupOf(v) === 'adult') {
+      joinFamilyTrade(state, v);
+      continue;
+    }
+    if (!hasRoomFor(state, a.job)) {
+      addLog(state, 'people', `${fullName(state, v)} is back from the errand, but there is no place left for their work.`);
+      continue;
+    }
     giveJob(state, v, a.job);
     if (a.order) orderVillager(state, v.id, a.order); // refused when the tree is felled or the building done: they keep to their job
   }

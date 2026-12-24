@@ -236,7 +236,7 @@ export function yardOf(s: GameState, v: Villager): [number, number] {
 
 /** Working-age villagers with neither a job nor an order. */
 export function idleVillagers(s: GameState): Villager[] {
-  return s.villagers.filter((v) => canWork(v) && v.job === 'idle' && !v.task);
+  return s.villagers.filter((v) => canWork(v) && v.job === 'idle' && !v.task && !s.events.away.some((a) => a.villagerId === v.id));
 }
 
 /** How fast a villager works at a task, compared with a plain adult. */

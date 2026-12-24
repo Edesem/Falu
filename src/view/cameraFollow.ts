@@ -1,3 +1,5 @@
+import { isClick } from './cameraPan';
+
 type Ground = { x: number; z: number };
 
 /** Further than this between two frames, in world units, and the view was dragged. */
@@ -32,5 +34,34 @@ export class CameraFollow {
   /** Call at the end of the frame with where the view ended up. */
   settle(looking: Ground): void {
     this.left = { x: looking.x, z: looking.z };
+  }
+}
+
+/** Whether a pointer held on the map has left the click slop: until then a press is a tap, however unsteady. */
+export class PressTravel {
+  private readonly from = new Map<number, { x: number; y: number }>();
+  private readonly strayed = new Set<number>();
+
+  down(id: number, at: { x: number; y: number }): void {
+    this.from.set(id, { x: at.x, y: at.y });
+  }
+
+  move(id: number, to: { x: number; y: number }): void {
+    const from = this.from.get(id);
+    if (from && !isClick(from, to)) this.strayed.add(id);
+  }
+
+  up(id: number): void {
+    this.from.delete(id);
+    this.strayed.delete(id);
+  }
+
+  clear(): void {
+    this.from.clear();
+    this.strayed.clear();
+  }
+
+  get dragged(): boolean {
+    return this.strayed.size > 0;
   }
 }
