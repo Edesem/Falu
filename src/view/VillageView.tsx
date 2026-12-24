@@ -1002,10 +1002,11 @@ export function VillageView() {
       ghost.visible = !!preview.ghost;
       if (preview.ghost) seatBox(ghost, preview.ghost);
       if (tool.type === 'building') {
-        const key = ghostKey(tool.kind, tool.house, calendarOf(store.state.day).season, { name: store.state.villageName, tier: store.state.progression.tier });
+        const tower = store.state.buildings.find((b) => b.id === tool.moving)?.tower;
+        const key = ghostKey(tool.kind, tool.house, calendarOf(store.state.day).season, { name: store.state.villageName, tier: store.state.progression.tier }, tower);
         if (buildingGhost?.key !== key) {
           clearBuildingGhost();
-          const made = { key, obj: buildGhost(store.state, tool.kind, tool.house) };
+          const made = { key, obj: buildGhost(store.state, tool.kind, tool.house, tower) };
           buildingGhost = made;
           // Drawing it before its shaders are ready would freeze the page: until then the footprint box stands alone.
           void prepare(made.obj).then(() => {

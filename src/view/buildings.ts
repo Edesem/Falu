@@ -815,9 +815,15 @@ function patchSite(g: THREE.Group, b: Building): void {
   part(g, box(0.008, 0.008, hd * 2), rope, hw, 0.1, 0);
 }
 
+/** What tells one tower apart from another: none, standing, or how far up (in tenths). */
+export function towerKey(tower: Building['tower']): string {
+  if (!tower) return '';
+  return tower.builtOn !== undefined ? 'tower' : `tower${Math.floor((tower.progress / balance.tower.points) * 10)}`;
+}
+
 export function buildingKey(b: Building, look: BuildingLook): string {
   const f = b.done ? 1 : Math.floor((b.progress / b.required) * 20) / 20;
-  return [b.kind, b.rot, f, look.season, look.familyColor, look.inhabited, look.festive, !!look.young, !!look.worn, b.tower ? (b.tower.builtOn !== undefined ? 'tower' : `tower${Math.floor((b.tower.progress / balance.tower.points) * 10)}`) : '', JSON.stringify(b.house), usesLongHouse(b.house) && longHouseModel() ? 'longhouse' : '', b.upgrade ? 'up' : '', look.decor?.kinds.length ? `${look.decor.culture}:${look.decor.kinds.join(',')}` : ''].join('|');
+  return [b.kind, b.rot, f, look.season, look.familyColor, look.inhabited, look.festive, !!look.young, !!look.worn, towerKey(b.tower), JSON.stringify(b.house), usesLongHouse(b.house) && longHouseModel() ? 'longhouse' : '', b.upgrade ? 'up' : '', look.decor?.kinds.length ? `${look.decor.culture}:${look.decor.kinds.join(',')}` : ''].join('|');
 }
 
 /** A building's model with its plain static parts merged into a few meshes: one per material, not one per plank. */
