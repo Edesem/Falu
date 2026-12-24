@@ -1,3 +1,4 @@
+import { dayYield } from './jobs';
 import balance from './balance.json';
 import { addBuilding, jobCapacity } from './building';
 import { YEAR_DAYS } from './calendar';
@@ -45,6 +46,12 @@ describe('the orchard', () => {
     expect(at(1)).toBeGreaterThan(0);
     expect(at(2)).toBeCloseTo(at(1) * 1.5);
     expect(at(3)).toBe(0);
+  });
+
+  it('lets a grower work 2 batches a day in summer and 3 in autumn, 4 and 6 fruit', () => {
+    const s = orchardVillage(1);
+    expect([dayYield(s, 'fruitGrower', 'summer'), dayYield(s, 'fruitGrower', 'autumn')]).toEqual([2, 3]);
+    expect(balance.workshops.fruitGrower.outputs).toEqual({ fruit: 2 });
   });
 
   it('gives 40% from young trees and the whole crop once they are 2 years old', () => {
