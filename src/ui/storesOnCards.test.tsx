@@ -98,3 +98,44 @@ describe('workshop card', () => {
     expect(line.querySelector('svg')).not.toBeNull();
   });
 });
+
+describe('a workshop card and the quality of the work', () => {
+  const work = () => screen.queryByTestId('craft')?.textContent ?? null;
+
+  function bakeryCard(bakers: number, skill: number) {
+    const store = new GameStore(createFullVillage());
+    const adults = store.state.villagers.filter((v) => v.age >= balance.work.minWorkingAge);
+    for (const v of store.state.villagers) v.job = 'idle';
+    adults.slice(0, bakers).forEach((v) => {
+      v.job = 'baker';
+      v.skills = { baker: skill };
+    });
+    const b = addBuilding(store.state, 'bakery', { x: 10, y: 10, rot: 0 }, { done: true });
+    Object.assign(store.state.products, { flour: 100 });
+    store.state.resources.wood = 200;
+    b.built = { day: store.state.day };
+    render(
+      <GameProvider store={store}>
+        <UiProvider>
+          <Select id={b.id} />
+          <Inspector />
+        </UiProvider>
+      </GameProvider>,
+    );
+  }
+
+  it('names it and what holds it back most', () => {
+    bakeryCard(1, balance.work.maxSkill);
+    expect(work()).toBe('Today’s work: fine. Held back most by the workshop’s age.');
+  });
+
+  it('names the lack of workmates', () => {
+    bakeryCard(2, 0);
+    expect(work()).toBe('Today’s work: ordinary. Held back most by the crew’s skill.');
+  });
+
+  it('says nothing with no one at work', () => {
+    bakeryCard(0, 0);
+    expect(work()).toBeNull();
+  });
+});

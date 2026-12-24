@@ -9,8 +9,9 @@ import { tradeLimits } from './neighbours';
 import { foundNeighbours } from './neighbourSites';
 import type { GameState, Neighbour } from './state';
 import { fameSellFactor, recordSale } from './fame';
+import { blendBought } from './craft';
 import { cellarBoughtWine, goodEnoughForFame, qualitySellFactor } from './vintage';
-import { addStock, stockOf, visibleProducts } from './workshops';
+import { addStock, stockOf, visibleProducts, isProduct } from './workshops';
 
 const M = balance.market;
 /** A basic resource, or a product with a price in `balance.market.prices`. */
@@ -252,6 +253,7 @@ export function trade(state: GameState, i: number, good: Good, amount: number): 
     if (stockOf(state, good) + amount > storageCap(state)) return 'Not enough room in the stores';
     state.resources.coins -= cost;
     if (good === 'wine') cellarBoughtWine(state);
+    if (isProduct(good)) blendBought(state, good);
     addStock(state, good, amount);
     const bought = (state.market.bought ??= {});
     bought[good] = (bought[good] ?? 0) + amount;

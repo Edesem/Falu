@@ -352,6 +352,8 @@ export interface GameState {
   products: Record<string, number>;
   /** Average quality (0..1) of the wine in store (see `vintage.ts`); unset until any is made. */
   wineQuality?: number;
+  /** Average quality (0..1) of each finished product in store (see `craft.ts`); missing is ordinary. */
+  craft?: Record<string, number>;
   /** Fame of each finished product (see `fame.ts`). */
   fame: Record<string, FameRecord>;
   families: Family[];
