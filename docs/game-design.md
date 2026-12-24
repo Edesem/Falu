@@ -157,7 +157,7 @@ Each node shows how much is left when you click it. Gathering by hand is slow, s
 
 ### Exploring and fog of war
 
-*Fog, walking reveal and hidden places are built; the scout order and hidden villages are still planned.* The map is about 100 × 75 units and starts almost entirely hidden, like Age of Empires. The point is the pleasure of finding out what is out there, never a threat: nothing in the fog can hurt you.
+*Fog, walking reveal, hidden places and hidden villages are built; a separate scout order and the village scenes are still planned.* The map is about 100 × 75 units and starts almost entirely hidden, like Age of Empires. The point is the pleasure of finding out what is out there, never a threat: nothing in the fog can hurt you.
 
 - **The start:** everything is fogged except a clear radius of about 15 units around your village. Your own village is never fogged.
 - **How it is drawn (built):** a few translucent mist sheets over the land, painted from the mask. Trees, grass, stones and bushes on fogged ground are left out of the draw calls (instance counts are cut), so a big unexplored map costs almost nothing. Building and path placement are refused on fogged ground.
@@ -508,13 +508,17 @@ This is a real place with a painful history between these communities, so the sy
 
 **Neighbours as built (`src/sim/neighbours.ts`, numbers in `balance.json` `neighbours`)**
 
-- Each new game has 3 to 6 neighbours, made from the seed and saved with it. Each has a name (Hungarian, Romanian or German, `neighbours.json`), a culture, a specialty, a personality and a size. They stand in the list at market day.
+- Each new game has 3 to 6 neighbours, made from the seed and saved with it. Each has a name (Hungarian, Romanian or German, `neighbours.json`), a culture, a specialty, a personality and a size. Each found one has a stall at market day.
 - **Culture mix by region:** Székelyföld 85% Hungarian, 5% Romanian, 10% Saxon; Kalotaszeg 55% Romanian, 35% Hungarian, 10% Saxon; Mezőség and Szilágyság 45% Hungarian, 45% Romanian, 10% Saxon; Barcaság 50% Saxon, 30% Romanian, 20% Hungarian. The small Saxon share everywhere stands for the market towns. A map can lack a culture, and with it that culture's taste (only a Saxon neighbour pays extra for embroidery). No Roma villages yet.
 - **Specialty** (food, wood, reed, clay, stone or cloth): a neighbour has plenty of it on 60% of market days, and of something else on the rest.
 - **Size** (small village, village, large village; a large Saxon one is a market town) decides who trades more on a market day. Together they take 60 of each good (`marketLots` lots of `lot`), however many there are: each takes 10, and the spare lots go to the biggest villages, up to 20 each (`market.limitPerGood`).
 - **Personality** (proud, busy, thrifty, welcoming, quiet) is only told on the market card so far; friendship will use it.
 - A village saved before this keeps its three old neighbours, all large.
-- **Not built yet:** positions, discovery and scenes (all neighbours are known from the start), friendship and memory, help, the region map panel, competitions, the market town and go-between deals.
+- **Where they are** (`src/sim/neighbourSites.ts`): each stands at least `minDistance` (25) units from home, `spacing` apart, on dry ground under the fog, somewhere a villager can walk to when the land allows.
+- **Finding:** a neighbour is unknown until any villager's sight reaches it (sending someone there with a move order is how you scout). The chronicle then records it, its name stands over the spot, the minimap marks it in red, and it has a market stall. Nothing can be built on a found one. A village saved before this knows its neighbours already.
+- **Market day needs one:** it does not open, and coins cannot be spent, until a neighbour is found. A day's trade grows with the villages known: 20 of a good with one, 40 with two, 60 with three or more.
+- **The trader's hint:** while none is found, on the first market day of a season a trader says which way the nearest village lies and roughly how far. It names nobody and marks nothing on the map.
+- **Not built yet:** the small village scenes, friendship and memory, help, the region map panel, competitions, the market town and go-between deals.
 
 **Ways to deal with them**
 
@@ -875,7 +879,7 @@ Phase 4: a bigger map, fog and visitable villages (planned)
 1. [ ] **A bigger map plus a spatial index.** About 100 × 75 units (up from 36 × 26), with a spatial index so queries on trees, stones, bushes and buildings stay fast.
 2. [ ] **Camera-following shadows and a chunked view.** Shadows follow the camera and only nearby chunks are drawn, so the big map runs well.
 3. [x] **Fog of war.** A coarse explored mask (2.5 units per cell, one 0/1 flag per cell in the save); a clear radius of about 15 units around the village (plus any lake or clay within `fog.waterClayRadius`, 30 units, of it); villagers reveal fog as they walk.
-4. [ ] **Hidden villages and the scout order.** 3–6 villages per map, each with culture, specialty and personality, at least about 25 units away with a reachability check; discovered immediately when a villager or scout reaches them.
+4. [x] **Hidden villages.** 3–6 villages per map, each with culture, specialty and personality, at least about 25 units away with a reachability check; discovered immediately when a villager reaches them (a move order does the scouting).
 5. [ ] **Visiting villages and distance-based trade.** A small real scene (a handful of houses and a church in the culture's style) per found village, and trade only with discovered villages, with the trip's cost set by distance.
 
 Open risks for Phase 4: hidden-village placement reachability; a UI for targeting scout points (a minimap may be a later phase); and tuning villager walking speed against the 4-minute day.
