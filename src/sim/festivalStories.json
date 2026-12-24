@@ -1,0 +1,50 @@
+{
+  "source": "Each line names its own source; a line without one says only what the game does, or is an older carolling line not yet sourced",
+  "checked": false,
+  "stories": {
+    "harvest": [
+      {"text": "The harvest was in, and the village sat down to its feast.", "source": null}
+    ],
+    "carolling": [
+      {"text": "The young people went carolling from house to house, and every door opened for them.", "source": null},
+      {"culture": "hungarian", "text": "The young people went kántálás from house to house on Christmas Eve, singing, and every door opened for them with cakes and wine.", "source": null},
+      {"culture": "hungarian", "text": "Lanterns bobbed down the lane as the kántálás singers visited every house, singing.", "source": null},
+      {"culture": "romanian", "text": "The young people went colindat from house to house on Christmas Eve, singing, and every door opened for them with walnuts and cozonac.", "source": null},
+      {"culture": "romanian", "text": "Lanterns bobbed down the lane as the colindat singers visited every house, singing.", "source": null},
+      {"culture": "roma", "text": "The Roma singers took the carols from door to door, the fiddle going ahead of them, and every door opened.", "source": null},
+      {"culture": "roma", "text": "Every house asked the Roma singers for one song more, and sent them on with bread and brandy.", "source": null},
+      {"culture": "saxon", "text": "The Saxon young people sang their Christmas hymns at every door, and were given apples and cakes.", "source": null},
+      {"culture": "saxon", "text": "Lanterns went down the lane with the Saxon singers, who sang in parts at each house.", "source": null},
+      {"culture": "romanian", "text": "The colindători had practised for weeks. Every house gave them nuts, dried fruit and pretzels.", "source": "https://en.wikipedia.org/wiki/Christmas_in_Romania"}
+    ],
+    "farsang": [
+      {"text": "The village kept the carnival on the green, with food and music.", "source": null}
+    ],
+    "easter": [
+      {"text": "The village kept the day together on the green.", "source": null},
+      {"culture": "hungarian", "text": "On Watering Monday the men went from house to house, sprinkled the girls with water and were given painted eggs.", "source": "https://en.wikipedia.org/wiki/Easter_traditions"}
+    ],
+    "greenGeorge": [
+      {"text": "The village kept the day together on the green.", "source": null},
+      {"culture": "roma", "text": "The houses were decked with flowers and blooming twigs to welcome the spring.", "source": "https://en.wikipedia.org/wiki/George%27s_Day_in_Spring"}
+    ],
+    "orthodoxEaster": [
+      {"text": "The village kept the day together on the green.", "source": null},
+      {"culture": "romanian", "text": "Red eggs were knocked together, and whoever's egg did not break was promised good luck.", "source": "https://en.wikipedia.org/wiki/Easter_egg"}
+    ],
+    "midsummer": [
+      {"text": "The village gathered round the bonfire on the green.", "source": null},
+      {"culture": "romanian", "text": "At nightfall the girls came back in crowns of flowers, yellow bedstraw among them, and danced round the fire.", "source": "https://en.wikipedia.org/wiki/S%C3%A2nzian%C4%83"},
+      {"culture": "romanian", "text": "Flower crowns were thrown over the houses. One that stays on the roof promises a good harvest.", "source": "https://en.wikipedia.org/wiki/S%C3%A2nzian%C4%83"},
+      {"culture": "romanian", "text": "When the fire had burned low, people jumped over the embers for good health.", "source": "https://en.wikipedia.org/wiki/S%C3%A2nzian%C4%83"}
+    ],
+    "szuret": [
+      {"text": "The grapes were in, and the village gathered on the green.", "source": null},
+      {"text": "A dressed cart led the way at the grape harvest.", "when": ["parade"], "source": null}
+    ],
+    "stMartin": [
+      {"text": "The village sat down to eat together on St Martin's Day.", "source": null},
+      {"text": "There was roast goose on the long table.", "when": ["geese"], "source": null}
+    ]
+  }
+}

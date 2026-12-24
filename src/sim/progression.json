@@ -1,5 +1,6 @@
 {
-  "review": { "source": "No source recorded for the Hungarian settlement and hall names or the Fonó.", "checked": false },
+  "source": "No source recorded for the Hungarian settlement and hall names or the Fonó.",
+  "checked": false,
   "tierCloseFraction": 0.6,
   "branches": [
     { "id": "fields", "name": "Fields & herds" },

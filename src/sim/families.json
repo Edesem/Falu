@@ -1,10 +1,6 @@
 {
-  "review": {
-    "hungarian": { "source": "No source recorded: surnames, given names and family trades were picked for the game and not checked against a register, census or folklore source.", "checked": false },
-    "romanian": { "source": "No source recorded: surnames, given names and family trades were picked for the game and not checked against a register, census or folklore source.", "checked": false },
-    "roma": { "source": "No source recorded: surnames, given names and family trades were picked for the game and not checked against a register, census or folklore source.", "checked": false },
-    "saxon": { "source": "No source recorded: surnames, given names and family trades were picked for the game and not checked against a register, census or folklore source.", "checked": false }
-  },
+  "source": "Written for the game from common surnames, given names and trades of each people; not yet checked against a folklore or archive source",
+  "checked": false,
   "cultureWeights": { "hungarian": 0.3, "romanian": 0.3, "roma": 0.2, "saxon": 0.2 },
   "size": { "default": [4, 5], "saxon": [2, 3] },
   "newcomerTradeSkill": [0.05, 0.2],

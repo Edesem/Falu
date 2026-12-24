@@ -2,6 +2,7 @@
   "festivals": [
     {
       "id": "harvest",
+      "source": "docs/game-design.md, Festivals; the harvest feast is not yet checked against a folklore source",
       "season": "autumn",
       "day": 1,
       "minFamilies": 2,
@@ -25,7 +26,6 @@
         "default": "harvest festival"
       },
       "checked": false,
-      "source": "No source recorded: the harvest festival, its date and what it asks for are the game's own.",
       "choices": [
         {
           "id": "baking",
