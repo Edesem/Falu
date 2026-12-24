@@ -135,7 +135,7 @@ describe('a gate stands clear of its house', () => {
     o.traverse((c) => void ((c as THREE.Mesh).isMesh && out.push(c as THREE.Mesh)));
     return out;
   };
-  const PARTS = ['roofSlope', 'eaveSnow', 'porch', 'porchPost', 'balustrade'];
+  const PARTS = ['roofSlope', 'eaveSnow', 'porch', 'porchPost', 'balustrade', 'picket'];
 
   it.each(STYLE_SAMPLES)('$label: no part of the gate runs through a roof, porch or post', ({ home }) => {
     for (const roof of ['thatch', 'shingle'] as const)
@@ -149,6 +149,7 @@ describe('a gate stands clear of its house', () => {
             const body = g.getObjectByName('body')!;
             // The long house's posts, porch and roof are all in the model's own meshes.
             const parts = long ? meshesOf(body.children[0]) : meshesOf(body).filter((m) => PARTS.includes(m.name));
+            parts.push(...meshesOf(g).filter((m) => m.name === 'picket'));
             expect(parts.length).toBeGreaterThan(0);
             for (const a of gate) {
               const box = new THREE.Box3().setFromObject(a, true);

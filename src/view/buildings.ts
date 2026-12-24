@@ -175,7 +175,7 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
     part(body, box(hw * 2 + 0.02, plinth, len + 0.02), mat(PLINTH, { map: 'stone' }), 0, plinth / 2, 0);
     part(body, box(hw * 2, wallH - plinth, len), mat(wash, { map: 'plaster' }), 0, plinth + (wallH - plinth) / 2, 0).name = 'wall';
     // A painted band under the eaves, typical of the region.
-    part(body, box(hw * 2 + 0.004, 0.025, len + 0.004), mat(opts.shutters), 0, wallH - 0.04, 0);
+    part(body, box(hw * 2 + 0.004, 0.025, len + 0.004), mat(weather(opts.shutters)), 0, wallH - 0.04, 0);
     if (hs.facade === 'band') paintedBand(body, hw, len, wallH - 0.0675, weather('#f4efe4'), weather(opts.shutters));
     // A stepped front stands before the gable; over thatch it would not sit right.
     const stepped = hs.facade === 'stepped' && opts.roof !== 'thatch';
@@ -254,13 +254,15 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
   else if (has('gate')) carvedGate(g, dl!.gate, look.season, 0.3, GATE_Z, inscription);
   else if (gateColour) gate(g, gateColour, look.season, 0.3, GATE_Z, !!opts.gate, inscription);
   if (has('fruitTree')) fruitTree(g, -0.66, 0.75, look.season, dl!.fruit);
-  if (has('washingLine')) washingLine(g, -0.2, 0.3, (large ? 2.35 : 0.95) + porchSetback(opts), dl!.washing);
+  if (has('washingLine')) washingLine(g, -0.2, 0.3, large ? Math.min(2.45, 2.35 + porchSetback(opts)) : 0.95 + porchSetback(opts), dl!.washing);
   // Bench by the street.
   part(g, box(0.16, 0.025, 0.05), mat(WOOD), -0.12, 0.06, -0.42);
   part(g, box(0.02, 0.05, 0.04), mat(DARK_WOOD), -0.18, 0.025, -0.42);
   part(g, box(0.02, 0.05, 0.04), mat(DARK_WOOD), -0.06, 0.025, -0.42);
   // Picket fence along the street front.
-  fenceLine(g, -0.5, -0.27, -0.49, 0.18, 0.49);
+  // The gate stands on the same line, so the pickets stop where it begins.
+  if (gated) fenceLine(g, -0.5, -0.27, GATE_Z);
+  else fenceLine(g, -0.5, -0.27, GATE_Z, 0.18, 0.49);
 }
 
 /**
@@ -447,7 +449,10 @@ function fruitTree(g: THREE.Object3D, x: number, z: number, season: Season, frui
 }
 
 /** Washing on a line between two posts: cloths in the culture's colours (white linen, red for Hungarians and Romanians). */
-function washingLine(g: THREE.Object3D, x0: number, x1: number, z: number, cloths: string[]): void {
+function washingLine(into: THREE.Object3D, x0: number, x1: number, z: number, cloths: string[]): void {
+  const g = new THREE.Group();
+  g.name = 'washingLine';
+  into.add(g);
   for (const x of [x0, x1]) part(g, cyl(0.01, 0.012, 0.22, 5), mat('#6b4a2e'), x, 0.11, z);
   part(g, box(x1 - x0, 0.004, 0.004), mat('#efe4c8'), (x0 + x1) / 2, 0.2, z);
   cloths.forEach((c, i) => {
@@ -484,8 +489,8 @@ function fenceLine(g: THREE.Object3D, x0: number, x1: number, z: number, x2?: nu
   const runs: [number, number][] = [[x0, x1]];
   if (x2 !== undefined && x3 !== undefined) runs.push([x2, x3]);
   for (const [a, c] of runs) {
-    for (let x = a; x <= c + 1e-6; x += 0.06) part(g, box(0.018, 0.13, 0.012), mat('#8b6a45'), x, 0.065, z);
-    part(g, box(+(c - a).toFixed(3), 0.014, 0.01), mat('#6f5236'), (a + c) / 2, 0.1, z + 0.008);
+    for (let x = a; x <= c + 1e-6; x += 0.06) part(g, box(0.018, 0.13, 0.012), mat('#8b6a45'), x, 0.065, z).name = 'picket';
+    part(g, box(+(c - a).toFixed(3), 0.014, 0.01), mat('#6f5236'), (a + c) / 2, 0.1, z + 0.008).name = 'picket';
   }
 }
 
@@ -867,7 +872,7 @@ function site(g: THREE.Group, b: Building, look: BuildingLook): void {
   // A large house's site is laid out at the large house's length, where the builders stand round it.
   const len = b.kind === 'woodcutterHut' ? 0.5 : b.house?.size === 'large' ? LARGE_PLAIN_LENGTH : 0.76;
   const wallH = 0.38;
-  const z0 = b.kind === 'house' ? houseZ0(len) : 0;
+  const z0 = b.kind === 'house' ? houseZ0(len) + porchSetback(b.house) : 0;
   const s = new THREE.Group();
   s.name = 'site';
   if (b.kind === 'house') s.scale.setScalar(HOUSE_SCALE);

@@ -305,6 +305,20 @@ describe('a house built from the model', () => {
     expect(buildingKey(b, look)).toBe(before);
   });
 
+  it.each([false, true])('keeps a family’s washing line and its building site where the house will stand (model: %s)', async (loaded) => {
+    if (loaded) setLongHouseModel(await modelFromDisk());
+    const { s, b } = houseWith({ ...THATCHED_PORCH, size: 'large' });
+    b.rot = 0;
+    const washed: BuildingLook = { ...look, decor: { culture: 'hungarian', kinds: ['washingLine'] } };
+    const g = buildingModelUnmerged(s, b, washed);
+    g.updateMatrixWorld(true);
+    const line = g.getObjectByName('washingLine')!;
+    expect(new THREE.Box3().setFromObject(line, true).max.z - b.y).toBeLessThan(BACK_FENCE);
+    const site = buildingModelUnmerged(s, { ...b, done: false, progress: 0 }, look).getObjectByName('site')!;
+    // Laid out from the same street front as the finished house (a large house's site is 1.72 long).
+    expect(site.position.z - (1.72 * HOUSE_SCALE) / 2).toBeCloseTo(-0.4 + PORCH_SETBACK, 3);
+  });
+
   it('is built from few meshes and reaches no further out than the plain house with a porch', async () => {
     const reach = (options: Partial<HouseOptions>) => {
       const { s, b } = houseWith(options);

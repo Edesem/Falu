@@ -368,3 +368,13 @@ describe('a saved village with a set-back house', () => {
     expect(hasWayOut(loaded, houseDoor(house).step!)).toBe(true);
   });
 });
+
+it('loading moves whoever an older save left waiting where a house now stands back', () => {
+  const s = createFullVillage();
+  const b = s.buildings.find((x) => x.kind === 'house')!;
+  b.house = { ...b.house!, roof: 'thatch', porch: true };
+  const box = solidBox(b);
+  const behind = box.h / 2 - PORCH_SETBACK / 2;
+  s.villagers[0].stay = { x: box.x - Math.sin(b.rot) * behind, y: box.y + Math.cos(b.rot) * behind };
+  expect(deserialize(serialize(s)).villagers[0].stay).toBeUndefined();
+});
