@@ -40,6 +40,7 @@ const WORK_BUILDING: Partial<Record<string, BuildingKind>> = {
   embroiderer: 'embroideryWorkshop',
   milker: 'cowshed',
   cheesemaker: 'dairy',
+  vintner: 'vineyard',
 };
 
 export const homeOf = (s: GameState, v: Villager): Point => homePoint(s, v);

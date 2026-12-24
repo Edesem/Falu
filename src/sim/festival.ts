@@ -7,6 +7,7 @@ import { grantRenown } from './renown';
 import { activePerks } from './cultures';
 import { familyName, nameOfSex } from './names';
 import { fameLevel, fameProducts, famousTrades, recordPrize } from './fame';
+import { goodEnoughForFame } from './vintage';
 import { nextRandom } from './rng';
 import { addStock, goodName, hasLearned, isProduct, productDefs, stockOf } from './workshops';
 import { activeFamilies, addLog, ageGroupOf, marryFoundingCouple, type Culture, type Family, type FamilyCandidate, type FestivalResultCard, type GameState, type WorkJob } from './state';
@@ -558,7 +559,7 @@ export function holdFestival(state: GameState, id = 'harvest'): void {
   state.festival.held = (state.festival.held ?? 0) + 1;
   record(state, id, true, score.total, { ...(choices.length ? { choices } : {}), ...(def.walk === 'houses' ? { singers: carolSingers(state).map((v) => v.id) } : {}) });
   const famous = famousTrades(state, balance.fame.newcomerFromLevel); // before the prizes: a level won today draws from the next festival
-  if (tier >= 2) for (const p of onTable) recordPrize(state, p); // a great festival's prize goes to what was on the table
+  if (tier >= 2) for (const p of onTable) if (goodEnoughForFame(state, p)) recordPrize(state, p); // a great festival's prize goes to what was on the table
   addLog(state, 'festival', `The ${name} scored ${score.total}.`, { chronicle: true, topic: name });
   if (def.walk === 'houses') tellCarolling(state, name);
   const small = activeFamilies(state).length < F.minFamilies;

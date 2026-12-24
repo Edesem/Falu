@@ -373,13 +373,13 @@ The question that runs the whole game is gentle: **do we have enough food and wo
 - You can always recover. There is no game over.
 - **Cozy setting:** nobody ever leaves, and shortages only slow things down.
 
-## Specialise or do a bit of everything (built for bread, cheese and embroidery: #450 to #454)
+## Specialise or do a bit of everything (built for bread, cheese, embroidery and wine: #450 to #454, #60)
 
 Any village can make anything. The land just makes some things cheaper, and you can always trade for the rest.
 
 | Product | Easiest in | What it needs | Good for |
 | --- | --- | --- | --- |
-| Wine | Maros-Küküllő | Vineyard (years to mature), press house, cellar | High-value trade, harvest festival |
+| Wine (**built**, #60) | Maros-Küküllő | Vineyard (years to mature), press house, cellar | High-value trade, harvest festival |
 | Grain and bread (**built**, #451) | Mezőség | Fields, mill, bakery | Feeding a big population, St Stephen's Day |
 | Salt | Mezőség | Salt mine or spring | Trade everyone needs, preserving food for winter |
 | Fish | Mezőség, river villages | Ponds or river, fishers | Steady food, Lent |
@@ -417,6 +417,10 @@ Any village can make anything. The land just makes some things cheaper, and you 
 - View: the sheepfold is a shed with a wattle pen and sheep; the embroidery workshop has red and blue cloths hanging under its windows.
 
 **Built: milk → cheese (#452).** A **cowshed** (Know-how node *Cowshed*, Village tier; deed: two new houses) holds the *milker* job: one batch eats 2 food of fodder and gives 3 milk (2 batches a worker-day, 1 in winter). A **dairy** (node *Dairy*, Large village tier, needs the cowshed built) holds the *cheesemaker* job: 4 milk make 1 cheese (1.5 batches a day). Milk is an intermediate (never in the stock bar) and spoils at 15% a day, so it has to be made into cheese quickly; cheese spoils at 0.2% a day, so a stock made in summer is still 97% there after a winter. The sheepfold stays a placeholder for the wool chain (#450); sheep milk can reuse the same recipe later. Cheese has three uses: **winter food** (when a family's food has run out they eat cheese, each wheel worth `foodValue` 2 food; 2 food of fodder end up as 0.75 cheese, so the chain keeps food rather than making it. Only a learned product is eaten, in the order of `balance.products`, by the family with the longest hardship first, and never while there is food; the top bar forecast shows it, and the first day each winter that stored bread or cheese is eaten brings a notice and a chronicle line, #564; there is deliberately no reserve setting), **St Martin's Day** (a "board of cheese" choice, 4 cheese for 35 feast points; festival choices may now cost products, and one that does is listed only once the village has learned to make that product), and the **market** (buy 8 / sell 5 coins; a neighbour can also *want* cheese, because market goods now include the products the village has learned). **Region:** a village in Székelyföld makes 25% more cheese per batch (`workshops.cheesemaker.regionBonus`, read from `state.location`, and shown on the dairy's card); any other region works at the normal rate.
+
+**Built: vineyard → wine (#60, `src/sim/vintage.ts`).** A **vineyard** (Know-how node *Vineyard*, Village tier; open ground like a field) holds the *vintner* job, 2 places. A **press house** (node *Press house*, Large village tier, needs a vineyard built) has no places of its own; its cellar is part of it. Without one the vintners idle and the card says so. A vintner makes 0.5 wine a day in spring, summer and winter and 2 in autumn. **Young vines:** for `vineyard.matureYears` (3) years after it is built a vineyard gives poor wine; it sells for 60% of the price (`youngPrice`), and a village whose worked vineyards are less than half mature (`fameQuality`) wins no fame from making, selling or showing it. The oldest vineyards are worked first, so planting more does not spoil the wine. Wine in store is not told apart: it is judged by the vines worked on the day it is sold or shown. Wine sells at market (buy 16, sell 10), St Martin's Day has a "new wine" choice (5 wine for 35 feast points), and famous wine draws vintner families. There is **no regional discount yet**: Maros-Küküllő is not one of the playable regions.
+
+Wine takes the last of the 8 product slots and the 4th of the 4 shown, so salt, fish, carving and pálinka need those limits, or decision 3 below, to be revisited.
 
 **Built: fame per product (#453, `src/sim/fame.ts`).** Fame is stored per product in `GameState.fame` (`points`, `peak`, `lastMade`, a carry of units sold) and tuned in `balance.fame`. Only finished goods can be famous (`famous: true` in `balance.products`: bread, embroidery, cheese; each has a `trade`). Decision 4 stands, with these readings of it:
 

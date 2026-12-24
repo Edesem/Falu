@@ -37,7 +37,7 @@ export interface Neighbour {
 export type AgeGroup = 'child' | 'adult' | 'elder';
 
 export const JOBS = [
-  'farmer', 'fisher', 'woodcutter', 'miner', 'gatherer', 'reedCutter', 'clayDigger', 'builder', 'spinner', 'shepherd', 'woolSpinner', 'embroiderer', 'musician', 'smith', 'miller', 'baker', 'milker', 'cheesemaker', 'idle',
+  'farmer', 'fisher', 'woodcutter', 'miner', 'gatherer', 'reedCutter', 'clayDigger', 'builder', 'spinner', 'shepherd', 'woolSpinner', 'embroiderer', 'musician', 'smith', 'miller', 'baker', 'milker', 'cheesemaker', 'vintner', 'idle',
 ] as const;
 export type Job = (typeof JOBS)[number];
 export type WorkJob = Exclude<Job, 'idle'>;

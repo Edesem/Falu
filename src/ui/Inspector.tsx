@@ -16,7 +16,8 @@ import { ageGroupOf, familyOf, JOBS, type GameState, type Job, type Task, type V
 import { BUILDING_LABELS, CULTURE_LABELS, JOB_LABELS } from './labels';
 import { NODE_LABELS, NODE_YIELD_LABELS, RESOURCE_LABELS } from './labels';
 import { goodName, isProduct, outputsOf, productDefs, recipes, stockOf, workshopJobsOf, workshopStatus } from '../sim/workshops';
-import type { BuildingKind } from '../sim/map';
+import { daysToMature } from '../sim/vintage';
+import type { Building, BuildingKind } from '../sim/map';
 import { HouseCard } from './HouseCard';
 import { PixelSelect } from './PixelSelect';
 import { useUi } from './uiState';
@@ -211,6 +212,8 @@ export function Inspector() {
       {b.kind === 'house' ? <HouseCard state={state} house={b} /> : fam && <p>Home of the {fam.surname} family</p>}
       {b.kind === 'woodcutterHut' && b.done && <ForestCard state={state} hutId={b.id} />}
       {b.done && workshopJobsOf(b.kind).map((job) => <WorkshopCard key={job} state={state} job={job} />)}
+      {b.done && b.kind === 'vineyard' && <Vines state={state} vineyard={b} />}
+      {b.done && b.kind === 'pressHouse' && <p>The vintners' grapes are pressed here: without it there is no wine</p>}
       {b.done && <Intermediates state={state} kind={b.kind} />}
       {b.done && b.kind !== 'house' && (
         <p>
@@ -356,6 +359,12 @@ function WorkshopCard({ state, job }: { state: GameState; job: string }) {
       {st.workers === 0 ? <p>No one works here yet.</p> : st.reason && <p className="warn">Idle: {st.reason}.</p>}
     </>
   );
+}
+
+/** How old a vineyard's vines are, which decides how good the wine is. */
+function Vines({ state, vineyard }: { state: GameState; vineyard: Building }) {
+  const days = daysToMature(state, vineyard);
+  return <p data-testid="vines">{days > 0 ? `Young vines: poor wine for ${days} more days. It sells for less and wins no fame.` : 'Old vines: good wine.'}</p>;
 }
 
 /** What waits in the stores of the goods the top bar leaves out: what this building's work makes or eats (a field makes grain). */
