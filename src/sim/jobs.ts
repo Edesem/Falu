@@ -1,4 +1,4 @@
-import { recoveryBonus } from './cultures';
+import { recoveryBonus, craftBonus } from './cultures';
 import { purchaseBonus } from './upgrades';
 import { staysPut } from './orders';
 import balance from './balance.json';
@@ -58,9 +58,9 @@ export function skillBonuses(state: GameState, v: Villager): SkillBonus[] {
     .sort((a, b) => b.total - a.total || Number(b.job === v.job) - Number(a.job === v.job));
 }
 
-/** What a plain adult makes in a day at a job: its pace for the season, more or less by the region. */
+/** What a plain adult makes in a day at a job: its pace for the season, more or less by the region and the village's craft. */
 export function dayYield(state: GameState, job: WorkJob, season: Season = calendarOf(state.day).season): number {
-  return JOB_SPECS[job].perDay[season] * folkRegionYield(state, job, season);
+  return JOB_SPECS[job].perDay[season] * folkRegionYield(state, job, season) * craftBonus(state, job);
 }
 
 /** How much one villager produces compared with a plain adult worker. */
