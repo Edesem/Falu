@@ -80,7 +80,7 @@ function glutFactor(state: GameState, stock: number): number {
   return 1 - M.glutDrop * Math.min(1, Math.max(0, over));
 }
 
-function unitPrice(state: GameState, n: NeighbourToday, good: Good, side: 'buy' | 'sell', alreadyTraded: number, stock: number): number {
+function unitPrice(state: GameState, n: NeighbourToday, good: Good, side: 'buy' | 'sell', alreadyTraded: number, stock: number, quality: number): number {
   let price = PRICES[good][side];
   if (n.culture === 'saxon' && good === 'cloth' && side === 'sell') price *= 1 + M.saxonClothBonus;
   if (n.surplus === good) price *= M.surplusFactor;
@@ -89,7 +89,7 @@ function unitPrice(state: GameState, n: NeighbourToday, good: Good, side: 'buy' 
   const better = cultureBonus(state, n) + festivalBonus(state);
   price *= side === 'sell' ? 1 + better : 1 - better;
   if (side === 'sell') {
-    price *= fameSellFactor(state, good) * qualitySellFactor(state, good);
+    price *= fameSellFactor(state, good) * quality;
     price *= 1 - poorSeasonDrop(state);
     price *= Math.max(0, 1 - M.sellDropPerUnit * alreadyTraded);
     price *= glutFactor(state, stock);
@@ -99,7 +99,7 @@ function unitPrice(state: GameState, n: NeighbourToday, good: Good, side: 'buy' 
 
 /** Coins per unit when you buy from or sell to this neighbour now (selling gets cheaper as you sell more today and as the stores near full). */
 export function marketPrice(state: GameState, n: NeighbourToday, good: Good, side: 'buy' | 'sell'): number {
-  return unitPrice(state, n, good, side, n.sold?.[good] ?? 0, stockOf(state, good));
+  return unitPrice(state, n, good, side, n.sold?.[good] ?? 0, stockOf(state, good), qualitySellFactor(state, good));
 }
 
 /**
@@ -111,8 +111,9 @@ export function tradeValue(state: GameState, n: NeighbourToday, good: Good, side
   // Work in whole hundredths (prices carry two decimals) to avoid float error before rounding.
   const sold = n.sold?.[good] ?? 0;
   const stock = stockOf(state, good);
+  const quality = qualitySellFactor(state, good); // the same for every unit, and costly for wine
   let hundredths = 0;
-  for (let k = 0; k < qty; k++) hundredths += Math.round(unitPrice(state, n, good, side, sold + k, stock - k) * 100);
+  for (let k = 0; k < qty; k++) hundredths += Math.round(unitPrice(state, n, good, side, sold + k, stock - k, quality) * 100);
   return side === 'buy' ? Math.ceil(hundredths / 100) : Math.floor(hundredths / 100);
 }
 
