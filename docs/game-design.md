@@ -474,6 +474,14 @@ Neighbours are generated for each new map, weighted by region. Most of a Székel
 | Hungarian regional (e.g. Kalotaszeg) | Strong trade with matching villages; that region's signature craft and dress at full strength; fame grows faster in that craft | Weaker trade with Romanian and other-region villages; fewer newcomers from them |
 | Romanian | Strong trade with Romanian villages; Romanian crafts, church and festivals at full strength | Weaker trade with Hungarian villages; fewer newcomers from them |
 
+**Claiming an identity, as built (#63).** All three are needed, and the People tab of the Village menu lists what is still missing for the leading culture:
+
+- `cultures.identityShare` (60%) of the villagers share the culture.
+- A finished church of that culture stands (`cultures.identityChurches`): Reformed, Roman Catholic or Unitarian for Hungarians; Orthodox or Greek Catholic for Romanians; Lutheran for Saxons. The Roma have largely kept the faith of their neighbours, so any church counts for them.
+- A festival on their calendar has been held. A festival that names no culture (harvest, carolling, farsang, midsummer, St Martin's) is on everyone's; each Easter counts only for its own.
+
+A claimed identity is never taken away, whether the church comes down, the mix shifts, or the save is from before these rules.
+
 **Culture perks, as built (#851, #854, #855).** The numbers are in `balance.json` `cultures`.
 
 - **Mixed villages get part of the Saxon perks.** One Saxon family gives half of each (building 7.5% cheaper, half as much food spoils, half the recovery bonus). Two or more families, or a Saxon identity, give them in full. Only the full perks bring their downside, newcomers of other cultures "still settling in". The Roma perks come with a single brickmaker or musician, whatever the number of families, so they have no half form.
@@ -838,7 +846,7 @@ The effects are made of village things, not of beeps: wood, paper, iron, stone a
 - **Era:** Decided: around 1800, no year shown. No serfdom or landlord demands: they would fight the cozy feel and the focus on building. If the middle game needs more goals later, add optional orders from a manor house or market town (for example, deliver 200 wood by autumn for coins and a favour).
 - **Maros-Küküllő dress:** needs proper research, along with local Romanian dress variants in Mezőség and along the Küküllő.
 - **Saxons and Roma:** Saxon towns were major markets near Maros-Küküllő, and Roma bands played the dance music for many villages. Should they appear as market towns, musician families or full cultures?
-- **Churches:** built as six exteriors that add beauty (see Churches). Still open: should a church affect festivals, claiming an identity or the Large village tier?
+- **Churches:** built as six exteriors that add beauty (see Churches). Still open: should a church affect festivals or the Large village tier?
 - **Languages:** should villager names and festival words appear in Hungarian and Romanian, with an English interface?
 - **Checking:** who reviews the cultural content? Ideally someone from each community, plus museum and folklore sources. For events, the owner reviews for now and each event carries a `reviewed` flag (see Events); a community reader is still wanted before release.
 - **Campaign shape:** one long legacy village, short scenarios, or both?
@@ -899,7 +907,7 @@ The active goals sit in a compact strip at the left edge of the village view (bo
 
 ## Churches (as built)
 
-Six churches, one per denomination, in the build menu's own **Churches** tab: Roman Catholic, Reformed, Unitarian, Lutheran, Orthodox and Greek Catholic. Any village may build any of them, and as many as it likes; none is tied to a culture. They go on any open ground. One Know-how node (*Churches*, Hearth & festivals, Large village, 5 new houses, 8 Renown) opens all six. Each different finished church adds `churchPoints` to the beauty score; a second one of the same denomination adds nothing. Only the outside is drawn: nobody goes in. They do not yet count for tiers, identity or festivals (see Open questions).
+Six churches, one per denomination, in the build menu's own **Churches** tab: Roman Catholic, Reformed, Unitarian, Lutheran, Orthodox and Greek Catholic. Any village may build any of them, and as many as it likes; none is tied to a culture. They go on any open ground. One Know-how node (*Churches*, Hearth & festivals, Large village, 5 new houses, 8 Renown) opens all six. Each different finished church adds `churchPoints` to the beauty score; a second one of the same denomination adds nothing. Only the outside is drawn: nobody goes in. A culture's church is needed to claim its identity (see Claiming an identity), so an identity waits for the Large village that can learn them. They do not yet count for tiers or festivals (see Open questions).
 
 | Church | Built of | What it looks like | Drawn after |
 | --- | --- | --- | --- |

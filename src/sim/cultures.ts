@@ -1,5 +1,6 @@
 import balance from './balance.json';
 import { buildingCost } from './building';
+import festivalData from './festivals.json';
 import type { BuildingKind, HouseOptions } from './map';
 import { activeFamilies, addLog, familyOf, type Culture, type GameState, type Resources } from './state';
 
@@ -14,12 +15,46 @@ export function cultureMix(state: GameState): Record<Culture, number> {
   return mix;
 }
 
+/** The churches that stand for each culture; the Roma keep the faith of their neighbours, so any church is theirs. */
+const CHURCHES = C.identityChurches as Record<Culture, BuildingKind[]>;
+
+const CHURCH_NEEDS: Record<Culture, string> = {
+  hungarian: 'A Hungarian church (Reformed, Roman Catholic or Unitarian)',
+  romanian: 'A Romanian church (Orthodox or Greek Catholic)',
+  saxon: 'A Lutheran church',
+  roma: 'A church of any faith',
+};
+
+const PEOPLE: Record<Culture, string> = { hungarian: 'Hungarian', romanian: 'Romanian', roma: 'Roma', saxon: 'Saxon' };
+
+/** Whether a festival of this id belongs to the culture's calendar: one that names no culture belongs to all. */
+function onCalendar(id: string, culture: Culture): boolean {
+  const def = (festivalData.festivals as { id: string; cultures?: string[] }[]).find((f) => f.id === id);
+  return !!def && (!def.cultures || def.cultures.includes(culture));
+}
+
+export interface IdentityNeed {
+  id: 'people' | 'church' | 'festival';
+  text: string;
+  met: boolean;
+}
+
+/** What claiming this identity asks for, and which of it the village has. */
+export function identityNeeds(state: GameState, culture: Culture): IdentityNeed[] {
+  return [
+    { id: 'people', text: `${Math.round(C.identityShare * 100)}% of the people are ${PEOPLE[culture]}`, met: cultureMix(state)[culture] >= C.identityShare - 1e-9 },
+    { id: 'church', text: CHURCH_NEEDS[culture], met: state.buildings.some((b) => b.done && CHURCHES[culture].includes(b.kind)) },
+    { id: 'festival', text: 'A festival on their calendar held', met: (state.festival.history ?? []).some((h) => h.held && onCalendar(h.id, culture)) },
+  ];
+}
+
 export function canClaim(state: GameState, culture: Culture): boolean {
-  return cultureMix(state)[culture] >= C.identityShare - 1e-9;
+  return identityNeeds(state, culture).every((n) => n.met);
 }
 
 export function claimIdentity(state: GameState, culture: Culture): string | null {
-  if (!canClaim(state, culture)) return `At least ${C.identityShare * 100}% of villagers must share this culture`;
+  const missing = identityNeeds(state, culture).filter((n) => !n.met);
+  if (missing.length) return `Not yet. Still needed: ${missing.map((n) => n.text).join('; ')}`;
   state.identity = culture;
   return null;
 }

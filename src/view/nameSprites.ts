@@ -28,6 +28,9 @@ export const HOUSE_STYLE: NameStyle = { font: 16, padX: 8, padY: 3, ink: '#4a121
 const NOTCH = 3;
 const FAMILY = "'Falu Pixel Digits', 'Falu Pixel Accents', 'Pixelify Sans', system-ui, sans-serif";
 
+/** A label's height on screen, in CSS pixels. */
+export const labelHeight = (style: NameStyle) => style.font + 2 * (style.padY + NOTCH);
+
 const screenRatio = () => Math.max(1, window.devicePixelRatio);
 
 interface Entry {
@@ -88,13 +91,13 @@ export class NameSprites {
         },
         () => undefined, // a font that cannot be fetched leaves the name in the fallback one
       );
-    const { padX, padY, ink, paper } = this.style;
+    const { padX, ink, paper } = this.style;
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     ctx.font = this.font();
     e.w = Math.ceil(ctx.measureText(text).width) + 2 * (padX + NOTCH);
-    e.h = this.style.font + 2 * (padY + NOTCH);
+    e.h = labelHeight(this.style);
     const { ratio } = e;
     canvas.width = Math.ceil(e.w * ratio);
     canvas.height = Math.ceil(e.h * ratio);

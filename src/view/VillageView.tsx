@@ -84,6 +84,7 @@ import { terrainHeight } from '../sim/terrain';
 import { pick, type Picked, selectionFor } from './picking';
 import { allBadges, badgeText, houseBadges, villageBadges } from './nameBadge';
 import { HOUSE_STYLE, NameOverlay, NameSprites } from './nameSprites';
+import { IDLE_MARKER_RADIUS, placeIdleMarker } from './idleMarker';
 import { sheepKey, sheepModel, sheepPose } from './sheep';
 import type { GameNode } from '../sim/nodes';
 import { SheepDrag } from './sheepDrag';
@@ -511,7 +512,7 @@ export function VillageView() {
     const villagerMeshes = new Map<number, Person>();
     // A little spinning diamond over villagers who have nothing to do.
     const idleMarkers = new Map<number, THREE.Mesh>();
-    const idleGeometry = new THREE.OctahedronGeometry(0.07);
+    const idleGeometry = new THREE.OctahedronGeometry(IDLE_MARKER_RADIUS);
     const idleMaterial = new THREE.MeshBasicMaterial({ color: '#ffd23f' });
     const buildingMeshes = new Map<number, { key: string; obj: THREE.Group }>();
     let season: Season | null = null;
@@ -1433,7 +1434,14 @@ export function VillageView() {
         }
         if (m) {
           m.visible = idle;
-          if (g) m.position.set(g.position.x, g.position.y + MARKER_CLEAR + Math.sin(t * 3 + v.id) * 0.03, g.position.z);
+          if (g)
+            placeIdleMarker(m.position, g.position, camera, {
+              named: uiRef.current.showNames && !uiRef.current.photo,
+              viewHeight: mount.clientHeight,
+              headClear: HEAD_CLEAR,
+              markerClear: MARKER_CLEAR,
+              bob: Math.sin(t * 3 + v.id),
+            });
           m.rotation.y = t * 2;
         }
       }
