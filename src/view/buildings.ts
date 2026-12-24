@@ -11,6 +11,7 @@ import { obbCorners, type Obb } from '../sim/geom';
 import type { DecorKind } from '../sim/decor';
 import type { Culture, GameState } from '../sim/state';
 import { motifGrid } from './embroidery';
+import { embroideredGoods } from './embroideredGoods';
 import { stitches } from './figureParts';
 import { houseStyleFor, type Home } from './houseStyles';
 import { DECOR_LOOKS, VINE_EARTH, VINE_LEAVES } from './looks';
@@ -95,6 +96,8 @@ export interface BuildingLook {
   young?: boolean;
   /** Whose house it is: its people decide how its parts look (see `houseStyles.ts`). */
   home?: Home;
+  /** For the embroidery workshop: whose costume file its goods are stitched from (see `embroideredGoods.ts`). */
+  stitchers?: string;
 }
 
 /** The fonó's own glass, so its windows can glow on winter evenings while the houses' glow follows the night. */
@@ -912,7 +915,7 @@ function sheepfold(g: THREE.Group, look: BuildingLook): void {
   }
 }
 
-/** The embroidery workshop: a whitewashed house whose windows have red-and-blue embroidered cloths hanging beneath them. */
+/** The embroidery workshop: a whitewashed house with stitched cloths under its windows and a pillow by its door. */
 function embroideryWorkshop(g: THREE.Group, look: BuildingLook): void {
   const hw = 0.25;
   const len = 0.6;
@@ -920,15 +923,9 @@ function embroideryWorkshop(g: THREE.Group, look: BuildingLook): void {
   part(g, box(hw * 2, wallH, len), mat('#ece3d0'), 0, wallH / 2, 0);
   gableRoof(g, hw, len, wallH, 0.26, roofMaterial('thatch', look.season), mat('#ece3d0', { side: THREE.DoubleSide }), 0.08);
   part(g, box(0.1, 0.255, 0.012), mat(DARK_WOOD, { map: 'planks' }), 0, 0.1275, -len / 2 - 0.006).name = 'door';
-  const colours = ['#b3213b', '#2f4f9a', '#b3213b'];
-  [-0.18, 0.04, 0.2].forEach((z, i) => {
-    for (const side of [-1, 1]) {
-      window(g, '#a83a32', side * (hw + 0.006), 0.19, z, (side * Math.PI) / 2);
-      const cloth = part(g, box(0.012, 0.11, 0.07), mat(colours[i], { rough: 0.9 }), side * (hw + 0.012), 0.095, z);
-      cloth.name = 'embroidery';
-      part(g, box(0.014, 0.012, 0.05), mat('#f3ead2'), side * (hw + 0.013), 0.1, z);
-    }
-  });
+  const windows = [-0.18, 0.04, 0.2];
+  for (const z of windows) for (const side of [-1, 1]) window(g, '#a83a32', side * (hw + 0.006), 0.19, z, (side * Math.PI) / 2);
+  embroideredGoods(g, look.stitchers ?? 'hungarian', hw, len, windows);
 }
 
 function woodcutterHut(g: THREE.Group, look: BuildingLook): void {
@@ -1179,7 +1176,7 @@ export function towerKey(tower: Building['tower']): string {
 
 export function buildingKey(b: Building, look: BuildingLook): string {
   const f = b.done ? 1 : Math.floor((b.progress / b.required) * 20) / 20;
-  return [b.kind, b.rot, f, look.season, look.familyColor, look.inhabited, look.festive, !!look.young, !!look.worn, towerKey(b.tower), JSON.stringify(b.house), usesLongHouse(b.house, houseStyleFor(look.home)) && longHouseModel() ? 'longhouse' : '', b.upgrade ? 'up' : '', look.decor?.kinds.length ? `${look.decor.culture}:${look.decor.kinds.join(',')}` : '', b.kind === 'house' && look.home ? `${look.home.culture}-${look.home.style ?? ''}` : ''].join('|');
+  return [b.kind, b.rot, f, look.season, look.familyColor, look.inhabited, look.festive, !!look.young, !!look.worn, towerKey(b.tower), JSON.stringify(b.house), usesLongHouse(b.house, houseStyleFor(look.home)) && longHouseModel() ? 'longhouse' : '', b.upgrade ? 'up' : '', look.decor?.kinds.length ? `${look.decor.culture}:${look.decor.kinds.join(',')}` : '', b.kind === 'house' && look.home ? `${look.home.culture}-${look.home.style ?? ''}` : '', b.kind === 'embroideryWorkshop' ? (look.stitchers ?? '') : ''].join('|');
 }
 
 /** A building's model with its plain static parts merged into a few meshes: one per material, not one per plank. */
