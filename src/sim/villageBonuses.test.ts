@@ -1,10 +1,11 @@
 import balance from './balance.json';
+import families from './families.json';
 import { claimIdentity, craftBonus, identityNeeds, isMixedVillage, styleMix } from './cultures';
 import { holdFestival } from './festival';
 import { dayYield, JOB_SPECS } from './jobs';
 import { marketPrice, neighbourToday, openMarket } from './market';
-import { neighbourStyle } from './regionalStyles';
-import { famePoints, recordBatch } from './fame';
+import { HUNGARIAN_STYLES, neighbourStyle } from './regionalStyles';
+import { addFame, famePoints, recordBatch } from './fame';
 import { outputsOf, recipes } from './workshops';
 import { addFinishedChurch, addHeldFestival } from './testing/identity';
 import { harvestOnly } from './testing/harvestOnly';
@@ -91,6 +92,9 @@ describe('a regional Hungarian identity', () => {
     expect(famePoints(s, 'embroidery')).toBeCloseTo(balance.fame.batchPoints * (1 + V.fameBoost));
     recordBatch(s, 'bread', true);
     expect(famePoints(s, 'bread')).toBeCloseTo(balance.fame.batchPoints);
+    const before = famePoints(s, 'embroidery');
+    addFame(s, 'embroidery', 10); // a prize or a sale counts the same way
+    expect(famePoints(s, 'embroidery') - before).toBeCloseTo(10 * (1 + V.fameBoost));
   });
 
   it('trades better with a neighbour of the same style', () => {
@@ -101,8 +105,8 @@ describe('a regional Hungarian identity', () => {
     const plain = marketPrice(s, neighbourToday(s, i), 'wood', 'sell');
     s.identityStyle = neighbourStyle(s, s.neighbours[i]);
     expect(marketPrice(s, neighbourToday(s, i), 'wood', 'sell')).toBeGreaterThan(plain);
-    s.identityStyle = 'marosKukullo';
-    if (neighbourStyle(s, s.neighbours[i]) !== 'marosKukullo') expect(marketPrice(s, neighbourToday(s, i), 'wood', 'sell')).toBe(plain);
+    s.identityStyle = HUNGARIAN_STYLES.find((st) => st !== neighbourStyle(s, s.neighbours[i]))!;
+    expect(marketPrice(s, neighbourToday(s, i), 'wood', 'sell')).toBe(plain);
   });
 });
 
@@ -129,9 +133,12 @@ describe('a mixed village', () => {
     const before = V.mixedTradeBonus;
     const price = () => marketPrice(s, neighbourToday(s, i), 'wood', 'sell');
     const withBonus = price();
-    V.mixedTradeBonus = 0;
-    expect(withBonus).toBeGreaterThan(price());
-    V.mixedTradeBonus = before;
+    try {
+      V.mixedTradeBonus = 0;
+      expect(withBonus).toBeGreaterThan(price());
+    } finally {
+      V.mixedTradeBonus = before;
+    }
   });
 
   it('has one family more to choose from after a festival, and no more to welcome', () => {
@@ -146,5 +153,27 @@ describe('a mixed village', () => {
     const b = offer(mixed());
     expect(b.candidates.length).toBe(a.candidates.length + V.mixedExtraCandidates);
     expect(b.picks).toBe(a.picks);
+  });
+
+  it('draws its extra family after the pretty village’s, so it takes no name from that one', () => {
+    const picks = (s: GameState) => {
+      addFinishedChurch(s, 'green');
+      s.resources.food = 1000;
+      s.festival.feast = 140;
+      // Names are left for the three the festival offers and the pretty village's one, no more.
+      const plain = Object.values(families.surnames).flatMap((list) => (list as { surname: string; fame?: boolean }[]).filter((x) => !x.fame).map((x) => x.surname));
+      const used = new Set(s.families.map((f) => f.surname));
+      for (const surname of plain.filter((n) => !used.has(n)).slice(4)) s.families.push({ ...s.families[0], id: s.nextId++, surname, leftOnDay: 0 });
+      holdFestival(s, 'harvest');
+      return s.festival.offer!.picks;
+    };
+    const beauty = { ...balance.beauty };
+    try {
+      balance.beauty.newcomerFloor = 0;
+      balance.beauty.newcomerPerHouse = 0;
+      expect(picks(mixed())).toBe(picks(village()));
+    } finally {
+      Object.assign(balance.beauty, beauty);
+    }
   });
 });

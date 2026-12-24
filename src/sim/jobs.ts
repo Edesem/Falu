@@ -1,8 +1,7 @@
-import { recoveryBonus } from './cultures';
+import { recoveryBonus, craftBonus } from './cultures';
 import { purchaseBonus } from './upgrades';
 import { staysPut } from './orders';
 import balance from './balance.json';
-import { craftBonus } from './cultures';
 import { folkRegionYield } from './folkRegions';
 import { jobCapacity, storageCap } from './building';
 import { NODE_JOBS, drawFromNodes, nodesInReach } from './nodeWork';

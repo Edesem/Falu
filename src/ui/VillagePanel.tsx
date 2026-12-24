@@ -25,7 +25,9 @@ const TABS: { id: string; label: string; icon: IconName; render: () => ReactNode
 ];
 
 /** The Hungarian styles with enough of the people to be claimed as the village's own. */
-const claimableStyles = (s: GameState) => HUNGARIAN_STYLES.filter((st) => s.identityStyle !== st && canClaim(s, 'hungarian', st));
+const claimableStyles = (s: GameState, mix = styleMix(s)) =>
+  // By share first: only a style with most of the people is worth the rest of the check.
+  HUNGARIAN_STYLES.filter((st) => s.identityStyle !== st && (mix[st] ?? 0) >= balance.cultures.identityShare - 1e-9 && canClaim(s, 'hungarian', st));
 
 const claimable = (s: GameState) => CULTURES.some((c) => canClaim(s, c)) || claimableStyles(s).length > 0;
 
@@ -251,8 +253,9 @@ function People() {
   const needs = leading && leading !== state.identity && !canClaim(state, leading) ? identityNeeds(state, leading) : undefined;
   const hint = churchHint(state);
   const title = state.identity ? `${identityName(state)} village` : claimable(state) ? 'Ready for an identity' : 'Mixed village';
-  const styles = Object.entries(styleMix(state)).sort(([, a], [, b]) => b - a) as [HungarianStyle, number][];
-  const ready = claimableStyles(state);
+  const styleShares = styleMix(state);
+  const styles = Object.entries(styleShares).sort(([, a], [, b]) => b - a) as [HungarianStyle, number][];
+  const ready = claimableStyles(state, styleShares);
   return (
     <>
       <Heading title={title} about="identity">

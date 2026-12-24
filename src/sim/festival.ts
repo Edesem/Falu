@@ -592,8 +592,6 @@ export function holdFestival(state: GameState, id = 'harvest'): void {
     return !!c;
   };
   for (let i = 0; i < offered; i++) draw();
-  // A mixed village draws all sorts: it has more to choose from, though it welcomes no more.
-  if (isMixedVillage(state)) for (let i = 0; i < balance.cultures.village.mixedExtraCandidates; i++) draw();
   // A famous product draws one more family who wants that trade, and the village may welcome one more.
   const taken = takenSurnames(state, candidates);
   const trades = famous
@@ -607,6 +605,9 @@ export function holdFestival(state: GameState, id = 'harvest'): void {
   if (beautyOf(state) >= newcomerBeauty(state)) {
     if (draw()) picks += 1;
   }
+  // A mixed village draws all sorts: it has more to choose from, though it welcomes no more. Drawn last, so it takes no
+  // family name the draws above need.
+  if (isMixedVillage(state)) for (let i = 0; i < balance.cultures.village.mixedExtraCandidates; i++) draw();
   if (candidates.length === 0) return;
   picks = Math.min(picks, candidates.length);
   state.festival.offer = { candidates, picks };

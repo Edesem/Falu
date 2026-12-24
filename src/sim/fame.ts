@@ -65,7 +65,9 @@ export function addFame(state: GameState, id: string, points: number): void {
   if (!canBeFamous(id) || points <= 0) return;
   const r = record(state, id);
   const before = levelOf(r.points);
-  r.points += points;
+  // A village known for this craft wins its name faster, however the points are won.
+  const trade = productDefs()[id].trade as WorkJob | undefined;
+  r.points += points * (1 + (trade && craftBonus(state, trade) > 1 ? balance.cultures.village.fameBoost : 0));
   r.lastMade = Math.max(r.lastMade ?? 0, state.day); // fame won today (a sale, a prize) starts a new year of grace
   const level = levelOf(r.points);
   if (level > before) {
@@ -78,10 +80,7 @@ export function addFame(state: GameState, id: string, points: number): void {
 export function recordBatch(state: GameState, id: string, full: boolean): void {
   if (!canBeFamous(id)) return;
   record(state, id).lastMade = state.day;
-  // A village known for this craft wins its name faster.
-  const trade = productDefs()[id].trade as WorkJob | undefined;
-  const boost = trade && craftBonus(state, trade) > 1 ? balance.cultures.village.fameBoost : 0;
-  if (full) addFame(state, id, F.batchPoints * (1 + boost));
+  if (full) addFame(state, id, F.batchPoints);
 }
 
 /** Units sold at market: a point for every `salesPerPoint`, the rest carried towards the next. */
