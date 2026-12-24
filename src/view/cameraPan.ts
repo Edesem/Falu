@@ -144,6 +144,14 @@ export function appliesOnRelease(down: { x: number; y: number; mayPan: boolean }
   return button === 0 && !!down && (!down.mayPan || isClick(down, up));
 }
 
+/**
+ * A mouse sends `pointerup` only for the last button let go. The left one let go while another is still held arrives as a
+ * `pointermove` naming it, with it gone from `buttons`.
+ */
+export function leftLetGoInChord(e: { button: number; buttons: number }): boolean {
+  return e.button === 0 && (e.buttons & 1) === 0;
+}
+
 /** A right press released where it started (not a drag to turn the camera): an order, as in classic strategy games. */
 export function ordersOnRelease(
   down: { x: number; y: number } | null,
