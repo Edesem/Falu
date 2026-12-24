@@ -391,7 +391,7 @@ The question that runs the whole game is gentle: **do we have enough food and wo
 
 ## Specialise or do a bit of everything (built for bread, cheese, embroidery and wine: #450 to #454, #60)
 
-Any village can make anything. The land just makes some things cheaper, and you can always trade for the rest.
+Any village can make anything. The land just makes some things cheaper, and market day trades the basic goods and the products the village has learned to make (decided December 2026: the rest stay hidden).
 
 | Product | Easiest in | What it needs | Good for |
 | --- | --- | --- | --- |
