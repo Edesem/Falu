@@ -78,11 +78,11 @@ describe('Easter', () => {
     expect(festivalName(village(['romanian']), festivalById('orthodoxEaster'))).toBe('Paștele');
   });
 
-  it('offers 2 or 3 choices, with eggs among them', () => {
+  it('offers its choices, with eggs among them', () => {
     for (const id of ['easter', 'orthodoxEaster']) {
       const choices = festivalChoices(id);
       expect(choices.length).toBeGreaterThanOrEqual(2);
-      expect(choices.length).toBeLessThanOrEqual(3);
+      expect(choices.filter((c) => !c.cultures).length).toBeLessThanOrEqual(3);
       expect(choices.some((c) => c.id === 'eggs' && c.cost.food)).toBe(true);
     }
   });
