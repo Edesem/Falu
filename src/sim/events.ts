@@ -1,4 +1,5 @@
 export { isGone } from './away';
+import { courtNewcomers } from './rivals';
 import { endRound, endTask, orderVillager, homeDoor } from './orders';
 import balance from './balance.json';
 import data from './events.json';
@@ -301,6 +302,7 @@ function applyEffect(state: GameState, e: EventEffect, visit: Visit): void {
         if (!candidate) return;
         state.settlers = candidate;
         addLog(state, 'people', `The ${candidate.surname} family asks to settle in the empty house.`);
+        courtNewcomers(state); // now, not tonight: otherwise they are welcomed before the rival has asked
       }
       return;
     case 'upgrade':

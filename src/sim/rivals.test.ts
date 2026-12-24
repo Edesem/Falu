@@ -2,7 +2,7 @@ import balance from './balance.json';
 import { YEAR_DAYS } from './calendar';
 import { applyCommand } from './commands';
 import { askToSettle } from './festival';
-import { optionProblem } from './events';
+import { eventById, optionProblem, triggerEvent } from './events';
 import { openMarket } from './market';
 import { hireableTrades, hireProblem } from './purchases';
 import { courtNewcomers, hireFirst, hiredAway, rival } from './rivals';
@@ -129,6 +129,24 @@ describe('courting newcomers', () => {
     s.regional = { quietUntil: s.day + 2 };
     const option = { label: 'x', effects: [{ kind: 'newcomer' as const }] };
     expect(optionProblem(s, option as never)).toMatch(/so soon/);
+  });
+
+  it('invites a family an event brings, the moment it asks', () => {
+    let tries = 0;
+    for (;;) {
+      const s = village();
+      s.rngSeed += tries++;
+      expect(triggerEvent(s, 'wandering-craftsman')).toBeNull();
+      const option = eventById('wandering-craftsman')!.options.findIndex((o) => o.effects.some((e) => e.kind === 'newcomer'));
+      s.resources = { ...s.resources, food: 500, wood: 500, stone: 500, coins: 500 };
+      expect(applyCommand(s, { type: 'answerEvent', option: option as 0 | 1 })).toBeNull();
+      const t = structuredClone(s);
+      t.regional = {};
+      courtNewcomers(t);
+      if (!t.regional.courted) continue; // this family is not invited: try another
+      expect(s.regional?.courted?.surname).toBe(s.settlers!.surname);
+      return;
+    }
   });
 
   it('is called off when Ambitious is left, and survives a save', () => {
