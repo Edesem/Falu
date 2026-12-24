@@ -9,6 +9,8 @@ import { pathSamples } from '../paths';
 import { buildingCost, startPlot, canAfford, plotBuilt, plotHousePose, storageCap } from '../building';
 import { calendarOf } from '../calendar';
 import { applyCommand } from '../commands';
+import { foundNeighbours } from '../neighbourSites';
+import { villageCentre } from '../orders';
 import { BUILDING_SPECS, type BuildingKind } from '../map';
 import { activeFamilies, createInitialState, type GameState, type WorkJob } from '../state';
 import { eventById } from '../events';
@@ -145,6 +147,16 @@ function scout(s: GameState): void {
   applyCommand(s, { type: 'orderVillager', villagerId: walker.id, target: { type: 'point', x, y } });
 }
 
+/** With no neighbour known, sends someone idle to the nearest one once the first market day has passed by, as a player following the trader's hint would. */
+function findNeighbour(s: GameState): void {
+  if (s.day < balance.market.daysOfSeason[0] - 1 || foundNeighbours(s).length || s.villagers.some((v) => v.task?.type === 'go')) return;
+  const [cx, cy] = villageCentre(s);
+  const away = (n: { x: number; y: number }) => Math.hypot(n.x - cx, n.y - cy);
+  const [nearest] = [...s.neighbours].sort((a, b) => away(a) - away(b));
+  const walker = s.villagers.find((v) => v.age >= 15 && !v.task && v.job === 'idle');
+  if (walker) applyCommand(s, { type: 'orderVillager', villagerId: walker.id, target: { type: 'point', x: nearest.x, y: nearest.y } });
+}
+
 /** A big feast for the harvest; a modest one for the other festivals, and only while it leaves enough for the winter. */
 function setFeast(s: GameState): void {
   const next = s.festival.next?.id;
@@ -165,6 +177,7 @@ function playDay(s: GameState): void {
   s.festival.result = undefined;
   setFeast(s);
   for (const { kind } of BUILD_PLAN) tryBuild(s, kind);
+  findNeighbour(s);
   // A building site needs hands: staff the jobs only while there is none, and release a worker when nobody is free to build it.
   const site = openSites(s).length > 0;
   const free = s.villagers.some((v) => v.age >= 15 && !v.task && v.job === 'idle');

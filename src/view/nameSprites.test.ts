@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import * as THREE from 'three';
 import { OVERLAY_LAYER } from './aoLayer';
+import { villageBadges } from './nameBadge';
 import { NameOverlay, NameSprites } from './nameSprites';
+import { createInitialState } from '../sim/state';
 
 const fillText = vi.fn();
 const drawImage = vi.fn();
@@ -189,5 +191,15 @@ describe('NameOverlay (names in the pixel look)', () => {
 
   it('never takes the pointer from the view under it', () => {
     expect(new NameOverlay().canvas.style.pointerEvents).toBe('none');
+  });
+});
+
+describe('neighbouring villages', () => {
+  it('are named where they stand once found, and not before', () => {
+    const state = createInitialState(1);
+    expect(villageBadges(state)).toEqual([]);
+    const n = state.neighbours[1];
+    n.foundOn = 0;
+    expect(villageBadges(state)).toEqual([{ id: 1, text: n.name, x: n.x, z: n.y }]);
   });
 });

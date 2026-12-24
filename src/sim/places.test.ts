@@ -190,6 +190,7 @@ describe('a walk that ends overnight', () => {
     for (const day of [balance.market.daysOfSeason[0], balance.daysPerSeason]) {
       const store = new GameStore(fresh());
       const s = store.state;
+      s.neighbours[0].foundOn = 0; // so that there is a market day
       s.day = day;
       while (calendarOf(s.day + 1).dayOfSeason !== (day === balance.daysPerSeason ? 1 : balance.market.daysOfSeason[0])) s.day++;
       if (day !== balance.daysPerSeason) s.families.push({ ...s.families[0], id: 99 }, { ...s.families[0], id: 98 });
