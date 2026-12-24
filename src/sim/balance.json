@@ -735,6 +735,12 @@
   },
   "cultures": {
     "identityShare": 0.6,
+    "identityChurches": {
+      "hungarian": ["reformedChurch", "catholicChurch", "unitarianChurch"],
+      "romanian": ["orthodoxChurch", "greekCatholicChurch"],
+      "saxon": ["lutheranChurch"],
+      "roma": ["reformedChurch", "catholicChurch", "unitarianChurch", "lutheranChurch", "orthodoxChurch", "greekCatholicChurch"]
+    },
     "saxonFamiliesForPerks": 2,
     "saxonBuildDiscount": 0.15,
     "partialPerk": 0.5,

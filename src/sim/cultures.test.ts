@@ -3,6 +3,8 @@ import { applyCommand } from './commands';
 import { markPlot, addBuilding, applyBuilderWork, plotHousePose, storageCap } from './building';
 import { activePerks, cultureMix, effectiveBuildingCost, recoveryBonus } from './cultures';
 import { welcomeFamily } from './festival';
+import type { BuildingKind } from './map';
+import { addFinishedChurch, addHeldFestival } from './testing/identity';
 import { createFullVillage, type Culture, type GameState } from './state';
 import { advanceDay } from './tick';
 import { workerOutputMultiplier } from './jobs';
@@ -32,11 +34,68 @@ describe('culture mix', () => {
 });
 
 describe('identity claim', () => {
+  const claim = (s: GameState, culture: Culture = 'hungarian') => applyCommand(s, { type: 'claimIdentity', culture });
+  /** A village where the share is met, with no church and no festival yet. */
+  function hungarianVillage(): GameState {
+    const s = createFullVillage();
+    addFamily(s, 'hungarian', 'Halász', 4);
+    return s;
+  }
+
   it('needs 60% of villagers to share one culture', () => {
     const s = createFullVillage();
-    expect(applyCommand(s, { type: 'claimIdentity', culture: 'hungarian' })).toMatch(/60%/);
+    addFinishedChurch(s, 'reformedChurch');
+    addHeldFestival(s);
+    expect(claim(s)).toMatch(/60%/);
     addFamily(s, 'hungarian', 'Halász', 4);
-    expect(applyCommand(s, { type: 'claimIdentity', culture: 'hungarian' })).toBeNull();
+    expect(claim(s)).toBeNull();
+    expect(s.identity).toBe('hungarian');
+  });
+
+  it('needs a finished church of that culture', () => {
+    const s = hungarianVillage();
+    addHeldFestival(s);
+    expect(claim(s)).toMatch(/church/);
+    addFinishedChurch(s, 'orthodoxChurch');
+    expect(claim(s)).toMatch(/church/);
+    addFinishedChurch(s, 'unitarianChurch');
+    s.buildings[s.buildings.length - 1].done = false;
+    expect(claim(s)).toMatch(/church/);
+    s.buildings[s.buildings.length - 1].done = true;
+    expect(claim(s)).toBeNull();
+  });
+
+  it('needs a festival that was held, from that culture’s calendar', () => {
+    const s = hungarianVillage();
+    addFinishedChurch(s, 'catholicChurch');
+    expect(claim(s)).toMatch(/festival/);
+    s.festival.history = [{ id: 'harvest', day: 1, held: false, score: 0 }];
+    expect(claim(s)).toMatch(/festival/);
+    addHeldFestival(s, 'orthodoxEaster');
+    expect(claim(s)).toMatch(/festival/);
+    addHeldFestival(s, 'easter');
+    expect(claim(s)).toBeNull();
+  });
+
+  it.each<[Culture, BuildingKind]>([
+    ['hungarian', 'reformedChurch'],
+    ['romanian', 'greekCatholicChurch'],
+    ['romanian', 'orthodoxChurch'],
+    ['saxon', 'lutheranChurch'],
+    ['roma', 'orthodoxChurch'],
+    ['roma', 'catholicChurch'],
+  ])('a %s village can claim with a %s', (culture, church) => {
+    const s = createFullVillage();
+    for (const f of s.families) f.culture = culture;
+    addFinishedChurch(s, church);
+    addHeldFestival(s);
+    expect(claim(s, culture)).toBeNull();
+  });
+
+  it('keeps an identity already claimed when the church is gone', () => {
+    const s = hungarianVillage();
+    s.identity = 'hungarian';
+    advanceDay(s);
     expect(s.identity).toBe('hungarian');
   });
 });
