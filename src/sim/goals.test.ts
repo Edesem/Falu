@@ -440,7 +440,24 @@ describe('goals that come back', () => {
   it('asks for more each time, up to the most raises in balance.json', () => {
     const plant = (times: number) => startGoal(doneFor('plantTrees', times), 'plantTrees').target;
     expect([0, 1, 2, 3, 4, 5, 6].map(plant)).toEqual([10, 13, 15, 18, 20, 20, 20]);
-    expect(startGoal(doneFor('skilledWoodcutter', 4), 'skilledWoodcutter').target).toBe(80);
+  });
+
+  it('never asks for more skill than anyone can reach', () => {
+    const most = balance.work.maxSkill * 100;
+    for (const id of ['skilledWoodcutter', 'skilledFarmer']) {
+      expect([0, 1, 2, 4].map((n) => startGoal(doneFor(id, n), id).target)).toEqual([40, most, most, most]);
+    }
+  });
+
+  it('brings a saved skill goal that asks too much down to what can be reached', () => {
+    const s = createInitialState(3);
+    s.goals.active = [];
+    const g = startGoal(s, 'skilledWoodcutter');
+    g.target = 60;
+    g.text = 'A woodcutter with 60% skill';
+    const [loaded] = deserialize(serialize(s)).goals.active.filter((x) => x.id === 'skilledWoodcutter');
+    expect(loaded.target).toBe(50);
+    expect(loaded.text).toBe('A woodcutter with 50% skill');
   });
 
   it('raises a stockpile target and keeps it round', () => {
