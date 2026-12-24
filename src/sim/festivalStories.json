@@ -44,7 +44,7 @@
     ],
     "stMartin": [
       {"text": "The village sat down to eat together on St Martin's Day.", "source": null},
-      {"text": "There was roast goose on the long table.", "when": ["geese"], "source": null}
+      {"text": "There was roast goose on the long table.", "when": ["geese", "ownGeese"], "source": null}
     ]
   }
 }

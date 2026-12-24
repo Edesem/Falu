@@ -70,7 +70,7 @@ describe("St Martin's Day", () => {
   it('offers geese, a longer table, fresh bread, a cheese board and new wine as choices that raise the score', () => {
     const choices = festivalChoices('stMartin');
     expect(choices.length).toBeGreaterThanOrEqual(2);
-    expect(choices.length).toBeLessThanOrEqual(5); // the cheese board and new wine are product sinks, listed once learned (#452, #60)
+    expect(choices.length).toBeLessThanOrEqual(6); // our own geese, the cheese board and new wine are product sinks, listed once learned (#452, #60)
     expect(choices.some((c) => c.part === 'feast')).toBe(true);
     expect(choices.some((c) => c.part === 'decor')).toBe(true);
   });
@@ -166,5 +166,40 @@ describe('choices that cost a product', () => {
     const s = village();
     s.festival.prepared = { stMartin: ['cheese'] };
     expect(offered(s)).toContain('cheese');
+  });
+});
+
+describe("St Martin's geese from the village's own pen", () => {
+  /** A village that keeps geese, on a day before St Martin's when the table is being got ready. */
+  function keeping(): GameState {
+    const s = village();
+    s.day = AUTUMN + 5;
+    s.festival.next = { id: 'stMartin', day: AUTUMN + festivalById('stMartin').day - 1 };
+    s.progression.taken.push('goosePen');
+    s.products.geese = 5;
+    s.resources.coins = 100;
+    return s;
+  }
+  const offered = (s: GameState) => offeredChoices(s, 'stMartin').map((c) => c.id);
+
+  it('are offered beside the bought ones, only to a village that keeps them', () => {
+    expect(offered(village())).not.toContain('ownGeese');
+    expect(offered(keeping())).toEqual(expect.arrayContaining(['geese', 'ownGeese']));
+  });
+
+  it('cost four geese and add more to the feast than bought ones', () => {
+    const s = keeping();
+    const before = festivalScore(s, 'stMartin').feast;
+    expect(applyCommand(s, { type: 'prepareFestival', festival: 'stMartin', choice: 'ownGeese' })).toBeNull();
+    expect(s.products.geese).toBe(1);
+    expect(festivalScore(s, 'stMartin').feast).toBe(before + 50);
+    expect(applyCommand(s, { type: 'unprepareFestival', festival: 'stMartin', choice: 'ownGeese' })).toBeNull();
+    expect(s.products.geese).toBe(5);
+  });
+
+  it.each([['geese', 'ownGeese'], ['ownGeese', 'geese']])('rule each other out: %s then %s', (first, second) => {
+    const s = keeping();
+    expect(applyCommand(s, { type: 'prepareFestival', festival: 'stMartin', choice: first })).toBeNull();
+    expect(applyCommand(s, { type: 'prepareFestival', festival: 'stMartin', choice: second })).toBe('The geese for the table are already seen to');
   });
 });

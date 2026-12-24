@@ -1,5 +1,6 @@
+import type { GameState } from '../sim/state';
 import { clashProblem, festivalById, festivalChoices, festivalOrHarvest, offeredChoices, festivalExpectation, festivalName, otherFestivalNames, festivalReadiness, festivalWarnings, upcomingFestivals } from '../sim/festival';
-import { stockOf } from '../sim/workshops';
+import { isProduct, productDefs, stockOf } from '../sim/workshops';
 import { fairInfo, hostName } from '../sim/regionalFair';
 import { useGame } from './useGame';
 import { SCORE_PART_LABELS } from './labels';
@@ -8,6 +9,14 @@ import { PressLine } from './PressLine';
 import { EmbroideryLine } from './EmbroideryLine';
 import { LucaChairSection } from './LucaChairSection';
 import { Icon } from './icons';
+
+/** How much is in store of what the stock bar does not show, for a choice that uses it up. */
+function unseenStock(state: GameState, cost: Partial<Record<string, number>>): string {
+  return Object.keys(cost)
+    .filter((r) => isProduct(r) && !productDefs()[r].shown)
+    .map((r) => ` · ${Math.floor(stockOf(state, r))} in store`)
+    .join('');
+}
 
 export function FestivalPanel() {
   const game = useGame();
@@ -79,7 +88,7 @@ export function FestivalPanel() {
                 disabled={clashProblem(state, nextId!, c) !== null || Object.entries(c.cost).some(([r, n]) => stockOf(state, r) < (n ?? 0))}
                 onClick={() => game.dispatch({ type: 'prepareFestival', festival: nextId!, choice: c.id })}
               >
-                {c.label} (+{c.points} {SCORE_PART_LABELS[c.part]})
+                {c.label} (+{c.points} {SCORE_PART_LABELS[c.part]}){unseenStock(state, c.cost)}
               </button>
             ),
           )}
