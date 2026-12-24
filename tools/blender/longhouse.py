@@ -29,12 +29,12 @@ HW = 0.23  # half width of the walls
 L = 0.8  # wall length
 PLINTH_H = 0.045
 OE = 0.11  # roof overhang along the long sides (gives the porch its shade)
-OF = 0.12  # roof overhang over the porch gable (front)
-OB = 0.04  # roof overhang at the back gable
+OF = 0.12  # roof overhang at the porch end (front)
+OB = 0.11  # roof overhang at the back end
 TAN = 1.1  # roof slope (about 48 degrees: steep, so thatch sheds rain)
 T = 0.03  # thatch thickness, measured square to the slope
 YE = 0.30  # height of the top of the thatch at the eave line
-XE = HW + OE
+XE = HW + OE  # half width of the roof; a hipped end slopes back as far as this to the ridge
 YR = YE + XE * TAN  # ridge height
 VT = T * math.sqrt(1 + TAN * TAN)  # thickness measured straight down
 WALL_H = YE - VT + OE * TAN + 0.003  # walls run up to the underside of the thatch
@@ -44,7 +44,8 @@ PORCH_D = 0.11  # how far the porch sticks out of the wall
 BEAM_H = 0.247
 POST_X = [-0.22 + i * (HW + 0.08 + 0.22) / 3 for i in range(4)]  # posts along the front porch
 POST_Z = [-(L / 2 + PORCH_D) + i * (L / 2 + PORCH_D + 0.07) / 3 for i in range(4)]  # posts along the right side porch
-BOARD_BOTTOM = BEAM_H + 0.012
+RIDGE_Z0 = Z_FRONT + XE  # where the ridge begins and ends: the ends are hipped at the sides' own slope
+RIDGE_Z1 = Z_BACK - XE
 
 
 def G(x, h, z):
@@ -139,9 +140,10 @@ def thatch_colour(co, kind):
 
 
 def build_roof(parts):
+    """A hipped roof: two long slopes and two ends, all as steep, meeting in rolled hips."""
     bm = parts.bm('thatch')
     kind_layer = bm.verts.layers.int.new('kind')
-    NS, NV, COURSES = 14, 44, 9
+    NS, COURSES = 14, 9
     top_faces, skirt_faces, under_faces = [], [], []
 
     def nz(p, k):
@@ -152,88 +154,92 @@ def build_roof(parts):
         v[kind_layer] = kind
         return v
 
-    for side in (1, -1):
-        A = Vector((side * XE, YE))
-        R = Vector((0.0, YR))
-        slope = (R - A).normalized()
-        n = Vector((side * TAN, 1.0)).normalized()
-        down = -slope
+    front, back = Vector((0.0, YR, RIDGE_Z0)), Vector((0.0, YR, RIDGE_Z1))
+    corners = {(x, z): Vector((x * XE, YE, Z_FRONT if z < 0 else Z_BACK)) for x in (1, -1) for z in (1, -1)}
+    # Each slope: its eave's two ends, the two points of the ridge they rise to, and the way it faces.
+    slopes = [
+        (corners[1, -1], corners[1, 1], front, back, Vector((TAN, 1.0, 0.0)), 44),
+        (corners[-1, -1], corners[-1, 1], front, back, Vector((-TAN, 1.0, 0.0)), 44),
+        (corners[-1, -1], corners[1, -1], front, front, Vector((0.0, 1.0, -TAN)), 30),
+        (corners[-1, 1], corners[1, 1], back, back, Vector((0.0, 1.0, TAN)), 30),
+    ]
+    for e0, e1, r0, r1, normal, NV in slopes:
+        n = normal.normalized()
+        down = ((e0 + e1) / 2 - (r0 + r1) / 2).normalized()
         grid = []
         for i in range(NS + 1):
             s = i / NS
+            # An end slope closes to one point at the ridge.
+            if i == NS and r0 == r1:
+                grid.append([vert(tuple(r0 + n * 0.0065), 0)] * (NV + 1))
+                continue
             row = []
             for j in range(NV + 1):
-                z = Z_FRONT + (Z_BACK - Z_FRONT) * j / NV
-                base = A + (R - A) * s
-                x, h = base.x, base.y
-                # Ragged eave and verges, like hand-trimmed thatch.
+                t = j / NV
+                p = e0.lerp(e1, t).lerp(r0.lerp(r1, t), s)
+                # Ragged eave, like hand-trimmed thatch.
                 if i == 0:
-                    rag = (nz((x, h, z), 55) * 0.5 + 0.5) * 0.016
-                    x += down.x * rag
-                    h += down.y * rag
-                if j == 0:
-                    z -= (nz((x, h, z), 60) * 0.5 + 0.5) * 0.01
-                if j == NV:
-                    z += (nz((x, h, z), 60) * 0.5 + 0.5) * 0.008
+                    p = p + down * ((nz(p, 55) * 0.5 + 0.5) * 0.016)
                 f = (s * COURSES) % 1.0
-                bump = 0.0065 * f + 0.0045 * nz((x, h, z), 42)
+                bump = 0.0065 * f + 0.0045 * nz(p, 42)
                 bump += 0.014 * max(0.0, 1 - s / 0.11) ** 2  # the rolled, thick eave
-                x += n.x * bump
-                h += n.y * bump
-                row.append(vert((x, h, z), 0))
+                row.append(vert(tuple(p + n * bump), 0))
             grid.append(row)
         for i in range(NS):
             for j in range(NV):
-                top_faces.append(bm.faces.new((grid[i][j], grid[i][j + 1], grid[i + 1][j + 1], grid[i + 1][j])))
-
-        def below(v, extra=0.0):
-            # The point square under a top vertex, T below the surface.
-            co = v.co
-            x, h, z = co.x, co.z, -co.y
-            d = T + extra
-            return (x - n.x * d, h - n.y * d, z)
+                quad = list(dict.fromkeys((grid[i][j], grid[i][j + 1], grid[i + 1][j + 1], grid[i + 1][j])))
+                face = bm.faces.new(quad)
+                face.smooth = True
+                top_faces.append((face, n))
 
         # Eave edge: thick face between the top ring and a ring underneath it.
-        ring = [vert(below(grid[0][j], 0.006 * (nz((j, side, 0.5), 3) * 0.5 + 0.5)), 1) for j in range(NV + 1)]
+        def below(v, j):
+            co = v.co
+            x, h, z = co.x, co.z, -co.y
+            d = T + 0.006 * (nz((j, n.x + n.z * 2, 0.5), 3) * 0.5 + 0.5)
+            return (x - n.x * d, h - n.y * d, z - n.z * d)
+
+        ring = [vert(below(grid[0][j], j), 1) for j in range(NV + 1)]
         for j in range(NV):
-            skirt_faces.append(bm.faces.new((grid[0][j], grid[0][j + 1], ring[j + 1], ring[j])))
-        # Verges (front and back edges of the roof).
-        for j in (0, NV):
-            under_ring = [vert(below(grid[i][j]), 1) for i in range(NS + 1)]
-            for i in range(NS):
-                skirt_faces.append(bm.faces.new((grid[i][j], grid[i + 1][j], under_ring[i + 1], under_ring[i])))
-        # Underside: one flat panel, seen only from the porch.
-        b0 = A - n * T
-        b1 = R - n * T
-        u = [vert((b0.x, b0.y, Z_FRONT), 2), vert((b0.x, b0.y, Z_BACK), 2), vert((b1.x, b1.y, Z_BACK), 2), vert((b1.x, b1.y, Z_FRONT), 2)]
-        under_faces.append(bm.faces.new(u))
-        for f in top_faces[-NS * NV :]:
-            f.smooth = True
+            skirt_faces.append((bm.faces.new((grid[0][j], grid[0][j + 1], ring[j + 1], ring[j])), n))
+        # Underside: one flat panel a slope, seen only from the porch. Straight down, so the four meet.
+        drop = Vector((0.0, VT, 0.0))
+        under = list(dict.fromkeys(tuple(p - drop) for p in (e0, e1, r1, r0)))
+        under_faces.append(bm.faces.new([vert(p, 2) for p in under]))
 
     # Faces were made in arbitrary winding: point each one the way it should face.
-    def orient(faces, expected):
-        for f in faces:
-            f.normal_update()
-            if f.normal.dot(expected(f)) < 0:
-                f.normal_flip()
+    def orient(face, expected):
+        face.normal_update()
+        if face.normal.dot(expected) < 0:
+            face.normal_flip()
 
-    def top_expect(f):
-        c = f.calc_center_median()
-        return Vector((math.copysign(TAN, c.x), 0.0, 1.0))  # blender x, y, z=up
+    # In Blender's axes: x, y (= -z), z up.
+    for face, n in top_faces:
+        orient(face, Vector((n.x, -n.z, n.y)))
+    for face, n in skirt_faces:
+        orient(face, Vector((n.x, -n.z, 0.0)))
+        face.smooth = True
+    for face in under_faces:
+        orient(face, Vector((0.0, 0.0, -1.0)))
 
-    orient(top_faces, top_expect)
-    orient(skirt_faces, lambda f: f.calc_center_median() - Vector((0.0, (Z_FRONT + Z_BACK) / -2, 0.35)))
-    orient(under_faces, lambda f: Vector((0.0, 0.0, -1.0)))
-    for f in skirt_faces:
-        f.smooth = True
+    # Rolled bundles of straw along the ridge and down the four hips.
+    def roll(a, b, radius):
+        along = (b - a).normalized()
+        side = along.cross(Vector((0.0, 1.0, 0.0))).normalized()
+        up = side.cross(along)
+        rings = []
+        for end in (a - along * 0.004, b + along * 0.004):
+            points = [end + side * (math.cos(k / 8 * math.tau) * radius) + up * (math.sin(k / 8 * math.tau) * radius) for k in range(8)]
+            rings.append([vert(tuple(p), 3) for p in points])
+        faces = [bm.faces.new(rings[0]), bm.faces.new(rings[1][::-1])]
+        for k in range(8):
+            faces.append(bm.faces.new((rings[0][k], rings[0][(k + 1) % 8], rings[1][(k + 1) % 8], rings[1][k])))
+        bmesh.ops.recalc_face_normals(bm, faces=faces)
 
-    # Ridge cap: a rolled bundle of straw along the top.
-    r = 0.026
-    ridge = [(math.cos(a / 8 * math.tau) * r, YR + 0.004 + math.sin(a / 8 * math.tau) * r) for a in range(8)]
-    n_before = len(bm.verts)
-    parts.prism('thatch', ridge, Z_FRONT - 0.004, Z_BACK + 0.004)
-    for v in list(bm.verts)[n_before:]:
-        v[kind_layer] = 3
+    lift = Vector((0.0, 0.004, 0.0))
+    roll(front + lift, back + lift, 0.026)
+    for (x, z), corner in corners.items():
+        roll(corner + lift * 2, (front if z < 0 else back) + lift, 0.02)
 
     # Vertex colours (linear, per corner) from where each vertex is.
     col = bm.loops.layers.float_color.new('Col')
@@ -241,48 +247,6 @@ def build_roof(parts):
         for lp in f.loops:
             c = thatch_colour(lp.vert.co, lp.vert[kind_layer])
             lp[col] = (c[0], c[1], c[2], 1.0)
-
-
-# ---- Gable ends ------------------------------------------------------------------------
-
-def under_roof(x):
-    """Height of the underside of the thatch at x."""
-    return YE - VT + (XE - abs(x)) * TAN
-
-
-def gable_panel(parts, z_face, depth, bottom, behind):
-    """Boarded gable: vertical planks filling the triangle under the roof."""
-    # A backing board, so no light shows between the planks.
-    backing_top = lambda x: under_roof(x) + 0.01
-    outline = [(-XE, bottom), (XE, bottom), (XE, backing_top(XE)), (0.0, backing_top(0.0)), (-XE, backing_top(XE))]
-    b0 = z_face + depth if behind > 0 else z_face - depth - 0.006
-    parts.prism('darkwood', outline, b0, b0 + 0.006)
-    count = 22
-    w = 2 * XE / count
-    for i in range(count):
-        x0 = -XE + i * w + 0.0015
-        x1 = x0 + w - 0.003
-        plank_top = lambda x: under_roof(x) + 0.012
-        parts.prism('darkwood', [(x0, bottom), (x1, bottom), (x1, plank_top(x1)), (x0, plank_top(x0))], z_face, z_face + depth)
-
-
-def barge_boards(parts, z0, z1):
-    """Carved boards along the roof edges, with a row of teeth under them, and a small finial."""
-    W = 0.044
-    for side in (1, -1):
-        R = Vector((0.0, YR))
-        A = Vector((side * XE, YE))
-        A = A + (R - A).normalized() * 0.014  # stop short of the ragged eave
-        n = Vector((side * TAN, 1.0)).normalized()
-        parts.prism('darkwood', [tuple(A), tuple(R), tuple(R - n * W), tuple(A - n * W)], z0, z1)
-        lo_a, lo_r = A - n * W, R - n * W
-        teeth = 14
-        for k in range(teeth):
-            p0 = lo_a + (lo_r - lo_a) * ((k + 0.12) / teeth)
-            p1 = lo_a + (lo_r - lo_a) * ((k + 0.88) / teeth)
-            tip = (p0 + p1) / 2 - n * 0.017
-            parts.prism('darkwood', [tuple(p0), tuple(p1), tuple(tip)], z0, z1)
-    parts.box('darkwood', 0, YR + 0.03, (z0 + z1) / 2, 0.012, 0.1, 0.012)
 
 
 # ---- Walls, doors, windows, porch -----------------------------------------------------------
@@ -382,15 +346,15 @@ def build_house(parts):
 
     check_openings(parts)
 
-    # Timber gables with carved boards; a small pole at the street gable's top.
-    gable_panel(parts, Z_FRONT + 0.001, 0.012, BOARD_BOTTOM, +1)
-    barge_boards(parts, Z_FRONT - 0.012, Z_FRONT + 0.001)
-    gable_panel(parts, Z_BACK - 0.013, 0.012, WALL_H - 0.02, -1)
-    barge_boards(parts, Z_BACK - 0.001, Z_BACK + 0.012)
+    # A wall plate closes the slot between the front wall and the roof, which overhangs a little further there.
+    parts.box('darkwood', 0, WALL_H + 0.006, -(L / 2 - 0.01), 2 * HW, 0.016, 0.02)
+    # A small pole at each end of the ridge.
+    for z in (RIDGE_Z0, RIDGE_Z1):
+        parts.box('darkwood', 0, YR + 0.03, z, 0.012, 0.1, 0.012)
 
-    # Chimney on the ridge (the game puts its smoke here).
-    parts.box('plaster', 0.0, 0.74, 0.12, 0.058, 0.26, 0.058)
-    parts.box('plinth', 0.0, 0.88, 0.12, 0.08, 0.02, 0.08)
+    # Chimney through the ridge (the game puts its smoke here).
+    parts.box('plaster', 0.0, 0.74, 0.0, 0.058, 0.26, 0.058)
+    parts.box('plinth', 0.0, 0.88, 0.0, 0.08, 0.02, 0.08)
 
 
 MATERIALS = {
@@ -463,7 +427,7 @@ def main():
         mesh.materials.append(make_material(name))
         obj = bpy.data.objects.new(name, mesh)
         bpy.context.scene.collection.objects.link(obj)
-    for name, point in [('smoke', (0.0, 0.93, 0.12)), ('wall_top', (0.0, WALL_H, 0.0))] + parts.marks:
+    for name, point in [('smoke', (0.0, 0.93, 0.0)), ('wall_top', (0.0, WALL_H, 0.0))] + parts.marks:
         empty = bpy.data.objects.new(name, None)
         empty.location = G(*point)
         bpy.context.scene.collection.objects.link(empty)
