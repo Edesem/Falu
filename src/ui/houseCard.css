@@ -6,7 +6,7 @@
 .upgrade .icon { flex: none; }
 .upgrade-text { display: flex; flex-direction: column; min-width: 0; }
 /* A greyed row still has to say why, so its words stay readable. */
-.app button.upgrade:disabled { color: var(--ink-soft); }
+.app button.upgrade:disabled, .app button.upgrade:disabled:hover { color: var(--ink-soft); }
 .app .inspector .upgrade-short, .upgrade-short { font-weight: 700; color: var(--shadow); }
 .upgrade-option { display: flex; align-items: center; gap: 9px; margin-top: 9px; padding-left: 27px; }
 .upgrade-option > span { flex: none; width: 56px; color: var(--ink-soft); }

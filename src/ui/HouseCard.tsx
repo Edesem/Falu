@@ -60,7 +60,8 @@ function Upgrades({ state, house }: { state: GameState; house: Building }) {
   const current = (house.house ?? DEFAULT_HOUSE).wash;
   const [picked, setPicked] = useState<string | null>(null);
   const [text, setText] = useState('');
-  const wash = picked ?? Object.keys(WASH_COLOURS).find((c) => c !== current)!;
+  // A pick the house now wears is spent: there is nothing to order in it.
+  const wash = picked && picked !== current ? picked : Object.keys(WASH_COLOURS).find((c) => c !== current)!;
 
   if (house.upgrade) {
     const spec = HOUSE_UPGRADES.find((u) => u.id === house.upgrade!.id)!;
@@ -92,38 +93,40 @@ function Upgrades({ state, house }: { state: GameState; house: Building }) {
     // What stands in the way, in words on the row: a tooltip would not reach a touch screen.
     const why = !learned ? `Learn ${nodeById(u.node).name} first` : short.length > 0 ? `Need ${short.join(', ')}` : problem;
     return (
-      <li key={u.id} role="group" aria-label={u.label}>
-        <button
-          className="upgrade"
-          disabled={problem !== null}
-          onClick={() => notify(game.dispatch({ type: 'upgradeHouse', buildingId: house.id, upgrade: u.id, value, inscription }))}
-        >
-          <Icon name={learned ? UPGRADE_ICONS[u.id] : 'lock'} />
-          <span className="upgrade-text">
-            <b>{u.label}</b>
-            <span>{cost.map(([r, n]) => `${n} ${goods(r)}`).join(' · ')}</span>
-            {why && <span className="upgrade-short">{why}</span>}
-          </span>
-        </button>
-        {learned && u.id === 'whitewash' && (
-          <div className="upgrade-option">
-            <span aria-hidden="true">Colour</span>
-            <PixelSelect label="Whitewash colour" value={wash} options={WASHES} onPick={setPicked} />
-          </div>
-        )}
-        {learned && u.id === 'carvedGate' && (
-          <label className="upgrade-option">
-            <span aria-hidden="true">Words</span>
-            <input
-              type="text"
-              aria-label="Gate inscription"
-              placeholder="Optional"
-              maxLength={balance.houseUpgrades.maxInscription}
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-            />
-          </label>
-        )}
+      <li key={u.id}>
+        <div role="group" aria-label={u.label}>
+          <button
+            className="upgrade"
+            disabled={problem !== null}
+            onClick={() => notify(game.dispatch({ type: 'upgradeHouse', buildingId: house.id, upgrade: u.id, value, inscription }))}
+          >
+            <Icon name={learned ? UPGRADE_ICONS[u.id] : 'lock'} />
+            <span className="upgrade-text">
+              <b>{u.label}</b>
+              <span>{cost.map(([r, n]) => `${n} ${goods(r)}`).join(' · ')}</span>
+              {why && <span className="upgrade-short">{why}</span>}
+            </span>
+          </button>
+          {learned && u.id === 'whitewash' && (
+            <div className="upgrade-option">
+              <span aria-hidden="true">Colour</span>
+              <PixelSelect label="Whitewash colour" value={wash} options={WASHES} onPick={setPicked} />
+            </div>
+          )}
+          {learned && u.id === 'carvedGate' && (
+            <label className="upgrade-option">
+              <span aria-hidden="true">Words</span>
+              <input
+                type="text"
+                aria-label="Gate inscription"
+                placeholder="Optional"
+                maxLength={balance.houseUpgrades.maxInscription}
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+              />
+            </label>
+          )}
+        </div>
       </li>
     );
   };

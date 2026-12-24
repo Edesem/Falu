@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { useEffect } from 'react';
 import balance from '../sim/balance.json';
 import { houseRoom } from '../sim/life';
@@ -7,6 +7,7 @@ import { GameStore } from '../sim/store';
 import { createFullVillage } from '../sim/state';
 import { lockAll, unlockAll } from '../sim/unlocks';
 import { Inspector } from './Inspector';
+import { pickOption } from './testing/pickOption';
 import { UiProvider, useUi } from './uiState';
 import { GameProvider } from './useGame';
 
@@ -25,15 +26,16 @@ function setup(prepare: (s: ReturnType<typeof createFullVillage>) => void = () =
   const house = s.buildings.find((b) => b.kind === 'house' && b.done)!;
   house.house = { ...house.house!, roof: 'shingle' };
   prepare(s);
+  const store = new GameStore(s);
   render(
-    <GameProvider store={new GameStore(s)}>
+    <GameProvider store={store}>
       <UiProvider>
         <Select id={house.id} />
         <Inspector />
       </UiProvider>
     </GameProvider>,
   );
-  return s;
+  return Object.assign(s, { store });
 }
 
 const button = (name: RegExp) => screen.getByRole<HTMLButtonElement>('button', { name });
@@ -97,6 +99,23 @@ describe('the upgrades on a house card', () => {
     setup((s) => (houseOf(s).house!.wash = 'white'));
     expect(screen.getByRole('combobox', { name: 'Whitewash colour' }).textContent).toContain('Cream');
     expect(button(/^Whitewash colour/).disabled).toBe(false);
+  });
+
+  it('moves the whitewash on once the house has the colour that was picked', () => {
+    const s = setup();
+    pickOption('Whitewash colour', 'Rose');
+    act(() => {
+      houseOf(s).house!.wash = 'rose';
+      s.store.dispatch({ type: 'cancelHouseUpgrade', buildingId: houseOf(s).id });
+    });
+    expect(screen.getByRole('combobox', { name: 'Whitewash colour' }).textContent).not.toContain('Rose');
+    expect(button(/^Whitewash colour/).disabled).toBe(false);
+  });
+
+  it('keeps the upgrades a list for screen readers', () => {
+    setup();
+    const items = within(screen.getByRole('list', { name: 'Upgrades' })).getAllByRole('listitem');
+    expect(items.length).toBe(screen.getAllByRole('group').length);
   });
 
   it('shows how far the builders are, and lets the order be called off', () => {
