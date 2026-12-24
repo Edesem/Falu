@@ -5,6 +5,7 @@ import { fadeFriendships } from './friendship';
 import { friendsGift, lapseHelpAsk, offerHelpAsk, settleHelpers, type BigBuild } from './helpers';
 import { settleProject, type ProjectKind } from './jointProject';
 import type { Holder } from './marketRights';
+import { courtNewcomers } from './rivals';
 import { regionalFairDay, type FairRecord } from './regionalFair';
 import type { GameState } from './state';
 
@@ -28,6 +29,10 @@ export interface RegionalState {
   card?: FairRecord;
   /** Who holds the market rights (Ambitious only). */
   rights?: Holder;
+  /** The family asking to settle, invited by a neighbour too, and the day they go there. */
+  courted?: { surname: string; neighbour: number; until: number };
+  /** No family asks to settle before this day, after one went elsewhere. */
+  quietUntil?: number;
   /** Fairs hosted. */
   hosted?: number;
   /** Dance contests won. */
@@ -42,6 +47,7 @@ export function regionalDay(state: GameState): void {
   settleProject(state);
   settleDeal(state);
   regionalFairDay(state);
+  courtNewcomers(state);
   lapseHelpAsk(state);
   offerHelpAsk(state);
   friendsGift(state);

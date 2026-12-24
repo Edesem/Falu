@@ -7,6 +7,7 @@ import families from './families.json';
 import { generateCandidate, welcomeFamily } from './festival';
 import { takenSurnames } from './surnames';
 import { fameProducts } from './fame';
+import { hiredAway } from './rivals';
 import type { GameState, WorkJob } from './state';
 import { UPGRADE_IDS, upgradeCost, upgradeLevel, type UpgradeId } from './upgrades';
 import { productDefs } from './workshops';
@@ -48,6 +49,8 @@ export function hireProblem(state: GameState, trade: string): string | null {
   if (!hireableTrades(state).includes(trade)) return 'The village does not yet know the craft: learn it first';
   if (!state.buildings.some((b) => b.kind === 'house' && b.done && b.familyId === undefined)) return 'No empty house for them to live in';
   if (state.resources.coins + 1e-9 < P.hire.cost) return 'Not enough coins';
+  const rivalled = hiredAway(state, trade);
+  if (rivalled !== undefined) return `${state.neighbours[rivalled].name} has hired them first: try the next market`;
   if (!craftspeopleLeft(takenSurnames(state), trade)) {
     // Declining a family that waits for an answer frees its name again.
     return craftspeopleLeft(new Set(state.families.map((f) => f.surname)), trade) ? 'Answer the families waiting first' : 'No craftsperson of that trade is left to come';

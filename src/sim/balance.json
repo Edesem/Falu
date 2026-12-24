@@ -670,7 +670,8 @@
     "rights": { "min": 100, "margin": 10, "tier": "marketTown",
       "you": { "person": 1, "tier": 15, "beautyShare": 0.2, "fame": 8, "win": 10, "festival": 3 },
       "rival": { "small": 60, "middling": 90, "large": 120, "perYear": 8, "growthCap": 60, "spirited": 10, "good": 10, "bad": -10 },
-      "host": { "limitFactor": 2, "sellBonus": 0.1, "feePerVillage": 8, "renown": 10 } }
+      "host": { "limitFactor": 2, "sellBonus": 0.1, "feePerVillage": 8, "renown": 10 } },
+    "rivals": { "firstYear": 2, "courtChance": 0.5, "days": 4, "quietDays": 5, "hireChance": 0.35, "friendFrom": 75 }
   },
   "storage": {
     "base": 500

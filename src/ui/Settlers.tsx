@@ -11,6 +11,7 @@ export function Settlers() {
   const c = game.state.settlers;
   const [minimized, setMinimized] = useMinimized('settlers', c ? [c.surname, ...c.members.map((m) => m.name)].join(' ') : '');
   if (!c) return null;
+  const courted = game.state.regional?.courted;
   if (minimized) {
     return (
       <MinimizedBar label="the family" className="alert-min" onClick={() => setMinimized(false)}>
@@ -35,6 +36,13 @@ export function Settlers() {
         <div>
           <FieldFood culture={c.culture} room={storageCap(game.state) - game.state.resources.food} />
         </div>
+        {courted?.surname === c.surname && (
+          <p>
+            <b>
+              {game.state.neighbours[courted.neighbour].name} has invited them too. Answer within {courted.until - game.state.day} {courted.until - game.state.day === 1 ? 'day' : 'days'}, or they go there.
+            </b>
+          </p>
+        )}
         <p>
           <button onClick={() => game.dispatch({ type: 'answerSettlers', accept: true })}>Welcome them</button>{' '}
           <button onClick={() => game.dispatch({ type: 'answerSettlers', accept: false })}>Turn them away</button>

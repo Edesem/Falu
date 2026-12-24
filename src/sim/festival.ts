@@ -750,7 +750,8 @@ export function assignHouses(state: GameState): void {
 
 /** A family asks to settle when there is a free house, in any season but winter (before the village can hold a festival). */
 export function askToSettle(state: GameState): void {
-  if (state.settlers) return;
+  // A family lost to a neighbour is talked of for a while.
+  if (state.settlers || state.day < (state.regional?.quietUntil ?? 0)) return;
   const free = state.buildings.some((b) => b.kind === 'house' && b.done && b.familyId === undefined);
   if (!free || activeFamilies(state).some((f) => f.waitingSinceDay !== undefined)) return;
   const candidate = generateCandidate(state);
