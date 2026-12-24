@@ -6,6 +6,8 @@ import balance from './balance.json';
 import { calendarOf } from './calendar';
 import { folkRegionHeating } from './folkRegions';
 import { activeFamilies, ageGroupOf, type Family, type GameState } from './state';
+import type { Building } from './map';
+import { isWorn } from './upkeep';
 
 export function houseOf(state: GameState, f: Family) {
   return state.buildings.find((b) => b.kind === 'house' && b.done && b.familyId === f.id);
@@ -20,6 +22,20 @@ export function heatPerHouse(state: GameState): number {
   return calendarOf(state.day).season === 'winter' ? winterHeatPerHouse(state) : balance.heating.other;
 }
 
+/** What this house burns today: a worn one lets the winter in, and takes more wood. */
+export function heatOf(state: GameState, house: Building): number {
+  const drafty = calendarOf(state.day).season === 'winter' && isWorn(state, house);
+  return heatPerHouse(state) * (drafty ? 1 + balance.upkeep.extraHeat : 1);
+}
+
+/** The wood all the families' houses burn today. */
+function housesHeatNeed(state: GameState): number {
+  return activeFamilies(state).reduce((sum, f) => {
+    const house = houseOf(state, f);
+    return house ? sum + heatOf(state, house) : sum;
+  }, 0);
+}
+
 /** Wood the finished spinning houses burn on a day: only in winter, one fire each. */
 export function fonoHeatNeed(state: GameState): number {
   if (calendarOf(state.day).season !== 'winter') return 0;
@@ -32,12 +48,11 @@ export function fonoHeatNeed(state: GameState): number {
  */
 export function fonoCanHeat(state: GameState, extraWood = 0): boolean {
   const need = fonoHeatNeed(state);
-  const houses = activeFamilies(state).filter((f) => houseOf(state, f)).length * heatPerHouse(state);
-  return need > 0 && state.resources.wood + extraWood + 1e-9 >= houses + need;
+  return need > 0 && state.resources.wood + extraWood + 1e-9 >= housesHeatNeed(state) + need;
 }
 
 export function dailyHeatingNeed(state: GameState): number {
-  return activeFamilies(state).filter((f) => houseOf(state, f)).length * heatPerHouse(state) + fonoHeatNeed(state);
+  return housesHeatNeed(state) + fonoHeatNeed(state);
 }
 
 const FOOD = { adult: balance.food.perAdult, elder: balance.food.perElder, child: balance.food.perChild };

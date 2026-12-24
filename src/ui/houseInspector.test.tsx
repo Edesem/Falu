@@ -138,3 +138,36 @@ describe('the upgrades on a house card', () => {
     }
   });
 });
+
+describe('a worn house on its card', () => {
+  const worn = (s: ReturnType<typeof createFullVillage>) => {
+    houseOf(s).repairedOn = -10_000;
+  };
+
+  it('says nothing about repair while the house is sound', () => {
+    setup();
+    expect(queryButton(/^Repair/)).toBeNull();
+    expect(card().textContent).not.toContain('Worn');
+  });
+
+  it('says what it costs and orders the builders', () => {
+    const s = setup(worn);
+    expect(card().textContent).toContain('Worn: burns 1 more wood on a winter day');
+    const wood = s.resources.wood;
+    fireEvent.click(button(/^Repair/));
+    expect(houseOf(s).upgrade?.id).toBe('repair');
+    expect(s.resources.wood).toBe(wood - balance.upkeep.repair.cost.wood);
+    expect(card().textContent).toContain('Being built');
+    fireEvent.click(button(/Call off/));
+    expect(houseOf(s).upgrade).toBeUndefined();
+  });
+
+  it('says what is missing when the stores are short', () => {
+    setup((s) => {
+      worn(s);
+      s.resources.wood = 0;
+    });
+    expect(button(/^Repair/).disabled).toBe(true);
+    expect(button(/^Repair/).textContent).toContain(`Need ${balance.upkeep.repair.cost.wood} more wood`);
+  });
+});

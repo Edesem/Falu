@@ -250,7 +250,7 @@ describe('an idle villager still goes out of an evening', () => {
     const s = createFullVillage(1);
     s.day = 3 * balance.daysPerSeason + 5;
     s.map.paths = []; // so how far a morning's stroll took them does not decide whether they get there
-    addBuilding(s, 'spinningHouse', { x: 40, y: 30, rot: 0 }, { done: true });
+    addBuilding(s, 'spinningHouse', { x: 32, y: 24, rot: 0 }, { done: true });
     s.fono.warm = true;
     const v = s.villagers.find((x) => x.age >= 17 && x.spouseId !== undefined)!;
     v.job = 'idle';
@@ -259,6 +259,6 @@ describe('an idle villager still goes out of an evening', () => {
     wearWalkedDay(s, 0, 1);
     revealWalkedDay(s, 0, 1);
     expect(Object.keys(s.wear).length).toBeGreaterThan(0);
-    expect(isExplored(s, 40, 30)).toBe(true);
+    expect(isExplored(s, 32, 24)).toBe(true);
   });
 });
