@@ -68,6 +68,8 @@ const LARGE_PLAIN_LENGTH = 1.72;
 /** Where the side wall's extra window of a large house built in code is. */
 const LARGE_WINDOW_Z = 0.5;
 
+/** How far out from the wall a porch's posts stand. */
+const PORCH_POSTS_OUT = 0.11;
 /** Street gates are drawn this much bigger than their parts say, so a grown-up walks under the beam. */
 const GATE_SCALE = 1.3;
 /** Where a street gate stands: on the fence line, clear of the eaves and the porch behind it. */
@@ -138,9 +140,11 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
   // A large house runs back through its plot (see `LARGE_HOUSE_EXTRA`); the model's centre stays where the small one's is.
   const len = model ? LONG_HOUSE.length * fit.z : asLong ? LONG_HOUSE.length + (large ? LARGE_HOUSE_EXTRA : 0) : large ? LARGE_PLAIN_LENGTH : +(0.74 * v.length).toFixed(3);
   // The long shape built in code is narrow and its roof steep: its walls stand a little higher, so the eaves clear a head.
-  const wallH = model ? model.wallH : asLong ? 0.46 : large ? 0.42 : 0.38;
   const tall = (opts.roof === 'thatch' ? hs.roof?.thatchPitch : hs.roof?.shinglePitch) ?? 1;
   const rise = +((large ? 0.44 : 0.4) * v.pitch * tall).toFixed(3);
+  // A steeper shingle roof would bring its porch eave down to the rail: the walls rise by as much as it would drop there.
+  const lift = !model && !asLong && opts.porch && opts.roof === 'shingle' ? PORCH_POSTS_OUT * (rise / hw) * (1 - 1 / tall) : 0;
+  const wallH = model ? model.wallH : asLong ? 0.46 : +((large ? 0.42 : 0.38) + lift).toFixed(3);
   const plinth = 0.07;
   const lit = look.inhabited;
   // The house is drawn bigger than its walls say, so its door is a grown-up's height (see `HOUSE_SCALE`).
@@ -204,7 +208,11 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
       const front = Math.min(eave, 0.05);
       const edge = hw + overhang - 0.02;
       const edgeY = wallH + 0.04 - (edge - hw) * (rise / hw);
-      for (const side of [-1, 1]) part(body, box(0.03, 0.03, +(len + 0.05 + front).toFixed(3)), mat(SNOW), side * edge, edgeY, (0.05 - front) / 2).name = 'eaveSnow';
+      // Where a corner is carried round (see `hippedRoof`), the line runs out along it.
+      for (const side of [-1, 1] as const) {
+        const reach = hip >= 1 && (side < 0 || !gated) ? overhang - 0.01 : front;
+        part(body, box(0.03, 0.03, +(len + 0.05 + reach).toFixed(3)), mat(SNOW), side * edge, edgeY, (0.05 - reach) / 2).name = 'eaveSnow';
+      }
       // A full hip has an eave at each end too.
       if (hip >= 1) {
         part(body, box(+(hw * 2).toFixed(3), 0.03, 0.03), mat(SNOW), 0, wallH + 0.04 - (eave - 0.02) * (rise / hw), -len / 2 - eave + 0.02).name = 'eaveSnow';
@@ -243,7 +251,7 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
       const to = len * 0.45;
       const [mid, long] = [(from + to) / 2, to - from];
       // The long shape is narrow and its roof low, so its posts stand a little nearer the wall.
-      const x = hw + (asLong ? 0.065 : 0.11);
+      const x = hw + (asLong ? 0.065 : PORCH_POSTS_OUT);
       part(body, box(0.12, 0.04, +long.toFixed(3)), mat('#9c8a72', { map: 'stone' }), x - 0.04, 0.02, mid).name = 'porch';
       const carved = hs.porch === 'carvedPosts';
       // The roof has fallen this far by the posts, which hold it up and go no higher.

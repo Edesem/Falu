@@ -547,4 +547,26 @@ describe('the hipped roofs of Transylvania', () => {
         expect(chimney.max.y, `${id} ${size}`).toBeGreaterThan(hit.point.y);
       }
   });
+
+  it('keep a Székely porch rail under the steeper roof, and its posts as tall as anyone’s', () => {
+    for (let id = 1; id <= 60; id++)
+      for (const size of ['small', 'large'] as const) {
+        const porched = (home: Home) => {
+          const g = buildingModelUnmerged(state, { ...house, id, house: { ...plain, size, porch: true } }, look(home));
+          g.updateMatrixWorld(true);
+          return g;
+        };
+        const top = (g: THREE.Object3D, name: string) => boxOfName(g, name).max.y;
+        const theirs = porched(szekely);
+        expect(top(theirs, 'porchPost'), `${id} ${size}`).toBeCloseTo(top(porched(common), 'porchPost'), 2);
+        expect(top(theirs, 'porch'), `${id} ${size}`).toBeLessThanOrEqual(top(theirs, 'porchPost'));
+      }
+  });
+
+  it('carry the snow out to the end of the street corners', () => {
+    const g = buildingModelUnmerged(state, { ...house, house: plain }, { ...look(common), season: 'winter', familyColor: undefined });
+    g.updateMatrixWorld(true);
+    const snow = boxOfName(g, 'eaveSnow');
+    expect(snow.min.z).toBeLessThanOrEqual(boxOfName(g, 'roofReturn').min.z + 0.02);
+  });
 });
