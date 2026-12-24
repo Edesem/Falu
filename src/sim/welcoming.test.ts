@@ -115,4 +115,16 @@ describe('the drawn-to-settle list', () => {
     s.fame = { bread: { points: 1000, peak: 1000, sold: 0 } };
     expect(welcomePulls(s).map((p) => p.culture)).toEqual(['saxon']);
   });
+
+  it('keeps the shares of the others to those who ask unprompted', () => {
+    const s = village();
+    addFinishedChurch(s, 'lutheranChurch');
+    const plain = families.surnames.saxon.filter((x) => !('fame' in x));
+    s.families.push(...plain.map((x, i) => ({ ...s.families[0], id: 9000 + i, surname: x.surname })));
+    s.fame = { bread: { points: 1000, peak: 1000, sold: 0 } };
+    const helped = (culture: 'saxon' | 'romanian') => ({ day: s.day, culture, name: 'x' });
+    s.helped = [helped('saxon'), helped('saxon'), helped('romanian')];
+    // Among those who ask unprompted the Romanians are likelier than by the data, though not once Saxons are counted in.
+    expect(welcomePulls(s).map((p) => p.culture)).toEqual(['romanian', 'saxon']);
+  });
 });

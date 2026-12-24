@@ -46,15 +46,21 @@ export function newcomerWeights(state: GameState): Record<Culture, number> {
 
 /** The peoples whose chance the village has raised, and why, for the player. */
 export function welcomePulls(state: GameState): { culture: Culture; reasons: string[] }[] {
-  // As `generateCandidate` draws: only from the peoples with a name left, unprompted or for a famous craft.
+  // As `generateCandidate` draws: only from the peoples with a name left for what is asked of them.
   const taken = takenSurnames(state);
-  const famous = famousTrades(state, balance.fame.newcomerFromLevel).map((id) => productDefs()[id].trade as WorkJob);
-  const open = CULTURES.filter((c) => [undefined, ...famous].some((trade) => surnameOptions(c, taken, trade).length > 0));
+  const pool = (trade?: WorkJob) => CULTURES.filter((c) => surnameOptions(c, taken, trade).length > 0);
+  const unprompted = pool();
+  // A people with only a famous craft's name left comes for that craft alone, and counts in no other draw.
+  const famous = famousTrades(state, balance.fame.newcomerFromLevel).map((id) => pool(productDefs()[id].trade as WorkJob));
   const weights = newcomerWeights(state);
-  const total = open.reduce((sum, c) => sum + weights[c], 0);
-  const baseTotal = open.reduce((sum, c) => sum + families.cultureWeights[c], 0);
   // Chances are shares: a small pull can be outweighed by others', and then the people is not likelier to come.
-  return open.filter((c) => weights[c] / total > families.cultureWeights[c] / baseTotal + 1e-9).map((culture) => {
+  const likelier = (c: Culture, among: Culture[]) => {
+    const total = among.reduce((sum, o) => sum + weights[o], 0);
+    const baseTotal = among.reduce((sum, o) => sum + families.cultureWeights[o], 0);
+    return weights[c] / total > families.cultureWeights[c] / baseTotal + 1e-9;
+  };
+  const drawn = CULTURES.filter((c) => (unprompted.includes(c) ? likelier(c, unprompted) : famous.some((among) => among.includes(c) && likelier(c, among))));
+  return drawn.map((culture) => {
     const p = pullsOf(state, culture);
     const reasons = [p.church > 0 && 'their church', p.festival > 0 && 'their festivals', p.help > 0 && 'help we gave'].filter((r): r is string => !!r);
     return { culture, reasons };
