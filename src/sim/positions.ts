@@ -1,3 +1,4 @@
+import { sexOf } from './names';
 import { isGone } from './away';
 import { findSite, siteDone } from './sites';
 import balance from './balance.json';
@@ -267,11 +268,27 @@ export function festivalDancing(s: GameState, v: Villager, dayFraction: number):
   return v.job === 'musician' || (v.age >= balance.fono.minAge && isYoung(v));
 }
 
+/** The youngest girl who wears a crown of flowers. */
+const CROWN_FROM_AGE = 6;
+
 /** Whether this villager wears a carnival mask at this fraction of the day: from leaving work to the end of the evening. */
 export function festivalMasked(s: GameState, v: Villager, dayFraction: number): boolean {
   const id = festivalIdToday(s);
   if (!id || !festivalById(id).masks || !festivalEvening(s, v, dayFraction) || dayFraction >= partsAt(s)) return false;
   return preparedToday(s, 'masks') || festivalDancing(s, v, Math.max(dayFraction, hoursOn(s.day).gatherAt));
+}
+
+/**
+ * Whether this villager wears a flower crown at this fraction of the day, from leaving work to the end of the Midsummer
+ * evening: a Romanian family's unmarried young women always, and every girl from six and every unmarried young woman
+ * once the wreaths were made.
+ */
+export function festivalCrowned(s: GameState, v: Villager, dayFraction: number): boolean {
+  const id = festivalIdToday(s);
+  if (!id || !festivalById(id).crowns || sexOf(v) !== 'f' || !festivalEvening(s, v, dayFraction) || dayFraction >= partsAt(s)) return false;
+  const young = isYoung(v);
+  if (young && s.families.find((f) => f.id === v.familyId)?.culture === 'romanian') return true;
+  return preparedToday(s, 'wreaths') && (young || (v.age >= CROWN_FROM_AGE && v.age < balance.life.marriageAge[0]));
 }
 
 export { standingSpot };

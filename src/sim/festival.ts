@@ -48,6 +48,8 @@ export interface FestivalDef {
   walk?: 'houses';
   /** The dancers wear masks to the green, and everyone who gathers does when the `masks` choice was made. */
   masks?: boolean;
+  /** Girls and unmarried young women wear flower crowns (see `festivalCrowned`). */
+  crowns?: boolean;
   /** What is heard when it is held, in place of the usual festival fanfare. */
   sound?: 'carol';
   /** Where the names and customs come from, until a reviewer has checked them. */
