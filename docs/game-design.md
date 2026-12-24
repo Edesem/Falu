@@ -474,7 +474,7 @@ Neighbours are generated for each new map, weighted by region. Most of a Székel
 
 - `cultures.identityShare` (60%) of the villagers share the culture.
 - A finished church of that culture stands (`cultures.identityChurches`): Reformed, Roman Catholic or Unitarian for Hungarians; Orthodox or Greek Catholic for Romanians; Lutheran for Saxons. The Roma have largely kept the faith of their neighbours, so any church counts for them.
-- A festival on their calendar has been held. A festival that names no culture (harvest, carolling, midsummer, St Martin's) is on everyone's; each Easter counts only for its own.
+- A festival on their calendar has been held. A festival that names no culture (harvest, carolling, farsang, midsummer, St Martin's) is on everyone's; each Easter counts only for its own.
 
 A claimed identity is never taken away, whether the church comes down, the mix shifts, or the save is from before these rules.
 
