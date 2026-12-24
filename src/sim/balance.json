@@ -696,6 +696,10 @@
     "identityShare": 0.6,
     "saxonFamiliesForPerks": 2,
     "saxonBuildDiscount": 0.15,
+    "partialPerk": 0.5,
+    "hardWinterDays": 3,
+    "saxonRecoveryBonus": 0.15,
+    "newcomerFieldFood": 30,
     "romaBrickClayDiscount": 0.3,
     "romaBrickBuildBonus": 0.25
   },

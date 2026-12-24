@@ -1,3 +1,4 @@
+import { recoveryBonus } from './cultures';
 import { purchaseBonus } from './upgrades';
 import { staysPut } from './orders';
 import balance from './balance.json';
@@ -67,7 +68,7 @@ export function workerOutputMultiplier(state: GameState, v: Villager): number {
   m *= 1 + purchaseBonus(state, 'tools') + (v.job === 'farmer' ? purchaseBonus(state, 'seed') : 0);
   const fam = familyOf(state, v);
   if (fam.cold || fam.hungry) m *= balance.hardship.speed;
-  return m;
+  return m * (1 + recoveryBonus(state));
 }
 
 /**

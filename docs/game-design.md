@@ -470,6 +470,12 @@ Neighbours are generated for each new map, weighted by region. Most of a Székel
 | Hungarian regional (e.g. Kalotaszeg) | Strong trade with matching villages; that region's signature craft and dress at full strength; fame grows faster in that craft | Weaker trade with Romanian and other-region villages; fewer newcomers from them |
 | Romanian | Strong trade with Romanian villages; Romanian crafts, church and festivals at full strength | Weaker trade with Hungarian villages; fewer newcomers from them |
 
+**Culture perks, as built (#851, #854, #855).** The numbers are in `balance.json` `cultures`.
+
+- **Mixed villages get part of the Saxon perks.** One Saxon family gives half of each (building 7.5% cheaper, half as much food spoils, half the recovery bonus). Two or more families, or a Saxon identity, give them in full. Only the full perks bring their downside, newcomers of other cultures "still settling in". The Roma perks already scale per person (each brickmaker or musician counts on their own), so they have no half form.
+- **Saxon recovery (#854).** A winter with 3 or more days on which some family was cold or hungry (`hardWinterDays`) is a hard one. All through the next spring everyone in a Saxon village works 15% faster (`saxonRecoveryBonus`), half that with one Saxon family.
+- **Roma have little farmland (#851).** A newcomer family of any other culture brings 30 food from its own field (`newcomerFieldFood`); a Roma family arrives without one and brings none. It is a matter of land, not of how well anyone works.
+
 ### Design guardrails
 
 This is a real place with a painful history between these communities, so the system stays warm:

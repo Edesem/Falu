@@ -8,7 +8,7 @@ import balance from './balance.json';
 import { calendarOf } from './calendar';
 import { builderSite } from './houseUpgrades';
 import { applyBuilderWork, storageCap } from './building';
-import { buildSpeedFor } from './cultures';
+import { buildSpeedFor, recoveryBonus } from './cultures';
 import { JOB_SPECS, buildPointsPerSecond, canWork, hasRoomFor as jobHasRoom } from './jobs';
 import { NODE_YIELD, bearsBerries, gatherable, isSapling, isStump, takeFromNode, type GameNode, type NodeKind } from './nodes';
 import { fonoOpen } from './fonoAttendance';
@@ -245,7 +245,7 @@ function speed(s: GameState, v: Villager, skill: keyof typeof JOB_SPECS): number
   m *= 1 + Math.min(W.maxSkill, v.skills[skill] ?? 0);
   const fam = familyOf(s, v);
   if (fam.cold || fam.hungry) m *= balance.hardship.speed;
-  return m * (1 + purchaseBonus(s, 'tools')); // bought tools speed orders as they do jobs
+  return m * (1 + purchaseBonus(s, 'tools')) * (1 + recoveryBonus(s)); // bought tools and recovery speed orders as they do jobs
 }
 
 /** How far someone walks in a day: slower in winter. The one place walking pace is decided. */
