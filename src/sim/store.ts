@@ -262,7 +262,7 @@ export class GameStore {
   /** Applies a command; returns null on success or the reason it was refused. */
   dispatch(cmd: Command): string | null {
     // Once the villagers start home at dark the player cannot move them until morning.
-    if ((cmd.type === 'orderVillager' || cmd.type === 'cancelOrder' || cmd.type === 'setJob' || cmd.type === 'resolveDecision' || cmd.type === 'recallHelpers' || cmd.type === 'startProject') && this.dayFraction >= leaveWorkOn(this.state.day)) return DUSK_REFUSAL;
+    if ((cmd.type === 'orderVillager' || cmd.type === 'cancelOrder' || cmd.type === 'setJob' || cmd.type === 'resolveDecision' || cmd.type === 'recallHelpers' || cmd.type === 'startProject' || cmd.type === 'brokerDeal') && this.dayFraction >= leaveWorkOn(this.state.day)) return DUSK_REFUSAL;
     // Orders start from where the villagers are now, so play the work up to this moment first.
     this.playWork(this.dayFraction);
     const result = applyCommand(this.state, cmd);

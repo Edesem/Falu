@@ -637,7 +637,8 @@
       "fadeAfterDays": 60, "fadePerSeason": 2, "fadeFloor": 20, "sellBonus": 0.05, "memory": 5 },
     "fortune": { "good": 0.25, "bad": 0.25, "goodSpecialtyChance": 0.9, "goodSurplusFactor": 0.7, "badWantsFactor": 1.4 },
     "help": { "askChance": 0.6, "maxHelpers": 3, "days": 4, "perHelperDay": 1, "renown": 2, "recallPenalty": 8, "giftFrom": 45, "giftFood": 25, "giftEveryDays": 60 },
-    "joint": { "from": 20, "workers": 2, "days": 6, "cost": { "road": { "wood": 60, "stone": 60 }, "bridge": { "wood": 120, "stone": 40 } }, "friendship": 20, "renown": 5, "sellBonus": 0.05, "extraTrade": 10 }
+    "joint": { "from": 20, "workers": 2, "days": 6, "cost": { "road": { "wood": 60, "stone": 60 }, "bridge": { "wood": 120, "stone": 40 } }, "friendship": 20, "renown": 5, "sellBonus": 0.05, "extraTrade": 10 },
+    "broker": { "from": 10, "friendFrom": 45, "days": 2, "coins": 15, "friendCoins": 20, "friendship": 3 }
   },
   "storage": {
     "base": 500
@@ -755,6 +756,7 @@
     "repeatMaxRaises": 4
   },
   "newcomerWaitDays": 15,
+  "visitors": { "pleasantShare": 0.5, "decorationsMin": 2, "decorationsPerHouse": 0.5, "flowersPerHouse": 0.5, "pathsGood": 0.75, "pathsPoor": 0.5, "varietyGood": 6, "varietyPoor": 2, "treesGood": 2, "treesPoor": 1 },
   "beauty": {
     "treeRadius": 4,
     "treePoints": 1,

@@ -2,6 +2,7 @@ import { neighbourStyle } from '../sim/regionalStyles';
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { hireOutProblem } from '../sim/band';
 import { romaMusicians } from '../sim/cultures';
+import { brokerOffer, brokerProblem } from '../sim/broker';
 import { marketGoods, neighbourToday, poorSeasonDrop, tradeLeft, tradeValue, type Good, type NeighbourToday } from '../sim/market';
 import balance from '../sim/balance.json';
 import { friendshipLevel } from '../sim/friendship';
@@ -339,6 +340,7 @@ function Shop() {
   const { state } = game;
   const ui = useUi();
   const bandProblem = hireOutProblem(state);
+  const deal = brokerOffer(state);
   return (
     <div className="shop">
       <h3>Upgrades and hiring</h3>
@@ -378,6 +380,16 @@ function Shop() {
           problem={bandProblem}
           coins={`+${balance.market.band.coins}`}
           onClick={() => ui.notify(game.dispatch({ type: 'hireOutBand' }))}
+        />
+      )}
+      {deal && (
+        <Offer
+          icon="signpost"
+          name={`Carry a deal between ${state.neighbours[deal.a].name} and ${state.neighbours[deal.b].name}`}
+          effect={`Our mixed village goes between them, one away ${balance.regional.broker.days} days`}
+          problem={brokerProblem(state)}
+          coins={`+${deal.coins}`}
+          onClick={() => ui.notify(game.dispatch({ type: 'brokerDeal' }))}
         />
       )}
     </div>

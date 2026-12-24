@@ -69,6 +69,8 @@ const LARGE_PLAIN_LENGTH = 1.72;
 /** Where the side wall's extra window of a large house built in code is. */
 const LARGE_WINDOW_Z = 0.5;
 
+/** How far out from the wall a porch's posts stand. */
+const PORCH_POSTS_OUT = 0.11;
 /** Street gates are drawn this much bigger than their parts say, so a grown-up walks under the beam. */
 const GATE_SCALE = 1.3;
 /** Where a street gate stands: on the fence line, clear of the eaves and the porch behind it. */
@@ -139,9 +141,11 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
   // A large house runs back through its plot (see `LARGE_HOUSE_EXTRA`); the model's centre stays where the small one's is.
   const len = model ? LONG_HOUSE.length * fit.z : asLong ? LONG_HOUSE.length + (large ? LARGE_HOUSE_EXTRA : 0) : large ? LARGE_PLAIN_LENGTH : +(0.74 * v.length).toFixed(3);
   // The long shape built in code is narrow and its roof steep: its walls stand a little higher, so the eaves clear a head.
-  const wallH = model ? model.wallH : asLong ? 0.46 : large ? 0.42 : 0.38;
-  const tall = opts.roof === 'thatch' ? (hs.roof?.thatchPitch ?? 1) : 1;
+  const tall = (opts.roof === 'thatch' ? hs.roof?.thatchPitch : hs.roof?.shinglePitch) ?? 1;
   const rise = +((large ? 0.44 : 0.4) * v.pitch * tall).toFixed(3);
+  // A steeper shingle roof would bring its porch eave down to the rail: the walls rise by as much as it would drop there.
+  const lift = !model && !asLong && opts.porch && opts.roof === 'shingle' ? PORCH_POSTS_OUT * (rise / hw) * (1 - 1 / tall) : 0;
+  const wallH = model ? model.wallH : asLong ? 0.46 : +((large ? 0.42 : 0.38) + lift).toFixed(3);
   const plinth = 0.07;
   const lit = look.inhabited;
   // The house is drawn bigger than its walls say, so its door is a grown-up's height (see `HOUSE_SCALE`).
@@ -197,19 +201,27 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
     const eave = stepped || gated || hip >= 1 ? 0 : overhang;
     const roofing = roofMaterial(opts.roof, look.season, v.roofTint);
     const boards = mat('#8a6040', { map: 'planks', side: THREE.DoubleSide });
-    if (hip) hippedRoof(body, hw, len, wallH, rise, roofing, boards, overhang, 1, eave, hip);
+    // The gate stands close before the corner on its side and hides it, so the eave does not come round there.
+    if (hip) hippedRoof(body, hw, len, wallH, rise, roofing, boards, overhang, 1, eave, hip, gated ? [-1] : [-1, 1]);
     else gableRoof(body, hw, len, wallH, rise, roofing, boards, overhang, 1, eave);
     if (winter) {
       // Icicle-ish eave line of snow.
       const front = Math.min(eave, 0.05);
       const edge = hw + overhang - 0.02;
       const edgeY = wallH + 0.04 - (edge - hw) * (rise / hw);
-      for (const side of [-1, 1]) part(body, box(0.03, 0.03, +(len + 0.05 + front).toFixed(3)), mat(SNOW), side * edge, edgeY, (0.05 - front) / 2).name = 'eaveSnow';
+      // Where a corner is carried round (see `hippedRoof`), the line runs out along it.
+      for (const side of [-1, 1] as const) {
+        const reach = hip >= 1 && (side < 0 || !gated) ? overhang - 0.01 : front;
+        part(body, box(0.03, 0.03, +(len + 0.05 + reach).toFixed(3)), mat(SNOW), side * edge, edgeY, (0.05 - reach) / 2).name = 'eaveSnow';
+      }
+      // A full hip has an eave at each end too.
+      if (hip >= 1) {
+        part(body, box(+(hw * 2).toFixed(3), 0.03, 0.03), mat(SNOW), 0, wallH + 0.04 - (eave - 0.02) * (rise / hw), -len / 2 - eave + 0.02).name = 'eaveSnow';
+        part(body, box(+(edge * 2).toFixed(3), 0.03, 0.03), mat(SNOW), 0, edgeY, len / 2 + overhang - 0.02).name = 'eaveSnow';
+      }
     }
     if (stepped) steppedGable(body, hw, len, wallH, rise, mat(wash, { map: 'plaster' }), winter);
     if (plastered) plasterGable(body, hw, len, wallH, rise, hip, overhang, mat(wash, { map: 'plaster' }), roofing);
-    // The boards' carving shows only where the whole gable does.
-    if (v.beam && !stepped && !plastered && !hip) sunGable(body, hw, rise, wallH, len, shutterColour);
     // Where the yard side's door and window are: a house of the long one's shape has its door near the street, as the model does.
     const doorZ = asLong ? -len / 2 + 0.21 : len * 0.12;
     const sideZ = asLong ? Math.min(0.15, len * 0.18) : -len * 0.25;
@@ -230,7 +242,7 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
     const chimY = wallH + rise * 0.8;
     // Nearer the middle where the roof's ends slope away.
     const chimZ = len * 0.3 * v.chimney * (1 - hip / 2);
-    part(body, box(0.07, 0.22, 0.07), mat(winter ? '#e8e4de' : '#d9d2c4', { map: 'plaster' }), 0.08, chimY, chimZ);
+    part(body, box(0.07, 0.22, 0.07), mat(winter ? '#e8e4de' : '#d9d2c4', { map: 'plaster' }), 0.08, chimY, chimZ).name = 'chimney';
     part(body, box(0.09, 0.025, 0.09), mat('#8a7f72'), 0.08, chimY + 0.12, chimZ);
     g.userData.smoke = new THREE.Vector3(0.08 * S, (chimY + 0.16) * S, chimZ * S + z0);
     if (b.upgrade) scaffold(body, hw, len, wallH);
@@ -240,7 +252,7 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
       const to = len * 0.45;
       const [mid, long] = [(from + to) / 2, to - from];
       // The long shape is narrow and its roof low, so its posts stand a little nearer the wall.
-      const x = hw + (asLong ? 0.065 : 0.11);
+      const x = hw + (asLong ? 0.065 : PORCH_POSTS_OUT);
       part(body, box(0.12, 0.04, +long.toFixed(3)), mat('#9c8a72', { map: 'stone' }), x - 0.04, 0.02, mid).name = 'porch';
       const carved = hs.porch === 'carvedPosts';
       // The roof has fallen this far by the posts, which hold it up and go no higher.
@@ -330,19 +342,6 @@ function wear(body: THREE.Object3D, hw: number, len: number, front: number, pane
 function scaffold(g: THREE.Object3D, hw: number, len: number, wallH: number, shiftZ = 0): void {
   for (const z of [-len * 0.4, len * 0.4]) part(g, box(0.02, wallH + 0.1, 0.02), mat('#8a6a42'), -hw - 0.05, (wallH + 0.1) / 2, z + shiftZ);
   part(g, box(0.02, 0.02, len * 0.85), mat('#8a6a42'), -hw - 0.05, wallH * 0.6, shiftZ);
-}
-
-/** A carved sunburst board in the street gable, rays painted in the shutter colour. */
-function sunGable(g: THREE.Object3D, hw: number, rise: number, wallH: number, len: number, color: string): void {
-  const r = +(Math.min(hw, rise) * 0.55).toFixed(3);
-  const z = -len / 2 - 0.006;
-  part(g, geo(`sun${r}`, () => new THREE.CircleGeometry(r, 16, 0, Math.PI)), mat('#efe2c4', { side: THREE.DoubleSide }), 0, wallH + 0.01, z, [0, Math.PI, 0]).castShadow = false;
-  for (let i = 1; i < 8; i++) {
-    const a = (i / 8) * Math.PI;
-    const ray = part(g, box(0.008, +(r * 0.9).toFixed(3), 0.004), mat(color), Math.cos(a) * r * 0.5, wallH + 0.01 + Math.sin(a) * r * 0.5, z - 0.003);
-    ray.rotation.z = a - Math.PI / 2;
-    ray.castShadow = false;
-  }
 }
 
 /** A window box of geraniums (or snow). */
