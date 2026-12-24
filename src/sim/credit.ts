@@ -1,3 +1,4 @@
+import balance from './balance.json';
 import { BUILDING_LABELS } from './buildingLabels';
 import { calendarOf } from './calendar';
 import { workerOutputMultiplier } from './jobs';
@@ -17,13 +18,11 @@ export function creditWork(state: GameState, site: Building, hands: readonly Vil
   hands.forEach((v, i) => (crew[v.familyId] = (crew[v.familyId] ?? 0) + (points * output[i]) / all));
 }
 
-/** How much of a site's work must be on record for a family to be named: a site half built before the credit was kept names none. */
-const ON_RECORD = 0.5;
-
 /** Signs a finished building for the family that did most of the work (the longest in the village, if level), and tells the chronicle. */
 export function signOff(state: GameState, b: Building): void {
   const [most] = Object.entries(b.crew ?? {}).sort(([a, x], [c, y]) => y - x || Number(a) - Number(c));
-  const onRecord = Object.values(b.crew ?? {}).reduce((sum, n) => sum + n, 0) >= b.required * ON_RECORD - 1e-6;
+  // A site mostly built before the credit was kept names no family.
+  const onRecord = Object.values(b.crew ?? {}).reduce((sum, n) => sum + n, 0) >= b.required * balance.credit.onRecord - 1e-6;
   delete b.crew;
   b.built = { day: state.day };
   const family = onRecord && most && state.families.find((f) => f.id === Number(most[0]));
