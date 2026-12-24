@@ -18,5 +18,6 @@ export function growGeese(state: GameState): void {
   const have = state.products.geese ?? 0;
   if (have >= room) return;
   const minded = state.villagers.some((v) => ageGroupOf(v) === 'child');
-  state.products.geese = Math.min(room, have + (minded ? G.perDay : G.withoutChild));
+  // Rounded to hundredths: a day's share added over and over must still come to whole birds.
+  state.products.geese = Math.min(room, Math.round((have + (minded ? G.perDay : G.withoutChild)) * 100) / 100);
 }

@@ -35,6 +35,7 @@ import { wearCarnivalMask } from './masks';
 import { wearFlowerCrown } from './flowerCrown';
 import { DepartingCarts } from './departingCarts';
 import { ParadeCart } from './paradeCart';
+import { Geese } from './geese';
 import { paradeHead } from '../sim/parade';
 import { floatWarnings } from './houseWarnings';
 import { aside } from '../sim/solid';
@@ -396,7 +397,7 @@ export function VillageView() {
     void longHouseLoad
       .catch(() => undefined)
       .then(async () => {
-        for (const tool of [hover, ghost, ribbon, buildCamp(), vineSlopes.group]) await prepare(tool);
+        for (const tool of [hover, ghost, ribbon, buildCamp(), vineSlopes.group, geese.group]) await prepare(tool);
         await warmUpBuildings(store.state, prepare, () => closed);
         if (!closed) warmUpPreviews();
       });
@@ -412,7 +413,8 @@ export function VillageView() {
     const camps = new Camps();
     const carts = new DepartingCarts();
     const paradeCart = new ParadeCart(scene);
-    scene.add(ground, surroundings.hills, surroundings.mountains, trees.group, vineSlopes.group, buildRocks(store.state), pond.group, streamsView.group, crossings.group, plannedPaths.group, smoke.group, weather.points, birds.group, camps.group, carts.group, fog.group);
+    const geese = new Geese();
+    scene.add(ground, surroundings.hills, surroundings.mountains, trees.group, vineSlopes.group, buildRocks(store.state), pond.group, streamsView.group, crossings.group, plannedPaths.group, smoke.group, weather.points, birds.group, camps.group, carts.group, geese.group, fog.group);
 
     // The containers sit at the origin and never move; what they hold keeps its own flags.
     const dynamic = freeze(new THREE.Group());
@@ -1408,6 +1410,8 @@ export function VillageView() {
     const workBarSprites = new WorkBarSprites(scene);
     applyFigureViews(store.restoredView('figures'), villagerMeshes, walkers);
     const stopKeepingFigures = store.keep('figures', () => figureViews(villagerMeshes, walkers));
+    geese.restore(store.restoredView('geese'));
+    const stopKeepingGeese = store.keep('geese', () => geese.kept());
     let focusDone = uiRef.current.focus?.n ?? 0;
     const slide = new CameraSlide();
     // Taking hold of the view ends a slide.
@@ -1443,6 +1447,7 @@ export function VillageView() {
       const listener = listenerAt(camera, controls.target);
       camps.update(s, frac, lightNow?.dark ?? 0, t);
       carts.update(s, frac);
+      geese.update(s, frameDt * speedFactor);
       let fiddler = null as Heard | null;
       s.villagers.forEach((v) => {
         const g = villagerMeshes.get(v.id);
@@ -1735,6 +1740,7 @@ export function VillageView() {
       window.removeEventListener('blur', onBlur);
       stopKeepingCamera();
       stopKeepingFigures();
+      stopKeepingGeese();
       controls.dispose();
       for (const env of envs.values()) env.dispose();
       pmrem.dispose();
