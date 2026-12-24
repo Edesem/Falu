@@ -34,6 +34,7 @@ This is the MVP: one village, two years, families, winter and a harvest festival
   Clicking the small map moves the view there.
 - **Upkeep**: two or three years after it was built or repaired a house is worn: it looks it, costs beauty and burns a fifth more wood in winter until you order a repair on its card.
 - **Church tower**: once, a village of five families or more can raise a great tower on a finished church. Everyone of working age lends a hand each day, over several seasons.
+- **Prettiest village**: each autumn from the second year your beauty score is judged against the neighbouring villages you have found; winning brings Renown.
 - **Winter**: no farming, reed or clay; every house burns 5 wood a day (6 in Székelyföld). The region you settle also changes what some work brings in (the New Game screen lists it). Cold or
   hungry families work at half speed, warn you after 5 days and leave after 10
   (never in Cozy mode).

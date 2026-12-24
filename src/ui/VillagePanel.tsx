@@ -311,6 +311,7 @@ function Reputation() {
   return (
     <>
       <Beauty />
+      <Prize />
       <Fame />
     </>
   );
@@ -342,6 +343,32 @@ function Beauty() {
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+/** The last judging of the prettiest village. */
+function Prize() {
+  const { state } = useGame();
+  const { prize } = state;
+  return (
+    <div className="vm-section" data-testid="prize">
+      <Heading title="Prettiest village" />
+      <p className="vm-soft">
+        {prize ? `The judging of Year ${prize.year}.` : `Judged each autumn from Year ${balance.prize.firstYear}: your beauty against that of the neighbours you know.`}
+      </p>
+      {prize && (
+        <ul className="vm-rows vm-values">
+          {prize.standings.map((r, i) => (
+            <li key={r.name + i}>
+              <span>{i + 1}.</span>
+              <span>{r.you ? `${r.name} (you)` : r.name}</span>
+              <span />
+              <b>{r.score}</b>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
