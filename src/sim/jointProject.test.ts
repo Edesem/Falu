@@ -145,11 +145,15 @@ describe('a finished road at market', () => {
     s.market!.neighbours[0].traded.food = 0;
     s.market!.neighbours[1].traded.food = tradeLeft(s, 1, 'food');
     s.neighbours[2].foundOn = s.day;
-    const shared = tradeLimits(s.neighbours).reduce((a, b) => a + b, 0) - s.market!.neighbours[1].traded.food!;
-    expect(tradeLeft(s, 2, 'food')).toBeLessThanOrEqual(Math.max(0, shared - 0));
-    s.market!.neighbours[0].traded.food = shared;
+    const limits = tradeLimits(s.neighbours);
+    const shared = Math.max(0, limits.reduce((a, b) => a + b, 0) - s.market!.neighbours[1].traded.food!);
+    expect(tradeLeft(s, 2, 'food')).toBe(Math.min(limits[2], shared));
+    // What the road stall trades over its extra is shared trade, and once that is gone only the extra is left to it.
+    s.market!.neighbours[0].traded.food = shared + J.extraTrade;
     expect(tradeLeft(s, 2, 'food')).toBe(0);
-    expect(tradeLeft(s, 0, 'food')).toBe(J.extraTrade);
+    s.market!.neighbours[0].traded.food = 0;
+    s.market!.neighbours[2].traded.food = tradeLeft(s, 2, 'food');
+    expect(tradeLeft(s, 0, 'food')).toBeGreaterThanOrEqual(J.extraTrade);
   });
 
   it('still never pays for buying and selling straight back', () => {
