@@ -1,9 +1,9 @@
 import balance from './balance.json';
 import { YEAR_DAYS } from './calendar';
+import { answerEvent, triggerEvent } from './events';
 import { fortuneOf, harvestNews, harvestOf, type Fortune } from './fortune';
 import { marketPrice, neighbourToday, openMarket } from './market';
 import { createFullVillage, type GameState } from './state';
-import { helpNeighbour } from './welcoming';
 import { knownNeighbours } from './testing/knownNeighbours';
 import { advanceDay } from './tick';
 
@@ -126,7 +126,9 @@ describe('harvests and the rest of the village', () => {
       s.day = FIRST_AUTUMN + year * YEAR_DAYS;
       const fortunes = s.neighbours.map((_, i) => fortuneOf(s, i));
       if (fortunes.every((f) => f === 'good')) continue;
-      helpNeighbour(s, 'poor-harvest');
+      s.resources.food = 100;
+      triggerEvent(s, 'poor-harvest');
+      expect(answerEvent(s, 0)).toBeNull();
       const helped = fortunes[s.neighbours.findIndex((n) => n.name === s.helped![0].name)];
       expect(helped).toBe(fortunes.includes('bad') ? 'bad' : 'plain');
     }
@@ -137,9 +139,9 @@ describe('harvest news', () => {
   it('names only the neighbours found, with the harvest each had', () => {
     const s = village();
     s.day = dayOf(s, 0, 'good');
-    expect(harvestNews(s)).toContain(s.neighbours[0].name);
+    expect(harvestNews(s)).toContain(s.neighbours[0].name.replace(/^The /, 'the '));
     delete s.neighbours[0].foundOn;
-    expect(harvestNews(s) ?? '').not.toContain(s.neighbours[0].name);
+    expect(harvestNews(s) ?? '').not.toContain(s.neighbours[0].name.replace(/^The /, 'the '));
   });
 
   it('reads as a sentence with only one kind of harvest, and keeps “the” small', () => {
