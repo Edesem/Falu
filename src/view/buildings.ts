@@ -225,19 +225,23 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
     g.userData.smoke = new THREE.Vector3(0.08 * S, (chimY + 0.16) * S, chimZ * S + z0);
     if (b.upgrade) scaffold(body, hw, len, wallH);
     if (opts.porch) {
-      // Tornác: a columned porch along the yard side.
-      part(body, box(0.12, 0.04, len * 0.8), mat('#9c8a72', { map: 'stone' }), hw + 0.07, 0.02, len * 0.05).name = 'porch';
+      // Tornác: a columned porch along the yard side. It reaches past the door, which the long shape has near the street.
+      const from = Math.min(-len * 0.35, doorZ - 0.08);
+      const to = len * 0.45;
+      const [mid, long] = [(from + to) / 2, to - from];
+      // The long shape is narrow and its roof low, so its posts stand a little nearer the wall.
+      const x = hw + (asLong ? 0.08 : 0.11);
+      part(body, box(0.12, 0.04, +long.toFixed(3)), mat('#9c8a72', { map: 'stone' }), x - 0.04, 0.02, mid).name = 'porch';
       // The roof has fallen this far by the posts, which hold it up and go no higher.
-      const postHeight = +(wallH - 0.11 * (rise / hw) - 0.04).toFixed(3);
+      const postHeight = +(wallH - (x - hw) * (rise / hw) - 0.04).toFixed(3);
       // No post stands before the door or the window.
       const openings = [[doorZ, 0.085], [sideZ, 0.125]];
-      for (let i = 0; i < 4; i++) {
-        let z = -len * 0.32 + i * (len * 0.74) / 3;
-        for (const [at, half] of openings) if (Math.abs(z - at) < half) z = at + (z < at ? -half : half);
-        part(body, cyl(0.016, 0.02, postHeight, 6), mat('#7a5232'), hw + 0.11, 0.04 + postHeight / 2, z).name = 'porchPost';
+      // A short porch has room for three.
+      for (const z of postSpots(from + 0.02, to - 0.02, openings, long < 0.75 ? 3 : 4)) {
+        part(body, cyl(0.016, 0.02, postHeight, 6), mat('#7a5232'), x, 0.04 + postHeight / 2, z).name = 'porchPost';
       }
-      part(body, box(0.02, 0.06, len * 0.8), mat('#7a5232'), hw + 0.11, 0.14, len * 0.05).name = 'porch';
-      if (hs.porch === 'balustrade') balustrade(body, hw + 0.11, len);
+      part(body, box(0.02, 0.06, +long.toFixed(3)), mat('#7a5232'), x, 0.14, mid).name = 'porch';
+      if (hs.porch === 'balustrade') balustrade(body, x, len);
     }
   }
   if (large) {
@@ -441,6 +445,27 @@ function steppedGable(g: THREE.Object3D, hw: number, len: number, wallH: number,
     part(g, box(+width.toFixed(3), +h.toFixed(3), 0.03), plaster, 0, wallH + (i + 0.5) * h, z).name = 'steppedGable';
     part(g, box(+(width + 0.02).toFixed(3), 0.014, 0.044), mat(winter ? SNOW : '#8a4a34'), 0, wallH + (i + 1) * h, z).name = 'coping';
   }
+}
+
+/** `n` places spread evenly over what of `from`..`to` no opening (its middle and half width) takes up. */
+function postSpots(from: number, to: number, openings: number[][], n: number): number[] {
+  const clear: [number, number][] = [];
+  let at = from;
+  for (const [mid, half] of [...openings].sort((a, b) => a[0] - b[0])) {
+    if (mid - half > at) clear.push([at, Math.min(to, mid - half)]);
+    at = Math.max(at, mid + half);
+  }
+  if (to > at) clear.push([at, to]);
+  const length = clear.reduce((sum, [a, b]) => sum + b - a, 0);
+  return Array.from({ length: n }, (_, i) => {
+    // This far along the clear stretches laid end to end.
+    let left = (i / (n - 1)) * length;
+    for (const [a, b] of clear) {
+      if (left <= b - a + 1e-9) return a + left;
+      left -= b - a;
+    }
+    return to;
+  });
 }
 
 /** The rail of turned uprights along a Romanian porch. */

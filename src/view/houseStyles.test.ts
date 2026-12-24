@@ -263,3 +263,25 @@ describe('snow on the eaves', () => {
     }
   });
 });
+
+describe('the porch of a house built in code', () => {
+  it.each(STYLE_SAMPLES)('$label: has its posts on its floor, spread out, and reaches past the door of a long-shaped house', ({ home }) => {
+    for (const size of ['small', 'large'] as const)
+      for (const roof of ['shingle', 'thatch'] as const) {
+        const g = buildingModelUnmerged(state, { ...house, house: { ...upgraded, size, roof } }, look(home));
+        g.updateMatrixWorld(true);
+        const floor = new THREE.Box3().setFromObject(meshesNamed(g, 'porch')[0], true);
+        const posts = meshesNamed(g, 'porchPost').map((p) => new THREE.Box3().setFromObject(p, true).getCenter(new THREE.Vector3()).z).sort((a, b) => a - b);
+        for (const z of posts) {
+          expect(z).toBeGreaterThan(floor.min.z);
+          expect(z).toBeLessThan(floor.max.z);
+        }
+        for (let i = 1; i < posts.length; i++) expect(posts[i] - posts[i - 1]).toBeGreaterThan((floor.max.z - floor.min.z) / 12); // no two bunched together
+        const door = new THREE.Box3().setFromObject(meshesNamed(g, 'door')[0], true);
+        if (roof === 'thatch' && home.culture === 'saxon') {
+          expect(door.min.z).toBeGreaterThanOrEqual(floor.min.z - 1e-4);
+          expect(door.max.z).toBeLessThanOrEqual(floor.max.z + 1e-4);
+        }
+      }
+  });
+});
