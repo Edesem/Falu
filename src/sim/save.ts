@@ -17,6 +17,7 @@ import { newProgression, takePresent, TIERS } from './progression';
 import { placeDef, placeHiddenPlaces } from './places';
 import { placeEntranceSign } from './sign';
 import { exportStrolls, importStrolls } from './stroll';
+import { vineQuality } from './vintage';
 import { activeFamilies, addLog, emptyFono, marryFoundingCouple, villageLocation, type GameState } from './state';
 
 const FORMAT = 'falu-save';
@@ -266,6 +267,8 @@ export function deserialize(json: string): GameState {
   if (data.version < 13) for (const g of state.goals.active) if (g.id === 'plantTrees') g.baseline = 0;
   // Lines of news arrived without a kind, and without a save-version bump.
   for (const e of state.log) e.kind ??= oldLogKind(e);
+  // The cellar's quality arrived without a save-version bump: wine already in store is judged once, by the vines worked now.
+  if ((state.products.wine ?? 0) > 0) state.wineQuality ??= vineQuality(state);
   importStrolls(state, data.strolls ?? []);
   reopenUnendedDay(state);
   return state;

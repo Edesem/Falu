@@ -316,6 +316,8 @@ export interface GameState {
   resources: Resources;
   /** Stocks of the products made by workshops (see `workshops.ts`); only ids in `balance.products`. */
   products: Record<string, number>;
+  /** Average quality (0..1) of the wine in store (see `vintage.ts`); unset until any is made. */
+  wineQuality?: number;
   /** Fame of each finished product (see `fame.ts`). */
   fame: Record<string, FameRecord>;
   families: Family[];

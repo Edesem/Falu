@@ -3,6 +3,7 @@ import { addBuilding, jobCapacity } from './building';
 import { YEAR_DAYS } from './calendar';
 import { fameLevel, famePoints } from './fame';
 import { marketGoods, marketPrice, neighbourToday, openMarket, trade, tradeValue } from './market';
+import { deserialize, serialize } from './save';
 import { createFullVillage, type GameState } from './state';
 import { advanceDay } from './tick';
 import * as vintage from './vintage';
@@ -114,6 +115,70 @@ describe('vineyard to wine', () => {
     };
     expect(fameAfter(0)).toBe(0);
     expect(fameAfter(MATURE)).toBeGreaterThan(0);
+  });
+
+  describe('the cellar keeps one quality, set when the wine is made', () => {
+    const sellPrice = (s: GameState) => {
+      const n = neighbourToday(s, 0);
+      return marketPrice(s, { ...n, surplus: '', wants: '' }, 'wine', 'sell');
+    };
+
+    /** One mature and two young vineyards, fully worked: a third of the vintners stand among mature vines. */
+    const mixedVillage = () => {
+      const s = wineVillage(6);
+      for (const x of [26, 32]) addBuilding(s, 'vineyard', { x, y: 14, rot: 0 }, { done: true }).built = { day: s.day };
+      return s;
+    };
+    const unassignYoung = (s: GameState) => {
+      for (const v of s.villagers.filter((v) => v.job === 'vintner').slice(2)) v.job = 'idle';
+    };
+
+    it('taking the young-vine vintners off the job does not make stored wine good (#905)', () => {
+      const s = mixedVillage();
+      advanceDay(s);
+      addStock(s, 'wine', 20 - stockOf(s, 'wine'));
+      openMarket(s);
+      const before = sellPrice(s);
+      unassignYoung(s);
+      expect(wineQuality(s)).toBeCloseTo(1 / 3);
+      expect(sellPrice(s)).toBe(before);
+      expect(trade(s, 0, 'wine', -10)).toBeNull();
+      expect(famePoints(s, 'wine')).toBe(0);
+    });
+
+    it('new wine is averaged into the cellar by the amount', () => {
+      const s = wineVillage(1);
+      s.products.wine = 10;
+      s.wineQuality = 0;
+      const made = workshopStatus(s, 'vintner').batches;
+      advanceDay(s);
+      expect(wineQuality(s)).toBeCloseTo(made / (10 + made));
+    });
+
+    it('an empty cellar takes the quality of what is made next', () => {
+      const s = wineVillage(1);
+      s.wineQuality = 0;
+      advanceDay(s);
+      expect(wineQuality(s)).toBe(1);
+    });
+
+    it('bought wine leaves the cellar quality as it is', () => {
+      const s = wineVillage(1);
+      s.products.wine = 5;
+      s.wineQuality = 0.25;
+      s.resources.coins = 500;
+      openMarket(s);
+      expect(trade(s, 0, 'wine', 3)).toBeNull();
+      expect(wineQuality(s)).toBe(0.25);
+    });
+
+    it('an older save with wine in store takes its quality from the vines worked when it is loaded', () => {
+      const s = mixedVillage();
+      s.products.wine = 8;
+      const loaded = deserialize(serialize(s));
+      unassignYoung(loaded);
+      expect(wineQuality(loaded)).toBeCloseTo(1 / 3);
+    });
   });
 
   it('fame decays when the vintners stop', () => {
