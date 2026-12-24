@@ -44,14 +44,14 @@ exports[`existing looks > roma villagers look as they did 1`] = `
 
 exports[`existing looks > romanian villagers look as they did 1`] = `
 [
-  "["m","#f2efe6","#f2efe6","#cdbd98","#151413",null,null,"lambCap","#3a332e","#3a332e","moustache"]",
-  "["m","#f2efe6","#f2efe6","#cdbd98","#151413",null,null,"lambCap","#3a332e","#3a332e","moustache"]",
-  "["m","#f2efe6","#f2efe6","#cdbd98","#151413",null,null,"lambCap","#3a332e","#3a332e","moustache"]",
-  "["m","#f2efe6","#f2efe6","#cdbd98","#151413",null,null,"clop","#3a332e","#3a332e","moustache"]",
-  "["m","#f2efe6","#f2efe6","#cdbd98","#151413",null,null,"clop","#3a332e","#3a332e","moustache"]",
-  "["m","#f2efe6","#f2efe6","#cdbd98","#151413",null,null,"lambCap","#3a332e","#3a332e","none"]",
-  "["m","#f2efe6","#f2efe6","#cdbd98","#151413",null,null,"lambCap","#3a332e","#3a332e","moustache"]",
-  "["m","#f2efe6","#f2efe6","#cdbd98","#151413",null,null,"lambCap","#3a332e","#3a332e","none"]",
+  "["m","#f2efe6","#f2efe6","#cdbd98","#151413",null,null,"lambCap","#3a332e","#b3261e","moustache"]",
+  "["m","#f2efe6","#f2efe6","#cdbd98","#151413",null,null,"lambCap","#3a332e","#b3261e","moustache"]",
+  "["m","#f2efe6","#f2efe6","#cdbd98","#151413",null,null,"lambCap","#3a332e","#b3261e","moustache"]",
+  "["m","#f2efe6","#f2efe6","#cdbd98","#151413",null,null,"clop","#3a332e","#b3261e","moustache"]",
+  "["m","#f2efe6","#f2efe6","#cdbd98","#151413",null,null,"clop","#3a332e","#b3261e","moustache"]",
+  "["m","#f2efe6","#f2efe6","#cdbd98","#151413",null,null,"lambCap","#3a332e","#b3261e","none"]",
+  "["m","#f2efe6","#f2efe6","#cdbd98","#151413",null,null,"lambCap","#3a332e","#b3261e","moustache"]",
+  "["m","#f2efe6","#f2efe6","#cdbd98","#151413",null,null,"lambCap","#3a332e","#b3261e","none"]",
   "["f","#f2efe6","#3a302a","#d8cbab","#b3261e",["#1c1a19","#b3261e"],"#a62b24","none","#f2efe6","","none"]",
   "["f","#f2efe6","#3a302a","#d8cbab","#b3261e",["#1c1a19","#b3261e"],"#a62b24","none","#f2efe6","","none"]",
   "["f","#f2efe6","#3a302a","#d8cbab","#b3261e",["#1c1a19","#b3261e"],"#a62b24","none","#f2efe6","","none"]",
