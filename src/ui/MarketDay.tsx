@@ -1,12 +1,12 @@
 import { useEffect } from 'react';
 import { hireOutProblem } from '../sim/band';
 import { romaMusicians } from '../sim/cultures';
-import { marketGoods, NEIGHBOUR_VILLAGES, neighbourToday, poorSeasonDrop, tradeLeft, tradeValue } from '../sim/market';
+import { marketGoods, neighbourToday, poorSeasonDrop, tradeLeft, tradeValue } from '../sim/market';
 import balance from '../sim/balance.json';
 import { hireableTrades, hireProblem } from '../sim/purchases';
 import { upgradeCost, upgradeLevel, UPGRADE_IDS } from '../sim/upgrades';
 import { goodName, stockOf } from '../sim/workshops';
-import { CULTURE_LABELS, fmt, RESOURCE_LABELS } from './labels';
+import { CULTURE_LABELS, fmt, neighbourSizeLabel, RESOURCE_LABELS } from './labels';
 import type { Resource } from '../sim/state';
 import { useUi } from './uiState';
 import { useGame } from './useGame';
@@ -38,29 +38,33 @@ export function MarketDay() {
     <div className="modal-backdrop">
       <div className="modal market" role="dialog" aria-label="Market day">
         <h2>Market day</h2>
-        <p>
-          Coins <b>{fmt(state.resources.coins)}</b> ·{' '}
-          {goods.map((g) => `${labelOf(g)} ${fmt(stockOf(state, g))}`).join(' · ')}
-        </p>
         {drop > 0 && (
           <p data-testid="poor-season">
             A poor season for trade: neighbours pay {Math.round(drop * 100)}% less for what you sell.
           </p>
         )}
-        {/* Always in the layout so a refusal does not push the neighbours down. */}
-        <p className="notice market-notice" aria-live="polite">
-          {/* Keyed on the notice count so a repeated refusal is announced again. */}
-          <span key={ui.notices}>{ui.notice}</span>
-        </p>
+        <div className="market-head">
+          <p>
+            Coins <b>{fmt(state.resources.coins)}</b> ·{' '}
+            {goods.map((g) => `${labelOf(g)} ${fmt(stockOf(state, g))}`).join(' · ')}
+          </p>
+          {/* Always in the layout so a refusal does not push the neighbours down. */}
+          <p className="notice market-notice" aria-live="polite">
+            {/* Keyed on the notice count so a repeated refusal is announced again. */}
+            <span key={ui.notices}>{ui.notice}</span>
+          </p>
+        </div>
         <div className="neighbours">
-          {NEIGHBOUR_VILLAGES.map((_, i) => {
+          {state.neighbours.map((_, i) => {
             const n = neighbourToday(state, i);
             return (
               <div key={n.name} className="neighbour">
                 <header>
                   <h3>{n.name}</h3>
                   <small className="muted">
-                    {CULTURE_LABELS[n.culture]} · has plenty of {n.surplus} · wants {n.wants}
+                    {CULTURE_LABELS[n.culture]} {neighbourSizeLabel(n)} · {n.personality} · known for {n.specialty}
+                    <br />
+                    Has plenty of {n.surplus} · wants {n.wants}
                   </small>
                 </header>
                 <table>

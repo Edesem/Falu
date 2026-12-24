@@ -7,6 +7,7 @@ import balance from '../sim/balance.json';
 import families from '../sim/families.json';
 import { addBuilding } from '../sim/building';
 import { advanceDay } from '../sim/tick';
+import { openMarket } from '../sim/market';
 import { GameProvider } from './useGame';
 import { UiProvider, useUi } from './uiState';
 import { MarketDay } from './MarketDay';
@@ -14,12 +15,15 @@ import { openVillageTab } from './testing/villageTab';
 import { VillagePanel } from './VillagePanel';
 import { FESTIVALS, festivalById, setFestivalCalendar } from '../sim/festival';
 import { harvestOnly } from '../sim/testing/harvestOnly';
+import { knownNeighbours } from '../sim/testing/knownNeighbours';
+
+const village = () => knownNeighbours(createFullVillage());
 
 harvestOnly();
 
 afterEach(cleanup);
 
-function renderWith(ui: React.ReactNode, store = new GameStore(createFullVillage())) {
+function renderWith(ui: React.ReactNode, store = new GameStore(village())) {
   render(
     <GameProvider store={store}>
       <UiProvider>{ui}</UiProvider>
@@ -32,8 +36,8 @@ function renderWith(ui: React.ReactNode, store = new GameStore(createFullVillage
 const MARKET = balance.market.daysOfSeason[0] - 1;
 
 describe('MarketDay', () => {
-  it('opens on market day with the three neighbours and lets you sell', () => {
-    const store = new GameStore(createFullVillage());
+  it('opens on market day with each neighbour and lets you sell', () => {
+    const store = new GameStore(village());
     while (store.state.day < MARKET) advanceDay(store.state);
     store.state.events.pending = undefined; // a card opened on the way
     store.state.summary = undefined;
@@ -49,11 +53,26 @@ describe('MarketDay', () => {
   });
 });
 
+describe('MarketDay neighbours', () => {
+  it('lists every neighbour with its culture, size, personality and specialty', () => {
+    const store = new GameStore(createFullVillage(4));
+    store.state.neighbours = [
+      { name: 'Nyírfalva', culture: 'hungarian', specialty: 'wood', personality: 'proud', size: 'small' },
+      { name: 'Rosendorf', culture: 'saxon', specialty: 'cloth', personality: 'busy', size: 'large' },
+    ];
+    openMarket(store.state);
+    renderWith(<MarketDay />, store);
+    const text = screen.getByRole('dialog').textContent;
+    expect(text).toMatch(/Nyírfalva.*Hungarian small village · proud · known for wood/);
+    expect(text).toMatch(/Rosendorf.*Saxon market town · busy · known for cloth/);
+  });
+});
+
 describe('MarketDay after a spring festival', () => {
   beforeEach(() => setFestivalCalendar(FESTIVALS));
 
   it('waits for the result card to be dismissed, then opens', () => {
-    const store = new GameStore(createFullVillage());
+    const store = new GameStore(village());
     while (store.state.day < MARKET) advanceDay(store.state);
     store.state.events.pending = undefined; // a card opened on the way
     expect(store.state.festival.result?.id).toBe(festivalById('easter').id);
@@ -65,8 +84,8 @@ describe('MarketDay after a spring festival', () => {
 });
 
 describe('MarketDay readability', () => {
-  function openMarket() {
-    const store = new GameStore(createFullVillage());
+  function openedMarket() {
+    const store = new GameStore(village());
     while (store.state.day < MARKET) advanceDay(store.state);
     store.state.summary = undefined;
     store.state.resources.coins = 500;
@@ -75,7 +94,7 @@ describe('MarketDay readability', () => {
   }
 
   it('shows whole-coin totals: buying as a red minus, selling as a green plus', () => {
-    const { dialog } = openMarket();
+    const { dialog } = openedMarket();
     const buy = within(dialog).getAllByRole('button', { name: /^Buy 10 wood/ })[0];
     const sell = within(dialog).getAllByRole('button', { name: /^Sell 10 wood/ })[0];
     expect(buy.textContent).toMatch(/^−\d+$/);
@@ -85,7 +104,7 @@ describe('MarketDay readability', () => {
   });
 
   it('disables a good once the neighbour will trade no more of it, without a notice', () => {
-    const { dialog } = openMarket();
+    const { dialog } = openedMarket();
     const sell = () => within(dialog).getAllByRole('button', { name: /^Sell 10 food/ })[0];
     for (let k = 0; k < 4; k++) fireEvent.click(sell());
     expect((sell() as HTMLButtonElement).disabled).toBe(true);
@@ -93,14 +112,14 @@ describe('MarketDay readability', () => {
   });
 
   it('keeps a notice line in the layout even when there is nothing to say', () => {
-    const { dialog } = openMarket();
+    const { dialog } = openedMarket();
     expect(dialog.querySelector('.market-notice')).not.toBeNull();
   });
 });
 
 describe('VillagePanel', () => {
   it('shows the culture mix and claims an identity at 60%', () => {
-    const store = new GameStore(createFullVillage());
+    const store = new GameStore(village());
     welcomeFamily(store.state, {
       surname: 'Halász',
       culture: 'hungarian',
@@ -124,7 +143,7 @@ describe('MarketDay notices', () => {
   }
 
   it('does not show a stale notice from elsewhere when market day opens', () => {
-    const store = new GameStore(createFullVillage());
+    const store = new GameStore(village());
     while (store.state.day < MARKET - 1) advanceDay(store.state);
     store.state.summary = undefined;
     renderWith(
@@ -151,7 +170,7 @@ describe('MarketDay notices', () => {
   });
 
   it('does not show a notice raised while a season summary hid the open market', () => {
-    const store = new GameStore(createFullVillage());
+    const store = new GameStore(village());
     while (store.state.day < MARKET) advanceDay(store.state);
     expect(store.state.market?.open).toBe(true);
     store.state.summary = { ...(store.state.summary ?? ({} as never)) };
@@ -171,7 +190,7 @@ describe('MarketDay notices', () => {
   });
 
   it('disables Sell when you hold fewer than a full lot, instead of previewing a sale it would refuse', () => {
-    const store = new GameStore(createFullVillage());
+    const store = new GameStore(village());
     while (store.state.day < MARKET) advanceDay(store.state);
     store.state.summary = undefined;
     store.state.resources.wood = 3;
@@ -183,7 +202,7 @@ describe('MarketDay notices', () => {
   });
 
   it('explains that sell prices fall as the stores fill', () => {
-    const store = new GameStore(createFullVillage());
+    const store = new GameStore(village());
     while (store.state.day < MARKET) advanceDay(store.state);
     store.state.summary = undefined;
     renderWith(<MarketDay />, store);
@@ -192,8 +211,8 @@ describe('MarketDay notices', () => {
 });
 
 describe('MarketDay hiring', () => {
-  function openMarket(prepare: (store: GameStore) => void) {
-    const store = new GameStore(createFullVillage());
+  function marketWith(prepare: (store: GameStore) => void) {
+    const store = new GameStore(village());
     while (store.state.day < MARKET) advanceDay(store.state);
     store.state.summary = undefined;
     store.state.resources.coins = 500;
@@ -207,12 +226,12 @@ describe('MarketDay hiring', () => {
   const emptyHouse = (store: GameStore) => addBuilding(store.state, 'house', { x: 20, y: 20, rot: 0 }, { done: true });
 
   it('can be clicked with an empty house, the coins and a craftsperson to come', () => {
-    const hire = openMarket(emptyHouse);
+    const hire = marketWith(emptyHouse);
     expect(hire.disabled).toBe(false);
   });
 
   it('says "a" before a trade that starts with a consonant', () => {
-    openMarket((store) => {
+    marketWith((store) => {
       emptyHouse(store);
       store.state.progression.taken.push('bakery');
     });
@@ -220,13 +239,13 @@ describe('MarketDay hiring', () => {
   });
 
   it('is disabled with no empty house, and says why', () => {
-    const hire = openMarket(() => {});
+    const hire = marketWith(() => {});
     expect(hire.disabled).toBe(true);
     expect(hire.textContent).toMatch(/No empty house/);
   });
 
   it('is disabled when no craftsperson of the trade is left, and says why', () => {
-    const hire = openMarket((store) => {
+    const hire = marketWith((store) => {
       emptyHouse(store);
       const surnames = Object.values(families.surnames).flat().filter((x) => x.trade.includes('embroiderer'));
       for (const x of surnames) store.state.families.push({ ...store.state.families[0], id: -1, surname: x.surname });
@@ -236,7 +255,7 @@ describe('MarketDay hiring', () => {
   });
 
   it('is disabled when coins are short, and says why', () => {
-    const hire = openMarket((store) => {
+    const hire = marketWith((store) => {
       emptyHouse(store);
       store.state.resources.coins = 0;
     });

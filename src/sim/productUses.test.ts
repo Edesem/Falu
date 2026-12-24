@@ -5,18 +5,22 @@ import { applyCommand } from './commands';
 import { festivalChoices, generateCandidate } from './festival';
 import { eligibleTemplates, goalProgress, startGoal } from './goals';
 import { workerOutputMultiplier } from './jobs';
-import { NEIGHBOUR_VILLAGES, marketPrice, neighbourToday, openMarket } from './market';
+import { marketPrice, neighbourToday, openMarket } from './market';
 import { createFullVillage, type FamilyCandidate, type GameState } from './state';
 import { fameProducts } from './fame';
 import { productDefs, addStock } from './workshops';
+import { knownNeighbours } from './testing/knownNeighbours';
+
+const village = () => knownNeighbours(createFullVillage());
+const KNOWN = village().neighbours.map((n) => ({ ...n, fair: n.culture === 'saxon' }));
 
 function marketDay(): GameState {
-  const s = createFullVillage();
+  const s = village();
   openMarket(s);
   s.resources.coins = 1000;
   return s;
 }
-const neighbourOf = (culture: string) => NEIGHBOUR_VILLAGES.findIndex((n) => n.culture === culture);
+const neighbourOf = (culture: string) => KNOWN.findIndex((n) => n.culture === culture);
 
 describe('every product has at least two uses', () => {
   it.each(fameProducts())('%s is on a festival table and sold at market', (p) => {
@@ -40,7 +44,7 @@ describe('market buyers want different products', () => {
       n.wants = 'stone';
     }
     const i = neighbourOf(culture);
-    const others = NEIGHBOUR_VILLAGES.map((_, k) => k).filter((k) => k !== i);
+    const others = KNOWN.map((_, k) => k).filter((k) => k !== i);
     const mine = marketPrice(s, neighbourToday(s, i), good, 'sell');
     for (const k of others) expect(mine).toBeGreaterThan(marketPrice(s, neighbourToday(s, k), good, 'sell'));
   });
@@ -198,7 +202,7 @@ describe('surnames of families waiting for an answer', () => {
 
 describe('product goals', () => {
   it('offers a bread goal once bread is learned, and completes it from the stock', () => {
-    const s = createFullVillage();
+    const s = village();
     expect(eligibleTemplates(s).some((t) => t.id === 'stockBread')).toBe(false);
     s.progression.taken.push('bakery');
     expect(eligibleTemplates(s).some((t) => t.id === 'stockBread')).toBe(true);
