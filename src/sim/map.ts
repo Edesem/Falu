@@ -167,6 +167,10 @@ export interface Building {
   progress: number;
   required: number;
   done: boolean;
+  /** While it goes up: the work each family has put in, by family id (see `credit.ts`). */
+  crew?: Record<number, number>;
+  /** When the builders finished it and the family that did most of the work (none if nobody worked). Absent: the village started with it, or it is older than the credit. */
+  built?: { day: number; familyId?: number };
   familyId?: number;
   house?: HouseOptions;
   /** An upgrade the builders are raising on this finished house. */
