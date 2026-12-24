@@ -37,7 +37,7 @@ export function villageStitchers(s: GameState): string {
   // Their styles in the order they first came, so a tie goes the same way.
   const styles = s.families.filter((f) => f.culture === people).map((f) => styleOf(s, f));
   const living = active.filter((f) => f.culture === people).map((f) => styleOf(s, f));
-  const style = commonest(styles.flatMap((x) => living.filter((y) => y === x)));
+  const style = commonest([...new Set(styles)].flatMap((x) => living.filter((y) => y === x)));
   const key = style ? `${people}-${style}` : people;
   return COSTUMES[key]?.patterns.length ? key : PLAIN;
 }

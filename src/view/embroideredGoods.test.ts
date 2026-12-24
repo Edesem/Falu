@@ -68,6 +68,12 @@ describe('whose patterns the workshop stitches', () => {
     expect(villageStitchers(s)).toBe('hungarian-szekely');
   });
 
+  it('does not let departed families add to a Hungarian style', () => {
+    const s = villageOf('szekely', 'szekely', 'szekely', 'szekely', 'szekely', 'kalotaszeg', 'kalotaszeg');
+    for (const f of s.families.slice(0, 4)) f.leftOnDay = 3;
+    expect(villageStitchers(s)).toBe('hungarian-kalotaszeg');
+  });
+
   it('counts only the families still there', () => {
     const s = villageOf('saxon', 'saxon', 'romanian');
     s.families[0].leftOnDay = s.families[1].leftOnDay = 3;
