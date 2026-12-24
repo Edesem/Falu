@@ -394,7 +394,7 @@ function Beauty() {
           </b>
         }
       >
-        A lovely village lifts festivals and draws newcomers. It also counts towards the beauty ambition.
+        A lovely village lifts festivals and draws newcomers. It also counts towards the beauty ambition, and each autumn from the second year it is judged against the neighbours you have found for the prettiest-village prize.
       </Heading>
       <ul className="vm-rows vm-values">
         {parts.map((p) => (
