@@ -134,8 +134,11 @@ function targetOf(s: GameState, t: GoalTemplate): number {
   const raises = Math.min(s.goals.completed.filter((id) => id === t.id).length, balance.goals.repeatMaxRaises);
   const factor = 1 + balance.goals.repeatRaise * raises;
   if (t.kind === 'stockpile') return roundTarget((t.base! + t.perPerson! * s.villagers.length) * factor);
-  return Math.min(Math.ceil(t.target! * factor), t.max ?? Infinity);
+  return Math.min(Math.ceil(t.target! * factor), ceilingOf(t));
 }
+
+/** The most a goal may ever ask for: the template's `max`, and for skill no more than anyone can learn. */
+const ceilingOf = (t: GoalTemplate): number => (t.metric === 'skill' ? Math.round(balance.work.maxSkill * 100) : (t.max ?? Infinity));
 
 /** The templates whose conditions hold now: right season, not already active or done, and something sensible to ask for. */
 export function eligibleTemplates(s: GameState): GoalTemplate[] {
@@ -191,6 +194,9 @@ function baselineOf(s: GameState, t: GoalTemplate): number {
   return 0;
 }
 
+const goalText = (t: GoalTemplate, target: number, festival?: string) =>
+  ((target > 1 && t.textMany) || t.text).replace('{target}', String(target)).replace('{festival}', festival ?? 'festival');
+
 function makeGoal(s: GameState, t: GoalTemplate): Goal {
   const soon = t.daysBefore ? upcomingFestivals(s, 1)[0] : undefined;
   const target = soon ? festivalTiers(festivalById(soon.id)).poorBelow : targetOf(s, t);
@@ -198,7 +204,7 @@ function makeGoal(s: GameState, t: GoalTemplate): Goal {
   return {
     id: t.id,
     kind: t.kind,
-    text: ((target > 1 && t.textMany) || t.text).replace('{target}', String(target)).replace('{festival}', soon?.name ?? 'festival'),
+    text: goalText(t, target, soon?.name),
     ...(soon ? { festival: soon.id } : {}),
     target,
     reward: t.reward,
@@ -278,9 +284,18 @@ export function completeGoal(s: GameState, id: string): boolean {
   return !!g;
 }
 
-/** A save may hold a goal whose template a later version removed: drop it rather than fail on it. */
+/**
+ * A save may hold a goal whose template a later version removed: drop it rather than fail on it. One saved asking for more skill
+ * than anyone can reach is brought down to what they can.
+ */
 export function dropUnknown(s: GameState): void {
   s.goals.active = s.goals.active.filter((g) => GOAL_TEMPLATES.some((t) => t.id === g.id));
+  for (const g of s.goals.active) {
+    const t = template(g.id);
+    if (t.metric !== 'skill' || g.target <= ceilingOf(t)) continue;
+    g.target = ceilingOf(t);
+    g.text = goalText(t, g.target);
+  }
 }
 
 /** Drops goals whose time is up and returns their ids. There is no penalty: a lapsed goal is simply replaced. */
