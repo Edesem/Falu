@@ -77,6 +77,8 @@ export interface FestivalChoice {
   points: number;
   /** Resources or products (ids in `balance.products`) the choice uses up. */
   cost: Partial<Record<string, number>>;
+  /** A custom of these cultures: offered only to a village with a family of one of them. */
+  cultures?: Culture[];
 }
 
 /** The festival with this id, or the harvest festival when the id is not in the data (an old save); for what the UI shows. */
@@ -262,10 +264,18 @@ export function festivalChoices(id: string): FestivalChoice[] {
   return calendar.find((d) => d.id === id)?.choices ?? [];
 }
 
-/** The choices to list for this village: one that costs a product waits until the village has learned to make it (a prepared one stays, so it can be taken back). */
+/** Whether a family in the village keeps the custom of this choice. */
+function keepsCustom(state: GameState, c: FestivalChoice): boolean {
+  return !c.cultures || activeFamilies(state).some((f) => c.cultures!.includes(f.culture));
+}
+
+/**
+ * The choices to list for this village: a culture's custom needs a family of it, and one that costs a product waits until
+ * the village has learned to make it. A prepared one stays, so it can be taken back.
+ */
 export function offeredChoices(state: GameState, id: string): FestivalChoice[] {
   const made = state.festival.prepared?.[id] ?? [];
-  return festivalChoices(id).filter((c) => made.includes(c.id) || Object.keys(c.cost).every((r) => !isProduct(r) || hasLearned(state, r)));
+  return festivalChoices(id).filter((c) => made.includes(c.id) || (keepsCustom(state, c) && Object.keys(c.cost).every((r) => !isProduct(r) || hasLearned(state, r))));
 }
 
 /** 0 poor, 1 good, 2 great, 3 legendary. */
@@ -314,6 +324,7 @@ export function prepareFestival(state: GameState, id: string, choiceId: string):
   const def = festivalById(id);
   if (def.needs && !hasBuilt(state, def.needs)) return `The village has no ${BUILDING_LABELS[def.needs].toLowerCase()} for this festival`;
   if (!canHold(state, def)) return 'The village is too small to hold this festival';
+  if (!keepsCustom(state, choice)) return 'No family here keeps this custom';
   if (state.festival.prepared?.[id]?.includes(choiceId)) return 'Already prepared';
   for (const [r, n] of Object.entries(choice.cost) as [string, number][]) {
     if (stockOf(state, r) < n) return `Not enough ${goodName(r).toLowerCase()} for ${choice.label}`;
