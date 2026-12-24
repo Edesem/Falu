@@ -44,7 +44,8 @@ describe('house styles by culture', () => {
     expect(houseStyleFor(szekely)).toBe(HOUSE_STYLES['hungarian-szekely']);
     expect(houseStyleFor({ culture: 'hungarian', style: 'szek' })).toBe(HOUSE_STYLES.hungarian);
     expect(houseStyleFor(saxon)).toBe(HOUSE_STYLES.saxon);
-    expect(houseStyleFor(undefined)).toEqual({});
+    // A house with no family yet is drawn as the common one, so it keeps its shape when one moves in.
+    expect(houseStyleFor(undefined)).toBe(HOUSE_STYLES.hungarian);
   });
 
   it('give a Székely family a great carved gate with a dovecote', () => {
@@ -182,9 +183,9 @@ describe('the screenshot sheet’s columns', () => {
     const shown = STYLE_SAMPLES.map((s) => houseStyleFor(s.home));
     for (const [key, style] of Object.entries(HOUSE_STYLES)) {
       const changesTheLook = Object.keys(style).some((field) => field !== 'source' && field !== 'checked');
-      if (changesTheLook) expect(shown, key).toContain(style);
+      if (changesTheLook) expect(shown, key).toContainEqual(style);
     }
-    expect(shown, 'the common house').toContain(HOUSE_STYLES.hungarian);
+    expect(shown, 'the common house').toContainEqual(HOUSE_STYLES.hungarian);
   });
 });
 
@@ -202,7 +203,7 @@ describe('a gate stands clear of its house', () => {
     o.traverse((c) => void ((c as THREE.Mesh).isMesh && out.push(c as THREE.Mesh)));
     return out;
   };
-  const PARTS = ['roofSlope', 'porchSill', 'porchNotch', 'plasterGable', 'medallion', 'ledge', 'steppedGable', 'eaveSnow', 'porch', 'porchPost', 'balustrade', 'picket'];
+  const PARTS = ['roofSlope', 'roofReturn', 'porchSill', 'porchNotch', 'plasterGable', 'medallion', 'ledge', 'steppedGable', 'eaveSnow', 'porch', 'porchPost', 'balustrade', 'picket'];
 
   it.each(STYLE_SAMPLES)('$label: no part of the gate runs through a roof, porch or post', ({ home }) => {
     for (const roof of ['thatch', 'shingle'] as const)
@@ -275,7 +276,8 @@ describe('snow on the eaves', () => {
       g.updateMatrixWorld(true);
       const roof = g.getObjectByName('body')!.children.filter((o) => o.name === 'roofSlope');
       const strips = meshesNamed(g, 'eaveSnow');
-      expect(strips).toHaveLength(2);
+      // Along the two sides, and along both ends where they are hipped down to the eaves.
+      expect(strips).toHaveLength(home === romanian ? 4 : 2);
       for (const strip of strips) {
         const box = new THREE.Box3().setFromObject(strip, true);
         const mid = box.getCenter(new THREE.Vector3());
@@ -472,5 +474,77 @@ describe('a Kalotaszeg long house', () => {
     } finally {
       setLongHouseModel(undefined);
     }
+  });
+});
+
+describe('the hipped roofs of Transylvania', () => {
+  const roma: Home = { culture: 'roma' };
+  const common: Home = { culture: 'hungarian' };
+  const plain: HouseOptions = { size: 'small', roof: 'shingle', porch: false, gate: false, shutters: '#3b6ea5' };
+  const roofBox = (home: Home | undefined, opts: HouseOptions = plain) => boxOfName(build(home, opts), 'roofSlope');
+
+  it('are every people’s but the Saxons’, whose plastered gable is half hipped', () => {
+    for (const [key, style] of Object.entries(HOUSE_STYLES)) expect(style.roof?.hip, key).toBe(key === 'saxon' ? 0.45 : 1);
+  });
+
+  it.each([undefined, common, szekely, kalotaszeg, romanian, roma])('cover a house with one skin and no boarded gable (%o)', (home) => {
+    for (const size of ['small', 'large'] as const) {
+      const g = build(home, { ...plain, size });
+      expect(named(g, 'roofSlope')).toBe(1);
+      expect(named(g, 'ridge')).toBe(1);
+    }
+  });
+
+  it('carry the eave round the street corners, outside the walls', () => {
+    const open = buildingModelUnmerged(state, { ...house, house: plain }, { ...look(common), familyColor: undefined });
+    open.updateMatrixWorld(true);
+    const g = open;
+    const wall = boxOfName(g, 'wall');
+    const returns = meshesNamed(g, 'roofReturn').map((o) => new THREE.Box3().setFromObject(o, true));
+    expect(returns).toHaveLength(2);
+    for (const corner of returns) {
+      expect(corner.min.z).toBeLessThan(wall.min.z - 0.02);
+      expect(corner.min.x >= wall.max.x - 1e-3 || corner.max.x <= wall.min.x + 1e-3).toBe(true);
+      expect(corner.min.y).toBeCloseTo(boxOfName(g, 'roofSlope').min.y, 2);
+    }
+  });
+
+  it('leave the corner the gate hides as it is', () => {
+    const g = build(common);
+    const corners = meshesNamed(g, 'roofReturn');
+    expect(corners).toHaveLength(1);
+    expect(boxOfName(g, 'roofReturn').max.x).toBeLessThan(boxOfName(g, 'gate').min.x);
+  });
+
+  it('have a line of snow along all four eaves', () => {
+    const g = buildingModelUnmerged(state, { ...house, house: plain }, { ...look(common), season: 'winter' });
+    g.updateMatrixWorld(true);
+    const lines = meshesNamed(g, 'eaveSnow').map((o) => new THREE.Box3().setFromObject(o, true));
+    expect(lines).toHaveLength(4);
+    const across = lines.filter((b) => b.max.x - b.min.x > b.max.z - b.min.z);
+    const wall = boxOfName(g, 'wall');
+    expect(across.some((b) => b.min.z < wall.min.z + 0.05)).toBe(true);
+    expect(across.some((b) => b.max.z > wall.max.z)).toBe(true);
+  });
+
+  it('are steeper for a Székely family under shingle, whose porch is railed', () => {
+    const [theirs, ours] = [roofBox(szekely), roofBox(common)];
+    expect(theirs.max.y - theirs.min.y).toBeGreaterThan((ours.max.y - ours.min.y) * 1.1);
+    expect(named(build(szekely), 'balustrade')).toBeGreaterThan(0);
+    expect(named(build(common), 'balustrade')).toBe(0);
+  });
+
+  it('have the chimney through them, however long the house', () => {
+    for (let id = 1; id <= 60; id++)
+      for (const size of ['small', 'large'] as const) {
+        const g = buildingModelUnmerged(state, { ...house, id, house: { ...plain, size } }, look(common));
+        g.updateMatrixWorld(true);
+        const chimney = new THREE.Box3().setFromObject(meshesNamed(g, 'chimney')[0], true);
+        const at = chimney.getCenter(new THREE.Vector3());
+        const hit = new THREE.Raycaster(new THREE.Vector3(at.x, 10, at.z), new THREE.Vector3(0, -1, 0)).intersectObject(meshesNamed(g, 'roofSlope')[0])[0];
+        expect(hit, `${id} ${size}`).toBeDefined();
+        expect(chimney.min.y, `${id} ${size}`).toBeLessThan(hit.point.y);
+        expect(chimney.max.y, `${id} ${size}`).toBeGreaterThan(hit.point.y);
+      }
   });
 });
