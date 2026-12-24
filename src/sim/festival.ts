@@ -167,9 +167,14 @@ function festivalToday(state: GameState) {
   return undefined;
 }
 
+/** The choices made ready for the festival held today. */
+export function choicesToday(state: GameState): string[] {
+  return festivalToday(state)?.choices ?? [];
+}
+
 /** Whether this choice was made ready for the festival held today. */
 export function preparedToday(state: GameState, choiceId: string): boolean {
-  return festivalToday(state)?.choices?.includes(choiceId) ?? false;
+  return choicesToday(state).includes(choiceId);
 }
 
 /**
