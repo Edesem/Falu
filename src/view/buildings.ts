@@ -44,6 +44,7 @@ export const BUILDING_SCALE: Partial<Record<Building['kind'], number>> = {
   bakery: 1.7,
   cowshed: 1.7,
   dairy: 1.5,
+  pressHouse: 1.5,
   sheepfold: 2,
   embroideryWorkshop: 1.5,
   storehouse: 1.15,
@@ -71,6 +72,8 @@ export interface BuildingLook {
   festive: boolean;
   /** What the family has added to a house, in its culture's colours (see `sim/decor.ts`). */
   decor?: { culture: Culture; kinds: DecorKind[] };
+  /** A vineyard whose vines have not yet matured. */
+  young?: boolean;
 }
 
 /** The fonó's own glass, so its windows can glow on winter evenings while the houses' glow follows the night. */
@@ -438,6 +441,53 @@ function dairy(g: THREE.Group, look: BuildingLook): void {
   cheeseWheels(g, -0.3, -len / 2 - 0.06, 3);
 }
 
+/**
+ * A vineyard: rows of vines tied to stakes, running front to back. Young vines are short and thin with no grapes; old ones
+ * are leafy, hang with grapes in autumn and are bare stakes and stems in winter. `fill` is how much has been planted.
+ */
+function vineyard(g: THREE.Group, b: Building, look: BuildingLook, fill: number): void {
+  const vines = new THREE.Group();
+  vines.name = 'vines';
+  g.add(vines);
+  const rows = Math.max(3, Math.round(b.w / 0.45));
+  const perRow = Math.max(3, Math.round(b.h / 0.32));
+  const planted = Math.ceil(rows * perRow * fill);
+  const stakeH = look.young ? 0.16 : 0.26;
+  const leaf = look.season === 'autumn' ? '#a8872f' : look.season === 'spring' ? '#7fae4a' : '#4f8a34';
+  // Each planted row has its strip of dug earth, and old vines a wire to climb along.
+  for (let row = 0; row < Math.ceil(planted / perRow); row++) {
+    const x = -b.w / 2 + (row + 0.5) * (b.w / rows);
+    part(g, box(0.16, 0.01, b.h - 0.1), mat(look.season === 'winter' ? '#c9c3b8' : '#7b5c3c'), x, 0.005, 0);
+    if (!look.young) part(vines, box(0.008, 0.008, b.h - b.h / perRow), mat('#6b5238'), x, stakeH * 0.8, 0);
+  }
+  for (let i = 0; i < planted; i++) {
+    const x = -b.w / 2 + (Math.floor(i / perRow) + 0.5) * (b.w / rows);
+    const z = -b.h / 2 + ((i % perRow) + 0.5) * (b.h / perRow);
+    part(vines, box(0.016, stakeH, 0.016), mat('#7a5a38'), x, stakeH / 2, z);
+    if (look.season === 'winter') continue;
+    const r = look.young ? 0.04 : 0.085;
+    part(vines, geo(`vine${r}`, () => new THREE.IcosahedronGeometry(r, 0)), mat(leaf, { rough: 0.9 }), x, stakeH - r * 0.6, z);
+    if (!look.young && look.season === 'autumn') part(vines, geo('grapes', () => new THREE.IcosahedronGeometry(0.038, 0)), mat('#5b2a5e', { rough: 0.6 }), x + 0.06, stakeH - 0.14, z - 0.04);
+  }
+}
+
+/** The press house: a low stone house over its cellar, with a wine press and barrels outside. */
+function pressHouse(g: THREE.Group, look: BuildingLook): void {
+  const hw = 0.27;
+  const len = 0.6;
+  const wallH = 0.3;
+  part(g, box(hw * 2, wallH, len), mat('#a9a093', { map: 'stone' }), 0, wallH / 2, 0);
+  gableRoof(g, hw, len, wallH, 0.26, roofMaterial('shingle', look.season), mat('#ece3d0', { side: THREE.DoubleSide }), 0.08);
+  part(g, box(0.11, 0.255, 0.012), mat(DARK_WOOD, { map: 'planks' }), 0, 0.1275, -len / 2 - 0.006).name = 'door';
+  // Barrels lying beside the door, and the press: a tub with its screw and beam.
+  for (const [x, y] of [[0.16, 0.05], [0.25, 0.05], [0.205, 0.125]] as const) {
+    part(g, cyl(0.047, 0.047, 0.12, 10), mat('#8a5a30', { map: 'planks' }), x, y, -len / 2 - 0.08, [Math.PI / 2, 0, 0]);
+  }
+  part(g, cyl(0.08, 0.07, 0.09, 10), mat('#7a5232', { map: 'planks' }), -0.2, 0.045, -len / 2 - 0.1);
+  part(g, cyl(0.012, 0.012, 0.14, 6), mat(DARK_WOOD), -0.2, 0.15, -len / 2 - 0.1);
+  part(g, box(0.18, 0.02, 0.025), mat(DARK_WOOD), -0.2, 0.2, -len / 2 - 0.1);
+}
+
 /** The sheepfold: a low timber shed with a wattle pen beside it, and a few woolly sheep in the pen. */
 function sheepfold(g: THREE.Group, look: BuildingLook): void {
   const hw = 0.2;
@@ -726,7 +776,7 @@ function patchSite(g: THREE.Group, b: Building): void {
 
 export function buildingKey(b: Building, look: BuildingLook): string {
   const f = b.done ? 1 : Math.floor((b.progress / b.required) * 20) / 20;
-  return [b.kind, b.rot, f, look.season, look.familyColor, look.inhabited, look.festive, JSON.stringify(b.house), usesLongHouse(b.house) && longHouseModel() ? 'longhouse' : '', b.upgrade ? 'up' : '', look.decor?.kinds.length ? `${look.decor.culture}:${look.decor.kinds.join(',')}` : ''].join('|');
+  return [b.kind, b.rot, f, look.season, look.familyColor, look.inhabited, look.festive, !!look.young, JSON.stringify(b.house), usesLongHouse(b.house) && longHouseModel() ? 'longhouse' : '', b.upgrade ? 'up' : '', look.decor?.kinds.length ? `${look.decor.culture}:${look.decor.kinds.join(',')}` : ''].join('|');
 }
 
 /** A building's model with its plain static parts merged into a few meshes: one per material, not one per plank. */
@@ -802,12 +852,13 @@ export function buildingModelUnmerged(s: GameState, b: Building, look: BuildingL
   g.rotation.y = -b.rot;
   g.userData = { buildingId: b.id };
   const fill = b.done ? 1 : Math.min(1, b.progress / b.required);
-  const patch = b.kind === 'field' || b.kind === 'reedBed' || b.kind === 'clayPit' || b.kind === 'green';
+  const patch = b.kind === 'field' || b.kind === 'reedBed' || b.kind === 'clayPit' || b.kind === 'green' || b.kind === 'vineyard';
   if (patch) {
     if (!b.done) patchSite(g, b);
     if (b.kind === 'field') field(g, b, look.season, fill);
     else if (b.kind === 'reedBed') reedBed(g, b, look, fill);
     else if (b.kind === 'clayPit') clayPit(g, look, fill);
+    else if (b.kind === 'vineyard') vineyard(g, b, look, fill);
     else green(g, b, look, fill);
     return g;
   }
@@ -837,6 +888,7 @@ export function buildingModelUnmerged(s: GameState, b: Building, look: BuildingL
   else if (b.kind === 'bakery') bakery(g, look);
   else if (b.kind === 'cowshed') cowshed(g, look);
   else if (b.kind === 'dairy') dairy(g, look);
+  else if (b.kind === 'pressHouse') pressHouse(g, look);
   else if (b.kind === 'sheepfold') sheepfold(g, look);
   else if (b.kind === 'embroideryWorkshop') embroideryWorkshop(g, look);
   else if (b.kind === 'well') sweepWell(g, 0, 0, look.season === 'winter');

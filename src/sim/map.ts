@@ -89,6 +89,8 @@ export type BuildingKind =
   | 'embroideryWorkshop'
   | 'cowshed'
   | 'dairy'
+  | 'vineyard'
+  | 'pressHouse'
   | 'waysideCross'
   | 'bench'
   | 'flowerBed'

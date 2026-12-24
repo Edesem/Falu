@@ -100,7 +100,7 @@ describe('the order of a branch', () => {
   });
   it('marks a skill that follows the tile before it', () => {
     const list = branchNodes(village((s) => (s.progression.tier = 2)), 'fields');
-    expect(list.filter((_, i) => followsTile(list, i)).map((n) => n.id)).toEqual(['dairy', 'bakery']);
+    expect(list.filter((_, i) => followsTile(list, i)).map((n) => n.id)).toEqual(['dairy', 'pressHouse', 'bakery']);
   });
   it('knows what a skill leads to, among the stages reached', () => {
     expect(leadsTo(village((s) => (s.progression.tier = 1)), 'cowshed')).toEqual([]);

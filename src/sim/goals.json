@@ -13,6 +13,7 @@
     {"id": "festivalScore", "kind": "festival", "target": 100, "seasons": ["summer"], "until": "seasonEnd", "reward": 4, "text": "Score {target}+ at the harvest festival"},
     {"id": "festivalSoon", "kind": "festival", "daysBefore": 5, "repeatable": true, "reward": 3, "text": "Hold a good {festival}: score {target}+"},
     {"id": "stockBread", "kind": "product", "product": "bread", "target": 20, "reward": 3, "text": "Have {target} loaves of bread in store"},
+    {"id": "stockWine", "kind": "product", "product": "wine", "target": 12, "reward": 3, "text": "Have {target} barrels of wine in the cellar"},
     {"id": "stockCheese", "kind": "product", "product": "cheese", "target": 12, "reward": 3, "text": "Have {target} cheeses in store for the winter"},
     {"id": "stockEmbroidery", "kind": "product", "product": "embroidery", "target": 6, "reward": 4, "text": "Have {target} pieces of embroidery ready for the market"},
     {"id": "plantTrees", "kind": "land", "metric": "plant", "target": 10, "seasons": ["spring", "summer", "autumn"], "until": "seasonEnd", "reward": 2, "text": "Plant {target} trees this season"},

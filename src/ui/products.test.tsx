@@ -2,6 +2,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { useEffect } from 'react';
 import balance from '../sim/balance.json';
+import { addBuilding } from '../sim/building';
 import { GameStore } from '../sim/store';
 import { Inspector } from './Inspector';
 import { TopBar } from './TopBar';
@@ -97,5 +98,31 @@ describe('the dairy card', () => {
       </GameProvider>,
     );
     expect(screen.getByText(/4 milk/i).textContent).toMatch(/1\.25 cheese/i);
+  });
+});
+
+describe('the vineyard card', () => {
+  function card(builtDay: number) {
+    const store = new GameStore();
+    store.state.day = 400;
+    const b = addBuilding(store.state, 'vineyard', { x: 14, y: 14, rot: 0 }, { done: true });
+    b.built = { day: builtDay };
+    render(
+      <GameProvider store={store}>
+        <UiProvider>
+          <Select id={b.id} />
+          <Inspector />
+        </UiProvider>
+      </GameProvider>,
+    );
+    return screen.queryByTestId('vines');
+  }
+
+  it('says that young vines give poor wine, and for how long', () => {
+    expect(card(400)?.textContent).toMatch(/poor wine.*\d+ more days/i);
+  });
+
+  it('says that old vines give good wine', () => {
+    expect(card(0)?.textContent).toMatch(/good wine/i);
   });
 });

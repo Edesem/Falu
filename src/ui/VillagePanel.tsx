@@ -268,7 +268,7 @@ function People() {
 }
 
 const BEAUTY_ICONS: Record<BeautyPart['id'], IconName> = { trees: 'land', paths: 'path', families: 'families', churches: 'church' };
-const PRODUCT_ICONS: Record<string, IconName> = { bread: 'baker', cheese: 'cheesemaker', embroidery: 'embroiderer' };
+const PRODUCT_ICONS: Record<string, IconName> = { bread: 'baker', cheese: 'cheesemaker', wine: 'barrel', embroidery: 'embroiderer' };
 
 /** How others see the village: how lovely it is, and what it is famous for. */
 function Reputation() {

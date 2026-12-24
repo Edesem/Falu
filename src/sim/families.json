@@ -14,7 +14,8 @@
       { "surname": "Szántó", "trade": ["farmer"] },
       { "surname": "Sütő", "trade": ["baker"], "fame": true },
       { "surname": "Juhász", "trade": ["cheesemaker"], "fame": true },
-      { "surname": "Hímes", "trade": ["embroiderer"], "fame": true }
+      { "surname": "Hímes", "trade": ["embroiderer"], "fame": true },
+      { "surname": "Vincellér", "trade": ["vintner"], "fame": true }
     ],
     "romanian": [
       { "surname": "Pădurariu", "trade": ["woodcutter"] },
@@ -23,7 +24,8 @@
       { "surname": "Olaru", "trade": ["clayDigger"] },
       { "surname": "Păcuraru", "trade": ["farmer"] },
       { "surname": "Brânzaru", "trade": ["cheesemaker"], "fame": true },
-      { "surname": "Cusătoru", "trade": ["embroiderer"], "fame": true }
+      { "surname": "Cusătoru", "trade": ["embroiderer"], "fame": true },
+      { "surname": "Vieru", "trade": ["vintner"], "fame": true }
     ],
     "saxon": [
       { "surname": "Schmidt", "trade": ["smith"] },
