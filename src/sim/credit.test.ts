@@ -69,15 +69,14 @@ describe('builders’ credit', () => {
     expect(chronicle(s)).toEqual([]);
   });
 
-  it('gives no credit for what spills over to a site the builders have not reached', () => {
+  it('follows the builders’ spare work on to the next site, so a small one still has its maker', () => {
     const s = village();
     const [a] = twoHands(s);
     const barn = site(s);
     const next = addBuilding(s, 'bench', { x: 18, y: 26, rot: 0 });
-    applyBuilderWork(s, barn.required + next.required / 2, [a]);
-    expect(barn.built?.familyId).toBe(a.familyId);
-    expect(next.progress).toBeGreaterThan(0);
-    expect(next.crew).toBeUndefined();
+    applyBuilderWork(s, barn.required + next.required, [a]);
+    expect(next.done).toBe(true);
+    expect(next.built?.familyId).toBe(a.familyId);
   });
 
   it('is earned by a villager sent to the site by order', () => {
