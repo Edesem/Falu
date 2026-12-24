@@ -94,8 +94,8 @@ describe('region terrain presets', () => {
   it('every region has its own tree line: lowest in Székelyföld, highest in Mezőség', () => {
     for (const r of REGIONS) expect(regionStyleFor(7, index(r)).treeLine).toBe(presets[r].treeLine);
     const line = (r: string) => presets[r].treeLine!;
-    expect(line('Székelyföld')).toBeLessThan(line('Kalotaszeg'));
-    expect(line('Kalotaszeg')).toBeLessThan(line('Mezőség'));
+    expect(line('Székelyföld')).toBe(Math.min(...REGIONS.map(line)));
+    expect(line('Mezőség')).toBe(Math.max(...REGIONS.map(line)));
   });
 
   it('keeps the tree line of the region when the land or the woods are chosen', () => {
