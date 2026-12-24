@@ -12,6 +12,7 @@ import { calendarOf } from './calendar';
 import { nodeById, nodeGranting, type ProgressionNode } from './progression';
 import type { GameState, WorkJob } from './state';
 import { dailyForecast } from './tick';
+import { daysToMature } from './vintage';
 import { goodName, hasLearned, outputsOf, productDefs, recipes, stockOf } from './workshops';
 
 export type StepState = 'ready' | 'notLearned' | 'notBuilt' | 'noWorkers' | 'short';
@@ -26,6 +27,8 @@ export interface ProductStep {
   state: StepState;
   /** Why the step is short of a full day. */
   reason?: string;
+  /** What holds the planting back while it is young. */
+  note?: string;
 }
 
 export interface ProductInfo {
@@ -55,6 +58,16 @@ function chainTo(good: string): { job: WorkJob; output: string }[] {
   return [...Object.keys(recipe.inputs).flatMap(chainTo), { job: job as WorkJob, output: good }];
 }
 
+/** Young vines and trees: what they cost the village until the oldest planting is grown. */
+function youngNote(state: GameState, kind: BuildingKind): string | undefined {
+  if (kind !== 'vineyard' && kind !== 'orchard') return undefined;
+  const planted = state.buildings.filter((b) => b.done && b.kind === kind);
+  const days = Math.min(...planted.map((b) => daysToMature(state, b)));
+  if (!planted.length || days <= 0) return undefined;
+  const left = `${days} ${days === 1 ? 'day' : 'days'}`;
+  return kind === 'vineyard' ? `young vines, poor wine for ${left}` : `young trees, ${Math.round(balance.orchard.youngYield * 100)}% of a crop for ${left}`;
+}
+
 function step(state: GameState, job: WorkJob, output: string, workshops: ReturnType<typeof dailyForecast>['workshops']): ProductStep {
   const building = job === 'farmer' ? 'field' : buildingOf(job);
   const recipe = recipes()[job];
@@ -78,7 +91,7 @@ function step(state: GameState, job: WorkJob, output: string, workshops: ReturnT
     reason = recipe ? workshops[job]?.reason : JOB_SPECS[job].perDay[calendarOf(state.day).season] === 0 ? 'nothing to do in this season' : undefined;
     if (reason) now = 'short';
   }
-  return { job, building, output, amount, state: now, reason };
+  return { job, building, output, amount, state: now, reason, note: youngNote(state, building) };
 }
 
 /** The first skill to learn on the way to `node`: whatever it asks for comes before it. */

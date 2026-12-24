@@ -1,6 +1,7 @@
 import balance from './balance.json';
 import { addBuilding } from './building';
 import { productInfo, type ProductInfo } from './productInfo';
+import { daysToMature } from './vintage';
 import { createFullVillage, createInitialState, type GameState } from './state';
 import { dailyDelta } from './tick';
 
@@ -86,6 +87,19 @@ describe('the chain of each product', () => {
     s.progression.taken.push('vineyard', 'pressHouse');
     addBuilding(s, 'vineyard', { x: 14, y: 14, rot: 0 }, { done: true });
     expect(of(s, 'wine').steps[0]).toMatchObject({ state: 'notBuilt', reason: 'no press house' });
+  });
+
+  it('says while vines and trees are still young', () => {
+    const s = createFullVillage();
+    s.progression.taken.push('vineyard', 'pressHouse', 'orchard', 'still');
+    const vines = addBuilding(s, 'vineyard', { x: 14, y: 14, rot: 0 }, { done: true });
+    const trees = addBuilding(s, 'orchard', { x: 26, y: 14, rot: 0 }, { done: true });
+    vines.built = trees.built = s.day;
+    expect(of(s, 'wine').steps[0].note).toBe(`young vines, poor wine for ${daysToMature(s, vines)} days`);
+    expect(of(s, 'palinka').steps[0].note).toBe(`young trees, 40% of a crop for ${daysToMature(s, trees)} days`);
+    s.day += daysToMature(s, vines) + daysToMature(s, trees);
+    expect(of(s, 'wine').steps[0].note).toBeUndefined();
+    expect(of(s, 'palinka').steps[0].note).toBeUndefined();
   });
 
   it('gives the amount, the change a day, the quality and the fame of a learned product', () => {

@@ -18,7 +18,7 @@ function Step({ step }: { step: ProductStep }) {
       <span>
         {BUILDING_LABELS[step.building]}: {step.amount === undefined ? output : `${Math.round(step.amount * 100) / 100} ${output}`}
       </span>
-      <span>{step.reason ? `${STATES[step.state]}: ${step.reason}` : STATES[step.state]}</span>
+      <span>{[STATES[step.state], step.reason ?? step.note].filter(Boolean).join(': ')}</span>
     </li>
   );
 }
