@@ -27,7 +27,7 @@
     {"id": "hundredVillagers", "metric": "population", "target": 100, "reward": 15, "text": "Reach 100 villagers", "done": "The village has grown to 100 villagers"},
     {"id": "fiveGenerations", "metric": "generations", "target": 5, "reward": 15, "text": "Five generations of one family in the village", "done": "Five generations of one family now live in the village"},
     {"id": "neverTrade", "metric": "selfSufficient", "target": 3, "reward": 15, "text": "Three years without trading with anyone", "done": "The village has stood three years without trading with anyone"},
-    {"id": "marketTown", "metric": "marketTown", "target": 1, "reward": 25, "text": "Become a market town", "needs": "marketTown", "done": "The village has become a market town"},
+    {"id": "marketTown", "metric": "marketTown", "target": 1, "reward": 25, "text": "Hold the market rights and host the regional fair", "needs": "marketTown", "done": "The region's fair has been held in our own village"},
     {"id": "prettiestVillage", "metric": "prettiest", "target": 150, "reward": 25, "text": "Make the village a marvel of beauty", "needs": "prettiestVillage", "done": "The village has become a marvel of beauty"},
     {"id": "famousProduct", "metric": "famousProduct", "target": 5, "reward": 25, "text": "Make a product famous across Transylvania (fame level 5)", "needs": "fame", "done": "A product of the village is famous across Transylvania"},
     {"id": "goBetween", "metric": "brokered", "target": 10, "reward": 25, "text": "Carry ten deals between neighbours", "done": "The village is known as a go-between the whole region trusts"},

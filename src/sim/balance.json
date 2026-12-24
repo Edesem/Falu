@@ -666,7 +666,11 @@
       "product": { "base": 40, "perFame": 10, "quality": 20 },
       "dance": { "base": 20, "musician": 12, "maxMusicians": 2, "dancer": 4, "maxDancers": 8, "festival": 3, "maxFestivals": 8 },
       "rival": { "small": 45, "middling": 55, "large": 65, "proud": 5, "pride": 15, "perYear": 2, "growthCap": 20, "good": 5, "bad": -10 },
-      "renown": { "win": 6, "second": 2 }, "danceJoyDays": 5, "friendship": 2 }
+      "renown": { "win": 6, "second": 2 }, "danceJoyDays": 5, "friendship": 2 },
+    "rights": { "min": 100, "margin": 10, "tier": "marketTown",
+      "you": { "person": 1, "tier": 15, "beautyShare": 0.2, "fame": 8, "win": 10, "festival": 3 },
+      "rival": { "small": 60, "middling": 90, "large": 120, "perYear": 8, "growthCap": 60, "spirited": 10, "good": 10, "bad": -10 },
+      "host": { "limitFactor": 2, "sellBonus": 0.1, "feePerVillage": 8, "renown": 10 } }
   },
   "storage": {
     "base": 500

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { ambitious } from '../sim/competition';
 import { FairSection } from './FairSection';
 import balance from '../sim/balance.json';
 import { calendarOf, capitalise } from '../sim/calendar';
@@ -45,6 +46,11 @@ export function RegionPanel() {
       <h2>Region</h2>
       {!found.length && <p>You know of no other village yet. Send someone into the mist to look.</p>}
       {found.length > 0 && <RegionMap onPick={pick} />}
+      {ambitious(state) && state.regional?.rights !== undefined && (
+        <p>
+          {state.regional.rights === 'you' ? 'Our village holds' : `${state.neighbours[state.regional.rights].name} holds`} the market rights.
+        </p>
+      )}
       <FairSection />
       <ul className="region-rows">
         {found.map((i) => {
