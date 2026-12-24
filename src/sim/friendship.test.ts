@@ -171,6 +171,22 @@ describe('friendship at market', () => {
     expect(sell([10, 10])).toBeLessThanOrEqual(sell([20]));
   });
 
+  it('counts any trade as a dealing, however small', () => {
+    const s = village();
+    s.day = 40;
+    s.market!.day = s.day;
+    trade(s, ROMANIAN, 1, 'wood');
+    expect(s.neighbours[ROMANIAN].lastDealOn).toBe(40);
+  });
+
+  it('holds the opening price on a market opened before it was recorded', () => {
+    const s = village();
+    s.identity = 'hungarian';
+    delete s.market!.neighbours[ROMANIAN].friendship;
+    trade(s, ROMANIAN, F.tradeUnitsPerPoint, 'wood');
+    expect(neighbourToday(s, ROMANIAN).atOpen).toBe(0);
+  });
+
   it('survives a save, and a save without it still loads', () => {
     const s = village();
     befriend(s, 0, 8, 'help', 'a hand');

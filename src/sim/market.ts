@@ -227,6 +227,8 @@ export function trade(state: GameState, i: number, good: Good, amount: number): 
   if (!marketGoods(state).includes(good)) return `${good} cannot be traded`;
   const n = neighbourToday(state, i);
   const traded = state.market.neighbours[i].traded;
+  // A market opened before friendship was recorded takes it now, before today's dealings can change it.
+  state.market.neighbours[i].friendship ??= friendshipOf(state.neighbours[i]);
   const pointsBefore = tradePoints(traded);
   if (Math.abs(amount) > tradeLeft(state, i, good)) return `They will trade no more ${good} today`;
   if (amount > 0) {
@@ -254,7 +256,8 @@ export function trade(state: GameState, i: number, good: Good, amount: number): 
     if (goodEnoughForFame(state, good)) recordSale(state, good, own);
   }
   const points = tradePoints(traded) - pointsBefore;
-  if (points > 0) befriend(state, i, points, 'trade', pointsBefore === 0 ? 'You traded with us at market.' : undefined);
+  // Every sale or purchase is a dealing, however small, so a friendship trading each market does not cool.
+  befriend(state, i, points, 'trade', points > 0 && pointsBefore === 0 ? 'You traded with us at market.' : undefined);
   state.goals.ambitions.traded = true;
   return null;
 }

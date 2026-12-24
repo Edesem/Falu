@@ -197,7 +197,7 @@ export function MarketDay() {
               <>
                 <h3>{stall.n.name}</h3>
                 <p className="about">
-                  {peopleLabel(stall.n.culture, stall.n.culture === 'hungarian' ? neighbourStyle(state, stall.n) : undefined)} {neighbourSizeLabel(stall.n)} · {stall.n.personality} · known for {stall.n.specialty} · {friendshipLevel(stall.n)}
+                  {peopleLabel(stall.n.culture, stall.n.culture === 'hungarian' ? neighbourStyle(state, stall.n) : undefined)} {neighbourSizeLabel(stall.n)} · {stall.n.personality} · known for {stall.n.specialty} · {friendshipLevel({ ...stall.n, friendship: stall.n.atOpen })}
                 </p>
                 <table>
                   <thead>
