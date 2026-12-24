@@ -1,4 +1,5 @@
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { competes } from '../sim/competition';
 import balance from '../sim/balance.json';
 import { beautyScore, type BeautyPart } from '../sim/beauty';
 import { activePerks, canClaim, craftBonus, cultureMix, CULTURES, identityNeeds, isMixedVillage, recoveryBonus, romaMusicians, styleMix } from '../sim/cultures';
@@ -398,7 +399,7 @@ function Beauty() {
           </b>
         }
       >
-        A lovely village lifts festivals and draws newcomers. It also counts towards the beauty ambition, and each autumn from the second year it is judged against the neighbours you have found for the prettiest-village prize.
+        A lovely village lifts festivals and draws newcomers. It also counts towards the beauty ambition{competes(state) ? ', and each autumn from the second year it is judged against the neighbours you have found for the prettiest-village prize' : ''}.
       </Heading>
       <ul className="vm-rows vm-values">
         {parts.map((p) => (
@@ -422,9 +423,9 @@ function Prize() {
     <div className="vm-section" data-testid="prize">
       <Heading title="Prettiest village" />
       <p className="vm-soft">
-        {prize ? `The judging of Year ${prize.year}.` : `Judged each autumn from Year ${balance.prize.firstYear}: your beauty against that of the neighbours you know.`}
+        {!competes(state) ? 'Competition is off, so nobody is judging.' : prize ? `The judging of Year ${prize.year}.` : `Judged each autumn from Year ${balance.prize.firstYear}: your beauty against that of the neighbours you know.`}
       </p>
-      {prize && (
+      {prize && competes(state) && (
         <ul className="vm-rows vm-prize">
           {prize.standings.map((r, i) => (
             <li key={r.name + i}>

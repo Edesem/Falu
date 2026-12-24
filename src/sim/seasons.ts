@@ -1,3 +1,4 @@
+import { competes } from './competition';
 import { judgePrize } from './prize';
 import { harvestNews } from './fortune';
 import balance from './balance.json';
@@ -114,7 +115,7 @@ export function startSeason(state: GameState): void {
   births(state);
   holdDueFestivals(state);
   // Judged in autumn, when the year's gardens have had their summer.
-  const prize = season === SEASONS[2] && year >= balance.prize.firstYear ? judgePrize(state) : undefined;
+  const prize = season === SEASONS[2] && year >= balance.prize.firstYear && competes(state) ? judgePrize(state) : undefined;
   if (season !== SEASONS[3]) askToSettle(state);
   const forest = forestNote(state);
   // Told in spring, once the winter's evenings are over (the record is cleared when the next winter starts).

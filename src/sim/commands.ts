@@ -26,7 +26,7 @@ import { cancelHouseUpgrade, repairHouse, upgradeHouse, type UpgradeId } from '.
 import { lockProblem } from './unlocks';
 import { moveSheep, plantTree } from './nodes';
 import balance from './balance.json';
-import { addLog, ageGroupOf, familyOf, type Culture, type GameState, type Job, type Villager, type WorkJob } from './state';
+import { addLog, ageGroupOf, familyOf, type Culture, type GameState, type Job, type Villager, type WorkJob, type Competition } from './state';
 
 export type Command =
   | { type: 'changeJobCount'; job: WorkJob; delta: 1 | -1 }
@@ -48,6 +48,7 @@ export type Command =
   | { type: 'resolveDecision'; decisionId: number; accept: boolean; dayFraction?: number }
   | { type: 'dismissSummary' }
   | { type: 'setCozy'; cozy: boolean }
+  | { type: 'setCompetition'; competition: Competition }
   | { type: 'renameVillage'; name: string }
   | { type: 'setFeast'; amount: number }
   | { type: 'answerSettlers'; accept: boolean }
@@ -200,6 +201,9 @@ function runCommand(state: GameState, cmd: Command): string | null {
       state.villageName = name;
       return null;
     }
+    case 'setCompetition':
+      state.settings.competition = cmd.competition;
+      return null;
     case 'setCozy':
       state.settings.cozy = cmd.cozy;
       return null;

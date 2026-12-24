@@ -197,6 +197,18 @@ describe('MainMenu', () => {
     expect(store.state.rngSeed).toBe(42);
   });
 
+  it('New Game offers the competition setting, friendly unless changed, with a line on it', () => {
+    const { store } = renderMenu();
+    fireEvent.click(screen.getByRole('button', { name: 'New Game' }));
+    const chosen = () => within(screen.getByRole('radiogroup', { name: 'Competition' })).getByRole('radio', { checked: true }).textContent;
+    expect(chosen()).toBe('Friendly');
+    expect(screen.getByText(/losing costs nothing/i)).toBeTruthy();
+    pick('Competition', 'Off');
+    expect(screen.getByText(/nobody judges/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Found the village' }));
+    expect(store.state.settings.competition).toBe('off');
+  });
+
   it('keeps the world generation details in a collapsed Advanced section', () => {
     renderMenu();
     fireEvent.click(screen.getByRole('button', { name: 'New Game' }));
