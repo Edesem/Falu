@@ -53,10 +53,11 @@ export const REGION_CENTRES: Record<string, { lat: number; lon: number }> = {
   Mezőség: { lat: 46.85, lon: 24.25 }, // the Transylvanian Plain between the Szamos and the Maros
   Székelyföld: { lat: 46.3, lon: 25.45 }, // Hargita, Kovászna and the east of Maros county
   Barcaság: { lat: 45.75, lon: 25.55 }, // the Burzenland around Brassó (Brașov)
+  'Maros-Küküllő': { lat: 46.25, lon: 24.35 }, // the vineyard country of the Maros and the two Küküllő rivers
 };
 
 /** Which side of its pin each region's name is written on, so the names never overlap. */
-const SIDES: Record<string, MapLocation['side']> = { Szilágyság: 'top', Kalotaszeg: 'left', Mezőség: 'bottom', Székelyföld: 'top', Barcaság: 'bottom' };
+const SIDES: Record<string, MapLocation['side']> = { Szilágyság: 'top', Kalotaszeg: 'left', Mezőség: 'top', Székelyföld: 'top', Barcaság: 'bottom', 'Maros-Küküllő': 'bottom' };
 
 /** One pin per entry of `start.regions` (same order as REGIONS in sim/newGame.ts), at the heart of its region. */
 export const LOCATIONS: Record<number, MapLocation> = Object.fromEntries(
@@ -73,6 +74,7 @@ export const REGION_OUTLINES: Record<string, [number, number][]> = {
   Mezőség: [[47.15, 23.75], [47.2, 24.3], [47.05, 24.8], [46.7, 24.85], [46.45, 24.6], [46.45, 24.0], [46.62, 23.7], [46.85, 23.6]],
   Székelyföld: [[46.8, 25.0], [46.78, 25.7], [46.55, 26.0], [46.15, 26.15], [45.95, 26.1], [45.86, 25.8], [45.98, 25.4], [46.1, 25.05], [46.45, 24.9]],
   Barcaság: [[45.84, 25.25], [45.88, 25.7], [45.75, 26.0], [45.6, 26.0], [45.5, 25.65], [45.58, 25.28]],
+  'Maros-Küküllő': [[46.4, 23.85], [46.4, 24.6], [46.4, 24.86], [46.2, 24.95], [46.06, 24.75], [46.03, 24.2], [46.12, 23.8]],
 };
 
 /** Rivers as [lat, lon] polylines. */

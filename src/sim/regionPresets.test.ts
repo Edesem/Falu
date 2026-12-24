@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import balance from './balance.json';
 import { REGIONS, regionIndexFor, regionStyleFor, terrainStyleFor } from './newGame';
+import { createRng } from './rng';
 import { generateTerrain } from './terrain';
 import start from './start.json';
 import { createInitialState } from './state';
@@ -104,6 +105,28 @@ describe('region terrain presets', () => {
     for (const choice of [{ terrain: 'flat' }, { woods: 'thick' }] as const) {
       expect(terrainStyleFor(5, { region, ...choice }).treeLine).toBe(presets['Mezőség'].treeLine);
       expect(createInitialState(5, 'T', 'village', { region, ...choice }).map.treeLine).toBe(presets['Mezőség'].treeLine);
+    }
+  });
+});
+
+describe('the region a seed rolls', () => {
+  it('stays what it was for low seeds, from before Maros-Küküllő could be rolled', () => {
+    for (const seed of [...Array.from({ length: 30 }, (_, i) => i + 1), 42, 99]) expect(regionIndexFor(seed), `seed ${seed}`).toBe(Math.floor(createRng(seed + 101)() * 5));
+  });
+
+  it('gives every region about the same share of the seeds', () => {
+    const counts = REGIONS.map(() => 0);
+    for (let seed = 1; seed <= 6000; seed++) counts[regionIndexFor(seed)]++;
+    for (const n of counts) {
+      expect(n / 6000).toBeGreaterThan(0.14);
+      expect(n / 6000).toBeLessThan(0.19);
+    }
+  });
+
+  it('lays a river through Maros-Küküllő', () => {
+    for (let seed = 1; seed <= 5; seed++) {
+      const { map } = createInitialState(seed, 'T', 'village', { region: index('Maros-Küküllő') });
+      expect(map.streams?.some((s) => s.kind === 'river'), `seed ${seed}`).toBe(true);
     }
   });
 });

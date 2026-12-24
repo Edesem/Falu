@@ -48,9 +48,20 @@ export const REGION_PRESETS = balance.map.styles.regions as unknown as Record<st
 
 const LAKE_CLASS_NAMES: string[] = balance.map.lake.classes.map((c) => c.name);
 
+/** The regions of the first roll. Later ones each take their share with a draw of their own, so other seeds keep their region. */
+const FIRST_REGIONS = 5;
+/** One per later region, in the order of `REGIONS`; picked so that low seeds stay where they were. */
+const LATER_SALTS = [3331];
+
 /** The index into `REGIONS` where the village lies: the chosen region, or one rolled from the seed. */
 export function regionIndexFor(seed: number, region?: number): number {
-  return region !== undefined && REGIONS[region] ? region : Math.floor(createRng(seed + 101)() * REGIONS.length);
+  if (region !== undefined && REGIONS[region]) return region;
+  let index = Math.floor(createRng(seed + 101)() * FIRST_REGIONS);
+  LATER_SALTS.forEach((salt, k) => {
+    const later = FIRST_REGIONS + k;
+    if (createRng(seed + salt)() < 1 / (later + 1)) index = later;
+  });
+  return index;
 }
 
 /** The land of the village's region: its preset, with the lake named by size class turned into the plan's index. */
