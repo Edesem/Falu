@@ -287,3 +287,19 @@ describe('the build menu on a phone', () => {
     expect(narrow).toMatch(/\.build-body \.buildlist \{ flex: none; \}/);
   });
 });
+
+describe('market day with many neighbours', () => {
+  it('scrolls inside the window, so the close button can always be reached', () => {
+    const market = declarationsFor('.app .modal.market');
+    expect(market).toMatch(/max-height:\s*calc\(100vh - 24px\)/);
+    expect(market).toMatch(/overflow-y:\s*auto/);
+  });
+
+  it('keeps the totals and the refusal notice in view while the stalls scroll', () => {
+    const head = declarationsFor('.app .market-head');
+    expect(head).toMatch(/position:\s*sticky/);
+    expect(head).toMatch(/top:\s*0/);
+    // Sticky offsets count from inside the scroller's padding: any above the head would let rows show over it.
+    expect(declarationsFor('.app .modal.market')).toMatch(/padding-top:\s*0/);
+  });
+});

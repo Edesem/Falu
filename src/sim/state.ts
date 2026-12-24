@@ -6,6 +6,7 @@ import type { FameRecord } from './fame';
 import { sexOf } from './names';
 import { generateNodes, type GameNode, type NodeKind } from './nodes';
 import { REGIONS, mapDimensionsFor, regionIndexFor, terrainStyleFor, type NewGameOptions } from './newGame';
+import { generateNeighbours } from './neighbours';
 import { placeHiddenPlaces } from './places';
 import { placeEntranceSign } from './sign';
 import { generateMap, type Building, type BuildingKind, type GameMap, type Plot } from './map';
@@ -20,6 +21,19 @@ export type Resource = (typeof RESOURCES)[number];
 export type Resources = Record<Resource, number>;
 
 export type Culture = 'hungarian' | 'romanian' | 'roma' | 'saxon';
+/** What a neighbouring village is known for, and usually has plenty of. */
+export type Specialty = 'food' | 'wood' | 'reed' | 'clay' | 'stone' | 'cloth';
+export type Personality = 'proud' | 'busy' | 'thrifty' | 'welcoming' | 'quiet';
+export type NeighbourSize = 'small' | 'middling' | 'large';
+
+/** A computer-run village nearby (see `neighbours.ts`). */
+export interface Neighbour {
+  name: string;
+  culture: Culture;
+  specialty: Specialty;
+  personality: Personality;
+  size: NeighbourSize;
+}
 export type AgeGroup = 'child' | 'adult' | 'elder';
 
 export const JOBS = [
@@ -282,6 +296,7 @@ export interface GameState {
   villageName: string;
   /** One of the regions the village can lie in; never a real village. */
   location: string;
+  neighbours: Neighbour[];
   day: number;
   /** How far through today (0..1) the villagers' work has been played out. Live gathering runs up to here; a new day starts it at 0. */
   dayClock: number;
@@ -495,6 +510,7 @@ function generateInitialState(seed: number, villageName: string, kind: 'bare' | 
   const state: GameState = {
     villageName,
     location: villageLocation(seed, options.region),
+    neighbours: generateNeighbours(seed, villageLocation(seed, options.region)),
     day: 0,
     dayClock: 0,
     resources: { ...setup.resources },

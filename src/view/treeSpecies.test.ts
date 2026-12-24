@@ -22,8 +22,7 @@ describe('species and variant choice', () => {
 });
 
 describe('which model a tree uses', () => {
-  it('maps stages to a model tier: stump trunk, small for young, medium for mature', () => {
-    expect(tierFor('stump', false)).toBe('stump');
+  it('maps stages to a model tier: gone trees none, small for young, medium for mature', () => {
     expect(tierFor('sapling', false)).toBe('small');
     expect(tierFor('young', false)).toBe('small');
     expect(tierFor('mature', false)).toBe('medium');
@@ -36,10 +35,9 @@ describe('which model a tree uses', () => {
     expect(tierFor('gone', true)).toBe('none');
   });
 
-  it('draws wild trees far from the camera focus with the thin far model, but keeps stumps and gone trees as they are', () => {
+  it('draws wild trees far from the camera focus with the thin far model, but keeps gone trees as they are', () => {
     expect(tierFor('mature', false, false)).toBe('far');
     expect(tierFor('young', false, false)).toBe('far');
-    expect(tierFor('stump', false, false)).toBe('stump');
     expect(tierFor('gone', false, false)).toBe('none');
     expect(tierFor('mature', false, true)).toBe('medium');
   });

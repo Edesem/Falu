@@ -12,6 +12,9 @@ This is the MVP: one village, two years, families, winter and a harvest festival
   nearer, so a storehouse by the forest saves them the walk. A woodcutter's hut takes wood, a quarry
   stone and a gatherers' hut food, so a load goes there too when it is the shorter walk. The barn grows with the village, into a
   village barn, a village hall and at last a town hall, and holds more each time.
+- **Forests**: a tree that is cut down is gone, stump and all, and no wood grows back on its own.
+  Use **Plant trees** to bring a wood back; a sapling can be cut after two seasons. Clearing a
+  forest for good is one way to shape your land.
 - **Build**: drag to draw curved paths (hold Shift for a straight one, Esc to cancel), mark long house plots beside them (5 wood each; a villager has to build a plot first, about 10 seconds for one, faster with more), then place houses
   on plots and storehouses on open land. Nothing snaps to a grid: R/E turn a building clockwise and Q
   anticlockwise (Alt+wheel too), and the Remove tool takes back a path, an empty plot or an
@@ -47,8 +50,9 @@ This is the MVP: one village, two years, families, winter and a harvest festival
   new choice opens again by itself.
 - **Harvest festival** (end of summer): needs a green, a musician and feast
   food. 100+ points lets one new family join, 180+ two.
-- **Market day** (twice a season): trade with a Hungarian village, a Romanian
-  village and a Saxon market town. Culture mix and identity change prices.
+- **Market day** (twice a season): trade with your 3 to 6 neighbouring
+  villages, different on every map. Each is usually rich in what it is known
+  for, and bigger villages trade more. Culture mix and identity change prices.
   Some seasons are poor for trade and neighbours pay less, a Roma village most
   of all. A Roma musician can be hired out for coins for a couple of days.
   Each unit you sell fetches a little less than the last, and sell prices fall

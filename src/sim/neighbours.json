@@ -1,0 +1,16 @@
+{
+  "names": {
+    "hungarian": {
+      "first": ["Nyír", "Almás", "Kökény", "Csere", "Bükk", "Somos", "Hárs", "Vadrózsa", "Mogyorós", "Szilvás"],
+      "last": ["falva", "háza", "telke", "mező", "patak", "völgy"]
+    },
+    "romanian": {
+      "first": ["Valea ", "Poiana ", "Dealu ", "Fântâna ", "Lunca "],
+      "last": ["Mărului", "Frasinului", "Teilor", "Ursului", "Morii", "Cerbului", "Nucilor", "Izvorului"]
+    },
+    "saxon": {
+      "first": ["Rosen", "Birken", "Eichen", "Apfel", "Linden", "Weiden", "Krähen", "Honig"],
+      "last": ["dorf", "berg", "bach", "au", "feld", "tal"]
+    }
+  }
+}

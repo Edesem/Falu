@@ -2,8 +2,6 @@ import { applyCommand } from './commands';
 import { placeBuilding, jobCapacity, storageCap } from './building';
 import { dailyProduction } from './jobs';
 import { homePoint } from './orders';
-import { regrowthPerDay } from './nodes';
-import { YEAR_DAYS } from './calendar';
 import { findPose, poseFor } from './testing/testPose';
 import { deserialize, serialize } from './save';
 import { type GameState, type Villager } from './state';
@@ -97,15 +95,13 @@ describe('unlock deeds', () => {
     const s = fresh();
     const who = adult(s);
     for (const v of s.villagers) v.job = 'idle';
-    s.nodes = [{ id: 1, kind: 'tree', x: Math.floor(homePoint(s, who)[0]) + 2, y: Math.floor(homePoint(s, who)[1]), amount: 30 }];
+    s.nodes = [{ id: 1, kind: 'tree', x: Math.floor(homePoint(s, who)[0]) + 2, y: Math.floor(homePoint(s, who)[1]), amount: 1000 }];
     s.resources.wood = 0;
     applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'node', id: 1 } });
     for (let i = 0; i < 5; i++) advanceDay(s);
     expect(s.gathered.wood).toBeGreaterThan(0);
-    // The tree regrows a little each night, so it lost slightly less than what was picked, never more.
-    const regrown = (s.gathered.wood ?? 0) - (30 - s.nodes[0].amount);
-    expect(regrown).toBeGreaterThanOrEqual(-1e-9);
-    expect(regrown).toBeLessThanOrEqual(5 * (balance.nodes.tree.amount / (balance.nodes.tree.regrowYears * 4 * balance.daysPerSeason)) + 1e-9);
+    // What was picked is what the tree lost: nothing grows back.
+    expect(s.gathered.wood).toBeCloseTo(1000 - s.nodes[0].amount);
   });
 
   it('log a chronicle entry when something unlocks, once', () => {
@@ -171,14 +167,9 @@ describe('huts work the nodes around them', () => {
     const { s, node } = hutVillage('tree', 'woodcutter', 'woodcutterHut');
     const expected = dailyProduction(s).wood!;
     expect(expected).toBeGreaterThan(0);
-    // The night's regrowth comes before the day's cutting. A lone mature tree grows back at the stump rate, straight from balance.
-    const T = balance.nodes.tree;
-    const start = T.amount * 0.95; // below a full tree, so regrowth is not capped
-    node.amount = start;
-    const regrowth = (T.amount / (T.regrowYears * YEAR_DAYS)) * T.loneStumpFactor;
-    expect(regrowthPerDay(s)(node)).toBeCloseTo(regrowth, 12);
+    const start = node.amount;
     advanceDay(s);
-    expect(node.amount).toBeCloseTo(start + regrowth - expected, 10);
+    expect(node.amount).toBeCloseTo(start - expected, 10);
   });
 
   it('produce nothing from nowhere: no trees in reach, no wood', () => {

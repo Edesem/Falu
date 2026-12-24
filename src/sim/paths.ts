@@ -2,7 +2,7 @@ import balance from './balance.json';
 import { distanceToPolyline, nearestOnPolyline, polylineLength, samplePath, type Pt } from './spline';
 import { closestOnSegment, obbPointDistance, obbPolylineDistance } from './geom';
 import { BUILDING_SPECS, type Building, type Path, type Plot } from './map';
-import { isStump } from './nodes';
+import { isBareBush } from './nodes';
 import type { GameState } from './state';
 import { isExplored } from './fog';
 import { distanceToRegion } from './world';
@@ -80,7 +80,7 @@ export function distanceToPath(path: Path, x: number, y: number, limit = Infinit
   return distanceToPolyline(line, [x, y]);
 }
 
-/** Why a path may not pass through (x, y), or null if it may. Stumps and picked-clean bushes never block; they are cleared by `drawPath`. */
+/** Why a path may not pass through (x, y), or null if it may. Picked-clean bushes never block; they are cleared by `drawPath`. */
 export function blockAt(state: GameState, x: number, y: number): string | null {
   const half = P.width / 2;
   const { width, height } = state.map;
@@ -92,7 +92,7 @@ export function blockAt(state: GameState, x: number, y: number): string | null {
   for (const b of state.buildings) if (obbPointDistance(b, [x, y]) < room - ROOM_EPS) return 'A building is in the way';
   for (const plot of state.plots) if (obbPointDistance(plot, [x, y]) < room - ROOM_EPS) return 'A house plot is in the way';
   for (const n of state.nodes) {
-    if (n.kind !== 'stone' && n.kind !== 'outcrop' && n.kind !== 'sheep' && !((n.kind === 'tree' || n.kind === 'bush') && !isStump(n))) continue;
+    if (n.kind !== 'stone' && n.kind !== 'outcrop' && n.kind !== 'sheep' && !(n.kind === 'tree' || (n.kind === 'bush' && !isBareBush(n)))) continue;
     if (Math.hypot(n.x - x, n.y - y) < half + P.nodeRadius) return n.kind === 'tree' ? 'A tree is in the way' : n.kind === 'bush' ? 'A bush is in the way' : n.kind === 'sheep' ? 'A sheep is in the way' : 'A stone is in the way';
   }
   return null;
@@ -156,15 +156,15 @@ export function firstBlockedSample(state: GameState, samples: readonly Pt[]): { 
   return null;
 }
 
-/** Tree stumps and picked-clean bushes lying on a path are cleared away. */
-function clearStumps(state: GameState, samples: readonly Pt[]): void {
+/** Picked-clean bushes lying on a path are cleared away. */
+function clearBareBushes(state: GameState, samples: readonly Pt[]): void {
   const reach = P.width / 2 + P.nodeRadius;
   const onPath = (x: number, y: number) =>
     samples.some((p, i) => {
       const q = closestOnSegment([x, y], samples[Math.max(0, i - 1)], p);
       return Math.hypot(q[0] - x, q[1] - y) < reach;
     });
-  state.nodes = state.nodes.filter((n) => !((n.kind === 'tree' || n.kind === 'bush') && isStump(n) && onPath(n.x, n.y)));
+  state.nodes = state.nodes.filter((n) => !(isBareBush(n) && onPath(n.x, n.y)));
 }
 
 interface Snap {
@@ -221,7 +221,7 @@ export function drawPath(state: GameState, points: readonly Pt[], { planned = fa
   if (polylineLength(samples) < P.minLength) return 'That path is too short';
   const blocked = firstBlockedSample(state, samples);
   if (blocked) return blocked.reason;
-  clearStumps(state, samples);
+  clearBareBushes(state, samples);
   // A path still to be paved stays on its own: what is laid of it is counted from its first point.
   if (planned) state.map.paths.push({ id: state.nextId++, points: control, width: P.width, built: 0 });
   else if (extend(state, control, 'first', first, last) || extend(state, control, 'last', last, first)) return null;

@@ -5,8 +5,8 @@ import type { GameState } from '../sim/state';
 
 /**
  * What a fresh node of this kind holds. Sheep and stones remember it (`full`); a stone from an older save is guessed
- * from what is left: more than a small stone's worth means a boulder. Trees grow back to the full amount, so a part-grown
- * tree's bar shows how grown it is.
+ * from what is left: more than a small stone's worth means a boulder. A tree's bar shows how much
+ * of a full tree's wood is left in it.
  */
 export function nodeFullAmount(n: Pick<GameNode, 'kind' | 'amount' | 'full'>): number {
   const N = balance.nodes;

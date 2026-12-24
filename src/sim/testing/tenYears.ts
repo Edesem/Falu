@@ -74,29 +74,31 @@ function play(seed: number, cutters: number, { plant = 0, spend = false, years =
 /** The wood scenarios for one seed. They depend on woodcutter output, the hut radius and `nodes.tree`: look at them together when those change. */
 export function describeTenYears(seed: number, { always = false } = {}): void {
   describe.skipIf(!always && !import.meta.env.VITE_EVERY_SEED)(`ten years of wood (seed ${seed})`, () => {
-    it(`one cutter keeps an idle village warm for ten years and leaves the forest standing (seed ${seed})`, () => {
-      const { stock, coldDays } = play(seed, 1);
-      expect(coldDays).toBe(0);
-      expect(stock[YEARS - 1]).toBeGreaterThan(stock[0] * 0.8);
-    }, 120_000);
-
-    // Measured on these seeds: an unplanted wood gives a village that never stops building about 3,000 to 5,600 wood a year, whatever the crew, and a
-    // planted one 7,600 or more from the third year.
-    it(`building without a pause wears the forest out, and it goes on giving what grows back (seed ${seed})`, () => {
-      const { stock, spent, state } = play(seed, 3, { spend: true, years: 6 });
-      expect(stock[0], 'cut out in the first year').toBeLessThan(500);
-      expect(state.families.filter((f) => f.leftOnDay !== undefined).map((f) => f.surname), 'no family is driven out by the cold').toEqual([]);
-      for (const wood of spent) expect(wood).toBeGreaterThan(2000);
-      for (const wood of spent.slice(2)) expect(wood).toBeLessThan(6500);
+    it(`an unplanted wood only ever shrinks, until there is none left in reach (seed ${seed})`, () => {
+      const { stock, coldDays, state } = play(seed, 1);
+      for (let y = 1; y < YEARS; y++) expect(stock[y]).toBeLessThanOrEqual(stock[y - 1]);
+      expect(stock[0], 'the first year is not yet short of wood').toBeGreaterThan(500);
+      expect(stock[YEARS - 1]).toBe(0);
+      expect(coldDays).toBeGreaterThan(0);
       // No game over: the village is still running, just short of wood.
       expect(state.villagers.length).toBeGreaterThan(0);
     }, 120_000);
 
-    it(`planting every season gives a building village far more wood than the wild forest (seed ${seed})`, () => {
-      const { stock, spent, planted } = play(seed, 3, { plant: 60, spend: true, years: 6 });
-      expect(planted.reduce((a, b) => a + b, 0)).toBeGreaterThanOrEqual(150);
-      expect(spent[5]).toBeGreaterThan(9000);
-      expect(stock[5]).toBeGreaterThan(300);
+    // A sapling is 5 wood and gives a tree's 33 two seasons later. Measured on these seeds: 5 a season keep one cutter's village warm with wood to spare.
+    it(`planting a few saplings every season keeps a village warm for ten years (seed ${seed})`, () => {
+      const { stock, coldDays, state } = play(seed, 1, { plant: 40 });
+      expect(coldDays).toBe(0);
+      expect(stock[YEARS - 1]).toBeGreaterThan(stock[0] * 0.8);
+      expect(state.families.filter((f) => f.leftOnDay !== undefined)).toEqual([]);
+    }, 120_000);
+
+    // Measured on these seeds: the unplanted wood is all spent in the first year; 30 saplings a year then give about 400 wood a year.
+    it(`building without a pause clears the wood, and only what is planted comes back (seed ${seed})`, () => {
+      const bare = play(seed, 3, { spend: true, years: 6 });
+      const planted = play(seed, 3, { plant: 60, spend: true, years: 6 });
+      expect(bare.stock[0]).toBe(0);
+      for (const wood of bare.spent.slice(1)) expect(wood).toBe(0);
+      for (const wood of planted.spent.slice(1)) expect(wood).toBeGreaterThan(300);
     }, 120_000);
   });
 }

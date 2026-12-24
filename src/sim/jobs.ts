@@ -135,7 +135,7 @@ export function noteTaken(state: GameState, v: Villager, job: RoundJob, got: num
   v.harvest = { day: state.day, job, amount, ...(Object.keys(earlier).length > 0 && { earlier }) };
 }
 
-/** Logs that a job's nodes are all used up, at most once a season: in a worn-out wood the odd tree grows back every few days and is cut again. */
+/** Logs that a job's nodes are all used up, at most once a season: in a worn-out wood the odd sapling comes of age and is cut at once. */
 export function noteNothingLeft(state: GameState, job: WorkJob): void {
   const text = NOTHING_LEFT[job] ?? 'A hut has nothing left in reach to work.';
   if (!state.log.some((l) => l.text === text && state.day - l.day < balance.daysPerSeason)) addLog(state, 'warning', text);
