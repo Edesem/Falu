@@ -540,7 +540,7 @@ This is a real place with a painful history between these communities, so the sy
 - A village saved before this keeps its three old neighbours, all large.
 - **Where they are** (`src/sim/neighbourSites.ts`): each stands at least `minDistance` (25) units from home, `spacing` apart, on dry ground under the fog, somewhere a villager can walk to when the land allows.
 - **Finding:** a neighbour is unknown until any villager's sight reaches it (sending someone there with a move order is how you scout). The chronicle then records it, its name stands over the spot, the minimap marks it in red, and it has a market stall. Nothing can be built on a found one. A village saved before this knows its neighbours already.
-- **Market day needs one:** it does not open, and coins cannot be spent, until a neighbour is found. A day's trade grows with the villages known: 20 of a good with one, 40 with two, 60 with three or more.
+- **Market day needs one:** it does not open, and coins cannot be spent, until a neighbour is found. A day's trade grows with the villages known: 20 of a good with one, 40 with two, 60 with three or more, counted across all the stalls, so a village found while the market is open does not raise it past that.
 - **The trader's hint:** while none is found, on the first market day of a season a trader says which way the nearest village lies and roughly how far. It names nobody and marks nothing on the map.
 - **Not built yet:** the small village scenes, friendship and memory, help, the region map panel, competitions, the market town and go-between deals.
 
