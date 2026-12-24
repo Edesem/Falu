@@ -13,7 +13,7 @@ export interface FestivalStory {
   source: string | null;
 }
 
-export const festivalStories = data as Record<string, FestivalStory[]>;
+export const festivalStories = data.stories as Record<string, FestivalStory[]>;
 
 /**
  * One line for each of these cultures, in their order: its own, or a plain one when it has none. Among the plain lines,

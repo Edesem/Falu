@@ -1,4 +1,6 @@
 {
+  "source": "docs/game-design.md, Regions and Regional styles; the weights are the game’s own and are not yet reviewed",
+  "checked": false,
   "names": { "kalotaszeg": "Kalotaszeg", "szek": "Szék", "mezoseg": "Mezőség", "szekely": "Székely", "marosKukullo": "Maros-Küküllő" },
   "byLocation": {
     "Kalotaszeg": { "kalotaszeg": 1 },

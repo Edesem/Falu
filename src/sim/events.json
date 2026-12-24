@@ -1,4 +1,6 @@
 {
+  "source": "Written for the game after docs/game-design.md, Events; not yet reviewed",
+  "checked": false,
   "events": [
     {
       "id": "kalaka",
