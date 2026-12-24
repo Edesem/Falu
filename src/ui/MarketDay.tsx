@@ -12,7 +12,7 @@ import { lowStocks, type LowStock } from '../sim/stockWarnings';
 import { upgradeCost, upgradeLevel, UPGRADE_IDS, type UpgradeId } from '../sim/upgrades';
 import { goodName, stockOf } from '../sim/workshops';
 import type { GameState, Job, Resource } from '../sim/state';
-import { GOOD_PICTURES, GoodPicture, type PicturedGood } from './goodPictures';
+import { GoodIcon } from './goodIcons';
 import { Coin, Icon, type IconName } from './icons';
 import { fmt, neighbourSizeLabel, peopleLabel, RESOURCE_LABELS } from './labels';
 import { RADIO_KEYS } from './radioKeys';
@@ -23,34 +23,6 @@ import { useKeptState } from './useKeptState';
 const STEP = 10;
 /** A basic resource's label, or a product's name. */
 const labelOf = (g: string) => RESOURCE_LABELS[g as Resource] ?? goodName(g);
-
-/**
- * One icon for each thing the market trades, on a plate of its own colour (`.good-icon` in the styles). Food, wood,
- * cloth and wine have a coloured picture instead (`GOOD_PICTURES`).
- */
-const GOOD_ICONS: Record<string, IconName> = {
-  reed: 'reedCutter',
-  clay: 'pot',
-  stone: 'rock',
-  bread: 'baker',
-  embroidery: 'embroiderer',
-  cheese: 'cheesemaker',
-  salt: 'saltBoiler',
-  fish: 'pondKeeper',
-  carving: 'carver',
-  palinka: 'distiller',
-};
-
-const isPictured = (good: string): good is PicturedGood => good in GOOD_PICTURES;
-
-/** `named` where no words beside the picture say what it is. */
-function GoodIcon({ good, named }: { good: Good; named?: boolean }) {
-  return (
-    <span className="good-icon" data-good={good} title={labelOf(good)} role={named ? 'img' : undefined} aria-label={named ? labelOf(good) : undefined}>
-      {isPictured(good) ? <GoodPicture good={good} /> : <Icon name={GOOD_ICONS[good] ?? 'product'} />}
-    </span>
-  );
-}
 
 const UPGRADES: Record<UpgradeId, { name: string; effect: string; icon: IconName }> = {
   seed: { name: 'Better seed', effect: 'Farmers bring in more', icon: 'plant' },
@@ -93,7 +65,7 @@ function LowStocks({ low, onSale, onPick }: { low: LowStock[]; onSale: (good: Go
         const label = `Low on ${labelOf(good)}: you have ${fmt(have)}, ${why}${sold ? '; no village has any left to trade' : ''}`;
         return (
           <button key={good} className="low-chip" aria-label={label} title={label} disabled={sold} onClick={() => onPick(good)}>
-            <GoodIcon good={good} />
+            <GoodIcon good={good} label={labelOf(good)} />
             <b>{fmt(have)}</b>
           </button>
         );
@@ -192,7 +164,7 @@ export function MarketDay() {
               <button key={n.name} className="stall" {...tabProps(i, at)}>
                 <b>{n.name}</b>
                 <span className="stall-goods">
-                  Has <GoodIcon good={n.surplus} named /> Wants <GoodIcon good={n.wants} named />
+                  Has <GoodIcon good={n.surplus} label={labelOf(n.surplus)} named /> Wants <GoodIcon good={n.wants} label={labelOf(n.wants)} named />
                 </span>
               </button>
             ))}
@@ -235,7 +207,7 @@ export function MarketDay() {
                           <tr key={g} className={[done && 'done', sought?.good === g && 'sought'].filter(Boolean).join(' ') || undefined}>
                             <th scope="row">
                               <span className="good">
-                                <GoodIcon good={g} /> <span className="good-name">{labelOf(g)}</span>
+                                <GoodIcon good={g} label={labelOf(g)} /> <span className="good-name">{labelOf(g)}</span>
                                 {stall.n.surplus === g && <small className="tag plenty">Plenty</small>}
                                 {stall.n.wants === g && <small className="tag wanted">Wanted</small>}
                               </span>
