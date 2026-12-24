@@ -116,6 +116,8 @@ export interface FestivalResultCard {
   joyDays?: number;
   /** This festival brought the newcomer offer. */
   offered?: boolean;
+  /** The lines told of it; absent in results saved before they were kept. */
+  stories?: string[];
 }
 
 export interface FestivalState {

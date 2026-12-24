@@ -1,4 +1,4 @@
-import { festivalById, festivalChoices, festivalOrHarvest, offeredChoices, festivalExpectation, festivalName, festivalReadiness, festivalWarnings, upcomingFestivals } from '../sim/festival';
+import { festivalById, festivalChoices, festivalOrHarvest, offeredChoices, festivalExpectation, festivalName, otherFestivalNames, festivalReadiness, festivalWarnings, upcomingFestivals } from '../sim/festival';
 import { stockOf } from '../sim/workshops';
 import { useGame } from './useGame';
 import { SCORE_PART_LABELS } from './labels';
@@ -29,9 +29,11 @@ export function FestivalPanel() {
   const name = festivalName(state, def);
   const title = name.charAt(0).toUpperCase() + name.slice(1);
   const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
+  const others = otherFestivalNames(state, def);
   return (
     <section className="panel festival">
       <h2>{title}</h2>
+      {others.length > 0 && <p className="muted">Also called {others.join(', ')}.</p>}
       <p className="festival-when">
         {daysLeft !== null ? `In ${days(daysLeft)}.` : `Held in ${def.season}.`}
         {id === 'harvest' && ' 100+ brings a new family, 180+ two.'}
