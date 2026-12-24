@@ -32,7 +32,7 @@ export interface NeighbourToday extends Neighbour {
 export interface MarketState {
   open: boolean;
   day: number;
-  /** Units bought today per good and not yet sold on: these earn no fame when they are. */
+  /** Units bought per good and still in the stores: they earn no fame when sold on, and fetch no more than is asked for them. */
   bought?: Partial<Record<Good, number>>;
   /** A Roma musician has already been hired out at this market (`band.ts`). */
   bandOut?: boolean;
@@ -81,6 +81,15 @@ function glutFactor(state: GameState, stock: number): number {
   return 1 - M.glutDrop * Math.min(1, Math.max(0, over));
 }
 
+/**
+ * How many units of a good can be sold before reaching those bought at market: the village's own go first. No limit
+ * when nothing bought is left, so that a price shown for more than is in store is the usual one.
+ */
+function ownStock(state: GameState, good: Good, stock: number): number {
+  const bought = state.market?.bought?.[good] ?? 0;
+  return bought ? Math.max(0, stock - bought) : Infinity;
+}
+
 function unitPrice(state: GameState, n: NeighbourToday, good: Good, side: 'buy' | 'sell', alreadyTraded: number, stock: number, quality: number): number {
   let price = PRICES[good][side];
   if (n.culture === 'saxon' && good === 'cloth' && side === 'sell') price *= 1 + M.saxonClothBonus;
@@ -98,9 +107,21 @@ function unitPrice(state: GameState, n: NeighbourToday, good: Good, side: 'buy' 
   return Math.round(price * 100) / 100;
 }
 
+/**
+ * What one unit sold fetches, `own` being whether the village made it. Goods bought at market are never paid more than
+ * the neighbour asks for them, or the bonuses would make buying and selling back pay.
+ */
+function sellPriceOf(state: GameState, n: NeighbourToday, good: Good, alreadySold: number, stock: number, quality: number, own: boolean): number {
+  const price = unitPrice(state, n, good, 'sell', alreadySold, stock, quality);
+  return own ? price : Math.min(price, unitPrice(state, n, good, 'buy', 0, stock, quality));
+}
+
 /** Coins per unit when you buy from or sell to this neighbour now (selling gets cheaper as you sell more today and as the stores near full). */
 export function marketPrice(state: GameState, n: NeighbourToday, good: Good, side: 'buy' | 'sell'): number {
-  return unitPrice(state, n, good, side, n.sold?.[good] ?? 0, stockOf(state, good), qualitySellFactor(state, good));
+  const stock = stockOf(state, good);
+  const quality = qualitySellFactor(state, good);
+  if (side === 'buy') return unitPrice(state, n, good, side, 0, stock, quality);
+  return sellPriceOf(state, n, good, n.sold?.[good] ?? 0, stock, quality, ownStock(state, good, stock) >= 1);
 }
 
 /**
@@ -113,8 +134,12 @@ export function tradeValue(state: GameState, n: NeighbourToday, good: Good, side
   const sold = n.sold?.[good] ?? 0;
   const stock = stockOf(state, good);
   const quality = qualitySellFactor(state, good); // the same for every unit, and costly for wine
+  const own = ownStock(state, good, stock);
   let hundredths = 0;
-  for (let k = 0; k < qty; k++) hundredths += Math.round(unitPrice(state, n, good, side, sold + k, stock - k, quality) * 100);
+  for (let k = 0; k < qty; k++) {
+    const price = side === 'buy' ? unitPrice(state, n, good, side, 0, stock - k, quality) : sellPriceOf(state, n, good, sold + k, stock - k, quality, k + 1 <= own);
+    hundredths += Math.round(price * 100);
+  }
   return side === 'buy' ? Math.ceil(hundredths / 100) : Math.floor(hundredths / 100);
 }
 
@@ -141,9 +166,12 @@ export function neighbourToday(state: GameState, i: number): NeighbourToday {
 export function openMarket(state: GameState): void {
   const goods = marketGoods(state); // what the village can trade, so a neighbour may want its cheese
   state.goals.ambitions.marketSince ??= state.day;
+  // What was bought before and is still in store stays bought.
+  const bought = Object.fromEntries(Object.entries(state.market?.bought ?? {}).map(([g, n]) => [g, Math.min(n!, stockOf(state, g))]));
   state.market = {
     open: true,
     day: state.day,
+    bought,
     neighbours: state.neighbours.map(({ specialty }) => {
       // Usually what they are known for; otherwise anything, from the same draw.
       const draw = nextRandom(state);
@@ -184,7 +212,7 @@ export function trade(state: GameState, i: number, good: Good, amount: number): 
     const sold = (state.market.neighbours[i].sold ??= {});
     sold[good] = (sold[good] ?? 0) + qty;
     // Only what the village made counts towards fame, not what it bought at this market: its own goes first.
-    const own = Math.min(qty, Math.max(0, stock - (state.market.bought?.[good] ?? 0)));
+    const own = Math.min(qty, ownStock(state, good, stock));
     if (qty > own && state.market.bought?.[good]) state.market.bought[good] -= qty - own;
     if (goodEnoughForFame(state, good)) recordSale(state, good, own);
   }

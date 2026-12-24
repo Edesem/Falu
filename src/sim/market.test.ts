@@ -333,3 +333,55 @@ describe('stock-aware selling', () => {
     expect(balance.market.glutDrop).toBeLessThanOrEqual(1);
   });
 });
+
+describe('selling back what you bought (#968)', () => {
+  /** A Saxon village after a good festival, at market with the Saxon town (which likes embroidery): both bonuses at once. */
+  function fair() {
+    const s = village();
+    runTo(s, MARKET);
+    s.identity = 'saxon';
+    s.progression.taken.push('embroidery');
+    s.products = { embroidery: 0 };
+    s.festival.last = { day: s.day, score: 150 };
+    s.resources.coins = 1000;
+    return s;
+  }
+  const deal = (s: GameState, amount: number) => expect(applyCommand(s, { type: 'trade', neighbour: 2, resource: 'embroidery', amount })).toBeNull();
+  const sellPrice = (s: GameState) => marketPrice(s, neighbourToday(s, 2), 'embroidery', 'sell');
+  const buyPrice = (s: GameState) => marketPrice(s, neighbourToday(s, 2), 'embroidery', 'buy');
+
+  it('never pays more for it than the neighbour asks', () => {
+    const s = fair();
+    expect(sellPrice(s)).toBeGreaterThan(buyPrice(s)); // the village's own work keeps its full price
+    deal(s, 10);
+    expect(sellPrice(s)).toBeLessThanOrEqual(buyPrice(s));
+    deal(s, -10);
+    expect(s.resources.coins).toBeLessThanOrEqual(1000);
+  });
+
+  it('pays the full price for the village’s own goods first, and the capped one for the rest', () => {
+    const s = fair();
+    s.products.embroidery = 5;
+    const full = sellPrice(s);
+    deal(s, 10);
+    expect(sellPrice(s)).toBe(full);
+    deal(s, -5);
+    expect(sellPrice(s)).toBeLessThanOrEqual(buyPrice(s));
+  });
+
+  it('still counts as bought at the next market day', () => {
+    const s = fair();
+    deal(s, 10);
+    runTo(s, balance.market.daysOfSeason[1] - 1);
+    s.festival.last = { day: s.day, score: 150 };
+    expect(sellPrice(s)).toBeLessThanOrEqual(buyPrice(s));
+  });
+
+  it('forgets what was bought once it is gone from the stores', () => {
+    const s = fair();
+    deal(s, 10);
+    s.products.embroidery = 0;
+    runTo(s, balance.market.daysOfSeason[1] - 1);
+    expect(s.market!.bought?.embroidery ?? 0).toBe(0);
+  });
+});
