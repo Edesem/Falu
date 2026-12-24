@@ -70,10 +70,11 @@ describe("St Martin's long table", () => {
     expect(huge).toBeLessThan(10);
   });
 
-  it('has benches on both sides and a goose on the table', () => {
+  it('has benches on both sides, and goose on the table only when it was bought', () => {
     const g = buildFestivalDecor('table', { households: 4 });
     expect(g.children.length).toBeGreaterThan(12);
-    expect(g.children.some((c) => c.name === 'goose')).toBe(true);
+    expect(g.getObjectByName('geese')).toBeUndefined();
+    expect(buildFestivalDecor('table', { festival: 'stMartin', choices: ['geese'] }).getObjectByName('geese')).toBeDefined();
     expect(g.children.filter((c) => c.name === 'bench')).toHaveLength(2);
   });
 });

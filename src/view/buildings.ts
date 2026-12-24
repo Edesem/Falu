@@ -288,6 +288,7 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
   // The gate the family carved, or paid for, is its people's own kind.
   const owned = has('gate') || !!opts.gate;
   if (owned && hs.gate === 'szekely') szekelyGate(g, has('gate') ? dl!.gate : (gateColour ?? WOOD), look.season, 0.3, GATE_Z, inscription);
+  else if (owned && hs.gate === 'carvedWalkers') carvedWalkersGate(g, has('gate') ? dl!.gate : (gateColour ?? WOOD), look.season, 0.3, GATE_Z, inscription);
   else if (owned && hs.gate === 'timber') timberGate(g, gateColour ?? TIMBER, look.season, 0.3, GATE_Z, inscription);
   else if (has('gate')) carvedGate(g, dl!.gate, look.season, 0.3, GATE_Z, inscription);
   else if (gateColour) gate(g, gateColour, look.season, 0.3, GATE_Z, !!opts.gate, inscription);
@@ -406,8 +407,13 @@ function szekelyGate(g: THREE.Object3D, color: string, season: Season, x: number
     part(gg, box(0.018, 0.05, 0.018), wood, px + side * 0.034, 0.276, 0, [0, 0, -side * 0.45]).name = 'gateBrace';
     part(gg, box(0.018, 0.05, 0.018), wood, px + side * 0.057, 0.312, 0, [0, 0, -side * 1.05]).name = 'gateBrace';
   }
-  // The cart gate’s two leaves, and the walkers’ door with its boarded, pierced panel above.
-  for (const lx of [-0.0955, -0.0145]) part(gg, box(0.078, 0.17, 0.012), wood, lx, 0.095, 0).name = 'gateLeaf';
+  // The cart gate’s two leaves, boarded below and latticed above, and the walkers’ door with its boarded, pierced panel above.
+  for (const lx of [-0.0955, -0.0145]) {
+    part(gg, box(0.078, 0.1, 0.012), wood, lx, 0.06, 0).name = 'gateLeaf';
+    part(gg, box(0.078, 0.012, 0.012), wood, lx, 0.174, 0).name = 'gateLattice';
+    for (const dx of [-0.016, 0, 0.016])
+      for (const lean of [-0.55, 0.55]) part(gg, box(0.006, 0.078, 0.005), wood, lx + dx, 0.14, lean * 0.004, [0, 0, lean]).name = 'gateLattice';
+  }
   part(gg, box(0.06, 0.19, 0.012), wood, 0.105, 0.105, 0).name = 'gateDoor';
   part(gg, box(0.06, 0.12, 0.012), wood, 0.105, 0.262, 0).name = 'gatePanel';
   for (const [hx, hy] of [[-0.013, 0.285], [0.013, 0.285], [0, 0.25]]) part(gg, box(0.014, 0.014, 0.004), hole, 0.105 + hx, hy, -0.008, [0, 0, Math.PI / 4]);
@@ -416,6 +422,52 @@ function szekelyGate(g: THREE.Object3D, color: string, season: Season, x: number
   part(gg, box(0.38, 0.03, 0.11), season === 'winter' ? mat(SNOW) : mat('#7a5236', { map: 'shingle' }), 0, 0.467, 0).name = 'gateRoof';
   // Across the beam, above the braces and the panel.
   if (inscription) nameBoard(gg, inscription, 0.352, -0.042);
+}
+
+/**
+ * A Kalotaszeg walkers’ gate: one arched door between two posts carved in squares and rosettes, painted in the family’s
+ * colour, under a small hipped shingle roof with a finial (after the gate from Kalotadámos).
+ */
+function carvedWalkersGate(g: THREE.Object3D, color: string, season: Season, x: number, z: number, inscription?: string): void {
+  const gg = new THREE.Group();
+  gg.name = 'gate';
+  gg.position.set(x, 0, z);
+  gg.scale.setScalar(GATE_SCALE);
+  g.add(gg);
+  const wood = mat(TIMBER, { map: 'planks' });
+  const carving = mat(color);
+  for (const side of [-1, 1]) {
+    const px = side * 0.092;
+    part(gg, box(0.056, 0.33, 0.045), wood, px, 0.165, 0);
+    // The column down each post: squares and rosettes by turns.
+    for (let i = 0; i < 5; i++) {
+      const y = 0.055 + i * 0.052;
+      const at = i % 2 ? part(gg, cyl(0.019, 0.019, 0.006, 8), carving, px, y, -0.024, [Math.PI / 2, 0, 0]) : part(gg, box(0.032, 0.032, 0.006), carving, px, y, -0.024);
+      at.name = 'gateCarving';
+    }
+    // Two-piece braces that make an arch of the doorway.
+    part(gg, box(0.02, 0.05, 0.022), wood, side * 0.056, 0.27, 0, [0, 0, side * 0.45]).name = 'gateBrace';
+    part(gg, box(0.02, 0.05, 0.022), wood, side * 0.034, 0.305, 0, [0, 0, side * 1.05]).name = 'gateBrace';
+  }
+  // One boarded leaf with its two ledges crossed.
+  part(gg, box(0.126, 0.3, 0.012), wood, 0, 0.152, 0.004).name = 'gateDoor';
+  part(gg, box(0.126, 0.026, 0.006), wood, 0, 0.14, -0.005);
+  part(gg, box(0.022, 0.29, 0.006), wood, 0, 0.152, -0.005);
+  part(gg, box(0.25, 0.048, 0.048), wood, 0, 0.352, 0).name = 'gateBeam';
+  // A hip roof as the houses have, its ridge along the gate.
+  const top = new THREE.Group();
+  top.rotation.y = Math.PI / 2;
+  gg.add(top);
+  const shingle = season === 'winter' ? mat(SNOW) : mat('#7a5236', { map: 'shingle' });
+  hippedRoof(top, 0.065, 0.3, 0.377, 0.075, shingle, wood, 0, 1, 0, 1);
+  // A gate this small has no ridge cap, only the finial on top.
+  for (const child of [...top.children]) {
+    if (child.name === 'ridge') child.removeFromParent();
+    else child.name = 'gateRoof';
+  }
+  part(gg, geo('gateFinial', () => new THREE.IcosahedronGeometry(0.022, 0)), mat(DARK_WOOD), 0, 0.497, 0).name = 'gateFinial';
+  part(gg, box(0.012, 0.03, 0.012), mat(DARK_WOOD), 0, 0.47, 0);
+  if (inscription) nameBoard(gg, inscription, 0.352, -0.029);
 }
 
 /** A tall gate of bare timber, braced and uncarved, its beam in the family's colour. */
