@@ -5,6 +5,7 @@
  */
 import balance from './balance.json';
 import { beautyScore, newcomerBeauty, tidyHouseCount } from './beauty';
+import { calendarOf } from './calendar';
 import { decorationsOf } from './decor';
 import { BUILDING_SPECS } from './map';
 import { foundNeighbours } from './neighbourSites';
@@ -40,16 +41,19 @@ export function visitorTopics(state: GameState): { praised: (keyof typeof words.
   weigh('decorations', made.length >= Math.max(V.decorationsMin, houses.length * V.decorationsPerHouse), made.length === 0);
   const family = houses.map((h) => decorationsOf(state, h));
   const flowered = family.filter((d) => d.includes('windowFlowers')).length + made.filter((b) => b.kind === 'flowerBed').length;
-  weigh('flowers', flowered >= houses.length * V.flowersPerHouse, flowered === 0);
+  // Window boxes and beds lie under snow all winter: there are no flowers to praise or to miss.
+  if (calendarOf(state.day).season !== 'winter') weigh('flowers', flowered >= houses.length * V.flowersPerHouse, flowered === 0);
   const tidy = tidyHouseCount(state) / houses.length;
   weigh('paths', tidy >= V.pathsGood, tidy < V.pathsPoor);
-  // Every different thing there is to see: decorations, what families add, and the ways the houses are built.
-  const kinds = new Set<string>([
-    ...made.map((b) => b.kind),
-    ...family.flat(),
-    ...houses.flatMap((h) => (h.house ? [`roof:${h.house.roof}`, `size:${h.house.size}`, ...(h.house.wash ? [`wash:${h.house.wash}`] : []), ...(h.house.porch ? ['porch'] : [])] : [])),
-  ]);
-  weigh('variety', kinds.size >= V.varietyGood, kinds.size <= V.varietyPoor);
+  // How many different things there are to see: the decorations set up, and the houses that do not look alike.
+  const looks = new Set(
+    houses.map((h, i) => {
+      const { size, roof, porch, shutters, wash, gate } = h.house ?? {};
+      return JSON.stringify([h.prideCulture, size, roof, porch, shutters, wash, gate, [...family[i]].sort()]);
+    }),
+  );
+  const kinds = looks.size + new Set(made.map((b) => b.kind)).size;
+  weigh('variety', kinds >= V.varietyGood, kinds <= V.varietyPoor);
   const parts = beautyScore(state).parts;
   const trees = parts.find((p) => p.id === 'trees')!.points / balance.beauty.treePoints / houses.length;
   weigh('trees', trees >= V.treesGood, trees < V.treesPoor);
@@ -67,7 +71,9 @@ export function visitorRemarks(state: GameState, festival: string): VisitorRemar
   const { total } = beautyScore(state);
   const bar = newcomerBeauty(state);
   const { praised, wanting } = visitorTopics(state);
-  const rng = createRng([...festival].reduce((seed, c) => Math.imul(seed ^ c.charCodeAt(0), 0x01000193), state.day * 7919));
+  // Its own stream, told apart by the day, the feast and where the neighbours lie (which no play ever moves).
+  const where = state.neighbours.reduce((h, n) => Math.imul(h ^ Math.floor(n.x * 1009 + n.y * 9176), 0x01000193), state.day * 7919);
+  const rng = createRng([...festival].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 0x01000193), where));
   const draw = <T,>(list: T[]) => list[Math.floor(rng() * list.length)];
   const remark = (about: VisitorRemark['about'], lines: string[]): VisitorRemark => ({ from: state.neighbours[draw(found)].name, text: draw(lines), about });
   const remarks = [remark('verdict', words.verdict[total >= bar ? 'lovely' : total >= bar * V.pleasantShare ? 'pleasant' : 'plain'])];

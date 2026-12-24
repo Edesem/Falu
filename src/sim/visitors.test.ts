@@ -3,6 +3,7 @@ import { holdFestival } from './festival';
 import type { Building, BuildingKind } from './map';
 import { createFullVillage, type GameState } from './state';
 import { visitorRemarks, visitorTopics } from './visitors';
+import words from './visitors.json';
 
 /** A village with its houses and nothing to show: no streets, decorations, trees or worn walls. */
 function plain(): GameState {
@@ -70,6 +71,52 @@ describe('what visitors find to say', () => {
     for (let i = 0; i < 20; i++) add(lovely, 'catholicChurch');
     for (const kind of ['reformedChurch', 'unitarianChurch', 'lutheranChurch', 'orthodoxChurch', 'greekCatholicChurch'] as const) add(lovely, kind);
     expect(visitorRemarks(lovely, 'harvest')[0].text).not.toBe(bare);
+  });
+
+  it('speaks of no flowers in winter', () => {
+    const winter = plain();
+    winter.day = balance.daysPerSeason * 3 + 1;
+    const beds = adorn(plain());
+    beds.day = winter.day;
+    for (const s of [winter, beds]) {
+      const { praised, wanting } = visitorTopics(s);
+      expect([...praised, ...wanting]).not.toContain('flowers');
+    }
+  });
+
+  it('finds no variety in houses that all look alike', () => {
+    const s = plain();
+    for (const h of houses(s)) {
+      h.house = { size: 'small', roof: 'thatch', porch: false, shutters: '#3b6ea5' };
+      h.pride = 10_000;
+      h.prideCulture = 'hungarian';
+    }
+    expect(visitorTopics(s).praised).not.toContain('variety');
+    expect(visitorTopics(s).wanting).toContain('variety');
+  });
+
+  it('judges the village as the festival leaves it', () => {
+    const content = balance.beauty.contentPoints;
+    balance.beauty.contentPoints = 100; // so that one content family makes the village lovely
+    try {
+      const s = plain();
+      s.festival.last = { day: s.day - 1, score: 0 }; // every family sore about a poor feast, until this one
+      holdFestival(s);
+      expect(words.verdict.lovely).toContain(s.festival.result!.visitors![0].text);
+    } finally {
+      balance.beauty.contentPoints = content;
+    }
+  });
+
+  it('is not heard the same way in every village', () => {
+    const heard = new Set(
+      [0, 1, 2, 3, 4, 5].map((i) => {
+        const s = plain();
+        for (const n of s.neighbours) n.x += i * 7;
+        return visitorRemarks(s, 'harvest').map((r) => r.text).join();
+      }),
+    );
+    expect(heard.size).toBeGreaterThan(1);
   });
 
   it('is silent when no neighbouring village is known', () => {
