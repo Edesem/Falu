@@ -205,3 +205,30 @@ describe('props that stand outside the green', () => {
     expect(at(() => false, (_, y) => (y > 11 ? 0.5 : 0))!.position.y).toBeCloseTo(0.5);
   });
 });
+
+describe('a turned green', () => {
+  it('turns what stands on it too, so nothing runs into the maypole or the linden', () => {
+    const scene = new THREE.Scene();
+    new FestivalDecorations(scene, () => 0).update('easter', { id: 1, x: 10, y: 10, rot: Math.PI / 2 }, 3, ['garlands']);
+    scene.updateMatrixWorld(true);
+    const tree = new THREE.Box3().setFromObject(scene.getObjectByName('eggTree')!).getCenter(new THREE.Vector3());
+    // (-0.4, 0.4) on the green, turned as the green's own mesh is (rotation.y = -rot).
+    expect(tree.x - 10).toBeCloseTo(-0.4, 1);
+    expect(tree.z - 10).toBeCloseTo(-0.4, 1);
+  });
+
+  it.each([Math.PI / 3, Math.PI])('still puts the cart where there is room, at %f', (rot) => {
+    const scene = new THREE.Scene();
+    new FestivalDecorations(scene, () => 0, (_, y) => y > 11).update('szuret', { id: 1, x: 10, y: 10, rot }, 3, ['parade']);
+    scene.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(scene.getObjectByName('paradeCart')!);
+    expect(box.getCenter(new THREE.Vector3()).z).toBeLessThan(11);
+  });
+});
+
+describe('the Easter garlands', () => {
+  it('are strung from posts that stand on the green, not beyond it', () => {
+    const box = new THREE.Box3().setFromObject(build('easter', ['garlands']).getObjectByName('garlands')!);
+    for (const edge of [box.min.x, box.min.z, box.max.x, box.max.z]) expect(Math.abs(edge)).toBeLessThanOrEqual(1);
+  });
+});

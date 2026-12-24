@@ -16,7 +16,7 @@ export class FestivalDecorations {
 
   update(festival: string | undefined, green: { id: number; x: number; y: number; rot?: number } | undefined, households: number, choices: readonly string[] = []): void {
     const look = festival ? festivalLookFor(festival) : undefined; // none for a festival nobody gathers at
-    const key = look && green ? `${festival}:${green.id}:${green.x}:${green.y}:${households}:${choices.join()}` : '';
+    const key = look && green ? `${festival}:${green.id}:${green.x}:${green.y}:${green.rot}:${households}:${choices.join()}` : '';
     if (key === this.key) return;
     this.key = key;
     if (this.group) {
@@ -28,6 +28,7 @@ export class FestivalDecorations {
     this.group = buildFestivalDecor(look, { festival, households, choices });
     this.group.position.set(green.x, this.heightAt(green.x, green.y), green.y);
     for (const prop of this.group.children.filter((c) => c.userData.outside)) this.place(this.group, prop, green);
+    this.group.rotation.y = -(green.rot ?? 0); // as the green itself is turned, so the props keep clear of its tree
     this.scene.add(this.group);
   }
 
@@ -42,9 +43,9 @@ export class FestivalDecorations {
     const samples = [box.min.x, centre.x, box.max.x].flatMap((x) => [box.min.z, centre.z, box.max.z].map((z) => new THREE.Vector3(x, 0, z)));
     const up = new THREE.Vector3(0, 1, 0);
     for (let side = 0; side < 4; side++) {
-      const turn = (side * Math.PI) / 2 - (green.rot ?? 0);
+      const turn = (side * Math.PI) / 2;
       const onMap = (p: THREE.Vector3): [number, number] => {
-        const q = p.clone().applyAxisAngle(up, turn);
+        const q = p.clone().applyAxisAngle(up, turn - (green.rot ?? 0));
         return [green.x + q.x, green.y + q.z];
       };
       if (samples.some((p) => this.blocked(...onMap(p)))) continue;

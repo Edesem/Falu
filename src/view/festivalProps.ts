@@ -95,7 +95,7 @@ const garlands: Prop = (g, { festival }) => {
     }
   });
   prop(g, 'garlands', 0, 0, (p) => {
-    const corners: [number, number][] = [[-1.35, -1.35], [1.35, -1.35], [1.35, 1.35], [-1.35, 1.35]];
+    const corners: [number, number][] = [[-0.95, -0.95], [0.95, -0.95], [0.95, 0.95], [-0.95, 0.95]];
     for (const [i, [ax, az]] of corners.entries()) {
       part(p, cyl(0.015, 0.02, 0.8, 5), mat(DARK_WOOD), ax, 0.4, az);
       const [bx, bz] = corners[(i + 1) % 4];
