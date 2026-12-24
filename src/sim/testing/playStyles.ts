@@ -28,6 +28,8 @@ export const CREWS = {
 
 const YEAR = 4 * balance.daysPerSeason;
 const LOT = 5;
+/** Only grown villagers are counted on: children may work from `minWorkingAge`, but slowly, and would blur the measure. */
+const ADULT = 15;
 
 /** Puts up enough finished workshops for the crew in a row, with two fields and a storehouse. */
 function build(s: GameState, crew: Crew): void {
@@ -46,10 +48,10 @@ function build(s: GameState, crew: Crew): void {
   put('storehouse', 60, 50);
 }
 
-/** Fills the jobs with adults in order, whoever already has one keeping it; the rest are idle. */
-function staff(s: GameState, wanted: Crew): void {
+/** Fills the jobs with adults in order, whoever already has one keeping it; the rest are idle. Returns the places left empty. */
+function staff(s: GameState, wanted: Crew): number {
   const left = new Map(wanted);
-  const adults = s.villagers.filter((v) => v.age >= 15);
+  const adults = s.villagers.filter((v) => v.age >= ADULT);
   const free = adults.filter((v) => {
     const n = left.get(v.job as WorkJob) ?? 0;
     if (n > 0) left.set(v.job as WorkJob, n - 1);
@@ -57,6 +59,7 @@ function staff(s: GameState, wanted: Crew): void {
   });
   for (const v of free) v.job = 'idle';
   for (const [job, n] of left) for (let i = 0; i < n && free.length; i++) free.shift()!.job = job;
+  return wanted.reduce((short, [job, n]) => short + Math.max(0, n - s.villagers.filter((v) => v.job === job).length), 0);
 }
 
 function plantAround(s: GameState, n: number): void {
@@ -98,26 +101,27 @@ export interface Played {
   hungryDays: number;
   coldDays: number;
   left: number;
+  /** Places in the crew, or among its farmers and woodcutter, that nobody filled, counted at each staffing. */
+  unstaffed: number;
 }
 
-export function playStyle(seed: number, crew: Crew, years = 3, see?: (s: GameState) => void): Played {
+export function playStyle(seed: number, crew: Crew): Played {
   const s = knownNeighbours(createOpenFullVillage(seed));
   unlockAll(s);
   s.folkRegion = undefined;
   s.location = '';
   s.settings.cozy = false; // families may leave
   build(s, crew);
-  const played = { coins: 0, hungryDays: 0, coldDays: 0, left: 0 };
-  for (let d = 0; d < years * YEAR; d++) {
+  const played = { coins: 0, hungryDays: 0, coldDays: 0, left: 0, unstaffed: 0 };
+  for (let d = 0; d < 3 * YEAR; d++) {
     // Nobody here welcomes newcomers: the crew is kept from growing old.
     for (const v of s.villagers) if (v.age > 50) v.age = 30;
-    if (d % 5 === 0) staff(s, [...crew, ['woodcutter', 1], ['farmer', 7]]);
+    if (d % 5 === 0) { const short = staff(s, [...crew, ['woodcutter', 1], ['farmer', 7]]); if (short) console.log("short", d, short, s.villagers.filter((v) => v.age >= ADULT).length); played.unstaffed += short; }
     if (d % 15 === 0) plantAround(s, 8);
     if (s.market?.open && s.market.day === s.day) played.coins += market(s);
     advanceDay(s);
     s.summary = s.settlers = s.events.pending = s.festival.result = s.festival.offer = undefined;
     s.decisions = [];
-    see?.(s);
     if (s.families.some((f) => f.hungry)) played.hungryDays++;
     if (s.families.some((f) => f.cold)) played.coldDays++;
   }

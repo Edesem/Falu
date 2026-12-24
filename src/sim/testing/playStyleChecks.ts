@@ -9,7 +9,7 @@ export function describeStyle(name: string, crew: Crew): void {
     for (const seed of import.meta.env.VITE_EVERY_SEED ? [6, 3] : [6]) {
       it(`makes a living over three years (seed ${seed})`, () => {
         const { coins, ...trouble } = playStyle(seed, crew);
-        expect(trouble).toEqual({ hungryDays: 0, coldDays: 0, left: 0 });
+        expect(trouble).toEqual({ hungryDays: 0, coldDays: 0, left: 0, unstaffed: 0 });
         expect(coins).toBeGreaterThan(6000);
         expect(coins).toBeLessThan(11000);
       }, 180_000);
