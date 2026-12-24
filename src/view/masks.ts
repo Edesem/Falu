@@ -1,38 +1,38 @@
 import * as THREE from 'three';
-import { markShared } from './materials';
+import { cone } from './figureParts';
+import { geo, mat, part, vertexColoured } from './materials';
+import { mergeStatic } from './mergeStatic';
 import { HEAD_MIDDLE } from './people';
 
-/** The masks' parts, shared by every wearer, so none is ever disposed of (a material's shader would go with it). */
-const PARTS = {
-  face: markShared(new THREE.SphereGeometry(0.024, 8, 6)),
-  eye: markShared(new THREE.SphereGeometry(0.0045, 6, 5)),
-  horn: markShared(new THREE.ConeGeometry(0.006, 0.026, 5)),
-  dark: markShared(new THREE.MeshStandardMaterial({ color: '#1c130d', roughness: 0.9 })),
-  horns: markShared(new THREE.MeshStandardMaterial({ color: '#e3d8bc', roughness: 0.8 })),
-  // Painted wood, red-faced, black goat and sheepskin white.
-  faces: ['#8a5a32', '#b03a2e', '#2b2522', '#ddd5c4'].map((color) => markShared(new THREE.MeshStandardMaterial({ color, roughness: 0.85 }))),
-};
+// Painted wood, red-faced, black goat and sheepskin white.
+const FACES = ['#8a5a32', '#b03a2e', '#2b2522', '#ddd5c4'];
 
-/** A carved carnival mask, in front of the face of a head whose middle is at the origin. `variant` picks its colour and horns. */
-function buildMask(variant: number): THREE.Group {
+/** A carved carnival mask, in front of the face of a head whose middle is at the origin: its colour, and horns on every other one. */
+function carveMask(variant: number): THREE.BufferGeometry {
   const g = new THREE.Group();
-  g.userData.carnivalMask = true;
-  const face = new THREE.Mesh(PARTS.face, PARTS.faces[variant % PARTS.faces.length]);
+  const face = part(g, geo('maskFace', () => new THREE.SphereGeometry(0.024, 8, 6)), mat(FACES[variant]), 0, 0, 0.022);
   face.scale.set(1, 1.25, 0.45);
-  face.position.z = 0.022;
-  g.add(face);
+  const eye = geo('maskEye', () => new THREE.SphereGeometry(0.0045, 6, 5));
+  // Long goat horns, up, out and forward from the brow, so they stand clear of any hat.
+  const length = 0.055;
   for (const side of [-1, 1]) {
-    const eye = new THREE.Mesh(PARTS.eye, PARTS.dark);
-    eye.position.set(side * 0.009, 0.004, 0.0325);
-    g.add(eye);
+    part(g, eye, mat('#1c130d'), side * 0.009, 0.004, 0.0325);
     if (variant % 2 === 0) {
-      const horn = new THREE.Mesh(PARTS.horn, PARTS.horns);
-      horn.position.set(side * 0.017, 0.033, 0.018);
-      horn.rotation.z = -side * 0.45;
-      g.add(horn);
+      const along = new THREE.Vector3(side * 0.55, 1, 0.45).normalize();
+      const at = new THREE.Vector3(side * 0.012, 0.018, 0.028).addScaledVector(along, length / 2);
+      part(g, cone(0.007, length, 5), mat('#e3d8bc'), at.x, at.y, at.z).quaternion.setFromUnitVectors(THREE.Object3D.DEFAULT_UP, along);
     }
   }
-  return g;
+  mergeStatic(g);
+  return (g.children[0] as THREE.Mesh).geometry;
+}
+
+/** A mask as one mesh, so each wearer adds one draw call. `variant` picks which; the geometry is shared by all who wear it. */
+function buildMask(variant: number): THREE.Mesh {
+  const v = variant % FACES.length;
+  const mask = new THREE.Mesh(geo(`mask${v}`, () => carveMask(v)), vertexColoured(mat(FACES[v])));
+  mask.userData.carnivalMask = true;
+  return mask;
 }
 
 /** Puts a mask on a villager's face for the carnival, and takes it off after. It turns with the head. */
