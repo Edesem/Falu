@@ -107,8 +107,10 @@ describe('prices', () => {
     const s = village();
     const romanian = { ...KNOWN[1], ...plain };
     const before = marketPrice(s, romanian, 'food', 'sell');
+    const food = s.resources.food;
     addFamily(s, 'romanian', 'Pescaru', 5);
     addFamily(s, 'romanian', 'Olaru', 5);
+    s.resources.food = food; // the food they bring would otherwise glut the store and lower the price
     expect(marketPrice(s, romanian, 'food', 'sell')).toBeGreaterThan(before);
   });
 

@@ -289,6 +289,10 @@ export interface Villager {
 }
 
 export interface GameState {
+  /** Days this winter on which some family was cold or hungry. */
+  hardWinterDays?: number;
+  /** A Saxon village works faster until this day, after a hard winter. */
+  recoveryUntilDay?: number;
   villageName: string;
   /** One of the regions the village can lie in; never a real village. */
   location: string;

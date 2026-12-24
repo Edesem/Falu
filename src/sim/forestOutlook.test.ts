@@ -52,6 +52,14 @@ describe('forestOutlook', () => {
     expect(forestOutlook(s)?.stock).toBe(50);
   });
 
+  it('leaves the short recovery after a hard winter out of the yearly cut', () => {
+    const s = game([{ id: 1, x: 10, y: 11, amount: T.amount }]);
+    const usual = forestOutlook(s)!.cutPerYear;
+    s.identity = 'saxon';
+    s.recoveryUntilDay = s.day + 1;
+    expect(forestOutlook(s)!.cutPerYear).toBeCloseTo(usual);
+  });
+
   it('does not count saplings or stumps as wood to cut', () => {
     const s = game([
       { id: 1, x: 10, y: 11, amount: 30 },
