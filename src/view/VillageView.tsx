@@ -82,7 +82,7 @@ import { markShared } from './materials';
 import { buildGroundMesh, footingHeight, groundPointAt, seat, updateGroundHeights } from './terrain';
 import { terrainHeight } from '../sim/terrain';
 import { pick, type Picked, selectionFor } from './picking';
-import { allBadges, badgeText, houseBadges } from './nameBadge';
+import { allBadges, badgeText, houseBadges, villageBadges } from './nameBadge';
 import { HOUSE_STYLE, NameOverlay, NameSprites } from './nameSprites';
 import { IDLE_MARKER_RADIUS, placeIdleMarker } from './idleMarker';
 import { sheepKey, sheepModel, sheepPose } from './sheep';
@@ -188,6 +188,8 @@ function applySeasonLook(scene: THREE.Scene, season: Season, envs: Map<Season, T
 
 /** How far above a villager's feet a name sits (just over a hat), and the idle marker above that. */
 const HEAD_CLEAR = ADULT_HEIGHT * 1.4;
+/** How far over the ground a neighbouring village's name stands. */
+const NEIGHBOUR_NAME_HEIGHT = 1.5;
 const MARKER_CLEAR = ADULT_HEIGHT * 1.65;
 
 /** A dome of stars that fades in at night. They write no depth, so the ambient occlusion (which reads the scene depth) ignores them. */
@@ -1037,6 +1039,8 @@ export function VillageView() {
     // sprites in the scene, so they move with the picture instead of trailing a frame behind it.
     const villagerNames = new NameSprites(scene);
     const houseNames = new NameSprites(scene, HOUSE_STYLE);
+    // A found neighbour's name stands over its spot, whether or not names are on.
+    const neighbourNames = new NameSprites(scene, HOUSE_STYLE);
     const sharpNames = new NameOverlay();
     mount.appendChild(sharpNames.canvas);
     function placeNameLabels(on: boolean) {
@@ -1048,6 +1052,12 @@ export function VillageView() {
           const { x, y, z } = villagerMeshes.get(id)!.position;
           return { id, text, x, y: y + HEAD_CLEAR, z };
         }),
+        camera,
+        viewHeight,
+      );
+      const found = uiRef.current.photo ? [] : villageBadges(store.state);
+      neighbourNames.update(
+        found.map(({ id, text, x, z }) => ({ id, text, x, y: terrainHeight(store.state.map, x, z) + NEIGHBOUR_NAME_HEIGHT, z })),
         camera,
         viewHeight,
       );
@@ -1574,7 +1584,7 @@ export function VillageView() {
     };
     function renderFrame() {
       // In the pixel look the names are drawn over the picture, not in it, or they come out as blocks.
-      sharpNames.draw([houseNames, villagerNames], camera, mount.clientWidth, mount.clientHeight, graphics.settings.pixelLook);
+      sharpNames.draw([neighbourNames, houseNames, villagerNames], camera, mount.clientWidth, mount.clientHeight, graphics.settings.pixelLook);
       if (post && lookNow && graphics.settings.effects) {
         post.update(lookNow.params, { camera, sunDir: lookNow.sunDir, sunColor: sun.color, hazeColor: lookNow.hazeColor });
         post.render();
@@ -1641,6 +1651,7 @@ export function VillageView() {
       nameTag.remove();
       villagerNames.dispose();
       houseNames.dispose();
+      neighbourNames.dispose();
       window.removeEventListener('keydown', onPanKey);
       window.removeEventListener('keyup', onPanKey);
       window.removeEventListener('blur', onBlur);

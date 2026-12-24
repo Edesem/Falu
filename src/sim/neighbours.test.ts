@@ -1,7 +1,7 @@
 import balance from './balance.json';
 import start from './start.json';
 import names from './neighbours.json';
-import { generateNeighbours, LEGACY_NEIGHBOURS, tradeLimits } from './neighbours';
+import { generateNeighbours, LEGACY_NEIGHBOURS, tradeLimits, unplaced } from './neighbours';
 import { marketPrice, neighbourToday, openMarket, tradeLeft, trade } from './market';
 import { deserialize, serialize } from './save';
 import { createFullVillage, createInitialState } from './state';
@@ -49,7 +49,7 @@ describe('generated neighbours', () => {
 
   it('belong to the village from its start, and leave its own random draws alone', () => {
     const s = createInitialState(5);
-    expect(s.neighbours).toEqual(generateNeighbours(5, s.location));
+    expect(s.neighbours).toMatchObject(generateNeighbours(5, s.location));
     expect(s.rngSeed).toBe(5);
   });
 });
@@ -99,7 +99,7 @@ describe('the market with generated neighbours', () => {
 
   it('the market holds each stall to its own limit', () => {
     const s = createFullVillage();
-    s.neighbours = [0, 1, 2, 0].map((k, i) => ({ ...LEGACY_NEIGHBOURS[k], size: i === 3 ? 'small' : 'large' }));
+    s.neighbours = [0, 1, 2, 0].map((k, i) => ({ ...unplaced(LEGACY_NEIGHBOURS[k]), foundOn: 0, size: i === 3 ? 'small' : 'large' }));
     openMarket(s);
     expect(s.neighbours.map((_, i) => tradeLeft(s, i, 'wood'))).toEqual(tradeLimits(s.neighbours));
   });
@@ -107,7 +107,7 @@ describe('the market with generated neighbours', () => {
   it('only a Saxon neighbour trades fairly with another culture', () => {
     const s = createFullVillage();
     s.identity = 'romanian';
-    s.neighbours = LEGACY_NEIGHBOURS.map((n) => ({ ...n }));
+    s.neighbours = LEGACY_NEIGHBOURS.map((n) => ({ ...unplaced(n), foundOn: 0 }));
     openMarket(s);
     for (const m of s.market!.neighbours) Object.assign(m, { surplus: 'clay', wants: 'reed' });
     const [hungarian, , saxon] = [0, 1, 2].map((i) => marketPrice(s, neighbourToday(s, i), 'wood', 'sell'));

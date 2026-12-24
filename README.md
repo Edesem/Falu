@@ -53,8 +53,9 @@ This is the MVP: one village, two years, families, winter and a harvest festival
 - **Other festivals**: carolling and farsang in winter (farsang, the carnival
   before Lent, is danced in masks on the green), Easter, Midsummer bonfires and
   St Martin's Day. The Festival panel shows what the next one asks for.
-- **Market day** (twice a season): trade with your 3 to 6 neighbouring
-  villages, different on every map. Each is usually rich in what it is known
+- **Market day** (twice a season): every map has 3 to 6 neighbouring villages
+  hidden under the fog. Send someone out to find them; a trader tells you which
+  way to look, and the market opens once you know one. Each is usually rich in what it is known
   for, and bigger villages trade more. Culture mix and identity change prices.
   Some seasons are poor for trade and neighbours pay less, a Roma village most
   of all. A Roma musician can be hired out for coins for a couple of days.
