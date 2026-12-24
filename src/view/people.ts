@@ -397,6 +397,9 @@ export interface Person extends THREE.Group {
   };
 }
 
+/** How high the middle of the head is above the neck joint. */
+export const HEAD_MIDDLE = ADULT_HEIGHT - HEAD.y - NECK;
+
 /** How tall the figure is modelled, feet to crown (without the hat). */
 const MODEL_HEIGHT = 0.345;
 /** A grown-up's figure scale: 1.7 m tall in the world's scale (see scale.ts). */
@@ -448,7 +451,7 @@ export function makePersonUnmerged(v: Villager, culture: Culture, bornCulture = 
   const head = unit(new THREE.Group());
   head.position.y = NECK - HIP;
   const skull = buildHead(o, skinColor, hairColor, woman, stage === 'child');
-  skull.position.set(0, ADULT_HEIGHT - HEAD.y - NECK, 0.003);
+  skull.position.set(0, HEAD_MIDDLE, 0.003);
   head.add(skull);
   // Children have bigger heads for their size.
   if (stage === 'child') head.scale.setScalar(1.22);
