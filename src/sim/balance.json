@@ -718,7 +718,7 @@
   },
   "festival": {
     "crownFromAge": 6,
-    "parade": { "until": 0.9, "eveningPace": 0.5, "rowGap": 0.3, "maxTail": 3, "abreast": 2, "abreastGap": 0.24, "leadLegs": 2.8, "cartLead": 0.9, "cartStop": 2.2 },
+    "parade": { "until": 0.9, "eveningPace": 0.5, "rowGap": 0.3, "maxTail": 3, "abreast": 2, "abreastGap": 0.24, "leadLegs": 2.8, "cartLead": 0.9, "cartStop": 2.2, "lane": 0.22 },
     "musicianPoints": 20,
     "romaMusicianPoints": 35,
     "pointsPerHouse": 5,

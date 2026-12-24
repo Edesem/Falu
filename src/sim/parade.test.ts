@@ -85,10 +85,29 @@ describe('the walking parade', () => {
     }
   });
 
-  it('pulls the cart up short of the company on the green', () => {
+  it('parks the cart before the company is back on the green', () => {
     const s = szuretVillage('parade');
-    const head = paradeHead(s, P.until - 0.001)!;
-    expect(dist([head.x, head.y], [14, 14])).toBeGreaterThan(1.8);
+    expect(paradeHead(s, P.until - 0.001)).toBeUndefined();
+  });
+
+  it('keeps the way back clear of the way out, so the cart does not drive through the line', () => {
+    const s = szuretVillage('parade', [[20, 14], [20, 18]], 30);
+    let near = 0;
+    let all = 0;
+    for (const t of steps(hoursOn(s.day).gatherAt, P.until, 0.0002)) {
+      const head = paradeHead(s, t);
+      if (!head) continue;
+      // The middle of the cart and its ox, which reach ahead of where the cart is.
+      const [cos, sin] = [Math.cos(head.angle), Math.sin(head.angle)];
+      const [x, y] = [head.x + cos * 0.3, head.y + sin * 0.3];
+      for (const v of s.villagers) {
+        const [px, py] = villagerPosition(s, v, t);
+        all++;
+        if (Math.abs((px - x) * cos + (py - y) * sin) < 0.55 && Math.abs((py - y) * cos - (px - x) * sin) < 0.2) near++;
+      }
+    }
+    // Setting out and turning at a door they still brush past it.
+    expect(near / all).toBeLessThan(0.015);
   });
 
   it('keeps no place in the line for someone sent elsewhere', () => {

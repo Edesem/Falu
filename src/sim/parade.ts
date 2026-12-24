@@ -30,7 +30,7 @@ interface Day {
   /** The cart's way, from the green round the stops and back; empty when there is no parade. */
   route: Point[];
   /** Each marcher's own way, from their place on the green and back to it. */
-  ways: Map<number, { at: string; way: Point[]; length: number }>;
+  ways: Map<number, { at: string; way: Point[]; length: number; wait: number }>;
   /** How many there were in the village when the places were given out. */
   count?: number;
   lags?: Map<number, { lag: number; side: number }>;
@@ -76,7 +76,8 @@ function today(s: GameState): Day | undefined {
   if (!paradeToday(s)) return undefined;
   const green = s.buildings.find((b) => b.kind === 'green' && b.done);
   if (!green) return undefined;
-  const key = `${s.day}|${obstacleSignature(s)}|${s.buildings.map((b) => `${b.x},${b.y},${b.done},${b.familyId}`).join(';')}`;
+  // The day's walk stands until the ground it goes over changes. Kept small: it is asked for every marcher on every frame.
+  const key = `${s.day}|${obstacleSignature(s)}`;
   let day = days.get(s);
   if (day?.key !== key) days.set(s, (day = { key, ...plan(s, green), ways: new Map() }));
   return day;
@@ -130,16 +131,18 @@ export function paradeSpot(s: GameState, v: Villager, dayFraction: number, spot:
   let own = day.ways.get(v.id);
   if (own?.at !== at) {
     const way = walkThrough(s, [spot, ...day.stops, spot]);
-    day.ways.set(v.id, (own = { at, way, length: travelLength(s.map, way) }));
+    // From the near side of the green the first house is closer than it is for the cart: they wait that much longer, so as not to get ahead of it.
+    const reach = (from: Point) => travelLength(s.map, routeBetween(s, from, day.stops[0]));
+    day.ways.set(v.id, (own = { at, way, length: travelLength(s.map, way), wait: Math.max(0, reach(day.from) - reach(spot)) }));
   }
   const place = places(s, day).get(v.id);
   // Whoever could not be back in time stays on the green.
-  if (!place || own.length + place.lag > window(s)) return undefined;
-  const d = Math.max(0, Math.min(own.length, head - place.lag));
+  if (!place || own.length + place.lag + own.wait > window(s)) return undefined;
+  const d = Math.max(0, Math.min(own.length, head - place.lag - own.wait));
   if (d <= 0 || d >= own.length) return spot;
   const { at: p, dir } = along(s, own.way, own.length, d);
   // Falls into line on leaving the green and out of it on coming back.
-  const side = place.side * P.abreastGap * Math.min(1, d / (2 * REACH), (own.length - d) / (2 * REACH));
+  const side = (place.side * P.abreastGap + P.lane) * Math.min(1, d / (2 * REACH), (own.length - d) / (2 * REACH));
   return aside(s.buildings, p, [-dir[1] * side, dir[0] * side]);
 }
 
@@ -149,12 +152,14 @@ export function paradeHead(s: GameState, dayFraction: number): { x: number; y: n
   const day = head === undefined ? undefined : today(s);
   if (head === undefined || !day?.route.length) return undefined;
   const length = travelLength(s.map, day.route);
-  // It pulls up short of the green, where the company is coming back to.
-  const d = Math.max(0, Math.min(length - P.cartStop, head + P.cartLead));
+  // Once it pulls up short of the green, where the company is coming back to, it is parked.
+  const d = head + P.cartLead;
+  if (d >= length - P.cartStop) return undefined;
+  const { at, dir } = along(s, day.route, length, d);
   const point = (x: number) => travelAlong(s.map, day.route, x / length);
-  const at = point(d);
-  let [from, to] = [at, point(d + REACH)];
+  const on = point(d);
+  let [from, to] = [on, point(d + REACH)];
   // At a turn back the way ahead may not have left the spot yet.
-  if (Math.hypot(to[0] - from[0], to[1] - from[1]) < 1e-3) [from, to] = [point(d - REACH), at];
-  return { x: at[0], y: at[1], angle: Math.atan2(to[1] - from[1], to[0] - from[0]) };
+  if (Math.hypot(to[0] - from[0], to[1] - from[1]) < 1e-3) [from, to] = [point(d - REACH), on];
+  return { x: at[0] - dir[1] * P.lane, y: at[1] + dir[0] * P.lane, angle: Math.atan2(to[1] - from[1], to[0] - from[0]) };
 }
