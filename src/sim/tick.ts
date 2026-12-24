@@ -10,14 +10,15 @@ import { foundNeighbours, noticeNeighbours, villageHint } from './neighbourSites
 import { storageCap } from './building';
 import { busyToday, returnLent, rollEvent } from './events';
 import { askToSettle, assignHouses, holdDueFestivals, updateNextFestival } from './festival';
+import { lucaChairMaker, turnLucaChair, workLucaChair } from './lucaChair';
 import { dailyGrain, dailyProduction, fonoWarmToday, gainSkill } from './jobs';
 import { winterEvening } from './fono';
 import { growSaplings } from './nodes';
-import { wakeInCamps } from './positions';
+import { campTonight, wakeInCamps } from './positions';
 import { dailyGathering, nightStartOf, runOrders, startDay, stepWork } from './orders';
 import { arriveAtPlaces, dailyPlaces, noticePlaces } from './places';
 import { startSeason } from './seasons';
-import { activeFamilies, addLog, RESOURCES, type GameState, type Resources } from './state';
+import { activeFamilies, addLog, RESOURCES, type GameState, type Resources, type Villager } from './state';
 import { checkTier } from './progression';
 import { updateDecor } from './decor';
 import { dailyFoodNeed, dailyHeatingNeed, fonoCanHeat, heatAndFeed, spoilFood, tellStoresEaten, updateHardship } from './winter';
@@ -33,6 +34,29 @@ export type Delta = Resources & Record<string, number>;
  * tomorrow's stock: what a festival eats or burns on its day is left out on purpose.
  */
 export function dailyDelta(state: GameState): Delta {
+  const { day, eaten, burned } = playDay(state);
+  const delta = Object.fromEntries(RESOURCES.map((r) => [r, day.resources[r] - state.resources[r]])) as Delta;
+  // What the stores could not give still counts against them, so an empty store does not read as holding steady.
+  delta.food -= dailyFoodNeed(state) - eaten;
+  delta.wood -= dailyHeatingNeed(state) - burned;
+  for (const id of Object.keys(day.products)) {
+    const change = day.products[id] - stockOf(state, id);
+    if (change !== 0 || hasLearned(state, id)) delta[id] = change;
+  }
+  return delta;
+}
+
+const campsTonight = (state: GameState) => (v: Villager) => !!campTonight(state, v);
+
+/** Why no piece of Luca's chair will be added today, when somebody has it in hand. */
+export function lucaChairStall(state: GameState): 'away' | 'wood' | undefined {
+  const maker = lucaChairMaker(state);
+  if (!maker) return undefined;
+  if (state.events.away.some((a) => a.villagerId === maker.id) || maker.task?.type === 'go' || campsTonight(state)(maker)) return 'away';
+  return playDay(state).day.lucaChair!.pieces > state.lucaChair!.pieces ? undefined : 'wood';
+}
+
+function playDay(state: GameState): { day: GameState; eaten: number; burned: number } {
   // The day is played out, in `advanceDay`'s order, on a copy of whatever it changes.
   const day: GameState = {
     ...state,
@@ -41,6 +65,7 @@ export function dailyDelta(state: GameState): Delta {
     products: { ...state.products },
     families: state.families.map((f) => ({ ...f })),
     fono: { ...state.fono },
+    lucaChair: state.lucaChair && { ...state.lucaChair },
   };
   const produced = dailyProduction(day);
   const fonoWarm = fonoWarmToday(day);
@@ -55,19 +80,11 @@ export function dailyDelta(state: GameState): Delta {
   for (const [id, n] of Object.entries(workshops.used)) addStock(day, id, -n);
   for (const [id, n] of Object.entries(workshops.made)) addStock(day, id, n);
   const { eaten, burned } = heatAndFeed(day);
+  workLucaChair(day, campsTonight(state));
   spoilFood(day);
   spoilProducts(day);
   capStores(day);
-
-  const delta = Object.fromEntries(RESOURCES.map((r) => [r, day.resources[r] - state.resources[r]])) as Delta;
-  // What the stores could not give still counts against them, so an empty store does not read as holding steady.
-  delta.food -= dailyFoodNeed(state) - eaten;
-  delta.wood -= dailyHeatingNeed(state) - burned;
-  for (const id of Object.keys(day.products)) {
-    const change = day.products[id] - stockOf(state, id);
-    if (change !== 0 || hasLearned(state, id)) delta[id] = change;
-  }
-  return delta;
+  return { day, eaten, burned };
 }
 
 /** Nothing but coins is kept beyond what the stores hold. */
@@ -96,6 +113,7 @@ export function advanceDay(state: GameState, sightFrom = 0): void {
   gainSkill(state, fonoWarm);
   const { eaten, burned, stores } = heatAndFeed(state);
   tellStoresEaten(state, stores);
+  workLucaChair(state); // after the hearths: it only takes wood they left
   winterEvening(state);
   const spoiled = spoilFood(state);
   state.lastDay = { eaten, burned, spoiled };
@@ -122,6 +140,7 @@ export function advanceDay(state: GameState, sightFrom = 0): void {
     startSeason(state);
   }
   else holdDueFestivals(state); // a season's first day is handled by startSeason, in its own order
+  turnLucaChair(state);
   if (state.market?.open) state.market.open = false; // market day is over
   noticeNeighbours(state); // before the market, so a village found on the day's last walk can trade at once
   if (balance.market.daysOfSeason.includes(calendarOf(state.day).dayOfSeason) && activeFamilies(state).length >= balance.market.minFamilies) {

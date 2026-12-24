@@ -33,6 +33,8 @@ export interface SavedClock {
   /** Real milliseconds into today. */
   ms: number;
   nightStart: number;
+  /** Unset in saves from before winter evenings were hurried. */
+  eveningPace?: number;
   bedtime?: number;
   sightTo: number;
   speed: 'paused' | 'normal';

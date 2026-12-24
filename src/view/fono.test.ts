@@ -10,7 +10,7 @@ import { fonoGlow } from './fonoLight';
 import { homeOf, villagerPosition, workplaceOf } from '../sim/positions';
 
 const WINTER = 3 * balance.daysPerSeason;
-const EVENING = fractionAt(21, 'winter');
+const EVENING = fractionAt(18.5, 'winter');
 const SMALL_HOURS = fractionAt(2, 'winter');
 
 function winterVillage(warm = true) {

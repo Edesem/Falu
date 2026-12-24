@@ -4,6 +4,7 @@ import { useGame } from './useGame';
 import { SCORE_PART_LABELS } from './labels';
 import { BreadLine } from './BreadLine';
 import { EmbroideryLine } from './EmbroideryLine';
+import { LucaChairSection } from './LucaChairSection';
 import { Icon } from './icons';
 
 export function FestivalPanel() {
@@ -114,6 +115,7 @@ export function FestivalPanel() {
           {score.fame > 0 ? ` + fame ${score.fame}` : ''}
         </p>
       </details>
+      <LucaChairSection />
       <ol className="festival-calendar" aria-label="Festival calendar">
         {coming.map((f, i) => (
           <li key={`${f.id}-${f.day}`} aria-current={i === coming.findIndex((c) => c.id === id) ? 'true' : undefined} className={f.id === id ? 'next' : ''}>
