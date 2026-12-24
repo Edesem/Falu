@@ -610,7 +610,7 @@
     "other": 1
   },
   "spoilagePerDay": 0.003,
-  "productLimits": { "total": 8, "shown": 4 },
+  "productLimits": { "total": 14, "shown": 8 },
   "products": {
     "grain": { "name": "Grain", "spoilagePerDay": 0.0005, "shown": false },
     "flour": { "name": "Flour", "spoilagePerDay": 0.001, "shown": false },
