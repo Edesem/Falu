@@ -470,6 +470,14 @@ Neighbours are generated for each new map, weighted by region. Most of a Székel
 | Hungarian regional (e.g. Kalotaszeg) | Strong trade with matching villages; that region's signature craft and dress at full strength; fame grows faster in that craft | Weaker trade with Romanian and other-region villages; fewer newcomers from them |
 | Romanian | Strong trade with Romanian villages; Romanian crafts, church and festivals at full strength | Weaker trade with Hungarian villages; fewer newcomers from them |
 
+**Claiming an identity, as built (#63).** All three are needed, and the People tab of the Village menu lists what is still missing for the leading culture:
+
+- `cultures.identityShare` (60%) of the villagers share the culture.
+- A finished church of that culture stands (`cultures.identityChurches`): Reformed, Roman Catholic or Unitarian for Hungarians; Orthodox or Greek Catholic for Romanians; Lutheran for Saxons. The Roma have largely kept the faith of their neighbours, so any church counts for them.
+- A festival on their calendar has been held. A festival that names no culture (harvest, carolling, midsummer, St Martin's) is on everyone's; each Easter counts only for its own.
+
+A claimed identity is never taken away, whether the church comes down, the mix shifts, or the save is from before these rules.
+
 **Culture perks, as built (#851, #854, #855).** The numbers are in `balance.json` `cultures`.
 
 - **Mixed villages get part of the Saxon perks.** One Saxon family gives half of each (building 7.5% cheaper, half as much food spoils, half the recovery bonus). Two or more families, or a Saxon identity, give them in full. Only the full perks bring their downside, newcomers of other cultures "still settling in". The Roma perks come with a single brickmaker or musician, whatever the number of families, so they have no half form.
