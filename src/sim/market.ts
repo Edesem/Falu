@@ -3,6 +3,7 @@ import { storageCap } from './building';
 import { cultureMix } from './cultures';
 import { createRng, nextRandom } from './rng';
 import { tradeLimits } from './neighbours';
+import { foundNeighbours } from './neighbourSites';
 import type { GameState, Neighbour } from './state';
 import { fameSellFactor, recordSale } from './fame';
 import { goodEnoughForFame, qualitySellFactor } from './vintage';
@@ -118,7 +119,13 @@ export function tradeValue(state: GameState, n: NeighbourToday, good: Good, side
 
 /** How much more of a good neighbour `i` will trade today. */
 export function tradeLeft(state: GameState, i: number, good: Good): number {
-  return tradeLimits(state.neighbours)[i] - (state.market?.neighbours[i]?.traded[good] ?? 0);
+  // Only the villages that have been found share the day's trade.
+  const known = foundNeighbours(state);
+  const at = known.indexOf(i);
+  if (at < 0) return 0;
+  const limit = tradeLimits(known.map((k) => state.neighbours[k]))[at];
+  // Finding another village can shrink a limit already traded up to.
+  return Math.max(0, limit - (state.market?.neighbours[i]?.traded[good] ?? 0));
 }
 
 export function neighbourToday(state: GameState, i: number): NeighbourToday {
@@ -148,7 +155,7 @@ export function openMarket(state: GameState): void {
 /** amount > 0 buys, amount < 0 sells. */
 export function trade(state: GameState, i: number, good: Good, amount: number): string | null {
   if (!state.market?.open || state.market.day !== state.day) return 'The market is not open today';
-  if (!Number.isInteger(i) || i < 0 || i >= state.neighbours.length) return 'There is no such neighbour';
+  if (state.neighbours[i]?.foundOn === undefined) return 'There is no such neighbour';
   if (!Number.isInteger(amount) || amount === 0) return 'Trade a whole amount';
   if (!marketGoods(state).includes(good)) return `${good} cannot be traded`;
   const n = neighbourToday(state, i);

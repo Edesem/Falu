@@ -11,7 +11,8 @@ import { homeDoor } from './orders';
 import { calendarOf } from './calendar';
 import { dropUnknown as dropUnknownGoals, fillGoals, newAmbitions, newGoals } from './goals';
 import { newEvents } from './events';
-import { LEGACY_NEIGHBOURS } from './neighbours';
+import { LEGACY_NEIGHBOURS, unplaced } from './neighbours';
+import { placeNeighbours } from './neighbourSites';
 import { newProgression, takePresent, TIERS } from './progression';
 import { placeDef, placeHiddenPlaces } from './places';
 import { placeEntranceSign } from './sign';
@@ -19,7 +20,7 @@ import { exportStrolls, importStrolls } from './stroll';
 import { activeFamilies, addLog, emptyFono, marryFoundingCouple, villageLocation, type GameState } from './state';
 
 const FORMAT = 'falu-save';
-const VERSION = 13;
+const VERSION = 14;
 /** What a version 4 save is given: everything that was ever locked except the quarry and the gatherer's hut, which are earned. */
 const V4_UNLOCKED = ['woodcutterHut', 'street', 'storehouse'];
 /** What a full tree held before version 8. */
@@ -121,7 +122,9 @@ export function deserialize(json: string): GameState {
   state.villageName ??= start.defaultVillageName;
   state.location ??= villageLocation(1);
   // Before version 13 every village had the same three neighbours: it keeps the ones it knows.
-  if (data.version < 13) state.neighbours = LEGACY_NEIGHBOURS.map((n) => ({ ...n }));
+  if (data.version < 13) state.neighbours = LEGACY_NEIGHBOURS.map(unplaced);
+  // Before version 14 neighbours had no place on the map and were all known: they get their spots at the end, once the map is whole.
+  else if (data.version < 14) state.neighbours = state.neighbours.map(unplaced);
   // Version 1 saves come from before marriages: each family's first two members are its couple.
   if (data.version === 1) {
     // Departures before this version were already told in their season.
@@ -251,6 +254,10 @@ export function deserialize(json: string): GameState {
   // After the barn and the sign are in place, so none lands on them.
   if (oldLand) placeHiddenPlaces(state);
   state.places = state.places.filter((p) => placeDef(p.kind));
+  if (data.version < 14) {
+    placeNeighbours(state);
+    for (const n of state.neighbours) n.foundOn = state.day;
+  }
   dropUnknownGoals(state);
   // Before version 13 the planting goal counted every planted tree; now only those planted since it began.
   if (data.version < 13) for (const g of state.goals.active) if (g.id === 'plantTrees') g.baseline = 0;

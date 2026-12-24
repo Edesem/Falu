@@ -22,3 +22,8 @@ export function houseBadges(state: GameState, isSeen: (x: number, y: number) => 
     return family && family.leftOnDay === undefined ? [{ id: b.id, text: `${family.surname} family` }] : [];
   });
 }
+
+/** The name of every neighbouring village that has been found, at its spot on the map (`id` is its index). */
+export function villageBadges(state: GameState): { id: number; text: string; x: number; z: number }[] {
+  return state.neighbours.flatMap((n, id) => (n.foundOn === undefined ? [] : [{ id, text: n.name, x: n.x, z: n.y }]));
+}
