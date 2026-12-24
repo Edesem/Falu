@@ -1,5 +1,7 @@
 import { useEffect } from 'react';
-import { marketGoods, NEIGHBOUR_VILLAGES, neighbourToday, tradeLeft, tradeValue } from '../sim/market';
+import { hireOutProblem } from '../sim/band';
+import { romaMusicians } from '../sim/cultures';
+import { marketGoods, NEIGHBOUR_VILLAGES, neighbourToday, poorSeasonDrop, tradeLeft, tradeValue } from '../sim/market';
 import balance from '../sim/balance.json';
 import { hireableTrades, hireProblem } from '../sim/purchases';
 import { upgradeCost, upgradeLevel, UPGRADE_IDS } from '../sim/upgrades';
@@ -25,6 +27,8 @@ export function MarketDay() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showing]);
   const goods = marketGoods(state);
+  const drop = poorSeasonDrop(state);
+  const bandProblem = hireOutProblem(state);
   if (!state.market?.open || state.summary || state.festival.result) return null;
   const tradeAt = (i: number, good: string, amount: number) => {
     const err = game.dispatch({ type: 'trade', neighbour: i, resource: good, amount });
@@ -38,6 +42,11 @@ export function MarketDay() {
           Coins <b>{fmt(state.resources.coins)}</b> ·{' '}
           {goods.map((g) => `${labelOf(g)} ${fmt(stockOf(state, g))}`).join(' · ')}
         </p>
+        {drop > 0 && (
+          <p data-testid="poor-season">
+            A poor season for trade: neighbours pay {Math.round(drop * 100)}% less for what you sell.
+          </p>
+        )}
         {/* Always in the layout so a refusal does not push the neighbours down. */}
         <p className="notice market-notice" aria-live="polite">
           {/* Keyed on the notice count so a repeated refusal is announced again. */}
@@ -103,7 +112,7 @@ export function MarketDay() {
           })}
         </div>
         <div className="purchases">
-          <h3>Spend your coins</h3>
+          <h3>Coins</h3>
           {UPGRADE_IDS.map((id) => {
             const level = upgradeLevel(state, id);
             const max = balance.purchases[id].max;
@@ -115,6 +124,12 @@ export function MarketDay() {
               </button>
             );
           })}
+          {(state.market.bandOut || romaMusicians(state).length > 0) && (
+            <button disabled={bandProblem !== null} onClick={() => ui.notify(game.dispatch({ type: 'hireOutBand' }))}>
+              Send a Roma musician to a neighbour&rsquo;s festival (away {balance.market.band.days} days) · +{balance.market.band.coins}
+              {bandProblem && ` · ${bandProblem}`}
+            </button>
+          )}
           {hireableTrades(state).map((trade) => {
             const problem = hireProblem(state, trade);
             return (

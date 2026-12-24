@@ -206,15 +206,18 @@ export function lendable(state: GameState, count: number): Villager[] {
     .slice(0, count);
 }
 
+/** Sends this villager off for `days` days; `returnLent` gives them back their job and order. */
+export function lendVillager(state: GameState, v: Villager, days: number): void {
+  const t = v.task;
+  const order = t?.type === 'gather' ? ({ type: 'node', id: t.nodeId } as const) : t?.type === 'build' ? ({ type: 'building', id: t.buildingId } as const) : undefined;
+  endTask(state, v);
+  state.events.away.push({ villagerId: v.id, job: v.job, until: state.day + days, order });
+  endRound(state, v);
+  giveJob(state, v, 'idle');
+}
+
 function lend(state: GameState, count: number, days: number): void {
-  for (const v of lendable(state, count)) {
-    const t = v.task;
-    const order = t?.type === 'gather' ? ({ type: 'node', id: t.nodeId } as const) : t?.type === 'build' ? ({ type: 'building', id: t.buildingId } as const) : undefined;
-    endTask(state, v);
-    state.events.away.push({ villagerId: v.id, job: v.job, until: state.day + days, order });
-    endRound(state, v);
-    giveJob(state, v, 'idle');
-  }
+  for (const v of lendable(state, count)) lendVillager(state, v, days);
 }
 
 /** Brings lent workers back to their jobs and orders when their days are over. */
