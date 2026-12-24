@@ -2,6 +2,7 @@ import balance from './balance.json';
 import { addBuilding, jobCapacity } from './building';
 import { YEAR_DAYS } from './calendar';
 import { fameLevel, famePoints } from './fame';
+import { holdFestival, prepareFestival, unprepareFestival } from './festival';
 import { marketGoods, marketPrice, neighbourToday, openMarket, trade, tradeValue } from './market';
 import { deserialize, serialize } from './save';
 import { createFullVillage, type GameState } from './state';
@@ -178,6 +179,53 @@ describe('vineyard to wine', () => {
       const loaded = deserialize(serialize(s));
       unassignYoung(loaded);
       expect(wineQuality(loaded)).toBeCloseTo(1 / 3);
+    });
+  });
+
+  describe('wine set aside for a festival keeps its own quality', () => {
+    /** All 5 barrels of a cellar of `quality` set aside for the new wine of St Martin's. */
+    const prepared = (quality: number) => {
+      const s = wineVillage(1);
+      s.festival.next = { id: 'stMartin', day: s.day + 3 };
+      s.products.wine = 5;
+      s.wineQuality = quality;
+      expect(prepareFestival(s, 'stMartin', 'wine')).toBeNull();
+      return s;
+    };
+
+    it('comes back as it was, averaged with what was made meanwhile', () => {
+      const s = prepared(0);
+      advanceDay(s);
+      expect(wineQuality(s)).toBe(1);
+      const made = stockOf(s, 'wine');
+      expect(unprepareFestival(s, 'stMartin', 'wine')).toBeNull();
+      expect(wineQuality(s)).toBeCloseTo(made / (made + 5));
+    });
+
+    it('wins the prize by its own quality, not by the cellar', () => {
+      const prize = (quality: number) => {
+        const s = prepared(quality);
+        s.wineQuality = 1 - quality;
+        addBuilding(s, 'green', { x: 30, y: 30, rot: 0 }, { done: true });
+        s.festival.feast = 500;
+        s.resources.food = 500;
+        holdFestival(s, 'stMartin');
+        expect(s.festival.result?.problems).toEqual([]);
+        expect(s.festival.result?.tier).toBeGreaterThanOrEqual(2);
+        return famePoints(s, 'wine');
+      };
+      expect(prize(0)).toBe(0);
+      expect(prize(1)).toBeGreaterThan(0);
+    });
+
+    it('an older save judges it once, by the vines worked when it is loaded', () => {
+      const s = prepared(1);
+      delete s.wineQuality;
+      delete s.festival.paidWine;
+      const loaded = deserialize(serialize(s));
+      for (const b of loaded.buildings) if (b.kind === 'vineyard') b.built = { day: loaded.day };
+      expect(unprepareFestival(loaded, 'stMartin', 'wine')).toBeNull();
+      expect(wineQuality(loaded)).toBe(1);
     });
   });
 

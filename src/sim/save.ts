@@ -17,6 +17,7 @@ import { newProgression, takePresent, TIERS } from './progression';
 import { placeDef, placeHiddenPlaces } from './places';
 import { placeEntranceSign } from './sign';
 import { exportStrolls, importStrolls } from './stroll';
+import { judgePreparedWine } from './festival';
 import { vineQuality } from './vintage';
 import { activeFamilies, addLog, emptyFono, marryFoundingCouple, villageLocation, type GameState } from './state';
 
@@ -269,6 +270,7 @@ export function deserialize(json: string): GameState {
   for (const e of state.log) e.kind ??= oldLogKind(e);
   // The cellar's quality arrived without a save-version bump: wine already in store is judged once, by the vines worked now.
   if ((state.products.wine ?? 0) > 0) state.wineQuality ??= vineQuality(state);
+  judgePreparedWine(state);
   importStrolls(state, data.strolls ?? []);
   reopenUnendedDay(state);
   return state;

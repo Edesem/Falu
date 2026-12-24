@@ -130,6 +130,8 @@ export interface FestivalState {
   prepared?: Record<string, string[]>;
   /** What each prepared choice cost, by festival and choice id, so it is refunded as paid even if the data changes; absent in older saves. */
   paid?: Record<string, Record<string, Partial<Record<string, number>>>>;
+  /** The quality of the wine each prepared choice spent, so it is refunded and judged as it was. */
+  paidWine?: Record<string, Record<string, number>>;
   /** Families feel the last festival's joy until this day. */
   joyUntilDay?: number;
   /** Extra music points for one coming festival (a hired band); lapses after its day. */

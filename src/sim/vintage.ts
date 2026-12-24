@@ -36,11 +36,11 @@ export function wineQuality(state: GameState): number {
   return state.wineQuality ?? vineQuality(state);
 }
 
-/** Averages newly made wine into the cellar by amount. Call before it is added to the stores. */
-export function cellarWine(state: GameState, made: number): void {
-  if (made <= 0) return;
+/** Averages wine going into the cellar (newly made unless told otherwise) by amount. Call before it is added to the stores. */
+export function cellarWine(state: GameState, amount: number, quality = vineQuality(state)): void {
+  if (amount <= 0) return;
   const stock = state.products.wine ?? 0;
-  state.wineQuality = (wineQuality(state) * stock + vineQuality(state) * made) / (stock + made);
+  state.wineQuality = (wineQuality(state) * stock + quality * amount) / (stock + amount);
 }
 
 /** Whether the village's stock of this product is good enough to be talked of (and to win prizes). */
