@@ -244,7 +244,7 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
   // The gate the family carved, or paid for, is its people's own kind.
   const owned = has('gate') || !!opts.gate;
   if (owned && hs.gate === 'szekely') szekelyGate(g, has('gate') ? dl!.gate : (gateColour ?? WOOD), look.season, 0.3, -0.47, inscription);
-  else if (owned && hs.gate === 'timber') gate(g, TIMBER, look.season, 0.3, -0.47, false, inscription);
+  else if (owned && hs.gate === 'timber') timberGate(g, gateColour ?? TIMBER, look.season, 0.3, -0.47, inscription);
   else if (has('gate')) carvedGate(g, dl!.gate, look.season, 0.3, -0.47, inscription);
   else if (gateColour) gate(g, gateColour, look.season, 0.3, -0.47, !!opts.gate, inscription);
   if (has('fruitTree')) fruitTree(g, -0.66, 0.75, look.season, dl!.fruit);
@@ -351,6 +351,24 @@ function szekelyGate(g: THREE.Object3D, color: string, season: Season, x: number
   for (let i = -3; i <= 3; i++) part(gg, box(0.02, 0.028, 0.074), mat(DARK_WOOD), i * 0.042, 0.41, 0);
   part(gg, box(0.38, 0.03, 0.11), season === 'winter' ? mat(SNOW) : mat('#7a5236', { map: 'shingle' }), 0, 0.467, 0).name = 'gateRoof';
   if (inscription) nameBoard(gg, inscription, 0.3, -0.035);
+}
+
+/** A tall gate of bare timber, braced and uncarved, its beam in the family's colour. */
+function timberGate(g: THREE.Object3D, color: string, season: Season, x: number, z: number, inscription?: string): void {
+  const gg = new THREE.Group();
+  gg.name = 'gate';
+  gg.position.set(x, 0, z);
+  gg.scale.setScalar(GATE_SCALE);
+  g.add(gg);
+  const wood = mat(TIMBER, { map: 'planks' });
+  for (const side of [-1, 1]) {
+    part(gg, box(0.04, 0.4, 0.04), wood, side * 0.12, 0.2, 0);
+    part(gg, box(0.018, 0.11, 0.018), wood, side * 0.08, 0.34, 0, [0, 0, side * 0.8]).name = 'gateBrace';
+  }
+  part(gg, box(0.3, 0.045, 0.034), mat(color), 0, 0.385, 0).name = 'gateBeam';
+  part(gg, box(0.2, 0.2, 0.012), wood, 0, 0.11, 0);
+  part(gg, box(0.36, 0.025, 0.11), season === 'winter' ? mat(SNOW) : mat('#7a5236', { map: 'shingle' }), 0, 0.425, 0).name = 'gateRoof';
+  if (inscription) nameBoard(gg, inscription, 0.335, -0.028);
 }
 
 /** A second, wider band below the eaves, set with small squares, as painted on Romanian house fronts. */
@@ -467,6 +485,7 @@ function gate(g: THREE.Object3D, color: string, season: Season, x: number, z: nu
   const gg = new THREE.Group();
   gg.position.set(x, 0, z);
   gg.scale.setScalar(GATE_SCALE);
+  gg.name = 'gate';
   g.add(gg);
   for (const side of [-1, 1]) part(gg, box(0.035, 0.32, 0.035), mat('#6b4428'), side * 0.11, 0.16, 0);
   part(gg, box(0.26, 0.04, 0.03), mat(color), 0, 0.3, 0).name = 'gateBeam';

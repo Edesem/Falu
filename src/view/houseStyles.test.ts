@@ -45,6 +45,16 @@ describe('house styles by culture', () => {
     expect(named(build(undefined), 'embroidery')).toBe(0);
   });
 
+  it('keep the Kalotaszeg gate a family owns plainly grander than the free one', () => {
+    const size = (g: THREE.Object3D) => new THREE.Box3().setFromObject(g.getObjectByName('gate')!).getSize(new THREE.Vector3());
+    const free = build(kalotaszeg, { ...upgraded, gate: false });
+    const owned = build(kalotaszeg);
+    expect(size(owned).y).toBeGreaterThan(size(free).y * 1.1);
+    expect(named(owned, 'gateBrace')).toBe(2);
+    const beam = owned.getObjectByName('gateBeam') as THREE.Mesh;
+    expect((beam.material as THREE.MeshStandardMaterial).color.getHexString()).toBe('3b6ea5'); // still the family’s colour
+  });
+
   it('paint a Romanian house’s facade band and rail its porch', () => {
     expect(named(build(romanian), 'facadeBand')).toBeGreaterThan(0);
     expect(named(build(romanian), 'balustrade')).toBeGreaterThan(0);
