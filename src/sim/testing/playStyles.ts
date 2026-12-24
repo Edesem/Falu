@@ -79,15 +79,16 @@ function tradeLot(s: GameState, good: Good, side: 'buy' | 'sell'): number {
 /** Sells what the crafts made, then buys food and firewood; returns coins earned less coins spent. */
 function market(s: GameState): number {
   let coins = 0;
-  for (const good of marketGoods(s).filter((g) => isProduct(g) || g === 'cloth')) {
-    let value = 0;
-    while (stockOf(s, good) >= LOT && (value = tradeLot(s, good, 'sell')) > 0) coins += value;
-  }
+  const lots = (good: Good, side: 'buy' | 'sell', wanted: () => boolean) => {
+    while (wanted()) {
+      const value = tradeLot(s, good, side);
+      if (value <= 0) return;
+      coins += side === 'sell' ? value : -value;
+    }
+  };
+  for (const good of marketGoods(s).filter((g) => isProduct(g) || g === 'cloth')) lots(good, 'sell', () => stockOf(s, good) >= LOT);
   const need: [Good, number][] = [['food', 250], ['wood', winterWoodNeed(s) + 150]];
-  for (const [good, upTo] of need) {
-    let value = 0;
-    while (stockOf(s, good) < upTo && (value = tradeLot(s, good, 'buy')) > 0) coins -= value;
-  }
+  for (const [good, upTo] of need) lots(good, 'buy', () => stockOf(s, good) < upTo);
   return coins;
 }
 
