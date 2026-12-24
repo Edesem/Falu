@@ -12,7 +12,7 @@ const NAMES = data.names as Partial<Record<Culture, { first: string[]; last: str
 export const LEGACY_NEIGHBOURS: NeighbourProfile[] = [
   { name: 'The Hungarian village over the hill', culture: 'hungarian', specialty: 'food', personality: 'welcoming', size: 'large' },
   { name: 'The Romanian village down the valley', culture: 'romanian', specialty: 'wood', personality: 'quiet', size: 'large' },
-  { name: 'The Saxon market town', culture: 'saxon', specialty: 'cloth', personality: 'thrifty', size: 'large' },
+  { name: 'The Saxon market town', culture: 'saxon', specialty: 'stone', personality: 'thrifty', size: 'large' },
 ];
 
 function pick<T>(rng: () => number, list: readonly T[]): T {

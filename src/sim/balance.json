@@ -739,6 +739,9 @@
     "lot": 10,
     "marketLots": 6
   },
+  "credit": {
+    "onRecord": 0.5
+  },
   "cultures": {
     "identityShare": 0.6,
     "identityChurches": {

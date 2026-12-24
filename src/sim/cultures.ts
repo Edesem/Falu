@@ -78,16 +78,25 @@ export function romaMusicians(state: GameState): GameState['villagers'] {
   return state.villagers.filter((v) => v.job === 'musician' && state.families.find((f) => f.id === v.familyId)?.culture === 'roma');
 }
 
+const saxonFamilies = (state: GameState): number => activeFamilies(state).filter((f) => f.culture === 'saxon').length;
+
+/**
+ * How much of the Saxon perks (cheaper building, the church store, recovery) the village has. Full with 2+ Saxon
+ * families or in a Saxon village. Cheap enough to ask for every worker.
+ */
+function saxonShare(state: GameState, saxons = saxonFamilies(state)): number {
+  if (state.identity === 'saxon' || saxons >= C.saxonFamiliesForPerks) return 1;
+  return saxons > 0 ? C.partialPerk : 0;
+}
+
 export function activePerks(state: GameState): Perks {
-  const saxons = activeFamilies(state).filter((f) => f.culture === 'saxon').length;
-  // Saxon help (cheaper building, the church store, recovery) is full with 2+ Saxon families or in a Saxon village.
-  const full = state.identity === 'saxon' || saxons >= C.saxonFamiliesForPerks;
-  const saxonShare = full ? 1 : saxons > 0 ? C.partialPerk : 0;
+  const saxons = saxonFamilies(state);
+  const share = saxonShare(state, saxons);
   return {
     saxonFamilies: saxons,
-    saxonShare,
-    saxonBuild: saxonShare * C.saxonBuildDiscount,
-    spoilageFactor: 1 - saxonShare,
+    saxonShare: share,
+    saxonBuild: share * C.saxonBuildDiscount,
+    spoilageFactor: 1 - share,
     romaBricks: state.villagers.some((v) => v.job === 'clayDigger' && familyOf(state, v).culture === 'roma'),
     romaFeast: romaMusicians(state).length > 0 ? C.romaFeastBonus : 0,
   };
@@ -96,7 +105,7 @@ export function activePerks(state: GameState): Perks {
 /** How much faster everyone works while a Saxon village recovers from a hard winter. */
 export function recoveryBonus(state: GameState): number {
   if (state.day >= (state.recoveryUntilDay ?? 0)) return 0;
-  return activePerks(state).saxonShare * C.saxonRecoveryBonus;
+  return saxonShare(state) * C.saxonRecoveryBonus;
 }
 
 /** At the start of spring: a winter with enough cold or hungry days opens the recovery, which lasts through spring. */

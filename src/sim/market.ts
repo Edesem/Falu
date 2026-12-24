@@ -123,9 +123,12 @@ export function tradeLeft(state: GameState, i: number, good: Good): number {
   const known = foundNeighbours(state);
   const at = known.indexOf(i);
   if (at < 0) return 0;
-  const limit = tradeLimits(known.map((k) => state.neighbours[k]))[at];
-  // Finding another village can shrink a limit already traded up to.
-  return Math.max(0, limit - (state.market?.neighbours[i]?.traded[good] ?? 0));
+  const limits = tradeLimits(known.map((k) => state.neighbours[k]));
+  const traded = (k: number) => state.market?.neighbours[k]?.traded[good] ?? 0;
+  // Finding another village can shrink a limit already traded up to, and never raises the day's total past what the
+  // villages known now trade between them.
+  const dayLeft = limits.reduce((t, l) => t + l, 0) - state.neighbours.reduce((t, _, k) => t + traded(k), 0);
+  return Math.max(0, Math.min(limits[at] - traded(i), dayLeft));
 }
 
 export function neighbourToday(state: GameState, i: number): NeighbourToday {
@@ -146,7 +149,7 @@ export function openMarket(state: GameState): void {
       const chance = balance.neighbours.specialtyChance;
       const others = goods.filter((g) => g !== specialty);
       const surplus = draw < chance ? specialty : others[Math.floor(((draw - chance) / (1 - chance)) * others.length)];
-      const rest = goods.filter((g) => g !== surplus);
+      const rest = goods.filter((g) => g !== surplus && g !== specialty);
       return { surplus, wants: rest[Math.floor(nextRandom(state) * rest.length)], traded: {} };
     }),
   };

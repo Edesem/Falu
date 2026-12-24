@@ -343,6 +343,26 @@ describe('rumours', () => {
     expect(cut.every((p, i) => isKnown(p) || p.cutOff !== looked[i])).toBe(true);
   });
 
+  it('look again at a cut-off place when a new season starts, in case the forest was cleared', () => {
+    const s = fresh();
+    const known = openPlaces(s).map((p) => p.id);
+    const probe = structuredClone(s);
+    giveRumours(probe, 1);
+    const nearest = openPlaces(probe).find((p) => !known.includes(p.id))!.id;
+    const place = () => s.places.find((p) => p.id === nearest)!;
+    place().cutOff = s.map.paths.at(-1)?.id ?? 0; // walled in when last looked at; nothing stands in the way now
+    openPlaces(s)[0].visitedOn = 1;
+
+    s.day = balance.daysPerSeason - 1;
+    dailyPlaces(s);
+    expect(isKnown(place())).toBe(false);
+
+    openPlaces(s).find((p) => p.leavesOn === undefined && p.visitedOn === undefined)!.visitedOn = s.day;
+    s.day = balance.daysPerSeason;
+    dailyPlaces(s);
+    expect(isKnown(place())).toBe(true);
+  });
+
   it('say which way to go', () => {
     expect(bearing([10, 10], [10, 0])).toBe('north');
     expect(bearing([10, 10], [20, 20])).toBe('south-east');

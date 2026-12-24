@@ -158,6 +158,14 @@ function buildSkirt(o: Outfit): THREE.Group {
   return g;
 }
 
+/** How far forward the cloth of a vest lies at `x` across and `y` up, between two of its rings. */
+function onVest(rings: Ring[], x: number, y: number): number {
+  const i = rings.findIndex(([top]) => top >= y);
+  const [[y0, r0], [y1, r1]] = [rings[i - 1], rings[i]];
+  const r = r0 + ((r1 - r0) * (y - y0)) / (y1 - y0);
+  return Math.sqrt(r * r - x * x) * 0.7 + 0.0006;
+}
+
 /** Everything between hips and neck, measured from the hips. */
 function buildTorso(o: Outfit, woman: boolean, skin: THREE.Material, kerchief: THREE.Material): THREE.Group {
   const g = new THREE.Group();
@@ -181,7 +189,10 @@ function buildTorso(o: Outfit, woman: boolean, skin: THREE.Material, kerchief: T
   if (!woman) part(g, box(0.009, beltHalf * 1.7, 0.002), mat('#a08a52'), 0, waist, beltR * beltDepth + 0.0008);
   if (o.vest) {
     // Open at the front so the white shirt shows, with a stitched edge and two rows of buttons.
-    const rings: Ring[] = [[-0.006, 0.0395], [0.018, 0.0385], [0.045, 0.0418], [0.068, 0.0448], [0.083, 0.043], [0.093, 0.0335], [0.098, 0.0245]];
+    // A woman's starts at her higher waist and follows her blouse.
+    const rings: Ring[] = woman
+      ? [[0.022, 0.0312], [0.04, 0.0345], [0.056, 0.039], [0.072, 0.039], [0.086, 0.0362], [0.092, 0.0305], [0.097, 0.022]]
+      : [[-0.006, 0.0395], [0.018, 0.0385], [0.045, 0.0418], [0.068, 0.0448], [0.083, 0.043], [0.093, 0.0335], [0.098, 0.0245]];
     turned(rings, mat(o.vest), { gap: 0.42, seg: 24, depth: 0.7 });
     const trim = mat(shade(o.vest, 2.4));
     for (const side of [-1, 1]) {
@@ -194,7 +205,11 @@ function buildTorso(o: Outfit, woman: boolean, skin: THREE.Material, kerchief: T
         strip.position.copy(a).add(b).multiplyScalar(0.5);
         strip.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
       }
-      for (let i = 0; i < 4; i++) part(g, blob(0.0019, 0.0019, 0.0014, 6), mat('#b59f68'), side * 0.0212, 0.012 + i * 0.0165, 0.0258 + [0, 0.0006, 0.0018, 0.0026][i]);
+      for (let i = 0; i < 4; i++) {
+        const [x, y] = woman ? [0.0185, 0.036 + i * 0.012] : [0.0212, 0.012 + i * 0.0165];
+        const z = woman ? onVest(rings, x, y) : 0.0258 + [0, 0.0006, 0.0018, 0.0026][i];
+        part(g, blob(0.0019, 0.0019, 0.0014, 6), mat('#b59f68'), side * x, y, z);
+      }
     }
   } else if (!woman) {
     // The shirt's front slit.
