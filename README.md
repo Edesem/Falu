@@ -51,8 +51,8 @@ This is the MVP: one village, two years, families, winter and a harvest festival
 - **Harvest festival** (end of summer): needs a green, a musician and feast
   food. 100+ points lets one new family join, 180+ two.
 - **Other festivals**: carolling and farsang in winter (farsang, the carnival
-  before Lent, is danced in masks on the green), Easter, Midsummer bonfires and
-  St Martin's Day, and a grape harvest (szüret) for a village with a vineyard
+  before Lent, is danced in masks on the green), Easter, Midsummer bonfires,
+  St Martin's Day and a grape harvest (szüret) for a village with a vineyard
   (a press house makes it bigger). The Festival panel shows what the next one asks for.
 - **Luca's chair** (the first nine days of winter, with a Hungarian family): name
   a villager in the Festival panel; they add a piece a day for 3 wood beside
