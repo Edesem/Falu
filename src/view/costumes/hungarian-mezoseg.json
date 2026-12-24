@@ -7,7 +7,7 @@
   "variants": [
     {"when": {"married": true}, "women": {"skirt": ["#9a221a"], "hat": "kerchief", "hatColor": "#a82a20"}},
     {"when": {"stage": "elder"}, "women": {"skirt": ["#3a1a1a"], "vest": "#8f8064", "hat": "kerchief", "hatColor": "#1c1a19"}, "men": {"vest": "#8f8064", "trim": "#3a2a20", "hatBand": "#1c1a19"}},
-    {"when": {"widowed": true}, "women": {"shirt": "#cbc7bf", "skirt": ["#2b2829", "#1c1a19"], "apron": "#141212", "hat": "kerchief", "hatColor": "#141212", "vest": "#2a2624", "trim": "#3a3636"}}
+    {"when": {"widowed": true}, "women": {"shirt": "#cbc7bf", "skirt": ["#2b2829", "#1c1a19"], "apron": "#141212", "hat": "kerchief", "hatColor": "#141212", "vest": "#2a2624", "trim": "#3a3636"}, "men": {"shirt": "#cbc7bf", "vest": "#2a2624", "trim": "#3a3636", "hatBand": "#141212"}}
   ],
   "patterns": []
 }
