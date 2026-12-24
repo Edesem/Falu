@@ -1,6 +1,6 @@
 import balance from './balance.json';
 import { beautyScore } from './beauty';
-import { addBuilding } from './building';
+import { addBuilding, storageCap } from './building';
 import { applyCommand } from './commands';
 import { deserialize, serialize } from './save';
 import type { GameState } from './state';
@@ -49,6 +49,29 @@ describe('a church tower', () => {
     expect(towerHands(s)).toBe(hands);
     advanceDay(s);
     expect(church.tower!.progress).toBe(hands * T.pointsPerHand);
+  });
+
+  it('gets less from the cold and hungry, and nothing from those away', () => {
+    const { s, church } = setup();
+    raise(s, church.id);
+    const hands = towerHands(s);
+    const cold = s.villagers.filter((v) => v.familyId === s.families[0].id && v.age >= balance.work.minWorkingAge);
+    s.families[0].cold = true;
+    const gone = s.villagers.find((v) => v.familyId !== s.families[0].id && v.age >= balance.work.minWorkingAge)!;
+    s.events.away.push({ villagerId: gone.id, job: gone.job, until: s.day + 9 });
+    expect(towerHands(s)).toBe(hands - 1);
+    workOnTowers(s);
+    expect(church.tower!.progress).toBeCloseTo((hands - 1 - cold.length * (1 - balance.hardship.speed)) * T.pointsPerHand);
+  });
+
+  it('is not called off while the stores have no room for what comes back', () => {
+    const { s, church } = setup();
+    raise(s, church.id);
+    s.resources.wood = storageCap(s) - T.cost.wood + 1;
+    expect(applyCommand(s, { type: 'cancelTower', buildingId: church.id })).toMatch(/too full/);
+    expect(church.tower).toBeDefined();
+    s.resources.wood -= 1;
+    expect(applyCommand(s, { type: 'cancelTower', buildingId: church.id })).toBeNull();
   });
 
   it('takes several seasons for a village of a dozen or two', () => {

@@ -518,6 +518,7 @@ export function buildChurch(g: THREE.Group, b: Building, season: Season): void {
     const works = new THREE.Group();
     works.name = 'towerScaffold';
     g.add(works);
-    scaffold(works, tower.half, tower.z, tower.from, oldTop + 0.3 + RAISE * (b.tower.progress / balance.tower.points));
+    // Stood off a little further than the masons' first, to clear the galleries and eaves.
+    scaffold(works, tower.half + 0.1, tower.z, tower.from, oldTop + 0.3 + RAISE * (b.tower.progress / balance.tower.points));
   }
 }
