@@ -12,7 +12,7 @@ type Point = [number, number];
 export const WALK_OVER: readonly BuildingKind[] = ['green', 'clayPit'];
 
 /** Open ground whose workers stand in among their work: there are no walls to clip through. */
-export const WORKED_INSIDE: readonly BuildingKind[] = ['field', 'reedBed', 'clayPit', 'green'];
+export const WORKED_INSIDE: readonly BuildingKind[] = ['field', 'reedBed', 'clayPit', 'green', 'vineyard'];
 
 const O = balance.orders.collision;
 

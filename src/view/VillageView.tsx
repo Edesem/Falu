@@ -11,7 +11,7 @@ import { boxRect, idsInRect, selectionOf, startsBoxDrag } from './boxSelect';
 import { isLongPress, moveMarkerAt } from './moveMarker';
 import { CameraSlide } from './cameraSlide';
 import { CameraFollow } from './cameraFollow';
-import { HeldKeys, mouseButtonsFor, ordersOnRelease, panStep, putsToolAway, selectsOnRelease, startTarget } from './cameraPan';
+import { HeldKeys, appliesOnRelease, Fingers, mouseButtonsFor, touchesFor, ordersOnRelease, panStep, putsToolAway, selectsOnRelease, startTarget } from './cameraPan';
 import balance from '../sim/balance.json';
 import { PathStroke } from './pathInput';
 import { committedPoints, previewStroke, strokeReleaseAction, type StrokePreview } from './pathPreview';
@@ -33,6 +33,7 @@ import { aside } from '../sim/solid';
 import { createWalkers } from './walker';
 import { applyCameraView, applyFigureViews, cameraView, figureViews } from './viewSnapshot';
 import { buildGhost, disposeGhost, ghostKey, ghostPose } from './buildingGhost';
+import { isMature } from '../sim/vintage';
 import { buildingKey, buildingModel, fonoGlass, litGlass, plotFences, type BuildingLook } from './buildings';
 import { obbCorners, type Obb } from '../sim/geom';
 import { toolPreview } from './toolPreview';
@@ -341,6 +342,7 @@ export function VillageView() {
     controls.enableDamping = true;
     controls.dampingFactor = 0.12;
     controls.mouseButtons = mouseButtonsFor() as typeof controls.mouseButtons;
+    controls.touches = touchesFor(undefined) as typeof controls.touches;
     // WASD and the arrow keys glide the camera over the ground while held.
     const heldKeys = new HeldKeys(() => !!document.querySelector('.modal-backdrop'));
     const onPanKey = (e: KeyboardEvent) => heldKeys.handle(e);
@@ -671,7 +673,7 @@ export function VillageView() {
         present.add(b.id);
         const fam = s.families.find((f) => f.id === b.familyId);
         const kinds = b.kind === 'house' && b.done ? decorationsOf(s, b) : [];
-        const look: BuildingLook = { season: now, familyColor: fam?.color, inhabited: !!fam && fam.leftOnDay === undefined, festive, decor: b.prideCulture && kinds.length ? { culture: b.prideCulture, kinds } : undefined };
+        const look: BuildingLook = { season: now, familyColor: fam?.color, inhabited: !!fam && fam.leftOnDay === undefined, festive, decor: b.prideCulture && kinds.length ? { culture: b.prideCulture, kinds } : undefined, young: b.kind === 'vineyard' && !isMature(s, b) };
         // A sign also follows the village's name and tier, and the barn grows with the tier.
         const written = b.kind === 'villageSign' ? `|${s.villageName}|${s.progression.tier}` : b.kind === 'villageHall' ? `|${hallKey(s.progression.tier)}` : '';
         const key = `${buildingKey(b, look)}|${fam?.cold}|${fam?.hungry}${written}`;
@@ -1091,6 +1093,11 @@ export function VillageView() {
     let pressedAt: { x: number; y: number; t: number } | null = null;
     // A right press may start a drag that turns the camera: order only on a click.
     let rightPressedAt: { x: number; y: number } | null = null;
+    // A press with a tool in hand may become a drag that moves the map: the tool acts on release.
+    let toolPressedAt: { x: number; y: number; mayPan: boolean } | null = null;
+    const fingers = new Fingers();
+    /** Whether the press being handled joined a finger already on the map. */
+    let pinching = false;
     // A left press on a sheep may become a drag that carries it across the meadow; a plain click selects (or orders) as usual.
     const sheepDrag = new SheepDrag();
     /** However a press on a sheep ends, the camera gets its mouse back. Returns whether it had been a drag. */
@@ -1103,10 +1110,20 @@ export function VillageView() {
       return dragged;
     }
     function onSheepDown(e: PointerEvent) {
+      // Runs first of the two press handlers, so it counts the fingers for both.
+      pinching = fingers.down(e);
+      if (pinching) {
+        sheepDrag.cancel();
+        controls.enabled = true;
+        controls.touches = touchesFor(uiRef.current.tool?.type) as typeof controls.touches;
+        return;
+      }
       if (e.button !== 0 || uiRef.current.tool || uiRef.current.photo) return;
       const id = pickAt(e)?.nodeId;
       if (id === undefined || store.state.nodes.find((n) => n.id === id)?.kind !== 'sheep') return;
-      controls.enabled = false; // the press is the sheep's, not the camera's
+      // The press is the sheep's, not the camera's. A finger is only stilled, not hidden from the camera, so a pinch still works.
+      if (e.pointerType === 'touch') controls.touches = touchesFor(undefined, true) as typeof controls.touches;
+      else controls.enabled = false;
       sheepDrag.begin(id, e.clientX, e.clientY);
     }
     function placeSheep(e: PointerEvent) {
@@ -1123,6 +1140,12 @@ export function VillageView() {
     }
     function onDown(e: PointerEvent) {
       if (uiRef.current.photo) return; // photo mode only looks: clicks never act on the village
+      // A pinch is the camera's: give up whatever the first finger had begun.
+      if (pinching) {
+        dropBox();
+        dropStroke();
+        return;
+      }
       if (e.button === 2) rightPressedAt = { x: e.clientX, y: e.clientY };
       if (e.button !== 0) return;
       const { tool } = uiRef.current;
@@ -1136,8 +1159,7 @@ export function VillageView() {
         return;
       }
       if (tool) {
-        const at = pointUnder(e);
-        if (at) applyTool(at[0], at[1]);
+        toolPressedAt = { x: e.clientX, y: e.clientY, mayPan: e.pointerType === 'touch' || e.altKey };
         return;
       }
       // Alt+left-drag pans the map instead of selecting.
@@ -1162,6 +1184,7 @@ export function VillageView() {
     function dropBox() {
       boxing = false;
       pressedAt = null;
+      toolPressedAt = null;
       boxEl.hidden = true;
     }
     function endBox(e: PointerEvent) {
@@ -1247,6 +1270,13 @@ export function VillageView() {
         else dropStroke();
       }
       if (boxing && e.button === 0) endBox(e);
+      if (e.button === 0) {
+        // Let go over a panel, the press is given up.
+        const onMap = document.elementFromPoint(e.clientX, e.clientY) === renderer.domElement;
+        const at = onMap && appliesOnRelease(toolPressedAt, { x: e.clientX, y: e.clientY }, e.button) ? pointUnder(e) : null;
+        toolPressedAt = null;
+        if (at) applyTool(at[0], at[1]);
+      }
       const down = pressedAt;
       pressedAt = null;
       const rightDown = e.button === 2 ? rightPressedAt : null;
@@ -1289,6 +1319,11 @@ export function VillageView() {
       uiRef.current.rotateTool(delta > 0 ? 1 : -1);
     };
     renderer.domElement.addEventListener('wheel', onWheel, { capture: true, passive: false });
+    const liftFinger = (e: PointerEvent) => fingers.up(e.pointerId);
+    const liftAll = () => fingers.clear();
+    window.addEventListener('pointerup', liftFinger);
+    window.addEventListener('pointercancel', liftFinger);
+    window.addEventListener('blur', liftAll);
     window.addEventListener('pointerup', onUp);
     window.addEventListener('pointercancel', dropBox);
     window.addEventListener('blur', dropBox);
@@ -1324,6 +1359,7 @@ export function VillageView() {
         if (want.slide && !calm?.matches) slide.start(controls.target, { x: want.x, z: want.y });
         else lookAt(want.x, want.y);
       }
+      controls.touches = touchesFor(uiRef.current.tool?.type, sheepDrag.active) as typeof controls.touches;
       if (uiRef.current.tool !== shownTool) showTool(uiRef.current.tool, lastAt);
       const frac = store.dayFraction;
       const t = performance.now() / 1000;
@@ -1594,6 +1630,9 @@ export function VillageView() {
       document.removeEventListener('visibilitychange', onVisibility);
       renderer.domElement.removeEventListener('wheel', onWheel, { capture: true });
       renderer.domElement.removeEventListener('pointerdown', onSheepDown, { capture: true });
+      window.removeEventListener('pointerup', liftFinger);
+      window.removeEventListener('pointercancel', liftFinger);
+      window.removeEventListener('blur', liftAll);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', dropBox);
       window.removeEventListener('blur', dropBox);

@@ -6,6 +6,7 @@ import { tradeLimits } from './neighbours';
 import { foundNeighbours } from './neighbourSites';
 import type { GameState, Neighbour } from './state';
 import { fameSellFactor, recordSale } from './fame';
+import { goodEnoughForFame, qualitySellFactor } from './vintage';
 import { addStock, stockOf, visibleProducts } from './workshops';
 
 const M = balance.market;
@@ -89,7 +90,7 @@ function unitPrice(state: GameState, n: NeighbourToday, good: Good, side: 'buy' 
   const better = cultureBonus(state, n) + festivalBonus(state);
   price *= side === 'sell' ? 1 + better : 1 - better;
   if (side === 'sell') {
-    price *= fameSellFactor(state, good);
+    price *= fameSellFactor(state, good) * qualitySellFactor(state, good);
     price *= 1 - poorSeasonDrop(state);
     price *= Math.max(0, 1 - M.sellDropPerUnit * alreadyTraded);
     price *= glutFactor(state, stock);
@@ -181,7 +182,7 @@ export function trade(state: GameState, i: number, good: Good, amount: number): 
     // Only what the village made counts towards fame, not what it bought at this market: its own goes first.
     const own = Math.min(qty, Math.max(0, stock - (state.market.bought?.[good] ?? 0)));
     if (qty > own && state.market.bought?.[good]) state.market.bought[good] -= qty - own;
-    recordSale(state, good, own);
+    if (goodEnoughForFame(state, good)) recordSale(state, good, own);
   }
   state.goals.ambitions.traded = true;
   return null;

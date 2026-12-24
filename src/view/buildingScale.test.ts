@@ -10,7 +10,7 @@ HTMLCanvasElement.prototype.getContext = (() => null) as never;
 
 const look: BuildingLook = { season: 'summer', inhabited: true, festive: false, familyColor: '#3b6ea5' };
 const adult = ADULT_HEIGHT;
-const KINDS = ['house', 'woodcutterHut', 'quarry', 'gatherersHut', 'spinningHouse', 'mill', 'bakery', 'cowshed', 'dairy', 'sheepfold', 'embroideryWorkshop', 'storehouse'] as const;
+const KINDS = ['house', 'woodcutterHut', 'quarry', 'gatherersHut', 'spinningHouse', 'mill', 'bakery', 'cowshed', 'dairy', 'pressHouse', 'sheepfold', 'embroideryWorkshop', 'storehouse'] as const;
 
 function model(kind: (typeof KINDS)[number]): THREE.Group {
   const s = createInitialState(1, 'x');
@@ -38,6 +38,18 @@ describe('buildings are sized for the people who use them', () => {
     g.updateMatrixWorld(true);
     const range = (name: string) => new THREE.Box3().setFromObject(g.getObjectByName(name)!);
     expect(range('shelf').min.x).toBeGreaterThan(range('door').max.x);
+  });
+
+  it('young vines stand lower than old ones', () => {
+    const height = (young: boolean) => {
+      const s = createInitialState(1, 'x');
+      const b = addBuilding(s, 'vineyard', { x: 30, y: 30, rot: 0 }, { done: true });
+      const g = buildingModelUnmerged(s, b, { ...look, young });
+      g.updateMatrixWorld(true);
+      return new THREE.Box3().setFromObject(g.getObjectByName('vines')!).getSize(new THREE.Vector3()).y;
+    };
+    expect(height(true)).toBeLessThan(height(false));
+    expect(height(false)).toBeLessThan(adult * 1.2);
   });
 
   it('the mill is a tall tower, many grown-ups high', () => {

@@ -29,7 +29,7 @@ const TOOL_INFO = {
 export const KIND_ICONS: Record<BuildingKind, IconName> = {
   house: 'village', field: 'farmer', woodcutterHut: 'woodcutter', reedBed: 'reedCutter', clayPit: 'clayDigger',
   villageHall: 'hall', storehouse: 'stockpile', green: 'land', quarry: 'miner', gatherersHut: 'gatherer', spinningHouse: 'spinner',
-  sheepfold: 'shepherd', embroideryWorkshop: 'embroiderer', cowshed: 'milker', dairy: 'cheesemaker', well: 'well', waysideCross: 'wayCross',
+  sheepfold: 'shepherd', embroideryWorkshop: 'embroiderer', cowshed: 'milker', dairy: 'cheesemaker', vineyard: 'vintner', pressHouse: 'barrel', well: 'well', waysideCross: 'wayCross',
   bench: 'bench', flowerBed: 'flowers', fence: 'fence', noticeBoard: 'board', maypole: 'maypole', villageSign: 'sign', catholicChurch: 'church',
   reformedChurch: 'church', unitarianChurch: 'church', lutheranChurch: 'church', orthodoxChurch: 'church', greekCatholicChurch: 'church',
   mill: 'mill', bakery: 'baker',

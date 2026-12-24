@@ -12,7 +12,9 @@ import { storageCap } from './building';
 import { BUILDING_SPECS, type BuildingKind } from './map';
 import { calendarOf } from './calendar';
 import { fonoWarmToday, JOB_SPECS, placedWorkers, workerOutputMultiplier } from './jobs';
+import { BUILDING_LABELS } from './buildingLabels';
 import { recordBatch } from './fame';
+import { goodEnoughForFame } from './vintage';
 import { dailyFoodNeed, dailyHeatingNeed } from './needs';
 import type { GameState, Resource, WorkJob } from './state';
 
@@ -33,6 +35,8 @@ export interface ProductDef {
 export interface Recipe {
   inputs: Record<string, number>;
   outputs: Record<string, number>;
+  /** A building that must stand finished for the work to make anything (the vintners' press house). */
+  requires?: BuildingKind;
   /** Region name -> multiplier on the outputs: the land makes this chain cheaper there (design doc "Specialise or do a bit of everything"). */
   regionBonus?: Record<string, number>;
 }
@@ -122,6 +126,10 @@ export function planWorkshops(state: GameState, avail: Record<string, number>, f
     let reason: string | undefined;
     if (workers.length > 0 && placed.length === 0) reason = 'no workshop';
     else if (workers.length > 0 && perDay === 0) reason = cold ? 'the fonó is cold' : 'nothing to do in this season';
+    if (recipe.requires && !state.buildings.some((b) => b.done && b.kind === recipe.requires)) {
+      batches = 0;
+      if (workers.length > 0) reason = `no ${BUILDING_LABELS[recipe.requires].toLowerCase()}`;
+    }
     for (const [id, per] of Object.entries(recipe.inputs)) {
       const held = HELD_BACK[id];
       const stock = avail[id] ?? 0;
@@ -180,7 +188,7 @@ export function runWorkshops(state: GameState, fonoWarm?: boolean): void {
   // Fame: a workshop that worked today made its product (so it is not forgotten); a full batch, with nothing short, earns a point.
   for (const [job, st] of Object.entries(status)) {
     if (st.batches <= 0) continue;
-    for (const id of Object.keys(recipes()[job].outputs)) recordBatch(state, id, st.reason === undefined);
+    for (const id of Object.keys(recipes()[job].outputs)) recordBatch(state, id, st.reason === undefined && goodEnoughForFame(state, id));
   }
 }
 
