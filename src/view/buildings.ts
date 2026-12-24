@@ -15,6 +15,7 @@ import { stitches } from './figureParts';
 import { houseStyleFor, type Home } from './houseStyles';
 import { DECOR_LOOKS } from './looks';
 import { field } from './crops';
+import { saltWorks } from './productBuildings';
 import { box, cyl, geo, markShared, mat, part } from './materials';
 import { houseVariety } from './houseVariety';
 import { LARGE_HOUSE_EXTRA, LONG_HOUSE, addLongHouse, longHouseModel, longHouseScale, longHouseSpot, thatchShade, usesLongHouse } from './longHouse';
@@ -27,7 +28,7 @@ import { freeze } from './staticMatrix';
 import { terrainHeight } from '../sim/terrain';
 import { buildMill } from './mill';
 import { buildChurch } from './churches';
-import { DARK_WOOD, SNOW, gableRoof, roofMaterial, tint } from './roofs';
+import { DARK_WOOD, SNOW, gableRoof, hippedRoof, roofMaterial, tint, trapezium } from './roofs';
 import { isChurch } from '../sim/churches';
 
 const WOOD = '#6b4a2e';
@@ -49,6 +50,7 @@ export const BUILDING_SCALE: Partial<Record<Building['kind'], number>> = {
   cowshed: 1.7,
   dairy: 1.5,
   pressHouse: 1.5,
+  saltWorks: 1.5,
   sheepfold: 2,
   embroideryWorkshop: 1.5,
   storehouse: 1.15,
@@ -62,6 +64,9 @@ function houseZ0(len: number): number {
 
 /** The wall length of a large house built in code (no model): runs back to just short of the plot's back fence. */
 const LARGE_PLAIN_LENGTH = 1.72;
+
+/** Where the side wall's extra window of a large house built in code is. */
+const LARGE_WINDOW_Z = 0.5;
 
 /** Street gates are drawn this much bigger than their parts say, so a grown-up walks under the beam. */
 const GATE_SCALE = 1.3;
@@ -125,11 +130,13 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
   const shutterColour = has('shutters') ? dl!.shutters : opts.shutters;
   const large = opts.size === 'large';
   // Houses with a porch and a thatched roof are drawn from the Blender model, once it has loaded.
-  const model = usesLongHouse(opts) ? longHouseModel() : undefined;
+  const model = usesLongHouse(opts, hs) ? longHouseModel() : undefined;
+  // A people without the long house builds one in code at its size, so the door is where the game expects it.
+  const asLong = !model && !!porchSetback(opts) && hs.longHouse === false;
   const fit = longHouseScale(large);
-  const hw = model ? LONG_HOUSE.hw * fit.x : large ? 0.31 : 0.26;
+  const hw = model || asLong ? LONG_HOUSE.hw * fit.x : large ? 0.31 : 0.26;
   // A large house runs back through its plot (see `LARGE_HOUSE_EXTRA`); the model's centre stays where the small one's is.
-  const len = model ? LONG_HOUSE.length * fit.z : large ? LARGE_PLAIN_LENGTH : +(0.74 * v.length).toFixed(3);
+  const len = model ? LONG_HOUSE.length * fit.z : asLong ? LONG_HOUSE.length + (large ? LARGE_HOUSE_EXTRA : 0) : large ? LARGE_PLAIN_LENGTH : +(0.74 * v.length).toFixed(3);
   const wallH = model ? model.wallH : large ? 0.42 : 0.38;
   const rise = +((large ? 0.44 : 0.4) * v.pitch).toFixed(3);
   const plinth = 0.07;
@@ -179,30 +186,42 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
     if (hs.facade === 'band') paintedBand(body, hw, len, wallH - 0.0675, weather('#f4efe4'), weather(opts.shutters));
     // A stepped front stands before the gable; over thatch it would not sit right.
     const stepped = hs.facade === 'stepped' && opts.roof !== 'thatch';
+    const plastered = hs.facade === 'plasterGable';
+    const hip = hs.roof?.hip ?? 0;
     // The street eave stops at the wall behind a stepped front (its edge boards would cut through the steps) or a gate.
     const overhang = opts.porch ? 0.14 : 0.07;
     const eave = stepped || gated ? 0 : overhang;
-    gableRoof(body, hw, len, wallH, rise, roofMaterial(opts.roof, look.season, v.roofTint), mat('#8a6040', { map: 'planks', side: THREE.DoubleSide }), overhang, 1, eave);
+    const roofing = roofMaterial(opts.roof, look.season, v.roofTint);
+    const boards = mat('#8a6040', { map: 'planks', side: THREE.DoubleSide });
+    if (hip) hippedRoof(body, hw, len, wallH, rise, roofing, boards, overhang, 1, eave, hip);
+    else gableRoof(body, hw, len, wallH, rise, roofing, boards, overhang, 1, eave);
     if (winter) {
       // Icicle-ish eave line of snow.
       const front = Math.min(eave, 0.05);
-      for (const side of [-1, 1]) part(body, box(0.03, 0.03, +(len + 0.05 + front).toFixed(3)), mat(SNOW), side * (hw + 0.07), wallH - 0.02, (0.05 - front) / 2).name = 'eaveSnow';
+      const edge = hw + overhang - 0.02;
+      const edgeY = wallH + 0.04 - (edge - hw) * (rise / hw);
+      for (const side of [-1, 1]) part(body, box(0.03, 0.03, +(len + 0.05 + front).toFixed(3)), mat(SNOW), side * edge, edgeY, (0.05 - front) / 2).name = 'eaveSnow';
     }
-    if (stepped) steppedGable(body, hw, len, wallH, rise, mat(wash, { map: 'plaster' }));
-    if (v.beam && !stepped) sunGable(body, hw, rise, wallH, len, shutterColour);
+    if (stepped) steppedGable(body, hw, len, wallH, rise, mat(wash, { map: 'plaster' }), winter);
+    if (plastered) plasterGable(body, hw, len, wallH, rise, hip, overhang, mat(wash, { map: 'plaster' }), roofing);
+    // The boards' carving shows only where the whole gable does.
+    if (v.beam && !stepped && !plastered && hip < 1) sunGable(body, hw, rise, wallH, len, shutterColour);
+    // Where the yard side's door and window are: a house of the long one's shape has its door near the street, as the model does.
+    const doorZ = asLong ? -len / 2 + 0.21 : len * 0.12;
+    const sideZ = asLong ? Math.min(0.15, len * 0.18) : -len * 0.25;
     // Two windows look onto the street, one more on the yard side.
     for (const x of [-0.11, 0.11]) {
       window(body, shutterColour, x, wallH * 0.6, -len / 2 - 0.007, Math.PI, lit);
       if (v.flowerBox || has('windowFlowers')) flowerBox(body, x, wallH * 0.6 - 0.08, -len / 2 - 0.03, winter, b.id, has('windowFlowers') ? dl!.flowers : undefined);
     }
-    window(body, shutterColour, hw + 0.007, wallH * 0.6, -len * 0.25, Math.PI / 2, lit);
+    window(body, shutterColour, hw + 0.007, wallH * 0.6, sideZ, Math.PI / 2, lit);
     window(body, shutterColour, -hw - 0.007, wallH * 0.6, 0.05, -Math.PI / 2, lit);
     if (has('windowFlowers')) {
-      flowerBox(body, hw + 0.03, wallH * 0.6 - 0.08, -len * 0.25, winter, b.id, dl!.flowers, Math.PI / 2);
+      flowerBox(body, hw + 0.03, wallH * 0.6 - 0.08, sideZ, winter, b.id, dl!.flowers, Math.PI / 2);
       flowerBox(body, -hw - 0.03, wallH * 0.6 - 0.08, 0.05, winter, b.id, dl!.flowers, Math.PI / 2);
     }
     // Door on the yard side.
-    part(body, box(0.012, 0.265, 0.11), mat(DARK_WOOD, { map: 'planks' }), hw + 0.006, plinth + 0.1325, len * 0.12).name = 'door';
+    part(body, box(0.012, 0.265, 0.11), mat(DARK_WOOD, { map: 'planks' }), hw + 0.006, plinth + 0.1325, doorZ).name = 'door';
     // Chimney, somewhere along the ridge.
     const chimY = wallH + rise * 0.8;
     const chimZ = len * 0.3 * v.chimney;
@@ -211,20 +230,29 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
     g.userData.smoke = new THREE.Vector3(0.08 * S, (chimY + 0.16) * S, chimZ * S + z0);
     if (b.upgrade) scaffold(body, hw, len, wallH);
     if (opts.porch) {
-      // Tornác: a columned porch along the yard side.
-      part(body, box(0.12, 0.04, len * 0.8), mat('#9c8a72', { map: 'stone' }), hw + 0.07, 0.02, len * 0.05).name = 'porch';
-      for (let i = 0; i < 4; i++) {
-        const z = -len * 0.32 + i * (len * 0.74) / 3;
-        part(body, cyl(0.016, 0.02, wallH - 0.04, 6), mat('#7a5232'), hw + 0.11, 0.04 + (wallH - 0.04) / 2, z).name = 'porchPost';
+      // Tornác: a columned porch along the yard side. It reaches past the door, which the long shape has near the street.
+      const from = Math.min(-len * 0.35, doorZ - 0.08);
+      const to = len * 0.45;
+      const [mid, long] = [(from + to) / 2, to - from];
+      // The long shape is narrow and its roof low, so its posts stand a little nearer the wall.
+      const x = hw + (asLong ? 0.08 : 0.11);
+      part(body, box(0.12, 0.04, +long.toFixed(3)), mat('#9c8a72', { map: 'stone' }), x - 0.04, 0.02, mid).name = 'porch';
+      // The roof has fallen this far by the posts, which hold it up and go no higher.
+      const postHeight = +(wallH - (x - hw) * (rise / hw) - 0.04).toFixed(3);
+      // No post stands before the door or the window.
+      const openings = [[doorZ, 0.085], [sideZ, 0.125], ...(large ? [[LARGE_WINDOW_Z, 0.125]] : [])];
+      // A short porch has room for three.
+      for (const z of postSpots(from + 0.02, to - 0.02, openings, long < 0.75 ? 3 : 4)) {
+        part(body, cyl(0.016, 0.02, postHeight, 6), mat('#7a5232'), x, 0.04 + postHeight / 2, z).name = 'porchPost';
       }
-      part(body, box(0.02, 0.06, len * 0.8), mat('#7a5232'), hw + 0.11, 0.14, len * 0.05).name = 'porch';
-      if (hs.porch === 'balustrade') balustrade(body, hw + 0.11, len);
+      part(body, box(0.02, 0.06, +long.toFixed(3)), mat('#7a5232'), x, 0.14, mid).name = 'porch';
+      if (hs.porch === 'balustrade') balustrade(body, x, len);
     }
   }
   if (large) {
     // The stretch of side wall a larger house adds gets its own windows.
     const y = model ? 0.2 : wallH * 0.6;
-    for (const z of model ? [0.65, 1.0] : [0.5]) {
+    for (const z of model ? [0.65, 1.0] : [LARGE_WINDOW_Z]) {
       for (const side of [-1, 1]) {
         const w = window(body, shutterColour, side * (hw + 0.006), y, z, (side * Math.PI) / 2, lit);
         // The model's windows are smaller than the ones built in code.
@@ -393,16 +421,56 @@ function paintedBand(g: THREE.Object3D, hw: number, len: number, y: number, grou
   }
 }
 
+/** The plastered street gable of a Saxon house: the wall carried up under the roof's sloping end, with a medallion between two small openings and a tiled ledge. */
+function plasterGable(g: THREE.Object3D, hw: number, len: number, wallH: number, rise: number, hip: number, overhang: number, plaster: THREE.Material, tiles: THREE.Material): void {
+  // Up to where the roof's end begins to slope (see `hippedRoof`), or nearly to the ridge under a plain gable.
+  const half = hip ? hip * (hw + overhang) : hw * 0.15;
+  const height = +(rise * (1 - half / hw)).toFixed(3);
+  const z = -len / 2 - 0.006;
+  const shape = geo(`plasterGable${hw},${half},${height}`, () => new THREE.ExtrudeGeometry(trapezium(hw, half, height), { depth: 0.012, bevelEnabled: false }).translate(0, 0, -0.006));
+  part(g, shape, plaster, 0, wallH, z).name = 'plasterGable';
+  const white = mat('#f4efe4');
+  const lean = Math.atan2(hw - half, height);
+  for (const side of [-1, 1]) {
+    part(g, box(0.014, +Math.hypot(hw - half, height).toFixed(3), 0.018), white, (side * (hw + half)) / 2, wallH + height / 2, z, [0, 0, side * lean]);
+    part(g, box(0.024, 0.038, 0.006), mat('#2c3a4a'), side * hw * 0.34, wallH + height * 0.5, z - 0.008);
+  }
+  part(g, cyl(0.032, 0.032, 0.006, 16), white, 0, wallH + height * 0.55, z - 0.008, [Math.PI / 2, 0, 0]).name = 'medallion';
+  part(g, cyl(0.018, 0.018, 0.006, 16), mat('#8a4a34'), 0, wallH + height * 0.55, z - 0.011, [Math.PI / 2, 0, 0]);
+  part(g, box(+(hw * 2 + 0.03).toFixed(3), 0.012, 0.018), tiles, 0, wallH + 0.004, z - 0.012).name = 'ledge';
+}
+
 /** A plastered front rising in steps before the street gable. */
-function steppedGable(g: THREE.Object3D, hw: number, len: number, wallH: number, rise: number, plaster: THREE.Material): void {
+function steppedGable(g: THREE.Object3D, hw: number, len: number, wallH: number, rise: number, plaster: THREE.Material, winter: boolean): void {
   const steps = 4;
   const h = (rise + 0.06) / steps;
   const z = -len / 2 - 0.015;
   for (let i = 0; i < steps; i++) {
     const width = (hw * 2 + 0.1) * (1 - i / steps) + 0.04;
     part(g, box(+width.toFixed(3), +h.toFixed(3), 0.03), plaster, 0, wallH + (i + 0.5) * h, z).name = 'steppedGable';
-    part(g, box(+(width + 0.02).toFixed(3), 0.014, 0.044), mat('#8a4a34'), 0, wallH + (i + 1) * h, z);
+    part(g, box(+(width + 0.02).toFixed(3), 0.014, 0.044), mat(winter ? SNOW : '#8a4a34'), 0, wallH + (i + 1) * h, z).name = 'coping';
   }
+}
+
+/** `n` places spread evenly over what of `from`..`to` no opening (its middle and half width) takes up. */
+function postSpots(from: number, to: number, openings: number[][], n: number): number[] {
+  const clear: [number, number][] = [];
+  let at = from;
+  for (const [mid, half] of [...openings].sort((a, b) => a[0] - b[0])) {
+    if (mid - half > at) clear.push([at, Math.min(to, mid - half)]);
+    at = Math.max(at, mid + half);
+  }
+  if (to > at) clear.push([at, to]);
+  const length = clear.reduce((sum, [a, b]) => sum + b - a, 0);
+  return Array.from({ length: n }, (_, i) => {
+    // This far along the clear stretches laid end to end.
+    let left = (i / (n - 1)) * length;
+    for (const [a, b] of clear) {
+      if (left <= b - a + 1e-9) return a + left;
+      left -= b - a;
+    }
+    return to;
+  });
 }
 
 /** The rail of turned uprights along a Romanian porch. */
@@ -941,7 +1009,7 @@ export function towerKey(tower: Building['tower']): string {
 
 export function buildingKey(b: Building, look: BuildingLook): string {
   const f = b.done ? 1 : Math.floor((b.progress / b.required) * 20) / 20;
-  return [b.kind, b.rot, f, look.season, look.familyColor, look.inhabited, look.festive, !!look.young, !!look.worn, towerKey(b.tower), JSON.stringify(b.house), usesLongHouse(b.house) && longHouseModel() ? 'longhouse' : '', b.upgrade ? 'up' : '', look.decor?.kinds.length ? `${look.decor.culture}:${look.decor.kinds.join(',')}` : '', b.kind === 'house' && look.home ? `${look.home.culture}-${look.home.style ?? ''}` : ''].join('|');
+  return [b.kind, b.rot, f, look.season, look.familyColor, look.inhabited, look.festive, !!look.young, !!look.worn, towerKey(b.tower), JSON.stringify(b.house), usesLongHouse(b.house, houseStyleFor(look.home)) && longHouseModel() ? 'longhouse' : '', b.upgrade ? 'up' : '', look.decor?.kinds.length ? `${look.decor.culture}:${look.decor.kinds.join(',')}` : '', b.kind === 'house' && look.home ? `${look.home.culture}-${look.home.style ?? ''}` : ''].join('|');
 }
 
 /** A building's model with its plain static parts merged into a few meshes: one per material, not one per plank. */
@@ -1054,6 +1122,7 @@ export function buildingModelUnmerged(s: GameState, b: Building, look: BuildingL
   else if (b.kind === 'cowshed') cowshed(g, look);
   else if (b.kind === 'dairy') dairy(g, look);
   else if (b.kind === 'pressHouse') pressHouse(g, look);
+  else if (b.kind === 'saltWorks') saltWorks(g, look);
   else if (b.kind === 'sheepfold') sheepfold(g, look);
   else if (b.kind === 'embroideryWorkshop') embroideryWorkshop(g, look);
   else if (b.kind === 'well') sweepWell(g, 0, 0, look.season === 'winter');

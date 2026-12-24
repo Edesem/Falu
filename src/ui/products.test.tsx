@@ -3,6 +3,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { useEffect } from 'react';
 import balance from '../sim/balance.json';
 import { addBuilding } from '../sim/building';
+import { createFullVillage } from '../sim/state';
 import { GameStore } from '../sim/store';
 import { Inspector } from './Inspector';
 import { TopBar } from './TopBar';
@@ -141,5 +142,35 @@ describe('the vineyard card', () => {
 
   it('says that old vines give good wine', () => {
     expect(card(0)?.textContent).toMatch(/good wine/i);
+  });
+});
+
+describe('salt', () => {
+  it('is never shown rounded up past what a choice can spend', () => {
+    const store = new GameStore(createFullVillage());
+    store.state.progression.taken.push('saltWorks');
+    store.state.products.salt = 7.9;
+    render(
+      <GameProvider store={store}>
+        <UiProvider>
+          <TopBar />
+        </UiProvider>
+      </GameProvider>,
+    );
+    expect(screen.getByTestId('res-salt').textContent).toMatch(/Salt\s*7/);
+  });
+
+  it('says on the works’ card that it preserves food', () => {
+    const store = new GameStore(createFullVillage());
+    const works = addBuilding(store.state, 'saltWorks', { x: 20, y: 20, rot: 0 }, { done: true });
+    render(
+      <GameProvider store={store}>
+        <UiProvider>
+          <Select id={works.id} />
+          <Inspector />
+        </UiProvider>
+      </GameProvider>,
+    );
+    expect(screen.getByText(/saves half of the food that would spoil/i)).toBeTruthy();
   });
 });

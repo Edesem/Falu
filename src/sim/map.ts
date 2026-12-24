@@ -90,6 +90,7 @@ export type BuildingKind =
   | 'embroideryWorkshop'
   | 'cowshed'
   | 'dairy'
+  | 'saltWorks'
   | 'vineyard'
   | 'pressHouse'
   | 'waysideCross'

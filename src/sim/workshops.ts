@@ -32,6 +32,8 @@ export interface ProductDef {
   famous?: boolean;
   /** The job of the people who make it; families of this trade are drawn to a village famous for it. */
   trade?: string;
+  /** Units sold that make one fame point, for goods sold in bulk; `balance.fame.salesPerPoint` otherwise. */
+  salesPerPoint?: number;
 }
 export interface Recipe {
   inputs: Record<string, number>;

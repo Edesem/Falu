@@ -2,7 +2,7 @@ import families from './families.json';
 import balance from './balance.json';
 import { addBuilding } from './building';
 import { applyCommand } from './commands';
-import { festivalChoices, generateCandidate } from './festival';
+import { FESTIVALS, festivalChoices, generateCandidate } from './festival';
 import { eligibleTemplates, goalProgress, startGoal } from './goals';
 import { workerOutputMultiplier } from './jobs';
 import { marketPrice, neighbourToday, openMarket } from './market';
@@ -27,7 +27,7 @@ describe('every product has at least two uses', () => {
     const festivalUse =
       (p === 'bread' && balance.festival.breadPoints > 0) ||
       (p === 'embroidery' && balance.festival.embroideryPoints > 0) ||
-      festivalChoices('stMartin').some((c) => Object.hasOwn(c.cost ?? {}, p));
+      FESTIVALS.some((f) => festivalChoices(f.id).some((c) => Object.hasOwn(c.cost ?? {}, p)));
     expect(festivalUse).toBe(true);
     expect(Object.hasOwn(balance.market.prices, p)).toBe(true);
     expect(productDefs()[p].famous).toBe(true);
