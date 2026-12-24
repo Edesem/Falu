@@ -458,6 +458,8 @@ Wine is the 8th product and the 4th shown in the stock bar; the raised limits of
 - **Ambition**: "a product famous across Transylvania" (level 5) is now offered.
 - From code: read `fameLevel(state, id)` or `fameProgress(state, id)`, raise with `addFame(state, id, points)`.
 
+**Built: the Products tab (#60, `src/sim/productInfo.ts`).** The Village panel's Products tab lists every finished good. A learned one shows what is in store, the change a day, the quality and fame, and each step of its chain with whether it can work today. One not yet learned names the first skill missing, with a way to Know-how, and the regions where it comes easier.
+
 **Changing direction is allowed, it just takes time.** A new vineyard gives poor wine for a few years. Retraining a woodcutter as a potter takes a season. The world sets the cost, not a rule.
 
 ## Culture and identity

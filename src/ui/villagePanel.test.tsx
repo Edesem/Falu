@@ -32,7 +32,7 @@ const EMOJI = /[\p{Extended_Pictographic}✓✦✕]/u;
 describe('Village menu tabs', () => {
   it('opens on growth and shows one tab at a time', () => {
     setup();
-    expect(screen.getAllByRole('tab').map((t) => t.getAttribute('aria-selected'))).toEqual(['true', 'false', 'false', 'false']);
+    expect(screen.getAllByRole('tab').map((t) => t.getAttribute('aria-selected'))).toEqual(['true', 'false', 'false', 'false', 'false']);
     expect(screen.getByTestId('tier-progress')).toBeTruthy();
     expect(screen.queryByTestId('beauty')).toBeNull();
     openVillageTab('Reputation');
@@ -93,7 +93,7 @@ describe('Village menu tabs', () => {
       s.goals.ambitions.pinned = 'hundredVillagers';
       s.villagers[0].job = 'smith';
     });
-    for (const name of ['Growth', 'People', 'Reputation', 'Ambitions'] as const) {
+    for (const name of ['Growth', 'People', 'Products', 'Reputation', 'Ambitions'] as const) {
       openVillageTab(name);
       expect(container.textContent).not.toMatch(EMOJI);
     }
