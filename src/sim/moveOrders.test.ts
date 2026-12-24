@@ -8,7 +8,6 @@ import { advanceDay } from './tick';
 import { pointInObb } from './geom';
 import { poseFor } from './testing/testPose';
 import { unlockAll } from './unlocks';
-import { isStump } from './nodes';
 import { buildingObb, jobCapacity } from './building';
 
 type Go = Extract<NonNullable<Villager['task']>, { type: 'go' }>;
@@ -53,7 +52,7 @@ describe('orders start where the sim draws the villager (#162, #171, #174, #196)
     const { s, who } = setup();
     who.job = 'farmer';
     const drawn = villagerPosition(s, who, 0.3, true);
-    const tree = s.nodes.find((n) => n.kind === 'tree' && !isStump(n) && n.amount > 0)!;
+    const tree = s.nodes.find((n) => n.kind === 'tree' && n.amount > 0)!;
     expect(applyCommand(s, { type: 'orderVillager', villagerId: who.id, target: { type: 'node', id: tree.id, dayFraction: 0.3 } })).toBeNull();
     expect(who.task).toMatchObject({ type: 'gather', from: { x: drawn[0], y: drawn[1] } });
   });

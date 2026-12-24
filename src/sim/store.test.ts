@@ -274,7 +274,8 @@ describe('gathering while the day runs', () => {
     s.resources.wood = 0;
     const who = s.villagers.find((v) => v.age >= 20)!;
     const [hx, hy] = [Math.floor(s.buildings.find((b) => b.kind === 'house' && b.familyId === who.familyId)!.x), Math.floor(s.buildings.find((b) => b.kind === 'house' && b.familyId === who.familyId)!.y)];
-    s.nodes = [{ id: 1, kind: 'tree', x: hx + 5, y: hy, amount: 30 }];
+    const tree = { id: 1, kind: 'tree' as const, x: hx + 5, y: hy, amount: 30 };
+    s.nodes = [tree];
     const g = new GameStore(s);
     g.setSpeed('normal');
     expect(g.dispatch({ type: 'orderVillager', villagerId: who.id, target: { type: 'node', id: 1, dayFraction: g.dayFraction } })).toBeNull();
@@ -283,7 +284,7 @@ describe('gathering while the day runs', () => {
     const seen: { wood: number; tree: number; carried: number }[] = [];
     for (let i = 0; i < 1500; i++) {
       g.elapse(100); // 150 seconds of play in tenths of a second, like frames
-      seen.push({ wood: s.resources.wood, tree: s.nodes[0].amount, carried: who.carrying?.amount ?? 0 });
+      seen.push({ wood: s.resources.wood, tree: tree.amount, carried: who.carrying?.amount ?? 0 });
     }
     expect(g.state.day).toBe(30); // all of it within the first day
     expect(changes).toBeGreaterThan(5); // the screen is told as it happens
@@ -293,7 +294,7 @@ describe('gathering while the day runs', () => {
     const jumps = seen.map((p, i) => p.wood - (seen[i - 1]?.wood ?? 0)).filter((d) => d > 1e-9);
     expect(jumps.length).toBeGreaterThanOrEqual(1);
     expect(jumps[0]).toBeCloseTo(10, 6);
-    expect(s.resources.wood + (who.carrying?.amount ?? 0) + s.nodes[0].amount).toBeCloseTo(30, 6);
+    expect(s.resources.wood + (who.carrying?.amount ?? 0) + tree.amount).toBeCloseTo(30, 6);
   });
 });
 

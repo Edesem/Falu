@@ -2,7 +2,7 @@ import balance from './balance.json';
 import start from './start.json';
 import { effectiveBuildingCost } from './cultures';
 import { leaveWorkOn } from './dayHours';
-import { addOutcrops, generateNodes, isSapling } from './nodes';
+import { addOutcrops, generateNodes, isSapling, isUsedUp, type GameNode } from './nodes';
 import { legacyForest, migrateLegacyMap, migrateUnlocksToNodes } from './legacy';
 import { emptyExplored, revealVillage } from './fog';
 import { placeHall } from './hall';
@@ -18,7 +18,7 @@ import { exportStrolls, importStrolls } from './stroll';
 import { activeFamilies, addLog, emptyFono, marryFoundingCouple, villageLocation, type GameState } from './state';
 
 const FORMAT = 'falu-save';
-const VERSION = 12;
+const VERSION = 13;
 /** What a version 4 save is given: everything that was ever locked except the quarry and the gatherer's hut, which are earned. */
 const V4_UNLOCKED = ['woodcutterHut', 'street', 'storehouse'];
 /** What a full tree held before version 8. */
@@ -95,6 +95,15 @@ function startAtDawn(state: GameState): void {
     delete (t as { trip?: number }).trip;
     delete (t as { lead?: unknown }).lead;
   }
+}
+
+/** Takes away the stumps of an old save; what had grown back on a felled tree is an ordinary tree now. */
+function clearStumps(state: GameState): void {
+  const standing = (n: GameNode) => n.kind !== 'tree' || !isUsedUp(n);
+  state.nodes = state.nodes.filter(standing);
+  for (const n of state.nodes) delete (n as { felled?: true }).felled;
+  // A site not yet finished would put its cleared stumps back if it were called off.
+  for (const b of state.buildings) if (b.cleared) b.cleared = b.cleared.filter(standing);
 }
 
 export function deserialize(json: string): GameState {
@@ -238,6 +247,12 @@ export function deserialize(json: string): GameState {
   if (oldLand) placeHiddenPlaces(state);
   state.places = state.places.filter((p) => placeDef(p.kind));
   dropUnknownGoals(state);
+  // Before version 13 forests grew back: a cut tree stayed as a stump until it was full again.
+  if (data.version < 13) {
+    clearStumps(state);
+    // The planting goal now counts only trees planted since it began, so its old total of all planted trees no longer applies.
+    for (const g of state.goals.active) if (g.id === 'plantTrees') g.baseline = 0;
+  }
   // Lines of news arrived without a kind, and without a save-version bump.
   for (const e of state.log) e.kind ??= oldLogKind(e);
   importStrolls(state, data.strolls ?? []);

@@ -13,9 +13,9 @@ export type Species = 'spruce' | 'oak';
 
 /**
  * Which model a tree is drawn with. `small` serves saplings and young trees, `medium` mature ones, `far` the hill woods
- * (a much thinner model, also used for wild trees far from the camera), `stump` is the cut trunk and `none` a tree that is gone.
+ * (a much thinner model, also used for wild trees far from the camera), `none` a tree that is gone.
  */
-export type Tier = 'small' | 'medium' | 'far' | 'stump' | 'none';
+export type Tier = 'small' | 'medium' | 'far' | 'none';
 
 /** The model tiers generated from EZ-Tree presets. */
 export const TREE_TIERS = ['small', 'medium', 'far'] as const;
@@ -61,7 +61,6 @@ export function pickVariant(x: number, z: number, count = VARIANTS): number {
 
 export function tierFor(stage: TreeStage | 'gone', hill: boolean, near = true): Tier {
   if (stage === 'gone') return 'none';
-  if (stage === 'stump') return 'stump';
   // Trees far from the camera focus use the thin model: the full ones are only worth their vertices up close.
   // The woods on the hills follow the same rule, so the land around the map looks like the map.
   if (!near) return 'far';

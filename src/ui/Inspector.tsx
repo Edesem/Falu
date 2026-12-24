@@ -6,7 +6,7 @@ import { jobsOpenTo, skillBonuses } from '../sim/jobs';
 import { Icon } from './icons';
 import { siteStatus, type SiteStatus } from '../sim/siteStatus';
 import balance from '../sim/balance.json';
-import { bearsBerries, isSapling, isStump, saplingSeasonsLeft } from '../sim/nodes';
+import { bearsBerries, isBareBush, isSapling, saplingSeasonsLeft } from '../sim/nodes';
 import { forestOutlook } from '../sim/forestOutlook';
 import { storageCap } from '../sim/building';
 import { hallStage, TIERS } from '../sim/progression';
@@ -175,21 +175,18 @@ export function Inspector() {
     const n = state.nodes.find((x) => x.id === selection.id);
     if (!n) return null;
     const name = NODE_LABELS[n.kind];
-    const stump = isStump(n);
+    const bare = isBareBush(n);
     const sapling = isSapling(state, n);
-    const regrowing = n.kind === 'tree' && (stump || !!n.felled);
     const left = saplingSeasonsLeft(state, n);
-    const resting = n.kind === 'bush' && !stump && !bearsBerries(state.day);
+    const resting = n.kind === 'bush' && !bare && !bearsBerries(state.day);
     return (
       <section className="panel inspector">
         {close}
-        <h2>{sapling ? 'Sapling' : stump ? (n.kind === 'tree' ? 'Tree stump' : 'Bare bush') : regrowing ? 'Young tree' : name}</h2>
+        <h2>{sapling ? 'Sapling' : bare ? 'Bare bush' : name}</h2>
         <p>
           {sapling
             ? `You planted this; it can be cut in ${left} ${left === 1 ? 'season' : 'seasons'}`
-            : regrowing
-            ? `Growing back (${Math.floor((n.amount / balance.nodes.tree.amount) * 100)}% grown); it can be cut again when it is full`
-            : stump
+            : bare
             ? 'Picked clean; it fruits again next summer'
             : resting
               ? 'No berries now; they ripen in summer'
@@ -386,11 +383,8 @@ function ForestCard({ state, hutId }: { state: GameState; hutId: number }) {
   return (
     <>
       <p>About {Math.round(o.stock)} wood left nearby.</p>
-      <p>
-        The forest regrows about {Math.round(o.regrowPerYear)} a year
-        {o.cutPerYear > 0 && `; the woodcutters take about ${Math.round(o.cutPerYear)}`}.
-      </p>
-      {o.shrinking && o.cutPerYear > 0 && <p>Planting saplings nearby keeps the wood coming.</p>}
+      {o.cutPerYear > 0 && <p>The woodcutters take about {Math.round(o.cutPerYear)} a year.</p>}
+      <p>Cut trees do not grow back. Plant saplings to keep wood coming.</p>
     </>
   );
 }

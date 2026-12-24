@@ -27,8 +27,6 @@ export interface GameNode {
   amount: number;
   /** The day a player planted this tree; absent on wild trees. A planted tree cannot be cut for `nodes.plant.cuttableYears`. */
   plantedOn?: number;
-  /** A tree that was cut down and is growing back: nobody cuts it until it is full again. Absent on trees never felled or grown back. */
-  felled?: true;
   /** What a sheep or stone held when it was made, so a work bar knows how much of it is left; absent on other kinds and older stones. */
   full?: number;
   /** A sheep's spot before it last wandered, so the view can glide it across the day; absent on other kinds and sheep that have not moved. */
@@ -291,7 +289,7 @@ export function bearsBerries(day: number): boolean {
 
 /** Whether there is anything to gather from a node right now. */
 export function gatherable(state: Pick<GameState, 'day'>, n: GameNode): boolean {
-  return n.amount > 0 && !(n.kind === 'tree' && (n.felled || isStump(n) || isSapling(state, n))) && (n.kind !== 'bush' || bearsBerries(state.day));
+  return n.amount > 0 && !(n.kind === 'tree' && isSapling(state, n)) && (n.kind !== 'bush' || bearsBerries(state.day));
 }
 
 /** Whether a tree was planted by the player and is still too young to cut. */
@@ -306,7 +304,7 @@ export function refillBushes(state: Pick<GameState, 'nodes'>): void {
 
 /**
  * Takes up to `want` from a node into the stores and returns what was taken; what the stores cannot hold stays on the node.
- * A used-up stone or outcrop is gone for good; a tree or bush is left at 0 (a stump) for regrowth to bring back.
+ * A used-up tree, stone or outcrop is gone for good (`isUsedUp`).
  */
 export function harvestNode(state: GameState, id: number, want: number): number {
   const node = state.nodes.find((n) => n.id === id);
@@ -315,30 +313,35 @@ export function harvestNode(state: GameState, id: number, want: number): number 
   const got = Math.min(node.amount, want, room);
   node.amount -= got;
   state.resources[NODE_YIELD[node.kind]] += got;
-  if ((node.kind === 'stone' || node.kind === 'outcrop' || node.kind === 'sheep') && node.amount <= 0) state.nodes = state.nodes.filter((n) => n.id !== id);
+  if (isUsedUp(node)) state.nodes = state.nodes.filter((n) => n.id !== id);
   return got;
 }
 
 /**
  * Takes up to `want` off a node as a villager gathers it, and returns what came off (a tree's last sliver comes with it,
- * see `loadFrom`). Nothing goes to the stores: the villager carries it home. A used-up stone or outcrop is gone for good.
+ * see `loadFrom`). Nothing goes to the stores: the villager carries it home. A used-up node is gone for good.
  */
 export function takeFromNode(state: GameState, id: number, want: number): number {
   const node = state.nodes.find((n) => n.id === id);
   if (!node || !(want > 0)) return 0;
   const take = loadFrom(node, want);
   node.amount = Math.max(0, node.amount - take);
-  if ((node.kind === 'stone' || node.kind === 'outcrop' || node.kind === 'sheep') && node.amount <= 1e-9) state.nodes = state.nodes.filter((n) => n.id !== id);
+  if (isUsedUp(node)) state.nodes = state.nodes.filter((n) => n.id !== id);
   return take;
 }
 
 /**
- * Trees: holding less than one load (`minHarvest`), so a stump or sapling too small to cut. Bushes: picked clean (0).
- * A display and gating rule, not a berry check; whether a bush can be picked now is `gatherable`'s call (the season).
- * Planted saplings are not stumps (`isSapling`): they start with one load but cannot be cut until grown.
+ * Whether a node has nothing more to give and leaves the map: no stump is left of a tree. A tree under one load (`minHarvest`)
+ * counts, as nobody could carry the sliver away. Bushes stay, to fruit again next summer.
  */
-export function isStump(n: GameNode): boolean {
-  return n.kind === 'tree' ? n.amount < N.tree.minHarvest : n.kind === 'bush' && n.amount <= 0;
+export function isUsedUp(n: GameNode): boolean {
+  if (n.kind === 'bush') return false;
+  return n.kind === 'tree' ? n.amount < N.tree.minHarvest : n.amount <= 1e-9;
+}
+
+/** A bush with no berries left to pick. It blocks nothing, and building or paving over it clears it away. */
+export function isBareBush(n: GameNode): boolean {
+  return n.kind === 'bush' && n.amount <= 0;
 }
 
 /**
@@ -350,61 +353,28 @@ export function loadFrom(n: GameNode, want: number): number {
   return n.kind === 'tree' && n.amount - take > 0 && n.amount - take < N.tree.minHarvest ? n.amount : take;
 }
 
-/** What each tree gains per night: the full rate beside forest, young planted trees included, and `loneStumpFactor` times that alone. */
-export function regrowthPerDay(state: Pick<GameState, 'nodes' | 'day'>): (n: GameNode) => number {
-  const T = N.tree;
-  const perDay = T.amount / (T.regrowYears * YEAR_DAYS);
-  // Mature trees, bucketed in squares of `spreadRadius` so a tree only looks at its own and the eight neighbouring squares.
-  const r = T.spreadRadius;
-  const cell = (v: number) => Math.floor(v / r);
-  const buckets = new Map<string, GameNode[]>();
-  for (const n of state.nodes) {
-    if (n.kind !== 'tree' || n.amount < T.matureStock || isSapling(state, n)) continue;
-    const key = `${cell(n.x)},${cell(n.y)}`;
-    const bucket = buckets.get(key);
-    if (bucket) bucket.push(n);
-    else buckets.set(key, [n]);
-  }
-  const hasGrownNear = (n: GameNode) => {
-    for (let cy = cell(n.y) - 1; cy <= cell(n.y) + 1; cy++)
-      for (let cx = cell(n.x) - 1; cx <= cell(n.x) + 1; cx++)
-        for (const o of buckets.get(`${cx},${cy}`) ?? []) if (o !== n && Math.hypot(o.x - n.x, o.y - n.y) <= r) return true;
-    return false;
-  };
-  return (n) => (isSapling(state, n) || hasGrownNear(n) ? perDay : perDay * T.loneStumpFactor);
-}
-
 /**
- * Forests grow back: every tree below full stock gains stock each night (see `regrowthPerDay`). A stump is marked `felled`
- * and left alone until it is full, or the cutters would nibble it back to a stump every day and no forest would ever return.
- * Run once a day. Distances are between node centres.
+ * Planted saplings grow each night, and are full when they can be cut. Nothing else grows: wood taken from a tree is gone,
+ * so a forest comes back only where the player plants it. Run once a day.
  */
-export function regrowForests(state: Pick<GameState, 'nodes' | 'day'>): void {
-  const rate = regrowthPerDay(state);
-  for (const n of state.nodes) {
-    if (n.kind !== 'tree' || n.amount >= N.tree.amount) continue;
-    if (isStump(n)) n.felled = true;
-    n.amount = Math.min(N.tree.amount, n.amount + rate(n));
-    if (n.amount >= N.tree.amount) delete n.felled;
-  }
+export function growSaplings(state: Pick<GameState, 'nodes' | 'day'>): void {
+  const perDay = N.tree.amount / (N.plant.cuttableYears * YEAR_DAYS);
+  for (const n of state.nodes) if (isSapling(state, n)) n.amount = Math.min(N.tree.amount, n.amount + perDay);
 }
 
-/** What a tree is: a stump (under one load), a planted sapling, a young tree (not yet `matureStock`, or still growing back after it was felled) or a mature tree. */
-export type TreeStage = 'stump' | 'sapling' | 'young' | 'mature';
+/** What a tree is: a planted sapling, a young tree (under `matureStock`) or a mature tree. */
+export type TreeStage = 'sapling' | 'young' | 'mature';
 
 export function treeStage(state: Pick<GameState, 'day'>, n: GameNode): TreeStage {
   if (isSapling(state, n)) return 'sapling';
-  if (n.amount < N.tree.minHarvest) return 'stump';
-  return n.felled || n.amount < N.tree.matureStock ? 'young' : 'mature';
+  return n.amount < N.tree.matureStock ? 'young' : 'mature';
 }
 
-/** Why a sapling cannot be planted at a point (ground, room, cost), or null if it can. Stumps do not count: planting clears them. */
+/** Why a sapling cannot be planted at a point (ground, room, cost), or null if it can. */
 export function plantProblem(state: GameState, x: number, y: number): string | null {
   const P = N.plant;
-  // Stumps do not count, and are skipped in the query so the index on `state.nodes` is reused.
-  const standingTree = (n: GameNode) => !isStump(n);
-  if (treesNear(state, x, y, P.spacing, standingTree).length) return 'Too close to another tree';
-  if (!isOpenGround(state, x, y, standingTree)) return 'Trees need open meadow here';
+  if (treesNear(state, x, y, P.spacing).length) return 'Too close to another tree';
+  if (!isOpenGround(state, x, y)) return 'Trees need open meadow here';
   const room = balance.placement.nodeRadius.tree;
   if (state.nodes.some((n) => n.kind !== 'tree' && Math.hypot(n.x - x, n.y - y) < room + balance.placement.nodeRadius[n.kind])) return 'Something else is growing there';
   if (!clearOf([...state.plots, ...state.buildings], x, y, room)) return 'Too close to a building or plot';
@@ -428,8 +398,7 @@ export function plantTree(state: GameState, x: number, y: number): string | null
   // Ids come from the state's counter, which only grows, so a removed node's id is never given to a new one.
   state.nextId = Math.max(state.nextId, state.nodes.reduce((m, n) => Math.max(m, n.id), 0) + 1);
   const id = state.nextId++;
-  // Replanting clears only the stumps under the new sapling.
-  state.nodes = state.nodes.filter((n) => !(n.kind === 'tree' && isStump(n) && Math.hypot(n.x - x, n.y - y) < N.plant.footprint / 2));
-  state.nodes.push({ id, kind: 'tree', x, y, amount: N.tree.minHarvest, plantedOn: state.day });
+  // A new array, so the tree index is rebuilt.
+  state.nodes = [...state.nodes, { id, kind: 'tree', x, y, amount: N.tree.minHarvest, plantedOn: state.day }];
   return null;
 }

@@ -32,10 +32,10 @@ describe('beauty score parts', () => {
     expect(beautyScore(bare()).total).toBe(0);
   });
 
-  it('trees near a house add points each, up to a cap per house; far trees, stumps and saplings add none', () => {
+  it('trees near a house add points each, up to a cap per house; far trees and saplings add none', () => {
     const s = bare();
     const h = withHouse(s);
-    s.nodes = [tree(h.x + 2, h.y), tree(h.x - 2, h.y), tree(h.x + 80, h.y + 80), { ...tree(h.x, h.y + 2), amount: 0.5 }];
+    s.nodes = [tree(h.x + 2, h.y), tree(h.x - 2, h.y), tree(h.x + 80, h.y + 80), { ...tree(h.x, h.y + 2), plantedOn: s.day }];
     expect(part(s, 'trees')).toBe(2 * B.treePoints);
     s.nodes = Array.from({ length: B.treesPerHouseMax + 4 }, (_, i) => tree(h.x + 1 + i * 0.1, h.y + 2));
     expect(part(s, 'trees')).toBe(B.treesPerHouseMax * B.treePoints);

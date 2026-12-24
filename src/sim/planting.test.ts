@@ -1,6 +1,6 @@
 import balance from './balance.json';
 import { applyCommand } from './commands';
-import { gatherable, isSapling, plantProblem, regrowForests, saplingSeasonsLeft } from './nodes';
+import { gatherable, isSapling, plantProblem, growSaplings, saplingSeasonsLeft } from './nodes';
 import { nodesInReach } from './nodeWork';
 import { drawPath } from './paths';
 import { deserialize, serialize } from './save';
@@ -12,7 +12,7 @@ import { treesNear, isOpenGround } from './world';
 const P = balance.nodes.plant;
 const YEAR = 4 * balance.daysPerSeason;
 
-/** A game with every tree gone, so planting spots and regrowth are easy to reason about. */
+/** A game with every tree gone, so planting spots and growth are easy to reason about. */
 function bareGame(): GameState {
   const s = createInitialState(1, 'Test');
   s.nodes = s.nodes.filter((n) => n.kind !== 'tree');
@@ -82,7 +82,7 @@ describe('planting trees', () => {
     expect(nodesInReach(s, 'woodcutter')).not.toContain(n);
   });
 
-  it('grows a lone young sapling at the full rate', () => {
+  it('grows a young sapling a little every night', () => {
     const s = bareGame();
     const [x, y] = openSpot(s);
     applyCommand(s, { type: 'plantTree', x, y });
@@ -90,9 +90,9 @@ describe('planting trees', () => {
     const start = n.amount;
     for (let i = 0; i < 10; i++) {
       s.day++;
-      regrowForests(s);
+      growSaplings(s);
     }
-    expect(n.amount - start).toBeCloseTo((10 * balance.nodes.tree.amount) / (balance.nodes.tree.regrowYears * YEAR), 5);
+    expect(n.amount - start).toBeCloseTo((10 * balance.nodes.tree.amount) / (balance.nodes.plant.cuttableYears * YEAR), 5);
   });
 
   it('blocks a path over a young sapling', () => {
@@ -133,36 +133,14 @@ describe('planting trees', () => {
     expect(applyCommand(s, { type: 'plantTree', x, y: y + balance.paths.width / 2 + balance.placement.nodeRadius.tree + 0.05 })).toBeNull();
   });
 
-  it('does not count a sapling as forest for stumps beside it', () => {
-    const s = bareGame();
-    s.nodes = [
-      { id: 1, kind: 'tree', x: 10, y: 10, amount: balance.nodes.tree.matureStock + 1, plantedOn: s.day },
-      { id: 2, kind: 'tree', x: 10.5, y: 10, amount: 0 },
-    ];
-    regrowForests(s);
-    const T = balance.nodes.tree;
-    expect(s.nodes[1].amount).toBeCloseTo((T.amount / (T.regrowYears * YEAR)) * T.loneStumpFactor);
-  });
-
-  it('replants over a stump, clearing it', () => {
+  it('never gives a new sapling the id of a tree that was cut down', () => {
     const s = bareGame();
     const [x, y] = openSpot(s);
-    s.nodes.push({ id: 700, kind: 'tree', x: x + 0.2, y, amount: 0 });
     expect(applyCommand(s, { type: 'plantTree', x, y })).toBeNull();
-    expect(s.nodes.some((n) => n.id === 700)).toBe(false);
-    expect(treesNear(s, x, y, 1)).toHaveLength(1);
-  });
-
-  it('leaves stumps that do not touch the new sapling, and never reuses a freed id', () => {
-    const s = bareGame();
-    const [x, y] = openSpot(s);
-    const top = s.nodes.reduce((m, n) => Math.max(m, n.id), 0);
-    s.nodes.push({ id: top + 100, kind: 'tree', x: x + 0.6, y, amount: 0 });
+    const first = treesNear(s, x, y, 0.01)[0].id;
+    s.nodes = s.nodes.filter((n) => n.id !== first);
     expect(applyCommand(s, { type: 'plantTree', x, y })).toBeNull();
-    expect(s.nodes.some((n) => n.id === top + 100)).toBe(true);
-    s.nodes.push({ id: top + 200, kind: 'tree', x: x - 0.2, y, amount: 0 });
-    expect(applyCommand(s, { type: 'plantTree', x: x + 3, y })).toBeNull();
-    expect(s.nodes.some((n) => n.id === top + 201)).toBe(true);
+    expect(treesNear(s, x, y, 0.01)[0].id).toBeGreaterThan(first);
   });
 
   it('reports the ground problem before the cost', () => {

@@ -159,18 +159,28 @@ describe('trees under fog', () => {
 });
 
 describe('felling a tree in the forest', () => {
-  it('turns it into a stump at once, without waiting for the next day', () => {
+  it('takes it away at once, without waiting for the next day', () => {
     const s = createInitialState(1);
-    const { group, update } = buildTrees(s);
-    const trunks = group.children[0] as THREE.InstancedMesh;
+    const { update, outlineSource } = buildTrees(s);
     update(s);
-    const snapshot = () => Array.from(trunks.instanceMatrix.array);
-    const before = snapshot();
-    const tree = s.nodes.find((n) => n.kind === 'tree' && n.plantedOn === undefined && n.amount > 0)!;
-    tree.amount = 0; // felled mid-day: same day, same node count
+    const tree = s.nodes.find((n) => n.kind === 'tree' && n.plantedOn === undefined)!;
+    s.nodes = s.nodes.filter((n) => n.id !== tree.id); // felled mid-day: same day
     update(s);
-    expect(snapshot()).not.toEqual(before);
+    expect(outlineSource(tree.id)).toBeNull();
   });
+
+  it('leaves every other tree looking as it did when the forest is built again, as after loading a save', () => {
+    const s = createInitialState(1);
+    const wild = s.nodes.filter((n) => n.kind === 'tree' && n.plantedOn === undefined);
+    const kept = wild[wild.length - 1];
+    const look = () => {
+      const t = buildTrees(s).outlineSource(kept.id)!;
+      return [t.scale.x, t.rotation.y];
+    };
+    const before = look();
+    s.nodes = s.nodes.filter((n) => n.id !== wild[0].id);
+    expect(look()).toEqual(before);
+  }, 30_000);
 });
 
 describe('tree selection halo source', () => {

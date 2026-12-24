@@ -16,19 +16,19 @@ describe('forest note in the season summary', () => {
     expect(forestNote(game([{ id: 1, x: 10, amount: 30 }], 1, false))).toBeNull();
   });
 
-  it('says how long the wood lasts when cutting outpaces regrowth', () => {
-    expect(forestNote(game([{ id: 1, x: 10, amount: 30 }], 1))).toMatch(/grows back/i);
+  it('says how long the wood lasts when it is running low', () => {
+    expect(forestNote(game([{ id: 1, x: 10, amount: 30 }], 1))).toMatch(/last about 1 season/i);
   });
 
   it('says when the trees nearby are all gone', () => {
     expect(forestNote(game([{ id: 1, x: 10, amount: 0 }], 1))).toMatch(/no trees|run out/i);
   });
 
-  it('is on the summary only when the forest is shrinking', () => {
+  it('is on the summary only when the wood is running low', () => {
     const s = game([{ id: 1, x: 10, amount: 30 }], 1);
     startSeason(s);
-    expect(s.summary?.forest).toMatch(/grows back/i);
-    const calm = game(Array.from({ length: 200 }, (_, i) => ({ id: i + 1, x: 10 + i * 0.01, amount: 20 })), 1);
+    expect(s.summary?.forest).toMatch(/last about/i);
+    const calm = game(Array.from({ length: 200 }, (_, i) => ({ id: i + 1, x: 10 + i * 0.01, amount: 33 })), 1);
     startSeason(calm);
     expect(calm.summary?.forest).toBeUndefined();
   });

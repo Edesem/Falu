@@ -11,7 +11,7 @@ import { busyToday, returnLent, rollEvent } from './events';
 import { askToSettle, assignHouses, holdDueFestivals, updateNextFestival } from './festival';
 import { dailyGrain, dailyProduction, fonoWarmToday, gainSkill } from './jobs';
 import { winterEvening } from './fono';
-import { regrowForests } from './nodes';
+import { growSaplings } from './nodes';
 import { wakeInCamps } from './positions';
 import { dailyGathering, nightStartOf, runOrders, startDay, stepWork } from './orders';
 import { arriveAtPlaces, dailyPlaces, noticePlaces } from './places';
@@ -32,8 +32,7 @@ export type Delta = Resources & Record<string, number>;
  * tomorrow's stock: what a festival eats or burns on its day is left out on purpose.
  */
 export function dailyDelta(state: GameState): Delta {
-  // The day is played out, in `advanceDay`'s order, on a copy of whatever it changes. Like advanceDay, the work sees
-  // the forest after overnight regrowth.
+  // The day is played out, in `advanceDay`'s order, on a copy of whatever it changes.
   const day: GameState = {
     ...state,
     nodes: state.nodes.map((n) => (n.kind === 'tree' ? { ...n } : n)),
@@ -42,7 +41,6 @@ export function dailyDelta(state: GameState): Delta {
     families: state.families.map((f) => ({ ...f })),
     fono: { ...state.fono },
   };
-  regrowForests(day);
   const produced = dailyProduction(day);
   const fonoWarm = fonoWarmToday(day);
   const gathered = dailyGathering(day);
@@ -84,8 +82,7 @@ export function advanceDay(state: GameState, sightFrom = 0): void {
   revealWalkedDay(state, sightFrom);
   wearWalkedDay(state, sightFrom);
   recoverWear(state);
-  // Forests regrow overnight, before the day's cutting.
-  regrowForests(state);
+  growSaplings(state);
   const produced = dailyProduction(state, true);
   // Asked before the day's wood is stored, so the wool spinners and skill get the answer the spinners got.
   const fonoWarm = fonoCanHeat(state, produced.wood ?? 0);

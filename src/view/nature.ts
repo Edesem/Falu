@@ -109,7 +109,7 @@ export function buildTrees(
   applyFog: (seen: (x: number, z: number) => boolean) => void;
   /** Stands every tree on the land again, after builders levelled a site beside the forest. */
   reseat: (map: GameMap) => void;
-  /** Redraws trees whose stage changed (cut to stumps, regrown to young or mature); cheap when nothing changed. */
+  /** Redraws trees whose stage changed (planted, grown, or cut away); cheap when nothing changed. */
   update: (s: GameState) => void;
   /** The id of the tree node a ray hit on the forest stands for, if any. */
   treeNodeAt: (hit: THREE.Intersection) => number | undefined;
@@ -132,11 +132,11 @@ export function buildTrees(
 } {
   const { width, height } = s.map;
   const spots: TreeSpot[] = [];
-  const rnd = stream(42);
   for (const node of s.nodes) {
     // Planted trees are drawn by the view's own small models, which grow with their age.
     if (node.kind !== 'tree' || node.plantedOn !== undefined) continue;
-    // One node is one tree: cutting it leaves one stump.
+    // One node is one tree. Its size and turn come from its id, so felling a neighbour never changes them.
+    const rnd = stream(node.id);
     spots.push({
       x: node.x,
       y: footingHeight(s.map, node.x, node.y),
@@ -152,6 +152,7 @@ export function buildTrees(
     });
   }
   const density = forestDensity(wildTrees(s.nodes), width, height);
+  const rnd = stream(42);
   // Woods on the hills: dense behind the map's own forest edges, patchy elsewhere.
   // The woods reach as far out, and are as thick, on a large map as on a small one.
   const reach = surroundScale(s.map);
@@ -283,11 +284,10 @@ export function buildTrees(
   /** A tree's opacity in `part` at `now`: fading out of the part it left, in to the one it joined, 1 otherwise. */
   const fadeOf = (part: EzPart, t: TreeSpot, now: number) =>
     t.fadeFrom === undefined ? 1 : fadeValue(t.fadeFrom === part.key, fadeProgress(now, t.fadeStart!));
-  /** Packs the live trees into their variant's instanced meshes and the stumps into the trunk mesh. */
+  /** Packs the live trees into their variant's instanced meshes. */
   const replaceEz = (now = performance.now()) => {
     if (!ez) return;
     for (const part of ez.parts.values()) part.spots = [];
-    const stumps: TreeSpot[] = [];
     const picks: [TreeSpot, EzPart][] = [];
     // The first sort (no focus yet) is not a model change a player could see, so it does not fade.
     const canFade = lodFocus !== null;
@@ -298,11 +298,6 @@ export function buildTrees(
       const tier = tierFor(t.stage, t.hill, t.hill ? !!focus && isNear(t) : isNear(t));
       if (tier === 'none') {
         t.partKey = t.fadeFrom = undefined;
-        continue;
-      }
-      if (tier === 'stump') {
-        t.partKey = t.fadeFrom = undefined;
-        stumps.push(t);
         continue;
       }
       let key = partKey(speciesOf(t.conifer), tier, t.variant, t.hill);
@@ -344,11 +339,9 @@ export function buildTrees(
         spotsOf.set(mesh, part.spots);
       }
     }
-    place(trunks, stumps);
-    trunks.count = stumps.length;
-    trunks.instanceMatrix.needsUpdate = true;
-    trunks.computeBoundingSphere();
-    spotsOf.set(trunks, stumps);
+    // The toy forest's trunks go with its crowns: the models bring their own.
+    trunks.count = 0;
+    spotsOf.set(trunks, []);
     // The pick volume: a tall cylinder round every standing forest tree, so a click on a gap between leaf cards still hits.
     picks.forEach(([t, part], i) => {
       q.setFromAxisAngle(up, t.rot);
@@ -538,7 +531,7 @@ export function buildTrees(
   let seenCount = -1;
   let seenStock = -1;
   const update = (state: GameState) => {
-    // Redrawn on a new day, when nodes appear or vanish mid-day (a stump cleared by planting), or when wood is cut
+    // Redrawn on a new day, when nodes appear or vanish mid-day (a tree felled or planted), or when wood is cut
     // mid-day (stock only falls within a day, so its total changes); a load of an earlier day starts afresh.
     if (state.day < seenDay) stages.clear();
     let stock = 0;
@@ -559,7 +552,7 @@ export function buildTrees(
       }
       changed = true;
     }
-    // A node that is gone (a stump cleared by planting or a path) leaves its spot hidden rather than frozen as a stump.
+    // A felled tree leaves its spot hidden.
     const present = new Set(state.nodes.map((n) => n.id));
     for (const [id, spotList] of byNode)
       if (!present.has(id) && stages.get(id) !== 'gone') {

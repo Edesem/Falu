@@ -192,7 +192,7 @@ describe('the forest once EZ-Tree has loaded', () => {
     expect(total([...meshesOf(trees.group, 'spruce-'), ...meshesOf(trees.group, 'oak-')])).toBe(0);
   });
 
-  it('turns a felled tree into a stump: its tree leaves the draw and a short trunk takes its place', () => {
+  it('takes a felled tree out of the draw, leaving no stump', () => {
     const s = createInitialState(1);
     const trees = buildTrees(s);
     trees.upgrade(lib);
@@ -200,12 +200,11 @@ describe('the forest once EZ-Tree has loaded', () => {
     const parts = [...meshesOf(trees.group, 'spruce-branches'), ...meshesOf(trees.group, 'oak-branches')];
     const trunks = trees.group.children[0] as THREE.InstancedMesh;
     const before = total(parts);
-    const stumps = trunks.count;
-    const tree = s.nodes.find((n) => n.kind === 'tree' && n.plantedOn === undefined && n.amount > 0)!;
-    tree.amount = 0;
+    const tree = s.nodes.find((n) => n.kind === 'tree' && n.plantedOn === undefined)!;
+    s.nodes = s.nodes.filter((n) => n.id !== tree.id);
     trees.update(s);
     expect(total(parts)).toBe(before - 1);
-    expect(trunks.count).toBe(stumps + 1);
+    expect(trunks.count).toBe(0);
   });
 
   it('seats trees on the ground again after reseat', () => {
