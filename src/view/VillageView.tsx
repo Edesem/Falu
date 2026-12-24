@@ -1100,14 +1100,14 @@ export function VillageView() {
       // A selected villager: show a pointing cursor over anything they can be sent to.
       const hasVillagers = selectedVillagerIds(uiRef.current.selection).length > 0;
       renderer.domElement.style.cursor = !tool && hasVillagers && orderTarget(pickAt(e), e) ? 'pointer' : '';
-      if (pressedAt && !sheepDrag.active && !villagerDrag.held && startsBoxDrag(pressedAt, { x: e.clientX, y: e.clientY }, 0, !!tool, e.pointerType)) showBox(e);
+      if (pressedAt && !sheepDrag.active && startsBoxDrag(pressedAt, { x: e.clientX, y: e.clientY }, 0, !!tool, e.pointerType)) showBox(e);
       const followed = hoverPoint(tool, e.pointerType, at, e.buttons);
       lastAt = rememberedPoint(e.pointerType, followed, e.buttons);
       showTool(tool, followed);
     }
 
     // Without a tool, a left press may start a drag that pans the map: select only on a click.
-    let pressedAt: { x: number; y: number; t: number } | null = null;
+    let pressedAt: { x: number; y: number; t: number; onVillager: boolean } | null = null;
     // A right press may start a drag that turns the camera: order only on a click.
     let rightPressedAt: { x: number; y: number } | null = null;
     // A press with a tool in hand may become a drag that moves the map: the tool acts on release.
@@ -1190,7 +1190,7 @@ export function VillageView() {
       }
       // Alt+left-drag pans the map instead of selecting.
       if (e.altKey) return;
-      pressedAt = { x: e.clientX, y: e.clientY, t: e.timeStamp };
+      pressedAt = { x: e.clientX, y: e.clientY, t: e.timeStamp, onVillager: villagerDrag.held };
     }
     // Dragging with the left button and nothing in hand draws a box; letting go selects every villager inside it.
     const boxEl = document.createElement('div');

@@ -117,7 +117,7 @@ function Member({ state, villager: v }: { state: GameState; villager: Villager }
   return (
     <div className="member-line">
       {/* A finger drags by the grip, so that a swipe over the name still scrolls the list; a mouse drags the whole line. */}
-      {draggable && <span className="drag-grip" aria-hidden="true" title="Drag to a job" onPointerDown={(e) => press(e, v.id)} />}
+      {draggable ? <span className="drag-grip" aria-hidden="true" title="Drag to a job" onPointerDown={(e) => press(e, v.id)} /> : <span className="drag-spacer" />}
       <button
         className="member"
         aria-pressed={following}

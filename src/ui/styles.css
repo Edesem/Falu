@@ -809,6 +809,7 @@ body { font: 400 16px/1.35 var(--pixel); color: var(--ink); background: var(--li
 .member-following { grid-column: 2 / -1; display: flex; align-items: center; gap: 6px; }
 
 /* Dragging a villager onto a job (see villagerDrag.ts). */
+.drag-spacer { flex: none; width: 24px; }
 .drag-grip { flex: none; width: 24px; align-self: stretch; min-height: 32px; cursor: grab; touch-action: none; opacity: 0.5;
   background: radial-gradient(circle, currentColor 1.5px, transparent 2px) center / 8px 8px; background-clip: content-box; padding: 6px 4px; }
 .drag-chip { position: fixed; z-index: 100; transform: translate(-50%, calc(-100% - 18px)); pointer-events: none; white-space: nowrap;

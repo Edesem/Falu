@@ -61,7 +61,7 @@ const jobRow = (job: string) => document.querySelector(`[data-drop-job="${job}"]
 const press = (el: Element, pointerType = 'mouse', pointerId = 1) => fireEvent.pointerDown(el, { pointerId, pointerType, button: 0, clientX: 10, clientY: 10 });
 const move = (over: Element | null, pointerId = 1) => {
   under = over;
-  fireEvent.pointerMove(window, { pointerId, clientX: 200, clientY: 200 });
+  fireEvent.pointerMove(window, { pointerId, buttons: 1, clientX: 200, clientY: 200 });
 };
 const release = (pointerId = 1) => fireEvent.pointerUp(window, { pointerId, clientX: 200, clientY: 200 });
 
@@ -169,6 +169,50 @@ describe('dragging a villager from the roster', () => {
     release();
     fireEvent.click(member(name));
     expect(ui.follow).toBeNull();
+  });
+
+  it('counts the left button let go while another is held as the release', () => {
+    const { store, v, name } = show();
+    openFamilies(store, v.familyId);
+    carryToBoard(name);
+    under = jobRow('farmer');
+    // A chorded release comes as a move with the left button no longer among those down.
+    fireEvent.pointerMove(window, { pointerId: 1, buttons: 2, clientX: 200, clientY: 200 });
+    expect(v.job).toBe('farmer');
+    expect(screen.queryByTestId('drag-chip')).toBeNull();
+  });
+
+  it('does not count a click when the button comes up after Escape', async () => {
+    const { store, v, name } = show();
+    openFamilies(store, v.familyId);
+    press(member(name));
+    move(document.body);
+    act(() => void fireEvent.keyDown(window, { key: 'Escape' }));
+    await act(() => new Promise((done) => setTimeout(done, 5))); // the button is still down a while
+    release();
+    fireEvent.click(member(name));
+    expect(ui.follow).toBeNull();
+  });
+
+  it('says so when they work there already', () => {
+    const { store, v, name } = show();
+    openFamilies(store, v.familyId);
+    const field = store.state.buildings.find((b) => b.kind === 'field' && b.done)!;
+    v.job = 'farmer';
+    const canvas = document.body.appendChild(document.createElement('canvas'));
+    villagerDrag.map = { element: canvas, buildingAt: () => field.id };
+    press(member(name));
+    move(canvas);
+    release();
+    canvas.remove();
+    expect(screen.getByText(`${name} already works there`)).toBeTruthy();
+  });
+
+  it('keeps the names of those who cannot be dragged in line with the rest', () => {
+    const { store, v, name } = show();
+    v.age = 3;
+    openFamilies(store, v.familyId);
+    expect(member(name).parentElement!.querySelector('.drag-spacer')).toBeTruthy();
   });
 
   it('gives a child nothing to drag by', () => {

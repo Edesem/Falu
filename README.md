@@ -86,7 +86,7 @@ Play on a computer, or on a tablet. The game is not made for phones: on a phone 
   festivals held) moves the village up with a Renown reward and opens the next
   tier's nodes; nothing is ever lost. Click a villager or building for its card.
   In Families each family is one line; click it to see its people, and click a name to lock the camera onto them (or use Follow on their card). Turning and zooming keep them in view; moving the view, or clicking the name again, lets go.
-  Drag a villager (in the village, or by their name in Families) onto a row of the job board or onto a building to give them that work; holding them over the Jobs button opens the board. On a touch screen, drag a name by the grip beside it.
+  Drag a villager (in the village, or by their name in Families) onto a row of the job board or onto a building to give them that work; holding them over the Jobs button opens the board. On a touch screen, drag a name by the grip beside it. A left-drag that starts on a villager carries them, so start a selection box on open ground.
   ☰ in the top bar holds sound, Cozy mode, save, load and new game.
 - Space pauses and resumes. H shows or hides the name over every villager and the family name over every house (on by default). The game has one speed. WASD, the arrow keys or
   middle-drag move around (a finger drag on a touch screen too); right-drag rotates and scroll zooms. Two fingers pinch to zoom and turn.

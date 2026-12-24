@@ -54,6 +54,8 @@ function targetAt(x: number, y: number): DropTarget | null {
 
 function onMove(e: PointerEvent) {
   if (!press || e.pointerId !== press.pointerId) return;
+  // Let go while another button is held, the left button's release comes as a move without it.
+  if (!(e.buttons & 1)) return onUp(e);
   const at = { x: e.clientX, y: e.clientY };
   if (!drag && isClick(press.start, at)) return;
   publish({ villagerId: press.villagerId, ...at, target: targetAt(at.x, at.y) });
@@ -72,14 +74,14 @@ function onCancel(e: PointerEvent) {
 
 /** A second finger makes a pinch of it: the drag is given up. */
 function onOtherPress(e: PointerEvent) {
-  if (press && e.pointerId !== press.pointerId) end();
+  if (press && e.pointerId !== press.pointerId) giveUp();
 }
 
 function onKey(e: KeyboardEvent) {
   if (e.key !== 'Escape' || !drag) return;
   // Escape ends the drag only, not the panel under it.
   e.stopImmediatePropagation();
-  end();
+  giveUp();
 }
 
 /** A drag that ends where it began must not count as a click on what it began on. */
@@ -87,7 +89,14 @@ function swallow(e: MouseEvent) {
   e.stopImmediatePropagation();
   e.preventDefault();
 }
+/** The browser reports the click just after the release. */
+let lifting: ReturnType<typeof setTimeout> | undefined;
+const afterRelease = () => {
+  lifting = setTimeout(allowClicks, 0);
+};
 function allowClicks() {
+  clearTimeout(lifting); // a timer left by this drag must not lift the next one's guard
+  window.removeEventListener('pointerup', afterRelease, true);
   window.removeEventListener('click', swallow, true);
   window.removeEventListener('pointerdown', allowClicks, true);
 }
@@ -102,7 +111,8 @@ function listen(on: boolean) {
   set.call(window, 'blur', end);
 }
 
-function end() {
+/** Ends the press. `stillDown` when it is given up with the button or finger still on the screen. */
+function finish(stillDown: boolean) {
   const wasDragged = !!drag;
   press = null;
   listen(false);
@@ -110,8 +120,11 @@ function end() {
   if (!wasDragged) return;
   window.addEventListener('click', swallow, true);
   window.addEventListener('pointerdown', allowClicks, true);
-  setTimeout(allowClicks, 0);
+  if (stillDown) window.addEventListener('pointerup', afterRelease, true);
+  else afterRelease();
 }
+const end = () => finish(false);
+const giveUp = () => finish(true);
 
 export const villagerDrag = {
   /** The village view's canvas, and the building (or plot) under a spot on it. */

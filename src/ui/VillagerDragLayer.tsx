@@ -27,9 +27,11 @@ export function VillagerDragLayer() {
     villagerDrag.onDrop = (villagerId, target) => {
       const { dayFraction, state } = game;
       if ('job' in target) return notify(game.dispatch({ type: 'setJob', villagerId, job: target.job, dayFraction }));
-      const refusal = game.dispatch({ type: 'assignVillager', villagerId, buildingId: target.buildingId, dayFraction });
       const v = state.villagers.find((x) => x.id === villagerId);
-      if (refusal !== null || !v) return notify(refusal);
+      const before = v && { job: v.job, task: v.task };
+      const refusal = game.dispatch({ type: 'assignVillager', villagerId, buildingId: target.buildingId, dayFraction });
+      if (refusal !== null || !v || !before) return notify(refusal);
+      if (v.job === before.job && v.task === before.task) return notify(`${fullName(state, v)} already works there`);
       // Which job a building gives is not to be seen on the map, so it is said.
       notify(v.task?.type === 'build' ? `${fullName(state, v)} is off to build` : `New job for ${fullName(state, v)}: ${JOB_LABELS[v.job]}`);
     };

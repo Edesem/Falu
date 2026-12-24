@@ -32,4 +32,8 @@ describe('drag-box selection', () => {
     expect(startsBoxDrag(down, { x: 30, y: 10 }, 0, false, 'touch')).toBe(false);
     expect(startsBoxDrag(null, { x: 30, y: 10 }, 0, false, 'mouse')).toBe(false);
   });
+
+  it('never starts a box from a press on a villager, even once their drag is given up', () => {
+    expect(startsBoxDrag({ x: 10, y: 10, onVillager: true }, { x: 30, y: 10 }, 0, false, 'mouse')).toBe(false);
+  });
 });
