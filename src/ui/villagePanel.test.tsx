@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, describe, expect, it } from 'vitest';
 import { addFame } from '../sim/fame';
 import { TIERS } from '../sim/progression';
+import { unlockBuilding } from '../sim/unlocks';
 import { createFullVillage, createInitialState, type GameState } from '../sim/state';
 import { GameStore } from '../sim/store';
 import { addFinishedChurch, addHeldFestival } from '../sim/testing/identity';
@@ -158,7 +159,7 @@ describe('People tab', () => {
     const needs = () => within(screen.getByRole('list', { name: 'To claim Hungarian identity' })).getAllByRole('listitem').map((li) => li.textContent);
     expect(needs()).toEqual([
       'Done: 60% of the people are Hungarian',
-      'Missing: A Hungarian church (Reformed, Roman Catholic or Unitarian)',
+      'Missing: A Hungarian church (Reformed, Roman Catholic or Unitarian)A Large village can learn Churches in Know-how',
       'Missing: A festival on their calendar held',
     ]);
     expect(screen.queryByRole('button', { name: /^Claim / })).toBeNull();
@@ -171,6 +172,18 @@ describe('People tab', () => {
       store.dispatch({ type: 'claimIdentity', culture: 'hungarian' });
     });
     expect(screen.queryByRole('list', { name: /^To claim/ })).toBeNull();
+  });
+
+  it('says how churches are learned while the village cannot build one yet', () => {
+    const { store } = setup((s) => void (s.progression.taken = []), createInitialState(1));
+    openVillageTab('People');
+    const list = () => screen.getByRole('list', { name: /^To claim/ }).textContent;
+    expect(list()).toMatch(/Large village can learn Churches in Know-how/);
+    cleanup();
+    unlockBuilding(store.state, 'reformedChurch');
+    setup(undefined, store.state);
+    openVillageTab('People');
+    expect(list()).not.toMatch(/Know-how/);
   });
 
   it('says what share the leading culture needs while none has it', () => {

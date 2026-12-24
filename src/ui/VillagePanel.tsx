@@ -4,7 +4,7 @@ import { beautyScore, type BeautyPart } from '../sim/beauty';
 import { activePerks, canClaim, cultureMix, CULTURES, identityNeeds, recoveryBonus, romaMusicians } from '../sim/cultures';
 import { fameName, fameProducts, fameProgress, MAX_FAME_LEVEL } from '../sim/fame';
 import { AMBITION_TEMPLATES, ambitionProgress, availableAmbitions } from '../sim/goals';
-import { TIERS, tierProgress, type Progress } from '../sim/progression';
+import { isUnlocked, nodeGranting, TIERS, tierProgress, type Progress } from '../sim/progression';
 import type { GameState } from '../sim/state';
 import { goodName, visibleProducts } from '../sim/workshops';
 import { Icon, type IconName } from './icons';
@@ -218,6 +218,8 @@ function People() {
   // The leading culture's checklist: only it can reach the share, so it is the one a claim would be for.
   const leading = cultures.find((c) => mix[c] > 0);
   const needs = leading && leading !== state.identity && !canClaim(state, leading) ? identityNeeds(state, leading) : undefined;
+  // All churches are opened by one Know-how node, so any of them speaks for the lot.
+  const churchNode = isUnlocked(state, 'reformedChurch') ? undefined : nodeGranting('reformedChurch')!;
   const title = state.identity ? `${CULTURE_LABELS[state.identity]} village` : claimable(state) ? 'Ready for an identity' : 'Mixed village';
   return (
     <>
@@ -260,6 +262,11 @@ function People() {
                 <span>
                   <span className="sr-only">{n.met ? 'Done: ' : 'Missing: '}</span>
                   {n.text}
+                  {n.id === 'church' && !n.met && churchNode && (
+                    <span className="vm-under">
+                      A {TIERS[churchNode.tier].name.en} can learn {churchNode.name} in Know-how
+                    </span>
+                  )}
                 </span>
               </li>
             ))}
