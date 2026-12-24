@@ -1,13 +1,14 @@
 import balance from './balance.json';
 import { addBuilding } from './building';
-import { bedtimeOf } from './bedtime';
 import { applyCommand } from './commands';
 import { stepWork } from './orders';
 import { deserialize, serialize } from './save';
 import { hoursOf, hoursOn } from './dayHours';
-import { villagerPosition } from './positions';
-import { createFullVillage } from './state';
-import { DUSK_REFUSAL, GameStore, msAtDayFraction } from './store';
+import { partsAt, villagerPosition } from './positions';
+import { createFullVillage, type GameState } from './state';
+import { memoryStorage } from './testing/memoryStorage';
+import { clockHour } from '../view/daylight';
+import { DUSK_REFUSAL, GameStore } from './store';
 import { ambienceLevels } from '../audio/ambience';
 import { FESTIVALS, setFestivalCalendar } from './festival';
 
@@ -22,6 +23,27 @@ function winterStore() {
   const g = new GameStore(s);
   g.setSpeed('normal');
   return g;
+}
+
+/** A storage holding one save of this village, at dawn. */
+function saved(state: GameState) {
+  const storage = memoryStorage();
+  new GameStore(state).save(storage);
+  return storage;
+}
+
+/** Real milliseconds from the end of work to the next morning. */
+function eveningMs(g: GameStore): number {
+  const day = g.state.day;
+  g.setSpeed('normal');
+  for (let t = 0; t < 200_000 && g.dayFraction < hoursOn(day).leaveWork; t += 100) g.elapse(100);
+  expect(g.dayFraction).toBeGreaterThanOrEqual(hoursOn(day).leaveWork);
+  let ms = 0;
+  while (g.state.day === day && ms < 200_000) {
+    g.elapse(100);
+    ms += 100;
+  }
+  return ms;
 }
 
 describe('the hours of a winter day', () => {
@@ -42,10 +64,8 @@ describe('the hours of a winter day', () => {
     }
   });
 
-  it('gives the longer evening to the fonó', () => {
-    const winter = hoursOf('winter');
-    const usual = hoursOf('spring');
-    expect(winter.partAt - winter.gatherAt).toBeGreaterThan(usual.partAt - usual.gatherAt);
+  it('sends the winter company home by seven in the evening', () => {
+    expect(clockHour(hoursOf('winter').partAt, 'winter')).toBeLessThanOrEqual(19);
   });
 
   it('refuses orders from the winter dusk on', () => {
@@ -55,12 +75,47 @@ describe('the hours of a winter day', () => {
     expect(g.dispatch({ type: 'setJob', villagerId: id, job: 'idle' })).toBe(DUSK_REFUSAL);
   });
 
-  it('plays the dark winter evening out before the night is fast-forwarded', () => {
+  it.each([false, true])('hurries through the winter evening once work stops (fonó open: %s)', (fonoLit) => {
     const g = winterStore();
-    g.elapse(msAtDayFraction(hoursOf('winter').restAt) - 100);
-    expect(g.state.day).toBe(WINTER + 3);
-    expect(g.dayFraction).toBeCloseTo(hoursOf('winter').restAt, 2);
-    expect(bedtimeOf(g.state)).toBeGreaterThanOrEqual(hoursOf('winter').restAt);
+    if (fonoLit) {
+      addBuilding(g.state, 'spinningHouse', { x: 30, y: 30, rot: 0 }, { done: true });
+      g.state.fono.warm = true;
+      g.load(saved(g.state)); // the night's pace is fixed at dawn, so start the day afresh
+    }
+    expect(eveningMs(g)).toBeLessThan(15_000);
+  });
+
+  it('keeps the company out until nine on a festival night', () => {
+    setFestivalCalendar(FESTIVALS.filter((f) => f.id === 'carolling'));
+    const s = createFullVillage();
+    s.day = WINTER + 3;
+    expect(partsAt(s)).toBe(hoursOf('winter').partAt);
+    s.festival.history = [{ day: s.day, id: 'carolling', held: true } as NonNullable<typeof s.festival.history>[number]];
+    expect(clockHour(partsAt(s), 'winter')).toBeGreaterThan(21);
+  });
+
+  it('plays a festival evening at the ordinary pace', () => {
+    setFestivalCalendar(FESTIVALS.filter((f) => f.id === 'carolling'));
+    const g = winterStore();
+    g.state.festival.history = [{ day: g.state.day, id: 'carolling', held: true } as NonNullable<typeof g.state.festival.history>[number]];
+    g.load(saved(g.state));
+    g.setSpeed('normal');
+    expect(eveningMs(g)).toBeGreaterThan(20_000);
+  });
+
+  it('comes back at the same moment of a hurried evening from a save', () => {
+    const g = winterStore();
+    const h = hoursOf('winter');
+    for (let t = 0; t < 200_000 && g.dayFraction < (h.leaveWork + h.partAt) / 2; t += 100) g.elapse(100);
+    const storage = memoryStorage();
+    g.save(storage);
+    const loaded = new GameStore();
+    expect(loaded.load(storage)).toBe(true);
+    expect(loaded.dayFraction).toBeCloseTo(g.dayFraction, 6);
+    g.elapse(500);
+    loaded.setSpeed('normal');
+    loaded.elapse(500);
+    expect(loaded.dayFraction).toBeCloseTo(g.dayFraction, 6);
   });
 
   it('lets the birds fall silent at the winter sunset', () => {

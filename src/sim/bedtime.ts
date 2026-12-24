@@ -1,4 +1,4 @@
-import { hoursOn, leaveWorkOn } from './dayHours';
+import { leaveWorkOn } from './dayHours';
 import { bedOf, nightStartOf } from './orders';
 import { villagerPosition } from './positions';
 import type { GameState, Villager } from './state';
@@ -24,15 +24,10 @@ export function allIndoors(s: GameState, dayFraction: number): boolean {
 }
 
 /**
- * The day fraction at which the last villager goes in, from which the rest of the day is fast-forwarded, but no sooner
- * than the season's `restAt`. Asked once the working day is over: nobody can be given a new order after that. A village
- * with nowhere to sleep keeps the usual night.
+ * The day fraction at which the last villager goes in, from which the rest of the day is fast-forwarded. Asked once the
+ * working day is over: nobody can be given a new order after that. A village with nowhere to sleep keeps the usual night.
  */
 export function bedtimeOf(s: GameState): number {
-  return Math.max(hoursOn(s.day).restAt, lastInAt(s));
-}
-
-function lastInAt(s: GameState): number {
   const going = sleepers(s);
   if (going.length === 0) return nightStartOf(s);
   const allIn = (f: number) => going.every((v) => isIndoors(s, v, f));

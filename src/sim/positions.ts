@@ -149,6 +149,12 @@ const walkLength = (s: GameState, a: Spot, b: Spot): number => travelLength(s.ma
 const { atWork: AT_WORK } = WORK_DAY;
 // The evening company (fonó, carol singers, festival) meets at `gatherAt` and parts at `partAt` (`dayHours.ts`): those
 // with further to walk come later, and everyone walks home at a walking pace.
+/** The fraction of today at which the evening's company breaks up: later when there is a festival. */
+export function partsAt(s: GameState): number {
+  const h = hoursOn(s.day);
+  return festivalIdToday(s) ? h.festivalPartAt : h.partAt;
+}
+
 /** Where one of the evening's company stands round the fonó, spread out so nobody shares a spot. */
 function fonoSpot(s: GameState, v: Villager): Point | null {
   if (!fonoOpen(s) || !attendsFono(v)) return null;
@@ -203,7 +209,7 @@ export function carolRoute(s: GameState): Point[] {
 
 /** Whether this villager is out carolling at this fraction of the day: a singer, on a day a festival that walks house to house was held, between the fonó hour and the walk home. */
 export function carolling(s: GameState, v: Villager, dayFraction: number): boolean {
-  if (v.task?.type === 'go' || dayFraction < hoursOn(s.day).gatherAt || dayFraction >= hoursOn(s.day).partAt) return false;
+  if (v.task?.type === 'go' || dayFraction < hoursOn(s.day).gatherAt || dayFraction >= partsAt(s)) return false;
   return singsToday(s, v.id) && carolRoute(s).length > 0;
 }
 
@@ -226,7 +232,8 @@ function carolSpot(s: GameState, v: Villager, dayFraction: number, begins = hour
   if (route.length === 0) return null;
   const lengths = (round.lengths ??= route.slice(1).map((p, i) => walkLength(s, route[i], p)));
   const total = lengths.reduce((a, b) => a + b, 0);
-  const { gatherAt, partAt } = hoursOn(s.day);
+  const { gatherAt } = hoursOn(s.day);
+  const partAt = partsAt(s);
   const evening = partAt - gatherAt;
   const out = Math.min(evening, Math.max(0, Math.min(dayFraction, partAt) - begins));
   let walked = out * Math.min(walkUnitsPerDay(s), total / evening);
@@ -253,14 +260,14 @@ function greenSpot(s: GameState, v: Villager): Point | null {
 
 /** Whether this villager is dancing at the green at this fraction of the day: the young singles and the musicians, while the gathering lasts. */
 export function festivalDancing(s: GameState, v: Villager, dayFraction: number): boolean {
-  if (!festivalGathering(s, v) || dayFraction < hoursOn(s.day).gatherAt || dayFraction >= hoursOn(s.day).partAt) return false;
+  if (!festivalGathering(s, v) || dayFraction < hoursOn(s.day).gatherAt || dayFraction >= partsAt(s)) return false;
   return v.job === 'musician' || (v.age >= balance.fono.minAge && isYoung(v));
 }
 
 /** Whether this villager wears a carnival mask at this fraction of the day: from leaving work to the end of the evening. */
 export function festivalMasked(s: GameState, v: Villager, dayFraction: number): boolean {
   const id = festivalIdToday(s);
-  if (!id || !festivalById(id).masks || !festivalEvening(s, v, dayFraction) || dayFraction >= hoursOn(s.day).partAt) return false;
+  if (!id || !festivalById(id).masks || !festivalEvening(s, v, dayFraction) || dayFraction >= partsAt(s)) return false;
   return preparedToday(s, 'masks') || festivalDancing(s, v, Math.max(dayFraction, hoursOn(s.day).gatherAt));
 }
 
@@ -392,7 +399,8 @@ function routePosition(s: GameState, v: Villager, dayFraction: number, atYard: b
 }
 
 function routinePosition(s: GameState, v: Villager, dayFraction: number, house: Point, home: Point, bed?: Spot): Point {
-  const { leaveWork, gatherAt, partAt } = hoursOn(s.day);
+  const { leaveWork, gatherAt } = hoursOn(s.day);
+  const partAt = partsAt(s);
   // Someone left standing by a finished building waits there through the day, and only goes home to sleep.
   if (staysPut(s, v)) house = home = [v.stay!.x, v.stay!.y];
   let workAt = workPosition(s, v);
