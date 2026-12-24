@@ -296,7 +296,7 @@ describe('the build menu on a phone', () => {
 
 describe('market day with many goods', () => {
   it('scrolls the goods under a fixed header beside the villages, so the foot stays in view', () => {
-    expect(css).toMatch(/@media \(min-width: 661px\) \{[^@]*\.goods-scroll \{[^}]*overflow-y: auto/);
+    expect(css).toMatch(/@media \(min-width: 661px\) and \(min-height: 561px\) \{[^@]*\.goods-scroll \{[^}]*overflow-y: auto/);
     expect(css).toMatch(/\.goods-scroll thead th \{[^}]*position: sticky/);
   });
 });

@@ -819,7 +819,8 @@ function orchard(g: THREE.Group, b: Building, look: BuildingLook, fill: number):
   const leaf = look.season === 'autumn' ? '#8f8a2e' : look.season === 'spring' ? '#6f9e42' : '#4f8a34';
   for (let i = 0; i < planted; i++) {
     const x = -b.w / 2 + (Math.floor(i / n) + 0.5) * (b.w / n);
-    const z = -b.h / 2 + ((i % n) + 0.5) * (b.h / n);
+    // The rows stand back from the front, where the growers work (`slotPoint`).
+    const z = b.h * (-0.15 + (i % n) * 0.27);
     part(trees, cyl(0.025, 0.035, trunk, 6), mat('#6b4a30'), x, trunk / 2, z);
     if (look.season === 'winter') {
       for (const lean of [-0.6, 0.6]) part(trees, box(0.014, r, 0.014), mat('#6b4a30'), x - lean * r * 0.3, trunk + r * 0.3, z, [0, 0, lean]);
