@@ -186,6 +186,20 @@ describe('People tab', () => {
     expect(list()).not.toMatch(/Know-how/);
   });
 
+  it('says what is still asked for churches once the village is large enough', () => {
+    const { store } = setup((s) => void ((s.progression.taken = []), (s.progression.tier = 2), (s.built.house = 2)), createInitialState(1));
+    openVillageTab('People');
+    const list = () => screen.getByRole('list', { name: /^To claim/ }).textContent;
+    expect(list()).toMatch(/To learn Churches in Know-how: build 5 new houses \(2\/5\)/);
+    expect(list()).not.toMatch(/Large village/);
+    cleanup();
+    store.state.built.house = 5;
+    setup(undefined, store.state);
+    openVillageTab('People');
+    expect(list()).toMatch(/Churches are ready to learn in Know-how \(8 Renown\)/);
+    expect(list()).not.toMatch(/Large village/);
+  });
+
   it('says what share the leading culture needs while none has it', () => {
     setup();
     openVillageTab('People');
