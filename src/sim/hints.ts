@@ -35,6 +35,7 @@ export function hints(state: GameState): string[] {
     if (wool.batches <= 0 && wool.reason === 'no wool') out.push('Your wool spinners have no wool: shepherds at a sheepfold shear it, but not in winter.');
   }
   if (houses < 2) out.push('Gather wood and stone, and build a second house on an empty plot so another family can settle.');
+  if (state.day < days && !has('field')) out.push('Food is short until berries ripen in summer: build a field and put farmers on it.');
   if (state.day < winterStarts) {
     const wood = winterWoodNeed(state);
     out.push(`Winter is coming in ${winterStarts - state.day} days. You’ll need about ${wood} wood to stay warm.`);
