@@ -4,7 +4,7 @@ Models for the game are built from code, so they can be changed by editing a scr
 
 ## Long house (`longhouse.py`)
 
-A traditional whitewashed long house with a steep thatched roof, a boarded gable with carved edge boards and a posted porch. Output: `public/models/longhouse.glb` (about 5,700 triangles, 8 materials).
+A traditional whitewashed long house with a steep hipped roof of thatch, rolled straw down the hips, and a posted porch. Output: `public/models/longhouse.glb` (about 6,400 triangles, 8 materials).
 
 ```bash
 python3.13 -m venv /tmp/bpy-venv

@@ -26,6 +26,7 @@ describe('the style of the land', () => {
     for (let seed = 1; seed < 20; seed++) {
       expect(localStyle(village('Kalotaszeg', seed))).toBe('kalotaszeg');
       expect(localStyle(village('Székelyföld', seed))).toBe('szekely');
+      expect(localStyle(village('Maros-Küküllő', seed))).toBe('marosKukullo');
       expect(['mezoseg', 'szek']).toContain(localStyle(village('Mezőség', seed)));
     }
     expect(new Set(Array.from({ length: 30 }, (_, seed) => localStyle(village('Mezőség', seed))))).toEqual(new Set(['mezoseg', 'szek']));

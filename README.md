@@ -72,7 +72,8 @@ Play on a computer, or on a tablet. The game is not made for phones: on a phone 
   Neighbours have good and bad harvests, which change what they sell and want.
   The Region panel (key 8) shows the ones you know on a small map. Lend a few
   hands when one asks, and a good friend will send food in a hungry time. With a neighbour on good terms you can build
-  a road or bridge together, for better trade with them.
+  a road or bridge together, for better trade with them. A mixed village can
+  also carry deals between neighbours for a fee.
   Some seasons are poor for trade and neighbours pay less, a Roma village most
   of all. A Roma musician can be hired out for coins for a couple of days.
   Each unit you sell fetches a little less than the last, and sell prices fall

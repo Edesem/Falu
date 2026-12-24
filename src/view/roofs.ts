@@ -72,7 +72,7 @@ const THICKNESS = 0.035;
 type Corner = [number, number, number];
 
 /** The roof's skin: the faces given (seen from above), made thick and closed round their open edges. */
-function slab(faces: Corner[][]): THREE.BufferGeometry {
+function slab(faces: Corner[][], endwise = false): THREE.BufferGeometry {
   const pos: number[] = [];
   const uv: number[] = [];
   const key = (c: Corner) => c.map((n) => n.toFixed(4)).join();
@@ -93,7 +93,7 @@ function slab(faces: Corner[][]): THREE.BufferGeometry {
     const [ys, xs, zs] = [face.map((c) => c[1]), face.map((c) => c[0]), face.map((c) => c[2])];
     const [y0, rise] = [Math.min(...ys), Math.max(...ys) - Math.min(...ys)];
     // A side slope falls along x and runs along z; a hip end the other way round.
-    const sideways = Math.max(...zs) - Math.min(...zs) > 1e-6 && face.every((c) => c[0] >= -1e-6 || Math.max(...xs) <= 1e-6);
+    const sideways = !endwise && Math.max(...zs) - Math.min(...zs) > 1e-6 && face.every((c) => c[0] >= -1e-6 || Math.max(...xs) <= 1e-6);
     const at = (c: Corner): [number, number] => [(c[1] - y0) / (rise || 1), sideways ? c[2] : c[0]];
     const up = (c: Corner): Corner => [c[0], c[1] + THICKNESS, c[2]];
     for (let i = 1; i + 1 < face.length; i++) {
@@ -135,6 +135,8 @@ export function hippedRoof(
   cover = 1,
   front = overhang,
   hip = 0,
+  /** The street corners that carry their eave round, by side (see below). */
+  corners: (-1 | 1)[] = [-1, 1],
 ): void {
   const eave = (hw + overhang) * cover;
   const top = wallTop + rise;
@@ -161,6 +163,16 @@ export function hippedRoof(
     return slab([side(1), side(-1), cap(z0, street.half, street), cap(z1, -yard.half, yard)]);
   });
   part(g, geometry, roof).name = 'roofSlope';
+  // Where a full hip's street eave stops short of the side eaves (at the wall, say), its corners still carry round them.
+  if (hip >= 1 && street.from - low > 1e-4) {
+    const back = (street.from - low) / pitch;
+    for (const s of corners) {
+      const corner = geo(`hipReturn${[s, hw, len, wallTop, rise, overhang, cover, front]}`, () =>
+        slab([[[s * eave, low, z0], [s * eave, low, z0 - back], [s * street.half, street.from, z0]]], true),
+      );
+      part(g, corner, roof).name = 'roofReturn';
+    }
+  }
   // What is left of the gable under each sloping end.
   for (const [at, { from }] of [[-1, street], [1, yard]] as const) {
     const height = +(from - wallTop).toFixed(3);
