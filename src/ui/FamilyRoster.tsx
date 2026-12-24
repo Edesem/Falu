@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { calendarOf } from '../sim/calendar';
+import { isLent } from '../sim/events';
 import { fullName } from '../sim/names';
 import { ageGroupOf, type Family, type GameState, type Villager } from '../sim/state';
 import { familyMood, type Mood } from '../sim/winter';
@@ -109,7 +110,7 @@ function Member({ state, villager: v }: { state: GameState; villager: Villager }
   const { follow, followVillager } = useUi();
   const following = follow?.id === v.id;
   const age = ageGroupOf(v);
-  const what = age === 'child' ? 'Child' : age === 'elder' && v.job === 'idle' ? 'Elder' : JOB_LABELS[v.job];
+  const what = age === 'child' ? 'Child' : isLent(state, v.id) ? 'Away' : age === 'elder' && v.job === 'idle' ? 'Elder' : JOB_LABELS[v.job];
   return (
     <button className="member" aria-pressed={following} title={following ? 'Stop following' : 'Follow with the camera'} onClick={() => followVillager(following ? null : v.id)}>
       <Icon name={age === 'child' ? 'child' : v.job} />

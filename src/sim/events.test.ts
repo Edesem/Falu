@@ -267,6 +267,17 @@ describe('effects', () => {
     expect(s.events.away).toHaveLength(0);
   });
 
+  it('lend: a worker whose place was taken while they were away comes back idle, and the log says so', () => {
+    const s = fresh();
+    const adult = s.villagers.find((v) => ageGroupOf(v) === 'adult')!;
+    adult.job = 'miner'; // no quarry, so no place to come back to
+    run([{ kind: 'lend', count: s.villagers.length, days: 1 }], s);
+    advanceDay(s);
+    expect(s.events.away).toHaveLength(0);
+    expect(adult.job).toBe('idle');
+    expect(s.log.some((e) => e.text.includes(adult.name) && e.text.includes('no place'))).toBe(true);
+  });
+
   it('lend: takes people off a hand order too, and gives the order back when they return', () => {
     const s = fresh();
     const tree = s.nodes.find((n) => n.kind === 'tree' && n.amount > 5)!;
