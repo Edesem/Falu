@@ -8,7 +8,6 @@ import { calendarOf, SEASONS, YEAR_DAYS } from './calendar';
 import { competes } from './competition';
 import { isLent, lendVillager } from './events';
 import { fameLevel, fameProducts, recordPrize } from './fame';
-import { askToSettle } from './festival';
 import { fortuneOf } from './fortune';
 import { befriend } from './friendship';
 import { foundNeighbours } from './neighbourSites';
@@ -44,13 +43,19 @@ export interface FairRecord {
 export const contests = (): string[] => [...fameProducts(), DANCE];
 export const contestName = (contest: string): string => (contest === DANCE ? 'dance' : goodName(contest).toLowerCase());
 
-/** This year's fair while it is still to come (or is today); hosted by the known neighbours in turn. */
+/**
+ * This year's fair while it is still to come (or is today). Those known when the year began host in turn, so finding
+ * another village does not move a fair already announced; with none known then, the first one found hosts.
+ */
 export function fairInfo(state: GameState): { day: number; year: number; host: number; daysLeft: number } | undefined {
   const { year } = calendarOf(state.day);
   const day = (year - 1) * YEAR_DAYS + SEASONS.indexOf('summer') * balance.daysPerSeason + F.day - 1;
   const found = foundNeighbours(state);
   if (!competes(state) || year < F.firstYear || state.day > day || !found.length) return undefined;
-  return { day, year, host: found[(year - F.firstYear) % found.length], daysLeft: day - state.day };
+  const foundOn = (i: number) => state.neighbours[i].foundOn!;
+  const known = found.filter((i) => foundOn(i) < (year - 1) * YEAR_DAYS);
+  const host = known.length ? known[(year - F.firstYear) % known.length] : found.reduce((a, b) => (foundOn(b) < foundOn(a) ? b : a));
+  return { day, year, host, daysLeft: day - state.day };
 }
 
 const musicians = (state: GameState) => state.villagers.filter((v) => v.job === 'musician' && !isLent(state, v.id));
@@ -184,8 +189,6 @@ export function judgeFair(state: GameState): void {
     } else if (r.place === 2) grantRenown(state, F.renown.second, `second in the ${contestName(r.contest)} at the fair`);
   }
   for (const i of foundNeighbours(state)) befriend(state, i, F.friendship, 'fair', 'We met at the regional fair.');
-  // Word of a win gets about, and a family may come to see for itself.
-  if (record.results.some((r) => r.place === 1)) askToSettle(state);
 }
 
 export function regionalFairDay(state: GameState): void {

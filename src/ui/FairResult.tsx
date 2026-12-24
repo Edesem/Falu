@@ -22,7 +22,13 @@ export function FairResult() {
             </li>
           ))}
         </ul>
-        <button autoFocus onClick={() => game.dispatch({ type: 'dismissFair' })}>
+        <button
+          autoFocus
+          onClick={() => {
+            game.dispatch({ type: 'dismissFair' });
+            if (!game.awaitingPlayer()) game.resume();
+          }}
+        >
           Close
         </button>
       </div>

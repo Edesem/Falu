@@ -74,6 +74,7 @@ describe('the fair result card', () => {
     expect(rows[1]).toContain(store.state.neighbours[1].name.replace(/^The /, 'the '));
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog')).toBeNull();
+    expect(store.speed).toBe('normal');
   });
 
   it('waits while a season card is open', () => {

@@ -68,6 +68,18 @@ describe('the fair day', () => {
     const hosts = [2, 3, 4, 5].map((year) => fairInfo(village((year - 1) * YEAR_DAYS + DAYS))!.host);
     expect(hosts).toEqual([0, 1, 2, 0]);
   });
+
+  it('keeps the year’s host when another village is found', () => {
+    for (const year of [2, 3, 4]) {
+      const s = village((year - 1) * YEAR_DAYS + DAYS);
+      delete s.neighbours[0].foundOn;
+      delete s.neighbours[2].foundOn;
+      const host = fairInfo(s)!.host;
+      s.neighbours[0].foundOn = s.day;
+      s.neighbours[2].foundOn = s.day;
+      expect(fairInfo(s)!.host).toBe(host);
+    }
+  });
 });
 
 describe('entering', () => {
@@ -211,6 +223,16 @@ describe('the result', () => {
     expect(store.awaitingPlayer()).toBe(true);
     store.dispatch({ type: 'dismissFair' });
     expect(store.awaitingPlayer()).toBe(false);
+  });
+
+  it('does not hold up the days a dev skip runs through', () => {
+    const s = village();
+    enter(s, 'cheese');
+    s.events.days = [FAIR_2 + 3]; // an event due after the card has come
+    const store = new GameStore(s);
+    store.skipDays(FAIR_2 - s.day + 5);
+    expect(store.state.events.days).not.toContain(FAIR_2 + 3);
+    expect(store.state.regional?.card).toBeDefined(); // still there to read
   });
 
   it('is forgotten when competition goes off', () => {
