@@ -46,4 +46,19 @@ describe('Minimap', () => {
     context.mockRestore();
     vi.unstubAllGlobals();
   });
+
+  it('marks a neighbouring village once it is found, and not before', () => {
+    const store = new GameStore();
+    const [n] = store.state.neighbours;
+    render(
+      <GameProvider store={store}>
+        <UiProvider>
+          <Minimap />
+        </UiProvider>
+      </GameProvider>,
+    );
+    expect(screen.queryByRole('button', { name: `${n.name}: show` })).toBeNull();
+    act(() => store.revealMap());
+    expect(screen.getByRole('button', { name: `${n.name}: show` })).toBeTruthy();
+  });
 });

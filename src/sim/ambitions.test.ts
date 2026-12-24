@@ -163,6 +163,7 @@ describe('never trade', () => {
 
   it('is broken by the first trade and never completes', () => {
     const s = createInitialState(3);
+    s.neighbours[0].foundOn = 0;
     s.market = { open: true, day: s.day, neighbours: [{ surplus: 'wood', wants: 'food', traded: {} }] } as never;
     s.resources.wood = 50;
     expect(trade(s, 0, 'wood', -1)).toBeNull();

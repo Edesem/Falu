@@ -6,7 +6,8 @@ import type { FameRecord } from './fame';
 import { sexOf } from './names';
 import { generateNodes, type GameNode, type NodeKind } from './nodes';
 import { REGIONS, mapDimensionsFor, regionIndexFor, terrainStyleFor, type NewGameOptions } from './newGame';
-import { generateNeighbours } from './neighbours';
+import { generateNeighbours, unplaced } from './neighbours';
+import { placeNeighbours } from './neighbourSites';
 import { placeHiddenPlaces } from './places';
 import { placeEntranceSign } from './sign';
 import { generateMap, type Building, type BuildingKind, type GameMap, type Plot } from './map';
@@ -26,13 +27,21 @@ export type Specialty = 'food' | 'wood' | 'reed' | 'clay' | 'stone' | 'cloth';
 export type Personality = 'proud' | 'busy' | 'thrifty' | 'welcoming' | 'quiet';
 export type NeighbourSize = 'small' | 'middling' | 'large';
 
-/** A computer-run village nearby (see `neighbours.ts`). */
-export interface Neighbour {
+/** What a neighbouring village is like (see `neighbours.ts`). */
+export interface NeighbourProfile {
   name: string;
   culture: Culture;
   specialty: Specialty;
   personality: Personality;
   size: NeighbourSize;
+}
+
+/** A computer-run village on the map (see `neighbourSites.ts`). */
+export interface Neighbour extends NeighbourProfile {
+  x: number;
+  y: number;
+  /** The day a villager found it; until then it is unknown. */
+  foundOn?: number;
 }
 export type AgeGroup = 'child' | 'adult' | 'elder';
 
@@ -513,7 +522,7 @@ function generateInitialState(seed: number, villageName: string, kind: 'bare' | 
     villageName,
     location: villageLocation(seed, options.region),
     folkRegion: villageLocation(seed, options.region),
-    neighbours: generateNeighbours(seed, villageLocation(seed, options.region)),
+    neighbours: generateNeighbours(seed, villageLocation(seed, options.region)).map(unplaced),
     day: 0,
     dayClock: 0,
     resources: { ...setup.resources },
@@ -585,6 +594,9 @@ function generateInitialState(seed: number, villageName: string, kind: 'bare' | 
   // Last, so it shifts no other ids.
   placeEntranceSign(state);
   placeHiddenPlaces(state);
+  // The test village has traded with its neighbours for years and leaves them off the map; a new one has yet to find them.
+  if (kind === 'bare') placeNeighbours(state);
+  else for (const n of state.neighbours) n.foundOn = 0;
   return state;
 }
 

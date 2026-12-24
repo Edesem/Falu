@@ -3,6 +3,7 @@ import { hireOutProblem } from '../sim/band';
 import { romaMusicians } from '../sim/cultures';
 import { marketGoods, neighbourToday, poorSeasonDrop, tradeLeft, tradeValue } from '../sim/market';
 import balance from '../sim/balance.json';
+import { foundNeighbours } from '../sim/neighbourSites';
 import { hireableTrades, hireProblem } from '../sim/purchases';
 import { upgradeCost, upgradeLevel, UPGRADE_IDS } from '../sim/upgrades';
 import { goodName, stockOf } from '../sim/workshops';
@@ -55,7 +56,7 @@ export function MarketDay() {
           </p>
         </div>
         <div className="neighbours">
-          {state.neighbours.map((_, i) => {
+          {foundNeighbours(state).map((i) => {
             const n = neighbourToday(state, i);
             return (
               <div key={n.name} className="neighbour">

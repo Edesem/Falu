@@ -129,6 +129,7 @@ describe('festival and market in a village of one family', () => {
     expect(s.market?.open).not.toBe(true);
     const t = createInitialState(1);
     t.families.push({ ...t.families[0], id: 99, surname: 'Other' });
+    t.neighbours[0].foundOn = 0; // a market needs someone to trade with
     runTo(t, balance.market.daysOfSeason[0] - 1);
     expect(t.market?.open).toBe(true);
     expect(() => openMarket(t)).not.toThrow();
