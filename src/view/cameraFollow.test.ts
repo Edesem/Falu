@@ -1,4 +1,4 @@
-import { CameraFollow } from './cameraFollow';
+import { CameraFollow, PressTravel } from './cameraFollow';
 
 const at = (x: number, z: number) => ({ x, z });
 
@@ -48,5 +48,40 @@ describe('CameraFollow', () => {
     f.step({ id: 1 }, at(5, 5), at(0, 0), false, false);
     f.settle(at(5, 5));
     expect(f.step({ id: 2 }, at(9, 9), at(7, 7), true, false).look).toEqual(at(9, 9));
+  });
+});
+
+describe('PressTravel', () => {
+  it('does not count the jitter of an unsteady tap as a drag (#901)', () => {
+    const press = new PressTravel();
+    press.down(1, { x: 100, y: 100 });
+    press.move(1, { x: 102, y: 102 });
+    expect(press.dragged).toBe(false);
+  });
+
+  it('counts a press that leaves the click slop as a drag, also once it comes back', () => {
+    const press = new PressTravel();
+    press.down(1, { x: 100, y: 100 });
+    press.move(1, { x: 130, y: 100 });
+    press.move(1, { x: 100, y: 100 });
+    expect(press.dragged).toBe(true);
+    press.up(1);
+    expect(press.dragged).toBe(false);
+  });
+
+  it('sees either finger of a pinch move, and forgets everything when cleared', () => {
+    const press = new PressTravel();
+    press.down(1, { x: 100, y: 100 });
+    press.down(2, { x: 200, y: 100 });
+    press.move(2, { x: 260, y: 100 });
+    expect(press.dragged).toBe(true);
+    press.clear();
+    expect(press.dragged).toBe(false);
+  });
+
+  it('ignores a pointer that is only hovering', () => {
+    const press = new PressTravel();
+    press.move(1, { x: 500, y: 500 });
+    expect(press.dragged).toBe(false);
   });
 });
