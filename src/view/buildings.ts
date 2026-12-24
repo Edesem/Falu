@@ -190,9 +190,10 @@ function house(g: THREE.Group, b: Building, look: BuildingLook, mapSeed: number)
     const stepped = hs.facade === 'stepped' && opts.roof !== 'thatch';
     const plastered = hs.facade === 'plasterGable';
     const hip = hs.roof?.hip ?? 0;
-    // The street eave stops at the wall behind a stepped front (its edge boards would cut through the steps) or a gate.
+    // The street eave stops at the wall behind a stepped front (its edge boards would cut through the steps) or a gate,
+    // and under a full hip, whose eave would otherwise hang before the windows.
     const overhang = asLong ? 0.08 : opts.porch ? 0.14 : 0.07;
-    const eave = stepped || gated ? 0 : overhang;
+    const eave = stepped || gated || hip >= 1 ? 0 : overhang;
     const roofing = roofMaterial(opts.roof, look.season, v.roofTint);
     const boards = mat('#8a6040', { map: 'planks', side: THREE.DoubleSide });
     if (hip) hippedRoof(body, hw, len, wallH, rise, roofing, boards, overhang, 1, eave, hip);

@@ -325,3 +325,10 @@ describe('the eaves of a long-shaped house built in code', () => {
       }
   });
 });
+
+describe('a roof hipped down at the street end', () => {
+  it('stops at the wall, gate or none, so it does not hang before the windows', () => {
+    const g = buildingModelUnmerged(state, { ...house, house: { ...upgraded, gate: false } }, { ...look(romanian), familyColor: undefined });
+    expect(boxOfName(g, 'roofSlope').min.z).toBeGreaterThanOrEqual(boxOfName(g, 'wall').min.z - 1e-3);
+  });
+});
