@@ -94,7 +94,8 @@ describe('the chain of each product', () => {
     s.progression.taken.push('vineyard', 'pressHouse', 'orchard', 'still');
     const vines = addBuilding(s, 'vineyard', { x: 14, y: 14, rot: 0 }, { done: true });
     const trees = addBuilding(s, 'orchard', { x: 26, y: 14, rot: 0 }, { done: true });
-    vines.built = trees.built = s.day;
+    vines.built = { day: s.day };
+    trees.built = { day: s.day };
     expect(of(s, 'wine').steps[0].note).toBe(`young vines, poor wine for ${daysToMature(s, vines)} days`);
     expect(of(s, 'palinka').steps[0].note).toBe(`young trees, 40% of a crop for ${daysToMature(s, trees)} days`);
     s.day += daysToMature(s, vines) + daysToMature(s, trees);
