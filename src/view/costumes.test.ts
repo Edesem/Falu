@@ -125,3 +125,53 @@ describe('figures and costume data', () => {
     expect(outfitFor('hungarian', false, 1)).toMatchObject({ longShirt: false, footwear: 'boots' });
   });
 });
+
+describe('costume choices', () => {
+  const men = (change: object) => costumeProblems({ ...costume, men: { ...costume.men, ...change } } as unknown as Costume).join('\n');
+  const women = (change: object) => costumeProblems({ ...costume, women: { ...costume.women, ...change } } as unknown as Costume).join('\n');
+
+  it('needs a salt wherever one villager is told from another', () => {
+    expect(men({ shirt: { pick: 'bright' } })).toContain('men.shirt: salt');
+    expect(women({ skirt: { mix: 'bright', fewest: 1, most: 2 } })).toContain('women.skirt: salt');
+    expect(men({ facialHair: { chance: 0.5, then: 'beard', else: 'none' } })).toContain('men.facialHair: salt');
+  });
+
+  it('needs a chance from 0 to 1', () => {
+    const hair = (chance: unknown) => men({ facialHair: { chance, salt: 1, then: 'beard', else: 'none' } });
+    for (const bad of [undefined, -0.1, 1.5, '0.5']) expect(hair(bad), String(bad)).toContain('men.facialHair: chance');
+    for (const good of [0, 0.5, 1]) expect(hair(good)).toBe('');
+  });
+
+  it('needs longShirt to be true or false', () => {
+    expect(men({ longShirt: 'false' })).toContain('longShirt');
+    expect(men({ longShirt: false })).toBe('');
+  });
+});
+
+describe('a woman’s vest', () => {
+  const hungarian = COSTUMES.hungarian;
+  const before = hungarian.women;
+  afterEach(() => {
+    hungarian.women = before;
+  });
+
+  /** How far out, sideways, the figure's torso meshes of a colour reach. */
+  const reach = (p: THREE.Object3D, color: string) => {
+    let far = 0;
+    for (const o of p.userData.torso.children as THREE.Mesh[]) {
+      if (!o.isMesh || `#${(o.material as THREE.MeshStandardMaterial).color.getHexString()}` !== color) continue;
+      o.geometry.computeBoundingBox();
+      far = Math.max(far, o.geometry.boundingBox!.max.x + o.position.x);
+    }
+    return far;
+  };
+
+  it('lies close over her blouse', () => {
+    hungarian.women = { ...before, shirt: '#fedcba', vest: '#123456' };
+    const p = makePersonUnmerged({ id: 1, familyId: 1, name: 'Anna', age: 30, job: 'farmer', skills: {} }, 'hungarian');
+    const blouse = reach(p, '#fedcba');
+    const vest = reach(p, '#123456');
+    expect(vest).toBeGreaterThan(blouse);
+    expect(vest - blouse).toBeLessThan(0.004);
+  });
+});
