@@ -1,3 +1,4 @@
+import balance from './balance.json';
 import { applyBuilderWork, addBuilding } from './building';
 import { creditLine } from './credit';
 import { finishSite, stepWork } from './orders';
@@ -133,5 +134,22 @@ describe('builders’ credit', () => {
     const half = deserialize(serialize(s));
     applyBuilderWork(half, barn.required, []);
     expect(half.buildings.find((b) => b.id === barn.id)!.built?.familyId).toBe(a.familyId);
+  });
+});
+
+describe('the on-record share', () => {
+  const before = balance.credit.onRecord;
+  afterEach(() => {
+    balance.credit.onRecord = before;
+  });
+
+  it('is read from balance.json', () => {
+    balance.credit.onRecord = 0.9;
+    const s = village();
+    const [a] = twoHands(s);
+    const barn = site(s);
+    barn.progress = barn.required * 0.2; // that much was built with no record
+    applyBuilderWork(s, barn.required, [a]);
+    expect(barn.built).toEqual({ day: 30 });
   });
 });
