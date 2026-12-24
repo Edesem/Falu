@@ -89,6 +89,9 @@ export function heatAndFeed(state: GameState): { eaten: number; burned: number; 
   return { eaten, burned, stores: [...stores] };
 }
 
+/** A job id in words: "pondKeeper" is "pond keeper". */
+const tradeWords = (job: string) => job.replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`);
+
 /** The first day each winter that the village lives on its stored products: a notice and a chronicle line. */
 export function tellStoresEaten(state: GameState, stores: string[]): void {
   const { season, year } = calendarOf(state.day);
@@ -178,7 +181,7 @@ export function leave(state: GameState, f: Family, text?: string): void {
     state,
     'people',
     text ??
-      `${capitalise(familyName(f))} left for a neighbouring village. Their ${f.trade.join(' and ')} know-how went with them.`,
+      `${capitalise(familyName(f))} left for a neighbouring village. Their ${f.trade.map(tradeWords).join(' and ')} know-how went with them.`,
     { chronicle: true },
   );
 }

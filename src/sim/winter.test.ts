@@ -345,6 +345,15 @@ describe('a family leaving', () => {
   });
 });
 
+describe('the message when a family leaves', () => {
+  it('names their trades in words', () => {
+    const s = createFullVillage();
+    s.families[0].trade = ['fisher', 'pondKeeper'];
+    leave(s, s.families[0]);
+    expect(s.log.at(-1)!.text).toContain('Their fisher and pond keeper know-how went with them.');
+  });
+});
+
 describe('crowding counts every house', () => {
   it('a family with two houses is not crowded until both are full', () => {
     const s = createFullVillage();
