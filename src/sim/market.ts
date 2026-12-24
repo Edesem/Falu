@@ -146,7 +146,7 @@ export function openMarket(state: GameState): void {
       const chance = balance.neighbours.specialtyChance;
       const others = goods.filter((g) => g !== specialty);
       const surplus = draw < chance ? specialty : others[Math.floor(((draw - chance) / (1 - chance)) * others.length)];
-      const rest = goods.filter((g) => g !== surplus);
+      const rest = goods.filter((g) => g !== surplus && g !== specialty);
       return { surplus, wants: rest[Math.floor(nextRandom(state) * rest.length)], traded: {} };
     }),
   };

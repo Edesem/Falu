@@ -125,6 +125,9 @@ export function deserialize(json: string): GameState {
   if (data.version < 13) state.neighbours = LEGACY_NEIGHBOURS.map(unplaced);
   // Before version 14 neighbours had no place on the map and were all known: they get their spots at the end, once the map is whole.
   else if (data.version < 14) state.neighbours = state.neighbours.map(unplaced);
+  // The Saxon town of an old village was once known for cloth, which undid its extra pay for it.
+  const legacyTown = LEGACY_NEIGHBOURS[2];
+  for (const n of state.neighbours) if (n.name === legacyTown.name) n.specialty = legacyTown.specialty;
   // Version 1 saves come from before marriages: each family's first two members are its couple.
   if (data.version === 1) {
     // Departures before this version were already told in their season.

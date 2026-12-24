@@ -183,7 +183,7 @@ Each node shows how much is left when you click it. Gathering by hand is slow, s
   - **A rumour leads the way.** Two rumours go round at once (`places.rumoursAtOnce`), from the start: enough to choose between, never a list of chores. When one has been followed, the next is heard in the morning. A rumour gives a direction and a rough distance in words, and a **?** on the map and in the mist.
   - **Going there is an order**, like any other: click the place and pick who to send, or select a villager and right-click it. The walk lifts the fog. Places can also be found by chance, by anyone who walks past.
   - **Arriving opens a card** with two choices, using the event cards. Both are good; they differ in what they give (goods now, a skill, sheep or bushes at home, more of the map, another rumour, a family for an empty house). Nothing found is ever a loss, and a place is used up by its card.
-  - **Only places you can walk to** are ever rumoured. A place no path reaches is passed over until the paths change.
+  - **Only places you can walk to** are ever rumoured. A place no path reaches is passed over until the paths change or the next season starts (forest may have been cleared).
   - A place left alone costs nothing. The passing ones leave when the season ends, without a penalty.
   - Buildings and saplings keep off a place that has not been visited.
 - **No penalty for staying home.** A player who never explores simply never meets neighbours; this fits "Compete with neighbours or ignore them" (Open choice). Trade, helping and festival visitors from a village only start once it is found.
@@ -534,7 +534,7 @@ This is a real place with a painful history between these communities, so the sy
 
 - Each new game has 3 to 6 neighbours, made from the seed and saved with it. Each has a name (Hungarian, Romanian or German, `neighbours.json`), a culture, a specialty, a personality and a size. Each found one has a stall at market day.
 - **Culture mix by region:** Székelyföld 85% Hungarian, 5% Romanian, 10% Saxon; Kalotaszeg 55% Romanian, 35% Hungarian, 10% Saxon; Mezőség and Szilágyság 45% Hungarian, 45% Romanian, 10% Saxon; Barcaság 50% Saxon, 30% Romanian, 20% Hungarian. The small Saxon share everywhere stands for the market towns. A map can lack a culture, and with it that culture's taste (only a Saxon neighbour pays extra for embroidery). No Roma villages yet.
-- **Specialty** (food, wood, reed, clay, stone or cloth): a neighbour has plenty of it on 60% of market days, and of something else on the rest.
+- **Specialty** (food, wood, reed, clay, stone or cloth): a neighbour has plenty of it on 60% of market days, and of something else on the rest. It never wants its specialty.
 - **Size** (small village, village, large village; a large Saxon one is a market town) decides who trades more on a market day. Together they take 60 of each good (`marketLots` lots of `lot`), however many there are: each takes 10, and the spare lots go to the biggest villages, up to 20 each (`market.limitPerGood`).
 - **Personality** (proud, busy, thrifty, welcoming, quiet) is only told on the market card so far; friendship will use it.
 - A village saved before this keeps its three old neighbours, all large.
