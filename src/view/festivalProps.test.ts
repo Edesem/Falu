@@ -73,11 +73,16 @@ describe('what was prepared shows on the green', () => {
     }
   });
 
-  it('burns the bigger bonfire half as big again, flames and all', () => {
+  it('burns the bigger bonfire half as high again, flames and all', () => {
     const [small, big] = [build('midsummer'), build('midsummer', ['bonfire'])];
     animateFestivalDecor(small, 1, 0.85);
     animateFestivalDecor(big, 1, 0.85);
-    expect(size(big).x).toBeCloseTo(size(small).x * 1.5, 1);
+    const wood = (g: THREE.Object3D) => {
+      g.updateMatrixWorld(true);
+      return size(g.getObjectByProperty('type', 'Mesh')!);
+    };
+    expect(wood(big).y).toBeCloseTo(wood(small).y * 1.5, 2);
+    expect(wood(big).x).toBeGreaterThan(wood(small).x);
     const flame = big.getObjectByName('flame')!;
     const before = flame.scale.y;
     animateFestivalDecor(big, 1, 0.4);
@@ -94,10 +99,10 @@ describe("St Martin's table is laid with what was bought", () => {
     expect(count(6)).toBe(4);
   });
 
-  it('is longer when the longer table was built, but never past 8', () => {
+  it('is longer when the longer table was built', () => {
     const length = (choices: string[], households: number) => size(build('stMartin', choices, households).getObjectByName('top')!).x;
     expect(length(['table'], 4)).toBeCloseTo(length([], 4) * 1.3, 2);
-    expect(length(['table'], 60)).toBeCloseTo(length([], 60), 2);
+    expect(length(['table'], 60)).toBeLessThan(8);
   });
 });
 
@@ -122,5 +127,81 @@ describe('FestivalDecorations with choices', () => {
     expect(scene.children[0]).not.toBe(first);
     expect(freed).toBe(1);
     expect(materialFreed).toBe(0);
+  });
+});
+
+describe('the table keeps clear of those who stand round it', () => {
+  it.each([[2, []], [4, ['table']], [8, ['table']], [60, ['table']]] as [number, string[]][])('%i families, %j', (households, choices) => {
+    const g = build('stMartin', choices, households);
+    g.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(g);
+    expect(Math.max(-box.min.x, box.max.x)).toBeLessThan(1.05); // people stand from 1.1 out
+  });
+
+  it('is visibly longer for any village that built the longer one', () => {
+    for (const households of [1, 4, 30]) expect(size(build('stMartin', ['table'], households)).x).toBeGreaterThan(size(build('stMartin', [], households)).x * 1.25);
+  });
+
+  it('casts no shadows of its own, as before', () => {
+    expect(meshes(build('stMartin')).some((m) => m.castShadow)).toBe(false);
+  });
+
+  it('sets every dish in a place of its own', () => {
+    const g = build('stMartin', ['geese', 'cheese', 'wine', 'bread', 'table'], 12);
+    const places = props(g).flatMap((p) => p.userData.places as number[]).sort((a, b) => a - b);
+    expect(places).toHaveLength(10);
+    for (let i = 1; i < places.length; i++) expect(places[i] - places[i - 1]).toBeGreaterThan(0.3);
+  });
+});
+
+describe('the harvest table', () => {
+  it('is hung with garlands, as its choice says', () => {
+    const leaf = new THREE.Color('#4f8a35');
+    const colored = meshes(build('harvest', ['table']).getObjectByName('harvestTable')!).some((m) => {
+      const c = m.geometry.getAttribute('color');
+      return Array.from({ length: c.count }, (_, i) => i).some((i) => Math.abs(c.getX(i) - leaf.r) < 1e-3 && Math.abs(c.getY(i) - leaf.g) < 1e-3);
+    });
+    expect(colored).toBe(true);
+  });
+});
+
+describe('the bigger fire and the old linden', () => {
+  it('grows mostly upwards, clear of the tree and the maypole', () => {
+    const g = build('midsummer', ['bonfire']);
+    g.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(g.getObjectByName('bigFire')!.children[0]); // the stacked wood
+    expect(box.max.x).toBeLessThan(0.48);
+  });
+});
+
+describe('props that stand outside the green', () => {
+  const green = { id: 1, x: 10, y: 10, rot: 0 };
+  const at = (blocked: (x: number, y: number) => boolean, height: (x: number, y: number) => number = () => 0) => {
+    const scene = new THREE.Scene();
+    new FestivalDecorations(scene, height, blocked).update('szuret', green, 3, ['parade']);
+    return scene.children[0].getObjectByName('paradeCart');
+  };
+  const centre = (o: THREE.Object3D) => {
+    o.parent!.updateMatrixWorld(true);
+    return new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3());
+  };
+
+  it('stands beside the green when the way is clear', () => {
+    const c = centre(at(() => false)!);
+    expect(c.z).toBeGreaterThan(11.6);
+  });
+
+  it('goes to another side when a house or water is in the way', () => {
+    const c = centre(at((_, y) => y > 11)!);
+    expect(c.z).toBeLessThan(11);
+    expect(Math.hypot(c.x - 10, c.z - 10)).toBeGreaterThan(1.6);
+  });
+
+  it('is left out when there is no room on any side', () => {
+    expect(at(() => true)).toBeUndefined();
+  });
+
+  it('stands on the ground where it is', () => {
+    expect(at(() => false, (_, y) => (y > 11 ? 0.5 : 0))!.position.y).toBeCloseTo(0.5);
   });
 });

@@ -13,20 +13,29 @@ const EGG_COLORS = ['#c0392b', '#2e86c1', '#f1c40f'];
 /** The feast table is drawn this much of its modelled size, so people sit at it instead of under it. */
 export const TABLE_SCALE = 0.42;
 
-/** A metre and a half of table per household, from a small table to a long one the whole village sits at. */
-export const tableLength = (households: number): number => Math.min(8, 1.4 + 0.7 * Math.max(1, households));
+/**
+ * A metre and a half of table per household, from a small table to one the whole green sits at. Capped so that, drawn at
+ * `TABLE_SCALE` and made longer, it still ends short of where people stand (1.1 from the middle).
+ */
+export const tableLength = (households: number): number => Math.min(3.6, 1.4 + 0.7 * Math.max(1, households));
 
 /** A longer table, when the wood for it was bought. */
 const LONGER = 1.3;
-export const longerTable = (households: number): number => Math.min(8, tableLength(households) * LONGER);
+export const longerTable = (households: number): number => tableLength(households) * LONGER;
 
-/** A table with its benches and plates, modelled at full size (the caller scales it by `TABLE_SCALE`). */
+/** A table with its benches and plates, modelled at full size (the caller scales it by `TABLE_SCALE`). It casts no shadows. */
 export function addLongTable(g: THREE.Object3D, len: number): void {
-  part(g, box(len, 0.06, 0.5), mat(WOOD), 0, 0.42, 0).name = 'top';
-  for (const x of [-len / 2 + 0.1, 0, len / 2 - 0.1]) for (const z of [-0.18, 0.18]) part(g, box(0.05, 0.4, 0.05), mat('#6b4428'), x, 0.2, z);
-  for (const z of [-0.5, 0.5]) part(g, box(len, 0.05, 0.18), mat('#7a5a38'), 0, 0.26, z).name = 'bench';
+  const add = (geometry: THREE.BufferGeometry, color: string, x: number, y: number, z: number): THREE.Mesh => {
+    const m = new THREE.Mesh(geometry, mat(color));
+    m.position.set(x, y, z);
+    g.add(m);
+    return m;
+  };
+  add(box(len, 0.06, 0.5), WOOD, 0, 0.42, 0).name = 'top';
+  for (const x of [-len / 2 + 0.1, 0, len / 2 - 0.1]) for (const z of [-0.18, 0.18]) add(box(0.05, 0.4, 0.05), '#6b4428', x, 0.2, z);
+  for (const z of [-0.5, 0.5]) add(box(len, 0.05, 0.18), '#7a5a38', 0, 0.26, z).name = 'bench';
   const plates = Math.max(2, Math.floor(len / 0.5));
-  for (let i = 0; i < plates; i++) part(g, cyl(0.07, 0.07, 0.015), mat('#e8e2d0'), -len / 2 + (i + 0.5) * (len / plates), 0.46, i % 2 ? 0.14 : -0.14);
+  for (let i = 0; i < plates; i++) add(cyl(0.07, 0.07, 0.015), '#e8e2d0', -len / 2 + (i + 0.5) * (len / plates), 0.46, i % 2 ? 0.14 : -0.14);
 }
 
 export interface PropContext {
@@ -34,6 +43,8 @@ export interface PropContext {
   households: number;
   /** The length of the table of the `table` look. */
   tableLength: number;
+  /** Every choice made, so that what shares the table can share it out. */
+  choices: readonly string[];
 }
 
 type Prop = (g: THREE.Group, ctx: PropContext) => void;
@@ -58,8 +69,14 @@ const along = (len: number, i: number, n: number) => -len / 2 + (i + 0.5) * (len
 
 const harvestTable: Prop = (g, { households }) => {
   // Beside the sheaves, outside the ring of people.
-  const t = prop(g, 'harvestTable', 0, 2.2, (p) => addLongTable(p, tableLength(households)));
+  const len = tableLength(households);
+  const t = prop(g, 'harvestTable', 0, 2.2, (p) => {
+    addLongTable(p, len);
+    // Garlands hung along both edges, as the choice says.
+    for (const z of [-0.26, 0.26]) for (let x = -len / 2; x <= len / 2; x += 0.12) part(p, ball(0.045), mat(LEAF), x, 0.41 - 0.05 * Math.abs(Math.sin(x * 4)), z);
+  });
   t.scale.setScalar(TABLE_SCALE);
+  t.userData.outside = true;
 };
 
 const eggColor = (festival: string, i: number) => (festival === 'orthodoxEaster' ? EGG_COLORS[0] : EGG_COLORS[i % EGG_COLORS.length]);
@@ -108,12 +125,12 @@ const willow: Prop = (g) => {
   });
 };
 
-/** The same fire, half as big again. */
+/** The same fire, half as high again; only a little wider, so it stays clear of the linden and the maypole. */
 const bigFire: Prop = (g) => {
   const fire = new THREE.Group();
   fire.name = 'bigFire';
   fire.userData.prop = true;
-  fire.scale.setScalar(1.5);
+  fire.scale.set(1.15, 1.5, 1.15);
   for (const child of [...g.children]) if (!child.userData.prop) fire.add(child);
   g.add(fire);
 };
@@ -152,36 +169,40 @@ const paradeCart: Prop = (g) => {
   cart.name = 'paradeCart';
   cart.userData.prop = true;
   cart.position.set(-0.3, 0, 2);
+  cart.userData.outside = true;
   g.add(cart);
 };
 
-const geese: Prop = (g, { households, tableLength: len }) => {
-  const count = households >= 6 ? 4 : 2;
-  const p = prop(g, 'geese', 0, 0, (p) => {
-    for (let i = 0; i < count; i++) {
-      // A roast goose: a brown body and a small head.
-      const x = along(len, i, count);
-      part(p, ball(0.11), mat('#a8662c'), x, 0.52, 0);
-      part(p, ball(0.045), mat('#a8662c'), x + 0.12, 0.58, 0);
-    }
-  });
-  p.userData.count = count;
+/** How many of each dish stand on St Martin's table. */
+const DISHES: Record<string, (households: number) => number> = { geese: (h) => (h >= 6 ? 4 : 2), cheese: () => 2, wine: () => 2, bread: () => 2 };
+
+/** Where along the table the dishes of this choice stand: all that was bought shares the table, taken in turns. */
+function places({ choices, households, tableLength: len }: PropContext, choice: string): number[] {
+  const bought = Object.keys(DISHES).filter((d) => choices.includes(d));
+  const turns: string[] = [];
+  for (let i = 0; i < 4; i++) for (const d of bought) if (i < DISHES[d](households)) turns.push(d);
+  return turns.flatMap((d, i) => (d === choice ? [along(len, i, turns.length)] : []));
+}
+
+/** A dish on the table, one `make` for each of its places. */
+const dish = (name: string, choice: string, make: (p: THREE.Group, x: number) => void): Prop => (g, ctx) => {
+  const at = places(ctx, choice);
+  const d = prop(g, name, 0, 0, (p) => at.forEach((x) => make(p, x)));
+  d.userData.places = at;
+  d.userData.count = at.length;
 };
 
-/** One thing set on the table for every metre and a half or so, between the plates and the middle. */
-const onTable = (name: string, z: number, make: (p: THREE.Group, x: number, z: number) => void): Prop => (g, { tableLength: len }) => {
-  const n = Math.max(2, Math.round(len / 1.5));
-  prop(g, name, 0, 0, (p) => {
-    for (let i = 0; i < n; i++) make(p, along(len, i, n) + 0.2, z);
-  });
-};
-
-const cheese = onTable('cheese', 0.04, (p, x, z) => part(p, cyl(0.09, 0.09, 0.06, 10), mat('#e8b84a'), x, 0.48, z));
-const jugs = onTable('jugs', -0.06, (p, x, z) => {
-  part(p, cyl(0.04, 0.065, 0.13, 8), mat('#7a3b2a'), x - 0.35, 0.515, z);
-  part(p, ring(0.035, 0.008), mat('#7a3b2a'), x - 0.29, 0.52, z);
+const geese = dish('geese', 'geese', (p, x) => {
+  // A roast goose: a brown body and a small head.
+  part(p, ball(0.11), mat('#a8662c'), x - 0.02, 0.52, 0);
+  part(p, ball(0.045), mat('#a8662c'), x + 0.09, 0.58, 0);
 });
-const loaves = onTable('loaves', -0.02, (p, x, z) => part(p, ball(0.07), mat('#c98a3e'), x - 0.6, 0.49, z));
+const cheese = dish('cheese', 'cheese', (p, x) => part(p, cyl(0.09, 0.09, 0.06, 10), mat('#e8b84a'), x, 0.48, 0));
+const jugs = dish('jugs', 'wine', (p, x) => {
+  part(p, cyl(0.04, 0.065, 0.13, 8), mat('#7a3b2a'), x, 0.515, 0);
+  part(p, ring(0.035, 0.008), mat('#7a3b2a'), x + 0.06, 0.52, 0);
+});
+const loaves = dish('loaves', 'bread', (p, x) => part(p, ball(0.07), mat('#c98a3e'), x, 0.49, 0));
 
 /** What each `festival:choice` puts on the green; a choice that is not here shows nothing. */
 export const FESTIVAL_PROPS: Record<string, Prop> = {

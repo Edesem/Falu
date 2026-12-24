@@ -235,7 +235,7 @@ export function buildFestivalDecor(look: FestivalLook, opts: { festival?: string
     default:
       ring(8, 1.7, (x, z, i) => add(new THREE.BoxGeometry(0.2, 0.2, 0.01), ['#c0392b', '#f1c40f', '#2e86c1'][i % 3], x, 0.5, z));
   }
-  for (const choice of choices) FESTIVAL_PROPS[`${festival}:${choice}`]?.(g, { festival, households, tableLength: length });
+  for (const choice of choices) FESTIVAL_PROPS[`${festival}:${choice}`]?.(g, { festival, households, tableLength: length, choices });
   return g;
 }
 

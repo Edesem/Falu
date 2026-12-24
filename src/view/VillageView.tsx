@@ -26,7 +26,7 @@ import { activeFamilies, type GameState } from '../sim/state';
 import { fonoGlow } from './fonoLight';
 import { festivalHeldToday, festivalIdToday, unreadFestivalHeld, preparedToday, choicesToday } from '../sim/festival';
 import { leaveWorkOn } from '../sim/dayHours';
-import { routeBetween } from '../sim/pathfinding';
+import { routeBetween, blockedAt } from '../sim/pathfinding';
 import { carolling, festivalDancing, festivalEvening, festivalMasked, villagerPosition } from '../sim/positions';
 import { atBed, bedOf } from '../sim/bedtime';
 import { buildCamp, Camps } from './camps';
@@ -419,7 +419,7 @@ export function VillageView() {
     /** What the grass was last set up for. */
     let grassFor: { state: typeof store.state; season: Season | null; density: number; features: Feature[] } = { state: store.state, season: null, density: 0, features: grassFeatures(store.state) };
     scene.add(dynamic, people, fences, meadow.group);
-    const festivalDecor = new FestivalDecorations(scene, (x, y) => terrainHeight(store.state.map, x, y));
+    const festivalDecor = new FestivalDecorations(scene, (x, y) => terrainHeight(store.state.map, x, y), (x, y) => blockedAt(store.state, x, y));
 
     // Placement preview: a tinted footprint with a bright outline.
     const hover = new THREE.Group();
