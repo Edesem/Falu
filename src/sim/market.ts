@@ -3,6 +3,8 @@ import { storageCap } from './building';
 import { cultureMix, isMixedVillage } from './cultures';
 import { neighbourStyle } from './regionalStyles';
 import { createRng, nextRandom } from './rng';
+import { fortuneOf, type Fortune } from './fortune';
+import { befriend, friendshipOf } from './friendship';
 import { tradeLimits } from './neighbours';
 import { foundNeighbours } from './neighbourSites';
 import type { GameState, Neighbour } from './state';
@@ -26,6 +28,10 @@ export interface NeighbourToday extends Neighbour {
   fair: boolean;
   surplus: string;
   wants: string;
+  /** Their friendship when the market opened: today's dealings tell from the next one. */
+  atOpen?: number;
+  /** How their harvest went (see `fortune.ts`). */
+  fortune?: Fortune;
   /** What you have already sold them today; each unit lowers what they pay for the next. */
   sold?: Partial<Record<Good, number>>;
 }
@@ -37,14 +43,18 @@ export interface MarketState {
   bought?: Partial<Record<Good, number>>;
   /** A Roma musician has already been hired out at this market (`band.ts`). */
   bandOut?: boolean;
-  neighbours: { surplus: string; wants: string; traded: Partial<Record<Good, number>>; sold?: Partial<Record<Good, number>> }[];
+  neighbours: { surplus: string; wants: string; friendship?: number; fortune?: Fortune; traded: Partial<Record<Good, number>>; sold?: Partial<Record<Good, number>> }[];
 }
+
+/** Friendship as it was at the market's opening, from 0 to 1. */
+const warmth = (n: NeighbourToday) => (n.atOpen ?? friendshipOf(n)) / 100;
 
 function cultureBonus(state: GameState, n: NeighbourToday): number {
   if (state.identity === n.culture) return M.cultureMatch;
   if (state.identity) {
     const penalised = !n.fair && state.identity !== 'roma';
-    return penalised ? -M.cultureMatch : 0;
+    // Friendship closes the gap.
+    return penalised ? -M.cultureMatch * (1 - warmth(n)) : 0;
   }
   // Mixed village: partial bonus with neighbours whose culture is well represented.
   const share = cultureMix(state)[n.culture];
@@ -52,14 +62,15 @@ function cultureBonus(state: GameState, n: NeighbourToday): number {
 }
 
 /**
- * The village bonuses on what a neighbour pays: for a neighbour of your own style, and for a mixed village with all.
+ * The bonuses on what a neighbour pays: for a friend, for a neighbour of your own style, and for a mixed village with all.
  * They never cheapen a buy, so they add no way to buy goods and sell them straight back for coins.
  */
 function villageSellBonus(state: GameState, n: NeighbourToday): number {
   const V = balance.cultures.village;
-  if (isMixedVillage(state)) return V.mixedTradeBonus;
+  const friend = balance.regional.friendship.sellBonus * warmth(n);
+  if (isMixedVillage(state)) return friend + V.mixedTradeBonus;
   const sameStyle = state.identity === 'hungarian' && n.culture === 'hungarian' && state.identityStyle !== undefined && neighbourStyle(state, n) === state.identityStyle;
-  return sameStyle ? V.styleTradeBonus : 0;
+  return friend + (sameStyle ? V.styleTradeBonus : 0);
 }
 
 function festivalBonus(state: GameState): number {
@@ -105,8 +116,9 @@ function ownStock(state: GameState, good: Good, stock: number): number {
 function unitPrice(state: GameState, n: NeighbourToday, good: Good, side: 'buy' | 'sell', alreadyTraded: number, stock: number, quality: number): number {
   let price = PRICES[good][side];
   if (n.culture === 'saxon' && good === 'cloth' && side === 'sell') price *= 1 + M.saxonClothBonus;
-  if (n.surplus === good) price *= M.surplusFactor;
-  if (n.wants === good) price *= M.wantsFactor;
+  const H = balance.regional.fortune;
+  if (n.surplus === good) price *= n.fortune === 'good' ? H.goodSurplusFactor : M.surplusFactor;
+  if (n.wants === good) price *= n.fortune === 'bad' ? H.badWantsFactor : M.wantsFactor;
   if (side === 'sell' && (M.buyerLikes as Record<string, string>)[n.culture] === good) price *= 1 + M.buyerLikeBonus;
   const better = cultureBonus(state, n) + festivalBonus(state);
   price *= side === 'sell' ? 1 + better : 1 - better;
@@ -173,7 +185,8 @@ export function tradeLeft(state: GameState, i: number, good: Good): number {
 export function neighbourToday(state: GameState, i: number): NeighbourToday {
   const today = state.market?.neighbours[i] ?? { surplus: '', wants: '' };
   const village = state.neighbours[i];
-  return { ...village, fair: village.culture === 'saxon', surplus: today.surplus, wants: today.wants, sold: 'sold' in today ? today.sold : {} };
+  const atOpen = ('friendship' in today ? today.friendship : undefined) ?? friendshipOf(village);
+  return { ...village, fair: village.culture === 'saxon', surplus: today.surplus, wants: today.wants, atOpen, fortune: ('fortune' in today ? today.fortune : undefined) ?? 'plain', sold: 'sold' in today ? today.sold : {} };
 }
 
 /** Bought goods that have left the stores are no longer counted as bought: what is made after is the village's own. */
@@ -190,16 +203,29 @@ export function openMarket(state: GameState): void {
     open: true,
     day: state.day,
     bought: state.market?.bought, // what was bought before and is still in store stays bought
-    neighbours: state.neighbours.map(({ specialty }) => {
+    neighbours: state.neighbours.map((n, i) => {
+      const { specialty } = n;
+      const fortune = fortuneOf(state, i);
       // Usually what they are known for; otherwise anything, from the same draw.
       const draw = nextRandom(state);
-      const chance = balance.neighbours.specialtyChance;
-      const others = goods.filter((g) => g !== specialty);
+      // A hard year leaves no food to spare, whatever they are known for.
+      const spare = fortune === 'bad' ? goods.filter((g) => g !== 'food') : goods;
+      const usual = fortune === 'good' ? balance.regional.fortune.goodSpecialtyChance : balance.neighbours.specialtyChance;
+      const chance = spare.includes(specialty) ? usual : 0;
+      const others = spare.filter((g) => g !== specialty);
       const surplus = draw < chance ? specialty : others[Math.floor(((draw - chance) / (1 - chance)) * others.length)];
       const rest = goods.filter((g) => g !== surplus && g !== specialty);
-      return { surplus, wants: rest[Math.floor(nextRandom(state) * rest.length)], traded: {} };
+      const want = rest[Math.floor(nextRandom(state) * rest.length)]; // drawn even in a hard year, to keep the stream in step
+      return { surplus, wants: fortune === 'bad' ? 'food' : want, friendship: friendshipOf(n), fortune, traded: {} };
     }),
   };
+}
+
+/** The friendship a day's trade with one neighbour is worth, however it was split. */
+function tradePoints(traded: Partial<Record<Good, number>>): number {
+  const units = Object.values(traded).reduce((sum: number, n) => sum + (n ?? 0), 0);
+  const F = balance.regional.friendship;
+  return Math.min(F.tradeMaxPerDay, Math.floor(units / F.tradeUnitsPerPoint));
 }
 
 /** amount > 0 buys, amount < 0 sells. */
@@ -210,6 +236,9 @@ export function trade(state: GameState, i: number, good: Good, amount: number): 
   if (!marketGoods(state).includes(good)) return `${good} cannot be traded`;
   const n = neighbourToday(state, i);
   const traded = state.market.neighbours[i].traded;
+  // A market opened before friendship was recorded takes it now, before today's dealings can change it.
+  state.market.neighbours[i].friendship ??= friendshipOf(state.neighbours[i]);
+  const pointsBefore = tradePoints(traded);
   if (Math.abs(amount) > tradeLeft(state, i, good)) return `They will trade no more ${good} today`;
   if (amount > 0) {
     const cost = tradeValue(state, n, good, 'buy', amount);
@@ -235,6 +264,9 @@ export function trade(state: GameState, i: number, good: Good, amount: number): 
     if (qty > own && state.market.bought?.[good]) state.market.bought[good] -= qty - own;
     if (goodEnoughForFame(state, good)) recordSale(state, good, own);
   }
+  const points = tradePoints(traded) - pointsBefore;
+  // Every sale or purchase is a dealing, however small, so a friendship trading each market does not cool.
+  befriend(state, i, points, 'trade', points > 0 && pointsBefore === 0 ? 'You traded with us at market.' : undefined);
   state.goals.ambitions.traded = true;
   return null;
 }

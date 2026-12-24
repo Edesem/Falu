@@ -44,6 +44,12 @@ export interface Neighbour extends NeighbourProfile {
   y: number;
   /** The day a villager found it; until then it is unknown. */
   foundOn?: number;
+  /** 0 to 100 (see `friendship.ts`); unset is 0. */
+  friendship?: number;
+  /** The day of the last dealing with it. */
+  lastDealOn?: number;
+  /** The last few things you did that it remembers. */
+  memory?: { day: number; text: string }[];
 }
 export type AgeGroup = 'child' | 'adult' | 'elder';
 
@@ -183,6 +189,8 @@ export interface SeasonSummary {
   tier?: string;
   /** Who won the prettiest-village prize, told in autumn. */
   prize?: string;
+  /** Which neighbours had a good or bad harvest, told in autumn. */
+  neighbours?: string;
 }
 
 export interface DayReport {
