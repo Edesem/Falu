@@ -11,6 +11,10 @@
     "saxon": {
       "first": ["Rosen", "Birken", "Eichen", "Apfel", "Linden", "Weiden", "Krähen", "Honig"],
       "last": ["dorf", "berg", "bach", "au", "feld", "tal"]
+    },
+    "roma": {
+      "first": ["Rét", "Fűz", "Csillag", "Hajnal", "Gyöngy", "Pacsirta", "Harmat"],
+      "last": ["szeg", "sor", "part", "tanya", "alja", "kert"]
     }
   }
 }
