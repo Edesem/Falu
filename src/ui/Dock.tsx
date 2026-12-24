@@ -7,6 +7,7 @@ import { JobBoard } from './JobBoard';
 import { Icon, type IconName } from './icons';
 import { KnowHow } from './KnowHow';
 import { MoveBar } from './MoveBar';
+import { RegionPanel } from './RegionPanel';
 import { useAudio } from './audio';
 import { useUi } from './uiState';
 import { isGameKey } from './useKeyboardControls';
@@ -16,7 +17,7 @@ import { useGame } from './useGame';
 import { fmt } from './labels';
 import { useKeptState } from './useKeptState';
 
-type PanelId = 'build' | 'jobs' | 'festival' | 'village' | 'families' | 'log' | 'knowhow';
+type PanelId = 'build' | 'jobs' | 'festival' | 'village' | 'families' | 'log' | 'knowhow' | 'region';
 
 /** `main` buttons are what the player reaches for all day; the rest sit apart and quieter. */
 const PANELS: { id: PanelId; label: string; icon: IconName; key: string; main: boolean; hint?: string; render: (about?: string) => ReactNode }[] = [
@@ -31,6 +32,7 @@ const PANELS: { id: PanelId; label: string; icon: IconName; key: string; main: b
     hint: 'Renown comes from festivals and finished goals. Spend it here on new skills and buildings.',
     render: (about) => <KnowHow about={about} />,
   },
+  { id: 'region', label: 'Region', icon: 'signpost', key: '8', main: false, render: () => <RegionPanel /> },
 ];
 
 /**

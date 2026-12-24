@@ -1,0 +1,11 @@
+.region-map { display: block; width: 100%; max-height: min(220px, 32vh); background: var(--snow); box-shadow: var(--frame); }
+.region-map g { cursor: pointer; }
+.region-map circle { fill: var(--red); stroke: var(--ink); stroke-width: 0.8; }
+.region-map .region-home { fill: var(--ink); }
+.region-map text { fill: var(--ink); font: 4.5px var(--pixel); }
+.region-map g:hover circle, .region-map g:focus-visible circle { fill: var(--foothill); }
+.region-rows { list-style: none; margin: 8px 0 0; padding: 0; }
+.region-rows > li { padding: 6px 4px; border-top: 2px solid var(--ink); }
+.region-rows > li[aria-current] { background: var(--snow); }
+.region-rows h3, .region-rows p { margin: 2px 0; }
+.region-memories { margin: 4px 0 0; padding-left: 16px; }
