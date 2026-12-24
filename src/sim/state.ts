@@ -377,6 +377,8 @@ export interface GameState {
   /** The winter spinning house: whether it is warm, and how the winter evenings have gone. */
   fono: FonoState;
   identity?: Culture;
+  /** A Hungarian identity claimed for one regional style ("a Székely village"). */
+  identityStyle?: HungarianStyle;
   market?: import('./market').MarketState;
   /** Levels bought with coins at market day: better seed (farmers' yield) and tools (every worker's speed). */
   purchases?: { seed: number; tools: number };

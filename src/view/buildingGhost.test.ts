@@ -84,6 +84,21 @@ describe('ghost materials', () => {
   });
 });
 
+describe('the ghost of a church being moved', () => {
+  const s = createInitialState(1, 'Test');
+  const top = (g: THREE.Object3D) => new THREE.Box3().setFromObject(g, true).max.y;
+
+  it('shows the tower it has', () => {
+    const plain = top(buildGhost(s, 'reformedChurch'));
+    expect(top(buildGhost(s, 'reformedChurch', undefined, { progress: 2400, builtOn: 3 }))).toBeGreaterThan(plain + 0.5);
+  });
+
+  it('is made anew for another tower', () => {
+    const key = (tower?: { progress: number; builtOn?: number }) => ghostKey('reformedChurch', undefined, 'summer', undefined, tower);
+    expect(new Set([undefined, { progress: 100 }, { progress: 1500 }, { progress: 2400, builtOn: 3 }].map(key)).size).toBe(4);
+  });
+});
+
 describe('disposeGhost', () => {
   it('leaves the shared cached geometry and the kept materials alone', () => {
     const s = createInitialState(1, 'Test');

@@ -1,12 +1,13 @@
 import balance from './balance.json';
 import { storageCap } from './building';
-import { cultureMix } from './cultures';
+import { cultureMix, isMixedVillage } from './cultures';
+import { neighbourStyle } from './regionalStyles';
 import { createRng, nextRandom } from './rng';
 import { tradeLimits } from './neighbours';
 import { foundNeighbours } from './neighbourSites';
 import type { GameState, Neighbour } from './state';
 import { fameSellFactor, recordSale } from './fame';
-import { goodEnoughForFame, qualitySellFactor } from './vintage';
+import { cellarBoughtWine, goodEnoughForFame, qualitySellFactor } from './vintage';
 import { addStock, stockOf, visibleProducts } from './workshops';
 
 const M = balance.market;
@@ -50,6 +51,17 @@ function cultureBonus(state: GameState, n: NeighbourToday): number {
   return M.cultureMatch * 0.5 * Math.min(1, share / balance.cultures.identityShare);
 }
 
+/**
+ * The village bonuses on what a neighbour pays: for a neighbour of your own style, and for a mixed village with all.
+ * They never cheapen a buy, so they add no way to buy goods and sell them straight back for coins.
+ */
+function villageSellBonus(state: GameState, n: NeighbourToday): number {
+  const V = balance.cultures.village;
+  if (isMixedVillage(state)) return V.mixedTradeBonus;
+  const sameStyle = state.identity === 'hungarian' && n.culture === 'hungarian' && state.identityStyle !== undefined && neighbourStyle(state, n) === state.identityStyle;
+  return sameStyle ? V.styleTradeBonus : 0;
+}
+
 function festivalBonus(state: GameState): number {
   const last = state.festival.last;
   if (!last || last.score < balance.festival.oneFamily) return 0;
@@ -90,6 +102,7 @@ function unitPrice(state: GameState, n: NeighbourToday, good: Good, side: 'buy' 
   const better = cultureBonus(state, n) + festivalBonus(state);
   price *= side === 'sell' ? 1 + better : 1 - better;
   if (side === 'sell') {
+    price *= 1 + villageSellBonus(state, n);
     price *= fameSellFactor(state, good) * quality;
     price *= 1 - poorSeasonDrop(state);
     price *= Math.max(0, 1 - M.sellDropPerUnit * alreadyTraded);
@@ -170,6 +183,7 @@ export function trade(state: GameState, i: number, good: Good, amount: number): 
     if (state.resources.coins + 1e-9 < cost) return 'Not enough coins';
     if (stockOf(state, good) + amount > storageCap(state)) return 'Not enough room in the stores';
     state.resources.coins -= cost;
+    if (good === 'wine') cellarBoughtWine(state);
     addStock(state, good, amount);
     const bought = (state.market.bought ??= {});
     bought[good] = (bought[good] ?? 0) + amount;

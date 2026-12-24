@@ -180,6 +180,38 @@ describe('dress by age and status', () => {
   });
 });
 
+describe('men’s dress by age and status', () => {
+  const chroma = (hex: string) => {
+    const hsl = new THREE.Color(hex).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace);
+    return hsl.s * (1 - Math.abs(2 * hsl.l - 1));
+  };
+  const man = (name: string, stage: 'adult' | 'elder', widowed = false) => dress(COSTUMES[name], false, 1, { stage, married: false, widowed });
+  const garments = (o: ReturnType<typeof dress>) => [o.shirt, o.legs, o.vest, o.belt, o.trim, o.coat, o.cord, o.hatBand].filter((c): c is string => !!c);
+  const lightness = (o: ReturnType<typeof dress>) => garments(o).reduce((sum, c) => sum + light(c), 0) / garments(o).length;
+
+  it.each(Object.keys(COSTUMES))('%s elder men dress darker than young men', (name) => {
+    expect(lightness(man(name, 'elder'))).toBeLessThan(lightness(man(name, 'adult')));
+  });
+
+  it.each(Object.keys(COSTUMES))('a %s widower wears dark and muted clothes', (name) => {
+    for (const stage of ['adult', 'elder'] as const) {
+      const o = man(name, stage, true);
+      for (const c of garments(o)) expect(chroma(c), c).toBeLessThan(0.2);
+      for (const c of [o.vest, o.coat, o.belt, o.trim, o.cord]) if (c) expect(light(c), c).toBeLessThan(0.3);
+      expect(light(o.hatBand)).toBeLessThan(0.16);
+      expect(lightness(o)).toBeLessThan(lightness(man(name, stage)));
+    }
+  });
+
+  it('a Romanian clop shows its band, on a young man and an elder', () => {
+    for (const stage of ['adult', 'elder'] as const) {
+      const clops = Array.from({ length: 20 }, (_, id) => outfitFor('romanian', false, id, { stage, married: false })).filter((o) => o.hat === 'clop');
+      expect(clops.length).toBeGreaterThan(0);
+      for (const o of clops) expect(light(o.hatBand) - light(o.hatColor)).toBeGreaterThan(0.15);
+    }
+  });
+});
+
 describe('banded skirts', () => {
   it('never come out as a single colour from a mixed palette', () => {
     for (const stage of ['adult', 'elder'] as const)

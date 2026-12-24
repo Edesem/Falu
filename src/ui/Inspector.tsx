@@ -14,11 +14,11 @@ import { storageCap } from '../sim/building';
 import { hallStage, TIERS } from '../sim/progression';
 import { fullName } from '../sim/names';
 import { explorers, isKnown, placeDef, rumourText } from '../sim/places';
-import { ageGroupOf, familyOf, JOBS, type GameState, type Job, type Task, type Villager } from '../sim/state';
+import { ageGroupOf, familyOf, JOBS, type GameState, type Job, type Task, type Villager, type WorkJob } from '../sim/state';
 import { BUILDING_LABELS, JOB_LABELS, peopleLabel } from './labels';
 import { NODE_LABELS, NODE_YIELD_LABELS, RESOURCE_LABELS } from './labels';
 import { goodName, isProduct, outputsOf, productDefs, recipes, stockOf, workshopJobsOf, workshopStatus } from '../sim/workshops';
-import { daysToMature, goodEnoughForFame, wineQuality } from '../sim/vintage';
+import { daysToMature, goodEnoughForFame, winePercent } from '../sim/vintage';
 import type { Building, BuildingKind } from '../sim/map';
 import { HouseCard } from './HouseCard';
 import { TowerCard } from './TowerCard';
@@ -366,7 +366,7 @@ function WorkshopCard({ state, job }: { state: GameState; job: string }) {
         ) : (
           'makes'
         )}{' '}
-        {list(outputsOf(state, recipe))}
+        {list(outputsOf(state, recipe, job as WorkJob))}
       </p>
       {Object.entries(recipe.regionBonus ?? {}).map(([region, k]) => (
         <p key={region} className="muted">
@@ -381,11 +381,10 @@ function WorkshopCard({ state, job }: { state: GameState; job: string }) {
 /** How old a vineyard's vines are, which decides how good the wine is. */
 function Vines({ state, vineyard }: { state: GameState; vineyard: Building }) {
   const days = daysToMature(state, vineyard);
-  const quality = wineQuality(state);
   return (
     <p data-testid="vines">
       {days > 0 ? `Young vines: they give poor wine for ${days} more ${days === 1 ? 'day' : 'days'}. Vintners work the oldest vineyards first.` : 'Old vines: good wine.'}
-      {stockOf(state, 'wine') >= 1 && ` The wine in store is ${Math.round(quality * 100)}% from old vines${goodEnoughForFame(state, 'wine') ? '' : ', so it wins no fame'}.`}
+      {stockOf(state, 'wine') >= 1 && ` The wine in store is ${winePercent(state)}% from old vines${goodEnoughForFame(state, 'wine') ? '' : ', so it wins no fame'}.`}
     </p>
   );
 }

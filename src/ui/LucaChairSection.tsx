@@ -7,6 +7,11 @@ import { PixelSelect } from './PixelSelect';
 import { useGame } from './useGame';
 
 const L = balance.lucaChair;
+const STALLS = {
+  wood: 'Not enough wood for the next piece.',
+  away: 'Its maker is away: no piece until they are back.',
+  sent: 'Its maker has been sent somewhere: no piece until you cancel that order.',
+};
 
 /** In the Festival panel during the first days of winter: who is making Luca's chair, and how far it is. */
 export function LucaChairSection() {
@@ -27,7 +32,7 @@ export function LucaChairSection() {
       <p className="muted">
         {chair?.pieces ?? 0} of {L.pieces} pieces, {L.needed} needed by Christmas Eve. A piece a day, {L.woodPerDay} wood each.
       </p>
-      {stall && <p className="muted">{stall === 'wood' ? 'Not enough wood for the next piece.' : 'Its maker is away: no piece until they are back.'}</p>}
+      {stall && <p className="muted">{STALLS[stall]}</p>}
       <PixelSelect
         label="Who makes Luca's chair"
         value={String(chair?.workerId ?? 'none')}
