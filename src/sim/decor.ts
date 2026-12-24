@@ -1,3 +1,4 @@
+import { styleOf } from './regionalStyles';
 import balance from './balance.json';
 import type { Building } from './map';
 import { activeFamilies, type GameState } from './state';
@@ -39,6 +40,8 @@ export function updateDecor(state: GameState): void {
       h.prideFamily = f.id;
       h.prideCulture = f.culture;
     }
+    // Kept on the house, so it keeps its people's look once they are gone.
+    h.prideStyle = styleOf(state, f);
     const content = familyMood(state, f).mood === 'content' && f.hardshipDays === 0;
     const pride = (h.pride ?? 0) + (content ? 1 : -D.fadePerDay);
     h.pride = Math.max(0, Math.min(MAX_PRIDE, pride));
