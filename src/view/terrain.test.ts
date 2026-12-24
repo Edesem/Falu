@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
 import * as THREE from 'three';
 import { createInitialState, type GameState } from '../sim/state';
+import { generateMap } from '../sim/map';
+import { mapDimensionsFor, terrainStyleFor } from '../sim/newGame';
+import { planVillage } from '../sim/villagePlan';
 import { terrainHeight } from '../sim/terrain';
 import { addBuilding } from '../sim/building';
 import { poseFor } from '../sim/testing/testPose';
@@ -138,9 +141,12 @@ let nextLakeSeed = 1;
  * so they are kept and shared: read them, never change them.
  */
 function lakeWorlds(n: number): GameState[] {
+  const size = mapDimensionsFor();
   while (lakes.length < n) {
-    const s = createInitialState(nextLakeSeed++);
-    if (s.map.regions.some((r) => r.kind === 'pond')) lakes.push(s);
+    const seed = nextLakeSeed++;
+    // Most maps have no lake, so ask the map alone before building a whole village on it.
+    const map = generateMap(seed, planVillage(seed, size.width, size.height).clearing, terrainStyleFor(seed), size);
+    if (map.regions.some((r) => r.kind === 'pond')) lakes.push(createInitialState(seed));
   }
   return lakes.slice(0, n);
 }
