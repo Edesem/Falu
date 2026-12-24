@@ -45,7 +45,11 @@ const WATER_STYLES = balance.map.styles.water as {
 };
 
 /** A region's default land: a partial style, with the lake named by size class (see `map.lake.classes`). */
-type RegionPreset = Omit<TerrainStyle, 'water'> & { water: { lake: string; rivers: number; creeks: number } };
+type RegionPreset = Omit<TerrainStyle, 'water'> & {
+  water: { lake: string; rivers: number; creeks: number };
+  /** How many patches of vines the view lays on the hills round a small map (`view/vineyardSlopes.ts`). */
+  vineSlopes?: number;
+};
 export const REGION_PRESETS = balance.map.styles.regions as unknown as Record<string, RegionPreset>;
 
 const LAKE_CLASS_NAMES: string[] = balance.map.lake.classes.map((c) => c.name);
