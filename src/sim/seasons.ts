@@ -1,3 +1,4 @@
+import { judgePrize } from './prize';
 import balance from './balance.json';
 import { calendarOf, capitalise, SEASONS } from './calendar';
 import { startRecovery } from './cultures';
@@ -106,6 +107,8 @@ export function startSeason(state: GameState): void {
   if (season === SEASONS[3]) state.fono = { ...emptyFono(), warm: state.fono.warm };
   births(state);
   holdDueFestivals(state);
+  // Judged in autumn, when the year's gardens have had their summer.
+  const prize = season === SEASONS[2] && year >= balance.prize.firstYear ? judgePrize(state) : undefined;
   if (season !== SEASONS[3]) askToSettle(state);
   const forest = forestNote(state);
   // Told in spring, once the winter's evenings are over (the record is cleared when the next winter starts).
@@ -125,6 +128,7 @@ export function startSeason(state: GameState): void {
     ...(forest ? { forest } : {}),
     ...(fono ? { fono } : {}),
     ...(tier ? { tier } : {}),
+    ...(prize ? { prize } : {}),
   };
   state.seasonStartPeople = state.villagers.length;
 }
