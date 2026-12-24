@@ -101,7 +101,7 @@ export interface Played {
   hungryDays: number;
   coldDays: number;
   left: number;
-  /** Places in the crew, or among its farmers and woodcutter, that nobody filled, counted at each staffing. */
+  /** Places in the crew, or among its farmers and woodcutter, that nobody filled, over all staffings after the first year. */
   unstaffed: number;
 }
 
@@ -116,7 +116,10 @@ export function playStyle(seed: number, crew: Crew): Played {
   for (let d = 0; d < 3 * YEAR; d++) {
     // Nobody here welcomes newcomers: the crew is kept from growing old.
     for (const v of s.villagers) if (v.age > 50) v.age = 30;
-    if (d % 5 === 0) { const short = staff(s, [...crew, ['woodcutter', 1], ['farmer', 7]]); if (short) console.log("short", d, short, s.villagers.filter((v) => v.age >= ADULT).length); played.unstaffed += short; }
+    if (d % 5 === 0) {
+      const short = staff(s, [...crew, ['woodcutter', 1], ['farmer', 7]]);
+      if (d >= YEAR) played.unstaffed += short; // the first year's village is still too young to fill every place
+    }
     if (d % 15 === 0) plantAround(s, 8);
     if (s.market?.open && s.market.day === s.day) played.coins += market(s);
     advanceDay(s);
