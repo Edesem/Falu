@@ -4,7 +4,7 @@ import { ChoiceGroup } from './ChoiceGroup';
 const HINTS: Record<Competition, string> = {
   off: 'No fair, and nobody judges your village against the neighbours.',
   friendly: 'A yearly fair and judging against the neighbours; losing costs nothing.',
-  ambitious: 'The strongest village also wins the market rights and hosts the fair.',
+  ambitious: 'The strongest village wins the market rights, and may win families and craftspeople from you.',
 };
 
 /** The competition setting, on the New village form and in the menu (`compact`: the line as a tooltip). */

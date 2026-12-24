@@ -11,6 +11,7 @@ import { FairResult } from './FairResult';
 import { FestivalPanel } from './FestivalPanel';
 import { MarketDay } from './MarketDay';
 import { RegionPanel } from './RegionPanel';
+import { Settlers } from './Settlers';
 import { UiProvider } from './uiState';
 import { GameProvider } from './useGame';
 
@@ -126,5 +127,17 @@ describe('the fair result card', () => {
       s.summary = { year: 2, season: 'summer', food: 1, wood: 1, stone: 1, people: 1, peopleChange: 0, next: 'n', story: 's' };
     });
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+describe('a courted family', () => {
+  it('says who else has asked them, and by when to answer', () => {
+    show(<Settlers />, (s) => {
+      s.settlers = { surname: 'Pop', culture: 'romanian', trade: ['farmer'], tradeSkill: 0.1, color: '#000', members: [{ name: 'Ana', age: 30 }] };
+      s.regional = { courted: { surname: 'Pop', neighbour: 0, until: s.day + 3 } };
+    });
+    expect(document.body.textContent).toMatch(/has invited them too.*3 days/);
+    fireEvent.click(screen.getByRole('button', { name: /minimi/i }));
+    expect(document.body.textContent).toMatch(/3 days to answer/);
   });
 });
