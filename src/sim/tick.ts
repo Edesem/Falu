@@ -6,6 +6,7 @@ import { calendarOf } from './calendar';
 import { checkGoals, expireGoals, fillGoals } from './goals';
 import { decayFame } from './fame';
 import { openMarket } from './market';
+import { foundNeighbours, noticeNeighbours, villageHint } from './neighbourSites';
 import { storageCap } from './building';
 import { busyToday, returnLent, rollEvent } from './events';
 import { askToSettle, assignHouses, holdDueFestivals, updateNextFestival } from './festival';
@@ -16,7 +17,7 @@ import { wakeInCamps } from './positions';
 import { dailyGathering, nightStartOf, runOrders, startDay, stepWork } from './orders';
 import { arriveAtPlaces, dailyPlaces, noticePlaces } from './places';
 import { startSeason } from './seasons';
-import { activeFamilies, RESOURCES, type GameState, type Resources } from './state';
+import { activeFamilies, addLog, RESOURCES, type GameState, type Resources } from './state';
 import { checkTier } from './progression';
 import { updateDecor } from './decor';
 import { dailyFoodNeed, dailyHeatingNeed, fonoCanHeat, heatAndFeed, spoilFood, tellStoresEaten, updateHardship } from './winter';
@@ -123,11 +124,14 @@ export function advanceDay(state: GameState, sightFrom = 0): void {
   else holdDueFestivals(state); // a season's first day is handled by startSeason, in its own order
   if (state.market?.open) state.market.open = false; // market day is over
   if (balance.market.daysOfSeason.includes(calendarOf(state.day).dayOfSeason) && activeFamilies(state).length >= balance.market.minFamilies) {
-    openMarket(state);
+    // Nobody to trade with until a neighbour is found; once a season someone says which way to look.
+    if (foundNeighbours(state).length) openMarket(state);
+    else if (calendarOf(state.day).dayOfSeason === balance.market.daysOfSeason[0]) hearOfAVillage(state);
   }
   updateNextFestival(state);
   returnLent(state);
   noticePlaces(state);
+  noticeNeighbours(state);
   dailyPlaces(state);
   // Someone who reached a hidden place overnight tells of it at dawn; on a day that opens with something else, once that is dealt with (`GameStore.elapse`).
   if (!state.summary && !busyToday(state)) arriveAtPlaces(state, 0);
@@ -136,4 +140,11 @@ export function advanceDay(state: GameState, sightFrom = 0): void {
   // Goals are checked once a day, after the season has turned: a lapsed one is dropped and the strip is topped up.
   checkGoals(state);
   fillGoals(state, expireGoals(state));
+}
+
+function hearOfAVillage(state: GameState): void {
+  const hint = villageHint(state);
+  if (!hint) return;
+  state.news.push(hint);
+  addLog(state, 'place', hint);
 }

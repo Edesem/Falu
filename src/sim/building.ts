@@ -190,6 +190,8 @@ function siteProblem(state: GameState, o: Obb, rule: PlacementRule | 'plot-site'
     if (obbPolylineDistance(o, pathSamples(path)) < path.width / 2 + PL.pathClearance - TOLERANCE) return 'Too close to the path';
   }
   for (const p of state.places) if (obbCircleOverlap(o, [p.x, p.y], balance.places.radius)) return `The ${placeDef(p.kind)?.name.toLowerCase()} is in the way`;
+  // An unknown village is under the fog, where nothing can be placed anyway.
+  for (const n of state.neighbours) if (n.foundOn !== undefined && obbCircleOverlap(o, [n.x, n.y], balance.neighbours.radius)) return 'Another village lies there';
   const box = aabbOfObb(o);
   for (const n of state.nodes) {
     const r = PL.nodeRadius[n.kind];
@@ -567,7 +569,7 @@ export function moveBuilding(state: GameState, buildingId: number, x: number, y:
 /** The state without whatever is already in a box's way, one thing at a time, so that only new obstacles are found. */
 function withoutBlockers(state: GameState, box: Obb): GameState {
   const free = <T>(list: T[], alone: (item: T) => Partial<GameState>) =>
-    list.filter((item) => siteProblem({ ...state, buildings: [], plots: [], places: [], nodes: [], map: { ...state.map, paths: [] }, ...alone(item) }, box, 'open') === null);
+    list.filter((item) => siteProblem({ ...state, buildings: [], plots: [], places: [], neighbours: [], nodes: [], map: { ...state.map, paths: [] }, ...alone(item) }, box, 'open') === null);
   return {
     ...state,
     buildings: free(state.buildings, (b) => ({ buildings: [b] })),
