@@ -102,8 +102,18 @@ export function tellStoresEaten(state: GameState, stores: string[]): void {
 
 export function spoilFood(state: GameState): number {
   const spoiled = state.resources.food * balance.spoilagePerDay * activePerks(state).spoilageFactor * ruleModifier(state, 'spoilageMultiplier');
-  state.resources.food -= spoiled;
-  return spoiled;
+  const lost = spoiled - preserveFood(state, spoiled);
+  state.resources.food -= lost;
+  return lost;
+}
+
+/** Salt saves part of the food that would spoil, as far as the salt in store goes (`balance.preserving`). Returns the food saved. */
+function preserveFood(state: GameState, spoiled: number): number {
+  const { saves, foodPerSalt } = balance.preserving;
+  const salt = state.products.salt ?? 0;
+  const saved = Math.min(spoiled * saves, salt * foodPerSalt);
+  if (saved > 0) state.products.salt = Math.max(0, salt - saved / foodPerSalt);
+  return Math.max(0, saved);
 }
 
 const FONO_JOY = 'warm evenings at the fonó';

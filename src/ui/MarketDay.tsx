@@ -34,6 +34,7 @@ const GOOD_ICONS: Record<string, IconName> = {
   embroidery: 'embroiderer',
   cheese: 'cheesemaker',
   wine: 'vintner',
+  salt: 'saltBoiler',
 };
 
 /** `named` where no words beside the picture say what it is. */
