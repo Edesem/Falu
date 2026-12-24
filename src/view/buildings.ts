@@ -15,7 +15,7 @@ import { stitches } from './figureParts';
 import { houseStyleFor, type Home } from './houseStyles';
 import { DECOR_LOOKS } from './looks';
 import { field } from './crops';
-import { saltWorks } from './productBuildings';
+import { fishPond, saltWorks } from './productBuildings';
 import { box, cyl, geo, markShared, mat, part } from './materials';
 import { houseVariety } from './houseVariety';
 import { LARGE_HOUSE_EXTRA, LONG_HOUSE, addLongHouse, longHouseModel, longHouseScale, longHouseSpot, thatchShade, usesLongHouse, type LongHouseModel } from './longHouse';
@@ -1138,13 +1138,14 @@ export function buildingModelUnmerged(s: GameState, b: Building, look: BuildingL
   g.rotation.y = -b.rot;
   g.userData = { buildingId: b.id };
   const fill = b.done ? 1 : Math.min(1, b.progress / b.required);
-  const patch = b.kind === 'field' || b.kind === 'reedBed' || b.kind === 'clayPit' || b.kind === 'green' || b.kind === 'vineyard';
+  const patch = b.kind === 'field' || b.kind === 'reedBed' || b.kind === 'clayPit' || b.kind === 'green' || b.kind === 'vineyard' || b.kind === 'fishPond';
   if (patch) {
     if (!b.done) patchSite(g, b);
     if (b.kind === 'field') field(g, b, look.season, fill);
     else if (b.kind === 'reedBed') reedBed(g, b, look, fill);
     else if (b.kind === 'clayPit') clayPit(g, look, fill);
     else if (b.kind === 'vineyard') vineyard(g, b, look, fill);
+    else if (b.kind === 'fishPond') fishPond(g, b, look, fill);
     else green(g, b, look, fill);
     return g;
   }

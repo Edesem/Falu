@@ -24,6 +24,7 @@ const TRADE_STORIES: Record<string, string> = {
   clayDigger: 'dug clay for new walls',
   milker: 'milked the cows morning and evening',
   cheesemaker: 'pressed and turned the cheeses',
+  pondKeeper: 'fed the carp and netted the pond',
   saltBoiler: 'boiled brine down to salt',
   vintner: 'tended the vines and pressed the grapes',
   spinner: 'spun cloth and sang songs by the fire',

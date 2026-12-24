@@ -29,6 +29,7 @@ const BY_JOB: Record<Job, Activity> = {
   cheesemaker: 'craft',
   vintner: 'hoe',
   saltBoiler: 'craft',
+  pondKeeper: 'fish',
   idle: 'rest',
 };
 
