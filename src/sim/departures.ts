@@ -135,9 +135,11 @@ export function departingCarts(state: GameState, dayFraction: number): Cart[] {
     if (route.length < 2 || dayFraction >= days) return [];
     const done = Math.max(0, dayFraction / days);
     const at = pointAlong(route, done);
-    // A little further on (or back, at the very end) says which way it faces.
+    // It faces where its ox is on the way, so the ox does not stick out into a wall where the way turns.
+    let [a, b] = [at, pointAlong(route, done + D.reach / length)];
+    // At the very end, or where the way turns back on itself, a little further on (or back) says which way it faces.
     const step = 0.2 / length;
-    const [a, b] = done + step <= 1 ? [at, pointAlong(route, done + step)] : [pointAlong(route, done - step), at];
+    if (gap(a, b) < 0.2) [a, b] = done + step <= 1 ? [at, pointAlong(route, done + step)] : [pointAlong(route, done - step), at];
     const facing = gap(a, b) || 1;
     return [{ familyId: f.id, at, heading: [(b[0] - a[0]) / facing, (b[1] - a[1]) / facing], travelled: done * length }];
   });

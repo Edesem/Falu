@@ -1,7 +1,9 @@
 import balance from './balance.json';
 import { departingCarts, outermost } from './departures';
+import { pointInObb } from './geom';
 import { blockedAt } from './pathfinding';
 import { deserialize, serialize } from './save';
+import { inSolid } from './solid';
 import { activeFamilies, createInitialState, type GameState } from './state';
 import { houseOf } from './needs';
 import { leave } from './winter';
@@ -40,6 +42,22 @@ describe('the cart of a family moving away', () => {
     expect(departingCarts(s, 0.6)).toEqual([]);
     s.day += 1;
     expect(departingCarts(s, 0)).toEqual([]);
+  });
+
+  it('keeps the ox out of houses and plots where the way turns', () => {
+    for (let seed = 1; seed <= 6; seed++) {
+      const s = createInitialState(seed, 'Test');
+      for (const f of activeFamilies(s)) leave(s, f);
+      s.day += 1;
+      for (let frac = 0; frac < 0.2; frac += 0.001)
+        for (const { at, heading } of departingCarts(s, frac))
+          // The ox's muzzle, and halfway along the shafts.
+          for (const ahead of [balance.departure.reach, balance.departure.reach / 2]) {
+            const [x, y] = [at[0] + heading[0] * ahead, at[1] + heading[1] * ahead];
+            expect(inSolid(s.buildings, x, y), `seed ${seed} at ${frac}`).toBe(false);
+            expect(s.plots.some((p) => pointInObb([x, y], p)), `seed ${seed} at ${frac}`).toBe(false);
+          }
+    }
   });
 
   it('goes no further than the set distance', () => {
