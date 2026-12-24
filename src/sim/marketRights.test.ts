@@ -4,7 +4,7 @@ import { applyCommand } from './commands';
 import { availableAmbitions, checkGoals } from './goals';
 import { judgeRights, rivalStrength, strengthOf } from './marketRights';
 import { tradeLeft } from './market';
-import { fairInfo, judgeFair } from './regionalFair';
+import { fairInfo } from './regionalFair';
 import { deserialize, serialize } from './save';
 import { createFullVillage, type Competition, type GameState } from './state';
 import { knownNeighbours } from './testing/knownNeighbours';
@@ -162,5 +162,4 @@ it('keeps the rights in a save', () => {
   const s = village();
   s.regional = { rights: 'you', hosted: 1 };
   expect(deserialize(serialize(s)).regional).toEqual(s.regional);
-  judgeFair(s);
 });

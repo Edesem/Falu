@@ -73,6 +73,7 @@ describe('the market rights on screen', () => {
       s.market!.fair = true;
     });
     expect(screen.getByRole('heading', { name: 'The regional fair' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'The regional fair' })).toBeTruthy();
   });
 
   it('lists how the villages stood on the card', () => {

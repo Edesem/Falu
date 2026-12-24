@@ -62,7 +62,7 @@ export interface AmbitionTemplate {
 
 export const AMBITION_TEMPLATES = data.ambitions as AmbitionTemplate[];
 
-/** Systems the game has. An ambition that needs one not listed here (such as a market town) stays hidden. */
+/** Systems the game has. An ambition that needs one not listed here stays hidden. */
 const SYSTEMS: ReadonlySet<string> = new Set(['fame', 'prettiestVillage', 'marketTown']);
 
 
