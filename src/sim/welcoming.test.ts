@@ -84,3 +84,26 @@ describe('who is drawn to the village', () => {
     for (const n of Object.values(counts)) expect(n).toBeGreaterThan(0);
   });
 });
+
+describe('the drawn-to-settle list', () => {
+  it('reads the data’s weights as shares, whatever they add up to (#978)', () => {
+    const s = village();
+    addFinishedChurch(s, 'orthodoxChurch');
+    const kept = { ...families.cultureWeights };
+    try {
+      Object.assign(families.cultureWeights, { hungarian: 3, romanian: 3, roma: 2, saxon: 2 });
+      expect(welcomePulls(s)).toEqual([{ culture: 'romanian', reasons: ['their church'] }]);
+    } finally {
+      Object.assign(families.cultureWeights, kept);
+    }
+  });
+
+  it('leaves out a people with no family name left to draw (#979)', () => {
+    const s = village();
+    addFinishedChurch(s, 'lutheranChurch');
+    addFinishedChurch(s, 'orthodoxChurch');
+    const plain = families.surnames.saxon.filter((x) => !('fame' in x));
+    s.families.push(...plain.map((x, i) => ({ ...s.families[0], id: 9000 + i, surname: x.surname })));
+    expect(welcomePulls(s).map((p) => p.culture)).toEqual(['romanian']);
+  });
+});

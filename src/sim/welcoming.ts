@@ -11,6 +11,7 @@ import { calendar } from './festivalCalendar';
 import type { BuildingKind } from './map';
 import { textHash } from './regionalStyles';
 import { addLog, type Culture, type GameState } from './state';
+import { surnameOptions, takenSurnames } from './surnames';
 
 const W = balance.cultures.welcome;
 const CHURCHES = balance.cultures.identityChurches as Record<Culture, BuildingKind[]>;
@@ -43,10 +44,14 @@ export function newcomerWeights(state: GameState): Record<Culture, number> {
 
 /** The peoples whose chance the village has raised, and why, for the player. */
 export function welcomePulls(state: GameState): { culture: Culture; reasons: string[] }[] {
+  // As `generateCandidate` draws: only from the peoples with a family name left.
+  const taken = takenSurnames(state);
+  const open = CULTURES.filter((c) => surnameOptions(c, taken).length > 0);
   const weights = newcomerWeights(state);
-  const total = Object.values(weights).reduce((sum, w) => sum + w, 0);
+  const total = open.reduce((sum, c) => sum + weights[c], 0);
+  const baseTotal = open.reduce((sum, c) => sum + families.cultureWeights[c], 0);
   // Chances are shares: a small pull can be outweighed by others', and then the people is not likelier to come.
-  return CULTURES.filter((c) => weights[c] / total > families.cultureWeights[c] + 1e-9).map((culture) => {
+  return open.filter((c) => weights[c] / total > families.cultureWeights[c] / baseTotal + 1e-9).map((culture) => {
     const p = pullsOf(state, culture);
     const reasons = [p.church > 0 && 'their church', p.festival > 0 && 'their festivals', p.help > 0 && 'help we gave'].filter((r): r is string => !!r);
     return { culture, reasons };
