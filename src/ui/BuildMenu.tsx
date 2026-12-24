@@ -173,12 +173,16 @@ export function BuildMenu() {
     tool?.type === 'building' ? tool.kind === k : tool?.type === k;
 
   const current = BUILD_CATEGORIES.find((c) => c.id === category) ?? BUILD_CATEGORIES[0];
+  // A finger has no Esc or Shift: the card that picked the tool puts it away.
+  const touch = isTouchFirst();
+  const press = touch ? 'Tap' : 'Click';
+  const stop = touch ? 'When done, tap the card again to stop.' : 'Esc to stop.';
   const hint =
-    tool?.type === 'path' ? 'Drag to draw a path. Hold Shift for a straight line. Esc to stop.'
-    : tool?.type === 'plot' ? 'Click beside a path to mark a plot. Esc to stop.'
-    : tool?.type === 'plant' ? `Click open meadow to plant a sapling (${balance.nodes.plant.cost.wood} wood each). It can be cut after ${balance.nodes.plant.cuttableYears * SEASONS.length} seasons. Esc to stop.`
-    : tool?.type === 'building' ? (isTouchFirst() ? 'Tap the map to try a spot, then press Place.' : 'Click the map to place. R or E turns it right, Q left (Alt+wheel too). Esc to stop.')
-    : tool?.type === 'remove' ? 'Click a path, an empty plot or an unfinished site to remove it. Esc to stop.'
+    tool?.type === 'path' ? `Drag to draw a path. ${touch ? '' : 'Hold Shift for a straight line. '}${stop}`
+    : tool?.type === 'plot' ? `${press} beside a path to mark a plot. ${stop}`
+    : tool?.type === 'plant' ? `${press} open meadow to plant a sapling (${balance.nodes.plant.cost.wood} wood each). It can be cut after ${balance.nodes.plant.cuttableYears * SEASONS.length} seasons. ${stop}`
+    : tool?.type === 'building' ? (touch ? 'Tap the map to try a spot, then press Place.' : 'Click the map to place. R or E turns it right, Q left (Alt+wheel too). Esc to stop.')
+    : tool?.type === 'remove' ? `${press} a path, an empty plot or an unfinished site to remove it. ${stop}`
     : '';
 
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);

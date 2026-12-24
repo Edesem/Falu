@@ -131,11 +131,14 @@ export function App() {
         <AudioProvider audio={audio}>
           <ClickSounds />
           {phone && <PhoneScreen />}
-          {inMenu ? (
-            <MainMenu ready={savesReady} onStart={() => setInMenu(false)} />
-          ) : (
-            <Game onNewGame={() => { leaveGame(store); setInMenu(true); }} />
-          )}
+          {/* Under the phone note nothing is clicked or focused, so no key can press a button nobody sees. */}
+          <div style={{ display: 'contents' }} inert={phone}>
+            {inMenu ? (
+              <MainMenu ready={savesReady} onStart={() => setInMenu(false)} />
+            ) : (
+              <Game onNewGame={() => { leaveGame(store); setInMenu(true); }} />
+            )}
+          </div>
         </AudioProvider>
       </UiProvider>
     </GameProvider>
