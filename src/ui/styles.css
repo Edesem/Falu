@@ -173,6 +173,7 @@ button.small { font-size: 11px; padding: 0 5px; }
 .good-icon[data-good='wine'] { background: #8db38b; }
 .good-icon[data-good='salt'] { background: #c9dbe6; }
 .good-icon[data-good='fish'] { background: #9fd3d0; }
+.good-icon[data-good='carving'] { background: #d9ac7c; }
 .market-sheet h3 { font-size: 24px; margin: 0; }
 .market-sheet .about { margin: 0 0 6px; color: var(--ink-soft); }
 .market-sheet table { width: 100%; border-collapse: collapse; table-layout: fixed; }

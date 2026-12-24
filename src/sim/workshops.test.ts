@@ -140,11 +140,11 @@ describe('workshops', () => {
 });
 
 describe('product data', () => {
-  it('the limits leave room for carving, fruit and pálinka (epic #60)', () => {
+  it('the limits leave room for fruit and pálinka (epic #60)', () => {
     const { total, shown } = balance.productLimits;
-    expect(total - Object.keys(balance.products).length).toBeGreaterThanOrEqual(3);
+    expect(total - Object.keys(balance.products).length).toBeGreaterThanOrEqual(2);
     const listed = Object.values(productDefs()).filter((d) => d.shown !== false && d.learnedWith !== undefined);
-    expect(shown - listed.length).toBeGreaterThanOrEqual(2); // fruit is an ingredient; the other two are listed
+    expect(shown - listed.length).toBeGreaterThanOrEqual(1); // fruit is an ingredient; pálinka is listed
   });
 
   it('the real balance stays within the product limits', () => {

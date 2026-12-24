@@ -83,6 +83,17 @@ export interface FestivalChoice {
   cost: Partial<Record<string, number>>;
   /** A custom of these cultures: offered only to a village with a family of one of them. */
   cultures?: Culture[];
+  /** Another choice of the same night that does the same job: only one of the two can be prepared. */
+  insteadOf?: string;
+  /** Why the other one is refused, said with `insteadOf`. */
+  clash?: string;
+}
+
+/** Why a choice cannot join what is already prepared, or null. */
+export function clashProblem(state: GameState, id: string, choice: FestivalChoice): string | null {
+  const made = state.festival.prepared?.[id] ?? [];
+  const other = festivalChoices(id).find((c) => made.includes(c.id) && (c.id === choice.insteadOf || c.insteadOf === choice.id));
+  return other ? (choice.clash ?? other.clash!) : null;
 }
 
 /** The festival with this id, or the harvest festival when the id is not in the data (an old save); for what the UI shows. */
@@ -335,6 +346,8 @@ export function prepareFestival(state: GameState, id: string, choiceId: string):
   if (!canHold(state, def)) return 'The village is too small to hold this festival';
   if (!keepsCustom(state, choice)) return 'No family here keeps this custom';
   if (state.festival.prepared?.[id]?.includes(choiceId)) return 'Already prepared';
+  const clash = clashProblem(state, id, choice);
+  if (clash) return clash;
   for (const [r, n] of Object.entries(choice.cost) as [string, number][]) {
     if (stockOf(state, r) < n) return `Not enough ${goodName(r).toLowerCase()} for ${choice.label}`;
   }
